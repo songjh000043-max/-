@@ -157,3 +157,16 @@ test('fast MCQ input, auto grading toggle and favorite badge',async({page})=>{
  await page.locator('[data-action="study"][data-mode="all"]').click();await page.locator('#studyAuto').uncheck();await page.locator('#studyAuto').check();await page.evaluate(()=>{document.querySelector('[data-action="study-choice"][data-index="1"]').click();document.querySelector('[data-action="study-submit"]').click()});await expect(page.locator('.study-feedback')).toContainText('정답입니다');await expect(page.locator('.choice.right')).toContainText('Right');await expect(page.locator('[data-action="study-next"]')).toBeEnabled();
  await page.locator('#main').evaluate(el=>el.focus());await expect(page.locator('#main')).toHaveCSS('outline-style','none')
 });
+
+test('discard workshop removes only its draft and never commits changes',async({page})=>{
+ await open(page);
+ await make(page,'deck','Keep draft');await page.locator('[data-action="home"]').click();await page.locator('#modalOK').click();
+ await make(page,'deck','Discard me');await startEditor(page);await page.locator('#frontEditor').fill('Discarded question');await page.locator('#backEditor').fill('Discarded answer');await save(page);
+ await page.locator('[data-action="home"]').click();await expect(page.locator('#modalDiscard')).toHaveText('저장하지 않고 나가기');await page.locator('#modalDiscard').click();await expect(page.locator('.decktile')).toHaveCount(0);
+ await page.locator('[data-nav="drafts"]').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Keep draft');
+ await make(page,'deck','Existing');await startEditor(page);await page.locator('#frontEditor').fill('Original question');await page.locator('#backEditor').fill('Original answer');await save(page);await finishDeck(page);
+ await page.locator('.decktile [data-action="open-deck"]').click();await page.locator('#workName').fill('Changed name');await page.locator('[data-action="edit-card"]').click();await page.locator('#frontEditor').fill('Unsaved edit');
+ await page.locator('[data-nav="home"]').click();await page.locator('#modalDiscard').click();await expect(page.locator('.decktile h3')).toHaveText('Existing');
+ await page.reload();await page.locator('[data-nav="drafts"]').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Keep draft');
+ await page.locator('[data-nav="home"]').click();await page.locator('.decktile [data-action="open-deck"]').click();await expect(page.locator('#workName')).toHaveValue('Existing');await expect(page.locator('.cardrow')).toContainText('Original question');
+});

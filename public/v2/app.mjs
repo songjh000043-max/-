@@ -40,12 +40,30 @@ function draw(){
 }
 function item(s,k,id){return (k==='folder'?s.folders:k==='deck'?s.decks:s.cards).find(x=>x.id===id)}
 function selected(){return [...ctx.selected].map(key=>{const p=key.indexOf(':');return{kind:key.slice(0,p),id:key.slice(p+1)}}).filter(x=>item(ctx.state,x.kind,x.id))}
-async function leaveWorkshop(){const w=ctx.work;if(!w)return true;if(w.committing||w.pdf?.busy||w.attachmentBusy){toast('처리 중인 작업을 마친 후 이동하세요.');return false}if(!await ask('덱 제작을 나갈까요?','<p>작성 중인 덱과 카드는 임시 저장에 보관됩니다. 나중에 이어서 작업할 수 있습니다.</p>',{ok:'임시 저장 후 나가기'}))return false;if(ctx.work!==w)return false;if(ctx.route==='pdf')await savePDFDraft(w);if(ctx.route==='editor'&&w.bulkDetail!==undefined&&w.bulk&&w.editing){w.bulk.rows[w.bulkDetail]=structuredClone(w.editing);w.drafts=w.drafts.filter(x=>x.id!==w.editing.id);delete w.bulkDetail;w.editing=null}await w.persistDrafts();ctx.work=null;return true}
+async function leaveWorkshop(){
+ const w=ctx.work;if(!w)return true;if(w.leaving)return false;
+ if(w.committing||w.pdf?.busy||w.attachmentBusy){toast('처리 중인 작업을 마친 후 이동하세요.');return false}
+ w.leaving=true;
+ try{
+  const choice=await ask('덱 제작을 나갈까요?','<p>임시 저장하면 나중에 이어서 작업할 수 있습니다.</p><p class="small muted" style="margin-top:8px">저장하지 않고 나가면 현재 작성본과 저장하지 않은 변경사항이 사라집니다. 이미 저장된 덱과 원본 카드는 그대로 유지됩니다.</p>',{ok:'임시 저장 후 나가기',discard:'저장하지 않고 나가기'});
+  if(!choice||ctx.work!==w)return false;
+  if(choice==='discard'){
+   const prior=ctx.drafts,key=accountKey;
+   w.discarding=true;ctx.drafts=prior.filter(x=>x.id!==w.workshop.id);
+   try{await persistDrafts()}catch(err){if(accountKey===key){ctx.drafts=prior;w.discarding=false}throw err}
+   if(ctx.work===w)ctx.work=null;
+   return accountKey===key;
+  }
+  if(ctx.route==='pdf')await savePDFDraft(w);
+  if(ctx.route==='editor'&&w.bulkDetail!==undefined&&w.bulk&&w.editing){w.bulk.rows[w.bulkDetail]=structuredClone(w.editing);w.drafts=w.drafts.filter(x=>x.id!==w.editing.id);delete w.bulkDetail;w.editing=null}
+  await w.persistDrafts();if(ctx.work!==w)return false;ctx.work=null;return true
+ }finally{w.leaving=false}
+}
 function openFolder(id){ctx.folderId=id||null;route('home')}
 function openDeck(id){if(ctx.work?.deckId===id){route('deck');return}const d=item(ctx.state,'deck',id);if(!d)return toast('덱을 찾을 수 없습니다.');ctx.deckId=id;ctx.folderId=d.folderId;return openWorkshop(id)}
-function ask(title,body,{ok='확인',danger=false,onOpen=null,readValues=null,chooser=false}={}){
- if(dialog.open)return Promise.resolve(null);cancelDrag?.();$('#modalOK').disabled=false;dialog.classList.toggle('chooser',chooser);$('#modalFooter').hidden=chooser;$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalOK').textContent=ok;$('#modalOK').classList.toggle('danger',danger);dialog.returnValue='cancel';
- return new Promise(resolve=>{dialog.addEventListener('close',()=>{let value=null;if(dialog.returnValue==='ok')value=readValues?readValues():true;resolve(value)},{once:true});dialog.showModal();$('#modalTitle').focus({preventScroll:true});onOpen?.()})
+function ask(title,body,{ok='확인',danger=false,onOpen=null,readValues=null,chooser=false,discard=null}={}){
+ if(dialog.open)return Promise.resolve(null);cancelDrag?.();$('#modalOK').disabled=false;dialog.classList.toggle('chooser',chooser);$('#modalFooter').hidden=chooser;$('#modalDiscard').hidden=!discard;$('#modalDiscard').textContent=discard||'';$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalOK').textContent=ok;$('#modalOK').classList.toggle('danger',danger);dialog.returnValue='cancel';
+ return new Promise(resolve=>{dialog.addEventListener('close',()=>{let value=null;if(dialog.returnValue==='ok')value=readValues?readValues():true;else if(discard&&dialog.returnValue==='discard')value='discard';resolve(value)},{once:true});dialog.showModal();$('#modalTitle').focus({preventScroll:true});onOpen?.()})
 }
 async function confirm(title,message,ok='확인'){const destructive=ok.includes('삭제')||ok.includes('초기화');const label=ok.replace(/^예,\s*/,'');return !!await ask(title,'<p>'+esc(message)+'</p>',{ok:label,danger:destructive})}
 async function createOrEdit(kind,id=null){
@@ -162,9 +180,9 @@ async function openWorkshop(id=null,saved=null){
  let d=saved||(id&&ctx.drafts.find(x=>x.kind==='deck'&&x.existing&&x.deckId===id))||makeWorkshop(ctx.state,ctx.folderId,id);
  const key=accountKey;d.workspace.folders=structuredClone(ctx.state.folders);if(d.workspace.decks[0].folderId&&!d.workspace.folders.some(x=>x.id===d.workspace.decks[0].folderId))d.workspace.decks[0].folderId=null;
  if(!ctx.drafts.some(x=>x.id===d.id))ctx.drafts.push(d);
- const w={workshop:d,state:d.workspace,live:()=>ctx.state,deckId:d.deckId,selected:new Set(),selectMode:false,visible:[],drafts:d.children||[],editing:null,bulk:d.bulk||null,pdf:null,dragActive:false,draw:()=>{if(ctx.work===w)draw()},go:r=>{if(ctx.work===w)route(r)},toast,fail,ask,confirm,read,store,accountKey:key,get route(){return ctx.work===w?ctx.route:''},get locked(){return ctx.locked||accountKey!==key},get folderId(){return d.workspace.decks[0].folderId},openDeck:()=>{if(ctx.work===w){if(ctx.route==='bulk')w.bulk=null;w.persistDrafts().then(async()=>{if(ctx.work===w){route('deck');if(!d.activeAttachment&&d.attachments?.length&&!w.bulk)await openAttachment(w,d.attachments[0].id)}}).catch(fail)}}};
+ const w={workshop:d,state:d.workspace,live:()=>ctx.state,deckId:d.deckId,selected:new Set(),selectMode:false,visible:[],drafts:d.children||[],editing:null,bulk:d.bulk||null,pdf:null,dragActive:false,draw:()=>{if(ctx.work===w)draw()},go:r=>{if(ctx.work===w)route(r)},toast,fail,ask,confirm,read,store,accountKey:key,get route(){return ctx.work===w?ctx.route:''},get locked(){return ctx.locked||accountKey!==key||!!w.discarding},get folderId(){return d.workspace.decks[0].folderId},openDeck:()=>{if(ctx.work===w){if(ctx.route==='bulk')w.bulk=null;w.persistDrafts().then(async()=>{if(ctx.work===w){route('deck');if(!d.activeAttachment&&d.attachments?.length&&!w.bulk)await openAttachment(w,d.attachments[0].id)}}).catch(fail)}}};
  w.finishAttachment=async()=>{const id=d.activeAttachment;if(!id)return;d.attachments=(d.attachments||[]).filter(x=>x.id!==id);d.activeAttachment=null;await w.persistDrafts()};
- w.persistDrafts=async()=>{if(accountKey!==key||!ctx.drafts.some(x=>x.id===d.id))return;d.workspace=w.state;d.children=w.drafts;d.bulk=w.bulk;d.updatedAt=Date.now();await persistDrafts()};
+ w.persistDrafts=async()=>{if(w.discarding||accountKey!==key||!ctx.drafts.some(x=>x.id===d.id))return;d.workspace=w.state;d.children=w.drafts;d.bulk=w.bulk;d.updatedAt=Date.now();await persistDrafts()};
  initShelf(w);let queue=Promise.resolve();w.mutate=(fn,{render=true,history=true}={})=>{const job=queue.catch(()=>{}).then(async()=>{if(w.locked||ctx.work!==w)throw Error('제작 화면이 변경되었습니다.');const prior=w.state,next=structuredClone(prior),before=historySnapshot(prior);const result=await fn(next);M.validate(next);const h=d.history,previousHistory={undo:[...h.undo],redo:[...h.redo]};if(history)pushHistory(h,before,historySnapshot(next));w.state=next;try{await w.persistDrafts()}catch(err){w.state=prior;d.workspace=prior;d.history=previousHistory;throw err}if(render){const top=main.querySelector('.work-target')?.scrollTop||0,sourceTop=main.querySelector('.shelf-tree')?.scrollTop||0,oldRects=new Map([...main.querySelectorAll('.work-target [data-item-kind=card]')].map(el=>[el.dataset.itemId,el.getBoundingClientRect()]));w.draw();const a=main.querySelector('.work-target'),b=main.querySelector('.shelf-tree');if(a)a.scrollTop=top;if(b)b.scrollTop=sourceTop;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of main.querySelectorAll('.work-target [data-item-kind=card]')){const old=oldRects.get(el.dataset.itemId);if(!old)continue;const now=el.getBoundingClientRect(),dy=old.top-now.top;if(Math.abs(dy)>2)el.animate?.([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:180,easing:'cubic-bezier(.2,.75,.25,1)'})}}return result});queue=job;return job};
  ctx.work=w;ctx.deckId=d.deckId;await w.persistDrafts();route('deck')
 }
