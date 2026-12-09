@@ -40,7 +40,7 @@ function iconButton(icon,label,attrs,extra=''){return '<button type="button" cla
 function grip(kind,id,disabled=false){return '<button type="button" class="grip" data-grip="'+kind+'" data-grip-id="'+esc(id)+'" title="잡고 드래그해서 이동" aria-label="잡고 드래그해서 이동" '+(disabled?'disabled':'')+'>'+svgIcon('grip')+'</button>'}
 function folderArt(){return '<svg class="folder-art" viewBox="0 0 40 34" width="40" height="34" aria-hidden="true"><path fill="#e8b34f" d="M3 4a3 3 0 0 1 3-3h9l5 5h14a3 3 0 0 1 3 3v19H3z"/><path fill="#fff0b8" d="M7 7h26v15H7z"/><path fill="#f8ce72" d="M3 11h34a2 2 0 0 1 2 2l-2 16a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4L1 13a2 2 0 0 1 2-2z"/><path d="M4 12h32" stroke="#ffe5a5" stroke-width="1.5" stroke-linecap="round"/><circle cx="16" cy="22" r="1.1" fill="#9e702f"/><circle cx="24" cy="22" r="1.1" fill="#9e702f"/><path d="M18 25q2 2 4 0" fill="none" stroke="#9e702f" stroke-linecap="round" stroke-width="1.2"/></svg>'}
 function askConfirm(title,message,action='예'){
- const dialog=$('#confirmDialog');if(dialog.open)return Promise.resolve(false);$('#confirmTitle').textContent=title;$('#confirmMessage').textContent=message;$('#confirmYes').textContent=action;dialog.returnValue='no';
+ const dialog=$('#confirmDialog');if(dialog.open)return Promise.resolve(false);$('#confirmTitle').textContent=title;$('#confirmMessage').textContent=message;$('#confirmYes').textContent=action;$('#confirmYes').dataset.danger=String(action.includes('삭제'));dialog.returnValue='no';
  return new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true});dialog.showModal();$('#confirmNo').focus()})
 }
 async function deleteFolder(id){const f=folderById(id),before=state;if(!f||!await askConfirm('정말 삭제하시겠습니까?','“'+f.name+'” 폴더만 삭제됩니다. 안에 있던 덱과 학습 기록은 홈으로 이동합니다.','예, 삭제')||state!==before||!folderById(id))return;state.deckMeta.forEach(m=>{if(m.folderId===id)m.folderId=''});state.folders=state.folders.filter(x=>x.id!==id);if(currentFolder===id)currentFolder='';save();show('home')}
@@ -76,21 +76,22 @@ function hitDestination(p){
  if(home&&currentFolder)return {el:home,id:''};
  return null
 }
+function layoutRect(n){const r=n.getBoundingClientRect();let x=0,y=0;try{const t=getComputedStyle(n).transform;if(t!=='none'){const m=new DOMMatrixReadOnly(t);x=m.m41;y=m.m42}}catch{}return{left:r.left-x,right:r.right-x,top:r.top-y,bottom:r.bottom-y,width:r.width,height:r.height}}
 function updateDrag(p,allowReorder=true){
  if(!p.started)return;
  p.ghost.style.transform='translate3d('+(p.x-p.offsetX)+'px,'+(p.y-p.offsetY)+'px,0) scale(1.015)';
  const dest=hitDestination(p);if(dest){if(p.dropEl!==dest.el){clearDrop(p);p.dropEl=dest.el;dest.el.classList.add('folder-target')}p.destination=dest.id;return}clearDrop(p);
  if(!allowReorder||p.kind!=='card'&&state.library.sort!=='manual')return;
- const el=document.elementFromPoint(p.x,p.y),target=p.kind==='card'?el?.closest('.cardrow'):el?.closest('[data-order-kind="'+p.kind+'"]');
+ const target=nodesIn(p).find(n=>{const r=layoutRect(n);return p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=r.bottom});
  if(!target||target===p.source||target.parentElement!==p.parent)return;
  const ns=nodesIn(p),i=ns.indexOf(p.source),j=ns.indexOf(target);if(i<0||j<0||i===j)return;
  // Only swap when the pointer enters the inner portion of a neighbor; prevents jitter at edges.
- const r=target.getBoundingClientRect();if(p.x<r.left+Math.min(8,r.width*.08)||p.x>r.right-Math.min(8,r.width*.08)||p.y<r.top+Math.min(8,r.height*.15)||p.y>r.bottom-Math.min(8,r.height*.15))return;
+ const r=layoutRect(target);if(p.x<r.left+Math.min(8,r.width*.08)||p.x>r.right-Math.min(8,r.width*.08)||p.y<r.top+Math.min(8,r.height*.15)||p.y>r.bottom-Math.min(8,r.height*.15))return;
  if(p.lastTarget===target&&performance.now()-p.lastSwap<180)return;
  p.lastTarget=target;p.lastSwap=performance.now();animateReflow(p,target,j>i)
 }
 function startGhost(p){
- p.started=true;const r=p.source.getBoundingClientRect(),g=p.source.cloneNode(true);g.removeAttribute('id');g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));g.setAttribute('aria-hidden','true');g.inert=true;g.classList.add('drag-ghost');g.style.width=r.width+'px';g.style.height=r.height+'px';document.body.appendChild(g);p.ghost=g;p.source.classList.add('drag-placeholder');document.body.classList.add('is-dragging');updateDrag(p,false);
+ p.started=true;const r=p.source.getBoundingClientRect(),g=p.source.cloneNode(true);g.removeAttribute('id');g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));g.setAttribute('aria-hidden','true');g.inert=true;g.classList.add('drag-ghost');if(p.parent.classList.contains('library-list'))g.classList.add('ghost-list');g.style.width=r.width+'px';g.style.height=r.height+'px';document.body.appendChild(g);p.ghost=g;p.source.classList.add('drag-placeholder');document.body.classList.add('is-dragging');updateDrag(p,false);
  const tick=()=>{if(pointerDrag!==p)return;let speed=p.y<110?-Math.min(20,(110-p.y)/4):p.y>innerHeight-85?Math.min(20,(p.y-innerHeight+85)/4):0;if(speed){window.scrollBy(0,speed);updateDrag(p)}p.frame=requestAnimationFrame(tick)};p.frame=requestAnimationFrame(tick)
 }
 function finishDrag(cancel=false){
