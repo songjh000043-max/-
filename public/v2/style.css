@@ -146,3 +146,40 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
 /* Quiet inline creation controls, consistent with the workshop toolbar. */
 .compose-tools{gap:6px}.compose-tools button{background:var(--surface);border:1px solid var(--line);font-size:13px;padding:8px 12px;box-shadow:none}.compose-tools button svg{color:var(--brand);width:16px;height:16px}.compose-tools button[aria-expanded=true]{border-color:var(--brand);background:var(--sub)}.attach-panel{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px;display:grid;gap:7px;animation:dc-dialog-in 150ms var(--ease) both}.attach-drop{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;padding:13px 8px;border:1px dashed var(--line);border-radius:8px;cursor:pointer;font-weight:500;margin:0}.attach-drop svg{width:18px;height:18px;color:var(--brand)}.attach-drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.attach-panel .row button{font-size:12px;padding:5px 9px}.bulk-compose{max-width:1000px;margin:auto;min-width:0}.bulk-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.bulk-card{min-width:0}.bulk-card select{width:auto;max-width:180px}.bulk-card .bulk-mcq[hidden]{display:none}.card-note{font-size:13px;line-height:1.5;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0}.editarea{position:relative;width:100%;min-width:0}.editarea .check-label{position:relative}.editarea #continuous{position:relative;z-index:1}.editarea .panel{min-width:0}.editor-actions{position:relative}
 @media(max-width:850px){.bulk-fields{grid-template-columns:minmax(0,1fr);gap:7px}.compose-tools{flex:1}.compose-tools button{flex:1;min-height:44px}.bulk-card{padding:12px}.editor-actions{position:sticky;bottom:0}.attach-panel .row button{min-height:40px}}
+
+/* Finishing pass: shared modal controls, compact unified toolbar, stable switches. */
+.modal-heading{flex-wrap:nowrap;gap:12px}.modal-heading h2{min-width:0;overflow-wrap:anywhere;outline:none}
+.modal-heading>.modal-close{width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--muted);flex:0 0 36px;padding:8px;box-shadow:none}
+.modal-heading>.modal-close svg{width:20px;height:20px;display:block}
+.modal-heading>.modal-close:hover{background:var(--sub);color:var(--ink)}
+.modal-heading>.modal-close:active{transform:scale(.95)}
+.modal-heading>.modal-close:focus:not(:focus-visible){outline:none}
+.modal-heading>.modal-close:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.unified-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.unified-tools button{font-size:12px;padding:8px 10px;min-height:38px;border-radius:8px;box-shadow:none;white-space:nowrap;gap:5px}
+.unified-tools button svg{width:16px;height:16px;color:var(--muted)}
+.unified-tools button[aria-expanded=true]{background:var(--sub);border-color:var(--brand);color:var(--ink)}
+.unified-tools button[aria-expanded=true]>svg{color:var(--brand)}
+.tool-separator{width:1px;height:24px;background:var(--line);margin:0 2px}
+.tool-chevron{display:inline-flex;align-items:center;justify-content:center;transition:transform 220ms cubic-bezier(.2,.75,.25,1)}
+.shelf-toggle[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
+.tool-chevron svg{width:13px!important;height:13px!important}
+.shelf-panel,.attach-panel{animation:none}
+.attach-drop{min-height:62px;gap:9px;padding:12px;color:var(--ink);background:var(--sub);border:1px dashed var(--line);transition:background .18s,border-color .18s}
+.attach-drop:hover,.attach-drop:focus-within,.attach-drop.drop-target{border-color:var(--brand);background:var(--accent)}
+.attach-drop span{display:block;position:relative;color:var(--ink);text-align:center;font-size:13px;pointer-events:none}
+.attach-drop input[type=file]{position:absolute;inset:0;opacity:0;z-index:1;cursor:pointer;margin:0;height:100%;width:100%}
+.attach-caption{gap:6px}.attach-caption .guide-link{border:0;background:transparent;color:var(--brand);font-weight:600;font-size:12px;padding:6px 7px;min-height:32px}
+.attach-caption .guide-link:hover{background:var(--sub)}.guide-link svg{width:15px;height:15px}
+.file-guide{display:grid;gap:14px;font-size:13px;line-height:1.65}.file-guide section{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:7px}.file-guide h3{display:flex;gap:7px;align-items:center;font-size:14px}.file-guide h3 svg{height:17px;width:17px;color:var(--brand);flex:none}.file-guide pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--sub);border-radius:8px;padding:10px;font-size:11px;line-height:1.55;margin:0}.file-guide small{color:var(--muted)}
+.palette .custom-swatch{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:32px;height:32px;border-radius:50%;padding:3px;border:1px solid var(--line);background:var(--surface);overflow:hidden;cursor:pointer;flex:none}
+.palette .custom-swatch::-webkit-color-swatch-wrapper{padding:0;border-radius:50%}.palette .custom-swatch::-webkit-color-swatch{border:0;border-radius:50%}
+.palette .custom-swatch::-moz-color-swatch{border:0;border-radius:50%}
+.palette .swatch{flex:none;transition:box-shadow .16s,outline-color .16s}
+.switch-track{box-sizing:border-box;flex:none;transition:background-color 240ms cubic-bezier(.2,.75,.25,1)}
+.switch-track:after{transition:transform 240ms cubic-bezier(.2,.75,.25,1),box-shadow .2s}
+.switch-label{font-size:0!important;width:28px;min-width:28px;text-align:left}
+.switch-label:after{content:'OFF';font-size:10px;color:var(--muted);transition:color .2s}
+.switch-ui input:checked~.switch-label:after{content:'ON';color:var(--brand);font-weight:700}
+@media(max-width:850px){.modal-heading>.modal-close{width:44px;height:44px;flex-basis:44px;padding:12px}.unified-tools{gap:6px}.unified-tools button{min-height:44px;max-width:100%;font-size:12px;padding:9px 10px}.unified-tools .tool-separator{display:none}.palette .custom-swatch{width:35px;height:35px}.attach-caption .guide-link{min-height:44px}.file-guide{font-size:13px}.shelf-panel{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.switch-track,.switch-track:after,.tool-chevron,.palette .swatch{transition:none!important}}

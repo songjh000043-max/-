@@ -63,7 +63,7 @@ function sourceRows(w){
 export function shelfView(w){
  const f=initShelf(w),ratio=Math.max(25,Math.min(65,settingsRead('dc2-shelf-ratio',40))),height=Math.max(30,Math.min(75,settingsRead('dc2-shelf-height',52)));
  const opts=(a,v)=>a.map(([k,t])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+t+'</option>').join('');
- return '<section class="shelf-panel" aria-label="카드 보관함" style="--shelf-height:'+height+'dvh"><div class="shelf-mobile-resize" data-split="height" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="보관함 높이 조절"></div><div class="shelf-head row between"><h3>카드 보관함</h3>'+button('work-copy','닫기')+'</div><div class="shelf-modes row">'+button('shelf-mode','복사','data-value="copy" aria-pressed="'+(f.mode==='copy')+'"')+button('shelf-mode','이동','data-value="move" aria-pressed="'+(f.mode==='move')+'"')+'<span class="small muted">'+(f.mode==='move'?'최종 저장 시 이동':'원본 유지')+'</span></div><input id="shelfSearch" placeholder="덱·카드 검색" value="'+esc(f.query)+'"><div class="shelf-filters"><select data-shelf-filter="rating" aria-label="학습 상태">'+opts([['','전체 상태'],['known','암기 완료'],['missed','오답'],['seen','확인'],['fresh','미학습']],f.rating)+'</select><select data-shelf-filter="type" aria-label="카드 유형">'+opts([['','전체 유형'],...Object.entries(typeNames)],f.type)+'</select></div><label class="check-label"><input type="checkbox" data-shelf-filter="star" '+(f.star?'checked':'')+'>즐겨찾기만</label><div class="shelf-tree" tabindex="0">'+sourceRows(w)+'</div><div class="shelf-footer"><div class="row between"><strong id="shelfCount">'+f.selected.length+'장 선택</strong>'+button('shelf-all','표시 전체')+button('shelf-clear','해제')+'</div>'+button('shelf-add',f.selected.length+'장 '+(f.mode==='move'?'이동':'추가'),'class="primary" '+(!f.selected.length?'disabled':''))+'</div></section>'
+ return '<section class="shelf-panel" id="cardShelf" aria-label="카드 보관함" style="--shelf-height:'+height+'dvh"><div class="shelf-mobile-resize" data-split="height" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="보관함 높이 조절"></div><div class="shelf-head row between"><h3>카드 보관함</h3>'+button('work-copy','닫기')+'</div><div class="shelf-modes row">'+button('shelf-mode','복사','data-value="copy" aria-pressed="'+(f.mode==='copy')+'"')+button('shelf-mode','이동','data-value="move" aria-pressed="'+(f.mode==='move')+'"')+'<span class="small muted">'+(f.mode==='move'?'최종 저장 시 이동':'원본 유지')+'</span></div><input id="shelfSearch" placeholder="덱·카드 검색" value="'+esc(f.query)+'"><div class="shelf-filters"><select data-shelf-filter="rating" aria-label="학습 상태">'+opts([['','전체 상태'],['known','암기 완료'],['missed','오답'],['seen','확인'],['fresh','미학습']],f.rating)+'</select><select data-shelf-filter="type" aria-label="카드 유형">'+opts([['','전체 유형'],...Object.entries(typeNames)],f.type)+'</select></div><label class="check-label"><input type="checkbox" data-shelf-filter="star" '+(f.star?'checked':'')+'>즐겨찾기만</label><div class="shelf-tree" tabindex="0">'+sourceRows(w)+'</div><div class="shelf-footer"><div class="row between"><strong id="shelfCount">'+f.selected.length+'장 선택</strong>'+button('shelf-all','표시 전체')+button('shelf-clear','해제')+'</div>'+button('shelf-add',f.selected.length+'장 '+(f.mode==='move'?'이동':'추가'),'class="primary" '+(!f.selected.length?'disabled':''))+'</div></section>'
 }
 export function splitView(w,body){
  const f=initShelf(w),ratio=Math.max(25,Math.min(65,settingsRead('dc2-shelf-ratio',40)));
@@ -102,7 +102,19 @@ export async function addFromShelf(w,ids,index=w.state.cards.length){
 export async function shelfAction(w,d){
  const f=initShelf(w),s=w.live(),toggle=(a,id)=>a.includes(id)?a.filter(x=>x!==id):[...a,id];
  switch(d.action){
- case'work-copy':f.open=!f.open;break;
+ case'work-copy':{
+  if(w.shelfToggling)return true;w.shelfToggling=true;
+  try{
+   const next=!f.open,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,mobile=matchMedia('(max-width:850px)').matches;
+   const toolbar=document.querySelector('.shelf-toggle');if(toolbar)toolbar.setAttribute('aria-expanded',String(next));
+   const easing='cubic-bezier(.2,.75,.25,1)';
+   if(!next&&!reduce){const panel=document.querySelector('.shelf-panel'),divider=document.querySelector('.shelf-divider');if(panel?.animate){const anim=panel.animate([{opacity:1,transform:'none'},{opacity:0,transform:mobile?'translateY(24px)':'translateY(-8px)'}],{duration:150,easing,fill:'forwards'});divider?.animate?.([{opacity:1},{opacity:0}],{duration:150,fill:'forwards'});await anim.finished.catch(()=>{})}}
+   f.open=next;redraw(w);
+   if(next&&!reduce){const panel=document.querySelector('.shelf-panel');panel?.animate?.([{opacity:0,transform:mobile?'translateY(28px)':'translateY(-9px)'},{opacity:1,transform:'none'}],{duration:230,easing});}
+   await w.persistDrafts();
+  }finally{w.shelfToggling=false}
+  return true
+ }
  case'shelf-mode':f.mode=d.value==='move'?'move':'copy';break;
  case'shelf-folder':f.folders=toggle(f.folders,d.id);break;
  case'shelf-deck':f.decks=toggle(f.decks,d.id);break;
