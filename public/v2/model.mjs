@@ -1,9 +1,9 @@
 
 /* Daily Cards 2.0: pure model, no network or UI dependencies. */
 export const VERSION=2;
-export const DEFAULT_FOLDER_COLOR='#E9B949',DEFAULT_DECK_COLOR='#24755F';
+export const DEFAULT_FOLDER_COLOR='#FFCA47',DEFAULT_DECK_COLOR='#70D629';
 export const TYPES=['basic','image','mcq','text','cloze','occlusion'];
-export const PALETTE=['#E9B949','#E58B42','#DC7777','#DA91B8','#A18BD5','#719BDE','#64BCC3','#73AD89','#A6B76E','#929CA7','#B39379','#526D65'];
+export const PALETTE=['#FFCA47','#FF9D42','#FF647C','#FF9DD7','#B591FA','#53A7F5','#32C7DF','#70D629','#A8E85D','#8793A5','#D5A479','#526D9A'];
 export const id=()=>crypto.randomUUID();
 const clone=x=>structuredClone(x);
 const arr=x=>Array.isArray(x)?x:[];

@@ -307,3 +307,16 @@ test('phone list layout is shorter than grid, with thin progress and accessible 
  await page.setViewportSize({width:320,height:568});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await tile.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.prompt')).toContainText('Question')
 });
+
+test('playful design uses bright rounded controls and keeps mobile list and dark mode intact',async({page})=>{
+ await open(page);await page.locator('#theme').evaluate(el=>{if(el.getAttribute('aria-checked')==='true')el.click()});
+ await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ await expect(page.locator('header')).toHaveCSS('background-color','rgb(255, 255, 255)');
+ await expect(page.locator('#new')).toHaveCSS('background-color','rgb(112, 214, 41)');
+ await expect(page.locator('#new')).toHaveCSS('border-radius','16px');
+ await make(page,'deck','Playful deck');await expect(page.locator('.work-meta')).toHaveCSS('border-radius','20px');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
+ await expect(page.locator('.decktile')).toHaveCSS('border-radius','20px');
+ await page.setViewportSize({width:390,height:844});await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.decktile .compact-progress')).toHaveCSS('height','12px');await expect(page.locator('.decktile .studybuttons small').first()).toBeHidden();
+ await page.locator('#theme').click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await expect(page.locator('header')).toHaveCSS('background-color','rgb(34, 47, 64)');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await page.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.prompt')).toContainText('Question')
+});
