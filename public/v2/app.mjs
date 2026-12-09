@@ -5,9 +5,9 @@ import {bindDrag} from './drag.mjs';
 import {initAccount} from './account.mjs';
 import {studyView,startStudy,studyAction,studyChange} from './study.mjs';
 import {editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData} from './editor.mjs';
-import {pdfView,openPDF,pdfAction,pdfChange,pdfInput} from './pdf.mjs';
+import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft} from './pdf.mjs';
 const main=$('#main'),dialog=$('#modal');
-const ctx={state:M.empty(),route:'home',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,locked:false};
+const ctx={state:M.empty(),route:'home',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,locked:false};
 let db,writeQueue=Promise.resolve(),toastTimer,rendering=false,accountKey='v2:guest';
 function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open('dailycards',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('data'))r.result.createObjectStore('data')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function read(key){return new Promise((ok,no)=>{const r=db.transaction('data').objectStore('data').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
@@ -20,7 +20,7 @@ async function mutate(fn,{render=true}={}){
  const key=accountKey;
  const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=structuredClone(expected);const result=await fn(next);M.validate(next);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();return result});writeQueue=job;return job
 }
-function route(r){ctx.route=r;ctx.selectMode=false;ctx.selected.clear();$('#sidebar').classList.remove('open');if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
+function route(r){ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();$('#sidebar').classList.remove('open');if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
 function applyTheme(){const t=ctx.state.settings.theme;document.documentElement.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;$('#theme').innerHTML=icon(document.documentElement.dataset.theme==='dark'?'moon':'sun');}
 function nav(){const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];$('#nav').innerHTML=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':'')+'</button>').join('')}
 function draw(){
@@ -72,7 +72,11 @@ async function onAction(d,b,e){
  case'star':await mutate(s=>{const x=item(s,k,id);if(x)x.star=!x.star});break;
  case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;
  case'duplicate':await mutate(s=>M.duplicate(s,k,id));toast('사본을 만들었습니다.');break;
- case'restore':await mutate(s=>M.restore(s,id));toast('복원했습니다.');break;
+ case'restore':await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast('복원했습니다.');break;
+ case'trash-select-all':ctx.trashSelected=new Set(ctx.state.trash.map(e=>e.id));draw();break;
+ case'trash-select-none':ctx.trashSelected.clear();draw();break;
+ case'trash-restore-selected':{const ids=[...ctx.trashSelected];if(!ids.length)break;await mutate(s=>{for(const k of ids)M.restore(s,k)});ctx.trashSelected.clear();draw();toast('선택한 자료를 복원했습니다.');break}
+ case'trash-purge-selected':{const ids=[...ctx.trashSelected];if(ids.length&&await confirm('영구 삭제하시겠습니까?','선택한 자료는 복구할 수 없습니다.','예, 삭제')){await mutate(s=>M.purge(s,ids));ctx.trashSelected.clear();draw()}break}
  case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','예, 삭제'))await mutate(s=>M.purge(s,[id]));break;
  case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','예, 삭제'))await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));break;
  case'layout':await mutate(s=>s.settings.layout=d.value);break;
@@ -84,13 +88,14 @@ async function onAction(d,b,e){
  case'star-study':startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
  case'add-card':{const mode=await ask('카드 추가','<div class="stack"><label class="check-label"><input type="radio" name="addMode" value="single" checked>직접 작성 / 사진 붙여넣기</label><label class="check-label"><input type="radio" name="addMode" value="bulk">일괄 작성</label><label class="check-label"><input type="radio" name="addMode" value="pdf">PDF 가져오기</label><label class="check-label"><input type="radio" name="addMode" value="data">JSON / CSV / TSV 가져오기</label></div>',{ok:'열기',readValues:()=>document.querySelector('[name=addMode]:checked')?.value});if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':await openEditor(ctx,id);break;case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
- case'draft-open':await openEditor(ctx,null,id);break;case'draft-delete':if(await confirm('임시 작성본 삭제','이 기기에 저장된 작성본을 지웁니다.','예, 삭제')){ctx.drafts=ctx.drafts.filter(x=>x.id!==id);await persistDrafts();draw()}break;
+ case'draft-open':{const d=ctx.drafts.find(x=>x.id===id);if(d?.kind==='pdf')await resumePDFDraft(ctx,d);else await openEditor(ctx,null,id);break}case'draft-delete':if(await confirm('임시 작성본 삭제','이 기기에 저장된 작성본을 지웁니다.','예, 삭제')){ctx.drafts=ctx.drafts.filter(x=>x.id!==id);await persistDrafts();draw()}break;
  case'save-keywords':{const words=[...new Set($('#keywords').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];await mutate(s=>s.settings.keywords=words);toast('사전을 저장했습니다.');break}
  case'export':exportBackup();break;case'restore-backup':$('#backupFile').click();break;
  }
 }
 main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;Promise.resolve(onAction(b.dataset,b,e)).catch(fail)});
 main.addEventListener('change',async e=>{try{const x=e.target;if(ctx.route==='editor'&&await editorChange(ctx,x,e))return;if(ctx.route==='pdf'&&await pdfChange(ctx,x,e))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
+ if(x.dataset.trashCheck!==undefined){x.checked?ctx.trashSelected.add(x.dataset.trashCheck):ctx.trashSelected.delete(x.dataset.trashCheck);draw();return}
  if(x.dataset.select){const key=x.dataset.select+':'+x.dataset.id;x.checked?ctx.selected.add(key):ctx.selected.delete(key);draw();return}
  if(x.id==='sort')await mutate(s=>s.settings.sort=x.value);
  else if(x.id==='themeSetting')await mutate(s=>s.settings.theme=x.value);
