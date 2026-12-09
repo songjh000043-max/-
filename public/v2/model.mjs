@@ -10,7 +10,7 @@ const arr=x=>Array.isArray(x)?x:[];
 export const normalizeText=x=>String(x??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ko');
 export const color=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v.toUpperCase():fallback;
 const unique=(a,label)=>{const s=new Set();for(const x of a){if(typeof x.id!=='string'||!x.id||s.has(x.id))throw Error(label+' ID 오류');s.add(x.id)}return s};
-export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true,keywords:['nerve','artery','vein','muscle','syndrome','carcinoma','deficiency','inhibitor']}}}
+export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true}}}
 export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
 export async function attachMedia(s,data){if(typeof data!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data))throw Error('지원하지 않는 이미지 형식');const key=await hash(data);s.media[key]??={data};return key}
 function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia)].filter(x=>typeof x==='string')}
@@ -109,15 +109,6 @@ export function signature(c){return JSON.stringify([c.type,normalizeText(c.front
 export function duplicateCandidates(s,c){const key=signature(c);return s.cards.filter(x=>x.id!==c.id&&signature(x)===key)}
 export function ratingStatus(value){return value==='known'||value==='missed'?value:'fresh'}
 export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[];const match=(v)=>normalizeText(v).includes(term);for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]])for(const x of a){const deck=k==='card'?s.decks.find(d=>d.id===x.deckId):null;if(kind!=='all'&&kind!==k||star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||x.type!==type)||rating&&(k!=='card'||(rating==='fresh'?ratingStatus(s.ratings[x.id]):s.ratings[x.id])!==rating))continue;if(match(k==='card'?[x.front,x.back,x.explanation,x.note,...arr(x.options),JSON.stringify(x.source||'')].join(' '):x.name))out.push({kind:k,item:x})}return out}
-export function clozeCandidates(text,{keywords=[],emphasis=[],density='normal'}={}){
- const raw=String(text),a=[];const add=(start,end,priority)=>{if(start>=0&&end>start&&end<=raw.length&&raw.slice(start,end).trim())a.push({start,end,priority})};
- for(const e of emphasis)if(Number.isInteger(e.start)&&Number.isInteger(e.end))add(e.start,e.end,0);
- for(const m of raw.matchAll(/(?:★|⭐|👑|※|\*{2})\s*([^\n,.;!?]{2,70})/gu))add(m.index+m[0].indexOf(m[1]),m.index+m[0].length,1);
- for(const m of raw.matchAll(/(?<![\p{L}\d])\d+(?:\.\d+)?(?:\s*[~–-]\s*\d+(?:\.\d+)?)?\s*(?:%|°|mmHg|mg\/dL|g\/dL|mL|mg|cm|mm|kg|bpm|시간|일|개월|년)(?![\p{L}])/gu))add(m.index,m.index+m[0].length,2);
- if(density!=='light')for(const k of keywords){if(!String(k).trim())continue;const esc=String(k).replace(/[.*+?^\x24{}()|[\]\\]/g,'\\$&');const pattern=/^[a-z]+$/i.test(k)?'(?:[A-Za-z][A-Za-z-]*\\s+){0,2}\\b'+esc+'\\b':esc;for(const m of raw.matchAll(new RegExp(pattern,'giu')))add(m.index,m.index+m[0].length,3)}
- if(density==='heavy')for(const m of raw.matchAll(/[:：]\s*([^\n.;!?]{2,50})/gu))add(m.index+m[0].indexOf(m[1]),m.index+m[0].length,4);
- const chosen=[];for(const x of a.sort((a,b)=>a.priority-b.priority||a.start-b.start||b.end-a.end)){if(!chosen.some(y=>x.start<y.end&&x.end>y.start))chosen.push(x)}return chosen.sort((a,b)=>a.start-b.start)
-}
 export function makeCloze(text,spans){let out='',at=0;for(const x of [...spans].sort((a,b)=>a.start-b.start)){if(x.start<at||x.end>text.length||x.end<=x.start)continue;out+=text.slice(at,x.start)+'{{'+text.slice(x.start,x.end).replace(/[{}]/g,'')+'}}';at=x.end}return out+text.slice(at)}
 
 export function sentenceClozes(text){
