@@ -78,3 +78,7 @@ test('moving a card leaves other cards in the source resume session',async()=>{
  const s=await M.migrateLegacy(old),source=s.cards.find(c=>c.id==='c1').deckId,d=makeWorkshop(s,null);d.name='Moved';s.settings.sessions={[source]:{ids:['c1','c2'],i:1,results:{c1:'known'},visited:['c1','c2'],attempts:{c2:{submitted:true}},complete:false}};
  stageTransfer(d.workspace,s,['c1'],'move');commitWorkshop(s,d,()=>{});const resume=s.settings.sessions[source];assert.deepEqual(resume.ids,['c2']);assert.equal(resume.i,0);assert.equal(resume.complete,false);assert.deepEqual(resume.attempts,{c2:{submitted:true}})
 });
+
+test('note survives staged copy and final save',async()=>{
+ const s=await M.migrateLegacy(old);s.cards[0].note='short note';const d=makeWorkshop(s,null);d.name='Notes';stageTransfer(d.workspace,s,['c1'],'copy');const deck=commitWorkshop(s,d,()=>{});assert.equal(s.cards.find(c=>c.deckId===deck.id).note,'short note')
+});
