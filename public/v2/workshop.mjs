@@ -12,7 +12,7 @@ export const PREFS=[
  ['shuffleChoices','객관식 선지 섞기','선지의 표시 순서를 무작위로 배치합니다.',true]
 ];
 export function prefs(s,deck){return Object.fromEntries(PREFS.map(([k,_,__,v])=>[k,typeof deck?.studySettings?.[k]==='boolean'?deck.studySettings[k]:typeof s.settings?.[k]==='boolean'?s.settings[k]:v]))}
-export function switches(values,prefix='deck'){return PREFS.map(([k,title,desc])=>'<label class="switch-row"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" data-pref="'+k+'" data-pref-scope="'+prefix+'" '+(values[k]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true">'+(values[k]?'ON':'OFF')+'</span></span></label>').join('')}
+export function switches(values,prefix='deck'){return PREFS.map(([k,title,desc])=>'<label class="switch-row"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" data-pref="'+k+'" data-pref-scope="'+prefix+'" '+(values[k]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>').join('')}
 const refs=c=>[...(c.frontMedia||[]),...(c.backMedia||[]),...(c.originalMedia||[])];
 const snapshot=(s,id)=>JSON.stringify([s.decks.find(d=>d.id===id)||null,s.cards.filter(c=>c.deckId===id)]);
 function addRefs(target,source,c){for(const ref of refs(c))if(source.media[ref])target.media[ref]=source.media[ref]}
