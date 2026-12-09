@@ -164,3 +164,13 @@ test('manual server check distinguishes verified equality, local changes and pro
  assert.equal(remoteCheckDecision({...record,dirty:true},{kind:'v2',revision:7},3,true),'pending');
  assert.equal(remoteCheckDecision({...record,version:4},{kind:'v2',revision:7},3,true),'pending');
 });
+
+
+import {syncDirectionPlan} from '../public/v2/account.mjs';
+test('sync direction plan explicitly protects diverged device and server snapshots',()=>{
+ const base={kind:'v2',revision:4},clean={base,dirty:false},dirty={base,dirty:true};
+ assert.deepEqual(syncDirectionPlan(clean,base),{same:true,localDirty:false,conflict:false,pullNeedsConfirmation:false,pushNeedsConfirmation:false});
+ assert.deepEqual(syncDirectionPlan(dirty,base),{same:true,localDirty:true,conflict:false,pullNeedsConfirmation:true,pushNeedsConfirmation:false});
+ assert.deepEqual(syncDirectionPlan(dirty,{kind:'v2',revision:5}),{same:false,localDirty:true,conflict:true,pullNeedsConfirmation:true,pushNeedsConfirmation:true});
+ assert.equal(syncDirectionPlan(clean,{kind:'v2',revision:5}).pushNeedsConfirmation,true);
+});
