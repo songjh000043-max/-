@@ -9,12 +9,12 @@ export async function initAccount(ctx,hooks){
  const label=$('#syncStatus'),login=$('#login'),button=$('#sync');
  const status=t=>label.textContent=t;
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;return}
- let auth,authAPI,api,fs;
+ hooks.lock(true);let auth,authAPI,api,fs;
  try{
   const config=await fetch('/__/firebase/init.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Firebase 설정 오류');return r.json()});
   config.authDomain=location.hostname;const b='https://www.gstatic.com/firebasejs/11.10.0/';
   const [app,a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);authAPI=a;api=f;const firebase=app.initializeApp(config);auth=a.getAuth(firebase);fs=f.getFirestore(firebase);await a.setPersistence(auth,a.browserLocalPersistence)
- }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;console.warn(e);return}
+ }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;hooks.lock(false);console.warn(e);return}
  let generation=0,active=null,timer=0;
  const enqueue=(a,fn)=>{const p=a.queue.catch(()=>{}).then(fn);a.queue=p;return p};
  const isActive=a=>active===a&&generation===a.generation;
@@ -47,7 +47,7 @@ export async function initAccount(ctx,hooks){
    const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:false,conflict:false};
    let record=await ctx.read(key);const oldLocal=await ctx.read('account:'+user.uid);
    if(!record){
-    if(oldLocal?.dirty){await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);throw Error('이전 앱에 동기화되지 않은 기록이 있습니다. 이전 앱에서 먼저 동기화하거나 백업하세요.')}
+    if(oldLocal?.dirty){await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);throw Error('이전 앱에 동기화되지 않은 기록이 있습니다. /legacy.html에서 먼저 동기화하거나 백업하세요.')}
     const source=await remote.read();if(g!==generation)return;
     if(source.original!==null&&source.original!==undefined)await ctx.store('v2:legacy-original:'+user.uid,{payload:source.original,revision:source.revision});
     if(oldLocal)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);

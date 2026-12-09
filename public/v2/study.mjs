@@ -1,8 +1,10 @@
 
 import {grade,choiceOrder,id} from './model.mjs';
-import {$,esc,ib,star,mediaImg,mediaUrl,typeNames} from './library-ui.mjs';
-export function startStudy(ctx,cards,mode){if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');let ids=cards.map(x=>x.id);if(mode==='shuffle')for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}ctx.session={ids,i:0,results:{},mode,returnRoute:ctx.route};prepare(ctx);ctx.go('study')}
+import {$,esc,ib,star,mediaImg,mediaUrl,typeNames,progressBar} from './library-ui.mjs';
+import {bindings,keyLabel} from './shortcuts.mjs';
+export async function startStudy(ctx,cards,mode){if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');let ids=cards.map(x=>x.id);if(mode==='shuffle')for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}ctx.session={ids,i:0,results:{},visited:new Set(),mode,returnRoute:ctx.route};prepare(ctx);ctx.go('study');await markSeen(ctx)}
 function current(ctx){const s=ctx.session;return ctx.state.cards.find(c=>c.id===s?.ids[s.i])}
+async function markSeen(ctx){const s=ctx.session,c=current(ctx);if(!c||!s)return;s.visited.add(c.id);if(!ctx.state.ratings[c.id])await ctx.mutate(state=>{if(state.cards.some(x=>x.id===c.id)&&!state.ratings[c.id])state.ratings[c.id]='seen'},{render:false})}
 function prepare(ctx){const s=ctx.session,c=current(ctx);s.submitted=false;s.answer='';s.selected=-1;s.opened=[];s.rating='';s.attemptId=id();s.choices=c?.type==='mcq'?choiceOrder(c,ctx.state.settings.shuffleChoices):[];s.showAll=false}
 const rich=(html,plain)=>{if(!html)return esc(plain);const t=document.createElement('template');t.innerHTML=html;const allowed=new Set(['B','STRONG','I','EM','U','S','STRIKE','SPAN','FONT','DIV','P','BR','UL','OL','LI','SUB','SUP','MARK']);for(const n of [...t.content.querySelectorAll('*')]){if(!allowed.has(n.tagName)){n.replaceWith(document.createTextNode(n.textContent||''));continue}const saved={color:n.style.color,backgroundColor:n.style.backgroundColor,fontWeight:n.style.fontWeight,fontStyle:n.style.fontStyle,textDecoration:n.style.textDecoration,fontSize:n.style.fontSize},fontColor=n.getAttribute('color');for(const a of [...n.attributes])n.removeAttribute(a.name);for(const [k,v] of Object.entries(saved))if(v)n.style[k]=v;if(fontColor)n.style.color=fontColor}return t.innerHTML};
 export {rich};
@@ -25,13 +27,13 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
  }
  if(t==='basic'&&s.submitted&&c.explanation)question+='<div class="answer">'+esc(c.explanation)+'</div>';
  question+='</div>';
- const graded=['text','image','mcq'].includes(t);
- return '<div class="study stack"><div class="row between"><button data-action="study-exit">← 돌아가기</button><span class="small muted">'+(s.i+1)+' / '+s.ids.length+'</span></div><div class="bar"><i style="width:'+(s.i/s.ids.length*100)+'%"></i></div>'+question+(graded?'<div class="row"><label class="check-label"><input type="checkbox" id="studyAuto" '+(ctx.state.settings.autoGrade?'checked':'')+' '+(s.submitted?'disabled':'')+'>자동 채점</label>'+(t==='mcq'?'<label class="check-label"><input type="checkbox" id="studyShuffle" '+(ctx.state.settings.shuffleChoices?'checked':'')+' '+(s.selected!==-1||s.submitted?'disabled':'')+'>선지 섞기</label>':'')+'</div>':'')+(t==='cloze'?'<button class="primary" data-action="cloze-all">'+(complete?'전체 다시 가리기':'전체 정답 보기')+'</button>':!s.submitted?'<button class="primary" data-action="study-submit" '+(t==='mcq'&&s.selected===-1?'disabled':'')+'>'+(graded?'정답 제출':'정답 보기')+'</button>':'')+(complete?'<div class="studybuttons" style="grid-template-columns:1fr 1fr"><button data-action="study-rate" data-rating="missed" class="'+(s.rating==='missed'?'primary':'')+' danger">× 다시 보기</button><button data-action="study-rate" data-rating="known" class="'+(s.rating==='known'?'primary':'')+'">✓ 암기 완료</button></div><button class="primary" data-action="study-next" '+(!s.rating?'disabled':'')+'>다음 문제</button>':'')+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="row between"><button data-action="study-prev" '+(!s.i?'disabled':'')+'>← 이전</button><button data-action="study-skip">건너뛰기 →</button></div></div>'
+ const graded=['text','image','mcq'].includes(t),k=bindings(ctx.state.settings),known=s.ids.filter(x=>s.results[x]==='known').length,missed=s.ids.filter(x=>s.results[x]==='missed').length,seenOnly=s.ids.filter(x=>!s.results[x]&&(s.visited.has(x)||x===c.id)).length,progress=progressBar({total:s.ids.length,known,missed,seenOnly,fresh:s.ids.length-known-missed-seenOnly});
+ return '<div class="study stack"><div class="row between"><button data-action="study-exit">← 돌아가기</button><span class="small muted">'+(s.i+1)+' / '+s.ids.length+'</span></div>'+progress+'<div class="small muted shortcut-hints">정답 <kbd>'+esc(keyLabel(k.reveal))+'</kbd> · 이전 <kbd>'+esc(keyLabel(k.previous))+'</kbd> · 다음 <kbd>'+esc(keyLabel(k.next))+'</kbd> · 암기 <kbd>'+esc(keyLabel(k.known))+'</kbd> · 오답 <kbd>'+esc(keyLabel(k.missed))+'</kbd></div>'+question+(graded?'<div class="row"><label class="check-label"><input type="checkbox" id="studyAuto" '+(ctx.state.settings.autoGrade?'checked':'')+' '+(s.submitted?'disabled':'')+'>자동 채점</label>'+(t==='mcq'?'<label class="check-label"><input type="checkbox" id="studyShuffle" '+(ctx.state.settings.shuffleChoices?'checked':'')+' '+(s.selected!==-1||s.submitted?'disabled':'')+'>선지 섞기</label>':'')+'</div>':'')+(t==='cloze'?'<button class="primary" data-action="cloze-all">'+(complete?'전체 다시 가리기':'전체 정답 보기')+'</button>':!s.submitted?'<button class="primary" data-action="study-submit" '+(t==='mcq'&&s.selected===-1?'disabled':'')+'>'+(graded?'정답 제출':'정답 보기')+'</button>':'')+(complete?'<div class="studybuttons" style="grid-template-columns:1fr 1fr"><button data-action="study-rate" data-rating="missed" class="'+(s.rating==='missed'?'primary':'')+' danger">× 다시 보기</button><button data-action="study-rate" data-rating="known" class="'+(s.rating==='known'?'primary':'')+'">✓ 암기 완료</button></div><button class="primary" data-action="study-next" '+(!s.rating?'disabled':'')+'>다음 문제</button>':'')+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="row between"><button data-action="study-prev" '+(!s.i?'disabled':'')+'>← 이전</button><button data-action="study-skip">건너뛰기 →</button></div></div>'
 }
 async function record(ctx,r){const s=ctx.session,c=current(ctx);if(!c)return;s.rating=r;s.results[c.id]=r;await ctx.mutate(state=>{state.ratings[c.id]=r;const e=state.events.find(x=>x.attemptId===s.attemptId);if(e)e.rating=r;else state.events.push({id:c.id,rating:r,time:Date.now(),attemptId:s.attemptId})})}
 export async function studyAction(ctx,d,b,e){const s=ctx.session,c=current(ctx);if(!s||!d.action.startsWith('study-')&&!d.action.startsWith('cloze-'))return false;
  if(d.action==='study-exit'){ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
- if(d.action==='study-retry'){startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'all');return true}
+ if(d.action==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'all');return true}
  if(!c)return true;
  switch(d.action){
  case'study-choice':if(!s.submitted){s.selected=Number(d.index);ctx.draw()}break;
@@ -39,9 +41,26 @@ export async function studyAction(ctx,d,b,e){const s=ctx.session,c=current(ctx);
  case'cloze-one':{const i=Number(d.index);s.opened=s.opened.includes(i)?s.opened.filter(x=>x!==i):[...s.opened,i];ctx.draw();break}
  case'cloze-all':{const count=cloze(ctx,c).count;s.opened=s.opened.length===count?[]:Array.from({length:count},(_,i)=>i);ctx.draw();break}
  case'study-rate':await record(ctx,d.rating);break;
- case'study-next':if(!s.rating)break;s.i++;prepare(ctx);ctx.draw();window.scrollTo(0,0);break;
- case'study-skip':s.i++;prepare(ctx);ctx.draw();break;
- case'study-prev':if(s.i){s.i--;prepare(ctx);ctx.draw()}break
+ case'study-next':if(!s.rating)break;s.i++;prepare(ctx);ctx.draw();await markSeen(ctx);window.scrollTo(0,0);break;
+ case'study-skip':s.i++;prepare(ctx);ctx.draw();await markSeen(ctx);break;
+ case'study-prev':if(s.i){s.i--;prepare(ctx);ctx.draw();await markSeen(ctx)}break
  }return true
 }
 export async function studyChange(ctx,x){if(x.id==='studyAnswer'){ctx.session.answer=x.value;return true}if(x.id==='studyAuto'){await ctx.mutate(s=>s.settings.autoGrade=x.checked);return true}if(x.id==='studyShuffle'){await ctx.mutate(s=>s.settings.shuffleChoices=x.checked,{render:false});ctx.session.choices=choiceOrder(current(ctx),x.checked);ctx.draw();return true}return false}
+
+let handlingKey=false;
+export async function studyKey(ctx,e){
+ if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||document.querySelector('dialog[open]'))return;
+ const target=e.target,typing=target?.closest?.('input,textarea,select,[contenteditable=true]');
+ const k=bindings(ctx.state.settings),c=current(ctx),s=ctx.session;
+ if(typing&&!(target.id==='studyAnswer'&&e.key==='Enter'&&!s.submitted))return;
+ let action=typing?'reveal':Object.keys(k).find(x=>k[x]===e.code);
+ if(!action||!c)return;
+ e.preventDefault();if(handlingKey)return;handlingKey=true;
+ try{
+ if(action==='star'){await ctx.mutate(state=>{const card=state.cards.find(x=>x.id===c.id);if(card)card.star=!card.star});return}
+ const button=selector=>document.querySelector(selector);
+ let b=action==='reveal'?button('[data-action="study-submit"]:not(:disabled)')||button('[data-action="cloze-all"]'):action==='next'?button('[data-action="study-next"]:not(:disabled)')||button('[data-action="study-skip"]'):action==='previous'?button('[data-action="study-prev"]:not(:disabled)'):button('[data-action="study-rate"][data-rating="'+action+'"]:not(:disabled)');
+ if(b)await studyAction(ctx,b.dataset,b,e)
+ }finally{handlingKey=false}
+}
