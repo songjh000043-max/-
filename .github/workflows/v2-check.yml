@@ -17,3 +17,20 @@ jobs:
         run: |
           find public/v2 -name '*.mjs' -exec node --check {} \;
           node --test tests/v2.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser regression tests
+        run: npx playwright test --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: v2-browser-failure
+          path: test-results/

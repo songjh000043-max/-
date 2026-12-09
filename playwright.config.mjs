@@ -1,0 +1,1 @@
+import {defineConfig} from '@playwright/test';export default defineConfig({testDir:'tests/browser',timeout:60000,use:{headless:true,viewport:{width:1200,height:900}},webServer:{command:'python3 -m http.server 4173 --directory public',url:'http://127.0.0.1:4173/v2/',reuseExistingServer:false,timeout:15000}});
