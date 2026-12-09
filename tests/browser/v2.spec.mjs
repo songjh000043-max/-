@@ -55,3 +55,7 @@ test('consolidated card chooser, inline creation menu, escape/outside and data i
 test('mobile create entry opens sidebar and inline menu',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);await page.locator('[data-action="open-create-menu"]').click();await expect(page.locator('#new')).toHaveAttribute('aria-expanded','true');await page.locator('[data-create-kind="folder"]').click();await expect(page.locator('#itemName')).toBeVisible();await page.locator('#itemName').fill('모바일 폴더');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'모바일 폴더'})).toBeVisible()
 });
+
+test('retired version has no public page or assets and no settings link',async({page,request})=>{
+ await open(page);await page.locator('[data-nav="settings"]').click();await expect(page.locator('a[href="/legacy.html"]')).toHaveCount(0);for(const path of ['/legacy.html','/core.js','/cloud.js','/boot.js','/deck-ui.js','/deck-editor.js','/library.js','/sample-cards.json']){const r=await request.get('http://127.0.0.1:4173'+path);expect(r.status()).toBe(404)}
+});

@@ -15,3 +15,5 @@ The v2 storage model migrates v1 cards, IDs, ratings, folders, empty decks, even
 
 ## Validation
 Model and Playwright browser regression tests run on the development branch. The Firestore emulator workflow uses a demo project, not production credentials. Manual iOS testing, real account cutover and quota usage review are required before release. No automatic production deployment from this branch.
+
+The retired v1 web application and its public assets are no longer served. Historical user records remain available to the v2 migration code and are not deleted. A conflicting unsynced device record is backed up before the user can choose the current server record.

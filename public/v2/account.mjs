@@ -47,11 +47,15 @@ export async function initAccount(ctx,hooks){
    const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:false,conflict:false};
    let record=await ctx.read(key);const oldLocal=await ctx.read('account:'+user.uid);
    if(!record){
-    if(oldLocal?.dirty){await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);throw Error('이전 앱에 동기화되지 않은 기록이 있습니다. /legacy.html에서 먼저 동기화하거나 백업하세요.')}
     const source=await remote.read();if(g!==generation)return;
     if(source.original!==null&&source.original!==undefined)await ctx.store('v2:legacy-original:'+user.uid,{payload:source.original,revision:source.revision});
     if(oldLocal)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);
-    record={state:source.state||M.empty(),base:baseOnly(source),dirty:source.kind==='legacy',version:0};
+    let initial=source.state||M.empty();
+    if(oldLocal?.dirty){
+     if(source.kind==='legacy'&&oldLocal.revision===source.revision&&oldLocal.state?.cards){initial=await M.migrateLegacy(oldLocal.state)}
+     else{const proceed=await ctx.ask('기기 저장 자료 보호','<p>서버와 이 기기에 서로 다른 저장 기록이 있습니다. 기기 자료를 별도로 보존했습니다. JSON 백업을 저장한 뒤 서버의 최신 자료를 불러올 수 있습니다.</p><button type="button" id="migrationBackup">기기 자료 JSON 백업</button>',{ok:'서버 자료 불러오기',onOpen:()=>{$('#modalOK').disabled=true;$('#migrationBackup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(oldLocal.state,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='daily-cards-local-recovery.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);$('#modalOK').disabled=false}},readValues:()=>true});$('#modalOK').disabled=false;if(g!==generation)return;if(!proceed)throw Error('기기 자료 보존을 위해 계정 연결을 중단했습니다.')}
+    }
+    record={state:initial,base:baseOnly(source),dirty:source.kind==='legacy',version:0};
     await saveRecord(a,record)
    }else{
     record.state=await M.migrateLegacy(record.state);

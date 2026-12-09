@@ -1,4 +1,4 @@
-const CACHE='dc2-release-3-ui',APP=['./','./index.html','./style.css','./app.mjs','./model.mjs','./storage.mjs','./remote.mjs','./account.mjs','./library-ui.mjs','./drag.mjs','./editor.mjs','./study.mjs','./pdf.mjs','./shortcuts.mjs'];
+const CACHE='dc2-release-4-clean',APP=['./','./index.html','./style.css','./app.mjs','./model.mjs','./storage.mjs','./remote.mjs','./account.mjs','./library-ui.mjs','./drag.mjs','./editor.mjs','./study.mjs','./pdf.mjs','./shortcuts.mjs'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('dc2-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
