@@ -280,3 +280,12 @@ body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel,dialog{t
 .work-card-heading{margin-top:3px;min-height:25px}
 .work-card-heading h2 span{font-weight:400}
 @media(max-width:850px){.work-learning-grid{grid-template-columns:1fr}.work-learning-grid .switch-row:nth-last-child(2){border-bottom:1px solid var(--line)}.work-learning-grid .switch-row{min-height:60px;padding:6px 0}.work-learning{padding:12px}.work-card-heading{margin-top:0}}
+
+/* Keep workshop card rows inside their column, even for unbroken long prompts. */
+.workshop{width:100%;min-width:0;grid-template-columns:minmax(0,1fr)}
+.work-split,.work-target,.work-target>[data-group=card],.workshop .cardrow,.workshop .cardrow>.grow{min-width:0;max-width:100%}
+.workshop .cardrow .card-prompt-preview,.workshop .cardrow p.ellipsis,.workshop .cardrow .origin-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0}
+.workshop .cardrow .origin-label{color:var(--muted)}
+.bulk-fields.mcq-fields{grid-template-columns:minmax(0,1fr)}
+.bulk-back-field[hidden]{display:none!important}
+.active-study .question .study-card-note{font-size:11px;line-height:1.5;color:var(--muted);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}
