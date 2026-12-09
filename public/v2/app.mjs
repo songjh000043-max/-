@@ -27,7 +27,9 @@ let stopCapture=null,cancelDrag=null,cancelShelf=null;
 const workRoutes=['deck','editor','bulk','pdf'];
 const active=()=>ctx.work&&workRoutes.includes(ctx.route)?ctx.work:ctx;
 function route(r){if(ctx.route==='study'&&r!=='study'){cancelAuto();if(ctx.session){ctx.session.clock=0}}cancelDrag?.();cancelShelf?.();stopCapture?.();setCreateMenu(false);if(ctx.work&&!workRoutes.includes(r)){ctx.work.persistDrafts().catch(fail);ctx.work=null}ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();ctx.draftSelected.clear();ctx.draftSelectMode=false;setSidebar(false);if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
-function applyTheme(){const t=ctx.state.settings.theme;document.documentElement.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;$('#theme').innerHTML=icon(document.documentElement.dataset.theme==='dark'?'moon':'sun');}
+let themePending=null;
+function applyTheme(){const t=themePending?.key===accountKey&&!ctx.locked?themePending.value:ctx.state.settings.theme;const dark=t==='dark'||t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';const toggle=$('#theme');toggle.setAttribute('aria-checked',String(dark));toggle.title=dark?'라이트 모드로 전환':'다크 모드로 전환';const setting=$('#themeSetting');if(setting&&setting.value!==t)setting.value=t;}
+async function setTheme(value){if(ctx.locked)return;if(themePending?.key===accountKey)return;const token={key:accountKey,value};themePending=token;applyTheme();try{await mutate(s=>s.settings.theme=value,{render:false})}finally{if(themePending===token)themePending=null;applyTheme()}}
 let navMarkup='';
 function nav(){const favoriteCount=ctx.state.cards.filter(c=>c.star).length+ctx.state.folders.filter(f=>f.star).length;const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];const markup=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':r==='favorites'&&favoriteCount?'<small>'+favoriteCount+'</small>':'')+'</button>').join('');if(markup!==navMarkup){$('#nav').innerHTML=markup;navMarkup=markup}}
 let lastRenderKey='',lastReveal=false;
@@ -137,7 +139,7 @@ main.addEventListener('change',async e=>{try{const x=e.target;const w=active();i
  if(x.dataset.draftCheck!==undefined){x.checked?ctx.draftSelected.add(x.dataset.draftCheck):ctx.draftSelected.delete(x.dataset.draftCheck);draw();return}
  if(x.dataset.trashCheck!==undefined){x.checked?ctx.trashSelected.add(x.dataset.trashCheck):ctx.trashSelected.delete(x.dataset.trashCheck);draw();return}
  if(x.dataset.select){const key=x.dataset.select+':'+x.dataset.id;x.checked?ctx.selected.add(key):ctx.selected.delete(key);draw();return}
- if(x.id==='themeSetting')await mutate(s=>s.settings.theme=x.value);
+ if(x.id==='themeSetting')await setTheme(x.value);
  else if(x.dataset.prefScope==='global'){const value=x.checked,key=x.dataset.pref;try{await mutate(s=>s.settings[key]=value,{render:false})}catch(err){if(x.isConnected)x.checked=ctx.state.settings[key]??prefs(ctx.state,null)[key];throw err}}
  else if(x.id==='backupFile'&&x.files[0])await restoreBackup(x.files[0]);
  else if(x.id.endsWith('Filter')){const key=x.id.replace('Filter','');ctx.filters[key]=x.type==='checkbox'?x.checked:x.value;draw()}
@@ -145,7 +147,7 @@ main.addEventListener('change',async e=>{try{const x=e.target;const w=active();i
 main.addEventListener('input',e=>{const w=active();if(ctx.route==='study'&&e.target.id==='studyAnswer'&&ctx.session)ctx.session.answer=e.target.value;else if(ctx.route==='editor')editorInput(w,e.target);else if(ctx.route==='bulk'){bulkInput(w,e.target);if(ctx.work)w.persistDrafts().catch(fail)}else if(ctx.route==='pdf')pdfInput(w,e.target);else if(ctx.route==='deck'&&ctx.work&&!shelfInput(w,e.target))workInput(w,e.target)});
 main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(active(),e).catch(fail);else if(ctx.route==='bulk'){bulkPaste(active(),e);ctx.work?.persistDrafts().catch(fail)}});
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b){const go=async()=>{if(!await leaveWorkshop())return;if(b.dataset.nav==='home')ctx.folderId=null;route(b.dataset.nav)};if(ctx.route==='study')pauseStudy(ctx).then(go).catch(fail);else go().catch(fail)}});
-$('#brand').onclick=async()=>{try{if(ctx.route==='study')await pauseStudy(ctx);if(await leaveWorkshop())openFolder(null)}catch(err){fail(err)}};$('#menu').onclick=()=>setSidebar(!$('#sidebar').classList.contains('open'));$('#theme').onclick=()=>mutate(s=>s.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
+$('#brand').onclick=async()=>{try{if(ctx.route==='study')await pauseStudy(ctx);if(await leaveWorkshop())openFolder(null)}catch(err){fail(err)}};$('#menu').onclick=()=>setSidebar(!$('#sidebar').classList.contains('open'));$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
 
 function setSidebar(open){const el=$('#sidebar');el.classList.toggle('open',open);$('#menu').setAttribute('aria-expanded',String(open));$('#sidebarShade').hidden=!open;document.body.classList.toggle('drawer-open',open&&matchMedia('(max-width:850px)').matches);if(!open)setCreateMenu(false)}
 $('#sidebarShade').onclick=()=>setSidebar(false);

@@ -202,3 +202,17 @@ test('clean workshops leave immediately; real changes still prompt',async({page}
  await page.locator('[data-action="open-deck"]').click();await page.locator('#workName').fill('Changed');await page.locator('#workName').fill('Existing');await page.locator('[data-action="home"]').click();await expect(page.locator('#main h1')).toHaveText('나의 학습 덱');
  await page.locator('[data-action="open-deck"]').click();await page.locator('#workDescription').fill('New description');await page.locator('[data-action="home"]').click();await expect(page.locator('#modalTitle')).toHaveText('덱 제작을 나갈까요?');await page.locator('#modalOK').click();await page.locator('[data-nav="drafts"]').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(1)
 });
+
+test('header theme switch animates without replacing the editor and persists across reload',async({page})=>{
+ await open(page);await make(page,'deck','Theme draft');const toggle=page.locator('#theme'),name=page.locator('#workName');
+ await toggle.evaluate(el=>el.dataset.probe='stable');await name.evaluate(el=>el.dataset.probe='stable');const wasDark=(await toggle.getAttribute('aria-checked'))==='true';
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-checked',String(!wasDark));await expect(page.locator('html')).toHaveAttribute('data-theme',wasDark?'light':'dark');await expect(toggle).toHaveAttribute('data-probe','stable');await expect(name).toHaveAttribute('data-probe','stable');await expect(name).toHaveValue('Theme draft');expect(await toggle.locator('.theme-thumb').evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration))).toBeGreaterThan(.2);await expect(toggle.locator('.theme-sun svg')).toBeVisible();await expect(toggle.locator('.theme-moon svg')).toBeVisible();
+ await page.locator('[data-action="home"]').click();await page.locator('#modalOK').click();await page.reload();await expect(toggle).toHaveAttribute('aria-checked',String(!wasDark));await page.locator('[data-nav="settings"]').click();await expect(page.locator('#themeSetting')).toHaveValue(wasDark?'light':'dark');
+ await page.locator('#themeSetting').selectOption('system');await expect(page.locator('#themeSetting')).toHaveValue('system');await page.emulateMedia({colorScheme:'dark'});await expect(toggle).toHaveAttribute('aria-checked','true');await page.emulateMedia({colorScheme:'light'});await expect(toggle).toHaveAttribute('aria-checked','false');
+});
+test.describe('mobile theme switch',()=>{
+ test.use({viewport:{width:320,height:568},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ test('fits small header and honors reduced motion',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});await open(page);const toggle=page.locator('#theme');await expect(toggle).toBeVisible();const box=await toggle.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);await toggle.tap();await expect(toggle).toHaveAttribute('aria-checked','true');await expect(toggle.locator('.theme-thumb')).toHaveCSS('transition-duration','0s');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ })
+});
