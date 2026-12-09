@@ -21,14 +21,15 @@ async function mutate(fn,{render=true}={}){
  const key=accountKey;
  const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=structuredClone(expected);const result=await fn(next);M.validate(next);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();return result});writeQueue=job;return job
 }
-let stopCapture=null;
-function route(r){stopCapture?.();setCreateMenu(false);ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();$('#sidebar').classList.remove('open');if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
+let stopCapture=null,cancelDrag=null;
+function route(r){cancelDrag?.();stopCapture?.();setCreateMenu(false);ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();$('#sidebar').classList.remove('open');if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
 function applyTheme(){const t=ctx.state.settings.theme;document.documentElement.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;$('#theme').innerHTML=icon(document.documentElement.dataset.theme==='dark'?'moon':'sun');}
-function nav(){const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];$('#nav').innerHTML=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':'')+'</button>').join('')}
+let navMarkup='';
+function nav(){const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];const markup=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':'')+'</button>').join('');if(markup!==navMarkup){$('#nav').innerHTML=markup;navMarkup=markup}}
 let lastRenderKey='',lastReveal=false;
 function animateView(){const session=ctx.session,card=ctx.route==='study'?session?.attemptId||'end':'',key=ctx.route+':'+(ctx.route==='study'?card:ctx.route==='deck'?ctx.deckId:ctx.route==='home'?ctx.folderId||'root':'');const revealed=!!session?.submitted;const changed=key!==lastRenderKey,previous=lastRenderKey.split(':')[0];const reveal=!changed&&ctx.route==='study'&&revealed&&!lastReveal;lastRenderKey=key;lastReveal=revealed;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const target=changed?(ctx.route==='study'&&previous==='study'?main.querySelector('.question')||main:main):reveal?main.querySelector('.answer')||main.querySelector('.prompt'):null;if(!target?.animate)return;target.getAnimations?.().forEach(a=>a.cancel());target.animate([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:changed?180:135,easing:'cubic-bezier(.2,.75,.25,1)'});}
 function draw(){
- if(rendering)return;rendering=true;
+ if(rendering)return;cancelDrag?.();rendering=true;
  try{applyTheme();nav();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
  let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(ctx);else if(ctx.route==='bulk')html=bulkView(ctx);else if(ctx.route==='pdf')html=pdfView(ctx);else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);main.innerHTML=html;animateView()
  }finally{rendering=false}
@@ -38,10 +39,10 @@ function selected(){return [...ctx.selected].map(key=>{const p=key.indexOf(':');
 function openFolder(id){ctx.folderId=id||null;route('home')}
 function openDeck(id){const d=item(ctx.state,'deck',id);if(!d)return toast('덱을 찾을 수 없습니다.');ctx.deckId=id;ctx.folderId=d.folderId;route('deck')}
 function ask(title,body,{ok='확인',danger=false,onOpen=null,readValues=null,chooser=false}={}){
- if(dialog.open)return Promise.resolve(null);dialog.classList.toggle('chooser',chooser);$('#modalFooter').hidden=chooser;$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalOK').textContent=ok;$('#modalOK').classList.toggle('danger',danger);dialog.returnValue='cancel';
+ if(dialog.open)return Promise.resolve(null);cancelDrag?.();$('#modalOK').disabled=false;dialog.classList.toggle('chooser',chooser);$('#modalFooter').hidden=chooser;$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalOK').textContent=ok;$('#modalOK').classList.toggle('danger',danger);dialog.returnValue='cancel';
  return new Promise(resolve=>{dialog.addEventListener('close',()=>{let value=null;if(dialog.returnValue==='ok')value=readValues?readValues():true;resolve(value)},{once:true});dialog.showModal();onOpen?.()})
 }
-async function confirm(title,message,ok='예'){return !!await ask(title,'<p>'+esc(message)+'</p>',{ok,danger:ok.includes('삭제')})}
+async function confirm(title,message,ok='확인'){const destructive=ok.includes('삭제')||ok.includes('초기화');const label=ok.replace(/^예,\s*/,'');return !!await ask(title,'<p>'+esc(message)+'</p>',{ok:label,danger:destructive})}
 async function createOrEdit(kind,id=null){
  const x=id?item(ctx.state,kind,id):null;if(id&&!x)return;const base=x?.color||(kind==='folder'?M.DEFAULT_FOLDER_COLOR:M.DEFAULT_DECK_COLOR);
  const value=await ask(x?'자료 설정':(kind==='folder'?'폴더 만들기':'덱 만들기'),'<label>이름</label><input id="itemName" required maxlength="120" value="'+esc(x?.name||'')+'"><label>색상</label>'+paletteHTML(base)+(x?'<div style="margin-top:16px"><button type="button" id="duplicateInModal">사본 만들기</button></div>':''),{ok:'저장',onOpen:()=>{bindPalette();$('#itemName').focus();if(x)$('#duplicateInModal').onclick=()=>{dialog.close('cancel');mutate(s=>M.duplicate(s,kind,id)).then(()=>toast('사본을 만들었습니다.')).catch(fail)}},readValues:()=>({name:$('#itemName').value.trim(),color:$('#pickColor').value})});
@@ -50,11 +51,11 @@ async function createOrEdit(kind,id=null){
  if(!x&&kind==='deck')openDeck(result.id);else toast('저장했습니다.')
 }
 async function removeSelection(list){
- if(!list.length)return toast('자료를 선택하세요.');if(!await confirm('정말 삭제하시겠습니까?','선택한 '+list.length+'개 자료와 하위 자료를 휴지통으로 이동합니다. 직접 복구할 수 있습니다.','예, 삭제'))return;
+ if(!list.length)return toast('자료를 선택하세요.');if(!await confirm('정말 삭제하시겠습니까?','선택한 '+list.length+'개 자료와 하위 자료를 휴지통으로 이동합니다. 직접 복구할 수 있습니다.','삭제'))return;
  const e=await mutate(s=>M.trashItems(s,list));ctx.selected.clear();draw();toast('휴지통으로 이동했습니다.',()=>mutate(s=>M.restore(s,e.id)))
 }
 async function reset(id){
- if(!await confirm('정말 초기화하시겠습니까?','이 덱의 학습 기록만 지웁니다. 카드와 순서는 유지됩니다.','예, 초기화'))return;
+ if(!await confirm('정말 초기화하시겠습니까?','이 덱의 학습 기록만 지웁니다. 카드와 순서는 유지됩니다.','초기화'))return;
  const b=await mutate(s=>M.resetDeck(s,id));toast('학습 기록을 초기화했습니다.',()=>mutate(s=>{const ids=new Set(s.cards.filter(c=>c.deckId===id).map(c=>c.id));for(const [k,v] of Object.entries(b.ratings))if(ids.has(k)&&!s.ratings[k])s.ratings[k]=v;for(const e of b.events)if(ids.has(e.id))s.events.push(e)}))
 }
 function folderOptions(s){return '<option value="">홈</option>'+s.folders.map(f=>'<option value="'+esc(f.id)+'">'+esc(M.folderPath(s,f.id).map(x=>x.name).join(' / '))+'</option>').join('')}
@@ -73,27 +74,27 @@ async function onAction(d,b,e){
  if(ctx.route==='editor'&&await editorAction(ctx,d,b,e))return;if(ctx.route==='bulk'&&await bulkAction(ctx,d,b,e))return;if(ctx.route==='pdf'&&await pdfAction(ctx,d,b,e))return;if(ctx.route==='study'&&await studyAction(ctx,d,b,e))return;
  switch(d.action){
  case'home':route('home');break;case'open-folder':openFolder(id);break;case'open-deck':openDeck(id);break;case'create':await createOrEdit(k);break;case'edit-item':await createOrEdit(k,id);break;
- case'star':await mutate(s=>{const x=item(s,k,id);if(x)x.star=!x.star});break;
+ case'star':if(k==='deck'&&!ctx.state.cards.some(c=>c.deckId===id)){toast('덱에 카드를 추가한 뒤 즐겨찾기를 등록하세요.');break}await mutate(s=>M.setFavorite(s,k,id));break;
  case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;
  case'duplicate':await mutate(s=>M.duplicate(s,k,id));toast('사본을 만들었습니다.');break;
  case'restore':await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast('복원했습니다.');break;
  case'trash-select-all':ctx.trashSelected=new Set(ctx.state.trash.map(e=>e.id));draw();break;
  case'trash-select-none':ctx.trashSelected.clear();draw();break;
  case'trash-restore-selected':{const ids=[...ctx.trashSelected];if(!ids.length)break;await mutate(s=>{for(const k of ids)M.restore(s,k)});ctx.trashSelected.clear();draw();toast('선택한 자료를 복원했습니다.');break}
- case'trash-purge-selected':{const ids=[...ctx.trashSelected];if(ids.length&&await confirm('영구 삭제하시겠습니까?','선택한 자료는 복구할 수 없습니다.','예, 삭제')){await mutate(s=>M.purge(s,ids));ctx.trashSelected.clear();draw()}break}
- case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','예, 삭제'))await mutate(s=>M.purge(s,[id]));break;
- case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','예, 삭제'))await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));break;
+ case'trash-purge-selected':{const ids=[...ctx.trashSelected];if(ids.length&&await confirm('영구 삭제하시겠습니까?','선택한 자료는 복구할 수 없습니다.','삭제')){await mutate(s=>M.purge(s,ids));ctx.trashSelected.clear();draw()}break}
+ case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','삭제'))await mutate(s=>M.purge(s,[id]));break;
+ case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','삭제'))await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));break;
  case'layout':await mutate(s=>s.settings.layout=d.value);break;
  case'select-mode':ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break;
  case'select-all':if(ctx.selected.size===ctx.visible.length)ctx.selected.clear();else ctx.selected=new Set(ctx.visible.map(x=>x.kind+':'+x.id));draw();break;
  case'bulk-delete':await removeSelection(selected());break;case'bulk-move':await bulkMove(selected());break;case'bulk-color':await bulkColor(selected());break;
- case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>item(s,x.kind,x.id).star=v));break}
+ case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'study':await startStudy(ctx,ctx.state.cards.filter(c=>c.deckId===id&&(d.mode!=='missed'||ctx.state.ratings[c.id]==='missed')),d.mode);break;
  case'star-study':await startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
  case'open-create-menu':$('#sidebar').classList.add('open');setCreateMenu(true);$('#new').focus();break;
  case'add-card':{const mode=await chooseCardMethod();if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':await openEditor(ctx,id);break;case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
- case'draft-open':{const d=ctx.drafts.find(x=>x.id===id);if(d?.kind==='pdf')await resumePDFDraft(ctx,d);else await openEditor(ctx,null,id);break}case'draft-delete':if(await confirm('임시 작성본 삭제','이 기기에 저장된 작성본을 지웁니다.','예, 삭제')){ctx.drafts=ctx.drafts.filter(x=>x.id!==id);await persistDrafts();draw()}break;
+ case'draft-open':{const d=ctx.drafts.find(x=>x.id===id);if(d?.kind==='pdf')await resumePDFDraft(ctx,d);else await openEditor(ctx,null,id);break}case'draft-delete':if(await confirm('임시 작성본 삭제','이 기기에 저장된 작성본을 지웁니다.','삭제')){ctx.drafts=ctx.drafts.filter(x=>x.id!==id);await persistDrafts();draw()}break;
  case'bind-shortcut':{const action=d.keyAction;await captureShortcut(action,b);break}
  case'reset-shortcuts':await mutate(s=>delete s.settings.shortcuts);toast('기본 단축키로 복원했습니다.');break;
  case'save-keywords':{const words=[...new Set($('#keywords').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];await mutate(s=>s.settings.keywords=words);toast('사전을 저장했습니다.');break}
@@ -104,7 +105,7 @@ main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!
 main.addEventListener('change',async e=>{try{const x=e.target;if(ctx.route==='editor'&&await editorChange(ctx,x,e))return;if(ctx.route==='pdf'&&await pdfChange(ctx,x,e))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
  if(x.dataset.trashCheck!==undefined){x.checked?ctx.trashSelected.add(x.dataset.trashCheck):ctx.trashSelected.delete(x.dataset.trashCheck);draw();return}
  if(x.dataset.select){const key=x.dataset.select+':'+x.dataset.id;x.checked?ctx.selected.add(key):ctx.selected.delete(key);draw();return}
- if(x.id==='sort')await mutate(s=>s.settings.sort=x.value);
+ if(x.id==='sort'){const mode=x.value;x.value='';if(mode)await mutate(s=>M.sortLibrary(s,ctx.folderId,mode))}
  else if(x.id==='themeSetting')await mutate(s=>s.settings.theme=x.value);
  else if(x.id==='autoGrade'||x.id==='shuffleChoices')await mutate(s=>s.settings[x.id]=x.checked);
  else if(x.id==='backupFile'&&x.files[0])await restoreBackup(x.files[0]);
@@ -128,8 +129,9 @@ $('#globalSearch').oninput=e=>{ctx.query=e.target.value;$('#clearSearch').hidden
 $('#clearSearch').onclick=()=>{$('#globalSearch').value='';ctx.query='';route('home')};
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 window.addEventListener('keydown',e=>{if(e.defaultPrevented)return;if(ctx.route==='study'){studyKey(ctx,e).catch(fail);return}if(ctx.route==='editor'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();editorAction(ctx,{action:'save-card'},null,e).catch(fail)}});
-bindDrag(ctx,main,$('#nav'));
-(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=await M.migrateLegacy(local);else{const old=await read('state');if(old?.cards)ctx.state=await M.migrateLegacy(old);await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];draw();await initAccount(ctx,{lock(value){ctx.locked=value;main.inert=value;$('#sidebar').inert=value;$('#new').disabled=value;$('#globalSearch').disabled=value;$('#theme').disabled=value;},async flush(){await writeQueue.catch(()=>{});await persistDrafts()},async setAccount(key,s){accountKey=key;ctx.state=await M.migrateLegacy(s);ctx.drafts=await read(key+':drafts')||[];ctx.editing=null;ctx.bulk=null;ctx.pdf=null;ctx.session=null;ctx.folderId=null;ctx.deckId=null;route('home')},replaceRemote(s){ctx.state=s;ctx.session=null;ctx.editing=null;ctx.bulk=null;ctx.pdf=null;route('home')}});if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(console.warn);navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(console.warn)}}catch(e){fail(e);ctx.locked=true;main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
+cancelDrag=bindDrag(ctx,main,$('#nav'));
+ctx.canApplyRemote=()=>!dialog.open&&!ctx.dragActive&&!['editor','bulk','pdf','study'].includes(ctx.route)&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]');
+(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=M.normalizeLibrary(await M.migrateLegacy(local));else{const old=await read('state');if(old?.cards)ctx.state=M.normalizeLibrary(await M.migrateLegacy(old));await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];draw();await initAccount(ctx,{lock(value){ctx.locked=value;main.inert=value;$('#sidebar').inert=value;$('#new').disabled=value;$('#globalSearch').disabled=value;$('#theme').disabled=value;},async flush(){await writeQueue.catch(()=>{});await persistDrafts()},async setAccount(key,s){accountKey=key;ctx.state=M.normalizeLibrary(await M.migrateLegacy(s));ctx.drafts=await read(key+':drafts')||[];ctx.editing=null;ctx.bulk=null;ctx.pdf=null;ctx.session=null;ctx.folderId=null;ctx.deckId=null;route('home')},replaceRemote(s){ctx.state=M.normalizeLibrary(s);ctx.session=null;ctx.editing=null;ctx.bulk=null;ctx.pdf=null;route('home')}});if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(console.warn);navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(console.warn)}}catch(e){fail(e);ctx.locked=true;main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
 
 function captureShortcut(action,b){
  stopCapture?.();const original=b.innerHTML;b.textContent='키 입력… (Esc 취소)';b.classList.add('capturing');b.focus();

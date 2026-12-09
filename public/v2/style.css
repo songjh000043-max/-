@@ -30,3 +30,24 @@ dialog.chooser{width:min(94vw,610px)}dialog.chooser #modalBody{margin-bottom:0}.
 @media(max-width:850px){aside{display:flex;visibility:hidden;opacity:0;transform:translateX(-105%);pointer-events:none;transition:transform 220ms var(--ease),opacity 180ms,visibility 220ms}aside.open{visibility:visible;opacity:1;transform:translateX(0);pointer-events:auto}.mobile-create{display:inline-flex}.deck-toolbar{align-items:flex-start}.cardrow{grid-template-columns:auto minmax(0,1fr) auto}.cardrow:has(input[data-select]){grid-template-columns:auto auto minmax(0,1fr) auto}}
 @media(max-width:480px){dialog{padding:18px;border-radius:16px}.method-grid{gap:8px}.method-tile{min-height:134px;padding:12px 10px 27px}.method-description{font-size:11px}.method-tile strong{font-size:14px}.deck-toolbar .with-icon{font-size:12px;gap:5px;padding:8px 9px}.foldertile{box-shadow:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Layout and interaction fixes. Keep cloned drag tiles identical to their source. */
+main{margin:0 auto;align-self:start}
+.drag-ghost{box-sizing:border-box!important;max-width:none!important;overflow:hidden;transition:none!important;pointer-events:none!important}
+.drag-ghost.drag-list{box-shadow:0 8px 22px #18372c20!important;border-radius:8px!important}
+.drag-ghost .tilehead,.drag-ghost .studybuttons,.drag-ghost>div{min-width:0}
+.drag-ghost .studybuttons{grid-template-columns:repeat(3,minmax(0,1fr))}
+.result-icon{width:35px;height:35px;display:grid;place-items:center;flex:0 0 35px;color:var(--muted);background:var(--sub);border-radius:8px}
+.result-icon svg{width:20px;height:20px;max-width:100%;max-height:100%;display:block}
+.result-icon .folder-art{width:29px;height:25px}
+.resultrow{min-width:0}.resultrow .link{overflow:hidden}.resultrow .link strong{display:block;max-width:100%}
+.new{justify-content:center;gap:10px}
+#modalOK.danger{background:#c63e47;border-color:#c63e47;color:#fff;box-shadow:0 2px 5px #a02f3220}
+#modalOK.danger:hover{background:#b9343c;border-color:#b9343c;filter:none}
+#modalFooter button[value=cancel]{background:var(--surface);color:var(--ink)}
+/* Do not retain a closing modal in the top layer: it can swallow the next tap. */
+dialog{transition:none!important;opacity:1;transform:none}
+dialog[open]{animation:dc-dialog-in 150ms var(--ease) both}
+dialog:not([open]){display:none!important;pointer-events:none}
+dialog::backdrop{transition:none!important;animation:dc-backdrop-in 130ms ease both}
+dialog:not([open])::backdrop{pointer-events:none;display:none}

@@ -62,6 +62,10 @@ export function move(s,kind,itemId,to){
  else{item.name=uniqueName(s,kind,item.name,to,item.id);item.folderId=to}
  return item
 }
+export function sortLibrary(s,parent,mode){if(!['name','latest'].includes(mode))return;for(const [kind,a,field] of [['folder',s.folders,'parentId'],['deck',s.decks,'folderId']]){const items=a.filter(x=>x[field]===parent);items.sort(mode==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.createdAt||0)-(a.createdAt||0));reorder(s,kind,items.map(x=>x.id),parent)}s.settings.sort='manual'}
+export function deckStarred(s,id){const a=s.cards.filter(c=>c.deckId===id);return a.length>0&&a.every(c=>c.star)}
+export function setFavorite(s,kind,id,value){if(kind==='deck'){const d=s.decks.find(x=>x.id===id);if(!d)return;const a=s.cards.filter(c=>c.deckId===id);const v=value??!deckStarred(s,id);for(const c of a)c.star=v;d.star=false;return}const x=(kind==='folder'?s.folders:s.cards).find(x=>x.id===id);if(x)x.star=value??!x.star}
+export function normalizeLibrary(s){const old=s.settings.sort;if(['name','latest'].includes(old)){for(const p of [null,...s.folders.map(f=>f.id)])sortLibrary(s,p,old)}for(const d of s.decks.filter(d=>d.star)){setFavorite(s,'deck',d.id,true)}return s}
 export function reorder(s,kind,ids,parent){const a=kind==='folder'?s.folders:kind==='deck'?s.decks:s.cards;const belongs=x=>kind==='folder'?x.parentId===parent:kind==='deck'?x.folderId===parent:x.deckId===parent;const old=a.filter(belongs),m=new Map(old.map(x=>[x.id,x]));if(ids.length!==old.length||new Set(ids).size!==ids.length||ids.some(x=>!m.has(x)))throw Error('잘못된 순서');let i=0;const next=a.map(x=>belongs(x)?m.get(ids[i++]):x);s[kind==='folder'?'folders':kind==='deck'?'decks':'cards']=next}
 export function trashItems(s,selection){
  const fs=new Set(),ds=new Set(),cs=new Set();for(const x of selection){if(x.kind==='folder'&&s.folders.some(f=>f.id===x.id))for(const f of descendants(s,x.id))fs.add(f);else if(x.kind==='deck'&&s.decks.some(d=>d.id===x.id))ds.add(x.id);else if(x.kind==='card'&&s.cards.some(c=>c.id===x.id))cs.add(x.id)}

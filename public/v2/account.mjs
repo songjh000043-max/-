@@ -32,9 +32,9 @@ export async function initAccount(ctx,hooks){
     const result=await a.remote.write(r.state,r.base);
     await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==v};await saveRecord(a,next);a.record=next;status(next.dirty?'추가 변경 동기화 대기':'클라우드 저장 완료');if(next.dirty)schedule(a)})
    }else{
-    const head=await a.remote.head();if(!isActive(a))return;if(head.kind===r.base.kind&&head.revision===r.base.revision){status('클라우드 동기화 완료');return}
+    if(ctx.canApplyRemote&&!ctx.canApplyRemote())return;const head=await a.remote.head();if(!isActive(a))return;if(head.kind===r.base.kind&&head.revision===r.base.revision){status('클라우드 동기화 완료');return}
     const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');
-    await enqueue(a,async()=>{if(!isActive(a)||a.record.version!==v||a.record.dirty)return;const next={state:remote.state,base:baseOnly(remote),version:v+1,dirty:false};await saveRecord(a,next);a.record=next;hooks.replaceRemote(remote.state);status('클라우드 동기화 완료')})
+    await enqueue(a,async()=>{if(!isActive(a)||a.record.version!==v||a.record.dirty||ctx.canApplyRemote&&!ctx.canApplyRemote())return;const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;hooks.replaceRemote(next.state);status(next.dirty?'기기에 저장됨 · 동기화 대기':'클라우드 동기화 완료');if(next.dirty)schedule(a)})
    }
   }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){a.conflict=true;status('다른 기기에서 변경됨 · 이 기기 자료 보존')}else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존')}finally{a.running=false}
  }
@@ -62,6 +62,7 @@ export async function initAccount(ctx,hooks){
     if(oldLocal?.dirty)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal)
    }
    if(g!==generation)return;
+   if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';button.disabled=false;status(record.dirty?'기기에 저장됨 · 동기화 대기':'계정 연결 완료');
    hooks.lock(false);await run(a)

@@ -59,3 +59,13 @@ test('mobile create entry opens sidebar and inline menu',async({page})=>{
 test('retired version has no public page or assets and no settings link',async({page,request})=>{
  await open(page);await page.locator('[data-nav="settings"]').click();await expect(page.locator('a[href="/legacy.html"]')).toHaveCount(0);for(const path of ['/legacy.html','/core.js','/cloud.js','/boot.js','/deck-ui.js','/deck-editor.js','/library.js','/sample-cards.json']){const r=await request.get('http://127.0.0.1:4173'+path);expect(r.status()).toBe(404)}
 });
+
+test('list drag retains row dimensions, one-shot sort permits drag, and favorite icons stay small',async({page})=>{
+ await open(page);for(const n of ['Zulu','Alpha','Bravo']){await make(page,'deck',n);await startEditor(page);await page.locator('#frontEditor').fill(n+' question');await page.locator('#backEditor').fill('answer');await save(page);await page.locator('[data-action="home"]').click()}
+ await page.locator('[data-action="layout"][data-value="list"]').click();
+ await page.locator('#sort').selectOption('name');await expect(page.locator('.decktile h3')).toHaveText(['Alpha','Bravo','Zulu']);await expect(page.locator('#sort')).toHaveValue('');
+ const first=page.locator('.decktile').first(),last=page.locator('.decktile').last(),handle=first.locator('.grip');const r=await first.boundingBox(),h=await handle.boundingBox(),z=await last.boundingBox();
+ await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+z.height*.75,{steps:15});const ghost=page.locator('.drag-ghost');await expect(ghost).toBeVisible();const box=await ghost.boundingBox();expect(box.height).toBeLessThan(r.height+8);await page.mouse.up();await expect(ghost).toHaveCount(0);await expect(page.locator('.decktile h3')).toHaveText(['Bravo','Zulu','Alpha']);
+ await page.locator('.decktile').first().locator('[data-action="star"]').click();await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Bravo question');const icon=await page.locator('.result-icon svg').boundingBox();expect(icon.width).toBeLessThanOrEqual(35);await page.locator('[data-nav="home"]').click();
+ await page.locator('.decktile').first().locator('[data-action="delete"]').click();await expect(page.locator('#modalOK')).toHaveText('삭제');await expect(page.locator('#modalOK')).toHaveCSS('color','rgb(255, 255, 255)');await page.locator('#modalFooter button[value="cancel"]').click();await page.locator('[data-nav="settings"]').click();await expect(page.locator('h1')).toHaveText('설정')
+});
