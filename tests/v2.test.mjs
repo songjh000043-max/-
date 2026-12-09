@@ -85,3 +85,19 @@ test('note survives staged copy and final save',async()=>{
 
 import {eventCode} from '../public/v2/shortcuts.mjs';
 test('Shift shared shortcut',()=>{const settings={};assignShortcut(settings,'reveal','Shift');assert.equal(bindings(settings).reveal,'Shift');assert.equal(eventCode({code:'ShiftLeft',shiftKey:true}),'Shift');assert.equal(eventCode({code:'ShiftRight',shiftKey:true}),'Shift');assert.equal(eventCode({code:'KeyA',shiftKey:true}),null);assert.throws(()=>assignShortcut(settings,'next','Shift'),/이미 지정/)});
+
+import {batchParts,MAX_WRITE_BYTES,MAX_WRITES,refsOf} from '../public/v2/storage.mjs';
+test('large sync stages bounded transactions and publishes only complete snapshots',async()=>{
+ const {api,docs}=fake(),remote=makeRemote(api,null,'u'),base=await remote.read(),s=await M.migrateLegacy(old);
+ const first=await remote.write(s,base),large=structuredClone(s);
+ for(let i=0;i<25;i++){const ref=await M.attachMedia(large,'data:image/png;base64,'+String(i).padStart(3,'0')+'A'.repeat(310000));large.cards[0].frontMedia.push(ref)}
+ const manifestKey='users/u/v2/manifest',oldManifest=structuredClone(docs.get(manifestKey)),original=api.runTransaction;let staged=0,failOnce=true,prepared;
+ api.runTransaction=async(fs,fn)=>original(fs,async tx=>{let bytes=0,writes=0,published=false;const value=await fn({...tx,set:(k,d)=>{writes++;bytes+=new TextEncoder().encode(JSON.stringify(d)).length;if(k===manifestKey)published=true;tx.set(k,d)},delete:k=>{writes++;tx.delete(k)}});assert.ok(bytes<MAX_WRITE_BYTES+200000);assert.ok(writes<=MAX_WRITES);if(!published&&docs.get(manifestKey)?.revision===first.revision){staged++;if(staged===2&&failOnce){failOnce=false;throw Error('simulated disconnect')}}return value});
+ await assert.rejects(()=>remote.write(large,first,{onPrepared:p=>{prepared=p}}),/simulated disconnect/);
+ assert.deepEqual(docs.get(manifestKey),oldManifest);assert.deepEqual((await remote.read()).state,s);assert.equal(await remote.recover(prepared),null);
+ const result=await remote.write(large,first,{onPrepared:p=>{prepared=p}});assert.ok(staged>=4);assert.equal(result.revision,2);assert.deepEqual((await remote.read()).state,large);assert.equal((await remote.recover(prepared)).revision,2);
+ const changed=structuredClone(large);changed.settings.theme='dark';const update=await remote.write(changed,result);assert.equal(update.revision,3);assert.deepEqual((await remote.read()).state,changed);assert.ok(refsOf(update.manifest).some(x=>x.key.startsWith('b_')));await assert.rejects(()=>remote.write(s,first),/SYNC_CONFLICT/);
+});
+test('large delta batching remains bounded for many chunks and deletions',()=>{
+ const parts=Array.from({length:512},(_,i)=>({key:'cards_'+i,size:300000})),batches=batchParts(parts);assert.equal(batches.flat().length,512);assert.ok(batches.every(b=>b.length<MAX_WRITES&&b.reduce((n,x)=>n+x.size+2048,0)<=MAX_WRITE_BYTES))
+});

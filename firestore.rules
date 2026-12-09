@@ -34,7 +34,7 @@ service cloud.firestore {
    allow create: if owner(uid) && manifestValid() && request.resource.data.revision == 1;
    allow update: if owner(uid) && manifestValid() && request.resource.data.revision == resource.data.revision + 1;
    match /chunks/{chunk} {
-    allow get: if owner(uid);
+    allow get, list: if owner(uid);
     allow create, update: if owner(uid) && chunk.matches('([a-z]+|m_[a-f0-9]{64})_[0-9]+') && chunkValid();
     allow delete: if owner(uid);
    }

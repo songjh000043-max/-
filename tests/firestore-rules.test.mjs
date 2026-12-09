@@ -23,6 +23,10 @@ test('Firestore emulator: owner-only access, atomic migration and legacy freeze'
   await assertFails(api.setDoc(api.doc(b,'users','alice','v2','manifest','chunks','cards_0'),{payload:'x',hash:'a'.repeat(64),size:1}));
   await assertFails(api.setDoc(api.doc(a,'users','alice','v2','manifest','chunks','bad'),{payload:'x',hash:'a'.repeat(64),size:1}));
   await assert.rejects(()=>remote.write(first.state,base),/SYNC_CONFLICT/);
-  const next=structuredClone(first.state);next.settings.theme='dark';await remote.write(next,first);assert.equal((await remote.read()).state.settings.theme,'dark');
+  const next=structuredClone(first.state);next.settings.theme='dark';const second=await remote.write(next,first);assert.equal((await remote.read()).state.settings.theme,'dark');
+  const {attachMedia}=await import('../public/v2/model.mjs');for(let i=0;i<23;i++)next.cards[0].frontMedia.push(await attachMedia(next,'data:image/png;base64,'+i+'A'.repeat(310000)));
+  const large=await remote.write(next,second);assert.equal(large.revision,3);assert.deepEqual((await remote.read()).state,next);
+  const coll=api.collection(a,'users','alice','v2','manifest','chunks');await assertSucceeds(api.getDocsFromServer(api.query(coll,api.limit(1))));
+  await assertFails(api.getDocsFromServer(api.query(api.collection(b,'users','alice','v2','manifest','chunks'),api.limit(1))));
  }finally{await env.cleanup()}
 });

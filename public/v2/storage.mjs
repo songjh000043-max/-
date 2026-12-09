@@ -30,6 +30,36 @@ export function planWrites(previous,next){
  const old=new Map(previous?refsOf(previous).map(r=>[r.key,r]):[]),refs=refsOf(next.manifest),keys=new Set(refs.map(r=>r.key));
  const changed=refs.filter(r=>old.get(r.key)?.hash!==r.hash).map(r=>({key:r.key,...next.parts[r.key]})),removed=[...old.keys()].filter(k=>!keys.has(k));
  const writeBytes=changed.reduce((n,r)=>n+r.size+1024,0)+removed.length*1024+bytes(JSON.stringify(next.manifest))+2048;
- if(changed.length+removed.length+1>MAX_WRITES||writeBytes>MAX_WRITE_BYTES)throw Error('SYNC_BATCH_LIMIT: 한 번에 동기화할 변경량이 너무 큽니다. 자료는 기기에 남아 있습니다. 작은 단위로 가져오세요.');
- return{changed,removed,writeBytes}
+ return{changed,removed,writeBytes,requiresStaging:changed.length+removed.length+1>MAX_WRITES||writeBytes>MAX_WRITE_BYTES}
+}
+
+/* Keep the v2 manifest wire format and reuse unchanged chunks, including staged keys. */
+export function reuseRefs(previous,next){
+ const manifest=structuredClone(next.manifest),parts={};
+ const remap=(refs,prior)=>refs.map((r,i)=>{const p=prior?.[i],key=p?.hash===r.hash&&p.size===r.size?p.key:r.key;parts[key]=next.parts[r.key];return {...r,key}});
+ for(const k of sections)manifest.sections[k]=remap(manifest.sections[k],previous?.sections?.[k]);
+ for(const k of Object.keys(manifest.media))manifest.media[k]=remap(manifest.media[k],previous?.media?.[k]);
+ refsOf(manifest);return{manifest,parts}
+}
+export function revisionPrefix(rev){if(!Number.isSafeInteger(rev)||rev<1)throw Error('저장 버전 오류');return String(rev).padStart(16,'0')}
+export async function stageRefs(previous,next,revision){
+ const manifest=structuredClone(next.manifest),parts={},old=new Map(previous?refsOf(previous).map(r=>[r.key,r]):[]);
+ const remap=async refs=>Promise.all(refs.map(async r=>{
+  let key=r.key;if(old.get(key)?.hash!==r.hash){const digest=await hash(key+':'+r.hash);key='b_'+revisionPrefix(revision)+BigInt('0x'+digest).toString(10).padStart(78,'0')}
+  parts[key]=next.parts[r.key];return{...r,key}
+ }));
+ for(const k of sections)manifest.sections[k]=await remap(manifest.sections[k]);
+ for(const k of Object.keys(manifest.media))manifest.media[k]=await remap(manifest.media[k]);
+ if(bytes(JSON.stringify(manifest))>500000)throw Error('저장 목록 한도 초과');
+ refsOf(manifest);return{manifest,parts}
+}
+export function batchParts(changed){
+ const batches=[];let batch=[],size=0;
+ for(const r of changed){const n=r.size+2048;if(batch.length&&(size+n>MAX_WRITE_BYTES||batch.length>=MAX_WRITES-1)){batches.push(batch);batch=[];size=0}batch.push(r);size+=n}
+ if(batch.length)batches.push(batch);return batches
+}
+export async function manifestDigest(m){
+ if(!m)return null;refsOf(m);
+ const content=a=>a.map(r=>[r.hash,r.size]);
+ return hash(JSON.stringify([sections.map(k=>content(m.sections[k])),Object.keys(m.media).sort().map(k=>[k,content(m.media[k])])]))
 }

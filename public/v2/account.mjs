@@ -26,11 +26,16 @@ export async function initAccount(ctx,hooks){
  async function run(a){
   if(!a||!isActive(a)||a.running||a.conflict||!navigator.onLine||!a.record)return;
   a.running=true;try{
-   await a.queue.catch(()=>{});const r=a.record,v=r.version;
+   await a.queue.catch(()=>{});let r=a.record;const v=r.version;
    if(r.dirty){
     status('클라우드 저장 중');
-    const result=await a.remote.write(r.state,r.base);
-    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==v};await saveRecord(a,next);a.record=next;status(next.dirty?'추가 변경 동기화 대기':'클라우드 저장 완료');if(next.dirty)schedule(a)})
+    let result=null,uploadedVersion=v;
+    if(r.pending){const recovered=await a.remote.recover(r.pending);if(recovered){result=recovered;uploadedVersion=r.pending.version}}
+    if(!result)result=await a.remote.write(r.state,r.base,{
+      onProgress:({done,total})=>{if(isActive(a))status(done===total?'클라우드 저장 마무리 중':'클라우드 저장 중 · '+(done+1)+'/'+total+' 묶음')},
+      onPrepared:async p=>{await enqueue(a,async()=>{if(!isActive(a))throw Error('계정이 변경되었습니다.');const latest=a.record,next={...latest,pending:{...p,version:v}};await saveRecord(a,next);a.record=next})}
+    });
+    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;status(next.dirty?'추가 변경 동기화 대기':'클라우드 저장 완료');if(next.dirty)schedule(a)})
    }else{
     if(ctx.canApplyRemote&&!ctx.canApplyRemote())return;const head=await a.remote.head();if(!isActive(a))return;if(head.kind===r.base.kind&&head.revision===r.base.revision){status('클라우드 동기화 완료');return}
     const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');
