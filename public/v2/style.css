@@ -221,3 +221,17 @@ nav button small{font-variant-numeric:tabular-nums;min-width:22px;text-align:cen
 .palette .custom-swatch::-moz-color-swatch{background:transparent!important;border:0;opacity:0}
 .palette .custom-swatch.on{outline:2px solid var(--ink);outline-offset:2px}
 .palette .custom-swatch:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+
+/* Full-height destination: empty space accepts drops just like card rows. */
+@media(min-width:851px){
+ .shelf-open .work-target{display:flex;flex-direction:column;height:70dvh;min-height:320px;padding:8px;border-radius:13px;box-sizing:border-box;background:color-mix(in srgb,var(--surface) 50%,transparent);box-shadow:inset 0 0 0 1px var(--line);transition:background-color .16s,box-shadow .16s}
+ .shelf-open .work-target>[data-group=card]{flex:1 0 auto;min-height:200px}
+ .shelf-open .transfer-drop-hint{padding:16px 10px;flex:none}
+}
+.work-target.transfer-over{background-color:color-mix(in srgb,var(--brand) 7%,var(--surface));box-shadow:inset 0 0 0 2px var(--brand);border-radius:12px}
+.work-target.transfer-over>.transfer-drop-hint{background:var(--sub);border-color:var(--brand);color:var(--brand)}
+@media(max-width:850px){
+ .shelf-open .transfer-drop-hint{min-height:48px;display:flex;justify-content:center;align-items:center;padding:8px 12px;box-sizing:border-box}
+ .shelf-open .work-target.transfer-over .transfer-drop-hint{box-shadow:0 0 0 2px var(--brand);background:var(--sub);color:var(--brand)}
+}
+@media(prefers-reduced-motion:reduce){.shelf-open .work-target{transition:none!important}}

@@ -181,3 +181,14 @@ test('folder Enter saves, Escape cancels, and custom palette remains rainbow',as
  await page.reload();await expect(page.getByRole('heading',{name:'Enter folder',exact:true})).toBeVisible();
  await make(page,'deck','Palette deck');const deckPicker=page.locator('#main #pickColor');await expect(deckPicker).toHaveCSS('background-image',bg);await deckPicker.fill('#654321');await expect(deckPicker).toHaveClass(/on/);await expect(deckPicker).toHaveCSS('background-image',bg)
 });
+
+test('shelf accepts drops in the wide empty destination and between card rows',async({page})=>{
+ await open(page);await make(page,'deck','Drop source');for(const q of ['A','B','C']){await startEditor(page);await page.locator('#frontEditor').fill(q);await page.locator('#backEditor').fill(q+' answer');await save(page)}await finishDeck(page);
+ await make(page,'deck','Drop target');await page.locator('[data-action="work-copy"]').first().click();await page.locator('[data-action="shelf-deck"]').click();const zone=page.locator('.work-target'),handles=page.locator('[data-transfer-kind="source"]');
+ const drag=async(i,point)=>{const handle=handles.nth(i);await handle.scrollIntoViewIfNeeded();const a=await handle.boundingBox(),b=await point();await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:15});await expect(zone).toHaveClass(/transfer-over/);await page.mouse.up()};
+ const blank=async()=>{const b=await zone.boundingBox();const height=await page.evaluate(()=>innerHeight);return{x:b.x+b.width-14,y:Math.min(height-20,b.y+b.height-18)}};
+ await drag(0,blank);await expect(page.locator('.cardrow h3')).toHaveText(['A']);
+ await drag(1,blank);await expect(page.locator('.cardrow h3')).toHaveText(['A','B']);
+ await drag(2,async()=>{const b=await page.locator('.cardrow').nth(1).boundingBox();return{x:b.x+b.width/2,y:b.y+Math.min(8,b.height/4)}});await expect(page.locator('.cardrow h3')).toHaveText(['A','C','B']);
+ await finishDeck(page);await expect(page.locator('.decktile')).toHaveCount(2)
+});
