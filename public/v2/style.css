@@ -269,3 +269,14 @@ body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel,dialog{t
 .deck-intro{display:grid;gap:5px;min-width:0}.deck-intro .tilehead{min-width:0}.deck-description{font-size:12px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 2px 1px}.library-list .deck-intro{align-self:center}
 
 .mcq-count{margin:0 0 2px;color:var(--muted);font-variant-numeric:tabular-nums}.choice{overflow-wrap:anywhere;min-width:0}.choice b{flex:none;min-width:1.8em}
+
+/* Single deck setup flow: metadata, learning preferences, card composition. */
+.work-learning{display:grid;gap:5px;min-width:0}
+.work-learning h2,.work-card-heading h2{font-size:16px;letter-spacing:-.3px}
+.work-learning-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin-top:4px}
+.work-learning-grid .switch-row{padding:9px 0;min-width:0;gap:12px;min-height:58px}
+.work-learning-grid .switch-row:nth-last-child(-n+2){border-bottom:0}
+.work-learning-grid .switch-row .grow{min-width:0;overflow-wrap:anywhere}
+.work-card-heading{margin-top:3px;min-height:25px}
+.work-card-heading h2 span{font-weight:400}
+@media(max-width:850px){.work-learning-grid{grid-template-columns:1fr}.work-learning-grid .switch-row:nth-last-child(2){border-bottom:1px solid var(--line)}.work-learning-grid .switch-row{min-height:60px;padding:6px 0}.work-learning{padding:12px}.work-card-heading{margin-top:0}}

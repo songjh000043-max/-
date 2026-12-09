@@ -124,3 +124,8 @@ test('MCQ supports arbitrary option counts and exact unordered answer sets, pres
 test('explicit comma-separated PDF answers with six or more options',()=>{
  const {result,excluded}=parseQuestionPages([{page:1,text:'Q1. Choose two\n① A\n② B\n③ C\n④ D\n⑤ E\n⑥ F\n⑦ G\n정답: ②, ⑥'}]);assert.equal(excluded.length,0);assert.equal(result[0].options.length,7);assert.deepEqual(result[0].correctIndices,[1,5]);assert.equal(M.grade(result[0],[5,1]),true)
 });
+
+test('obsolete autoWrong preference is ignored; old untouched draft remains clean',async()=>{
+ const s=await M.migrateLegacy(old);s.settings.autoWrong=true;s.decks[0].studySettings={autoWrong:true,autoCorrect:false};assert.equal(Object.hasOwn(prefs(s,s.decks[0]),'autoWrong'),false);assert.equal(prefs(s,s.decks[0]).autoCorrect,false);
+ const d=makeWorkshop(s,null);d.initial.prefs.autoWrong=true;assert.equal(workshopChanged({workshop:d,state:d.workspace,drafts:[]}),false)
+});
