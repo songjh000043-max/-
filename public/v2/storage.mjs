@@ -1,0 +1,35 @@
+
+import {hash,validate} from './model.mjs';
+export const PART_LIMIT=300000,MAX_BYTES=64*1024*1024,MAX_PARTS=512,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
+const bytes=x=>new TextEncoder().encode(x).length;
+const sections=['folders','decks','cards','ratings','events','trash','settings'];
+function splitUtf8(s,limit=PART_LIMIT){
+ const result=[];let start=0,n=0,i=0;for(const ch of s){const len=bytes(ch);if(n+len>limit){result.push(s.slice(start,i));start=i;n=0}n+=len;i+=ch.length}result.push(s.slice(start));return result
+}
+export async function encode(s){
+ validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0};
+ async function pack(prefix,value){const raw=JSON.stringify(value),chunks=splitUtf8(raw),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
+ for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
+ for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');manifest.media[k]=await pack('m_'+k,s.media[k])}
+ if(manifest.totalBytes>MAX_BYTES||Object.keys(parts).length>MAX_PARTS||bytes(JSON.stringify(manifest))>500000)throw Error('무료 운영용 계정 저장 한도에 도달했습니다. 기존 자료를 유지하고 JSON 백업을 저장하세요.');
+ return{manifest,parts}
+}
+export function refsOf(manifest){
+ if(manifest?.schema!==2||!manifest.sections||!manifest.media||!Number.isSafeInteger(manifest.totalBytes)||manifest.totalBytes<0||manifest.totalBytes>MAX_BYTES)throw Error('저장 목록 형식 오류');
+ const refs=[...Object.values(manifest.sections).flat(),...Object.values(manifest.media).flat()];const seen=new Set();
+ if(refs.length>MAX_PARTS)throw Error('저장 목록 한도 초과');
+ for(const r of refs){if(!r||!/^([a-z]+|m_[a-f0-9]{64})_\d+$/.test(r.key)||! /^[a-f0-9]{64}$/.test(r.hash)||!Number.isInteger(r.size)||r.size<0||r.size>PART_LIMIT||seen.has(r.key))throw Error('저장 목록 검증 실패');seen.add(r.key)}
+ if(refs.reduce((n,r)=>n+r.size,0)!==manifest.totalBytes)throw Error('저장 크기 불일치');return refs
+}
+export async function decode(manifest,read){
+ const refs=refsOf(manifest),data=new Map();for(let i=0;i<refs.length;i+=12)await Promise.all(refs.slice(i,i+12).map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');data.set(r.key,d.payload)}));
+ const parse=a=>{if(!Array.isArray(a)||!a.length)throw Error('누락된 데이터 구역');return JSON.parse(a.map(x=>data.get(x.key)).join(''))};
+ const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');s.media[k]=parse(a);if(await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
+}
+export function planWrites(previous,next){
+ const old=new Map(previous?refsOf(previous).map(r=>[r.key,r]):[]),refs=refsOf(next.manifest),keys=new Set(refs.map(r=>r.key));
+ const changed=refs.filter(r=>old.get(r.key)?.hash!==r.hash).map(r=>({key:r.key,...next.parts[r.key]})),removed=[...old.keys()].filter(k=>!keys.has(k));
+ const writeBytes=changed.reduce((n,r)=>n+r.size+1024,0)+removed.length*1024+bytes(JSON.stringify(next.manifest))+2048;
+ if(changed.length+removed.length+1>MAX_WRITES||writeBytes>MAX_WRITE_BYTES)throw Error('SYNC_BATCH_LIMIT: 한 번에 동기화할 변경량이 너무 큽니다. 자료는 기기에 남아 있습니다. 작은 단위로 가져오세요.');
+ return{changed,removed,writeBytes}
+}

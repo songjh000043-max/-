@@ -1,12 +1,43 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
+  function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+  function manifestValid() {
+   return request.resource.data.keys().hasOnly(['schema','revision','manifest'])
+     && request.resource.data.schema == 2
+     && request.resource.data.revision is int && request.resource.data.revision > 0
+     && request.resource.data.manifest is map
+     && request.resource.data.manifest.schema == 2
+     && request.resource.data.manifest.totalBytes is int
+     && request.resource.data.manifest.totalBytes >= 0
+     && request.resource.data.manifest.totalBytes <= 67108864
+     && request.resource.data.manifest.sections is map
+     && request.resource.data.manifest.media is map;
+  }
+  function chunkValid() {
+   return request.resource.data.keys().hasOnly(['payload','hash','size'])
+     && request.resource.data.payload is string && request.resource.data.payload.size() <= 300000
+     && request.resource.data.hash is string && request.resource.data.hash.matches('[a-f0-9]{64}')
+     && request.resource.data.size is int && request.resource.data.size >= 0 && request.resource.data.size <= 300000;
+  }
   match /users/{uid}/private/{document} {
-   allow read: if request.auth != null && request.auth.uid == uid && document == 'study';
-   allow create, update: if request.auth != null && request.auth.uid == uid && document == 'study'
-   && request.resource.data.keys().hasOnly(['payload','revision'])
-   && request.resource.data.payload is string && request.resource.data.payload.size() < 850000
-   && request.resource.data.revision is int && request.resource.data.revision > 0;
+   allow read: if owner(uid) && document == 'study';
+   // Once a v2 manifest is committed, legacy clients must not overwrite the archived source.
+   allow create, update: if owner(uid) && document == 'study'
+     && !exists(/databases/$(database)/documents/users/$(uid)/v2/manifest)
+     && request.resource.data.keys().hasOnly(['payload','revision'])
+     && request.resource.data.payload is string && request.resource.data.payload.size() < 850000
+     && request.resource.data.revision is int && request.resource.data.revision > 0;
+  }
+  match /users/{uid}/v2/manifest {
+   allow get: if owner(uid);
+   allow create: if owner(uid) && manifestValid() && request.resource.data.revision == 1;
+   allow update: if owner(uid) && manifestValid() && request.resource.data.revision == resource.data.revision + 1;
+   match /chunks/{chunk} {
+    allow get: if owner(uid);
+    allow create, update: if owner(uid) && chunk.matches('([a-z]+|m_[a-f0-9]{64})_[0-9]+') && chunkValid();
+    allow delete: if owner(uid);
+   }
   }
  }
 }

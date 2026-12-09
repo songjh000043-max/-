@@ -5,6 +5,16 @@
       "collectionGroup": "private",
       "fieldPath": "payload",
       "indexes": []
+    },
+    {
+      "collectionGroup": "chunks",
+      "fieldPath": "payload",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "v2",
+      "fieldPath": "manifest",
+      "indexes": []
     }
   ]
 }

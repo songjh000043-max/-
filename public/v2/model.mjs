@@ -1,0 +1,108 @@
+
+/* Daily Cards 2.0: pure model, no network or UI dependencies. */
+export const VERSION=2;
+export const DEFAULT_FOLDER_COLOR='#E9B949',DEFAULT_DECK_COLOR='#24755F';
+export const TYPES=['basic','image','mcq','text','cloze','occlusion'];
+export const PALETTE=['#E9B949','#E58B42','#DC7777','#DA91B8','#A18BD5','#719BDE','#64BCC3','#73AD89','#A6B76E','#929CA7','#B39379','#526D65'];
+export const id=()=>crypto.randomUUID();
+const clone=x=>structuredClone(x);
+const arr=x=>Array.isArray(x)?x:[];
+export const normalizeText=x=>String(x??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ko');
+export const color=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v.toUpperCase():fallback;
+const unique=(a,label)=>{const s=new Set();for(const x of a){if(typeof x.id!=='string'||!x.id||s.has(x.id))throw Error(label+' ID 오류');s.add(x.id)}return s};
+export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true,keywords:['nerve','artery','vein','muscle','syndrome','carcinoma','deficiency','inhibitor']}}}
+export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
+export async function attachMedia(s,data){if(typeof data!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data))throw Error('지원하지 않는 이미지 형식');const key=await hash(data);s.media[key]??={data};return key}
+function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia)].filter(x=>typeof x==='string')}
+export async function migrateLegacy(old){
+ if(old?.schema===2){const s=clone(old);validate(s);return s}
+ if(!old||!Array.isArray(old.cards))throw Error('지원하지 않는 이전 데이터 형식');
+ const s=empty(),names=[...new Set([...arr(old.decks),...old.cards.map(c=>c.category)])],map=new Map();
+ for(const f of arr(old.folders)){if(typeof f?.id!=='string'||!f.id||typeof f.name!=='string')throw Error('폴더 정보 손상');s.folders.push({id:f.id,name:f.name,parentId:null,color:DEFAULT_FOLDER_COLOR,createdAt:f.createdAt||0,star:false})}
+ const fids=unique(s.folders,'폴더');
+ for(const [i,name] of names.entries()){
+  if(typeof name!=='string'||!name.trim())throw Error('이전 덱 이름 오류');
+  const m=arr(old.deckMeta).find(x=>x?.name===name),did='legacy-deck-'+i+'-'+(await hash(name)).slice(0,16);
+  map.set(name,did);s.decks.push({id:did,name,folderId:fids.has(m?.folderId)?m.folderId:null,color:DEFAULT_DECK_COLOR,createdAt:m?.createdAt||0,star:false})
+ }
+ for(const c of old.cards){
+  if(typeof c?.id!=='string'||!c.id)throw Error('이전 카드 ID 오류');
+  const d={...clone(c),deckId:map.get(c.category),type:TYPES.includes(c.type)?c.type:'basic',star:!!c.star,frontMedia:[],backMedia:[]};
+  delete d.category;
+  for(const [oldKey,newKey] of [['frontImage','frontMedia'],['backImage','backMedia']]){
+   const x=d[oldKey];if(typeof x==='string'&&x){if(x.startsWith('data:image/'))d[newKey].push(await attachMedia(s,x));else d[newKey].push(x)}
+   delete d[oldKey]
+  }
+  s.cards.push(d)
+ }
+ s.ratings=clone(old.ratings||{});s.events=clone(arr(old.events));
+ s.settings.sort=['manual','name','latest'].includes(old.library?.sort)?old.library.sort:'manual';s.settings.layout=old.library?.layout==='list'?'list':'grid';
+ validate(s);return s
+}
+export function validate(s){
+ if(s.schema!==2||!s.settings||!s.media||typeof s.media!=='object'||!s.ratings||!Array.isArray(s.events)||!Array.isArray(s.trash))throw Error('데이터 구조 오류');
+ for(const k of ['folders','decks','cards'])if(!Array.isArray(s[k]))throw Error(k+' 누락');
+ const fids=unique(s.folders,'폴더'),dids=unique(s.decks,'덱'),cids=unique(s.cards,'카드');
+ for(const f of s.folders){if(typeof f.name!=='string'||!f.name.trim()||f.parentId!==null&&!fids.has(f.parentId))throw Error('폴더 위치 오류');let p=f.parentId,seen=new Set([f.id]);while(p!==null){if(seen.has(p))throw Error('폴더 순환 오류');seen.add(p);p=s.folders.find(x=>x.id===p).parentId}}
+ for(const d of s.decks)if(typeof d.name!=='string'||!d.name.trim()||d.folderId!==null&&!fids.has(d.folderId))throw Error('덱 위치 오류');
+ for(const c of s.cards){if(!dids.has(c.deckId)||!TYPES.includes(c.type))throw Error('카드 소속/유형 오류');for(const ref of cardRefs(c))if(!/^https?:\/\//i.test(ref)&&!Object.hasOwn(s.media,ref))throw Error('이미지 누락: '+ref)}
+ unique(s.trash,'휴지통');
+ // Historical orphan ratings/events from v1 are preserved, not silently dropped.
+ return {folders:fids.size,decks:dids.size,cards:cids.size}
+}
+export function folderPath(s,folderId){const result=[],seen=new Set();while(folderId!=null){const f=s.folders.find(x=>x.id===folderId);if(!f||seen.has(f.id))break;seen.add(f.id);result.unshift(f);folderId=f.parentId}return result}
+export function descendants(s,root){const result=new Set([root]);let changed=true;while(changed){changed=false;for(const f of s.folders)if(result.has(f.parentId)&&!result.has(f.id)){result.add(f.id);changed=true}}return result}
+export function uniqueName(s,kind,name,parent,except=''){let a=kind==='folder'?s.folders.filter(x=>x.parentId===parent):s.decks.filter(x=>x.folderId===parent);let base=String(name).trim();if(!base)throw Error('이름을 입력하세요.');let n=base,i=2;while(a.some(x=>x.id!==except&&x.name===n))n=base+' '+i++;return n}
+export function createFolder(s,name,parentId=null,c=DEFAULT_FOLDER_COLOR){if(parentId!==null&&!s.folders.some(x=>x.id===parentId))throw Error('상위 폴더 없음');const f={id:id(),name:uniqueName(s,'folder',name,parentId),parentId,color:color(c,DEFAULT_FOLDER_COLOR),createdAt:Date.now(),star:false};s.folders.push(f);return f}
+export function createDeck(s,name,folderId=null,c=DEFAULT_DECK_COLOR){if(folderId!==null&&!s.folders.some(x=>x.id===folderId))throw Error('폴더 없음');const d={id:id(),name:uniqueName(s,'deck',name,folderId),folderId,color:color(c,DEFAULT_DECK_COLOR),createdAt:Date.now(),star:false};s.decks.push(d);return d}
+export function move(s,kind,itemId,to){
+ if(to!==null&&!s.folders.some(f=>f.id===to))throw Error('대상 폴더 없음');
+ const item=(kind==='folder'?s.folders:s.decks).find(x=>x.id===itemId);if(!item)throw Error('자료 없음');
+ if(kind==='folder'){if(descendants(s,itemId).has(to))throw Error('자기 자신이나 하위 폴더로 이동할 수 없습니다.');item.name=uniqueName(s,kind,item.name,to,item.id);item.parentId=to}
+ else{item.name=uniqueName(s,kind,item.name,to,item.id);item.folderId=to}
+ return item
+}
+export function reorder(s,kind,ids,parent){const a=kind==='folder'?s.folders:kind==='deck'?s.decks:s.cards;const belongs=x=>kind==='folder'?x.parentId===parent:kind==='deck'?x.folderId===parent:x.deckId===parent;const old=a.filter(belongs),m=new Map(old.map(x=>[x.id,x]));if(ids.length!==old.length||new Set(ids).size!==ids.length||ids.some(x=>!m.has(x)))throw Error('잘못된 순서');let i=0;const next=a.map(x=>belongs(x)?m.get(ids[i++]):x);s[kind==='folder'?'folders':kind==='deck'?'decks':'cards']=next}
+export function trashItems(s,selection){
+ const fs=new Set(),ds=new Set(),cs=new Set();for(const x of selection){if(x.kind==='folder'&&s.folders.some(f=>f.id===x.id))for(const f of descendants(s,x.id))fs.add(f);else if(x.kind==='deck'&&s.decks.some(d=>d.id===x.id))ds.add(x.id);else if(x.kind==='card'&&s.cards.some(c=>c.id===x.id))cs.add(x.id)}
+ for(const d of s.decks)if(fs.has(d.folderId))ds.add(d.id);for(const c of s.cards)if(ds.has(c.deckId))cs.add(c.id);
+ if(!fs.size&&!ds.size&&!cs.size)throw Error('선택한 자료가 없습니다.');
+ const take=(a,ids)=>a.map((x,index)=>({item:clone(x),index})).filter(x=>ids.has(x.item.id));
+ const entry={id:id(),deletedAt:Date.now(),selection:clone(selection),folders:take(s.folders,fs),decks:take(s.decks,ds),cards:take(s.cards,cs),ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>cs.has(k))),events:s.events.filter(e=>cs.has(e.id))};
+ s.folders=s.folders.filter(x=>!fs.has(x.id));s.decks=s.decks.filter(x=>!ds.has(x.id));s.cards=s.cards.filter(x=>!cs.has(x.id));for(const c of cs)delete s.ratings[c];s.events=s.events.filter(e=>!cs.has(e.id));s.trash.unshift(entry);return entry
+}
+export function restore(s,entryId){
+ const e=s.trash.find(x=>x.id===entryId);if(!e)throw Error('휴지통 항목 없음');
+ const ids=new Set([...s.folders,...s.decks,...s.cards].map(x=>x.id));for(const r of [...e.folders,...e.decks,...e.cards])if(ids.has(r.item.id))throw Error('복원할 ID가 이미 존재합니다.');
+ const fids=new Set([...s.folders.map(x=>x.id),...e.folders.map(r=>r.item.id)]),dids=new Set([...s.decks.map(x=>x.id),...e.decks.map(r=>r.item.id)]);
+ const insert=(a,item,i)=>a.splice(Math.max(0,Math.min(i,a.length)),0,item);
+ for(const r of [...e.folders].sort((a,b)=>a.index-b.index)){const f=clone(r.item);if(!fids.has(f.parentId))f.parentId=null;f.name=uniqueName(s,'folder',f.name,f.parentId);insert(s.folders,f,r.index)}
+ for(const r of [...e.decks].sort((a,b)=>a.index-b.index)){const d=clone(r.item);if(!fids.has(d.folderId))d.folderId=null;d.name=uniqueName(s,'deck',d.name,d.folderId);insert(s.decks,d,r.index)}
+ let recovery=null;for(const r of [...e.cards].sort((a,b)=>a.index-b.index)){const c=clone(r.item);if(!dids.has(c.deckId)){recovery??=createDeck(s,'복구된 카드');c.deckId=recovery.id}insert(s.cards,c,r.index)}
+ Object.assign(s.ratings,e.ratings);s.events.push(...e.events);s.trash=s.trash.filter(x=>x.id!==entryId);validate(s);return e
+}
+export function collectMedia(s){const used=new Set([...s.cards,...s.trash.flatMap(e=>e.cards.map(r=>r.item))].flatMap(cardRefs));for(const k of Object.keys(s.media))if(!used.has(k))delete s.media[k]}
+export function purge(s,ids){const set=new Set(ids);s.trash=s.trash.filter(e=>!set.has(e.id));collectMedia(s)}
+export function duplicate(s,kind,itemId){
+ const item=(kind==='folder'?s.folders:kind==='deck'?s.decks:s.cards).find(x=>x.id===itemId);if(!item)throw Error('자료 없음');
+ const copyCard=(c,deckId)=>{let n={...clone(c),id:id(),deckId,star:false};s.cards.push(n);return n};
+ const copyDeck=(d,folderId,root)=>{let n={...clone(d),id:id(),folderId,name:uniqueName(s,'deck',d.name+(root?' - 사본':''),folderId),createdAt:Date.now(),star:false};s.decks.push(n);for(const c of s.cards.filter(c=>c.deckId===d.id))copyCard(c,n.id);return n};
+ const copyFolder=(f,parentId,root)=>{let n={...clone(f),id:id(),parentId,name:uniqueName(s,'folder',f.name+(root?' - 사본':''),parentId),createdAt:Date.now(),star:false};s.folders.push(n);for(const d of s.decks.filter(x=>x.folderId===f.id))copyDeck(d,n.id,false);for(const child of s.folders.filter(x=>x.parentId===f.id&&x.id!==n.id))copyFolder(child,n.id,false);return n};
+ return kind==='folder'?copyFolder(item,item.parentId,true):kind==='deck'?copyDeck(item,item.folderId,true):copyCard(item,item.deckId)
+}
+export function resetDeck(s,deckId){const ids=new Set(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id)),backup={ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>ids.has(k))),events:s.events.filter(e=>ids.has(e.id))};for(const k of ids)delete s.ratings[k];s.events=s.events.filter(e=>!ids.has(e.id));return backup}
+export function grade(c,answer){if(c.type==='mcq')return Number.isInteger(answer)&&answer===c.correctIndex;if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>normalizeText(a)&&normalizeText(a)===normalizeText(answer));return null}
+export function choiceOrder(c,shuffle=true,random=Math.random){const a=arr(c.options).map((label,i)=>({label,index:i}));if(shuffle&&c.shuffleChoices!==false)for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+export function signature(c){return JSON.stringify([c.type,normalizeText(c.front),normalizeText(c.back),c.type==='mcq'?arr(c.options).map(normalizeText).sort():[],c.type==='mcq'?normalizeText(c.options?.[c.correctIndex]):'',arr(c.frontMedia),arr(c.backMedia),c.masks||[],c.targetMask??null])}
+export function duplicateCandidates(s,c){const key=signature(c);return s.cards.filter(x=>x.id!==c.id&&signature(x)===key)}
+export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[];const match=(v)=>normalizeText(v).includes(term);for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]])for(const x of a){const deck=k==='card'?s.decks.find(d=>d.id===x.deckId):null;if(kind!=='all'&&kind!==k||star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||x.type!==type)||rating&&(k!=='card'||(s.ratings[x.id]||'fresh')!==rating))continue;if(match(k==='card'?[x.front,x.back,x.explanation,...arr(x.options),JSON.stringify(x.source||'')].join(' '):x.name))out.push({kind:k,item:x})}return out}
+export function clozeCandidates(text,{keywords=[],emphasis=[],density='normal'}={}){
+ const raw=String(text),a=[];const add=(start,end,priority)=>{if(start>=0&&end>start&&end<=raw.length&&raw.slice(start,end).trim())a.push({start,end,priority})};
+ for(const e of emphasis)if(Number.isInteger(e.start)&&Number.isInteger(e.end))add(e.start,e.end,0);
+ for(const m of raw.matchAll(/(?:★|⭐|👑|※|\*{2})\s*([^\n,.;!?]{2,70})/gu))add(m.index+m[0].indexOf(m[1]),m.index+m[0].length,1);
+ for(const m of raw.matchAll(/(?<![\p{L}\d])\d+(?:\.\d+)?(?:\s*[~–-]\s*\d+(?:\.\d+)?)?\s*(?:%|°|mmHg|mg\/dL|g\/dL|mL|mg|cm|mm|kg|bpm|시간|일|개월|년)(?![\p{L}])/gu))add(m.index,m.index+m[0].length,2);
+ if(density!=='light')for(const k of keywords){if(!String(k).trim())continue;const esc=String(k).replace(/[.*+?^\x24{}()|[\]\\]/g,'\\$&');const pattern=/^[a-z]+$/i.test(k)?'(?:[A-Za-z][A-Za-z-]*\\s+){0,2}\\b'+esc+'\\b':esc;for(const m of raw.matchAll(new RegExp(pattern,'giu')))add(m.index,m.index+m[0].length,3)}
+ if(density==='heavy')for(const m of raw.matchAll(/[:：]\s*([^\n.;!?]{2,50})/gu))add(m.index+m[0].indexOf(m[1]),m.index+m[0].length,4);
+ const chosen=[];for(const x of a.sort((a,b)=>a.priority-b.priority||a.start-b.start||b.end-a.end)){if(!chosen.some(y=>x.start<y.end&&x.end>y.start))chosen.push(x)}return chosen.sort((a,b)=>a.start-b.start)
+}
+export function makeCloze(text,spans){let out='',at=0;for(const x of [...spans].sort((a,b)=>a.start-b.start)){if(x.start<at||x.end>text.length||x.end<=x.start)continue;out+=text.slice(at,x.start)+'{{'+text.slice(x.start,x.end).replace(/[{}]/g,'')+'}}';at=x.end}return out+text.slice(at)}
