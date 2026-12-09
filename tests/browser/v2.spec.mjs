@@ -42,7 +42,7 @@ test('progress merges viewed-only into unlearned; custom shortcut persists',asyn
  await page.keyboard.press('Digit2');await expect(page.locator('[data-rating="missed"]')).toHaveClass(/primary/);
  await page.keyboard.press('ArrowRight');await expect(page.locator('.prompt')).toContainText('Third');
  await page.locator('[data-action="study-exit"]').click();
- await expect(page.locator('.decktile .progress-track')).toHaveAttribute('aria-label','암기 완료 1장, 오답 1장, 미학습 2장');await expect(page.locator('.decktile')).toContainText('진행률 50%');await expect(page.locator('.decktile .progress-legend span')).toHaveCount(3);await expect(page.locator('.decktile')).not.toContainText('확인만 함');
+ await expect(page.locator('.decktile .progress-track')).toHaveAttribute('aria-label','암기 완료 1장, 오답 1장, 미학습 2장');await expect(page.locator('.decktile .progress-percent')).toHaveText(['25%','25%','50%']);await expect(page.locator('.decktile .progress-legend')).toHaveCount(0);await expect(page.locator('.decktile')).not.toContainText('평가한 카드');await expect(page.locator('.decktile [data-action="open-deck"]')).toHaveAttribute('aria-label','덱 편집');await expect(page.locator('.decktile .studybuttons button').first()).toHaveCSS('flex-direction','row');await expect(page.locator('.decktile')).not.toContainText('확인만 함');
  await page.locator('[data-nav="settings"]').click();
  await page.locator('[data-action="bind-shortcut"][data-key-action="next"]').click();
  await page.keyboard.press('KeyR');await expect(page.locator('#toast')).toContainText('이미 지정된 키');
