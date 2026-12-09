@@ -15,7 +15,7 @@ let db,writeQueue=Promise.resolve(),toastTimer,rendering=false,accountKey='v2:gu
 function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open('dailycards',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('data'))r.result.createObjectStore('data')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function read(key){return new Promise((ok,no)=>{const r=db.transaction('data').objectStore('data').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function store(key,value){return new Promise((ok,no)=>{const t=db.transaction('data','readwrite');t.objectStore('data').put(value,key);t.oncomplete=ok;t.onabort=()=>no(t.error);t.onerror=()=>no(t.error)})}
-function toast(message,undo){clearTimeout(toastTimer);const el=$('#toast');el.replaceChildren(document.createTextNode(message));if(undo){const b=document.createElement('button');b.textContent='실행 취소';b.onclick=async()=>{el.hidden=true;try{await undo()}catch(e){toast(e.message)}};el.append(b)}el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,undo?10000:4000)}
+function toast(message,undo){clearTimeout(toastTimer);const el=$('#toast');el.replaceChildren(document.createTextNode(message));if(undo){const b=document.createElement('button');b.textContent='실행 취소';b.onclick=async()=>{el.hidden=true;try{await undo()}catch(e){toast(e.message)}};el.append(b)}el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,undo?5000:4000)}
 function fail(e){console.error(e);toast(e?.message||'작업에 실패했습니다.')}
 function persistDrafts(){const data=structuredClone(ctx.drafts),key=accountKey+':drafts';return store(key,data)}
 async function mutate(fn,{render=true}={}){
