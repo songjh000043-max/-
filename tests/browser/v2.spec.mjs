@@ -285,3 +285,14 @@ test('tab blur and visibility resume preserve unsaved workshop and restore usabl
  await page.locator('[data-action="write-cards"]').click();
  await expect(page.locator('[data-action="bulk-detail"]').first()).toBeVisible();
 });
+
+
+test('opening an unchanged bulk editor does not block saving a deck',async({page})=>{
+ await open(page);await make(page,'deck','Bulk draft check');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
+ await page.locator('[data-action="open-deck"]').click();await page.locator('[data-action="bulk-editor"]').click();await page.locator('[data-action="bulk-back"]').click();
+ await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
+ await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
+ await page.locator('[data-action="bulk-editor"]').click();await page.locator('[data-field="note"]').first().fill('Real edit');await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('[data-action="work-bulk-resume"]')).toBeVisible();
+ await page.locator('[data-action="work-bulk-resume"]').click();await page.locator('[data-field="note"]').first().fill('');await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
+ await finishDeck(page);
+});

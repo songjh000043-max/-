@@ -103,6 +103,7 @@ test('large delta batching remains bounded for many chunks and deletions',()=>{
 });
 
 import {workshopChanged} from '../public/v2/workshop.mjs';
+import {openBulk,discardUnchangedBulk} from '../public/v2/editor.mjs';
 test('workshop changes exclude UI state and compare original content',async()=>{
  const s=await M.migrateLegacy(old),d=makeWorkshop(s,null),w={workshop:d,state:d.workspace,drafts:[],bulk:null};
  assert.equal(workshopChanged(w),false);d.tab='settings';d.shelf={open:true};assert.equal(workshopChanged(w),false);d.name='New';assert.equal(workshopChanged(w),true);d.name='';assert.equal(workshopChanged(w),false);
@@ -139,4 +140,16 @@ test('home selection combines nested folders and decks once without changing sou
  assert.deepEqual(M.selectedLibraryCardIds(s,[{kind:'deck',id:s.decks[2].id}]),[]);
  assert.deepEqual(M.selectedLibraryCardIds(s,[]),[]);
  assert.deepEqual(s,before);
+});
+
+
+test('untouched bulk drafts are discarded, but changed cards and imports are preserved',async()=>{
+ const s=await M.migrateLegacy(old),ctx={state:s,deckId:s.decks[0].id,workshop:{},go(){}};
+ openBulk(ctx,true);assert.equal(discardUnchangedBulk(ctx),true);assert.equal(ctx.bulk,null);
+ openBulk(ctx,false);assert.equal(discardUnchangedBulk(ctx),true);
+ openBulk(ctx,true);ctx.bulk.rows[0].note='New note';assert.equal(discardUnchangedBulk(ctx),false);
+ openBulk(ctx,false);ctx.bulk.rows[0].front='Partial question';assert.equal(discardUnchangedBulk(ctx),false);
+ ctx.bulk.rows[0].front='';assert.equal(discardUnchangedBulk(ctx),true);
+ openBulk(ctx,false);ctx.workshop.activeAttachment='import';assert.equal(discardUnchangedBulk(ctx),false);
+ ctx.workshop.activeAttachment=null;ctx.bulkDetail=0;assert.equal(discardUnchangedBulk(ctx),false);
 });
