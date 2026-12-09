@@ -109,3 +109,9 @@ test('workshop changes exclude UI state and compare original content',async()=>{
  w.bulk={rows:[{type:'basic',front:'',back:'',deckId:d.deckId}]};assert.equal(workshopChanged(w),false);w.bulk.rows[0].note='Note only';assert.equal(workshopChanged(w),true);w.bulk=null;d.attachments=[{name:'a.pdf'}];assert.equal(workshopChanged(w),true);
  const edit=makeWorkshop(s,null,s.cards[0].deckId),x={workshop:edit,state:edit.workspace,drafts:[]};assert.equal(workshopChanged(x),false);edit.name+=' modified';assert.equal(workshopChanged(x),true);edit.name=s.decks.find(d=>d.id===edit.deckId).name;assert.equal(workshopChanged(x),false);x.state.cards[0].note='Changed';assert.equal(workshopChanged(x),true);
 });
+
+test('unrated and viewed-only cards share the unlearned filter without losing saved history',async()=>{
+ const s=await M.migrateLegacy(old);s.ratings.c1='seen';delete s.ratings.c2;s.ratings.c3='known';
+ const fresh=M.search(s,'',{kind:'card',rating:'fresh'}).map(x=>x.item.id);
+ assert.ok(fresh.includes('c1'));assert.ok(fresh.includes('c2'));assert.ok(!fresh.includes('c3'));assert.equal(s.ratings.c1,'seen')
+});
