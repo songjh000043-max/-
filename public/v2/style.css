@@ -264,3 +264,6 @@ body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel,dialog{t
 @media(prefers-reduced-motion:reduce){#theme,#theme .theme-track,#theme .theme-thumb,#theme .theme-symbol,body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel{transition:none!important}}
 
 .favorite-toolbar .row{gap:7px}.favorite-toolbar button{min-height:38px}.favorite-toolbar [data-action=favorite-deck] svg,.selectionbar [data-action=favorite-deck] svg{width:16px;height:16px;color:var(--muted)}@media(max-width:850px){.favorite-toolbar button{min-height:44px;font-size:13px}.favorite-toolbar .row{flex-wrap:wrap}}
+
+/* Show saved deck descriptions below the title in both home layouts. */
+.deck-intro{display:grid;gap:5px;min-width:0}.deck-intro .tilehead{min-width:0}.deck-description{font-size:12px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 2px 1px}.library-list .deck-intro{align-self:center}
