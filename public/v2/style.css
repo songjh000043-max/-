@@ -185,3 +185,7 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
 @media(prefers-reduced-motion:reduce){.switch-track,.switch-track:after,.tool-chevron,.palette .swatch{transition:none!important}}
 
 .draft-row.picked{background:var(--accent);border-radius:8px}.draft-row input[data-draft-check]{flex:none}.attachment-queue{display:grid;gap:7px}.attachment-queue .resultrow{min-width:0}.attachment-queue h3{font-size:14px}
+
+/* Compact learning-card typography: leave authored rich-text sizes and navigation intact. */
+.active-study .question,.active-study .question .prompt,.active-study .question .choice,.active-study .question .answer,.active-study .card-note{font-size:13px;line-height:1.55}
+.active-study .source,.active-study .question .answer .small{font-size:12px;line-height:1.5}
