@@ -262,3 +262,5 @@ body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel,dialog{t
 }
 @media(max-width:360px){header{grid-template-columns:40px minmax(0,1fr) 60px 40px auto}header #theme.theme-switch{--theme-travel:26px;width:60px;flex-basis:60px}#theme .theme-track{width:58px}}
 @media(prefers-reduced-motion:reduce){#theme,#theme .theme-track,#theme .theme-thumb,#theme .theme-symbol,body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel{transition:none!important}}
+
+.favorite-toolbar .row{gap:7px}.favorite-toolbar button{min-height:38px}.favorite-toolbar [data-action=favorite-deck] svg,.selectionbar [data-action=favorite-deck] svg{width:16px;height:16px;color:var(--muted)}@media(max-width:850px){.favorite-toolbar button{min-height:44px;font-size:13px}.favorite-toolbar .row{flex-wrap:wrap}}

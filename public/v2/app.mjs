@@ -4,7 +4,7 @@ import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,library,deckMana
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
 import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
-import {bindShelf,shelfAction,shelfInput,shelfChange,historySnapshot,pushHistory,initShelf} from './shelf.mjs';
+import {bindShelf,shelfAction,shelfInput,shelfChange,historySnapshot,pushHistory,initShelf,stageTransfer} from './shelf.mjs';
 import {initAccount} from './account.mjs';
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,cancelAuto,pauseStudy} from './study.mjs';
 import {editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData} from './editor.mjs';
@@ -120,6 +120,17 @@ async function onAction(d,b,e){
  case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'study':await startDeckStudy(ctx,id,d.mode);break;
  case'star-study':await startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
+ case'favorite-deck':{
+  if(ctx.route!=='favorites'||ctx.work||ctx.locked)break;
+  const source=ctx.state,ids=source.cards.filter(c=>c.star&&(d.mode==='all'||ctx.selected.has('card:'+c.id))).map(c=>c.id);
+  if(!ids.length){toast('덱으로 만들 카드를 선택하세요.');break}
+  const draft=makeWorkshop(source,null);
+  stageTransfer(draft.workspace,source,ids,'copy');
+  draft.name=M.uniqueName(source,'deck','즐겨찾기 복습',null,draft.deckId);
+  draft.workspace.decks[0].name=draft.name;
+  await openWorkshop(null,draft);
+  toast(ids.length+'장의 카드를 새 덱 작성본에 복사했습니다.');break
+ }
  case'open-create-menu':setSidebar(true);setCreateMenu(true);$('#new').focus();break;
  case'add-card':{const mode=await chooseCardMethod();if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':{const c=ctx.state.cards.find(x=>x.id===id);if(c){await openWorkshop(c.deckId);await openEditor(active(),id)}break}case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;

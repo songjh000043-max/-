@@ -216,3 +216,14 @@ test.describe('mobile theme switch',()=>{
   await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});await open(page);const toggle=page.locator('#theme');await expect(toggle).toBeVisible();const box=await toggle.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);await toggle.tap();await expect(toggle).toHaveAttribute('aria-checked','true');await expect(toggle.locator('.theme-thumb')).toHaveCSS('transition-duration','0s');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  })
 });
+
+test('favorites create a new deck from all or selected cards without modifying the source',async({page})=>{
+ await open(page);await make(page,'deck','Favorite source');
+ for(const q of ['One','Two','Three']){await startEditor(page);await page.locator('#frontEditor').fill(q);await page.locator('#backEditor').fill(q+' answer');await save(page)}
+ await finishDeck(page);await page.locator('.decktile [data-action="star"]').click();
+ await page.locator('[data-nav="favorites"]').click();
+ await expect(page.locator('[data-action="star-study"][data-mode="all"]')).toHaveText('순서대로 학습하기');await expect(page.locator('[data-action="star-study"][data-mode="shuffle"]')).toHaveText('랜덤으로 학습하기');
+ await page.locator('[data-action="favorite-deck"][data-mode="all"]').click();await expect(page.locator('#workName')).toHaveValue('즐겨찾기 복습');await expect(page.locator('.cardrow')).toHaveCount(3);await expect(page.locator('.cardrow .star-on')).toHaveCount(0);await page.locator('#workName').fill('All favorites');await finishDeck(page);
+ await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(3);await page.locator('[data-action="select-mode"]').click();const selected=page.locator('[data-action="favorite-deck"][data-mode="selected"]');await expect(selected).toBeDisabled();await page.locator('input[data-select="card"]').nth(0).check();await page.locator('input[data-select="card"]').nth(2).check();await expect(selected).toBeEnabled();await selected.click();await expect(page.locator('.cardrow h3')).toHaveText(['One','Three']);await page.locator('#workName').fill('Selected favorites');await finishDeck(page);
+ await expect(page.locator('.decktile')).toHaveCount(3);await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(3);
+});
