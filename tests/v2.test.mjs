@@ -153,3 +153,14 @@ test('untouched bulk drafts are discarded, but changed cards and imports are pre
  openBulk(ctx,false);ctx.workshop.activeAttachment='import';assert.equal(discardUnchangedBulk(ctx),false);
  ctx.workshop.activeAttachment=null;ctx.bulkDetail=0;assert.equal(discardUnchangedBulk(ctx),false);
 });
+
+
+import {remoteCheckDecision} from '../public/v2/account.mjs';
+test('manual server check distinguishes verified equality, local changes and protected remote updates',()=>{
+ const record={version:3,dirty:false,base:{kind:'v2',revision:7}};
+ assert.equal(remoteCheckDecision(record,{kind:'v2',revision:7},3,false),'current');
+ assert.equal(remoteCheckDecision(record,{kind:'v2',revision:8},3,false),'deferred');
+ assert.equal(remoteCheckDecision(record,{kind:'v2',revision:8},3,true),'download');
+ assert.equal(remoteCheckDecision({...record,dirty:true},{kind:'v2',revision:7},3,true),'pending');
+ assert.equal(remoteCheckDecision({...record,version:4},{kind:'v2',revision:7},3,true),'pending');
+});
