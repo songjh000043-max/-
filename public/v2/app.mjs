@@ -25,16 +25,16 @@ async function mutate(fn,{render=true}={}){
 let stopCapture=null,cancelDrag=null;
 const workRoutes=['deck','editor','bulk','pdf'];
 const active=()=>ctx.work&&workRoutes.includes(ctx.route)?ctx.work:ctx;
-function route(r){if(ctx.route==='study'&&r!=='study'){cancelAuto();if(ctx.session){ctx.session.clock=0}}cancelDrag?.();stopCapture?.();setCreateMenu(false);if(ctx.work&&!workRoutes.includes(r)){ctx.work.persistDrafts().catch(fail);ctx.work=null}ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();$('#sidebar').classList.remove('open');if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
+function route(r){if(ctx.route==='study'&&r!=='study'){cancelAuto();if(ctx.session){ctx.session.clock=0}}cancelDrag?.();stopCapture?.();setCreateMenu(false);if(ctx.work&&!workRoutes.includes(r)){ctx.work.persistDrafts().catch(fail);ctx.work=null}ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();setSidebar(false);if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
 function applyTheme(){const t=ctx.state.settings.theme;document.documentElement.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;$('#theme').innerHTML=icon(document.documentElement.dataset.theme==='dark'?'moon':'sun');}
 let navMarkup='';
 function nav(){const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];const markup=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':'')+'</button>').join('');if(markup!==navMarkup){$('#nav').innerHTML=markup;navMarkup=markup}}
 let lastRenderKey='',lastReveal=false;
 function animateView(){const session=ctx.session,card=ctx.route==='study'?session?.attemptId||'end':'',key=ctx.route+':'+(ctx.route==='study'?card:ctx.route==='deck'?ctx.deckId:ctx.route==='home'?ctx.folderId||'root':'');const revealed=!!session?.submitted;const changed=key!==lastRenderKey,previous=lastRenderKey.split(':')[0];const reveal=!changed&&ctx.route==='study'&&revealed&&!lastReveal;lastRenderKey=key;lastReveal=revealed;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const target=changed?(ctx.route==='study'&&previous==='study'?main.querySelector('.question')||main:main):reveal?main.querySelector('.answer')||main.querySelector('.prompt'):null;if(!target?.animate)return;target.getAnimations?.().forEach(a=>a.cancel());target.animate([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:changed?180:135,easing:'cubic-bezier(.2,.75,.25,1)'});}
 function draw(){
- if(rendering)return;cancelDrag?.();rendering=true;
- try{applyTheme();nav();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
- let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);main.innerHTML=html;if(ctx.route==='deck'&&ctx.work)bindWorkPalette();animateView()
+ if(rendering)return;dockObserver?.disconnect();cancelDrag?.();rendering=true;
+ try{document.body.dataset.route=ctx.route;applyTheme();nav();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
+ let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);main.innerHTML=html;if(ctx.route==='study')bindMobileStudy();if(ctx.route==='deck'&&ctx.work)bindWorkPalette();animateView()
  }finally{rendering=false}
 }
 function item(s,k,id){return (k==='folder'?s.folders:k==='deck'?s.decks:s.cards).find(x=>x.id===id)}
@@ -95,7 +95,7 @@ async function onAction(d,b,e){
  case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'study':await startDeckStudy(ctx,id,d.mode);break;
  case'star-study':await startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
- case'open-create-menu':$('#sidebar').classList.add('open');setCreateMenu(true);$('#new').focus();break;
+ case'open-create-menu':setSidebar(true);setCreateMenu(true);$('#new').focus();break;
  case'add-card':{const mode=await chooseCardMethod();if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':{const c=ctx.state.cards.find(x=>x.id===id);if(c){await openWorkshop(c.deckId);await openEditor(active(),id)}break}case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
  case'draft-open':{const d=ctx.drafts.find(x=>x.id===id);if(d?.kind==='deck')await openWorkshop(null,d);else if(d?.kind==='pdf')await resumePDFDraft(ctx,d);else await openEditor(ctx,null,id);break}case'draft-delete':if(await confirm('임시 작성본 삭제','이 기기에 저장된 작성본을 지웁니다.','삭제')){ctx.drafts=ctx.drafts.filter(x=>x.id!==id);await persistDrafts();draw()}break;
@@ -118,11 +118,16 @@ main.addEventListener('change',async e=>{try{const x=e.target;const w=active();i
 main.addEventListener('input',e=>{const w=active();if(ctx.route==='editor')editorInput(w,e.target);else if(ctx.route==='bulk'){bulkInput(w,e.target);if(ctx.work)w.persistDrafts().catch(fail)}else if(ctx.route==='pdf')pdfInput(w,e.target);else if(ctx.route==='deck'&&ctx.work)workInput(w,e.target)});
 main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(active(),e).catch(fail);else if(ctx.route==='bulk'){bulkPaste(active(),e);ctx.work?.persistDrafts().catch(fail)}});
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b){const go=()=>{if(b.dataset.nav==='home')ctx.folderId=null;route(b.dataset.nav)};if(ctx.route==='study')pauseStudy(ctx).then(go).catch(fail);else go()}});
-$('#brand').onclick=()=>ctx.route==='study'?pauseStudy(ctx).then(()=>openFolder(null)).catch(fail):openFolder(null);$('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#theme').onclick=()=>mutate(s=>s.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
+$('#brand').onclick=()=>ctx.route==='study'?pauseStudy(ctx).then(()=>openFolder(null)).catch(fail):openFolder(null);$('#menu').onclick=()=>setSidebar(!$('#sidebar').classList.contains('open'));$('#theme').onclick=()=>mutate(s=>s.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
 
+function setSidebar(open){const el=$('#sidebar');el.classList.toggle('open',open);$('#menu').setAttribute('aria-expanded',String(open));$('#sidebarShade').hidden=!open;document.body.classList.toggle('drawer-open',open&&matchMedia('(max-width:850px)').matches);if(!open)setCreateMenu(false)}
+$('#sidebarShade').onclick=()=>setSidebar(false);
+matchMedia('(max-width:850px)').addEventListener?.('change',()=>setSidebar(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sidebar').classList.contains('open')&&!dialog.open){setSidebar(false);$('#menu').focus()}});
+const header=$('header');if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--header-h',header.getBoundingClientRect().height+'px')).observe(header);
 function setCreateMenu(open){const menu=$('#newMenu'),button=$('#new');menu.classList.toggle('is-open',open);menu.inert=!open;button.setAttribute('aria-expanded',String(open))}
 $('#new').onclick=()=>setCreateMenu($('#new').getAttribute('aria-expanded')!=='true');
-$('#newMenu').addEventListener('click',e=>{const b=e.target.closest('[data-create-kind]');if(!b||ctx.locked)return;setCreateMenu(false);$('#sidebar').classList.remove('open');createOrEdit(b.dataset.createKind).catch(fail)});
+$('#newMenu').addEventListener('click',e=>{const b=e.target.closest('[data-create-kind]');if(!b||ctx.locked)return;setCreateMenu(false);setSidebar(false);createOrEdit(b.dataset.createKind).catch(fail)});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.create-wrap')&&!e.target.closest('[data-action="open-create-menu"]'))setCreateMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#new').getAttribute('aria-expanded')==='true'){setCreateMenu(false);$('#new').focus();e.preventDefault()}});
 $('#new').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();setCreateMenu(true);$('#newMenu button').focus()}});
@@ -182,3 +187,10 @@ async function workshopAction(w,d){
 }
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx.route==='study')pauseStudy(ctx).catch(fail);if(ctx.work)ctx.work.persistDrafts().catch(fail)}else if(ctx.route==='study'&&ctx.session&&!ctx.session.complete){ctx.session.clock=Date.now()}});
+
+function bindMobileStudy(){
+ const dock=main.querySelector('.study-dock');if(!dock)return;
+ const measure=()=>{if(!dock.isConnected)return;dock.parentElement.style.setProperty('--dock-h',dock.getBoundingClientRect().height+'px')};
+ measure();if('ResizeObserver' in window){const observer=new ResizeObserver(()=>{if(!dock.isConnected){observer.disconnect();return}measure()});observer.observe(dock);requestAnimationFrame(measure);if(dockObserver)dockObserver.disconnect();dockObserver=observer}
+}
+let dockObserver;

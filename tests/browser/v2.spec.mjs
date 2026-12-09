@@ -84,3 +84,20 @@ test('correct auto-advance, wrong pause, persisted resume and completion summary
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-rating="missed"]').click();await expect(page.locator('[data-rating="missed"]')).toHaveClass(/primary/);await page.waitForTimeout(850);await expect(page.locator('.prompt')).toContainText('Second answer');await page.locator('[data-action="study-exit"]').click();
  await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toContainText('Second answer');await page.locator('[data-action="study-next"]').click();await expect(page.locator('.prompt')).toContainText('Third');await page.locator('[data-action="study-submit"]').click();await page.locator('[data-rating="known"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await expect(page.locator('.summary-ring')).toContainText('67%');await page.locator('[data-action="study-retry"]').click();await expect(page.locator('.prompt')).toContainText('Second')
 });
+
+test.describe('mobile touch layout',()=>{
+ test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ test('drawer, deck workshop, touch switch, sticky study controls and no horizontal overflow',async({page})=>{
+  await open(page);
+  const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await fits();await page.locator('#menu').tap();await expect(page.locator('#sidebarShade')).toBeVisible();await page.touchscreen.tap(380,200);await expect(page.locator('#sidebarShade')).not.toBeVisible();await page.locator('[data-action="open-create-menu"]').tap();await page.locator('[data-create-kind="deck"]').tap();
+  await page.locator('#workName').fill('Mobile long text deck');await startEditor(page);await page.locator('#frontEditor').fill('Long question. '+('Anatomical structures and function. '.repeat(150)));await page.locator('#backEditor').fill('Answer');await save(page);await fits();
+  await page.locator('[data-action="work-tab"][data-value="settings"]').tap();await page.locator('[data-pref="autoCorrect"]').tap();await expect(page.locator('[data-pref="autoCorrect"]')).not.toBeChecked();await finishDeck(page);await fits();
+  await page.locator('[data-action="study"][data-mode="continue"]').tap();await expect(page.locator('.study-dock')).toBeVisible();await fits();
+  await page.evaluate(()=>scrollTo(0,0));const button=page.locator('[data-action="study-submit"]');const box=await button.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(844);expect(box.height).toBeGreaterThanOrEqual(44);await button.tap();await expect(page.locator('.prompt')).toHaveText('Answer');await page.locator('[data-rating="missed"]').tap();await expect(page.locator('[data-action="study-next"]')).toBeEnabled();await page.locator('[data-action="study-next"]').tap();await expect(page.locator('.summary-view')).toBeVisible();await fits()
+ });
+ test('320px narrow screen and 768px tablet keep controls in viewport',async({page})=>{
+  await page.setViewportSize({width:320,height:568});await open(page);await page.locator('[data-action="open-create-menu"]').tap();await page.locator('[data-create-kind="folder"]').tap();await page.locator('#itemName').fill('Mobile folder');await page.locator('#modalOK').tap();await expect(page.getByRole('heading',{name:'Mobile folder'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.setViewportSize({width:768,height:1024});await expect(page.locator('#menu')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy()
+ })
+});
