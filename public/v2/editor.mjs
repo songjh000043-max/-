@@ -6,6 +6,17 @@ let draftTimer=0,canvasDrag=null;
 const TYPES=Object.entries(typeNames);
 const plain=(html)=>{const d=document.createElement('div');d.innerHTML=rich(html,'');return d.innerText||d.textContent||''};
 function asDraft(c,deckId){return{...structuredClone(c||{}),id:M.id(),cardId:c?.id||null,deckId:c?.deckId||deckId,type:c?.type||'basic',front:c?.front||'',back:c?.back||'',frontHtml:c?.frontHtml||'',backHtml:c?.backHtml||'',frontMedia:[...(c?.frontMedia||[])],backMedia:[...(c?.backMedia||[])],explanation:c?.explanation||'',note:c?.note||'',options:[...(c?.options||['','','',''])],correctIndex:c?.correctIndex??0,accepted:[...(c?.accepted||[])],source:typeof c?.source==='string'?{file:c.source}:structuredClone(c?.source||{}),masks:structuredClone(c?.masks||[]),annotations:structuredClone(c?.annotations||[]),maskImageIndex:c?.maskImageIndex||0,targetMask:c?.targetMask??0,shuffleChoices:c?.shuffleChoices!==false,continuous:!c,tool:'rect',annotateSide:'front',annotateIndex:0,annotateColor:'#D34B4B',updatedAt:Date.now()}}
+// Compare only card content, not temporary editor IDs, timestamps or UI tools.
+function draftContent(d){
+ const str=k=>String(d[k]??'').trim(),arr=k=>d[k]||[];
+ const source=Object.fromEntries(Object.entries(d.source||{}).filter(([_,v])=>v!==null&&v!==undefined&&String(v).trim()!=='').sort(([a],[b])=>a.localeCompare(b)));
+ return {type:d.type||'basic',front:str('front'),back:str('back'),frontHtml:str('frontHtml'),backHtml:str('backHtml'),note:str('note'),explanation:str('explanation'),frontMedia:arr('frontMedia'),backMedia:arr('backMedia'),originalMedia:arr('originalMedia'),options:arr('options').map(x=>String(x).trim()).filter(Boolean),correctIndex:Number(d.correctIndex??0),accepted:arr('accepted'),source,masks:arr('masks'),annotations:arr('annotations'),maskImageIndex:d.maskImageIndex||0,targetMask:d.targetMask??0,shuffleChoices:d.shuffleChoices!==false,autoSplit:!!d.autoSplit,star:!!d.star}
+}
+export function draftHasChanges(d,state){
+ if(!d)return false;if(d.kind==='pdf')return !!(d.pdfKey||d.rows?.length);
+ const c=d.cardId?state.cards.find(c=>c.id===d.cardId):null;if(d.cardId&&!c)return true;
+ const base=asDraft(c,d.deckId);return JSON.stringify(draftContent(d))!==JSON.stringify(draftContent(base))
+}
 function touch(ctx){const d=ctx.editing;if(!d)return;d.updatedAt=Date.now();const i=ctx.drafts.findIndex(x=>x.id===d.id);if(i<0)ctx.drafts.push(d);else ctx.drafts[i]=d;clearTimeout(draftTimer);draftTimer=setTimeout(()=>ctx.persistDrafts().catch(ctx.fail),350)}
 async function flush(ctx){clearTimeout(draftTimer);if(ctx.editing)touch(ctx);clearTimeout(draftTimer);await ctx.persistDrafts()}
 export async function openEditor(ctx,cardId=null,draftId=null){let d;if(draftId){d=ctx.drafts.find(x=>x.id===draftId);if(!d)return ctx.toast('임시 저장본이 없습니다.')}else if(cardId){const c=ctx.state.cards.find(x=>x.id===cardId);if(!c)return ctx.toast('카드가 없습니다.');d=ctx.drafts.find(x=>x.cardId===cardId)||asDraft(c,c.deckId)}else d=asDraft(null,ctx.deckId);if(!ctx.state.decks.some(x=>x.id===d.deckId))return ctx.toast('저장할 덱이 없습니다.');ctx.deckId=d.deckId;ctx.editing=d;touch(ctx);ctx.go('editor')}

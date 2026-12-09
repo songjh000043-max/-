@@ -192,3 +192,13 @@ test('shelf accepts drops in the wide empty destination and between card rows',a
  await drag(2,async()=>{const b=await page.locator('.cardrow').nth(1).boundingBox();return{x:b.x+b.width/2,y:b.y+Math.min(8,b.height/4)}});await expect(page.locator('.cardrow h3')).toHaveText(['A','C','B']);
  await finishDeck(page);await expect(page.locator('.decktile')).toHaveCount(2)
 });
+
+test('clean workshops leave immediately; real changes still prompt',async({page})=>{
+ await open(page);await make(page,'deck','');await page.locator('[data-action="work-copy"]').first().click();await page.locator('[data-action="work-tab"][data-value="settings"]').click();await page.locator('[data-action="home"]').click();await expect(page.locator('#main h1')).toHaveText('나의 학습 덱');await expect(page.locator('#modal')).not.toBeVisible();
+ await page.locator('[data-nav="drafts"]').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(0);
+ await make(page,'deck','');await startEditor(page);await page.locator('[data-nav="home"]').click();await expect(page.locator('#main h1')).toHaveText('나의 학습 덱');await expect(page.locator('#modal')).not.toBeVisible();
+ await make(page,'deck','Existing');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
+ await page.locator('[data-action="open-deck"]').click();await page.locator('[data-action="edit-card"]').click();await page.locator('[data-nav="home"]').click();await expect(page.locator('#main h1')).toHaveText('나의 학습 덱');await expect(page.locator('#modal')).not.toBeVisible();
+ await page.locator('[data-action="open-deck"]').click();await page.locator('#workName').fill('Changed');await page.locator('#workName').fill('Existing');await page.locator('[data-action="home"]').click();await expect(page.locator('#main h1')).toHaveText('나의 학습 덱');
+ await page.locator('[data-action="open-deck"]').click();await page.locator('#workDescription').fill('New description');await page.locator('[data-action="home"]').click();await expect(page.locator('#modalTitle')).toHaveText('덱 제작을 나갈까요?');await page.locator('#modalOK').click();await page.locator('[data-nav="drafts"]').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(1)
+});

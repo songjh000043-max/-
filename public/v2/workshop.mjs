@@ -2,7 +2,7 @@
 import * as M from './model.mjs';
 import {splitView,initShelf,pendingMoves} from './shelf.mjs';
 import {$,esc,icon,ib,attrs,grip,mediaImg,typeNames,pathName,star,paletteHTML} from './library-ui.mjs';
-import {openEditor,openBulk,importData,validateCard} from './editor.mjs';
+import {openEditor,openBulk,importData,validateCard,draftHasChanges} from './editor.mjs';
 import {openPDF,resumePDFDraft} from './pdf.mjs';
 export const PREFS=[
  ['random','랜덤 학습','카드 순서를 무작위로 섞습니다.',false],
@@ -16,6 +16,22 @@ export function switches(values,prefix='deck'){return PREFS.map(([k,title,desc])
 const refs=c=>[...(c.frontMedia||[]),...(c.backMedia||[]),...(c.originalMedia||[])];
 const snapshot=(s,id)=>JSON.stringify([s.decks.find(d=>d.id===id)||null,s.cards.filter(c=>c.deckId===id)]);
 function addRefs(target,source,c){for(const ref of refs(c))if(source.media[ref])target.media[ref]=source.media[ref]}
+const deckContent=(state,deck,name)=>({name:String(name??'').trim(),description:String(deck.description||'').trim(),folderId:deck.folderId??null,color:M.color(deck.color,M.DEFAULT_DECK_COLOR).toLowerCase(),prefs:prefs(state,deck)});
+export function workshopChanged(w){
+ const d=w.workshop,s=w.state,deck=s.decks[0];
+ if(!deck||d.attachments?.length||w.pdf?.pdfKey||w.pdf?.rows?.length)return true;
+ if(d.existing){
+  try{const [original,cards]=JSON.parse(d.baseline);if(!original||!Array.isArray(cards))return true;
+   if(JSON.stringify(deckContent(s,deck,d.name))!==JSON.stringify(deckContent(s,original,original.name))||JSON.stringify(s.cards)!==JSON.stringify(cards))return true;
+  }catch{return true}
+ }else{
+  if(!d.initial||s.cards.length||JSON.stringify(deckContent(s,deck,d.name))!==JSON.stringify(d.initial))return true;
+ }
+ if((w.drafts||[]).some(row=>draftHasChanges(row,s)))return true;
+ if(w.editing&&draftHasChanges(w.editing,s))return true;
+ if(w.bulk?.rows?.some(row=>draftHasChanges(row,s)))return true;
+ return false
+}
 export function makeWorkshop(s,folderId,deckId=null){
  const d=deckId?s.decks.find(x=>x.id===deckId):null;if(deckId&&!d)throw Error('덱이 없습니다.');
  const w=M.empty();w.folders=structuredClone(s.folders);w.settings=structuredClone(s.settings);delete w.settings.sessions;
@@ -23,7 +39,7 @@ export function makeWorkshop(s,folderId,deckId=null){
  // The in-progress name is kept separately, so the workspace is always valid.
  const name=d?.name||'';if(!d)deck.name='새 덱';deck.studySettings=prefs(s,d);
  w.cards=structuredClone(s.cards.filter(c=>c.deckId===deck.id));for(const c of w.cards){addRefs(w,s,c);if(s.ratings[c.id])w.ratings[c.id]=s.ratings[c.id]}
- return {kind:'deck',id:M.id(),deckId:deck.id,existing:!!d,baseline:d?snapshot(s,d.id):null,name,workspace:w,children:[],bulk:null,tab:'cards',updatedAt:Date.now()}
+ return {kind:'deck',id:M.id(),deckId:deck.id,existing:!!d,baseline:d?snapshot(s,d.id):null,initial:deckContent(w,deck,name),name,workspace:w,children:[],bulk:null,tab:'cards',updatedAt:Date.now()}
 }
 export function copyCards(d,s,ids){const w=d.workspace,set=new Set(ids);let count=0;for(const c of s.cards.filter(c=>set.has(c.id))){const n={...structuredClone(c),id:M.id(),deckId:d.deckId,star:false};w.cards.push(n);addRefs(w,s,c);count++}return count}
 export function commitWorkshop(s,d,verify=validateCard){
