@@ -17,7 +17,7 @@ const snapshot=(s,id)=>JSON.stringify([s.decks.find(d=>d.id===id)||null,s.cards.
 function addRefs(target,source,c){for(const ref of refs(c))if(source.media[ref])target.media[ref]=source.media[ref]}
 export function makeWorkshop(s,folderId,deckId=null){
  const d=deckId?s.decks.find(x=>x.id===deckId):null;if(deckId&&!d)throw Error('덱이 없습니다.');
- const w=M.empty();w.folders=structuredClone(s.folders);w.settings=structuredClone(s.settings);
+ const w=M.empty();w.folders=structuredClone(s.folders);w.settings=structuredClone(s.settings);delete w.settings.sessions;
  const deck=d?structuredClone(d):M.createDeck(w,'새 덱',folderId);if(d)w.decks.push(deck);else deck.name='';
  // The in-progress name is kept separately, so the workspace is always valid.
  const name=d?.name||'';if(!d)deck.name='새 덱';deck.studySettings=prefs(s,d);
