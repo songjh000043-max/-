@@ -1,0 +1,110 @@
+
+import * as M from './model.mjs';
+import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName} from './library-ui.mjs';
+import {bindDrag} from './drag.mjs';
+import {studyView,startStudy,studyAction,studyChange} from './study.mjs';
+import {editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,importData} from './editor.mjs';
+import {pdfView,openPDF,pdfAction,pdfChange,pdfInput} from './pdf.mjs';
+const main=$('#main'),dialog=$('#modal');
+const ctx={state:M.empty(),route:'home',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,locked:false};
+let db,writeQueue=Promise.resolve(),toastTimer,rendering=false,accountKey='v2:guest';
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open('dailycards',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('data'))r.result.createObjectStore('data')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function read(key){return new Promise((ok,no)=>{const r=db.transaction('data').objectStore('data').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function store(key,value){return new Promise((ok,no)=>{const t=db.transaction('data','readwrite');t.objectStore('data').put(value,key);t.oncomplete=ok;t.onabort=()=>no(t.error);t.onerror=()=>no(t.error)})}
+function toast(message,undo){clearTimeout(toastTimer);const el=$('#toast');el.replaceChildren(document.createTextNode(message));if(undo){const b=document.createElement('button');b.textContent='실행 취소';b.onclick=async()=>{el.hidden=true;try{await undo()}catch(e){toast(e.message)}};el.append(b)}el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,undo?10000:4000)}
+function fail(e){console.error(e);toast(e?.message||'작업에 실패했습니다.')}
+function persistDrafts(){const data=structuredClone(ctx.drafts),key=accountKey+':drafts';return store(key,data)}
+async function mutate(fn,{render=true}={}){
+ if(ctx.locked)throw Error('데이터 연결 중입니다.');
+ const key=accountKey;
+ const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');let next=structuredClone(ctx.state);const result=await fn(next);M.validate(next);await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();return result});writeQueue=job;return job
+}
+function route(r){ctx.route=r;ctx.selectMode=false;ctx.selected.clear();$('#sidebar').classList.remove('open');if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
+function applyTheme(){const t=ctx.state.settings.theme;document.documentElement.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;$('#theme').innerHTML=icon(document.documentElement.dataset.theme==='dark'?'moon':'sun');}
+function nav(){const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];$('#nav').innerHTML=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':'')+'</button>').join('')}
+function draw(){
+ if(rendering)return;rendering=true;
+ try{applyTheme();nav();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
+ let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(ctx);else if(ctx.route==='bulk')html=bulkView(ctx);else if(ctx.route==='pdf')html=pdfView(ctx);else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);main.innerHTML=html
+ }finally{rendering=false}
+}
+function item(s,k,id){return (k==='folder'?s.folders:k==='deck'?s.decks:s.cards).find(x=>x.id===id)}
+function selected(){return [...ctx.selected].map(key=>{const p=key.indexOf(':');return{kind:key.slice(0,p),id:key.slice(p+1)}}).filter(x=>item(ctx.state,x.kind,x.id))}
+function openFolder(id){ctx.folderId=id||null;route('home')}
+function openDeck(id){const d=item(ctx.state,'deck',id);if(!d)return toast('덱을 찾을 수 없습니다.');ctx.deckId=id;ctx.folderId=d.folderId;route('deck')}
+function ask(title,body,{ok='확인',danger=false,onOpen=null,readValues=null}={}){
+ if(dialog.open)return Promise.resolve(null);$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalOK').textContent=ok;$('#modalOK').classList.toggle('danger',danger);dialog.returnValue='cancel';
+ return new Promise(resolve=>{dialog.addEventListener('close',()=>{let value=null;if(dialog.returnValue==='ok')value=readValues?readValues():true;resolve(value)},{once:true});dialog.showModal();onOpen?.()})
+}
+async function confirm(title,message,ok='예'){return !!await ask(title,'<p>'+esc(message)+'</p>',{ok,danger:ok.includes('삭제')})}
+async function createOrEdit(kind,id=null){
+ const x=id?item(ctx.state,kind,id):null;if(id&&!x)return;const base=x?.color||(kind==='folder'?M.DEFAULT_FOLDER_COLOR:M.DEFAULT_DECK_COLOR);
+ const value=await ask(x?'자료 설정':(kind==='folder'?'폴더 만들기':'덱 만들기'),'<label>이름</label><input id="itemName" required maxlength="120" value="'+esc(x?.name||'')+'"><label>색상</label>'+paletteHTML(base)+(x?'<div style="margin-top:16px"><button type="button" id="duplicateInModal">사본 만들기</button></div>':''),{ok:'저장',onOpen:()=>{bindPalette();$('#itemName').focus();if(x)$('#duplicateInModal').onclick=()=>{dialog.close('cancel');mutate(s=>M.duplicate(s,kind,id)).then(()=>toast('사본을 만들었습니다.')).catch(fail)}},readValues:()=>({name:$('#itemName').value.trim(),color:$('#pickColor').value})});
+ if(!value||!value.name)return;
+ const result=await mutate(s=>{if(x){const y=item(s,kind,id),p=kind==='folder'?y.parentId:y.folderId;y.name=M.uniqueName(s,kind,value.name,p,id);y.color=M.color(value.color,base);return y}return kind==='folder'?M.createFolder(s,value.name,ctx.folderId,value.color):M.createDeck(s,value.name,ctx.folderId,value.color)});
+ if(!x&&kind==='deck')openDeck(result.id);else toast('저장했습니다.')
+}
+async function removeSelection(list){
+ if(!list.length)return toast('자료를 선택하세요.');if(!await confirm('정말 삭제하시겠습니까?','선택한 '+list.length+'개 자료와 하위 자료를 휴지통으로 이동합니다. 직접 복구할 수 있습니다.','예, 삭제'))return;
+ const e=await mutate(s=>M.trashItems(s,list));ctx.selected.clear();draw();toast('휴지통으로 이동했습니다.',()=>mutate(s=>M.restore(s,e.id)))
+}
+async function reset(id){
+ if(!await confirm('정말 초기화하시겠습니까?','이 덱의 학습 기록만 지웁니다. 카드와 순서는 유지됩니다.','예, 초기화'))return;
+ const b=await mutate(s=>M.resetDeck(s,id));toast('학습 기록을 초기화했습니다.',()=>mutate(s=>{const ids=new Set(s.cards.filter(c=>c.deckId===id).map(c=>c.id));for(const [k,v] of Object.entries(b.ratings))if(ids.has(k)&&!s.ratings[k])s.ratings[k]=v;for(const e of b.events)if(ids.has(e.id))s.events.push(e)}))
+}
+function folderOptions(s){return '<option value="">홈</option>'+s.folders.map(f=>'<option value="'+esc(f.id)+'">'+esc(M.folderPath(s,f.id).map(x=>x.name).join(' / '))+'</option>').join('')}
+async function bulkMove(list){if(!list.length)return toast('자료를 선택하세요.');const cards=list.some(x=>x.kind==='card'),other=list.some(x=>x.kind!=='card');if(cards&&other)return toast('카드와 폴더/덱은 따로 선택하세요.');const options=cards?ctx.state.decks.map(d=>'<option value="'+esc(d.id)+'">'+esc(pathName(ctx.state,d.id))+'</option>').join(''):folderOptions(ctx.state);const to=await ask('이동할 위치','<select id="target">'+options+'</select>',{ok:'이동',readValues:()=>({id:$('#target').value})});if(!to)return;
+ await mutate(s=>{for(const x of list){if(x.kind==='card'){if(!s.decks.some(d=>d.id===to.id))throw Error('대상 덱 없음');item(s,'card',x.id).deckId=to.id}else M.move(s,x.kind,x.id,to.id||null)}});ctx.selected.clear();draw()
+}
+async function bulkColor(list){list=list.filter(x=>x.kind!=='card');if(!list.length)return toast('폴더 또는 덱을 선택하세요.');const c=await ask('색상 변경',paletteHTML(M.DEFAULT_DECK_COLOR),{ok:'변경',onOpen:bindPalette,readValues:()=>$('#pickColor').value});if(c)await mutate(s=>list.forEach(x=>item(s,x.kind,x.id).color=M.color(c,M.DEFAULT_DECK_COLOR)))}
+function exportBackup(){const blob=new Blob([JSON.stringify(ctx.state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='daily-cards-v2-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+async function restoreBackup(file){const raw=JSON.parse(await file.text()),next=await M.migrateLegacy(raw);if(!await confirm('백업 복원','현재 자료를 백업 내용으로 교체합니다. 먼저 현재 백업을 내보내는 것을 권장합니다.','복원'))return;await store(accountKey+':before-restore',ctx.state);await mutate(s=>{for(const k of Object.keys(s))delete s[k];Object.assign(s,next)});route('home')}
+function settings(){const s=ctx.state.settings;return '<h1>설정</h1><div class="stack" style="margin-top:18px"><div class="panel"><h2>화면</h2><label>테마</label><select id="themeSetting">'+[['system','기기 설정'],['light','라이트'],['dark','다크']].map(([v,t])=>'<option value="'+v+'" '+(s.theme===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div><div class="panel"><h2>학습 설정</h2><label class="check-label"><input type="checkbox" id="autoGrade" '+(s.autoGrade?'checked':'')+'>자동 채점</label><label class="check-label"><input type="checkbox" id="shuffleChoices" '+(s.shuffleChoices?'checked':'')+'>객관식 선지 섞기</label><label>자동 빈칸 핵심 단어 사전 (줄마다 하나)</label><textarea id="keywords" rows="6">'+esc(s.keywords.join('\n'))+'</textarea><button data-action="save-keywords">사전 저장</button></div><div class="panel"><h2>백업 및 복원</h2><p class="muted small">원본 사진과 휴지통을 포함한 모든 자료의 JSON 백업을 만들 수 있습니다.</p><div class="row" style="margin-top:12px"><button data-action="export">백업 내보내기</button><button data-action="restore-backup">백업 복원</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div></div><div class="panel"><h2>앱 설치</h2><p>Safari: 공유 → 홈 화면에 추가. Chrome: 메뉴 → 앱 설치.</p></div></div>'}
+function guide(){return ask('Daily Cards 2.0 사용설명서','<div class="guide"><h3>덱과 폴더</h3><p>새로 만들기에서 폴더와 덱을 생성하고 색을 지정하세요. 손잡이를 잡아 폴더 또는 상단 경로에 놓으면 이동합니다. 직접 정렬에서는 순서를 바꿀 수 있습니다.</p><h3>카드 제작</h3><p>덱의 톱니바퀴 → 카드 추가. 문제와 정답을 적고 사진을 붙여넣거나 드래그하세요. PDF는 원본 페이지 카드 또는 텍스트 변환으로 가져오고 검토 후 저장합니다.</p><h3>학습</h3><p>순서대로, 랜덤, 오답 학습 중 선택하세요. 객관식은 선지를 누른 다음 제출하고 자동 채점 설정을 바꿀 수 있습니다. 빈칸은 개별 또는 전체를 열 수 있습니다.</p><h3>관리</h3><p>별표로 즐겨찾기, 쓰레기통으로 삭제. 휴지통에서 직접 영구 삭제 전에는 복구할 수 있습니다. 임시 작성본은 이 기기에 보관합니다.</p></div>',{ok:'닫기'})}
+Object.assign(ctx,{mutate,draw,route,toast,fail,ask,confirm,openDeck,openFolder,persistDrafts,read,store,get accountKey(){return accountKey}});
+async function onAction(d,b,e){
+ const k=d.kind,id=d.id;
+ if(d.action==='grip')return;
+ if(ctx.route==='editor'&&await editorAction(ctx,d,b,e))return;if(ctx.route==='bulk'&&await bulkAction(ctx,d,b,e))return;if(ctx.route==='pdf'&&await pdfAction(ctx,d,b,e))return;if(ctx.route==='study'&&await studyAction(ctx,d,b,e))return;
+ switch(d.action){
+ case'home':route('home');break;case'open-folder':openFolder(id);break;case'open-deck':openDeck(id);break;case'create':await createOrEdit(k);break;case'edit-item':await createOrEdit(k,id);break;
+ case'star':await mutate(s=>{const x=item(s,k,id);if(x)x.star=!x.star});break;
+ case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;
+ case'duplicate':await mutate(s=>M.duplicate(s,k,id));toast('사본을 만들었습니다.');break;
+ case'restore':await mutate(s=>M.restore(s,id));toast('복원했습니다.');break;
+ case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','예, 삭제'))await mutate(s=>M.purge(s,[id]));break;
+ case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','예, 삭제'))await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));break;
+ case'layout':await mutate(s=>s.settings.layout=d.value);break;
+ case'select-mode':ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break;
+ case'select-all':if(ctx.selected.size===ctx.visible.length)ctx.selected.clear();else ctx.selected=new Set(ctx.visible.map(x=>x.kind+':'+x.id));draw();break;
+ case'bulk-delete':await removeSelection(selected());break;case'bulk-move':await bulkMove(selected());break;case'bulk-color':await bulkColor(selected());break;
+ case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>item(s,x.kind,x.id).star=v));break}
+ case'study':startStudy(ctx,ctx.state.cards.filter(c=>c.deckId===id&&(d.mode!=='missed'||ctx.state.ratings[c.id]==='missed')),d.mode);break;
+ case'star-study':startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
+ case'add-card':{const mode=await ask('카드 추가','<div class="stack"><label class="check-label"><input type="radio" name="addMode" value="single" checked>직접 작성 / 사진 붙여넣기</label><label class="check-label"><input type="radio" name="addMode" value="bulk">일괄 작성</label><label class="check-label"><input type="radio" name="addMode" value="pdf">PDF 가져오기</label><label class="check-label"><input type="radio" name="addMode" value="data">JSON / CSV / TSV 가져오기</label></div>',{ok:'열기',readValues:()=>document.querySelector('[name=addMode]:checked')?.value});if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
+ case'edit-card':await openEditor(ctx,id);break;case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
+ case'draft-open':await openEditor(ctx,null,id);break;case'draft-delete':if(await confirm('임시 작성본 삭제','이 기기에 저장된 작성본을 지웁니다.','예, 삭제')){ctx.drafts=ctx.drafts.filter(x=>x.id!==id);await persistDrafts();draw()}break;
+ case'save-keywords':{const words=[...new Set($('#keywords').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];await mutate(s=>s.settings.keywords=words);toast('사전을 저장했습니다.');break}
+ case'export':exportBackup();break;case'restore-backup':$('#backupFile').click();break;
+ }
+}
+main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;Promise.resolve(onAction(b.dataset,b,e)).catch(fail)});
+main.addEventListener('change',async e=>{try{const x=e.target;if(ctx.route==='editor'&&await editorChange(ctx,x,e))return;if(ctx.route==='pdf'&&await pdfChange(ctx,x,e))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
+ if(x.dataset.select){const key=x.dataset.select+':'+x.dataset.id;x.checked?ctx.selected.add(key):ctx.selected.delete(key);draw();return}
+ if(x.id==='sort')await mutate(s=>s.settings.sort=x.value);
+ else if(x.id==='themeSetting')await mutate(s=>s.settings.theme=x.value);
+ else if(x.id==='autoGrade'||x.id==='shuffleChoices')await mutate(s=>s.settings[x.id]=x.checked);
+ else if(x.id==='backupFile'&&x.files[0])await restoreBackup(x.files[0]);
+ else if(x.id.endsWith('Filter')){const key=x.id.replace('Filter','');ctx.filters[key]=x.type==='checkbox'?x.checked:x.value;draw()}
+ }catch(err){fail(err)}});
+main.addEventListener('input',e=>{if(ctx.route==='editor')editorInput(ctx,e.target);else if(ctx.route==='bulk')bulkInput(ctx,e.target);else if(ctx.route==='pdf')pdfInput(ctx,e.target)});
+main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(ctx,e).catch(fail)});
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b){if(b.dataset.nav==='home')ctx.folderId=null;route(b.dataset.nav)}});
+$('#brand').onclick=()=>openFolder(null);$('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#theme').onclick=()=>mutate(s=>s.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
+$('#new').onclick=async()=>{const k=await ask('새로 만들기','<label class="check-label"><input name="newKind" type="radio" value="deck" checked>덱</label><label class="check-label"><input name="newKind" type="radio" value="folder">폴더</label>',{ok:'계속',readValues:()=>document.querySelector('[name=newKind]:checked').value});if(k)await createOrEdit(k)};
+$('#globalSearch').oninput=e=>{ctx.query=e.target.value;$('#clearSearch').hidden=!ctx.query;ctx.route=ctx.query?'search':'home';ctx.selectMode=false;ctx.selected.clear();draw()};
+$('#clearSearch').onclick=()=>{$('#globalSearch').value='';ctx.query='';route('home')};
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
+window.addEventListener('keydown',e=>{if(ctx.route==='editor'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();editorAction(ctx,{action:'save-card'},null,e).catch(fail)}});
+bindDrag(ctx,main,$('#nav'));
+(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=await M.migrateLegacy(local);else{const old=await read('state');if(old?.cards)ctx.state=await M.migrateLegacy(old);await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];draw();$('#syncStatus').textContent='개발 미리보기 · 기기 내 저장';$('#login').textContent='개발 미리보기';$('#login').disabled=true}catch(e){fail(e);ctx.locked=true;main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
