@@ -170,3 +170,14 @@ test('discard workshop removes only its draft and never commits changes',async({
  await page.reload();await page.locator('[data-nav="drafts"]').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Keep draft');
  await page.locator('[data-nav="home"]').click();await page.locator('.decktile [data-action="open-deck"]').click();await expect(page.locator('#workName')).toHaveValue('Existing');await expect(page.locator('.cardrow')).toContainText('Original question');
 });
+
+test('folder Enter saves, Escape cancels, and custom palette remains rainbow',async({page})=>{
+ await open(page);await page.locator('#new').click();await page.locator('#newMenu [data-create-kind="folder"]').click();const name=page.locator('#itemName'),picker=page.locator('#modalBody #pickColor');
+ await name.fill('   ');await name.press('Enter');await expect(page.locator('#modal')).toBeVisible();await name.fill('Enter folder');
+ const bg=await picker.evaluate(el=>getComputedStyle(el).backgroundImage);expect(bg).toContain('conic-gradient');
+ await page.locator('#modalBody [data-color]').first().click();await expect(picker).toHaveCSS('background-image',bg);await picker.fill('#123456');await expect(picker).toHaveClass(/on/);await expect(picker).toHaveCSS('background-image',bg);
+ await name.press('Enter');await expect(page.getByRole('heading',{name:'Enter folder',exact:true})).toBeVisible();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.locator('#new').click();await page.locator('#newMenu [data-create-kind="folder"]').click();await name.fill('Cancelled folder');await name.press('Escape');await expect(page.locator('#modal')).not.toBeVisible();await expect(page.getByRole('heading',{name:'Cancelled folder',exact:true})).toHaveCount(0);
+ await page.reload();await expect(page.getByRole('heading',{name:'Enter folder',exact:true})).toBeVisible();
+ await make(page,'deck','Palette deck');const deckPicker=page.locator('#main #pickColor');await expect(deckPicker).toHaveCSS('background-image',bg);await deckPicker.fill('#654321');await expect(deckPicker).toHaveClass(/on/);await expect(deckPicker).toHaveCSS('background-image',bg)
+});

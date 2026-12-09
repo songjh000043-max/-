@@ -213,3 +213,11 @@ nav button small{font-variant-numeric:tabular-nums;min-width:22px;text-align:cen
 #modalFooter .discard-option:hover{background:color-mix(in srgb,var(--bad) 8%,var(--surface));border-color:var(--bad)}
 #modalFooter:has(#modalDiscard:not([hidden])){flex-wrap:wrap}
 @media(max-width:480px){#modalFooter:has(#modalDiscard:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}#modalFooter:has(#modalDiscard:not([hidden])) #modalOK{grid-column:1/-1;grid-row:1}#modalFooter:has(#modalDiscard:not([hidden])) button{min-width:0;min-height:44px;white-space:normal;font-size:13px}}
+
+/* Keep the custom picker recognizable regardless of its current native value. */
+.palette .custom-swatch{background:conic-gradient(from -30deg,#ed565c,#f6b645,#f4e567,#65c96d,#43b8e2,#7772df,#d66cce,#ed565c);border:1px solid var(--line);padding:0;box-shadow:none}
+.palette .custom-swatch::-webkit-color-swatch-wrapper{padding:0;background:transparent}
+.palette .custom-swatch::-webkit-color-swatch{background:transparent!important;border:0;opacity:0}
+.palette .custom-swatch::-moz-color-swatch{background:transparent!important;border:0;opacity:0}
+.palette .custom-swatch.on{outline:2px solid var(--ink);outline-offset:2px}
+.palette .custom-swatch:focus-visible{outline:2px solid var(--brand);outline-offset:3px}

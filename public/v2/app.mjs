@@ -1,6 +1,6 @@
 
 import * as M from './model.mjs';
-import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName} from './library-ui.mjs';
+import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
 import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
@@ -61,6 +61,7 @@ async function leaveWorkshop(){
 }
 function openFolder(id){ctx.folderId=id||null;route('home')}
 function openDeck(id){if(ctx.work?.deckId===id){route('deck');return}const d=item(ctx.state,'deck',id);if(!d)return toast('덱을 찾을 수 없습니다.');ctx.deckId=id;ctx.folderId=d.folderId;return openWorkshop(id)}
+dialog.addEventListener('click',e=>{const button=e.target.closest('button[type="button"][value]');if(!button||!dialog.open)return;if(button.value==='cancel'||button.value==='discard'&&button.id==='modalDiscard'&&!button.hidden){e.preventDefault();dialog.close(button.value)}});
 function ask(title,body,{ok='확인',danger=false,onOpen=null,readValues=null,chooser=false,discard=null}={}){
  if(dialog.open)return Promise.resolve(null);cancelDrag?.();$('#modalOK').disabled=false;dialog.classList.toggle('chooser',chooser);$('#modalFooter').hidden=chooser;$('#modalDiscard').hidden=!discard;$('#modalDiscard').textContent=discard||'';$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalOK').textContent=ok;$('#modalOK').classList.toggle('danger',danger);dialog.returnValue='cancel';
  return new Promise(resolve=>{dialog.addEventListener('close',()=>{let value=null;if(dialog.returnValue==='ok')value=readValues?readValues():true;else if(discard&&dialog.returnValue==='discard')value='discard';resolve(value)},{once:true});dialog.showModal();$('#modalTitle').focus({preventScroll:true});onOpen?.()})
@@ -69,7 +70,7 @@ async function confirm(title,message,ok='확인'){const destructive=ok.includes(
 async function createOrEdit(kind,id=null){
  if(kind==='deck')return openWorkshop(id);
  const x=id?item(ctx.state,kind,id):null;if(id&&!x)return;const base=x?.color||(kind==='folder'?M.DEFAULT_FOLDER_COLOR:M.DEFAULT_DECK_COLOR);
- const value=await ask(x?'자료 설정':(kind==='folder'?'폴더 만들기':'덱 만들기'),'<label>이름</label><input id="itemName" required maxlength="120" value="'+esc(x?.name||'')+'"><label>색상</label>'+paletteHTML(base)+(x?'<div style="margin-top:16px"><button type="button" id="duplicateInModal">사본 만들기</button></div>':''),{ok:'저장',onOpen:()=>{bindPalette();$('#itemName').focus();if(x)$('#duplicateInModal').onclick=()=>{dialog.close('cancel');mutate(s=>M.duplicate(s,kind,id)).then(()=>toast('사본을 만들었습니다.')).catch(fail)}},readValues:()=>({name:$('#itemName').value.trim(),color:$('#pickColor').value})});
+ const value=await ask(x?'자료 설정':(kind==='folder'?'폴더 만들기':'덱 만들기'),'<label for="itemName">이름</label><input id="itemName" required maxlength="120" value="'+esc(x?.name||'')+'"><label>색상</label>'+paletteHTML(base)+(x?'<div style="margin-top:16px"><button type="button" id="duplicateInModal">사본 만들기</button></div>':''),{ok:'저장',onOpen:()=>{bindPalette();const name=$('#itemName');name.focus();name.addEventListener('input',()=>name.setCustomValidity(''));name.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!name.value.trim())name.setCustomValidity('이름을 입력하세요.');name.form.requestSubmit($('#modalOK'))}});if(x)$('#duplicateInModal').onclick=()=>{dialog.close('cancel');mutate(s=>M.duplicate(s,kind,id)).then(()=>toast('사본을 만들었습니다.')).catch(fail)}},readValues:()=>({name:$('#itemName').value.trim(),color:$('#pickColor').value})});
  if(!value||!value.name)return;
  const result=await mutate(s=>{if(x){const y=item(s,kind,id),p=kind==='folder'?y.parentId:y.folderId;y.name=M.uniqueName(s,kind,value.name,p,id);y.color=M.color(value.color,base);return y}return kind==='folder'?M.createFolder(s,value.name,ctx.folderId,value.color):M.createDeck(s,value.name,ctx.folderId,value.color)});
  if(!x&&kind==='deck')openDeck(result.id);else toast('저장했습니다.')
@@ -187,7 +188,7 @@ async function openWorkshop(id=null,saved=null){
  ctx.work=w;ctx.deckId=d.deckId;await w.persistDrafts();route('deck')
 }
 function bindWorkPalette(){const w=ctx.work;if(!w)return;const pick=$('#pickColor');if(!pick)return;document.querySelectorAll('#main [data-color]').forEach(b=>b.onclick=()=>{pick.value=b.dataset.color;pick.dispatchEvent(new Event('input',{bubbles:true}))})}
-function workInput(w,x){const d=w.workshop,deck=w.state.decks[0];if(x.id==='workName'){d.name=x.value;deck.name=x.value.trim()||'새 덱';const b=$('[data-action="work-commit"]');if(b)b.disabled=!d.name.trim()||!d.existing&&!w.state.cards.length}else if(x.id==='workDescription')deck.description=x.value;else if(x.id==='pickColor'){deck.color=M.color(x.value,M.DEFAULT_DECK_COLOR);document.querySelectorAll('#main [data-color]').forEach(b=>b.classList.toggle('on',b.dataset.color.toLowerCase()===x.value.toLowerCase()))}else return;w.persistDrafts().catch(fail)}
+function workInput(w,x){const d=w.workshop,deck=w.state.decks[0];if(x.id==='workName'){d.name=x.value;deck.name=x.value.trim()||'새 덱';const b=$('[data-action="work-commit"]');if(b)b.disabled=!d.name.trim()||!d.existing&&!w.state.cards.length}else if(x.id==='workDescription')deck.description=x.value;else if(x.id==='pickColor'){deck.color=M.color(x.value,M.DEFAULT_DECK_COLOR);syncPalette(x)}else return;w.persistDrafts().catch(fail)}
 async function workChange(w,x){if(x.id==='workFile'){const files=[...x.files];if(files.length)await attachWorkFiles(w,files);return true}const deck=w.state.decks[0];if(x.id==='workFolder'){deck.folderId=x.value||null;await w.persistDrafts();return true}if(x.dataset.prefScope==='deck'){const key=x.dataset.pref,value=x.checked,prior=prefs(w.state,deck)[key];deck.studySettings={...prefs(w.state,deck),[key]:value};try{await w.persistDrafts()}catch(err){if(deck.studySettings[key]===value){deck.studySettings[key]=prior;if(x.isConnected)x.checked=prior}throw err}return true}if(x.dataset.select==='card'){const k='card:'+x.dataset.id;x.checked?w.selected.add(k):w.selected.delete(k);w.draw();return true}return false}
 async function workshopAction(w,d){
  const a=d.action,selected=()=>[...w.selected].map(x=>x.slice(5)).filter(id=>w.state.cards.some(c=>c.id===id));
