@@ -23,6 +23,14 @@ jobs:
           for f in public/*.js; do node --check "$f" || exit 1; done
           find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;
           npm test
+      - name: Browser UI regression tests
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            PW_CHANNEL=chrome npx playwright test --reporter=line
+          else
+            npx playwright install chromium
+            npx playwright test --reporter=line
+          fi
       - name: Authenticate to deploy Firestore rules
         uses: google-github-actions/auth@v2
         with:
