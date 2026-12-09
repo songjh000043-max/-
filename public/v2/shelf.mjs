@@ -1,0 +1,155 @@
+
+import * as M from './model.mjs';
+import {esc,icon,mediaImg,pathName,typeNames} from './library-ui.mjs';
+
+export function transferDuplicates(work,source,ids){
+ const wanted=new Set(ids),keys=new Set(work.cards.map(M.signature)),fronts=new Set(work.cards.map(c=>M.normalizeText(c.front)).filter(Boolean));
+ return source.cards.filter(c=>wanted.has(c.id)).map(c=>{const key=M.signature(c),front=M.normalizeText(c.front),kind=keys.has(key)?'exact':front&&fronts.has(front)?'similar':'';keys.add(key);if(front)fronts.add(front);return {id:c.id,kind}});
+}
+export function stageTransfer(work,source,ids,mode='copy',index=work.cards.length){
+ const wanted=new Set(ids),target=work.decks[0].id,existing=new Set(work.cards.map(c=>c.id)),insert=[];
+ work.settings.pendingMoves??={};
+ for(const c of source.cards.filter(c=>wanted.has(c.id)&&c.deckId!==target)){
+  if(mode==='move'&&existing.has(c.id))continue;
+  const n=structuredClone(c);n.deckId=target;n.origin={deckId:c.deckId,path:pathName(source,c.deckId),cardId:c.id};
+  if(mode==='move'){work.settings.pendingMoves[c.id]=JSON.stringify(c);if(source.ratings[c.id])work.ratings[c.id]=source.ratings[c.id]}
+  else{n.id=M.id();n.star=false}
+  for(const ref of [...(c.frontMedia||[]),...(c.backMedia||[]),...(c.originalMedia||[])])if(source.media[ref])work.media[ref]=source.media[ref];
+  insert.push(n)
+ }
+ work.cards.splice(Math.max(0,Math.min(index,work.cards.length)),0,...insert);return insert.map(c=>c.id)
+}
+export function reorderGroup(work,ids,index){
+ const picked=new Set(ids),a=work.cards,group=a.filter(c=>picked.has(c.id)),remaining=a.filter(c=>!picked.has(c.id));
+ const at=a.slice(0,index).filter(c=>!picked.has(c.id)).length;
+ remaining.splice(at,0,...group);work.cards=remaining
+}
+export function pendingMoves(work,live){
+ const pending=work.settings.pendingMoves||{},moves=[];
+ for(const c of work.cards)if(Object.hasOwn(pending,c.id)){
+  const original=live.cards.find(x=>x.id===c.id);
+  if(!original||original.deckId===c.deckId||JSON.stringify(original)!==pending[c.id])throw Error('이동 예정인 원본 카드가 변경되었습니다. 작성본을 유지합니다. 해당 카드를 제거하고 다시 가져오세요.');
+  moves.push(original)
+ }
+ return moves
+}
+export function historySnapshot(s){return structuredClone({cards:s.cards,ratings:s.ratings,moves:s.settings.pendingMoves||{}})}
+export function restoreHistory(s,h){s.cards=structuredClone(h.cards);s.ratings=structuredClone(h.ratings);s.settings.pendingMoves=structuredClone(h.moves)}
+export function pushHistory(h,before,after){
+ if(JSON.stringify(before)===JSON.stringify(after))return;
+ h.undo.push(before);if(h.undo.length>50)h.undo.shift();h.redo=[]
+}
+export function initShelf(w){
+ const d=w.workshop;d.shelf??={open:false,mode:'copy',selected:[],folders:[],decks:[],query:'',rating:'',type:'',star:false};
+ d.history??={undo:[],redo:[]};
+ return d.shelf
+}
+const button=(action,label,extra='')=>'<button type="button" data-action="'+action+'" '+extra+'>'+label+'</button>';
+const handle=(kind,id)=>'<button type="button" class="shelf-grip grip" data-transfer-kind="'+kind+'" data-transfer-id="'+esc(id)+'" aria-label="드래그 이동">'+icon('grip')+'</button>';
+function settingsRead(key,fallback){try{return Number(localStorage.getItem(key))||fallback}catch{return fallback}}
+function settingsWrite(key,v){try{localStorage.setItem(key,String(v))}catch{}}
+export function visibleSource(w){
+ const f=initShelf(w),s=w.live(),q=M.normalizeText(f.query);
+ return s.cards.filter(c=>c.deckId!==w.deckId&&(!q||M.normalizeText([pathName(s,c.deckId),c.front,c.back,c.explanation,...(c.options||[])].join(' ')).includes(q))&&(!f.rating||(s.ratings[c.id]||'fresh')===f.rating)&&(!f.type||c.type===f.type)&&(!f.star||c.star))
+}
+function sourceRows(w){
+ const f=initShelf(w),s=w.live(),all=visibleSource(w),active=!!(f.query||f.rating||f.type||f.star),selected=new Set(f.selected),pending=new Set(w.state.cards.filter(c=>Object.hasOwn(w.state.settings.pendingMoves||{},c.id)).map(c=>c.id)),byDeck=new Map();
+ for(const c of all){if(!byDeck.has(c.deckId))byDeck.set(c.deckId,[]);byDeck.get(c.deckId).push(c)}
+ const row=c=>'<div class="shelf-card '+(selected.has(c.id)?'picked ':'')+(pending.has(c.id)?'pending':'')+'" data-source-row="'+esc(c.id)+'" tabindex="0"><input type="checkbox" data-copy-id="'+esc(c.id)+'" aria-label="카드 선택" '+(selected.has(c.id)?'checked':'')+'>'+handle('source',c.id)+(c.frontMedia?.[0]?mediaImg(s,c.frontMedia[0],'shelf-thumb'):'')+'<div class="grow"><strong>'+esc(c.front||'사진 카드')+'</strong><small>'+esc(typeNames[c.type])+(pending.has(c.id)?' · 이동 예정':'')+'</small></div><span class="rating-dot progress-'+({known:'known',missed:'missed',seen:'seen'}[s.ratings[c.id]]||'fresh')+'"></span>'+button('shelf-preview','보기','data-id="'+esc(c.id)+'" class="shelf-preview"')+'</div>';
+ const deck=d=>{const cards=byDeck.get(d.id)||[],count=s.cards.filter(c=>c.deckId===d.id).length,opened=active||f.decks.includes(d.id);if(d.id===w.deckId||active&&!cards.length)return '';return '<div class="shelf-deck"><div class="shelf-branch">'+button('shelf-deck',(opened?'▾':'▸')+' '+icon('deck')+'<span class="grow">'+esc(d.name)+'</span><small>'+count+'장</small>','data-id="'+esc(d.id)+'" class="branch-toggle"')+button('shelf-select-deck','선택','data-id="'+esc(d.id)+'" title="덱 전체 선택"')+handle('deck',d.id)+'</div>'+(opened?'<div class="shelf-children">'+(cards.map(row).join('')||'<small class="muted">카드 없음</small>')+'</div>':'')+'</div>'};
+ const folders=(parent,seen=new Set())=>s.folders.filter(x=>x.parentId===parent&&!seen.has(x.id)).map(x=>{const open=active||f.folders.includes(x.id),next=new Set([...seen,x.id]);return '<div class="shelf-folder">'+button('shelf-folder',(open?'▾':'▸')+' '+icon('folder')+'<span>'+esc(x.name)+'</span>','data-id="'+esc(x.id)+'" class="branch-toggle"')+(open?'<div class="shelf-children">'+folders(x.id,next)+s.decks.filter(d=>d.folderId===x.id).map(deck).join('')+'</div>':'')+'</div>'}).join('');
+ return folders(null)+s.decks.filter(d=>d.folderId===null).map(deck).join('')||'<div class="empty">가져올 카드가 없습니다.</div>'
+}
+export function shelfView(w){
+ const f=initShelf(w),ratio=Math.max(25,Math.min(65,settingsRead('dc2-shelf-ratio',40))),height=Math.max(30,Math.min(75,settingsRead('dc2-shelf-height',52)));
+ const opts=(a,v)=>a.map(([k,t])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+t+'</option>').join('');
+ return '<section class="shelf-panel" aria-label="카드 보관함" style="--shelf-height:'+height+'dvh"><div class="shelf-mobile-resize" data-split="height" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="보관함 높이 조절"></div><div class="shelf-head row between"><h3>카드 보관함</h3>'+button('work-copy','닫기')+'</div><div class="shelf-modes row">'+button('shelf-mode','복사','data-value="copy" aria-pressed="'+(f.mode==='copy')+'"')+button('shelf-mode','이동','data-value="move" aria-pressed="'+(f.mode==='move')+'"')+'<span class="small muted">'+(f.mode==='move'?'최종 저장 시 이동':'원본 유지')+'</span></div><input id="shelfSearch" placeholder="덱·카드 검색" value="'+esc(f.query)+'"><div class="shelf-filters"><select data-shelf-filter="rating" aria-label="학습 상태">'+opts([['','전체 상태'],['known','암기 완료'],['missed','오답'],['seen','확인'],['fresh','미학습']],f.rating)+'</select><select data-shelf-filter="type" aria-label="카드 유형">'+opts([['','전체 유형'],...Object.entries(typeNames)],f.type)+'</select></div><label class="check-label"><input type="checkbox" data-shelf-filter="star" '+(f.star?'checked':'')+'>즐겨찾기만</label><div class="shelf-tree" tabindex="0">'+sourceRows(w)+'</div><div class="shelf-footer"><div class="row between"><strong id="shelfCount">'+f.selected.length+'장 선택</strong>'+button('shelf-all','표시 전체')+button('shelf-clear','해제')+'</div>'+button('shelf-add',f.selected.length+'장 '+(f.mode==='move'?'이동':'추가'),'class="primary" '+(!f.selected.length?'disabled':''))+'</div></section>'
+}
+export function splitView(w,body){
+ const f=initShelf(w),ratio=Math.max(25,Math.min(65,settingsRead('dc2-shelf-ratio',40)));
+ return '<div class="work-split '+(f.open?'shelf-open':'')+'" style="--shelf-ratio:'+ratio+'%">'+(f.open?shelfView(w)+'<div class="shelf-divider" data-split="width" role="separator" tabindex="0" aria-label="화면 분할 비율 조절" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="65" aria-valuenow="'+ratio+'"></div>':'')+'<div class="work-target">'+body+'</div></div>'
+}
+function keepScroll(w,fn){
+ const old=document.querySelector('.shelf-tree')?.scrollTop||0,target=document.querySelector('.work-target')?.scrollTop||0;
+ fn();const a=document.querySelector('.shelf-tree'),b=document.querySelector('.work-target');if(a)a.scrollTop=old;if(b)b.scrollTop=target
+}
+function redraw(w){keepScroll(w,()=>w.draw())}
+function refreshSource(w){
+ const tree=document.querySelector('.shelf-tree');if(tree){const top=tree.scrollTop;tree.innerHTML=sourceRows(w);tree.scrollTop=top}
+ const f=initShelf(w),count=document.querySelector('#shelfCount'),add=document.querySelector('[data-action=shelf-add]');if(count)count.textContent=f.selected.length+'장 선택';if(add){add.disabled=!f.selected.length;add.textContent=f.selected.length+'장 '+(f.mode==='move'?'이동':'추가')}
+}
+function visibleIds(){return [...document.querySelectorAll('[data-source-row]')].map(n=>n.dataset.sourceRow)}
+function selectSource(w,id,{range=false,toggle=false}={}){
+ const f=initShelf(w),set=new Set(f.selected),visible=visibleIds(),i=visible.indexOf(id),j=visible.indexOf(w.sourceAnchor);
+ if(range&&i>=0&&j>=0){for(const k of visible.slice(Math.min(i,j),Math.max(i,j)+1))set.add(k)}
+ else if(toggle){set.has(id)?set.delete(id):set.add(id)}else{set.clear();set.add(id)}
+ w.sourceAnchor=id;f.selected=[...set];refreshSource(w);w.persistDrafts().catch(w.fail)
+}
+export async function addFromShelf(w,ids,index=w.state.cards.length){
+ const f=initShelf(w),s=w.live(),valid=s.cards.filter(c=>ids.includes(c.id)&&c.deckId!==w.deckId&&!(f.mode==='move'&&w.state.cards.some(x=>x.id===c.id)));
+ if(!valid.length)return w.toast('추가할 카드가 없습니다.');
+ let accepted=valid.map(c=>c.id);const dup=transferDuplicates(w.state,s,accepted).filter(x=>x.kind);
+ if(dup.length){
+  const answer=await w.ask('중복 카드 확인','<p>동일하거나 유사한 카드 '+dup.length+'장이 있습니다. 추가할 카드를 선택하세요.</p><div class="copy-list">'+dup.map(x=>'<label class="copy-option"><input type="checkbox" data-dup-id="'+esc(x.id)+'" '+(x.kind==='similar'?'checked':'')+'><span>'+esc(s.cards.find(c=>c.id===x.id)?.front||'사진 카드')+'<small>'+(x.kind==='exact'?'동일 카드':'중복 의심')+'</small></span></label>').join('')+'</div><div class="row"><button type="button" id="dupAll">모두 포함</button><button type="button" id="dupNone">모두 제외</button></div>',{ok:'선택 반영',onOpen:()=>{document.querySelector('#dupAll').onclick=()=>document.querySelectorAll('[data-dup-id]').forEach(x=>x.checked=true);document.querySelector('#dupNone').onclick=()=>document.querySelectorAll('[data-dup-id]').forEach(x=>x.checked=false)},readValues:()=>[...document.querySelectorAll('[data-dup-id]:checked')].map(x=>x.dataset.dupId)});
+  if(answer===null)return;const rejected=new Set(dup.filter(x=>!answer.includes(x.id)).map(x=>x.id));accepted=accepted.filter(x=>!rejected.has(x))
+ }
+ if(!accepted.length)return w.toast('추가할 카드가 없습니다.');
+ const added=await w.mutate(state=>stageTransfer(state,s,accepted,f.mode,index),{render:false});
+ f.selected=f.selected.filter(x=>!accepted.includes(x));await w.persistDrafts();redraw(w);for(const id of added){const el=[...document.querySelectorAll('[data-item-kind=card]')].find(n=>n.dataset.itemId===id);el?.animate?.([{background:'var(--accent)'},{background:'transparent'}],{duration:450})}
+ w.toast(added.length+'장 '+(f.mode==='move'?'이동 예정':'복사 완료'))
+}
+export async function shelfAction(w,d){
+ const f=initShelf(w),s=w.live(),toggle=(a,id)=>a.includes(id)?a.filter(x=>x!==id):[...a,id];
+ switch(d.action){
+ case'work-copy':f.open=!f.open;break;
+ case'shelf-mode':f.mode=d.value==='move'?'move':'copy';break;
+ case'shelf-folder':f.folders=toggle(f.folders,d.id);break;
+ case'shelf-deck':f.decks=toggle(f.decks,d.id);break;
+ case'shelf-select-deck':{const ids=s.cards.filter(c=>c.deckId===d.id).map(c=>c.id),set=new Set(f.selected),all=ids.every(x=>set.has(x));for(const id of ids)all?set.delete(id):set.add(id);f.selected=[...set];break}
+ case'shelf-all':f.selected=[...new Set([...f.selected,...visibleIds()])];break;
+ case'shelf-clear':f.selected=[];break;
+ case'shelf-add':await addFromShelf(w,f.selected);return true;
+ case'shelf-preview':{const c=s.cards.find(x=>x.id===d.id);if(c){const face=(side)=>'<div class="panel"><b>'+(side==='front'?'문제':'정답')+'</b><p class="preview-text">'+esc(c[side])+'</p>'+ (c[side+'Media']||[]).map(ref=>mediaImg(s,ref,'preview-image')).join('')+'</div>';const yes=await w.ask('카드 미리보기','<p class="small muted">'+esc(pathName(s,c.deckId))+'</p>'+face('front')+(c.options?.length?'<p>'+c.options.map((x,i)=>esc((i+1)+'. '+x+(i===c.correctIndex?' ✓':''))).join('<br>')+'</p>':'')+face('back')+'<p class="preview-text">'+esc(c.explanation||'')+'</p><p class="small muted">'+esc(typeof c.source==='string'?c.source:[c.source?.file,c.source?.page].filter(Boolean).join(' · '))+'</p>',{ok:'이 카드 추가',readValues:()=>true});if(yes)await addFromShelf(w,[c.id])}return true}
+ case'work-undo':case'work-redo':{const h=w.workshop.history,from=d.action==='work-undo'?h.undo:h.redo,to=d.action==='work-undo'?h.redo:h.undo;if(!from.length)return true;const current=historySnapshot(w.state),prior=from.pop();to.push(current);restoreHistory(w.state,prior);M.validate(w.state);w.selected.clear();break}
+ case'work-top':case'work-bottom':{await w.mutate(state=>reorderGroup(state,[...w.selected].map(x=>x.slice(5)),d.action==='work-top'?0:state.cards.length));return true}
+ default:return false
+ }
+ await w.persistDrafts();redraw(w);return true
+}
+export function shelfInput(w,x){if(x.id!=='shelfSearch')return false;initShelf(w).query=x.value;refreshSource(w);w.persistDrafts().catch(w.fail);return true}
+export function shelfChange(w,x){
+ const f=initShelf(w);
+ if(x.dataset.copyId!==undefined){const set=new Set(f.selected);x.checked?set.add(x.dataset.copyId):set.delete(x.dataset.copyId);f.selected=[...set];w.sourceAnchor=x.dataset.copyId}
+ else if(x.dataset.shelfFilter)f[x.dataset.shelfFilter]=x.type==='checkbox'?x.checked:x.value;
+ else return false;
+ refreshSource(w);w.persistDrafts().catch(w.fail);return true
+}
+export function bindShelf(main,getWork){
+ let p=null,blockClickUntil=0;
+ const cancel=()=>{if(!p)return;const old=p;p=null;clearTimeout(old.long);cancelAnimationFrame(old.frame);old.ghost?.remove();document.querySelectorAll('.insert-before,.insert-after,.transfer-over').forEach(n=>n.classList.remove('insert-before','insert-after','transfer-over'));try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}};
+ function targetSelect(w,id,e){const all=w.state.cards.map(c=>c.id),i=all.indexOf(id),j=all.indexOf(w.targetAnchor),set=new Set(w.selected);if(e.shiftKey&&j>=0){for(const k of all.slice(Math.min(i,j),Math.max(i,j)+1))set.add('card:'+k)}else if(e.metaKey||e.ctrlKey){set.has('card:'+id)?set.delete('card:'+id):set.add('card:'+id)}else{set.clear();set.add('card:'+id)}w.targetAnchor=id;w.selected=set;w.selectMode=true;redraw(w)}
+ main.addEventListener('click',e=>{const w=getWork();if(!w)return;if(performance.now()<blockClickUntil){e.preventDefault();e.stopImmediatePropagation();return}if(e.target.closest('button,input,select,textarea,a,[contenteditable]'))return;const source=e.target.closest('[data-source-row]'),target=e.target.closest('[data-item-kind=card]');if(source)selectSource(w,source.dataset.sourceRow,{range:e.shiftKey,toggle:e.metaKey||e.ctrlKey||e.pointerType==='touch'});else if(target)targetSelect(w,target.dataset.itemId,e)},true);
+ main.addEventListener('dblclick',e=>{const w=getWork(),r=e.target.closest('[data-source-row]');if(w&&r&&!e.target.closest('button,input'))shelfAction(w,{action:'shelf-preview',id:r.dataset.sourceRow}).catch(w.fail)});
+ function setSplit(el,axis,v){const split=el.closest('.work-split');v=Math.round(Math.max(axis==='width'?25:30,Math.min(axis==='width'?65:75,v)));if(axis==='width'){split.style.setProperty('--shelf-ratio',v+'%');el.setAttribute('aria-valuenow',v);settingsWrite('dc2-shelf-ratio',v)}else{el.closest('.shelf-panel').style.setProperty('--shelf-height',v+'dvh');settingsWrite('dc2-shelf-height',v)}}
+ main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-split]');if(el)setSplit(el,el.dataset.split,el.dataset.split==='width'?40:52)});
+ main.addEventListener('pointerdown',e=>{
+  const w=getWork();if(!w||p||e.button!==0)return;
+  const splitter=e.target.closest('[data-split]'),h=e.target.closest('[data-transfer-kind]'),row=e.target.closest('[data-item-kind=card]'),targetHandle=row&&e.target.closest('[data-drag-kind=card]');
+  if(splitter||h||targetHandle){e.preventDefault();e.stopImmediatePropagation();p={w,pointer:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,el:splitter,kind:splitter?'split':h?h.dataset.transferKind:'target',id:h?h.dataset.transferId:row?.dataset.itemId,index:null,started:false};try{main.setPointerCapture(e.pointerId)}catch{cancel()};return}
+  if(e.pointerType==='touch'&&!e.target.closest('button,input,select,textarea')){const source=e.target.closest('[data-source-row]');if(source||row){const cur={w,pointer:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,kind:'hold',started:false};p=cur;cur.long=setTimeout(()=>{if(p!==cur)return;cancel();blockClickUntil=performance.now()+400;if(source)selectSource(w,source.dataset.sourceRow,{toggle:true});else targetSelect(w,row.dataset.itemId,{ctrlKey:true})},480)}}
+ },true);
+ function update(){
+  if(!p?.started||!p.ghost)return;const a=p;a.ghost.style.transform='translate3d('+(a.x+12)+'px,'+(a.y+12)+'px,0)';
+  document.querySelectorAll('.insert-before,.insert-after,.transfer-over').forEach(n=>n.classList.remove('insert-before','insert-after','transfer-over'));
+  a.index=null;const hit=document.elementFromPoint(a.x,a.y),zone=hit?.closest('.work-target');if(!zone)return;const list=zone.querySelector('[data-group=card]');if(!list)return;const rows=[...list.querySelectorAll('[data-item-kind=card]')];zone.classList.add('transfer-over');const idx=rows.findIndex(r=>a.y<r.getBoundingClientRect().top+r.getBoundingClientRect().height/2);a.index=idx<0?rows.length:idx;if(idx>=0)rows[idx].classList.add('insert-before');else rows.at(-1)?.classList.add('insert-after');
+ }
+ function start(a){a.started=true;const f=initShelf(a.w);if(a.kind==='source'){a.ids=f.selected.includes(a.id)?[...f.selected]:[a.id]}else if(a.kind==='deck'){const set=new Set(f.selected),all=a.w.live().cards.filter(c=>c.deckId===a.id).map(c=>c.id);a.ids=all.some(id=>set.has(id))?[...new Set([...all,...f.selected])]:all}else{a.ids=a.w.selected.has('card:'+a.id)?[...a.w.selected].map(x=>x.slice(5)):[a.id]}
+  if(!a.ids.length){cancel();return}a.ghost=document.createElement('div');a.ghost.className='transfer-ghost';a.ghost.textContent=a.ids.length+'장 '+(a.kind==='target'?'재배치':f.mode==='move'?'이동':'복사');document.body.append(a.ghost);update();
+  const tick=()=>{if(p!==a)return;const hit=document.elementFromPoint(a.x,a.y),scroller=hit?.closest('.shelf-tree,.work-target');if(scroller){const r=scroller.getBoundingClientRect(),speed=a.y<r.top+40?-12:a.y>r.bottom-40?12:0;if(speed)scroller.scrollTop+=speed}else if(a.y>innerHeight-45)window.scrollBy(0,12);else if(a.y<80)window.scrollBy(0,-12);update();a.frame=requestAnimationFrame(tick)};a.frame=requestAnimationFrame(tick)
+ }
+ main.addEventListener('pointermove',e=>{if(!p||p.pointer!==e.pointerId)return;const a=p;a.x=e.clientX;a.y=e.clientY;const dist=Math.hypot(a.x-a.sx,a.y-a.sy);if(a.kind==='hold'){if(dist>9)cancel();return}e.preventDefault();e.stopImmediatePropagation();if(a.kind==='split'){const r=a.el.closest('.work-split').getBoundingClientRect();setSplit(a.el,a.el.dataset.split,a.el.dataset.split==='width'?(a.x-r.left)/r.width*100:(innerHeight-a.y)/innerHeight*100);return}if(!a.started&&dist>6)start(a);update()},true);
+ main.addEventListener('pointerup',e=>{if(!p||p.pointer!==e.pointerId)return;const a=p;if(a.kind!=='hold'){e.preventDefault();e.stopImmediatePropagation()}if(a.started){a.x=e.clientX;a.y=e.clientY;update();blockClickUntil=performance.now()+250}const index=a.index;cancel();if(a.started&&index!==null){if(a.kind==='target')a.w.mutate(s=>reorderGroup(s,a.ids,index)).catch(a.w.fail);else addFromShelf(a.w,a.ids,index).catch(a.w.fail)}},true);
+ main.addEventListener('pointercancel',cancel);main.addEventListener('lostpointercapture',cancel);window.addEventListener('blur',cancel);
+ window.addEventListener('keydown',e=>{const w=getWork();if(!w||document.querySelector('dialog[open]')||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;const split=e.target?.closest?.('[data-split]');if(split&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key)){e.preventDefault();const axis=split.dataset.split,old=settingsRead(axis==='width'?'dc2-shelf-ratio':'dc2-shelf-height',axis==='width'?40:52);setSplit(split,axis,e.key==='Home'?(axis==='width'?40:52):old+(['ArrowRight','ArrowUp'].includes(e.key)?5:-5));return}if(e.key==='Escape'){if(p)cancel();else{initShelf(w).selected=[];w.selected.clear();redraw(w);w.persistDrafts().catch(w.fail)}return}if(!(e.metaKey||e.ctrlKey))return;if(e.key.toLowerCase()==='a'){e.preventDefault();if(e.target?.closest?.('.shelf-panel'))shelfAction(w,{action:'shelf-all'}).catch(w.fail);else{w.selectMode=true;w.selected=new Set(w.state.cards.map(c=>'card:'+c.id));redraw(w)}}else if(e.key.toLowerCase()==='z'){e.preventDefault();shelfAction(w,{action:e.shiftKey?'work-redo':'work-undo'}).catch(w.fail)}});
+ return cancel
+}

@@ -63,3 +63,13 @@ test('workshop does not mutate the live library until commit; preserves ratings 
 test('workshop refuses conflicting edits and saves removed cards in trash',async()=>{
  const s=await M.migrateLegacy(old),deckId=s.cards[0].deckId,d=makeWorkshop(s,null,deckId);s.cards[0].front='changed elsewhere';assert.throws(()=>commitWorkshop(s,d,()=>{}),/변경되었습니다/);const fresh=makeWorkshop(s,null,deckId);fresh.workspace.cards=fresh.workspace.cards.filter(c=>c.id!=='c1');commitWorkshop(s,fresh,()=>{});assert.ok(s.trash.some(e=>e.cards.some(c=>c.item.id==='c1')));assert.ok(!s.cards.some(c=>c.id==='c1'))
 });
+
+import {stageTransfer,transferDuplicates,reorderGroup,historySnapshot,restoreHistory,pushHistory} from '../public/v2/shelf.mjs';
+test('staged move preserves card identity and latest rating; copy remains independent',async()=>{
+ const s=await M.migrateLegacy(old),draft=makeWorkshop(s,null);draft.name='Combined';const before=structuredClone(s),w=draft.workspace;
+ stageTransfer(w,s,['c1'],'copy');stageTransfer(w,s,['c3'],'move',0);assert.deepEqual(s,before);assert.equal(w.cards[0].id,'c3');assert.equal(w.cards[1].star,false);assert.equal(transferDuplicates(w,s,['c1'])[0].kind,'exact');
+ s.ratings.c3='known';const d=commitWorkshop(s,draft,()=>{});assert.equal(s.cards.find(c=>c.id==='c3').deckId,d.id);assert.equal(s.ratings.c3,'known');assert.equal(s.cards.find(c=>c.id==='c1').deckId,before.cards[0].deckId);assert.deepEqual(s.events,before.events);assert.equal(Object.keys(s.media).length,1)
+});
+test('move conflicts do not mutate original, group reorder and undo preserve relative order',async()=>{
+ const s=await M.migrateLegacy(old),d=makeWorkshop(s,null);d.name='New';const w=d.workspace;const ids=stageTransfer(w,s,['c1','c2','c3'],'move');const before=historySnapshot(w);reorderGroup(w,[ids[0],ids[2]],3);assert.deepEqual(w.cards.map(c=>c.id),[ids[1],ids[0],ids[2]]);const h={undo:[],redo:[]};pushHistory(h,before,historySnapshot(w));restoreHistory(w,h.undo.pop());assert.deepEqual(w.cards.map(c=>c.id),ids);s.cards[0].front='changed';const live=structuredClone(s);assert.throws(()=>commitWorkshop(s,d,()=>{}),/원본 카드가 변경/);assert.deepEqual(s,live)
+});
