@@ -1,0 +1,22 @@
+{
+  "id": "/v2/",
+  "name": "Daily Cards 2.0",
+  "short_name": "Daily Cards",
+  "start_url": "/v2/",
+  "scope": "/v2/",
+  "display": "standalone",
+  "background_color": "#f6f8f6",
+  "theme_color": "#19352f",
+  "icons": [
+    {
+      "src": "../icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

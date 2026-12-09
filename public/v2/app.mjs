@@ -2,6 +2,7 @@
 import * as M from './model.mjs';
 import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName} from './library-ui.mjs';
 import {bindDrag} from './drag.mjs';
+import {initAccount} from './account.mjs';
 import {studyView,startStudy,studyAction,studyChange} from './study.mjs';
 import {editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData} from './editor.mjs';
 import {pdfView,openPDF,pdfAction,pdfChange,pdfInput} from './pdf.mjs';
@@ -17,7 +18,7 @@ function persistDrafts(){const data=structuredClone(ctx.drafts),key=accountKey+'
 async function mutate(fn,{render=true}={}){
  if(ctx.locked)throw Error('데이터 연결 중입니다.');
  const key=accountKey;
- const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');let next=structuredClone(ctx.state);const result=await fn(next);M.validate(next);await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();return result});writeQueue=job;return job
+ const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=structuredClone(expected);const result=await fn(next);M.validate(next);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();return result});writeQueue=job;return job
 }
 function route(r){ctx.route=r;ctx.selectMode=false;ctx.selected.clear();$('#sidebar').classList.remove('open');if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
 function applyTheme(){const t=ctx.state.settings.theme;document.documentElement.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;$('#theme').innerHTML=icon(document.documentElement.dataset.theme==='dark'?'moon':'sun');}
@@ -107,4 +108,4 @@ $('#clearSearch').onclick=()=>{$('#globalSearch').value='';ctx.query='';route('h
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 window.addEventListener('keydown',e=>{if(ctx.route==='editor'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();editorAction(ctx,{action:'save-card'},null,e).catch(fail)}});
 bindDrag(ctx,main,$('#nav'));
-(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=await M.migrateLegacy(local);else{const old=await read('state');if(old?.cards)ctx.state=await M.migrateLegacy(old);await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];draw();$('#syncStatus').textContent='개발 미리보기 · 기기 내 저장';$('#login').textContent='개발 미리보기';$('#login').disabled=true}catch(e){fail(e);ctx.locked=true;main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
+(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=await M.migrateLegacy(local);else{const old=await read('state');if(old?.cards)ctx.state=await M.migrateLegacy(old);await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];draw();await initAccount(ctx,{lock(value){ctx.locked=value;main.inert=value;$('#sidebar').inert=value;$('#new').disabled=value;$('#globalSearch').disabled=value;$('#theme').disabled=value;},async flush(){await writeQueue.catch(()=>{});await persistDrafts()},async setAccount(key,s){accountKey=key;ctx.state=await M.migrateLegacy(s);ctx.drafts=await read(key+':drafts')||[];ctx.editing=null;ctx.bulk=null;ctx.pdf=null;ctx.session=null;ctx.folderId=null;ctx.deckId=null;route('home')},replaceRemote(s){ctx.state=s;ctx.session=null;ctx.editing=null;ctx.bulk=null;ctx.pdf=null;route('home')}});if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(console.warn)}catch(e){fail(e);ctx.locked=true;main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();

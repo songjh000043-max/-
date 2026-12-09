@@ -33,5 +33,6 @@ export function makeRemote(api,fs,uid){
   });
   return{kind:'v2',revision,manifest:next.manifest,state}
  }
- return{read,write}
+ async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
+ return{read,write,head}
 }

@@ -1,0 +1,70 @@
+
+import * as M from './model.mjs';
+import {makeRemote} from './remote.mjs';
+import {$} from './library-ui.mjs';
+const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
+const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
+/* Hosting preview URLs never open the production account or migrate cloud data. */
+export async function initAccount(ctx,hooks){
+ const label=$('#syncStatus'),login=$('#login'),button=$('#sync');
+ const status=t=>label.textContent=t;
+ if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;return}
+ let auth,authAPI,api,fs;
+ try{
+  const config=await fetch('/__/firebase/init.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Firebase 설정 오류');return r.json()});
+  config.authDomain=location.hostname;const b='https://www.gstatic.com/firebasejs/11.10.0/';
+  const [app,a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);authAPI=a;api=f;const firebase=app.initializeApp(config);auth=a.getAuth(firebase);fs=f.getFirestore(firebase);await a.setPersistence(auth,a.browserLocalPersistence)
+ }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;console.warn(e);return}
+ let generation=0,active=null,timer=0;
+ const enqueue=(a,fn)=>{const p=a.queue.catch(()=>{}).then(fn);a.queue=p;return p};
+ const isActive=a=>active===a&&generation===a.generation;
+ const saveRecord=(a,record)=>ctx.store(a.key,record);
+ function schedule(a){if(!isActive(a)||a.conflict)return;clearTimeout(timer);timer=setTimeout(()=>run(a),12000)}
+ function controller(a){
+  return{persistLocal:(next,expected)=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r={...a.record,state:next,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':'기기에 저장됨 · 동기화 대기');schedule(a)}},run:()=>run(a)}
+ }
+ async function run(a){
+  if(!a||!isActive(a)||a.running||a.conflict||!navigator.onLine||!a.record)return;
+  a.running=true;try{
+   await a.queue.catch(()=>{});const r=a.record,v=r.version;
+   if(r.dirty){
+    status('클라우드 저장 중');
+    const result=await a.remote.write(r.state,r.base);
+    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==v};await saveRecord(a,next);a.record=next;status(next.dirty?'추가 변경 동기화 대기':'클라우드 저장 완료');if(next.dirty)schedule(a)})
+   }else{
+    const head=await a.remote.head();if(!isActive(a))return;if(head.kind===r.base.kind&&head.revision===r.base.revision){status('클라우드 동기화 완료');return}
+    const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');
+    await enqueue(a,async()=>{if(!isActive(a)||a.record.version!==v||a.record.dirty)return;const next={state:remote.state,base:baseOnly(remote),version:v+1,dirty:false};await saveRecord(a,next);a.record=next;hooks.replaceRemote(remote.state);status('클라우드 동기화 완료')})
+   }
+  }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){a.conflict=true;status('다른 기기에서 변경됨 · 이 기기 자료 보존')}else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존')}finally{a.running=false}
+ }
+ async function switchUser(user){
+  const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;button.disabled=true;status('계정 연결 중');
+  const previous=active;active=null;
+  try{
+   await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
+   if(!user){await hooks.setAccount('v2:guest',await ctx.read('v2:guest')||M.empty());login.textContent='Google 로그인';status('게스트 · 기기 내 저장');return}
+   const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:false,conflict:false};
+   let record=await ctx.read(key);const oldLocal=await ctx.read('account:'+user.uid);
+   if(!record){
+    if(oldLocal?.dirty){await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);throw Error('이전 앱에 동기화되지 않은 기록이 있습니다. 이전 앱에서 먼저 동기화하거나 백업하세요.')}
+    const source=await remote.read();if(g!==generation)return;
+    if(source.original!==null&&source.original!==undefined)await ctx.store('v2:legacy-original:'+user.uid,{payload:source.original,revision:source.revision});
+    if(oldLocal)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);
+    record={state:source.state||M.empty(),base:baseOnly(source),dirty:source.kind==='legacy',version:0};
+    await saveRecord(a,record)
+   }else{
+    record.state=await M.migrateLegacy(record.state);
+    if(oldLocal?.dirty)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal)
+   }
+   if(g!==generation)return;
+   a.record=record;active=a;ctx.sync=controller(a);await hooks.setAccount(key,record.state);
+   login.textContent='로그아웃';button.disabled=false;status(record.dirty?'기기에 저장됨 · 동기화 대기':'계정 연결 완료');
+   hooks.lock(false);await run(a)
+  }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.lock(!!user);return}
+  finally{if(g===generation){login.disabled=false;if(!user)hooks.lock(false);else if(active)hooks.lock(false)}}
+ }
+ login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a);if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider());else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider())}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
+ button.onclick=async()=>{const a=active;if(!a)return;if(!a.conflict)return run(a);if(!await ctx.confirm('동기화 충돌 해결','이 기기의 변경사항을 별도 로컬 백업으로 보존한 뒤 서버 최신 자료를 불러올까요? 먼저 JSON 내보내기를 권장합니다.','서버 자료 불러오기'))return;try{hooks.lock(true);await hooks.flush();await enqueue(a,async()=>{if(!isActive(a))return;await ctx.store(a.key+':conflict:'+Date.now(),a.record);const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');const next={state:remote.state,base:baseOnly(remote),dirty:false,version:a.record.version+1};await saveRecord(a,next);a.record=next;a.conflict=false;hooks.replaceRemote(remote.state);status('서버 자료 복원 완료 · 로컬 백업 보존')})}catch(e){status('복원 실패 · '+e.message)}finally{hooks.lock(false)}};
+ authAPI.onAuthStateChanged(auth,switchUser,e=>status('계정 연결 실패 · '+e.message));authAPI.getRedirectResult(auth).catch(e=>status('로그인 오류 · '+e.message));window.addEventListener('online',()=>run(active));window.addEventListener('focus',()=>run(active));setInterval(()=>run(active),120000)
+}

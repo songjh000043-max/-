@@ -26,9 +26,14 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
       - name: Browser regression tests
-        run: npx playwright test --reporter=line
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            PW_CHANNEL=chrome npx playwright test --reporter=line
+          else
+            npx playwright install chromium
+            npx playwright test --reporter=line
+          fi
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
