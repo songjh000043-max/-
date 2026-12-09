@@ -120,6 +120,17 @@ async function onAction(d,b,e){
  case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'study':await startDeckStudy(ctx,id,d.mode);break;
  case'star-study':await startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
+ case'home-combine-deck':{
+  if(ctx.route!=='home'||ctx.work||ctx.locked)break;
+  const source=ctx.state,parent=ctx.folderId,ids=M.selectedLibraryCardIds(source,selected());
+  if(!ids.length){toast('카드가 있는 덱이나 폴더를 선택하세요.');break}
+  const draft=makeWorkshop(source,parent);
+  const copied=stageTransfer(draft.workspace,source,ids,'copy');
+  draft.name=M.uniqueName(source,'deck','합본 덱',parent,draft.deckId);
+  draft.workspace.decks[0].name=draft.name;
+  await openWorkshop(null,draft);
+  toast(copied.length+'장의 카드를 새 덱 작성본에 복사했습니다.');break
+ }
  case'favorite-deck':{
   if(ctx.route!=='favorites'||ctx.work||ctx.locked)break;
   const source=ctx.state,ids=source.cards.filter(c=>c.star&&(d.mode==='all'||ctx.selected.has('card:'+c.id))).map(c=>c.id);

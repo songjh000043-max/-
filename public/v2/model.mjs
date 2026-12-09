@@ -52,6 +52,16 @@ export function validate(s){
 }
 export function folderPath(s,folderId){const result=[],seen=new Set();while(folderId!=null){const f=s.folders.find(x=>x.id===folderId);if(!f||seen.has(f.id))break;seen.add(f.id);result.unshift(f);folderId=f.parentId}return result}
 export function descendants(s,root){const result=new Set([root]);let changed=true;while(changed){changed=false;for(const f of s.folders)if(result.has(f.parentId)&&!result.has(f.id)){result.add(f.id);changed=true}}return result}
+// Collect cards once, including all descendants of selected folders.
+export function selectedLibraryCardIds(s,selection){
+ const folders=new Set(),decks=new Set();
+ for(const x of selection){
+  if(x.kind==='folder'&&s.folders.some(f=>f.id===x.id))for(const id of descendants(s,x.id))folders.add(id);
+  else if(x.kind==='deck')decks.add(x.id);
+ }
+ for(const d of s.decks)if(folders.has(d.folderId))decks.add(d.id);
+ return s.cards.filter(c=>decks.has(c.deckId)).map(c=>c.id);
+}
 export function uniqueName(s,kind,name,parent,except=''){let a=kind==='folder'?s.folders.filter(x=>x.parentId===parent):s.decks.filter(x=>x.folderId===parent);let base=String(name).trim();if(!base)throw Error('이름을 입력하세요.');let n=base,i=2;while(a.some(x=>x.id!==except&&x.name===n))n=base+' '+i++;return n}
 export function createFolder(s,name,parentId=null,c=DEFAULT_FOLDER_COLOR){if(parentId!==null&&!s.folders.some(x=>x.id===parentId))throw Error('상위 폴더 없음');const f={id:id(),name:uniqueName(s,'folder',name,parentId),parentId,color:color(c,DEFAULT_FOLDER_COLOR),createdAt:Date.now(),star:false};s.folders.push(f);return f}
 export function createDeck(s,name,folderId=null,c=DEFAULT_DECK_COLOR){if(folderId!==null&&!s.folders.some(x=>x.id===folderId))throw Error('폴더 없음');const d={id:id(),name:uniqueName(s,'deck',name,folderId),folderId,color:color(c,DEFAULT_DECK_COLOR),createdAt:Date.now(),star:false};s.decks.push(d);return d}

@@ -129,3 +129,14 @@ test('obsolete autoWrong preference is ignored; old untouched draft remains clea
  const s=await M.migrateLegacy(old);s.settings.autoWrong=true;s.decks[0].studySettings={autoWrong:true,autoCorrect:false};assert.equal(Object.hasOwn(prefs(s,s.decks[0]),'autoWrong'),false);assert.equal(prefs(s,s.decks[0]).autoCorrect,false);
  const d=makeWorkshop(s,null);d.initial.prefs.autoWrong=true;assert.equal(workshopChanged({workshop:d,state:d.workspace,drafts:[]}),false)
 });
+
+
+test('home selection combines nested folders and decks once without changing source data',async()=>{
+ const s=await M.migrateLegacy(old),child=M.createFolder(s,'child','f'),d=M.createDeck(s,'nested deck',child.id);
+ s.cards.push({...structuredClone(s.cards[0]),id:'nested-card',deckId:d.id});
+ const before=structuredClone(s);
+ assert.deepEqual(M.selectedLibraryCardIds(s,[{kind:'folder',id:'f'},{kind:'folder',id:child.id},{kind:'deck',id:d.id},{kind:'deck',id:s.decks[0].id},{kind:'deck',id:s.decks[1].id}]),['c1','c2','c3','nested-card']);
+ assert.deepEqual(M.selectedLibraryCardIds(s,[{kind:'deck',id:s.decks[2].id}]),[]);
+ assert.deepEqual(M.selectedLibraryCardIds(s,[]),[]);
+ assert.deepEqual(s,before);
+});
