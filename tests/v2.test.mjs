@@ -54,3 +54,12 @@ test('seen-only rating survives export, restore and deck reset',async()=>{
 test('one-shot ordering and deck favorites expand to individual cards',async()=>{
  const s=await M.migrateLegacy(old);const a=s.decks[0],b=s.decks[1];a.star=true;M.normalizeLibrary(s);assert.equal(a.star,false);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>c.star));assert.ok(M.deckStarred(s,a.id));M.setFavorite(s,'deck',a.id);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>!c.star));M.setFavorite(s,'deck',b.id,true);assert.ok(M.deckStarred(s,b.id));M.sortLibrary(s,null,'name');assert.equal(s.settings.sort,'manual');const ids=s.decks.filter(d=>d.folderId===null).map(d=>d.id).reverse();M.reorder(s,'deck',ids,null);assert.deepEqual(s.decks.filter(d=>d.folderId===null).map(d=>d.id),ids)
 });
+
+import {makeWorkshop,commitWorkshop,copyCards,prefs} from '../public/v2/workshop.mjs';
+test('workshop does not mutate the live library until commit; preserves ratings and copy independence',async()=>{
+ const s=await M.migrateLegacy(old),before=structuredClone(s),draft=makeWorkshop(s,null);assert.deepEqual(s,before);assert.throws(()=>commitWorkshop(s,draft),/덱 이름/);draft.name='Copy';assert.throws(()=>commitWorkshop(s,draft),/한 장/);copyCards(draft,s,['c1']);const copy=commitWorkshop(s,draft,()=>{});assert.equal(s.cards.filter(c=>c.deckId===copy.id).length,1);assert.notEqual(s.cards.find(c=>c.deckId===copy.id).id,'c1');assert.equal(s.ratings.c1,'known');assert.equal(prefs(s,copy).autoCorrect,true);
+ const edit=makeWorkshop(s,null,s.cards.find(c=>c.id==='c1').deckId);edit.name='Edited';s.ratings.c1='missed';commitWorkshop(s,edit,()=>{});assert.equal(s.ratings.c1,'missed');assert.equal(s.cards.find(c=>c.id==='c1').front,before.cards.find(c=>c.id==='c1').front)
+});
+test('workshop refuses conflicting edits and saves removed cards in trash',async()=>{
+ const s=await M.migrateLegacy(old),deckId=s.cards[0].deckId,d=makeWorkshop(s,null,deckId);s.cards[0].front='changed elsewhere';assert.throws(()=>commitWorkshop(s,d,()=>{}),/변경되었습니다/);const fresh=makeWorkshop(s,null,deckId);fresh.workspace.cards=fresh.workspace.cards.filter(c=>c.id!=='c1');commitWorkshop(s,fresh,()=>{});assert.ok(s.trash.some(e=>e.cards.some(c=>c.item.id==='c1')));assert.ok(!s.cards.some(c=>c.id==='c1'))
+});

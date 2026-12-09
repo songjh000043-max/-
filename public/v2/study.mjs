@@ -64,7 +64,7 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
 
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
- if(s.busy)return true;cancelAuto();s.busy=true;let rated=null,paint=true;
+ if(s.busy)return true;cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true;
  try{
   if(a==='study-exit'){await persist(ctx,{draw:false});s.clock=0;ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
   if(a==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'missed',s.deckId);return true}
@@ -82,7 +82,7 @@ export async function studyAction(ctx,d,b,e){
   }
   if(rated){s.rating=rated;s.results[c.id]=rated}
   await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
- }finally{s.busy=false}
+ }catch(err){if(ctx.session===s){Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false}
  if(ctx.session===s&&ctx.route==='study'&&paint){ctx.draw();if(rated)scheduleAuto(ctx,rated);if(['study-next','study-skip','study-prev'].includes(a))window.scrollTo(0,0)}
  return true
 }
