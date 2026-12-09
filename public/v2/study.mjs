@@ -1,7 +1,7 @@
 
 import {grade,choiceOrder,id} from './model.mjs';
 import {$,esc,ib,star,mediaImg,mediaUrl,typeNames,progressBar,counts} from './library-ui.mjs';
-import {bindings,keyLabel} from './shortcuts.mjs';
+import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {prefs} from './workshop.mjs';
 let autoTimer=0;
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
@@ -89,11 +89,11 @@ export async function studyAction(ctx,d,b,e){
 export async function studyChange(ctx,x){const s=ctx.session;if(x.id==='studyAnswer'){s.answer=x.value;return true}if(x.id==='studyAuto'||x.id==='studyShuffle'){cancelAuto();const k=x.id==='studyAuto'?'autoGrade':'shuffleChoices',value=x.checked,deckId=s.deckId;await ctx.mutate(state=>{const d=state.decks.find(d=>d.id===deckId);if(d)d.studySettings={...prefs(state,d),[k]:value};else state.settings[k]=value},{render:false});if(k==='shuffleChoices'){s.choices=choiceOrder(current(ctx),value);const question=document.querySelector('.question');if(question&&ctx.session===s&&ctx.route==='study'){const buttons=[...question.querySelectorAll('[data-action="study-choice"]')],nodes=new Map(buttons.map(b=>[Number(b.dataset.index),b]));for(const [i,o] of s.choices.entries()){const b=nodes.get(o.index);if(b){b.querySelector('b').textContent=(i+1)+'.';question.append(b)}}}}await persist(ctx,{draw:false});return true}return false}
 let handlingKey=false;
 export async function studyKey(ctx,e){
- if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||document.querySelector('dialog[open]'))return;
+ if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
  const target=e.target,typing=target?.closest?.('input,textarea,select,[contenteditable=true]');
  const k=bindings(ctx.state.settings),c=current(ctx),s=ctx.session;
  if(typing&&!(target.id==='studyAnswer'&&e.key==='Enter'&&!s.submitted))return;
- let action=typing?'reveal':Object.keys(k).find(x=>k[x]===e.code);
+ let action=typing?'reveal':Object.keys(k).find(x=>k[x]===eventCode(e));
  if(!action||!c)return;
  e.preventDefault();if(handlingKey||s.busy)return;handlingKey=true;
  try{

@@ -82,3 +82,6 @@ test('moving a card leaves other cards in the source resume session',async()=>{
 test('note survives staged copy and final save',async()=>{
  const s=await M.migrateLegacy(old);s.cards[0].note='short note';const d=makeWorkshop(s,null);d.name='Notes';stageTransfer(d.workspace,s,['c1'],'copy');const deck=commitWorkshop(s,d,()=>{});assert.equal(s.cards.find(c=>c.deckId===deck.id).note,'short note')
 });
+
+import {eventCode} from '../public/v2/shortcuts.mjs';
+test('Shift shared shortcut',()=>{const settings={};assignShortcut(settings,'reveal','Shift');assert.equal(bindings(settings).reveal,'Shift');assert.equal(eventCode({code:'ShiftLeft',shiftKey:true}),'Shift');assert.equal(eventCode({code:'ShiftRight',shiftKey:true}),'Shift');assert.equal(eventCode({code:'KeyA',shiftKey:true}),null);assert.throws(()=>assignShortcut(settings,'next','Shift'),/이미 지정/)});

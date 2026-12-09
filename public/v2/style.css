@@ -183,3 +183,5 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
 .switch-ui input:checked~.switch-label:after{content:'ON';color:var(--brand);font-weight:700}
 @media(max-width:850px){.modal-heading>.modal-close{width:44px;height:44px;flex-basis:44px;padding:12px}.unified-tools{gap:6px}.unified-tools button{min-height:44px;max-width:100%;font-size:12px;padding:9px 10px}.unified-tools .tool-separator{display:none}.palette .custom-swatch{width:35px;height:35px}.attach-caption .guide-link{min-height:44px}.file-guide{font-size:13px}.shelf-panel{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.switch-track,.switch-track:after,.tool-chevron,.palette .swatch{transition:none!important}}
+
+.draft-row.picked{background:var(--accent);border-radius:8px}.draft-row input[data-draft-check]{flex:none}.attachment-queue{display:grid;gap:7px}.attachment-queue .resultrow{min-width:0}.attachment-queue h3{font-size:14px}
