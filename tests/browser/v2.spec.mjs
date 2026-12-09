@@ -268,3 +268,20 @@ test('MCQ composer hides the back, keeps explanation and shows small note before
  const note=page.locator('.question .study-card-note');await expect(note).toHaveText('Small context');await expect(note).toHaveCSS('font-size','11px');expect(await page.evaluate(()=>!!(document.querySelector('.study-card-note').compareDocumentPosition(document.querySelector('.prompt'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();await expect(page.locator('.answer')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await page.locator('[data-action="study-choice"][data-index="5"]').click();await expect(page.locator('.answer')).toContainText('Full explanation');await expect(note).toHaveText('Small context')
 });
+
+
+test('tab blur and visibility resume preserve unsaved workshop and restore usable controls',async({page})=>{
+ await open(page);await make(page,'deck','Unsaved resume');
+ await page.locator('#workDescription').fill('Keep this draft');
+ await page.locator('[data-action="work-copy"]').first().click();
+ await expect(page.locator('.shelf-panel')).toBeVisible();
+ await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+ await expect(page.locator('#workName')).toHaveValue('Unsaved resume');
+ await expect(page.locator('#workDescription')).toHaveValue('Keep this draft');
+ await page.locator('[data-action="work-copy"]').first().click();
+ await expect(page.locator('.shelf-panel')).toHaveCount(0);
+ await page.locator('[data-action="work-copy"]').first().click();
+ await expect(page.locator('.shelf-panel')).toBeVisible();
+ await page.locator('[data-action="write-cards"]').click();
+ await expect(page.locator('[data-action="bulk-detail"]').first()).toBeVisible();
+});

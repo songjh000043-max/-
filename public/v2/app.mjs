@@ -24,6 +24,17 @@ async function mutate(fn,{render=true}={}){
  const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=structuredClone(expected);const result=await fn(next);M.validate(next);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();return result});writeQueue=job;return job
 }
 let stopCapture=null,cancelDrag=null,cancelShelf=null;
+let lastInteraction=performance.now(),pendingActions=0;const activePointers=new Set();
+const touchUI=()=>{lastInteraction=performance.now()};
+window.addEventListener('pointerdown',e=>{activePointers.add(e.pointerId);touchUI()},{capture:true,passive:true});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>{activePointers.delete(e.pointerId);touchUI()},{capture:true,passive:true});
+for(const type of ['keydown','input','click','focus'])window.addEventListener(type,touchUI,true);
+function resetTransientUI(){
+ touchUI();activePointers.clear();cancelDrag?.();cancelShelf?.();stopCapture?.();
+ setSidebar(false);
+ // Cancel a closing shelf animation so its awaited promise cannot leave the panel inert.
+ for(const el of main.querySelectorAll('.shelf-panel,.shelf-divider,.work-split'))for(const anim of el.getAnimations?.()||[])anim.cancel();
+}
 const workRoutes=['deck','editor','bulk','pdf'];
 const active=()=>ctx.work&&workRoutes.includes(ctx.route)?ctx.work:ctx;
 function route(r){if(ctx.route==='study'&&r!=='study'){cancelAuto();if(ctx.session){ctx.session.clock=0}}cancelDrag?.();cancelShelf?.();stopCapture?.();setCreateMenu(false);if(ctx.work&&!workRoutes.includes(r)){ctx.work.persistDrafts().catch(fail);ctx.work=null}ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();ctx.draftSelected.clear();ctx.draftSelectMode=false;setSidebar(false);if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,0)}
@@ -67,7 +78,7 @@ function openDeck(id){if(ctx.work?.deckId===id){route('deck');return}const d=ite
 dialog.addEventListener('click',e=>{const button=e.target.closest('button[type="button"][value]');if(!button||!dialog.open)return;if(button.value==='cancel'||button.value==='discard'&&button.id==='modalDiscard'&&!button.hidden){e.preventDefault();dialog.close(button.value)}});
 function ask(title,body,{ok='확인',danger=false,onOpen=null,readValues=null,chooser=false,discard=null}={}){
  if(dialog.open)return Promise.resolve(null);cancelDrag?.();$('#modalOK').disabled=false;dialog.classList.toggle('chooser',chooser);$('#modalFooter').hidden=chooser;$('#modalDiscard').hidden=!discard;$('#modalDiscard').textContent=discard||'';$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalOK').textContent=ok;$('#modalOK').classList.toggle('danger',danger);dialog.returnValue='cancel';
- return new Promise(resolve=>{dialog.addEventListener('close',()=>{let value=null;if(dialog.returnValue==='ok')value=readValues?readValues():true;else if(discard&&dialog.returnValue==='discard')value='discard';resolve(value)},{once:true});dialog.showModal();$('#modalTitle').focus({preventScroll:true});onOpen?.()})
+ return new Promise((resolve,reject)=>{const closed=()=>{try{let value=null;if(dialog.returnValue==='ok')value=readValues?readValues():true;else if(discard&&dialog.returnValue==='discard')value='discard';resolve(value)}catch(err){reject(err)}};dialog.addEventListener('close',closed,{once:true});try{dialog.showModal();$('#modalTitle').focus({preventScroll:true});onOpen?.()}catch(err){dialog.removeEventListener('close',closed);if(dialog.open)dialog.close('cancel');reject(err)}})
 }
 async function confirm(title,message,ok='확인'){const destructive=ok.includes('삭제')||ok.includes('초기화');const label=ok.replace(/^예,\s*/,'');return !!await ask(title,'<p>'+esc(message)+'</p>',{ok:label,danger:destructive})}
 async function createOrEdit(kind,id=null){
@@ -155,7 +166,7 @@ async function onAction(d,b,e){
  case'export':exportBackup();break;case'restore-backup':$('#backupFile').click();break;
  }
 }
-main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;Promise.resolve(onAction(b.dataset,b,e)).catch(fail)});
+main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled||ctx.locked)return;pendingActions++;Promise.resolve(onAction(b.dataset,b,e)).catch(fail).finally(()=>{pendingActions--;touchUI()})});
 main.addEventListener('change',async e=>{try{const x=e.target;const w=active();if(ctx.route==='editor'&&await editorChange(w,x,e))return;if(ctx.route==='pdf'&&await pdfChange(w,x,e))return;if(ctx.route==='deck'&&ctx.work&&(shelfChange(w,x)||await workChange(w,x)))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
  if(x.dataset.draftCheck!==undefined){x.checked?ctx.draftSelected.add(x.dataset.draftCheck):ctx.draftSelected.delete(x.dataset.draftCheck);draw();return}
  if(x.dataset.trashCheck!==undefined){x.checked?ctx.trashSelected.add(x.dataset.trashCheck):ctx.trashSelected.delete(x.dataset.trashCheck);draw();return}
@@ -189,8 +200,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyThem
 window.addEventListener('keydown',e=>{if(e.defaultPrevented)return;if(ctx.route==='study'){studyKey(ctx,e).catch(fail);return}if(ctx.route==='editor'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();editorAction(active(),{action:'save-card'},null,e).catch(fail)}});
 cancelShelf=bindShelf(main,()=>ctx.route==='deck'&&!ctx.locked?ctx.work:null);
 cancelDrag=bindDrag(new Proxy(ctx,{get(t,k){return active()[k]},set(t,k,v){active()[k]=v;return true}}),main,$('#nav'));
-ctx.canApplyRemote=()=>!ctx.work&&!dialog.open&&!ctx.dragActive&&!['editor','bulk','pdf','study'].includes(ctx.route)&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]');
-(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=M.normalizeLibrary(await M.migrateLegacy(local));else{const old=await read('state');if(old?.cards)ctx.state=M.normalizeLibrary(await M.migrateLegacy(old));await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];draw();await initAccount(ctx,{lock(value){ctx.locked=value;main.inert=value;$('#sidebar').inert=value;$('#new').disabled=value;$('#globalSearch').disabled=value;$('#theme').disabled=value;},async flush(){await writeQueue.catch(()=>{});if(ctx.work)await ctx.work.persistDrafts();await persistDrafts()},async setAccount(key,s){cancelAuto();ctx.work=null;accountKey=key;ctx.state=M.normalizeLibrary(await M.migrateLegacy(s));ctx.drafts=await read(key+':drafts')||[];ctx.editing=null;ctx.bulk=null;ctx.pdf=null;ctx.session=null;ctx.folderId=null;ctx.deckId=null;route('home')},replaceRemote(s){ctx.work=null;ctx.state=M.normalizeLibrary(s);ctx.session=null;ctx.editing=null;ctx.bulk=null;ctx.pdf=null;route('home')}});if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(console.warn);navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(console.warn)}}catch(e){fail(e);ctx.locked=true;main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
+ctx.canApplyRemote=()=>!document.hidden&&!ctx.locked&&!pendingActions&&!activePointers.size&&performance.now()-lastInteraction>=1500&&!ctx.work&&!dialog.open&&!ctx.dragActive&&!ctx.selectMode&&!ctx.trashSelected.size&&!ctx.draftSelectMode&&!['editor','bulk','pdf','study'].includes(ctx.route)&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]');
+(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=M.normalizeLibrary(await M.migrateLegacy(local));else{const old=await read('state');if(old?.cards)ctx.state=M.normalizeLibrary(await M.migrateLegacy(old));await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];draw();await initAccount(ctx,{lock(value){ctx.locked=value;main.inert=value;$('#sidebar').inert=value;$('#new').disabled=value;$('#globalSearch').disabled=value;$('#theme').disabled=value;},async flush(){await writeQueue.catch(()=>{});if(ctx.work)await ctx.work.persistDrafts();await persistDrafts()},async setAccount(key,s){cancelAuto();ctx.work=null;accountKey=key;ctx.state=M.normalizeLibrary(await M.migrateLegacy(s));ctx.drafts=await read(key+':drafts')||[];ctx.editing=null;ctx.bulk=null;ctx.pdf=null;ctx.session=null;ctx.folderId=null;ctx.deckId=null;route('home')},replaceRemote(s){ctx.work=null;ctx.state=M.normalizeLibrary(s);ctx.session=null;ctx.editing=null;ctx.bulk=null;ctx.pdf=null;if(['home','search','favorites','trash','settings','drafts'].includes(ctx.route)){draw()}else route('home')}});if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(console.warn);navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(console.warn)}}catch(e){fail(e);ctx.locked=true;main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
 
 function captureShortcut(action,b){
  stopCapture?.();const original=b.innerHTML;b.textContent='키 입력… (Esc 취소)';b.classList.add('capturing');b.focus();
@@ -241,7 +252,10 @@ async function workshopAction(w,d){
  }return true
 }
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx.route==='study')pauseStudy(ctx).catch(fail);if(ctx.work)ctx.work.persistDrafts().catch(fail)}else if(ctx.route==='study'&&ctx.session&&!ctx.session.complete){ctx.session.clock=Date.now()}});
+window.addEventListener('blur',resetTransientUI);
+window.addEventListener('pagehide',resetTransientUI);
+window.addEventListener('pageshow',e=>{touchUI();if(e.persisted)resetTransientUI()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){resetTransientUI();if(ctx.route==='study')pauseStudy(ctx).catch(fail);if(ctx.work)ctx.work.persistDrafts().catch(fail)}else{touchUI();if(ctx.route==='study'&&ctx.session&&!ctx.session.complete)ctx.session.clock=Date.now()}});
 
 function bindMobileStudy(){
  const dock=main.querySelector('.study-dock');if(!dock)return;

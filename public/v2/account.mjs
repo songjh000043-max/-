@@ -15,7 +15,7 @@ export async function initAccount(ctx,hooks){
   config.authDomain=location.hostname;const b='https://www.gstatic.com/firebasejs/11.10.0/';
   const [app,a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);authAPI=a;api=f;const firebase=app.initializeApp(config);auth=a.getAuth(firebase);fs=f.getFirestore(firebase);await a.setPersistence(auth,a.browserLocalPersistence)
  }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;hooks.lock(false);console.warn(e);return}
- let generation=0,active=null,timer=0;
+ let generation=0,active=null,timer=0,focusTimer=0;
  const enqueue=(a,fn)=>{const p=a.queue.catch(()=>{}).then(fn);a.queue=p;return p};
  const isActive=a=>active===a&&generation===a.generation;
  const saveRecord=(a,record)=>ctx.store(a.key,record);
@@ -44,6 +44,8 @@ export async function initAccount(ctx,hooks){
   }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){a.conflict=true;status('다른 기기에서 변경됨 · 이 기기 자료 보존')}else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존')}finally{a.running=false}
  }
  async function switchUser(user){
+  // A repeated notification for the connected account must not relock or reset the UI.
+  if(user&&active?.key==='v2:account:'+user.uid&&isActive(active)&&!ctx.locked)return;
   const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;button.disabled=true;status('계정 연결 중');
   const previous=active;active=null;
   try{
@@ -76,5 +78,7 @@ export async function initAccount(ctx,hooks){
  }
  login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a);if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider());else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider())}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
  button.onclick=async()=>{const a=active;if(!a)return;if(!a.conflict)return run(a);if(!await ctx.confirm('동기화 충돌 해결','이 기기의 변경사항을 별도 로컬 백업으로 보존한 뒤 서버 최신 자료를 불러올까요? 먼저 JSON 내보내기를 권장합니다.','서버 자료 불러오기'))return;try{hooks.lock(true);await hooks.flush();await enqueue(a,async()=>{if(!isActive(a))return;await ctx.store(a.key+':conflict:'+Date.now(),a.record);const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');const next={state:remote.state,base:baseOnly(remote),dirty:false,version:a.record.version+1};await saveRecord(a,next);a.record=next;a.conflict=false;hooks.replaceRemote(remote.state);status('서버 자료 복원 완료 · 로컬 백업 보존')})}catch(e){status('복원 실패 · '+e.message)}finally{hooks.lock(false)}};
- authAPI.onAuthStateChanged(auth,switchUser,e=>status('계정 연결 실패 · '+e.message));authAPI.getRedirectResult(auth).catch(e=>status('로그인 오류 · '+e.message));window.addEventListener('online',()=>run(active));window.addEventListener('focus',()=>run(active));setInterval(()=>run(active),120000)
+ authAPI.onAuthStateChanged(auth,switchUser,e=>status('계정 연결 실패 · '+e.message));authAPI.getRedirectResult(auth).catch(e=>status('로그인 오류 · '+e.message));window.addEventListener('online',()=>run(active));
+ const resumeSync=()=>{clearTimeout(focusTimer);if(!document.hidden)focusTimer=setTimeout(()=>run(active),1800)};
+ window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',resumeSync);window.addEventListener('pageshow',resumeSync);setInterval(()=>run(active),120000)
 }

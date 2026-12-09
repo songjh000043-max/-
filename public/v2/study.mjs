@@ -22,7 +22,7 @@ async function persist(ctx,{rating=null,draw=true}={}){
  },{render:false});
  if(draw&&ctx.session===s&&ctx.route==='study')ctx.draw()
 }
-export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;if(s.busy)return;await persist(ctx,{draw:false});s.clock=0}
+export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 export async function startDeckStudy(ctx,deckId,mode){
  const deck=ctx.state.decks.find(d=>d.id===deckId);if(!deck)return ctx.toast('덱이 없습니다.');const cards=ctx.state.cards.filter(c=>c.deckId===deckId),valid=new Set(cards.map(c=>c.id)),saved=ctx.state.settings.sessions?.[deckId];
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
@@ -36,7 +36,7 @@ export async function startStudy(ctx,cards,mode,deckId=null){
  ctx.session={ids,i:0,results:{},visited:new Set(),attempts:{},mode,deckId,returnRoute:ctx.route==='favorites'?'favorites':'home',elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false};
  prepare(ctx);await persist(ctx,{draw:false});ctx.go('study')
 }
-function scheduleAuto(ctx,r){cancelAuto();const s=ctx.session,p=effectivePrefs(ctx);if(r!=='known'||!p.autoCorrect)return;const attempt=s.attemptId;autoTimer=setTimeout(()=>{if(ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy)studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},700)}
+function scheduleAuto(ctx,r){cancelAuto();const s=ctx.session,p=effectivePrefs(ctx);if(r!=='known'||!p.autoCorrect)return;const attempt=s.attemptId;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy)studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},700)}
 function timeLabel(ms){const seconds=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(seconds/60)+'분 '+seconds%60+'초'}
 const rich=(html,plain)=>{if(!html)return esc(plain);const t=document.createElement('template');t.innerHTML=html;const allowed=new Set(['B','STRONG','I','EM','U','S','STRIKE','SPAN','FONT','DIV','P','BR','UL','OL','LI','SUB','SUP','MARK']);for(const n of [...t.content.querySelectorAll('*')]){if(!allowed.has(n.tagName)){n.replaceWith(document.createTextNode(n.textContent||''));continue}const saved={color:n.style.color,backgroundColor:n.style.backgroundColor,fontWeight:n.style.fontWeight,fontStyle:n.style.fontStyle,textDecoration:n.style.textDecoration,fontSize:n.style.fontSize},fontColor=n.getAttribute('color');for(const a of [...n.attributes])n.removeAttribute(a.name);for(const [k,v] of Object.entries(saved))if(v)n.style[k]=v;if(fontColor)n.style.color=fontColor}return t.innerHTML};
 export {rich};
