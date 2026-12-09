@@ -472,3 +472,7 @@ dialog::backdrop{background:#15273c70}
 }
 @media(max-width:360px){header .brand{font-size:12px}}
 @media(prefers-reduced-motion:reduce){button:not(:disabled):active{transform:none}}
+
+/* A closed modal must leave the top layer immediately; an exit animation must not swallow the next click. */
+@supports (transition-behavior:allow-discrete){dialog,dialog::backdrop{transition:none}dialog[open]{animation:dc-dialog-in 180ms var(--ease) both}dialog[open]::backdrop{animation:dc-backdrop-in 160ms ease both}}
+@media(prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop{animation:none!important}}

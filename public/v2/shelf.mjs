@@ -127,7 +127,7 @@ export async function shelfAction(w,d){
  case'work-top':case'work-bottom':{await w.mutate(state=>reorderGroup(state,[...w.selected].map(x=>x.slice(5)),d.action==='work-top'?0:state.cards.length));return true}
  default:return false
  }
- await w.persistDrafts();redraw(w);return true
+ redraw(w);await w.persistDrafts();return true
 }
 export function shelfInput(w,x){if(x.id!=='shelfSearch')return false;initShelf(w).query=x.value;refreshSource(w);w.persistDrafts().catch(w.fail);return true}
 export function shelfChange(w,x){
