@@ -267,3 +267,5 @@ body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel,dialog{t
 
 /* Show saved deck descriptions below the title in both home layouts. */
 .deck-intro{display:grid;gap:5px;min-width:0}.deck-intro .tilehead{min-width:0}.deck-description{font-size:12px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 2px 1px}.library-list .deck-intro{align-self:center}
+
+.mcq-count{margin:0 0 2px;color:var(--muted);font-variant-numeric:tabular-nums}.choice{overflow-wrap:anywhere;min-width:0}.choice b{flex:none;min-width:1.8em}

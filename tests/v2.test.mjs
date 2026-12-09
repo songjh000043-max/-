@@ -115,3 +115,12 @@ test('unrated and viewed-only cards share the unlearned filter without losing sa
  const fresh=M.search(s,'',{kind:'card',rating:'fresh'}).map(x=>x.item.id);
  assert.ok(fresh.includes('c1'));assert.ok(fresh.includes('c2'));assert.ok(!fresh.includes('c3'));assert.equal(s.ratings.c1,'seen')
 });
+
+test('MCQ supports arbitrary option counts and exact unordered answer sets, preserves legacy and validates inputs',async()=>{
+ const c={type:'mcq',front:'Question',options:Array.from({length:12},(_,i)=>'choice '+(i+1)),correctIndices:[1,11],correctIndex:1};
+ assert.equal(M.grade(c,[11,1]),true);assert.equal(M.grade(c,[1]),false);assert.equal(M.grade(c,[1,1]),false);assert.equal(M.grade(c,[1,10]),false);assert.equal(M.grade(c,[1,11,0]),false);assert.equal(M.grade({...c,correctIndices:undefined,correctIndex:5},5),true);assert.equal(M.answerNumbers(c),'2, 12');assert.equal(M.validAnswers({...c,correctNumbers:'2, 12'}),true);assert.equal(M.validAnswers({...c,correctNumbers:'2, 2'}),false);assert.equal(M.validAnswers({...c,correctNumbers:'2, 13'}),false);assert.equal(M.validAnswers({...c,correctNumbers:'2,x'}),false);assert.equal(M.choiceOrder(c).length,12);
+ const s=await M.migrateLegacy(old);s.cards[2]={...s.cards[2],...c};const packet=await encode(s),decoded=await decode(packet.manifest,k=>packet.parts[k]);assert.deepEqual(decoded.cards[2].correctIndices,[1,11]);assert.equal(M.grade(decoded.cards[2],[11,1]),true)
+});
+test('explicit comma-separated PDF answers with six or more options',()=>{
+ const {result,excluded}=parseQuestionPages([{page:1,text:'Q1. Choose two\n① A\n② B\n③ C\n④ D\n⑤ E\n⑥ F\n⑦ G\n정답: ②, ⑥'}]);assert.equal(excluded.length,0);assert.equal(result[0].options.length,7);assert.deepEqual(result[0].correctIndices,[1,5]);assert.equal(M.grade(result[0],[5,1]),true)
+});

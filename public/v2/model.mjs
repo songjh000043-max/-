@@ -95,9 +95,17 @@ export function duplicate(s,kind,itemId){
  return kind==='folder'?copyFolder(item,item.parentId,true):kind==='deck'?copyDeck(item,item.folderId,true):copyCard(item,item.deckId)
 }
 export function resetDeck(s,deckId){if(s.settings.sessions)delete s.settings.sessions[deckId];const ids=new Set(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id)),backup={ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>ids.has(k))),events:s.events.filter(e=>ids.has(e.id))};for(const k of ids)delete s.ratings[k];s.events=s.events.filter(e=>!ids.has(e.id));return backup}
-export function grade(c,answer){if(c.type==='mcq')return Number.isInteger(answer)&&answer===c.correctIndex;if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>normalizeText(a)&&normalizeText(a)===normalizeText(answer));return null}
+// Stored indices are zero-based; old cards still carry a single correctIndex.
+export function answerIndices(c){
+ if(typeof c.correctNumbers==='string'){const input=c.correctNumbers.trim();if(!/^\d+(?:[\s,，]+\d+)*$/.test(input))return [];return input.split(/[\s,，]+/).map(x=>Number(x)-1)}
+ return Array.isArray(c.correctIndices)?[...c.correctIndices]:[c.correctIndex??0]
+}
+export function validAnswers(c){const a=answerIndices(c);return a.length>0&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&i>=0&&i<arr(c.options).length)}
+export function answerNumbers(c){return typeof c.correctNumbers==='string'?c.correctNumbers:answerIndices(c).map(i=>i+1).join(', ')}
+export function answerText(c){return answerIndices(c).map(i=>c.options?.[i]??'').join(' / ')}
+export function grade(c,answer){if(c.type==='mcq'){const expected=answerIndices(c),selected=Array.isArray(answer)?answer:[answer];return validAnswers(c)&&selected.length===expected.length&&new Set(selected).size===selected.length&&selected.every(i=>Number.isInteger(i)&&expected.includes(i))}if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>normalizeText(a)&&normalizeText(a)===normalizeText(answer));return null}
 export function choiceOrder(c,shuffle=true,random=Math.random){const a=arr(c.options).map((label,i)=>({label,index:i}));if(shuffle&&c.shuffleChoices!==false)for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-export function signature(c){return JSON.stringify([c.type,normalizeText(c.front),normalizeText(c.back),c.type==='mcq'?arr(c.options).map(normalizeText).sort():[],c.type==='mcq'?normalizeText(c.options?.[c.correctIndex]):'',arr(c.frontMedia),arr(c.backMedia),c.masks||[],c.targetMask??null])}
+export function signature(c){return JSON.stringify([c.type,normalizeText(c.front),normalizeText(c.back),c.type==='mcq'?arr(c.options).map(normalizeText).sort():[],c.type==='mcq'?answerIndices(c).map(i=>normalizeText(c.options?.[i])).sort():'',arr(c.frontMedia),arr(c.backMedia),c.masks||[],c.targetMask??null])}
 export function duplicateCandidates(s,c){const key=signature(c);return s.cards.filter(x=>x.id!==c.id&&signature(x)===key)}
 export function ratingStatus(value){return value==='known'||value==='missed'?value:'fresh'}
 export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[];const match=(v)=>normalizeText(v).includes(term);for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]])for(const x of a){const deck=k==='card'?s.decks.find(d=>d.id===x.deckId):null;if(kind!=='all'&&kind!==k||star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||x.type!==type)||rating&&(k!=='card'||(rating==='fresh'?ratingStatus(s.ratings[x.id]):s.ratings[x.id])!==rating))continue;if(match(k==='card'?[x.front,x.back,x.explanation,x.note,...arr(x.options),JSON.stringify(x.source||'')].join(' '):x.name))out.push({kind:k,item:x})}return out}
