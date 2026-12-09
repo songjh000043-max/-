@@ -1,0 +1,36 @@
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as M from '../public/v2/model.mjs';
+import {encode,decode,planWrites} from '../public/v2/storage.mjs';
+import {makeRemote} from '../public/v2/remote.mjs';
+const pic='data:image/png;base64,'+'a'.repeat(310000);
+const old={decks:['A','B','Empty'],folders:[{id:'f',name:'Anatomy',createdAt:1}],deckMeta:[{name:'A',folderId:'f',createdAt:2}],cards:[{id:'c1',category:'A',front:'한글🦴',back:'answer',frontImage:pic},{id:'c2',category:'A',front:'두번째',back:'answer',frontImage:pic},{id:'c3',category:'B',type:'mcq',front:'Question',back:'explanation',options:['wrong','right'],correctIndex:1}],ratings:{c1:'known',c3:'missed'},events:[{id:'c1',rating:'known',time:10},{id:'c3',rating:'missed',time:20}],library:{layout:'list',sort:'name'}};
+test('legacy migration preserves all card identities, order, empty decks, folder, ratings, events, image bytes and source',async()=>{
+ const snapshot=structuredClone(old),s=await M.migrateLegacy(old);
+ assert.deepEqual(old,snapshot);assert.equal(s.decks.length,3);assert.deepEqual(s.cards.map(x=>x.id),['c1','c2','c3']);assert.deepEqual(s.ratings,old.ratings);assert.deepEqual(s.events,old.events);assert.equal(s.decks[0].folderId,'f');assert.equal(s.settings.layout,'list');assert.equal(Object.keys(s.media).length,1);assert.equal(s.media[s.cards[0].frontMedia[0]].data,pic);assert.deepEqual(await M.migrateLegacy(s),s);
+});
+test('nested folders, cycle rejection, same names in different folders, move and manual order',async()=>{
+ const s=await M.migrateLegacy(old),child=M.createFolder(s,'nested','f'),other=M.createFolder(s,'other'),deck=M.createDeck(s,'A',child.id);
+ assert.equal(deck.name,'A');assert.throws(()=>M.move(s,'folder','f',child.id));M.move(s,'deck',deck.id,other.id);assert.equal(deck.folderId,other.id);M.reorder(s,'card',['c2','c1'],s.decks[0].id);assert.deepEqual(s.cards.map(x=>x.id),['c2','c1','c3']);M.validate(s)
+});
+test('recursive delete, restore, duplicate independently, purge preserves shared assets',async()=>{
+ const s=await M.migrateLegacy(old);const folder=M.createFolder(s,'child','f'),d=M.createDeck(s,'A',folder.id);s.cards.push({id:'new',deckId:d.id,type:'basic',front:'x',back:'y',frontMedia:s.cards[0].frontMedia,backMedia:[]});const copy=M.duplicate(s,'folder','f');assert.equal(s.folders.filter(x=>x.parentId===copy.id).length,1);assert.equal(s.cards.length,7);assert.equal(Object.keys(s.media).length,1);
+ const e=M.trashItems(s,[{kind:'folder',id:'f'},{kind:'card',id:'c1'}]);assert.equal(e.cards.length,3);assert.equal(s.ratings.c1,undefined);assert.equal(s.ratings.c3,'missed');M.restore(s,e.id);assert.equal(s.ratings.c1,'known');assert.ok(s.cards.some(x=>x.id==='c1'));assert.ok(s.events.some(x=>x.id==='c1'));const e2=M.trashItems(s,[{kind:'folder',id:'f'}]);M.purge(s,[e2.id]);assert.equal(Object.keys(s.media).length,1);M.validate(s)
+});
+test('card restore without parent deck and independent reset',async()=>{
+ const s=await M.migrateLegacy(old),d=s.decks[0].id;let e=M.trashItems(s,[{kind:'card',id:'c1'}]);const deleted=M.trashItems(s,[{kind:'deck',id:d}]);M.restore(s,e.id);assert.equal(s.decks.find(x=>x.id===s.cards.find(x=>x.id==='c1').deckId).name,'복구된 카드');assert.equal(s.ratings.c1,'known');M.purge(s,[deleted.id]);M.resetDeck(s,s.cards.find(x=>x.id==='c1').deckId);assert.equal(s.ratings.c1,undefined);assert.equal(s.ratings.c3,'missed')
+});
+test('grading and shuffling preserve original correct index',async()=>{
+ const s=await M.migrateLegacy(old),c=s.cards[2];assert.equal(M.grade(c,1),true);assert.equal(M.grade(c,0),false);assert.equal(M.choiceOrder(c,true,()=>0)[0].index,1);assert.equal(M.grade({type:'text',back:'Axillary nerve\n겨드랑신경'},' AXILLARY   nerve '),true)
+});
+test('search, duplicate normalization, automatic cloze emphasis and numbers',async()=>{
+ const s=await M.migrateLegacy(old);assert.equal(M.search(s,'question')[0].item.id,'c3');assert.equal(M.search(s,'한글',{kind:'card'})[0].item.id,'c1');const c={...s.cards[2],id:'copy',options:['right','wrong'],correctIndex:0};assert.equal(M.duplicateCandidates(s,c)[0].id,'c3');const t='Axillary nerve는 15~90° 구간';const spans=M.clozeCandidates(t,{keywords:['nerve'],emphasis:[{start:0,end:14}]});assert.ok(M.makeCloze(t,spans).includes('{{Axillary nerve}}'));assert.ok(M.makeCloze(t,spans).includes('{{15~90°}}'))
+});
+test('segmented storage round trips data, rejects corrupt chunks and avoids unchanged writes',async()=>{
+ const s=await M.migrateLegacy(old);s.cards[0].front+='🦴한글'.repeat(90000);const e=await encode(s);assert.ok(e.manifest.totalBytes>850000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);const keys=Object.keys(e.parts);await assert.rejects(()=>decode(e.manifest,k=>k===keys[0]?null:e.parts[k]));assert.equal(planWrites(e.manifest,e).changed.length,0);s.settings.theme='dark';const e2=await encode(s);assert.equal(planWrites(e.manifest,e2).changed.length,1)
+});
+function fake(){let docs=new Map();const snap=k=>({exists:()=>docs.has(k),data:()=>structuredClone(docs.get(k))});return{docs,api:{doc:(_, ...a)=>a.join('/'),getDocFromServer:async k=>snap(k),runTransaction:async(_,f)=>{const writes=[];const v=await f({get:async k=>snap(k),set:(k,d)=>writes.push(()=>docs.set(k,structuredClone(d))),delete:k=>writes.push(()=>docs.delete(k))});writes.forEach(x=>x());return v}}}}
+test('migration transaction leaves legacy intact; stale revisions rejected; new read verified',async()=>{
+ const {docs,api}=fake();const oldKey='users/u/private/study';docs.set(oldKey,{payload:JSON.stringify(old),revision:5});const remote=makeRemote(api,null,'u'),base=await remote.read();assert.equal(base.kind,'legacy');const next=await remote.write(base.state,base);assert.equal(next.revision,1);assert.equal(docs.get(oldKey).revision,5);assert.equal(docs.get(oldKey).payload,JSON.stringify(old));assert.deepEqual((await remote.read()).state,base.state);await assert.rejects(()=>remote.write(base.state,base),/SYNC_CONFLICT/);let s=structuredClone(next.state);s.settings.theme='dark';const revision=await remote.write(s,next);assert.equal(revision.revision,2);await assert.rejects(()=>remote.write(s,next),/SYNC_CONFLICT/);assert.equal((await remote.read()).state.settings.theme,'dark')
+});

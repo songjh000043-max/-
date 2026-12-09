@@ -4,7 +4,7 @@ export const PART_LIMIT=300000,MAX_BYTES=64*1024*1024,MAX_PARTS=512,MAX_WRITE_BY
 const bytes=x=>new TextEncoder().encode(x).length;
 const sections=['folders','decks','cards','ratings','events','trash','settings'];
 function splitUtf8(s,limit=PART_LIMIT){
- const result=[];let start=0,n=0,i=0;for(const ch of s){const len=bytes(ch);if(n+len>limit){result.push(s.slice(start,i));start=i;n=0}n+=len;i+=ch.length}result.push(s.slice(start));return result
+ const result=[];let start=0,n=0,i=0;for(const ch of s){const cp=ch.codePointAt(0),len=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;if(n+len>limit){result.push(s.slice(start,i));start=i;n=0}n+=len;i+=ch.length}result.push(s.slice(start));return result
 }
 export async function encode(s){
  validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0};
