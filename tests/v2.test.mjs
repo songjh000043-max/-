@@ -34,3 +34,11 @@ function fake(){let docs=new Map();const snap=k=>({exists:()=>docs.has(k),data:(
 test('migration transaction leaves legacy intact; stale revisions rejected; new read verified',async()=>{
  const {docs,api}=fake();const oldKey='users/u/private/study';docs.set(oldKey,{payload:JSON.stringify(old),revision:5});const remote=makeRemote(api,null,'u'),base=await remote.read();assert.equal(base.kind,'legacy');const next=await remote.write(base.state,base);assert.equal(next.revision,1);assert.equal(docs.get(oldKey).revision,5);assert.equal(docs.get(oldKey).payload,JSON.stringify(old));assert.deepEqual((await remote.read()).state,base.state);await assert.rejects(()=>remote.write(base.state,base),/SYNC_CONFLICT/);let s=structuredClone(next.state);s.settings.theme='dark';const revision=await remote.write(s,next);assert.equal(revision.revision,2);await assert.rejects(()=>remote.write(s,next),/SYNC_CONFLICT/);assert.equal((await remote.read()).state.settings.theme,'dark')
 });
+
+import {parseQuestionPages,pagePairs} from '../public/v2/pdf.mjs';
+test('PDF explicit answer parsing, skips missing answers and scan-only pages',()=>{
+ const {result,excluded}=parseQuestionPages([{page:1,text:'32. Deltoid?\n① Median\n② Axillary\n③ Radial\n정답: ②\n해설: explicit'},{page:2,text:'33. Another?\n① A\n② B'},{page:3,text:''}]);assert.equal(result.length,1);assert.equal(result[0].correctIndex,1);assert.equal(result[0].options[1],'Axillary');assert.equal(excluded.length,2);assert.deepEqual(pagePairs(1,4,'alternating'),[[1,2],[3,4]]);assert.deepEqual(pagePairs(1,4,'half'),[[1,3],[2,4]]);assert.deepEqual(pagePairs(1,4,'manual','1:4,2:3'),[[1,4],[2,3]])
+});
+test('sentence-based cloze keeps multiple blanks per sentence and original image reference survives purge',async()=>{
+ assert.deepEqual(M.sentenceClozes('{{A}} and {{B}}. {{C}}.'),['{{A}} and {{B}}.','{{C}}.']);const s=await M.migrateLegacy(old);const other=await M.attachMedia(s,'data:image/png;base64,cHJldmlldw==');s.cards[0].originalMedia=[other];const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.purge(s,[e.id]);assert.ok(s.media[other]);M.validate(s)
+});

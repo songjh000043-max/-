@@ -1,0 +1,28 @@
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
+import * as api from 'firebase/firestore';
+import {makeRemote} from '../public/v2/remote.mjs';
+const old={cards:[{id:'c1',category:'Anatomy',front:'질문',back:'정답'}],ratings:{c1:'known'},events:[{id:'c1',rating:'known',time:1}],decks:['Anatomy']};
+test('Firestore emulator: owner-only access, atomic migration and legacy freeze',async()=>{
+ const env=await initializeTestEnvironment({projectId:'demo-daily-cards-v2',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ try{
+  const a=env.authenticatedContext('alice').firestore(),b=env.authenticatedContext('bob').firestore(),anon=env.unauthenticatedContext().firestore();
+  const legacy=api.doc(a,'users','alice','private','study');
+  await assertSucceeds(api.setDoc(legacy,{payload:JSON.stringify(old),revision:1}));
+  await assertFails(api.getDocFromServer(api.doc(b,'users','alice','private','study')));
+  await assertFails(api.getDocFromServer(api.doc(anon,'users','alice','private','study')));
+  const remote=makeRemote(api,a,'alice'),base=await remote.read();assert.equal(base.kind,'legacy');assert.equal(base.state.ratings.c1,'known');
+  const first=await remote.write(base.state,base);assert.equal(first.revision,1);assert.deepEqual((await remote.read()).state,base.state);
+  await assertFails(api.setDoc(legacy,{payload:'{}',revision:2}));
+  assert.equal((await api.getDocFromServer(legacy)).data().payload,JSON.stringify(old));
+  await assertFails(api.getDocFromServer(api.doc(b,'users','alice','v2','manifest')));
+  await assertFails(api.getDocFromServer(api.doc(anon,'users','alice','v2','manifest','chunks','cards_0')));
+  await assertFails(api.setDoc(api.doc(b,'users','alice','v2','manifest','chunks','cards_0'),{payload:'x',hash:'a'.repeat(64),size:1}));
+  await assertFails(api.setDoc(api.doc(a,'users','alice','v2','manifest','chunks','bad'),{payload:'x',hash:'a'.repeat(64),size:1}));
+  await assert.rejects(()=>remote.write(first.state,base),/SYNC_CONFLICT/);
+  const next=structuredClone(first.state);next.settings.theme='dark';await remote.write(next,first);assert.equal((await remote.read()).state.settings.theme,'dark');
+ }finally{await env.cleanup()}
+});
