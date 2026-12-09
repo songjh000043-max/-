@@ -73,3 +73,8 @@ test('staged move preserves card identity and latest rating; copy remains indepe
 test('move conflicts do not mutate original, group reorder and undo preserve relative order',async()=>{
  const s=await M.migrateLegacy(old),d=makeWorkshop(s,null);d.name='New';const w=d.workspace;const ids=stageTransfer(w,s,['c1','c2','c3'],'move');const before=historySnapshot(w);reorderGroup(w,[ids[0],ids[2]],3);assert.deepEqual(w.cards.map(c=>c.id),[ids[1],ids[0],ids[2]]);const h={undo:[],redo:[]};pushHistory(h,before,historySnapshot(w));restoreHistory(w,h.undo.pop());assert.deepEqual(w.cards.map(c=>c.id),ids);s.cards[0].front='changed';const live=structuredClone(s);assert.throws(()=>commitWorkshop(s,d,()=>{}),/원본 카드가 변경/);assert.deepEqual(s,live)
 });
+
+test('moving a card leaves other cards in the source resume session',async()=>{
+ const s=await M.migrateLegacy(old),source=s.cards.find(c=>c.id==='c1').deckId,d=makeWorkshop(s,null);d.name='Moved';s.settings.sessions={[source]:{ids:['c1','c2'],i:1,results:{c1:'known'},visited:['c1','c2'],attempts:{c2:{submitted:true}},complete:false}};
+ stageTransfer(d.workspace,s,['c1'],'move');commitWorkshop(s,d,()=>{});const resume=s.settings.sessions[source];assert.deepEqual(resume.ids,['c2']);assert.equal(resume.i,0);assert.equal(resume.complete,false);assert.deepEqual(resume.attempts,{c2:{submitted:true}})
+});
