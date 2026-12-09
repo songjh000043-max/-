@@ -20,3 +20,30 @@ function makePDF(){
 test('real PDF.js imports lossless page pair to image cards',async({page})=>{
  await open(page);await make(page,'deck','PDF');await page.locator('[data-action="pdf-import"]').click();await page.locator('#pdfFile').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:makePDF()});await expect(page.locator('#pdfEnd')).toHaveValue('2',{timeout:30000});await page.locator('[data-action="pdf-process"]').click();await expect(page.getByRole('heading',{name:'가져오기 결과 검토'})).toBeVisible({timeout:30000});await expect(page.locator('.importpreview img')).toHaveCount(2);await page.locator('[data-action="pdf-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1,{timeout:15000})
 });
+
+test('progress separates viewed-only, correct, incorrect and untouched; custom shortcut persists',async({page})=>{
+ await open(page);await make(page,'deck','Keyboard');
+ for(const [q,a] of [['First','One'],['Second','Two'],['Third','Three'],['Fourth','Four']]){
+  await startEditor(page);await page.locator('#frontEditor').fill(q);await page.locator('#backEditor').fill(a);await save(page)
+ }
+ await expect(page.locator('.cardrow')).toHaveCount(4);
+ await page.locator('[data-nav="settings"]').click();
+ await page.locator('[data-action="bind-shortcut"][data-key-action="reveal"]').click();
+ await page.keyboard.press('KeyR');
+ await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('R');
+ await page.reload();await expect(page.locator('#main h1')).toHaveText('나의 학습 덱');
+ await page.locator('[data-action="study"][data-mode="all"]').click();
+ await expect(page.locator('.prompt')).toContainText('First');
+ await page.keyboard.press('KeyR');await expect(page.locator('.prompt')).toContainText('One');
+ await page.keyboard.press('Digit1');await expect(page.locator('[data-rating="known"]')).toHaveClass(/primary/);
+ await page.keyboard.press('ArrowRight');await expect(page.locator('.prompt')).toContainText('Second');
+ await page.keyboard.press('KeyR');await expect(page.locator('.prompt')).toContainText('Two');
+ await page.keyboard.press('Digit2');await expect(page.locator('[data-rating="missed"]')).toHaveClass(/primary/);
+ await page.keyboard.press('ArrowRight');await expect(page.locator('.prompt')).toContainText('Third');
+ await page.locator('[data-action="study-exit"]').click();
+ await expect(page.locator('.decktile .progress-track')).toHaveAttribute('aria-label','암기 완료 1장, 오답 1장, 확인만 함 1장, 미학습 1장');
+ await page.locator('[data-nav="settings"]').click();
+ await page.locator('[data-action="bind-shortcut"][data-key-action="next"]').click();
+ await page.keyboard.press('KeyR');await expect(page.locator('#toast')).toContainText('이미 지정된 키');
+ await page.locator('[data-action="reset-shortcuts"]').click();await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('Space')
+});

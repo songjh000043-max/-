@@ -1,17 +1,34 @@
 name: Deploy to Firebase Hosting on merge
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: daily-cards-production
+  cancel-in-progress: false
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate JavaScript syntax
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Verify source and data model
         run: |
           for f in public/*.js; do node --check "$f" || exit 1; done
+          find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;
+          npm test
+      - name: Authenticate to deploy Firestore rules
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
+      - name: Deploy compatible Firestore rules and indexes before hosting
+        run: npx --yes firebase-tools@15.38.1 deploy --only firestore:rules,firestore:indexes --project daily-cards-8fe0b --non-interactive
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

@@ -42,3 +42,11 @@ test('PDF explicit answer parsing, skips missing answers and scan-only pages',()
 test('sentence-based cloze keeps multiple blanks per sentence and original image reference survives purge',async()=>{
  assert.deepEqual(M.sentenceClozes('{{A}} and {{B}}. {{C}}.'),['{{A}} and {{B}}.','{{C}}.']);const s=await M.migrateLegacy(old);const other=await M.attachMedia(s,'data:image/png;base64,cHJldmlldw==');s.cards[0].originalMedia=[other];const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.purge(s,[e.id]);assert.ok(s.media[other]);M.validate(s)
 });
+
+import {SHORTCUTS,bindings,assignShortcut} from '../public/v2/shortcuts.mjs';
+test('shortcut defaults and overrides, duplicate prevention, backward-compatible settings',()=>{
+ const s={};assert.equal(bindings(s).reveal,'Space');assignShortcut(s,'reveal','KeyR');assert.equal(bindings(s).reveal,'KeyR');assert.equal(bindings(s).next,'ArrowRight');assert.throws(()=>assignShortcut(s,'next','KeyR'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,6)
+});
+test('seen-only rating survives export, restore and deck reset',async()=>{
+ const s=await M.migrateLegacy(old);s.ratings.c2='seen';const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.restore(s,e.id);assert.equal(s.ratings.c2,'seen');const packet=await encode(s);assert.equal((await decode(packet.manifest,k=>packet.parts[k])).ratings.c2,'seen');M.resetDeck(s,s.cards.find(c=>c.id==='c2').deckId);assert.equal(s.ratings.c2,undefined)
+});
