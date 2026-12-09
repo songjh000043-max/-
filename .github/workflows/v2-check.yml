@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  statuses: write
+concurrency:
+  group: daily-cards-v2-preview
+  cancel-in-progress: true
 jobs:
   model:
     runs-on: ubuntu-latest
@@ -39,3 +43,36 @@ jobs:
         with:
           name: v2-browser-failure
           path: test-results/
+
+  preview:
+    needs: [model, browser]
+    if: github.ref == 'refs/heads/daily-cards-v2'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        id: preview
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
+          projectId: daily-cards-8fe0b
+          channelId: v2-preview
+          expires: 7d
+      - uses: actions/github-script@v7
+        env:
+          PREVIEW_URLS: ${{ steps.preview.outputs.urls }}
+        with:
+          script: |
+            const urls = JSON.parse(process.env.PREVIEW_URLS || '[]');
+            if (!urls.length) throw Error('Missing preview URL');
+            const url = new URL('/v2/', urls[0]).href;
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner, repo: context.repo.repo,
+              sha: context.sha, state: 'success', context: 'Daily Cards v2 preview',
+              description: 'Validated preview (isolated local data, no production sign-in)',
+              target_url: url
+            });
