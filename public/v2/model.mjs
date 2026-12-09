@@ -13,7 +13,7 @@ const unique=(a,label)=>{const s=new Set();for(const x of a){if(typeof x.id!=='s
 export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true,keywords:['nerve','artery','vein','muscle','syndrome','carcinoma','deficiency','inhibitor']}}}
 export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
 export async function attachMedia(s,data){if(typeof data!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data))throw Error('지원하지 않는 이미지 형식');const key=await hash(data);s.media[key]??={data};return key}
-function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia)].filter(x=>typeof x==='string')}
+function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia)].filter(x=>typeof x==='string')}
 export async function migrateLegacy(old){
  if(old?.schema===2){const s=clone(old);validate(s);return s}
  if(!old||!Array.isArray(old.cards))throw Error('지원하지 않는 이전 데이터 형식');
@@ -45,7 +45,7 @@ export function validate(s){
  const fids=unique(s.folders,'폴더'),dids=unique(s.decks,'덱'),cids=unique(s.cards,'카드');
  for(const f of s.folders){if(typeof f.name!=='string'||!f.name.trim()||f.parentId!==null&&!fids.has(f.parentId))throw Error('폴더 위치 오류');let p=f.parentId,seen=new Set([f.id]);while(p!==null){if(seen.has(p))throw Error('폴더 순환 오류');seen.add(p);p=s.folders.find(x=>x.id===p).parentId}}
  for(const d of s.decks)if(typeof d.name!=='string'||!d.name.trim()||d.folderId!==null&&!fids.has(d.folderId))throw Error('덱 위치 오류');
- for(const c of s.cards){if(!dids.has(c.deckId)||!TYPES.includes(c.type))throw Error('카드 소속/유형 오류');for(const ref of cardRefs(c))if(!/^https?:\/\//i.test(ref)&&!Object.hasOwn(s.media,ref))throw Error('이미지 누락: '+ref)}
+ for(const c of s.cards){if(!dids.has(c.deckId)||!TYPES.includes(c.type))throw Error('카드 소속/유형 오류')}for(const c of [...s.cards,...s.trash.flatMap(e=>arr(e.cards).map(r=>r.item))])for(const ref of cardRefs(c))if(!/^https?:\/\//i.test(ref)&&!Object.hasOwn(s.media,ref))throw Error('이미지 누락: '+ref);
  unique(s.trash,'휴지통');
  // Historical orphan ratings/events from v1 are preserved, not silently dropped.
  return {folders:fids.size,decks:dids.size,cards:cids.size}
@@ -106,3 +106,26 @@ export function clozeCandidates(text,{keywords=[],emphasis=[],density='normal'}=
  const chosen=[];for(const x of a.sort((a,b)=>a.priority-b.priority||a.start-b.start||b.end-a.end)){if(!chosen.some(y=>x.start<y.end&&x.end>y.start))chosen.push(x)}return chosen.sort((a,b)=>a.start-b.start)
 }
 export function makeCloze(text,spans){let out='',at=0;for(const x of [...spans].sort((a,b)=>a.start-b.start)){if(x.start<at||x.end>text.length||x.end<=x.start)continue;out+=text.slice(at,x.start)+'{{'+text.slice(x.start,x.end).replace(/[{}]/g,'')+'}}';at=x.end}return out+text.slice(at)}
+
+export function sentenceClozes(text){
+ const a=[];let start=0,depth=0;
+ for(let i=0;i<text.length;i++){
+  if(text.startsWith('{{',i)){depth++;i++;continue}
+  if(text.startsWith('}}',i)){depth=Math.max(0,depth-1);i++;continue}
+  if(!depth&&(text[i]==='\n'||/[.!?。！？]/u.test(text[i])&&(i===text.length-1||/\s/u.test(text[i+1])))){
+   // Preserve common abbreviations and numeric decimals.
+   if(text[i]==='.'&&/(?:\b(?:Dr|Mr|Mrs|vs|etc|Fig|n|a|v)|\b[A-Z])$/i.test(text.slice(Math.max(start,i-8),i)))continue;
+   const sentence=text.slice(start,i+1).trim();if(/\{\{[^{}]+\}\}/.test(sentence))a.push(sentence);start=i+1
+  }
+ }
+ const tail=text.slice(start).trim();if(/\{\{[^{}]+\}\}/.test(tail))a.push(tail);return a
+}
+export async function duplicateMatches(s,c){
+ const n=structuredClone(c);for(const side of ['frontMedia','backMedia'])n[side]=await Promise.all(arr(n[side]).map(v=>typeof v==='string'&&v.startsWith('data:image/')?hash(v):v));
+ const exact=duplicateCandidates(s,n);
+ const norm=v=>normalizeText(v).replace(/[\p{P}\p{S}\s]+/gu,'');
+ const bigrams=v=>{const a=Array.from(v.slice(0,4000)),m=new Map();for(let i=0;i<a.length-1;i++){const k=a[i]+a[i+1];m.set(k,(m.get(k)||0)+1)}return m};
+ const v=norm(n.front),m=bigrams(v),total=Math.max(0,Array.from(v).length-1);
+ const similar=total<12?[]:s.cards.filter(x=>x.id!==c.id&&!exact.includes(x)&&x.type===c.type).filter(x=>{const w=norm(x.front),b=bigrams(w);let shared=0;for(const [k,count] of m)shared+=Math.min(count,b.get(k)||0);return 2*shared/(total+Math.max(0,Array.from(w).length-1))>=.90});
+ return{exact,similar}
+}

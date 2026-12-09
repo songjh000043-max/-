@@ -3,7 +3,7 @@ import * as M from './model.mjs';
 import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName} from './library-ui.mjs';
 import {bindDrag} from './drag.mjs';
 import {studyView,startStudy,studyAction,studyChange} from './study.mjs';
-import {editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,importData} from './editor.mjs';
+import {editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData} from './editor.mjs';
 import {pdfView,openPDF,pdfAction,pdfChange,pdfInput} from './pdf.mjs';
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,locked:false};
@@ -61,7 +61,7 @@ function exportBackup(){const blob=new Blob([JSON.stringify(ctx.state,null,2)],{
 async function restoreBackup(file){const raw=JSON.parse(await file.text()),next=await M.migrateLegacy(raw);if(!await confirm('백업 복원','현재 자료를 백업 내용으로 교체합니다. 먼저 현재 백업을 내보내는 것을 권장합니다.','복원'))return;await store(accountKey+':before-restore',ctx.state);await mutate(s=>{for(const k of Object.keys(s))delete s[k];Object.assign(s,next)});route('home')}
 function settings(){const s=ctx.state.settings;return '<h1>설정</h1><div class="stack" style="margin-top:18px"><div class="panel"><h2>화면</h2><label>테마</label><select id="themeSetting">'+[['system','기기 설정'],['light','라이트'],['dark','다크']].map(([v,t])=>'<option value="'+v+'" '+(s.theme===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div><div class="panel"><h2>학습 설정</h2><label class="check-label"><input type="checkbox" id="autoGrade" '+(s.autoGrade?'checked':'')+'>자동 채점</label><label class="check-label"><input type="checkbox" id="shuffleChoices" '+(s.shuffleChoices?'checked':'')+'>객관식 선지 섞기</label><label>자동 빈칸 핵심 단어 사전 (줄마다 하나)</label><textarea id="keywords" rows="6">'+esc(s.keywords.join('\n'))+'</textarea><button data-action="save-keywords">사전 저장</button></div><div class="panel"><h2>백업 및 복원</h2><p class="muted small">원본 사진과 휴지통을 포함한 모든 자료의 JSON 백업을 만들 수 있습니다.</p><div class="row" style="margin-top:12px"><button data-action="export">백업 내보내기</button><button data-action="restore-backup">백업 복원</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div></div><div class="panel"><h2>앱 설치</h2><p>Safari: 공유 → 홈 화면에 추가. Chrome: 메뉴 → 앱 설치.</p></div></div>'}
 function guide(){return ask('Daily Cards 2.0 사용설명서','<div class="guide"><h3>덱과 폴더</h3><p>새로 만들기에서 폴더와 덱을 생성하고 색을 지정하세요. 손잡이를 잡아 폴더 또는 상단 경로에 놓으면 이동합니다. 직접 정렬에서는 순서를 바꿀 수 있습니다.</p><h3>카드 제작</h3><p>덱의 톱니바퀴 → 카드 추가. 문제와 정답을 적고 사진을 붙여넣거나 드래그하세요. PDF는 원본 페이지 카드 또는 텍스트 변환으로 가져오고 검토 후 저장합니다.</p><h3>학습</h3><p>순서대로, 랜덤, 오답 학습 중 선택하세요. 객관식은 선지를 누른 다음 제출하고 자동 채점 설정을 바꿀 수 있습니다. 빈칸은 개별 또는 전체를 열 수 있습니다.</p><h3>관리</h3><p>별표로 즐겨찾기, 쓰레기통으로 삭제. 휴지통에서 직접 영구 삭제 전에는 복구할 수 있습니다. 임시 작성본은 이 기기에 보관합니다.</p></div>',{ok:'닫기'})}
-Object.assign(ctx,{mutate,draw,route,toast,fail,ask,confirm,openDeck,openFolder,persistDrafts,read,store,get accountKey(){return accountKey}});
+Object.assign(ctx,{mutate,draw,go:route,toast,fail,ask,confirm,openDeck,openFolder,persistDrafts,read,store});Object.defineProperty(ctx,'accountKey',{get:()=>accountKey});
 async function onAction(d,b,e){
  const k=d.kind,id=d.id;
  if(d.action==='grip')return;
@@ -98,7 +98,7 @@ main.addEventListener('change',async e=>{try{const x=e.target;if(ctx.route==='ed
  else if(x.id.endsWith('Filter')){const key=x.id.replace('Filter','');ctx.filters[key]=x.type==='checkbox'?x.checked:x.value;draw()}
  }catch(err){fail(err)}});
 main.addEventListener('input',e=>{if(ctx.route==='editor')editorInput(ctx,e.target);else if(ctx.route==='bulk')bulkInput(ctx,e.target);else if(ctx.route==='pdf')pdfInput(ctx,e.target)});
-main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(ctx,e).catch(fail)});
+main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(ctx,e).catch(fail);else if(ctx.route==='bulk')bulkPaste(ctx,e)});
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b){if(b.dataset.nav==='home')ctx.folderId=null;route(b.dataset.nav)}});
 $('#brand').onclick=()=>openFolder(null);$('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#theme').onclick=()=>mutate(s=>s.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
 $('#new').onclick=async()=>{const k=await ask('새로 만들기','<label class="check-label"><input name="newKind" type="radio" value="deck" checked>덱</label><label class="check-label"><input name="newKind" type="radio" value="folder">폴더</label>',{ok:'계속',readValues:()=>document.querySelector('[name=newKind]:checked').value});if(k)await createOrEdit(k)};

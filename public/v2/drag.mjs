@@ -4,7 +4,7 @@ export function bindDrag(ctx,main,nav){
  let p=null;
  const nodes=()=>p?[...p.parent.children].filter(n=>n.dataset.itemKind===p.kind):[];
  function rect(n){const r=n.getBoundingClientRect();let dx=0,dy=0;try{let t=getComputedStyle(n).transform;if(t!=='none'){let m=new DOMMatrixReadOnly(t);dx=m.m41;dy=m.m42}}catch{}return{left:r.left-dx,right:r.right-dx,top:r.top-dy,bottom:r.bottom-dy,width:r.width,height:r.height}}
- const destination=()=>{if(!p||p.kind==='card')return null;const n=document.elementFromPoint(p.x,p.y)?.closest('[data-drop-folder]');if(!n)return null;const id=n.dataset.dropFolder||null;if(p.kind==='folder'){let f=id;while(f!==null){if(f===p.id)return null;f=ctx.state.folders.find(x=>x.id===f)?.parentId??null}}return{el:n,id}};
+ const destination=()=>{if(!p||p.kind==='card')return null;const n=document.elementFromPoint(p.x,p.y)?.closest('[data-drop-folder]');if(!n)return null;const id=n.dataset.dropFolder||null;if(p.kind==='folder'&&n.matches('[data-item-kind="folder"]')&&ctx.state.settings.sort==='manual'){const r=rect(n);if(p.x<r.left+r.width*.22||p.x>r.right-r.width*.22||p.y<r.top+r.height*.18||p.y>r.bottom-r.height*.18)return null}if(p.kind==='folder'){let f=id;while(f!==null){if(f===p.id)return null;f=ctx.state.folders.find(x=>x.id===f)?.parentId??null}}return{el:n,id}};
  function mark(dest){if(p.dest?.el!==dest?.el){p.dest?.el.classList.remove('drop-target');dest?.el.classList.add('drop-target')}p.dest=dest}
  function update(){if(!p?.started)return;p.ghost.style.transform='translate3d('+(p.x-p.dx)+'px,'+(p.y-p.dy)+'px,0) scale(1.015)';let d=destination();if(d&&d.el!==p.source){mark(d);return}mark(null);
   if(p.kind!=='card'&&ctx.state.settings.sort!=='manual')return;

@@ -1,7 +1,7 @@
 
 import {grade,choiceOrder,id} from './model.mjs';
 import {$,esc,ib,star,mediaImg,mediaUrl,typeNames} from './library-ui.mjs';
-export function startStudy(ctx,cards,mode){if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');let ids=cards.map(x=>x.id);if(mode==='shuffle')for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}ctx.session={ids,i:0,results:{},mode,returnRoute:ctx.route};prepare(ctx);ctx.route('study')}
+export function startStudy(ctx,cards,mode){if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');let ids=cards.map(x=>x.id);if(mode==='shuffle')for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}ctx.session={ids,i:0,results:{},mode,returnRoute:ctx.route};prepare(ctx);ctx.go('study')}
 function current(ctx){const s=ctx.session;return ctx.state.cards.find(c=>c.id===s?.ids[s.i])}
 function prepare(ctx){const s=ctx.session,c=current(ctx);s.submitted=false;s.answer='';s.selected=-1;s.opened=[];s.rating='';s.attemptId=id();s.choices=c?.type==='mcq'?choiceOrder(c,ctx.state.settings.shuffleChoices):[];s.showAll=false}
 const rich=(html,plain)=>{if(!html)return esc(plain);const t=document.createElement('template');t.innerHTML=html;const allowed=new Set(['B','STRONG','I','EM','U','S','STRIKE','SPAN','FONT','DIV','P','BR','UL','OL','LI','SUB','SUP','MARK']);for(const n of [...t.content.querySelectorAll('*')]){if(!allowed.has(n.tagName)){n.replaceWith(document.createTextNode(n.textContent||''));continue}const saved={color:n.style.color,backgroundColor:n.style.backgroundColor,fontWeight:n.style.fontWeight,fontStyle:n.style.fontStyle,textDecoration:n.style.textDecoration,fontSize:n.style.fontSize},fontColor=n.getAttribute('color');for(const a of [...n.attributes])n.removeAttribute(a.name);for(const [k,v] of Object.entries(saved))if(v)n.style[k]=v;if(fontColor)n.style.color=fontColor}return t.innerHTML};
@@ -30,7 +30,7 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
 }
 async function record(ctx,r){const s=ctx.session,c=current(ctx);if(!c)return;s.rating=r;s.results[c.id]=r;await ctx.mutate(state=>{state.ratings[c.id]=r;const e=state.events.find(x=>x.attemptId===s.attemptId);if(e)e.rating=r;else state.events.push({id:c.id,rating:r,time:Date.now(),attemptId:s.attemptId})})}
 export async function studyAction(ctx,d,b,e){const s=ctx.session,c=current(ctx);if(!s||!d.action.startsWith('study-')&&!d.action.startsWith('cloze-'))return false;
- if(d.action==='study-exit'){ctx.session=null;ctx.route(s.returnRoute==='favorites'?'favorites':'home');return true}
+ if(d.action==='study-exit'){ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
  if(d.action==='study-retry'){startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'all');return true}
  if(!c)return true;
  switch(d.action){
