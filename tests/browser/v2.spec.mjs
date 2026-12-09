@@ -296,3 +296,14 @@ test('opening an unchanged bulk editor does not block saving a deck',async({page
  await page.locator('[data-action="work-bulk-resume"]').click();await page.locator('[data-field="note"]').first().fill('');await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
  await finishDeck(page);
 });
+
+test('phone list layout is shorter than grid, with thin progress and accessible hidden counts',async({page})=>{
+ await open(page);await make(page,'deck','Compact phone deck');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
+ await page.setViewportSize({width:390,height:844});
+ const tile=page.locator('.decktile').first(),bar=tile.locator('.compact-progress'),count=tile.locator('.studybuttons small').first();
+ await page.locator('[data-action="layout"][data-value="grid"]').click();await expect(count).toBeVisible();const gridHeight=(await tile.boundingBox()).height;
+ await page.locator('[data-action="layout"][data-value="list"]').click();await expect(count).toBeHidden();await expect(bar).toHaveCSS('height','12px');await expect(tile.locator('.studybuttons button').first()).toHaveAttribute('aria-label',/1장/);
+ expect((await tile.boundingBox()).height).toBeLessThan(gridHeight-15);
+ await page.setViewportSize({width:320,height:568});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await tile.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.prompt')).toContainText('Question')
+});
