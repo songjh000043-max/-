@@ -40,7 +40,7 @@
 | index.html | 셸: header(#menu,#brand,#globalSearch,#theme,#guide,#login), aside#sidebar(#nav,#syncStatus), main#main, dialog#modal(제목줄 .modal-heading 안 .modal-actions: [.modal-cancel(취소 문구가 따로 있을 때만)][#modalDiscard][#modalOK][X=.modal-close=취소], sticky; footer 없음; info:true면 OK 숨김), #modalBody, #toast |
 | app.mjs (70KB, 허브) | `ctx` 전역 상태, IndexedDB(read/store), `mutate(fn,{render})`(구조복제→fn→M.validate→저장→draw), `route(r)`, `draw()`(route별 view 함수로 main.innerHTML 교체), `onAction`(data-action 디스패처, L227~), 설정 화면 `settings()`, 가이드 `guide()`, 워크숍 열기 `openWorkshop`, `bindMobileStudy`(학습 화면 **글씨 자동맞춤 fitText**, L428~), 이벤트 위임(click/change/input/paste/dblclick/keydown) |
 | model.mjs | 순수 데이터 모델. 스키마 v2, `validate`, 폴더/덱 CRUD, `trashItems/restore/purge`, MCQ(`answerIndices,grade,choiceOrder`), 검색, 클로즈, 연결카드(`linkedEditPlan/applyLinkedEdits`), **JSON 가져오기 `parseImportJSON`**(별칭·정답번호/문자/원문자·코드펜스) |
-| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, 덱 타일 버튼(같은 크기 2개, 진행 바가 넓음) [▶ 학습(continue: 미완 세션 이어서 → 없으면 안 배운 카드만(일부만 배웠을 때) → 아니면 전체)][오답 복습(missed)] (처음부터 버튼은 사용자 요청으로 없음; 학습 완료 화면의 '처음부터 다시 보기'만), 진행률 바는 파랑·빨강에만 %(아무것도 안 했으면 0%), `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
+| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, 덱 타일 버튼(같은 크기 2개, 진행 바가 넓음) [▶ 학습(continue: 미완 세션 이어서 → 없으면 안 배운 카드만(일부만 배웠을 때) → 아니면 전체)][오답 복습(missed)] (처음부터 버튼은 사용자 요청으로 없음; 학습 완료 화면의 '처음부터 다시 보기'만), 진행률 바는 파랑·빨강에만 %(아무것도 안 했으면 0%), 제목 옆 `.deck-total` = (암기완료+오답)/전체 — 바와 같은 값(세션 위치는 ▶ 학습 버튼 small에만), `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
 | workshop.mjs | **덱 편집은 "워크숍"(작업본)에서** → `commitWorkshop` 때 실제 반영. 나갈 때 "변경사항을 저장할까요? 저장/저장 안 함"(app.mjs leaveWorkshop; 저장=work-commit, 임시저장은 자동). 카드 수정(edit-card)은 study.mjs `quickCardForm` 모달(가림막 카드만 전체 에디터). 덱 학습설정 PREFS(random, gradingMode, shuffleChoices; **새 덱 기본값 = model `NEW_DECK_STUDY`: 개별·선지섞기 끔·랜덤 끔**, createDeck/makeWorkshop에서 명시 저장 — 기존 덱은 자기 설정 유지), 일괄/개별은 슬라이딩 thumb(.grading-segment::before, radio라 누른 쪽만 선택), 자동이동 스위치(autoCorrectQuiz/Card) |
 | editor.mjs | 카드 1장 에디터(`editorView`, #frontEditor/#backEditor contenteditable·서식 툴바 없음, #choices, #correctChoice, #explanation, #cardNote), 인라인 일괄작성 `bulkView`(data-field=…), 데이터 가져오기 `importData` |
 | shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리, 선택모드 줄 클릭=토글, 체크박스 끌어서 연속 선택(`LISTS.target`/`LISTS.source` 둘 다, 가장자리 자동 스크롤), 보관함 카드 #번호(덱 내 순서) |
@@ -99,7 +99,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796923412-b93a = ac9e329).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796924420-e80e = e37694d).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
