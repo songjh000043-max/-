@@ -101,7 +101,8 @@ export function quickCardUpdate(card,values){
  if(c.type==='cloze'&&!/\{\{[^{}]+\}\}/.test(f))throw Error('빈칸을 하나 이상 입력하세요.');
  return c
 }
-async function quickEdit(ctx,s,c){
+// The light card form (study pencil and deck editing). Returns {updated, fresh} or null; fresh holds new photos by media key.
+export async function quickCardForm(ctx,c,mediaState){
  const field=(key,label,value,rows=2,extra='')=>'<label for="quick-'+key+'">'+label+extra+'</label><textarea id="quick-'+key+'" rows="'+rows+'">'+esc(value||'')+'</textarea>';
  const graded=c.type==='mcq',accepted=['text','image'].includes(c.type),labsOK=!['cloze','occlusion'].includes(c.type);
  const explanation=graded?[...new Set([c.back,c.explanation].map(v=>String(v||'').trim()).filter(Boolean))].join('\n\n'):c.explanation;
@@ -115,7 +116,7 @@ async function quickEdit(ctx,s,c){
  const values=()=>{const v=Object.fromEntries([...document.querySelectorAll('#modalBody textarea[id^="quick-"],#modalBody input[id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));if(graded){if(v.explanation===explanation)delete v.explanation;else v.back=''}if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}return v};
  const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
   const form=$('.quick-card-form'),front=$('#quick-front'),validate=()=>{front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
-  const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(ctx.state,ref);
+  const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(mediaState||ctx.state,ref);
   const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=media[side].map((ref,i)=>'<span class="quick-thumb"><img src="'+esc(src(ref)||'')+'" alt="'+sideLabel[side]+' '+(i+1)+'"><button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+sideLabel[side]+' '+(i+1)+' 삭제">×</button></span>').join('')+'<label class="quick-thumb quick-thumb-add" title="사진 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+sideLabel[side]+' 추가</span></label>'};
   const add=async(side,files)=>{for(const f of files){try{media[side].push(await readImage(f))}catch(e){ctx.toast(e.message)}}paint(side);validate()};
   if(!photoLocked){paint('front');paint('back')}
@@ -130,10 +131,14 @@ async function quickEdit(ctx,s,c){
   form.addEventListener('paste',e=>{if(photoLocked)return;const files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();add(pasteSide,files)}});
   form.addEventListener('input',validate);validate();front.focus({preventScroll:true})
  },readValues:()=>quickCardUpdate(c,values())});
- if(!updated)return;
+ if(!updated)return null;
  // New photos become media keys before comparing and planning linked edits.
  const fresh={};for(const side of ['front','back']){const list=updated[side+'Media'];if(Array.isArray(list))updated[side+'Media']=await Promise.all(list.map(async ref=>{if(!String(ref).startsWith('data:'))return ref;const k=await hash(ref);fresh[k]=ref;return k}))}
- if(ctx.session!==s||ctx.route!=='study'||JSON.stringify(updated)===JSON.stringify(c))return;
+ return JSON.stringify(updated)===JSON.stringify(c)?null:{updated,fresh}
+}
+async function quickEdit(ctx,s,c){
+ const r=await quickCardForm(ctx,c,ctx.state);if(!r)return;const {updated,fresh}=r;
+ if(ctx.session!==s||ctx.route!=='study')return;
  const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
  const changed=['front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}

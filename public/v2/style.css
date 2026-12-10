@@ -938,3 +938,5 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .card-no{display:inline-flex;align-items:center;min-width:2.2em;justify-content:center;padding:1px 7px;border-radius:999px;background:var(--sub);border:1px solid var(--line);color:var(--ink);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.5}
 .cardrow.picked .card-no{background:var(--sky-soft);border-color:color-mix(in srgb,var(--sky) 45%,var(--line));color:var(--sky-ink)}
 .work-split.shelf-open .work-target>.selectionbar{top:-8px}
+.shelf-card .card-no{font-size:10px;padding:0 5px;min-width:0;margin-right:3px}
+.shelf-tree input[data-copy-id]{touch-action:none}

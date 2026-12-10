@@ -37,10 +37,10 @@
 | index.html | 셸: header(#menu,#brand,#globalSearch,#theme,#guide,#login), aside#sidebar(#nav,#syncStatus), main#main, dialog#modal(#modalBody,#modalFooter), #toast |
 | app.mjs (70KB, 허브) | `ctx` 전역 상태, IndexedDB(read/store), `mutate(fn,{render})`(구조복제→fn→M.validate→저장→draw), `route(r)`, `draw()`(route별 view 함수로 main.innerHTML 교체), `onAction`(data-action 디스패처, L227~), 설정 화면 `settings()`, 가이드 `guide()`, 워크숍 열기 `openWorkshop`, `bindMobileStudy`(학습 화면 **글씨 자동맞춤 fitText**, L428~), 이벤트 위임(click/change/input/paste/dblclick/keydown) |
 | model.mjs | 순수 데이터 모델. 스키마 v2, `validate`, 폴더/덱 CRUD, `trashItems/restore/purge`, MCQ(`answerIndices,grade,choiceOrder`), 검색, 클로즈, 연결카드(`linkedEditPlan/applyLinkedEdits`), **JSON 가져오기 `parseImportJSON`**(별칭·정답번호/문자/원문자·코드펜스) |
-| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, 덱 타일 버튼 [▶ 학습(continue: 미완 세션 이어서 → 없으면 안 배운 카드만(일부만 배웠을 때) → 아니면 전체)][⏮ 처음부터(all)][오답 복습(missed)], `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
-| workshop.mjs | **덱 편집은 "워크숍"(작업본)에서** → `commitWorkshop` 때 실제 반영. 덱 학습설정 PREFS(random, gradingMode, shuffleChoices), 자동이동 스위치(autoCorrectQuiz/Card) |
-| editor.mjs | 카드 1장 에디터(`editorView`, #frontEditor/#backEditor rich, #choices, #correctChoice, #explanation, #cardNote), 인라인 일괄작성 `bulkView`(data-field=…), 데이터 가져오기 `importData` |
-| shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리, 선택모드 줄 클릭=토글, 체크박스 끌어서 연속 선택(paint, 가장자리 자동 스크롤) |
+| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, 덱 타일 버튼 [▶ 학습(continue: 미완 세션 이어서 → 없으면 안 배운 카드만(일부만 배웠을 때) → 아니면 전체)][오답 복습(missed)] (처음부터 버튼은 사용자 요청으로 없음; 학습 완료 화면의 '처음부터 다시 보기'만), 진행률 바는 파랑·빨강에만 %(아무것도 안 했으면 0%), `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
+| workshop.mjs | **덱 편집은 "워크숍"(작업본)에서** → `commitWorkshop` 때 실제 반영. 나갈 때 "변경사항을 저장할까요? 저장/저장 안 함"(app.mjs leaveWorkshop; 저장=work-commit, 임시저장은 자동). 카드 수정(edit-card)은 study.mjs `quickCardForm` 모달(가림막 카드만 전체 에디터). 덱 학습설정 PREFS(random, gradingMode, shuffleChoices), 자동이동 스위치(autoCorrectQuiz/Card) |
+| editor.mjs | 카드 1장 에디터(`editorView`, #frontEditor/#backEditor contenteditable·서식 툴바 없음, #choices, #correctChoice, #explanation, #cardNote), 인라인 일괄작성 `bulkView`(data-field=…), 데이터 가져오기 `importData` |
+| shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리, 선택모드 줄 클릭=토글, 체크박스 끌어서 연속 선택(`LISTS.target`/`LISTS.source` 둘 다, 가장자리 자동 스크롤), 보관함 카드 #번호(덱 내 순서) |
 | study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(지연 0), 학습 중 삭제(확인창), 랩수치 `labPanel`(card.labs 필드를 입력 그대로 pre-wrap), 빠른 수정 사진 편집, 카드 이동 패널 `jumpPanel`/`bindStudyPanel`(상단 위치 버튼, 검색, s.jumpOpen은 세션 저장 제외) |
 | table-text.mjs | 해설 표(마크다운 파이프/TSV) 렌더 `explanationHtml`, 엑셀 붙여넣기 변환, "표" 버튼 |
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |

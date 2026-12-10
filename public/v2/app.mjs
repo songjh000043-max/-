@@ -7,7 +7,7 @@ import {bindDrag} from './drag.mjs';
 import {bindTableTools} from './table-text.mjs';
 import {bindShelf,shelfAction,shelfInput,shelfChange,historySnapshot,pushHistory,initShelf,stageTransfer} from './shelf.mjs';
 import {initAccount} from './account.mjs';
-import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,cancelAuto,pauseStudy,bindStudyPanel} from './study.mjs';
+import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,cancelAuto,pauseStudy,bindStudyPanel,quickCardForm} from './study.mjs';
 import {validateCard,editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData,discardUnchangedBulk} from './editor.mjs';
 import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft} from './pdf.mjs';
 const main=$('#main'),dialog=$('#modal');
@@ -179,8 +179,10 @@ async function leaveWorkshop(){
  try{
   await w.waitForMutations();if(ctx.work!==w)return false;
   discardUnchangedBulk(w);
-  const choice=!workshopChanged(w)?'discard':await ask('덱 제작을 나갈까요?','<p>임시 저장하면 나중에 이어서 작업할 수 있습니다.</p><p class="small muted" style="margin-top:8px">저장하지 않고 나가면 현재 작성본과 저장하지 않은 변경사항이 사라집니다. 이미 저장된 덱과 원본 카드는 그대로 유지됩니다.</p>',{ok:'임시 저장 후 나가기',discard:'저장하지 않고 나가기'});
+  // Drafts save themselves; leaving only asks whether to keep the changes in the deck.
+  const choice=!workshopChanged(w)?'discard':await ask('변경사항을 저장할까요?','<p>저장하지 않으면 이번에 바꾼 내용이 사라집니다. 이미 저장된 덱과 카드는 그대로예요.</p>',{ok:'저장',discard:'저장 안 함'});
   if(!choice||ctx.work!==w)return false;
+  if(choice===true){w.leaving=false;try{await workshopAction(w,{action:'work-commit'})}catch(err){fail(err)}return ctx.work!==w}
   if(choice==='discard'){
    const prior=ctx.drafts,key=accountKey;
    w.discarding=true;ctx.drafts=prior.filter(x=>x.id!==w.workshop.id);
@@ -415,7 +417,7 @@ async function workshopAction(w,d){
  case'attach-file':await toggleWorkPanel(w,'attachOpen','#attachPanel');break;
 
  case'attach-guide':await ask('첨부 가이드','<div class="file-guide"><p class="muted">자료에 맞는 파일을 하나 선택하면 자동으로 해당 제작 화면으로 연결됩니다. 원본 파일은 브라우저에서 처리됩니다.</p><section><h3>'+icon('pdf')+' PDF · 이미지 또는 문제 자료</h3><p>문제와 정답이 번갈아 배치된 PDF를 추천합니다. 페이지를 짝지어 고화질 이미지 카드로 만들거나, 전반부와 후반부를 연결할 수 있습니다. 강의자료는 한 페이지씩 가져와 정답을 직접 입력할 수 있습니다. 텍스트 객관식 변환은 선지와 정답이 명시된 문항만 지원하며, 스캔 사진의 글자를 자동 인식하지는 않습니다.</p><small>최대 150MB · 생성된 카드 및 사진은 검토 후 저장</small></section><section><h3>'+icon('json')+' JSON · 카드 데이터</h3><p>ChatGPT 등으로 정리한 문제와 정답, 간단한 설명을 여러 장 가져올 때 좋습니다. 아래처럼 카드 객체를 배열로 작성한 .json 파일을 첨부하세요. 객관식은 선지 개수 제한 없이 options 배열을 넣고, 복수정답은 correctIndices 배열에 0부터 시작하는 번호로 지정합니다. 예: 2번과 6번은 [1,5]. correctIndices 대신 answer에 정답 번호(1부터), ②, B, 선지 문장을 써도 됩니다. 사진은 frontMedia 배열에 data:image/…;base64 또는 https 주소로 넣으세요(파일 이름은 불가). ```json 코드블록째 붙여넣어도 됩니다.</p><pre>'+esc(JSON.stringify([{front:'문제',back:'정답',note:'간단한 설명',type:'basic'},{type:'mcq',front:'옳은 것을 모두 고르세요.',options:['A','B','C','D','E','F'],correctIndices:[1,5]}],null,2))+'</pre></section><section><h3>'+icon('table')+' CSV / TSV · 표 형태 자료</h3><p>엑셀이나 스프레드시트에 정리한 단어·문제·정답 목록에 적합합니다. 첫 열은 문제, 둘째 열은 정답, 셋째 열은 선택 사항인 설명으로 구성하세요. CSV는 쉼표, TSV는 탭으로 구분합니다. 한글은 UTF-8로 저장하는 것을 추천합니다.</p><pre>front,back,note\nAxillary nerve,액와신경,간단한 설명</pre><small>JSON · CSV · TSV 최대 20MB</small></section><p class="small muted">첨부한 카드들은 검토 및 저장 후 제작 중인 덱에 들어가며, 최종 덱 저장을 눌러야 라이브러리에 반영됩니다. 사진이 많으면 무료 저장 한도에 따라 동기화가 제한될 수 있습니다.</p></div>',{ok:'확인'});break;
- case'edit-card':await openEditor(w,d.id);break;
+ case'edit-card':{const c=w.state.cards.find(x=>x.id===d.id);if(!c)break;if(c.type==='occlusion'){await openEditor(w,d.id);break}const r=await quickCardForm(w,c,w.state);if(!r)break;await w.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0)throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(r.fresh))state.media[k]??={data};state.cards[i]={...r.updated,star:state.cards[i].star}});toast('카드를 수정했습니다.');break}
 
 
  case'select-mode':if(w.selectMode)await animateWorkPanel('.selectionbar',false);w.selectMode=!w.selectMode;w.selected.clear();w.draw();break;
