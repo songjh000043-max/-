@@ -184,3 +184,12 @@ test('conflict prompt waits for safe idle state and does not repeat after dismis
  assert.equal(conflictPromptDecision({...ready,prompted:true}),'none');
  assert.equal(conflictPromptDecision({...ready,conflict:false}),'none');
 });
+
+test('grouping sibling decks preserves identities, order, ratings, cards and sessions; rejects invalid selections',async()=>{
+ const s=await M.migrateLegacy(old),a=s.decks.find(d=>d.name==='B'),b=s.decks.find(d=>d.name==='Empty'),other=s.decks.find(d=>d.name==='A');
+ s.settings.sessions={[a.id]:{ids:['c3'],i:0}};
+ const before=structuredClone(s);assert.throws(()=>M.groupDecks(s,null,[a.id,other.id],'Invalid'));assert.deepEqual(s,before);
+ const f=M.groupDecks(s,null,[b.id,a.id],'Grouped','#FFCA47');
+ assert.deepEqual(s.decks.filter(d=>d.folderId===f.id).map(d=>d.id),[a.id,b.id]);assert.equal(other.folderId,'f');
+ assert.deepEqual(s.cards,before.cards);assert.deepEqual(s.ratings,before.ratings);assert.deepEqual(s.events,before.events);assert.deepEqual(s.settings,before.settings);assert.deepEqual(s.media,before.media);M.validate(s);
+});

@@ -547,3 +547,5 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
  body.drawer-open,html:has(body.drawer-open){overflow:hidden;overscroll-behavior:none}
  .sync-actions button{min-height:44px;font-size:12px}
 }
+
+.selectionbar .group-folder-button{background:var(--surface);color:var(--sky-ink);border-color:color-mix(in srgb,var(--sky) 42%,var(--line));font-weight:750}.selectionbar .group-folder-button svg{width:16px;height:16px;flex:none}

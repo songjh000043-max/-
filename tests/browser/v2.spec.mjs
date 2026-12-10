@@ -362,3 +362,10 @@ test('library sort gives a quick staggered entrance without delaying ordering or
  const motion=await page.evaluate(()=>window.sortMotion);expect(motion[0].delay).toBe(0);expect(motion[1].delay).toBe(14);expect(motion.every(x=>x.duration+x.delay<=264&&x.frames[0].opacity<1)).toBeTruthy();
  await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>window.sortMotion=[]);await page.locator('[data-action="sort-library"][data-value="latest"]').click();await expect(page.locator('.decktile h3')).toHaveText(['Bravo','Alpha','Zulu']);expect(await page.evaluate(()=>window.sortMotion.length)).toBe(0);
 });
+
+test('selected decks move into one new folder without copying cards',async({page})=>{
+ await open(page);for(const name of ['Group A','Group B','Keep C']){await make(page,'deck',name);await startEditor(page);await page.locator('#frontEditor').fill(name);await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page)}
+ await page.locator('[data-action="select-mode"]').click();const group=page.locator('[data-action="home-group-folder"]');await expect(group).toBeDisabled();
+ await page.locator('.decktile').filter({hasText:'Group A'}).locator('input[data-select="deck"]').check();await page.locator('.decktile').filter({hasText:'Group B'}).locator('input[data-select="deck"]').check();await expect(group).toBeEnabled();await group.click();await page.locator('#groupFolderName').fill('Grouped decks');await page.locator('#modalOK').click();
+ await expect(page.locator('.foldertile h3')).toHaveText('Grouped decks');await expect(page.locator('.decktile h3')).toHaveText('Keep C');await expect(page.locator('.home-stats')).toContainText('카드 3장');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.decktile h3')).toHaveText(['Group A','Group B']);await expect(page.locator('.deck-total')).toHaveText(['1장','1장']);await page.reload();await expect(page.locator('.foldertile h3')).toHaveText('Grouped decks');
+});

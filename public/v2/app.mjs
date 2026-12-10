@@ -150,6 +150,16 @@ async function onAction(d,b,e){
  case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'study':await startDeckStudy(ctx,id,d.mode);break;
  case'star-study':await startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
+ case'home-group-folder':{
+  if(ctx.route!=='home'||ctx.work||ctx.locked||!ctx.selectMode)break;
+  const parent=ctx.folderId,list=selected(),key=accountKey;
+  if(!list.length||list.some(x=>x.kind!=='deck')){toast('폴더로 묶을 덱만 선택하세요.');break}
+  const ids=list.map(x=>x.id);
+  const value=await ask('새 폴더로 묶기','<p class="muted small">선택한 덱 '+ids.length+'개를 새 폴더에 이동합니다. 카드와 학습 기록은 그대로 유지됩니다.</p><label for="groupFolderName">폴더 이름</label><input id="groupFolderName" required maxlength="120" placeholder="폴더 이름"><label>색상</label>'+paletteHTML(M.DEFAULT_FOLDER_COLOR),{ok:'폴더 만들기',onOpen:()=>{bindPalette();const input=$('#groupFolderName');input.focus();input.oninput=()=>input.setCustomValidity('');input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!input.value.trim())input.setCustomValidity('이름을 입력하세요.');input.form.requestSubmit($('#modalOK'))}})},readValues:()=>({name:$('#groupFolderName').value.trim(),color:$('#pickColor').value})});
+  if(!value?.name||key!==accountKey||ctx.route!=='home'||ctx.folderId!==parent)break;
+  const folder=await mutate(s=>M.groupDecks(s,parent,ids,value.name,value.color),{render:false});
+  ctx.selectMode=false;ctx.selected.clear();draw();toast('덱 '+ids.length+'개를 '+folder.name+' 폴더로 묶었습니다.');break
+ }
  case'home-combine-deck':{
   if(ctx.route!=='home'||ctx.work||ctx.locked)break;
   const source=ctx.state,parent=ctx.folderId,ids=M.selectedLibraryCardIds(source,selected());

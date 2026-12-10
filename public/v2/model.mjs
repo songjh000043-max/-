@@ -72,6 +72,14 @@ export function move(s,kind,itemId,to){
  else{item.name=uniqueName(s,kind,item.name,to,item.id);item.folderId=to}
  return item
 }
+// Group existing sibling decks without copying or changing any card, deck ID or session.
+export function groupDecks(s,parent,ids,name,c=DEFAULT_FOLDER_COLOR){
+ const wanted=new Set(ids),decks=s.decks.filter(d=>wanted.has(d.id)&&d.folderId===parent);
+ if(!wanted.size||decks.length!==wanted.size)throw Error('현재 위치의 덱을 선택하세요.');
+ const folder=createFolder(s,name,parent,c);
+ for(const d of decks)d.folderId=folder.id;
+ return folder
+}
 export function sortLibrary(s,parent,mode){if(!['name','latest'].includes(mode))return;for(const [kind,a,field] of [['folder',s.folders,'parentId'],['deck',s.decks,'folderId']]){const items=a.filter(x=>x[field]===parent);items.sort(mode==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.createdAt||0)-(a.createdAt||0));reorder(s,kind,items.map(x=>x.id),parent)}s.settings.sort='manual'}
 export function deckStarred(s,id){const a=s.cards.filter(c=>c.deckId===id);return a.length>0&&a.every(c=>c.star)}
 export function setFavorite(s,kind,id,value){if(kind==='deck'){const d=s.decks.find(x=>x.id===id);if(!d)return;const a=s.cards.filter(c=>c.deckId===id);const v=value??!deckStarred(s,id);for(const c of a)c.star=v;d.star=false;return}const x=(kind==='folder'?s.folders:s.cards).find(x=>x.id===id);if(x)x.star=value??!x.star}
