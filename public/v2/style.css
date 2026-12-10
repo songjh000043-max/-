@@ -317,7 +317,7 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
  .library-list .decktile .tilehead h3{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
  .library-list .decktile .tilehead .icon{width:32px;height:36px;padding:5px}
  .library-list .decktile .tilehead .grip{width:25px}
- .library-list .deck-description{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 2px 2px}
+ .library-list .deck-description{font-size:11px;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 2px 2px}
  .library-list .decktile .compact-progress{grid-area:progress;height:12px;border-radius:4px}
  .library-list .decktile .progress-percent{font-size:8px}
  .library-list .decktile .studybuttons{grid-area:actions;gap:3px}
@@ -628,3 +628,6 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
 .home-heading h1{overflow-wrap:anywhere}
 .crumb button[aria-current="page"]{color:var(--sky-ink);font-weight:800}
 @media(max-width:850px){.study-key.key-bind{display:none}.study-control{gap:0}}
+
+textarea.deck-inline-input.description-input{display:block;width:100%;min-height:48px;max-height:200px;resize:vertical;white-space:pre-wrap;overflow-y:auto;overflow-wrap:anywhere;font-family:inherit;font-weight:400}
+@media(max-width:850px){textarea.deck-inline-input.description-input{font-size:16px!important}}

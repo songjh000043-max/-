@@ -199,13 +199,13 @@ function editDeckInline(el){
  if(ctx.route!=='home'||ctx.locked||ctx.selectMode||!el?.isConnected||main.querySelector('.deck-inline-input'))return;
  const id=el.closest('.decktile')?.dataset.itemId,field=el.dataset.deckField,deck=item(ctx.state,'deck',id);
  if(!deck||!['name','description'].includes(field))return;
- const before=String(deck[field]||''),key=accountKey,input=document.createElement('input');input.type='text';input.className='deck-inline-input '+(field==='description'?'description-input':'title-input');input.value=before;input.maxLength=field==='name'?120:2000;input.setAttribute('aria-label',field==='name'?'덱 제목 수정':'덱 설명 수정');el.replaceWith(input);pendingActions++;let done=false;
- async function finish(save){if(done)return;done=true;const value=input.value.trim();try{
+ const multiline=field==='description',before=String(deck[field]||''),key=accountKey,input=document.createElement(multiline?'textarea':'input');if(multiline){input.rows=Math.min(8,Math.max(2,before.split('\n').length));input.title='Enter: 줄바꿈 · Ctrl/⌘+Enter: 저장 · Esc: 취소'}else input.type='text';input.className='deck-inline-input '+(field==='description'?'description-input':'title-input');input.value=before;input.maxLength=field==='name'?120:2000;input.setAttribute('aria-label',field==='name'?'덱 제목 수정':'덱 설명 수정');el.replaceWith(input);pendingActions++;let done=false;
+ async function finish(save){if(done)return;done=true;const value=multiline?input.value:input.value.trim();try{
   if(save&&key===accountKey&&value!==before&&(field!=='name'||value)){
    await mutate(s=>{const d=item(s,'deck',id);if(!d)throw Error('덱이 없습니다.');d[field]=field==='name'?M.uniqueName(s,'deck',value,d.folderId,id):value},{render:false})
   }
  }catch(e){fail(e)}finally{pendingActions--;touchUI();if(input.isConnected){const d=item(ctx.state,'deck',id);if(d&&field==='description'&&!d.description)input.remove();else{el.textContent=d?.[field]??before;if(field==='name')el.title=el.textContent+' · 두 번 눌러 수정';input.replaceWith(el)}}}}
- input.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(e.key==='Enter')}});input.addEventListener('blur',()=>finish(true));input.focus();input.select()
+ input.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'||e.key==='Enter'&&(!multiline||e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();finish(e.key==='Enter')}});input.addEventListener('blur',()=>finish(true));input.focus();if(multiline){input.setSelectionRange(input.value.length,input.value.length);const resize=()=>{input.style.height='auto';input.style.height=Math.min(200,Math.max(48,input.scrollHeight+2))+'px'};input.addEventListener('input',resize);resize()}else input.select()
 }
 main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el){e.preventDefault();editDeckInline(el)}});
 let lastDeckTap=null;
