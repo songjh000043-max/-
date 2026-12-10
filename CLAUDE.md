@@ -13,7 +13,7 @@
 - 테스트 실패 시 배포 안 됨(안전장치). 그래서 로컬에서 전체 브라우저 스위트(~4.5분)를 매번 돌릴 필요 없음.
 - 확인: `gh run list --repo songjh000043-max/- --limit 2`, `gh run watch <id> --exit-status`.
 - 커밋: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit`, push는 `-c push.negotiate=true`.
-- `package-lock.json`은 untracked(커밋 안 함). 운영 사이트는 샌드박스에서 접속 불가(프록시 403) → 운영 화면 검증 불가.
+- `package-lock.json`은 untracked(커밋 안 함). 운영 사이트는 샌드박스 셸에서는 접속 불가(프록시 403) → **사용자 크롬(Claude in Chrome)으로 확인** (10장).
 
 ## 2. 빠른 작업 루프
 1. 관련 코드 grep (아래 지도 참고) → 수정
@@ -25,7 +25,7 @@
    - `/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq(image,explanation)/cloze/commitAndStudy/shot/dark
    - `*.shot.mjs` 파일을 tools에 만들어 사용. 결과 `/home/claude/shots/*.png` → Read로 확인.
 5. 여러 요청은 **한 커밋으로 묶어 한 번 push**. sw.js 캐시 버전 bump도 같은 커밋에.
-6. push 후 CI는 백그라운드로 두고 보고는 "배포 진행 중(약 5분)"으로 → 다음 턴 시작 시 결과 확인.
+6. push 직후 미리보기 artifact 갱신(8장) → CI(~3분) 성공 확인 → Claude in Chrome으로 운영 사이트 확인(10장) → 문제 있으면 바로 수정·재배포. 사용자에게는 확인까지 끝난 결과만 보고.
 
 ## 3. 파일 지도 (public/v2)
 | 파일 | 역할 / 자주 만지는 곳 |
@@ -37,7 +37,7 @@
 | workshop.mjs | **덱 편집은 "워크숍"(작업본)에서** → `commitWorkshop` 때 실제 반영. 덱 학습설정 PREFS(random, gradingMode, shuffleChoices), 자동이동 스위치(autoCorrectQuiz/Card) |
 | editor.mjs | 카드 1장 에디터(`editorView`, #frontEditor/#backEditor rich, #choices, #correctChoice, #explanation, #cardNote), 인라인 일괄작성 `bulkView`(data-field=…), 데이터 가져오기 `importData` |
 | shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리 |
-| study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(암기 120ms/정답 700ms), 학습 중 삭제, 랩수치 `stemHtml` |
+| study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(지연 0), 학습 중 삭제, 랩수치 `labPanel`(card.labs 필드, 자동인식 없음), 빠른 수정 사진 편집 |
 | table-text.mjs | 해설 표(마크다운 파이프/TSV) 렌더 `explanationHtml`, 엑셀 붙여넣기 변환, "표" 버튼 |
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
@@ -86,10 +86,17 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (첫 version 1796913060-63b4).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796914637-4510 = 6265e84).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
   데이터: 운영 설정 → 백업 내보내기 → 미리보기 설정 → 백업 복원.
 ## 9. 권한
 - 사용자(2026-12-10 23:40): GitHub 전부 만져도 됨, 시간 단축 최우선, 알아서 진행. 워크플로 샤딩 승인됨.
+
+## 10. 운영 사이트 확인 (Claude in Chrome)
+- 사용자 크롬에서 `https://daily-cards-8fe0b.web.app/v2/` (실제 로그인 계정·실데이터: 2026-12-11 기준 덱 8·카드 207).
+- 배포 반영 확인: javascript로 `fetch('/v2/sw.js',{cache:'no-store'})`의 `dc2-release-NN` 이름과 바뀐 모듈 문자열 포함 여부 확인.
+- 화면 확인은 스크린샷. **실데이터이므로 읽기·탐색만**: 카드 수정/삭제/동기화 버튼/학습 평가(ratings 변경)는 사용자 요청 없이는 하지 않음.
+  변경이 필요한 확인은 미리보기 artifact나 로컬 하니스에서.
+- 확장 미연결이면 사용자에게 Chrome 켜기 요청.
