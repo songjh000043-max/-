@@ -88,7 +88,7 @@ async function quickEdit(ctx,s,c){
  const values=()=>Object.fromEntries([...document.querySelectorAll('#modalBody [id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));
  const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
   const front=$('#quick-front'),validate=()=>{front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
-  $('#modalBody').addEventListener('input',validate);validate();front.focus()
+  $('.quick-card-form').addEventListener('input',validate);validate();front.focus()
  },readValues:()=>quickCardUpdate(c,values())});
  if(!updated||ctx.session!==s||ctx.route!=='study'||JSON.stringify(updated)===JSON.stringify(c))return;
  const changed=['front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
@@ -106,7 +106,7 @@ export async function studyAction(ctx,d,b,e){
   if(a==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'missed',s.deckId);return true}
   if(!c)return true;
   switch(a){
-  case'study-edit':await quickEdit(ctx,s,c);break;
+  case'study-edit':await quickEdit(ctx,s,c);if(ctx.session===s&&ctx.route==='study')ctx.draw();return true;
   case'study-choice':{
    if(c.type!=='mcq')return true;
    const index=Number(d.index),needed=answerIndices(c).length,before=selection(s);
