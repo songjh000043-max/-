@@ -402,7 +402,7 @@ nav button small{background:var(--surface);color:var(--sky-ink);border-radius:99
 .folder-symbol{background:#fff2cc;color:#916200}
 html[data-theme=dark] .folder-symbol{background:#514325;color:#ffda76}
 .home-heading{padding:2px 0 0}
-.home-heading h1{font-weight:900}
+
 .home-heading .home-stats{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 10px;border-radius:99px;background:var(--sky-soft);color:var(--sky-ink);font-weight:700}
 .home-heading .home-stats svg{width:14px;height:14px;flex:none}
 .panel,.method-tile,.shelf-panel,.attachment-queue,.bulk-card{border:1.5px solid var(--line);border-radius:var(--radius);box-shadow:var(--soft-shadow)}
@@ -459,7 +459,7 @@ dialog::backdrop{background:#15273c70}
  aside{border-radius:0 0 24px 0}
  .study-dock{border-radius:22px 22px 0 0}
  .shelf-panel{border-radius:26px 26px 0 0}
- .home-heading h1{font-size:23px}
+ 
  .decktile:hover,.foldertile:hover{box-shadow:var(--soft-shadow)}
  .library-list .decktile:hover,.library-list .foldertile:hover{box-shadow:none}
 }
@@ -616,3 +616,15 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
  .study-nav,.study-middle{gap:4px}
 }
 @media(prefers-reduced-motion:reduce){.study-middle.is-rated button{animation:none}}
+
+/* Independent shortcut buttons prevent a key change from triggering the adjacent study action. */
+.study-control{display:flex;align-items:center;min-width:0;gap:4px}
+.study-control>button:not(.study-key){flex:1;min-width:0;width:auto;height:100%}
+.study-key.key-bind{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:0;width:auto;height:auto;min-height:30px;margin:0;padding:4px 5px;border-radius:9px;box-shadow:none;background:var(--sub);color:var(--ink);font-size:10px;line-height:1.2}
+.study-key.key-bind kbd{font:inherit;font-weight:800;border:0;background:none;padding:0;color:inherit;white-space:nowrap}
+.study-key.key-bind.capturing{outline:2px solid var(--sky);background:var(--sky-soft);color:var(--sky-ink)}
+.study-star-control .study-key{margin-right:3px}
+.study-nav .study-key.key-bind{min-height:30px}
+.home-heading h1{overflow-wrap:anywhere}
+.crumb button[aria-current="page"]{color:var(--sky-ink);font-weight:800}
+@media(max-width:850px){.study-key.key-bind{display:none}.study-control{gap:0}}
