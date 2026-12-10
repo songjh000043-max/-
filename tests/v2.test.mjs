@@ -272,3 +272,11 @@ test('remote history pagination preserves descending revisions and requests the 
  const {api}=fake(),calls=[];Object.assign(api,{collection:(_, ...a)=>a.join('/'),orderBy:(...args)=>['order',...args],startAfter:v=>['after',v],limit:v=>['limit',v],query:(...args)=>args,getDocsFromServer:async q=>{calls.push(q);return {docs:[{data:()=>({revision:7,savedAt:123,decks:2,cards:3})}]}}});
  const remote=makeRemote(api,null,'u');assert.deepEqual(await remote.listHistory({before:8,limit:41}),[{revision:7,savedAt:123,decks:2,cards:3}]);assert.deepEqual(calls[0].slice(1),[['order','revision','desc'],['after',8],['limit',41]]);
 });
+
+import {libraryStats} from '../public/v2/library-ui.mjs';
+test('library stats count descendants once and use evaluated cards rather than views or event count',()=>{
+ const s={folders:[{id:'p',parentId:null},{id:'c',parentId:'p'},{id:'other',parentId:null}],decks:[{id:'a',folderId:'p'},{id:'b',folderId:'c'},{id:'d',folderId:'other'}],cards:[{id:'1',deckId:'a'},{id:'2',deckId:'b'},{id:'3',deckId:'b'},{id:'4',deckId:'b'},{id:'5',deckId:'d'}],ratings:{'1':'known','2':'missed','3':'seen','5':'known'}};
+ assert.deepEqual(libraryStats(s,'p'),{decks:2,cards:4,rated:2,pct:50});
+ assert.deepEqual(libraryStats(s,null),{decks:3,cards:5,rated:3,pct:60});
+ assert.deepEqual(libraryStats(s,'empty'),{decks:0,cards:0,rated:0,pct:0});
+});

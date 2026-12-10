@@ -400,8 +400,7 @@ nav button small{background:var(--surface);color:var(--sky-ink);border-radius:99
 html[data-theme=dark] .folder-symbol{background:#514325;color:#ffda76}
 .home-heading{padding:2px 0 0}
 
-.home-heading .home-stats{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 10px;border-radius:99px;background:var(--sky-soft);color:var(--sky-ink);font-weight:700}
-.home-heading .home-stats svg{width:14px;height:14px;flex:none}
+.home-heading .home-stats{display:block;margin:5px 0 0;padding:0;background:transparent;color:var(--muted);font-weight:600;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .panel,.method-tile,.shelf-panel,.attachment-queue,.bulk-card{border:1.5px solid var(--line);border-radius:var(--radius);box-shadow:var(--soft-shadow)}
 .decktile{border:1.5px solid var(--line);border-top:4px solid var(--item-color);border-radius:20px;box-shadow:var(--soft-shadow)}
 .decktile:hover{box-shadow:var(--float-shadow)}
