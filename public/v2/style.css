@@ -964,3 +964,4 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .photo-fold-body{padding:10px;display:grid;justify-items:center}
 .active-study .photo-fold-body img{max-height:42dvh;max-width:100%;object-fit:contain}
 .active-study .photo-fold-body .imagewrap img{max-height:none}
+.active-study .study-type-mcq .mcq-count{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.02em;min-width:3.2em;text-align:center}
