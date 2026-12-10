@@ -677,3 +677,33 @@ textarea.deck-inline-input.description-input{display:block;width:100%;min-height
 .heading-path .path-chevron{font-size:.8em;flex:none;font-weight:600}
 .library-toolbar{justify-content:flex-end}
 @media(max-width:850px){.home-heading h1.heading-path{font-size:23px}.home-heading .heading-path{gap:2px 6px}.library-toolbar{justify-content:flex-start}}
+
+/* Image MCQs keep the picture on the left and the question, choices and feedback
+   on the right. Revealing an answer must not move or shrink the picture column. */
+.photo-mcq-layout,.photo-mcq-media,.photo-mcq-options{display:grid;gap:10px;min-width:0;align-content:start}
+.photo-mcq-media>img{max-width:100%;width:auto;height:auto;object-fit:contain}
+@media(min-width:851px){
+ .photo-mcq-layout{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;align-items:start}
+ .photo-mcq-media,.photo-mcq-options{min-width:0;min-height:0}
+ .photo-mcq-media>img{max-height:65dvh}
+ .photo-mcq-options>.prompt{font-size:clamp(16px,1.6vw,23px)}
+ .photo-mcq-options .choice{width:100%;text-align:left}
+}
+@media(min-width:851px) and (min-height:580px){
+ .active-study:has(.photo-mcq){height:calc(100dvh - var(--header-h,72px) - 24px);min-height:360px}
+ .active-study>.question.photo-mcq{display:grid;grid-template-rows:minmax(0,1fr);flex:1;min-height:0;overflow:hidden;align-content:stretch;gap:10px}
+ .photo-mcq>.study-question-body{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+ .photo-mcq>.study-question-body>.row,.photo-mcq>.study-question-body>.study-card-note{flex:none}
+ .photo-mcq>.study-question-body>.study-card-note{max-height:4.5em;overflow:auto}
+ .photo-mcq-layout{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+ .photo-mcq-media,.photo-mcq-options{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 4px 4px 2px}
+ .photo-mcq-media{container-type:size;align-content:start}
+ .active-study .photo-mcq-media>img{max-height:calc(100cqh - 6px);max-width:100%;object-fit:contain}
+ .active-study .photo-mcq-media .imagewrap{justify-self:center;max-width:100%}
+ .active-study .photo-mcq-media .imagewrap img{max-height:none}
+ .active-study:has(.photo-mcq)>.study-dock{position:static;flex:none}
+ .active-study:has(.photo-mcq)>.source{flex:none;max-height:3em;overflow:auto;margin:0}
+}
+@media(max-width:850px){
+ .photo-mcq-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+}

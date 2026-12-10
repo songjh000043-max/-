@@ -413,3 +413,14 @@ test('library heading is the full clickable breadcrumb without a duplicate path'
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await crumb.nth(1).click();await expect(title).toHaveText('홈 › Parent');await crumb.first().click();await expect(title).toHaveText('홈')
 
 });
+
+test('image MCQ keeps the photo left and choices right before and after grading, with mobile fallback',async({page})=>{
+ await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Photo study');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Choose the correct structure');await page.locator('#choices').fill('A\nB\nC\nD\nE');await page.locator('#correctChoice').fill('2');await page.locator('#backEditor').fill('Explanation for the correct choice');
+ const photo=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=800;canvas.height=1200;const c=canvas.getContext('2d');c.fillStyle='#b4d5de';c.fillRect(0,0,800,1200);return canvas.toDataURL('image/png').split(',')[1]});
+ await page.locator('[data-media-file="front"]').setInputFiles({name:'tall.png',mimeType:'image/png',buffer:Buffer.from(photo,'base64')});await expect(page.locator('.mediaarea img')).toHaveCount(1);await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="all"]').click();
+ const left=page.locator('.photo-mcq-media'),right=page.locator('.photo-mcq-options'),image=left.locator('img'),answer=right.locator('.answer');
+ await expect(image).toBeVisible();await expect(right.locator('.choice')).toHaveCount(5);await expect(answer).toHaveCount(0);
+ const l=await left.boundingBox(),r=await right.boundingBox(),img=await image.boundingBox(),last=await right.locator('.choice').last().boundingBox();expect(r.x).toBeGreaterThan(l.x+l.width-1);expect(img.height).toBeLessThanOrEqual(l.height+1);expect(last.y+last.height).toBeLessThanOrEqual(r.y+r.height+1);
+ await page.locator('[data-action="study-reveal"]').click();await expect(answer).toContainText('Explanation for the correct choice');const after=await left.boundingBox();expect(Math.abs(after.width-l.width)).toBeLessThan(2);expect(Math.abs(after.x-l.x)).toBeLessThan(2);const dock=await page.locator('.study-dock').boundingBox();expect(dock.y+dock.height).toBeLessThanOrEqual(851);
+ await page.setViewportSize({width:390,height:844});const mobileLeft=await left.boundingBox(),mobileRight=await right.boundingBox();expect(mobileRight.y).toBeGreaterThanOrEqual(mobileLeft.y+mobileLeft.height-1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
