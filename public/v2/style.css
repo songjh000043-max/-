@@ -965,3 +965,9 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .active-study .photo-fold-body img{max-height:42dvh;max-width:100%;object-fit:contain}
 .active-study .photo-fold-body .imagewrap img{max-height:none}
 .active-study .study-type-mcq .mcq-count{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.02em;min-width:3.2em;text-align:center}
+/* Per-choice copy button (copies the choice text only; never grades). */
+.active-study .study-type-mcq .choice>.choice-copy{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-4px -4px -4px 2px;border-radius:9px;color:var(--muted);opacity:.55;cursor:copy;transition:opacity .12s,background .12s,color .12s}
+.active-study .study-type-mcq .choice>.choice-copy svg{width:16px;height:16px}
+.active-study .study-type-mcq .choice:hover>.choice-copy{opacity:.85}
+.active-study .study-type-mcq .choice>.choice-copy:hover{opacity:1;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.active-study .study-type-mcq .choice>.choice-copy.copied{opacity:1;color:#fff;background:var(--brand)}
