@@ -90,7 +90,8 @@ function animateView(){
  }
  if(route==='home'&&prior.route==='home'&&folder!==prior.folder){
   const back=folder===null||prior.path.includes(folder);
-  const frames=[{opacity:.5,transform:'translateX('+(back?-16:16)+'px)'},{opacity:1,transform:'translateX(0)'}];
+  // Keep motion within the mobile content gutter, even if the viewport is resized mid-animation.
+  const frames=[{opacity:.5,transform:back?'translateX(max(-16px, -2vw))':'translateX(min(16px, 2vw))'},{opacity:1,transform:'translateX(0)'}];
   for(const el of main.querySelectorAll(':scope > .home-heading,:scope > .toolbar,:scope > .selectionbar,:scope > .foldergrid,:scope > .deckgrid'))motion(el,frames,back?'folder-exit':'folder-enter',200);
   return
  }

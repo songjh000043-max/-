@@ -709,3 +709,6 @@ textarea.deck-inline-input.description-input{display:block;width:100%;min-height
 .study-edit-control{display:inline-flex;align-items:center;gap:0;min-width:0;border:1.5px solid var(--line);border-radius:13px;background:var(--surface);--group-ink:var(--ink);--group-bg:var(--surface)}
 .study-edit-control>button.icon{flex:none}
 @media(max-width:850px){.study-edit-control{border:0;background:transparent}}
+
+/* Contain horizontal folder transitions without creating a vertical scroll container. */
+body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
