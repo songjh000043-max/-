@@ -732,3 +732,14 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 /* Only the persistent cursor supplies a filled menu highlight. */
 #nav>button:not(:disabled):hover{background:transparent;color:var(--sky-ink)}
 #nav>button:not(:disabled):active{transform:none;box-shadow:none}
+
+/* Study position and immediately accessible global advance switches. */
+.study-position{font-size:18px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.deck-total{font-size:13px;font-weight:750}
+.deck-total.deck-position{color:var(--sky-ink)}
+.active-study>.study-options{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none}
+.study-options .inline-switch{min-width:0;flex:0 1 auto;gap:7px;padding:3px 8px;font-weight:700;font-size:12px;min-height:36px;white-space:nowrap}
+.study-options .switch-ui{min-height:32px;min-width:0;gap:3px}
+.study-options .switch-track{transform:scale(.84);transform-origin:center}
+.study-options .switch-label{display:none}
+@media(max-width:850px){.study-position{font-size:16px}.active-study>.study-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.study-options .inline-switch{white-space:normal;font-size:11px;justify-content:space-between;gap:2px;padding:2px 5px}.study-options .switch-track{transform:scale(.78)}.library-list .deck-total{font-size:11px}.library-list .deck-position{font-size:12px}}

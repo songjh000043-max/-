@@ -11,7 +11,7 @@ export const PREFS=[
 ];
 const AUTO_MOVE=[
  ['autoCorrectQuiz','객관식/주관식 정답 시 자동 이동','정답을 맞히면 다음 문제로 이동합니다.',true],
- ['autoCorrectCard','일반 카드 암기 완료 시 자동 이동','암기 완료를 누르면 다음 카드로 이동합니다.',true]
+ ['autoCorrectCard','암기 완료 시 자동 이동','암기 완료를 누르면 모든 카드 유형에서 다음 문제로 이동합니다.',true]
 ];
 const validMode=v=>v==='individual'||v==='batch';
 export function deckPrefs(s,deck){const local=deck?.studySettings||{},global=s.settings||{};return {random:typeof local.random==='boolean'?local.random:typeof global.random==='boolean'?global.random:false,gradingMode:validMode(local.gradingMode)?local.gradingMode:validMode(global.gradingMode)?global.gradingMode:'batch',shuffleChoices:typeof local.shuffleChoices==='boolean'?local.shuffleChoices:typeof global.shuffleChoices==='boolean'?global.shuffleChoices:true}}
@@ -19,7 +19,8 @@ export function prefs(s,deck){
  const settings=s.settings||{},legacy=typeof settings.autoCorrect==='boolean'?settings.autoCorrect:true;
  return {...deckPrefs(s,deck),autoGrade:true,autoCorrect:legacy,autoCorrectQuiz:typeof settings.autoCorrectQuiz==='boolean'?settings.autoCorrectQuiz:legacy,autoCorrectCard:typeof settings.autoCorrectCard==='boolean'?settings.autoCorrectCard:legacy}
 }
-export function autoAdvanceFor(s,type){const p=prefs(s,null);return ['mcq','text','image'].includes(type)?p.autoCorrectQuiz:p.autoCorrectCard}
+export function autoAdvanceFor(s,trigger){const p=prefs(s,null);return trigger==='correct'?p.autoCorrectQuiz:trigger==='memorized'?p.autoCorrectCard:false}
+export function inlineAutoSwitches(s){const p=prefs(s,null);return '<div class="study-options" role="group" aria-label="자동 이동 설정">'+AUTO_MOVE.map(([key,title])=>'<label class="inline-switch"><span>'+ (key==='autoCorrectQuiz'?'정답 시 자동 이동':title)+'</span><span class="switch-ui"><input type="checkbox" role="switch" aria-label="'+title+'" data-pref="'+key+'" data-pref-scope="study" '+(p[key]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>').join('')+'</div>'}
 export function switches(values,prefix='deck'){const rows=prefix==='overall'?AUTO_MOVE:PREFS,scope=prefix==='overall'?'global':prefix;return rows.map(([k,title,desc])=>k==='gradingMode'?'<div class="switch-row grading-setting"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><div class="grading-options"><div class="grading-segment" role="radiogroup" aria-label="객관식/주관식 자동채점">'+[['batch','일괄'],['individual','개별']].map(([mode,label])=>'<label class="grading-segment-option"><input type="radio" name="grading-mode-'+scope+'" data-pref="'+k+'" data-pref-scope="'+scope+'" value="'+mode+'" '+(values[k]===mode?'checked':'')+'><span>'+label+'</span></label>').join('')+'</div><span class="small muted">일괄: 모두 선택 후 · 개별: 즉시</span></div></div>':'<label class="switch-row"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" data-pref="'+k+'" data-pref-scope="'+scope+'" '+(values[k]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>').join('')}
 const refs=c=>[...(c.frontMedia||[]),...(c.backMedia||[]),...(c.originalMedia||[])];
 const snapshot=(s,id)=>JSON.stringify([s.decks.find(d=>d.id===id)||null,s.cards.filter(c=>c.deckId===id)]);

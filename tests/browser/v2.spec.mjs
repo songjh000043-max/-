@@ -44,7 +44,7 @@ test('progress merges viewed-only into unlearned; custom shortcut persists',asyn
  await page.keyboard.press('Digit2');await expect(page.locator('[data-rating="missed"]')).toHaveClass(/primary/);
  await page.keyboard.press('ArrowRight');await expect(page.locator('.prompt')).toContainText('Third');
  await page.locator('[data-action="study-exit"]').click();
- await expect(page.locator('.decktile .progress-track')).toHaveAttribute('aria-label','암기 완료 1장, 오답 1장, 미학습 2장');await expect(page.locator('.decktile .progress-percent')).toHaveText(['25%','25%','50%']);await expect(page.locator('.decktile .deck-title-group .deck-total')).toHaveText('4장');await expect(page.locator('.decktile .progress-legend')).toHaveCount(0);await expect(page.locator('.decktile')).not.toContainText('평가한 카드');await expect(page.locator('.decktile [data-action="open-deck"]')).toHaveAttribute('aria-label','덱 편집');await expect(page.locator('.decktile .studybuttons button').first()).toHaveCSS('flex-direction','row');await expect(page.locator('.decktile')).not.toContainText('확인만 함');
+ await expect(page.locator('.decktile .progress-track')).toHaveAttribute('aria-label','암기 완료 1장, 오답 1장, 미학습 2장');await expect(page.locator('.decktile .progress-percent')).toHaveText(['25%','25%','50%']);await expect(page.locator('.decktile .deck-title-group .deck-total')).toHaveText('3 / 4');await expect(page.locator('.decktile .progress-legend')).toHaveCount(0);await expect(page.locator('.decktile')).not.toContainText('평가한 카드');await expect(page.locator('.decktile [data-action="open-deck"]')).toHaveAttribute('aria-label','덱 편집');await expect(page.locator('.decktile .studybuttons button').first()).toHaveCSS('flex-direction','row');await expect(page.locator('.decktile')).not.toContainText('확인만 함');
  await page.locator('[data-nav="settings"]').click();
  await page.locator('[data-action="bind-shortcut"][data-key-action="next"]').click();
  await page.keyboard.press('KeyR');await expect(page.locator('#toast')).toContainText('이미 지정된 키');
@@ -543,4 +543,20 @@ test('sidebar indicator stays mounted and moves continuously even when interrupt
  const result=await cursor.evaluate(el=>{const a=el.getAnimations().find(a=>a.id==='nav-cursor-slide');a.pause();a.currentTime=0;const start=el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top;a.finish();return {start,end:el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top,same:el===window.originalCursor&&document.querySelector('#nav [data-nav="home"]')===window.originalHome}});
  expect(result.same).toBeTruthy();expect(result.start).toBeCloseTo(mid,0);expect(result.end).toBeCloseTo(await top(page.locator('#nav [data-nav="settings"]')),0);
  await page.emulateMedia({reducedMotion:'reduce'});await navTo(page,'home');await expect(home).toHaveAttribute('aria-current','page');expect(await top(cursor)).toBeCloseTo(start,0);expect(await cursor.evaluate(el=>el.getAnimations().length)).toBe(0)
+});
+
+test('study controls change both global advance actions and resume position appears beside deck name',async({page})=>{
+ await open(page);await make(page,'deck','Advance controls');
+ for(const title of ['First question','Second question','Third question']){
+  await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill(title);await page.locator('#choices').fill('Wrong\nRight');await page.locator('#correctChoice').fill('2');await save(page)
+ }
+ await finishDeck(page,{manual:true});await expect(page.locator('.deck-total')).toHaveText('3장');await page.locator('[data-action="study"][data-mode="all"]').click();
+ const q=page.locator('.study-options [data-pref="autoCorrectQuiz"]'),m=page.locator('.study-options [data-pref="autoCorrectCard"]');
+ await expect(q).not.toBeChecked();await expect(m).not.toBeChecked();await m.setChecked(true);await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.study-feedback')).not.toContainText('다음 카드로 이동');await page.waitForTimeout(850);await expect(page.locator('.prompt')).toHaveText('First question');
+ await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toHaveText('Second question');await expect(page.locator('.study-position')).toHaveText('2 / 3');
+ await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.deck-title-group .deck-position')).toHaveText('2 / 3');await page.reload();await expect(page.locator('.deck-position')).toHaveText('2 / 3');
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Second question');await expect(q).not.toBeChecked();await expect(m).toBeChecked();await q.setChecked(true);await m.setChecked(false);
+ await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.prompt')).toHaveText('Third question');
+ await page.locator('[data-action="study-reveal"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await page.waitForTimeout(850);await expect(page.locator('.study-position')).toHaveText('3 / 3');
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-pref="autoCorrectQuiz"]')).toBeChecked();await expect(page.locator('[data-pref="autoCorrectCard"]')).not.toBeChecked();await expect(page.getByText('일반 카드 암기 완료 시 자동 이동')).toHaveCount(0);
 });
