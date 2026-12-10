@@ -57,7 +57,7 @@
 
 ## 4. 데이터 구조 (state, schema 2)
 `{folders[{id,name,parentId,color,star}], decks[{id,name,folderId,color,description,studySettings}], cards[], ratings{cardId:'seen'|'known'|'missed'}, events[], trash[{id,deletedAt,folders,decks,cards(+index),ratings,events}], media{sha256:{data:dataURL}}, settings{sort,layout,theme,shortcuts,sessions{deckId:세션},autoCorrectQuiz,autoCorrectCard,copyBaselines}}`
-카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`.
+카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시·있으면 fitText 끔).
 - MCQ의 `back`은 해설 역할(정답 아님). 클로즈는 `{{정답}}`.
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
 

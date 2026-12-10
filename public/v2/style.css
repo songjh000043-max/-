@@ -990,3 +990,13 @@ dialog{padding:var(--dlg-pad)!important}
 .grading-segment-option span{transition:color 180ms}
 .grading-segment-option input:not(:checked):hover+span{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.grading-segment::before{transition:none}}
+/* Photos attached to individual MCQ choices */
+.active-study .study-type-mcq .choice .choice-media{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin-top:6px}
+.active-study .study-type-mcq .choice .choice-media img{display:block;max-width:min(100%,320px);max-height:160px;width:auto;height:auto;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:var(--surface)}
+.active-study .study-type-mcq .choice:has(.choice-media){align-items:flex-start}
+.active-study .study-type-mcq .choice:has(.choice-media)>.choice-no{margin-top:1px}
+.quick-option-photos .quick-opt-rows{display:grid;gap:8px}
+.quick-opt-row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 8px;border:1px dashed var(--line);border-radius:10px}
+.quick-opt-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-opt-label b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--sub);color:var(--ink);font-size:.85em;margin-right:4px}
+.active-study .study-type-mcq .choice .choice-media img{margin:0!important}

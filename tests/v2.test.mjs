@@ -332,3 +332,15 @@ test('quick edit can change the card type and keeps MCQ answers stored when leav
  const back=quickCardUpdate(mcq,{type:'basic',back:'Ans'});assert.equal(back.type,'basic');assert.equal(back.back,'Ans');assert.deepEqual(back.options,['Ans','Other']);
  assert.throws(()=>quickCardUpdate(basic,{type:'image'}),/사진/);assert.throws(()=>quickCardUpdate({...basic,type:'occlusion'},{type:'basic'}),/유형/);assert.throws(()=>quickCardUpdate(basic,{type:'mcq',options:'Only',numbers:'1'}));
 });
+
+test('choice photos: kept by media cleanup, aligned on quick edit, imported from JSON',async()=>{
+ const card={id:'m',deckId:'d',type:'mcq',front:'Q',options:['A','B','C'],correctIndex:1,frontMedia:[],backMedia:[]};
+ const withPhoto=quickCardUpdate(card,{optionMedia:[[],['k1'],[]]});assert.deepEqual(withPhoto.optionMedia,[[],['k1'],[]]);
+ assert.deepEqual(quickCardUpdate(withPhoto,{optionMedia:[[],['k1'],[]]}),withPhoto);assert.deepEqual(quickCardUpdate(withPhoto,{options:'X\nA\nB\nC',numbers:'3',optionMedia:[[],[],['k1'],[]]}).optionMedia,[[],[],['k1'],[]]);
+ assert.equal('optionMedia' in quickCardUpdate(withPhoto,{optionMedia:[[],[],[]]}),false);
+ const s=M.empty();const d=M.createDeck(s,'D');s.media.k1={data:'data:image/png;base64,AA=='};s.media.k2={data:'data:image/png;base64,AB=='};s.cards.push({...withPhoto,deckId:d.id});
+ M.collectMedia(s);assert.ok(s.media.k1);assert.equal(s.media.k2,undefined);M.validate(s);
+ const {cards}=M.parseImportJSON(JSON.stringify([{question:'Q',options:['A','B'],answer:2,optionImages:[null,'data:image/png;base64,AA==']}]));
+ assert.deepEqual(cards[0].optionMedia,[[],['data:image/png;base64,AA==']]);
+ assert.equal(d.studySettings.gradingMode,'individual');assert.equal(d.studySettings.shuffleChoices,false);assert.equal(d.studySettings.random,false);
+});

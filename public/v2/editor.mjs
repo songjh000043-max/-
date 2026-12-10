@@ -11,7 +11,7 @@ function asDraft(c,deckId){return{...structuredClone(c||{}),id:M.id(),cardId:c?.
 function draftContent(d){
  const str=k=>String(d[k]??'').trim(),arr=k=>d[k]||[];
  const source=Object.fromEntries(Object.entries(d.source||{}).filter(([_,v])=>v!==null&&v!==undefined&&String(v).trim()!=='').sort(([a],[b])=>a.localeCompare(b)));
- return {type:d.type||'basic',front:str('front'),back:str('back'),frontHtml:str('frontHtml'),backHtml:str('backHtml'),note:str('note'),labs:str('labs'),explanation:str('explanation'),frontMedia:arr('frontMedia'),backMedia:arr('backMedia'),originalMedia:arr('originalMedia'),options:arr('options').map(x=>String(x).trim()).filter(Boolean),correctIndices:M.answerIndices(d).sort((a,b)=>a-b),accepted:arr('accepted'),source,masks:arr('masks'),annotations:arr('annotations'),maskImageIndex:d.maskImageIndex||0,targetMask:d.targetMask??0,autoSplit:!!d.autoSplit,star:!!d.star}
+ return {type:d.type||'basic',front:str('front'),back:str('back'),frontHtml:str('frontHtml'),backHtml:str('backHtml'),note:str('note'),labs:str('labs'),explanation:str('explanation'),frontMedia:arr('frontMedia'),backMedia:arr('backMedia'),originalMedia:arr('originalMedia'),options:arr('options').map(x=>String(x).trim()).filter(Boolean),optionMedia:arr('optionMedia'),correctIndices:M.answerIndices(d).sort((a,b)=>a-b),accepted:arr('accepted'),source,masks:arr('masks'),annotations:arr('annotations'),maskImageIndex:d.maskImageIndex||0,targetMask:d.targetMask??0,autoSplit:!!d.autoSplit,star:!!d.star}
 }
 export function draftHasChanges(d,state){
  if(!d)return false;if(d.kind==='pdf')return !!(d.pdfKey||d.rows?.length);
@@ -43,6 +43,7 @@ export async function materialize(s,d){
  if(d.type==='mcq'){const answers=M.answerIndices(d).sort((a,b)=>a-b);c.correctIndex=answers[0];if(answers.length>1)c.correctIndices=answers}
  for(const side of ['front','back'])for(const ref of d[side+'Media']||[])c[side+'Media'].push(ref.startsWith('data:image/')?await M.attachMedia(s,ref):ref);
  if(d.originalMedia){c.originalMedia=[];for(const ref of d.originalMedia)c.originalMedia.push(ref.startsWith('data:image/')?await M.attachMedia(s,ref):ref)}
+ if(c.type==='mcq'&&Array.isArray(d.optionMedia)&&d.optionMedia.some(x=>Array.isArray(x)&&x.length)){c.optionMedia=[];for(const list of d.optionMedia.slice(0,c.options.length)){const out=[];for(const ref of Array.isArray(list)?list:[])if(typeof ref==='string'&&ref)out.push(ref.startsWith('data:image/')?await M.attachMedia(s,ref):ref);c.optionMedia.push(out)}while(c.optionMedia.length<c.options.length)c.optionMedia.push([])}
  return verify(c)
 }
 async function saveCard(ctx){

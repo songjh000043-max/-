@@ -14,7 +14,7 @@ export function stageTransfer(work,source,ids,mode='copy',index=work.cards.lengt
   const n=structuredClone(c);n.deckId=target;n.origin={deckId:c.deckId,path:pathName(source,c.deckId),cardId:c.id};
   if(mode==='move'){work.settings.pendingMoves[c.id]=JSON.stringify(c);if(source.ratings[c.id])work.ratings[c.id]=source.ratings[c.id]}
   else{n.id=M.id();n.star=false;n.linkedRoot=M.copyRoot(source,c);work.settings.copyBaselines??={};work.settings.copyBaselines[n.id]=structuredClone(n)}
-  for(const ref of [...(c.frontMedia||[]),...(c.backMedia||[]),...(c.originalMedia||[])])if(source.media[ref])work.media[ref]=source.media[ref];
+  for(const ref of M.cardRefs(c))if(source.media[ref])work.media[ref]=source.media[ref];
   insert.push(n)
  }
  work.cards.splice(Math.max(0,Math.min(index,work.cards.length)),0,...insert);return insert.map(c=>c.id)

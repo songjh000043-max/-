@@ -738,3 +738,15 @@ test('quick edit switches a flashcard to MCQ and back without leaving study',asy
 test('new decks start with 개별 grading, no choice shuffling and no random order',async({page})=>{
  await open(page);await make(page,'deck','Defaults');await expect(page.locator('.grading-segment input[value="individual"]')).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"]')).not.toBeChecked();await expect(page.locator('[data-pref="random"]')).not.toBeChecked();
 });
+
+test('quick edit attaches a photo to one choice and study shows it inside that choice',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Choice photos');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Which picture?');await page.locator('#choices').fill('Left\nRight');await page.locator('#correctChoice').fill('2');await save(page);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('.study-card-actions [data-action="study-edit"]').click();
+ await expect(page.locator('.quick-opt-row')).toHaveCount(2);await expect(page.locator('.quick-opt-row').nth(1)).toContainText('Right');
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC','base64');
+ await page.locator('[data-quick-file="opt-1"]').setInputFiles({name:'r.png',mimeType:'image/png',buffer:png});await expect(page.locator('[data-quick-media="opt-1"] img')).toHaveCount(1);
+ await page.locator('#quick-options').fill('Left\nRight\nMiddle');await expect(page.locator('.quick-opt-row')).toHaveCount(3);await expect(page.locator('[data-quick-media="opt-1"] img')).toHaveCount(1);
+ await page.locator('#modalOK').click();const right=page.locator('.choice').filter({hasText:'Right'});await expect(right.locator('.choice-media img')).toHaveCount(1);await expect(page.locator('.choice .choice-media img')).toHaveCount(1);
+ await expect.poll(()=>right.locator('.choice-media img').evaluate(el=>el.complete&&el.naturalWidth>0)).toBeTruthy();
+ await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice').filter({hasText:'Right'}).locator('.choice-media img')).toHaveCount(1);
+});

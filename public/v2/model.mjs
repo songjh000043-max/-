@@ -13,7 +13,8 @@ const unique=(a,label)=>{const s=new Set();for(const x of a){if(typeof x.id!=='s
 export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true}}}
 export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
 export async function attachMedia(s,data){if(typeof data!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data))throw Error('지원하지 않는 이미지 형식');const key=await hash(data);s.media[key]??={data};return key}
-function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia)].filter(x=>typeof x==='string')}
+// optionMedia: optional photos per MCQ choice, aligned with options ([[ref…],[]…]).
+export function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia),...arr(c.optionMedia).flatMap(x=>arr(x))].filter(x=>typeof x==='string')}
 export async function migrateLegacy(old){
  if(old?.schema===2){const s=clone(old);validate(s);return s}
  if(!old||!Array.isArray(old.cards))throw Error('지원하지 않는 이전 데이터 형식');
@@ -168,12 +169,12 @@ function linkedGraph(s,extra=[]){
  return id=>{const seen=new Set([id]),queue=[id];for(let i=0;i<queue.length;i++)for(const n of edges.get(queue[i])||[])if(!seen.has(n)){seen.add(n);queue.push(n)}return seen}
 }
 const CONTENT_GROUPS=[
- ['type'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers'],
+ ['type'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers','optionMedia'],
  ['frontMedia','backMedia','originalMedia','masks','annotations','maskImageIndex','targetMask'],['note'],['labs'],['explanation'],['source']
 ];
 const plainHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function groupValue(c,g){
- if(g[0]==='options')return c.type==='mcq'?[arr(c.options),answerIndices(c).sort((a,b)=>a-b)]:[];
+ if(g[0]==='options')return c.type==='mcq'?[arr(c.options),answerIndices(c).sort((a,b)=>a-b),arr(c.optionMedia).map(x=>arr(x))]:[];
  return g.map(k=>{const v=c[k];if(k==='frontHtml'||k==='backHtml'){const text=c[k.slice(0,-4)]||'';return !v||v===plainHTML(text)||v===plainHTML(text).replace(/\n/g,'<br>')?'':v}
  if(['frontMedia','backMedia','originalMedia','masks','annotations','accepted'].includes(k))return arr(v);
  if(k==='source'){const x=typeof v==='string'?{file:v}:v||{};return Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==''&&x[k]!=null).map(k=>[k,x[k]]))}
@@ -264,6 +265,7 @@ export function parseImportJSON(text){
   c.backMedia=importMedia(x.backMedia??[x.backImage].filter(Boolean),where);
   if(c.type==='mcq'){
    c.options=importList(x.options??x.choices).map(v=>importText(v,where,'options'));
+   {const om=x.optionMedia??x.optionImages??x.choiceImages;if(om!=null){const lists=(Array.isArray(om)?om:importList(om)).map(v=>v==null||v===''?[]:importMedia(Array.isArray(v)?v:[v],where+' 선지 사진'));if(lists.some(l=>l.length))c.optionMedia=c.options.map((_,i)=>lists[i]||[])}}
    let idx;
    if(Array.isArray(x.correctIndices))idx=x.correctIndices.map(Number);
    else if(x.correctIndex!=null&&x.correctIndex!=='')idx=[Number(x.correctIndex)];
