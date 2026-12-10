@@ -1,4 +1,5 @@
 
+import {bindTooltips} from './tooltips.mjs';
 import * as M from './model.mjs';
 import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
@@ -236,7 +237,7 @@ async function chooseLinkedDecks(plan,currentDeckId,currentName){
  const rows=ctx.state.decks.filter(d=>affected.has(d.id)).map(d=>'<label class="linked-deck-option"><input type="checkbox" data-linked-deck="'+esc(d.id)+'" checked><span><strong>'+esc(d.name)+'</strong><span class="small muted">'+esc(M.folderPath(ctx.state,d.folderId).map(f=>f.name).join(' › ')||'홈')+' · '+affected.get(d.id).size+'장</span></span></label>').join('');
  return ask('수정사항을 반영할 덱','<p>가져온 카드와 원본 카드가 연결되어 있습니다. 수정사항을 함께 반영할 덱을 선택하세요.</p><div class="linked-decks"><label class="linked-deck-option"><input type="checkbox" checked disabled><span><strong>'+esc(currentName||ctx.state.decks.find(d=>d.id===currentDeckId)?.name||'현재 덱')+'</strong><span class="small muted">현재 수정 중인 덱 · 항상 저장</span></span></label>'+rows+'</div><p class="small muted">선택한 덱의 카드 내용만 변경됩니다. 학습 기록과 즐겨찾기는 그대로 유지됩니다.</p>',{ok:'선택한 덱에 저장',readValues:()=>[...document.querySelectorAll('#modalBody [data-linked-deck]:checked')].map(x=>x.dataset.linkedDeck)})
 }
-Object.assign(ctx,{mutate,draw,go:route,toast,fail,ask,confirm,chooseLinkedDecks,openDeck,openFolder,persistDrafts,read,store});bindTableTools(document);bindDragSelect(document);Object.defineProperty(ctx,'accountKey',{get:()=>accountKey});
+Object.assign(ctx,{mutate,draw,go:route,toast,fail,ask,confirm,chooseLinkedDecks,openDeck,openFolder,persistDrafts,read,store});bindTableTools(document);bindDragSelect(document);bindTooltips(document);Object.defineProperty(ctx,'accountKey',{get:()=>accountKey});
 async function onAction(d,b,e){
  const k=d.kind,id=d.id;
  if(d.action==='grip')return;

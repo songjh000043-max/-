@@ -48,7 +48,7 @@ export function makeWorkshop(s,folderId,deckId=null){
  const w=M.empty();w.folders=structuredClone(s.folders);w.settings=structuredClone(s.settings);delete w.settings.sessions;
  const deck=d?structuredClone(d):M.createDeck(w,'새 덱',folderId);if(d)w.decks.push(deck);else deck.name='';
  // The in-progress name is kept separately, so the workspace is always valid.
- const name=d?.name||'';if(!d)deck.name='새 덱';deck.studySettings=deckPrefs(s,d);
+ const name=d?.name||'';if(!d)deck.name='새 덱';deck.studySettings=d?deckPrefs(s,d):{...M.NEW_DECK_STUDY}; // new decks: 개별, no shuffle, no random
  w.cards=structuredClone(s.cards.filter(c=>c.deckId===deck.id));for(const c of w.cards){addRefs(w,s,c);if(s.ratings[c.id])w.ratings[c.id]=s.ratings[c.id]}
  return {kind:'deck',id:M.id(),deckId:deck.id,existing:!!d,baseline:d?snapshot(s,d.id):null,initial:deckContent(w,deck,name),name,workspace:w,children:[],bulk:null,tab:'cards',updatedAt:Date.now()}
 }

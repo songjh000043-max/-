@@ -1,0 +1,75 @@
+// Hover tips (native title, like the theme switch). Filled in lazily on first hover so every
+// re-rendered button gets one without touching each template. Existing titles are kept.
+const ACTION = {
+  'study|continue': '이어서 학습 — 하던 곳부터, 없으면 아직 안 푼 카드부터',
+  'study|missed': '오답 복습 — 오답으로 표시한 카드만 다시 학습',
+  'study-reveal': '정답과 해설 보기',
+  'study-submit': '입력한 답 제출',
+  'cloze-all': '빈칸 전체 열기 / 다시 가리기',
+  'cloze-one': '이 빈칸 열기',
+  'study-rate|missed': '다시 보기 — 오답으로 기록',
+  'study-rate|known': '암기 완료 — 외운 카드로 기록',
+  'study-next': '다음 문제',
+  'study-skip': '평가하지 않고 다음 문제로',
+  'study-prev': '이전 문제',
+  'study-exit': '학습 멈추기 — 진행 위치는 저장돼요',
+  'study-retry': '이번 학습에서 틀린 카드만 다시',
+  'study-restart': '이 덱을 처음부터 다시',
+  'study-photo-fold': '사진 펼치기 / 접기',
+  'work-commit': '변경사항을 저장하고 덱 목록으로',
+  'work-undo': '실행 취소',
+  'work-redo': '다시 실행',
+  'select-mode': '여러 개 선택 — 꾹 눌러 끌면 연속으로 선택/해제',
+  'select-all': '모두 선택',
+  'write-cards': '카드 직접 작성 · 일괄 편집',
+  'bulk-save': '작성한 카드 검토 후 저장',
+  'bulk-back': '작성 영역 닫기',
+  'empty-trash': '휴지통 비우기 — 영구 삭제',
+  'export': '백업 파일로 내보내기',
+  'restore-backup': '백업 파일에서 복원',
+  'reset-shortcuts': '단축키를 기본값으로',
+  'bind-shortcut': '클릭한 뒤 새 키를 누르면 단축키가 바뀌어요',
+  'attach-guide': '가져오기 파일 형식 안내',
+};
+const PREF = {
+  autoCorrectQuiz: '객관식·주관식을 맞히면 바로 다음 카드로',
+  autoCorrectCard: '암기 완료를 누르면 바로 다음 카드로',
+  gradingMode: '켜면 선지를 누를 때마다 바로 채점, 끄면 정답 개수만큼 고른 뒤 한 번에 채점',
+  random: '카드 순서를 무작위로',
+  shuffleChoices: '선지 순서를 무작위로',
+};
+const MODE = {
+  batch: '일괄 — 정답 개수만큼 고른 뒤 한 번에 채점',
+  individual: '개별 — 선지를 누를 때마다 바로 채점',
+};
+const TARGET = 'button,[role="button"],[role="switch"],summary,label.inline-switch,label.switch-row,.grading-segment-option,a[href]';
+
+function tipFor(el) {
+  const radio = el.matches('.grading-segment-option') ? el.querySelector('input[value]') : null;
+  if (radio) return MODE[radio.value] || '';
+  const pref = (el.matches('[data-pref]') ? el : el.querySelector('input[data-pref]'))?.dataset.pref;
+  if (pref && PREF[pref] && el.matches('label,[role="switch"],input')) return PREF[pref];
+  const a = el.dataset.action;
+  let tip = a ? (ACTION[a + '|' + (el.dataset.mode || el.dataset.rating || '')] || ACTION[a] || '') : '';
+  if (!tip) {
+    const label = el.getAttribute('aria-label') || '';
+    const visible = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    // Icon-only controls, or ones whose spoken label says more than what is shown.
+    if (label && label !== visible && !visible.includes(label)) tip = label;
+  }
+  // Study controls: add the shortcut key shown beside the button.
+  const key = el.closest('.study-control')?.querySelector('.study-key kbd')?.textContent?.trim();
+  if (tip && key && !el.matches('.study-key')) tip += ' · 단축키 ' + key;
+  return tip;
+}
+
+export function bindTooltips(root = document) {
+  root.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest?.(TARGET);
+    if (!el || el.hasAttribute('title') || el.dataset.tipDone) return;
+    el.dataset.tipDone = '1';
+    const tip = tipFor(el);
+    if (tip) el.setAttribute('title', tip);
+  }, true);
+}

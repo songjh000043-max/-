@@ -64,7 +64,9 @@ export function selectedLibraryCardIds(s,selection){
 }
 export function uniqueName(s,kind,name,parent,except=''){let a=kind==='folder'?s.folders.filter(x=>x.parentId===parent):s.decks.filter(x=>x.folderId===parent);let base=String(name).trim();if(!base)throw Error('이름을 입력하세요.');let n=base,i=2;while(a.some(x=>x.id!==except&&x.name===n))n=base+' '+i++;return n}
 export function createFolder(s,name,parentId=null,c=DEFAULT_FOLDER_COLOR){if(parentId!==null&&!s.folders.some(x=>x.id===parentId))throw Error('상위 폴더 없음');const f={id:id(),name:uniqueName(s,'folder',name,parentId),parentId,color:color(c,DEFAULT_FOLDER_COLOR),createdAt:Date.now(),star:false};s.folders.push(f);return f}
-export function createDeck(s,name,folderId=null,c=DEFAULT_DECK_COLOR){if(folderId!==null&&!s.folders.some(x=>x.id===folderId))throw Error('폴더 없음');const d={id:id(),name:uniqueName(s,'deck',name,folderId),folderId,color:color(c,DEFAULT_DECK_COLOR),createdAt:Date.now(),star:false};s.decks.push(d);return d}
+// New decks always start here (user's choice): 개별 채점, no choice shuffling, no random order. Existing decks keep their own settings.
+export const NEW_DECK_STUDY=Object.freeze({random:false,gradingMode:'individual',shuffleChoices:false});
+export function createDeck(s,name,folderId=null,c=DEFAULT_DECK_COLOR){if(folderId!==null&&!s.folders.some(x=>x.id===folderId))throw Error('폴더 없음');const d={id:id(),name:uniqueName(s,'deck',name,folderId),folderId,color:color(c,DEFAULT_DECK_COLOR),createdAt:Date.now(),star:false,studySettings:{...NEW_DECK_STUDY}};s.decks.push(d);return d}
 export function move(s,kind,itemId,to){
  if(to!==null&&!s.folders.some(f=>f.id===to))throw Error('대상 폴더 없음');
  const item=(kind==='folder'?s.folders:s.decks).find(x=>x.id===itemId);if(!item)throw Error('자료 없음');

@@ -235,7 +235,7 @@ test('saved descriptions appear in grid and list; empty descriptions are omitted
 });
 
 test('multiple answers support batch and immediate per-choice feedback',async({page})=>{
- await open(page);await make(page,'deck','Multi answers');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Choose two');await page.locator('#choices').fill('A\nB\nC\nD\nE\nF\nG');await page.locator('#correctChoice').fill('2, 6');await save(page);await finishDeck(page,{manual:true});
+ await open(page);await make(page,'deck','Multi answers');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Choose two');await page.locator('#choices').fill('A\nB\nC\nD\nE\nF\nG');await page.locator('#correctChoice').fill('2, 6');await save(page);await page.locator('.grading-segment-option:has(input[value="batch"])').click();await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice')).toHaveCount(7);await expect(page.locator('.mcq-count')).toContainText('0/2');
  const choice=i=>page.locator('[data-action="study-choice"][data-index="'+i+'"]');
  await choice(5).click();await expect(page.locator('.mcq-count')).toContainText('1/2');await expect(page.locator('.choice.right')).toHaveCount(0);await choice(5).click();await expect(page.locator('.mcq-count')).toContainText('0/2');await choice(1).click();await choice(5).click();await expect(page.locator('.choice.right')).toHaveCount(2);await expect(page.locator('.study-feedback')).toContainText('정답입니다');await expect(page.locator('[data-action="study-next"]')).toBeEnabled();
@@ -370,7 +370,7 @@ test('selected decks move into one new folder without copying cards',async({page
 test('grading mode is a direct two-option switch and persists per deck on mobile',async({page})=>{
  await open(page);await make(page,'deck','Grading switch');await page.setViewportSize({width:390,height:844});
  const batch=page.locator('[data-pref="gradingMode"][value="batch"]'),individual=page.locator('[data-pref="gradingMode"][value="individual"]');
- await expect(page.locator('.grading-segment')).toHaveCSS('border-radius','999px');await expect(page.locator('.grading-segment-option span').first()).toHaveCSS('border-radius','999px');await expect(batch).toBeChecked();await expect(individual).not.toBeChecked();await individual.check();await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await individual.check();
+ await expect(page.locator('.grading-segment')).toHaveCSS('border-radius','999px');await expect(page.locator('.grading-segment-option span').first()).toHaveCSS('border-radius','999px');await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await expect(individual).not.toBeChecked();await individual.check();await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await individual.check();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);await page.reload();await page.locator('[data-action="open-deck"]').click();await expect(individual).toBeChecked();
 });
@@ -733,4 +733,8 @@ test('quick edit switches a flashcard to MCQ and back without leaving study',asy
  await page.locator('#quick-options').fill('Paris\nLyon\nNice');await page.locator('#modalOK').click();await expect(page.locator('.choice')).toHaveCount(3);await expect(page.locator('.study-question-body .tag')).toHaveText('객관식');
  await page.locator('.study-card-actions [data-action="study-edit"]').click();await page.locator('#quick-type').selectOption('basic');await expect(page.locator('#quick-back')).toHaveValue('Paris');await page.locator('#modalOK').click();
  await expect(page.locator('.choice')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Capital of France?');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('Paris');
+});
+
+test('new decks start with 개별 grading, no choice shuffling and no random order',async({page})=>{
+ await open(page);await make(page,'deck','Defaults');await expect(page.locator('.grading-segment input[value="individual"]')).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"]')).not.toBeChecked();await expect(page.locator('[data-pref="random"]')).not.toBeChecked();
 });
