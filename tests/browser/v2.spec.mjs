@@ -592,7 +592,7 @@ test('home remembers nested folder after visiting other menus and parent button 
  test('MCQ choices share one compact font size even when one choice wraps',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);await make(page,'deck','Choice sizing');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('발열로 내원하였다.\n혈압 90/60 mmHg, 맥박 112회/분\nAST 182 U/L, ALT 205 U/L\n가장 적절한 초기 검사는?');await page.locator('#choices').fill('MRCP\n복부 CT (조영증강) 및 내시경 역행 담췌관 조영술을 함께 시행하여 담관 결석 여부를 확인한다\n복부 초음파');await page.locator('#correctChoice').fill('3');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.choice')).toHaveCount(3);await page.waitForTimeout(200);
  const m=await page.locator('.choice').evaluateAll(els=>els.map(el=>{const c=getComputedStyle(el),lh=parseFloat(c.lineHeight),pad=parseFloat(c.paddingTop)+parseFloat(c.paddingBottom)+parseFloat(c.borderTopWidth)+parseFloat(c.borderBottomWidth);return{size:c.fontSize,lines:Math.round((el.getBoundingClientRect().height-pad)/lh),h:el.getBoundingClientRect().height,lh,pad}}));
- expect(new Set(m.map(x=>x.size)).size).toBe(1);const tall=m.reduce((a,b)=>b.h>a.h?b:a);expect(tall.lines).toBeGreaterThan(1);expect(tall.h).toBeLessThanOrEqual(tall.lines*tall.lh+tall.pad+2);expect(await page.locator('.choice .choice-no').first().textContent()).toBe('1');await expect(page.locator('.prompt .lab-block .lab-line')).toHaveCount(2);await expect(page.locator('.prompt .lab-block')).toContainText('AST 182 U/L');
+ expect(new Set(m.map(x=>x.size)).size).toBe(1);const tall=m.reduce((a,b)=>b.h>a.h?b:a);expect(tall.lines).toBeGreaterThan(1);expect(tall.h).toBeLessThanOrEqual(tall.lines*tall.lh+tall.pad+2);expect(await page.locator('.choice .choice-no').first().textContent()).toBe('1');await expect(page.locator('.lab-panel')).toHaveCount(0);
  });
 
  test('composer can immediately reopen after a close transition',async({page})=>{
@@ -631,4 +631,23 @@ test('explanation tables render in study, convert pasted spreadsheet cells and i
  await page.locator('[data-action="study"][data-mode="all"]').click();await page.locator('.choice').first().click();
  const table=page.locator('.answer .text-table');await expect(table).toBeVisible();await expect(table.locator('th')).toHaveText(['구분','내치핵','외치핵']);await expect(table.locator('tbody tr')).toHaveCount(2);await expect(page.locator('.answer .text-block')).toHaveText('비교표');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
+
+test('labs field renders a compact panel; quick edit moves selected stem text into labs and edits photos',async({page})=>{
+ await open(page);await make(page,'deck','Labs');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('발열로 내원하였다.\n혈압 90/60 mmHg, 맥박 112회/분\n가장 적절한 치료는?');await page.locator('#cardLabs').fill('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL');await page.locator('#choices').fill('ERCP\n항생제');await page.locator('#correctChoice').fill('1');await save(page);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.lab-panel .lab-item')).toHaveText(['AST 182 U/L','ALT 205 U/L','백혈구 18,500/㎕','CRP 18.2 mg/dL']);
+ await page.locator('[data-action="study-edit"]').click();const front=page.locator('#quick-front');await expect(front).toBeVisible();
+ await front.evaluate(el=>{const t='혈압 90/60 mmHg, 맥박 112회/분';const a=el.value.indexOf(t);el.focus();el.setSelectionRange(a,a+t.length)});await page.locator('[data-quick-move-labs]').click();
+ await expect(front).toHaveValue('발열로 내원하였다.\n가장 적절한 치료는?');await expect(page.locator('#quick-labs')).toHaveValue('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL\n혈압 90/60 mmHg, 맥박 112회/분');
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC','base64');
+ await page.locator('[data-quick-file="front"]').setInputFiles({name:'a.png',mimeType:'image/png',buffer:png});await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(1);
+ await page.locator('#modalOK').click();await expect(page.locator('.photo-mcq-media img, .question img')).toHaveCount(1);await expect(page.locator('.lab-panel .lab-item')).toHaveCount(6);await expect(page.locator('.prompt').first()).not.toContainText('mmHg');
+ await page.locator('[data-action="study-edit"]').click();await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(1);await page.locator('[data-quick-remove="front"]').click();await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(0);await page.locator('#modalOK').click();await expect(page.locator('.question img')).toHaveCount(0);
+});
+test('JSON labs, problem and description keys import',async({page})=>{
+ await open(page);await make(page,'deck','JSON labs');await page.locator('[data-action="attach-file"]').click();
+ await page.locator('#workFile').setInputFiles({name:'cards.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',problem:'Q labs',options:['a','b'],correctIndices:[0],labs:['Na 135 mEq/L','K 4.1 mEq/L'],description:'2025 기출'}]))});
+ await expect(page.locator('[data-field="front"]')).toHaveValue('Q labs');await expect(page.locator('[data-field="note"]')).toHaveValue('2025 기출');await expect(page.locator('[data-field="labs"]')).toHaveValue('Na 135 mEq/L\nK 4.1 mEq/L');
+ await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.lab-panel .lab-item')).toHaveText(['Na 135 mEq/L','K 4.1 mEq/L']);
 });

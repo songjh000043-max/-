@@ -167,7 +167,7 @@ function linkedGraph(s,extra=[]){
 }
 const CONTENT_GROUPS=[
  ['type'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers'],
- ['frontMedia','backMedia','originalMedia','masks','annotations','maskImageIndex','targetMask'],['note'],['explanation'],['source']
+ ['frontMedia','backMedia','originalMedia','masks','annotations','maskImageIndex','targetMask'],['note'],['labs'],['explanation'],['source']
 ];
 const plainHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function groupValue(c,g){
@@ -200,7 +200,7 @@ export function applyLinkedEdits(s,plan,selected,verify=()=>{}){
 
 // JSON card import: accepts the documented format plus common variants produced by ChatGPT and similar tools.
 // Returns plain card objects for the review editor, or throws an Error whose message names the card and the problem.
-const IMPORT_ALIASES=['question','prompt','answer','choices','image','images','frontImage','backImage','correct','correctAnswer','answerIndex','answers'];
+const IMPORT_ALIASES=['question','prompt','answer','choices','image','images','frontImage','backImage','correct','correctAnswer','answerIndex','answers','lab','labValues','problem','description'];
 const CIRCLED='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 export function stripCodeFence(text){
  const t=String(text).replace(/^﻿/,'').trim(),m=t.match(/```[a-zA-Z0-9_-]*[^\S\n]*\n([\s\S]*?)\n?```/);
@@ -251,8 +251,9 @@ export function parseImportJSON(text){
   const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 합니다.');
   const c={...x};for(const k of IMPORT_ALIASES)delete c[k];
   const mcq=isMCQ(x);c.type=x.type||(mcq?'mcq':'basic');if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
-  c.front=importText(x.front??x.question??x.prompt,where,'front');
-  c.note=importText(x.note,where,'note');c.explanation=importText(x.explanation,where,'explanation');
+  c.front=importText(x.front??x.question??x.prompt??x.problem,where,'front');
+  c.note=importText(x.note??x.description,where,'note');
+  {const labs=x.labs??x.lab??x.labValues;const t=Array.isArray(labs)?labs.map(v=>importText(v,where,'labs')).join('\n'):importText(labs,where,'labs');if(t.trim())c.labs=t;else delete c.labs}c.explanation=importText(x.explanation,where,'explanation');
   if(x.accepted!=null)c.accepted=importList(x.accepted).map(v=>importText(v,where,'accepted'));
   c.frontMedia=importMedia(x.frontMedia??[x.frontImage,x.image,...importList(x.images)].filter(Boolean),where);
   c.backMedia=importMedia(x.backMedia??[x.backImage].filter(Boolean),where);

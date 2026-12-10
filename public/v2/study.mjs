@@ -1,8 +1,8 @@
 
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits} from './model.mjs';
-import {validateCard} from './editor.mjs';
+import {validateCard,readImage} from './editor.mjs';
 import {explanationHtml,tableFieldHead} from './table-text.mjs';
-import {trashItems,restore} from './model.mjs';
+import {trashItems,restore,hash} from './model.mjs';
 import {$,esc,ib,star,mediaImg,mediaUrl,typeNames,progressBar,counts} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {prefs,autoAdvanceFor,inlineAutoSwitches} from './workshop.mjs';
@@ -39,18 +39,14 @@ export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false
  ctx.session={ids,i:0,results:{},visited:new Set(),attempts:{},mode,deckId,returnRoute:ctx.route==='favorites'?'favorites':'home',elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false};
  prepare(ctx);await persist(ctx,{draw:false});ctx.go('study')
 }
-function scheduleAuto(ctx,r,trigger){cancelAuto();const s=ctx.session,c=current(ctx);if(r!=='known'||!c||!autoAdvanceFor(ctx.state,trigger))return;const attempt=s.attemptId;const delay=trigger==='memorized'?120:700;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy&&autoAdvanceFor(ctx.state,trigger))studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},delay)}
+function scheduleAuto(ctx,r,trigger){cancelAuto();const s=ctx.session,c=current(ctx);if(r!=='known'||!c||!autoAdvanceFor(ctx.state,trigger))return;const attempt=s.attemptId;const delay=0;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy&&autoAdvanceFor(ctx.state,trigger))studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},delay)}
 function timeLabel(ms){const seconds=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(seconds/60)+'분 '+seconds%60+'초'}
 const rich=(html,plain)=>{if(!html)return esc(plain);const t=document.createElement('template');t.innerHTML=html;const allowed=new Set(['B','STRONG','I','EM','U','S','STRIKE','SPAN','FONT','DIV','P','BR','UL','OL','LI','SUB','SUP','MARK']);for(const n of [...t.content.querySelectorAll('*')]){if(!allowed.has(n.tagName)){n.replaceWith(document.createTextNode(n.textContent||''));continue}const saved={color:n.style.color,backgroundColor:n.style.backgroundColor,fontWeight:n.style.fontWeight,fontStyle:n.style.fontStyle,textDecoration:n.style.textDecoration,fontSize:n.style.fontSize},fontColor=n.getAttribute('color');for(const a of [...n.attributes])n.removeAttribute(a.name);for(const [k,v] of Object.entries(saved))if(v)n.style[k]=v;if(fontColor)n.style.color=fontColor}return t.innerHTML};
 export {rich};
-// Lab-value lines (vitals, CBC, LFT…) in long clinical stems are shown as a compact panel.
-const LAB_UNIT=/\d[\d,.]*\s*(?:mmHg|mg\/dL|g\/dL|U\/L|IU\/L|mEq\/L|mmol\/L|ng\/mL|pg\/mL|μg|µg|mg|\/㎕|\/μL|\/uL|\/mm3|\/mm³|회\/분|bpm|%|℃|°C|fL|sec|초|mOsm)/gi;
-export function isLabLine(line){const t=String(line||'').trim();if(!t||t.length>180)return false;const units=(t.match(LAB_UNIT)||[]).length,nums=(t.match(/\d[\d,.]*/g)||[]).length;return units>=2||nums>=4&&units>=1}
-export function stemHtml(text){
- const lines=String(text||'').split('\n');if(!lines.some(isLabLine))return esc(text);
- let out='',lab=[];const flush=()=>{if(lab.length){out+='<span class="lab-block">'+lab.map(l=>'<span class="lab-line">'+esc(l.trim())+'</span>').join('')+'</span>';lab=[]}};
- lines.forEach((l,i)=>{if(isLabLine(l)){lab.push(l);return}const hadLab=lab.length>0;flush();out+=(i&&!hadLab&&out?'\n':'')+esc(l)});flush();return out
-}
+// Lab values come from the card's own "labs" field (no guessing from the stem text).
+// Items are split on line breaks, "; " and ", " (a comma inside 18,500 is kept), shown as a compact grid.
+export function labItems(text){return String(text||'').split(/\n|;\s*|[,，]\s+|\t/).map(x=>x.trim()).filter(Boolean)}
+export function labPanel(text){const items=labItems(text);return items.length?'<div class="lab-panel" role="group" aria-label="검사 수치">'+items.map(x=>'<span class="lab-item">'+esc(x)+'</span>').join('')+'</div>':''}
 function media(ctx,c,side='front',occlude=false){
  const refs=c[side+'Media']||[],s=ctx.session;
  return refs.map((ref,i)=>{const url=mediaUrl(ctx.state,ref);if(!url)return '';const marks=(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i),masks=occlude&&i===(c.maskImageIndex||0)?c.masks||[]:[];
@@ -65,8 +61,8 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
  const photo=t==='mcq'?media(ctx,c,'front'):'',photoMCQ=!!photo,centered=t==='basic'||t==='cloze',textOnly=centered&&!(t==='basic'?(s.submitted?c.backMedia:c.frontMedia):c.frontMedia)?.length,fit=textOnly||t==='mcq'&&!photoMCQ;
  const displayed=t==='basic'?(s.submitted?c.back:c.front):t==='cloze'?String(c.front||'').replace(/\{\{[^{}]+\}\}/g,'빈칸'):c.front,short=String(displayed||'').trim().length<=55&&!String(displayed||'').includes('\n');
  let sideAnswer='',question='<div class="question panel study-type-'+t+(fit?' study-fit':'')+(textOnly?' study-text-only':'')+(short?' study-short':'')+(photoMCQ?' photo-mcq':t==='mcq'&&complete?' has-side-answer':'')+'"><div class="study-question-body"><div class="row between"><span class="tag">'+typeNames[t]+'</span>'+'<div class="row study-card-actions">'+'<span class="study-star-control">'+star('card',c)+key('star')+'</span>'+'<span class="study-edit-control">'+ib('edit','카드 빠른 수정','study-edit','')+key('edit')+'</span>'+'<span class="study-edit-control study-delete-control">'+ib('trash','카드 삭제 (휴지통으로 이동)','study-delete','')+key('remove')+'</span></div></div>'+(String(c.note||'').trim()?'<p class="card-note study-card-note">'+esc(c.note)+'</p>':'');
- if(t==='basic')question+=media(ctx,c,s.submitted?'back':'front')+'<div class="study-text-stage"><div class="prompt">'+rich(s.submitted?c.backHtml:c.frontHtml,s.submitted?c.back:c.front)+'</div></div>';
- else{question+=(photoMCQ?'<div class="photo-mcq-layout"><div class="photo-mcq-media">'+photo+'</div><div class="photo-mcq-options">':media(ctx,c,'front',t==='occlusion'))+(t==='cloze'?'<div class="cloze-status"><span class="cloze-count" aria-live="polite">빈칸 '+s.opened.length+' / '+cl.count+'</span><span class="cloze-hint">'+(complete?'모든 빈칸을 확인했어요':'빈칸을 눌러 정답 확인')+'</span>'+(complete?'<button type="button" class="cloze-reset" data-action="cloze-all">다시 가리기</button>':'')+'</div><div class="study-text-stage"><div class="prompt">'+cl.html+'</div></div>':'<div class="prompt">'+(t==='mcq'&&!/<(?:b|strong|i|em|u|s|strike|font|span|mark|sub|sup|ul|ol|li)\b/i.test(c.frontHtml||'')?stemHtml(c.front):rich(c.frontHtml,c.front||(t==='occlusion'?'표시된 영역의 정답은?':'사진 속 구조물의 이름은?')))+'</div>');
+ if(t==='basic')question+=media(ctx,c,s.submitted?'back':'front')+'<div class="study-text-stage"><div class="prompt">'+rich(s.submitted?c.backHtml:c.frontHtml,s.submitted?c.back:c.front)+'</div>'+(s.submitted?'':labPanel(c.labs))+'</div>';
+ else{question+=(photoMCQ?'<div class="photo-mcq-layout"><div class="photo-mcq-media">'+photo+'</div><div class="photo-mcq-options">':media(ctx,c,'front',t==='occlusion'))+(t==='cloze'?'<div class="cloze-status"><span class="cloze-count" aria-live="polite">빈칸 '+s.opened.length+' / '+cl.count+'</span><span class="cloze-hint">'+(complete?'모든 빈칸을 확인했어요':'빈칸을 눌러 정답 확인')+'</span>'+(complete?'<button type="button" class="cloze-reset" data-action="cloze-all">다시 가리기</button>':'')+'</div><div class="study-text-stage"><div class="prompt">'+cl.html+'</div></div>':'<div class="prompt">'+rich(c.frontHtml,c.front||(t==='occlusion'?'표시된 영역의 정답은?':'사진 속 구조물의 이름은?'))+'</div>'+(t==='occlusion'?'':labPanel(c.labs)));
  if(t==='mcq')question+=(answerIndices(c).length>1?'<p class="small muted mcq-count" aria-live="polite">정답 '+answerIndices(c).length+'개를 선택하세요 · '+selection(s).length+'/'+answerIndices(c).length+'개 선택</p>':'')+(s.submitted||s.results[c.id]&&!s.submitted?'<p class="small muted mcq-edit-hint">'+(s.submitted?'선지를 다시 선택하면 자동으로 재채점됩니다.':'답안 수정 중 · 필요한 개수를 선택하면 다시 채점합니다.')+'</p>':'')+s.choices.map((o,i)=>'<button class="choice '+((s.submitted||individual&&selection(s).includes(o.index))&&answerIndices(c).includes(o.index)?'right':(s.submitted||individual)&&selection(s).includes(o.index)?'wrong':selection(s).includes(o.index)?'chosen':'')+'" data-action="study-choice" data-index="'+o.index+'" aria-pressed="'+selection(s).includes(o.index)+'"><b class="choice-no">'+(i+1)+'</b><span class="choice-text">'+esc(o.label)+'</span></button>').join('');
  if(t==='text'||t==='image')question+='<input id="studyAnswer" value="'+esc(s.answer)+'" placeholder="정답 입력" '+(s.submitted?'disabled':'')+'>';
  if(complete&&t!=='occlusion'&&t!=='cloze'||t==='cloze'&&complete&&(c.back||c.explanation)||t==='occlusion'&&s.submitted&&c.back){if(t==='mcq'&&!photoMCQ)sideAnswer=answerDisplay(ctx,c);else question+=answerDisplay(ctx,c)}
@@ -84,7 +80,9 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
 
 export function quickCardUpdate(card,values){
  const c=structuredClone(card);
- for(const field of ['front','back','note','explanation'])if(typeof values[field]==='string'&&values[field]!==String(card[field]||'')){c[field]=values[field];if(field==='front'||field==='back')c[field+'Html']=''}
+ for(const field of ['front','back','note','labs','explanation'])if(typeof values[field]==='string'&&values[field]!==String(card[field]||'')){c[field]=values[field];if(field==='front'||field==='back')c[field+'Html']=''}
+ if(!String(c.labs||'').trim())delete c.labs;
+ for(const side of ['front','back'])if(Array.isArray(values[side+'Media'])&&JSON.stringify(values[side+'Media'])!==JSON.stringify(card[side+'Media']||[]))c[side+'Media']=[...values[side+'Media']];
  if(c.type==='mcq'){
   const options=String(values.options??(card.options||[]).join('\n')).split(/\r?\n/).map(x=>x.trim()).filter(Boolean),numbers=String(values.numbers??answerNumbers(card));
   if(options.length<2||!validAnswers({...c,options,correctNumbers:numbers}))throw Error('선지 2개 이상과 올바른 정답 번호를 입력하세요.');
@@ -101,20 +99,42 @@ export function quickCardUpdate(card,values){
  return c
 }
 async function quickEdit(ctx,s,c){
- const field=(key,label,value,rows=2)=>'<label for="quick-'+key+'">'+label+'</label><textarea id="quick-'+key+'" rows="'+rows+'">'+esc(value||'')+'</textarea>';
- const graded=c.type==='mcq',accepted=['text','image'].includes(c.type);
+ const field=(key,label,value,rows=2,extra='')=>'<label for="quick-'+key+'">'+label+extra+'</label><textarea id="quick-'+key+'" rows="'+rows+'">'+esc(value||'')+'</textarea>';
+ const graded=c.type==='mcq',accepted=['text','image'].includes(c.type),labsOK=!['cloze','occlusion'].includes(c.type);
  const explanation=graded?[...new Set([c.back,c.explanation].map(v=>String(v||'').trim()).filter(Boolean))].join('\n\n'):c.explanation;
- const body='<div class="quick-card-form">'+field('note','메모 (선택)',c.note)+field('front',c.type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',c.front,3)+(graded?field('options','선지 (한 줄에 하나)',(c.options||[]).join('\n'),Math.min(7,Math.max(3,c.options?.length||3)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(answerNumbers(c))+'" placeholder="예: 2, 4">':'')+(graded?'':field('back','정답 / 뒷면',c.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',(c.accepted||[]).join('\n')):'')+'<div class="table-field">'+tableFieldHead('해설','quick-explanation')+'<textarea id="quick-explanation" rows="3">'+esc(explanation||'')+'</textarea></div>'+'<p class="small muted">사진, 가림막, 카드 유형은 기존대로 유지됩니다.</p></div>';
- const values=()=>{const v=Object.fromEntries([...document.querySelectorAll('#modalBody [id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));if(graded){if(v.explanation===explanation)delete v.explanation;else v.back=''}return v};
+ // Photos with drawn marks or masks are positioned on that exact image: change those in the deck editor.
+ const photoLocked=c.type==='occlusion'||!!(c.masks||[]).length||!!(c.annotations||[]).length;
+ const media={front:[...(c.frontMedia||[])],back:[...(c.backMedia||[])]};let pasteSide='front';
+ const sideLabel={front:graded?'문제 사진':'앞면 사진',back:graded?'해설 사진':'뒷면 사진'};
+ const photos='<div class="quick-photos"><span class="quick-section-label">사진</span>'+(photoLocked?'<p class="small muted">사진 위 표시나 가림막이 있는 카드는 덱 편집에서 사진을 바꿔 주세요.</p>':['front','back'].map(side=>'<div class="quick-media-side" data-quick-side="'+side+'"><span class="small muted">'+sideLabel[side]+'</span><div class="quick-media" data-quick-media="'+side+'"></div></div>').join('')+'<p class="small muted quick-media-hint">사진을 붙여넣거나(Ctrl+V) 추가 버튼으로 넣을 수 있어요.</p>')+'</div>';
+ const labs=labsOK?field('labs','랩수치 (선택)',c.labs,2,'<button type="button" class="quick-move-labs" data-quick-move-labs title="문제에서 드래그로 선택한 부분을 랩수치로 옮깁니다">선택한 부분 옮기기</button>'):'';
+ const body='<div class="quick-card-form">'+field('note','메모 (선택)',c.note)+field('front',c.type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',c.front,3)+labs+(graded?field('options','선지 (한 줄에 하나)',(c.options||[]).join('\n'),Math.min(7,Math.max(3,c.options?.length||3)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(answerNumbers(c))+'" placeholder="예: 2, 4">':'')+(graded?'':field('back','정답 / 뒷면',c.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',(c.accepted||[]).join('\n')):'')+'<div class="table-field">'+tableFieldHead('해설','quick-explanation')+'<textarea id="quick-explanation" rows="3">'+esc(explanation||'')+'</textarea></div>'+photos+'<p class="small muted">가림막과 카드 유형은 기존대로 유지됩니다.</p></div>';
+ const values=()=>{const v=Object.fromEntries([...document.querySelectorAll('#modalBody textarea[id^="quick-"],#modalBody input[id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));if(graded){if(v.explanation===explanation)delete v.explanation;else v.back=''}if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}return v};
  const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
-  const front=$('#quick-front'),validate=()=>{front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
-  $('.quick-card-form').addEventListener('input',validate);validate();front.focus({preventScroll:true})
+  const form=$('.quick-card-form'),front=$('#quick-front'),validate=()=>{front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
+  const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(ctx.state,ref);
+  const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=media[side].map((ref,i)=>'<span class="quick-thumb"><img src="'+esc(src(ref)||'')+'" alt="'+sideLabel[side]+' '+(i+1)+'"><button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+sideLabel[side]+' '+(i+1)+' 삭제">×</button></span>').join('')+'<label class="quick-thumb quick-thumb-add" title="사진 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+sideLabel[side]+' 추가</span></label>'};
+  const add=async(side,files)=>{for(const f of files){try{media[side].push(await readImage(f))}catch(e){ctx.toast(e.message)}}paint(side);validate()};
+  if(!photoLocked){paint('front');paint('back')}
+  form.addEventListener('click',e=>{
+   const rm=e.target.closest('[data-quick-remove]');if(rm){e.preventDefault();const side=rm.dataset.quickRemove;media[side].splice(Number(rm.dataset.index),1);paint(side);validate();return}
+   if(e.target.closest('[data-quick-move-labs]')){e.preventDefault();const a=front.selectionStart,b=front.selectionEnd,picked=front.value.slice(a,b).trim(),labsBox=$('#quick-labs');if(!picked){ctx.toast('문제에서 랩수치 부분을 드래그로 선택하세요.');front.focus();return}
+    {const before=front.value.slice(0,a),after=front.value.slice(b),lineCut=/(^|\n)[ \t]*$/.test(before)&&/^[ \t]*(\n|$)/.test(after),head=before.replace(/\s+$/,''),tail=after.replace(/^\s+/,'');front.value=head+(head&&tail?(lineCut?'\n':' '):'')+tail}
+    labsBox.value=[labsBox.value.trim(),picked].filter(Boolean).join('\n');validate();labsBox.focus();return}
+  });
+  form.addEventListener('focusin',e=>{const side=e.target.closest?.('[data-quick-side]')?.dataset.quickSide;if(side)pasteSide=side;else if(['quick-back','quick-explanation'].includes(e.target.id))pasteSide='back';else if(e.target.id==='quick-front')pasteSide='front'});
+  form.addEventListener('change',e=>{const side=e.target.dataset?.quickFile;if(side){add(side,[...e.target.files])}});
+  form.addEventListener('paste',e=>{if(photoLocked)return;const files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();add(pasteSide,files)}});
+  form.addEventListener('input',validate);validate();front.focus({preventScroll:true})
  },readValues:()=>quickCardUpdate(c,values())});
- if(!updated||ctx.session!==s||ctx.route!=='study'||JSON.stringify(updated)===JSON.stringify(c))return;
+ if(!updated)return;
+ // New photos become media keys before comparing and planning linked edits.
+ const fresh={};for(const side of ['front','back']){const list=updated[side+'Media'];if(Array.isArray(list))updated[side+'Media']=await Promise.all(list.map(async ref=>{if(!String(ref).startsWith('data:'))return ref;const k=await hash(ref);fresh[k]=ref;return k}))}
+ if(ctx.session!==s||ctx.route!=='study'||JSON.stringify(updated)===JSON.stringify(c))return;
  const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
  const changed=['front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
- await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId))!==JSON.stringify(plan))throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
+ await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId))!==JSON.stringify(plan))throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(fresh))state.media[k]??={data};state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
  ctx.toast('카드를 수정했습니다.')
 }
 export async function studyAction(ctx,d,b,e){
