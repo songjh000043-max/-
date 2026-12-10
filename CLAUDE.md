@@ -75,9 +75,9 @@
 - 사진 요구 문제는 **실제 원본 사진 포함이 완료 조건**. 복수정답→단답 변환 금지. note=출제 연도·시험명, source=교수/자료/페이지, explanation=정답 근거.
 - 수정 요청 시 바뀐 카드만 출력 검토(현재 앱은 JSON으로 기존 카드 수정 불가 → 직접 수정 또는 삭제 후 재등록).
 ### JSON 계약 (model.mjs parseImportJSON)
-- 배열 / {cards:[…]} / 단일 객체, 코드펜스 허용. type 없으면 options≥2 → mcq, 아니면 basic.
+- 배열 / {cards:[…]} / 단일 객체, 코드펜스 허용. type 없으면 options≥2 → mcq, 아니면 basic. type 별칭: multi·multiple·choice·객관식·복수정답→mcq, flashcard→basic, blank·빈칸→cloze, short·주관식→text, photo·사진→image (대소문자·공백·_- 무시).
 - 별칭: front←question,prompt / back←answer(일반) / options←choices / frontMedia←frontImage,image,images / backMedia←backImage.
-- **미지원 별칭: problem(→front), description(→note)** — GPT 과거 출력 형식. 호환 추가 후보.
+- problem(→front), description(→note), labs/lab/labValues(→labs) 지원.
 - MCQ 정답: correctIndices/correctIndex(0-based) 권장. answer/answerIndex/correctAnswer/correct/answers는 1-based·문자(A)·원문자·선지문자열·"2, 6". 파일 내 0이 있으면 0-based로 해석(혼용 위험).
 - 이미지: data:image/(png|jpeg|gif|webp);base64 또는 http(s). 로컬 파일명(q1.png) 거부. 디코딩 검증은 안 함.
 - 가져오기는 항상 신규 카드(editor importData: cardId=null). ID 기반 업데이트 미지원.

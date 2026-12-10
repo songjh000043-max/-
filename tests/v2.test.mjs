@@ -318,3 +318,9 @@ test('explanation tables: pipe tables, TSV paste conversion, escaping and plain 
  const round=textBlocks(tsvToTable('x\ty\n1\t2'));assert.deepEqual(round[0].head,['x','y']);assert.deepEqual(round[0].rows,[['1','2']]);
  const tsvShown=textBlocks('a\tb\nc\td');assert.equal(tsvShown[0].kind,'table');
 });
+
+test('JSON type aliases: multi with many options and several answers imports as mcq',()=>{
+ const r=M.parseImportJSON(JSON.stringify([{type:'multi',front:'Q',options:['a','b','c','d','e','f','g'],correctIndices:[0,5,6]},{type:'Flashcard',front:'F',back:'B'},{type:'객관식',front:'K',options:['x','y'],answer:2}]));
+ assert.equal(r.cards[0].type,'mcq');assert.deepEqual(r.cards[0].correctIndices,[0,5,6]);assert.equal(r.cards[1].type,'basic');assert.equal(r.cards[2].type,'mcq');assert.deepEqual(r.cards[2].correctIndices,[1]);assert.deepEqual(r.warnings,[]);
+ assert.throws(()=>M.parseImportJSON('[{"type":"weird","front":"Q","back":"A"}]'),/알 수 없는 카드 유형/);
+});

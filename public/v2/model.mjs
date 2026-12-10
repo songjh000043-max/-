@@ -243,14 +243,17 @@ export function parseImportJSON(text){
  const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
  if(!list)throw Error('카드 배열이 필요합니다. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
  if(!list.length)throw Error('가져올 카드가 없습니다.');
- const isMCQ=x=>x&&typeof x==='object'&&(x.type==='mcq'||!x.type&&importList(x.options??x.choices).length>=2);
+ // Other names that card generators use for the same types (multi = several correct answers, still mcq).
+ const TYPE_ALIASES={multi:'mcq',multiple:'mcq',multiplechoice:'mcq',multianswer:'mcq',mc:'mcq',choice:'mcq',quiz:'mcq','객관식':'mcq','복수정답':'mcq',flashcard:'basic',flash:'basic',card:'basic','플래시카드':'basic',blank:'cloze',fill:'cloze','빈칸':'cloze',short:'text',shortanswer:'text','주관식':'text',photo:'image','사진':'image'};
+ const typeOf=x=>{const t=typeof x?.type==='string'?x.type.trim():'';if(!t)return '';const k=t.toLowerCase().replace(/[\s_-]+/g,'');return TYPES.includes(t)?t:TYPE_ALIASES[k]||TYPE_ALIASES[t]||t};
+ const isMCQ=x=>x&&typeof x==='object'&&(typeOf(x)==='mcq'||!typeOf(x)&&importList(x.options??x.choices).length>=2);
  // A literal answer number 0 only makes sense if the file counts options from 0.
  const zeroBased=list.some(x=>isMCQ(x)&&!Array.isArray(x.correctIndices)&&x.correctIndex==null&&answerTokens(x.answerIndex??x.correctAnswer??x.correct??x.answer??x.answers).some(a=>a===0||a==='0'));
  const unresolved=[];
  const cards=list.map((x,n)=>{
   const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 합니다.');
   const c={...x};for(const k of IMPORT_ALIASES)delete c[k];
-  const mcq=isMCQ(x);c.type=x.type||(mcq?'mcq':'basic');if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
+  const mcq=isMCQ(x);c.type=typeOf(x)||(mcq?'mcq':'basic');if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
   c.front=importText(x.front??x.question??x.prompt??x.problem,where,'front');
   c.note=importText(x.note??x.description,where,'note');
   {const labs=x.labs??x.lab??x.labValues;const t=Array.isArray(labs)?labs.map(v=>importText(v,where,'labs')).join('\n'):importText(labs,where,'labs');if(t.trim())c.labs=t;else delete c.labs}c.explanation=importText(x.explanation,where,'explanation');
