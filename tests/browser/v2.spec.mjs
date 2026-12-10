@@ -2,7 +2,7 @@
 import {test,expect} from '@playwright/test';
 const url='http://127.0.0.1:4173/v2/';
 async function open(page){await page.goto(url);await expect(page.locator('#main h1')).toHaveText('나의 학습 덱');await expect(page.locator('#syncStatus')).toContainText('기기 내 저장')}
-async function make(page,kind,name){await page.locator('#new').click();await page.locator('#newMenu [data-create-kind="'+kind+'"]').click();if(kind==='deck'){await expect(page.locator('#main h1')).toHaveText('새 덱 만들기');await page.locator('#workName').fill(name)}else{await page.locator('#itemName').fill(name);await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name,exact:true})).toBeVisible()}}
+async function make(page,kind,name){await page.locator('#sidebar [data-create-kind="'+kind+'"]').click();if(kind==='deck'){await expect(page.locator('#main h1')).toHaveText('새 덱 만들기');await page.locator('#workName').fill(name)}else{await page.locator('#itemName').fill(name);await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name,exact:true})).toBeVisible()}}
 async function startEditor(page){await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="bulk-detail"]').first().click();await expect(page.locator('#cardType')).toBeVisible()}
 async function save(page){await page.locator('[data-action="save-card"]').click();await expect(page.locator('[data-action="bulk-save"]')).toBeVisible();await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('#workName')).toBeVisible()}
 async function finishDeck(page,{manual=false}={}){if(manual){await expect(page.locator('#workLearningTitle')).toBeVisible();await page.locator('[data-pref="autoCorrect"]').uncheck()}await page.locator('[data-action="work-commit"]').click();await expect(page.locator('#main h1')).toHaveText('나의 학습 덱')}
@@ -49,12 +49,12 @@ test('progress merges viewed-only into unlearned; custom shortcut persists',asyn
  await page.locator('[data-action="reset-shortcuts"]').click();await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('Space')
 });
 
-test('consolidated card chooser, inline creation menu, escape/outside and data import',async({page})=>{
- await open(page);await expect(page.locator('#new')).toHaveAttribute('aria-expanded','false');await page.locator('#new').click();await expect(page.locator('#new')).toHaveAttribute('aria-expanded','true');await expect(page.locator('#modal')).not.toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#new')).toHaveAttribute('aria-expanded','false');
+test('consolidated card chooser, direct creation buttons and data import',async({page})=>{
+ await open(page);await expect(page.locator('#newFolder')).toBeVisible();await expect(page.locator('#newDeck')).toBeVisible();await expect(page.locator('#newMenu')).toHaveCount(0);await expect(page.locator('#modal')).not.toBeVisible();
  await make(page,'deck','UI Test');await expect(page.locator('[data-action="add-card"]')).toHaveCount(0);await expect(page.locator('[data-action="bulk-editor"]')).toBeDisabled();await page.locator('[data-action="write-cards"]').click();await expect(page.locator('h1')).toHaveText('카드 직접 작성');await expect(page.locator('.bulk-card')).toHaveCount(1);await page.locator('[data-action="bulk-add"]').click();await expect(page.locator('.bulk-card')).toHaveCount(2);await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('[data-action="work-bulk-discard"]')).toHaveCount(0);await page.locator('[data-action="attach-file"]').click();await expect(page.locator('#workFile')).toHaveAttribute('accept',/pdf.*json.*csv.*tsv/);await expect(page.locator('[data-action="attach-paste"],[data-action="attach-template"]')).toHaveCount(0);await page.locator('[data-action="attach-guide"]').click();await expect(page.locator('#modalTitle')).toHaveText('첨부 가이드');await expect(page.locator('#modalBody')).toContainText('UTF-8');await expect(page.locator('#modalFooter')).toBeVisible()
 });
-test('mobile create entry opens sidebar and inline menu',async({page})=>{
- await page.setViewportSize({width:390,height:844});await open(page);await page.locator('[data-action="open-create-menu"]').click();await expect(page.locator('#new')).toHaveAttribute('aria-expanded','true');await page.locator('[data-create-kind="folder"]').click();await expect(page.locator('#itemName')).toBeVisible();await page.locator('#itemName').fill('모바일 폴더');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'모바일 폴더'})).toBeVisible()
+test('mobile direct creation opens folder dialog without sidebar',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);await expect(page.locator('.mobile-create [data-kind="folder"]')).toBeVisible();await expect(page.locator('.mobile-create [data-kind="deck"]')).toBeVisible();await page.locator('.mobile-create [data-kind="folder"]').click();await expect(page.locator('#itemName')).toBeVisible();await page.locator('#itemName').fill('모바일 폴더');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'모바일 폴더'})).toBeVisible()
 });
 
 test('retired version has no public page or assets and no settings link',async({page,request})=>{
@@ -90,14 +90,14 @@ test.describe('mobile touch layout',()=>{
  test('drawer, deck workshop, touch switch, sticky study controls and no horizontal overflow',async({page})=>{
   await open(page);
   const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
-  await fits();await page.locator('#menu').tap();await expect(page.locator('#sidebarShade')).toBeVisible();await page.touchscreen.tap(380,200);await expect(page.locator('#sidebarShade')).not.toBeVisible();await page.locator('[data-action="open-create-menu"]').tap();await page.locator('[data-create-kind="deck"]').tap();
+  await fits();await page.locator('#menu').tap();await expect(page.locator('#sidebarShade')).toBeVisible();await page.touchscreen.tap(380,200);await expect(page.locator('#sidebarShade')).not.toBeVisible();await page.locator('.mobile-create [data-kind="deck"]').tap();
   await page.locator('#workName').fill('Mobile long text deck');await startEditor(page);await page.locator('#frontEditor').fill('Long question. '+('Anatomical structures and function. '.repeat(150)));await page.locator('#backEditor').fill('Answer');await save(page);await fits();
   await expect(page.locator('#workLearningTitle')).toBeVisible();await page.locator('[data-pref="autoCorrect"]').tap();await expect(page.locator('[data-pref="autoCorrect"]')).not.toBeChecked();await finishDeck(page);await fits();
   await page.locator('[data-action="study"][data-mode="continue"]').tap();await expect(page.locator('.study-dock')).toBeVisible();await fits();
   await page.evaluate(()=>scrollTo(0,0));const button=page.locator('[data-action="study-submit"]');const box=await button.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(844);expect(box.height).toBeGreaterThanOrEqual(44);await button.tap();await expect(page.locator('.prompt')).toHaveText('Answer');await page.locator('[data-rating="missed"]').tap();await expect(page.locator('[data-action="study-next"]')).toBeEnabled();await page.locator('[data-action="study-next"]').tap();await expect(page.locator('.summary-view')).toBeVisible();await fits()
  });
  test('320px narrow screen and 768px tablet keep controls in viewport',async({page})=>{
-  await page.setViewportSize({width:320,height:568});await open(page);await page.locator('[data-action="open-create-menu"]').tap();await page.locator('[data-create-kind="folder"]').tap();await page.locator('#itemName').fill('Mobile folder');await page.locator('#modalOK').tap();await expect(page.getByRole('heading',{name:'Mobile folder'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.setViewportSize({width:320,height:568});await open(page);await page.locator('.mobile-create [data-kind="folder"]').tap();await page.locator('#itemName').fill('Mobile folder');await page.locator('#modalOK').tap();await expect(page.getByRole('heading',{name:'Mobile folder'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.setViewportSize({width:768,height:1024});await expect(page.locator('#menu')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy()
  })
 });
@@ -121,8 +121,8 @@ test('shelf duplicate review, filters and hiding',async({page})=>{
 test.describe('mobile shelf',()=>{
  test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  test('mobile sheet supports touch selection and add',async({page})=>{
-  await open(page);await page.locator('[data-action="open-create-menu"]').tap();await page.locator('[data-create-kind="deck"]').tap();await page.locator('#workName').fill('Source');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
-  await page.locator('[data-action="open-create-menu"]').tap();await page.locator('[data-create-kind="deck"]').tap();await page.locator('#workName').fill('Target');await page.locator('[data-action="work-copy"]').tap();await expect(page.locator('.shelf-panel')).toBeVisible();await page.locator('[data-action="shelf-deck"]').tap();await page.locator('[data-copy-id]').tap();await expect(page.locator('#shelfCount')).toHaveText('1장 선택');await page.locator('[data-action="shelf-add"]').tap();await expect(page.locator('.cardrow')).toHaveCount(1);await page.locator('.shelf-panel [data-action="work-copy"]').tap();await finishDeck(page);await expect(page.locator('.decktile')).toHaveCount(2)
+  await open(page);await page.locator('.mobile-create [data-kind="deck"]').tap();await page.locator('#workName').fill('Source');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
+  await page.locator('.mobile-create [data-kind="deck"]').tap();await page.locator('#workName').fill('Target');await page.locator('[data-action="work-copy"]').tap();await expect(page.locator('.shelf-panel')).toBeVisible();await page.locator('[data-action="shelf-deck"]').tap();await page.locator('[data-copy-id]').tap();await expect(page.locator('#shelfCount')).toHaveText('1장 선택');await page.locator('[data-action="shelf-add"]').tap();await expect(page.locator('.cardrow')).toHaveCount(1);await page.locator('.shelf-panel [data-action="work-copy"]').tap();await finishDeck(page);await expect(page.locator('.decktile')).toHaveCount(2)
  })
 });
 
@@ -172,12 +172,12 @@ test('discard workshop removes only its draft and never commits changes',async({
 });
 
 test('folder Enter saves, Escape cancels, and custom palette remains rainbow',async({page})=>{
- await open(page);await page.locator('#new').click();await page.locator('#newMenu [data-create-kind="folder"]').click();const name=page.locator('#itemName'),picker=page.locator('#modalBody #pickColor');
+ await open(page);await page.locator('#newFolder').click();const name=page.locator('#itemName'),picker=page.locator('#modalBody #pickColor');
  await name.fill('   ');await name.press('Enter');await expect(page.locator('#modal')).toBeVisible();await name.fill('Enter folder');
  const bg=await picker.evaluate(el=>getComputedStyle(el).backgroundImage);expect(bg).toContain('conic-gradient');
  await page.locator('#modalBody [data-color]').first().click();await expect(picker).toHaveCSS('background-image',bg);await picker.fill('#123456');await expect(picker).toHaveClass(/on/);await expect(picker).toHaveCSS('background-image',bg);
  await name.press('Enter');await expect(page.getByRole('heading',{name:'Enter folder',exact:true})).toBeVisible();await expect(page.locator('#modal')).not.toBeVisible();
- await page.locator('#new').click();await page.locator('#newMenu [data-create-kind="folder"]').click();await name.fill('Cancelled folder');await name.press('Escape');await expect(page.locator('#modal')).not.toBeVisible();await expect(page.getByRole('heading',{name:'Cancelled folder',exact:true})).toHaveCount(0);
+ await page.locator('#newFolder').click();await name.fill('Cancelled folder');await name.press('Escape');await expect(page.locator('#modal')).not.toBeVisible();await expect(page.getByRole('heading',{name:'Cancelled folder',exact:true})).toHaveCount(0);
  await page.reload();await expect(page.getByRole('heading',{name:'Enter folder',exact:true})).toBeVisible();
  await make(page,'deck','Palette deck');const deckPicker=page.locator('#main #pickColor');await expect(deckPicker).toHaveCSS('background-image',bg);await deckPicker.fill('#654321');await expect(deckPicker).toHaveClass(/on/);await expect(deckPicker).toHaveCSS('background-image',bg)
 });
@@ -313,8 +313,8 @@ test('playful design uses bright rounded controls and keeps mobile list and dark
  await open(page);await page.locator('#theme').evaluate(el=>{if(el.getAttribute('aria-checked')==='true')el.click()});
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
  await expect(page.locator('header')).toHaveCSS('background-color','rgb(255, 255, 255)');
- await expect(page.locator('#new')).toHaveCSS('background-color','rgb(112, 214, 41)');
- await expect(page.locator('#new')).toHaveCSS('border-radius','16px');
+ await expect(page.locator('#newDeck')).toHaveCSS('background-color','rgb(112, 214, 41)');
+ await expect(page.locator('#newDeck')).toHaveCSS('border-radius','16px');
  await make(page,'deck','Playful deck');await expect(page.locator('.work-meta')).toHaveCSS('border-radius','20px');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await expect(page.locator('.decktile')).toHaveCSS('border-radius','20px');
  await page.setViewportSize({width:390,height:844});await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.decktile .compact-progress')).toHaveCSS('height','12px');await expect(page.locator('.decktile .studybuttons small').first()).toBeHidden();

@@ -476,3 +476,22 @@ dialog::backdrop{background:#15273c70}
 /* A closed modal must leave the top layer immediately; an exit animation must not swallow the next click. */
 @supports (transition-behavior:allow-discrete){dialog,dialog::backdrop{transition:none}dialog[open]{animation:dc-dialog-in 180ms var(--ease) both}dialog[open]::backdrop{animation:dc-backdrop-in 160ms ease both}}
 @media(prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop{animation:none!important}}
+
+/* Two immediately available creation actions; no intermediate flyout. */
+.create-wrap.direct-create{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.direct-create button{min-width:0;white-space:nowrap;font-weight:800}
+.create-wrap.direct-create .new{padding:10px 4px;gap:4px;font-size:12px;min-height:44px}
+.create-wrap.direct-create .new svg{width:16px;height:16px}
+.direct-create .create-folder{color:var(--sky-ink);background:var(--sky-soft);border-color:color-mix(in srgb,var(--sky) 45%,var(--line));box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--sky) 32%,var(--button-edge))}
+.direct-create .create-folder:hover{background:var(--sky-soft);filter:brightness(.98)}
+.direct-create .create-folder:active{box-shadow:inset 0 -1px 0 var(--button-edge)}
+.mobile-create.direct-create{display:none}
+@media(max-width:850px){
+ .mobile-create.direct-create{display:flex;gap:5px;flex-wrap:nowrap;align-items:center}
+ .mobile-create.direct-create button{font-size:12px;min-height:40px;padding:7px 9px;gap:4px;border-radius:13px}
+ .mobile-create.direct-create button svg{width:15px;height:15px}
+}
+@media(max-width:390px){
+ .home-heading{gap:7px}.mobile-create.direct-create{width:100%}
+ .mobile-create.direct-create button{flex:1;min-height:36px}
+}
