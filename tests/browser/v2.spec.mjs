@@ -397,6 +397,10 @@ test('study progress, inline shortcuts, manual reveal, split controls and restar
 test('study shortcut chips are independently editable and persist without performing their action',async({page})=>{
  await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Editable shortcuts');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="all"]').click();
  const chip=action=>page.locator('.study-key[data-key-action="'+action+'"]');
+ for(const action of ['previous','next','reveal','star']){
+  const control=chip(action).locator('..');await expect(control).toHaveCSS('border-top-style','solid');expect(parseFloat(await control.evaluate(el=>getComputedStyle(el).borderTopWidth))).toBeGreaterThan(0);
+  const bounds=await control.boundingBox(),keyBounds=await chip(action).boundingBox();expect(keyBounds.x).toBeGreaterThan(bounds.x);expect(keyBounds.x+keyBounds.width).toBeLessThan(bounds.x+bounds.width);expect(keyBounds.y).toBeGreaterThan(bounds.y);expect(keyBounds.y+keyBounds.height).toBeLessThan(bounds.y+bounds.height);
+ }
  await expect(chip('previous')).toBeEnabled();await chip('previous').click();await page.keyboard.press('ShiftLeft');await expect(chip('previous').locator('kbd')).toHaveText('Shift');await expect(page.locator('.prompt')).toHaveText('Question');
  await chip('star').click();await page.keyboard.press('KeyG');await expect(chip('star').locator('kbd')).toHaveText('G');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0);
  await chip('reveal').click();await page.keyboard.press('KeyG');await expect(chip('reveal').locator('kbd')).toHaveText('Space');await expect(page.locator('.prompt')).toHaveText('Question');

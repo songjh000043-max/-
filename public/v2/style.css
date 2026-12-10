@@ -631,3 +631,38 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
 
 textarea.deck-inline-input.description-input{display:block;width:100%;min-height:48px;max-height:200px;resize:vertical;white-space:pre-wrap;overflow-y:auto;overflow-wrap:anywhere;font-family:inherit;font-weight:400}
 @media(max-width:850px){textarea.deck-inline-input.description-input{font-size:16px!important}}
+
+/* Each action and its independent key editor share a single visible button boundary. */
+.study-control,.study-star-control{
+ --group-bg:var(--surface);--group-border:var(--line);--group-ink:var(--ink);--group-edge:var(--button-edge);
+ display:flex;align-items:center;gap:3px;min-width:0;
+ border:1.5px solid var(--group-border);border-radius:var(--control-radius);
+ background:var(--group-bg);color:var(--group-ink);box-shadow:inset 0 -2px 0 var(--group-edge);
+}
+.study-control:has(>button.study-reveal){--group-bg:var(--sky-soft);--group-border:color-mix(in srgb,var(--sky) 45%,var(--line));--group-ink:var(--sky-ink)}
+.study-control:has(>button[data-rating="known"]:not(.primary)){--group-bg:var(--accent);--group-ink:var(--good)}
+.study-control:has(>button[data-rating="missed"]:not(.primary)){--group-bg:var(--coral-soft);--group-ink:var(--bad)}
+.study-control:has(>button.primary){--group-bg:var(--lime);--group-border:var(--lime-edge);--group-ink:var(--lime-ink);--group-edge:var(--lime-edge)}
+.study-control:has(>button.primary[data-rating="missed"]){--group-bg:var(--coral);--group-border:var(--coral-edge);--group-ink:white;--group-edge:var(--coral-edge)}
+.active-study .study-control>button:not(.study-key),.active-study .study-control>button:not(.study-key):hover,.active-study .study-control>button:not(.study-key):active{
+ background:transparent;border:0;box-shadow:none;color:inherit;filter:none;
+ min-width:0;flex:1 1 0;align-self:stretch;height:auto;width:auto;
+}
+.active-study .study-control>button:not(.study-key):not(:disabled):hover{background:color-mix(in srgb,var(--group-ink) 5%,transparent)}
+.active-study .study-control>button:not(.study-key):focus-visible{outline-offset:-3px}
+.active-study .study-key.key-bind{
+ margin:3px 6px 5px 0;min-height:28px;padding:4px 6px;
+ background:color-mix(in srgb,var(--group-ink) 8%,var(--group-bg));
+ color:var(--group-ink);border:1px solid color-mix(in srgb,var(--group-ink) 18%,var(--group-bg));
+ box-shadow:none;border-radius:8px;
+}
+.active-study .study-key.key-bind:hover,.active-study .study-key.key-bind.capturing{background:var(--sky-soft);color:var(--sky-ink);border-color:var(--sky)}
+.study-star-control{border-radius:13px;gap:0;box-shadow:none}
+.study-star-control>button.icon{flex:none}
+.study-star-control:has(>button.star-on){--group-border:color-mix(in srgb,var(--sun) 65%,var(--line));--group-bg:color-mix(in srgb,var(--sun) 12%,var(--surface))}
+.study-control:has(>button:not(.study-key):disabled){--group-border:var(--line)}
+@media(max-width:850px){
+ .active-study .study-key.key-bind{display:none}
+ .study-star-control{border:0;background:transparent;box-shadow:none}
+ .study-control{gap:0}
+}
