@@ -174,3 +174,13 @@ test('sync direction plan explicitly protects diverged device and server snapsho
  assert.deepEqual(syncDirectionPlan(dirty,{kind:'v2',revision:5}),{same:false,localDirty:true,conflict:true,pullNeedsConfirmation:true,pushNeedsConfirmation:true});
  assert.equal(syncDirectionPlan(clean,{kind:'v2',revision:5}).pushNeedsConfirmation,true);
 });
+
+import {conflictPromptDecision} from '../public/v2/account.mjs';
+test('conflict prompt waits for safe idle state and does not repeat after dismissal',()=>{
+ const ready={conflict:true,prompted:false,manual:false,running:false,online:true,canApply:true};
+ assert.equal(conflictPromptDecision(ready),'prompt');
+ for(const patch of [{manual:true},{running:true},{canApply:false}])assert.equal(conflictPromptDecision({...ready,...patch}),'defer');
+ assert.equal(conflictPromptDecision({...ready,online:false}),'offline');
+ assert.equal(conflictPromptDecision({...ready,prompted:true}),'none');
+ assert.equal(conflictPromptDecision({...ready,conflict:false}),'none');
+});

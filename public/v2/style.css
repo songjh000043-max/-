@@ -530,3 +530,20 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
  .library-list .decktile .tilehead .deck-title-group{margin-left:5px}
  .drag-layout.library-list .decktile .studybuttons small{display:none}
 }
+
+/* Sync directions are always visible and the drawer follows the iOS visual viewport. */
+.sync{flex:none;min-width:0}
+#syncStatus{font-weight:750;overflow-wrap:anywhere;line-height:1.45}
+#syncStatus[data-tone=success]{color:var(--good)}
+#syncStatus[data-tone=warning]{color:var(--bad)}
+.sync-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.sync-actions button{min-width:0;white-space:nowrap;font-size:11px;padding:8px 3px;min-height:40px}
+.sync-actions #syncPush{background:var(--accent);color:var(--good);border-color:color-mix(in srgb,var(--brand) 30%,var(--line))}
+.sync-actions #syncPull{background:var(--sky-soft);color:var(--sky-ink);border-color:color-mix(in srgb,var(--sky) 35%,var(--line))}
+@media(max-width:850px){
+ #sidebar{top:var(--drawer-top,var(--header-h));bottom:auto;height:var(--drawer-height,calc(100dvh - var(--header-h)));max-height:var(--drawer-height,calc(100dvh - var(--header-h)));border-radius:0;padding-bottom:max(14px,env(safe-area-inset-bottom,0px));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ #sidebar nav{flex:none}
+ #sidebarShade:not([hidden]){inset:var(--drawer-top,var(--header-h)) 0 auto;height:var(--drawer-height,calc(100dvh - var(--header-h)));min-height:calc(100lvh - var(--drawer-top,var(--header-h)));max-height:none;padding:0;box-shadow:none}
+ body.drawer-open,html:has(body.drawer-open){overflow:hidden;overscroll-behavior:none}
+ .sync-actions button{min-height:44px;font-size:12px}
+}

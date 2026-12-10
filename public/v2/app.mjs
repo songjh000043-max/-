@@ -183,11 +183,14 @@ main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(active(),e
 $('#nav').addEventListener('click',e=>{if(ctx.locked)return;const b=e.target.closest('[data-nav]');if(b){const go=async()=>{if(!await leaveWorkshop())return;if(b.dataset.nav==='home')ctx.folderId=null;route(b.dataset.nav)};if(ctx.route==='study')pauseStudy(ctx).then(go).catch(fail);else go().catch(fail)}});
 $('#brand').onclick=async()=>{if(ctx.locked)return;try{if(ctx.route==='study')await pauseStudy(ctx);if(await leaveWorkshop())openFolder(null)}catch(err){fail(err)}};$('#menu').onclick=()=>{if(!ctx.locked)setSidebar(!$('#sidebar').classList.contains('open'))};$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
 
-function setSidebar(open){const el=$('#sidebar');el.classList.toggle('open',open);$('#menu').setAttribute('aria-expanded',String(open));$('#sidebarShade').hidden=!open;document.body.classList.toggle('drawer-open',open&&matchMedia('(max-width:850px)').matches); }
+function setSidebar(open){if(open)sizeDrawer();const el=$('#sidebar');el.classList.toggle('open',open);$('#menu').setAttribute('aria-expanded',String(open));$('#sidebarShade').hidden=!open;document.body.classList.toggle('drawer-open',open&&matchMedia('(max-width:850px)').matches); }
 $('#sidebarShade').onclick=()=>setSidebar(false);
 matchMedia('(max-width:850px)').addEventListener?.('change',()=>setSidebar(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sidebar').classList.contains('open')&&!dialog.open){setSidebar(false);$('#menu').focus()}});
-const header=$('header');if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--header-h',header.getBoundingClientRect().height+'px')).observe(header);
+const header=$('header');
+function sizeDrawer(){const root=document.documentElement,rect=header.getBoundingClientRect(),v=window.visualViewport,top=Math.max(0,rect.bottom),bottom=v?v.offsetTop+v.height:innerHeight;root.style.setProperty('--header-h',rect.height+'px');root.style.setProperty('--drawer-top',top+'px');root.style.setProperty('--drawer-height',Math.max(0,bottom-top)+'px')}
+if('ResizeObserver' in window)new ResizeObserver(sizeDrawer).observe(header);
+window.addEventListener('resize',sizeDrawer);window.visualViewport?.addEventListener('resize',sizeDrawer);window.visualViewport?.addEventListener('scroll',sizeDrawer);sizeDrawer();
 let creatingDirect=false;
 async function createDirect(kind){
  if(ctx.locked||creatingDirect||!['folder','deck'].includes(kind))return;

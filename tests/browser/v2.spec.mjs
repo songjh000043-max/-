@@ -347,3 +347,9 @@ test('phone list drag preserves title spacing, compact children and row geometry
  const g=await ghost.boundingBox();expect(Math.abs(g.width-r.width)).toBeLessThan(2);expect(Math.abs(g.height-r.height)).toBeLessThan(2);expect(g.x).toBeGreaterThanOrEqual(-1);expect(g.x+g.width).toBeLessThanOrEqual(391);
  const z=await last.boundingBox();await page.mouse.move(z.x+z.width/2,Math.min(z.y+z.height*.75,820),{steps:15});await page.mouse.up();await expect(page.locator('.drag-layout,.drag-ghost')).toHaveCount(0);
 });
+
+test('mobile drawer follows visual viewport and exposes both sync directions directly',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);await page.locator('#menu').click();await expect(page.locator('#sidebar')).toBeVisible();await expect(page.locator('#syncPush')).toBeVisible();await expect(page.locator('#syncPull')).toBeVisible();await expect(page.locator('#syncPush')).toBeDisabled();await expect(page.locator('#syncPull')).toBeDisabled();await expect(page.locator('#sync')).toHaveCount(0);
+ for(const height of [720,540,844]){await page.setViewportSize({width:390,height});await expect.poll(()=>page.locator('#sidebar').evaluate(el=>Math.abs(el.getBoundingClientRect().bottom-(visualViewport.offsetTop+visualViewport.height)))).toBeLessThan(2);await expect(page.locator('#sidebarShade')).toBeVisible()}
+ await page.locator('#syncPull').scrollIntoViewIfNeeded();const b=await page.locator('#syncPull').boundingBox();expect(b.y+b.height).toBeLessThanOrEqual(845);await page.locator('#menu').click();await expect(page.locator('#sidebarShade')).not.toBeVisible()
+});
