@@ -10,8 +10,8 @@ export const PREFS=[
  ['shuffleChoices','객관식 선지 섞기','선지의 표시 순서를 무작위로 배치합니다.',true]
 ];
 const AUTO_MOVE=[
- ['autoCorrectQuiz','객관식/주관식 정답 자동 이동','객관식·주관식(사진 정답 입력 포함)에서 정답 또는 암기 완료 후 다음 카드로 이동합니다.',true],
- ['autoCorrectCard','일반 학습 카드 자동 이동','일반 암기 카드·빈칸·이미지 가림막에서 암기 완료 후 다음 카드로 이동합니다.',true]
+ ['autoCorrectQuiz','객관식/주관식 정답 시 자동 이동','정답을 맞히면 다음 문제로 이동합니다.',true],
+ ['autoCorrectCard','일반 카드 암기 완료 시 자동 이동','암기 완료를 누르면 다음 카드로 이동합니다.',true]
 ];
 const validMode=v=>v==='individual'||v==='batch';
 export function deckPrefs(s,deck){const local=deck?.studySettings||{},global=s.settings||{};return {random:typeof local.random==='boolean'?local.random:typeof global.random==='boolean'?global.random:false,gradingMode:validMode(local.gradingMode)?local.gradingMode:validMode(global.gradingMode)?global.gradingMode:'batch',shuffleChoices:typeof local.shuffleChoices==='boolean'?local.shuffleChoices:typeof global.shuffleChoices==='boolean'?global.shuffleChoices:true}}
