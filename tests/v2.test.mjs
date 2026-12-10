@@ -127,7 +127,7 @@ test('explicit comma-separated PDF answers with six or more options',()=>{
 });
 
 test('obsolete autoWrong preference is ignored; old untouched draft remains clean',async()=>{
- const s=await M.migrateLegacy(old);s.settings.autoWrong=true;s.decks[0].studySettings={autoWrong:true,autoCorrect:false};assert.equal(Object.hasOwn(prefs(s,s.decks[0]),'autoWrong'),false);assert.equal(prefs(s,s.decks[0]).autoCorrect,false);
+ const s=await M.migrateLegacy(old);s.settings.autoWrong=true;s.decks[0].studySettings={autoWrong:true,autoCorrect:false};assert.equal(Object.hasOwn(prefs(s,s.decks[0]),'autoWrong'),false);assert.equal(prefs(s,s.decks[0]).autoCorrect,true);s.settings.autoCorrect=false;assert.equal(prefs(s,s.decks[0]).autoCorrect,false);s.decks[0].studySettings.autoGrade=false;assert.equal(prefs(s,s.decks[0]).autoGrade,true);assert.equal(prefs(s,s.decks[0]).gradingMode,'batch');s.decks[0].studySettings.gradingMode='individual';assert.equal(prefs(s,s.decks[0]).gradingMode,'individual');
  const d=makeWorkshop(s,null);d.initial.prefs.autoWrong=true;assert.equal(workshopChanged({workshop:d,state:d.workspace,drafts:[]}),false)
 });
 

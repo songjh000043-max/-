@@ -502,3 +502,5 @@ dialog::backdrop{background:#15273c70}
 .deck-title-group h3{flex:0 1 auto;min-width:0}
 .deck-total{flex:none;color:var(--muted);font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.library-list .deck-title-group{gap:4px}.library-list .deck-total{font-size:10px}}
+
+.grading-setting{flex-wrap:wrap}.grading-options{display:grid;gap:3px;min-width:110px;max-width:100%;flex:none}.grading-options select{width:auto;min-height:36px;padding:6px 10px;color:var(--sky-ink);font-weight:750;background:var(--sky-soft);border-color:var(--line)}.grading-options .small{font-size:10px}.work-learning-grid .grading-setting{grid-column:auto}.work-learning-grid .switch-row:nth-last-child(2){border-bottom:1px solid var(--line)}@media(max-width:850px){.grading-setting{flex-wrap:nowrap}.grading-options{max-width:52%}.grading-options select{width:100%}}
