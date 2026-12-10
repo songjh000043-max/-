@@ -29,8 +29,24 @@ const touchUI=()=>{lastInteraction=performance.now()};
 window.addEventListener('pointerdown',e=>{activePointers.add(e.pointerId);touchUI()},{capture:true,passive:true});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>{activePointers.delete(e.pointerId);touchUI()},{capture:true,passive:true});
 for(const type of ['keydown','input','click','focus'])window.addEventListener(type,touchUI,true);
+const sortAnimations=new Set();
+function cancelSortAnimation(){for(const animation of sortAnimations)animation.cancel();sortAnimations.clear()}
+function animateLibrarySort(previous){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ let index=0;const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+ for(const el of main.querySelectorAll('.foldertile,.decktile')){
+  const now=el.getBoundingClientRect();if(now.bottom<0||now.top>innerHeight+80)continue;
+  const prior=previous.get(el.dataset.itemKind+':'+el.dataset.itemId);
+  const dx=prior?clamp(prior.left-now.left,-14,14):0;
+  const delta=prior?prior.top-now.top:0,dy=Math.abs(delta)>2?clamp(delta,-24,24):9;
+  const animation=el.animate?.([{transform:'translate('+dx+'px,'+dy+'px)',opacity:.55},{transform:'translate(0,0)',opacity:1}],{id:'library-sort',duration:180,delay:Math.min(index++*14,84),fill:'backwards',easing:'cubic-bezier(.2,.75,.25,1)'});
+  if(animation){sortAnimations.add(animation);animation.finished.then(()=>sortAnimations.delete(animation),()=>sortAnimations.delete(animation))}
+ }
+}
+// A drag or other immediate interaction uses the final layout, not animated coordinates.
+main.addEventListener('pointerdown',cancelSortAnimation,{capture:true});
 function resetTransientUI(){
- touchUI();activePointers.clear();cancelDrag?.();cancelShelf?.();stopCapture?.();
+ cancelSortAnimation();touchUI();activePointers.clear();cancelDrag?.();cancelShelf?.();stopCapture?.();
  setSidebar(false);
  // Cancel a closing shelf animation so its awaited promise cannot leave the panel inert.
  for(const el of main.querySelectorAll('.shelf-panel,.shelf-divider,.work-split'))for(const anim of el.getAnimations?.()||[])anim.cancel();
@@ -48,7 +64,7 @@ function animateView(){const session=ctx.session,card=ctx.route==='study'?sessio
 function finishBoot(){ctx.ready=true;main.removeAttribute('aria-busy');main.inert=ctx.locked}
 function showBootError(message){if(ctx.ready)return;ctx.locked=true;main.inert=false;main.removeAttribute('aria-busy');main.innerHTML='<section class="boot-state panel" role="status"><h2>자료를 불러오지 못했어요</h2><p class="muted">'+esc(message)+'</p><a class="boot-retry" href="./">다시 연결하기</a></section>'}
 function draw(){
- if(!ctx.ready||rendering)return;dockObserver?.disconnect();cancelDrag?.();cancelShelf?.();rendering=true;
+ if(!ctx.ready||rendering)return;cancelSortAnimation();dockObserver?.disconnect();cancelDrag?.();cancelShelf?.();rendering=true;
  try{document.body.dataset.route=ctx.route;applyTheme();nav();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
  let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);const oldProgress=ctx.route==='study'&&main.querySelector('.active-study')?Object.fromEntries([...main.querySelectorAll('.progress-track span')].map(el=>[el.className,el.style.width])):null;main.innerHTML=html;if(ctx.route==='study'){bindMobileStudy();if(oldProgress&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of main.querySelectorAll('.progress-track span')){const from=oldProgress[el.className]||'0%',to=el.style.width;if(from!==to)el.animate?.([{width:from},{width:to}],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'})}}if(ctx.route==='deck'&&ctx.work){bindWorkPalette();bindAttachDrop(ctx.work)}animateView()
  }finally{rendering=false}
@@ -126,7 +142,7 @@ async function onAction(d,b,e){
  case'trash-purge-selected':{const ids=[...ctx.trashSelected];if(ids.length&&await confirm('영구 삭제하시겠습니까?','선택한 자료는 복구할 수 없습니다.','삭제')){await mutate(s=>M.purge(s,ids));ctx.trashSelected.clear();draw()}break}
  case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','삭제'))await mutate(s=>M.purge(s,[id]));break;
  case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','삭제'))await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));break;
- case'sort-library':{const parent=ctx.folderId,old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>M.sortLibrary(s,parent,d.value));if(ctx.route==='home'&&ctx.folderId===parent&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of main.querySelectorAll('.foldertile,.decktile')){const prior=old.get(el.dataset.itemId);if(!prior)continue;const now=el.getBoundingClientRect(),dx=prior.left-now.left,dy=prior.top-now.top;if(Math.abs(dx)+Math.abs(dy)>2)el.animate?.([{opacity:.6},{opacity:1}],{duration:190,easing:'cubic-bezier(.2,.75,.25,1)'})}break}
+ case'sort-library':{cancelSortAnimation();const parent=ctx.folderId,old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemKind+':'+el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>M.sortLibrary(s,parent,d.value));if(ctx.route==='home'&&ctx.folderId===parent)animateLibrarySort(old);break}
  case'layout':await mutate(s=>s.settings.layout=d.value);break;
  case'select-mode':ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break;
  case'select-all':if(ctx.selected.size===ctx.visible.length)ctx.selected.clear();else ctx.selected=new Set(ctx.visible.map(x=>x.kind+':'+x.id));draw();break;
