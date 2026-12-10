@@ -2,14 +2,14 @@ name: Deploy to Firebase Hosting on merge
 on:
   push:
     branches: [main]
+    # Notes-only commits (CLAUDE.md, README…) do not redeploy the site.
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: daily-cards-production
-  cancel-in-progress: false
 jobs:
-  build_and_deploy:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,19 +23,69 @@ jobs:
           for f in public/*.js; do node --check "$f" || exit 1; done
           find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;
           npm test
-      - name: Browser UI regression tests
+
+  # The browser suite is split across parallel runners; deploy waits for every shard.
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Browser UI regression tests (shard ${{ matrix.shard }}/4)
         run: |
+          ARGS="--reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/4"
           if command -v google-chrome >/dev/null 2>&1; then
-            PW_CHANNEL=chrome npx playwright test --reporter=line
+            PW_CHANNEL=chrome npx playwright test $ARGS
           else
             npx playwright install chromium
-            npx playwright test --reporter=line
+            npx playwright test $ARGS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-shard-${{ matrix.shard }}
+          path: test-results/
+
+  build_and_deploy:
+    needs: [verify, browser]
+    runs-on: ubuntu-latest
+    # Only deploys are serialized. A newer push replaces a deploy that is still waiting,
+    # so the latest commit always ends up live; a running deploy is never cancelled.
+    concurrency:
+      group: daily-cards-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Detect Firestore rules/index changes
+        id: rules
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$' && git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null \
+             && git diff --quiet "$BEFORE" HEAD -- firestore.rules firestore.indexes.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Authenticate to deploy Firestore rules
+        if: steps.rules.outputs.changed == 'true'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
       - name: Deploy compatible Firestore rules and indexes before hosting
+        if: steps.rules.outputs.changed == 'true'
         run: npx --yes firebase-tools@15.38.1 deploy --only firestore:rules,firestore:indexes --project daily-cards-8fe0b --non-interactive
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:

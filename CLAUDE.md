@@ -1,0 +1,95 @@
+# Daily Cards v2 — 작업 노트 (CLAUDE.md, 2026-12-10)
+
+저장소 `songjh000043-max/-`(로컬 클론 `/home/claude/-`). 이 파일은 public/ 밖이라 배포되지 않음. `/home/claude/...`의 tools·preview는 세션 작업공간이라 없으면 다시 만들 것. 운영 `/v2/`. 의존성 없는 순수 ES 모듈 + Firebase(Auth/Firestore) + PWA.
+사용자 성향: 핸드오버 PDF 요약 → 둥글·생기·날렵, 클릭 최소, 관리화면 고밀도/학습화면 큰 글씨, 데이터 보존,
+센스 있는 관련 디테일 추가 환영(보고 시 "추가로 넣은 것" 분리), 보류: 즐겨찾기 개편·빈칸 UI 최종안.
+
+## 1. 배포 파이프라인 (시간의 대부분)
+- `main` push → `.github/workflows/firebase-hosting-merge.yml` (2026-12-10 개편):
+  verify(node --check + `npm test`) ∥ browser 4샤드(`--fully-parallel --workers=1 --retries=1 --shard=i/4`)
+  → 모두 통과 시 build_and_deploy(Firestore rules는 변경 시에만 → Hosting live).
+  concurrency는 deploy 잡에만: 테스트는 동시에, 배포는 순차·최신 대기본만 남음. `**.md`만 바뀐 커밋은 배포 안 함.
+  (개편 전: 단일 잡 ~5.5분, 연속 push 시 줄 서서 ~11분)
+- 테스트 실패 시 배포 안 됨(안전장치). 그래서 로컬에서 전체 브라우저 스위트(~4.5분)를 매번 돌릴 필요 없음.
+- 확인: `gh run list --repo songjh000043-max/- --limit 2`, `gh run watch <id> --exit-status`.
+- 커밋: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit`, push는 `-c push.negotiate=true`.
+- `package-lock.json`은 untracked(커밋 안 함). 운영 사이트는 샌드박스에서 접속 불가(프록시 403) → 운영 화면 검증 불가.
+
+## 2. 빠른 작업 루프
+1. 관련 코드 grep (아래 지도 참고) → 수정
+2. `find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;` + `npm test` (1초)
+3. 전체 로컬 실행은 `--fully-parallel --workers=2`(~1.4분, 부하로 가끔 flake). 관련 브라우저 테스트만: `PW_CHANNEL=chrome npx playwright test --reporter=line -g "키워드"` (10~20초)
+   (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome)
+4. 시각 확인(레포 밖 하니스, 3개 뷰포트 ~10초):
+   `cd /home/claude/- && PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
+   - `/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq(image,explanation)/cloze/commitAndStudy/shot/dark
+   - `*.shot.mjs` 파일을 tools에 만들어 사용. 결과 `/home/claude/shots/*.png` → Read로 확인.
+5. 여러 요청은 **한 커밋으로 묶어 한 번 push**. sw.js 캐시 버전 bump도 같은 커밋에.
+6. push 후 CI는 백그라운드로 두고 보고는 "배포 진행 중(약 5분)"으로 → 다음 턴 시작 시 결과 확인.
+
+## 3. 파일 지도 (public/v2)
+| 파일 | 역할 / 자주 만지는 곳 |
+|---|---|
+| index.html | 셸: header(#menu,#brand,#globalSearch,#theme,#guide,#login), aside#sidebar(#nav,#syncStatus), main#main, dialog#modal(#modalBody,#modalFooter), #toast |
+| app.mjs (70KB, 허브) | `ctx` 전역 상태, IndexedDB(read/store), `mutate(fn,{render})`(구조복제→fn→M.validate→저장→draw), `route(r)`, `draw()`(route별 view 함수로 main.innerHTML 교체), `onAction`(data-action 디스패처, L227~), 설정 화면 `settings()`, 가이드 `guide()`, 워크숍 열기 `openWorkshop`, `bindMobileStudy`(학습 화면 **글씨 자동맞춤 fitText**, L428~), 이벤트 위임(click/change/input/paste/dblclick/keydown) |
+| model.mjs | 순수 데이터 모델. 스키마 v2, `validate`, 폴더/덱 CRUD, `trashItems/restore/purge`, MCQ(`answerIndices,grade,choiceOrder`), 검색, 클로즈, 연결카드(`linkedEditPlan/applyLinkedEdits`), **JSON 가져오기 `parseImportJSON`**(별칭·정답번호/문자/원문자·코드펜스) |
+| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
+| workshop.mjs | **덱 편집은 "워크숍"(작업본)에서** → `commitWorkshop` 때 실제 반영. 덱 학습설정 PREFS(random, gradingMode, shuffleChoices), 자동이동 스위치(autoCorrectQuiz/Card) |
+| editor.mjs | 카드 1장 에디터(`editorView`, #frontEditor/#backEditor rich, #choices, #correctChoice, #explanation, #cardNote), 인라인 일괄작성 `bulkView`(data-field=…), 데이터 가져오기 `importData` |
+| shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리 |
+| study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(암기 120ms/정답 700ms), 학습 중 삭제, 랩수치 `stemHtml` |
+| table-text.mjs | 해설 표(마크다운 파이프/TSV) 렌더 `explanationHtml`, 엑셀 붙여넣기 변환, "표" 버튼 |
+| shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
+| pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
+| account.mjs / remote.mjs / storage.mjs | Firebase 로그인, Firestore 청크 동기화(manifest+chunks, history 저장본), 충돌 처리. **요청 없으면 건드리지 말 것.** 미리보기 호스트는 인증 끔(`개발 미리보기 · 기기 내 저장`) |
+| drag.mjs | 홈 정렬 드래그 |
+| sw.js | 캐시 `dc2-release-NN-…`, APP 목록. mjs/css는 network-first. **새 모듈 추가 시 APP에 넣고 CACHE 이름 bump** |
+| style.css (860줄) | 패치가 층층이 쌓인 구조: 뒤쪽 규칙이 앞을 덮음. L333~ "playful design system" 토큰(--lime/--sky/--coral/--sun/--button-edge, 다크 L344~). 학습 화면: L575~614(dock/분할), L782~810(학습 글씨·fit), 끝부분에 MCQ 선지/표/삭제 스타일(내가 추가). 모바일 기준 850px/600px/480px/360px |
+
+## 4. 데이터 구조 (state, schema 2)
+`{folders[{id,name,parentId,color,star}], decks[{id,name,folderId,color,description,studySettings}], cards[], ratings{cardId:'seen'|'known'|'missed'}, events[], trash[{id,deletedAt,folders,decks,cards(+index),ratings,events}], media{sha256:{data:dataURL}}, settings{sort,layout,theme,shortcuts,sessions{deckId:세션},autoCorrectQuiz,autoCorrectCard,copyBaselines}}`
+카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`.
+- MCQ의 `back`은 해설 역할(정답 아님). 클로즈는 `{{정답}}`.
+- 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
+
+## 5. 함정 (이번에 겪은 것)
+- 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.
+- #frontEditor는 rich → 에디터로 만든 카드는 `frontHtml`이 있음(서식 없으면 plain 취급하도록 처리).
+- 테스트에서 컴포저는 닫힘 애니메이션 중 → 400ms 대기 후 `#inlineComposer` 존재로 판단.
+- 테스트 기대 텍스트에 선지 번호 형식 포함('1Wrong') 같은 곳 있음 → UI 문자 바꾸면 grep tests.
+- 토스트 "덱을 만들었습니다"가 스크린샷을 가림 → helpers에서 숨김.
+
+## 6. 남은/보류 (핸드오버 기준)
+빈칸 학습 UI 최종안(미확정), 즐겨찾기 개편(보류), JSON으로 기존 카드 수정(식별자/학습기록 정책 필요), 문족 사진 포함 JSON 제작 문제(GPT 쪽 도구 문제일 수 있음), 최근 오류 재현(상세 미상).
+
+## 7. GPT 상세 인수인계(2026-12-10 PDF) 요약
+### 카드 제작 규칙 (사용자 요구)
+- 우선순위: 문족(덱 맨 앞, 원본 발문·선지·사진·정답 보존) > 교수 강조 > 반복 출제 > 미출제 강조점. 기본평가 중복은 요청 범위에 맞춰 제외.
+- 플래시: 짧은 질문/짧은 답, 한 카드에 한 질문. 근거는 explanation에. 빈칸: 질환명 먼저, 핵심어만 가림, 긴 문장 분리, 자연스러운 복수 빈칸 허용.
+- 사진 요구 문제는 **실제 원본 사진 포함이 완료 조건**. 복수정답→단답 변환 금지. note=출제 연도·시험명, source=교수/자료/페이지, explanation=정답 근거.
+- 수정 요청 시 바뀐 카드만 출력 검토(현재 앱은 JSON으로 기존 카드 수정 불가 → 직접 수정 또는 삭제 후 재등록).
+### JSON 계약 (model.mjs parseImportJSON)
+- 배열 / {cards:[…]} / 단일 객체, 코드펜스 허용. type 없으면 options≥2 → mcq, 아니면 basic.
+- 별칭: front←question,prompt / back←answer(일반) / options←choices / frontMedia←frontImage,image,images / backMedia←backImage.
+- **미지원 별칭: problem(→front), description(→note)** — GPT 과거 출력 형식. 호환 추가 후보.
+- MCQ 정답: correctIndices/correctIndex(0-based) 권장. answer/answerIndex/correctAnswer/correct/answers는 1-based·문자(A)·원문자·선지문자열·"2, 6". 파일 내 0이 있으면 0-based로 해석(혼용 위험).
+- 이미지: data:image/(png|jpeg|gif|webp);base64 또는 http(s). 로컬 파일명(q1.png) 거부. 디코딩 검증은 안 함.
+- 가져오기는 항상 신규 카드(editor importData: cardId=null). ID 기반 업데이트 미지원.
+### 오류/배포 이력
+- 21:03~21:14 CI 3연속 실패(7ed67693, 37e3dcfb, 3ed204d8) → 8e61d380부터 성공. 사용자의 "오류떴다"(~21:13)는 이 시기, 화면·문구 미상.
+- 사진 JSON 실패의 InvalidArgumentError는 **GPT 파일처리 환경 오류**(print("ok")도 실패). 사이트 문제 아님.
+  → 이 작업환경(Python, pdf 도구)에서 PDF 이미지 crop + base64 JSON 제작 가능: 사용자가 PDF 주면 내가 직접 만들 수 있음.
+### 미완/확인 필요
+- 즐겨찾기 A~D(★개수/우상단 별/즐겨찾기만 학습 버튼/모서리 별) 모두 불채택, 이유 미상 → 보류.
+- 빈칸 UI: 현재 {{}} 각각 버튼(•••), 사용자 불만족, 대안 미확정 → A/B/C로 제안 필요.
+- 강정현 교수 18장(문족5·빈칸9·사진형2·단답2) 사진 포함 JSON 미완성. 17번 정답 ②간농양→④담낭암 수정 요청(확정 불확실).
+- 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
+
+## 8. 즉시 미리보기 (artifact)
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (첫 version 1796913060-63b4).
+- 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
+  publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
+- 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
+  데이터: 운영 설정 → 백업 내보내기 → 미리보기 설정 → 백업 복원.
+## 9. 권한
+- 사용자(2026-12-10 23:40): GitHub 전부 만져도 됨, 시간 단축 최우선, 알아서 진행. 워크플로 샤딩 승인됨.
