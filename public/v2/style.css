@@ -495,3 +495,9 @@ dialog::backdrop{background:#15273c70}
  .home-heading{gap:7px}.mobile-create.direct-create{width:100%}
  .mobile-create.direct-create button{flex:1;min-height:36px}
 }
+
+/* Keep the total next to the deck title in both layouts, even when the title truncates. */
+.deck-title-group{display:flex;align-items:baseline;gap:5px;min-width:0;overflow:hidden}
+.deck-title-group h3{flex:0 1 auto;min-width:0}
+.deck-total{flex:none;color:var(--muted);font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.library-list .deck-title-group{gap:4px}.library-list .deck-total{font-size:10px}}
