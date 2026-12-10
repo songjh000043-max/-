@@ -88,8 +88,14 @@ function animateView(){
   motion(main.querySelector('.question')||main.querySelector('.summary-view'),[{opacity:.55,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],'study-enter',200);
   return
  }
+ if(route==='home'&&prior.route==='home'&&folder!==prior.folder){
+  const back=folder===null||prior.path.includes(folder);
+  const frames=[{opacity:.5,transform:'translateX('+(back?-16:16)+'px)'},{opacity:1,transform:'translateX(0)'}];
+  for(const el of main.querySelectorAll(':scope > .home-heading,:scope > .toolbar,:scope > .selectionbar,:scope > .foldergrid,:scope > .deckgrid'))motion(el,frames,back?'folder-exit':'folder-enter',200);
+  return
+ }
  if(route==='home'||route==='deck'){
-  const back=route==='home'&&(prior.route!=='home'||prior.path.includes(folder)||folder===null);
+  const back=route==='home';
   // Only move ordinary content, never a parent of a fixed drawer or sticky study dock.
   const targets=route==='home'?main.querySelectorAll(':scope > .home-heading,:scope > .toolbar,:scope > .foldergrid,:scope > .deckgrid'):main.querySelectorAll('.workshop-head,.work-meta,.work-learning,.work-card-heading');
   const frames=[{opacity:.55,transform:'translateY('+(back?-8:10)+'px)'},{opacity:1,transform:'translateY(0)'}];
