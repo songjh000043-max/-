@@ -35,3 +35,17 @@ test('Firestore emulator: owner-only access, atomic migration and legacy freeze'
   await assertFails(api.getDocsFromServer(api.query(api.collection(b,'users','alice','v2','manifest','chunks'),api.limit(1))));
  }finally{await env.cleanup()}
 });
+
+test('Firestore emulator: shared drive is readable by signed-in users and writable only by the admin',async()=>{
+ const env=await initializeTestEnvironment({projectId:'demo-daily-cards-shared',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ try{
+  const admin=env.authenticatedContext('admin',{email:'songjh000043@gmail.com',email_verified:true}).firestore(),fake=env.authenticatedContext('fake',{email:'songjh000043@gmail.com',email_verified:false}).firestore(),user=env.authenticatedContext('bob',{email:'bob@gmail.com',email_verified:true}).firestore(),anon=env.unauthenticatedContext().firestore();
+  const manifest={schema:2,revision:1,manifest:{schema:2,totalBytes:0,sections:{},media:{}}},chunk={payload:'[]',hash:'a'.repeat(64),size:2};
+  await assertFails(api.setDoc(api.doc(user,'shared','drive'),manifest));await assertFails(api.setDoc(api.doc(fake,'shared','drive'),manifest));
+  await assertSucceeds(api.setDoc(api.doc(admin,'shared','drive','chunks','b_1'),chunk));await assertSucceeds(api.setDoc(api.doc(admin,'shared','drive'),manifest));
+  await assertSucceeds(api.getDocFromServer(api.doc(user,'shared','drive')));await assertSucceeds(api.getDocFromServer(api.doc(user,'shared','drive','chunks','b_1')));
+  await assertFails(api.getDocFromServer(api.doc(anon,'shared','drive')));
+  await assertFails(api.setDoc(api.doc(user,'shared','drive','chunks','b_2'),chunk));await assertFails(api.deleteDoc(api.doc(user,'shared','drive','chunks','b_1')));
+  await assertFails(api.setDoc(api.doc(user,'shared','drive'),{...manifest,revision:2}));await assertSucceeds(api.setDoc(api.doc(admin,'shared','drive'),{...manifest,revision:2}));
+ }finally{await env.cleanup()}
+});

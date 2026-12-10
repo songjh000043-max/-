@@ -750,3 +750,30 @@ test('quick edit attaches a photo to one choice and study shows it inside that c
  await expect.poll(()=>right.locator('.choice-media img').evaluate(el=>el.complete&&el.naturalWidth>0)).toBeTruthy();
  await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice').filter({hasText:'Right'}).locator('.choice-media img')).toHaveCount(1);
 });
+
+test('JSON choices given as {text,image} objects import with a photo in each choice',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','JSON choice photos');await page.locator('[data-action="attach-file"]').click();
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+ await page.locator('#workFile').setInputFiles({name:'photo-choices.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Which?',options:[{text:'①',image:png},{text:'②',image:png},{image:png}],correctIndex:1}]))});
+ await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice .choice-media img')).toHaveCount(3);await expect(page.locator('.choice').nth(2)).toContainText('사진 3');
+ await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.choice.right')).toContainText('②');
+});
+
+test('shared drive tab: read-only mirror, study with private records, copy to my drive',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);
+ const state={schema:2,folders:[{id:'sf',name:'공유 폴더',parentId:null,color:'#4f8ff7',shared:true,star:false}],decks:[{id:'sd',name:'공유 덱',folderId:'sf',color:'#57c84d',description:'',shared:true,studySettings:{gradingMode:'individual',shuffleChoices:false,random:false}},{id:'md',name:'내 덱',folderId:null,color:'#57c84d',description:''}],
+  cards:[{id:'c1',deckId:'sd',type:'basic',front:'Shared Q1',back:'A1',frontMedia:[],backMedia:[]},{id:'c2',deckId:'sd',type:'basic',front:'Shared Q2',back:'A2',frontMedia:[],backMedia:[]},{id:'m1',deckId:'md',type:'basic',front:'Mine',back:'M',frontMedia:[],backMedia:[]}],
+  ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
+ await expect(page.locator('.drive-tabs')).toBeVisible();await expect(page.locator('.decktile')).toHaveCount(1);await expect(page.locator('.decktile h3')).toHaveText('내 덱');await expect(page.locator('.foldertile')).toHaveCount(0);
+ await page.locator('[data-action="drive"][data-value="shared"]').click();await expect(page.locator('#main h1')).toContainText('공유 드라이브');await expect(page.locator('[data-action="direct-create"],[data-action="select-mode"]')).toHaveCount(0);
+ await page.locator('.foldertile [data-action="open-folder"]').click();const tile=page.locator('.decktile');await expect(tile).toHaveCount(1);
+ await expect(tile.locator('[data-action="open-deck"],[data-action="delete"],.deck-inline-edit,[data-action="grip"]')).toHaveCount(0);await expect(tile.locator('[data-action="share-copy"]')).toBeVisible();
+ await tile.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Shared Q1');await expect(page.locator('[data-action="study-edit"],[data-action="study-delete"]')).toHaveCount(0);
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toHaveText('Shared Q2');await page.locator('[data-action="study-exit"]').click();
+ await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
+ await page.locator('.decktile [data-action="share-copy"]').click();await expect(page.locator('#toast')).toContainText('내 드라이브에 복사');await expect(page.locator('.drive-tab.on')).toContainText('내 드라이브');
+ const copy=page.locator('.decktile').filter({hasText:'공유 덱'});await expect(copy).toHaveCount(1);await expect(copy.locator('.deck-total')).toHaveText('0 / 2');await expect(copy.locator('[data-action="open-deck"]')).toBeVisible();
+ await page.reload();await page.locator('[data-action="drive"][data-value="shared"]').click();await page.locator('.foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
+});

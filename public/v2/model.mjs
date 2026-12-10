@@ -186,7 +186,7 @@ export function cardContentPatch(before,after){
 export function linkedEditPlan(s,changes,deckId){
  const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[],localIds=new Set(changes.map(x=>x.after?.id));
  for(const {before,after} of changes){if(!before||!after)continue;const patch=cardContentPatch(before,after);if(!Object.keys(patch).length)continue;
-  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
+  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&!isSharedDeck(s,c.deckId)).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
   if(targets.length)entries.push({sourceId:after.id,patch,targets})
  }
  return entries
@@ -264,7 +264,10 @@ export function parseImportJSON(text){
   c.frontMedia=importMedia(x.frontMedia??[x.frontImage,x.image,...importList(x.images)].filter(Boolean),where);
   c.backMedia=importMedia(x.backMedia??[x.backImage].filter(Boolean),where);
   if(c.type==='mcq'){
-   c.options=importList(x.options??x.choices).map(v=>importText(v,where,'options'));
+   // A choice may be plain text or an object: {text|label, image|images|media}.
+   const rawOptions=importList(x.options??x.choices),inline=rawOptions.map(v=>v&&typeof v==='object'&&!Array.isArray(v)?importMedia([v.image,v.img,v.photo,...importList(v.images??v.media??v.photos)].filter(Boolean),where+' 선지 사진'):[]);
+   c.options=rawOptions.map((v,i)=>{if(v&&typeof v==='object'&&!Array.isArray(v)){const t=importText(v.text??v.label??v.option??v.value??'',where,'options').trim();return t||(inline[i].length?'사진 '+(i+1):'')}return importText(v,where,'options')});
+   if(inline.some(l=>l.length))c.optionMedia=inline;
    {const om=x.optionMedia??x.optionImages??x.choiceImages;if(om!=null){const lists=(Array.isArray(om)?om:importList(om)).map(v=>v==null||v===''?[]:importMedia(Array.isArray(v)?v:[v],where+' 선지 사진'));if(lists.some(l=>l.length))c.optionMedia=c.options.map((_,i)=>lists[i]||[])}}
    let idx;
    if(Array.isArray(x.correctIndices))idx=x.correctIndices.map(Number);
@@ -279,4 +282,72 @@ export function parseImportJSON(text){
   return c
  });
  return {cards,warnings:unresolved.length?['정답 번호를 확인하지 못한 객관식: '+unresolved.join(', ')+'번 카드. 검토 화면에서 정답 번호를 입력해 주세요.']:[]}
+}
+
+/* ---------- Shared drive ----------
+ The shared drive is a separate schema-2 state on the server (admin writes, everyone signed in reads).
+ Each user keeps a read-only mirror of it inside their own state: folders/decks carry `shared:true`,
+ cards belong to a shared deck. Personal study data (ratings, sessions, stars, study settings) stays in
+ the user's own state, keyed by the same ids, so it survives every refresh of the mirror. */
+export const SHARED_ADMIN='songjh000043@gmail.com';
+const PERSONAL=new Set(['star','studySettings']);
+const sharedDeckIds=s=>new Set(s.decks.filter(d=>d.shared).map(d=>d.id));
+export const isSharedDeck=(s,id)=>!!s.decks.find(d=>d.id===id)?.shared;
+export const isSharedFolder=(s,id)=>!!s.folders.find(f=>f.id===id)?.shared;
+export const isSharedCard=(s,c)=>!!c&&isSharedDeck(s,c.deckId);
+const view=x=>JSON.stringify(Object.keys(x).sort().filter(k=>!PERSONAL.has(k)).map(k=>[k,x[k]]));
+function sharedSnapshot(s){const ids=sharedDeckIds(s),m=new Map();for(const f of s.folders)if(f.shared)m.set('f:'+f.id,view(f));for(const d of s.decks)if(d.shared)m.set('d:'+d.id,view(d));for(const c of s.cards)if(ids.has(c.deckId))m.set('c:'+c.id,view(c));return m}
+/** True when a change touched shared-drive content (anything except the user's own stars/study settings). */
+export function sharedChanged(before,after){
+ const a=sharedSnapshot(before),b=sharedSnapshot(after);if(a.size!==b.size)return true;for(const [k,v] of a)if(b.get(k)!==v)return true;
+ const sf=new Set(after.folders.filter(f=>f.shared).map(f=>f.id));
+ return after.folders.some(f=>!f.shared&&sf.has(f.parentId))||after.decks.some(d=>!d.shared&&sf.has(d.folderId))
+}
+export const SHARED_LOCKED='공유 드라이브 자료는 관리자만 수정할 수 있어요. 내 드라이브로 복사해서 사용하세요.';
+/** Replace the mirror with the server's shared state, keeping personal stars and study settings. */
+export function applySharedMirror(s,shared){
+ const oldF=new Map(s.folders.filter(f=>f.shared).map(f=>[f.id,f])),oldD=new Map(s.decks.filter(d=>d.shared).map(d=>[d.id,d])),oldIds=new Set(oldD.keys());
+ const oldC=new Map(s.cards.filter(c=>oldIds.has(c.deckId)).map(c=>[c.id,c]));
+ const strip=x=>{const y=clone(x);delete y.sourceId;return y},oldRefs=new Set([...oldC.values()].flatMap(cardRefs));
+ s.folders=[...s.folders.filter(f=>!f.shared),...shared.folders.map(f=>({...strip(f),shared:true,star:!!oldF.get(f.id)?.star}))];
+ s.decks=[...s.decks.filter(d=>!d.shared),...shared.decks.map(d=>{const o=oldD.get(d.id),n={...strip(d),shared:true};delete n.star;if(o?.studySettings)n.studySettings=clone(o.studySettings);return n})];
+ s.cards=[...s.cards.filter(c=>!oldIds.has(c.deckId)),...shared.cards.map(c=>({...strip(c),star:!!oldC.get(c.id)?.star}))];
+ for(const c of shared.cards)for(const ref of cardRefs(c))if(shared.media[ref]&&!s.media[ref])s.media[ref]=clone(shared.media[ref]);
+ // Only photos that belonged to the old mirror and are no longer used anywhere are dropped.
+ if(oldRefs.size){const used=new Set([...s.cards,...s.trash.flatMap(e=>arr(e.cards).map(r=>r.item))].flatMap(cardRefs));for(const ref of oldRefs)if(!used.has(ref))delete s.media[ref]}
+ return s
+}
+/** Copy shared folders/decks into the user's own drive (new ids, no link back, no study history). */
+export function copySharedToMine(s,items,target=null){
+ if(target!==null&&(!s.folders.some(f=>f.id===target)||isSharedFolder(s,target)))throw Error('폴더 없음');
+ const made=[];
+ const copyDeck=(d,folderId)=>{const nd={id:id(),name:uniqueName(s,'deck',d.name,folderId),folderId,color:d.color,description:d.description||'',createdAt:Date.now(),star:false};if(d.studySettings)nd.studySettings=clone(d.studySettings);s.decks.push(nd);
+  for(const c of s.cards.filter(c=>c.deckId===d.id)){const n=clone(c);n.id=id();n.deckId=nd.id;n.star=false;delete n.linkedRoot;delete n.origin;delete n.sourceId;s.cards.push(n)}return nd};
+ const copyFolder=(f,parentId)=>{const nf={id:id(),name:uniqueName(s,'folder',f.name,parentId),parentId,color:f.color,star:false,createdAt:Date.now()};s.folders.push(nf);
+  for(const sub of s.folders.filter(x=>x.parentId===f.id&&x.shared))copyFolder(sub,nf.id);for(const d of s.decks.filter(x=>x.folderId===f.id&&x.shared))copyDeck(d,nf.id);return nf};
+ for(const {kind,id:xid} of items){const x=(kind==='folder'?s.folders:s.decks).find(v=>v.id===xid&&v.shared);if(!x)continue;made.push({kind,id:(kind==='folder'?copyFolder(x,target):copyDeck(x,target)).id})}
+ if(!made.length)throw Error('복사할 공유 자료가 없습니다.');return made
+}
+/** Admin: put own folders/decks into the shared state. Republishing the same source keeps shared ids (so everyone's study records stay). */
+export function publishToShared(shared,mine,items){
+ const fset=new Set(),dset=new Set();
+ for(const {kind,id:xid} of items){if(kind==='folder'){const f=mine.folders.find(x=>x.id===xid&&!x.shared);if(!f)continue;for(const k of descendants(mine,f.id))fset.add(k);for(const d of mine.decks)if(fset.has(d.folderId)&&!d.shared)dset.add(d.id)}else if(kind==='deck'){const d=mine.decks.find(x=>x.id===xid&&!x.shared);if(d)dset.add(d.id)}}
+ if(!fset.size&&!dset.size)throw Error('올릴 덱이나 폴더를 선택하세요.');
+ const bySrc=(a,src)=>a.find(x=>x.sourceId===src);
+ const folderMap=new Map();for(const fid of fset)folderMap.set(fid,bySrc(shared.folders,fid)?.id||id());
+ const mapParent=p=>p==null?null:folderMap.get(p)||bySrc(shared.folders,p)?.id||null;
+ for(const fid of fset){const f=mine.folders.find(x=>x.id===fid),sid=folderMap.get(fid),o=shared.folders.find(x=>x.id===sid),n={id:sid,sourceId:fid,name:f.name,parentId:mapParent(f.parentId),color:f.color,createdAt:o?.createdAt||Date.now()};if(o)Object.assign(o,n);else shared.folders.push(n)}
+ for(const did of dset){const d=mine.decks.find(x=>x.id===did),old=bySrc(shared.decks,did),sid=old?.id||id(),n={id:sid,sourceId:did,name:d.name,folderId:mapParent(d.folderId),color:d.color,description:d.description||'',createdAt:old?.createdAt||Date.now()};if(d.studySettings)n.studySettings=clone(d.studySettings);
+  if(old){for(const k of Object.keys(old))delete old[k];Object.assign(old,n)}else shared.decks.push(n);
+  const prev=new Map(shared.cards.filter(c=>c.deckId===sid&&c.sourceId).map(c=>[c.sourceId,c.id]));
+  shared.cards=shared.cards.filter(c=>c.deckId!==sid);
+  for(const c of mine.cards.filter(c=>c.deckId===did)){const n=clone(c);n.sourceId=c.id;n.id=prev.get(c.id)||id();n.deckId=sid;n.star=false;delete n.linkedRoot;delete n.origin;shared.cards.push(n);for(const ref of cardRefs(c))if(mine.media[ref])shared.media[ref]=clone(mine.media[ref])}
+ }
+ collectMedia(shared);validate(shared);return{folders:fset.size,decks:dset.size}
+}
+/** Admin: take a shared folder (with everything inside) or deck off the shared drive. */
+export function removeFromShared(shared,kind,xid){
+ if(kind==='folder'){if(!shared.folders.some(f=>f.id===xid))throw Error('공유 폴더 없음');const fs=descendants(shared,xid),ds=new Set(shared.decks.filter(d=>fs.has(d.folderId)).map(d=>d.id));shared.folders=shared.folders.filter(f=>!fs.has(f.id));shared.decks=shared.decks.filter(d=>!ds.has(d.id));shared.cards=shared.cards.filter(c=>!ds.has(c.deckId))}
+ else{if(!shared.decks.some(d=>d.id===xid))throw Error('공유 덱 없음');shared.decks=shared.decks.filter(d=>d.id!==xid);shared.cards=shared.cards.filter(c=>c.deckId!==xid)}
+ collectMedia(shared);validate(shared);return shared
 }

@@ -50,6 +50,7 @@
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
 | account.mjs / remote.mjs / storage.mjs | Firebase 로그인, Firestore 청크 동기화(manifest+chunks, history 저장본), 충돌 처리. **요청 없으면 건드리지 말 것.** 미리보기 호스트는 인증 끔(`개발 미리보기 · 기기 내 저장`) |
 | tooltips.mjs | 마우스 올리면 뜨는 설명(native title). pointerover 때 title 없는 버튼에 ACTION/PREF/MODE 표 또는 aria-label로 채움, 학습 dock 버튼은 '· 단축키 X' 덧붙임. 새 버튼 설명은 여기 표에 추가 |
+| shared.mjs | **공유 드라이브** 서버 입출력 `makeShared(api,fs,user)`: Firestore `shared/drive`(+`/chunks`)에 사용자 저장과 같은 청크 형식. 읽기=로그인한 누구나, 쓰기=관리자(M.SHARED_ADMIN, firestore.rules `sharedAdmin()`가 email+email_verified로 강제). account.mjs가 로그인 후 `ctx.sharedDrive` 설정·`hooks.sharedReady`→app `loadShared()` |
 | drag.mjs | 홈 정렬 드래그 |
 | drag-select.mjs | 꾹 눌러 끌어서 다중 선택(홈·즐겨찾기·검색 data-select, 휴지통, 임시저장, PDF 검토, 중복 검토, 연결 덱 모달). 끝나면 바뀐 체크박스마다 change 이벤트를 보내 기존 핸들러가 처리. 덱 카드 목록·보관함은 shelf.mjs 자체 구현 |
 | sw.js | 캐시 `dc2-release-NN-…`, APP 목록. mjs/css는 network-first. **새 모듈 추가 시 APP에 넣고 CACHE 이름 bump** |
@@ -57,9 +58,16 @@
 
 ## 4. 데이터 구조 (state, schema 2)
 `{folders[{id,name,parentId,color,star}], decks[{id,name,folderId,color,description,studySettings}], cards[], ratings{cardId:'seen'|'known'|'missed'}, events[], trash[{id,deletedAt,folders,decks,cards(+index),ratings,events}], media{sha256:{data:dataURL}}, settings{sort,layout,theme,shortcuts,sessions{deckId:세션},autoCorrectQuiz,autoCorrectCard,copyBaselines}}`
-카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시·있으면 fitText 끔).
+카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages 또는 options:[{text,image}] 객체(글자 없으면 '사진 N'), 모든 선지가 사진이면 학습에서 `.choice-photo-grid` 격자, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시·있으면 fitText 끔).
 - MCQ의 `back`은 해설 역할(정답 아님). 클로즈는 `{{정답}}`.
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
+
+## 4b. 공유 드라이브 (2026-12-11)
+- 각 사용자 상태 안에 **읽기 전용 미러**: 폴더/덱 `shared:true`, 카드는 공유 덱 소속. `M.applySharedMirror`가 서버본으로 교체하면서 개인 데이터(ratings·sessions·카드/폴더 star·덱 studySettings)는 같은 id로 유지. settings.sharedRevision으로 중복 적용 방지.
+- `mutate`는 `M.sharedChanged(before,after)`면 거절(SHARED_LOCKED). 미러 갱신·백업 복원만 `{allowShared:true}`. 개인 필드(star, studySettings)만 허용.
+- 홈 탭 `ctx.drive`='mine'|'shared'(library-ui driveTabs). 공유 타일: 복사(share-copy → `M.copySharedToMine`, 새 id·연결 없음·학습기록 없음)·별표·내 학습 초기화만. 관리자: 내 드라이브 선택바 '공유 드라이브에 올리기'(share-publish → `M.publishToShared`, sourceId로 같은 원본은 같은 공유 id 유지 → 사용자 기록 보존), 공유 타일 '내리기'(share-remove).
+- 공유 카드 학습 화면은 수정/삭제 버튼 없음. 폴더 선택 목록·카드 이동 대상에서 공유 폴더/덱 제외, 연결 카드 수정 대상에서도 제외.
+- 미리보기/로컬은 로그인 없음 → 테스트는 백업 복원으로 shared 플래그 상태를 넣어 확인. 규칙 테스트(tests/firestore-rules.test.mjs)는 에뮬레이터 필요(CI 미실행).
 
 ## 5. 함정 (이번에 겪은 것)
 - draw()는 main.innerHTML을 통째로 바꿈 → `.work-target/.shelf-tree` scrollTop은 draw에서 보존함. 새 스크롤 영역 만들면 거기에 추가.

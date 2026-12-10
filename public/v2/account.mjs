@@ -1,4 +1,5 @@
 
+import {makeShared} from './shared.mjs';
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
 import {$,esc} from './library-ui.mjs';
@@ -91,7 +92,7 @@ export async function initAccount(ctx,hooks){
   // A repeated notification for the connected account must not relock or reset the UI.
   if(user&&active?.key==='v2:account:'+user.uid&&isActive(active)&&!ctx.locked)return;
   const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;controls(true);status('계정 연결 중');
-  const previous=active;if(previous)clearTimeout(previous.conflictTimer);active=null;
+  const previous=active;if(previous)clearTimeout(previous.conflictTimer);active=null;ctx.sharedDrive=null;
   try{
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
    if(!user){await hooks.setAccount('v2:guest',await ctx.read('v2:guest')||M.empty());login.textContent='Google 로그인';status('게스트 · 기기 내 저장');return}
@@ -114,9 +115,9 @@ export async function initAccount(ctx,hooks){
    }
    if(g!==generation)return;
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
-   a.record=record;active=a;ctx.sync=controller(a);await hooks.setAccount(key,record.state);
+   a.record=record;active=a;ctx.sync=controller(a);ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
-   hooks.lock(false);await run(a)
+   hooks.lock(false);await run(a);if(isActive(a))hooks.sharedReady?.()
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}
   finally{if(g===generation){login.disabled=false;if(!user)hooks.lock(false);else if(active)hooks.lock(false)}}
  }

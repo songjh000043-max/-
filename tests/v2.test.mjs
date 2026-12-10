@@ -344,3 +344,39 @@ test('choice photos: kept by media cleanup, aligned on quick edit, imported from
  assert.deepEqual(cards[0].optionMedia,[[],['data:image/png;base64,AA==']]);
  assert.equal(d.studySettings.gradingMode,'individual');assert.equal(d.studySettings.shuffleChoices,false);assert.equal(d.studySettings.random,false);
 });
+
+test('shared drive: admin publishes, everyone mirrors read-only, personal study data survives refresh, copy is independent',async()=>{
+ const {makeShared}=await import('../public/v2/shared.mjs');
+ // admin's own library
+ const mine=M.empty();const f=M.createDeck(mine,'원본 덱');const img='data:image/png;base64,AA==',k1=await M.hash(img);mine.media[k1]={data:img};
+ mine.cards.push({id:'a1',deckId:f.id,type:'basic',front:'Q1',back:'A1',frontMedia:[k1],backMedia:[]},{id:'a2',deckId:f.id,type:'basic',front:'Q2',back:'A2',frontMedia:[],backMedia:[]});
+ const {docs,api}=fake();
+ const user=makeShared(api,{},{email:'someone@gmail.com',emailVerified:true});assert.equal(user.isAdmin,false);
+ const admin=makeShared(api,{},{email:'SongJH000043@gmail.com',emailVerified:true});assert.equal(admin.isAdmin,true);
+ let base=await admin.read();assert.equal(base.revision,0);
+ const next=structuredClone(base.state);M.publishToShared(next,mine,[{kind:'deck',id:f.id}]);await admin.write(next,base);
+ await assert.rejects(()=>user.write(next,{revision:1,manifest:null}),/관리자/);
+ base=await user.read();assert.equal(base.revision,1);assert.equal(base.state.decks.length,1);assert.equal(base.state.cards.length,2);assert.ok(base.state.media[k1]);
+ const sharedDeck=base.state.decks[0],[c1]=base.state.cards;
+ // a user mirrors it, studies, stars a card, sets own grading mode
+ const s=M.empty();const own=M.createDeck(s,'내 덱');M.applySharedMirror(s,base.state);M.validate(s);
+ assert.ok(s.decks.find(d=>d.id===sharedDeck.id).shared);assert.ok(s.media[k1]);
+ const before=structuredClone(s);s.ratings[c1.id]='known';s.cards.find(c=>c.id===c1.id).star=true;s.decks.find(d=>d.id===sharedDeck.id).studySettings={gradingMode:'batch'};
+ assert.equal(M.sharedChanged(before,s),false,'personal data is allowed');
+ const edited=structuredClone(s);edited.cards.find(c=>c.id===c1.id).front='hacked';assert.equal(M.sharedChanged(s,edited),true);
+ const moved=structuredClone(s);moved.decks.find(d=>d.id===own.id).folderId=null;moved.cards.push({id:'x',deckId:sharedDeck.id,type:'basic',front:'a',back:'b',frontMedia:[],backMedia:[]});assert.equal(M.sharedChanged(s,moved),true);
+ // admin republishes after editing: ids stay, user's records stay
+ mine.cards.find(c=>c.id==='a1').front='Q1 fixed';mine.cards.push({id:'a3',deckId:f.id,type:'basic',front:'Q3',back:'A3',frontMedia:[],backMedia:[]});
+ base=await admin.read();const again=structuredClone(base.state);M.publishToShared(again,mine,[{kind:'deck',id:f.id}]);await admin.write(again,base);
+ const fresh=await user.read();assert.equal(fresh.revision,2);assert.equal(fresh.state.decks[0].id,sharedDeck.id);assert.equal(fresh.state.cards.find(c=>c.sourceId==='a1').id,c1.id);
+ M.applySharedMirror(s,fresh.state);M.validate(s);
+ assert.equal(s.cards.find(c=>c.id===c1.id).front,'Q1 fixed');assert.equal(s.cards.find(c=>c.id===c1.id).star,true);assert.equal(s.ratings[c1.id],'known');assert.equal(s.decks.find(d=>d.id===sharedDeck.id).studySettings.gradingMode,'batch');
+ assert.equal(s.cards.filter(c=>c.deckId===sharedDeck.id).length,3);assert.ok(s.decks.find(d=>d.id===own.id));
+ // copy to my drive: independent, unlinked, no history
+ const made=M.copySharedToMine(s,[{kind:'deck',id:sharedDeck.id}]);const copy=s.decks.find(d=>d.id===made[0].id);assert.ok(!copy.shared);
+ const copied=s.cards.filter(c=>c.deckId===copy.id);assert.equal(copied.length,3);assert.ok(copied.every(c=>!c.origin&&!c.linkedRoot&&!s.ratings[c.id]&&!c.star));M.validate(s);
+ // admin takes it down: mirror disappears, the copy stays
+ base=await admin.read();const down=structuredClone(base.state);M.removeFromShared(down,'deck',sharedDeck.id);await admin.write(down,base);
+ M.applySharedMirror(s,(await user.read()).state);M.validate(s);assert.equal(s.decks.some(d=>d.shared),false);assert.ok(s.decks.find(d=>d.id===copy.id));assert.ok(s.media[k1],'photo still used by the copy');
+ assert.ok([...docs.keys()].every(k=>k.startsWith('shared/drive')));
+});
