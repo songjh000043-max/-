@@ -817,3 +817,12 @@ test('leaving deck editing from the sidebar saves and then goes where it was ask
  await page.locator('#sidebar [data-nav="trash"]').click();await expect(page.locator('#modalTitle')).toHaveText('변경사항을 저장할까요?');await page.locator('#modalOK').click();
  await expect(page.locator('#main h1')).toHaveText('휴지통');await page.locator('#sidebar [data-nav="home"]').click();await expect(page.locator('.decktile').filter({hasText:'Nav save'})).toHaveCount(1);
 });
+
+test('card navigator offers a way back to where studying had got to',async({page})=>{
+ await open(page);await make(page,'deck','Resume');for(const n of ['R1','R2','R3','R4']){await startEditor(page);await page.locator('#frontEditor').fill(n);await page.locator('#backEditor').fill('A');await save(page)}await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();for(let i=0;i<2;i++){await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await page.locator('[data-action="study-next"]').click()}
+ await expect(page.locator('.study-position')).toHaveText('3 / 4');await page.locator('[data-action="study-jump-open"]').click();await expect(page.locator('.jump-resume')).toHaveCount(0);
+ await page.locator('.jump-item[data-index="0"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 4');
+ await page.locator('[data-action="study-jump-open"]').click();await expect(page.locator('.jump-resume')).toContainText('3번');await expect(page.locator('.jump-item.resume-here')).toHaveAttribute('data-index','2');
+ await page.locator('.jump-resume').click();await expect(page.locator('.study-position')).toHaveText('3 / 4');await expect(page.locator('.prompt')).toHaveText('R3');
+});
