@@ -5,7 +5,7 @@ import {explanationHtml,tableFieldHead} from './table-text.mjs';
 import {trashItems,restore,hash,normalizeText} from './model.mjs';
 import {$,esc,ib,icon,star,mediaImg,mediaUrl,typeNames,progressBar,counts} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
-import {prefs,autoAdvanceFor,inlineAutoSwitches} from './workshop.mjs';
+import {prefs,deckPrefs as prefsOfDeck,autoAdvanceFor,inlineAutoSwitches} from './workshop.mjs';
 let autoTimer=0;
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
 const deckFor=(ctx,s=ctx.session)=>ctx.state.decks.find(d=>d.id===s?.deckId);
@@ -78,7 +78,7 @@ function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<di
  const button=(action,label,shortcut,cls='',extra='')=>'<div class="study-control"><button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'><span class="study-button-label">'+label+'</span></button>'+key(shortcut)+'</div>';
  const middle=complete?button('study-rate','× 다시 보기','missed',(s.rating==='missed'?'primary ':'')+'danger','data-rating="missed"')+button('study-rate','✓ 암기 완료','known',s.rating==='known'?'primary':'','data-rating="known"'):button(t==='mcq'?'study-reveal':t==='cloze'?'cloze-all':'study-submit',t==='text'||t==='image'?'정답 제출':t==='cloze'?'전체 정답 보기':'정답 보기','reveal','study-reveal');
  const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'';
- return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button><button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록에서 바로 이동">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button></div>'+progress+inlineAutoSwitches(ctx.state)+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+feedback+'<div class="study-nav">'+button('study-prev','← 이전 문제','previous','',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+button(s.rating?'study-next':'study-skip',s.rating?'다음 문제 →':'건너뛰기 →','next',s.rating?'primary':'')+'</div></div></div>'
+ return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button><button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록에서 바로 이동">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button></div>'+progress+inlineAutoSwitches(ctx.state,{multi:t==='mcq'&&answerIndices(c).length>1?{on:effectivePrefs(ctx).gradingMode==='individual'}:null})+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+feedback+'<div class="study-nav">'+button('study-prev','← 이전 문제','previous','',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+button(s.rating?'study-next':'study-skip',s.rating?'다음 문제 →':'건너뛰기 →','next',s.rating?'primary':'')+'</div></div></div>'
 }
 
 export function quickCardUpdate(card,values){
@@ -203,6 +203,13 @@ export async function studyAction(ctx,d,b,e){
 
 export async function studyChange(ctx,x){
  const s=ctx.session;if(s&&x.id==='studyAnswer'){s.answer=x.value;return true}
+ if(x.dataset.prefScope==='study-deck'&&x.dataset.pref==='gradingMode'){
+  // Per deck, like the deck setting 일괄/개별: on = each choice is graded the moment it is picked.
+  const c=current(ctx),deck=deckFor(ctx)||ctx.state.decks.find(d=>d.id===c?.deckId),mode=x.checked?'individual':'batch';
+  if(ctx.locked||!s||s.busy||!deck){x.checked=!x.checked;return true}
+  try{await ctx.mutate(state=>{const d=state.decks.find(v=>v.id===deck.id);if(d)d.studySettings={...prefsOfDeck(state,d),gradingMode:mode}},{render:false})}catch(err){x.checked=!x.checked;throw err}
+  if(ctx.session===s&&ctx.route==='study')ctx.draw();return true
+ }
  if(x.dataset.prefScope==='study'&&['autoCorrectQuiz','autoCorrectCard'].includes(x.dataset.pref)){
   const key=x.dataset.pref,value=x.checked,prior=prefs(ctx.state,null)[key];if(ctx.locked||!s||s.busy){x.checked=prior;return true}
   cancelAuto();

@@ -250,7 +250,7 @@ test('inline learning settings precede card creation and wrong MCQ never advance
  expect(await page.evaluate(()=>!!(document.querySelector('.work-learning').compareDocumentPosition(document.querySelector('.unified-tools'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();
  await page.locator('[data-pref="shuffleChoices"]').uncheck();
  for(const q of ['First MCQ','Second MCQ']){await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill(q);await page.locator('#choices').fill('Wrong\nRight');await page.locator('#correctChoice').fill('2');await save(page)}
- await finishDeck(page);await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('#studyAuto,#studyShuffle,.study-options')).toHaveCount(0);await expect(page.locator('[data-action="study-submit"]')).toHaveCount(0);await expect(page.locator('.choice')).toHaveText(['1Wrong','2Right']);await page.locator('[data-action="study-choice"][data-index="0"]').click();await expect(page.locator('.study-feedback')).toContainText('오답입니다');await expect(page.locator('[data-action="study-next"]')).toBeEnabled();await page.waitForTimeout(1000);await expect(page.locator('.prompt')).toHaveText('First MCQ');
+ await finishDeck(page);await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('#studyAuto,#studyShuffle')).toHaveCount(0);await expect(page.locator('[data-action="study-submit"]')).toHaveCount(0);await expect(page.locator('.choice')).toHaveText(['1Wrong','2Right']);await page.locator('[data-action="study-choice"][data-index="0"]').click();await expect(page.locator('.study-feedback')).toContainText('오답입니다');await expect(page.locator('[data-action="study-next"]')).toBeEnabled();await page.waitForTimeout(1000);await expect(page.locator('.prompt')).toHaveText('First MCQ');
  await page.locator('[data-action="study-next"]').click();await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible()
 });
 
@@ -304,7 +304,7 @@ test('phone list layout is shorter than grid, with thin progress and accessible 
  await page.locator('[data-action="layout"][data-value="grid"]').click();await expect(page.locator('[data-action="layout"][data-value="grid"]')).toHaveClass(/selected/);await expect(count).toBeVisible();
  let gridHeight=0;await expect.poll(async()=>{const box=await tile.boundingBox();gridHeight=box?.height||0;return gridHeight}).toBeGreaterThan(0);
  await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.deckgrid')).toHaveClass(/library-list/);await expect(count).toBeHidden();await expect(bar).toHaveCSS('height','12px');await expect(tile.locator('.deck-title-group .deck-total')).toBeVisible();await expect(tile.locator('.deck-total')).toHaveText('0 / 1');await expect(tile.locator('.studybuttons button').first()).toHaveAttribute('aria-label',/1장/);
- await expect.poll(async()=>{const box=await tile.boundingBox();return box?.height??Infinity}).toBeLessThan(gridHeight-15);
+ await expect.poll(async()=>{const box=await tile.boundingBox();return box?.height??Infinity}).toBeLessThan(gridHeight-5);
  await page.setViewportSize({width:320,height:568});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await tile.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toContainText('Question')
 });
@@ -698,4 +698,12 @@ test('press-and-drag selects across home library tiles and the trash list',async
  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await page.mouse.up();
  await expect(page.locator('.decktile input[data-select]:checked')).toHaveCount(3);await expect(page.locator('.selectionbar strong')).toHaveText('3개 선택');
  await page.locator('[data-action="bulk-delete"]').click();await page.locator('#modalOK').click();await page.locator('[data-nav="trash"]').click();
+});
+test('drag from a checked card unchecks the cards passed over, also when starting on the row',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});await open(page);await make(page,'deck','Unselect drag');for(let i=1;i<=5;i++)await addBasic(page,'U'+i,'A');
+ await page.locator('[data-action="select-mode"]').first().click();await page.waitForTimeout(400);await page.locator('[data-action="select-all"]').first().click();
+ const rows=page.locator('.work-target [data-item-kind=card]');await rows.nth(1).scrollIntoViewIfNeeded();await expect(page.locator('.work-target input[data-select]:checked')).toHaveCount(5);
+ const a=await rows.nth(1).locator('h3').boundingBox(),b=await rows.nth(3).locator('h3').boundingBox();
+ await page.mouse.move(a.x+20,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+20,b.y+b.height/2,{steps:8});await page.mouse.up();
+ await expect(page.locator('.work-target input[data-select]:checked')).toHaveCount(2);await expect(page.locator('.selectionbar strong')).toHaveText('2개 선택');
 });

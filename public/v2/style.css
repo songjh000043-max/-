@@ -945,3 +945,10 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck]{touch-action:none}
 /* Selected color keeps its ring after a click (a focus rule clears outlines on clicked buttons). */
 .palette .swatch.on,.palette .custom-swatch.on{outline:none!important;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)!important}
+/* Deck tile: two equal, smaller study buttons; the progress bar takes the freed width. */
+.decktile .studybuttons{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.deckgrid:not(.library-list) .decktile .studybuttons button{min-height:34px}
+@media(min-width:851px){.library-list .decktile{grid-template-columns:minmax(160px,1fr) minmax(180px,1.4fr) minmax(150px,.5fr)}}
+@media(max-width:850px){.active-study>.study-options.has-multi .inline-switch:first-child{grid-column:1/-1}.study-options .inline-switch span:first-child{white-space:normal;line-height:1.2}}
+/* Multi-answer count stays in view while the choices scroll. */
+.active-study .study-type-mcq .mcq-count{position:sticky;top:-2px;z-index:3;justify-self:start;align-self:flex-start;width:fit-content;margin:0;padding:4px 12px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink);border:1.5px solid color-mix(in srgb,var(--sky) 40%,var(--line));font-weight:800;font-size:13px;box-shadow:0 4px 10px -6px #22406040;flex-shrink:0}
