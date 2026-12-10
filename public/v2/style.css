@@ -952,3 +952,15 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 @media(max-width:850px){.active-study>.study-options.has-multi .inline-switch:first-child{grid-column:1/-1}.study-options .inline-switch span:first-child{white-space:normal;line-height:1.2}}
 /* Multi-answer count stays in view while the choices scroll. */
 .active-study .study-type-mcq .mcq-count{position:sticky;top:-2px;z-index:3;justify-self:start;align-self:flex-start;width:fit-content;margin:0;padding:4px 12px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink);border:1.5px solid color-mix(in srgb,var(--sky) 40%,var(--line));font-weight:800;font-size:13px;box-shadow:0 4px 10px -6px #22406040;flex-shrink:0}
+/* Graded photo MCQ: picture folds above the choices so choices and explanation sit side by side. */
+.photo-fold{flex:none;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.photo-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;font-weight:800;font-size:13px;color:var(--sky-ink);background:var(--sky-soft);user-select:none}
+.photo-fold>summary::-webkit-details-marker{display:none}
+.photo-fold>summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin-right:2px}
+.photo-fold[open]>summary::before{transform:rotate(45deg)}
+.photo-fold-hint::after{content:'펼치기';font-weight:600;font-size:12px;opacity:.75}
+.photo-fold[open] .photo-fold-hint::after{content:'접기'}
+.photo-fold>summary .photo-fold-hint{margin-left:auto}
+.photo-fold-body{padding:10px;display:grid;justify-items:center}
+.active-study .photo-fold-body img{max-height:42dvh;max-width:100%;object-fit:contain}
+.active-study .photo-fold-body .imagewrap img{max-height:none}
