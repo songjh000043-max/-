@@ -427,3 +427,9 @@ test('AI copy text: question, choices, answer, explanation with tables as Markdo
  assert.match(cardForAI(s,{deckId:D.id,type:'cloze',front:'{{직장}}에서 {{연속}}'}),/\(  1  \)에서 \(  2  \)[\s\S]*1\) 직장\n2\) 연속/);
  assert.equal(textForAI('|a|b|\n|---|---|\n|1|2|'),'| a | b |\n| --- | --- |\n| 1 | 2 |');
 });
+test('card search covers every written field (labs, accepted answers, source object, description)',()=>{
+ const c={front:'Q',back:'A',options:['opt'],accepted:['동의어'],explanation:'해설',note:'2025 기본평가',labs:'AST 120',source:{file:'강의록.pdf',page:12,question:'34번'}};
+ const t=M.cardSearchText(c);for(const w of ['동의어','해설','2025 기본평가','AST 120','강의록.pdf','12','34번','opt'])assert.ok(t.includes(w),w);
+ const s=M.empty(),D=M.createDeck(s,'덱');s.decks[0].description='소화기 문족';s.cards=[{id:'x',deckId:D.id,type:'basic',front:'f',back:'b',frontMedia:[],backMedia:[],labs:'ALT 99'}];
+ assert.equal(M.search(s,'ALT 99').length,1);assert.equal(M.search(s,'소화기 문족',{kind:'deck'}).length,1);
+});

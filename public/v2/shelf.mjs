@@ -52,7 +52,7 @@ function settingsWrite(key,v){try{localStorage.setItem(key,String(v))}catch{}}
 export function movedHere(w){const pending=w.state.settings.pendingMoves||{};return new Set(w.state.cards.filter(c=>Object.hasOwn(pending,c.id)).map(c=>c.id))}
 export function visibleSource(w){
  const f=initShelf(w),s=w.live(),q=M.normalizeText(f.query),moved=movedHere(w);
- return s.cards.filter(c=>c.deckId!==w.deckId&&!moved.has(c.id)&&(!q||M.normalizeText([pathName(s,c.deckId),c.front,c.back,c.explanation,c.note,...(c.options||[])].join(' ')).includes(q))&&(!f.rating||M.ratingStatus(s.ratings[c.id])===(f.rating==='seen'?'fresh':f.rating))&&(!f.type||c.type===f.type)&&(!f.star||c.star))
+ return s.cards.filter(c=>c.deckId!==w.deckId&&!moved.has(c.id)&&(!q||M.normalizeText(pathName(s,c.deckId)+' '+M.cardSearchText(c)).includes(q))&&(!f.rating||M.ratingStatus(s.ratings[c.id])===(f.rating==='seen'?'fresh':f.rating))&&(!f.type||c.type===f.type)&&(!f.star||c.star))
 }
 function sourceRows(w){
  const f=initShelf(w),s=w.live(),all=visibleSource(w),active=!!(f.query||f.rating||f.type||f.star),selected=new Set(f.selected),pending=new Set(w.state.cards.filter(c=>Object.hasOwn(w.state.settings.pendingMoves||{},c.id)).map(c=>c.id)),byDeck=new Map();

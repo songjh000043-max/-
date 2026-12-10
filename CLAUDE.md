@@ -62,6 +62,7 @@
 카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages 또는 options:[{text,image}] 객체(글자 없으면 '사진 N'), 모든 선지가 사진이면 학습에서 `.choice-photo-grid` 격자, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시. 선지 사진 크기 `--choice-img-h`: fitText가 발문 글씨는 유지한 채 스크롤 없이 들어가는 가장 큰 높이(84~480px)를 찾음, 발문을 17px로 줄이면 사진이 25%↑ 커질 때만 줄임, 84px로도 안 되면 글씨 축소(최소 14px) 후 스크롤. 늦게 로드된 사진은 load 캡처로 재측정. 사진 옆 선지 글자가 번호뿐(①, 1, A, '사진 N' — `M.choiceMarkerOnly`)이면 숨김. JSON은 optionImages만 있어도 선지 생성, 빈 글자+사진은 '사진 N'. 빠른 수정 '+ 사진 선지 추가'(글자 없이 사진만)). 사진 문제+사진 선지면 선지 쪽이 넓은 열.
 - MCQ의 `back`은 해설 역할(정답 아님). 클로즈는 `{{정답}}`.
 - 학습 세션은 `random` 플래그를 가짐: 이어서 학습할 때 덱의 랜덤 설정과 다르면 아직 안 본 카드(현재 포함)만 섞거나 덱 순서로 되돌림(startDeckStudy).
+- 카드 검색(홈 검색·다른 덱에서 가져오기)은 `M.cardSearchText`(문제·답·선지·인정답·해설·메모/설명·랩·출처 객체 값 전부)로. 덱 검색은 이름+설명.
 - 휴지통 카드 기록 `trash[].cards[]={item,index,after,pos}`: pos=덱 안 1-based 순서(휴지통 표시용 `M.trashOrigins`: '덱 · N번째 카드', 옛 항목은 '약'), after=삭제 때 같은 덱에서 바로 앞 카드 id(''=맨 앞, 2026-12-11 추가·옛 항목은 없음 → index로). `M.restore`는 after 뒤에 끼우고, 그 덱의 저장된 학습 세션(settings.sessions)에도 같은 자리로 되돌림(학습 중 삭제가 세션에서 빼므로 — 안 하면 복구해도 '이어서 학습'에 안 보여 사라진 것처럼 보임).
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
 
