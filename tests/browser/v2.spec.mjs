@@ -508,3 +508,23 @@ test('imported card changes prompt for linked decks with all selected and allow 
 });
 
 test('MCQ editor has no per-card shuffle option',async({page})=>{await open(page);await make(page,'deck','Deck shuffle');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await expect(page.locator('#choices')).toBeVisible();await expect(page.locator('#cardShuffle')).toHaveCount(0);await expect(page.getByText('이 카드의 선지 섞기 허용')).toHaveCount(0)});
+
+test('list decks reserve two description lines uniformly and expand for longer descriptions',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1440,height:850});await open(page);
+ for(const [name,description] of [['No desc',''],['One line','One'],['Two lines','One\nTwo'],['Three lines','One\nTwo\nThree']]){
+  await make(page,'deck',name);await page.locator('#workDescription').fill(description);await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
+ }
+ await page.locator('[data-action="layout"][data-value="list"]').click();
+ for(const width of [1440,390]){await page.setViewportSize({width,height:850});const heights=await page.locator('.library-list .decktile').evaluateAll(els=>Object.fromEntries(els.map(el=>[el.querySelector('h3').textContent,el.getBoundingClientRect().height])));expect(Math.abs(heights['No desc']-heights['One line'])).toBeLessThan(1);expect(Math.abs(heights['One line']-heights['Two lines'])).toBeLessThan(1);expect(heights['Three lines']).toBeGreaterThan(heights['Two lines']+8)}
+});
+test('menu cursor slides and selection mode animates only on entering and leaving',async({page})=>{
+ await page.setViewportSize({width:1440,height:850});await page.addInitScript(()=>{window.uiMotion=[];const old=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(/^(nav-cursor|selection-)/.test(options?.id||''))window.uiMotion.push(options.id);return old.call(this,frames,options)}});
+ await page.emulateMedia({reducedMotion:'no-preference'});await open(page);await make(page,'folder','Selectable');
+ const clear=()=>page.evaluate(()=>window.uiMotion=[]),motions=()=>page.evaluate(()=>window.uiMotion);
+ await clear();await page.locator('[data-action="select-mode"]').click();await expect(page.locator('.selectionbar')).toBeVisible();expect(await motions()).toContain('selection-enter');expect(await motions()).toContain('selection-check');
+ await clear();await page.locator('[data-select="folder"]').check();expect(await motions()).not.toContain('selection-enter');
+ await clear();await page.locator('.selectionbar [data-action="select-mode"]').click();await expect(page.locator('.selectionbar')).toHaveCount(0);expect(await motions()).toContain('selection-list-exit');
+ await clear();await navTo(page,'favorites');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','favorites');expect(await motions()).toContain('nav-cursor-slide');
+ await clear();await navTo(page,'settings');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','settings');expect(await motions()).toContain('nav-cursor-slide');
+ await page.emulateMedia({reducedMotion:'reduce'});await clear();await navTo(page,'home');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','home');expect(await motions()).toEqual([])
+});

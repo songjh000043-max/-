@@ -714,3 +714,17 @@ textarea.deck-inline-input.description-input{display:block;width:100%;min-height
 body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 
 .linked-decks{display:grid;gap:6px;max-height:45dvh;overflow:auto;margin:12px 0}.linked-deck-option{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer}.linked-deck-option:has(input:checked){background:var(--sky-soft);border-color:var(--sky)}.linked-deck-option>span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.linked-deck-option input{flex:none}
+
+/* A consistent two-line description allowance keeps list rows aligned.
+   Longer text expands naturally, including explicit line breaks. */
+.deckgrid.library-list .decktile{align-items:center}
+.library-list .deck-intro{grid-template-rows:auto auto;align-content:center}
+.library-list .deck-description{line-height:1.4;min-height:2.8em;margin:0 2px;white-space:pre-wrap;overflow-wrap:anywhere}
+.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{content:"";display:block;min-height:2.8em;font-size:12px}
+.library-list .decktile:last-child{border-bottom:1.5px solid transparent}
+@media(max-width:850px){.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{font-size:11px}}
+/* Active navigation marker is a single rounded surface sliding behind menu labels. */
+#nav{position:relative;isolation:isolate}
+#nav .nav-cursor{position:absolute;inset-inline:0;border:1.5px solid color-mix(in srgb,var(--sky) 50%,var(--line));background:var(--sky-soft);border-radius:14px;pointer-events:none;z-index:0}
+#nav>button{position:relative;z-index:1}
+#nav>button.active,#nav>button.active:hover{background:transparent;border-color:transparent;box-shadow:none;color:var(--sky-ink)}

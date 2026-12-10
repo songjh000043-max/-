@@ -1,4 +1,4 @@
-const CACHE='dc2-release-68-linked-edit-safety',APP=['./','./index.html','./style.css','./app.mjs','./model.mjs','./storage.mjs','./remote.mjs','./account.mjs','./library-ui.mjs','./drag.mjs','./editor.mjs','./study.mjs','./pdf.mjs','./shortcuts.mjs','./workshop.mjs','./shelf.mjs'];
+const CACHE='dc2-release-69-list-alignment-navigation-motion',APP=['./','./index.html','./style.css','./app.mjs','./model.mjs','./storage.mjs','./remote.mjs','./account.mjs','./library-ui.mjs','./drag.mjs','./editor.mjs','./study.mjs','./pdf.mjs','./shortcuts.mjs','./workshop.mjs','./shelf.mjs'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('dc2-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;

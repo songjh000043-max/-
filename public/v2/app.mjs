@@ -58,7 +58,18 @@ let themePending=null;
 function applyTheme(){if(!ctx.ready)return;const t=themePending?.key===accountKey&&!ctx.locked?themePending.value:ctx.state.settings.theme;const dark=t==='dark'||t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('dc2-theme-hint',dark?'dark':'light')}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#222f40':'#ffffff');const toggle=$('#theme');toggle.setAttribute('aria-checked',String(dark));toggle.title=dark?'라이트 모드로 전환':'다크 모드로 전환';}
 async function setTheme(value){if(ctx.locked)return;if(themePending?.key===accountKey)return;const token={key:accountKey,value};themePending=token;applyTheme();try{await mutate(s=>s.settings.theme=value,{render:false})}finally{if(themePending===token)themePending=null;applyTheme()}}
 let navMarkup='';
-function nav(){const favoriteCount=ctx.state.cards.filter(c=>c.star).length+ctx.state.folders.filter(f=>f.star).length;const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];const markup=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':r==='favorites'&&favoriteCount?'<small>'+favoriteCount+'</small>':'')+'</button>').join('');if(markup!==navMarkup){$('#nav').innerHTML=markup;navMarkup=markup}}
+function nav(){const favoriteCount=ctx.state.cards.filter(c=>c.star).length+ctx.state.folders.filter(f=>f.star).length;const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];const markup=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':r==='favorites'&&favoriteCount?'<small>'+favoriteCount+'</small>':'')+'</button>').join('');if(markup!==navMarkup){
+ const root=$('#nav'),old=root.querySelector('.nav-cursor'),prior=root.querySelector('[data-nav].active')?.dataset.nav;
+ const oldRect=old?.getBoundingClientRect(),rootRect=root.getBoundingClientRect();
+ root.innerHTML='<span class="nav-cursor" aria-hidden="true" hidden></span>'+markup;navMarkup=markup;
+ const cursor=root.querySelector('.nav-cursor'),active=root.querySelector('[data-nav].active');if(!active)return;
+ active.setAttribute('aria-current','page');cursor.hidden=false;
+ const top=active.offsetTop,height=active.offsetHeight;cursor.style.top=top+'px';cursor.style.height=height+'px';
+ if(oldRect&&oldRect.height&&prior!==ctx.route&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const from=oldRect.top-rootRect.top;
+  cursor.animate?.([{transform:'translateY('+(from-top)+'px)',height:oldRect.height+'px'},{transform:'translateY(0)',height:height+'px'}],{id:'nav-cursor-slide',duration:200,easing:'cubic-bezier(.2,.75,.25,1)'})
+ }
+}}
 let lastView=null;
 const viewAnimations=new Set();
 function cancelViewMotion(){for(const animation of viewAnimations)animation.cancel();viewAnimations.clear()}
@@ -67,14 +78,24 @@ function motion(el,frames,id,duration){
  const animation=el.animate(frames,{id,duration,easing:'cubic-bezier(.2,.75,.25,1)'});
  viewAnimations.add(animation);animation.finished.then(()=>viewAnimations.delete(animation),()=>viewAnimations.delete(animation))
 }
-function animateView(){
+function animateView(oldSelectionRects=new Map()){
  const session=ctx.session,route=ctx.route,study=route==='study',folder=ctx.folderId;
  const key=route+':'+(study?(session?.complete?'end':session?.attemptId||'end'):route==='deck'?ctx.deckId||ctx.work?.deckId||'new':route==='home'?folder||'root':'');
- const now={key,route,session:study?session:null,index:study?session?.i:null,revealed:study&&!!session?.submitted,folder,path:route==='home'?M.folderPath(ctx.state,folder).map(f=>f.id):[]};
+ const now={key,route,selectMode:route==='deck'&&ctx.work?ctx.work.selectMode:route==='drafts'?ctx.draftSelectMode:ctx.selectMode,session:study?session:null,index:study?session?.i:null,revealed:study&&!!session?.submitted,folder,path:route==='home'?M.folderPath(ctx.state,folder).map(f=>f.id):[]};
  const prior=lastView;lastView=now;
  if(!prior||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const changed=key!==prior.key||study&&session!==prior.session;
  if(!changed){
+  if(now.selectMode!==prior.selectMode){
+   if(now.selectMode){
+    const bar=main.querySelector('.selectionbar');motion(bar,[{opacity:0,transform:'translateY(-7px)'},{opacity:1,transform:'translateY(0)'}],'selection-enter',180);
+    for(const el of main.querySelectorAll('input[data-select],input[data-draft-check]'))motion(el,[{opacity:0,scale:'.75'},{opacity:1,scale:'1'}],'selection-check',160)
+   }
+   for(const el of main.querySelectorAll('.foldergrid,.deckgrid,.work-target,.panel:has(.resultrow)')){
+    const key=selectionMotionKey(el),old=oldSelectionRects.get(key);if(old===undefined)continue;const dy=old-el.getBoundingClientRect().top;
+    if(Math.abs(dy)>2)motion(el,[{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],now.selectMode?'selection-list-enter':'selection-list-exit',180)
+   }
+  }
   if(study&&now.revealed&&!prior.revealed)motion(main.querySelector('.answer')||main.querySelector('.prompt'),[{opacity:.72},{opacity:1}],'study-reveal',140);
   return
  }
@@ -108,10 +129,12 @@ function animateView(){
 }
 function finishBoot(){ctx.ready=true;main.removeAttribute('aria-busy');main.inert=ctx.locked}
 function showBootError(message){if(ctx.ready)return;ctx.locked=true;main.inert=false;main.removeAttribute('aria-busy');main.innerHTML='<section class="boot-state panel" role="status"><h2>자료를 불러오지 못했어요</h2><p class="muted">'+esc(message)+'</p><a class="boot-retry" href="./">다시 연결하기</a></section>'}
+const selectionMotionKey=el=>el.classList.contains('foldergrid')?'folders':el.classList.contains('deckgrid')?'decks':el.classList.contains('work-target')?'work-target':'results';
 function draw(){
  if(!ctx.ready||rendering)return;cancelSortAnimation();cancelViewMotion();dockObserver?.disconnect();cancelDrag?.();cancelShelf?.();rendering=true;
  try{document.body.dataset.route=ctx.route;applyTheme();nav();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
- let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);const oldProgress=ctx.route==='study'&&main.querySelector('.active-study')?Object.fromEntries([...main.querySelectorAll('.progress-track span')].map(el=>[el.className,el.style.width])):null;main.innerHTML=html;if(ctx.route==='study'){bindMobileStudy();if(oldProgress&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of main.querySelectorAll('.progress-track span')){const from=oldProgress[el.className]||'0%',to=el.style.width;if(from!==to)el.animate?.([{width:from},{width:to}],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'})}}if(ctx.route==='deck'&&ctx.work){bindWorkPalette();bindAttachDrop(ctx.work)}animateView()
+ const selectionRects=new Map([...main.querySelectorAll('.foldergrid,.deckgrid,.work-target,.panel:has(.resultrow)')].map(el=>[selectionMotionKey(el),el.getBoundingClientRect().top]));
+ let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);const oldProgress=ctx.route==='study'&&main.querySelector('.active-study')?Object.fromEntries([...main.querySelectorAll('.progress-track span')].map(el=>[el.className,el.style.width])):null;main.innerHTML=html;if(ctx.route==='study'){bindMobileStudy();if(oldProgress&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of main.querySelectorAll('.progress-track span')){const from=oldProgress[el.className]||'0%',to=el.style.width;if(from!==to)el.animate?.([{width:from},{width:to}],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'})}}if(ctx.route==='deck'&&ctx.work){bindWorkPalette();bindAttachDrop(ctx.work)}animateView(selectionRects)
  }finally{rendering=false}
 }
 function item(s,k,id){return (k==='folder'?s.folders:k==='deck'?s.decks:s.cards).find(x=>x.id===id)}
