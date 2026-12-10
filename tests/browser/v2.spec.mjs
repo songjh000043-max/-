@@ -293,8 +293,8 @@ test('tab blur and visibility resume preserve unsaved workshop and restore usabl
 test('opening an unchanged bulk editor does not block saving a deck',async({page})=>{
  await open(page);await make(page,'deck','Bulk draft check');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await page.locator('[data-action="open-deck"]').click();await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="compose-mode"][data-value="edit"]').click();await page.locator('[data-action="bulk-back"]').click();
- await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
- await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
+ await expect(page.locator('#inlineComposer')).toHaveCount(0);await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
+ await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('#inlineComposer')).toHaveCount(0);await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
  await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="compose-mode"][data-value="edit"]').click();await page.locator('[data-field="note"]').first().fill('Real edit');await page.locator('[data-action="bulk-back"]').click();await page.locator('#modalOK').click();await expect(page.locator('#inlineComposer')).toHaveCount(0);await expect(page.locator('[data-action="work-bulk-resume"]')).toHaveCount(0);
  await finishDeck(page);
 });
@@ -586,4 +586,8 @@ test('home remembers nested folder after visiting other menus and parent button 
 
  test('long text MCQ fits available card area at readable font size',async({page})=>{
  await page.setViewportSize({width:1440,height:900});await open(page);await make(page,'deck','Fit long question');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('환자는 반복되는 복통으로 내원하였다. 검사에서 다음과 같은 소견이 관찰되었다. '.repeat(7)+'가장 적절한 검사는?');await page.locator('#choices').fill('첫 번째 검사\n두 번째 검사\n세 번째 검사\n네 번째 검사\n다섯 번째 검사');await page.locator('#correctChoice').fill('2');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="all"]').click();await expect.poll(()=>page.locator('.question').getAttribute('data-fit-size')).toMatch(/px/);await expect.poll(()=>page.locator('.prompt').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);await expect(page.locator('.choice')).toHaveCount(5);expect(await page.locator('.study-question-body').evaluate(el=>el.scrollHeight<=el.clientHeight+2)).toBeTruthy();await page.setViewportSize({width:390,height:844});await expect.poll(()=>page.locator('.prompt').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);await expect(page.locator('.choice')).toHaveCount(5);
+ });
+
+ test('composer can immediately reopen after a close transition',async({page})=>{
+ await page.emulateMedia({reducedMotion:'no-preference'});await open(page);await make(page,'deck','Composer transition');const toggle=page.locator('[data-action="write-cards"]');await toggle.click();await expect(page.locator('#inlineComposer')).toBeVisible();await page.locator('[data-action="bulk-back"]').click();await toggle.click();await expect(page.locator('#inlineComposer')).toBeVisible();await expect(toggle).toHaveAttribute('aria-expanded','true');await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('#inlineComposer')).toHaveCount(0);await expect(toggle).toBeEnabled();
  });
