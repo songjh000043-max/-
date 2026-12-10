@@ -6,6 +6,34 @@ const conflict=()=>new Error('SYNC_CONFLICT');
 export function makeRemote(api,fs,uid){
  const legacy=api.doc(fs,'users',uid,'private','study'),manifestRef=api.doc(fs,'users',uid,'v2','manifest'),part=k=>api.doc(fs,'users',uid,'v2','manifest','chunks',k);
  const get=ref=>api.getDocFromServer(ref);
+ const historyRef=rev=>api.doc(fs,'users',uid,'v2','manifest','history',String(rev)),historyPart=k=>api.doc(fs,'users',uid,'v2','manifest','historyChunks',k);
+ const historyData=(rev,manifest,state,savedAt)=>({schema:2,revision:rev,manifest,savedAt,decks:state.decks.length,cards:state.cards.length});
+ // Archive chunks live in a separate namespace: old clients can clean live chunks without destroying history.
+ async function prepareHistory(encoded,prior,rev,base){
+  const next=await stageRefs(prior,reuseRefs(prior,encoded),rev),delta=planWrites(prior,next);
+  for(const batch of batchParts(delta.changed))await api.runTransaction(fs,async tx=>{await checkBase(tx,base);for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
+  return next.manifest
+ }
+ async function preserveBase(base){
+  if(base.kind!=='v2')return null;
+  const existing=await get(historyRef(base.revision));if(existing.exists())return existing.data().manifest;
+  const previous=await read();if(previous.kind!==base.kind||previous.revision!==base.revision)throw conflict();
+  const encoded=await encode(previous.state),manifest=await prepareHistory(encoded,null,base.revision,base);
+  await api.runTransaction(fs,async tx=>{await checkBase(tx,base);const old=await tx.get(historyRef(base.revision));if(!old.exists())tx.set(historyRef(base.revision),historyData(base.revision,manifest,previous.state,null))});
+  return manifest
+ }
+ async function listHistory(){
+  const collection=api.collection(fs,'users',uid,'v2','manifest','history');
+  const result=await api.getDocsFromServer(api.query(collection,api.orderBy('revision','desc'),api.limit(40)));
+  return result.docs.map(d=>{const {revision,savedAt,decks,cards}=d.data();return{revision,savedAt,decks,cards}})
+ }
+ async function readHistory(revision){
+  if(!Number.isSafeInteger(revision)||revision<1)throw Error('저장 버전 오류');
+  const doc=await get(historyRef(revision));if(!doc.exists())throw Error('저장 이력을 찾을 수 없습니다.');
+  const data=doc.data();if(data.revision!==revision)throw Error('저장 버전 오류');
+  const state=await decode(data.manifest,async k=>{const d=await get(historyPart(k));return d.exists()?d.data():null});
+  return{revision,state}
+ }
  async function read(){
   for(let attempt=0;attempt<3;attempt++){
    const a=await get(manifestRef);
@@ -47,13 +75,14 @@ export function makeRemote(api,fs,uid){
  async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{}}={}){
   const encoded=await encode(state),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   await onPrepared({digest,revision:rev});
+  const priorArchive=await preserveBase(base),archive=await prepareHistory(encoded,priorArchive,rev,base),history=historyData(rev,archive,state,Date.now());
   let next=reuseRefs(base.manifest,encoded),delta=planWrites(base.manifest,next);
-  if(!delta.requiresStaging){
+  if(!delta.requiresStaging&&delta.changed.length+delta.removed.length+2<=449&&delta.writeBytes+new TextEncoder().encode(JSON.stringify(history)).length+2048<=5.5*1024*1024){
    await api.runTransaction(fs,async tx=>{
     await checkBase(tx,base);
     for(const r of delta.changed)put(tx,r);
     for(const k of delta.removed)tx.delete(part(k));
-    tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest})
+    tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest});tx.set(historyRef(rev),history)
    });
   }else{
    next=await stageRefs(base.manifest,next,rev);delta=planWrites(base.manifest,next);
@@ -64,7 +93,7 @@ export function makeRemote(api,fs,uid){
    }
    onProgress({done:batches.length,total:batches.length});
    // Only this small transaction publishes the new snapshot. Every old chunk is still intact.
-   await api.runTransaction(fs,async tx=>{await checkBase(tx,base);tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest})});
+   await api.runTransaction(fs,async tx=>{await checkBase(tx,base);tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest});tx.set(historyRef(rev),history)});
    // Publication is already durable; cleanup failure must never turn it into an apparent failed upload.
    try{await cleanup(rev,next.manifest,delta.removed,true)}catch(e){console.warn('Deferred chunk cleanup',e.message)}
   }
@@ -77,5 +106,5 @@ export function makeRemote(api,fs,uid){
   const result=await read();return result.revision===pending.revision&&await manifestDigest(result.manifest)===pending.digest?result:null
  }
  async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
- return{read,write,head,recover}
+ return{read,write,head,recover,listHistory,readHistory}
 }

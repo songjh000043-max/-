@@ -1,7 +1,7 @@
 
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
-import {$} from './library-ui.mjs';
+import {$,esc} from './library-ui.mjs';
 const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
 // A manual check can verify the server even when replacing the current UI would be unsafe.
@@ -134,6 +134,25 @@ export async function initAccount(ctx,hooks){
   const desc='서버의 덱과 학습 기록을 이 기기의 자료로 교체합니다. 다른 기기에도 이 변경이 반영될 수 있습니다.';
   return ctx.ask(name+' · 덮어쓰기 확인','<div class="stack"><p>'+desc+'</p><p><strong>이 기기</strong> · '+summary(local)+'</p><p><strong>서버</strong> · '+summary(remote)+'</p><p class="small muted">자동 병합이 아닙니다. 교체 전 양쪽 자료를 이 기기에 별도 백업합니다. 안전을 위해 JSON 파일도 내려받을 수 있습니다.</p><button type="button" id="syncBackupLocal">이 기기 자료 JSON 백업</button>'+(remote?'<button type="button" id="syncBackupServer">서버 자료 JSON 백업</button>':'')+'</div>',{ok:'서버 자료 덮어쓰기',danger:true,onOpen:()=>{$('#syncBackupLocal').onclick=()=>backupDownload(local,'daily-cards-device-before-sync.json');const b=$('#syncBackupServer');if(b)b.onclick=()=>backupDownload(remote,'daily-cards-server-before-sync.json')}})
  }
+ async function chooseHistory(a,remote){
+  const entries=remote.kind==='v2'?(await a.remote.listHistory()).filter(x=>x.revision<remote.revision):[];
+  if(!isActive(a))return null;
+  if(!entries.length){await ctx.ask('저장 이력','<p>현재 저장본 이전에 보관된 버전이 없습니다.</p><p class="small muted">앞으로 저장할 때마다 이전 버전이 보관됩니다.</p>',{ok:'확인',chooser:true,onOpen:()=>{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='확인';b.onclick=()=>$('#modal').close('cancel');$('#modalBody').append(b)}});return null}
+  const rows=entries.map((x,i)=>'<label class="history-version"><input type="radio" name="historyVersion" value="'+x.revision+'" '+(!i?'checked':'')+'><span><strong>'+esc(x.savedAt?new Date(x.savedAt).toLocaleString('ko-KR'):'저장 시각 미상')+'</strong><span class="small muted">버전 '+x.revision+' · 덱 '+x.decks+'개 · 카드 '+x.cards+'장</span></span></label>').join('');
+  return ctx.ask('저장 이력','<p class="small muted">현재 버전 '+remote.revision+' · 이전 저장본을 선택하세요.</p><div class="history-versions">'+rows+'</div>',{ok:'선택한 버전 불러오기',readValues:()=>Number($('#modalBody input[name="historyVersion"]:checked')?.value)||null})
+ }
+ async function restoreHistory(a,r,remote){
+  const revision=await chooseHistory(a,remote);if(!revision||!isActive(a)){if(isActive(a))status(SYNCED_STATUS);return}
+  const past=await a.remote.readHistory(revision);if(!isActive(a))return;
+  if(!await ctx.ask('이전 자료로 복원할까요?','<p>버전 '+revision+'의 덱과 학습 기록을 복원합니다. 현재 저장본은 이력에 남고, 복원한 자료가 새 서버 저장본이 됩니다.</p>',{ok:'복원',cancel:'취소'})){status(SYNCED_STATUS);return}
+  if(!isActive(a))return;
+  await ctx.store(a.key+':direction-backup:'+Date.now(),{direction:'history',device:structuredClone(r),server:structuredClone(remote),createdAt:Date.now()});
+  if(!isActive(a))return;
+  const state=M.normalizeLibrary(structuredClone(past.state));status('이전 자료 복원 중');
+  const result=await a.remote.write(state,baseOnly(remote));if(!isActive(a))return;
+  const next={state,base:baseOnly(result),version:r.version+1,dirty:false};await saveRecord(a,next);if(!isActive(a))return;
+  a.record=next;a.conflict=false;a.prompted=false;hooks.replaceRemote(state);status('복원 완료')
+ }
  async function requestDirection(direction,{automatic=false}={}){
   const a=active;if(!a||a.manual||ctx.locked||!['pull','push'].includes(direction))return;
   if(automatic&&(!a.conflict||a.prompted))return;
@@ -153,7 +172,7 @@ export async function initAccount(ctx,hooks){
    const r=a.record,remote=await a.remote.read();if(!isActive(a))return;
    const plan=syncDirectionPlan(r,remote),pull=direction==='pull';
    if(pull&&!remote.state){if(automatic)a.prompted=true;status('서버에 불러올 자료 없음 · 이 기기 자료 보존');return}
-   if(plan.same&&!r.dirty){a.conflict=false;a.prompted=false;status(SYNCED_STATUS);return}
+   if(plan.same&&!r.dirty){a.conflict=false;a.prompted=false;if(pull&&!automatic)await restoreHistory(a,r,remote);else status(SYNCED_STATUS);return}
    if(automatic&&!plan.conflict){a.conflict=false;a.prompted=false;status(r.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 변경사항 확인 중');return}
    if(pull?plan.pullNeedsConfirmation:plan.pushNeedsConfirmation){
     if(a.conflict)a.prompted=true;

@@ -207,3 +207,17 @@ test('pull confirmation offers two clear choices without manual backup controls'
 
 import {syncReadyStatus,SYNCED_STATUS} from '../public/v2/account.mjs';
 test('account connection alone does not claim verified server storage',()=>{assert.equal(syncReadyStatus({dirty:false}),'서버 저장 상태 확인 중');assert.equal(syncReadyStatus({dirty:true}),'기기 저장 완료 · 서버 저장 대기');assert.equal(SYNCED_STATUS,'저장 완료')});
+
+test('server history retains previous content and restoring creates a new revision',async()=>{
+ const {api,docs}=fake(),remote=makeRemote(api,null,'u'),base=await remote.read(),state=await M.migrateLegacy(old);
+ const first=await remote.write(state,base),changed=structuredClone(state);changed.cards[0].front='Edited';const second=await remote.write(changed,first);
+ assert.deepEqual((await remote.readHistory(1)).state,state);assert.deepEqual((await remote.readHistory(2)).state,changed);
+ const restored=await remote.write((await remote.readHistory(1)).state,second);assert.equal(restored.revision,3);assert.deepEqual((await remote.read()).state,state);assert.deepEqual((await remote.readHistory(2)).state,changed);
+ assert.ok([...docs.keys()].some(k=>k.includes('/historyChunks/')));
+});
+test('first history-enabled write preserves an existing unarchived revision',async()=>{
+ const {api,docs}=fake(),remote=makeRemote(api,null,'u'),state=await M.migrateLegacy(old),encoded=await encode(state);
+ docs.set('users/u/v2/manifest',{schema:2,revision:9,manifest:encoded.manifest});for(const [k,v] of Object.entries(encoded.parts))docs.set('users/u/v2/manifest/chunks/'+k,v);
+ const base=await remote.read(),changed=structuredClone(state);changed.cards[0].front='new';await remote.write(changed,base);
+ assert.deepEqual((await remote.readHistory(9)).state,state);assert.equal(docs.get('users/u/v2/manifest/history/9').savedAt,null);
+});

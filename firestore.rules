@@ -33,6 +33,25 @@ service cloud.firestore {
    allow get: if owner(uid);
    allow create: if owner(uid) && manifestValid() && request.resource.data.revision == 1;
    allow update: if owner(uid) && manifestValid() && request.resource.data.revision == resource.data.revision + 1;
+   match /history/{version} {
+    allow get, list: if owner(uid);
+    allow create: if owner(uid) && version.matches('[0-9]+')
+      && request.resource.data.keys().hasOnly(['schema','revision','manifest','savedAt','decks','cards'])
+      && request.resource.data.schema == 2 && request.resource.data.revision is int
+      && request.resource.data.revision > 0 && request.resource.data.manifest is map
+      && request.resource.data.manifest.schema == 2
+      && request.resource.data.manifest.totalBytes is int
+      && request.resource.data.manifest.totalBytes >= 0 && request.resource.data.manifest.totalBytes <= 67108864
+      && request.resource.data.manifest.sections is map && request.resource.data.manifest.media is map
+      && (request.resource.data.savedAt == null || request.resource.data.savedAt is int)
+      && request.resource.data.decks is int && request.resource.data.decks >= 0
+      && request.resource.data.cards is int && request.resource.data.cards >= 0;
+   }
+   match /historyChunks/{chunk} {
+    allow get, list: if owner(uid);
+    allow create: if owner(uid) && chunk.matches('b_[0-9]{94}') && chunkValid();
+    allow update: if owner(uid) && chunk.matches('b_[0-9]{94}') && chunkValid() && request.resource.data == resource.data;
+   }
    match /chunks/{chunk} {
     allow get, list: if owner(uid);
     allow create, update: if owner(uid) && chunk.matches('([a-z]+|m_[a-f0-9]{64})_[0-9]+') && chunkValid();

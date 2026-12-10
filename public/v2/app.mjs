@@ -195,6 +195,22 @@ async function onAction(d,b,e){
  case'export':exportBackup();break;case'restore-backup':$('#backupFile').click();break;
  }
 }
+function editDeckInline(el){
+ if(ctx.route!=='home'||ctx.locked||ctx.selectMode||!el?.isConnected||main.querySelector('.deck-inline-input'))return;
+ const id=el.closest('.decktile')?.dataset.itemId,field=el.dataset.deckField,deck=item(ctx.state,'deck',id);
+ if(!deck||!['name','description'].includes(field))return;
+ const before=String(deck[field]||''),key=accountKey,input=document.createElement('input');input.type='text';input.className='deck-inline-input '+(field==='description'?'description-input':'title-input');input.value=before;input.maxLength=field==='name'?120:2000;input.setAttribute('aria-label',field==='name'?'덱 제목 수정':'덱 설명 수정');el.replaceWith(input);pendingActions++;let done=false;
+ async function finish(save){if(done)return;done=true;const value=input.value.trim();try{
+  if(save&&key===accountKey&&value!==before&&(field!=='name'||value)){
+   await mutate(s=>{const d=item(s,'deck',id);if(!d)throw Error('덱이 없습니다.');d[field]=field==='name'?M.uniqueName(s,'deck',value,d.folderId,id):value},{render:false})
+  }
+ }catch(e){fail(e)}finally{pendingActions--;touchUI();if(input.isConnected){const d=item(ctx.state,'deck',id);if(d&&field==='description'&&!d.description)input.remove();else{el.textContent=d?.[field]??before;if(field==='name')el.title=el.textContent+' · 두 번 눌러 수정';input.replaceWith(el)}}}}
+ input.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(e.key==='Enter')}});input.addEventListener('blur',()=>finish(true));input.focus();input.select()
+}
+main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el){e.preventDefault();editDeckInline(el)}});
+let lastDeckTap=null;
+main.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')return;const el=e.target.closest('[data-deck-field]');if(!el){lastDeckTap=null;return}const now=performance.now();if(lastDeckTap?.el===el&&now-lastDeckTap.time<350){lastDeckTap=null;editDeckInline(el)}else lastDeckTap={el,time:now}});
+main.addEventListener('keydown',e=>{const el=e.target.closest('[data-deck-field]');if(el&&['Enter','F2'].includes(e.key)){e.preventDefault();editDeckInline(el)}});
 main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled||ctx.locked)return;pendingActions++;Promise.resolve(onAction(b.dataset,b,e)).catch(fail).finally(()=>{pendingActions--;touchUI()})});
 main.addEventListener('change',async e=>{try{const x=e.target;const w=active();if(ctx.route==='editor'&&await editorChange(w,x,e))return;if(ctx.route==='pdf'&&await pdfChange(w,x,e))return;if(ctx.route==='deck'&&ctx.work&&(shelfChange(w,x)||await workChange(w,x)))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
  if(x.dataset.draftCheck!==undefined){x.checked?ctx.draftSelected.add(x.dataset.draftCheck):ctx.draftSelected.delete(x.dataset.draftCheck);draw();return}

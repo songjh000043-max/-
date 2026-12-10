@@ -25,7 +25,7 @@ async function persist(ctx,{rating=null,draw=true}={}){
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 export async function startDeckStudy(ctx,deckId,mode){
  const deck=ctx.state.decks.find(d=>d.id===deckId);if(!deck)return ctx.toast('덱이 없습니다.');const cards=ctx.state.cards.filter(c=>c.deckId===deckId),valid=new Set(cards.map(c=>c.id)),saved=ctx.state.settings.sessions?.[deckId];
- if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
+ if(mode==='continue'&&cards.some(c=>['known','missed'].includes(ctx.state.ratings[c.id]))&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
   cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);s.visited=new Set(s.visited||[]);s.attempts??={};s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await persist(ctx,{draw:false});ctx.go('study');return
  }
  const subset=cards.filter(c=>mode==='missed'?ctx.state.ratings[c.id]==='missed':mode==='continue'?!ctx.state.ratings[c.id]||ctx.state.ratings[c.id]==='seen':true);
