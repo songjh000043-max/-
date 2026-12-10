@@ -812,16 +812,49 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 /* MCQ study choices: one shared, restrained size per question (decoupled from the
    larger question stem), compact padding so two-line choices stay slim, round number
    badges, and Korean wrapping at word boundaries. */
-.active-study .study-type-mcq{--mcq-choice-font:clamp(14px,calc(var(--study-fit-font,22px)*.74),18.5px)}
+.active-study .study-type-mcq{--mcq-choice-font:clamp(13px,calc(var(--study-fit-font,22px)*.78),18.5px)}
+/* Never let the flex/grid column squeeze the stem or the choices; overflow is handled by the fit step. */
+.active-study .study-type-mcq .study-question-body>*,.active-study .study-type-mcq .photo-mcq-options>*{flex-shrink:0}
+.active-study .study-type-mcq .study-question-body,.active-study .study-type-mcq .photo-mcq-options{grid-auto-rows:max-content}
 .active-study .study-type-mcq .prompt{word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;margin-bottom:4px}
-.active-study .study-type-mcq .choice{font-size:var(--mcq-choice-font);line-height:1.38;min-height:0;padding:.55em .8em .6em;gap:.65em;align-items:center;border-radius:14px;word-break:keep-all;overflow-wrap:anywhere}
-.active-study .study-type-mcq .choice+.choice{margin-top:-3px}
+.active-study .study-type-mcq .choice{font-size:var(--mcq-choice-font);line-height:1.38;min-height:max(38px,2.75em);padding:.62em .85em .68em;gap:.65em;align-items:center;border-radius:14px;word-break:keep-all;overflow-wrap:anywhere;flex-shrink:0}
+.active-study .study-type-mcq .choice+.choice{margin-top:-2px}
 .active-study .study-type-mcq .choice>.choice-no{flex:none;display:grid;place-items:center;width:1.7em;height:1.7em;min-width:0;border-radius:50%;font-size:.8em;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;transition:background-color 160ms var(--ease),color 160ms var(--ease)}
 .active-study .study-type-mcq .choice>.choice-text{flex:1;min-width:0;text-wrap:pretty}
 .active-study .study-type-mcq .choice.chosen>.choice-no{background:var(--sky);color:#fff}
 .active-study .study-type-mcq .choice.right>.choice-no{background:var(--brand);color:#fff}
 .active-study .study-type-mcq .choice.wrong>.choice-no{background:var(--coral);color:#fff}
 @media(max-width:850px){
- .active-study .study-type-mcq{--mcq-choice-font:clamp(14px,calc(var(--study-fit-font,20px)*.78),16.5px)}
- .active-study .study-type-mcq .choice{min-height:42px;padding:.5em .7em .55em}
+ .active-study .study-type-mcq{--mcq-choice-font:clamp(13px,calc(var(--study-fit-font,20px)*.8),16.5px)}
+ .active-study .study-type-mcq .choice{min-height:max(40px,2.75em);padding:.58em .75em .62em}
 }
+
+/* In-study delete: same group look as edit, turns coral on hover/focus. */
+.study-delete-control>button.icon{color:var(--muted)}
+.study-delete-control>button.icon:hover,.study-delete-control>button.icon:focus-visible{color:var(--coral);background:var(--coral-soft)}
+
+/* Explanation text with tables (stored as Markdown pipe tables). */
+.explanation-text{min-width:0}
+.explanation-text .text-block{white-space:pre-wrap;overflow-wrap:anywhere}
+.explanation-text .text-block+.text-table-wrap,.explanation-text .text-table-wrap+.text-block{margin-top:8px}
+.text-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);scrollbar-width:thin}
+.text-table{width:100%;border-collapse:collapse;font-size:.92em;line-height:1.45;color:var(--ink)}
+.text-table th,.text-table td{padding:6px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left;vertical-align:top;word-break:keep-all;overflow-wrap:anywhere;min-width:4.5em}
+.text-table th:last-child,.text-table td:last-child{border-right:0}
+.text-table tbody tr:last-child td{border-bottom:0}
+.text-table th{background:var(--sub);font-weight:800}
+.text-table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--sub) 45%,transparent)}
+.text-table td:first-child{font-weight:700}
+.answer .text-table-wrap{background:color-mix(in srgb,var(--surface) 70%,transparent)}
+
+/* Explanation field label row with the "표" button. */
+.table-field{display:grid;gap:4px;min-width:0}
+.table-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.table-field-head>label{margin:0}
+.table-insert{display:inline-flex;align-items:center;gap:4px;min-height:28px!important;padding:2px 10px 2px 8px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--muted);font-size:12px;font-weight:700;line-height:1}
+.table-insert svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+.table-insert:hover,.table-insert:focus-visible{color:var(--brand);border-color:var(--brand);background:var(--accent)}
+
+/* Lab values inside a clinical stem: smaller, tabular, grouped in a soft panel. */
+.active-study .study-type-mcq .prompt .lab-block{display:block;margin:.3em 0;padding:.35em .7em;border-radius:12px;background:var(--sub);font-size:.8em;line-height:1.42;font-weight:600;font-variant-numeric:tabular-nums;white-space:normal}
+.active-study .study-type-mcq .prompt .lab-line{display:block}

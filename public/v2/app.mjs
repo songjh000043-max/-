@@ -4,6 +4,7 @@ import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,library,deckMana
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
 import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged,workshopLinkedPlan} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
+import {bindTableTools} from './table-text.mjs';
 import {bindShelf,shelfAction,shelfInput,shelfChange,historySnapshot,pushHistory,initShelf,stageTransfer} from './shelf.mjs';
 import {initAccount} from './account.mjs';
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,cancelAuto,pauseStudy} from './study.mjs';
@@ -222,7 +223,7 @@ async function chooseLinkedDecks(plan,currentDeckId,currentName){
  const rows=ctx.state.decks.filter(d=>affected.has(d.id)).map(d=>'<label class="linked-deck-option"><input type="checkbox" data-linked-deck="'+esc(d.id)+'" checked><span><strong>'+esc(d.name)+'</strong><span class="small muted">'+esc(M.folderPath(ctx.state,d.folderId).map(f=>f.name).join(' › ')||'홈')+' · '+affected.get(d.id).size+'장</span></span></label>').join('');
  return ask('수정사항을 반영할 덱','<p>가져온 카드와 원본 카드가 연결되어 있습니다. 수정사항을 함께 반영할 덱을 선택하세요.</p><div class="linked-decks"><label class="linked-deck-option"><input type="checkbox" checked disabled><span><strong>'+esc(currentName||ctx.state.decks.find(d=>d.id===currentDeckId)?.name||'현재 덱')+'</strong><span class="small muted">현재 수정 중인 덱 · 항상 저장</span></span></label>'+rows+'</div><p class="small muted">선택한 덱의 카드 내용만 변경됩니다. 학습 기록과 즐겨찾기는 그대로 유지됩니다.</p>',{ok:'선택한 덱에 저장',readValues:()=>[...document.querySelectorAll('#modalBody [data-linked-deck]:checked')].map(x=>x.dataset.linkedDeck)})
 }
-Object.assign(ctx,{mutate,draw,go:route,toast,fail,ask,confirm,chooseLinkedDecks,openDeck,openFolder,persistDrafts,read,store});Object.defineProperty(ctx,'accountKey',{get:()=>accountKey});
+Object.assign(ctx,{mutate,draw,go:route,toast,fail,ask,confirm,chooseLinkedDecks,openDeck,openFolder,persistDrafts,read,store});bindTableTools(document);Object.defineProperty(ctx,'accountKey',{get:()=>accountKey});
 async function onAction(d,b,e){
  const k=d.kind,id=d.id;
  if(d.action==='grip')return;
@@ -428,7 +429,7 @@ function bindMobileStudy(){
  const dock=main.querySelector('.study-dock');if(!dock)return;
  const question=main.querySelector('.question'),body=question?.querySelector('.photo-mcq-options')||question?.querySelector('.study-question-body');
  let signature='',frame=0;
- const fitText=()=>{if(!dock.isConnected||!question?.isConnected||!body)return;const fit=question.classList.contains('study-fit')||question.classList.contains('photo-mcq')&&innerWidth>=851;if(!fit)return;const constrained=getComputedStyle(body).overflowY==='auto';const mcq=question.classList.contains('study-type-mcq'),max=mcq?(innerWidth<=850?21:25):(innerWidth<=850?30:36),min=mcq?15:18;const key=[body.clientWidth,body.clientHeight,innerWidth,innerHeight,constrained].join(':');if(key===signature)return;signature=key;
+ const fitText=()=>{if(!dock.isConnected||!question?.isConnected||!body)return;const fit=question.classList.contains('study-fit')||question.classList.contains('photo-mcq')&&innerWidth>=851;if(!fit)return;const constrained=getComputedStyle(body).overflowY==='auto';const mcq=question.classList.contains('study-type-mcq'),max=mcq?(innerWidth<=850?21:25):(innerWidth<=850?30:36),min=mcq?13:18;const key=[body.clientWidth,body.clientHeight,innerWidth,innerHeight,constrained].join(':');if(key===signature)return;signature=key;
   const set=n=>question.style.setProperty('--study-fit-font',n+'px');if(!constrained){set(mcq?Math.min(max,innerWidth<=850?19:22):max);return}set(max);const fits=()=>body.scrollHeight<=body.clientHeight+2&&body.scrollWidth<=body.clientWidth+2;if(!fits()){let lo=min,hi=max;set(min);if(fits()){while(lo<hi){const mid=Math.ceil((lo+hi)/2);set(mid);if(fits())lo=mid;else hi=mid-1}set(lo)}}question.dataset.fitSize=question.style.getPropertyValue('--study-fit-font');
  };
  const measure=()=>{if(!dock.isConnected)return;dock.parentElement.style.setProperty('--dock-h',dock.getBoundingClientRect().height+'px');cancelAnimationFrame(frame);frame=requestAnimationFrame(fitText)};

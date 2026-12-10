@@ -45,7 +45,7 @@ test('sentence-based cloze keeps multiple blanks per sentence and original image
 
 import {SHORTCUTS,bindings,assignShortcut} from '../public/v2/shortcuts.mjs';
 test('shortcut defaults and overrides, duplicate prevention, backward-compatible settings',()=>{
- const s={};assert.equal(bindings(s).reveal,'Space');assignShortcut(s,'reveal','KeyR');assert.equal(bindings(s).reveal,'KeyR');assert.equal(bindings(s).next,'ArrowRight');assert.throws(()=>assignShortcut(s,'next','KeyR'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,7)
+ const s={};assert.equal(bindings(s).reveal,'Space');assignShortcut(s,'reveal','KeyR');assert.equal(bindings(s).reveal,'KeyR');assert.equal(bindings(s).next,'ArrowRight');assert.throws(()=>assignShortcut(s,'next','KeyR'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,8)
 });
 test('seen-only rating survives export, restore and deck reset',async()=>{
  const s=await M.migrateLegacy(old);s.ratings.c2='seen';const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.restore(s,e.id);assert.equal(s.ratings.c2,'seen');const packet=await encode(s);assert.equal((await decode(packet.manifest,k=>packet.parts[k])).ratings.c2,'seen');M.resetDeck(s,s.cards.find(c=>c.id==='c2').deckId);assert.equal(s.ratings.c2,undefined)
@@ -231,7 +231,7 @@ test('quick study edit preserves media, identity, metadata and unchanged rich te
 
 test('new edit shortcut preserves existing bindings including a previously used E',()=>{
  const s={shortcuts:{reveal:'KeyE',next:'KeyV',previous:'Shift',known:'KeyC',missed:'KeyZ',star:'KeyF'}};
- const b=bindings(s);assert.equal(b.reveal,'KeyE');assert.equal(b.next,'KeyV');assert.equal(b.previous,'Shift');assert.equal(b.edit,'KeyQ');assert.equal(new Set(Object.values(b)).size,7);
+ const b=bindings(s);assert.equal(b.reveal,'KeyE');assert.equal(b.next,'KeyV');assert.equal(b.previous,'Shift');assert.equal(b.edit,'KeyQ');assert.equal(new Set(Object.values(b)).size,8);assert.equal(b.remove,'Delete');
  assert.equal(bindings({}).edit,'KeyE');assert.throws(()=>assignShortcut(s,'edit','KeyV'),/이미 지정/);assignShortcut(s,'edit','KeyR');assert.equal(bindings(s).edit,'KeyR');assert.equal(bindings(s).reveal,'KeyE')
 });
 
@@ -301,4 +301,20 @@ test('JSON import normalizes answer numbers, letters, aliases, fences and reject
  assert.throws(()=>M.parseImportJSON('[{"front":"Q",}]'),/JSON 형식 오류/);
  assert.throws(()=>M.parseImportJSON('[]'),/카드가 없습니다/);
  assert.throws(()=>M.parseImportJSON('[{"front":{"x":1},"back":"a"}]'),/front 값은 글자/);
+});
+
+import {textBlocks,explanationHtml,tsvToTable,parseTSV,hasTable} from '../public/v2/table-text.mjs';
+test('explanation tables: pipe tables, TSV paste conversion, escaping and plain text unchanged',()=>{
+ const md='치핵 비교\n| 구분 | 내치핵 | 외치핵 |\n|---|---|---|\n| 위치 | Dentate line **상방** | 하방 |\n| 통증 | 없음 | 있음<br>심함 |\n끝';
+ const b=textBlocks(md);assert.deepEqual(b.map(x=>x.kind),['text','table','text']);assert.deepEqual(b[1].head,['구분','내치핵','외치핵']);assert.equal(b[1].rows.length,2);
+ const html=explanationHtml(md);assert.match(html,/<thead><tr><th>구분<\/th>/);assert.match(html,/<strong>상방<\/strong>/);assert.match(html,/있음<br>심함/);
+ assert.match(explanationHtml('| <img src=x onerror=alert(1)> | b |\n|---|---|\n| c | d |'),/&lt;img src=x/);assert.doesNotMatch(explanationHtml('<script>x</script>'),/<script>/);
+ assert.equal(explanationHtml('A | B 는 다르다\n두 번째 줄'),'<div class="text-block">A | B 는 다르다\n두 번째 줄</div>');assert.equal(hasTable('그냥 해설'),false);
+ assert.equal(textBlocks('| 하나뿐인 행 |').every(x=>x.kind==='text'),true);
+ const headless=textBlocks('| a | b |\n| c | d |');assert.equal(headless[0].kind,'table');assert.equal(headless[0].head,null);
+ assert.deepEqual(parseTSV('a\t"줄1\n줄2"\nc\td'),[['a','줄1\n줄2'],['c','d']]);
+ assert.equal(tsvToTable('구분\t내용\n위치\tA|B\n통증\t"있음\n심함"'),'| 구분 | 내용 |\n|---|---|\n| 위치 | A\\|B |\n| 통증 | 있음<br>심함 |');
+ assert.equal(tsvToTable('한 줄\t만'),null);assert.equal(tsvToTable('탭 없음\n두 줄'),null);
+ const round=textBlocks(tsvToTable('x\ty\n1\t2'));assert.deepEqual(round[0].head,['x','y']);assert.deepEqual(round[0].rows,[['1','2']]);
+ const tsvShown=textBlocks('a\tb\nc\td');assert.equal(tsvShown[0].kind,'table');
 });
