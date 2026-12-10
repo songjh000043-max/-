@@ -49,7 +49,7 @@
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
 | account.mjs / remote.mjs / storage.mjs | Firebase 로그인, Firestore 청크 동기화(manifest+chunks, history 저장본), 충돌 처리. **요청 없으면 건드리지 말 것.** 미리보기 호스트는 인증 끔(`개발 미리보기 · 기기 내 저장`) |
-| (study 추가) | 다중정답 선택 수 `.mcq-count` pill('선택 n/m', 다 고르면 초록)은 항상 선지 바로 위(사진 문제도 선지 열 안). 발문 사진도 클릭/`.stem-zoom`(사진 모서리, `.stem-photo` 래퍼)으로 `openImageViewer`. 뷰어 버튼은 SVG 아이콘(글리프 ‹›× 쓰지 말 것: 원 중앙에서 어긋남). 뷰어 확대=휠/트랙패드 핀치(커서 기준, ctrl+wheel)·터치 핀치·드래그 이동·더블클릭 초기화·+/-/0 키, 사진 밖 어두운 곳 클릭=닫기(드래그 직후 클릭은 무시), transform 방식(img 절대배치). 자동이동: 채점 결과 화면을 그리지 않고 같은 액션에서 바로 study-next + 슬라이드 인(studyAction 끝). MCQ 채점 후 '↺ 다시 풀기'(study-retry-card, 피드백 옆). 선지 사진 돋보기 `.choice-zoom`→ `openImageViewer`(전체화면, ←/→, 사진 클릭=2배, Esc). 선지 복사/돋보기 커서는 pointer(copy 커서 싫어함). 공유 카드는 '· 공유' 태그·수정/삭제 없음. 삭제 시 연결 카드 묻기: `M.linkedDeletePlan`+`chooseLinkedDecks(...,{mode:'delete'})`(학습 중 삭제·덱 편집 저장 시 지운 카드) |
+| (study 추가) | 다중정답 선택 수 `.mcq-count` pill('선택 n/m', 다 고르면 초록)은 항상 선지 바로 위(사진 문제도 선지 열 안). 발문 사진도 클릭/`.stem-zoom`(사진 모서리, `.stem-photo` 래퍼)으로 `openImageViewer`. 뷰어 버튼은 SVG 아이콘(글리프 ‹›× 쓰지 말 것: 원 중앙에서 어긋남). 뷰어 확대=휠/트랙패드 핀치(커서 기준, ctrl+wheel)·터치 핀치·드래그 이동·더블클릭 초기화·+/-/0 키, 사진 밖 어두운 곳 클릭=닫기(드래그 직후 클릭은 무시), transform 방식(img 절대배치). 플래시(basic) 정답 공개=뒷면 대신 문제(`.flash-q`, 글씨 0.62배·흐리게) 아래 `.flash-answer`(정답 칸, 답은 `.prompt.flash-a` — 테스트가 `.prompt`=답으로 확인). 공개/채점 애니메이션 `revealSnapshot`→`playReveal`(FLIP: 문제 축소 이동, 선지 위치·폭 이동, 해설/정답/피드백 페이드 인, draw 후 rAF 2번 = fitText 뒤). 빈칸 열기/닫기 `blankSnapshot`→`playBlanks`(빈칸 폭을 이전→새 폭으로 애니메이션, 글자 페이드; 줄보다 길면 생략). 자동이동: 채점 결과 화면을 그리지 않고 같은 액션에서 바로 study-next + 슬라이드 인(studyAction 끝). MCQ 채점 후 '↺ 다시 풀기'(study-retry-card, 피드백 옆). 선지 사진 돋보기 `.choice-zoom`→ `openImageViewer`(전체화면, ←/→, 사진 클릭=2배, Esc). 선지 복사/돋보기 커서는 pointer(copy 커서 싫어함). 공유 카드는 '· 공유' 태그·수정/삭제 없음. 삭제 시 연결 카드 묻기: `M.linkedDeletePlan`+`chooseLinkedDecks(...,{mode:'delete'})`(학습 중 삭제·덱 편집 저장 시 지운 카드) |
 | tooltips.mjs | 마우스 올리면 뜨는 설명(native title). pointerover 때 title 없는 버튼에 ACTION/PREF/MODE 표 또는 aria-label로 채움, 학습 dock 버튼은 '· 단축키 X' 덧붙임. 새 버튼 설명은 여기 표에 추가 |
 | shared.mjs | **공유 드라이브** 서버 입출력 `makeShared(api,fs,user)`: Firestore `shared/drive`(+`/chunks`)에 사용자 저장과 같은 청크 형식. 읽기=로그인한 누구나, 쓰기=관리자(M.SHARED_ADMIN, firestore.rules `sharedAdmin()`가 email+email_verified로 강제). account.mjs가 로그인 후 `ctx.sharedDrive` 설정·`hooks.sharedReady`→app `loadShared()` |
 | drag.mjs | 홈 정렬 드래그 |
@@ -119,7 +119,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796937098-9292).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version은 직전 publish 결과).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.

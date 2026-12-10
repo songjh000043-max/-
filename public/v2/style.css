@@ -1253,3 +1253,11 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 @media(min-width:851px){.photo-mcq-layout:has(.choice-media img){grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
 .quick-add-photo-choice{margin-top:6px;width:100%;min-height:38px;border:1.5px dashed color-mix(in srgb,var(--sky) 50%,var(--line));background:transparent;color:var(--sky-ink);font-weight:700;box-shadow:none}
 .quick-add-photo-choice .small{font-weight:500}
+/* flashcard reveal: question stays (smaller, muted), answer appears under it */
+.active-study .flash-revealed{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2.2vh,22px);min-height:0}
+.active-study .flash-q{font-size:calc(var(--study-fit-font,30px)*.62);line-height:1.45;font-weight:600;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;text-wrap:pretty}
+.active-study .study-short .flash-q{text-align:center;text-wrap:balance}
+.active-study .flash-answer{display:grid;gap:8px;padding:clamp(12px,2vh,20px) clamp(14px,2vw,22px);border-radius:18px;background:color-mix(in srgb,var(--lime) 13%,var(--surface));border:1.5px solid color-mix(in srgb,var(--lime) 40%,var(--line))}
+.active-study .flash-answer-label{justify-self:start;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--good);padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--lime) 26%,var(--surface))}
+.active-study .study-short .flash-answer{text-align:center}.active-study .study-short .flash-answer-label{justify-self:center}
+.active-study .flash-answer .prompt{margin:0}
