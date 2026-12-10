@@ -516,3 +516,9 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
 .choice[aria-pressed=true].right,.choice[aria-pressed=true].wrong{border-width:2px;outline:1px solid currentColor;outline-offset:-3px}
 .choice[aria-pressed=false].right{border-style:dashed}
 .mcq-edit-hint{margin:0;color:var(--muted)}
+
+/* One stable navigation row: skip until rated, then continue using the same slot. */
+.study-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.study-nav button{width:100%;min-width:0;white-space:nowrap;font-weight:800}
+.study-nav [data-action="study-skip"]{background:var(--surface);color:var(--ink)}
+@media(max-width:850px){.study-dock .study-nav button{min-height:44px;font-size:14px}}
