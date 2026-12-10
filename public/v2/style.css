@@ -1281,8 +1281,8 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .active-study .study-type-basic .study-question-body>*{flex-shrink:0;min-height:auto}
 /* hover: the icon in a labelled button gives a small playful nudge */
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
- :where(button:has(>svg),.empty-create-tile,.share-option,.trash-restore,.guide-link):not(:disabled,.theme-switch,[role=switch],.choice,.grip,.shelf-grip,.iv-prev,.iv-next,.iv-close,.stem-zoom,.choice-zoom,.study-key,.layout-switch button):hover>svg,
- :where(button.with-icon,.empty-create-tile,.share-option):not(:disabled):hover>.icon{animation:dc-icon-nudge .55s cubic-bezier(.3,.7,.3,1)}
+ :where(button:has(>svg),.empty-create-tile,.trash-restore,.guide-link):not(:disabled,.share-option,.theme-switch,[role=switch],.choice,.grip,.shelf-grip,.iv-prev,.iv-next,.iv-close,.stem-zoom,.choice-zoom,.study-key,.layout-switch button):hover>svg,
+ :where(button.with-icon,.empty-create-tile):not(:disabled):hover>.icon{animation:dc-icon-nudge .55s cubic-bezier(.3,.7,.3,1)}
  :where(.empty-create-tile):hover>svg{animation-name:dc-icon-pop}
 }
 @keyframes dc-icon-nudge{0%{transform:none}30%{transform:rotate(-10deg) scale(1.12)}60%{transform:rotate(6deg) scale(1.06)}100%{transform:none}}
@@ -1343,3 +1343,28 @@ body[data-route=study] main{overflow-x:clip}
 /* 다중정답 선택 수: right-aligned next to the choices and stays in view while the choices scroll */
 .active-study .mcq-count{position:sticky;top:4px;z-index:3;align-self:flex-end;justify-self:end;margin:0 0 4px auto;box-shadow:0 3px 10px #10203a1f}
 @media(max-width:850px){.active-study .mcq-count{top:calc(var(--header-h,56px) + 6px)}}
+
+/* share dialog options: calm hover — tint + the icon eases a little to the right (no wobble, no brightness filter) */
+.share-option{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.share-option svg{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+@media(hover:hover){.share-option:hover{filter:none!important;background:var(--sky-soft);border-color:color-mix(in srgb,var(--sky) 55%,var(--line))}.share-option:hover svg{transform:translateX(2px) scale(1.08)}}
+.share-option:active{transform:scale(.985)}
+
+/* mobile study switches: one compact row with short labels (full text in the tooltip) */
+.study-options .lbl-short{display:none}
+@media(max-width:850px){
+ .study-options .lbl-long{display:none}.study-options .lbl-short{display:inline}
+ .active-study>.study-options,.active-study>.study-options.has-multi{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+ .active-study>.study-options.has-multi .inline-switch:first-child{grid-column:auto}
+ .study-options .inline-switch{min-height:36px;padding:2px 6px;font-size:11.5px;white-space:nowrap}
+}
+/* mobile deck editing: the tool row stays compact — secondary tools become icon buttons */
+@media(max-width:600px){
+ .unified-tools .history-tool span,.unified-tools [data-action="work-export"] span{display:none}
+ .unified-tools .history-tool,.unified-tools [data-action="work-export"]{padding-inline:10px}
+}
+/* small phones: the deck tile head keeps room for the title (export lives in deck editing / selection there) */
+@media(max-width:480px){.decktile .tilehead [data-action="deck-export"]{display:none}}
+.batch-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.summary-view .summary-copy{justify-content:center}
+@media(max-width:600px){.batch-head{flex-direction:column;align-items:stretch;gap:10px}.batch-actions{justify-content:stretch}.batch-actions>button{flex:1}}

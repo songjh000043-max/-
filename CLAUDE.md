@@ -76,6 +76,7 @@
 ## 5. 함정 (이번에 겪은 것)
 - draw()는 main.innerHTML을 통째로 바꿈 → `.work-target/.shelf-tree` scrollTop은 draw에서 보존함. 새 스크롤 영역 만들면 거기에 추가.
 - 덱 편집 상단 고정: workshop-head(데스크톱) → `.unified-tools` → 선택 바 순서로 sticky, 높이는 app `bindWorkshopSticky`가 --ws-head-h/--ws-tools-h로 측정(draw마다). 선택 바 규칙은 `.workshop .work-split:not(.shelf-open)` 특이도 필요.
+- 모바일(≤850px) 학습 공개/채점 애니메이션은 '차분 모드'(카드 살짝 페이드 + 새로 생긴 정답·해설·안내만 페이드, FLIP·유령 없음) — 창 스크롤+세로 재배치에서 FLIP이 화면을 덮어 깨져 보였음. 모바일 학습 스위치는 짧은 이름(.lbl-short) 한 줄, 덱 편집 도구줄의 실행취소/다시실행/JSON은 아이콘만(≤600), 덱 타일 내보내기 아이콘은 ≤480에서 숨김. 사진 접기(details)는 높이 애니메이션으로 여닫음, 사진 뷰어 열기/닫기 페이드·확대. 일괄 채점 결과·학습 완료 화면에 '오답 AI용 복사'(study-copy-missed). 공유 대화상자 항목 hover는 틴트+아이콘 살짝 이동(흔들림·밝기 필터 없음).
 - 목록 변화 애니메이션: app `captureItems`/`flipItems`(draw 전후 같은 화면이면 남은 항목 이동·새 항목 페이드) — 덱 편집 카드 줄·휴지통·resultrow·empty-create만. 홈 타일은 정렬/드래그/레이아웃 자체 애니메이션과 충돌해서 제외.
 - JSON 내보내기: `M.exportCards/exportFile`(가져오기와 같은 형식, 사진 data URL, id·학습기록 없음; 덱 여러 개면 {decks:[{name,cards}]} — parseImportJSON이 펼쳐 읽음). 덱 타일 다운로드 아이콘(deck-export)·덱 편집 도구줄 'JSON 내보내기'(work-export, 전체)·홈/즐겨찾기 선택바·덱 편집 선택바 'JSON 내보내기'(공유 드라이브 제외), 학습 카드 공유 버튼(study-share): AI용 복사(`cardForAI`, 표는 `textForAI`로 마크다운 표)·JSON 복사·JSON 파일.
 - 아이콘 버튼 hover 시 아이콘 살짝 흔들림(`dc-icon-nudge`, 빈 화면 만들기 타일은 `dc-icon-pop`), 스위치·선지·뷰어 버튼 등 제외.
@@ -124,7 +125,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796942154-c050).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version은 직전 publish 결과).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
