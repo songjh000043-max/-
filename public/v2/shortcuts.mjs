@@ -1,6 +1,6 @@
 
 export const SHORTCUTS=[
- ['reveal','정답 보기 / 제출','Space'],
+ ['reveal','정답 보기 · 제출 (답을 본 뒤엔 다시 풀기)','Space'],
  ['next','다음 카드','ArrowRight'],
  ['previous','이전 카드','ArrowLeft'],
  ['known','암기 완료','Digit1'],

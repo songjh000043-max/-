@@ -842,3 +842,11 @@ test('JSON export from home selection, deck editing selection and the study shar
  await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(3);
  const [dl2]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="json-file"]').click()]);const one=JSON.parse((await import('node:fs')).readFileSync(await dl2.path(),'utf8'));expect(one.cards).toHaveLength(1);expect(one.cards[0].front).toBe('QA');
 });
+test.describe('touch screens',()=>{test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+ test('swiping the study card moves to the next and previous card',async({page})=>{
+  await open(page);await make(page,'deck','Swipe');for(const n of ['1','2'])await addBasic(page,'Q'+n,'A'+n);await finishDeck(page,{manual:true});
+  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 2');
+  const swipe=dx=>page.evaluate(dx=>{const q=document.querySelector('.active-study>.question'),t=(x,y)=>new Touch({identifier:1,target:q,clientX:x,clientY:y});q.dispatchEvent(new TouchEvent('touchstart',{touches:[t(200,400)],changedTouches:[t(200,400)],bubbles:true}));q.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[t(200+dx,404)],bubbles:true}))},dx);
+  await swipe(-160);await expect(page.locator('.study-position')).toHaveText('2 / 2');await swipe(160);await expect(page.locator('.study-position')).toHaveText('1 / 2');
+ });
+});
