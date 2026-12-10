@@ -26,7 +26,7 @@
    - `/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq(image,explanation)/cloze/commitAndStudy/shot/dark
    - `*.shot.mjs` 파일을 tools에 만들어 사용. 결과 `/home/claude/shots/*.png` → Read로 확인.
 5. 여러 요청은 **한 커밋으로 묶어 한 번 push**. sw.js 캐시 버전 bump도 같은 커밋에.
-6. push 직후 미리보기 artifact 갱신(8장) → CI(~3분) 성공 확인 → Claude in Chrome으로 운영 사이트 확인(10장) → 문제 있으면 바로 수정·재배포. 사용자에게는 확인까지 끝난 결과만 보고.
+6. **사용자 지시(2026-12-11): 기다리지 말고 최대한 빠르게.** push → 미리보기 artifact 갱신(8장) → **바로 답변**(배포 진행 중이라고만). CI 결과와 운영 확인(10장)은 다음 요청 시작 때 `gh run list`로 먼저 확인하고, 실패했으면 그것부터 고친 뒤 결과를 함께 보고.
 
 ## 3. 파일 지도 (public/v2)
 | 파일 | 역할 / 자주 만지는 곳 |
