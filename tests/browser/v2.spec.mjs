@@ -636,13 +636,13 @@ test('explanation tables render in study, convert pasted spreadsheet cells and i
 
 test('labs field renders a compact panel; quick edit moves selected stem text into labs and edits photos',async({page})=>{
  await open(page);await make(page,'deck','Labs');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('발열로 내원하였다.\n혈압 90/60 mmHg, 맥박 112회/분\n가장 적절한 치료는?');await page.locator('#cardLabs').fill('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL');await page.locator('#choices').fill('ERCP\n항생제');await page.locator('#correctChoice').fill('1');await save(page);await finishDeck(page,{manual:true});
- await page.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.lab-panel .lab-item')).toHaveText(['AST 182 U/L','ALT 205 U/L','백혈구 18,500/㎕','CRP 18.2 mg/dL']);
+ await page.locator('[data-action="study"][data-mode="all"]').click();expect(await page.locator('.lab-panel').evaluate(el=>el.textContent)).toBe('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL');expect(await page.locator('.lab-panel').evaluate(el=>getComputedStyle(el).whiteSpace)).toBe('pre-wrap');
  await page.locator('[data-action="study-edit"]').click();const front=page.locator('#quick-front');await expect(front).toBeVisible();
  await front.evaluate(el=>{const t='혈압 90/60 mmHg, 맥박 112회/분';const a=el.value.indexOf(t);el.focus();el.setSelectionRange(a,a+t.length)});await page.locator('[data-quick-move-labs]').click();
  await expect(front).toHaveValue('발열로 내원하였다.\n가장 적절한 치료는?');await expect(page.locator('#quick-labs')).toHaveValue('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL\n혈압 90/60 mmHg, 맥박 112회/분');
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC','base64');
  await page.locator('[data-quick-file="front"]').setInputFiles({name:'a.png',mimeType:'image/png',buffer:png});await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(1);
- await page.locator('#modalOK').click();await expect(page.locator('.photo-mcq-media img, .question img')).toHaveCount(1);await expect(page.locator('.lab-panel .lab-item')).toHaveCount(6);await expect(page.locator('.prompt').first()).not.toContainText('mmHg');
+ await page.locator('#modalOK').click();await expect(page.locator('.photo-mcq-media img, .question img')).toHaveCount(1);await expect(page.locator('.lab-panel')).toContainText('맥박 112회/분');await expect(page.locator('.prompt').first()).not.toContainText('mmHg');
  await page.locator('[data-action="study-edit"]').click();await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(1);await page.locator('[data-quick-remove="front"]').click();await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(0);await page.locator('#modalOK').click();await expect(page.locator('.question img')).toHaveCount(0);
 });
 test('JSON labs, problem and description keys import',async({page})=>{
@@ -650,7 +650,7 @@ test('JSON labs, problem and description keys import',async({page})=>{
  await page.locator('#workFile').setInputFiles({name:'cards.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',problem:'Q labs',options:['a','b'],correctIndices:[0],labs:['Na 135 mEq/L','K 4.1 mEq/L'],description:'2025 기출'}]))});
  await expect(page.locator('[data-field="front"]')).toHaveValue('Q labs');await expect(page.locator('[data-field="note"]')).toHaveValue('2025 기출');await expect(page.locator('[data-field="labs"]')).toHaveValue('Na 135 mEq/L\nK 4.1 mEq/L');
  await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
- await page.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.lab-panel .lab-item')).toHaveText(['Na 135 mEq/L','K 4.1 mEq/L']);
+ await page.locator('[data-action="study"][data-mode="all"]').click();expect(await page.locator('.lab-panel').evaluate(el=>el.textContent)).toBe('Na 135 mEq/L\nK 4.1 mEq/L');
 });
 
 test('one study button resumes, restart icon starts over, and the card navigator jumps and searches',async({page})=>{
@@ -665,4 +665,23 @@ test('one study button resumes, restart icon starts over, and the card navigator
  await page.locator('[data-action="study-exit"]').click();await expect(tile.locator('[data-mode="continue"]')).toContainText('4/4');await expect(tile.locator('.study-restart')).toBeVisible();
  await tile.locator('[data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Delta 질환');await page.locator('[data-action="study-exit"]').click();
  await tile.locator('.study-restart').click();await expect(page.locator('.prompt')).toHaveText('Alpha 질환');await expect(page.locator('.study-position')).toHaveText('1 / 4');
+});
+
+test('deck editing selection: row click adds, drag across checkboxes selects, numbers show',async({page})=>{
+ await page.setViewportSize({width:1280,height:720});await open(page);await make(page,'deck','Select drag');for(let i=1;i<=10;i++)await addBasic(page,'Card '+i,'A'+i);
+ await page.locator('[data-action="select-mode"]').first().click();
+ const rows=page.locator('.work-target [data-item-kind=card]');await expect(rows.first().locator('input[data-select]')).toBeVisible();
+ await rows.nth(0).locator('input[data-select]').check();await rows.nth(2).locator('h3').click();await expect(page.locator('.work-target input[data-select]:checked')).toHaveCount(2);
+ await rows.nth(3).scrollIntoViewIfNeeded();const a=await rows.nth(3).locator('input[data-select]').boundingBox(),b=await rows.nth(5).locator('input[data-select]').boundingBox();
+ await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await page.mouse.up();
+ await expect(page.locator('.work-target input[data-select]:checked')).toHaveCount(5);await expect(page.locator('.selectionbar strong')).toHaveText('5개 선택');
+ await expect(rows.first().locator('.card-no')).toHaveText('#1');
+});
+test('cards added to a learned deck are the next study; earlier ratings stay',async({page})=>{
+ await open(page);await make(page,'deck','Add later');for(const n of ['1','2'])await addBasic(page,'Old '+n,'A');await finishDeck(page);
+ await page.locator('[data-action="study"][data-mode="continue"]').click();for(let i=0;i<2;i++){await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click()}
+ await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await page.locator('[data-action="study-exit"]').click();
+ await page.locator('[data-action="open-deck"]').click();await addBasic(page,'New card','A');await finishDeck(page);
+ await expect(page.locator('.deck-total')).toHaveText('2 / 3');const start=page.locator('[data-action="study"][data-mode="continue"]');await expect(start).toContainText('새 1장');
+ await start.click();await expect(page.locator('.prompt')).toHaveText('New card');await expect(page.locator('.study-position')).toHaveText('1 / 1');
 });

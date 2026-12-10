@@ -856,10 +856,10 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .table-insert:hover,.table-insert:focus-visible{color:var(--brand);border-color:var(--brand);background:var(--accent)}
 
 /* Lab values from the card's 랩수치 field: a compact grid panel under the question. */
-.active-study .lab-panel{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5em),1fr));gap:2px 14px;margin:2px 0 4px;padding:.45em .75em;border-radius:12px;background:var(--sub);border:1.5px solid var(--line);font-size:max(12.5px,calc(var(--study-fit-font,20px)*.74));line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);flex-shrink:0}
+.active-study .lab-panel{display:block;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;margin:2px 0 4px;padding:.45em .75em;border-radius:12px;background:var(--sub);border:1.5px solid var(--line);font-size:max(12.5px,calc(var(--study-fit-font,20px)*.74));line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);flex-shrink:0}
 .active-study .lab-panel .lab-item{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
 .active-study .study-type-basic .lab-panel{max-width:58ch;margin:10px auto 0;width:100%}
-@media(max-width:850px){.active-study .lab-panel{font-size:max(12px,calc(var(--study-fit-font,20px)*.7));gap:1px 10px}}
+@media(max-width:850px){.active-study .lab-panel{font-size:max(12px,calc(var(--study-fit-font,20px)*.7))}}
 
 /* Quick edit: labs mover and photo thumbnails. */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -928,3 +928,13 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
  .jump-panel{top:auto;left:0;width:auto;height:min(80dvh,640px);border-left:0;border-top:1.5px solid var(--line);border-radius:22px 22px 0 0;padding-bottom:max(12px,env(safe-area-inset-bottom))}
  @keyframes jumpSlide{from{transform:translateY(40px);opacity:.4}}
 }
+
+/* Deck editing: selection bar stays in view while scrolling; clearer card numbers; selection feedback. */
+.work-target>.selectionbar{position:sticky;top:0;z-index:4;box-shadow:0 6px 14px -8px #2a3b5240}
+.work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,72px) + 6px)}
+.work-target input[data-select="card"]{touch-action:none;cursor:pointer}
+.work-target .cardrow{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
+.work-target .cardrow.picked{box-shadow:inset 3px 0 0 var(--sky)}
+.card-no{display:inline-flex;align-items:center;min-width:2.2em;justify-content:center;padding:1px 7px;border-radius:999px;background:var(--sub);border:1px solid var(--line);color:var(--ink);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.5}
+.cardrow.picked .card-no{background:var(--sky-soft);border-color:color-mix(in srgb,var(--sky) 45%,var(--line));color:var(--sky-ink)}
+.work-split.shelf-open .work-target>.selectionbar{top:-8px}

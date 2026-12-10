@@ -15,18 +15,21 @@
 - 커밋: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit`, push는 `-c push.negotiate=true`.
 - `package-lock.json`은 untracked(커밋 안 함). 운영 사이트는 샌드박스 셸에서는 접속 불가(프록시 403) → **사용자 크롬(Claude in Chrome)으로 확인** (10장).
 
-## 2. 빠른 작업 루프
-1. 관련 코드 grep (아래 지도 참고) → 수정
-2. `find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;` + `npm test` (1초)
-3. **빨리 실패하게**: 로컬 Playwright는 항상 `--timeout=15000 --max-failures=2`(기본 60초 타임아웃 × 실패 수십 개 = 10분 낭비 사례 있음). UI의 data-action/data-mode/클래스/문구를 바꾸기 전에 `grep -c` 로 tests 참조 수 확인.
-   전체 로컬 실행은 `--fully-parallel --workers=2`(~1.4분, 부하로 가끔 flake). 관련 브라우저 테스트만: `PW_CHANNEL=chrome npx playwright test --reporter=line -g "키워드"` (10~20초)
-   (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome)
-4. 시각 확인(레포 밖 하니스, 3개 뷰포트 ~10초):
-   `cd /home/claude/- && PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
-   - `/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq(image,explanation)/cloze/commitAndStudy/shot/dark
-   - `*.shot.mjs` 파일을 tools에 만들어 사용. 결과 `/home/claude/shots/*.png` → Read로 확인.
-5. 여러 요청은 **한 커밋으로 묶어 한 번 push**. sw.js 캐시 버전 bump도 같은 커밋에.
-6. **사용자 지시(2026-12-11): 기다리지 말고 최대한 빠르게.** push → 미리보기 artifact 갱신(8장) → **바로 답변**(배포 진행 중이라고만). CI 결과와 운영 확인(10장)은 다음 요청 시작 때 `gh run list`로 먼저 확인하고, 실패했으면 그것부터 고친 뒤 결과를 함께 보고.
+## 2. 작업 방식 (사용자 지시: 최대한 빠르게, 기다리지 않기)
+1. 시작: 요청을 체크리스트로 한 줄씩 보여주고 바로 시작(승인 대기·긴 계획 설명 없음). 순서: 쉬운 버그 → 화면 기능 → 기록·데이터(가장 조심, 마지막).
+   항목이 끝날 때마다 SendUserMessage로 "✓ 3/8 …" 한 줄.
+2. 고치기 전: 바꾸거나 없앨 data-action/data-mode/클래스/문구/함수는 `grep -c`로 코드·tests 참조 수부터. 원인 코드를 찾은 뒤 고침(짐작으로 여러 곳 수정 금지).
+3. 문법·모델: `find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;` + `npm test`(1초).
+4. 브라우저 테스트는 관련 것만: `timeout 150 env PW_CHANNEL=chrome npx playwright test --reporter=line --timeout=40000 --max-failures=2 -g "키워드"`.
+   1~2분 출력 없으면 끊고 테스트 하나만 돌려 원인부터. 실패하면 그 테스트의 기대값부터 읽기, 테스트를 지워서 통과시키지 않기.
+   (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome. 전체는 CI가 4샤드로 돌림)
+5. 화면 확인(레포 밖 하니스, ~10초): `PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
+   (`/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq/cloze/commitAndStudy/shot/dark, `*.shot.mjs`, 결과 `/home/claude/shots/*.png`). 직접 보고 확인, 사용자에게 "테스트해 보세요" 떠넘기지 않기.
+6. 한 커밋으로 묶어 push(sw.js 캐시 bump 포함) → 미리보기 갱신(8장) → **바로 답변**. CI·운영 확인(10장)은 다음 요청 시작 때 `gh run list`로, 실패면 그것부터 고침.
+7. 끝낼 때: 항목별 ✓/✗, 못 한 것과 이유, 사용자가 확인할 것 한 줄.
+8. "왜 오래 걸렸어?" 같은 질문은 3줄(원인/고친 것/앞으로). 표·스프레드시트 만들지 않기. 분 단위 시간 지어내지 않기.
+9. 기록·데이터: 저장 형식/id 변경 금지(필요하면 먼저 질문). 기존 학습 기록이 덮이거나 리셋되는 경로가 없는지 확인.
+10. 배운 규칙은 덧붙이지 말고 이 파일의 해당 부분을 현재 상태로 고쳐 쓰기.
 
 ## 3. 파일 지도 (public/v2)
 | 파일 | 역할 / 자주 만지는 곳 |
@@ -34,11 +37,11 @@
 | index.html | 셸: header(#menu,#brand,#globalSearch,#theme,#guide,#login), aside#sidebar(#nav,#syncStatus), main#main, dialog#modal(#modalBody,#modalFooter), #toast |
 | app.mjs (70KB, 허브) | `ctx` 전역 상태, IndexedDB(read/store), `mutate(fn,{render})`(구조복제→fn→M.validate→저장→draw), `route(r)`, `draw()`(route별 view 함수로 main.innerHTML 교체), `onAction`(data-action 디스패처, L227~), 설정 화면 `settings()`, 가이드 `guide()`, 워크숍 열기 `openWorkshop`, `bindMobileStudy`(학습 화면 **글씨 자동맞춤 fitText**, L428~), 이벤트 위임(click/change/input/paste/dblclick/keydown) |
 | model.mjs | 순수 데이터 모델. 스키마 v2, `validate`, 폴더/덱 CRUD, `trashItems/restore/purge`, MCQ(`answerIndices,grade,choiceOrder`), 검색, 클로즈, 연결카드(`linkedEditPlan/applyLinkedEdits`), **JSON 가져오기 `parseImportJSON`**(별칭·정답번호/문자/원문자·코드펜스) |
-| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, 덱 타일 버튼 [▶ 학습(continue: 미완 세션 있으면 이어서, 없으면 처음부터)][⏮ 처음부터(all)][오답 복습(missed)], `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
+| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, 덱 타일 버튼 [▶ 학습(continue: 미완 세션 이어서 → 없으면 안 배운 카드만(일부만 배웠을 때) → 아니면 전체)][⏮ 처음부터(all)][오답 복습(missed)], `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
 | workshop.mjs | **덱 편집은 "워크숍"(작업본)에서** → `commitWorkshop` 때 실제 반영. 덱 학습설정 PREFS(random, gradingMode, shuffleChoices), 자동이동 스위치(autoCorrectQuiz/Card) |
 | editor.mjs | 카드 1장 에디터(`editorView`, #frontEditor/#backEditor rich, #choices, #correctChoice, #explanation, #cardNote), 인라인 일괄작성 `bulkView`(data-field=…), 데이터 가져오기 `importData` |
-| shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리 |
-| study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(지연 0), 학습 중 삭제, 랩수치 `labPanel`(card.labs 필드, 자동인식 없음), 빠른 수정 사진 편집, 카드 이동 패널 `jumpPanel`/`bindStudyPanel`(상단 위치 버튼, 검색, s.jumpOpen은 세션 저장 제외) |
+| shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리, 선택모드 줄 클릭=토글, 체크박스 끌어서 연속 선택(paint, 가장자리 자동 스크롤) |
+| study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(지연 0), 학습 중 삭제(확인창), 랩수치 `labPanel`(card.labs 필드를 입력 그대로 pre-wrap), 빠른 수정 사진 편집, 카드 이동 패널 `jumpPanel`/`bindStudyPanel`(상단 위치 버튼, 검색, s.jumpOpen은 세션 저장 제외) |
 | table-text.mjs | 해설 표(마크다운 파이프/TSV) 렌더 `explanationHtml`, 엑셀 붙여넣기 변환, "표" 버튼 |
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
@@ -54,6 +57,7 @@
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
 
 ## 5. 함정 (이번에 겪은 것)
+- draw()는 main.innerHTML을 통째로 바꿈 → `.work-target/.shelf-tree` scrollTop은 draw에서 보존함. 새 스크롤 영역 만들면 거기에 추가.
 - 모바일 CSS에 `aside{visibility:hidden…}` 전역 규칙(사이드바용) → 새 패널에 `<aside>` 쓰지 말 것.
 - 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.
 - #frontEditor는 rich → 에디터로 만든 카드는 `frontHtml`이 있음(서식 없으면 plain 취급하도록 처리).

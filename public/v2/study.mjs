@@ -31,8 +31,10 @@ export async function startDeckStudy(ctx,deckId,mode){
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
   cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);s.visited=new Set(s.visited||[]);s.attempts??={};s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await persist(ctx,{draw:false});ctx.go('study');return
  }
- // '학습' resumes an unfinished session; otherwise it, like '처음부터', starts over from the first card.
- const subset=cards.filter(c=>mode==='missed'?ctx.state.ratings[c.id]==='missed':true);
+ // '학습' resumes an unfinished session. With none, it takes only the cards not yet learned
+ // (e.g. ones just added) when some are learned already; otherwise every card from the first.
+ const learned=c=>['known','missed'].includes(ctx.state.ratings[c.id]),fresh=cards.filter(c=>!learned(c));
+ const subset=mode==='missed'?cards.filter(c=>ctx.state.ratings[c.id]==='missed'):mode==='continue'&&fresh.length&&fresh.length<cards.length?fresh:cards;
  ctx.folderId=deck.folderId;await startStudy(ctx,subset,mode,deckId)
 }
 export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false}={}){
@@ -46,8 +48,8 @@ const rich=(html,plain)=>{if(!html)return esc(plain);const t=document.createElem
 export {rich};
 // Lab values come from the card's own "labs" field (no guessing from the stem text).
 // Items are split on line breaks, "; " and ", " (a comma inside 18,500 is kept), shown as a compact grid.
-export function labItems(text){return String(text||'').split(/\n|;\s*|[,，]\s+|\t/).map(x=>x.trim()).filter(Boolean)}
-export function labPanel(text){const items=labItems(text);return items.length?'<div class="lab-panel" role="group" aria-label="검사 수치">'+items.map(x=>'<span class="lab-item">'+esc(x)+'</span>').join('')+'</div>':''}
+// Shown exactly as typed, line breaks included.
+export function labPanel(text){const t=String(text||'').replace(/\r\n?/g,'\n').replace(/^\n+|\s+$/g,'');return t.trim()?'<div class="lab-panel" role="group" aria-label="검사 수치">'+esc(t)+'</div>':''}
 function media(ctx,c,side='front',occlude=false){
  const refs=c[side+'Media']||[],s=ctx.session;
  return refs.map((ref,i)=>{const url=mediaUrl(ctx.state,ref);if(!url)return '';const marks=(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i),masks=occlude&&i===(c.maskImageIndex||0)?c.masks||[]:[];
