@@ -1,7 +1,7 @@
 # Daily Cards v2 — 작업 노트 (CLAUDE.md, 2026-12-10)
 
 저장소 `songjh000043-max/-`(로컬 클론 `/home/claude/-`). 이 파일은 public/ 밖이라 배포되지 않음. `/home/claude/...`의 tools·preview는 세션 작업공간이라 없으면 다시 만들 것. 운영 `/v2/`. 의존성 없는 순수 ES 모듈 + Firebase(Auth/Firestore) + PWA.
-사용자 성향: 핸드오버 PDF 요약 → 둥글·생기·날렵, 클릭 최소, 관리화면 고밀도/학습화면 큰 글씨, 데이터 보존,
+사용자: **송재효**(의대생, 이름 '재효'. 준호는 동기 — 사용자 아님). 사용자 성향: 핸드오버 PDF 요약 → 둥글·생기·날렵, 클릭 최소, 관리화면 고밀도/학습화면 큰 글씨, 데이터 보존,
 센스 있는 관련 디테일 추가 환영(보고 시 "추가로 넣은 것" 분리), 보류: 즐겨찾기 개편·빈칸 UI 최종안.
 
 ## 1. 배포 파이프라인 (시간의 대부분)
@@ -49,6 +49,7 @@
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
 | account.mjs / remote.mjs / storage.mjs | Firebase 로그인, Firestore 청크 동기화(manifest+chunks, history 저장본), 충돌 처리. **요청 없으면 건드리지 말 것.** 미리보기 호스트는 인증 끔(`개발 미리보기 · 기기 내 저장`) |
+| (study 추가) | 다중정답 선택 수 `.mcq-count`는 학습 상단 줄 가운데 pill('선택 n/m', 다 고르면 초록). MCQ 채점 후 '↺ 다시 풀기'(study-retry-card, 피드백 옆). 선지 사진 돋보기 `.choice-zoom`→ `openImageViewer`(전체화면, ←/→, 사진 클릭=2배, Esc). 선지 복사/돋보기 커서는 pointer(copy 커서 싫어함). 공유 카드는 '· 공유' 태그·수정/삭제 없음. 삭제 시 연결 카드 묻기: `M.linkedDeletePlan`+`chooseLinkedDecks(...,{mode:'delete'})`(학습 중 삭제·덱 편집 저장 시 지운 카드) |
 | tooltips.mjs | 마우스 올리면 뜨는 설명(native title). pointerover 때 title 없는 버튼에 ACTION/PREF/MODE 표 또는 aria-label로 채움, 학습 dock 버튼은 '· 단축키 X' 덧붙임. 새 버튼 설명은 여기 표에 추가 |
 | shared.mjs | **공유 드라이브** 서버 입출력 `makeShared(api,fs,user)`: Firestore `shared/drive`(+`/chunks`)에 사용자 저장과 같은 청크 형식. 읽기=로그인한 누구나, 쓰기=관리자(M.SHARED_ADMIN, firestore.rules `sharedAdmin()`가 email+email_verified로 강제). account.mjs가 로그인 후 `ctx.sharedDrive` 설정·`hooks.sharedReady`→app `loadShared()` |
 | drag.mjs | 홈 정렬 드래그 |
@@ -65,12 +66,16 @@
 ## 4b. 공유 드라이브 (2026-12-11)
 - 각 사용자 상태 안에 **읽기 전용 미러**: 폴더/덱 `shared:true`, 카드는 공유 덱 소속. `M.applySharedMirror`가 서버본으로 교체하면서 개인 데이터(ratings·sessions·카드/폴더 star·덱 studySettings)는 같은 id로 유지. settings.sharedRevision으로 중복 적용 방지.
 - `mutate`는 `M.sharedChanged(before,after)`면 거절(SHARED_LOCKED). 미러 갱신·백업 복원만 `{allowShared:true}`. 개인 필드(star, studySettings)만 허용.
-- 홈 탭 `ctx.drive`='mine'|'shared'(library-ui driveTabs). 공유 타일: 복사(share-copy → `M.copySharedToMine`, 새 id·연결 없음·학습기록 없음)·별표·내 학습 초기화만. 관리자: 내 드라이브 선택바 '공유 드라이브에 올리기'(share-publish → `M.publishToShared`, sourceId로 같은 원본은 같은 공유 id 유지 → 사용자 기록 보존), 공유 타일 '내리기'(share-remove).
+- 홈 루트 = 위 `.shared-section`(공유 드라이브) + 아래 '내 드라이브'(툴바 왼쪽 `.drive-title`), 탭 없음. 폴더 안에서는 그 폴더의 드라이브만(`ctx.drive`는 현재 폴더로 결정). 공유 타일: 복사(share-copy → `M.copySharedToMine`, 새 id·연결 없음·학습기록 없음)·별표·내 학습 초기화만. 관리자: 내 드라이브 선택바 '공유 드라이브에 올리기'(share-publish → `M.publishToShared`, sourceId로 같은 원본은 같은 공유 id 유지 → 사용자 기록 보존), 공유 타일 '내리기'(share-remove).
 - 공유 카드 학습 화면은 수정/삭제 버튼 없음. 폴더 선택 목록·카드 이동 대상에서 공유 폴더/덱 제외, 연결 카드 수정 대상에서도 제외.
 - 미리보기/로컬은 로그인 없음 → 테스트는 백업 복원으로 shared 플래그 상태를 넣어 확인. 규칙 테스트(tests/firestore-rules.test.mjs)는 에뮬레이터 필요(CI 미실행).
 
 ## 5. 함정 (이번에 겪은 것)
 - draw()는 main.innerHTML을 통째로 바꿈 → `.work-target/.shelf-tree` scrollTop은 draw에서 보존함. 새 스크롤 영역 만들면 거기에 추가.
+- 덱 편집 상단 고정: workshop-head(데스크톱) → `.unified-tools` → 선택 바 순서로 sticky, 높이는 app `bindWorkshopSticky`가 --ws-head-h/--ws-tools-h로 측정(draw마다). 선택 바 규칙은 `.workshop .work-split:not(.shelf-open)` 특이도 필요.
+- 다른 덱에서 가져오기 목록: 행 클릭=토글(전에는 단일 선택으로 초기화돼 버그), 이번 편집에서 이동 예정인 카드는 원래 덱 목록·개수에서 숨김(`movedHere`).
+- 홈 → 다른 화면 → 홈: route()가 같은 폴더면 스크롤 복원(homeScroll). 덱 편집 중 사이드바 이동 시 '저장' 후에도 원래 가려던 화면으로.
+- 전역 버튼 hover: `:where()` 0 특이도로 밝기만(위치 이동 X — 테스트 클릭 불안정·덜컹거림). 덱 제목/설명 인라인 수정은 같은 글꼴·크기로 제자리(점선 밑줄=수정 가능 표시), iOS는 index.html에서 maximum-scale=1로 입력 확대 방지.
 - 학습 화면 단축키는 포커스가 입력칸이면 무시됨 → 스위치(checkbox)는 예외로 두고 keydown 때 blur(studyKey). 새 입력 요소를 학습 화면에 넣으면 같은 점 확인.
 - `button:focus:not(:focus-visible){outline:none}` 전역 규칙 → 클릭된 버튼의 outline 표시는 사라짐. 선택 표시는 box-shadow로.
 - 모바일 CSS에 `aside{visibility:hidden…}` 전역 규칙(사이드바용) → 새 패널에 `<aside>` 쓰지 말 것.

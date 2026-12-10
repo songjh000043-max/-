@@ -48,16 +48,18 @@ const button=(action,label,extra='')=>'<button type="button" data-action="'+acti
 const handle=(kind,id)=>'<button type="button" class="shelf-grip grip" data-transfer-kind="'+kind+'" data-transfer-id="'+esc(id)+'" aria-label="드래그 이동">'+icon('grip')+'</button>';
 function settingsRead(key,fallback){try{return Number(localStorage.getItem(key))||fallback}catch{return fallback}}
 function settingsWrite(key,v){try{localStorage.setItem(key,String(v))}catch{}}
+// Cards staged to move into the deck being edited now live there: hide them (and their count) in the source list.
+export function movedHere(w){const pending=w.state.settings.pendingMoves||{};return new Set(w.state.cards.filter(c=>Object.hasOwn(pending,c.id)).map(c=>c.id))}
 export function visibleSource(w){
- const f=initShelf(w),s=w.live(),q=M.normalizeText(f.query);
- return s.cards.filter(c=>c.deckId!==w.deckId&&(!q||M.normalizeText([pathName(s,c.deckId),c.front,c.back,c.explanation,c.note,...(c.options||[])].join(' ')).includes(q))&&(!f.rating||M.ratingStatus(s.ratings[c.id])===(f.rating==='seen'?'fresh':f.rating))&&(!f.type||c.type===f.type)&&(!f.star||c.star))
+ const f=initShelf(w),s=w.live(),q=M.normalizeText(f.query),moved=movedHere(w);
+ return s.cards.filter(c=>c.deckId!==w.deckId&&!moved.has(c.id)&&(!q||M.normalizeText([pathName(s,c.deckId),c.front,c.back,c.explanation,c.note,...(c.options||[])].join(' ')).includes(q))&&(!f.rating||M.ratingStatus(s.ratings[c.id])===(f.rating==='seen'?'fresh':f.rating))&&(!f.type||c.type===f.type)&&(!f.star||c.star))
 }
 function sourceRows(w){
  const f=initShelf(w),s=w.live(),all=visibleSource(w),active=!!(f.query||f.rating||f.type||f.star),selected=new Set(f.selected),pending=new Set(w.state.cards.filter(c=>Object.hasOwn(w.state.settings.pendingMoves||{},c.id)).map(c=>c.id)),byDeck=new Map();
  for(const c of all){if(!byDeck.has(c.deckId))byDeck.set(c.deckId,[]);byDeck.get(c.deckId).push(c)}
  const numberOf=new Map(),perDeck=new Map();for(const c of s.cards){const n=(perDeck.get(c.deckId)||0)+1;perDeck.set(c.deckId,n);numberOf.set(c.id,n)}
  const row=c=>'<div class="shelf-card '+(selected.has(c.id)?'picked ':'')+(pending.has(c.id)?'pending':'')+'" data-source-row="'+esc(c.id)+'" tabindex="0"><input type="checkbox" data-copy-id="'+esc(c.id)+'" aria-label="카드 선택" '+(selected.has(c.id)?'checked':'')+'>'+handle('source',c.id)+(c.frontMedia?.[0]?mediaImg(s,c.frontMedia[0],'shelf-thumb'):'')+'<div class="grow"><strong>'+esc(c.front||'사진 카드')+'</strong><small><span class="card-no">#'+numberOf.get(c.id)+'</span> '+esc(typeNames[c.type])+(pending.has(c.id)?' · 이동 예정':'')+'</small></div><span class="rating-dot progress-'+M.ratingStatus(s.ratings[c.id])+'"></span>'+button('shelf-preview','보기','data-id="'+esc(c.id)+'" class="shelf-preview"')+'</div>';
- const deck=d=>{const cards=byDeck.get(d.id)||[],count=s.cards.filter(c=>c.deckId===d.id).length,opened=active||f.decks.includes(d.id);if(d.id===w.deckId||active&&!cards.length)return '';return '<div class="shelf-deck"><div class="shelf-branch">'+button('shelf-deck',(opened?'▾':'▸')+' '+icon('deck')+'<span class="grow">'+esc(d.name)+'</span><small>'+count+'장</small>','data-id="'+esc(d.id)+'" class="branch-toggle"')+button('shelf-select-deck','선택','data-id="'+esc(d.id)+'" title="덱 전체 선택"')+handle('deck',d.id)+'</div>'+(opened?'<div class="shelf-children">'+(cards.map(row).join('')||'<small class="muted">카드 없음</small>')+'</div>':'')+'</div>'};
+ const moved=movedHere(w),deck=d=>{const cards=byDeck.get(d.id)||[],count=s.cards.filter(c=>c.deckId===d.id&&!moved.has(c.id)).length,opened=active||f.decks.includes(d.id);if(d.id===w.deckId||active&&!cards.length)return '';return '<div class="shelf-deck"><div class="shelf-branch">'+button('shelf-deck',(opened?'▾':'▸')+' '+icon('deck')+'<span class="grow">'+esc(d.name)+'</span><small>'+count+'장</small>','data-id="'+esc(d.id)+'" class="branch-toggle"')+button('shelf-select-deck','선택','data-id="'+esc(d.id)+'" title="덱 전체 선택"')+handle('deck',d.id)+'</div>'+(opened?'<div class="shelf-children">'+(cards.map(row).join('')||'<small class="muted">카드 없음</small>')+'</div>':'')+'</div>'};
  const folders=(parent,seen=new Set())=>s.folders.filter(x=>x.parentId===parent&&!seen.has(x.id)).map(x=>{const open=active||f.folders.includes(x.id),next=new Set([...seen,x.id]);return '<div class="shelf-folder">'+button('shelf-folder',(open?'▾':'▸')+' '+icon('folder')+'<span>'+esc(x.name)+'</span>','data-id="'+esc(x.id)+'" class="branch-toggle"')+(open?'<div class="shelf-children">'+folders(x.id,next)+s.decks.filter(d=>d.folderId===x.id).map(deck).join('')+'</div>':'')+'</div>'}).join('');
  return folders(null)+s.decks.filter(d=>d.folderId===null).map(deck).join('')||'<div class="empty">가져올 카드가 없습니다.</div>'
 }
@@ -119,7 +121,7 @@ export async function shelfAction(w,d){
  case'shelf-mode':f.mode=d.value==='move'?'move':'copy';break;
  case'shelf-folder':f.folders=toggle(f.folders,d.id);break;
  case'shelf-deck':f.decks=toggle(f.decks,d.id);break;
- case'shelf-select-deck':{const ids=s.cards.filter(c=>c.deckId===d.id).map(c=>c.id),set=new Set(f.selected),all=ids.every(x=>set.has(x));for(const id of ids)all?set.delete(id):set.add(id);f.selected=[...set];break}
+ case'shelf-select-deck':{const moved=movedHere(w),ids=s.cards.filter(c=>c.deckId===d.id&&!moved.has(c.id)).map(c=>c.id),set=new Set(f.selected),all=ids.every(x=>set.has(x));for(const id of ids)all?set.delete(id):set.add(id);f.selected=[...set];break}
  case'shelf-all':f.selected=[...new Set([...f.selected,...visibleIds()])];break;
  case'shelf-clear':f.selected=[];break;
  case'shelf-add':await addFromShelf(w,f.selected);return true;
@@ -142,7 +144,7 @@ export function bindShelf(main,getWork){
  let p=null,blockClickUntil=0;
  const cancel=()=>{if(!p)return;const old=p;p=null;clearTimeout(old.long);cancelAnimationFrame(old.frame);old.ghost?.remove();document.querySelectorAll('.insert-before,.insert-after,.transfer-over').forEach(n=>n.classList.remove('insert-before','insert-after','transfer-over'));try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}};
  function targetSelect(w,id,e){const all=w.state.cards.map(c=>c.id),i=all.indexOf(id),j=all.indexOf(w.targetAnchor),set=new Set(w.selected);if(e.shiftKey&&j>=0){for(const k of all.slice(Math.min(i,j),Math.max(i,j)+1))set.add('card:'+k)}else{set.has('card:'+id)?set.delete('card:'+id):set.add('card:'+id)}w.targetAnchor=id;w.selected=set;w.selectMode=true;redraw(w)}
- main.addEventListener('click',e=>{const w=getWork();if(!w)return;if(performance.now()<blockClickUntil&&!e.target.closest('button,input,select,textarea,a')){e.preventDefault();e.stopImmediatePropagation();return}if(e.target.closest('button,input,select,textarea,a,[contenteditable]'))return;const source=e.target.closest('[data-source-row]'),target=e.target.closest('[data-item-kind=card]');if(source)selectSource(w,source.dataset.sourceRow,{range:e.shiftKey,toggle:e.metaKey||e.ctrlKey||e.pointerType==='touch'});else if(target&&w.selectMode)targetSelect(w,target.dataset.itemId,e)},true);
+ main.addEventListener('click',e=>{const w=getWork();if(!w)return;if(performance.now()<blockClickUntil&&!e.target.closest('button,input,select,textarea,a')){e.preventDefault();e.stopImmediatePropagation();return}if(e.target.closest('button,input,select,textarea,a,[contenteditable]'))return;const source=e.target.closest('[data-source-row]'),target=e.target.closest('[data-item-kind=card]');if(source)selectSource(w,source.dataset.sourceRow,{range:e.shiftKey,toggle:true});else if(target&&w.selectMode)targetSelect(w,target.dataset.itemId,e)},true);
  // Press a card's checkbox and slide up or down: every card passed over takes the same checked state.
  let paint=null;
  const LISTS={
@@ -205,7 +207,7 @@ export function bindShelf(main,getWork){
   if(a.marker!==marker||a.markerClass!==markerClass){a.marker?.classList.remove('insert-before','insert-after');if(marker)marker.classList.add(markerClass);a.marker=marker;a.markerClass=markerClass}
   a.index=index;
  }
- function start(a){a.started=true;const f=initShelf(a.w);if(a.kind==='source'){a.ids=f.selected.includes(a.id)?[...f.selected]:[a.id]}else if(a.kind==='deck'){const set=new Set(f.selected),all=a.w.live().cards.filter(c=>c.deckId===a.id).map(c=>c.id);a.ids=all.length&&all.every(id=>set.has(id))?[...new Set([...all,...f.selected])]:all}else{a.ids=a.w.selected.has('card:'+a.id)?[...a.w.selected].map(x=>x.slice(5)):[a.id]}
+ function start(a){a.started=true;const f=initShelf(a.w);if(a.kind==='source'){a.ids=f.selected.includes(a.id)?[...f.selected]:[a.id]}else if(a.kind==='deck'){const set=new Set(f.selected),moved=movedHere(a.w),all=a.w.live().cards.filter(c=>c.deckId===a.id&&!moved.has(c.id)).map(c=>c.id);a.ids=all.length&&all.every(id=>set.has(id))?[...new Set([...all,...f.selected])]:all}else{a.ids=a.w.selected.has('card:'+a.id)?[...a.w.selected].map(x=>x.slice(5)):[a.id]}
   if(!a.ids.length){cancel();return}a.ghost=document.createElement('div');a.ghost.className='transfer-ghost';a.ghost.textContent=a.ids.length+'장 '+(a.kind==='target'?'재배치':f.mode==='move'?'이동':'복사');document.body.append(a.ghost);update();
   const tick=()=>{if(p!==a)return;const hit=document.elementFromPoint(a.x,a.y),scroller=hit?.closest('.shelf-tree,.work-target');if(scroller&&scroller.scrollHeight>scroller.clientHeight+1&&['auto','scroll'].includes(getComputedStyle(scroller).overflowY)){const r=scroller.getBoundingClientRect(),speed=a.y<r.top+40?-12:a.y>r.bottom-40?12:0;if(speed)scroller.scrollTop+=speed}else if(a.y>innerHeight-45)window.scrollBy(0,12);else if(a.y<80)window.scrollBy(0,-12);update();a.frame=requestAnimationFrame(tick)};a.frame=requestAnimationFrame(tick)
  }

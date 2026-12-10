@@ -351,3 +351,10 @@ export function removeFromShared(shared,kind,xid){
  else{if(!shared.decks.some(d=>d.id===xid))throw Error('공유 덱 없음');shared.decks=shared.decks.filter(d=>d.id!==xid);shared.cards=shared.cards.filter(c=>c.deckId!==xid)}
  collectMedia(shared);validate(shared);return shared
 }
+/** Copies of the given cards in other (non-shared) decks, found through copy links — for "delete there too?". */
+export function linkedDeletePlan(s,cardIds,deckId,extra=[]){
+ const graph=linkedGraph(s,extra),gone=new Set(cardIds),seen=new Set(),targets=[];
+ for(const id of cardIds)for(const other of graph(id)){if(gone.has(other)||seen.has(other))continue;const c=s.cards.find(x=>x.id===other);if(!c||c.deckId===deckId||isSharedDeck(s,c.deckId))continue;seen.add(other);targets.push({id:c.id,deckId:c.deckId,before:JSON.stringify(c)})}
+ return targets.length?[{sourceId:'delete',patch:{},targets}]:[]
+}
+export function linkedDeleteIds(s,plan,decks){const wanted=new Set(decks||[]);return plan.flatMap(e=>e.targets).filter(t=>wanted.has(t.deckId)&&s.cards.some(c=>c.id===t.id)).map(t=>t.id)}

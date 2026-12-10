@@ -108,7 +108,7 @@ test.describe('mobile touch layout',()=>{
 test('shelf multi-drag, adjustable split, undo/redo and staged move',async({page})=>{
  await open(page);await make(page,'deck','Source');for(const q of ['A','B','C']){await startEditor(page);await page.locator('#frontEditor').fill(q);await page.locator('#backEditor').fill(q+' answer');await save(page)}await finishDeck(page);
  await make(page,'deck','Target');await page.locator('[data-action="work-copy"]').first().click();await page.locator('[data-action="shelf-deck"]').click();await page.locator('[data-copy-id]').nth(0).check();await page.locator('[data-copy-id]').nth(1).check();
- const separator=page.locator('.shelf-divider');await separator.scrollIntoViewIfNeeded();const r=await separator.boundingBox();await page.mouse.move(r.x+r.width/2,r.y+30);await page.mouse.down();await page.mouse.move(r.x+80,r.y+30,{steps:8});await page.mouse.up();expect(Number(await separator.getAttribute('aria-valuenow'))).toBeGreaterThan(40);
+ const separator=page.locator('.shelf-divider');await separator.scrollIntoViewIfNeeded();const r=await separator.boundingBox();const midY=r.y+Math.min(r.height/2,300);await page.mouse.move(r.x+r.width/2,midY);await page.mouse.down();await page.mouse.move(r.x+80,midY,{steps:8});await page.mouse.up();expect(Number(await separator.getAttribute('aria-valuenow'))).toBeGreaterThan(40);
  const handle=page.locator('[data-transfer-kind="source"]').first(),drop=page.locator('.transfer-drop-hint');await handle.scrollIntoViewIfNeeded();const a=await handle.boundingBox(),b=await drop.boundingBox();await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:15});await expect(page.locator('.transfer-ghost')).toContainText('2장');await page.mouse.up();await expect(page.locator('.cardrow')).toHaveCount(2);
  await page.locator('[data-action="work-undo"]').click();await expect(page.locator('.cardrow')).toHaveCount(0);await page.locator('[data-action="work-redo"]').click();await expect(page.locator('.cardrow')).toHaveCount(2);
  await page.locator('[data-action="shelf-mode"][data-value="move"]').click();await page.locator('[data-copy-id]').nth(2).check();await page.locator('[data-action="shelf-add"]').click();await expect(page.locator('.cardrow')).toHaveCount(3);await expect(page.locator('.cardrow').last()).toContainText('이동 예정');
@@ -766,14 +766,54 @@ test('shared drive tab: read-only mirror, study with private records, copy to my
   cards:[{id:'c1',deckId:'sd',type:'basic',front:'Shared Q1',back:'A1',frontMedia:[],backMedia:[]},{id:'c2',deckId:'sd',type:'basic',front:'Shared Q2',back:'A2',frontMedia:[],backMedia:[]},{id:'m1',deckId:'md',type:'basic',front:'Mine',back:'M',frontMedia:[],backMedia:[]}],
   ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
- await expect(page.locator('.drive-tabs')).toBeVisible();await expect(page.locator('.decktile')).toHaveCount(1);await expect(page.locator('.decktile h3')).toHaveText('내 덱');await expect(page.locator('.foldertile')).toHaveCount(0);
- await page.locator('[data-action="drive"][data-value="shared"]').click();await expect(page.locator('#main h1')).toContainText('공유 드라이브');await expect(page.locator('[data-action="direct-create"],[data-action="select-mode"]')).toHaveCount(0);
- await page.locator('.foldertile [data-action="open-folder"]').click();const tile=page.locator('.decktile');await expect(tile).toHaveCount(1);
+ const sharedSec=page.locator('.shared-section');await expect(sharedSec).toBeVisible();await expect(sharedSec.locator('.foldertile')).toHaveCount(1);
+ expect(await page.evaluate(()=>document.querySelector('.shared-section').compareDocumentPosition(document.querySelector('.mine-head'))&Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+ await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(1);await expect(page.locator('.deckgrid[data-group="deck"] .decktile h3')).toHaveText('내 덱');await expect(page.locator('.foldergrid[data-group="folder"] .foldertile')).toHaveCount(0);
+ await sharedSec.locator('.foldertile [data-action="open-folder"]').click();await expect(page.locator('#main h1')).toContainText('공유 드라이브');await expect(page.locator('[data-action="direct-create"],[data-action="select-mode"]')).toHaveCount(0);const tile=page.locator('.decktile');await expect(tile).toHaveCount(1);
  await expect(tile.locator('[data-action="open-deck"],[data-action="delete"],.deck-inline-edit,[data-action="grip"]')).toHaveCount(0);await expect(tile.locator('[data-action="share-copy"]')).toBeVisible();
  await tile.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Shared Q1');await expect(page.locator('[data-action="study-edit"],[data-action="study-delete"]')).toHaveCount(0);
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toHaveText('Shared Q2');await page.locator('[data-action="study-exit"]').click();
  await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
- await page.locator('.decktile [data-action="share-copy"]').click();await expect(page.locator('#toast')).toContainText('내 드라이브에 복사');await expect(page.locator('.drive-tab.on')).toContainText('내 드라이브');
- const copy=page.locator('.decktile').filter({hasText:'공유 덱'});await expect(copy).toHaveCount(1);await expect(copy.locator('.deck-total')).toHaveText('0 / 2');await expect(copy.locator('[data-action="open-deck"]')).toBeVisible();
- await page.reload();await page.locator('[data-action="drive"][data-value="shared"]').click();await page.locator('.foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
+ await page.locator('.decktile [data-action="share-copy"]').click();await expect(page.locator('#toast')).toContainText('내 드라이브에 복사');await expect(page.locator('.mine-head')).toBeVisible();
+ const copy=page.locator('.deckgrid[data-group="deck"] .decktile').filter({hasText:'공유 덱'});await expect(copy).toHaveCount(1);await expect(copy.locator('.deck-total')).toHaveText('0 / 2');await expect(copy.locator('[data-action="open-deck"]')).toBeVisible();
+ await page.reload();await page.locator('.shared-section .foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
+});
+
+test('MCQ retry button clears the answer for an immediate retry; choice photo zoom opens a viewer',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Retry');await page.locator('[data-action="attach-file"]').click();
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+ await page.locator('#workFile').setInputFiles({name:'r.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Pick B',options:[{text:'A',image:png},{text:'B',image:png}],correctIndex:1}]))});
+ await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-choice"][data-index="0"]').click();await expect(page.locator('.study-feedback')).toContainText('오답');
+ await page.locator('[data-action="study-retry-card"]').click();await expect(page.locator('.choice.wrong,.choice.right')).toHaveCount(0);await expect(page.locator('.study-feedback')).toHaveCount(0);
+ await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.study-feedback')).toContainText('정답');
+ await page.locator('.choice-zoom').first().click();await expect(page.locator('.image-viewer')).toBeVisible();await expect(page.locator('.image-viewer .iv-caption')).toContainText('(1/2)');await page.keyboard.press('ArrowRight');await expect(page.locator('.image-viewer .iv-caption')).toContainText('(2/2)');
+ await page.keyboard.press('Escape');await expect(page.locator('.image-viewer')).toHaveCount(0);await expect(page.locator('.study-position')).toHaveText('1 / 1');
+});
+
+test('deleting a copied card asks about its linked copy in the original deck',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Origin');await startEditor(page);await page.locator('#frontEditor').fill('Linked Q');await page.locator('#backEditor').fill('A');await save(page);await finishDeck(page);
+ await make(page,'deck','Copy');await page.locator('[data-action="work-copy"]').click();await page.locator('[data-action="shelf-deck"]').first().click();await page.locator('[data-source-row]').filter({hasText:'Linked Q'}).locator('input[data-copy-id]').check();await page.locator('[data-action="shelf-add"]').click();await expect(page.locator('.work-target [data-item-kind=card]')).toHaveCount(1);await finishDeck(page,{manual:true});
+ const copy=page.locator('.decktile').filter({hasText:'Copy'});await copy.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();
+ await expect(page.locator('#modalTitle')).toHaveText('함께 삭제할 덱');await expect(page.locator('#modalBody [data-linked-deck]')).toHaveCount(1);await page.locator('#modalOK').click();
+ await page.locator('[data-nav="home"]').click();await expect(page.locator('.decktile').filter({hasText:'Origin'}).locator('.deck-total')).toHaveText('0 / 0');
+});
+
+test('leaving study returns the home list to where it was scrolled',async({page})=>{
+ await page.setViewportSize({width:900,height:500});await open(page);for(const n of ['D1','D2','D3','D4','D5','D6']){await make(page,'deck',n);await startEditor(page);await page.locator('#frontEditor').fill(n+' Q');await page.locator('#backEditor').fill('A');await save(page);await finishDeck(page)}
+ const last=page.locator('.decktile').last();await last.scrollIntoViewIfNeeded();const y=await page.evaluate(()=>scrollY);expect(y).toBeGreaterThan(100);
+ await last.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.active-study')).toBeVisible();await page.locator('[data-action="study-exit"]').click();
+ await expect(page.locator('.decktile').last()).toBeVisible();await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(y-40);
+});
+
+test('saving on the way out of deck editing continues to the chosen sidebar page',async({page})=>{
+ await open(page);await make(page,'deck','Leave to trash');await startEditor(page);await page.locator('#frontEditor').fill('Q');await page.locator('#backEditor').fill('A');await save(page);
+ await page.locator('[data-nav="trash"]').click();await expect(page.locator('#modalTitle')).toHaveText('변경사항을 저장할까요?');await page.locator('#modalOK').click();
+ await expect(page.locator('#main h1')).toHaveText('휴지통');await page.locator('[data-nav="home"]').click();await expect(page.locator('.decktile h3')).toHaveText('Leave to trash');
+});
+
+test('leaving deck editing from the sidebar saves and then goes where it was asked',async({page})=>{
+ await open(page);await make(page,'deck','Nav save');await startEditor(page);await page.locator('#frontEditor').fill('Q');await page.locator('#backEditor').fill('A');await save(page);
+ await page.locator('#sidebar [data-nav="trash"]').click();await expect(page.locator('#modalTitle')).toHaveText('변경사항을 저장할까요?');await page.locator('#modalOK').click();
+ await expect(page.locator('#main h1')).toHaveText('휴지통');await page.locator('#sidebar [data-nav="home"]').click();await expect(page.locator('.decktile').filter({hasText:'Nav save'})).toHaveCount(1);
 });

@@ -963,7 +963,7 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .active-study .photo-fold-body img{max-height:42dvh;max-width:100%;object-fit:contain}
 .active-study .photo-fold-body .imagewrap img{max-height:none}
 /* Per-choice copy button (copies the choice text only; never grades). */
-.active-study .study-type-mcq .choice>.choice-copy{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-4px -4px -4px 2px;border-radius:9px;color:var(--muted);opacity:.55;cursor:copy;transition:opacity .12s,background .12s,color .12s}
+.active-study .study-type-mcq .choice>.choice-copy{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-4px -4px -4px 2px;border-radius:9px;color:var(--muted);opacity:.55;cursor:pointer;transition:opacity .12s,background .12s,color .12s}
 .active-study .study-type-mcq .choice>.choice-copy svg{width:16px;height:16px}
 .active-study .study-type-mcq .choice:hover>.choice-copy{opacity:.85}
 .active-study .study-type-mcq .choice>.choice-copy:hover{opacity:1;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
@@ -1036,3 +1036,68 @@ dialog{padding:var(--dlg-pad)!important}
 @media(max-width:480px){.active-study .choice-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .shared-tile button.share-copy{min-height:32px;padding:4px 10px;border-radius:10px;font-size:12px;font-weight:800;background:var(--sky-soft);color:var(--sky-ink);border:1.5px solid color-mix(in srgb,var(--sky) 35%,var(--line));box-shadow:none;flex:none;gap:4px}
 .shared-tile button.share-copy svg{width:15px;height:15px}
+/* Deck title/description: looks editable at a glance (faint dotted underline, tint on hover), and edits in place
+   with the very same type — no white box, no size or position jump. */
+.deck-inline-edit{cursor:text;border-radius:6px;text-decoration:underline dotted color-mix(in srgb,var(--muted) 40%,transparent);text-decoration-thickness:1.5px;text-underline-offset:4px;transition:background-color .15s,box-shadow .15s,text-decoration-color .15s}
+@media(hover:hover){.deck-inline-edit:hover{background:color-mix(in srgb,var(--sky) 10%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 10%,transparent);text-decoration-color:color-mix(in srgb,var(--sky) 75%,transparent)}}
+.deck-inline-input,.deck-inline-input.description-input,textarea.deck-inline-input.description-input{box-sizing:content-box;min-height:0!important;height:auto;border:0!important;margin:0 -4px!important;padding:0 4px!important;background:color-mix(in srgb,var(--sky) 10%,transparent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--sky) 55%,transparent)!important;border-radius:6px!important;outline:none!important;resize:none!important;max-width:100%;flex:1 1 auto;min-width:0!important;-webkit-appearance:none;appearance:none}
+textarea.deck-inline-input.description-input{display:block;box-sizing:border-box;width:calc(100% + 8px);overflow-y:auto}
+@media(max-width:850px){.deck-inline-input,textarea.deck-inline-input.description-input{font-size:inherit!important}}
+/* Home root: 공유 드라이브 on top, 내 드라이브 below */
+.drive-section-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px}
+.drive-section-head h2{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:17px;letter-spacing:-.3px}
+.drive-section-head h2 svg{width:19px;height:19px;color:var(--sky-ink)}
+.drive-section-head .shared-status{margin-left:auto}
+.drive-section-head .drive-note{font-weight:600}
+.shared-section{margin:6px 0 18px;padding:14px;border:1.5px solid color-mix(in srgb,var(--sky) 30%,var(--line));border-radius:20px;background:color-mix(in srgb,var(--sky-soft) 55%,var(--bg))}
+.shared-section .foldergrid,.shared-section .deckgrid{margin:0}
+.shared-section .foldergrid+.deckgrid{margin-top:10px}
+.shared-empty{margin:2px 2px 0}
+.mine-head{margin-top:6px}
+.mine-head h2 svg{color:var(--brand)}
+@media(max-width:600px){.shared-section{padding:10px;border-radius:16px}.drive-section-head .shared-status{margin-left:0}.drive-section-head .drive-note{flex-basis:100%;order:3}}
+.library-toolbar:has(>.drive-title){justify-content:space-between;align-items:center}
+.drive-title{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:17px;letter-spacing:-.3px}
+.drive-title svg{width:19px;height:19px;color:var(--brand)}
+@media(max-width:600px){.library-toolbar:has(>.drive-title){flex-wrap:wrap;row-gap:8px}.library-toolbar>.drive-title{flex-basis:100%}}
+/* Deck editing: tools row (and the selection bar in select mode) stay pinned under the title bar while scrolling. */
+.workshop .unified-tools{position:sticky;z-index:3;top:var(--header-h,74px);background:var(--bg);padding:6px 0;margin-block:-6px;box-shadow:0 8px 10px -10px #2a3b5240}
+.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-tools-h,52px) - 6px)}
+@media(min-width:851px){.workshop .unified-tools{top:calc(var(--header-h,74px) + var(--ws-head-h,0px))}.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-head-h,0px) + var(--ws-tools-h,52px) - 6px)}}
+/* Phones: the selection bar is one swipeable line (the tools row keeps wrapping: its drop-down menus must not be clipped). */
+@media(max-width:600px){.workshop .work-target>.selectionbar{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.workshop .work-target>.selectionbar::-webkit-scrollbar{display:none}.workshop .work-target>.selectionbar>*{flex:none!important;white-space:nowrap}}
+/* Choice photo: magnifier button opens the full-screen viewer (the photo itself still picks the choice). */
+.choice-img{position:relative;display:inline-block;max-width:100%}
+.choice-img>.choice-zoom{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,#0b1424 62%,transparent);color:#fff;cursor:pointer;box-shadow:0 2px 6px #0004;transition:transform .12s,background .12s}
+.choice-img>.choice-zoom svg{width:17px;height:17px}
+.choice-img>.choice-zoom:hover{background:#0b1424;transform:scale(1.06)}
+.active-study .choice-photo-grid .choice-img{display:block}
+.image-viewer{position:fixed;inset:0;z-index:1000;background:#070c14eb;display:flex;flex-direction:column;animation:dc-backdrop-in .15s ease both}
+.image-viewer .iv-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px 16px 0;overflow:auto}
+.image-viewer .iv-stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#fff;cursor:zoom-in;box-shadow:0 10px 40px #0008}
+.image-viewer.zoomed .iv-stage{align-items:flex-start;justify-content:flex-start}
+.image-viewer.zoomed .iv-stage img{max-width:none;max-height:none;cursor:zoom-out}
+.image-viewer .iv-bar{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));color:#fff}
+.image-viewer .iv-caption{font-weight:700;font-size:15px;text-align:center;min-width:8em}
+.image-viewer .iv-bar button,.image-viewer .iv-close{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff26;color:#fff;font-size:28px;line-height:1;box-shadow:none;cursor:pointer}
+.image-viewer .iv-bar button:disabled{opacity:.25}
+.image-viewer .iv-close{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;font-size:30px}
+.image-viewer button:hover:not(:disabled){background:#ffffff40}
+.image-viewer .iv-stage img{width:100%;height:100%;max-width:none;max-height:none;background:transparent;box-shadow:none;border-radius:0}
+.image-viewer.zoomed .iv-stage img{width:200%;height:200%}
+/* Baseline hover/press feedback for every button that has none of its own (zero specificity: existing styles win). */
+@media(hover:hover){:where(button,[role="button"],summary,label.inline-switch,.grading-segment-option):where(:not(:disabled)){transition:transform .14s var(--ease,ease),filter .14s,background-color .15s,box-shadow .15s,border-color .15s}
+ :where(button,[role="button"],summary):where(:not(:disabled)):hover{filter:brightness(1.05) saturate(1.08)}}
+:where(button,[role="button"],summary):where(:not(:disabled)):active{transform:translateY(0) scale(.97);filter:brightness(.97)}
+@media(prefers-reduced-motion:reduce){:where(button,[role="button"],summary):hover,:where(button,[role="button"],summary):active{transform:none}}
+.study-feedback{position:relative}
+.study-feedback .study-retry-card{margin-left:10px;min-height:28px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--surface);color:var(--ink);border:1.5px solid var(--line);box-shadow:none;vertical-align:1px}
+.study-feedback-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.study-feedback-row .study-retry-card{margin-left:0}
+.active-study .choice-photo-grid .choice-img{flex:1 1 100%}
+.choice-img img{min-width:48px;min-height:48px;object-fit:contain}
+/* Multi-answer progress: a clear pill in the fixed top row (between 돌아가기 and the position), never over the choices. */
+.study-heading{position:relative}
+.study-heading .mcq-count{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;min-width:3.4em;padding:5px 14px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink);border:1.5px solid color-mix(in srgb,var(--sky) 45%,var(--line));font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin:0}
+.study-heading .mcq-count.full{background:color-mix(in srgb,var(--lime) 30%,var(--surface));color:var(--lime-ink);border-color:var(--lime-edge)}
+.study-heading .mcq-count small{font-size:11px;font-weight:800;opacity:.75;margin-right:5px;letter-spacing:0}
