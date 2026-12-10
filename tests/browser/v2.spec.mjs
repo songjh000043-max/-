@@ -707,3 +707,10 @@ test('drag from a checked card unchecks the cards passed over, also when startin
  await page.mouse.move(a.x+20,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+20,b.y+b.height/2,{steps:8});await page.mouse.up();
  await expect(page.locator('.work-target input[data-select]:checked')).toHaveCount(2);await expect(page.locator('.selectionbar strong')).toHaveText('2개 선택');
 });
+
+test('shortcuts keep working after clicking a study switch, and Space does not toggle it',async({page})=>{
+ await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Switch then keys');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Choose B');await page.locator('#choices').fill('A\nB\nC');await page.locator('#correctChoice').fill('2');await save(page);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const sw=page.locator('.study-options [data-pref="autoCorrectCard"]');const before=await sw.isChecked();
+ await page.locator('.study-options .inline-switch:has([data-pref="autoCorrectCard"])').click();await expect(sw).toBeChecked({checked:!before});
+ await page.keyboard.press('Space');await expect(page.locator('.choice.right')).toContainText('B');await expect(sw).toBeChecked({checked:!before});
+});

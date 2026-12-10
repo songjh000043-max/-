@@ -227,7 +227,9 @@ let handlingKey=false;
 export async function studyKey(ctx,e){
  if(ctx.route==='study'&&ctx.session?.jumpOpen&&e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();await studyAction(ctx,{action:'study-jump-close'});return}
  if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
- const target=e.target,typing=target?.closest?.('input,textarea,select,[contenteditable=true]');
+ const target=e.target,typing=target?.closest?.('input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]');
+ // A clicked switch keeps focus; give it back to the page so shortcuts keep working (Space must not toggle the switch).
+ if(target?.matches?.('.study-options input'))target.blur();
  const k=bindings(ctx.state.settings),c=current(ctx),s=ctx.session;
  if(typing&&!(target.id==='studyAnswer'&&e.key==='Enter'&&!s.submitted))return;
  let action=typing?'reveal':Object.keys(k).find(x=>k[x]===eventCode(e));
