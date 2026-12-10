@@ -122,7 +122,7 @@ export function validAnswers(c){const a=answerIndices(c);return a.length>0&&new 
 export function answerNumbers(c){return typeof c.correctNumbers==='string'?c.correctNumbers:answerIndices(c).map(i=>i+1).join(', ')}
 export function answerText(c){return answerIndices(c).map(i=>c.options?.[i]??'').join(' / ')}
 export function grade(c,answer){if(c.type==='mcq'){const expected=answerIndices(c),selected=Array.isArray(answer)?answer:[answer];return validAnswers(c)&&selected.length===expected.length&&new Set(selected).size===selected.length&&selected.every(i=>Number.isInteger(i)&&expected.includes(i))}if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>normalizeText(a)&&normalizeText(a)===normalizeText(answer));return null}
-export function choiceOrder(c,shuffle=true,random=Math.random){const a=arr(c.options).map((label,i)=>({label,index:i}));if(shuffle&&c.shuffleChoices!==false)for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+export function choiceOrder(c,shuffle=true,random=Math.random){const a=arr(c.options).map((label,i)=>({label,index:i}));if(shuffle)for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 export function signature(c){return JSON.stringify([c.type,normalizeText(c.front),normalizeText(c.back),c.type==='mcq'?arr(c.options).map(normalizeText).sort():[],c.type==='mcq'?answerIndices(c).map(i=>normalizeText(c.options?.[i])).sort():'',arr(c.frontMedia),arr(c.backMedia),c.masks||[],c.targetMask??null])}
 export function duplicateCandidates(s,c){const key=signature(c);return s.cards.filter(x=>x.id!==c.id&&signature(x)===key)}
 export function ratingStatus(value){return value==='known'||value==='missed'?value:'fresh'}
@@ -150,4 +150,50 @@ export async function duplicateMatches(s,c){
  const v=norm(n.front),m=bigrams(v),total=Math.max(0,Array.from(v).length-1);
  const similar=total<12?[]:s.cards.filter(x=>x.id!==c.id&&!exact.includes(x)&&x.type===c.type).filter(x=>{const w=norm(x.front),b=bigrams(w);let shared=0;for(const [k,count] of m)shared+=Math.min(count,b.get(k)||0);return 2*shared/(total+Math.max(0,Array.from(w).length-1))>=.90});
  return{exact,similar}
+}
+
+/* Imported cards have separate IDs/ratings but explicit copy ancestry. Never
+   infer a link from similar questions, names or matching answer text. */
+function ancestryCards(s){return [...s.cards,...s.trash.flatMap(e=>arr(e.cards).map(r=>r.item))]}
+export function copyRoot(s,c){
+ const byId=new Map(ancestryCards(s).map(x=>[x.id,x]));let x=c,seen=new Set();
+ while(x&&!seen.has(x.id)){seen.add(x.id);if(typeof x.linkedRoot==='string'&&x.linkedRoot)return x.linkedRoot;const parent=x.origin?.cardId;if(!parent||parent===x.id)return x.id;if(!byId.has(parent))return parent;x=byId.get(parent)}
+ return c.id
+}
+function linkedGraph(s,extra=[]){
+ const edges=new Map(),connect=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||!a||!b||a===b)return;if(!edges.has(a))edges.set(a,new Set());if(!edges.has(b))edges.set(b,new Set());edges.get(a).add(b);edges.get(b).add(a)};
+ for(const c of [...ancestryCards(s),...extra]){connect(c.id,c.origin?.cardId);connect(c.id,c.linkedRoot)}
+ return id=>{const seen=new Set([id]),queue=[id];for(let i=0;i<queue.length;i++)for(const n of edges.get(queue[i])||[])if(!seen.has(n)){seen.add(n);queue.push(n)}return seen}
+}
+const CONTENT_GROUPS=[
+ ['type'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers'],
+ ['frontMedia','backMedia','originalMedia','masks','annotations','maskImageIndex','targetMask'],['note'],['explanation'],['source']
+];
+const plainHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function groupValue(c,g){
+ if(g[0]==='options')return c.type==='mcq'?[arr(c.options),answerIndices(c).sort((a,b)=>a-b)]:[];
+ return g.map(k=>{const v=c[k];if(k==='frontHtml'||k==='backHtml'){const text=c[k.slice(0,-4)]||'';return !v||v===plainHTML(text)||v===plainHTML(text).replace(/\n/g,'<br>')?'':v}
+ if(['frontMedia','backMedia','originalMedia','masks','annotations','accepted'].includes(k))return arr(v);
+ if(k==='source'){const x=typeof v==='string'?{file:v}:v||{};return Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==''&&x[k]!=null).map(k=>[k,x[k]]))}
+ return v??(['maskImageIndex','targetMask'].includes(k)?0:'')})
+}
+export function cardContentPatch(before,after){
+ const patch={};for(const g of CONTENT_GROUPS)if(before.type!==after.type||JSON.stringify(groupValue(before,g))!==JSON.stringify(groupValue(after,g)))for(const k of g)patch[k]=after[k]===undefined?null:clone(after[k]);return patch
+}
+export function linkedEditPlan(s,changes,deckId){
+ const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[];
+ for(const {before,after} of changes){if(!before||!after)continue;const patch=cardContentPatch(before,after);if(!Object.keys(patch).length)continue;
+  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&linked.has(c.id)).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
+  if(targets.length)entries.push({sourceId:after.id,patch,targets})
+ }
+ return entries
+}
+export function applyLinkedEdits(s,plan,selected,verify=()=>{}){
+ const wanted=new Set(selected),updates=new Map();
+ for(const entry of plan)for(const target of entry.targets){if(!wanted.has(target.deckId))continue;const current=s.cards.find(c=>c.id===target.id);
+  if(!current||JSON.stringify(current)!==target.before)throw Error('연결된 카드가 변경되었습니다. 다시 저장해 주세요.');
+  const patch=updates.get(target.id)||{};for(const [k,v] of Object.entries(entry.patch)){if(Object.hasOwn(patch,k)&&JSON.stringify(patch[k])!==JSON.stringify(v))throw Error('같은 연결 카드에 서로 다른 수정사항이 있습니다. 나누어 저장해 주세요.');patch[k]=v}updates.set(target.id,patch)
+ }
+ for(const [id,patch] of updates){const i=s.cards.findIndex(c=>c.id===id),c=clone(s.cards[i]);for(const [k,v] of Object.entries(patch)){if(v===null)delete c[k];else c[k]=clone(v)}verify(c);s.cards[i]=c;const attempt=s.settings.sessions?.[c.deckId]?.attempts;if(attempt)delete attempt[id]}
+ return [...updates.keys()]
 }

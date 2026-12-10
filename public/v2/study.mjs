@@ -1,5 +1,6 @@
 
-import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers} from './model.mjs';
+import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits} from './model.mjs';
+import {validateCard} from './editor.mjs';
 import {$,esc,ib,star,mediaImg,mediaUrl,typeNames,progressBar,counts} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {prefs,autoAdvanceFor} from './workshop.mjs';
@@ -98,10 +99,10 @@ async function quickEdit(ctx,s,c){
   $('.quick-card-form').addEventListener('input',validate);validate();front.focus()
  },readValues:()=>quickCardUpdate(c,values())});
  if(!updated||ctx.session!==s||ctx.route!=='study'||JSON.stringify(updated)===JSON.stringify(c))return;
+ const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
  const changed=['front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
- const saved=copySession(s);
- await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0)throw Error('카드가 없습니다.');state.cards[i]={...updated,star:state.cards[i].star};if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=saved}},{render:false});
+ await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId))!==JSON.stringify(plan))throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
  ctx.toast('카드를 수정했습니다.')
 }
 export async function studyAction(ctx,d,b,e){

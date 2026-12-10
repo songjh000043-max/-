@@ -242,3 +242,17 @@ test('independent automatic advance by card type retains legacy setting until ex
  s.settings.autoCorrectQuiz=true;for(const t of quizzes)assert.equal(autoAdvanceFor(s,t),true);for(const t of cards)assert.equal(autoAdvanceFor(s,t),false);
  s.settings.autoCorrectQuiz=false;s.settings.autoCorrectCard=true;for(const t of quizzes)assert.equal(autoAdvanceFor(s,t),false);for(const t of cards)assert.equal(autoAdvanceFor(s,t),true);
 });
+
+test('choice shuffle is controlled exclusively by the deck',()=>{
+ const c={options:['A','B','C'],shuffleChoices:false};assert.deepEqual(M.choiceOrder(c,false).map(x=>x.index),[0,1,2]);assert.notDeepEqual(M.choiceOrder(c,true,()=>0).map(x=>x.index),[0,1,2])
+});
+test('old and new imported cards link by explicit ancestry, selective updates preserve independent metadata',async()=>{
+ const s=await M.migrateLegacy(old),source=s.cards[0],d=makeWorkshop(s,null);d.name='Copy';stageTransfer(d.workspace,s,[source.id],'copy');const copy=commitWorkshop(s,d,()=>{}),c=s.cards.find(x=>x.deckId===copy.id);assert.equal(c.linkedRoot,source.id);
+ const d2=makeWorkshop(s,null);d2.name='Copy of copy';stageTransfer(d2.workspace,s,[c.id],'copy');const deck2=commitWorkshop(s,d2,()=>{}),c2=s.cards.find(x=>x.deckId===deck2.id);delete c.linkedRoot;delete c2.linkedRoot; // old origin-only copies
+ const unrelated=M.duplicate(s,'card',source.id);unrelated.front=source.front;
+ c.star=true;s.ratings[c.id]='missed';s.ratings[c2.id]='known';c2.note='Independent note';
+ const edited={...source,front:'New question'},plan=M.linkedEditPlan(s,[{before:source,after:edited}],source.deckId);
+ assert.deepEqual(new Set(plan[0].targets.map(t=>t.id)),new Set([c.id,c2.id]));
+ M.applyLinkedEdits(s,plan,[c.deckId]);assert.equal(s.cards.find(x=>x.id===c.id).front,'New question');assert.equal(s.cards.find(x=>x.id===c.id).star,true);assert.equal(s.ratings[c.id],'missed');assert.equal(s.cards.find(x=>x.id===c2.id).front,source.front);assert.equal(s.cards.find(x=>x.id===c2.id).note,'Independent note');assert.equal(unrelated.front,source.front);
+ const revised=s.cards.find(x=>x.id===c.id),backPlan=M.linkedEditPlan(s,[{before:revised,after:{...revised,back:'New answer'}}],c.deckId);M.applyLinkedEdits(s,backPlan,[source.deckId,c2.deckId]);assert.equal(s.cards.find(x=>x.id===source.id).back,'New answer');assert.equal(s.cards.find(x=>x.id===c2.id).back,'New answer');assert.equal(s.cards.find(x=>x.id===c2.id).note,'Independent note');assert.equal(s.ratings[c2.id],'known');
+});

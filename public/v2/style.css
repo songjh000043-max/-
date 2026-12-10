@@ -712,3 +712,5 @@ textarea.deck-inline-input.description-input{display:block;width:100%;min-height
 
 /* Contain horizontal folder transitions without creating a vertical scroll container. */
 body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
+
+.linked-decks{display:grid;gap:6px;max-height:45dvh;overflow:auto;margin:12px 0}.linked-deck-option{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer}.linked-deck-option:has(input:checked){background:var(--sky-soft);border-color:var(--sky)}.linked-deck-option>span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.linked-deck-option input{flex:none}
