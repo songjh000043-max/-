@@ -971,3 +971,4 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .active-study .study-type-mcq .choice:hover>.choice-copy{opacity:.85}
 .active-study .study-type-mcq .choice>.choice-copy:hover{opacity:1;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .active-study .study-type-mcq .choice>.choice-copy.copied{opacity:1;color:#fff;background:var(--brand)}
+.quick-card-form select#quick-type{min-height:36px;border-radius:10px;padding:4px 10px;font-weight:700;max-width:220px}

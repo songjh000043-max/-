@@ -60,6 +60,7 @@ function cloze(ctx,c){let at=0,out='',i=0;const t=String(c.front||'');for(const 
 function answerDisplay(ctx,c){return '<div class="answer"><p class="small muted">정답'+(ctx.session.rating?' · '+(ctx.session.rating==='known'?'암기 완료':'오답'):'')+'</p><div>'+(c.type==='mcq'?esc(answerText(c))+(c.back?'<div class="explanation-text">'+(c.backHtml?rich(c.backHtml,c.back):explanationHtml(c.back))+'</div>':''):rich(c.backHtml,c.back))+'</div>'+media(ctx,c,'back')+(c.explanation?'<div class="explanation-text" style="margin-top:8px">'+explanationHtml(c.explanation)+'</div>':'')+'</div>'}
 // After grading, a photo MCQ shows choices beside the explanation; the picture folds above the choices (open state kept for the session).
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok}}
+const QUICK_TYPES=['basic','mcq','cloze','text','image'];
 const photoFoldHtml=(s,photo,n)=>'<details class="photo-fold"'+(s.photoOpen?' open':'')+'><summary data-action="study-photo-fold"><span class="photo-fold-label">사진'+(n>1?' '+n+'장':'')+'</span><span class="photo-fold-hint"></span></summary><div class="photo-fold-body">'+photo+'</div></details>';
 function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<div class="empty">학습 세션이 없습니다.</div>';if(!c){const r=s.ids.map(id=>s.results[id]).filter(Boolean),m=r.filter(v=>v==='missed').length,k=r.length-m,skipped=s.ids.length-r.length,pct=r.length?Math.round(k/r.length*100):0,deck=deckFor(ctx),after=deck?counts(ctx.state,deck.id).pct:null;return '<div class="panel study summary-view stack"><div class="summary-title"><span class="summary-check">✓</span><h1>학습 완료!</h1><p class="muted">'+esc(deck?.name||'즐겨찾기 학습')+'</p></div><div class="summary-ring" style="--correct:'+pct+'%"><div><strong>'+pct+'%</strong><small>이번 학습 정답률</small></div></div><div class="summary-stats"><div><span>전체</span><strong>'+s.ids.length+'장</strong></div><div><span>암기 완료</span><strong class="blue">'+k+'장</strong></div><div><span>오답</span><strong class="red">'+m+'장</strong></div><div><span>미평가</span><strong>'+skipped+'장</strong></div></div><div class="row between"><span class="muted">이번 학습 시간</span><strong>'+timeLabel(s.elapsedMs)+'</strong></div>'+(deck?'<div class="row between"><span class="muted">전체 덱 암기율</span><strong>'+s.before+'% → '+after+'%</strong></div>':'')+'<button class="review-red" data-action="study-retry" '+(!m?'disabled':'')+'>이번 오답 다시 학습 · '+m+'장</button><button class="primary" data-action="study-restart">처음부터 다시 보기</button><button data-action="study-exit">홈으로 돌아가기</button></div>'}
  const k=bindings(ctx.state.settings),key=action=>'<button type="button" class="study-key key-bind" data-action="bind-shortcut" data-key-action="'+action+'" aria-label="단축키 변경: '+esc(({previous:'이전 문제',next:'다음 문제',reveal:'정답 보기',missed:'다시 보기',known:'암기 완료',star:'즐겨찾기',edit:'카드 수정',remove:'카드 삭제'})[action])+'" title="클릭하여 단축키 변경"><kbd>'+esc(keyLabel(k[action]))+'</kbd></button>';
@@ -86,6 +87,7 @@ function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<di
 
 export function quickCardUpdate(card,values){
  const c=structuredClone(card);
+ if(values.type&&values.type!==card.type){if(card.type==='occlusion'||!QUICK_TYPES.includes(values.type))throw Error('이 카드는 유형을 바꿀 수 없습니다.');c.type=values.type} // options/answers stay stored when leaving MCQ, so switching back restores them
  for(const field of ['front','back','note','labs','explanation'])if(typeof values[field]==='string'&&values[field]!==String(card[field]||'')){c[field]=values[field];if(field==='front'||field==='back')c[field+'Html']=''}
  if(!String(c.labs||'').trim())delete c.labs;
  for(const side of ['front','back'])if(Array.isArray(values[side+'Media'])&&JSON.stringify(values[side+'Media'])!==JSON.stringify(card[side+'Media']||[]))c[side+'Media']=[...values[side+'Media']];
@@ -100,6 +102,7 @@ export function quickCardUpdate(card,values){
  const f=String(c.front||'').trim(),b=String(c.back||'').trim(),fm=c.frontMedia||[],bm=c.backMedia||[];
  if(c.type==='basic'&&(!f&&!fm.length||!b&&!bm.length))throw Error('앞면과 뒷면을 입력하세요.');
  if(['mcq','text'].includes(c.type)&&!f&&!fm.length)throw Error('문제를 입력하세요.');
+ if(c.type==='image'&&!fm.length)throw Error('사진 구조 맞히기는 문제 사진이 필요합니다.');
  if(['text','image'].includes(c.type)&&!b&&!c.accepted?.length)throw Error('정답을 입력하세요.');
  if(c.type==='cloze'&&!/\{\{[^{}]+\}\}/.test(f))throw Error('빈칸을 하나 이상 입력하세요.');
  return c
@@ -107,32 +110,43 @@ export function quickCardUpdate(card,values){
 // The light card form (study pencil and deck editing). Returns {updated, fresh} or null; fresh holds new photos by media key.
 export async function quickCardForm(ctx,c,mediaState){
  const field=(key,label,value,rows=2,extra='')=>'<label for="quick-'+key+'">'+label+extra+'</label><textarea id="quick-'+key+'" rows="'+rows+'">'+esc(value||'')+'</textarea>';
- const graded=c.type==='mcq',accepted=['text','image'].includes(c.type),labsOK=!['cloze','occlusion'].includes(c.type);
- const explanation=graded?[...new Set([c.back,c.explanation].map(v=>String(v||'').trim()).filter(Boolean))].join('\n\n'):c.explanation;
+ const wasMCQ=c.type==='mcq',typeLocked=!QUICK_TYPES.includes(c.type);let type=c.type;
+ const explanation=wasMCQ?[...new Set([c.back,c.explanation].map(v=>String(v||'').trim()).filter(Boolean))].join('\n\n'):c.explanation;
+ // Field values survive switching the card type inside the form.
+ const draft={note:c.note||'',front:c.front||'',labs:c.labs||'',options:(c.options||[]).join('\n'),numbers:answerNumbers(c),back:wasMCQ?answerText(c):c.back||'',accepted:(c.accepted||[]).join('\n'),explanation:explanation||''};
  // Photos with drawn marks or masks are positioned on that exact image: change those in the deck editor.
  const photoLocked=c.type==='occlusion'||!!(c.masks||[]).length||!!(c.annotations||[]).length;
  const media={front:[...(c.frontMedia||[])],back:[...(c.backMedia||[])]};let pasteSide='front';
- const sideLabel={front:graded?'문제 사진':'앞면 사진',back:graded?'해설 사진':'뒷면 사진'};
- const photos='<div class="quick-photos"><span class="quick-section-label">사진</span>'+(photoLocked?'<p class="small muted">사진 위 표시나 가림막이 있는 카드는 덱 편집에서 사진을 바꿔 주세요.</p>':['front','back'].map(side=>'<div class="quick-media-side" data-quick-side="'+side+'"><span class="small muted">'+sideLabel[side]+'</span><div class="quick-media" data-quick-media="'+side+'"></div></div>').join('')+'<p class="small muted quick-media-hint">사진을 붙여넣거나(Ctrl+V) 추가 버튼으로 넣을 수 있어요.</p>')+'</div>';
- const labs=labsOK?field('labs','랩수치 (선택)',c.labs,2,'<button type="button" class="quick-move-labs" data-quick-move-labs title="문제에서 드래그로 선택한 부분을 랩수치로 옮깁니다">선택한 부분 옮기기</button>'):'';
- const body='<div class="quick-card-form">'+field('note','메모 (선택)',c.note)+field('front',c.type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',c.front,3)+labs+(graded?field('options','선지 (한 줄에 하나)',(c.options||[]).join('\n'),Math.min(7,Math.max(3,c.options?.length||3)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(answerNumbers(c))+'" placeholder="예: 2, 4">':'')+(graded?'':field('back','정답 / 뒷면',c.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',(c.accepted||[]).join('\n')):'')+'<div class="table-field">'+tableFieldHead('해설','quick-explanation')+'<textarea id="quick-explanation" rows="3">'+esc(explanation||'')+'</textarea></div>'+photos+'<p class="small muted">가림막과 카드 유형은 기존대로 유지됩니다.</p></div>';
- const values=()=>{const v=Object.fromEntries([...document.querySelectorAll('#modalBody textarea[id^="quick-"],#modalBody input[id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));if(graded){if(v.explanation===explanation)delete v.explanation;else v.back=''}if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}return v};
+ const sideLabel=()=>type==='mcq'?{front:'문제 사진',back:'해설 사진'}:{front:'앞면 사진',back:'뒷면 사진'};
+ const typePicker='<label for="quick-type">카드 유형</label><select id="quick-type" data-quick-type '+(typeLocked?'disabled':'')+'>'+(typeLocked?[c.type]:QUICK_TYPES).map(t=>'<option value="'+t+'" '+(t===c.type?'selected':'')+'>'+esc(typeNames[t])+'</option>').join('')+'</select>';
+ const fields=()=>{const graded=type==='mcq',accepted=['text','image'].includes(type),labsOK=!['cloze','occlusion'].includes(type);
+  return field('note','메모 (선택)',draft.note)+field('front',type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',draft.front,3)+(labsOK?field('labs','랩수치 (선택)',draft.labs,2,'<button type="button" class="quick-move-labs" data-quick-move-labs title="문제에서 드래그로 선택한 부분을 랩수치로 옮깁니다">선택한 부분 옮기기</button>'):'')+(graded?field('options','선지 (한 줄에 하나)',draft.options,Math.min(7,Math.max(3,draft.options.split('\n').length)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(draft.numbers)+'" placeholder="예: 2, 4">':field('back',type==='cloze'?'뒷면 (선택)':'정답 / 뒷면',draft.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',draft.accepted):'')+'<div class="table-field">'+tableFieldHead('해설','quick-explanation')+'<textarea id="quick-explanation" rows="3">'+esc(draft.explanation)+'</textarea></div>'};
+ const photos=()=>'<div class="quick-photos"><span class="quick-section-label">사진</span>'+(photoLocked?'<p class="small muted">사진 위 표시나 가림막이 있는 카드는 덱 편집에서 사진을 바꿔 주세요.</p>':['front','back'].map(side=>'<div class="quick-media-side" data-quick-side="'+side+'"><span class="small muted">'+sideLabel()[side]+'</span><div class="quick-media" data-quick-media="'+side+'"></div></div>').join('')+'<p class="small muted quick-media-hint">사진을 붙여넣거나(Ctrl+V) 추가 버튼으로 넣을 수 있어요.</p>')+'</div>';
+ const body='<div class="quick-card-form">'+typePicker+'<div class="quick-fields">'+fields()+'</div><div class="quick-photo-slot">'+photos()+'</div>'+(c.type==='occlusion'?'<p class="small muted">가림막 카드는 유형과 가림막이 기존대로 유지됩니다.</p>':'')+'</div>';
+ const read=()=>{for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))draft[el.id.slice(6)]=el.value};
+ const values=()=>{read();const v={};for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))v[el.id.slice(6)]=el.value;v.type=type;
+  if(type==='mcq'){if(wasMCQ){if(v.explanation===explanation)delete v.explanation;else v.back=''}else v.back=''} // MCQ back = explanation slot; an old flashcard answer moves into the choices
+  if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}return v};
  const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
-  const form=$('.quick-card-form'),front=$('#quick-front'),validate=()=>{front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
+  const form=$('.quick-card-form'),q=id=>form.querySelector('#quick-'+id),validate=()=>{const front=q('front');front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
   const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(mediaState||ctx.state,ref);
-  const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=media[side].map((ref,i)=>'<span class="quick-thumb"><img src="'+esc(src(ref)||'')+'" alt="'+sideLabel[side]+' '+(i+1)+'"><button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+sideLabel[side]+' '+(i+1)+' 삭제">×</button></span>').join('')+'<label class="quick-thumb quick-thumb-add" title="사진 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+sideLabel[side]+' 추가</span></label>'};
+  const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=media[side].map((ref,i)=>'<span class="quick-thumb"><img src="'+esc(src(ref)||'')+'" alt="'+sideLabel()[side]+' '+(i+1)+'"><button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+sideLabel()[side]+' '+(i+1)+' 삭제">×</button></span>').join('')+'<label class="quick-thumb quick-thumb-add" title="사진 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+sideLabel()[side]+' 추가</span></label>'};
   const add=async(side,files)=>{for(const f of files){try{media[side].push(await readImage(f))}catch(e){ctx.toast(e.message)}}paint(side);validate()};
   if(!photoLocked){paint('front');paint('back')}
   form.addEventListener('click',e=>{
    const rm=e.target.closest('[data-quick-remove]');if(rm){e.preventDefault();const side=rm.dataset.quickRemove;media[side].splice(Number(rm.dataset.index),1);paint(side);validate();return}
-   if(e.target.closest('[data-quick-move-labs]')){e.preventDefault();const a=front.selectionStart,b=front.selectionEnd,picked=front.value.slice(a,b).trim(),labsBox=$('#quick-labs');if(!picked){ctx.toast('문제에서 랩수치 부분을 드래그로 선택하세요.');front.focus();return}
+   if(e.target.closest('[data-quick-move-labs]')){e.preventDefault();const front=q('front'),a=front.selectionStart,b=front.selectionEnd,picked=front.value.slice(a,b).trim(),labsBox=q('labs');if(!picked){ctx.toast('문제에서 랩수치 부분을 드래그로 선택하세요.');front.focus();return}
     {const before=front.value.slice(0,a),after=front.value.slice(b),lineCut=/(^|\n)[ \t]*$/.test(before)&&/^[ \t]*(\n|$)/.test(after),head=before.replace(/\s+$/,''),tail=after.replace(/^\s+/,'');front.value=head+(head&&tail?(lineCut?'\n':' '):'')+tail}
     labsBox.value=[labsBox.value.trim(),picked].filter(Boolean).join('\n');validate();labsBox.focus();return}
   });
   form.addEventListener('focusin',e=>{const side=e.target.closest?.('[data-quick-side]')?.dataset.quickSide;if(side)pasteSide=side;else if(['quick-back','quick-explanation'].includes(e.target.id))pasteSide='back';else if(e.target.id==='quick-front')pasteSide='front'});
-  form.addEventListener('change',e=>{const side=e.target.dataset?.quickFile;if(side){add(side,[...e.target.files])}});
+  form.addEventListener('change',e=>{const side=e.target.dataset?.quickFile;if(side){add(side,[...e.target.files]);return}
+   if(e.target.matches('[data-quick-type]')){read();const next=e.target.value,prev=type;type=next;
+    if(next==='mcq'&&!draft.options.trim()&&draft.back.trim()){draft.options=draft.back.trim();draft.numbers='1'} // the old answer becomes choice 1
+    if(prev==='mcq'&&next!=='mcq'&&!draft.back.trim()){try{draft.back=answerText({type:'mcq',options:draft.options.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),correctNumbers:draft.numbers})}catch{}}
+    form.querySelector('.quick-fields').innerHTML=fields();form.querySelector('.quick-photo-slot').innerHTML=photos();if(!photoLocked){paint('front');paint('back')}validate();q('front').focus({preventScroll:true})}});
   form.addEventListener('paste',e=>{if(photoLocked)return;const files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();add(pasteSide,files)}});
-  form.addEventListener('input',validate);validate();front.focus({preventScroll:true})
+  form.addEventListener('input',validate);validate();q('front').focus({preventScroll:true})
  },readValues:()=>quickCardUpdate(c,values())});
  if(!updated)return null;
  // New photos become media keys before comparing and planning linked edits.
@@ -143,7 +157,7 @@ async function quickEdit(ctx,s,c){
  const r=await quickCardForm(ctx,c,ctx.state);if(!r)return;const {updated,fresh}=r;
  if(ctx.session!==s||ctx.route!=='study')return;
  const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
- const changed=['front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
+ const changed=['type','front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
  await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId))!==JSON.stringify(plan))throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(fresh))state.media[k]??={data};state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
  ctx.toast('카드를 수정했습니다.')

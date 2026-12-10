@@ -725,3 +725,12 @@ test('each study choice has a copy button that copies its text without answering
  await choice.locator('.choice-copy').click();await expect(page.locator('#toast')).toContainText('복사');expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('Alpha text');
  await expect(choice).toHaveAttribute('aria-pressed','false');await expect(page.locator('.choice.right,.choice.wrong,.choice.chosen')).toHaveCount(0);await expect(page.locator('[data-action="study-rate"]')).toHaveCount(0);
 });
+
+test('quick edit switches a flashcard to MCQ and back without leaving study',async({page})=>{
+ await open(page);await make(page,'deck','Type switch');await startEditor(page);await page.locator('#frontEditor').fill('Capital of France?');await page.locator('#backEditor').fill('Paris');await save(page);await finishDeck(page);
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('.study-card-actions [data-action="study-edit"]').click();
+ await page.locator('#quick-type').selectOption('mcq');await expect(page.locator('#quick-back')).toHaveCount(0);await expect(page.locator('#quick-options')).toHaveValue('Paris');await expect(page.locator('#quick-numbers')).toHaveValue('1');await expect(page.locator('#quick-front')).toHaveValue('Capital of France?');
+ await page.locator('#quick-options').fill('Paris\nLyon\nNice');await page.locator('#modalOK').click();await expect(page.locator('.choice')).toHaveCount(3);await expect(page.locator('.study-question-body .tag')).toHaveText('객관식');
+ await page.locator('.study-card-actions [data-action="study-edit"]').click();await page.locator('#quick-type').selectOption('basic');await expect(page.locator('#quick-back')).toHaveValue('Paris');await page.locator('#modalOK').click();
+ await expect(page.locator('.choice')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Capital of France?');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('Paris');
+});

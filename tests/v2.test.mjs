@@ -324,3 +324,11 @@ test('JSON type aliases: multi with many options and several answers imports as 
  assert.equal(r.cards[0].type,'mcq');assert.deepEqual(r.cards[0].correctIndices,[0,5,6]);assert.equal(r.cards[1].type,'basic');assert.equal(r.cards[2].type,'mcq');assert.deepEqual(r.cards[2].correctIndices,[1]);assert.deepEqual(r.warnings,[]);
  assert.throws(()=>M.parseImportJSON('[{"type":"weird","front":"Q","back":"A"}]'),/알 수 없는 카드 유형/);
 });
+
+test('quick edit can change the card type and keeps MCQ answers stored when leaving MCQ',()=>{
+ const basic={id:'b',deckId:'d',type:'basic',front:'Q',back:'Ans',options:[],correctIndex:0,frontMedia:[],backMedia:[]};
+ const mcq=quickCardUpdate(basic,{type:'mcq',options:'Ans\nOther',numbers:'1',back:''});
+ assert.equal(mcq.type,'mcq');assert.deepEqual(mcq.options,['Ans','Other']);assert.equal(mcq.correctIndex,0);assert.equal(mcq.back,'');
+ const back=quickCardUpdate(mcq,{type:'basic',back:'Ans'});assert.equal(back.type,'basic');assert.equal(back.back,'Ans');assert.deepEqual(back.options,['Ans','Other']);
+ assert.throws(()=>quickCardUpdate(basic,{type:'image'}),/사진/);assert.throws(()=>quickCardUpdate({...basic,type:'occlusion'},{type:'basic'}),/유형/);assert.throws(()=>quickCardUpdate(basic,{type:'mcq',options:'Only',numbers:'1'}));
+});
