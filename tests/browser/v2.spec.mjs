@@ -608,12 +608,13 @@ test('JSON attachment keeps the stated MCQ answer, accepts code fences and expla
 });
 
 async function addBasic(page,front,back){await page.waitForTimeout(400);if(!await page.locator('#inlineComposer').count())await page.locator('[data-action="write-cards"]').click();await expect(page.locator('[data-action="bulk-detail"]').first()).toBeVisible();await page.locator('[data-action="bulk-detail"]').first().click();await expect(page.locator('#cardType')).toBeVisible();await page.locator('#frontEditor').fill(front);await page.locator('#backEditor').fill(back);await save(page)}
-test('current card can be deleted during study without a dialog and restored from the toast',async({page})=>{
+test('current card can be deleted during study after confirmation and restored from the toast',async({page})=>{
  await open(page);await make(page,'deck','Delete in study');for(const n of ['A','B','C'])await addBasic(page,'Q'+n,'Ans'+n);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="all"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
- await page.locator('[data-action="study-delete"]').click();await expect(page.locator('#modal[open],dialog[open]')).toHaveCount(0);await expect(page.locator('.study-position')).toHaveText('1 / 2');await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('#toast')).toContainText('휴지통');
+ await page.locator('[data-action="study-delete"]').click();await expect(page.locator('#modal')).toBeVisible();await expect(page.locator('#modalTitle')).toHaveText('카드를 삭제할까요?');await page.locator('#modalFooter button[value="cancel"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
+ await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();await expect(page.locator('.study-position')).toHaveText('1 / 2');await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('#toast')).toContainText('휴지통');
  await page.locator('#toast button').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
- await page.keyboard.press('Delete');await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
+ await page.keyboard.press('Delete');await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');await expect(page.getByText('QA')).toBeVisible();
 });
 test('memorized advances almost immediately',async({page})=>{

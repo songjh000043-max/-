@@ -149,7 +149,8 @@ export async function studyAction(ctx,d,b,e){
   switch(a){
   case'study-edit':await quickEdit(ctx,s,c);if(ctx.session===s&&ctx.route==='study')ctx.draw();return true;
   case'study-delete':{
-   // No confirm dialog: the card goes to the trash and the toast offers an immediate undo.
+   // Confirm first; the card goes to the trash and the toast still offers an immediate undo.
+   if(!await ctx.confirm('카드를 삭제할까요?','이 카드를 휴지통으로 옮깁니다. 휴지통에서 다시 복구할 수 있어요.','삭제')||ctx.session!==s||current(ctx)?.id!==c.id)return true;
    const pos=s.i,cid=c.id;let entry=null;
    await ctx.mutate(state=>{entry=trashItems(state,[{kind:'card',id:cid}])},{render:false});
    s.ids.splice(pos,1);delete s.results[cid];delete s.attempts[cid];s.visited.delete(cid);prepare(ctx);
