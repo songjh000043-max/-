@@ -53,7 +53,7 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
  let question='<div class="question panel"><div class="row between"><span class="tag">'+typeNames[t]+'</span>'+star('card',c)+'</div>'+(String(c.note||'').trim()?'<p class="card-note study-card-note">'+esc(c.note)+'</p>':'');
  if(t==='basic')question+=media(ctx,c,s.submitted?'back':'front')+'<div class="prompt">'+rich(s.submitted?c.backHtml:c.frontHtml,s.submitted?c.back:c.front)+'</div>';
  else{question+=media(ctx,c,'front',t==='occlusion')+'<div class="prompt">'+(t==='cloze'?cl.html:rich(c.frontHtml,c.front||(t==='occlusion'?'표시된 영역의 정답은?':'사진 속 구조물의 이름은?')))+'</div>';
- if(t==='mcq')question+=(answerIndices(c).length>1?'<p class="small muted mcq-count" aria-live="polite">정답 '+answerIndices(c).length+'개를 선택하세요 · '+selection(s).length+'/'+answerIndices(c).length+'개 선택</p>':'')+s.choices.map((o,i)=>'<button class="choice '+((s.submitted||individual&&selection(s).includes(o.index))&&answerIndices(c).includes(o.index)?'right':(s.submitted||individual)&&selection(s).includes(o.index)?'wrong':selection(s).includes(o.index)?'chosen':'')+'" data-action="study-choice" data-index="'+o.index+'" aria-pressed="'+selection(s).includes(o.index)+'" '+(s.submitted||individual&&selection(s).includes(o.index)?'disabled':'')+'><b>'+(i+1)+'.</b>'+esc(o.label)+'</button>').join('');
+ if(t==='mcq')question+=(answerIndices(c).length>1?'<p class="small muted mcq-count" aria-live="polite">정답 '+answerIndices(c).length+'개를 선택하세요 · '+selection(s).length+'/'+answerIndices(c).length+'개 선택</p>':'')+(s.submitted||s.results[c.id]&&!s.submitted?'<p class="small muted mcq-edit-hint">'+(s.submitted?'선지를 다시 선택하면 자동으로 재채점됩니다.':'답안 수정 중 · 필요한 개수를 선택하면 다시 채점합니다.')+'</p>':'')+s.choices.map((o,i)=>'<button class="choice '+((s.submitted||individual&&selection(s).includes(o.index))&&answerIndices(c).includes(o.index)?'right':(s.submitted||individual)&&selection(s).includes(o.index)?'wrong':selection(s).includes(o.index)?'chosen':'')+'" data-action="study-choice" data-index="'+o.index+'" aria-pressed="'+selection(s).includes(o.index)+'"><b>'+(i+1)+'.</b>'+esc(o.label)+'</button>').join('');
  if(t==='text'||t==='image')question+='<input id="studyAnswer" value="'+esc(s.answer)+'" placeholder="정답 입력" '+(s.submitted?'disabled':'')+'>';
  if(complete&&t!=='occlusion'&&t!=='cloze'||t==='cloze'&&complete&&(c.back||c.explanation)||t==='occlusion'&&s.submitted&&c.back)question+=answerDisplay(ctx,c)
  }
@@ -66,25 +66,23 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  if(s.busy)return true;
- if(a==='study-choice'){
-  if(!c||c.type!=='mcq'||s.submitted)return true;
-  const index=Number(d.index),needed=answerIndices(c).length;
-  if(!Number.isInteger(index)||index<0||index>=c.options.length)return true;
-  const before=selection(s),individual=effectivePrefs(ctx).gradingMode==='individual';if(individual&&before.includes(index))return true;const next=needed===1?[index]:before.includes(index)?before.filter(i=>i!==index):before.length<needed?[...before,index]:before;
-  s.selectedIndices=next;s.selected=next[0]??-1;
-  // Call the same submit handler synchronously; it locks the attempt before any await.
-  if(next.length===needed)return studyAction(ctx,{action:'study-submit'});
-  for(const button of document.querySelectorAll('[data-action="study-choice"]')){const chosen=next.includes(Number(button.dataset.index));const right=answerIndices(c).includes(Number(button.dataset.index));button.classList.toggle('chosen',chosen&&!individual);button.classList.toggle('right',individual&&chosen&&right);button.classList.toggle('wrong',individual&&chosen&&!right);if(individual&&chosen)button.disabled=true;button.setAttribute('aria-pressed',String(chosen))}
-  const submit=$('[data-action="study-submit"]');if(submit)submit.disabled=next.length!==needed;
-  const count=$('.mcq-count');if(count)count.textContent='정답 '+needed+'개를 선택하세요 · '+next.length+'/'+needed+'개 선택';
-  await persist(ctx,{draw:false});return true
- }
  cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true;
  try{
   if(a==='study-exit'){await persist(ctx,{draw:false});s.clock=0;ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
   if(a==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'missed',s.deckId);return true}
   if(!c)return true;
   switch(a){
+  case'study-choice':{
+   if(c.type!=='mcq')return true;
+   const index=Number(d.index),needed=answerIndices(c).length,before=selection(s);
+   if(!Number.isInteger(index)||index<0||index>=c.options.length)return true;
+   const next=needed===1?[index]:before.includes(index)?before.filter(i=>i!==index):before.length<needed?[...before,index]:before;
+   if(next.length===before.length&&next.every((v,i)=>v===before[i]))return true;
+   s.selectedIndices=next;s.selected=next[0]??-1;s.submitted=next.length===needed;
+   if(s.submitted)rated=grade(c,next)?'known':'missed';else s.rating='';
+   // Partial revisions retain the last completed result until the answer is complete again.
+   break
+  }
   case'study-submit':if(s.submitted||c.type==='mcq'&&selection(s).length!==answerIndices(c).length)return true;s.answer=$('#studyAnswer')?.value??s.answer;s.submitted=true;if(['mcq','text','image'].includes(c.type))rated=grade(c,c.type==='mcq'?selection(s):s.answer)?'known':'missed';break;
   case'cloze-one':{const i=Number(d.index);s.opened=s.opened.includes(i)?s.opened.filter(x=>x!==i):[...s.opened,i];break}
   case'cloze-all':{const n=cloze(ctx,c).count;s.opened=s.opened.length===n?[]:Array.from({length:n},(_,i)=>i);break}

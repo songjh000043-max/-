@@ -19,13 +19,13 @@ export function syncDirectionPlan(record,head){
 export async function initAccount(ctx,hooks){
  const label=$('#syncStatus'),login=$('#login'),button=$('#sync');
  const status=t=>label.textContent=t;
- if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;return}
+ if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
  hooks.lock(true);let auth,authAPI,api,fs;
  try{
   const config=await fetch('/__/firebase/init.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Firebase 설정 오류');return r.json()});
   config.authDomain=location.hostname;const b='https://www.gstatic.com/firebasejs/11.10.0/';
   const [app,a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);authAPI=a;api=f;const firebase=app.initializeApp(config);auth=a.getAuth(firebase);fs=f.getFirestore(firebase);await a.setPersistence(auth,a.browserLocalPersistence)
- }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;hooks.lock(false);console.warn(e);return}
+ }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;hooks.bootError('계정 연결을 확인할 수 없습니다. 네트워크를 확인한 뒤 다시 연결하세요.');console.warn(e);return}
  let generation=0,active=null,timer=0,focusTimer=0;
  const enqueue=(a,fn)=>{const p=a.queue.catch(()=>{}).then(fn);a.queue=p;return p};
  const isActive=a=>active===a&&generation===a.generation;
@@ -98,7 +98,7 @@ export async function initAccount(ctx,hooks){
    a.record=record;active=a;ctx.sync=controller(a);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';button.textContent='동기화 메뉴';button.disabled=false;status(record.dirty?'기기에 저장됨 · 동기화 대기':'계정 연결 완료');
    hooks.lock(false);await run(a)
-  }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.lock(!!user);return}
+  }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}
   finally{if(g===generation){login.disabled=false;if(!user)hooks.lock(false);else if(active)hooks.lock(false)}}
  }
  login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a);if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider());else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider())}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
@@ -172,7 +172,7 @@ export async function initAccount(ctx,hooks){
   }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.conflict=true;status('서버 자료가 다시 변경됨 · 방향을 다시 선택하세요')}else status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}
   finally{a.manual=false;if(isActive(a)){if(locked){hooks.lock(false);login.disabled=false}button.textContent='동기화 메뉴';button.disabled=false;if(a.record.dirty&&!a.conflict)schedule(a)}}
  };
- authAPI.onAuthStateChanged(auth,switchUser,e=>status('계정 연결 실패 · '+e.message));authAPI.getRedirectResult(auth).catch(e=>status('로그인 오류 · '+e.message));window.addEventListener('online',()=>run(active));
+ authAPI.onAuthStateChanged(auth,switchUser,e=>{status('계정 연결 실패 · '+e.message);hooks.bootError('로그인 상태를 확인할 수 없습니다. 다시 연결하세요.')});authAPI.getRedirectResult(auth).catch(e=>status('로그인 오류 · '+e.message));window.addEventListener('online',()=>run(active));
  const resumeSync=()=>{clearTimeout(focusTimer);if(!document.hidden)focusTimer=setTimeout(()=>run(active),1800)};
  window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',resumeSync);window.addEventListener('pageshow',resumeSync);setInterval(()=>run(active),120000)
 }
