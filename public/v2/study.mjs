@@ -92,11 +92,12 @@ export function quickCardUpdate(card,values){
 async function quickEdit(ctx,s,c){
  const field=(key,label,value,rows=2)=>'<label for="quick-'+key+'">'+label+'</label><textarea id="quick-'+key+'" rows="'+rows+'">'+esc(value||'')+'</textarea>';
  const graded=c.type==='mcq',accepted=['text','image'].includes(c.type);
- const body='<div class="quick-card-form">'+field('front',c.type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',c.front,3)+(graded?field('options','선지 (한 줄에 하나)',(c.options||[]).join('\n'),Math.min(7,Math.max(3,c.options?.length||3)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(answerNumbers(c))+'" placeholder="예: 2, 4">':'')+field('back',graded?'정답 설명':'정답 / 뒷면',c.back,3)+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',(c.accepted||[]).join('\n')):'')+field('note','메모',c.note)+field('explanation','해설',c.explanation)+'<p class="small muted">사진, 가림막, 카드 유형은 기존대로 유지됩니다.</p></div>';
- const values=()=>Object.fromEntries([...document.querySelectorAll('#modalBody [id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));
+ const explanation=graded?[...new Set([c.back,c.explanation].map(v=>String(v||'').trim()).filter(Boolean))].join('\n\n'):c.explanation;
+ const body='<div class="quick-card-form">'+field('note','메모 (선택)',c.note)+field('front',c.type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',c.front,3)+(graded?field('options','선지 (한 줄에 하나)',(c.options||[]).join('\n'),Math.min(7,Math.max(3,c.options?.length||3)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(answerNumbers(c))+'" placeholder="예: 2, 4">':'')+(graded?'':field('back','정답 / 뒷면',c.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',(c.accepted||[]).join('\n')):'')+field('explanation','해설',explanation)+'<p class="small muted">사진, 가림막, 카드 유형은 기존대로 유지됩니다.</p></div>';
+ const values=()=>{const v=Object.fromEntries([...document.querySelectorAll('#modalBody [id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));if(graded){if(v.explanation===explanation)delete v.explanation;else v.back=''}return v};
  const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
   const front=$('#quick-front'),validate=()=>{front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
-  $('.quick-card-form').addEventListener('input',validate);validate();front.focus()
+  $('.quick-card-form').addEventListener('input',validate);validate();front.focus({preventScroll:true})
  },readValues:()=>quickCardUpdate(c,values())});
  if(!updated||ctx.session!==s||ctx.route!=='study'||JSON.stringify(updated)===JSON.stringify(c))return;
  const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
