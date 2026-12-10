@@ -1368,3 +1368,9 @@ body[data-route=study] main{overflow-x:clip}
 .batch-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .summary-view .summary-copy{justify-content:center}
 @media(max-width:600px){.batch-head{flex-direction:column;align-items:stretch;gap:10px}.batch-actions{justify-content:stretch}.batch-actions>button{flex:1}}
+
+/* 주관식 / 사진 주관식: same readable, fitted question size as multiple choice; a roomy answer box */
+.active-study :is(.study-type-text,.study-type-image) .prompt{font-size:var(--study-fit-font,clamp(19px,2vw,28px));line-height:1.45;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;text-wrap:pretty}
+.active-study :is(.study-type-text,.study-type-image) #studyAnswer{font-size:max(16px,calc(var(--study-fit-font,22px)*.72));padding:.6em .8em;border-radius:14px;min-height:2.6em}
+.active-study :is(.study-type-text,.study-type-image).study-fit .study-question-body img{max-height:var(--fit-img-h,32vh);width:auto;max-width:100%;object-fit:contain}
+.active-study :is(.study-type-text,.study-type-image) .study-question-body{grid-auto-rows:max-content;align-content:start}
