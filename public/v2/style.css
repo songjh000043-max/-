@@ -24,7 +24,7 @@ dialog{width:min(94vw,540px);padding:24px;border-radius:20px;box-shadow:0 24px 8
 dialog[open]{animation:dc-dialog-in 180ms var(--ease) both}dialog::backdrop{background:#14271f66;backdrop-filter:blur(4px);animation:dc-backdrop-in 160ms ease both}
 @keyframes dc-dialog-in{from{opacity:0;transform:translateY(9px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes dc-backdrop-in{from{opacity:0}to{opacity:1}}
 @supports (transition-behavior:allow-discrete){dialog{animation:none;opacity:0;transform:translateY(7px) scale(.985);transition:opacity 130ms var(--ease),transform 160ms var(--ease),display 160ms allow-discrete,overlay 160ms allow-discrete}dialog[open]{animation:none;opacity:1;transform:none}dialog::backdrop{animation:none;opacity:0;transition:opacity 160ms,display 160ms allow-discrete,overlay 160ms allow-discrete}dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]{opacity:0;transform:translateY(9px) scale(.98)}dialog[open]::backdrop{opacity:0}}}
-.modal-heading h2{font-size:21px;letter-spacing:-.6px}.modal-heading>.icon{border-radius:50%;background:var(--sub);height:30px;width:30px}.modal-heading>.icon:hover{background:var(--line)}#modalBody{margin:16px 0 20px}#modalFooter{gap:9px;padding-top:10px;border-top:1px solid var(--line)}#modalFooter button{min-width:78px}
+.modal-heading h2{font-size:21px;letter-spacing:-.6px}.modal-heading .icon{border-radius:50%;background:var(--sub);height:30px;width:30px}.modal-heading .icon:hover{background:var(--line)}#modalBody{margin:16px 0 20px}#modalFooter{gap:9px;padding-top:10px;border-top:1px solid var(--line)}#modalFooter button{min-width:78px}
 dialog.chooser{width:min(94vw,610px)}dialog.chooser #modalBody{margin-bottom:0}.chooser-intro{font-size:13px;color:var(--muted);margin:0 0 17px}.method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.method-tile{position:relative;display:grid;align-content:start;justify-items:start;gap:7px;text-align:left;min-height:146px;padding:16px 15px 29px;border-radius:15px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--soft-shadow);transition:transform 180ms var(--ease),border-color 180ms,box-shadow 180ms,background-color 180ms}.method-tile:hover{transform:translateY(-3px);border-color:var(--brand);box-shadow:var(--float-shadow);background:var(--surface)}.method-tile strong{font-size:15px;letter-spacing:-.25px}.method-description{font-size:12px;color:var(--muted);font-weight:400;line-height:1.5;word-break:keep-all}.method-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;margin-bottom:3px}.method-icon svg{width:22px;height:22px}.method-icon.mint{background:#e3f1e8;color:#287654}.method-icon.blue{background:#e7effe;color:#426fbc}.method-icon.rose{background:#fce9e6;color:#b8544b}.method-icon.violet{background:#f0e8fa;color:#8258af}.method-arrow{position:absolute;bottom:11px;right:12px;color:var(--muted);transition:transform 180ms var(--ease),color 180ms}.method-arrow svg{width:16px;height:16px}.method-tile:hover .method-arrow{transform:translateX(3px);color:var(--brand)}html[data-theme=dark] .method-icon.mint{background:#30483c;color:#a1d5b4}html[data-theme=dark] .method-icon.blue{background:#303f58;color:#acc9fc}html[data-theme=dark] .method-icon.rose{background:#523a39;color:#f1b0a8}html[data-theme=dark] .method-icon.violet{background:#463957;color:#d9bdf7}
 #toast:not([hidden]){animation:dc-toast-in 180ms var(--ease) both}@keyframes dc-toast-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-width:850px){aside{display:flex;visibility:hidden;opacity:0;transform:translateX(-105%);pointer-events:none;transition:transform 220ms var(--ease),opacity 180ms,visibility 220ms}aside.open{visibility:visible;opacity:1;transform:translateX(0);pointer-events:auto}.mobile-create{display:inline-flex}.deck-toolbar{align-items:flex-start}.cardrow{grid-template-columns:auto minmax(0,1fr) auto}.cardrow:has(input[data-select]){grid-template-columns:auto auto minmax(0,1fr) auto}}
@@ -44,7 +44,7 @@ main{margin:0 auto;align-self:start}
 .new{justify-content:center;gap:10px}
 #modalOK.danger{background:#c63e47;border-color:#c63e47;color:#fff;box-shadow:0 2px 5px #a02f3220}
 #modalOK.danger:hover{background:#b9343c;border-color:#b9343c;filter:none}
-#modalFooter button[value=cancel]{background:var(--surface);color:var(--ink)}
+.modal-cancel{background:var(--surface);color:var(--ink)}
 /* Do not retain a closing modal in the top layer: it can swallow the next tap. */
 dialog{transition:none!important;opacity:1;transform:none}
 dialog[open]{animation:dc-dialog-in 150ms var(--ease) both}
@@ -111,7 +111,7 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
  .wide-table{max-width:100%;overscroll-behavior-x:contain}.wide-table td,.wide-table th{min-width:0}
  .resultrow{gap:5px}.resultrow button.link{padding:7px;min-width:0}.resultrow .tag{white-space:nowrap}.resultrow .grow{min-width:0;overflow-wrap:anywhere}
  dialog{width:min(calc(100vw - 20px),540px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);padding:16px;overscroll-behavior:contain}
- .modal-heading>.icon{width:44px;height:44px}.method-tile{min-height:120px}.method-tile:hover{transform:none}.copy-list{max-height:45dvh}
+ .modal-heading .icon{width:44px;height:44px}.method-tile{min-height:120px}.method-tile:hover{transform:none}.copy-list{max-height:45dvh}
  #toast{bottom:calc(12px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100vw - 24px);z-index:50;font-size:13px}
  body[data-route=study] main{padding-top:10px;padding-bottom:0}
  .active-study{display:flex;flex-direction:column;gap:8px;min-height:calc(100dvh - var(--header-h) - 10px)}
@@ -149,12 +149,12 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
 
 /* Finishing pass: shared modal controls, compact unified toolbar, stable switches. */
 .modal-heading{flex-wrap:nowrap;gap:12px}.modal-heading h2{min-width:0;overflow-wrap:anywhere;outline:none}
-.modal-heading>.modal-close{width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--muted);flex:0 0 36px;padding:8px;box-shadow:none}
-.modal-heading>.modal-close svg{width:20px;height:20px;display:block}
-.modal-heading>.modal-close:hover{background:var(--sub);color:var(--ink)}
-.modal-heading>.modal-close:active{transform:scale(.95)}
-.modal-heading>.modal-close:focus:not(:focus-visible){outline:none}
-.modal-heading>.modal-close:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.modal-heading .modal-close{width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--muted);flex:0 0 36px;padding:8px;box-shadow:none}
+.modal-heading .modal-close svg{width:20px;height:20px;display:block}
+.modal-heading .modal-close:hover{background:var(--sub);color:var(--ink)}
+.modal-heading .modal-close:active{transform:scale(.95)}
+.modal-heading .modal-close:focus:not(:focus-visible){outline:none}
+.modal-heading .modal-close:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .unified-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .unified-tools button{font-size:12px;padding:8px 10px;min-height:38px;border-radius:8px;box-shadow:none;white-space:nowrap;gap:5px}
 .unified-tools button svg{width:16px;height:16px;color:var(--muted)}
@@ -181,7 +181,7 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
 .switch-label{font-size:0!important;width:28px;min-width:28px;text-align:left}
 .switch-label:after{content:'OFF';font-size:10px;color:var(--muted);transition:color .2s}
 .switch-ui input:checked~.switch-label:after{content:'ON';color:var(--brand);font-weight:700}
-@media(max-width:850px){.modal-heading>.modal-close{width:44px;height:44px;flex-basis:44px;padding:12px}.unified-tools{gap:6px}.unified-tools button{min-height:44px;max-width:100%;font-size:12px;padding:9px 10px}.unified-tools .tool-separator{display:none}.palette .custom-swatch{width:35px;height:35px}.attach-caption .guide-link{min-height:44px}.file-guide{font-size:13px}.shelf-panel{animation:none!important}}
+@media(max-width:850px){.modal-heading .modal-close{width:44px;height:44px;flex-basis:44px;padding:12px}.unified-tools{gap:6px}.unified-tools button{min-height:44px;max-width:100%;font-size:12px;padding:9px 10px}.unified-tools .tool-separator{display:none}.palette .custom-swatch{width:35px;height:35px}.attach-caption .guide-link{min-height:44px}.file-guide{font-size:13px}.shelf-panel{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.switch-track,.switch-track:after,.tool-chevron,.palette .swatch{transition:none!important}}
 
 .draft-row.picked{background:var(--accent);border-radius:8px}.draft-row input[data-draft-check]{flex:none}.attachment-queue{display:grid;gap:7px}.attachment-queue .resultrow{min-width:0}.attachment-queue h3{font-size:14px}
@@ -209,8 +209,8 @@ nav button small{font-variant-numeric:tabular-nums;min-width:22px;text-align:cen
 @media(prefers-reduced-motion:reduce){.study-feedback{animation:none!important}}
 
 #modalFooter #modalDiscard[hidden]{display:none!important}
-#modalFooter .discard-option{color:var(--bad);background:var(--surface);border-color:var(--line);font-weight:600}
-#modalFooter .discard-option:hover{background:color-mix(in srgb,var(--bad) 8%,var(--surface));border-color:var(--bad)}
+.modal-heading .discard-option{color:var(--bad);background:var(--surface);border-color:var(--line);font-weight:600}
+.modal-heading .discard-option:hover{background:color-mix(in srgb,var(--bad) 8%,var(--surface));border-color:var(--bad)}
 #modalFooter:has(#modalDiscard:not([hidden])){flex-wrap:wrap}
 @media(max-width:480px){#modalFooter:has(#modalDiscard:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}#modalFooter:has(#modalDiscard:not([hidden])) #modalOK{grid-column:1/-1;grid-row:1}#modalFooter:has(#modalDiscard:not([hidden])) button{min-width:0;min-height:44px;white-space:normal;font-size:13px}}
 
@@ -359,8 +359,8 @@ button.primary,.primary{background:var(--lime);border-color:var(--lime-edge);col
 button.primary:not(:disabled):hover{background:var(--lime);filter:brightness(1.04)}
 button.primary:not(:disabled):active{box-shadow:inset 0 -1px 0 var(--lime-edge)}
 button:disabled{opacity:.48;filter:none}
-button.icon,.grip,.folder-open,.crumb button,.resultrow button.link,.create-options button,.modal-heading>.modal-close,.formatbar button,.swatch,button.blank,.branch-toggle{box-shadow:none;border-radius:12px}
-button.icon:not(:disabled):active,.grip:active,.folder-open:active,.crumb button:active,.resultrow button.link:active,.create-options button:active,.modal-heading>.modal-close:active,.swatch:active{box-shadow:none}
+button.icon,.grip,.folder-open,.crumb button,.resultrow button.link,.create-options button,.modal-heading .modal-close,.formatbar button,.swatch,button.blank,.branch-toggle{box-shadow:none;border-radius:12px}
+button.icon:not(:disabled):active,.grip:active,.folder-open:active,.crumb button:active,.resultrow button.link:active,.create-options button:active,.modal-heading .modal-close:active,.swatch:active{box-shadow:none}
 button.icon{color:var(--muted);border:0;background:transparent}
 button.icon:hover{color:var(--ink);background:var(--sub)}
 button.icon.star-on{color:#e6a40a}button.icon.danger{color:var(--bad)}
@@ -950,8 +950,6 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .deckgrid:not(.library-list) .decktile .studybuttons button{min-height:34px}
 @media(min-width:851px){.library-list .decktile{grid-template-columns:minmax(160px,1fr) minmax(180px,1.4fr) minmax(150px,.5fr)}}
 @media(max-width:850px){.active-study>.study-options.has-multi .inline-switch:first-child{grid-column:1/-1}.study-options .inline-switch span:first-child{white-space:normal;line-height:1.2}}
-/* Multi-answer count stays in view while the choices scroll. */
-.active-study .study-type-mcq .mcq-count{position:sticky;top:-2px;z-index:3;justify-self:start;align-self:flex-start;width:fit-content;margin:0;padding:4px 12px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink);border:1.5px solid color-mix(in srgb,var(--sky) 40%,var(--line));font-weight:800;font-size:13px;box-shadow:0 4px 10px -6px #22406040;flex-shrink:0}
 /* Graded photo MCQ: picture folds above the choices so choices and explanation sit side by side. */
 .photo-fold{flex:none;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
 .photo-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;font-weight:800;font-size:13px;color:var(--sky-ink);background:var(--sky-soft);user-select:none}
@@ -964,7 +962,6 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .photo-fold-body{padding:10px;display:grid;justify-items:center}
 .active-study .photo-fold-body img{max-height:42dvh;max-width:100%;object-fit:contain}
 .active-study .photo-fold-body .imagewrap img{max-height:none}
-.active-study .study-type-mcq .mcq-count{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.02em;min-width:3.2em;text-align:center}
 /* Per-choice copy button (copies the choice text only; never grades). */
 .active-study .study-type-mcq .choice>.choice-copy{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-4px -4px -4px 2px;border-radius:9px;color:var(--muted);opacity:.55;cursor:copy;transition:opacity .12s,background .12s,color .12s}
 .active-study .study-type-mcq .choice>.choice-copy svg{width:16px;height:16px}
@@ -972,3 +969,14 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .active-study .study-type-mcq .choice>.choice-copy:hover{opacity:1;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .active-study .study-type-mcq .choice>.choice-copy.copied{opacity:1;color:#fff;background:var(--brand)}
 .quick-card-form select#quick-type{min-height:36px;border-radius:10px;padding:4px 10px;font-weight:700;max-width:220px}
+/* Dialog actions live in the title row: [Save/OK] [X]. The row stays visible while a long form scrolls. */
+.modal-heading{position:sticky;top:calc(-1 * var(--dlg-pad,24px));z-index:6;margin:calc(-1 * var(--dlg-pad,24px)) calc(-1 * var(--dlg-pad,24px)) 0;padding:var(--dlg-pad,24px) var(--dlg-pad,24px) 10px;background:var(--surface);align-items:center}
+.modal-actions{display:flex;align-items:center;gap:6px;flex:none}
+.modal-actions #modalOK,.modal-actions .discard-option,.modal-actions .modal-cancel{min-height:36px;padding:6px 14px;border-radius:11px;font-size:14px;white-space:nowrap}
+.modal-actions [hidden]{display:none!important}
+dialog{--dlg-pad:24px}
+@media(max-width:850px){dialog{--dlg-pad:16px}.modal-actions #modalOK,.modal-actions .discard-option,.modal-actions .modal-cancel{min-height:40px;padding:6px 12px}}
+@media(max-width:400px){.modal-heading h2{font-size:18px}.modal-actions{gap:4px}.modal-actions .discard-option,.modal-actions .modal-cancel{padding:6px 9px}}
+dialog{padding:var(--dlg-pad)!important}
+/* Multi-answer count lives in the fixed bottom dock, inside 정답 보기: always visible, never over the choices. */
+.study-dock .mcq-count{display:inline-block;margin:0 0 0 6px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--sky) 22%,var(--surface));color:var(--sky-ink);font-size:.86em;font-weight:800;font-variant-numeric:tabular-nums;vertical-align:1px;min-width:2.6em;text-align:center}
