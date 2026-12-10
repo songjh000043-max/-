@@ -34,6 +34,18 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addE
 for(const type of ['keydown','input','click','focus'])window.addEventListener(type,touchUI,true);
 const sortAnimations=new Set();
 function cancelSortAnimation(){for(const animation of sortAnimations)animation.cancel();sortAnimations.clear()}
+// 박스형 ↔ 목록형: every tile glides from its old box to its new one (position and size), quick but continuous.
+function animateLibraryLayout(previous){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ for(const el of main.querySelectorAll('.foldertile,.decktile')){
+  const now=el.getBoundingClientRect(),prior=previous.get(el.dataset.itemKind+':'+el.dataset.itemId);
+  if(!prior||!now.width||!now.height||Math.max(now.bottom,prior.bottom)<-40||Math.min(now.top,prior.top)>innerHeight+80)continue;
+  const dx=prior.left-now.left,dy=prior.top-now.top,sx=prior.width/now.width,sy=prior.height/now.height;
+  el.animate?.([{transformOrigin:'0 0',transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transformOrigin:'0 0',transform:'none'}],{id:'library-sort',duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
+  for(const child of el.children)child.animate?.([{opacity:.35},{opacity:1}],{duration:260,easing:'ease-out'});
+ }
+ const sw=main.querySelector('.layout-switch');if(sw){const to=sw.classList.contains('is-list')?'translateX(calc(100% + 2px))':'translateX(0)',from=to==='translateX(0)'?'translateX(calc(100% + 2px))':'translateX(0)';sw.animate?.([{transform:from},{transform:to}],{duration:260,easing:'cubic-bezier(.3,1.3,.5,1)',pseudoElement:'::before'})}
+}
 function animateLibrarySort(previous){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  let index=0;
@@ -262,7 +274,7 @@ async function onAction(d,b,e){
  case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','삭제'))await mutate(s=>M.purge(s,[id]));break;
  case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','삭제'))await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));break;
  case'sort-library':{cancelSortAnimation();const parent=ctx.folderId,old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemKind+':'+el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>M.sortLibrary(s,parent,d.value));if(ctx.route==='home'&&ctx.folderId===parent)animateLibrarySort(old);break}
- case'layout':await mutate(s=>s.settings.layout=d.value);break;
+ case'layout':{if(ctx.state.settings.layout===d.value)break;cancelSortAnimation();const old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemKind+':'+el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>s.settings.layout=d.value);if(ctx.route==='home')animateLibraryLayout(old);break}
  case'select-mode':ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break;
  case'select-all':if(ctx.selected.size===ctx.visible.length)ctx.selected.clear();else ctx.selected=new Set(ctx.visible.map(x=>x.kind+':'+x.id));draw();break;
  case'bulk-delete':await removeSelection(selected());break;case'bulk-move':await bulkMove(selected());break;case'bulk-color':await bulkColor(selected());break;
@@ -318,22 +330,30 @@ case'draft-delete-selected':{const ids=new Set(ctx.draftSelected),count=ctx.draf
 function editDeckInline(el){
  if(ctx.route!=='home'||ctx.locked||ctx.selectMode||!el?.isConnected||main.querySelector('.deck-inline-input'))return;
  const id=el.closest('.decktile')?.dataset.itemId,field=el.dataset.deckField,deck=item(ctx.state,'deck',id);
- if(!deck||!['name','description'].includes(field))return;
- const multiline=field==='description',before=String(deck[field]||''),key=accountKey,input=document.createElement(multiline?'textarea':'input');if(multiline){input.rows=Math.min(8,Math.max(2,before.split('\n').length));input.title='Enter: 줄바꿈 · Ctrl/⌘+Enter: 저장 · Esc: 취소'}else input.type='text';input.className='deck-inline-input '+(field==='description'?'description-input':'title-input');input.value=before;input.maxLength=field==='name'?120:2000;input.setAttribute('aria-label',field==='name'?'덱 제목 수정':'덱 설명 수정');
- // Same font, size, colour and box as the text it replaces, so editing starts in place without a jump.
- const cs=getComputedStyle(el),box=el.getBoundingClientRect();for(const p of ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','color','textAlign'])input.style[p]=cs[p];if(multiline)input.style.minHeight=box.height+'px';else input.style.width=Math.max(box.width+8,96)+'px';
- el.replaceWith(input);pendingActions++;let done=false;
- async function finish(save){if(done)return;done=true;const value=multiline?input.value:input.value.trim();try{
+ if(!deck||deck.shared||!['name','description'].includes(field))return;
+ // The text element itself becomes editable: same node, same font, same place — nothing moves.
+ const multiline=field==='description',before=String(deck[field]||''),key=accountKey,limit=field==='name'?120:2000;
+ el.contentEditable='plaintext-only';if(el.contentEditable!=='plaintext-only')el.contentEditable='true';
+ el.classList.add('deck-inline-input',multiline?'description-input':'title-input');el.spellcheck=false;el.setAttribute('role','textbox');el.setAttribute('aria-label',field==='name'?'덱 제목 수정':'덱 설명 수정');if(multiline){el.setAttribute('aria-multiline','true');el.title='Enter: 줄바꿈 · Ctrl/⌘+Enter: 저장 · Esc: 취소'}
+ el.textContent=before;pendingActions++;let done=false;
+ const read=()=>{let v=el.innerText.replace(/\r/g,'');if(!multiline)v=v.replace(/\n+/g,' ').trim();else v=v.replace(/\n$/,'');return v.slice(0,limit)};
+ const restore=v=>{el.removeAttribute('contenteditable');el.classList.remove('deck-inline-input','description-input','title-input');el.removeAttribute('role');el.removeAttribute('aria-label');el.removeAttribute('aria-multiline');el.textContent=v;el.title=field==='name'?v+' · 두 번 눌러 수정':'두 번 눌러 수정'};
+ async function finish(save){if(done)return;done=true;const value=read();try{
   if(save&&key===accountKey&&value!==before&&(field!=='name'||value)){
    await mutate(s=>{const d=item(s,'deck',id);if(!d)throw Error('덱이 없습니다.');d[field]=field==='name'?M.uniqueName(s,'deck',value,d.folderId,id):value},{render:false})
   }
- }catch(e){fail(e)}finally{pendingActions--;touchUI();if(input.isConnected){const d=item(ctx.state,'deck',id);if(d&&field==='description'&&!d.description)input.remove();else{el.textContent=d?.[field]??before;if(field==='name')el.title=el.textContent+' · 두 번 눌러 수정';input.replaceWith(el)}}}}
- input.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'||e.key==='Enter'&&(!multiline||e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();finish(e.key==='Enter')}});input.addEventListener('blur',()=>finish(true));input.focus();if(multiline){input.setSelectionRange(input.value.length,input.value.length);const resize=()=>{input.style.height='auto';input.style.height=Math.min(200,Math.max(box.height,input.scrollHeight))+'px'};input.addEventListener('input',resize);resize()}else input.select()
+ }catch(e){fail(e)}finally{pendingActions--;touchUI();if(el.isConnected){const d=item(ctx.state,'deck',id);if(d&&field==='description'&&!d.description)el.remove();else restore(d?.[field]??before)}}}
+ el.addEventListener('keydown',function onKey(e){if(done){el.removeEventListener('keydown',onKey);return}if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Escape'||e.key==='Enter'&&(!multiline||e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();if(e.key==='Escape')el.textContent=before;finish(e.key==='Enter')}});
+ el.addEventListener('paste',function onPaste(e){if(done){el.removeEventListener('paste',onPaste);return}if(el.contentEditable==='plaintext-only')return;e.preventDefault();document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'')});
+ el.addEventListener('blur',()=>finish(true),{once:true});
+ el.focus({preventScroll:true});const range=document.createRange();range.selectNodeContents(el);if(multiline)range.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(range)
 }
-main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el){e.preventDefault();editDeckInline(el)}});
+
+main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable){e.preventDefault();editDeckInline(el)}});
 let lastDeckTap=null;
-main.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')return;const el=e.target.closest('[data-deck-field]');if(!el){lastDeckTap=null;return}const now=performance.now();if(lastDeckTap?.el===el&&now-lastDeckTap.time<350){lastDeckTap=null;editDeckInline(el)}else lastDeckTap={el,time:now}});
-main.addEventListener('keydown',e=>{const el=e.target.closest('[data-deck-field]');if(el&&['Enter','F2'].includes(e.key)){e.preventDefault();editDeckInline(el)}});
+main.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')return;const el=e.target.closest('[data-deck-field]');if(!el||el.isContentEditable){lastDeckTap=null;return}const now=performance.now();if(lastDeckTap?.el===el&&now-lastDeckTap.time<350){lastDeckTap=null;editDeckInline(el)}else lastDeckTap={el,time:now}});
+main.addEventListener('keydown',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable&&['Enter','F2'].includes(e.key)){e.preventDefault();editDeckInline(el)}});
 main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled||ctx.locked)return;pendingActions++;Promise.resolve(onAction(b.dataset,b,e)).catch(fail).finally(()=>{pendingActions--;touchUI()})});
 main.addEventListener('change',async e=>{try{const x=e.target;const w=active();if(ctx.route==='editor'&&await editorChange(w,x,e))return;if(ctx.route==='pdf'&&await pdfChange(w,x,e))return;if(ctx.route==='deck'&&ctx.work&&w.inlineBulk&&w.bulk&&x.dataset.row!==undefined){bulkInput(w,x);await w.persistDrafts();return}if(ctx.route==='deck'&&ctx.work&&(shelfChange(w,x)||await workChange(w,x)))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
  if(x.dataset.draftCheck!==undefined){x.checked?ctx.draftSelected.add(x.dataset.draftCheck):ctx.draftSelected.delete(x.dataset.draftCheck);draw();return}

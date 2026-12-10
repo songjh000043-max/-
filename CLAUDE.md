@@ -49,7 +49,7 @@
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
 | account.mjs / remote.mjs / storage.mjs | Firebase 로그인, Firestore 청크 동기화(manifest+chunks, history 저장본), 충돌 처리. **요청 없으면 건드리지 말 것.** 미리보기 호스트는 인증 끔(`개발 미리보기 · 기기 내 저장`) |
-| (study 추가) | 다중정답 선택 수 `.mcq-count`는 학습 상단 줄 가운데 pill('선택 n/m', 다 고르면 초록). MCQ 채점 후 '↺ 다시 풀기'(study-retry-card, 피드백 옆). 선지 사진 돋보기 `.choice-zoom`→ `openImageViewer`(전체화면, ←/→, 사진 클릭=2배, Esc). 선지 복사/돋보기 커서는 pointer(copy 커서 싫어함). 공유 카드는 '· 공유' 태그·수정/삭제 없음. 삭제 시 연결 카드 묻기: `M.linkedDeletePlan`+`chooseLinkedDecks(...,{mode:'delete'})`(학습 중 삭제·덱 편집 저장 시 지운 카드) |
+| (study 추가) | 다중정답 선택 수 `.mcq-count` pill('선택 n/m', 다 고르면 초록)은 사진 문제=사진 밑(.photo-mcq-media), 그 외=선지 바로 위. 발문 사진도 클릭/`.stem-zoom`(사진 모서리, `.stem-photo` 래퍼)으로 `openImageViewer`. 뷰어 버튼은 SVG 아이콘(글리프 ‹›× 쓰지 말 것: 원 중앙에서 어긋남). 자동이동: 채점 결과 화면을 그리지 않고 같은 액션에서 바로 study-next + 슬라이드 인(studyAction 끝). MCQ 채점 후 '↺ 다시 풀기'(study-retry-card, 피드백 옆). 선지 사진 돋보기 `.choice-zoom`→ `openImageViewer`(전체화면, ←/→, 사진 클릭=2배, Esc). 선지 복사/돋보기 커서는 pointer(copy 커서 싫어함). 공유 카드는 '· 공유' 태그·수정/삭제 없음. 삭제 시 연결 카드 묻기: `M.linkedDeletePlan`+`chooseLinkedDecks(...,{mode:'delete'})`(학습 중 삭제·덱 편집 저장 시 지운 카드) |
 | tooltips.mjs | 마우스 올리면 뜨는 설명(native title). pointerover 때 title 없는 버튼에 ACTION/PREF/MODE 표 또는 aria-label로 채움, 학습 dock 버튼은 '· 단축키 X' 덧붙임. 새 버튼 설명은 여기 표에 추가 |
 | shared.mjs | **공유 드라이브** 서버 입출력 `makeShared(api,fs,user)`: Firestore `shared/drive`(+`/chunks`)에 사용자 저장과 같은 청크 형식. 읽기=로그인한 누구나, 쓰기=관리자(M.SHARED_ADMIN, firestore.rules `sharedAdmin()`가 email+email_verified로 강제). account.mjs가 로그인 후 `ctx.sharedDrive` 설정·`hooks.sharedReady`→app `loadShared()` |
 | drag.mjs | 홈 정렬 드래그 |
@@ -75,12 +75,13 @@
 - 덱 편집 상단 고정: workshop-head(데스크톱) → `.unified-tools` → 선택 바 순서로 sticky, 높이는 app `bindWorkshopSticky`가 --ws-head-h/--ws-tools-h로 측정(draw마다). 선택 바 규칙은 `.workshop .work-split:not(.shelf-open)` 특이도 필요.
 - 다른 덱에서 가져오기 목록: 행 클릭=토글(전에는 단일 선택으로 초기화돼 버그), 이번 편집에서 이동 예정인 카드는 원래 덱 목록·개수에서 숨김(`movedHere`).
 - 홈 → 다른 화면 → 홈: route()가 같은 폴더면 스크롤 복원(homeScroll). 덱 편집 중 사이드바 이동 시 '저장' 후에도 원래 가려던 화면으로.
-- 전역 버튼 hover: `:where()` 0 특이도로 밝기만(위치 이동 X — 테스트 클릭 불안정·덜컹거림). 덱 제목/설명 인라인 수정은 같은 글꼴·크기로 제자리(점선 밑줄=수정 가능 표시), iOS는 index.html에서 maximum-scale=1로 입력 확대 방지.
+- 전역 버튼 hover: `:where()` 0 특이도로 밝기만(위치 이동 X — 테스트 클릭 불안정·덜컹거림). 테마 스위치·switch·grip·.choice 등은 제외(테마 스위치는 원래 모양 유지 요청). 스위치/세그먼트는 hover 링. 홈 격자/목록은 `.layout-switch` 슬라이딩 스위치 + FLIP 애니메이션(app animateLibraryLayout). 덱 제목/설명 인라인 수정은 요소 자체를 contenteditable(plaintext-only)로 — 위치·글꼴 그대로, 밑줄 없음(hover 틴트만), iOS는 index.html에서 maximum-scale=1로 입력 확대 방지.
 - 학습 화면 단축키는 포커스가 입력칸이면 무시됨 → 스위치(checkbox)는 예외로 두고 keydown 때 blur(studyKey). 새 입력 요소를 학습 화면에 넣으면 같은 점 확인.
 - `button:focus:not(:focus-visible){outline:none}` 전역 규칙 → 클릭된 버튼의 outline 표시는 사라짐. 선택 표시는 box-shadow로.
 - 모바일 CSS에 `aside{visibility:hidden…}` 전역 규칙(사이드바용) → 새 패널에 `<aside>` 쓰지 말 것.
 - iOS Safari(하단 떠 있는 툴바): visualViewport 높이(--drawer-height)는 툴바를 뺀 값 → 서랍은 100lvh까지 늘리고 padding-bottom으로 내용만 올림. 대화상자 제목줄은 X를 absolute로 고정, 버튼이 안 들어가면 다음 줄로(≤480px면 2칸 grid), 제목·버튼은 word-break:keep-all.
 - 모바일 확인 하니스: /home/claude/tools/audit.shot.mjs (AW/AH 환경변수로 폭 지정, 결과 m390-*/m360-*).
+- 창 비율: 데스크톱 반 화면(851–1099px)·낮은 창(<580/<500px)도 확인 — `/home/claude/tools/half.shot.mjs`(AW/AH, 결과 h{W}x{H}-*). `.active-study`는 모든 폭에서 flex column(grid면 고정 높이에서 행이 고르게 늘어나 카드가 찌그러짐). 목록형 덱 행은 `.deckgrid.library-list` container query(≤1000px면 2열: 제목+진행 | 버튼). 높이 <500이면 dock sticky.
 - 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.
 - #frontEditor는 rich → 에디터로 만든 카드는 `frontHtml`이 있음(서식 없으면 plain 취급하도록 처리).
 - 테스트에서 컴포저는 닫힘 애니메이션 중 → 400ms 대기 후 `#inlineComposer` 존재로 판단.
@@ -114,7 +115,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796931428-21b4 = 66bfb4b).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version은 직전 publish 결과 참고).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
