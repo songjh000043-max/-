@@ -806,5 +806,5 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 @media(prefers-reduced-motion:no-preference){.active-study .study-type-cloze .blank.revealed{animation:cloze-reveal-soft .16s ease-out}@keyframes cloze-reveal-soft{from{opacity:.55}to{opacity:1}}}
 
 /* Avoid an unconstrained question column on tablets and phones after grading. */
-@media(min-height:500px) and (max-width:1099px){.active-study>.study-fit.has-side-answer{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;flex:1;min-height:0;align-content:start;overflow:auto}.study-fit.has-side-answer>.study-question-body{min-width:0}.study-fit.has-side-answer>.answer{min-width:0}}
+@media(max-width:1099px), (max-height:579px){.active-study>.study-fit.has-side-answer{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;flex:1;min-height:0;overflow:auto}.study-fit.has-side-answer>.study-question-body,.study-fit.has-side-answer>.answer{flex:0 0 auto;min-width:0;max-height:none;overflow:visible;margin:0}}
 @media(max-width:480px){.active-study .study-type-basic:not(.study-short) .prompt,.active-study .study-type-cloze:not(.study-short) .prompt{text-align:start;text-align-last:start;text-wrap:pretty}}
