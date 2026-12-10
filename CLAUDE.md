@@ -18,11 +18,14 @@
 ## 2. 작업 방식 (사용자 지시: 최대한 빠르게, 기다리지 않기)
 1. 시작: 요청을 체크리스트로 한 줄씩 보여주고 바로 시작(승인 대기·긴 계획 설명 없음). 순서: 쉬운 버그 → 화면 기능 → 기록·데이터(가장 조심, 마지막).
    항목이 끝날 때마다 SendUserMessage로 "✓ 3/8 …" 한 줄.
-2. 고치기 전: 바꾸거나 없앨 data-action/data-mode/클래스/문구/함수는 `grep -c`로 코드·tests 참조 수부터. 원인 코드를 찾은 뒤 고침(짐작으로 여러 곳 수정 금지).
+2. 고치기 전: 바꾸거나 없앨 data-action/data-mode/클래스/문구/함수를 쓰는 테스트를 `grep -n`으로 **전부** 찾아 한꺼번에 고치고, 그 테스트들만 돌림. 원인 코드를 찾은 뒤 고침(짐작으로 여러 곳 수정 금지).
+   코드는 조금씩 여러 번 읽지 말고 필요한 범위를 한 번에 넓게 읽기.
 3. 문법·모델: `find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;` + `npm test`(1초).
-4. 브라우저 테스트는 관련 것만: `timeout 150 env PW_CHANNEL=chrome npx playwright test --reporter=line --timeout=40000 --max-failures=2 -g "키워드"`.
+4. 브라우저 테스트: 작업 중엔 관련 것만 `timeout 150 env PW_CHANNEL=chrome npx playwright test --reporter=line --timeout=40000 --max-failures=2 -g "키워드"`.
+   **전체 스위트는 작업 중 돌리지 않음** — 맨 마지막 한 번(`--fully-parallel --workers=2`) 또는 CI(4샤드)에 맡김.
    1~2분 출력 없으면 끊고 테스트 하나만 돌려 원인부터. 실패하면 그 테스트의 기대값부터 읽기, 테스트를 지워서 통과시키지 않기.
-   (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome. 전체는 CI가 4샤드로 돌림)
+   일괄 바꾸기 스크립트(python replace 등)가 한 번 실패하면 디버깅하지 말고 Edit로 직접 고치기.
+   (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome)
 5. 화면 확인(레포 밖 하니스, ~10초): `PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
    (`/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq/cloze/commitAndStudy/shot/dark, `*.shot.mjs`, 결과 `/home/claude/shots/*.png`). 직접 보고 확인, 사용자에게 "테스트해 보세요" 떠넘기지 않기.
 6. 한 커밋으로 묶어 push(sw.js 캐시 bump 포함) → 미리보기 갱신(8장) → **바로 답변**. CI·운영 확인(10장)은 다음 요청 시작 때 `gh run list`로, 실패면 그것부터 고침.
