@@ -828,3 +828,12 @@ test('card navigator offers a way back to where studying had got to',async({page
  await page.locator('[data-action="study-jump-open"]').click();await expect(page.locator('.jump-resume')).toContainText('3번');await expect(page.locator('.jump-item.resume-here')).toHaveAttribute('data-index','2');
  await page.locator('.jump-resume').click();await expect(page.locator('.study-position')).toHaveText('3 / 4');await expect(page.locator('.prompt')).toHaveText('R3');
 });
+test('JSON export from home selection, deck editing selection and the study share button',async({page})=>{
+ await open(page);await make(page,'deck','Export me');for(const n of ['A','B'])await addBasic(page,'Q'+n,'Ans'+n);await finishDeck(page,{manual:true});
+ await page.locator('#main [data-action="select-mode"]').click();await page.locator('.decktile input[data-select]').first().check();
+ const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-json"]').click()]);expect(dl.suggestedFilename()).toBe('Export me.json');
+ const data=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(data.format).toBe('daily-cards');expect(data.cards.map(c=>c.front)).toEqual(['QA','QB']);expect(data.cards[0].back).toBe('AnsA');
+ await page.locator('#main [data-action="select-mode"]').last().click();
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(3);
+ const [dl2]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="json-file"]').click()]);const one=JSON.parse((await import('node:fs')).readFileSync(await dl2.path(),'utf8'));expect(one.cards).toHaveLength(1);expect(one.cards[0].front).toBe('QA');
+});

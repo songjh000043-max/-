@@ -1,7 +1,7 @@
 
 import {bindTooltips} from './tooltips.mjs';
 import * as M from './model.mjs';
-import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName} from './library-ui.mjs';
+import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName,downloadJSON} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
 import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged,workshopLinkedPlan} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
@@ -278,6 +278,10 @@ async function onAction(d,b,e){
  case'select-mode':ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break;
  case'select-all':if(ctx.selected.size===ctx.visible.length)ctx.selected.clear();else ctx.selected=new Set(ctx.visible.map(x=>x.kind+':'+x.id));draw();break;
  case'bulk-delete':await removeSelection(selected());break;case'bulk-move':await bulkMove(selected());break;case'bulk-color':await bulkColor(selected());break;
+ case'export-json':{const st=ctx.state,groups=new Map(),add=(deckId,ids)=>{const dk=st.decks.find(x=>x.id===deckId);if(!dk||dk.shared)return;const g=groups.get(deckId)||{name:dk.name,ids:new Set()};ids.forEach(i=>g.ids.add(i));groups.set(deckId,g)},deckCards=id=>st.cards.filter(c=>c.deckId===id).map(c=>c.id);
+  for(const x of selected()){if(x.kind==='folder'){const fs=M.descendants(st,x.id);for(const dk of st.decks)if(fs.has(dk.folderId))add(dk.id,deckCards(dk.id))}else if(x.kind==='deck')add(x.id,deckCards(x.id));else if(x.kind==='card'){const c=st.cards.find(y=>y.id===x.id);if(c)add(c.deckId,[c.id])}}
+  const out=[...groups.values()].map(g=>({name:g.name,cards:M.exportCards(st,[...g.ids])})).filter(g=>g.cards.length);if(!out.length){toast('내보낼 카드가 없어요. (공유 드라이브 자료는 내보낼 수 없어요)');break}
+  const n=out.reduce((k,g)=>k+g.cards.length,0);downloadJSON(M.exportFile(out),out.length===1?out[0].name:'Daily Cards 덱 '+out.length+'개');toast((out.length>1?'덱 '+out.length+'개 · ':'')+'카드 '+n+'장을 JSON으로 내보냈어요.');break}
  case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'study':await startDeckStudy(ctx,id,d.mode);break;
  case'star-study':await startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;
@@ -478,6 +482,7 @@ async function workshopAction(w,d){
  case'star':await w.mutate(s=>M.setFavorite(s,'card',d.id));break;
  case'duplicate':await w.mutate(s=>M.duplicate(s,'card',d.id));break;
  case'bulk-copy':await w.mutate(s=>selected().forEach(id=>M.duplicate(s,'card',id)));break;
+ case'export-json':{const ids=selected();if(!ids.length)break;const name=String(w.workshop?.name||w.state.decks[0]?.name||'덱').trim()||'덱';downloadJSON(M.exportFile([{name,cards:M.exportCards(w.state,ids,ctx.state.media)}]),name+(ids.length<w.state.cards.length?' 카드 '+ids.length+'장':''));toast('카드 '+ids.length+'장을 JSON으로 내보냈어요.');break}
  case'bulk-star':{const ids=selected(),v=ids.some(id=>!w.state.cards.find(c=>c.id===id)?.star);await w.mutate(s=>ids.forEach(id=>M.setFavorite(s,'card',id,v)));break}
  case'delete':case'bulk-delete':{const ids=a==='delete'?[d.id]:selected();if(!ids.length)break;if(await confirm('카드를 삭제할까요?','최종 저장 시 변경사항이 적용됩니다. 기존 카드는 휴지통에서 복구할 수 있습니다.','삭제')){await w.mutate(s=>{s.cards=s.cards.filter(c=>!ids.includes(c.id))});w.selected.clear();w.draw()}break}
  default:return false

@@ -18,6 +18,8 @@ const ACTION = {
   'study-photo-fold': '사진 펼치기 / 접기',
   'study-retry-card': '이 문제를 처음부터 다시 풀기',
   'study-zoom': '사진 크게 보기 · ←/→로 다른 선지 사진',
+  'study-share': '공유 — 문제·정답·해설 AI용 복사, JSON 복사/저장',
+  'export-json': '선택한 덱·카드를 JSON 파일로 저장 (가져오기로 다시 넣을 수 있어요)',
   'drafts-empty': '임시 저장을 모두 삭제',
   'share-copy': '내 드라이브로 복사 · 복사본은 자유롭게 수정할 수 있어요',
   'work-commit': '변경사항을 저장하고 덱 목록으로',

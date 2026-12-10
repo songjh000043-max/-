@@ -1261,3 +1261,8 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .active-study .flash-answer-label{justify-self:start;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--good);padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--lime) 26%,var(--surface))}
 .active-study .study-short .flash-answer{text-align:center}.active-study .study-short .flash-answer-label{justify-self:center}
 .active-study .flash-answer .prompt{margin:0}
+/* study share dialog */
+.share-options{display:grid;gap:8px}
+.share-option{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left;border-radius:14px;min-height:56px}
+.share-option svg{width:22px!important;height:22px!important;color:var(--sky-ink)}
+.share-option strong{display:block;font-size:14.5px}.share-option small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--muted);white-space:normal}

@@ -260,10 +260,23 @@ function answerTokens(v){
  if(typeof v==='string'&&/^\s*[\dA-Za-z①-⑳]+\s*(?:[,，/]\s*[\dA-Za-z①-⑳]+\s*)+$/.test(v))return v.split(/[,，/]/).map(x=>x.trim());
  return [v]
 }
+// JSON export in the same shape the importer reads (photos as data URLs, no ids or study records), so a file can be re-imported or edited.
+export function exportCards(s,cardIds,extraMedia=null){
+ const set=new Set(cardIds),look=ref=>/^https?:\/\//i.test(ref)?ref:(s.media?.[ref]?.data||extraMedia?.[ref]?.data||null),imgs=a=>(a||[]).map(look).filter(Boolean);
+ return s.cards.filter(c=>set.has(c.id)).map(c=>{const o={type:c.type,front:c.front||''};
+  if(c.type==='mcq'){o.options=[...(c.options||[])];o.correctIndices=answerIndices(c);if((c.optionMedia||[]).some(l=>l?.length))o.optionMedia=(c.options||[]).map((_,i)=>imgs(c.optionMedia?.[i]));if(String(c.back||'').trim())o.back=c.back}
+  else o.back=c.back||'';
+  for(const k of ['explanation','note','labs'])if(String(c[k]||'').trim())o[k]=c[k];
+  if((c.accepted||[]).length)o.accepted=[...c.accepted];if(c.source)o.source=clone(c.source);
+  const fm=imgs(c.frontMedia),bm=imgs(c.backMedia);if(fm.length)o.frontMedia=fm;if(bm.length)o.backMedia=bm;
+  if(c.type==='occlusion'){if(c.masks)o.masks=clone(c.masks);if(c.annotations)o.annotations=clone(c.annotations);const om=imgs(c.originalMedia);if(om.length)o.originalMedia=om}
+  return o})}
+export function exportFile(groups){const meta={format:'daily-cards',version:1,exportedAt:new Date().toISOString()};
+ return groups.length===1?{...meta,deck:groups[0].name,cards:groups[0].cards}:{...meta,decks:groups.map(g=>({name:g.name,cards:g.cards}))}}
 export function parseImportJSON(text){
  const body=stripCodeFence(text);let obj;
  try{obj=JSON.parse(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
- const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
+ const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:Array.isArray(obj?.decks)&&obj.decks.every(d=>Array.isArray(d?.cards))?obj.decks.flatMap(d=>d.cards):obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
  if(!list)throw Error('카드 배열이 필요합니다. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
  if(!list.length)throw Error('가져올 카드가 없습니다.');
  // Other names that card generators use for the same types (multi = several correct answers, still mcq).

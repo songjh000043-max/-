@@ -406,3 +406,24 @@ test('JSON photo-only choices: optionImages alone or empty texts make choices',(
  const b=M.parseImportJSON(JSON.stringify([{question:'q',options:['','①','③'],optionImages:[img,img,img],answer:1}])).cards[0];
  assert.deepEqual(b.options,['사진 1','①','③']);assert.ok(M.choiceMarkerOnly('①')&&M.choiceMarkerOnly('사진 1')&&!M.choiceMarkerOnly('① 결핵'));
 });
+test('JSON export round-trips through the importer (photos, choices, answers, notes)',()=>{
+ const s=M.empty(),D=M.createDeck(s,'내보내기');const img='data:image/png;base64,iVBORw0KGgo=';const k=M.hash?'k':'k';
+ s.media={aaaa:{data:img}};
+ s.cards=[{id:'c1',deckId:D.id,type:'mcq',front:'Q1',back:'',options:['a','b','c'],correctIndices:[0,2],correctIndex:0,explanation:'why',note:'2025 기출',frontMedia:['aaaa'],backMedia:[],optionMedia:[['aaaa'],[],[]]},
+  {id:'c2',deckId:D.id,type:'cloze',front:'{{직장}}에서 시작',back:'',frontMedia:[],backMedia:[]},{id:'c3',deckId:D.id,type:'basic',front:'F',back:'B',frontMedia:[],backMedia:[]}];
+ const file=M.exportFile([{name:'내보내기',cards:M.exportCards(s,['c1','c2','c3'])}]);
+ const back=M.parseImportJSON(JSON.stringify(file)).cards;
+ assert.equal(back.length,3);assert.deepEqual(back[0].correctIndices,[0,2]);assert.deepEqual(back[0].options,['a','b','c']);assert.equal(back[0].frontMedia[0],img);assert.equal(back[0].optionMedia[0][0],img);assert.equal(back[0].note,'2025 기출');assert.equal(back[1].type,'cloze');assert.equal(back[2].back,'B');
+ const multi=M.exportFile([{name:'A',cards:M.exportCards(s,['c3'])},{name:'B',cards:M.exportCards(s,['c2'])}]);assert.equal(M.parseImportJSON(JSON.stringify(multi)).cards.length,2);
+ assert.ok(!JSON.stringify(file).includes('"id"'));
+});
+import {cardForAI} from '../public/v2/study.mjs';
+import {textForAI} from '../public/v2/table-text.mjs';
+test('AI copy text: question, choices, answer, explanation with tables as Markdown',()=>{
+ const s=M.empty(),D=M.createDeck(s,'소화기');
+ const c={id:'x',deckId:D.id,type:'mcq',front:'가장 흔한 침범 부위는?',options:['직장','회장','①'],correctIndices:[0],optionMedia:[[],[],['m']],explanation:'구분\t크론\tUC\n침범\t전층\t점막',note:'2025 기본평가'};
+ const t=cardForAI(s,c);
+ assert.match(t,/\[객관식 · 소화기\]/);assert.match(t,/1\. 직장/);assert.match(t,/3\. \[사진\]/);assert.match(t,/정답: 1번 \(직장\)/);assert.match(t,/\| 구분 \| 크론 \| UC \|\n\| --- \| --- \| --- \|\n\| 침범 \| 전층 \| 점막 \|/);
+ assert.match(cardForAI(s,{deckId:D.id,type:'cloze',front:'{{직장}}에서 {{연속}}'}),/\(  1  \)에서 \(  2  \)[\s\S]*1\) 직장\n2\) 연속/);
+ assert.equal(textForAI('|a|b|\n|---|---|\n|1|2|'),'| a | b |\n| --- | --- |\n| 1 | 2 |');
+});

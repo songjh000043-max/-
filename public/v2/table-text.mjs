@@ -95,3 +95,10 @@ export function bindTableTools(root=document){
 
 /** Label row with the table button, placed directly above an explanation textarea. */
 export const tableFieldHead=(label,forId='')=>'<div class="table-field-head"><label'+(forId?' for="'+forId+'"':'')+'>'+escHtml(label)+'</label><button type="button" class="table-insert" data-insert-table title="표 넣기 · 엑셀/시트에서 복사해 붙여넣어도 표가 됩니다" aria-label="해설에 표 넣기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M3.5 14.8h17M10 10v9.5"/></svg>표</button></div>';
+
+/** Plain text for pasting into an AI chat: paragraphs as they are, every table (pipe or tab-separated) as a Markdown table. */
+export function textForAI(text){
+ const cell=v=>String(v??'').replace(/\|/g,'\\|').replace(/\s*\n\s*/g,' ').trim();
+ const table=({head,rows})=>{const h=head||rows[0]||[],body=head?rows:rows.slice(1),n=Math.max(h.length,...body.map(r=>r.length),1),line=r=>'| '+Array.from({length:n},(_,i)=>cell(r[i])).join(' | ')+' |';return [line(h),'|'+Array(n).fill(' --- ').join('|')+'|',...body.map(line)].join('\n')};
+ return textBlocks(text).map(b=>b.kind==='table'?table(b):b.text).join('\n\n').trim()
+}
