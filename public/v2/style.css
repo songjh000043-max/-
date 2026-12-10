@@ -1279,3 +1279,17 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .active-study .flash-revealed>*{flex-shrink:0}
 .active-study .study-type-basic .study-question-body{grid-auto-rows:max-content}
 .active-study .study-type-basic .study-question-body>*{flex-shrink:0;min-height:auto}
+/* hover: the icon in a labelled button gives a small playful nudge */
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ :where(button:has(>svg),.empty-create-tile,.share-option,.trash-restore,.guide-link):not(:disabled,.theme-switch,[role=switch],.choice,.grip,.shelf-grip,.iv-prev,.iv-next,.iv-close,.stem-zoom,.choice-zoom,.study-key,.layout-switch button):hover>svg,
+ :where(button.with-icon,.empty-create-tile,.share-option):not(:disabled):hover>.icon{animation:dc-icon-nudge .55s cubic-bezier(.3,.7,.3,1)}
+ :where(.empty-create-tile):hover>svg{animation-name:dc-icon-pop}
+}
+@keyframes dc-icon-nudge{0%{transform:none}30%{transform:rotate(-10deg) scale(1.12)}60%{transform:rotate(6deg) scale(1.06)}100%{transform:none}}
+@keyframes dc-icon-pop{0%{transform:none}40%{transform:translateY(-3px) scale(1.16)}100%{transform:none}}
+/* while the card glides into its graded layout, nothing is clipped at column edges */
+.active-study .question.flipping:not(.fit-measuring),.active-study .question.flipping:not(.fit-measuring) :is(.study-question-body,.photo-mcq-options,.photo-mcq-media,.photo-mcq-layout){overflow:visible!important}
+.reveal-ghost{box-sizing:border-box;overflow:hidden}
+.reveal-ghost img{max-width:100%;max-height:100%;object-fit:contain}
+.flash-ghost{color:var(--ink);font-weight:600;line-height:1.48;white-space:pre-wrap;overflow-wrap:anywhere;background:none!important}
+body[data-route=study] main{overflow-x:clip}
