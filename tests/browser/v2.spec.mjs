@@ -138,7 +138,7 @@ test('compact writer and file attachment preserve note through study and import'
 test('polished toolbar, stable shelf toggle, rounded palette and switches retain DOM',async({page})=>{
  await open(page);await make(page,'deck','Polished');
  const toolbar=page.locator('.unified-tools'),toggle=toolbar.locator('[data-action="work-copy"]');
- await expect(toolbar.locator('button')).toHaveCount(6);await expect(toolbar.locator('[data-action="bulk-editor"]')).toHaveCount(0);await expect(toolbar).toContainText('카드 직접 작성');await expect(toolbar).toContainText('다른 덱에서 가져오기');
+ await expect(toolbar.locator('button')).toHaveCount(7);await expect(toolbar.locator('[data-action="work-export"]')).toHaveCount(1);await expect(toolbar.locator('[data-action="bulk-editor"]')).toHaveCount(0);await expect(toolbar).toContainText('카드 직접 작성');await expect(toolbar).toContainText('다른 덱에서 가져오기');
  await expect(page.locator('#workStatus')).toHaveCount(0);await expect(page.locator('#pickColor')).toHaveCSS('border-radius','50%');
  await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(toggle).toHaveText('다른 덱에서 가져오기');await expect(page.locator('#cardShelf')).toBeVisible();
  await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(page.locator('#cardShelf')).toHaveCount(0);
@@ -834,6 +834,7 @@ test('JSON export from home selection, deck editing selection and the study shar
  const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-json"]').click()]);expect(dl.suggestedFilename()).toBe('Export me.json');
  const data=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(data.format).toBe('daily-cards');expect(data.cards.map(c=>c.front)).toEqual(['QA','QB']);expect(data.cards[0].back).toBe('AnsA');
  await page.locator('#main [data-action="select-mode"]').last().click();
+ const [dl3]=await Promise.all([page.waitForEvent('download'),page.locator('.decktile [data-action="deck-export"]').click()]);expect(JSON.parse((await import('node:fs')).readFileSync(await dl3.path(),'utf8')).cards).toHaveLength(2);
  await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(3);
  const [dl2]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="json-file"]').click()]);const one=JSON.parse((await import('node:fs')).readFileSync(await dl2.path(),'utf8'));expect(one.cards).toHaveLength(1);expect(one.cards[0].front).toBe('QA');
 });

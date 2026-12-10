@@ -1293,3 +1293,12 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .reveal-ghost img{max-width:100%;max-height:100%;object-fit:contain}
 .flash-ghost{color:var(--ink);font-weight:600;line-height:1.48;white-space:pre-wrap;overflow-wrap:anywhere;background:none!important}
 body[data-route=study] main{overflow-x:clip}
+/* flashcard / cloze text: no justify (uneven word gaps). The text block is centred as a whole; its lines are left-aligned, so one line reads centred and paragraphs read cleanly. */
+.active-study :is(.study-type-basic,.study-type-cloze) .prompt,.active-study .flash-q,.active-study .flash-answer .prompt{text-align:start!important;text-align-last:auto!important;text-justify:none;width:fit-content;max-width:100%;margin-inline:auto;text-wrap:pretty}
+.active-study .flash-answer{width:fit-content;max-width:100%;min-width:min(220px,100%);margin-inline:auto;text-align:start!important}
+.active-study .flash-answer-label,.active-study .study-short .flash-answer-label{justify-self:start}
+.blank-dots{min-width:0;letter-spacing:0}
+/* viewer: plain arrow cursor (no magnifier); click zoom glides */
+.image-viewer .iv-stage img,.image-viewer.zoomed .iv-stage img{cursor:default}
+.image-viewer.zoomed .iv-stage img{cursor:grab}.image-viewer.zoomed .iv-stage img:active{cursor:grabbing}
+.image-viewer .iv-stage img.iv-smooth{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
