@@ -522,3 +522,11 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
 .study-nav button{width:100%;min-width:0;white-space:nowrap;font-weight:800}
 .study-nav [data-action="study-skip"]{background:var(--surface);color:var(--ink)}
 @media(max-width:850px){.study-dock .study-nav button{min-height:44px;font-size:14px}}
+
+/* A floating list row keeps the exact same compact descendant layout as its source. */
+.drag-layout.library-list{position:fixed;inset:0;z-index:1000;pointer-events:none!important;overflow:visible!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important}
+.drag-layout .drag-ghost{max-width:none!important;pointer-events:none!important}
+@media(max-width:600px){
+ .library-list .decktile .tilehead .deck-title-group{margin-left:5px}
+ .drag-layout.library-list .decktile .studybuttons small{display:none}
+}
