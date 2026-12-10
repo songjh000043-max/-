@@ -552,10 +552,10 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
 
 /* Direct two-way grading switch; both labels remain visible without opening a menu. */
 .grading-options{min-width:122px;max-width:100%;gap:4px}
-.grading-segment{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1.5px solid var(--line);border-radius:13px;background:var(--sub);padding:3px;gap:3px}
-.grading-segment-option{position:relative;margin:0;min-width:0;cursor:pointer;display:block}
+.grading-segment{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1.5px solid var(--line);border-radius:999px;background:var(--sub);padding:3px;gap:3px}
+.grading-segment-option{position:relative;margin:0;min-width:0;cursor:pointer;display:block;border-radius:999px}
 .grading-segment-option input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.grading-segment-option span{display:flex;align-items:center;justify-content:center;min-height:34px;padding:4px 9px;white-space:nowrap;font-size:12px;font-weight:800;color:var(--muted);border-radius:9px;transition:background-color 140ms,color 140ms,box-shadow 140ms}
+.grading-segment-option span{display:flex;align-items:center;justify-content:center;min-height:34px;padding:4px 9px;white-space:nowrap;font-size:12px;font-weight:800;color:var(--muted);border-radius:999px;transition:background-color 140ms,color 140ms,box-shadow 140ms}
 .grading-segment-option input:checked+span{background:var(--lime);color:var(--lime-ink);box-shadow:inset 0 -2px 0 var(--lime-edge)}
 .grading-segment-option input:focus-visible+span{outline:2px solid var(--sky);outline-offset:1px}
 .grading-segment-option input:disabled+span{opacity:.5}

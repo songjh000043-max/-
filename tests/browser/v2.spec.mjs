@@ -373,7 +373,7 @@ test('selected decks move into one new folder without copying cards',async({page
 test('grading mode is a direct two-option switch and persists per deck on mobile',async({page})=>{
  await open(page);await make(page,'deck','Grading switch');await page.setViewportSize({width:390,height:844});
  const batch=page.locator('[data-pref="gradingMode"][value="batch"]'),individual=page.locator('[data-pref="gradingMode"][value="individual"]');
- await expect(batch).toBeChecked();await expect(individual).not.toBeChecked();await individual.check();await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await individual.check();
+ await expect(page.locator('.grading-segment')).toHaveCSS('border-radius','999px');await expect(page.locator('.grading-segment-option span').first()).toHaveCSS('border-radius','999px');await expect(batch).toBeChecked();await expect(individual).not.toBeChecked();await individual.check();await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await individual.check();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);await page.reload();await page.locator('[data-action="open-deck"]').click();await expect(individual).toBeChecked();
 });
