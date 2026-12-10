@@ -204,3 +204,6 @@ test('pull confirmation offers two clear choices without manual backup controls'
  assert.deepEqual(calls[0][2],{ok:'불러오기',cancel:'현재 자료 유지'});
  assert.equal(await confirmPull({ask:()=>Promise.resolve(true)}),true);
 });
+
+import {syncReadyStatus,SYNCED_STATUS} from '../public/v2/account.mjs';
+test('account connection alone does not claim verified server storage',()=>{assert.equal(syncReadyStatus({dirty:false}),'서버 저장 상태 확인 중');assert.equal(syncReadyStatus({dirty:true}),'기기 저장 완료 · 서버 저장 대기');assert.equal(SYNCED_STATUS,'저장 완료 · 서버와 일치')});

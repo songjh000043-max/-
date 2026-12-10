@@ -5,6 +5,8 @@ import {$} from './library-ui.mjs';
 const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
 // A manual check can verify the server even when replacing the current UI would be unsafe.
+export const syncReadyStatus=record=>record.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 저장 상태 확인 중';
+export const SYNCED_STATUS='저장 완료 · 서버와 일치';
 export function remoteCheckDecision(record,head,version,canApply){
  if(record.version!==version||record.dirty)return 'pending';
  if(head.kind===record.base.kind&&head.revision===record.base.revision)return 'current';
@@ -24,7 +26,7 @@ export function confirmPull(ctx,{automatic=false}={}){
 export async function initAccount(ctx,hooks){
  const label=$('#syncStatus'),login=$('#login'),pushButton=$('#syncPush'),pullButton=$('#syncPull');
  const controls=(disabled,busy='')=>{pushButton.disabled=pullButton.disabled=disabled;pushButton.textContent=busy==='push'?'저장 중…':'↑ 서버에 저장';pullButton.textContent=busy==='pull'?'불러오는 중…':'↓ 불러오기'};
- const status=t=>{label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/완료/.test(t)?'success':'neutral'};
+ const status=t=>{label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral'};
  controls(true);
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
  hooks.lock(true);let auth,authAPI,api,fs;
@@ -39,7 +41,7 @@ export async function initAccount(ctx,hooks){
  const saveRecord=(a,record)=>ctx.store(a.key,record);
  function schedule(a){if(!isActive(a))return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),12000)}
  function controller(a){
-  return{persistLocal:(next,expected)=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r={...a.record,state:next,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':'기기에 저장됨 · 동기화 대기');schedule(a)}},run:()=>run(a)}
+  return{persistLocal:(next,expected)=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r={...a.record,state:next,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a)}
  }
  function run(a,{manual=false}={}){
   if(!a||!isActive(a)||a.manual||!a.record)return Promise.resolve();
@@ -60,19 +62,19 @@ export async function initAccount(ctx,hooks){
       onProgress:({done,total})=>{if(isActive(a))status(done===total?'클라우드 저장 마무리 중':'클라우드 저장 중 · '+(done+1)+'/'+total+' 묶음')},
       onPrepared:async p=>{await enqueue(a,async()=>{if(!isActive(a))throw Error('계정이 변경되었습니다.');const latest=a.record,next={...latest,pending:{...p,version:v}};await saveRecord(a,next);a.record=next})}
     });
-    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;status(next.dirty?'추가 변경 동기화 대기':'클라우드 저장 완료');if(next.dirty)schedule(a)})
+    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;status(next.dirty?'기기 저장 완료 · 서버 저장 대기':SYNCED_STATUS);if(next.dirty)schedule(a)})
    }else{
     const canApply=()=>!ctx.canApplyRemote||ctx.canApplyRemote({manual});
-    if(!manual&&!canApply())return;
-    status('클라우드 동기화 확인 중');
+    // A read-only head check is safe even before the UI becomes idle. Only applying a download requires idle state.
+    status('서버 저장 상태 확인 중');
     const head=await a.remote.head();if(!isActive(a))return;
     const decision=remoteCheckDecision(a.record,head,v,canApply());
-    if(decision==='current'){status('클라우드 동기화 완료');return}
-    if(decision==='pending'){status('추가 변경 동기화 대기');schedule(a);return}
+    if(decision==='current'){status(SYNCED_STATUS);return}
+    if(decision==='pending'){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
     if(decision==='deferred'){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}
     status('서버 자료 불러오는 중');
     const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');
-    await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('추가 변경 동기화 대기');schedule(a);return}if(!canApply()){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;hooks.replaceRemote(next.state);status(next.dirty?'기기에 저장됨 · 동기화 대기':'클라우드 동기화 완료');if(next.dirty)schedule(a)})
+    await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}if(!canApply()){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
    }
   }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
  }
@@ -104,7 +106,7 @@ export async function initAccount(ctx,hooks){
    if(g!==generation)return;
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);await hooks.setAccount(key,record.state);
-   login.textContent='로그아웃';controls(false);status(record.dirty?'기기에 저장됨 · 동기화 대기':'계정 연결 완료');
+   login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
    hooks.lock(false);await run(a)
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}
   finally{if(g===generation){login.disabled=false;if(!user)hooks.lock(false);else if(active)hooks.lock(false)}}
@@ -151,8 +153,8 @@ export async function initAccount(ctx,hooks){
    const r=a.record,remote=await a.remote.read();if(!isActive(a))return;
    const plan=syncDirectionPlan(r,remote),pull=direction==='pull';
    if(pull&&!remote.state){if(automatic)a.prompted=true;status('서버에 불러올 자료 없음 · 이 기기 자료 보존');return}
-   if(plan.same&&!r.dirty){a.conflict=false;a.prompted=false;status('동기화 완료 · 변경 없음');return}
-   if(automatic&&!plan.conflict){a.conflict=false;a.prompted=false;status(r.dirty?'기기에 저장됨 · 동기화 대기':'서버 변경사항 확인 중');return}
+   if(plan.same&&!r.dirty){a.conflict=false;a.prompted=false;status(SYNCED_STATUS);return}
+   if(automatic&&!plan.conflict){a.conflict=false;a.prompted=false;status(r.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 변경사항 확인 중');return}
    if(pull?plan.pullNeedsConfirmation:plan.pushNeedsConfirmation){
     if(a.conflict)a.prompted=true;
     if(!await confirmDirection(direction,r.state,remote.state,{automatic})){status(a.conflict?'동기화 충돌 · 이 기기 자료 유지':'동기화 취소 · 기존 자료 보존');return}
@@ -168,7 +170,7 @@ export async function initAccount(ctx,hooks){
     if(latest.kind!==remote.kind||latest.revision!==remote.revision)throw Error('SYNC_CONFLICT');
     const state=M.normalizeLibrary(structuredClone(remote.state)),next={state,base:baseOnly(remote),version:r.version+1,dirty:false};
     await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;hooks.replaceRemote(state);
-    status('불러오기 완료 · 서버 → 이 기기 · 이전 자료 백업 보존')
+    status('불러오기 완료 · 서버와 일치')
    }else{
     controls(true,'push');status('이 기기 → 서버 · 자료 저장 중');
     // Revision checks in write prevent overwriting a server that changed after confirmation.
@@ -178,7 +180,7 @@ export async function initAccount(ctx,hooks){
     });
     if(!isActive(a))return;
     const next={state:r.state,base:baseOnly(result),version:r.version,dirty:false};
-    await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;status('서버 저장 완료 · 이 기기 → 서버')
+    await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;status(SYNCED_STATUS)
    }
   }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.prompted=false;markConflict(a)}else{if(automatic)a.prompted=true;status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}}
   finally{a.manual=false;if(isActive(a)){if(locked){hooks.lock(false);login.disabled=false}controls(false);if(a.conflict)queueConflictPrompt(a);else if(a.record.dirty)schedule(a)}}
