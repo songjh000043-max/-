@@ -49,7 +49,7 @@
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
 | account.mjs / remote.mjs / storage.mjs | Firebase 로그인, Firestore 청크 동기화(manifest+chunks, history 저장본), 충돌 처리. **요청 없으면 건드리지 말 것.** 미리보기 호스트는 인증 끔(`개발 미리보기 · 기기 내 저장`) |
-| (study 추가) | 다중정답 선택 수 `.mcq-count` pill('선택 n/m', 다 고르면 초록)은 사진 문제=사진 밑(.photo-mcq-media), 그 외=선지 바로 위. 발문 사진도 클릭/`.stem-zoom`(사진 모서리, `.stem-photo` 래퍼)으로 `openImageViewer`. 뷰어 버튼은 SVG 아이콘(글리프 ‹›× 쓰지 말 것: 원 중앙에서 어긋남). 자동이동: 채점 결과 화면을 그리지 않고 같은 액션에서 바로 study-next + 슬라이드 인(studyAction 끝). MCQ 채점 후 '↺ 다시 풀기'(study-retry-card, 피드백 옆). 선지 사진 돋보기 `.choice-zoom`→ `openImageViewer`(전체화면, ←/→, 사진 클릭=2배, Esc). 선지 복사/돋보기 커서는 pointer(copy 커서 싫어함). 공유 카드는 '· 공유' 태그·수정/삭제 없음. 삭제 시 연결 카드 묻기: `M.linkedDeletePlan`+`chooseLinkedDecks(...,{mode:'delete'})`(학습 중 삭제·덱 편집 저장 시 지운 카드) |
+| (study 추가) | 다중정답 선택 수 `.mcq-count` pill('선택 n/m', 다 고르면 초록)은 항상 선지 바로 위(사진 문제도 선지 열 안). 발문 사진도 클릭/`.stem-zoom`(사진 모서리, `.stem-photo` 래퍼)으로 `openImageViewer`. 뷰어 버튼은 SVG 아이콘(글리프 ‹›× 쓰지 말 것: 원 중앙에서 어긋남). 뷰어 확대=휠/트랙패드 핀치(커서 기준, ctrl+wheel)·터치 핀치·드래그 이동·더블클릭 초기화·+/-/0 키, 사진 밖 어두운 곳 클릭=닫기(드래그 직후 클릭은 무시), transform 방식(img 절대배치). 자동이동: 채점 결과 화면을 그리지 않고 같은 액션에서 바로 study-next + 슬라이드 인(studyAction 끝). MCQ 채점 후 '↺ 다시 풀기'(study-retry-card, 피드백 옆). 선지 사진 돋보기 `.choice-zoom`→ `openImageViewer`(전체화면, ←/→, 사진 클릭=2배, Esc). 선지 복사/돋보기 커서는 pointer(copy 커서 싫어함). 공유 카드는 '· 공유' 태그·수정/삭제 없음. 삭제 시 연결 카드 묻기: `M.linkedDeletePlan`+`chooseLinkedDecks(...,{mode:'delete'})`(학습 중 삭제·덱 편집 저장 시 지운 카드) |
 | tooltips.mjs | 마우스 올리면 뜨는 설명(native title). pointerover 때 title 없는 버튼에 ACTION/PREF/MODE 표 또는 aria-label로 채움, 학습 dock 버튼은 '· 단축키 X' 덧붙임. 새 버튼 설명은 여기 표에 추가 |
 | shared.mjs | **공유 드라이브** 서버 입출력 `makeShared(api,fs,user)`: Firestore `shared/drive`(+`/chunks`)에 사용자 저장과 같은 청크 형식. 읽기=로그인한 누구나, 쓰기=관리자(M.SHARED_ADMIN, firestore.rules `sharedAdmin()`가 email+email_verified로 강제). account.mjs가 로그인 후 `ctx.sharedDrive` 설정·`hooks.sharedReady`→app `loadShared()` |
 | drag.mjs | 홈 정렬 드래그 |
@@ -59,9 +59,9 @@
 
 ## 4. 데이터 구조 (state, schema 2)
 `{folders[{id,name,parentId,color,star}], decks[{id,name,folderId,color,description,studySettings}], cards[], ratings{cardId:'seen'|'known'|'missed'}, events[], trash[{id,deletedAt,folders,decks,cards(+index),ratings,events}], media{sha256:{data:dataURL}}, settings{sort,layout,theme,shortcuts,sessions{deckId:세션},autoCorrectQuiz,autoCorrectCard,copyBaselines}}`
-카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages 또는 options:[{text,image}] 객체(글자 없으면 '사진 N'), 모든 선지가 사진이면 학습에서 `.choice-photo-grid` 격자, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시. 선지 사진 높이·격자 칸은 `--study-fit-font` 배수라 fitText가 발문과 함께 줄여 스크롤 없이 맞춤(사진 선지면 최소 14px, 늦게 로드된 사진은 load 캡처로 재측정)).
+카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages 또는 options:[{text,image}] 객체(글자 없으면 '사진 N'), 모든 선지가 사진이면 학습에서 `.choice-photo-grid` 격자, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시. 선지 사진 크기 `--choice-img-h`: fitText가 발문 글씨는 유지한 채 스크롤 없이 들어가는 가장 큰 높이(84~480px)를 찾음, 발문을 17px로 줄이면 사진이 25%↑ 커질 때만 줄임, 84px로도 안 되면 글씨 축소(최소 14px) 후 스크롤. 늦게 로드된 사진은 load 캡처로 재측정. 사진 옆 선지 글자가 번호뿐(①, 1, A, '사진 N' — `M.choiceMarkerOnly`)이면 숨김. JSON은 optionImages만 있어도 선지 생성, 빈 글자+사진은 '사진 N'. 빠른 수정 '+ 사진 선지 추가'(글자 없이 사진만)). 사진 문제+사진 선지면 선지 쪽이 넓은 열.
 - MCQ의 `back`은 해설 역할(정답 아님). 클로즈는 `{{정답}}`.
-- 휴지통 카드 기록 `trash[].cards[]={item,index,after}`: after=삭제 때 같은 덱에서 바로 앞 카드 id(''=맨 앞, 2026-12-11 추가·옛 항목은 없음 → index로). `M.restore`는 after 뒤에 끼우고, 그 덱의 저장된 학습 세션(settings.sessions)에도 같은 자리로 되돌림(학습 중 삭제가 세션에서 빼므로 — 안 하면 복구해도 '이어서 학습'에 안 보여 사라진 것처럼 보임).
+- 휴지통 카드 기록 `trash[].cards[]={item,index,after,pos}`: pos=덱 안 1-based 순서(휴지통 표시용 `M.trashOrigins`: '덱 · N번째 카드', 옛 항목은 '약'), after=삭제 때 같은 덱에서 바로 앞 카드 id(''=맨 앞, 2026-12-11 추가·옛 항목은 없음 → index로). `M.restore`는 after 뒤에 끼우고, 그 덱의 저장된 학습 세션(settings.sessions)에도 같은 자리로 되돌림(학습 중 삭제가 세션에서 빼므로 — 안 하면 복구해도 '이어서 학습'에 안 보여 사라진 것처럼 보임).
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
 
 ## 4b. 공유 드라이브 (2026-12-11)
@@ -74,6 +74,8 @@
 ## 5. 함정 (이번에 겪은 것)
 - draw()는 main.innerHTML을 통째로 바꿈 → `.work-target/.shelf-tree` scrollTop은 draw에서 보존함. 새 스크롤 영역 만들면 거기에 추가.
 - 덱 편집 상단 고정: workshop-head(데스크톱) → `.unified-tools` → 선택 바 순서로 sticky, 높이는 app `bindWorkshopSticky`가 --ws-head-h/--ws-tools-h로 측정(draw마다). 선택 바 규칙은 `.workshop .work-split:not(.shelf-open)` 특이도 필요.
+- 휴지통 화면: 날짜별(오늘/어제/날짜) 묶음, 행=[체크][종류·개수 배지][제목(카드는 앞면, 2줄)+'외 n장' / 출처 칩 / 시각][복구 글자버튼·영구삭제]. 상단 요약 '삭제 기록 n건 · 카드 n장'.
+- 새 폴더/새 덱 아이콘 = library-ui `folderPlus`/`deckPlus`(카드 겹침+플러스, 앞 카드 채움 --deck-plus-bg; 초록 버튼은 --lime).
 - 홈/폴더에 덱이 없으면 '없습니다' 문구 대신 `.empty-create` 타일(새 폴더/새 덱, data-action=empty-create — direct-create와 같은 처리, 테스트의 direct-create 로케이터와 겹치지 않게 이름 분리).
 - 다른 덱에서 가져오기 목록: 행 클릭=토글(전에는 단일 선택으로 초기화돼 버그), 이번 편집에서 이동 예정인 카드는 원래 덱 목록·개수에서 숨김(`movedHere`).
 - 홈 → 다른 화면 → 홈: route()가 같은 폴더면 스크롤 복원(homeScroll). 덱 편집 중 사이드바 이동 시 '저장' 후에도 원래 가려던 화면으로.
@@ -117,7 +119,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796933704-a137).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version은 직전 publish 결과).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.

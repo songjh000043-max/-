@@ -355,7 +355,7 @@ h1{font-size:26px}h2{font-size:19px}
 button{border:1.5px solid var(--line);border-radius:var(--control-radius);font-weight:750;box-shadow:inset 0 -2px 0 var(--button-edge);background:var(--surface);color:var(--ink)}
 button:not(:disabled):hover{background:var(--sub)}
 button:not(:disabled):active:not(.grip){transform:translateY(1px);box-shadow:inset 0 -1px 0 var(--button-edge)}
-button.primary,.primary{background:var(--lime);border-color:var(--lime-edge);color:var(--lime-ink);box-shadow:inset 0 -3px 0 var(--lime-edge)}
+button.primary,.primary{--deck-plus-bg:var(--lime);background:var(--lime);border-color:var(--lime-edge);color:var(--lime-ink);box-shadow:inset 0 -3px 0 var(--lime-edge)}
 button.primary:not(:disabled):hover{background:var(--lime);filter:brightness(1.04)}
 button.primary:not(:disabled):active{box-shadow:inset 0 -1px 0 var(--lime-edge)}
 button:disabled{opacity:.48;filter:none}
@@ -1184,9 +1184,9 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .stem-photo>img{display:block}
 .image-viewer .iv-bar:has(.iv-prev:disabled):has(.iv-next:disabled) button{visibility:hidden}
 /* choice photos scale with the fitted text size, so a card with photo choices shrinks to fit instead of scrolling */
-.active-study :is(.study-fit,.photo-mcq) .choice .choice-media img{max-height:calc(var(--study-fit-font,22px)*7)}
-.active-study :is(.study-fit,.photo-mcq) .choice-photo-grid .choice .choice-media img{max-height:calc(var(--study-fit-font,22px)*6)}
-.active-study :is(.study-fit,.photo-mcq) .choice-photo-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--study-fit-font,22px)*5.5)),1fr))}
+
+
+
 /* empty folder / empty drive: create right here instead of an "empty" note */
 .empty-create{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px;padding:6px 0}
 .empty-create-tile{display:grid;justify-items:start;align-content:center;gap:3px;min-height:96px;padding:14px 16px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--sky) 45%,var(--line));background:transparent;color:var(--ink);text-align:left;box-shadow:none}
@@ -1200,3 +1200,56 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 @media(max-width:480px){.empty-create{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.empty-create-tile{min-height:84px;padding:12px}}
 .empty-create .empty-create-tile svg,.empty-create .empty-create-tile .icon{width:26px!important;height:26px!important;min-width:0;padding:0;flex:none;color:var(--sky-ink)}
 .empty-create .empty-create-tile.deck svg{color:var(--good)}
+.trash-origin{display:flex;flex-wrap:wrap;gap:4px 10px;margin:3px 0 1px;font-size:12.5px;color:var(--ink)}
+.trash-origin-item{display:inline-flex;align-items:center;gap:4px;padding:2px 9px 2px 6px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink)}
+.trash-origin-item .icon{width:14px;height:14px;flex:none}
+.trash-origin-item b{font-weight:750}
+.trash-origin-item small{color:var(--muted);font-weight:500}
+.trash-origin .trash-origin-item svg,.trash-origin .trash-origin-item .icon{width:14px!important;height:14px!important;min-width:0!important;padding:0!important;margin:0;border:0;background:none;box-shadow:none}
+.trash-origin .trash-origin-item b,.trash-origin .trash-origin-item{white-space:nowrap;flex-wrap:nowrap;max-width:100%}
+.trash-origin .trash-origin-item b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* trash: readable rows — kind + count badge, title, origin chip, time */
+.trash-summary{margin:6px 0 14px;font-size:14px;color:var(--ink)}.trash-summary b{font-weight:800}.trash-summary span{color:var(--muted)}
+.trash-toolbar{margin:0 0 6px;flex-wrap:wrap;gap:6px}
+.trash-day{display:flex;align-items:baseline;gap:8px;margin:18px 2px 8px;font-size:15px;font-weight:800;color:var(--ink)}.trash-day small{font-size:12px;font-weight:600;color:var(--muted)}
+.trash-list{padding:4px 0;overflow:hidden}
+.trash-row{display:grid!important;grid-template-columns:auto 62px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.trash-row:last-child{border-bottom:0}
+.trash-kind{display:grid;justify-items:center;align-content:center;gap:1px;height:62px;border-radius:14px;background:var(--sky-soft);color:var(--sky-ink);line-height:1}
+.trash-kind svg{width:18px!important;height:18px!important;margin-bottom:3px}
+.trash-kind b{font-size:19px;font-weight:850;font-variant-numeric:tabular-nums}
+.trash-kind small{font-size:11px;font-weight:700}
+.trash-kind.kind-deck{background:color-mix(in srgb,var(--lime) 22%,var(--surface));color:var(--good)}
+.trash-kind.kind-folder{background:color-mix(in srgb,var(--sun) 28%,var(--surface));color:color-mix(in srgb,var(--sun) 40%,var(--ink))}
+.trash-body{display:grid;gap:4px;min-width:0}
+.trash-title{margin:0;display:flex;align-items:baseline;gap:8px;min-width:0}
+.trash-title strong{font-size:15px;font-weight:700;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-width:0}
+.trash-more{flex:none;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.trash-row .trash-origin{margin:0}
+.trash-origin-pos{font-weight:600;opacity:.9}
+.trash-origin-item small{white-space:normal}
+.trash-meta{margin:0;font-size:12px;color:var(--muted)}
+.trash-actions{display:flex;align-items:center;gap:6px}
+.trash-restore{display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:6px 12px;font-weight:700;white-space:nowrap}
+.trash-restore svg{width:16px!important;height:16px!important}
+@media(max-width:600px){
+ .trash-row{grid-template-columns:auto 48px minmax(0,1fr) auto;gap:9px;padding:11px 8px 11px 10px}
+ .trash-kind{height:52px;border-radius:12px}
+ .trash-actions{flex-direction:column;gap:4px}.trash-restore{min-height:36px;padding:6px 9px}.trash-restore span{display:none}
+ .trash-kind b{font-size:16px}.trash-title strong{font-size:14px}
+}
+
+/* choice photos: as big as the space allows (fitText sets --choice-img-h to the largest size that fits without scrolling) */
+.active-study .study-type-mcq .choice .choice-media img{max-height:var(--choice-img-h,220px);max-width:min(100%,calc(var(--choice-img-h,220px)*1.7))}
+.active-study .choice-photo-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--choice-img-h,180px)*1.2)),1fr))}
+.active-study .choice-photo-grid .choice .choice-media img{max-height:var(--choice-img-h,180px);height:var(--choice-img-h,180px);width:100%;max-width:100%;object-fit:contain}
+@media(max-width:480px){.active-study .choice-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.active-study .choice-photo-grid .choice .choice-media img{height:auto;max-height:42vw}}
+@media(max-width:600px){.trash-toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.trash-toolbar button{font-size:12px;padding:6px 3px;min-height:36px;white-space:nowrap}.trash-toolbar>span{grid-column:1/-1}}
+/* image viewer: wheel/pinch zoom with transforms; the dark space around the photo closes it */
+.image-viewer .iv-stage{position:relative;display:block;overflow:hidden;padding:0;margin:16px 16px 0;touch-action:none;cursor:default}
+.image-viewer .iv-stage img,.image-viewer.zoomed .iv-stage img{position:absolute;left:50%;top:50%;width:auto;height:auto;max-width:none;max-height:none;border-radius:6px;background:transparent;box-shadow:0 10px 40px #0008;transform-origin:center;cursor:zoom-in;user-select:none;-webkit-user-drag:none;will-change:transform}
+.image-viewer.zoomed .iv-stage img{cursor:grab}.image-viewer.zoomed .iv-stage img:active{cursor:grabbing}
+/* stem photo + photo choices: give the choices the wider side so their photos can be big */
+@media(min-width:851px){.photo-mcq-layout:has(.choice-media img){grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+.quick-add-photo-choice{margin-top:6px;width:100%;min-height:38px;border:1.5px dashed color-mix(in srgb,var(--sky) 50%,var(--line));background:transparent;color:var(--sky-ink);font-weight:700;box-shadow:none}
+.quick-add-photo-choice .small{font-weight:500}

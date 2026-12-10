@@ -94,7 +94,7 @@ export function trashItems(s,selection){
  if(!fs.size&&!ds.size&&!cs.size)throw Error('선택한 자료가 없습니다.');
  const take=(a,ids)=>a.map((x,index)=>({item:clone(x),index})).filter(x=>ids.has(x.item.id));
  // after: the card just before it in the same deck ('' = it was first), so restore puts it back in the same spot
- const lastIn={},cardsTaken=s.cards.map((c,index)=>{const r=cs.has(c.id)?{item:clone(c),index,after:lastIn[c.deckId]??''}:null;lastIn[c.deckId]=c.id;return r}).filter(Boolean);
+ const lastIn={},nIn={},cardsTaken=s.cards.map((c,index)=>{nIn[c.deckId]=(nIn[c.deckId]||0)+1;const r=cs.has(c.id)?{item:clone(c),index,after:lastIn[c.deckId]??'',pos:nIn[c.deckId]}:null;lastIn[c.deckId]=c.id;return r}).filter(Boolean);// pos: 1-based place in its deck, shown in the trash
  const entry={id:id(),deletedAt:Date.now(),selection:clone(selection),folders:take(s.folders,fs),decks:take(s.decks,ds),cards:cardsTaken,ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>cs.has(k))),events:s.events.filter(e=>cs.has(e.id))};
  s.folders=s.folders.filter(x=>!fs.has(x.id));s.decks=s.decks.filter(x=>!ds.has(x.id));s.cards=s.cards.filter(x=>!cs.has(x.id));for(const c of cs)delete s.ratings[c];s.events=s.events.filter(e=>!cs.has(e.id));s.trash.unshift(entry);return entry
 }
@@ -113,6 +113,18 @@ export function restore(s,entryId){
  // A saved study session of that deck gets the card back too (it was taken out when the card was deleted), at the matching place.
  for(const c of back){const se=s.settings.sessions?.[c.deckId];if(!se||!Array.isArray(se.ids)||se.ids.includes(c.id))continue;const order=s.cards.filter(x=>x.deckId===c.deckId).map(x=>x.id),pos=order.indexOf(c.id),inSession=new Set(se.ids);let at=se.ids.length;for(let k=pos-1;k>=0;k--)if(inSession.has(order[k])){at=se.ids.indexOf(order[k])+1;break}if(at===se.ids.length)for(let k=pos+1;k<order.length;k++)if(inSession.has(order[k])){at=se.ids.indexOf(order[k]);break}const i=Number.isInteger(se.i)?se.i:0;se.ids.splice(at,0,c.id);if(at<i)se.i=i+1;else if(se.complete)se.complete=false}
 s.trash=s.trash.filter(x=>x.id!==entryId);validate(s);return e
+}
+// Where trashed cards came from, per deck: [{deckId,name,gone,positions:[{pos,approx}]}]. pos is the 1-based place in the deck at deletion
+// (older entries without it: the place restore would put it back now, marked approx).
+// A choice label that is only a number/marker (①, 1, 1., (1), A, 사진 3): next to a photo it would just repeat the choice number.
+export const choiceMarkerOnly=t=>/^\s*(?:사진\s*\d+|[\u2460-\u2473\u24f5-\u24fe\u2776-\u277f]|\(?\d{1,2}[.)]?|\(?[A-Ea-e][.)]?)\s*$/.test(String(t||''));
+export function trashOrigins(s,e){
+ const groups=new Map(),inEntry=new Map((e.decks||[]).map(r=>[r.item.id,r.item]));
+ for(const r of [...(e.cards||[])].sort((a,b)=>a.index-b.index)){const did=r.item.deckId;if(!groups.has(did)){const d=s.decks.find(x=>x.id===did)||inEntry.get(did);groups.set(did,{deckId:did,name:d?.name||'삭제된 덱',gone:!d,positions:[]})}
+  let pos=Number.isInteger(r.pos)?r.pos:null,approx=false;
+  if(pos===null){approx=true;const order=s.cards.filter(x=>x.deckId===did);const k=r.after?order.findIndex(x=>x.id===r.after):-1;pos=k>=0?k+2:r.after===''?1:s.cards.slice(0,r.index).filter(x=>x.deckId===did).length+1}
+  groups.get(did).positions.push({pos,approx})}
+ return [...groups.values()]
 }
 export function collectMedia(s){const used=new Set([...s.cards,...s.trash.flatMap(e=>e.cards.map(r=>r.item))].flatMap(cardRefs));for(const k of Object.keys(s.media))if(!used.has(k))delete s.media[k]}
 export function purge(s,ids){const set=new Set(ids);s.trash=s.trash.filter(e=>!set.has(e.id));collectMedia(s)}
@@ -257,7 +269,7 @@ export function parseImportJSON(text){
  // Other names that card generators use for the same types (multi = several correct answers, still mcq).
  const TYPE_ALIASES={multi:'mcq',multiple:'mcq',multiplechoice:'mcq',multianswer:'mcq',mc:'mcq',choice:'mcq',quiz:'mcq','객관식':'mcq','복수정답':'mcq',flashcard:'basic',flash:'basic',card:'basic','플래시카드':'basic',blank:'cloze',fill:'cloze','빈칸':'cloze',short:'text',shortanswer:'text','주관식':'text',photo:'image','사진':'image'};
  const typeOf=x=>{const t=typeof x?.type==='string'?x.type.trim():'';if(!t)return '';const k=t.toLowerCase().replace(/[\s_-]+/g,'');return TYPES.includes(t)?t:TYPE_ALIASES[k]||TYPE_ALIASES[t]||t};
- const isMCQ=x=>x&&typeof x==='object'&&(typeOf(x)==='mcq'||!typeOf(x)&&importList(x.options??x.choices).length>=2);
+ const isMCQ=x=>x&&typeof x==='object'&&(typeOf(x)==='mcq'||!typeOf(x)&&(importList(x.options??x.choices).length>=2||importList(x.optionMedia??x.optionImages??x.choiceImages).length>=2));
  // A literal answer number 0 only makes sense if the file counts options from 0.
  const zeroBased=list.some(x=>isMCQ(x)&&!Array.isArray(x.correctIndices)&&x.correctIndex==null&&answerTokens(x.answerIndex??x.correctAnswer??x.correct??x.answer??x.answers).some(a=>a===0||a==='0'));
  const unresolved=[];
@@ -273,10 +285,12 @@ export function parseImportJSON(text){
   c.backMedia=importMedia(x.backMedia??[x.backImage].filter(Boolean),where);
   if(c.type==='mcq'){
    // A choice may be plain text or an object: {text|label, image|images|media}.
-   const rawOptions=importList(x.options??x.choices),inline=rawOptions.map(v=>v&&typeof v==='object'&&!Array.isArray(v)?importMedia([v.image,v.img,v.photo,...importList(v.images??v.media??v.photos)].filter(Boolean),where+' 선지 사진'):[]);
+   // Photo-only choices: optionImages alone (no options) makes one choice per photo; an empty text next to a photo is fine too.
+   const omRaw=x.optionMedia??x.optionImages??x.choiceImages,rawOptions=(()=>{const r=importList(x.options??x.choices);return r.length||omRaw==null?r:importList(omRaw).map(()=>'')})(),inline=rawOptions.map(v=>v&&typeof v==='object'&&!Array.isArray(v)?importMedia([v.image,v.img,v.photo,...importList(v.images??v.media??v.photos)].filter(Boolean),where+' 선지 사진'):[]);
    c.options=rawOptions.map((v,i)=>{if(v&&typeof v==='object'&&!Array.isArray(v)){const t=importText(v.text??v.label??v.option??v.value??'',where,'options').trim();return t||(inline[i].length?'사진 '+(i+1):'')}return importText(v,where,'options')});
    if(inline.some(l=>l.length))c.optionMedia=inline;
-   {const om=x.optionMedia??x.optionImages??x.choiceImages;if(om!=null){const lists=(Array.isArray(om)?om:importList(om)).map(v=>v==null||v===''?[]:importMedia(Array.isArray(v)?v:[v],where+' 선지 사진'));if(lists.some(l=>l.length))c.optionMedia=c.options.map((_,i)=>lists[i]||[])}}
+   {const om=omRaw;if(om!=null){const lists=(Array.isArray(om)?om:importList(om)).map(v=>v==null||v===''?[]:importMedia(Array.isArray(v)?v:[v],where+' 선지 사진'));if(lists.some(l=>l.length))c.optionMedia=c.options.map((_,i)=>lists[i]||[])}}
+   if(c.optionMedia)c.options=c.options.map((t,i)=>String(t).trim()||((c.optionMedia[i]||[]).length?'사진 '+(i+1):t));
    let idx;
    if(Array.isArray(x.correctIndices))idx=x.correctIndices.map(Number);
    else if(x.correctIndex!=null&&x.correctIndex!=='')idx=[Number(x.correctIndex)];

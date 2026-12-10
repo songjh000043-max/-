@@ -758,8 +758,8 @@ test('JSON choices given as {text,image} objects import with a photo in each cho
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
  await page.locator('#workFile').setInputFiles({name:'photo-choices.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Which?',options:[{text:'①',image:png},{text:'②',image:png},{image:png}],correctIndex:1}]))});
  await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
- await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice .choice-media img')).toHaveCount(3);await expect(page.locator('.choice').nth(2)).toContainText('사진 3');
- await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.choice.right')).toContainText('②');
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice .choice-media img')).toHaveCount(3);await expect(page.locator('.choice').nth(2)).not.toContainText('사진 3');await expect(page.locator('.choice').nth(0)).not.toContainText('①');// marker-only labels next to a photo are hidden (the choice number is already shown)
+ await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.choice').nth(1)).toHaveClass(/right/);
 });
 
 test('shared drive tab: read-only mirror, study with private records, copy to my drive',async({page})=>{

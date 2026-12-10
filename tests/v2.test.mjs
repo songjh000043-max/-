@@ -391,3 +391,18 @@ test('restored card returns to its old place in its deck and in the saved study 
  assert.deepEqual(se.ids,['a1','a2','a3','a4']);assert.equal(se.i,2);// the restored card is the current one again
  const f=M.trashItems(s,[{kind:'card',id:'a0'}]);M.restore(s,f.id);assert.equal(s.cards.filter(c=>c.deckId===A.id)[0].id,'a0');
 });
+test('trash shows which deck and which place a card came from',()=>{
+ const s=M.empty(),A=M.createDeck(s,'해부'),B=M.createDeck(s,'생리');const mk=(id,deckId)=>({id,deckId,type:'basic',front:id,back:'x'});
+ s.cards=[mk('a1',A.id),mk('b1',B.id),mk('a2',A.id),mk('a3',A.id)];M.validate(s);
+ const e=M.trashItems(s,[{kind:'card',id:'a3'},{kind:'card',id:'b1'}]);
+ assert.deepEqual(M.trashOrigins(s,e).map(g=>[g.name,g.positions.map(p=>p.pos)]),[['해부',[3]],['생리',[1]]].sort((x,y)=>x[0]==='생리'?-1:1));
+ const old=structuredClone(e);for(const r of old.cards){delete r.pos;delete r.after}// entries made before this change: estimated
+ assert.ok(M.trashOrigins(s,old).every(g=>g.positions.every(p=>p.approx)));
+});
+test('JSON photo-only choices: optionImages alone or empty texts make choices',()=>{
+ const img='data:image/png;base64,iVBORw0KGgo=';
+ const a=M.parseImportJSON(JSON.stringify([{question:'사진 고르기',optionImages:[img,img,img],answer:2}])).cards[0];
+ assert.equal(a.type,'mcq');assert.deepEqual(a.options,['사진 1','사진 2','사진 3']);assert.equal(a.optionMedia.length,3);
+ const b=M.parseImportJSON(JSON.stringify([{question:'q',options:['','①','③'],optionImages:[img,img,img],answer:1}])).cards[0];
+ assert.deepEqual(b.options,['사진 1','①','③']);assert.ok(M.choiceMarkerOnly('①')&&M.choiceMarkerOnly('사진 1')&&!M.choiceMarkerOnly('① 결핵'));
+});
