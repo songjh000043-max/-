@@ -725,6 +725,10 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 @media(max-width:850px){.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{font-size:11px}}
 /* Active navigation marker is a single rounded surface sliding behind menu labels. */
 #nav{position:relative;isolation:isolate}
-#nav .nav-cursor{position:absolute;inset-inline:0;border:1.5px solid color-mix(in srgb,var(--sky) 50%,var(--line));background:var(--sky-soft);border-radius:14px;pointer-events:none;z-index:0}
+#nav .nav-cursor{position:absolute;top:0;inset-inline:0;border:1.5px solid color-mix(in srgb,var(--sky) 50%,var(--line));background:var(--sky-soft);border-radius:14px;pointer-events:none;z-index:0;transition:none;transform-origin:top left}
 #nav>button{position:relative;z-index:1}
 #nav>button.active,#nav>button.active:hover{background:transparent;border-color:transparent;box-shadow:none;color:var(--sky-ink)}
+
+/* Only the persistent cursor supplies a filled menu highlight. */
+#nav>button:not(:disabled):hover{background:transparent;color:var(--sky-ink)}
+#nav>button:not(:disabled):active{transform:none;box-shadow:none}

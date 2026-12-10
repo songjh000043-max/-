@@ -528,3 +528,19 @@ test('menu cursor slides and selection mode animates only on entering and leavin
  await clear();await navTo(page,'settings');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','settings');expect(await motions()).toContain('nav-cursor-slide');
  await page.emulateMedia({reducedMotion:'reduce'});await clear();await navTo(page,'home');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','home');expect(await motions()).toEqual([])
 });
+
+test('sidebar indicator stays mounted and moves continuously even when interrupted',async({page})=>{
+ await page.setViewportSize({width:1440,height:850});await page.emulateMedia({reducedMotion:'no-preference'});await open(page);
+ const cursor=page.locator('#nav .nav-cursor'),home=page.locator('#nav [data-nav="home"]');
+ const top=el=>el.evaluate(e=>e.getBoundingClientRect().top-e.closest('#nav').getBoundingClientRect().top);
+ const start=await top(home);await cursor.evaluate(el=>{window.originalCursor=el;window.originalHome=document.querySelector('#nav [data-nav="home"]')});
+ await navTo(page,'favorites');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','favorites');
+ const dest=await top(page.locator('#nav [data-nav="favorites"]'));
+ const samples=await cursor.evaluate(el=>{const a=el.getAnimations().find(a=>a.id==='nav-cursor-slide');a.pause();return [0,65,130,195,259.9].map(t=>{a.currentTime=t;return el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top})});
+ expect(samples[0]).toBeCloseTo(start,0);expect(samples[4]).toBeCloseTo(dest,0);for(let i=1;i<samples.length;i++)expect(samples[i]).toBeGreaterThan(samples[i-1]);
+ const mid=await cursor.evaluate(el=>{const a=el.getAnimations().find(a=>a.id==='nav-cursor-slide');a.currentTime=130;return el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top});
+ await navTo(page,'settings');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','settings');
+ const result=await cursor.evaluate(el=>{const a=el.getAnimations().find(a=>a.id==='nav-cursor-slide');a.pause();a.currentTime=0;const start=el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top;a.finish();return {start,end:el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top,same:el===window.originalCursor&&document.querySelector('#nav [data-nav="home"]')===window.originalHome}});
+ expect(result.same).toBeTruthy();expect(result.start).toBeCloseTo(mid,0);expect(result.end).toBeCloseTo(await top(page.locator('#nav [data-nav="settings"]')),0);
+ await page.emulateMedia({reducedMotion:'reduce'});await navTo(page,'home');await expect(home).toHaveAttribute('aria-current','page');expect(await top(cursor)).toBeCloseTo(start,0);expect(await cursor.evaluate(el=>el.getAnimations().length)).toBe(0)
+});

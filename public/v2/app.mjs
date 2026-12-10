@@ -57,19 +57,41 @@ function route(r){if(r!=='settings')ctx.suspendedStudy=null;if(ctx.route==='stud
 let themePending=null;
 function applyTheme(){if(!ctx.ready)return;const t=themePending?.key===accountKey&&!ctx.locked?themePending.value:ctx.state.settings.theme;const dark=t==='dark'||t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('dc2-theme-hint',dark?'dark':'light')}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#222f40':'#ffffff');const toggle=$('#theme');toggle.setAttribute('aria-checked',String(dark));toggle.title=dark?'라이트 모드로 전환':'다크 모드로 전환';}
 async function setTheme(value){if(ctx.locked)return;if(themePending?.key===accountKey)return;const token={key:accountKey,value};themePending=token;applyTheme();try{await mutate(s=>s.settings.theme=value,{render:false})}finally{if(themePending===token)themePending=null;applyTheme()}}
-let navMarkup='';
-function nav(){const favoriteCount=ctx.state.cards.filter(c=>c.star).length+ctx.state.folders.filter(f=>f.star).length;const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];const markup=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':r==='favorites'&&favoriteCount?'<small>'+favoriteCount+'</small>':'')+'</button>').join('');if(markup!==navMarkup){
- const root=$('#nav'),old=root.querySelector('.nav-cursor'),prior=root.querySelector('[data-nav].active')?.dataset.nav;
- const oldRect=old?.getBoundingClientRect(),rootRect=root.getBoundingClientRect();
- root.innerHTML='<span class="nav-cursor" aria-hidden="true" hidden></span>'+markup;navMarkup=markup;
- const cursor=root.querySelector('.nav-cursor'),active=root.querySelector('[data-nav].active');if(!active)return;
- active.setAttribute('aria-current','page');cursor.hidden=false;
- const top=active.offsetTop,height=active.offsetHeight;cursor.style.top=top+'px';cursor.style.height=height+'px';
- if(oldRect&&oldRect.height&&prior!==ctx.route&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-  const from=oldRect.top-rootRect.top;
-  cursor.animate?.([{transform:'translateY('+(from-top)+'px)',height:oldRect.height+'px'},{transform:'translateY(0)',height:height+'px'}],{id:'nav-cursor-slide',duration:200,easing:'cubic-bezier(.2,.75,.25,1)'})
+// Keep a single indicator and the same menu buttons for the entire app lifetime.
+let navMotion=null;
+function positionNavCursor(root,move){
+ const cursor=root.querySelector('.nav-cursor'),active=root.querySelector('[data-nav].active');
+ if(!cursor)return;
+ if(!active){navMotion?.cancel();navMotion=null;cursor.hidden=true;return}
+ const top=active.offsetTop,height=active.offsetHeight,transform='translateY('+top+'px)',visible=!cursor.hidden;
+ if(visible&&cursor.style.transform===transform&&cursor.style.height===height+'px')return;
+ // Read the currently painted location, not the previous destination. This
+ // also works when a new menu is clicked while the old animation is running.
+ const from=visible?cursor.getBoundingClientRect():null,rootTop=root.getBoundingClientRect().top;
+ navMotion?.cancel();navMotion=null;
+ cursor.style.transform=transform;cursor.style.height=height+'px';cursor.hidden=false;
+ if(move&&from&&from.height>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&Math.abs(from.top-rootTop-top)>.1){
+  const animation=cursor.animate?.([{transform:'translateY('+(from.top-rootTop)+'px)',height:from.height+'px'},{transform,height:height+'px'}],{id:'nav-cursor-slide',duration:260,easing:'cubic-bezier(.42,0,.22,1)',fill:'none'});
+  if(animation){navMotion=animation;animation.finished.then(()=>{if(navMotion===animation)navMotion=null},()=>{if(navMotion===animation)navMotion=null})}
  }
-}}
+}
+function nav(){
+ const root=$('#nav'),items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];
+ if(!root.querySelector('.nav-cursor')){
+  root.innerHTML='<span class="nav-cursor" aria-hidden="true" hidden></span>'+items.map(([r,i,label])=>'<button type="button" data-nav="'+r+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span></button>').join('');
+  if('ResizeObserver' in window){const observer=new ResizeObserver(()=>positionNavCursor(root,false));observer.observe(root);for(const b of root.querySelectorAll('[data-nav]'))observer.observe(b)}
+ }
+ const prior=root.querySelector('[data-nav].active')?.dataset.nav;
+ const favoriteCount=ctx.state.cards.filter(c=>c.star).length+ctx.state.folders.filter(f=>f.star).length;
+ for(const button of root.querySelectorAll('[data-nav]')){
+  const r=button.dataset.nav,active=ctx.route===r,count=r==='favorites'?favoriteCount:r==='drafts'?ctx.drafts.length:0;
+  button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+  const badge=button.querySelector('small');
+  if(count){const small=badge||button.appendChild(document.createElement('small'));if(small.textContent!==String(count))small.textContent=String(count)}
+  else badge?.remove()
+ }
+ positionNavCursor(root,prior!==ctx.route)
+}
 let lastView=null;
 const viewAnimations=new Set();
 function cancelViewMotion(){for(const animation of viewAnimations)animation.cancel();viewAnimations.clear()}
