@@ -18,7 +18,8 @@
 ## 2. 빠른 작업 루프
 1. 관련 코드 grep (아래 지도 참고) → 수정
 2. `find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;` + `npm test` (1초)
-3. 전체 로컬 실행은 `--fully-parallel --workers=2`(~1.4분, 부하로 가끔 flake). 관련 브라우저 테스트만: `PW_CHANNEL=chrome npx playwright test --reporter=line -g "키워드"` (10~20초)
+3. **빨리 실패하게**: 로컬 Playwright는 항상 `--timeout=15000 --max-failures=2`(기본 60초 타임아웃 × 실패 수십 개 = 10분 낭비 사례 있음). UI의 data-action/data-mode/클래스/문구를 바꾸기 전에 `grep -c` 로 tests 참조 수 확인.
+   전체 로컬 실행은 `--fully-parallel --workers=2`(~1.4분, 부하로 가끔 flake). 관련 브라우저 테스트만: `PW_CHANNEL=chrome npx playwright test --reporter=line -g "키워드"` (10~20초)
    (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome)
 4. 시각 확인(레포 밖 하니스, 3개 뷰포트 ~10초):
    `cd /home/claude/- && PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
@@ -87,7 +88,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796915234-033d = b4bdaf8).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796917128-ccf6 = 233c27d).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
