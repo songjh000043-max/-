@@ -29,7 +29,7 @@
 5. 화면 확인(레포 밖 하니스, ~10초): `PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
    (`/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq/cloze/commitAndStudy/shot/dark, `*.shot.mjs`, 결과 `/home/claude/shots/*.png`). 직접 보고 확인, 사용자에게 "테스트해 보세요" 떠넘기지 않기.
 6. 한 커밋으로 묶어 push(sw.js 캐시 bump 포함) → 미리보기 갱신(8장) → **바로 답변**. CI·운영 확인(10장)은 다음 요청 시작 때 `gh run list`로, 실패면 그것부터 고침.
-7. 끝낼 때: 항목별 ✓/✗, 못 한 것과 이유, 사용자가 확인할 것 한 줄.
+7. 끝낼 때: 항목별 ✓/✗, 못 한 것과 이유, 사용자가 확인할 것 한 줄. **보고·답변은 항상 한국어로**(사용자 요청).
 8. "왜 오래 걸렸어?" 같은 질문은 3줄(원인/고친 것/앞으로). 표·스프레드시트 만들지 않기. 분 단위 시간 지어내지 않기.
 9. 기록·데이터: 저장 형식/id 변경 금지(필요하면 먼저 질문). 기존 학습 기록이 덮이거나 리셋되는 경로가 없는지 확인.
 10. 배운 규칙은 덧붙이지 말고 이 파일의 해당 부분을 현재 상태로 고쳐 쓰기.
