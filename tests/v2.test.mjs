@@ -193,3 +193,14 @@ test('grouping sibling decks preserves identities, order, ratings, cards and ses
  assert.deepEqual(s.decks.filter(d=>d.folderId===f.id).map(d=>d.id),[a.id,b.id]);assert.equal(other.folderId,'f');
  assert.deepEqual(s.cards,before.cards);assert.deepEqual(s.ratings,before.ratings);assert.deepEqual(s.events,before.events);assert.deepEqual(s.settings,before.settings);assert.deepEqual(s.media,before.media);M.validate(s);
 });
+
+import {confirmPull} from '../public/v2/account.mjs';
+test('pull confirmation offers two clear choices without manual backup controls',async()=>{
+ const calls=[],ctx={ask:(...args)=>{calls.push(args);return Promise.resolve(null)}};
+ assert.equal(await confirmPull(ctx,{automatic:true}),null);
+ assert.equal(calls[0][0],'서버에 변경사항이 있습니다');
+ assert.match(calls[0][1],/학습 기록이 서버 자료로 교체/);
+ assert.doesNotMatch(calls[0][1],/JSON|<button|백업/);
+ assert.deepEqual(calls[0][2],{ok:'불러오기',cancel:'현재 자료 유지'});
+ assert.equal(await confirmPull({ask:()=>Promise.resolve(true)}),true);
+});

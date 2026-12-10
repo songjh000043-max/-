@@ -17,6 +17,9 @@ export function syncDirectionPlan(record,head){
 }
 // A dismissed conflict is never silently overwritten or repeatedly prompted.
 export function conflictPromptDecision({conflict,prompted,manual,running,online,canApply}){return !conflict||prompted?'none':!online?'offline':manual||running||!canApply?'defer':'prompt'}
+export function confirmPull(ctx,{automatic=false}={}){
+ return ctx.ask(automatic?'서버에 변경사항이 있습니다':'서버 자료를 불러올까요?','<p>서버 자료를 불러올까요? 현재 기기의 덱과 학습 기록이 서버 자료로 교체됩니다.</p>',{ok:'불러오기',cancel:'현재 자료 유지'})
+}
 /* Hosting preview URLs never open the production account or migrate cloud data. */
 export async function initAccount(ctx,hooks){
  const label=$('#syncStatus'),login=$('#login'),pushButton=$('#syncPush'),pullButton=$('#syncPull');
@@ -124,9 +127,10 @@ export async function initAccount(ctx,hooks){
   },1800)
  }
  async function confirmDirection(direction,local,remote,{automatic=false}={}){
-  const pull=direction==='pull',name=pull?'서버 → 이 기기':'이 기기 → 서버';
-  const desc=automatic?'이 기기와 서버에 서로 다른 변경사항이 있습니다. 서버 자료를 불러오면 이 기기의 덱과 학습 기록이 교체됩니다. 취소하면 현재 자료를 유지합니다.':pull?'이 기기의 저장된 덱과 학습 기록을 서버 자료로 교체합니다.':'서버의 덱과 학습 기록을 이 기기의 자료로 교체합니다. 다른 기기에도 이 변경이 반영될 수 있습니다.';
-  return ctx.ask(automatic?'동기화 충돌 · 서버 자료를 불러올까요?':name+' · 덮어쓰기 확인','<div class="stack"><p>'+desc+'</p><p><strong>이 기기</strong> · '+summary(local)+'</p><p><strong>서버</strong> · '+summary(remote)+'</p><p class="small muted">자동 병합이 아닙니다. 교체 전 양쪽 자료를 이 기기에 별도 백업합니다. 안전을 위해 JSON 파일도 내려받을 수 있습니다.</p><button type="button" id="syncBackupLocal">이 기기 자료 JSON 백업</button>'+(remote?'<button type="button" id="syncBackupServer">서버 자료 JSON 백업</button>':'')+'</div>',{ok:pull?'서버 자료 불러오기':'서버 자료 덮어쓰기',danger:true,onOpen:()=>{$('#syncBackupLocal').onclick=()=>backupDownload(local,'daily-cards-device-before-sync.json');const b=$('#syncBackupServer');if(b)b.onclick=()=>backupDownload(remote,'daily-cards-server-before-sync.json')}})
+  if(direction==='pull')return confirmPull(ctx,{automatic});
+  const name='이 기기 → 서버';
+  const desc='서버의 덱과 학습 기록을 이 기기의 자료로 교체합니다. 다른 기기에도 이 변경이 반영될 수 있습니다.';
+  return ctx.ask(name+' · 덮어쓰기 확인','<div class="stack"><p>'+desc+'</p><p><strong>이 기기</strong> · '+summary(local)+'</p><p><strong>서버</strong> · '+summary(remote)+'</p><p class="small muted">자동 병합이 아닙니다. 교체 전 양쪽 자료를 이 기기에 별도 백업합니다. 안전을 위해 JSON 파일도 내려받을 수 있습니다.</p><button type="button" id="syncBackupLocal">이 기기 자료 JSON 백업</button>'+(remote?'<button type="button" id="syncBackupServer">서버 자료 JSON 백업</button>':'')+'</div>',{ok:'서버 자료 덮어쓰기',danger:true,onOpen:()=>{$('#syncBackupLocal').onclick=()=>backupDownload(local,'daily-cards-device-before-sync.json');const b=$('#syncBackupServer');if(b)b.onclick=()=>backupDownload(remote,'daily-cards-server-before-sync.json')}})
  }
  async function requestDirection(direction,{automatic=false}={}){
   const a=active;if(!a||a.manual||ctx.locked||!['pull','push'].includes(direction))return;
