@@ -1183,3 +1183,20 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .stem-photo{position:relative;display:block;width:fit-content;max-width:100%;margin-inline:auto}
 .stem-photo>img{display:block}
 .image-viewer .iv-bar:has(.iv-prev:disabled):has(.iv-next:disabled) button{visibility:hidden}
+/* choice photos scale with the fitted text size, so a card with photo choices shrinks to fit instead of scrolling */
+.active-study :is(.study-fit,.photo-mcq) .choice .choice-media img{max-height:calc(var(--study-fit-font,22px)*7)}
+.active-study :is(.study-fit,.photo-mcq) .choice-photo-grid .choice .choice-media img{max-height:calc(var(--study-fit-font,22px)*6)}
+.active-study :is(.study-fit,.photo-mcq) .choice-photo-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(var(--study-fit-font,22px)*5.5)),1fr))}
+/* empty folder / empty drive: create right here instead of an "empty" note */
+.empty-create{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px;padding:6px 0}
+.empty-create-tile{display:grid;justify-items:start;align-content:center;gap:3px;min-height:96px;padding:14px 16px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--sky) 45%,var(--line));background:transparent;color:var(--ink);text-align:left;box-shadow:none}
+.empty-create-tile .icon{width:26px;height:26px;color:var(--sky-ink)}
+.empty-create-tile strong{font-size:15px}
+.empty-create-tile small{font-size:12px;color:var(--muted);font-weight:500}
+.empty-create-tile.deck{border-color:color-mix(in srgb,var(--lime) 55%,var(--line))}
+.empty-create-tile.deck .icon{color:var(--good)}
+.empty-create-tile:hover{background:var(--surface);border-style:solid}
+.library-list .empty-create{padding:10px}
+@media(max-width:480px){.empty-create{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.empty-create-tile{min-height:84px;padding:12px}}
+.empty-create .empty-create-tile svg,.empty-create .empty-create-tile .icon{width:26px!important;height:26px!important;min-width:0;padding:0;flex:none;color:var(--sky-ink)}
+.empty-create .empty-create-tile.deck svg{color:var(--good)}

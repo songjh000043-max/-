@@ -313,7 +313,7 @@ async function onAction(d,b,e){
   await openWorkshop(null,draft);
   toast(ids.length+'장의 카드를 새 덱 작성본에 복사했습니다.');break
  }
- case'direct-create':await createDirect(k);break;
+ case'direct-create':case'empty-create':await createDirect(k);break;
  case'add-card':{const mode=await chooseCardMethod();if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':{const c=ctx.state.cards.find(x=>x.id===id);if(c){await openWorkshop(c.deckId);await openEditor(active(),id)}break}case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
  case'draft-select-mode':ctx.draftSelectMode=!ctx.draftSelectMode;ctx.draftSelected.clear();draw();break;
@@ -493,11 +493,12 @@ function bindMobileStudy(){
  const dock=main.querySelector('.study-dock');if(!dock)return;
  const question=main.querySelector('.question'),body=question?.querySelector('.photo-mcq-options')||question?.querySelector('.study-question-body');
  let signature='',frame=0;
- const fitText=()=>{if(!dock.isConnected||!question?.isConnected||!body)return;const fit=question.classList.contains('study-fit')||question.classList.contains('photo-mcq')&&innerWidth>=851;if(!fit)return;const constrained=getComputedStyle(body).overflowY==='auto';const mcq=question.classList.contains('study-type-mcq'),max=mcq?(innerWidth<=850?21:25):(innerWidth<=850?30:36),min=mcq?13:18;const key=[body.clientWidth,body.clientHeight,innerWidth,innerHeight,constrained].join(':');if(key===signature)return;signature=key;
+ const fitText=()=>{if(!dock.isConnected||!question?.isConnected||!body)return;const fit=question.classList.contains('study-fit')||question.classList.contains('photo-mcq')&&innerWidth>=851;if(!fit)return;const constrained=getComputedStyle(body).overflowY==='auto';const mcq=question.classList.contains('study-type-mcq'),photos=!!question.querySelector('.choice-media img'),max=mcq?(innerWidth<=850?21:25):(innerWidth<=850?30:36),min=mcq?(photos?14:13):18;const key=[body.clientWidth,body.clientHeight,innerWidth,innerHeight,constrained].join(':');if(key===signature)return;signature=key;
   const set=n=>question.style.setProperty('--study-fit-font',n+'px');if(!constrained){set(mcq?Math.min(max,innerWidth<=850?19:22):max);return}const fold=question.querySelector('.photo-fold[open]');if(fold)fold.open=false; // size text as if the folded photo were closed, so opening it never shrinks the text
   set(max);const fits=()=>body.scrollHeight<=body.clientHeight+2&&body.scrollWidth<=body.clientWidth+2;if(!fits()){let lo=min,hi=max;set(min);if(fits()){while(lo<hi){const mid=Math.ceil((lo+hi)/2);set(mid);if(fits())lo=mid;else hi=mid-1}set(lo)}}if(fold)fold.open=true;question.dataset.fitSize=question.style.getPropertyValue('--study-fit-font');
  };
  const measure=()=>{if(!dock.isConnected)return;dock.parentElement.style.setProperty('--dock-h',dock.getBoundingClientRect().height+'px');cancelAnimationFrame(frame);frame=requestAnimationFrame(fitText)};
+ question?.addEventListener('load',e=>{if(e.target.tagName==='IMG'&&dock.isConnected){signature='';measure()}},true); // a photo that loads late changes how much fits
  measure();if('ResizeObserver' in window){const observer=new ResizeObserver(()=>{if(!dock.isConnected){observer.disconnect();return}measure()});observer.observe(dock);if(question)observer.observe(question);if(body)observer.observe(body);if(dockObserver)dockObserver.disconnect();dockObserver=observer}document.fonts?.ready?.then(()=>{if(dock.isConnected){signature='';measure()}});
 }
 let dockObserver;
