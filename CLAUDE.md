@@ -33,11 +33,11 @@
 | index.html | 셸: header(#menu,#brand,#globalSearch,#theme,#guide,#login), aside#sidebar(#nav,#syncStatus), main#main, dialog#modal(#modalBody,#modalFooter), #toast |
 | app.mjs (70KB, 허브) | `ctx` 전역 상태, IndexedDB(read/store), `mutate(fn,{render})`(구조복제→fn→M.validate→저장→draw), `route(r)`, `draw()`(route별 view 함수로 main.innerHTML 교체), `onAction`(data-action 디스패처, L227~), 설정 화면 `settings()`, 가이드 `guide()`, 워크숍 열기 `openWorkshop`, `bindMobileStudy`(학습 화면 **글씨 자동맞춤 fitText**, L428~), 이벤트 위임(click/change/input/paste/dblclick/keydown) |
 | model.mjs | 순수 데이터 모델. 스키마 v2, `validate`, 폴더/덱 CRUD, `trashItems/restore/purge`, MCQ(`answerIndices,grade,choiceOrder`), 검색, 클로즈, 연결카드(`linkedEditPlan/applyLinkedEdits`), **JSON 가져오기 `parseImportJSON`**(별칭·정답번호/문자/원문자·코드펜스) |
-| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
+| library-ui.mjs | 홈/덱 관리/검색/즐겨찾기/휴지통 view, 덱 타일 버튼 [▶ 학습(continue: 미완 세션 있으면 이어서, 없으면 처음부터)][⏮ 처음부터(all)][오답 복습(missed)], `esc, icon(이름), ib(icon button), star, progressBar, counts, mediaImg` |
 | workshop.mjs | **덱 편집은 "워크숍"(작업본)에서** → `commitWorkshop` 때 실제 반영. 덱 학습설정 PREFS(random, gradingMode, shuffleChoices), 자동이동 스위치(autoCorrectQuiz/Card) |
 | editor.mjs | 카드 1장 에디터(`editorView`, #frontEditor/#backEditor rich, #choices, #correctChoice, #explanation, #cardNote), 인라인 일괄작성 `bulkView`(data-field=…), 데이터 가져오기 `importData` |
 | shelf.mjs | 워크숍 좌우 분할 "다른 덱에서 가져오기", 드래그, undo/redo 히스토리 |
-| study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(지연 0), 학습 중 삭제, 랩수치 `labPanel`(card.labs 필드, 자동인식 없음), 빠른 수정 사진 편집 |
+| study.mjs | 학습 세션(`ctx.session`: ids,i,attempts,results…), `studyView`(문제/선지/정답/해설/하단 dock), `studyAction`(study-*/cloze-*), 빠른 수정 `quickEdit`, 단축키 `studyKey`, 자동이동 `scheduleAuto`(지연 0), 학습 중 삭제, 랩수치 `labPanel`(card.labs 필드, 자동인식 없음), 빠른 수정 사진 편집, 카드 이동 패널 `jumpPanel`/`bindStudyPanel`(상단 위치 버튼, 검색, s.jumpOpen은 세션 저장 제외) |
 | table-text.mjs | 해설 표(마크다운 파이프/TSV) 렌더 `explanationHtml`, 엑셀 붙여넣기 변환, "표" 버튼 |
 | shortcuts.mjs | 단축키 목록/바인딩(나중에 추가된 edit/remove는 빈 키 자동 배정) |
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
@@ -53,6 +53,7 @@
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
 
 ## 5. 함정 (이번에 겪은 것)
+- 모바일 CSS에 `aside{visibility:hidden…}` 전역 규칙(사이드바용) → 새 패널에 `<aside>` 쓰지 말 것.
 - 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.
 - #frontEditor는 rich → 에디터로 만든 카드는 `frontHtml`이 있음(서식 없으면 plain 취급하도록 처리).
 - 테스트에서 컴포저는 닫힘 애니메이션 중 → 400ms 대기 후 `#inlineComposer` 존재로 판단.
