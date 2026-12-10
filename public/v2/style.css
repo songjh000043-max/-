@@ -754,3 +754,26 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .folder-back span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .folder-back:hover{border-color:var(--sky)}
 @media(max-width:850px){.library-toolbar.has-parent{justify-content:flex-start;gap:7px}.folder-back{min-height:38px;max-width:100%}.library-toolbar.has-parent>.row{max-width:100%;flex-wrap:wrap}}
+
+/* Inline card composer and stable workshop columns. */
+.workshop,.work-split,.work-target,.work-target>[data-group=card]{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+.workshop .work-split.shelf-open{grid-template-columns:minmax(0,var(--shelf-ratio,40%)) 12px minmax(0,1fr)}
+.workshop .cardrow{width:100%;min-width:0;max-width:100%;grid-template-columns:auto minmax(0,1fr) auto}
+.workshop .cardrow:has(input[data-select]){grid-template-columns:auto auto minmax(0,1fr) auto}
+.workshop .cardrow>.grow{width:100%;min-width:0;overflow:hidden}
+.workshop .cardrow .card-prompt-preview,.workshop .cardrow p.ellipsis,.workshop .cardrow .origin-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.inline-composer{min-width:0;max-width:100%;width:100%;padding:12px;overflow:hidden}
+.inline-compose{max-width:none;width:100%;margin:0;grid-template-columns:minmax(0,1fr)}
+.inline-compose .bulk-card,.inline-compose .bulk-fields>div{min-width:0;max-width:100%}
+.compose-modes button[aria-pressed=true]{background:var(--sky-soft);color:var(--sky-ink);border-color:var(--sky)}
+.compose-toggle .tool-chevron{transition:transform 180ms var(--ease)}.compose-toggle[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
+.workshop .attach-panel{animation:none}
+.workshop [data-group=card][inert]{opacity:.65}
+@media(min-width:851px){.workshop-head{top:var(--header-h,74px);isolation:isolate;background:var(--bg);z-index:3;padding-top:12px}.workshop-head::before{content:'';position:absolute;z-index:-1;inset:-4px -2px 0;background:var(--bg);pointer-events:none}}
+@media(max-width:850px){.workshop .work-split.shelf-open{display:block}.workshop .cardrow{grid-template-columns:40px minmax(0,1fr)}.workshop .cardrow:has(input[data-select]){grid-template-columns:24px 36px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.compose-toggle .tool-chevron{transition:none}}
+
+/* Keep nested rows and the sticky heading opaque throughout route transitions. */
+.workshop .workshop-head{min-width:0;max-width:100%;background:var(--bg)}
+.workshop .work-target>[data-group=card]{width:100%;overflow:hidden}
+.workshop .cardrow>.ops{min-width:0;max-width:100%}
