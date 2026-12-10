@@ -1266,3 +1266,16 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .share-option{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left;border-radius:14px;min-height:56px}
 .share-option svg{width:22px!important;height:22px!important;color:var(--sky-ink)}
 .share-option strong{display:block;font-size:14.5px}.share-option small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--muted);white-space:normal}
+/* flashcards with photos: photos shrink so question + photo + answer fit on one screen (fitText sets --fit-img-h) */
+.active-study .study-type-basic.study-fit .study-question-body img{max-height:var(--fit-img-h,32vh);width:auto;max-width:100%;object-fit:contain}
+.active-study .study-type-basic.study-fit .study-question-body{align-content:center}
+/* calmer sizes: flashcard answer and explanations */
+.active-study .flash-answer .prompt.flash-a{font-size:min(calc(var(--study-fit-font,30px)*.8),27px);line-height:1.45;font-weight:700}
+.active-study .flash-q{font-size:min(calc(var(--study-fit-font,30px)*.62),22px)}
+.active-study .question .answer,.active-study .study-type-mcq .answer,.active-study .study-type-basic .answer,.active-study .study-type-cloze .answer{font-size:clamp(13.5px,1.05vw,15.5px);line-height:1.6}
+.active-study .question .answer .text-table{font-size:.95em}
+.fit-measuring,.fit-measuring *{transform:none!important;translate:none!important;scale:none!important}
+/* never squeeze revealed flashcard parts (squeezed children hide overflow from fitText) */
+.active-study .flash-revealed>*{flex-shrink:0}
+.active-study .study-type-basic .study-question-body{grid-auto-rows:max-content}
+.active-study .study-type-basic .study-question-body>*{flex-shrink:0;min-height:auto}
