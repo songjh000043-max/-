@@ -11,7 +11,7 @@ const current=ctx=>ctx.state.cards.find(c=>c.id===ctx.session?.ids[ctx.session.i
 const copySession=s=>{const {busy,clock,prefOverride,...rest}=s;return {...structuredClone(rest),visited:[...s.visited]}};
 const selection=s=>Array.isArray(s.selectedIndices)?s.selectedIndices:Number.isInteger(s.selected)&&s.selected>=0?[s.selected]:[];
 function capture(s){if(s.ids[s.i])s.attempts[s.ids[s.i]]={submitted:s.submitted,answer:s.answer,selected:s.selected,selectedIndices:[...selection(s)],opened:[...s.opened],rating:s.rating,attemptId:s.attemptId,choices:structuredClone(s.choices)}}
-const effectivePrefs=ctx=>prefs(ctx.state,deckFor(ctx));
+const effectivePrefs=ctx=>prefs(ctx.state,deckFor(ctx)||ctx.state.decks.find(d=>d.id===current(ctx)?.deckId));
 function prepare(ctx){const s=ctx.session,c=current(ctx),old=c&&s.attempts[c.id];Object.assign(s,old?structuredClone(old):{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',attemptId:id(),choices:c?.type==='mcq'?choiceOrder(c,effectivePrefs(ctx).shuffleChoices):[]});s.selectedIndices=old?(Array.isArray(old.selectedIndices)?[...old.selectedIndices]:Number.isInteger(old.selected)&&old.selected>=0?[old.selected]:[]):[];s.selected=s.selectedIndices[0]??-1;s.complete=s.i>=s.ids.length}
 function tick(s){if(s.clock){s.elapsedMs+=(Date.now()-s.clock);s.clock=Date.now()}}
 async function persist(ctx,{rating=null,draw=true}={}){

@@ -181,9 +181,9 @@ export function cardContentPatch(before,after){
  const patch={};for(const g of CONTENT_GROUPS)if(before.type!==after.type||JSON.stringify(groupValue(before,g))!==JSON.stringify(groupValue(after,g)))for(const k of g)patch[k]=after[k]===undefined?null:clone(after[k]);return patch
 }
 export function linkedEditPlan(s,changes,deckId){
- const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[];
+ const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[],localIds=new Set(changes.map(x=>x.after?.id));
  for(const {before,after} of changes){if(!before||!after)continue;const patch=cardContentPatch(before,after);if(!Object.keys(patch).length)continue;
-  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&linked.has(c.id)).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
+  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
   if(targets.length)entries.push({sourceId:after.id,patch,targets})
  }
  return entries

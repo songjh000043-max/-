@@ -256,3 +256,8 @@ test('old and new imported cards link by explicit ancestry, selective updates pr
  M.applyLinkedEdits(s,plan,[c.deckId]);assert.equal(s.cards.find(x=>x.id===c.id).front,'New question');assert.equal(s.cards.find(x=>x.id===c.id).star,true);assert.equal(s.ratings[c.id],'missed');assert.equal(s.cards.find(x=>x.id===c2.id).front,source.front);assert.equal(s.cards.find(x=>x.id===c2.id).note,'Independent note');assert.equal(unrelated.front,source.front);
  const revised=s.cards.find(x=>x.id===c.id),backPlan=M.linkedEditPlan(s,[{before:revised,after:{...revised,back:'New answer'}}],c.deckId);M.applyLinkedEdits(s,backPlan,[source.deckId,c2.deckId]);assert.equal(s.cards.find(x=>x.id===source.id).back,'New answer');assert.equal(s.cards.find(x=>x.id===c2.id).back,'New answer');assert.equal(s.cards.find(x=>x.id===c2.id).note,'Independent note');assert.equal(s.ratings[c2.id],'known');
 });
+
+test('an edited card being moved is never a propagation target for itself',async()=>{
+ const s=await M.migrateLegacy(old),source=s.cards[0],d=makeWorkshop(s,null);d.name='Move';stageTransfer(d.workspace,s,[source.id],'move');const after=d.workspace.cards[0];after.front='Edited while moving';
+ assert.deepEqual(M.linkedEditPlan(s,[{before:source,after}],d.deckId),[]);
+});
