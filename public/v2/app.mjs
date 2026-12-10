@@ -319,20 +319,23 @@ main.addEventListener('change',async e=>{try{const x=e.target;const w=active();i
  }catch(err){fail(err)}});
 main.addEventListener('input',e=>{const w=active();if(ctx.route==='study'&&e.target.id==='studyAnswer'&&ctx.session)ctx.session.answer=e.target.value;else if(ctx.route==='editor')editorInput(w,e.target);else if(ctx.route==='bulk'){bulkInput(w,e.target);if(ctx.work)w.persistDrafts().catch(fail)}else if(ctx.route==='pdf')pdfInput(w,e.target);else if(ctx.route==='deck'&&ctx.work&&!shelfInput(w,e.target))workInput(w,e.target)});
 main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(active(),e).catch(fail);else if(ctx.route==='bulk'){bulkPaste(active(),e);ctx.work?.persistDrafts().catch(fail)}});
-let navigatingMenu=false;
+let navigatingMenu=false,recentHomeView=null;
 async function navigateMenu(r){
  if(ctx.locked||navigatingMenu||ctx.session?.busy&&ctx.route==='study')return;
  navigatingMenu=true;pendingActions++;
  try{
   const key=accountKey,session=ctx.session,from=ctx.route;
+  if(from==='home'&&r==='home'){setSidebar(false);return}
+  if(from==='home')recentHomeView={folder:ctx.folderId,scroll:window.scrollY};
   if(from==='study')await pauseStudy(ctx);
   if(!await leaveWorkshop()||key!==accountKey||ctx.route!==from||ctx.locked)return;
   if(r==='home'&&from==='settings'&&session&&ctx.suspendedStudy===session&&ctx.session===session){
    session.clock=session.complete?0:Date.now();route('study');return
   }
   if(r==='settings'&&from==='study'&&session&&ctx.session===session)ctx.suspendedStudy=session;
-  if(r==='home')ctx.folderId=null;
-  route(r)
+  const resumeHome=r==='home'&&recentHomeView&&recentHomeView.folder===ctx.folderId;
+  route(r);
+  if(resumeHome&&recentHomeView.folder===ctx.folderId)window.scrollTo({top:recentHomeView.scroll,behavior:'instant'})
  }finally{navigatingMenu=false;pendingActions--;touchUI()}
 }
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)navigateMenu(b.dataset.nav).catch(fail)});
@@ -362,7 +365,7 @@ window.addEventListener('keydown',e=>{if(e.defaultPrevented)return;if(ctx.route=
 cancelShelf=bindShelf(main,()=>ctx.route==='deck'&&!ctx.locked?ctx.work:null);
 cancelDrag=bindDrag(new Proxy(ctx,{get(t,k){return active()[k]},set(t,k,v){active()[k]=v;return true}}),main,$('#nav'));
 ctx.canApplyRemote=({manual=false}={})=>!document.hidden&&!ctx.locked&&!pendingActions&&!activePointers.size&&(manual||performance.now()-lastInteraction>=1500)&&!ctx.work&&!ctx.suspendedStudy&&!dialog.open&&!ctx.dragActive&&!ctx.selectMode&&!ctx.trashSelected.size&&!ctx.draftSelectMode&&!['editor','bulk','pdf','study'].includes(ctx.route)&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]');
-(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=M.normalizeLibrary(await M.migrateLegacy(local));else{const old=await read('state');if(old?.cards)ctx.state=M.normalizeLibrary(await M.migrateLegacy(old));await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];await initAccount(ctx,{ready(){finishBoot();draw()},bootError(message){showBootError(message)},lock(value){ctx.locked=value;main.inert=value&&ctx.ready;$('#sidebar').inert=value;$('#globalSearch').disabled=value;$('#theme').disabled=value;},async flush(){await writeQueue.catch(()=>{});if(ctx.work)await ctx.work.persistDrafts();await persistDrafts()},async setAccount(key,s){cancelAuto();ctx.work=null;accountKey=key;ctx.state=M.normalizeLibrary(await M.migrateLegacy(s));ctx.drafts=await read(key+':drafts')||[];ctx.editing=null;ctx.bulk=null;ctx.pdf=null;ctx.session=null;ctx.suspendedStudy=null;ctx.folderId=null;ctx.deckId=null;finishBoot();route('home')},replaceRemote(s){ctx.work=null;ctx.state=M.normalizeLibrary(s);ctx.session=null;ctx.suspendedStudy=null;ctx.editing=null;ctx.bulk=null;ctx.pdf=null;if(['home','search','favorites','trash','settings','drafts'].includes(ctx.route)){draw()}else route('home')}});if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(console.warn);navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(console.warn)}}catch(e){fail(e);ctx.locked=true;if(!ctx.ready)showBootError('기기 저장소를 열 수 없습니다. 기존 자료는 변경하지 않았습니다.');else main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
+(async()=>{try{db=await openDB();const local=await read(accountKey);if(local)ctx.state=M.normalizeLibrary(await M.migrateLegacy(local));else{const old=await read('state');if(old?.cards)ctx.state=M.normalizeLibrary(await M.migrateLegacy(old));await store(accountKey,ctx.state)}ctx.drafts=await read(accountKey+':drafts')||[];await initAccount(ctx,{ready(){finishBoot();draw()},bootError(message){showBootError(message)},lock(value){ctx.locked=value;main.inert=value&&ctx.ready;$('#sidebar').inert=value;$('#globalSearch').disabled=value;$('#theme').disabled=value;},async flush(){await writeQueue.catch(()=>{});if(ctx.work)await ctx.work.persistDrafts();await persistDrafts()},async setAccount(key,s){cancelAuto();ctx.work=null;accountKey=key;ctx.state=M.normalizeLibrary(await M.migrateLegacy(s));ctx.drafts=await read(key+':drafts')||[];ctx.editing=null;ctx.bulk=null;ctx.pdf=null;ctx.session=null;ctx.suspendedStudy=null;recentHomeView=null;ctx.folderId=null;ctx.deckId=null;finishBoot();route('home')},replaceRemote(s){ctx.work=null;ctx.state=M.normalizeLibrary(s);ctx.session=null;ctx.suspendedStudy=null;ctx.editing=null;ctx.bulk=null;ctx.pdf=null;if(['home','search','favorites','trash','settings','drafts'].includes(ctx.route)){draw()}else route('home')}});if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(console.warn);navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(console.warn)}}catch(e){fail(e);ctx.locked=true;if(!ctx.ready)showBootError('기기 저장소를 열 수 없습니다. 기존 자료는 변경하지 않았습니다.');else main.inert=true;$('#syncStatus').textContent='저장소 연결 실패 · 기존 데이터 유지'}})();
 
 function captureShortcut(action,b){
  stopCapture?.();const original=b.innerHTML;b.textContent=b.classList.contains('study-key')?'입력…':'키 입력… (Esc 취소)';b.classList.add('capturing');b.focus();

@@ -748,3 +748,10 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 #historyMore{width:100%;margin-top:8px}
 .history-version strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .active-study>.question,.summary-view{transform-origin:center top}
+
+/* Explicit parent navigation sits alongside library tools without crowding the breadcrumb. */
+.library-toolbar.has-parent{justify-content:space-between;align-items:center}
+.folder-back{min-width:0;max-width:100%;min-height:38px;padding:7px 11px;font-size:12px;font-weight:750;background:var(--surface);color:var(--sky-ink);border:1.5px solid var(--line)}
+.folder-back span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder-back:hover{border-color:var(--sky)}
+@media(max-width:850px){.library-toolbar.has-parent{justify-content:flex-start;gap:7px}.folder-back{min-height:38px;max-width:100%}.library-toolbar.has-parent>.row{max-width:100%;flex-wrap:wrap}}
