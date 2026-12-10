@@ -261,3 +261,14 @@ test('an edited card being moved is never a propagation target for itself',async
  const s=await M.migrateLegacy(old),source=s.cards[0],d=makeWorkshop(s,null);d.name='Move';stageTransfer(d.workspace,s,[source.id],'move');const after=d.workspace.cards[0];after.front='Edited while moving';
  assert.deepEqual(M.linkedEditPlan(s,[{before:source,after}],d.deckId),[]);
 });
+
+import {historyChoices,historyRows} from '../public/v2/account.mjs';
+test('manual pull always lists latest snapshot and prior archived versions with their real timestamps',()=>{
+ const remote={kind:'v2',revision:5,state:{decks:[{}],cards:[{},{}]}},entries=[{revision:3,savedAt:1700000000000,decks:1,cards:3},{revision:5,savedAt:1700000001000,decks:1,cards:2},{revision:4,savedAt:null,decks:1,cards:4},{revision:6,savedAt:1}];
+ const choices=historyChoices(remote,entries);assert.deepEqual(choices.map(x=>x.revision),[5,4,3]);assert.equal(choices[0].savedAt,1700000001000);assert.equal(choices[0].latest,true);
+ const html=historyRows(choices);assert.match(html,/value="latest" checked/);assert.match(html,/최신 저장본/);assert.match(html,/저장 시각 미상/);assert.match(html,/value="3"/);assert.equal(historyChoices(remote,[]).length,1);assert.equal(historyChoices({...remote,kind:'legacy'},entries).length,1);
+});
+test('remote history pagination preserves descending revisions and requests the next page boundary',async()=>{
+ const {api}=fake(),calls=[];Object.assign(api,{collection:(_, ...a)=>a.join('/'),orderBy:(...args)=>['order',...args],startAfter:v=>['after',v],limit:v=>['limit',v],query:(...args)=>args,getDocsFromServer:async q=>{calls.push(q);return {docs:[{data:()=>({revision:7,savedAt:123,decks:2,cards:3})}]}}});
+ const remote=makeRemote(api,null,'u');assert.deepEqual(await remote.listHistory({before:8,limit:41}),[{revision:7,savedAt:123,decks:2,cards:3}]);assert.deepEqual(calls[0].slice(1),[['order','revision','desc'],['after',8],['limit',41]]);
+});

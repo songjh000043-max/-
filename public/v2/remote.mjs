@@ -22,9 +22,11 @@ export function makeRemote(api,fs,uid){
   await api.runTransaction(fs,async tx=>{await checkBase(tx,base);const old=await tx.get(historyRef(base.revision));if(!old.exists())tx.set(historyRef(base.revision),historyData(base.revision,manifest,previous.state,null))});
   return manifest
  }
- async function listHistory(){
-  const collection=api.collection(fs,'users',uid,'v2','manifest','history');
-  const result=await api.getDocsFromServer(api.query(collection,api.orderBy('revision','desc'),api.limit(40)));
+ async function listHistory({before=null,limit=41}={}){
+  const collection=api.collection(fs,'users',uid,'v2','manifest','history'),constraints=[api.orderBy('revision','desc')];
+  if(Number.isSafeInteger(before)&&before>0)constraints.push(api.startAfter(before));
+  constraints.push(api.limit(limit));
+  const result=await api.getDocsFromServer(api.query(collection,...constraints));
   return result.docs.map(d=>{const {revision,savedAt,decks,cards}=d.data();return{revision,savedAt,decks,cards}})
  }
  async function readHistory(revision){

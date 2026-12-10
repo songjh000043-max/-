@@ -22,6 +22,15 @@ export function conflictPromptDecision({conflict,prompted,manual,running,online,
 export function confirmPull(ctx,{automatic=false}={}){
  return ctx.ask(automatic?'서버에 변경사항이 있습니다':'서버 자료를 불러올까요?','<p>서버 자료를 불러올까요? 현재 기기의 덱과 학습 기록이 서버 자료로 교체됩니다.</p>',{ok:'불러오기',cancel:'현재 자료 유지'})
 }
+// The live snapshot is always selectable, even before its first archive exists.
+export function historyChoices(remote,entries=[]){
+ const latest={revision:remote.revision,savedAt:null,decks:remote.state?.decks?.length||0,cards:remote.state?.cards?.length||0,latest:true};
+ const valid=entries.filter(x=>Number.isSafeInteger(x.revision)&&x.revision>0&&x.revision<=remote.revision);
+ const current=remote.kind==='v2'?valid.find(x=>x.revision===remote.revision):null;
+ const previous=remote.kind==='v2'?[...new Map(valid.filter(x=>x.revision<remote.revision).map(x=>[x.revision,x])).values()].sort((a,b)=>b.revision-a.revision):[];
+ return [{...latest,savedAt:current?.savedAt??null},...previous.map(x=>({...x,latest:false}))]
+}
+export function historyRows(entries){return entries.map(x=>'<label class="history-version"><input type="radio" name="historyVersion" value="'+(x.latest?'latest':x.revision)+'" '+(x.latest?'checked':'')+'><span><strong>'+esc(x.savedAt?new Date(x.savedAt).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'저장 시각 미상')+(x.latest?' <small class="history-latest">최신 저장본</small>':'')+'</strong><span class="small muted">버전 '+x.revision+' · 덱 '+x.decks+'개 · 카드 '+x.cards+'장</span></span></label>').join('')}
 /* Hosting preview URLs never open the production account or migrate cloud data. */
 export async function initAccount(ctx,hooks){
  const label=$('#syncStatus'),login=$('#login'),pushButton=$('#syncPush'),pullButton=$('#syncPull');
@@ -135,16 +144,23 @@ export async function initAccount(ctx,hooks){
   return ctx.ask(name+' · 덮어쓰기 확인','<div class="stack"><p>'+desc+'</p><p><strong>이 기기</strong> · '+summary(local)+'</p><p><strong>서버</strong> · '+summary(remote)+'</p><p class="small muted">자동 병합이 아닙니다. 교체 전 양쪽 자료를 이 기기에 별도 백업합니다. 안전을 위해 JSON 파일도 내려받을 수 있습니다.</p><button type="button" id="syncBackupLocal">이 기기 자료 JSON 백업</button>'+(remote?'<button type="button" id="syncBackupServer">서버 자료 JSON 백업</button>':'')+'</div>',{ok:'서버 자료 덮어쓰기',danger:true,onOpen:()=>{$('#syncBackupLocal').onclick=()=>backupDownload(local,'daily-cards-device-before-sync.json');const b=$('#syncBackupServer');if(b)b.onclick=()=>backupDownload(remote,'daily-cards-server-before-sync.json')}})
  }
  async function chooseHistory(a,remote){
-  const entries=remote.kind==='v2'?(await a.remote.listHistory()).filter(x=>x.revision<remote.revision):[];
+  const entries=remote.kind==='v2'?await a.remote.listHistory({limit:41}):[];
   if(!isActive(a))return null;
-  if(!entries.length){await ctx.ask('저장 이력','<p>현재 저장본 이전에 보관된 버전이 없습니다.</p><p class="small muted">앞으로 저장할 때마다 이전 버전이 보관됩니다.</p>',{ok:'확인',chooser:true,onOpen:()=>{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='확인';b.onclick=()=>$('#modal').close('cancel');$('#modalBody').append(b)}});return null}
-  const rows=entries.map((x,i)=>'<label class="history-version"><input type="radio" name="historyVersion" value="'+x.revision+'" '+(!i?'checked':'')+'><span><strong>'+esc(x.savedAt?new Date(x.savedAt).toLocaleString('ko-KR'):'저장 시각 미상')+'</strong><span class="small muted">버전 '+x.revision+' · 덱 '+x.decks+'개 · 카드 '+x.cards+'장</span></span></label>').join('');
-  return ctx.ask('저장 이력','<p class="small muted">현재 버전 '+remote.revision+' · 이전 저장본을 선택하세요.</p><div class="history-versions">'+rows+'</div>',{ok:'선택한 버전 불러오기',readValues:()=>Number($('#modalBody input[name="historyVersion"]:checked')?.value)||null})
+  const first=entries.slice(0,40),choices=historyChoices(remote,first);
+  let before=first.at(-1)?.revision,more=entries.length>40;
+  return ctx.ask('서버 저장 이력','<p>불러올 저장본을 선택하세요. 최신 저장본부터 표시됩니다.</p><div class="history-versions" id="historyVersions">'+historyRows(choices)+'</div>'+(more?'<button type="button" id="historyMore">이전 저장 이력 더 보기</button>':'')+(choices.length===1&&!more?'<p class="small muted">보관된 이전 저장본이 아직 없습니다.</p>':'')+'<p class="small muted" id="historyMessage" role="status"></p>',{ok:'선택한 버전 불러오기',cancel:'현재 자료 유지',onOpen:()=>{
+   const button=$('#historyMore');if(!button)return;
+   button.onclick=async()=>{button.disabled=true;try{
+    const next=await a.remote.listHistory({before,limit:41});if(!isActive(a)||!button.isConnected)return;
+    const batch=next.slice(0,40);before=batch.at(-1)?.revision??before;more=next.length>40;
+    $('#historyVersions').insertAdjacentHTML('beforeend',historyRows(historyChoices(remote,batch).slice(1)));
+    button.hidden=!more;$('#historyMessage').textContent='';
+   }catch(e){if(button.isConnected)$('#historyMessage').textContent='이전 저장 이력을 불러오지 못했습니다. 다시 시도하세요.'}finally{button.disabled=false}}
+  },readValues:()=>{const value=$('#modalBody input[name="historyVersion"]:checked')?.value;return value==='latest'?'latest':Number(value)||null}})
  }
- async function restoreHistory(a,r,remote){
-  const revision=await chooseHistory(a,remote);if(!revision||!isActive(a)){if(isActive(a))status(SYNCED_STATUS);return}
+ async function restoreHistory(a,r,remote,revision){
   const past=await a.remote.readHistory(revision);if(!isActive(a))return;
-  if(!await ctx.ask('이전 자료로 복원할까요?','<p>버전 '+revision+'의 덱과 학습 기록을 복원합니다. 현재 저장본은 이력에 남고, 복원한 자료가 새 서버 저장본이 됩니다.</p>',{ok:'복원',cancel:'취소'})){status(SYNCED_STATUS);return}
+  if(!await ctx.ask('이전 자료로 복원할까요?','<p>버전 '+revision+'의 덱과 학습 기록을 복원합니다. 현재 서버 저장본은 이력에 남고, 복원한 자료가 새 서버 저장본이 됩니다.</p><p class="small muted">현재 기기 자료도 교체되며, 교체 전 별도 백업됩니다.</p>',{ok:'복원',cancel:'취소'})){status(r.dirty?'기기 자료 유지 · 서버 저장 대기':'현재 자료 유지');return}
   if(!isActive(a))return;
   await ctx.store(a.key+':direction-backup:'+Date.now(),{direction:'history',device:structuredClone(r),server:structuredClone(remote),createdAt:Date.now()});
   if(!isActive(a))return;
@@ -172,7 +188,13 @@ export async function initAccount(ctx,hooks){
    const r=a.record,remote=await a.remote.read();if(!isActive(a))return;
    const plan=syncDirectionPlan(r,remote),pull=direction==='pull';
    if(pull&&!remote.state){if(automatic)a.prompted=true;status('서버에 불러올 자료 없음 · 이 기기 자료 보존');return}
-   if(plan.same&&!r.dirty){a.conflict=false;a.prompted=false;if(pull&&!automatic)await restoreHistory(a,r,remote);else status(SYNCED_STATUS);return}
+   if(pull&&!automatic){
+    if(a.conflict)a.prompted=true;
+    const revision=await chooseHistory(a,remote);if(!isActive(a))return;
+    if(revision===null){status(a.conflict?'동기화 충돌 · 이 기기 자료 유지':r.dirty?'기기 저장 완료 · 서버 저장 대기':plan.same?SYNCED_STATUS:'현재 자료 유지');return}
+    if(revision!=='latest'){await restoreHistory(a,r,remote,revision);return}
+   }
+   if(plan.same&&!r.dirty){a.conflict=false;a.prompted=false;status(SYNCED_STATUS);return}
    if(automatic&&!plan.conflict){a.conflict=false;a.prompted=false;status(r.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 변경사항 확인 중');return}
    if(pull?plan.pullNeedsConfirmation:plan.pushNeedsConfirmation){
     if(a.conflict)a.prompted=true;

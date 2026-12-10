@@ -743,3 +743,8 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .study-options .switch-track{transform:scale(.84);transform-origin:center}
 .study-options .switch-label{display:none}
 @media(max-width:850px){.study-position{font-size:16px}.active-study>.study-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.study-options .inline-switch{white-space:normal;font-size:11px;justify-content:space-between;gap:2px;padding:2px 5px}.study-options .switch-track{transform:scale(.78)}.library-list .deck-total{font-size:11px}.library-list .deck-position{font-size:12px}}
+
+.history-latest{display:inline-block;margin-left:5px;padding:2px 7px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink);font-size:11px;white-space:nowrap}
+#historyMore{width:100%;margin-top:8px}
+.history-version strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.active-study>.question,.summary-view{transform-origin:center top}

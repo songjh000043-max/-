@@ -33,13 +33,13 @@ const sortAnimations=new Set();
 function cancelSortAnimation(){for(const animation of sortAnimations)animation.cancel();sortAnimations.clear()}
 function animateLibrarySort(previous){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- let index=0;const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+ let index=0;
  for(const el of main.querySelectorAll('.foldertile,.decktile')){
-  const now=el.getBoundingClientRect();if(now.bottom<0||now.top>innerHeight+80)continue;
-  const prior=previous.get(el.dataset.itemKind+':'+el.dataset.itemId);
-  const dx=prior?clamp(prior.left-now.left,-14,14):0;
-  const delta=prior?prior.top-now.top:0,dy=Math.abs(delta)>2?clamp(delta,-24,24):9;
-  const animation=el.animate?.([{transform:'translate('+dx+'px,'+dy+'px)',opacity:.55},{transform:'translate(0,0)',opacity:1}],{id:'library-sort',duration:180,delay:Math.min(index++*14,84),fill:'backwards',easing:'cubic-bezier(.2,.75,.25,1)'});
+  const now=el.getBoundingClientRect(),prior=previous.get(el.dataset.itemKind+':'+el.dataset.itemId);
+  if(!prior||Math.max(now.bottom,prior.bottom)<0||Math.min(now.top,prior.top)>innerHeight+80)continue;
+  const dx=prior.left-now.left,dy=prior.top-now.top;if(Math.abs(dx)<.5&&Math.abs(dy)<.5)continue;
+  // FLIP: start at the actual previous location, not an arbitrary entrance offset.
+  const animation=el.animate?.([{transform:'translate('+dx+'px,'+dy+'px)',opacity:1},{transform:'translate(0,0)',opacity:1}],{id:'library-sort',duration:250,delay:Math.min(index++*8,24),fill:'backwards',easing:'cubic-bezier(.22,.8,.25,1)'});
   if(animation){sortAnimations.add(animation);animation.finished.then(()=>sortAnimations.delete(animation),()=>sortAnimations.delete(animation))}
  }
 }
@@ -71,7 +71,7 @@ function positionNavCursor(root,move){
  navMotion?.cancel();navMotion=null;
  cursor.style.transform=transform;cursor.style.height=height+'px';cursor.hidden=false;
  if(move&&from&&from.height>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&Math.abs(from.top-rootTop-top)>.1){
-  const animation=cursor.animate?.([{transform:'translateY('+(from.top-rootTop)+'px)',height:from.height+'px'},{transform,height:height+'px'}],{id:'nav-cursor-slide',duration:260,easing:'cubic-bezier(.42,0,.22,1)',fill:'none'});
+  const animation=cursor.animate?.([{transform:'translateY('+(from.top-rootTop)+'px)',height:from.height+'px'},{transform,height:height+'px'}],{id:'nav-cursor-slide',duration:210,easing:'cubic-bezier(.35,0,.22,1)',fill:'none'});
   if(animation){navMotion=animation;animation.finished.then(()=>{if(navMotion===animation)navMotion=null},()=>{if(navMotion===animation)navMotion=null})}
  }
 }
@@ -127,8 +127,9 @@ function animateView(oldSelectionRects=new Map()){
   return
  }
  if(study){
-  // Keep the header, progress bar and sticky bottom controls stationary.
-  motion(main.querySelector('.question')||main.querySelector('.summary-view'),[{opacity:.55,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],'study-enter',200);
+  // Open the card like a short lift into focus; the controls stay in their final layout.
+  motion(main.querySelector('.question')||main.querySelector('.summary-view'),[{opacity:.22,transform:'translateY(22px) scale(.965)'},{opacity:1,transform:'translateY(0) scale(1)'}],'study-enter',260);
+  for(const el of main.querySelectorAll('.study-heading,.active-study>.compact-progress,.active-study>.study-options,.study-dock'))motion(el,[{opacity:.35},{opacity:1}],'study-enter-controls',200);
   return
  }
  if(route==='home'&&prior.route==='home'&&folder!==prior.folder){
