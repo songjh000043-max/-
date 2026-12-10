@@ -424,3 +424,22 @@ test('image MCQ keeps the photo left and choices right before and after grading,
  await page.locator('[data-action="study-reveal"]').click();await expect(answer).toContainText('Explanation for the correct choice');const after=await left.boundingBox();expect(Math.abs(after.width-l.width)).toBeLessThan(2);expect(Math.abs(after.x-l.x)).toBeLessThan(2);const dock=await page.locator('.study-dock').boundingBox();expect(dock.y+dock.height).toBeLessThanOrEqual(851);
  await page.setViewportSize({width:390,height:844});const mobileLeft=await left.boundingBox(),mobileRight=await right.boundingBox();expect(mobileRight.y).toBeGreaterThanOrEqual(mobileLeft.y+mobileLeft.height-1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
+
+test('theme switch has centered icons and equal thumb insets in light and dark at all header sizes',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});await open(page);
+ const toggle=page.locator('#theme');
+ const measure=()=>toggle.evaluate(el=>{
+  const track=el.querySelector('.theme-track'),thumb=el.querySelector('.theme-thumb'),sun=el.querySelector('.theme-sun svg'),moon=el.querySelector('.theme-moon svg');
+  const r=track.getBoundingClientRect(),t=thumb.getBoundingClientRect(),s=sun.getBoundingClientRect(),m=moon.getBoundingClientRect(),dark=document.documentElement.dataset.theme==='dark',active=dark?m:s;
+  return {dark,left:t.left-r.left,right:r.right-t.right,top:t.top-r.top,bottom:r.bottom-t.bottom,dx:Math.abs((t.left+t.right-active.left-active.right)/2),dy:Math.abs((t.top+t.bottom-active.top-active.bottom)/2),sunWidth:s.width,moonWidth:m.width,trackWidth:r.width,trackColor:getComputedStyle(track).backgroundColor,thumbColor:getComputedStyle(thumb).backgroundColor}
+ });
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:850});
+  if(await toggle.getAttribute('aria-checked')==='true')await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked','false');const light=await measure();
+  await toggle.click();await expect(toggle).toHaveAttribute('aria-checked','true');const dark=await measure();
+  for(const v of [light,dark]){expect(v.dx).toBeLessThan(.6);expect(v.dy).toBeLessThan(.6);expect(v.top).toBeCloseTo(4,0);expect(v.bottom).toBeCloseTo(4,0);expect(v.sunWidth).toBe(17);expect(v.moonWidth).toBe(17);expect(v.trackWidth).toBe(width===320?58:62)}
+  expect(light.left).toBeCloseTo(4,0);expect(dark.right).toBeCloseTo(4,0);expect(light.right).toBeCloseTo(dark.left,0);expect(light.trackColor).toBe('rgb(232, 243, 252)');expect(dark.trackColor).toBe('rgb(51, 74, 104)');expect(light.thumbColor).toBe('rgb(255, 255, 255)');expect(dark.thumbColor).toBe('rgb(240, 244, 255)');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ }
+});
