@@ -45,7 +45,7 @@ test('sentence-based cloze keeps multiple blanks per sentence and original image
 
 import {SHORTCUTS,bindings,assignShortcut} from '../public/v2/shortcuts.mjs';
 test('shortcut defaults and overrides, duplicate prevention, backward-compatible settings',()=>{
- const s={};assert.equal(bindings(s).reveal,'Space');assignShortcut(s,'reveal','KeyR');assert.equal(bindings(s).reveal,'KeyR');assert.equal(bindings(s).next,'ArrowRight');assert.throws(()=>assignShortcut(s,'next','KeyR'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,6)
+ const s={};assert.equal(bindings(s).reveal,'Space');assignShortcut(s,'reveal','KeyR');assert.equal(bindings(s).reveal,'KeyR');assert.equal(bindings(s).next,'ArrowRight');assert.throws(()=>assignShortcut(s,'next','KeyR'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,7)
 });
 test('seen-only rating survives export, restore and deck reset',async()=>{
  const s=await M.migrateLegacy(old);s.ratings.c2='seen';const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.restore(s,e.id);assert.equal(s.ratings.c2,'seen');const packet=await encode(s);assert.equal((await decode(packet.manifest,k=>packet.parts[k])).ratings.c2,'seen');M.resetDeck(s,s.cards.find(c=>c.id==='c2').deckId);assert.equal(s.ratings.c2,undefined)
@@ -227,4 +227,10 @@ test('quick study edit preserves media, identity, metadata and unchanged rich te
  const card={id:'c',deckId:'d',type:'mcq',front:'Question',frontHtml:'<b>Question</b>',back:'Explanation',backHtml:'<i>Explanation</i>',options:['A','B'],correctIndex:1,star:true,frontMedia:['ref'],source:{file:'source'}};
  const changed=quickCardUpdate(card,{front:'Updated',options:'A\nB\nC',numbers:'1, 3',back:'Explanation'});
  assert.equal(changed.id,card.id);assert.equal(changed.deckId,card.deckId);assert.deepEqual(changed.frontMedia,card.frontMedia);assert.deepEqual(changed.source,card.source);assert.equal(changed.star,true);assert.equal(changed.frontHtml,'');assert.equal(changed.backHtml,card.backHtml);assert.deepEqual(M.answerIndices(changed),[0,2]);assert.throws(()=>quickCardUpdate(card,{options:'A',numbers:'2'}));assert.equal(card.front,'Question');
+});
+
+test('new edit shortcut preserves existing bindings including a previously used E',()=>{
+ const s={shortcuts:{reveal:'KeyE',next:'KeyV',previous:'Shift',known:'KeyC',missed:'KeyZ',star:'KeyF'}};
+ const b=bindings(s);assert.equal(b.reveal,'KeyE');assert.equal(b.next,'KeyV');assert.equal(b.previous,'Shift');assert.equal(b.edit,'KeyQ');assert.equal(new Set(Object.values(b)).size,7);
+ assert.equal(bindings({}).edit,'KeyE');assert.throws(()=>assignShortcut(s,'edit','KeyV'),/이미 지정/);assignShortcut(s,'edit','KeyR');assert.equal(bindings(s).edit,'KeyR');assert.equal(bindings(s).reveal,'KeyE')
 });

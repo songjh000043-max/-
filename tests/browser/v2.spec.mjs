@@ -452,3 +452,11 @@ test('settings temporarily pauses study and home resumes the exact question and 
  await navTo(page,'settings');await page.locator('#brand').click();await expect(page.locator('.study-feedback')).toContainText('정답입니다');await expect(page.locator('.study-heading')).toContainText('1 / 1');
  await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.home-heading h1')).toHaveText('홈');await expect(page.locator('.home-stats')).toContainText('학습 1회');await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.home-heading h1')).toHaveText('홈');
 });
+
+test('card edit shortcut is grouped, rebindable and opens quick edit without changing the card',async({page})=>{
+ await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Edit key');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="all"]').click();
+ const chip=page.locator('.study-edit-control [data-key-action="edit"]');await expect(chip.locator('kbd')).toHaveText('E');await expect(page.locator('.study-edit-control [data-action="study-edit"]')).toBeVisible();
+ await page.keyboard.press('e');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
+ await chip.click();await page.keyboard.press('r');await expect(chip.locator('kbd')).toHaveText('R');await expect(page.locator('#modal')).not.toBeVisible();await page.keyboard.press('r');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="edit"] kbd')).toHaveText('R')
+});
