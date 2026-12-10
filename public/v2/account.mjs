@@ -6,7 +6,7 @@ const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
 // A manual check can verify the server even when replacing the current UI would be unsafe.
 export const syncReadyStatus=record=>record.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 저장 상태 확인 중';
-export const SYNCED_STATUS='저장 완료 · 서버와 일치';
+export const SYNCED_STATUS='저장 완료';
 export function remoteCheckDecision(record,head,version,canApply){
  if(record.version!==version||record.dirty)return 'pending';
  if(head.kind===record.base.kind&&head.revision===record.base.revision)return 'current';
@@ -170,7 +170,7 @@ export async function initAccount(ctx,hooks){
     if(latest.kind!==remote.kind||latest.revision!==remote.revision)throw Error('SYNC_CONFLICT');
     const state=M.normalizeLibrary(structuredClone(remote.state)),next={state,base:baseOnly(remote),version:r.version+1,dirty:false};
     await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;hooks.replaceRemote(state);
-    status('불러오기 완료 · 서버와 일치')
+    status('불러오기 완료')
    }else{
     controls(true,'push');status('이 기기 → 서버 · 자료 저장 중');
     // Revision checks in write prevent overwriting a server that changed after confirmation.
