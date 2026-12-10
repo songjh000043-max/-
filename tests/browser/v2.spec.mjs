@@ -690,3 +690,12 @@ test('card shelf shows card numbers and drag across its checkboxes selects them'
  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:6});await page.mouse.up();
  await expect(page.locator('#shelfCount')).toHaveText('3장 선택');await expect(page.locator('.decktile')).toHaveCount(0);
 });
+test('press-and-drag selects across home library tiles and the trash list',async({page})=>{
+ await open(page);for(const n of ['D1','D2','D3'])await (async()=>{await make(page,'deck',n);await addBasic(page,n+' q','a');await finishDeck(page)})();
+ await page.locator('[data-action="layout"][data-value="list"]').click();await page.locator('#main [data-action="select-mode"]').click();
+ const boxes=page.locator('.decktile input[data-select]');await expect(boxes).toHaveCount(3);await page.waitForTimeout(400);
+ const a=await boxes.nth(0).boundingBox(),b=await boxes.nth(2).boundingBox();
+ await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await page.mouse.up();
+ await expect(page.locator('.decktile input[data-select]:checked')).toHaveCount(3);await expect(page.locator('.selectionbar strong')).toHaveText('3개 선택');
+ await page.locator('[data-action="bulk-delete"]').click();await page.locator('#modalOK').click();await page.locator('[data-nav="trash"]').click();
+});

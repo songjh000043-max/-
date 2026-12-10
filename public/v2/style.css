@@ -940,3 +940,6 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .work-split.shelf-open .work-target>.selectionbar{top:-8px}
 .shelf-card .card-no{font-size:10px;padding:0 5px;min-width:0;margin-right:3px}
 .shelf-tree input[data-copy-id]{touch-action:none}
+
+/* Selection checkboxes everywhere can be pressed and dragged across (drag-select.mjs). */
+input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck]{touch-action:none}

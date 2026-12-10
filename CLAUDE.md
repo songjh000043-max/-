@@ -47,6 +47,7 @@
 | pdf.mjs | PDF.js로 문족 PDF → 카드(페이지쌍 이미지, 문항 파싱) |
 | account.mjs / remote.mjs / storage.mjs | Firebase 로그인, Firestore 청크 동기화(manifest+chunks, history 저장본), 충돌 처리. **요청 없으면 건드리지 말 것.** 미리보기 호스트는 인증 끔(`개발 미리보기 · 기기 내 저장`) |
 | drag.mjs | 홈 정렬 드래그 |
+| drag-select.mjs | 꾹 눌러 끌어서 다중 선택(홈·즐겨찾기·검색 data-select, 휴지통, 임시저장, PDF 검토, 중복 검토, 연결 덱 모달). 끝나면 바뀐 체크박스마다 change 이벤트를 보내 기존 핸들러가 처리. 덱 카드 목록·보관함은 shelf.mjs 자체 구현 |
 | sw.js | 캐시 `dc2-release-NN-…`, APP 목록. mjs/css는 network-first. **새 모듈 추가 시 APP에 넣고 CACHE 이름 bump** |
 | style.css (860줄) | 패치가 층층이 쌓인 구조: 뒤쪽 규칙이 앞을 덮음. L333~ "playful design system" 토큰(--lime/--sky/--coral/--sun/--button-edge, 다크 L344~). 학습 화면: L575~614(dock/분할), L782~810(학습 글씨·fit), 끝부분에 MCQ 선지/표/삭제 스타일(내가 추가). 모바일 기준 850px/600px/480px/360px |
 
