@@ -9,11 +9,18 @@ export const PREFS=[
  ['gradingMode','객관식/주관식 자동채점','객관식 채점 방식을 선택하세요. 주관식은 제출하면 자동 채점됩니다.','batch'],
  ['shuffleChoices','객관식 선지 섞기','선지의 표시 순서를 무작위로 배치합니다.',true]
 ];
-const AUTO_MOVE=['autoCorrect','정답 자동 이동','모든 덱에서 정답 또는 암기 완료 후 다음 카드로 이동합니다.',true];
+const AUTO_MOVE=[
+ ['autoCorrectQuiz','객관식/주관식 정답 자동 이동','객관식·주관식(사진 정답 입력 포함)에서 정답 또는 암기 완료 후 다음 카드로 이동합니다.',true],
+ ['autoCorrectCard','일반 학습 카드 자동 이동','일반 암기 카드·빈칸·이미지 가림막에서 암기 완료 후 다음 카드로 이동합니다.',true]
+];
 const validMode=v=>v==='individual'||v==='batch';
 export function deckPrefs(s,deck){const local=deck?.studySettings||{},global=s.settings||{};return {random:typeof local.random==='boolean'?local.random:typeof global.random==='boolean'?global.random:false,gradingMode:validMode(local.gradingMode)?local.gradingMode:validMode(global.gradingMode)?global.gradingMode:'batch',shuffleChoices:typeof local.shuffleChoices==='boolean'?local.shuffleChoices:typeof global.shuffleChoices==='boolean'?global.shuffleChoices:true}}
-export function prefs(s,deck){return {...deckPrefs(s,deck),autoGrade:true,autoCorrect:typeof s.settings?.autoCorrect==='boolean'?s.settings.autoCorrect:true}}
-export function switches(values,prefix='deck'){const rows=prefix==='overall'?[AUTO_MOVE]:PREFS,scope=prefix==='overall'?'global':prefix;return rows.map(([k,title,desc])=>k==='gradingMode'?'<div class="switch-row grading-setting"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><div class="grading-options"><div class="grading-segment" role="radiogroup" aria-label="객관식/주관식 자동채점">'+[['batch','일괄'],['individual','개별']].map(([mode,label])=>'<label class="grading-segment-option"><input type="radio" name="grading-mode-'+scope+'" data-pref="'+k+'" data-pref-scope="'+scope+'" value="'+mode+'" '+(values[k]===mode?'checked':'')+'><span>'+label+'</span></label>').join('')+'</div><span class="small muted">일괄: 모두 선택 후 · 개별: 즉시</span></div></div>':'<label class="switch-row"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" data-pref="'+k+'" data-pref-scope="'+scope+'" '+(values[k]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>').join('')}
+export function prefs(s,deck){
+ const settings=s.settings||{},legacy=typeof settings.autoCorrect==='boolean'?settings.autoCorrect:true;
+ return {...deckPrefs(s,deck),autoGrade:true,autoCorrect:legacy,autoCorrectQuiz:typeof settings.autoCorrectQuiz==='boolean'?settings.autoCorrectQuiz:legacy,autoCorrectCard:typeof settings.autoCorrectCard==='boolean'?settings.autoCorrectCard:legacy}
+}
+export function autoAdvanceFor(s,type){const p=prefs(s,null);return ['mcq','text','image'].includes(type)?p.autoCorrectQuiz:p.autoCorrectCard}
+export function switches(values,prefix='deck'){const rows=prefix==='overall'?AUTO_MOVE:PREFS,scope=prefix==='overall'?'global':prefix;return rows.map(([k,title,desc])=>k==='gradingMode'?'<div class="switch-row grading-setting"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><div class="grading-options"><div class="grading-segment" role="radiogroup" aria-label="객관식/주관식 자동채점">'+[['batch','일괄'],['individual','개별']].map(([mode,label])=>'<label class="grading-segment-option"><input type="radio" name="grading-mode-'+scope+'" data-pref="'+k+'" data-pref-scope="'+scope+'" value="'+mode+'" '+(values[k]===mode?'checked':'')+'><span>'+label+'</span></label>').join('')+'</div><span class="small muted">일괄: 모두 선택 후 · 개별: 즉시</span></div></div>':'<label class="switch-row"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" data-pref="'+k+'" data-pref-scope="'+scope+'" '+(values[k]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>').join('')}
 const refs=c=>[...(c.frontMedia||[]),...(c.backMedia||[]),...(c.originalMedia||[])];
 const snapshot=(s,id)=>JSON.stringify([s.decks.find(d=>d.id===id)||null,s.cards.filter(c=>c.deckId===id)]);
 function addRefs(target,source,c){for(const ref of refs(c))if(source.media[ref])target.media[ref]=source.media[ref]}

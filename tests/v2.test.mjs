@@ -234,3 +234,11 @@ test('new edit shortcut preserves existing bindings including a previously used 
  const b=bindings(s);assert.equal(b.reveal,'KeyE');assert.equal(b.next,'KeyV');assert.equal(b.previous,'Shift');assert.equal(b.edit,'KeyQ');assert.equal(new Set(Object.values(b)).size,7);
  assert.equal(bindings({}).edit,'KeyE');assert.throws(()=>assignShortcut(s,'edit','KeyV'),/이미 지정/);assignShortcut(s,'edit','KeyR');assert.equal(bindings(s).edit,'KeyR');assert.equal(bindings(s).reveal,'KeyE')
 });
+
+import {autoAdvanceFor} from '../public/v2/workshop.mjs';
+test('independent automatic advance by card type retains legacy setting until explicitly changed',()=>{
+ const s=M.empty();const quizzes=['mcq','text','image'],cards=['basic','cloze','occlusion'];for(const t of [...quizzes,...cards])assert.equal(autoAdvanceFor(s,t),true);
+ s.settings.autoCorrect=false;for(const t of [...quizzes,...cards])assert.equal(autoAdvanceFor(s,t),false);
+ s.settings.autoCorrectQuiz=true;for(const t of quizzes)assert.equal(autoAdvanceFor(s,t),true);for(const t of cards)assert.equal(autoAdvanceFor(s,t),false);
+ s.settings.autoCorrectQuiz=false;s.settings.autoCorrectCard=true;for(const t of quizzes)assert.equal(autoAdvanceFor(s,t),false);for(const t of cards)assert.equal(autoAdvanceFor(s,t),true);
+});

@@ -2,7 +2,7 @@
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers} from './model.mjs';
 import {$,esc,ib,star,mediaImg,mediaUrl,typeNames,progressBar,counts} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
-import {prefs} from './workshop.mjs';
+import {prefs,autoAdvanceFor} from './workshop.mjs';
 let autoTimer=0;
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
 const deckFor=(ctx,s=ctx.session)=>ctx.state.decks.find(d=>d.id===s?.deckId);
@@ -36,7 +36,7 @@ export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false
  ctx.session={ids,i:0,results:{},visited:new Set(),attempts:{},mode,deckId,returnRoute:ctx.route==='favorites'?'favorites':'home',elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false};
  prepare(ctx);await persist(ctx,{draw:false});ctx.go('study')
 }
-function scheduleAuto(ctx,r){cancelAuto();const s=ctx.session,p=effectivePrefs(ctx);if(r!=='known'||!p.autoCorrect)return;const attempt=s.attemptId;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy)studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},700)}
+function scheduleAuto(ctx,r){cancelAuto();const s=ctx.session,c=current(ctx);if(r!=='known'||!c||!autoAdvanceFor(ctx.state,c.type))return;const attempt=s.attemptId;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy)studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},700)}
 function timeLabel(ms){const seconds=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(seconds/60)+'분 '+seconds%60+'초'}
 const rich=(html,plain)=>{if(!html)return esc(plain);const t=document.createElement('template');t.innerHTML=html;const allowed=new Set(['B','STRONG','I','EM','U','S','STRIKE','SPAN','FONT','DIV','P','BR','UL','OL','LI','SUB','SUP','MARK']);for(const n of [...t.content.querySelectorAll('*')]){if(!allowed.has(n.tagName)){n.replaceWith(document.createTextNode(n.textContent||''));continue}const saved={color:n.style.color,backgroundColor:n.style.backgroundColor,fontWeight:n.style.fontWeight,fontStyle:n.style.fontStyle,textDecoration:n.style.textDecoration,fontSize:n.style.fontSize},fontColor=n.getAttribute('color');for(const a of [...n.attributes])n.removeAttribute(a.name);for(const [k,v] of Object.entries(saved))if(v)n.style[k]=v;if(fontColor)n.style.color=fontColor}return t.innerHTML};
 export {rich};
@@ -63,10 +63,10 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
  if(t==='basic'&&s.submitted&&c.explanation)question+='<div class="answer">'+esc(c.explanation)+'</div>';
  if(t==='cloze'&&complete)question+='<div class="study-control"><button class="cloze-hide" data-action="cloze-all">전체 다시 가리기</button>'+key('reveal')+'</div>';
  question+='</div>'+sideAnswer+'</div>';
- const p=effectivePrefs(ctx),known=s.ids.filter(x=>s.results[x]==='known').length,missed=s.ids.filter(x=>s.results[x]==='missed').length,progress=progressBar({total:s.ids.length,known,missed,fresh:s.ids.length-known-missed},{compact:true});
+ const autoAdvance=autoAdvanceFor(ctx.state,t),known=s.ids.filter(x=>s.results[x]==='known').length,missed=s.ids.filter(x=>s.results[x]==='missed').length,progress=progressBar({total:s.ids.length,known,missed,fresh:s.ids.length-known-missed},{compact:true});
  const button=(action,label,shortcut,cls='',extra='')=>'<div class="study-control"><button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'><span class="study-button-label">'+label+'</span></button>'+key(shortcut)+'</div>';
  const middle=complete?button('study-rate','× 다시 보기','missed',(s.rating==='missed'?'primary ':'')+'danger','data-rating="missed"')+button('study-rate','✓ 암기 완료','known',s.rating==='known'?'primary':'','data-rating="known"'):button(t==='mcq'?'study-reveal':t==='cloze'?'cloze-all':'study-submit',t==='text'||t==='image'?'정답 제출':'정답 보기','reveal','study-reveal');
- const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(p.autoCorrect?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'';
+ const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'';
  return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button><span class="small muted">'+(s.i+1)+' / '+s.ids.length+'</span></div>'+progress+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+feedback+'<div class="study-nav">'+button('study-prev','← 이전 문제','previous','',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+button(s.rating?'study-next':'study-skip',s.rating?'다음 문제 →':'건너뛰기 →','next',s.rating?'primary':'')+'</div></div></div>'
 }
 
