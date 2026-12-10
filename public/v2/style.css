@@ -573,3 +573,5 @@ html[data-theme=dark] #theme:disabled .theme-thumb{transform:translateX(var(--th
 .deck-title-group .title-input{flex:1}
 .deck-inline-input.description-input{font-size:12px!important;margin:2px 0}
 @media(max-width:850px){.deck-inline-input{font-size:16px!important}}
+
+.study-card-actions{gap:2px;flex-wrap:nowrap}.study-card-actions .icon{flex:none}.quick-card-form{display:grid;gap:4px}.quick-card-form label{margin:5px 0 0}.quick-card-form textarea{min-height:45px;resize:vertical}.quick-card-form .small{margin-top:5px}

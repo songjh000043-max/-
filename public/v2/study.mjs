@@ -1,5 +1,5 @@
 
-import {grade,choiceOrder,id,answerIndices,answerText} from './model.mjs';
+import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers} from './model.mjs';
 import {$,esc,ib,star,mediaImg,mediaUrl,typeNames,progressBar,counts} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {prefs} from './workshop.mjs';
@@ -50,7 +50,7 @@ function cloze(ctx,c){let at=0,out='',i=0;const t=String(c.front||'');for(const 
 function answerDisplay(ctx,c){return '<div class="answer"><p class="small muted">정답'+(ctx.session.rating?' · '+(ctx.session.rating==='known'?'암기 완료':'오답'):'')+'</p><div>'+(c.type==='mcq'?esc(answerText(c))+(c.back?'<p>'+rich(c.backHtml,c.back)+'</p>':''):rich(c.backHtml,c.back))+'</div>'+media(ctx,c,'back')+(c.explanation?'<p style="margin-top:8px">'+esc(c.explanation)+'</p>':'')+'</div>'}
 export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<div class="empty">학습 세션이 없습니다.</div>';if(!c){const r=s.ids.map(id=>s.results[id]).filter(Boolean),m=r.filter(v=>v==='missed').length,k=r.length-m,skipped=s.ids.length-r.length,pct=r.length?Math.round(k/r.length*100):0,deck=deckFor(ctx),after=deck?counts(ctx.state,deck.id).pct:null;return '<div class="panel study summary-view stack"><div class="summary-title"><span class="summary-check">✓</span><h1>학습 완료!</h1><p class="muted">'+esc(deck?.name||'즐겨찾기 학습')+'</p></div><div class="summary-ring" style="--correct:'+pct+'%"><div><strong>'+pct+'%</strong><small>이번 학습 정답률</small></div></div><div class="summary-stats"><div><span>전체</span><strong>'+s.ids.length+'장</strong></div><div><span>암기 완료</span><strong class="blue">'+k+'장</strong></div><div><span>오답</span><strong class="red">'+m+'장</strong></div><div><span>미평가</span><strong>'+skipped+'장</strong></div></div><div class="row between"><span class="muted">이번 학습 시간</span><strong>'+timeLabel(s.elapsedMs)+'</strong></div>'+(deck?'<div class="row between"><span class="muted">전체 덱 암기율</span><strong>'+s.before+'% → '+after+'%</strong></div>':'')+'<button class="review-red" data-action="study-retry" '+(!m?'disabled':'')+'>이번 오답 다시 학습 · '+m+'장</button><button data-action="study-exit">홈으로 돌아가기</button></div>'}
  const t=c.type,individual=t==='mcq'&&effectivePrefs(ctx).gradingMode==='individual',cl=t==='cloze'?cloze(ctx,c):null,complete=t==='cloze'?cl.count>0&&s.opened.length===cl.count:s.submitted;
- let question='<div class="question panel"><div class="row between"><span class="tag">'+typeNames[t]+'</span>'+star('card',c)+'</div>'+(String(c.note||'').trim()?'<p class="card-note study-card-note">'+esc(c.note)+'</p>':'');
+ let question='<div class="question panel"><div class="row between"><span class="tag">'+typeNames[t]+'</span>'+'<div class="row study-card-actions">'+star('card',c)+ib('edit','카드 빠른 수정','study-edit','')+'</div></div>'+(String(c.note||'').trim()?'<p class="card-note study-card-note">'+esc(c.note)+'</p>':'');
  if(t==='basic')question+=media(ctx,c,s.submitted?'back':'front')+'<div class="prompt">'+rich(s.submitted?c.backHtml:c.frontHtml,s.submitted?c.back:c.front)+'</div>';
  else{question+=media(ctx,c,'front',t==='occlusion')+'<div class="prompt">'+(t==='cloze'?cl.html:rich(c.frontHtml,c.front||(t==='occlusion'?'표시된 영역의 정답은?':'사진 속 구조물의 이름은?')))+'</div>';
  if(t==='mcq')question+=(answerIndices(c).length>1?'<p class="small muted mcq-count" aria-live="polite">정답 '+answerIndices(c).length+'개를 선택하세요 · '+selection(s).length+'/'+answerIndices(c).length+'개 선택</p>':'')+(s.submitted||s.results[c.id]&&!s.submitted?'<p class="small muted mcq-edit-hint">'+(s.submitted?'선지를 다시 선택하면 자동으로 재채점됩니다.':'답안 수정 중 · 필요한 개수를 선택하면 다시 채점합니다.')+'</p>':'')+s.choices.map((o,i)=>'<button class="choice '+((s.submitted||individual&&selection(s).includes(o.index))&&answerIndices(c).includes(o.index)?'right':(s.submitted||individual)&&selection(s).includes(o.index)?'wrong':selection(s).includes(o.index)?'chosen':'')+'" data-action="study-choice" data-index="'+o.index+'" aria-pressed="'+selection(s).includes(o.index)+'"><b>'+(i+1)+'.</b>'+esc(o.label)+'</button>').join('');
@@ -63,6 +63,40 @@ export function studyView(ctx){const s=ctx.session,c=current(ctx);if(!s)return '
  return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button><span class="small muted">'+(s.i+1)+' / '+s.ids.length+'</span></div>'+progress+'<div class="small muted shortcut-hints">정답 <kbd>'+esc(keyLabel(k.reveal))+'</kbd> · 이전 <kbd>'+esc(keyLabel(k.previous))+'</kbd> · 다음 <kbd>'+esc(keyLabel(k.next))+'</kbd> · 암기 <kbd>'+esc(keyLabel(k.known))+'</kbd> · 오답 <kbd>'+esc(keyLabel(k.missed))+'</kbd></div>'+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+(t==='cloze'?'<button class="primary" data-action="cloze-all">'+(complete?'전체 다시 가리기':'전체 정답 보기')+'</button>':!s.submitted&&t!=='mcq'?'<button class="primary" data-action="study-submit" '+(t==='mcq'&&selection(s).length!==answerIndices(c).length?'disabled':'')+'>'+(graded?'정답 제출':'정답 보기')+'</button>':'')+(complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(p.autoCorrect?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div><div class="studybuttons" style="grid-template-columns:1fr 1fr"><button data-action="study-rate" data-rating="missed" class="'+(s.rating==='missed'?'primary':'')+' danger">× 다시 보기</button><button data-action="study-rate" data-rating="known" class="'+(s.rating==='known'?'primary':'')+'">✓ 암기 완료</button></div>':'')+'<div class="row between study-nav"><button data-action="study-prev" '+(!s.i?'disabled':'')+'>← 이전 문제</button><button class="'+(s.rating?'primary':'')+'" data-action="'+(s.rating?'study-next':'study-skip')+'">'+(s.rating?'다음 문제':'건너뛰기')+' →</button></div></div></div>'
 }
 
+export function quickCardUpdate(card,values){
+ const c=structuredClone(card);
+ for(const field of ['front','back','note','explanation'])if(typeof values[field]==='string'&&values[field]!==String(card[field]||'')){c[field]=values[field];if(field==='front'||field==='back')c[field+'Html']=''}
+ if(c.type==='mcq'){
+  const options=String(values.options??(card.options||[]).join('\n')).split(/\r?\n/).map(x=>x.trim()).filter(Boolean),numbers=String(values.numbers??answerNumbers(card));
+  if(options.length<2||!validAnswers({...c,options,correctNumbers:numbers}))throw Error('선지 2개 이상과 올바른 정답 번호를 입력하세요.');
+  if(JSON.stringify(options)!==JSON.stringify(card.options)||JSON.stringify(answerIndices({...c,options,correctNumbers:numbers}))!==JSON.stringify(answerIndices(card))){
+   c.options=options;const answers=answerIndices({...c,correctNumbers:numbers}).sort((a,b)=>a-b);delete c.correctNumbers;c.correctIndex=answers[0];if(answers.length>1)c.correctIndices=answers;else delete c.correctIndices
+  }
+ }
+ if(['text','image'].includes(c.type)&&typeof values.accepted==='string'&&values.accepted!==(card.accepted||[]).join('\n'))c.accepted=values.accepted.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const f=String(c.front||'').trim(),b=String(c.back||'').trim(),fm=c.frontMedia||[],bm=c.backMedia||[];
+ if(c.type==='basic'&&(!f&&!fm.length||!b&&!bm.length))throw Error('앞면과 뒷면을 입력하세요.');
+ if(['mcq','text'].includes(c.type)&&!f&&!fm.length)throw Error('문제를 입력하세요.');
+ if(['text','image'].includes(c.type)&&!b&&!c.accepted?.length)throw Error('정답을 입력하세요.');
+ if(c.type==='cloze'&&!/\{\{[^{}]+\}\}/.test(f))throw Error('빈칸을 하나 이상 입력하세요.');
+ return c
+}
+async function quickEdit(ctx,s,c){
+ const field=(key,label,value,rows=2)=>'<label for="quick-'+key+'">'+label+'</label><textarea id="quick-'+key+'" rows="'+rows+'">'+esc(value||'')+'</textarea>';
+ const graded=c.type==='mcq',accepted=['text','image'].includes(c.type);
+ const body='<div class="quick-card-form">'+field('front',c.type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',c.front,3)+(graded?field('options','선지 (한 줄에 하나)',(c.options||[]).join('\n'),Math.min(7,Math.max(3,c.options?.length||3)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(answerNumbers(c))+'" placeholder="예: 2, 4">':'')+field('back',graded?'정답 설명':'정답 / 뒷면',c.back,3)+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',(c.accepted||[]).join('\n')):'')+field('note','메모',c.note)+field('explanation','해설',c.explanation)+'<p class="small muted">사진, 가림막, 카드 유형은 기존대로 유지됩니다.</p></div>';
+ const values=()=>Object.fromEntries([...document.querySelectorAll('#modalBody [id^="quick-"]')].map(el=>[el.id.slice(6),el.value]));
+ const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
+  const front=$('#quick-front'),validate=()=>{front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
+  $('#modalBody').addEventListener('input',validate);validate();front.focus()
+ },readValues:()=>quickCardUpdate(c,values())});
+ if(!updated||ctx.session!==s||ctx.route!=='study'||JSON.stringify(updated)===JSON.stringify(c))return;
+ const changed=['front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
+ if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
+ const saved=copySession(s);
+ await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0)throw Error('카드가 없습니다.');state.cards[i]={...updated,star:state.cards[i].star};if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=saved}},{render:false});
+ ctx.toast('카드를 수정했습니다.')
+}
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  if(s.busy)return true;
@@ -72,6 +106,7 @@ export async function studyAction(ctx,d,b,e){
   if(a==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'missed',s.deckId);return true}
   if(!c)return true;
   switch(a){
+  case'study-edit':await quickEdit(ctx,s,c);break;
   case'study-choice':{
    if(c.type!=='mcq')return true;
    const index=Number(d.index),needed=answerIndices(c).length,before=selection(s);

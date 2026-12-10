@@ -221,3 +221,10 @@ test('first history-enabled write preserves an existing unarchived revision',asy
  const base=await remote.read(),changed=structuredClone(state);changed.cards[0].front='new';await remote.write(changed,base);
  assert.deepEqual((await remote.readHistory(9)).state,state);assert.equal(docs.get('users/u/v2/manifest/history/9').savedAt,null);
 });
+
+import {quickCardUpdate} from '../public/v2/study.mjs';
+test('quick study edit preserves media, identity, metadata and unchanged rich text',()=>{
+ const card={id:'c',deckId:'d',type:'mcq',front:'Question',frontHtml:'<b>Question</b>',back:'Explanation',backHtml:'<i>Explanation</i>',options:['A','B'],correctIndex:1,star:true,frontMedia:['ref'],source:{file:'source'}};
+ const changed=quickCardUpdate(card,{front:'Updated',options:'A\nB\nC',numbers:'1, 3',back:'Explanation'});
+ assert.equal(changed.id,card.id);assert.equal(changed.deckId,card.deckId);assert.deepEqual(changed.frontMedia,card.frontMedia);assert.deepEqual(changed.source,card.source);assert.equal(changed.star,true);assert.equal(changed.frontHtml,'');assert.equal(changed.backHtml,card.backHtml);assert.deepEqual(M.answerIndices(changed),[0,2]);assert.throws(()=>quickCardUpdate(card,{options:'A',numbers:'2'}));assert.equal(card.front,'Question');
+});
