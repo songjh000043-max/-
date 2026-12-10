@@ -44,9 +44,9 @@ function animateLibrarySort(previous){
  }
 }
 // A drag or other immediate interaction uses the final layout, not animated coordinates.
-main.addEventListener('pointerdown',cancelSortAnimation,{capture:true});
+main.addEventListener('pointerdown',()=>{cancelSortAnimation();cancelViewMotion()},{capture:true});
 function resetTransientUI(){
- cancelSortAnimation();touchUI();activePointers.clear();cancelDrag?.();cancelShelf?.();stopCapture?.();
+ cancelSortAnimation();cancelViewMotion();touchUI();activePointers.clear();cancelDrag?.();cancelShelf?.();stopCapture?.();
  setSidebar(false);
  // Cancel a closing shelf animation so its awaited promise cannot leave the panel inert.
  for(const el of main.querySelectorAll('.shelf-panel,.shelf-divider,.work-split'))for(const anim of el.getAnimations?.()||[])anim.cancel();
@@ -59,12 +59,50 @@ function applyTheme(){if(!ctx.ready)return;const t=themePending?.key===accountKe
 async function setTheme(value){if(ctx.locked)return;if(themePending?.key===accountKey)return;const token={key:accountKey,value};themePending=token;applyTheme();try{await mutate(s=>s.settings.theme=value,{render:false})}finally{if(themePending===token)themePending=null;applyTheme()}}
 let navMarkup='';
 function nav(){const favoriteCount=ctx.state.cards.filter(c=>c.star).length+ctx.state.folders.filter(f=>f.star).length;const items=[['home','home','홈'],['favorites','star','즐겨찾기'],['drafts','draft','임시 저장'],['trash','trash','휴지통'],['settings','settings','설정']];const markup=items.map(([r,i,label])=>'<button data-nav="'+r+'" class="'+(ctx.route===r?'active':'')+'" '+(r==='home'?'data-drop-folder=""':'')+'>'+icon(i)+'<span>'+label+'</span>'+(r==='drafts'&&ctx.drafts.length?'<small>'+ctx.drafts.length+'</small>':r==='favorites'&&favoriteCount?'<small>'+favoriteCount+'</small>':'')+'</button>').join('');if(markup!==navMarkup){$('#nav').innerHTML=markup;navMarkup=markup}}
-let lastRenderKey='',lastReveal=false;
-function animateView(){const session=ctx.session,card=ctx.route==='study'?session?.attemptId||'end':'',key=ctx.route+':'+(ctx.route==='study'?card:ctx.route==='deck'?ctx.deckId:ctx.route==='home'?ctx.folderId||'root':'');const revealed=!!session?.submitted;const changed=key!==lastRenderKey,previous=lastRenderKey.split(':')[0];const reveal=!changed&&ctx.route==='study'&&revealed&&!lastReveal;lastRenderKey=key;lastReveal=revealed;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const target=changed?(ctx.route==='study'&&previous==='study'?main.querySelector('.question')||main:main):reveal?main.querySelector('.answer')||main.querySelector('.prompt'):null;if(!target?.animate)return;target.getAnimations?.().forEach(a=>a.cancel());target.animate([{opacity:.65},{opacity:1}],{duration:changed?220:180,easing:'cubic-bezier(.2,.75,.25,1)'});}
+let lastView=null;
+const viewAnimations=new Set();
+function cancelViewMotion(){for(const animation of viewAnimations)animation.cancel();viewAnimations.clear()}
+function motion(el,frames,id,duration){
+ if(!el?.animate)return;
+ const animation=el.animate(frames,{id,duration,easing:'cubic-bezier(.2,.75,.25,1)'});
+ viewAnimations.add(animation);animation.finished.then(()=>viewAnimations.delete(animation),()=>viewAnimations.delete(animation))
+}
+function animateView(){
+ const session=ctx.session,route=ctx.route,study=route==='study',folder=ctx.folderId;
+ const key=route+':'+(study?(session?.complete?'end':session?.attemptId||'end'):route==='deck'?ctx.deckId||ctx.work?.deckId||'new':route==='home'?folder||'root':'');
+ const now={key,route,session:study?session:null,index:study?session?.i:null,revealed:study&&!!session?.submitted,folder,path:route==='home'?M.folderPath(ctx.state,folder).map(f=>f.id):[]};
+ const prior=lastView;lastView=now;
+ if(!prior||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const changed=key!==prior.key||study&&session!==prior.session;
+ if(!changed){
+  if(study&&now.revealed&&!prior.revealed)motion(main.querySelector('.answer')||main.querySelector('.prompt'),[{opacity:.72},{opacity:1}],'study-reveal',140);
+  return
+ }
+ if(study&&prior.route==='study'&&!session?.complete){
+  const back=session===prior.session&&now.index<prior.index;
+  motion(main.querySelector('.question'),[{opacity:.6,transform:'translateX('+(back?-12:12)+'px)'},{opacity:1,transform:'translateX(0)'}],back?'study-card-previous':'study-card-next',180);
+  return
+ }
+ if(study){
+  // Keep the header, progress bar and sticky bottom controls stationary.
+  motion(main.querySelector('.question')||main.querySelector('.summary-view'),[{opacity:.55,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],'study-enter',200);
+  return
+ }
+ if(route==='home'||route==='deck'){
+  const back=route==='home'&&(prior.route!=='home'||prior.path.includes(folder)||folder===null);
+  // Only move ordinary content, never a parent of a fixed drawer or sticky study dock.
+  const targets=route==='home'?main.querySelectorAll(':scope > .home-heading,:scope > .toolbar,:scope > .foldergrid,:scope > .deckgrid'):main.querySelectorAll('.workshop-head,.work-meta,.work-learning,.work-card-heading');
+  const frames=[{opacity:.55,transform:'translateY('+(back?-8:10)+'px)'},{opacity:1,transform:'translateY(0)'}];
+  if(targets.length)for(const el of targets)motion(el,frames,route==='home'?'library-enter':'deck-enter',200);
+  else motion(main,[{opacity:.55},{opacity:1}],'deck-enter',200);
+  return
+ }
+ motion(main,[{opacity:.65},{opacity:1}],'view-enter',160)
+}
 function finishBoot(){ctx.ready=true;main.removeAttribute('aria-busy');main.inert=ctx.locked}
 function showBootError(message){if(ctx.ready)return;ctx.locked=true;main.inert=false;main.removeAttribute('aria-busy');main.innerHTML='<section class="boot-state panel" role="status"><h2>자료를 불러오지 못했어요</h2><p class="muted">'+esc(message)+'</p><a class="boot-retry" href="./">다시 연결하기</a></section>'}
 function draw(){
- if(!ctx.ready||rendering)return;cancelSortAnimation();dockObserver?.disconnect();cancelDrag?.();cancelShelf?.();rendering=true;
+ if(!ctx.ready||rendering)return;cancelSortAnimation();cancelViewMotion();dockObserver?.disconnect();cancelDrag?.();cancelShelf?.();rendering=true;
  try{document.body.dataset.route=ctx.route;applyTheme();nav();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
  let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=studyView(ctx);else html=library(ctx);const oldProgress=ctx.route==='study'&&main.querySelector('.active-study')?Object.fromEntries([...main.querySelectorAll('.progress-track span')].map(el=>[el.className,el.style.width])):null;main.innerHTML=html;if(ctx.route==='study'){bindMobileStudy();if(oldProgress&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of main.querySelectorAll('.progress-track span')){const from=oldProgress[el.className]||'0%',to=el.style.width;if(from!==to)el.animate?.([{width:from},{width:to}],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'})}}if(ctx.route==='deck'&&ctx.work){bindWorkPalette();bindAttachDrop(ctx.work)}animateView()
  }finally{rendering=false}
