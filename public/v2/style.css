@@ -666,3 +666,14 @@ textarea.deck-inline-input.description-input{display:block;width:100%;min-height
  .study-star-control{border:0;background:transparent;box-shadow:none}
  .study-control{gap:0}
 }
+
+/* The breadcrumb is the library heading, not a second row of navigation. */
+.home-heading>div:first-child{min-width:0;max-width:100%;flex:1 1 auto}
+.home-heading .heading-path{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;line-height:1.35;font-size:inherit}
+.home-heading h1.heading-path{font-size:26px;font-weight:800}
+.home-heading .heading-path button{font:inherit;letter-spacing:inherit;color:var(--muted);padding:0;min-height:0;min-width:0;max-width:100%;text-align:left;line-height:inherit;border-radius:6px;overflow-wrap:anywhere}
+.home-heading .heading-path button[aria-current="page"]{color:var(--ink);font-weight:inherit}
+.home-heading .heading-path button:hover{color:var(--sky-ink)}
+.heading-path .path-chevron{font-size:.8em;flex:none;font-weight:600}
+.library-toolbar{justify-content:flex-end}
+@media(max-width:850px){.home-heading h1.heading-path{font-size:23px}.home-heading .heading-path{gap:2px 6px}.library-toolbar{justify-content:flex-start}}
