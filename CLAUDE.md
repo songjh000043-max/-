@@ -86,7 +86,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796914637-4510 = 6265e84).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796915234-033d = b4bdaf8).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
@@ -96,7 +96,7 @@
 
 ## 10. 운영 사이트 확인 (Claude in Chrome)
 - 사용자 크롬에서 `https://daily-cards-8fe0b.web.app/v2/` (실제 로그인 계정·실데이터: 2026-12-11 기준 덱 8·카드 207).
-- 배포 반영 확인: javascript로 `fetch('/v2/sw.js',{cache:'no-store'})`의 `dc2-release-NN` 이름과 바뀐 모듈 문자열 포함 여부 확인.
+- 배포 반영 확인: javascript로 `fetch('/v2/sw.js?t='+Date.now(),{cache:'no-store'})`(쿼리 필수: 서비스워커가 sw.js를 캐시 우선으로 돌려줌)의 `dc2-release-NN` 이름과 바뀐 모듈 문자열 포함 여부 확인.
 - 화면 확인은 스크린샷. **실데이터이므로 읽기·탐색만**: 카드 수정/삭제/동기화 버튼/학습 평가(ratings 변경)는 사용자 요청 없이는 하지 않음.
   변경이 필요한 확인은 미리보기 artifact나 로컬 하니스에서.
 - 확장 미연결이면 사용자에게 Chrome 켜기 요청.
