@@ -66,6 +66,8 @@
 - 학습 화면 단축키는 포커스가 입력칸이면 무시됨 → 스위치(checkbox)는 예외로 두고 keydown 때 blur(studyKey). 새 입력 요소를 학습 화면에 넣으면 같은 점 확인.
 - `button:focus:not(:focus-visible){outline:none}` 전역 규칙 → 클릭된 버튼의 outline 표시는 사라짐. 선택 표시는 box-shadow로.
 - 모바일 CSS에 `aside{visibility:hidden…}` 전역 규칙(사이드바용) → 새 패널에 `<aside>` 쓰지 말 것.
+- iOS Safari(하단 떠 있는 툴바): visualViewport 높이(--drawer-height)는 툴바를 뺀 값 → 서랍은 100lvh까지 늘리고 padding-bottom으로 내용만 올림. 대화상자 제목줄은 X를 absolute로 고정, 버튼이 안 들어가면 다음 줄로(≤480px면 2칸 grid), 제목·버튼은 word-break:keep-all.
+- 모바일 확인 하니스: /home/claude/tools/audit.shot.mjs (AW/AH 환경변수로 폭 지정, 결과 m390-*/m360-*).
 - 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.
 - #frontEditor는 rich → 에디터로 만든 카드는 `frontHtml`이 있음(서식 없으면 plain 취급하도록 처리).
 - 테스트에서 컴포저는 닫힘 애니메이션 중 → 400ms 대기 후 `#inlineComposer` 존재로 판단.

@@ -537,7 +537,7 @@ dialog::backdrop{background:#15273c70}
 .sync-actions #syncPush{background:var(--accent);color:var(--good);border-color:color-mix(in srgb,var(--brand) 30%,var(--line))}
 .sync-actions #syncPull{background:var(--sky-soft);color:var(--sky-ink);border-color:color-mix(in srgb,var(--sky) 35%,var(--line))}
 @media(max-width:850px){
- #sidebar{top:var(--drawer-top,var(--header-h));bottom:auto;height:var(--drawer-height,calc(100dvh - var(--header-h)));max-height:var(--drawer-height,calc(100dvh - var(--header-h)));border-radius:0;padding-bottom:max(14px,env(safe-area-inset-bottom,0px));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ #sidebar{top:var(--drawer-top,var(--header-h));bottom:auto;height:max(var(--drawer-height,calc(100dvh - var(--header-h))),calc(100lvh - var(--drawer-top,var(--header-h))));max-height:none;border-radius:0;padding-bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + max(0px,100lvh - var(--drawer-top,var(--header-h)) - var(--drawer-height,calc(100dvh - var(--header-h)))));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
  #sidebar nav{flex:none}
  #sidebarShade:not([hidden]){inset:var(--drawer-top,var(--header-h)) 0 auto;height:var(--drawer-height,calc(100dvh - var(--header-h)));min-height:calc(100lvh - var(--drawer-top,var(--header-h)));max-height:none;padding:0;box-shadow:none}
  body.drawer-open,html:has(body.drawer-open){overflow:hidden;overscroll-behavior:none}
@@ -1000,3 +1000,15 @@ dialog{padding:var(--dlg-pad)!important}
 .quick-opt-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .quick-opt-label b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--sub);color:var(--ink);font-size:.85em;margin-right:4px}
 .active-study .study-type-mcq .choice .choice-media img{margin:0!important}
+/* Dialog title row: the X stays top-right; action buttons sit beside the title when they fit,
+   otherwise wrap onto their own line — the title never breaks one letter per line. */
+.modal-heading{flex-wrap:wrap;row-gap:10px;column-gap:10px;padding-right:calc(var(--dlg-pad,24px) + 46px)!important}
+.modal-heading h2{flex:1 1 auto;min-width:min(7.5em,100%);word-break:keep-all;overflow-wrap:break-word}
+.modal-actions{margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.modal-heading .modal-close{position:absolute;top:calc(var(--dlg-pad,24px) - 4px);right:calc(var(--dlg-pad,24px) - 6px)}
+@media(max-width:850px){.modal-heading .modal-close{top:calc(var(--dlg-pad,16px) - 6px);right:calc(var(--dlg-pad,16px) - 8px)}}
+/* Phone: study switch labels wrap at word boundaries and balance their lines (no lone "이동"). */
+@media(max-width:850px){.study-options .inline-switch span:first-child{word-break:keep-all;text-wrap:balance}}
+@media(max-width:480px){.modal-actions:has(.modal-cancel:not([hidden])),.modal-actions:has(#modalDiscard:not([hidden])){flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.modal-actions:has(.modal-cancel:not([hidden])) button:not(.modal-close),.modal-actions:has(#modalDiscard:not([hidden])) button:not(.modal-close){white-space:normal;line-height:1.25;min-height:42px}}
+@media(max-width:480px){.modal-actions:has(.modal-cancel:not([hidden])) #modalOK,.modal-actions:has(#modalDiscard:not([hidden])) #modalOK{white-space:normal!important;padding-inline:8px!important}}
+@media(max-width:480px){.modal-actions button{word-break:keep-all}}
