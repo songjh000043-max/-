@@ -591,3 +591,11 @@ test('home remembers nested folder after visiting other menus and parent button 
  test('composer can immediately reopen after a close transition',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});await open(page);await make(page,'deck','Composer transition');const toggle=page.locator('[data-action="write-cards"]');await toggle.click();await expect(page.locator('#inlineComposer')).toBeVisible();await page.locator('[data-action="bulk-back"]').click();await toggle.click();await expect(page.locator('#inlineComposer')).toBeVisible();await expect(toggle).toHaveAttribute('aria-expanded','true');await page.locator('[data-action="bulk-back"]').click();await expect(page.locator('#inlineComposer')).toHaveCount(0);await expect(toggle).toBeEnabled();
  });
+test('JSON attachment keeps the stated MCQ answer, accepts code fences and explains unusable photos',async({page})=>{
+ await open(page);await make(page,'deck','JSON');await page.locator('[data-action="attach-file"]').click();
+ await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from('```json\n'+JSON.stringify([{type:'mcq',question:'Deltoid?',options:['Median','Axillary','Radial'],answer:2}])+'\n```')});
+ await expect(page.locator('[data-field="front"]')).toHaveValue('Deltoid?');await expect(page.locator('[data-field="correctNumbers"]')).toHaveValue('2');await expect(page.locator('.bulk-card')).toHaveCount(1);
+ await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);
+ await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'Q',back:'A',image:'q1.png'}]))});
+ await expect(page.locator('#toast')).toContainText('파일 이름은 쓸 수 없고');await expect(page.locator('.cardrow')).toHaveCount(1);await page.locator('[data-action="attachment-remove"]').click();if(await page.locator('#modalOK').isVisible())await page.locator('#modalOK').click();await expect(page.locator('.attachment-queue')).toHaveCount(0);await finishDeck(page)
+});
