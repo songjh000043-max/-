@@ -61,6 +61,7 @@
 `{folders[{id,name,parentId,color,star}], decks[{id,name,folderId,color,description,studySettings}], cards[], ratings{cardId:'seen'|'known'|'missed'}, events[], trash[{id,deletedAt,folders,decks,cards(+index),ratings,events}], media{sha256:{data:dataURL}}, settings{sort,layout,theme,shortcuts,sessions{deckId:세션},autoCorrectQuiz,autoCorrectCard,copyBaselines}}`
 카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages 또는 options:[{text,image}] 객체(글자 없으면 '사진 N'), 모든 선지가 사진이면 학습에서 `.choice-photo-grid` 격자, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시. 선지 사진 높이·격자 칸은 `--study-fit-font` 배수라 fitText가 발문과 함께 줄여 스크롤 없이 맞춤(사진 선지면 최소 14px, 늦게 로드된 사진은 load 캡처로 재측정)).
 - MCQ의 `back`은 해설 역할(정답 아님). 클로즈는 `{{정답}}`.
+- 휴지통 카드 기록 `trash[].cards[]={item,index,after}`: after=삭제 때 같은 덱에서 바로 앞 카드 id(''=맨 앞, 2026-12-11 추가·옛 항목은 없음 → index로). `M.restore`는 after 뒤에 끼우고, 그 덱의 저장된 학습 세션(settings.sessions)에도 같은 자리로 되돌림(학습 중 삭제가 세션에서 빼므로 — 안 하면 복구해도 '이어서 학습'에 안 보여 사라진 것처럼 보임).
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
 
 ## 4b. 공유 드라이브 (2026-12-11)

@@ -266,7 +266,7 @@ async function onAction(d,b,e){
  case'star':if(k==='deck'&&!ctx.state.cards.some(c=>c.deckId===id)){toast('덱에 카드를 추가한 뒤 즐겨찾기를 등록하세요.');break}await mutate(s=>M.setFavorite(s,k,id));break;
  case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;
  case'duplicate':await mutate(s=>M.duplicate(s,k,id));toast('사본을 만들었습니다.');break;
- case'restore':await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast('복원했습니다.');break;
+ case'restore':{const e=ctx.state.trash.find(x=>x.id===id),only=e&&!e.folders.length&&!e.decks.length?[...new Set(e.cards.map(r=>r.item.deckId))]:[],deck=only.length===1?ctx.state.decks.find(d=>d.id===only[0]):null;await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast(deck?'‘'+deck.name+'’ 덱의 원래 자리로 복원했어요.':'복원했습니다.');break}
  case'trash-select-all':ctx.trashSelected=new Set(ctx.state.trash.map(e=>e.id));draw();break;
  case'trash-select-none':ctx.trashSelected.clear();draw();break;
  case'trash-restore-selected':{const ids=[...ctx.trashSelected];if(!ids.length)break;await mutate(s=>{for(const k of ids)M.restore(s,k)});ctx.trashSelected.clear();draw();toast('선택한 자료를 복원했습니다.');break}

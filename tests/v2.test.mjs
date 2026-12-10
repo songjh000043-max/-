@@ -380,3 +380,14 @@ test('shared drive: admin publishes, everyone mirrors read-only, personal study 
  M.applySharedMirror(s,(await user.read()).state);M.validate(s);assert.equal(s.decks.some(d=>d.shared),false);assert.ok(s.decks.find(d=>d.id===copy.id));assert.ok(s.media[k1],'photo still used by the copy');
  assert.ok([...docs.keys()].every(k=>k.startsWith('shared/drive')));
 });
+test('restored card returns to its old place in its deck and in the saved study session',()=>{
+ const s=M.empty(),A=M.createDeck(s,'A'),B=M.createDeck(s,'B');const mk=(id,deckId)=>({id,deckId,type:'basic',front:id,back:'x'});
+ s.cards=[mk('a1',A.id),mk('b1',B.id),mk('a2',A.id),mk('a3',A.id),mk('b2',B.id),mk('a4',A.id)];M.validate(s);
+ s.settings.sessions={[A.id]:{ids:['a1','a2','a3','a4'],i:2,results:{},visited:[],attempts:{},complete:false}};
+ const e=M.trashItems(s,[{kind:'card',id:'a3'}]);const se=s.settings.sessions[A.id];se.ids=['a1','a2','a4'];se.i=2;// study removes it from the session
+ M.trashItems(s,[{kind:'card',id:'b1'}]);s.cards.unshift(mk('a0',A.id));// other changes shift the global index
+ M.restore(s,e.id);
+ assert.deepEqual(s.cards.filter(c=>c.deckId===A.id).map(c=>c.id),['a0','a1','a2','a3','a4']);
+ assert.deepEqual(se.ids,['a1','a2','a3','a4']);assert.equal(se.i,2);// the restored card is the current one again
+ const f=M.trashItems(s,[{kind:'card',id:'a0'}]);M.restore(s,f.id);assert.equal(s.cards.filter(c=>c.deckId===A.id)[0].id,'a0');
+});

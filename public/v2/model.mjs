@@ -93,7 +93,9 @@ export function trashItems(s,selection){
  for(const d of s.decks)if(fs.has(d.folderId))ds.add(d.id);for(const c of s.cards)if(ds.has(c.deckId))cs.add(c.id);
  if(!fs.size&&!ds.size&&!cs.size)throw Error('선택한 자료가 없습니다.');
  const take=(a,ids)=>a.map((x,index)=>({item:clone(x),index})).filter(x=>ids.has(x.item.id));
- const entry={id:id(),deletedAt:Date.now(),selection:clone(selection),folders:take(s.folders,fs),decks:take(s.decks,ds),cards:take(s.cards,cs),ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>cs.has(k))),events:s.events.filter(e=>cs.has(e.id))};
+ // after: the card just before it in the same deck ('' = it was first), so restore puts it back in the same spot
+ const lastIn={},cardsTaken=s.cards.map((c,index)=>{const r=cs.has(c.id)?{item:clone(c),index,after:lastIn[c.deckId]??''}:null;lastIn[c.deckId]=c.id;return r}).filter(Boolean);
+ const entry={id:id(),deletedAt:Date.now(),selection:clone(selection),folders:take(s.folders,fs),decks:take(s.decks,ds),cards:cardsTaken,ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>cs.has(k))),events:s.events.filter(e=>cs.has(e.id))};
  s.folders=s.folders.filter(x=>!fs.has(x.id));s.decks=s.decks.filter(x=>!ds.has(x.id));s.cards=s.cards.filter(x=>!cs.has(x.id));for(const c of cs)delete s.ratings[c];s.events=s.events.filter(e=>!cs.has(e.id));s.trash.unshift(entry);return entry
 }
 export function restore(s,entryId){
@@ -103,8 +105,14 @@ export function restore(s,entryId){
  const insert=(a,item,i)=>a.splice(Math.max(0,Math.min(i,a.length)),0,item);
  for(const r of [...e.folders].sort((a,b)=>a.index-b.index)){const f=clone(r.item);if(!fids.has(f.parentId))f.parentId=null;f.name=uniqueName(s,'folder',f.name,f.parentId);insert(s.folders,f,r.index)}
  for(const r of [...e.decks].sort((a,b)=>a.index-b.index)){const d=clone(r.item);if(!fids.has(d.folderId))d.folderId=null;d.name=uniqueName(s,'deck',d.name,d.folderId);insert(s.decks,d,r.index)}
- let recovery=null;for(const r of [...e.cards].sort((a,b)=>a.index-b.index)){const c=clone(r.item);if(!dids.has(c.deckId)){recovery??=createDeck(s,'복구된 카드');c.deckId=recovery.id}insert(s.cards,c,r.index)}
- Object.assign(s.ratings,e.ratings);s.events.push(...e.events);s.trash=s.trash.filter(x=>x.id!==entryId);validate(s);return e
+ let recovery=null;const back=[];for(const r of [...e.cards].sort((a,b)=>a.index-b.index)){const c=clone(r.item);if(!dids.has(c.deckId)){recovery??=createDeck(s,'복구된 카드');c.deckId=recovery.id}
+  // Back to its old spot in its deck: right after the card that preceded it, or first in the deck; older entries use the saved index.
+  let at=r.index;if(c.deckId===r.item.deckId&&typeof r.after==='string'){if(r.after){const k=s.cards.findIndex(x=>x.id===r.after&&x.deckId===c.deckId);if(k>=0)at=k+1}else{const k=s.cards.findIndex(x=>x.deckId===c.deckId);if(k>=0)at=k}}
+  insert(s.cards,c,at);back.push(c)}
+ Object.assign(s.ratings,e.ratings);s.events.push(...e.events);
+ // A saved study session of that deck gets the card back too (it was taken out when the card was deleted), at the matching place.
+ for(const c of back){const se=s.settings.sessions?.[c.deckId];if(!se||!Array.isArray(se.ids)||se.ids.includes(c.id))continue;const order=s.cards.filter(x=>x.deckId===c.deckId).map(x=>x.id),pos=order.indexOf(c.id),inSession=new Set(se.ids);let at=se.ids.length;for(let k=pos-1;k>=0;k--)if(inSession.has(order[k])){at=se.ids.indexOf(order[k])+1;break}if(at===se.ids.length)for(let k=pos+1;k<order.length;k++)if(inSession.has(order[k])){at=se.ids.indexOf(order[k]);break}const i=Number.isInteger(se.i)?se.i:0;se.ids.splice(at,0,c.id);if(at<i)se.i=i+1;else if(se.complete)se.complete=false}
+s.trash=s.trash.filter(x=>x.id!==entryId);validate(s);return e
 }
 export function collectMedia(s){const used=new Set([...s.cards,...s.trash.flatMap(e=>e.cards.map(r=>r.item))].flatMap(cardRefs));for(const k of Object.keys(s.media))if(!used.has(k))delete s.media[k]}
 export function purge(s,ids){const set=new Set(ids);s.trash=s.trash.filter(e=>!set.has(e.id));collectMedia(s)}

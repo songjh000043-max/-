@@ -618,6 +618,8 @@ test('current card can be deleted during study after confirmation and restored f
  await page.locator('#toast button').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
  await page.keyboard.press('Delete');await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');await expect(page.getByText('QA')).toBeVisible();
+ // restoring from the trash puts it back in its deck and in the paused study session, at the same spot
+ await page.locator('[data-action="restore"]').first().click();await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
 });
 test('memorized advances almost immediately',async({page})=>{
  await open(page);await make(page,'deck','Fast memorized');await addBasic(page,'Q1','A1');await addBasic(page,'Q2','A2');await finishDeck(page);
