@@ -943,3 +943,5 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 
 /* Selection checkboxes everywhere can be pressed and dragged across (drag-select.mjs). */
 input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck]{touch-action:none}
+/* Selected color keeps its ring after a click (a focus rule clears outlines on clicked buttons). */
+.palette .swatch.on,.palette .custom-swatch.on{outline:none!important;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)!important}
