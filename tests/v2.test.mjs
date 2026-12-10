@@ -280,3 +280,25 @@ test('library stats count descendants once and use evaluated cards rather than v
  assert.deepEqual(libraryStats(s,null),{decks:3,cards:5,rated:3,pct:60});
  assert.deepEqual(libraryStats(s,'empty'),{decks:0,cards:0,rated:0,pct:0});
 });
+
+test('JSON import normalizes answer numbers, letters, aliases, fences and rejects unusable photos', () => {
+ const one=t=>M.parseImportJSON(t).cards[0];
+ assert.deepEqual(one('```json\n[{"front":"a","back":"b"}]\n```').back,'b');
+ assert.equal(M.looksLikeJSON('설명\n```json\n[{"front":"a","back":"b"}]\n```'),true);
+ let c=one('[{"type":"mcq","question":"Q","options":["a","b","c"],"answer":2}]');assert.deepEqual(c.correctIndices,[1]);assert.equal(c.back,'');assert.equal(c.front,'Q');assert.equal('answer' in c,false);
+ c=one('[{"question":"Q","choices":["x","y"],"answer":"B"}]');assert.equal(c.type,'mcq');assert.deepEqual(c.options,['x','y']);assert.deepEqual(c.correctIndices,[1]);
+ c=one('[{"type":"mcq","front":"Q","options":[1,2,3],"answer":"②"}]');assert.deepEqual(c.options,['1','2','3']);assert.deepEqual(c.correctIndices,[1]);
+ c=one('[{"type":"mcq","front":"Q","options":["a","b","c"],"answer":"c"}]');assert.deepEqual(c.correctIndices,[2]);
+ c=one('[{"type":"mcq","front":"Q","options":["a","b","c","d","e","f"],"answer":"2, 6"}]');assert.deepEqual(c.correctIndices,[1,5]);
+ c=one('[{"type":"mcq","front":"Q","options":["a","b","c"],"correctIndices":[0,2]}]');assert.deepEqual(c.correctIndices,[0,2]);
+ c=one('[{"type":"mcq","front":"Q","options":["a","b","c"],"correctIndex":2}]');assert.deepEqual(c.correctIndices,[2]);
+ c=one('[{"type":"mcq","front":"Q","options":["a","b","c"],"answer":0}]');assert.deepEqual(c.correctIndices,[0]);
+ const r=M.parseImportJSON('[{"type":"mcq","front":"Q","options":["a","b"],"answer":"zz"}]');assert.deepEqual(r.cards[0].correctIndices,[]);assert.equal(M.validAnswers(r.cards[0]),false);assert.match(r.warnings[0],/1번 카드/);
+ assert.deepEqual(one('[{"front":"Q","back":"A","frontMedia":"data:image/png;base64,AA"}]').frontMedia,['data:image/png;base64,AA']);
+ assert.equal(one('[{"front":"Q","answer":5}]').back,'5');
+ assert.equal(one('{"cards":[{"front":"Q","back":"A","note":"n"}]}').note,'n');
+ assert.throws(()=>M.parseImportJSON('[{"front":"Q","image":"q1.png","back":"x"}]'),/1번 카드: 사진 "q1.png"/);
+ assert.throws(()=>M.parseImportJSON('[{"front":"Q",}]'),/JSON 형식 오류/);
+ assert.throws(()=>M.parseImportJSON('[]'),/카드가 없습니다/);
+ assert.throws(()=>M.parseImportJSON('[{"front":{"x":1},"back":"a"}]'),/front 값은 글자/);
+});

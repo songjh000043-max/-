@@ -197,3 +197,78 @@ export function applyLinkedEdits(s,plan,selected,verify=()=>{}){
  for(const [id,patch] of updates){const i=s.cards.findIndex(c=>c.id===id),c=clone(s.cards[i]);for(const [k,v] of Object.entries(patch)){if(v===null)delete c[k];else c[k]=clone(v)}verify(c);s.cards[i]=c;const attempt=s.settings.sessions?.[c.deckId]?.attempts;if(attempt)delete attempt[id]}
  return [...updates.keys()]
 }
+
+// JSON card import: accepts the documented format plus common variants produced by ChatGPT and similar tools.
+// Returns plain card objects for the review editor, or throws an Error whose message names the card and the problem.
+const IMPORT_ALIASES=['question','prompt','answer','choices','image','images','frontImage','backImage','correct','correctAnswer','answerIndex','answers'];
+const CIRCLED='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+export function stripCodeFence(text){
+ const t=String(text).replace(/^﻿/,'').trim(),m=t.match(/```[a-zA-Z0-9_-]*[^\S\n]*\n([\s\S]*?)\n?```/);
+ return m&&/^\s*[\[{]/.test(m[1])?m[1].trim():t
+}
+export function looksLikeJSON(text){return /^\s*[\[{]/.test(stripCodeFence(text))}
+function importText(v,where,key){
+ if(v==null)return '';if(typeof v==='string')return v;if(typeof v==='number'||typeof v==='boolean')return String(v);
+ throw Error(where+': '+key+' 값은 글자여야 합니다.')
+}
+function importList(v){if(v==null||v==='')return [];if(Array.isArray(v))return v;if(typeof v==='object')return Object.values(v);if(typeof v==='string')return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);return [v]}
+function importMedia(v,where){
+ return importList(v).map(x=>{
+  if(typeof x!=='string')throw Error(where+': 사진 값은 글자(주소)여야 합니다.');const ref=x.trim();
+  if(/^data:image\//i.test(ref)||/^https?:\/\//i.test(ref))return ref;
+  throw Error(where+': 사진 "'+ref.slice(0,40)+'"을(를) 읽을 수 없습니다. 파일 이름은 쓸 수 없고, data:image/…;base64 형식이나 https 주소로 넣어 주세요.')
+ })
+}
+// One answer token -> 0-based option index, or -1. Numbers are 1-based answer numbers unless zeroBased.
+function answerIndex(token,options,zeroBased){
+ if(typeof token==='number')return Number.isInteger(token)?token-(zeroBased?0:1):-1;
+ if(typeof token!=='string')return -1;const t=token.trim();if(!t)return -1;
+ const exact=options.findIndex(o=>o.trim()===t);if(exact>=0)return exact;
+ const circled=CIRCLED.indexOf(t.replace(/[.)\]\s]+$/,''));if(circled>=0)return circled;
+ const core=t.replace(/^[(\[]\s*/,'').replace(/\s*[.)\]:]\s*$/,'').replace(/번$/,'');
+ if(/^\d+$/.test(core))return Number(core)-(zeroBased?0:1);
+ if(/^[A-Za-z]$/.test(core)&&options.length<=26)return core.toUpperCase().charCodeAt(0)-65;
+ const lead=t.match(/^(?:([①-⑳])|\(?([A-Za-z]|\d+)[.)\]:])\s*/);
+ if(lead){const i=lead[1]?CIRCLED.indexOf(lead[1]):/^\d+$/.test(lead[2])?Number(lead[2])-(zeroBased?0:1):lead[2].toUpperCase().charCodeAt(0)-65;const rest=t.slice(lead[0].length).trim();if(!rest||options[i]?.trim()===rest)return i}
+ return -1
+}
+function answerTokens(v){
+ if(Array.isArray(v))return v;
+ if(typeof v==='string'&&/^\s*[\dA-Za-z①-⑳]+\s*(?:[,，/]\s*[\dA-Za-z①-⑳]+\s*)+$/.test(v))return v.split(/[,，/]/).map(x=>x.trim());
+ return [v]
+}
+export function parseImportJSON(text){
+ const body=stripCodeFence(text);let obj;
+ try{obj=JSON.parse(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
+ const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
+ if(!list)throw Error('카드 배열이 필요합니다. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
+ if(!list.length)throw Error('가져올 카드가 없습니다.');
+ const isMCQ=x=>x&&typeof x==='object'&&(x.type==='mcq'||!x.type&&importList(x.options??x.choices).length>=2);
+ // A literal answer number 0 only makes sense if the file counts options from 0.
+ const zeroBased=list.some(x=>isMCQ(x)&&!Array.isArray(x.correctIndices)&&x.correctIndex==null&&answerTokens(x.answerIndex??x.correctAnswer??x.correct??x.answer??x.answers).some(a=>a===0||a==='0'));
+ const unresolved=[];
+ const cards=list.map((x,n)=>{
+  const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 합니다.');
+  const c={...x};for(const k of IMPORT_ALIASES)delete c[k];
+  const mcq=isMCQ(x);c.type=x.type||(mcq?'mcq':'basic');if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
+  c.front=importText(x.front??x.question??x.prompt,where,'front');
+  c.note=importText(x.note,where,'note');c.explanation=importText(x.explanation,where,'explanation');
+  if(x.accepted!=null)c.accepted=importList(x.accepted).map(v=>importText(v,where,'accepted'));
+  c.frontMedia=importMedia(x.frontMedia??[x.frontImage,x.image,...importList(x.images)].filter(Boolean),where);
+  c.backMedia=importMedia(x.backMedia??[x.backImage].filter(Boolean),where);
+  if(c.type==='mcq'){
+   c.options=importList(x.options??x.choices).map(v=>importText(v,where,'options'));
+   let idx;
+   if(Array.isArray(x.correctIndices))idx=x.correctIndices.map(Number);
+   else if(x.correctIndex!=null&&x.correctIndex!=='')idx=[Number(x.correctIndex)];
+   else{const raw=x.answerIndex??x.correctAnswer??x.correct??x.answers??x.answer;idx=raw==null?[]:answerTokens(raw).map(a=>answerIndex(a,c.options,zeroBased))}
+   idx=[...new Set(idx)];
+   if(!idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=c.options.length)){idx=[];unresolved.push(n+1)}
+   c.correctIndices=idx;c.correctIndex=idx[0]??0;
+   // For multiple choice, back holds an optional explanation; never copy the answer token into it.
+   c.back=importText(x.back,where,'back');if(!c.explanation&&!x.back&&typeof x.answer==='string'&&idx.length&&x.answer.length>40)c.explanation=x.answer
+  }else c.back=importText(x.back??x.answer,where,'back');
+  return c
+ });
+ return {cards,warnings:unresolved.length?['정답 번호를 확인하지 못한 객관식: '+unresolved.join(', ')+'번 카드. 검토 화면에서 정답 번호를 입력해 주세요.']:[]}
+}
