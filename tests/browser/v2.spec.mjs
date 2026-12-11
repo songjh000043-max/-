@@ -711,6 +711,8 @@ test('card shelf shows card numbers and drag across its checkboxes selects them'
  await open(page);await make(page,'deck','Shelf source');for(const n of ['1','2','3','4'])await addBasic(page,'Src '+n,'A');await finishDeck(page);
  await make(page,'deck','Shelf target');await page.locator('[data-action="work-copy"]').first().click();await page.locator('[data-action="shelf-deck"]').click();
  const rows=page.locator('.shelf-tree [data-source-row]');await expect(rows).toHaveCount(4);await expect(rows.nth(2).locator('.card-no')).toHaveText('#3');
+ await page.waitForTimeout(700); // opening the shelf glides the page to it; measure after it settles
+ await rows.nth(0).scrollIntoViewIfNeeded();await rows.nth(2).scrollIntoViewIfNeeded();await page.waitForTimeout(100);
  const a=await rows.nth(0).locator('input[data-copy-id]').boundingBox(),b=await rows.nth(2).locator('input[data-copy-id]').boundingBox();
  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:6});await page.mouse.up();
  await expect(page.locator('#shelfCount')).toHaveText('3장 선택');await expect(page.locator('.decktile')).toHaveCount(0);
@@ -1036,4 +1038,21 @@ test('새 폴더 / 새 덱 appear in the toolbar once it sticks to the top',asyn
  const sticky=page.locator('[data-action="sticky-create"][data-kind="folder"]');await page.evaluate(()=>scrollTo(0,0));await expect(sticky).toBeHidden();
  await page.evaluate(()=>scrollTo(0,600));await expect(sticky).toBeVisible();await sticky.click();await expect(page.locator('#itemName')).toBeVisible();await page.locator('#itemName').fill('From sticky');await page.locator('#modalOK').click();
  await expect(page.getByRole('heading',{name:'From sticky',exact:true})).toBeVisible();
+});
+test('opening 카드 직접 작성 / 다른 덱에서 가져오기 / 파일 첨부 scrolls the page to that panel',async({page})=>{
+ await page.setViewportSize({width:1280,height:700});await open(page);await make(page,'deck','Scroll to panel');await page.locator('[data-action="attach-file"]').click();
+ await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(Array.from({length:30},(_,i)=>({front:'Q'+i,back:'A'+i}))))});await expect(page.locator('.cardrow')).toHaveCount(30);
+ const inView=sel=>page.locator(sel).first().evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.top<innerHeight*0.6});
+ for(const [action,sel] of [['write-cards','#inlineComposer'],['work-copy','.shelf-panel'],['attach-file','#attachPanel']]){
+  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(200);await page.locator('[data-action="'+action+'"]').first().click();
+  await expect.poll(()=>inView(sel),{timeout:4000}).toBe(true);await page.locator('[data-action="'+action+'"]').first().click();await page.waitForTimeout(500);
+ }
+});
+test('the study gauge shows the whole deck even in 오답 복습',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Gauge');await page.locator('[data-action="attach-file"]').click();
+ await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(Array.from({length:4},(_,i)=>({front:'Q'+i,back:'A'+i}))))});await expect(page.locator('.cardrow')).toHaveCount(4);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();
+ for(const r of ['known','known','known','missed']){await page.locator('[data-action="study-submit"],[data-action="study-reveal"]').first().click();await page.locator('[data-action="study-rate"][data-rating="'+r+'"]').click()}
+ await expect(page.locator('.summary-view')).toBeVisible();await page.locator('[data-action="study-deck-missed"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 1');
+ await expect(page.locator('.active-study .progress-percent').first()).toHaveText('75%');
 });
