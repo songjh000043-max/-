@@ -287,6 +287,19 @@ function revealSnapshot(c,s){if(!c||!['basic','mcq','text','image'].includes(c.t
  const p=c.type==='basic'&&s.submitted?q.querySelector('.flash-q'):q.querySelector('.prompt');
  const parts={};for(const [k,sel] of REVEAL_PARTS){const el=q.querySelector(sel);if(el&&!el.closest('details:not([open])')&&el.getBoundingClientRect().width)parts[k]={...box(el),node:styledClone(el),radius:getComputedStyle(el).borderRadius}}
  const bd=q.querySelector('.study-question-body');return{id:c.id,type:c.type,submitted:!!s.submitted,parts,body:bd?box(bd):null,photoLayout:!!q.querySelector('.photo-mcq-layout'),prompt:p?{...box(p),font:parseFloat(getComputedStyle(p).fontSize)||0,node:styledClone(p)}:null,choices:Object.fromEntries([...q.querySelectorAll('.choice[data-index]')].map(el=>[el.dataset.index,box(el)]))}}
+const choiceEl=i=>document.querySelector('.active-study .choice[data-index="'+i+'"]');
+// where the choice sits in the layout (animations' translate left out, so gliding/fading pieces don't count)
+function layoutTop(el){let t=el.getBoundingClientRect().top;for(let p=el;p&&p!==document.body;p=p.parentElement){const m=getComputedStyle(p).transform;if(m&&m!=='none'){const v=m.match(/matrix(3d)?\(([^)]+)\)/);if(v){const n=v[2].split(',').map(Number);t-=v[1]?n[13]:n[5]}}}return t}
+function choiceTop(i){const el=choiceEl(i);return el?layoutTop(el):null}
+// Scroll whatever holds the choice (card column, card, then the page) so the choice's top is back at `top`: no jump when picking or grading.
+function keepChoiceAt(i,top){const el=choiceEl(i);if(!el)return;let delta=layoutTop(el)-top;if(Math.abs(delta)<1)return;
+ for(let p=el.parentElement;p&&p!==document.body&&Math.abs(delta)>=1;p=p.parentElement){if(!/(auto|scroll)/.test(getComputedStyle(p).overflowY)||p.scrollHeight<=p.clientHeight)continue;const before=p.scrollTop;p.scrollTop+=delta;delta-=p.scrollTop-before}
+ if(Math.abs(delta)>=1)window.scrollBy(0,delta)}
+// Keep the picked choice in place while the card settles (text fitting, the explanation coming in) — about 0.9s, or until the user scrolls.
+let holdStop=null;
+function holdChoice(i,top){holdStop?.();let live=true;const t0=performance.now(),stop=()=>{live=false;for(const k of ['wheel','touchstart','keydown'])removeEventListener(k,stop,true)};holdStop=stop;
+ for(const k of ['wheel','touchstart','keydown'])addEventListener(k,stop,{capture:true,passive:true});
+ keepChoiceAt(i,top);const step=()=>{if(!live)return;keepChoiceAt(i,top);if(performance.now()-t0<900)requestAnimationFrame(step);else stop()};requestAnimationFrame(step)}
 function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.querySelector('.active-study>.question');if(!q)return;const ease='cubic-bezier(.22,.75,.25,1)',D=460;
  // phones / narrow windows: the page itself scrolls and the layout reflows top-to-bottom, so moving pieces around looks chaotic — keep it calm: the card settles in place and new parts ease in
  if(innerWidth<=850){const fade=(el,from,delay,dur=300)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:dur,delay,easing:ease,fill:'backwards'});
@@ -294,7 +307,8 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
   if(f.type==='basic'){fade(q.querySelector(revealed?'.flash-q':'.prompt'),'translateY(6px)',0,240);fade(q.querySelector('.flash-answer'),'translateY(12px)',90)}
   for(const sel of ['.answer','.mcq-edit-hint','.photo-fold']){const el=q.querySelector(sel);if(el)fade(el,'translateY(8px)',sel==='.answer'?110:40)}
   if(revealed)fade(document.querySelector('.study-feedback-row'),'translateY(4px)',60,220);return}
- q.classList.add('flipping');setTimeout(()=>q.classList.remove('flipping'),D+160);
+ // overflow:visible while gliding (and a width animation) would throw away a scrolled card's position — the picked choice would jump; keep clipping then
+ const scrolled=[q,...q.querySelectorAll('.study-question-body,.photo-mcq-options,.photo-mcq-media,.photo-mcq-layout')].some(e=>e.scrollTop>0);if(!scrolled){q.classList.add('flipping');setTimeout(()=>q.classList.remove('flipping'),D+160)}
  const glide=(el,o,{scale=false}={})=>{if(!el?.animate||!o)return;const r=el.getBoundingClientRect();if(!r.width)return;const dx=o.x-r.left,dy=o.y-r.top,sx=scale?o.w/r.width:1,sy=scale?o.h/r.height:1;if(Math.abs(dx)+Math.abs(dy)<1&&Math.abs(sx-1)<.02&&Math.abs(sy-1)<.02)return;el.style.transformOrigin='top left';el.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transform:'none'}],{duration:D,easing:ease})};
  const ghost=(o,to,dur=300)=>{if(!o?.node)return null;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',transformOrigin:'top left',boxSizing:'border-box'});document.body.append(g);
   const end=to?{transform:'translate('+(to.left-o.x)+'px,'+(to.top-o.y)+'px) scale('+Math.max(.05,to.width/o.w)+','+Math.max(.05,to.height/o.h)+')',opacity:0}:{transform:'translateY(6px) scale(.97)',opacity:0};
@@ -308,7 +322,7 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
  else{
   // multiple choice: first the question column settles (narrows smoothly, its text and choices reflow inside it), then the explanation comes in beside it
   const body=q.querySelector('.study-question-body'),br=body?.getBoundingClientRect();
-  if(!f.photoLayout&&body?.animate&&f.body&&br&&Math.abs(f.body.w-br.width)>2&&!q.querySelector('.photo-mcq-layout')){body.animate([{width:f.body.w+'px'},{width:br.width+'px'}],{duration:D-80,easing:ease})}
+    if(!f.photoLayout&&body?.animate&&f.body&&br&&Math.abs(f.body.w-br.width)>2&&!q.querySelector('.photo-mcq-layout')&&!scrolled){body.animate([{width:f.body.w+'px'},{width:br.width+'px'}],{duration:D-80,easing:ease})}
   else if(f.photoLayout&&!q.querySelector('.photo-mcq-layout')){
    // photo question folding away: the choices re-appear in their new column one after another instead of flying across the card
    q.querySelectorAll('.choice[data-index]').forEach((el,k)=>el.animate?.([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:300,delay:80+k*28,easing:ease,fill:'backwards'}));target?.animate?.([{opacity:.3},{opacity:1}],{duration:260,easing:ease})}
@@ -322,6 +336,7 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  if(s.busy)return true;
+ const choiceAnchor=a==='study-choice'?choiceTop(d.index):null; // the picked choice stays where it was on screen, even when grading re-lays the card out
  const flipFrom=['study-reveal','study-submit','study-choice','study-retry-card'].includes(a)?revealSnapshot(c,s):null; // where the question/choices were, so revealing can glide them to their new places
  const blanksFrom=c?.type==='cloze'&&a.startsWith('cloze-')&&motionOK()?blankSnapshot():null;
  if(a==='study-zoom-stem'){openStemViewer(0);return true}
@@ -395,7 +410,7 @@ export async function studyAction(ctx,d,b,e){
  if(ctx.session===s&&ctx.route==='study'&&paint){
   // Auto-advance: go straight to the next card — no flash of the graded state or the 다시 보기/암기 완료 buttons.
   if(rated==='known'&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();await studyAction(ctx,{action:'study-next'});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.querySelector('.active-study>.question')?.animate?.([{opacity:.35,transform:'translateX(28px)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});return true}
-  ctx.draw();if(a==='study-choice')document.querySelector('.active-study .choice[data-index="'+d.index+'"]')?.scrollIntoView?.({block:'nearest'});if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id)playBlanks(blanksFrom);if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)}
+  ctx.draw();if(choiceAnchor!=null)holdChoice(d.index,choiceAnchor);if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id)playBlanks(blanksFrom);if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)}
  return true
 }
 

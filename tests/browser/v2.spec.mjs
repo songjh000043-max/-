@@ -864,3 +864,12 @@ test('clicking a trash entry shows everything inside it and folds back',async({p
  await expect(page.locator('.trash-detail')).toBeVisible();await expect(page.locator('.trash-detail .td-front')).toHaveText('Peek question');await expect(page.locator('.trash-detail .td-back')).toContainText('Peek answer');await expect(page.locator('.trash-detail .td-pos')).toHaveText('1번째');
  await page.locator('.trash-body').first().click();await expect(page.locator('.trash-detail')).toHaveCount(0);
 });
+
+test('picking choices in a scrolled multi-answer question never moves the picked choice, also when it gets graded',async({page})=>{
+ await page.setViewportSize({width:1280,height:600});await open(page);await make(page,'deck','Scroll keep',{grading:null});await startEditor(page);await page.locator('#cardType').selectOption('mcq');
+ await page.locator('#frontEditor').fill('Choose all. '+'long stem '.repeat(60));await page.locator('#choices').fill(Array.from({length:8},(_,i)=>'Choice '+(i+1)+' '+'wordy '.repeat(14)).join('\n'));await page.locator('#correctChoice').fill('2, 5, 7');await page.locator('#explanation').fill('why '.repeat(60));await save(page);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const body=page.locator('.study-question-body');await body.evaluate(e=>e.scrollTop=e.scrollHeight);await page.waitForTimeout(200);
+ const top=i=>page.locator('[data-action="study-choice"][data-index="'+i+'"]').evaluate(e=>Math.round(e.getBoundingClientRect().top));
+ for(const i of [6,4,0]){const before=await top(i);await page.locator('[data-action="study-choice"][data-index="'+i+'"]').evaluate(e=>e.click());await page.waitForTimeout(1000);expect(Math.abs(await top(i)-before)).toBeLessThan(3)}
+ await expect(page.locator('.study-feedback')).toContainText('오답입니다');
+});
