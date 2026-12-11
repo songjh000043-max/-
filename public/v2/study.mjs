@@ -239,10 +239,10 @@ export async function quickCardForm(ctx,c,mediaState){
 async function quickEdit(ctx,s,c){
  const r=await quickCardForm(ctx,c,ctx.state);if(!r)return;const {updated,fresh}=r;
  if(ctx.session!==s||ctx.route!=='study')return;
- const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
+ const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
  const changed=['type','front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
- await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId))!==JSON.stringify(plan))throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(fresh))state.media[k]??={data};state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
+ await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(fresh))state.media[k]??={data};state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
  ctx.toast('카드를 수정했습니다.')
 }
 // The card as plain text for an AI chat: question, labs, choices, answer, explanation; tables become Markdown tables.
@@ -266,14 +266,29 @@ async function shareCard(ctx,c){if(!c)return;const shared=!!ctx.state.decks.find
 // Reveal / grading animation (FLIP): the question shrinks into place, choices slide to their new column, the answer and explanation ease in.
 const motionOK=()=>typeof matchMedia==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Cloze: a blank that opens (or closes) grows/shrinks to its new width instead of snapping, so the lines around it flow instead of jumping.
-function blankSnapshot(){return Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{w:el.getBoundingClientRect().width,one:el.getClientRects().length===1,open:el.classList.contains('revealed')}]))}
-function playBlanks(from){for(const el of document.querySelectorAll('.active-study .blank[data-index]')){const o=from[el.dataset.index];if(!o||!o.one||o.open===el.classList.contains('revealed')||!el.animate)continue;
+function blankSnapshot(){const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{w:el.getBoundingClientRect().width,one:el.getClientRects().length===1,open:el.classList.contains('revealed')}]));
+ const p=document.querySelector('.active-study .study-type-cloze .prompt');if(p){const r=p.getBoundingClientRect();snap._prompt={x:r.left,y:r.top}}
+ const ans=document.querySelector('.active-study>.question .answer, .active-study .study-question-body .answer');snap._answer=ans?ans.getBoundingClientRect():null;return snap}
+function playBlanks(from){
+ // the text block glides to where it settles (the explanation appearing/going below moves it) and the explanation eases in — no jumps
+ const ease='cubic-bezier(.2,.8,.2,1)',p=document.querySelector('.active-study .study-type-cloze .prompt');
+ const ans=document.querySelector('.active-study>.question .answer, .active-study .study-question-body .answer');
+ if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,delay:120,easing:ease,fill:'backwards'});
+ const fb=document.querySelector('.active-study .study-feedback-row');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
+ const running=[];
+ for(const el of document.querySelectorAll('.active-study .blank[data-index]')){const o=from[el.dataset.index];if(!o||!o.one||o.open===el.classList.contains('revealed')||!el.animate)continue;
  const box=el.closest('.prompt');el.style.display='inline-block';el.style.maxWidth='100%';el.style.verticalAlign='baseline';const w=el.getBoundingClientRect().width,fitsLine=!box||w<box.clientWidth-4;
  if(!fitsLine||Math.abs(w-o.w)<2){el.style.display=el.style.maxWidth=el.style.verticalAlign='';continue}
  el.style.whiteSpace='nowrap';el.style.overflow='hidden';el.style.textOverflow='clip';
  const anim=el.animate([{width:o.w+'px'},{width:w+'px'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
  if(el.classList.contains('revealed'))el.animate([{color:'transparent'},{color:getComputedStyle(el).color}],{duration:260,delay:90,easing:'ease-out',fill:'backwards'});
- const done=()=>{for(const k of ['display','maxWidth','verticalAlign','whiteSpace','overflow','textOverflow'])el.style[k]=''};anim.onfinish=done;anim.oncancel=done}}
+ running.push([el,anim])}
+ // all blanks settle back to normal inline text together; if that reflows the lines, the text (and the explanation) glide the last bit instead of jumping
+ if(running.length)Promise.all(running.map(([,a])=>a.finished.catch(()=>{}))).then(()=>{const parts=[p,document.querySelector('.active-study>.question .answer, .active-study .study-question-body .answer')].filter(Boolean),before=parts.map(e=>e.getBoundingClientRect().top);
+  for(const [el] of running)for(const k of ['display','maxWidth','verticalAlign','whiteSpace','overflow','textOverflow'])el.style[k]='';
+  parts.forEach((e,k)=>{const dy=before[k]-e.getBoundingClientRect().top;if(Math.abs(dy)>1&&e.isConnected)e.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:220,easing:ease})})})
+ if(p?.animate&&from._prompt){const r=p.getBoundingClientRect(),dx=from._prompt.x-r.left,dy=from._prompt.y-r.top;if(Math.abs(dy)>1||Math.abs(dx)>1)p.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:380,easing:ease})} // measured after the blanks took their animated shape
+}
 // Parts of the card that keep their identity across reveal/grading (and back); each glides from where it was, whatever leaves fades where it was.
 const REVEAL_PARTS=[['head','.study-question-body>.row.between'],['note','.study-card-note'],['labs','.lab-panel'],['count','.mcq-count'],['photo','.stem-photo'],['hint','.mcq-edit-hint'],['fphoto','.study-question-body>img'],['flashans','.flash-answer'],['sideans',':scope>.answer'],['bodyans','.study-question-body .answer']];
 const GHOST_STYLE=['font-size','font-weight','font-family','line-height','letter-spacing','color','background-color','border-top','border-right','border-bottom','border-left','border-radius','padding-top','padding-right','padding-bottom','padding-left','text-align','white-space','display','gap','box-shadow'];
@@ -331,7 +346,7 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
    q.querySelectorAll('.choice[data-index]').forEach((el,k)=>el.animate?.([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:300,delay:80+k*28,easing:ease,fill:'backwards'}));target?.animate?.([{opacity:.3},{opacity:1}],{duration:260,easing:ease})}
   else{const slide=el=>{const o=el===target?f.prompt:f.choices[el.dataset.index];if(!o||!el.animate)return;const r=el.getBoundingClientRect(),dx=o.x-r.left,dy=o.y-r.top;if(Math.abs(dx)+Math.abs(dy)>1)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D,easing:ease})};if(target)slide(target);q.querySelectorAll('.choice[data-index]').forEach(slide)}}
  const fade=(el,from,delay)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:360,delay,easing:ease,fill:'backwards'});
- const ENTER={flashans:['translateY(18px) scale(.97)',150],sideans:['translateX(24px)',D-120],bodyans:['translateY(12px)',D-120],hint:['grow',0],count:['translateY(-4px)',120],labs:['translateY(-4px)',140],photo:['scale(.96)',120],fphoto:['scale(.96)',80]};
+ const ENTER={flashans:['translateY(18px) scale(.97)',150],sideans:['translateX(24px)',D-120],bodyans:['translateY(8px)',170],hint:['grow',0],count:['translateY(-4px)',120],labs:['translateY(-4px)',140],photo:['scale(.96)',120],fphoto:['scale(.96)',80]};
  for(const [k,sel] of REVEAL_PARTS){const o=f.parts[k],found=q.querySelector(sel),el=found&&!found.closest('details:not([open])')&&found.getBoundingClientRect().width?found:null; // hidden (e.g. inside the closed photo fold) counts as gone
   if(o&&k==='photo'&&!el){const fold=q.querySelector('.photo-fold:not([open]) summary');if(fold){ghost(o,fold.getBoundingClientRect());continue}}
   if(o&&el)glide(el,o,{scale:k==='photo'||k==='fphoto'});else if(o)ghost(o);else if(el&&ENTER[k]){if(ENTER[k][0]==='grow'){const h=el.getBoundingClientRect().height;el.animate?.([{height:'0px',opacity:0,overflow:'hidden'},{height:h+'px',opacity:1,overflow:'hidden'}],{duration:280,easing:ease})}else fade(el,...ENTER[k])}}
@@ -369,7 +384,7 @@ export async function studyAction(ctx,d,b,e){
    if(!await ctx.confirm('카드를 삭제할까요?','이 카드를 휴지통으로 옮깁니다. 휴지통에서 다시 복구할 수 있어요.','삭제')||ctx.session!==s||current(ctx)?.id!==c.id)return true;
    const pos=s.i,cid=c.id;let entry=null;
    // Copies of this card in other decks (or its original): ask, like edits do, whether to delete them too.
-   const delPlan=linkedDeletePlan(ctx.state,[cid],c.deckId),delDecks=delPlan.length?await ctx.chooseLinkedDecks(delPlan,c.deckId,deckFor(ctx)?.name,{mode:'delete'}):[];if(delDecks===null||ctx.session!==s||current(ctx)?.id!==cid)return true;
+   const delPlan=linkedDeletePlan(ctx.state,[cid],c.deckId,[],{includeShared:!!ctx.sharedDrive?.isAdmin}),delDecks=delPlan.length?await ctx.chooseLinkedDecks(delPlan,c.deckId,deckFor(ctx)?.name,{mode:'delete'}):[];if(delDecks===null||ctx.session!==s||current(ctx)?.id!==cid)return true;
    await ctx.mutate(state=>{entry=trashItems(state,[{kind:'card',id:cid},...linkedDeleteIds(state,delPlan,delDecks).map(id=>({kind:'card',id}))])},{render:false});
    s.ids.splice(pos,1);delete s.results[cid];delete s.attempts[cid];s.visited.delete(cid);prepare(ctx);
    ctx.toast('카드를 휴지통으로 옮겼어요.',async()=>{
@@ -413,7 +428,7 @@ export async function studyAction(ctx,d,b,e){
  if(ctx.session===s&&ctx.route==='study'&&paint){
   // Auto-advance: go straight to the next card — no flash of the graded state or the 다시 보기/암기 완료 buttons.
   if(rated==='known'&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();await studyAction(ctx,{action:'study-next'});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.querySelector('.active-study>.question')?.animate?.([{opacity:.35,transform:'translateX(28px)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});return true}
-  ctx.draw();if(choiceAnchor!=null)holdChoice(d.index,choiceAnchor);if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id)playBlanks(blanksFrom);if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)}
+  ctx.draw();if(choiceAnchor!=null)holdChoice(d.index,choiceAnchor);if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id)requestAnimationFrame(()=>playBlanks(blanksFrom)); /* after fitText's frame, so the measured layout is the final one */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)}
  return true
 }
 

@@ -459,3 +459,19 @@ test('mirrorToShared rebuilds the shared drive from the admin mirror without per
  assert.equal(out.cards[0].front,'Q2');assert.equal(out.cards[0].star,false);assert.equal(out.decks.length,1);assert.equal(out.decks[0].sourceId,'od');assert.equal(out.folders[0].sourceId,'of');
  assert.equal(out.decks[0].shared,undefined);assert.equal(out.decks[0].studySettings,undefined);assert.equal(out.folders[0].star,undefined);assert.deepEqual(out.media,{});
 });
+
+test('linked edits reach copies through the shared drive (sourceId), and shared copies only for the admin',()=>{
+ const s=M.empty();
+ s.decks.push({id:'own',name:'Own',folderId:null},{id:'cp',name:'Copy of shared',folderId:null});
+ s.cards.push({id:'o1',deckId:'own',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]});
+ M.applySharedMirror(s,{schema:2,folders:[],decks:[{id:'sd',name:'Shared',folderId:null,sourceId:'own'}],cards:[{id:'s1',deckId:'sd',sourceId:'o1',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]}],media:{}});
+ assert.equal(s.cards.find(c=>c.id==='s1').sourceId,'o1');
+ s.cards.push({id:'c1',deckId:'cp',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[],origin:{deckId:'sd',cardId:'s1'},linkedRoot:'s1'});
+ const before=s.cards.find(c=>c.id==='o1'),after={...before,back:'A2'};
+ // editing the admin's own original reaches the copy made from the shared deck
+ const p1=M.linkedEditPlan(s,[{before,after}],'own');assert.deepEqual(p1[0].targets.map(t=>t.id).sort(),['c1']);
+ const p2=M.linkedEditPlan(s,[{before,after}],'own',{includeShared:true});assert.deepEqual(p2[0].targets.map(t=>t.id).sort(),['c1','s1']);
+ // editing the copy reaches the original (and the shared card for the admin)
+ const cb=s.cards.find(c=>c.id==='c1');assert.deepEqual(M.linkedEditPlan(s,[{before:cb,after:{...cb,front:'Q2'}}],'cp')[0].targets.map(t=>t.id),['o1']);
+ assert.deepEqual(M.linkedDeletePlan(s,['c1'],'cp',[],{includeShared:true})[0].targets.map(t=>t.id).sort(),['o1','s1']);
+});

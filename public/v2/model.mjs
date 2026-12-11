@@ -189,7 +189,7 @@ export function copyRoot(s,c){
 }
 function linkedGraph(s,extra=[]){
  const edges=new Map(),connect=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||!a||!b||a===b)return;if(!edges.has(a))edges.set(a,new Set());if(!edges.has(b))edges.set(b,new Set());edges.get(a).add(b);edges.get(b).add(a)};
- for(const c of [...ancestryCards(s),...extra]){connect(c.id,c.origin?.cardId);connect(c.id,c.linkedRoot)}
+ for(const c of [...ancestryCards(s),...extra]){connect(c.id,c.origin?.cardId);connect(c.id,c.linkedRoot);connect(c.id,c.sourceId)} // sourceId: a shared-drive card ↔ the admin's own card it was published from
  return id=>{const seen=new Set([id]),queue=[id];for(let i=0;i<queue.length;i++)for(const n of edges.get(queue[i])||[])if(!seen.has(n)){seen.add(n);queue.push(n)}return seen}
 }
 const CONTENT_GROUPS=[
@@ -207,10 +207,11 @@ function groupValue(c,g){
 export function cardContentPatch(before,after){
  const patch={};for(const g of CONTENT_GROUPS)if(before.type!==after.type||JSON.stringify(groupValue(before,g))!==JSON.stringify(groupValue(after,g)))for(const k of g)patch[k]=after[k]===undefined?null:clone(after[k]);return patch
 }
-export function linkedEditPlan(s,changes,deckId){
+// includeShared: the admin may also update shared-drive copies (everyone else's shared mirror is read-only).
+export function linkedEditPlan(s,changes,deckId,{includeShared=false}={}){
  const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[],localIds=new Set(changes.map(x=>x.after?.id));
  for(const {before,after} of changes){if(!before||!after)continue;const patch=cardContentPatch(before,after);if(!Object.keys(patch).length)continue;
-  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&!isSharedDeck(s,c.deckId)).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
+  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&(includeShared||!isSharedDeck(s,c.deckId))).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
   if(targets.length)entries.push({sourceId:after.id,patch,targets})
  }
  return entries
@@ -347,7 +348,8 @@ export const SHARED_LOCKED='공유 드라이브 자료는 관리자만 수정할
 export function applySharedMirror(s,shared){
  const oldF=new Map(s.folders.filter(f=>f.shared).map(f=>[f.id,f])),oldD=new Map(s.decks.filter(d=>d.shared).map(d=>[d.id,d])),oldIds=new Set(oldD.keys());
  const oldC=new Map(s.cards.filter(c=>oldIds.has(c.deckId)).map(c=>[c.id,c]));
- const strip=x=>{const y=clone(x);delete y.sourceId;return y},oldRefs=new Set([...oldC.values()].flatMap(cardRefs));
+ const strip=x=>clone(x), // sourceId is kept: it links a shared card to the card it was published from
+ oldRefs=new Set([...oldC.values()].flatMap(cardRefs));
  s.folders=[...s.folders.filter(f=>!f.shared),...shared.folders.map(f=>({...strip(f),shared:true,star:!!oldF.get(f.id)?.star}))];
  s.decks=[...s.decks.filter(d=>!d.shared),...shared.decks.map(d=>{const o=oldD.get(d.id),n={...strip(d),shared:true};delete n.star;if(o?.studySettings)n.studySettings=clone(o.studySettings);return n})];
  s.cards=[...s.cards.filter(c=>!oldIds.has(c.deckId)),...shared.cards.map(c=>({...strip(c),star:!!oldC.get(c.id)?.star}))];
@@ -402,9 +404,9 @@ export function removeFromShared(shared,kind,xid){
  collectMedia(shared);validate(shared);return shared
 }
 /** Copies of the given cards in other (non-shared) decks, found through copy links — for "delete there too?". */
-export function linkedDeletePlan(s,cardIds,deckId,extra=[]){
+export function linkedDeletePlan(s,cardIds,deckId,extra=[],{includeShared=false}={}){
  const graph=linkedGraph(s,extra),gone=new Set(cardIds),seen=new Set(),targets=[];
- for(const id of cardIds)for(const other of graph(id)){if(gone.has(other)||seen.has(other))continue;const c=s.cards.find(x=>x.id===other);if(!c||c.deckId===deckId||isSharedDeck(s,c.deckId))continue;seen.add(other);targets.push({id:c.id,deckId:c.deckId,before:JSON.stringify(c)})}
+ for(const id of cardIds)for(const other of graph(id)){if(gone.has(other)||seen.has(other))continue;const c=s.cards.find(x=>x.id===other);if(!c||c.deckId===deckId||!includeShared&&isSharedDeck(s,c.deckId))continue;seen.add(other);targets.push({id:c.id,deckId:c.deckId,before:JSON.stringify(c)})}
  return targets.length?[{sourceId:'delete',patch:{},targets}]:[]
 }
 export function linkedDeleteIds(s,plan,decks){const wanted=new Set(decks||[]);return plan.flatMap(e=>e.targets).filter(t=>wanted.has(t.deckId)&&s.cards.some(c=>c.id===t.id)).map(t=>t.id)}

@@ -120,6 +120,19 @@ function motion(el,frames,id,duration){
 // Any list change inside the same page (delete, move, reorder, add, restore, sort) glides: items that stay slide to their new place, new ones fade in.
 const ITEM_SEL='.work-target [data-item-kind="card"][data-item-id],.trash-row,.empty-create,.resultrow'; // home tiles have their own sort/drag/layout motion
 const itemKey=el=>el.dataset.itemId?el.dataset.itemKind+':'+el.dataset.itemId:el.classList.contains('trash-row')?'trash:'+(el.querySelector('[data-trash-check]')?.dataset.trashCheck||''):el.classList.contains('empty-create')?'empty-create':'row:'+(el.querySelector('[data-id],[data-trash-check],[data-select]')?.getAttribute('data-id')||el.querySelector('[data-select]')?.dataset.select||el.textContent.slice(0,40));
+// Trash motion: rows and their opened details always slide open/closed through their real height (incl. padding/border),
+// so the rows below move with them — never jump. A draw that follows such a slide skips the list FLIP (ctx.noFlip).
+const trashMotion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches&&!!document.body.animate;
+const boxOf=el=>{const cs=getComputedStyle(el);return{height:el.offsetHeight+'px',paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom,marginTop:cs.marginTop,marginBottom:cs.marginBottom,borderBottomWidth:cs.borderBottomWidth,opacity:1}};
+const flat={height:'0px',paddingTop:'0px',paddingBottom:'0px',marginTop:'0px',marginBottom:'0px',borderBottomWidth:'0px',opacity:0};
+function slideClose(el,ms=260){if(!el)return Promise.resolve();el.style.overflow='hidden';const a=el.animate([boxOf(el),flat],{duration:ms,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});return a.finished.catch(()=>{})}
+function slideOpen(el,{from=null,ms=300}={}){if(!el)return;const to=boxOf(el),start=from?{...to,height:from+'px'}:flat;el.style.overflow='hidden';const a=el.animate([start,to],{duration:ms,easing:'cubic-bezier(.2,.8,.2,1)'});a.onfinish=a.oncancel=()=>{el.style.overflow=''}}
+// Before entries leave the trash (restore / purge / empty): their rows, open details and any date group left empty fold away first.
+async function foldTrashEntries(ids){if(!trashMotion()||ctx.route!=='trash')return;const set=new Set(ids),els=[];
+ for(const row of main.querySelectorAll('.trash-row')){const id=row.querySelector('[data-trash-check]')?.dataset.trashCheck;if(!set.has(id))continue;els.push(row);const det=document.getElementById('trash-detail-'+id);if(det)els.push(det)}
+ for(const list of main.querySelectorAll('.trash-list')){const rows=[...list.querySelectorAll('.trash-row')];if(rows.length&&rows.every(r=>els.includes(r))){els.push(list);const h=list.previousElementSibling;if(h?.matches('.trash-day'))els.push(h)}}
+ const top=els.filter(e=>!els.some(o=>o!==e&&o.contains(e)));if(!top.length)return;
+ await Promise.all(top.map(el=>slideClose(el)));ctx.noFlip=true}
 function captureItems(){const els=[...main.querySelectorAll(ITEM_SEL)];if(!els.length||els.length>220)return null;const y=scrollY,m=new Map();for(const el of els){const r=el.getBoundingClientRect();if(r.width)m.set(itemKey(el),{x:r.left,y:r.top+y})}return m}
 function flipItems(old){if(!old||ctx.dragActive)return;const els=[...main.querySelectorAll(ITEM_SEL)];if(els.length>220)return;const y=scrollY;let fresh=0;const added=[];
  for(const el of els){const k=itemKey(el),o=old.get(k);if(!o){added.push(el);continue}const r=el.getBoundingClientRect(),dx=o.x-r.left,dy=o.y-(r.top+y);if(Math.abs(dx)>1||Math.abs(dy)>1)motion(el,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],'item-move',280)}
@@ -128,11 +141,11 @@ function animateView(oldSelectionRects=new Map(),oldItems=null){
  const session=ctx.session,route=ctx.route,study=route==='study',folder=ctx.folderId;
  const key=route+':'+(study?(session?.complete?'end':session?.attemptId||'end'):route==='deck'?ctx.deckId||ctx.work?.deckId||'new':route==='home'?folder||'root':'');
  const now={key,route,selectMode:route==='deck'&&ctx.work?ctx.work.selectMode:route==='drafts'?ctx.draftSelectMode:ctx.selectMode,session:study?session:null,index:study?session?.i:null,revealed:study&&!!session?.submitted,folder,path:route==='home'?M.folderPath(ctx.state,folder).map(f=>f.id):[]};
- const prior=lastView;lastView=now;
+ const prior=lastView;lastView=now;const noFlip=ctx.noFlip;ctx.noFlip=false;
  if(!prior||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const changed=key!==prior.key||study&&session!==prior.session;
  if(!changed){
-  if(now.selectMode===prior.selectMode)flipItems(oldItems);
+  if(now.selectMode===prior.selectMode&&!noFlip)flipItems(oldItems);
   if(now.selectMode!==prior.selectMode){
    if(now.selectMode){
     const bar=main.querySelector('.selectionbar');motion(bar,[{opacity:0,transform:'translateY(-7px)'},{opacity:1,transform:'translateY(0)'}],'selection-enter',180);
@@ -276,18 +289,22 @@ async function onAction(d,b,e){
  case'star':if(k==='deck'&&!ctx.state.cards.some(c=>c.deckId===id)){toast('덱에 카드를 추가한 뒤 즐겨찾기를 등록하세요.');break}await mutate(s=>M.setFavorite(s,k,id));break;
  case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;
  case'duplicate':await mutate(s=>M.duplicate(s,k,id));toast('사본을 만들었습니다.');break;
- case'trash-toggle':{ctx.trashOpen??=new Set();const ease='cubic-bezier(.2,.8,.2,1)',motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(ctx.trashOpen.has(id)){const el=document.getElementById('trash-detail-'+id);const finish=()=>{ctx.trashOpen.delete(id);draw()};if(el&&motion&&el.animate){const an=el.animate([{height:el.offsetHeight+'px',opacity:1},{height:'0px',opacity:0}],{duration:220,easing:'cubic-bezier(.4,0,.6,1)'});el.style.overflow='hidden';an.onfinish=finish}else finish()}
-  else{ctx.trashOpen.add(id);draw();const el=document.getElementById('trash-detail-'+id);if(el&&motion&&el.animate){el.animate([{height:'0px',opacity:0,overflow:'hidden'},{height:el.offsetHeight+'px',opacity:1,overflow:'hidden'}],{duration:300,easing:ease})}}
+ case'trash-toggle':{ctx.trashOpen??=new Set();const motionOK=trashMotion();
+  if(ctx.trashOpen.has(id)){const el=document.getElementById('trash-detail-'+id),body=main.querySelector('.trash-body[data-id="'+CSS.escape(id)+'"]');body?.setAttribute('aria-expanded','false'); // the chevron turns back via its CSS transition while the detail folds
+   if(el&&motionOK)await slideClose(el,240);ctx.trashOpen.delete(id);ctx.noFlip=true;draw()}
+  else{ctx.trashOpen.add(id);ctx.noFlip=true;draw();const el=document.getElementById('trash-detail-'+id);
+   if(motionOK){slideOpen(el);main.querySelector('.trash-body[data-id="'+CSS.escape(id)+'"] .trash-peek svg')?.animate([{transform:'rotate(0deg)'},{transform:'rotate(180deg)'}],{duration:250,easing:'cubic-bezier(.2,.8,.2,1)'});
+    el?.querySelectorAll(':scope > *').forEach((c,k)=>k<12&&c.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:260,delay:60+k*35,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}}
   break}
- case'trash-more':(ctx.trashAll??=new Set()).add(id);draw();break;
- case'restore':{const e=ctx.state.trash.find(x=>x.id===id),only=e&&!e.folders.length&&!e.decks.length?[...new Set(e.cards.map(r=>r.item.deckId))]:[],deck=only.length===1?ctx.state.decks.find(d=>d.id===only[0]):null;await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast(deck?'‘'+deck.name+'’ 덱의 원래 자리로 복원했어요.':'복원했습니다.');break}
+ case'trash-more':{const el=document.getElementById('trash-detail-'+id),h=el?.offsetHeight||0,before=el?el.querySelectorAll('.td-card').length:0;(ctx.trashAll??=new Set()).add(id);ctx.noFlip=true;draw();const now=document.getElementById('trash-detail-'+id);
+  if(now&&trashMotion()){slideOpen(now,{from:h,ms:320});[...now.querySelectorAll('.td-card')].slice(before,before+20).forEach((c,k)=>c.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:260,delay:k*25,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}break}
+ case'restore':{const e=ctx.state.trash.find(x=>x.id===id),only=e&&!e.folders.length&&!e.decks.length?[...new Set(e.cards.map(r=>r.item.deckId))]:[],deck=only.length===1?ctx.state.decks.find(d=>d.id===only[0]):null;await foldTrashEntries([id]);await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast(deck?'‘'+deck.name+'’ 덱의 원래 자리로 복원했어요.':'복원했습니다.');break}
  case'trash-select-all':ctx.trashSelected=new Set(ctx.state.trash.map(e=>e.id));draw();break;
  case'trash-select-none':ctx.trashSelected.clear();draw();break;
- case'trash-restore-selected':{const ids=[...ctx.trashSelected];if(!ids.length)break;await mutate(s=>{for(const k of ids)M.restore(s,k)});ctx.trashSelected.clear();draw();toast('선택한 자료를 복원했습니다.');break}
- case'trash-purge-selected':{const ids=[...ctx.trashSelected];if(ids.length&&await confirm('영구 삭제하시겠습니까?','선택한 자료는 복구할 수 없습니다.','삭제')){await mutate(s=>M.purge(s,ids));ctx.trashSelected.clear();draw()}break}
- case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','삭제'))await mutate(s=>M.purge(s,[id]));break;
- case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','삭제'))await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));break;
+ case'trash-restore-selected':{const ids=[...ctx.trashSelected];if(!ids.length)break;await foldTrashEntries(ids);await mutate(s=>{for(const k of ids)M.restore(s,k)});ctx.trashSelected.clear();draw();toast('선택한 자료를 복원했습니다.');break}
+ case'trash-purge-selected':{const ids=[...ctx.trashSelected];if(ids.length&&await confirm('영구 삭제하시겠습니까?','선택한 자료는 복구할 수 없습니다.','삭제')){await foldTrashEntries(ids);await mutate(s=>M.purge(s,ids));ctx.trashSelected.clear();draw()}break}
+ case'purge':if(await confirm('영구 삭제하시겠습니까?','삭제 후 복구할 수 없습니다.','삭제')){await foldTrashEntries([id]);await mutate(s=>M.purge(s,[id]))}break;
+ case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','삭제')){await foldTrashEntries(ctx.state.trash.map(e=>e.id));await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));if(trashMotion())main.querySelector('.empty')?.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})}break;
  case'sort-library':{cancelSortAnimation();const parent=ctx.folderId,old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemKind+':'+el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>M.sortLibrary(s,parent,d.value));if(ctx.route==='home'&&ctx.folderId===parent)animateLibrarySort(old);break}
  case'layout':{if(ctx.state.settings.layout===d.value)break;cancelSortAnimation();const old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemKind+':'+el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>s.settings.layout=d.value);if(ctx.route==='home')animateLibraryLayout(old);break}
  case'select-mode':ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break;
@@ -422,8 +439,8 @@ window.addEventListener('resize',sizeDrawer);window.visualViewport?.addEventList
 // Shared drive: read the server copy and refresh this account's read-only mirror (personal study data is kept).
 async function loadShared({quiet=true}={}){const drive=ctx.sharedDrive;if(!drive||ctx.sharedLoading||ctx.sharedPending)return;ctx.sharedLoading=true;if(ctx.route==='home'&&ctx.drive==='shared')draw();
  try{const r=await drive.read();if(drive!==ctx.sharedDrive)return;ctx.sharedBase={revision:r.revision,manifest:r.manifest};
-  const mirrored=ctx.state.settings.sharedRevision===r.revision&&ctx.state.decks.filter(d=>d.shared).length===r.state.decks.length;
-  if(!mirrored)await mutate(s=>{M.applySharedMirror(s,r.state);s.settings.sharedRevision=r.revision},{allowShared:true,render:false});
+  const mirrored=ctx.state.settings.sharedMirrorV===2&&ctx.state.settings.sharedRevision===r.revision&&ctx.state.decks.filter(d=>d.shared).length===r.state.decks.length;
+  if(!mirrored)await mutate(s=>{M.applySharedMirror(s,r.state);s.settings.sharedRevision=r.revision;s.settings.sharedMirrorV=2},{allowShared:true,render:false});
   ctx.sharedAt=Date.now();ctx.sharedError='';if(!quiet)toast('공유 드라이브를 새로 불러왔어요.')}
  catch(e){ctx.sharedError=e.message||'불러오기 실패';console.warn('shared drive',e);if(!quiet)toast('공유 드라이브를 불러오지 못했어요: '+ctx.sharedError)}
  finally{ctx.sharedLoading=false;if(ctx.route==='home')draw()}}
@@ -490,9 +507,9 @@ async function closeComposer(w){if(w.panelToggling||w.composerClosing)return;w.p
 async function workshopAction(w,d){
  const a=d.action,selected=()=>[...w.selected].map(x=>x.slice(5)).filter(id=>w.state.cards.some(c=>c.id===id));
  switch(a){
- case'work-commit':{if(w.committing)return true;if(w.workshop.attachments?.length){toast('남은 첨부파일을 처리하거나 제외한 후 덱을 저장하세요.');return true}discardUnchangedBulk(w);if(w.bulk){toast('일괄 작성본을 저장하거나 삭제한 후 덱을 저장하세요.');return true}w.committing=true;try{await w.waitForMutations();await w.persistDrafts();const draft=w.workshop,plan=workshopLinkedPlan(ctx.state,draft),targets=await chooseLinkedDecks(plan,draft.deckId,draft.name);if(targets===null)return true;
- const keptIds=new Set(draft.workspace.cards.map(c=>c.id)),removedIds=draft.existing?ctx.state.cards.filter(c=>c.deckId===draft.deckId&&!keptIds.has(c.id)).map(c=>c.id):[],delPlan=removedIds.length?M.linkedDeletePlan(ctx.state,removedIds,draft.deckId):[],delDecks=delPlan.length?await chooseLinkedDecks(delPlan,draft.deckId,draft.name,{mode:'delete'}):[];if(delDecks===null)return true;
- const result=await mutate(s=>{if(JSON.stringify(workshopLinkedPlan(s,draft))!==JSON.stringify(plan))throw Error('연결된 덱이 변경되었습니다. 다시 저장해 주세요.');const deck=commitWorkshop(s,draft);M.applyLinkedEdits(s,plan,targets,validateCard);const extraDel=M.linkedDeleteIds(s,delPlan,delDecks);if(extraDel.length)M.trashItems(s,extraDel.map(id=>({kind:'card',id})));return deck},{render:false});const unfinished=w.drafts.map(x=>{const out=structuredClone(x);out.deckId=result.id;for(const row of out.kind==='pdf'?out.rows||[]:[out])for(const side of ['frontMedia','backMedia','originalMedia'])if(row[side])row[side]=row[side].map(ref=>w.state.media[ref]?.data||ref);for(const row of out.kind==='pdf'?out.rows||[]:[out])if(Array.isArray(row.optionMedia))row.optionMedia=row.optionMedia.map(l=>(Array.isArray(l)?l:[]).map(ref=>w.state.media[ref]?.data||ref));return out});ctx.drafts=ctx.drafts.filter(x=>x.id!==draft.id);ctx.drafts.push(...unfinished);ctx.work=null;await persistDrafts();ctx.folderId=result.folderId;route('home');toast(draft.existing?'변경사항을 저장했습니다.':'덱을 만들었습니다.')}finally{w.committing=false}break}
+ case'work-commit':{if(w.committing)return true;if(w.workshop.attachments?.length){toast('남은 첨부파일을 처리하거나 제외한 후 덱을 저장하세요.');return true}discardUnchangedBulk(w);if(w.bulk){toast('일괄 작성본을 저장하거나 삭제한 후 덱을 저장하세요.');return true}w.committing=true;try{await w.waitForMutations();await w.persistDrafts();const draft=w.workshop,plan=workshopLinkedPlan(ctx.state,draft,{includeShared:!!ctx.sharedDrive?.isAdmin}),targets=await chooseLinkedDecks(plan,draft.deckId,draft.name);if(targets===null)return true;
+ const keptIds=new Set(draft.workspace.cards.map(c=>c.id)),removedIds=draft.existing?ctx.state.cards.filter(c=>c.deckId===draft.deckId&&!keptIds.has(c.id)).map(c=>c.id):[],delPlan=removedIds.length?M.linkedDeletePlan(ctx.state,removedIds,draft.deckId,[],{includeShared:!!ctx.sharedDrive?.isAdmin}):[],delDecks=delPlan.length?await chooseLinkedDecks(delPlan,draft.deckId,draft.name,{mode:'delete'}):[];if(delDecks===null)return true;
+ const result=await mutate(s=>{if(JSON.stringify(workshopLinkedPlan(s,draft,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('연결된 덱이 변경되었습니다. 다시 저장해 주세요.');const deck=commitWorkshop(s,draft);M.applyLinkedEdits(s,plan,targets,validateCard);const extraDel=M.linkedDeleteIds(s,delPlan,delDecks);if(extraDel.length)M.trashItems(s,extraDel.map(id=>({kind:'card',id})));return deck},{render:false});const unfinished=w.drafts.map(x=>{const out=structuredClone(x);out.deckId=result.id;for(const row of out.kind==='pdf'?out.rows||[]:[out])for(const side of ['frontMedia','backMedia','originalMedia'])if(row[side])row[side]=row[side].map(ref=>w.state.media[ref]?.data||ref);for(const row of out.kind==='pdf'?out.rows||[]:[out])if(Array.isArray(row.optionMedia))row.optionMedia=row.optionMedia.map(l=>(Array.isArray(l)?l:[]).map(ref=>w.state.media[ref]?.data||ref));return out});ctx.drafts=ctx.drafts.filter(x=>x.id!==draft.id);ctx.drafts.push(...unfinished);ctx.work=null;await persistDrafts();ctx.folderId=result.folderId;route('home');toast(draft.existing?'변경사항을 저장했습니다.':'덱을 만들었습니다.')}finally{w.committing=false}break}
  case'attachment-open':await openAttachment(w,d.id);break;
  case'attachment-remove':{if(w.attachmentBusy||w.inlineBulk&&w.bulk)break;if(!await confirm('첨부파일을 제외할까요?','아직 저장하지 않은 이 파일의 가져오기 작업을 제거합니다.','삭제'))break;const draft=w.workshop;if(draft.activeAttachment===d.id){w.bulk=null;w.drafts=w.drafts.filter(x=>x.attachmentId!==d.id);w.pdf=null;draft.activeAttachment=null}draft.attachments=(draft.attachments||[]).filter(x=>x.id!==d.id);await w.persistDrafts();w.draw();break}
  case'write-cards':{if(w.composerClosing||w.panelToggling)break;if(w.workshop.activeAttachment){toast('첨부파일 처리를 먼저 마쳐 주세요.');break}if(w.inlineBulk&&w.bulk){await closeComposer(w);break}if(w.workshop.shelf?.open)await shelfAction(w,{action:'work-copy'});if(w.attachOpen)await toggleWorkPanel(w,'attachOpen','#attachPanel');w.selectMode=false;w.selected.clear();w.inlineBulk=true;if(w.bulk)w.draw();else openBulk(w,false);animateWorkPanel('#inlineComposer',true);await w.persistDrafts();break}
