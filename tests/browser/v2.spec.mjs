@@ -1078,3 +1078,8 @@ test('quick edit choices are rows: the answer stays with its choice through inse
  await page.locator('#modalOK').click();await expect(page.locator('.choice')).toHaveCount(4);
  await page.locator('[data-action="study-choice"]').filter({hasText:'C'}).first().evaluate(e=>e.click());await page.locator('[data-action="study-choice"]').filter({hasText:'D'}).first().evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');
 });
+test('the study screen shows the deck name big and its description small',async({page})=>{
+ await open(page);await make(page,'deck','간담췌 3강');await page.locator('#workDescription').fill('PBC · PSC · AIH 비교');await addBasic(page,'Q','A');await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-heading .study-deck-name')).toHaveText('간담췌 3강');await expect(page.locator('.study-heading .study-deck-desc')).toHaveText('PBC · PSC · AIH 비교');
+ const [n,d]=await Promise.all([page.locator('.study-deck-name').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)),page.locator('.study-deck-desc').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))]);expect(n).toBeGreaterThan(d*1.3);
+});
