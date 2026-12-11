@@ -49,6 +49,12 @@ export async function initAccount(ctx,hooks){
  const enqueue=(a,fn)=>{const p=a.queue.catch(()=>{}).then(fn);a.queue=p;return p};
  const isActive=a=>active===a&&generation===a.generation;
  const saveRecord=(a,record)=>ctx.store(a.key,record);
+ // A dropped connection (phone woke up, tab came back, Wi-Fi switch) is not a real failure: the data is safe on this device.
+ // Retry on its own with growing waits; from the 2nd try restart Firestore's connection, which can stay stuck "offline" on iOS after sleep.
+ const transient=e=>e?.code==='unavailable'||/offline|network|failed to fetch|unavailable|deadline/i.test(String(e?.message||e));
+ let retryN=0,retryTimer=0;
+ function retrySoon(a){clearTimeout(retryTimer);retryN++;const wait=[3000,8000,20000,45000][Math.min(retryN-1,3)];status('연결 다시 잇는 중 · 기기에 안전하게 저장됨 · '+Math.round(wait/1000)+'초 뒤 자동 재시도');
+  retryTimer=setTimeout(async()=>{if(!isActive(a))return;if(retryN>=2){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(a)},wait)}
  function schedule(a){if(!isActive(a))return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),12000)}
  function controller(a){
   return{persistLocal:(next,expected)=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r={...a.record,state:next,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a)}
@@ -72,12 +78,12 @@ export async function initAccount(ctx,hooks){
       onProgress:({done,total})=>{if(isActive(a))status(done===total?'클라우드 저장 마무리 중':'클라우드 저장 중 · '+(done+1)+'/'+total+' 묶음')},
       onPrepared:async p=>{await enqueue(a,async()=>{if(!isActive(a))throw Error('계정이 변경되었습니다.');const latest=a.record,next={...latest,pending:{...p,version:v}};await saveRecord(a,next);a.record=next})}
     });
-    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;status(next.dirty?'기기 저장 완료 · 서버 저장 대기':SYNCED_STATUS);if(next.dirty)schedule(a)})
+    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;retryN=0;clearTimeout(retryTimer);status(next.dirty?'기기 저장 완료 · 서버 저장 대기':SYNCED_STATUS);if(next.dirty)schedule(a)})
    }else{
     const canApply=()=>!ctx.canApplyRemote||ctx.canApplyRemote({manual});
     // A read-only head check is safe even before the UI becomes idle. Only applying a download requires idle state.
     status('서버 저장 상태 확인 중');
-    const head=await a.remote.head();if(!isActive(a))return;
+    const head=await a.remote.head();if(!isActive(a))return;retryN=0;clearTimeout(retryTimer);
     const decision=remoteCheckDecision(a.record,head,v,canApply());
     if(decision==='current'){status(SYNCED_STATUS);return}
     if(decision==='pending'){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
@@ -86,7 +92,7 @@ export async function initAccount(ctx,hooks){
     const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');
     await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}if(!canApply()){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
    }
-  }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
+  }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
  }
  async function switchUser(user){
   // A repeated notification for the connected account must not relock or reset the UI.
@@ -224,7 +230,7 @@ export async function initAccount(ctx,hooks){
     const next={state:r.state,base:baseOnly(result),version:r.version,dirty:false};
     await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;status(SYNCED_STATUS)
    }
-  }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.prompted=false;markConflict(a)}else{if(automatic)a.prompted=true;status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}}
+  }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.prompted=false;markConflict(a)}else{if(automatic)a.prompted=true;if(transient(e)){status('연결이 잠깐 끊겼어요 · 기기 자료는 그대로예요 · 잠시 후 다시 눌러 주세요');if(automatic)retrySoon(a)}else status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}}
   finally{a.manual=false;if(isActive(a)){if(locked){hooks.lock(false);login.disabled=false}controls(false);if(a.conflict)queueConflictPrompt(a);else if(a.record.dirty)schedule(a)}}
  }
  pushButton.onclick=()=>requestDirection('push');
