@@ -1605,3 +1605,7 @@ body[data-route=study] main{overflow-x:clip}
 }
 @media(prefers-reduced-motion:reduce){.study-middle .dock-item{transition:none}}
 @media(max-width:850px){.study-dock .study-nav .study-middle .rate-retry{font-size:14px;gap:5px}}
+/* the card's head row (유형 · 공유 · 즐겨찾기 · 수정 · 삭제) stays at the top while the question scrolls (user 2026-12-12) */
+.active-study .study-card-head{position:sticky;top:0;z-index:6;background:var(--surface);margin-top:-6px;padding-top:6px;padding-bottom:6px;box-shadow:0 8px 8px -8px transparent;transition:box-shadow .15s}
+.active-study .study-card-head.stuck{box-shadow:0 10px 10px -10px #0003}
+.active-study .study-card-head{top:var(--sticky-head-top,0px)}
