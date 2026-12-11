@@ -53,9 +53,9 @@ export async function startDeckStudy(ctx,deckId,mode){
 // Resumed '학습': cards already checked move to the front (in the order they had), unchecked ones keep theirs after them;
 // cards added to the deck since then join the end. Study continues at the first unchecked card.
 function learnedFirst(ctx,s,cards){const has=new Set(s.ids),order=[...s.ids,...cards.filter(c=>!has.has(c.id)).map(c=>c.id)],isDone=x=>['known','missed'].includes(ctx.state.ratings[x]);
- const done=order.filter(isDone),rest=order.filter(x=>!isDone(x));if(!rest.length)return;const here=s.ids[s.i];s.ids=[...done,...rest];
- // stay on the card you were on if it is still unchecked (e.g. after jumping ahead); otherwise the first unchecked one
- s.i=here&&!isDone(here)&&rest.includes(here)?s.ids.indexOf(here):done.length;s.furthest=s.i}
+ const done=order.filter(isDone),rest=order.filter(x=>!isDone(x));if(!rest.length)return;s.ids=[...done,...rest];
+ // always the first card not yet checked (user 2026-12-11), even if the last visit had jumped further ahead
+ s.i=done.length;s.furthest=s.i}
 export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false}={}){
  if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');cancelAuto();const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
  ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),returnRoute:ctx.route==='favorites'?'favorites':'home',elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};

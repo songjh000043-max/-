@@ -674,8 +674,9 @@ test('one study button resumes, restart icon starts over, and the card navigator
  await expect(page.locator('.jump-panel')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Beta 질환');await expect(page.locator('.study-position')).toHaveText('2 / 4');
  await page.locator('[data-action="study-jump-open"]').click();await page.locator('.jump-item').nth(3).click();await expect(page.locator('.prompt')).toHaveText('Delta 질환');
  await page.locator('[data-action="study-jump-open"]').click();await page.keyboard.press('Escape');await expect(page.locator('.jump-panel')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Delta 질환');
- await page.locator('[data-action="study-exit"]').click();await expect(tile.locator('[data-mode="continue"]')).toContainText('4/4');
- await tile.locator('[data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Delta 질환');await page.locator('[data-action="study-exit"]').click();
+ await page.locator('[data-action="study-exit"]').click();await expect(tile.locator('[data-mode="continue"]')).toContainText('1/4');
+ // ▶ 학습 always goes to the first card not yet checked, even after jumping ahead
+ await tile.locator('[data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Alpha 질환');await page.locator('[data-action="study-exit"]').click();
 });
 
 test('deck editing selection: row click adds, drag across checkboxes selects, numbers show',async({page})=>{

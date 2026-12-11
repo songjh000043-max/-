@@ -61,7 +61,7 @@
 `{folders[{id,name,parentId,color,star}], decks[{id,name,folderId,color,description,studySettings}], cards[], ratings{cardId:'seen'|'known'|'missed'}, events[], trash[{id,deletedAt,folders,decks,cards(+index),ratings,events}], media{sha256:{data:dataURL}}, settings{sort,layout,theme,shortcuts,sessions{deckId:세션},autoCorrectQuiz,autoCorrectCard,copyBaselines}}`
 카드: `id,deckId,type(basic|image|mcq|text|cloze|occlusion),front,back,frontHtml,backHtml,frontMedia[],backMedia[],originalMedia[],options[],correctIndex,correctIndices[],note,explanation,source(str|{file,page,question}),accepted[],star,masks,annotations,linkedRoot,origin`, 선택 `optionMedia[[ref…]…]`(MCQ 선지별 사진, options와 같은 순서; 2026-12-11 추가 — model `cardRefs`가 정리/검증/복사/연결수정에 포함, JSON 가져오기 optionMedia·optionImages·choiceImages 또는 options:[{text,image}] 객체(글자 없으면 '사진 N'), 모든 선지가 사진이면 학습에서 `.choice-photo-grid` 격자, 빠른 수정 '선지 사진' 줄마다 추가, 학습 선지 안에 표시. 선지 사진 크기 `--choice-img-h`: fitText가 발문 글씨는 유지한 채 스크롤 없이 들어가는 가장 큰 높이(84~480px)를 찾음, 발문을 17px로 줄이면 사진이 25%↑ 커질 때만 줄임, 84px로도 안 되면 글씨 축소(최소 14px) 후 스크롤. 늦게 로드된 사진은 load 캡처로 재측정. 사진 옆 선지 글자가 번호뿐(①, 1, A, '사진 N' — `M.choiceMarkerOnly`)이면 숨김. JSON은 optionImages만 있어도 선지 생성, 빈 글자+사진은 '사진 N'. 빠른 수정 '+ 사진 선지 추가'(글자 없이 사진만)). 사진 문제+사진 선지면 선지 쪽이 넓은 열.
 - MCQ의 `back`은 해설 역할(정답 아님). 클로즈는 `{{정답}}`.
-- **▶ 학습(continue) 순서**(2026-12-11 사용자 요청): 체크된 카드(ratings known/missed)를 세션 앞으로 모으고 안 한 카드는 그 뒤(덱 순서·랜덤이면 섞음), 첫 미체크 카드에서 시작 — 덱의 실제 카드 순서는 안 바꿈. 새 세션은 startDeckStudy가 `startStudy(...,{preserveOrder,startAt,random})`, 이어서 학습은 `learnedFirst`(그 사이 추가된 카드도 끝에 넣음; 지금 카드가 미체크면 그 자리 유지). 다 체크됐으면 전체를 처음부터. 진행 바·칸 색은 `cardStatus`(세션 결과, 없으면 이전 rating known/missed — **모든 세션**: 2026-12-11 사용자 실데이터에서 '12. 박영년' 저장 세션이 mode='missed'(18장)라 ▶ 학습으로 이어서 들어가면 전부 회색으로 보였음).
+- **▶ 학습(continue) 순서**(2026-12-11 사용자 요청): 체크된 카드(ratings known/missed)를 세션 앞으로 모으고 안 한 카드는 그 뒤(덱 순서·랜덤이면 섞음), 첫 미체크 카드에서 시작 — 덱의 실제 카드 순서는 안 바꿈. 새 세션은 startDeckStudy가 `startStudy(...,{preserveOrder,startAt,random})`, 이어서 학습은 `learnedFirst`(그 사이 추가된 카드도 끝에 넣음; **항상 첫 미체크 카드에서 시작** — 앞으로 점프해 뒀어도, 2026-12-11). 덱 타일 ▶ 학습 small 위치 = (체크한 카드 수+1)/전체. 다 체크됐으면 전체를 처음부터. 진행 바·칸 색은 `cardStatus`(세션 결과, 없으면 이전 rating known/missed — **모든 세션**: 2026-12-11 사용자 실데이터에서 '12. 박영년' 저장 세션이 mode='missed'(18장)라 ▶ 학습으로 이어서 들어가면 전부 회색으로 보였음).
 - 학습 진행 칸 `cardStrip`(진행 바 아래 `.card-strip`, 카드마다 `.cs-cell` 버튼 data-action=study-strip=study-jump와 같은 처리): 파랑/빨강/회색, 지금 카드 테두리, 폭=(100%-gap)/n·최소 5px(넘치면 여러 줄)·최대 72px, 칸이 17px 이하면 container query로 번호 숨김, 40장 넘으면 .dense(gap 1px).
 - 박스형 덱 타일(`.deckgrid:not(.library-list)`): 제목 그룹이 첫 줄 전체(2줄까지), ☆·수정·내보내기·초기화·삭제 아이콘은 flex-wrap으로 아래 줄 오른쪽(32px) — 제목이 거의 안 보인다는 요청(2026-12-11).
 - 학습 세션은 `random` 플래그를 가짐: 이어서 학습할 때 덱의 랜덤 설정과 다르면 아직 안 본 카드(현재 포함)만 섞거나 덱 순서로 되돌림(startDeckStudy).
@@ -132,7 +132,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796987746-f784).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1796989374-4df7).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
