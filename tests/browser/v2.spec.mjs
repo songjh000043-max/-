@@ -2,7 +2,8 @@
 import {test,expect} from '@playwright/test';
 const url='http://127.0.0.1:4173/v2/';
 async function open(page){await page.goto(url);await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#syncStatus')).toContainText('기기 내 저장')}
-async function make(page,kind,name){if(!await page.locator('.home-heading h1').isVisible())await navTo(page,'home');await expect(page.locator('.home-heading h1')).toBeVisible();await page.locator('#main [data-action="direct-create"][data-kind="'+kind+'"]').click();if(kind==='deck'){await expect(page.locator('#main h1')).toHaveText('새 덱 만들기');await page.locator('#workName').fill(name)}else{await page.locator('#itemName').fill(name);await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name,exact:true})).toBeVisible()}}
+// New decks now start with 즉시 채점 off (일괄). Most tests exercise instant grading, so they opt in here; pass {grading:null} to keep the default.
+async function make(page,kind,name,{grading='individual'}={}){if(!await page.locator('.home-heading h1').isVisible())await navTo(page,'home');await expect(page.locator('.home-heading h1')).toBeVisible();await page.locator('#main [data-action="direct-create"][data-kind="'+kind+'"]').click();if(kind==='deck'){await expect(page.locator('#main h1')).toHaveText('새 덱 만들기');await page.locator('#workName').fill(name);if(grading)await page.locator('[data-pref="gradingMode"][value="'+grading+'"]').check()}else{await page.locator('#itemName').fill(name);await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name,exact:true})).toBeVisible()}}
 async function startEditor(page){await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="bulk-detail"]').first().click();await expect(page.locator('#cardType')).toBeVisible()}
 async function save(page){await page.locator('[data-action="save-card"]').click();await expect(page.locator('[data-action="bulk-save"]')).toBeVisible();await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('#workName')).toBeVisible()}
 async function navTo(page,route){if(await page.locator('#menu').isVisible()&&!await page.locator('#sidebar').evaluate(el=>el.classList.contains('open')))await page.locator('#menu').click();await page.locator('[data-nav="'+route+'"]').click()}
@@ -195,9 +196,9 @@ test('shelf accepts drops in the wide empty destination and between card rows',a
 });
 
 test('clean workshops leave immediately; real changes still prompt',async({page})=>{
- await open(page);await make(page,'deck','');await page.locator('[data-action="work-copy"]').first().click();await expect(page.locator('#workLearningTitle')).toBeVisible();await page.locator('[data-action="home"]').click();await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#modal')).not.toBeVisible();
+ await open(page);await make(page,'deck','',{grading:null});await page.locator('[data-action="work-copy"]').first().click();await expect(page.locator('#workLearningTitle')).toBeVisible();await page.locator('[data-action="home"]').click();await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#modal')).not.toBeVisible();
  await page.locator('[data-nav="drafts"]').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(0);
- await make(page,'deck','');await startEditor(page);await page.locator('[data-nav="home"]').click();await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#modal')).not.toBeVisible();
+ await make(page,'deck','',{grading:null});await startEditor(page);await page.locator('[data-nav="home"]').click();await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#modal')).not.toBeVisible();
  await make(page,'deck','Existing');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await page.locator('[data-action="open-deck"]').click();await page.locator('[data-action="edit-card"]').click();await expect(page.locator('#quick-front')).toBeVisible();await page.locator('#modal .modal-close').click();await page.locator('[data-nav="home"]').click();await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#modal')).not.toBeVisible();
  await page.locator('[data-action="open-deck"]').click();await page.locator('#workName').fill('Changed');await page.locator('#workName').fill('Existing');await page.locator('[data-action="home"]').click();await expect(page.locator('#main h1')).toHaveText('홈');
@@ -371,9 +372,9 @@ test('selected decks move into one new folder without copying cards',async({page
 });
 
 test('grading mode is a direct two-option switch and persists per deck on mobile',async({page})=>{
- await open(page);await make(page,'deck','Grading switch');await page.setViewportSize({width:390,height:844});
+ await open(page);await make(page,'deck','Grading switch',{grading:null});await page.setViewportSize({width:390,height:844});
  const batch=page.locator('[data-pref="gradingMode"][value="batch"]'),individual=page.locator('[data-pref="gradingMode"][value="individual"]');
- await expect(page.locator('.grading-segment')).toHaveCSS('border-radius','999px');await expect(page.locator('.grading-segment-option span').first()).toHaveCSS('border-radius','999px');await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await expect(individual).not.toBeChecked();await individual.check();await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await individual.check();
+ await expect(page.locator('.grading-segment')).toHaveCSS('border-radius','999px');await expect(page.locator('.grading-segment-option span').first()).toHaveCSS('border-radius','999px');await expect(batch).toBeChecked();await expect(individual).not.toBeChecked();await individual.check();await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await expect(individual).not.toBeChecked();await individual.check();await expect(individual).toBeChecked();await expect(batch).not.toBeChecked();await batch.check();await expect(batch).toBeChecked();await individual.check();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);await page.reload();await page.locator('[data-action="open-deck"]').click();await expect(individual).toBeChecked();
 });
@@ -741,8 +742,10 @@ test('quick edit switches a flashcard to MCQ and back without leaving study',asy
  await expect(page.locator('.choice')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Capital of France?');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('Paris');
 });
 
-test('new decks start with 개별 grading, no choice shuffling and no random order',async({page})=>{
- await open(page);await make(page,'deck','Defaults');await expect(page.locator('.grading-segment input[value="individual"]')).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"]')).not.toBeChecked();await expect(page.locator('[data-pref="random"]')).not.toBeChecked();
+test('new decks start with instant grading off (일괄), no choice shuffling and no random order; the study switch is named 다중 선택 즉시 채점',async({page})=>{
+ await open(page);await make(page,'deck','Defaults',{grading:null});await expect(page.locator('.grading-segment input[value="batch"]')).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"]')).not.toBeChecked();await expect(page.locator('[data-pref="random"]')).not.toBeChecked();
+ await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Pick');await page.locator('#choices').fill('A\nB');await page.locator('#correctChoice').fill('2');await save(page);await finishDeck(page);await page.reload();
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const sw=page.locator('.study-options [data-pref="gradingMode"]');await expect(sw).not.toBeChecked();await expect(page.locator('.study-options .inline-switch').first()).toContainText('다중 선택 즉시 채점');
 });
 
 test('quick edit attaches a photo to one choice and study shows it inside that choice',async({page})=>{

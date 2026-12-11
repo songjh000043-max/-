@@ -10,7 +10,7 @@ const arr=x=>Array.isArray(x)?x:[];
 export const normalizeText=x=>String(x??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ko');
 export const color=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v.toUpperCase():fallback;
 const unique=(a,label)=>{const s=new Set();for(const x of a){if(typeof x.id!=='string'||!x.id||s.has(x.id))throw Error(label+' ID 오류');s.add(x.id)}return s};
-export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true}}}
+export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true,gradingDefaultOff:true}}}
 export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
 export async function attachMedia(s,data){if(typeof data!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data))throw Error('지원하지 않는 이미지 형식');const key=await hash(data);s.media[key]??={data};return key}
 // optionMedia: optional photos per MCQ choice, aligned with options ([[ref…],[]…]).
@@ -65,8 +65,8 @@ export function selectedLibraryCardIds(s,selection){
 }
 export function uniqueName(s,kind,name,parent,except=''){let a=kind==='folder'?s.folders.filter(x=>x.parentId===parent):s.decks.filter(x=>x.folderId===parent);let base=String(name).trim();if(!base)throw Error('이름을 입력하세요.');let n=base,i=2;while(a.some(x=>x.id!==except&&x.name===n))n=base+' '+i++;return n}
 export function createFolder(s,name,parentId=null,c=DEFAULT_FOLDER_COLOR){if(parentId!==null&&!s.folders.some(x=>x.id===parentId))throw Error('상위 폴더 없음');const f={id:id(),name:uniqueName(s,'folder',name,parentId),parentId,color:color(c,DEFAULT_FOLDER_COLOR),createdAt:Date.now(),star:false};s.folders.push(f);return f}
-// New decks always start here (user's choice): 개별 채점, no choice shuffling, no random order. Existing decks keep their own settings.
-export const NEW_DECK_STUDY=Object.freeze({random:false,gradingMode:'individual',shuffleChoices:false});
+// New decks always start here (user's choice, 2026-12-11): 다중 선택 즉시 채점 꺼짐(=일괄), no choice shuffling, no random order.
+export const NEW_DECK_STUDY=Object.freeze({random:false,gradingMode:'batch',shuffleChoices:false});
 export function createDeck(s,name,folderId=null,c=DEFAULT_DECK_COLOR){if(folderId!==null&&!s.folders.some(x=>x.id===folderId))throw Error('폴더 없음');const d={id:id(),name:uniqueName(s,'deck',name,folderId),folderId,color:color(c,DEFAULT_DECK_COLOR),createdAt:Date.now(),star:false,studySettings:{...NEW_DECK_STUDY}};s.decks.push(d);return d}
 export function move(s,kind,itemId,to){
  if(to!==null&&!s.folders.some(f=>f.id===to))throw Error('대상 폴더 없음');
@@ -86,7 +86,9 @@ export function groupDecks(s,parent,ids,name,c=DEFAULT_FOLDER_COLOR){
 export function sortLibrary(s,parent,mode){if(!['name','latest'].includes(mode))return;for(const [kind,a,field] of [['folder',s.folders,'parentId'],['deck',s.decks,'folderId']]){const items=a.filter(x=>x[field]===parent);items.sort(mode==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.createdAt||0)-(a.createdAt||0));reorder(s,kind,items.map(x=>x.id),parent)}s.settings.sort='manual'}
 export function deckStarred(s,id){const a=s.cards.filter(c=>c.deckId===id);return a.length>0&&a.every(c=>c.star)}
 export function setFavorite(s,kind,id,value){if(kind==='deck'){const d=s.decks.find(x=>x.id===id);if(!d)return;const a=s.cards.filter(c=>c.deckId===id);const v=value??!deckStarred(s,id);for(const c of a)c.star=v;d.star=false;return}const x=(kind==='folder'?s.folders:s.cards).find(x=>x.id===id);if(x)x.star=value??!x.star}
-export function normalizeLibrary(s){const old=s.settings.sort;if(['name','latest'].includes(old)){for(const p of [null,...s.folders.map(f=>f.id)])sortLibrary(s,p,old)}for(const d of s.decks.filter(d=>d.star)){setFavorite(s,'deck',d.id,true)}return s}
+// One-time (2026-12-11, user's request): '다중 선택 즉시 채점' starts off everywhere — existing decks switch to 일괄 once; later choices are kept.
+export function gradingDefaultPending(s){return !s.settings?.gradingDefaultOff}
+export function normalizeLibrary(s){if(gradingDefaultPending(s)){for(const d of s.decks)d.studySettings={...(d.studySettings||{}),gradingMode:'batch'};s.settings.gradingDefaultOff=true}const old=s.settings.sort;if(['name','latest'].includes(old)){for(const p of [null,...s.folders.map(f=>f.id)])sortLibrary(s,p,old)}for(const d of s.decks.filter(d=>d.star)){setFavorite(s,'deck',d.id,true)}return s}
 export function reorder(s,kind,ids,parent){const a=kind==='folder'?s.folders:kind==='deck'?s.decks:s.cards;const belongs=x=>kind==='folder'?x.parentId===parent:kind==='deck'?x.folderId===parent:x.deckId===parent;const old=a.filter(belongs),m=new Map(old.map(x=>[x.id,x]));if(ids.length!==old.length||new Set(ids).size!==ids.length||ids.some(x=>!m.has(x)))throw Error('잘못된 순서');let i=0;const next=a.map(x=>belongs(x)?m.get(ids[i++]):x);s[kind==='folder'?'folders':kind==='deck'?'decks':'cards']=next}
 export function trashItems(s,selection){
  const fs=new Set(),ds=new Set(),cs=new Set();for(const x of selection){if(x.kind==='folder'&&s.folders.some(f=>f.id===x.id))for(const f of descendants(s,x.id))fs.add(f);else if(x.kind==='deck'&&s.decks.some(d=>d.id===x.id))ds.add(x.id);else if(x.kind==='card'&&s.cards.some(c=>c.id===x.id))cs.add(x.id)}
