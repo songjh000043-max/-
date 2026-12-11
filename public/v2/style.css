@@ -1420,3 +1420,18 @@ body[data-route=study] main{overflow-x:clip}
  .deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{display:block;content:"";min-height:1.35em;font-size:11px;margin-left:30px}
  .deckgrid.library-list .deck-description{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-height:1.35em}
 }
+/* 학습: 카드별 진행 칸 (진행 바 아래). 파랑=암기 완료, 빨강=다시 보기, 회색=아직, 테두리=지금 카드. 칸이 좁아지면 번호 숨김, 아주 많으면 여러 줄 */
+.card-strip{--gap:3px;display:flex;flex-wrap:wrap;gap:var(--gap);margin:-2px 0 0;padding:1px}
+.card-strip.dense{--gap:1px}.card-strip.dense .cs-cell{border-radius:2px}
+.card-strip .cs-cell{all:unset;box-sizing:border-box;flex:0 0 auto;width:max(5px,calc((100% - (var(--n) - 1) * var(--gap)) / var(--n)));max-width:72px;min-width:0;container-type:inline-size;border-radius:4px;background:var(--fresh);opacity:.55;cursor:pointer;transition:opacity .2s,background-color .25s,box-shadow .2s,transform .15s}
+.card-strip .cs-cell span{display:block;height:20px;line-height:20px;text-align:center;font-size:11px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap}
+.card-strip .cs-known{background:var(--known);opacity:1}
+.card-strip .cs-missed{background:var(--missed);opacity:1}
+.card-strip .cs-cell:hover{transform:translateY(-1px);opacity:.85}
+.card-strip .cs-known:hover,.card-strip .cs-missed:hover{opacity:.85}
+.card-strip .cs-cell.current{opacity:1;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink);z-index:1}
+.card-strip .cs-fresh.current{background:color-mix(in srgb,var(--fresh) 70%,var(--ink))}
+.card-strip .cs-cell:focus-visible{box-shadow:0 0 0 2px var(--sky)}
+@media(max-width:850px){.card-strip .cs-cell span{height:18px;line-height:18px;font-size:10px}}
+@container (max-width:17px){.card-strip .cs-cell span{height:9px;font-size:0}}
+@media(prefers-reduced-motion:reduce){.card-strip .cs-cell{transition:none}}
