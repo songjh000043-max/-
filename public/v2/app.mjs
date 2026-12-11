@@ -378,7 +378,7 @@ function editDeckInline(el){
  el.classList.add('deck-inline-input',multiline?'description-input':'title-input');el.spellcheck=false;el.setAttribute('role','textbox');el.setAttribute('aria-label',field==='name'?'덱 제목 수정':'덱 설명 수정');if(multiline){el.setAttribute('aria-multiline','true');el.title='Enter: 줄바꿈 · Ctrl/⌘+Enter: 저장 · Esc: 취소'}
  el.textContent=before;pendingActions++;let done=false;
  const read=()=>{let v=el.innerText.replace(/\r/g,'');if(!multiline)v=v.replace(/\n+/g,' ').trim();else v=v.replace(/\n$/,'');return v.slice(0,limit)};
- const restore=v=>{el.removeAttribute('contenteditable');el.classList.remove('deck-inline-input','description-input','title-input');el.removeAttribute('role');el.removeAttribute('aria-label');el.removeAttribute('aria-multiline');el.textContent=v;el.title=field==='name'?v+' · 눌러서 수정':'눌러서 수정'};
+ const restore=v=>{el.removeAttribute('contenteditable');el.classList.remove('deck-inline-input','description-input','title-input');el.removeAttribute('role');el.removeAttribute('aria-label');el.removeAttribute('aria-multiline');el.textContent=v;el.title=field==='name'?v+' · 눌러서 수정':'눌러서 수정';const pop=el.nextElementSibling;if(pop?.classList.contains('deck-desc-pop'))pop.textContent=v;markClampedDescriptions()};
  async function finish(save){if(done)return;done=true;const value=read();try{
   if(save&&key===accountKey&&value!==before&&(field!=='name'||value)){
    await mutate(s=>{const d=item(s,'deck',id);if(!d)throw Error('덱이 없습니다.');d[field]=field==='name'?M.uniqueName(s,'deck',value,d.folderId,id):value},{render:false})
@@ -462,9 +462,11 @@ let workshopSticky;
 // stay under the header while the page scrolls; several in one block stack under each other. A soft shadow shows once one is stuck.
 let stickyScroll=null;
 // List rows show one line of description; the full text drops down on hover only when it is actually cut off.
-const markClamped=d=>d.classList.toggle('is-clamped',d.scrollHeight>d.clientHeight+1||d.scrollWidth>d.clientWidth+1||/\n\s*\S/.test(d.textContent.trim())); /* line breaks fold into one line in the row: the drop-down shows them */
-function markClampedDescriptions(){for(const d of main.querySelectorAll('.library-list .deck-description'))markClamped(d)}
-main.addEventListener('pointerover',e=>{const d=e.target.closest?.('.library-list .deck-description');if(d)markClamped(d)});
+// How many lines a description really takes (clamp and reserved height taken off while measuring).
+function descLines(d){const st=d.style,keep=[st.webkitLineClamp,st.minHeight,st.maxHeight];st.webkitLineClamp='unset';st.minHeight='0';st.maxHeight='none';const h=d.scrollHeight,lh=parseFloat(getComputedStyle(d).lineHeight)||16;st.webkitLineClamp=keep[0];st.minHeight=keep[1];st.maxHeight=keep[2];return Math.max(1,Math.round(h/lh))}
+const markClamped=(d,lines=descLines(d))=>{const list=d.closest('.deckgrid'),max=list?.classList.contains('library-list')&&!list.classList.contains('desc-two')?1:2;d.classList.toggle('is-clamped',lines>max)};
+function markClampedDescriptions(){for(const list of main.querySelectorAll('.deckgrid')){const ds=[...list.querySelectorAll('.deck-description:not(.description-input)')],lines=ds.map(descLines);if(list.classList.contains('library-list'))list.classList.toggle('desc-two',lines.some(n=>n>=2));ds.forEach((d,k)=>markClamped(d,lines[k]))}}
+main.addEventListener('pointerover',e=>{const d=e.target.closest?.('.deckgrid .deck-description:not(.description-input)');if(d)markClamped(d)});
 function bindStickyTools(){const bars=[...main.querySelectorAll('.sticky-tools')];if(!bars.length)return;
  const place=()=>{let prev=null,off=0;for(const b of bars){if(prev&&prev.parentElement===b.parentElement&&b.offsetParent)off+=prev.offsetHeight;else off=0;b.style.setProperty('--stick-off',off+'px');prev=b}};place();
  const mark=()=>{const h=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h'))||0;for(const b of main.querySelectorAll('.sticky-tools'))b.classList.toggle('stuck',scrollY>0&&b.getBoundingClientRect().top<=h+(parseFloat(b.style.getPropertyValue('--stick-off'))||0)+.5)};mark();

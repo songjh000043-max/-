@@ -1508,3 +1508,19 @@ body[data-route=study] main{overflow-x:clip}
 /* the empty description slot must be exactly one description line tall (an empty pseudo still took its line-height) */
 .deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:1.35em;line-height:1.35;overflow:hidden}
 @media(min-width:851px){.deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:1.4em;line-height:1.4}}
+/* Deck descriptions (user 2026-12-11): line breaks show as typed; at most 2 lines, then "…" (list rows: 1 line, or 2 when any deck in the list needs 2 — app
+   markClampedDescriptions sets .desc-two so every row keeps the same height). The full text drops down on hover when cut. Editing shows everything. */
+.deckgrid .deck-description:not(.description-input){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:ellipsis}
+.deckgrid .deck-description.description-input{display:block;-webkit-line-clamp:unset;line-clamp:none;max-height:none;white-space:pre-wrap;overflow:visible}
+.deckgrid.library-list .deck-description:not(.description-input){-webkit-line-clamp:1;line-clamp:1;max-height:none}
+.deckgrid.library-list.desc-two .deck-description:not(.description-input){-webkit-line-clamp:2;line-clamp:2;min-height:2.7em}
+.deckgrid.library-list.desc-two:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:2.7em}
+@media(min-width:851px){
+ .deckgrid.library-list.desc-two .deck-description:not(.description-input){min-height:2.8em}
+ .deckgrid.library-list.desc-two:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:2.8em}
+ /* box tiles get the same hover drop-down */
+ .deckgrid:not(.library-list) .deck-intro{position:relative}
+ .deckgrid:not(.library-list) .deck-desc-pop{display:block;position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;padding:8px 11px;border-radius:11px;background:var(--surface);border:1.5px solid var(--line);box-shadow:var(--float-shadow,0 10px 24px #10203a24);font-size:12px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none;transition:opacity .16s ease,transform .16s ease,visibility 0s linear .16s}
+ .deckgrid:not(.library-list) .deck-description.is-clamped:hover+.deck-desc-pop{opacity:1;visibility:visible;transform:none;transition-delay:.12s,.12s,0s}
+ .deckgrid .deck-description[contenteditable]+.deck-desc-pop{display:none}
+}
