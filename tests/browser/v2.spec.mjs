@@ -267,7 +267,7 @@ test('inline learning settings precede card creation and wrong MCQ never advance
 
 test('cloze editing keeps manual selection but removes keyword dictionary and automatic generator',async({page})=>{
  await open(page);await page.locator('[data-nav="settings"]').click();await expect(page.locator('#keywords,[data-action="save-keywords"]')).toHaveCount(0);
- await make(page,'deck','Manual cloze');await startEditor(page);await page.locator('#cardType').selectOption('cloze');await expect(page.locator('#clozeDensity,[data-action="auto-cloze"]')).toHaveCount(0);await expect(page.locator('[data-action="manual-cloze"]')).toBeVisible();await page.locator('#frontEditor').fill('{{Axillary nerve}} runs here');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('[data-action="cloze-all"]')).toBeVisible();await page.locator('[data-action="cloze-all"]').click();await expect(page.locator('.prompt')).toContainText('Axillary nerve')
+ await make(page,'deck','Manual cloze');await startEditor(page);await page.locator('#cardType').selectOption('cloze');await expect(page.locator('#clozeDensity,[data-action="auto-cloze"]')).toHaveCount(0);await expect(page.locator('#frontEditor.cz-editor')).toBeVisible();await page.locator('#frontEditor').fill('{{Axillary nerve}} runs here');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('[data-action="cloze-all"]')).toBeVisible();await page.locator('[data-action="cloze-all"]').click();await expect(page.locator('.prompt')).toContainText('Axillary nerve')
 });
 
 test('MCQ composer hides the back, keeps explanation and shows small note before grading; long prompts stay within viewport',async({page})=>{
@@ -1082,4 +1082,20 @@ test('the study screen shows the deck name big and its description small',async(
  await open(page);await make(page,'deck','간담췌 3강');await page.locator('#workDescription').fill('PBC · PSC · AIH 비교');await addBasic(page,'Q','A');await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-heading .study-deck-name')).toHaveText('간담췌 3강');await expect(page.locator('.study-heading .study-deck-desc')).toHaveText('PBC · PSC · AIH 비교');
  const [n,d]=await Promise.all([page.locator('.study-deck-name').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)),page.locator('.study-deck-desc').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))]);expect(n).toBeGreaterThan(d*1.3);
+});
+test('빈칸 editing: select words → 빈칸 만들기, hover a blank → 빈칸 지우기 (quick edit, deck editor and composer alike)',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});await open(page);await make(page,'deck','Cloze edit');
+ // composer: a cloze row uses the same editor
+ await page.locator('[data-action="write-cards"]').click();const row=page.locator('.bulk-card').first();await row.locator('[data-field="type"]').selectOption('cloze');
+ const ed=row.locator('.cz-editor');await expect(ed).toBeVisible();await ed.click();await page.keyboard.type('간의 대식세포는 Kupffer cell 이다');
+ const select=async(loc,word)=>loc.evaluate((el,w)=>{const t=[...el.childNodes].find(n=>n.nodeType===3&&n.data.includes(w));const i=t.data.indexOf(w),r=document.createRange();r.setStart(t,i);r.setEnd(t,i+w.length);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'))},word);
+ await select(ed,'Kupffer cell');const pop=row.locator('.cz-pop [data-cz-do]');await expect(pop).toHaveText('빈칸 만들기');await pop.click();
+ await expect(ed.locator('.cz-blank')).toHaveText('Kupffer cell');await expect(row.locator('[data-field="front"]')).toHaveValue('간의 대식세포는 {{Kupffer cell}} 이다');await expect(row.locator('.cz-count')).toHaveText('빈칸 1개');
+ await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
+ // quick edit in study: add a second blank, then remove the first
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.blank')).toHaveCount(1);await page.locator('[data-action="study-edit"]').click();
+ const q=page.locator('#quick-front-editor');await expect(q.locator('.cz-blank')).toHaveCount(1);await select(q,'대식세포');await page.locator('#modal .cz-pop [data-cz-do]').click();await expect(q.locator('.cz-blank')).toHaveCount(2);
+ await q.locator('.cz-blank').filter({hasText:'Kupffer cell'}).hover();const drop=page.locator('#modal .cz-pop [data-cz-do="drop"]');await expect(drop).toHaveText('빈칸 지우기');await drop.click();
+ await expect(page.locator('#quick-front')).toHaveValue('간의 {{대식세포}}는 Kupffer cell 이다');await page.locator('#modalOK').click();
+ await expect(page.locator('.blank')).toHaveCount(1);await page.locator('.blank').click();await expect(page.locator('.blank.revealed')).toHaveText('대식세포');
 });
