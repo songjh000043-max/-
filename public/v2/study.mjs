@@ -183,7 +183,7 @@ function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<di
   rated={retry:canRetry?dockItem('retry',button(t==='cloze'?'cloze-all':'study-retry-card','<span class="rate-mark">↺</span>다시 풀기','reveal','rate-retry','title="'+(t==='basic'?'정답을 다시 가리고 문제부터 다시 보기':t==='cloze'?'빈칸을 모두 다시 가리고 처음부터 다시 풀기':'선택과 채점을 지우고 이 문제를 처음부터 다시 풀기')+' · 끌어서 순서 바꾸기"')):'', /* 빈칸 카드의 '다시 가리기' is the same 다시 풀기 button in the same place (user 2026-12-12) */missed:dockItem('missed',button('study-rate','<span class="rate-mark">✕</span>다시 보기'+go,'missed','rate-missed'+(s.rating==='missed'&&s.ratingTrigger==='memorized'?' primary':''),'data-rating="missed"')),known:dockItem('known',button('study-rate','<span class="rate-mark">✓</span>암기 완료'+go,'known','rate-known'+(s.rating==='known'&&s.ratingTrigger==='memorized'?' primary':''),'data-rating="known"'))};
  const middle=complete?dockOrder(ctx.state.settings).map(n=>rated[n]).join('') /* a quiz's own grading doesn't pre-select either button — only what the user pressed shows as chosen (user 2026-12-11) */:t==='mcq'&&batchOf(ctx.state,c)?button('study-skip',selection(s).length?'다음 문제 →':'건너뛰기 →','reveal','study-reveal study-batch-next'+(selection(s).length===answerIndices(c).length?' primary':'')):button(t==='mcq'?'study-reveal':t==='cloze'?'cloze-all':'study-submit',t==='text'||t==='image'?'정답 제출':t==='cloze'?'전체 정답 보기':'정답 보기','reveal','study-reveal');
  const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'';
- return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+studyTitle(ctx,s)+(s.random?posBtn:'')+'</div>'+progress+inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:(()=>{const ds=sessionMcqDecks(ctx.state,s);return ds.length?{noRandom:true,mcq:true,shuffle:ds.every(d=>!!prefs(ctx.state,d).shuffleChoices)}:null})()})+'<div class="study-stage">'+arrow('study-prev',-1,'previous','이전 카드',!s.i?'disabled':'')+question+arrow(s.rating?'study-next':'study-skip',1,'next',s.rating?'다음 카드 (지금 기록 그대로)':'건너뛰기 (기록 없이 다음 카드)')+'</div>'+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+feedback+'<div class="study-nav"><div class="study-middle'+(complete?' is-rated':'')+'" style="--n:'+(complete?(canRetry?3:2):1)+'">'+middle+'</div></div></div></div>'
+ return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+studyTitle(ctx,s)+(s.random?posBtn:'')+'</div>'+progress+inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:(()=>{const ds=sessionMcqDecks(ctx.state,s);return ds.length?{noRandom:true,mcq:true,shuffle:ds.every(d=>!!prefs(ctx.state,d).shuffleChoices)}:null})()})+'<div class="study-stage">'+arrow('study-prev',-1,'previous','이전 카드 · 꾹 누르면 연속 이동',!s.i?'disabled':'')+question+arrow(s.rating?'study-next':'study-skip',1,'next',s.rating?'다음 카드 (지금 기록 그대로) · 꾹 누르면 연속 이동':'건너뛰기 (기록 없이 다음 카드) · 꾹 누르면 연속 이동')+'</div>'+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+feedback+'<div class="study-nav"><div class="study-middle'+(complete?' is-rated':'')+'" style="--n:'+(complete?(canRetry?3:2):1)+'">'+middle+'</div></div></div></div>'
 }
 
 export function quickCardUpdate(card,values){
@@ -618,8 +618,11 @@ export async function studyChange(ctx,x){
  return false
 }
 let handlingKey=false;
+let keyDownAt=0;
 export async function studyKey(ctx,e){
  if(ctx.route==='study'&&ctx.session?.jumpOpen&&e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();await studyAction(ctx,{action:'study-jump-close'});return}
+ if(e.repeat&&ctx.route==='study'&&ctx.session&&!ctx.locked&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')&&!e.target?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable=true]')){const k=bindings(ctx.state.settings),act=Object.keys(k).find(x=>k[x]===eventCode(e));if(act==='next'||act==='previous'){e.preventDefault();if(performance.now()-keyDownAt>=HOLD_WAIT-60)studyKeyRepeat(ctx,act==='next'?1:-1)}return}
+ if(!e.repeat)keyDownAt=performance.now();
  if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
  const target=e.target,typing=target?.closest?.('input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]');
  // A clicked switch keeps focus; give it back to the page so shortcuts keep working (Space must not toggle the switch).
@@ -724,6 +727,28 @@ function pinTick(){pinQueued=false;const head=document.querySelector('.active-st
   const box=count.parentElement.getBoundingClientRect();pin(count,top+4,box.bottom)}}
 const queuePin=()=>{if(!pinQueued){pinQueued=true;requestAnimationFrame(pinTick)}};
 let pinBound=false;
+// Hold ‹ › (or keep the 이전/다음 key down): cards run by one after another — a short wait, then about 6 a second, a little faster
+// the longer it is held (user 2026-12-12 '꾹 누르면 좌악 연속 이동'). Stops at the first/last card; never finishes the session by itself.
+const HOLD_WAIT=380,HOLD_START=165,HOLD_FAST=95;
+let holdCtx=null,holdTimer=0,holdSteps=0,holdDir=0,holdMoved=false;
+function holdStep(dir){const ctx=holdCtx,s=ctx?.session;if(!s||ctx.route!=='study'||s.complete||document.querySelector('dialog[open]'))return 'stop';if(s.busy)return 'wait';
+ if(dir<0?s.i<=0:nextIndex(ctx,s)>=s.ids.length)return 'stop';
+ const b=dir<0?document.querySelector('[data-action="study-prev"]:not(:disabled)'):document.querySelector('[data-action="study-next"]:not(:disabled)')||document.querySelector('.study-stage [data-action="study-skip"]');if(!b)return 'stop';
+ holdMoved=true;studyAction(ctx,{...b.dataset},b).catch(err=>ctx.fail?.(err));return 'moved'}
+function stopHold(){clearTimeout(holdTimer);holdTimer=0;holdDir=0;document.documentElement.classList.remove('study-holding')}
+function runHold(dir,first){stopHold();holdDir=dir;holdSteps=0;holdMoved=false;
+ const tick=()=>{if(holdDir!==dir)return;const r=holdStep(dir);if(r==='stop'){stopHold();return}if(r==='moved'){holdSteps++;document.documentElement.classList.add('study-holding')}holdTimer=setTimeout(tick,Math.max(HOLD_FAST,HOLD_START-holdSteps*9))};
+ holdTimer=setTimeout(tick,first)}
+export function bindArrowHold(ctx){holdCtx=ctx;if(bindArrowHold.done)return;bindArrowHold.done=true;
+ addEventListener('pointerdown',e=>{if(e.button!==0)return;const b=e.target.closest?.('.study-arrow [data-action="study-prev"],.study-arrow [data-action="study-next"],.study-arrow [data-action="study-skip"]');if(!b||b.disabled)return;
+  const dir=b.dataset.action==='study-prev'?-1:1;runHold(dir,HOLD_WAIT);
+  const end=()=>{const moved=holdMoved&&holdSteps>0;stopHold();removeEventListener('pointerup',end,true);removeEventListener('pointercancel',end,true);
+   if(moved){const eat=c=>{c.stopPropagation();c.preventDefault()};addEventListener('click',eat,true);setTimeout(()=>removeEventListener('click',eat,true),0)}}; // the release after a run is not one more step
+  addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true)},true);
+ addEventListener('blur',stopHold)}
+// key held down: the browser repeats the key — take one step per HOLD tick (the first press itself is the normal single step)
+let keyRepeatAt=0;
+export function studyKeyRepeat(ctx,dir){holdCtx=ctx;const now=performance.now();if(now-keyRepeatAt<HOLD_START-20)return;keyRepeatAt=now;holdStep(dir)}
 export function bindCardHead(){
  { /* the top bar ends where the card squares end (the position button sits to their right) — user 2026-12-12 */ const st=document.querySelector('.active-study'),pos=st?.querySelector('.strip-row>.study-jump-open');if(st){if(pos)st.style.setProperty('--pos-w',(pos.getBoundingClientRect().width+parseFloat(getComputedStyle(pos.parentElement).columnGap||8))+'px');else st.style.removeProperty('--pos-w')}}
  if(!pinBound){pinBound=true;addEventListener('scroll',queuePin,{capture:true,passive:true});addEventListener('resize',queuePin,{passive:true})}

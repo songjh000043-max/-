@@ -601,6 +601,22 @@ test('folder study shows 선지 섞기 too: it switches every deck in the sessio
  await page.locator('[data-action="study-skip"]').evaluate(e=>e.click());await expect(page.locator('.question')).toContainText('a Q1');await page.locator('[data-action="study-skip"]').evaluate(e=>e.click());await expect(page.locator('.question')).toContainText('b Q0');await expect(sw).toBeChecked(); // Deck B was switched too
  await page.waitForTimeout(500);await page.reload();await navTo(page,'home');if(!await page.locator('.decktile').filter({hasText:'Deck B'}).count())await page.locator('.foldertile .folder-open').filter({hasText:'Folder S'}).click();await page.locator('.decktile').filter({hasText:'Deck B'}).locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('[data-pref="shuffleChoices"][data-pref-scope="study-deck"]')).toBeChecked();
 });
+test('holding ‹ › (or the 이전/다음 key) runs through the cards; a tap is still one card; it stops at the ends',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const cards=[...Array(12)].map((_,i)=>({id:'h'+i,deckId:'d',type:'basic',front:'Hold Q'+i,back:'A'}));
+ const state={schema:2,folders:[],decks:[{id:'d',name:'Hold deck',folderId:null,color:'none',description:''}],cards,ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('.decktile [data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt').first()).toHaveText('Hold Q0');
+ const pos=()=>page.locator('.study-jump-open').innerText().then(t=>parseInt(t.replace(/\D+/g,' ').trim().split(' ')[0]));
+ await page.locator('.study-arrow [data-action="study-skip"]').click();await expect.poll(pos).toBe(2); // tap = one card
+ const box=await page.locator('.study-arrow [data-action="study-skip"]').boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/3);await page.mouse.down();await page.waitForTimeout(1100);await page.mouse.up();
+ await page.waitForTimeout(300);const after=await pos();expect(after).toBeGreaterThan(4);expect(after).toBeLessThan(12);
+ await page.waitForTimeout(400);expect(await pos()).toBe(after); // releasing does not add one more step
+ await page.mouse.down();await page.waitForTimeout(3000);await page.mouse.up();await page.waitForTimeout(300);expect(await pos()).toBe(12);await expect(page.getByRole('heading',{name:'학습 완료!'})).toHaveCount(0); // stops on the last card
+ // key held: repeated keydown events step back
+ await page.evaluate(async()=>{const fire=r=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'q',code:'KeyQ',repeat:r,bubbles:true}));fire(false);for(let i=0;i<14;i++){await new Promise(z=>setTimeout(z,60));fire(true)}});
+ await page.waitForTimeout(300);const back=await pos();expect(back).toBeLessThan(10);expect(back).toBeGreaterThan(1);
+});
 test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
  await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
  const state={schema:2,folders:[{id:'big',name:'Big',parentId:null,color:'none'}],decks,cards,ratings:{},events:[],trash:[],media:{},settings:{}};
