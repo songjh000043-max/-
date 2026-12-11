@@ -1099,3 +1099,19 @@ test('빈칸 editing: select words → 빈칸 만들기, hover a blank → 빈�
  await expect(page.locator('#quick-front')).toHaveValue('간의 {{대식세포}}는 Kupffer cell 이다');await page.locator('#modalOK').click();
  await expect(page.locator('.blank')).toHaveCount(1);await page.locator('.blank').click();await expect(page.locator('.blank.revealed')).toHaveText('대식세포');
 });
+
+test('deck editor and composer use the same choice rows as quick edit: the answer stays with its choice',async({page})=>{
+ await open(page);await make(page,'deck','Rows');await page.locator('[data-action="write-cards"]').click();
+ const row=page.locator('.bulk-card').first();await row.locator('[data-field="type"]').selectOption('mcq');await row.locator('[data-field="front"]').fill('Pick B');
+ const rows=row.locator('.cr-row');await expect(rows).toHaveCount(2);
+ await rows.nth(0).locator('[data-cr-text]').pressSequentially('A');await rows.nth(0).locator('[data-cr-text]').press('Enter');await expect(row.locator('.cr-row')).toHaveCount(3);
+ await expect(row.locator('.cr-row').nth(1).locator('[data-cr-text]')).toBeFocused();await page.keyboard.type('B');
+ await row.locator('.cr-row').nth(1).locator('[data-cr-correct]').click();await expect(row.locator('[data-field="correctNumbers"]')).toHaveValue('2');
+ await row.locator('.cr-row').nth(0).locator('[data-cr-insert]').click();await page.keyboard.type('A2'); // new row above the answer: ✓ follows B
+ await expect(row.locator('[data-field="options"]')).toHaveValue('A\nA2\nB');await expect(row.locator('[data-field="correctNumbers"]')).toHaveValue('3');
+ await row.locator('[data-action="bulk-detail"]').click();await expect(page.locator('.cr-field .cr-row')).toHaveCount(3);await expect(page.locator('#correctChoice')).toHaveValue('3');
+ await page.locator('.cr-row').nth(0).locator('[data-cr-remove]').click();await expect(page.locator('#choices')).toHaveValue('A2\nB');await expect(page.locator('#correctChoice')).toHaveValue('2');
+ await page.locator('.cr-row').nth(1).locator('[data-cr-note]').fill('B is right');await expect(page.locator('#choiceNotes')).toHaveValue('\nB is right');
+ await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
+ await page.locator('[data-action="study-choice"]').filter({hasText:'B'}).first().evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');await expect(page.locator('.choice-note')).toContainText('B is right');
+});

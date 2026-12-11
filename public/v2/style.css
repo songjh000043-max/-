@@ -1776,3 +1776,8 @@ body[data-route=study] main{overflow-x:clip}
 @media(prefers-reduced-motion:reduce){.cz-pop{animation:none}}
 html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:has(.drop))::after{background:#e8eef4;color:#13202b}
 .cz-foot{word-break:keep-all}
+/* choice rows in the deck editor / composer: the original fields stay as tiny invisible sources */
+.cr-field{position:relative}
+.cr-field .cr-src{position:absolute;left:0;top:0;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none;resize:none;overflow:hidden}
+.bulk-mcq .cr-field{margin:4px 0 6px}
+.cr-field[data-cr-notes="0"] .qc-tools{flex-direction:row;align-items:center}
