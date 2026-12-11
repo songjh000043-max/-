@@ -91,7 +91,8 @@
 - 새 폴더/새 덱 아이콘 = library-ui `folderPlus`/`deckPlus`(카드 겹침+플러스, 앞 카드 채움 --deck-plus-bg; 초록 버튼은 --lime).
 - 홈/폴더에 덱이 없으면 '없습니다' 문구 대신 `.empty-create` 타일(새 폴더/새 덱, data-action=empty-create — direct-create와 같은 처리, 테스트의 direct-create 로케이터와 겹치지 않게 이름 분리).
 - 다른 덱에서 가져오기 목록: 행 클릭=토글(전에는 단일 선택으로 초기화돼 버그), 이번 편집에서 이동 예정인 카드는 원래 덱 목록·개수에서 숨김(`movedHere`).
-- 홈 → 다른 화면 → 홈: route()가 같은 폴더면 스크롤 복원(homeScroll). 덱 편집 중 사이드바 이동 시 '저장' 후에도 원래 가려던 화면으로.
+- **로고·사이드바 '홈'은 항상 홈 루트 맨 위로**(2026-12-11 사용자, navigateMenu: folderId=null·homeScroll=null; 이미 루트면 맨 위로 스크롤; 설정→홈의 학습 재개·폴더 기억은 없앰 — 학습은 ▶ 학습으로 이어서). 폴더 안 도구 줄 '폴더 초기화'(reset-folder → app resetFolder: 확인창(덱 수·체크된 장수) → `M.resetFolder`(=`folderDecks`(하위 포함)마다 resetDeck) → 되돌리기 토스트; 공유 폴더도 내 기록만). 폴더 타일에 넣으면 이름이 잘려서 도구 줄에 둠. 학습 진행 칸 hover는 밝기만(전역 `button:not(:disabled):hover` 배경 --sub가 칸을 하얗게 만들어서 상태별 배경을 다시 지정).
+- 홈 → 다른 화면(덱 등, 메뉴 아님) → 홈: route()가 같은 폴더면 스크롤 복원(homeScroll). 덱 편집 중 사이드바 이동 시 '저장' 후에도 원래 가려던 화면으로.
 - 전역 버튼 hover: `:where()` 0 특이도로 밝기만(위치 이동 X — 테스트 클릭 불안정·덜컹거림). 테마 스위치·switch·grip·.choice 등은 제외(테마 스위치는 원래 모양 유지 요청). 스위치/세그먼트는 hover 링. 홈 격자/목록은 `.layout-switch` 슬라이딩 스위치 + FLIP 애니메이션(app animateLibraryLayout). 덱 제목/설명 인라인 수정은 **한 번 클릭**(main click 핸들러, 선택 모드·드래그·더블클릭 2번째는 무시)으로 요소 자체를 contenteditable(plaintext-only)로 — 위치·글꼴 그대로, 밑줄 없음(hover 틴트만), iOS는 index.html에서 maximum-scale=1로 입력 확대 방지.
 - 학습 화면 단축키는 포커스가 입력칸이면 무시됨 → 스위치(checkbox)는 예외로 두고 keydown 때 blur(studyKey). 새 입력 요소를 학습 화면에 넣으면 같은 점 확인.
 - `button:focus:not(:focus-visible){outline:none}` 전역 규칙 → 클릭된 버튼의 outline 표시는 사라짐. 선택 표시는 box-shadow로.
@@ -99,7 +100,7 @@
 - iOS Safari(하단 떠 있는 툴바): visualViewport 높이(--drawer-height)는 툴바를 뺀 값 → 서랍은 100lvh까지 늘리고 padding-bottom으로 내용만 올림. 대화상자 제목줄은 X를 absolute로 고정, 버튼이 안 들어가면 다음 줄로(≤480px면 2칸 grid), 제목·버튼은 word-break:keep-all.
 - 모바일 확인 하니스: /home/claude/tools/audit.shot.mjs (AW/AH 환경변수로 폭 지정, 결과 m390-*/m360-*).
 - 창 비율: 데스크톱 반 화면(851–1099px)·낮은 창(<580/<500px)도 확인 — `/home/claude/tools/half.shot.mjs`(AW/AH, 결과 h{W}x{H}-*). `.active-study`는 모든 폭에서 flex column(grid면 고정 높이에서 행이 고르게 늘어나 카드가 찌그러짐). 목록형 덱 행은 `.deckgrid.library-list` container query(≤1000px면 2열: 제목+진행 | 버튼). 폰(≤850) 목록형은 날씬하게: [⋮⋮ 제목·개수·아이콘 32px] / [진행 바 ─ ▶학습·오답(30px, 장수 숨김)] — 설명은 1줄, 목록에 설명 있는 덱이 하나라도 있으면 모든 행에 1줄 자리(행 높이 균일), 없으면 자리 없음(행 ~80px). 높이 <500이면 dock sticky.
-- **상단 도구 바 고정** `.sticky-tools`(2026-12-11 사용자 '스크롤해도 위에'): 홈/폴더 정렬·보기·선택 바+선택 바, 검색 필터, 즐겨찾기 학습 바, 휴지통 선택 바, 임시 저장 선택 바, PDF 검토(머리줄+선택 줄), 카드 직접 작성 머리줄(인라인 제외), 일괄 채점 결과 머리줄, (옛)덱 관리. top=--header-h+--stick-off, app `bindStickyTools`가 같은 부모 안 여러 개면 아래로 쌓고 붙으면 `.stuck`(그림자·밑줄). ::before로 좌우 10px 배경. 덱 편집은 별도(workshop-head/unified-tools). 학습 화면 머리줄은 제외(모바일 공간).
+- **상단 도구 바 고정** `.sticky-tools`(2026-12-11 사용자 '스크롤해도 위에'): 홈/폴더 정렬·보기·선택 바+선택 바, 검색 필터, 즐겨찾기 학습 바, 휴지통 선택 바, 임시 저장 선택 바, PDF 검토(머리줄+선택 줄), 카드 직접 작성 머리줄(인라인 제외), 일괄 채점 결과 머리줄, (옛)덱 관리. padding-top 8px/margin-top -8px(아래쪽 음수 마진은 다음 타일 윗부분을 가렸음), top=--header-h+--stick-off, app `bindStickyTools`가 같은 부모 안 여러 개면 아래로 쌓고 붙으면 `.stuck`(그림자·밑줄). ::before로 좌우 10px 배경. 덱 편집은 별도(workshop-head/unified-tools). 학습 화면 머리줄은 제외(모바일 공간).
 - 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.
 - #frontEditor는 rich → 에디터로 만든 카드는 `frontHtml`이 있음(서식 없으면 plain 취급하도록 처리).
 - 테스트에서 컴포저는 닫힘 애니메이션 중 → 400ms 대기 후 `#inlineComposer` 존재로 판단.

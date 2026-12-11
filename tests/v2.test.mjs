@@ -494,3 +494,12 @@ test('per-choice explanations (optionNotes): quick edit, validate, search, JSON 
  const {cardForAI}=await import('../public/v2/study.mjs').catch(()=>({}));if(cardForAI)assert.ok(cardForAI(s,noted).includes('→ C 설명'));
  const {materialize}=await import('../public/v2/editor.mjs').catch(()=>({}));if(materialize){const c=await materialize(s,{...structuredClone(noted),cardId:'m',deckId:d.id,correctNumbers:'2'});assert.deepEqual(c.optionNotes,['왜 A는 아님','','C 설명'])}
 });
+
+test('resetFolder clears ratings/events/sessions of every deck in the folder subtree only',()=>{
+ const s=M.empty();const f=M.createFolder?M.createFolder(s,'F'):null;if(!f)return;const sub=M.createFolder(s,'S',f.id);
+ const a=M.createDeck(s,'A',f.id),b=M.createDeck(s,'B',sub.id),c=M.createDeck(s,'C');
+ for(const [id,d] of [['ca',a],['cb',b],['cc',c]]){s.cards.push({id,deckId:d.id,type:'basic',front:'q',back:'a',frontMedia:[],backMedia:[]});s.ratings[id]='known';s.events.push({id,rating:'known',time:1})}
+ s.settings.sessions={[a.id]:{ids:['ca'],i:0},[c.id]:{ids:['cc'],i:0}};
+ const back=M.resetFolder(s,f.id);assert.deepEqual(Object.keys(back.ratings).sort(),['ca','cb']);assert.deepEqual(s.ratings,{cc:'known'});assert.deepEqual(s.events.map(e=>e.id),['cc']);assert.deepEqual(Object.keys(s.settings.sessions),[c.id]);
+ assert.equal(s.cards.length,3);
+});

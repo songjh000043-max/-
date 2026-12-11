@@ -459,13 +459,12 @@ test('theme switch has centered icons and equal thumb insets in light and dark a
  }
 });
 
-test('settings temporarily pauses study and home resumes the exact question and answer',async({page})=>{
+test('홈 from study/settings goes straight home; ▶ 학습 resumes the exact question',async({page})=>{
  await open(page);await make(page,'deck','Pause for settings');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Pick two');await page.locator('#choices').fill('A\nB\nC');await page.locator('#correctChoice').fill('1, 2');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
  const choice=page.locator('[data-action="study-choice"][data-index="0"]');await choice.click();await expect(choice).toHaveAttribute('aria-pressed','true');await expect(page.locator('.answer')).toHaveCount(0);
- await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.prompt')).toHaveText('Pick two');await expect(choice).toHaveAttribute('aria-pressed','true');await expect(page.locator('.answer')).toHaveCount(0);
+ await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.home-heading h1')).toHaveText('홈');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Pick two');await expect(page.locator('.answer')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.study-feedback')).toContainText('정답입니다');
- await navTo(page,'settings');await page.locator('#brand').click();await expect(page.locator('.study-feedback')).toContainText('정답입니다');await expect(page.locator('.study-heading')).toContainText('1 / 1');
- await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.home-heading h1')).toHaveText('홈');await expect(page.locator('.home-stats')).toContainText('총 학습률 100%');await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.home-heading h1')).toHaveText('홈');
+ await page.locator('#brand').click();await expect(page.locator('.home-heading h1')).toHaveText('홈');await expect(page.locator('.home-stats')).toContainText('총 학습률 100%');await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.home-heading h1')).toHaveText('홈');
 });
 
 test('card edit shortcut is grouped, rebindable and opens quick edit without changing the card',async({page})=>{
@@ -577,12 +576,14 @@ test('study controls change both global advance actions and resume position appe
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-pref="autoCorrectQuiz"]')).toBeChecked();await expect(page.locator('[data-pref="autoCorrectCard"]')).toHaveCount(0);await expect(page.getByText('일반 카드 암기 완료 시 자동 이동')).toHaveCount(0);
 });
 
-test('home remembers nested folder after visiting other menus and parent button follows the breadcrumb',async({page})=>{
+test('홈 menu and logo go straight to the top of home (out of folders); parent button follows the breadcrumb',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await open(page);await expect(page.locator('.folder-back')).toHaveCount(0);
  await make(page,'folder','Parent');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toHaveText('홈으로');await make(page,'folder','Child');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toHaveText('Parent 폴더로');
- await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');
- await navTo(page,'favorites');await expect(page.locator('#main h1')).toHaveText('즐겨찾기');await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');
- await page.setViewportSize({width:390,height:844});await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');await expect(page.locator('.folder-back')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈');
+ const into=async()=>{await page.locator('.foldertile .folder-open').filter({hasText:'Parent'}).click();await page.locator('.foldertile .folder-open').filter({hasText:'Child'}).click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child')};
+ await into();await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');await into();await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈'); // 홈 while already on home (inside a folder) also goes to the top
+ await into();await navTo(page,'favorites');await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');
+ await page.setViewportSize({width:390,height:844});await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈');await into();await expect(page.locator('.folder-back')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await page.locator('.folder-back').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent');await expect(page.locator('.folder-back')).toHaveText('홈으로');await page.locator('.folder-back').click();await expect(page.locator('.heading-path')).toHaveText('홈');await expect(page.locator('.folder-back')).toHaveCount(0);
 });
 
@@ -932,4 +933,12 @@ test('per-choice explanations: imported from JSON, shown under each choice once 
  await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(page.locator('.choice[data-index="0"] .choice-note')).toHaveText('A is wrong because');await expect(page.locator('.question .answer')).toContainText('overall');
  await page.locator('[data-action="study-edit"]').click();await page.locator('.quick-onote').nth(1).fill('B is right');await page.locator('#modalOK').click();
  await expect(page.locator('.choice[data-index="1"] .choice-note')).toHaveText('B is right');
+});
+test('folder reset clears the study records of every deck inside it (sub-folders too), with undo',async({page})=>{
+ await open(page);await make(page,'folder','Block');await page.locator('.foldertile .folder-open').click();await make(page,'folder','Sub');await page.locator('.foldertile .folder-open').click();
+ await make(page,'deck','Inner');await startEditor(page);await page.locator('#frontEditor').fill('Q');await page.locator('#backEditor').fill('A');await save(page);await finishDeck(page);
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-submit"]').click();await page.locator('[data-rating="known"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await page.locator('[data-action="study-exit"]').click();
+ await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 1');await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');
+ await page.locator('.foldertile .folder-open').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Block');await page.locator('[data-action="reset-folder"]').click();await expect(page.locator('#modalBody')).toContainText('덱 1개');await page.locator('#modalOK').click();await expect(page.locator('#toast')).toContainText('초기화');
+ await page.locator('.foldertile .folder-open').click();await expect(page.locator('.decktile .deck-total')).toHaveText('0 / 1');
 });

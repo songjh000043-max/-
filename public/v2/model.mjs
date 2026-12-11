@@ -139,6 +139,9 @@ export function duplicate(s,kind,itemId){
  const copyFolder=(f,parentId,root)=>{let n={...clone(f),id:id(),parentId,name:uniqueName(s,'folder',f.name+(root?' - 사본':''),parentId),createdAt:Date.now(),star:false};s.folders.push(n);for(const d of s.decks.filter(x=>x.folderId===f.id))copyDeck(d,n.id,false);for(const child of s.folders.filter(x=>x.parentId===f.id&&x.id!==n.id))copyFolder(child,n.id,false);return n};
  return kind==='folder'?copyFolder(item,item.parentId,true):kind==='deck'?copyDeck(item,item.folderId,true):copyCard(item,item.deckId)
 }
+// Every deck inside a folder (sub-folders too): study records cleared, cards kept. Returns the backup for undo.
+export function folderDecks(s,folderId){const ids=descendants(s,folderId);return s.decks.filter(d=>ids.has(d.folderId))}
+export function resetFolder(s,folderId){const out={ratings:{},events:[]};for(const d of folderDecks(s,folderId)){const b=resetDeck(s,d.id);Object.assign(out.ratings,b.ratings);out.events.push(...b.events)}return out}
 export function resetDeck(s,deckId){if(s.settings.sessions)delete s.settings.sessions[deckId];const ids=new Set(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id)),backup={ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>ids.has(k))),events:s.events.filter(e=>ids.has(e.id))};for(const k of ids)delete s.ratings[k];s.events=s.events.filter(e=>!ids.has(e.id));return backup}
 // Stored indices are zero-based; old cards still carry a single correctIndex.
 export function answerIndices(c){
