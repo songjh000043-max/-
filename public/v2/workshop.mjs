@@ -10,16 +10,15 @@ export const PREFS=[
  ['shuffleChoices','객관식 선지 섞기','선지의 표시 순서를 무작위로 배치합니다.',true]
 ];
 const AUTO_MOVE=[
- ['autoCorrectQuiz','객관식/주관식 정답 시 자동 이동','정답을 맞히면 다음 문제로 이동합니다.',true],
- ['autoCorrectCard','암기 완료 시 자동 이동','암기 완료를 누르면 모든 카드 유형에서 다음 문제로 이동합니다.',true]
-];
+ ['autoCorrectQuiz','객관식/주관식 정답 시 자동 이동','정답을 맞히면 다음 문제로 이동합니다.',true]
+]; // '암기 완료 시 자동 이동' is no longer a setting: pressing 암기 완료 always moves on (user 2026-12-11)
 const validMode=v=>v==='individual'||v==='batch';
 export function deckPrefs(s,deck){const local=deck?.studySettings||{},global=s.settings||{};return {random:typeof local.random==='boolean'?local.random:typeof global.random==='boolean'?global.random:false,gradingMode:validMode(local.gradingMode)?local.gradingMode:validMode(global.gradingMode)?global.gradingMode:'individual',shuffleChoices:typeof local.shuffleChoices==='boolean'?local.shuffleChoices:typeof global.shuffleChoices==='boolean'?global.shuffleChoices:true}}
 export function prefs(s,deck){
  const settings=s.settings||{},legacy=typeof settings.autoCorrect==='boolean'?settings.autoCorrect:true;
  return {...deckPrefs(s,deck),autoGrade:true,autoCorrect:legacy,autoCorrectQuiz:typeof settings.autoCorrectQuiz==='boolean'?settings.autoCorrectQuiz:legacy,autoCorrectCard:typeof settings.autoCorrectCard==='boolean'?settings.autoCorrectCard:legacy}
 }
-export function autoAdvanceFor(s,trigger){const p=prefs(s,null);return trigger==='correct'?p.autoCorrectQuiz:trigger==='memorized'?p.autoCorrectCard:false}
+export function autoAdvanceFor(s,trigger){const p=prefs(s,null);return trigger==='correct'?p.autoCorrectQuiz:trigger==='memorized'?true:false}
 const switchUI=(attrs,on)=>'<span class="switch-ui"><input type="checkbox" role="switch" '+attrs+' '+(on?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span>';
 // multi: {on} adds the per-deck switch for instant grading of multi-answer questions.
 export function inlineAutoSwitches(s,{multi=null}={}){const p=prefs(s,null);return '<div class="study-options'+(multi?' has-multi':'')+'" role="group" aria-label="학습 설정">'+(multi?'<label class="inline-switch" title="객관식 즉시 채점 — 끄면 일괄 채점: 끝까지 푼 뒤 한꺼번에 채점"><span><span class="lbl-long">객관식 즉시 채점</span><span class="lbl-short">즉시 채점</span></span>'+switchUI('aria-label="객관식 즉시 채점" data-pref="gradingMode" data-pref-scope="study-deck"',multi.on)+'</label>':'')+AUTO_MOVE.map(([key,title])=>'<label class="inline-switch" title="'+title+'"><span><span class="lbl-long">'+title+'</span><span class="lbl-short">'+(key==='autoCorrectQuiz'?'정답 시 이동':'암기 시 이동')+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" aria-label="'+title+'" data-pref="'+key+'" data-pref-scope="study" '+(p[key]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>').join('')+'</div>'}

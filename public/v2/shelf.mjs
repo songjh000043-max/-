@@ -6,10 +6,11 @@ export function transferDuplicates(work,source,ids){
  const wanted=new Set(ids),keys=new Set(work.cards.map(M.signature)),fronts=new Set(work.cards.map(c=>M.normalizeText(c.front)).filter(Boolean));
  return source.cards.filter(c=>wanted.has(c.id)).map(c=>{const key=M.signature(c),front=M.normalizeText(c.front),kind=keys.has(key)?'exact':front&&fronts.has(front)?'similar':'';keys.add(key);if(front)fronts.add(front);return {id:c.id,kind}});
 }
-export function stageTransfer(work,source,ids,mode='copy',index=work.cards.length){
+export function stageTransfer(work,source,ids,mode0='copy',index=work.cards.length){
  const wanted=new Set(ids),target=work.decks[0].id,existing=new Set(work.cards.map(c=>c.id)),insert=[];
  work.settings.pendingMoves??={};
  for(const c of source.cards.filter(c=>wanted.has(c.id)&&c.deckId!==target)){
+  const mode=mode0==='move'&&!source.decks.find(d=>d.id===c.deckId)?.shared?'move':'copy'; // shared-drive cards are read-only: '이동' copies them
   if(mode==='move'&&existing.has(c.id))continue;
   const n=structuredClone(c);n.deckId=target;n.origin={deckId:c.deckId,path:pathName(source,c.deckId),cardId:c.id};
   if(mode==='move'){work.settings.pendingMoves[c.id]=JSON.stringify(c);if(source.ratings[c.id])work.ratings[c.id]=source.ratings[c.id]}
@@ -60,8 +61,12 @@ function sourceRows(w){
  const numberOf=new Map(),perDeck=new Map();for(const c of s.cards){const n=(perDeck.get(c.deckId)||0)+1;perDeck.set(c.deckId,n);numberOf.set(c.id,n)}
  const row=c=>'<div class="shelf-card '+(selected.has(c.id)?'picked ':'')+(pending.has(c.id)?'pending':'')+'" data-source-row="'+esc(c.id)+'" tabindex="0"><input type="checkbox" data-copy-id="'+esc(c.id)+'" aria-label="카드 선택" '+(selected.has(c.id)?'checked':'')+'>'+handle('source',c.id)+(c.frontMedia?.[0]?mediaImg(s,c.frontMedia[0],'shelf-thumb'):'')+'<div class="grow"><strong>'+esc(c.front||'사진 카드')+'</strong><small><span class="card-no">#'+numberOf.get(c.id)+'</span> '+esc(typeNames[c.type])+(pending.has(c.id)?' · 이동 예정':'')+'</small></div><span class="rating-dot progress-'+M.ratingStatus(s.ratings[c.id])+'"></span>'+button('shelf-preview','보기','data-id="'+esc(c.id)+'" class="shelf-preview"')+'</div>';
  const moved=movedHere(w),deck=d=>{const cards=byDeck.get(d.id)||[],count=s.cards.filter(c=>c.deckId===d.id&&!moved.has(c.id)).length,opened=active||f.decks.includes(d.id);if(d.id===w.deckId||active&&!cards.length)return '';return '<div class="shelf-deck"><div class="shelf-branch">'+button('shelf-deck',(opened?'▾':'▸')+' '+icon('deck')+'<span class="grow">'+esc(d.name)+'</span><small>'+count+'장</small>','data-id="'+esc(d.id)+'" class="branch-toggle"')+button('shelf-select-deck','선택','data-id="'+esc(d.id)+'" title="덱 전체 선택"')+handle('deck',d.id)+'</div>'+(opened?'<div class="shelf-children">'+(cards.map(row).join('')||'<small class="muted">카드 없음</small>')+'</div>':'')+'</div>'};
- const folders=(parent,seen=new Set())=>s.folders.filter(x=>x.parentId===parent&&!seen.has(x.id)).map(x=>{const open=active||f.folders.includes(x.id),next=new Set([...seen,x.id]);return '<div class="shelf-folder">'+button('shelf-folder',(open?'▾':'▸')+' '+icon('folder')+'<span>'+esc(x.name)+'</span>','data-id="'+esc(x.id)+'" class="branch-toggle"')+(open?'<div class="shelf-children">'+folders(x.id,next)+s.decks.filter(d=>d.folderId===x.id).map(deck).join('')+'</div>':'')+'</div>'}).join('');
- return folders(null)+s.decks.filter(d=>d.folderId===null).map(deck).join('')||'<div class="empty">가져올 카드가 없습니다.</div>'
+ const folders=(parent,seen=new Set(),shared=null)=>s.folders.filter(x=>x.parentId===parent&&!seen.has(x.id)&&(shared===null||!!x.shared===shared)).map(x=>{const open=active||f.folders.includes(x.id),next=new Set([...seen,x.id]);return '<div class="shelf-folder">'+button('shelf-folder',(open?'▾':'▸')+' '+icon('folder')+'<span>'+esc(x.name)+'</span>','data-id="'+esc(x.id)+'" class="branch-toggle"')+(open?'<div class="shelf-children">'+folders(x.id,next)+s.decks.filter(d=>d.folderId===x.id).map(deck).join('')+'</div>':'')+'</div>'}).join('');
+ // 내 드라이브 and 공유 드라이브 are separate boxes, so it is always clear where a card comes from (user 2026-12-11)
+ const zone=shared=>folders(null,new Set(),shared)+s.decks.filter(d=>d.folderId===null&&!!d.shared===shared).map(deck).join('');
+ const mine=zone(false),common=zone(true);
+ if(!common)return mine||'<div class="empty">가져올 카드가 없습니다.</div>';
+ return '<div class="shelf-zone shelf-zone-mine"><div class="shelf-zone-title">'+icon('folder')+'내 드라이브</div>'+(mine||'<small class="muted shelf-zone-empty">가져올 카드가 없습니다.</small>')+'</div><div class="shelf-zone shelf-zone-shared"><div class="shelf-zone-title">'+icon('share')+'공유 드라이브 <small>읽기 전용 · 가져오면 내 덱에 복사돼요</small></div>'+common+'</div>'
 }
 export function shelfView(w){
  const f=initShelf(w),ratio=Math.max(25,Math.min(65,settingsRead('dc2-shelf-ratio',40))),height=Math.max(30,Math.min(75,settingsRead('dc2-shelf-height',52)));

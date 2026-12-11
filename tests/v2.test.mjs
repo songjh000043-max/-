@@ -236,11 +236,11 @@ test('new edit shortcut preserves existing bindings including a previously used 
 });
 
 import {autoAdvanceFor} from '../public/v2/workshop.mjs';
-test('independent automatic advance by action retains legacy setting until explicitly changed',()=>{
+test('automatic advance: quizzes follow the setting (legacy autoCorrect too); 암기 완료 always moves on',()=>{
  const s=M.empty();for(const trigger of ['correct','memorized'])assert.equal(autoAdvanceFor(s,trigger),true);
- s.settings.autoCorrect=false;for(const trigger of ['correct','memorized'])assert.equal(autoAdvanceFor(s,trigger),false);
- s.settings.autoCorrectQuiz=true;assert.equal(autoAdvanceFor(s,'correct'),true);assert.equal(autoAdvanceFor(s,'memorized'),false);
- s.settings.autoCorrectQuiz=false;s.settings.autoCorrectCard=true;assert.equal(autoAdvanceFor(s,'correct'),false);assert.equal(autoAdvanceFor(s,'memorized'),true);assert.equal(autoAdvanceFor(s,''),false);
+ s.settings.autoCorrect=false;assert.equal(autoAdvanceFor(s,'correct'),false);assert.equal(autoAdvanceFor(s,'memorized'),true);
+ s.settings.autoCorrectQuiz=true;assert.equal(autoAdvanceFor(s,'correct'),true);
+ s.settings.autoCorrectQuiz=false;s.settings.autoCorrectCard=false;assert.equal(autoAdvanceFor(s,'correct'),false);assert.equal(autoAdvanceFor(s,'memorized'),true);assert.equal(autoAdvanceFor(s,''),false);
 });
 
 test('choice shuffle is controlled exclusively by the deck',()=>{

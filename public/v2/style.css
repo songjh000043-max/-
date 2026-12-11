@@ -1293,9 +1293,10 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .reveal-ghost img{max-width:100%;max-height:100%;object-fit:contain}
 .flash-ghost{color:var(--ink);font-weight:600;line-height:1.48;white-space:pre-wrap;overflow-wrap:anywhere;background:none!important}
 body[data-route=study] main{overflow-x:clip}
-/* flashcard / cloze text: no justify (uneven word gaps). The text block is centred as a whole; its lines are left-aligned, so one line reads centred and paragraphs read cleanly. */
-.active-study :is(.study-type-basic,.study-type-cloze) .prompt,.active-study .flash-q,.active-study .flash-answer .prompt{text-align:start!important;text-align-last:auto!important;text-justify:none;width:fit-content;max-width:100%;margin-inline:auto;text-wrap:pretty}
-.active-study .flash-answer{width:fit-content;max-width:100%;min-width:min(220px,100%);margin-inline:auto;text-align:start!important}
+/* flashcard / cloze text: no justify (uneven word gaps). Every line is centred — one line or several, before or after the answer/blanks open —
+   so text never looks pushed to the left once it wraps (left-aligned lines in a centred block read left-aligned as soon as they wrap; user 2026-12-11). */
+.active-study :is(.study-type-basic,.study-type-cloze) .prompt,.active-study .flash-q,.active-study .flash-answer .prompt{text-align:center!important;text-align-last:center!important;text-justify:none;width:fit-content;max-width:100%;margin-inline:auto;text-wrap:balance}
+.active-study .flash-answer{width:fit-content;max-width:100%;min-width:min(220px,100%);margin-inline:auto;text-align:center!important}
 .active-study .flash-answer-label,.active-study .study-short .flash-answer-label{justify-self:start}
 .blank-dots{min-width:0;letter-spacing:0}
 /* viewer: plain arrow cursor (no magnifier); click zoom glides */
@@ -1442,3 +1443,11 @@ body[data-route=study] main{overflow-x:clip}
 .deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:32px;height:32px;min-height:32px;padding:6px;margin-top:2px}
 .deckgrid:not(.library-list) .decktile .tilehead>.icon[data-action="star"]{margin-left:auto}
 .deckgrid:not(.library-list) .decktile .tilehead>.grip{align-self:flex-start;margin-top:1px}
+/* 다른 덱에서 가져오기: 내 드라이브 / 공유 드라이브를 별도 칸으로 */
+.shelf-zone{border-radius:14px;padding:6px 6px 8px;margin:0 0 10px;border:1.5px solid var(--line)}
+.shelf-zone-shared{background:color-mix(in srgb,var(--sky) 9%,var(--surface));border-color:color-mix(in srgb,var(--sky) 38%,var(--line))}
+.shelf-zone-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:800;color:var(--muted);padding:2px 6px 6px;letter-spacing:.01em}
+.shelf-zone-title .icon,.shelf-zone-title svg{width:15px;height:15px}
+.shelf-zone-shared .shelf-zone-title{color:var(--sky-ink,var(--ink))}
+.shelf-zone-title small{font-weight:600;font-size:11px;opacity:.8}
+.shelf-zone-empty{display:block;padding:4px 8px}
