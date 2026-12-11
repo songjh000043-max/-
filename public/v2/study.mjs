@@ -40,7 +40,9 @@ export async function startDeckStudy(ctx,deckId,mode){
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
   cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(!s.mode)s.mode='continue';s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
   // The deck's 랜덤 setting changed since this session began: re-order the cards not studied yet (those already seen keep their places).
-  {const want=!!prefs(ctx.state,deck).random;if(!!s.random!==want){const head=s.ids.slice(0,s.i),rest=s.ids.slice(s.i);if(want){for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...head,...rest];s.random=want}}s.visited=new Set(s.visited||[]);s.attempts??={};learnedFirst(ctx,s,cards);s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await persist(ctx,{draw:false});ctx.go('study');return
+  {const want=!!prefs(ctx.state,deck).random;if(!!s.random!==want){const head=s.ids.slice(0,s.i),rest=s.ids.slice(s.i);if(want){for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...head,...rest];s.random=want}}s.visited=new Set(s.visited||[]);s.attempts??={};learnedFirst(ctx,s,cards);
+  // 랜덤 was switched while this card was on screen and it was never answered: it doesn't get to stay first — reorder from here
+  if(s.randomToggleCard){const tid=s.randomToggleCard;delete s.randomToggleCard;if(s.ids[s.i]===tid&&!['known','missed'].includes(ctx.state.ratings[tid])&&!s.results?.[tid]){const rest=s.ids.slice(s.i);if(s.random){for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}if(rest.length>1&&rest[0]===tid){const j=1+Math.floor(Math.random()*(rest.length-1));[rest[0],rest[j]]=[rest[j],rest[0]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...s.ids.slice(0,s.i),...rest];delete s.attempts[tid]}}s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await persist(ctx,{draw:false});ctx.go('study');return
  }
  // '학습' resumes an unfinished session. With none, every card — those already checked (다시 보기/암기 완료) pulled to the front
  // in deck order, the rest after them (shuffled if 랜덤) — starting at the first unchecked card. Card order in the deck is untouched.
@@ -154,7 +156,7 @@ function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<di
  const button=(action,label,shortcut,cls='',extra='')=>'<div class="study-control"><button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'><span class="study-button-label">'+label+'</span></button>'+key(shortcut)+'</div>';
  const middle=complete?button('study-rate','× 다시 보기','missed',(s.rating==='missed'&&s.ratingTrigger==='memorized'?'primary ':'')+'danger','data-rating="missed"')+button('study-rate','✓ 암기 완료','known',s.rating==='known'&&s.ratingTrigger==='memorized'?'primary':'','data-rating="known"') /* a quiz's own grading doesn't pre-select either button — only what the user pressed shows as chosen (user 2026-12-11) */:t==='mcq'&&batchOf(ctx.state,c)?button('study-skip',selection(s).length?'다음 문제 →':'건너뛰기 →','reveal','study-reveal study-batch-next'+(selection(s).length===answerIndices(c).length?' primary':'')):button(t==='mcq'?'study-reveal':t==='cloze'?'cloze-all':'study-submit',t==='text'||t==='image'?'정답 제출':t==='cloze'?'전체 정답 보기':'정답 보기','reveal','study-reveal');
  const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'',retry=complete&&['mcq','basic','text','image'].includes(t)?'<button type="button" class="study-retry-card" data-action="study-retry-card" title="'+(t==='basic'?'정답을 다시 가리고 문제부터 다시 보기':'선택과 채점을 지우고 이 문제를 처음부터 다시 풀기')+' · 단축키 '+esc(keyLabel(k.reveal))+'">↺ 다시 풀기</button>':'';
- return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+'<button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록에서 바로 이동">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button></div>'+progress+inlineAutoSwitches(ctx.state)+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+(retry?'<div class="study-feedback-row">'+feedback+retry+'</div>':feedback)+'<div class="study-nav">'+button('study-prev','← 이전 문제','previous','',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+button(s.rating?'study-next':'study-skip',s.rating?'다음 문제 →':'건너뛰기 →','next',s.rating?'primary':'')+'</div></div></div>'
+ return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+'<button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록에서 바로 이동">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button></div>'+progress+inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:null})+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+(retry?'<div class="study-feedback-row">'+feedback+retry+'</div>':feedback)+'<div class="study-nav">'+button('study-prev','← 이전 문제','previous','',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+button(s.rating?'study-next':'study-skip',s.rating?'다음 문제 →':'건너뛰기 →','next',s.rating?'primary':'')+'</div></div></div>'
 }
 
 export function quickCardUpdate(card,values){
@@ -459,6 +461,31 @@ export async function studyAction(ctx,d,b,e){
 
 export async function studyChange(ctx,x){
  const s=ctx.session;if(s&&x.id==='studyAnswer'){s.answer=x.value;return true}
+ // 랜덤 순서 mid-study: the card on screen stays; only the cards after it are shuffled (or put back in deck order).
+ // If this card is left unanswered and study is resumed later, it is shuffled in too (s.randomToggleCard, used by startDeckStudy).
+ if(x.dataset.prefScope==='study-deck'&&x.dataset.pref==='random'){
+  const deck=deckFor(ctx),value=x.checked;if(ctx.locked||!s||s.busy||!deck){x.checked=!value;return true}
+  cancelAuto();capture(s);const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);
+  if(value)for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+  else{const pos=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}
+  s.ids=[...head,...rest];s.random=value;const c=current(ctx),answered=!!(s.submitted||s.rating||c?.type==='cloze'&&s.opened.length||s.results[c?.id]);
+  if(c&&!answered)s.randomToggleCard=c.id;else delete s.randomToggleCard;
+  try{await ctx.mutate(state=>{const d=state.decks.find(v=>v.id===deck.id);if(d)d.studySettings={...prefsOfDeck(state,d),random:value}},{render:false})}catch(err){x.checked=!value;throw err}
+  await persist(ctx,{draw:false});if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(value?'다음 카드부터 랜덤으로 나와요.':'다음 카드부터 덱 순서로 나와요.');return true
+ }
+ // 선지 섞기 mid-study: the question on screen re-orders its choices right away (and every question already seen in this session).
+ if(x.dataset.prefScope==='study-deck'&&x.dataset.pref==='shuffleChoices'){
+  const deck=deckFor(ctx),value=x.checked;if(ctx.locked||!s||s.busy||!deck){x.checked=!value;return true}
+  cancelAuto();
+  try{await ctx.mutate(state=>{const d=state.decks.find(v=>v.id===deck.id);if(d)d.studySettings={...prefsOfDeck(state,d),shuffleChoices:value}},{render:false})}catch(err){x.checked=!value;throw err}
+  const c=current(ctx),before=new Map([...document.querySelectorAll('.active-study .choice[data-index]')].map(el=>[el.dataset.index,el.getBoundingClientRect().top]));
+  for(const [cid,at] of Object.entries(s.attempts||{})){const card=ctx.state.cards.find(v=>v.id===cid);if(card?.type==='mcq'&&at)at.choices=choiceOrder(card,value)}
+  if(c?.type==='mcq'){s.choices=choiceOrder(c,value);capture(s)}
+  await persist(ctx,{draw:false});if(ctx.session!==s||ctx.route!=='study')return true;ctx.draw();
+  // each choice glides from where it was to its new place
+  if(motionOK())requestAnimationFrame(()=>{for(const el of document.querySelectorAll('.active-study .choice[data-index]')){const t=before.get(el.dataset.index);if(t==null||!el.animate)continue;const dy=t-el.getBoundingClientRect().top;if(Math.abs(dy)>1)el.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:380,easing:'cubic-bezier(.22,.75,.25,1)'})}});
+  ctx.toast(value?'선지를 섞었어요.':'선지를 원래 순서로 돌렸어요.');return true
+ }
  if(x.dataset.prefScope==='study-deck'&&x.dataset.pref==='gradingMode'){
   // Per deck, like the deck setting 일괄/개별: on = each choice is graded the moment it is picked.
   const c=current(ctx),deck=deckFor(ctx)||ctx.state.decks.find(d=>d.id===c?.deckId),mode=x.checked?'individual':'batch';

@@ -943,3 +943,19 @@ test('folder reset clears the study records of every deck inside it (sub-folders
  await page.locator('.foldertile .folder-open').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Block');await page.locator('[data-action="reset-folder"]').click();await expect(page.locator('#modalBody')).toContainText('덱 1개');await page.locator('#modalOK').click();await expect(page.locator('#toast')).toContainText('초기화');
  await page.locator('.foldertile .folder-open').click();await expect(page.locator('.decktile .deck-total')).toHaveText('0 / 1');
 });
+test('mid-study 랜덤 / 선지 섞기: choices re-order at once; random keeps this card, and an unanswered card is not shown first again on return',async({page})=>{
+ await page.addInitScript(()=>{let x=12345;Math.random=()=>{x=(x*1103515245+12345)%2147483648;return x/2147483648}});
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Mid switch');await page.locator('[data-action="attach-file"]').click();
+ const cards=[1,2,3,4,5].map(n=>({type:'mcq',front:'Q'+n,options:['A'+n,'B'+n,'C'+n,'D'+n,'E'+n,'F'+n],correctIndex:0}));
+ await page.locator('#workFile').setInputFiles({name:'m.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cards))});await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Q1');
+ const texts=()=>page.locator('.choice .choice-text').allTextContents();expect(await texts()).toEqual(['A1','B1','C1','D1','E1','F1']);
+ await page.locator('.study-options [data-pref="shuffleChoices"]').evaluate(e=>e.click());await expect.poll(async()=>(await texts()).join()).not.toBe('A1,B1,C1,D1,E1,F1');expect([...await texts()].sort()).toEqual(['A1','B1','C1','D1','E1','F1']);
+ await page.locator('.study-options [data-pref="shuffleChoices"]').evaluate(e=>e.click());await expect.poll(async()=>(await texts()).join()).toBe('A1,B1,C1,D1,E1,F1');
+ // 랜덤 on: Q1 stays on screen; leave without answering and come back: a different card comes first
+ await page.locator('.study-options [data-pref="random"]').evaluate(e=>e.click());await expect(page.locator('.prompt')).toHaveText('Q1');await expect(page.locator('.study-options [data-pref="random"]')).toBeChecked();
+ await page.locator('[data-action="study-exit"]').click();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).not.toHaveText('Q1');await expect(page.locator('.study-options [data-pref="random"]')).toBeChecked();
+ // answered before leaving: the next visit starts at the next unanswered card, and the answered one stays checked
+ const first=await page.locator('.prompt').textContent();await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');
+ await page.locator('[data-action="study-exit"]').click();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).not.toHaveText(first);await expect(page.locator('.card-strip .cs-known')).toHaveCount(1);
+});

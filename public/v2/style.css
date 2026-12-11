@@ -1524,3 +1524,5 @@ body[data-route=study] main{overflow-x:clip}
  .deckgrid:not(.library-list) .deck-description.is-clamped:hover+.deck-desc-pop{opacity:1;visibility:visible;transform:none;transition-delay:.12s,.12s,0s}
  .deckgrid .deck-description[contenteditable]+.deck-desc-pop{display:none}
 }
+/* study: deck switches 랜덤 / 선지 섞기 next to 정답 시 이동 */
+@media(max-width:850px){.active-study>.study-options.has-deck{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
