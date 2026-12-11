@@ -19,6 +19,8 @@ const batchOf=(st,c)=>c?.type==='mcq'&&prefs(st,st.decks.find(d=>d.id===c.deckId
 const effectivePrefs=ctx=>prefs(ctx.state,deckFor(ctx)||ctx.state.decks.find(d=>d.id===current(ctx)?.deckId));
 function prepare(ctx){const s=ctx.session,c=current(ctx),old=c&&s.attempts[c.id];Object.assign(s,old?structuredClone(old):{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:id(),choices:c?.type==='mcq'?choiceOrder(c,effectivePrefs(ctx).shuffleChoices):[]});s.ratingTrigger=old?.ratingTrigger||'';s.selectedIndices=old?(Array.isArray(old.selectedIndices)?[...old.selectedIndices]:Number.isInteger(old.selected)&&old.selected>=0?[old.selected]:[]):[];s.selected=s.selectedIndices[0]??-1;s.complete=s.i>=s.ids.length;if(!s.jumping)s.furthest=Math.max(Number.isInteger(s.furthest)?s.furthest:0,Math.min(s.i,s.ids.length-1))} // furthest = where studying had got to (jumps to look around don't move it)
 // Each card's colour in the study bar and strip: this session's result, otherwise what it was already checked as (any session — 오답 복습·처음부터 too; user 2026-12-11).
+// 다음/건너뛰기 in an in-order ▶ 학습 session: cards already checked (before or during it) are passed over.
+function nextIndex(ctx,s){let j=s.i+1;if(!s.random&&s.deckId&&(!s.mode||s.mode==='continue'))while(j<s.ids.length&&['known','missed'].includes(ctx.state.ratings[s.ids[j]]))j++;return j}
 function cardStatus(ctx,s,cid){const r=s.results[cid];if(r==='known'||r==='missed')return r;const old=ctx.state.ratings[cid];return old==='known'||old==='missed'?old:'fresh'}
 const STATUS_NAME={known:'암기 완료',missed:'다시 보기',fresh:'아직 안 함'};
 // A square per card under the progress bar (blue/red/grey, current one ringed); numbers drop out when squares get small (CSS container query).
@@ -49,12 +51,16 @@ export async function startDeckStudy(ctx,deckId,mode){
  const learned=c=>['known','missed'].includes(ctx.state.ratings[c.id]),fresh=cards.filter(c=>!learned(c));
  ctx.folderId=deck.folderId;
  if(mode==='continue'&&fresh.length&&fresh.length<cards.length){const want=!!prefs(ctx.state,deck).random,rest=[...fresh];if(want)for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+  if(!want){await startStudy(ctx,cards,mode,deckId,{preserveOrder:true,startAt:cards.findIndex(c=>!learned(c)),random:false});return} // card numbers stay the deck's (user 2026-12-11); 다음 skips cards already checked
   const done=cards.filter(learned);await startStudy(ctx,[...done,...rest],mode,deckId,{preserveOrder:true,startAt:done.length,random:want});return}
  await startStudy(ctx,mode==='missed'?cards.filter(c=>ctx.state.ratings[c.id]==='missed'):cards,mode,deckId)
 }
 // Resumed '학습': cards already checked move to the front (in the order they had), unchecked ones keep theirs after them;
 // cards added to the deck since then join the end. Study continues at the first unchecked card.
-function learnedFirst(ctx,s,cards){const has=new Set(s.ids),order=[...s.ids,...cards.filter(c=>!has.has(c.id)).map(c=>c.id)],isDone=x=>['known','missed'].includes(ctx.state.ratings[x]);
+function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(ctx.state.ratings[x]);
+ // in order: the deck's own order (numbers stay put), resume at the first card not yet checked
+ if(!s.random&&(!s.mode||s.mode==='continue')){const ids=cards.map(c=>c.id),first=ids.findIndex(x=>!isDone(x));if(first<0)return;s.ids=ids;s.i=first;s.furthest=first;return}
+ const has=new Set(s.ids),order=[...s.ids,...cards.filter(c=>!has.has(c.id)).map(c=>c.id)];
  const done=order.filter(isDone),rest=order.filter(x=>!isDone(x));if(!rest.length)return;s.ids=[...done,...rest];
  // always the first card not yet checked (user 2026-12-11), even if the last visit had jumped further ahead
  s.i=done.length;s.furthest=s.i}
@@ -134,7 +140,7 @@ function batchReviewView(ctx){const s=ctx.session,st=ctx.state,items=s.batchRevi
  return '<div class="study stack batch-review"><div class="row between batch-head sticky-tools"><div><h1>일괄 채점 결과</h1><p class="muted">'+esc(deckFor(ctx)?.name||'학습')+' · 객관식 '+items.length+'문제</p></div><div class="row batch-actions">'+(answered-ok?'<button class="with-icon" data-action="study-copy-missed" title="틀린 문제의 문제·정답·해설을 AI에 붙여넣기 좋은 글로 복사">'+icon('copy')+'오답 '+(answered-ok)+'개 AI용 복사</button>':'')+'<button class="primary" data-action="study-batch-done">결과 보기 →</button></div></div>'
   +'<div class="batch-score"><div><strong class="blue">'+ok+'</strong><span>정답</span></div><div><strong class="red">'+(answered-ok)+'</strong><span>오답</span></div><div><strong>'+(items.length-answered)+'</strong><span>미응답</span></div><div><strong>'+pct+'%</strong><span>정답률</span></div></div>'
   +'<div class="panel batch-table-wrap">'+table+'</div>'+items.map(item).join('')+'<div class="row batch-foot"><button class="primary" data-action="study-batch-done">결과 보기 →</button></div></div>'}
-function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<div class="empty">학습 세션이 없습니다.</div>';if(!c&&s.batchReview?.length&&!s.batchSeen)return batchReviewView(ctx);if(!c){const r=s.ids.map(id=>s.results[id]).filter(Boolean),m=r.filter(v=>v==='missed').length,k=r.length-m,skipped=s.ids.length-r.length,pct=r.length?Math.round(k/r.length*100):0,deck=deckFor(ctx),after=deck?counts(ctx.state,deck.id).pct:null;return '<div class="panel study summary-view stack"><div class="summary-title"><span class="summary-check">✓</span><h1>학습 완료!</h1><p class="muted">'+esc(deck?.name||'즐겨찾기 학습')+'</p></div><div class="summary-ring" style="--correct:'+pct+'%"><div><strong>'+pct+'%</strong><small>이번 학습 정답률</small></div></div><div class="summary-stats"><div><span>전체</span><strong>'+s.ids.length+'장</strong></div><div><span>암기 완료</span><strong class="blue">'+k+'장</strong></div><div><span>오답</span><strong class="red">'+m+'장</strong></div><div><span>미평가</span><strong>'+skipped+'장</strong></div></div><div class="row between"><span class="muted">이번 학습 시간</span><strong>'+timeLabel(s.elapsedMs)+'</strong></div>'+(deck?'<div class="row between"><span class="muted">전체 덱 암기율</span><strong>'+s.before+'% → '+after+'%</strong></div>':'')+(deck?(()=>{const dm=ctx.state.cards.filter(x=>x.deckId===deck.id&&ctx.state.ratings[x.id]==='missed').length;return '<button class="review-red" data-action="study-deck-missed" '+(!dm?'disabled':'')+' title="이 덱에서 다시 보기(오답)로 표시된 카드 전체">오답 복습'+(dm?' · '+dm+'장':'')+'</button>'})():'<button class="review-red" data-action="study-retry" '+(!m?'disabled':'')+'>이번 오답 다시 학습 · '+m+'장</button>')+(m?'<button class="with-icon summary-copy" data-action="study-copy-missed" title="틀린 카드의 문제·정답·해설을 AI에 붙여넣기 좋은 글로 복사">'+icon('copy')+'오답 '+m+'장 AI용 복사</button>':'')+(deck?'<button class="primary with-icon" data-action="study-reset-restart" title="이 덱의 학습 기록을 지우고 첫 카드부터 다시">'+icon('reset')+'초기화 후 재학습</button>':'<button class="primary" data-action="study-restart">처음부터 다시 보기</button>')+'<button data-action="study-exit">홈으로 돌아가기</button></div>'}
+function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<div class="empty">학습 세션이 없습니다.</div>';if(!c&&s.batchReview?.length&&!s.batchSeen)return batchReviewView(ctx);if(!c){const r=s.ids.map(id=>s.results[id]).filter(Boolean),m=r.filter(v=>v==='missed').length,k=r.length-m,skipped=s.ids.length-r.length,pct=r.length?Math.round(k/r.length*100):0,deck=deckFor(ctx),after=deck?counts(ctx.state,deck.id).pct:null;return '<div class="panel study summary-view stack"><div class="summary-title"><span class="summary-check">✓</span><h1>학습 완료!</h1><p class="muted">'+esc(deck?.name||'즐겨찾기 학습')+'</p></div><div class="summary-ring" style="--correct:'+pct+'%"><div><strong>'+pct+'%</strong><small>이번 학습 정답률</small></div></div><div class="summary-stats"><div><span>전체</span><strong>'+s.ids.length+'장</strong></div><div><span>암기 완료</span><strong class="blue">'+k+'장</strong></div><div><span>오답</span><strong class="red">'+m+'장</strong></div><div><span>미평가</span><strong>'+skipped+'장</strong></div></div><div class="row between"><span class="muted">이번 학습 시간</span><strong>'+timeLabel(s.elapsedMs)+'</strong></div>'+(deck?'<div class="row between"><span class="muted">전체 덱 암기율</span><strong>'+s.before+'% → '+after+'%</strong></div>':'')+(deck?(()=>{const left=ctx.state.cards.filter(x=>x.deckId===deck.id&&!['known','missed'].includes(ctx.state.ratings[x.id])).length;return left?'<button class="primary study-left" data-action="study-deck-continue" title="아직 학습하지 않은 카드 '+left+'장 — 첫 카드부터">▶ 학습하기 · '+left+'장</button>':''})():'')+(deck?(()=>{const dm=ctx.state.cards.filter(x=>x.deckId===deck.id&&ctx.state.ratings[x.id]==='missed').length;return '<button class="review-red" data-action="study-deck-missed" '+(!dm?'disabled':'')+' title="이 덱에서 다시 보기(오답)로 표시된 카드 전체">오답 복습'+(dm?' · '+dm+'장':'')+'</button>'})():'<button class="review-red" data-action="study-retry" '+(!m?'disabled':'')+'>이번 오답 다시 학습 · '+m+'장</button>')+(m?'<button class="with-icon summary-copy" data-action="study-copy-missed" title="틀린 카드의 문제·정답·해설을 AI에 붙여넣기 좋은 글로 복사">'+icon('copy')+'오답 '+m+'장 AI용 복사</button>':'')+(deck?'<button class="'+(ctx.state.cards.some(x=>x.deckId===deck.id&&!['known','missed'].includes(ctx.state.ratings[x.id]))?'':'primary ')+'with-icon" data-action="study-reset-restart" title="이 덱의 학습 기록을 지우고 첫 카드부터 다시">'+icon('reset')+'초기화 후 재학습</button>':'<button class="primary" data-action="study-restart">처음부터 다시 보기</button>')+'<button data-action="study-exit">홈으로 돌아가기</button></div>'}
  const k=bindings(ctx.state.settings),key=action=>'<button type="button" class="study-key key-bind" data-action="bind-shortcut" data-key-action="'+action+'" aria-label="단축키 변경: '+esc(({previous:'이전 문제',next:'다음 문제',reveal:'정답 보기',missed:'다시 보기',known:'암기 완료',star:'즐겨찾기',edit:'카드 수정',remove:'카드 삭제'})[action])+'" title="클릭하여 단축키 변경"><kbd>'+esc(keyLabel(k[action]))+'</kbd></button>';
  const t=c.type,individual=false, /* no per-pick grading: a multi-answer question is graded the moment enough choices are picked (user 2026-12-11) */cl=t==='cloze'?cloze(ctx,c):null,complete=t==='cloze'?cl.count>0&&s.opened.length===cl.count:s.submitted;
  const need=t==='mcq'?answerIndices(c).length:0,picked=t==='mcq'?selection(s).length:0,countPill=need>1&&!(t==='mcq'&&s.submitted)?'<p class="mcq-count'+(picked===need?' full':'')+'" aria-live="polite" aria-label="정답 '+need+'개 중 '+picked+'개 선택" title="선택한 개수 / 정답 개수"><small>선택</small>'+picked+'/'+need+'</p>':'',sharedCard=!!ctx.state.decks.find(d=>d.id===c.deckId)?.shared,photoChoices=t==='mcq'&&(c.options||[]).length>1&&(c.options||[]).every((_,i)=>(c.optionMedia?.[i]||[]).length), // every choice is a picture: show them as a grid
@@ -152,11 +158,12 @@ function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<di
  if(t==='basic'&&s.submitted&&c.explanation)question+='<div class="answer explanation-text">'+explanationHtml(c.explanation)+'</div>';
 
  question+='</div>'+sideAnswer+'</div>';
- const autoAdvance=autoAdvanceFor(ctx.state,s.ratingTrigger),stat=x=>cardStatus(ctx,s,x),known=s.ids.filter(x=>stat(x)==='known').length,missed=s.ids.filter(x=>stat(x)==='missed').length,progress=progressBar({total:s.ids.length,known,missed,fresh:s.ids.length-known-missed},{compact:true})+cardStrip(ctx,s);
+ const autoAdvance=autoAdvanceFor(ctx.state,s.ratingTrigger),stat=x=>cardStatus(ctx,s,x),known=s.ids.filter(x=>stat(x)==='known').length,missed=s.ids.filter(x=>stat(x)==='missed').length,posBtn='<button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록 펼치기">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button>',
+  progress=progressBar({total:s.ids.length,known,missed,fresh:s.ids.length-known-missed},{compact:true})+(s.random?'':'<div class="strip-row">'+cardStrip(ctx,s)+posBtn+'</div>'); // 랜덤: no strip (its order means nothing) — the position button stays up top
  const button=(action,label,shortcut,cls='',extra='')=>'<div class="study-control"><button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'><span class="study-button-label">'+label+'</span></button>'+key(shortcut)+'</div>';
  const middle=complete?button('study-rate','× 다시 보기','missed',(s.rating==='missed'&&s.ratingTrigger==='memorized'?'primary ':'')+'danger','data-rating="missed"')+button('study-rate','✓ 암기 완료','known',s.rating==='known'&&s.ratingTrigger==='memorized'?'primary':'','data-rating="known"') /* a quiz's own grading doesn't pre-select either button — only what the user pressed shows as chosen (user 2026-12-11) */:t==='mcq'&&batchOf(ctx.state,c)?button('study-skip',selection(s).length?'다음 문제 →':'건너뛰기 →','reveal','study-reveal study-batch-next'+(selection(s).length===answerIndices(c).length?' primary':'')):button(t==='mcq'?'study-reveal':t==='cloze'?'cloze-all':'study-submit',t==='text'||t==='image'?'정답 제출':t==='cloze'?'전체 정답 보기':'정답 보기','reveal','study-reveal');
  const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'',retry=complete&&['mcq','basic','text','image'].includes(t)?'<button type="button" class="study-retry-card" data-action="study-retry-card" title="'+(t==='basic'?'정답을 다시 가리고 문제부터 다시 보기':'선택과 채점을 지우고 이 문제를 처음부터 다시 풀기')+' · 단축키 '+esc(keyLabel(k.reveal))+'">↺ 다시 풀기</button>':'';
- return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+'<button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록에서 바로 이동">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button></div>'+progress+inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:null})+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+(retry?'<div class="study-feedback-row">'+feedback+retry+'</div>':feedback)+'<div class="study-nav">'+button('study-prev','← 이전 문제','previous','',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+button(s.rating?'study-next':'study-skip',s.rating?'다음 문제 →':'건너뛰기 →','next',s.rating?'primary':'')+'</div></div></div>'
+ return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+(s.random?posBtn:'')+'</div>'+progress+inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:null})+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+(retry?'<div class="study-feedback-row">'+feedback+retry+'</div>':feedback)+'<div class="study-nav">'+button('study-prev','← 이전 문제','previous','',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+button(s.rating?'study-next':'study-skip',s.rating?'다음 문제 →':'건너뛰기 →','next',s.rating?'primary':'')+'</div></div></div>'
 }
 
 export function quickCardUpdate(card,values){
@@ -389,12 +396,20 @@ export async function studyAction(ctx,d,b,e){
   if(opening){det.open=true;const h=body.scrollHeight;body.animate([{height:'0px',opacity:0,overflow:'hidden'},{height:h+'px',opacity:1,overflow:'hidden'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'})}
   else{const h=body.offsetHeight,an=body.animate([{height:h+'px',opacity:1,overflow:'hidden'},{height:'0px',opacity:0,overflow:'hidden'}],{duration:220,easing:'cubic-bezier(.4,0,.6,1)'});an.onfinish=()=>{det.open=false}}
   return true}
- if(a==='study-jump-open'||a==='study-jump-close'){cancelAuto();s.jumpOpen=a==='study-jump-open';s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';ctx.draw();s.jumpEnter=false;if(!s.jumpOpen)document.querySelector('.study-jump-open')?.focus({preventScroll:true});return true}
+ if(a==='study-jump-open'||a==='study-jump-close'){if(jumpMoving)return true;cancelAuto();const opening=a==='study-jump-open',cells=stripCells();
+  // the strip's squares unfold sideways into the card list (and fold back into the strip on closing)
+  if(cells.length&&motionOK()){jumpMoving=true;const done=()=>{jumpMoving=false};
+   // not awaited: the app ignores taps while an action is still running, and the list must be usable at once
+   if(opening){done();s.jumpOpen=true;s.jumpEnter=false;ctx.draw();unfoldStrip(cells).catch(()=>{})}
+   else foldStrip(cells).catch(()=>{}).finally(()=>{done();if(ctx.session===s&&s.jumpOpen){s.jumpOpen=false;s.jumpQuery='';ctx.draw();document.querySelector('.study-jump-open')?.focus({preventScroll:true})}});return true}
+  else{s.jumpOpen=opening;s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';ctx.draw();s.jumpEnter=false}
+  if(!s.jumpOpen)document.querySelector('.study-jump-open')?.focus({preventScroll:true});return true}
  cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true;
  try{
   if(a==='study-exit'){await persist(ctx,{draw:false});s.clock=0;ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
   if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,s.mode,s.deckId,{preserveOrder:true,restart:true});return true}
   // finished screen (deck): every card the deck has marked 다시 보기, and 'reset the deck's study record, then start over' (user 2026-12-11; replaces 처음부터 다시 보기)
+  if(a==='study-deck-continue'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'continue');return true}
   if(a==='study-deck-missed'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'missed');return true}
   if(a==='study-reset-restart'){const deckId=s.deckId;if(!deckId)return true;s.busy=false;if(!await ctx.confirm('초기화 후 재학습','이 덱의 학습 기록(암기 완료·다시 보기)을 지우고 첫 카드부터 다시 학습합니다. 카드와 순서는 그대로예요.','초기화 후 시작'))return true;
    const b=await ctx.mutate(st=>resetDeck(st,deckId),{render:false});await startDeckStudy(ctx,deckId,'continue');
@@ -440,8 +455,8 @@ export async function studyAction(ctx,d,b,e){
   case'cloze-one':{const i=Number(d.index);s.opened=s.opened.includes(i)?s.opened.filter(x=>x!==i):[...s.opened,i];break}
   case'cloze-all':{const n=cloze(ctx,c).count;s.opened=s.opened.length===n?[]:Array.from({length:n},(_,i)=>i);break}
   case'study-rate':if(!['known','missed'].includes(d.rating))return true;rated=d.rating;break;
-  case'study-next':if(!s.rating)return true;capture(s);s.i++;prepare(ctx);break;
-  case'study-skip':capture(s);s.i++;prepare(ctx);break;
+  case'study-next':if(!s.rating)return true;capture(s);s.i=nextIndex(ctx,s);prepare(ctx);break;
+  case'study-skip':capture(s);s.i=nextIndex(ctx,s);prepare(ctx);break;
   case'study-strip':
   case'study-jump':{const i=Number(d.index);s.jumpOpen=false;s.jumpQuery='';if(!Number.isInteger(i)||i<0||i>=s.ids.length||i===s.i)break;capture(s);s.i=i;s.jumping=!d.resume;prepare(ctx);delete s.jumping;break}
   case'study-prev':if(s.i){capture(s);s.i--;prepare(ctx)}break;
@@ -468,7 +483,10 @@ export async function studyChange(ctx,x){
   cancelAuto();capture(s);const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);
   if(value)for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
   else{const pos=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}
-  s.ids=[...head,...rest];s.random=value;const c=current(ctx),answered=!!(s.submitted||s.rating||c?.type==='cloze'&&s.opened.length||s.results[c?.id]);
+  s.ids=[...head,...rest];
+  // back to in-order: every card returns to its deck number, the one on screen stays on screen
+  if(!value&&(!s.mode||s.mode==='continue')){const cur=s.ids[s.i],ids=ctx.state.cards.filter(c=>c.deckId===deck.id).map(c=>c.id);if(ids.includes(cur)&&ids.length>=s.ids.length){s.ids=ids;s.i=ids.indexOf(cur);s.furthest=s.i}}
+  s.random=value;const c=current(ctx),answered=!!(s.submitted||s.rating||c?.type==='cloze'&&s.opened.length||s.results[c?.id]);
   if(c&&!answered)s.randomToggleCard=c.id;else delete s.randomToggleCard;
   try{await ctx.mutate(state=>{const d=state.decks.find(v=>v.id===deck.id);if(d)d.studySettings={...prefsOfDeck(state,d),random:value}},{render:false})}catch(err){x.checked=!value;throw err}
   await persist(ctx,{draw:false});if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(value?'다음 카드부터 랜덤으로 나와요.':'다음 카드부터 덱 순서로 나와요.');return true
@@ -528,6 +546,35 @@ export async function studyKey(ctx,e){
 
 // Card navigator: every card of the session with thumbnail and a short line, searchable, jump in one tap.
 const plainLine=v=>String(v||'').replace(/\s+/g,' ').trim();
+// ── strip ⇄ card list animation ── (jumpMoving: module-level, never saved with the session)
+let jumpMoving=false;
+function stripCells(){return [...document.querySelectorAll('.active-study .card-strip .cs-cell')].map(el=>{const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return{i:Number(el.dataset.index),r,bg:cs.backgroundColor,op:cs.opacity}})}
+// where each card's row sits in the list; rows scrolled out of view land on the list's top/bottom edge and fade there
+function listTargets(){const list=document.querySelector('.jump-list');if(!list)return null;const lr=list.getBoundingClientRect(),out=new Map();
+ for(const b of list.querySelectorAll('.jump-item')){if(b.parentElement.hidden)continue;const r=b.getBoundingClientRect(),inside=r.bottom>lr.top+4&&r.top<lr.bottom-4;out.set(Number(b.dataset.index),inside?{r,inside,el:b}:{r:{left:r.left,width:r.width,top:r.top<lr.top?lr.top:lr.bottom-10,height:10},inside:false,el:b})}return out}
+function stripGhost(c){const g=document.createElement('div');g.className='strip-ghost';g.setAttribute('aria-hidden','true');g.textContent=c.i+1;Object.assign(g.style,{left:c.r.left+'px',top:c.r.top+'px',width:c.r.width+'px',height:c.r.height+'px',background:c.bg});document.body.append(g);return g}
+const box=(r,extra={})=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',...extra});
+async function unfoldStrip(cells){
+ await new Promise(r=>requestAnimationFrame(r));const layer=document.querySelector('.jump-layer'),panel=layer?.querySelector('.jump-panel'),targets=listTargets();if(!panel||!targets)return;
+ const phone=innerWidth<=850,ease='cubic-bezier(.22,.8,.24,1)',from=phone?'translateY(48px)':'translateX(40px)';
+ {const bd=layer.querySelector('.jump-backdrop');if(bd)bd.animate([{opacity:0},{opacity:getComputedStyle(bd).opacity}],{duration:260,easing:'ease-out'})}
+ const pa=panel.animate([{transform:from,opacity:0},{transform:'none',opacity:1}],{duration:340,easing:ease});
+ let k=0;const jobs=[pa.finished.catch(()=>{})];
+ for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*9,220);
+  const an=g.animate([box(c.r,{borderRadius:'4px',opacity:Number(c.op)||1,color:'rgba(255,255,255,1)'}),box(t.r,{borderRadius:'14px',opacity:t.inside?.55:0,color:'rgba(255,255,255,0)',offset:.82}),box(t.r,{borderRadius:'14px',opacity:0,color:'rgba(255,255,255,0)'})],{duration:520,delay,easing:ease,fill:'both'});
+  an.onfinish=an.oncancel=()=>g.remove();jobs.push(an.finished.catch(()=>{}));
+  if(t.inside)t.el.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{duration:260,delay:delay+300,easing:ease,fill:'backwards'})}
+ await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,1000))])}
+async function foldStrip(cells){
+ const layer=document.querySelector('.jump-layer'),panel=layer?.querySelector('.jump-panel'),targets=listTargets();if(!panel||!targets)return;
+ const phone=innerWidth<=850,ease='cubic-bezier(.4,0,.2,1)',to=phone?'translateY(48px)':'translateX(40px)';
+ const jobs=[];let k=0;
+ for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*7,160);
+  const an=g.animate([box(t.r,{borderRadius:'14px',opacity:t.inside?.5:0,color:'rgba(255,255,255,0)'}),box(c.r,{borderRadius:'4px',opacity:1,color:'rgba(255,255,255,1)',offset:.85}),box(c.r,{borderRadius:'4px',opacity:0,color:'rgba(255,255,255,1)'})],{duration:440,delay,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'});
+  an.onfinish=an.oncancel=()=>g.remove();jobs.push(an.finished.catch(()=>{}))}
+ {const bd=layer.querySelector('.jump-backdrop');if(bd)bd.animate([{opacity:getComputedStyle(bd).opacity},{opacity:0}],{duration:240,easing:ease,fill:'forwards'})}
+ await panel.animate([{transform:'none',opacity:1},{transform:to,opacity:0}],{duration:240,easing:ease,fill:'forwards'}).finished.catch(()=>{});
+ layer.style.pointerEvents='none';return Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))])}
 function jumpPanel(ctx,s){
  const shortType={basic:'카드',image:'사진',mcq:'객관',text:'주관',cloze:'빈칸',occlusion:'가림'},resumeAt=Number.isInteger(s.furthest)&&s.furthest<s.ids.length?s.furthest:s.i;
  const items=s.ids.map((id,i)=>{const c=ctx.state.cards.find(x=>x.id===id);if(!c)return '';

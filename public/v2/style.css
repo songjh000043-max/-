@@ -1526,3 +1526,33 @@ body[data-route=study] main{overflow-x:clip}
 }
 /* study: deck switches 랜덤 / 선지 섞기 next to 정답 시 이동 */
 @media(max-width:850px){.active-study>.study-options.has-deck{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
+/* box tiles: description right under the title, icons on the line after it (user 2026-12-11) — tilehead's pieces join .deck-intro's flex rows */
+.deckgrid:not(.library-list) .deck-intro{display:flex;flex-wrap:wrap;align-items:center;row-gap:4px;column-gap:0}
+.deckgrid:not(.library-list) .deck-intro>.tilehead{display:contents}
+.deckgrid:not(.library-list) .deck-intro>.deck-description,.deckgrid:not(.library-list) .deck-intro>.deck-desc-pop{order:1;flex:0 0 calc(100% - 32px);min-width:0;margin:0 2px 0 30px}
+.deckgrid:not(.library-list) .deck-intro>.tilehead>.icon:not(.grip){order:2}
+.deckgrid:not(.library-list) .deck-intro>.tilehead>.icon[data-action="star"]{margin-left:auto}
+.deckgrid:not(.library-list) .deck-intro>.deck-desc-pop{margin:0}
+/* position button at the right end of the card strip; strip squares unfold into the card list (study unfoldStrip/foldStrip) */
+.strip-row{display:flex;align-items:center;gap:8px;min-width:0}
+.strip-row>.card-strip{flex:1;min-width:0}
+.strip-row>.study-jump-open{flex:none;min-height:30px!important;padding:3px 10px;gap:5px;font-size:13px}
+.strip-row>.study-jump-open .study-position{font-size:14px}
+.strip-ghost{position:fixed;z-index:95;pointer-events:none;box-sizing:border-box;border-radius:4px;display:flex;align-items:center;padding-left:10px;font:800 11px/1 inherit;font-variant-numeric:tabular-nums;overflow:hidden;will-change:left,top,width,height,opacity}
+/* box folder tiles: name line, then the icon line (room for 폴더 초기화 without cutting the name; user 2026-12-11) */
+.foldergrid:not(.library-list) .foldertile{flex-wrap:wrap;row-gap:0;align-items:center}
+.foldergrid:not(.library-list) .foldertile>.folder-open{flex:1 1 calc(100% - 40px);min-width:0}
+.foldergrid:not(.library-list) .foldertile>.icon:not(.grip){width:30px;height:30px;min-height:30px;padding:5px}
+.foldergrid:not(.library-list) .foldertile>[data-action="star"]{margin-left:auto}
+.foldergrid:not(.library-list) .foldertile>.share-copy{min-height:30px;padding:3px 9px}
+/* deck editor 학습 설정: one compact line */
+.work-learning.compact{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 14px}
+.work-learning.compact h2{margin:0;font-size:15px;white-space:nowrap}
+.learn-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto}
+.learn-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:3px 6px 3px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);border-bottom-width:1.5px!important;margin:0!important;width:auto!important;flex:none}
+.learn-chip .learn-chip-label{font-size:13px;font-weight:750;white-space:nowrap;color:var(--ink)}
+.learn-chip .switch-ui{min-height:0;gap:0}
+.learn-chip .switch-label{display:none}
+.learn-chip.grading-setting{padding:3px 4px 3px 12px;display:inline-flex!important}
+.learn-chip .grading-segment{min-height:34px;width:150px}
+@media(max-width:600px){.work-learning.compact{gap:8px}.learn-row{margin-left:0;width:100%}.learn-chip{flex:1 1 auto;justify-content:space-between}.learn-chip.grading-setting{flex:1 1 100%}.learn-chip .grading-segment{flex:1;width:auto}}
