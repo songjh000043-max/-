@@ -1699,3 +1699,39 @@ body[data-route=study] main{overflow-x:clip}
 @media(max-width:850px){.active-study>.study-stage{gap:6px}.active-study>.study-stage>.question,.active-study>.study-stage>.question.study-fit:not(.has-side-answer),.active-study>.study-stage>.question.has-side-answer{padding:16px 16px 18px}}
 .study-card-head .tag{white-space:nowrap;flex:none}
 @media(max-width:600px){.study-middle .dock-hint{display:none}}
+/* quick edit · MCQ choices as rows: [⋮⋮][① ✓][choice / note / photos][+ ×] (user 2026-12-12) */
+.qchoices{display:grid;gap:8px;margin-top:4px}
+.qchoice-list{display:grid;gap:6px}
+.qchoice{display:grid;grid-template-columns:14px 34px minmax(0,1fr) auto;align-items:start;gap:8px;padding:8px 8px 8px 6px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);transition:border-color .15s,background .15s,box-shadow .15s}
+.qchoice.is-correct{border-color:color-mix(in srgb,var(--lime-edge,#5aa62a) 70%,var(--line));background:color-mix(in srgb,var(--lime,#7ad63c) 10%,var(--surface))}
+.qchoice.qc-dragging{box-shadow:0 8px 20px #0002;border-color:var(--sky)}
+.qchoice .qc-grip{align-self:center;width:8px;height:16px;margin-left:3px;cursor:grab;opacity:.35;background:radial-gradient(circle,currentColor 1.2px,transparent 1.5px) 0 0/4px 5.3px;touch-action:none}
+.qchoice:hover .qc-grip{opacity:.6}
+.qchoice .qc-correct{position:relative;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--sub);color:var(--muted);border:1.5px solid var(--line);box-shadow:none}
+.qchoice .qc-correct .qc-check{position:absolute;inset:0;margin:auto;width:18px;height:18px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.6);transition:opacity .15s,transform .18s}
+.qchoice .qc-correct:hover{border-color:var(--lime-edge,#5aa62a);color:var(--good)}
+.qchoice.is-correct .qc-correct{background:var(--good);border-color:var(--good);color:transparent}
+.qchoice.is-correct .qc-correct .qc-check{opacity:1;transform:none}
+.qchoice .qc-main{display:grid;gap:5px;min-width:0}
+.qchoice .qc-text{font-size:15px;font-weight:600;min-height:36px;padding:7px 10px}
+.qchoice .qc-note{font-size:12.5px;min-height:30px;padding:5px 10px;color:var(--muted)}
+.qchoice .qc-note:focus,.qchoice .qc-note:not(:placeholder-shown){color:var(--ink)}
+.qchoice .qc-media{gap:6px}
+.qchoice .qc-media .quick-thumb{width:52px;height:52px;border-radius:10px}
+.qchoice .qc-media .quick-thumb-add{font-size:20px}
+.qchoice .qc-tools{display:flex;flex-direction:column;gap:4px}
+.qchoice .qc-tool{width:30px;height:30px;min-height:30px;padding:0;border-radius:9px;font-size:17px;line-height:1;display:grid;place-items:center;color:var(--muted);background:transparent;border:1px solid transparent;box-shadow:none}
+.qchoice .qc-tool:hover{background:var(--sub);color:var(--ink);border-color:var(--line)}
+.qchoice .qc-remove:hover{color:var(--bad)}
+.qchoice-add{display:flex;gap:8px;flex-wrap:wrap}
+.qchoice-add button{min-height:34px;padding:6px 12px;font-size:13px}
+@media(max-width:480px){.qchoice{grid-template-columns:12px 30px minmax(0,1fr) auto;gap:6px;padding:7px 5px}.qchoice .qc-correct{width:30px;height:30px;min-height:30px}}
+/* compact rows: choice text on top, [note | photos] underneath; the photo adder is a small picture chip */
+.qchoice .qc-main{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:6px}
+.qchoice .qc-main .qc-text{grid-column:1/-1}
+.qchoice .qc-media{flex-wrap:nowrap;gap:4px}
+.qchoice .qc-media .quick-thumb{width:30px;height:30px;border-radius:8px}
+.qchoice .qc-media .quick-thumb-remove{width:16px;height:16px;font-size:11px;top:1px;right:1px}
+.qchoice .qc-media .quick-thumb-add{width:30px;height:30px;font-size:0;border-radius:8px;background:var(--surface) center/16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238793a5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='m21 16-5-5-8 8'/%3E%3C/svg%3E")}
+.qchoice .qc-media .quick-thumb-add span{display:none}
+.qchoice .qc-media .quick-thumb-add:hover{border-color:var(--brand)}

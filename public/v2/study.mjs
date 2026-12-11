@@ -208,32 +208,70 @@ export async function quickCardForm(ctx,c,mediaState){
  const photoLocked=c.type==='occlusion'||!!(c.masks||[]).length||!!(c.annotations||[]).length;
  const media={front:[...(c.frontMedia||[])],back:[...(c.backMedia||[])]},optMedia=(c.optionMedia||[]).map(x=>[...(x||[])]);let pasteSide='front';
  // Choice photos are keyed "opt-<n>" (n = position among the non-empty choice lines).
- const list=side=>side.startsWith('opt-')?(optMedia[Number(side.slice(4))]??=[]):media[side];
+ // MCQ choices are edited as rows (user 2026-12-12 '선지 수정 불편, 답도 밀려'): each row carries its own text, ✓ correct, note and photos,
+ // so inserting / deleting / dragging a choice never shifts the answer, note or photo onto another choice.
  const optNotes=[...(c.optionNotes||[])].map(x=>String(x??''));
- const optLines=()=>String(draft.options||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const parseNums=t=>String(t||'').split(/[^0-9]+/).filter(Boolean).map(n=>Number(n)-1);
+ let rows=(c.options||[]).map((t,i)=>({text:choiceMarkerOnly(t)&&(optMedia[i]||[]).length&&/^사진 \d+$/.test(t)?'':String(t),note:optNotes[i]||'',media:optMedia[i]||[],correct:false}));
+ for(const i of wasMCQ?answerIndices(c):[])if(rows[i])rows[i].correct=true;
+ const rowsFromDraft=()=>{const lines=String(draft.options||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),nums=new Set(parseNums(draft.numbers));rows=lines.map((t,i)=>({text:t,note:rows[i]?.note||'',media:rows[i]?.media||[],correct:nums.has(i)}));while(rows.length<2)rows.push({text:'',note:'',media:[],correct:false})};
+ if(type==='mcq')while(rows.length<2)rows.push({text:'',note:'',media:[],correct:false});
+ const kept=()=>rows.filter(r=>String(r.text).trim()||r.media.length);
+ const keptText=()=>kept().map((r,i)=>String(r.text).trim()||'사진 '+(i+1));
+ const syncDraft=()=>{if(type!=='mcq')return;draft.options=keptText().join('\n');draft.numbers=kept().map((r,i)=>r.correct?i+1:0).filter(Boolean).join(', ')};
+ const list=side=>side.startsWith('opt-')?(rows[Number(side.slice(4))]??={text:'',note:'',media:[],correct:false}).media:media[side];
+ const optLines=()=>rows.map(r=>r.text);
  const sideLabel=()=>type==='mcq'?{front:'문제 사진',back:'해설 사진'}:{front:'문제 사진',back:'정답 사진'};
  const labelOf=side=>side.startsWith('opt-')?'선지 '+(Number(side.slice(4))+1)+' 사진':sideLabel()[side];
- const optionRows=()=>optLines().map((t,i)=>'<div class="quick-media-side quick-opt-row" data-quick-side="opt-'+i+'"><span class="small muted quick-opt-label"><b>'+(i+1)+'</b> '+esc(t.length>40?t.slice(0,40)+'…':t)+'</span><div class="quick-media" data-quick-media="opt-'+i+'"></div></div>').join('');
- const noteRows=()=>optLines().map((t,i)=>'<label class="quick-onote-row"><span class="quick-onote-no" title="'+esc(t)+'">'+(i+1)+'</span><input class="quick-onote" data-onote="'+i+'" value="'+esc(optNotes[i]||'')+'" placeholder="'+esc((t.length>24?t.slice(0,24)+'…':t)+' — 해설 (선택)')+'" aria-label="선지 '+(i+1)+' 해설"></label>').join('');
+ const choiceRow=(r,i)=>'<div class="qchoice quick-opt-row quick-media-side'+(r.correct?' is-correct':'')+'" data-quick-side="opt-'+i+'" data-qc="'+i+'">'
+  +'<span class="qc-grip" data-qc-grip title="끌어서 순서 바꾸기" aria-hidden="true"></span>'
+  +'<button type="button" class="qc-correct" data-qc-correct aria-pressed="'+r.correct+'" title="'+(r.correct?'정답 (누르면 해제)':'정답으로 표시')+'" aria-label="선지 '+(i+1)+' 정답 표시"><span class="qc-no">'+(i+1)+'</span><svg class="qc-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></button>'
+  +'<div class="qc-main"><input class="qc-text" data-qc-text value="'+esc(r.text)+'" placeholder="'+(r.media.length?'(사진 선지 · 글자 없어도 돼요)':'선지 '+(i+1))+'" aria-label="선지 '+(i+1)+'">'
+  +'<input class="qc-note quick-onote" data-qc-note value="'+esc(r.note)+'" placeholder="해설 (선택 · 답을 보면 선지 밑에 작게)" aria-label="선지 '+(i+1)+' 해설">'
+  +'<div class="quick-media qc-media" data-quick-media="opt-'+i+'"></div></div>'
+  +'<div class="qc-tools"><button type="button" class="qc-tool" data-qc-insert title="아래에 선지 추가" aria-label="선지 '+(i+1)+' 아래에 추가">+</button><button type="button" class="qc-tool qc-remove" data-qc-remove title="선지 삭제" aria-label="선지 '+(i+1)+' 삭제">×</button></div></div>';
+ const choicesBlock=()=>'<div class="qchoices"><span class="quick-section-label">선지 <span class="small muted">번호 누르면 정답 ✓ · ⋮⋮ 끌어서 순서 · Enter 다음 선지</span></span><div class="qchoice-list">'+rows.map(choiceRow).join('')+'</div><div class="qchoice-add"><button type="button" class="with-icon" data-qc-add>+ 선지 추가</button><button type="button" class="quick-add-photo-choice" data-quick-add-photo-choice>+ 사진 선지</button></div></div>';
  const typePicker='<label for="quick-type">카드 유형</label><select id="quick-type" data-quick-type '+(typeLocked?'disabled':'')+'>'+(typeLocked?[c.type]:QUICK_TYPES).map(t=>'<option value="'+t+'" '+(t===c.type?'selected':'')+'>'+esc(typeNames[t])+'</option>').join('')+'</select>';
  const fields=()=>{const graded=type==='mcq',accepted=['text','image'].includes(type),labsOK=!['cloze','occlusion'].includes(type);
-  return field('note','메모 (선택)',draft.note)+field('front',type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',draft.front,3)+(labsOK?field('labs','랩수치 (선택)',draft.labs,2,'<button type="button" class="quick-move-labs" data-quick-move-labs title="문제에서 드래그로 선택한 부분을 랩수치로 옮깁니다">선택한 부분 옮기기</button>'):'')+(graded?field('options','선지 (한 줄에 하나)',draft.options,Math.min(7,Math.max(3,draft.options.split('\n').length)))+'<label for="quick-numbers">정답 번호</label><input id="quick-numbers" value="'+esc(draft.numbers)+'" placeholder="예: 2, 4"><div class="quick-onotes"><span class="quick-section-label">선지별 해설 <span class="small muted">(선택 · 답을 보면 각 선지 밑에 작게 보여요)</span></span><div class="quick-onote-rows">'+noteRows()+'</div></div>':field('back',type==='cloze'?'정답 보충 (선택)':'정답',draft.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',draft.accepted):'')+'<div class="table-field">'+tableFieldHead('해설','quick-explanation')+'<textarea id="quick-explanation" rows="3">'+esc(draft.explanation)+'</textarea></div>'};
- const photos=()=>'<div class="quick-photos"><span class="quick-section-label">사진</span>'+(photoLocked?'<p class="small muted">사진 위 표시나 가림막이 있는 카드는 덱 편집에서 사진을 바꿔 주세요.</p>':['front','back'].map(side=>'<div class="quick-media-side" data-quick-side="'+side+'"><span class="small muted">'+sideLabel()[side]+'</span><div class="quick-media" data-quick-media="'+side+'"></div></div>').join('')+'<p class="small muted quick-media-hint">사진을 붙여넣거나(Ctrl+V) 추가 버튼으로 넣을 수 있어요.</p>')+'</div>'+(type==='mcq'?'<div class="quick-photos quick-option-photos"><span class="quick-section-label">선지 사진 <span class="small muted">(선택 · 선지마다 따로)</span></span><div class="quick-opt-rows">'+optionRows()+'</div><button type="button" class="quick-add-photo-choice" data-quick-add-photo-choice>+ 사진 선지 추가 <span class="small muted">(글자 없이 사진만)</span></button></div>':'');
+  return field('note','메모 (선택)',draft.note)+field('front',type==='cloze'?'문제 ({{정답}}으로 빈칸 표시)':'문제',draft.front,3)+(labsOK?field('labs','랩수치 (선택)',draft.labs,2,'<button type="button" class="quick-move-labs" data-quick-move-labs title="문제에서 드래그로 선택한 부분을 랩수치로 옮깁니다">선택한 부분 옮기기</button>'):'')+(graded?choicesBlock():field('back',type==='cloze'?'정답 보충 (선택)':'정답',draft.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',draft.accepted):'')+'<div class="table-field">'+tableFieldHead('해설','quick-explanation')+'<textarea id="quick-explanation" rows="3">'+esc(draft.explanation)+'</textarea></div>'};
+ const photos=()=>'<div class="quick-photos"><span class="quick-section-label">사진</span>'+(photoLocked?'<p class="small muted">사진 위 표시나 가림막이 있는 카드는 덱 편집에서 사진을 바꿔 주세요.</p>':['front','back'].map(side=>'<div class="quick-media-side" data-quick-side="'+side+'"><span class="small muted">'+sideLabel()[side]+'</span><div class="quick-media" data-quick-media="'+side+'"></div></div>').join('')+'<p class="small muted quick-media-hint">사진을 붙여넣거나(Ctrl+V) 추가 버튼으로 넣을 수 있어요.</p>')+'</div>';
  const body='<div class="quick-card-form">'+typePicker+'<div class="quick-fields">'+fields()+'</div><div class="quick-photo-slot">'+photos()+'</div>'+(c.type==='occlusion'?'<p class="small muted">가림막 카드는 유형과 가림막이 기존대로 유지됩니다.</p>':'')+'</div>';
- const read=()=>{for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))draft[el.id.slice(6)]=el.value};
+ const read=()=>{for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))draft[el.id.slice(6)]=el.value;syncDraft()};
  const values=()=>{read();const v={};for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))v[el.id.slice(6)]=el.value;v.type=type;
   if(type==='mcq'){if(wasMCQ){if(v.explanation===explanation)delete v.explanation;else v.back=''}else v.back=''} // MCQ back = explanation slot; an old flashcard answer moves into the choices
-  if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}if(type==='mcq'){v.optionMedia=optLines().map((_,i)=>[...(optMedia[i]||[])]);v.optionNotes=optLines().map((_,i)=>optNotes[i]||'')}return v};
+  if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}if(type==='mcq'){v.options=draft.options;v.numbers=draft.numbers;v.optionMedia=kept().map(r=>[...r.media]);v.optionNotes=kept().map(r=>r.note||'')}return v};
  const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
   const form=$('.quick-card-form'),q=id=>form.querySelector('#quick-'+id),validate=()=>{const front=q('front');front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
   const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(mediaState||ctx.state,ref);
   const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=list(side).map((ref,i)=>'<span class="quick-thumb"><img src="'+esc(src(ref)||'')+'" alt="'+labelOf(side)+' '+(i+1)+'"><button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+labelOf(side)+' '+(i+1)+' 삭제">×</button></span>').join('')+'<label class="quick-thumb quick-thumb-add" title="'+labelOf(side)+' 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+labelOf(side)+' 추가</span></label>'};
-  const add=async(side,files)=>{for(const f of files){try{list(side).push(await readImage(f))}catch(e){ctx.toast(e.message)}}paint(side);validate()};
-  const paintOptions=()=>{const nb=form.querySelector('.quick-onote-rows');if(nb)nb.innerHTML=noteRows();const box=form.querySelector('.quick-opt-rows');if(!box)return;box.innerHTML=optionRows();optLines().forEach((_,i)=>paint('opt-'+i))};
+  const add=async(side,files)=>{for(const f of files){try{list(side).push(await readImage(f))}catch(e){ctx.toast(e.message)}}paint(side);syncDraft();validate()};
+  const paintOptions=(focus)=>{const box=form.querySelector('.qchoice-list');if(!box)return;box.innerHTML=rows.map(choiceRow).join('');rows.forEach((_,i)=>paint('opt-'+i));
+   if(focus){const el=box.querySelector('[data-qc="'+focus.i+'"] [data-qc-'+(focus.field||'text')+']');if(el){el.focus({preventScroll:false});if(focus.at!=null)try{el.setSelectionRange(focus.at,focus.at)}catch{}}}};
+  const rowOf=el=>Number(el.closest('[data-qc]')?.dataset.qc);
+  const newRow=()=>({text:'',note:'',media:[],correct:false});
+  const changed=()=>{syncDraft();validate()};
+  // drag a row by its grip to reorder (the whole row moves: text, ✓, note, photos)
+  form.addEventListener('pointerdown',e=>{const grip=e.target.closest('[data-qc-grip]');if(!grip||e.button!==0)return;e.preventDefault();let from=rowOf(grip);const box=form.querySelector('.qchoice-list');
+   const move=ev=>{const items=[...box.querySelectorAll('[data-qc]')];let to=items.findIndex(x=>{const r=x.getBoundingClientRect();return ev.clientY<r.top+r.height/2});if(to<0)to=items.length-1;else if(to>from)to--;
+    if(to!==from&&to>=0){rows.splice(to,0,rows.splice(from,1)[0]);from=to;paintOptions();box.querySelector('[data-qc="'+to+'"]')?.classList.add('qc-dragging')}};
+   const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);box.querySelector('.qc-dragging')?.classList.remove('qc-dragging');changed()};
+   box.querySelector('[data-qc="'+from+'"]')?.classList.add('qc-dragging');addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+  form.addEventListener('keydown',e=>{const t=e.target;if(!t.matches?.('[data-qc-text]')||e.isComposing)return;const i=rowOf(t);
+   if(e.key==='Enter'){e.preventDefault();rows.splice(i+1,0,newRow());paintOptions({i:i+1});changed()}
+   else if(e.key==='Backspace'&&!t.value&&!rows[i].media.length&&!rows[i].note&&rows.length>2){e.preventDefault();rows.splice(i,1);const j=Math.max(0,i-1);paintOptions({i:j,at:String(rows[j].text).length});changed()}
+   else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!e.shiftKey){const j=i+(e.key==='ArrowDown'?1:-1);if(rows[j]){e.preventDefault();form.querySelector('[data-qc="'+j+'"] [data-qc-text]')?.focus()}}});
+  // several lines pasted into one choice: split them into rows (circled ①… and "1." style markers dropped)
+  form.addEventListener('paste',e=>{const t=e.target;if(!t.matches?.('[data-qc-text]'))return;const txt=e.clipboardData?.getData('text/plain')||'';if(!/\r?\n/.test(txt.trim()))return;e.preventDefault();
+   const lines=txt.split(/\r?\n/).map(x=>x.replace(/^\s*(?:[\u2460-\u2473]|\(?\d{1,2}[.)]|[A-Ea-e][.)])\s*/,'').trim()).filter(Boolean),i=rowOf(t),cur=rows[i];
+   const first=(t.value.slice(0,t.selectionStart)+lines[0]+t.value.slice(t.selectionEnd)).trim();cur.text=first;rows.splice(i+1,0,...lines.slice(1).map(x=>({...newRow(),text:x})));paintOptions({i:i+lines.length-1});changed()},true);
   if(!photoLocked){paint('front');paint('back')}paintOptions();
   form.addEventListener('click',e=>{
-   if(e.target.closest('[data-quick-add-photo-choice]')){e.preventDefault();const box=q('options'),n=optLines().length;box.value=box.value.replace(/\s+$/,'')+(box.value.trim()?'\n':'')+'사진 '+(n+1);read();paintOptions();validate();form.querySelector('[data-quick-file="opt-'+n+'"]')?.click();return}
-   const rm=e.target.closest('[data-quick-remove]');if(rm){e.preventDefault();const side=rm.dataset.quickRemove;list(side).splice(Number(rm.dataset.index),1);paint(side);validate();return}
+   if(e.target.closest('[data-quick-add-photo-choice]')){e.preventDefault();let n=rows.findIndex(r=>!String(r.text).trim()&&!r.media.length);if(n<0){rows.push(newRow());n=rows.length-1}paintOptions();changed();form.querySelector('[data-quick-file="opt-'+n+'"]')?.click();return}
+   if(e.target.closest('[data-qc-add]')){e.preventDefault();rows.push(newRow());paintOptions({i:rows.length-1});changed();return}
+   if(e.target.closest('[data-qc-insert]')){e.preventDefault();const i=rowOf(e.target);rows.splice(i+1,0,newRow());paintOptions({i:i+1});changed();return}
+   if(e.target.closest('[data-qc-remove]')){e.preventDefault();const i=rowOf(e.target);rows.splice(i,1);while(rows.length<2)rows.push(newRow());paintOptions();changed();return}
+   if(e.target.closest('[data-qc-correct]')){e.preventDefault();const i=rowOf(e.target);rows[i].correct=!rows[i].correct;paintOptions();changed();return}
+   const rm=e.target.closest('[data-quick-remove]');if(rm){e.preventDefault();const side=rm.dataset.quickRemove;list(side).splice(Number(rm.dataset.index),1);paint(side);syncDraft();validate();return}
    if(e.target.closest('[data-quick-move-labs]')){e.preventDefault();const front=q('front'),a=front.selectionStart,b=front.selectionEnd,picked=front.value.slice(a,b).trim(),labsBox=q('labs');if(!picked){ctx.toast('문제에서 랩수치 부분을 드래그로 선택하세요.');front.focus();return}
     {const before=front.value.slice(0,a),after=front.value.slice(b),lineCut=/(^|\n)[ \t]*$/.test(before)&&/^[ \t]*(\n|$)/.test(after),head=before.replace(/\s+$/,''),tail=after.replace(/^\s+/,'');front.value=head+(head&&tail?(lineCut?'\n':' '):'')+tail}
     labsBox.value=[labsBox.value.trim(),picked].filter(Boolean).join('\n');validate();labsBox.focus();return}
@@ -243,9 +281,10 @@ export async function quickCardForm(ctx,c,mediaState){
    if(e.target.matches('[data-quick-type]')){read();const next=e.target.value,prev=type;type=next;
     if(next==='mcq'&&!draft.options.trim()&&draft.back.trim()){draft.options=draft.back.trim();draft.numbers='1'} // the old answer becomes choice 1
     if(prev==='mcq'&&next!=='mcq'&&!draft.back.trim()){try{draft.back=answerText({type:'mcq',options:draft.options.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),correctNumbers:draft.numbers})}catch{}}
+    if(next==='mcq')rowsFromDraft();
     form.querySelector('.quick-fields').innerHTML=fields();form.querySelector('.quick-photo-slot').innerHTML=photos();if(!photoLocked){paint('front');paint('back')}paintOptions();validate();q('front').focus({preventScroll:true})}});
   // Choice lines changed: relabel the per-choice photo rows (photos stay with their position).
-  form.addEventListener('input',e=>{if(e.target.dataset?.onote!=null){optNotes[Number(e.target.dataset.onote)]=e.target.value;return}if(e.target.id==='quick-options'){const before=optLines().join('\n');read();if(optLines().join('\n')!==before)paintOptions()}});
+  form.addEventListener('input',e=>{const t=e.target;if(t.matches?.('[data-qc-text]')){rows[rowOf(t)].text=t.value;syncDraft();t.closest('[data-qc]')?.querySelector('.qc-text')?.setAttribute('placeholder','선지 '+(rowOf(t)+1))}else if(t.matches?.('[data-qc-note]')){rows[rowOf(t)].note=t.value}});
   form.addEventListener('paste',e=>{if(photoLocked&&!pasteSide.startsWith('opt-'))return;const files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();add(pasteSide,files)}});
   form.addEventListener('input',validate);validate();q('front').focus({preventScroll:true})
  },readValues:()=>quickCardUpdate(c,values())});
