@@ -1612,3 +1612,13 @@ body[data-route=study] main{overflow-x:clip}
 /* the sticky bar's 8px lead (margin-top:-8px) overlapped the line above it and painted over its bottom (공유 폴더 '덱 n개 · …' line was cut, 2026-12-12): background only once it is actually stuck */
 .sticky-tools:not(.stuck),.sticky-tools:not(.stuck)::before{background:transparent}
 .sticky-tools:not(.stuck){pointer-events:none}.sticky-tools:not(.stuck)>*{pointer-events:auto}
+/* 설정 · AI 도우미: pick the AI the ✦ buttons open (user 2026-12-12) */
+.ai-target{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;margin-top:12px;border:1.5px solid var(--line);border-radius:999px;background:var(--sub);max-width:520px}
+.ai-target .ai-opt{position:relative;display:flex;align-items:center;justify-content:center;min-height:36px;border-radius:999px;font-weight:800;font-size:14px;color:var(--muted);cursor:pointer;transition:background .18s,color .18s,box-shadow .18s}
+.ai-target .ai-opt input{position:absolute;opacity:0;pointer-events:none}
+.ai-target .ai-opt.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 0 var(--line),0 2px 6px #0000000f}
+.ai-target .ai-opt:has(input:focus-visible){outline:2px solid var(--sky);outline-offset:1px}
+@media(hover:hover){.ai-target .ai-opt:not(.on):hover{color:var(--ink);background:color-mix(in srgb,var(--surface) 55%,transparent)}}
+@media(max-width:480px){.ai-target .ai-opt{font-size:13px}}
+.study-card-actions .study-ask-ai{color:var(--sky-ink)}
+@media(max-width:600px){.study-card-head{flex-wrap:nowrap}.study-card-head .study-card-actions{flex-wrap:nowrap;min-width:0}.study-card-head .study-card-actions button.icon{width:40px;min-width:40px}}

@@ -861,7 +861,7 @@ test('JSON export from home selection, deck editing selection and the study shar
  const data=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(data.format).toBe('daily-cards');expect(data.cards.map(c=>c.front)).toEqual(['QA','QB']);expect(data.cards[0].back).toBe('AnsA');
  await page.locator('#main [data-action="select-mode"]').last().click();
  const [dl3]=await Promise.all([page.waitForEvent('download'),page.locator('.decktile [data-action="deck-export"]').click()]);expect(JSON.parse((await import('node:fs')).readFileSync(await dl3.path(),'utf8')).cards).toHaveLength(2);
- await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(3);
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(4);
  const [dl2]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="json-file"]').click()]);const one=JSON.parse((await import('node:fs')).readFileSync(await dl2.path(),'utf8'));expect(one.cards).toHaveLength(1);expect(one.cards[0].front).toBe('QA');
 });
 test.describe('touch screens',()=>{test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
@@ -999,4 +999,15 @@ test('a shared folder page shows its whole summary line (the sticky bar does not
  await page.locator('.shared-section [data-action="open-folder"]').first().click();const stats=page.locator('.home-stats');await expect(stats).toContainText('학습 기록은 나만');
  const covered=await stats.evaluate(p=>{const r=p.getBoundingClientRect(),x=r.left+8,y=r.bottom-3,el=document.elementFromPoint(x,y);return el&&!p.contains(el)&&el!==p.parentElement&&getComputedStyle(el.closest('.sticky-tools')||document.body).backgroundColor!=='rgba(0, 0, 0, 0)'?el.className:''});expect(covered).toBe('');
  await page.screenshot({path:'test-results/shared-folder-head.png',clip:{x:200,y:60,width:1080,height:200}});
+});
+test('AI 도우미: settings pick the AI; ✦ opens it with the card filled in and copies the text',async({page,context})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);
+ await page.evaluate(()=>{window.__opened=[];window.open=(u)=>{window.__opened.push(u);return {}}});
+ await make(page,'deck','Ask AI');await page.locator('[data-action="attach-file"]').click();
+ await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'PBC 설명',options:['AMA 양성','남성에 많다'],correctIndex:0,explanation:'AMA'}]))});await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const ask=page.locator('[data-action="study-ask-ai"]');await expect(ask).toHaveAttribute('aria-label','ChatGPT에게 묻기');
+ await ask.click();let opened=await page.evaluate(()=>window.__opened);expect(opened).toHaveLength(1);expect(opened[0]).toMatch(/^https:\/\/chatgpt\.com\/\?q=/);expect(decodeURIComponent(opened[0])).toContain('PBC 설명');expect(decodeURIComponent(opened[0])).toContain('2. 남성에 많다');
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await page.locator('.ai-target label:has-text("Gemini")').click();await expect(page.locator('.ai-target .ai-opt.on')).toHaveText('Gemini');await page.reload();await navTo(page,'settings');await expect(page.locator('.ai-target input[value="gemini"]')).toBeChecked();
+ await page.evaluate(()=>{window.__opened=[];window.open=(u)=>{window.__opened.push(u);return {}}});await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(ask).toHaveAttribute('aria-label','Gemini에게 묻기');await ask.click();
+ opened=await page.evaluate(()=>window.__opened);expect(opened).toEqual(['https://gemini.google.com/app']);await expect(page.locator('#toast')).toContainText('붙여넣');
 });
