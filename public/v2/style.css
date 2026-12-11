@@ -1840,3 +1840,6 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 .fav-sort button{min-height:32px;padding:5px 13px;border:0;border-radius:999px;background:transparent;box-shadow:none;font-size:13px;color:var(--muted);transition:background-color .18s,color .18s,box-shadow .18s}
 .fav-sort button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:800;box-shadow:0 1px 3px #0002}
 @media(max-width:600px){.fav-sort{width:100%}.fav-sort button{flex:1;padding:5px 6px;font-size:12px}}
+/* linked-deck chooser: shared-drive copies look like the shared drive (sky) and say so */
+.linked-deck-option.shared-option{border-color:color-mix(in srgb,var(--sky) 55%,var(--line));background:color-mix(in srgb,var(--sky) 9%,var(--surface))}
+.linked-deck-option .shared-tag{margin-left:6px;font-size:11px;vertical-align:middle;background:color-mix(in srgb,var(--sky) 20%,var(--surface));color:var(--sky-ink,var(--ink))}
