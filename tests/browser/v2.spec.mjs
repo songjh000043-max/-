@@ -1143,3 +1143,16 @@ test('folder study: ▶ on the folder tile and at the top inside, all decks (sub
  const top=page.locator('.folder-study-row');await expect(top.locator('[data-mode="continue"]')).toContainText('1장');await expect(top.locator('[data-mode="missed"]')).toContainText('2장');
  await top.locator('[data-mode="missed"]').click();await expect(page.locator('.cs-cell')).toHaveCount(2);await expect(page.locator('.question')).toContainText('a Q2');
 });
+
+test('favorites sort: 덱 이름순 · 최신순 · 카드 이름순, and 순서대로 학습하기 follows it',async({page})=>{
+ await page.setViewportSize({width:1280,height:760});await open(page);
+ const state={schema:2,folders:[],decks:[{id:'b',name:'B deck',folderId:null,color:'#57c84d',description:''},{id:'a',name:'A deck',folderId:null,color:'#57c84d',description:''}],
+  cards:[{id:'c1',deckId:'b',type:'basic',front:'Charlie',back:'x',star:true,frontMedia:[],backMedia:[]},{id:'c2',deckId:'a',type:'basic',front:'Bravo',back:'x',star:true,frontMedia:[],backMedia:[]},{id:'c3',deckId:'b',type:'basic',front:'Alpha',back:'x',star:true,frontMedia:[],backMedia:[]},{id:'c4',deckId:'a',type:'basic',front:'Delta',back:'x',star:false,frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
+ await page.locator('[data-nav="favorites"]').click();const rows=page.locator('.resultrow strong');
+ await expect(page.locator('[data-action="sort-favorites"][aria-pressed="true"]')).toHaveText('덱 이름순');await expect(rows).toHaveText(['Bravo','Charlie','Alpha']);
+ await page.locator('[data-action="sort-favorites"][data-value="latest"]').click();await expect(rows).toHaveText(['Alpha','Bravo','Charlie']);
+ await page.locator('[data-action="sort-favorites"][data-value="card"]').click();await expect(rows).toHaveText(['Alpha','Bravo','Charlie']);
+ await page.locator('[data-action="sort-favorites"][data-value="deck"]').click();await expect(rows).toHaveText(['Bravo','Charlie','Alpha']);
+ await page.locator('[data-action="star-study"][data-mode="all"]').click();await expect(page.locator('.question')).toContainText('Bravo');
+});

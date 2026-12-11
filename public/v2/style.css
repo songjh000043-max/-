@@ -1834,3 +1834,9 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 .folder-study-row{display:flex;gap:8px;flex-wrap:wrap}
 .folder-study-row button{min-height:40px;padding:8px 16px;border-radius:999px;font-size:14px;white-space:nowrap}
 @media(max-width:600px){.foldertile .folder-study{padding:4px 10px;font-size:12px}.folder-study-row{width:100%}.folder-study-row button{flex:1}}
+/* 즐겨찾기 정렬: 덱 이름순 · 최신순 · 카드 이름순 (one pill group, sliding look like the other segments) */
+.favorite-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.fav-sort{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--sub);border:1px solid var(--line)}
+.fav-sort button{min-height:32px;padding:5px 13px;border:0;border-radius:999px;background:transparent;box-shadow:none;font-size:13px;color:var(--muted);transition:background-color .18s,color .18s,box-shadow .18s}
+.fav-sort button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:800;box-shadow:0 1px 3px #0002}
+@media(max-width:600px){.fav-sort{width:100%}.fav-sort button{flex:1;padding:5px 6px;font-size:12px}}

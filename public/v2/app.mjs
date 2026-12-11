@@ -1,7 +1,7 @@
 
 import {bindTooltips} from './tooltips.mjs';
 import * as M from './model.mjs';
-import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,deckManager,searchView,favorites,trashView,typeNames,pathName,downloadJSON} from './library-ui.mjs';
+import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,deckManager,searchView,favorites,favoriteCards,FAV_SORTS,trashView,typeNames,pathName,downloadJSON} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
 import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged,workshopLinkedPlan,syncWorkshopPrefs,touchWorkshopPref} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
@@ -321,7 +321,7 @@ async function onAction(d,b,e){
   const n=out.reduce((k,g)=>k+g.cards.length,0);downloadJSON(M.exportFile(out),out.length===1?out[0].name:'Daily Cards 덱 '+out.length+'개');toast((out.length>1?'덱 '+out.length+'개 · ':'')+'카드 '+n+'장을 JSON으로 내보냈어요.');break}
  case'bulk-copy':await mutate(s=>selected().forEach(x=>M.duplicate(s,x.kind,x.id)));toast('사본을 만들었습니다.');break;case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'study':await startDeckStudy(ctx,id,d.mode);break;
- case'star-study':await startStudy(ctx,ctx.state.cards.filter(c=>c.star),d.mode);break;case'study-folder':await startFolderStudy(ctx,d.id,d.mode||'continue');break;
+ case'star-study':await startStudy(ctx,favoriteCards(ctx.state),d.mode);break;case'sort-favorites':if(FAV_SORTS.some(([k])=>k===d.value)&&ctx.state.settings.favSort!==d.value)await mutate(s=>{s.settings.favSort=d.value});break;case'study-folder':await startFolderStudy(ctx,d.id,d.mode||'continue');break;
  case'home-group-folder':{
   if(ctx.route!=='home'||ctx.work||ctx.locked||!ctx.selectMode)break;
   const parent=ctx.folderId,list=selected(),key=accountKey;
