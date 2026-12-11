@@ -459,10 +459,11 @@ test('theme switch has centered icons and equal thumb insets in light and dark a
  }
 });
 
-test('홈 from study/settings goes straight home; ▶ 학습 resumes the exact question',async({page})=>{
+test('study → 설정/휴지통 → 홈 brings the same card back; 홈 straight from study goes home',async({page})=>{
  await open(page);await make(page,'deck','Pause for settings');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Pick two');await page.locator('#choices').fill('A\nB\nC');await page.locator('#correctChoice').fill('1, 2');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
  const choice=page.locator('[data-action="study-choice"][data-index="0"]');await choice.click();await expect(choice).toHaveAttribute('aria-pressed','true');await expect(page.locator('.answer')).toHaveCount(0);
- await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.home-heading h1')).toHaveText('홈');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Pick two');await expect(page.locator('.answer')).toHaveCount(0);
+ await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.prompt')).toHaveText('Pick two');await expect(choice).toHaveAttribute('aria-pressed','true');await expect(page.locator('.answer')).toHaveCount(0);
+ await navTo(page,'trash');await navTo(page,'settings');await page.locator('#brand').click();await expect(page.locator('.prompt')).toHaveText('Pick two');await expect(choice).toHaveAttribute('aria-pressed','true');
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.study-feedback')).toContainText('정답입니다');
  await page.locator('#brand').click();await expect(page.locator('.home-heading h1')).toHaveText('홈');await expect(page.locator('.home-stats')).toContainText('총 학습률 100%');await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.home-heading h1')).toHaveText('홈');
 });
