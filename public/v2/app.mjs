@@ -16,7 +16,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=180;
+export const RELEASE=181;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -145,7 +145,7 @@ function flipItems(old){if(!old||ctx.dragActive)return;const els=[...main.queryS
  if(old.size&&added.length&&added.length<=30)for(const el of added){motion(el,[{opacity:0,transform:'scale(.97) translateY(6px)'},{opacity:1,transform:'none'}],'item-enter',240);fresh++}}
 function animateView(oldSelectionRects=new Map(),oldItems=null){
  const session=ctx.session,route=ctx.route,study=route==='study',folder=ctx.folderId;
- const key=route+':'+(study?(session?.complete?'end':session?.attemptId||'end'):route==='deck'?ctx.deckId||ctx.work?.deckId||'new':route==='home'?folder||'root':'');
+ const key=route+':'+(study?(session?.complete?'end':session?(session.i+':'+session.ids[session.i]):'end'):route==='deck'?ctx.deckId||ctx.work?.deckId||'new':route==='home'?folder||'root':'');
  const now={key,route,selectMode:route==='deck'&&ctx.work?ctx.work.selectMode:route==='drafts'?ctx.draftSelectMode:ctx.selectMode,session:study?session:null,index:study?session?.i:null,revealed:study&&!!session?.submitted,folder,path:route==='home'?M.folderPath(ctx.state,folder).map(f=>f.id):[]};
  const prior=lastView;lastView=now;const noFlip=ctx.noFlip;ctx.noFlip=false;
  if(!prior||matchMedia('(prefers-reduced-motion: reduce)').matches)return;

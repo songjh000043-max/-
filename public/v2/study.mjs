@@ -420,7 +420,9 @@ function morphChoice(el,o,D,ease,{clamp=false}={}){if(!o||!el.animate)return;con
   og.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translate('+(-dx)+'px,'+(-dy)+'px)'}],{duration:D*.4,easing:'ease-out',fill:'forwards'})}
  for(const k of kids)k.animate?.([{opacity:0,transform:'translate('+dx+'px,'+dy+'px)'},{opacity:0,offset:.22},{opacity:1,transform:'none'}],{duration:D,easing:ease});
  a.onfinish=a.oncancel=()=>{box.remove();og?.remove();el.style.transition='none';el.classList.remove('choice-morphing');void el.offsetWidth;el.style.transition=''}}
-function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;const ease='cubic-bezier(.22,.75,.25,1)',D=460;
+// Runs right after draw, before the next paint (2026-12-12: it used to wait one frame — the card-head pin then measured the un-fitted layout and
+// the head row jumped up and slid back by itself). Pins are cleared first so nothing is measured with a pin offset in it.
+function playReveal(f,revealed){{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;for(const el of document.querySelectorAll('.active-study [data-pin]')){el.dataset.pin='0';el.style.transform='';el.classList.remove('stuck')}const ease='cubic-bezier(.22,.75,.25,1)',D=f.type==='basic'?540:460;
  // When the card's content doesn't fit (many choices) or is scrolled, pieces gliding across a reflowed, clipped card overlap each other and can spill out of it,
  // and animating the column width throws away the scroll position — so that case uses the calm mode too (the picked choice is held in place by holdChoice).
  q._fitText?.(); /* size the text for the new layout first: the kept (pre-grading) size can overflow the narrower column and wrongly pick the calm mode */
@@ -428,13 +430,16 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
  // phones / narrow windows: the page itself scrolls and the layout reflows top-to-bottom, so moving pieces around looks chaotic — keep it calm: the card settles in place and new parts ease in
  if(innerWidth<=850||scrolled){const fade=(el,from,delay,dur=300)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:dur,delay,easing:ease,fill:'backwards'});
   q.animate?.([{opacity:.55},{opacity:1}],{duration:220,easing:'ease-out'});
-  if(f.type==='basic'){fade(q.querySelector(revealed?'.flash-q':'.prompt'),'translateY(6px)',0,240);fade(q.querySelector('.flash-answer'),'translateY(12px)',90)}
+  if(f.type==='basic'){ // the block re-centres when the answer comes in: the head row and photo slide from where they were (no jump), then the question, answer and explanation ease in
+   const slideY=(el,o)=>{if(!el?.animate||!o)return;const dy=o.y-el.getBoundingClientRect().top;if(Math.abs(dy)>1)el.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:340,easing:ease})};
+   slideY(q.querySelector('.study-question-body>.row.between'),f.parts.head);slideY(q.querySelector('.study-question-body>img'),f.parts.fphoto);
+   fade(q.querySelector(revealed?'.flash-q':'.prompt'),'translateY('+(f.prompt?Math.max(-40,Math.min(40,Math.round(f.prompt.y-(q.querySelector(revealed?'.flash-q':'.prompt')?.getBoundingClientRect().top||f.prompt.y)))):6)+'px)',90,300);fade(q.querySelector('.flash-answer'),'translateY(12px)',200);fade(q.querySelector('.flash-exp'),'translateY(6px)',320,260)} // photo first, then the question, the answer, its explanation
   // choices still glide to their new size inside the (scrolling) column on a computer, instead of jumping
   if(f.type==='mcq'&&innerWidth>850&&!f.photoLayout&&!q.querySelector('.photo-mcq-layout'))q.querySelectorAll('.choice[data-index]').forEach(el=>morphChoice(el,f.choices[el.dataset.index],420,ease,{clamp:true}));
   for(const sel of ['.answer','.mcq-edit-hint','.photo-fold']){const el=q.querySelector(sel);if(el)fade(el,'translateY(8px)',sel==='.answer'?110:40)}
   if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(4px)',60,220);return}
  q.classList.add('flipping');setTimeout(()=>q.classList.remove('flipping'),D+160);
- const glide=(el,o,{scale=false}={})=>{if(!el?.animate||!o)return;const r=el.getBoundingClientRect();if(!r.width)return;const dx=o.x-r.left,dy=o.y-r.top,sx=scale?o.w/r.width:1,sy=scale?o.h/r.height:1;if(Math.abs(dx)+Math.abs(dy)<1&&Math.abs(sx-1)<.02&&Math.abs(sy-1)<.02)return;el.style.transformOrigin='top left';el.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transform:'none'}],{duration:D,easing:ease})};
+ const glide=(el,o,{scale=false,yOnly=false}={})=>{if(!el?.animate||!o)return;const r=el.getBoundingClientRect();if(!r.width)return;const dx=yOnly?0:o.x-r.left,dy=yOnly&&Math.abs(o.y-r.top)<4?0:o.y-r.top,sx=scale?o.w/r.width:1,sy=scale?o.h/r.height:1;if(Math.abs(dx)+Math.abs(dy)<1&&Math.abs(sx-1)<.02&&Math.abs(sy-1)<.02)return;el.style.transformOrigin='top left';el.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transform:'none'}],{duration:D,easing:ease})};
  const ghost=(o,to,dur=300)=>{if(!o?.node)return null;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',transformOrigin:'top left',boxSizing:'border-box'});document.body.append(g);
   const end=to?{transform:'translate('+(to.left-o.x)+'px,'+(to.top-o.y)+'px) scale('+Math.max(.05,to.width/o.w)+','+Math.max(.05,to.height/o.h)+')',opacity:0}:{transform:'translateY(6px) scale(.97)',opacity:0};
   const a=g.animate([{transform:'none',opacity:1},end],{duration:to?D:dur,easing:ease,fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove();return g};
@@ -443,8 +448,9 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
  const morph=f.type==='mcq'&&!f.photoLayout&&!q.querySelector('.photo-mcq-layout')&&q.querySelector('.choice[data-index]');
  if((f.type==='basic'||morph)&&f.prompt&&target?.animate){const r=target.getBoundingClientRect(),font=parseFloat(getComputedStyle(target).fontSize)||1,k=f.prompt.font?font/f.prompt.font:1,mid=f.type==='basic',ox=f.prompt.x+(mid?f.prompt.w/2:0),nx=r.left+(mid?r.width/2:0),org=mid?'top center':'top left';
   const g=inertGhost(f.prompt.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:f.prompt.x+'px',top:f.prompt.y+'px',width:f.prompt.w+'px',height:'auto',margin:'0',zIndex:'40',pointerEvents:'none',transformOrigin:org,overflow:'visible'});document.body.append(g);
-  const ga=g.animate([{transform:'none',opacity:1},{opacity:0,offset:.38},{transform:'translate('+(nx-ox)+'px,'+(r.top-f.prompt.y)+'px) scale('+k+')',opacity:0}],{duration:D,easing:ease,fill:'forwards'});ga.onfinish=ga.oncancel=()=>g.remove();
-  target.style.transformOrigin=org;target.animate([{transform:'translate('+(ox-nx)+'px,'+(f.prompt.y-r.top)+'px) scale('+(1/k)+')',opacity:0},{opacity:0,offset:.22},{opacity:1,offset:.55},{transform:'none',opacity:1}],{duration:D,easing:ease})}
+  const late=f.type==='basic'; // flashcards: the photo leads — the question text changes size only while it travels with it, never ahead of it (user 2026-12-12)
+  const ga=g.animate(late?[{transform:'none',opacity:1},{opacity:1,offset:.3},{opacity:0,offset:.62},{transform:'translate('+(nx-ox)+'px,'+(r.top-f.prompt.y)+'px) scale('+k+')',opacity:0}]:[{transform:'none',opacity:1},{opacity:0,offset:.38},{transform:'translate('+(nx-ox)+'px,'+(r.top-f.prompt.y)+'px) scale('+k+')',opacity:0}],{duration:D,easing:ease,fill:'forwards'});ga.onfinish=ga.oncancel=()=>g.remove();
+  target.style.transformOrigin=org;target.animate([{transform:'translate('+(ox-nx)+'px,'+(f.prompt.y-r.top)+'px) scale('+(1/k)+')',opacity:0},{opacity:0,offset:late?.4:.22},{opacity:1,offset:late?.8:.55},{transform:'none',opacity:1}],{duration:D,easing:ease})}
  if(morph)q.querySelectorAll('.choice[data-index]').forEach(el=>morphChoice(el,f.choices[el.dataset.index],D,ease));
  else{
   // multiple choice: first the question column settles (narrows smoothly, its text and choices reflow inside it), then the explanation comes in beside it
@@ -455,11 +461,12 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
    q.querySelectorAll('.choice[data-index]').forEach((el,k)=>el.animate?.([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:300,delay:80+k*28,easing:ease,fill:'backwards'}));target?.animate?.([{opacity:.3},{opacity:1}],{duration:260,easing:ease})}
   else{const slide=el=>{const o=el===target?f.prompt:f.choices[el.dataset.index];if(!o||!el.animate)return;const r=el.getBoundingClientRect(),dx=o.x-r.left,dy=o.y-r.top;if(Math.abs(dx)+Math.abs(dy)>1)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D,easing:ease})};if(target)slide(target);q.querySelectorAll('.choice[data-index]').forEach(slide)}}
  const fade=(el,from,delay)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:360,delay,easing:ease,fill:'backwards'});
- const ENTER={flashans:['translateY(18px) scale(.97)',150],sideans:['translateX(24px)',D-160],bodyans:['translateY(8px)',170],hint:['translateY(-4px)',60],count:['translateY(-4px)',120],labs:['translateY(-4px)',140],photo:['scale(.96)',120],fphoto:['scale(.96)',80]};
+ const ENTER={flashans:['translateY(14px) scale(.98)',Math.round(D*.6)],sideans:['translateX(24px)',D-160],bodyans:['translateY(8px)',170],hint:['translateY(-4px)',60],count:['translateY(-4px)',120],labs:['translateY(-4px)',140],photo:['scale(.96)',120],fphoto:['scale(.96)',80]};
  for(const [k,sel] of REVEAL_PARTS){const o=f.parts[k],found=q.querySelector(sel),el=found&&!found.closest('details:not([open])')&&found.getBoundingClientRect().width?found:null; // hidden (e.g. inside the closed photo fold) counts as gone
   if(o&&k==='photo'&&!el){const fold=q.querySelector('.photo-fold:not([open]) summary');if(fold){ghost(o,fold.getBoundingClientRect());continue}}
-  if(o&&el)glide(el,o,{scale:k==='photo'||k==='fphoto'});else if(o)ghost(o);else if(el&&ENTER[k]){if(ENTER[k][0]==='grow'){const h=el.getBoundingClientRect().height;el.animate?.([{height:'0px',opacity:0,overflow:'hidden'},{height:h+'px',opacity:1,overflow:'hidden'}],{duration:280,easing:ease})}else fade(el,...ENTER[k])}}
- fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',f.type==='basic'?170:D-60)})}
+  if(o&&el)glide(el,o,{scale:k==='photo'||k==='fphoto',yOnly:k==='head'});else if(o)ghost(o);else if(el&&ENTER[k]){if(ENTER[k][0]==='grow'){const h=el.getBoundingClientRect().height;el.animate?.([{height:'0px',opacity:0,overflow:'hidden'},{height:h+'px',opacity:1,overflow:'hidden'}],{duration:280,easing:ease})}else fade(el,...ENTER[k])}}
+ if(f.type==='basic'&&revealed)fade(q.querySelector('.flash-exp'),'translateY(6px)',Math.round(D*.6)+140); // the explanation last, after its answer
+ fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',f.type==='basic'?D*.6:D-60)}}
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  if(s.busy)return true;
@@ -703,7 +710,7 @@ let pinQueued=false;
 function pinTick(){pinQueued=false;const head=document.querySelector('.active-study .study-card-head');if(!head){return}
  const header=document.querySelector('body>header,header');let vis=Math.max(0,header?header.getBoundingClientRect().bottom:0);
  for(let e=head.parentElement;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll|hidden|clip)/.test(cs.overflowY))vis=Math.max(vis,e.getBoundingClientRect().top+e.clientTop)}
- const pin=(el,top,limit)=>{if(!el)return 0;const cur=parseFloat(el.dataset.pin||0)||0,r=el.getBoundingClientRect(),natural=r.top-cur,room=limit-(natural+r.height);const shift=Math.max(0,Math.min(top-natural,room));
+ const pin=(el,top,limit)=>{if(!el)return 0;const cur=parseFloat(el.dataset.pin||0)||0,r=el.getBoundingClientRect(),natural=r.top-cur,room=limit-(natural+r.height);let shift=Math.max(0,Math.min(top-natural-2,room));if(shift<1)shift=0; // 2px slack: the head's own top padding may tuck under the edge — at rest it used to sit pinned by ~2px and twitch when animations toggled the clipping
   if(Math.abs(shift-cur)>.5){el.dataset.pin=shift;el.style.transform=shift?'translateY('+shift+'px)':'';}el.classList.toggle('stuck',shift>0);return shift?r.height:0};
  const body=head.parentElement.getBoundingClientRect(),hh=pin(head,vis,body.bottom);
  // the count pill can sit in its own scroller (photo questions: the choices column scrolls by itself) — measure ITS clipping ancestors,
