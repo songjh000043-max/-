@@ -1742,3 +1742,10 @@ body[data-route=study] main{overflow-x:clip}
 .study-title .study-deck-name{margin:0;font-size:clamp(19px,1.7vw,25px);line-height:1.2;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .study-title .study-deck-desc{margin:0;font-size:12.5px;line-height:1.35;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:850px){.study-title .study-deck-name{font-size:17px}.study-title .study-deck-desc{font-size:11.5px}.study-heading{gap:10px}}
+/* the ‹ › beside the card move like the › on 다시 보기 / 암기 완료: › slides right, ‹ slides left (user 2026-12-12) */
+.study-stage>.study-arrow .nav-arrow svg{transition:transform .15s ease}
+@media(hover:hover){
+ .study-stage>.study-arrow .nav-arrow:not(:disabled):hover svg{transform:translateX(3px)}
+ .study-stage>.study-arrow .nav-arrow[data-action="study-prev"]:not(:disabled):hover svg{transform:translateX(-3px)}
+}
+.study-stage>.study-arrow .nav-arrow:hover>svg{animation:none}
