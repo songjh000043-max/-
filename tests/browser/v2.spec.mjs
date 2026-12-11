@@ -895,3 +895,20 @@ test('다른 덱에서 가져오기 keeps 내 드라이브 and 공유 드라이�
  await expect(shared).toContainText('공유 드라이브');await expect(shared).toContainText('공유 폴더');await expect(shared).not.toContainText('다른 내 덱');
  expect(await page.evaluate(()=>getComputedStyle(document.querySelector('.shelf-zone-shared')).backgroundColor!==getComputedStyle(document.querySelector('.shelf-zone-mine')).backgroundColor)).toBeTruthy();
 });
+
+test('the admin edits shared-drive cards in place and the change is written to the shared drive',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);
+ await page.evaluate(async()=>{const st={schema:2,folders:[],decks:[{id:'sd',name:'공유 덱',folderId:null,color:'#57c84d',description:'',sourceId:'orig'}],cards:[{id:'c1',deckId:'sd',type:'basic',front:'Old front',back:'Back',frontMedia:[],backMedia:[]},{id:'c2',deckId:'sd',type:'basic',front:'Second',back:'B2',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
+  window.__shared={revision:1,state:st,writes:0};
+  await window.__dcUseSharedDrive({isAdmin:true,email:'admin@test',read:async()=>({revision:window.__shared.revision,manifest:null,state:structuredClone(window.__shared.state)}),head:async()=>window.__shared.revision,
+   write:async(state,base)=>{if(base.revision!==window.__shared.revision)throw Error('stale');window.__shared={revision:base.revision+1,state:structuredClone(state),writes:window.__shared.writes+1};return{revision:window.__shared.revision,manifest:null,state}}})});
+ const sec=page.locator('.shared-section');await expect(sec.locator('.decktile')).toHaveCount(1);await expect(sec.locator('[data-action="open-deck"]')).toBeVisible();
+ await sec.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Old front');await expect(page.locator('[data-action="study-edit"]')).toBeVisible();
+ await page.locator('[data-action="study-edit"]').click();await page.locator('#quick-front').fill('New front');await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('New front');
+ await expect.poll(()=>page.evaluate(()=>window.__shared.state.cards.find(c=>c.id==='c1')?.front)).toBe('New front');
+ const sh=await page.evaluate(()=>window.__shared);expect(sh.writes).toBe(1);expect(sh.state.decks[0].sourceId).toBe('orig');expect(sh.state.decks[0].shared).toBeUndefined();expect(sh.state.decks[0].studySettings).toBeUndefined();expect(sh.state.cards).toHaveLength(2);
+ // deck edit works on the shared deck too
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'home');await page.locator('.shared-section [data-action="open-deck"]').click();await addBasic(page,'Added by admin','A3');await finishDeck(page);
+ await expect.poll(()=>page.evaluate(()=>window.__shared.state.cards.length)).toBe(3);expect(await page.evaluate(()=>window.__shared.state.cards.some(c=>c.front==='Added by admin'&&c.deckId==='sd'))).toBeTruthy();
+ await expect(page.locator('.shared-section .decktile')).toHaveCount(1);await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(0);
+});

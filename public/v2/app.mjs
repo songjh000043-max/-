@@ -24,7 +24,7 @@ function persistDrafts(){const data=structuredClone(ctx.drafts),key=accountKey+'
 async function mutate(fn,{render=true,allowShared=false}={}){
  if(ctx.locked)throw Error('데이터 연결 중입니다.');
  const key=accountKey;
- const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=structuredClone(expected);const result=await fn(next);M.validate(next);if(!allowShared&&M.sharedChanged(expected,next))throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();return result});writeQueue=job;return job
+ const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=structuredClone(expected);const result=await fn(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();if(touchedShared)pushShared();return result});writeQueue=job;return job
 }
 let stopCapture=null,cancelDrag=null,cancelShelf=null;
 let lastInteraction=performance.now(),pendingActions=0;const activePointers=new Set();
@@ -222,7 +222,7 @@ async function leaveWorkshop(){
  }finally{w.leaving=false}
 }
 function openFolder(id){ctx.folderId=id||null;route('home')}
-function openDeck(id){if(ctx.work?.deckId===id){route('deck');return}const d=item(ctx.state,'deck',id);if(!d)return toast('덱을 찾을 수 없습니다.');if(d.shared)return toast(M.SHARED_LOCKED);ctx.deckId=id;ctx.folderId=d.folderId;return openWorkshop(id)}
+function openDeck(id){if(ctx.work?.deckId===id){route('deck');return}const d=item(ctx.state,'deck',id);if(!d)return toast('덱을 찾을 수 없습니다.');if(d.shared&&!ctx.sharedDrive?.isAdmin)return toast(M.SHARED_LOCKED);ctx.deckId=id;ctx.folderId=d.folderId;return openWorkshop(id)}
 dialog.addEventListener('click',e=>{const button=e.target.closest('button[type="button"][value]');if(!button||!dialog.open)return;if(button.value==='cancel'||button.value==='discard'&&button.id==='modalDiscard'&&!button.hidden){e.preventDefault();dialog.close(button.value)}});
 function ask(title,body,{ok='확인',cancel='취소',danger=false,onOpen=null,readValues=null,chooser=false,discard=null,info=false}={}){
  if(dialog.open)return Promise.resolve(null);cancelDrag?.();$('#modalOK').disabled=false;dialog.classList.toggle('chooser',chooser);$('#modalOK').hidden=chooser||info; // Save/OK sits next to the close (X) button; X = cancel
@@ -420,13 +420,21 @@ function sizeDrawer(){const root=document.documentElement,rect=header.getBoundin
 if('ResizeObserver' in window)new ResizeObserver(sizeDrawer).observe(header);
 window.addEventListener('resize',sizeDrawer);window.visualViewport?.addEventListener('resize',sizeDrawer);window.visualViewport?.addEventListener('scroll',sizeDrawer);sizeDrawer();
 // Shared drive: read the server copy and refresh this account's read-only mirror (personal study data is kept).
-async function loadShared({quiet=true}={}){const drive=ctx.sharedDrive;if(!drive||ctx.sharedLoading)return;ctx.sharedLoading=true;if(ctx.route==='home'&&ctx.drive==='shared')draw();
+async function loadShared({quiet=true}={}){const drive=ctx.sharedDrive;if(!drive||ctx.sharedLoading||ctx.sharedPending)return;ctx.sharedLoading=true;if(ctx.route==='home'&&ctx.drive==='shared')draw();
  try{const r=await drive.read();if(drive!==ctx.sharedDrive)return;ctx.sharedBase={revision:r.revision,manifest:r.manifest};
   const mirrored=ctx.state.settings.sharedRevision===r.revision&&ctx.state.decks.filter(d=>d.shared).length===r.state.decks.length;
   if(!mirrored)await mutate(s=>{M.applySharedMirror(s,r.state);s.settings.sharedRevision=r.revision},{allowShared:true,render:false});
   ctx.sharedAt=Date.now();ctx.sharedError='';if(!quiet)toast('공유 드라이브를 새로 불러왔어요.')}
  catch(e){ctx.sharedError=e.message||'불러오기 실패';console.warn('shared drive',e);if(!quiet)toast('공유 드라이브를 불러오지 못했어요: '+ctx.sharedError)}
  finally{ctx.sharedLoading=false;if(ctx.route==='home')draw()}}
+// Admin edits shared-drive items in place (deck edit, card edit/delete, names): the mirror is the truth and is written to the server
+// right after each change, one write at a time; while a write is pending, refreshing the mirror from the server is skipped so the edit isn't undone.
+// Local/preview only (never on the production hosts): lets tests plug in an in-memory shared drive to exercise the admin path.
+if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcUseSharedDrive=drive=>{ctx.sharedDrive=drive;ctx.sharedAt=0;return loadShared()};
+let sharedPush=Promise.resolve(),sharedQueued=false;
+function pushShared(){if(sharedQueued)return;sharedQueued=true;ctx.sharedPending=true;
+ sharedPush=sharedPush.catch(()=>{}).then(async()=>{sharedQueued=false;const drive=ctx.sharedDrive;if(!drive?.isAdmin)return;const base=await drive.read();const next=M.mirrorToShared(structuredClone(base.state),ctx.state);const r=await drive.write(next,base);ctx.sharedBase={revision:r.revision,manifest:r.manifest};ctx.sharedAt=Date.now();await mutate(s=>{s.settings.sharedRevision=r.revision},{allowShared:true,render:false});toast('공유 드라이브에 저장했어요.')})
+  .catch(e=>{console.warn('shared push',e);toast('공유 드라이브 저장 실패: '+(e?.message||e)+' · 이 기기에는 남아 있어요. 다시 수정하면 다시 저장해요.')}).finally(()=>{if(!sharedQueued)ctx.sharedPending=false})}
 // Admin only: always edit the latest server copy, then publish it and refresh the mirror.
 async function sharedWrite(change,message){const drive=ctx.sharedDrive;if(!drive?.isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');ctx.locked||toast('공유 드라이브 저장 중…');
  const base=await drive.read();const next=structuredClone(base.state);change(next);await drive.write(next,base);ctx.sharedAt=0;await loadShared();if(message)toast(message)}

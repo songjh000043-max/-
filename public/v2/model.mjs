@@ -356,6 +356,17 @@ export function applySharedMirror(s,shared){
  if(oldRefs.size){const used=new Set([...s.cards,...s.trash.flatMap(e=>arr(e.cards).map(r=>r.item))].flatMap(cardRefs));for(const ref of oldRefs)if(!used.has(ref))delete s.media[ref]}
  return s
 }
+/** Admin editing the shared drive in place: rebuild the server's shared state from this account's mirror.
+ Personal fields (stars, study settings) are left out; each item's sourceId (link to the admin's own original) is kept from the server copy. */
+export function mirrorToShared(sh,s){
+ const src=new Map([...sh.folders,...sh.decks].map(x=>[x.id,x.sourceId])),keepSource=(x,y)=>{if(src.get(x.id))y.sourceId=src.get(x.id);return y};
+ const deckIds=new Set(s.decks.filter(d=>d.shared).map(d=>d.id));
+ sh.folders=s.folders.filter(f=>f.shared).map(f=>{const y=clone(f);delete y.shared;delete y.star;return keepSource(f,y)});
+ sh.decks=s.decks.filter(d=>d.shared).map(d=>{const y=clone(d);delete y.shared;delete y.star;delete y.studySettings;return keepSource(d,y)});
+ sh.cards=s.cards.filter(c=>deckIds.has(c.deckId)).map(c=>{const y=clone(c);y.star=false;return y});
+ const refs=new Set(sh.cards.flatMap(cardRefs));sh.media=Object.fromEntries([...refs].filter(r=>s.media[r]||sh.media?.[r]).map(r=>[r,clone(s.media[r]||sh.media[r])]));
+ return sh
+}
 /** Copy shared folders/decks into the user's own drive (new ids, no link back, no study history). */
 export function copySharedToMine(s,items,target=null){
  if(target!==null&&(!s.folders.some(f=>f.id===target)||isSharedFolder(s,target)))throw Error('폴더 없음');

@@ -451,3 +451,11 @@ test('existing decks switch to 개별 once; a later 일괄 choice is kept',()=>{
  s.decks[0].studySettings.gradingMode='batch';M.normalizeLibrary(s);assert.equal(s.decks[0].studySettings.gradingMode,'batch');
  assert.equal(M.empty().settings.gradingIndividual,true);
 });
+
+test('mirrorToShared rebuilds the shared drive from the admin mirror without personal fields, keeping sourceId',()=>{
+ const sh={schema:2,folders:[{id:'f',name:'F',parentId:null,sourceId:'of'}],decks:[{id:'d',name:'D',folderId:'f',sourceId:'od'}],cards:[{id:'c',deckId:'d',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{x:{data:'data:image/png;base64,AA=='}},settings:{}};
+ const s=M.empty();M.applySharedMirror(s,sh);s.decks[0].studySettings={gradingMode:'batch'};s.folders[0].star=true;s.cards[0].front='Q2';s.cards[0].star=true;s.decks.push({id:'mine',name:'Mine',folderId:null});
+ const out=M.mirrorToShared(structuredClone(sh),s);
+ assert.equal(out.cards[0].front,'Q2');assert.equal(out.cards[0].star,false);assert.equal(out.decks.length,1);assert.equal(out.decks[0].sourceId,'od');assert.equal(out.folders[0].sourceId,'of');
+ assert.equal(out.decks[0].shared,undefined);assert.equal(out.decks[0].studySettings,undefined);assert.equal(out.folders[0].star,undefined);assert.deepEqual(out.media,{});
+});

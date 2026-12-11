@@ -71,7 +71,7 @@
 
 ## 4b. 공유 드라이브 (2026-12-11)
 - 각 사용자 상태 안에 **읽기 전용 미러**: 폴더/덱 `shared:true`, 카드는 공유 덱 소속. `M.applySharedMirror`가 서버본으로 교체하면서 개인 데이터(ratings·sessions·카드/폴더 star·덱 studySettings)는 같은 id로 유지. settings.sharedRevision으로 중복 적용 방지.
-- `mutate`는 `M.sharedChanged(before,after)`면 거절(SHARED_LOCKED). 미러 갱신·백업 복원만 `{allowShared:true}`. 개인 필드(star, studySettings)만 허용.
+- `mutate`는 `M.sharedChanged(before,after)`면 거절(SHARED_LOCKED) — **단 관리자(ctx.sharedDrive.isAdmin)는 허용**하고 커밋 뒤 `pushShared()`가 서버 최신본을 읽어 `M.mirrorToShared`(미러→공유 상태, 개인 필드 제외·sourceId는 서버 것 유지)로 덮어 씀(한 번에 하나, 대기 중이면 합침; 대기 중엔 loadShared 건너뜀 — 편집이 서버 옛것으로 되돌아가지 않게). 관리자 UI: 공유 덱 타일에 '덱 편집'·제목/설명 바로 수정, 학습 화면 카드 수정/삭제, 덱 편집 폴더 목록은 공유 폴더만(2026-12-11 사용자 '공유 드라이브를 직접 수정'). 미러 갱신·백업 복원만 `{allowShared:true}`. 개인 필드(star, studySettings)만 허용. 테스트용 `window.__dcUseSharedDrive(fakeDrive)`(운영 호스트 외에서만).
 - 홈 루트 = 위 `.shared-section`(공유 드라이브) + 아래 '내 드라이브'(툴바 왼쪽 `.drive-title`), 탭 없음. 폴더 안에서는 그 폴더의 드라이브만(`ctx.drive`는 현재 폴더로 결정). 공유 타일: 복사(share-copy → `M.copySharedToMine`, 새 id·연결 없음·학습기록 없음)·별표·내 학습 초기화만. 관리자: 내 드라이브 선택바 '공유 드라이브에 올리기'(share-publish → `M.publishToShared`, sourceId로 같은 원본은 같은 공유 id 유지 → 사용자 기록 보존), 공유 타일 '내리기'(share-remove).
 - 공유 카드 학습 화면은 수정/삭제 버튼 없음. 폴더 선택 목록·카드 이동 대상에서 공유 폴더/덱 제외, 연결 카드 수정 대상에서도 제외.
 - 미리보기/로컬은 로그인 없음 → 테스트는 백업 복원으로 shared 플래그 상태를 넣어 확인. 규칙 테스트(tests/firestore-rules.test.mjs)는 에뮬레이터 필요(CI 미실행).
