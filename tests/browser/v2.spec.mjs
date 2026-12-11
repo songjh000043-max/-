@@ -807,6 +807,10 @@ test('MCQ retry button clears the answer for an immediate retry; choice photo zo
  await page.locator('[data-action="study-retry-card"]').click();await expect(page.locator('.choice.wrong,.choice.right')).toHaveCount(0);await expect(page.locator('.study-feedback')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.study-feedback')).toContainText('정답');
  await page.locator('.choice-zoom').first().click();await expect(page.locator('.image-viewer')).toBeVisible();await expect(page.locator('.image-viewer .iv-caption')).toContainText('(1/2)');await page.keyboard.press('ArrowRight');await expect(page.locator('.image-viewer .iv-caption')).toContainText('(2/2)');
+ // on a computer: zoom with the wheel, then clicking the photo glides back out instead of closing the viewer; clicking again glides in
+ const ivImg=page.locator('.image-viewer img'),box=await ivImg.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,-400);await expect(page.locator('.image-viewer')).toHaveClass(/zoomed/);
+ await page.mouse.click(box.x+box.width/2,box.y+box.height/2);await expect(page.locator('.image-viewer')).toBeVisible();await expect(page.locator('.image-viewer')).not.toHaveClass(/zoomed/);
+ await page.mouse.click(box.x+box.width/2,box.y+box.height/2);await expect(page.locator('.image-viewer')).toHaveClass(/zoomed/);await expect(page.locator('.image-viewer .iv-caption')).toContainText('250%');
  await page.keyboard.press('Escape');await expect(page.locator('.image-viewer')).toHaveCount(0);await expect(page.locator('.study-position')).toHaveText('1 / 1');
 });
 

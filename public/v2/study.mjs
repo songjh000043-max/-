@@ -107,7 +107,10 @@ function openImageViewer(items,start=0){if(!items.length)return;document.querySe
  // click the photo: glide in (at the pointer) / glide back out
  const smooth=()=>{img.classList.add('iv-smooth');clearTimeout(img._smooth);img._smooth=setTimeout(()=>img.classList.remove('iv-smooth'),320)};
  img.addEventListener('dblclick',e=>e.preventDefault());
- v.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('.iv-close'))return close();if(e.target.closest('.iv-prev'))return go(-1);if(e.target.closest('.iv-next'))return go(1);if(e.target===img&&!moved){smooth();if(s>1){s=1;apply()}else zoomAt(2.5,e.clientX,e.clientY);return}if(e.target===img||moved){moved=false;return}if(e.target===stage||e.target===v||e.target.closest('.iv-bar')&&!e.target.closest('button,.iv-caption'))close()});
+ // The click's target can't be trusted here: pressing on the photo captures the pointer to the stage, so the click lands on the stage
+ // (that closed the viewer on a computer after zooming) — decide by where the pointer actually is.
+ const onImg=e=>{const r=img.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom};
+ v.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('.iv-close'))return close();if(e.target.closest('.iv-prev'))return go(-1);if(e.target.closest('.iv-next'))return go(1);const hit=e.target===img||(e.target===stage||e.target===v)&&onImg(e);if(hit&&!moved){smooth();if(s>1){s=1;apply()}else zoomAt(2.5,e.clientX,e.clientY);return}if(hit||moved){moved=false;return}if(e.target===stage||e.target===v||e.target.closest('.iv-bar')&&!e.target.closest('button,.iv-caption'))close()});
  window.addEventListener('keydown',key,true);window.addEventListener('resize',layout);document.body.append(v);show();v.querySelector('.iv-close').focus({preventScroll:true});
  if(motionOK())stage.animate?.([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok}}
