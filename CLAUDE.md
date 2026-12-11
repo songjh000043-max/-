@@ -107,7 +107,7 @@
 - 새 폴더/새 덱 아이콘 = library-ui `folderPlus`/`deckPlus`(카드 겹침+플러스, 앞 카드 채움 --deck-plus-bg; 초록 버튼은 --lime).
 - 홈/폴더에 덱이 없으면 '없습니다' 문구 대신 `.empty-create` 타일(새 폴더/새 덱, data-action=empty-create — direct-create와 같은 처리, 테스트의 direct-create 로케이터와 겹치지 않게 이름 분리).
 - 다른 덱에서 가져오기 목록: 행 클릭=토글(전에는 단일 선택으로 초기화돼 버그), 이번 편집에서 이동 예정인 카드는 원래 덱 목록·개수에서 숨김(`movedHere`).
-- **다른 화면에서 로고·사이드바 '홈' = 떠날 때의 홈 그대로**(2026-12-12 사용자 '어디 갔다와도 폴더·스크롤 전부 그대로': navigateMenu가 `homeScroll`(route()가 홈을 떠날 때 {folder,y} 저장)의 폴더로 되돌리고 route()가 스크롤 복원; 12-11의 '홈 루트로'는 폐기). **홈에 있을 때 다시 누르면** 폴더 밖/맨 위로. 학습에서 바로 홈도 떠날 때의 홈. **예외: 학습 중 설정·휴지통·즐겨찾기·임시 저장으로 갔다가(그 사이 여러 번 오가도) 홈/로고를 누르면 보던 카드로 복귀**(`ctx.suspendedStudy`, route()는 그 네 화면에선 안 지움; 2026-12-12 사용자 '옛날에 고쳐놓은 거 다시 돌려놔' — 12-11에 홈 루트 요청 때 같이 지웠던 것). 학습에서 바로 홈을 누르면 홈 루트. 폴더 안 도구 줄 '폴더 초기화'(reset-folder → app resetFolder: 확인창(덱 수·체크된 장수) → `M.resetFolder`(=`folderDecks`(하위 포함)마다 resetDeck) → 되돌리기 토스트; 공유 폴더도 내 기록만). 폴더 타일에도 있음(박스형 폴더 타일은 이름 줄 아래 아이콘 줄로 — 아이콘이 늘면 이름이 잘려서). 학습 진행 칸 hover는 밝기만(전역 `button:not(:disabled):hover` 배경 --sub가 칸을 하얗게 만들어서 상태별 배경을 다시 지정).
+- **다른 화면에서 로고·사이드바 '홈' = 떠날 때의 홈 그대로**(2026-12-12 사용자 '어디 갔다와도 폴더·스크롤 전부 그대로': navigateMenu가 `homeScroll`(route()가 홈을 떠날 때 {folder,y} 저장)의 폴더로 되돌리고 route()가 스크롤 복원; 12-11의 '홈 루트로'는 폐기). **홈에 있을 때 다시 누르면** 폴더 밖/맨 위로. 폰 메뉴 서랍: setSidebar가 열 때 scrollY를 `drawerY`로 기억·닫을 때 되돌리고, route()는 홈 위치를 `drawerY??scrollY`로 기록(서랍 잠금 중 스크롤이 움직여도 홈 위치가 안 바뀜). 테스트 'phone: the menu drawer keeps the 홈 scroll…'. 2026-12-12: 177(홈 유지)은 테스트 헬퍼 setAutoMove가 홈=루트를 기대해서 CI 실패·미배포였음 → 178에 같이 배포. 학습에서 바로 홈도 떠날 때의 홈. **예외: 학습 중 설정·휴지통·즐겨찾기·임시 저장으로 갔다가(그 사이 여러 번 오가도) 홈/로고를 누르면 보던 카드로 복귀**(`ctx.suspendedStudy`, route()는 그 네 화면에선 안 지움; 2026-12-12 사용자 '옛날에 고쳐놓은 거 다시 돌려놔' — 12-11에 홈 루트 요청 때 같이 지웠던 것). 학습에서 바로 홈을 누르면 홈 루트. 폴더 안 도구 줄 '폴더 초기화'(reset-folder → app resetFolder: 확인창(덱 수·체크된 장수) → `M.resetFolder`(=`folderDecks`(하위 포함)마다 resetDeck) → 되돌리기 토스트; 공유 폴더도 내 기록만). 폴더 타일에도 있음(박스형 폴더 타일은 이름 줄 아래 아이콘 줄로 — 아이콘이 늘면 이름이 잘려서). 학습 진행 칸 hover는 밝기만(전역 `button:not(:disabled):hover` 배경 --sub가 칸을 하얗게 만들어서 상태별 배경을 다시 지정).
 - 홈 → 다른 화면(덱 등, 메뉴 아님) → 홈: route()가 같은 폴더면 스크롤 복원(homeScroll). 덱 편집 중 사이드바 이동 시 '저장' 후에도 원래 가려던 화면으로.
 - 전역 버튼 hover: `:where()` 0 특이도로 밝기만(위치 이동 X — 테스트 클릭 불안정·덜컹거림). 테마 스위치·switch·grip·.choice 등은 제외(테마 스위치는 원래 모양 유지 요청). 스위치/세그먼트는 hover 링. 홈 격자/목록은 `.layout-switch` 슬라이딩 스위치 + FLIP 애니메이션(app animateLibraryLayout). 덱 제목/설명 인라인 수정은 **한 번 클릭**(main click 핸들러, 선택 모드·드래그·더블클릭 2번째는 무시)으로 요소 자체를 contenteditable(plaintext-only)로 — 위치·글꼴 그대로, 밑줄 없음(hover 틴트만), iOS는 index.html에서 maximum-scale=1로 입력 확대 방지.
 - 학습 화면 단축키는 포커스가 입력칸이면 무시됨 → 스위치(checkbox)는 예외로 두고 keydown 때 blur(studyKey). 새 입력 요소를 학습 화면에 넣으면 같은 점 확인.
@@ -151,7 +151,7 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1797023693-6ba0).
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1797025205-ea6d).
 - 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
