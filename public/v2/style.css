@@ -1477,3 +1477,34 @@ body[data-route=study] main{overflow-x:clip}
 .sticky-tools.stuck{box-shadow:0 9px 10px -10px #2a3b5245}
 .sticky-tools.stuck::before{border-bottom:1px solid var(--line)}
 @media(max-width:600px){.library-toolbar .folder-reset span{display:none}.library-toolbar .folder-reset{padding-inline:10px}}
+/* sidebar cloud controls: two full-width rows with icons (labels got longer: 클라우드에 저장 / 이전 기록 불러오기) */
+.sync-actions{grid-template-columns:minmax(0,1fr);gap:6px}
+.sync-actions button{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:36px;padding:7px 12px;font-size:12.5px;font-weight:750;white-space:nowrap;text-align:left}
+.sync-actions button svg{flex:none}
+.sync-actions button span{overflow:hidden;text-overflow:ellipsis}
+.sync-actions #syncPull{background:var(--surface);color:var(--sky-ink)}
+@media(max-width:850px){.sync-actions button{min-height:42px;font-size:13px}}
+/* Desktop list rows, slimmer (user 2026-12-11): description on one line (same slot for every row when any deck has one);
+   a description that doesn't fit drops down in full on hover (.deck-desc-pop, only when app marks it .is-clamped). */
+.deck-desc-pop{display:none}
+@media(min-width:851px){
+ .deckgrid.library-list .decktile{padding:5px 12px;row-gap:2px;min-height:0;position:relative}
+ .deckgrid.library-list .decktile .deck-intro{gap:0;position:relative}
+ .deckgrid.library-list .decktile .tilehead{min-height:30px}
+ .deckgrid.library-list .decktile .tilehead .icon{width:30px;height:30px;min-height:30px;padding:5px}
+ .deckgrid.library-list .deck-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden;white-space:normal;min-height:0;max-height:1.4em;font-size:11.5px;line-height:1.4;margin:0 4px 1px 30px}
+ .deckgrid.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{display:none}
+ .deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{display:block;content:"";min-height:1.4em;font-size:11.5px;margin-bottom:1px}
+ .deckgrid.library-list .decktile .studybuttons button{min-height:30px;height:30px}
+ .deckgrid.library-list .decktile .compact-progress{height:12px}
+ .deckgrid.library-list .deck-desc-pop{display:block;position:absolute;left:24px;right:0;top:calc(100% - 2px);z-index:6;padding:8px 11px;border-radius:11px;background:var(--surface);border:1.5px solid var(--line);box-shadow:var(--float-shadow,0 10px 24px #10203a24);font-size:12px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none;transition:opacity .16s ease,transform .16s ease,visibility 0s linear .16s}
+ .deckgrid.library-list .deck-description.is-clamped:hover+.deck-desc-pop{opacity:1;visibility:visible;transform:none;transition-delay:.12s,.12s,0s}
+ .deckgrid.library-list .deck-description[contenteditable]+.deck-desc-pop{display:none}
+ .deckgrid.library-list{overflow:visible}
+ /* the list no longer clips (so the drop-down can show): round the end rows themselves */
+ .deckgrid.library-list>.decktile:first-child{border-top-left-radius:16px;border-top-right-radius:16px}
+ .deckgrid.library-list>.decktile:last-child{border-bottom-left-radius:16px;border-bottom-right-radius:16px}
+}
+/* the empty description slot must be exactly one description line tall (an empty pseudo still took its line-height) */
+.deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:1.35em;line-height:1.35;overflow:hidden}
+@media(min-width:851px){.deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:1.4em;line-height:1.4}}

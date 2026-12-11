@@ -35,7 +35,11 @@ export function historyRows(entries){return entries.map(x=>'<label class="histor
 /* Hosting preview URLs never open the production account or migrate cloud data. */
 export async function initAccount(ctx,hooks){
  const label=$('#syncStatus'),login=$('#login'),pushButton=$('#syncPush'),pullButton=$('#syncPull');
- const controls=(disabled,busy='')=>{pushButton.disabled=pullButton.disabled=disabled;pushButton.textContent=busy==='push'?'저장 중…':'↑ 서버에 저장';pullButton.textContent=busy==='pull'?'불러오는 중…':'↓ 불러오기'};
+ // Sidebar: 클라우드에 저장 (push now) / 이전 기록 불러오기 (pick a saved version) — the latest server copy is fetched automatically while the app loads.
+ const SVG=d=>'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
+ const ICON_PUSH=SVG('<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M12 20v-8M9 14.5l3-3 3 3"/>'),ICON_HISTORY=SVG('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/>');
+ const controls=(disabled,busy='')=>{pushButton.disabled=pullButton.disabled=disabled;pushButton.innerHTML=ICON_PUSH+'<span>'+(busy==='push'?'저장 중…':'클라우드에 저장')+'</span>';pullButton.innerHTML=ICON_HISTORY+'<span>'+(busy==='pull'?'불러오는 중…':'이전 기록 불러오기')+'</span>'};
+ const bootNote=t=>{const p=document.querySelector('#main .boot-state p');if(p)p.textContent=t};
  const status=t=>{label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral'};
  controls(true);
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
@@ -120,6 +124,13 @@ export async function initAccount(ctx,hooks){
     if(oldLocal?.dirty)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal)
    }
    if(g!==generation)return;
+   // While '학습 자료를 불러오는 중' is still on screen: if the server has a newer save and this device has nothing unsaved, take it now
+   // (user 2026-12-11: sync on open instead of pressing 불러오기). Slow/offline → go on with the device copy; the regular check follows.
+   if(!record.dirty&&navigator.onLine){try{bootNote('클라우드의 최신 기록을 확인하고 있어요.');status('서버 최신 자료 확인 중');const late=ms=>new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),ms));
+    const head=await Promise.race([remote.head(),late(8000)]);if(g!==generation)return;
+    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){bootNote('클라우드의 최신 기록을 받아오고 있어요.');status('서버 자료 불러오는 중');const rs=await Promise.race([remote.read(),late(20000)]);if(g!==generation)return;
+     if(rs?.state){record={state:M.normalizeLibrary(structuredClone(rs.state)),base:baseOnly(rs),version:record.version+1,dirty:false};await saveRecord(a,record)}}
+   }catch(e){console.warn('boot sync',e)}if(g!==generation)return}
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
