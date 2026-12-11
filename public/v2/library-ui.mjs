@@ -1,5 +1,6 @@
 
 import * as M from './model.mjs';
+import {explanationHtml} from './table-text.mjs';
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const $=q=>document.querySelector(q);
 export const typeNames={basic:'플래시카드',image:'사진 구조 맞히기',mcq:'객관식',text:'주관식',cloze:'빈칸',occlusion:'사진 가리기'};
@@ -57,7 +58,23 @@ function trashOrigin(ctx,e){if(e.folders.length||e.decks.length||!e.cards.length
  return '<p class="trash-origin">'+M.trashOrigins(ctx.state,e).map(g=>'<span class="trash-origin-item" title="'+esc(g.name)+'">'+icon('deck')+'<b>'+esc(g.name)+'</b><span class="trash-origin-pos">· '+placeText(g.positions)+' 카드</span>'+(g.gone?'<small>덱 없음 · 복구하면 \'복구된 카드\' 덱으로</small>':'')+'</span>').join('')+'</p>'}
 function trashWhere(ctx,parentId){const path=parentId?M.folderPath(ctx.state,parentId).map(f=>f.name):[];return '<p class="trash-origin"><span class="trash-origin-item">'+icon('folder')+'<b>'+esc(['홈',...path].join(' › '))+'</b><span class="trash-origin-pos">에 있던 항목</span></span></p>'}
 function trashDay(t){const d=new Date(t),today=new Date();const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();const diff=Math.round((day(today)-day(d))/864e5);return diff===0?'오늘':diff===1?'어제':d.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'})}
-function trashRow(ctx,e){
+// Everything inside a trash entry, read-only: each card with its answer, choices (✓ = correct), explanation, note and photos.
+function trashCard(ctx,c,pos){const st=ctx.state,img=ref=>{const u=mediaUrl(st,ref);return u?'<img src="'+esc(u)+'" alt="" loading="lazy">':''},photos=list=>(list||[]).map(img).join('');
+ const ans=c.type==='mcq'?'<ol class="td-choices">'+(c.options||[]).map((o,i)=>{const ok=M.answerIndices(c).includes(i),ph=photos(c.optionMedia?.[i]);return '<li class="'+(ok?'ok':'')+'"><span class="td-n">'+(i+1)+'</span><span>'+(ph&&M.choiceMarkerOnly(o)?'':esc(o))+(ph?'<span class="td-photos">'+ph+'</span>':'')+'</span>'+(ok?'<b class="td-mark">정답</b>':'')+'</li>'}).join('')+'</ol>'
+  :c.type==='cloze'?'<p class="td-back"><b>정답</b> '+esc(M.clozeAnswers?.(c.front)?.join(', ')||(String(c.front||'').match(/\{\{([^{}]+)\}\}/g)||[]).map(x=>x.slice(2,-2)).join(', '))+'</p>'
+  :'<div class="td-back"><b>정답</b> '+esc(c.back||'')+(c.backMedia?.length?'<span class="td-photos">'+photos(c.backMedia)+'</span>':'')+'</div>';
+ const exp=[c.type==='mcq'?c.back:'',c.explanation].map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n\n');
+ return '<article class="td-card"><div class="td-head"><span class="td-pos">'+(pos?pos+'번째':'')+'</span><span class="tag">'+esc(typeNames[c.type]||c.type)+'</span>'+(String(c.note||'').trim()?'<small>'+esc(c.note)+'</small>':'')+'</div>'
+  +'<div class="td-front">'+esc(c.type==='cloze'?String(c.front||'').replace(/\{\{([^{}]+)\}\}/g,'[$1]'):c.front||'')+'</div>'+(c.frontMedia?.length?'<div class="td-photos">'+photos(c.frontMedia)+'</div>':'')+(String(c.labs||'').trim()?'<pre class="td-labs">'+esc(c.labs)+'</pre>':'')
+  +ans+((c.accepted||[]).length?'<p class="td-sub">인정 답안: '+esc(c.accepted.join(', '))+'</p>':'')+(exp?'<div class="td-exp">'+explanationHtml(exp)+'</div>':'')+'</article>'}
+function trashDetail(ctx,e){const LIMIT=40,all=ctx.trashAll?.has(e.id);let shown=0;const cardsHtml=(list,posOf)=>{const out=[];for(const r of list){if(!all&&shown>=LIMIT)break;shown++;out.push(trashCard(ctx,r.item,posOf(r)))}return out.join('')};
+ let html='';
+ if(e.folders.length||e.decks.length){const byDeck=new Map();for(const r of e.cards){const k=r.item.deckId;if(!byDeck.has(k))byDeck.set(k,[]);byDeck.get(k).push(r)}
+  if(e.folders.length)html+='<p class="td-folders">'+icon('folder')+' '+e.folders.map(r=>esc(r.item.name)).join(' · ')+'</p>';
+  for(const r of e.decks){const list=byDeck.get(r.item.id)||[];html+='<section class="td-deck"><h4>'+icon('deck')+esc(r.item.name)+'<small>카드 '+list.length+'장</small></h4>'+(list.length?cardsHtml(list,x=>list.indexOf(x)+1):'<p class="small muted">카드 없음</p>')+'</section>'}}
+ else html=cardsHtml([...e.cards].sort((a,b)=>(a.pos??a.index)-(b.pos??b.index)),r=>r.pos||0);
+ const total=e.cards.length;return '<div class="trash-detail" id="trash-detail-'+esc(e.id)+'">'+html+(!all&&total>LIMIT?'<button type="button" class="td-more" data-action="trash-more" data-id="'+esc(e.id)+'">나머지 '+(total-LIMIT)+'장 더 보기</button>':'')+'</div>'}
+function trashRow(ctx,e){const open=!!ctx.trashOpen?.has(e.id);
  const f=e.folders.length,d=e.decks.length,c=e.cards.length,kind=f?'folder':d?'deck':'card';
  const label=kind==='folder'?'폴더':kind==='deck'?'덱':'카드',count=kind==='folder'?f:kind==='deck'?d:c;
  const first=kind==='folder'?e.folders[0].item.name:kind==='deck'?e.decks[0].item.name:plainFront(e.cards[0].item.front)||'(내용 없는 카드)';
@@ -66,9 +83,9 @@ function trashRow(ctx,e){
  const where=kind==='card'?trashOrigin(ctx,e):trashWhere(ctx,kind==='folder'?e.folders[0].item.parentId:e.decks[0].item.folderId);
  const time=new Date(e.deletedAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
  return '<div class="resultrow trash-row"><input type="checkbox" aria-label="휴지통 항목 선택" data-trash-check="'+esc(e.id)+'" '+(ctx.trashSelected.has(e.id)?'checked':'')+'>'
-  +'<div class="trash-kind kind-'+kind+'">'+icon(kind==='card'?'deck':kind)+'<b>'+count+'</b><small>'+label+'</small></div>'
-  +'<div class="grow trash-body"><p class="trash-title"><strong>'+esc(first)+'</strong>'+more+'</p>'+where+'<p class="trash-meta">'+time+' 삭제'+(inside?' · '+inside:'')+'</p></div>'
-  +'<div class="trash-actions"><button type="button" class="trash-restore" data-action="restore" data-id="'+esc(e.id)+'" aria-label="복구">'+icon('undo')+'<span>복구</span></button>'+ib('trash','영구 삭제','purge','data-id="'+esc(e.id)+'"','danger')+'</div></div>'}
+  +'<div class="trash-kind kind-'+kind+'" data-action="trash-toggle" data-id="'+esc(e.id)+'">'+icon(kind==='card'?'deck':kind)+'<b>'+count+'</b><small>'+label+'</small></div>'
+  +'<div class="grow trash-body" data-action="trash-toggle" data-id="'+esc(e.id)+'" role="button" tabindex="0" aria-expanded="'+(open?'true':'false')+'" title="눌러서 안의 내용 보기"><p class="trash-title"><strong>'+esc(first)+'</strong>'+more+'</p>'+where+'<p class="trash-meta">'+time+' 삭제'+(inside?' · '+inside:'')+'<span class="trash-peek">'+icon('chevron')+(open?'접기':'내용 보기')+'</span></p></div>'
+  +'<div class="trash-actions"><button type="button" class="trash-restore" data-action="restore" data-id="'+esc(e.id)+'" aria-label="복구">'+icon('undo')+'<span>복구</span></button>'+ib('trash','영구 삭제','purge','data-id="'+esc(e.id)+'"','danger')+'</div></div>'+(open?trashDetail(ctx,e):'')}
 export function trashView(ctx){const t=ctx.state.trash,cards=t.reduce((n,e)=>n+e.cards.length,0),decks=t.reduce((n,e)=>n+e.decks.length,0),folders=t.reduce((n,e)=>n+e.folders.length,0);
  const days=[];for(const e of t){const k=trashDay(e.deletedAt);if(days.at(-1)?.[0]!==k)days.push([k,[]]);days.at(-1)[1].push(e)}
  return '<div class="row between"><h1>휴지통</h1><button class="danger" data-action="empty-trash" '+(t.length?'':'disabled')+'>휴지통 비우기</button></div>'

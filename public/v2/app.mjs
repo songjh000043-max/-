@@ -274,6 +274,11 @@ async function onAction(d,b,e){
  case'star':if(k==='deck'&&!ctx.state.cards.some(c=>c.deckId===id)){toast('덱에 카드를 추가한 뒤 즐겨찾기를 등록하세요.');break}await mutate(s=>M.setFavorite(s,k,id));break;
  case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;
  case'duplicate':await mutate(s=>M.duplicate(s,k,id));toast('사본을 만들었습니다.');break;
+ case'trash-toggle':{ctx.trashOpen??=new Set();const ease='cubic-bezier(.2,.8,.2,1)',motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(ctx.trashOpen.has(id)){const el=document.getElementById('trash-detail-'+id);const finish=()=>{ctx.trashOpen.delete(id);draw()};if(el&&motion&&el.animate){const an=el.animate([{height:el.offsetHeight+'px',opacity:1},{height:'0px',opacity:0}],{duration:220,easing:'cubic-bezier(.4,0,.6,1)'});el.style.overflow='hidden';an.onfinish=finish}else finish()}
+  else{ctx.trashOpen.add(id);draw();const el=document.getElementById('trash-detail-'+id);if(el&&motion&&el.animate){el.animate([{height:'0px',opacity:0,overflow:'hidden'},{height:el.offsetHeight+'px',opacity:1,overflow:'hidden'}],{duration:300,easing:ease})}}
+  break}
+ case'trash-more':(ctx.trashAll??=new Set()).add(id);draw();break;
  case'restore':{const e=ctx.state.trash.find(x=>x.id===id),only=e&&!e.folders.length&&!e.decks.length?[...new Set(e.cards.map(r=>r.item.deckId))]:[],deck=only.length===1?ctx.state.decks.find(d=>d.id===only[0]):null;await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast(deck?'‘'+deck.name+'’ 덱의 원래 자리로 복원했어요.':'복원했습니다.');break}
  case'trash-select-all':ctx.trashSelected=new Set(ctx.state.trash.map(e=>e.id));draw();break;
  case'trash-select-none':ctx.trashSelected.clear();draw();break;
@@ -364,6 +369,8 @@ function editDeckInline(el){
 
 main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable){e.preventDefault();editDeckInline(el)}});
 let lastDeckTap=null;
+// Keyboard: Enter/Space on a clickable non-button (role=button) works like a click.
+main.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.trash-body[role=button][data-action]')){e.preventDefault();e.target.click()}});
 // One click (or tap) on a deck's title/description edits it in place.
 main.addEventListener('click',e=>{const el=e.target.closest('[data-deck-field]');if(!el||el.isContentEditable||ctx.selectMode||ctx.dragActive||e.detail>1||getSelection()?.toString())return;e.preventDefault();editDeckInline(el)});
 main.addEventListener('keydown',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable&&['Enter','F2'].includes(e.key)){e.preventDefault();editDeckInline(el)}});

@@ -82,7 +82,7 @@
 - 목록 변화 애니메이션: app `captureItems`/`flipItems`(draw 전후 같은 화면이면 남은 항목 이동·새 항목 페이드) — 덱 편집 카드 줄·휴지통·resultrow·empty-create만. 홈 타일은 정렬/드래그/레이아웃 자체 애니메이션과 충돌해서 제외.
 - JSON 내보내기: `M.exportCards/exportFile`(가져오기와 같은 형식, 사진 data URL, id·학습기록 없음; 덱 여러 개면 {decks:[{name,cards}]} — parseImportJSON이 펼쳐 읽음). 덱 타일 다운로드 아이콘(deck-export)·덱 편집 도구줄 'JSON 내보내기'(work-export, 전체)·홈/즐겨찾기 선택바·덱 편집 선택바 'JSON 내보내기'(공유 드라이브 제외), 학습 카드 공유 버튼(study-share): AI용 복사(`cardForAI`, 표는 `textForAI`로 마크다운 표)·JSON 복사·JSON 파일.
 - 아이콘 버튼 hover 시 아이콘 살짝 흔들림(`dc-icon-nudge`, 빈 화면 만들기 타일은 `dc-icon-pop`), 스위치·선지·뷰어 버튼 등 제외.
-- 휴지통 화면: 날짜별(오늘/어제/날짜) 묶음, 행=[체크][종류·개수 배지][제목(카드는 앞면, 2줄)+'외 n장' / 출처 칩 / 시각][복구 글자버튼·영구삭제]. 상단 요약 '삭제 기록 n건 · 카드 n장'.
+- 휴지통 화면: 날짜별(오늘/어제/날짜) 묶음, 행=[체크][종류·개수 배지][제목(카드는 앞면, 2줄)+'외 n장' / 출처 칩 / 시각][복구 글자버튼·영구삭제]. 상단 요약 '삭제 기록 n건 · 카드 n장'. 항목(제목 영역·배지) 클릭=펼쳐서 안의 내용 전부 보기(`trashDetail`/`trashCard`: 덱 내 순서·유형·문제·사진·선지(정답 표시)·정답·인정답·해설 표·메모, 덱/폴더 항목은 덱별로; 40장 넘으면 '더 보기'), ctx.trashOpen/trashAll(화면 상태만), 높이 애니메이션으로 여닫음.
 - 새 폴더/새 덱 아이콘 = library-ui `folderPlus`/`deckPlus`(카드 겹침+플러스, 앞 카드 채움 --deck-plus-bg; 초록 버튼은 --lime).
 - 홈/폴더에 덱이 없으면 '없습니다' 문구 대신 `.empty-create` 타일(새 폴더/새 덱, data-action=empty-create — direct-create와 같은 처리, 테스트의 direct-create 로케이터와 겹치지 않게 이름 분리).
 - 다른 덱에서 가져오기 목록: 행 클릭=토글(전에는 단일 선택으로 초기화돼 버그), 이번 편집에서 이동 예정인 카드는 원래 덱 목록·개수에서 숨김(`movedHere`).

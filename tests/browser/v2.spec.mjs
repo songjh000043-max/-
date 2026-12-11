@@ -850,3 +850,10 @@ test.describe('touch screens',()=>{test.use({hasTouch:true,isMobile:true,viewpor
   await swipe(-160);await expect(page.locator('.study-position')).toHaveText('2 / 2');await swipe(160);await expect(page.locator('.study-position')).toHaveText('1 / 2');
  });
 });
+test('clicking a trash entry shows everything inside it and folds back',async({page})=>{
+ await open(page);await make(page,'deck','Peek');await addBasic(page,'Peek question','Peek answer');await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');
+ await expect(page.locator('.trash-detail')).toHaveCount(0);await page.locator('.trash-body').first().click();
+ await expect(page.locator('.trash-detail')).toBeVisible();await expect(page.locator('.trash-detail .td-front')).toHaveText('Peek question');await expect(page.locator('.trash-detail .td-back')).toContainText('Peek answer');await expect(page.locator('.trash-detail .td-pos')).toHaveText('1번째');
+ await page.locator('.trash-body').first().click();await expect(page.locator('.trash-detail')).toHaveCount(0);
+});
