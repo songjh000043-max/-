@@ -55,7 +55,7 @@ test('one-shot ordering and deck favorites expand to individual cards',async()=>
  const s=await M.migrateLegacy(old);const a=s.decks[0],b=s.decks[1];a.star=true;M.normalizeLibrary(s);assert.equal(a.star,false);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>c.star));assert.ok(M.deckStarred(s,a.id));M.setFavorite(s,'deck',a.id);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>!c.star));M.setFavorite(s,'deck',b.id,true);assert.ok(M.deckStarred(s,b.id));M.sortLibrary(s,null,'name');assert.equal(s.settings.sort,'manual');const ids=s.decks.filter(d=>d.folderId===null).map(d=>d.id).reverse();M.reorder(s,'deck',ids,null);assert.deepEqual(s.decks.filter(d=>d.folderId===null).map(d=>d.id),ids)
 });
 
-import {makeWorkshop,commitWorkshop,copyCards,prefs} from '../public/v2/workshop.mjs';
+import {makeWorkshop,commitWorkshop,copyCards,prefs,touchWorkshopPref} from '../public/v2/workshop.mjs';
 test('workshop does not mutate the live library until commit; preserves ratings and copy independence',async()=>{
  const s=await M.migrateLegacy(old),before=structuredClone(s),draft=makeWorkshop(s,null);assert.deepEqual(s,before);assert.throws(()=>commitWorkshop(s,draft),/덱 이름/);draft.name='Copy';assert.throws(()=>commitWorkshop(s,draft),/한 장/);copyCards(draft,s,['c1']);const copy=commitWorkshop(s,draft,()=>{});assert.equal(s.cards.filter(c=>c.deckId===copy.id).length,1);assert.notEqual(s.cards.find(c=>c.deckId===copy.id).id,'c1');assert.equal(s.ratings.c1,'known');assert.equal(prefs(s,copy).autoCorrect,true);
  const edit=makeWorkshop(s,null,s.cards.find(c=>c.id==='c1').deckId);edit.name='Edited';s.ratings.c1='missed';commitWorkshop(s,edit,()=>{});assert.equal(s.ratings.c1,'missed');assert.equal(s.cards.find(c=>c.id==='c1').front,before.cards.find(c=>c.id==='c1').front)
@@ -127,7 +127,7 @@ test('explicit comma-separated PDF answers with six or more options',()=>{
 });
 
 test('obsolete autoWrong preference is ignored; old untouched draft remains clean',async()=>{
- const s=await M.migrateLegacy(old);s.settings.autoWrong=true;s.decks[0].studySettings={autoWrong:true,autoCorrect:false};assert.equal(Object.hasOwn(prefs(s,s.decks[0]),'autoWrong'),false);assert.equal(prefs(s,s.decks[0]).autoCorrect,true);s.settings.autoCorrect=false;assert.equal(prefs(s,s.decks[0]).autoCorrect,false);s.decks[0].studySettings.autoGrade=false;assert.equal(prefs(s,s.decks[0]).autoGrade,true);assert.equal(prefs(s,s.decks[0]).gradingMode,'batch');s.decks[0].studySettings.gradingMode='individual';assert.equal(prefs(s,s.decks[0]).gradingMode,'individual');
+ const s=await M.migrateLegacy(old);s.settings.autoWrong=true;s.decks[0].studySettings={autoWrong:true,autoCorrect:false};assert.equal(Object.hasOwn(prefs(s,s.decks[0]),'autoWrong'),false);assert.equal(prefs(s,s.decks[0]).autoCorrect,true);s.settings.autoCorrect=false;assert.equal(prefs(s,s.decks[0]).autoCorrect,false);s.decks[0].studySettings.autoGrade=false;assert.equal(prefs(s,s.decks[0]).autoGrade,true);assert.equal(prefs(s,s.decks[0]).gradingMode,'individual');s.decks[0].studySettings.gradingMode='individual';assert.equal(prefs(s,s.decks[0]).gradingMode,'individual');
  const d=makeWorkshop(s,null);d.initial.prefs.autoWrong=true;assert.equal(workshopChanged({workshop:d,state:d.workspace,drafts:[]}),false)
 });
 
@@ -342,7 +342,7 @@ test('choice photos: kept by media cleanup, aligned on quick edit, imported from
  M.collectMedia(s);assert.ok(s.media.k1);assert.equal(s.media.k2,undefined);M.validate(s);
  const {cards}=M.parseImportJSON(JSON.stringify([{question:'Q',options:['A','B'],answer:2,optionImages:[null,'data:image/png;base64,AA==']}]));
  assert.deepEqual(cards[0].optionMedia,[[],['data:image/png;base64,AA==']]);
- assert.equal(d.studySettings.gradingMode,'batch');assert.equal(d.studySettings.shuffleChoices,false);
+ assert.equal(d.studySettings.gradingMode,'individual');assert.equal(d.studySettings.shuffleChoices,false);
 });
 
 test('shared drive: admin publishes, everyone mirrors read-only, personal study data survives refresh, copy is independent',async()=>{
@@ -432,4 +432,15 @@ test('card search covers every written field (labs, accepted answers, source obj
  const t=M.cardSearchText(c);for(const w of ['동의어','해설','2025 기본평가','AST 120','강의록.pdf','12','34번','opt'])assert.ok(t.includes(w),w);
  const s=M.empty(),D=M.createDeck(s,'덱');s.decks[0].description='소화기 문족';s.cards=[{id:'x',deckId:D.id,type:'basic',front:'f',back:'b',frontMedia:[],backMedia:[],labs:'ALT 99'}];
  assert.equal(M.search(s,'ALT 99').length,1);assert.equal(M.search(s,'소화기 문족',{kind:'deck'}).length,1);
+});
+
+test('a deck-edit draft never writes back study settings it did not change (개별 stays 개별)',()=>{
+ const s=M.empty(),d=M.createDeck(s,'D');s.cards.push({id:'c1',deckId:d.id,type:'basic',front:'Q',back:'A'});d.studySettings={...d.studySettings,gradingMode:'batch'};
+ const draft=makeWorkshop(s,null,d.id);draft.name='D';
+ // meanwhile the study screen switch turns 객관식 즉시 채점 on for this deck
+ s.decks[0].studySettings={...s.decks[0].studySettings,gradingMode:'individual'};
+ commitWorkshop(s,draft,()=>{});assert.equal(s.decks[0].studySettings.gradingMode,'individual');
+ // a setting changed inside the deck edit does win
+ const draft2=makeWorkshop(s,null,d.id);draft2.name='D';draft2.workspace.decks[0].studySettings.random=true;touchWorkshopPref(draft2,'random');s.decks[0].studySettings.gradingMode='batch';
+ commitWorkshop(s,draft2,()=>{});assert.equal(s.decks[0].studySettings.random,true);assert.equal(s.decks[0].studySettings.gradingMode,'batch');
 });

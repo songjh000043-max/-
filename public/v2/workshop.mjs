@@ -6,7 +6,7 @@ import {openEditor,openBulk,importData,validateCard,draftHasChanges,bulkView} fr
 import {openPDF,resumePDFDraft} from './pdf.mjs';
 export const PREFS=[
  ['random','랜덤 학습','카드 순서를 무작위로 섞습니다.',false],
- ['gradingMode','객관식/주관식 자동채점','객관식 채점 방식을 선택하세요. 주관식은 제출하면 자동 채점됩니다.','batch'],
+ ['gradingMode','객관식/주관식 자동채점','개별: 누르면 바로 채점하고 해설을 보여줘요(정답이 여러 개면 개수를 다 고른 순간). 일괄: 끝까지 푼 뒤 한꺼번에 채점. 주관식은 제출하면 자동 채점됩니다.','individual'],
  ['shuffleChoices','객관식 선지 섞기','선지의 표시 순서를 무작위로 배치합니다.',true]
 ];
 const AUTO_MOVE=[
@@ -14,7 +14,7 @@ const AUTO_MOVE=[
  ['autoCorrectCard','암기 완료 시 자동 이동','암기 완료를 누르면 모든 카드 유형에서 다음 문제로 이동합니다.',true]
 ];
 const validMode=v=>v==='individual'||v==='batch';
-export function deckPrefs(s,deck){const local=deck?.studySettings||{},global=s.settings||{};return {random:typeof local.random==='boolean'?local.random:typeof global.random==='boolean'?global.random:false,gradingMode:validMode(local.gradingMode)?local.gradingMode:validMode(global.gradingMode)?global.gradingMode:'batch',shuffleChoices:typeof local.shuffleChoices==='boolean'?local.shuffleChoices:typeof global.shuffleChoices==='boolean'?global.shuffleChoices:true}}
+export function deckPrefs(s,deck){const local=deck?.studySettings||{},global=s.settings||{};return {random:typeof local.random==='boolean'?local.random:typeof global.random==='boolean'?global.random:false,gradingMode:validMode(local.gradingMode)?local.gradingMode:validMode(global.gradingMode)?global.gradingMode:'individual',shuffleChoices:typeof local.shuffleChoices==='boolean'?local.shuffleChoices:typeof global.shuffleChoices==='boolean'?global.shuffleChoices:true}}
 export function prefs(s,deck){
  const settings=s.settings||{},legacy=typeof settings.autoCorrect==='boolean'?settings.autoCorrect:true;
  return {...deckPrefs(s,deck),autoGrade:true,autoCorrect:legacy,autoCorrectQuiz:typeof settings.autoCorrectQuiz==='boolean'?settings.autoCorrectQuiz:legacy,autoCorrectCard:typeof settings.autoCorrectCard==='boolean'?settings.autoCorrectCard:legacy}
@@ -26,6 +26,8 @@ export function inlineAutoSwitches(s,{multi=null}={}){const p=prefs(s,null);retu
 export function switches(values,prefix='deck'){const rows=prefix==='overall'?AUTO_MOVE:PREFS,scope=prefix==='overall'?'global':prefix;return rows.map(([k,title,desc])=>k==='gradingMode'?'<div class="switch-row grading-setting"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><div class="grading-options"><div class="grading-segment" role="radiogroup" aria-label="객관식/주관식 자동채점">'+[['individual','개별'],['batch','일괄']].map(([mode,label])=>'<label class="grading-segment-option"><input type="radio" name="grading-mode-'+scope+'" data-pref="'+k+'" data-pref-scope="'+scope+'" value="'+mode+'" '+(values[k]===mode?'checked':'')+'><span>'+label+'</span></label>').join('')+'</div><span class="small muted">개별: 문제마다 바로 채점 · 일괄: 끝까지 푼 뒤 한꺼번에 채점</span></div></div>':'<label class="switch-row"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" data-pref="'+k+'" data-pref-scope="'+scope+'" '+(values[k]?'checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>').join('')}
 const refs=c=>M.cardRefs(c);
 const snapshot=(s,id)=>JSON.stringify([s.decks.find(d=>d.id===id)||null,s.cards.filter(c=>c.deckId===id)]);
+// Study settings and the star are personal and change from the study screen/home while a draft exists — they don't make the draft stale.
+const contentOf=json=>{try{const [d,c]=JSON.parse(json);if(d){delete d.studySettings;delete d.star}return JSON.stringify([d,c])}catch{return json}};
 function addRefs(target,source,c){for(const ref of refs(c))if(source.media[ref])target.media[ref]=source.media[ref]}
 const deckContent=(state,deck,name)=>({name:String(name??'').trim(),description:String(deck.description||'').trim(),folderId:deck.folderId??null,color:M.color(deck.color,M.DEFAULT_DECK_COLOR).toLowerCase(),prefs:deckPrefs(state,deck)});
 export function workshopChanged(w){
@@ -33,7 +35,8 @@ export function workshopChanged(w){
  if(!deck||d.attachments?.length||w.pdf?.pdfKey||w.pdf?.rows?.length)return true;
  if(d.existing){
   try{const [original,cards]=JSON.parse(d.baseline);if(!original||!Array.isArray(cards))return true;
-   if(JSON.stringify(deckContent(s,deck,d.name))!==JSON.stringify(deckContent(s,original,original.name))||JSON.stringify(s.cards)!==JSON.stringify(cards))return true;
+   const now=deckContent(s,deck,d.name),was=deckContent(s,original,original.name),pn=now.prefs,pw=was.prefs;delete now.prefs;delete was.prefs; // study settings count only where changed in this deck edit
+   if(JSON.stringify(now)!==JSON.stringify(was)||(d.prefsTouched||[]).some(k=>pn[k]!==pw[k])||JSON.stringify(s.cards)!==JSON.stringify(cards))return true;
   }catch{return true}
  }else{
   if(!d.initial||s.cards.length||JSON.stringify(deckContent(s,deck,d.name))!==JSON.stringify({...d.initial,prefs:Object.fromEntries(PREFS.map(([key])=>[key,d.initial.prefs?.[key]??prefs(s,deck)[key]]))}))return true;
@@ -53,11 +56,17 @@ export function makeWorkshop(s,folderId,deckId=null){
  return {kind:'deck',id:M.id(),deckId:deck.id,existing:!!d,baseline:d?snapshot(s,d.id):null,initial:deckContent(w,deck,name),name,workspace:w,children:[],bulk:null,tab:'cards',updatedAt:Date.now()}
 }
 export function copyCards(d,s,ids){const w=d.workspace,set=new Set(ids);let count=0;for(const c of s.cards.filter(c=>set.has(c.id))){const n={...structuredClone(c),id:M.id(),deckId:d.deckId,star:false,linkedRoot:M.copyRoot(s,c),origin:{deckId:c.deckId,cardId:c.id,path:pathName(s,c.deckId)}};w.settings.copyBaselines??={};w.settings.copyBaselines[n.id]=structuredClone(n);w.cards.push(n);addRefs(w,s,c);count++}return count}
+// A deck-edit draft keeps its own copy of the deck, but study settings also change outside it (the study screen switch '객관식 즉시 채점').
+// So the draft only owns the setting keys changed inside it (d.prefsTouched); every other key always follows the live deck.
+// (Bug 2026-12-11: an older draft's 일괄 was written back over a deck the user had switched to 개별 when the deck edit was saved.)
+export function touchWorkshopPref(d,key){d.prefsTouched=[...new Set([...(d.prefsTouched||[]),key])]}
+export function syncWorkshopPrefs(s,d){const deck=d?.workspace?.decks?.[0],live=deck&&d.existing&&s.decks.find(x=>x.id===deck.id);if(!live)return;const own=deckPrefs(d.workspace,deck),next=deckPrefs(s,live);for(const k of d.prefsTouched||[])if(k in own)next[k]=own[k];deck.studySettings=next}
 export function commitWorkshop(s,d,verify=validateCard){
+ syncWorkshopPrefs(s,d);
  const w=d.workspace,deck=structuredClone(w.decks[0]),name=String(d.name||'').trim();if(!name)throw Error('덱 이름을 입력하세요.');
  if(!d.existing&&!w.cards.length)throw Error('카드를 한 장 이상 추가하세요.');
  if(deck.folderId!==null&&!s.folders.some(f=>f.id===deck.folderId))throw Error('저장할 폴더가 없어졌습니다. 저장 위치를 다시 지정하세요.');
- if(d.existing&&snapshot(s,d.deckId)!==d.baseline)throw Error('다른 곳에서 덱 내용이 변경되었습니다. 임시 작성본을 보존했습니다. 최신 덱을 확인한 후 다시 제작해 주세요.');
+ if(d.existing&&contentOf(snapshot(s,d.deckId))!==contentOf(d.baseline))throw Error('다른 곳에서 덱 내용이 변경되었습니다. 임시 작성본을 보존했습니다. 최신 덱을 확인한 후 다시 제작해 주세요.');
  if(!d.existing&&s.decks.some(x=>x.id===deck.id))throw Error('이미 저장된 덱입니다.');
  const moving=pendingMoves(w,s),moveIds=new Set(moving.map(c=>c.id));
  const original=new Set(s.cards.filter(c=>c.deckId===deck.id).map(c=>c.id)),nextIds=new Set(w.cards.map(c=>c.id));
@@ -65,7 +74,7 @@ export function commitWorkshop(s,d,verify=validateCard){
  // Old invalid cards remain intact; edited/new cards were validated by the editor.
  const removed=[...original].filter(id=>!nextIds.has(id));if(removed.length)M.trashItems(s,removed.map(id=>({kind:'card',id})));
  deck.name=M.uniqueName(s,'deck',name,deck.folderId,deck.id);deck.description=String(deck.description||'');deck.studySettings=deckPrefs(w,deck);
- const di=s.decks.findIndex(x=>x.id===deck.id);if(di>=0)s.decks[di]=deck;else s.decks.push(deck);
+ const di=s.decks.findIndex(x=>x.id===deck.id);if(di>=0){if('star' in s.decks[di])deck.star=s.decks[di].star;s.decks[di]=deck}else s.decks.push(deck);
  for(const sourceId of new Set(moving.map(c=>c.deckId))){const session=s.settings.sessions?.[sourceId];if(!session?.ids)continue;const ids=session.ids.filter(id=>!moveIds.has(id)),i=session.ids.slice(0,session.i).filter(id=>!moveIds.has(id)).length;if(!ids.length){delete s.settings.sessions[sourceId];continue}session.ids=ids;session.i=Math.min(i,ids.length);session.complete=session.i>=ids.length;session.visited=(session.visited||[]).filter(id=>!moveIds.has(id));for(const id of moveIds){if(session.attempts)delete session.attempts[id];if(session.results)delete session.results[id]} }
  s.cards=s.cards.filter(c=>!moveIds.has(c.id));
  const session=s.settings.sessions?.[deck.id];if(session?.attempts)for(const c of w.cards){const prior=s.cards.find(x=>x.id===c.id);if(prior&&JSON.stringify(prior)!==JSON.stringify(c))delete session.attempts[c.id]}// New cards join the end of an unfinished session, so 이어서 학습 reaches them; ratings of existing cards stay.
