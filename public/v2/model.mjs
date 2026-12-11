@@ -155,7 +155,12 @@ export function validAnswers(c){const a=answerIndices(c);return a.length>0&&new 
 export function answerNumbers(c){return typeof c.correctNumbers==='string'?c.correctNumbers:answerIndices(c).map(i=>i+1).join(', ')}
 export function answerText(c){return answerIndices(c).map(i=>c.options?.[i]??'').join(' / ')}
 export function grade(c,answer){if(c.type==='mcq'){const expected=answerIndices(c),selected=Array.isArray(answer)?answer:[answer];return validAnswers(c)&&selected.length===expected.length&&new Set(selected).size===selected.length&&selected.every(i=>Number.isInteger(i)&&expected.includes(i))}if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>normalizeText(a)&&normalizeText(a)===normalizeText(answer));return null}
-export function choiceOrder(c,shuffle=true,random=Math.random){const a=arr(c.options).map((label,i)=>({label,index:i}));if(shuffle)for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// 선지 섞기: a plain shuffle leaves the answer on its original number 1 time in n (20% with five choices) — people who remember
+// "the answer was ③" felt it never moved (user 2026-12-12). If every answer would stay on its own number, shuffle once more:
+// it can still happen (about 1 in n²), just rarely.
+export function choiceOrder(c,shuffle=true,random=Math.random){const base=arr(c.options).map((label,i)=>({label,index:i}));if(!shuffle)return base;
+ const once=()=>{const a=[...base];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ let a=once();const right=answerIndices(c).filter(i=>i>=0&&i<base.length);if(base.length>=3&&right.length&&right.length<base.length&&right.every(i=>a[i].index===i))a=once();return a}
 export function signature(c){return JSON.stringify([c.type,normalizeText(c.front),normalizeText(c.back),c.type==='mcq'?arr(c.options).map(normalizeText).sort():[],c.type==='mcq'?answerIndices(c).map(i=>normalizeText(c.options?.[i])).sort():'',arr(c.frontMedia),arr(c.backMedia),c.masks||[],c.targetMask??null])}
 export function duplicateCandidates(s,c){const key=signature(c);return s.cards.filter(x=>x.id!==c.id&&signature(x)===key)}
 export function ratingStatus(value){return value==='known'||value==='missed'?value:'fresh'}

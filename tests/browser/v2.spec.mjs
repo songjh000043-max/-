@@ -589,6 +589,18 @@ test('multi-answer count pill stays in view when the choices column of a photo q
  await expect.poll(()=>col.evaluate(e=>e.scrollTop)).toBeGreaterThan(100);
  await expect.poll(()=>page.evaluate(()=>{const c=document.querySelector('.mcq-count').getBoundingClientRect(),o=document.querySelector('.photo-mcq-options').getBoundingClientRect();return c.top>=o.top-1&&c.bottom<=o.bottom})).toBeTruthy();
 });
+test('folder study shows 선지 섞기 too: it switches every deck in the session and re-orders the choices on screen',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const mc=(d,i)=>({id:d+i,deckId:d,type:'mcq',front:d+' Q'+i,back:'',options:['A','B','C','D','E'],correctIndex:i%5});
+ const state={schema:2,folders:[{id:'f',name:'Folder S',parentId:null,color:'none'}],decks:[{id:'a',name:'Deck A',folderId:'f',color:'none',description:'',studySettings:{random:false,gradingMode:'individual',shuffleChoices:false}},{id:'b',name:'Deck B',folderId:'f',color:'none',description:'',studySettings:{random:false,gradingMode:'individual',shuffleChoices:false}}],cards:[mc('a',0),mc('a',1),mc('b',0)],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('.foldertile').filter({hasText:'Folder S'}).locator('[data-action="study-folder"][data-mode="continue"]').click();
+ const sw=page.locator('[data-pref="shuffleChoices"][data-pref-scope="study-deck"]');await expect(sw).not.toBeChecked();await expect(page.locator('[data-pref="random"][data-pref-scope="study-deck"]')).toHaveCount(0);
+ await expect.poll(()=>page.locator('.choice[data-index]').evaluateAll(els=>els.map(e=>e.dataset.index).join(''))).toBe('01234');
+ await sw.evaluate(e=>e.click());await expect(sw).toBeChecked();
+ await page.locator('[data-action="study-skip"]').evaluate(e=>e.click());await expect(page.locator('.question')).toContainText('a Q1');await page.locator('[data-action="study-skip"]').evaluate(e=>e.click());await expect(page.locator('.question')).toContainText('b Q0');await expect(sw).toBeChecked(); // Deck B was switched too
+ await page.waitForTimeout(500);await page.reload();await navTo(page,'home');if(!await page.locator('.decktile').filter({hasText:'Deck B'}).count())await page.locator('.foldertile .folder-open').filter({hasText:'Folder S'}).click();await page.locator('.decktile').filter({hasText:'Deck B'}).locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('[data-pref="shuffleChoices"][data-pref-scope="study-deck"]')).toBeChecked();
+});
 test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
  await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
  const state={schema:2,folders:[{id:'big',name:'Big',parentId:null,color:'none'}],decks,cards,ratings:{},events:[],trash:[],media:{},settings:{}};

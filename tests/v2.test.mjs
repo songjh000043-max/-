@@ -546,3 +546,10 @@ test('색상 없음: new folders/decks have no colour; it survives normalising a
 
 test('release stamp is the same in sw.js, index.html, style.css and app.mjs',async()=>{const fs=await import('node:fs');const rd=f=>fs.readFileSync(new URL('../public/v2/'+f,import.meta.url),'utf8');
  const n=rd('sw.js').match(/dc2-release-(\d+)/)[1];assert.match(rd('index.html'),new RegExp('style\\.css\\?v='+n+'"'));assert.match(rd('index.html'),new RegExp('app\\.mjs\\?v='+n+'"'));assert.match(rd('style.css'),new RegExp('--dc-css-release:'+n+'[;}]'));assert.match(rd('app.mjs'),new RegExp('RELEASE='+n+';'))});
+
+test('선지 섞기: when the answer would stay on its own number, the choices are shuffled once more',()=>{
+ const c={type:'mcq',options:['A','B','C','D','E'],correctIndex:2};const seq=[.9999,.9999,.9999,.9999,0,0,0,0];let k=0;const rnd=()=>seq[k++]??0;
+ const o=M.choiceOrder(c,true,rnd);assert.notEqual(o[2].index,2);assert.equal(k,8);
+ const moved=M.choiceOrder(c,true,()=>0);assert.notEqual(moved[2].index,2); // already moved: no second shuffle needed
+ assert.deepEqual(M.choiceOrder(c,false).map(x=>x.index),[0,1,2,3,4]);
+});
