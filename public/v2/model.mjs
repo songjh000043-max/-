@@ -8,7 +8,10 @@ export const id=()=>crypto.randomUUID();
 const clone=x=>structuredClone(x);
 const arr=x=>Array.isArray(x)?x:[];
 export const normalizeText=x=>String(x??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ko');
-export const color=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v.toUpperCase():fallback;
+// 'none' = 색상 없음 (the default for new folders/decks since 2026-12-11); colorCss turns it into the neutral line colour for display.
+export const NO_COLOR='none';
+export const color=(v,fallback)=>v===NO_COLOR?NO_COLOR:/^#[0-9a-f]{6}$/i.test(v||'')?v.toUpperCase():fallback;
+export const colorCss=(v,fallback,none='var(--line)')=>{const c=color(v,fallback);return c===NO_COLOR?none:c};
 const unique=(a,label)=>{const s=new Set();for(const x of a){if(typeof x.id!=='string'||!x.id||s.has(x.id))throw Error(label+' ID 오류');s.add(x.id)}return s};
 export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true,gradingIndividual:true}}}
 export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
@@ -66,10 +69,10 @@ export function selectedLibraryCardIds(s,selection){
  return s.cards.filter(c=>decks.has(c.deckId)).map(c=>c.id);
 }
 export function uniqueName(s,kind,name,parent,except=''){let a=kind==='folder'?s.folders.filter(x=>x.parentId===parent):s.decks.filter(x=>x.folderId===parent);let base=String(name).trim();if(!base)throw Error('이름을 입력하세요.');let n=base,i=2;while(a.some(x=>x.id!==except&&x.name===n))n=base+' '+i++;return n}
-export function createFolder(s,name,parentId=null,c=DEFAULT_FOLDER_COLOR){if(parentId!==null&&!s.folders.some(x=>x.id===parentId))throw Error('상위 폴더 없음');const f={id:id(),name:uniqueName(s,'folder',name,parentId),parentId,color:color(c,DEFAULT_FOLDER_COLOR),createdAt:Date.now(),star:false};s.folders.push(f);return f}
+export function createFolder(s,name,parentId=null,c=NO_COLOR){if(parentId!==null&&!s.folders.some(x=>x.id===parentId))throw Error('상위 폴더 없음');const f={id:id(),name:uniqueName(s,'folder',name,parentId),parentId,color:color(c,DEFAULT_FOLDER_COLOR),createdAt:Date.now(),star:false};s.folders.push(f);return f}
 // New decks always start here: 개별 채점(누르면 바로 채점·해설 — user 2026-12-11), no choice shuffling, no random order. Existing decks keep their own settings.
 export const NEW_DECK_STUDY=Object.freeze({random:false,gradingMode:'individual',shuffleChoices:false});
-export function createDeck(s,name,folderId=null,c=DEFAULT_DECK_COLOR){if(folderId!==null&&!s.folders.some(x=>x.id===folderId))throw Error('폴더 없음');const d={id:id(),name:uniqueName(s,'deck',name,folderId),folderId,color:color(c,DEFAULT_DECK_COLOR),createdAt:Date.now(),star:false,studySettings:{...NEW_DECK_STUDY}};s.decks.push(d);return d}
+export function createDeck(s,name,folderId=null,c=NO_COLOR){if(folderId!==null&&!s.folders.some(x=>x.id===folderId))throw Error('폴더 없음');const d={id:id(),name:uniqueName(s,'deck',name,folderId),folderId,color:color(c,DEFAULT_DECK_COLOR),createdAt:Date.now(),star:false,studySettings:{...NEW_DECK_STUDY}};s.decks.push(d);return d}
 export function move(s,kind,itemId,to){
  if(to!==null&&!s.folders.some(f=>f.id===to))throw Error('대상 폴더 없음');
  const item=(kind==='folder'?s.folders:s.decks).find(x=>x.id===itemId);if(!item)throw Error('자료 없음');
@@ -78,7 +81,7 @@ export function move(s,kind,itemId,to){
  return item
 }
 // Group existing sibling decks without copying or changing any card, deck ID or session.
-export function groupDecks(s,parent,ids,name,c=DEFAULT_FOLDER_COLOR){
+export function groupDecks(s,parent,ids,name,c=NO_COLOR){
  const wanted=new Set(ids),decks=s.decks.filter(d=>wanted.has(d.id)&&d.folderId===parent);
  if(!wanted.size||decks.length!==wanted.size)throw Error('현재 위치의 덱을 선택하세요.');
  const folder=createFolder(s,name,parent,c);

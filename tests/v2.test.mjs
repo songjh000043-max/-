@@ -537,3 +537,9 @@ test('mergeStates: both devices changed things since the same save — nothing t
  // unchanged here → exactly the server copy
  assert.deepEqual(M.mergeStates(base,structuredClone(base),server),M.mergeStates(base,base,server));assert.equal(JSON.stringify(M.mergeStates(base,structuredClone(base),server).cards),JSON.stringify(server.cards));
 });
+
+test('색상 없음: new folders/decks have no colour; it survives normalising and shows as the neutral line colour',()=>{
+ const s=M.empty();const f=M.createFolder(s,'F'),d=M.createDeck(s,'D',f.id);assert.equal(f.color,'none');assert.equal(d.color,'none');
+ assert.equal(M.color('none','#FFFFFF'),'none');assert.equal(M.colorCss('none','#FFFFFF'),'var(--line)');assert.equal(M.colorCss('#123456','#FFFFFF'),'#123456');assert.equal(M.color('bad','#FFFFFF'),'#FFFFFF');
+ M.validate(s);assert.equal(M.normalizeLibrary(s).decks[0].color,'none');
+});

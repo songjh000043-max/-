@@ -970,3 +970,14 @@ test('▶ 학습 keeps the deck numbers, starts at the first unchecked card and 
  await page.locator('[data-action="study-skip"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await expect(page.locator('[data-action="study-deck-continue"]')).toContainText('1장');
  await page.locator('[data-action="study-deck-continue"]').click();await expect(page.locator('.prompt')).toHaveText('D');await expect(page.locator('.study-position')).toHaveText('4 / 4');
 });
+test('turning on 정답 시 자동 이동 on a quiz already answered right moves on at once; a wrong one stays',async({page})=>{
+ await open(page);await make(page,'deck','Late auto');await page.locator('[data-action="attach-file"]').click();
+ await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Q1',options:['A','B'],correctIndex:0},{type:'mcq',front:'Q2',options:['A','B'],correctIndex:0},{front:'Q3',back:'x'}]))});
+ await expect(page.locator('.cardrow')).toHaveCount(3);await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const sw=page.locator('.study-options [data-pref="autoCorrectQuiz"]');await expect(sw).not.toBeChecked();
+ await page.locator('[data-action="study-choice"][data-index="1"]').evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('오답');
+ await sw.evaluate(e=>e.click());await expect(sw).toBeChecked();await page.waitForTimeout(300);await expect(page.locator('.prompt')).toHaveText('Q1'); // wrong: stays
+ await sw.evaluate(e=>e.click());await expect(sw).not.toBeChecked();await page.locator('[data-action="study-skip"],[data-action="study-next"]').first().click();await expect(page.locator('.prompt')).toHaveText('Q2');
+ await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');await expect(page.locator('.prompt')).toHaveText('Q2');
+ await sw.evaluate(e=>e.click());await expect(page.locator('.prompt')).toHaveText('Q3');
+});
