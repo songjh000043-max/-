@@ -161,12 +161,14 @@ function studyViewBase(ctx){const s=ctx.session,c=current(ctx);if(!s)return '<di
  const autoAdvance=autoAdvanceFor(ctx.state,s.ratingTrigger),stat=x=>cardStatus(ctx,s,x),known=s.ids.filter(x=>stat(x)==='known').length,missed=s.ids.filter(x=>stat(x)==='missed').length,posBtn='<button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록 펼치기">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button>',
   progress=progressBar({total:s.ids.length,known,missed,fresh:s.ids.length-known-missed},{compact:true})+(s.random?'':'<div class="strip-row">'+cardStrip(ctx,s)+posBtn+'</div>'); // 랜덤: no strip (its order means nothing) — the position button stays up top
  const button=(action,label,shortcut,cls='',extra='')=>'<div class="study-control"><button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'><span class="study-button-label">'+label+'</span></button>'+key(shortcut)+'</div>';
- // Dock (user 2026-12-11 '개혁'): [‹ 이전] [정답 보기] [› 건너뛰기] → after answering [‹] [다시 보기 →] [암기 완료 →] [›] — rating moves on at once.
+ // Dock (user 2026-12-12): ‹ › sit on both sides of the card; below it only [정답 보기], then [다시 풀기][다시 보기 →][암기 완료 →] in the user's drag order (settings.dockOrder) — rating moves on at once.
  const go='<svg class="rate-go" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
  const arrow=(action,dir,shortcut,label,extra='')=>'<div class="study-control study-arrow"><button type="button" class="nav-arrow" data-action="'+action+'" aria-label="'+label+'" '+extra+'><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+(dir<0?'M14.5 6 8.5 12l6 6':'M9.5 6l6 6-6 6')+'"/></svg></button>'+key(shortcut)+'</div>';
- const middle=complete?button('study-rate','<span class="rate-mark">✕</span>다시 보기'+go,'missed','rate-missed'+(s.rating==='missed'&&s.ratingTrigger==='memorized'?' primary':''),'data-rating="missed"')+button('study-rate','<span class="rate-mark">✓</span>암기 완료'+go,'known','rate-known'+(s.rating==='known'&&s.ratingTrigger==='memorized'?' primary':''),'data-rating="known"') /* a quiz's own grading doesn't pre-select either button — only what the user pressed shows as chosen (user 2026-12-11) */:t==='mcq'&&batchOf(ctx.state,c)?button('study-skip',selection(s).length?'다음 문제 →':'건너뛰기 →','reveal','study-reveal study-batch-next'+(selection(s).length===answerIndices(c).length?' primary':'')):button(t==='mcq'?'study-reveal':t==='cloze'?'cloze-all':'study-submit',t==='text'||t==='image'?'정답 제출':t==='cloze'?'전체 정답 보기':'정답 보기','reveal','study-reveal');
- const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'',retry=complete&&['mcq','basic','text','image'].includes(t)?'<button type="button" class="study-retry-card" data-action="study-retry-card" title="'+(t==='basic'?'정답을 다시 가리고 문제부터 다시 보기':'선택과 채점을 지우고 이 문제를 처음부터 다시 풀기')+' · 단축키 '+esc(keyLabel(k.reveal))+'">↺ 다시 풀기'+(keyLabel(k.reveal)?'<kbd class="retry-key" aria-hidden="true">'+esc(keyLabel(k.reveal))+'</kbd>':'')+'</button>':'';
- return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+(s.random?posBtn:'')+'</div>'+progress+inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:null})+question+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+(retry?'<div class="study-feedback-row">'+feedback+retry+'</div>':feedback)+'<div class="study-nav">'+arrow('study-prev',-1,'previous','이전 카드',!s.i?'disabled':'')+'<div class="study-middle'+(complete?' is-rated':'')+'">'+middle+'</div>'+arrow(s.rating?'study-next':'study-skip',1,'next',s.rating?'다음 카드 (지금 기록 그대로)':'건너뛰기 (기록 없이 다음 카드)')+'</div></div></div>'
+ const canRetry=complete&&['mcq','basic','text','image'].includes(t),dockItem=(name,html)=>html.replace('<div class="study-control">','<div class="study-control dock-item" data-dock="'+name+'">'),
+  rated={retry:canRetry?dockItem('retry',button('study-retry-card','<span class="rate-mark">↺</span>다시 풀기','reveal','rate-retry','title="'+(t==='basic'?'정답을 다시 가리고 문제부터 다시 보기':'선택과 채점을 지우고 이 문제를 처음부터 다시 풀기')+' · 끌어서 순서 바꾸기"')):'',missed:dockItem('missed',button('study-rate','<span class="rate-mark">✕</span>다시 보기'+go,'missed','rate-missed'+(s.rating==='missed'&&s.ratingTrigger==='memorized'?' primary':''),'data-rating="missed"')),known:dockItem('known',button('study-rate','<span class="rate-mark">✓</span>암기 완료'+go,'known','rate-known'+(s.rating==='known'&&s.ratingTrigger==='memorized'?' primary':''),'data-rating="known"'))};
+ const middle=complete?dockOrder(ctx.state.settings).map(n=>rated[n]).join('') /* a quiz's own grading doesn't pre-select either button — only what the user pressed shows as chosen (user 2026-12-11) */:t==='mcq'&&batchOf(ctx.state,c)?button('study-skip',selection(s).length?'다음 문제 →':'건너뛰기 →','reveal','study-reveal study-batch-next'+(selection(s).length===answerIndices(c).length?' primary':'')):button(t==='mcq'?'study-reveal':t==='cloze'?'cloze-all':'study-submit',t==='text'||t==='image'?'정답 제출':t==='cloze'?'전체 정답 보기':'정답 보기','reveal','study-reveal');
+ const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'';
+ return '<div class="study stack active-study"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+(s.random?posBtn:'')+'</div>'+progress+inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:null})+'<div class="study-stage">'+arrow('study-prev',-1,'previous','이전 카드',!s.i?'disabled':'')+question+arrow(s.rating?'study-next':'study-skip',1,'next',s.rating?'다음 카드 (지금 기록 그대로)':'건너뛰기 (기록 없이 다음 카드)')+'</div>'+(c.source?'<p class="source">'+esc(typeof c.source==='string'?c.source:[c.source.file,c.source.page?'p.'+c.source.page:'',c.source.question?'문항 '+c.source.question:''].filter(Boolean).join(' · '))+'</p>':'')+'<div class="study-dock stack">'+feedback+'<div class="study-nav"><div class="study-middle'+(complete?' is-rated':'')+'" style="--n:'+(complete?(canRetry?3:2):1)+'">'+middle+'</div></div></div></div>'
 }
 
 export function quickCardUpdate(card,values){
@@ -286,13 +288,13 @@ const motionOK=()=>typeof matchMedia==='function'&&!matchMedia('(prefers-reduced
 // Cloze: a blank that opens (or closes) grows/shrinks to its new width instead of snapping, so the lines around it flow instead of jumping.
 function blankSnapshot(){const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{w:el.getBoundingClientRect().width,one:el.getClientRects().length===1,open:el.classList.contains('revealed')}]));
  const p=document.querySelector('.active-study .study-type-cloze .prompt');if(p){const r=p.getBoundingClientRect();snap._prompt={x:r.left,y:r.top}}
- const ans=document.querySelector('.active-study>.question .answer, .active-study .study-question-body .answer');snap._answer=ans?ans.getBoundingClientRect():null;return snap}
+ const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');snap._answer=ans?ans.getBoundingClientRect():null;return snap}
 function playBlanks(from){
  // the text block glides to where it settles (the explanation appearing/going below moves it) and the explanation eases in — no jumps
  const ease='cubic-bezier(.2,.8,.2,1)',p=document.querySelector('.active-study .study-type-cloze .prompt');
- const ans=document.querySelector('.active-study>.question .answer, .active-study .study-question-body .answer');
+ const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
  if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,delay:120,easing:ease,fill:'backwards'});
- const fb=document.querySelector('.active-study .study-feedback-row');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
+ const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
  const running=[];
  for(const el of document.querySelectorAll('.active-study .blank[data-index]')){const o=from[el.dataset.index];if(!o||!o.one||o.open===el.classList.contains('revealed')||!el.animate)continue;
  const box=el.closest('.prompt');el.style.display='inline-block';el.style.maxWidth='100%';el.style.verticalAlign='baseline';const w=el.getBoundingClientRect().width,fitsLine=!box||w<box.clientWidth-4;
@@ -302,7 +304,7 @@ function playBlanks(from){
  if(el.classList.contains('revealed'))el.animate([{color:'transparent'},{color:getComputedStyle(el).color}],{duration:260,delay:90,easing:'ease-out',fill:'backwards'});
  running.push([el,anim])}
  // all blanks settle back to normal inline text together; if that reflows the lines, the text (and the explanation) glide the last bit instead of jumping
- if(running.length)Promise.all(running.map(([,a])=>a.finished.catch(()=>{}))).then(()=>{const parts=[p,document.querySelector('.active-study>.question .answer, .active-study .study-question-body .answer')].filter(Boolean),before=parts.map(e=>e.getBoundingClientRect().top);
+ if(running.length)Promise.all(running.map(([,a])=>a.finished.catch(()=>{}))).then(()=>{const parts=[p,document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer')].filter(Boolean),before=parts.map(e=>e.getBoundingClientRect().top);
   for(const [el] of running)for(const k of ['display','maxWidth','verticalAlign','whiteSpace','overflow','textOverflow'])el.style[k]='';
   parts.forEach((e,k)=>{const dy=before[k]-e.getBoundingClientRect().top;if(Math.abs(dy)>1&&e.isConnected)e.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:220,easing:ease})})})
  if(p?.animate&&from._prompt){const r=p.getBoundingClientRect(),dx=from._prompt.x-r.left,dy=from._prompt.y-r.top;if(Math.abs(dy)>1||Math.abs(dx)>1)p.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:380,easing:ease})} // measured after the blanks took their animated shape
@@ -318,7 +320,7 @@ function styledClone(el){const out=el.cloneNode(true),src=[el,...el.querySelecto
 // The card's content is taller than the card (or scrolled): animations must stay clipped inside it.
 // (the explanation panel scrolling on its own doesn't count — a long explanation used to switch every MCQ grading to the abrupt calm mode)
 const overflowing=q=>[q,...q.querySelectorAll('.study-question-body,.photo-mcq-options,.photo-mcq-media,.photo-mcq-layout')].some(e=>e.scrollTop>0||e.scrollHeight>e.clientHeight+2);
-function revealSnapshot(c,s){if(!c||!['basic','mcq','text','image'].includes(c.type)||!motionOK())return null;const q=document.querySelector('.active-study>.question');if(!q)return null;const box=el=>{const r=el.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}};
+function revealSnapshot(c,s){if(!c||!['basic','mcq','text','image'].includes(c.type)||!motionOK())return null;const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return null;const box=el=>{const r=el.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}};
  const p=c.type==='basic'&&s.submitted?q.querySelector('.flash-q'):q.querySelector('.prompt');
  const parts={};for(const [k,sel] of REVEAL_PARTS){const el=q.querySelector(sel);if(el&&!el.closest('details:not([open])')&&el.getBoundingClientRect().width)parts[k]={...box(el),node:styledClone(el),radius:getComputedStyle(el).borderRadius}}
  const bd=q.querySelector('.study-question-body');return{id:c.id,type:c.type,submitted:!!s.submitted,overflow:overflowing(q),parts,body:bd?box(bd):null,photoLayout:!!q.querySelector('.photo-mcq-layout'),prompt:p?{...box(p),font:parseFloat(getComputedStyle(p).fontSize)||0,node:styledClone(p)}:null,choices:Object.fromEntries([...q.querySelectorAll('.choice[data-index]')].map(el=>[el.dataset.index,{...box(el),node:c.type==='mcq'?styledClone(el):null}]))}}
@@ -349,7 +351,7 @@ function morphChoice(el,o,D,ease,{clamp=false}={}){if(!o||!el.animate)return;con
   og.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translate('+(-dx)+'px,'+(-dy)+'px)'}],{duration:D*.4,easing:'ease-out',fill:'forwards'})}
  for(const k of kids)k.animate?.([{opacity:0,transform:'translate('+dx+'px,'+dy+'px)'},{opacity:0,offset:.22},{opacity:1,transform:'none'}],{duration:D,easing:ease});
  a.onfinish=a.oncancel=()=>{box.remove();og?.remove();el.style.transition='none';el.classList.remove('choice-morphing');void el.offsetWidth;el.style.transition=''}}
-function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.querySelector('.active-study>.question');if(!q)return;const ease='cubic-bezier(.22,.75,.25,1)',D=460;
+function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;const ease='cubic-bezier(.22,.75,.25,1)',D=460;
  // When the card's content doesn't fit (many choices) or is scrolled, pieces gliding across a reflowed, clipped card overlap each other and can spill out of it,
  // and animating the column width throws away the scroll position — so that case uses the calm mode too (the picked choice is held in place by holdChoice).
  q._fitText?.(); /* size the text for the new layout first: the kept (pre-grading) size can overflow the narrower column and wrongly pick the calm mode */
@@ -361,7 +363,7 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
   // choices still glide to their new size inside the (scrolling) column on a computer, instead of jumping
   if(f.type==='mcq'&&innerWidth>850&&!f.photoLayout&&!q.querySelector('.photo-mcq-layout'))q.querySelectorAll('.choice[data-index]').forEach(el=>morphChoice(el,f.choices[el.dataset.index],420,ease,{clamp:true}));
   for(const sel of ['.answer','.mcq-edit-hint','.photo-fold']){const el=q.querySelector(sel);if(el)fade(el,'translateY(8px)',sel==='.answer'?110:40)}
-  if(revealed)fade(document.querySelector('.study-feedback-row'),'translateY(4px)',60,220);return}
+  if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(4px)',60,220);return}
  q.classList.add('flipping');setTimeout(()=>q.classList.remove('flipping'),D+160);
  const glide=(el,o,{scale=false}={})=>{if(!el?.animate||!o)return;const r=el.getBoundingClientRect();if(!r.width)return;const dx=o.x-r.left,dy=o.y-r.top,sx=scale?o.w/r.width:1,sy=scale?o.h/r.height:1;if(Math.abs(dx)+Math.abs(dy)<1&&Math.abs(sx-1)<.02&&Math.abs(sy-1)<.02)return;el.style.transformOrigin='top left';el.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transform:'none'}],{duration:D,easing:ease})};
  const ghost=(o,to,dur=300)=>{if(!o?.node)return null;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',transformOrigin:'top left',boxSizing:'border-box'});document.body.append(g);
@@ -388,7 +390,7 @@ function playReveal(f,revealed){requestAnimationFrame(()=>{const q=document.quer
  for(const [k,sel] of REVEAL_PARTS){const o=f.parts[k],found=q.querySelector(sel),el=found&&!found.closest('details:not([open])')&&found.getBoundingClientRect().width?found:null; // hidden (e.g. inside the closed photo fold) counts as gone
   if(o&&k==='photo'&&!el){const fold=q.querySelector('.photo-fold:not([open]) summary');if(fold){ghost(o,fold.getBoundingClientRect());continue}}
   if(o&&el)glide(el,o,{scale:k==='photo'||k==='fphoto'});else if(o)ghost(o);else if(el&&ENTER[k]){if(ENTER[k][0]==='grow'){const h=el.getBoundingClientRect().height;el.animate?.([{height:'0px',opacity:0,overflow:'hidden'},{height:h+'px',opacity:1,overflow:'hidden'}],{duration:280,easing:ease})}else fade(el,...ENTER[k])}}
- fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-feedback-row'),'translateY(6px)',f.type==='basic'?170:D-60)})}
+ fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',f.type==='basic'?170:D-60)})}
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  if(s.busy)return true;
@@ -478,7 +480,7 @@ export async function studyAction(ctx,d,b,e){
  }catch(err){if(ctx.session===s){Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false}
  if(ctx.session===s&&ctx.route==='study'&&paint){
   // Auto-advance: go straight to the next card — no flash of the graded state or the 다시 보기/암기 완료 buttons.
-  if((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();await studyAction(ctx,{action:'study-next'});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.querySelector('.active-study>.question')?.animate?.([{opacity:.35,transform:'translateX(28px)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});return true}
+  if((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();await studyAction(ctx,{action:'study-next'});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.querySelector('.active-study>.study-stage>.question')?.animate?.([{opacity:.35,transform:'translateX(28px)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});return true}
   ctx.draw();if(choiceAnchor!=null)holdChoice(d.index,choiceAnchor);if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id)requestAnimationFrame(()=>playBlanks(blanksFrom)); /* after fitText's frame, so the measured layout is the final one */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)}
  return true
 }
@@ -526,7 +528,7 @@ export async function studyChange(ctx,x){
   try{await ctx.mutate(state=>{state.settings[key]=value},{render:false})}catch(err){if(x.isConnected)x.checked=prefs(ctx.state,null)[key];throw err}
   if(ctx.session===s&&ctx.route==='study'){
    // Switched on while this quiz is already answered right: move on now, like it would have (user 2026-12-11)
-   if(key==='autoCorrectQuiz'&&value&&s.submitted&&s.rating==='known'&&s.ratingTrigger==='correct'&&!s.busy&&current(ctx)){await studyAction(ctx,{action:'study-next'});if(motionOK())document.querySelector('.active-study>.question')?.animate?.([{opacity:.35,transform:'translateX(28px)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});return true}
+   if(key==='autoCorrectQuiz'&&value&&s.submitted&&s.rating==='known'&&s.ratingTrigger==='correct'&&!s.busy&&current(ctx)){await studyAction(ctx,{action:'study-next'});if(motionOK())document.querySelector('.active-study>.study-stage>.question')?.animate?.([{opacity:.35,transform:'translateX(28px)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});return true}
    const feedback=document.querySelector('.study-feedback');if(feedback&&s.rating==='known')feedback.textContent='정답입니다!';
    for(const input of document.querySelectorAll('[data-pref-scope="study"]'))input.checked=prefs(ctx.state,null)[input.dataset.pref];
   }
@@ -596,7 +598,30 @@ function jumpPanel(ctx,s){
 }
 export function studyView(ctx){const html=studyViewBase(ctx),s=ctx.session;return s&&s.jumpOpen&&!s.complete&&s.ids.length?html+jumpPanel(ctx,s):html}
 // Phones: swipe the card sideways — left = next (or skip when not rated yet), right = previous.
-export function bindStudySwipe(ctx){const q=document.querySelector('.active-study>.question');if(!q||!('ontouchstart' in window))return;let st=null;
+export const DOCK_ITEMS=['retry','missed','known'];
+export function dockOrder(settings){const o=(Array.isArray(settings?.dockOrder)?settings.dockOrder:[]).filter((x,i,a)=>DOCK_ITEMS.includes(x)&&a.indexOf(x)===i);return [...o,...DOCK_ITEMS.filter(x=>!o.includes(x))]}
+// Drag a rated dock button sideways to reorder [다시 풀기][다시 보기][암기 완료]; the order is kept in settings.dockOrder (user 2026-12-12).
+export function bindDockDrag(ctx){
+ const mid=document.querySelector('.study-middle.is-rated');if(!mid||mid.dataset.dragBound)return;mid.dataset.dragBound='1';
+ mid.addEventListener('pointerdown',e=>{
+  const item=e.target.closest('.dock-item');if(!item||e.button!==0||e.target.closest('.study-key'))return;
+  const items=[...mid.querySelectorAll('.dock-item')],from=items.indexOf(item),slots=items.map(x=>x.getBoundingClientRect().left),w=item.getBoundingClientRect().width,sx=e.clientX,sy=e.clientY;let drag=false,to=from;
+  const place=()=>items.forEach((x,i)=>{if(x===item)return;let j=i;if(from<to&&i>from&&i<=to)j=i-1;else if(from>to&&i<from&&i>=to)j=i+1;x.style.transform=j===i?'':'translateX('+(slots[j]-slots[i])+'px)'});
+  const move=ev=>{const dx=ev.clientX-sx;
+   if(!drag){if(Math.abs(ev.clientY-sy)>10&&Math.abs(dx)<8)return done(ev,true);if(Math.abs(dx)<8)return;drag=true;try{item.setPointerCapture(ev.pointerId)}catch{}item.classList.add('dock-dragging');mid.classList.add('dock-sorting')}
+   ev.preventDefault();const left=Math.max(slots[0]-slots[from],Math.min(slots[slots.length-1]-slots[from],dx));item.style.transform='translateX('+left+'px)';
+   const center=slots[from]+left+w/2;to=slots.reduce((b,x,i)=>Math.abs(x+w/2-center)<Math.abs(slots[b]+w/2-center)?i:b,0);place()};
+  const done=(ev,cancel)=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!drag)return;
+   const stop=c=>{c.stopPropagation();c.preventDefault()};addEventListener('click',stop,true);setTimeout(()=>removeEventListener('click',stop,true),0);
+   if(cancel)to=from;item.classList.remove('dock-dragging');item.style.transition='transform .16s ease';item.style.transform=to===from?'':'translateX('+(slots[to]-slots[from])+'px)';
+   setTimeout(()=>{const order=items.map(x=>x.dataset.dock);order.splice(to,0,order.splice(from,1)[0]);const full=[...order,...dockOrder(ctx.state.settings).filter(x=>!order.includes(x))];
+    items.forEach(x=>{x.style.transition='none';x.style.transform=''});const moved=[...items];moved.splice(to,0,moved.splice(from,1)[0]);moved.forEach(x=>mid.append(x));mid.classList.remove('dock-sorting');requestAnimationFrame(()=>items.forEach(x=>x.style.transition=''));
+    if(to!==from&&full.join()!==dockOrder(ctx.state.settings).join())ctx.mutate(state=>{state.settings.dockOrder=full},{render:false}).catch(()=>{})},170)};
+  const up=ev=>done(ev,ev.type==='pointercancel');
+  addEventListener('pointermove',move,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+ });
+}
+export function bindStudySwipe(ctx){const q=document.querySelector('.active-study>.study-stage>.question');if(!q||!('ontouchstart' in window))return;let st=null;
  q.addEventListener('touchstart',e=>{st=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now()}:null},{passive:true});
  q.addEventListener('touchmove',e=>{if(e.touches.length>1)st=null},{passive:true});
  q.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!st||!t)return;const dx=t.clientX-st.x,dy=t.clientY-st.y,dt=performance.now()-st.t;st=null;
