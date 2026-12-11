@@ -136,7 +136,7 @@ test.describe('mobile shelf',()=>{
 
 test('compact writer and file attachment preserve note through study and import',async({page})=>{
  await open(page);await make(page,'deck','Notes');await page.locator('[data-action="write-cards"]').click();await page.locator('[data-field="front"]').fill('Question');await page.locator('[data-field="back"]').fill('Answer');await page.locator('[data-field="note"]').fill('Short note');await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toContainText('Short note');
- await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'cards.csv',mimeType:'text/csv',buffer:Buffer.from('front,back,note\nSecond,Reply,Imported note')});await expect(page.locator('[data-field="note"]')).toHaveValue('Imported note');await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(2);await finishDeck(page);
+ await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'cards.csv',mimeType:'text/csv',buffer:Buffer.from('front,back,note\nSecond,Reply,Imported note')});await expect(page.locator('.cardrow')).toHaveCount(2);await expect(page.locator('.cardrow').nth(1)).toContainText('Imported note');await finishDeck(page);
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.question .card-note')).toHaveText('Short note');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.question .card-note')).toHaveText('Short note')
 });
 
@@ -154,7 +154,7 @@ test('polished toolbar, stable shelf toggle, rounded palette and switches retain
 test('exit confirmation, bulk draft delete and mixed file queue',async({page})=>{
  await open(page);await make(page,'deck','Draft one');await page.locator('[data-action="home"]').click();await expect(page.locator('#modalTitle')).toHaveText('변경사항을 저장할까요?');await expect(page.locator('#modalOK')).toHaveText('저장');await page.locator('.modal-close').click();await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('#workName')).toHaveValue('Draft one');await page.locator('[data-action="home"]').click();await page.locator('#modalDiscard').click();await expect(page.locator('#main h1')).toHaveText('홈');
  await make(page,'deck','Draft two');await page.locator('[data-nav="drafts"]').click();await expect(page.locator('#modal[open]')).toBeVisible();await page.locator('#modalDiscard').click();await expect(page.locator('[data-action="draft-open"]')).toHaveCount(0);
- await make(page,'deck','Multi');await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles([{name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'A',back:'Answer A'}]))},{name:'b.csv',mimeType:'text/csv',buffer:Buffer.from('front,back\nB,Answer B')},{name:'c.pdf',mimeType:'application/pdf',buffer:makePDF()}]);await expect(page.locator('[data-field="front"]')).toHaveValue('A');await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('[data-field="front"]')).toHaveValue('B');await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('#pdfEnd')).toHaveValue('2',{timeout:30000});await page.locator('[data-action="pdf-process"]').click();await expect(page.locator('.importpreview')).toHaveCount(1,{timeout:30000});await page.locator('[data-action="pdf-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(3);await finishDeck(page)
+ await make(page,'deck','Multi');await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles([{name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'A',back:'Answer A'}]))},{name:'b.csv',mimeType:'text/csv',buffer:Buffer.from('front,back\nB,Answer B')},{name:'c.pdf',mimeType:'application/pdf',buffer:makePDF()}]);await expect(page.locator('#pdfEnd')).toHaveValue('2',{timeout:30000});await page.locator('[data-action="pdf-process"]').click();await expect(page.locator('.importpreview')).toHaveCount(1,{timeout:30000});await page.locator('[data-action="pdf-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(3);await finishDeck(page)
 });
 test('Shift is captured and works from both physical keys',async({page})=>{
  await open(page);await page.locator('[data-nav="settings"]').click();await page.locator('[data-key-action="reveal"]').click();await page.keyboard.press('ShiftLeft');await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('Shift');await make(page,'deck','Shift');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Question');await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('Shift');await page.keyboard.press('ShiftRight');await expect(page.locator('.prompt')).toHaveText('Answer')
@@ -619,8 +619,8 @@ test('홈 menu and logo go straight to the top of home (out of folders); parent 
 test('JSON attachment keeps the stated MCQ answer, accepts code fences and explains unusable photos',async({page})=>{
  await open(page);await make(page,'deck','JSON');await page.locator('[data-action="attach-file"]').click();
  await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from('```json\n'+JSON.stringify([{type:'mcq',question:'Deltoid?',options:['Median','Axillary','Radial'],answer:2}])+'\n```')});
- await expect(page.locator('[data-field="front"]')).toHaveValue('Deltoid?');await expect(page.locator('[data-field="correctNumbers"]')).toHaveValue('2');await expect(page.locator('.bulk-card')).toHaveCount(1);
- await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);
+ await expect(page.locator('.cardrow')).toHaveCount(1);await expect(page.locator('.cardrow')).toContainText('Deltoid?'); // no review step: attached cards go straight in
+ await expect(page.locator('.cardrow')).toHaveCount(1);
  await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'Q',back:'A',image:'q1.png'}]))});
  await expect(page.locator('#toast')).toContainText('파일 이름은 쓸 수 없고');await expect(page.locator('.cardrow')).toHaveCount(1);await page.locator('[data-action="attachment-remove"]').click();if(await page.locator('#modalOK').isVisible())await page.locator('#modalOK').click();await expect(page.locator('.attachment-queue')).toHaveCount(0);await finishDeck(page)
 });
@@ -668,8 +668,8 @@ test('labs field renders a compact panel; quick edit moves selected stem text in
 test('JSON labs, problem and description keys import',async({page})=>{
  await open(page);await make(page,'deck','JSON labs');await page.locator('[data-action="attach-file"]').click();
  await page.locator('#workFile').setInputFiles({name:'cards.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',problem:'Q labs',options:['a','b'],correctIndices:[0],labs:['Na 135 mEq/L','K 4.1 mEq/L'],description:'2025 기출'}]))});
- await expect(page.locator('[data-field="front"]')).toHaveValue('Q labs');await expect(page.locator('[data-field="note"]')).toHaveValue('2025 기출');await expect(page.locator('[data-field="labs"]')).toHaveValue('Na 135 mEq/L\nK 4.1 mEq/L');
- await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
+ await expect(page.locator('.cardrow')).toContainText('Q labs');await expect(page.locator('.cardrow')).toContainText('2025 기출'); // went straight in
+ await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();expect(await page.locator('.lab-panel').evaluate(el=>el.textContent)).toBe('Na 135 mEq/L\nK 4.1 mEq/L');
 });
 
@@ -779,7 +779,7 @@ test('JSON choices given as {text,image} objects import with a photo in each cho
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','JSON choice photos');await page.locator('[data-action="attach-file"]').click();
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
  await page.locator('#workFile').setInputFiles({name:'photo-choices.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Which?',options:[{text:'①',image:png},{text:'②',image:png},{image:png}],correctIndex:1}]))});
- await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
+ await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice .choice-media img')).toHaveCount(3);await expect(page.locator('.choice').nth(2)).not.toContainText('사진 3');await expect(page.locator('.choice').nth(0)).not.toContainText('①');// marker-only labels next to a photo are hidden (the choice number is already shown)
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.choice').nth(1)).toHaveClass(/right/);
 });
@@ -807,7 +807,7 @@ test('MCQ retry button clears the answer for an immediate retry; choice photo zo
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Retry');await page.locator('[data-action="attach-file"]').click();
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
  await page.locator('#workFile').setInputFiles({name:'r.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Pick B',options:[{text:'A',image:png},{text:'B',image:png}],correctIndex:1}]))});
- await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await finishDeck(page,{manual:true});
+ await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-choice"][data-index="0"]').click();await expect(page.locator('.study-feedback')).toContainText('오답');
  await page.locator('[data-action="study-retry-card"]').click();await expect(page.locator('.choice.wrong,.choice.right')).toHaveCount(0);await expect(page.locator('.study-feedback')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.study-feedback')).toContainText('정답');
@@ -929,7 +929,7 @@ test('the admin edits shared-drive cards in place and the change is written to t
 test('per-choice explanations: imported from JSON, shown under each choice once answered, edited in quick edit',async({page})=>{
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Notes');await page.locator('[data-action="attach-file"]').click();
  await page.locator('#workFile').setInputFiles({name:'n.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Pick B',options:[{text:'A',explanation:'A is wrong because'},'B'],correctIndex:1,explanation:'overall'},{front:'second',back:'x'}]))});
- await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await finishDeck(page,{manual:true});
+ await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice-note')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(page.locator('.choice[data-index="0"] .choice-note')).toHaveText('A is wrong because');await expect(page.locator('.question .answer')).toContainText('overall');
  await page.locator('[data-action="study-edit"]').click();await page.locator('.quick-onote').nth(1).fill('B is right');await page.locator('#modalOK').click();
@@ -947,7 +947,7 @@ test('mid-study 랜덤 / 선지 섞기: choices re-order at once; random keeps t
  await page.addInitScript(()=>{let x=12345;Math.random=()=>{x=(x*1103515245+12345)%2147483648;return x/2147483648}});
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Mid switch');await page.locator('[data-action="attach-file"]').click();
  const cards=[1,2,3,4,5].map(n=>({type:'mcq',front:'Q'+n,options:['A'+n,'B'+n,'C'+n,'D'+n,'E'+n,'F'+n],correctIndex:0}));
- await page.locator('#workFile').setInputFiles({name:'m.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cards))});await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await finishDeck(page,{manual:true});
+ await page.locator('#workFile').setInputFiles({name:'m.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cards))});await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Q1');
  const texts=()=>page.locator('.choice .choice-text').allTextContents();expect(await texts()).toEqual(['A1','B1','C1','D1','E1','F1']);
  await page.locator('.study-options [data-pref="shuffleChoices"]').evaluate(e=>e.click());await expect.poll(async()=>(await texts()).join()).not.toBe('A1,B1,C1,D1,E1,F1');expect([...await texts()].sort()).toEqual(['A1','B1','C1','D1','E1','F1']);

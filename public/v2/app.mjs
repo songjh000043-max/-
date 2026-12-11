@@ -591,8 +591,12 @@ async function openAttachment(w,id){
  if(w.attachmentBusy||ctx.work!==w)return;const d=w.workshop,entry=d.attachments?.find(x=>x.id===id);if(!entry)return;
  if(d.activeAttachment&&d.activeAttachment!==id){toast('현재 첨부파일을 먼저 저장하거나 제외하세요.');return}
  if(w.bulk){if(d.activeAttachment===id)route('bulk');else toast('작성 중인 카드를 먼저 저장하세요.');return}
- w.attachmentBusy=true;w.inlineBulk=false;d.activeAttachment=id;
- try{await w.persistDrafts();if(entry.ext==='pdf'){const saved=w.drafts.find(x=>x.kind==='pdf'&&x.attachmentId===id);if(saved)await resumePDFDraft(w,saved);else{openPDF(w);w.pdf.attachmentId=id;await pdfChange(w,{id:'pdfFile',files:[entry.file]})}}else{await importData(w,await entry.file.text());if(!w.bulk)throw Error('카드 데이터가 비어 있습니다.');await w.persistDrafts()}}
+ w.attachmentBusy=true;w.inlineBulk=false;d.activeAttachment=id;let next=false;
+ try{await w.persistDrafts();if(entry.ext==='pdf'){const saved=w.drafts.find(x=>x.kind==='pdf'&&x.attachmentId===id);if(saved)await resumePDFDraft(w,saved);else{openPDF(w);w.pdf.attachmentId=id;await pdfChange(w,{id:'pdfFile',files:[entry.file]})}}else{await importData(w,await entry.file.text(),{show:false});if(!w.bulk)throw Error('카드 데이터가 비어 있습니다.');
+   // JSON/CSV/TSV go straight into the deck — no review step (user 2026-12-11 '바로 업로드'); a card that can't be made opens the review instead
+   let n=0;try{n=await bulkAction(w,{action:'bulk-save',direct:true})}catch(err){await w.persistDrafts();w.go('bulk');toast(entry.name+' · '+(err.message||'확인이 필요해요')+' — 고친 뒤 저장해 주세요');return}
+   w.bulk=null;await w.persistDrafts();if(ctx.route!=='deck')route('deck');else w.draw();toast(entry.name+' · 카드 '+n+'장을 넣었어요');next=true}}
  catch(err){d.activeAttachment=null;await w.persistDrafts();if(ctx.work===w)route('deck');toast(entry.name+' · '+(err.message||'읽을 수 없습니다.'))}finally{w.attachmentBusy=false}
+ if(next&&ctx.work===w&&!d.activeAttachment&&d.attachments?.length)await openAttachment(w,d.attachments[0].id)
 }
 function bindAttachDrop(w){const zone=main.querySelector('.attach-drop');if(!zone)return;zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const files=[...e.dataTransfer.files];if(files.length)attachWorkFiles(w,files).catch(fail)}}

@@ -1548,7 +1548,7 @@ body[data-route=study] main{overflow-x:clip}
 /* deck editor 학습 설정: one compact line */
 .work-learning.compact{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 14px}
 .work-learning.compact h2{margin:0;font-size:15px;white-space:nowrap}
-.learn-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto}
+.learn-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .learn-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:3px 6px 3px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);border-bottom-width:1.5px!important;margin:0!important;width:auto!important;flex:none}
 .learn-chip .learn-chip-label{font-size:13px;font-weight:750;white-space:nowrap;color:var(--ink)}
 .learn-chip .switch-ui{min-height:0;gap:0}
