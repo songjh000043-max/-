@@ -863,7 +863,7 @@ test('JSON export from home selection, deck editing selection and the study shar
  const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-json"]').click()]);expect(dl.suggestedFilename()).toBe('Export me.json');
  const data=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(data.format).toBe('daily-cards');expect(data.cards.map(c=>c.front)).toEqual(['QA','QB']);expect(data.cards[0].back).toBe('AnsA');
  await page.locator('#main [data-action="select-mode"]').last().click();await expect(page.locator('.decktile input[data-select]')).toHaveCount(0);await page.waitForTimeout(300);
- const [dl3]=await Promise.all([page.waitForEvent('download'),page.locator('.decktile [data-action="deck-export"]').click()]);expect(JSON.parse((await import('node:fs')).readFileSync(await dl3.path(),'utf8')).cards).toHaveLength(2);
+ const [dl3]=await Promise.all([page.waitForEvent('download'),(async()=>{await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="json"]').click()})()]);expect(JSON.parse((await import('node:fs')).readFileSync(await dl3.path(),'utf8')).cards).toHaveLength(2);
  await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(4);
  const [dl2]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="json-file"]').click()]);const one=JSON.parse((await import('node:fs')).readFileSync(await dl2.path(),'utf8'));expect(one.cards).toHaveLength(1);expect(one.cards[0].front).toBe('QA');
 });
@@ -1167,4 +1167,19 @@ test('linked-deck chooser labels a shared-drive copy and leaves it unticked when
  await page.locator('.decktile').filter({hasText:'16. Mine'}).locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();
  await expect(page.locator('#modalTitle')).toHaveText('함께 삭제할 덱');const opt=page.locator('#modalBody .linked-deck-option.shared-option');await expect(opt).toHaveCount(1);
  await expect(opt).toContainText('13. Old name');await expect(opt).toContainText('공유 드라이브');await expect(opt.locator('[data-linked-deck]')).not.toBeChecked();
+});
+
+test('PDF 문제지: deck export lays every question beside its answer and opens the print dialog',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const state={schema:2,folders:[],decks:[{id:'d',name:'Print deck',folderId:null,color:'#57c84d',description:'desc'}],cards:[
+  {id:'c1',deckId:'d',type:'mcq',front:'Pick two',options:['Alpha','Bravo','Charlie'],correctIndices:[0,2],explanation:'because',frontMedia:[],backMedia:[]},
+  {id:'c2',deckId:'d',type:'basic',front:'Front Q',back:'Back A',frontMedia:[],backMedia:[]},
+  {id:'c3',deckId:'d',type:'cloze',front:'{{Courvoisier}} sign',back:'',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
+ await page.locator('[data-nav="home"]').click();await page.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++}});
+ await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="pdf"]').click();await expect.poll(()=>page.evaluate(()=>window.__printed)).toBe(1);
+ const rows=page.locator('#printArea .pq');await expect(rows).toHaveCount(3);await expect(page.locator('#printArea .pq-head h1')).toHaveText('Print deck');
+ await expect(rows.nth(0).locator('.pq-q')).toContainText('Pick two');await expect(rows.nth(0).locator('.pq-opts li')).toHaveCount(3);await expect(rows.nth(0).locator('.pq-key')).toHaveText('① ③');await expect(rows.nth(0).locator('.pq-a')).toContainText('because');
+ await expect(rows.nth(1).locator('.pq-a')).toContainText('Back A');await expect(rows.nth(2).locator('.pq-q .pq-blank')).toHaveCount(1);await expect(rows.nth(2).locator('.pq-q')).not.toContainText('Courvoisier');await expect(rows.nth(2).locator('.pq-a')).toContainText('Courvoisier');
+ expect(await page.title()).toBe('Print deck 문제지');await page.evaluate(()=>dispatchEvent(new Event('afterprint')));await expect(rows).toHaveCount(0);expect(await page.title()).not.toContain('문제지');
 });

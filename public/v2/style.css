@@ -1843,3 +1843,47 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 /* linked-deck chooser: shared-drive copies look like the shared drive (sky) and say so */
 .linked-deck-option.shared-option{border-color:color-mix(in srgb,var(--sky) 55%,var(--line));background:color-mix(in srgb,var(--sky) 9%,var(--surface))}
 .linked-deck-option .shared-tag{margin-left:6px;font-size:11px;vertical-align:middle;background:color-mix(in srgb,var(--sky) 20%,var(--surface));color:var(--sky-ink,var(--ink))}
+/* PDF 문제지 (print-export.mjs): only #printArea prints; 족보-style sheet — 문제 left, 정답·해설 right beside it (2026-12-12) */
+#printArea{display:none}
+@media print{
+ html.printing,html.printing body{background:#fff!important;color:#111!important;height:auto!important;overflow:visible!important}
+ html.printing body>*:not(#printArea){display:none!important}
+ html.printing #printArea{display:block!important}
+}
+@page{size:A4;margin:13mm 12mm 14mm}
+#printArea{font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:10pt;line-height:1.5;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printArea .pq-break{break-before:page}
+#printArea .pq-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:0}
+#printArea .pq-head h1{font-size:17pt;margin:0;line-height:1.25;font-weight:800}
+#printArea .pq-head p{margin:2px 0 0;font-size:9pt;color:#555;white-space:pre-wrap}
+#printArea .pq-meta{font-size:9pt;color:#555;white-space:nowrap}
+#printArea .pq-cols{display:grid;grid-template-columns:minmax(0,64fr) minmax(0,36fr);font-size:8.5pt;font-weight:700;color:#555;border-bottom:1px solid #111;padding:3px 0}
+#printArea .pq-cols span:last-child{padding-left:10px}
+#printArea .pq{display:grid;grid-template-columns:minmax(0,64fr) minmax(0,36fr);border-bottom:1px solid #bbb;break-inside:avoid;page-break-inside:avoid}
+#printArea .pq-q{display:flex;gap:6px;padding:8px 10px 9px 0;min-width:0}
+#printArea .pq-no{flex:none;min-width:22px;font-weight:800}
+#printArea .pq-body{min-width:0;flex:1}
+#printArea .pq-stem{white-space:normal;overflow-wrap:anywhere}
+#printArea .pq-img{display:block;max-width:100%;max-height:62mm;object-fit:contain;margin:5px 0;border:1px solid #ddd}
+#printArea .pq-img.small{max-height:34mm}
+#printArea .pq-opt-img{display:block;max-width:60%;max-height:34mm;object-fit:contain;margin:3px 0}
+#printArea .pq-opts{list-style:none;margin:5px 0 0;padding:0;display:grid;gap:1px}
+#printArea .pq-opts li{display:flex;gap:5px}
+#printArea .pq-mark{flex:none;width:1.25em}
+#printArea .pq-labs{margin-top:5px;padding:3px 6px;border:1px solid #ccc;border-radius:3px;font-size:8.5pt;white-space:pre-wrap}
+#printArea .pq-note{margin-top:4px;font-size:8pt;color:#666}
+#printArea .pq-blank{display:inline-block;min-width:3.6em;border-bottom:1.2px solid #111;margin:0 2px;text-align:center;line-height:1.1}
+#printArea .pq-blank i,#printArea .pq-blanks i{font-style:normal;font-size:7.5pt;color:#666}
+#printArea .pq-a{padding:8px 0 9px 10px;border-left:1px solid #bbb;background:#f6f7f9;min-width:0;overflow-wrap:anywhere}
+#printArea .pq-a-label{display:inline-block;font-size:7.5pt;font-weight:700;color:#777;letter-spacing:.04em;margin-bottom:1px}
+#printArea .pq-key{font-size:13pt;font-weight:800;line-height:1.2}
+#printArea .pq-key-text{font-weight:600}
+#printArea .pq-key-text.strong{font-weight:800}
+#printArea .pq-blanks{margin:0;padding:0;list-style:none;font-weight:700}
+#printArea .pq-blanks li{display:flex;gap:5px}
+#printArea .pq-accepted{font-size:8.5pt;color:#444;margin-top:2px}
+#printArea .pq-onotes{list-style:none;margin:4px 0 0;padding:0;font-size:8.5pt;color:#333}
+#printArea .pq-exp{margin-top:5px;font-size:8.5pt;color:#333;white-space:normal}
+#printArea .pq-exp table{border-collapse:collapse;width:100%;font-size:8pt;margin:3px 0}
+#printArea .pq-exp th,#printArea .pq-exp td{border:1px solid #bbb;padding:2px 4px;text-align:left;vertical-align:top}
+#printArea .pq-muted{color:#777}

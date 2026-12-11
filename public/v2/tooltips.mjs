@@ -27,6 +27,7 @@ const ACTION = {
   'study-copy-missed': '틀린 문제를 설정에서 고른 AI로 보내기 (내용은 복사도 돼요)',
   'study-batch-done': '채점 결과 확인을 마치고 학습 완료 화면으로',
   'study-share': '공유 — 문제·정답·해설 AI용 복사, JSON 복사/저장',
+  'export-pdf': '선택한 덱·카드를 문제지 PDF로 — 문제 옆에 정답·해설 (인쇄 창에서 PDF로 저장)',
   'export-json': '선택한 덱·카드를 JSON 파일로 저장 (가져오기로 다시 넣을 수 있어요)',
   'drafts-empty': '임시 저장을 모두 삭제',
   'share-copy': '내 드라이브로 복사 · 복사본은 자유롭게 수정할 수 있어요',
