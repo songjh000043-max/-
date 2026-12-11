@@ -1011,3 +1011,11 @@ test('AI 도우미: settings pick the AI; ✦ opens it with the card filled in a
  await page.evaluate(()=>{window.__opened=[];window.open=(u)=>{window.__opened.push(u);return {}}});await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(ask).toHaveAttribute('aria-label','Gemini에게 묻기');await ask.click();
  opened=await page.evaluate(()=>window.__opened);expect(opened).toEqual(['https://gemini.google.com/app']);await expect(page.locator('#toast')).toContainText('붙여넣');
 });
+test('flashcard explanation: its own field in the composer, shown small under the answer in the same box',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Flash exp');
+ await page.locator('[data-action="write-cards"]').click();const row=page.locator('.bulk-card').first();await expect(row.locator('[data-field="type"]')).toHaveValue('basic');await expect(row.locator('[data-field="back"]')).toBeVisible();await expect(row.locator('[data-field="explanation"]')).toBeVisible();await page.locator('[data-action="bulk-back"],[data-action="bulk-cancel"]').first().click().catch(()=>{});
+ await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'TSH 정상?',back:'0.4–4.0',explanation:'갑상선 저하증이면 오른다'}]))});await expect(page.locator('.cardrow')).toHaveCount(1);
+ await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-submit"],[data-action="study-reveal"]').first().click();
+ const box=page.locator('.flash-answer');await expect(box.locator('.flash-a')).toHaveText('0.4–4.0');await expect(box.locator('.flash-exp')).toHaveText('갑상선 저하증이면 오른다');await expect(page.locator('.study-question-body .answer.explanation-text')).toHaveCount(0);
+ const [a,e]=await Promise.all([box.locator('.flash-a').evaluate(x=>parseFloat(getComputedStyle(x).fontSize)),box.locator('.flash-exp').evaluate(x=>parseFloat(getComputedStyle(x).fontSize))]);expect(a).toBeGreaterThan(e*1.3);
+});

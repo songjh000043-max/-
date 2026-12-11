@@ -1622,3 +1622,16 @@ body[data-route=study] main{overflow-x:clip}
 @media(max-width:480px){.ai-target .ai-opt{font-size:13px}}
 .study-card-actions .study-ask-ai{color:var(--sky-ink)}
 @media(max-width:600px){.study-card-head{flex-wrap:nowrap}.study-card-head .study-card-actions{flex-wrap:nowrap;min-width:0}.study-card-head .study-card-actions button.icon{width:40px;min-width:40px}}
+/* flashcard: answer big, explanation small in the same box (user 2026-12-12) */
+.active-study .flash-answer .flash-exp{word-break:keep-all;overflow-wrap:anywhere;font-size:clamp(13.5px,1.05vw,15.5px);line-height:1.6;font-weight:500;color:color-mix(in srgb,var(--ink) 78%,var(--muted));text-align:left!important;text-align-last:auto!important;margin-top:2px;max-width:62ch;justify-self:center}
+.active-study .flash-answer .flash-exp.is-short{text-align:center!important}
+.active-study .flash-answer .flash-exp .text-table{font-size:.95em;margin-inline:auto}
+.bulk-card .bulk-explanation{margin-top:2px}
+/* side arrows: one column — chevron on top, shortcut chip centred under it; long key names (Shift, Enter) shrink to fit instead of spilling (user 2026-12-12) */
+.study-stage>.study-arrow{width:56px;padding:0 0 7px;gap:2px!important;align-items:stretch!important;justify-content:center}
+.study-stage>.study-arrow .nav-arrow{width:100%!important;min-width:0!important;height:64px;min-height:64px!important}
+.study-stage>.study-arrow .study-key.key-bind{align-self:center;max-width:calc(100% - 10px);min-height:22px;padding:2px 5px;margin:0!important;font-size:10px;line-height:1.1;border-radius:7px;overflow:hidden}
+.study-stage>.study-arrow .study-key.key-bind kbd{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:10px;letter-spacing:-.01em}
+/* the › on 다시 보기 / 암기 완료 matches the side arrows */
+.study-middle .rate-go{width:22px;height:22px;flex:none;opacity:.75;margin-left:-2px}
+@media(max-width:850px){.study-stage>.study-arrow{width:auto;padding:0}.study-stage>.study-arrow .nav-arrow{height:56px;min-height:56px!important}.study-middle .rate-go{width:19px;height:19px}}
