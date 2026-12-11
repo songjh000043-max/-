@@ -393,7 +393,8 @@ test('study progress, inline shortcuts, manual reveal, split controls and restar
  await page.waitForTimeout(600); // let the grading glide finish before measuring the final layout
  const q=await page.locator('.study-question-body').boundingBox(),a=await page.locator('.question>.answer').boundingBox(),dock=await nav.boundingBox();expect(a.x).toBeGreaterThanOrEqual(q.x+q.width-1);expect(dock.y+dock.height).toBeLessThanOrEqual(851);
  await page.setViewportSize({width:390,height:844});await expect.poll(()=>page.locator('.question').evaluate(el=>{const q=el.querySelector('.study-question-body').getBoundingClientRect(),a=el.querySelector(':scope > .answer').getBoundingClientRect();return a.top-q.bottom})).toBeGreaterThanOrEqual(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
- await middle.locator('[data-rating="missed"]').click();await expect(nav.locator('[data-action="study-next"]')).toHaveClass(/primary/);await nav.locator('[data-action="study-next"]').click();await expect(page.locator('.summary-view')).toBeVisible();await page.locator('[data-action="study-restart"]').click();await expect(page.locator('.prompt')).toHaveText('Choose B');await expect(page.locator('.study-heading')).toContainText('1 / 1');await expect(page.locator('.answer')).toHaveCount(0);await expect(page.locator('.active-study .progress-percent')).toHaveText('0%');await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.decktile .progress-missed')).toBeVisible()
+ await middle.locator('[data-rating="missed"]').click();await expect(nav.locator('[data-action="study-next"]')).toHaveClass(/primary/);await nav.locator('[data-action="study-next"]').click();await expect(page.locator('.summary-view')).toBeVisible();await page.locator('[data-action="study-restart"]').click();await expect(page.locator('.prompt')).toHaveText('Choose B');await expect(page.locator('.study-heading')).toContainText('1 / 1');await expect(page.locator('.answer')).toHaveCount(0);await expect(page.locator('.card-strip .cs-missed')).toHaveCount(1); // starting over still shows what was checked before
+ await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.decktile .progress-missed')).toBeVisible()
 });
 
 test('study shortcut chips are independently editable and persist without performing their action',async({page})=>{
@@ -872,4 +873,12 @@ test('picking choices in a scrolled multi-answer question never moves the picked
  const top=i=>page.locator('[data-action="study-choice"][data-index="'+i+'"]').evaluate(e=>Math.round(e.getBoundingClientRect().top));
  for(const i of [6,4,0]){const before=await top(i);await page.locator('[data-action="study-choice"][data-index="'+i+'"]').evaluate(e=>e.click());await page.waitForTimeout(1000);expect(Math.abs(await top(i)-before)).toBeLessThan(3)}
  await expect(page.locator('.study-feedback')).toContainText('오답입니다');
+});
+
+test('every study session shows what was already checked in the card squares (also 오답 복습)',async({page})=>{
+ await open(page);await make(page,'deck','Strip memory');await addBasic(page,'Q1','A1');await addBasic(page,'Q2','A2');await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();for(const r of ['missed','known']){await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="'+r+'"]').click();await page.locator('[data-action="study-next"]').click()}
+ await page.locator('[data-action="study-exit"]').click().catch(()=>{});await navTo(page,'home');
+ await page.locator('[data-action="study"][data-mode="missed"]').click();await expect(page.locator('.prompt')).toHaveText('Q1');await expect(page.locator('.card-strip .cs-missed')).toHaveCount(1);
+ await page.locator('[data-action="study-exit"]').click();await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.card-strip .cs-missed')).toHaveCount(1);await expect(page.locator('.card-strip .cs-fresh')).toHaveCount(0);
 });

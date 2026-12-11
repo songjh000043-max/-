@@ -19,8 +19,8 @@ function capture(s){if(s.ids[s.i])s.attempts[s.ids[s.i]]={submitted:s.submitted,
 const batchOf=()=>false;
 const effectivePrefs=ctx=>prefs(ctx.state,deckFor(ctx)||ctx.state.decks.find(d=>d.id===current(ctx)?.deckId));
 function prepare(ctx){const s=ctx.session,c=current(ctx),old=c&&s.attempts[c.id];Object.assign(s,old?structuredClone(old):{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:id(),choices:c?.type==='mcq'?choiceOrder(c,effectivePrefs(ctx).shuffleChoices):[]});s.ratingTrigger=old?.ratingTrigger||'';s.selectedIndices=old?(Array.isArray(old.selectedIndices)?[...old.selectedIndices]:Number.isInteger(old.selected)&&old.selected>=0?[old.selected]:[]):[];s.selected=s.selectedIndices[0]??-1;s.complete=s.i>=s.ids.length;if(!s.jumping)s.furthest=Math.max(Number.isInteger(s.furthest)?s.furthest:0,Math.min(s.i,s.ids.length-1))} // furthest = where studying had got to (jumps to look around don't move it)
-// Each card's colour in the study bar and strip: this session's result, or for '학습' what it was already checked as.
-function cardStatus(ctx,s,cid){const r=s.results[cid];if(r==='known'||r==='missed')return r;const old=ctx.state.ratings[cid];return s.mode!=='missed'&&!s.restart&&(old==='known'||old==='missed')?old:'fresh'}
+// Each card's colour in the study bar and strip: this session's result, otherwise what it was already checked as (any session — 오답 복습·처음부터 too; user 2026-12-11).
+function cardStatus(ctx,s,cid){const r=s.results[cid];if(r==='known'||r==='missed')return r;const old=ctx.state.ratings[cid];return old==='known'||old==='missed'?old:'fresh'}
 const STATUS_NAME={known:'암기 완료',missed:'다시 보기',fresh:'아직 안 함'};
 // A square per card under the progress bar (blue/red/grey, current one ringed); numbers drop out when squares get small (CSS container query).
 function cardStrip(ctx,s){const n=s.ids.length;return '<div class="card-strip'+(n>40?' dense':'')+'" style="--n:'+n+'" role="list" aria-label="카드별 진행">'+s.ids.map((cid,i)=>{const st=cardStatus(ctx,s,cid),label=(i+1)+'번 · '+STATUS_NAME[st]+(i===s.i?' · 지금 카드':'');
