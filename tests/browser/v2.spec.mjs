@@ -1159,12 +1159,15 @@ test('folder study: ▶ on the folder tile and at the top inside, all decks (sub
  const mk=(d,n)=>[...Array(n)].map((_,i)=>({id:d+i,deckId:d,type:'basic',front:d+' Q'+i,back:'A',frontMedia:[],backMedia:[]}));
  const state={schema:2,folders:[{id:'f',name:'Folder F',parentId:null,color:'#4f8ff7'},{id:'g',name:'Sub G',parentId:'f',color:'none'}],decks:[{id:'a',name:'Deck A',folderId:'f',color:'#57c84d',description:''},{id:'b',name:'Deck B',folderId:'g',color:'#57c84d',description:''},{id:'r',name:'Root deck',folderId:null,color:'#57c84d',description:''}],cards:[...mk('a',3),...mk('b',2),...mk('r',2)],ratings:{a0:'known',a2:'missed',b1:'missed'},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
- const tileBtn=page.locator('.foldertile').filter({hasText:'Folder F'}).locator('[data-action="study-folder"]');await expect(tileBtn).toContainText('2장');
+ const tileBtn=page.locator('.foldertile').filter({hasText:'Folder F'}).locator('[data-action="study-folder"][data-mode="continue"]');await expect(tileBtn).toContainText('2장');
+ await expect(page.locator('.foldertile').filter({hasText:'Folder F'}).locator('[data-action="study-folder"][data-mode="missed"]')).toContainText('2장'); // folder tiles have 오답 복습 too
  await tileBtn.click();await expect(page.locator('.study-deck-name')).toHaveText('Folder F');await expect(page.locator('.cs-cell')).toHaveCount(5);await expect(page.locator('.question')).toContainText('a Q1');
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.question')).toContainText('b Q0'); // a2 (already checked) is passed over
  await page.locator('[data-action="study-exit"]').click();await page.locator('.foldertile').filter({hasText:'Folder F'}).locator('.folder-open').click();
  const top=page.locator('.folder-study-row');await expect(top.locator('[data-mode="continue"]')).toContainText('1장');await expect(top.locator('[data-mode="missed"]')).toContainText('2장');
  await top.locator('[data-mode="missed"]').click();await expect(page.locator('.cs-cell')).toHaveCount(2);await expect(page.locator('.question')).toContainText('a Q2');
+ for(let k=0;k<2;k++){await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="missed"]').click()}
+ await expect(page.locator('[data-action="study-folder-missed"]')).toContainText('2장');await page.locator('[data-action="study-folder-missed"]').click();await expect(page.locator('.cs-cell')).toHaveCount(2); // finished screen: 폴더 오답 복습
 });
 
 test('favorites sort: 덱 이름순 · 최신순 · 카드 이름순, and 순서대로 학습하기 follows it',async({page})=>{

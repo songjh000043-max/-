@@ -18,6 +18,8 @@ const ACTION = {
   'study-retry': '이번 학습에서 틀린 카드만 다시',
   'study-restart': '처음부터 다시',
   'study-deck-continue': '아직 학습하지 않은 카드부터 이어서',
+  'study-folder-continue': '폴더에서 아직 학습하지 않은 카드부터 이어서',
+  'study-folder-missed': '폴더 안 모든 덱의 오답 카드만 다시',
   'study-deck-missed': '이 덱의 오답(다시 보기) 카드 전체 복습',
   'study-reset-restart': '이 덱의 학습 기록을 지우고 첫 카드부터 다시',
   'study-photo-fold': '사진 펼치기 / 접기',
