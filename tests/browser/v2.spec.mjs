@@ -33,23 +33,23 @@ test('progress merges viewed-only into unlearned; custom shortcut persists',asyn
  await expect(page.locator('.cardrow')).toHaveCount(4);
  await finishDeck(page,{manual:true});await page.locator('[data-nav="settings"]').click();
  await page.locator('[data-action="bind-shortcut"][data-key-action="reveal"]').click();
- await page.keyboard.press('KeyR');
- await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('R');
+ await page.keyboard.press('KeyY');
+ await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('Y');
  await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');
  await page.locator('[data-action="study"][data-mode="continue"]').click();
  await expect(page.locator('.prompt')).toContainText('First');
- await page.keyboard.press('KeyR');await expect(page.locator('.prompt')).toContainText('One');
- await page.keyboard.press('Digit1');await expect(page.locator('.prompt')).toContainText('Second'); // 암기 완료 always moves on
+ await page.keyboard.press('KeyY');await expect(page.locator('.prompt')).toContainText('One');
+ await page.keyboard.press('KeyR');await expect(page.locator('.prompt')).toContainText('Second'); // 암기 완료 always moves on
 
- await page.keyboard.press('KeyR');await expect(page.locator('.prompt')).toContainText('Two');
- await page.keyboard.press('Digit2');await expect(page.locator('.prompt')).toContainText('Third'); // 다시 보기 (2) records and moves on
+ await page.keyboard.press('KeyY');await expect(page.locator('.prompt')).toContainText('Two');
+ await page.keyboard.press('KeyE');await expect(page.locator('.prompt')).toContainText('Third'); // 다시 보기 (2) records and moves on
  
  await page.locator('[data-action="study-exit"]').click();
  await expect(page.locator('.decktile .progress-track')).toHaveAttribute('aria-label','암기 완료 1장, 오답 1장, 미학습 2장');await expect(page.locator('.decktile .progress-percent')).toHaveText(['25%','25%']);await expect(page.locator('.decktile .deck-title-group .deck-total')).toHaveText('2 / 4');await expect(page.locator('.decktile .progress-legend')).toHaveCount(0);await expect(page.locator('.decktile')).not.toContainText('평가한 카드');await expect(page.locator('.decktile [data-action="open-deck"]')).toHaveAttribute('aria-label','덱 편집');await expect(page.locator('.decktile .studybuttons button').first()).toHaveCSS('flex-direction','row');await expect(page.locator('.decktile')).not.toContainText('확인만 함');
  await page.locator('[data-nav="settings"]').click();
  await page.locator('[data-action="bind-shortcut"][data-key-action="next"]').click();
- await page.keyboard.press('KeyR');await expect(page.locator('#toast')).toContainText('이미 지정된 키');
- await page.locator('[data-action="reset-shortcuts"]').click();await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('Space')
+ await page.keyboard.press('KeyY');await expect(page.locator('#toast')).toContainText('이미 지정된 키');
+ await page.locator('[data-action="reset-shortcuts"]').click();await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('W')
 });
 
 test('consolidated card chooser, direct creation buttons and data import',async({page})=>{
@@ -414,8 +414,8 @@ test('study shortcut chips are independently editable and persist without perfor
  }
  await expect(chip('previous')).toBeEnabled();await chip('previous').click();await page.keyboard.press('ShiftLeft');await expect(chip('previous').locator('kbd')).toHaveText('Shift');await expect(page.locator('.prompt')).toHaveText('Question');
  await chip('star').click();await page.keyboard.press('KeyG');await expect(chip('star').locator('kbd')).toHaveText('G');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0);
- await chip('reveal').click();await page.keyboard.press('KeyG');await expect(chip('reveal').locator('kbd')).toHaveText('Space');await expect(page.locator('.prompt')).toHaveText('Question');
- await chip('reveal').click();await page.keyboard.press('KeyR');await expect(chip('reveal').locator('kbd')).toHaveText('R');await expect(page.locator('.prompt')).toHaveText('Question');await page.keyboard.press('KeyR');await expect(page.locator('.prompt')).toHaveText('Answer');await page.keyboard.press('KeyG');await expect(page.locator('.study-star-control .star-on')).toBeVisible();
+ await chip('reveal').click();await page.keyboard.press('KeyG');await expect(chip('reveal').locator('kbd')).toHaveText('W');await expect(page.locator('.prompt')).toHaveText('Question');
+ await chip('reveal').click();await page.keyboard.press('KeyY');await expect(chip('reveal').locator('kbd')).toHaveText('Y');await expect(page.locator('.prompt')).toHaveText('Question');await page.keyboard.press('KeyY');await expect(page.locator('.prompt')).toHaveText('Answer');await page.keyboard.press('KeyG');await expect(page.locator('.study-star-control .star-on')).toBeVisible();
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="previous"] kbd')).toHaveText('Shift');await expect(page.locator('[data-key-action="star"] kbd')).toHaveText('G');
 });
 test('library heading is the full clickable breadcrumb without a duplicate path',async({page})=>{
@@ -470,10 +470,10 @@ test('study → 설정/휴지통 → 홈 brings the same card back; 홈 straight
 
 test('card edit shortcut is grouped, rebindable and opens quick edit without changing the card',async({page})=>{
  await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Edit key');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
- const chip=page.locator('.study-edit-control [data-key-action="edit"]');await expect(chip.locator('kbd')).toHaveText('E');await expect(page.locator('.study-edit-control [data-action="study-edit"]')).toBeVisible();
- await page.keyboard.press('e');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
- await chip.click();await page.keyboard.press('r');await expect(chip.locator('kbd')).toHaveText('R');await expect(page.locator('#modal')).not.toBeVisible();await page.keyboard.press('r');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
- await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="edit"] kbd')).toHaveText('R')
+ const chip=page.locator('.study-edit-control [data-key-action="edit"]');await expect(chip.locator('kbd')).toHaveText('D');await expect(page.locator('.study-edit-control [data-action="study-edit"]')).toBeVisible();
+ await page.keyboard.press('d');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
+ await chip.click();await page.keyboard.press('y');await expect(chip.locator('kbd')).toHaveText('Y');await expect(page.locator('#modal')).not.toBeVisible();await page.keyboard.press('y');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="edit"] kbd')).toHaveText('Y')
 });
 
 test('quiz automatic advance follows its switch; 암기 완료 always moves on (no switch)',async({page})=>{
@@ -633,7 +633,7 @@ test('current card can be deleted during study after confirmation and restored f
  await page.locator('[data-action="study-delete"]').click();await expect(page.locator('#modal')).toBeVisible();await expect(page.locator('#modalTitle')).toHaveText('카드를 삭제할까요?');await page.locator('#modal .modal-close').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
  await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();await expect(page.locator('.study-position')).toHaveText('1 / 2');await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('#toast')).toContainText('휴지통');
  await page.locator('#toast button').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
- await page.keyboard.press('Delete');await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
+ await page.keyboard.press('Backspace');await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');await expect(page.getByText('QA')).toBeVisible();
  // restoring from the trash puts it back in its deck and in the paused study session, at the same spot
  await page.locator('[data-action="restore"]').first().click();await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
@@ -740,7 +740,7 @@ test('shortcuts keep working after clicking a study switch, and Space does not t
  await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Switch then keys');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Choose B');await page.locator('#choices').fill('A\nB\nC');await page.locator('#correctChoice').fill('2');await save(page);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();const sw=page.locator('.study-options [data-pref="autoCorrectQuiz"]');const before=await sw.isChecked();
  await page.locator('.study-options .inline-switch:has([data-pref="autoCorrectQuiz"])').click();await expect(sw).toBeChecked({checked:!before});
- await page.keyboard.press('Space');await expect(page.locator('.choice.right')).toContainText('B');await expect(sw).toBeChecked({checked:!before});
+ await page.keyboard.press('Space');await expect(sw).toBeChecked({checked:!before});await page.keyboard.press('KeyW');await expect(page.locator('.choice.right')).toContainText('B');await expect(sw).toBeChecked({checked:!before});
 });
 
 test('each study choice has a copy button that copies its text without answering',async({page,context})=>{
