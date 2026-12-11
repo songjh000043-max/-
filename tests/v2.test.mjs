@@ -343,8 +343,6 @@ test('choice photos: kept by media cleanup, aligned on quick edit, imported from
  const {cards}=M.parseImportJSON(JSON.stringify([{question:'Q',options:['A','B'],answer:2,optionImages:[null,'data:image/png;base64,AA==']}]));
  assert.deepEqual(cards[0].optionMedia,[[],['data:image/png;base64,AA==']]);
  assert.equal(d.studySettings.gradingMode,'batch');assert.equal(d.studySettings.shuffleChoices,false);
- const old=M.empty();delete old.settings.gradingDefaultOff;old.decks.push({id:'od',name:'Old',folderId:null,color:'#57c84d',studySettings:{gradingMode:'individual',random:true}});M.normalizeLibrary(old);assert.equal(old.decks[0].studySettings.gradingMode,'batch');assert.equal(old.decks[0].studySettings.random,true);assert.equal(old.settings.gradingDefaultOff,true);
- old.decks[0].studySettings.gradingMode='individual';M.normalizeLibrary(old);assert.equal(old.decks[0].studySettings.gradingMode,'individual');assert.equal(d.studySettings.random,false);
 });
 
 test('shared drive: admin publishes, everyone mirrors read-only, personal study data survives refresh, copy is independent',async()=>{

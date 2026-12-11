@@ -1435,3 +1435,10 @@ body[data-route=study] main{overflow-x:clip}
 @media(max-width:850px){.card-strip .cs-cell span{height:18px;line-height:18px;font-size:10px}}
 @container (max-width:17px){.card-strip .cs-cell span{height:9px;font-size:0}}
 @media(prefers-reduced-motion:reduce){.card-strip .cs-cell{transition:none}}
+/* 박스형 덱 타일: 제목이 한 줄을 다 쓰고(2줄까지), 아이콘은 아래 줄 오른쪽에 작게 모음 */
+.deckgrid:not(.library-list) .decktile .tilehead{flex-wrap:wrap;align-items:center;row-gap:0}
+.deckgrid:not(.library-list) .decktile .tilehead .deck-title-group{flex:1 1 calc(100% - 46px);align-items:baseline;flex-wrap:wrap;column-gap:6px;row-gap:0;overflow:visible}
+.deckgrid:not(.library-list) .decktile .tilehead .deck-title-group h3{white-space:normal;overflow:hidden;text-overflow:clip;overflow-wrap:anywhere;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;font-size:16px}
+.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:32px;height:32px;min-height:32px;padding:6px;margin-top:2px}
+.deckgrid:not(.library-list) .decktile .tilehead>.icon[data-action="star"]{margin-left:auto}
+.deckgrid:not(.library-list) .decktile .tilehead>.grip{align-self:flex-start;margin-top:1px}
