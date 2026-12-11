@@ -698,6 +698,7 @@ function pinTick(){pinQueued=false;const head=document.querySelector('.active-st
 const queuePin=()=>{if(!pinQueued){pinQueued=true;requestAnimationFrame(pinTick)}};
 let pinBound=false;
 export function bindCardHead(){
+ { /* the top bar ends where the card squares end (the position button sits to their right) — user 2026-12-12 */ const st=document.querySelector('.active-study'),pos=st?.querySelector('.strip-row>.study-jump-open');if(st){if(pos)st.style.setProperty('--pos-w',(pos.getBoundingClientRect().width+parseFloat(getComputedStyle(pos.parentElement).columnGap||8))+'px');else st.style.removeProperty('--pos-w')}}
  if(!pinBound){pinBound=true;addEventListener('scroll',queuePin,{capture:true,passive:true});addEventListener('resize',queuePin,{passive:true})}
  queuePin();let n=0;const follow=()=>{pinTick();if(++n<45)requestAnimationFrame(follow)};requestAnimationFrame(follow); // keep pinned through reveal/grading animations
 }

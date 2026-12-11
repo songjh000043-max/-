@@ -1749,3 +1749,4 @@ body[data-route=study] main{overflow-x:clip}
  .study-stage>.study-arrow .nav-arrow[data-action="study-prev"]:not(:disabled):hover svg{transform:translateX(-3px)}
 }
 .study-stage>.study-arrow .nav-arrow:hover>svg{animation:none}
+.active-study:has(.strip-row>.study-jump-open)>.compact-progress{margin-right:var(--pos-w,0px)}
