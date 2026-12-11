@@ -1827,3 +1827,10 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 .shelf-children{gap:1px}
 .shelf-card .shelf-type{flex:none;font-size:11px;color:var(--muted);white-space:nowrap}
 @media(max-width:600px){.shelf-card .shelf-type{display:none}}
+/* 폴더 전체 학습 (2026-12-12): ▶ 학습 pill on folder tiles, [▶ 폴더 전체 학습][오답 복습] at the top inside a folder */
+.foldertile .folder-study{flex:none;min-height:34px;padding:5px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
+.folder-study small,.folder-missed small{font-weight:700;opacity:.85;margin-left:3px}
+.home-heading .heading-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.folder-study-row{display:flex;gap:8px;flex-wrap:wrap}
+.folder-study-row button{min-height:40px;padding:8px 16px;border-radius:999px;font-size:14px;white-space:nowrap}
+@media(max-width:600px){.foldertile .folder-study{padding:4px 10px;font-size:12px}.folder-study-row{width:100%}.folder-study-row button{flex:1}}

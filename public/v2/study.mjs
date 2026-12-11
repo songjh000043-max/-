@@ -2,7 +2,7 @@
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck} from './model.mjs';
 import {validateCard,readImage} from './editor.mjs';
 import {explanationHtml,tableFieldHead,textForAI} from './table-text.mjs';
-import {trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile} from './model.mjs';
+import {trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile,folderDecks} from './model.mjs';
 import {$,esc,ib,icon,star,mediaImg,mediaUrl,typeNames,progressBar,counts,downloadJSON} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {clozeFieldHTML} from './cloze-edit.mjs';
@@ -11,7 +11,7 @@ let autoTimer=0;
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
 const deckFor=(ctx,s=ctx.session)=>ctx.state.decks.find(d=>d.id===s?.deckId);
 // Deck name (big) and its description (small) above the study card (user 2026-12-12); a favourites session is titled 즐겨찾기.
-const studyTitle=(ctx,s)=>{const d=deckFor(ctx,s),name=d?d.name:s?.deckId?'':'즐겨찾기',desc=d?String(d.description||'').trim():'';if(!name)return '';return '<div class="study-title"><h1 class="study-deck-name" title="'+esc(name)+'">'+esc(name)+'</h1>'+(desc?'<p class="study-deck-desc" title="'+esc(desc)+'">'+esc(desc)+'</p>':'')+'</div>'};
+const studyTitle=(ctx,s)=>{const d=deckFor(ctx,s),fo=s?.folderId?ctx.state.folders.find(f=>f.id===s.folderId):null,name=d?d.name:fo?fo.name:s?.deckId?'':s?.folderId?'폴더':'즐겨찾기',desc=d?String(d.description||'').trim():fo?'폴더 전체 학습 · 덱 '+folderDecks(ctx.state,fo.id).length+'개':'';if(!name)return '';return '<div class="study-title"><h1 class="study-deck-name" title="'+esc(name)+'">'+esc(name)+'</h1>'+(desc?'<p class="study-deck-desc" title="'+esc(desc)+'">'+esc(desc)+'</p>':'')+'</div>'};
 const current=ctx=>ctx.state.cards.find(c=>c.id===ctx.session?.ids[ctx.session.i]);
 const copySession=s=>{const {busy,clock,prefOverride,photoOpen,jumpOpen,jumpEnter,jumpQuery,...rest}=s;return {...structuredClone(rest),visited:[...s.visited]}};
 const selection=s=>Array.isArray(s.selectedIndices)?s.selectedIndices:Number.isInteger(s.selected)&&s.selected>=0?[s.selected]:[];
@@ -23,7 +23,7 @@ const effectivePrefs=ctx=>prefs(ctx.state,deckFor(ctx)||ctx.state.decks.find(d=>
 function prepare(ctx){const s=ctx.session,c=current(ctx),old=c&&s.attempts[c.id];Object.assign(s,old?structuredClone(old):{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:id(),choices:c?.type==='mcq'?choiceOrder(c,effectivePrefs(ctx).shuffleChoices):[]});s.ratingTrigger=old?.ratingTrigger||'';s.selectedIndices=old?(Array.isArray(old.selectedIndices)?[...old.selectedIndices]:Number.isInteger(old.selected)&&old.selected>=0?[old.selected]:[]):[];s.selected=s.selectedIndices[0]??-1;s.complete=s.i>=s.ids.length;if(!s.jumping)s.furthest=Math.max(Number.isInteger(s.furthest)?s.furthest:0,Math.min(s.i,s.ids.length-1))} // furthest = where studying had got to (jumps to look around don't move it)
 // Each card's colour in the study bar and strip: this session's result, otherwise what it was already checked as (any session — 오답 복습·처음부터 too; user 2026-12-11).
 // 다음/건너뛰기 in an in-order ▶ 학습 session: cards already checked (before or during it) are passed over.
-function nextIndex(ctx,s){let j=s.i+1;if(!s.random&&s.deckId&&(!s.mode||s.mode==='continue'))while(j<s.ids.length&&['known','missed'].includes(ctx.state.ratings[s.ids[j]]))j++;return j}
+function nextIndex(ctx,s){let j=s.i+1;if(!s.random&&(s.deckId||s.folderId)&&(!s.mode||s.mode==='continue'))while(j<s.ids.length&&['known','missed'].includes(ctx.state.ratings[s.ids[j]]))j++;return j}
 function cardStatus(ctx,s,cid){const r=s.results[cid];if(r==='known'||r==='missed')return r;const old=ctx.state.ratings[cid];return old==='known'||old==='missed'?old:'fresh'}
 const STATUS_NAME={known:'암기 완료',missed:'다시 보기',fresh:'아직 안 함'};
 // A square per card under the progress bar (blue/red/grey, current one ringed); numbers drop out when squares get small (CSS container query).
@@ -58,6 +58,17 @@ export async function startDeckStudy(ctx,deckId,mode){
   const done=cards.filter(learned);await startStudy(ctx,[...done,...rest],mode,deckId,{preserveOrder:true,startAt:done.length,random:want});return}
  await startStudy(ctx,mode==='missed'?cards.filter(c=>ctx.state.ratings[c.id]==='missed'):cards,mode,deckId)
 }
+// 폴더 전체 학습 (user 2026-12-12): every deck in the folder (sub-folders too) one after another, in library order.
+// ▶ = like a deck's ▶ 학습: starts at the first card not yet checked and 다음 passes over checked ones; 'missed' = the folder's 오답 only.
+// Not saved as a resumable session (sessions are kept per deck); ratings/events are recorded as usual.
+export function folderCards(st,folderId){const order=new Map(folderDecks(st,folderId).map((d,i)=>[d.id,i]));return st.cards.filter(c=>order.has(c.deckId)).sort((a,b)=>order.get(a.deckId)-order.get(b.deckId))}
+export async function startFolderStudy(ctx,folderId,mode='continue'){
+ const fo=ctx.state.folders.find(f=>f.id===folderId);if(!fo)return ctx.toast('폴더가 없습니다.');const cards=folderCards(ctx.state,folderId),learned=c=>['known','missed'].includes(ctx.state.ratings[c.id]);
+ if(mode==='missed'){const miss=cards.filter(c=>ctx.state.ratings[c.id]==='missed');if(!miss.length)return ctx.toast('이 폴더에 오답 카드가 없습니다.');await startStudy(ctx,miss,'missed',null,{preserveOrder:true,random:false,folderId});return}
+ if(!cards.length)return ctx.toast('이 폴더에 카드가 없습니다.');const first=cards.findIndex(c=>!learned(c));
+ if(first<0)return ctx.toast('폴더의 모든 카드를 학습했어요. 다시 하려면 폴더 초기화나 오답 복습을 쓰세요.');
+ await startStudy(ctx,cards,'continue',null,{preserveOrder:true,startAt:first,random:false,folderId})
+}
 // Resumed '학습': cards already checked move to the front (in the order they had), unchecked ones keep theirs after them;
 // cards added to the deck since then join the end. Study continues at the first unchecked card.
 function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(ctx.state.ratings[x]);
@@ -67,9 +78,9 @@ function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(c
  const done=order.filter(isDone),rest=order.filter(x=>!isDone(x));if(!rest.length)return;s.ids=[...done,...rest];
  // always the first card not yet checked (user 2026-12-11), even if the last visit had jumped further ahead
  s.i=done.length;s.furthest=s.i}
-export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false}={}){
+export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){
  if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');cancelAuto();const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
- ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),returnRoute:ctx.route==='favorites'?'favorites':'home',elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
+ ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),returnRoute:ctx.route==='favorites'?'favorites':'home',...(folderId?{folderId}:{}),elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
  prepare(ctx);await persist(ctx,{draw:false});ctx.go('study')
 }
 function scheduleAuto(ctx,r,trigger){cancelAuto();const s=ctx.session,c=current(ctx);if(r!=='known'||!c||!autoAdvanceFor(ctx.state,trigger))return;const attempt=s.attemptId;const delay=0;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy&&autoAdvanceFor(ctx.state,trigger))studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},delay)}
@@ -478,14 +489,14 @@ export async function studyAction(ctx,d,b,e){
  cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true;
  try{
   if(a==='study-exit'){await persist(ctx,{draw:false});s.clock=0;ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
-  if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,s.mode,s.deckId,{preserveOrder:true,restart:true});return true}
+  if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,s.mode,s.deckId,{preserveOrder:true,restart:true,folderId:s.folderId||null});return true}
   // finished screen (deck): every card the deck has marked 다시 보기, and 'reset the deck's study record, then start over' (user 2026-12-11; replaces 처음부터 다시 보기)
   if(a==='study-deck-continue'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'continue');return true}
   if(a==='study-deck-missed'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'missed');return true}
   if(a==='study-reset-restart'){const deckId=s.deckId;if(!deckId)return true;s.busy=false;if(!await ctx.confirm('초기화 후 재학습','이 덱의 학습 기록(암기 완료·다시 보기)을 지우고 첫 카드부터 다시 학습합니다. 카드와 순서는 그대로예요.','초기화 후 시작'))return true;
    const b=await ctx.mutate(st=>resetDeck(st,deckId),{render:false});await startDeckStudy(ctx,deckId,'continue');
    ctx.toast('학습 기록을 초기화하고 처음부터 시작해요.',()=>ctx.mutate(st=>{const ids=new Set(st.cards.filter(c=>c.deckId===deckId).map(c=>c.id));for(const [k,v] of Object.entries(b?.ratings||{}))if(ids.has(k)&&!st.ratings[k])st.ratings[k]=v;for(const e of b?.events||[])if(ids.has(e.id))st.events.push(e)}));return true}
-  if(a==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'missed',s.deckId);return true}
+  if(a==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'missed',s.deckId,{folderId:s.folderId||null});return true}
   if(a==='study-batch-done'){s.batchSeen=true;await persist(ctx,{draw:false});ctx.draw();window.scrollTo(0,0);return true}
 
   if(a==='study-batch-goto'){document.getElementById('batch-item-'+d.index)?.scrollIntoView({behavior:'smooth',block:'start'});return true}

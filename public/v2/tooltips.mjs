@@ -3,6 +3,8 @@
 const ACTION = {
   'study|continue': '이어서 학습 — 하던 곳부터, 없으면 아직 안 푼 카드부터',
   'study|missed': '오답 복습 — 오답으로 표시한 카드만 다시 학습',
+  'study-folder|continue': '폴더 전체 학습 — 안의 모든 덱(하위 폴더 포함)을 차례로, 아직 안 푼 카드부터',
+  'study-folder|missed': '폴더 오답 복습 — 폴더 안 모든 덱의 오답 카드만',
   'study-reveal': '정답과 해설 보기',
   'study-submit': '입력한 답 제출',
   'cloze-all': '빈칸 전체 열기 / 다시 가리기',
