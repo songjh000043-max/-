@@ -578,6 +578,17 @@ test('study controls change both global advance actions and resume position appe
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-pref="autoCorrectQuiz"]')).toBeChecked();await expect(page.locator('[data-pref="autoCorrectCard"]')).toHaveCount(0);await expect(page.getByText('일반 카드 암기 완료 시 자동 이동')).toHaveCount(0);
 });
 
+test('multi-answer count pill stays in view when the choices column of a photo question scrolls by itself',async({page})=>{
+ await open(page);const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';const long=i=>'선지 '+(i+1)+' — 간경변 환자에서 복수와 함께 나타나는 검사 소견으로 알부민 감소, 프로트롬빈 시간 연장, 혈소판 감소가 동반되는 경우';
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Pill',folderId:null,color:'none',description:''}],cards:[{id:'m',deckId:'a',type:'mcq',front:'사진 보고 옳은 것 두 개',back:'',frontMedia:['img'],options:[...Array(9)].map((_,i)=>long(i)),correctIndices:[1,3]}],ratings:{},events:[],trash:[],media:{img:{data:png}},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.setViewportSize({width:1280,height:720});await navTo(page,'home');await page.locator('.decktile [data-action="study"][data-mode="continue"]').click();await expect(page.locator('.mcq-count')).toBeVisible();
+ await page.locator('[data-action="study-choice"]').first().evaluate(e=>e.click());await expect(page.locator('.mcq-count')).toContainText('1/2');await page.waitForTimeout(1100);
+ const col=page.locator('.photo-mcq-options');expect(await col.evaluate(e=>e.scrollHeight>e.clientHeight+40)).toBeTruthy();
+ const box=await col.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,300);
+ await expect.poll(()=>col.evaluate(e=>e.scrollTop)).toBeGreaterThan(100);
+ await expect.poll(()=>page.evaluate(()=>{const c=document.querySelector('.mcq-count').getBoundingClientRect(),o=document.querySelector('.photo-mcq-options').getBoundingClientRect();return c.top>=o.top-1&&c.bottom<=o.bottom})).toBeTruthy();
+});
 test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
  await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
  const state={schema:2,folders:[{id:'big',name:'Big',parentId:null,color:'none'}],decks,cards,ratings:{},events:[],trash:[],media:{},settings:{}};

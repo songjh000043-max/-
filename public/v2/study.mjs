@@ -706,7 +706,12 @@ function pinTick(){pinQueued=false;const head=document.querySelector('.active-st
  const pin=(el,top,limit)=>{if(!el)return 0;const cur=parseFloat(el.dataset.pin||0)||0,r=el.getBoundingClientRect(),natural=r.top-cur,room=limit-(natural+r.height);const shift=Math.max(0,Math.min(top-natural,room));
   if(Math.abs(shift-cur)>.5){el.dataset.pin=shift;el.style.transform=shift?'translateY('+shift+'px)':'';}el.classList.toggle('stuck',shift>0);return shift?r.height:0};
  const body=head.parentElement.getBoundingClientRect(),hh=pin(head,vis,body.bottom);
- const count=document.querySelector('.active-study .mcq-count');if(count){const box=count.parentElement.getBoundingClientRect();pin(count,vis+(hh?hh+4:4),box.bottom)}}
+ // the count pill can sit in its own scroller (photo questions: the choices column scrolls by itself) — measure ITS clipping ancestors,
+ // and keep it just under the head row when that is pinned or sits lower (2026-12-12 '스크롤 내렸는데 갑자기 안 따라와')
+ const count=document.querySelector('.active-study .mcq-count');if(count){let top=Math.max(0,header?header.getBoundingClientRect().bottom:0);
+  for(let e=count.parentElement;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll|hidden|clip)/.test(cs.overflowY))top=Math.max(top,e.getBoundingClientRect().top+e.clientTop)}
+  const hb=head.getBoundingClientRect();if(hb.bottom>top&&head.compareDocumentPosition(count)&Node.DOCUMENT_POSITION_FOLLOWING)top=hb.bottom;
+  const box=count.parentElement.getBoundingClientRect();pin(count,top+4,box.bottom)}}
 const queuePin=()=>{if(!pinQueued){pinQueued=true;requestAnimationFrame(pinTick)}};
 let pinBound=false;
 export function bindCardHead(){
