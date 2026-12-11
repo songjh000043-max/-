@@ -578,6 +578,16 @@ test('study controls change both global advance actions and resume position appe
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-pref="autoCorrectQuiz"]')).toBeChecked();await expect(page.locator('[data-pref="autoCorrectCard"]')).toHaveCount(0);await expect(page.getByText('일반 카드 암기 완료 시 자동 이동')).toHaveCount(0);
 });
 
+test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
+ await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
+ const state={schema:2,folders:[{id:'big',name:'Big',parentId:null,color:'none'}],decks,cards,ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.setViewportSize({width:390,height:760});await navTo(page,'home');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.decktile')).toHaveCount(14);
+ const menu=async r=>{await page.locator('#menu').evaluate(e=>e.click());await expect(page.locator('#sidebar')).toHaveClass(/open/);await page.locator('#sidebar [data-nav="'+r+'"]').evaluate(e=>e.click())};
+ await page.evaluate(()=>scrollTo(0,600));await page.waitForTimeout(200);const y=await page.evaluate(()=>scrollY);expect(y).toBeGreaterThan(400);
+ await page.locator('#menu').evaluate(e=>e.click());await page.waitForTimeout(150);expect(await page.evaluate(()=>scrollY)).toBe(y);await page.locator('#sidebarShade').evaluate(e=>e.click());await page.waitForTimeout(150);expect(await page.evaluate(()=>scrollY)).toBe(y);
+ for(const r of ['favorites','drafts','settings']){await menu(r);await expect(page.locator('.heading-path')).toHaveCount(0);await menu('home');await expect(page.locator('.heading-path')).toHaveText('홈 › Big');await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(y)}
+});
 test('back on 홈 from any page keeps the folder and scroll it was left at; 홈/logo on 홈 itself goes to the top; parent button follows the breadcrumb',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await open(page);await expect(page.locator('.folder-back')).toHaveCount(0);
  await make(page,'folder','Parent');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toHaveText('홈으로');await make(page,'folder','Child');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toHaveText('Parent 폴더로');

@@ -16,7 +16,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=178;
+export const RELEASE=179;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -76,7 +76,7 @@ const workRoutes=['deck','editor','bulk','pdf'];
 const active=()=>ctx.work&&workRoutes.includes(ctx.route)?ctx.work:ctx;
 // Coming back to the home list (e.g. 돌아가기 from studying) returns to the same scroll position in the same folder.
 let homeScroll=null;
-function route(r){if(ctx.route==='home'&&r!=='home')homeScroll={folder:ctx.folderId,y:window.scrollY};if(!['settings','trash','favorites','drafts'].includes(r))ctx.suspendedStudy=null;if(ctx.route==='study'&&r!=='study'){cancelAuto();if(ctx.session){ctx.session.clock=0}}cancelDrag?.();cancelShelf?.();stopCapture?.();if(ctx.work&&!workRoutes.includes(r)){ctx.work.persistDrafts().catch(fail);ctx.work=null}ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();ctx.draftSelected.clear();ctx.draftSelectMode=false;setSidebar(false);if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,r==='home'&&homeScroll&&homeScroll.folder===ctx.folderId?homeScroll.y:0)}
+function route(r){if(ctx.route==='home'&&r!=='home')homeScroll={folder:ctx.folderId,y:drawerY??window.scrollY};if(!['settings','trash','favorites','drafts'].includes(r))ctx.suspendedStudy=null;if(ctx.route==='study'&&r!=='study'){cancelAuto();if(ctx.session){ctx.session.clock=0}}cancelDrag?.();cancelShelf?.();stopCapture?.();if(ctx.work&&!workRoutes.includes(r)){ctx.work.persistDrafts().catch(fail);ctx.work=null}ctx.route=r;ctx.selectMode=false;ctx.selected.clear();ctx.trashSelected.clear();ctx.draftSelected.clear();ctx.draftSelectMode=false;setSidebar(false);if(r!=='search'){ctx.query='';$('#globalSearch').value='';$('#clearSearch').hidden=true}draw();window.scrollTo(0,r==='home'&&homeScroll&&homeScroll.folder===ctx.folderId?homeScroll.y:0)}
 let themePending=null;
 function applyTheme(){if(!ctx.ready)return;const t=themePending?.key===accountKey&&!ctx.locked?themePending.value:ctx.state.settings.theme;const dark=t==='dark'||t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('dc2-theme-hint',dark?'dark':'light')}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#222f40':'#ffffff');const toggle=$('#theme');toggle.setAttribute('aria-checked',String(dark));toggle.title=dark?'라이트 모드로 전환':'다크 모드로 전환';}
 async function setTheme(value){if(ctx.locked)return;if(themePending?.key===accountKey)return;const token={key:accountKey,value};themePending=token;applyTheme();try{await mutate(s=>s.settings.theme=value,{render:false})}finally{if(themePending===token)themePending=null;applyTheme()}}
@@ -455,7 +455,10 @@ async function navigateMenu(r){
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)navigateMenu(b.dataset.nav).catch(fail)});
 $('#brand').onclick=()=>navigateMenu('home').catch(fail);$('#menu').onclick=()=>{if(!ctx.locked)setSidebar(!$('#sidebar').classList.contains('open'))};$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
 
-function setSidebar(open){if(open)sizeDrawer();const el=$('#sidebar');el.classList.toggle('open',open);$('#menu').setAttribute('aria-expanded',String(open));$('#sidebarShade').hidden=!open;document.body.classList.toggle('drawer-open',open&&matchMedia('(max-width:850px)').matches); }
+// Phones: locking the page for the drawer (overflow:hidden) let the browser move the scroll (600 → 202 → 0, 2026-12-12 '홈 스크롤 그대로') —
+// remember where the page was when the drawer opens and put it back when it closes; route() records this, not the moved value, as the 홈 position.
+let drawerY=null;
+function setSidebar(open){const el=$('#sidebar'),was=el.classList.contains('open');if(open&&!was)drawerY=window.scrollY;if(open)sizeDrawer();el.classList.toggle('open',open);$('#menu').setAttribute('aria-expanded',String(open));$('#sidebarShade').hidden=!open;document.body.classList.toggle('drawer-open',open&&matchMedia('(max-width:850px)').matches);if(open&&drawerY!=null&&window.scrollY!==drawerY)window.scrollTo(0,drawerY);if(!open&&was&&drawerY!=null){const y=drawerY;drawerY=null;if(window.scrollY!==y)window.scrollTo(0,y)}else if(!open)drawerY=null}
 $('#sidebarShade').onclick=()=>setSidebar(false);
 matchMedia('(max-width:850px)').addEventListener?.('change',()=>setSidebar(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sidebar').classList.contains('open')&&!dialog.open){setSidebar(false);$('#menu').focus()}});
