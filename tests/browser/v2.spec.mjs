@@ -1038,7 +1038,7 @@ test('새 폴더 / 새 덱 stay in the toolbar while scrolling, and add tiles si
  await expect(page.locator('.deckgrid .add-tile[data-kind="deck"]')).toBeVisible();
  for(let i=0;i<14;i++){await page.locator('#newFolder').click();await page.locator('#itemName').fill('F'+i);await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible()}
  await expect(page.locator('.foldergrid > :last-child')).toHaveClass(/add-tile/);await expect(page.locator('.deckgrid > :last-child')).toHaveAttribute('data-kind','deck');
- const btn=page.locator('.library-toolbar #newFolder');const y0=(await btn.boundingBox()).y;await page.mouse.wheel(0,600);await expect.poll(async()=>(await btn.boundingBox())?.y??9999).toBeLessThan(y0);await expect(btn).toBeVisible();
+ const btn=page.locator('.library-toolbar #newFolder');await page.evaluate(()=>scrollTo(0,0));await expect(btn).toBeVisible();await page.waitForTimeout(300);const y0=(await btn.boundingBox()).y;await page.mouse.wheel(0,600);await expect.poll(async()=>(await btn.boundingBox())?.y??9999).toBeLessThan(y0);await expect(btn).toBeVisible();
  await btn.click();await page.locator('#itemName').fill('From toolbar');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'From toolbar',exact:true})).toBeVisible();
  await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.add-tile.add-row')).toHaveCount(2);await expect(page.locator('.deckgrid.library-list')).toBeHidden();
  await page.locator('.add-tile.add-row[data-kind="folder"]').click();await expect(page.locator('#itemName')).toBeVisible();
