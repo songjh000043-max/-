@@ -63,14 +63,14 @@ if(typeof document!=='undefined'){
   document.querySelectorAll('.cz-field .cz-pop:not([hidden])').forEach(p=>{if(p.querySelector('[data-cz-do="make"]')&&fieldOf(p)!==f)hidePop(fieldOf(p))});
   if(!on(f)||dragField===f)return;if(!sel.isCollapsed&&el.contains(sel.focusNode)){const r=sel.getRangeAt(0).getBoundingClientRect();if(r.width||r.height)showPop(f,r,'make')}else if(f.querySelector('[data-cz-do="make"]'))hidePop(f)});
  // mouse: dragging over words makes the blank as soon as the button is released
- let dragField=null,madeAt=0;
+ let dragField=null;
  document.addEventListener('pointerdown',e=>{const el=e.target.closest?.('.cz-editor'),f=fieldOf(el);dragField=e.pointerType==='mouse'&&e.button===0&&on(f)&&!e.target.closest('[data-cz-blank]')?f:null},true);
  document.addEventListener('pointerup',e=>{const f=dragField;dragField=null;if(!f||e.pointerType!=='mouse')return;const sel=getSelection(),el=editorOf(f);if(!sel||sel.isCollapsed||!el.contains(sel.anchorNode)||!el.contains(sel.focusNode))return;
   // wait a tick so a double-click's word selection is in place too
-  setTimeout(()=>{const s2=getSelection();if(!s2||s2.isCollapsed||!el.contains(s2.anchorNode))return;if(makeBlank(f)){madeAt=performance.now();hidePop(f)}},0)},true);
+  setTimeout(()=>{const s2=getSelection();if(!s2||s2.isCollapsed||!el.contains(s2.anchorNode))return;if(makeBlank(f))hidePop(f)},0)},true);
  document.addEventListener('mousedown',e=>{if(e.target.closest?.('.cz-pop'))e.preventDefault()},true); // keep the text selection
  document.addEventListener('click',e=>{const btn=e.target.closest?.('[data-cz-do]');if(btn){e.preventDefault();e.stopPropagation();const f=fieldOf(btn);makeBlank(f);hidePop(f);return}
-  const c=e.target.closest?.('[data-cz-blank]'),f=fieldOf(c);if(c&&on(f)&&performance.now()-madeAt>300){e.preventDefault();dropBlank(f,c)}},true); // a click (or tap) on a blank lifts it
+  const c=e.target.closest?.('[data-cz-blank]'),f=fieldOf(c);if(c&&on(f)){e.preventDefault();dropBlank(f,c)}},true); // a click (or tap) on a blank lifts it
  document.addEventListener('focusout',e=>{const f=fieldOf(e.target);if(f&&!f.contains(e.relatedTarget))setTimeout(()=>{if(!f.contains(document.activeElement))hidePop(f)},150)});
 }
 // first paint of the blank counter for fields already in the page

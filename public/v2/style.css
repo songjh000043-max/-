@@ -1787,3 +1787,31 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 .cz-editor .cz-blank:hover{text-decoration:none;background-size:calc(100% - 12px) 2px}
 @media(hover:none){.cz-editor .cz-blank:hover{background-size:0 2px}}
 @media(prefers-reduced-motion:reduce){.cz-editor .cz-blank{transition:none}}
+/* 다른 덱에서 가져오기 (left shelf): wider by default (50%), taller, filters in one row, roomier rows — easier to find cards (user 2026-12-12) */
+.shelf-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:6px}
+.shelf-filters .shelf-star{margin:0;white-space:nowrap;font-size:12px;gap:5px;padding:0 4px}
+.shelf-panel{gap:9px}
+.shelf-tree{padding:4px 2px}
+.shelf-tree .shelf-zone-title{margin-bottom:4px}
+.shelf-branch{gap:6px;padding:3px 0;min-height:40px}
+.shelf-branch>.branch-toggle{padding:8px 8px;font-size:14px}
+.shelf-children{margin-left:9px;padding-left:9px;display:grid;gap:3px;padding-top:2px;padding-bottom:6px}
+.shelf-card{gap:9px;padding:9px 8px;border-radius:10px;min-height:52px}
+.shelf-card strong{font-size:13.5px;line-height:1.4}
+.shelf-card small{font-size:11px;margin-top:3px}
+.shelf-card .shelf-thumb{width:40px;height:40px;border-radius:6px}
+/* one head row [title][복사|이동][닫기], one search+filter row, one footer row: more room for the list */
+.shelf-head{gap:8px}
+.shelf-head h3{flex:none;margin:0}
+.shelf-head .shelf-modes{flex:1;justify-content:center;gap:0;padding:3px;border-radius:999px;background:var(--sub);max-width:220px;margin-inline:auto}
+.shelf-head .shelf-modes button{flex:1;min-height:32px;padding:5px 10px;border-radius:999px;border:0;box-shadow:none;background:transparent;font-size:13px}
+.shelf-head .shelf-modes [aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px #0002;font-weight:800}
+.shelf-footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.shelf-footer #shelfCount{margin-right:auto;font-size:13px}
+.shelf-footer>button{min-height:36px}
+.shelf-footer>.primary{min-width:110px}
+@media(min-width:851px){
+ .shelf-panel,.shelf-open .work-target{height:calc(100dvh - var(--header-h,64px) - var(--ws-head-h,0px) - var(--ws-tools-h,56px) - 18px);max-height:none;min-height:400px}
+ .shelf-divider{height:calc(100dvh - var(--header-h,64px) - var(--ws-head-h,0px) - var(--ws-tools-h,56px) - 18px);min-height:400px}
+}
+@media(min-width:851px){.workshop:has(.work-split.shelf-open) .workshop-head p.small{display:none}}
