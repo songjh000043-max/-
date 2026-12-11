@@ -1032,12 +1032,15 @@ test('card head row follows the scroll after grading ('+W+'x'+HH+(exp?'':', no e
   if(sc)sc.scrollTop=300;else scrollTo(0,300);await new Promise(r=>setTimeout(r,250));const vis=Math.max(document.querySelector('header').getBoundingClientRect().bottom,sc?sc.getBoundingClientRect().top:0);return Math.abs(head.getBoundingClientRect().top-vis)});
  expect(gap).toBeLessThan(4);
 });
-test('새 폴더 / 새 덱 appear in the toolbar once it sticks to the top',async({page})=>{
+test('새 폴더 / 새 덱 stay in the toolbar while scrolling, and add tiles sit where the next folder / deck goes',async({page})=>{
  await page.setViewportSize({width:1280,height:520});await open(page);
+ await expect(page.locator('.deckgrid .add-tile[data-kind="deck"]')).toBeVisible();
  for(let i=0;i<14;i++){await page.locator('#newFolder').click();await page.locator('#itemName').fill('F'+i);await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible()}
- const sticky=page.locator('[data-action="sticky-create"][data-kind="folder"]');await page.evaluate(()=>scrollTo(0,0));await expect(sticky).toBeHidden();
- await page.evaluate(()=>scrollTo(0,600));await expect(sticky).toBeVisible();await sticky.click();await expect(page.locator('#itemName')).toBeVisible();await page.locator('#itemName').fill('From sticky');await page.locator('#modalOK').click();
- await expect(page.getByRole('heading',{name:'From sticky',exact:true})).toBeVisible();
+ await expect(page.locator('.foldergrid > :last-child')).toHaveClass(/add-tile/);await expect(page.locator('.deckgrid > :last-child')).toHaveAttribute('data-kind','deck');
+ const btn=page.locator('.library-toolbar #newFolder');const y0=(await btn.boundingBox()).y;await page.mouse.wheel(0,600);await expect.poll(async()=>(await btn.boundingBox())?.y??9999).toBeLessThan(y0);await expect(btn).toBeVisible();
+ await btn.click();await page.locator('#itemName').fill('From toolbar');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'From toolbar',exact:true})).toBeVisible();
+ await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.add-tile.add-row')).toHaveCount(2);await expect(page.locator('.deckgrid.library-list')).toBeHidden();
+ await page.locator('.add-tile.add-row[data-kind="folder"]').click();await expect(page.locator('#itemName')).toBeVisible();
 });
 test('opening 카드 직접 작성 / 다른 덱에서 가져오기 / 파일 첨부 scrolls the page to that panel',async({page})=>{
  await page.setViewportSize({width:1280,height:700});await open(page);await make(page,'deck','Scroll to panel');await page.locator('[data-action="attach-file"]').click();

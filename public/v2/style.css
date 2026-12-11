@@ -1655,3 +1655,20 @@ body[data-route=study] main{overflow-x:clip}
 .study-key.key-long kbd{font-size:9px!important;letter-spacing:-.02em}
 .study-stage>.study-arrow .study-key.key-bind{max-width:calc(100% - 6px);padding:2px 4px}
 .study-stage>.study-arrow .study-key.key-long kbd{font-size:8.5px!important;text-overflow:clip}
+/* 새 폴더 / 새 덱 live in the toolbar for good (user 2026-12-12 '스크롤 내릴 때 움직이지 말고') */
+.library-toolbar .toolbar-create{display:flex;gap:6px;width:auto!important}
+.library-toolbar .toolbar-create button{flex:none!important;min-height:36px;padding:6px 13px;font-size:13px;border-radius:16px}
+.library-toolbar .toolbar-create button svg{width:17px;height:17px}
+@media(max-width:600px){.library-toolbar .toolbar-create span{display:none}.library-toolbar .toolbar-create button{padding:6px 9px}}
+/* …and a dashed "add" tile where the next folder / deck would go: last tile of the grid, or a slim row under a list */
+.add-tile.empty-create-tile{display:flex;align-items:center;justify-content:center;gap:12px;min-height:88px;height:100%;padding:14px 16px;background:transparent;border-radius:18px;text-align:left;color:var(--ink)}
+.add-tile .add-text{display:grid;gap:2px}
+.add-tile .add-text strong{font-size:15px}.add-tile .add-text small{font-size:12px;color:var(--muted);font-weight:500}
+.add-tile svg{width:24px!important;height:24px!important;flex:none;color:var(--sky-ink)}
+.add-tile.deck svg{color:var(--good)}
+.add-tile.add-row{display:flex;width:100%;height:auto;min-height:46px;justify-content:flex-start;padding:9px 18px;margin:8px 0 4px;border-radius:14px}
+.add-tile.add-row .add-text{display:flex;align-items:baseline;gap:10px}
+.deckgrid.library-list.is-empty{display:none}
+.deckgrid.is-empty:not(.library-list){min-height:0}
+@media(max-width:480px){.add-tile.empty-create-tile:not(.add-row){min-height:64px}}
+@media(max-width:600px){.library-toolbar .sort-word{display:none}.library-toolbar{gap:6px}.library-toolbar>.row{gap:5px}}

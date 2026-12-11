@@ -118,7 +118,7 @@ function motion(el,frames,id,duration){
  viewAnimations.add(animation);animation.finished.then(()=>viewAnimations.delete(animation),()=>viewAnimations.delete(animation))
 }
 // Any list change inside the same page (delete, move, reorder, add, restore, sort) glides: items that stay slide to their new place, new ones fade in.
-const ITEM_SEL='.work-target [data-item-kind="card"][data-item-id],.trash-row,.empty-create,.resultrow'; // home tiles have their own sort/drag/layout motion
+const ITEM_SEL='.work-target [data-item-kind="card"][data-item-id],.trash-row,.resultrow'; // home tiles have their own sort/drag/layout motion
 const itemKey=el=>el.dataset.itemId?el.dataset.itemKind+':'+el.dataset.itemId:el.classList.contains('trash-row')?'trash:'+(el.querySelector('[data-trash-check]')?.dataset.trashCheck||''):el.classList.contains('empty-create')?'empty-create':'row:'+(el.querySelector('[data-id],[data-trash-check],[data-select]')?.getAttribute('data-id')||el.querySelector('[data-select]')?.dataset.select||el.textContent.slice(0,40));
 // Trash motion: rows and their opened details always slide open/closed through their real height (incl. padding/border),
 // so the rows below move with them — never jump. A draw that follows such a slide skips the list FLIP (ctx.noFlip).
