@@ -373,22 +373,29 @@ function editDeckInline(el){
  const id=el.closest('.decktile')?.dataset.itemId,field=el.dataset.deckField,deck=item(ctx.state,'deck',id);
  if(!deck||deck.shared||!['name','description'].includes(field))return;
  // The text element itself becomes editable: same node, same font, same place — nothing moves.
+ const tileOf=()=>main.querySelector('.decktile[data-item-id="'+CSS.escape(id)+'"]'),anchorTop=tileOf()?.getBoundingClientRect().top??0;let userScrolled=false;
  const multiline=field==='description',before=String(deck[field]||''),key=accountKey,limit=field==='name'?120:2000;
- el.contentEditable='plaintext-only';if(el.contentEditable!=='plaintext-only')el.contentEditable='true';
+ const h0=el.getBoundingClientRect().height;el.contentEditable='plaintext-only';if(el.contentEditable!=='plaintext-only')el.contentEditable='true';
  el.classList.add('deck-inline-input',multiline?'description-input':'title-input');el.spellcheck=false;el.setAttribute('role','textbox');el.setAttribute('aria-label',field==='name'?'덱 제목 수정':'덱 설명 수정');if(multiline){el.setAttribute('aria-multiline','true');el.title='Enter: 줄바꿈 · Ctrl/⌘+Enter: 저장 · Esc: 취소'}
- el.textContent=before;pendingActions++;let done=false;
+ el.style.minHeight=h0+'px';el.textContent=before;pendingActions++;let done=false;
+ // Keep the text being edited at the same place on screen: the row can grow/shrink (line clamp off, other rows taking a 2nd description line on save)
+ // and the page used to jump (user 2026-12-12). Follows it for a moment after saving too, in case the tile is redrawn.
+ const holdPlace=()=>{const n=tileOf();if(!n||userScrolled)return;const dy=n.getBoundingClientRect().top-anchorTop;if(Math.abs(dy)>.5)scrollBy(0,dy)};
+ const stopHold=()=>{userScrolled=true};
+ const holdFor=ms=>{userScrolled=false;addEventListener('wheel',stopHold,{once:true,passive:true});addEventListener('touchmove',stopHold,{once:true,passive:true});const end=performance.now()+ms,step=()=>{holdPlace();if(performance.now()<end&&!userScrolled)requestAnimationFrame(step);else{removeEventListener('wheel',stopHold);removeEventListener('touchmove',stopHold)}};requestAnimationFrame(step)};
+ el.addEventListener('input',()=>{if(!done)requestAnimationFrame(holdPlace)});
  const read=()=>{let v=el.innerText.replace(/\r/g,'');if(!multiline)v=v.replace(/\n+/g,' ').trim();else v=v.replace(/\n$/,'');return v.slice(0,limit)};
- const restore=v=>{el.removeAttribute('contenteditable');el.classList.remove('deck-inline-input','description-input','title-input');el.removeAttribute('role');el.removeAttribute('aria-label');el.removeAttribute('aria-multiline');el.textContent=v;el.title=field==='name'?v+' · 눌러서 수정':'눌러서 수정';const pop=el.nextElementSibling;if(pop?.classList.contains('deck-desc-pop'))pop.textContent=v;markClampedDescriptions()};
+ const restore=v=>{el.style.minHeight='';el.removeAttribute('contenteditable');el.classList.remove('deck-inline-input','description-input','title-input');el.removeAttribute('role');el.removeAttribute('aria-label');el.removeAttribute('aria-multiline');el.textContent=v;el.title=field==='name'?v+' · 눌러서 수정':'눌러서 수정';const pop=el.nextElementSibling;if(pop?.classList.contains('deck-desc-pop'))pop.textContent=v;markClampedDescriptions()};
  async function finish(save){if(done)return;done=true;const value=read();try{
   if(save&&key===accountKey&&value!==before&&(field!=='name'||value)){
    await mutate(s=>{const d=item(s,'deck',id);if(!d)throw Error('덱이 없습니다.');d[field]=field==='name'?M.uniqueName(s,'deck',value,d.folderId,id):value},{render:false})
   }
- }catch(e){fail(e)}finally{pendingActions--;touchUI();if(el.isConnected){const d=item(ctx.state,'deck',id);if(d&&field==='description'&&!d.description)el.remove();else restore(d?.[field]??before)}}}
+ }catch(e){fail(e)}finally{pendingActions--;touchUI();if(el.isConnected){const d=item(ctx.state,'deck',id);if(d&&field==='description'&&!d.description)el.remove();else restore(d?.[field]??before)}holdPlace();holdFor(700)}}
  el.addEventListener('keydown',function onKey(e){if(done){el.removeEventListener('keydown',onKey);return}if(e.isComposing||e.keyCode===229)return;
   if(e.key==='Escape'||e.key==='Enter'&&(!multiline||e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();if(e.key==='Escape')el.textContent=before;finish(e.key==='Enter')}});
  el.addEventListener('paste',function onPaste(e){if(done){el.removeEventListener('paste',onPaste);return}if(el.contentEditable==='plaintext-only')return;e.preventDefault();document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'')});
  el.addEventListener('blur',()=>finish(true),{once:true});
- el.focus({preventScroll:true});const range=document.createRange();range.selectNodeContents(el);if(multiline)range.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(range)
+ el.focus({preventScroll:true});const range=document.createRange();range.selectNodeContents(el);if(multiline)range.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);holdPlace();requestAnimationFrame(holdPlace)
 }
 
 main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable){e.preventDefault();editDeckInline(el)}});

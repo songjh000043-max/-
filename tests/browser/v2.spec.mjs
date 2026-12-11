@@ -1075,15 +1075,15 @@ test('quick edit choices are rows: the answer stays with its choice through inse
  await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+g.width/2,top.y+4,{steps:8});await page.mouse.up();
  expect(await texts()).toEqual(['C','A','A2','D']);expect(await marks()).toEqual([true,false,false,false]); // dragged C keeps its ✓
  await page.locator('.qchoice').nth(3).locator('[data-qc-correct]').click();expect(await marks()).toEqual([true,false,false,true]);
- await page.locator('#modalOK').click();await expect(page.locator('.choice')).toHaveCount(4);
- await page.locator('[data-action="study-choice"]').filter({hasText:'C'}).first().evaluate(e=>e.click());await page.locator('[data-action="study-choice"]').filter({hasText:'D'}).first().evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');
+ await page.locator('#modalOK').click();await expect(page.locator('.choice')).toHaveCount(4);await expect(page.locator('#modal')).not.toBeVisible();await page.waitForTimeout(400);
+ await page.locator('[data-action="study-choice"]').filter({hasText:'C'}).first().evaluate(e=>e.click());await expect(page.locator('.mcq-count')).toContainText('1');await page.locator('[data-action="study-choice"]').filter({hasText:'D'}).first().evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');
 });
 test('the study screen shows the deck name big and its description small',async({page})=>{
  await open(page);await make(page,'deck','간담췌 3강');await page.locator('#workDescription').fill('PBC · PSC · AIH 비교');await addBasic(page,'Q','A');await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-heading .study-deck-name')).toHaveText('간담췌 3강');await expect(page.locator('.study-heading .study-deck-desc')).toHaveText('PBC · PSC · AIH 비교');
  const [n,d]=await Promise.all([page.locator('.study-deck-name').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)),page.locator('.study-deck-desc').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))]);expect(n).toBeGreaterThan(d*1.3);
 });
-test('빈칸 editing: select words → 빈칸 만들기, hover a blank → 빈칸 지우기 (quick edit, deck editor and composer alike)',async({page})=>{
+test('빈칸 editing: mouse drag makes a blank at once, touch/keyboard selection gets 빈칸 만들기, click a blank lifts it (quick edit, deck editor and composer alike)',async({page})=>{
  await page.setViewportSize({width:1280,height:900});await open(page);await make(page,'deck','Cloze edit');
  // composer: a cloze row uses the same editor
  await page.locator('[data-action="write-cards"]').click();const row=page.locator('.bulk-card').first();await row.locator('[data-field="type"]').selectOption('cloze');
@@ -1094,8 +1094,9 @@ test('빈칸 editing: select words → 빈칸 만들기, hover a blank → 빈�
  await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
  // quick edit in study: add a second blank, then remove the first
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.blank')).toHaveCount(1);await page.locator('[data-action="study-edit"]').click();
- const q=page.locator('#quick-front-editor');await expect(q.locator('.cz-blank')).toHaveCount(1);await select(q,'대식세포');await page.locator('#modal .cz-pop [data-cz-do]').click();await expect(q.locator('.cz-blank')).toHaveCount(2);
- await q.locator('.cz-blank').filter({hasText:'Kupffer cell'}).hover();const drop=page.locator('#modal .cz-pop [data-cz-do="drop"]');await expect(drop).toHaveText('빈칸 지우기');await drop.click();
+ const q=page.locator('#quick-front-editor');await expect(q.locator('.cz-blank')).toHaveCount(1);const box=await q.evaluate(el=>{const t=[...el.childNodes].find(n=>n.nodeType===3&&n.data.includes('대식세포')),i=t.data.indexOf('대식세포'),r=document.createRange();r.setStart(t,i);r.setEnd(t,i+4);const b=r.getBoundingClientRect();return {x:b.left,y:b.top+b.height/2,w:b.width}});
+ await page.mouse.move(box.x+1,box.y);await page.mouse.down();await page.mouse.move(box.x+box.w-1,box.y,{steps:6});await expect(page.locator('#modal .cz-pop:not([hidden])')).toHaveCount(0);await page.mouse.up();await expect(q.locator('.cz-blank')).toHaveCount(2);await expect(q.locator('.cz-blank').first()).toHaveText('대식세포');
+ const kc=q.locator('.cz-blank').filter({hasText:'Kupffer cell'});await kc.hover();await expect(page.locator('#modal .cz-pop:not([hidden])')).toHaveCount(0);await expect.poll(()=>kc.evaluate(el=>getComputedStyle(el).backgroundSize)).not.toMatch(/^0px/);await kc.click();
  await expect(page.locator('#quick-front')).toHaveValue('간의 {{대식세포}}는 Kupffer cell 이다');await page.locator('#modalOK').click();
  await expect(page.locator('.blank')).toHaveCount(1);await page.locator('.blank').click();await expect(page.locator('.blank.revealed')).toHaveText('대식세포');
 });
@@ -1114,4 +1115,18 @@ test('deck editor and composer use the same choice rows as quick edit: the answe
  await page.locator('.cr-row').nth(1).locator('[data-cr-note]').fill('B is right');await expect(page.locator('#choiceNotes')).toHaveValue('\nB is right');
  await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
  await page.locator('[data-action="study-choice"]').filter({hasText:'B'}).first().evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');await expect(page.locator('.choice-note')).toContainText('B is right');
+});
+
+test('editing a deck description keeps the page still (row grows, other rows take a 2nd line on save)',async({page})=>{
+ await page.setViewportSize({width:1280,height:720});await open(page);
+ const decks=[...Array(14)].map((_,i)=>({id:'d'+i,name:'Deck '+i,folderId:null,color:'#57c84d',description:'짧은 설명 '+i})),cards=decks.map(d=>({id:'c'+d.id,deckId:d.id,type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]}));
+ const state={schema:2,folders:[],decks,cards,ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'list',theme:'system'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
+ await expect(page.locator('.deckgrid.library-list .decktile')).toHaveCount(14);
+ for(const [w,h,n] of [[1280,720,8],[390,844,12]]){await page.setViewportSize({width:w,height:h});await page.waitForTimeout(300);
+  const d=page.locator('.deck-description').nth(n),top=()=>d.evaluate(el=>Math.round(el.closest('.decktile').getBoundingClientRect().top));
+  await d.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-400));await page.waitForTimeout(300);const t0=await top();
+  await d.click();await page.waitForTimeout(250);expect(Math.abs(await top()-t0)).toBeLessThan(3);
+  await page.keyboard.type(' 아주 긴 설명을 덧붙여서 두 줄이 넘어가게 만들어 봅니다'.repeat(3));await page.waitForTimeout(200);expect(Math.abs(await top()-t0)).toBeLessThan(3);
+  await page.keyboard.press('Control+Enter');await page.waitForTimeout(900);expect(Math.abs(await top()-t0)).toBeLessThan(3)}
 });

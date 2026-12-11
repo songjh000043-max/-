@@ -37,10 +37,13 @@ export async function initAccount(ctx,hooks){
  const label=$('#syncStatus'),login=$('#login'),pushButton=$('#syncPush'),pullButton=$('#syncPull');
  // Sidebar: 클라우드에 저장 (push now) / 이전 기록 불러오기 (pick a saved version) — the latest server copy is fetched automatically while the app loads.
  const SVG=d=>'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
- const ICON_PUSH=SVG('<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M12 20v-8M9 14.5l3-3 3 3"/>'),ICON_HISTORY=SVG('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/>');
- const controls=(disabled,busy='')=>{pushButton.disabled=pullButton.disabled=disabled;pushButton.innerHTML=ICON_PUSH+'<span>'+(busy==='push'?'저장 중…':'클라우드에 저장')+'</span>';pullButton.innerHTML=ICON_HISTORY+'<span>'+(busy==='pull'?'불러오는 중…':'이전 기록 불러오기')+'</span>'};
+ const ICON_PUSH=SVG('<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M12 20v-8M9 14.5l3-3 3 3"/>'),ICON_DONE=SVG('<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M9 14l2.2 2.2L15.5 12"/>'),ICON_HISTORY=SVG('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/>');
+ // 클라우드에 저장 stays pressed-in (disabled, '저장됨') while the server already has everything; any change wakes it up (user 2026-12-12).
+ let lock=true,saved=false,busyNow='';
+ const paintPush=()=>{pushButton.disabled=lock||saved&&!busyNow;pushButton.classList.toggle('is-saved',saved&&!busyNow);pushButton.title=saved&&!busyNow?'클라우드에 모두 저장돼 있어요':'';pushButton.innerHTML=(saved&&!busyNow?ICON_DONE:ICON_PUSH)+'<span>'+(busyNow==='push'?'저장 중…':saved?'클라우드에 저장됨':'클라우드에 저장')+'</span>'};
+ const controls=(disabled,busy='')=>{lock=disabled;busyNow=busy;pullButton.disabled=disabled;paintPush();pullButton.innerHTML=ICON_HISTORY+'<span>'+(busy==='pull'?'불러오는 중…':'이전 기록 불러오기')+'</span>'};
  const bootNote=t=>{const p=document.querySelector('#main .boot-state p');if(p)p.textContent=t};
- const status=t=>{label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral'};
+ const status=t=>{label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral';const was=saved;saved=t===SYNCED_STATUS||t==='다른 기기 기록과 합쳐 저장 완료';if(was!==saved)paintPush()};
  controls(true);
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
  hooks.lock(true);let auth,authAPI,api,fs;

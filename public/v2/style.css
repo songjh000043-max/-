@@ -1758,7 +1758,7 @@ body[data-route=study] main{overflow-x:clip}
 .cz-editor:focus{border-color:var(--sky);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 22%,transparent)}
 .cz-editor:empty::before{content:attr(data-placeholder);color:var(--muted);opacity:.8;pointer-events:none}
 .cz-editor .cz-blank{display:inline;padding:2px 8px;margin:0 1px;border-radius:7px;background:color-mix(in srgb,var(--sky) 18%,var(--surface));color:var(--sky-ink);font-weight:700;box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--sky) 65%,transparent);cursor:pointer;transition:background .15s,box-shadow .15s,color .15s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.cz-editor .cz-blank:hover{background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--bad) 55%,transparent);text-decoration:line-through;text-decoration-thickness:1.5px}
+.cz-editor .cz-blank:hover{background-color:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--bad) 55%,transparent);text-decoration:line-through;text-decoration-thickness:1.5px}
 .cz-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .cz-count{font-weight:800;color:var(--sky-ink);background:var(--sky-soft);padding:2px 9px;border-radius:999px}
 .cz-count.none{color:var(--muted);background:var(--sub)}
@@ -1781,3 +1781,9 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 .cr-field .cr-src{position:absolute;left:0;top:0;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none;resize:none;overflow:hidden}
 .bulk-mcq .cr-field{margin:4px 0 6px}
 .cr-field[data-cr-notes="0"] .qc-tools{flex-direction:row;align-items:center}
+.sync-actions #syncPush.is-saved:disabled{opacity:1;cursor:default;background:var(--sub);color:var(--good);border-color:var(--line);box-shadow:none}
+/* 빈칸 hover: red, and a line is drawn through it from left to right (each wrapped piece too); click lifts the blank (no 빈칸 지우기 button, user 2026-12-12) */
+.cz-editor .cz-blank{background-image:linear-gradient(var(--bad),var(--bad));background-repeat:no-repeat;background-position:6px 52%;background-size:0 2px;transition:background-size .24s cubic-bezier(.3,.7,.3,1),background-color .15s,box-shadow .15s,color .15s}
+.cz-editor .cz-blank:hover{text-decoration:none;background-size:calc(100% - 12px) 2px}
+@media(hover:none){.cz-editor .cz-blank:hover{background-size:0 2px}}
+@media(prefers-reduced-motion:reduce){.cz-editor .cz-blank{transition:none}}

@@ -1,5 +1,6 @@
 // Cloze (빈칸) editor shared by 빠른 수정, the deck card editor and 카드 직접 작성 (user 2026-12-12):
-// no {{ }} typing — select words to get a "빈칸 만들기" button, hover (or tap) a blank to get "빈칸 지우기".
+// no {{ }} typing — drag over words with the mouse and they become a blank at once (touch/keyboard selections get a "빈칸 만들기" button);
+// a blank turns red and gets struck through on hover, and a click on it lifts the blank (user 2026-12-12: no 빈칸 지우기 button).
 // The card text is still stored as "…{{answer}}…" in a (hidden) source textarea, which every form already reads.
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 export function parseCloze(s){s=String(s||'');const out=[];let at=0;for(const m of s.matchAll(/\{\{([^{}]*)\}\}/g)){if(m.index>at)out.push({t:s.slice(at,m.index),b:false});if(m[1])out.push({t:m[1],b:true});at=m.index+m[0].length}if(at<s.length)out.push({t:s.slice(at),b:false});return out}
@@ -11,7 +12,7 @@ export function clozeFieldHTML({id='',value='',src='',on=true,label=''}={}){
  return '<div class="cz-field" data-cz-on="'+(on?1:0)+'">'+(label?'<span class="cz-label">'+label+'</span>':'')
   +'<textarea '+src+' data-cz-src>'+esc(value)+'</textarea>'
   +'<div class="cz-editor" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" '+(id?'id="'+esc(id)+'" ':'')+'data-placeholder="문제를 쓰고, 가릴 글자를 드래그해 보세요">'+(on?segHTML(parseCloze(value)):'')+'</div>'
-  +'<div class="cz-foot"><span class="cz-count'+(parseCloze(value).some(g=>g.b)?'':' none')+'">빈칸 '+parseCloze(value).filter(g=>g.b).length+'개</span><span class="cz-hint">글자를 드래그하면 <b>빈칸 만들기</b> · 빈칸을 누르거나 마우스를 올리면 <b>빈칸 지우기</b></span></div>'
+  +'<div class="cz-foot"><span class="cz-count'+(parseCloze(value).some(g=>g.b)?'':' none')+'">빈칸 '+parseCloze(value).filter(g=>g.b).length+'개</span><span class="cz-hint">글자를 <b>드래그하면 빈칸</b> · 빈칸을 <b>누르면 해제</b></span></div>'
   +'<div class="cz-pop" hidden><button type="button" class="cz-pop-btn" data-cz-do></button></div></div>';
 }
 const fieldOf=el=>el?.closest?.('.cz-field');
@@ -48,7 +49,6 @@ function dropBlank(f,chipEl){if(!chipEl?.isConnected)return;const el=editorOf(f)
 function showPop(f,rect,kind,target){const pop=f.querySelector('.cz-pop'),btn=pop.querySelector('[data-cz-do]'),box=f.getBoundingClientRect();btn.dataset.czDo=kind;btn.innerHTML=ICON[kind]+(kind==='make'?'빈칸 만들기':'빈칸 지우기');btn.classList.toggle('drop',kind==='drop');pop._target=target||null;pop.hidden=false;
  const w=pop.offsetWidth,x=Math.max(4,Math.min(box.width-w-4,rect.left+rect.width/2-box.left-w/2)),above=rect.top-box.top-pop.offsetHeight-8;pop.style.left=x+'px';pop.style.top=(above<-4?rect.bottom-box.top+8:above)+'px';pop.classList.toggle('below',above<-4)}
 function hidePop(f){const pop=f?.querySelector('.cz-pop');if(pop){pop.hidden=true;pop._target=null}}
-let hoverTimer=0;
 if(typeof document!=='undefined'){
  const on=f=>f&&f.dataset.czOn==='1';
  document.addEventListener('input',e=>{const el=e.target;if(!el.classList?.contains('cz-editor'))return;const f=fieldOf(el);if(!on(f))return;
@@ -61,12 +61,16 @@ if(typeof document!=='undefined'){
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'){e.preventDefault();if(makeBlank(fieldOf(el)))hidePop(fieldOf(el))}},true);
  document.addEventListener('selectionchange',()=>{const sel=getSelection(),n=sel?.anchorNode,el=(n?.nodeType===1?n:n?.parentElement)?.closest?.('.cz-editor'),f=fieldOf(el);
   document.querySelectorAll('.cz-field .cz-pop:not([hidden])').forEach(p=>{if(p.querySelector('[data-cz-do="make"]')&&fieldOf(p)!==f)hidePop(fieldOf(p))});
-  if(!on(f))return;if(!sel.isCollapsed&&el.contains(sel.focusNode)){const r=sel.getRangeAt(0).getBoundingClientRect();if(r.width||r.height)showPop(f,r,'make')}else if(f.querySelector('[data-cz-do="make"]'))hidePop(f)});
- document.addEventListener('pointerover',e=>{const c=e.target.closest?.('[data-cz-blank]'),f=fieldOf(c);if(c&&on(f)&&!(f.querySelector('.cz-pop:not([hidden]) [data-cz-do="make"]')&&!getSelection()?.isCollapsed)){clearTimeout(hoverTimer);showPop(f,c.getBoundingClientRect(),'drop',c)}else if(e.target.closest?.('.cz-pop'))clearTimeout(hoverTimer)});
- document.addEventListener('pointerout',e=>{const c=e.target.closest?.('[data-cz-blank],.cz-pop'),f=fieldOf(c);if(!c||!f)return;const to=e.relatedTarget;if(to&&(to.closest?.('.cz-pop')===f.querySelector('.cz-pop')||to.closest?.('[data-cz-blank]')===f.querySelector('.cz-pop')._target))return;clearTimeout(hoverTimer);hoverTimer=setTimeout(()=>{const pop=f.querySelector('.cz-pop');if(pop.querySelector('[data-cz-do="drop"]'))hidePop(f)},220)});
+  if(!on(f)||dragField===f)return;if(!sel.isCollapsed&&el.contains(sel.focusNode)){const r=sel.getRangeAt(0).getBoundingClientRect();if(r.width||r.height)showPop(f,r,'make')}else if(f.querySelector('[data-cz-do="make"]'))hidePop(f)});
+ // mouse: dragging over words makes the blank as soon as the button is released
+ let dragField=null,madeAt=0;
+ document.addEventListener('pointerdown',e=>{const el=e.target.closest?.('.cz-editor'),f=fieldOf(el);dragField=e.pointerType==='mouse'&&e.button===0&&on(f)&&!e.target.closest('[data-cz-blank]')?f:null},true);
+ document.addEventListener('pointerup',e=>{const f=dragField;dragField=null;if(!f||e.pointerType!=='mouse')return;const sel=getSelection(),el=editorOf(f);if(!sel||sel.isCollapsed||!el.contains(sel.anchorNode)||!el.contains(sel.focusNode))return;
+  // wait a tick so a double-click's word selection is in place too
+  setTimeout(()=>{const s2=getSelection();if(!s2||s2.isCollapsed||!el.contains(s2.anchorNode))return;if(makeBlank(f)){madeAt=performance.now();hidePop(f)}},0)},true);
  document.addEventListener('mousedown',e=>{if(e.target.closest?.('.cz-pop'))e.preventDefault()},true); // keep the text selection
- document.addEventListener('click',e=>{const btn=e.target.closest?.('[data-cz-do]');if(btn){e.preventDefault();e.stopPropagation();const f=fieldOf(btn),pop=f.querySelector('.cz-pop');if(btn.dataset.czDo==='make')makeBlank(f);else dropBlank(f,pop._target);hidePop(f);return}
-  const c=e.target.closest?.('[data-cz-blank]'),f=fieldOf(c);if(c&&on(f))showPop(f,c.getBoundingClientRect(),'drop',c)},true); // tap on a blank (touch) offers 빈칸 지우기
+ document.addEventListener('click',e=>{const btn=e.target.closest?.('[data-cz-do]');if(btn){e.preventDefault();e.stopPropagation();const f=fieldOf(btn);makeBlank(f);hidePop(f);return}
+  const c=e.target.closest?.('[data-cz-blank]'),f=fieldOf(c);if(c&&on(f)&&performance.now()-madeAt>300){e.preventDefault();dropBlank(f,c)}},true); // a click (or tap) on a blank lifts it
  document.addEventListener('focusout',e=>{const f=fieldOf(e.target);if(f&&!f.contains(e.relatedTarget))setTimeout(()=>{if(!f.contains(document.activeElement))hidePop(f)},150)});
 }
 // first paint of the blank counter for fields already in the page
