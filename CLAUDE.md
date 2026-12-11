@@ -28,7 +28,7 @@
    (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome)
 5. 화면 확인(레포 밖 하니스, ~10초): `PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
    (`/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq/cloze/commitAndStudy/shot/dark, `*.shot.mjs`, 결과 `/home/claude/shots/*.png`). 직접 보고 확인, 사용자에게 "테스트해 보세요" 떠넘기지 않기.
-6. 한 커밋으로 묶어 push(sw.js 캐시 bump 포함) → 미리보기 갱신(8장) → **바로 답변**. CI·운영 확인(10장)은 다음 요청 시작 때 `gh run list`로, 실패면 그것부터 고침.
+6. 한 커밋으로 묶어 push(**릴리스 번호는 `node scripts/release.mjs 이름`** — sw.js CACHE·index.html `style.css?v=`/`app.mjs?v=`·style.css `--dc-css-release`·app.mjs `RELEASE`를 함께 올림, npm test가 일치 확인) → 미리보기 갱신(8장) → **바로 답변**. CI·운영 확인(10장)은 다음 요청 시작 때 `gh run list`로, 실패면 그것부터 고침.
 7. 끝낼 때: 항목별 ✓/✗, 못 한 것과 이유, 사용자가 확인할 것 한 줄. **보고·답변은 항상 한국어로**(사용자 요청).
 8. "왜 오래 걸렸어?" 같은 질문은 3줄(원인/고친 것/앞으로). 표·스프레드시트 만들지 않기. 분 단위 시간 지어내지 않기.
 9. 기록·데이터: 저장 형식/id 변경 금지(필요하면 먼저 질문). 기존 학습 기록이 덮이거나 리셋되는 경로가 없는지 확인.
@@ -54,7 +54,7 @@
 | shared.mjs | **공유 드라이브** 서버 입출력 `makeShared(api,fs,user)`: Firestore `shared/drive`(+`/chunks`)에 사용자 저장과 같은 청크 형식. 읽기=로그인한 누구나, 쓰기=관리자(M.SHARED_ADMIN, firestore.rules `sharedAdmin()`가 email+email_verified로 강제). account.mjs가 로그인 후 `ctx.sharedDrive` 설정·`hooks.sharedReady`→app `loadShared()` |
 | drag.mjs | 홈 정렬 드래그 |
 | drag-select.mjs | 꾹 눌러 끌어서 다중 선택(홈·즐겨찾기·검색 data-select, 휴지통, 임시저장, PDF 검토, 중복 검토, 연결 덱 모달). 끝나면 바뀐 체크박스마다 change 이벤트를 보내 기존 핸들러가 처리. 덱 카드 목록·보관함은 shelf.mjs 자체 구현 |
-| sw.js | 캐시 `dc2-release-NN-…`, APP 목록. mjs/css는 network-first. **새 모듈 추가 시 APP에 넣고 CACHE 이름 bump** |
+| sw.js | 캐시 `dc2-release-NN-…`, APP 목록. mjs/css는 network-first(오프라인 대체는 ignoreSearch). **새 모듈 추가 시 APP에 넣고 `node scripts/release.mjs`**. 2026-12-12 아이폰에서 새 JS + 옛 style.css가 섞여 새 화면이 전부 깨져 보였음 → index.html이 `style.css?v=N`·`app.mjs?v=N`로 불러오고, app.mjs 맨 앞에서 `--dc-css-release`가 RELEASE와 다르면 style.css를 `&r=시각`으로 다시 불러옴(자가 복구) |
 | style.css (860줄) | 패치가 층층이 쌓인 구조: 뒤쪽 규칙이 앞을 덮음. L333~ "playful design system" 토큰(--lime/--sky/--coral/--sun/--button-edge, 다크 L344~). 학습 화면: L575~614(dock/분할), L782~810(학습 글씨·fit), 끝부분에 MCQ 선지/표/삭제 스타일(내가 추가). 모바일 기준 850px/600px/480px/360px |
 
 ## 4. 데이터 구조 (state, schema 2)
@@ -115,6 +115,7 @@
 - 모바일 CSS에 `aside{visibility:hidden…}` 전역 규칙(사이드바용) → 새 패널에 `<aside>` 쓰지 말 것.
 - iOS Safari(하단 떠 있는 툴바): visualViewport 높이(--drawer-height)는 툴바를 뺀 값 → 서랍은 100lvh까지 늘리고 padding-bottom으로 내용만 올림. 대화상자 제목줄은 X를 absolute로 고정, 버튼이 안 들어가면 다음 줄로(≤480px면 2칸 grid), 제목·버튼은 word-break:keep-all.
 - 모바일 확인 하니스: /home/claude/tools/audit.shot.mjs (AW/AH 환경변수로 폭 지정, 결과 m390-*/m360-*).
+- 폰 점검 하니스 `/home/claude/tools/m.shot.mjs`(백업 복원으로 폴더·하위 폴더·긴 이름·객관식/사진/빈칸/주관식/플래시 상태를 넣고 홈·폴더(목록/박스)·학습 각 카드 공개 전후를 찍음, `AW/AH`로 크기, `MOB=1`이면 iPhone 13 에뮬레이션, 결과 /home/claude/shots/m/·mob/). 목록형 폴더 줄은 폰(≤850)에서 이름이 첫 줄 전체, [▶ 학습]+아이콘은 아래 줄; ≤400px에선 홈/폴더 도구 줄 버튼을 줄여 한 줄에.
 - 창 비율: 데스크톱 반 화면(851–1099px)·낮은 창(<580/<500px)도 확인 — `/home/claude/tools/half.shot.mjs`(AW/AH, 결과 h{W}x{H}-*). `.active-study`는 모든 폭에서 flex column(grid면 고정 높이에서 행이 고르게 늘어나 카드가 찌그러짐). 목록형 덱 행은 `.deckgrid.library-list` container query(≤1000px면 2열: 제목+진행 | 버튼). 데스크톱 목록형(≥851, 2026-12-11 '위아래 더 줄여'): 행 ~58px, 설명 1줄(아무 덱이나 설명 있으면 모든 행에 1줄 자리), 잘린 설명은 hover 시 `.deck-desc-pop`(아래로 드롭다운, app `markClampedDescriptions`가 draw·resize 때 `.is-clamped` 표시), 목록 overflow visible → 첫/끝 행이 직접 둥근 모서리. 폰(≤850) 목록형은 날씬하게: [⋮⋮ 제목·개수·아이콘 32px] / [진행 바 ─ ▶학습·오답(30px, 장수 숨김)] — 설명은 1줄, 목록에 설명 있는 덱이 하나라도 있으면 모든 행에 1줄 자리(행 높이 균일), 없으면 자리 없음(행 ~80px). 높이 <500이면 dock sticky.
 - **상단 도구 바 고정** `.sticky-tools`(2026-12-11 사용자 '스크롤해도 위에'): 홈/폴더 정렬·보기·선택 바+선택 바, 검색 필터, 즐겨찾기 학습 바, 휴지통 선택 바, 임시 저장 선택 바, PDF 검토(머리줄+선택 줄), 카드 직접 작성 머리줄(인라인 제외), 일괄 채점 결과 머리줄, (옛)덱 관리. padding-top 8px/margin-top -8px(아래쪽 음수 마진은 다음 타일 윗부분을 가렸음) — **배경은 `.stuck`일 때만**(안 붙었을 때 그 8px가 위 줄 아래를 덮어 공유 폴더 '덱 n개 · …' 글자가 잘렸음, 2026-12-12; 안 붙었을 땐 pointer-events도 자식만), top=--header-h+--stick-off, app `bindStickyTools`가 같은 부모 안 여러 개면 아래로 쌓고 붙으면 `.stuck`(그림자·밑줄). ::before로 좌우 10px 배경. 덱 편집은 별도(workshop-head/unified-tools). 학습 화면 머리줄은 제외(모바일 공간).
 - 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.

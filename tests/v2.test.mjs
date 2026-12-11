@@ -543,3 +543,6 @@ test('색상 없음: new folders/decks have no colour; it survives normalising a
  assert.equal(M.color('none','#FFFFFF'),'none');assert.equal(M.colorCss('none','#FFFFFF'),'var(--line)');assert.equal(M.colorCss('#123456','#FFFFFF'),'#123456');assert.equal(M.color('bad','#FFFFFF'),'#FFFFFF');
  M.validate(s);assert.equal(M.normalizeLibrary(s).decks[0].color,'none');
 });
+
+test('release stamp is the same in sw.js, index.html, style.css and app.mjs',async()=>{const fs=await import('node:fs');const rd=f=>fs.readFileSync(new URL('../public/v2/'+f,import.meta.url),'utf8');
+ const n=rd('sw.js').match(/dc2-release-(\d+)/)[1];assert.match(rd('index.html'),new RegExp('style\\.css\\?v='+n+'"'));assert.match(rd('index.html'),new RegExp('app\\.mjs\\?v='+n+'"'));assert.match(rd('style.css'),new RegExp('--dc-css-release:'+n+'[;}]'));assert.match(rd('app.mjs'),new RegExp('RELEASE='+n+';'))});

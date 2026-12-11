@@ -336,7 +336,7 @@ test('playful design uses bright rounded controls and keeps mobile list and dark
 
 test('startup displays loading instead of an empty library until the app is ready',async({page})=>{
  let release;const gate=new Promise(resolve=>{release=resolve});
- await page.route('**/v2/app.mjs',async route=>{await gate;await route.continue()});
+ await page.route('**/v2/app.mjs*',async route=>{await gate;await route.continue()});
  try{await page.goto(url,{waitUntil:'commit'});await expect(page.locator('#main')).toHaveAttribute('aria-busy','true');await expect(page.locator('.boot-state')).toContainText('학습 자료를 불러오는 중');await expect(page.locator('.home-stats,.decktile,.deckgrid')).toHaveCount(0);await expect(page.locator('#globalSearch')).toBeDisabled()}finally{release()}
  await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#main')).not.toHaveAttribute('aria-busy','true');await expect(page.locator('#globalSearch')).toBeEnabled()
 });
