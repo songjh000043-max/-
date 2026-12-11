@@ -1556,3 +1556,18 @@ body[data-route=study] main{overflow-x:clip}
 .learn-chip.grading-setting{padding:3px 4px 3px 12px;display:inline-flex!important}
 .learn-chip .grading-segment{min-height:34px;width:150px}
 @media(max-width:600px){.work-learning.compact{gap:8px}.learn-row{margin-left:0;width:100%}.learn-chip{flex:1 1 auto;justify-content:space-between}.learn-chip.grading-setting{flex:1 1 100%}.learn-chip .grading-segment{flex:1;width:auto}}
+/* study dock: small ‹ › at the ends, the big actions in between; 다시 보기 / 암기 완료 record and move on */
+.study-nav{grid-template-columns:auto minmax(0,1fr) auto!important;gap:8px}
+.study-arrow .nav-arrow{width:52px!important;min-width:52px;padding:0!important;display:grid;place-items:center;border-radius:14px;color:var(--ink)}
+.study-arrow .nav-arrow svg{width:22px;height:22px}
+.study-arrow .nav-arrow:disabled{opacity:.4}
+.study-middle .rate-missed,.study-middle .rate-known{display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px}
+.study-middle .rate-missed .study-button-label,.study-middle .rate-known .study-button-label{display:inline-flex;align-items:center;gap:7px}
+.study-middle .rate-missed{background:var(--coral-soft,#ffe9ec);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
+.study-middle .rate-known{background:var(--lime,#7ad63c);color:var(--lime-ink,#17330a);border-color:var(--lime-edge,#5aa62a)}
+.study-middle .rate-missed.primary{background:var(--bad);color:#fff}
+.study-middle .rate-mark{font-weight:900}
+.study-middle .rate-go{opacity:.7;transition:transform .15s ease}
+@media(hover:hover){.study-middle .rate-missed:hover .rate-go,.study-middle .rate-known:hover .rate-go{transform:translateX(3px);opacity:1}}
+@media(max-width:850px){.study-arrow .nav-arrow{width:44px!important;min-width:44px}.study-middle .rate-missed,.study-middle .rate-known{font-size:14px}.study-nav{gap:5px}}
+@media(max-width:850px){.study-dock .study-nav .study-middle .rate-missed,.study-dock .study-nav .study-middle .rate-known{font-size:14px;gap:5px}}
