@@ -6,7 +6,7 @@ import {openEditor,openBulk,importData,validateCard,draftHasChanges,bulkView} fr
 import {openPDF,resumePDFDraft} from './pdf.mjs';
 export const PREFS=[
  ['random','랜덤 학습','카드 순서를 무작위로 섞습니다.',false],
- ['gradingMode','객관식/주관식 자동채점','객관식 채점 방식을 선택하세요. 주관식은 제출하면 자동 채점됩니다.','batch'],
+ ['gradingMode','다중 선택 채점','정답이 여러 개인 객관식의 채점 방식이에요. 정답 하나짜리 객관식과 주관식은 항상 바로 채점됩니다.','batch'],
  ['shuffleChoices','객관식 선지 섞기','선지의 표시 순서를 무작위로 배치합니다.',true]
 ];
 const AUTO_MOVE=[

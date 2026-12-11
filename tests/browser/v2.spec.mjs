@@ -744,8 +744,10 @@ test('quick edit switches a flashcard to MCQ and back without leaving study',asy
 
 test('new decks start with instant grading off (일괄), no choice shuffling and no random order; the study switch is named 다중 선택 즉시 채점',async({page})=>{
  await open(page);await make(page,'deck','Defaults',{grading:null});await expect(page.locator('.grading-segment input[value="batch"]')).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"]')).not.toBeChecked();await expect(page.locator('[data-pref="random"]')).not.toBeChecked();
- await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Pick');await page.locator('#choices').fill('A\nB');await page.locator('#correctChoice').fill('2');await save(page);await finishDeck(page);await page.reload();
- await page.locator('[data-action="study"][data-mode="continue"]').click();const sw=page.locator('.study-options [data-pref="gradingMode"]');await expect(sw).not.toBeChecked();await expect(page.locator('.study-options .inline-switch').first()).toContainText('다중 선택 즉시 채점');
+ for(const [q,c,k] of [['Pick','A\nB','2'],['Pick two','A\nB\nC','1, 3']]){await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill(q);await page.locator('#choices').fill(c);await page.locator('#correctChoice').fill(k);await save(page)}await finishDeck(page,{manual:true});await page.reload();
+ // single-answer MCQ: always graded at once (no switch); only multi-answer questions wait for the end
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const sw=page.locator('.study-options [data-pref="gradingMode"]');await expect(sw).toHaveCount(0);await page.locator('[data-action="study-choice"][data-index="1"]').click();await expect(page.locator('.choice.right')).toContainText('B');await page.locator('[data-action="study-next"]').click();
+ await expect(sw).not.toBeChecked();await page.locator('[data-action="study-choice"][data-index="0"]').click();await expect(page.locator('.choice.right,.choice.wrong')).toHaveCount(0);await expect(page.locator('.study-options .inline-switch').first()).toContainText('다중 선택 즉시 채점');
 });
 
 test('quick edit attaches a photo to one choice and study shows it inside that choice',async({page})=>{
