@@ -1019,3 +1019,21 @@ test('flashcard explanation: its own field in the composer, shown small under th
  const box=page.locator('.flash-answer');await expect(box.locator('.flash-a')).toHaveText('0.4–4.0');await expect(box.locator('.flash-exp')).toHaveText('갑상선 저하증이면 오른다');await expect(page.locator('.study-question-body .answer.explanation-text')).toHaveCount(0);
  const [a,e]=await Promise.all([box.locator('.flash-a').evaluate(x=>parseFloat(getComputedStyle(x).fontSize)),box.locator('.flash-exp').evaluate(x=>parseFloat(getComputedStyle(x).fontSize))]);expect(a).toBeGreaterThan(e*1.3);
 });
+for(const [W,HH,exp] of [[1512,860,1],[1512,860,0],[1280,700,1],[1000,700,0],[390,844,1]])
+test('card head row follows the scroll after grading ('+W+'x'+HH+(exp?'':', no explanation')+')',async({page})=>{
+ await page.setViewportSize({width:W,height:HH});await open(page);await make(page,'deck','Pin head');await page.locator('[data-action="attach-file"]').click();
+ const opts=Array.from({length:6},(_,i)=>'선지 '+(i+1)+' '+'설명이 길게 이어지는 문장 '.repeat(6));
+ await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'모두 고르시오 '+'배경 '.repeat(30),options:opts,correctIndices:[0,1,3],optionNotes:opts.map(()=>'O. '+'근거 '.repeat(15)),...(exp?{explanation:'해설 '.repeat(150)}:{})}]))});
+ await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
+ for(const i of [0,2,4]){await page.locator('.choice').nth(i).evaluate(e=>e.click());await page.waitForTimeout(250)}await expect(page.locator('.study-feedback')).toContainText('오답');await page.waitForTimeout(900);
+ const gap=await page.evaluate(async()=>{const head=document.querySelector('.study-card-head');let sc=null;for(let e=head.parentElement;e&&e!==document.documentElement;e=e.parentElement){const cs=getComputedStyle(e);if(e.scrollHeight>e.clientHeight+2&&/(auto|scroll)/.test(cs.overflowY)){sc=e;break}}
+  if(sc)sc.scrollTop=300;else scrollTo(0,300);await new Promise(r=>setTimeout(r,250));const vis=Math.max(document.querySelector('header').getBoundingClientRect().bottom,sc?sc.getBoundingClientRect().top:0);return Math.abs(head.getBoundingClientRect().top-vis)});
+ expect(gap).toBeLessThan(4);
+});
+test('새 폴더 / 새 덱 appear in the toolbar once it sticks to the top',async({page})=>{
+ await page.setViewportSize({width:1280,height:520});await open(page);
+ for(let i=0;i<14;i++){await page.locator('#newFolder').click();await page.locator('#itemName').fill('F'+i);await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible()}
+ const sticky=page.locator('[data-action="sticky-create"][data-kind="folder"]');await page.evaluate(()=>scrollTo(0,0));await expect(sticky).toBeHidden();
+ await page.evaluate(()=>scrollTo(0,600));await expect(sticky).toBeVisible();await sticky.click();await expect(page.locator('#itemName')).toBeVisible();await page.locator('#itemName').fill('From sticky');await page.locator('#modalOK').click();
+ await expect(page.getByRole('heading',{name:'From sticky',exact:true})).toBeVisible();
+});

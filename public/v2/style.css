@@ -1342,7 +1342,7 @@ body[data-route=study] main{overflow-x:clip}
 .mcq-batch-hint{margin:0 0 2px}
 @media(max-width:850px){.batch-item{grid-template-columns:minmax(0,1fr)}.bi-a{border-left:0;border-top:1.5px dashed var(--line);padding:10px 0 0}.batch-score{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-table .bt-q{display:none}}
 /* 다중정답 선택 수: right-aligned next to the choices and stays in view while the choices scroll */
-.active-study .mcq-count{position:sticky;top:4px;z-index:3;align-self:flex-end;justify-self:end;margin:0 0 4px auto;box-shadow:0 3px 10px #10203a1f}
+.active-study .mcq-count{position:relative;z-index:5;align-self:flex-end;justify-self:end;margin:0 0 4px auto;box-shadow:0 3px 10px #10203a1f}
 @media(max-width:850px){.active-study .mcq-count{top:calc(var(--header-h,56px) + 6px)}}
 
 /* share dialog options: calm hover — tint + the icon eases a little to the right (no wobble, no brightness filter) */
@@ -1606,9 +1606,9 @@ body[data-route=study] main{overflow-x:clip}
 @media(prefers-reduced-motion:reduce){.study-middle .dock-item{transition:none}}
 @media(max-width:850px){.study-dock .study-nav .study-middle .rate-retry{font-size:14px;gap:5px}}
 /* the card's head row (유형 · 공유 · 즐겨찾기 · 수정 · 삭제) stays at the top while the question scrolls (user 2026-12-12) */
-.active-study .study-card-head{position:sticky;top:0;z-index:6;background:var(--surface);margin-top:-6px;padding-top:6px;padding-bottom:6px;box-shadow:0 8px 8px -8px transparent;transition:box-shadow .15s}
+.active-study .study-card-head{position:relative;z-index:6;background:var(--surface);margin-top:0;padding-top:2px;padding-bottom:6px;box-shadow:0 8px 8px -8px transparent;transition:box-shadow .15s}
 .active-study .study-card-head.stuck{box-shadow:0 10px 10px -10px #0003}
-.active-study .study-card-head{top:var(--sticky-head-top,0px)}
+
 /* the sticky bar's 8px lead (margin-top:-8px) overlapped the line above it and painted over its bottom (공유 폴더 '덱 n개 · …' line was cut, 2026-12-12): background only once it is actually stuck */
 .sticky-tools:not(.stuck),.sticky-tools:not(.stuck)::before{background:transparent}
 .sticky-tools:not(.stuck){pointer-events:none}.sticky-tools:not(.stuck)>*{pointer-events:auto}
@@ -1635,3 +1635,13 @@ body[data-route=study] main{overflow-x:clip}
 /* the › on 다시 보기 / 암기 완료 matches the side arrows */
 .study-middle .rate-go{width:22px;height:22px;flex:none;opacity:.75;margin-left:-2px}
 @media(max-width:850px){.study-stage>.study-arrow{width:auto;padding:0}.study-stage>.study-arrow .nav-arrow{height:56px;min-height:56px!important}.study-middle .rate-go{width:19px;height:19px}}
+/* 새 폴더 / 새 덱 ride along in the toolbar once it is stuck to the top (user 2026-12-12: 사라지는 게 아쉽다) */
+.library-toolbar .stuck-create{display:none;gap:6px;align-items:center}
+.sticky-tools.stuck .library-toolbar .stuck-create{display:flex;animation:dc-stuck-in .2s ease-out}
+.library-toolbar .stuck-create button{min-height:36px;padding:6px 12px;font-size:13px}
+.library-toolbar .stuck-create button svg{width:17px;height:17px}
+.library-toolbar .stuck-create .primary{background:var(--lime);color:var(--lime-ink);border-color:var(--lime-edge)}
+@keyframes dc-stuck-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(max-width:600px){.library-toolbar .stuck-create span{display:none}.library-toolbar .stuck-create button{padding:6px 9px}}
+@media(prefers-reduced-motion:reduce){.sticky-tools.stuck .library-toolbar .stuck-create{animation:none}}
+@media(max-width:600px){.sticky-tools.stuck .library-toolbar:has(.stuck-create) .sort-tools{display:none}}

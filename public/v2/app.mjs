@@ -354,7 +354,7 @@ async function onAction(d,b,e){
   await openWorkshop(null,draft);
   toast(ids.length+'장의 카드를 새 덱 작성본에 복사했습니다.');break
  }
- case'direct-create':case'empty-create':await createDirect(k);break;
+ case'direct-create':case'empty-create':case'sticky-create':await createDirect(k);break;
  case'add-card':{const mode=await chooseCardMethod();if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':{const c=ctx.state.cards.find(x=>x.id===id);if(c){await openWorkshop(c.deckId);await openEditor(active(),id)}break}case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
  case'draft-select-mode':ctx.draftSelectMode=!ctx.draftSelectMode;ctx.draftSelected.clear();draw();break;

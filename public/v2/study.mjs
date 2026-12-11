@@ -639,12 +639,22 @@ export function bindDockDrag(ctx){
   addEventListener('pointermove',move,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up);
  });
 }
-// The card head row is sticky; when the page itself scrolls (phones) it sits under the app header, and it gets a soft shadow once stuck.
+// The card head row (and the multi-answer count pill) follow the scroll (user 2026-12-12, twice). CSS sticky fails here: the
+// question column / card have overflow auto|hidden even when they do not scroll, which traps sticky and the page scrolls instead.
+// So we pin them by hand: shift = how far the visible top (app header, every clipping ancestor's top) is below the element's own spot.
+let pinQueued=false;
+function pinTick(){pinQueued=false;const head=document.querySelector('.active-study .study-card-head');if(!head){return}
+ const header=document.querySelector('body>header,header');let vis=Math.max(0,header?header.getBoundingClientRect().bottom:0);
+ for(let e=head.parentElement;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll|hidden|clip)/.test(cs.overflowY))vis=Math.max(vis,e.getBoundingClientRect().top+e.clientTop)}
+ const pin=(el,top,limit)=>{if(!el)return 0;const cur=parseFloat(el.dataset.pin||0)||0,r=el.getBoundingClientRect(),natural=r.top-cur,room=limit-(natural+r.height);const shift=Math.max(0,Math.min(top-natural,room));
+  if(Math.abs(shift-cur)>.5){el.dataset.pin=shift;el.style.transform=shift?'translateY('+shift+'px)':'';}el.classList.toggle('stuck',shift>0);return shift?r.height:0};
+ const body=head.parentElement.getBoundingClientRect(),hh=pin(head,vis,body.bottom);
+ const count=document.querySelector('.active-study .mcq-count');if(count){const box=count.parentElement.getBoundingClientRect();pin(count,vis+(hh?hh+4:4),box.bottom)}}
+const queuePin=()=>{if(!pinQueued){pinQueued=true;requestAnimationFrame(pinTick)}};
+let pinBound=false;
 export function bindCardHead(){
- const head=document.querySelector('.active-study .study-card-head');if(!head)return;let box=head.parentElement;while(box&&box!==document.body&&!/(auto|scroll|hidden)/.test(getComputedStyle(box).overflowY))box=box.parentElement;
- const page=!box||box===document.body;head.style.setProperty('--sticky-head-top',page?(document.querySelector('header')?.getBoundingClientRect().height||0)+'px':-(parseFloat(getComputedStyle(box).paddingTop)||0)+'px'); // inside a padded scroll box, stick to its very top edge
- const hh=page?parseFloat(head.style.getPropertyValue('--sticky-head-top'))||0:0,target=page?window:box,check=()=>{if(!head.isConnected)return target.removeEventListener('scroll',check);head.classList.toggle('stuck',page?scrollY>0&&head.getBoundingClientRect().top<=hh+1:box.scrollTop>4)};
- target.addEventListener('scroll',check,{passive:true});check();
+ if(!pinBound){pinBound=true;addEventListener('scroll',queuePin,{capture:true,passive:true});addEventListener('resize',queuePin,{passive:true})}
+ queuePin();let n=0;const follow=()=>{pinTick();if(++n<45)requestAnimationFrame(follow)};requestAnimationFrame(follow); // keep pinned through reveal/grading animations
 }
 export function bindStudySwipe(ctx){const q=document.querySelector('.active-study>.study-stage>.question');if(!q||!('ontouchstart' in window))return;let st=null;
  q.addEventListener('touchstart',e=>{st=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now()}:null},{passive:true});
