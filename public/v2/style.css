@@ -1672,3 +1672,30 @@ body[data-route=study] main{overflow-x:clip}
 .deckgrid.is-empty:not(.library-list){min-height:0}
 @media(max-width:480px){.add-tile.empty-create-tile:not(.add-row){min-height:64px}}
 @media(max-width:600px){.library-toolbar .sort-word{display:none}.library-toolbar{gap:6px}.library-toolbar>.row{gap:5px}}
+/* 다시 풀기 hover: the ↺ turns a little, like the › on 다시 보기 / 암기 완료 slides (user 2026-12-12) */
+.study-middle .rate-retry .rate-mark{display:inline-block;transition:transform .25s cubic-bezier(.3,.7,.3,1);opacity:.8}
+@media(hover:hover){.study-middle .rate-retry:hover .rate-mark{transform:rotate(-60deg);opacity:1}}
+/* the three answer buttons can be dragged: a faint grip on hover, and a first-time hint */
+.study-middle .dock-item{position:relative}
+.study-middle .dock-grip{position:absolute;left:7px;top:50%;width:6px;height:14px;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity .18s;
+ background:radial-gradient(circle,currentColor 1.1px,transparent 1.4px) 0 0/3px 4.7px;color:inherit;z-index:1}
+@media(hover:hover){.study-middle .dock-item:hover .dock-grip{opacity:.38}.study-middle.dock-sorting .dock-grip{opacity:.5}}
+.study-middle .dock-item:active{cursor:grabbing}
+.study-middle.is-rated{position:relative}
+.study-middle .dock-hint{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:700;color:var(--sky-ink);background:var(--sky-soft);border:1px solid color-mix(in srgb,var(--sky) 40%,var(--line));padding:3px 10px;border-radius:999px;pointer-events:none;z-index:5}
+@media(prefers-reduced-motion:reduce){.study-middle .rate-retry .rate-mark{transition:none}}
+/* flashcard reveal, take 2 (user 2026-12-12 '스크롤 생겼네', '답·해설 크기 더 차이나게'): everything scales with the fitted font
+   so fitText can shrink the whole block instead of scrolling; answer bigger, explanation smaller */
+.active-study .flash-revealed{gap:clamp(10px,calc(var(--study-fit-font,30px)*.8),40px)}
+.active-study .flash-answer{padding:clamp(12px,calc(var(--study-fit-font,30px)*.62),28px) clamp(16px,calc(var(--study-fit-font,30px)*1.1),40px);gap:clamp(6px,calc(var(--study-fit-font,30px)*.3),10px)}
+.active-study .flash-answer .prompt.flash-a{font-size:min(calc(var(--study-fit-font,30px)*1.02),36px)}
+.active-study .flash-answer .flash-exp{font-size:clamp(12.5px,calc(var(--study-fit-font,30px)*.46),15px);line-height:1.55}
+.study-middle .dock-hint{left:auto;right:2px;transform:none}
+/* a little more breathing room around the study card (user 2026-12-12 '약간 답답하다') */
+.active-study>.study-stage{gap:14px}
+.active-study>.study-stage>.question,.active-study>.study-stage>.question.study-fit:not(.has-side-answer){padding:clamp(18px,2vw,28px) clamp(20px,2.4vw,34px)}
+.active-study>.study-stage>.question.has-side-answer{padding:clamp(16px,1.8vw,24px) clamp(18px,2vw,28px);column-gap:clamp(16px,1.8vw,26px)}
+.active-study .study-question-body .choice-list,.active-study .study-question-body .choices{gap:10px}
+@media(max-width:850px){.active-study>.study-stage{gap:6px}.active-study>.study-stage>.question,.active-study>.study-stage>.question.study-fit:not(.has-side-answer),.active-study>.study-stage>.question.has-side-answer{padding:16px 16px 18px}}
+.study-card-head .tag{white-space:nowrap;flex:none}
+@media(max-width:600px){.study-middle .dock-hint{display:none}}
