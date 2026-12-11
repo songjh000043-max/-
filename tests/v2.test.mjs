@@ -444,3 +444,10 @@ test('a deck-edit draft never writes back study settings it did not change (개�
  const draft2=makeWorkshop(s,null,d.id);draft2.name='D';draft2.workspace.decks[0].studySettings.random=true;touchWorkshopPref(draft2,'random');s.decks[0].studySettings.gradingMode='batch';
  commitWorkshop(s,draft2,()=>{});assert.equal(s.decks[0].studySettings.random,true);assert.equal(s.decks[0].studySettings.gradingMode,'batch');
 });
+
+test('existing decks switch to 개별 once; a later 일괄 choice is kept',()=>{
+ const s=M.empty();delete s.settings.gradingIndividual;s.decks.push({id:'a',name:'A',folderId:null,color:'#57c84d',studySettings:{gradingMode:'batch',random:true}},{id:'b',name:'B',folderId:null,color:'#57c84d'});
+ M.normalizeLibrary(s);assert.equal(s.decks[0].studySettings.gradingMode,'individual');assert.equal(s.decks[0].studySettings.random,true);assert.equal(s.decks[1].studySettings.gradingMode,'individual');assert.equal(s.settings.gradingIndividual,true);
+ s.decks[0].studySettings.gradingMode='batch';M.normalizeLibrary(s);assert.equal(s.decks[0].studySettings.gradingMode,'batch');
+ assert.equal(M.empty().settings.gradingIndividual,true);
+});

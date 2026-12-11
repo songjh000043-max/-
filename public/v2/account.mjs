@@ -120,7 +120,7 @@ export async function initAccount(ctx,hooks){
     if(oldLocal?.dirty)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal)
    }
    if(g!==generation)return;
-   if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
+   if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
    hooks.lock(false);await run(a);if(isActive(a))hooks.sharedReady?.()
