@@ -503,3 +503,37 @@ test('resetFolder clears ratings/events/sessions of every deck in the folder sub
  const back=M.resetFolder(s,f.id);assert.deepEqual(Object.keys(back.ratings).sort(),['ca','cb']);assert.deepEqual(s.ratings,{cc:'known'});assert.deepEqual(s.events.map(e=>e.id),['cc']);assert.deepEqual(Object.keys(s.settings.sessions),[c.id]);
  assert.equal(s.cards.length,3);
 });
+
+test('mergeStates: both devices changed things since the same save — nothing typed or studied is lost',()=>{
+ const base=M.empty();const d=M.createDeck(base,'D'),d2=M.createDeck(base,'Old');
+ const card=(id,deckId,front)=>({id,deckId,type:'basic',front,back:'a',frontMedia:[],backMedia:[]});
+ base.cards.push(card('c1',d.id,'one'),card('c2',d.id,'two'),card('c3',d.id,'three'),card('o1',d2.id,'old'));
+ base.ratings={c1:'known'};base.events=[{id:'c1',rating:'known',time:10}];
+ const local=structuredClone(base),server=structuredClone(base);
+ // this device (phone): studied c2 (missed), edited c3's back, added c4, deleted o1's deck? no — deleted card c1's rating via reset; moved order
+ local.ratings.c2='missed';local.events.push({id:'c2',rating:'missed',time:30});
+ local.cards.find(c=>c.id==='c3').back='phone back';
+ local.cards.splice(2,0,card('c4',d.id,'new on phone'));
+ // the other device (computer): studied c3 (known), edited c3's front, deleted c2? no — added deck + card, renamed deck
+ server.ratings.c3='known';server.events.push({id:'c3',rating:'known',time:20});
+ server.cards.find(c=>c.id==='c3').front='pc front';
+ const d3={...structuredClone(d),id:'d3',name:'PC deck'};server.decks.push(d3);server.cards.push(card('c5','d3','pc card'));
+ server.decks.find(x=>x.id===d.id).name='Renamed';
+ const m=M.mergeStates(base,local,server);M.validate(m);
+ assert.deepEqual(m.ratings,{c1:'known',c2:'missed',c3:'known'});
+ assert.equal(m.events.length,3);
+ const c3=m.cards.find(c=>c.id==='c3');assert.equal(c3.front,'pc front');assert.equal(c3.back,'phone back'); // both edited: field by field
+ assert.deepEqual(m.cards.filter(c=>c.deckId===d.id).map(c=>c.id),['c1','c2','c4','c3']); // new card sits where it was added
+ assert.ok(m.cards.some(c=>c.id==='c5'));assert.equal(m.decks.find(x=>x.id===d.id).name,'Renamed');
+ // a reset here (ratings + events removed) stays a reset; a deletion here stays deleted unless the server edited it
+ const l2=structuredClone(base),s2=structuredClone(base);delete l2.ratings.c1;l2.events=[];l2.cards=l2.cards.filter(c=>c.id!=='c2');s2.events.push({id:'c3',rating:'missed',time:40});s2.ratings.c3='missed';
+ const m2=M.mergeStates(base,l2,s2);assert.deepEqual(m2.ratings,{c3:'missed'});assert.deepEqual(m2.events.map(e=>e.id),['c3']);assert.ok(!m2.cards.some(c=>c.id==='c2'));
+ // both rated the same card differently: the newer one wins
+ const l3=structuredClone(base),s3=structuredClone(base);l3.ratings.c2='known';l3.events.push({id:'c2',rating:'known',time:50});s3.ratings.c2='missed';s3.events.push({id:'c2',rating:'missed',time:40});
+ assert.equal(M.mergeStates(base,l3,s3).ratings.c2,'known');
+ // a card added here to a deck the other device deleted brings the deck back
+ const l4=structuredClone(base),s4=structuredClone(base);l4.cards.push(card('n1',d2.id,'kept'));s4.decks=s4.decks.filter(x=>x.id!==d2.id);s4.cards=s4.cards.filter(c=>c.deckId!==d2.id);
+ const m4=M.mergeStates(base,l4,s4);M.validate(m4);assert.ok(m4.cards.some(c=>c.id==='n1'));assert.ok(m4.decks.some(x=>x.id===d2.id));
+ // unchanged here → exactly the server copy
+ assert.deepEqual(M.mergeStates(base,structuredClone(base),server),M.mergeStates(base,base,server));assert.equal(JSON.stringify(M.mergeStates(base,structuredClone(base),server).cards),JSON.stringify(server.cards));
+});

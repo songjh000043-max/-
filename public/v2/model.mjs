@@ -418,3 +418,60 @@ export function linkedDeletePlan(s,cardIds,deckId,extra=[],{includeShared=false}
  return targets.length?[{sourceId:'delete',patch:{},targets}]:[]
 }
 export function linkedDeleteIds(s,plan,decks){const wanted=new Set(decks||[]);return plan.flatMap(e=>e.targets).filter(t=>wanted.has(t.deckId)&&s.cards.some(c=>c.id===t.id)).map(t=>t.id)}
+
+// ── Sync merge (2026-12-11) ───────────────────────────────────────────────────────────────────────────
+// Two devices saved from the same starting point (base). Instead of asking which one to keep, combine them:
+// whatever this device changed since the base is applied on top of the server copy, unless the server changed
+// the same thing too (then the server copy stays, except study records, which go by the newest event).
+// Pure: base/local/server are full states; returns a new state.
+const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x);
+const same=(a,b)=>stable(a)===stable(b);
+function mergeById(base,local,server){
+ const B=new Map(arr(base).map(x=>[x.id,x])),L=new Map(arr(local).map(x=>[x.id,x])),S=new Map(arr(server).map(x=>[x.id,x]));
+ const pick=new Map();
+ for(const id of new Set([...B.keys(),...L.keys(),...S.keys()])){
+  const b=B.get(id),l=L.get(id),s=S.get(id),lChanged=l!==undefined&&(b===undefined||!same(l,b)),lDeleted=b!==undefined&&l===undefined,sChanged=s!==undefined&&(b===undefined||!same(s,b)),sDeleted=b!==undefined&&s===undefined;
+  if(lDeleted){if(sChanged)pick.set(id,clone(s));continue} // deleted here: gone, unless the server edited it meanwhile (keep that edit)
+  if(sDeleted){if(lChanged)pick.set(id,clone(l));continue} // deleted on the server: gone, unless edited here (keep this edit)
+  if(lChanged&&sChanged&&!same(l,s)&&b!==undefined){const o={};for(const k of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(s)])){const lk=!same(l[k],b[k]);const v=lk&&same(s[k],b[k])?l[k]:s[k];if(v!==undefined)o[k]=clone(v)}pick.set(id,o);continue} // both edited: field by field
+  if(lChanged&&!sChanged)pick.set(id,clone(l));else if(s!==undefined)pick.set(id,clone(s));else if(l!==undefined)pick.set(id,clone(l))
+ }
+ // order: this device's reordering wins when the server kept the base order; new items sit after their neighbour
+ const ids=x=>arr(x).map(y=>y.id),bo=ids(base),lo=ids(local),so=ids(server),primary=same(lo,bo)?so:same(so,bo)?lo:so,secondary=primary===so?lo:so;
+ const out=primary.filter(id=>pick.has(id));const placed=new Set(out);
+ for(const [i,id] of secondary.entries()){if(placed.has(id)||!pick.has(id))continue;let at=0;for(let j=i-1;j>=0;j--){const k=out.indexOf(secondary[j]);if(k>=0){at=k+1;break}}out.splice(at,0,id);placed.add(id)}
+ for(const id of pick.keys())if(!placed.has(id))out.push(id);
+ return out.map(id=>pick.get(id))
+}
+function mergeKeys(base,local,server,both=(k,l,s)=>s){
+ const b=base||{},l=local||{},s=server||{},out={};
+ for(const k of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(s)])){
+  const lc=!same(l[k],b[k]),sc=!same(s[k],b[k]);const v=lc&&!sc?l[k]:lc&&sc&&!same(l[k],s[k])?both(k,l[k],s[k]):s[k];if(v!==undefined)out[k]=clone(v)
+ }
+ return out
+}
+const eventKey=e=>[e?.id,e?.time,e?.rating,e?.attemptId??''].join('|');
+export function mergeStates(base,local,server){
+ const out=clone(server);
+ for(const k of ['folders','decks','cards','trash'])out[k]=mergeById(base?.[k],local?.[k],server?.[k]);
+ // events: the server's, minus the ones removed here (학습 초기화), plus the ones added here
+ const bk=new Set(arr(base?.events).map(eventKey)),lk=new Set(arr(local?.events).map(eventKey)),sk=new Set(arr(server?.events).map(eventKey));
+ out.events=[...arr(server?.events).filter(e=>!(bk.has(eventKey(e))&&!lk.has(eventKey(e)))).map(clone),...arr(local?.events).filter(e=>!bk.has(eventKey(e))&&!sk.has(eventKey(e))).map(clone)];
+ // ratings: per card; when both devices rated the same card differently, the newer rating wins
+ const last=(list,id)=>arr(list).reduce((t,e)=>e?.id===id&&Number(e.time)>t?Number(e.time):t,0);
+ out.ratings=mergeKeys(base?.ratings,local?.ratings,server?.ratings,(id,l,s)=>last(local?.events,id)>last(server?.events,id)?l:s);
+ out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k])out.media[k]=clone(v);
+ // settings: key by key; study sessions deck by deck (this device's wins when both moved — it is the one in hand)
+ const bs=base?.settings||{},ls=local?.settings||{},ss=server?.settings||{};
+ out.settings=mergeKeys(bs,ls,ss,(k,l,s)=>k==='sessions'?s:l);
+ out.settings.sessions=mergeKeys(bs.sessions,ls.sessions,ss.sessions,(k,l)=>l);
+ // a card or deck may only point at things that exist
+ const decks=new Set(out.decks.map(d=>d.id)),folders=new Set(out.folders.map(f=>f.id));
+ for(const f of out.folders)if(f.parentId!=null&&!folders.has(f.parentId))f.parentId=null;
+ for(const d of out.decks)if(d.folderId!=null&&!folders.has(d.folderId))d.folderId=null;
+ // a card added/edited here whose deck went away on the other device brings its deck back (nothing typed is lost)
+ for(const c of out.cards)if(!decks.has(c.deckId)){const d=arr(local?.decks).find(x=>x.id===c.deckId)||arr(base?.decks).find(x=>x.id===c.deckId);if(d){const n=clone(d);if(n.folderId!=null&&!folders.has(n.folderId))n.folderId=null;out.decks.push(n);decks.add(n.id)}}
+ out.cards=out.cards.filter(c=>decks.has(c.deckId));const cards=new Set(out.cards.map(c=>c.id)); // ratings of cards that are gone are kept, like everywhere else
+ for(const [deckId,sess] of Object.entries(out.settings.sessions||{})){if(!decks.has(deckId)){delete out.settings.sessions[deckId];continue}if(Array.isArray(sess?.ids)){const before=sess.ids.length;sess.ids=sess.ids.filter(id=>cards.has(id));if(sess.ids.length!==before)sess.i=Math.min(sess.i||0,Math.max(0,sess.ids.length-1))}}
+ return out
+}

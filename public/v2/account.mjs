@@ -59,7 +59,7 @@ export async function initAccount(ctx,hooks){
  let retryN=0,retryTimer=0;
  function retrySoon(a){clearTimeout(retryTimer);retryN++;const wait=[3000,8000,20000,45000][Math.min(retryN-1,3)];status('연결 다시 잇는 중 · 기기에 안전하게 저장됨 · '+Math.round(wait/1000)+'초 뒤 자동 재시도');
   retryTimer=setTimeout(async()=>{if(!isActive(a))return;if(retryN>=2){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(a)},wait)}
- function schedule(a){if(!isActive(a))return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),12000)}
+ function schedule(a){if(!isActive(a))return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),4000)}
  function controller(a){
   return{persistLocal:(next,expected)=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r={...a.record,state:next,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a)}
  }
@@ -71,6 +71,19 @@ export async function initAccount(ctx,hooks){
   const task=runOnce(a,manual).finally(()=>{if(a.running===task)a.running=null});
   a.running=task;return task
  }
+ // Both devices saved since their last shared copy: combine them (M.mergeStates — base = the last shared save, read from the
+ // server's save history) and publish the result, instead of asking which side to throw away. Both sides are backed up first.
+ async function mergeUp(a,local){
+  if(local.base?.kind!=='v2')throw Error('MERGE_UNAVAILABLE');
+  for(let tries=0;tries<3;tries++){
+   const remote=await a.remote.read();if(!remote.state)throw Error('MERGE_UNAVAILABLE');
+   let base;try{base=(await a.remote.readHistory(local.base.revision)).state}catch(e){console.warn('merge base',e);throw Error('MERGE_UNAVAILABLE')}
+   const merged=M.normalizeLibrary(M.mergeStates(base,local.state,remote.state));M.validate(merged);
+   await ctx.store(a.key+':merge-backup',{device:structuredClone(local),server:{kind:remote.kind,revision:remote.revision,state:remote.state},createdAt:Date.now()});
+   try{return{state:merged,result:await a.remote.write(merged,baseOnly(remote))}}catch(e){if(e.message!=='SYNC_CONFLICT')throw e}
+  }
+  throw Error('SYNC_CONFLICT')
+ }
  async function runOnce(a,manual){
   try{
    await a.queue.catch(()=>{});if(!isActive(a))return;let r=a.record;const v=r.version;
@@ -78,10 +91,15 @@ export async function initAccount(ctx,hooks){
     status('클라우드 저장 중');
     let result=null,uploadedVersion=v;
     if(r.pending){const recovered=await a.remote.recover(r.pending);if(recovered){result=recovered;uploadedVersion=r.pending.version}}
-    if(!result)result=await a.remote.write(r.state,r.base,{
+    let merged=null;
+    if(!result)try{result=await a.remote.write(r.state,r.base,{
       onProgress:({done,total})=>{if(isActive(a))status(done===total?'클라우드 저장 마무리 중':'클라우드 저장 중 · '+(done+1)+'/'+total+' 묶음')},
       onPrepared:async p=>{await enqueue(a,async()=>{if(!isActive(a))throw Error('계정이 변경되었습니다.');const latest=a.record,next={...latest,pending:{...p,version:v}};await saveRecord(a,next);a.record=next})}
-    });
+    })}catch(e){if(e.message!=='SYNC_CONFLICT')throw e;if(!isActive(a))return;status('다른 기기의 기록과 합치는 중');try{const m=await mergeUp(a,r);merged=m.state;result=m.result}catch(err){if(err.message==='MERGE_UNAVAILABLE'||/구조|오류|누락/.test(err.message))throw Error('SYNC_CONFLICT');throw err}}
+    if(merged){await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record;
+      // studied/edited more while merging: keep that newer copy (its base is still the old save) — the next run merges it again
+      if(latest.version!==v){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
+      const next={state:merged,base:baseOnly(result),version:v+1,dirty:false};await saveRecord(a,next);a.record=next;retryN=0;clearTimeout(retryTimer);hooks.adoptState?hooks.adoptState(merged):hooks.replaceRemote(merged);status('다른 기기 기록과 합쳐 저장 완료')});return}
     await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;retryN=0;clearTimeout(retryTimer);status(next.dirty?'기기 저장 완료 · 서버 저장 대기':SYNCED_STATUS);if(next.dirty)schedule(a)})
    }else{
     const canApply=()=>!ctx.canApplyRemote||ctx.canApplyRemote({manual});
@@ -91,10 +109,11 @@ export async function initAccount(ctx,hooks){
     const decision=remoteCheckDecision(a.record,head,v,canApply());
     if(decision==='current'){status(SYNCED_STATUS);return}
     if(decision==='pending'){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
-    if(decision==='deferred'){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}
+    const quiet=decision==='deferred'&&ctx.canAdoptRemote?.(); // studying / just touched the screen: take it in without leaving the screen
+    if(decision==='deferred'&&!quiet){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}
     status('서버 자료 불러오는 중');
     const remote=await a.remote.read();if(!remote.state)throw Error('서버 자료 없음');
-    await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}if(!canApply()){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
+    await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}const apply=canApply(),adopt=!apply&&ctx.canAdoptRemote?.();if(!apply&&!adopt){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;if(adopt&&hooks.adoptState)hooks.adoptState(next.state);else hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
    }
   }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
  }
@@ -131,6 +150,11 @@ export async function initAccount(ctx,hooks){
     if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){bootNote('클라우드의 최신 기록을 받아오고 있어요.');status('서버 자료 불러오는 중');const rs=await Promise.race([remote.read(),late(20000)]);if(g!==generation)return;
      if(rs?.state){record={state:M.normalizeLibrary(structuredClone(rs.state)),base:baseOnly(rs),version:record.version+1,dirty:false};await saveRecord(a,record)}}
    }catch(e){console.warn('boot sync',e)}if(g!==generation)return}
+   // unsaved changes here and a newer save on the server: combine them now, before the library shows
+   else if(record.dirty&&navigator.onLine&&record.base?.kind==='v2'){try{bootNote('다른 기기의 기록과 합치고 있어요.');status('서버 최신 자료 확인 중');const late=ms=>new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),ms));
+    const head=await Promise.race([remote.head(),late(8000)]);if(g!==generation)return;
+    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){status('다른 기기의 기록과 합치는 중');const m=await Promise.race([mergeUp(a,record),late(30000)]);if(g!==generation)return;record={state:m.state,base:baseOnly(m.result),version:record.version+1,dirty:false};await saveRecord(a,record)}
+   }catch(e){console.warn('boot merge',e)}if(g!==generation)return}
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
@@ -247,6 +271,10 @@ export async function initAccount(ctx,hooks){
  pushButton.onclick=()=>requestDirection('push');
  pullButton.onclick=()=>requestDirection('pull');
  authAPI.onAuthStateChanged(auth,switchUser,e=>{status('계정 연결 실패 · '+e.message);hooks.bootError('로그인 상태를 확인할 수 없습니다. 다시 연결하세요.')});authAPI.getRedirectResult(auth).catch(e=>status('로그인 오류 · '+e.message));window.addEventListener('online',()=>run(active));
- const resumeSync=()=>{clearTimeout(focusTimer);if(!document.hidden)focusTimer=setTimeout(()=>run(active),1800)};
- window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',resumeSync);window.addEventListener('pageshow',resumeSync);setInterval(()=>run(active),120000)
+ // Phones: save the moment the app goes to the background (it may never come back before the other device opens),
+ // and check the server right away when it comes back — after a long sleep, restart Firestore's connection first (it wakes up 'offline').
+ let hiddenAt=0;
+ const leaveSync=()=>{hiddenAt=Date.now();clearTimeout(focusTimer);if(active?.record)setTimeout(()=>{if(active?.record?.dirty){clearTimeout(timer);run(active)}},350)};
+ const resumeSync=()=>{clearTimeout(focusTimer);if(document.hidden)return;const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;focusTimer=setTimeout(async()=>{if(!active)return;if(away>30000){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(active)},away?250:1800)};
+ window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveSync();else resumeSync()});window.addEventListener('pagehide',leaveSync);window.addEventListener('pageshow',resumeSync);setInterval(()=>run(active),120000)
 }
