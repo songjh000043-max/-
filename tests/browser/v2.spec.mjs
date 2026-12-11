@@ -992,3 +992,11 @@ test('rated dock buttons can be dragged into a new order that is remembered',asy
  await page.locator('[data-rating="missed"]').click();await expect(page.locator('.flash-q,.prompt').first()).toContainText('Q2');await page.locator('[data-action="study-submit"],[data-action="study-reveal"]').first().click();await expect.poll(order).toBe('known,retry,missed');
  await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.active-study')).toBeVisible();if(!await page.locator('.study-middle.is-rated').count())await page.locator('[data-action="study-submit"],[data-action="study-reveal"]').first().click();await expect.poll(order).toBe('known,retry,missed');
 });
+test('a shared folder page shows its whole summary line (the sticky bar does not paint over it)',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);
+ await page.evaluate(async()=>{const st={schema:2,folders:[{id:'sf',name:'소흡 2차 강화',parentId:null,color:'none'}],decks:[{id:'sd',name:'공유 덱',folderId:'sf',color:'#57c84d',description:''}],cards:[{id:'c1',deckId:'sd',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
+  await window.__dcUseSharedDrive({isAdmin:false,email:'u@test',read:async()=>({revision:1,manifest:null,state:structuredClone(st)}),head:async()=>1,write:async()=>{throw Error('no')}})});
+ await page.locator('.shared-section [data-action="open-folder"]').first().click();const stats=page.locator('.home-stats');await expect(stats).toContainText('학습 기록은 나만');
+ const covered=await stats.evaluate(p=>{const r=p.getBoundingClientRect(),x=r.left+8,y=r.bottom-3,el=document.elementFromPoint(x,y);return el&&!p.contains(el)&&el!==p.parentElement&&getComputedStyle(el.closest('.sticky-tools')||document.body).backgroundColor!=='rgba(0, 0, 0, 0)'?el.className:''});expect(covered).toBe('');
+ await page.screenshot({path:'test-results/shared-folder-head.png',clip:{x:200,y:60,width:1080,height:200}});
+});

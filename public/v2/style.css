@@ -1609,3 +1609,6 @@ body[data-route=study] main{overflow-x:clip}
 .active-study .study-card-head{position:sticky;top:0;z-index:6;background:var(--surface);margin-top:-6px;padding-top:6px;padding-bottom:6px;box-shadow:0 8px 8px -8px transparent;transition:box-shadow .15s}
 .active-study .study-card-head.stuck{box-shadow:0 10px 10px -10px #0003}
 .active-study .study-card-head{top:var(--sticky-head-top,0px)}
+/* the sticky bar's 8px lead (margin-top:-8px) overlapped the line above it and painted over its bottom (공유 폴더 '덱 n개 · …' line was cut, 2026-12-12): background only once it is actually stuck */
+.sticky-tools:not(.stuck),.sticky-tools:not(.stuck)::before{background:transparent}
+.sticky-tools:not(.stuck){pointer-events:none}.sticky-tools:not(.stuck)>*{pointer-events:auto}
