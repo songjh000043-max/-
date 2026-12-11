@@ -14,6 +14,8 @@ export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},
 export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
 export async function attachMedia(s,data){if(typeof data!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data))throw Error('지원하지 않는 이미지 형식');const key=await hash(data);s.media[key]??={data};return key}
 // optionMedia: optional photos per MCQ choice, aligned with options ([[ref…],[]…]).
+// optionNotes: optional short explanation per MCQ choice, aligned with options (['…','',…]); shown under each choice once answered.
+export function optionNotesFor(c,n){const src=Array.isArray(c?.optionNotes)?c.optionNotes:[];const out=Array.from({length:n??arr(c?.options).length},(_,i)=>String(src[i]??'').trim());return out.some(Boolean)?out:null}
 export function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia),...arr(c.optionMedia).flatMap(x=>arr(x))].filter(x=>typeof x==='string')}
 export async function migrateLegacy(old){
  if(old?.schema===2){const s=clone(old);validate(s);return s}
@@ -152,7 +154,7 @@ export function signature(c){return JSON.stringify([c.type,normalizeText(c.front
 export function duplicateCandidates(s,c){const key=signature(c);return s.cards.filter(x=>x.id!==c.id&&signature(x)===key)}
 export function ratingStatus(value){return value==='known'||value==='missed'?value:'fresh'}
 // Everything written on a card, for searching: question, answer, choices, accepted answers, explanation, note/description, labs, source.
-export function cardSearchText(c){const src=c.source&&typeof c.source==='object'?Object.values(c.source).join(' '):c.source||'';return [c.front,c.back,c.explanation,c.note,c.labs,...arr(c.options),...arr(c.accepted),src].filter(v=>v!=null&&v!=='').join(' ')}
+export function cardSearchText(c){const src=c.source&&typeof c.source==='object'?Object.values(c.source).join(' '):c.source||'';return [c.front,c.back,c.explanation,c.note,c.labs,...arr(c.options),...arr(c.optionNotes),...arr(c.accepted),src].filter(v=>v!=null&&v!=='').join(' ')}
 export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[];const match=(v)=>normalizeText(v).includes(term);for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]])for(const x of a){const deck=k==='card'?s.decks.find(d=>d.id===x.deckId):null;if(kind!=='all'&&kind!==k||star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||x.type!==type)||rating&&(k!=='card'||(rating==='fresh'?ratingStatus(s.ratings[x.id]):s.ratings[x.id])!==rating))continue;if(match(k==='card'?cardSearchText(x):[x.name,x.description].join(' ')))out.push({kind:k,item:x})}return out}
 export function makeCloze(text,spans){let out='',at=0;for(const x of [...spans].sort((a,b)=>a.start-b.start)){if(x.start<at||x.end>text.length||x.end<=x.start)continue;out+=text.slice(at,x.start)+'{{'+text.slice(x.start,x.end).replace(/[{}]/g,'')+'}}';at=x.end}return out+text.slice(at)}
 
@@ -193,12 +195,12 @@ function linkedGraph(s,extra=[]){
  return id=>{const seen=new Set([id]),queue=[id];for(let i=0;i<queue.length;i++)for(const n of edges.get(queue[i])||[])if(!seen.has(n)){seen.add(n);queue.push(n)}return seen}
 }
 const CONTENT_GROUPS=[
- ['type'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers','optionMedia'],
+ ['type'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers','optionMedia','optionNotes'],
  ['frontMedia','backMedia','originalMedia','masks','annotations','maskImageIndex','targetMask'],['note'],['labs'],['explanation'],['source']
 ];
 const plainHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function groupValue(c,g){
- if(g[0]==='options')return c.type==='mcq'?[arr(c.options),answerIndices(c).sort((a,b)=>a-b),arr(c.optionMedia).map(x=>arr(x))]:[];
+ if(g[0]==='options')return c.type==='mcq'?[arr(c.options),answerIndices(c).sort((a,b)=>a-b),arr(c.optionMedia).map(x=>arr(x)),...(optionNotesFor(c)?[optionNotesFor(c)]:[])]:[];
  return g.map(k=>{const v=c[k];if(k==='frontHtml'||k==='backHtml'){const text=c[k.slice(0,-4)]||'';return !v||v===plainHTML(text)||v===plainHTML(text).replace(/\n/g,'<br>')?'':v}
  if(['frontMedia','backMedia','originalMedia','masks','annotations','accepted'].includes(k))return arr(v);
  if(k==='source'){const x=typeof v==='string'?{file:v}:v||{};return Object.fromEntries(Object.keys(x).sort().filter(k=>x[k]!==''&&x[k]!=null).map(k=>[k,x[k]]))}
@@ -228,7 +230,7 @@ export function applyLinkedEdits(s,plan,selected,verify=()=>{}){
 
 // JSON card import: accepts the documented format plus common variants produced by ChatGPT and similar tools.
 // Returns plain card objects for the review editor, or throws an Error whose message names the card and the problem.
-const IMPORT_ALIASES=['question','prompt','answer','choices','image','images','frontImage','backImage','correct','correctAnswer','answerIndex','answers','lab','labValues','problem','description'];
+const IMPORT_ALIASES=['question','prompt','answer','choices','image','images','frontImage','backImage','correct','correctAnswer','answerIndex','answers','lab','labValues','problem','description','optionExplanations','choiceExplanations','optionComments','choiceNotes'];
 const CIRCLED='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 export function stripCodeFence(text){
  const t=String(text).replace(/^﻿/,'').trim(),m=t.match(/```[a-zA-Z0-9_-]*[^\S\n]*\n([\s\S]*?)\n?```/);
@@ -269,7 +271,7 @@ function answerTokens(v){
 export function exportCards(s,cardIds,extraMedia=null){
  const set=new Set(cardIds),look=ref=>/^https?:\/\//i.test(ref)?ref:(s.media?.[ref]?.data||extraMedia?.[ref]?.data||null),imgs=a=>(a||[]).map(look).filter(Boolean);
  return s.cards.filter(c=>set.has(c.id)).map(c=>{const o={type:c.type,front:c.front||''};
-  if(c.type==='mcq'){o.options=[...(c.options||[])];o.correctIndices=answerIndices(c);if((c.optionMedia||[]).some(l=>l?.length))o.optionMedia=(c.options||[]).map((_,i)=>imgs(c.optionMedia?.[i]));if(String(c.back||'').trim())o.back=c.back}
+  if(c.type==='mcq'){o.options=[...(c.options||[])];o.correctIndices=answerIndices(c);if((c.optionMedia||[]).some(l=>l?.length))o.optionMedia=(c.options||[]).map((_,i)=>imgs(c.optionMedia?.[i]));{const on=optionNotesFor(c);if(on)o.optionNotes=on}if(String(c.back||'').trim())o.back=c.back}
   else o.back=c.back||'';
   for(const k of ['explanation','note','labs'])if(String(c[k]||'').trim())o[k]=c[k];
   if((c.accepted||[]).length)o.accepted=[...c.accepted];if(c.source)o.source=clone(c.source);
@@ -309,6 +311,9 @@ export function parseImportJSON(text){
    if(inline.some(l=>l.length))c.optionMedia=inline;
    {const om=omRaw;if(om!=null){const lists=(Array.isArray(om)?om:importList(om)).map(v=>v==null||v===''?[]:importMedia(Array.isArray(v)?v:[v],where+' 선지 사진'));if(lists.some(l=>l.length))c.optionMedia=c.options.map((_,i)=>lists[i]||[])}}
    if(c.optionMedia)c.options=c.options.map((t,i)=>String(t).trim()||((c.optionMedia[i]||[]).length?'사진 '+(i+1):t));
+   // per-choice explanations: optionNotes (aliases optionExplanations/choiceExplanations/optionComments/choiceNotes) or {text, explanation|note|why} choices
+   {const raw=x.optionNotes??x.optionExplanations??x.choiceExplanations??x.optionComments??x.choiceNotes,inl=rawOptions.map(v=>v&&typeof v==='object'&&!Array.isArray(v)?importText(v.explanation??v.note??v.why??v.comment??'',where,'optionNotes'):'');
+    const list=raw!=null?(Array.isArray(raw)?raw:importList(raw)).map(v=>v==null?'':importText(v,where,'optionNotes')):inl;const on=c.options.map((_,i)=>String(list[i]??'').trim());if(on.some(Boolean))c.optionNotes=on;else delete c.optionNotes}
    let idx;
    if(Array.isArray(x.correctIndices))idx=x.correctIndices.map(Number);
    else if(x.correctIndex!=null&&x.correctIndex!=='')idx=[Number(x.correctIndex)];

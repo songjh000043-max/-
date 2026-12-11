@@ -921,3 +921,12 @@ test('the admin edits shared-drive cards in place and the change is written to t
  await expect.poll(()=>page.evaluate(()=>window.__shared.state.cards.length)).toBe(3);expect(await page.evaluate(()=>window.__shared.state.cards.some(c=>c.front==='Added by admin'&&c.deckId==='sd'))).toBeTruthy();
  await expect(page.locator('.shared-section .decktile')).toHaveCount(1);await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(0);
 });
+test('per-choice explanations: imported from JSON, shown under each choice once answered, edited in quick edit',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Notes');await page.locator('[data-action="attach-file"]').click();
+ await page.locator('#workFile').setInputFiles({name:'n.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Pick B',options:[{text:'A',explanation:'A is wrong because'},'B'],correctIndex:1,explanation:'overall'},{front:'second',back:'x'}]))});
+ await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice-note')).toHaveCount(0);
+ await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(page.locator('.choice[data-index="0"] .choice-note')).toHaveText('A is wrong because');await expect(page.locator('.question .answer')).toContainText('overall');
+ await page.locator('[data-action="study-edit"]').click();await page.locator('.quick-onote').nth(1).fill('B is right');await page.locator('#modalOK').click();
+ await expect(page.locator('.choice[data-index="1"] .choice-note')).toHaveText('B is right');
+});

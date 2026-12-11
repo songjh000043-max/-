@@ -475,3 +475,22 @@ test('linked edits reach copies through the shared drive (sourceId), and shared 
  const cb=s.cards.find(c=>c.id==='c1');assert.deepEqual(M.linkedEditPlan(s,[{before:cb,after:{...cb,front:'Q2'}}],'cp')[0].targets.map(t=>t.id),['o1']);
  assert.deepEqual(M.linkedDeletePlan(s,['c1'],'cp',[],{includeShared:true})[0].targets.map(t=>t.id).sort(),['o1','s1']);
 });
+
+test('per-choice explanations (optionNotes): quick edit, validate, search, JSON in/out, linked edits, AI copy, editor save',async()=>{
+ const card={id:'m',deckId:'d',type:'mcq',front:'Q',options:['A','B','C'],correctIndex:1,frontMedia:[],backMedia:[]};
+ const noted=quickCardUpdate(card,{optionNotes:['왜 A는 아님','','C 설명']});assert.deepEqual(noted.optionNotes,['왜 A는 아님','','C 설명']);
+ assert.equal('optionNotes' in quickCardUpdate(noted,{optionNotes:['','','']}),false);assert.deepEqual(quickCardUpdate(noted,{optionNotes:['왜 A는 아님','','C 설명']}),noted);
+ const s=M.empty();const d=M.createDeck(s,'D');s.cards.push({...noted,deckId:d.id});M.validate(s);
+ assert.ok(M.cardSearchText(s.cards[0]).includes('C 설명'));
+ const out=M.exportCards(s,['m']);assert.deepEqual(out[0].optionNotes,['왜 A는 아님','','C 설명']);
+ const back=M.parseImportJSON(JSON.stringify(out)).cards[0];assert.deepEqual(back.optionNotes,['왜 A는 아님','','C 설명']);
+ const alias=M.parseImportJSON(JSON.stringify([{question:'Q',choices:[{text:'A',explanation:'a!'},{text:'B'}],answer:1},{question:'Q2',options:['A','B'],answer:2,optionExplanations:['','b!']}])).cards;
+ assert.deepEqual(alias[0].optionNotes,['a!','']);assert.deepEqual(alias[1].optionNotes,['','b!']);assert.equal('optionExplanations' in alias[1],false);
+ assert.equal('optionNotes' in M.parseImportJSON(JSON.stringify([{question:'Q',options:['A','B'],answer:1}])).cards[0],false);
+ // a copy linked to the original picks up a changed note
+ const d2=M.createDeck(s,'D2');s.cards.push({...structuredClone(noted),id:'m2',deckId:d2.id,origin:{cardId:'m'}});
+ const after={...structuredClone(s.cards[0]),optionNotes:['바뀜','','C 설명']},plan=M.linkedEditPlan(s,[{before:s.cards[0],after}],d.id);
+ assert.ok(JSON.stringify(plan).includes('m2'));M.applyLinkedEdits(s,plan,[d2.id]);assert.deepEqual(s.cards.find(c=>c.id==='m2').optionNotes,['바뀜','','C 설명']);
+ const {cardForAI}=await import('../public/v2/study.mjs').catch(()=>({}));if(cardForAI)assert.ok(cardForAI(s,noted).includes('→ C 설명'));
+ const {materialize}=await import('../public/v2/editor.mjs').catch(()=>({}));if(materialize){const c=await materialize(s,{...structuredClone(noted),cardId:'m',deckId:d.id,correctNumbers:'2'});assert.deepEqual(c.optionNotes,['왜 A는 아님','','C 설명'])}
+});

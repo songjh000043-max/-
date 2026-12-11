@@ -1453,3 +1453,22 @@ body[data-route=study] main{overflow-x:clip}
 .shelf-zone-empty{display:block;padding:4px 8px}
 /* ▶ 학습 when every card is checked: a calm '학습 완료' state, not clickable */
 .decktile .studybuttons .study-main.study-done:disabled{opacity:1;background:color-mix(in srgb,var(--lime) 22%,var(--surface));color:color-mix(in srgb,var(--good) 85%,var(--ink));border-color:color-mix(in srgb,var(--lime) 45%,var(--line));box-shadow:none;cursor:default}
+
+/* grading: a choice's box glides to its new size (study morphChoice) */
+.active-study .choice.choice-morphing{position:relative;isolation:isolate;background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline-color:transparent!important;transition:none!important}
+.choice-morph-box{position:absolute;z-index:-1;pointer-events:none;box-sizing:border-box}
+.fit-measuring :is(.choice-morph-box,.choice-morph-old){display:none!important}
+/* per-choice explanation (card.optionNotes), shown under each choice once answered */
+.choice-note{display:block;margin-top:4px;font-size:.8em;line-height:1.45;font-weight:500;color:var(--muted);white-space:pre-wrap;text-align:left}
+.choice.right .choice-note,.choice.wrong .choice-note{color:inherit;opacity:.78}
+.td-choices .choice-note,.bi-choices .choice-note{font-size:.86em}
+.quick-onotes{display:grid;gap:6px;margin-top:4px}
+.quick-onote-rows{display:grid;gap:5px}
+.quick-onote-row{display:flex;align-items:center;gap:8px;margin:0;font-weight:400}
+.quick-onote-no{flex:0 0 auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--sub);color:var(--ink)}
+.quick-onote-row .quick-onote{flex:1;min-width:0;padding:6px 10px;font-size:14px}
+/* toolbars that stay under the header while scrolling (app bindStickyTools) */
+.sticky-tools{position:sticky;top:calc(var(--header-h,69px) + var(--stick-off,0px));z-index:4;background:var(--bg);padding-block:8px;margin-block:-8px;transition:box-shadow .18s ease}
+.sticky-tools::before{content:'';position:absolute;inset:0 -10px;background:var(--bg);z-index:-1;pointer-events:none}
+.sticky-tools.stuck{box-shadow:0 9px 10px -10px #2a3b5245}
+.sticky-tools.stuck::before{border-bottom:1px solid var(--line)}
