@@ -1401,3 +1401,22 @@ body[data-route=study] main{overflow-x:clip}
 .td-folders{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-weight:700}.td-folders svg{width:16px!important;height:16px!important}
 .td-more{justify-self:center;min-height:36px}
 @media(max-width:600px){.trash-detail{padding:4px 8px 12px}.trash-peek{display:flex;margin:4px 0 0}}
+/* phone list view: slim rows — [⋮⋮ title · count · icons] / [progress ─── ▶ 학습 · 오답] */
+@media(max-width:850px){
+ .deckgrid.library-list .decktile{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"intro intro" "progress actions"!important;padding:5px 8px 7px 6px;row-gap:3px;column-gap:8px;min-height:0}
+ .deckgrid.library-list .decktile .deck-intro{grid-area:intro;min-height:0;gap:0}
+ .deckgrid.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{display:none}
+ .deckgrid.library-list .deck-description{-webkit-line-clamp:1;line-clamp:1;min-height:0;font-size:11px;line-height:1.35;margin:0 0 0 30px}
+ .deckgrid.library-list .decktile .tilehead{min-height:34px;gap:2px}
+ .deckgrid.library-list .decktile .tilehead .icon{width:32px;height:32px;min-height:32px;padding:6px}
+ .deckgrid.library-list .decktile .tilehead h3{font-size:14px}
+ .deckgrid.library-list .decktile .compact-progress{grid-area:progress;align-self:center;height:12px;margin:0 0 0 30px}
+ .deckgrid.library-list .decktile .studybuttons{grid-area:actions;grid-column:auto;display:flex;gap:5px;align-self:center}
+ .deckgrid.library-list .decktile .studybuttons button{min-height:30px;height:30px;padding:2px 11px;font-size:12px;gap:3px;border-radius:10px;white-space:nowrap}
+ .deckgrid.library-list .decktile .studybuttons button small{display:none}
+}
+@media(max-width:850px){
+ /* when any deck in the list has a description, every row keeps the same one-line slot so rows stay even; with none, no slot at all */
+ .deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{display:block;content:"";min-height:1.35em;font-size:11px;margin-left:30px}
+ .deckgrid.library-list .deck-description{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-height:1.35em}
+}

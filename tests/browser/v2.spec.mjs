@@ -514,14 +514,14 @@ test('imported card changes prompt for linked decks with all selected and allow 
 
 test('MCQ editor has no per-card shuffle option',async({page})=>{await open(page);await make(page,'deck','Deck shuffle');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await expect(page.locator('#choices')).toBeVisible();await expect(page.locator('#cardShuffle')).toHaveCount(0);await expect(page.getByText('이 카드의 선지 섞기 허용')).toHaveCount(0)});
 
-test('list decks reserve two description lines uniformly and expand for longer descriptions',async({page})=>{
+test('list decks reserve description lines uniformly (two on desktop, one slim line on phones) and expand on desktop',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1440,height:850});await open(page);
  for(const [name,description] of [['No desc',''],['One line','One'],['Two lines','One\nTwo'],['Three lines','One\nTwo\nThree']]){
   await make(page,'deck',name);await page.locator('#workDescription').fill(description);await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  }
  await page.locator('[data-action="layout"][data-value="list"]').click();
  await expect(page.locator('.deckgrid')).toHaveClass(/library-list/);const rows=page.locator('.library-list .decktile');await expect(rows).toHaveCount(4);await expect(rows.locator('h3')).toHaveText(['No desc','One line','Two lines','Three lines']);
- for(const width of [1440,390]){await page.setViewportSize({width,height:850});await expect(rows).toHaveCount(4);const heights=await rows.evaluateAll(els=>Object.fromEntries(els.map(el=>[el.querySelector('h3').textContent,el.getBoundingClientRect().height])));expect(Math.abs(heights['No desc']-heights['One line'])).toBeLessThan(1);expect(Math.abs(heights['One line']-heights['Two lines'])).toBeLessThan(1);expect(heights['Three lines']).toBeGreaterThan(heights['Two lines']+8)}
+ for(const width of [1440,390]){await page.setViewportSize({width,height:850});await expect(rows).toHaveCount(4);const heights=await rows.evaluateAll(els=>Object.fromEntries(els.map(el=>[el.querySelector('h3').textContent,el.getBoundingClientRect().height])));expect(Math.abs(heights['No desc']-heights['One line'])).toBeLessThan(1);expect(Math.abs(heights['One line']-heights['Two lines'])).toBeLessThan(1);if(width>850)expect(heights['Three lines']).toBeGreaterThan(heights['Two lines']+8);else{expect(Math.abs(heights['Three lines']-heights['One line'])).toBeLessThan(1);expect(heights['No desc']).toBeLessThan(100)}} // phones: one even, slim line for every row
 });
 test('menu cursor slides and selection mode animates only on entering and leaving',async({page})=>{
  await page.setViewportSize({width:1440,height:850});await page.addInitScript(()=>{window.uiMotion=[];const old=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(/^(nav-cursor|selection-)/.test(options?.id||''))window.uiMotion.push(options.id);return old.call(this,frames,options)}});

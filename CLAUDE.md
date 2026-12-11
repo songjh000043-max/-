@@ -93,7 +93,7 @@
 - 모바일 CSS에 `aside{visibility:hidden…}` 전역 규칙(사이드바용) → 새 패널에 `<aside>` 쓰지 말 것.
 - iOS Safari(하단 떠 있는 툴바): visualViewport 높이(--drawer-height)는 툴바를 뺀 값 → 서랍은 100lvh까지 늘리고 padding-bottom으로 내용만 올림. 대화상자 제목줄은 X를 absolute로 고정, 버튼이 안 들어가면 다음 줄로(≤480px면 2칸 grid), 제목·버튼은 word-break:keep-all.
 - 모바일 확인 하니스: /home/claude/tools/audit.shot.mjs (AW/AH 환경변수로 폭 지정, 결과 m390-*/m360-*).
-- 창 비율: 데스크톱 반 화면(851–1099px)·낮은 창(<580/<500px)도 확인 — `/home/claude/tools/half.shot.mjs`(AW/AH, 결과 h{W}x{H}-*). `.active-study`는 모든 폭에서 flex column(grid면 고정 높이에서 행이 고르게 늘어나 카드가 찌그러짐). 목록형 덱 행은 `.deckgrid.library-list` container query(≤1000px면 2열: 제목+진행 | 버튼). 높이 <500이면 dock sticky.
+- 창 비율: 데스크톱 반 화면(851–1099px)·낮은 창(<580/<500px)도 확인 — `/home/claude/tools/half.shot.mjs`(AW/AH, 결과 h{W}x{H}-*). `.active-study`는 모든 폭에서 flex column(grid면 고정 높이에서 행이 고르게 늘어나 카드가 찌그러짐). 목록형 덱 행은 `.deckgrid.library-list` container query(≤1000px면 2열: 제목+진행 | 버튼). 폰(≤850) 목록형은 날씬하게: [⋮⋮ 제목·개수·아이콘 32px] / [진행 바 ─ ▶학습·오답(30px, 장수 숨김)] — 설명은 1줄, 목록에 설명 있는 덱이 하나라도 있으면 모든 행에 1줄 자리(행 높이 균일), 없으면 자리 없음(행 ~80px). 높이 <500이면 dock sticky.
 - 학습 화면은 고정 높이 컬럼 안에 grid/flex. 내용이 넘치면 **자식이 min-height까지 눌림** → `flex-shrink:0`/`grid-auto-rows:max-content` 필요. fitText는 body.scrollHeight로 판단하므로 눌림이 있으면 오판.
 - #frontEditor는 rich → 에디터로 만든 카드는 `frontHtml`이 있음(서식 없으면 plain 취급하도록 처리).
 - 테스트에서 컴포저는 닫힘 애니메이션 중 → 400ms 대기 후 `#inlineComposer` 존재로 판단.
