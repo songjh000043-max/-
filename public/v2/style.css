@@ -321,7 +321,7 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
  .library-list .decktile .progress-percent{font-size:8px}
  .library-list .decktile .studybuttons{grid-area:actions;gap:3px}
  .library-list .decktile .studybuttons button{min-height:34px;padding:3px 1px;gap:0;font-size:10px;border-radius:6px;line-height:1.15}
- .library-list .decktile .studybuttons button small{display:none}
+ .library-list .decktile .studybuttons button:not(.study-main) small{display:none}
  .library-list .decktile .studybuttons button strong{font-weight:650}
 }
 @media(max-width:360px){
@@ -1414,7 +1414,7 @@ body[data-route=study] main{overflow-x:clip}
  .deckgrid.library-list .decktile .compact-progress{grid-area:progress;align-self:center;height:12px;margin:0 0 0 30px}
  .deckgrid.library-list .decktile .studybuttons{grid-area:actions;grid-column:auto;display:flex;gap:5px;align-self:center}
  .deckgrid.library-list .decktile .studybuttons button{min-height:30px;height:30px;padding:2px 11px;font-size:12px;gap:3px;border-radius:10px;white-space:nowrap}
- .deckgrid.library-list .decktile .studybuttons button small{display:none}
+ .deckgrid.library-list .decktile .studybuttons button:not(.study-main) small{display:none}
 }
 @media(max-width:850px){
  /* when any deck in the list has a description, every row keeps the same one-line slot so rows stay even; with none, no slot at all */
@@ -1451,3 +1451,5 @@ body[data-route=study] main{overflow-x:clip}
 .shelf-zone-shared .shelf-zone-title{color:var(--sky-ink,var(--ink))}
 .shelf-zone-title small{font-weight:600;font-size:11px;opacity:.8}
 .shelf-zone-empty{display:block;padding:4px 8px}
+/* ▶ 학습 when every card is checked: a calm '학습 완료' state, not clickable */
+.decktile .studybuttons .study-main.study-done:disabled{opacity:1;background:color-mix(in srgb,var(--lime) 22%,var(--surface));color:color-mix(in srgb,var(--good) 85%,var(--ink));border-color:color-mix(in srgb,var(--lime) 45%,var(--line));box-shadow:none;cursor:default}
