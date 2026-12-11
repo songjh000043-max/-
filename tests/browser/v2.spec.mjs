@@ -578,13 +578,15 @@ test('study controls change both global advance actions and resume position appe
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-pref="autoCorrectQuiz"]')).toBeChecked();await expect(page.locator('[data-pref="autoCorrectCard"]')).toHaveCount(0);await expect(page.getByText('일반 카드 암기 완료 시 자동 이동')).toHaveCount(0);
 });
 
-test('홈 menu and logo go straight to the top of home (out of folders); parent button follows the breadcrumb',async({page})=>{
+test('back on 홈 from any page keeps the folder and scroll it was left at; 홈/logo on 홈 itself goes to the top; parent button follows the breadcrumb',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await open(page);await expect(page.locator('.folder-back')).toHaveCount(0);
  await make(page,'folder','Parent');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toHaveText('홈으로');await make(page,'folder','Child');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toHaveText('Parent 폴더로');
- await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈');
+ await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');
+ await page.locator('.heading-path [data-id=""]').click();await expect(page.locator('.heading-path')).toHaveText('홈');
  const into=async()=>{await page.locator('.foldertile .folder-open').filter({hasText:'Parent'}).click();await page.locator('.foldertile .folder-open').filter({hasText:'Child'}).click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child')};
  await into();await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');await into();await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈'); // 홈 while already on home (inside a folder) also goes to the top
- await into();await navTo(page,'favorites');await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');
+ await into();await navTo(page,'favorites');await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');await navTo(page,'drafts');await navTo(page,'trash');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');
+ await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');
  await page.setViewportSize({width:390,height:844});await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈');await into();await expect(page.locator('.folder-back')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await page.locator('.folder-back').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent');await expect(page.locator('.folder-back')).toHaveText('홈으로');await page.locator('.folder-back').click();await expect(page.locator('.heading-path')).toHaveText('홈');await expect(page.locator('.folder-back')).toHaveCount(0);
 });
@@ -1182,4 +1184,14 @@ test('PDF 문제지: deck export lays every question beside its answer and opens
  await expect(rows.nth(0).locator('.pq-q')).toContainText('Pick two');await expect(rows.nth(0).locator('.pq-opts li')).toHaveCount(3);await expect(rows.nth(0).locator('.pq-key')).toHaveText('① ③');await expect(rows.nth(0).locator('.pq-a')).toContainText('because');
  await expect(rows.nth(1).locator('.pq-a')).toContainText('Back A');await expect(rows.nth(2).locator('.pq-q .pq-blank')).toHaveCount(1);await expect(rows.nth(2).locator('.pq-q')).not.toContainText('Courvoisier');await expect(rows.nth(2).locator('.pq-a')).toContainText('Courvoisier');
  expect(await page.title()).toBe('Print deck 문제지');await page.evaluate(()=>dispatchEvent(new Event('afterprint')));await expect(rows).toHaveCount(0);expect(await page.title()).not.toContain('문제지');
+});
+
+test('home scroll stays where it was after visiting 설정 / 즐겨찾기',async({page})=>{
+ await page.setViewportSize({width:1280,height:600});await open(page);
+ const decks=[...Array(14)].map((_,i)=>({id:'d'+i,name:'Deck '+i,folderId:'f',color:'#57c84d',description:''})),cards=decks.map(d=>({id:'c'+d.id,deckId:d.id,type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]}));
+ const state={schema:2,folders:[{id:'f',name:'Big',parentId:null,color:'#4f8ff7'}],decks,cards,ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('.foldertile .folder-open').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Big');
+ await page.evaluate(()=>scrollTo(0,700));await page.waitForTimeout(200);const y=await page.evaluate(()=>scrollY);expect(y).toBeGreaterThan(300);
+ await navTo(page,'favorites');await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈 › Big');await expect.poll(()=>page.evaluate(()=>Math.round(scrollY))).toBe(Math.round(y));
 });
