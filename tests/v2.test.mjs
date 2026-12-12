@@ -553,3 +553,9 @@ test('선지 섞기: when the answer would stay on its own number, the choices a
  const moved=M.choiceOrder(c,true,()=>0);assert.notEqual(moved[2].index,2); // already moved: no second shuffle needed
  assert.deepEqual(M.choiceOrder(c,false).map(x=>x.index),[0,1,2,3,4]);
 });
+test('cardInfo joins 설명 and 출처 once',()=>{
+ assert.equal(M.cardInfo({note:'2025 기본평가',source:'김경식 강의'}),'2025 기본평가 · 김경식 강의');
+ assert.equal(M.cardInfo({note:'김경식 강의 p.3',source:'김경식 강의'}),'김경식 강의 p.3');
+ assert.equal(M.cardInfo({source:{file:'a.pdf',page:3,question:12}}),'a.pdf · p.3 · 문항 12');
+ assert.equal(M.cardInfo({note:'',source:''}),'');
+});
