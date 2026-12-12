@@ -143,9 +143,10 @@ test('compact writer and file attachment preserve note through study and import'
 test('polished toolbar, stable shelf toggle, rounded palette and switches retain DOM',async({page})=>{
  await open(page);await make(page,'deck','Polished');
  const toolbar=page.locator('.unified-tools'),toggle=toolbar.locator('[data-action="work-copy"]');
- await expect(toolbar.locator('button')).toHaveCount(7);await expect(toolbar.locator('[data-action="work-export"]')).toHaveCount(1);await expect(toolbar.locator('[data-action="bulk-editor"]')).toHaveCount(0);await expect(toolbar).toContainText('카드 직접 작성');await expect(toolbar).toContainText('다른 덱에서 가져오기');
+ await expect(toolbar.locator('button')).toHaveCount(8);await expect(toolbar.locator('.tools-more')).toBeHidden(); // 8th = phone 三 (hidden on desktop)
+ await expect(toolbar.locator('[data-action="work-export"]')).toHaveCount(1);await expect(toolbar.locator('[data-action="bulk-editor"]')).toHaveCount(0);await expect(toolbar).toContainText('카드 직접 작성');await expect(toolbar).toContainText('다른 덱에서 가져오기');
  await expect(page.locator('#workStatus')).toHaveCount(0);await expect(page.locator('#pickColor')).toHaveCSS('border-radius','50%');
- await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(toggle).toHaveText('다른 덱에서 가져오기');await expect(page.locator('#cardShelf')).toBeVisible();
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(toggle.locator('.t-long')).toHaveText('다른 덱에서 가져오기');await expect(page.locator('#cardShelf')).toBeVisible();
  await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(page.locator('#cardShelf')).toHaveCount(0);
  await toolbar.locator('[data-action="attach-file"]').click();await expect(page.locator('.attach-drop')).toContainText('파일을 선택');await page.locator('[data-action="attach-guide"]').click();await expect(page.locator('#modalTitle')).toBeFocused();await expect(page.locator('.modal-close svg')).toBeVisible();await expect(page.locator('.modal-close')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await page.locator('.modal-close').click();await expect(page.locator('#modal')).not.toBeVisible();
  await expect(page.locator('#workLearningTitle')).toBeVisible();const input=page.locator('[data-pref="random"]');await input.evaluate(el=>el.dataset.probe='same-node');await input.check();await expect(input).toHaveAttribute('data-probe','same-node');await expect(input).toBeChecked();await expect(page.locator('[data-pref="random"] + .switch-track')).toHaveCSS('transition-duration','0.24s');await input.uncheck();await expect(input).not.toBeChecked()
@@ -934,8 +935,8 @@ test.describe('touch screens',()=>{test.use({hasTouch:true,isMobile:true,viewpor
  test('swiping the study card moves to the next and previous card',async({page})=>{
   await open(page);await make(page,'deck','Swipe');for(const n of ['1','2'])await addBasic(page,'Q'+n,'A'+n);await finishDeck(page,{manual:true});
   await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 2');
-  const swipe=dx=>page.evaluate(dx=>{const q=document.querySelector('.active-study>.study-stage>.question'),t=(x,y)=>new Touch({identifier:1,target:q,clientX:x,clientY:y});q.dispatchEvent(new TouchEvent('touchstart',{touches:[t(200,400)],changedTouches:[t(200,400)],bubbles:true}));q.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[t(200+dx,404)],bubbles:true}))},dx);
-  await swipe(-160);await expect(page.locator('.study-position')).toHaveText('2 / 2');await swipe(160);await expect(page.locator('.study-position')).toHaveText('1 / 2');
+  const swipe=dx=>page.evaluate(dx=>{const q=document.querySelector('.active-study>.study-stage>.question'),t=(x,y)=>new Touch({identifier:1,target:q,clientX:x,clientY:y});q.dispatchEvent(new TouchEvent('touchstart',{touches:[t(200,400)],changedTouches:[t(200,400)],bubbles:true}));let follow='';for(let i=1;i<=6;i++){q.dispatchEvent(new TouchEvent('touchmove',{touches:[t(200+dx*i/6,402)],changedTouches:[t(200+dx*i/6,402)],bubbles:true,cancelable:true}));if(i===3)follow=q.style.transform}q.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[t(200+dx,404)],bubbles:true}));return follow},dx);
+  expect(await swipe(-160)).toContain('translateX(-'); // the card follows the fingerawait expect(page.locator('.study-position')).toHaveText('2 / 2');await swipe(160);await expect(page.locator('.study-position')).toHaveText('1 / 2');
  });
 });
 test('clicking a trash entry shows everything inside it and folds back',async({page})=>{
