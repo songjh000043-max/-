@@ -617,6 +617,18 @@ test('holding ‹ › (or the 이전/다음 key) runs through the cards; a tap i
  await page.evaluate(async()=>{const fire=r=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'q',code:'KeyQ',repeat:r,bubbles:true}));fire(false);for(let i=0;i<14;i++){await new Promise(z=>setTimeout(z,60));fire(true)}});
  await page.waitForTimeout(300);const back=await pos();expect(back).toBeLessThan(10);expect(back).toBeGreaterThan(1);
 });
+test('phone list: ⋯ opens a row\'s icons below it (one row at a time), desktop shows them inline',async({page})=>{
+ await open(page);const state={schema:2,folders:[{id:'f',name:'Slim F',parentId:null,color:'none'}],decks:[{id:'d',name:'Slim D',folderId:null,color:'none',description:''}],cards:[{id:'c',deckId:'d',type:'basic',front:'q',back:'a'}],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.setViewportSize({width:390,height:844});await navTo(page,'home');
+ const ft=page.locator('.foldertile').filter({hasText:'Slim F'}),dt=page.locator('.decktile').filter({hasText:'Slim D'});
+ await expect(ft.locator('[data-action="delete"]')).toBeHidden();await expect(dt.locator('[data-action="delete"]')).toBeHidden();
+ const h=await ft.evaluate(e=>e.getBoundingClientRect().height);expect(h).toBeLessThan(66); // one slim line
+ await ft.locator('.tile-more').click();await expect(ft.locator('[data-action="delete"]')).toBeVisible();await expect(ft.locator('.tile-more')).toHaveAttribute('aria-expanded','true');
+ await dt.locator('.tile-more').click();await expect(dt.locator('[data-action="delete"]')).toBeVisible();await expect(ft.locator('[data-action="delete"]')).toBeHidden(); // only one open
+ await dt.locator('[data-action="star"]').click();await expect(dt.locator('[data-action="delete"]')).toBeVisible(); // stays open after a redraw
+ await page.setViewportSize({width:1280,height:800});await expect(page.locator('.tile-more').first()).toBeHidden();await expect(ft.locator('[data-action="delete"]')).toBeVisible();
+});
 test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
  await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
  const state={schema:2,folders:[{id:'big',name:'Big',parentId:null,color:'none'}],decks,cards,ratings:{},events:[],trash:[],media:{},settings:{}};
