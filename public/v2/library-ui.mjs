@@ -81,7 +81,9 @@ function placeText(ps){const n=[...new Set(ps.map(p=>p.pos))].sort((a,b)=>a-b),r
 function trashOrigin(ctx,e){if(e.folders.length||e.decks.length||!e.cards.length)return '';
  return '<p class="trash-origin">'+M.trashOrigins(ctx.state,e).map(g=>'<span class="trash-origin-item" title="'+esc(g.name)+'">'+icon('deck')+'<b>'+esc(g.name)+'</b><span class="trash-origin-pos">· '+placeText(g.positions)+' 카드</span>'+(g.gone?'<small>덱 없음 · 복구하면 \'복구된 카드\' 덱으로</small>':'')+'</span>').join('')+'</p>'}
 function trashWhere(ctx,parentId){const path=parentId?M.folderPath(ctx.state,parentId).map(f=>f.name):[];return '<p class="trash-origin"><span class="trash-origin-item">'+icon('folder')+'<b>'+esc(['홈',...path].join(' › '))+'</b><span class="trash-origin-pos">에 있던 항목</span></span></p>'}
-function trashDay(t){const d=new Date(t),today=new Date();const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();const diff=Math.round((day(today)-day(d))/864e5);return diff===0?'오늘':diff===1?'어제':d.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'})}
+// One formatter each, made once: toLocale…String builds a new one on every call — with a big trash that was most of the time opening 휴지통 (2026-12-13 '휴지통 갈 때 렉').
+const FMT={get day(){return this._d??=new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short'})},get time(){return this._t??=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit'})}};
+function trashDay(t){const d=new Date(t),today=new Date();const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();const diff=Math.round((day(today)-day(d))/864e5);return diff===0?'오늘':diff===1?'어제':FMT.day.format(d)}
 // Everything inside a trash entry, read-only: each card with its answer, choices (✓ = correct), explanation, note and photos.
 function trashCard(ctx,c,pos){const st=ctx.state,img=ref=>{const u=mediaUrl(st,ref);return u?'<img src="'+esc(u)+'" alt="" loading="lazy">':''},photos=list=>(list||[]).map(img).join('');
  const ans=c.type==='mcq'?'<ol class="td-choices">'+(c.options||[]).map((o,i)=>{const ok=M.answerIndices(c).includes(i),ph=photos(c.optionMedia?.[i]);return '<li class="'+(ok?'ok':'')+'"><span class="td-n">'+(i+1)+'</span><span>'+(ph&&M.choiceMarkerOnly(o)?'':esc(o))+(ph?'<span class="td-photos">'+ph+'</span>':'')+(String(c.optionNotes?.[i]||'').trim()?'<small class="choice-note">'+esc(String(c.optionNotes[i]).trim())+'</small>':'')+'</span>'+(ok?'<b class="td-mark">정답</b>':'')+'</li>'}).join('')+'</ol>'
@@ -105,7 +107,7 @@ function trashRow(ctx,e){const open=!!ctx.trashOpen?.has(e.id);
  const more=count>1?'<span class="trash-more">외 '+(count-1)+(kind==='card'?'장':'개')+'</span>':'';
  const inside=kind==='folder'?'덱 '+d+'개 · 카드 '+c+'장 포함':kind==='deck'?'카드 '+c+'장 포함':'';
  const where=kind==='card'?trashOrigin(ctx,e):trashWhere(ctx,kind==='folder'?e.folders[0].item.parentId:e.decks[0].item.folderId);
- const time=new Date(e.deletedAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+ const time=FMT.time.format(new Date(e.deletedAt));
  return '<div class="resultrow trash-row"><input type="checkbox" aria-label="휴지통 항목 선택" data-trash-check="'+esc(e.id)+'" '+(ctx.trashSelected.has(e.id)?'checked':'')+'>'
   +'<div class="trash-kind kind-'+kind+'" data-action="trash-toggle" data-id="'+esc(e.id)+'">'+icon(kind==='card'?'deck':kind)+'<b>'+count+'</b><small>'+label+'</small></div>'
   +'<div class="grow trash-body" data-action="trash-toggle" data-id="'+esc(e.id)+'" role="button" tabindex="0" aria-expanded="'+(open?'true':'false')+'" title="눌러서 안의 내용 보기"><p class="trash-title"><strong>'+esc(first)+'</strong>'+more+'</p>'+where+'<p class="trash-meta">'+time+' 삭제'+(inside?' · '+inside:'')+'<span class="trash-peek">'+icon('chevron')+(open?'접기':'내용 보기')+'</span></p></div>'
