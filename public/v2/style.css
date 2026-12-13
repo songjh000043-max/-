@@ -2253,3 +2253,5 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 .active-study .lab-fold:not([open]) .lab-fold-chev{transform:rotate(-90deg)}
 .active-study .lab-fold[open]>summary{margin-bottom:5px}
 .active-study .study-type-basic .lab-fold{max-width:58ch;margin:10px auto 0;width:100%;text-align:left}
+/* the card's scroll areas keep room for a classic scrollbar, so its coming and going never changes the width the text is fitted to */
+.active-study>.study-stage>.question,.active-study .study-question-body,.active-study .photo-mcq-options,.active-study .question>.answer{scrollbar-gutter:stable}
