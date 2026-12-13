@@ -1,6 +1,6 @@
 # Daily Cards v2 — 작업 노트 (CLAUDE.md, 2026-12-10)
 
-저장소 `songjh000043-max/-`(로컬 클론 `/home/claude/-`). 이 파일은 public/ 밖이라 배포되지 않음. `/home/claude/...`의 tools·preview는 세션 작업공간이라 없으면 다시 만들 것. 운영 `/v2/`. 의존성 없는 순수 ES 모듈 + Firebase(Auth/Firestore) + PWA.
+저장소 `songjh000043-max/-`(로컬 클론은 세션마다 다름: `/home/claude/-` 또는 `/home/user/-` — 새 세션은 `npm install` 먼저, 작업 브랜치=main과 같게 두고 main에 바로 push(사용자 승인 2026-12-13)). 이 파일은 public/ 밖이라 배포되지 않음. `/home/claude/...`의 tools·preview는 세션 작업공간이라 없으면 다시 만들 것. 운영 `/v2/`. 의존성 없는 순수 ES 모듈 + Firebase(Auth/Firestore) + PWA.
 사용자: **송재효**(의대생, 이름 '재효'. 준호는 동기 — 사용자 아님). 사용자 성향: 핸드오버 PDF 요약 → 둥글·생기·날렵, 클릭 최소, 관리화면 고밀도/학습화면 큰 글씨, 데이터 보존,
 센스 있는 관련 디테일 추가 환영(보고 시 "추가로 넣은 것" 분리), 보류: 즐겨찾기 개편·빈칸 UI 최종안.
 
