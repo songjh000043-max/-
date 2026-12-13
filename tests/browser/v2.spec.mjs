@@ -1276,3 +1276,13 @@ test('flashcard: tapping the card shows the answer and tapping again the questio
  await page.locator('[data-action="study-next"],[data-action="study-skip"]').first().click();await expect(page.locator('.prompt')).toHaveText('Front C');await page.locator('[data-action="study-prev"]').first().click();
  await expect(page.locator('.prompt')).toHaveText('Pick B');await expect(page.locator('.choice.right,.choice.wrong')).toHaveCount(0); // graded but not rated with 다시 보기/암기 완료 → the question again
 });
+test('press and hold a deck starts selection with it picked; shared decks also get the PDF/JSON export choice',async({page})=>{
+ await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Hold A',folderId:null,color:'none',description:''},{id:'d2',name:'Hold B',folderId:null,color:'none',description:''},{id:'s1',name:'Shared S',folderId:null,color:'none',description:'',shared:true}],cards:[{id:'c1',deckId:'d1',type:'basic',front:'Q',back:'A'},{id:'c2',deckId:'s1',type:'basic',front:'SQ',back:'SA'}],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');const tile=page.locator('.decktile').filter({hasText:'Hold B'});const b=await tile.locator('.progress-track').first().boundingBox();
+ await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(700);await page.mouse.up();
+ await expect(page.locator('.selectionbar')).toContainText('1개 선택');await expect(tile.locator('input[data-select]')).toBeChecked();await expect(page.locator('.decktile').filter({hasText:'Hold A'}).locator('input[data-select]')).not.toBeChecked();
+ await page.locator('[data-action="select-mode"]').first().click();
+ const st=page.locator('.decktile').filter({hasText:'Shared S'});await expect(st.locator('[data-action="deck-export"]')).toHaveAttribute('aria-label',/^내보내기/);
+ await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
+});
