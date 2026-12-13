@@ -94,7 +94,10 @@ export {rich};
 // Lab values come from the card's own "labs" field (no guessing from the stem text).
 // Items are split on line breaks, "; " and ", " (a comma inside 18,500 is kept), shown as a compact grid.
 // Shown exactly as typed, line breaks included.
-export function labPanel(text){const t=String(text||'').replace(/\r\n?/g,'\n').replace(/^\n+|\s+$/g,'');return t.trim()?'<div class="lab-panel" role="group" aria-label="검사 수치">'+esc(t)+'</div>':''}
+// Lab values fold away (user 2026-12-13 '랩 수치 같은 거는 접을 수 있게'); the open/closed choice is remembered on this device for every card.
+const labsClosed=()=>{try{return localStorage.getItem('dc-labs-closed')==='1'}catch{return false}};
+export function labPanel(text){const t=String(text||'').replace(/\r\n?/g,'\n').replace(/^\n+|\s+$/g,'');return t.trim()?'<details class="lab-fold"'+(labsClosed()?'':' open')+'><summary class="lab-fold-sum"><span>검사 수치</span><span class="lab-fold-chev" aria-hidden="true">▾</span></summary><div class="lab-panel" role="group" aria-label="검사 수치">'+esc(t)+'</div></details>':''}
+if(typeof document!=='undefined')document.addEventListener('toggle',e=>{const d=e.target;if(!d?.classList?.contains('lab-fold'))return;try{localStorage.setItem('dc-labs-closed',d.open?'0':'1')}catch{}const q=d.closest('.question');if(q?._fitText){q._fitText.reset?.();q._fitText()}},true);
 function media(ctx,c,side='front',occlude=false){
  const refs=c[side+'Media']||[],s=ctx.session;
  return refs.map((ref,i)=>{const url=mediaUrl(ctx.state,ref);if(!url)return '';const marks=(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i),masks=occlude&&i===(c.maskImageIndex||0)?c.masks||[]:[];
@@ -481,6 +484,7 @@ function playReveal(f,revealed){{const q=document.querySelector('.active-study>.
  fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',f.type==='basic'?D*.6:D-60)}}
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
+ if((a==='study-next'||a==='study-skip'||a==='study-prev')&&b?.closest?.('.study-arrow')&&!ctx.swipeIn&&ctx.swipeTo&&innerWidth<=850&&motionOK()&&!s.busy&&await ctx.swipeTo(a==='study-prev'?-1:1,a))return true;
  if(s.busy)return true;
  const choiceAnchor=a==='study-choice'?choiceTop(d.index):null; // the picked choice stays where it was on screen, even when grading re-lays the card out
  const flipFrom=['study-reveal','study-submit','study-choice','study-retry-card'].includes(a)?revealSnapshot(c,s):null; // where the question/choices were, so revealing can glide them to their new places
@@ -772,7 +776,7 @@ export function bindCardHead(){
 function neighbourCard(ctx,j){const s=ctx.session;if(!s||j<0||j>=s.ids.length)return null;let t;try{t=structuredClone(s)}catch{return null}
  const saved=ctx.session;let html='';try{ctx.session=t;capture(t);t.i=j;t.jumping=true;prepare(ctx);t.jumpOpen=false;html=studyViewBase(ctx)}catch(err){console.warn(err);return null}finally{ctx.session=saved}
  const cid=s.ids[j];if(!s.attempts[cid]&&t.choices?.length)s.attempts[cid]={submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:t.attemptId,choices:[...t.choices]};
- const box=document.createElement('div');box.innerHTML=html;const qn=box.querySelector('.study-stage>.question');if(!qn)return null;for(const e of [qn,...qn.querySelectorAll('[id]')])e.removeAttribute('id');return qn}
+ const box=document.createElement('div');box.innerHTML=html;const qn=box.querySelector('.study-stage>.question');if(!qn)return null;for(const e of [qn,...qn.querySelectorAll('[id]')])e.removeAttribute('id');for(const im of qn.querySelectorAll('img')){im.loading='eager';im.decoding='sync'}return qn} // an off-screen lazy photo never loaded, so the stand-in showed an empty gap where the real card had its photo (2026-12-13)
 // A light stand-in of the neighbouring card that rides right beside the real one while swiping (2026-12-12 '넘길 때 바로 옆에 다음 카드가 바로 뜨게').
 function peekHTML(ctx,c){if(!c)return '<div class="peek-end"><b>✓</b><span>학습 완료</span></div>';const s=ctx.session,ord=c.type==='mcq'?(s.attempts?.[c.id]?.choices||(c.options||[]).map((_,k)=>k)):[];
  const front=c.type==='cloze'?esc(c.front||'').replace(/\{\{[^}]*\}\}/g,'<span class="peek-blank"></span>'):esc(c.front||'사진 카드'),img=(c.frontMedia||[])[0]?mediaImg(ctx.state,c.frontMedia[0],'peek-img'):'';
@@ -780,17 +784,21 @@ function peekHTML(ctx,c){if(!c)return '<div class="peek-end"><b>✓</b><span>학
 // Flashcards: a tap on the card itself shows the answer, another tap shows the question again (user 2026-12-13)
 export function bindFlashTap(ctx){const q=document.querySelector('.active-study>.study-stage>.question.study-type-basic');if(!q)return;q.classList.add('flash-tap');
  q.addEventListener('click',e=>{const s=ctx.session,c=current(ctx);if(!s||s.busy||s.complete||c?.type!=='basic'||e.target.closest('button,a,input,textarea,select,img,video,summary,details,[data-action],[role=button],.stem-photo,[contenteditable]')||getSelection()?.toString())return;studyAction(ctx,{action:s.submitted?'study-retry-card':'study-submit'}).catch(ctx.fail)})}
-export function bindStudySwipe(ctx){const q=document.querySelector('.active-study>.study-stage>.question'),wrap=q?.closest('.active-study');if(!q||!wrap||!('ontouchstart' in window))return;let st=null,peek=null,peekDir=0;
+export function bindStudySwipe(ctx){ctx.swipeTo=null;const q=document.querySelector('.active-study>.study-stage>.question'),wrap=q?.closest('.active-study');if(!q||!wrap||innerWidth>850&&!('ontouchstart' in window))return;let st=null,peek=null,peekDir=0;
  // the card follows the finger sideways; the neighbour card rides right beside it. Past the threshold both slide one card over, then the real neighbour takes the stand-in's place.
  const GAP=14,blocked=()=>getSelection()?.toString()||document.querySelector('dialog[open],.image-viewer');
  const neighbour=dir=>{const s=ctx.session;if(!s)return undefined;if(dir>0){const j=nextIndex(ctx,s);return j<s.ids.length?ctx.state.cards.find(c=>c.id===s.ids[j]):null}return s.i?ctx.state.cards.find(c=>c.id===s.ids[s.i-1]):undefined};
  const placePeek=dir=>{if(peekDir===dir&&peek)return;peek?.remove();peek=null;peekDir=dir;const c=neighbour(dir);if(c===undefined)return;const w=wrap.getBoundingClientRect(),r=q.getBoundingClientRect(),j=dir>0?nextIndex(ctx,ctx.session):ctx.session.i-1;
   const real=c?neighbourCard(ctx,j):null; // the neighbour drawn exactly as it will open (same head row, text size and line breaks)
   if(real){peek=document.createElement('div');peek.className='study-stage swipe-peek-stage';peek.append(real)}else{peek=document.createElement('div');peek.className='swipe-peek panel';peek.innerHTML=peekHTML(ctx,c)}
-  peek.setAttribute('aria-hidden','true');peek.inert=true;peek.style.cssText='position:absolute;grid-area:auto;margin:0;left:'+(r.left-w.left-wrap.clientLeft)+'px;top:'+(r.top-w.top-wrap.clientTop)+'px;width:'+r.width+'px;height:'+r.height+'px;z-index:2;pointer-events:none;--fit:'+(getComputedStyle(q).getPropertyValue('--study-fit-font')||'17px');wrap.appendChild(peek);if(real)try{ctx.fitCard?.(real)}catch(err){console.warn(err)}};
+  peek.setAttribute('aria-hidden','true');peek.inert=true;peek.style.cssText='position:absolute;grid-area:auto;margin:0;left:'+(r.left-w.left-wrap.clientLeft)+'px;top:'+(r.top-w.top-wrap.clientTop)+'px;width:'+r.width+'px;height:'+r.height+'px;z-index:2;pointer-events:none;--fit:'+(getComputedStyle(q).getPropertyValue('--study-fit-font')||'17px');wrap.appendChild(peek);if(real){const fit=()=>{try{ctx.fitCard?.(real)}catch(err){console.warn(err)}};fit();real.addEventListener('load',fit,true)}};
  const tf=x=>{const w=q.offsetWidth||1,r=Math.max(-1,Math.min(1,x/w));return x?'perspective(1100px) translateX('+x+'px) rotateY('+(-r*24).toFixed(2)+'deg) scale('+(1-Math.abs(r)*.07).toFixed(3)+')':''}; // each card turns a little around its middle as it travels — a page-turn feel (user 2026-12-13 '약간 돌아가면서')
  const show=(dx,anim)=>{const w=q.offsetWidth;q.style.transform=tf(dx);if(peek){peek.style.transition=anim||'';peek.style.transform=tf(dx+(peekDir>0?w+GAP:-(w+GAP)))||'none'}};
  const reset=animate=>{q.classList.remove('swiping');if(animate){const t='transform .3s cubic-bezier(.2,.9,.3,1.12)';q.style.transition=t;show(0,t);const p=peek;setTimeout(()=>{q.style.transition='';p?.remove();if(peek===p){peek=null;peekDir=0}},280)}else{q.style.transform='';peek?.remove();peek=null;peekDir=0}};
+ // the phone ‹ › buttons play the same two-card slide a finger swipe does (user 2026-12-13 '화살표로 넘길 때도 손가락으로 넘기는 것처럼')
+ ctx.swipeTo=(dir,action)=>new Promise(done=>{const s=ctx.session;if(!s||s.busy||st||!q.isConnected){done(false);return}placePeek(dir);if(!peek){done(false);return}
+  const w=q.offsetWidth;q.classList.add('swiping');q.style.transition='';show(0);peek.getBoundingClientRect();const t='transform .36s cubic-bezier(.33,.75,.25,1)';q.style.transition=t;show(-dir*(w+GAP),t);
+  setTimeout(()=>{ctx.swipeIn='peek';studyAction(ctx,{action}).catch(ctx.fail).finally(()=>{ctx.swipeIn=0;if(q.isConnected)reset(false);else{peek?.remove();peek=null}done(true)})},370)});
  q.addEventListener('touchstart',e=>{const s=ctx.session;st=e.touches.length===1&&s&&!s.busy&&!e.target.closest('input,textarea,[contenteditable=true],.study-arrow')?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now(),axis:'',dx:0}:null},{passive:true});
  q.addEventListener('touchmove',e=>{if(!st)return;if(e.touches.length>1){if(st.axis==='x')reset(true);st=null;return}const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
   if(!st.axis){if(Math.abs(dx)<9&&Math.abs(dy)<9)return;st.axis=Math.abs(dx)>Math.abs(dy)*1.2&&!blocked()?'x':'y';if(st.axis==='x'){q.classList.add('swiping');q.style.transition=''}}
