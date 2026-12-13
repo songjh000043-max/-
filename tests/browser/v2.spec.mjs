@@ -1299,3 +1299,12 @@ test('phone: grading an MCQ keeps the text size; a long explanation folds behind
  const dock2=await page.locator('.study-dock').boundingBox();expect(Math.abs(dock2.y-dock.y)).toBeLessThan(1);
  await q.locator('.head-exp-toggle').click();await expect(q).toHaveClass(/exp-open/);await expect(q.locator('.explanation-text')).toBeVisible();expect(await size()).toBe(before);
 });
+
+test('quick edit: closing with changes asks first (stay / leave without saving); no changes closes right away',async({page})=>{
+ await open(page);await make(page,'deck','Leave guard');await addBasic(page,'Q1','A1');await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const edit=page.locator('.study-card-actions [data-action="study-edit"]');
+ await edit.click();await expect(page.locator('#quick-front')).toBeVisible();await page.waitForTimeout(100);await page.locator('#modal .modal-close').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await edit.click();await page.waitForTimeout(100);await page.locator('#quick-front').fill('Q1 changed');await page.locator('#modal .modal-close').click();
+ await expect(page.locator('#modal .leave-bar')).toBeVisible();await expect(page.locator('#modal')).toBeVisible();await page.locator('#modal .leave-stay').click();await expect(page.locator('#modal .leave-bar')).toHaveCount(0);await expect(page.locator('#quick-front')).toHaveValue('Q1 changed');
+ await page.keyboard.press('Escape');await expect(page.locator('#modal .leave-bar')).toBeVisible();await page.locator('#modal .leave-go').click();await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('.prompt')).toHaveText('Q1');
+});

@@ -34,11 +34,13 @@ const STATUS_NAME={known:'암기 완료',missed:'다시 보기',fresh:'아직 �
 function cardStrip(ctx,s){const n=s.ids.length;return '<div class="card-strip'+(n>40?' dense':'')+'" style="--n:'+n+'" role="list" aria-label="카드별 진행">'+s.ids.map((cid,i)=>{const st=cardStatus(ctx,s,cid),label=(i+1)+'번 · '+STATUS_NAME[st]+(i===s.i?' · 지금 카드':'');
  return '<button type="button" role="listitem" class="cs-cell cs-'+st+(i===s.i?' current':'')+'" data-action="study-strip" data-index="'+i+'" title="'+label+'" aria-label="'+label+'"'+(i===s.i?' aria-current="true"':'')+'><span>'+(i+1)+'</span></button>'}).join('')+'</div>'}
 function tick(s){if(s.clock){s.elapsedMs+=(Date.now()-s.clock);s.clock=Date.now()}}
+const pendingSeen=new Set();
 async function persist(ctx,{rating=null,draw=true}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);capture(s);tick(s);
- const saved=copySession(s),deckId=s.deckId;const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId;
+ const saved=copySession(s),deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
  if(changed)await ctx.mutate(state=>{
-  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating){state.ratings[c.id]=rating;const e=state.events.find(x=>x.attemptId===s.attemptId);if(e)e.rating=rating;else state.events.push({id:c.id,rating,time:Date.now(),attemptId:s.attemptId})}}
+  for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)
+  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating){state.ratings[c.id]=rating;const e=state.events.find(x=>x.attemptId===aid);if(e)e.rating=rating;else state.events.push({id:c.id,rating,time:Date.now(),attemptId:aid})}}
   if(deckId&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved}
  },{render:false});
  if(draw&&ctx.session===s&&ctx.route==='study')ctx.draw()
@@ -265,7 +267,7 @@ export async function quickCardForm(ctx,c,mediaState){
  const values=()=>{read();const v={};for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))v[el.id.slice(6)]=el.value;v.type=type;
   if(type==='mcq'){if(wasMCQ){if(v.explanation===explanation)delete v.explanation;else v.back=''}else v.back=''} // MCQ back = explanation slot; an old flashcard answer moves into the choices
   if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}if(type==='mcq'){v.options=draft.options;v.numbers=draft.numbers;v.optionMedia=kept().map(r=>[...r.media]);v.optionNotes=kept().map(r=>r.note||'')}return v};
- const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',onOpen:()=>{
+ const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',guard:true,onOpen:()=>{
   const form=$('.quick-card-form'),q=id=>form.querySelector('#quick-'+id),validate=()=>{const front=q('front');front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
   const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(mediaState||ctx.state,ref);
   const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=list(side).map((ref,i)=>'<span class="quick-thumb"><img src="'+esc(src(ref)||'')+'" alt="'+labelOf(side)+' '+(i+1)+'"><button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+labelOf(side)+' '+(i+1)+' 삭제">×</button></span>').join('')+'<label class="quick-thumb quick-thumb-add" title="'+labelOf(side)+' 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+labelOf(side)+' 추가</span></label>'};
@@ -433,6 +435,14 @@ function playReveal(f,revealed){{const q=document.querySelector('.active-study>.
  // phones / narrow windows: the page itself scrolls and the layout reflows top-to-bottom, so moving pieces around looks chaotic — keep it calm: the card settles in place and new parts ease in
  if(innerWidth<=850||scrolled){const fade=(el,from,delay,dur=300)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:dur,delay,easing:ease,fill:'backwards'});
   q.animate?.([{opacity:.55},{opacity:1}],{duration:220,easing:'ease-out'});
+  if(f.type==='basic'&&!revealed){ // 다시 풀기: the reveal played backwards (user 2026-12-13) — explanation, then answer leave first, the small question fades as the big one comes back, head and photo glide home
+   const gone=(o,dur,delay,to)=>{if(!o?.node)return null;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',boxSizing:'border-box'});document.body.append(g);const a=g.animate([{opacity:1,transform:'none'},{opacity:0,transform:to}],{duration:dur,delay,easing:ease,fill:'both'});a.onfinish=a.oncancel=()=>g.remove();return g};
+   const ans=gone(f.parts.flashans,260,90,'translateY(12px) scale(.98)');ans?.querySelector('.flash-exp')?.animate?.([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(6px)'}],{duration:180,easing:ease,fill:'forwards'});
+   gone(f.prompt,240,200,'translateY(6px)');
+   const slideY=(el,o)=>{if(!el?.animate||!o)return;const dy=o.y-el.getBoundingClientRect().top;if(Math.abs(dy)>1)el.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY('+dy+'px)',offset:.35},{transform:'none'}],{duration:560,easing:ease})};
+   slideY(q.querySelector('.study-question-body>.row.between'),f.parts.head);
+   {const im=q.querySelector('.study-question-body>img'),o=f.parts.fphoto;if(im?.animate&&o){const r=im.getBoundingClientRect();if(r.width){const k=o.w/r.width,from='translate('+(o.x-r.left)+'px,'+(o.y-r.top)+'px) scale('+k+')';im.style.transformOrigin='top left';im.animate([{transform:from},{transform:from,offset:.3},{transform:'none'}],{duration:600,easing:ease})}}} // the photo grows back from its small answer-time size, after the answer has gone
+   fade(q.querySelector('.prompt'),'translateY(-8px) scale(.96)',320,320);return}
   if(f.type==='basic'){ // the block re-centres when the answer comes in: the head row and photo slide from where they were (no jump), then the question, answer and explanation ease in
    const slideY=(el,o)=>{if(!el?.animate||!o)return;const dy=o.y-el.getBoundingClientRect().top;if(Math.abs(dy)>1)el.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:340,easing:ease})};
    slideY(q.querySelector('.study-question-body>.row.between'),f.parts.head);slideY(q.querySelector('.study-question-body>img'),f.parts.fphoto);
@@ -472,8 +482,10 @@ function playReveal(f,revealed){{const q=document.querySelector('.active-study>.
  fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',f.type==='basic'?D*.6:D-60)}}
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
- if((a==='study-next'||a==='study-skip'||a==='study-prev')&&!d.hold&&b?.closest?.('.study-arrow')&&!ctx.swipeIn&&ctx.swipeTo&&innerWidth<=850&&motionOK()&&!s.busy&&await ctx.swipeTo(a==='study-prev'?-1:1,a))return true;
- if(s.busy)return true;
+ if((a==='study-next'||a==='study-skip'||a==='study-prev')&&!d.hold&&b?.closest?.('.study-arrow')&&ctx.swipeTo&&innerWidth<=850&&motionOK()&&await ctx.swipeTo(a==='study-prev'?-1:1,a))return true; // taps in a row queue up and each plays its slide
+ if(s.busy){ // still finishing the last step: moving on / rating waits its turn instead of being dropped (user 2026-12-13 '연속으로 잘 안 눌러져')
+  if(!d.hold&&['study-next','study-skip','study-prev','study-rate'].includes(a)&&waitingActions<5){waitingActions++;try{await whenIdle(s)}finally{waitingActions--}return ctx.session===s&&ctx.route==='study'?studyAction(ctx,d,b,e):true}
+  return true}
  const choiceAnchor=a==='study-choice'?choiceTop(d.index):null; // the picked choice stays where it was on screen, even when grading re-lays the card out
  const flipFrom=['study-reveal','study-submit','study-choice','study-retry-card'].includes(a)?revealSnapshot(c,s):null; // where the question/choices were, so revealing can glide them to their new places
  const blanksFrom=c?.type==='cloze'&&a.startsWith('cloze-')&&motionOK()?blankSnapshot():null;
@@ -498,7 +510,7 @@ export async function studyAction(ctx,d,b,e){
    else foldStrip(cells).catch(()=>{}).finally(()=>{done();if(ctx.session===s&&s.jumpOpen){s.jumpOpen=false;s.jumpQuery='';ctx.draw();document.querySelector('.study-jump-open')?.focus({preventScroll:true})}});return true}
   else{s.jumpOpen=opening;s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';ctx.draw();s.jumpEnter=false}
   if(!s.jumpOpen)document.querySelector('.study-jump-open')?.focus({preventScroll:true});return true}
- cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true,painted=false;
+ cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true,painted=false,autoSlide=null,autoNext=null;
  const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id)requestAnimationFrame(()=>playBlanks(blanksFrom)); /* after fitText's frame, so the measured layout is the final one */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
  try{
   if(a==='study-exit'){await persist(ctx,{draw:false});s.clock=0;ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
@@ -564,11 +576,15 @@ export async function studyAction(ctx,d,b,e){
   // Paint first, save after: saving copies and writes the whole library (photos included) and on an iPhone that took long enough to show as a pause
   // between the swipe/tap and the new card (user 2026-12-13 '약간의 로딩 같은 게'). The session already holds the result, so the screen is right before the save ends.
   if(paint&&!s.complete&&!((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger))){paintNow();if(!document.hidden)await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))} // let the new card reach the screen before the save's heavy copy runs
-  if(!(d.hold&&!rated&&!s.complete))await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
- }catch(err){if(ctx.session===s){Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;setTimeout(()=>flushKey(ctx),0)}
+  const advance=paint&&!s.complete&&(rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger);
+  const lazy=!rated&&!s.complete&&(d.hold||['study-next','study-skip','study-prev','study-jump','study-strip'].includes(a));
+  if(advance){autoNext=persist(ctx,{rating:rated,draw:false}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
+  else if(lazy){const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)} // just moving between cards: the position is saved a moment later, once — so cards can be flipped through back to back
+  else await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
+ }catch(err){if(ctx.session===s){Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
  if(ctx.session===s&&ctx.route==='study'&&paint){
   // Auto-advance: go straight to the next card — no flash of the graded state or the 다시 보기/암기 완료 buttons.
-  if((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();await studyAction(ctx,{action:'study-next'});if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.querySelector('.active-study>.study-stage>.question')?.animate?.([{opacity:.35,transform:'translateX(28px)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});return true}
+  if((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();if(autoSlide)await autoSlide;else await studyAction(ctx,{action:'study-next'}); /* the same turn as › (animateView) */return true}
   if(!painted)paintNow()}
  return true
 }
@@ -740,11 +756,18 @@ let pinBound=false;
 // the longer it is held (user 2026-12-12 '꾹 누르면 좌악 연속 이동'). Stops at the first/last card; never finishes the session by itself.
 const HOLD_WAIT=380,HOLD_START=330,HOLD_FAST=210; // a held ‹ › plays the same card slide as one press, just a little quicker each card (2026-12-13 '꾹 눌러서 넘길 때도 애니메이션 그대로')
 let holdCtx=null,holdTimer=0,holdSteps=0,holdDir=0,holdMoved=false;
-function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!s||ctx.route!=='study'||s.complete||document.querySelector('dialog[open]'))return 'stop';if(s.busy||sliding)return 'wait';
+function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!s||ctx.route!=='study'||s.complete||document.querySelector('dialog[open]'))return 'stop';if(s.busy||sliding||slidePending)return 'wait';
  if(dir<0?s.i<=0:nextIndex(ctx,s)>=s.ids.length)return 'stop';
  const b=dir<0?document.querySelector('[data-action="study-prev"]:not(:disabled)'):document.querySelector('[data-action="study-next"]:not(:disabled)')||document.querySelector('.study-stage [data-action="study-skip"]');if(!b)return 'stop';
- holdMoved=true;const slide=ctx.swipeTo&&innerWidth<=850&&motionOK()?ctx.swipeTo(dir,b.dataset.action,{dur:Math.max(150,interval-50),hold:true}):null;(slide?slide.then(ok=>ok?null:studyAction(ctx,{...b.dataset,hold:'1'},b)):studyAction(ctx,{...b.dataset,hold:'1'},b)).catch(err=>ctx.fail?.(err));clearTimeout(holdFlush);holdFlush=setTimeout(()=>{const s2=ctx.session;if(s2&&!s2.busy&&ctx.route==='study')persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},450);return 'moved'} // a run saves once at the end, not on every card (each save copies and writes the whole library — that was the lag)
-let holdFlush=0,sliding=false;const holding=()=>document.documentElement.classList.contains('study-holding');
+ holdMoved=true;const slide=ctx.swipeTo&&innerWidth<=850&&motionOK()?ctx.swipeTo(dir,b.dataset.action,{dur:Math.max(150,interval-50),hold:true}):null;(slide?slide.then(ok=>ok?null:studyAction(ctx,{...b.dataset,hold:'1'},b)):studyAction(ctx,{...b.dataset,hold:'1'},b)).catch(err=>ctx.fail?.(err));return 'moved'} // a run saves once at the end, not on every card (each save copies and writes the whole library — that was the lag)
+let holdFlush=0,sliding=false,waitingActions=0;const idleWaiters=[];
+const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
+function saveSoon(ctx){clearTimeout(holdFlush);holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study')return;if(s2.busy){saveSoon(ctx);return}persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},450)}
+// Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.
+let slideChain=Promise.resolve(),slidePending=0;
+function queueSlide(ctx,dir,action,opts={}){if(slidePending>=5)return Promise.resolve(true);const quick=slidePending>0||sliding;slidePending++;
+ const run=slideChain.then(async()=>{const s=ctx.session;if(!s||ctx.route!=='study'||s.complete)return true;const ok=await ctx.__slide?.(dir,action,{...opts,dur:opts.dur??(quick?250:360)});if(!ok&&ctx.session===s)await studyAction(ctx,opts.hold?{action,hold:'1'}:{action});return true}).finally(()=>{slidePending--});
+ slideChain=run.catch(()=>{});return run}const holding=()=>document.documentElement.classList.contains('study-holding');
 function stopHold(){clearTimeout(holdTimer);holdTimer=0;holdDir=0;document.documentElement.classList.remove('study-holding')}
 function runHold(dir,first){stopHold();holdDir=dir;holdSteps=0;holdMoved=false;
  const tick=()=>{if(holdDir!==dir)return;const gap=Math.max(HOLD_FAST,HOLD_START-holdSteps*12),r=holdStep(dir,gap);if(r==='stop'){stopHold();return}if(r==='moved'){holdSteps++;document.documentElement.classList.add('study-holding')}holdTimer=setTimeout(tick,r==='wait'?25:gap)};
@@ -804,18 +827,19 @@ const w=wrap.getBoundingClientRect(),qr=q.getBoundingClientRect(),own=q.offsetPa
  const show=(dx,anim)=>{const w=q.offsetWidth;q.style.transform=tf(dx);if(peek){peek.style.transition=anim||'';peek.style.transform=tf(dx+(peekDir>0?w+GAP:-(w+GAP)))||'none'}};
  const reset=animate=>{q.classList.remove('swiping');if(animate){const t='transform .3s cubic-bezier(.2,.9,.3,1.12)';q.style.transition=t;show(0,t);const p=peek;setTimeout(()=>{q.style.transition='';if(p&&Object.values(built).some(b=>b.el===p))p.style.visibility='hidden';else p?.remove();if(peek===p){peek=null;peekDir=0}},280)}else{q.style.transform='';peek?.remove();peek=null;peekDir=0}};
  // the phone ‹ › buttons play the same two-card slide a finger swipe does (user 2026-12-13 '화살표로 넘길 때도 손가락으로 넘기는 것처럼')
- ctx.swipeTo=(dir,action,{dur=360,hold=false}={})=>new Promise(done=>{const s=ctx.session;if(!s||s.busy||st||sliding||!q.isConnected){done(false);return}placePeek(dir);if(!peek){done(false);return}
+ ctx.swipeTo=(dir,action,opts)=>queueSlide(ctx,dir,action,opts);
+ ctx.__slide=(dir,action,{dur=360,hold=false}={})=>new Promise(done=>{const s=ctx.session;if(!s||st||sliding||!q.isConnected){done(false);return}placePeek(dir);if(!peek){done(false);return}
   sliding=true;const w=q.offsetWidth;q.classList.add('swiping');q.style.transition='';show(0);peek.getBoundingClientRect();const t='transform '+dur+'ms cubic-bezier(.33,.75,.25,1)';q.style.transition=t;show(-dir*(w+GAP),t);
-  setTimeout(()=>{handOver();ctx.swipeIn='peek';studyAction(ctx,hold?{action,hold:'1'}:{action}).catch(ctx.fail).finally(()=>{sliding=false;ctx.swipeIn=0;if(q.isConnected)reset(false);else{peek?.remove();peek=null}done(true)})},dur+10)});
- q.addEventListener('touchstart',e=>{const s=ctx.session;st=e.touches.length===1&&s&&!s.busy&&!e.target.closest('input,textarea,[contenteditable=true],.study-arrow')?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now(),axis:'',dx:0}:null},{passive:true});
+  setTimeout(async()=>{await whenIdle(s);handOver();ctx.swipeIn='peek';studyAction(ctx,hold?{action,hold:'1'}:{action}).catch(ctx.fail).finally(()=>{sliding=false;ctx.swipeIn=0;if(q.isConnected)reset(false);else{peek?.remove();peek=null}done(true)})},dur+10)});
+ q.addEventListener('touchstart',e=>{const s=ctx.session;st=e.touches.length===1&&s&&!sliding&&!e.target.closest('input,textarea,[contenteditable=true],.study-arrow')?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now(),axis:'',dx:0}:null},{passive:true});
  q.addEventListener('touchmove',e=>{if(!st)return;if(e.touches.length>1){if(st.axis==='x')reset(true);st=null;return}const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
   if(!st.axis){if(Math.abs(dx)<9&&Math.abs(dy)<9)return;st.axis=Math.abs(dx)>Math.abs(dy)*1.2&&!blocked()?'x':'y';if(st.axis==='x'){q.classList.add('swiping');q.style.transition=''}}
   if(st.axis!=='x')return;if(e.cancelable)e.preventDefault();const dir=dx<0?1:-1;placePeek(dir);st.dx=dx;show(peek?dx:dx*.28)},{passive:false});
  const end=e=>{if(!st)return;const x=st;st=null;if(x.axis!=='x')return;const dx=x.dx,dt=performance.now()-x.t,s=ctx.session,w=q.offsetWidth||innerWidth;
-  const fast=Math.abs(dx)>34&&Math.abs(dx)/dt>.45,go=e.type==='touchend'&&peek&&(Math.abs(dx)>=Math.min(110,w*.28)||fast)&&s&&!s.busy&&ctx.route==='study'&&!blocked();
+  const fast=Math.abs(dx)>34&&Math.abs(dx)/dt>.45,go=e.type==='touchend'&&peek&&(Math.abs(dx)>=Math.min(110,w*.28)||fast)&&s&&ctx.route==='study'&&!blocked();
   if(!go){reset(true);return}
-  const dir=dx<0?1:-1,t='transform .28s cubic-bezier(.25,.8,.3,1)';q.style.transition=t;show(-dir*(w+GAP),t);
-  setTimeout(()=>{handOver();ctx.swipeIn='peek';studyAction(ctx,{action:dir>0?(s.rating?'study-next':'study-skip'):'study-prev'}).catch(ctx.fail).finally(()=>{ctx.swipeIn=0;if(q.isConnected)reset(false);else{peek?.remove();peek=null}})},285)};
+  const dir=dx<0?1:-1,v=Math.abs(dx)/Math.max(dt,1),ms=Math.round(Math.max(150,Math.min(280,(w+GAP-Math.abs(dx))/Math.max(v,.9)))),t='transform '+ms+'ms cubic-bezier(.25,.8,.3,1)';q.style.transition=t;show(-dir*(w+GAP),t); // a quick flick finishes quickly, so the next card is ready for the next flick
+  sliding=true;setTimeout(async()=>{await whenIdle(s);handOver();ctx.swipeIn='peek';studyAction(ctx,{action:dir>0?(s.rating?'study-next':'study-skip'):'study-prev'}).catch(ctx.fail).finally(()=>{sliding=false;ctx.swipeIn=0;if(q.isConnected)reset(false);else{peek?.remove();peek=null}})},ms+5)};
  q.addEventListener('touchend',end,{passive:true});q.addEventListener('touchcancel',end,{passive:true})}
 export function bindStudyPanel(ctx){
  const s=ctx.session,input=document.getElementById('jumpSearch');if(!s||!input)return;
