@@ -487,6 +487,14 @@ test('quiz automatic advance follows its switch; 암기 완료 always moves on (
  await navTo(page,'settings');await expect(page.locator('[data-pref="autoCorrectQuiz"]')).toBeChecked();
 });
 
+test('moving between 홈 · 즐겨찾기 · 임시 저장 glides sideways in the menu direction',async({page})=>{
+ await page.addInitScript(()=>{window.viewMotion=[];const original=Element.prototype.animate;Element.prototype.animate=function(frames,options){if((options?.id||'')==='menu-enter')window.viewMotion.push({frames,delay:options.delay,duration:options.duration});return original.call(this,frames,options)}});
+ await page.emulateMedia({reducedMotion:'no-preference'});await open(page);
+ const clear=()=>page.evaluate(()=>window.viewMotion=[]),motions=()=>page.evaluate(()=>window.viewMotion);
+ await clear();await navTo(page,'favorites');await expect.poll(async()=>(await motions()).length).toBeGreaterThan(0);let m=await motions();expect(m[0].frames[0].transform).toBe('translateX(28px)');expect(m[0].frames[0].opacity).toBe(0);
+ await clear();await navTo(page,'home');await expect.poll(async()=>(await motions()).length).toBeGreaterThan(0);m=await motions();expect(m[0].frames[0].transform).toBe('translateX(-28px)');
+ await page.emulateMedia({reducedMotion:'reduce'});await clear();await navTo(page,'drafts');await page.waitForTimeout(200);expect(await motions()).toEqual([]);
+});
 test('card navigation and deck entry and return animate briefly without replaying on reveal',async({page})=>{
  await page.addInitScript(()=>{window.viewMotion=[];const original=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(/^(study-|library-enter|deck-enter)/.test(options?.id||''))window.viewMotion.push({id:options.id,frames,duration:options.duration,target:this.className});return original.call(this,frames,options)}});
  await page.emulateMedia({reducedMotion:'no-preference'});await open(page);await make(page,'deck','Animated deck');await page.locator('[data-action="write-cards"]').click();await page.locator('[data-row="0"][data-field="front"]').fill('First question');await page.locator('[data-row="0"][data-field="back"]').fill('First answer');await page.locator('[data-action="bulk-add"]').click();await page.locator('[data-row="1"][data-field="front"]').fill('Second question');await page.locator('[data-row="1"][data-field="back"]').fill('Second answer');await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await finishDeck(page,{manual:true});
@@ -605,7 +613,7 @@ test('folder study shows 선지 섞기 too: it switches every deck in the sessio
 test('holding ‹ › (or the 이전/다음 key) runs through the cards; a tap is still one card; it stops at the ends',async({page})=>{
  await page.setViewportSize({width:1280,height:800});await open(page);
  const cards=[...Array(12)].map((_,i)=>({id:'h'+i,deckId:'d',type:'basic',front:'Hold Q'+i,back:'A'}));
- const state={schema:2,folders:[],decks:[{id:'d',name:'Hold deck',folderId:null,color:'none',description:''}],cards,ratings:{},events:[],trash:[],media:{},settings:{}};
+ const state={schema:2,folders:[],decks:[{id:'d',name:'Hold deck',folderId:null,color:'none',description:''}],cards,ratings:{},events:[],trash:[],media:{},settings:{shortcuts:{previous:'Shift'}}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');await page.locator('.decktile [data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt').first()).toHaveText('Hold Q0');
  const pos=()=>page.locator('.study-jump-open').innerText().then(t=>parseInt(t.replace(/\D+/g,' ').trim().split(' ')[0]));
@@ -614,8 +622,13 @@ test('holding ‹ › (or the 이전/다음 key) runs through the cards; a tap i
  await page.waitForTimeout(300);const after=await pos();expect(after).toBeGreaterThan(4);expect(after).toBeLessThan(12);
  await page.waitForTimeout(400);expect(await pos()).toBe(after); // releasing does not add one more step
  await page.mouse.down();await page.waitForTimeout(3000);await page.mouse.up();await page.waitForTimeout(300);expect(await pos()).toBe(12);await expect(page.getByRole('heading',{name:'학습 완료!'})).toHaveCount(0); // stops on the last card
+ // Shift held as the 이전 key: a Mac sends no repeats for Shift — one keydown, then keyup much later still runs back (2026-12-13)
+ await page.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',code:'ShiftLeft',shiftKey:true,bubbles:true})));await page.waitForTimeout(1300);
+ await page.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keyup',{key:'Shift',code:'ShiftLeft',bubbles:true})));await page.waitForTimeout(300);
+ const shifted=await pos();expect(shifted).toBeLessThan(10);expect(shifted).toBeGreaterThan(1);await page.waitForTimeout(500);expect(await pos()).toBe(shifted); // key up stops it
+ await page.mouse.down();await page.waitForTimeout(3000);await page.mouse.up();await page.waitForTimeout(300);expect(await pos()).toBe(12);
  // key held: repeated keydown events step back
- await page.evaluate(async()=>{const fire=r=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'q',code:'KeyQ',repeat:r,bubbles:true}));fire(false);for(let i=0;i<14;i++){await new Promise(z=>setTimeout(z,60));fire(true)}});
+ await page.evaluate(async()=>{const fire=r=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',code:'ShiftLeft',shiftKey:true,repeat:r,bubbles:true}));fire(false);for(let i=0;i<14;i++){await new Promise(z=>setTimeout(z,60));fire(true)}});
  await page.waitForTimeout(300);const back=await pos();expect(back).toBeLessThan(10);expect(back).toBeGreaterThan(1);
 });
 test('phone list: ⋯ opens a row\'s icons below it (one row at a time), desktop shows them inline',async({page})=>{

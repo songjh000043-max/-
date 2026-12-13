@@ -645,7 +645,7 @@ function flushKey(ctx){if(!queuedKey||handlingKey||ctx.session?.busy)return;cons
 let keyDownAt=0;
 export async function studyKey(ctx,e){
  if(ctx.route==='study'&&ctx.session?.jumpOpen&&e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();await studyAction(ctx,{action:'study-jump-close'});return}
- if(e.repeat&&ctx.route==='study'&&ctx.session&&!ctx.locked&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')&&!e.target?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable=true]')){const k=bindings(ctx.state.settings),act=Object.keys(k).find(x=>k[x]===eventCode(e));if(act==='next'||act==='previous'){e.preventDefault();if(performance.now()-keyDownAt>=HOLD_WAIT-60)studyKeyRepeat(ctx,act==='next'?1:-1)}return}
+ if(e.repeat&&ctx.route==='study'&&ctx.session&&!ctx.locked&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')&&!e.target?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable=true]')){const k=bindings(ctx.state.settings),act=Object.keys(k).find(x=>k[x]===eventCode(e));if(act==='next'||act==='previous'){e.preventDefault();if(keyHold&&keyHold.code===holdCode(e)){if(keyHold.started)return;clearTimeout(keyHold.timer)}if(performance.now()-keyDownAt>=HOLD_WAIT-60)studyKeyRepeat(ctx,act==='next'?1:-1)}return}
  if(!e.repeat)keyDownAt=performance.now();
  if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
  const target=e.target,typing=target?.closest?.('input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]');
@@ -655,6 +655,7 @@ export async function studyKey(ctx,e){
  if(typing&&!(target.id==='studyAnswer'&&e.key==='Enter'&&!s.submitted))return;
  let action=typing?'reveal':Object.keys(k).find(x=>k[x]===eventCode(e));
  if(!action||!c)return;
+ if(!typing&&(action==='next'||action==='previous'))startKeyHold(ctx,e,action==='next'?1:-1);
  e.preventDefault();if(handlingKey||s.busy){queuedKey={key:e.key,code:e.code,shiftKey:e.shiftKey,target:document.body,t:performance.now(),preventDefault(){}};return} /* pressed while the last step is still saving: keep it and run it right after, instead of dropping it (felt like a stutter) */handlingKey=true;
  try{
  if(action==='star'){await ctx.mutate(state=>{const card=state.cards.find(x=>x.id===c.id);if(card)card.star=!card.star});return}
@@ -780,6 +781,13 @@ export function bindArrowHold(ctx){holdCtx=ctx;if(bindArrowHold.done)return;bind
    if(moved){const eat=c=>{c.stopPropagation();c.preventDefault()};addEventListener('click',eat,true);setTimeout(()=>removeEventListener('click',eat,true),0)}}; // the release after a run is not one more step
   addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true)},true);
  addEventListener('blur',stopHold)}
+// A held key that the OS does not repeat (Shift on a Mac, or a long key-repeat delay) still runs: our own timer starts the hold run after
+// HOLD_WAIT unless the browser's repeats arrive first; key up or leaving the window ends it (2026-12-13 'Shift일 땐 연속으로 안 넘어가').
+let keyHold=null;const holdCode=e=>/^Shift/.test(e.code||'')?'Shift':e.code;
+function endKeyHold(){if(!keyHold)return;clearTimeout(keyHold.timer);if(keyHold.started)stopHold();keyHold=null}
+function startKeyHold(ctx,e,dir){endKeyHold();holdCtx=ctx;const h={code:holdCode(e),started:false};keyHold=h;
+ h.timer=setTimeout(()=>{if(keyHold!==h)return;h.started=true;runHold(dir,0)},HOLD_WAIT);
+ if(!startKeyHold.done){startKeyHold.done=true;addEventListener('keyup',k=>{if(keyHold&&holdCode(k)===keyHold.code)endKeyHold()},true);addEventListener('blur',endKeyHold)}}
 // key held down: the browser repeats the key — take one step per HOLD tick (the first press itself is the normal single step)
 let keyRepeatAt=0;
 export function studyKeyRepeat(ctx,dir){holdCtx=ctx;const now=performance.now();if(now-keyRepeatAt<HOLD_START-20)return;keyRepeatAt=now;holdStep(dir)}

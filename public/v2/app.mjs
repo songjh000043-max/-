@@ -16,7 +16,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=200;
+export const RELEASE=201;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -129,9 +129,9 @@ function nav(){
 let lastView=null;
 const viewAnimations=new Set();
 function cancelViewMotion(){for(const animation of viewAnimations)animation.cancel();viewAnimations.clear()}
-function motion(el,frames,id,duration){
+function motion(el,frames,id,duration,delay=0){
  if(!el?.animate)return;
- const animation=el.animate(frames,{id,duration,easing:'cubic-bezier(.2,.75,.25,1)'});
+ const animation=el.animate(frames,{id,duration,delay,fill:delay?'backwards':'auto',easing:'cubic-bezier(.2,.75,.25,1)'});
  viewAnimations.add(animation);animation.finished.then(()=>viewAnimations.delete(animation),()=>viewAnimations.delete(animation))
 }
 // Any list change inside the same page (delete, move, reorder, add, restore, sort) glides: items that stay slide to their new place, new ones fade in.
@@ -194,6 +194,14 @@ function animateView(oldSelectionRects=new Map(),oldItems=null){
   // Keep motion within the mobile content gutter, even if the viewport is resized mid-animation.
   const frames=[{opacity:.5,transform:back?'translateX(max(-16px, -2vw))':'translateX(min(16px, 2vw))'},{opacity:1,transform:'translateX(0)'}];
   for(const el of main.querySelectorAll(':scope > .home-heading,:scope > .toolbar,:scope > .selectionbar,:scope > .foldergrid,:scope > .deckgrid'))motion(el,frames,back?'folder-exit':'folder-enter',200);
+  return
+ }
+ // Moving between the menu pages (홈 · 즐겨찾기 · 임시 저장 · 휴지통 · 설정) glides sideways in the menu's direction,
+ // the page's blocks following one another a little (2026-12-13 '즐찾, 임시저장 같은 데로 이동할 때 스무스하게').
+ const MENU=['home','favorites','drafts','trash','settings'];
+ if(MENU.includes(route)&&MENU.includes(prior.route)&&route!==prior.route){
+  const dir=MENU.indexOf(route)>MENU.indexOf(prior.route)?1:-1,kids=[...main.children].filter(el=>!el.matches('.tile-pop,script,template')&&el.getClientRects().length);
+  kids.forEach((el,i)=>motion(el,[{opacity:0,transform:'translateX('+(dir*(28+Math.min(i,4)*8))+'px)'},{opacity:1,transform:'translateX(0)'}],'menu-enter',300+Math.min(i,4)*25)); // lower blocks start a little farther out: they follow one another without a standing pause (a delayed start made a still frame that clicks landed in)
   return
  }
  if(route==='home'||route==='deck'){
