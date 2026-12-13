@@ -16,7 +16,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=195;
+export const RELEASE=196;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -401,7 +401,8 @@ function editDeckInline(el){
  el.style.minHeight=h0+'px';el.textContent=before;pendingActions++;let done=false;
  // Keep the text being edited at the same place on screen: the row can grow/shrink (line clamp off, other rows taking a 2nd description line on save)
  // and the page used to jump (user 2026-12-12). Follows it for a moment after saving too, in case the tile is redrawn.
- const holdPlace=()=>{const n=tileOf();if(!n||userScrolled)return;const dy=n.getBoundingClientRect().top-anchorTop;if(Math.abs(dy)>.5)scrollBy(0,dy)};
+ const touch=matchMedia('(hover:none)').matches; /* phones: the system keeps the caret in view while the keyboard is up — scrolling back here fought it and the screen shook (2026-12-13) */
+ const holdPlace=()=>{const n=tileOf();if(!n||userScrolled||touch)return;const dy=n.getBoundingClientRect().top-anchorTop;if(Math.abs(dy)>.5)scrollBy(0,dy)};
  const stopHold=()=>{userScrolled=true};
  const holdFor=ms=>{userScrolled=false;addEventListener('wheel',stopHold,{once:true,passive:true});addEventListener('touchmove',stopHold,{once:true,passive:true});const end=performance.now()+ms,step=()=>{holdPlace();if(performance.now()<end&&!userScrolled)requestAnimationFrame(step);else{removeEventListener('wheel',stopHold);removeEventListener('touchmove',stopHold)}};requestAnimationFrame(step)};
  el.addEventListener('input',()=>{if(!done)requestAnimationFrame(holdPlace)});
@@ -472,7 +473,7 @@ window.addEventListener('wheel',e=>{if(document.body.classList.contains('drawer-
 matchMedia('(max-width:850px)').addEventListener?.('change',()=>setSidebar(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sidebar').classList.contains('open')&&!dialog.open){setSidebar(false);$('#menu').focus()}});
 const header=$('header');
-function sizeDrawer(){const root=document.documentElement,rect=header.getBoundingClientRect(),v=window.visualViewport,top=Math.max(0,rect.bottom),bottom=v?v.offsetTop+v.height:innerHeight;root.style.setProperty('--header-h',rect.height+'px');root.style.setProperty('--drawer-top',top+'px');root.style.setProperty('--drawer-height',Math.max(0,bottom-top)+'px')}
+function sizeDrawer(){const root=document.documentElement,rect=header.getBoundingClientRect(),v=window.visualViewport,top=Math.max(0,rect.bottom),bottom=v?v.offsetTop+v.height:innerHeight,set=(k,val)=>{if(root.style.getPropertyValue(k)!==val)root.style.setProperty(k,val)};set('--header-h',rect.height+'px');set('--drawer-top',top+'px');set('--drawer-height',Math.max(0,bottom-top)+'px')} // only real changes: the keyboard scrolling the visual viewport fires this every frame
 if('ResizeObserver' in window)new ResizeObserver(sizeDrawer).observe(header);
 window.addEventListener('resize',sizeDrawer);window.addEventListener('resize',()=>{clearTimeout(window.__clampT);window.__clampT=setTimeout(markClampedDescriptions,150)});window.visualViewport?.addEventListener('resize',sizeDrawer);window.visualViewport?.addEventListener('scroll',sizeDrawer);sizeDrawer();
 // Shared drive: read the server copy and refresh this account's read-only mirror (personal study data is kept).

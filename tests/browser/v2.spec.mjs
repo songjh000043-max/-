@@ -1286,3 +1286,16 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  const st=page.locator('.decktile').filter({hasText:'Shared S'});await expect(st.locator('[data-action="deck-export"]')).toHaveAttribute('aria-label',/^내보내기/);
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
+
+test('phone: grading an MCQ keeps the text size; a long explanation folds behind 해설 보기 in the card head',async({page})=>{
+ await open(page);const exp=[...Array(14)].map((_,i)=>'해설 줄 '+(i+1)+' — 간외 담즙 정체와 간세포 손상의 감별에 대한 긴 설명').join('\n');
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Lock',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual'}}],cards:[{id:'m',deckId:'a',type:'mcq',front:'45세 남자가 건강검진에서 간접빌리루빈 상승 소견을 보였다. 가장 가능성 높은 진단은?',back:exp,options:['Dubin-Johnson','Crigler-Najjar','Gilbert','Rotor','Acute hepatitis'],correctIndex:2}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.setViewportSize({width:390,height:700});await navTo(page,'home');await page.locator('.decktile [data-action="study"][data-mode="continue"]').click();
+ const q=page.locator('.active-study>.study-stage>.question'),size=()=>q.locator('.prompt').evaluate(el=>getComputedStyle(el).fontSize);await expect(q).toBeVisible();await page.waitForTimeout(300);const before=await size();
+ const dock=await page.locator('.study-dock').boundingBox();
+ await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(q).toHaveClass(/has-side-answer/);await page.waitForTimeout(500);
+ expect(await size()).toBe(before);await expect(q).toHaveClass(/exp-folded/);await expect(q.locator('.head-exp-toggle')).toBeVisible();await expect(q.locator('.study-card-head>.tag')).toBeHidden();
+ const dock2=await page.locator('.study-dock').boundingBox();expect(Math.abs(dock2.y-dock.y)).toBeLessThan(1);
+ await q.locator('.head-exp-toggle').click();await expect(q).toHaveClass(/exp-open/);await expect(q.locator('.explanation-text')).toBeVisible();expect(await size()).toBe(before);
+});
