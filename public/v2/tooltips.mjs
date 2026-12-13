@@ -26,7 +26,6 @@ const ACTION = {
   'study-photo-fold': '사진 펼치기 / 접기',
   'study-retry-card': '이 문제를 처음부터 다시 풀기',
   'study-zoom': '사진 크게 보기 · ←/→로 다른 선지 사진',
-  'study-ask-ai': '이 문제를 설정에서 고른 AI에 넣어서 새 창으로 열기 (내용은 복사도 돼요)',
   'study-copy-missed': '틀린 문제를 설정에서 고른 AI로 보내기 (내용은 복사도 돼요)',
   'study-batch-done': '채점 결과 확인을 마치고 학습 완료 화면으로',
   'study-share': '공유 — 문제·정답·해설 AI용 복사, JSON 복사/저장',
