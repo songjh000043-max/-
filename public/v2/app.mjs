@@ -16,7 +16,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=196;
+export const RELEASE=197;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -28,14 +28,20 @@ function storeOnce(key,value){return new Promise((ok,no)=>{const t=db.transactio
 // iPhone Safari drops the IndexedDB connection after the app sleeps or under storage pressure; the next write then aborts without an error object,
 // which showed up as '작업에 실패했습니다' on every card change (2026-12-13). Reopen the database once and write again before giving up.
 async function store(key,value){try{return await storeOnce(key,value)}catch(e){console.warn('IndexedDB write failed, reopening',e);try{db?.close()}catch{}try{db=await openDB();return await storeOnce(key,value)}catch(e2){throw e2 instanceof Error&&e2.message?e2:Error('기기 저장소에 저장하지 못했어요'+(e2?.name?' ('+e2.name+')':'')+'. 앱을 새로고침해 보세요.')}}}
-function toast(message,undo){clearTimeout(toastTimer);const el=$('#toast');el.replaceChildren(document.createTextNode(message));if(undo){const b=document.createElement('button');b.textContent='실행 취소';b.onclick=async()=>{el.hidden=true;try{await undo()}catch(e){toast(e.message)}};el.append(b)}el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,undo?5000:4000)}
-$('#toast').addEventListener('click',e=>{if(e.target.closest('button'))return;clearTimeout(toastTimer);e.currentTarget.hidden=true}); // tap a message to dismiss it (2026-12-13)
+// The message at the bottom glides up and fades in, and glides down and fades out (2026-12-13 '스르륵').
+let toastOut=0;function hideToast(){const el=$('#toast');clearTimeout(toastTimer);if(el.hidden||el.classList.contains('leaving'))return;el.classList.add('leaving');clearTimeout(toastOut);toastOut=setTimeout(()=>{if(el.classList.contains('leaving')){el.hidden=true;el.classList.remove('leaving')}},260)}
+function toast(message,undo){clearTimeout(toastTimer);clearTimeout(toastOut);const el=$('#toast'),was=!el.hidden&&!el.classList.contains('leaving');el.classList.remove('leaving');el.replaceChildren(document.createTextNode(message));if(undo){const b=document.createElement('button');b.textContent='실행 취소';b.onclick=async()=>{hideToast();try{await undo()}catch(e){toast(e.message)}};el.append(b)}
+ if(!was){el.hidden=false;el.classList.remove('entering');void el.offsetWidth;el.classList.add('entering')}toastTimer=setTimeout(hideToast,undo?5000:4000)}
+$('#toast').addEventListener('click',e=>{if(e.target.closest('button'))return;hideToast()}); // tap a message to dismiss it (2026-12-13)
 function fail(e){console.error(e);if(e?.name==='AbortError'&&!e.message)return; /* a cancelled animation (Safari rejects .finished with an empty AbortError) is not a failure */toast(e?.message||'작업에 실패했습니다'+(e?.name?' ('+e.name+')':'')+'.')}
 function persistDrafts(){const data=structuredClone(ctx.drafts),key=accountKey+':drafts';return store(key,data)}
+// A working copy of the library for a change. Photos (media) are big strings that never change in place, so they are shared instead of
+// copied (each entry object is still new): copying every photo on every card change made saving slow on photo-heavy decks (2026-12-13).
+function cloneState(st){if(!st||typeof st!=='object'||!st.media||typeof st.media!=='object')return structuredClone(st);const out={};for(const k of Object.keys(st))out[k]=k==='media'?Object.fromEntries(Object.entries(st.media).map(([h,v])=>[h,v&&typeof v==='object'?{...v}:v])):structuredClone(st[k]);return out}
 async function mutate(fn,{render=true,allowShared=false}={}){
  if(ctx.locked)throw Error('데이터 연결 중입니다.');
  const key=accountKey;
- const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=structuredClone(expected);const result=await fn(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();if(touchedShared)pushShared();return result});writeQueue=job;return job
+ const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=cloneState(expected);const result=await fn(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();if(touchedShared)pushShared();return result});writeQueue=job;return job
 }
 let stopCapture=null,cancelDrag=null,cancelShelf=null;
 let lastInteraction=performance.now(),pendingActions=0;const activePointers=new Set();
@@ -172,8 +178,8 @@ function animateView(oldSelectionRects=new Map(),oldItems=null){
  }
  if(study&&prior.route==='study'&&!session?.complete){
   const back=session===prior.session&&now.index<prior.index;
-  if(document.documentElement.classList.contains('study-holding')){motion(main.querySelector('.question'),[{opacity:.82,transform:'translateX('+(back?-8:8)+'px)'},{opacity:1,transform:'none'}],back?'study-card-previous':'study-card-next',90);return} // holding ‹ ›: a short, light step so the run stays smooth
   if(ctx.swipeIn){ctx.swipeIn=0;return} // a swipe: the stand-in (drawn exactly like the real card) already slid into place, so the real card just takes its spot
+  if(document.documentElement.classList.contains('study-holding')){motion(main.querySelector('.question'),[{opacity:.45,transform:'perspective(1100px) translateX('+(back?-26:26)+'px) rotateY('+(back?7:-7)+'deg)'},{opacity:1,transform:'none'}],back?'study-card-previous':'study-card-next',190);return} // holding ‹ › (desktop): the same turn as one press, a bit quicker
   motion(main.querySelector('.question'),[{opacity:.45,transform:'perspective(1100px) translateX('+(back?-26:26)+'px) rotateY('+(back?7:-7)+'deg)'},{opacity:1,transform:'perspective(1100px) translateX(0) rotateY(0)'}],back?'study-card-previous':'study-card-next',260); // the next card turns in a little, like the swipe (2026-12-13)
   return
  }
@@ -632,7 +638,7 @@ function bindMobileStudy(){
  ctx.fitCard=el=>makeFitter(el,dock)(); // the swipe's stand-in of the next card is sized exactly like the real one (2026-12-13 '잠깐 보이는 카드랑 막상 보였을 때가 달라져')
  if(question)question._fitText=fitText; // study reveal animations size the text before deciding how to animate
  const measure=()=>{if(!dock.isConnected)return;dock.parentElement.style.setProperty('--dock-h',dock.getBoundingClientRect().height+'px');cancelAnimationFrame(frame);frame=requestAnimationFrame(fitText)};
- question?.addEventListener('load',e=>{if(e.target.tagName==='IMG'&&dock.isConnected){fitText.reset();measure()}},true); // a photo that loads late changes how much fits
+ question?.addEventListener('load',e=>{if(e.target.tagName==='IMG'&&dock.isConnected){fitText.again();measure()}},true); // a late photo: measure again, but a size already measured with all photos in (the stand-in's) is reused // a photo that loads late changes how much fits
  try{fitText()}catch(err){console.warn(err)} // size the new card right away — waiting for the next frame left the old card's size on screen (and slow CI read it: 21 vs 22px)
  measure();if('ResizeObserver' in window){const observer=new ResizeObserver(()=>{if(!dock.isConnected){observer.disconnect();return}measure()});observer.observe(dock);if(question)observer.observe(question);if(body)observer.observe(body);if(dockObserver)dockObserver.disconnect();dockObserver=observer}document.fonts?.ready?.then(()=>{if(dock.isConnected){fitText.reset();measure()}});
 }
@@ -659,7 +665,7 @@ function makeFitter(question,dock){
   question.classList.remove('exp-folded');const search=()=>{if(!photoFit&&!fits()){let lo=min,hi=max;set(min);if(fits()){while(lo<hi){const mid=Math.ceil((lo+hi)/2);set(mid);if(fits())lo=mid;else hi=mid-1}set(lo)}}};search();
   if(phone&&!fits()&&!question.classList.contains('exp-open')&&question.querySelector('.explanation-text')){question.classList.add('exp-folded');set(max);search()} /* phone: a long explanation folds behind '해설 보기' rather than making the card scroll (2026-12-12) */if(fold)fold.open=true;question.dataset.fitSize=question.style.getPropertyValue('--study-fit-font');question.style.setProperty('--fit-win',win);if(document.fonts?.status!=='loading'&&[...question.querySelectorAll('img')].every(i=>i.complete)){const r={folded:question.classList.contains('exp-folded')};for(const v of ['--study-fit-font','--fit-img-h','--choice-img-h'])r[v]=question.style.getPropertyValue(v);fitCache.set(ck,r);if(fitCache.size>400)fitCache.delete(fitCache.keys().next().value)}}finally{question.classList.remove('fit-measuring');for(const [e,t] of keptTops)if(e.scrollTop!==t)e.scrollTop=t;if(scrollY!==keptY)scrollTo(scrollX,keptY)}
  };
- fitText.reset=()=>{signature='';skipCache=true};return fitText
+ fitText.reset=()=>{signature='';skipCache=true};fitText.again=()=>{signature=''};return fitText
 }
 let dockObserver;
 
