@@ -484,7 +484,7 @@ export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  if((a==='study-next'||a==='study-skip'||a==='study-prev')&&!d.hold&&b?.closest?.('.study-arrow')&&ctx.swipeTo&&innerWidth<=850&&motionOK()&&await ctx.swipeTo(a==='study-prev'?-1:1,a))return true; // taps in a row queue up and each plays its slide
  if(s.busy){ // still finishing the last step: moving on / rating waits its turn instead of being dropped (user 2026-12-13 '연속으로 잘 안 눌러져')
-  if(!d.hold&&['study-next','study-skip','study-prev','study-rate'].includes(a)&&waitingActions<5){waitingActions++;try{await whenIdle(s)}finally{waitingActions--}return ctx.session===s&&ctx.route==='study'?studyAction(ctx,d,b,e):true}
+  if(!d.hold&&['study-next','study-skip','study-prev','study-rate'].includes(a)&&waitingActions<1){waitingActions++;try{await whenIdle(s)}finally{waitingActions--}return ctx.session===s&&ctx.route==='study'?studyAction(ctx,d,b,e):true}
   return true}
  const choiceAnchor=a==='study-choice'?choiceTop(d.index):null; // the picked choice stays where it was on screen, even when grading re-lays the card out
  const flipFrom=['study-reveal','study-submit','study-choice','study-retry-card'].includes(a)?revealSnapshot(c,s):null; // where the question/choices were, so revealing can glide them to their new places
@@ -765,7 +765,8 @@ const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
 function saveSoon(ctx){clearTimeout(holdFlush);holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study')return;if(s2.busy){saveSoon(ctx);return}persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},450)}
 // Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.
 let slideChain=Promise.resolve(),slidePending=0;
-function queueSlide(ctx,dir,action,opts={}){if(slidePending>=5)return Promise.resolve(true);const quick=slidePending>0||sliding;slidePending++;
+function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.resolve(true); // at most the running slide + one more: when the taps stop, the cards stop right there (user 2026-12-13 '누른 만큼 전부 다 갚지 말고')
+ const quick=slidePending>0||sliding;slidePending++;
  const run=slideChain.then(async()=>{const s=ctx.session;if(!s||ctx.route!=='study'||s.complete)return true;const ok=await ctx.__slide?.(dir,action,{...opts,dur:opts.dur??(quick?250:360)});if(!ok&&ctx.session===s)await studyAction(ctx,opts.hold?{action,hold:'1'}:{action});return true}).finally(()=>{slidePending--});
  slideChain=run.catch(()=>{});return run}const holding=()=>document.documentElement.classList.contains('study-holding');
 function stopHold(){clearTimeout(holdTimer);holdTimer=0;holdDir=0;document.documentElement.classList.remove('study-holding')}
