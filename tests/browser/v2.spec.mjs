@@ -1321,3 +1321,20 @@ test('quick edit: closing with changes asks first (stay / leave without saving);
  await expect(page.locator('#modal .leave-bar')).toBeVisible();await expect(page.locator('#modal')).toBeVisible();await page.locator('#modal .leave-stay').click();await expect(page.locator('#modal .leave-bar')).toHaveCount(0);await expect(page.locator('#quick-front')).toHaveValue('Q1 changed');
  await page.keyboard.press('Escape');await expect(page.locator('#modal .leave-bar')).toBeVisible();await page.locator('#modal .leave-go').click();await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('.prompt')).toHaveText('Q1');
 });
+test('dragging my decks on 홈 reorders them even with 공유 드라이브 decks at the top level',async({page})=>{
+ await open(page);const errors=[];page.on('pageerror',e=>errors.push(e.message));const state={schema:2,folders:[],decks:[{id:'s1',name:'Shared S',folderId:null,color:'none',description:'',shared:true},{id:'d1',name:'Order A',folderId:null,color:'none',description:''},{id:'d2',name:'Order B',folderId:null,color:'none',description:''},{id:'d3',name:'Order C',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'basic',front:'Q',back:'A'},{id:'c2',deckId:'s1',type:'basic',front:'SQ',back:'SA'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');const mine=page.locator('.deckgrid:not(.shared-section .deckgrid) .decktile h3');await expect(mine).toHaveText(['Order A','Order B','Order C']);
+ const handles=page.locator('.deckgrid:not(.shared-section .deckgrid) [data-drag-kind="deck"]'),h=await handles.nth(2).boundingBox(),z=await handles.nth(0).boundingBox();
+ await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+2,{steps:15});await page.mouse.up();
+ await expect(mine).toHaveText(['Order C','Order A','Order B']);await expect(page.locator('#toast')).not.toContainText('잘못된 순서');await expect(page.locator('.shared-section .decktile h3')).toHaveText(['Shared S']);expect(errors).toEqual([]);
+});
+test('검사 수치 folds and unfolds with a height glide, and the choice is remembered',async({page})=>{
+ await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Labs',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'mcq',front:'Q labs',back:'',options:['a','b'],correctIndices:[0],labs:'Na 135 mEq/L\nK 4.1 mEq/L'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();const fold=page.locator('.lab-fold');await expect(fold).toHaveAttribute('open','');
+ const glide=()=>page.evaluate(()=>{const a=document.querySelector('.lab-panel').getAnimations()[0];if(!a)return null;const k=a.effect.getKeyframes();return [k[0].height,k[k.length-1].height]});
+ await page.locator('.lab-fold>summary').click();const closing=await glide();expect(closing?.[1]).toBe('0px');await expect(fold).not.toHaveAttribute('open','');
+ await page.locator('.lab-fold>summary').click();const opening=await glide();expect(opening?.[0]).toBe('0px');await expect(fold).toHaveAttribute('open','');await expect(page.locator('.lab-panel')).toBeVisible();
+ await page.locator('.lab-fold>summary').click();await expect(fold).not.toHaveAttribute('open','');await page.reload();await expect(page.locator('#main h1')).toBeVisible();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.lab-fold')).not.toHaveAttribute('open','');
+});
