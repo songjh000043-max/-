@@ -10,6 +10,7 @@
   → 모두 통과 시 build_and_deploy(Firestore rules는 변경 시에만 → Hosting live).
   concurrency는 deploy 잡에만: 테스트는 동시에, 배포는 순차·최신 대기본만 남음. `**.md`만 바뀐 커밋은 배포 안 함.
   (개편 전: 단일 잡 ~5.5분, 연속 push 시 줄 서서 ~11분)
+- **저장소는 공개**(2026-12-14 사용자 요청): 비공개일 때 Actions 무료 시간이 바닥나 build_and_deploy가 '결제 실패/지출 한도' 메시지로 시작조차 안 됐음(202). 그런 실패는 테스트가 아니라 결제 문제 → `gh api -X POST repos/songjh000043-max/-/actions/runs/<id>/rerun-failed-jobs`. 저장소 설정(공개/비공개)은 세션 프록시가 막아 사용자가 직접 바꿔야 함. 공개라 비밀 키를 커밋하지 말 것.
 - 테스트 실패 시 배포 안 됨(안전장치). 그래서 로컬에서 전체 브라우저 스위트(~4.5분)를 매번 돌릴 필요 없음.
 - 확인: `gh run list --repo songjh000043-max/- --limit 2`, `gh run watch <id> --exit-status`.
 - 커밋: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit`, push는 `-c push.negotiate=true`.
