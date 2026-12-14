@@ -1338,12 +1338,13 @@ test('검사 수치 folds and unfolds with a height glide, and the choice is rem
  await page.locator('.lab-fold>summary').click();const opening=await glide();expect(opening?.[0]).toBe('0px');await expect(fold).toHaveAttribute('open','');await expect(page.locator('.lab-panel')).toBeVisible();
  await page.locator('.lab-fold>summary').click();await expect(fold).not.toHaveAttribute('open','');await page.reload();await expect(page.locator('#main h1')).toBeVisible();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.lab-fold')).not.toHaveAttribute('open','');
 });
-test('a blank whose answer wraps onto two lines: the blank boxes slide/grow to the new layout, a one-line blank still widens in place',async({page})=>{
+test('blanks open with one motion (one line or two): the opened box grows in place, an already open blank keeps its answer visible and glides',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Cloze wrap',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'cloze',front:'치핵의 치료는 {{PPH(Stapled hemorrhoidopexy)}}: {{Dentate line}} 위쪽 직장 점막을 원형 절제한다.',back:''}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();const long=page.locator('.blank[data-index="0"]'),short=page.locator('.blank[data-index="1"]');await expect(long).toBeVisible();
- await page.evaluate(()=>{window.__blankWidth=0;const orig=Element.prototype.animate;Element.prototype.animate=function(k,o){if(this.classList?.contains('blank')&&k?.[0]?.width)window.__blankWidth++;return orig.call(this,k,o)}});
- await long.click();await expect(long).toHaveClass(/revealed/);expect(await page.locator('.blank-morph-box').count()).toBe(2);expect(await page.evaluate(()=>window.__blankWidth)).toBe(0);
- await expect(page.locator('.blank-morph-box')).toHaveCount(0);await expect(long).toHaveText('PPH(Stapled hemorrhoidopexy)');
- await short.click();await expect(short).toHaveClass(/revealed/);expect(await page.evaluate(()=>window.__blankWidth)).toBe(1);expect(await page.locator('.blank-morph-box').count()).toBe(0);
+ const during=async el=>el.evaluate(()=>[...document.querySelectorAll('.blank-morph-box')].map(n=>n.textContent));
+ await short.click();await expect(short).toHaveClass(/revealed/);expect(await during(short)).toEqual(['Dentate line']);await expect(page.locator('.blank-morph-box')).toHaveCount(0);
+ await long.click();await expect(long).toHaveClass(/revealed/);expect(await during(long)).toEqual(['PPH(Stapled hemorrhoidopexy)']);
+ expect(await short.evaluate(el=>el.getAnimations().every(a=>!a.effect.getKeyframes().some(k=>k.opacity!=null&&Number(k.opacity)<1)))).toBe(true);
+ await expect(page.locator('.blank-morph-box')).toHaveCount(0);await expect(long).toHaveText('PPH(Stapled hemorrhoidopexy)');await expect(short).toHaveText('Dentate line');
 });

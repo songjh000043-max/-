@@ -362,24 +362,25 @@ async function shareCard(ctx,c){if(!c)return;const shared=!!ctx.state.decks.find
 const motionOK=()=>typeof matchMedia==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Cloze: a blank that opens (or closes) grows/shrinks to its new width instead of snapping, so the lines around it flow instead of jumping.
 let morphLeft=[];const clearMorph=()=>{for(const n of morphLeft)n.remove();morphLeft=[]};
-function blankSnapshot(){clearMorph();const box=el=>{const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return{x:r.left,y:r.top,w:r.width,h:r.height,bg:cs.backgroundColor,bd:cs.borderTopColor}};
- const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{...box(el),one:el.getClientRects().length===1,open:el.classList.contains('revealed')}]));
+function blankSnapshot(){clearMorph();const box=el=>{const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return{x:r.left,y:r.top,w:r.width,h:r.height,cw:r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth),lines:el.getClientRects().length===1&&r.height<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4?1:2}};
+ const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{...box(el),one:el.getClientRects().length===1,open:el.classList.contains('revealed'),node:styledClone(el)}]));
  const p=document.querySelector('.active-study .study-type-cloze .prompt');if(p){const r=p.getBoundingClientRect();snap._prompt={x:r.left,y:r.top,w:r.width,h:r.height}}
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');snap._answer=ans?ans.getBoundingClientRect():null;return snap}
-// A blank that changes its number of lines (a long answer wrapping onto 2 lines) can't just widen in place: the rest of the sentence would re-wrap
-// every frame and the other blanks jump between lines (2026-12-14 사용자). Then the new layout is set at once and every blank box slides/grows from
-// where it was to where it is (empty coloured boxes, like the MCQ choice morph); the words fade up in their new lines.
+// 빈칸 열기/닫기 — one motion for every blank, one line or two (2026-12-14 사용자 '통일'): the new layout is set at once;
+// the blank being opened/closed is drawn by a copy whose box slides/grows from its old rect to its new one while the answer fades in (or out) inside it
+// (text held at its final width, so it never re-wraps mid-way); every other blank keeps its text and glides to its new place; the sentence fades up.
 function blankMorph(from){const p=document.querySelector('.active-study .study-type-cloze .prompt');if(!p?.animate||!from._prompt)return false;
- const blanks=[...p.querySelectorAll('.blank[data-index]')],changed=blanks.filter(el=>{const o=from[el.dataset.index];return o&&o.open!==el.classList.contains('revealed')});
- if(!changed.some(el=>{const o=from[el.dataset.index];return Math.abs(el.getBoundingClientRect().height-o.h)>4}))return false;
- const ease='cubic-bezier(.2,.8,.2,1)',D=340,fixed=(n,r)=>{n.style.cssText+=';position:fixed;margin:0;left:'+r.x+'px;top:'+r.y+'px;width:'+r.w+'px;height:'+r.h+'px;pointer-events:none;z-index:40;box-sizing:border-box';document.body.append(n);morphLeft.push(n);return n};
- p.animate([{opacity:.15},{opacity:1}],{duration:300,easing:'ease-out'}); // the words settle into the new lines while the boxes slide
- const boxes=[];for(const el of blanks){const o=from[el.dataset.index];if(!o)continue;const r=el.getBoundingClientRect(),cs=getComputedStyle(el),n=document.createElement('div');n.className='blank-morph-box';n.setAttribute('aria-hidden','true');fixed(n,o);
-  n.style.borderRadius=cs.borderTopLeftRadius;n.style.border=cs.borderTopWidth+' solid '+o.bd;n.style.background=o.bg;
-  const moved=n.animate([{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',backgroundColor:o.bg,borderColor:o.bd},{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',backgroundColor:cs.backgroundColor,borderColor:cs.borderTopColor}],{duration:D,easing:ease,fill:'forwards'});
-  el.animate([{opacity:0},{opacity:0,offset:D/(D+150)},{opacity:1}],{duration:D+150,easing:'linear'}); // the real blank stays hidden under its sliding box, then takes over as the box fades
-  boxes.push(moved.finished.then(()=>n.animate([{opacity:1},{opacity:0}],{duration:150,easing:'ease-out',fill:'forwards'}).finished).catch(()=>{}))}
- const mine=[...morphLeft];Promise.all(boxes).then(()=>{for(const n of mine)n.remove();morphLeft=morphLeft.filter(n=>!mine.includes(n))});
+ const blanks=[...p.querySelectorAll('.blank[data-index]')],changed=blanks.filter(el=>{const o=from[el.dataset.index];return o&&o.open!==el.classList.contains('revealed')});if(!changed.length)return false;
+ const ease='cubic-bezier(.2,.8,.2,1)',D=340;
+ p.animate([{opacity:.65},{opacity:1}],{duration:260,easing:'ease-out'}); // gently — an already open answer in the sentence must stay readable
+ for(const el of blanks){const o=from[el.dataset.index];if(!o)continue;const r=el.getBoundingClientRect();
+  if(!changed.includes(el)){const dx=o.x-r.left,dy=o.y-r.top;if(Math.abs(dx)>1||Math.abs(dy)>1)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D,easing:ease});continue}
+  const opening=el.classList.contains('revealed'),cs=getComputedStyle(el),src=opening?styledClone(el):o.node,cw=opening?r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth):o.cw,oneLine=opening?r.height<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4:o.lines===1;
+  const n=inertGhost(src);n.classList.remove('blank','revealed');n.classList.add('blank-morph-box');const inner=document.createElement('span');inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':'');inner.append(...n.childNodes);n.append(inner);
+  n.style.cssText+=';position:fixed;margin:0;left:'+o.x+'px;top:'+o.y+'px;width:'+o.w+'px;height:'+o.h+'px;max-width:none;overflow:hidden;pointer-events:none;z-index:40;box-sizing:border-box;transform:none';document.body.append(n);morphLeft.push(n);
+  const mv=n.animate([{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px'},{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'}],{duration:D,easing:ease,fill:'forwards'});mv.finished.catch(()=>{}).then(()=>{n.remove();morphLeft=morphLeft.filter(x=>x!==n)});
+  inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:260,delay:90,easing:'ease-out',fill:'backwards'}:{duration:160,easing:'ease-out',fill:'forwards'});
+  el.animate([{opacity:0},{opacity:0}],{duration:D})} // the real blank sits hidden under its copy until the copy lands on it
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
  if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,delay:160,easing:ease,fill:'backwards'});
  const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
