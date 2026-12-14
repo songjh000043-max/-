@@ -393,51 +393,101 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
  // top-to-bottom order holds at both ends, so it holds all the way (every edge moves linearly with the same timing). Every other piece — one that
  // wraps away from its line, or a line that would merge into another — first fades out where it stands (nothing moves yet), and fades in at its
  // final place only once the others have arrived. So: out → move → in.
- const heads=now.map((t,i)=>t.k==='b'||lead[i]===i?i:-1).filter(i=>i>=0),moveOf={},cross=[];
+ const heads=now.map((t,i)=>t.k==='b'||lead[i]===i?i:-1).filter(i=>i>=0),moveOf={},cross=[],changing=i=>now[i].k==='b'&&now[i].open!==old[i].open;
  const width=i=>old[i].k==='b'?old[i].w:now.reduce((n,t,k)=>lead[k]===i?n+old[k].w:n,0);
- for(const i of heads){const d=now[i].line-old[i].line;(moveOf[old[i].line]??={})[d]=(moveOf[old[i].line][d]||0)+Math.max(1,width(i))}
+ for(const i of heads){if(changing(i))continue;const d=now[i].line-old[i].line;(moveOf[old[i].line]??={})[d]=(moveOf[old[i].line][d]||0)+Math.max(1,width(i))}
  const target={};for(const L in moveOf){const t=moveOf[L];target[L]=+L+(+Object.keys(t).sort((x,y)=>t[y]-t[x]||Math.abs(x)-Math.abs(y))[0])}
  let last=-1;const lineOK={};for(const L of Object.keys(target).map(Number).sort((x,y)=>x-y)){lineOK[L]=target[L]>last;if(lineOK[L])last=target[L]}
- for(const i of heads)cross[i]=!lineOK[old[i].line]||now[i].line!==target[old[i].line];
- // The blank that opens/closes keeps its box on screen the whole way (2026-12-14 사용자 '두 줄 빈칸 상자가 사라졌다 다시 생겨'): it takes the
- // path — straight, or down-then-across, or across-then-down — that runs into the fewest moving pieces; a piece it would still touch fades out
- // first and back in at the end like the line-changers above (box/box clashes fall back to fade-out + grow).
+ for(const i of heads)cross[i]=!changing(i)&&(!lineOK[old[i].line]||now[i].line!==target[old[i].line]);
+ // Nothing disappears and nothing overlaps (2026-12-14 사용자 '두 줄 빈칸 상자가 사라졌다 다시 생겨' → '글자들이 사라지네, 안 사라지게'): pieces
+ // that keep their line-mates go straight (they can't meet, see above). The opening/closing box, then every other piece (one that wraps to another
+ // line, or one the box would touch), each takes the first path — straight, down-then-across, across-then-down — that never comes closer to anything
+ // already placed than at the two ends. Only a piece with no such path fades out first and back in at the end (box/box clash: fade-out + grow).
  const R=(a,b,p)=>({x:a.x+(b.x-a.x)*p,y:a.y+(b.y-a.y)*p,w:a.w+(b.w-a.w)*p,h:a.h+(b.h-a.h)*p}),sep=(a,b)=>Math.max(a.x-b.x-b.w,b.x-a.x-a.w,a.y-b.y-b.h,b.y-a.y-a.h); // < 0 = overlapping
-
- const at_=(pts,p)=>{let k=1;while(k<pts.length-1&&pts[k].o<p)k++;const a=pts[k-1],b=pts[k];return R(a.r,b.r,b.o>a.o?(p-a.o)/(b.o-a.o):1)},S=[...Array(81).keys()].map(k=>k/80),clash=(f,g)=>{const lim=Math.min(2,sep(f(0),g(0)),sep(f(1),g(1)))-.01;return S.some(p=>sep(f(p),g(p))<lim)}; // never closer than at the ends (2px slack for measuring)
-
- const rectOf=(arr,i)=>{if(arr[i].k==='b')return arr[i];let x=1e9,y=1e9,X2=-1e9,Y2=-1e9;for(let k=i;k<now.length&&lead[k]===i;k++){const t=arr[k];x=Math.min(x,t.x);y=Math.min(y,t.y);X2=Math.max(X2,t.x+t.w);Y2=Math.max(Y2,t.y+t.h)}return{x,y,w:X2-x,h:Y2-y}};
- const movers=heads.filter(i=>!(now[i].k==='b'&&now[i].open!==old[i].open)).map(i=>({i,a:rectOf(old,i),b:rectOf(now,i)})),boxPath={},taken=[];
- for(const i of heads){const o=old[i],r=now[i];if(o.k!=='b'||o.open===r.open)continue;
-  const dv=Math.abs(r.y-o.y)+Math.abs(r.h-o.h),dh=Math.abs(r.x-o.x)+Math.abs(r.w-o.w),c=Math.min(.85,Math.max(.15,dv/((dv+dh)||1)));
-  const cands=[[{o:0,r:o},{o:1,r}],[{o:0,r:o},{o:c,r:{x:o.x,y:r.y,w:o.w,h:r.h}},{o:1,r}],[{o:0,r:o},{o:1-c,r:{x:r.x,y:o.y,w:r.w,h:o.h}},{o:1,r}]];
-  let best=null;for(const pts of cands){let score=0;const bad=new Set();
-   const f=p=>at_(pts,p);if(taken.some(q=>clash(f,p=>at_(q,p))))continue;
-   for(const m of movers){if(cross[m.i])continue;if(clash(f,p=>R(m.a,m.b,p))){bad.add(m.i);score+=Math.max(1,m.a.w)}}
-   if(!best||score<best.score)best={pts,score,bad}}
-  if(!best){cross[i]=true;continue}boxPath[i]=best.pts;taken.push(best.pts);for(const k of best.bad)cross[k]=true}
- const OUT=heads.some(i=>cross[i])?120:0,MOVE=300,IN_AT=OUT+MOVE-40,IN=220;
- const slide=(n,o,r)=>{const s=r.h?o.h/r.h:1,dx=o.x-r.x,dy=o.y-r.y;if(Math.abs(dx)>.5||Math.abs(dy)>.5||Math.abs(s-1)>.01)anims.push(n.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+s+')'},{transform:'none'}],{duration:MOVE,delay:OUT,easing:ease,fill:'backwards'}))};
+ const at_=(pts,p)=>{let k=1;while(k<pts.length-1&&pts[k].o<p)k++;const a=pts[k-1],b=pts[k];return R(a.r,b.r,b.o>a.o?Math.min(1,Math.max(0,(p-a.o)/(b.o-a.o))):1)},N=80,S=[...Array(N+1).keys()].map(k=>k/N);
+ // A candidate = what is visible of a piece over the move: tracks of segments [t0,t1,rect at t0,rect at t1] (each edge moves linearly inside a
+ // segment). Two candidates clash if their rects ever overlap — worked out exactly per segment (four linear inequalities), no sampling.
+ let cid=0;const ubb=l=>{let x=1e9,y=1e9,X2=-1e9,Y2=-1e9;for(const r of l){x=Math.min(x,r.x);y=Math.min(y,r.y);X2=Math.max(X2,r.x+r.w);Y2=Math.max(Y2,r.y+r.h)}return{x,y,w:X2-x,h:Y2-y}};
+ const segsOf=pts=>{const out=[];for(let k=1;k<pts.length;k++)if(pts[k].o>pts[k-1].o)out.push([pts[k-1].o,pts[k].o,pts[k-1].r,pts[k].r]);return out};
+ const cand_=(tracks,extra)=>({id:cid++,tracks,bb:ubb(tracks.flatMap(t=>t.flatMap(s=>[s[2],s[3]]))),...extra});
+ const rAt=(s,t)=>R(s[2],s[3],s[1]>s[0]?(t-s[0])/(s[1]-s[0]):0),sepAt=(P,Q,t)=>{let m=Infinity;for(const a of P.tracks)for(const s of a)if(s[0]<=t&&t<=s[1]){for(const b of Q.tracks)for(const z of b)if(z[0]<=t&&t<=z[1])m=Math.min(m,sep(rAt(s,t),rAt(z,t)));break}return m};
+ const memo=new Map(),clash=(P,Q)=>{if(sep(P.bb,Q.bb)>=0)return false;const key=P.id<Q.id?P.id*1e6+Q.id:Q.id*1e6+P.id;let v=memo.get(key);if(v===undefined){v=clash_(P,Q);memo.set(key,v)}return v};
+ const clash_=(P,Q)=>{const lim=Math.min(0,sepAt(P,Q,0),sepAt(P,Q,1))-.01; // never overlapping (unless they already do at the ends)
+  for(const a of P.tracks)for(const s of a)for(const b of Q.tracks)for(const z of b){const t0=Math.max(s[0],z[0]),t1=Math.min(s[1],z[1]);if(t1-t0<1e-6)continue;
+   const A0=rAt(s,t0),A1=rAt(s,t1),B0=rAt(z,t0),B1=rAt(z,t1);let lo=0,hi=1; // f(u)=f0+(f1-f0)u < lim on u∈[0,1]
+   for(const [f0,f1] of [[A0.x-B0.x-B0.w,A1.x-B1.x-B1.w],[B0.x-A0.x-A0.w,B1.x-A1.x-A1.w],[A0.y-B0.y-B0.h,A1.y-B1.y-B1.h],[B0.y-A0.y-A0.h,B1.y-A1.y-A1.h]]){
+    const d=f1-f0;if(Math.abs(d)<1e-9){if(f0>=lim){lo=1;hi=0;break}continue}const u=(lim-f0)/d;if(d>0)hi=Math.min(hi,u);else lo=Math.max(lo,u);if(hi-lo<1e-6)break}
+   if(hi-lo>1e-6)return true}
+  return false};
+ // paths: straight / down-then-across / across-then-down, each run over all of the move or a part of it (first half, second half…)
+ const WIN=[[0,1],[0,.55],[.45,1],[.6,1],[0,.4],[.25,.8],[.7,1],[0,.3],[.35,.75]];
+ const paths=(o,r)=>{const dv=Math.abs(r.y-o.y)+Math.abs(r.h-o.h),dh=Math.abs(r.x-o.x)+Math.abs(r.w-o.w),c=Math.min(.85,Math.max(.15,dv/((dv+dh)||1)));
+  const base=[[{o:0,r:o},{o:1,r}],[{o:0,r:o},{o:c,r:{x:o.x,y:r.y,w:o.w,h:r.h}},{o:1,r}],[{o:0,r:o},{o:1-c,r:{x:r.x,y:o.y,w:r.w,h:o.h}},{o:1,r}]];
+  if(Math.abs(r.w-o.w)>1||Math.abs(r.h-o.h)>1){const c2=Math.min(.5,Math.max(.12,Math.abs(r.y-o.y)/((Math.abs(r.y-o.y)+Math.abs(r.x-o.x)+Math.abs(r.w-o.w)+Math.abs(r.h-o.h))||1))); // a box: shift first, then grow (or grow, then shift)
+   base.push([{o:0,r:o},{o:c2,r:{x:o.x,y:r.y,w:o.w,h:o.h}},{o:1,r}],[{o:0,r:o},{o:c2,r:{x:r.x,y:o.y,w:o.w,h:o.h}},{o:1,r}],[{o:0,r:o},{o:1-c2,r:{x:o.x+(r.x-o.x)*0,y:o.y,w:r.w,h:r.h}},{o:1,r}])}
+  return WIN.flatMap(([w0,w1])=>base.map(B=>{const q=B.map(x=>({o:w0+x.o*(w1-w0),r:x.r}));if(w0>0)q.unshift({o:0,r:o});if(w1<1)q.push({o:1,r});return q})).map(pts=>cand_([segsOf(pts)],{pts}))};
+ // the moving copies are spans whose box can be a little taller than the letters' own boxes (fallback fonts): plan with what will be drawn
+ const fonts=new Map(),font=el=>{if(!fonts.has(el)){const cs=getComputedStyle(el);fonts.set(el,'font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';letter-spacing:'+cs.letterSpacing+';color:'+cs.color+';line-height:normal;white-space:pre')}return fonts.get(el)};
+ const dH=(()=>{const t=now.find(t=>t.k==='c');if(!t)return 0;const s_=document.createElement('span');s_.textContent=t.text;s_.style.cssText=font(t.node.parentElement)+';position:absolute;visibility:hidden';wordLayer.append(s_);const h=s_.getBoundingClientRect().height;s_.remove();return Math.max(0,h-t.h)})();
+ const rectOf=(arr,i)=>{if(arr[i].k==='b')return arr[i];let x=1e9,y=1e9,X2=-1e9,Y2=-1e9;for(let k=i;k<now.length&&lead[k]===i;k++){const t=arr[k];x=Math.min(x,t.x);y=Math.min(y,t.y);X2=Math.max(X2,t.x+t.w);Y2=Math.max(Y2,t.y+t.h)}return{x,y,w:X2-x,h:Y2-y+dH}};
+ const pathOf={},boxPath={},flowOf={},cand={};const C=i=>cand[i]??=paths(rectOf(old,i),rectOf(now,i));
+ // A word that wraps to another line and can't get there in the open flows like text: it slides off the end of its line (cut at the sentence's
+ // edge) while the same word slides in at the start of the next one (or back the other way when the line gets roomier) — never gone, never on top.
+ const pr=p.getBoundingClientRect(),EL=pr.left,ER=pr.right,W=ER-EL,clipX=(r,a,b)=>{const x=Math.max(a,r.x),x2=Math.min(b,r.x+r.w);return x2-x>.5?[{x,y:r.y,w:x2-x,h:r.h}]:[]};
+ const lineDy=(i,L,useNew)=>{const d=heads.filter(k=>k!==i&&!cross[k]&&!changing(k)&&(useNew?now[k].line:old[k].line)===L).map(k=>rectOf(now,k).y-rectOf(old,k).y).sort((x,y)=>x-y);return d.length?d[d.length>>1]:null};
+ const wraps=i=>!changing(i)&&now[i].line!==(target[old[i].line]??old[i].line);
+ const flowCand=(i,fwd,w0=0,w1=1)=>{const o=rectOf(old,i),r=rectOf(now,i),shift=fwd?-W:W,u=r.x-o.x-shift,P=p=>Math.min(1,Math.max(0,(p-w0)/(w1-w0)));
+  let d1=lineDy(i,old[i].line,false),d2=lineDy(i,now[i].line,true);if(d1==null)d1=d2??0;if(d2==null)d2=d1;
+  // the two copies, cut where they cross the sentence's edges (each cut piece keeps its edges moving linearly)
+  const clipTrack=pts=>{const out=[];for(const [t0,t1,a,b] of segsOf(pts)){const ts=[t0,t1];for(const [f0,f1] of [[a.x,b.x],[a.x+a.w,b.x+b.w]])for(const E of [EL,ER]){const d=f1-f0;if(Math.abs(d)>1e-9){const u=(E-f0)/d;if(u>0&&u<1)ts.push(t0+u*(t1-t0))}}
+    ts.sort((x,y)=>x-y);for(let k=1;k<ts.length;k++){const s0=ts[k-1],s1=ts[k];if(s1-s0<1e-9)continue;const at=t=>R(a,b,(t-t0)/(t1-t0)),m=clipX(at((s0+s1)/2),EL,ER);if(!m.length)continue;
+     const c0=clipX(at(s0),EL,ER)[0]??{...m[0],w:0,x:Math.min(Math.max(at(s0).x,EL),ER)},c1=clipX(at(s1),EL,ER)[0]??{...m[0],w:0,x:Math.min(Math.max(at(s1).x,EL),ER)};out.push([s0,s1,c0,c1])}}return out};
+  const A0={...o},A1={x:o.x+u,y:o.y+d1,w:o.w,h:o.h},B0={x:r.x-u,y:r.y-d2,w:r.w,h:r.h};
+  return cand_([clipTrack([{o:0,r:A0},{o:w0,r:A0},{o:w1,r:A1},{o:1,r:A1}]),clipTrack([{o:0,r:B0},{o:w0,r:B0},{o:w1,r:r},{o:1,r}])],{flow:{u,d1,d2,w0,w1}})};
+ // Plan all of them together: every piece (and the opening/closing box) picks one candidate so that no two ever overlap — a small search that
+ // always fills in the most constrained piece next and backs up when stuck (bounded, so it stays quick); what it can't fit falls back to fading.
+ // Plan all of them together: every piece (and the opening/closing box) picks one candidate so that no two ever overlap — a small search with
+ // forward checking that fills in the most constrained piece next and backs up when stuck; it starts from the natural plan (line-mates straight, a
+ // word that leaves its line-mates flows) and is bounded in time; whatever can't be fitted fades instead.
+ const vars=heads.slice(),opts=new Map(vars.map(i=>{if(changing(i)||(now[i].line===old[i].line&&!cross[i]))return[i,C(i)];
+  const fwd=now[i].line>(target[old[i].line]??old[i].line)||(now[i].line===(target[old[i].line]??old[i].line)&&now[i].line>old[i].line),fl=[[0,1],[0,.55],[.45,1]].flatMap(([a,b])=>[flowCand(i,fwd,a,b),flowCand(i,!fwd,a,b)]);
+  return[i,cross[i]?[...fl,...C(i)]:[...C(i),...fl]]})),pick=new Map(),dom=new Map(opts),T=performance.now()+12;let best=new Map(),stop=false;
+ const nBox=m=>{let n=0;for(const k of m.keys())if(changing(k))n++;return n};
+ const solve=()=>{if(nBox(pick)>nBox(best)||(nBox(pick)===nBox(best)&&pick.size>best.size))best=new Map(pick);if(pick.size===vars.length)return true;if(stop||performance.now()>T){stop=true;return false}
+  let v=null;const boxesLeft=vars.some(i=>changing(i)&&!pick.has(i));for(const i of vars){if(pick.has(i)||(boxesLeft&&!changing(i)))continue;if(!v||dom.get(i).length<dom.get(v).length)v=i}
+  for(const Q of dom.get(v)){pick.set(v,Q);const saved=[];let dead=false;
+   for(const u of vars){if(pick.has(u))continue;const l=dom.get(u),f=l.filter(c=>!clash(Q,c));saved.push([u,l]);dom.set(u,f);if(!f.length){dead=true;break}}
+   if(!dead&&solve())return true;for(const [u,l] of saved)dom.set(u,l);pick.delete(v);if(stop)return false}
+  return false};
+ if(!solve()){pick.clear();for(const [k,v] of best)pick.set(k,v);for(const i of vars)if(!pick.has(i)){const Q=opts.get(i).find(Q=>![...pick.values()].some(Z=>clash(Q,Z)));if(Q)pick.set(i,Q)}}
+ for(const i of vars){const Q=pick.get(i);if(changing(i)){if(Q)boxPath[i]=Q;continue}if(Q){pathOf[i]=Q;if(Q.flow)flowOf[i]=Q;cross[i]=false}else cross[i]=true}
+ const OUT=heads.some(i=>cross[i])||heads.some(i=>changing(i)&&!boxPath[i])?120:0,MOVE=300,IN_AT=OUT+MOVE-40,IN=220;
+ let flowBox=null;const flowLayer=()=>{if(!flowBox){flowBox=document.createElement('div');const t=Y(pr.top)-400;flowBox.style.cssText='position:absolute;left:'+X(EL)+'px;top:'+t+'px;width:'+W+'px;height:'+(pr.height+800)+'px;overflow:hidden;pointer-events:none';flowBox.className='blank-flow';flowBox._t=t;wordLayer.append(flowBox)}return flowBox};
+ const flow=(mk,i,o,r)=>{const f=flowOf[i].flow,box=flowLayer(),put=(n,q)=>{n.style.cssText+=';position:absolute;margin:0;left:'+(X(q.x)-X(EL))+'px;top:'+(Y(q.y)-box._t)+'px;max-width:none';box.append(n);return n};
+  const a=put(mk(),o),b=put(mk(),r),opt={duration:MOVE,delay:OUT,easing:ease,fill:'both'},A='translate('+f.u+'px,'+f.d1+'px)',B='translate('+(-f.u)+'px,'+(-f.d2)+'px)';
+  anims.push(a.animate([{offset:0,transform:'none'},{offset:f.w0,transform:'none'},{offset:f.w1,transform:A},{offset:1,transform:A}],opt),b.animate([{offset:0,transform:B},{offset:f.w0,transform:B},{offset:f.w1,transform:'none'},{offset:1,transform:'none'}],opt));return b};
+ const slide=(n,i,r)=>{const G=rectOf(now,i),kf=pathOf[i].pts.map(q=>({offset:q.o,transform:'translate('+(q.r.x-G.x)+'px,'+(q.r.y-G.y)+'px) scale('+(G.h?q.r.h/G.h:1)+')'}));
+  if(pathOf[i].pts.some(q=>Math.abs(q.r.x-G.x)>.5||Math.abs(q.r.y-G.y)>.5||Math.abs(q.r.h-G.h)>.5))anims.push(n.animate(kf,{duration:MOVE,delay:OUT,easing:ease,fill:'backwards'}))};
  const fadeOut=n=>anims.push(n.animate([{opacity:1},{opacity:0}],{duration:OUT,easing:'ease-out',fill:'forwards'}));
  const fadeIn=n=>anims.push(n.animate([{opacity:0},{opacity:1}],{duration:IN,delay:IN_AT,easing:'ease-out',fill:'backwards'}));
- const fonts=new Map(),font=el=>{if(!fonts.has(el)){const cs=getComputedStyle(el);fonts.set(el,'font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';letter-spacing:'+cs.letterSpacing+';color:'+cs.color+';line-height:normal;white-space:pre')}return fonts.get(el)};
  now.forEach((r,i)=>{const o=old[i];
   if(r.k==='c'){if(lead[i]!==i)return;let j=i;const grp=[i];while(j+1<now.length&&lead[j+1]===i)grp.push(++j);
-   const mk=()=>{const s=document.createElement('span');s.textContent=grp.map(k=>now[k].text).join('');s.style.cssText=font(r.node.parentElement);return s};const n=at(mk(),r,wordLayer);
-   for(const k of grp)where[k]={g:n,dx:now[k].x-r.x,dy:now[k].y-r.y,h:r.h};
-   if(cross[i]){const g=at(mk(),o,wordLayer);if(r.h)g.style.transform='scale('+o.h/r.h+')';fadeOut(g);fadeIn(n)}else slide(n,o,r);return}
-  if(r.open===o.open){const n=sized(at(inertGhost(styledClone(r.el)),r,boxLayer),r);where[i]={g:n,dx:0,dy:0,h:r.h};
-   if(cross[i]){const g=sized(at(inertGhost(styledClone(r.el)),o,boxLayer),o);fadeOut(g);fadeIn(n)}else slide(n,o,r);return}
+   const mk=()=>{const s=document.createElement('span');s.textContent=grp.map(k=>now[k].text).join('');s.style.cssText=font(r.node.parentElement);return s};const n=flowOf[i]?flow(mk,i,rectOf(old,i),rectOf(now,i)):at(mk(),r,wordLayer);
+   for(const k of grp)where[k]={g:n,dx:now[k].x-r.x,dy:now[k].y-r.y,h:r.h};if(flowOf[i])return;
+   if(cross[i]){const g=at(mk(),o,wordLayer);if(r.h)g.style.transform='scale('+o.h/r.h+')';fadeOut(g);fadeIn(n)}else slide(n,i,r);return}
+  if(r.open===o.open){if(flowOf[i]){const n=flow(()=>sized(inertGhost(styledClone(r.el)),r),i,o,r);where[i]={g:n,dx:0,dy:0,h:r.h};return}
+   const n=sized(at(inertGhost(styledClone(r.el)),r,boxLayer),r);where[i]={g:n,dx:0,dy:0,h:r.h};
+   if(cross[i]){const g=sized(at(inertGhost(styledClone(r.el)),o,boxLayer),o);fadeOut(g);fadeIn(n)}else slide(n,i,r);return}
   // the blank that opens/closes: its box goes from the old rect to the new one with the others (or, when it changes line, the old box fades out
   // and the new one grows inside its own final place after the others have moved), colours easing over, the answer fading in/out inside
   const opening=r.open,cs=getComputedStyle(r.el),src=from[r.idx]?.node,pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
   const n=inertGhost(styledClone(r.el));n.classList.remove('blank','revealed');n.classList.add('blank-morph-box');
   const inner=document.createElement('span'),textFrom=opening?n:(src?inertGhost(src.cloneNode(true)):null),cw=opening?r.w-pad:(from[r.idx]?.cw??o.w-pad),oneLine=opening?r.h<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4:(from[r.idx]?.lines??1)===1;
   inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':'');if(textFrom){inner.append(...textFrom.childNodes)}n.replaceChildren(inner);
-  n.style.cssText+=';overflow:hidden;transform:none';
+  n.style.cssText+=';overflow:hidden;transform:none;box-sizing:border-box';
   const jump=!boxPath[i],start=jump?{x:r.x,y:r.y,w:Math.min(o.w,r.w),h:Math.min(o.h,r.h)}:o;at(n,start,boxLayer);where[i]={g:n,dx:0,dy:0,h:0};
   if(jump){if(src){const g=sized(at(inertGhost(src.cloneNode(true)),o,boxLayer),o);fadeOut(g)}fadeIn(n)}
-  const t0=jump?IN_AT:OUT,dur=jump?IN+40:MOVE,pts=jump?[{o:0,r:start},{o:1,r}]:boxPath[i],kf=pts.map(q=>({offset:q.o,left:X(q.r.x)+'px',top:Y(q.r.y)+'px',width:q.r.w+'px',height:q.r.h+'px'}));
+  const t0=jump?IN_AT:OUT,dur=jump?IN+40:MOVE,pts=jump?[{o:0,r:start},{o:1,r}]:boxPath[i].pts,kf=pts.map(q=>({offset:q.o,left:X(q.r.x)+'px',top:Y(q.r.y)+'px',width:q.r.w+'px',height:q.r.h+'px'}));
   Object.assign(kf[0],{backgroundColor:o.bg,borderColor:o.bc});Object.assign(kf[kf.length-1],{backgroundColor:r.bg,borderColor:r.bc});
   anims.push(n.animate(kf,{duration:dur,delay:t0,easing:ease,fill:'both'}));
   anims.push(inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:240,delay:t0+(jump?40:90),easing:'ease-out',fill:'backwards'}:{duration:150,delay:jump?0:OUT,easing:'ease-out',fill:'both'}))});
