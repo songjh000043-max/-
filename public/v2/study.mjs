@@ -371,14 +371,18 @@ function blankSnapshot(){clearMorph();const box=el=>{const r=el.getBoundingClien
 // (text held at its final width, so it never re-wraps mid-way); every other blank keeps its text and glides to its new place; the sentence fades up.
 function blankMorph(from){const p=document.querySelector('.active-study .study-type-cloze .prompt');if(!p?.animate||!from._prompt)return false;
  const blanks=[...p.querySelectorAll('.blank[data-index]')],changed=blanks.filter(el=>{const o=from[el.dataset.index];return o&&o.open!==el.classList.contains('revealed')});if(!changed.length)return false;
- const ease='cubic-bezier(.2,.8,.2,1)',D=340;
- p.animate([{opacity:.65},{opacity:1}],{duration:260,easing:'ease-out'}); // gently — an already open answer in the sentence must stay readable
+ const ease='cubic-bezier(.2,.8,.2,1)',D=340,pr=p.getBoundingClientRect(),py=from._prompt.y-pr.top;
+ // the sentence block glides to its new place (the explanation appearing below re-centres it) instead of jumping there
+ if(Math.abs(py)>1)p.animate([{transform:'translateY('+py+'px)'},{transform:'none'}],{duration:D,easing:ease});
+ const host=p.closest('.question')||p.parentElement;if(getComputedStyle(host).position==='static')host.style.position='relative';const hr=host.getBoundingClientRect(),pPos=p.style.position,pZ=p.style.zIndex;p.style.position='relative';p.style.zIndex='1';
  for(const el of blanks){const o=from[el.dataset.index];if(!o)continue;const r=el.getBoundingClientRect();
-  if(!changed.includes(el)){const dx=o.x-r.left,dy=o.y-r.top;if(Math.abs(dx)>1||Math.abs(dy)>1)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D,easing:ease});continue}
+  if(!changed.includes(el)){const dx=o.x-r.left,dy=o.y-r.top-(Math.abs(py)>1?py:0);if(Math.abs(dx)>1||Math.abs(dy)>1)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D,easing:ease});continue}
   const opening=el.classList.contains('revealed'),cs=getComputedStyle(el),src=opening?styledClone(el):o.node,cw=opening?r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth):o.cw,oneLine=opening?r.height<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4:o.lines===1;
   const n=inertGhost(src);n.classList.remove('blank','revealed');n.classList.add('blank-morph-box');const inner=document.createElement('span');inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':'');inner.append(...n.childNodes);n.append(inner);
-  n.style.cssText+=';position:fixed;margin:0;left:'+o.x+'px;top:'+o.y+'px;width:'+o.w+'px;height:'+o.h+'px;max-width:none;overflow:hidden;pointer-events:none;z-index:40;box-sizing:border-box;transform:none';document.body.append(n);morphLeft.push(n);
-  const mv=n.animate([{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px'},{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'}],{duration:D,easing:ease,fill:'forwards'});mv.finished.catch(()=>{}).then(()=>{n.remove();morphLeft=morphLeft.filter(x=>x!==n)});
+  // drawn in the card, UNDER the sentence: a growing box must not cover the other blanks/words gliding past it (2026-12-14 'Dentate line 안 보여')
+  const L=v=>v-hr.left+host.scrollLeft-host.clientLeft,T=v=>v-hr.top+host.scrollTop-host.clientTop;
+  n.style.cssText+=';position:absolute;margin:0;left:'+L(o.x)+'px;top:'+T(o.y)+'px;width:'+o.w+'px;height:'+o.h+'px;max-width:none;overflow:hidden;pointer-events:none;z-index:0;box-sizing:border-box;transform:none';host.append(n);morphLeft.push(n);
+  const mv=n.animate([{left:L(o.x)+'px',top:T(o.y)+'px',width:o.w+'px',height:o.h+'px'},{left:L(r.left)+'px',top:T(r.top)+'px',width:r.width+'px',height:r.height+'px'}],{duration:D,easing:ease,fill:'forwards'});mv.finished.catch(()=>{}).then(()=>{n.remove();morphLeft=morphLeft.filter(x=>x!==n);if(!morphLeft.length){p.style.position=pPos;p.style.zIndex=pZ}});
   inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:260,delay:90,easing:'ease-out',fill:'backwards'}:{duration:160,easing:'ease-out',fill:'forwards'});
   el.animate([{opacity:0},{opacity:0}],{duration:D})} // the real blank sits hidden under its copy until the copy lands on it
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
@@ -538,7 +542,7 @@ export async function studyAction(ctx,d,b,e){
   else{s.jumpOpen=opening;s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';ctx.draw();s.jumpEnter=false}
   if(!s.jumpOpen)document.querySelector('.study-jump-open')?.focus({preventScroll:true});return true}
  cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true,painted=false,autoSlide=null,autoNext=null;
- const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id)requestAnimationFrame(()=>playBlanks(blanksFrom)); /* after fitText's frame, so the measured layout is the final one */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
+ const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id){document.querySelector('.active-study>.study-stage>.question')?._fitText?.();playBlanks(blanksFrom)} /* same frame as the draw (text sized first): waiting a frame painted the new layout bare once — the flicker */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
  try{
   if(a==='study-exit'){await persist(ctx,{draw:false});s.clock=0;ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
   if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,s.mode,s.deckId,{preserveOrder:true,restart:true,folderId:s.folderId||null});return true}
