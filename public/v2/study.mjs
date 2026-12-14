@@ -374,14 +374,15 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
  const ease='cubic-bezier(.2,.8,.2,1)',D=340,pr=p.getBoundingClientRect(),py=from._prompt.y-pr.top;
  // the sentence block glides to its new place (the explanation appearing below re-centres it) instead of jumping there
  if(Math.abs(py)>1)p.animate([{transform:'translateY('+py+'px)'},{transform:'none'}],{duration:D,easing:ease});
- const host=p.closest('.question')||p.parentElement;if(getComputedStyle(host).position==='static')host.style.position='relative';const hr=host.getBoundingClientRect(),pPos=p.style.position,pZ=p.style.zIndex;p.style.position='relative';p.style.zIndex='1';
+ const host=p.closest('.question')||p.parentElement;const pPos=p.style.position,pZ=p.style.zIndex;p.style.position='relative';p.style.zIndex='1';
  for(const el of blanks){const o=from[el.dataset.index];if(!o)continue;const r=el.getBoundingClientRect();
   if(!changed.includes(el)){const dx=o.x-r.left,dy=o.y-r.top-(Math.abs(py)>1?py:0);if(Math.abs(dx)>1||Math.abs(dy)>1)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D,easing:ease});continue}
   const opening=el.classList.contains('revealed'),cs=getComputedStyle(el),src=opening?styledClone(el):o.node,cw=opening?r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth):o.cw,oneLine=opening?r.height<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4:o.lines===1;
   const n=inertGhost(src);n.classList.remove('blank','revealed');n.classList.add('blank-morph-box');const inner=document.createElement('span');inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':'');inner.append(...n.childNodes);n.append(inner);
   // drawn in the card, UNDER the sentence: a growing box must not cover the other blanks/words gliding past it (2026-12-14 'Dentate line 안 보여')
-  const L=v=>v-hr.left+host.scrollLeft-host.clientLeft,T=v=>v-hr.top+host.scrollTop-host.clientTop;
-  n.style.cssText+=';position:absolute;margin:0;left:'+L(o.x)+'px;top:'+T(o.y)+'px;width:'+o.w+'px;height:'+o.h+'px;max-width:none;overflow:hidden;pointer-events:none;z-index:0;box-sizing:border-box;transform:none';host.append(n);morphLeft.push(n);
+  n.style.cssText+=';position:absolute;margin:0;left:0;top:0;width:'+o.w+'px;height:'+o.h+'px;max-width:none;overflow:hidden;pointer-events:none;z-index:0;box-sizing:border-box;transform:none';host.append(n);morphLeft.push(n);
+  const cb=n.offsetParent||document.documentElement,hr=cb.getBoundingClientRect(),L=v=>v-hr.left+cb.scrollLeft-cb.clientLeft,T=v=>v-hr.top+cb.scrollTop-cb.clientTop; // whatever box the copy is positioned in (the card is left as it is: making it relative broke its text fitting)
+  n.style.left=L(o.x)+'px';n.style.top=T(o.y)+'px';
   const mv=n.animate([{left:L(o.x)+'px',top:T(o.y)+'px',width:o.w+'px',height:o.h+'px'},{left:L(r.left)+'px',top:T(r.top)+'px',width:r.width+'px',height:r.height+'px'}],{duration:D,easing:ease,fill:'forwards'});mv.finished.catch(()=>{}).then(()=>{n.remove();morphLeft=morphLeft.filter(x=>x!==n);if(!morphLeft.length){p.style.position=pPos;p.style.zIndex=pZ}});
   inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:260,delay:90,easing:'ease-out',fill:'backwards'}:{duration:160,easing:'ease-out',fill:'forwards'});
   el.animate([{opacity:0},{opacity:0}],{duration:D})} // the real blank sits hidden under its copy until the copy lands on it
