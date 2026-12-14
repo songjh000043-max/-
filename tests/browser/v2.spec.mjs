@@ -1338,3 +1338,11 @@ test('검사 수치 folds and unfolds with a height glide, and the choice is rem
  await page.locator('.lab-fold>summary').click();const opening=await glide();expect(opening?.[0]).toBe('0px');await expect(fold).toHaveAttribute('open','');await expect(page.locator('.lab-panel')).toBeVisible();
  await page.locator('.lab-fold>summary').click();await expect(fold).not.toHaveAttribute('open','');await page.reload();await expect(page.locator('#main h1')).toBeVisible();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.lab-fold')).not.toHaveAttribute('open','');
 });
+test('a blank whose answer wraps onto two lines grows in width and height when opened (no jump)',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Cloze wrap',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'cloze',front:'치핵의 치료는 {{PPH(Stapled hemorrhoidopexy)}}: {{Dentate line}} 위쪽 직장 점막을 원형 절제한다.',back:''}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();const blank=page.locator('.blank[data-index="0"]');await expect(blank).toBeVisible();
+ await blank.evaluate(el=>{window.__blankFrames=[];const orig=Element.prototype.animate;Element.prototype.animate=function(k,o){if(this.classList?.contains('blank'))window.__blankFrames.push(k.map(f=>[f.width,f.height]));return orig.call(this,k,o)}});
+ await blank.click();await expect(blank).toHaveClass(/revealed/);const frames=await page.evaluate(()=>window.__blankFrames);expect(frames.length).toBeGreaterThan(0);const [a,b]=frames[0];expect(parseFloat(b[1])).toBeGreaterThan(parseFloat(a[1])+10);
+ await expect(page.locator('.blank-inner')).toHaveCount(0);await expect(blank).toHaveText('PPH(Stapled hemorrhoidopexy)');
+});
