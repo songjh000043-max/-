@@ -18,6 +18,7 @@
 - `package-lock.json`은 untracked(커밋 안 함). 운영 사이트는 샌드박스 셸에서는 접속 불가(프록시 403) → **사용자 크롬(Claude in Chrome)으로 확인** (10장).
 
 ## 2. 작업 방식 (사용자 지시: 최대한 빠르게, 기다리지 않기)
+0. **토큰 절약**(2026-12-14 사용자): 미리보기 갱신 안 함, 화면 전용 수정은 `[fast]`로 배포, 진행 중 중간 보고 최소, 고치기 전 버그 재현은 테스트 한 개로만, '옛 코드에서 실패하는지' 역검증은 원인이 불확실할 때만, 최종 보고는 짧게(항목별 원인 한 줄·고친 것 한 줄).
 1. 시작: 요청을 체크리스트로 한 줄씩 보여주고 바로 시작(승인 대기·긴 계획 설명 없음). 순서: 쉬운 버그 → 화면 기능 → 기록·데이터(가장 조심, 마지막).
    항목이 끝날 때마다 SendUserMessage로 "✓ 3/8 …" 한 줄.
 2. 고치기 전: 바꾸거나 없앨 data-action/data-mode/클래스/문구/함수를 쓰는 테스트를 `grep -n`으로 **전부** 찾아 한꺼번에 고치고, 그 테스트들만 돌림. 원인 코드를 찾은 뒤 고침(짐작으로 여러 곳 수정 금지).
@@ -30,7 +31,7 @@
    (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome)
 5. 화면 확인(레포 밖 하니스, ~10초): `PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
    (`/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq/cloze/commitAndStudy/shot/dark, `*.shot.mjs`, 결과 `/home/claude/shots/*.png`). 직접 보고 확인, 사용자에게 "테스트해 보세요" 떠넘기지 않기.
-6. 한 커밋으로 묶어 push(**릴리스 번호는 `node scripts/release.mjs 이름`** — sw.js CACHE·index.html `style.css?v=`/`app.mjs?v=`·style.css `--dc-css-release`·app.mjs `RELEASE`를 함께 올림, npm test가 일치 확인) → 미리보기 갱신(8장) → **`gh run watch <id> --exit-status`로 CI 결과까지 본 뒤 답변**(2026-12-13: 190이 CI 실패로 배포 안 됐는데 '곧 배포된다'고 보고했음 — 로컬 통과 ≠ CI 통과). 실패면 바로 고쳐 다시 push. 다음 요청 시작 때도 `gh run list` 확인.
+6. 한 커밋으로 묶어 push(**릴리스 번호는 `node scripts/release.mjs 이름`** — sw.js CACHE·index.html `style.css?v=`/`app.mjs?v=`·style.css `--dc-css-release`·app.mjs `RELEASE`를 함께 올림, npm test가 일치 확인) → **`gh run watch <id> --exit-status`로 CI 결과까지 본 뒤 답변**(2026-12-13: 190이 CI 실패로 배포 안 됐는데 '곧 배포된다'고 보고했음 — 로컬 통과 ≠ CI 통과). 실패면 바로 고쳐 다시 push. 다음 요청 시작 때도 `gh run list` 확인.
 7. 끝낼 때: 항목별 ✓/✗, 못 한 것과 이유, 사용자가 확인할 것 한 줄. **보고·답변은 항상 한국어로**(사용자 요청).
 8. "왜 오래 걸렸어?" 같은 질문은 3줄(원인/고친 것/앞으로). 표·스프레드시트 만들지 않기. 분 단위 시간 지어내지 않기.
 9. 기록·데이터: 저장 형식/id 변경 금지(필요하면 먼저 질문). 기존 학습 기록이 덮이거나 리셋되는 경로가 없는지 확인.
@@ -163,7 +164,7 @@
 - 강정현 교수 18장(문족5·빈칸9·사진형2·단답2) 사진 포함 JSON 미완성. 17번 정답 ②간농양→④담낭암 수정 요청(확정 불확실).
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
-## 8. 즉시 미리보기 (artifact)
+## 8. 즉시 미리보기 (artifact) — **기본은 안 함**(2026-12-14 사용자 '토큰 덜 쓰게, 미리보기 하지 말자'). 사용자가 미리보기를 요청할 때만 아래대로.
 - claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1797214864-f4de).
 - 갱신: public/v2 최상위 파일(vendor·sw.js 제외)을 **세션 스크래치패드**(/tmp/claude-0/…/scratchpad/preview — publish_files는 /home/claude 경로를 못 읽음)로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
