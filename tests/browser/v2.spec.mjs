@@ -560,12 +560,12 @@ test('sidebar indicator stays mounted and moves continuously even when interrupt
  const cursor=page.locator('#nav .nav-cursor'),home=page.locator('#nav [data-nav="home"]');
  const top=el=>el.evaluate(e=>e.getBoundingClientRect().top-e.closest('#nav').getBoundingClientRect().top);
  const start=await top(home);await cursor.evaluate(el=>{window.originalCursor=el;window.originalHome=document.querySelector('#nav [data-nav="home"]')});
- await navTo(page,'favorites');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','favorites');
+ await page.locator('#nav [data-nav="favorites"]').click();await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','favorites'); // a direct click: this test reads the cursor mid-slide
  const dest=await top(page.locator('#nav [data-nav="favorites"]'));
  const samples=await cursor.evaluate(el=>{const a=el.getAnimations().find(a=>a.id==='nav-cursor-slide');a.pause();return [0,52.5,105,157.5,209.9].map(t=>{a.currentTime=t;return el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top})});
  expect(samples[0]).toBeCloseTo(start,0);expect(samples[4]).toBeCloseTo(dest,0);for(let i=1;i<samples.length;i++)expect(samples[i]).toBeGreaterThan(samples[i-1]);
  const mid=await cursor.evaluate(el=>{const a=el.getAnimations().find(a=>a.id==='nav-cursor-slide');a.currentTime=105;return el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top});
- await navTo(page,'settings');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','settings');
+ await page.locator('#nav [data-nav="settings"]').click();await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','settings'); // a direct click: this test reads the cursor mid-slide
  const result=await cursor.evaluate(el=>{const a=el.getAnimations().find(a=>a.id==='nav-cursor-slide');a.pause();a.currentTime=0;const start=el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top;a.finish();return {start,end:el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top,same:el===window.originalCursor&&document.querySelector('#nav [data-nav="home"]')===window.originalHome}});
  expect(result.same).toBeTruthy();expect(result.start).toBeCloseTo(mid,0);expect(result.end).toBeCloseTo(await top(page.locator('#nav [data-nav="settings"]')),0);
  await page.emulateMedia({reducedMotion:'reduce'});await navTo(page,'home');await expect(home).toHaveAttribute('aria-current','page');expect(await top(cursor)).toBeCloseTo(start,0);expect(await cursor.evaluate(el=>el.getAnimations().length)).toBe(0)
