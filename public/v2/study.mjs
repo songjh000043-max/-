@@ -399,6 +399,23 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
  const target={};for(const L in moveOf){const t=moveOf[L];target[L]=+L+(+Object.keys(t).sort((x,y)=>t[y]-t[x]||Math.abs(x)-Math.abs(y))[0])}
  let last=-1;const lineOK={};for(const L of Object.keys(target).map(Number).sort((x,y)=>x-y)){lineOK[L]=target[L]>last;if(lineOK[L])last=target[L]}
  for(const i of heads)cross[i]=!lineOK[old[i].line]||now[i].line!==target[old[i].line];
+ // The blank that opens/closes keeps its box on screen the whole way (2026-12-14 사용자 '두 줄 빈칸 상자가 사라졌다 다시 생겨'): it takes the
+ // path — straight, or down-then-across, or across-then-down — that runs into the fewest moving pieces; a piece it would still touch fades out
+ // first and back in at the end like the line-changers above (box/box clashes fall back to fade-out + grow).
+ const R=(a,b,p)=>({x:a.x+(b.x-a.x)*p,y:a.y+(b.y-a.y)*p,w:a.w+(b.w-a.w)*p,h:a.h+(b.h-a.h)*p}),sep=(a,b)=>Math.max(a.x-b.x-b.w,b.x-a.x-a.w,a.y-b.y-b.h,b.y-a.y-a.h); // < 0 = overlapping
+
+ const at_=(pts,p)=>{let k=1;while(k<pts.length-1&&pts[k].o<p)k++;const a=pts[k-1],b=pts[k];return R(a.r,b.r,b.o>a.o?(p-a.o)/(b.o-a.o):1)},S=[...Array(81).keys()].map(k=>k/80),clash=(f,g)=>{const lim=Math.min(2,sep(f(0),g(0)),sep(f(1),g(1)))-.01;return S.some(p=>sep(f(p),g(p))<lim)}; // never closer than at the ends (2px slack for measuring)
+
+ const rectOf=(arr,i)=>{if(arr[i].k==='b')return arr[i];let x=1e9,y=1e9,X2=-1e9,Y2=-1e9;for(let k=i;k<now.length&&lead[k]===i;k++){const t=arr[k];x=Math.min(x,t.x);y=Math.min(y,t.y);X2=Math.max(X2,t.x+t.w);Y2=Math.max(Y2,t.y+t.h)}return{x,y,w:X2-x,h:Y2-y}};
+ const movers=heads.filter(i=>!(now[i].k==='b'&&now[i].open!==old[i].open)).map(i=>({i,a:rectOf(old,i),b:rectOf(now,i)})),boxPath={},taken=[];
+ for(const i of heads){const o=old[i],r=now[i];if(o.k!=='b'||o.open===r.open)continue;
+  const dv=Math.abs(r.y-o.y)+Math.abs(r.h-o.h),dh=Math.abs(r.x-o.x)+Math.abs(r.w-o.w),c=Math.min(.85,Math.max(.15,dv/((dv+dh)||1)));
+  const cands=[[{o:0,r:o},{o:1,r}],[{o:0,r:o},{o:c,r:{x:o.x,y:r.y,w:o.w,h:r.h}},{o:1,r}],[{o:0,r:o},{o:1-c,r:{x:r.x,y:o.y,w:r.w,h:o.h}},{o:1,r}]];
+  let best=null;for(const pts of cands){let score=0;const bad=new Set();
+   const f=p=>at_(pts,p);if(taken.some(q=>clash(f,p=>at_(q,p))))continue;
+   for(const m of movers){if(cross[m.i])continue;if(clash(f,p=>R(m.a,m.b,p))){bad.add(m.i);score+=Math.max(1,m.a.w)}}
+   if(!best||score<best.score)best={pts,score,bad}}
+  if(!best){cross[i]=true;continue}boxPath[i]=best.pts;taken.push(best.pts);for(const k of best.bad)cross[k]=true}
  const OUT=heads.some(i=>cross[i])?120:0,MOVE=300,IN_AT=OUT+MOVE-40,IN=220;
  const slide=(n,o,r)=>{const s=r.h?o.h/r.h:1,dx=o.x-r.x,dy=o.y-r.y;if(Math.abs(dx)>.5||Math.abs(dy)>.5||Math.abs(s-1)>.01)anims.push(n.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+s+')'},{transform:'none'}],{duration:MOVE,delay:OUT,easing:ease,fill:'backwards'}))};
  const fadeOut=n=>anims.push(n.animate([{opacity:1},{opacity:0}],{duration:OUT,easing:'ease-out',fill:'forwards'}));
@@ -418,10 +435,11 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
   const inner=document.createElement('span'),textFrom=opening?n:(src?inertGhost(src.cloneNode(true)):null),cw=opening?r.w-pad:(from[r.idx]?.cw??o.w-pad),oneLine=opening?r.h<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4:(from[r.idx]?.lines??1)===1;
   inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':'');if(textFrom){inner.append(...textFrom.childNodes)}n.replaceChildren(inner);
   n.style.cssText+=';overflow:hidden;transform:none';
-  const jump=cross[i],start=jump?{x:r.x,y:r.y,w:Math.min(o.w,r.w),h:Math.min(o.h,r.h)}:o;at(n,start,boxLayer);where[i]={g:n,dx:0,dy:0,h:0};
+  const jump=!boxPath[i],start=jump?{x:r.x,y:r.y,w:Math.min(o.w,r.w),h:Math.min(o.h,r.h)}:o;at(n,start,boxLayer);where[i]={g:n,dx:0,dy:0,h:0};
   if(jump){if(src){const g=sized(at(inertGhost(src.cloneNode(true)),o,boxLayer),o);fadeOut(g)}fadeIn(n)}
-  const t0=jump?IN_AT:OUT,dur=jump?IN+40:MOVE;
-  anims.push(n.animate([{left:X(start.x)+'px',top:Y(start.y)+'px',width:start.w+'px',height:start.h+'px',backgroundColor:o.bg,borderColor:o.bc},{left:X(r.x)+'px',top:Y(r.y)+'px',width:r.w+'px',height:r.h+'px',backgroundColor:r.bg,borderColor:r.bc}],{duration:dur,delay:t0,easing:ease,fill:'both'}));
+  const t0=jump?IN_AT:OUT,dur=jump?IN+40:MOVE,pts=jump?[{o:0,r:start},{o:1,r}]:boxPath[i],kf=pts.map(q=>({offset:q.o,left:X(q.r.x)+'px',top:Y(q.r.y)+'px',width:q.r.w+'px',height:q.r.h+'px'}));
+  Object.assign(kf[0],{backgroundColor:o.bg,borderColor:o.bc});Object.assign(kf[kf.length-1],{backgroundColor:r.bg,borderColor:r.bc});
+  anims.push(n.animate(kf,{duration:dur,delay:t0,easing:ease,fill:'both'}));
   anims.push(inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:240,delay:t0+(jump?40:90),easing:'ease-out',fill:'backwards'}:{duration:150,delay:jump?0:OUT,easing:'ease-out',fill:'both'}))});
  p.style.opacity='0'; // the real sentence (still clickable) waits underneath; layer and sentence swap in one step at the end
  const m=morph={layer,p,where,t:0};const done=()=>{if(morph===m)clearMorph()};m.t=setTimeout(done,IN_AT+IN+500);Promise.all(anims.map(a=>a.finished)).then(done,done);
