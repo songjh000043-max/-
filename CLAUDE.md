@@ -11,7 +11,8 @@
   concurrency는 deploy 잡에만: 테스트는 동시에, 배포는 순차·최신 대기본만 남음. `**.md`만 바뀐 커밋은 배포 안 함.
   (개편 전: 단일 잡 ~5.5분, 연속 push 시 줄 서서 ~11분)
 - **저장소는 공개**(2026-12-14 사용자 요청): 비공개일 때 Actions 무료 시간이 바닥나 build_and_deploy가 '결제 실패/지출 한도' 메시지로 시작조차 안 됐음(202). 그런 실패는 테스트가 아니라 결제 문제 → `gh api -X POST repos/songjh000043-max/-/actions/runs/<id>/rerun-failed-jobs`. 저장소 설정(공개/비공개)은 세션 프록시가 막아 사용자가 직접 바꿔야 함. 공개라 비밀 키를 커밋하지 말 것.
-- 테스트 실패 시 배포 안 됨(안전장치). 그래서 로컬에서 전체 브라우저 스위트(~4.5분)를 매번 돌릴 필요 없음.
+- **빠른 배포 `[fast]`**(2026-12-14 사용자 '이걸로 가자'): 커밋 메시지(push의 마지막 커밋)에 `[fast]`가 있으면 verify(~11초) 통과 직후 `fast_deploy`가 Hosting만 배포(~1분), 브라우저 테스트는 그대로 돌아 결과만 알림 → 실패하면 바로 고쳐 다시 push. 화면·애니메이션 수정에만 씀. model/account/remote/storage/shared.mjs·firestore.rules/indexes가 바뀐 push는 `[fast]`여도 자동으로 전체 테스트 후 배포. 저장·동기화·학습 기록 로직(app.mjs의 mutate/store/persist 등 포함)을 건드리면 `[fast]` 쓰지 말 것.
+- 테스트 실패 시 배포 안 됨(안전장치, 빠른 배포 제외). 그래서 로컬에서 전체 브라우저 스위트(~4.5분)를 매번 돌릴 필요 없음.
 - 확인: `gh run list --repo songjh000043-max/- --limit 2`, `gh run watch <id> --exit-status`.
 - 커밋: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit`, push는 `-c push.negotiate=true`.
 - `package-lock.json`은 untracked(커밋 안 함). 운영 사이트는 샌드박스 셸에서는 접속 불가(프록시 403) → **사용자 크롬(Claude in Chrome)으로 확인** (10장).
