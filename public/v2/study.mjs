@@ -383,44 +383,48 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
  const host=p.closest('.question')||p.parentElement,layer=document.createElement('div');layer.className='blank-morph-layer';layer.setAttribute('aria-hidden','true');
  layer.style.cssText='position:absolute;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;z-index:2;pointer-events:none;overflow:visible';host.append(layer);
  const cb=layer.offsetParent||document.documentElement,hr=cb.getBoundingClientRect(),X=v=>v-hr.left-cb.clientLeft+cb.scrollLeft,Y=v=>v-hr.top-cb.clientTop+cb.scrollTop;
- const D=340,ease='cubic-bezier(.2,.8,.2,1)',anims=[],where=[],boxLayer=document.createElement('div'),wordLayer=document.createElement('div');layer.append(boxLayer,wordLayer);
+ const ease='cubic-bezier(.2,.8,.2,1)',anims=[],where=[],boxLayer=document.createElement('div'),wordLayer=document.createElement('div');layer.append(boxLayer,wordLayer);
  const at=(n,r,parent)=>{n.style.cssText+=';position:absolute;margin:0;left:'+X(r.x)+'px;top:'+Y(r.y)+'px;transform-origin:0 0;max-width:none';parent.append(n);return n};
  const sized=(n,r)=>{n.style.width=r.w+'px';n.style.height=r.h+'px';n.style.boxSizing='border-box';return n};
- const slide=(n,o,r)=>{const s=r.h?o.h/r.h:1,dx=o.x-r.x,dy=o.y-r.y;if(Math.abs(dx)>.5||Math.abs(dy)>.5||Math.abs(s-1)>.01)anims.push(n.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+s+')'},{transform:'none'}],{duration:D,easing:ease}))};
- const fadeOut=n=>anims.push(n.animate([{opacity:1},{opacity:0}],{duration:D*.5,easing:'ease-in',fill:'forwards'}));
- const fadeIn=n=>anims.push(n.animate([{opacity:0},{opacity:1}],{duration:D*.7,delay:D*.3,easing:'ease-out',fill:'backwards'}));
- // lead[i] = first letter of the piece letter i belongs to
+ // lead[i] = first letter of the piece letter i belongs to (same word, same line before and after)
  const lead=now.map(()=>-1);now.forEach((t,i)=>{if(t.k!=='c')return;const p_=now[i-1],q_=old[i-1],o=old[i];lead[i]=p_&&p_.k==='c'&&p_.word===t.word&&p_.line===t.line&&q_.line===o.line&&p_.node===t.node?lead[i-1]:i});
- // a piece glides when it moves with the rest of its old line (the whole line slides, even down a line); a piece that leaves its line-mates
- // (wraps to the next line or comes back up) fades out where it was and in where it goes — it would otherwise cut across the text
+ // Nothing may overlap at any moment (2026-12-14 사용자 '글자끼리, 상자랑 글자도 겹치지 않게'). Pieces that keep their line-mates and whose lines keep
+ // their order move straight from the old layout to the new one: on one line their left-to-right order holds at both ends, and between lines the
+ // top-to-bottom order holds at both ends, so it holds all the way (every edge moves linearly with the same timing). Every other piece — one that
+ // wraps away from its line, or a line that would merge into another — first fades out where it stands (nothing moves yet), and fades in at its
+ // final place only once the others have arrived. So: out → move → in.
  const heads=now.map((t,i)=>t.k==='b'||lead[i]===i?i:-1).filter(i=>i>=0),moveOf={},cross=[];
  const width=i=>old[i].k==='b'?old[i].w:now.reduce((n,t,k)=>lead[k]===i?n+old[k].w:n,0);
  for(const i of heads){const d=now[i].line-old[i].line;(moveOf[old[i].line]??={})[d]=(moveOf[old[i].line][d]||0)+Math.max(1,width(i))}
- for(const i of heads){const tally=moveOf[old[i].line],best=+Object.keys(tally).sort((x,y)=>tally[y]-tally[x]||Math.abs(x)-Math.abs(y))[0];cross[i]=now[i].line-old[i].line!==best}
- const across=(o,r)=>cross[now.indexOf(r)];
- // a fading piece still travels with its neighbours: out with the nearest gliding piece of its old line, in with the nearest of its new line
- const drift=(i,side)=>{const L=side==='old'?old[i].line:now[i].line,src=side==='old'?old:now;let best=null,bd=1e9;for(const j of heads){if(cross[j]||src[j].line!==L)continue;const dd=Math.abs(j-i);if(dd<bd){bd=dd;best=j}}return best==null?{x:0,y:0}:{x:now[best].x-old[best].x,y:now[best].y-old[best].y}};
- const fadeMove=(g,v,out)=>{if(Math.abs(v.x)>.5||Math.abs(v.y)>.5)anims.push(g.animate(out?[{translate:'0 0'},{translate:v.x+'px '+v.y+'px'}]:[{translate:-v.x+'px '+-v.y+'px'},{translate:'0 0'}],{duration:D,easing:ease,fill:'both'}))};
+ const target={};for(const L in moveOf){const t=moveOf[L];target[L]=+L+(+Object.keys(t).sort((x,y)=>t[y]-t[x]||Math.abs(x)-Math.abs(y))[0])}
+ let last=-1;const lineOK={};for(const L of Object.keys(target).map(Number).sort((x,y)=>x-y)){lineOK[L]=target[L]>last;if(lineOK[L])last=target[L]}
+ for(const i of heads)cross[i]=!lineOK[old[i].line]||now[i].line!==target[old[i].line];
+ const OUT=heads.some(i=>cross[i])?120:0,MOVE=300,IN_AT=OUT+MOVE-40,IN=220;
+ const slide=(n,o,r)=>{const s=r.h?o.h/r.h:1,dx=o.x-r.x,dy=o.y-r.y;if(Math.abs(dx)>.5||Math.abs(dy)>.5||Math.abs(s-1)>.01)anims.push(n.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+s+')'},{transform:'none'}],{duration:MOVE,delay:OUT,easing:ease,fill:'backwards'}))};
+ const fadeOut=n=>anims.push(n.animate([{opacity:1},{opacity:0}],{duration:OUT,easing:'ease-out',fill:'forwards'}));
+ const fadeIn=n=>anims.push(n.animate([{opacity:0},{opacity:1}],{duration:IN,delay:IN_AT,easing:'ease-out',fill:'backwards'}));
  const fonts=new Map(),font=el=>{if(!fonts.has(el)){const cs=getComputedStyle(el);fonts.set(el,'font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';letter-spacing:'+cs.letterSpacing+';color:'+cs.color+';line-height:normal;white-space:pre')}return fonts.get(el)};
  now.forEach((r,i)=>{const o=old[i];
-  if(r.k==='c'){if(lead[i]!==i)return;let j=i;const grp=[i];while(j+1<now.length&&lead[j+1]===i)grp.push(++j); // letters that sit together (same word, same line) before and after move as one piece
+  if(r.k==='c'){if(lead[i]!==i)return;let j=i;const grp=[i];while(j+1<now.length&&lead[j+1]===i)grp.push(++j);
    const mk=()=>{const s=document.createElement('span');s.textContent=grp.map(k=>now[k].text).join('');s.style.cssText=font(r.node.parentElement);return s};const n=at(mk(),r,wordLayer);
    for(const k of grp)where[k]={g:n,dx:now[k].x-r.x,dy:now[k].y-r.y,h:r.h};
-   if(across(o,r)){const g=at(mk(),o,wordLayer);if(r.h)g.style.transform='scale('+o.h/r.h+')';fadeOut(g);fadeIn(n);fadeMove(g,drift(i,'old'),true);fadeMove(n,drift(i,'new'),false)}else slide(n,o,r);return}
+   if(cross[i]){const g=at(mk(),o,wordLayer);if(r.h)g.style.transform='scale('+o.h/r.h+')';fadeOut(g);fadeIn(n)}else slide(n,o,r);return}
   if(r.open===o.open){const n=sized(at(inertGhost(styledClone(r.el)),r,boxLayer),r);where[i]={g:n,dx:0,dy:0,h:r.h};
-   if(across(o,r)){const g=sized(at(inertGhost(styledClone(r.el)),o,boxLayer),o);fadeOut(g);fadeIn(n);fadeMove(g,drift(i,'old'),true);fadeMove(n,drift(i,'new'),false)}else slide(n,o,r);return}
-  // the blank that opens/closes
+   if(cross[i]){const g=sized(at(inertGhost(styledClone(r.el)),o,boxLayer),o);fadeOut(g);fadeIn(n)}else slide(n,o,r);return}
+  // the blank that opens/closes: its box goes from the old rect to the new one with the others (or, when it changes line, the old box fades out
+  // and the new one grows inside its own final place after the others have moved), colours easing over, the answer fading in/out inside
   const opening=r.open,cs=getComputedStyle(r.el),src=from[r.idx]?.node,pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
   const n=inertGhost(styledClone(r.el));n.classList.remove('blank','revealed');n.classList.add('blank-morph-box');
   const inner=document.createElement('span'),textFrom=opening?n:(src?inertGhost(src.cloneNode(true)):null),cw=opening?r.w-pad:(from[r.idx]?.cw??o.w-pad),oneLine=opening?r.h<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4:(from[r.idx]?.lines??1)===1;
   inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':'');if(textFrom){inner.append(...textFrom.childNodes)}n.replaceChildren(inner);
   n.style.cssText+=';overflow:hidden;transform:none';
-  const dn=across(o,r)?drift(i,'new'):null,start=dn?{x:r.x-dn.x,y:r.y-dn.y,w:Math.min(o.w,r.w),h:o.h}:o;at(n,start,boxLayer);where[i]={g:n,dx:0,dy:0,h:0};
-  if(dn){if(src){const g=sized(at(inertGhost(src.cloneNode(true)),o,boxLayer),o);fadeOut(g);fadeMove(g,drift(i,'old'),true)}fadeIn(n)} // changes line: the old box fades where it was, the new one grows in at its place
-  anims.push(n.animate([{left:X(start.x)+'px',top:Y(start.y)+'px',width:start.w+'px',height:start.h+'px',backgroundColor:o.bg,borderColor:o.bc},{left:X(r.x)+'px',top:Y(r.y)+'px',width:r.w+'px',height:r.h+'px',backgroundColor:r.bg,borderColor:r.bc}],{duration:D,easing:ease,fill:'forwards'}));
-  anims.push(inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:260,delay:90,easing:'ease-out',fill:'backwards'}:{duration:160,easing:'ease-out',fill:'forwards'}))});
+  const jump=cross[i],start=jump?{x:r.x,y:r.y,w:Math.min(o.w,r.w),h:Math.min(o.h,r.h)}:o;at(n,start,boxLayer);where[i]={g:n,dx:0,dy:0,h:0};
+  if(jump){if(src){const g=sized(at(inertGhost(src.cloneNode(true)),o,boxLayer),o);fadeOut(g)}fadeIn(n)}
+  const t0=jump?IN_AT:OUT,dur=jump?IN+40:MOVE;
+  anims.push(n.animate([{left:X(start.x)+'px',top:Y(start.y)+'px',width:start.w+'px',height:start.h+'px',backgroundColor:o.bg,borderColor:o.bc},{left:X(r.x)+'px',top:Y(r.y)+'px',width:r.w+'px',height:r.h+'px',backgroundColor:r.bg,borderColor:r.bc}],{duration:dur,delay:t0,easing:ease,fill:'both'}));
+  anims.push(inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:240,delay:t0+(jump?40:90),easing:'ease-out',fill:'backwards'}:{duration:150,delay:jump?0:OUT,easing:'ease-out',fill:'both'}))});
  p.style.opacity='0'; // the real sentence (still clickable) waits underneath; layer and sentence swap in one step at the end
- const m=morph={layer,p,where,t:0};const done=()=>{if(morph===m)clearMorph()};m.t=setTimeout(done,D+400);Promise.all(anims.map(a=>a.finished)).then(done,done);
+ const m=morph={layer,p,where,t:0};const done=()=>{if(morph===m)clearMorph()};m.t=setTimeout(done,IN_AT+IN+500);Promise.all(anims.map(a=>a.finished)).then(done,done);
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
  if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,delay:160,easing:ease,fill:'backwards'});
  const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
