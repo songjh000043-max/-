@@ -91,6 +91,7 @@
 - 학습 세션은 `random` 플래그를 가짐: 이어서 학습할 때 덱의 랜덤 설정과 다르면 아직 안 본 카드(현재 포함)만 섞거나 덱 순서로 되돌림(startDeckStudy).
 - 카드 검색(홈 검색·다른 덱에서 가져오기)은 `M.cardSearchText`(문제·답·선지·인정답·해설·메모/설명·랩·출처 객체 값 전부)로. 덱 검색은 이름+설명.
 - 휴지통 카드 기록 `trash[].cards[]={item,index,after,pos}`: pos=덱 안 1-based 순서(휴지통 표시용 `M.trashOrigins`: '덱 · N번째 카드', 옛 항목은 '약'), after=삭제 때 같은 덱에서 바로 앞 카드 id(''=맨 앞, 2026-12-11 추가·옛 항목은 없음 → index로). `M.restore`는 after 뒤에 끼우고, 그 덱의 저장된 학습 세션(settings.sessions)에도 같은 자리로 되돌림(학습 중 삭제가 세션에서 빼므로 — 안 하면 복구해도 '이어서 학습'에 안 보여 사라진 것처럼 보임).
+- **순서 바꾸기 `M.reorder`/`sortLibrary`는 같은 부모 안에서 공유/내 항목을 따로 묶음**(2026-12-14: 홈 맨 위는 공유 덱과 내 덱이 둘 다 folderId null인데 화면은 따로라, 즐겨찾기로 만든 덱(홈 맨 위에 생김)을 끌면 '잘못된 순서'). 검사 수치 접기(`.lab-fold`)는 study의 문서 click 캡처가 높이·투명도로 여닫음(열 때 fitText 먼저, 닫을 땐 `.lab-closing` 후 open=false).
 - 변경은 항상 `ctx.mutate(state=>…)`(검증·저장·동기화 포함). 학습 세션은 `persist()`로 settings.sessions에 저장.
 
 ## 4b. 공유 드라이브 (2026-12-11)
@@ -163,8 +164,8 @@
 - 소흡 재교육 문족 128문항·사진 51장 JSON(20MB 때문에 2파일 분할) 존재했다고 기록.
 
 ## 8. 즉시 미리보기 (artifact)
-- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1797167609-d9d3).
-- 갱신: public/v2 최상위 파일(vendor 제외)을 /home/claude/preview로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
+- claude.ai 아티팩트 "Daily Cards 2.0 미리보기" slug `aaca5743-d7dc-4abe-946e-165de6d03eb4` (최신 version 1797214864-f4de).
+- 갱신: public/v2 최상위 파일(vendor·sw.js 제외)을 **세션 스크래치패드**(/tmp/claude-0/…/scratchpad/preview — publish_files는 /home/claude 경로를 못 읽음)로 복사, index.html `<title>` 뒤 claude:search meta 유지 →
   publish_files(slug, base_version=직전 version, 바뀐 파일만). CI 기다리지 않고 바로 보여줌. 확인은 artifact-emulator 스킬.
 - 비운영 호스트라 로그인/동기화 꺼짐(개발 미리보기 · 기기 내 저장), PDF 가져오기 불가, 서비스워커 없음.
   데이터: 운영 설정 → 백업 내보내기 → 미리보기 설정 → 백업 복원.
