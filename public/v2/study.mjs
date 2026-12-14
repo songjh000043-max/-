@@ -361,10 +361,31 @@ async function shareCard(ctx,c){if(!c)return;const shared=!!ctx.state.decks.find
 // Reveal / grading animation (FLIP): the question shrinks into place, choices slide to their new column, the answer and explanation ease in.
 const motionOK=()=>typeof matchMedia==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Cloze: a blank that opens (or closes) grows/shrinks to its new width instead of snapping, so the lines around it flow instead of jumping.
-function blankSnapshot(){const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height,one:el.getClientRects().length===1,open:el.classList.contains('revealed')}]));
- const p=document.querySelector('.active-study .study-type-cloze .prompt');if(p){const r=p.getBoundingClientRect();snap._prompt={x:r.left,y:r.top}}
+let morphLeft=[];const clearMorph=()=>{for(const n of morphLeft)n.remove();morphLeft=[]};
+function blankSnapshot(){clearMorph();const box=el=>{const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return{x:r.left,y:r.top,w:r.width,h:r.height,bg:cs.backgroundColor,bd:cs.borderTopColor}};
+ const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{...box(el),one:el.getClientRects().length===1,open:el.classList.contains('revealed')}]));
+ const p=document.querySelector('.active-study .study-type-cloze .prompt');if(p){const r=p.getBoundingClientRect();snap._prompt={x:r.left,y:r.top,w:r.width,h:r.height}}
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');snap._answer=ans?ans.getBoundingClientRect():null;return snap}
+// A blank that changes its number of lines (a long answer wrapping onto 2 lines) can't just widen in place: the rest of the sentence would re-wrap
+// every frame and the other blanks jump between lines (2026-12-14 사용자). Then the new layout is set at once and every blank box slides/grows from
+// where it was to where it is (empty coloured boxes, like the MCQ choice morph); the words fade up in their new lines.
+function blankMorph(from){const p=document.querySelector('.active-study .study-type-cloze .prompt');if(!p?.animate||!from._prompt)return false;
+ const blanks=[...p.querySelectorAll('.blank[data-index]')],changed=blanks.filter(el=>{const o=from[el.dataset.index];return o&&o.open!==el.classList.contains('revealed')});
+ if(!changed.some(el=>{const o=from[el.dataset.index];return Math.abs(el.getBoundingClientRect().height-o.h)>4}))return false;
+ const ease='cubic-bezier(.2,.8,.2,1)',D=340,fixed=(n,r)=>{n.style.cssText+=';position:fixed;margin:0;left:'+r.x+'px;top:'+r.y+'px;width:'+r.w+'px;height:'+r.h+'px;pointer-events:none;z-index:40;box-sizing:border-box';document.body.append(n);morphLeft.push(n);return n};
+ p.animate([{opacity:.15},{opacity:1}],{duration:300,easing:'ease-out'}); // the words settle into the new lines while the boxes slide
+ const boxes=[];for(const el of blanks){const o=from[el.dataset.index];if(!o)continue;const r=el.getBoundingClientRect(),cs=getComputedStyle(el),n=document.createElement('div');n.className='blank-morph-box';n.setAttribute('aria-hidden','true');fixed(n,o);
+  n.style.borderRadius=cs.borderTopLeftRadius;n.style.border=cs.borderTopWidth+' solid '+o.bd;n.style.background=o.bg;
+  const moved=n.animate([{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',backgroundColor:o.bg,borderColor:o.bd},{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',backgroundColor:cs.backgroundColor,borderColor:cs.borderTopColor}],{duration:D,easing:ease,fill:'forwards'});
+  el.animate([{opacity:0},{opacity:0,offset:D/(D+150)},{opacity:1}],{duration:D+150,easing:'linear'}); // the real blank stays hidden under its sliding box, then takes over as the box fades
+  boxes.push(moved.finished.then(()=>n.animate([{opacity:1},{opacity:0}],{duration:150,easing:'ease-out',fill:'forwards'}).finished).catch(()=>{}))}
+ const mine=[...morphLeft];Promise.all(boxes).then(()=>{for(const n of mine)n.remove();morphLeft=morphLeft.filter(n=>!mine.includes(n))});
+ const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
+ if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,delay:160,easing:ease,fill:'backwards'});
+ const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
+ return true}
 function playBlanks(from){
+ if(blankMorph(from))return;
  // the text block glides to where it settles (the explanation appearing/going below moves it) and the explanation eases in — no jumps
  const ease='cubic-bezier(.2,.8,.2,1)',p=document.querySelector('.active-study .study-type-cloze .prompt');
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
@@ -372,17 +393,15 @@ function playBlanks(from){
  const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
  const running=[];
  for(const el of document.querySelectorAll('.active-study .blank[data-index]')){const o=from[el.dataset.index];if(!o||!o.one||o.open===el.classList.contains('revealed')||!el.animate)continue;
- // the box grows/shrinks in width AND height (a long answer wraps onto 2+ lines — that used to skip the animation and jump, 2026-12-14);
- // the text sits in a block already at its final width, so it never re-wraps while the box moves — it is just uncovered
- el.style.display='inline-block';el.style.maxWidth='100%';el.style.verticalAlign='baseline';el.style.boxSizing='border-box';const r=el.getBoundingClientRect(),w=r.width,h=r.height;
- if(Math.abs(w-o.w)<2&&Math.abs(h-(o.h||h))<2){for(const k of ['display','maxWidth','verticalAlign','boxSizing'])el.style[k]='';continue}
- const cs=getComputedStyle(el),innerW=el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),inner=document.createElement('span');inner.className='blank-inner';inner.style.cssText='display:block;width:'+innerW+'px';inner.append(...el.childNodes);el.append(inner);el.style.overflow='hidden';el._blankInner=inner;
- const anim=el.animate([{width:o.w+'px',height:(o.h||h)+'px'},{width:w+'px',height:h+'px'}],{duration:h>(o.h||h)+4||o.h>h+4?360:300,easing:'cubic-bezier(.2,.8,.2,1)'});
- if(el.classList.contains('revealed'))inner.animate([{opacity:0},{opacity:1}],{duration:260,delay:90,easing:'ease-out',fill:'backwards'});
+ const box=el.closest('.prompt');el.style.display='inline-block';el.style.maxWidth='100%';el.style.verticalAlign='baseline';const w=el.getBoundingClientRect().width,fitsLine=!box||w<box.clientWidth-4;
+ if(!fitsLine||Math.abs(w-o.w)<2){el.style.display=el.style.maxWidth=el.style.verticalAlign='';continue}
+ el.style.whiteSpace='nowrap';el.style.overflow='hidden';el.style.textOverflow='clip';
+ const anim=el.animate([{width:o.w+'px'},{width:w+'px'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
+ if(el.classList.contains('revealed'))el.animate([{color:'transparent'},{color:getComputedStyle(el).color}],{duration:260,delay:90,easing:'ease-out',fill:'backwards'});
  running.push([el,anim])}
  // all blanks settle back to normal inline text together; if that reflows the lines, the text (and the explanation) glide the last bit instead of jumping
  if(running.length)Promise.all(running.map(([,a])=>a.finished.catch(()=>{}))).then(()=>{const parts=[p,document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer')].filter(Boolean),before=parts.map(e=>e.getBoundingClientRect().top);
-  for(const [el] of running){const inner=el._blankInner;if(inner?.parentNode===el){el.append(...inner.childNodes);inner.remove()}el._blankInner=null;for(const k of ['display','maxWidth','verticalAlign','boxSizing','overflow'])el.style[k]=''}
+  for(const [el] of running)for(const k of ['display','maxWidth','verticalAlign','whiteSpace','overflow','textOverflow'])el.style[k]='';
   parts.forEach((e,k)=>{const dy=before[k]-e.getBoundingClientRect().top;if(Math.abs(dy)>1&&e.isConnected)e.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:220,easing:ease})})})
  if(p?.animate&&from._prompt){const r=p.getBoundingClientRect(),dx=from._prompt.x-r.left,dy=from._prompt.y-r.top;if(Math.abs(dy)>1||Math.abs(dx)>1)p.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:380,easing:ease})} // measured after the blanks took their animated shape
 }
