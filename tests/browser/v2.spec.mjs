@@ -939,10 +939,18 @@ test('card navigator offers a way back to where studying had got to',async({page
  await page.locator('[data-action="study-jump-open"]').click();await expect(page.locator('.jump-resume')).toContainText('3번');await expect(page.locator('.jump-item.resume-here')).toHaveAttribute('data-index','2');
  await page.locator('.jump-resume').click();await expect(page.locator('.study-position')).toHaveText('3 / 4');await expect(page.locator('.prompt')).toHaveText('R3');
 });
+test('selection bar: 복사 → 붙여넣기 in another folder, and holding a dragged deck on 홈으로 moves it out of the folder',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});await open(page);await make(page,'folder','Box');await make(page,'deck','Copy me');await addBasic(page,'Q','A');await finishDeck(page,{manual:true});
+ await page.locator('#main [data-action="select-mode"]').click();await expect(page.locator('.selectionbar [data-action="bulk-color"]')).toHaveCount(0);await expect(page.locator('.selectionbar [data-action="bulk-star"]')).toHaveCount(0);
+ await page.locator('.decktile input[data-select]').first().check();await page.locator('.selectionbar [data-action="clip-copy"]').click();await expect(page.locator('.selectionbar')).toHaveCount(0);
+ await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toBeVisible();await page.locator('[data-action="clip-paste"]').click();await expect(page.locator('.decktile')).toHaveCount(1);await expect(page.locator('.decktile h3').first()).toContainText('Copy me');
+ const grip=page.locator('.decktile [data-drag-kind]').first(),back=page.locator('.folder-back');const g=await grip.boundingBox(),b=await back.boundingBox();
+ await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+20,g.y+20,{steps:4});await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await expect(back).toHaveClass(/spring-wait/);
+ await page.waitForTimeout(1300);await page.mouse.up();await expect(page.locator('.heading-path')).toHaveText('홈');await expect(page.locator('#main .decktile')).toHaveCount(2)});
 test('JSON export from home selection, deck editing selection and the study share button',async({page})=>{
  await open(page);await make(page,'deck','Export me');for(const n of ['A','B'])await addBasic(page,'Q'+n,'Ans'+n);await finishDeck(page,{manual:true});
  await page.locator('#main [data-action="select-mode"]').click();await page.locator('.decktile input[data-select]').first().check();
- const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-json"]').click()]);expect(dl.suggestedFilename()).toBe('Export me.json');
+ const [dl]=await Promise.all([page.waitForEvent('download'),(async()=>{await page.locator('.selectionbar [data-action="share-selected"]').click();await expect(page.locator('[data-export="text"]')).toBeVisible();await page.locator('[data-export="json"]').click()})()]);expect(dl.suggestedFilename()).toBe('Export me.json');
  const data=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(data.format).toBe('daily-cards');expect(data.cards.map(c=>c.front)).toEqual(['QA','QB']);expect(data.cards[0].back).toBe('AnsA');
  await page.locator('#main [data-action="select-mode"]').last().click();await expect(page.locator('.decktile input[data-select]')).toHaveCount(0);await page.waitForTimeout(300);
  const [dl3]=await Promise.all([page.waitForEvent('download'),(async()=>{await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="json"]').click()})()]);expect(JSON.parse((await import('node:fs')).readFileSync(await dl3.path(),'utf8')).cards).toHaveLength(2);
