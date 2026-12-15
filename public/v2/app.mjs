@@ -16,7 +16,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=219;
+export const RELEASE=220;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -484,7 +484,10 @@ async function navigateMenu(r){
  }finally{navigatingMenu=false;pendingActions--;touchUI()}
 }
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)navigateMenu(b.dataset.nav).catch(fail)});
-$('#brand').onclick=()=>navigateMenu('home').catch(fail);$('#menu').onclick=()=>{if(!ctx.locked)setSidebar(!$('#sidebar').classList.contains('open'))};$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
+$('#brand').onclick=()=>navigateMenu('home').catch(fail);$('#menu').onclick=()=>{if(!ctx.locked)setSidebar(!$('#sidebar').classList.contains('open'))};
+// 컴퓨터: 왼쪽 메뉴 숨기기/보이기 (user 2026-12-15), kept per device
+const sideHidden=h=>{document.documentElement.classList.toggle('side-hidden',h);$('#sideToggle').setAttribute('aria-pressed',String(h));$('#sideToggle').setAttribute('aria-label',h?'왼쪽 메뉴 보이기':'왼쪽 메뉴 숨기기')};try{sideHidden(!!localStorage.getItem('dc-side-hidden'))}catch{}
+$('#sideToggle').onclick=()=>{const h=!document.documentElement.classList.contains('side-hidden');sideHidden(h);try{localStorage.setItem('dc-side-hidden',h?'1':'')}catch{}if(ctx.route==='study')setTimeout(()=>draw(),290)};$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
 
 // Phones: locking the page for the drawer (overflow:hidden) let the browser move the scroll (600 → 202 → 0, 2026-12-12 '홈 스크롤 그대로') —
 // remember where the page was when the drawer opens and put it back when it closes; route() records this, not the moved value, as the 홈 position.
