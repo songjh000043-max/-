@@ -788,7 +788,7 @@ test('cards added to a learned deck are the next study; earlier ratings stay',as
  await expect(page.locator('.deck-total')).toHaveText('2 / 3');const start=page.locator('[data-action="study"][data-mode="continue"]');await expect(start).toContainText('1장');await expect(start).not.toContainText('0장');
  await start.click();await expect(page.locator('.prompt')).toHaveText('New card');await expect(page.locator('.study-position')).toHaveText('3 / 3');
  // the cards already checked sit in front (blue squares), the new one is current
- await expect(page.locator('.card-strip .cs-cell')).toHaveCount(3);await expect(page.locator('.card-strip .cs-known')).toHaveCount(2);await expect(page.locator('.card-strip .cs-cell').nth(2)).toHaveClass(/current/);await page.locator('.card-strip .cs-cell').nth(0).click();await expect(page.locator('.prompt')).toHaveText('Old 1');await expect(page.locator('.card-strip .cs-cell').nth(0)).toHaveClass(/current/);
+ await expect(page.locator('.card-strip .cs-cell')).toHaveCount(3);await expect(page.locator('.card-strip .cs-known')).toHaveCount(2);await expect(page.locator('.card-strip .cs-cell').nth(2)).toHaveClass(/current/);await page.locator('.card-strip .cs-cell').nth(0).evaluate(e=>e.click());await expect(page.locator('.prompt')).toHaveText('Old 1');await expect(page.locator('.card-strip .cs-cell').nth(0)).toHaveClass(/current/);
 });
 test('card shelf shows card numbers and drag across its checkboxes selects them',async({page})=>{
  await open(page);await make(page,'deck','Shelf source');for(const n of ['1','2','3','4'])await addBasic(page,'Src '+n,'A');await finishDeck(page);

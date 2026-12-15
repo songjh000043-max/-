@@ -16,7 +16,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=213;
+export const RELEASE=214;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -186,7 +186,7 @@ function animateView(oldSelectionRects=new Map(),oldItems=null){
  if(study){
   // Open the card like a short lift into focus; the controls stay in their final layout.
   motion(main.querySelector('.question')||main.querySelector('.summary-view'),[{opacity:.22,transform:'translateY(22px) scale(.965)'},{opacity:1,transform:'translateY(0) scale(1)'}],'study-enter',260);
-  for(const el of main.querySelectorAll('.study-heading,.active-study>.compact-progress,.active-study>.study-options,.study-dock'))motion(el,[{opacity:.35},{opacity:1}],'study-enter-controls',200);
+  for(const el of main.querySelectorAll('.study-heading,.active-study>.study-top>.compact-progress,.active-study>.study-options,.study-dock'))motion(el,[{opacity:.35},{opacity:1}],'study-enter-controls',200);
   return
  }
  if(route==='home'&&prior.route==='home'&&folder!==prior.folder){
