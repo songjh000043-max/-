@@ -376,9 +376,13 @@ function promptTokens(p){const out=[];let word=0;const r=document.createRange();
  return out}
 function blankSnapshot(){const box=el=>{const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return{x:r.left,y:r.top,w:r.width,h:r.height,cw:r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth),lines:el.getClientRects().length===1&&r.height<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4?1:2}};
  const p=document.querySelector('.active-study .study-type-cloze .prompt'),tokens=p?promptTokens(p):null;clearMorph();
- const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{...box(el),one:el.getClientRects().length===1,open:el.classList.contains('revealed'),node:styledClone(el)}]));
+ const snap=Object.fromEntries([...document.querySelectorAll('.active-study .blank[data-index]')].map(el=>[el.dataset.index,{...box(el),one:el.getClientRects().length===1,open:el.classList.contains('revealed'),node:wrapLike(styledClone(el),el)}]));
  if(p){const r=p.getBoundingClientRect();snap._prompt={x:r.left,y:r.top,w:r.width,h:r.height};snap._tokens=tokens}
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');snap._answer=ans?ans.getBoundingClientRect():null;return snap}
+// a morph copy of a multi-line answer keeps the real line breaks (balanced/keep-all wrapping of the sentence) — its own box wrapped elsewhere and jumped at the end (user 2026-12-15 '간성뇌증 애니 이상해')
+function wrapLike(copy,el){try{const lines=[];let cur='',top=null;const lh=parseFloat(getComputedStyle(el).lineHeight)||parseFloat(getComputedStyle(el).fontSize)||16;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),rg=document.createRange();
+ for(let t=w.nextNode();t;t=w.nextNode())for(let k=0;k<t.data.length;k++){rg.setStart(t,k);rg.setEnd(t,k+1);const r=[...rg.getClientRects()].find(x=>x.width>0);if(r&&top!==null&&r.top>top+lh/2){lines.push(cur);cur=''}if(r)top=r.top;cur+=t.data[k]}
+ lines.push(cur);if(lines.length<2)return copy;copy.textContent=lines.map(l=>l.trim()).join('\n');copy.style.whiteSpace='pre'}catch{}return copy}
 function blankMorph(from){const p=document.querySelector('.active-study .study-type-cloze .prompt'),old=from._tokens;if(!p?.animate||!old)return false;
  const now=promptTokens(p);if(now.length!==old.length||now.length>1500||now.some((t,i)=>t.k!==old[i].k||t.text!==old[i].text||t.split||old[i].split))return false;
  if(!now.some((t,i)=>t.k==='b'&&t.open!==old[i].open))return false;
@@ -477,15 +481,15 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
    const mk=()=>{const s=document.createElement('span');s.textContent=grp.map(k=>now[k].text).join('');s.style.cssText=font(r.node.parentElement);return s};const n=flowOf[i]?flow(mk,i,rectOf(old,i),rectOf(now,i)):at(mk(),r,wordLayer);
    for(const k of grp)where[k]={g:n,dx:now[k].x-r.x,dy:now[k].y-r.y,h:r.h};if(flowOf[i])return;
    if(cross[i]){const g=at(mk(),o,wordLayer);if(r.h)g.style.transform='scale('+o.h/r.h+')';fadeOut(g);fadeIn(n)}else slide(n,i,r);return}
-  if(r.open===o.open){if(flowOf[i]){const n=flow(()=>sized(inertGhost(styledClone(r.el)),r),i,o,r);where[i]={g:n,dx:0,dy:0,h:r.h};return}
-   const n=sized(at(inertGhost(styledClone(r.el)),r,boxLayer),r);where[i]={g:n,dx:0,dy:0,h:r.h};
-   if(cross[i]){const g=sized(at(inertGhost(styledClone(r.el)),o,boxLayer),o);fadeOut(g);fadeIn(n)}else slide(n,i,r);return}
+  if(r.open===o.open){if(flowOf[i]){const n=flow(()=>sized(wrapLike(inertGhost(styledClone(r.el)),r.el),r),i,o,r);where[i]={g:n,dx:0,dy:0,h:r.h};return}
+   const n=sized(at(wrapLike(inertGhost(styledClone(r.el)),r.el),r,boxLayer),r);where[i]={g:n,dx:0,dy:0,h:r.h};
+   if(cross[i]){const g=sized(at(wrapLike(inertGhost(styledClone(r.el)),r.el),o,boxLayer),o);fadeOut(g);fadeIn(n)}else slide(n,i,r);return}
   // the blank that opens/closes: its box goes from the old rect to the new one with the others (or, when it changes line, the old box fades out
   // and the new one grows inside its own final place after the others have moved), colours easing over, the answer fading in/out inside
   const opening=r.open,cs=getComputedStyle(r.el),src=from[r.idx]?.node,pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
-  const n=inertGhost(styledClone(r.el));n.classList.remove('blank','revealed');n.classList.add('blank-morph-box');
+  const n=wrapLike(inertGhost(styledClone(r.el)),r.el);n.classList.remove('blank','revealed');n.classList.add('blank-morph-box');
   const inner=document.createElement('span'),textFrom=opening?n:(src?inertGhost(src.cloneNode(true)):null),cw=opening?r.w-pad:(from[r.idx]?.cw??o.w-pad),oneLine=opening?r.h<parseFloat(cs.lineHeight)*1.6+parseFloat(cs.paddingTop)*2+4:(from[r.idx]?.lines??1)===1;
-  inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':'');if(textFrom){inner.append(...textFrom.childNodes)}n.replaceChildren(inner);
+  inner.style.cssText='display:block;width:'+Math.max(1,cw+.5)+'px'+(oneLine?';white-space:nowrap':textFrom?.textContent.includes('\n')?';white-space:pre':'');if(textFrom){inner.append(...textFrom.childNodes)}n.replaceChildren(inner);
   n.style.cssText+=';overflow:hidden;transform:none;box-sizing:border-box';
   const jump=!boxPath[i],start=jump?{x:r.x,y:r.y,w:Math.min(o.w,r.w),h:Math.min(o.h,r.h)}:o;at(n,start,boxLayer);where[i]={g:n,dx:0,dy:0,h:0};
   if(jump){if(src){const g=sized(at(inertGhost(src.cloneNode(true)),o,boxLayer),o);fadeOut(g)}fadeIn(n)}
@@ -522,7 +526,7 @@ function playBlanks(from){
 }
 // Parts of the card that keep their identity across reveal/grading (and back); each glides from where it was, whatever leaves fades where it was.
 const REVEAL_PARTS=[['head','.study-question-body>.row.between'],['note','.study-card-note'],['labs','.lab-panel'],['count','.mcq-count'],['photo','.stem-photo'],['hint','.mcq-edit-hint'],['fphoto','.study-question-body>img'],['flashans','.flash-answer'],['sideans',':scope>.answer'],['bodyans','.study-question-body .answer']];
-const GHOST_STYLE=['width','height','flex','align-items','justify-content','font-size','font-weight','font-family','line-height','letter-spacing','color','background-color','border-top','border-right','border-bottom','border-left','border-radius','padding-top','padding-right','padding-bottom','padding-left','text-align','white-space','display','gap','box-shadow'];
+const GHOST_STYLE=['width','height','word-break','overflow-wrap','flex','align-items','justify-content','font-size','font-weight','font-family','line-height','letter-spacing','color','background-color','border-top','border-right','border-bottom','border-left','border-radius','padding-top','padding-right','padding-bottom','padding-left','text-align','white-space','display','gap','box-shadow'];
 // Copy with its look frozen inline, so it still looks right after it leaves the card (ghosts live on <body>).
 // A leftover copy only for the fade: no actions, ids or classes that the app (or tests) look up.
 const GHOST_DROP=['prompt','mcq-count','choice','stem-zoom','choice-zoom','mcq-edit-hint','study-card-note','lab-panel','study-question-body','stem-photo','flash-answer','flash-a','flash-q','answer'];

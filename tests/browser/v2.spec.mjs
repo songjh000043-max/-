@@ -1343,7 +1343,7 @@ test('blanks open with one motion (one line or two): the opened box grows in pla
  await page.setViewportSize({width:390,height:844});await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Cloze wrap',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'cloze',front:'치핵의 치료는 {{PPH(Stapled hemorrhoidopexy)}}: {{Dentate line}} 위쪽 직장 점막을 원형 절제한다.',back:''}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();const long=page.locator('.blank[data-index="0"]'),short=page.locator('.blank[data-index="1"]');await expect(long).toBeVisible();
- const during=async el=>el.evaluate(()=>[...document.querySelectorAll('.blank-morph-box')].map(n=>n.textContent));
+ const during=async el=>el.evaluate(()=>[...document.querySelectorAll('.blank-morph-box')].map(n=>n.textContent.replace(/\s+/g,' ')));
  await short.click();await expect(short).toHaveClass(/revealed/);expect(await during(short)).toEqual(['Dentate line']);await expect(page.locator('.blank-morph-box')).toHaveCount(0);
  await long.click();await expect(long).toHaveClass(/revealed/);expect(await during(long)).toEqual(['PPH(Stapled hemorrhoidopexy)']);
  expect(await short.evaluate(el=>el.getAnimations().every(a=>!a.effect.getKeyframes().some(k=>k.opacity!=null&&Number(k.opacity)<1)))).toBe(true);
