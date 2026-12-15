@@ -144,7 +144,8 @@ test('compact writer and file attachment preserve note through study and import'
 test('polished toolbar, stable shelf toggle, rounded palette and switches retain DOM',async({page})=>{
  await open(page);await make(page,'deck','Polished');
  const toolbar=page.locator('.unified-tools'),toggle=toolbar.locator('[data-action="work-copy"]');
- await expect(toolbar.locator('button')).toHaveCount(8);await expect(toolbar.locator('.tools-more')).toBeHidden(); // 8th = phone 三 (hidden on desktop)
+ await expect(toolbar.locator('button')).toHaveCount(9);await expect(toolbar.locator('.tools-more')).toBeHidden(); // 9th = phone 三 (hidden on desktop)
+ await expect(toolbar.locator('button').first()).toHaveAttribute('data-action','attach-file');await expect(toolbar.locator('[data-action="attach-file"]')).toHaveClass(/primary/);await expect(toolbar.locator('[data-action="copy-ai-format"]')).toBeVisible(); // 파일 첨부 leads, AI 형식 복사 beside it (2026-12-16)
  await expect(toolbar.locator('[data-action="work-export"]')).toHaveCount(1);await expect(toolbar.locator('[data-action="bulk-editor"]')).toHaveCount(0);await expect(toolbar).toContainText('카드 직접 작성');await expect(toolbar).toContainText('다른 덱에서 가져오기');
  await expect(page.locator('#workStatus')).toHaveCount(0);await expect(page.locator('#pickColor')).toHaveCSS('border-radius','50%');
  await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(toggle.locator('.t-long')).toHaveText('다른 덱에서 가져오기');await expect(page.locator('#cardShelf')).toBeVisible();
@@ -1365,4 +1366,19 @@ test('blanks open with one motion (one line or two): the opened box grows in pla
  await long.click();await expect(long).toHaveClass(/revealed/);expect(await during(long)).toEqual(['PPH(Stapled hemorrhoidopexy)']);
  expect(await short.evaluate(el=>el.getAnimations().every(a=>!a.effect.getKeyframes().some(k=>k.opacity!=null&&Number(k.opacity)<1)))).toBe(true);
  await expect(page.locator('.blank-morph-box')).toHaveCount(0);await expect(long).toHaveText('PPH(Stapled hemorrhoidopexy)');await expect(short).toHaveText('Dentate line');
+});
+
+test('card title (note) leads in the deck card list and the study card list; the AI JSON format copies and its example imports',async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']).catch(()=>{});await page.setViewportSize({width:1280,height:850});await open(page);
+ const state={schema:2,folders:[],decks:[{id:'d1',name:'Titles',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'basic',front:'Charcot triad?',back:'Fever, RUQ pain, jaundice',note:'2024 기본평가 3번'},{id:'c2',deckId:'d1',type:'basic',front:'No title card',back:'A'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('.study-jump-open').first().click();
+ await expect(page.locator('.jump-item').first().locator('.jump-title')).toHaveText('2024 기본평가 3번');await expect(page.locator('.jump-item').first().locator('.jump-meta')).toContainText('Charcot triad?');await expect(page.locator('.jump-item').nth(1).locator('.jump-front')).toHaveText('No title card');
+ await page.keyboard.press('Escape');await navTo(page,'home');await page.locator('.decktile [data-action="open-deck"]').first().click();
+ const row=page.locator('.cardrow').first();await expect(row.locator('.card-title-preview')).toHaveText('2024 기본평가 3번');await expect(row.locator('.card-prompt-preview')).toHaveText('Charcot triad?');
+ const sizes=await row.evaluate(r=>[parseFloat(getComputedStyle(r.querySelector('.card-title-preview')).fontSize),parseFloat(getComputedStyle(r.querySelector('.card-prompt-preview')).fontSize)]);expect(sizes[0]).toBeGreaterThan(sizes[1]);
+ await page.locator('[data-action="copy-ai-format"]').first().click();await expect(page.locator('#toast')).toContainText('형식을 복사');
+ const text=await page.evaluate(()=>navigator.clipboard.readText()).catch(()=>'');if(text){expect(text).toContain('correctIndices');expect(text).toContain('카드 제목')}
+ const example=await page.evaluate(async()=>{const m=await import('./ai-format.mjs');const t=m.AI_FORMAT_PROMPT;return t.slice(t.lastIndexOf('예시')+3).trim()});
+ const parsed=await page.evaluate(async ex=>{const M=await import('./model.mjs');const r=M.parseImportJSON(ex);return {n:r.cards.length,warn:r.warnings.length,types:r.cards.map(c=>c.type).join(',')}},example);expect(parsed).toEqual({n:5,warn:0,types:'basic,mcq,cloze,text,image'});
 });
