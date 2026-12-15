@@ -1071,7 +1071,7 @@ test('turning on 정답 시 자동 이동 on a quiz already answered right moves
  await page.locator('[data-action="study"][data-mode="continue"]').click();await openOpts(page);const sw=page.locator('.study-options [data-pref="autoCorrectQuiz"]');await expect(sw).not.toBeChecked();
  await page.locator('[data-action="study-choice"][data-index="1"]').evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('오답');
  await sw.evaluate(e=>e.click());await expect(sw).toBeChecked();await page.waitForTimeout(300);await expect(page.locator('.prompt')).toHaveText('Q1'); // wrong: stays
- await sw.evaluate(e=>e.click());await expect(sw).not.toBeChecked();await page.locator('[data-action="study-skip"],[data-action="study-next"]').first().click();await expect(page.locator('.prompt')).toHaveText('Q2');
+ await sw.evaluate(e=>e.click());await expect(sw).not.toBeChecked();await page.waitForTimeout(300);await page.locator('[data-action="study-skip"],[data-action="study-next"]').first().click();await expect(page.locator('.prompt')).toHaveText('Q2');await page.waitForTimeout(300);
  await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');await expect(page.locator('.prompt')).toHaveText('Q2');
  await sw.evaluate(e=>e.click());await expect(page.locator('.prompt')).toHaveText('Q3');
 });
