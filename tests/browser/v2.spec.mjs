@@ -1370,6 +1370,21 @@ test('blanks open with one motion (one line or two): the opened box grows in pla
  await expect(page.locator('.blank-morph-box')).toHaveCount(0);await expect(long).toHaveText('PPH(Stapled hemorrhoidopexy)');await expect(short).toHaveText('Dentate line');
 });
 
+test('a deck\'s wrong answers become a new deck or JSON on the clipboard (deck export chooser and study summary)',async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']).catch(()=>{});await page.setViewportSize({width:1280,height:850});await open(page);
+ const card=(id,front)=>({id,deckId:'d1',type:'basic',front,back:'A '+id});
+ const state={schema:2,folders:[],decks:[{id:'d1',name:'Renal',folderId:null,color:'none',description:''}],cards:[card('c1','First'),card('c2','Second'),card('c3','Third')],ratings:{c1:'missed',c2:'known',c3:'missed'},events:[],trash:[],media:{},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');
+ await page.locator('[data-action="deck-export"][data-id="d1"]').click();await expect(page.locator('.share-section-label')).toContainText('2장');
+ await page.locator('[data-export="missed-json"]').click();await expect(page.locator('#toast')).toContainText('2장을 JSON');
+ const json=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));const cards=json.decks?json.decks[0].cards:json.cards;
+ expect(cards.map(c=>c.front)).toEqual(['First','Third']);
+ await page.locator('[data-action="deck-export"][data-id="d1"]').click();await page.locator('[data-export="missed-deck"]').click();
+ await expect(page.locator('.workshop')).toBeVisible();await expect(page.locator('.cardrow')).toHaveCount(2);
+ await page.locator('[data-action="work-commit"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Renal 오답',exact:true})).toHaveCount(1);
+});
 test('a sound file on the question plays right away, keeps playing when the answer is revealed, and stops on the next card; JSON import takes audio/video',async({page})=>{
  await open(page);
  const wav=(()=>{const sr=8000,n=sr*3,b=Buffer.alloc(44+n*2);b.write('RIFF',0);b.writeUInt32LE(36+n*2,4);b.write('WAVE',8);b.write('fmt ',12);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(sr,24);b.writeUInt32LE(sr*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*2,40);for(let k=0;k<n;k++)b.writeInt16LE(Math.round(Math.sin(k/6)*800),44+k*2);return 'data:audio/wav;base64,'+b.toString('base64')})();
