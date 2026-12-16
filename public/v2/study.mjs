@@ -916,10 +916,23 @@ function pinTick(){pinQueued=false;const head=document.querySelector('.active-st
  for(let e=head.parentElement;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll|hidden|clip)/.test(cs.overflowY))vis=Math.max(vis,e.getBoundingClientRect().top+e.clientTop)}
  const pin=(el,top,limit)=>{if(!el)return 0;const cur=parseFloat(el.dataset.pin||0)||0,r=el.getBoundingClientRect(),natural=r.top-cur,room=limit-(natural+r.height);let shift=Math.max(0,Math.min(top-natural-2,room));if(shift<1)shift=0; // 2px slack: the head's own top padding may tuck under the edge — at rest it used to sit pinned by ~2px and twitch when animations toggled the clipping
   if(Math.abs(shift-cur)>.5){el.dataset.pin=shift;el.style.transform=shift?'translateY('+shift+'px)':'';}el.classList.toggle('stuck',shift>0);return shift?r.height:0};
- const body=head.parentElement.getBoundingClientRect(),hh=pin(head,vis,body.bottom);
+ // When the head's own nearest clipping box is the one that scrolls, CSS sticky (style.css) keeps it at the top with no lag — the hand pin
+ // trailed the scroll by a frame, so scrolling up dropped the row ~20px and showed the question above it (user 2026-12-16 '위의 바가 흔들리고').
+ // Only when an outer box scrolls instead (sticky would be trapped) do we pin by hand.
+ let own=null;for(let e=head.parentElement;e&&e!==document.body;e=e.parentElement){if(/(auto|scroll|hidden|clip)/.test(getComputedStyle(e).overflowY)){own=e;break}}
+ let outer=false;if(own)for(let e=own.parentElement;e&&e!==document.body;e=e.parentElement){if(e.scrollTop>0&&/(auto|scroll)/.test(getComputedStyle(e).overflowY)){outer=true;break}}
+ const viaSticky=!!own&&own.scrollHeight>own.clientHeight+1&&!outer&&scrollY<=0; // an outer box (or the page) is scrolled: sticky in `own` cannot follow thathead.classList.toggle('pin-js',!viaSticky);
+ let hh=0;if(viaSticky){if(head.dataset.pin){head.removeAttribute('data-pin');head.style.transform=''}if(innerWidth>850){const t=-(parseFloat(getComputedStyle(own).paddingTop)||0)+'px';if(head.style.top!==t)head.style.top=t} /* sticky stops at the scroller's padding edge: pull it up to the real edge so no text shows above it */const st=own.scrollTop>0;head.classList.toggle('stuck',st);hh=st?head.getBoundingClientRect().height:0}
+ else{const body=head.parentElement.getBoundingClientRect();hh=pin(head,vis,body.bottom)}
  // the count pill can sit in its own scroller (photo questions: the choices column scrolls by itself) — measure ITS clipping ancestors,
  // and keep it just under the head row when that is pinned or sits lower (2026-12-12 '스크롤 내렸는데 갑자기 안 따라와')
- const count=document.querySelector('.active-study .mcq-count');if(count){let top=Math.max(0,header?header.getBoundingClientRect().bottom:0);
+ const count=document.querySelector('.active-study .mcq-count');
+ if(count&&innerWidth>850){let own2=null;for(let e=count.parentElement;e&&e!==document.body;e=e.parentElement){if(/(auto|scroll|hidden|clip)/.test(getComputedStyle(e).overflowY)){own2=e;break}}
+  let out2=false;if(own2)for(let e=own2.parentElement;e&&e!==document.body;e=e.parentElement){if(e.scrollTop>0&&/(auto|scroll)/.test(getComputedStyle(e).overflowY)){out2=true;break}}
+  if(own2&&own2.scrollHeight>own2.clientHeight+1&&!out2&&scrollY<=0){if(count.dataset.pin){count.removeAttribute('data-pin');count.style.transform=''}
+   const t=((own2===own&&viaSticky?head.getBoundingClientRect().height:0)-(parseFloat(getComputedStyle(own2).paddingTop)||0)+4)+'px';if(count.style.position!=='sticky')count.style.position='sticky';if(count.style.top!==t)count.style.top=t;count.classList.toggle('stuck',own2.scrollTop>0);return}
+  if(count.style.position==='sticky'){count.style.position='';count.style.top=''}}
+ if(count){let top=Math.max(0,header?header.getBoundingClientRect().bottom:0);
   for(let e=count.parentElement;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll|hidden|clip)/.test(cs.overflowY))top=Math.max(top,e.getBoundingClientRect().top+e.clientTop)}
   const hb=head.getBoundingClientRect();if(hb.bottom>top&&head.compareDocumentPosition(count)&Node.DOCUMENT_POSITION_FOLLOWING)top=hb.bottom;
   const box=count.parentElement.getBoundingClientRect();pin(count,top+4,box.bottom)}}
