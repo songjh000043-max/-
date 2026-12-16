@@ -2,16 +2,16 @@
 // in the same chunked format as each user's own save. Everyone signed in may read it;
 // only the admin account may write (enforced by firestore.rules, not just by this code).
 import * as M from './model.mjs';
-import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,refsOf} from './storage.mjs';
+import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,refsOf,localParts} from './storage.mjs';
 
 export function makeShared(api,fs,user){
   const manifestRef=api.doc(fs,'shared','drive'),part=k=>api.doc(fs,'shared','drive','chunks',k);
   const isAdmin=!!user&&String(user.email||'').toLowerCase()===M.SHARED_ADMIN&&user.emailVerified!==false;
-  async function read(){
+  async function read({local}={}){
     const a=await api.getDocFromServer(manifestRef);
     if(!a.exists())return{revision:0,manifest:null,state:M.empty()};
     const m=a.data();
-    const state=await decode(m.manifest,async k=>{const d=await api.getDocFromServer(part(k));return d.exists()?d.data():null});
+    const state=await decode(m.manifest,async k=>{const d=await api.getDocFromServer(part(k));return d.exists()?d.data():null},{local:await localParts(local)});
     return{revision:m.revision,manifest:m.manifest,state};
   }
   async function head(){const a=await api.getDocFromServer(manifestRef);return a.exists()?a.data().revision:0}

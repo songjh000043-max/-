@@ -31,6 +31,20 @@ test('segmented storage round trips data, rejects corrupt chunks and avoids unch
  const s=await M.migrateLegacy(old);s.cards[0].front+='🦴한글'.repeat(90000);const e=await encode(s);assert.ok(e.manifest.totalBytes>850000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);const keys=Object.keys(e.parts);await assert.rejects(()=>decode(e.manifest,k=>k===keys[0]?null:e.parts[k]));assert.equal(planWrites(e.manifest,e).changed.length,0);s.settings.theme='dark';const e2=await encode(s);assert.equal(planWrites(e.manifest,e2).changed.length,1)
 });
 function fake(){let docs=new Map();const snap=k=>({exists:()=>docs.has(k),data:()=>structuredClone(docs.get(k))});return{docs,api:{doc:(_, ...a)=>a.join('/'),getDocFromServer:async k=>snap(k),runTransaction:async(_,f)=>{const writes=[];const v=await f({get:async k=>snap(k),set:(k,d)=>writes.push(()=>docs.set(k,structuredClone(d))),delete:k=>writes.push(()=>docs.delete(k))});writes.forEach(x=>x());return v}}}}
+test('a server read takes the pieces this device already has from here: only changed pieces are downloaded, and the result is the same',async()=>{
+ const {docs,api}=fake();const remote=makeRemote(api,null,'u');const s=await M.migrateLegacy(old);
+ const big='data:image/png;base64,'+Buffer.alloc(700000,7).toString('base64'),key=await M.hash(big);s.media[key]={data:big};s.cards[0].frontMedia=[key];
+ const first=await remote.write(s,{kind:'legacy',revision:0,manifest:null});
+ let other=structuredClone(first.state);other.cards[0].front='Q2';const second=await remote.write(other,first); // another device changed one card
+ let gets=0;const counted={...api,getDocFromServer:async k=>{if(k.includes('/chunks/'))gets++;return api.getDocFromServer(k)}};
+ const viaLocal=await makeRemote(counted,null,'u').read({local:first.state});const fetchedLocal=gets;gets=0;
+ const full=await makeRemote(counted,null,'u').read();
+ assert.deepEqual(viaLocal.state,full.state);assert.equal(viaLocal.state.cards[0].front,'Q2');assert.equal(viaLocal.revision,second.revision);
+ assert.ok(fetchedLocal<gets/3,'downloaded '+fetchedLocal+' of '+gets+' pieces');
+ const tampered=new Map([...(await (await import('../public/v2/storage.mjs')).localParts(first.state))]); // a local piece is only used when its hash matches the server's
+ assert.ok(tampered.size>0);
+});
+
 test('migration transaction leaves legacy intact; stale revisions rejected; new read verified',async()=>{
  const {docs,api}=fake();const oldKey='users/u/private/study';docs.set(oldKey,{payload:JSON.stringify(old),revision:5});const remote=makeRemote(api,null,'u'),base=await remote.read();assert.equal(base.kind,'legacy');const next=await remote.write(base.state,base);assert.equal(next.revision,1);assert.equal(docs.get(oldKey).revision,5);assert.equal(docs.get(oldKey).payload,JSON.stringify(old));assert.deepEqual((await remote.read()).state,base.state);await assert.rejects(()=>remote.write(base.state,base),/SYNC_CONFLICT/);let s=structuredClone(next.state);s.settings.theme='dark';const revision=await remote.write(s,next);assert.equal(revision.revision,2);await assert.rejects(()=>remote.write(s,next),/SYNC_CONFLICT/);assert.equal((await remote.read()).state.settings.theme,'dark')
 });

@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=227;
+export const RELEASE=228;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -505,7 +505,9 @@ if('ResizeObserver' in window)new ResizeObserver(sizeDrawer).observe(header);
 window.addEventListener('resize',sizeDrawer);window.addEventListener('resize',()=>{clearTimeout(window.__clampT);window.__clampT=setTimeout(markClampedDescriptions,150)});window.visualViewport?.addEventListener('resize',sizeDrawer);window.visualViewport?.addEventListener('scroll',sizeDrawer);sizeDrawer();
 // Shared drive: read the server copy and refresh this account's read-only mirror (personal study data is kept).
 async function loadShared({quiet=true}={}){const drive=ctx.sharedDrive;if(!drive||ctx.sharedLoading||ctx.sharedPending)return;ctx.sharedLoading=true;if(ctx.route==='home'&&ctx.drive==='shared')draw();
- try{const r=await drive.read();if(drive!==ctx.sharedDrive)return;ctx.sharedBase={revision:r.revision,manifest:r.manifest};
+ try{// nothing new on the server and this account already mirrors that save: skip the download (one small read instead of the whole drive)
+  if(!drive.isAdmin&&ctx.state.settings.sharedMirrorV===2&&Number.isInteger(ctx.state.settings.sharedRevision)&&drive.head){const rev=await drive.head();if(drive!==ctx.sharedDrive)return;if(rev===ctx.state.settings.sharedRevision){ctx.sharedAt=Date.now();ctx.sharedError='';if(!quiet)toast('공유 드라이브가 이미 최신이에요.');return}}
+  const r=await drive.read({local:ctx.state});if(drive!==ctx.sharedDrive)return;ctx.sharedBase={revision:r.revision,manifest:r.manifest};
   const mirrored=ctx.state.settings.sharedMirrorV===2&&ctx.state.settings.sharedRevision===r.revision&&ctx.state.decks.filter(d=>d.shared).length===r.state.decks.length;
   if(!mirrored)await mutate(s=>{M.applySharedMirror(s,r.state);s.settings.sharedRevision=r.revision;s.settings.sharedMirrorV=2},{allowShared:true,render:false});
   ctx.sharedAt=Date.now();ctx.sharedError='';if(!quiet)toast('공유 드라이브를 새로 불러왔어요.')}

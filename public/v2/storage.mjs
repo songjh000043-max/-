@@ -21,10 +21,25 @@ export function refsOf(manifest){
  for(const r of refs){if(!r||!/^([a-z]+|m_[a-f0-9]{64})_\d+$/.test(r.key)||! /^[a-f0-9]{64}$/.test(r.hash)||!Number.isInteger(r.size)||r.size<0||r.size>PART_LIMIT||seen.has(r.key))throw Error('저장 목록 검증 실패');seen.add(r.key)}
  if(refs.reduce((n,r)=>n+r.size,0)!==manifest.totalBytes)throw Error('저장 크기 불일치');return refs
 }
-export async function decode(manifest,read){
- const refs=refsOf(manifest),data=new Map();for(let i=0;i<refs.length;i+=12)await Promise.all(refs.slice(i,i+12).map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');data.set(r.key,d.payload)}));
+// Pieces this device already holds (same SHA-256 as the server's piece) are taken from here instead of downloaded again
+// (user 2026-12-17 '서버 불러오기·로딩이 너무 오래 걸려': every load fetched every chunk, photos/video included, 12 at a time).
+// The map is hash -> {payload, media key}; a piece found here is the same bytes, so it is not hashed a second time.
+const localCache=new WeakMap();
+export async function localParts(state){
+ if(!state||typeof state!=='object')return null;if(localCache.has(state))return localCache.get(state);
+ const map=new Map();try{
+  const add=async(value,mediaKey)=>{for(const payload of splitUtf8(JSON.stringify(value)))map.set(await hash(payload),{payload,mediaKey})};
+  for(const k of sections)if(state[k]!==undefined)await add(state[k],null);
+  for(const k of Object.keys(state.media||{}))if(/^[a-f0-9]{64}$/.test(k))await add(state.media[k],k);
+ }catch(e){console.warn('local parts',e);return null}
+ localCache.set(state,map);return map
+}
+export async function decode(manifest,read,{local=null}={}){
+ const refs=refsOf(manifest),data=new Map(),fromHere=new Map(),need=[];
+ for(const r of refs){const l=local?.get(r.hash);if(l&&bytes(l.payload)===r.size){data.set(r.key,l.payload);fromHere.set(r.key,l.mediaKey)}else need.push(r)}
+ for(let i=0;i<need.length;i+=32)await Promise.all(need.slice(i,i+32).map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');data.set(r.key,d.payload)}));
  const parse=a=>{if(!Array.isArray(a)||!a.length)throw Error('누락된 데이터 구역');return JSON.parse(a.map(x=>data.get(x.key)).join(''))};
- const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');s.media[k]=parse(a);if(await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
+ const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');s.media[k]=parse(a);if(!a.every(r=>fromHere.get(r.key)===k)&&await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
 }
 export function planWrites(previous,next){
  const old=new Map(previous?refsOf(previous).map(r=>[r.key,r]):[]),refs=refsOf(next.manifest),keys=new Set(refs.map(r=>r.key));

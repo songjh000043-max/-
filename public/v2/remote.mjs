@@ -1,6 +1,6 @@
 
 import {migrateLegacy} from './model.mjs';
-import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest} from './storage.mjs';
+import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts} from './storage.mjs';
 const conflict=()=>new Error('SYNC_CONFLICT');
 /* Explicitly invoked by v2 only. Legacy cloud document remains unchanged. */
 export function makeRemote(api,fs,uid){
@@ -14,10 +14,10 @@ export function makeRemote(api,fs,uid){
   for(const batch of batchParts(delta.changed))await api.runTransaction(fs,async tx=>{await checkBase(tx,base);for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
   return next.manifest
  }
- async function preserveBase(base){
+ async function preserveBase(base,state){
   if(base.kind!=='v2')return null;
   const existing=await get(historyRef(base.revision));if(existing.exists())return existing.data().manifest;
-  const previous=await read();if(previous.kind!==base.kind||previous.revision!==base.revision)throw conflict();
+  const previous=await read({local:state});if(previous.kind!==base.kind||previous.revision!==base.revision)throw conflict();
   const encoded=await encode(previous.state),manifest=await prepareHistory(encoded,null,base.revision,base);
   await api.runTransaction(fs,async tx=>{await checkBase(tx,base);const old=await tx.get(historyRef(base.revision));if(!old.exists())tx.set(historyRef(base.revision),historyData(base.revision,manifest,previous.state,null))});
   return manifest
@@ -29,19 +29,20 @@ export function makeRemote(api,fs,uid){
   const result=await api.getDocsFromServer(api.query(collection,...constraints));
   return result.docs.map(d=>{const {revision,savedAt,decks,cards}=d.data();return{revision,savedAt,decks,cards}})
  }
- async function readHistory(revision){
+ async function readHistory(revision,{local}={}){
   if(!Number.isSafeInteger(revision)||revision<1)throw Error('저장 버전 오류');
   const doc=await get(historyRef(revision));if(!doc.exists())throw Error('저장 이력을 찾을 수 없습니다.');
   const data=doc.data();if(data.revision!==revision)throw Error('저장 버전 오류');
-  const state=await decode(data.manifest,async k=>{const d=await get(historyPart(k));return d.exists()?d.data():null});
+  const state=await decode(data.manifest,async k=>{const d=await get(historyPart(k));return d.exists()?d.data():null},{local:await localParts(local)});
   return{revision,state}
  }
- async function read(){
+ async function read({local}={}){
+  const mine=await localParts(local); // what this device already has: only the other pieces are downloaded
   for(let attempt=0;attempt<3;attempt++){
    const a=await get(manifestRef);
    if(!a.exists()){const old=await get(legacy),again=await get(manifestRef);if(again.exists())continue;return{kind:'legacy',revision:old.exists()?old.data().revision:0,state:old.exists()?await migrateLegacy(JSON.parse(old.data().payload)):null,original:old.exists()?old.data().payload:null,manifest:null}}
    const m=a.data();try{
-    const state=await decode(m.manifest,async k=>{let d=await get(part(k));return d.exists()?d.data():null});
+    const state=await decode(m.manifest,async k=>{let d=await get(part(k));return d.exists()?d.data():null},{local:mine});
     const b=await get(manifestRef);if(!b.exists()||b.data().revision!==m.revision)continue;
     return{kind:'v2',revision:m.revision,manifest:m.manifest,state}
    }catch(e){const b=await get(manifestRef);if(b.exists()&&b.data().revision!==m.revision)continue;throw e}
@@ -77,7 +78,7 @@ export function makeRemote(api,fs,uid){
  async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{}}={}){
   const encoded=await encode(state),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   await onPrepared({digest,revision:rev});
-  const priorArchive=await preserveBase(base),archive=await prepareHistory(encoded,priorArchive,rev,base),history=historyData(rev,archive,state,Date.now());
+  const priorArchive=await preserveBase(base,state),archive=await prepareHistory(encoded,priorArchive,rev,base),history=historyData(rev,archive,state,Date.now());
   let next=reuseRefs(base.manifest,encoded),delta=planWrites(base.manifest,next);
   if(!delta.requiresStaging&&delta.changed.length+delta.removed.length+2<=449&&delta.writeBytes+new TextEncoder().encode(JSON.stringify(history)).length+2048<=5.5*1024*1024){
    await api.runTransaction(fs,async tx=>{
@@ -101,11 +102,11 @@ export function makeRemote(api,fs,uid){
   }
   return{kind:'v2',revision:rev,manifest:next.manifest,state}
  }
- async function recover(pending){
+ async function recover(pending,{local}={}){
   if(!pending)return null;const a=await get(manifestRef);
   if(!a.exists()||a.data().revision!==pending.revision||await manifestDigest(a.data().manifest)!==pending.digest)return null;
   // Verify the committed snapshot before acknowledging an interrupted upload.
-  const result=await read();return result.revision===pending.revision&&await manifestDigest(result.manifest)===pending.digest?result:null
+  const result=await read({local});return result.revision===pending.revision&&await manifestDigest(result.manifest)===pending.digest?result:null
  }
  async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
  return{read,write,head,recover,listHistory,readHistory}
