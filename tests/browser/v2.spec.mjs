@@ -1,4 +1,5 @@
 
+import {createHash} from 'node:crypto';
 import {test,expect} from '@playwright/test';
 const url='http://127.0.0.1:4173/v2/';
 async function open(page){await page.goto(url);await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#syncStatus')).toContainText('기기 내 저장')}
@@ -1368,6 +1369,23 @@ test('blanks open with one motion (one line or two): the opened box grows in pla
  await expect(page.locator('.blank-morph-box')).toHaveCount(0);await expect(long).toHaveText('PPH(Stapled hemorrhoidopexy)');await expect(short).toHaveText('Dentate line');
 });
 
+test('a sound file on the question plays right away, keeps playing when the answer is revealed, and stops on the next card; JSON import takes audio/video',async({page})=>{
+ await open(page);
+ const wav=(()=>{const sr=8000,n=sr*3,b=Buffer.alloc(44+n*2);b.write('RIFF',0);b.writeUInt32LE(36+n*2,4);b.write('WAVE',8);b.write('fmt ',12);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(sr,24);b.writeUInt32LE(sr*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*2,40);for(let k=0;k<n;k++)b.writeInt16LE(Math.round(Math.sin(k/6)*800),44+k*2);return 'data:audio/wav;base64,'+b.toString('base64')})();
+ const key=createHash('sha256').update(wav).digest('hex');
+ const state={schema:2,folders:[],decks:[{id:'d1',name:'Sounds',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'basic',front:'Which murmur?',back:'Mitral regurgitation',frontMedia:[key]},{id:'c2',deckId:'d1',type:'basic',front:'Plain card',back:'A'}],ratings:{},events:[],trash:[],media:{[key]:{data:wav}},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();
+ const real='.active-study>.study-stage:not(.swipe-peek-stage)>.question';
+ await expect(page.locator(real+' .av-slot.av-audio audio')).toHaveCount(1);
+ await expect.poll(()=>page.evaluate(sel=>{const a=document.querySelector(sel+' audio'),slot=a.closest('.av-slot');return !a.paused||slot.classList.contains('av-blocked')},real)).toBe(true);
+ await page.evaluate(sel=>{document.querySelector(sel+' audio').__mark=1},real);
+ await page.locator('[data-action="study-submit"]').first().click();await expect(page.locator(real+' .flash-a')).toHaveText('Mitral regurgitation');
+ expect(await page.evaluate(sel=>document.querySelector(sel+' audio').__mark,real)).toBe(1); // the same element moved over, not restarted
+ await page.locator('[data-action="study-next"],[data-action="study-skip"]').first().click();await expect(page.locator(real+' .prompt')).toContainText('Plain card');await expect(page.locator(real+' audio')).toHaveCount(0);
+ const parsed=await page.evaluate(async w=>{const M=await import('./model.mjs');const r=M.parseImportJSON(JSON.stringify([{front:'Q',back:'A',audio:w,video:'https://example.com/clip.mp4'}]));return r.cards[0].frontMedia.map(x=>x.slice(0,16))},wav);
+ expect(parsed).toEqual(['data:audio/wav;b','https://example.']);
+});
 test('card title (note) leads in the deck card list and the study card list; the AI JSON format copies and its example imports',async({page,context})=>{
  await context.grantPermissions(['clipboard-read','clipboard-write']).catch(()=>{});await page.setViewportSize({width:1280,height:850});await open(page);
  const state={schema:2,folders:[],decks:[{id:'d1',name:'Titles',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'basic',front:'Charcot triad?',back:'Fever, RUQ pain, jaundice',note:'2024 기본평가 3번'},{id:'c2',deckId:'d1',type:'basic',front:'No title card',back:'A'}],ratings:{},events:[],trash:[],media:{},settings:{}};
@@ -1380,5 +1398,5 @@ test('card title (note) leads in the deck card list and the study card list; the
  await page.locator('[data-action="copy-ai-format"]').first().click();await expect(page.locator('#toast')).toContainText('형식을 복사');
  const text=await page.evaluate(()=>navigator.clipboard.readText()).catch(()=>'');if(text){expect(text).toContain('correctIndices');expect(text).toContain('카드 제목')}
  const example=await page.evaluate(async()=>{const m=await import('./ai-format.mjs');const t=m.AI_FORMAT_PROMPT;return t.slice(t.lastIndexOf('예시')+3).trim()});
- const parsed=await page.evaluate(async ex=>{const M=await import('./model.mjs');const r=M.parseImportJSON(ex);return {n:r.cards.length,warn:r.warnings.length,types:r.cards.map(c=>c.type).join(',')}},example);expect(parsed).toEqual({n:5,warn:0,types:'basic,mcq,cloze,text,image'});
+ const parsed=await page.evaluate(async ex=>{const M=await import('./model.mjs');const r=M.parseImportJSON(ex);return {n:r.cards.length,warn:r.warnings.length,types:r.cards.map(c=>c.type).join(',')}},example);expect(parsed).toEqual({n:6,warn:0,types:'basic,mcq,cloze,text,image,mcq'});
 });

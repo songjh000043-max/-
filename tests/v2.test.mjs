@@ -297,7 +297,7 @@ test('JSON import normalizes answer numbers, letters, aliases, fences and reject
  assert.deepEqual(one('[{"front":"Q","back":"A","frontMedia":"data:image/png;base64,AA"}]').frontMedia,['data:image/png;base64,AA']);
  assert.equal(one('[{"front":"Q","answer":5}]').back,'5');
  assert.equal(one('{"cards":[{"front":"Q","back":"A","note":"n"}]}').note,'n');
- assert.throws(()=>M.parseImportJSON('[{"front":"Q","image":"q1.png","back":"x"}]'),/1번 카드: 사진 "q1.png"/);
+ assert.throws(()=>M.parseImportJSON('[{"front":"Q","image":"q1.png","back":"x"}]'),/1번 카드: 사진·음원·동영상 "q1.png"/);
  assert.throws(()=>M.parseImportJSON('[{"front":"Q",}]'),/JSON 형식 오류/);
  assert.throws(()=>M.parseImportJSON('[]'),/카드가 없습니다/);
  assert.throws(()=>M.parseImportJSON('[{"front":{"x":1},"back":"a"}]'),/front 값은 글자/);

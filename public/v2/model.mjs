@@ -15,7 +15,10 @@ export const colorCss=(v,fallback,none='var(--line)')=>{const c=color(v,fallback
 const unique=(a,label)=>{const s=new Set();for(const x of a){if(typeof x.id!=='string'||!x.id||s.has(x.id))throw Error(label+' ID 오류');s.add(x.id)}return s};
 export function empty(){return{schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system',autoGrade:true,shuffleChoices:true,gradingIndividual:true}}}
 export async function hash(value){const bytes=typeof value==='string'?new TextEncoder().encode(value):value;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
-export async function attachMedia(s,data){if(typeof data!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(data))throw Error('지원하지 않는 이미지 형식');const key=await hash(data);s.media[key]??={data};return key}
+// Pictures, and since 2026-12-16 also sound and video files (user '문제 동영상이랑 음원'): all live in s.media as {data:dataURL} under the same refs.
+export const MEDIA_DATA=/^data:(?:image\/(?:png|jpeg|gif|webp)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+)(?:;[a-z0-9-]+=[^;,]+)*;base64,/i;
+export const isDataMedia=v=>typeof v==='string'&&/^data:(?:image|audio|video)\//i.test(v);
+export async function attachMedia(s,data){if(typeof data!=='string'||!MEDIA_DATA.test(data))throw Error('지원하지 않는 사진·음원·동영상 형식');const key=await hash(data);s.media[key]??={data};return key}
 // optionMedia: optional photos per MCQ choice, aligned with options ([[ref…],[]…]).
 // optionNotes: optional short explanation per MCQ choice, aligned with options (['…','',…]); shown under each choice once answered.
 export function optionNotesFor(c,n){const src=Array.isArray(c?.optionNotes)?c.optionNotes:[];const out=Array.from({length:n??arr(c?.options).length},(_,i)=>String(src[i]??'').trim());return out.some(Boolean)?out:null}
@@ -36,7 +39,7 @@ export async function migrateLegacy(old){
   const d={...clone(c),deckId:map.get(c.category),type:TYPES.includes(c.type)?c.type:'basic',star:!!c.star,frontMedia:[],backMedia:[]};
   delete d.category;
   for(const [oldKey,newKey] of [['frontImage','frontMedia'],['backImage','backMedia']]){
-   const x=d[oldKey];if(typeof x==='string'&&x){if(x.startsWith('data:image/'))d[newKey].push(await attachMedia(s,x));else d[newKey].push(x)}
+   const x=d[oldKey];if(typeof x==='string'&&x){if(isDataMedia(x))d[newKey].push(await attachMedia(s,x));else d[newKey].push(x)}
    delete d[oldKey]
   }
   s.cards.push(d)
@@ -187,7 +190,7 @@ export function sentenceClozes(text){
  const tail=text.slice(start).trim();if(/\{\{[^{}]+\}\}/.test(tail))a.push(tail);return a
 }
 export async function duplicateMatches(s,c){
- const n=structuredClone(c);for(const side of ['frontMedia','backMedia'])n[side]=await Promise.all(arr(n[side]).map(v=>typeof v==='string'&&v.startsWith('data:image/')?hash(v):v));
+ const n=structuredClone(c);for(const side of ['frontMedia','backMedia'])n[side]=await Promise.all(arr(n[side]).map(v=>isDataMedia(v)?hash(v):v));
  const exact=duplicateCandidates(s,n);
  const norm=v=>normalizeText(v).replace(/[\p{P}\p{S}\s]+/gu,'');
  const bigrams=v=>{const a=Array.from(v.slice(0,4000)),m=new Map();for(let i=0;i<a.length-1;i++){const k=a[i]+a[i+1];m.set(k,(m.get(k)||0)+1)}return m};
@@ -245,7 +248,7 @@ export function applyLinkedEdits(s,plan,selected,verify=()=>{}){
 
 // JSON card import: accepts the documented format plus common variants produced by ChatGPT and similar tools.
 // Returns plain card objects for the review editor, or throws an Error whose message names the card and the problem.
-const IMPORT_ALIASES=['question','prompt','answer','choices','image','images','frontImage','backImage','correct','correctAnswer','answerIndex','answers','lab','labValues','problem','description','optionExplanations','choiceExplanations','optionComments','choiceNotes'];
+const IMPORT_ALIASES=['question','prompt','answer','choices','image','images','frontImage','backImage','correct','correctAnswer','answerIndex','answers','lab','labValues','problem','description','optionExplanations','choiceExplanations','optionComments','choiceNotes','audio','video','backAudio','backVideo'];
 const CIRCLED='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 export function stripCodeFence(text){
  const t=String(text).replace(/^﻿/,'').trim(),m=t.match(/```[a-zA-Z0-9_-]*[^\S\n]*\n([\s\S]*?)\n?```/);
@@ -259,9 +262,9 @@ function importText(v,where,key){
 function importList(v){if(v==null||v==='')return [];if(Array.isArray(v))return v;if(typeof v==='object')return Object.values(v);if(typeof v==='string')return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);return [v]}
 function importMedia(v,where){
  return importList(v).map(x=>{
-  if(typeof x!=='string')throw Error(where+': 사진 값은 글자(주소)여야 합니다.');const ref=x.trim();
-  if(/^data:image\//i.test(ref)||/^https?:\/\//i.test(ref))return ref;
-  throw Error(where+': 사진 "'+ref.slice(0,40)+'"을(를) 읽을 수 없습니다. 파일 이름은 쓸 수 없고, data:image/…;base64 형식이나 https 주소로 넣어 주세요.')
+  if(typeof x!=='string')throw Error(where+': 사진·음원·동영상 값은 글자(주소)여야 합니다.');const ref=x.trim();
+  if(/^data:(?:image|audio|video)\//i.test(ref)||/^https?:\/\//i.test(ref))return ref;
+  throw Error(where+': 사진·음원·동영상 "'+ref.slice(0,40)+'"을(를) 읽을 수 없습니다. 파일 이름은 쓸 수 없고, data:image/…·data:audio/…·data:video/…;base64 형식이나 https 주소로 넣어 주세요.')
  })
 }
 // One answer token -> 0-based option index, or -1. Numbers are 1-based answer numbers unless zeroBased.
@@ -316,8 +319,8 @@ export function parseImportJSON(text){
   c.note=importText(x.note??x.description,where,'note');
   {const labs=x.labs??x.lab??x.labValues;const t=Array.isArray(labs)?labs.map(v=>importText(v,where,'labs')).join('\n'):importText(labs,where,'labs');if(t.trim())c.labs=t;else delete c.labs}c.explanation=importText(x.explanation,where,'explanation');
   if(x.accepted!=null)c.accepted=importList(x.accepted).map(v=>importText(v,where,'accepted'));
-  c.frontMedia=importMedia(x.frontMedia??[x.frontImage,x.image,...importList(x.images)].filter(Boolean),where);
-  c.backMedia=importMedia(x.backMedia??[x.backImage].filter(Boolean),where);
+  c.frontMedia=importMedia([...(x.frontMedia!=null?importList(x.frontMedia):[x.frontImage,x.image,...importList(x.images)]),...importList(x.audio),...importList(x.video)].filter(Boolean),where);
+  c.backMedia=importMedia([...(x.backMedia!=null?importList(x.backMedia):[x.backImage]),...importList(x.backAudio),...importList(x.backVideo)].filter(Boolean),where);
   if(c.type==='mcq'){
    // A choice may be plain text or an object: {text|label, image|images|media}.
    // Photo-only choices: optionImages alone (no options) makes one choice per photo; an empty text next to a photo is fine too.
