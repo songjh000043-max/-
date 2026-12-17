@@ -56,8 +56,8 @@ const PREF = {
   shuffleChoices: '선지 순서를 무작위로',
 };
 const MODE = {
-  batch: '일괄 — 정답 개수만큼 고른 뒤 한 번에 채점',
-  individual: '개별 — 선지를 누를 때마다 바로 채점',
+  batch: '시험 모드 — 객관식은 고르기만, 플래시카드·빈칸·주관식은 답을 써서 끝까지 푼 뒤 한꺼번에 채점',
+  individual: '학습 모드 — 문제마다 바로 정답·해설',
 };
 const TARGET = 'button,[role="button"],[role="switch"],summary,label.inline-switch,label.switch-row,.grading-segment-option,a[href]';
 

@@ -1312,6 +1312,34 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
+test('시험 모드: flash, blank and 주관식 cards take typed answers, nothing is shown until the end, then all are graded together with my answers',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Exam',folderId:null,color:'none',description:'',studySettings:{gradingMode:'batch',random:false,shuffleChoices:false}}],cards:[
+  {id:'b',deckId:'a',type:'basic',front:'Charcot triad 중 열은?',back:'발열'},
+  {id:'z',deckId:'a',type:'cloze',front:'담관염의 3징후는 {{발열}}, {{황달}}이다.'},
+  {id:'t',deckId:'a',type:'text',front:'간성뇌증 치료제?',back:'락툴로스'},
+  {id:'m',deckId:'a',type:'mcq',front:'Gilbert?',options:['직접','간접'],correctIndex:1}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');
+ // flash card: a box to type in, and tapping the card or the reveal key does not show the answer
+ await expect(q.locator('#studyAnswer')).toBeVisible();await q.locator('.prompt').click();await expect(q.locator('.flash-answer')).toHaveCount(0);
+ await expect(page.locator('.study-batch-next')).toContainText('건너뛰기');await q.locator('#studyAnswer').fill(' 발열 ');await expect(page.locator('.study-batch-next')).toContainText('다음 문제');
+ await q.locator('#studyAnswer').press('Enter');
+ // blanks: one box each, Enter goes to the next blank and from the last to the next card
+ await expect(q.locator('.cloze-input')).toHaveCount(2);await expect(q.locator('.blank')).toHaveCount(0);
+ await q.locator('.cloze-input').nth(0).fill('발열');await q.locator('.cloze-input').nth(0).press('Enter');await expect(q.locator('.cloze-input').nth(1)).toBeFocused();
+ await q.locator('.cloze-input').nth(1).fill('복통');await q.locator('.cloze-input').nth(1).press('Enter');
+ // 주관식 left empty (skipped), MCQ answered
+ await expect(q.locator('#studyAnswer')).toBeVisible();await page.locator('.study-batch-next').click();
+ await q.locator('[data-action="study-choice"][data-index="1"]').evaluate(e=>e.click());await page.locator('.study-batch-next').click();
+ await expect(page.locator('.batch-review h1')).toHaveText('시험 결과');
+ await expect(page.locator('.batch-score strong').nth(0)).toHaveText('2');await expect(page.locator('.batch-score strong').nth(1)).toHaveText('1');await expect(page.locator('.batch-score strong').nth(2)).toHaveText('1');
+ await expect(page.locator('#batch-item-1 .bi-typed')).toContainText('복통');await expect(page.locator('#batch-item-1 .bi-answer')).toContainText('발열 / 황달');
+ // the deck setting reads 학습 / 시험
+ await page.locator('.batch-head [data-action="study-batch-done"]').click();await navTo(page,'home');await page.locator('[data-action="open-deck"]').click();
+ await expect(page.locator('.grading-segment')).toContainText('학습');await expect(page.locator('.grading-segment')).toContainText('시험');
+});
 test('a question can hold a table: drawn as a table in study, and quick edit has the 표 button and spreadsheet paste for the question',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});
  const front='다음 검사 결과로 가장 가능성 높은 진단은?\n| 검사 | 결과 |\n|---|---|\n| AST | 820 |\n| ALT | 1040 |';
