@@ -31,6 +31,17 @@ test('segmented storage round trips data, rejects corrupt chunks and avoids unch
  const s=await M.migrateLegacy(old);s.cards[0].front+='🦴한글'.repeat(90000);const e=await encode(s);assert.ok(e.manifest.totalBytes>850000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);const keys=Object.keys(e.parts);await assert.rejects(()=>decode(e.manifest,k=>k===keys[0]?null:e.parts[k]));assert.equal(planWrites(e.manifest,e).changed.length,0);s.settings.theme='dark';const e2=await encode(s);assert.equal(planWrites(e.manifest,e2).changed.length,1)
 });
 function fake(){let docs=new Map();const snap=k=>({exists:()=>docs.has(k),data:()=>structuredClone(docs.get(k))});return{docs,api:{doc:(_, ...a)=>a.join('/'),getDocFromServer:async k=>snap(k),runTransaction:async(_,f)=>{const writes=[];const v=await f({get:async k=>snap(k),set:(k,d)=>writes.push(()=>docs.set(k,structuredClone(d))),delete:k=>writes.push(()=>docs.delete(k))});writes.forEach(x=>x());return v}}}}
+test('랜덤 순서 keeps deck neighbours apart but stays a fair random order (2026-12-18 "골고루 안 섞이는 느낌")',async()=>{
+ const n=35,ids=Array.from({length:n},(_,i)=>'c'+i),pos=x=>Number(x.slice(1)),T=2000;
+ const plain=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ const near=o=>{let c=0;for(let i=1;i<o.length;i++)if(Math.abs(pos(o[i])-pos(o[i-1]))<=2)c++;return c};
+ let a=0,b=0;const first=new Array(n).fill(0),slot=new Array(n).fill(0);
+ for(let t=0;t<T;t++){const o=M.spreadShuffle(ids,pos);assert.deepEqual([...o].sort(),[...ids].sort());a+=near(o);b+=near(plain(ids));first[pos(o[0])]++;slot[o.indexOf('c17')]++}
+ assert.ok(a/T<0.3&&b/T>3,'neighbours side by side: spread '+(a/T).toFixed(2)+' vs plain '+(b/T).toFixed(2));
+ // every card can come first / the middle card can land anywhere, roughly evenly (expected 57 each)
+ assert.ok(Math.min(...first)>20&&Math.max(...first)<110,'first: '+first);assert.ok(Math.min(...slot)>20&&Math.max(...slot)<110,'slot: '+slot);
+ assert.deepEqual(M.spreadShuffle(['x','y'],pos).sort(),['x','y']);
+});
 test('a library with ~600 photos still saves: the part cap is not 512 any more (2026-12-18: 472 photos = 513 parts hit it at 54MB of 64MB)',async()=>{
  const s=await M.migrateLegacy(old);for(let i=0;i<600;i++){const d='data:image/png;base64,'+Buffer.from('p'+i).toString('base64'),k=await M.hash(d);s.media[k]={data:d};s.cards[i%s.cards.length].frontMedia=[...(s.cards[i%s.cards.length].frontMedia||[]),k]}
  const e=await encode(s);assert.ok(Object.keys(e.parts).length>600);assert.ok(new TextEncoder().encode(JSON.stringify(e.manifest)).length<500000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);

@@ -2,7 +2,7 @@
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck} from './model.mjs';
 import {validateCard,readImage,readMedia} from './editor.mjs';
 import {explanationHtml,tableFieldHead,textForAI,hasTable} from './table-text.mjs';
-import {cardInfo,trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile,folderDecks} from './model.mjs';
+import {spreadShuffle,cardInfo,trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile,folderDecks} from './model.mjs';
 import {$,esc,ib,icon,star,mediaImg,mediaUrl,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {clozeFieldHTML} from './cloze-edit.mjs';
@@ -57,20 +57,24 @@ async function persist(ctx,{rating=null,draw=true}={}){
  if(draw&&ctx.session===s&&ctx.route==='study')ctx.draw()
 }
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
+// deck position of each card (state order), so 랜덤 can keep deck neighbours apart
+const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x)};
 export async function startDeckStudy(ctx,deckId,mode){
  const deck=ctx.state.decks.find(d=>d.id===deckId);if(!deck)return ctx.toast('덱이 없습니다.');const cards=ctx.state.cards.filter(c=>c.deckId===deckId),valid=new Set(cards.map(c=>c.id)),saved=ctx.state.settings.sessions?.[deckId];
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
   cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(!s.mode)s.mode='continue';s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
   // The deck's 랜덤 setting changed since this session began: re-order the cards not studied yet (those already seen keep their places).
-  {const want=!!prefs(ctx.state,deck).random;if(!!s.random!==want){const head=s.ids.slice(0,s.i),rest=s.ids.slice(s.i);if(want){for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...head,...rest];s.random=want}}s.visited=new Set(s.visited||[]);s.attempts??={};learnedFirst(ctx,s,cards);
+  {const want=!!prefs(ctx.state,deck).random;if(!!s.random!==want){const head=s.ids.slice(0,s.i),rest=s.ids.slice(s.i);if(want){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:head}))}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...head,...rest];s.random=want}
+  // sessions shuffled the old way (plain shuffle, before 2026-12-18): the cards after the current one are spread once
+  else if(want&&!s.spread&&s.ids.length-s.i>2){const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);s.ids=[...head,...spreadShuffle(rest,deckPos(ctx),{after:head})]}if(s.random)s.spread=1}s.visited=new Set(s.visited||[]);s.attempts??={};learnedFirst(ctx,s,cards);
   // 랜덤 was switched while this card was on screen and it was never answered: it doesn't get to stay first — reorder from here
-  if(s.randomToggleCard){const tid=s.randomToggleCard;delete s.randomToggleCard;if(s.ids[s.i]===tid&&!['known','missed'].includes(ctx.state.ratings[tid])&&!s.results?.[tid]){const rest=s.ids.slice(s.i);if(s.random){for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}if(rest.length>1&&rest[0]===tid){const j=1+Math.floor(Math.random()*(rest.length-1));[rest[0],rest[j]]=[rest[j],rest[0]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...s.ids.slice(0,s.i),...rest];delete s.attempts[tid]}}s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await persist(ctx,{draw:false});ctx.go('study');return
+  if(s.randomToggleCard){const tid=s.randomToggleCard;delete s.randomToggleCard;if(s.ids[s.i]===tid&&!['known','missed'].includes(ctx.state.ratings[tid])&&!s.results?.[tid]){const rest=s.ids.slice(s.i);if(s.random){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:s.ids.slice(0,s.i)}));if(rest.length>1&&rest[0]===tid){const j=1+Math.floor(Math.random()*(rest.length-1));[rest[0],rest[j]]=[rest[j],rest[0]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...s.ids.slice(0,s.i),...rest];delete s.attempts[tid]}}s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await persist(ctx,{draw:false});ctx.go('study');return
  }
  // '학습' resumes an unfinished session. With none, every card — those already checked (다시 보기/암기 완료) pulled to the front
  // in deck order, the rest after them (shuffled if 랜덤) — starting at the first unchecked card. Card order in the deck is untouched.
  const learned=c=>['known','missed'].includes(ctx.state.ratings[c.id]),fresh=cards.filter(c=>!learned(c));
  ctx.folderId=deck.folderId;
- if(mode==='continue'&&fresh.length&&fresh.length<cards.length){const want=!!prefs(ctx.state,deck).random,rest=[...fresh];if(want)for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+ if(mode==='continue'&&fresh.length&&fresh.length<cards.length){const want=!!prefs(ctx.state,deck).random,rest=want?spreadShuffle(fresh,deckPos(ctx)):[...fresh];
   if(!want){await startStudy(ctx,cards,mode,deckId,{preserveOrder:true,startAt:cards.findIndex(c=>!learned(c)),random:false});return} // card numbers stay the deck's (user 2026-12-11); 다음 skips cards already checked
   const done=cards.filter(learned);await startStudy(ctx,[...done,...rest],mode,deckId,{preserveOrder:true,startAt:done.length,random:want});return}
  await startStudy(ctx,mode==='missed'?cards.filter(c=>ctx.state.ratings[c.id]==='missed'):cards,mode,deckId)
@@ -96,8 +100,8 @@ function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(c
  // always the first card not yet checked (user 2026-12-11), even if the last visit had jumped further ahead
  s.i=done.length;s.furthest=s.i}
 export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){
- if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');cancelAuto();const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
- ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),returnRoute:ctx.route==='favorites'?'favorites':'home',...(folderId?{folderId}:{}),elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
+ if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');cancelAuto();const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))ids=spreadShuffle(ids,deckPos(ctx));
+ ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),spread:1,returnRoute:ctx.route==='favorites'?'favorites':'home',...(folderId?{folderId}:{}),elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
  prepare(ctx);await persist(ctx,{draw:false});ctx.go('study')
 }
 function scheduleAuto(ctx,r,trigger){cancelAuto();const s=ctx.session,c=current(ctx);if(r!=='known'||!c||!autoAdvanceFor(ctx.state,trigger))return;const attempt=s.attemptId;const delay=0;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy&&autoAdvanceFor(ctx.state,trigger))studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},delay)}
@@ -794,7 +798,7 @@ export async function studyChange(ctx,x){
  if(x.dataset.prefScope==='study-deck'&&x.dataset.pref==='random'){
   const deck=deckFor(ctx),value=x.checked;if(ctx.locked||!s||s.busy||!deck){x.checked=!value;return true}
   cancelAuto();capture(s);const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);
-  if(value)for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+  if(value)rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:head}));
   else{const pos=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}
   s.ids=[...head,...rest];
   // back to in-order: every card returns to its deck number, the one on screen stays on screen

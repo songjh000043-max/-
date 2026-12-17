@@ -159,6 +159,28 @@ export function validAnswers(c){const a=answerIndices(c);return a.length>0&&new 
 export function answerNumbers(c){return typeof c.correctNumbers==='string'?c.correctNumbers:answerIndices(c).map(i=>i+1).join(', ')}
 export function answerText(c){return answerIndices(c).map(i=>c.options?.[i]??'').join(' / ')}
 export function grade(c,answer){if(c.type==='mcq'){const expected=answerIndices(c),selected=Array.isArray(answer)?answer:[answer];return validAnswers(c)&&selected.length===expected.length&&new Set(selected).size===selected.length&&selected.every(i=>Number.isInteger(i)&&expected.includes(i))}if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>normalizeText(a)&&normalizeText(a)===normalizeText(answer));return null}
+// 카드 랜덤 순서 (user 2026-12-18 '골고루 잘 안 섞이는 느낌'): a uniform shuffle often puts deck neighbours (cards written from the same
+// question or sentence, numbered together) right next to each other — about two such pairs per deck, plus near-neighbours.
+// This one is still random but keeps each card away from the deck neighbours of the last few cards: candidates are drawn at random,
+// the first that is at least `gap` deck positions away from the last 3 is taken (else the least crowded of 12 tries); the whole
+// order is built a few times and the least clumped one is kept. `pos(id)` = deck position; `after` = cards just shown before these.
+export function spreadShuffle(list,pos=null,{random=Math.random,after=[]}={}){
+ const n=list.length,P=(x,i)=>{const v=pos?pos(x):undefined;return Number.isFinite(v)?v:i};
+ const plain=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ if(n<3)return plain([...list]);
+ const total=n+after.length,gap=Math.max(2,Math.min(6,Math.round(total/8))),W=[1,.6,.35];
+ const crowd=(p,recent)=>{let c=0;for(let r=0;r<recent.length;r++){const d=Math.abs(p-recent[recent.length-1-r]);if(d<gap)c+=(gap-d)*W[r]}return c};
+ const start=after.map((x,i)=>P(x,-1-i)).slice(-3);
+ let best=null,bestScore=Infinity;
+ for(let attempt=0;attempt<6;attempt++){
+  const left=plain(list.map((x,i)=>({x,p:P(x,i)}))),out=[],recent=[...start];let score=0;
+  while(left.length){let pick=-1,low=Infinity;
+   for(let t=0;t<Math.min(12,left.length);t++){const k=Math.floor(random()*left.length),c=crowd(left[k].p,recent);if(c<low){low=c;pick=k;if(c===0)break}}
+   const [it]=left.splice(pick,1);out.push(it.x);recent.push(it.p);if(recent.length>3)recent.shift();score+=low}
+  if(score<bestScore){best=out;bestScore=score;if(score===0)break}
+ }
+ return best
+}
 // 선지 섞기: a plain shuffle leaves the answer on its original number 1 time in n (20% with five choices) — people who remember
 // "the answer was ③" felt it never moved (user 2026-12-12). If every answer would stay on its own number, shuffle once more:
 // it can still happen (about 1 in n²), just rarely.
