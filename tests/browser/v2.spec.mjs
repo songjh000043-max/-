@@ -1312,6 +1312,19 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
+test('phone: coming back to a graded MCQ shows the same text and explanation size as right after grading',async({page})=>{
+ await open(page);const exp=[...Array(4)].map((_,i)=>'해설 문장 '+(i+1)+' — 앞세로칸에는 가슴샘이 있는데 사춘기 이후 퇴화하여 지방조직으로 바뀐다.').join(' ');
+ const notes=['오답. 가는 위세로칸이다.','오답.','정답. 성인에서는 퇴화한 가슴샘이 지방조직으로 바뀌어 있다.','오답. 부위는 맞지만 림프조직은 어린이의 가슴샘에 해당한다.','오답. 다는 심장 부위다.'];
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Back',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual'}}],cards:[{id:'m',deckId:'a',type:'mcq',front:'가슴 옆면 방사선 사진에서 성인의 앞세로칸에 해당하는 부위와 주된 조직은?',back:exp,options:['가 – 지방조직','가 – 림프조직','나 – 지방조직','나 – 림프조직','다 – 림프조직'],optionNotes:notes,correctIndex:2},{id:'n',deckId:'a',type:'basic',front:'Next',back:'B'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.setViewportSize({width:390,height:760});await navTo(page,'home');await page.locator('.decktile [data-action="study"][data-mode="continue"]').click();
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');await expect(q).toBeVisible();await page.waitForTimeout(300);
+ const sizes=()=>q.evaluate(el=>{const f=e=>e?getComputedStyle(e).fontSize:'';return [f(el.querySelector('.prompt')),f(el.querySelector('.explanation-text')),f(el.querySelector('.choice-note')),el.classList.contains('exp-folded')].join('|')});
+ await page.locator('[data-action="study-choice"][data-index="1"]').first().evaluate(e=>e.click());await expect(q).toHaveClass(/has-side-answer/);await page.waitForTimeout(500);const graded=await sizes();
+ await page.locator('[data-dock="missed"] button,[data-dock="missed"]').first().click();await expect(q.locator('.prompt')).toContainText('Next');
+ await page.locator('[data-action="study-prev"]').first().evaluate(e=>e.click());await expect(q).toHaveClass(/has-side-answer/);await page.waitForTimeout(500);
+ expect(await sizes()).toBe(graded);
+});
 test('phone: grading an MCQ keeps the text size; a long explanation folds behind a 전체 해설 보기 bar under the choices',async({page})=>{
  await open(page);const exp=[...Array(14)].map((_,i)=>'해설 줄 '+(i+1)+' — 간외 담즙 정체와 간세포 손상의 감별에 대한 긴 설명').join('\n');
  const state={schema:2,folders:[],decks:[{id:'a',name:'Lock',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual'}}],cards:[{id:'m',deckId:'a',type:'mcq',front:'45세 남자가 건강검진에서 간접빌리루빈 상승 소견을 보였다. 가장 가능성 높은 진단은?',back:exp,options:['Dubin-Johnson','Crigler-Najjar','Gilbert','Rotor','Acute hepatitis'],correctIndex:2}],ratings:{},events:[],trash:[],media:{},settings:{}};
