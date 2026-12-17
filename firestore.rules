@@ -10,7 +10,7 @@ service cloud.firestore {
      && request.resource.data.manifest.schema == 2
      && request.resource.data.manifest.totalBytes is int
      && request.resource.data.manifest.totalBytes >= 0
-     && request.resource.data.manifest.totalBytes <= 67108864
+     && request.resource.data.manifest.totalBytes <= 134217728
      && request.resource.data.manifest.sections is map
      && request.resource.data.manifest.media is map;
   }
@@ -56,16 +56,19 @@ service cloud.firestore {
       && request.resource.data.revision > 0 && request.resource.data.manifest is map
       && request.resource.data.manifest.schema == 2
       && request.resource.data.manifest.totalBytes is int
-      && request.resource.data.manifest.totalBytes >= 0 && request.resource.data.manifest.totalBytes <= 67108864
+      && request.resource.data.manifest.totalBytes >= 0 && request.resource.data.manifest.totalBytes <= 134217728
       && request.resource.data.manifest.sections is map && request.resource.data.manifest.media is map
       && (request.resource.data.savedAt == null || request.resource.data.savedAt is int)
       && request.resource.data.decks is int && request.resource.data.decks >= 0
       && request.resource.data.cards is int && request.resource.data.cards >= 0;
+    // Old snapshots are pruned by the owner's app (keep the last 50 + one a day for 30 days, 2026-12-18).
+    allow delete: if owner(uid);
    }
    match /historyChunks/{chunk} {
     allow get, list: if owner(uid);
     allow create: if owner(uid) && chunk.matches('b_[0-9]{94}') && chunkValid();
     allow update: if owner(uid) && chunk.matches('b_[0-9]{94}') && chunkValid() && request.resource.data == resource.data;
+    allow delete: if owner(uid) && chunk.matches('b_[0-9]{94}');
    }
    match /chunks/{chunk} {
     allow get, list: if owner(uid);

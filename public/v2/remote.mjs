@@ -3,7 +3,18 @@ import {migrateLegacy} from './model.mjs';
 import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts} from './storage.mjs';
 const conflict=()=>new Error('SYNC_CONFLICT');
 /* Explicitly invoked by v2 only. Legacy cloud document remains unchanged. */
-export function makeRemote(api,fs,uid){
+// Which saved snapshots ('이전 기록') to keep (user 2026-12-18: '최근 50개 + 30일간 하루 1개'). Before this, all 3,323 were kept
+// (754MB of a 1GB free project). Anything newer than the head we read is kept too (it may be a save that is still being written).
+export const KEEP_RECENT=50,KEEP_DAYS=30;
+export function keepRevisions(versions,head,now=Date.now()){
+ const keep=new Set(),mine=versions.filter(v=>Number.isSafeInteger(v.revision)).sort((a,b)=>b.revision-a.revision);
+ for(const v of mine)if(v.revision>head)keep.add(v.revision);
+ for(const v of mine.filter(v=>v.revision<=head).slice(0,KEEP_RECENT))keep.add(v.revision);
+ const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()},seen=new Set();
+ for(const v of mine)if(v.revision<=head&&Number.isFinite(v.savedAt)&&now-v.savedAt<=KEEP_DAYS*864e5&&!seen.has(day(v.savedAt))){seen.add(day(v.savedAt));keep.add(v.revision)}
+ return keep
+}
+export function makeRemote(api,fs,uid,{token=null}={}){
  const legacy=api.doc(fs,'users',uid,'private','study'),manifestRef=api.doc(fs,'users',uid,'v2','manifest'),part=k=>api.doc(fs,'users',uid,'v2','manifest','chunks',k);
  const get=ref=>api.getDocFromServer(ref);
  const historyRef=rev=>api.doc(fs,'users',uid,'v2','manifest','history',String(rev)),historyPart=k=>api.doc(fs,'users',uid,'v2','manifest','historyChunks',k);
@@ -100,6 +111,7 @@ export function makeRemote(api,fs,uid){
    // Publication is already durable; cleanup failure must never turn it into an apparent failed upload.
    try{await cleanup(rev,next.manifest,delta.removed,true)}catch(e){console.warn('Deferred chunk cleanup',e.message)}
   }
+  if(token&&typeof localStorage!=='undefined')setTimeout(()=>pruneHistory().catch(e=>console.warn('history prune',e.message)),8000);
   return{kind:'v2',revision:rev,manifest:next.manifest,state}
  }
  async function recover(pending,{local}={}){
@@ -108,6 +120,34 @@ export function makeRemote(api,fs,uid){
   // Verify the committed snapshot before acknowledging an interrupted upload.
   const result=await read({local});return result.revision===pending.revision&&await manifestDigest(result.manifest)===pending.digest?result:null
  }
+ // Pruning old snapshots: names and two small fields are listed through the REST API with a field mask (the SDK would download every
+ // payload), the kept snapshots' manifests say which archive pieces are still needed, and only the rest is deleted — snapshots first,
+ // then pieces. At most MAX_DELETES writes a run (free plan: 20k writes a day), the rest the next time. Never pieces newer than head.
+ const PRUNE_EVERY=20*3600e3,MAX_DELETES=6000,pruneKey='dc-prune:'+uid;let pruning=false;
+ async function listMasked(collectionId,fields){
+  const project=fs?.app?.options?.projectId,t=await token();if(!project||!t)throw Error('no project');
+  const r=await fetch('https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents/users/'+uid+'/v2/manifest:runQuery',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId}],select:{fields:fields.map(fieldPath=>({fieldPath}))}}})});
+  if(!r.ok)throw Error('list '+collectionId+' '+r.status);
+  const num=v=>v?.integerValue!==undefined?Number(v.integerValue):v?.doubleValue!==undefined?Number(v.doubleValue):null;
+  return (await r.json()).filter(x=>x.document).map(x=>({id:x.document.name.split('/').pop(),revision:num(x.document.fields?.revision),savedAt:num(x.document.fields?.savedAt)}))
+ }
+ async function pruneHistory({force=false}={}){
+  if(!token||pruning||typeof fetch!=='function'||!api.writeBatch)return null;
+  let last=0;try{last=Number(localStorage.getItem(pruneKey))||0}catch{}
+  if(!force&&Date.now()-last<PRUNE_EVERY)return null;
+  pruning=true;try{
+   const top=await get(manifestRef);if(!top.exists())return null;const headRev=top.data().revision;
+   const versions=(await listMasked('history',['revision','savedAt'])).filter(v=>String(v.revision)===v.id),keep=keepRevisions(versions,headRev);
+   const needed=new Set();
+   for(const rev of keep){const d=await get(historyRef(rev));if(!d.exists())continue;for(const r of refsOf(d.data().manifest))needed.add(r.key)}
+   const dropDocs=versions.filter(v=>!keep.has(v.revision)&&v.revision<=headRev).map(v=>historyRef(v.revision));
+   const pieces=dropDocs.length>=MAX_DELETES?[]:(await listMasked('historyChunks',['size'])).map(c=>c.id).filter(id=>/^b_\d{94}$/.test(id)&&Number(id.slice(2,18))<=headRev&&!needed.has(id)).map(historyPart);
+   const all=[...dropDocs,...pieces].slice(0,MAX_DELETES);
+   for(let i=0;i<all.length;i+=450){const b=api.writeBatch(fs);for(const ref of all.slice(i,i+450))b.delete(ref);await b.commit()}
+   if(all.length===dropDocs.length+pieces.length)try{localStorage.setItem(pruneKey,String(Date.now()))}catch{}
+   return{kept:keep.size,snapshots:Math.min(dropDocs.length,all.length),pieces:Math.max(0,all.length-dropDocs.length)}
+  }finally{pruning=false}
+ }
  async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
- return{read,write,head,recover,listHistory,readHistory}
+ return{read,write,head,recover,listHistory,readHistory,pruneHistory}
 }

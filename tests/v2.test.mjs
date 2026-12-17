@@ -35,6 +35,25 @@ test('a library with ~600 photos still saves: the part cap is not 512 any more (
  const s=await M.migrateLegacy(old);for(let i=0;i<600;i++){const d='data:image/png;base64,'+Buffer.from('p'+i).toString('base64'),k=await M.hash(d);s.media[k]={data:d};s.cards[i%s.cards.length].frontMedia=[...(s.cards[i%s.cards.length].frontMedia||[]),k]}
  const e=await encode(s);assert.ok(Object.keys(e.parts).length>600);assert.ok(new TextEncoder().encode(JSON.stringify(e.manifest)).length<500000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);
 });
+test('old snapshots are pruned to the last 50 + one a day for 30 days; every kept snapshot still opens and nothing newer is touched',async()=>{
+ const {keepRevisions}=await import('../public/v2/remote.mjs');const day=864e5,now=Date.UTC(2026,11,18,12);
+ const vs=[...Array.from({length:120},(_,i)=>({revision:200+i,savedAt:now-1000*(120-i)})),...Array.from({length:40},(_,i)=>({revision:100+i,savedAt:now-day*(i+1)})),{revision:999,savedAt:now}];
+ const k=keepRevisions(vs,319,now);assert.ok(k.has(999)&&k.has(319)&&k.has(270)&&!k.has(269));assert.ok(k.has(100)&&k.has(129)&&!k.has(130));assert.equal(k.size,1+50+30);
+ const {docs,api}=fake();let i=0;
+ api.writeBatch=()=>{const ops=[];return{delete:k=>ops.push(k),commit:async()=>ops.forEach(k=>docs.delete(k))}};
+ const realFetch=globalThis.fetch;globalThis.fetch=async(url,o)=>{const {collectionId}=JSON.parse(o.body).structuredQuery.from[0],pre='users/u/v2/manifest/'+collectionId+'/';
+  return{ok:true,json:async()=>[...docs.keys()].filter(x=>x.startsWith(pre)&&!x.slice(pre.length).includes('/')).map(x=>({document:{name:'projects/p/databases/(default)/documents/'+x,fields:{revision:{integerValue:String(docs.get(x).revision??0)},savedAt:docs.get(x).savedAt==null?{nullValue:null}:{integerValue:String(docs.get(x).savedAt)}}}}))}};
+ try{
+  const remote=makeRemote(api,{app:{options:{projectId:'p'}}},'u',{token:async()=>'t'});let s=await M.migrateLegacy(old),base={kind:'legacy',revision:0,manifest:null};
+  for(i=0;i<70;i++){s=structuredClone(s);s.cards[0].front='Q'+i;if(i%7===0){const d='data:image/png;base64,'+Buffer.from('img'+i).toString('base64'),h=await M.hash(d);s.media[h]={data:d};s.cards[1].frontMedia=[h]}base=await remote.write(s,base)}
+  const before=[...docs.keys()].filter(x=>x.includes('/historyChunks/')).length;
+  const r=await remote.pruneHistory({force:true});assert.ok(r.snapshots>=19&&r.pieces>0,JSON.stringify(r));
+  const left=[...docs.keys()].filter(x=>/\/history\/\d+$/.test(x)).map(x=>Number(x.split('/').pop()));assert.equal(left.length,r.kept);assert.ok(left.includes(70)&&left.includes(21)&&!left.includes(20));
+  assert.ok([...docs.keys()].filter(x=>x.includes('/historyChunks/')).length<before);
+  for(const rev of left){const h=await remote.readHistory(rev);assert.equal(h.state.cards[0].front,'Q'+(rev-1))}
+  assert.equal((await remote.read()).state.cards[0].front,'Q69');
+ }finally{globalThis.fetch=realFetch}
+});
 test('a server read takes the pieces this device already has from here: only changed pieces are downloaded, and the result is the same',async()=>{
  const {docs,api}=fake();const remote=makeRemote(api,null,'u');const s=await M.migrateLegacy(old);
  const big='data:image/png;base64,'+Buffer.alloc(700000,7).toString('base64'),key=await M.hash(big);s.media[key]={data:big};s.cards[0].frontMedia=[key];

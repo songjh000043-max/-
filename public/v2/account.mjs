@@ -128,7 +128,7 @@ export async function initAccount(ctx,hooks){
   try{
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
    if(!user){await hooks.setAccount('v2:guest',await ctx.read('v2:guest')||M.empty());login.textContent='Google 로그인';status('게스트 · 기기 내 저장');return}
-   const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:null,conflict:false,manual:false,prompted:false,conflictTimer:0};
+   const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid,{token:()=>auth.currentUser?.uid===user.uid?auth.currentUser.getIdToken():null}),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:null,conflict:false,manual:false,prompted:false,conflictTimer:0};
    let record=await ctx.read(key);const oldLocal=await ctx.read('account:'+user.uid);
    if(!record){
     const source=await remote.read();if(g!==generation)return;
