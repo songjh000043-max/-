@@ -40,7 +40,7 @@ test('old snapshots are pruned to the last 50 + one a day for 30 days; every kep
  const vs=[...Array.from({length:120},(_,i)=>({revision:200+i,savedAt:now-1000*(120-i)})),...Array.from({length:40},(_,i)=>({revision:100+i,savedAt:now-day*(i+1)})),{revision:999,savedAt:now}];
  const k=keepRevisions(vs,319,now);assert.ok(k.has(999)&&k.has(319)&&k.has(270)&&!k.has(269));assert.ok(k.has(100)&&k.has(129)&&!k.has(130));assert.equal(k.size,1+50+30);
  const {docs,api}=fake();let i=0;
- api.writeBatch=()=>{const ops=[];return{delete:k=>ops.push(k),commit:async()=>ops.forEach(k=>docs.delete(k))}};
+ api.writeBatch=()=>{const ops=[];return{delete:k=>ops.push(k),commit:async()=>{if(ops.length>3&&ops.some(k=>/\/history\/\d+$/.test(k)))throw Error('Transaction too big. Decrease transaction size.');ops.forEach(k=>docs.delete(k))}}}; // the real account refused big batches of snapshots
  const realFetch=globalThis.fetch;globalThis.fetch=async(url,o)=>{const {collectionId}=JSON.parse(o.body).structuredQuery.from[0],pre='users/u/v2/manifest/'+collectionId+'/';
   return{ok:true,json:async()=>[...docs.keys()].filter(x=>x.startsWith(pre)&&!x.slice(pre.length).includes('/')).map(x=>({document:{name:'projects/p/databases/(default)/documents/'+x,fields:{revision:{integerValue:String(docs.get(x).revision??0)},savedAt:docs.get(x).savedAt==null?{nullValue:null}:{integerValue:String(docs.get(x).savedAt)}}}}))}};
  try{

@@ -143,10 +143,11 @@ export function makeRemote(api,fs,uid,{token=null}={}){
    const dropDocs=versions.filter(v=>!keep.has(v.revision)&&v.revision<=headRev).map(v=>historyRef(v.revision));
    const pieces=dropDocs.length>=MAX_DELETES?[]:(await listMasked('historyChunks',['size'])).map(c=>c.id).filter(id=>/^b_\d{94}$/.test(id)&&Number(id.slice(2,18))<=headRev&&!needed.has(id)).map(historyPart);
    const all=[...dropDocs,...pieces].slice(0,MAX_DELETES);
-   // A snapshot carries its whole manifest (hundreds of indexed map fields): 450 of them in one batch was 'Transaction too big' on the
-   // real account, so snapshots go 20 at a time and pieces (one indexed number each) 400 at a time.
+   // A snapshot carries its whole manifest (hundreds of indexed map fields), so a batch of them can be 'Transaction too big' (450 failed,
+   // later 20 failed once snapshots held ~470 photos). Start small and halve on that error; pieces have one indexed number each.
    const nDocs=Math.min(dropDocs.length,all.length);
-   for(const [from,to,step] of [[0,nDocs,20],[nDocs,all.length,400]])for(let i=from;i<to;i+=step){const b=api.writeBatch(fs);for(const ref of all.slice(i,Math.min(to,i+step)))b.delete(ref);await b.commit()}
+   for(let [i,to,step] of [[0,nDocs,8],[nDocs,all.length,200]])while(i<to){const part=all.slice(i,Math.min(to,i+step)),b=api.writeBatch(fs);for(const ref of part)b.delete(ref);
+    try{await b.commit();i+=part.length}catch(e){if(step>1&&/too big|too large|INVALID_ARGUMENT/i.test(String(e.message)+e.code)){step=Math.max(1,step>>1);continue}throw e}}
    if(all.length===dropDocs.length+pieces.length)try{localStorage.setItem(pruneKey,String(Date.now()))}catch{}
    return{kept:keep.size,snapshots:Math.min(dropDocs.length,all.length),pieces:Math.max(0,all.length-dropDocs.length)}
   }finally{pruning=false}
