@@ -143,7 +143,10 @@ export function makeRemote(api,fs,uid,{token=null}={}){
    const dropDocs=versions.filter(v=>!keep.has(v.revision)&&v.revision<=headRev).map(v=>historyRef(v.revision));
    const pieces=dropDocs.length>=MAX_DELETES?[]:(await listMasked('historyChunks',['size'])).map(c=>c.id).filter(id=>/^b_\d{94}$/.test(id)&&Number(id.slice(2,18))<=headRev&&!needed.has(id)).map(historyPart);
    const all=[...dropDocs,...pieces].slice(0,MAX_DELETES);
-   for(let i=0;i<all.length;i+=450){const b=api.writeBatch(fs);for(const ref of all.slice(i,i+450))b.delete(ref);await b.commit()}
+   // A snapshot carries its whole manifest (hundreds of indexed map fields): 450 of them in one batch was 'Transaction too big' on the
+   // real account, so snapshots go 20 at a time and pieces (one indexed number each) 400 at a time.
+   const nDocs=Math.min(dropDocs.length,all.length);
+   for(const [from,to,step] of [[0,nDocs,20],[nDocs,all.length,400]])for(let i=from;i<to;i+=step){const b=api.writeBatch(fs);for(const ref of all.slice(i,Math.min(to,i+step)))b.delete(ref);await b.commit()}
    if(all.length===dropDocs.length+pieces.length)try{localStorage.setItem(pruneKey,String(Date.now()))}catch{}
    return{kept:keep.size,snapshots:Math.min(dropDocs.length,all.length),pieces:Math.max(0,all.length-dropDocs.length)}
   }finally{pruning=false}
