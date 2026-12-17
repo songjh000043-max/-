@@ -1,6 +1,6 @@
 
 import {hash,validate} from './model.mjs';
-export const PART_LIMIT=300000,MAX_BYTES=64*1024*1024,MAX_PARTS=512,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
+export const PART_LIMIT=300000,MAX_BYTES=64*1024*1024,MAX_PARTS=2000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
 const bytes=x=>new TextEncoder().encode(x).length;
 const sections=['folders','decks','cards','ratings','events','trash','settings'];
 function splitUtf8(s,limit=PART_LIMIT){
@@ -11,7 +11,10 @@ export async function encode(s){
  async function pack(prefix,value){const raw=JSON.stringify(value),chunks=splitUtf8(raw),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
  for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
  for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');manifest.media[k]=await pack('m_'+k,s.media[k])}
- if(manifest.totalBytes>MAX_BYTES||Object.keys(parts).length>MAX_PARTS||bytes(JSON.stringify(manifest))>500000)throw Error('무료 운영용 계정 저장 한도에 도달했습니다. 기존 자료를 유지하고 JSON 백업을 저장하세요.');
+ // 2026-12-18: the part cap was 512 (app-only, not in firestore.rules) and a library of 472 photos hit it at 54MB of 64MB.
+ // A photo costs ~240 bytes of manifest, so the 500KB manifest check is the real ceiling (~2000 photos); the message says which limit.
+ const nParts=Object.keys(parts).length,mBytes=bytes(JSON.stringify(manifest)),mb=n=>(n/1048576).toFixed(1)+'MB';
+ if(manifest.totalBytes>MAX_BYTES||nParts>MAX_PARTS||mBytes>500000)throw Error('무료 운영용 계정 저장 한도에 도달했습니다('+(manifest.totalBytes>MAX_BYTES?'용량 '+mb(manifest.totalBytes)+' / '+mb(MAX_BYTES):nParts>MAX_PARTS?'조각 '+nParts+' / '+MAX_PARTS+'개':'사진 목록이 너무 깁니다')+'). 기존 자료를 유지하고 JSON 백업을 저장하세요.');
  return{manifest,parts}
 }
 export function refsOf(manifest){
