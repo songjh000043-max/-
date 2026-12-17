@@ -67,7 +67,7 @@ export function tsvToTable(text){
 }
 
 export const TABLE_TEMPLATE='| 구분 | 내용 |\n|---|---|\n|  |  |\n|  |  |';
-const TABLE_FIELDS='#explanation,#quick-explanation,textarea[data-field="explanation"]';
+const TABLE_FIELDS='#explanation,#quick-explanation,textarea[data-field="explanation"],#quick-front,textarea[data-field="front"]:not([data-cz-src])'; // questions take tables too (2026-12-17)
 
 function insertAtCursor(el,text,{selectFrom=null}={}){
  el.focus();const start=el.selectionStart??el.value.length,end=el.selectionEnd??start;
@@ -94,7 +94,7 @@ export function bindTableTools(root=document){
 }
 
 /** Label row with the table button, placed directly above an explanation textarea. */
-export const tableFieldHead=(label,forId='')=>'<div class="table-field-head"><label'+(forId?' for="'+forId+'"':'')+'>'+escHtml(label)+'</label><button type="button" class="table-insert" data-insert-table title="표 넣기 · 엑셀/시트에서 복사해 붙여넣어도 표가 됩니다" aria-label="해설에 표 넣기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M3.5 14.8h17M10 10v9.5"/></svg>표</button></div>';
+export const tableFieldHead=(label,forId='')=>'<div class="table-field-head"><label'+(forId?' for="'+forId+'"':'')+'>'+escHtml(label)+'</label><button type="button" class="table-insert" data-insert-table title="표 넣기 · 엑셀/시트에서 복사해 붙여넣어도 표가 됩니다" aria-label="'+escHtml(label)+'에 표 넣기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M3.5 14.8h17M10 10v9.5"/></svg>표</button></div>';
 
 /** Plain text for pasting into an AI chat: paragraphs as they are, every table (pipe or tab-separated) as a Markdown table. */
 export function textForAI(text){

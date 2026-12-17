@@ -2,12 +2,12 @@
 // No PDF library: the sheet is laid out in a hidden #printArea and the browser's print dialog saves it as PDF ("PDF로 저장").
 // Works the same on desktop and iPhone (no pop-up window needed). Shared-drive decks are fine to print (it is only reading).
 import {answerIndices,optionNotesFor} from './model.mjs';
-import {explanationHtml} from './table-text.mjs';
+import {explanationHtml,hasTable} from './table-text.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
 const mediaUrl=(s,ref)=>{const v=s.media?.[ref]?.data||ref;return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)?v:''};
 const imgs=(s,refs,cls='pq-img')=>(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).map(u=>'<img class="'+cls+'" src="'+esc(u)+'" alt="">').join('');
-const text=t=>esc(String(t??'').trim()).replace(/\n/g,'<br>');
+const text=t=>hasTable(t)?explanationHtml(String(t).trim()):esc(String(t??'').trim()).replace(/\n/g,'<br>');
 const clozeParts=front=>{const blanks=[];let n=0;const q=esc(String(front||'')).replace(/\{\{([^{}]*)\}\}/g,(_,a)=>{blanks.push(a);n++;return '<span class="pq-blank"><i>'+n+'</i></span>'}).replace(/\n/g,'<br>');return {q,blanks}};
 function item(s,c,no){
  let q='',a='';const exp=String(c.explanation||'').trim(),note=String(c.note||'').trim(),labs=String(c.labs||'').trim();

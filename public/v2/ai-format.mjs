@@ -1,6 +1,6 @@
 // The card-file format for AI tools: copied from the deck editor ('AI용 형식 복사') so ChatGPT/Claude etc. write a JSON file this site imports.
 // Plain facts only (user 2026-12-16 '드라이하게'). KEEP IN STEP with model.mjs parseImportJSON and the card types: when a card field or type changes, update this text.
-export const AI_FORMAT_VERSION='2026-12-16b';
+export const AI_FORMAT_VERSION='2026-12-17';
 export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 
 출력: JSON 배열 하나. [ {카드}, {카드}, … ]  (또는 { "cards": [ … ] })
@@ -8,7 +8,7 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 
 공통 필드 (모든 유형)
 - type: "basic" | "mcq" | "cloze" | "text" | "image"
-- front: 문제 (cloze는 빈칸 표시를 포함한 문장)
+- front: 문제 (cloze는 빈칸 표시를 포함한 문장). cloze가 아니면 문제에도 표를 넣을 수 있다 — 형식은 해설의 표와 같다.
 - note: 카드 제목 (선택). 카드 맨 위에 한 줄로 보이고, 카드 목록에서 가장 크게 보인다. 출제 연도·시험명·주제 등.
 - explanation: 해설 (선택). 정답 아래 작은 글씨로 보인다.
   표: 마크다운 파이프 표 (| 항목 | 내용 |, 둘째 줄 |---|---|) 또는 탭으로 구분한 줄.

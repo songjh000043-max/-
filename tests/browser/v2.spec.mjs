@@ -1312,6 +1312,19 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
+test('a question can hold a table: drawn as a table in study, and quick edit has the 표 button and spreadsheet paste for the question',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});
+ const front='다음 검사 결과로 가장 가능성 높은 진단은?\n| 검사 | 결과 |\n|---|---|\n| AST | 820 |\n| ALT | 1040 |';
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Table Q',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual'}}],cards:[{id:'m',deckId:'a',type:'mcq',front,options:['A형 간염','알코올 간염','담석'],correctIndex:0},{id:'b',deckId:'a',type:'basic',front:'표 플래시\n구분\t값\nNa\t135',back:'저나트륨혈증'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');
+ await expect(q.locator('.prompt .stem-rich table th').first()).toHaveText('검사');await expect(q.locator('.prompt .stem-rich tbody tr')).toHaveCount(2);await expect(q.locator('.prompt')).not.toContainText('|---|');
+ await page.locator('[data-action="study-edit"]').first().click();await expect(page.locator('#quick-front')).toHaveValue(front);
+ await page.locator('#quick-front').evaluate(el=>{el.value='새 문제';el.setSelectionRange(el.value.length,el.value.length);const dt=new DataTransfer();dt.setData('text/plain','이름\t값\nK\t5.9\n');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))});
+ await expect(page.locator('#quick-front')).toHaveValue(/\| 이름 \| 값 \|/);
+ await page.locator('.table-field:has(#quick-front) [data-insert-table]').click();await expect(page.locator('#quick-front')).toHaveValue(/\| 구분 \| 내용 \|/);
+});
 test('phone: coming back to a graded MCQ shows the same text and explanation size as right after grading',async({page})=>{
  await open(page);const exp=[...Array(4)].map((_,i)=>'해설 문장 '+(i+1)+' — 앞세로칸에는 가슴샘이 있는데 사춘기 이후 퇴화하여 지방조직으로 바뀐다.').join(' ');
  const notes=['오답. 가는 위세로칸이다.','오답.','정답. 성인에서는 퇴화한 가슴샘이 지방조직으로 바뀌어 있다.','오답. 부위는 맞지만 림프조직은 어린이의 가슴샘에 해당한다.','오답. 다는 심장 부위다.'];
