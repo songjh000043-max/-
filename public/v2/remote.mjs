@@ -120,6 +120,8 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   // Verify the committed snapshot before acknowledging an interrupted upload.
   const result=await read({local});return result.revision===pending.revision&&await manifestDigest(result.manifest)===pending.digest?result:null
  }
+ // The attempt is marked before it starts: an unfinished run (6000-deletion cap) used to leave no mark and ran again after every
+ // save — on 2026-12-18 that used up the day's free Firestore quota ('Quota exceeded') within half an hour.
  // Pruning old snapshots: names and two small fields are listed through the REST API with a field mask (the SDK would download every
  // payload), the kept snapshots' manifests say which archive pieces are still needed, and only the rest is deleted — snapshots first,
  // then pieces. At most MAX_DELETES writes a run (free plan: 20k writes a day), the rest the next time. Never pieces newer than head.
@@ -135,7 +137,8 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   if(!token||pruning||typeof fetch!=='function'||!api.writeBatch)return null;
   let last=0;try{last=Number(localStorage.getItem(pruneKey))||0}catch{}
   if(!force&&Date.now()-last<PRUNE_EVERY)return null;
-  pruning=true;try{
+  pruning=true;try{localStorage.setItem(pruneKey,String(Date.now()))}catch{}
+  try{
    const top=await get(manifestRef);if(!top.exists())return null;const headRev=top.data().revision;
    const versions=(await listMasked('history',['revision','savedAt'])).filter(v=>String(v.revision)===v.id),keep=keepRevisions(versions,headRev);
    const needed=new Set();
@@ -148,7 +151,6 @@ export function makeRemote(api,fs,uid,{token=null}={}){
    const nDocs=Math.min(dropDocs.length,all.length);
    for(let [i,to,step] of [[0,nDocs,8],[nDocs,all.length,200]])while(i<to){const part=all.slice(i,Math.min(to,i+step)),b=api.writeBatch(fs);for(const ref of part)b.delete(ref);
     try{await b.commit();i+=part.length}catch(e){if(step>1&&/too big|too large|INVALID_ARGUMENT/i.test(String(e.message)+e.code)){step=Math.max(1,step>>1);continue}throw e}}
-   if(all.length===dropDocs.length+pieces.length)try{localStorage.setItem(pruneKey,String(Date.now()))}catch{}
    return{kept:keep.size,snapshots:Math.min(dropDocs.length,all.length),pieces:Math.max(0,all.length-dropDocs.length)}
   }finally{pruning=false}
  }

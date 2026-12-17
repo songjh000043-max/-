@@ -1,5 +1,8 @@
 
 import {makeShared} from './shared.mjs';
+// Firestore free plan daily quota (resets at midnight US Pacific = 17:00 KST, 16:00 in US summer time). Saves stay on this device.
+export const quotaHit=e=>/quota|resource-exhausted/i.test(String(e?.code)+' '+String(e?.message));
+export const QUOTA_STATUS='오늘 무료 사용량을 다 써서 클라우드 저장이 멈췄어요 · 오후 5시쯤 자동으로 다시 저장돼요 · 기기 자료 보존';
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
 import {$,esc} from './library-ui.mjs';
@@ -60,6 +63,8 @@ export async function initAccount(ctx,hooks){
  // Retry on its own with growing waits; from the 2nd try restart Firestore's connection, which can stay stuck "offline" on iOS after sleep.
  const transient=e=>e?.code==='unavailable'||/offline|network|failed to fetch|unavailable|deadline/i.test(String(e?.message||e));
  let retryN=0,retryTimer=0;
+ // Quota used up: say so plainly and try again every 15 minutes (the device copy is kept and marked unsaved meanwhile).
+ function quotaWait(a){status(QUOTA_STATUS);clearTimeout(retryTimer);retryTimer=setTimeout(()=>{if(isActive(a)&&a.record?.dirty)schedule(a)},15*60e3)}
  function retrySoon(a){clearTimeout(retryTimer);retryN++;const wait=[3000,8000,20000,45000][Math.min(retryN-1,3)];status('연결 다시 잇는 중 · 기기에 안전하게 저장됨 · '+Math.round(wait/1000)+'초 뒤 자동 재시도');
   retryTimer=setTimeout(async()=>{if(!isActive(a))return;if(retryN>=2){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(a)},wait)}
  function schedule(a){if(!isActive(a))return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),4000)}
@@ -118,7 +123,7 @@ export async function initAccount(ctx,hooks){
     const remote=await a.remote.read({local:a.record?.state});if(!remote.state)throw Error('서버 자료 없음');
     await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}const apply=canApply(),adopt=!apply&&ctx.canAdoptRemote?.();if(!apply&&!adopt){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;if(adopt&&hooks.adoptState)hooks.adoptState(next.state);else hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
    }
-  }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
+  }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else if(quotaHit(e))quotaWait(a);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
  }
  async function switchUser(user){
   // A repeated notification for the connected account must not relock or reset the UI.
@@ -268,7 +273,7 @@ export async function initAccount(ctx,hooks){
     const next={state:r.state,base:baseOnly(result),version:r.version,dirty:false};
     await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;status(SYNCED_STATUS)
    }
-  }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.prompted=false;markConflict(a)}else{if(automatic)a.prompted=true;if(transient(e)){status('연결이 잠깐 끊겼어요 · 기기 자료는 그대로예요 · 잠시 후 다시 눌러 주세요');if(automatic)retrySoon(a)}else status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}}
+  }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.prompted=false;markConflict(a)}else{if(automatic)a.prompted=true;if(transient(e)){status('연결이 잠깐 끊겼어요 · 기기 자료는 그대로예요 · 잠시 후 다시 눌러 주세요');if(automatic)retrySoon(a)}else if(quotaHit(e))quotaWait(a);else status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}}
   finally{a.manual=false;if(isActive(a)){if(locked){hooks.lock(false);login.disabled=false}controls(false);if(a.conflict)queueConflictPrompt(a);else if(a.record.dirty)schedule(a)}}
  }
  pushButton.onclick=()=>requestDirection('push');
