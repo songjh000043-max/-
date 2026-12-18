@@ -10,7 +10,7 @@ service cloud.firestore {
      && request.resource.data.manifest.schema == 2
      && request.resource.data.manifest.totalBytes is int
      && request.resource.data.manifest.totalBytes >= 0
-     && request.resource.data.manifest.totalBytes <= 268435456
+     && request.resource.data.manifest.totalBytes <= 471859200
      && request.resource.data.manifest.sections is map
      && request.resource.data.manifest.media is map;
   }
@@ -56,7 +56,7 @@ service cloud.firestore {
       && request.resource.data.revision > 0 && request.resource.data.manifest is map
       && request.resource.data.manifest.schema == 2
       && request.resource.data.manifest.totalBytes is int
-      && request.resource.data.manifest.totalBytes >= 0 && request.resource.data.manifest.totalBytes <= 268435456
+      && request.resource.data.manifest.totalBytes >= 0 && request.resource.data.manifest.totalBytes <= 471859200
       && request.resource.data.manifest.sections is map && request.resource.data.manifest.media is map
       && (request.resource.data.savedAt == null || request.resource.data.savedAt is int)
       && request.resource.data.decks is int && request.resource.data.decks >= 0
