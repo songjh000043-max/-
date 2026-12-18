@@ -1312,7 +1312,7 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
-test('학습 모드: photo-structure and 주관식 cards have no answer box; the photo answer shows big with a 해설 dropdown and the photo keeps its size',async({page})=>{
+test('학습 모드: photo-structure and 주관식 cards have no answer box; the photo fills the card, then shrinks for a big centred answer with a 해설 dropdown',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:800});
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEJMAIAPDwB/SNGRT8AAAAASUVORK5CYII=';
  const state={schema:2,folders:[],decks:[{id:'a',name:'Photo',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[
@@ -1324,9 +1324,10 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  await expect(q).toHaveClass(/study-type-image/);await expect(q.locator('#studyAnswer')).toHaveCount(0);await expect(q.locator('.prompt')).toHaveCount(0);
  await expect(q.locator('.study-card-head .head-note')).toHaveText('2024 땡시 3번');
  const size=()=>q.locator('.study-question-body img').first().evaluate(i=>Math.round(i.getBoundingClientRect().width)+'x'+Math.round(i.getBoundingClientRect().height));
- await page.waitForTimeout(300);const before=await size();
+ await page.waitForTimeout(300);await expect(q.locator('.img-answer-row')).toHaveCount(0);const before=await size();
  await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(500);
- await expect(q.locator('.img-answer')).toHaveText('좌심실');expect(await size()).toBe(before);
+ await expect(q.locator('.img-answer')).toHaveText('좌심실');const w=s=>Number(s.split('x')[0]);expect(w(await size())).toBeLessThanOrEqual(w(before));
+ const mid=await q.locator('.img-answer').evaluate(e=>{const a=e.closest('.img-answer-main').getBoundingClientRect(),r=e.closest('.img-answer-row').getBoundingClientRect();return Math.abs((a.left+a.right)/2-(r.left+r.right)/2)});expect(mid).toBeLessThan(3);
  // not graded by itself: the rating is the user's (다시 보기 / 암기 완료), no auto move
  await page.waitForTimeout(400);await expect(q).toHaveClass(/study-type-image/);await expect(page.locator('.cs-cell.cs-missed,.cs-cell.cs-known')).toHaveCount(0);
  await expect(q.locator('.exp-drop-body')).not.toBeVisible();await q.locator('.exp-drop summary').click();await expect(q.locator('.exp-drop-body')).toContainText('심첨부');
