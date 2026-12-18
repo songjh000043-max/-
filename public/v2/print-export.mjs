@@ -1,7 +1,7 @@
 // PDF 내보내기 (user 2026-12-12): every question of a deck on paper like a 족보 문제지 — 문제 on the left, 정답·해설 right beside it.
 // No PDF library: the sheet is laid out in a hidden #printArea and the browser's print dialog saves it as PDF ("PDF로 저장").
 // Works the same on desktop and iPhone (no pop-up window needed). Shared-drive decks are fine to print (it is only reading).
-import {answerIndices,optionNotesFor} from './model.mjs';
+import {answerIndices,optionNotesFor,cardInfo} from './model.mjs';
 import {explanationHtml,hasTable} from './table-text.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
@@ -10,7 +10,7 @@ const imgs=(s,refs,cls='pq-img')=>(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(
 const text=t=>hasTable(t)?explanationHtml(String(t).trim()):esc(String(t??'').trim()).replace(/\n/g,'<br>');
 const clozeParts=front=>{const blanks=[];let n=0;const q=esc(String(front||'')).replace(/\{\{([^{}]*)\}\}/g,(_,a)=>{blanks.push(a);n++;return '<span class="pq-blank"><i>'+n+'</i></span>'}).replace(/\n/g,'<br>');return {q,blanks}};
 function item(s,c,no){
- let q='',a='';const exp=String(c.explanation||'').trim(),note=String(c.note||'').trim(),labs=String(c.labs||'').trim();
+ let q='',a='';const exp=String(c.explanation||'').trim(),note=String(cardInfo(c)||'').trim(),labs=String(c.labs||'').trim();
  if(c.type==='mcq'){
   const opts=Array.isArray(c.options)?c.options:[],right=new Set(answerIndices(c)),notes=optionNotesFor(c,opts.length)||[],om=Array.isArray(c.optionMedia)?c.optionMedia:[];
   q='<div class="pq-stem">'+text(c.front)+'</div>'+imgs(s,c.frontMedia)+'<ol class="pq-opts">'+opts.map((o,i)=>'<li><span class="pq-mark">'+circled(i)+'</span><span>'+text(o)+imgs(s,om[i],'pq-opt-img')+'</span></li>').join('')+'</ol>';
@@ -29,7 +29,7 @@ function item(s,c,no){
   a='<div class="pq-key-text strong">'+text(c.back)+'</div>'+imgs(s,c.backMedia,'pq-img small')+(acc.length?'<div class="pq-accepted">인정: '+acc.map(text).join(', ')+'</div>':'');
  }
  if(labs)q+='<div class="pq-labs">'+text(labs)+'</div>';
- if(note)q+='<div class="pq-note">'+text(note)+'</div>';
+ if(note)q='<div class="pq-title">'+text(note)+'</div>'+q; // 카드 제목·출처 first, above the question (user 2026-12-18)
  if(exp)a+='<div class="pq-exp">'+explanationHtml(exp)+'</div>';
  return '<section class="pq"><div class="pq-q"><b class="pq-no">'+no+'.</b><div class="pq-body">'+q+'</div></div><div class="pq-a"><span class="pq-a-label">정답</span>'+a+'</div></section>'}
 export function printSheetHTML(s,groups){

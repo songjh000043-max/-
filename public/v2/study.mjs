@@ -46,9 +46,10 @@ function cardStrip(ctx,s){const n=s.ids.length;return '<div class="card-strip'+(
  return '<button type="button" role="listitem" class="cs-cell cs-'+st+(i===s.i?' current':'')+'" data-action="study-strip" data-index="'+i+'" title="'+label+'" aria-label="'+label+'"'+(i===s.i?' aria-current="true"':'')+'><span>'+(i+1)+'</span></button>'}).join('')+'</div>'}
 function tick(s){if(s.clock){s.elapsedMs+=(Date.now()-s.clock);s.clock=Date.now()}}
 const pendingSeen=new Set();
-async function persist(ctx,{rating=null,draw=true}={}){
+async function persist(ctx,{rating=null,draw=true,later=0}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);capture(s);tick(s);
  const saved=copySession(s),deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
+ if(later)await new Promise(r=>setTimeout(r,later)); // (돌아가기) let the next screen paint and slide in before the heavy write
  if(changed)await ctx.mutate(state=>{
   for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)
   if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating){state.ratings[c.id]=rating;const e=state.events.find(x=>x.attemptId===aid);if(e)e.rating=rating;else state.events.push({id:c.id,rating,time:Date.now(),attemptId:aid})}}
@@ -765,7 +766,9 @@ export async function studyAction(ctx,d,b,e){
  cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true,painted=false,autoSlide=null,autoNext=null;
  const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id){document.querySelector('.active-study>.study-stage>.question')?._fitText?.();playBlanks(blanksFrom)} /* same frame as the draw (text sized first): waiting a frame painted the new layout bare once — the flicker */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
  try{
-  if(a==='study-exit'){await persist(ctx,{draw:false});s.clock=0;ctx.session=null;ctx.go(s.returnRoute==='favorites'?'favorites':'home');return true}
+  if(a==='study-exit'){ // leave at once, save behind: waiting for the save (whole library to IndexedDB) first held the 돌아가기 tap ~0.3s (user 2026-12-18 '돌아가기 렉')
+   const saving=persist(ctx,{draw:false,later:300});s.clock=0;ctx.session=null;const to=s.returnRoute==='favorites'?'favorites':'home';ctx.go(to);
+   saving.then(()=>setTimeout(()=>{if(ctx.route===to&&!ctx.session&&ctx.canAdoptRemote?.())ctx.draw()},0)).catch(err=>ctx.fail?.(err));return true} // the tiles then show the saved place
   if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,s.mode,s.deckId,{preserveOrder:true,restart:true,folderId:s.folderId||null});return true}
   // finished screen (deck): every card the deck has marked 다시 보기, and 'reset the deck's study record, then start over' (user 2026-12-11; replaces 처음부터 다시 보기)
   if(a==='study-deck-continue'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'continue');return true}
