@@ -46,14 +46,21 @@ function cardStrip(ctx,s){const n=s.ids.length;return '<div class="card-strip'+(
  return '<button type="button" role="listitem" class="cs-cell cs-'+st+(i===s.i?' current':'')+'" data-action="study-strip" data-index="'+i+'" title="'+label+'" aria-label="'+label+'"'+(i===s.i?' aria-current="true"':'')+'><span>'+(i+1)+'</span></button>'}).join('')+'</div>'}
 function tick(s){if(s.clock){s.elapsedMs+=(Date.now()-s.clock);s.clock=Date.now()}}
 const pendingSeen=new Set();
-async function persist(ctx,{rating=null,draw=true,later=0}={}){
+// Saves can wait (later ms, then an idle moment) so the heavy write — the whole library, photos included, into IndexedDB (~0.15s with
+// 54MB) — does not land on the card slide (user 2026-12-18 '암기 완료·다시 보기 누르고 넘어갈 때 렉'). Hiding the app flushes them at once,
+// and an older save never puts back an older study position over a newer one (saveSeq).
+const laterWaits=new Set();let saveSeq=0,savedSeq=0;
+function waitLater(ms){return new Promise(r=>{let t=0,idle=0;const done=()=>{clearTimeout(t);if(idle&&typeof cancelIdleCallback==='function')cancelIdleCallback(idle);laterWaits.delete(done);r()};laterWaits.add(done);t=setTimeout(()=>{if(typeof requestIdleCallback==='function')idle=requestIdleCallback(done,{timeout:1200});else done()},ms)})}
+if(typeof document!=='undefined'){const flush=()=>{for(const f of [...laterWaits])f()};document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});addEventListener('pagehide',flush)}
+const running=new Set();function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
+async function persistNow(ctx,{rating=null,draw=true,later=0}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);capture(s);tick(s);
  const saved=copySession(s),deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
- if(later)await new Promise(r=>setTimeout(r,later)); // (돌아가기) let the next screen paint and slide in before the heavy write
+ const seq=++saveSeq;if(later)await waitLater(later); // let the next screen / card paint and slide in before the heavy write
  if(changed)await ctx.mutate(state=>{
   for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)
   if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating){state.ratings[c.id]=rating;const e=state.events.find(x=>x.attemptId===aid);if(e)e.rating=rating;else state.events.push({id:c.id,rating,time:Date.now(),attemptId:aid})}}
-  if(deckId&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved}
+  if(deckId&&seq>=savedSeq&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved;savedSeq=seq}
  },{render:false});
  if(draw&&ctx.session===s&&ctx.route==='study')ctx.draw()
 }
@@ -768,7 +775,7 @@ export async function studyAction(ctx,d,b,e){
  try{
   if(a==='study-exit'){ // leave at once, save behind: waiting for the save (whole library to IndexedDB) first held the 돌아가기 tap ~0.3s (user 2026-12-18 '돌아가기 렉')
    const saving=persist(ctx,{draw:false,later:300});s.clock=0;ctx.session=null;const to=s.returnRoute==='favorites'?'favorites':'home';ctx.go(to);
-   saving.then(()=>setTimeout(()=>{if(ctx.route===to&&!ctx.session&&ctx.canAdoptRemote?.())ctx.draw()},0)).catch(err=>ctx.fail?.(err));return true} // the tiles then show the saved place
+   saving.catch(err=>ctx.fail?.(err));Promise.allSettled([saving,...running]).then(()=>setTimeout(()=>{if(ctx.route===to&&!ctx.session&&ctx.canAdoptRemote?.())ctx.draw()},0)).catch(err=>ctx.fail?.(err));return true} // the tiles then show the saved place
   if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,s.mode,s.deckId,{preserveOrder:true,restart:true,folderId:s.folderId||null});return true}
   // finished screen (deck): every card the deck has marked 다시 보기, and 'reset the deck's study record, then start over' (user 2026-12-11; replaces 처음부터 다시 보기)
   if(a==='study-deck-continue'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'continue');return true}
@@ -834,7 +841,7 @@ export async function studyAction(ctx,d,b,e){
   if(paint&&!s.complete&&!((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger))){paintNow();if(!document.hidden)await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))} // let the new card reach the screen before the save's heavy copy runs
   const advance=paint&&!s.complete&&(rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger);
   const lazy=!rated&&!s.complete&&(d.hold||['study-next','study-skip','study-prev','study-jump','study-strip'].includes(a));
-  if(advance){autoNext=persist(ctx,{rating:rated,draw:false}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
+  if(advance){autoNext=persist(ctx,{rating:rated,draw:false,later:nextIndex(ctx,s)>=s.ids.length?0:420}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
   else if(lazy){const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)} // just moving between cards: the position is saved a moment later, once — so cards can be flipped through back to back
   else await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
  }catch(err){if(ctx.session===s){Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
