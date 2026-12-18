@@ -1527,3 +1527,16 @@ test('photos are kept apart on this device: a save does not rewrite them, an old
  await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
  await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question .study-question-body img').first()).toHaveAttribute('src',png);
 });
+test('card files dropped on the home screen become decks named after the files (no colour); a folder gets them inside',async({page})=>{
+ await open(page);
+ const drop=(files)=>page.evaluate(files=>{const dt=new DataTransfer();for(const f of files)dt.items.add(new File([f.text],f.name,{type:'application/json'}));const t=document.querySelector('#main');for(const type of ['dragenter','dragover','drop'])t.dispatchEvent(new DragEvent(type,{dataTransfer:dt,bubbles:true,cancelable:true}))},files);
+ await drop([{name:'순환기 문족.json',text:JSON.stringify([{front:'Q1',back:'A1'},{type:'mcq',front:'Q2',options:['가','나'],correctIndex:1}])},{name:'소화기.csv',text:'문제,정답\nQ3,A3'}]);
+ const tile=page.locator('.decktile').filter({hasText:'순환기 문족'});await expect(tile).toHaveCount(1);await expect(page.locator('.decktile').filter({hasText:'소화기'})).toHaveCount(1);
+ await expect(page.locator('#toast')).toContainText('덱 2개');
+ const st=await page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>ok(g.result)}}));
+ const deck=st.decks.find(d=>d.name==='순환기 문족');expect(deck.color).toBe('none');expect(st.cards.filter(c=>c.deckId===deck.id).map(c=>c.type)).toEqual(['basic','mcq']);
+ // inside a folder: the new deck goes into that folder
+ await page.locator('#newFolder').click();await page.locator('#modal input').first().fill('Drop F');await page.locator('#modalOK').click();
+ await page.locator('.foldertile').filter({hasText:'Drop F'}).locator('[data-action="open-folder"]').first().click();await expect(page.locator('.folder-back')).toBeVisible();
+ await drop([{name:'안쪽.json',text:JSON.stringify({cards:[{front:'Q',back:'A'}]})}]);await expect(page.locator('.decktile').filter({hasText:'안쪽'})).toHaveCount(1);
+});
