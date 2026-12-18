@@ -1327,9 +1327,13 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  await expect(page.locator('.active-study.top-in-card')).toHaveCount(1);await expect(page.locator('.active-study>.study-top')).toHaveCount(0);await expect(q.locator('.merged-head [data-action="study-exit"]')).toBeVisible();await expect(q.locator('.merged-head .study-position')).toHaveText('1 / 2');
  const size=()=>q.locator('.study-question-body img').first().evaluate(i=>Math.round(i.getBoundingClientRect().width)+'x'+Math.round(i.getBoundingClientRect().height));
  await page.waitForTimeout(300);await expect(q.locator('.img-answer-row')).toHaveCount(0);const before=await size();
- // zoom right in the card: wheel over the photo zooms (the frame keeps its size), drag pans, double-click resets; no full-screen viewer
- const fr=q.locator('.zoom-frame').first(),fb=await fr.boundingBox();await page.mouse.move(fb.x+fb.width*.6,fb.y+fb.height*.4);for(let i=0;i<4;i++)await page.mouse.wheel(0,-120);
- await expect(fr).toHaveClass(/is-zoomed/);expect(JSON.stringify(await fr.boundingBox())).toBe(JSON.stringify(fb));await page.mouse.dblclick(fb.x+fb.width/2,fb.y+fb.height/2);await expect(fr).not.toHaveClass(/is-zoomed/);await expect(page.locator('.image-viewer')).toHaveCount(0);
+ // zoom right in the card: a plain two-finger scroll does not zoom; pinch (ctrl+wheel) / double-click zooms (the frame keeps its size),
+ // a two-finger scroll then pans without changing the zoom, double-click resets; no full-screen viewer; the badge is just the ratio
+ const fr=q.locator('.zoom-frame').first(),fb=await fr.boundingBox();await expect(fr).toHaveAttribute('title','더블클릭 확대 · 원래대로');await page.mouse.move(fb.x+fb.width*.6,fb.y+fb.height*.4);await page.mouse.wheel(0,-120);await page.waitForTimeout(100);await expect(fr).not.toHaveClass(/is-zoomed/);
+ await page.keyboard.down('Control');for(let i=0;i<4;i++)await page.mouse.wheel(0,-60);await page.keyboard.up('Control');
+ await expect(fr).toHaveClass(/is-zoomed/);expect(JSON.stringify(await fr.boundingBox())).toBe(JSON.stringify(fb));
+ const zk=await fr.getAttribute('data-zoom');expect(zk).toMatch(/^[\d.]+×$/);const tf=()=>fr.evaluate(f=>f.firstElementChild.style.transform);const t0=await tf();
+ await page.mouse.wheel(30,40);await page.waitForTimeout(100);expect(await tf()).not.toBe(t0);expect(await fr.getAttribute('data-zoom')).toBe(zk);await page.mouse.dblclick(fb.x+fb.width/2,fb.y+fb.height/2);await expect(fr).not.toHaveClass(/is-zoomed/);await expect(page.locator('.image-viewer')).toHaveCount(0);
  await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(500);
  await expect(q.locator('.img-answer')).toHaveText('좌심실');const w=s=>Number(s.split('x')[0]);expect(w(await size())).toBeLessThanOrEqual(w(before));
  const mid=await q.locator('.img-answer').evaluate(e=>{const a=e.closest('.img-answer-main').getBoundingClientRect(),r=e.closest('.img-answer-row').getBoundingClientRect();return Math.abs((a.left+a.right)/2-(r.left+r.right)/2)});expect(mid).toBeLessThan(3);
