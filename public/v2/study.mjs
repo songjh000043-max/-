@@ -1033,7 +1033,7 @@ function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!
  holdMoved=true;const slide=ctx.swipeTo&&innerWidth<=850&&motionOK()?ctx.swipeTo(dir,b.dataset.action,{dur:Math.max(150,interval-50),hold:true}):null;(slide?slide.then(ok=>ok?null:studyAction(ctx,{...b.dataset,hold:'1'},b)):studyAction(ctx,{...b.dataset,hold:'1'},b)).catch(err=>ctx.fail?.(err));return 'moved'} // a run saves once at the end, not on every card (each save copies and writes the whole library — that was the lag)
 let holdFlush=0,sliding=false,waitingActions=0;const idleWaiters=[];
 const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
-function saveSoon(ctx){clearTimeout(holdFlush);holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study')return;if(s2.busy){saveSoon(ctx);return}persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},450)}
+function saveSoon(ctx){clearTimeout(holdFlush);holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study')return;if(s2.busy){saveSoon(ctx);return}persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},1400)} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
 // Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.
 let slideChain=Promise.resolve(),slidePending=0;
 function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.resolve(true); // at most the running slide + one more: when the taps stop, the cards stop right there (user 2026-12-13 '누른 만큼 전부 다 갚지 말고')

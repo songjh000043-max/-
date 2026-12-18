@@ -3,14 +3,25 @@ import {hash,validate} from './model.mjs';
 export const PART_LIMIT=300000,MAX_BYTES=128*1024*1024,MAX_PARTS=2000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
 const bytes=x=>new TextEncoder().encode(x).length;
 const sections=['folders','decks','cards','ratings','events','trash','settings'];
+const ASCII=/^[\x00-\x7f]*$/;
 function splitUtf8(s,limit=PART_LIMIT){
+ if(ASCII.test(s)){const result=[];for(let i=0;i<s.length;i+=limit)result.push(s.slice(i,i+limit));return result.length?result:['']} // photos are base64 (one byte a character): the same cut points, without walking 54MB a character at a time
  const result=[];let start=0,n=0,i=0;for(const ch of s){const cp=ch.codePointAt(0),len=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;if(n+len>limit){result.push(s.slice(start,i));start=i;n=0}n+=len;i+=ch.length}result.push(s.slice(start));return result
 }
+// A saved photo never changes (its key is the hash of its data), so its pieces are worked out once per session and reused: encoding the
+// whole library (54MB of photos) on every cloud save held the page for ~1s — the hitch while flipping cards (user 2026-12-18 '연타하다 턱 걸려').
+// The piece text itself is only rebuilt when a write actually needs it (new photos). Same pieces, same hashes, same manifest as before.
+const mediaMemo=new Map(),isPlain=v=>v&&typeof v==='object'&&typeof v.data==='string'&&Object.keys(v).length===1;
+function lazyPart(v,i,r){const p={hash:r.hash,size:r.size};Object.defineProperty(p,'payload',{enumerable:true,configurable:true,get(){const x=splitUtf8(JSON.stringify(v))[i];Object.defineProperty(p,'payload',{value:x,enumerable:true,writable:true});return x}});return p}
 export async function encode(s){
  validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0};
  async function pack(prefix,value){const raw=JSON.stringify(value),chunks=splitUtf8(raw),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
  for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
- for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');manifest.media[k]=await pack('m_'+k,s.media[k])}
+ let lap=performance.now();
+ for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');const v=s.media[k],m=mediaMemo.get(k);
+  if(m&&m.value===v||m&&isPlain(v)&&m.data===v.data){manifest.media[k]=m.refs.map((r,i)=>{parts[r.key]=lazyPart(v,i,r);manifest.totalBytes+=r.size;return{...r}});continue}
+  manifest.media[k]=await pack('m_'+k,v);if(isPlain(v))mediaMemo.set(k,{value:v,data:v.data,refs:manifest.media[k].map(r=>({...r}))});
+  if(performance.now()-lap>24){await new Promise(r=>setTimeout(r,0));lap=performance.now()}} // let taps through between photos
  // 2026-12-18: the part cap was 512 (app-only, not in firestore.rules) and a library of 472 photos hit it at 54MB of 64MB.
  // A photo costs ~240 bytes of manifest, so the 500KB manifest check is the real ceiling (~2000 photos); the message says which limit.
  const nParts=Object.keys(parts).length,mBytes=bytes(JSON.stringify(manifest)),mb=n=>(n/1048576).toFixed(1)+'MB';
