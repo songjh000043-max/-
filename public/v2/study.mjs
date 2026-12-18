@@ -199,6 +199,8 @@ if(typeof document!=='undefined'){
   if(drag&&drag.id===e.pointerId){drag.f.classList.remove('is-grabbing');if(drag.moved){const f=drag.f;f._noClick=true;setTimeout(()=>{f._noClick=false},0)}drag=null}};
  document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);
  document.addEventListener('click',e=>{const f=e.target.closest?.('.active-study .zoom-frame');if(f?._noClick){e.stopPropagation();e.preventDefault()}},true);
+ // an open 해설 dropdown closes on a tap anywhere outside it (user 2026-12-18 '해설 바깥 아무데나 누르면 해설 꺼지게')
+ document.addEventListener('pointerdown',e=>{for(const d of document.querySelectorAll('.active-study details.exp-drop[open]'))if(!d.contains(e.target))d.open=false},true);
 }
 // Full-screen photo viewer: ←/→ or buttons to move, click the photo to see it at full size, Esc / background to close.
 function openImageViewer(items,start=0){if(!items.length)return;document.querySelector('.image-viewer')?.remove();let i=start;const prevFocus=document.activeElement;
