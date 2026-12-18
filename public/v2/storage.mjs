@@ -1,6 +1,6 @@
 
 import {hash,validate} from './model.mjs';
-export const PART_LIMIT=300000,MAX_BYTES=128*1024*1024,MAX_PARTS=2000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
+export const PART_LIMIT=300000,MAX_BYTES=256*1024*1024,MAX_PARTS=2000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
 const bytes=x=>new TextEncoder().encode(x).length;
 const sections=['folders','decks','cards','ratings','events','trash','settings'];
 const ASCII=/^[\x00-\x7f]*$/;
