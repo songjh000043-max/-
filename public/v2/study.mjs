@@ -124,7 +124,7 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const sum
 if(typeof document!=='undefined')document.addEventListener('toggle',e=>{const d=e.target;if(!d?.classList?.contains('lab-fold'))return;try{localStorage.setItem('dc-labs-closed',d.open?'0':'1')}catch{}},true); // the text size never follows the fold: fitText always measures with 검사 수치 closed (user 2026-12-15)
 function media(ctx,c,side='front',occlude=false,zoom=false){
  const refs=c[side+'Media']||[],s=ctx.session;
- if(zoom)return refs.map((ref,i)=>{const one=media(ctx,{...c,[side+'Media']:[ref],annotations:(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i).map(a=>({...a,imageIndex:0}))},side,occlude);return one&&mediaUrl(ctx.state,ref)?'<div class="zoom-frame" title="더블클릭 확대 · 원래대로">'+one+'</div>':one}).join('');
+ if(zoom)return refs.map((ref,i)=>{const one=media(ctx,{...c,[side+'Media']:[ref],annotations:(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i).map(a=>({...a,imageIndex:0}))},side,occlude);return one&&mediaUrl(ctx.state,ref)?'<div class="zoom-frame">'+one+'</div>':one}).join('');
  return refs.map((ref,i)=>{const url=mediaUrl(ctx.state,ref);if(!url)return '';const marks=(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i),masks=occlude&&i===(c.maskImageIndex||0)?c.masks||[]:[];
  if(!marks.length&&!masks.length)return mediaImg(ctx.state,ref);
  return '<div class="imagewrap"><img src="'+esc(url)+'" alt="카드 이미지"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">'+marks.map(a=>{const col=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#D34B4B',x=Number(a.x)*1000,y=Number(a.y)*1000,w=Number(a.w)*1000,h=Number(a.h)*1000;if(![x,y,w,h].every(Number.isFinite))return '';if(a.type==='rect')return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='ellipse')return '<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+Math.abs(w/2)+'" ry="'+Math.abs(h/2)+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='text')return '<text x="'+x+'" y="'+y+'" fill="'+col+'" font-size="35" font-weight="bold">'+esc(a.text)+'</text>';return '<path d="M'+x+' '+y+'L'+(x+w)+' '+(y+h)+'" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/><circle cx="'+(x+w)+'" cy="'+(y+h)+'" r="9" fill="'+col+'"/>'}).join('')+'</svg>'+masks.map((m,k)=>{const x=Math.max(0,Math.min(1,Number(m.x)||0)),y=Math.max(0,Math.min(1,Number(m.y)||0)),w=Math.max(0,Math.min(1-x,Number(m.w)||0)),h=Math.max(0,Math.min(1-y,Number(m.h)||0)),target=k===c.targetMask,shown=s.submitted&&target;return '<div class="mask '+(target?'target ':'')+(shown?'show':'')+'" style="left:'+x*100+'%;top:'+y*100+'%;width:'+w*100+'%;height:'+h*100+'%;border-radius:'+(m.shape==='ellipse'?'50%':'2px')+'"></div>'}).join('')+'</div>'}).join('')
@@ -159,8 +159,15 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const img
 // (a new card or the answer reveal draws a fresh photo at 1×).
 const ZOOM_MAX=6;
 function zoomTarget(f){return f?.firstElementChild}
-function zoomSet(f,k,x,y,smooth=false){const t=zoomTarget(f);if(!t)return;const w=f.clientWidth,h=f.clientHeight;k=Math.min(ZOOM_MAX,Math.max(1,k));x=Math.min(0,Math.max(w-w*k,x));y=Math.min(0,Math.max(h-h*k,y));if(k<=1.001){k=1;x=0;y=0}
- f._z={k,x,y};t.style.transformOrigin='0 0';t.style.transition=smooth?'transform .22s cubic-bezier(.2,.8,.2,1)':'';t.style.transform=k===1?'':'translate('+x+'px,'+y+'px) scale('+k+')';f.classList.toggle('is-zoomed',k>1);f.dataset.zoom=k>1?(Math.round(k*10)/10)+'×':''}
+// Where the photo itself sits in the frame at 1× (a tall photo is letterboxed in a wide frame): panning stops at the photo's own edges,
+// so a zoomed tall photo stays caught at the frame side instead of sliding away into the empty band (user 2026-12-18 '옆에 걸리게').
+function zoomBounds(f){const img=f.querySelector('img'),z=f._z||{k:1,x:0,y:0};if(!img)return{x:0,y:0,w:f.clientWidth,h:f.clientHeight};
+ if(f._b&&z.k>1)return f._b;const r=img.getBoundingClientRect(),fr=f.getBoundingClientRect(),bw=r.width/z.k,bh=r.height/z.k,left=(r.left-fr.left-z.x)/z.k,top=(r.top-fr.top-z.y)/z.k,nr=img.naturalWidth/img.naturalHeight;
+ let b={x:left,y:top,w:bw,h:bh};if(nr>0&&bw>0&&bh>0&&getComputedStyle(img).objectFit==='contain'){if(bw/bh>nr){const cw=bh*nr;b={x:left+(bw-cw)/2,y:top,w:cw,h:bh}}else{const ch=bw/nr;b={x:left,y:top+(bh-ch)/2,w:bw,h:ch}}}
+ return f._b=b}
+const zoomLim=(v,k,c,s,W)=>{const a=k*c,b=k*(c+s);return b-a>=W?Math.min(-a,Math.max(W-b,v)):Math.min(W-b,Math.max(-a,v))};
+function zoomSet(f,k,x,y,smooth=false){const t=zoomTarget(f);if(!t)return;const w=f.clientWidth,h=f.clientHeight;k=Math.min(ZOOM_MAX,Math.max(1,k));if(k<=1.001){k=1;x=0;y=0}else{const b=zoomBounds(f);x=zoomLim(x,k,b.x,b.w,w);y=zoomLim(y,k,b.y,b.h,h)}
+ if(k===1)f._b=null;f._z={k,x,y};t.style.transformOrigin='0 0';t.style.transition=smooth?'transform .22s cubic-bezier(.2,.8,.2,1)':'';t.style.transform=k===1?'':'translate('+x+'px,'+y+'px) scale('+k+')';f.classList.toggle('is-zoomed',k>1);f.dataset.zoom=k>1?(Math.round(k*10)/10)+'×':''}
 function zoomAt(f,factor,cx,cy){const z=f._z||{k:1,x:0,y:0},r=f.getBoundingClientRect(),px=cx-r.left,py=cy-r.top,k=Math.min(ZOOM_MAX,Math.max(1,z.k*factor)),s=k/z.k;zoomSet(f,k,px-(px-z.x)*s,py-(py-z.y)*s)}
 if(typeof document!=='undefined'){
  // pinch (ctrl+wheel) zooms; a plain two-finger scroll pans the zoomed photo (user 2026-12-18 '두 손가락 올리내리면 확대돼서 불편, 잡고 동서남북으로')
@@ -173,7 +180,8 @@ if(typeof document!=='undefined'){
   const mine=[...pts.values()].filter(p=>p.f===f);
   if(mine.length===2){const [a,b]=mine;pinch={f,d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};drag=null;f.classList.add('is-grabbing')}
   else if(f._z?.k>1){drag={f,id:e.pointerId,x:e.clientX,y:e.clientY,z:{...f._z},moved:false};e.preventDefault();f.classList.add('is-grabbing')}},true);
- document.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
+ document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){const f=e.target.closest?.('.active-study .zoom-frame');if(f){const b=zoomBounds(f),z=f._z||{k:1,x:0,y:0},r=f.getBoundingClientRect(),lx=(e.clientX-r.left-z.x)/z.k,ly=(e.clientY-r.top-z.y)/z.k,on=lx>=b.x&&lx<=b.x+b.w&&ly>=b.y&&ly<=b.y+b.h;f.classList.toggle('on-photo',on)}}
+  const p=pts.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
   if(pinch&&p.f===pinch.f){const mine=[...pts.values()].filter(q=>q.f===pinch.f);if(mine.length<2)return;const [a,b]=mine,d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;zoomAt(pinch.f,d/pinch.d,mx,my);const z=pinch.f._z;zoomSet(pinch.f,z.k,z.x+(mx-pinch.mx),z.y+(my-pinch.my));pinch.d=d;pinch.mx=mx;pinch.my=my;e.preventDefault();return}
   if(drag&&drag.id===e.pointerId){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;zoomSet(drag.f,drag.z.k,drag.z.x+dx,drag.z.y+dy);e.preventDefault()}},{passive:false,capture:true});
  const up=e=>{const p=pts.get(e.pointerId);if(!p)return;pts.delete(e.pointerId);if(pinch&&p.f===pinch.f&&[...pts.values()].filter(q=>q.f===pinch.f).length<2){pinch.f.classList.remove('is-grabbing');pinch=null}
@@ -892,7 +900,7 @@ function flushKey(ctx){if(!queuedKey||handlingKey||ctx.session?.busy)return;cons
 let keyDownAt=0;
 export async function studyKey(ctx,e){
  if(ctx.route==='study'&&ctx.session?.jumpOpen&&e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();await studyAction(ctx,{action:'study-jump-close'});return}
- if(e.repeat&&ctx.route==='study'&&ctx.session&&!ctx.locked&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')&&!e.target?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable=true]')){const k=bindings(ctx.state.settings),act=Object.keys(k).find(x=>k[x]===eventCode(e));if(act==='next'||act==='previous'){e.preventDefault();if(keyHold&&keyHold.code===holdCode(e)){if(keyHold.started)return;clearTimeout(keyHold.timer)}if(performance.now()-keyDownAt>=HOLD_WAIT-60)studyKeyRepeat(ctx,act==='next'?1:-1)}return}
+ if(e.repeat&&ctx.route==='study'&&ctx.session&&!ctx.locked&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')&&!e.target?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable=true]')){const k=bindings(ctx.state.settings),act=Object.keys(k).find(x=>k[x]===eventCode(e));if(act==='next'||act==='previous'){e.preventDefault();if(keyHold&&keyHold.code===holdCode(e)){keyHold.last=performance.now();if(keyHold.started)return;clearTimeout(keyHold.timer)}if(performance.now()-keyDownAt>=HOLD_WAIT-60)studyKeyRepeat(ctx,act==='next'?1:-1)}return}
  if(!e.repeat)keyDownAt=performance.now();
  if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
  const target=e.target,typing=target?.closest?.('input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]');
@@ -1018,7 +1026,7 @@ let pinBound=false;
 // Hold ‹ › (or keep the 이전/다음 key down): cards run by one after another — a short wait, then about 6 a second, a little faster
 // the longer it is held (user 2026-12-12 '꾹 누르면 좌악 연속 이동'). Stops at the first/last card; never finishes the session by itself.
 const HOLD_WAIT=380,HOLD_START=330,HOLD_FAST=210; // a held ‹ › plays the same card slide as one press, just a little quicker each card (2026-12-13 '꾹 눌러서 넘길 때도 애니메이션 그대로')
-let holdCtx=null,holdTimer=0,holdSteps=0,holdDir=0,holdMoved=false;
+let holdCtx=null,holdTimer=0,holdSteps=0,holdDir=0,holdMoved=false,holdPtr=null;
 function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!s||ctx.route!=='study'||s.complete||document.querySelector('dialog[open]'))return 'stop';if(s.busy||sliding||slidePending)return 'wait';
  if(dir<0?s.i<=0:nextIndex(ctx,s)>=s.ids.length)return 'stop';
  const b=dir<0?document.querySelector('[data-action="study-prev"]:not(:disabled)'):document.querySelector('[data-action="study-next"]:not(:disabled)')||document.querySelector('.study-arrow [data-action="study-skip"]');if(!b)return 'stop';
@@ -1033,23 +1041,29 @@ function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.re
  const run=slideChain.then(async()=>{const s=ctx.session;if(!s||ctx.route!=='study'||s.complete)return true;const ok=await ctx.__slide?.(dir,action,{...opts,dur:opts.dur??(quick?250:360)});if(!ok&&ctx.session===s)await studyAction(ctx,opts.hold?{action,hold:'1'}:{action});return true}).finally(()=>{slidePending--});
  slideChain=run.catch(()=>{});return run}const holding=()=>document.documentElement.classList.contains('study-holding');
 function stopHold(){clearTimeout(holdTimer);holdTimer=0;holdDir=0;document.documentElement.classList.remove('study-holding')}
-function runHold(dir,first){stopHold();holdDir=dir;holdSteps=0;holdMoved=false;
- const tick=()=>{if(holdDir!==dir)return;const gap=Math.max(HOLD_FAST,HOLD_START-holdSteps*12),r=holdStep(dir,gap);if(r==='stop'){stopHold();return}if(r==='moved'){holdSteps++;document.documentElement.classList.add('study-holding')}holdTimer=setTimeout(tick,r==='wait'?25:gap)};
+// A run only goes on while the press is really still there (user 2026-12-18 '버튼 누르다 카드들이 멈추지 않고 넘어가'): a lost
+// key-up (Korean IME, focus change) or button release can no longer leave it running — a held letter key must keep sending repeats.
+const keyAlive=()=>keyHold&&(keyHold.code==='Shift'||/^(Control|Alt|Meta)/.test(keyHold.code)||performance.now()-keyHold.last<1100);
+function runHold(dir,first,src='ptr'){stopHold();holdDir=dir;holdSteps=0;holdMoved=false;
+ const tick=()=>{if(holdDir!==dir)return;if(src==='key'?!keyAlive():!holdPtr){stopHold();keyHold=null;return}const gap=Math.max(HOLD_FAST,HOLD_START-holdSteps*12),r=holdStep(dir,gap);if(r==='stop'){stopHold();return}if(r==='moved'){holdSteps++;document.documentElement.classList.add('study-holding')}holdTimer=setTimeout(tick,r==='wait'?25:gap)};
  holdTimer=setTimeout(tick,first)}
 export function bindArrowHold(ctx){holdCtx=ctx;if(bindArrowHold.done)return;bindArrowHold.done=true;
  addEventListener('pointerdown',e=>{if(e.button!==0)return;const b=e.target.closest?.('.study-arrow [data-action="study-prev"],.study-arrow [data-action="study-next"],.study-arrow [data-action="study-skip"]');if(!b||b.disabled)return;
-  const dir=b.dataset.action==='study-prev'?-1:1;runHold(dir,HOLD_WAIT);
-  const end=()=>{const moved=holdMoved&&holdSteps>0;stopHold();removeEventListener('pointerup',end,true);removeEventListener('pointercancel',end,true);
+  const dir=b.dataset.action==='study-prev'?-1:1;holdPtr={id:e.pointerId};runHold(dir,HOLD_WAIT);
+  const end=()=>{const moved=holdMoved&&holdSteps>0;holdPtr=null;stopHold();removeEventListener('pointerup',end,true);removeEventListener('pointercancel',end,true);
    if(moved){const eat=c=>{c.stopPropagation();c.preventDefault()};addEventListener('click',eat,true);setTimeout(()=>removeEventListener('click',eat,true),0)}}; // the release after a run is not one more step
   addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true)},true);
- addEventListener('blur',stopHold)}
+ const quit=()=>{holdPtr=null;stopHold()};addEventListener('blur',quit);addEventListener('mouseup',quit,true);addEventListener('dragstart',quit,true);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)quit()});
+ addEventListener('pointermove',e=>{if(holdPtr&&e.pointerId===holdPtr.id&&e.buttons===0)quit()},true)}
 // A held key that the OS does not repeat (Shift on a Mac, or a long key-repeat delay) still runs: our own timer starts the hold run after
 // HOLD_WAIT unless the browser's repeats arrive first; key up or leaving the window ends it (2026-12-13 'Shift일 땐 연속으로 안 넘어가').
 let keyHold=null;const holdCode=e=>/^Shift/.test(e.code||'')?'Shift':e.code;
 function endKeyHold(){if(!keyHold)return;clearTimeout(keyHold.timer);if(keyHold.started)stopHold();keyHold=null}
-function startKeyHold(ctx,e,dir){endKeyHold();holdCtx=ctx;const h={code:holdCode(e),started:false};keyHold=h;
- h.timer=setTimeout(()=>{if(keyHold!==h)return;h.started=true;runHold(dir,0)},HOLD_WAIT);
- if(!startKeyHold.done){startKeyHold.done=true;addEventListener('keyup',k=>{if(keyHold&&holdCode(k)===keyHold.code)endKeyHold()},true);addEventListener('blur',endKeyHold)}}
+function startKeyHold(ctx,e,dir){endKeyHold();holdCtx=ctx;const h={code:holdCode(e),started:false,last:performance.now()};keyHold=h;
+ h.timer=setTimeout(()=>{if(keyHold!==h)return;h.started=true;runHold(dir,0,'key')},HOLD_WAIT);
+ if(!startKeyHold.done){startKeyHold.done=true;addEventListener('keyup',k=>{if(keyHold&&holdCode(k)===keyHold.code)endKeyHold()},true);addEventListener('blur',endKeyHold);addEventListener('pointerdown',endKeyHold,true);
+  addEventListener('keydown',k=>{if(keyHold&&holdCode(k)!==keyHold.code)endKeyHold()},true);document.addEventListener('visibilitychange',()=>{if(document.hidden)endKeyHold()})}}
 // key held down: the browser repeats the key — take one step per HOLD tick (the first press itself is the normal single step)
 let keyRepeatAt=0;
 export function studyKeyRepeat(ctx,dir){holdCtx=ctx;const now=performance.now();if(now-keyRepeatAt<HOLD_START-20)return;keyRepeatAt=now;holdStep(dir)}

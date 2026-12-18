@@ -634,6 +634,10 @@ test('holding ‹ › (or the 이전/다음 key) runs through the cards; a tap i
  // key held: repeated keydown events step back
  await page.evaluate(async()=>{const fire=r=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',code:'ShiftLeft',shiftKey:true,repeat:r,bubbles:true}));fire(false);for(let i=0;i<14;i++){await new Promise(z=>setTimeout(z,60));fire(true)}});
  await page.waitForTimeout(300);const back=await pos();expect(back).toBeLessThan(10);expect(back).toBeGreaterThan(1);
+ // a letter key whose key-up never arrives (Korean IME, focus change) and that sends no repeats stops by itself (2026-12-18 '멈추지 않고 넘어가')
+ const pb=await page.locator('.study-arrow [data-action="study-prev"]').boundingBox();await page.mouse.move(pb.x+pb.width/2,pb.y+pb.height/3);await page.mouse.down();await page.waitForTimeout(3000);await page.mouse.up();await page.waitForTimeout(300);expect(await pos()).toBe(1);
+ await page.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'t',code:'KeyT',bubbles:true})));await page.waitForTimeout(2600);
+ const lost=await pos();expect(lost).toBeGreaterThan(2);expect(lost).toBeLessThan(9);await page.waitForTimeout(800);expect(await pos()).toBe(lost);
 });
 test('phone list: ⋯ opens a row\'s icons below it (one row at a time), desktop shows them inline',async({page})=>{
  await open(page);const state={schema:2,folders:[{id:'f',name:'Slim F',parentId:null,color:'none'}],decks:[{id:'d',name:'Slim D',folderId:null,color:'none',description:''}],cards:[{id:'c',deckId:'d',type:'basic',front:'q',back:'a'}],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
@@ -1329,11 +1333,16 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  await page.waitForTimeout(300);await expect(q.locator('.img-answer-row')).toHaveCount(0);const before=await size();
  // zoom right in the card: a plain two-finger scroll does not zoom; pinch (ctrl+wheel) / double-click zooms (the frame keeps its size),
  // a two-finger scroll then pans without changing the zoom, double-click resets; no full-screen viewer; the badge is just the ratio
- const fr=q.locator('.zoom-frame').first(),fb=await fr.boundingBox();await expect(fr).toHaveAttribute('title','더블클릭 확대 · 원래대로');await page.mouse.move(fb.x+fb.width*.6,fb.y+fb.height*.4);await page.mouse.wheel(0,-120);await page.waitForTimeout(100);await expect(fr).not.toHaveClass(/is-zoomed/);
+ const fr=q.locator('.zoom-frame').first(),fb=await fr.boundingBox();expect(await fr.getAttribute('title')).toBeNull();await page.mouse.move(fb.x+fb.width*.6,fb.y+fb.height*.4);await page.mouse.wheel(0,-120);await page.waitForTimeout(100);await expect(fr).not.toHaveClass(/is-zoomed/);
  await page.keyboard.down('Control');for(let i=0;i<4;i++)await page.mouse.wheel(0,-60);await page.keyboard.up('Control');
  await expect(fr).toHaveClass(/is-zoomed/);expect(JSON.stringify(await fr.boundingBox())).toBe(JSON.stringify(fb));
  const zk=await fr.getAttribute('data-zoom');expect(zk).toMatch(/^[\d.]+×$/);const tf=()=>fr.evaluate(f=>f.firstElementChild.style.transform);const t0=await tf();
- await page.mouse.wheel(30,40);await page.waitForTimeout(100);expect(await tf()).not.toBe(t0);expect(await fr.getAttribute('data-zoom')).toBe(zk);await page.mouse.dblclick(fb.x+fb.width/2,fb.y+fb.height/2);await expect(fr).not.toHaveClass(/is-zoomed/);await expect(page.locator('.image-viewer')).toHaveCount(0);
+ await page.mouse.wheel(30,40);await page.waitForTimeout(100);expect(await tf()).not.toBe(t0);expect(await fr.getAttribute('data-zoom')).toBe(zk);
+ // panning far stops at the photo's own edges (a letterboxed photo stays caught at the frame side, never slides off into the empty band)
+ const edges=()=>fr.evaluate(f=>{const i=f.querySelector('img'),r=i.getBoundingClientRect(),F=f.getBoundingClientRect(),nr=i.naturalWidth/i.naturalHeight;let L=r.left,R=r.right,T=r.top,B=r.bottom;if(r.width/r.height>nr){const w=r.height*nr;L+=(r.width-w)/2;R=L+w}else{const h=r.width/nr;T+=(r.height-h)/2;B=T+h}return{l:L-F.left,r:F.right-R,t:T-F.top,b:F.bottom-B,cw:R-L,fw:F.width}});
+ for(const [dx,dy] of [[4000,0],[-4000,0],[0,4000],[0,-4000]]){await page.mouse.wheel(dx,dy);await page.waitForTimeout(60);const e=await edges();
+  if(e.cw>=e.fw)expect(Math.min(-e.l,-e.r)).toBeGreaterThan(-1.5);else expect(Math.min(e.l,e.r)).toBeGreaterThan(-1.5);
+  const v=await fr.evaluate(f=>{const i=f.querySelector('img').getBoundingClientRect(),F=f.getBoundingClientRect();return i.right>F.left+5&&i.left<F.right-5});expect(v).toBe(true)}await page.mouse.dblclick(fb.x+fb.width/2,fb.y+fb.height/2);await expect(fr).not.toHaveClass(/is-zoomed/);await expect(page.locator('.image-viewer')).toHaveCount(0);
  await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(500);
  await expect(q.locator('.img-answer')).toHaveText('좌심실');const w=s=>Number(s.split('x')[0]);expect(w(await size())).toBeLessThanOrEqual(w(before));
  const mid=await q.locator('.img-answer').evaluate(e=>{const a=e.closest('.img-answer-main').getBoundingClientRect(),r=e.closest('.img-answer-row').getBoundingClientRect();return Math.abs((a.left+a.right)/2-(r.left+r.right)/2)});expect(mid).toBeLessThan(3);
