@@ -17,15 +17,33 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=251;
+export const RELEASE=252;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
 let db,writeQueue=Promise.resolve(),toastTimer,rendering=false,accountKey='v2:guest';
 function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open('dailycards',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('data'))r.result.createObjectStore('data')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
-function readOnce(key){return new Promise((ok,no)=>{const r=db.transaction('data').objectStore('data').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error||Error('기기 저장소를 읽지 못했어요.'))})}
+// Photos live in their own entries ('m:'+hash) on this device; a saved library keeps its media map empty plus the list of keys
+// (user 2026-12-18 '기기 안 사진 보관 방식 바꿔서 진행' — every save used to rewrite all ~54MB of photos, ~0.13s frozen each time).
+// A photo's key is the hash of its data, so an entry never changes: it is written once and read back when the library is read.
+// The cloud format, card data and study records are unchanged. The first split keeps the old whole copy under ':before-photo-split'.
+const MEDIA_ENTRY='m:',onDisk=new Set(),splitChecked=new Set();
+const isHolder=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Array.isArray(v.cards)&&v.media&&typeof v.media==='object'&&!Array.isArray(v.media);
+function holders(v,depth=0,out=[]){if(!v||typeof v!=='object'||depth>4)return out;if(isHolder(v)){out.push(v);return out}for(const x of Array.isArray(v)?v:Object.values(v))if(x&&typeof x==='object')holders(x,depth+1,out);return out}
+// a copy of v where every library's media map is emptied (only the objects on the way are copied; nothing else is cloned)
+function stripMedia(v,found,depth=0){if(!v||typeof v!=='object'||depth>4)return v;if(isHolder(v)){const keys=Object.keys(v.media);if(!keys.length&&!v.__mediaKeys)return v;found.push(v.media);return{...v,media:{},__mediaKeys:keys}}
+ if(Array.isArray(v)){let changed=false;const a=v.map(x=>{const y=x&&typeof x==='object'?stripMedia(x,found,depth+1):x;if(y!==x)changed=true;return y});return changed?a:v}
+ let out=null;for(const k of Object.keys(v)){const x=v[k];if(x&&typeof x==='object'){const y=stripMedia(x,found,depth+1);if(y!==x){out??={...v};out[k]=y}}}return out||v}
+const mediaRefs=h=>{const keys=new Set(Array.isArray(h.__mediaKeys)?h.__mediaKeys:[]);for(const c of [...h.cards,...(Array.isArray(h.trash)?h.trash.flatMap(e=>Array.isArray(e?.cards)?e.cards.map(r=>r?.item).filter(Boolean):[]):[])])for(const k of M.cardRefs(c))keys.add(k);return keys};
+function readOnce(key){return new Promise((ok,no)=>{const t=db.transaction('data'),os=t.objectStore('data'),r=os.get(key);let value;
+ r.onsuccess=()=>{value=r.result;for(const h of holders(value)){const media=h.media;for(const k of mediaRefs(h)){if(media[k])continue;const g=os.get(MEDIA_ENTRY+k);g.onsuccess=()=>{if(g.result){media[k]=g.result;onDisk.add(k)}}}delete h.__mediaKeys}};
+ t.oncomplete=()=>ok(value);t.onabort=t.onerror=()=>no(t.error||r.error||Error('기기 저장소를 읽지 못했어요.'))})}
 async function read(key){try{return await readOnce(key)}catch(e){try{db?.close()}catch{}db=await openDB();return readOnce(key)}}
-function storeOnce(key,value){return new Promise((ok,no)=>{const t=db.transaction('data','readwrite');t.objectStore('data').put(value,key);t.oncomplete=ok;t.onabort=()=>no(t.error||Object.assign(Error('기기 저장이 중단됐어요.'),{name:'IDBAbort'}));t.onerror=()=>no(t.error||Error('기기 저장에 실패했어요.'))})}
+function storeOnce(key,value){return new Promise((ok,no)=>{const found=[],slim=stripMedia(value,found),t=db.transaction('data','readwrite'),os=t.objectStore('data'),fresh=new Set();
+ for(const m of found)for(const [k,v] of Object.entries(m))if(!onDisk.has(k)&&!fresh.has(k)&&v&&typeof v==='object'){fresh.add(k);os.put(v,MEDIA_ENTRY+k)} // only photos this device has not stored yet
+ if(key===accountKey&&found.length&&!splitChecked.has(key)){splitChecked.add(key);const g=os.get(key);g.onsuccess=()=>{const old=g.result;if(old&&holders(old).some(h=>Object.keys(h.media).length&&!h.__mediaKeys)){const b=os.getKey(key+':before-photo-split');b.onsuccess=()=>{if(b.result===undefined)os.put(old,key+':before-photo-split');os.put(slim,key)}}else os.put(slim,key)}}
+ else os.put(slim,key);
+ t.oncomplete=()=>{for(const k of fresh)onDisk.add(k);ok()};const undo=()=>splitChecked.delete(key);t.addEventListener('abort',undo);t.addEventListener('error',undo);t.onabort=()=>no(t.error||Object.assign(Error('기기 저장이 중단됐어요.'),{name:'IDBAbort'}));t.onerror=()=>no(t.error||Error('기기 저장에 실패했어요.'))})}
 // iPhone Safari drops the IndexedDB connection after the app sleeps or under storage pressure; the next write then aborts without an error object,
 // which showed up as '작업에 실패했습니다' on every card change (2026-12-13). Reopen the database once and write again before giving up.
 async function store(key,value){try{return await storeOnce(key,value)}catch(e){console.warn('IndexedDB write failed, reopening',e);try{db?.close()}catch{}try{db=await openDB();return await storeOnce(key,value)}catch(e2){throw e2 instanceof Error&&e2.message?e2:Error('기기 저장소에 저장하지 못했어요'+(e2?.name?' ('+e2.name+')':'')+'. 앱을 새로고침해 보세요.')}}}

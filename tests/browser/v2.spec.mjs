@@ -1511,3 +1511,19 @@ test('card title (note) leads in the deck card list and the study card list; the
  const example=await page.evaluate(async()=>{const m=await import('./ai-format.mjs');const t=m.AI_FORMAT_PROMPT;return t.slice(t.lastIndexOf('예시')+3).trim()});
  const parsed=await page.evaluate(async ex=>{const M=await import('./model.mjs');const r=M.parseImportJSON(ex);return {n:r.cards.length,warn:r.warnings.length,types:r.cards.map(c=>c.type).join(',')}},example);expect(parsed).toEqual({n:6,warn:0,types:'basic,mcq,cloze,text,image,mcq'});
 });
+test('photos are kept apart on this device: a save does not rewrite them, an old whole copy moves over (backup kept) and reloads with every photo',async({page})=>{
+ await open(page);const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC',k='a'.repeat(64),k2='b'.repeat(64);
+ const old={schema:2,folders:[],decks:[{id:'d',name:'Split deck',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d',type:'image',front:'',back:'좌심실',frontMedia:[k]},{id:'c2',deckId:'d',type:'basic',front:'Q2',back:'A2',backMedia:[k2]}],ratings:{},events:[],trash:[],media:{[k]:{data:png},[k2]:{data:png}},settings:{}};
+ const idb=(fn,arg)=>page.evaluate(([src,a])=>new Promise((ok,no)=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const db=r.result;Promise.resolve(new Function('db','a','return ('+src+')(db,a)')(db,a)).then(v=>{db.close();ok(v)},no)};r.onerror=()=>no(r.error)}),[fn.toString(),arg]);
+ const put=(db,a)=>new Promise(ok=>{const t=db.transaction('data','readwrite');t.objectStore('data').put(a.v,a.k);t.oncomplete=ok});
+ const get=(db,a)=>new Promise(ok=>{const r=db.transaction('data').objectStore('data').get(a);r.onsuccess=()=>ok(r.result)});
+ await idb(put,{k:'v2:guest',v:old});await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');
+ await expect(page.locator('.decktile')).toContainText('Split deck');
+ await page.locator('.decktile [data-action="deck-star"],.decktile [data-action="star"]').first().click(); // any change saves
+ await expect.poll(async()=>((await idb(get,'v2:guest'))?.__mediaKeys||[]).sort().join()).toBe([k,k2].join()); // the saved library lists its photos instead of holding them
+ const saved=await idb(get,'v2:guest');expect(saved.cards.length).toBe(2);expect(Object.keys(saved.media)).toEqual([]);
+ expect((await idb(get,'m:'+k))?.data).toBe(png);expect((await idb(get,'m:'+k2))?.data).toBe(png);
+ expect(Object.keys((await idb(get,'v2:guest:before-photo-split'))?.media||{}).sort()).toEqual([k,k2]); // the old whole copy is kept
+ await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question .study-question-body img').first()).toHaveAttribute('src',png);
+});
