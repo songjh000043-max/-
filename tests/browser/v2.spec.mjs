@@ -1323,6 +1323,8 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');
  await expect(q).toHaveClass(/study-type-image/);await expect(q.locator('#studyAnswer')).toHaveCount(0);await expect(q.locator('.prompt')).toHaveCount(0);
  await expect(q.locator('.study-card-head .head-note')).toHaveText('2024 땡시 3번');
+ // computer: the study top row (back, deck name, gauge, ‹ n/m ›) sits inside the card head — no separate row above the card
+ await expect(page.locator('.active-study.top-in-card')).toHaveCount(1);await expect(page.locator('.active-study>.study-top')).toHaveCount(0);await expect(q.locator('.merged-head [data-action="study-exit"]')).toBeVisible();await expect(q.locator('.merged-head .study-position')).toHaveText('1 / 2');
  const size=()=>q.locator('.study-question-body img').first().evaluate(i=>Math.round(i.getBoundingClientRect().width)+'x'+Math.round(i.getBoundingClientRect().height));
  await page.waitForTimeout(300);await expect(q.locator('.img-answer-row')).toHaveCount(0);const before=await size();
  await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(500);
