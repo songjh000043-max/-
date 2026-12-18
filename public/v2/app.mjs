@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=242;
+export const RELEASE=243;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -700,7 +700,7 @@ function makeFitter(question,dock){
    for(let n=0;n<4&&hi-lo>1;n++){const g=Math.max(lo+1,Math.min(hi-1,Math.floor(hi-Math.max(1,o)/k)));setH(g);if(fits())lo=g;else{const og=box.scrollHeight-box.clientHeight-2;if(hi-g>0&&o-og>0)k=(o-og)/(hi-g);hi=g;o=og}}
    while(hi-lo>1){const mid=(lo+hi)>>1;setH(mid);if(fits())lo=mid;else hi=mid}return lo};
    // a slightly smaller question font is worth it when it lets the photos grow noticeably
-   const small=Math.max(min,17);let h=best();if(max>small){set(small);const h2=best();if(h2>=h*1.25&&h2>h)h=h2;else set(max)}if(h){setH(h);photoFit=true}}
+   const small=Math.max(min,17);let h=best();if(max>small){set(small);const h2=best();if(h2>=h*1.25&&h2>h)h=h2;else set(max)}if(h){setH(Math.max(low,h-4));photoFit=true} /* fits() allows 2px for rounding — that 2px became a real scrollbar on a single-photo card (user 2026-12-18 '사진 한 장인데 왜 스크롤이 돼'), so leave a little room */}
   question.classList.remove('exp-folded');const search=()=>{if(!photoFit&&!fits()){let lo=min,hi=max;set(min);if(fits()){while(lo<hi){const mid=Math.ceil((lo+hi)/2);set(mid);if(fits())lo=mid;else hi=mid-1}set(lo)}}};search();
   if(asOpen){question.classList.remove('fit-as-open');if(!fits()&&!question.classList.contains('exp-open')&&question.querySelector('.explanation-text'))question.classList.add('exp-folded')}
   else if(phone&&!fits()&&!question.classList.contains('exp-open')&&question.querySelector('.explanation-text')){question.classList.add('exp-folded');set(max);search()} /* phone: a long explanation folds behind '해설 보기' rather than making the card scroll (2026-12-12) */if(fold)fold.open=true;question.dataset.fitSize=question.style.getPropertyValue('--study-fit-font');question.style.setProperty('--fit-win',win);if(document.fonts?.status!=='loading'&&[...question.querySelectorAll('img')].every(i=>i.complete)){const r={folded:question.classList.contains('exp-folded')};for(const v of ['--study-fit-font','--fit-img-h','--choice-img-h'])r[v]=question.style.getPropertyValue(v);fitCache.set(ck,r);if(fitCache.size>400)fitCache.delete(fitCache.keys().next().value)}}finally{question.classList.remove('fit-measuring','fit-as-open');for(const [e,t] of keptTops)if(e.scrollTop!==t)e.scrollTop=t;if(scrollY!==keptY)scrollTo(scrollX,keptY)}
