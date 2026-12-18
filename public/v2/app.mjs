@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=249;
+export const RELEASE=250;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -572,7 +572,9 @@ main.addEventListener('click',e=>{if(e.target.closest('.tile-pop [data-action]')
  for(const ev of ['pointerup','pointercancel','scroll'])addEventListener(ev,cancel,{capture:true,passive:true});addEventListener('blur',e=>{if(e.target===window)cancel()}); // element blurs bubble here in capture — only the window losing focus counts
  document.addEventListener('click',e=>{if(Date.now()<eatClick){eatClick=0;e.preventDefault();e.stopPropagation()}},true); // the finger lifting after the hold is not a tap
  main.addEventListener('contextmenu',e=>{if(e.target.closest('.decktile,.foldertile')&&!e.target.closest('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]'))e.preventDefault()});}
-function markClampedDescriptions(){for(const list of main.querySelectorAll('.deckgrid')){const ds=[...list.querySelectorAll('.deck-description:not(.description-input)')],lines=ds.map(descLines);if(list.classList.contains('library-list'))list.classList.toggle('desc-two',lines.some(n=>n>=2));ds.forEach((d,k)=>markClamped(d,lines[k]))}}
+// All descriptions are measured in one layout: unclamp them all, read them all, put them back (one at a time forced a full layout per deck — 34 decks, 34 layouts on every folder open; 2026-12-18 '폴더 들어갈 때 렉').
+function descLinesAll(ds){const keep=ds.map(d=>{const st=d.style,k=[st.webkitLineClamp,st.minHeight,st.maxHeight];st.webkitLineClamp='unset';st.minHeight='0';st.maxHeight='none';return k});const lines=ds.map(d=>Math.max(1,Math.round(d.scrollHeight/(parseFloat(getComputedStyle(d).lineHeight)||16))));ds.forEach((d,i)=>{const st=d.style;[st.webkitLineClamp,st.minHeight,st.maxHeight]=keep[i]});return lines}
+function markClampedDescriptions(){for(const list of main.querySelectorAll('.deckgrid')){const ds=[...list.querySelectorAll('.deck-description:not(.description-input)')],lines=descLinesAll(ds);if(list.classList.contains('library-list'))list.classList.toggle('desc-two',lines.some(n=>n>=2));ds.forEach((d,k)=>markClamped(d,lines[k]))}}
 main.addEventListener('pointerover',e=>{const d=e.target.closest?.('.deckgrid .deck-description:not(.description-input)');if(d)markClamped(d)});
 function bindStickyTools(){const bars=[...main.querySelectorAll('.sticky-tools')];if(!bars.length)return;
  const place=()=>{let prev=null,off=0;for(const b of bars){if(prev&&prev.parentElement===b.parentElement&&b.offsetParent)off+=prev.offsetHeight;else off=0;b.style.setProperty('--stick-off',off+'px');prev=b}};place();

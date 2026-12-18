@@ -52,7 +52,10 @@ const pendingSeen=new Set();
 const laterWaits=new Set();let saveSeq=0,savedSeq=0;
 function waitLater(ms){return new Promise(r=>{let t=0,idle=0;const done=()=>{clearTimeout(t);if(idle&&typeof cancelIdleCallback==='function')cancelIdleCallback(idle);laterWaits.delete(done);r()};laterWaits.add(done);t=setTimeout(()=>{if(typeof requestIdleCallback==='function')idle=requestIdleCallback(done,{timeout:1200});else done()},ms)})}
 if(typeof document!=='undefined'){const flush=()=>{for(const f of [...laterWaits])f()};document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});addEventListener('pagehide',flush)}
-const running=new Set();function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
+const running=new Set();
+// A new session reads the saved record: run any save still waiting and let them all finish first.
+async function settleSaves(){for(const f of [...laterWaits])f();await Promise.allSettled([...running])}
+function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
 async function persistNow(ctx,{rating=null,draw=true,later=0}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);capture(s);tick(s);
  const saved=copySession(s),deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
@@ -67,7 +70,7 @@ async function persistNow(ctx,{rating=null,draw=true,later=0}={}){
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
 const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x)};
-export async function startDeckStudy(ctx,deckId,mode){
+export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
  const deck=ctx.state.decks.find(d=>d.id===deckId);if(!deck)return ctx.toast('덱이 없습니다.');const cards=ctx.state.cards.filter(c=>c.deckId===deckId),valid=new Set(cards.map(c=>c.id)),saved=ctx.state.settings.sessions?.[deckId];
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
   cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(!s.mode)s.mode='continue';s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
@@ -91,7 +94,7 @@ export async function startDeckStudy(ctx,deckId,mode){
 // ▶ = like a deck's ▶ 학습: starts at the first card not yet checked and 다음 passes over checked ones; 'missed' = the folder's 오답 only.
 // Not saved as a resumable session (sessions are kept per deck); ratings/events are recorded as usual.
 export function folderCards(st,folderId){const order=new Map(folderDecks(st,folderId).map((d,i)=>[d.id,i]));return st.cards.filter(c=>order.has(c.deckId)).sort((a,b)=>order.get(a.deckId)-order.get(b.deckId))}
-export async function startFolderStudy(ctx,folderId,mode='continue'){
+export async function startFolderStudy(ctx,folderId,mode='continue'){await settleSaves();
  const fo=ctx.state.folders.find(f=>f.id===folderId);if(!fo)return ctx.toast('폴더가 없습니다.');const cards=folderCards(ctx.state,folderId),learned=c=>['known','missed'].includes(ctx.state.ratings[c.id]);
  if(mode==='missed'){const miss=cards.filter(c=>ctx.state.ratings[c.id]==='missed');if(!miss.length)return ctx.toast('이 폴더에 오답 카드가 없습니다.');await startStudy(ctx,miss,'missed',null,{preserveOrder:true,random:false,folderId});return}
  if(!cards.length)return ctx.toast('이 폴더에 카드가 없습니다.');const first=cards.findIndex(c=>!learned(c));
@@ -107,7 +110,7 @@ function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(c
  const done=order.filter(isDone),rest=order.filter(x=>!isDone(x));if(!rest.length)return;s.ids=[...done,...rest];
  // always the first card not yet checked (user 2026-12-11), even if the last visit had jumped further ahead
  s.i=done.length;s.furthest=s.i}
-export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){
+export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){await settleSaves();
  if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');cancelAuto();const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))ids=spreadShuffle(ids,deckPos(ctx));
  ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),spread:1,returnRoute:ctx.route==='favorites'?'favorites':'home',...(folderId?{folderId}:{}),elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
  prepare(ctx);await persist(ctx,{draw:false});ctx.go('study')
@@ -835,6 +838,7 @@ export async function studyAction(ctx,d,b,e){
   default:paint=false
   }
   if(rated){s.rating=rated;s.ratingTrigger=a==='study-rate'?'memorized':'correct';s.results[c.id]=rated}else if(!s.rating)s.ratingTrigger=''
+  if(s.complete)await settleSaves(); // the finished screen counts from the saved record
   if(s.complete&&!s.batchGraded)await gradeBatch(ctx,s);
   // Paint first, save after: saving copies and writes the whole library (photos included) and on an iPhone that took long enough to show as a pause
   // between the swipe/tap and the new card (user 2026-12-13 '약간의 로딩 같은 게'). The session already holds the result, so the screen is right before the save ends.
