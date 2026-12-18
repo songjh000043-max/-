@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=246;
+export const RELEASE=247;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -42,7 +42,7 @@ function cloneState(st){if(!st||typeof st!=='object'||!st.media||typeof st.media
 async function mutate(fn,{render=true,allowShared=false}={}){
  if(ctx.locked)throw Error('데이터 연결 중입니다.');
  const key=accountKey;
- const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=cloneState(expected);const result=await fn(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();if(touchedShared)pushShared();return result});writeQueue=job;return job
+ const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state;let next=cloneState(expected);const result=await fn(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();if(touchedShared)pushShared(sharedCount(next)<sharedCount(expected)?'delete':'');return result});writeQueue=job;return job
 }
 let stopCapture=null,cancelDrag=null,cancelShelf=null;
 let lastInteraction=performance.now(),pendingActions=0;const activePointers=new Set();
@@ -336,8 +336,8 @@ async function onAction(d,b,e){
  case'drive':ctx.drive=d.value==='shared'?'shared':'mine';ctx.folderId=null;ctx.selectMode=false;ctx.selected?.clear?.();draw();if(ctx.drive==='shared'&&(!ctx.sharedAt||Date.now()-ctx.sharedAt>60000))loadShared();break;
  case'share-refresh':await loadShared({quiet:false});break;
  case'share-copy':{const made=await mutate(s=>M.copySharedToMine(s,[{kind:k,id}],null));ctx.drive='mine';ctx.folderId=null;draw();toast((k==='folder'?'폴더를':'덱을')+' 내 드라이브에 복사했어요.');const el=main.querySelector('[data-item-id="'+CSS.escape(made[0].id)+'"]');el?.scrollIntoView({block:'center'});break}
- case'share-remove':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const x=item(ctx.state,k,id);if(!await confirm('공유 드라이브에서 내리기','"'+(x?.name||'')+'"을(를) 공유 드라이브에서 내립니다. 다른 사람들의 화면에서도 사라져요. 관리자의 내 드라이브 원본은 그대로예요.','내리기'))return;await sharedWrite(sh=>M.removeFromShared(sh,k,id),'공유 드라이브에서 내렸어요.');break}
- case'share-publish':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const items=[...ctx.selected].map(x=>{const i=x.indexOf(':');return{kind:x.slice(0,i),id:x.slice(i+1)}}).filter(x=>x.kind==='folder'||x.kind==='deck');if(!items.length)return toast('올릴 덱이나 폴더를 선택하세요.');let n=null;await sharedWrite(sh=>{n=M.publishToShared(sh,ctx.state,items)},null);ctx.selectMode=false;ctx.selected.clear();draw();toast('공유 드라이브에 올렸어요 · 덱 '+(n?.decks||0)+'개'+(n?.folders?' · 폴더 '+n.folders+'개':''));break}
+ case'share-remove':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const x=item(ctx.state,k,id);if(!await confirm('공유 드라이브에서 내리기','"'+(x?.name||'')+'"을(를) 공유 드라이브에서 내립니다. 다른 사람들의 화면에서도 사라져요. 관리자의 내 드라이브 원본은 그대로예요.','내리기'))return;await sharedWrite(sh=>M.removeFromShared(sh,k,id),'공유 드라이브에서 내렸어요.','공유 드라이브에서 내리는 중…');break}
+ case'share-publish':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const items=[...ctx.selected].map(x=>{const i=x.indexOf(':');return{kind:x.slice(0,i),id:x.slice(i+1)}}).filter(x=>x.kind==='folder'||x.kind==='deck');if(!items.length)return toast('올릴 덱이나 폴더를 선택하세요.');let n=null;await sharedWrite(sh=>{n=M.publishToShared(sh,ctx.state,items)},null,'공유 드라이브에 올리는 중…');ctx.selectMode=false;ctx.selected.clear();draw();toast('공유 드라이브에 올렸어요 · 덱 '+(n?.decks||0)+'개'+(n?.folders?' · 폴더 '+n.folders+'개':''));break}
  case'home':if(await leaveWorkshop())route('home');break;case'open-folder':openFolder(id);break;case'tile-more':{const t=b.closest('.foldertile,.decktile,.cardrow,.unified-tools');if(!t)break;const open=!t.classList.contains('more-open');for(const o of main.querySelectorAll('.more-open'))if(o!==t){o.classList.remove('more-open');o.querySelector('.tile-more')?.setAttribute('aria-expanded','false')}t.classList.toggle('more-open',open);b.setAttribute('aria-expanded',String(open));ctx.moreOpen=open?(t.dataset.itemId||'tools'):null;tileMenu(open?t:null);break} /* phone list: ⋯ opens the row's icons below it (user 2026-12-12 '목록형이 너무 뚱뚱해') */case'open-deck':openDeck(id);break;case'create':await createOrEdit(k);break;case'edit-item':await createOrEdit(k,id);break;
  case'star':if(k==='deck'&&!ctx.state.cards.some(c=>c.deckId===id)){toast('덱에 카드를 추가한 뒤 즐겨찾기를 등록하세요.');break}await mutate(s=>M.setFavorite(s,k,id));break;
  case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;case'reset-folder':await resetFolder(id);break;
@@ -529,11 +529,14 @@ async function loadShared({quiet=true}={}){const drive=ctx.sharedDrive;if(!drive
 // Local/preview only (never on the production hosts): lets tests plug in an in-memory shared drive to exercise the admin path.
 if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcUseSharedDrive=drive=>{ctx.sharedDrive=drive;ctx.sharedAt=0;return loadShared()};
 let sharedPush=Promise.resolve(),sharedQueued=false;
-function pushShared(){if(sharedQueued)return;sharedQueued=true;ctx.sharedPending=true;
- sharedPush=sharedPush.catch(()=>{}).then(async()=>{sharedQueued=false;const drive=ctx.sharedDrive;if(!drive?.isAdmin)return;const base=await drive.read();const next=M.mirrorToShared(structuredClone(base.state),ctx.state);const r=await drive.write(next,base);ctx.sharedBase={revision:r.revision,manifest:r.manifest};ctx.sharedAt=Date.now();await mutate(s=>{s.settings.sharedRevision=r.revision},{allowShared:true,render:false});toast('공유 드라이브에 저장했어요.')})
+// How many shared folders/decks/cards a state holds: an admin edit that only takes things away is reported as 삭제, not 저장 (user 2026-12-18).
+function sharedCount(st){const decks=new Set(st.decks.filter(d=>d.shared).map(d=>d.id));return st.folders.filter(f=>f.shared).length+decks.size+st.cards.filter(c=>decks.has(c.deckId)).length}
+let sharedKind='';
+function pushShared(kind=''){if(sharedQueued){if(kind!=='delete')sharedKind='';return}sharedKind=kind;sharedQueued=true;ctx.sharedPending=true;
+ sharedPush=sharedPush.catch(()=>{}).then(async()=>{sharedQueued=false;const del=sharedKind==='delete';const drive=ctx.sharedDrive;if(!drive?.isAdmin)return;const base=await drive.read();const next=M.mirrorToShared(structuredClone(base.state),ctx.state);const r=await drive.write(next,base);ctx.sharedBase={revision:r.revision,manifest:r.manifest};ctx.sharedAt=Date.now();await mutate(s=>{s.settings.sharedRevision=r.revision},{allowShared:true,render:false});toast(del?'공유 드라이브에서 삭제했어요.':'공유 드라이브에 저장했어요.')})
   .catch(e=>{console.warn('shared push',e);toast('공유 드라이브 저장 실패: '+(e?.message||e)+' · 이 기기에는 남아 있어요. 다시 수정하면 다시 저장해요.')}).finally(()=>{if(!sharedQueued)ctx.sharedPending=false})}
 // Admin only: always edit the latest server copy, then publish it and refresh the mirror.
-async function sharedWrite(change,message){const drive=ctx.sharedDrive;if(!drive?.isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');ctx.locked||toast('공유 드라이브 저장 중…');
+async function sharedWrite(change,message,progress='공유 드라이브 저장 중…'){const drive=ctx.sharedDrive;if(!drive?.isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');ctx.locked||toast(progress);
  const base=await drive.read();const next=structuredClone(base.state);change(next);await drive.write(next,base);ctx.sharedAt=0;await loadShared();if(message)toast(message)}
 // Deck editing: the title bar, the tools row and (in select mode) the selection bar stay stacked at the top while scrolling.
 let workshopSticky;
