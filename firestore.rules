@@ -16,9 +16,9 @@ service cloud.firestore {
   }
   function chunkValid() {
    return request.resource.data.keys().hasOnly(['payload','hash','size'])
-     && request.resource.data.payload is string && request.resource.data.payload.size() <= 300000
+     && request.resource.data.payload is string && request.resource.data.payload.size() <= 900000
      && request.resource.data.hash is string && request.resource.data.hash.matches('[a-f0-9]{64}')
-     && request.resource.data.size is int && request.resource.data.size >= 0 && request.resource.data.size <= 300000;
+     && request.resource.data.size is int && request.resource.data.size >= 0 && request.resource.data.size <= 900000;
   }
   // Shared drive: every signed-in user may read; only the admin's verified Google account may write.
   function sharedAdmin() {

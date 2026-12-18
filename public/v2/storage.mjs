@@ -1,6 +1,9 @@
 
 import {hash,validate} from './model.mjs';
-export const PART_LIMIT=300000,MAX_BYTES=450*1024*1024,MAX_PARTS=2000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
+// Limits (2026-12-19 user '조각 한도래 — 비슷한 한도 다 찾아서 해결'): a Firestore document holds 1MiB, so a piece is at most 300KB of text and
+// a big file (video, sound, large photo: over 1MB) is cut in 900KB pieces instead — 3x fewer pieces, and existing photos keep their pieces.
+// The list of pieces (manifest) must fit one document too: ~170 bytes a piece, so 5000 pieces / 900KB of list leaves room under 1MiB.
+export const PART_LIMIT=300000,BIG_PART=900000,BIG_AT=1000000,MAX_BYTES=450*1024*1024,MAX_PARTS=5000,MANIFEST_MAX=900000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
 const bytes=x=>new TextEncoder().encode(x).length;
 const sections=['folders','decks','cards','ratings','events','trash','settings'];
 const ASCII=/^[\x00-\x7f]*$/;
@@ -12,10 +15,11 @@ function splitUtf8(s,limit=PART_LIMIT){
 // whole library (54MB of photos) on every cloud save held the page for ~1s — the hitch while flipping cards (user 2026-12-18 '연타하다 턱 걸려').
 // The piece text itself is only rebuilt when a write actually needs it (new photos). Same pieces, same hashes, same manifest as before.
 const mediaMemo=new Map(),isPlain=v=>v&&typeof v==='object'&&typeof v.data==='string'&&Object.keys(v).length===1;
-function lazyPart(v,i,r){const p={hash:r.hash,size:r.size};Object.defineProperty(p,'payload',{enumerable:true,configurable:true,get(){const x=splitUtf8(JSON.stringify(v))[i];Object.defineProperty(p,'payload',{value:x,enumerable:true,writable:true});return x}});return p}
+const cut=(raw,media)=>splitUtf8(raw,media&&raw.length>BIG_AT?BIG_PART:PART_LIMIT);
+function lazyPart(v,i,r){const p={hash:r.hash,size:r.size};Object.defineProperty(p,'payload',{enumerable:true,configurable:true,get(){const x=cut(JSON.stringify(v),true)[i];Object.defineProperty(p,'payload',{value:x,enumerable:true,writable:true});return x}});return p}
 export async function encode(s){
  validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0};
- async function pack(prefix,value){const raw=JSON.stringify(value),chunks=splitUtf8(raw),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
+ async function pack(prefix,value){const raw=JSON.stringify(value),chunks=cut(raw,prefix.startsWith('m_')),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
  for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
  let lap=performance.now();
  for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');const v=s.media[k],m=mediaMemo.get(k);
@@ -25,14 +29,14 @@ export async function encode(s){
  // 2026-12-18: the part cap was 512 (app-only, not in firestore.rules) and a library of 472 photos hit it at 54MB of 64MB.
  // A photo costs ~240 bytes of manifest, so the 500KB manifest check is the real ceiling (~2000 photos); the message says which limit.
  const nParts=Object.keys(parts).length,mBytes=bytes(JSON.stringify(manifest)),mb=n=>(n/1048576).toFixed(1)+'MB';
- if(manifest.totalBytes>MAX_BYTES||nParts>MAX_PARTS||mBytes>500000)throw Error('무료 운영용 계정 저장 한도에 도달했습니다('+(manifest.totalBytes>MAX_BYTES?'용량 '+mb(manifest.totalBytes)+' / '+mb(MAX_BYTES):nParts>MAX_PARTS?'조각 '+nParts+' / '+MAX_PARTS+'개':'사진 목록이 너무 깁니다')+'). 기존 자료를 유지하고 JSON 백업을 저장하세요.');
+ if(manifest.totalBytes>MAX_BYTES||nParts>MAX_PARTS||mBytes>MANIFEST_MAX)throw Error('무료 운영용 계정 저장 한도에 도달했습니다('+(manifest.totalBytes>MAX_BYTES?'용량 '+mb(manifest.totalBytes)+' / '+mb(MAX_BYTES):nParts>MAX_PARTS?'조각 '+nParts+' / '+MAX_PARTS+'개':'사진 목록이 너무 깁니다')+'). 기존 자료를 유지하고 JSON 백업을 저장하세요.');
  return{manifest,parts}
 }
 export function refsOf(manifest){
  if(manifest?.schema!==2||!manifest.sections||!manifest.media||!Number.isSafeInteger(manifest.totalBytes)||manifest.totalBytes<0||manifest.totalBytes>MAX_BYTES)throw Error('저장 목록 형식 오류');
  const refs=[...Object.values(manifest.sections).flat(),...Object.values(manifest.media).flat()];const seen=new Set();
  if(refs.length>MAX_PARTS)throw Error('저장 목록 한도 초과');
- for(const r of refs){if(!r||!/^([a-z]+|m_[a-f0-9]{64})_\d+$/.test(r.key)||! /^[a-f0-9]{64}$/.test(r.hash)||!Number.isInteger(r.size)||r.size<0||r.size>PART_LIMIT||seen.has(r.key))throw Error('저장 목록 검증 실패');seen.add(r.key)}
+ for(const r of refs){if(!r||!/^([a-z]+|m_[a-f0-9]{64})_\d+$/.test(r.key)||! /^[a-f0-9]{64}$/.test(r.hash)||!Number.isInteger(r.size)||r.size<0||r.size>(r.key.startsWith('m_')?BIG_PART:PART_LIMIT)||seen.has(r.key))throw Error('저장 목록 검증 실패');seen.add(r.key)}
  if(refs.reduce((n,r)=>n+r.size,0)!==manifest.totalBytes)throw Error('저장 크기 불일치');return refs
 }
 // Pieces this device already holds (same SHA-256 as the server's piece) are taken from here instead of downloaded again
@@ -42,7 +46,7 @@ const localCache=new WeakMap();
 export async function localParts(state){
  if(!state||typeof state!=='object')return null;if(localCache.has(state))return localCache.get(state);
  const map=new Map();try{
-  const add=async(value,mediaKey)=>{for(const payload of splitUtf8(JSON.stringify(value)))map.set(await hash(payload),{payload,mediaKey})};
+  const add=async(value,mediaKey)=>{for(const payload of cut(JSON.stringify(value),!!mediaKey))map.set(await hash(payload),{payload,mediaKey})};
   for(const k of sections)if(state[k]!==undefined)await add(state[k],null);
   for(const k of Object.keys(state.media||{}))if(/^[a-f0-9]{64}$/.test(k))await add(state.media[k],k);
  }catch(e){console.warn('local parts',e);return null}
@@ -79,7 +83,7 @@ export async function stageRefs(previous,next,revision){
  }));
  for(const k of sections)manifest.sections[k]=await remap(manifest.sections[k]);
  for(const k of Object.keys(manifest.media))manifest.media[k]=await remap(manifest.media[k]);
- if(bytes(JSON.stringify(manifest))>500000)throw Error('저장 목록 한도 초과');
+ if(bytes(JSON.stringify(manifest))>MANIFEST_MAX)throw Error('저장 목록 한도 초과');
  refsOf(manifest);return{manifest,parts}
 }
 export function batchParts(changed){

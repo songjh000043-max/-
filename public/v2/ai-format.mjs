@@ -16,7 +16,7 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 - source: 출처 (선택, 글자). 카드 제목 줄 뒤에 붙어 보인다.
 - frontMedia: 문제 사진·음원·동영상 배열 (선택). backMedia: 정답 사진·음원·동영상 배열 (선택).
   사진 값은 "data:image/png;base64,…"(png·jpeg·gif·webp) 또는 "https://…" 주소만. 파일 이름(q1.png)은 안 된다.
-  음원 값은 "data:audio/mpeg;base64,…"(mp3·m4a·wav·ogg 등), 동영상 값은 "data:video/mp4;base64,…"(mp4·webm 등) 또는 .mp3·.mp4 등으로 끝나는 "https://…" 주소. 파일 하나에 10MB 이하.
+  음원 값은 "data:audio/mpeg;base64,…"(mp3·m4a·wav·ogg 등), 동영상 값은 "data:video/mp4;base64,…"(mp4·webm 등) 또는 .mp3·.mp4 등으로 끝나는 "https://…" 주소. 파일 하나에 30MB 이하.
   frontMedia의 첫 음원·동영상은 문제를 열면 바로 재생되고, backMedia의 것은 정답을 볼 때 재생된다. 같은 배열에 사진과 함께 넣어도 된다.
 
 유형별 필드

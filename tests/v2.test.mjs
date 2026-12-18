@@ -607,3 +607,9 @@ test('cardInfo joins 설명 and 출처 once',()=>{
  assert.equal(M.cardInfo({source:{file:'a.pdf',page:3,question:12}}),'a.pdf · p.3 · 문항 12');
  assert.equal(M.cardInfo({note:'',source:''}),'');
 });
+test('limits 2026-12-19: 2500 photos fit (was 2000 pieces), a big video is cut in 900KB pieces, small photos keep their 300KB pieces',async()=>{
+ const s=await M.migrateLegacy(old);for(let i=0;i<2500;i++){const d='data:image/png;base64,'+Buffer.from('photo-'+i).toString('base64'),k=await M.hash(d);s.media[k]={data:d};s.cards[i%s.cards.length].frontMedia=[...(s.cards[i%s.cards.length].frontMedia||[]),k]}
+ const mid='data:image/jpeg;base64,'+'A'.repeat(500000),km=await M.hash(mid),vid='data:video/mp4;base64,'+'B'.repeat(3000000),kv=await M.hash(vid);s.media[km]={data:mid};s.media[kv]={data:vid};s.cards[0].frontMedia=[...s.cards[0].frontMedia,km];s.cards[1].frontMedia=[...s.cards[1].frontMedia,kv];
+ const e=await encode(s);assert.ok(Object.keys(e.parts).length>2500);assert.equal(e.manifest.media[km].length,2);assert.equal(e.manifest.media[kv].length,4);assert.ok(e.manifest.media[kv][0].size===900000);
+ assert.ok(new TextEncoder().encode(JSON.stringify(e.manifest)).length<900000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);
+});

@@ -15,6 +15,21 @@
       "collectionGroup": "v2",
       "fieldPath": "manifest",
       "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "manifest",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "historyChunks",
+      "fieldPath": "payload",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "shared",
+      "fieldPath": "manifest",
+      "indexes": []
     }
   ]
 }
