@@ -1,6 +1,6 @@
 // The card-file format for AI tools: copied from the deck editor ('AI용 형식 복사') so ChatGPT/Claude etc. write a JSON file this site imports.
 // Plain facts only (user 2026-12-16 '드라이하게'). KEEP IN STEP with model.mjs parseImportJSON and the card types: when a card field or type changes, update this text.
-export const AI_FORMAT_VERSION='2026-12-17';
+export const AI_FORMAT_VERSION='2026-12-18';
 export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 
 출력: JSON 배열 하나. [ {카드}, {카드}, … ]  (또는 { "cards": [ … ] })
@@ -29,7 +29,7 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
    - 전체 해설은 explanation에 쓴다 (back은 쓰지 않는다).
 3) cloze (빈칸): front 안에서 가릴 말을 {{정답}}으로 감싼다. 한 문장에 여러 개 가능. back = 정답 보충 (선택).
 4) text (주관식): front, back(정답), accepted(같이 정답으로 인정할 답 배열, 선택).
-5) image (사진 구조 맞히기): frontMedia(사진, 필수), front(질문), back(정답), accepted(선택).
+5) image (사진 구조 맞히기): frontMedia(사진, 필수), back(정답), front(질문, 선택 — 없으면 사진만 보임), accepted(선택).
 
 예시
 [

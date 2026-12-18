@@ -1312,6 +1312,28 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
+test('학습 모드: photo-structure and 주관식 cards have no answer box; the photo answer shows big with a 해설 dropdown and the photo keeps its size',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:800});
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEJMAIAPDwB/SNGRT8AAAAASUVORK5CYII=';
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Photo',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[
+  {id:'p',deckId:'a',type:'image',front:'',back:'좌심실',frontMedia:['img'],note:'2024 땡시 3번',explanation:'심첨부를 이루는 두꺼운 벽'},
+  {id:'t',deckId:'a',type:'text',front:'간성뇌증 치료제?',back:'락툴로스'}],ratings:{},events:[],trash:[],media:{img:{data:png}},settings:{autoCorrectQuiz:true}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');
+ await expect(q).toHaveClass(/study-type-image/);await expect(q.locator('#studyAnswer')).toHaveCount(0);await expect(q.locator('.prompt')).toHaveCount(0);
+ await expect(q.locator('.study-card-head .head-note')).toHaveText('2024 땡시 3번');
+ const size=()=>q.locator('.study-question-body img').first().evaluate(i=>Math.round(i.getBoundingClientRect().width)+'x'+Math.round(i.getBoundingClientRect().height));
+ await page.waitForTimeout(300);const before=await size();
+ await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(500);
+ await expect(q.locator('.img-answer')).toHaveText('좌심실');expect(await size()).toBe(before);
+ // not graded by itself: the rating is the user's (다시 보기 / 암기 완료), no auto move
+ await page.waitForTimeout(400);await expect(q).toHaveClass(/study-type-image/);await expect(page.locator('.cs-cell.cs-missed,.cs-cell.cs-known')).toHaveCount(0);
+ await expect(q.locator('.exp-drop-body')).not.toBeVisible();await q.locator('.exp-drop summary').click();await expect(q.locator('.exp-drop-body')).toContainText('심첨부');
+ await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();
+ await expect(q).toHaveClass(/study-type-text/);await expect(q.locator('#studyAnswer')).toHaveCount(0);
+ await page.locator('[data-action="study-submit"]').first().click();await expect(q.locator('.answer')).toContainText('락툴로스');await expect(q).toHaveClass(/study-type-text/);
+});
 test('시험 모드: flash, blank and 주관식 cards take typed answers, nothing is shown until the end, then all are graded together with my answers',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});
  const state={schema:2,folders:[],decks:[{id:'a',name:'Exam',folderId:null,color:'none',description:'',studySettings:{gradingMode:'batch',random:false,shuffleChoices:false}}],cards:[
