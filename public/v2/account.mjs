@@ -11,6 +11,12 @@ const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
 // A manual check can verify the server even when replacing the current UI would be unsafe.
 export const syncReadyStatus=record=>record.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 저장 상태 확인 중';
 export const SYNCED_STATUS='저장 완료';
+// Boot retries (auto or 다시 시도) reuse the download / merge still under way instead of starting another one beside it — two or three
+// copies downloading at once made the % bar jump up and down and the slow phone fail for good (user 2026-12-20). A failed job is dropped
+// so the next try starts fresh; a finished one is kept so the next try takes it at once.
+export function sharedJob(){let key=null,job=null;return(k,make)=>{if(job&&key===k)return job;key=k;const mine=job=Promise.resolve().then(make);mine.catch(()=>{if(job===mine){job=null;key=null}});return mine}}
+// The boot screen's % never goes back during one load (a retry's 'checking again · 2%' no longer drops the bar).
+export function climbing(){let top=0;return{at:x=>(top=Math.max(top,x)),reset:()=>{top=0}}}
 export function remoteCheckDecision(record,head,version,canApply){
  if(record.version!==version||record.dirty)return 'pending';
  if(head.kind===record.base.kind&&head.revision===record.base.revision)return 'current';
@@ -51,7 +57,7 @@ export async function initAccount(ctx,hooks){
  const bootBar=pct=>{const box=document.querySelector('#main .boot-state');if(!box)return;let bar=box.querySelector('.boot-bar');
   if(!bar){box.querySelector('.boot-spinner')?.remove();box.insertAdjacentHTML('beforeend','<div class="boot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><b class="boot-pct">0%</b>');bar=box.querySelector('.boot-bar')}
   bar.firstChild.style.width=pct+'%';bar.setAttribute('aria-valuenow',pct);box.querySelector('.boot-pct').textContent=pct+'%'};
- const step=(label,pct,{boot}={})=>{pct=Math.max(0,Math.min(100,Math.round(pct)));status(label+' · '+pct+'%');if(boot)bootNote(boot);bootBar(pct)};
+ const bootTop=climbing(),step=(label,pct,{boot}={})=>{pct=Math.max(0,Math.min(100,Math.round(pct)));if(document.querySelector('#main .boot-state'))pct=bootTop.at(pct);status(label+' · '+pct+'%');if(boot)bootNote(boot);bootBar(pct)};
  let beat=Date.now();const status=t=>{beat=Date.now();label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral';const was=saved;saved=t===SYNCED_STATUS||t==='다른 기기 기록과 합쳐 저장 완료';if(was!==saved)paintPush()};
  controls(true);
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
@@ -148,7 +154,7 @@ export async function initAccount(ctx,hooks){
  async function switchUser(user){
   // A repeated notification for the connected account must not relock or reset the UI.
   if(user&&active?.key==='v2:account:'+user.uid&&isActive(active)&&!ctx.locked)return;
-  const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;controls(true);status('계정 연결 중');bootBar(0);
+  const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;controls(true);status('계정 연결 중');bootTop.reset();bootBar(0);
   const previous=active;if(previous){clearTimeout(previous.conflictTimer);try{previous.unwatch?.()}catch{}}active=null;ctx.sharedDrive=null;
   try{
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
@@ -178,7 +184,7 @@ export async function initAccount(ctx,hooks){
    // were still arriving, and any error (timeout, a refused device save…) opened the old copy. Now: it gives up only after 25 s with
    // no progress, tries again twice by itself, and then asks — 다시 시도 / 이 기기 기록으로 열기 — with the reason on screen.
    const late=ms=>new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),ms));
-   const quiet=(p,ms=25e3)=>new Promise((ok,no)=>{const id=setInterval(()=>{if(Date.now()-beat>ms){clearInterval(id);no(Error('timeout'))}},1000);p.then(v=>{clearInterval(id);ok(v)},e=>{clearInterval(id);no(e)})});
+   const job=sharedJob(),quiet=(p,ms=40e3)=>new Promise((ok,no)=>{const id=setInterval(()=>{if(Date.now()-beat>ms){clearInterval(id);no(Error('timeout'))}},1000);p.then(v=>{clearInterval(id);ok(v)},e=>{clearInterval(id);no(e)})});
    // the downloaded copy is used even if this device refuses to store it right now (iPhone storage) — it is safe on the server
    const keep=async next=>{try{await saveRecord(a,next)}catch(e){console.warn('boot: device save refused, using the server copy anyway',e)}return next};
    async function bootSync(r){
@@ -186,10 +192,10 @@ export async function initAccount(ctx,hooks){
     step('클라우드 최신 기록 확인 중',2,{boot:r.dirty?'다른 기기의 기록과 합치고 있어요.':'클라우드의 최신 기록을 확인하고 있어요.'});
     const head=await Promise.race([remote.head(),late(10000)]);if(g!==generation)return r;
     if(head.kind===r.base.kind&&head.revision===r.base.revision){step('클라우드 최신 기록 확인 중',100);return r}
-    if(!r.dirty){step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'});const rs=await quiet(remote.read({local:r.state,onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)}));if(g!==generation)return r;
+    if(!r.dirty){step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'});const rs=await quiet(job('read',()=>remote.read({local:r.state,onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)})));if(g!==generation)return r;
      if(!rs?.state)throw Error('서버 자료 없음');step('클라우드 최신 기록 받는 중',100);return keep({state:M.normalizeLibrary(structuredClone(rs.state)),base:baseOnly(rs),version:r.version+1,dirty:false})}
     if(r.base?.kind!=='v2')return r; // very old account format: the regular sync handles it
-    const m=await quiet(mergeUp(a,r));if(g!==generation)return r;step('합친 기록 클라우드에 저장 중',100);
+    const m=await quiet(job('merge',()=>mergeUp(a,r)));if(g!==generation)return r;step('합친 기록 클라우드에 저장 중',100);
     return keep({state:m.state,base:baseOnly(m.result),version:r.version+1,dirty:false})
    }
    const why=e=>{const t=String(e?.message||e?.code||e||'');return t==='offline'?'인터넷 연결이 없어요.':t==='timeout'?'연결이 너무 느려 응답이 끊겼어요.':quotaHit(e)?'오늘 무료 사용량을 다 썼어요(오후 5시쯤 초기화).':t==='SYNC_CONFLICT'||t==='MERGE_UNAVAILABLE'?'두 기기의 기록을 자동으로 합치지 못했어요.':'오류: '+t};

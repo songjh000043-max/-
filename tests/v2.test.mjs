@@ -650,3 +650,12 @@ test('a save is published before its snapshot copy, and a download reports its p
  await remote.snapshots();assert.ok([...docs.keys()].some(k=>/\/history\/2$/.test(k)),'then the snapshot');
  const seen=[];await remote.read({onProgress:p=>seen.push(p)});assert.ok(seen.length>1&&seen.at(-1).done===seen.at(-1).total);
 });
+
+import {sharedJob,climbing} from '../public/v2/account.mjs';
+test('boot retries reuse the download still under way and the % bar never goes back (2026-12-20)',async()=>{
+ const job=sharedJob();let starts=0,release;const make=()=>{starts++;return new Promise(ok=>{release=ok})};
+ const a=job('read',make),b=job('read',make);await new Promise(r=>setTimeout(r,0));assert.equal(starts,1,'a retry while the first download runs does not start a second one');assert.equal(a,b);
+ release('done');assert.equal(await job('read',make),'done');assert.equal(starts,1,'a finished download is taken at once');
+ const failing=sharedJob();let n=0;await failing('read',async()=>{n++;throw Error('x')}).catch(()=>{});await failing('read',async()=>{n++;return 1});assert.equal(n,2,'a failed one is dropped so the next try starts fresh');
+ const bar=climbing();assert.deepEqual([bar.at(40),bar.at(2),bar.at(55)],[40,40,55]);bar.reset();assert.equal(bar.at(3),3);
+});
