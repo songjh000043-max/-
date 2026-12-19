@@ -665,8 +665,8 @@ test('list rows: icons wait in a tray — swipe left or press 三 to slide the r
  await page.locator('.decktile').filter({hasText:'Slim D'}).first().locator('.tile-more').click();await page.locator('.decktile.more-open .row-actions [data-action="item-copy"]').click();await expect(page.locator('[data-action="clip-paste"]')).toBeVisible();
  // the study drawer: [▶ 이어서 학습][↺ 처음부터 학습][오답 복습]; a closed row's title opens it, an open row's title renames
  const d1=page.locator('.decktile').filter({hasText:'Slim D'}).first();await d1.locator('h3').click();await expect(d1).toHaveClass(/study-open/);await expect(d1.locator('.study-drawer [data-mode="restart"]')).toHaveText('↺ 처음부터 학습');await expect(d1.locator('h3')).not.toHaveAttribute('contenteditable',/./);
- await d1.locator('h3').click();await expect(d1.locator('h3')).toHaveAttribute('contenteditable',/./);await page.keyboard.press('Escape');
- await d1.locator('.compact-progress').click();await expect(d1).not.toHaveClass(/study-open/); // folds back
+ await d1.locator('h3').click();await expect(d1.locator('h3')).toHaveAttribute('contenteditable',/./);await d1.locator('.compact-progress').click();await expect(d1.locator('h3')).not.toHaveAttribute('contenteditable',/./);await expect(d1).not.toHaveClass(/study-open/); /* a tap elsewhere on the row ends the edit and folds the drawer */await d1.locator('h3').click();
+ await expect(d1).toHaveClass(/study-open/);await d1.locator('.compact-progress').click();await expect(d1).not.toHaveClass(/study-open/); // folds back
  // 선택 모드: a tap on the row selects it — no need to hit the checkbox
  await page.locator('[data-action="select-mode"]').first().click();await d1.locator('.compact-progress').click();await expect(d1.locator('input[data-select]')).toBeChecked();await d1.locator('.compact-progress').click();await expect(d1.locator('input[data-select]')).not.toBeChecked();
 });

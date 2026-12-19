@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=271;
+export const RELEASE=272;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -485,7 +485,9 @@ main.addEventListener('click',e=>{const el=e.target.closest('[data-deck-field]')
 main.addEventListener('click',e=>{if(!ctx.selectMode||ctx.dragActive)return;const t=e.target.closest('.decktile,.foldertile'),cb=t?.querySelector('input[data-select]');if(!cb||e.target===cb||e.target.closest('.tile-more,.row-actions,.deck-inline-input'))return;e.preventDefault();e.stopPropagation();cb.click()},true);
 // List rows (2026-12-19 사용자 '학습·오답 숨기고 덱을 누르면 밑으로 길어지면서 버튼 두 개'): a tap on a deck row opens a drawer under it with
 // ▶ 학습 · 오답 복습 (one row at a time); the rows below glide down. In this layout the title is renamed with a double click.
-main.addEventListener('click',e=>{const t=e.target.closest('.library-list .decktile');if(!t||ctx.selectMode||ctx.dragActive||e.detail>1||e.defaultPrevented||getSelection()?.toString())return;
+// a tap elsewhere on the row while its title is being edited ends the edit and folds the drawer (user 2026-12-19) — the edit's selection must not block it
+let editTile=null;main.addEventListener('pointerdown',e=>{const t=e.target.closest?.('.library-list .decktile');editTile=t&&t.querySelector('.deck-inline-input')&&!e.target.closest('.deck-inline-input')?t:null;if(editTile)editTile.querySelector('.deck-inline-input')?.blur()},true); // the row's press handling stops the browser's own blur
+main.addEventListener('click',e=>{const t=e.target.closest('.library-list .decktile'),fromEdit=!!t&&editTile===t;editTile=null;if(fromEdit)getSelection()?.removeAllRanges();if(!t||ctx.selectMode||ctx.dragActive||e.detail>1||e.defaultPrevented||!fromEdit&&getSelection()?.toString())return;
  if(e.target.closest('button,a,input,select,textarea,label,[contenteditable=true],.row-actions,.study-drawer'))return;
  if(t.classList.contains('more-open')){ctx.setRowOpen?.(t,false);return}
  const id=t.dataset.itemId,open=ctx.studyOpen!==id;for(const o of main.querySelectorAll('.library-list .decktile.study-open'))if(o!==t||!open)closeStudyDrawer(o);
@@ -534,7 +536,7 @@ $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if
 $('#brand').onclick=()=>navigateMenu('home').catch(fail);$('#menu').onclick=()=>{if(!ctx.locked)setSidebar(!$('#sidebar').classList.contains('open'))};
 // 컴퓨터: 왼쪽 메뉴 숨기기/보이기 (user 2026-12-15), kept per device
 const sideHidden=h=>{document.documentElement.classList.toggle('side-hidden',h);$('#sideToggle').setAttribute('aria-pressed',String(h));$('#sideToggle').setAttribute('aria-label',h?'왼쪽 메뉴 보이기':'왼쪽 메뉴 숨기기')};try{sideHidden(!!localStorage.getItem('dc-side-hidden'))}catch{}
-$('#sideToggle').onclick=()=>{const h=!document.documentElement.classList.contains('side-hidden');sideHidden(h);try{localStorage.setItem('dc-side-hidden',h?'1':'')}catch{}if(ctx.route==='study')setTimeout(()=>draw(),290)};$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
+$('#sideToggle').onclick=()=>{const h=!document.documentElement.classList.contains('side-hidden'),sb=$('#sidebar'),html=document.documentElement;if(!h&&sb.dataset.inner)sb.style.setProperty('--side-inner',sb.dataset.inner);else if(h){const cs=getComputedStyle(sb),w=sb.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);if(w>40){sb.dataset.inner=w+'px';sb.style.setProperty('--side-inner',w+'px')}} /* the menu keeps its width while the column opens/closes — its text used to re-wrap and rush left (user 2026-12-19) */html.classList.add('side-moving');clearTimeout(sb._mv);sb._mv=setTimeout(()=>html.classList.remove('side-moving'),340);sideHidden(h);try{localStorage.setItem('dc-side-hidden',h?'1':'')}catch{}if(ctx.route==='study')setTimeout(()=>draw(),290)};$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark').catch(fail);$('#guide').onclick=guide;
 
 // Phones: locking the page for the drawer (overflow:hidden) let the browser move the scroll (600 → 202 → 0, 2026-12-12 '홈 스크롤 그대로') —
 // remember where the page was when the drawer opens and put it back when it closes; route() records this, not the moved value, as the 홈 position.
