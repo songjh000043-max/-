@@ -4,7 +4,7 @@
 // (a real photo with a busy background) is shown heavily blurred instead. Nothing is stored: the cut-out is made on this device
 // when the card is shown and kept for the session.
 const done=new Map(),jobs=new Map(),MAX=1600;
-let last=null;
+let last=null,kept={key:null,imgs:[]};
 
 function cut(im){
  const W0=im.naturalWidth,H0=im.naturalHeight;if(!W0||!H0)return Promise.resolve({mode:'fail'});
@@ -42,9 +42,15 @@ function put(img,r){img.dataset.sil=r.mode;if(r.url&&img.getAttribute('src')!==r
 const shadowOf=mode=>mode==='fail'?'blur(18px) grayscale(1) brightness(.55)':document.documentElement.dataset.theme==='dark'?'brightness(0) invert(.92)':'brightness(0)';
 // Called after every study draw (and on the swipe's stand-in card): swaps in the cut-out photo and plays the shadow fading away on reveal.
 export function applySilhouettes(root,key=null){
+ // Same card redrawn (answer shown, 다시 풀기): reuse the photo elements already on screen. A freshly made <img> is blank until the browser
+ // decodes it again (Safari does that for every new element), which flashed the card once on the first reveal (user 2026-12-20).
+ const fresh=key===null?[]:[...root.querySelectorAll('.active-study>.study-stage:not(.swipe-peek-stage)>.question.silhouette .zoom-frame img')];
+ if(key!==null&&kept.key===key)fresh.forEach((img,i)=>{const old=kept.imgs[i];if(!old||old===img||old.isConnected||!old.complete||!old.dataset.sil||old.dataset.silSrc!==(img.dataset.silSrc||img.getAttribute('src')))return;
+  for(const a of [...old.attributes])if(!['src','data-sil','data-sil-src'].includes(a.name))old.removeAttribute(a.name);for(const a of [...img.attributes])if(a.name!=='src')old.setAttribute(a.name,a.value);img.replaceWith(old)});
  const imgs=[...root.querySelectorAll('.question.silhouette .zoom-frame img,img.sil-thumb')];
  for(const img of imgs){const src=img.dataset.silSrc||img.getAttribute('src');if(!src)continue;img.dataset.silSrc=src;const r=done.get(src);if(r)put(img,r);else prepare(src).then(x=>{if(img.isConnected)put(img,x)})}
  if(key===null)return;
+ kept={key,imgs:[...root.querySelectorAll('.active-study>.study-stage:not(.swipe-peek-stage)>.question.silhouette .zoom-frame img')]};
  const q=root.querySelector('.active-study .question.silhouette:not(.swipe-peek-stage .question)');
  const now=q?{key,shadow:q.classList.contains('sil-shadow')}:null,before=last;last=now;
  if(!now||!before||before.key!==key||before.shadow===now.shadow||matchMedia('(prefers-reduced-motion: reduce)').matches)return;

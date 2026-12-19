@@ -1395,7 +1395,7 @@ test('실루엣: the question photo is a shadow until the answer — transparent
  const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),img=q.locator('.zoom-frame img').first();
  await expect(q).toHaveClass(/silhouette/);await expect(q).toHaveClass(/sil-shadow/);await expect(q.locator('.study-card-head .tag')).toHaveText('실루엣');
  await expect(img).toHaveAttribute('data-sil','alpha');expect(await img.evaluate(i=>getComputedStyle(i).filter)).toBe('brightness(0)');
- await page.locator('[data-action="study-submit"]').click();await expect(q).not.toHaveClass(/sil-shadow/);await expect.poll(()=>img.evaluate(i=>getComputedStyle(i).filter)).toBe('none');
+ await img.evaluate(i=>i.__mark=1);await page.locator('[data-action="study-submit"]').click();await expect(q).not.toHaveClass(/sil-shadow/);expect(await img.evaluate(i=>i.__mark)).toBe(1); /* the same decoded photo element is kept — a new one flashed once on the first reveal */await expect.poll(()=>img.evaluate(i=>getComputedStyle(i).filter)).toBe('none');
  await page.locator('[data-action="study-rate"][data-rating="known"]').click();
  await expect(q.locator('.img-answer-row')).toHaveCount(0);await expect(img).toHaveAttribute('data-sil','cut');await expect(img).toHaveAttribute('src',/^blob:/);
  // the white was taken away from the edges in, the red disc stays
