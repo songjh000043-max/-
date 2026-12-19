@@ -10,14 +10,14 @@ import {bindDragSelect} from './drag-select.mjs';
 import {bindShelf,shelfAction,shelfInput,shelfChange,historySnapshot,pushHistory,initShelf,stageTransfer} from './shelf.mjs';
 import {initAccount} from './account.mjs';
 import {printDecks} from './print-export.mjs';
-import {AI_FORMAT_PROMPT} from './ai-format.mjs';
+import {AI_FORMAT_PROMPT,AI_ASK} from './ai-format.mjs';
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,bindArrowHold,quickCardForm,cardForAI,copyText} from './study.mjs';
 import {validateCard,editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData,importDeckFiles,discardUnchangedBulk} from './editor.mjs';
 import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft} from './pdf.mjs';
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=296;
+export const RELEASE=297;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -435,6 +435,8 @@ case'study':case'study-recent':await startDeckStudy(ctx,id,d.mode);break;
   toast(ids.length+'장의 카드를 새 덱 작성본에 복사했습니다.');break
  }
  case'direct-create':case'empty-create':case'sticky-create':await createDirect(k);break;
+ case'deck-menu':toggleDeckMenu(b);break;
+ case'deck-attach':closeDeckMenu();await createDirect('deck');if(ctx.work&&ctx.route==='deck'){ctx.work.attachOpen=true;ctx.work.draw();animateWorkPanel('#attachPanel',true);revealWorkPanel('#attachPanel')}break;
  case'add-card':{const mode=await chooseCardMethod();if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':{const c=ctx.state.cards.find(x=>x.id===id);if(c){await openWorkshop(c.deckId);await openEditor(active(),id)}break}case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
  case'draft-select-mode':ctx.draftSelectMode=!ctx.draftSelectMode;ctx.draftSelected.clear();draw();break;
@@ -515,6 +517,10 @@ main.addEventListener('change',async e=>{try{const x=e.target;const w=active();i
  else if(x.id.endsWith('Filter')){const key=x.id.replace('Filter','');ctx.filters[key]=x.type==='checkbox'?x.checked:x.value;draw()}
  }catch(err){fail(err)}});
 main.addEventListener('input',e=>{const w=active();if(ctx.route==='study'&&(e.target.id==='studyAnswer'||e.target.classList?.contains('cloze-input'))&&ctx.session)examInput(ctx,e.target);else if(ctx.route==='editor')editorInput(w,e.target);else if(ctx.route==='bulk'||ctx.route==='deck'&&w.inlineBulk&&w.bulk&&e.target.dataset.row!==undefined){bulkInput(w,e.target);if(ctx.work)w.persistDrafts().catch(fail)}else if(ctx.route==='pdf')pdfInput(w,e.target);else if(ctx.route==='deck'&&ctx.work&&!shelfInput(w,e.target))workInput(w,e.target)});
+// Step 3 of 'AI로 카드 만들기': the AI's whole reply pasted into #aiPaste becomes an attachment, same path as a .json file (user 2026-12-20).
+async function takeAiAnswer(w,text){text=String(text||'').trim();if(!text){toast('AI가 준 답을 붙여넣어 주세요.');return}let body=M.stripCodeFence(text);if(!/^\s*[\[{]/.test(body)){const a=body.search(/[\[{]/),z=Math.max(body.lastIndexOf(']'),body.lastIndexOf('}'));if(a<0||z<a){toast('카드 JSON을 찾지 못했어요. AI 답 전체를 복사해서 붙여넣어 주세요.');return}body=body.slice(a,z+1)}
+ await attachWorkFiles(w,[new File([body],'AI 답.json',{type:'application/json'})])}
+main.addEventListener('paste',e=>{if(e.target?.id!=='aiPaste'||!ctx.work)return;const t=e.clipboardData?.getData('text');if(!t)return;e.preventDefault();e.target.value=t;takeAiAnswer(ctx.work,t).catch(fail)});
 main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(active(),e).catch(fail);else if(ctx.route==='bulk'||ctx.route==='deck'&&ctx.work?.inlineBulk&&e.target.dataset.row!==undefined){bulkPaste(active(),e);ctx.work?.persistDrafts().catch(fail)}});
 let navigatingMenu=false;
 async function navigateMenu(r){
@@ -619,6 +625,13 @@ function bindWorkshopSticky(){workshopSticky?.disconnect();workshopSticky=null;c
  const set=()=>{ws.style.setProperty('--ws-head-h',head.getBoundingClientRect().height+'px');ws.style.setProperty('--ws-tools-h',tools.getBoundingClientRect().height+'px')};set();
  if('ResizeObserver' in window){workshopSticky=new ResizeObserver(set);workshopSticky.observe(head);workshopSticky.observe(tools)}}
 let creatingDirect=false;
+// 새 덱 opens a light menu under the button: 파일 첨부 / 직접 만들기 (user 2026-12-20). It lives in the DOM only — any redraw drops it.
+function closeDeckMenu(){const m=main.querySelector('.deck-menu');if(!m)return;main.querySelector('#newDeck')?.setAttribute('aria-expanded','false');m.classList.add('closing');setTimeout(()=>m.remove(),140)}
+function toggleDeckMenu(btn){if(main.querySelector('.deck-menu:not(.closing)')){closeDeckMenu();return}const box=btn.parentElement,m=document.createElement('div');m.className='deck-menu';m.setAttribute('role','menu');
+ m.innerHTML='<button type="button" role="menuitem" data-action="deck-attach">'+icon('paperclip')+'<span><b>파일 첨부</b><small>AI로 만든 카드 · PDF · CSV</small></span></button><button type="button" role="menuitem" data-action="direct-create" data-kind="deck">'+icon('edit')+'<span><b>직접 만들기</b><small>카드를 한 장씩 작성</small></span></button>';
+ m.style.left=btn.offsetLeft+'px';box.appendChild(m);btn.setAttribute('aria-expanded','true');m.querySelector('button').focus({preventScroll:true});
+ const off=e=>{if(!m.isConnected||m.classList.contains('closing')){done();return}if(e.type==='keydown'){if(e.key==='Escape'){closeDeckMenu();btn.focus()}return}if(!m.contains(e.target)&&!btn.contains(e.target))closeDeckMenu()},done=()=>{document.removeEventListener('pointerdown',off,true);document.removeEventListener('keydown',off,true)};
+ document.addEventListener('pointerdown',off,true);document.addEventListener('keydown',off,true)}
 async function createDirect(kind){
  if(ctx.locked||creatingDirect||!['folder','deck'].includes(kind))return;
  creatingDirect=true;
@@ -682,7 +695,8 @@ async function workshopAction(w,d){
  case'bulk-back':if(w.inlineBulk)await closeComposer(w);break;
  case'compose-mode':{if(!w.inlineBulk||!w.bulk||w.bulk.edit===(d.value==='edit'))break;if(d.value==='edit'&&!w.state.cards.length)break;if(!discardUnchangedBulk(w)&&!await confirm('작성 방식을 변경할까요?','현재 입력 중인 미저장 내용을 지우고 작성 방식을 변경합니다.','변경'))break;openBulk(w,d.value==='edit');animateWorkPanel('#inlineComposer',true);await w.persistDrafts();break}
  case'attach-file':await toggleWorkPanel(w,'attachOpen','#attachPanel');break;
- case'copy-ai-format':{toast((await copyText(AI_FORMAT_PROMPT))?'카드 JSON 형식을 복사했어요. AI에게 붙여넣고 자료를 함께 주세요.':'복사하지 못했어요.');break}
+ case'copy-ai-format':{const ask=d.mode==='ask',ok=await copyText(ask?AI_FORMAT_PROMPT+AI_ASK:AI_FORMAT_PROMPT);toast(!ok?'복사하지 못했어요.':ask?'AI에게 보낼 글을 복사했어요. AI 채팅에 붙여넣고 자료를 함께 올리세요.':'카드 JSON 형식을 복사했어요. AI에게 붙여넣고 자료를 함께 주세요.');if(ok&&ask)main.querySelector('.ai-step[data-step="1"]')?.classList.add('done');break}
+ case'ai-paste-go':{const t=main.querySelector('#aiPaste');if(t)await takeAiAnswer(w,t.value);break}
 
  case'attach-guide':await ask('첨부 가이드','<div class="file-guide"><p class="muted">자료에 맞는 파일을 하나 선택하면 자동으로 해당 제작 화면으로 연결됩니다. 원본 파일은 브라우저에서 처리됩니다.</p><section><h3>'+icon('pdf')+' PDF · 이미지 또는 문제 자료</h3><p>문제와 정답이 번갈아 배치된 PDF를 추천합니다. 페이지를 짝지어 고화질 이미지 카드로 만들거나, 전반부와 후반부를 연결할 수 있습니다. 강의자료는 한 페이지씩 가져와 정답을 직접 입력할 수 있습니다. 텍스트 객관식 변환은 선지와 정답이 명시된 문항만 지원하며, 스캔 사진의 글자를 자동 인식하지는 않습니다.</p><small>최대 150MB · 생성된 카드 및 사진은 검토 후 저장</small></section><section><h3>'+icon('json')+' JSON · 카드 데이터</h3><p>ChatGPT 등으로 정리한 문제와 정답, 카드 제목을 여러 장 가져올 때 좋습니다. 아래처럼 카드 객체를 배열로 작성한 .json 파일을 첨부하세요. 객관식은 선지 개수 제한 없이 options 배열을 넣고, 복수정답은 correctIndices 배열에 0부터 시작하는 번호로 지정합니다. 예: 2번과 6번은 [1,5]. correctIndices 대신 answer에 정답 번호(1부터), ②, B, 선지 문장을 써도 됩니다. 사진은 frontMedia 배열에 data:image/…;base64 또는 https 주소로 넣으세요(파일 이름은 불가). ```json 코드블록째 붙여넣어도 됩니다.</p><pre>'+esc(JSON.stringify([{front:'문제',back:'정답',note:'카드 제목',type:'basic'},{type:'mcq',front:'옳은 것을 모두 고르세요.',options:['A','B','C','D','E','F'],correctIndices:[1,5]}],null,2))+'</pre></section><section><h3>'+icon('table')+' CSV / TSV · 표 형태 자료</h3><p>엑셀이나 스프레드시트에 정리한 단어·문제·정답 목록에 적합합니다. 첫 열은 문제, 둘째 열은 정답, 셋째 열은 선택 사항인 카드 제목으로 구성하세요. CSV는 쉼표, TSV는 탭으로 구분합니다. 한글은 UTF-8로 저장하는 것을 추천합니다.</p><pre>front,back,note\nAxillary nerve,액와신경,카드 제목</pre><small>JSON · CSV · TSV 최대 200MB</small></section><p class="small muted">첨부한 카드들은 검토 및 저장 후 제작 중인 덱에 들어가며, 최종 덱 저장을 눌러야 라이브러리에 반영됩니다. 사진이 많으면 무료 저장 한도에 따라 동기화가 제한될 수 있습니다.</p></div>',{ok:'확인'});break;
  case'edit-card':{const c=w.state.cards.find(x=>x.id===d.id);if(!c)break;if(c.type==='occlusion'){await openEditor(w,d.id);break}const r=await quickCardForm(w,c,w.state);if(!r)break;await w.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0)throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(r.fresh))state.media[k]??={data};state.cards[i]={...r.updated,star:state.cards[i].star}});toast('카드를 수정했습니다.');break}
