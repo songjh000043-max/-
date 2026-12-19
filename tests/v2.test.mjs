@@ -94,7 +94,7 @@ test('sentence-based cloze keeps multiple blanks per sentence and original image
 
 import {SHORTCUTS,bindings,assignShortcut} from '../public/v2/shortcuts.mjs';
 test('shortcut defaults and overrides, duplicate prevention, backward-compatible settings',()=>{
- const s={};assert.deepEqual(SHORTCUTS.map(([k])=>bindings(s)[k]),['KeyW','KeyT','KeyQ','KeyR','KeyE','KeyF','KeyD','Backspace','KeyS']);assert.throws(()=>assignShortcut(s,'reveal','KeyR'),/이미 지정/);assignShortcut(s,'reveal','KeyY');assert.equal(bindings(s).reveal,'KeyY');assert.equal(bindings(s).next,'KeyT');assert.throws(()=>assignShortcut(s,'next','KeyY'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,9)
+ const s={};assert.deepEqual(SHORTCUTS.map(([k])=>bindings(s)[k]),['KeyW','KeyT','KeyQ','KeyR','KeyE','KeyS']);assert.throws(()=>assignShortcut(s,'reveal','KeyR'),/이미 지정/);assignShortcut(s,'reveal','KeyY');assert.equal(bindings(s).reveal,'KeyY');assert.equal(bindings(s).next,'KeyT');assert.throws(()=>assignShortcut(s,'next','KeyY'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,6)
 });
 test('seen-only rating survives export, restore and deck reset',async()=>{
  const s=await M.migrateLegacy(old);s.ratings.c2='seen';const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.restore(s,e.id);assert.equal(s.ratings.c2,'seen');const packet=await encode(s);assert.equal((await decode(packet.manifest,k=>packet.parts[k])).ratings.c2,'seen');M.resetDeck(s,s.cards.find(c=>c.id==='c2').deckId);assert.equal(s.ratings.c2,undefined)
@@ -285,10 +285,10 @@ test('quick study edit preserves media, identity, metadata and unchanged rich te
  assert.equal(changed.id,card.id);assert.equal(changed.deckId,card.deckId);assert.deepEqual(changed.frontMedia,card.frontMedia);assert.deepEqual(changed.source,card.source);assert.equal(changed.star,true);assert.equal(changed.frontHtml,'');assert.equal(changed.backHtml,card.backHtml);assert.deepEqual(M.answerIndices(changed),[0,2]);assert.throws(()=>quickCardUpdate(card,{options:'A',numbers:'2'}));assert.equal(card.front,'Question');
 });
 
-test('new edit shortcut preserves existing bindings including a previously used E',()=>{
- const s={shortcuts:{reveal:'KeyE',next:'KeyV',previous:'Shift',known:'KeyC',missed:'KeyZ',star:'KeyF'}};
- const b=bindings(s);assert.equal(b.reveal,'KeyE');assert.equal(b.next,'KeyV');assert.equal(b.previous,'Shift');assert.equal(b.edit,'KeyD');assert.equal(new Set(Object.values(b)).size,9);assert.equal(b.remove,'Backspace');assert.equal(b.explain,'KeyS');
- assert.equal(bindings({}).edit,'KeyD');assert.throws(()=>assignShortcut(s,'edit','KeyV'),/이미 지정/);assignShortcut(s,'edit','KeyR');assert.equal(bindings(s).edit,'KeyR');assert.equal(bindings(s).reveal,'KeyE')
+test('saved custom keys survive while 즐겨찾기·빠른 수정·삭제 have no shortcut any more (2026-12-19)',()=>{
+ const s={shortcuts:{reveal:'KeyE',next:'KeyV',previous:'Shift',known:'KeyC',missed:'KeyZ',star:'KeyF',edit:'KeyD',remove:'Backspace'}};
+ const b=bindings(s);assert.equal(b.reveal,'KeyE');assert.equal(b.next,'KeyV');assert.equal(b.previous,'Shift');assert.equal(b.explain,'KeyS');assert.deepEqual(Object.keys(b).sort(),['explain','known','missed','next','previous','reveal']);
+ assert.throws(()=>assignShortcut(s,'star','KeyG'));assert.throws(()=>assignShortcut(s,'edit','KeyG'));assignShortcut(s,'explain','KeyD');assert.equal(bindings(s).explain,'KeyD');assert.equal(bindings(s).reveal,'KeyE')
 });
 
 import {autoAdvanceFor} from '../public/v2/workshop.mjs';

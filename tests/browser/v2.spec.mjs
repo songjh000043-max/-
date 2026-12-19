@@ -317,12 +317,12 @@ test('opening an unchanged bulk editor does not block saving a deck',async({page
 test('phone list layout is shorter than grid, with thin progress and accessible hidden counts',async({page})=>{
  await open(page);await make(page,'deck','Compact phone deck');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await page.setViewportSize({width:390,height:844});
- const tile=page.locator('.decktile').first(),bar=tile.locator('.compact-progress'),count=tile.locator('.studybuttons .study-main small').first();
+ const tile=page.locator('.decktile').first(),bar=tile.locator('.compact-progress'),count=tile.locator('.study-main small').first();
  await page.locator('[data-action="layout"][data-value="grid"]').click();await expect(page.locator('[data-action="layout"][data-value="grid"]')).toHaveClass(/selected/);await expect(count).toBeVisible();
  let gridHeight=0;await expect.poll(async()=>{const box=await tile.boundingBox();gridHeight=box?.height||0;return gridHeight}).toBeGreaterThan(0);
- await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.deckgrid')).toHaveClass(/library-list/);await expect(count).toBeVisible(); // the not-yet-studied count stays beside ▶ 학습 on phones too
-await expect(bar).toHaveCSS('height','12px');await expect(tile.locator('.deck-title-group .deck-total')).toBeVisible();await expect(tile.locator('.deck-total')).toHaveText('0 / 1');await expect(tile.locator('.studybuttons button').first()).toHaveAttribute('aria-label',/1장/);
- await expect.poll(async()=>{const box=await tile.boundingBox();return box?.height??Infinity}).toBeLessThan(gridHeight-5);
+ await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.deckgrid')).toHaveClass(/library-list/);await expect(count).toBeHidden();let listHeight=0;await expect.poll(async()=>{listHeight=(await tile.boundingBox())?.height||0;return listHeight}).toBeGreaterThan(0);await tile.locator('.compact-progress').click();await expect(tile).toHaveClass(/study-open/);await expect(count).toBeVisible(); // list rows keep ▶ 학습 · 오답 복습 in a drawer under the row (tap the row, 2026-12-19); the not-yet-studied count stays beside ▶ 학습
+await expect(bar).toHaveCSS('height','12px');await expect(tile.locator('.deck-title-group .deck-total')).toBeVisible();await expect(tile.locator('.deck-total')).toHaveText('0 / 1');await expect(tile.locator('.study-main')).toHaveAttribute('aria-label',/1장/);
+ expect(listHeight).toBeLessThan(gridHeight-5);
  await page.setViewportSize({width:320,height:568});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await tile.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toContainText('Question')
 });
@@ -414,15 +414,15 @@ test('study progress, inline shortcuts, manual reveal, split controls and restar
 test('study shortcut chips are independently editable and persist without performing their action',async({page})=>{
  await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Editable shortcuts');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
  const chip=action=>page.locator('.study-key[data-key-action="'+action+'"]');
- for(const action of ['previous','next','reveal','star']){
+ for(const action of ['previous','next','reveal']){
   const control=chip(action).locator('..');await expect(control).toHaveCSS('border-top-style','solid');expect(parseFloat(await control.evaluate(el=>getComputedStyle(el).borderTopWidth))).toBeGreaterThan(0);
   const bounds=await control.boundingBox(),keyBounds=await chip(action).boundingBox();expect(keyBounds.x).toBeGreaterThan(bounds.x);expect(keyBounds.x+keyBounds.width).toBeLessThan(bounds.x+bounds.width);expect(keyBounds.y).toBeGreaterThan(bounds.y);expect(keyBounds.y+keyBounds.height).toBeLessThan(bounds.y+bounds.height);
  }
  await expect(chip('previous')).toBeEnabled();await chip('previous').click();await page.keyboard.press('ShiftLeft');await expect(chip('previous').locator('kbd')).toHaveText('Shift');await expect(page.locator('.prompt')).toHaveText('Question');
- await chip('star').click();await page.keyboard.press('KeyG');await expect(chip('star').locator('kbd')).toHaveText('G');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0);
+ await expect(chip('star')).toHaveCount(0);await page.keyboard.press('KeyF');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0); /* no 즐겨찾기 key any more (2026-12-19) */
  await chip('reveal').click();await page.keyboard.press('KeyG');await expect(chip('reveal').locator('kbd')).toHaveText('W');await expect(page.locator('.prompt')).toHaveText('Question');
- await chip('reveal').click();await page.keyboard.press('KeyY');await expect(chip('reveal').locator('kbd')).toHaveText('Y');await expect(page.locator('.prompt')).toHaveText('Question');await page.keyboard.press('KeyY');await expect(page.locator('.prompt')).toHaveText('Answer');await page.keyboard.press('KeyG');await expect(page.locator('.study-star-control .star-on')).toBeVisible();
- await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="previous"] kbd')).toHaveText('Shift');await expect(page.locator('[data-key-action="star"] kbd')).toHaveText('G');
+ await chip('reveal').click();await page.keyboard.press('KeyY');await expect(chip('reveal').locator('kbd')).toHaveText('Y');await expect(page.locator('.prompt')).toHaveText('Question');await page.keyboard.press('KeyY');await expect(page.locator('.prompt')).toHaveText('Answer');
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="previous"] kbd')).toHaveText('Shift');await expect(page.locator('[data-key-action="star"]')).toHaveCount(0);
 });
 test('library heading is the full clickable breadcrumb without a duplicate path',async({page})=>{
  await open(page);const title=page.locator('.home-heading h1'),crumb=title.locator('button');await expect(title).toHaveText('홈');await expect(crumb).toHaveCount(1);
@@ -474,12 +474,11 @@ test('study → 설정/휴지통 → 홈 brings the same card back; 홈 straight
  await page.locator('#brand').click();await expect(page.locator('.home-heading h1')).toHaveText('홈');await expect(page.locator('.home-stats')).toContainText('총 학습률 100%');await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.home-heading h1')).toHaveText('홈');
 });
 
-test('card edit shortcut is grouped, rebindable and opens quick edit without changing the card',async({page})=>{
+test('card edit has no shortcut (2026-12-19): the pencil still opens quick edit, D does nothing',async({page})=>{
  await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Edit key');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
- const chip=page.locator('.study-edit-control [data-key-action="edit"]');await expect(chip.locator('kbd')).toHaveText('D');await expect(page.locator('.study-edit-control [data-action="study-edit"]')).toBeVisible();
- await page.keyboard.press('d');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
- await chip.click();await page.keyboard.press('y');await expect(chip.locator('kbd')).toHaveText('Y');await expect(page.locator('#modal')).not.toBeVisible();await page.keyboard.press('y');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
- await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="edit"] kbd')).toHaveText('Y')
+ await expect(page.locator('.study-edit-control [data-key-action="edit"]')).toHaveCount(0);await page.keyboard.press('d');await page.waitForTimeout(300);await expect(page.locator('#modal')).not.toBeVisible();
+ await page.locator('[data-action="study-edit"]').click();await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="edit"]')).toHaveCount(0);await expect(page.locator('[data-key-action="remove"]')).toHaveCount(0)
 });
 
 test('quiz automatic advance follows its switch; 암기 완료 always moves on (no switch)',async({page})=>{
@@ -728,7 +727,7 @@ test('current card can be deleted during study after confirmation and restored f
  await page.locator('[data-action="study-delete"]').click();await expect(page.locator('#modal')).toBeVisible();await expect(page.locator('#modalTitle')).toHaveText('카드를 삭제할까요?');await page.locator('#modal .modal-close').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
  await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();await expect(page.locator('.study-position')).toHaveText('1 / 2');await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('#toast')).toContainText('휴지통');
  await page.locator('#toast button').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
- await page.keyboard.press('Backspace');await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
+ await page.locator('[data-action="study-delete"]').click();await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');await expect(page.getByText('QA')).toBeVisible();
  // restoring from the trash puts it back in its deck and in the paused study session, at the same spot
  await page.locator('[data-action="restore"]').first().click();await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
