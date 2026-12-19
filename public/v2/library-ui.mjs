@@ -38,10 +38,10 @@ const isList=ctx=>ctx.state.settings.layout==='list';
 // tray: 복사 (붙여넣기로 다른 폴더에) · 복제 (바로 옆에 사본) for my own decks and folders (user 2026-12-19)
 const copyDup=(k,id)=>[lab(ib('copy','복사 — 넣을 폴더에서 ‘붙여넣기’','item-copy',attrs(k,id)),'복사'),lab(ib('dup','복제 — 바로 사본 만들기','duplicate',attrs(k,id)),'복제')];
 const lab=(html,t)=>html?html.replace('<button','<button data-tray="'+esc(t)+'"'):'';
-function acts(ctx,list){list=list.filter(Boolean);if(!isList(ctx))return list.join('');if(!list.length)return '';return '<div class="row-actions" style="--n:'+list.length+'">'+list.join('')+'</div>'}
+function acts(ctx,list){list=list.filter(Boolean);if(!isList(ctx))return list.join('');list=list.filter(h=>!/data-action="star"/.test(h)); /* ☆ sits on the row itself, not in the tray (user 2026-12-19 '즐겨찾기들은 밖으로') */if(!list.length)return '';return '<div class="row-actions" style="--n:'+list.length+'">'+list.join('')+'</div>'}
 // List folder rows look like deck rows (2026-12-19 '덱이랑 폴더랑 디자인 비슷하게'): [📁 이름 · 덱 n · 카드 m][진행 바 of every card inside][▶ 학습 · 오답 · 三].
 function folderCounts(s,id){const ids=new Set(M.folderDecks(s,id).map(d=>d.id));let total=0,known=0,missed=0;for(const c of s.cards){if(!ids.has(c.deckId))continue;total++;const r=s.ratings[c.id];if(r==='known')known++;else if(r==='missed')missed++}return{total,known,missed,fresh:total-known-missed}}
-function folderRow(ctx,x,buttons){return isList(ctx)?progressBar(folderCounts(ctx.state,x.id),{compact:true})+'<div class="studybuttons folder-buttons">'+buttons+'</div>':buttons}
+function folderRow(ctx,x,buttons){return isList(ctx)?progressBar(folderCounts(ctx.state,x.id),{compact:true})+'<div class="studybuttons folder-buttons">'+buttons.replace('<button type="button" class="tile-more"','<span class="row-star">'+star('folder',x)+'</span><button type="button" class="tile-more"')+'</div>':buttons}
 function folderSummary(s,id){const ds=M.folderDecks(s,id),ids=new Set(ds.map(d=>d.id));let c=0;for(const k of s.cards)if(ids.has(k.deckId))c++;return '덱 '+ds.length+' · 카드 '+c+'장'} // every deck and card inside, sub-folders included (user 2026-12-19)
 function sharedCopy(k,x){return '<button type="button" class="with-icon share-copy" data-action="share-copy" '+attrs(k,x.id)+' title="내 드라이브로 복사 · 복사본은 자유롭게 수정할 수 있어요" aria-label="'+esc(x.name)+' 내 드라이브로 복사">'+icon('copy')+'<span>복사</span></button>'}
 function sharedRemove(ctx,k,x){return ctx.sharedDrive?.isAdmin?lab(ib('trash','공유 드라이브에서 내리기 (관리자)','share-remove',attrs(k,x.id),'danger'),'내리기'):''}
@@ -58,7 +58,7 @@ function deckTile(ctx,x){const h=deckTileBase(ctx,x);if(!isList(ctx))return h;co
 // [▶ 이어서 학습][↺ 처음부터 학습][오답 복습] (2026-12-19 사용자 '학습을 이어서 학습으로, 처음부터 학습 버튼도'): 처음부터 = every card from the first, records kept
 function listStudyDrawer(html,ctx,x){const m=html.match(/^([\s\S]*?<div class="studybuttons">)([\s\S]*?)(<button type="button" class="tile-more"[\s\S]*?<\/button><\/div>)([\s\S]*)$/);if(!m)return html;const total=counts(ctx.state,x.id).total,
  restart='<button type="button" class="study-restart" data-action="study" data-id="'+esc(x.id)+'" data-mode="restart" title="첫 카드부터 모든 카드를 다시 봐요 · 학습 기록은 그대로"'+(total?'':' disabled')+'><strong>↺ 처음부터 학습</strong></button>';
- return m[1]+m[3]+'<div class="study-drawer">'+m[2].replace('<strong>▶ 학습</strong>','<strong>▶ 이어서 학습</strong>').replace('<button class="review-red"',restart+'<button class="review-red"')+'</div>'+m[4]}
+ return m[1]+'<span class="row-star">'+star('deck',{...x,star:M.deckStarred(ctx.state,x.id)})+'</span>'+m[3]+'<div class="study-drawer">'+m[2].replace('<strong>▶ 학습</strong>','<strong>▶ 이어서 학습</strong>').replace('<button class="review-red"',restart+'<button class="review-red"')+'</div>'+m[4]}
 // Save an object as a .json download (file names keep letters/digits/spaces/._-).
 export function downloadJSON(obj,name){const safe=String(name||'daily-cards').replace(/[\\/:*?"<>|#&'%]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'daily-cards',blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=safe.endsWith('.json')?safe:safe+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 // 선택 바 (2026-12-15 사용자): 전체 선택 · 복사 · 복제 · 이동 · 덱 만들기 · (새 폴더로 묶기) · 공유(JSON·PDF·텍스트) · 삭제 — 색상·별표는 없앰

@@ -659,7 +659,7 @@ test('list rows: icons wait in a tray — swipe left or press 三 to slide the r
  // a finger swipe to the right on the open tray (it covers the whole row on a phone) folds it back (2026-12-19)
  await ft.locator('.row-actions').evaluate(el=>{const r=el.getBoundingClientRect(),y=r.top+r.height/2,x=r.left+40;const fire=(type,cx)=>el.dispatchEvent(new PointerEvent(type,{pointerId:8,pointerType:'touch',isPrimary:true,clientX:cx,clientY:y,bubbles:true,cancelable:true,buttons:type==='pointerup'?0:1}));fire('pointerdown',x);for(let i=1;i<=6;i++)fire('pointermove',x+150*i/6);fire('pointerup',x+150)});await expect(ft).not.toHaveClass(/more-open/);
  await swipe(ft,-150);await expect(ft).toHaveClass(/more-open/);
- await ft.locator('.row-actions [data-action="star"]').click();await expect(ft).toHaveClass(/more-open/); // ☆ keeps it open
+ await expect(ft.locator('.row-actions [data-action="star"]')).toHaveCount(0);await ft.locator('.row-star [data-action="star"]').click();await expect(ft.locator('.row-star .star-on')).toHaveCount(1); // ☆ sits on the row itself (2026-12-19)
  await page.mouse.click(5,300);await expect(ft).not.toHaveClass(/more-open/); // a tap elsewhere closes it
  await page.setViewportSize({width:1280,height:800});await expect(page.locator('.tile-more').first()).toBeVisible();await expect(ft.locator('[data-action="delete"]')).toBeHidden();
  // 2026-12-19: the tray also holds 복사 · 복제 (decks and folders); 복제 makes a copy right away, 복사 waits for 붙여넣기
