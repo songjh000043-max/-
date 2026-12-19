@@ -1379,6 +1379,10 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();
  await expect(q).toHaveClass(/study-type-text/);await expect(q.locator('#studyAnswer')).toHaveCount(0);
  await page.locator('[data-action="study-submit"]').first().click();await expect(q.locator('.answer')).toContainText('락툴로스');await expect(q).toHaveClass(/study-type-text/);
+ await page.locator('[data-action="study-retry-card"]').first().click();await expect(q.locator('.answer')).toHaveCount(0);
+ // 주관식 answer box: the ✎ 입력 switch beside 정답 보기 turns it on (kept on this device) — typing + Enter grades it (user 2026-12-19)
+ await page.locator('.type-toggle').click();await expect(q.locator('#studyAnswer')).toBeVisible();await expect(page.locator('.type-toggle')).toHaveAttribute('aria-pressed','true');await q.locator('#studyAnswer').fill('락툴로스');await q.locator('#studyAnswer').press('Enter');await page.waitForTimeout(900);await navTo(page,'home');await expect(page.locator('.decktile .deck-total').first()).toContainText('2 / 2'); // graded right → 암기 완료 (auto move ends the deck)
+ expect(await page.evaluate(()=>localStorage.getItem('dc-type-answer'))).toBe('1');await page.evaluate(()=>localStorage.removeItem('dc-type-answer'));
 });
 test('시험 모드: flash, blank and 주관식 cards take typed answers, nothing is shown until the end, then all are graded together with my answers',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});
