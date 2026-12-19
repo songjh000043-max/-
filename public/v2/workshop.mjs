@@ -86,18 +86,14 @@ export function commitWorkshop(s,d,verify=validateCard){
  const first=s.cards.findIndex(x=>x.deckId===deck.id),cards=structuredClone(w.cards);s.cards=s.cards.filter(x=>x.deckId!==deck.id);s.cards.splice(first<0?s.cards.length:first,0,...cards);M.validate(s);return deck
 }
 // 'AI로 카드 만들기' three steps — the deck editor's attach panel and the 새 덱 → 파일 첨부 dialog share it (user 2026-12-20).
-export function aiSteps({named=false}={}){const tip=(t,d)=>'<li><b>“'+t+'”</b>'+(d?'<span> — '+d+'</span>':'')+'</li>';
+// The tips step: how this user's cards are made (handover notes §7) — shown as phrases to add, and copyable in one go.
+export const AI_TIPS=[['족보 문제는 덱 맨 앞에, 발문·선지·정답·사진을 원본 그대로 넣어 줘','복수정답은 단답으로 바꾸지 않아요'],['족보 다음엔 교수님 강조 → 반복 출제 → 아직 안 나온 강조점 순서로 만들어 줘',''],['주관식은 짧은 질문·짧은 답으로, 한 카드에 질문 하나만',''],['빈칸 카드는 질환명을 먼저 쓰고 핵심어만 가려 줘. 긴 문장은 나눠서','빈칸 여러 개도 돼요'],['정답 근거는 해설에(표로 정리해도 좋아), 카드 제목엔 출제 연도·시험명','제목은 카드 맨 위에 크게 보여요'],['30장씩 나눠서 만들어 줘','양이 많아도 답이 중간에 끊기지 않아요']];
+export function aiSteps({named=false}={}){const tip=([t,d])=>'<li><b>“'+t+'”</b>'+(d?'<span> — '+d+'</span>':'')+'</li>';
  return '<div class="ai-steps'+(named?' ai-steps-named':'')+'">'+(named?'':'<p class="ai-steps-title">'+icon('sparkle')+'AI로 카드 만들기</p>')+'<ol>'
  +'<li class="ai-step" data-step="1"><span class="ai-n">1</span><div class="ai-body"><b>AI에게 보낼 글 복사</b><small>카드 형식과 부탁이 함께 복사돼요</small></div><button type="button" class="with-icon ai-go" data-action="copy-ai-format" data-mode="ask">'+icon('copy')+'복사</button></li>'
  +'<li class="ai-step" data-step="2"><span class="ai-n">2</span><div class="ai-body"><b>평소 쓰는 AI 채팅에 붙여넣기</b><small>ChatGPT·Claude·Gemini 등 아무거나 괜찮아요. 강의록·족보 PDF나 사진을 같이 올려 보내세요</small></div></li>'
- +'<li class="ai-tips"><p>'+icon('sparkle')+'이렇게 덧붙이면 더 좋아요</p><ul>'
- +tip('족보 문제는 발문·선지 그대로 객관식으로','복수정답, 선지마다 해설도 돼요')
- +tip('핵심 개념은 빈칸 카드로, 짧은 질문은 주관식으로','')
- +tip('카드 제목에 출제 연도·시험명을 넣어 줘','카드 맨 위에 크게 보여요')
- +tip('해설에 정답 근거를 표로 정리해 줘','문제·해설에 표가 그대로 나와요')
- +tip('30장씩 나눠서 만들어 줘','양이 많을 때 답이 중간에 끊기지 않아요')
- +'</ul></li>'
- +'<li class="ai-step" data-step="3"><span class="ai-n">3</span><div class="ai-body"><b>AI가 준 JSON 코드를 통째로 복사해 붙여넣기</b><small>'+(named?'붙여넣는 순간 새 덱이 만들어져요.':'붙여넣는 순간 이 덱에 카드로 들어가요.')+'</small>'
+ +'<li class="ai-step ai-tip-step" data-step="3"><span class="ai-n">3</span><div class="ai-body"><b>이렇게 덧붙이면 카드가 더 좋아져요</b><small>필요한 것만 골라 2번 메시지에 같이 쓰세요</small><button type="button" class="with-icon ai-go" data-action="copy-ai-tips">'+icon('copy')+'전부 복사</button><ul class="ai-tips">'+AI_TIPS.map(tip).join('')+'</ul></div></li>'
+ +'<li class="ai-step" data-step="4"><span class="ai-n">4</span><div class="ai-body"><b>AI가 준 JSON 코드를 통째로 복사해 붙여넣기</b><small>'+(named?'붙여넣는 순간 새 덱이 만들어져요.':'붙여넣는 순간 이 덱에 카드로 들어가요.')+'</small>'
  +'<small class="ai-file-note">'+(named?'JSON 파일로 받았다면 위 칸이나 <b>홈 화면 아무 곳</b>에 끌어다 놓아도 돼요 — 덱 이름은 <b>파일 이름</b>으로 자동으로 정해져요.':'JSON 파일로 받았다면 위 칸에 끌어다 놓아도 돼요.')+'</small>'
  +'<div class="ai-paste-row">'+(named?'<input id="aiDeckName" class="ai-name" maxlength="120" placeholder="덱 이름 (비우면 ‘AI 카드’)" aria-label="덱 이름">':'')+'<textarea id="aiPaste" rows="2" placeholder="JSON 코드 붙여넣기" aria-label="JSON 코드 붙여넣기"></textarea><button type="button" data-action="ai-paste-go">넣기</button></div></div></li></ol>'
  +(named?'':'<div class="row between attach-caption"><p class="small muted">PDF · JSON · CSV · TSV 파일도 바로 첨부돼요</p><button class="with-icon guide-link" data-action="attach-guide">'+icon('info')+'첨부 가이드</button></div>')+'</div>'}

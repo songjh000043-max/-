@@ -63,11 +63,11 @@ test('새 덱 opens a menu: 파일 첨부 opens the AI steps right there and a p
  await open(page);await page.locator('#newDeck').click();await expect(page.locator('.deck-menu [role="menuitem"]')).toHaveCount(2);await expect(page.locator('#newDeck')).toHaveAttribute('aria-expanded','true');
  await page.keyboard.press('Escape');await expect(page.locator('.deck-menu')).toHaveCount(0);
  await page.locator('#newDeck').click();await page.locator('.deck-menu [data-action="deck-attach"]').click();await expect(page.locator('#modal')).toBeVisible();await expect(page.locator('#main h1')).toHaveText('홈');
- await expect(page.locator('#modal .ai-step')).toHaveCount(3);await page.locator('#modal [data-action="copy-ai-format"]').click();await expect(page.locator('#toast')).toContainText('AI에게 보낼 글');await expect(page.locator('#modal .ai-step[data-step="1"]')).toHaveClass(/done/);
+ await expect(page.locator('#modal .ai-step')).toHaveCount(4);await page.locator('#modal [data-action="copy-ai-format"]').click();await expect(page.locator('#toast')).toContainText('AI에게 보낼 글');await expect(page.locator('#modal .ai-step[data-step="1"]')).toHaveClass(/done/);
  const reply='네, 카드로 만들었어요.\n```json\n[{"type":"basic","front":"Charcot triad?","back":"RUQ pain, fever, jaundice"},{"type":"mcq","front":"옳은 것은?","options":["가","나","다"],"correctIndices":[1]}]\n```\n필요하면 더 만들어 드릴게요.';
  await page.locator('#aiDeckName').fill('간담췌 AI');await page.locator('#aiPaste').fill(reply);await page.locator('#modal [data-action="ai-paste-go"]').click();
  await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('#toast')).toContainText('간담췌 AI');await expect(page.locator('#toast')).toContainText('2장');await expect(page.getByRole('heading',{name:'간담췌 AI'})).toBeVisible();
- await make(page,'deck','Attach here');await page.locator('[data-action="attach-file"]').first().click();await expect(page.locator('#attachPanel .ai-step')).toHaveCount(3);await page.locator('#attachPanel #aiPaste').fill(reply);await page.locator('#attachPanel [data-action="ai-paste-go"]').click();await expect(page.locator('.cardrow')).toHaveCount(2);
+ await make(page,'deck','Attach here');await page.locator('[data-action="attach-file"]').first().click();await expect(page.locator('#attachPanel .ai-step')).toHaveCount(4);await page.locator('#attachPanel #aiPaste').fill(reply);await page.locator('#attachPanel [data-action="ai-paste-go"]').click();await expect(page.locator('.cardrow')).toHaveCount(2);
 });
 test('folder name is changed in place and colours are picked right from the tray (2026-12-20)',async({page})=>{
  await open(page);await make(page,'folder','Rename me');await page.locator('[data-action="layout"][data-value="list"]').click();const ft=page.locator('.foldertile').first();

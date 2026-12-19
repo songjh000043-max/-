@@ -3,7 +3,7 @@ import {bindTooltips} from './tooltips.mjs';
 import * as M from './model.mjs';
 import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,deckManager,searchView,favorites,favoriteCards,FAV_SORTS,trashView,typeNames,pathName,downloadJSON} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
-import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged,workshopLinkedPlan,syncWorkshopPrefs,touchWorkshopPref,aiSteps} from './workshop.mjs';
+import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged,workshopLinkedPlan,syncWorkshopPrefs,touchWorkshopPref,aiSteps,AI_TIPS} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
 import {bindTableTools} from './table-text.mjs';
 import {bindDragSelect} from './drag-select.mjs';
@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=303;
+export const RELEASE=304;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -536,6 +536,7 @@ main.addEventListener('change',async e=>{try{const x=e.target;const w=active();i
  }catch(err){fail(err)}});
 main.addEventListener('input',e=>{const w=active();if(ctx.route==='study'&&(e.target.id==='studyAnswer'||e.target.classList?.contains('cloze-input'))&&ctx.session)examInput(ctx,e.target);else if(ctx.route==='editor')editorInput(w,e.target);else if(ctx.route==='bulk'||ctx.route==='deck'&&w.inlineBulk&&w.bulk&&e.target.dataset.row!==undefined){bulkInput(w,e.target);if(ctx.work)w.persistDrafts().catch(fail)}else if(ctx.route==='pdf')pdfInput(w,e.target);else if(ctx.route==='deck'&&ctx.work&&!shelfInput(w,e.target))workInput(w,e.target)});
 // Step 3 of 'AI로 카드 만들기': the AI's whole reply pasted into #aiPaste becomes an attachment, same path as a .json file (user 2026-12-20).
+async function copyTips(){const ok=await copyText(AI_TIPS.map(([t])=>'- '+t).join('\n'));toast(ok?'부탁 문장을 복사했어요. 2번 메시지에 같이 붙여넣으세요.':'복사하지 못했어요.')}
 function aiJSON(text){text=String(text||'').trim();if(!text){toast('AI가 준 답을 붙여넣어 주세요.');return null}let body=M.stripCodeFence(text);if(!/^\s*[\[{]/.test(body)){const a=body.search(/[\[{]/),z=Math.max(body.lastIndexOf(']'),body.lastIndexOf('}'));if(a<0||z<a){toast('카드 JSON을 찾지 못했어요. AI 답 전체를 복사해서 붙여넣어 주세요.');return null}body=body.slice(a,z+1)}return body}
 async function takeAiAnswer(w,text){const body=aiJSON(text);if(body)await attachWorkFiles(w,[new File([body],'AI 답.json',{type:'application/json'})])}
 // 새 덱 → 파일 첨부: a dialog with the file box and the AI steps, no trip through the deck editor (user 2026-12-20). A card file or a pasted
@@ -549,6 +550,7 @@ async function deckFromFile(){if(ctx.locked)return;let busy=false;
   body.querySelector('#deckFile').onchange=e=>{const f=[...e.target.files];if(f.length)take(f)};
   zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const f=[...e.dataTransfer.files];if(f.length)take(f)};
   const paste=text=>{const json=aiJSON(text);if(!json)return;const name=(body.querySelector('#aiDeckName').value.trim()||'AI 카드').replace(/[\\/]/g,' ');go(()=>makeDecksFromFiles([new File([json],name+'.json',{type:'application/json'})]))};
+  body.querySelector('[data-action="copy-ai-tips"]').onclick=copyTips;
   body.querySelector('[data-action="copy-ai-format"]').onclick=async()=>{const ok=await copyText(AI_FORMAT_PROMPT+AI_ASK);toast(ok?'AI에게 보낼 글을 복사했어요. AI 채팅에 붙여넣고 자료를 함께 올리세요.':'복사하지 못했어요.');if(ok)body.querySelector('.ai-step[data-step="1"]')?.classList.add('done')};
   body.querySelector('#aiPaste').addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if(!t)return;e.preventDefault();e.target.value=t;paste(t)});
   body.querySelector('[data-action="ai-paste-go"]').onclick=()=>paste(body.querySelector('#aiPaste').value)}})}
@@ -727,6 +729,7 @@ async function workshopAction(w,d){
  case'bulk-back':if(w.inlineBulk)await closeComposer(w);break;
  case'compose-mode':{if(!w.inlineBulk||!w.bulk||w.bulk.edit===(d.value==='edit'))break;if(d.value==='edit'&&!w.state.cards.length)break;if(!discardUnchangedBulk(w)&&!await confirm('작성 방식을 변경할까요?','현재 입력 중인 미저장 내용을 지우고 작성 방식을 변경합니다.','변경'))break;openBulk(w,d.value==='edit');animateWorkPanel('#inlineComposer',true);await w.persistDrafts();break}
  case'attach-file':await toggleWorkPanel(w,'attachOpen','#attachPanel');break;
+ case'copy-ai-tips':await copyTips();break;
  case'copy-ai-format':{const ask=d.mode==='ask',ok=await copyText(ask?AI_FORMAT_PROMPT+AI_ASK:AI_FORMAT_PROMPT);toast(!ok?'복사하지 못했어요.':ask?'AI에게 보낼 글을 복사했어요. AI 채팅에 붙여넣고 자료를 함께 올리세요.':'카드 JSON 형식을 복사했어요. AI에게 붙여넣고 자료를 함께 주세요.');if(ok&&ask)main.querySelector('.ai-step[data-step="1"]')?.classList.add('done');break}
  case'ai-paste-go':{const t=main.querySelector('#aiPaste');if(t)await takeAiAnswer(w,t.value);break}
 
