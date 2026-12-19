@@ -242,7 +242,7 @@ test('favorites create a new deck from all or selected cards without modifying t
 test('saved descriptions appear in grid and list; empty descriptions are omitted',async({page})=>{
  await open(page);await make(page,'deck','Described');await page.locator('#workDescription').fill('A short description\n<example>');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  const tile=page.locator('.decktile').filter({hasText:'Described'}),description=tile.locator('.deck-description');await expect(description).toHaveText('A short description\n<example>');await page.locator('[data-action="layout"][data-value="list"]').click();await expect(description).toBeVisible();await page.reload();await expect(description).toHaveText('A short description\n<example>');
- await tile.locator('.tile-more').click();await tile.locator('[data-action="open-deck"]').click();await page.locator('#workDescription').fill('');await finishDeck(page);await expect(description).toHaveCount(0);
+ if(await tile.locator('.tile-more').count())await tile.locator('.tile-more').click(); /* list rows keep it in the tray (the layout may not have been saved before the reload) */await tile.locator('[data-action="open-deck"]').click();await page.locator('#workDescription').fill('');await finishDeck(page);await expect(description).toHaveCount(0);
 });
 
 test('multiple answers: 일괄 grades at the end; otherwise graded with the explanation the moment enough choices are picked (no per-pick marks, no switch)',async({page})=>{
