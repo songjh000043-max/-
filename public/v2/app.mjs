@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=274;
+export const RELEASE=275;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -488,8 +488,8 @@ main.addEventListener('click',e=>{if(!ctx.selectMode||ctx.dragActive)return;cons
 // a tap elsewhere on the row while its title is being edited ends the edit and folds the drawer (user 2026-12-19) — the edit's selection must not block it
 let editTile=null;main.addEventListener('pointerdown',e=>{const t=e.target.closest?.('.library-list .decktile');editTile=t&&t.querySelector('.deck-inline-input')&&!e.target.closest('.deck-inline-input')?t:null;if(editTile)editTile.querySelector('.deck-inline-input')?.blur()},true); // the row's press handling stops the browser's own blur
 main.addEventListener('click',e=>{const t=e.target.closest('.library-list .decktile'),fromEdit=!!t&&editTile===t;editTile=null;if(fromEdit)getSelection()?.removeAllRanges();if(!t||ctx.selectMode||ctx.dragActive||e.detail>1||e.defaultPrevented||!fromEdit&&getSelection()?.toString())return;
- if(e.target.closest('button,a,input,select,textarea,label,[contenteditable]:not([contenteditable=false]),.deck-inline-input,.row-actions,.study-drawer'))return;
- if(t.classList.contains('study-open')&&!t.dataset.closing&&e.target.closest('.deck-title-group'))return; // an open row's title area is for renaming: taps there keep the buttons out (user 2026-12-19)
+ if(e.target.closest('button,a,input,select,textarea,label,[contenteditable]:not([contenteditable=false]),.deck-inline-input,.row-actions'))return;
+ if(t.classList.contains('study-open')&&!t.dataset.closing&&e.target.closest('.deck-title-group h3,.deck-total'))return; /* only the title text itself — the empty rest of the row still folds them */ // an open row's title area is for renaming: taps there keep the buttons out (user 2026-12-19)
  if(t.classList.contains('more-open')){ctx.setRowOpen?.(t,false);return}
  const id=t.dataset.itemId,open=ctx.studyOpen!==id;for(const o of main.querySelectorAll('.library-list .decktile.study-open'))if(o!==t||!open)closeStudyDrawer(o);
  ctx.studyOpen=open?id:null;ctx.studyOpenAt=performance.now();if(!open)return;t.getAnimations().forEach(a=>a.cancel());delete t.dataset.closing;const d0=t.querySelector('.study-drawer');d0?.getAnimations().forEach(a=>a.cancel());const before=t.getBoundingClientRect().height;t.classList.add('study-open');
