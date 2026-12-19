@@ -36,11 +36,17 @@ export function bindDrag(ctx,main,nav){
  const rowOf=t=>t?.closest?.('.library-list .decktile[data-item-id],.library-list .foldertile[data-item-id]');
  // one thing open per row: the 三 tray folds the study drawer away first (user 2026-12-19 '접었다 필 때 학습 버튼도 … 신경써봐')
  function foldDrawer(t){if(ctx.closeStudyDrawer){if(ctx.studyOpen===t.dataset.itemId)ctx.studyOpen=null;ctx.closeStudyDrawer(t);return}if(!t.classList.contains('study-open'))return;const h0=t.getBoundingClientRect().height;t.classList.remove('study-open');if(ctx.studyOpen===t.dataset.itemId)ctx.studyOpen=null;const h1=t.getBoundingClientRect().height;if(Math.abs(h0-h1)>1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)t.animate([{height:h0+'px'},{height:h1+'px'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})}
- function setRowOpen(t,open){if(!t)return;if(open)foldDrawer(t);else if(t.classList.contains('more-open')){t.classList.add('tray-closing');clearTimeout(t._trayT);t._trayT=setTimeout(()=>t.classList.remove('tray-closing'),320)} /* keep the row clipped while its content slides back */if(open)for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);t.classList.toggle('more-open',!!open);t.querySelector('.tile-more')?.setAttribute('aria-expanded',String(!!open));const id=t.dataset.itemId;if(open)ctx.moreOpen=id;else if(ctx.moreOpen===id)ctx.moreOpen=null}
+ function setRowOpen(t,open){if(!t)return;if(open)foldDrawer(t);else if(t.classList.contains('more-open')){t.classList.add('tray-closing');clearTimeout(t._trayT);t._trayT=setTimeout(()=>t.classList.remove('tray-closing'),320)} /* keep the row clipped while its content slides back */if(open)for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);if(open)roomFor(t,trayW(t));else t.style.removeProperty('--im');t.classList.toggle('more-open',!!open);t.querySelector('.tile-more')?.setAttribute('aria-expanded',String(!!open));const id=t.dataset.itemId;if(open)ctx.moreOpen=id;else if(ctx.moreOpen===id)ctx.moreOpen=null}
  ctx.setRowOpen=setRowOpen;
+ // Computer: the title stays; the bar first shrinks from its right, then slides left once it is short — the title gives way with … exactly as far as the bar or the tray reaches (user 2026-12-19).
+ const BAR_MIN=110;
+ function roomFor(t,shift){if(innerWidth<=850)return;const i=t.querySelector(':scope>.deck-intro,:scope>.folder-open'),b=t.querySelector(':scope>.progress-track');if(!i||!b)return;
+  const ir=i.getBoundingClientRect(),br=b.getBoundingClientRect(),cs=getComputedStyle(b),ml=parseFloat(cs.marginLeft)||0,mr=parseFloat(cs.marginRight)||0,cellL=br.left-ml,cellW=br.width+ml+mr,same=Math.abs((br.top+br.bottom)/2-(ir.top+ir.bottom)/2)<ir.height/2;
+  const s=Math.max(0,shift),edge=same?cellL-Math.max(0,s-(cellW-BAR_MIN))-10:t.getBoundingClientRect().right-s-8;t.style.setProperty('--im',Math.max(0,Math.round(edge-ir.left))+'px')}
+ ctx.fitOpenRows=()=>{for(const o of main.querySelectorAll('.library-list .more-open'))roomFor(o,trayW(o))};
  const trayW=t=>t.querySelector(':scope>.row-actions')?.offsetWidth||0;
  function startSwipe(){p.swipe=true;clearTimeout(p.lift);const t=p.source;foldDrawer(t);t.classList.remove('hold-press');p.w=trayW(t);p.base=t.classList.contains('more-open')?-p.w:0;p.cur=p.base;p.prev=p.base;for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);t.classList.add('swiping');t.style.setProperty('--sx',p.base+'px');try{main.setPointerCapture(p.pointer)}catch{}}
- function swipeMove(dx){let x=p.base+dx;if(x>0)x*=.25;if(x<-p.w)x=-p.w+(x+p.w)*.3;p.prev=p.cur;p.cur=x;p.source.style.setProperty('--sx',x+'px')}
+ function swipeMove(dx){let x=p.base+dx;if(x>0)x*=.25;if(x<-p.w)x=-p.w+(x+p.w)*.3;p.prev=p.cur;p.cur=x;p.source.style.setProperty('--sx',x+'px');roomFor(p.source,-x)}
  function endSwipe(){const t=p.source,x=p.cur,going=p.cur-p.prev,open=going<-1?true:going>1?false:x<-p.w/2;t.style.removeProperty('--sx');t.classList.remove('swiping');setRowOpen(t,open&&p.w>0)}
  function giveUp(){const old=p;p=null;clearTimeout(old.lift);old.source.classList.remove('hold-press','hold-lift');try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}}
  main.addEventListener('pointerdown',e=>{if(p||e.button!==0||ctx.locked)return;let h=e.target.closest('[data-drag-kind]');
@@ -75,7 +81,14 @@ export function bindDrag(ctx,main,nav){
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(p)finish(true);const o=main.querySelector('.library-list .more-open');if(o)setRowOpen(o,false)}});window.addEventListener('blur',()=>{if(p)finish(true)});
  // Two-finger sideways swipe on a trackpad opens / closes a list row's tray.
  let wheelRow=null,wheelSum=0,wheelLock=0,wheelIdle=0;
- main.addEventListener('wheel',e=>{const t=rowOf(e.target);if(!t||ctx.selectMode||ctx.route!=='home'||Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2)return;e.preventDefault();clearTimeout(wheelIdle);wheelIdle=setTimeout(()=>{wheelSum=0;wheelLock=0;wheelRow=null},180);if(wheelLock)return;if(wheelRow!==t){wheelRow=t;wheelSum=0}wheelSum+=e.deltaX;if(Math.abs(wheelSum)>36){setRowOpen(t,wheelSum>0);wheelLock=1}},{passive:false});
+ // The row follows the fingers live, then settles open/shut when the gesture stops (user 2026-12-19 '움직이는 거 그대로 따라가게').
+ // The wheel's target can be a node a redraw already removed (Chrome keeps it until the pointer moves) — then the row is found by position.
+ let wheelX=0,wheelW=0,wheelLast=0;
+ const wheelEnd=()=>{const t=wheelRow;wheelRow=null;if(!t)return;const x=wheelX,open=wheelLast>2?true:wheelLast<-2?false:x<-wheelW/2;t.style.removeProperty('--sx');t.classList.remove('swiping');setRowOpen(t,open&&wheelW>0)};
+ main.addEventListener('wheel',e=>{if(ctx.selectMode||ctx.route!=='home'||p)return;let t=wheelRow||(e.target?.isConnected?rowOf(e.target):null)||rowOf(document.elementFromPoint(e.clientX,e.clientY));if(!t||!t.isConnected)return;
+  if(!wheelRow&&Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2)return;e.preventDefault();clearTimeout(wheelIdle);wheelIdle=setTimeout(wheelEnd,140);
+  if(!wheelRow){wheelRow=t;foldDrawer(t);for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);wheelW=trayW(t);wheelX=t.classList.contains('more-open')?-wheelW:0;t.classList.add('swiping')}
+  let x=wheelX-e.deltaX;const lo=-wheelW;wheelX=Math.max(lo-60,Math.min(40,x));wheelLast=e.deltaX;const shown=wheelX>0?wheelX*.25:wheelX<lo?lo+(wheelX-lo)*.3:wheelX;t.style.setProperty('--sx',shown+'px');roomFor(t,-shown)},{passive:false});
  // Any press outside an open row's tray (or 三) slides it shut.
  document.addEventListener('pointerdown',e=>{const o=main.querySelector('.library-list .more-open');if(!o)return;if(e.target.closest?.('.row-actions,.tile-more')&&o.contains(e.target))return;setRowOpen(o,false)},true);
  main.addEventListener('click',e=>{const b=e.target.closest('.library-list .row-actions [data-action]');if(b&&b.dataset.action!=='star')setRowOpen(b.closest('[data-item-id]'),false)},true);

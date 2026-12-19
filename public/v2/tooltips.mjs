@@ -84,7 +84,7 @@ export function bindTooltips(root = document) {
   root.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
     const el = e.target.closest?.(TARGET);
-    if (!el || el.hasAttribute('title') || el.dataset.tipDone) return;
+    if (!el || el.hasAttribute('title') || el.hasAttribute('data-tip') || el.dataset.tipDone) return;
     el.dataset.tipDone = '1';
     const tip = tipFor(el);
     if (tip) el.setAttribute('title', tip);
