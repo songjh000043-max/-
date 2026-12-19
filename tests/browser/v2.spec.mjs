@@ -420,10 +420,10 @@ test('study shortcut chips are independently editable and persist without perfor
   const bounds=await control.boundingBox(),keyBounds=await chip(action).boundingBox();expect(keyBounds.x).toBeGreaterThan(bounds.x);expect(keyBounds.x+keyBounds.width).toBeLessThan(bounds.x+bounds.width);expect(keyBounds.y).toBeGreaterThan(bounds.y);expect(keyBounds.y+keyBounds.height).toBeLessThan(bounds.y+bounds.height);
  }
  await expect(chip('previous')).toBeEnabled();await chip('previous').click();await page.keyboard.press('ShiftLeft');await expect(chip('previous').locator('kbd')).toHaveText('Shift');await expect(page.locator('.prompt')).toHaveText('Question');
- await expect(chip('star')).toHaveCount(0);await page.keyboard.press('KeyF');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0); /* no 즐겨찾기 key any more (2026-12-19) */
- await chip('reveal').click();await page.keyboard.press('KeyG');await expect(chip('reveal').locator('kbd')).toHaveText('W');await expect(page.locator('.prompt')).toHaveText('Question');
+ await page.keyboard.press('KeyD');await expect(page.locator('.study-star-control .star-on')).toHaveCount(1);await page.keyboard.press('KeyD');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0); /* 즐겨찾기 is back on D (2026-12-19 밤) */
+ await chip('reveal').click();await page.keyboard.press('KeyG');await expect(chip('reveal').locator('kbd')).toHaveText('G');await expect(page.locator('.prompt')).toHaveText('Question');
  await chip('reveal').click();await page.keyboard.press('KeyY');await expect(chip('reveal').locator('kbd')).toHaveText('Y');await expect(page.locator('.prompt')).toHaveText('Question');await page.keyboard.press('KeyY');await expect(page.locator('.prompt')).toHaveText('Answer');
- await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="previous"] kbd')).toHaveText('Shift');await expect(page.locator('[data-key-action="star"]')).toHaveCount(0);
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="previous"] kbd')).toHaveText('Shift');await expect(page.locator('[data-key-action="star"] kbd')).toHaveText('D');
 });
 test('library heading is the full clickable breadcrumb without a duplicate path',async({page})=>{
  await open(page);const title=page.locator('.home-heading h1'),crumb=title.locator('button');await expect(title).toHaveText('홈');await expect(crumb).toHaveCount(1);
@@ -868,8 +868,8 @@ test('quick edit switches a flashcard to MCQ and back without leaving study',asy
  await page.locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-edit');
  await page.locator('#quick-type').selectOption('mcq');await expect(page.locator('#quick-back')).toHaveCount(0);await expect(page.locator('.qc-text').first()).toHaveValue('Paris');await expect(page.locator('.qc-correct').first()).toHaveAttribute('aria-pressed','true');await expect(page.locator('#quick-front')).toHaveValue('Capital of France?');
  await page.locator('.qc-text').nth(1).fill('Lyon');await page.locator('.qc-text').nth(1).press('Enter');await page.locator('.qc-text').nth(2).fill('Nice');await page.locator('#modalOK').click();await expect(page.locator('.choice')).toHaveCount(3);await expect(page.locator('.study-question-body .tag')).toHaveText('객관식');
- await act(page,'study-edit');await page.locator('#quick-type').selectOption('basic');await expect(page.locator('#quick-back')).toHaveValue('Paris');await page.locator('#modalOK').click();
- await expect(page.locator('.choice')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Capital of France?');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('Paris');
+ await act(page,'study-edit');await page.locator('#quick-type').selectOption('text');await expect(page.locator('#quick-back')).toHaveValue('Paris');await page.locator('#modalOK').click();
+ await expect(page.locator('.choice')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Capital of France?');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.img-answer')).toHaveText('Paris');
 });
 
 test('new decks start with 개별: picking a choice grades it with the explanation right away (no study switch); no shuffling, no random order',async({page})=>{
@@ -1140,11 +1140,10 @@ test('no AI asking: no ✦ on the card, no AI choice in settings; wrong answers 
 });
 test('flashcard explanation: its own field in the composer, shown small under the answer in the same box',async({page})=>{
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Flash exp');
- await page.locator('[data-action="write-cards"]').click();const row=page.locator('.bulk-card').first();await expect(row.locator('[data-field="type"]')).toHaveValue('basic');await expect(row.locator('[data-field="back"]')).toBeVisible();await expect(row.locator('[data-field="explanation"]')).toBeVisible();await page.locator('[data-action="bulk-back"],[data-action="bulk-cancel"]').first().click().catch(()=>{});
+ await page.locator('[data-action="write-cards"]').click();const row=page.locator('.bulk-card').first();await expect(row.locator('[data-field="type"]')).toHaveValue('text'); /* 플래시카드 shows as 주관식 (2026-12-19) */await expect(row.locator('[data-field="back"]')).toBeVisible();await expect(row.locator('[data-field="explanation"]')).toBeVisible();await page.locator('[data-action="bulk-back"],[data-action="bulk-cancel"]').first().click().catch(()=>{});
  await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'TSH 정상?',back:'0.4–4.0',explanation:'갑상선 저하증이면 오른다'}]))});await expect(page.locator('.cardrow')).toHaveCount(1);
  await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-submit"],[data-action="study-reveal"]').first().click();
- const box=page.locator('.flash-answer');await expect(box.locator('.flash-a')).toHaveText('0.4–4.0');await expect(box.locator('.flash-exp')).toHaveText('갑상선 저하증이면 오른다');await expect(page.locator('.study-question-body .answer.explanation-text')).toHaveCount(0);
- const [a,e]=await Promise.all([box.locator('.flash-a').evaluate(x=>parseFloat(getComputedStyle(x).fontSize)),box.locator('.flash-exp').evaluate(x=>parseFloat(getComputedStyle(x).fontSize))]);expect(a).toBeGreaterThan(e*1.3);
+ /* 주관식 screen (2026-12-19): the answer big under the question, the explanation behind the 해설 ▾ switch */await expect(page.locator('.img-answer')).toHaveText('0.4–4.0');await expect(page.locator('.exp-drop-body')).not.toBeVisible();await page.locator('.exp-drop summary').click({position:{x:8,y:8}});await expect(page.locator('.exp-drop-body')).toContainText('갑상선 저하증이면 오른다');
 });
 for(const [W,HH,exp] of [[1512,860,1],[1512,860,0],[1280,700,1],[1000,700,0],[390,844,1]])
 test('card head row follows the scroll after grading ('+W+'x'+HH+(exp?'':', no explanation')+')',async({page})=>{
@@ -1377,9 +1376,9 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  await page.waitForTimeout(400);await expect(q).toHaveClass(/study-type-image/);await expect(page.locator('.cs-cell.cs-missed,.cs-cell.cs-known')).toHaveCount(0);
  await expect(q.locator('.exp-drop-body')).not.toBeVisible();await q.locator('.exp-drop summary').click({position:{x:8,y:8}});await expect(q.locator('.exp-drop-body')).toContainText('심첨부');await q.locator('.img-answer').click();await expect(q.locator('.exp-drop-body')).not.toBeVisible();await page.keyboard.press('KeyF');await expect(q.locator('.exp-drop-body')).toBeVisible();await page.keyboard.press('KeyF');await expect(q.locator('.exp-drop-body')).not.toBeVisible(); /* S = 해설 펼치기/접기 (2026-12-19) */await q.locator('.exp-drop summary').click({position:{x:8,y:8}});await expect(q.locator('.exp-drop-body')).toBeVisible();await page.keyboard.press('KeyF');await expect(q.locator('.exp-drop-body')).not.toBeVisible();await q.locator('.exp-key').click();await expect(q.locator('.exp-drop-body')).not.toBeVisible();await page.keyboard.press('KeyG');await expect(page.locator('.exp-key kbd')).toHaveText('G'); /* the chip changes the key, it doesn't open 해설 */await page.keyboard.press('KeyG');await expect(q.locator('.exp-drop-body')).toBeVisible();
  await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();
- await expect(q).toHaveClass(/study-type-text/);await expect(q.locator('#studyAnswer')).toHaveCount(0);
- await page.locator('[data-action="study-submit"]').first().click();await expect(q.locator('.answer')).toContainText('락툴로스');await expect(q).toHaveClass(/study-type-text/);
- await page.locator('[data-action="study-retry-card"]').first().click();await expect(q.locator('.answer')).toHaveCount(0);
+ await expect(q).toHaveClass(/study-type-image no-photo/);await expect(q.locator('#studyAnswer')).toHaveCount(0); /* 주관식 shares the photo screen (2026-12-19) */
+ await page.locator('[data-action="study-submit"]').first().click();await expect(q.locator('.img-answer')).toHaveText('락툴로스');await expect(q.locator('.prompt')).toHaveText('간성뇌증 치료제?');
+ await page.locator('[data-action="study-retry-card"]').first().click();await expect(q.locator('.img-answer')).toHaveCount(0);
  // 주관식 answer box: the ✎ 입력 switch beside 정답 보기 turns it on (kept on this device) — typing + Enter grades it (user 2026-12-19)
  await page.locator('.type-toggle').click();await expect(q.locator('#studyAnswer')).toBeVisible();await expect(page.locator('.type-toggle')).toHaveAttribute('aria-pressed','true');await q.locator('#studyAnswer').fill('락툴로스');await q.locator('#studyAnswer').press('Enter');await page.waitForTimeout(900);await navTo(page,'home');await expect(page.locator('.decktile .deck-total').first()).toContainText('2 / 2'); // graded right → 암기 완료 (auto move ends the deck)
  expect(await page.evaluate(()=>localStorage.getItem('dc-type-answer'))).toBe('1');await page.evaluate(()=>localStorage.removeItem('dc-type-answer'));
