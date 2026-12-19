@@ -173,21 +173,37 @@ export async function initAccount(ctx,hooks){
    if(g!==generation)return;
    // While '학습 자료를 불러오는 중' is still on screen: if the server has a newer save and this device has nothing unsaved, take it now
    // (user 2026-12-11: sync on open instead of pressing 불러오기). Slow/offline → go on with the device copy; the regular check follows.
-   // The library stays hidden until the newest save is here; a fixed time limit used to give up while pieces were still arriving
-   // (phone, many photos) and showed the old copy. Now it gives up only after 25 s with no progress at all.
+   // The library stays hidden until the newest save is here (2026-12-19 사용자 '바 보여 주다가 갑자기 그냥 접속돼, 이전 모바일
+   //기록으로 — 이렇게 되게 하지 마'): no silent fallback to the old copy any more. A fixed time limit used to give up while pieces
+   // were still arriving, and any error (timeout, a refused device save…) opened the old copy. Now: it gives up only after 25 s with
+   // no progress, tries again twice by itself, and then asks — 다시 시도 / 이 기기 기록으로 열기 — with the reason on screen.
    const late=ms=>new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),ms));
    const quiet=(p,ms=25e3)=>new Promise((ok,no)=>{const id=setInterval(()=>{if(Date.now()-beat>ms){clearInterval(id);no(Error('timeout'))}},1000);p.then(v=>{clearInterval(id);ok(v)},e=>{clearInterval(id);no(e)})});
-   if(!record.dirty&&navigator.onLine){try{step('클라우드 최신 기록 확인 중',2,{boot:'클라우드의 최신 기록을 확인하고 있어요.'});
-    const head=await Promise.race([remote.head(),late(8000)]);if(g!==generation)return;
-    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'});const rs=await quiet(remote.read({local:record.state,onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)}));if(g!==generation)return;
-     if(rs?.state){record={state:M.normalizeLibrary(structuredClone(rs.state)),base:baseOnly(rs),version:record.version+1,dirty:false};await saveRecord(a,record)}}
-    step('클라우드 최신 기록 받는 중',100);
-   }catch(e){console.warn('boot sync',e)}if(g!==generation)return}
-   // unsaved changes here and a newer save on the server: combine them now, before the library shows
-   else if(record.dirty&&navigator.onLine&&record.base?.kind==='v2'){try{step('클라우드 최신 기록 확인 중',2,{boot:'다른 기기의 기록과 합치고 있어요.'});
-    const head=await Promise.race([remote.head(),late(8000)]);if(g!==generation)return;
-    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){const m=await quiet(mergeUp(a,record));if(g!==generation)return;record={state:m.state,base:baseOnly(m.result),version:record.version+1,dirty:false};await saveRecord(a,record)}
-   }catch(e){console.warn('boot merge',e)}if(g!==generation)return}
+   // the downloaded copy is used even if this device refuses to store it right now (iPhone storage) — it is safe on the server
+   const keep=async next=>{try{await saveRecord(a,next)}catch(e){console.warn('boot: device save refused, using the server copy anyway',e)}return next};
+   async function bootSync(r){
+    if(!navigator.onLine)throw Error('offline');
+    step('클라우드 최신 기록 확인 중',2,{boot:r.dirty?'다른 기기의 기록과 합치고 있어요.':'클라우드의 최신 기록을 확인하고 있어요.'});
+    const head=await Promise.race([remote.head(),late(10000)]);if(g!==generation)return r;
+    if(head.kind===r.base.kind&&head.revision===r.base.revision){step('클라우드 최신 기록 확인 중',100);return r}
+    if(!r.dirty){step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'});const rs=await quiet(remote.read({local:r.state,onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)}));if(g!==generation)return r;
+     if(!rs?.state)throw Error('서버 자료 없음');step('클라우드 최신 기록 받는 중',100);return keep({state:M.normalizeLibrary(structuredClone(rs.state)),base:baseOnly(rs),version:r.version+1,dirty:false})}
+    if(r.base?.kind!=='v2')return r; // very old account format: the regular sync handles it
+    const m=await quiet(mergeUp(a,r));if(g!==generation)return r;step('합친 기록 클라우드에 저장 중',100);
+    return keep({state:m.state,base:baseOnly(m.result),version:r.version+1,dirty:false})
+   }
+   const why=e=>{const t=String(e?.message||e?.code||e||'');return t==='offline'?'인터넷 연결이 없어요.':t==='timeout'?'연결이 너무 느려 응답이 끊겼어요.':quotaHit(e)?'오늘 무료 사용량을 다 썼어요(오후 5시쯤 초기화).':t==='SYNC_CONFLICT'||t==='MERGE_UNAVAILABLE'?'두 기기의 기록을 자동으로 합치지 못했어요.':'오류: '+t};
+   const bootChoice=reason=>new Promise(res=>{const box=document.querySelector('#main .boot-state');if(!box){res('local');return}
+    box.querySelector('.boot-choice')?.remove();box.insertAdjacentHTML('beforeend','<div class="boot-choice"><p class="boot-err">최신 기록을 받지 못했어요 · '+esc(reason)+'</p><div class="boot-actions"><button type="button" class="primary" data-boot="retry">다시 시도</button><button type="button" data-boot="local">이 기기 기록으로 열기</button></div><p class="small muted">이 기기 기록으로 열어도 연결되면 자동으로 최신 기록을 받아요.</p></div>');
+    const done=v=>{window.removeEventListener('online',online);box.querySelector('.boot-choice')?.remove();res(v)},online=()=>done('retry');
+    window.addEventListener('online',online);box.querySelector('[data-boot=retry]').onclick=()=>done('retry');box.querySelector('[data-boot=local]').onclick=()=>done('local');status('최신 기록 받기 실패 · '+reason)});
+   for(let tries=0;;tries++){
+    try{record=await bootSync(record);break}
+    catch(e){if(g!==generation)return;console.warn('boot sync',e);
+     if(tries<2&&navigator.onLine&&!quotaHit(e)){step('다시 연결하는 중',2,{boot:'연결이 끊겨 다시 받아오고 있어요.'});await new Promise(r=>setTimeout(r,1500));if(g!==generation)return;continue}
+     const c=await bootChoice(why(e));if(g!==generation)return;if(c==='retry'){tries=-1;continue}break}
+   }
+   if(g!==generation)return;
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
