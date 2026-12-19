@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=269;
+export const RELEASE=270;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -474,19 +474,19 @@ function editDeckInline(el){
  el.focus({preventScroll:true});const range=document.createRange();range.selectNodeContents(el);if(multiline)range.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);holdPlace();requestAnimationFrame(holdPlace)
 }
 
-main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable){e.preventDefault();editDeckInline(el)}});
+main.addEventListener('dblclick',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable){e.preventDefault();const t=el.closest('.library-list .decktile.study-open');if(t&&performance.now()-(ctx.studyOpenAt||0)<600){for(const a of t.getAnimations({subtree:true}))a.cancel();t.classList.remove('study-open');ctx.studyOpen=null} /* the first click of a double click opened the drawer: take it back before editing */editDeckInline(el)}});
 let lastDeckTap=null;
 // Keyboard: Enter/Space on a clickable non-button (role=button) works like a click.
 main.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.trash-body[role=button][data-action]')){e.preventDefault();e.target.click()}});
 // One click (or tap) on a deck's title/description edits it in place.
-main.addEventListener('click',e=>{const el=e.target.closest('[data-deck-field]');if(!el||el.isContentEditable||ctx.selectMode||ctx.dragActive||e.detail>1||getSelection()?.toString()||el.closest('.library-list'))return;e.preventDefault();editDeckInline(el)});
+main.addEventListener('click',e=>{const el=e.target.closest('[data-deck-field]');if(!el||el.isContentEditable||ctx.selectMode||ctx.dragActive||e.detail>1||getSelection()?.toString()||el.dataset.deckField==='name'&&el.closest('.library-list'))return;e.preventDefault();editDeckInline(el)}); // list rows: the title opens the study drawer (double click renames); the description still edits with one tap
 // List rows (2026-12-19 사용자 '학습·오답 숨기고 덱을 누르면 밑으로 길어지면서 버튼 두 개'): a tap on a deck row opens a drawer under it with
 // ▶ 학습 · 오답 복습 (one row at a time); the rows below glide down. In this layout the title is renamed with a double click.
 main.addEventListener('click',e=>{const t=e.target.closest('.library-list .decktile');if(!t||ctx.selectMode||ctx.dragActive||e.detail>1||e.defaultPrevented||getSelection()?.toString())return;
  if(e.target.closest('button,a,input,select,textarea,label,[contenteditable=true],.row-actions,.study-drawer'))return;
  if(t.classList.contains('more-open')){ctx.setRowOpen?.(t,false);return}
  const id=t.dataset.itemId,open=ctx.studyOpen!==id,prev=main.querySelector('.library-list .decktile.study-open'),rows=[t,prev].filter((x,i,a)=>x&&a.indexOf(x)===i),before=rows.map(x=>x.getBoundingClientRect().height);
- ctx.studyOpen=open?id:null;if(prev&&prev!==t)prev.classList.remove('study-open');t.classList.toggle('study-open',open);
+ ctx.studyOpen=open?id:null;ctx.studyOpenAt=performance.now();if(prev&&prev!==t)prev.classList.remove('study-open');t.classList.toggle('study-open',open);
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)rows.forEach((x,i)=>{const h=x.getBoundingClientRect().height;if(Math.abs(h-before[i])>1)x.animate([{height:before[i]+'px',overflow:'hidden'},{height:h+'px',overflow:'hidden'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});const d=x.classList.contains('study-open')&&x.querySelector('.study-drawer');if(d)d.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:220,delay:60,fill:'backwards',easing:'ease-out'})})});
 main.addEventListener('keydown',e=>{const el=e.target.closest('[data-deck-field]');if(el&&!el.isContentEditable&&['Enter','F2'].includes(e.key)){e.preventDefault();editDeckInline(el)}});
 main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled||ctx.locked)return;pendingActions++;Promise.resolve(onAction(b.dataset,b,e)).catch(fail).finally(()=>{pendingActions--;touchUI()})});
