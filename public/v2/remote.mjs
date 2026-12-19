@@ -13,8 +13,9 @@ export async function cardsKey(state){return (await hash(state.cards.map(c=>c.id
 export function wantSnapshot(prev,key,now=Date.now()){return !prev?.cardsKey||prev.cardsKey!==key||!Number.isFinite(prev.snapAt)||dayOf(prev.snapAt)!==dayOf(now)}
 export function keepRevisions(versions,head,now=Date.now()){
  const keep=new Set(),mine=versions.filter(v=>Number.isSafeInteger(v.revision)).sort((a,b)=>b.revision-a.revision);
- for(const v of mine)if(v.revision>head)keep.add(v.revision);
- for(const v of mine.filter(v=>v.revision<=head).slice(0,KEEP_RECENT))keep.add(v.revision);
+ // 이전 기록 = 맨 위 마지막 저장본(라이브) + 그 아래 9개 → 모두 10개 (2026-12-19 사용자).
+ for(const v of mine)if(v.revision>=head)keep.add(v.revision);
+ for(const v of mine.filter(v=>v.revision<head).slice(0,KEEP_RECENT-1))keep.add(v.revision);
  const seen=new Set();
  for(const v of mine)if(v.revision<=head&&Number.isFinite(v.savedAt)&&now-v.savedAt<=KEEP_DAYS*864e5&&!seen.has(dayOf(v.savedAt))){seen.add(dayOf(v.savedAt));keep.add(v.revision)}
  return keep
@@ -27,42 +28,45 @@ export function makeRemote(api,fs,uid,{token=null}={}){
  // Archive chunks live in a separate namespace: old clients can clean live chunks without destroying history.
  async function prepareHistory(encoded,prior,rev,base){
   const next=await stageRefs(prior,reuseRefs(prior,encoded),rev),delta=planWrites(prior,next);
-  for(const batch of batchParts(delta.changed))await api.runTransaction(fs,async tx=>{await checkBase(tx,base);for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
+  for(const batch of batchParts(delta.changed))await api.runTransaction(fs,async tx=>{for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})}); // keys carry rev: no other save touches them
   return next.manifest
  }
  // The newest snapshot's archive list: a new snapshot stores only the pieces that changed since it. (Before 2026-12-19 every save
  // was a snapshot and the base revision was archived first; an old account's head still has one.)
+ let snapJob=Promise.resolve();
  async function priorArchive(base){
   if(base.kind!=='v2')return null;
   for(const rev of [base.manifest?.snapRev,base.revision])if(Number.isSafeInteger(rev)){const d=await get(historyRef(rev));if(d.exists())return d.data().manifest}
   return null
  }
  // A merge needs the state both devices started from: that exact snapshot, or else the newest one before it (base.manifest.snapRev).
- async function readBase(base,{local}={}){
-  for(const rev of [base?.revision,base?.manifest?.snapRev])if(Number.isSafeInteger(rev)&&rev<=base.revision)try{return await readHistory(rev,{local})}catch(e){if(!/찾을 수 없습니다/.test(e.message))throw e}
+ async function readBase(base,{local,onProgress}={}){
+  for(const rev of [base?.revision,base?.manifest?.snapRev])if(Number.isSafeInteger(rev)&&rev<=base.revision)try{return await readHistory(rev,{local,onProgress})}catch(e){if(!/찾을 수 없습니다/.test(e.message))throw e}
   return null
  }
  async function listHistory({before=null,limit=41}={}){
+  await snapJob; // this device's snapshot still on its way counts as written
   const collection=api.collection(fs,'users',uid,'v2','manifest','history'),constraints=[api.orderBy('revision','desc')];
   if(Number.isSafeInteger(before)&&before>0)constraints.push(api.startAfter(before));
   constraints.push(api.limit(limit));
   const result=await api.getDocsFromServer(api.query(collection,...constraints));
   return result.docs.map(d=>{const {revision,savedAt,decks,cards}=d.data();return{revision,savedAt,decks,cards}})
  }
- async function readHistory(revision,{local}={}){
+ async function readHistory(revision,{local,onProgress}={}){
+  await snapJob; // this device's snapshot still on its way counts as written
   if(!Number.isSafeInteger(revision)||revision<1)throw Error('저장 버전 오류');
   const doc=await get(historyRef(revision));if(!doc.exists())throw Error('저장 이력을 찾을 수 없습니다.');
   const data=doc.data();if(data.revision!==revision)throw Error('저장 버전 오류');
-  const state=await decode(data.manifest,async k=>{const d=await get(historyPart(k));return d.exists()?d.data():null},{local:await localParts(local)});
+  const state=await decode(data.manifest,async k=>{const d=await get(historyPart(k));return d.exists()?d.data():null},{local:await localParts(local),onProgress});
   return{revision,state}
  }
- async function read({local}={}){
+ async function read({local,onProgress}={}){
   const mine=await localParts(local); // what this device already has: only the other pieces are downloaded
   for(let attempt=0;attempt<3;attempt++){
    const a=await get(manifestRef);
    if(!a.exists()){const old=await get(legacy),again=await get(manifestRef);if(again.exists())continue;return{kind:'legacy',revision:old.exists()?old.data().revision:0,state:old.exists()?await migrateLegacy(JSON.parse(old.data().payload)):null,original:old.exists()?old.data().payload:null,manifest:null}}
    const m=a.data();try{
-    const state=await decode(m.manifest,async k=>{let d=await get(part(k));return d.exists()?d.data():null},{local:mine});
+    const state=await decode(m.manifest,async k=>{let d=await get(part(k));return d.exists()?d.data():null},{local:mine,onProgress});
     const b=await get(manifestRef);if(!b.exists()||b.data().revision!==m.revision)continue;
     return{kind:'v2',revision:m.revision,manifest:m.manifest,state}
    }catch(e){const b=await get(manifestRef);if(b.exists()&&b.data().revision!==m.revision)continue;throw e}
@@ -100,8 +104,9 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   const encoded=await encode(state),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   await onPrepared({digest,revision:rev});
   const now=Date.now(),key=await cardsKey(state),prev=base.kind==='v2'?base.manifest:null,snap=wantSnapshot(prev,key,now);
-  let history=null;
-  if(snap){const archive=await prepareHistory(encoded,await priorArchive(base),rev,base);history=historyData(rev,archive,state,now)}
+  // 2026-12-19 (phone stuck at '클라우드 저장 중'): the snapshot copy used to be uploaded BEFORE the save itself, with no progress —
+  // on a phone that could be many MB first. Now the save is published first and the snapshot follows in the background.
+  const history=null;
   let next=reuseRefs(base.manifest,encoded),delta=planWrites(base.manifest,next);
   Object.assign(next.manifest,snap?{cardsKey:key,snapRev:rev,snapAt:now}:{cardsKey:prev.cardsKey,snapRev:prev.snapRev,snapAt:prev.snapAt});
   next.manifest.savedAt=now; // '이전 기록' lists the latest save (the head) with its time, snapshots or not (2026-12-19)
@@ -125,7 +130,8 @@ export function makeRemote(api,fs,uid,{token=null}={}){
    // Publication is already durable; cleanup failure must never turn it into an apparent failed upload.
    try{await cleanup(rev,next.manifest,delta.removed,true)}catch(e){console.warn('Deferred chunk cleanup',e.message)}
   }
-  if(token&&typeof localStorage!=='undefined')setTimeout(()=>pruneHistory().catch(e=>console.warn('history prune',e.message)),8000);
+  if(snap){const prior=base;snapJob=snapJob.catch(()=>{}).then(async()=>{const archive=await prepareHistory(encoded,await priorArchive(prior),rev,prior);await api.runTransaction(fs,async tx=>{tx.set(historyRef(rev),historyData(rev,archive,state,now))})}).catch(e=>console.warn('snapshot',e.message))}
+  if(token&&typeof localStorage!=='undefined')setTimeout(()=>snapJob.then(()=>pruneHistory()).catch(e=>console.warn('history prune',e.message)),8000);
   return{kind:'v2',revision:rev,manifest:next.manifest,state}
  }
  async function recover(pending,{local}={}){
@@ -148,6 +154,7 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   return (await r.json()).filter(x=>x.document).map(x=>({id:x.document.name.split('/').pop(),revision:num(x.document.fields?.revision),savedAt:num(x.document.fields?.savedAt)}))
  }
  async function pruneHistory({force=false}={}){
+  await snapJob; // this device's snapshot still on its way counts as written
   if(!token||pruning||typeof fetch!=='function'||!api.writeBatch)return null;
   let last=0;try{last=Number(localStorage.getItem(pruneKey))||0}catch{}
   if(!force&&Date.now()-last<PRUNE_EVERY)return null;
@@ -171,5 +178,5 @@ export function makeRemote(api,fs,uid,{token=null}={}){
  async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
  // Live: the other device's save shows up here within a second or two (2026-12-19 '컴퓨터에서 하다가 폰을 열면 반영이 너무 오래 걸려').
  function watch(cb){if(!api.onSnapshot)return ()=>{};return api.onSnapshot(manifestRef,snap=>{try{cb(snap.exists()?snap.data().revision:0)}catch(e){console.warn(e)}},e=>console.warn('watch',e.message))}
- return{read,write,head,recover,listHistory,readHistory,readBase,pruneHistory,watch}
+ return{read,write,head,recover,listHistory,readHistory,readBase,pruneHistory,watch,snapshots:()=>snapJob}
 }

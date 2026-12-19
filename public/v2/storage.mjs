@@ -58,11 +58,12 @@ function sameMedia(v,refs){if(!isPlain(v)||!Array.isArray(refs)||!refs.length||!
 // A file already on this device whose pieces the server list names: remember them, so the next save does not cut and hash it again.
 function remember(k,v,refs){mediaMemo.set(k,{value:v,data:v.data,refs:refs.map((r,i)=>({key:'m_'+k+'_'+i,hash:r.hash,size:r.size}))})}
 export function seedMedia(state,manifest){if(!state?.media||!manifest?.media)return 0;let n=0;for(const [k,refs] of Object.entries(manifest.media)){const v=state.media[k],m=mediaMemo.get(k);if(m&&m.data===v?.data)continue;if(v&&sameMedia(v,refs)){remember(k,v,refs);n++}}return n}
-export async function decode(manifest,read,{local=null}={}){
+export async function decode(manifest,read,{local=null,onProgress=null}={}){
  const refs=refsOf(manifest),data=new Map(),fromHere=new Map(),need=[],kept={},skip=new Set(),lm=local?.state?.media;
  if(lm)for(const [k,a] of Object.entries(manifest.media))if(/^[a-f0-9]{64}$/.test(k)&&lm[k]&&sameMedia(lm[k],a)){kept[k]=lm[k];remember(k,lm[k],a);for(const r of a)skip.add(r.key)}
  for(const r of refs){if(skip.has(r.key))continue;const l=local?.get(r.hash);if(l&&bytes(l.payload)===r.size){data.set(r.key,l.payload);fromHere.set(r.key,l.mediaKey)}else need.push(r)}
- for(let i=0;i<need.length;i+=32)await Promise.all(need.slice(i,i+32).map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');data.set(r.key,d.payload)}));
+ let got=0;if(onProgress&&need.length)onProgress({done:0,total:need.length});
+ for(let i=0;i<need.length;i+=32)await Promise.all(need.slice(i,i+32).map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');data.set(r.key,d.payload);if(onProgress)onProgress({done:++got,total:need.length})}));
  const parse=a=>{if(!Array.isArray(a)||!a.length)throw Error('누락된 데이터 구역');return JSON.parse(a.map(x=>data.get(x.key)).join(''))};
  const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');if(kept[k]){s.media[k]=kept[k];continue}s.media[k]=parse(a);if(!a.every(r=>fromHere.get(r.key)===k)&&await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
 }

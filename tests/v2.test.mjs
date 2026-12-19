@@ -50,6 +50,7 @@ test('old snapshots are pruned to the last 10 + one a day for 3 days; every kept
  const {keepRevisions}=await import('../public/v2/remote.mjs');const day=864e5,now=Date.UTC(2026,11,18,12);
  const vs=[...Array.from({length:120},(_,i)=>({revision:200+i,savedAt:now-1000*(120-i)})),...Array.from({length:40},(_,i)=>({revision:100+i,savedAt:now-day*(i+1)})),{revision:999,savedAt:now}];
  const k=keepRevisions(vs,319,now);assert.ok(k.has(999)&&k.has(319)&&k.has(310)&&!k.has(309));assert.ok(k.has(100)&&k.has(102)&&!k.has(103));assert.equal(k.size,1+10+3);
+ const k2=keepRevisions(vs.filter(v=>v.revision!==999),330,now);assert.ok(k2.has(319)&&k2.has(311)&&!k2.has(310),'head not a snapshot: the live save is 1 of the 10, so 9 snapshots below it');
  const {docs,api}=fake();let i=0;
  api.writeBatch=()=>{const ops=[];return{delete:k=>ops.push(k),commit:async()=>{if(ops.length>3&&ops.some(k=>/\/history\/\d+$/.test(k)))throw Error('Transaction too big. Decrease transaction size.');ops.forEach(k=>docs.delete(k))}}}; // the real account refused big batches of snapshots
  const realFetch=globalThis.fetch;globalThis.fetch=async(url,o)=>{const {collectionId}=JSON.parse(o.body).structuredQuery.from[0],pre='users/u/v2/manifest/'+collectionId+'/';
@@ -267,10 +268,11 @@ test('snapshots only when cards are added or deleted (or the first save of a day
  const {api,docs}=fake(),remote=makeRemote(api,null,'u'),state=await M.migrateLegacy(old),encoded=await encode(state);
  docs.set('users/u/v2/manifest',{schema:2,revision:9,manifest:encoded.manifest});for(const [k,v] of Object.entries(encoded.parts))docs.set('users/u/v2/manifest/chunks/'+k,v);
  const hist=()=>[...docs.keys()].filter(k=>/\/history\/\d+$/.test(k)).map(k=>Number(k.split('/').pop())).sort((a,b)=>a-b);
- let base=await remote.read(),s=structuredClone(state);s.cards[0].front='new';base=await remote.write(s,base);assert.deepEqual(hist(),[10]); // no snapshot info yet: make one
- s=structuredClone(s);s.cards[0].front='edit only';s.ratings[s.cards[0].id]='known';base=await remote.write(s,base);assert.deepEqual(hist(),[10]); // study progress and edits: none
- s=structuredClone(s);s.cards.push({...structuredClone(s.cards[0]),id:'plus'});base=await remote.write(s,base);assert.deepEqual(hist(),[10,12]); // a card added
- s=structuredClone(s);s.cards=s.cards.filter(c=>c.id!=='plus');base=await remote.write(s,base);assert.deepEqual(hist(),[10,12,13]); // a card deleted
+ const write=async(x,b)=>{const r=await remote.write(x,b);await remote.snapshots();return r}; // the snapshot follows the save in the background
+ let base=await remote.read(),s=structuredClone(state);s.cards[0].front='new';base=await write(s,base);assert.deepEqual(hist(),[10]); // no snapshot info yet: make one
+ s=structuredClone(s);s.cards[0].front='edit only';s.ratings[s.cards[0].id]='known';base=await write(s,base);assert.deepEqual(hist(),[10]); // study progress and edits: none
+ s=structuredClone(s);s.cards.push({...structuredClone(s.cards[0]),id:'plus'});base=await write(s,base);assert.deepEqual(hist(),[10,12]); // a card added
+ s=structuredClone(s);s.cards=s.cards.filter(c=>c.id!=='plus');base=await write(s,base);assert.deepEqual(hist(),[10,12,13]); // a card deleted
  assert.deepEqual((await remote.readHistory(12)).state,(()=>{const x=structuredClone(s);x.cards.push({...structuredClone(s.cards[0]),id:'plus'});return x})());
  const {wantSnapshot}=await import('../public/v2/remote.mjs');const m=base.manifest;assert.equal(m.snapRev,13);assert.equal(wantSnapshot(m,m.cardsKey,m.snapAt+60e3),false);assert.equal(wantSnapshot(m,m.cardsKey,m.snapAt+864e5),true);
  const b=await remote.readBase({kind:'v2',revision:11,manifest:{snapRev:10}});assert.equal(b.revision,10); // a merge from a save with no snapshot starts from the one before
@@ -638,4 +640,13 @@ test('the latest save is always first in 이전 기록, with its time (2026-12-1
  const {api}=fake(),remote=makeRemote(api,null,'u');let base=await remote.read(),s=await M.migrateLegacy(old);base=await remote.write(s,base);s=structuredClone(s);s.cards[0].front='study only';const t0=Date.now();base=await remote.write(s,base);
  assert.ok(base.manifest.savedAt>=t0);const {historyChoices}=await import('../public/v2/account.mjs');const head=await remote.read();const list=historyChoices(head,await Promise.resolve([{revision:1,savedAt:1}]));
  assert.equal(list[0].latest,true);assert.equal(list[0].revision,2);assert.ok(list[0].savedAt>=t0);assert.equal(list[1].revision,1);
+});
+
+test('a save is published before its snapshot copy, and a download reports its progress (2026-12-19 phone stuck at 클라우드 저장 중)',async()=>{
+ const {api,docs}=fake(),remote=makeRemote(api,null,'u'),state=await M.migrateLegacy(old);
+ let base=await remote.write(state,await remote.read());await remote.snapshots();const s=structuredClone(state);s.cards.push({...structuredClone(s.cards[0]),id:'plus'});
+ let order=[];const tx=api.runTransaction;api.runTransaction=async(f,fn)=>{const r=await tx(f,fn);order.push([...docs.keys()].some(k=>/\/history\/2$/.test(k))?'snap':docs.get('users/u/v2/manifest')?.revision);return r};
+ base=await remote.write(s,base);assert.equal(base.revision,2);assert.equal(order[0],2,'the live save comes first');
+ await remote.snapshots();assert.ok([...docs.keys()].some(k=>/\/history\/2$/.test(k)),'then the snapshot');
+ const seen=[];await remote.read({onProgress:p=>seen.push(p)});assert.ok(seen.length>1&&seen.at(-1).done===seen.at(-1).total);
 });
