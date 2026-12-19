@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=302;
+export const RELEASE=303;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -545,7 +545,7 @@ async function deckFromFile(){if(ctx.locked)return;let busy=false;
  const take=files=>go(async()=>{const pdf=files.find(f=>/\.pdf$/i.test(f.name)),cards=files.filter(f=>CARD_FILE.test(f.name));
   if(pdf){dialog.close();await createDirect('deck');if(ctx.work)await attachWorkFiles(ctx.work,[pdf]);return}
   if(!cards.length){toast('PDF·JSON·CSV·TSV 파일을 골라 주세요.');return false}return makeDecksFromFiles(cards)});
- await ask('파일로 새 덱 만들기','<label class="attach-drop" for="deckFile">'+icon('paperclip')+'<span>파일을 선택하거나 이곳에 끌어다 놓으세요<small>덱 이름 = 파일 이름 · PDF · JSON · CSV · TSV</small></span><input id="deckFile" type="file" multiple accept=".pdf,.json,.csv,.tsv,application/pdf" aria-label="카드 파일 선택"></label>'+aiSteps({named:true}),{info:true,onOpen:()=>{const body=$('#modalBody'),zone=body.querySelector('.attach-drop');body.classList.add('deck-file-body');
+ await ask('AI로 카드 만들기','<label class="attach-drop" for="deckFile">'+icon('paperclip')+'<span>파일을 선택하거나 이곳에 끌어다 놓으세요<small>PDF · JSON · CSV · TSV · 덱 이름은 파일 이름으로 자동</small></span><input id="deckFile" type="file" multiple accept=".pdf,.json,.csv,.tsv,application/pdf" aria-label="카드 파일 선택"></label>'+aiSteps({named:true}),{info:true,onOpen:()=>{const body=$('#modalBody'),zone=body.querySelector('.attach-drop');body.classList.add('deck-file-body');
   body.querySelector('#deckFile').onchange=e=>{const f=[...e.target.files];if(f.length)take(f)};
   zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const f=[...e.dataTransfer.files];if(f.length)take(f)};
   const paste=text=>{const json=aiJSON(text);if(!json)return;const name=(body.querySelector('#aiDeckName').value.trim()||'AI 카드').replace(/[\\/]/g,' ');go(()=>makeDecksFromFiles([new File([json],name+'.json',{type:'application/json'})]))};
