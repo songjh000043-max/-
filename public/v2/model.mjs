@@ -235,7 +235,7 @@ function linkedGraph(s,extra=[]){
  return id=>{const seen=new Set([id]),queue=[id];for(let i=0;i<queue.length;i++)for(const n of edges.get(queue[i])||[])if(!seen.has(n)){seen.add(n);queue.push(n)}return seen}
 }
 const CONTENT_GROUPS=[
- ['type'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers','optionMedia','optionNotes'],
+ ['type','silhouette'],['front','frontHtml'],['back','backHtml','accepted'],['options','correctIndex','correctIndices','correctNumbers','optionMedia','optionNotes'],
  ['frontMedia','backMedia','originalMedia','masks','annotations','maskImageIndex','targetMask'],['note'],['labs'],['explanation'],['source']
 ];
 const plainHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -316,6 +316,7 @@ export function exportCards(s,cardIds,extraMedia=null){
   for(const k of ['explanation','note','labs'])if(String(c[k]||'').trim())o[k]=c[k];
   if((c.accepted||[]).length)o.accepted=[...c.accepted];if(c.source)o.source=clone(c.source);
   const fm=imgs(c.frontMedia),bm=imgs(c.backMedia);if(fm.length)o.frontMedia=fm;if(bm.length)o.backMedia=bm;
+  if(c.silhouette&&c.type==='image')o.silhouette=true;
   if(c.type==='occlusion'){if(c.masks)o.masks=clone(c.masks);if(c.annotations)o.annotations=clone(c.annotations);const om=imgs(c.originalMedia);if(om.length)o.originalMedia=om}
   return o})}
 export function exportFile(groups){const meta={format:'daily-cards',version:1,exportedAt:new Date().toISOString()};
@@ -336,7 +337,7 @@ export function parseImportJSON(text){
  const cards=list.map((x,n)=>{
   const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 합니다.');
   const c={...x};for(const k of IMPORT_ALIASES)delete c[k];
-  const mcq=isMCQ(x);c.type=typeOf(x)||(mcq?'mcq':'basic');if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
+  const mcq=isMCQ(x),sil=/^(silhouette|shadow|실루엣|그림자)$/i.test(String(x.type||'').trim().replace(/[\s_-]+/g,''))||x.silhouette===true||x.silhouette==='true';c.type=sil?'image':typeOf(x)||(mcq?'mcq':'basic');if(sil)c.silhouette=true;else delete c.silhouette;if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
   c.front=importText(x.front??x.question??x.prompt??x.problem,where,'front');
   c.note=importText(x.note??x.description,where,'note');
   {const labs=x.labs??x.lab??x.labValues;const t=Array.isArray(labs)?labs.map(v=>importText(v,where,'labs')).join('\n'):importText(labs,where,'labs');if(t.trim())c.labs=t;else delete c.labs}c.explanation=importText(x.explanation,where,'explanation');

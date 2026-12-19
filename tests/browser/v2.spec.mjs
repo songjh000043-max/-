@@ -1385,6 +1385,24 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
+test('실루엣: the question photo is a shadow until the answer — transparent photos as they are, a white background is cut away (2026-12-20)',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:800});
+ const [clearPng,whitePng]=await page.evaluate(()=>{const mk=bg=>{const c=document.createElement('canvas');c.width=120;c.height=80;const g=c.getContext('2d');if(bg){g.fillStyle=bg;g.fillRect(0,0,120,80)}g.fillStyle='#c33';g.beginPath();g.arc(60,40,25,0,7);g.fill();return c.toDataURL('image/png')};return [mk(null),mk('#fff')]});
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Shadow',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[
+  {id:'s1',deckId:'a',type:'image',silhouette:true,front:'',back:'원',frontMedia:['m1']},{id:'s2',deckId:'a',type:'image',silhouette:true,front:'',back:'흰 원',frontMedia:['m2']}],ratings:{},events:[],trash:[],media:{m1:{data:clearPng},m2:{data:whitePng}},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),img=q.locator('.zoom-frame img').first();
+ await expect(q).toHaveClass(/silhouette/);await expect(q).toHaveClass(/sil-shadow/);await expect(q.locator('.study-card-head .tag')).toHaveText('실루엣');
+ await expect(img).toHaveAttribute('data-sil','alpha');expect(await img.evaluate(i=>getComputedStyle(i).filter)).toBe('brightness(0)');
+ await page.locator('[data-action="study-submit"]').click();await expect(q).not.toHaveClass(/sil-shadow/);await expect.poll(()=>img.evaluate(i=>getComputedStyle(i).filter)).toBe('none');
+ await page.locator('[data-action="study-rate"][data-rating="known"]').click();
+ await expect(q.locator('.img-answer-row')).toHaveCount(0);await expect(img).toHaveAttribute('data-sil','cut');await expect(img).toHaveAttribute('src',/^blob:/);
+ // the white was taken away from the edges in, the red disc stays
+ const px=await img.evaluate(async i=>{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d');g.drawImage(i,0,0);return [g.getImageData(2,2,1,1).data[3],g.getImageData(c.width/2,c.height/2,1,1).data[3]]});expect(px).toEqual([0,255]);
+ // the card editor offers 실루엣 and keeps it
+ await page.locator('[data-action="study-edit"]').evaluate(b=>b.click());await expect(page.locator('#quick-type')).toHaveValue('silhouette');
+});
 test('학습 모드: photo-structure and 주관식 cards have no answer box; the photo fills the card, then shrinks for a big centred answer with a 해설 dropdown',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:800});
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEJMAIAPDwB/SNGRT8AAAAASUVORK5CYII=';

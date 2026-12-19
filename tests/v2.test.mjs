@@ -659,3 +659,18 @@ test('boot retries reuse the download still under way and the % bar never goes b
  const failing=sharedJob();let n=0;await failing('read',async()=>{n++;throw Error('x')}).catch(()=>{});await failing('read',async()=>{n++;return 1});assert.equal(n,2,'a failed one is dropped so the next try starts fresh');
  const bar=climbing();assert.deepEqual([bar.at(40),bar.at(2),bar.at(55)],[40,40,55]);bar.reset();assert.equal(bar.at(3),3);
 });
+test('실루엣 cards: import type/flag, export and linked edits keep silhouette (2026-12-20)',()=>{
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEJMAIAPDwB/SNGRT8AAAAASUVORK5CYII=';
+ const r=M.parseImportJSON(JSON.stringify([{type:'silhouette',back:'심장',frontMedia:[png]},{type:'실루엣',back:'간',image:png},{type:'image',silhouette:true,back:'폐',frontMedia:[png]},{type:'image',back:'신장',frontMedia:[png]}]));
+ const cards=r.cards||r;assert.deepEqual(cards.map(c=>[c.type,!!c.silhouette]),[['image',true],['image',true],['image',true],['image',false]]);
+ const s=M.empty();const d=M.createDeck(s,'D');s.media.m={data:png};s.cards.push({id:'c',deckId:d.id,type:'image',silhouette:true,front:'',back:'심장',frontMedia:['m'],backMedia:[]});
+ assert.equal(M.exportCards(s,['c'])[0].silhouette,true);
+ const patch=M.cardContentPatch(s.cards[0],{...s.cards[0],silhouette:undefined});assert.ok(Object.hasOwn(patch,'silhouette'));assert.equal(patch.silhouette,null);
+});
+test('quick edit: choosing 실루엣 stores a photo 주관식 with silhouette, choosing 주관식 takes it off (2026-12-20)',async()=>{
+ const {quickCardUpdate}=await import('../public/v2/study.mjs');
+ const c={id:'c',deckId:'d',type:'text',front:'',back:'심장',frontMedia:['m'],backMedia:[]};
+ const a=quickCardUpdate(c,{type:'silhouette',front:'',back:'심장',frontMedia:['m'],backMedia:[]});assert.equal(a.type,'image');assert.equal(a.silhouette,true);
+ const b=quickCardUpdate(a,{type:'text',front:'',back:'심장',frontMedia:['m'],backMedia:[]});assert.equal(b.type,'image');assert.equal(b.silhouette,undefined);
+ assert.throws(()=>quickCardUpdate({...c,frontMedia:[]},{type:'silhouette',front:'',back:'심장',frontMedia:[],backMedia:[]}),/문제 사진/);
+});

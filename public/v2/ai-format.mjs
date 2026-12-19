@@ -1,13 +1,13 @@
 // The card-file format for AI tools: copied from the deck editor ('AI용 형식 복사') so ChatGPT/Claude etc. write a JSON file this site imports.
 // Plain facts only (user 2026-12-16 '드라이하게'). KEEP IN STEP with model.mjs parseImportJSON and the card types: when a card field or type changes, update this text.
-export const AI_FORMAT_VERSION='2026-12-18';
+export const AI_FORMAT_VERSION='2026-12-20';
 export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 
 출력: JSON 배열 하나. [ {카드}, {카드}, … ]  (또는 { "cards": [ … ] })
 가져오면 모두 새 카드로 추가된다. id·학습 기록 필드는 쓰지 않는다. 문자열 안 줄바꿈은 \\n.
 
 공통 필드 (모든 유형)
-- type: "basic" | "mcq" | "cloze" | "text" | "image"
+- type: "basic" | "mcq" | "cloze" | "text" | "image" | "silhouette"
 - front: 문제 (cloze는 빈칸 표시를 포함한 문장). cloze가 아니면 문제에도 표를 넣을 수 있다 — 형식은 해설의 표와 같다.
 - note: 카드 제목 (선택). 카드 맨 위에 한 줄로 보이고, 카드 목록에서 가장 크게 보인다. 출제 연도·시험명·주제 등.
 - explanation: 해설 (선택). 정답 아래 작은 글씨로 보인다.
@@ -30,6 +30,8 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 3) cloze (빈칸): front 안에서 가릴 말을 {{정답}}으로 감싼다. 한 문장에 여러 개 가능. back = 정답 보충 (선택).
 4) text (주관식): front, back(정답), accepted(같이 정답으로 인정할 답 배열, 선택).
 5) image (주관식 — 사진만 있는 문제): frontMedia(사진, 필수), back(정답), front(질문, 선택 — 없으면 사진만 보임), accepted(선택).
+6) silhouette (실루엣 맞히기): image와 같은 필드. 문제 사진이 검은 그림자로 보이고 정답을 보면 원래 사진이 나타난다.
+   배경이 투명한 PNG가 가장 잘 된다. 흰색 등 한 가지 색 배경도 그 색이 자동으로 지워진다.
 
 예시
 [
