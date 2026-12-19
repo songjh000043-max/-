@@ -680,3 +680,12 @@ test('tables: a short row fills to the end, ^ and an empty first cell join the c
  assert.match(h,/<td>HP 45<\/td><td>공격 49<\/td><td>방어 49<\/td>/);assert.match(h,/<td rowspan="2" class="tc0 tc-nw">특성<\/td>/);assert.match(h,/<td colspan="2" rowspan="2">맑을 때<\/td>/);
  assert.match(explanationHtml('a\tb\t\n1\t2\t3'),/<td colspan="2">b<\/td>/);
 });
+test('studyCard: a deck studied as 객관식 gets 5 stable choices from similar answers; as 주관식 a 객관식 card shows its right choice (2026-12-20)',()=>{
+ const s=M.empty();const d=M.createDeck(s,'D');d.studySettings={...d.studySettings,answerMode:'mcq'};
+ const mk=(id,back)=>({id,deckId:d.id,type:'text',front:id+'?',back,frontMedia:[],backMedia:[]});
+ s.cards.push(mk('a','심장'),mk('b','간'),mk('c','폐'),mk('e','신장'),mk('f','Bulbasaur'),mk('g','췌장'),{id:'m',deckId:d.id,type:'mcq',front:'?',options:['위','비장','담낭'],correctIndex:1});
+ const v=M.studyCard(s,s.cards[0]);assert.equal(v.type,'mcq');assert.equal(v.options.length,5);assert.equal(v.options[v.correctIndex],'심장');assert.ok(!v.options.includes('Bulbasaur'));assert.deepEqual(M.studyCard(s,s.cards[0]).options,v.options);
+ assert.equal(s.cards[0].type,'text');assert.equal(M.studyCard(s,s.cards[6]),s.cards[6]);
+ d.studySettings={...d.studySettings,answerMode:'text'};const w=M.studyCard(s,s.cards[6]);assert.equal(w.type,'text');assert.equal(w.back,'비장');assert.equal(M.studyCard(s,s.cards[0]),s.cards[0]);
+ d.studySettings={answerMode:'mcq'};const lone=M.empty(),d2=M.createDeck(lone,'E');d2.studySettings={answerMode:'mcq'};lone.cards.push({...mk('z','하나'),deckId:d2.id});assert.equal(M.studyCard(lone,lone.cards[0]).type,'text');
+});

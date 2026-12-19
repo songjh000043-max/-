@@ -513,3 +513,34 @@ export function mergeStates(base,local,server){
  for(const [deckId,sess] of Object.entries(out.settings.sessions||{})){if(!decks.has(deckId)){delete out.settings.sessions[deckId];continue}if(Array.isArray(sess?.ids)){const before=sess.ids.length;sess.ids=sess.ids.filter(id=>cards.has(id));if(sess.ids.length!==before)sess.i=Math.min(sess.i||0,Math.max(0,sess.ids.length-1))}}
  return out
 }
+
+// ── 풀이 방식 (user 2026-12-20 '주관식↔객관식 자유롭게, 실루엣은 스위치'): a deck's studySettings.answerMode ('mcq' | 'text', else as made)
+// and studySettings.silhouette change only how a card is SHOWN while studying; the stored card never changes. Same card id, same records.
+const studyMemo=new WeakMap();
+const plainAnswer=v=>String(v??'').replace(/<[^>]*>/g,' ').replace(/\s*\n+\s*/g,' / ').replace(/\s+/g,' ').trim();
+const looseKey=v=>normalizeText(v).replace(/[\s.,;:·()[\]{}'"`~!?/\\-]+/g,'');
+function seeded(str){let h=2166136261;for(const ch of String(str)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function cardAnswers(c){if(c.type==='mcq')return answerIndices(c).map(i=>plainAnswer(c.options?.[i])).filter(t=>t&&!choiceMarkerOnly(t));if(['basic','text','image'].includes(c.type))return [plainAnswer(c.back)].filter(Boolean);return []}
+const shape=t=>[/[가-힣]/.test(t),/[A-Za-z]/.test(t),/\d/.test(t)];
+function asChoice(s,c){
+ const answer=plainAnswer(c.back);if(!answer||answer.length>140)return null;
+ const own=new Set([answer,...(c.accepted||[])].map(looseKey)),seen=new Set(own),pool=[],sa=shape(answer);
+ for(const x of s.cards){if(x.deckId!==c.deckId||x.id===c.id)continue;for(const t of cardAnswers(x)){const k=looseKey(t);if(!k||seen.has(k)||t.length>140)continue;seen.add(k);const sx=shape(t);pool.push({t,score:Math.abs(t.length-answer.length)/Math.max(t.length,answer.length,1)+(sx[0]!==sa[0]?.6:0)+(sx[1]!==sa[1]?.4:0)+(sx[2]!==sa[2]?.25:0)})}}
+ if(!pool.length)return null;
+ const rnd=seeded(c.id);pool.sort((a,b)=>a.score-b.score||(rnd()-.5));const near=pool.slice(0,8);
+ for(let i=near.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[near[i],near[j]]=[near[j],near[i]]}
+ const options=[answer,...near.slice(0,4).map(x=>x.t)];for(let i=options.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[options[i],options[j]]=[options[j],options[i]]}
+ const v={...c,type:'mcq',options,correctIndex:options.indexOf(answer),back:'',backHtml:'',studyAs:'mcq',from:c.type};delete v.correctIndices;delete v.optionNotes;delete v.optionMedia;delete v.accepted;delete v.silhouette;return v
+}
+function asWritten(c){
+ const right=answerIndices(c),texts=right.map(i=>plainAnswer(c.options?.[i]));if(!texts.length||texts.some((t,k)=>!t||choiceMarkerOnly(t)||(c.optionMedia?.[right[k]]||[]).length))return null;
+ const exp=[String(c.back||'').trim(),String(c.explanation||'').trim()].filter(Boolean).join('\n\n');
+ const v={...c,type:'text',back:texts.join(', '),backHtml:'',accepted:texts.length>1?[]:[],explanation:exp,studyAs:'text',from:'mcq'};delete v.options;delete v.correctIndex;delete v.correctIndices;delete v.optionNotes;delete v.optionMedia;return v
+}
+export function studyCard(s,c){
+ if(!c)return c;const st=s.decks.find(d=>d.id===c.deckId)?.studySettings||{},mode=st.answerMode==='mcq'||st.answerMode==='text'?st.answerMode:'',sil=st.silhouette===true;
+ if(!mode&&!sil)return c;const sig=mode+'|'+sil,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
+ let v=c;if(mode==='mcq'&&['basic','text','image'].includes(c.type))v=asChoice(s,c)||c;else if(mode==='text'&&c.type==='mcq')v=asWritten(c)||c;
+ if(sil&&['basic','text','image'].includes(v.type)&&(v.frontMedia||[]).length&&!v.silhouette)v={...v,silhouette:true};
+ studyMemo.set(c,{sig,cards:s.cards,v});return v
+}
