@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=289;
+export const RELEASE=290;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -395,7 +395,8 @@ async function onAction(d,b,e){
  case'clip-paste':{const list=(ctx.clipboard||[]).filter(x=>item(ctx.state,x.kind,x.id));if(!list.length){ctx.clipboard=null;draw();toast('복사한 자료가 없어졌어요.');break}const target=ctx.folderId||null;if(target&&M.isSharedFolder?.(ctx.state,target))break;
   if(target&&list.some(x=>x.kind==='folder'&&M.descendants(ctx.state,x.id).has(target))){toast('폴더를 자기 안에는 붙여넣을 수 없어요.');break}
   await mutate(s=>{for(const x of list){const src=item(s,x.kind,x.id);if(src?.shared){M.copySharedToMine(s,[x],target);continue}const n=M.duplicate(s,x.kind,x.id);if(x.kind==='folder'){n.parentId=target;n.name=M.uniqueName(s,'folder',src.name,target,n.id)}else{n.folderId=target;n.name=M.uniqueName(s,'deck',src.name,target,n.id)}}});toast(list.length+'개를 붙여넣었어요.');break}case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
- case'study':case'study-recent':await startDeckStudy(ctx,id,d.mode);break;
+ case'deck-random':{let on=false;await mutate(s=>{const x=s.decks.find(v=>v.id===id);if(!x)return;on=!prefs(s,x).random;x.studySettings={...(x.studySettings||{}),random:on}});toast(on?'카드 랜덤 순서를 켰어요.':'카드 랜덤 순서를 껐어요 · 덱 순서대로.');break}
+case'study':case'study-recent':await startDeckStudy(ctx,id,d.mode);break;
  case'star-study':await startStudy(ctx,favoriteCards(ctx.state),d.mode);break;case'sort-favorites':if(FAV_SORTS.some(([k])=>k===d.value)&&ctx.state.settings.favSort!==d.value)await mutate(s=>{s.settings.favSort=d.value});break;case'study-folder':await startFolderStudy(ctx,d.id,d.mode||'continue');break;
  case'home-group-folder':{
   if(ctx.route!=='home'||ctx.work||ctx.locked||!ctx.selectMode)break;

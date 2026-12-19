@@ -155,7 +155,8 @@ test('polished toolbar, stable shelf toggle, rounded palette and switches retain
  await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(toggle.locator('.t-long')).toHaveText('다른 덱에서 가져오기');await expect(page.locator('#cardShelf')).toBeVisible();
  await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(page.locator('#cardShelf')).toHaveCount(0);
  await toolbar.locator('[data-action="attach-file"]').click();await expect(page.locator('.attach-drop')).toContainText('파일을 선택');await page.locator('[data-action="attach-guide"]').click();await expect(page.locator('#modalTitle')).toBeFocused();await expect(page.locator('.modal-close svg')).toBeVisible();await expect(page.locator('.modal-close')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await page.locator('.modal-close').click();await expect(page.locator('#modal')).not.toBeVisible();
- await expect(page.locator('#workLearningTitle')).toBeVisible();const input=page.locator('[data-pref="random"]');await input.evaluate(el=>el.dataset.probe='same-node');await input.check();await expect(input).toHaveAttribute('data-probe','same-node');await expect(input).toBeChecked();await expect(page.locator('[data-pref="random"] + .switch-track')).toHaveCSS('transition-duration','0.24s');await input.uncheck();await expect(input).not.toBeChecked()
+ await expect(page.locator('#workLearningTitle')).toBeVisible();await expect(page.locator('.learn-row [data-pref="random"]')).toHaveCount(0); // 랜덤 lives in the 덱 메뉴 now (2026-12-19)
+ const input=page.locator('[data-pref="shuffleChoices"]');await input.evaluate(el=>el.dataset.probe='same-node');await input.check();await expect(input).toHaveAttribute('data-probe','same-node');await expect(input).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"] + .switch-track')).toHaveCSS('transition-duration','0.24s');await input.uncheck();await expect(input).not.toBeChecked()
 });
 
 test('exit confirmation, bulk draft delete and mixed file queue',async({page})=>{
@@ -873,7 +874,7 @@ test('quick edit switches a flashcard to MCQ and back without leaving study',asy
 });
 
 test('new decks start with 개별: picking a choice grades it with the explanation right away (no study switch); no shuffling, no random order',async({page})=>{
- await open(page);await make(page,'deck','Defaults',{grading:null});await expect(page.locator('.grading-segment input[value="individual"]')).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"]')).not.toBeChecked();await expect(page.locator('[data-pref="random"]')).not.toBeChecked();
+ await open(page);await make(page,'deck','Defaults',{grading:null});await expect(page.locator('.grading-segment input[value="individual"]')).toBeChecked();await expect(page.locator('[data-pref="shuffleChoices"]')).not.toBeChecked();await expect(page.locator('[data-pref="random"]')).toHaveCount(0);
  await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Pick');await page.locator('#choices').fill('A\nB');await page.locator('#correctChoice').fill('2');await page.locator('#explanation').fill('Because B');await save(page);await finishDeck(page,{manual:true});await page.reload();
  await page.locator('[data-action="study"][data-mode="continue"]').click();await openOpts(page);await expect(page.locator('.study-options [data-pref="gradingMode"]')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="0"]').click();await expect(page.locator('.study-feedback')).toContainText('오답입니다');await expect(page.locator('.answer')).toContainText('Because B');
@@ -1164,6 +1165,14 @@ test('새 폴더 / 새 덱 stay in the toolbar while scrolling; no dashed add ti
  const btn=page.locator('.library-toolbar #newFolder');await page.evaluate(()=>scrollTo(0,0));await expect(btn).toBeVisible();await page.waitForTimeout(300);const y0=(await btn.boundingBox()).y;await page.mouse.wheel(0,600);await expect.poll(async()=>(await btn.boundingBox())?.y??9999).toBeLessThan(y0);await expect(btn).toBeVisible();
  await btn.click();await page.locator('#itemName').fill('From toolbar');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'From toolbar',exact:true})).toBeVisible();
  await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.add-tile')).toHaveCount(0);await expect(page.locator('.deckgrid.library-list')).toBeHidden();
+});
+test('덱 메뉴 has 랜덤: crossed out by default, one click turns 카드 랜덤 순서 on and keeps the menu open',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);await make(page,'deck','Rand deck');await addBasic(page,'Q1','A');await finishDeck(page);await navTo(page,'home');
+ await page.locator('[data-action="layout"][data-value="list"]').click();const row=page.locator('.decktile').filter({hasText:'Rand deck'});await row.locator('.tile-more').click();await expect(row).toHaveClass(/more-open/);
+ const btn=row.locator('[data-action="deck-random"]');await expect(btn).toHaveAttribute('aria-pressed','false');await btn.hover();await expect(page.locator('.float-tip')).toContainText('랜덤 순서 꺼짐');
+ await btn.click();await expect(row.locator('[data-action="deck-random"]')).toHaveAttribute('aria-pressed','true');await expect(row).toHaveClass(/more-open/);
+ await page.reload();await expect(page.locator('.decktile').filter({hasText:'Rand deck'}).locator('[data-action="deck-random"]')).toHaveAttribute('aria-pressed','true');
+ await page.locator('.decktile').filter({hasText:'Rand deck'}).locator('[data-action="open-deck"]').evaluate(e=>e.click());await expect(page.locator('#workLearningTitle')).toBeVisible();await expect(page.locator('.learn-row [data-pref="random"]')).toHaveCount(0);
 });
 test('홈 shows the deck studied last, and ▶ 이어서 학습 picks it up',async({page})=>{
  await page.setViewportSize({width:1280,height:800});await open(page);await expect(page.locator('.recent-study')).toHaveCount(0);
