@@ -13,11 +13,18 @@ const isSeparator=line=>/^\s*\|/.test(line)&&splitPipe(line).every(c=>/^:?-{2,}:
 function splitPipe(line){const body=line.trim().replace(/^\|/,'').replace(/\|$/,'');return body.split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'))}
 const isTabRow=line=>line.includes('\t')&&line.trim()!=='';
 
+// Uneven rows (user 2026-12-20 '종족값은 한 줄에 여러 칸, 위아래는 많을 필요 없어'): a row with fewer cells lets its last cell fill the rest of the row
+// (trailing empty cells — e.g. merged cells pasted from Excel — count as fewer). A cell that is just ^ joins the cell above it; an empty first cell
+// does too, so a label can stand beside several rows (특성 → 심록 / 엽록소 with their notes).
 function tableHtml(head,rows){
- const width=Math.max(head?.length||0,...rows.map(r=>r.length));
- const pad=r=>Array.from({length:width},(_,i)=>r[i]??'');
- const cells=(r,tag)=>'<tr>'+pad(r).map(c=>'<'+tag+'>'+inline(c)+'</'+tag+'>').join('')+'</tr>';
- return '<div class="text-table-wrap"><table class="text-table">'+(head?'<thead>'+cells(head,'th')+'</thead>':'')+'<tbody>'+rows.map(r=>cells(r,'td')).join('')+'</tbody></table></div>'
+ const trim=r=>{const a=[...r];while(a.length>1&&a[a.length-1]==='')a.pop();return a};
+ const H=head?trim(head):null,R=rows.map(trim),width=Math.max(H?.length||0,...R.map(r=>r.length));
+ const lay=(list,merge)=>{const grid=[];return list.map((r,ri)=>{grid[ri]=[];return r.map((text,ci)=>{
+   const span=ci===r.length-1?width-ci:1,up=ri>0?grid[ri-1][ci]:null,join=merge&&up&&up.col===ci&&up.span===span&&(text==='^'||ci===0&&text==='');
+   if(join){up.rows++;for(let k=0;k<span;k++)grid[ri][ci+k]=up;return null}
+   const cell={text:text==='^'?'':text,col:ci,span,rows:1};for(let k=0;k<span;k++)grid[ri][ci+k]=cell;return cell})})};
+ const html=(list,tag)=>list.map(r=>'<tr>'+r.filter(Boolean).map(c=>'<'+tag+(c.span>1?' colspan="'+c.span+'"':'')+(c.rows>1?' rowspan="'+c.rows+'"':'')+(c.col===0?' class="tc0'+([...c.text].length<=12?' tc-nw':'')+'"':'')+'>'+inline(c.text)+'</'+tag+'>').join('')+'</tr>').join('');
+ return '<div class="text-table-wrap"><table class="text-table">'+(H?'<thead>'+html(lay([H],false),'th')+'</thead>':'')+'<tbody>'+html(lay(R,true),'td')+'</tbody></table></div>'
 }
 
 /** Splits text into paragraphs and tables. */

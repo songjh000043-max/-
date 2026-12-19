@@ -363,7 +363,7 @@ import {textBlocks,explanationHtml,tsvToTable,parseTSV,hasTable} from '../public
 test('explanation tables: pipe tables, TSV paste conversion, escaping and plain text unchanged',()=>{
  const md='치핵 비교\n| 구분 | 내치핵 | 외치핵 |\n|---|---|---|\n| 위치 | Dentate line **상방** | 하방 |\n| 통증 | 없음 | 있음<br>심함 |\n끝';
  const b=textBlocks(md);assert.deepEqual(b.map(x=>x.kind),['text','table','text']);assert.deepEqual(b[1].head,['구분','내치핵','외치핵']);assert.equal(b[1].rows.length,2);
- const html=explanationHtml(md);assert.match(html,/<thead><tr><th>구분<\/th>/);assert.match(html,/<strong>상방<\/strong>/);assert.match(html,/있음<br>심함/);
+ const html=explanationHtml(md);assert.match(html,/<thead><tr><th class="tc0 tc-nw">구분<\/th>/);assert.match(html,/<strong>상방<\/strong>/);assert.match(html,/있음<br>심함/);
  assert.match(explanationHtml('| <img src=x onerror=alert(1)> | b |\n|---|---|\n| c | d |'),/&lt;img src=x/);assert.doesNotMatch(explanationHtml('<script>x</script>'),/<script>/);
  assert.equal(explanationHtml('A | B 는 다르다\n두 번째 줄'),'<div class="text-block">A | B 는 다르다\n두 번째 줄</div>');assert.equal(hasTable('그냥 해설'),false);
  assert.equal(textBlocks('| 하나뿐인 행 |').every(x=>x.kind==='text'),true);
@@ -673,4 +673,10 @@ test('quick edit: choosing 실루엣 stores a photo 주관식 with silhouette, c
  const a=quickCardUpdate(c,{type:'silhouette',front:'',back:'심장',frontMedia:['m'],backMedia:[]});assert.equal(a.type,'image');assert.equal(a.silhouette,true);
  const b=quickCardUpdate(a,{type:'text',front:'',back:'심장',frontMedia:['m'],backMedia:[]});assert.equal(b.type,'image');assert.equal(b.silhouette,undefined);
  assert.throws(()=>quickCardUpdate({...c,frontMedia:[]},{type:'silhouette',front:'',back:'심장',frontMedia:[],backMedia:[]}),/문제 사진/);
+});
+test('tables: a short row fills to the end, ^ and an empty first cell join the cell above, short labels stay on one line (2026-12-20)',()=>{
+ const h=explanationHtml('| 항목 | 내용 |\n|---|---|\n| 영어 이름 | Bulbasaur |\n| 종족값 | HP 45 | 공격 49 | 방어 49 |\n| 특성 | 심록 | 위기 때 강화 |\n| | 엽록소 | 맑을 때 |\n| 진화 | 이상해풀 | ^ |');
+ assert.match(h,/<th class="tc0 tc-nw">항목<\/th><th colspan="3">내용<\/th>/);assert.match(h,/<td class="tc0 tc-nw">영어 이름<\/td><td colspan="3">Bulbasaur<\/td>/);
+ assert.match(h,/<td>HP 45<\/td><td>공격 49<\/td><td>방어 49<\/td>/);assert.match(h,/<td rowspan="2" class="tc0 tc-nw">특성<\/td>/);assert.match(h,/<td colspan="2" rowspan="2">맑을 때<\/td>/);
+ assert.match(explanationHtml('a\tb\t\n1\t2\t3'),/<td colspan="2">b<\/td>/);
 });
