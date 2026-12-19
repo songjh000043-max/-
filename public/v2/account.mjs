@@ -46,6 +46,12 @@ export async function initAccount(ctx,hooks){
  const paintPush=()=>{pushButton.disabled=lock||saved&&!busyNow;pushButton.classList.toggle('is-saved',saved&&!busyNow);pushButton.title=saved&&!busyNow?'클라우드에 모두 저장돼 있어요':'';pushButton.innerHTML=(saved&&!busyNow?ICON_DONE:ICON_PUSH)+'<span>'+(busyNow==='push'?'저장 중…':saved?'클라우드에 저장됨':'클라우드에 저장')+'</span>'};
  const controls=(disabled,busy='')=>{lock=disabled;busyNow=busy;pullButton.disabled=disabled;paintPush();pullButton.innerHTML=ICON_HISTORY+'<span>'+(busy==='pull'?'불러오는 중…':'이전 기록 불러오기')+'</span>'};
  const bootNote=t=>{const p=document.querySelector('#main .boot-state p');if(p)p.textContent=t};
+ // One bar from 0 to 100 % for the whole load (2026-12-19 사용자 '처음 들어갈 때 불러오는 걸 %로, 0에서 100%까지'): the boot screen
+ // gets a progress bar, and the sidebar line shows the same number.
+ const bootBar=pct=>{const box=document.querySelector('#main .boot-state');if(!box)return;let bar=box.querySelector('.boot-bar');
+  if(!bar){box.querySelector('.boot-spinner')?.remove();box.insertAdjacentHTML('beforeend','<div class="boot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><b class="boot-pct">0%</b>');bar=box.querySelector('.boot-bar')}
+  bar.firstChild.style.width=pct+'%';bar.setAttribute('aria-valuenow',pct);box.querySelector('.boot-pct').textContent=pct+'%'};
+ const step=(label,pct,{boot}={})=>{pct=Math.max(0,Math.min(100,Math.round(pct)));status(label+' · '+pct+'%');if(boot)bootNote(boot);bootBar(pct)};
  let beat=Date.now();const status=t=>{beat=Date.now();label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral';const was=saved;saved=t===SYNCED_STATUS||t==='다른 기기 기록과 합쳐 저장 완료';if(was!==saved)paintPush()};
  controls(true);
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
@@ -86,18 +92,19 @@ export async function initAccount(ctx,hooks){
  // server's save history) and publish the result, instead of asking which side to throw away. Both sides are backed up first.
  async function merging(a,r){try{return await mergeUp(a,r)}catch(err){if(err.message==='MERGE_UNAVAILABLE'||/구조|오류|누락/.test(err.message))throw Error('SYNC_CONFLICT');throw err}}
  // Download progress in the status line (and it keeps the stall watchdog quiet while pieces are still arriving).
- const loading=(a,label)=>({done,total})=>{if(isActive(a)&&total>3)status(label+' · '+Math.floor(done*100/total)+'%')};
+ const live=a=>a.generation===generation; // also while the boot screen is up (active is set only after it)
+ const loading=(a,label,from=0,to=100)=>({done,total})=>{if(live(a)&&total)step(label,from+(to-from)*done/total)};
  async function mergeUp(a,local){
   if(local.base?.kind!=='v2')throw Error('MERGE_UNAVAILABLE');
   for(let tries=0;tries<3;tries++){
-   status('다른 기기 기록 불러오는 중');
-   const remote=await a.remote.read({local:local.state,onProgress:loading(a,'다른 기기 기록 불러오는 중')});if(!remote.state)throw Error('MERGE_UNAVAILABLE');
-   if(!isActive(a))throw Error('계정이 변경되었습니다.');status('다른 기기 기록과 합치는 중');
-   let base;try{base=(await a.remote.readBase(local.base,{local:local.state,onProgress:loading(a,'다른 기기 기록과 합치는 중')}))?.state??null}catch(e){console.warn('merge base',e);throw Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
+   step('다른 기기 기록 불러오는 중',3);
+   const remote=await a.remote.read({local:local.state,onProgress:loading(a,'다른 기기 기록 불러오는 중',3,65)});if(!remote.state)throw Error('MERGE_UNAVAILABLE');
+   if(!live(a))throw Error('계정이 변경되었습니다.');step('다른 기기 기록과 합치는 중',65);
+   let base;try{base=(await a.remote.readBase(local.base,{local:local.state,onProgress:loading(a,'다른 기기 기록과 합치는 중',65,82)}))?.state??null}catch(e){console.warn('merge base',e);throw Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
    const merged=M.normalizeLibrary(M.mergeStates(base,local.state,remote.state));M.validate(merged);
    await ctx.store(a.key+':merge-backup',{device:structuredClone(local),server:{kind:remote.kind,revision:remote.revision,state:remote.state},createdAt:Date.now()});
-   status('합친 기록 클라우드에 저장 중');
-   try{return{state:merged,result:await a.remote.write(merged,baseOnly(remote),{onProgress:({done,total})=>{if(isActive(a))status('합친 기록 클라우드에 저장 중 · '+(done+1)+'/'+total)}})}}catch(e){if(e.message!=='SYNC_CONFLICT')throw e}
+   step('합친 기록 클라우드에 저장 중',85);
+   try{const result=await a.remote.write(merged,baseOnly(remote),{onProgress:loading(a,'합친 기록 클라우드에 저장 중',85,99)});step('합친 기록 클라우드에 저장 중',100);return{state:merged,result}}catch(e){if(e.message!=='SYNC_CONFLICT')throw e}
   }
   throw Error('SYNC_CONFLICT')
  }
@@ -133,7 +140,7 @@ export async function initAccount(ctx,hooks){
     const quiet=decision==='deferred'&&ctx.canAdoptRemote?.(); // studying / just touched the screen: take it in without leaving the screen
     if(decision==='deferred'&&!quiet){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}
     status('서버 자료 불러오는 중');
-    const remote=await a.remote.read({local:a.record?.state,onProgress:loading(a,'서버 자료 불러오는 중')});if(!remote.state)throw Error('서버 자료 없음');
+    step('서버 자료 불러오는 중',3);const remote=await a.remote.read({local:a.record?.state,onProgress:loading(a,'서버 자료 불러오는 중',3,99)});if(!remote.state)throw Error('서버 자료 없음');
     await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}const apply=canApply(),adopt=!apply&&ctx.canAdoptRemote?.();if(!apply&&!adopt){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;if(adopt&&hooks.adoptState)hooks.adoptState(next.state);else hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
    }
   }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else if(quotaHit(e))quotaWait(a);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
@@ -141,7 +148,7 @@ export async function initAccount(ctx,hooks){
  async function switchUser(user){
   // A repeated notification for the connected account must not relock or reset the UI.
   if(user&&active?.key==='v2:account:'+user.uid&&isActive(active)&&!ctx.locked)return;
-  const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;controls(true);status('계정 연결 중');
+  const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;controls(true);status('계정 연결 중');bootBar(0);
   const previous=active;if(previous){clearTimeout(previous.conflictTimer);try{previous.unwatch?.()}catch{}}active=null;ctx.sharedDrive=null;
   try{
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
@@ -166,15 +173,20 @@ export async function initAccount(ctx,hooks){
    if(g!==generation)return;
    // While '학습 자료를 불러오는 중' is still on screen: if the server has a newer save and this device has nothing unsaved, take it now
    // (user 2026-12-11: sync on open instead of pressing 불러오기). Slow/offline → go on with the device copy; the regular check follows.
-   if(!record.dirty&&navigator.onLine){try{bootNote('클라우드의 최신 기록을 확인하고 있어요.');status('서버 최신 자료 확인 중');const late=ms=>new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),ms));
+   // The library stays hidden until the newest save is here; a fixed time limit used to give up while pieces were still arriving
+   // (phone, many photos) and showed the old copy. Now it gives up only after 25 s with no progress at all.
+   const late=ms=>new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),ms));
+   const quiet=(p,ms=25e3)=>new Promise((ok,no)=>{const id=setInterval(()=>{if(Date.now()-beat>ms){clearInterval(id);no(Error('timeout'))}},1000);p.then(v=>{clearInterval(id);ok(v)},e=>{clearInterval(id);no(e)})});
+   if(!record.dirty&&navigator.onLine){try{step('클라우드 최신 기록 확인 중',2,{boot:'클라우드의 최신 기록을 확인하고 있어요.'});
     const head=await Promise.race([remote.head(),late(8000)]);if(g!==generation)return;
-    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){bootNote('클라우드의 최신 기록을 받아오고 있어요.');status('서버 자료 불러오는 중');const rs=await Promise.race([remote.read({local:record.state}),late(20000)]);if(g!==generation)return;
+    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'});const rs=await quiet(remote.read({local:record.state,onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)}));if(g!==generation)return;
      if(rs?.state){record={state:M.normalizeLibrary(structuredClone(rs.state)),base:baseOnly(rs),version:record.version+1,dirty:false};await saveRecord(a,record)}}
+    step('클라우드 최신 기록 받는 중',100);
    }catch(e){console.warn('boot sync',e)}if(g!==generation)return}
    // unsaved changes here and a newer save on the server: combine them now, before the library shows
-   else if(record.dirty&&navigator.onLine&&record.base?.kind==='v2'){try{bootNote('다른 기기의 기록과 합치고 있어요.');status('서버 최신 자료 확인 중');const late=ms=>new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),ms));
+   else if(record.dirty&&navigator.onLine&&record.base?.kind==='v2'){try{step('클라우드 최신 기록 확인 중',2,{boot:'다른 기기의 기록과 합치고 있어요.'});
     const head=await Promise.race([remote.head(),late(8000)]);if(g!==generation)return;
-    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){status('다른 기기의 기록과 합치는 중');const m=await Promise.race([mergeUp(a,record),late(30000)]);if(g!==generation)return;record={state:m.state,base:baseOnly(m.result),version:record.version+1,dirty:false};await saveRecord(a,record)}
+    if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){const m=await quiet(mergeUp(a,record));if(g!==generation)return;record={state:m.state,base:baseOnly(m.result),version:record.version+1,dirty:false};await saveRecord(a,record)}
    }catch(e){console.warn('boot merge',e)}if(g!==generation)return}
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
