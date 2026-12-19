@@ -1,17 +1,22 @@
 
-import {migrateLegacy} from './model.mjs';
+import {migrateLegacy,hash} from './model.mjs';
 import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts} from './storage.mjs';
 const conflict=()=>new Error('SYNC_CONFLICT');
 /* Explicitly invoked by v2 only. Legacy cloud document remains unchanged. */
-// Which saved snapshots ('이전 기록') to keep (user 2026-12-18: '최근 50개 + 30일간 하루 1개'). Before this, all 3,323 were kept
-// (754MB of a 1GB free project). Anything newer than the head we read is kept too (it may be a save that is still being written).
-export const KEEP_RECENT=50,KEEP_DAYS=30;
+// Saved snapshots ('이전 기록', user 2026-12-19): a snapshot is made only when cards were added or deleted, plus the first save of
+// each day — study progress alone (most saves) no longer leaves one, which used to cost ~1MB a save. Kept: the last 10, and one a day
+// for 3 days (was 50 + 30 days; before 2026-12-18 all 3,323 were kept). Anything newer than the head we read is kept too.
+export const KEEP_RECENT=10,KEEP_DAYS=3;
+const dayOf=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
+export async function cardsKey(state){return (await hash(state.cards.map(c=>c.id).sort().join(','))).slice(0,24)}
+// The live list carries where the newest snapshot is and which cards it had, so a save knows whether to make one.
+export function wantSnapshot(prev,key,now=Date.now()){return !prev?.cardsKey||prev.cardsKey!==key||!Number.isFinite(prev.snapAt)||dayOf(prev.snapAt)!==dayOf(now)}
 export function keepRevisions(versions,head,now=Date.now()){
  const keep=new Set(),mine=versions.filter(v=>Number.isSafeInteger(v.revision)).sort((a,b)=>b.revision-a.revision);
  for(const v of mine)if(v.revision>head)keep.add(v.revision);
  for(const v of mine.filter(v=>v.revision<=head).slice(0,KEEP_RECENT))keep.add(v.revision);
- const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()},seen=new Set();
- for(const v of mine)if(v.revision<=head&&Number.isFinite(v.savedAt)&&now-v.savedAt<=KEEP_DAYS*864e5&&!seen.has(day(v.savedAt))){seen.add(day(v.savedAt));keep.add(v.revision)}
+ const seen=new Set();
+ for(const v of mine)if(v.revision<=head&&Number.isFinite(v.savedAt)&&now-v.savedAt<=KEEP_DAYS*864e5&&!seen.has(dayOf(v.savedAt))){seen.add(dayOf(v.savedAt));keep.add(v.revision)}
  return keep
 }
 export function makeRemote(api,fs,uid,{token=null}={}){
@@ -25,13 +30,17 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   for(const batch of batchParts(delta.changed))await api.runTransaction(fs,async tx=>{await checkBase(tx,base);for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
   return next.manifest
  }
- async function preserveBase(base,state){
+ // The newest snapshot's archive list: a new snapshot stores only the pieces that changed since it. (Before 2026-12-19 every save
+ // was a snapshot and the base revision was archived first; an old account's head still has one.)
+ async function priorArchive(base){
   if(base.kind!=='v2')return null;
-  const existing=await get(historyRef(base.revision));if(existing.exists())return existing.data().manifest;
-  const previous=await read({local:state});if(previous.kind!==base.kind||previous.revision!==base.revision)throw conflict();
-  const encoded=await encode(previous.state),manifest=await prepareHistory(encoded,null,base.revision,base);
-  await api.runTransaction(fs,async tx=>{await checkBase(tx,base);const old=await tx.get(historyRef(base.revision));if(!old.exists())tx.set(historyRef(base.revision),historyData(base.revision,manifest,previous.state,null))});
-  return manifest
+  for(const rev of [base.manifest?.snapRev,base.revision])if(Number.isSafeInteger(rev)){const d=await get(historyRef(rev));if(d.exists())return d.data().manifest}
+  return null
+ }
+ // A merge needs the state both devices started from: that exact snapshot, or else the newest one before it (base.manifest.snapRev).
+ async function readBase(base,{local}={}){
+  for(const rev of [base?.revision,base?.manifest?.snapRev])if(Number.isSafeInteger(rev)&&rev<=base.revision)try{return await readHistory(rev,{local})}catch(e){if(!/찾을 수 없습니다/.test(e.message))throw e}
+  return null
  }
  async function listHistory({before=null,limit=41}={}){
   const collection=api.collection(fs,'users',uid,'v2','manifest','history'),constraints=[api.orderBy('revision','desc')];
@@ -89,14 +98,17 @@ export function makeRemote(api,fs,uid,{token=null}={}){
  async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{}}={}){
   const encoded=await encode(state),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   await onPrepared({digest,revision:rev});
-  const priorArchive=await preserveBase(base,state),archive=await prepareHistory(encoded,priorArchive,rev,base),history=historyData(rev,archive,state,Date.now());
+  const now=Date.now(),key=await cardsKey(state),prev=base.kind==='v2'?base.manifest:null,snap=wantSnapshot(prev,key,now);
+  let history=null;
+  if(snap){const archive=await prepareHistory(encoded,await priorArchive(base),rev,base);history=historyData(rev,archive,state,now)}
   let next=reuseRefs(base.manifest,encoded),delta=planWrites(base.manifest,next);
-  if(!delta.requiresStaging&&delta.changed.length+delta.removed.length+2<=449&&delta.writeBytes+new TextEncoder().encode(JSON.stringify(history)).length+2048<=5.5*1024*1024){
+  Object.assign(next.manifest,snap?{cardsKey:key,snapRev:rev,snapAt:now}:{cardsKey:prev.cardsKey,snapRev:prev.snapRev,snapAt:prev.snapAt});
+  if(!delta.requiresStaging&&delta.changed.length+delta.removed.length+2<=449&&delta.writeBytes+(history?new TextEncoder().encode(JSON.stringify(history)).length:0)+2048<=5.5*1024*1024){
    await api.runTransaction(fs,async tx=>{
     await checkBase(tx,base);
     for(const r of delta.changed)put(tx,r);
     for(const k of delta.removed)tx.delete(part(k));
-    tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest});tx.set(historyRef(rev),history)
+    tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest});if(history)tx.set(historyRef(rev),history)
    });
   }else{
    next=await stageRefs(base.manifest,next,rev);delta=planWrites(base.manifest,next);
@@ -107,7 +119,7 @@ export function makeRemote(api,fs,uid,{token=null}={}){
    }
    onProgress({done:batches.length,total:batches.length});
    // Only this small transaction publishes the new snapshot. Every old chunk is still intact.
-   await api.runTransaction(fs,async tx=>{await checkBase(tx,base);tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest});tx.set(historyRef(rev),history)});
+   await api.runTransaction(fs,async tx=>{await checkBase(tx,base);tx.set(manifestRef,{schema:2,revision:rev,manifest:next.manifest});if(history)tx.set(historyRef(rev),history)});
    // Publication is already durable; cleanup failure must never turn it into an apparent failed upload.
    try{await cleanup(rev,next.manifest,delta.removed,true)}catch(e){console.warn('Deferred chunk cleanup',e.message)}
   }
@@ -155,5 +167,5 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   }finally{pruning=false}
  }
  async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
- return{read,write,head,recover,listHistory,readHistory,pruneHistory}
+ return{read,write,head,recover,listHistory,readHistory,readBase,pruneHistory}
 }

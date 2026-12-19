@@ -85,7 +85,7 @@ export async function initAccount(ctx,hooks){
   if(local.base?.kind!=='v2')throw Error('MERGE_UNAVAILABLE');
   for(let tries=0;tries<3;tries++){
    const remote=await a.remote.read({local:local.state});if(!remote.state)throw Error('MERGE_UNAVAILABLE');
-   let base;try{base=(await a.remote.readHistory(local.base.revision,{local:local.state})).state}catch(e){console.warn('merge base',e);throw Error('MERGE_UNAVAILABLE')}
+   let base;try{base=(await a.remote.readBase(local.base,{local:local.state}))?.state??null}catch(e){console.warn('merge base',e);throw Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
    const merged=M.normalizeLibrary(M.mergeStates(base,local.state,remote.state));M.validate(merged);
    await ctx.store(a.key+':merge-backup',{device:structuredClone(local),server:{kind:remote.kind,revision:remote.revision,state:remote.state},createdAt:Date.now()});
    try{return{state:merged,result:await a.remote.write(merged,baseOnly(remote))}}catch(e){if(e.message!=='SYNC_CONFLICT')throw e}

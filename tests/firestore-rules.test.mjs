@@ -26,7 +26,7 @@ test('Firestore emulator: owner-only access, atomic migration and legacy freeze'
   const next=structuredClone(first.state);next.settings.theme='dark';const second=await remote.write(next,first);assert.equal((await remote.read()).state.settings.theme,'dark');
   const {attachMedia}=await import('../public/v2/model.mjs');for(let i=0;i<23;i++)next.cards[0].frontMedia.push(await attachMedia(next,'data:image/png;base64,'+i+'A'.repeat(310000)));
   const large=await remote.write(next,second);assert.equal(large.revision,3);assert.deepEqual((await remote.read()).state,next);
-  assert.deepEqual((await remote.readHistory(1)).state,base.state);assert.deepEqual((await remote.listHistory()).map(x=>x.revision),[3,2,1]);
+  assert.deepEqual((await remote.readHistory(1)).state,base.state);assert.deepEqual((await remote.listHistory()).map(x=>x.revision),[1]); // snapshots only when cards change (2026-12-19)
   await assertFails(api.getDocFromServer(api.doc(b,'users','alice','v2','manifest','history','1')));
   await assertFails(api.getDocsFromServer(api.query(api.collection(b,'users','alice','v2','manifest','history'),api.limit(1))));
   const historyChunk=(await api.getDocsFromServer(api.query(api.collection(a,'users','alice','v2','manifest','historyChunks'),api.limit(1)))).docs[0];

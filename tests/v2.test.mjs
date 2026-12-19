@@ -46,20 +46,20 @@ test('a library with ~600 photos still saves: the part cap is not 512 any more (
  const s=await M.migrateLegacy(old);for(let i=0;i<600;i++){const d='data:image/png;base64,'+Buffer.from('p'+i).toString('base64'),k=await M.hash(d);s.media[k]={data:d};s.cards[i%s.cards.length].frontMedia=[...(s.cards[i%s.cards.length].frontMedia||[]),k]}
  const e=await encode(s);assert.ok(Object.keys(e.parts).length>600);assert.ok(new TextEncoder().encode(JSON.stringify(e.manifest)).length<500000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);
 });
-test('old snapshots are pruned to the last 50 + one a day for 30 days; every kept snapshot still opens and nothing newer is touched',async()=>{
+test('old snapshots are pruned to the last 10 + one a day for 3 days; every kept snapshot still opens and nothing newer is touched',async()=>{
  const {keepRevisions}=await import('../public/v2/remote.mjs');const day=864e5,now=Date.UTC(2026,11,18,12);
  const vs=[...Array.from({length:120},(_,i)=>({revision:200+i,savedAt:now-1000*(120-i)})),...Array.from({length:40},(_,i)=>({revision:100+i,savedAt:now-day*(i+1)})),{revision:999,savedAt:now}];
- const k=keepRevisions(vs,319,now);assert.ok(k.has(999)&&k.has(319)&&k.has(270)&&!k.has(269));assert.ok(k.has(100)&&k.has(129)&&!k.has(130));assert.equal(k.size,1+50+30);
+ const k=keepRevisions(vs,319,now);assert.ok(k.has(999)&&k.has(319)&&k.has(310)&&!k.has(309));assert.ok(k.has(100)&&k.has(102)&&!k.has(103));assert.equal(k.size,1+10+3);
  const {docs,api}=fake();let i=0;
  api.writeBatch=()=>{const ops=[];return{delete:k=>ops.push(k),commit:async()=>{if(ops.length>3&&ops.some(k=>/\/history\/\d+$/.test(k)))throw Error('Transaction too big. Decrease transaction size.');ops.forEach(k=>docs.delete(k))}}}; // the real account refused big batches of snapshots
  const realFetch=globalThis.fetch;globalThis.fetch=async(url,o)=>{const {collectionId}=JSON.parse(o.body).structuredQuery.from[0],pre='users/u/v2/manifest/'+collectionId+'/';
   return{ok:true,json:async()=>[...docs.keys()].filter(x=>x.startsWith(pre)&&!x.slice(pre.length).includes('/')).map(x=>({document:{name:'projects/p/databases/(default)/documents/'+x,fields:{revision:{integerValue:String(docs.get(x).revision??0)},savedAt:docs.get(x).savedAt==null?{nullValue:null}:{integerValue:String(docs.get(x).savedAt)}}}}))}};
  try{
   const remote=makeRemote(api,{app:{options:{projectId:'p'}}},'u',{token:async()=>'t'});let s=await M.migrateLegacy(old),base={kind:'legacy',revision:0,manifest:null};
-  for(i=0;i<70;i++){s=structuredClone(s);s.cards[0].front='Q'+i;if(i%7===0){const d='data:image/png;base64,'+Buffer.from('img'+i).toString('base64'),h=await M.hash(d);s.media[h]={data:d};s.cards[1].frontMedia=[h]}base=await remote.write(s,base)}
+  for(i=0;i<70;i++){s=structuredClone(s);s.cards[0].front='Q'+i;s.cards.push({...structuredClone(s.cards[0]),id:'add'+i});if(i%7===0){const d='data:image/png;base64,'+Buffer.from('img'+i).toString('base64'),h=await M.hash(d);s.media[h]={data:d};s.cards[1].frontMedia=[h]}base=await remote.write(s,base)}
   const before=[...docs.keys()].filter(x=>x.includes('/historyChunks/')).length;
-  const r=await remote.pruneHistory({force:true});assert.ok(r.snapshots>=19&&r.pieces>0,JSON.stringify(r));
-  const left=[...docs.keys()].filter(x=>/\/history\/\d+$/.test(x)).map(x=>Number(x.split('/').pop()));assert.equal(left.length,r.kept);assert.ok(left.includes(70)&&left.includes(21)&&!left.includes(20));
+  const r=await remote.pruneHistory({force:true});assert.ok(r.snapshots>=59&&r.pieces>0,JSON.stringify(r));
+  const left=[...docs.keys()].filter(x=>/\/history\/\d+$/.test(x)).map(x=>Number(x.split('/').pop()));assert.equal(left.length,r.kept);assert.ok(left.includes(70)&&left.includes(61)&&!left.includes(60));
   assert.ok([...docs.keys()].filter(x=>x.includes('/historyChunks/')).length<before);
   for(const rev of left){const h=await remote.readHistory(rev);assert.equal(h.state.cards[0].front,'Q'+(rev-1))}
   assert.equal((await remote.read()).state.cards[0].front,'Q69');
@@ -258,16 +258,22 @@ test('account connection alone does not claim verified server storage',()=>{asse
 
 test('server history retains previous content and restoring creates a new revision',async()=>{
  const {api,docs}=fake(),remote=makeRemote(api,null,'u'),base=await remote.read(),state=await M.migrateLegacy(old);
- const first=await remote.write(state,base),changed=structuredClone(state);changed.cards[0].front='Edited';const second=await remote.write(changed,first);
+ const first=await remote.write(state,base),changed=structuredClone(state);changed.cards[0].front='Edited';changed.cards.push({...structuredClone(changed.cards[0]),id:'added'});const second=await remote.write(changed,first);
  assert.deepEqual((await remote.readHistory(1)).state,state);assert.deepEqual((await remote.readHistory(2)).state,changed);
  const restored=await remote.write((await remote.readHistory(1)).state,second);assert.equal(restored.revision,3);assert.deepEqual((await remote.read()).state,state);assert.deepEqual((await remote.readHistory(2)).state,changed);
  assert.ok([...docs.keys()].some(k=>k.includes('/historyChunks/')));
 });
-test('first history-enabled write preserves an existing unarchived revision',async()=>{
+test('snapshots only when cards are added or deleted (or the first save of a day); an old account keeps working (2026-12-19)',async()=>{
  const {api,docs}=fake(),remote=makeRemote(api,null,'u'),state=await M.migrateLegacy(old),encoded=await encode(state);
  docs.set('users/u/v2/manifest',{schema:2,revision:9,manifest:encoded.manifest});for(const [k,v] of Object.entries(encoded.parts))docs.set('users/u/v2/manifest/chunks/'+k,v);
- const base=await remote.read(),changed=structuredClone(state);changed.cards[0].front='new';await remote.write(changed,base);
- assert.deepEqual((await remote.readHistory(9)).state,state);assert.equal(docs.get('users/u/v2/manifest/history/9').savedAt,null);
+ const hist=()=>[...docs.keys()].filter(k=>/\/history\/\d+$/.test(k)).map(k=>Number(k.split('/').pop())).sort((a,b)=>a-b);
+ let base=await remote.read(),s=structuredClone(state);s.cards[0].front='new';base=await remote.write(s,base);assert.deepEqual(hist(),[10]); // no snapshot info yet: make one
+ s=structuredClone(s);s.cards[0].front='edit only';s.ratings[s.cards[0].id]='known';base=await remote.write(s,base);assert.deepEqual(hist(),[10]); // study progress and edits: none
+ s=structuredClone(s);s.cards.push({...structuredClone(s.cards[0]),id:'plus'});base=await remote.write(s,base);assert.deepEqual(hist(),[10,12]); // a card added
+ s=structuredClone(s);s.cards=s.cards.filter(c=>c.id!=='plus');base=await remote.write(s,base);assert.deepEqual(hist(),[10,12,13]); // a card deleted
+ assert.deepEqual((await remote.readHistory(12)).state,(()=>{const x=structuredClone(s);x.cards.push({...structuredClone(s.cards[0]),id:'plus'});return x})());
+ const {wantSnapshot}=await import('../public/v2/remote.mjs');const m=base.manifest;assert.equal(m.snapRev,13);assert.equal(wantSnapshot(m,m.cardsKey,m.snapAt+60e3),false);assert.equal(wantSnapshot(m,m.cardsKey,m.snapAt+864e5),true);
+ const b=await remote.readBase({kind:'v2',revision:11,manifest:{snapRev:10}});assert.equal(b.revision,10); // a merge from a save with no snapshot starts from the one before
 });
 
 import {quickCardUpdate} from '../public/v2/study.mjs';
