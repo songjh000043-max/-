@@ -329,16 +329,16 @@ await expect(bar).toHaveCSS('height','12px');await expect(tile.locator('.deck-ti
  await tile.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toContainText('Question')
 });
 
-test('playful design uses bright rounded controls and keeps mobile list and dark mode intact',async({page})=>{
+test('monochrome design (2026-12-20) uses quiet rounded controls and keeps mobile list and dark mode intact',async({page})=>{
  await open(page);await page.locator('#theme').evaluate(el=>{if(el.getAttribute('aria-checked')==='true')el.click()});
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
  await expect(page.locator('header')).toHaveCSS('background-color','rgb(255, 255, 255)');
- await expect(page.locator('#newDeck')).toHaveCSS('background-color','rgb(112, 214, 41)');
+ await expect(page.locator('#newDeck')).toHaveCSS('background-color','rgb(28, 28, 30)');
  await expect(page.locator('#newDeck')).toHaveCSS('border-radius','16px');
- await make(page,'deck','Playful deck');await expect(page.locator('.work-meta')).toHaveCSS('border-radius','20px');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
+ await make(page,'deck','Playful deck');await expect(page.locator('.work-meta')).toHaveCSS('border-radius','16px');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await expect(page.locator('.decktile')).toHaveCSS('border-radius','20px');
  await page.setViewportSize({width:390,height:844});await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.decktile .compact-progress')).toHaveCSS('height','12px');await page.locator('.decktile .compact-progress').first().click();await expect(page.locator('.decktile.study-open .study-drawer .study-main small').first()).toBeVisible(); /* list rows: the study buttons sit in a drawer under the tapped row (2026-12-19) */
- await page.locator('#theme').click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await expect(page.locator('header')).toHaveCSS('background-color','rgb(34, 47, 64)');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await page.locator('#theme').click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await expect(page.locator('header')).toHaveCSS('background-color','rgb(26, 26, 28)');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toContainText('Question')
 });
 
@@ -462,7 +462,7 @@ test('theme switch has centered icons and equal thumb insets in light and dark a
   await expect(toggle).toHaveAttribute('aria-checked','false');const light=await measure();
   await toggle.click();await expect(toggle).toHaveAttribute('aria-checked','true');const dark=await measure();
   for(const v of [light,dark]){expect(v.dx).toBeLessThan(.1);expect(v.dy).toBeLessThan(.1);for(const center of [v.sunCenter,v.moonCenter]){expect(center[0]).toBeCloseTo(12,1);expect(center[1]).toBeCloseTo(12,1)}expect(v.top).toBeCloseTo(4,0);expect(v.bottom).toBeCloseTo(4,0);expect(v.sunWidth).toBe(17);expect(v.moonWidth).toBe(17);expect(v.trackWidth).toBe(width===320?58:62)}
-  expect(light.left).toBeCloseTo(width===320?2:3,0);expect(dark.right).toBeCloseTo(width===320?2:3,0);expect(light.right).toBeCloseTo(dark.left,0);expect(light.trackColor).toBe('rgb(232, 243, 252)');expect(dark.trackColor).toBe('rgb(51, 74, 104)');expect(light.thumbColor).toBe('rgb(255, 255, 255)');expect(dark.thumbColor).toBe('rgb(240, 244, 255)');
+  expect(light.left).toBeCloseTo(width===320?2:3,0);expect(dark.right).toBeCloseTo(width===320?2:3,0);expect(light.right).toBeCloseTo(dark.left,0);expect(light.trackColor).toBe('rgb(241, 241, 239)');expect(dark.trackColor).toBe('rgb(36, 36, 39)');expect(light.thumbColor).toBe('rgb(255, 255, 255)');expect(dark.thumbColor).toBe('rgb(58, 58, 62)'); // monochrome 2026-12-20
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  }
 });
