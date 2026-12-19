@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=304;
+export const RELEASE=305;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -285,9 +285,9 @@ async function leaveWorkshop(){
 // folder's own name in the path above. An input laid exactly over the text — the text sits inside a button, which can't hold a caret.
 function renameFolderInline(id,el){const f=item(ctx.state,'folder',id);if(!f||f.shared||ctx.locked||!el?.isConnected||document.querySelector('.folder-rename'))return;
  const r=el.getBoundingClientRect(),cs=getComputedStyle(el),inp=document.createElement('input');inp.className='folder-rename';inp.maxLength=120;inp.value=f.name;inp.setAttribute('aria-label','폴더 이름');
- Object.assign(inp.style,{left:r.left-7+'px',top:r.top+r.height/2+'px',width:Math.max(r.width+40,180)+'px',font:cs.font,letterSpacing:cs.letterSpacing});
- document.body.appendChild(inp);el.style.visibility='hidden';inp.focus();inp.select();let done=false;
- const finish=async save=>{if(done)return;done=true;const v=inp.value.replace(/\s+/g,' ').trim();inp.remove();el.style.visibility='';
+ Object.assign(inp.style,{left:r.left-4+'px',top:r.top+r.height/2+'px',height:r.height+4+'px',font:cs.font,letterSpacing:cs.letterSpacing});const fit=()=>{el.textContent=inp.value||'\u00a0';inp.style.width=el.getBoundingClientRect().width+8+'px'};
+ document.body.appendChild(inp);el.style.visibility='hidden';fit();inp.addEventListener('input',fit);inp.focus();inp.select();let done=false;
+ const finish=async save=>{if(done)return;done=true;const v=inp.value.replace(/\s+/g,' ').trim();inp.remove();el.textContent=f.name;el.style.visibility='';
   if(save&&v&&v!==f.name){try{await mutate(s=>{const y=item(s,'folder',id);if(y)y.name=M.uniqueName(s,'folder',v,y.parentId,id)})}catch(e){fail(e)}}};
  inp.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}});
  inp.addEventListener('blur',()=>finish(true));addEventListener('scroll',()=>inp.isConnected&&inp.blur(),{once:true,passive:true})}
