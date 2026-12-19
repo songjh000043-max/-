@@ -3,7 +3,7 @@ import {bindTooltips} from './tooltips.mjs';
 import * as M from './model.mjs';
 import {$,esc,icon,ib,attrs,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,deckManager,searchView,favorites,favoriteCards,FAV_SORTS,trashView,typeNames,pathName,downloadJSON} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
-import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged,workshopLinkedPlan,syncWorkshopPrefs,touchWorkshopPref} from './workshop.mjs';
+import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,switches,workshopChanged,workshopLinkedPlan,syncWorkshopPrefs,touchWorkshopPref,aiSteps} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
 import {bindTableTools} from './table-text.mjs';
 import {bindDragSelect} from './drag-select.mjs';
@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=298;
+export const RELEASE=299;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -436,7 +436,7 @@ case'study':case'study-recent':await startDeckStudy(ctx,id,d.mode);break;
  }
  case'direct-create':case'empty-create':case'sticky-create':await createDirect(k);break;
  case'deck-menu':toggleDeckMenu(b);break;
- case'deck-attach':closeDeckMenu();await createDirect('deck');if(ctx.work&&ctx.route==='deck'){ctx.work.attachOpen=true;ctx.work.draw();animateWorkPanel('#attachPanel',true);revealWorkPanel('#attachPanel')}break;
+ case'deck-attach':closeDeckMenu();await deckFromFile();break;
  case'add-card':{const mode=await chooseCardMethod();if(mode==='single')await openEditor(ctx);else if(mode==='bulk')openBulk(ctx,false);else if(mode==='pdf')openPDF(ctx);else if(mode==='data')await importData(ctx);break}
  case'edit-card':{const c=ctx.state.cards.find(x=>x.id===id);if(c){await openWorkshop(c.deckId);await openEditor(active(),id)}break}case'bulk-editor':openBulk(ctx,true);break;case'pdf-import':openPDF(ctx);break;case'data-import':await importData(ctx);break;
  case'draft-select-mode':ctx.draftSelectMode=!ctx.draftSelectMode;ctx.draftSelected.clear();draw();break;
@@ -518,8 +518,22 @@ main.addEventListener('change',async e=>{try{const x=e.target;const w=active();i
  }catch(err){fail(err)}});
 main.addEventListener('input',e=>{const w=active();if(ctx.route==='study'&&(e.target.id==='studyAnswer'||e.target.classList?.contains('cloze-input'))&&ctx.session)examInput(ctx,e.target);else if(ctx.route==='editor')editorInput(w,e.target);else if(ctx.route==='bulk'||ctx.route==='deck'&&w.inlineBulk&&w.bulk&&e.target.dataset.row!==undefined){bulkInput(w,e.target);if(ctx.work)w.persistDrafts().catch(fail)}else if(ctx.route==='pdf')pdfInput(w,e.target);else if(ctx.route==='deck'&&ctx.work&&!shelfInput(w,e.target))workInput(w,e.target)});
 // Step 3 of 'AI로 카드 만들기': the AI's whole reply pasted into #aiPaste becomes an attachment, same path as a .json file (user 2026-12-20).
-async function takeAiAnswer(w,text){text=String(text||'').trim();if(!text){toast('AI가 준 답을 붙여넣어 주세요.');return}let body=M.stripCodeFence(text);if(!/^\s*[\[{]/.test(body)){const a=body.search(/[\[{]/),z=Math.max(body.lastIndexOf(']'),body.lastIndexOf('}'));if(a<0||z<a){toast('카드 JSON을 찾지 못했어요. AI 답 전체를 복사해서 붙여넣어 주세요.');return}body=body.slice(a,z+1)}
- await attachWorkFiles(w,[new File([body],'AI 답.json',{type:'application/json'})])}
+function aiJSON(text){text=String(text||'').trim();if(!text){toast('AI가 준 답을 붙여넣어 주세요.');return null}let body=M.stripCodeFence(text);if(!/^\s*[\[{]/.test(body)){const a=body.search(/[\[{]/),z=Math.max(body.lastIndexOf(']'),body.lastIndexOf('}'));if(a<0||z<a){toast('카드 JSON을 찾지 못했어요. AI 답 전체를 복사해서 붙여넣어 주세요.');return null}body=body.slice(a,z+1)}return body}
+async function takeAiAnswer(w,text){const body=aiJSON(text);if(body)await attachWorkFiles(w,[new File([body],'AI 답.json',{type:'application/json'})])}
+// 새 덱 → 파일 첨부: a dialog with the file box and the AI steps, no trip through the deck editor (user 2026-12-20). A card file or a pasted
+// AI answer becomes a deck right here (same path as dropping a file on the home screen); a PDF still needs the editor's review screen.
+async function deckFromFile(){if(ctx.locked)return;let busy=false;
+ const go=async run=>{if(busy)return;busy=true;try{if(await run()!==false&&dialog.open)dialog.close()}catch(err){fail(err)}finally{busy=false}};
+ const take=files=>go(async()=>{const pdf=files.find(f=>/\.pdf$/i.test(f.name)),cards=files.filter(f=>CARD_FILE.test(f.name));
+  if(pdf){dialog.close();await createDirect('deck');if(ctx.work)await attachWorkFiles(ctx.work,[pdf]);return}
+  if(!cards.length){toast('PDF·JSON·CSV·TSV 파일을 골라 주세요.');return false}return makeDecksFromFiles(cards)});
+ await ask('파일로 새 덱 만들기','<label class="attach-drop" for="deckFile">'+icon('paperclip')+'<span>파일을 선택하거나 이곳에 끌어다 놓으세요<small>덱 이름 = 파일 이름 · PDF · JSON · CSV · TSV</small></span><input id="deckFile" type="file" multiple accept=".pdf,.json,.csv,.tsv,application/pdf" aria-label="카드 파일 선택"></label>'+aiSteps({named:true}),{info:true,onOpen:()=>{const body=$('#modalBody'),zone=body.querySelector('.attach-drop');body.classList.add('deck-file-body');
+  body.querySelector('#deckFile').onchange=e=>{const f=[...e.target.files];if(f.length)take(f)};
+  zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const f=[...e.dataTransfer.files];if(f.length)take(f)};
+  const paste=text=>{const json=aiJSON(text);if(!json)return;const name=(body.querySelector('#aiDeckName').value.trim()||'AI 카드').replace(/[\\/]/g,' ');go(()=>makeDecksFromFiles([new File([json],name+'.json',{type:'application/json'})]))};
+  body.querySelector('[data-action="copy-ai-format"]').onclick=async()=>{const ok=await copyText(AI_FORMAT_PROMPT+AI_ASK);toast(ok?'AI에게 보낼 글을 복사했어요. AI 채팅에 붙여넣고 자료를 함께 올리세요.':'복사하지 못했어요.');if(ok)body.querySelector('.ai-step[data-step="1"]')?.classList.add('done')};
+  body.querySelector('#aiPaste').addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if(!t)return;e.preventDefault();e.target.value=t;paste(t)});
+  body.querySelector('[data-action="ai-paste-go"]').onclick=()=>paste(body.querySelector('#aiPaste').value)}})}
 main.addEventListener('paste',e=>{if(e.target?.id!=='aiPaste'||!ctx.work)return;const t=e.clipboardData?.getData('text');if(!t)return;e.preventDefault();e.target.value=t;takeAiAnswer(ctx.work,t).catch(fail)});
 main.addEventListener('paste',e=>{if(ctx.route==='editor')editorPaste(active(),e).catch(fail);else if(ctx.route==='bulk'||ctx.route==='deck'&&ctx.work?.inlineBulk&&e.target.dataset.row!==undefined){bulkPaste(active(),e);ctx.work?.persistDrafts().catch(fail)}});
 let navigatingMenu=false;
@@ -794,6 +808,7 @@ document.addEventListener('dragleave',e=>{if(!fileDrag(e))return;fileDragDepth=M
 document.addEventListener('dragover',e=>{if(fileDrag(e)&&fileDropOn()){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
 document.addEventListener('drop',async e=>{if(!fileDrag(e))return;fileDragDepth=0;document.documentElement.classList.remove('file-drop');if(!fileDropOn())return;e.preventDefault();
  const files=[...e.dataTransfer.files].filter(f=>CARD_FILE.test(f.name));if(!files.length){toast('JSON·CSV·TSV 카드 파일을 놓아 주세요.');return}
- const folder=ctx.folderId&&!ctx.state.folders.find(f=>f.id===ctx.folderId)?.shared?ctx.folderId:null;pendingActions++;
- try{const made=await importDeckFiles(ctx,files,folder);if(!made.length)return;ctx.selectMode=false;draw();toast(made.length===1?'"'+made[0].name+'" 덱을 만들었어요 · 카드 '+made[0].cards+'장':'덱 '+made.length+'개를 만들었어요 · 카드 '+made.reduce((n,d)=>n+d.cards,0)+'장')}catch(err){fail(err)}finally{pendingActions--}});
+ try{await makeDecksFromFiles(files)}catch(err){fail(err)}});
+async function makeDecksFromFiles(files){const folder=ctx.folderId&&!ctx.state.folders.find(f=>f.id===ctx.folderId)?.shared?ctx.folderId:null;pendingActions++;
+ try{const made=await importDeckFiles(ctx,files,folder);if(!made.length)return false;ctx.selectMode=false;if(ctx.route!=='home')route('home');else draw();toast(made.length===1?'"'+made[0].name+'" 덱을 만들었어요 · 카드 '+made[0].cards+'장':'덱 '+made.length+'개를 만들었어요 · 카드 '+made.reduce((n,d)=>n+d.cards,0)+'장')}finally{pendingActions--}}
 function bindAttachDrop(w){const zone=main.querySelector('.attach-drop');if(!zone)return;zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const files=[...e.dataTransfer.files];if(files.length)attachWorkFiles(w,files).catch(fail)}}
