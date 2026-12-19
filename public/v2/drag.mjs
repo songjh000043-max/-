@@ -97,6 +97,6 @@ export function bindDrag(ctx,main,nav){
   let x=wheelX-e.deltaX;const lo=-wheelW;wheelX=Math.max(lo,Math.min(0,x));wheelLast=e.deltaX;const shown=wheelX; /* no rubber band past closed / fully open */t.style.setProperty('--sx',shown+'px');roomFor(t,-shown)},{passive:false});
  // Any press outside an open row's tray (or 三) slides it shut.
  document.addEventListener('pointerdown',e=>{const o=main.querySelector('.library-list .more-open');if(!o)return;if(e.target.closest?.('.row-actions,.tile-more')&&o.contains(e.target))return;setRowOpen(o,false)},true);
- main.addEventListener('click',e=>{const b=e.target.closest('.library-list .row-actions [data-action]');if(b&&b.dataset.action!=='star'&&b.dataset.action!=='deck-random')setRowOpen(b.closest('[data-item-id]'),false)},true);
+ main.addEventListener('click',e=>{const b=e.target.closest('.library-list .row-actions [data-action]');if(b&&b.dataset.action!=='star'&&b.dataset.action!=='deck-random'&&b.dataset.action!=='pick-color')setRowOpen(b.closest('[data-item-id]'),false)},true);
  return abort;
 }

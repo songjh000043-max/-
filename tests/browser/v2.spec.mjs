@@ -69,6 +69,15 @@ test('새 덱 opens a menu: 파일 첨부 opens the AI steps right there and a p
  await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('#toast')).toContainText('간담췌 AI');await expect(page.locator('#toast')).toContainText('2장');await expect(page.getByRole('heading',{name:'간담췌 AI'})).toBeVisible();
  await make(page,'deck','Attach here');await page.locator('[data-action="attach-file"]').first().click();await expect(page.locator('#attachPanel .ai-step')).toHaveCount(3);await page.locator('#attachPanel #aiPaste').fill(reply);await page.locator('#attachPanel [data-action="ai-paste-go"]').click();await expect(page.locator('.cardrow')).toHaveCount(2);
 });
+test('folder name is changed in place and colours are picked right from the tray (2026-12-20)',async({page})=>{
+ await open(page);await make(page,'folder','Rename me');await page.locator('[data-action="layout"][data-value="list"]').click();const ft=page.locator('.foldertile').first();
+ await ft.locator('.tile-more').click();await ft.locator('.row-actions [data-action="edit-item"]').click();await expect(page.locator('.folder-rename')).toBeFocused();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.locator('.folder-rename').fill('Renamed');await page.keyboard.press('Enter');await expect(page.locator('.folder-rename')).toHaveCount(0);await expect(page.locator('.foldertile h3').first()).toHaveText('Renamed');
+ await ft.locator('.tile-more').click();await ft.locator('.row-actions [data-action="pick-color"]').click();await expect(page.locator('.color-pop .cp-swatch')).toHaveCount(13);
+ await page.locator('.color-pop .cp-swatch[data-c="#53A7F5"]').click();await expect(page.locator('.color-pop')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.__dcState?.().folders?.[0]?.color??null)??'#53A7F5').toBe('#53A7F5');await expect(ft.locator('[data-action="pick-color"] circle')).toHaveAttribute('fill','#53A7F5');
+ await ft.locator('.folder-open').click();await page.locator('.heading-path [aria-current="page"]').click();await expect(page.locator('.folder-rename')).toBeFocused();await page.keyboard.press('Escape');await expect(page.locator('.heading-path [aria-current="page"]')).toHaveText('Renamed');
+});
 test('mobile direct creation opens folder dialog without sidebar',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);await expect(page.locator('.mobile-create [data-kind="folder"]')).toBeVisible();await expect(page.locator('.mobile-create [data-kind="deck"]')).toBeVisible();await page.locator('#menu').click();await expect(page.locator('#sidebar [data-create-kind],#sidebar [data-action="direct-create"]')).toHaveCount(0);await page.locator('#menu').click();await page.locator('.mobile-create [data-kind="folder"]').click();await expect(page.locator('#itemName')).toBeVisible();await page.locator('#itemName').fill('모바일 폴더');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'모바일 폴더'})).toBeVisible()
 });
