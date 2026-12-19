@@ -70,7 +70,7 @@ async function persistNow(ctx,{rating=null,draw=true,later=0}={}){
 }
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
-const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x)};
+const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x&&typeof x==='object'?x.id:x)}; // ids or card objects (the card-object callers fell back to plain shuffles)
 export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
  const deck=ctx.state.decks.find(d=>d.id===deckId);if(!deck)return ctx.toast('덱이 없습니다.');const cards=ctx.state.cards.filter(c=>c.deckId===deckId),valid=new Set(cards.map(c=>c.id)),saved=ctx.state.settings.sessions?.[deckId];
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
@@ -97,9 +97,10 @@ export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
 export function folderCards(st,folderId){const order=new Map(folderDecks(st,folderId).map((d,i)=>[d.id,i]));return st.cards.filter(c=>order.has(c.deckId)).sort((a,b)=>order.get(a.deckId)-order.get(b.deckId))}
 export async function startFolderStudy(ctx,folderId,mode='continue'){await settleSaves();
  const fo=ctx.state.folders.find(f=>f.id===folderId);if(!fo)return ctx.toast('폴더가 없습니다.');const cards=folderCards(ctx.state,folderId),learned=c=>['known','missed'].includes(ctx.state.ratings[c.id]);
- if(mode==='missed'){const miss=cards.filter(c=>ctx.state.ratings[c.id]==='missed');if(!miss.length)return ctx.toast('이 폴더에 오답 카드가 없습니다.');await startStudy(ctx,miss,'missed',null,{preserveOrder:true,random:false,folderId});return}
+ if(mode==='missed'){const miss=cards.filter(c=>ctx.state.ratings[c.id]==='missed');if(!miss.length)return ctx.toast('이 폴더에 오답 카드가 없습니다.');const mix=!!ctx.state.settings.sessionRandom;await startStudy(ctx,mix?spreadShuffle(miss,deckPos(ctx)):miss,'missed',null,{preserveOrder:true,random:mix,folderId});return}
  if(!cards.length)return ctx.toast('이 폴더에 카드가 없습니다.');const first=cards.findIndex(c=>!learned(c));
  if(first<0)return ctx.toast('폴더의 모든 카드를 학습했어요. 다시 하려면 폴더 초기화나 오답 복습을 쓰세요.');
+ if(ctx.state.settings.sessionRandom){const done=cards.filter(learned),rest=spreadShuffle(cards.filter(c=>!learned(c)),deckPos(ctx));await startStudy(ctx,[...done,...rest],'continue',null,{preserveOrder:true,startAt:done.length,random:true,folderId});return}
  await startStudy(ctx,cards,'continue',null,{preserveOrder:true,startAt:first,random:false,folderId})
 }
 // Resumed '학습': cards already checked move to the front (in the order they had), unchecked ones keep theirs after them;
@@ -322,7 +323,7 @@ function studyViewBase(ctx){const s=ctx.session,c0=current(ctx),c=imgView(ctx,c0
  // ‹ n/m ›, 三) is drawn inside the card's own head row, so the photo gets that height too.
  const topHtml='<div class="study-top"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+studyTitle(ctx,s)+(s.random?posNav:'')+'<button type="button" class="study-opts-toggle" data-action="study-opts" aria-label="학습 설정 (자동 이동·랜덤·선지 섞기)" aria-expanded="'+!!ctx.studyOptsOpen+'">'+icon('more')+'</button></div>'+progress.replace('POSNAV',posNav)+'</div>',topIn=desk&&t==='image';
  if(topIn)question=question.replace('<div class="row between study-card-head">','<div class="row between study-card-head merged-head">'+(cardInfo(c)?topHtml.replace('</h1>','</h1><p class="study-title-note" title="'+esc(cardInfo(c))+'">'+esc(cardInfo(c))+'</p>'):topHtml)); // the card's title sits right under the deck name (user 2026-12-19)
- return '<div class="study stack active-study'+(topIn?' top-in-card':'')+(ctx.studyOptsOpen?' opts-open':'')+'">'+(topIn?'':topHtml)+withActs(inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:(()=>{const ds=sessionMcqDecks(ctx.state,s);return ds.length?{noRandom:true,mcq:true,shuffle:ds.every(d=>!!prefs(ctx.state,d).shuffleChoices)}:null})()}),optsActs(ctx,c,sharedCard))+'<div class="study-stage">'+(desk?question:prevA+question+nextA)+'</div>'+'<div class="study-dock stack">'+feedback+'<div class="study-nav"><div class="study-middle'+(complete?' is-rated':'')+'" style="--n:'+(complete?(canRetry?3:2):1)+'">'+middle+'</div></div></div></div>'
+ return '<div class="study stack active-study'+(topIn?' top-in-card':'')+(ctx.studyOptsOpen?' opts-open':'')+'">'+(topIn?'':topHtml)+withActs(inlineAutoSwitches(ctx.state,{deck:s.deckId&&deckFor(ctx)?{random:!!effectivePrefs(ctx).random,shuffle:!!effectivePrefs(ctx).shuffleChoices,mcq:s.ids.some(cid=>ctx.state.cards.find(x=>x.id===cid)?.type==='mcq')}:(()=>{const ds=sessionMcqDecks(ctx.state,s);return {noRandom:true,sessionRandom:!!s.random,mcq:ds.length>0,shuffle:ds.length>0&&ds.every(d=>!!prefs(ctx.state,d).shuffleChoices)}})() /* folder / 즐겨찾기 sessions get 카드 랜덤 too (user 2026-12-19 '여기 왜 카드 섞기 없지') */}),optsActs(ctx,c,sharedCard))+'<div class="study-stage">'+(desk?question:prevA+question+nextA)+'</div>'+'<div class="study-dock stack">'+feedback+'<div class="study-nav"><div class="study-middle'+(complete?' is-rated':'')+'" style="--n:'+(complete?(canRetry?3:2):1)+'">'+middle+'</div></div></div></div>'
 }
 
 export function quickCardUpdate(card,values){
@@ -893,6 +894,14 @@ export async function studyChange(ctx,x){
  const s=ctx.session;if(s&&(x.id==='studyAnswer'||x.classList?.contains('cloze-input'))){examInput(ctx,x);return true}
  // 랜덤 순서 mid-study: the card on screen stays; only the cards after it are shuffled (or put back in deck order).
  // If this card is left unanswered and study is resumed later, it is shuffled in too (s.randomToggleCard, used by startDeckStudy).
+ if(x.dataset.prefScope==='study-session'&&x.dataset.pref==='random'){ // a folder / 즐겨찾기 session: shuffle (or restore) the cards after the one on screen; remembered for the next folder study
+  const value=x.checked;if(ctx.locked||!s||s.busy){x.checked=!value;return true}
+  cancelAuto();capture(s);s.baseOrder??=[...s.ids];const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);
+  if(value)rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:head}));else{const pos=new Map(s.baseOrder.map((id,k)=>[id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}
+  s.ids=[...head,...rest];s.random=value;
+  try{await ctx.mutate(state=>{state.settings.sessionRandom=value},{render:false})}catch(err){x.checked=!value;throw err}
+  await persist(ctx,{draw:false});if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(value?'다음 카드부터 랜덤으로 나와요.':'다음 카드부터 원래 순서로 나와요.');return true
+ }
  if(x.dataset.prefScope==='study-deck'&&x.dataset.pref==='random'){
   const deck=deckFor(ctx),value=x.checked;if(ctx.locked||!s||s.busy||!deck){x.checked=!value;return true}
   cancelAuto();capture(s);const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);

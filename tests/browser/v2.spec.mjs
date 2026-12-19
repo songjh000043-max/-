@@ -1257,6 +1257,7 @@ test('folder study: ▶ on the folder tile and at the top inside, all decks (sub
  const tileBtn=page.locator('.foldertile').filter({hasText:'Folder F'}).locator('[data-action="study-folder"][data-mode="continue"]');await expect(tileBtn).toContainText('2장');
  await expect(page.locator('.foldertile').filter({hasText:'Folder F'}).locator('[data-action="study-folder"][data-mode="missed"]')).toContainText('2장'); // folder tiles have 오답 복습 too
  await tileBtn.click();await expect(page.locator('.study-deck-name')).toHaveText('Folder F');await expect(page.locator('.cs-cell')).toHaveCount(5);await expect(page.locator('.question')).toContainText('a Q1');
+ await openOpts(page);await expect(page.locator('.study-options [data-pref="random"][data-pref-scope="study-session"]')).toHaveCount(1);await page.locator('.study-opts-toggle').click(); // folder sessions have 카드 랜덤 too (2026-12-19)
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.question')).toContainText('b Q0'); // a2 (already checked) is passed over
  await page.locator('[data-action="study-exit"]').click();await page.locator('.foldertile').filter({hasText:'Folder F'}).locator('.folder-open').click();
  const top=page.locator('.folder-study-row');await expect(top.locator('[data-mode="continue"]')).toContainText('1장');await expect(top.locator('[data-mode="missed"]')).toContainText('2장');
