@@ -333,7 +333,7 @@ test('monochrome design (2026-12-20) uses quiet rounded controls and keeps mobil
  await open(page);await page.locator('#theme').evaluate(el=>{if(el.getAttribute('aria-checked')==='true')el.click()});
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
  await expect(page.locator('header')).toHaveCSS('background-color','rgb(255, 255, 255)');
- await expect(page.locator('#newDeck')).toHaveCSS('background-color','rgb(28, 28, 30)');
+ await expect(page.locator('#newDeck')).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(page.locator('#newDeck')).toHaveClass(/create-folder/);
  await expect(page.locator('#newDeck')).toHaveCSS('border-radius','16px');
  await make(page,'deck','Playful deck');await expect(page.locator('.work-meta')).toHaveCSS('border-radius','16px');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await expect(page.locator('.decktile')).toHaveCSS('border-radius','20px');
