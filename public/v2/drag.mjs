@@ -46,7 +46,7 @@ export function bindDrag(ctx,main,nav){
  ctx.fitOpenRows=()=>{for(const o of main.querySelectorAll('.library-list .more-open'))roomFor(o,trayW(o))};
  const trayW=t=>t.querySelector(':scope>.row-actions')?.offsetWidth||0;
  function startSwipe(){p.swipe=true;clearTimeout(p.lift);const t=p.source;foldDrawer(t);t.classList.remove('hold-press');p.w=trayW(t);p.base=t.classList.contains('more-open')?-p.w:0;p.cur=p.base;p.prev=p.base;for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);t.classList.add('swiping');t.style.setProperty('--sx',p.base+'px');try{main.setPointerCapture(p.pointer)}catch{}}
- function swipeMove(dx){let x=p.base+dx;if(x>0)x*=.25;if(x<-p.w)x=-p.w+(x+p.w)*.3;p.prev=p.cur;p.cur=x;p.source.style.setProperty('--sx',x+'px');roomFor(p.source,-x)}
+ function swipeMove(dx){let x=Math.max(-p.w,Math.min(0,p.base+dx));p.prev=p.cur;p.cur=x;p.source.style.setProperty('--sx',x+'px');roomFor(p.source,-x)}
  function endSwipe(){const t=p.source,x=p.cur,going=p.cur-p.prev,open=going<-1?true:going>1?false:x<-p.w/2;t.style.removeProperty('--sx');t.classList.remove('swiping');setRowOpen(t,open&&p.w>0)}
  function giveUp(){const old=p;p=null;clearTimeout(old.lift);old.source.classList.remove('hold-press','hold-lift');try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}}
  main.addEventListener('pointerdown',e=>{if(p||e.button!==0||ctx.locked)return;let h=e.target.closest('[data-drag-kind]');
@@ -83,12 +83,15 @@ export function bindDrag(ctx,main,nav){
  let wheelRow=null,wheelSum=0,wheelLock=0,wheelIdle=0;
  // The row follows the fingers live, then settles open/shut when the gesture stops (user 2026-12-19 '움직이는 거 그대로 따라가게').
  // The wheel's target can be a node a redraw already removed (Chrome keeps it until the pointer moves) — then the row is found by position.
- let wheelX=0,wheelW=0,wheelLast=0;
+ let wheelX=0,wheelW=0,wheelLast=0;let wheelPend=0,wheelPendRow=null,wheelPendAt=0;
  const wheelEnd=()=>{const t=wheelRow;wheelRow=null;if(!t)return;const x=wheelX,open=wheelLast>2?true:wheelLast<-2?false:x<-wheelW/2;t.style.removeProperty('--sx');t.classList.remove('swiping');setRowOpen(t,open&&wheelW>0)};
  main.addEventListener('wheel',e=>{if(ctx.selectMode||ctx.route!=='home'||p)return;let t=wheelRow||(e.target?.isConnected?rowOf(e.target):null)||rowOf(document.elementFromPoint(e.clientX,e.clientY));if(!t||!t.isConnected)return;
-  if(!wheelRow&&Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2)return;e.preventDefault();clearTimeout(wheelIdle);wheelIdle=setTimeout(wheelEnd,140);
+  if(!wheelRow&&Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2)return;e.preventDefault();
+  // rows move only on a deliberate swipe the way they can go: a closed row ignores a rightward swipe, an open one a leftward one, and small drift waits (user 2026-12-19 '왼쪽 오른쪽 조금씩 밀려')
+  if(!wheelRow){const isOpen=t.classList.contains('more-open');if(wheelPendRow!==t||performance.now()-wheelPendAt>220)wheelPend=0;wheelPendRow=t;wheelPendAt=performance.now();if(isOpen?e.deltaX>0:e.deltaX<0){wheelPend=0;return}wheelPend+=e.deltaX;if(Math.abs(wheelPend)<14)return}
+  clearTimeout(wheelIdle);wheelIdle=setTimeout(wheelEnd,140);
   if(!wheelRow){wheelRow=t;foldDrawer(t);for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);wheelW=trayW(t);wheelX=t.classList.contains('more-open')?-wheelW:0;t.classList.add('swiping')}
-  let x=wheelX-e.deltaX;const lo=-wheelW;wheelX=Math.max(lo-60,Math.min(40,x));wheelLast=e.deltaX;const shown=wheelX>0?wheelX*.25:wheelX<lo?lo+(wheelX-lo)*.3:wheelX;t.style.setProperty('--sx',shown+'px');roomFor(t,-shown)},{passive:false});
+  let x=wheelX-e.deltaX;const lo=-wheelW;wheelX=Math.max(lo,Math.min(0,x));wheelLast=e.deltaX;const shown=wheelX; /* no rubber band past closed / fully open */t.style.setProperty('--sx',shown+'px');roomFor(t,-shown)},{passive:false});
  // Any press outside an open row's tray (or 三) slides it shut.
  document.addEventListener('pointerdown',e=>{const o=main.querySelector('.library-list .more-open');if(!o)return;if(e.target.closest?.('.row-actions,.tile-more')&&o.contains(e.target))return;setRowOpen(o,false)},true);
  main.addEventListener('click',e=>{const b=e.target.closest('.library-list .row-actions [data-action]');if(b&&b.dataset.action!=='star')setRowOpen(b.closest('[data-item-id]'),false)},true);
