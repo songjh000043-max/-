@@ -17,7 +17,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=307;
+export const RELEASE=308;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -185,7 +185,7 @@ function animateView(oldSelectionRects=new Map(),oldItems=null){
   if(now.selectMode===prior.selectMode&&!noFlip)flipItems(oldItems);
   if(now.selectMode!==prior.selectMode){
    if(now.selectMode){
-    const bar=main.querySelector('.selectionbar');motion(bar,[{opacity:0,transform:'translateY(-7px)'},{opacity:1,transform:'translateY(0)'}],'selection-enter',180);
+    const bar=main.querySelector('.selectionbar');if(bar){const h=bar.offsetHeight,cs=getComputedStyle(bar);motion(bar,[{opacity:0,height:0,paddingTop:0,paddingBottom:0,marginTop:0,marginBottom:0,borderWidth:0,overflow:'hidden'},{opacity:1,height:h+'px',paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom,marginTop:cs.marginTop,marginBottom:cs.marginBottom,borderWidth:cs.borderTopWidth,overflow:'hidden'}],'selection-enter',180)} /* the bar opens downward under 선택 (user 2026-12-20) */
     for(const el of main.querySelectorAll('input[data-select],input[data-draft-check]'))motion(el,[{opacity:0,scale:'.75'},{opacity:1,scale:'1'}],'selection-check',160)
    }
    for(const el of main.querySelectorAll('.foldergrid,.deckgrid,.work-target,.panel:has(.resultrow)')){
@@ -400,7 +400,7 @@ async function onAction(d,b,e){
  case'empty-trash':if(await confirm('휴지통을 비울까요?','모든 휴지통 자료가 영구 삭제됩니다.','삭제')){await foldTrashEntries(ctx.state.trash.map(e=>e.id));await mutate(s=>M.purge(s,s.trash.map(e=>e.id)));if(trashMotion())main.querySelector('.empty')?.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})}break;
  case'sort-library':{cancelSortAnimation();const parent=ctx.folderId,old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemKind+':'+el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>M.sortLibrary(s,parent,d.value));if(ctx.route==='home'&&ctx.folderId===parent)animateLibrarySort(old);break}
  case'layout':{if(ctx.state.settings.layout===d.value)break;cancelSortAnimation();const old=new Map([...main.querySelectorAll('.foldertile,.decktile')].map(el=>[el.dataset.itemKind+':'+el.dataset.itemId,el.getBoundingClientRect()]));await mutate(s=>s.settings.layout=d.value);if(ctx.route==='home')animateLibraryLayout(old);break}
- case'select-mode':{const o=!ctx.selectMode&&main.querySelector('.library-list .study-open');ctx.studyOpen=null;if(o){closeStudyDrawer(o);await new Promise(r=>setTimeout(r,230))} /* selecting folds an open ▶ 학습 drawer first (user 2026-12-19) */ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break}
+ case'select-mode':{const sb=ctx.selectMode&&main.querySelector('.selectionbar');if(sb&&!matchMedia('(prefers-reduced-motion: reduce)').matches)await sb.animate([{opacity:1},{opacity:0}],{duration:110,fill:'forwards'}).finished.catch(()=>{});const o=!ctx.selectMode&&main.querySelector('.library-list .study-open');ctx.studyOpen=null;if(o){closeStudyDrawer(o);await new Promise(r=>setTimeout(r,230))} /* selecting folds an open ▶ 학습 drawer first (user 2026-12-19) */ctx.selectMode=!ctx.selectMode;ctx.selected.clear();draw();break}
  case'select-all':if(ctx.selected.size===ctx.visible.length)ctx.selected.clear();else ctx.selected=new Set(ctx.visible.map(x=>x.kind+':'+x.id));draw();break;
  case'bulk-delete':await removeSelection(selected());break;case'bulk-move':await bulkMove(selected());break;case'bulk-color':await bulkColor(selected());break;
  case'deck-export':case'export-json':case'export-pdf':case'share-selected':{const st=ctx.state;let how=d.action==='export-pdf'?'pdf':d.action==='export-json'?'json':null;if(d.action==='share-selected'){const n=M.selectedLibraryCardIds(st,selected()).length+selected().filter(x=>x.kind==='card').length;if(!n){toast('공유할 카드가 없어요.');break}how=await exportChooser(n,{text:true});if(!how)break}if(!how){const dk=st.decks.find(x=>x.id===id);how=await exportChooser(st.cards.filter(c=>c.deckId===id).length,{missed:dk?deckMissedIds(st,id).length:0});if(!how)break;if(how==='missed-deck'){await missedToDeck(id);break}if(how==='missed-json'){await missedToJSON(id);break}if(how==='pdf'&&dk){await printDecks(st,[{name:dk.name,description:dk.description,cards:st.cards.filter(c=>c.deckId===id)}]);break}}
