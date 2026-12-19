@@ -45,7 +45,10 @@ export function bindDrag(ctx,main,nav){
  function giveUp(){const old=p;p=null;clearTimeout(old.lift);old.source.classList.remove('hold-press','hold-lift');try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}}
  main.addEventListener('pointerdown',e=>{if(p||e.button!==0||ctx.locked)return;let h=e.target.closest('[data-drag-kind]');
   if(!h){
-   if(ctx.route!=='home'||ctx.selectMode)return;const tile=e.target.closest('.decktile[data-item-id],.foldertile[data-item-id]');if(!tile||e.target.closest(FREE))return;
+   if(ctx.route!=='home'||ctx.selectMode)return;const tile=e.target.closest('.decktile[data-item-id],.foldertile[data-item-id]');if(!tile)return;
+   // phone: an open tray covers the whole row — a finger swipe to the right on it closes it again (a plain tap still presses the button; user 2026-12-19)
+   if(e.pointerType!=='mouse'&&tile.classList.contains('more-open')&&e.target.closest('.row-actions')&&tile.closest('.library-list')){p={kind:tile.dataset.itemKind,id:tile.dataset.itemId,source:tile,parent:tile.parentElement,pointer:e.pointerId,state:ctx.state,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:0,dy:0,started:false,whole:true,touch:true,list:true,fixed:false,lifted:false,trayOnly:true};p.order=nodes().map(n=>n.dataset.itemId);return}
+   if(e.target.closest(FREE))return;
    const touch=e.pointerType!=='mouse',list=!!tile.closest('.library-list'),fixed=!!tile.closest('.shared-section');if(fixed&&!list)return;
    if(!touch)e.preventDefault(); // no text selection while dragging with a mouse
    const r=tile.getBoundingClientRect();p={kind:tile.dataset.itemKind,id:tile.dataset.itemId,source:tile,parent:tile.parentElement,pointer:e.pointerId,state:ctx.state,folderId:ctx.folderId,deckId:ctx.deckId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,started:false,whole:true,touch,list,fixed,lifted:false};p.order=nodes().map(n=>n.dataset.itemId);

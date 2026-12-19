@@ -656,6 +656,9 @@ test('list rows: icons wait in a tray — swipe left or press 三 to slide the r
  const swipe=async(loc,dx)=>{const b=await loc.locator('.folder-open,.deck-title-group h3').first().boundingBox();await loc.evaluate((el,[x,y,dx])=>{const t=(cx)=>new Touch({identifier:7,target:el,clientX:cx,clientY:y});const fire=(type,cx)=>{const o={pointerId:7,pointerType:'touch',isPrimary:true,clientX:cx,clientY:y,bubbles:true,cancelable:true,buttons:type==='pointerup'?0:1};el.dispatchEvent(new PointerEvent(type,o))};fire('pointerdown',x);for(let i=1;i<=6;i++)fire('pointermove',x+dx*i/6);fire('pointerup',x+dx)},[b.x+b.width/2,b.y+b.height/2,dx])};
  await swipe(dt,-150);await expect(dt).toHaveClass(/more-open/);await expect(dt.locator('.row-actions [data-action="open-deck"]')).toBeVisible();
  await swipe(ft,-150);await expect(ft).toHaveClass(/more-open/);await expect(dt).not.toHaveClass(/more-open/);
+ // a finger swipe to the right on the open tray (it covers the whole row on a phone) folds it back (2026-12-19)
+ await ft.locator('.row-actions').evaluate(el=>{const r=el.getBoundingClientRect(),y=r.top+r.height/2,x=r.left+40;const fire=(type,cx)=>el.dispatchEvent(new PointerEvent(type,{pointerId:8,pointerType:'touch',isPrimary:true,clientX:cx,clientY:y,bubbles:true,cancelable:true,buttons:type==='pointerup'?0:1}));fire('pointerdown',x);for(let i=1;i<=6;i++)fire('pointermove',x+150*i/6);fire('pointerup',x+150)});await expect(ft).not.toHaveClass(/more-open/);
+ await swipe(ft,-150);await expect(ft).toHaveClass(/more-open/);
  await ft.locator('.row-actions [data-action="star"]').click();await expect(ft).toHaveClass(/more-open/); // ☆ keeps it open
  await page.mouse.click(5,300);await expect(ft).not.toHaveClass(/more-open/); // a tap elsewhere closes it
  await page.setViewportSize({width:1280,height:800});await expect(page.locator('.tile-more').first()).toBeVisible();await expect(ft.locator('[data-action="delete"]')).toBeHidden();
