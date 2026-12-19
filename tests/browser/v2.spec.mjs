@@ -111,7 +111,7 @@ test.describe('mobile touch layout',()=>{
  test('drawer, deck workshop, touch switch, sticky study controls and no horizontal overflow',async({page})=>{
   await open(page);
   const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
-  await fits();await page.locator('#menu').tap();await expect(page.locator('#sidebarShade')).toBeVisible();await page.touchscreen.tap(380,200);await expect(page.locator('#sidebarShade')).not.toBeVisible();await page.locator('.mobile-create [data-kind="deck"]').tap();
+  await fits();await page.locator('#menu').tap();await expect(page.locator('#sidebarShade')).toBeVisible();await page.touchscreen.tap(380,200);await expect(page.locator('#sidebarShade')).not.toBeVisible();await page.locator('.mobile-create [data-kind="deck"]').tap();await page.locator('.deck-menu [data-action="direct-create"]').tap();
   await page.locator('#workName').fill('Mobile long text deck');await startEditor(page);await page.locator('#frontEditor').fill('Long question. '+('Anatomical structures and function. '.repeat(150)));await page.locator('#backEditor').fill('Answer');await save(page);await fits();
   await expect(page.locator('#workLearningTitle')).toBeVisible();await expect(page.locator('[data-pref="autoCorrect"],[data-pref="autoCorrectQuiz"],[data-pref="autoCorrectCard"]')).toHaveCount(0);await finishDeck(page,{manual:true});await fits();
   await page.locator('[data-action="study"][data-mode="continue"]').tap();await expect(page.locator('.study-dock')).toBeVisible();await fits();
