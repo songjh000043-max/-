@@ -44,4 +44,4 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 ]`;
 
 // Appended by the attach panel's step 1 ('AI에게 보낼 글 복사'): the format plus the request itself, so a first-time user only pastes and uploads.
-export const AI_ASK='\n\n[부탁]\n함께 올린 자료(강의록·족보·사진)로 위 형식의 카드를 만들어 줘. 답은 JSON 코드 블록 하나로만 줘.';
+export const AI_ASK='\n\n[부탁]\n함께 올린 자료(강의안·PDF·사진)로 위 형식의 카드를 만들어 줘. 답은 JSON 코드 블록 하나로만 줘.';
