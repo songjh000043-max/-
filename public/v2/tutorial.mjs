@@ -207,7 +207,7 @@ export function initTour(ctx,api){
  function render(){
   if(!T)return;const st=T.list[T.i],tip=T.dom.querySelector('.tour-tip'),glass=T.dom.querySelector('.tour-glass');
   T.dom.classList.toggle('free',!!st.free);T.dom.classList.toggle('as-tip',!!st.tip);
-  if(st.glass){T.dom.classList.add('glassy');glass.hidden=false;tip.hidden=true;glass.innerHTML=glassHTML(st.glass);if(motion())glass.querySelector('.tour-card')?.animate([{opacity:0,transform:'translateY(10px) scale(.985)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});requestAnimationFrame(()=>glass.querySelector('[data-tour="start"],[data-tour="finish"]')?.focus({preventScroll:true}));return}
+  if(st.glass){T.dom.classList.add('glassy');glass.hidden=false;tip.hidden=true;glass.innerHTML=glassHTML(st.glass);if(st.glass==='final'&&motion())confetti(glass);if(motion())glass.querySelector('.tour-card')?.animate([{opacity:0,transform:'translateY(10px) scale(.985)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});requestAnimationFrame(()=>glass.querySelector('[data-tour="start"],[data-tour="finish"]')?.focus({preventScroll:true}));return}
   T.dom.classList.remove('glassy');glass.hidden=true;glass.innerHTML='';tip.hidden=false;tip.classList.remove('done');
   T.dom.querySelector('.tour-mini').innerHTML=miniKb(st.allow||[]);
   const act=T.list.filter(s=>!s.glass),n=act.indexOf(st)+1,text=typeof st.text==='function'?st.text():st.text,title=typeof st.title==='function'?st.title():st.title;
@@ -218,6 +218,10 @@ export function initTour(ctx,api){
    +'<div class="tour-progress" aria-hidden="true"><i style="width:'+Math.round(n/act.length*100)+'%"></i></div>';
   if(motion())tip.animate([{opacity:0,filter:'blur(2px)'},{opacity:1,filter:'none'}],{duration:240,easing:'ease-out'})
  }
+ // the end: a short shower of paper (quiet greys, a little green) — gone in three seconds
+ function confetti(box){const c=document.createElement('div');c.className='tour-confetti';c.setAttribute('aria-hidden','true');const cols=['var(--ink)','#8e8e93','#c7c7cc','#d1d1d6','var(--good)'];
+  c.innerHTML=Array.from({length:42},(_,i)=>'<i style="left:'+(Math.random()*100).toFixed(1)+'%;background:'+cols[i%cols.length]+';width:'+(5+Math.random()*6|0)+'px;height:'+(8+Math.random()*8|0)+'px;animation-delay:'+(Math.random()*.5).toFixed(2)+'s;animation-duration:'+(1.6+Math.random()*1.2).toFixed(2)+'s;--r:'+((Math.random()*2-1)*540|0)+'deg;--dx:'+((Math.random()*2-1)*80|0)+'px"></i>').join('');
+  box.prepend(c);setTimeout(()=>c.remove(),3400)}
  function askSkip(){const tip=T.dom.querySelector('.tour-tip');tip.innerHTML='<h3>둘러보기를 건너뛸까요?</h3><p class="tour-text">연습한 내용은 사라지고 내 자료는 그대로예요. 오른쪽 위 <b>?</b> 버튼으로 언제든 다시 할 수 있어요.</p><div class="tour-foot"><button type="button" data-tour="skip-no">계속하기</button><button type="button" class="primary" data-tour="skip-yes">건너뛰기</button></div>'}
  // the coach column's little keyboard: every bound key, the ones this step asks for lit (a pressed key flashes)
  const SHORT={reveal:'정답',previous:'이전',next:'넘기기',known:'암기',missed:'다시 보기',explain:'해설',star:'즐겨찾기'};
@@ -280,6 +284,7 @@ export function initTour(ctx,api){
   if(!T)return;const st=T.list[T.i];if(!st)return;{const c=eventCode(e),el=c&&T.dom?.querySelector('.tour-mini [data-code="'+c+'"]');if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}}if(document.querySelector('.capturing')||document.querySelector('dialog[open]'))return;if(e.target.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]'))return;
   if(st.glass){if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();T.dom.querySelector('[data-tour="start"],[data-tour="finish"]')?.click()}else if(e.key!=='Tab'&&e.key!=='Escape'){const code=eventCode(e);if(code){e.preventDefault();e.stopImmediatePropagation()}}return}
   if(st.next&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();advance();return}
+  if(!T.ready&&!st.free){const c=eventCode(e);if(c){e.preventDefault();e.stopImmediatePropagation()}return} // between two steps nothing slips through
   if(st.free||(st.allow||[]).includes('any'))return;
   const code=eventCode(e);if(!code)return;const b=bindings(ctx.state.settings),act=Object.keys(b).find(k=>b[k]===code);
   if(!act){if(code==='Enter'||code==='Space'){e.preventDefault();e.stopImmediatePropagation()}return}
@@ -288,7 +293,7 @@ export function initTour(ctx,api){
  // clicks on study buttons that are not this step's lesson are held back the same way
  const logical=el=>{const a=el.dataset?.action;if(['study-submit','study-retry-card','cloze-all','study-reveal'].includes(a))return 'reveal';if(a==='cloze-one'||el.classList.contains('blank'))return 'blank';if(a==='study-rate')return el.dataset.rating==='known'?'known':'missed';if(a==='study-next'||a==='study-skip')return 'next';if(a==='study-prev')return 'previous';if(a==='star')return 'star';if(a==='study-choice')return 'choice';if(a==='bind-shortcut')return 'bind';if(a==='study-opts')return 'opts';if(a==='study-exit')return 'exit';if(a==='study-answer-mode')return 'mode';if(a&&(a.startsWith('study-')||a.startsWith('cloze-')))return 'card';return null};
  document.addEventListener('click',e=>{
-  if(!T||bypass)return;const st=T.list[T.i];if(!st||st.glass||st.free||e.target.closest?.('#tour'))return;const allow=st.allow||[];if(allow.includes('any'))return;
+  if(!T||bypass)return;const st=T.list[T.i];if(!st||st.glass||st.free||e.target.closest?.('#tour'))return;if(!T.ready){e.preventDefault();e.stopImmediatePropagation();return}const allow=st.allow||[];if(allow.includes('any'))return;
   const el=e.target.closest?.('[data-action],.blank');if(el){const act=logical(el);if(act&&!allow.includes(act)&&!(act==='reveal'&&allow.includes('blank'))){e.preventDefault();e.stopImmediatePropagation();nudge(act);return}}
   const sw=e.target.closest?.('[data-pref]');if(sw&&!allow.includes(sw.dataset.pref==='silhouette'?'silhouette':'opts')){e.preventDefault();e.stopImmediatePropagation();nudge()}
  },true);
