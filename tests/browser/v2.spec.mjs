@@ -71,10 +71,11 @@ test('list drag retains row dimensions, one-shot sort permits drag, and favorite
  await page.locator('[data-action="layout"][data-value="list"]').click();
  await page.locator('[data-action="sort-library"][data-value="name"]').click();await expect(page.locator('.decktile h3')).toHaveText(['Alpha','Bravo','Zulu']);await expect(page.locator('[data-action="sort-library"][data-value="latest"]')).toBeVisible();
  await expect.poll(()=>page.locator('.decktile').evaluateAll(els=>els.flatMap(el=>el.getAnimations()).filter(a=>a.id==='library-sort').length)).toBe(0);
- const first=page.locator('.decktile').first(),last=page.locator('.decktile').last(),handle=first.locator('.grip');const r=await first.boundingBox(),h=await handle.boundingBox(),z=await last.boundingBox();
+ const first=page.locator('.decktile').first(),last=page.locator('.decktile').last(),handle=first.locator('.progress-track'); // the row itself drags (no ⋮⋮ handle, 2026-12-19)
+const r=await first.boundingBox(),h=await handle.boundingBox(),z=await last.boundingBox();
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+z.height*.75,{steps:15});const ghost=page.locator('.drag-ghost');await expect(ghost).toBeVisible();const box=await ghost.boundingBox();expect(box.height).toBeLessThan(r.height+8);await page.mouse.up();await expect(ghost).toHaveCount(0);await expect(page.locator('.decktile h3')).toHaveText(['Bravo','Zulu','Alpha']);
- await page.locator('.decktile').first().locator('[data-action="star"]').click();await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Bravo question');const icon=await page.locator('.result-icon svg').boundingBox();expect(icon.width).toBeLessThanOrEqual(35);await page.locator('[data-nav="home"]').click();
- await page.locator('.decktile').first().locator('[data-action="delete"]').click();await expect(page.locator('#modalOK')).toHaveText('삭제');await expect(page.locator('#modalOK')).toHaveCSS('color','rgb(255, 255, 255)');await page.locator('#modal .modal-close').click();await page.locator('[data-nav="settings"]').click();await expect(page.locator('h1')).toHaveText('설정')
+ await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="star"]').click();await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Bravo question');const icon=await page.locator('.result-icon svg').boundingBox();expect(icon.width).toBeLessThanOrEqual(35);await page.locator('[data-nav="home"]').click();
+ await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="delete"]').click();await expect(page.locator('#modalOK')).toHaveText('삭제');await expect(page.locator('#modalOK')).toHaveCSS('color','rgb(255, 255, 255)');await page.locator('#modal .modal-close').click();await page.locator('[data-nav="settings"]').click();await expect(page.locator('h1')).toHaveText('설정')
 });
 
 test('workshop stays local until final commit, resumes and copies cards without changing source',async({page})=>{
@@ -241,7 +242,7 @@ test('favorites create a new deck from all or selected cards without modifying t
 test('saved descriptions appear in grid and list; empty descriptions are omitted',async({page})=>{
  await open(page);await make(page,'deck','Described');await page.locator('#workDescription').fill('A short description\n<example>');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  const tile=page.locator('.decktile').filter({hasText:'Described'}),description=tile.locator('.deck-description');await expect(description).toHaveText('A short description\n<example>');await page.locator('[data-action="layout"][data-value="list"]').click();await expect(description).toBeVisible();await page.reload();await expect(description).toHaveText('A short description\n<example>');
- await tile.locator('[data-action="open-deck"]').click();await page.locator('#workDescription').fill('');await finishDeck(page);await expect(description).toHaveCount(0);
+ await tile.locator('.tile-more').click();await tile.locator('[data-action="open-deck"]').click();await page.locator('#workDescription').fill('');await finishDeck(page);await expect(description).toHaveCount(0);
 });
 
 test('multiple answers: 일괄 grades at the end; otherwise graded with the explanation the moment enough choices are picked (no per-pick marks, no switch)',async({page})=>{
@@ -355,9 +356,9 @@ test('phone list drag preserves title spacing, compact children and row geometry
  await open(page);for(const name of ['First mobile deck','Second mobile deck','Third mobile deck']){await make(page,'deck',name);await page.locator('#workDescription').fill('A longer description to check the compact mobile list');await startEditor(page);await page.locator('#frontEditor').fill(name);await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page)}
  await page.setViewportSize({width:390,height:844});await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.deckgrid')).toHaveClass(/library-list/);
  const first=page.locator('.deckgrid .decktile').first(),last=page.locator('.deckgrid .decktile').last();await first.scrollIntoViewIfNeeded();
- const title=first.locator('.deck-title-group'),handle=first.locator('.grip');await expect(title).toHaveCSS('margin-left','5px');
+ const handle=first.locator('.progress-track');
  const r=await first.boundingBox(),h=await handle.boundingBox();const sourceAreas=await first.evaluate(el=>getComputedStyle(el).gridTemplateAreas);
- await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(h.x+24,h.y+12,{steps:5});
+ await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(h.x+h.width/2+12,h.y+h.height/2+24,{steps:5});
  const ghost=page.locator('.drag-ghost');await expect(ghost).toBeVisible();await expect(ghost.locator('.deck-title-group h3')).toHaveText('First mobile deck');await expect(ghost.locator('.deck-total')).toHaveText('0 / 1');await expect(ghost.locator('.studybuttons small').first()).toBeHidden();await expect(ghost.locator('.compact-progress')).toHaveCSS('height','12px');await expect(ghost).toHaveCSS('grid-template-areas',sourceAreas);
  const g=await ghost.boundingBox();expect(Math.abs(g.width-r.width)).toBeLessThan(2);expect(Math.abs(g.height-r.height)).toBeLessThan(2);expect(g.x).toBeGreaterThanOrEqual(-1);expect(g.x+g.width).toBeLessThanOrEqual(391);
  const z=await last.boundingBox();await page.mouse.move(z.x+z.width/2,Math.min(z.y+z.height*.75,820),{steps:15});await page.mouse.up();await expect(page.locator('.drag-layout,.drag-ghost')).toHaveCount(0);
@@ -639,22 +640,26 @@ test('holding ‹ › (or the 이전/다음 key) runs through the cards; a tap i
  await page.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'t',code:'KeyT',bubbles:true})));await page.waitForTimeout(2600);
  const lost=await pos();expect(lost).toBeGreaterThan(2);expect(lost).toBeLessThan(9);await page.waitForTimeout(800);expect(await pos()).toBe(lost);
 });
-test('phone list: ⋯ opens a row\'s icons below it (one row at a time), desktop shows them inline',async({page})=>{
+test('list rows: icons wait in a tray — swipe left or press 三 to slide the row over (2026-12-19); folders count every deck and card inside',async({page})=>{
  await open(page);const state={schema:2,folders:[{id:'f',name:'Slim F',parentId:null,color:'none'}],decks:[{id:'d',name:'Slim D',folderId:null,color:'none',description:''}],cards:[{id:'c',deckId:'d',type:'basic',front:'q',back:'a'}],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await page.setViewportSize({width:390,height:844});await navTo(page,'home');
  const ft=page.locator('.foldertile').filter({hasText:'Slim F'}),dt=page.locator('.decktile').filter({hasText:'Slim D'});
- await expect(ft.locator('[data-action="delete"]')).toBeHidden();await expect(dt.locator('[data-action="delete"]')).toBeHidden();
- const h=await ft.evaluate(e=>e.getBoundingClientRect().height);expect(h).toBeLessThan(66); // one slim line
- const pop=page.locator('.tile-pop');
- await ft.locator('.tile-more').click();await expect(pop.locator('[data-action="delete"]')).toBeVisible();await expect(ft.locator('.tile-more')).toHaveAttribute('aria-expanded','true');
- const ys=await pop.locator('.pop-item').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().top)));expect(ys.length).toBeGreaterThan(2);expect(ys.every((y,i)=>!i||y>ys[i-1])).toBeTruthy(); // a vertical menu
- const mb=await ft.locator('.tile-more').boundingBox(),pb=await pop.boundingBox();expect(pb.y>=mb.y+mb.height-1||pb.y+pb.height<=mb.y+1).toBeTruthy(); // right under (or over) the 三
- await page.keyboard.press('Escape');await expect(pop).toHaveCount(0);await expect(ft.locator('.tile-more')).toHaveAttribute('aria-expanded','false');
- await dt.locator('.tile-more').click();await expect(pop).toHaveCount(1);await expect(pop.locator('[data-action="open-deck"]')).toBeVisible();
- await pop.locator('[data-action="star"]').click();await expect(pop.locator('[data-action="delete"]')).toBeVisible(); // stays open after a redraw
- await page.mouse.click(5,300);await expect(pop).toHaveCount(0); // a tap elsewhere closes it
- await page.setViewportSize({width:1280,height:800});await expect(page.locator('.tile-more').first()).toBeHidden();await expect(ft.locator('[data-action="delete"]')).toBeVisible();await expect(pop).toHaveCount(0);
+ await expect(ft.locator('[data-action="delete"]')).toBeHidden();await expect(dt.locator('[data-action="delete"]')).toBeHidden();await expect(page.locator('.library-list .grip')).toHaveCount(0);
+ await expect(ft.locator('.folder-open p')).toHaveText('덱 0 · 카드 0장');
+ const h=await ft.evaluate(e=>e.getBoundingClientRect().height),hd=await dt.evaluate(e=>e.getBoundingClientRect().height);expect(Math.abs(h-hd)).toBeLessThan(8); // a folder row is as slim as a deck row (2026-12-19)
+ await expect(ft.locator('.compact-progress')).toBeVisible(); // with the progress of every card inside
+ await ft.locator('.tile-more').click();await expect(ft).toHaveClass(/more-open/);await expect(ft.locator('.row-actions [data-action="delete"]')).toBeVisible();await expect(ft.locator('.tile-more')).toHaveAttribute('aria-expanded','true');
+ await expect.poll(async()=>{const rr=await ft.locator('.row-actions').boundingBox(),fr=await ft.boundingBox();return Math.round(Math.abs(rr.x+rr.width-(fr.x+fr.width)))}).toBeLessThan(2); // the tray sits at the row's right end
+ await page.keyboard.press('Escape');await expect(ft).not.toHaveClass(/more-open/);
+ // a finger swipe to the left opens it, one row at a time
+ const swipe=async(loc,dx)=>{const b=await loc.locator('.folder-open,.deck-title-group h3').first().boundingBox();await loc.evaluate((el,[x,y,dx])=>{const t=(cx)=>new Touch({identifier:7,target:el,clientX:cx,clientY:y});const fire=(type,cx)=>{const o={pointerId:7,pointerType:'touch',isPrimary:true,clientX:cx,clientY:y,bubbles:true,cancelable:true,buttons:type==='pointerup'?0:1};el.dispatchEvent(new PointerEvent(type,o))};fire('pointerdown',x);for(let i=1;i<=6;i++)fire('pointermove',x+dx*i/6);fire('pointerup',x+dx)},[b.x+b.width/2,b.y+b.height/2,dx])};
+ await swipe(dt,-150);await expect(dt).toHaveClass(/more-open/);await expect(dt.locator('.row-actions [data-action="open-deck"]')).toBeVisible();
+ await swipe(ft,-150);await expect(ft).toHaveClass(/more-open/);await expect(dt).not.toHaveClass(/more-open/);
+ await ft.locator('.row-actions [data-action="star"]').click();await expect(ft).toHaveClass(/more-open/); // ☆ keeps it open
+ await page.mouse.click(5,300);await expect(ft).not.toHaveClass(/more-open/); // a tap elsewhere closes it
+ await page.setViewportSize({width:1280,height:800});await expect(page.locator('.tile-more').first()).toBeVisible();await expect(ft.locator('[data-action="delete"]')).toBeHidden();
+ await dt.locator('.tile-more').click();await dt.locator('.row-actions [data-action="open-deck"]').click();await expect(page.locator('.workshop')).toBeVisible();
 });
 test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
  await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
@@ -952,7 +957,7 @@ test('selection bar: 복사 → 붙여넣기 in another folder, and holding a dr
  await page.locator('#main [data-action="select-mode"]').click();await expect(page.locator('.selectionbar [data-action="bulk-color"]')).toHaveCount(0);await expect(page.locator('.selectionbar [data-action="bulk-star"]')).toHaveCount(0);
  await page.locator('.decktile input[data-select]').first().check();await page.locator('.selectionbar [data-action="clip-copy"]').click();await expect(page.locator('.selectionbar')).toHaveCount(0);
  await page.locator('.foldertile .folder-open').click();await expect(page.locator('.folder-back')).toBeVisible();await page.locator('[data-action="clip-paste"]').click();await expect(page.locator('.decktile')).toHaveCount(1);await expect(page.locator('.decktile h3').first()).toContainText('Copy me');
- const grip=page.locator('.decktile [data-drag-kind]').first(),back=page.locator('.folder-back');const g=await grip.boundingBox(),b=await back.boundingBox();
+ const grip=page.locator('.decktile h3').first(),back=page.locator('.folder-back');const g=await grip.boundingBox(),b=await back.boundingBox();
  await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+20,g.y+20,{steps:4});await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await expect(back).toHaveClass(/spring-wait/);
  await page.waitForTimeout(1300);await page.mouse.up();await expect(page.locator('.heading-path')).toHaveText('홈');await expect(page.locator('#main .decktile')).toHaveCount(2)});
 test('JSON export from home selection, deck editing selection and the study share button',async({page})=>{
@@ -1312,7 +1317,7 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(700);await page.mouse.up();
  await expect(page.locator('.selectionbar')).toContainText('1개 선택');await expect(tile.locator('input[data-select]')).toBeChecked();await expect(page.locator('.decktile').filter({hasText:'Hold A'}).locator('input[data-select]')).not.toBeChecked();
  await page.locator('[data-action="select-mode"]').first().click();
- const st=page.locator('.decktile').filter({hasText:'Shared S'});await expect(st.locator('[data-action="deck-export"]')).toHaveAttribute('aria-label',/^내보내기/);
+ const st=page.locator('.decktile').filter({hasText:'Shared S'});await st.locator('.tile-more').click();await expect(st.locator('[data-action="deck-export"]')).toHaveAttribute('aria-label',/^내보내기/);
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
@@ -1432,7 +1437,7 @@ test('dragging my decks on 홈 reorders them even with 공유 드라이브 decks
  await open(page);const errors=[];page.on('pageerror',e=>errors.push(e.message));const state={schema:2,folders:[],decks:[{id:'s1',name:'Shared S',folderId:null,color:'none',description:'',shared:true},{id:'d1',name:'Order A',folderId:null,color:'none',description:''},{id:'d2',name:'Order B',folderId:null,color:'none',description:''},{id:'d3',name:'Order C',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'basic',front:'Q',back:'A'},{id:'c2',deckId:'s1',type:'basic',front:'SQ',back:'SA'}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');const mine=page.locator('.deckgrid:not(.shared-section .deckgrid) .decktile h3');await expect(mine).toHaveText(['Order A','Order B','Order C']);
- const handles=page.locator('.deckgrid:not(.shared-section .deckgrid) [data-drag-kind="deck"]'),h=await handles.nth(2).boundingBox(),z=await handles.nth(0).boundingBox();
+ const handles=page.locator('.deckgrid:not(.shared-section .deckgrid) .decktile .progress-track'),h=await handles.nth(2).boundingBox(),z=await handles.nth(0).boundingBox();
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+2,{steps:15});await page.mouse.up();
  await expect(mine).toHaveText(['Order C','Order A','Order B']);await expect(page.locator('#toast')).not.toContainText('잘못된 순서');await expect(page.locator('.shared-section .decktile h3')).toHaveText(['Shared S']);expect(errors).toEqual([]);
 });

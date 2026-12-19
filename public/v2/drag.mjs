@@ -28,8 +28,48 @@ export function bindDrag(ctx,main,nav){
  function finish(cancel=false){if(!p)return;const old=p,started=p.started,d=started&&!cancel?destination():null,order=nodes().map(n=>n.dataset.itemId),r=p.parent.getBoundingClientRect(),inside=p.x>=r.left-15&&p.x<=r.right+15&&p.y>=r.top-15&&p.y<=r.bottom+15;cleanup();
  if(!started)return;if(cancel||ctx.state!==old.state||!old.source.isConnected){ctx.draw();return}if(d&&d.el!==old.source){ctx.mutate(s=>move(s,old.kind,old.id,d.id)).then(()=>ctx.toast('이동했습니다.')).catch(e=>{ctx.draw();ctx.fail(e)})}else if(inside&&order.join('\0')!==old.order.join('\0'))ctx.mutate(s=>reorder(s,old.kind,order,old.kind==='card'?old.deckId:old.folderId)).catch(e=>{ctx.draw();ctx.fail(e)});else ctx.draw()
  }
- main.addEventListener('pointerdown',e=>{let h=e.target.closest('[data-drag-kind]');if(!h||p||e.button!==0||ctx.selectMode||ctx.locked||!['home','deck'].includes(ctx.route))return;let source=h.closest('[data-item-kind]');if(!source)return;e.preventDefault();let r=source.getBoundingClientRect();p={kind:h.dataset.dragKind,id:h.dataset.dragId,source,parent:source.parentElement,pointer:e.pointerId,state:ctx.state,folderId:ctx.folderId,deckId:ctx.deckId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,started:false};p.order=nodes().map(n=>n.dataset.itemId);try{main.setPointerCapture(e.pointerId)}catch{abort()}});
- main.addEventListener('pointermove',e=>{if(!p||p.pointer!==e.pointerId)return;e.preventDefault();p.x=e.clientX;p.y=e.clientY;if(!p.started){if(Math.hypot(p.x-p.sx,p.y-p.sy)<5)return;start()}update()});
- main.addEventListener('pointerup',e=>{if(p?.pointer===e.pointerId){p.x=e.clientX;p.y=e.clientY;finish()}});
- main.addEventListener('pointercancel',e=>{if(p?.pointer===e.pointerId)finish(true)});main.addEventListener('lostpointercapture',e=>{if(p?.pointer===e.pointerId)finish(true)});window.addEventListener('keydown',e=>{if(e.key==='Escape'&&p)finish(true)});window.addEventListener('blur',()=>{if(p)finish(true)});return abort;
+ // Library rows/tiles drag by themselves (2026-12-19, no ⋮⋮ handle). Mouse: move = drag (in a list, a leftward move opens the row's tray).
+ // Touch: a quick sideways swipe opens/closes the tray, a vertical move scrolls; hold still for a moment and the tile lifts — then
+ // move to drag it, or let go to start selecting with it picked.
+ const LIFT=480,FREE='button:not(.folder-open),a,input,select,textarea,label,[contenteditable="true"],[contenteditable="plaintext-only"],.row-actions,.deck-desc-pop';
+ let eatUntil=0;document.addEventListener('click',e=>{if(performance.now()<eatUntil){eatUntil=0;e.preventDefault();e.stopPropagation()}},true);document.addEventListener('pointerdown',()=>{eatUntil=0},true); // only the click of the same press is eaten
+ const rowOf=t=>t?.closest?.('.library-list .decktile[data-item-id],.library-list .foldertile[data-item-id]');
+ function setRowOpen(t,open){if(!t)return;if(open)for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);t.classList.toggle('more-open',!!open);t.querySelector('.tile-more')?.setAttribute('aria-expanded',String(!!open));const id=t.dataset.itemId;if(open)ctx.moreOpen=id;else if(ctx.moreOpen===id)ctx.moreOpen=null}
+ ctx.setRowOpen=setRowOpen;
+ const trayW=t=>t.querySelector(':scope>.row-actions')?.offsetWidth||0;
+ function startSwipe(){p.swipe=true;clearTimeout(p.lift);const t=p.source;t.classList.remove('hold-press');p.w=trayW(t);p.base=t.classList.contains('more-open')?-p.w:0;p.cur=p.base;p.prev=p.base;for(const o of main.querySelectorAll('.library-list .more-open'))if(o!==t)setRowOpen(o,false);t.classList.add('swiping');t.style.setProperty('--sx',p.base+'px');try{main.setPointerCapture(p.pointer)}catch{}}
+ function swipeMove(dx){let x=p.base+dx;if(x>0)x*=.25;if(x<-p.w)x=-p.w+(x+p.w)*.3;p.prev=p.cur;p.cur=x;p.source.style.setProperty('--sx',x+'px')}
+ function endSwipe(){const t=p.source,x=p.cur,going=p.cur-p.prev,open=going<-1?true:going>1?false:x<-p.w/2;t.style.removeProperty('--sx');t.classList.remove('swiping');setRowOpen(t,open&&p.w>0)}
+ function giveUp(){const old=p;p=null;clearTimeout(old.lift);old.source.classList.remove('hold-press','hold-lift');try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}}
+ main.addEventListener('pointerdown',e=>{if(p||e.button!==0||ctx.locked)return;let h=e.target.closest('[data-drag-kind]');
+  if(!h){
+   if(ctx.route!=='home'||ctx.selectMode)return;const tile=e.target.closest('.decktile[data-item-id],.foldertile[data-item-id]');if(!tile||e.target.closest(FREE))return;
+   const touch=e.pointerType!=='mouse',list=!!tile.closest('.library-list'),fixed=!!tile.closest('.shared-section');if(fixed&&!list)return;
+   if(!touch)e.preventDefault(); // no text selection while dragging with a mouse
+   const r=tile.getBoundingClientRect();p={kind:tile.dataset.itemKind,id:tile.dataset.itemId,source:tile,parent:tile.parentElement,pointer:e.pointerId,state:ctx.state,folderId:ctx.folderId,deckId:ctx.deckId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,started:false,whole:true,touch,list,fixed,lifted:false};p.order=nodes().map(n=>n.dataset.itemId);
+   if(!fixed){tile.classList.add('hold-press');const mine=p;p.lift=setTimeout(()=>{if(p!==mine||p.started||p.swipe)return;p.lifted=true;tile.classList.add('hold-lift');navigator.vibrate?.(12);getSelection()?.removeAllRanges();if(touch)try{main.setPointerCapture(p.pointer)}catch{}},LIFT)}
+   return} // no pointer capture yet: a plain click must still reach the button under it
+  if(ctx.selectMode||!['home','deck'].includes(ctx.route))return;let source=h.closest('[data-item-kind]');if(!source)return;e.preventDefault();let r=source.getBoundingClientRect();p={kind:h.dataset.dragKind,id:h.dataset.dragId,source,parent:source.parentElement,pointer:e.pointerId,state:ctx.state,folderId:ctx.folderId,deckId:ctx.deckId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,started:false};p.order=nodes().map(n=>n.dataset.itemId);try{main.setPointerCapture(e.pointerId)}catch{abort()}});
+ main.addEventListener('pointermove',e=>{if(!p||p.pointer!==e.pointerId)return;p.x=e.clientX;p.y=e.clientY;
+  if(p.whole&&!p.started){const dx=p.x-p.sx,dy=p.y-p.sy;
+   if(p.swipe){e.preventDefault();swipeMove(dx);return}
+   if(Math.hypot(dx,dy)<(p.touch?9:5))return;
+   if(p.list&&!p.lifted&&Math.abs(dx)>Math.abs(dy)*1.15&&(dx<0||p.source.classList.contains('more-open'))){startSwipe();e.preventDefault();swipeMove(dx);return}
+   if(p.fixed||p.touch&&!p.lifted){giveUp();return} // a scroll (or a row that does not move)
+   clearTimeout(p.lift);p.source.classList.remove('hold-press','hold-lift');if(p.list)setRowOpen(p.source,false);try{main.setPointerCapture(p.pointer)}catch{}start()}
+  e.preventDefault();if(!p.started){if(Math.hypot(p.x-p.sx,p.y-p.sy)<5)return;start()}update()});
+ main.addEventListener('touchmove',e=>{if(p?.whole&&(p.lifted||p.started||p.swipe)&&e.cancelable)e.preventDefault()},{passive:false}); // a lifted tile or an open swipe keeps the page still
+ main.addEventListener('pointerup',e=>{if(p?.pointer!==e.pointerId)return;p.x=e.clientX;p.y=e.clientY;
+  if(p.whole&&!p.started){const old=p;if(old.swipe){endSwipe();eatUntil=performance.now()+150}giveUp();if(!old.swipe&&old.lifted){eatUntil=performance.now()+150;ctx.holdSelect?.(old.source)}return}
+  const whole=p.whole;finish();if(whole)eatUntil=performance.now()+150});
+ main.addEventListener('pointercancel',e=>{if(p?.pointer!==e.pointerId)return;if(p.whole&&!p.started){if(p.swipe)endSwipe();giveUp();return}finish(true)});
+ main.addEventListener('lostpointercapture',e=>{if(p?.pointer!==e.pointerId)return;if(p.whole&&!p.started){if(p.swipe)endSwipe();giveUp();return}finish(true)});
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(p)finish(true);const o=main.querySelector('.library-list .more-open');if(o)setRowOpen(o,false)}});window.addEventListener('blur',()=>{if(p)finish(true)});
+ // Two-finger sideways swipe on a trackpad opens / closes a list row's tray.
+ let wheelRow=null,wheelSum=0,wheelLock=0,wheelIdle=0;
+ main.addEventListener('wheel',e=>{const t=rowOf(e.target);if(!t||ctx.selectMode||ctx.route!=='home'||Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2)return;e.preventDefault();clearTimeout(wheelIdle);wheelIdle=setTimeout(()=>{wheelSum=0;wheelLock=0;wheelRow=null},180);if(wheelLock)return;if(wheelRow!==t){wheelRow=t;wheelSum=0}wheelSum+=e.deltaX;if(Math.abs(wheelSum)>36){setRowOpen(t,wheelSum>0);wheelLock=1}},{passive:false});
+ // Any press outside an open row's tray (or 三) slides it shut.
+ document.addEventListener('pointerdown',e=>{const o=main.querySelector('.library-list .more-open');if(!o)return;if(e.target.closest?.('.row-actions,.tile-more')&&o.contains(e.target))return;setRowOpen(o,false)},true);
+ main.addEventListener('click',e=>{const b=e.target.closest('.library-list .row-actions [data-action]');if(b&&b.dataset.action!=='star')setRowOpen(b.closest('[data-item-id]'),false)},true);
+ return abort;
 }
