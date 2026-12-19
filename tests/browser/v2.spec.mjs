@@ -967,7 +967,10 @@ test('JSON export from home selection, deck editing selection and the study shar
  const data=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(data.format).toBe('daily-cards');expect(data.cards.map(c=>c.front)).toEqual(['QA','QB']);expect(data.cards[0].back).toBe('AnsA');
  await page.locator('#main [data-action="select-mode"]').last().click();await expect(page.locator('.decktile input[data-select]')).toHaveCount(0);await page.waitForTimeout(300);
  const [dl3]=await Promise.all([page.waitForEvent('download'),(async()=>{await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="json"]').click()})()]);expect(JSON.parse((await import('node:fs')).readFileSync(await dl3.path(),'utf8')).cards).toHaveLength(2);
- await expect(page.locator('#modal')).not.toBeVisible();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.active-study')).toBeVisible();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(3);
+ await expect(page.locator('#modal')).not.toBeVisible();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.active-study')).toBeVisible();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(5);
+ // the card as a picture in the PDF sheet layout (2026-12-19)
+ const [png]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="img-file"]').click()]);const bytes=(await import('node:fs')).readFileSync(await png.path());expect(bytes.subarray(1,4).toString()).toBe('PNG');expect(bytes.length).toBeGreaterThan(3000);await expect(page.locator('#cardShot')).toHaveCount(0);
+ await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(5);
  const [dl2]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="json-file"]').click()]);const one=JSON.parse((await import('node:fs')).readFileSync(await dl2.path(),'utf8'));expect(one.cards).toHaveLength(1);expect(one.cards[0].front).toBe('QA');
 });
 test.describe('touch screens',()=>{test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});

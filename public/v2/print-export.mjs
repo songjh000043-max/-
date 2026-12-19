@@ -47,3 +47,26 @@ export async function printDecks(s,groups){
  await Promise.all([...el.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;setTimeout(r,4000)})));
  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  window.print();return true}
+// One card as a picture in the same 문제 | 정답·해설 layout as the PDF sheet (2026-12-19 사용자 '공유에서 PDF 양식대로 사진으로, 복사·다운').
+// No library: the card row is laid out off screen with the sheet's own #printArea rules (renamed), then drawn into a canvas through an
+// SVG <foreignObject>. Photos are data: URLs, so the canvas stays readable; a web-linked photo would block it (the caller reports that).
+let shotCSS=null;
+function sheetCSS(){if(shotCSS!==null)return shotCSS;const out=[];
+ for(const sh of document.styleSheets){let rules;try{rules=sh.cssRules}catch{continue}for(const r of rules)if(r.selectorText&&r.selectorText.includes('#printArea')&&!/html\.printing/.test(r.selectorText))out.push(r.cssText.replaceAll('#printArea','#cardShot'))}
+ return shotCSS=out.join('\n')+'\n#cardShot{display:block!important;background:#fff;color:#111}\n#cardShot .pq{border-bottom:0}'}
+export async function cardImageBlob(s,c,{title=''}={}){
+ const W=720,css=sheetCSS(),style=document.createElement('style'),host=document.createElement('div');style.textContent=css;host.id='cardShot';
+ host.innerHTML=(title?'<header class="pq-head"><div><h1>'+esc(title)+'</h1></div></header>':'')+'<div class="pq-cols"><span>문제</span><span>정답 · 해설</span></div>'+item(s,c,1);
+ const look='width:'+W+'px;padding:16px 18px;box-sizing:border-box;background:#fff';host.style.cssText=look+';position:fixed;left:-30000px;top:0;pointer-events:none';
+ document.body.append(style,host);
+ try{
+  await Promise.all([...host.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;setTimeout(r,4000)})));
+  const H=Math.ceil(host.getBoundingClientRect().height);host.style.cssText=look;
+  const xml=new XMLSerializer().serializeToString(host),k=Math.min(2,Math.max(1,devicePixelRatio||1)),fix=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W*k+'" height="'+H*k+'" viewBox="0 0 '+W+' '+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'"><div xmlns="http://www.w3.org/1999/xhtml"><style>'+fix(css)+'</style>'+xml+'</div></foreignObject></svg>';
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode().catch(()=>new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(Error('이미지를 만들지 못했어요'))}));
+  const cv=document.createElement('canvas');cv.width=W*k;cv.height=H*k;const g=cv.getContext('2d');
+  const paint=()=>{g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(img,0,0,cv.width,cv.height)};
+  paint();await new Promise(r=>setTimeout(r,120));paint(); // Safari paints the photos inside a foreignObject only on the second draw
+  return await new Promise((ok,no)=>{try{cv.toBlob(b=>b?ok(b):no(Error('이미지를 만들지 못했어요')),'image/png')}catch(e){no(e)}})
+ }finally{host.remove();style.remove()}}

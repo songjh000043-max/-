@@ -1,4 +1,5 @@
 
+import {cardImageBlob} from './print-export.mjs';
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck} from './model.mjs';
 import {validateCard,readImage,readMedia} from './editor.mjs';
 import {explanationHtml,tableFieldHead,textForAI,hasTable} from './table-text.mjs';
@@ -468,11 +469,17 @@ export function cardForAI(st,c){const L=[],deck=st.decks.find(d=>d.id===c.deckId
  const ex=c.type==='mcq'?[c.back,c.explanation].map(x=>String(x||'').trim()).filter((x,i,a)=>x&&a.indexOf(x)===i).join('\n\n'):String(c.explanation||'').trim();if(ex)L.push('','해설:',textForAI(ex));
  const photos=(c.frontMedia||[]).length+(c.backMedia||[]).length+(c.optionMedia||[]).reduce((n,l)=>n+(l?.length||0),0);if(photos)L.push('','(사진 '+photos+'장은 텍스트에 포함되지 않았어요)');
  return L.join('\n').replace(/\n{3,}/g,'\n\n').trim()}
-async function shareCard(ctx,c){if(!c)return;const shared=!!ctx.state.decks.find(d=>d.id===c.deckId)?.shared;let pick=null;
+function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=String(name||'카드').replace(/[\\/:*?"<>|]+/g,' ').trim()+' 카드.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)}
+async function shareCard(ctx,c){if(!c)return;const shared=!!ctx.state.decks.find(d=>d.id===c.deckId)?.shared,deckName=ctx.state.decks.find(d=>d.id===c.deckId)?.name||'';let pick=null;
  const opt=(k,ic,title,sub)=>'<button type="button" class="share-option" data-share="'+k+'">'+icon(ic)+'<span><strong>'+title+'</strong><small>'+sub+'</small></span></button>';
- const body='<div class="share-options">'+opt('ai','copy','문제·정답·해설 복사','AI 채팅에 바로 붙여넣기 좋은 글 형식 (표는 마크다운 표로)')+(shared?'<p class="small muted">공유 드라이브 카드는 JSON으로 내보낼 수 없어요.</p>':opt('json-copy','code','JSON 복사','이 카드 1장을 가져오기 형식(JSON)으로 클립보드에')+opt('json-file','download','JSON 파일로 저장','사진 포함 · 다른 덱에 다시 가져올 수 있어요'))+'</div>';
- const got=await ctx.ask('카드 공유 · 내보내기',body,{info:true,onOpen:()=>{for(const b of document.querySelectorAll('#modalBody [data-share]'))b.addEventListener('click',()=>{pick=b.dataset.share;document.getElementById('modal').close('ok')})},readValues:()=>pick});
+ const body='<div class="share-options">'+opt('img-copy','image','사진으로 복사','PDF 문제지와 같은 양식(문제 | 정답·해설) 사진을 클립보드에')+opt('img-file','download','사진으로 저장','같은 양식의 PNG 사진 파일로 내려받기')+opt('ai','copy','문제·정답·해설 복사','AI 채팅에 바로 붙여넣기 좋은 글 형식 (표는 마크다운 표로)')+(shared?'<p class="small muted">공유 드라이브 카드는 JSON으로 내보낼 수 없어요.</p>':opt('json-copy','code','JSON 복사','이 카드 1장을 가져오기 형식(JSON)으로 클립보드에')+opt('json-file','download','JSON 파일로 저장','사진 포함 · 다른 덱에 다시 가져올 수 있어요'))+'</div>';
+ const got=await ctx.ask('카드 공유 · 내보내기',body,{info:true,onOpen:()=>{for(const b of document.querySelectorAll('#modalBody [data-share]'))b.addEventListener('click',()=>{pick=b.dataset.share;
+   // the clipboard write has to start inside the tap itself (Safari), so the picture is handed over as a promise right here
+   if(pick==='img-copy'){const blob=cardImageBlob(ctx.state,c,{title:deckName});let done;try{done=navigator.clipboard.write([new ClipboardItem({'image/png':blob})])}catch(e){done=Promise.reject(e)}pick={copy:done,blob}}
+   document.getElementById('modal').close('ok')})},readValues:()=>pick});
  if(!got)return;const name=ctx.state.decks.find(d=>d.id===c.deckId)?.name||'카드';
+ if(got?.copy){try{await got.copy;ctx.toast('카드를 사진으로 복사했어요.')}catch(e){console.warn(e);try{saveBlob(await got.blob,name);ctx.toast('사진 복사가 안 돼서 파일로 저장했어요.')}catch(err){ctx.toast('사진을 만들지 못했어요. ('+(err?.name||err?.message||'오류')+')')}}return}
+ if(got==='img-file'){try{saveBlob(await cardImageBlob(ctx.state,c,{title:deckName}),name);ctx.toast('사진으로 저장했어요.')}catch(e){console.warn(e);ctx.toast('사진을 만들지 못했어요. ('+(e?.name||e?.message||'오류')+')')}return}
  if(got==='ai'){ctx.toast(await copyText(cardForAI(ctx.state,c))?'문제·정답·해설을 복사했어요.':'복사하지 못했어요.')}
  else if(got==='json-copy'){ctx.toast(await copyText(JSON.stringify(exportFile([{name,cards:exportCards(ctx.state,[c.id])}]),null,2))?'JSON을 복사했어요.':'복사하지 못했어요.')}
  else if(got==='json-file'){downloadJSON(exportFile([{name,cards:exportCards(ctx.state,[c.id])}]),name+' 카드');ctx.toast('JSON 파일로 저장했어요.')}}
