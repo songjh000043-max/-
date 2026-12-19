@@ -613,3 +613,9 @@ test('limits 2026-12-19: 2500 photos fit (was 2000 pieces), a big video is cut i
  const e=await encode(s);assert.ok(Object.keys(e.parts).length>2500);assert.equal(e.manifest.media[km].length,2);assert.equal(e.manifest.media[kv].length,4);assert.ok(e.manifest.media[kv][0].size===900000);
  assert.ok(new TextEncoder().encode(JSON.stringify(e.manifest)).length<900000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);
 });
+test('a big video saved through the staging path (b_ keys) passes the list check (2026-12-19 저장 목록 검증 실패)',async()=>{
+ const {stageRefs,refsOf}=await import('../public/v2/storage.mjs');
+ const s=await M.migrateLegacy(old),vid='data:video/mp4;base64,'+'C'.repeat(2500000),kv=await M.hash(vid);s.media[kv]={data:vid};s.cards[0].frontMedia=[...(s.cards[0].frontMedia||[]),kv];
+ const e=await encode(s),staged=await stageRefs(null,e,7);assert.ok(staged.manifest.media[kv].every(r=>r.key.startsWith('b_')));assert.ok(staged.manifest.media[kv][0].size===900000);
+ assert.ok(refsOf(staged.manifest).length>0);assert.deepEqual(await decode(staged.manifest,k=>staged.parts[k]),s);
+});

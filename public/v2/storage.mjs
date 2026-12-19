@@ -34,9 +34,9 @@ export async function encode(s){
 }
 export function refsOf(manifest){
  if(manifest?.schema!==2||!manifest.sections||!manifest.media||!Number.isSafeInteger(manifest.totalBytes)||manifest.totalBytes<0||manifest.totalBytes>MAX_BYTES)throw Error('저장 목록 형식 오류');
- const refs=[...Object.values(manifest.sections).flat(),...Object.values(manifest.media).flat()];const seen=new Set();
+ const media=Object.values(manifest.media).flat(),big=new Set(media),refs=[...Object.values(manifest.sections).flat(),...media];const seen=new Set(); // a file's pieces may be 900KB whatever their key: a big save stages them under b_ keys (2026-12-19 '저장 목록 검증 실패' after a video upload)
  if(refs.length>MAX_PARTS)throw Error('저장 목록 한도 초과');
- for(const r of refs){if(!r||!/^([a-z]+|m_[a-f0-9]{64})_\d+$/.test(r.key)||! /^[a-f0-9]{64}$/.test(r.hash)||!Number.isInteger(r.size)||r.size<0||r.size>(r.key.startsWith('m_')?BIG_PART:PART_LIMIT)||seen.has(r.key))throw Error('저장 목록 검증 실패');seen.add(r.key)}
+ for(const r of refs){if(!r||!/^([a-z]+|m_[a-f0-9]{64})_\d+$/.test(r.key)||! /^[a-f0-9]{64}$/.test(r.hash)||!Number.isInteger(r.size)||r.size<0||r.size>(big.has(r)?BIG_PART:PART_LIMIT)||seen.has(r.key))throw Error('저장 목록 검증 실패');seen.add(r.key)}
  if(refs.reduce((n,r)=>n+r.size,0)!==manifest.totalBytes)throw Error('저장 크기 불일치');return refs
 }
 // Pieces this device already holds (same SHA-256 as the server's piece) are taken from here instead of downloaded again
