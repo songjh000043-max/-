@@ -7,6 +7,7 @@ async function open(page){await page.goto(url);await expect(page.locator('#main 
 async function make(page,kind,name,{grading='individual'}={}){if(!await page.locator('.home-heading h1').isVisible())await navTo(page,'home');await expect(page.locator('.home-heading h1')).toBeVisible();await page.locator('#main [data-action="direct-create"][data-kind="'+kind+'"]').click();if(kind==='deck'){await expect(page.locator('#main h1')).toHaveText('새 덱 만들기');await page.locator('#workName').fill(name);if(grading)await page.locator('[data-pref="gradingMode"][value="'+grading+'"]').check()}else{await page.locator('#itemName').fill(name);await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name,exact:true})).toBeVisible()}}
 async function startEditor(page){await page.locator('[data-action="write-cards"]').click();await page.locator('[data-action="bulk-detail"]').first().click();await expect(page.locator('#cardType')).toBeVisible()}
 async function save(page){await page.locator('[data-action="save-card"]').click();await expect(page.locator('[data-action="bulk-save"]')).toBeVisible();await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('#workName')).toBeVisible()}
+async function act(page,a){await page.locator('.active-study').first().waitFor();const l=page.locator('[data-action="'+a+'"]').first();if(!await l.isVisible())await openOpts(page);await l.click()} // 컴퓨터: 공유·수정·삭제 live in the 三 bar (2026-12-19)
 async function openOpts(page){await page.locator('.active-study').first().waitFor();const t=page.locator('.study-opts-toggle');if(await t.isVisible()&&await t.getAttribute('aria-expanded')!=='true')await t.click()}
 async function navTo(page,route){if(await page.locator('#menu').isVisible()&&!await page.locator('#sidebar').evaluate(el=>el.classList.contains('open')))await page.locator('#menu').click();await page.locator('[data-nav="'+route+'"]').click();await page.waitForFunction(()=>!document.getAnimations().some(a=>a.id==='menu-enter'&&a.playState==='running'))} // the menu page glides in; clicking a button mid-glide can miss it on slow CI
 async function setAutoMove(page,value){const chain=await page.locator('.crumb button[data-id]').evaluateAll(els=>els.map(el=>el.dataset.id));await navTo(page,'settings');await expect(page.locator('#main h1')).toHaveText('설정');await page.locator('[data-pref="autoCorrectQuiz"]').setChecked(value);await navTo(page,'home');/* 홈 comes back to the folder it was left at */await expect.poll(()=>page.locator('.crumb button[data-id]').evaluateAll(els=>els.map(el=>el.dataset.id))).toEqual(chain)}
@@ -397,7 +398,7 @@ test('unrated decks keep start label and title and description edit inline',asyn
 
 test('study pencil edits the current card without leaving or duplicating it',async({page})=>{
  await open(page);await make(page,'deck','Quick edit');await startEditor(page);await page.locator('#frontEditor').fill('Old question');await page.locator('#backEditor').fill('Old answer');await save(page);await finishDeck(page);
- await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('.study-card-actions [data-action="study-edit"]').click();await page.locator('#quick-front').fill('New question');await page.locator('#quick-back').fill('New answer');await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('New question');await expect(page.locator('.study-position')).toHaveText('1 / 1');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('New answer');await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.deck-total')).toHaveText('0 / 1');await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('New question'); // answer seen but not rated: coming back shows the question again (2026-12-13)
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-edit');await page.locator('#quick-front').fill('New question');await page.locator('#quick-back').fill('New answer');await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('New question');await expect(page.locator('.study-position')).toHaveText('1 / 1');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('New answer');await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.deck-total')).toHaveText('0 / 1');await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('New question'); // answer seen but not rated: coming back shows the question again (2026-12-13)
 });
 
 test('study progress, inline shortcuts, manual reveal, split controls and restart',async({page})=>{
@@ -477,7 +478,7 @@ test('study → 설정/휴지통 → 홈 brings the same card back; 홈 straight
 test('card edit has no shortcut (2026-12-19): the pencil still opens quick edit, D does nothing',async({page})=>{
  await page.setViewportSize({width:1440,height:850});await open(page);await make(page,'deck','Edit key');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
  await expect(page.locator('.study-edit-control [data-key-action="edit"]')).toHaveCount(0);await page.keyboard.press('d');await page.waitForTimeout(300);await expect(page.locator('#modal')).not.toBeVisible();
- await page.locator('[data-action="study-edit"]').click();await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
+ await act(page,'study-edit');await expect(page.locator('#quick-front')).toHaveValue('Question');await page.locator('#modal .modal-close').click();
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="edit"]')).toHaveCount(0);await expect(page.locator('[data-key-action="remove"]')).toHaveCount(0)
 });
 
@@ -531,7 +532,7 @@ test('imported card changes prompt for linked decks with all selected and allow 
  await deck('Imported linked').locator('[data-action="open-deck"]').click();await page.locator('.cardrow [data-action="edit-card"]').click();await expect(page.locator('#cardShuffle')).toHaveCount(0);await page.locator('#quick-front').fill('Updated question');await page.locator('#modalOK').click();await expect(page.locator('#workName')).toBeVisible();await page.locator('[data-action="work-commit"]').click();await expect(page.locator('#modalTitle')).toHaveText('수정사항을 반영할 덱');await expect(page.locator('[data-linked-deck]')).toBeChecked();await page.locator('#modalOK').click();await expect(page.locator('.home-heading h1')).toBeVisible();
  await deck('Original linked').locator('[data-action="open-deck"]').click();await expect(page.locator('.cardrow h3')).toHaveText('Updated question');await page.locator('.cardrow [data-action="edit-card"]').click();await page.locator('#quick-front').fill('Only original');await page.locator('#modalOK').click();await expect(page.locator('#workName')).toBeVisible();await page.locator('[data-action="work-commit"]').click();await expect(page.locator('[data-linked-deck]')).toBeChecked();await page.locator('[data-linked-deck]').uncheck();await page.locator('#modalOK').click();await expect(page.locator('.home-heading h1')).toBeVisible();
  await deck('Imported linked').locator('[data-action="open-deck"]').click();await expect(page.locator('.cardrow h3')).toHaveText('Updated question');await page.locator('[data-action="home"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();
- await deck('Imported linked').locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-edit"]').click();await page.locator('#quick-back').fill('Shared answer');await page.locator('#modalOK').click();await expect(page.locator('#modalTitle')).toHaveText('수정사항을 반영할 덱');await expect(page.locator('[data-linked-deck]')).toBeChecked();await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();
+ await deck('Imported linked').locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-edit');await page.locator('#quick-back').fill('Shared answer');await page.locator('#modalOK').click();await expect(page.locator('#modalTitle')).toHaveText('수정사항을 반영할 덱');await expect(page.locator('[data-linked-deck]')).toBeChecked();await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await page.locator('[data-action="study-exit"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();
  await deck('Original linked').locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Only original');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('Shared answer')
 });
 
@@ -658,7 +659,16 @@ test('list rows: icons wait in a tray — swipe left or press 三 to slide the r
  await ft.locator('.row-actions [data-action="star"]').click();await expect(ft).toHaveClass(/more-open/); // ☆ keeps it open
  await page.mouse.click(5,300);await expect(ft).not.toHaveClass(/more-open/); // a tap elsewhere closes it
  await page.setViewportSize({width:1280,height:800});await expect(page.locator('.tile-more').first()).toBeVisible();await expect(ft.locator('[data-action="delete"]')).toBeHidden();
- await dt.locator('.tile-more').click();await dt.locator('.row-actions [data-action="open-deck"]').click();await expect(page.locator('.workshop')).toBeVisible();
+ // 2026-12-19: the tray also holds 복사 · 복제 (decks and folders); 복제 makes a copy right away, 복사 waits for 붙여넣기
+ await expect(dt.locator('.row-actions [data-action="item-copy"]')).toHaveCount(1);await expect(ft.locator('.row-actions [data-action="duplicate"]')).toHaveCount(1);
+ await dt.locator('.tile-more').click();await dt.locator('.row-actions [data-action="duplicate"]').click();await expect(page.locator('.decktile').filter({hasText:'Slim D'})).toHaveCount(2);
+ await page.locator('.decktile').filter({hasText:'Slim D'}).first().locator('.tile-more').click();await page.locator('.decktile.more-open .row-actions [data-action="item-copy"]').click();await expect(page.locator('[data-action="clip-paste"]')).toBeVisible();
+ // the study drawer: [▶ 이어서 학습][↺ 처음부터 학습][오답 복습]; a closed row's title opens it, an open row's title renames
+ const d1=page.locator('.decktile').filter({hasText:'Slim D'}).first();await d1.locator('h3').click();await expect(d1).toHaveClass(/study-open/);await expect(d1.locator('.study-drawer [data-mode="restart"]')).toHaveText('↺ 처음부터 학습');await expect(d1.locator('h3')).not.toHaveAttribute('contenteditable',/./);
+ await d1.locator('h3').click();await expect(d1.locator('h3')).toHaveAttribute('contenteditable',/./);await page.keyboard.press('Escape');
+ await d1.locator('.compact-progress').click();await expect(d1).not.toHaveClass(/study-open/); // folds back
+ // 선택 모드: a tap on the row selects it — no need to hit the checkbox
+ await page.locator('[data-action="select-mode"]').first().click();await d1.locator('.compact-progress').click();await expect(d1.locator('input[data-select]')).toBeChecked();await d1.locator('.compact-progress').click();await expect(d1.locator('input[data-select]')).not.toBeChecked();
 });
 test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
  await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
@@ -724,10 +734,10 @@ async function addBasic(page,front,back){await page.waitForTimeout(400);if(!awai
 test('current card can be deleted during study after confirmation and restored from the toast',async({page})=>{
  await open(page);await make(page,'deck','Delete in study');for(const n of ['A','B','C'])await addBasic(page,'Q'+n,'Ans'+n);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
- await page.locator('[data-action="study-delete"]').click();await expect(page.locator('#modal')).toBeVisible();await expect(page.locator('#modalTitle')).toHaveText('카드를 삭제할까요?');await page.locator('#modal .modal-close').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
- await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();await expect(page.locator('.study-position')).toHaveText('1 / 2');await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('#toast')).toContainText('휴지통');
+ await act(page,'study-delete');await expect(page.locator('#modal')).toBeVisible();await expect(page.locator('#modalTitle')).toHaveText('카드를 삭제할까요?');await page.locator('#modal .modal-close').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
+ await act(page,'study-delete');await page.locator('#modalOK').click();await expect(page.locator('.study-position')).toHaveText('1 / 2');await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('#toast')).toContainText('휴지통');
  await page.locator('#toast button').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
- await page.locator('[data-action="study-delete"]').click();await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
+ await act(page,'study-delete');await expect(page.locator('#modal')).toBeVisible();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('QB');await expect(page.locator('.study-position')).toHaveText('1 / 2');
  await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');await expect(page.getByText('QA')).toBeVisible();
  // restoring from the trash puts it back in its deck and in the paused study session, at the same spot
  await page.locator('[data-action="restore"]').first().click();await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
@@ -752,13 +762,13 @@ test('explanation tables render in study, convert pasted spreadsheet cells and i
 test('labs field renders a compact panel; quick edit moves selected stem text into labs and edits photos',async({page})=>{
  await open(page);await make(page,'deck','Labs');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('발열로 내원하였다.\n혈압 90/60 mmHg, 맥박 112회/분\n가장 적절한 치료는?');await page.locator('#cardLabs').fill('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL');await page.locator('#choices').fill('ERCP\n항생제');await page.locator('#correctChoice').fill('1');await save(page);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();expect(await page.locator('.lab-panel').evaluate(el=>el.textContent)).toBe('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL');expect(await page.locator('.lab-panel').evaluate(el=>getComputedStyle(el).whiteSpace)).toBe('pre-wrap');
- await page.locator('[data-action="study-edit"]').click();const front=page.locator('#quick-front');await expect(front).toBeVisible();
+ await act(page,'study-edit');const front=page.locator('#quick-front');await expect(front).toBeVisible();
  await front.evaluate(el=>{const t='혈압 90/60 mmHg, 맥박 112회/분';const a=el.value.indexOf(t);el.focus();el.setSelectionRange(a,a+t.length)});await page.locator('[data-quick-move-labs]').click();
  await expect(front).toHaveValue('발열로 내원하였다.\n가장 적절한 치료는?');await expect(page.locator('#quick-labs')).toHaveValue('AST 182 U/L, ALT 205 U/L\n백혈구 18,500/㎕; CRP 18.2 mg/dL\n혈압 90/60 mmHg, 맥박 112회/분');
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC','base64');
  await page.locator('[data-quick-file="front"]').setInputFiles({name:'a.png',mimeType:'image/png',buffer:png});await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(1);
  await page.locator('#modalOK').click();await expect(page.locator('.photo-mcq-media img, .question img')).toHaveCount(1);await expect(page.locator('.lab-panel')).toContainText('맥박 112회/분');await expect(page.locator('.prompt').first()).not.toContainText('mmHg');
- await page.locator('[data-action="study-edit"]').click();await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(1);await page.locator('[data-quick-remove="front"]').click();await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(0);await page.locator('#modalOK').click();await expect(page.locator('.question img')).toHaveCount(0);
+ await act(page,'study-edit');await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(1);await page.locator('[data-quick-remove="front"]').click();await expect(page.locator('[data-quick-media="front"] img')).toHaveCount(0);await page.locator('#modalOK').click();await expect(page.locator('.question img')).toHaveCount(0);
 });
 test('JSON labs, problem and description keys import',async({page})=>{
  await open(page);await make(page,'deck','JSON labs');await page.locator('[data-action="attach-file"]').click();
@@ -846,10 +856,10 @@ test('each study choice has a copy button that copies its text without answering
 
 test('quick edit switches a flashcard to MCQ and back without leaving study',async({page})=>{
  await open(page);await make(page,'deck','Type switch');await startEditor(page);await page.locator('#frontEditor').fill('Capital of France?');await page.locator('#backEditor').fill('Paris');await save(page);await finishDeck(page);
- await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('.study-card-actions [data-action="study-edit"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-edit');
  await page.locator('#quick-type').selectOption('mcq');await expect(page.locator('#quick-back')).toHaveCount(0);await expect(page.locator('.qc-text').first()).toHaveValue('Paris');await expect(page.locator('.qc-correct').first()).toHaveAttribute('aria-pressed','true');await expect(page.locator('#quick-front')).toHaveValue('Capital of France?');
  await page.locator('.qc-text').nth(1).fill('Lyon');await page.locator('.qc-text').nth(1).press('Enter');await page.locator('.qc-text').nth(2).fill('Nice');await page.locator('#modalOK').click();await expect(page.locator('.choice')).toHaveCount(3);await expect(page.locator('.study-question-body .tag')).toHaveText('객관식');
- await page.locator('.study-card-actions [data-action="study-edit"]').click();await page.locator('#quick-type').selectOption('basic');await expect(page.locator('#quick-back')).toHaveValue('Paris');await page.locator('#modalOK').click();
+ await act(page,'study-edit');await page.locator('#quick-type').selectOption('basic');await expect(page.locator('#quick-back')).toHaveValue('Paris');await page.locator('#modalOK').click();
  await expect(page.locator('.choice')).toHaveCount(0);await expect(page.locator('.prompt')).toHaveText('Capital of France?');await page.locator('[data-action="study-submit"]').click();await expect(page.locator('.prompt')).toHaveText('Paris');
 });
 
@@ -862,7 +872,7 @@ test('new decks start with 개별: picking a choice grades it with the explanati
 
 test('quick edit attaches a photo to one choice and study shows it inside that choice',async({page})=>{
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Choice photos');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('Which picture?');await page.locator('#choices').fill('Left\nRight');await page.locator('#correctChoice').fill('2');await save(page);await finishDeck(page,{manual:true});
- await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('.study-card-actions [data-action="study-edit"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-edit');
  await expect(page.locator('.quick-opt-row')).toHaveCount(2);await expect(page.locator('.qc-text').nth(1)).toHaveValue('Right');
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC','base64');
  await page.locator('[data-quick-file="opt-1"]').setInputFiles({name:'r.png',mimeType:'image/png',buffer:png});await expect(page.locator('[data-quick-media="opt-1"] img')).toHaveCount(1);
@@ -919,7 +929,7 @@ test('MCQ retry button clears the answer for an immediate retry; choice photo zo
 test('deleting a copied card asks about its linked copy in the original deck',async({page})=>{
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Origin');await startEditor(page);await page.locator('#frontEditor').fill('Linked Q');await page.locator('#backEditor').fill('A');await save(page);await finishDeck(page);
  await make(page,'deck','Copy');await page.locator('[data-action="work-copy"]').click();await page.locator('[data-action="shelf-deck"]').first().click();await page.locator('[data-source-row]').filter({hasText:'Linked Q'}).locator('input[data-copy-id]').check();await page.locator('[data-action="shelf-add"]').click();await expect(page.locator('.work-target [data-item-kind=card]')).toHaveCount(1);await finishDeck(page,{manual:true});
- const copy=page.locator('.decktile').filter({hasText:'Copy'});await copy.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();
+ const copy=page.locator('.decktile').filter({hasText:'Copy'});await copy.locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-delete');await page.locator('#modalOK').click();
  await expect(page.locator('#modalTitle')).toHaveText('함께 삭제할 덱');await expect(page.locator('#modalBody [data-linked-deck]')).toHaveCount(1);await page.locator('#modalOK').click();
  await page.locator('[data-nav="home"]').click();await expect(page.locator('.decktile').filter({hasText:'Origin'}).locator('.deck-total')).toHaveText('0 / 0');
 });
@@ -966,10 +976,10 @@ test('JSON export from home selection, deck editing selection and the study shar
  const data=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(data.format).toBe('daily-cards');expect(data.cards.map(c=>c.front)).toEqual(['QA','QB']);expect(data.cards[0].back).toBe('AnsA');
  await page.locator('#main [data-action="select-mode"]').last().click();await expect(page.locator('.decktile input[data-select]')).toHaveCount(0);await page.waitForTimeout(300);
  const [dl3]=await Promise.all([page.waitForEvent('download'),(async()=>{await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="json"]').click()})()]);expect(JSON.parse((await import('node:fs')).readFileSync(await dl3.path(),'utf8')).cards).toHaveLength(2);
- await expect(page.locator('#modal')).not.toBeVisible();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.active-study')).toBeVisible();await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(5);
+ await expect(page.locator('#modal')).not.toBeVisible();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.active-study')).toBeVisible();await act(page,'study-share');await expect(page.locator('#modal [data-share]')).toHaveCount(5);
  // the card as a picture in the PDF sheet layout (2026-12-19)
  const [png]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="img-file"]').click()]);const bytes=(await import('node:fs')).readFileSync(await png.path());expect(bytes.subarray(1,4).toString()).toBe('PNG');expect(bytes.length).toBeGreaterThan(3000);await expect(page.locator('#cardShot')).toHaveCount(0);
- await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share]')).toHaveCount(5);
+ await act(page,'study-share');await expect(page.locator('#modal [data-share]')).toHaveCount(5);
  const [dl2]=await Promise.all([page.waitForEvent('download'),page.locator('#modal [data-share="json-file"]').click()]);const one=JSON.parse((await import('node:fs')).readFileSync(await dl2.path(),'utf8'));expect(one.cards).toHaveLength(1);expect(one.cards[0].front).toBe('QA');
 });
 test.describe('touch screens',()=>{test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
@@ -982,7 +992,7 @@ test.describe('touch screens',()=>{test.use({hasTouch:true,isMobile:true,viewpor
 });
 test('clicking a trash entry shows everything inside it and folds back',async({page})=>{
  await open(page);await make(page,'deck','Peek');await addBasic(page,'Peek question','Peek answer');await finishDeck(page,{manual:true});
- await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-delete');await page.locator('#modalOK').click();await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');
  await expect(page.locator('.trash-detail')).toHaveCount(0);await page.locator('.trash-body').first().click();
  await expect(page.locator('.trash-detail')).toBeVisible();await expect(page.locator('.trash-detail .td-front')).toHaveText('Peek question');await expect(page.locator('.trash-detail .td-back')).toContainText('Peek answer');await expect(page.locator('.trash-detail .td-pos')).toHaveText('1번째');
  await page.locator('.trash-body').first().click();await expect(page.locator('.trash-detail')).toHaveCount(0);
@@ -1025,8 +1035,8 @@ test('the admin edits shared-drive cards in place and the change is written to t
   await window.__dcUseSharedDrive({isAdmin:true,email:'admin@test',read:async()=>({revision:window.__shared.revision,manifest:null,state:structuredClone(window.__shared.state)}),head:async()=>window.__shared.revision,
    write:async(state,base)=>{if(base.revision!==window.__shared.revision)throw Error('stale');window.__shared={revision:base.revision+1,state:structuredClone(state),writes:window.__shared.writes+1};return{revision:window.__shared.revision,manifest:null,state}}})});
  const sec=page.locator('.shared-section');await expect(sec.locator('.decktile')).toHaveCount(1);await expect(sec.locator('[data-action="open-deck"]')).toBeVisible();
- await sec.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Old front');await expect(page.locator('[data-action="study-edit"]')).toBeVisible();
- await page.locator('[data-action="study-edit"]').click();await page.locator('#quick-front').fill('New front');await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('New front');
+ await sec.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Old front');await expect(page.locator('[data-action="study-edit"]')).toHaveCount(1);
+ await act(page,'study-edit');await page.locator('#quick-front').fill('New front');await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('New front');
  await expect.poll(()=>page.evaluate(()=>window.__shared.state.cards.find(c=>c.id==='c1')?.front)).toBe('New front');
  const sh=await page.evaluate(()=>window.__shared);expect(sh.writes).toBe(1);expect(sh.state.decks[0].sourceId).toBe('orig');expect(sh.state.decks[0].shared).toBeUndefined();expect(sh.state.decks[0].studySettings).toBeUndefined();expect(sh.state.cards).toHaveLength(2);
  // deck edit works on the shared deck too
@@ -1040,7 +1050,7 @@ test('per-choice explanations: imported from JSON, shown under each choice once 
  await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.choice-note')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="0"]').evaluate(e=>e.click());await expect(page.locator('.choice[data-index="0"] .choice-note')).toHaveText('A is wrong because');await expect(page.locator('.question .answer')).toContainText('overall');
- await page.locator('[data-action="study-edit"]').click();await page.locator('.quick-onote').nth(1).fill('B is right');await page.locator('#modalOK').click();
+ await act(page,'study-edit');await page.locator('.quick-onote').nth(1).fill('B is right');await page.locator('#modalOK').click();
  await expect(page.locator('.choice[data-index="1"] .choice-note')).toHaveText('B is right');
 });
 test('folder reset clears the study records of every deck inside it (sub-folders too), with undo',async({page})=>{
@@ -1114,7 +1124,7 @@ test('no AI asking: no ✦ on the card, no AI choice in settings; wrong answers 
  await make(page,'deck','No AI');await page.locator('[data-action="attach-file"]').click();
  await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'PBC 설명',options:['AMA 양성','남성에 많다'],correctIndex:0,explanation:'AMA'}]))});await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-card-head')).toBeVisible();await expect(page.locator('[data-action="study-ask-ai"]')).toHaveCount(0);
- await page.locator('[data-action="study-share"]').click();await expect(page.locator('#modal [data-share="ai"]')).toBeVisible();await expect(page.locator('#modal [data-share="ask"]')).toHaveCount(0);await page.locator('#modal .modal-close').click();
+ await act(page,'study-share');await expect(page.locator('#modal [data-share="ai"]')).toBeVisible();await expect(page.locator('#modal [data-share="ask"]')).toHaveCount(0);await page.locator('#modal .modal-close').click();
  await page.locator('[data-action="study-choice"][data-index="1"]').evaluate(e=>e.click());await page.locator('[data-rating="missed"]').click();await expect(page.locator('.summary-view')).toBeVisible();
  const copy=page.locator('[data-action="study-copy-missed"]');await expect(copy).toContainText('오답 1장 복사');await copy.click();await expect(page.locator('#toast')).toContainText('복사');expect(await page.evaluate(()=>window.__opened)).toEqual([]);
  await page.locator('[data-action="study-exit"],[data-action="study-home"]').first().click().catch(()=>{});await navTo(page,'settings');await expect(page.locator('.ai-target')).toHaveCount(0);await expect(page.getByText('AI 도우미')).toHaveCount(0);
@@ -1168,7 +1178,7 @@ test('the study gauge shows the whole deck even in 오답 복습',async({page})=
 test('quick edit choices are rows: the answer stays with its choice through insert, delete, paste and drag',async({page})=>{
  await page.setViewportSize({width:1280,height:900});await open(page);await make(page,'deck','Rows');await page.locator('[data-action="attach-file"]').click();
  await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Pick C',options:['A','B','C'],correctIndex:2,optionNotes:['','','C note']}]))});await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
- await page.locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-edit"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-edit');
  const texts=()=>page.locator('.qc-text').evaluateAll(e=>e.map(x=>x.value)),marks=()=>page.locator('.qc-correct').evaluateAll(e=>e.map(x=>x.getAttribute('aria-pressed')==='true'));
  expect(await marks()).toEqual([false,false,true]);
  await page.locator('.qchoice').first().locator('[data-qc-insert]').click();await page.keyboard.type('A2');expect(await texts()).toEqual(['A','A2','B','C']);expect(await marks()).toEqual([false,false,false,true]); // insert keeps ✓ on C
@@ -1198,7 +1208,7 @@ test('빈칸 editing: mouse drag makes a blank at once, touch/keyboard selection
  await expect(ed.locator('.cz-blank')).toHaveText('Kupffer cell');await expect(row.locator('[data-field="front"]')).toHaveValue('간의 대식세포는 {{Kupffer cell}} 이다');await expect(row.locator('.cz-count')).toHaveText('빈칸 1개');
  await page.locator('[data-action="bulk-save"]').click();await page.locator('#modalOK').click();await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});
  // quick edit in study: add a second blank, then remove the first
- await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.blank')).toHaveCount(1);await page.locator('[data-action="study-edit"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.blank')).toHaveCount(1);await act(page,'study-edit');
  const q=page.locator('#quick-front-editor');await expect(q.locator('.cz-blank')).toHaveCount(1);const box=await q.evaluate(el=>{const t=[...el.childNodes].find(n=>n.nodeType===3&&n.data.includes('대식세포')),i=t.data.indexOf('대식세포'),r=document.createRange();r.setStart(t,i);r.setEnd(t,i+4);const b=r.getBoundingClientRect();return {x:b.left,y:b.top+b.height/2,w:b.width}});
  await page.mouse.move(box.x+1,box.y);await page.mouse.down();await page.mouse.move(box.x+box.w-1,box.y,{steps:6});await expect(page.locator('#modal .cz-pop:not([hidden])')).toHaveCount(0);await page.mouse.up();await expect(q.locator('.cz-blank')).toHaveCount(2);await expect(q.locator('.cz-blank').first()).toHaveText('대식세포');
  const kc=q.locator('.cz-blank').filter({hasText:'Kupffer cell'});await kc.hover();await expect(page.locator('#modal .cz-pop:not([hidden])')).toHaveCount(0);await expect.poll(()=>kc.evaluate(el=>getComputedStyle(el).backgroundSize)).not.toMatch(/^0px/);await kc.click();
@@ -1272,7 +1282,7 @@ test('linked-deck chooser labels a shared-drive copy and leaves it unticked when
  await page.evaluate(async()=>{const st={schema:2,folders:[],decks:[{id:'sd',name:'13. Old name',folderId:null,color:'#57c84d',description:'',sourceId:'md'}],cards:[{id:'c1',deckId:'sd',type:'basic',front:'Linked Q',back:'A',sourceId:'m1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
   await window.__dcUseSharedDrive({isAdmin:true,email:'admin@test',read:async()=>({revision:1,manifest:null,state:structuredClone(st)}),head:async()=>1,write:async()=>{throw Error('no write expected')}})});
  await navTo(page,'home');await expect(page.locator('.shared-section .decktile')).toHaveCount(1);
- await page.locator('.decktile').filter({hasText:'16. Mine'}).locator('[data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-delete"]').click();await page.locator('#modalOK').click();
+ await page.locator('.decktile').filter({hasText:'16. Mine'}).locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-delete');await page.locator('#modalOK').click();
  await expect(page.locator('#modalTitle')).toHaveText('함께 삭제할 덱');const opt=page.locator('#modalBody .linked-deck-option.shared-option');await expect(opt).toHaveCount(1);
  await expect(opt).toContainText('13. Old name');await expect(opt).toContainText('공유 드라이브');await expect(opt.locator('[data-linked-deck]')).not.toBeChecked();
 });
@@ -1355,7 +1365,7 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  const mid=await q.locator('.img-answer').evaluate(e=>{const a=e.closest('.img-answer-main').getBoundingClientRect(),r=e.closest('.img-answer-row').getBoundingClientRect();return Math.abs((a.left+a.right)/2-(r.left+r.right)/2)});expect(mid).toBeLessThan(3);
  // not graded by itself: the rating is the user's (다시 보기 / 암기 완료), no auto move
  await page.waitForTimeout(400);await expect(q).toHaveClass(/study-type-image/);await expect(page.locator('.cs-cell.cs-missed,.cs-cell.cs-known')).toHaveCount(0);
- await expect(q.locator('.exp-drop-body')).not.toBeVisible();await q.locator('.exp-drop summary').click();await expect(q.locator('.exp-drop-body')).toContainText('심첨부');await q.locator('.img-answer').click();await expect(q.locator('.exp-drop-body')).not.toBeVisible();await page.keyboard.press('KeyS');await expect(q.locator('.exp-drop-body')).toBeVisible();await page.keyboard.press('KeyS');await expect(q.locator('.exp-drop-body')).not.toBeVisible(); /* S = 해설 펼치기/접기 (2026-12-19) */await q.locator('.exp-drop summary').click();await expect(q.locator('.exp-drop-body')).toBeVisible();
+ await expect(q.locator('.exp-drop-body')).not.toBeVisible();await q.locator('.exp-drop summary').click({position:{x:8,y:8}});await expect(q.locator('.exp-drop-body')).toContainText('심첨부');await q.locator('.img-answer').click();await expect(q.locator('.exp-drop-body')).not.toBeVisible();await page.keyboard.press('KeyS');await expect(q.locator('.exp-drop-body')).toBeVisible();await page.keyboard.press('KeyS');await expect(q.locator('.exp-drop-body')).not.toBeVisible(); /* S = 해설 펼치기/접기 (2026-12-19) */await q.locator('.exp-drop summary').click({position:{x:8,y:8}});await expect(q.locator('.exp-drop-body')).toBeVisible();await page.keyboard.press('KeyS');await expect(q.locator('.exp-drop-body')).not.toBeVisible();await q.locator('.exp-key').click();await expect(q.locator('.exp-drop-body')).not.toBeVisible();await page.keyboard.press('KeyG');await expect(page.locator('.exp-key kbd')).toHaveText('G'); /* the chip changes the key, it doesn't open 해설 */await page.keyboard.press('KeyG');await expect(q.locator('.exp-drop-body')).toBeVisible();
  await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();
  await expect(q).toHaveClass(/study-type-text/);await expect(q.locator('#studyAnswer')).toHaveCount(0);
  await page.locator('[data-action="study-submit"]').first().click();await expect(q.locator('.answer')).toContainText('락툴로스');await expect(q).toHaveClass(/study-type-text/);
@@ -1396,7 +1406,7 @@ test('a question can hold a table: drawn as a table in study, and quick edit has
  await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
  const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');
  await expect(q.locator('.prompt .stem-rich table th').first()).toHaveText('검사');await expect(q.locator('.prompt .stem-rich tbody tr')).toHaveCount(2);await expect(q.locator('.prompt')).not.toContainText('|---|');
- await page.locator('[data-action="study-edit"]').first().click();await expect(page.locator('#quick-front')).toHaveValue(front);
+ await act(page,'study-edit');await expect(page.locator('#quick-front')).toHaveValue(front);
  await page.locator('#quick-front').evaluate(el=>{el.value='새 문제';el.setSelectionRange(el.value.length,el.value.length);const dt=new DataTransfer();dt.setData('text/plain','이름\t값\nK\t5.9\n');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))});
  await expect(page.locator('#quick-front')).toHaveValue(/\| 이름 \| 값 \|/);
  await page.locator('.table-field:has(#quick-front) [data-insert-table]').click();await expect(page.locator('#quick-front')).toHaveValue(/\| 구분 \| 내용 \|/);
@@ -1429,7 +1439,7 @@ test('phone: grading an MCQ keeps the text size; a long explanation folds behind
 
 test('quick edit: closing with changes asks first (stay / leave without saving); no changes closes right away',async({page})=>{
  await open(page);await make(page,'deck','Leave guard');await addBasic(page,'Q1','A1');await finishDeck(page,{manual:true});
- await page.locator('[data-action="study"][data-mode="continue"]').click();const edit=page.locator('.study-card-actions [data-action="study-edit"]');
+ await page.locator('[data-action="study"][data-mode="continue"]').click();const edit={click:()=>act(page,'study-edit')};
  await edit.click();await expect(page.locator('#quick-front')).toBeVisible();await page.waitForTimeout(100);await page.locator('#modal .modal-close').click();await expect(page.locator('#modal')).not.toBeVisible();
  await edit.click();await page.waitForTimeout(100);await page.locator('#quick-front').fill('Q1 changed');await page.locator('#modal .modal-close').click();
  await expect(page.locator('#modal .leave-bar')).toBeVisible();await expect(page.locator('#modal')).toBeVisible();await page.locator('#modal .leave-stay').click();await expect(page.locator('#modal .leave-bar')).toHaveCount(0);await expect(page.locator('#quick-front')).toHaveValue('Q1 changed');
