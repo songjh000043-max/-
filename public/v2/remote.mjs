@@ -1,6 +1,6 @@
 
 import {migrateLegacy,hash} from './model.mjs';
-import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts} from './storage.mjs';
+import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,seedMedia} from './storage.mjs';
 const conflict=()=>new Error('SYNC_CONFLICT');
 /* Explicitly invoked by v2 only. Legacy cloud document remains unchanged. */
 // Saved snapshots ('이전 기록', user 2026-12-19): a snapshot is made only when cards were added or deleted, plus the first save of
@@ -96,6 +96,7 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   }
  }
  async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{}}={}){
+  if(base.kind==='v2')seedMedia(state,base.manifest); // files the server already has are not cut and hashed again (seconds on a phone)
   const encoded=await encode(state),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   await onPrepared({digest,revision:rev});
   const now=Date.now(),key=await cardsKey(state),prev=base.kind==='v2'?base.manifest:null,snap=wantSnapshot(prev,key,now);
@@ -103,6 +104,7 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   if(snap){const archive=await prepareHistory(encoded,await priorArchive(base),rev,base);history=historyData(rev,archive,state,now)}
   let next=reuseRefs(base.manifest,encoded),delta=planWrites(base.manifest,next);
   Object.assign(next.manifest,snap?{cardsKey:key,snapRev:rev,snapAt:now}:{cardsKey:prev.cardsKey,snapRev:prev.snapRev,snapAt:prev.snapAt});
+  next.manifest.savedAt=now; // '이전 기록' lists the latest save (the head) with its time, snapshots or not (2026-12-19)
   if(!delta.requiresStaging&&delta.changed.length+delta.removed.length+2<=449&&delta.writeBytes+(history?new TextEncoder().encode(JSON.stringify(history)).length:0)+2048<=5.5*1024*1024){
    await api.runTransaction(fs,async tx=>{
     await checkBase(tx,base);
@@ -167,5 +169,7 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   }finally{pruning=false}
  }
  async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
- return{read,write,head,recover,listHistory,readHistory,readBase,pruneHistory}
+ // Live: the other device's save shows up here within a second or two (2026-12-19 '컴퓨터에서 하다가 폰을 열면 반영이 너무 오래 걸려').
+ function watch(cb){if(!api.onSnapshot)return ()=>{};return api.onSnapshot(manifestRef,snap=>{try{cb(snap.exists()?snap.data().revision:0)}catch(e){console.warn(e)}},e=>console.warn('watch',e.message))}
+ return{read,write,head,recover,listHistory,readHistory,readBase,pruneHistory,watch}
 }

@@ -32,7 +32,7 @@ export function historyChoices(remote,entries=[]){
  const valid=entries.filter(x=>Number.isSafeInteger(x.revision)&&x.revision>0&&x.revision<=remote.revision);
  const current=remote.kind==='v2'?valid.find(x=>x.revision===remote.revision):null;
  const previous=remote.kind==='v2'?[...new Map(valid.filter(x=>x.revision<remote.revision).map(x=>[x.revision,x])).values()].sort((a,b)=>b.revision-a.revision):[];
- return [{...latest,savedAt:current?.savedAt??null},...previous.map(x=>({...x,latest:false}))]
+ return [{...latest,savedAt:current?.savedAt??(Number.isFinite(remote.manifest?.savedAt)?remote.manifest.savedAt:null)},...previous.map(x=>({...x,latest:false}))]
 }
 export function historyRows(entries){return entries.map(x=>'<label class="history-version"><input type="radio" name="historyVersion" value="'+(x.latest?'latest':x.revision)+'" '+(x.latest?'checked':'')+'><span><strong>'+esc(x.savedAt?new Date(x.savedAt).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'저장 시각 미상')+(x.latest?' <small class="history-latest">최신 저장본</small>':'')+'</strong><span class="small muted">버전 '+x.revision+' · 덱 '+x.decks+'개 · 카드 '+x.cards+'장</span></span></label>').join('')}
 /* Hosting preview URLs never open the production account or migrate cloud data. */
@@ -129,7 +129,7 @@ export async function initAccount(ctx,hooks){
   // A repeated notification for the connected account must not relock or reset the UI.
   if(user&&active?.key==='v2:account:'+user.uid&&isActive(active)&&!ctx.locked)return;
   const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;controls(true);status('계정 연결 중');
-  const previous=active;if(previous)clearTimeout(previous.conflictTimer);active=null;ctx.sharedDrive=null;
+  const previous=active;if(previous){clearTimeout(previous.conflictTimer);try{previous.unwatch?.()}catch{}}active=null;ctx.sharedDrive=null;
   try{
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
    if(!user){await hooks.setAccount('v2:guest',await ctx.read('v2:guest')||M.empty());login.textContent='Google 로그인';status('게스트 · 기기 내 저장');return}
@@ -164,7 +164,7 @@ export async function initAccount(ctx,hooks){
     if(!(head.kind===record.base.kind&&head.revision===record.base.revision)){status('다른 기기의 기록과 합치는 중');const m=await Promise.race([mergeUp(a,record),late(30000)]);if(g!==generation)return;record={state:m.state,base:baseOnly(m.result),version:record.version+1,dirty:false};await saveRecord(a,record)}
    }catch(e){console.warn('boot merge',e)}if(g!==generation)return}
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
-   a.record=record;active=a;ctx.sync=controller(a);ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
+   a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
    hooks.lock(false);await run(a);if(isActive(a))hooks.sharedReady?.()
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}

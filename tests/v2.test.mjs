@@ -625,3 +625,17 @@ test('a big video saved through the staging path (b_ keys) passes the list check
  const e=await encode(s),staged=await stageRefs(null,e,7);assert.ok(staged.manifest.media[kv].every(r=>r.key.startsWith('b_')));assert.ok(staged.manifest.media[kv][0].size===900000);
  assert.ok(refsOf(staged.manifest).length>0);assert.deepEqual(await decode(staged.manifest,k=>staged.parts[k]),s);
 });
+test('opening on another device: files already here are neither downloaded nor hashed again; the next save reuses their pieces (2026-12-19)',async()=>{
+ const {encode:enc,decode:dec,localParts,seedMedia,manifestDigest}=await import('../public/v2/storage.mjs');
+ const s=await M.migrateLegacy(old),vid='data:video/mp4;base64,'+'Q'.repeat(2100000),kv=await M.hash(vid),pic='data:image/png;base64,'+'P'.repeat(1000),kp=await M.hash(pic);s.media[kv]={data:vid};s.media[kp]={data:pic};s.cards[0].frontMedia=[...(s.cards[0].frontMedia||[]),kv,kp];
+ const e=await enc(s),changed=structuredClone(s);changed.cards[0].front='edited elsewhere';const e2=await enc(changed);
+ const asked=[];const got=await dec(e2.manifest,async k=>{asked.push(k);return e2.parts[k]},{local:await localParts(s)});
+ assert.deepEqual(got,changed);assert.ok(!asked.some(k=>k.startsWith('m_')),'no file piece downloaded: '+asked.join(','));
+ const copy=structuredClone(changed);seedMedia(copy,e2.manifest);assert.equal(await manifestDigest((await enc(copy)).manifest),await manifestDigest(e2.manifest));
+ const bad=structuredClone(changed);bad.media[kv]={data:vid+'AAAA'};assert.equal(seedMedia(bad,e2.manifest),0); // pieces that would not match are worked out again
+});
+test('the latest save is always first in 이전 기록, with its time (2026-12-19)',async()=>{
+ const {api}=fake(),remote=makeRemote(api,null,'u');let base=await remote.read(),s=await M.migrateLegacy(old);base=await remote.write(s,base);s=structuredClone(s);s.cards[0].front='study only';const t0=Date.now();base=await remote.write(s,base);
+ assert.ok(base.manifest.savedAt>=t0);const {historyChoices}=await import('../public/v2/account.mjs');const head=await remote.read();const list=historyChoices(head,await Promise.resolve([{revision:1,savedAt:1}]));
+ assert.equal(list[0].latest,true);assert.equal(list[0].revision,2);assert.ok(list[0].savedAt>=t0);assert.equal(list[1].revision,1);
+});

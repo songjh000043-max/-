@@ -48,16 +48,23 @@ export async function localParts(state){
  const map=new Map();try{
   const add=async(value,mediaKey)=>{for(const payload of cut(JSON.stringify(value),!!mediaKey))map.set(await hash(payload),{payload,mediaKey})};
   for(const k of sections)if(state[k]!==undefined)await add(state[k],null);
-  for(const k of Object.keys(state.media||{}))if(/^[a-f0-9]{64}$/.test(k))await add(state.media[k],k);
+  // Photos/videos are not hashed (145MB took seconds on a phone each time the app opened): a file's id IS the hash of its data,
+  // so decode() takes a local file whose id is in the server list as it is (sameMedia checks the piece sizes).
  }catch(e){console.warn('local parts',e);return null}
- localCache.set(state,map);return map
+ map.state=state;localCache.set(state,map);return map
 }
+// The pieces a file would be cut into, by size only (base64 / links are plain ASCII: one byte a character).
+function sameMedia(v,refs){if(!isPlain(v)||!Array.isArray(refs)||!refs.length||!ASCII.test(v.data)||/["\\]/.test(v.data))return false;const L=v.data.length+11,limit=L>BIG_AT?BIG_PART:PART_LIMIT,n=Math.max(1,Math.ceil(L/limit));if(refs.length!==n)return false;for(let i=0;i<n;i++)if(refs[i]?.size!==(i<n-1?limit:L-limit*(n-1)))return false;return true}
+// A file already on this device whose pieces the server list names: remember them, so the next save does not cut and hash it again.
+function remember(k,v,refs){mediaMemo.set(k,{value:v,data:v.data,refs:refs.map((r,i)=>({key:'m_'+k+'_'+i,hash:r.hash,size:r.size}))})}
+export function seedMedia(state,manifest){if(!state?.media||!manifest?.media)return 0;let n=0;for(const [k,refs] of Object.entries(manifest.media)){const v=state.media[k],m=mediaMemo.get(k);if(m&&m.data===v?.data)continue;if(v&&sameMedia(v,refs)){remember(k,v,refs);n++}}return n}
 export async function decode(manifest,read,{local=null}={}){
- const refs=refsOf(manifest),data=new Map(),fromHere=new Map(),need=[];
- for(const r of refs){const l=local?.get(r.hash);if(l&&bytes(l.payload)===r.size){data.set(r.key,l.payload);fromHere.set(r.key,l.mediaKey)}else need.push(r)}
+ const refs=refsOf(manifest),data=new Map(),fromHere=new Map(),need=[],kept={},skip=new Set(),lm=local?.state?.media;
+ if(lm)for(const [k,a] of Object.entries(manifest.media))if(/^[a-f0-9]{64}$/.test(k)&&lm[k]&&sameMedia(lm[k],a)){kept[k]=lm[k];remember(k,lm[k],a);for(const r of a)skip.add(r.key)}
+ for(const r of refs){if(skip.has(r.key))continue;const l=local?.get(r.hash);if(l&&bytes(l.payload)===r.size){data.set(r.key,l.payload);fromHere.set(r.key,l.mediaKey)}else need.push(r)}
  for(let i=0;i<need.length;i+=32)await Promise.all(need.slice(i,i+32).map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');data.set(r.key,d.payload)}));
  const parse=a=>{if(!Array.isArray(a)||!a.length)throw Error('누락된 데이터 구역');return JSON.parse(a.map(x=>data.get(x.key)).join(''))};
- const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');s.media[k]=parse(a);if(!a.every(r=>fromHere.get(r.key)===k)&&await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
+ const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');if(kept[k]){s.media[k]=kept[k];continue}s.media[k]=parse(a);if(!a.every(r=>fromHere.get(r.key)===k)&&await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
 }
 export function planWrites(previous,next){
  const old=new Map(previous?refsOf(previous).map(r=>[r.key,r]):[]),refs=refsOf(next.manifest),keys=new Set(refs.map(r=>r.key));
