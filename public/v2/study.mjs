@@ -59,7 +59,7 @@ async function settleSaves(){for(const f of [...laterWaits])f();await Promise.al
 function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
 async function persistNow(ctx,{rating=null,draw=true,later=0}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);capture(s);tick(s);
- const saved=copySession(s),deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
+ const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
  const seq=++saveSeq;if(later)await waitLater(later); // let the next screen / card paint and slide in before the heavy write
  if(changed)await ctx.mutate(state=>{
   for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)

@@ -906,9 +906,9 @@ test('shared drive tab: read-only mirror, study with private records, copy to my
   cards:[{id:'c1',deckId:'sd',type:'basic',front:'Shared Q1',back:'A1',frontMedia:[],backMedia:[]},{id:'c2',deckId:'sd',type:'basic',front:'Shared Q2',back:'A2',frontMedia:[],backMedia:[]},{id:'m1',deckId:'md',type:'basic',front:'Mine',back:'M',frontMedia:[],backMedia:[]}],
   ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
- const sharedSec=page.locator('.shared-section');await expect(sharedSec).toBeVisible();await expect(sharedSec.locator('.foldertile')).toHaveCount(1);
- expect(await page.evaluate(()=>document.querySelector('.shared-section').compareDocumentPosition(document.querySelector('.mine-head'))&Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+ await expect(page.locator('.shared-section')).toHaveCount(0);await expect(page.locator('.mine-head')).toBeVisible(); // 공유 드라이브 is its own menu item now (2026-12-19)
  await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(1);await expect(page.locator('.deckgrid[data-group="deck"] .decktile h3')).toHaveText('내 덱');await expect(page.locator('.foldergrid[data-group="folder"] .foldertile')).toHaveCount(0);
+ await navTo(page,'shared');await expect(page.locator('[data-nav="shared"]')).toHaveClass(/active/);const sharedSec=page.locator('.shared-section');await expect(sharedSec.locator('.foldertile')).toHaveCount(1);await expect(page.locator('.mine-head')).toHaveCount(0);
  await sharedSec.locator('.foldertile [data-action="open-folder"]').click();await expect(page.locator('#main h1')).toContainText('공유 드라이브');await expect(page.locator('[data-action="direct-create"],[data-action="select-mode"]')).toHaveCount(0);const tile=page.locator('.decktile');await expect(tile).toHaveCount(1);
  await expect(tile.locator('[data-action="open-deck"],[data-action="delete"],.deck-inline-edit,[data-action="grip"]')).toHaveCount(0);await expect(tile.locator('[data-action="share-copy"]')).toBeVisible();
  await tile.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Shared Q1');await expect(page.locator('[data-action="study-edit"],[data-action="study-delete"]')).toHaveCount(0);
@@ -916,7 +916,7 @@ test('shared drive tab: read-only mirror, study with private records, copy to my
  await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
  await page.locator('.decktile [data-action="share-copy"]').click();await expect(page.locator('#toast')).toContainText('내 드라이브에 복사');await expect(page.locator('.mine-head')).toBeVisible();
  const copy=page.locator('.deckgrid[data-group="deck"] .decktile').filter({hasText:'공유 덱'});await expect(copy).toHaveCount(1);await expect(copy.locator('.deck-total')).toHaveText('0 / 2');await expect(copy.locator('[data-action="open-deck"]')).toBeVisible();
- await page.reload();await page.locator('.shared-section .foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
+ await page.reload();await navTo(page,'shared');await page.locator('.shared-section .foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
 });
 
 test('MCQ retry button clears the answer for an immediate retry; choice photo zoom opens a viewer',async({page})=>{
@@ -1043,15 +1043,15 @@ test('the admin edits shared-drive cards in place and the change is written to t
   window.__shared={revision:1,state:st,writes:0};
   await window.__dcUseSharedDrive({isAdmin:true,email:'admin@test',read:async()=>({revision:window.__shared.revision,manifest:null,state:structuredClone(window.__shared.state)}),head:async()=>window.__shared.revision,
    write:async(state,base)=>{if(base.revision!==window.__shared.revision)throw Error('stale');window.__shared={revision:base.revision+1,state:structuredClone(state),writes:window.__shared.writes+1};return{revision:window.__shared.revision,manifest:null,state}}})});
- const sec=page.locator('.shared-section');await expect(sec.locator('.decktile')).toHaveCount(1);await expect(sec.locator('[data-action="open-deck"]')).toBeVisible();
+ await navTo(page,'shared');const sec=page.locator('.shared-section');await expect(sec.locator('.decktile')).toHaveCount(1);await expect(sec.locator('[data-action="open-deck"]')).toBeVisible();
  await sec.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Old front');await expect(page.locator('[data-action="study-edit"]')).toHaveCount(1);
  await act(page,'study-edit');await page.locator('#quick-front').fill('New front');await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toHaveText('New front');
  await expect.poll(()=>page.evaluate(()=>window.__shared.state.cards.find(c=>c.id==='c1')?.front)).toBe('New front');
  const sh=await page.evaluate(()=>window.__shared);expect(sh.writes).toBe(1);expect(sh.state.decks[0].sourceId).toBe('orig');expect(sh.state.decks[0].shared).toBeUndefined();expect(sh.state.decks[0].studySettings).toBeUndefined();expect(sh.state.cards).toHaveLength(2);
  // deck edit works on the shared deck too
- await page.locator('[data-action="study-exit"]').click();await navTo(page,'home');await page.locator('.shared-section [data-action="open-deck"]').click();await addBasic(page,'Added by admin','A3');await finishDeck(page);
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'shared');await page.locator('.shared-section [data-action="open-deck"]').click();await addBasic(page,'Added by admin','A3');await finishDeck(page);
  await expect.poll(()=>page.evaluate(()=>window.__shared.state.cards.length)).toBe(3);expect(await page.evaluate(()=>window.__shared.state.cards.some(c=>c.front==='Added by admin'&&c.deckId==='sd'))).toBeTruthy();
- await expect(page.locator('.shared-section .decktile')).toHaveCount(1);await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(0);
+ await expect(page.locator('.shared-section .decktile')).toHaveCount(1);await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(1);await navTo(page,'home');await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(0);
 });
 test('per-choice explanations: imported from JSON, shown under each choice once answered, edited in quick edit',async({page})=>{
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Notes');await page.locator('[data-action="attach-file"]').click();
@@ -1123,7 +1123,7 @@ test('a shared folder page shows its whole summary line (the sticky bar does not
  await page.setViewportSize({width:1280,height:850});await open(page);
  await page.evaluate(async()=>{const st={schema:2,folders:[{id:'sf',name:'소흡 2차 강화',parentId:null,color:'none'}],decks:[{id:'sd',name:'공유 덱',folderId:'sf',color:'#57c84d',description:''}],cards:[{id:'c1',deckId:'sd',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
   await window.__dcUseSharedDrive({isAdmin:false,email:'u@test',read:async()=>({revision:1,manifest:null,state:structuredClone(st)}),head:async()=>1,write:async()=>{throw Error('no')}})});
- await page.locator('.shared-section [data-action="open-folder"]').first().click();const stats=page.locator('.home-stats');await expect(stats).toContainText('학습 기록은 나만');
+ await navTo(page,'shared');await page.locator('.shared-section [data-action="open-folder"]').first().click();const stats=page.locator('.home-stats');await expect(stats).toContainText('학습 기록은 나만');
  const covered=await stats.evaluate(p=>{const r=p.getBoundingClientRect(),x=r.left+8,y=r.bottom-3,el=document.elementFromPoint(x,y);return el&&!p.contains(el)&&el!==p.parentElement&&getComputedStyle(el.closest('.sticky-tools')||document.body).backgroundColor!=='rgba(0, 0, 0, 0)'?el.className:''});expect(covered).toBe('');
  await page.screenshot({path:'test-results/shared-folder-head.png',clip:{x:200,y:60,width:1080,height:200}});
 });
@@ -1156,15 +1156,24 @@ test('card head row follows the scroll after grading ('+W+'x'+HH+(exp?'':', no e
   if(sc)sc.scrollTop=300;else scrollTo(0,300);await new Promise(r=>setTimeout(r,250));const vis=Math.max(document.querySelector('header').getBoundingClientRect().bottom,sc?sc.getBoundingClientRect().top:0);return Math.abs(head.getBoundingClientRect().top-vis)});
  expect(gap).toBeLessThan(4);
 });
-test('새 폴더 / 새 덱 stay in the toolbar while scrolling, and add tiles sit where the next folder / deck goes',async({page})=>{
+test('새 폴더 / 새 덱 stay in the toolbar while scrolling; no dashed add tiles',async({page})=>{
  await page.setViewportSize({width:1280,height:520});await open(page);
- await expect(page.locator('.deckgrid .add-tile[data-kind="deck"]')).toBeVisible();
+ await expect(page.locator('.add-tile')).toHaveCount(0);await expect(page.locator('.library-empty')).toBeVisible();
  for(let i=0;i<14;i++){await page.locator('#newFolder').click();await page.locator('#itemName').fill('F'+i);await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible()}
- await expect(page.locator('.foldergrid > :last-child')).toHaveClass(/add-tile/);await expect(page.locator('.deckgrid > :last-child')).toHaveAttribute('data-kind','deck');
+ await expect(page.locator('.add-tile')).toHaveCount(0);await expect(page.locator('.foldergrid > :last-child')).toHaveClass(/foldertile/);
  const btn=page.locator('.library-toolbar #newFolder');await page.evaluate(()=>scrollTo(0,0));await expect(btn).toBeVisible();await page.waitForTimeout(300);const y0=(await btn.boundingBox()).y;await page.mouse.wheel(0,600);await expect.poll(async()=>(await btn.boundingBox())?.y??9999).toBeLessThan(y0);await expect(btn).toBeVisible();
  await btn.click();await page.locator('#itemName').fill('From toolbar');await page.locator('#modalOK').click();await expect(page.getByRole('heading',{name:'From toolbar',exact:true})).toBeVisible();
- await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.add-tile.add-row')).toHaveCount(2);await expect(page.locator('.deckgrid.library-list')).toBeHidden();
- await page.locator('.add-tile.add-row[data-kind="folder"]').click();await expect(page.locator('#itemName')).toBeVisible();
+ await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.add-tile')).toHaveCount(0);await expect(page.locator('.deckgrid.library-list')).toBeHidden();
+});
+test('홈 shows the deck studied last, and ▶ 이어서 학습 picks it up',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);await expect(page.locator('.recent-study')).toHaveCount(0);
+ await make(page,'deck','Older deck');await addBasic(page,'Old Q','A');await finishDeck(page);await navTo(page,'home');
+ await make(page,'deck','Recent deck');await addBasic(page,'R1','A');await addBasic(page,'R2','B');await finishDeck(page);await navTo(page,'home');
+ await page.locator('.decktile').filter({hasText:'Recent deck'}).locator('[data-action="study"][data-mode="continue"]').click();
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toHaveText('R2');
+ await page.locator('[data-action="study-exit"]').click();const rec=page.locator('.recent-study');await expect(rec.locator('.recent-name')).toHaveText('Recent deck');await expect(rec).toContainText('1 / 2장 학습');await expect(rec).toContainText('방금');
+ await navTo(page,'shared');await expect(page.locator('.recent-study')).toHaveCount(0);await navTo(page,'home');
+ await rec.locator('[data-action="study-recent"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('R2');
 });
 test('opening 카드 직접 작성 / 다른 덱에서 가져오기 / 파일 첨부 scrolls the page to that panel',async({page})=>{
  await page.setViewportSize({width:1280,height:700});await open(page);await make(page,'deck','Scroll to panel');await page.locator('[data-action="attach-file"]').click();
@@ -1290,7 +1299,7 @@ test('linked-deck chooser labels a shared-drive copy and leaves it unticked when
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mine))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home');await expect(page.locator('.decktile').filter({hasText:'16. Mine'})).toHaveCount(1);
  await page.evaluate(async()=>{const st={schema:2,folders:[],decks:[{id:'sd',name:'13. Old name',folderId:null,color:'#57c84d',description:'',sourceId:'md'}],cards:[{id:'c1',deckId:'sd',type:'basic',front:'Linked Q',back:'A',sourceId:'m1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
   await window.__dcUseSharedDrive({isAdmin:true,email:'admin@test',read:async()=>({revision:1,manifest:null,state:structuredClone(st)}),head:async()=>1,write:async()=>{throw Error('no write expected')}})});
- await navTo(page,'home');await expect(page.locator('.shared-section .decktile')).toHaveCount(1);
+ await navTo(page,'shared');await expect(page.locator('.shared-section .decktile')).toHaveCount(1);await navTo(page,'home');
  await page.locator('.decktile').filter({hasText:'16. Mine'}).locator('[data-action="study"][data-mode="continue"]').click();await act(page,'study-delete');await page.locator('#modalOK').click();
  await expect(page.locator('#modalTitle')).toHaveText('함께 삭제할 덱');const opt=page.locator('#modalBody .linked-deck-option.shared-option');await expect(opt).toHaveCount(1);
  await expect(opt).toContainText('13. Old name');await expect(opt).toContainText('공유 드라이브');await expect(opt.locator('[data-linked-deck]')).not.toBeChecked();
@@ -1338,7 +1347,7 @@ test('press and hold a deck starts selection with it picked; shared decks also g
  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(700);await page.mouse.up();
  await expect(page.locator('.selectionbar')).toContainText('1개 선택');await expect(tile.locator('input[data-select]')).toBeChecked();await expect(page.locator('.decktile').filter({hasText:'Hold A'}).locator('input[data-select]')).not.toBeChecked();
  await page.locator('[data-action="select-mode"]').first().click();
- const st=page.locator('.decktile').filter({hasText:'Shared S'});await st.locator('.tile-more').click();await expect(st.locator('[data-action="deck-export"]')).toHaveAttribute('aria-label',/^내보내기/);
+ await navTo(page,'shared');const st=page.locator('.decktile').filter({hasText:'Shared S'});await st.locator('.tile-more').click();await expect(st.locator('[data-action="deck-export"]')).toHaveAttribute('aria-label',/^내보내기/);
  await st.locator('[data-action="deck-export"]').click();await expect(page.locator('[data-export="json"]')).toBeVisible();await expect(page.locator('[data-export="pdf"]')).toBeVisible();
 });
 
@@ -1465,7 +1474,7 @@ test('dragging my decks on 홈 reorders them even with 공유 드라이브 decks
  await navTo(page,'home');const mine=page.locator('.deckgrid:not(.shared-section .deckgrid) .decktile h3');await expect(mine).toHaveText(['Order A','Order B','Order C']);
  const handles=page.locator('.deckgrid:not(.shared-section .deckgrid) .decktile .progress-track'),h=await handles.nth(2).boundingBox(),z=await handles.nth(0).boundingBox();
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+2,{steps:15});await page.mouse.up();
- await expect(mine).toHaveText(['Order C','Order A','Order B']);await expect(page.locator('#toast')).not.toContainText('잘못된 순서');await expect(page.locator('.shared-section .decktile h3')).toHaveText(['Shared S']);expect(errors).toEqual([]);
+ await expect(mine).toHaveText(['Order C','Order A','Order B']);await expect(page.locator('#toast')).not.toContainText('잘못된 순서');await navTo(page,'shared');await expect(page.locator('.shared-section .decktile h3')).toHaveText(['Shared S']);expect(errors).toEqual([]);
 });
 test('검사 수치 folds and unfolds with a height glide, and the choice is remembered',async({page})=>{
  await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Labs',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'mcq',front:'Q labs',back:'',options:['a','b'],correctIndices:[0],labs:'Na 135 mEq/L\nK 4.1 mEq/L'}],ratings:{},events:[],trash:[],media:{},settings:{}};
