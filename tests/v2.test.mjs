@@ -689,3 +689,24 @@ test('studyCard: a deck studied as 객관식 gets 5 stable choices from similar 
  d.studySettings={...d.studySettings,answerMode:'text'};const w=M.studyCard(s,s.cards[6]);assert.equal(w.type,'text');assert.equal(w.back,'비장');assert.equal(M.studyCard(s,s.cards[0]),s.cards[0]);
  d.studySettings={answerMode:'mcq'};const lone=M.empty(),d2=M.createDeck(lone,'E');d2.studySettings={answerMode:'mcq'};lone.cards.push({...mk('z','하나'),deckId:d2.id});assert.equal(M.studyCard(lone,lone.cards[0]).type,'text');
 });
+test('둘러보기 practice library: built from the 공유 드라이브 포켓몬 decks (NFD names), valid, and the real library is never changed',async()=>{
+ const {buildTourState}=await import('../public/v2/tutorial.mjs');
+ const real=M.empty();real.settings.shortcuts={starKey:'KeyS'};real.settings.dockOrder=['known','missed','retry'];
+ real.decks.push({id:'pk1',name:'포켓몬 1세대 한글'.normalize('NFD'),folderId:null,color:'none',description:'',shared:true},{id:'mine',name:'내 덱',folderId:null,color:'none',description:''});
+ const url=n=>'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'+n+'.png';
+ for(const [n,name] of [[25,'피카츄'],[1,'이상해씨'],[4,'파이리'],[150,'뮤츠']])real.cards.push({id:'c'+n,deckId:'pk1',type:'image',front:'',back:name.normalize('NFD'),frontMedia:[url(n)],backMedia:[],explanation:'| 항목 | 내용 |\n|---|---|\n| 타입 | x |',note:'1세대 · No.'+String(n).padStart(4,'0')});
+ real.cards.push({id:'m1',deckId:'mine',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]});real.ratings.m1='known';
+ const copy=structuredClone(real),s=buildTourState(real);
+ assert.deepEqual(real,copy);M.validate(s);
+ assert.deepEqual(s.decks.map(d=>d.name),['포켓몬 첫걸음','전설의 포켓몬 10제','1세대 스타팅']);
+ assert.equal(s.cards.filter(c=>c.deckId==='tut-d1').length,8);assert.equal(s.cards.filter(c=>c.deckId==='tut-d2').length,10);
+ const pika=s.cards.find(c=>c.id==='tut-1');assert.equal(pika.type,'image');assert.equal(pika.frontMedia[0],url(25));assert.equal(pika.note,'도감 No.0025'); // no generation in the card title
+ const sil=s.cards.find(c=>c.id==='tut-3');assert.equal(sil.silhouette,true);assert.equal(sil.back,'이상해씨');
+ assert.equal(s.cards.find(c=>c.id==='tut-2').frontMedia[0],url(4));
+ assert.equal(s.cards.find(c=>c.id==='leg-1').type,'image'); // 뮤츠 had a photo
+ assert.equal(s.cards.find(c=>c.id==='leg-7').type,'text'); // 레시라무 had none: a written question
+ assert.deepEqual(s.settings.shortcuts,{starKey:'KeyS'});assert.notEqual(s.settings.shortcuts,real.settings.shortcuts);assert.deepEqual(s.settings.dockOrder,['known','missed','retry']);
+ assert.equal(s.settings.autoCorrectQuiz,false);assert.deepEqual(s.ratings,{});assert.equal(s.events.length,0);
+ // without any 포켓몬 decks every card still exists, as written questions
+ const plain=buildTourState(M.empty());M.validate(plain);assert.equal(plain.cards.length,21);assert.ok(plain.cards.every(c=>!c.frontMedia.length||/^tut-/.test(c.frontMedia[0])));
+});

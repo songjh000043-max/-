@@ -1658,3 +1658,26 @@ test('card files dropped on the home screen become decks named after the files (
  await page.locator('.foldertile').filter({hasText:'Drop F'}).locator('[data-action="open-folder"]').first().click();await expect(page.locator('.folder-back')).toBeVisible();
  await drop([{name:'안쪽.json',text:JSON.stringify({cards:[{front:'Q',back:'A'}]})}]);await expect(page.locator('.decktile').filter({hasText:'안쪽'})).toHaveCount(1);
 });
+test('둘러보기 (? button): a practice library in memory — keys it does not teach are held back, the real library and its record are untouched, 건너뛰기 ends it',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify([{front:'Real Q',back:'Real A'}])],'내 진짜 덱.json',{type:'application/json'}));const t=document.querySelector('#main');for(const type of ['dragenter','dragover','drop'])t.dispatchEvent(new DragEvent(type,{dataTransfer:dt,bubbles:true,cancelable:true}))});
+ await expect(page.locator('.decktile').filter({hasText:'내 진짜 덱'})).toHaveCount(1);await page.waitForTimeout(300);
+ const saved=()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>{const s=g.result;ok(JSON.stringify({d:s.decks.map(d=>d.name),c:s.cards.map(c=>c.id),r:s.ratings,e:s.events.length,k:s.settings.shortcuts||null,se:Object.keys(s.settings.sessions||{})}))}}}));
+ const before=await saved();
+ await expect(page.locator('#tour')).toHaveCount(0); // never starts by itself under automated tests
+ await page.locator('#guide').click();await expect(page.locator('#tour .tour-glass')).toBeVisible();await expect(page.locator('#tour .tour-card h2')).toBeVisible();
+ await page.locator('#tour [data-tour="start"]').click();
+ await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-deck-name')).toHaveText('포켓몬 첫걸음');
+ const tip=page.locator('#tour .tour-tip h3');await expect(tip).toHaveText('첫 카드예요');
+ await page.keyboard.press('KeyR');await expect(page.locator('#tour .tour-hint')).toBeVisible();await expect(tip).toHaveText('첫 카드예요'); // not this step's key: held back with a hint
+ await page.keyboard.press('KeyW');await expect(tip).toHaveText('정답이 나왔어요!');
+ await page.keyboard.press('KeyW');await expect(tip).toHaveText('다시 정답 보기');
+ await page.keyboard.press('KeyW');await expect(tip).toHaveText('알았다면 → 암기 완료');
+ await page.keyboard.press('KeyR');await expect(tip).toHaveText('객관식');
+ expect(await saved()).toBe(before); // rating a practice card wrote nothing
+ await page.locator('#tour .tour-skip').click();await page.locator('#tour [data-tour="skip-yes"]').click();
+ await expect(page.locator('#tour')).toHaveCount(0);await expect(page.locator('.home-heading h1')).toBeVisible();
+ await expect(page.locator('.decktile').filter({hasText:'내 진짜 덱'})).toHaveCount(1);await expect(page.locator('.decktile').filter({hasText:'포켓몬 첫걸음'})).toHaveCount(0);
+ expect(await page.evaluate(()=>localStorage.getItem('dc-tour-done'))).toBe('1');
+ await page.waitForTimeout(500);expect(await saved()).toBe(before);
+});
