@@ -734,6 +734,12 @@ test('JSON attachment keeps the stated MCQ answer, accepts code fences and expla
 });
 
 async function addBasic(page,front,back){await page.waitForTimeout(400);if(!await page.locator('#inlineComposer').count())await page.locator('[data-action="write-cards"]').click();await expect(page.locator('[data-action="bulk-detail"]').first()).toBeVisible();await page.locator('[data-action="bulk-detail"]').first().click();await expect(page.locator('#cardType')).toBeVisible();await page.locator('#frontEditor').fill(front);await page.locator('#backEditor').fill(back);await save(page)}
+test('클라우드에 저장 / 이전 기록 불러오기 work while studying (2026-12-19 \'저장도 안 돼\')',async({page})=>{
+ await open(page);await make(page,'deck','Sync in study');await addBasic(page,'QA','AnsA');await finishDeck(page,{manual:true});
+ await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('QA');await page.waitForTimeout(300);
+ expect(await page.evaluate(()=>window.__dcCanSync({manual:true}))).toBe(true); // the sidebar buttons may run now
+ expect(await page.evaluate(()=>window.__dcCanSync())).toBe(false); // but no automatic replace of the library mid-study
+});
 test('current card can be deleted during study after confirmation and restored from the toast',async({page})=>{
  await open(page);await make(page,'deck','Delete in study');for(const n of ['A','B','C'])await addBasic(page,'Q'+n,'Ans'+n);await finishDeck(page,{manual:true});
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.prompt')).toHaveText('QA');
