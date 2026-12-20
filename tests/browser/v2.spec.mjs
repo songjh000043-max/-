@@ -1698,3 +1698,9 @@ test('search (2026-12-20): pill filters, a photo card shows its photo, and press
  await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('#modal')).not.toBeVisible();
  await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question')).toContainText('수색 질문 셋');
 });
+test('a message shown while a window is open appears above the window, not behind it (2026-12-20)',async({page})=>{
+ await open(page);await page.locator('#newDeck').click();await page.locator('[data-action="deck-attach"]').click();await expect(page.locator('#modal')).toBeVisible();
+ await page.evaluate(()=>window.__dcToast?window.__dcToast('창 위 알림'):null);
+ const t=page.locator('#toast');if(!await t.isVisible()){await page.locator('#modal [data-action="copy-ai-format"]').first().click()}
+ await expect(t).toBeVisible();await page.waitForTimeout(400);const top=await t.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&el.contains(hit)||JSON.stringify({pop:el.matches(':popover-open'),attr:el.getAttribute('popover'),r:[r.x,r.y,r.width,r.height],hit:hit?.outerHTML?.slice(0,80)})});expect(top).toBe(true);
+});

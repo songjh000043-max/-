@@ -19,7 +19,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=324;
+export const RELEASE=325;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -52,8 +52,11 @@ async function store(key,value){try{return await storeOnce(key,value)}catch(e){c
 // The message at the bottom glides up and fades in, and glides down and fades out (2026-12-13 '스르륵').
 let toastOut=0;function hideToast(){const el=$('#toast');clearTimeout(toastTimer);if(el.hidden||el.classList.contains('leaving'))return;el.classList.add('leaving');clearTimeout(toastOut);toastOut=setTimeout(()=>{if(el.classList.contains('leaving')){el.hidden=true;el.classList.remove('leaving')}},260)}
 function toast(message,undo){clearTimeout(toastTimer);clearTimeout(toastOut);const el=$('#toast'),was=!el.hidden&&!el.classList.contains('leaving');el.classList.remove('leaving');el.replaceChildren(document.createTextNode(message));if(undo){const b=document.createElement('button');b.textContent='실행 취소';b.onclick=async()=>{hideToast();try{await undo()}catch(e){toast(e.message)}};el.append(b)}
- if(!was){el.hidden=false;el.classList.remove('entering');void el.offsetWidth;el.classList.add('entering')}toastTimer=setTimeout(hideToast,undo?5000:4000)}
-$('#toast').addEventListener('click',e=>{if(e.target.closest('button'))return;hideToast()}); // tap a message to dismiss it (2026-12-13)
+ if(!was){el.hidden=false;el.classList.remove('entering');void el.offsetWidth;el.classList.add('entering')}liftToast(el);toastTimer=setTimeout(hideToast,undo?5000:4000)}
+// a window (dialog) sits in the top layer above everything: while one is open the message joins the top layer too (as a popover), so it shows over the window (2026-12-20: 파일 첨부 창의 알림이 창 뒤에 떴음)
+function liftToast(el){if(!el.showPopover)return;const d=document.querySelector('dialog[open]');try{if(el.matches(':popover-open'))el.hidePopover();if(d){if(el.parentElement!==d)d.append(el); /* inside the window, or the open window makes it inert (실행 취소 could not be pressed) */if(!el.hasAttribute('popover'))el.setAttribute('popover','manual');el.showPopover()}else{el.removeAttribute('popover');if(el.parentElement!==document.body)document.body.append(el)}}catch{}}
+$('#toast').addEventListener('click',e=>{if(e.target.closest('button'))return;hideToast()});
+document.addEventListener('close',e=>{const el=$('#toast');if(e.target instanceof HTMLDialogElement&&e.target.contains(el)){try{if(el.matches(':popover-open'))el.hidePopover()}catch{}el.removeAttribute('popover');document.body.append(el)}},true); // the window closed with a message still up: the message stays, back on the page // tap a message to dismiss it (2026-12-13)
 function fail(e){console.error(e);if(e?.name==='AbortError'&&!e.message)return; /* a cancelled animation (Safari rejects .finished with an empty AbortError) is not a failure */toast(e?.message||'작업에 실패했습니다'+(e?.name?' ('+e.name+')':'')+'.')}
 function persistDrafts(){const data=structuredClone(ctx.drafts),key=accountKey+':drafts';return store(key,data)}
 // A working copy of the library for a change. Photos (media) are big strings that never change in place, so they are shared instead of
