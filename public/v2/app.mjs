@@ -15,7 +15,7 @@ import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,set
 import {applySilhouettes} from './silhouette.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
-import {_setGames,loadGames,games,gameMode,setGameMode,setGameAccount,pickGame,gameView,showGame,hideGame,setGameHooks} from './games-host.mjs';
+import {_setGames,_setGameUser,loadGames,games,gameMode,setGameMode,setGameAccount,pickGame,gameView,showGame,hideGame,setGameHooks} from './games-host.mjs';
 import {validateCard,editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData,importDeckFiles,discardUnchangedBulk,importSummaryText} from './editor.mjs';
 import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft} from './pdf.mjs';
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
@@ -799,7 +799,7 @@ cancelShelf=bindShelf(main,()=>ctx.route==='deck'&&!ctx.locked?ctx.work:null);
 ctx.openFolder=id=>openFolder(id);cancelDrag=bindDrag(new Proxy(ctx,{get(t,k){return active()[k]},set(t,k,v){active()[k]=v;return true}}),main,$('#nav'));
 // Taking in a newer copy without changing screens: fine while studying or right after a tap; not while something is being written or dragged.
 // 둘러보기 (? button, and once on a device's first open): a practice library in memory; see tutorial.mjs
-setGameHooks({toast:m=>toast(m)});if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcSetGames=l=>{_setGames(l);nav();draw()};loadGames().then(()=>{nav();if(ctx.route==='settings')draw()});
+setGameHooks({toast:m=>toast(m),user:()=>{const u=ctx.sharedDrive;return{email:String(u?.email||''),isAdmin:!!u?.isAdmin}}});if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname)){window.__dcSetGames=l=>{_setGames(l);nav();draw()};window.__dcSetGameUser=u=>{_setGameUser(u);if(ctx.route==='game')draw()}}loadGames().then(()=>{nav();if(ctx.route==='settings')draw()});
 const tour=initTour(ctx,{route,draw,toast,fail,guide,applyTheme,loadShared:()=>loadShared(),
  async prepare(){if(ctx.locked||dialog.open)return false;if(ctx.route==='study')await pauseStudy(ctx);if(!await leaveWorkshop()||ctx.locked)return false;return true},
  async settle(){await settleSaves();await writeQueue.catch(()=>{})},

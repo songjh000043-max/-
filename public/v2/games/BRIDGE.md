@@ -1,4 +1,4 @@
-# BRIDGE — 카드 사이트 ↔ 게임 약속 (v1, 2026-12-20)
+# BRIDGE — 카드 사이트 ↔ 게임 약속 (v2, 2026-12-21)
 
 관리: 카드 채팅. 바꾸고 싶으면 `REQUESTS.md`에 요청. 구현은 `public/v2/games-host.mjs`·`points.mjs`.
 
@@ -21,11 +21,12 @@ export function mount(host, api) {   // async 가능
 - `unmount`: 게임 모드를 끌 때, 다른 게임을 고를 때, 계정이 바뀔 때.
 - `mount`가 오류를 내면 "게임을 불러오지 못했어요"가 보인다(사이트는 멀쩡해야 한다).
 
-## api (version 1)
+## api (version 2)
 | | |
 |---|---|
-| `api.version` | `1` |
+| `api.version` | `2` |
 | `api.game` | 이 게임의 id |
+| `api.user` | `{ email, isAdmin }` — 인증된 관리자 계정 `songjh000043@gmail.com`만 `isAdmin: true`. 게스트는 `email: ''`. mount 때의 값(계정이 바뀌면 다시 mount) |
 | `api.points.balance()` | 지금 포인트(정수) |
 | `api.points.spend(n, why)` | n점 쓰기. 모자라면 아무것도 안 바뀌고 `false`, 됐으면 `true` |
 | `api.points.onChange(cb)` | 포인트가 바뀔 때 `cb(balance)`. 해제 함수를 돌려줌 — unmount에서 부를 것 |
@@ -42,3 +43,4 @@ export function mount(host, api) {   // async 가능
 
 ## 테스트
 운영 호스트가 아니면 `window.__dcSetGames([{id,name,entry}])`로 게임 목록을 바꿔 볼 수 있다(entry는 절대 URL·data: URL도 됨). 예시는 `tests/browser/v2.spec.mjs`의 '학습 포인트: …' 테스트.
+운영 호스트가 아니면 `window.__dcSetGameUser({email,isAdmin})`로 `api.user`를 바꿔 볼 수 있다(`null`이면 원래대로, 게임은 다시 mount).
