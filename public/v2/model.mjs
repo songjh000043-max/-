@@ -544,6 +544,8 @@ function mergeKeys(base,local,server,both=(k,l,s)=>s){
  }
  return out
 }
+// 학습 포인트(settings.points = {earned:{기기:누적},spent:{기기:누적}}): 기기 칸마다 큰 값 — 누적값이라 두 번 세지도 잃지도 않는다(base는 안 봄)
+export function mergePoints(a,b){if(!(a&&typeof a==='object')&&!(b&&typeof b==='object'))return undefined;const out={earned:{},spent:{}};for(const side of ['earned','spent'])for(const src of [a?.[side],b?.[side]])if(src&&typeof src==='object')for(const [k,v] of Object.entries(src)){const n=Math.max(0,Math.floor(Number(v)||0));if(n>(out[side][k]||0))out[side][k]=n}return out}
 const eventKey=e=>[e?.id,e?.time,e?.rating,e?.attemptId??''].join('|');
 export function mergeStates(base,local,server){
  const out=clone(server);
@@ -559,6 +561,7 @@ export function mergeStates(base,local,server){
  const bs=base?.settings||{},ls=local?.settings||{},ss=server?.settings||{};
  out.settings=mergeKeys(bs,ls,ss,(k,l,s)=>k==='sessions'?s:l);
  out.settings.sessions=mergeKeys(bs.sessions,ls.sessions,ss.sessions,(k,l)=>l);
+ const pts=mergePoints(ls.points,ss.points);if(pts)out.settings.points=pts;
  // a card or deck may only point at things that exist
  const decks=new Set(out.decks.map(d=>d.id)),folders=new Set(out.folders.map(f=>f.id));
  for(const f of out.folders)if(f.parentId!=null&&!folders.has(f.parentId))f.parentId=null;

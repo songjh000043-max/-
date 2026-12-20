@@ -740,3 +740,35 @@ test('둘러보기 practice library: built from the 공유 드라이브 포켓�
  // without any 포켓몬 decks every card still exists, as written questions
  const plain=buildTourState(M.empty());M.validate(plain);assert.equal(plain.cards.length,21);assert.ok(plain.cards.every(c=>!c.frontMedia.length||/^tut-/.test(c.frontMedia[0])));
 });
+test('학습 포인트 동기화: 기기 칸마다 큰 값으로 합치고, 다른 기록 병합 결과는 그대로',async()=>{
+ // mergePoints: 두 기기 칸 합, 같은 칸은 큰 값, 한쪽에 없으면 있는 쪽
+ assert.equal(M.mergePoints(undefined,null),undefined);
+ assert.deepEqual(M.mergePoints({earned:{pc:10}},undefined),{earned:{pc:10},spent:{}});
+ assert.deepEqual(M.mergePoints({earned:{pc:10,ph:3},spent:{pc:2}},{earned:{pc:7,ph:5},spent:{ph:1}}),{earned:{pc:10,ph:5},spent:{pc:2,ph:1}});
+ // mergeStates: points는 base를 보지 않고 칸마다 큰 값, ratings·events 등은 points가 없을 때와 같음
+ const base=M.empty();const d=M.createDeck(base,'D');base.cards.push({id:'c1',deckId:d.id,type:'basic',front:'f',back:'b',frontMedia:[],backMedia:[]});
+ const local=structuredClone(base),server=structuredClone(base);
+ local.ratings.c1='known';local.events.push({id:'c1',rating:'known',time:5});server.settings.theme='dark';
+ const plain=M.mergeStates(base,local,server);
+ base.settings.points={earned:{pc:1},spent:{}};local.settings.points={earned:{pc:4},spent:{}};server.settings.points={earned:{pc:2,ph:6},spent:{ph:3}};
+ const m=M.mergeStates(base,local,server);M.validate(m);
+ assert.deepEqual(m.settings.points,{earned:{pc:4,ph:6},spent:{ph:3}});
+ delete m.settings.points;assert.deepEqual(m,plain);
+ // 옛 릴리스가 points를 모르고 저장(서버에 없음): 이쪽 값이 남는다
+ const s2=structuredClone(server);delete s2.settings.points;assert.deepEqual(M.mergeStates(base,local,s2).settings.points,{earned:{pc:4},spent:{}});
+ // points.mjs: 이 기기 칸은 로컬 누적, 다른 기기 칸은 absorb로 받아 합계·잔액에 들어감
+ const mem=new Map();globalThis.localStorage={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)};
+ mem.set('dc-points:acct-a',JSON.stringify({earned:7,spent:2,log:[]})); // 옛 형식 그대로 → 이 기기 칸
+ const P=await import('../public/v2/points.mjs');P.setAccount('acct-a');const me=P.deviceId();
+ assert.deepEqual(P.totals(),{earned:7,spent:2,balance:5});
+ const st=M.empty();P.stamp(st);assert.deepEqual(st.settings.points,{earned:{[me]:7},spent:{[me]:2}});
+ let calls=0;const off=P.onChange(()=>calls++);
+ assert.equal(P.absorb({settings:{points:{earned:{[me]:7,other:10},spent:{other:4}}}}),true);assert.equal(calls,1);
+ assert.deepEqual(P.totals(),{earned:17,spent:6,balance:11});assert.equal(P.balance(),11);
+ assert.equal(P.absorb({settings:{points:{earned:{other:9},spent:{}}}}),false); // 작은 값은 무시
+ assert.equal(P.spend(12),false);assert.equal(P.spend(3),true);assert.equal(P.balance(),8);
+ P.stamp(st);assert.deepEqual(st.settings.points,{earned:{[me]:7},spent:{[me]:5}}); // 자기 칸만
+ P.earn(2);assert.equal(P.balance(),10);off();
+ // 계정을 바꾸면 섞이지 않음
+ P.setAccount('acct-b');assert.deepEqual(P.totals(),{earned:0,spent:0,balance:0});const st2=M.empty();P.stamp(st2);assert.equal(st2.settings.points,undefined);
+});
