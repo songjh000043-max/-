@@ -312,15 +312,18 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
+  const dialogueProgress = el('span', { class: 'pk-dialogue-progress', hidden: true, 'aria-hidden': 'true' });
+
   const dialogueBox = el(
     'div',
     {
       class: 'pk-dialogue',
       onClick: () => {
         if (typeTimer) finishTypewriter();
+        else callbacks.onDialogueAdvance?.();
       },
     },
-    [speakerTag, dialogueText],
+    [speakerTag, dialogueText, dialogueProgress],
   );
 
   const viewportCard = el('div', { class: 'pk-viewport-card' }, [stageEl, dialogueBox]);
@@ -341,7 +344,7 @@ export function createStageUI(host, callbacks = {}) {
 
   // Internal animation cancellation state
   let animToken = 0;
-  let activeTimers = new Set();
+  const activeTimers = new Map();
   let lastBg = '';
   let lastEnemyGround = '';
   let lastPlayerGround = '';
@@ -356,7 +359,7 @@ export function createStageUI(host, callbacks = {}) {
         activeTimers.delete(id);
         resolve(token === animToken);
       }, ms);
-      activeTimers.add(id);
+      activeTimers.set(id, resolve);
     });
   }
 
@@ -368,6 +371,7 @@ export function createStageUI(host, callbacks = {}) {
         'pk-hit',
         'pk-faint',
         'pk-shake-stage',
+        'pk-flash-stage',
         'pk-caught-hide',
       );
     }
@@ -379,7 +383,10 @@ export function createStageUI(host, callbacks = {}) {
 
   function cancelAnimations() {
     animToken += 1;
-    for (const id of activeTimers) clearTimeout(id);
+    for (const [id, resolve] of activeTimers) {
+      clearTimeout(id);
+      resolve(false);
+    }
     activeTimers.clear();
     finishTypewriter();
     clearTransientClasses();
@@ -638,7 +645,35 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
-  function showSpeaker({ sprite, nameKo, text, instant = false } = {}) {
+  function setDialogueProgress(text) {
+    const str = text ? String(text) : '';
+    if (dialogueProgress.textContent !== str) dialogueProgress.textContent = str;
+    dialogueProgress.hidden = !str;
+  }
+
+  function playStageFx(fx) {
+    const cls = fx === 'shake' ? 'pk-shake-stage' : fx === 'flash' ? 'pk-flash-stage' : '';
+    if (!cls || isFastAnim()) return;
+    const token = animToken;
+    stageEl.classList.remove(cls);
+    void stageEl.offsetWidth; // reflow so a repeated fx restarts from frame 0
+    stageEl.classList.add(cls);
+    wait(fx === 'shake' ? 220 : 380, token).then((alive) => {
+      if (alive) stageEl.classList.remove(cls);
+    });
+  }
+
+  function showSpeaker({
+    sprite,
+    nameKo,
+    text,
+    instant = false,
+    bg,
+    enemyGround,
+    playerGround,
+    fx,
+    progressText,
+  } = {}) {
     cancelAnimations();
     stageEl.classList.add('is-story');
     stageEl.classList.remove('is-battle');
@@ -647,11 +682,21 @@ export function createStageUI(host, callbacks = {}) {
     weatherPill.hidden = true;
     playerActor.hidden = true;
 
-    enemyActor.hidden = !sprite;
-    enemySprite.classList.add('pk-is-trainer');
+    if (bg || enemyGround || playerGround) {
+      setBackdrop({
+        bg: bg || lastBg || DEFAULT_BG,
+        enemyGround: enemyGround || lastEnemyGround || DEFAULT_ENEMY_GROUND,
+        playerGround: playerGround || lastPlayerGround || DEFAULT_PLAYER_GROUND,
+      });
+    }
+
+    const spriteStr = sprite ? String(sprite) : '';
+    const isPokemonSprite = /^\.?\/?pokemon\//.test(spriteStr);
+    enemyActor.hidden = !spriteStr;
+    enemySprite.classList.toggle('pk-is-trainer', !isPokemonSprite);
     enemySprite.classList.remove('pk-caught-hide', 'pk-faint');
-    if (sprite) {
-      const src = trainerSpriteFn(sprite);
+    if (spriteStr) {
+      const src = isPokemonSprite ? assetUrlFn(spriteStr) : trainerSpriteFn(spriteStr);
       lastEnemySpriteSrc = src;
       setImgIfChanged(enemySprite, src);
     } else {
@@ -659,7 +704,9 @@ export function createStageUI(host, callbacks = {}) {
       setImgIfChanged(enemySprite, '');
     }
 
+    setDialogueProgress(progressText);
     setDialogue(text || '', { speaker: nameKo || '', instant });
+    playStageFx(fx);
   }
 
   function applyBattleSprites(db, battle, playerGender) {
@@ -720,6 +767,7 @@ export function createStageUI(host, callbacks = {}) {
     if (!battle) return;
     stageEl.classList.remove('is-story');
     stageEl.classList.add('is-battle');
+    setDialogueProgress('');
     enemyActor.hidden = false;
     playerActor.hidden = false;
 
@@ -1031,6 +1079,8 @@ export function createStageUI(host, callbacks = {}) {
     playBattleEvents,
     showVsCutIn,
     cancelAnimations,
+    isTyping: () => Boolean(typeTimer),
+    finishTyping: finishTypewriter,
     destroy,
   };
 }

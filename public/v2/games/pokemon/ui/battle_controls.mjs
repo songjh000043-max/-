@@ -188,7 +188,7 @@ function buildLowPointsBanner(ctx, isWild) {
 function renderStoryControls(ctx) {
   const healLabel = ctx.healFree ? '무료 회복' : '센터 5P';
   const extras = [];
-  if (ctx.canHeal || ctx.healFree) {
+  if (ctx.canHeal) {
     extras.push(
       el('button', {
         type: 'button',
@@ -217,7 +217,30 @@ function renderStoryControls(ctx) {
       onClick: () => ctx.onNext?.(),
     }, [ctx.nextLabel || '다음 ▶']),
     extras.length ? el('div', { class: 'pk-ctrl-row' }, extras) : null,
+    ctx.canSkip
+      ? el('button', {
+        type: 'button',
+        class: 'pk-btn-skip',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onSkip?.(),
+      }, ['이 장면 건너뛰기'])
+      : null,
   ]);
+}
+
+function renderChoiceControls(ctx) {
+  const choices = Array.isArray(ctx.choices) ? ctx.choices : [];
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-choices' }, choices.map((choice, idx) => {
+    const label = typeof choice === 'string'
+      ? choice
+      : (choice?.label ?? choice?.text ?? choice?.labelKo ?? `선택 ${idx + 1}`);
+    return el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-choice',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onChoice?.(idx),
+    }, [String(label)]);
+  }));
 }
 
 function renderStarterControls(ctx) {
@@ -655,6 +678,9 @@ export function renderControls(slot, ctx = {}) {
       break;
     case 'whiteout':
       node = renderWhiteoutControls(ctx);
+      break;
+    case 'choice':
+      node = renderChoiceControls(ctx);
       break;
     case 'story':
     default:

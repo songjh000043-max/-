@@ -16,6 +16,7 @@ import {
   createMon,
   evolveMon,
   getTypeEffectiveness,
+  healParty,
   learnOrReplaceMove,
 } from './engine/pokemon.mjs';
 import { createBattle, stepBattle } from './engine/battle.mjs';
@@ -24,12 +25,15 @@ import {
   applyRepel,
   buyItem,
   flyTo,
+  formatStoryText,
   getMartStock,
   getStage,
   getStageProgressSummary,
   pickStarter,
+  resolveStorySprite,
   rollWildEncounter,
   sellItem,
+  skipCurrentDialogues,
   useFieldItem,
   usePokemonCenter,
 } from './engine/story.mjs';
@@ -107,7 +111,7 @@ function isLocalHost() {
 export async function mount(host, api) {
   ensureStylesheet();
   const db = await loadDB();
-  let save = await loadSave(api);
+  let save = await loadSave(api, db.story);
   if (!save.regions) save.regions = {};
   if (!save.regions.sinnoh) save.regions.sinnoh = createEmptyRegionState('sinnoh');
 
@@ -122,6 +126,9 @@ export async function mount(host, api) {
   let lastBattleText = '';
   let modalOpen = false;
   const pendingPostBattleQueue = [];
+  // Story dialogue session state (not persisted)
+  const healedKeys = new Set();
+  let choiceReplyQueue = null; // { key, lines, idx, retry }
 
   const toast = (msg) => {
     if (msg && api?.toast) api.toast(String(msg));
@@ -284,6 +291,69 @@ export async function mount(host, api) {
     };
   }
 
+  function isDialoguePhase(phase) {
+    return phase === 'dialogue' || phase === 'afterDialogue';
+  }
+
+  /** Current story line context for the `dialogue` / `afterDialogue` phases (null otherwise). */
+  function getDialogueContext(rs, summary) {
+    const stage = summary?.stage;
+    if (!stage || !isDialoguePhase(summary.phase)) return null;
+    const list = (summary.phase === 'afterDialogue' ? stage.afterDialogues : stage.dialogues) || [];
+    const idx = summary.current || 0;
+    const line = list[idx] || null;
+    const key = `${stage.id}|${summary.phase}|${idx}`;
+    if (choiceReplyQueue && choiceReplyQueue.key !== key) choiceReplyQueue = null;
+    const choices = Array.isArray(line?.choices) && line.choices.length > 0 ? line.choices : null;
+    return {
+      stage,
+      phase: summary.phase,
+      list,
+      idx,
+      line,
+      key,
+      choices,
+      reply: choiceReplyQueue,
+      choosing: Boolean(choices) && !choiceReplyQueue,
+    };
+  }
+
+  function speakerPropsFromLine(line, stage, rs) {
+    const d = typeof line === 'string' ? { text: line } : (line || {});
+    return {
+      sprite: resolveStorySprite(d.sprite || '', rs) || '',
+      nameKo: formatStoryText(d.nameKo || '', rs, db),
+      text: formatStoryText(d.text || '', rs, db),
+      bg: d.bg || stage?.bg,
+      enemyGround: d.enemyGround || stage?.enemyGround,
+      playerGround: d.playerGround || stage?.playerGround,
+      fx: d.fx,
+    };
+  }
+
+  function applyDialogueHeal(line, key, rs) {
+    if (!rs.party.length || line?.healParty !== true || healedKeys.has(key)) return;
+    healedKeys.add(key);
+    healParty(rs);
+    toast('파티가 모두 회복되었어요!');
+    persist();
+  }
+
+  function showHallOfFame(rs) {
+    openModal(
+      renderHallOfFameModal(db, rs, {
+        onContinue: () => {
+          closeModal();
+          renderCurrentView();
+        },
+        onOpenRegions: () => {
+          closeModal();
+          openMenu('regions');
+        },
+      }),
+    );
+  }
+
   function showUnlockedToasts(unlocked) {
     if (!unlocked) return;
     if (unlocked.badge) {
@@ -381,7 +451,7 @@ export async function mount(host, api) {
       whiteoutMsg,
       busy,
       healFree: Boolean(stage?.healFree),
-      canHeal: Boolean(rs.party?.length > 0 && stage?.type !== 'story'),
+      canHeal: Boolean(rs.party?.length > 0 && (stage?.healFree || stage?.type !== 'story')),
       hasShop: Boolean(stage?.martId),
       repelRemaining: rs.repelRemaining || 0,
       routeCleared: summary.phase === 'complete',
@@ -451,18 +521,49 @@ export async function mount(host, api) {
       playerGround: stage.playerGround,
     });
 
-    if (summary.phase === 'dialogue') {
-      const d = stage.dialogues[rs.stageProgress?.dialogueIdx || 0];
-      stageUI.showSpeaker({
-        sprite: d?.sprite || '',
-        nameKo: d?.nameKo || '',
-        text: d?.text || stage.descKo || '',
-        instant,
-      });
+    if (isDialoguePhase(summary.phase)) {
+      const dc = getDialogueContext(rs, summary);
+      const progressText = `${dc.idx + 1} / ${dc.list.length}`;
+
+      if (dc.reply) {
+        // Reply lines to a chosen option; a reply without its own speaker keeps the asker on screen.
+        const raw = dc.reply.lines[dc.reply.idx];
+        const asker = { sprite: dc.line?.sprite, nameKo: dc.line?.nameKo };
+        const replyLine = typeof raw === 'string'
+          ? { ...asker, text: raw }
+          : (raw?.sprite != null || raw?.nameKo != null ? { ...raw } : { ...asker, ...(raw || {}) });
+        const replyBase = {
+          bg: dc.line?.bg,
+          enemyGround: dc.line?.enemyGround,
+          playerGround: dc.line?.playerGround,
+          ...replyLine,
+        };
+        stageUI.showSpeaker({ ...speakerPropsFromLine(replyBase, stage, rs), instant, progressText });
+        applyDialogueHeal(replyLine, `${dc.key}|reply|${dc.reply.choiceIdx}|${dc.reply.idx}`, rs);
+        renderControlsForCurrent('story', { nextLabel: '계속 ▶', canSkip: false });
+        return;
+      }
+
+      const props = speakerPropsFromLine(dc.line, stage, rs);
+      if (!props.text) props.text = stage.descKo || '';
+      stageUI.showSpeaker({ ...props, instant, progressText });
+      applyDialogueHeal(dc.line, dc.key, rs);
+
+      if (dc.choosing) {
+        renderControlsForCurrent('choice', {
+          choices: dc.choices.map((c) => {
+            const label = typeof c === 'string' ? c : (c?.label ?? c?.text ?? c?.labelKo ?? '');
+            return formatStoryText(label, rs, db);
+          }),
+          onChoice: handleChoice,
+        });
+        return;
+      }
+
       renderControlsForCurrent('story', {
-        nextLabel: (rs.stageProgress?.dialogueIdx || 0) + 1 >= (stage.dialogues || []).length
-          ? '다음 ▶'
-          : '계속 ▶',
+        nextLabel: dc.idx + 1 >= dc.list.length ? '다음 ▶' : '계속 ▶',
+        canSkip: true,
+        onSkip: handleSkip,
       });
       return;
     }
@@ -479,7 +580,13 @@ export async function mount(host, api) {
     }
 
     if (summary.phase === 'town') {
-      const npc = showTownNpc(stage);
+      const npc = stage.townNpc
+        ? {
+          sprite: resolveStorySprite(stage.townNpc.sprite || '', rs) || '',
+          nameKo: formatStoryText(stage.townNpc.nameKo || '', rs, db),
+          text: formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db),
+        }
+        : showTownNpc(stage);
       stageUI.showSpeaker({ ...npc, instant });
       renderControlsForCurrent('town');
       return;
@@ -552,6 +659,7 @@ export async function mount(host, api) {
     try {
       if (vsMeta?.nameKo && vsMeta?.sprite) {
         await stageUI.showVsCutIn(vsMeta);
+        if (disposed) return;
       }
       const battle = createBattle(db, {
         ...opts,
@@ -586,23 +694,32 @@ export async function mount(host, api) {
     const stage = summary.stage;
     if (!stage) return;
 
-    if (summary.phase === 'dialogue' || summary.phase === 'town' || summary.phase === 'complete') {
+    if (isDialoguePhase(summary.phase)) {
+      const dc = getDialogueContext(rs, summary);
+      if (dc.reply) {
+        dc.reply.idx += 1;
+        if (dc.reply.idx < dc.reply.lines.length) {
+          renderCurrentView();
+          return;
+        }
+        const retry = dc.reply.retry;
+        choiceReplyQueue = null;
+        if (retry) {
+          // Back to the original question.
+          renderCurrentView();
+          return;
+        }
+      } else if (dc.choosing) {
+        return; // must pick one of the choices
+      }
+    }
+
+    if (isDialoguePhase(summary.phase) || summary.phase === 'town' || summary.phase === 'complete') {
       const res = advanceStage(db, rs);
-      showUnlockedToasts(res.unlocked);
+      showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
       await persist();
       if (res.unlocked?.hallOfFame) {
-        openModal(
-          renderHallOfFameModal(db, rs, {
-            onContinue: () => {
-              closeModal();
-              renderCurrentView();
-            },
-            onOpenRegions: () => {
-              closeModal();
-              openMenu('regions');
-            },
-          }),
-        );
+        showHallOfFame(rs);
         return;
       }
       renderCurrentView();
@@ -659,6 +776,66 @@ export async function mount(host, api) {
     }
 
     await handleExplore();
+  }
+
+  async function handleChoice(choiceIdx) {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
+    if (!dc?.choosing) return;
+    const choice = dc.choices[choiceIdx];
+    if (choice == null) return;
+    const rawReply = typeof choice === 'object' ? choice.reply : null;
+    const lines = (Array.isArray(rawReply) ? rawReply : rawReply != null ? [rawReply] : [])
+      .filter((l) => (typeof l === 'string' ? l : l?.text));
+    const retry = typeof choice === 'object' && choice.retry === true;
+    if (lines.length > 0) {
+      choiceReplyQueue = { key: dc.key, lines, idx: 0, retry, choiceIdx };
+      renderCurrentView();
+      return;
+    }
+    if (retry) return;
+    const res = advanceStage(db, rs);
+    showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
+    await persist();
+    if (res.unlocked?.hallOfFame) {
+      showHallOfFame(rs);
+      return;
+    }
+    renderCurrentView();
+  }
+
+  async function handleSkip() {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
+    if (!dc || dc.reply || dc.choosing) return;
+    const res = skipCurrentDialogues(db, rs);
+    if (!res.ok) return;
+    if (res.healed) toast('파티가 모두 회복되었어요!');
+    showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
+    await persist();
+    if (res.unlocked?.hallOfFame) {
+      showHallOfFame(rs);
+      return;
+    }
+    renderCurrentView();
+  }
+
+  /** Enter / Space / dialogue-box click: finish typing first, otherwise go to the next line. */
+  function handleDialogueAdvance() {
+    if (disposed || busy || modalOpen || whiteoutMode) return false;
+    const rs = getRegionState();
+    if (rs.activeBattle && !rs.activeBattle.outcome) return false;
+    const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
+    if (!dc) return false;
+    if (stageUI.isTyping()) {
+      stageUI.finishTyping();
+      return true;
+    }
+    if (dc.choosing) return false;
+    handleNext();
+    return true;
   }
 
   async function handleExplore() {
@@ -820,7 +997,6 @@ export async function mount(host, api) {
       });
 
       if (res.outcome === 'win' || res.outcome === 'caught') {
-        if (res.outcome === 'win') rs.battlesWon = (rs.battlesWon || 0) + 1;
         // Enqueue pending move-learn & evolution modals from EXP gains
         for (const gain of res.battle.expGains || []) {
           const liveMon = rs.party.find((m) => m.uid === gain.uid);
@@ -841,18 +1017,7 @@ export async function mount(host, api) {
         busy = false;
         processPostBattleQueue(() => {
           if (adv.unlocked?.hallOfFame) {
-            openModal(
-              renderHallOfFameModal(db, rs, {
-                onContinue: () => {
-                  closeModal();
-                  renderCurrentView();
-                },
-                onOpenRegions: () => {
-                  closeModal();
-                  openMenu('regions');
-                },
-              }),
-            );
+            showHallOfFame(rs);
             return;
           }
           renderCurrentView();
@@ -1165,7 +1330,10 @@ export async function mount(host, api) {
     }
   }
 
-  const stageUI = createStageUI(host, { onOpenMenu: openMenu });
+  const stageUI = createStageUI(host, {
+    onOpenMenu: openMenu,
+    onDialogueAdvance: () => { handleDialogueAdvance(); },
+  });
 
   const offPoints = api?.points?.onChange
     ? api.points.onChange((bal) => {
@@ -1188,15 +1356,11 @@ export async function mount(host, api) {
       closeModal();
       return;
     }
-    if ((ev.key === 'Enter' || ev.key === ' ') && !modalOpen && !busy) {
-      const rs = getRegionState();
-      if (!rs.activeBattle && !whiteoutMode) {
-        const summary = getStageProgressSummary(db, rs);
-        if (summary.phase === 'dialogue') {
-          ev.preventDefault();
-          handleNext();
-        }
-      }
+    if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+      // A focused button/link handles its own Enter/Space (avoids advancing twice).
+      if (tag === 'button' || tag === 'a' || ev.target?.isContentEditable) return;
+      if (ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (handleDialogueAdvance()) ev.preventDefault();
     }
   };
   document.addEventListener('keydown', onKeyDown);
@@ -1225,10 +1389,12 @@ export async function mount(host, api) {
 
   return {
     pause() {
+      document.removeEventListener('keydown', onKeyDown);
       stageUI.cancelAnimations();
     },
     resume() {
       if (disposed) return;
+      document.addEventListener('keydown', onKeyDown);
       const bal = api?.points?.balance?.() ?? 0;
       if (lowPointsMsg && bal >= 1) lowPointsMsg = '';
       updateHeader();

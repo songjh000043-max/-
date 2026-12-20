@@ -6,7 +6,13 @@ const URL = 'http://127.0.0.1:4173/v2/';
 const SHOT_DIR = process.env.PK_SHOTS_DIR || '';
 if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
 async function snap(page, fname) {
-  if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, fname) });
+  if (!SHOT_DIR) return;
+  const toast = page.locator('#toast');
+  if (await toast.isVisible()) {
+    await toast.evaluate((el) => el.click());
+    await expect(toast).toBeHidden();
+  }
+  await page.screenshot({ path: path.join(SHOT_DIR, fname) });
 }
 
 async function openSite(page) {
@@ -23,7 +29,7 @@ async function navTo(page, route) {
   await page.waitForFunction(() => !document.getAnimations().some((a) => a.id === 'menu-enter' && a.playState === 'running'));
 }
 
-async function seedPointsViaCards(page, targetCards = 4) {
+async function seedCards(page, targetCards) {
   const cards = Array.from({ length: targetCards }, (_, i) => ({
     id: `pkc${i}`,
     deckId: 'pkdeck',
@@ -46,6 +52,9 @@ async function seedPointsViaCards(page, targetCards = 4) {
   await page.locator('#backupFile').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(state)) });
   await page.locator('#modalOK').click();
   await expect(page.locator('#modal')).not.toBeVisible();
+}
+
+async function studyCards(page, targetCards) {
   await navTo(page, 'home');
   await page.locator('.decktile').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
   for (let i = 0; i < targetCards; i++) {
@@ -102,18 +111,32 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     if (msg.type() === 'error') {
       const txt = msg.text();
       const loc = msg.location()?.url || '';
-      if (!txt.includes('favicon.ico') && !loc.includes('favicon.ico')) {
-        consoleErrors.push(`${txt}${loc ? ` (${loc})` : ''}`);
-      }
+      consoleErrors.push(`${txt}${loc ? ` (${loc})` : ''}`);
     }
   });
 
+  await page.addInitScript(() => {
+    // The local static server has no /favicon.ico. Use the site's bundled icon
+    // so Chromium doesn't emit an unrelated 404 and all console errors count.
+    document.addEventListener('DOMContentLoaded', () => {
+      const icon = document.createElement('link');
+      icon.rel = 'icon';
+      icon.href = '/icons/icon-192.png';
+      document.head.append(icon);
+    }, { once: true });
+    document.addEventListener('error', (e) => {
+      if (e.target instanceof HTMLImageElement && e.target.closest('.game-host')) {
+        console.error('Game image failed to load', e.target.src);
+      }
+    }, true);
+  });
   await page.setViewportSize({ width: 1280, height: 800 });
   await openSite(page);
   await page.evaluate(() => { window.__pkFastAnim = true; });
 
-  // Earn 8 P via real flashcard study flow (enough for battle turns + 5 P center test later)
-  await seedPointsViaCards(page, 8);
+  // Spend the first point in battle, then earn the rest by resuming this deck.
+  await seedCards(page, 12);
+  await studyCards(page, 1);
   await enableGameAndOpen(page);
 
   // 1. Region Hub: Sinnoh playable + 8 others greyed '준비중'
@@ -131,13 +154,72 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await assertNoBrokenImages(page, 'rowan-intro');
   await snap(page, '02_rowan_intro_desktop_light.png');
 
-  // Advance dialogues to starter picker stage & open picker
-  const starterModal = page.locator('.pk-modal-backdrop[data-pk-modal="starter-picker"]');
-  for (let i = 0; i < 10; i++) {
-    if (await starterModal.isVisible()) break;
-    await page.locator('.pk-controls-slot button.pk-btn-primary').first().click();
+  const dialogue = page.locator('.pk-dialogue');
+  const progress = dialogue.locator('.pk-dialogue-progress');
+  const controls = page.locator('.pk-controls-slot');
+  const skip = controls.getByRole('button', { name: '이 장면 건너뛰기' });
+  const choices = controls.locator('.pk-btn-choice');
+  const next = controls.locator('button.pk-btn-primary');
+  const sprite = page.locator('.pk-sprite-enemy');
+  const freeHeal = controls.getByRole('button', { name: '무료 회복' });
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  await expect(freeHeal).toHaveCount(0);
+  await expect(progress).toHaveText('1 / 11');
+  await dialogue.click();
+  await expect(progress).toHaveText('2 / 11');
+  await page.keyboard.press('Enter');
+  await expect(dialogue).toContainText('광휘');
+  await page.keyboard.press('Space');
+  await expect(progress).toHaveText('4 / 11');
+  await navTo(page, 'home');
+  expect(await page.evaluate(() => document.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }),
+  ))).toBe(true);
+  await navTo(page, 'game');
+  await expect(progress).toHaveText('4 / 11');
+
+  // Intro -> afterDialogues -> lake. A skip must stop before the question.
+  await skip.click();
+  await expect(progress).toHaveText('1 / 4');
+  await expect(freeHeal).toHaveCount(0);
+  await skip.click();
+  await expect(progress).toHaveText('1 / 8');
+  await skip.click();
+  await expect(choices).toHaveCount(2);
+  await expect(skip).toHaveCount(0);
+  await dialogue.click();
+  await page.keyboard.press('Enter');
+  await expect(progress).toHaveText('5 / 8');
+  await choices.filter({ hasText: '당신은 누구신가요' }).click();
+  await expect(dialogue).toContainText('바로잡으려는 자');
+  await next.click();
+  await expect(progress).toHaveText('6 / 8');
+  await skip.click();
+  await expect(progress).toHaveText('1 / 4');
+  await skip.click();
+  await expect(progress).toHaveText('1 / 10');
+  await skip.click();
+  await expect(progress).toHaveText('4 / 10');
+  await snap(page, '02b_rowan_choice.png');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await choices.filter({ hasText: '잘 모르겠어요' }).click();
+    await expect(dialogue).toContainText('야, 광휘!');
+    await expect(skip).toHaveCount(0);
+    await next.click();
+    await expect(dialogue).toContainText('제대로 듣지 못했다');
+    await dialogue.click();
+    await expect(choices).toHaveCount(2);
+    await expect(progress).toHaveText('4 / 10');
   }
-  await expect(starterModal).toBeVisible();
+  await choices.filter({ hasText: '진심으로 좋아해요' }).click();
+  await expect(dialogue).toContainText('백 번');
+  await next.click();
+  await expect(dialogue).toContainText('대답은 변하지');
+  await next.click();
+  await expect(progress).toHaveText('5 / 10');
+  await skip.click();
+  const starterModal = page.locator('.pk-modal-backdrop[data-pk-modal="starter-picker"]');
+  await controls.getByRole('button', { name: '파트너 선택하기' }).click();
   await expect(starterModal).toBeVisible();
   await expect(starterModal).toContainText('모부기');
   await expect(starterModal).toContainText('불꽃숭이');
@@ -146,6 +228,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await snap(page, '03_starter_picker_desktop_light.png');
 
   // Select Chimchar (불꽃숭이) and start rival 1 battle
+  await starterModal.getByRole('button', { name: /여자 주인공/ }).click();
+  await starterModal.getByLabel('주인공 이름').fill('재효');
   await starterModal.getByRole('button', { name: /불꽃숭이/ }).click();
   await starterModal.getByRole('button', { name: /이 파트너와 모험 시작/ }).click();
   await expect(starterModal).not.toBeVisible();
@@ -164,56 +248,79 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await snap(page, '05_battle_moves_desktop_dark.png');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
 
-  // 3. Battle turn spends exactly 1 P (8 P -> 7 P)
+  // 3. Battle turn spends exactly 1 P (1 P -> 0 P)
   await page.locator('.pk-moves-grid .pk-move-btn').first().click();
-  await expect(page.locator('#pointsChip b')).toHaveText('7 P');
-  await expect(page.locator('.pk-header')).toContainText('7 P');
+  await expect(page.locator('#pointsChip b')).toHaveText('0 P');
+  await expect(page.locator('.pk-header')).toContainText('0 P');
 
   // 4. Pause & Resume keeps live battle intact without remounting
   await navTo(page, 'home');
   await navTo(page, 'game');
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
-  await expect(page.locator('#pointsChip b')).toHaveText('7 P');
-
-  // 5. 0 P wait banner preserves live battle state without crashing
-  await page.evaluate(() => {
-    const pKey = Object.keys(localStorage).find((k) => k.startsWith('dc-points:'));
-    if (pKey) {
-      const obj = JSON.parse(localStorage.getItem(pKey));
-      obj.spent = obj.earned;
-      localStorage.setItem(pKey, JSON.stringify(obj));
-    }
-  });
-  // Refresh game by reloading so points wallet re-reads localStorage
-  await page.reload();
   await expect(page.locator('#pointsChip b')).toHaveText('0 P');
+
+  // 5. Reload the saved battle. No point means no turn or HP change.
+  const savedBattle = (await region()).activeBattle;
+  await page.reload();
+  await page.evaluate(() => { window.__pkFastAnim = true; });
   await navTo(page, 'game');
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await page.locator('.pk-cmd-fight').click();
   await page.locator('.pk-moves-grid .pk-move-btn').first().click();
   await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 부족해요');
-  await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
-
-  // Restore points to 10 P via ledger fields for remaining feature tests
-  await page.evaluate(() => {
-    const pKey = Object.keys(localStorage).find((k) => k.startsWith('dc-points:'));
-    if (pKey) {
-      const obj = JSON.parse(localStorage.getItem(pKey));
-      obj.earned = (obj.spent || 0) + 10;
-      localStorage.setItem(pKey, JSON.stringify(obj));
-    }
-  });
-  await page.reload();
+  expect((await region()).activeBattle).toEqual(savedBattle);
+  await studyCards(page, 11);
   await navTo(page, 'game');
-  await expect(page.locator('.pk-header')).toContainText('10 P');
+  await expect(page.locator('.pk-low-points-banner')).toHaveCount(0);
+
+  // Set up a deterministic finishing hit, still resolving the real battle turn.
+  await page.evaluate(async () => {
+    const st = window.__pkDebug.getState();
+    const battle = st.regions.sinnoh.activeBattle;
+    battle.enemySide.team[0].hp = 1;
+    battle.playerSide.team[0].hp = battle.playerSide.team[0].maxHp;
+    await window.__pkDebug.setState(st);
+  });
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').filter({ hasText: '할퀴기' }).click();
+  await expect(page.locator('#pointsChip b')).toHaveText('10 P');
+  await expect(progress).toHaveText('1 / 7');
+  expect((await region()).battlesWon).toBe(1);
+  await expect(dialogue).toContainText('불꽃숭이');
+  await next.click();
+  await expect(dialogue).toContainText('광휘');
+  await page.keyboard.press('Enter');
+  await expect(dialogue).toContainText('재효');
+  await expect(sprite).toHaveAttribute('src', /trainers\/lucas_pt.png$/);
+  await dialogue.click();
+  await expect(dialogue).toContainText('팽도리');
+  await snap(page, '05b_rival_after.png');
+  await skip.click();
+  await expect(freeHeal).toBeVisible();
+  const healed = (await region()).party[0];
+  expect(healed.hp).toBe(healed.maxHp);
+  expect(healed.moves[0].pp).toBe(healed.moves[0].maxPp);
+  await skip.click();
+  await choices.filter({ hasText: '신오도감을 채워' }).click();
+  await next.click();
+  await expect(progress).toHaveText('6 / 7');
+  await skip.click();
+  await expect(progress).toHaveText('1 / 5');
+  await skip.click();
+  await expect(next).toContainText('다음 스토리');
+  expect((await region()).bag).toMatchObject({ 'poke-ball': 10, potion: 5 });
+  await next.click();
+  await expect(progress).toHaveText('1 / 3');
+  await skip.click();
+  await expect(controls).toContainText('탐험하기');
+  await expect(page.locator('.pk-quick-menu button')).toHaveCount(7);
+  expect((await region()).bag['poke-ball']).toBe(10);
 
   // 6. Test Route + Repel skip + 5 P Center + Mart Premier Ball bonus + all 7 menus
   await page.evaluate(async () => {
     const st = window.__pkDebug.getState();
     const rs = st.regions.sinnoh;
     rs.activeBattle = null;
-    rs.stageId = 'ch01_route_202';
-    rs.stageProgress = { dialogueIdx: 0, wildWins: 0, trainerIdx: 0, bossDone: false, rivalDone: false, wildBossDone: false, rewardClaimed: false };
     rs.bag = { 'poke-ball': 5, potion: 3, repel: 2, 'fire-stone': 1 };
     rs.money = 5000;
     rs.badges = ['coal', 'forest', 'relic', 'cobble'];
@@ -242,6 +349,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   // 5 P Pokemon Center heal (10 P -> 5 P)
   await page.locator('.pk-controls-slot button', { hasText: '포켓몬센터 (5 P)' }).click();
   await expect(page.locator('#pointsChip b')).toHaveText('5 P');
+  const restored = (await region()).party[0];
+  expect(restored.hp).toBe(restored.maxHp);
 
   // Open Shop & buy 10 Poke Balls -> Premier Ball bonus!
   await page.locator('.pk-controls-slot button', { hasText: '상점' }).click();
@@ -330,6 +439,84 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await snap(page, '09_trainer_card_desktop_light.png');
   await page.keyboard.press('Escape');
 
+  // Boss AI uses one potion before our status move and updates the enemy HUD.
+  await page.evaluate(async () => {
+    const st = window.__pkDebug.getState();
+    const rs = st.regions.sinnoh;
+    const gym = window.__pkDebug.getDb().story.stages.find((s) => s.id === 'ch02_oreburgh_gym');
+    rs.stageId = gym.id;
+    rs.repelRemaining = 0;
+    rs.repelActiveType = null;
+    rs.stageProgress = { dialogueIdx: gym.dialogues.length, trainerIdx: gym.trainers.length };
+    await window.__pkDebug.setState(st);
+  });
+  await next.click();
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await page.evaluate(async () => {
+    const st = window.__pkDebug.getState();
+    st.regions.sinnoh.activeBattle.enemySide.team[0].hp = 1;
+    await window.__pkDebug.setState(st);
+  });
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').filter({ hasText: '째려보기' }).click();
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  const bossBattle = (await region()).activeBattle;
+  expect(bossBattle.enemyHealItems).toEqual(['potion']);
+  expect(bossBattle.log.filter((line) => line.includes('상처약'))).toHaveLength(1);
+  const enemy = bossBattle.enemySide.team[0];
+  expect(enemy.hp).toBe(21);
+  await expect(page.locator('.pk-hud-enemy .pk-hp-text')).toHaveText(Math.ceil(2100 / enemy.maxHp) + '%');
+
+  // Exercise both stage animations with normal motion before taking stills.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  async function showLegend(stageId, block, index, imageName, fx) {
+    const animation = await page.evaluate(async ({ stageId, block, index, fx }) => {
+      window.__pkFastAnim = false;
+      const st = window.__pkDebug.getState();
+      const rs = st.regions.sinnoh;
+      const stage = window.__pkDebug.getDb().story.stages.find((s) => s.id === stageId);
+      rs.activeBattle = null;
+      rs.stageId = stageId;
+      rs.stageProgress = block === 'afterDialogues'
+        ? { dialogueIdx: stage.dialogues.length, trainerIdx: stage.trainers.length, bossDone: true, afterDialogueIdx: index }
+        : { dialogueIdx: index };
+      await window.__pkDebug.setState(st);
+      const el = document.querySelector('.pk-stage');
+      const name = getComputedStyle(el, fx === 'flash' ? '::after' : null).animationName;
+      window.__pkFastAnim = true;
+      return name;
+    }, { stageId, block, index, fx });
+    expect(animation).toBe('pk-' + fx + '-stage');
+    await expect(page.locator('.pk-stage')).not.toHaveClass(/pk-(shake|flash)-stage/);
+    await expect(sprite).not.toHaveClass(/pk-is-trainer/);
+    await expect(sprite).toHaveAttribute('src', new RegExp('/pokemon/front/' + imageName + '[.]png$'));
+    await assertNoBrokenImages(page, stageId);
+    const bounds = await sprite.boundingBox();
+    const stage = await page.locator('.pk-stage').boundingBox();
+    expect(Math.abs(bounds.x + bounds.width / 2 - stage.x - stage.width / 2)).toBeLessThan(1);
+    expect(bounds.height / stage.height).toBeCloseTo(0.62, 2);
+  }
+  await showLegend('ch13_spear_pillar', 'afterDialogues', 3, '483', 'flash');
+  await expect(dialogue).toContainText('디아루가');
+  await snap(page, '09b_spear_pillar.png');
+  await next.click();
+  await expect(sprite).toHaveAttribute('src', /pokemon\/front\/484.png$/);
+  await showLegend('ch13_spear_pillar', 'afterDialogues', 9, '487_origin', 'shake');
+  await skip.click();
+  await choices.filter({ hasText: '불꽃숭이와 함께라면' }).click();
+  await expect(dialogue).toContainText('불꽃숭이와 네가');
+  await next.click();
+  await expect(progress).toHaveText('1 / 10');
+  expect((await region()).stageId).toBe('ch14_distortion_cyrus');
+  await showLegend('ch14_distortion_cyrus', 'dialogues', 2, '487_origin', 'flash');
+  await expect(dialogue).toContainText('기라티나');
+  await snap(page, '09c_distortion_world.png');
+  await showLegend('ch14_distortion_giratina', 'dialogues', 6, '487_origin', 'shake');
+  const balls = (await region()).bag['ultra-ball'] || 0;
+  await skip.click();
+  await expect(next).toContainText('전설 배틀 시작');
+  expect((await region()).bag['ultra-ball']).toBe(balls + 5);
+
   // 7. Mobile 390x844 overflow check + screenshots (Region Hub & Battle)
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(async () => {
@@ -342,11 +529,13 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     rs.stageProgress = { dialogueIdx: 0, wildWins: 0, trainerIdx: 0, bossDone: false, rivalDone: false, wildBossDone: false, rewardClaimed: false };
     await window.__pkDebug.setState(st);
   });
+  await skip.click();
   await page.locator('.pk-controls-slot button', { hasText: '탐험하기' }).click();
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await page.locator('.pk-cmd-fight').click();
   const mobileOverflowBattle = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(mobileOverflowBattle, 'Mobile battle should not overflow horizontally').toBe(true);
+  await assertNoBrokenImages(page, 'mobile-battle');
   await snap(page, '10_battle_mobile_light.png');
 
   await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
@@ -361,6 +550,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('#gameModeSwitch').uncheck();
   await expect(page.locator('[data-nav="game"]')).toHaveCount(0);
 
+  expect(await page.evaluate(() => typeof window.__pkDebug)).toBe('undefined');
   expect(pageErrors, 'Zero page errors expected').toEqual([]);
   expect(consoleErrors, 'Zero console errors expected').toEqual([]);
 });

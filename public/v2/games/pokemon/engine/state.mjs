@@ -101,6 +101,7 @@ async function idbPut(key, value) {
 function createEmptyStageProgress() {
   return {
     dialogueIdx: 0,
+    afterDialogueIdx: 0,
     wildWins: 0,
     trainerIdx: 0,
     bossDone: false,
@@ -226,10 +227,37 @@ function buildSummary(state) {
   };
 }
 
-export async function loadSave(api) {
+export async function loadSave(api, story) {
   const key = getStoreKey(api);
   const raw = await idbGet(key);
-  return mergeSave(raw);
+  const save = mergeSave(raw);
+  const old = raw?.regions?.sinnoh?.stageProgress;
+  if (!story || !old || old.afterDialogueIdx != null) return save;
+
+  const rs = save.regions.sinnoh;
+  const prog = rs.stageProgress;
+  // The old HQ contained both Cyrus (trainer) and Saturn (boss). Keep a live
+  // Cyrus battle on his new stage, or preserve his previously earned reward.
+  if (rs.stageId === 'ch12_galactic_hq' && !rs.completedStages.includes('ch12_galactic_cyrus')) {
+    const cyrus = story.stages.find((s) => s.id === 'ch12_galactic_cyrus');
+    if (cyrus && !prog.trainerIdx && !prog.bossDone && rs.activeBattle?.kind !== 'boss') {
+      rs.stageId = cyrus.id;
+      if (rs.activeBattle) rs.activeBattle.stageId = cyrus.id;
+    } else if (cyrus) {
+      rs.completedStages.push(cyrus.id);
+      if (!prog.rewardClaimed) {
+        for (const { slug, qty } of cyrus.rewardItems) rs.bag[slug] = (rs.bag[slug] || 0) + qty;
+      }
+    }
+  }
+  // An expanded intro must not turn a saved battle win into a dialogue step.
+  const stage = story.stages.find((s) => s.id === rs.stageId);
+  if (stage && (rs.activeBattle || prog.wildWins || prog.trainerIdx || prog.bossDone ||
+      prog.rivalDone || prog.wildBossDone || prog.rewardClaimed || (stage.type === 'starter' && rs.starterKey))) {
+    prog.dialogueIdx = stage.dialogues.length;
+    if (stage.type === 'town' && prog.rewardClaimed) prog.afterDialogueIdx = stage.afterDialogues.length;
+  }
+  return save;
 }
 
 export async function saveState(api, state) {

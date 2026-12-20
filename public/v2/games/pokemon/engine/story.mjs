@@ -44,6 +44,7 @@ function ensureStageProgress(regionState) {
   if (!regionState.stageProgress || typeof regionState.stageProgress !== 'object') {
     regionState.stageProgress = {
       dialogueIdx: 0,
+      afterDialogueIdx: 0,
       wildWins: 0,
       trainerIdx: 0,
       bossDone: false,
@@ -203,6 +204,20 @@ export function getStageProgressSummary(db, regionState) {
     };
   }
 
+  const afterDialogues = Array.isArray(stage.afterDialogues) ? stage.afterDialogues : [];
+  if ((prog.afterDialogueIdx || 0) < afterDialogues.length) {
+    return {
+      stage,
+      chapter: stage.chapter,
+      phase: 'afterDialogue',
+      labelKo: stage.nameKo,
+      current: prog.afterDialogueIdx || 0,
+      total: afterDialogues.length,
+      repelRemaining,
+      nextLabelKo,
+    };
+  }
+
   if (stage.type === 'town' && !regionState.completedStages?.includes(stage.id)) {
     return {
       stage,
@@ -347,6 +362,7 @@ function finalizeStage(db, regionState, stage) {
     regionState.stageId = stage.nextStageId;
     regionState.stageProgress = {
       dialogueIdx: 0,
+      afterDialogueIdx: 0,
       wildWins: 0,
       trainerIdx: 0,
       bossDone: false,
@@ -396,6 +412,9 @@ export function advanceStage(db, regionState, eventType = null) {
   } else if (before.phase === 'wildBoss') {
     prog.wildBossDone = true;
     action = 'wildBoss';
+  } else if (before.phase === 'afterDialogue') {
+    prog.afterDialogueIdx = (prog.afterDialogueIdx || 0) + 1;
+    action = 'afterDialogue';
   } else if (before.phase === 'town' || before.phase === 'complete') {
     const fin = finalizeStage(db, regionState, stage);
     return {
@@ -457,6 +476,104 @@ export function advanceStage(db, regionState, eventType = null) {
     earlyRewards,
     summary: after,
   };
+}
+
+function getDialogueBlock(stage, phase) {
+  if (phase === 'dialogue') return { list: stage?.dialogues || [], key: 'dialogueIdx' };
+  if (phase === 'afterDialogue') return { list: stage?.afterDialogues || [], key: 'afterDialogueIdx' };
+  return null;
+}
+
+/**
+ * Skip the rest of the current dialogue block in one go. Stops right before the
+ * next line that has `choices` (the player must answer it), otherwise runs to the
+ * end of the block and settles town entry / stage finalize exactly like advanceStage.
+ */
+export function skipCurrentDialogues(db, regionState) {
+  const before = getStageProgressSummary(db, regionState);
+  const stage = before.stage;
+  const block = stage ? getDialogueBlock(stage, before.phase) : null;
+  if (!block) {
+    return { ok: false, reason: '건너뛸 대화가 없어요.', skippedCount: 0, healed: false, stoppedAtChoice: false, summary: before };
+  }
+
+  const prog = ensureStageProgress(regionState);
+  const { list, key } = block;
+  const start = Math.min(prog[key] || 0, list.length);
+  let stop = list.length;
+  for (let i = start; i < list.length; i += 1) {
+    if (Array.isArray(list[i]?.choices) && list[i].choices.length > 0) {
+      stop = i;
+      break;
+    }
+  }
+
+  let healed = false;
+  for (let i = start; i < stop; i += 1) {
+    if (list[i]?.healParty === true) healed = true;
+  }
+  healed = healed && Boolean(regionState.party?.length);
+  if (healed) healParty(regionState);
+
+  const skippedCount = stop - start;
+  const stoppedAtChoice = stop < list.length;
+
+  if (stoppedAtChoice) {
+    prog[key] = stop;
+    return {
+      ok: true,
+      action: before.phase,
+      skippedCount,
+      healed,
+      stoppedAtChoice: true,
+      stageCompleted: false,
+      unlocked: null,
+      earlyRewards: [],
+      summary: getStageProgressSummary(db, regionState),
+    };
+  }
+
+  // Run to the end: leave one line for advanceStage so rewards / town entry /
+  // finalize go through the very same path as a normal "next" press.
+  prog[key] = Math.max(start, list.length - 1);
+  const res = advanceStage(db, regionState);
+  return {
+    ...res,
+    skippedCount,
+    healed,
+    stoppedAtChoice: false,
+    unlocked: res.unlocked || null,
+    earlyRewards: res.earlyRewards || [],
+  };
+}
+
+function isFemalePlayer(regionState) {
+  const g = String(regionState?.playerGender || '').toLowerCase();
+  return g === 'f' || g === 'female';
+}
+
+const RIVAL_STARTER_KEY = Object.freeze({ 387: '390', 390: '393', 393: '387' });
+
+export function formatStoryText(text, regionState, db) {
+  if (text == null) return '';
+  const str = String(text);
+  if (!str.includes('{')) return str;
+  const female = isFemalePlayer(regionState);
+  const rawName = typeof regionState?.playerName === 'string' ? regionState.playerName.trim() : '';
+  const player = rawName && rawName !== '트레이너' ? rawName : (female ? '빛나' : '광휘');
+  const assistant = female ? '광휘' : '빛나';
+  const starterKey = regionState?.starterKey != null ? String(regionState.starterKey) : '';
+  const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
+  const rivalStarter = getSpecies(db, RIVAL_STARTER_KEY[starterKey])?.nameKo || '파트너';
+  const values = { player, assistant, starter, rivalStarter, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
+  return str.replace(/\{(player|assistant|starter|rivalStarter|assistantSprite)\}/g, (_, key) => values[key]);
+}
+
+export function resolveStorySprite(sprite, regionState) {
+  if (sprite === '{assistantSprite}') {
+    return isFemalePlayer(regionState) ? 'trainers/lucas_pt.png' : 'trainers/dawn_pt.png';
+  }
+  return sprite;
 }
 
 export function rollWildEncounter(db, stage, regionState) {

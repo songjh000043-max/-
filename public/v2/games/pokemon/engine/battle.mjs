@@ -1498,6 +1498,68 @@ function chooseEnemyMove(db, battle) {
   return { moveIdx: best.idx, moveSlug: best.slot.slug, slot: best.slot };
 }
 
+const ENEMY_HEAL_AMOUNTS = Object.freeze({
+  potion: 20,
+  'super-potion': 60,
+  'hyper-potion': 120,
+});
+
+/** Enemy turn decision: a trainer with heal items left uses one when its active mon is below 25% HP. */
+function chooseEnemyAction(db, battle) {
+  const enemy = getActive(battle, 'enemy');
+  if (
+    Array.isArray(battle.enemyHealItems) &&
+    battle.enemyHealItems.length > 0 &&
+    enemy &&
+    enemy.hp > 0 &&
+    enemy.hp < enemy.maxHp * 0.25
+  ) {
+    return { healItem: battle.enemyHealItems[0], moveIdx: -1, moveSlug: null, slot: null };
+  }
+  return chooseEnemyMove(db, battle);
+}
+
+function useEnemyHealItem(db, battle, events) {
+  const enemy = getActive(battle, 'enemy');
+  const itemSlug = battle.enemyHealItems.shift();
+  if (!enemy || enemy.hp <= 0) return;
+  const full = itemSlug === 'max-potion' || itemSlug === 'full-restore';
+  const amount = full ? enemy.maxHp : (ENEMY_HEAL_AMOUNTS[itemSlug] ?? 20);
+  const trainerName = battle.enemyTrainer?.nameKo || '상대';
+  const itemNameKo = db?.items?.[itemSlug]?.nameKo || itemSlug;
+  pushEvent(events, battle, {
+    type: 'text',
+    side: 'enemy',
+    text: `${trainerName}은(는) ${itemNameKo}을(를) 사용했다!`,
+  });
+  const actual = Math.min(enemy.maxHp - enemy.hp, amount);
+  enemy.hp += actual;
+  let cured = false;
+  if (itemSlug === 'full-restore' && (enemy.status || battle.enemySide.volatile.confusion)) {
+    battle.enemySide.volatile.confusion = 0;
+    enemy.status = null;
+    enemy.sleepTurns = 0;
+    enemy.toxCounter = 0;
+    cured = true;
+    pushEvent(events, battle, { type: 'status', side: 'enemy', value: null });
+  }
+  pushEvent(events, battle, {
+    type: 'heal',
+    side: 'enemy',
+    value: actual,
+    hp: enemy.hp,
+    maxHp: enemy.maxHp,
+    text: cured
+      ? `${monLabel(enemy, 'enemy')}의 체력과 상태이상이 회복되었다!`
+      : `${monLabel(enemy, 'enemy')}의 체력이 회복되었다!`,
+  });
+}
+
+function runEnemyAction(db, battle, choice, events) {
+  if (choice.healItem) useEnemyHealItem(db, battle, events);
+  else executeMove(db, battle, 'enemy', choice.moveSlug, choice.slot, events);
+}
+
 function getMovePriority(db, moveSlug) {
   const m = getMoveData(db, moveSlug);
   return m?.priority ?? 0;
@@ -1807,6 +1869,17 @@ export function createBattle(db, opts = {}) {
         metLevel: p.level,
       });
       if (p.heldItem) m.heldItem = p.heldItem;
+      if (Array.isArray(p.moves) && p.moves.length > 0) {
+        const custom = [];
+        for (const slug of p.moves) {
+          if (custom.length >= 4) break;
+          if (typeof slug !== 'string' || !db?.moves?.[slug]) continue;
+          if (custom.some((slot) => slot.slug === slug)) continue;
+          const maxPp = db.moves[slug].pp ?? 35;
+          custom.push({ slug, pp: maxPp, maxPp });
+        }
+        if (custom.length > 0) m.moves = custom;
+      }
       if (regionState) markSeen(regionState, m.key);
       return m;
     });
@@ -1843,6 +1916,10 @@ export function createBattle(db, opts = {}) {
     escapeAttempts: 0,
     expGains: [],
   };
+
+  if (isTrainer && Array.isArray(enemyTrainer?.healItems) && enemyTrainer.healItems.length > 0) {
+    battle.enemyHealItems = [...enemyTrainer.healItems];
+  }
 
   const introEvents = [];
   const pSpe = calcEffectiveSpeed(battle, 'player');
@@ -1946,8 +2023,8 @@ export function stepBattle(db, battle, action, regionState) {
     });
     applySwitchInAbility(db, battle, 'player', events);
 
-    const enemyChoice = chooseEnemyMove(db, battle);
-    executeMove(db, battle, 'enemy', enemyChoice.moveSlug, enemyChoice.slot, events);
+    const enemyChoice = chooseEnemyAction(db, battle);
+    runEnemyAction(db, battle, enemyChoice, events);
     checkFaintsAndOutcome(db, battle, regionState, events);
     if (!battle.outcome && !battle.forcedSwitch) {
       runEndOfTurn(db, battle, events);
@@ -1965,8 +2042,8 @@ export function stepBattle(db, battle, action, regionState) {
       return finalizeResult(battle, events, null, 0, regionState);
     }
     if (!ballRes.caught) {
-      const enemyChoice = chooseEnemyMove(db, battle);
-      executeMove(db, battle, 'enemy', enemyChoice.moveSlug, enemyChoice.slot, events);
+      const enemyChoice = chooseEnemyAction(db, battle);
+      runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
       if (!battle.outcome && !battle.forcedSwitch) {
         runEndOfTurn(db, battle, events);
@@ -1985,8 +2062,8 @@ export function stepBattle(db, battle, action, regionState) {
       return finalizeResult(battle, events, null, 0, regionState);
     }
     if (!itemRes.fled) {
-      const enemyChoice = chooseEnemyMove(db, battle);
-      executeMove(db, battle, 'enemy', enemyChoice.moveSlug, enemyChoice.slot, events);
+      const enemyChoice = chooseEnemyAction(db, battle);
+      runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
       if (!battle.outcome && !battle.forcedSwitch) {
         runEndOfTurn(db, battle, events);
@@ -2025,12 +2102,15 @@ export function stepBattle(db, battle, action, regionState) {
       pSlot = slot;
     }
 
-    const enemyChoice = chooseEnemyMove(db, battle);
+    const enemyChoice = chooseEnemyAction(db, battle);
     const pPrio = getMovePriority(db, pSlug);
-    const ePrio = getMovePriority(db, enemyChoice.moveSlug);
+    const ePrio = enemyChoice.healItem ? 0 : getMovePriority(db, enemyChoice.moveSlug);
 
     let first = 'player';
-    if (pPrio !== ePrio) {
+    if (enemyChoice.healItem) {
+      // Trainer items are used before any move, as in the main series.
+      first = 'enemy';
+    } else if (pPrio !== ePrio) {
       first = pPrio > ePrio ? 'player' : 'enemy';
     } else {
       const pQC = pActive.heldItem === 'quick-claw' && Math.random() < 0.2;
@@ -2052,14 +2132,15 @@ export function stepBattle(db, battle, action, regionState) {
     const second = oppSideName(first);
     const runSide = (sideName) => {
       if (sideName === 'player') executeMove(db, battle, 'player', pSlug, pSlot, events);
-      else executeMove(db, battle, 'enemy', enemyChoice.moveSlug, enemyChoice.slot, events);
+      else runEnemyAction(db, battle, enemyChoice, events);
     };
 
+    // A replacement cannot execute the fainted Pokémon's queued move.
+    const secondActive = getActive(battle, second);
     runSide(first);
     const endedAfterFirst = checkFaintsAndOutcome(db, battle, regionState, events);
     if (!endedAfterFirst && !battle.forcedSwitch) {
-      const secondActive = getActive(battle, second);
-      if (secondActive && secondActive.hp > 0) {
+      if (secondActive?.hp > 0 && getActive(battle, second) === secondActive) {
         runSide(second);
         checkFaintsAndOutcome(db, battle, regionState, events);
       }

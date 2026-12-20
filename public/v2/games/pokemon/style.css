@@ -759,6 +759,27 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-status-fnt {
   min-height: 22px;
 }
 
+/* Story dialogue progress (e.g. "3 / 12"), top-right of the dialogue box */
+.game-host[data-game="pokemon"] .pk-dialogue-progress {
+  position: absolute;
+  top: 7px;
+  right: 11px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--pk-muted);
+  opacity: 0.7;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Narration (no speaker tag) keeps clear of the progress label */
+.game-host[data-game="pokemon"] .pk-dialogue:has(.pk-dialogue-progress:not([hidden])) .pk-speaker-tag[hidden] + .pk-dialogue-text {
+  padding-right: 48px;
+}
+
 /* Controls area */
 .game-host[data-game="pokemon"] .pk-controls-slot {
   width: 100%;
@@ -852,6 +873,47 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-status-fnt {
 
 .game-host[data-game="pokemon"] .pk-btn-primary:active:not(:disabled) {
   background: color-mix(in srgb, var(--pk-brand) 80%, #000);
+}
+
+/* Story choices: flat stacked list */
+.game-host[data-game="pokemon"] .pk-ctrl-choices {
+  gap: 7px;
+}
+
+.game-host[data-game="pokemon"] .pk-ctrl-choices .pk-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14px;
+  text-align: left;
+  line-height: 1.4;
+}
+
+/* Quiet secondary action: skip the current scene */
+.game-host[data-game="pokemon"] .pk-btn-skip {
+  appearance: none;
+  justify-self: center;
+  border: 0;
+  background: transparent;
+  color: var(--pk-muted);
+  border-radius: 9px;
+  padding: 5px 12px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.game-host[data-game="pokemon"] .pk-btn-skip:hover:not(:disabled) {
+  background: var(--pk-sub-bg);
+  color: var(--pk-ink);
+}
+
+.game-host[data-game="pokemon"] .pk-btn-skip:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .game-host[data-game="pokemon"] .pk-btn-lg {
@@ -1214,6 +1276,12 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-eff-resist {
   80% { transform: translateX(-1px); }
 }
 
+@keyframes pk-flash-stage {
+  0% { opacity: 0; }
+  18% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
 @keyframes pk-ball-throw {
   0% { transform: translate(-180px, 90px) scale(0.8); opacity: 1; }
   65% { transform: translate(-12px, -32px) scale(1.08); opacity: 1; }
@@ -1257,6 +1325,17 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-eff-resist {
 
 .game-host[data-game="pokemon"] .pk-shake-stage {
   animation: pk-shake-stage 180ms ease;
+}
+
+.game-host[data-game="pokemon"] .pk-stage.pk-flash-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: pk-flash-stage 340ms ease-out;
 }
 
 .game-host[data-game="pokemon"] .pk-ball-throwing {
@@ -1380,6 +1459,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-eff-resist {
   .game-host[data-game="pokemon"] .pk-lunge-enemy,
   .game-host[data-game="pokemon"] .pk-hit,
   .game-host[data-game="pokemon"] .pk-shake-stage,
+  .game-host[data-game="pokemon"] .pk-stage.pk-flash-stage::after,
   .game-host[data-game="pokemon"] .pk-ball-throwing,
   .game-host[data-game="pokemon"] .pk-ball-shaking,
   .game-host[data-game="pokemon"] .pk-ball-caught,
