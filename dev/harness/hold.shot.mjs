@@ -1,0 +1,20 @@
+import {test,expect,devices} from '@playwright/test';import {open} from './helpers.mjs';import fs from 'node:fs';
+const d={...devices['iPhone 13']};delete d.defaultBrowserType;test.use(d);
+test('hold',async({page})=>{test.setTimeout(120000);await open(page);
+ await page.locator('#menu').click();await page.waitForTimeout(400);await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:fs.readFileSync('/home/claude/tools/big.json')});await page.locator('#modalOK').click();await page.waitForTimeout(1200);
+ await page.locator('#menu').click();await page.waitForTimeout(400);await page.locator('[data-nav="home"]').click();await page.waitForTimeout(300);
+ await page.locator('[data-action="study"][data-mode="continue"]').first().evaluate(e=>e.click());await page.waitForTimeout(900);
+ const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+ await page.evaluate(()=>{window.__frames=[];let last=performance.now();const f=t=>{window.__frames.push(t-last);last=t;if(window.__frames.length<20000)requestAnimationFrame(f)};requestAnimationFrame(f)});
+ const b=await page.locator('.study-arrow [data-action="study-skip"],.study-arrow [data-action="study-next"]').first().boundingBox();
+ await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.evaluate(()=>{window.__frames=[];window.__lt=[];window.__t0=performance.now();new PerformanceObserver(l=>{for(const e of l.getEntries())window.__lt.push([Math.round(e.startTime-window.__t0),Math.round(e.duration)])}).observe({type:'longtask'})});await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:200});await cdp.send('Profiler.start');await page.mouse.down();await page.waitForTimeout(1000);for(let i=0;i<3;i++){await page.screenshot({path:'/home/claude/shots/hold'+i+'.png'});await page.waitForTimeout(90)}await page.waitForTimeout(1200);await page.mouse.up();const {profile}=await cdp.send('Profiler.stop');fs.writeFileSync('/home/claude/hold.cpuprofile',JSON.stringify(profile));await page.waitForTimeout(800);
+ const fr=await page.evaluate(()=>window.__frames);const long=fr.filter(x=>x>50).length,max=Math.max(...fr);console.log('frames',fr.length,'>50ms',long,'max',Math.round(max),'avg',Math.round(fr.reduce((a,b)=>a+b,0)/fr.length));
+ console.log('longtasks',JSON.stringify(await page.evaluate(()=>window.__lt)));console.log('pos',await page.locator('.study-jump-open').first().innerText());
+ await page.waitForTimeout(800);console.log('saved i',await page.evaluate(async()=>{return 0}));
+ // swipe peek vs real
+ const info=sel=>page.evaluate(sel=>{const q=document.querySelector(sel);return q?[q.style.getPropertyValue('--study-fit-font'),q.style.getPropertyValue('--fit-img-h')]:null},sel);
+ for(let k=0;k<4;k++){await page.evaluate(async()=>{const q=document.querySelector('.active-study>.study-stage>.question');const mk=(x,y)=>new Touch({identifier:1,target:q,clientX:x,clientY:y});q.dispatchEvent(new TouchEvent('touchstart',{touches:[mk(300,300)],changedTouches:[mk(300,300)],bubbles:true,cancelable:true}));for(let i=1;i<=8;i++){await new Promise(r=>setTimeout(r,16));q.dispatchEvent(new TouchEvent('touchmove',{touches:[mk(300-220*i/8,302)],changedTouches:[mk(300-220*i/8,302)],bubbles:true,cancelable:true}))}});
+  await page.waitForTimeout(300);const pk=await info('.swipe-peek-stage>.question');
+  await page.evaluate(()=>{const q=document.querySelector('.active-study>.study-stage>.question');const t=new Touch({identifier:1,target:q,clientX:80,clientY:302});q.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[t],bubbles:true}))});
+  await page.evaluate(()=>{window.__frames=[];});const seq=[];for(let j=0;j<8;j++){await page.waitForTimeout(60);seq.push(JSON.stringify(await info('.active-study>.study-stage>.question')))}const fr2=await page.evaluate(()=>window.__frames);console.log('swipe frames >50',fr2.filter(x=>x>50).length,'max',Math.round(Math.max(...fr2)));console.log('peek',JSON.stringify(pk),'real over time',seq.join(' '))}
+});

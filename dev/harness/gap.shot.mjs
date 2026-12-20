@@ -1,0 +1,11 @@
+import {test,expect} from '@playwright/test';
+import {open} from './helpers.mjs';
+const W=+process.env.AW||1280,H=+process.env.AH||800,L=process.env.LAY||'list';
+test('gap',async({page})=>{await page.setViewportSize({width:1280,height:800});await open(page);
+ const st={schema:2,folders:[{id:'f',name:'소흡 2차 강화',parentId:null,color:'#e57373'}],decks:[{id:'a',name:'The final test',folderId:null,color:'none',description:''},{id:'b',name:'Inside',folderId:'f',color:'none',description:''}],cards:[{id:'c',deckId:'a',type:'basic',front:'q',back:'a'},{id:'d',deckId:'b',type:'basic',front:'q',back:'a'},{id:'e',deckId:'b',type:'basic',front:'q2',back:'a'}],ratings:{d:'missed'},events:[],trash:[],media:{},settings:{layout:L}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.setViewportSize({width:W,height:H});await page.locator('[data-nav="home"]').evaluate(e=>e.click());await page.waitForTimeout(400);
+ console.log(JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('.foldergrid,.add-tile,.deckgrid')].map(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return e.className.slice(0,40)+' top'+Math.round(r.top)+' bot'+Math.round(r.bottom)+' m'+cs.marginTop+'/'+cs.marginBottom+' p'+cs.paddingBottom}))));
+ await page.locator('#toast').evaluate(el=>el.hidden=true).catch(()=>{});await page.screenshot({path:'/home/claude/shots/gap-'+W+'-'+L+'.png'});
+ await page.locator('.foldertile .folder-open').first().click();await page.waitForTimeout(400);await page.screenshot({path:'/home/claude/shots/gap-'+W+'-'+L+'-in.png'});
+});

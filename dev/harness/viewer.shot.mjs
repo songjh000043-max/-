@@ -1,0 +1,13 @@
+import {test,expect} from '@playwright/test';import * as H from './helpers.mjs';
+test('viewer',async({page})=>{test.setTimeout(90000);await page.setViewportSize({width:1100,height:760});await H.open(page);
+ await H.newDeck(page,'뷰어');await H.mcq(page,'사진 문제','a\nb\nc','2',{image:true});
+ await page.locator('[data-action="work-commit"]').click();await page.waitForTimeout(500);
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(600);
+ await page.locator('.stem-zoom').click();await page.waitForTimeout(300);
+ await page.mouse.move(600,300);for(let k=0;k<4;k++){await page.mouse.wheel(0,-120);await page.waitForTimeout(50)}await page.waitForTimeout(200);await H.shot(page,'viewer-zoomed');
+ console.log('cap',await page.locator('.iv-caption').textContent());
+ await page.mouse.move(600,300);await page.mouse.down();await page.mouse.move(450,200,{steps:5});await page.mouse.up();await page.waitForTimeout(100);await H.shot(page,'viewer-panned');
+ console.log('still open after drag',await page.locator('.image-viewer').count());
+ await page.mouse.dblclick(600,300);await page.waitForTimeout(100);console.log('cap after dbl',await page.locator('.iv-caption').textContent());
+ await page.mouse.click(40,380);await page.waitForTimeout(200);console.log('open after backdrop click',await page.locator('.image-viewer').count());
+});

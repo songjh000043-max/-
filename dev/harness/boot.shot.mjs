@@ -1,0 +1,6 @@
+import {test,devices} from '@playwright/test';import {open} from './helpers.mjs';
+if(process.env.MOB){const d={...devices['iPhone 13']};delete d.defaultBrowserType;test.use(d)}
+test('boot',async({page})=>{if(!process.env.MOB)await page.setViewportSize({width:1280,height:800});await open(page);const t=process.env.MOB?'mob':'1280';
+ const local={schema:2,folders:[],decks:[{id:'bd',name:'소화기 기출',folderId:null,color:'none',description:''},{id:'o',name:'순환기',folderId:null,color:'none',description:''}],cards:[1,2,3].map(i=>({id:'b'+i,deckId:'bd',type:'text',front:'질문 '+i+'의 내용은 무엇일까요?',back:'답 '+i,frontMedia:[],backMedia:[]})).concat([{id:'o1',deckId:'o',type:'text',front:'Q',back:'A',frontMedia:[],backMedia:[]}]),ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.evaluate(s=>{localStorage.setItem('dc-boot-deck','bd');window.__dcBootSim.start(s);window.__dcBootSim.progress(27)},local);await page.waitForTimeout(400);await page.screenshot({path:'/home/claude/shots/boot-'+t+'-1.png'});
+ await page.locator('[data-boot-study]').click();await page.waitForTimeout(600);await page.evaluate(()=>window.__dcBootSim.progress(63));await page.waitForTimeout(500);await page.screenshot({path:'/home/claude/shots/boot-'+t+'-2.png'});});

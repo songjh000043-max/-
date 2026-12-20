@@ -1,0 +1,10 @@
+import {test} from '@playwright/test';import {open} from './helpers.mjs';import fs from 'node:fs';
+const pic='data:image/jpeg;base64,'+fs.readFileSync('/home/claude/work/img/wide.jpg').toString('base64');
+const state={schema:2,folders:[],decks:[{id:'d',name:'D',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d',type:'image',front:'',back:'좌심실',frontMedia:['img'],note:'n',explanation:'e'}],ratings:{},events:[],trash:[],media:{img:{data:pic}},settings:{sort:'manual',layout:'list',theme:'system'}};
+test('dom2',async({page})=>{await page.setViewportSize({width:390,height:844});await open(page);
+ await page.locator('[data-nav="settings"]').evaluate(e=>e.click());await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await page.waitForTimeout(300);
+ await page.locator('[data-nav="home"]').evaluate(e=>e.click());await page.waitForTimeout(300);
+ await page.locator('.decktile [data-action="study"]').first().click();await page.waitForTimeout(600);
+ await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(800);
+ console.log(await page.evaluate(()=>{const q=document.querySelector('.active-study>.study-stage>.question');const d=(e,n)=>e.tagName.toLowerCase()+'.'+[...e.classList].join('.')+' '+getComputedStyle(e).display+' h'+Math.round(e.getBoundingClientRect().height)+'\n'+(n<4&&!e.closest('.study-card-head')?[...e.children].map(c=>' '.repeat(n+1)+d(c,n+1)).join(''):'');return d(q,0)}));
+});

@@ -1,0 +1,11 @@
+import {test} from '@playwright/test';import {open,shot} from './helpers.mjs';
+test('mode',async({page})=>{await page.setViewportSize({width:+(process.env.AW||1280),height:+(process.env.AH||800)});await open(page);
+ const cards=[{id:'t1',deckId:'a',type:'text',front:'혈액을 내보내는 기관?',back:'심장',explanation:'좌심실이 온몸으로'},{id:'m1',deckId:'a',type:'mcq',front:'해독 기관?',options:['폐','간','신장'],correctIndex:1},{id:'t2',deckId:'a',type:'text',front:'호흡 기관?',back:'폐'},{id:'t3',deckId:'a',type:'text',front:'소변을 만드는 기관?',back:'신장'},{id:'t4',deckId:'a',type:'text',front:'?',back:'비장'}];
+ const st={schema:2,folders:[],decks:[{id:'a',name:'장기',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards,ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').first().evaluate(e=>e.click());
+ await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await page.waitForTimeout(300);
+ await page.locator('[data-nav="home"]').first().evaluate(e=>e.click());await page.waitForTimeout(300);
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(400);
+ await page.locator('.study-opts-toggle').click();await page.waitForTimeout(400);await shot(page,'mode-'+(process.env.AW||1280)+'-opts');
+ await page.locator('[data-action="study-answer-mode"][data-mode="mcq"]').click();await page.waitForTimeout(500);await shot(page,'mode-'+(process.env.AW||1280)+'-mcq');
+});

@@ -1,0 +1,8 @@
+import {test} from '@playwright/test';import {open,shot} from './helpers.mjs';
+test('sil',async({page})=>{await page.setViewportSize({width:+(process.env.AW||1280),height:+(process.env.AH||800)});await open(page);
+ const [a,b]=await page.evaluate(()=>{const mk=bg=>{const c=document.createElement('canvas');c.width=400;c.height=300;const g=c.getContext('2d');if(bg){g.fillStyle=bg;g.fillRect(0,0,400,300)}g.fillStyle='#c33';g.beginPath();g.moveTo(200,40);g.lineTo(330,260);g.lineTo(70,260);g.fill();g.fillStyle='#3a6';g.fillRect(170,120,60,60);return c.toDataURL('image/png')};return [mk(null),mk('#fafafa')]});
+ const st={schema:2,folders:[],decks:[{id:'a',name:'실루엣 덱',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[{id:'s1',deckId:'a',type:'image',silhouette:true,front:'',back:'삼각형',note:'모양 맞히기',frontMedia:['m2'],explanation:'흰 배경을 지운 그림자'},{id:'s2',deckId:'a',type:'image',silhouette:true,front:'',back:'투명',frontMedia:['m1']}],ratings:{},events:[],trash:[],media:{m1:{data:a},m2:{data:b}},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await page.locator('[data-nav="home"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(600);await shot(page,'sil-1');
+ await page.locator('[data-action="study-submit"]').click();await page.waitForTimeout(200);await shot(page,'sil-2mid');await page.waitForTimeout(700);await shot(page,'sil-3');
+});

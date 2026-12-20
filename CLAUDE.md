@@ -1,5 +1,7 @@
 # Daily Cards v2 — 작업 노트 (CLAUDE.md, 2026-12-10)
 
+> 처음이면 `HANDOVER-site.md`(카드 채팅 인수인계서)부터. 게임은 `public/v2/games/`(게임 채팅 담당, 인수인계서 `games/HANDOVER.md`).
+
 저장소 `songjh000043-max/-`(로컬 클론은 세션마다 다름: `/home/claude/-` 또는 `/home/user/-` — 새 세션은 `npm install` 먼저, 작업 브랜치=main과 같게 두고 main에 바로 push(사용자 승인 2026-12-13)). 이 파일은 public/ 밖이라 배포되지 않음. `/home/claude/...`의 tools·preview는 세션 작업공간이라 없으면 다시 만들 것. 운영 `/v2/`. 의존성 없는 순수 ES 모듈 + Firebase(Auth/Firestore) + PWA.
 사용자: **송재효**(의대생, 이름 '재효'. 준호는 동기 — 사용자 아님). 사용자 성향: 핸드오버 PDF 요약 → 둥글·생기·날렵, 클릭 최소, 관리화면 고밀도/학습화면 큰 글씨, 데이터 보존,
 센스 있는 관련 디테일 추가 환영(보고 시 "추가로 넣은 것" 분리), 보류: 즐겨찾기 개편·빈칸 UI 최종안.
@@ -30,7 +32,7 @@
    1~2분 출력 없으면 끊고 테스트 하나만 돌려 원인부터. 실패하면 그 테스트의 기대값부터 읽기, 테스트를 지워서 통과시키지 않기.
    일괄 바꾸기 스크립트(python replace 등)가 한 번 실패하면 디버깅하지 말고 Edit로 직접 고치기.
    (Chrome은 /usr/bin/google-chrome. `npx playwright install`은 프록시로 막힘 → 반드시 PW_CHANNEL=chrome)
-5. 화면 확인(레포 밖 하니스, ~10초): `PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
+5. 화면 확인(하니스, ~10초 — 원본은 저장소 `dev/harness/`, 새 환경이면 `cp -r dev/harness /home/claude/tools`·저장소를 `/home/claude/-`로 링크; 새 하니스를 만들면 dev/harness에도 복사해 커밋): `PW_CHANNEL=chrome npx playwright test -c /home/claude/tools/pw.config.mjs -g 이름`
    (`/home/claude/tools/helpers.mjs`: open/newDeck/basic/mcq/cloze/commitAndStudy/shot/dark, `*.shot.mjs`, 결과 `/home/claude/shots/*.png`). 직접 보고 확인, 사용자에게 "테스트해 보세요" 떠넘기지 않기.
 6. 한 커밋으로 묶어 push(**릴리스 번호는 `node scripts/release.mjs 이름`** — sw.js CACHE·index.html `style.css?v=`/`app.mjs?v=`·style.css `--dc-css-release`·app.mjs `RELEASE`를 함께 올림, npm test가 일치 확인) → **`gh run watch <id> --exit-status`로 CI 결과까지 본 뒤 답변**(2026-12-13: 190이 CI 실패로 배포 안 됐는데 '곧 배포된다'고 보고했음 — 로컬 통과 ≠ CI 통과). 실패면 바로 고쳐 다시 push. 다음 요청 시작 때도 `gh run list` 확인.
 7. 끝낼 때: 항목별 ✓/✗, 못 한 것과 이유, 사용자가 확인할 것 한 줄. **보고·답변은 항상 한국어로**(사용자 요청).

@@ -1,0 +1,11 @@
+import {test} from '@playwright/test';import * as H from './helpers.mjs';
+for(const [n,w,h] of [['half',960,900],['mob',390,844]])test('misc '+n,async({page})=>{test.setTimeout(90000);await page.setViewportSize({width:w,height:h});await H.open(page);await H.newDeck(page,'misc');
+ const cards=[{type:'text',front:'궤양성 대장염이 처음 침범하는 부위는?',back:'직장',accepted:['rectum'],explanation:'연속 병변'},{type:'mcq',front:'옳은 것은?',options:['가','나','다'],answer:2,explanation:'나가 정답'},{type:'mcq',front:'모두 고르시오',options:['가','나','다','라'],answer:'1, 3'}];
+ await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'c.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cards))});await page.waitForTimeout(300);
+ await page.locator('.grading-segment-option:has(input[value="batch"])').click();await H.commitAndStudy(page);await page.waitForTimeout(500);
+ await page.locator('#studyAnswer').fill('대장');await H.shot(page,'mi-'+n+'-text');await page.locator('[data-action="study-submit"]').click();await page.waitForTimeout(700);await H.shot(page,'mi-'+n+'-text-a');
+ await page.locator('[data-action="study-next"],[data-action="study-skip"]').last().click();await page.waitForTimeout(500);
+ await page.locator('[data-action="study-choice"]').nth(1).click();await page.locator('.study-batch-next').click();await page.waitForTimeout(400);
+ await page.locator('[data-action="study-choice"]').nth(0).click();await page.locator('[data-action="study-choice"]').nth(1).click();await page.locator('.study-batch-next').click();await page.waitForTimeout(700);
+ await H.shot(page,'mi-'+n+'-review');
+});

@@ -1,0 +1,8 @@
+import {test} from '@playwright/test';import {open} from './helpers.mjs';
+test('sxm',async({page})=>{await page.setViewportSize({width:+process.env.AW||1280,height:+process.env.AH||800});await open(page);
+ const st={schema:2,folders:[],decks:[{id:'a',name:'포켓몬',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[{id:'s1',deckId:'a',type:'mcq',front:'다음 중 옳은 것은?',options:['a','b','c'],correctIndex:1,explanation:'x'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await page.locator('[data-nav="home"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(700);
+ const m=()=>page.evaluate(()=>{const q=document.querySelector('.active-study>.study-stage>.question'),b=q.querySelector('.study-question-body'),p=b.querySelector('.prompt'),cs=getComputedStyle(b),qs=getComputedStyle(q);return {q:[q.clientWidth,qs.paddingLeft,qs.paddingRight,qs.display],b:[b.getBoundingClientRect().width,b.clientWidth,cs.paddingLeft,cs.paddingRight,cs.scrollbarGutter,cs.overflowY],p:[p.getBoundingClientRect().width,q.style.getPropertyValue('--sx-pw'),getComputedStyle(q).gridTemplateColumns,getComputedStyle(p).maxWidth,getComputedStyle(p).marginLeft,getComputedStyle(p).marginRight]}});
+ console.log('PRE',JSON.stringify(await m()));await page.evaluate(()=>document.querySelector('.choice[data-index="0"]').click());await page.waitForTimeout(800);console.log('POST',JSON.stringify(await m()));
+});

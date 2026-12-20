@@ -1,0 +1,12 @@
+import {test,expect} from '@playwright/test';import * as H from './helpers.mjs';
+test('mcqjank',async({page})=>{test.setTimeout(120000);await page.setViewportSize({width:Number(process.env.AW||1440),height:Number(process.env.AH||860)});await H.open(page);await H.newDeck(page,'jank');
+ const exp=Array.from({length:Number(process.env.EXPL||12)},(_,i)=>'해설 '+(i+1)+'번째 줄: 문맥압 항진 → 내장 혈관 확장(NO) → 유효 순환 혈액량 감소 → RAAS 활성').join('\n');
+ const cards=[{type:'mcq',front:'간경변 환자에서 복수가 생기는 기전으로 옳은 것을 고르시오. 문제 문장은 적당히 길게 씁니다.',options:['문맥압 항진으로 내장 혈관 확장이 일어나고 유효 순환 혈액량이 감소한다','알부민 합성 증가로 교질 삼투압이 올라간다','레닌-안지오텐신-알도스테론계가 억제되어 나트륨 배설이 늘어난다','림프액 생성이 줄어들어 복강 내 체액이 감소한다','항이뇨호르몬 분비가 억제된다'],correctIndex:0,explanation:exp},{front:'b',back:'c'}];
+ await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'j.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cards))});await page.waitForTimeout(400);
+ await H.commitAndStudy(page);await page.waitForTimeout(600);
+ const cdp=await page.context().newCDPSession(page);if(process.env.CPU)await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.CPU)});
+ await page.evaluate(()=>{window.__t=[];const t0=performance.now();const f=now=>{window.__t.push(now);if(now-t0<900)requestAnimationFrame(f)};requestAnimationFrame(f)});
+ await page.locator('[data-action="study-choice"]').nth(1).evaluate(e=>e.click());
+ await page.waitForTimeout(200);console.log('MODE',await page.evaluate(()=>({morph:document.querySelectorAll('.choice-morph-box').length,anims:document.getAnimations().length})));
+ await page.waitForTimeout(1200);const t=await page.evaluate(()=>window.__t);const gaps=t.slice(1).map((x,i)=>Math.round(x-t[i]));console.log('GAPS',JSON.stringify(gaps));
+});

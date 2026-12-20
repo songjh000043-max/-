@@ -1,0 +1,2 @@
+import {test,expect} from '@playwright/test';import * as H from './helpers.mjs';
+test('learnrow',async({page})=>{await page.setViewportSize({width:Number(process.env.AW||1280),height:800});await H.open(page);await H.newDeck(page,'설정');await page.waitForTimeout(300);const p=page.locator('.work-learning');await p.screenshot({path:H.OUT+'learnrow.png'});await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);await p.screenshot({path:H.OUT+'learnrow-m.png'})});

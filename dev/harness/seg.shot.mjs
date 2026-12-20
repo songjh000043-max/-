@@ -1,0 +1,2 @@
+import {test} from '@playwright/test';import * as H from './helpers.mjs';
+test('seg',async({page})=>{await page.setViewportSize({width:1280,height:800});await H.open(page);await H.newDeck(page,'s');await page.waitForTimeout(300);await page.locator('.grading-segment').first().screenshot({path:'/home/claude/shots/seg-a.png'});await page.locator('.grading-segment-option:has(input[value="batch"])').first().click();await page.waitForTimeout(400);await page.locator('.grading-segment').first().screenshot({path:'/home/claude/shots/seg-b.png'})});

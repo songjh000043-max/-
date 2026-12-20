@@ -1,0 +1,10 @@
+import {test,expect,devices} from '@playwright/test';import {open} from './helpers.mjs';
+const d={...devices['iPhone 13']};delete d.defaultBrowserType;test.use(d);
+test('labs',async({page})=>{await open(page);
+ const cards=[{id:'a',deckId:'a',type:'mcq',front:'다음 검사 결과에서 가장 가능성 높은 진단은?',options:['급성 간염','담석증','급성 췌장염'],correctIndex:0,back:'해설',labs:'AST 182 U/L, ALT 205 U/L\n백혈구 18,500/μL\nT.bil 3.2 mg/dL'}];
+ const st={schema:2,folders:[],decks:[{id:'a',name:'랩 덱',folderId:null,color:'none',description:''}],cards,ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await page.locator('#menu').click();await page.waitForTimeout(400);await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await page.waitForTimeout(500);
+ await page.locator('#menu').click();await page.waitForTimeout(400);await page.locator('[data-nav="home"]').click();await page.waitForTimeout(300);
+ await page.locator('[data-action="study"][data-mode="continue"]').first().evaluate(e=>e.click());await page.waitForTimeout(700);
+ await page.screenshot({path:'/home/claude/shots/lab1.png'});await page.locator('.lab-fold>summary').click();await page.waitForTimeout(500);await page.screenshot({path:'/home/claude/shots/lab2.png'});
+});

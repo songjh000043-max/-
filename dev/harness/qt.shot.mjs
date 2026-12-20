@@ -1,0 +1,11 @@
+import {test,expect} from '@playwright/test';import {open,OUT} from './helpers.mjs';
+for(const [W,H] of [[1280,800],[390,760]])test('qt '+W,async({page})=>{await page.setViewportSize({width:W,height:H});await open(page);
+ const front='45세 남자가 피로감으로 내원했다. 혈액 검사 결과는 다음과 같다. 가장 가능성 높은 진단은?\n| 검사 | 결과 | 참고치 |\n|---|---|---|\n| AST | 820 IU/L | <40 |\n| ALT | 1040 IU/L | <40 |\n| 총빌리루빈 | 3.2 mg/dL | <1.2 |\n| HBsAg | 음성 | |\n| IgM anti-HAV | 양성 | |';
+ const st={schema:2,folders:[],decks:[{id:'a',name:'표 문제',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual'}}],cards:[{id:'m',deckId:'a',type:'mcq',front,options:['급성 A형 간염','급성 B형 간염','알코올 간염','자가면역 간염','담석증'],correctIndex:0,back:'IgM anti-HAV 양성 → 급성 A형 간염.'},{id:'b',deckId:'a',type:'basic',front:'다음 전해질 이상의 이름은?\n| 항목 | 값 |\n|---|---|\n| Na | 125 |\n| 혈장 삼투압 | 260 |',back:'저삼투성 저나트륨혈증'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ const nav=async t=>{if(W<851)await page.locator('#menu').click();await page.locator('nav button:has-text("'+t+'")').first().click()};
+ await nav('설정');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await nav('홈');await page.locator('[data-action="study"][data-mode="continue"]').first().evaluate(e=>e.click());await page.waitForTimeout(800);await page.screenshot({path:OUT+'qt-'+W+'-1.png'});
+ const R='.active-study>.study-stage:not(.swipe-peek-stage)>.question';await page.locator(R+' [data-action="study-choice"][data-index="0"]').first().evaluate(e=>e.click());await page.waitForTimeout(900);await page.screenshot({path:OUT+'qt-'+W+'-2.png'});
+ await page.locator('[data-action="study-next"],[data-action="study-skip"]').first().evaluate(e=>e.click());await page.waitForTimeout(900);await page.screenshot({path:OUT+'qt-'+W+'-3.png'});
+ await page.locator('[data-action="study-edit"]').first().click();await page.waitForTimeout(500);await page.screenshot({path:OUT+'qt-'+W+'-4.png'});
+});

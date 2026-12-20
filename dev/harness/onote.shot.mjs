@@ -1,0 +1,13 @@
+import {test,expect} from '@playwright/test';import * as H from './helpers.mjs';
+test('onote',async({page})=>{test.setTimeout(90000);await page.setViewportSize({width:1280,height:800});await H.open(page);await H.newDeck(page,'n');
+ await H.mcq(page,'간경변 환자에서 복수가 생기는 기전으로 옳은 것을 고르시오.','문맥압 항진으로 내장 혈관 확장이 일어나고 유효 순환 혈액량이 감소한다\n알부민 합성 증가로 교질 삼투압이 올라간다\n레닌-안지오텐신-알도스테론계가 억제되어 나트륨 배설이 늘어난다\n림프액 생성이 줄어들어 복강 내 체액이 감소한다','1',{explanation:'문맥압 항진 → 내장 혈관 확장(NO) → 유효 순환 혈액량 감소 → RAAS·ADH 활성 → 나트륨·수분 저류.'});
+ await H.basic(page,'두번째','답');await H.commitAndStudy(page);await page.waitForTimeout(500);
+ await page.locator('[data-action="study-edit"]').click();await page.locator('.quick-onote').first().waitFor();await H.shot(page,'on-form');
+ const notes=['정답: NO 등으로 내장 혈관이 확장돼 유효 순환량이 줄어요','알부민은 합성이 감소 → 교질 삼투압 저하','RAAS는 억제가 아니라 활성화 → 나트륨 저류','림프액 생성은 오히려 증가(간 동양혈관 압력↑)'];
+ for(const [i,t] of notes.entries())await page.locator('.quick-onote').nth(i).fill(t);
+ await page.locator('#modalOK').click();await page.waitForTimeout(400);
+ await expect(page.locator('.choice-note')).toHaveCount(0);
+ await page.locator('[data-action="study-choice"]').nth(1).evaluate(e=>e.click());await page.waitForTimeout(900);
+ await expect(page.locator('.choice-note')).toHaveCount(4);await H.shot(page,'on-study');
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);await H.shot(page,'on-mobile');
+});

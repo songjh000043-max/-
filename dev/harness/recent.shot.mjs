@@ -1,0 +1,11 @@
+import {test,expect} from '@playwright/test';import {URL,OUT} from './helpers.mjs';
+const AW=+process.env.AW||1280,AH=+process.env.AH||800;
+test('recent',async({page})=>{await page.setViewportSize({width:AW,height:AH});await page.goto(URL);await expect(page.locator('#main h1')).toHaveText('홈');
+ const now=Date.now();const st={schema:2,folders:[{id:'f1',name:'소흡 2차',parentId:null,color:'none'},{id:'sf',name:'공유 폴더',parentId:null,color:'none',shared:true}],decks:[{id:'d1',name:'12. 박영년 간담췌 문족',folderId:'f1',color:'none',description:''},{id:'d2',name:'Other deck',folderId:null,color:'none',description:'설명'},{id:'d3',name:'Third',folderId:null,color:'none',description:''},{id:'s1',name:'Shared S',folderId:'sf',color:'none',description:'',shared:true}],
+  cards:[...Array.from({length:30},(_,i)=>({id:'a'+i,deckId:'d1',type:'basic',front:'Q'+i,back:'A'})),{id:'b1',deckId:'d2',type:'basic',front:'Q',back:'A'},{id:'b2',deckId:'d3',type:'basic',front:'Q',back:'A'},{id:'c1',deckId:'s1',type:'basic',front:'Q',back:'A'}],
+  ratings:{a0:'known',a1:'known',a2:'missed',b1:'known'},events:[{id:'a0',rating:'known',time:now-1000*60*25},{id:'a2',rating:'missed',time:now-1000*60*24},{id:'b1',rating:'known',time:now-1000*3600*30}],trash:[],media:{},settings:{layout:process.env.L||'list'}};
+ await page.evaluate(()=>document.querySelector('[data-nav="settings"]').click());await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.evaluate(()=>document.querySelector('[data-nav="home"]').click());await page.waitForTimeout(600);
+ await page.screenshot({path:OUT+'recent-'+AW+'-'+(process.env.L||'list')+'.png'});
+ await page.evaluate(()=>document.querySelector('[data-nav="shared"]').click());await page.waitForTimeout(600);await page.screenshot({path:OUT+'recent-sh-'+AW+'.png'});if(process.env.DARK){await page.evaluate(()=>document.querySelector('[data-nav="home"]').click());await page.waitForTimeout(400);await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.waitForTimeout(300);await page.screenshot({path:OUT+'recent-dark-'+AW+'.png'})}
+});

@@ -1,0 +1,17 @@
+import {test,expect,devices} from '@playwright/test';import fs from 'fs';
+import {open} from './helpers.mjs';
+const W=+process.env.AW||390,H=+process.env.AH||844;
+if(process.env.MOB)test.use({...devices['iPhone 13'],defaultBrowserType:undefined});
+const img=f=>'data:image/jpeg;base64,'+fs.readFileSync('/home/claude/tools/'+f).toString('base64');
+const media={b:{data:img('banner.jpg')}};for(let i=0;i<5;i++)media['h'+i]={data:img('hist'+i+'.jpg')};
+const cards=[{id:'p1',deckId:'a',type:'mcq',front:'55세 남자가 수년간의 복통과 설사, 혈액이 섞인 변을 주소로 왔다. 내과적 치료에 반응이 불량하여 대장전절제술을 시행받았다. 사진은 수술 검체 육안 사진이다. 항문연 상방 20 cm 부분 점막의 병리 소견 중 가장 가능성이 적은 것은?',back:'',frontMedia:['b'],options:['1','2','3','4','5'],optionMedia:[['h0'],['h1'],['h2'],['h3'],['h4']],correctIndex:3,source:'김현기 교수님 · 하부 위장관의 병리 · 2026 기본평가 34번'}];
+const st={schema:2,folders:[],decks:[{id:'a',name:'Photo',folderId:null,color:'none',description:''}],cards,ratings:{},events:[],trash:[],media,settings:{}};
+test('photoch',async({page})=>{test.setTimeout(90000);if(!process.env.MOB)await page.setViewportSize({width:1280,height:800});await open(page);
+ if(await page.locator('#menu').isVisible())await page.locator('#menu').click();
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ if(!process.env.MOB)await page.setViewportSize({width:W,height:H});
+ if(await page.locator('#menu').isVisible()){await page.locator('#menu').click();await page.waitForTimeout(300)}await page.locator('#sidebar [data-nav="home"]').evaluate(e=>e.click());await page.waitForTimeout(400);
+ await page.locator('.decktile [data-action="study"][data-mode="continue"]').click();await page.waitForTimeout(1500);
+ const tag=(process.env.MOB?'mob':W)+'';await page.screenshot({path:'/home/claude/shots/pc-'+tag+'.png',fullPage:true});
+ console.log(JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('.choice')].map(c=>{const r=c.getBoundingClientRect(),i=c.querySelector('img')?.getBoundingClientRect();return [Math.round(r.top),Math.round(r.height),i?Math.round(i.top):0,i?Math.round(i.height):0]}).concat([[getComputedStyle(document.querySelector('.question')).getPropertyValue('--choice-img-h')]]))));
+});

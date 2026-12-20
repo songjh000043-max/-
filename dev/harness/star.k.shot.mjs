@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';import {URL,OUT} from './helpers.mjs';
+test('stark',async({page})=>{await page.setViewportSize({width:+process.env.AW||1280,height:+process.env.AH||800});await page.goto(URL);await expect(page.locator('#main h1')).toHaveText('홈');
+ const st={schema:2,folders:[],decks:[{id:'d1',name:'Deck one',folderId:null,color:'none',description:''}],cards:[{id:'a',deckId:'d1',type:'text',front:'질문 하나',back:'A'},{id:'b',deckId:'d1',type:'mcq',front:'Q2',options:['a','b'],correctIndex:0,back:''}],ratings:{},events:[],trash:[],media:{},settings:{layout:'grid'}};
+ await page.evaluate(()=>document.querySelector('[data-nav="settings"]').click());await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.evaluate(()=>document.querySelector('[data-nav="home"]').click());await page.waitForTimeout(500);await page.locator('.decktile [data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(700);
+ await page.screenshot({path:OUT+'stark-1.png',clip:{x:200,y:70,width:+process.env.AW-200||1080,height:110}});
+ console.log(await page.evaluate(()=>{const b=document.querySelector('.head-star>button'),s=b.querySelector('svg'),cs=getComputedStyle(b),c2=getComputedStyle(s);return b.outerHTML.slice(0,200)+' | '+cs.width+' '+cs.height+' '+cs.padding+' '+cs.display+' | svg '+c2.width+' '+c2.height}));await page.locator('.head-star').screenshot({path:OUT+'stark-el.png'});await page.keyboard.press('KeyD');await page.waitForTimeout(400);console.log('star',await page.locator('.head-star [data-action="star"]').getAttribute('aria-label'));
+ await page.keyboard.press('KeyT');await page.waitForTimeout(600);await page.screenshot({path:OUT+'stark-2.png',clip:{x:200,y:70,width:+process.env.AW-200||1080,height:110}});
+});

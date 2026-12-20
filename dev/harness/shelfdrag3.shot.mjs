@@ -1,0 +1,12 @@
+import {test,expect} from '@playwright/test';import {open} from './helpers.mjs';
+test('shelfdrag3',async({page})=>{await page.setViewportSize({width:1710,height:890});await open(page);
+ const mk=(d,n,p)=>[...Array(n)].map((_,i)=>({id:d+i,deckId:d,type:'mcq',front:p+' 긴 문제 문장 '+i+' 남성이 2주 전 건강검진을 받은 후 담낭에 이상 소견이 있다는 연락을 받고',back:'',options:['a','b','c'],correctIndex:1,frontMedia:[],backMedia:[]}));
+ const state={schema:2,folders:[{id:'f',name:'소흡',parentId:null,color:'#4f8ff7'}],decks:[{id:'src',name:'00. 기본평가',folderId:'f',color:'#57c84d',description:''},{id:'tg',name:'16. 박정엽',folderId:'f',color:'#57c84d',description:''}],cards:[...mk('src',40,'S'),...mk('tg',22,'T')],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'list',theme:'system'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
+ await page.locator('.foldertile').first().click();await page.locator('.decktile').filter({hasText:'박정엽'}).getByRole('button',{name:'덱 편집'}).click();await expect(page.locator('#main h1')).toHaveText('16. 박정엽');
+ await page.locator('[data-action="work-copy"]').click();await page.waitForTimeout(700);await page.locator('.shelf-tree [data-action="shelf-folder"]').first().click();await page.waitForTimeout(300);await page.locator('.shelf-tree [data-action="shelf-deck"]').first().click();await page.waitForTimeout(300);
+ page.on('console',m=>console.log('LOG',m.text()));await page.evaluate(()=>{for(const t of ['pointerdown','pointerup','pointercancel','lostpointercapture'])addEventListener(t,e=>console.log(t,e.target.className?.baseVal??e.target.className),true)});
+ for(const how of ['box','row','box','row']){const rows=page.locator('.shelf-card');const base=how==='box'?'input[data-copy-id]':'.grow';const a=await rows.nth(0).locator(base).boundingBox(),b=await rows.nth(2).locator(base).boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});console.log(how,'mid',JSON.stringify(await page.locator('.shelf-card input[data-copy-id]').evaluateAll(xs=>xs.slice(0,8).map(x=>x.checked?1:0))));await page.mouse.up();await page.waitForTimeout(300);
+  console.log(how,'checked',JSON.stringify(await page.locator('.shelf-card input[data-copy-id]').evaluateAll(xs=>xs.slice(0,8).map(x=>x.checked?1:0))))}
+});

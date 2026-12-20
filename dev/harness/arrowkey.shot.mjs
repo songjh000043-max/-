@@ -1,0 +1,10 @@
+import {test,expect} from '@playwright/test';import * as H from './helpers.mjs';
+test('arrowkey',async({page})=>{test.setTimeout(60000);await page.setViewportSize({width:Number(process.env.AW||1280),height:800});await H.open(page);
+ await page.evaluate(()=>document.querySelector('[data-nav="settings"]').click());await page.waitForTimeout(400);
+ await page.locator('[data-action="bind-shortcut"][data-key-action="reveal"]').click();await page.keyboard.press('r');await page.waitForTimeout(300);await page.locator('[data-action="bind-shortcut"][data-key-action="previous"]').click();await page.keyboard.press('Space');await page.waitForTimeout(300);
+ await page.locator('[data-action="bind-shortcut"][data-key-action="next"]').click();await page.keyboard.press('Enter');await page.waitForTimeout(300);
+ await page.evaluate(()=>document.querySelector('[data-nav="home"]').click());await page.waitForTimeout(400);
+ await H.newDeck(page,'arrows');await H.basic(page,'TSH 정상 범위는?','0.4–4.0 mIU/L',{explanation:'갑상선 기능 저하증이면 TSH가 올라가고, 항진증이면 내려간다. 임신 1삼분기에는 hCG 때문에 정상보다 낮게 나올 수 있다.'});await H.basic(page,'둘째','답');await H.commitAndStudy(page);await page.waitForTimeout(400);
+ await page.locator('.study-stage').screenshot({path:H.OUT+'ak-stage.png'});await page.locator('.study-arrow').first().screenshot({path:H.OUT+'ak-left.png'});await page.locator('.study-arrow').last().screenshot({path:H.OUT+'ak-right.png'});
+ await page.locator('[data-action="study-submit"],[data-action="study-reveal"]').first().click();await page.waitForTimeout(700);await page.screenshot({path:H.OUT+'ak-after.png'});
+});

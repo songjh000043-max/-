@@ -1,0 +1,12 @@
+// 학습 머리줄 위치 비교: 사진 카드(머리줄이 카드 안) vs 글 카드(카드 밖). AW/AH
+import {test,expect} from '@playwright/test';import {open} from './helpers.mjs';import fs from 'node:fs';
+const W=+process.env.AW||1280,H=+process.env.AH||800;
+test('headm',async({page})=>{test.setTimeout(90000);await page.setViewportSize({width:1280,height:800});await open(page);
+ const lib=JSON.parse(fs.readFileSync('/home/claude/work/sweep-lib.json','utf8'));
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(lib))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.setViewportSize({width:W,height:H});await page.locator('[data-nav="home"]').click();await page.waitForTimeout(500);
+ await page.locator('.decktile[data-item-id="d1"] [data-action="study"][data-mode="continue"]').first().evaluate(e=>e.click());await page.waitForTimeout(900);
+ const m=()=>page.evaluate(()=>{const R=s=>{const e=[...document.querySelectorAll(s)].find(x=>x.getClientRects().length&&!x.closest('.swipe-peek-stage'));if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};
+  return {card:R('.active-study>.study-stage>.question'),back:R('.active-study [data-action="study-exit"]'),name:R('.active-study .study-deck-name'),sub:R('.active-study :is(.study-title-note,.study-deck-desc)'),bar:R('.active-study .compact-progress'),pos:R('.active-study .pos-nav'),star:R('.active-study .head-star'),opts:R('.active-study .study-opts-toggle'),fs:getComputedStyle(document.querySelector('.active-study .study-deck-name')).fontSize,css:(()=>{const a=getComputedStyle(document.querySelector('.active-study')),q=getComputedStyle([...document.querySelectorAll('.active-study>.study-stage>.question')][0]),t=document.querySelector('.active-study>.study-top');return [a.display,a.gap,a.rowGap,q.borderRadius,q.borderTopWidth,q.paddingTop,q.paddingLeft,q.backgroundColor,t?getComputedStyle(t).marginBottom:'-',t?getComputedStyle(t).padding:'-',getComputedStyle(document.querySelector('.active-study>.study-stage')).marginTop]})()}});
+ for(let k=0;k<5;k++){const tc=await page.locator('.active-study').first().getAttribute('class');console.log(k+1,tc.includes('top-in-card')?'IN ':'OUT',JSON.stringify(await m()));await page.screenshot({path:'/home/claude/shots/headm-'+W+'-'+(k+1)+'.png'});await page.keyboard.press('KeyT');await page.waitForTimeout(700)}
+});

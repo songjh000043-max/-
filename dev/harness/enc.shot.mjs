@@ -1,0 +1,12 @@
+import {test} from '@playwright/test';import {open} from './helpers.mjs';
+test('enc',async({page})=>{test.setTimeout(240000);await page.setViewportSize({width:1280,height:800});await open(page);
+ await page.evaluate(()=>{const i=document.createElement('input');i.type='file';i.id='xf';document.body.append(i)});await page.locator('#xf').setInputFiles('/home/claude/work/rapid/huge.json');
+ const r=await page.evaluate(async()=>{const S=await import('./storage.mjs'),M=await import('./model.mjs');const state=M.normalizeLibrary(JSON.parse(await document.getElementById('xf').files[0].text()));
+  const out={};let t=performance.now();M.validate(state);out.validate=performance.now()-t;
+  let lt=[];new PerformanceObserver(l=>{for(const e of l.getEntries())lt.push(Math.round(e.duration))}).observe({type:'longtask'});
+  t=performance.now();const e=await S.encode(state);out.encode=performance.now()-t;out.parts=Object.keys(e.parts).length;
+  const d1=await S.manifestDigest(e.manifest);t=performance.now();const e2=await S.encode(state);out.encode2=performance.now()-t;out.same=d1===await S.manifestDigest(e2.manifest);const k0=Object.keys(e2.parts).find(k=>k.startsWith('m_'));out.payloadSame=e2.parts[k0].payload===e.parts[k0].payload&&({...e2.parts[k0]}).payload.length>0;
+  t=performance.now();const s=JSON.stringify(state.media[Object.keys(state.media)[0]]);let n=0;for(const ch of s)n++;out.loop1=performance.now()-t;
+  await new Promise(r=>setTimeout(r,100));out.lt=lt;out.manifest=await S.manifestDigest(e.manifest).then(x=>x.slice(0,12));return out});
+ console.log(JSON.stringify(r));
+});

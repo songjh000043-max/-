@@ -1,0 +1,10 @@
+import {test} from '@playwright/test';import * as H from './helpers.mjs';
+for(const [n,w,h] of [['desk',1280,800],['mobile',390,844]])test('flash '+n,async({page})=>{await page.setViewportSize({width:w,height:h});await H.open(page);
+ await H.newDeck(page,'플래시');await H.basic(page,'궤양성 대장염에서 가장 흔히 침범하는 부위는?','직장 (rectum)');await H.basic(page,'크론병의 특징적인 병리 소견을 세 가지 쓰시오. 긴 문제가 두 줄 이상 되는지 보기 위해 문장을 길게 씁니다.','비건락성 육아종, 전층성 염증, 도약 병변(skip lesion)');
+ await H.mcq(page,'다음 중 옳은 것은? 길게 쓴 문제 문장','첫째 선지\n둘째 선지\n셋째 선지\n넷째 선지','2',{explanation:'해설입니다. 둘째가 정답인 이유.'});await H.cloze(page,'궤양성 대장염은 {{직장}}에서 시작하여 {{연속적으로}} 근위부로 퍼지며 크론병은 {{도약 병변}}과 {{전층성}} 염증이 특징이다.');
+ await H.commitAndStudy(page);await page.waitForTimeout(400);await H.shot(page,'flash-'+n+'-q');
+ await page.locator('[data-action="study-submit"]').click();await page.waitForTimeout(120);await H.shot(page,'flash-'+n+'-mid');await page.waitForTimeout(600);await H.shot(page,'flash-'+n+'-a');
+ await page.locator('[data-action="study-skip"]').click().catch(()=>{});await page.waitForTimeout(300);await page.locator('[data-action="study-submit"]').click();await page.waitForTimeout(700);await H.shot(page,'flash-'+n+'-a2');
+ await page.locator('[data-action="study-skip"]').click().catch(()=>{});await page.waitForTimeout(300);await page.locator('[data-action="study-choice"]').nth(0).click();await page.waitForTimeout(140);await H.shot(page,'flash-'+n+'-mcqmid');await page.waitForTimeout(600);await H.shot(page,'flash-'+n+'-mcq');
+ await page.locator('[data-action="study-next"]').click();await page.waitForTimeout(400);await H.shot(page,'flash-'+n+'-cz0');await page.locator('.blank').nth(0).click();await page.waitForTimeout(110);await H.shot(page,'flash-'+n+'-czmid');await page.waitForTimeout(500);await H.shot(page,'flash-'+n+'-cz1');
+});

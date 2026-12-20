@@ -1,0 +1,8 @@
+import {test,expect} from '@playwright/test';import {open} from './helpers.mjs';
+for(const [W,H] of [[1280,760],[390,844]])test('favsort '+W,async({page})=>{await page.setViewportSize({width:1280,height:760});await open(page);
+ const state={schema:2,folders:[{id:'f',name:'폴더',parentId:null,color:'#4f8ff7',star:true}],decks:[{id:'b',name:'B 덱',folderId:null,color:'#57c84d',description:''},{id:'a',name:'A 덱',folderId:null,color:'#57c84d',description:''}],
+  cards:[{id:'c1',deckId:'b',type:'basic',front:'다 카드',back:'x',star:true,frontMedia:[],backMedia:[]},{id:'c2',deckId:'a',type:'basic',front:'나 카드',back:'x',star:true,frontMedia:[],backMedia:[]},{id:'c3',deckId:'b',type:'cloze',front:'{{가}} 카드',back:'',star:true,frontMedia:[],backMedia:[]},{id:'c4',deckId:'a',type:'basic',front:'라 카드',back:'x',star:false,frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
+ await page.locator('[data-nav="favorites"]').click();await page.setViewportSize({width:W,height:H});await page.waitForTimeout(300);
+ const order=async()=>page.locator('.resultrow strong').allTextContents();console.log(W,'deck',await order());await page.screenshot({path:'/home/claude/shots/fav-'+W+'.png'});
+ await page.locator('[data-action="sort-favorites"][data-value="latest"]').click();console.log('latest',await order());await page.locator('[data-action="sort-favorites"][data-value="card"]').click();console.log('card',await order());});

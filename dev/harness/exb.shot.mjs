@@ -1,0 +1,11 @@
+import {test,expect} from '@playwright/test';import {open,OUT} from './helpers.mjs';
+test('exb',async({page})=>{await page.setViewportSize({width:390,height:844});await open(page);
+ const exp='가슴 옆면 방사선 사진에서 앞세로칸(anterior mediastinum)은 복장뼈와 심장막 사이의 좁은 공간으로, 사진에서 나에 해당한다. 앞세로칸에는 가슴샘(thymus)이 있는데, 사춘기 이후 퇴화하여 성인에서는 대부분 지방조직으로 바뀐다.';
+ const st={schema:2,folders:[],decks:[{id:'a',name:'23-1교시 해부학',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual'}}],cards:[{id:'m',deckId:'a',type:'mcq',front:'가슴 옆면 방사선 사진에서 성인의 앞세로칸에 해당하는 부위와 그 주된 조직으로 옳은 것은?',back:exp,options:['가 – 지방조직','가 – 림프조직','나 – 지방조직','나 – 림프조직','다 – 림프조직'],optionNotes:['(선택률 5%) 오답. 가는 위세로칸이다.','(선택률 3%) 오답.','(선택률 72%) 정답. 성인에서는 퇴화한 가슴샘이 지방조직으로 바뀌어 있다.','(선택률 20%) 오답. 부위는 맞지만, 림프조직은 어린이의 가슴샘에 해당한다. 오답 중 가장 많이 고른 선지이다.','(선택률 0%) 오답. 다는 심장 부위(중간세로칸)이며 조직도 맞지 않는다.'],correctIndex:2}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('#menu').click();await page.locator('nav button:has-text("설정")').first().click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.locator('#menu').click();await page.locator('nav button:has-text("홈")').first().click();await page.locator('[data-action="study"][data-mode="continue"]').first().evaluate(e=>e.click());await page.waitForTimeout(700);
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');
+ await q.locator('[data-action="study-choice"][data-index="3"]').evaluate(e=>e.click());await page.waitForTimeout(900);
+ await q.evaluate(e=>e.scrollTop=e.scrollHeight);await page.waitForTimeout(300);await page.screenshot({path:OUT+'exb-1.png'});
+ await q.locator('.exp-bar').click();await page.waitForTimeout(700);await page.screenshot({path:OUT+'exb-2.png'});
+});

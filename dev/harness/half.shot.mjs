@@ -1,0 +1,14 @@
+import {test} from '@playwright/test';import * as H from './helpers.mjs';
+const W=+process.env.AW||960,Hh=+process.env.AH||950,P='h'+W+'x'+Hh+'-';
+test('half',async({page})=>{test.setTimeout(120000);await page.setViewportSize({width:W,height:Hh});await H.open(page);
+ await H.newDeck(page,'소화기 질환 반복 문족');await H.shot(page,P+'01-workshop');
+ await H.mcq(page,'다음 사진에서 보이는 소견으로 가장 적절한 진단은? 길게 쓴 문제 문장이 줄바꿈되는지 확인','첫번째 선지 아주 길게 써서 줄바꿈 확인용 텍스트입니다\n두번째\n세번째\n네번째\n다섯번째','2',{explanation:'해설 문장',image:true});
+ await H.mcq(page,'다중정답 문제: 옳은 것을 모두 고르시오','가\n나\n다\n라','1, 3');
+ await H.basic(page,'Front question','Back answer');await H.shot(page,P+'02-workshop-cards');
+ await page.locator('[data-action="work-commit"]').click();await page.waitForTimeout(500);await page.locator('#toast').evaluate(el=>el.hidden=true);await H.shot(page,P+'03-home');
+ await page.locator('[data-action="layout"][data-value="list"]').click().catch(()=>{});await page.waitForTimeout(400);await H.shot(page,P+'04-home-list');
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(600);await H.shot(page,P+'05-study-photo');
+ await page.locator('[data-action="study-choice"]').nth(0).click();await page.waitForTimeout(400);await H.shot(page,P+'06-study-graded');
+ await page.locator('.photo-mcq-media img, .question img').first().click({timeout:2000}).catch(()=>{});await page.waitForTimeout(400);await H.shot(page,P+'07-viewer');await page.keyboard.press('Escape');
+ await page.locator('[data-action="study-next"]').click({timeout:2000}).catch(()=>{});await page.waitForTimeout(400);await H.shot(page,P+'08-study-multi');
+});

@@ -1,0 +1,15 @@
+import {test,expect} from '@playwright/test';import {URL,OUT} from './helpers.mjs';
+const AW=+process.env.AW||1280,AH=+process.env.AH||700,L=process.env.L||'list';
+test('fr',async({page})=>{await page.setViewportSize({width:AW,height:AH});await page.goto(URL);await expect(page.locator('#main h1')).toHaveText('홈');
+ const st={schema:2,folders:[{id:'f1',name:'시종평',parentId:null,color:'none'},{id:'f2',name:'병리',parentId:null,color:'#53A7F5'}],decks:[{id:'d1',name:'12. 박영년 간담췌',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'d1',type:'basic',front:'Q',back:'A'}],ratings:{},events:[],trash:[],media:{},settings:{layout:L}};
+ await page.evaluate(()=>document.querySelector('[data-nav="settings"]').click());await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.evaluate(()=>document.querySelector('[data-nav="home"]').click());await page.waitForTimeout(600);
+ const f=page.locator('.foldertile').first();
+ if(L==='list')await f.locator('.tile-more').click();await page.waitForTimeout(400);await page.screenshot({path:OUT+'fr-tray-'+L+AW+'.png',clip:{x:0,y:100,width:AW,height:300}});
+ await f.locator('[data-action="pick-color"]').click();await page.waitForTimeout(300);await page.screenshot({path:OUT+'fr-pop-'+L+AW+'.png',clip:{x:0,y:100,width:AW,height:340}});
+ await page.locator('.color-pop .cp-swatch').nth(4).click();await page.waitForTimeout(500);
+ if(L==='list'&&!(await f.evaluate(e=>e.classList.contains('more-open'))))await f.locator('.tile-more').click();await page.waitForTimeout(300);
+ await f.locator('[data-action="edit-item"]').click();await page.waitForTimeout(500);await page.screenshot({path:OUT+'fr-name-'+L+AW+'.png',clip:{x:0,y:100,width:AW,height:300}});
+ await page.keyboard.type('시종평 2차 소화기 정리');await page.waitForTimeout(100);await page.screenshot({path:OUT+'fr-typing-'+L+AW+'.png',clip:{x:0,y:100,width:AW,height:300}});await page.keyboard.press('Enter');await page.waitForTimeout(500);await page.screenshot({path:OUT+'fr-done-'+L+AW+'.png',clip:{x:0,y:100,width:AW,height:300}});
+ console.log(await page.evaluate(()=>[...document.querySelectorAll('.foldertile h3')].map(h=>h.textContent).join('|')));
+});

@@ -1,0 +1,3 @@
+import {test} from '@playwright/test';import * as H from './helpers.mjs';
+for(const [v,[w,h]] of Object.entries({desk:[1440,900],mobile:[390,844]}))test('tiles '+v,async({page})=>{await page.setViewportSize({width:w,height:h});await H.open(page);for(const n of ['01. 강정현 교수 소화기 내과','12. 박영년']){await H.newDeck(page,n);await H.basic(page,n+' q','a');await page.locator('[data-action="work-commit"]').click();await page.waitForTimeout(400)}
+ await page.locator('#toast').evaluate(el=>el.hidden=true);await page.locator('.deckgrid').screenshot({path:H.OUT+'tiles-grid-'+v+'.png'});await page.locator('[data-action="layout"][data-value="list"]').click();await page.waitForTimeout(400);await page.locator('.deckgrid').screenshot({path:H.OUT+'tiles-list-'+v+'.png'})});

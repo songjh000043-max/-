@@ -1,0 +1,11 @@
+import {test,expect} from '@playwright/test';import {URL,OUT} from './helpers.mjs';
+test('tb',async({page})=>{await page.setViewportSize({width:1280,height:800});await page.goto(URL);await expect(page.locator('#main h1')).toHaveText('홈');
+ const st={schema:2,folders:[{id:'f1',name:'소흡 2차',parentId:null,color:'none'}],decks:[{id:'d2',name:'Other deck',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'d2',type:'basic',front:'Q',back:'A'}],ratings:{},events:[],trash:[],media:{},settings:{layout:process.env.L||'list'}};
+ await page.evaluate(()=>document.querySelector('[data-nav="settings"]').click());await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.evaluate(()=>document.querySelector('[data-nav="home"]').click());await page.waitForTimeout(600);
+ const tb=page.locator('.toolbar-create');await page.locator('#newDeck').hover();await page.waitForTimeout(400);await tb.screenshot({path:OUT+'tb-light.png'});
+ const f=page.locator('.foldertile').first();const art=f.locator('.folder-art');const b0=await art.boundingBox();await f.hover();const fr=[];for(let i=0;i<8;i++){await page.waitForTimeout(40);fr.push((await art.boundingBox()).y-b0.y)}console.log('art dy',fr.join(','));
+ await f.screenshot({path:OUT+'tb-folderhover.png'});
+ await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.waitForTimeout(300);await tb.screenshot({path:OUT+'tb-dark.png'});
+ console.log(await page.evaluate(()=>[...document.querySelectorAll('.toolbar-create button')].map(b=>{const c=getComputedStyle(b);return b.id+' '+c.backgroundColor+' '+c.color+' '+c.borderColor+' '+c.borderRadius+' '+b.getBoundingClientRect().height})));
+});

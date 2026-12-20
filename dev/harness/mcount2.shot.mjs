@@ -1,0 +1,3 @@
+import {test} from '@playwright/test';import * as H from './helpers.mjs';
+for(const [n,w,h] of [['desk',1280,800],['mobile',390,844]])test('mcount2 '+n,async({page})=>{await page.setViewportSize({width:w,height:h});await H.open(page);await H.newDeck(page,'m');await H.mcq(page,'두 개 고르시오 (사진)','A\nB\nC\nD','1, 3',{image:true});await H.mcq(page,'두 개 고르시오','A\nB\nC\nD','1, 3');await H.commitAndStudy(page);
+ await page.locator('[data-action="study-choice"]').nth(1).click();await page.waitForTimeout(300);await H.shot(page,'mc2-'+n+'-photo');await page.locator('[data-action="study-skip"]').click().catch(()=>{});await page.waitForTimeout(300);await page.locator('[data-action="study-choice"]').nth(1).click();await page.waitForTimeout(300);await H.shot(page,'mc2-'+n+'-text')});

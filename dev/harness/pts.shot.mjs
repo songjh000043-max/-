@@ -1,0 +1,5 @@
+import {test} from '@playwright/test';import {open,shot} from './helpers.mjs';
+test('pts',async({page})=>{await page.setViewportSize({width:+process.env.AW||1280,height:+process.env.AH||800});await open(page);
+ await page.evaluate(()=>window.__dcSetGames([{id:'t',name:'포켓몬',entry:'data:text/javascript,'+encodeURIComponent("export function mount(h){h.innerHTML='<div style=\"height:300px;display:grid;place-items:center;border:1px dashed #bbb;border-radius:16px\">게임 화면</div>'}")}]));
+ if(await page.locator('#menu').isVisible())await page.locator('#menu').click();await page.locator('[data-nav="settings"]').click();await page.waitForTimeout(500);await page.locator('#gameModeSwitch').check();await page.locator('.points-panel').scrollIntoViewIfNeeded();await page.waitForTimeout(300);await shot(page,'pts-settings');
+ if(await page.locator('#menu').isVisible())await page.locator('#menu').click();await page.waitForTimeout(300);await shot(page,'pts-side');await page.locator('[data-nav="game"]').click();await page.waitForTimeout(600);await shot(page,'pts-game');});

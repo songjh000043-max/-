@@ -1,0 +1,4 @@
+import {test,expect} from '@playwright/test';import * as H from './helpers.mjs';
+test('st',async({page})=>{await page.setViewportSize({width:1280,height:720});await H.open(page);await H.newDeck(page,'s');
+ for(let i=1;i<=12;i++)await H.basic(page,'Card '+i,'A'+i);
+ const r=await page.evaluate(async()=>{const out=[];let last=null,swaps=0;for(let i=0;i<30;i++){await new Promise(r=>requestAnimationFrame(r));const b=document.querySelector('[data-action="work-commit"]');if(b!==last){swaps++;last=b}const q=b.getBoundingClientRect();out.push([Math.round(q.x),Math.round(q.y),Math.round(q.width),Math.round(q.height)].join(','))}return {swaps,out:out.slice(-3),sy:scrollY,anims:document.getAnimations().map(a=>a.animationName||a.id||a.effect?.target?.className).slice(0,8)}});console.log('R',JSON.stringify(r));await H.shot(page,'st')});

@@ -1,0 +1,9 @@
+import {test} from '@playwright/test';import {open} from './helpers.mjs';
+test('sxd',async({page})=>{await page.setViewportSize({width:1280,height:800});await open(page);
+ const st={schema:2,folders:[],decks:[{id:'a',name:'포켓몬',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[{id:'s1',deckId:'a',type:'mcq',front:'다음 중 풀/독 타입이며 등에 커다란 씨앗을 지고 태어나서 햇빛을 받아 자라는, 관동 도감 1번 포켓몬으로 옳은 것은?',options:['파이리','이상해씨','꼬부기','피카츄','캐터피'],correctIndex:1,explanation:'x\n\n| a | b |\n|---|---|\n| 1 | 2 |'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await page.locator('[data-nav="home"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(700);
+ const m=()=>page.evaluate(()=>{const q=document.querySelector('.active-study>.study-stage>.question'),b=q.querySelector('.study-question-body'),p=b.querySelector('.prompt'),cs=getComputedStyle(q);return {cls:q.className,pw:q.style.getPropertyValue('--sx-pw'),qw:[q.clientWidth,cs.paddingLeft],b:[b.offsetWidth,b.clientWidth,getComputedStyle(b).scrollbarGutter],p:[p.getBoundingClientRect().width,getComputedStyle(p).maxWidth]}});
+ console.log('PRE',JSON.stringify(await m()));await page.evaluate(()=>document.querySelector('.choice[data-index="0"]').click());await page.waitForTimeout(900);console.log('POST',JSON.stringify(await m()));
+ await page.evaluate(()=>document.querySelector('[data-action="study-retry-card"]').click());await page.waitForTimeout(900);console.log('RETRY',JSON.stringify(await m()));
+});

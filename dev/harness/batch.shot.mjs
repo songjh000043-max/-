@@ -1,0 +1,13 @@
+import {test} from '@playwright/test';import fs from 'fs';import * as H from './helpers.mjs';
+const real=JSON.parse(fs.readFileSync('/tmp/uj/real.json','utf8'));const list=Array.isArray(real)?real:real.cards;
+for(const [n,w,h] of [['desk',1280,800],['mobile',390,844]])test('batch '+n,async({page})=>{await page.setViewportSize({width:w,height:h});await H.open(page);await H.newDeck(page,'일괄');
+ await H.mcq(page,'궤양성 대장염의 특징으로 옳은 것은?','전층성 염증\n직장부터 연속적 병변\n비건락성 육아종\n도약 병변','2',{explanation:'| 구분 | 크론 | UC |\n|---|---|---|\n| 깊이 | 전층 | 점막 |'});
+ await H.mcq(page,'크론병의 특징을 모두 고르시오','도약 병변\n점막 국한\n누공\n위용종','1, 3');
+ await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'r.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([list[0]]))});await page.waitForTimeout(300);
+ await page.locator('.grading-segment-option:has(input[value="batch"])').click();
+ await H.commitAndStudy(page);await page.waitForTimeout(500);await H.shot(page,'b-'+n+'-q1');
+ await page.locator('[data-action="study-choice"]').nth(1).click();await page.waitForTimeout(200);await H.shot(page,'b-'+n+'-q1sel');await page.locator('.study-batch-next').click();await page.waitForTimeout(400);
+ await page.locator('[data-action="study-choice"]').nth(0).click();await page.locator('[data-action="study-choice"]').nth(1).click();await page.waitForTimeout(200);await H.shot(page,'b-'+n+'-q2');await page.locator('.study-batch-next').click();await page.waitForTimeout(400);
+ await page.locator('[data-action="study-choice"]').nth(0).click();await page.locator('.study-batch-next').click();await page.waitForTimeout(600);await H.shot(page,'b-'+n+'-review');
+ await page.screenshot({path:H.OUT+'b-'+n+'-review-full.png',fullPage:true});
+});

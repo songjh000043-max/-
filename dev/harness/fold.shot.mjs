@@ -1,0 +1,9 @@
+import {test} from '@playwright/test';import {open,shot} from './helpers.mjs';
+test('fold',async({page})=>{await page.setViewportSize({width:1280,height:800});await open(page);
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=500;const g=c.getContext('2d');g.fillStyle='#dde';g.fillRect(0,0,800,500);g.fillStyle='#c33';g.fillRect(200,100,400,300);return c.toDataURL('image/png')});
+ const st={schema:2,folders:[],decks:[{id:'a',name:'포켓몬',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[{id:'s1',deckId:'a',type:'image',front:'',back:'이상해씨',frontMedia:['m'],explanation:'| a | b |\n|---|---|\n| 1 | 2 |'}],ratings:{},events:[],trash:[],media:{m:{data:png}},settings:{}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await page.locator('[data-nav="home"]').click();
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await page.waitForTimeout(500);await page.locator('[data-action="study-submit"]').click();await page.waitForTimeout(700);await shot(page,'fold-open');
+ await page.keyboard.press('KeyF');await page.waitForTimeout(700);await shot(page,'fold-closed');
+ console.log('HIT',await page.evaluate(()=>{const b=document.querySelector('.active-study .sx-fold'),r=b.getBoundingClientRect(),el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);const sp=b.parentElement.getBoundingClientRect();return JSON.stringify({b:[r.x,r.y,r.width,r.height].map(Math.round),sp:[sp.x,sp.y,sp.width,sp.height].map(Math.round),hit:el.className,pe:getComputedStyle(b).pointerEvents,vis:getComputedStyle(b).visibility})}));
+});

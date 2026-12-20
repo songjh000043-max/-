@@ -1,0 +1,7 @@
+import {test,expect} from '@playwright/test';import {URL,OUT} from './helpers.mjs';
+test('rnd',async({page})=>{await page.setViewportSize({width:+process.env.AW||1280,height:+process.env.AH||800});await page.goto(URL);await expect(page.locator('#main h1')).toHaveText('홈');
+ const st={schema:2,folders:[],decks:[{id:'d1',name:'Deck one',folderId:null,color:'none',description:''},{id:'d2',name:'Deck two',folderId:null,color:'none',description:'',studySettings:{random:true}}],cards:[{id:'a',deckId:'d1',type:'basic',front:'Q',back:'A'},{id:'b',deckId:'d2',type:'basic',front:'Q',back:'A'}],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await page.evaluate(()=>document.querySelector('[data-nav="settings"]').click());await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(st))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.evaluate(()=>document.querySelector('[data-nav="home"]').click());await page.waitForTimeout(500);
+ for(const n of ['Deck one','Deck two']){const r=page.locator('.decktile').filter({hasText:n});await r.locator('.tile-more').click();await page.waitForTimeout(450);await r.locator('[data-action="deck-random"]').hover();await page.waitForTimeout(200);await page.screenshot({path:OUT+'rnd-'+n.replace(' ','')+'.png',clip:{x:200,y:180,width:1080,height:220}})}
+});

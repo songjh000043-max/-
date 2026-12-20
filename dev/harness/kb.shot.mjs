@@ -1,0 +1,11 @@
+import {test,devices} from '@playwright/test';import {open} from './helpers.mjs';import fs from 'node:fs';
+const d={...devices['iPhone 13']};delete d.defaultBrowserType;test.use(d);
+test('kb',async({page})=>{test.setTimeout(120000);await open(page);
+ await page.locator('#menu').click();await page.waitForTimeout(400);await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:fs.readFileSync('/home/claude/tools/big.json')});await page.locator('#modalOK').click();await page.waitForTimeout(1200);
+ await page.locator('#menu').click();await page.waitForTimeout(400);await page.locator('[data-nav="home"]').click();await page.waitForTimeout(500);
+ await page.evaluate(()=>{window.__log=[];const t0=performance.now();const L=s=>window.__log.push(Math.round(performance.now()-t0)+' '+s);document.addEventListener('focusin',e=>L('focusin '+e.target.className),true);document.addEventListener('focusout',e=>L('focusout '+e.target.className),true);new MutationObserver(m=>{for(const r of m)if(r.type==='childList'&&r.target.id==='main')L('main replaced')}).observe(document.querySelector('#main'),{childList:true});addEventListener('scroll',()=>L('scroll '+scrollY),true)});
+ const t=page.locator('.decktile [data-deck-field="name"]').first();console.log('title',await t.innerText());await t.tap();await page.waitForTimeout(400);
+ await page.setViewportSize({width:390,height:400});await page.waitForTimeout(1500);
+ console.log(await page.evaluate(()=>window.__log.slice(0,60).join('\n')));console.log('active',await page.evaluate(()=>document.activeElement.className));
+ await page.screenshot({path:'/home/claude/shots/kb.png'});
+});
