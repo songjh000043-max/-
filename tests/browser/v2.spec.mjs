@@ -1691,6 +1691,7 @@ test('search (2026-12-20): pill filters, a photo card shows its photo, and press
   {id:'c1',deckId:'d1',type:'image',front:'',back:'수색 사진',frontMedia:['k1'],backMedia:[],note:'사진 문제'},{id:'c2',deckId:'d1',type:'text',front:'수색 질문 둘',back:'답 둘',frontMedia:[],backMedia:[]},{id:'c3',deckId:'d1',type:'text',front:'수색 질문 셋',back:'답 셋',frontMedia:[],backMedia:[]}],
   ratings:{},events:[],trash:[],media:{k1:{data:dot}},settings:{sort:'manual',layout:'list',theme:'system',shortcuts:{}}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');await expect(page.locator('.decktile').filter({hasText:'검색 덱'})).toHaveCount(1);
  await page.locator('#globalSearch').fill('수색');await expect(page.locator('.search-results .resultrow')).toHaveCount(3);
  await expect(page.locator('.search-count')).toHaveText('3개');await expect(page.locator('.search-filters select.filter-pill')).toHaveCount(4);
  await expect(page.locator('.resultrow img.result-thumb')).toHaveCount(1);
