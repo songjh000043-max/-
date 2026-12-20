@@ -835,7 +835,7 @@ export async function studyAction(ctx,d,b,e){
  if(a==='study-side-fold'){sideFold();return true} // 해설 접기·펼치기 beside the question (bar chevron / F) — remembered on this device
  if(a==='study-share'){await shareCard(ctx,storedCard(ctx)||c);return true}
  if(a==='study-answer-mode'){ // 풀이 방식: the deck is shown as made / all 객관식 / all 주관식; a card not yet rated starts over in the new form
-  const deck=deckFor(ctx),mode=d.mode==='mcq'||d.mode==='text'?d.mode:'';if(ctx.locked||s.busy||!deck)return true;
+  const deck=deckFor(ctx),want=d.mode==='mcq'||d.mode==='text'?d.mode:'',mode=d.toggle&&deck&&prefsOfDeck(ctx.state,deck).answerMode===want?'':want;if(ctx.locked||s.busy||!deck){ctx.draw();return true} // 두 스위치(모든 카드 객관식으로 / 주관식으로): 켜진 걸 다시 누르면 원래대로
   await ctx.mutate(state=>{const x=state.decks.find(v=>v.id===deck.id);if(!x)return;const p={...prefsOfDeck(state,x)};if(mode)p.answerMode=mode;else delete p.answerMode;x.studySettings=p},{render:false});
   const cid=s.ids[s.i];if(cid&&!s.rating){delete s.attempts[cid];prepare(ctx)}
   await persist(ctx,{draw:false});if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(mode==='mcq'?'이 덱을 객관식으로 풀어요.':mode==='text'?'이 덱을 주관식으로 풀어요.':'카드를 만든 그대로 풀어요.');return true

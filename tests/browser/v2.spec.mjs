@@ -1393,7 +1393,7 @@ test('풀이 방식: a deck is studied as 객관식 (choices from the other answ
  await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').first().click();
  const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');await expect(q).toHaveClass(/study-type-image/);
- await openOpts(page);await page.locator('[data-action="study-answer-mode"][data-mode="mcq"]').click();await expect(page.locator('[data-action="study-answer-mode"][data-mode="mcq"]')).toHaveAttribute('aria-pressed','true');
+ await openOpts(page);await page.locator('[data-action="study-answer-mode"][data-mode="mcq"]').click();await expect(page.locator('[data-action="study-answer-mode"][data-mode="mcq"]')).toBeChecked();await expect(page.locator('[data-action="study-answer-mode"][data-mode="text"]')).not.toBeChecked();
  const ch=q.locator('.choice');await expect(ch).toHaveCount(5);const labels=await q.locator('.choice .choice-text').allInnerTexts();expect(labels.map(t=>t.split('\n')[0].trim()).sort()).toEqual(['간','뇌','신장','심장','폐'].sort());
  const right=q.locator('.choice').filter({hasText:'심장'});await right.evaluate(e=>e.click());await expect(right).toHaveClass(/right/);
  await page.locator('[data-action="study-next"],[data-action="study-skip"]').first().evaluate(e=>e.click());await expect(q.locator('.choice')).toHaveCount(3); /* the 객관식 card stays 객관식 */
@@ -1401,7 +1401,7 @@ test('풀이 방식: a deck is studied as 객관식 (choices from the other answ
  await page.locator('[data-action="study-submit"]').click();await expect(q.locator('.img-answer')).toHaveText('간');
  /* the stored cards never changed */
  expect(await page.evaluate(()=>window.__dcState?.().cards.map(c=>c.type).join(',')??'')).toMatch(/^(|text,mcq,text,text,image)$/);
- await openOpts(page);await page.locator('[data-action="study-answer-mode"][data-mode=""]').click();await expect(q.locator('.choice')).toHaveCount(3);
+ await openOpts(page);await expect(page.locator('[data-action="study-answer-mode"][data-mode="mcq"]')).not.toBeChecked();await page.locator('.answer-switch').filter({hasText:'모든 카드 주관식으로 학습'}).click();await expect(page.locator('[data-action="study-answer-mode"][data-mode="text"]')).not.toBeChecked();await expect(q.locator('.choice')).toHaveCount(3); /* the switch that is on, pressed again = as made */
  // 실루엣 switch: the photo card becomes a shadow
  await page.locator('.cs-cell').nth(4).evaluate(e=>e.click());await expect(q).not.toHaveClass(/silhouette/);await openOpts(page);await page.locator('[data-pref="silhouette"]').check();await expect(q).toHaveClass(/sil-shadow/);
  await page.locator('[data-action="study-submit"]').click();await expect(q).not.toHaveClass(/sil-shadow/);await expect(q.locator('.img-answer')).toHaveText('뇌');
