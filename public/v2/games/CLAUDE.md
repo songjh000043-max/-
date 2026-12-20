@@ -8,7 +8,7 @@
    - 테스트는 브라우저 테스트로만(`npm test`는 사이트 단위 테스트 `tests/v2.test.mjs`만 돌려서 다른 단위 테스트 파일은 CI에서 안 돎).
    - 배포 때 `node scripts/release.mjs`가 sw.js·index.html·app.mjs·style.css의 릴리스 번호를 바꾸는 건 괜찮다.
    - 그 밖에는: 카드 사이트 쪽에 바라는 게 있으면 `REQUESTS.md`에 한 줄 쓰고 사용자에게 "카드 채팅에 요청함 확인시켜 달라"고 말한다.
-2. 처음이면 `HANDOVER.md`(인수인계서)부터. 작업을 시작할 때마다 이 파일 → `BRIDGE.md` → `REQUESTS.md` 순서로 읽는다(카드 채팅의 답이 와 있을 수 있음).
+2. 처음이면 `HANDOVER.md`(인수인계서)와 저장소 루트 `TASTE.md`(재효 님 취향 — 게임 채팅도 고쳐 쓸 수 있음)부터. 작업을 시작할 때마다 이 파일 → `BRIDGE.md` → `REQUESTS.md` 순서로 읽는다(카드 채팅의 답이 와 있을 수 있음).
 3. 저장소 루트 `CLAUDE.md`는 카드 채팅용이다. 거기서는 **1장(배포 파이프라인)과 커밋·push·CI 확인 방법만** 따른다.
    - push 전 `git pull --rebase origin main`(카드 채팅도 같은 main에 push함).
    - 릴리스 번호는 `node scripts/release.mjs 이름`(충돌 나면 pull 후 다시 실행). 게임만 바꾼 push는 `[fast]` 가능.
