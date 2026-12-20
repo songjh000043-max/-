@@ -16,12 +16,12 @@ import {applySilhouettes} from './silhouette.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
 import {_setGames,loadGames,games,gameMode,setGameMode,setGameAccount,pickGame,gameView,showGame,hideGame,setGameHooks} from './games-host.mjs';
-import {validateCard,editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData,importDeckFiles,discardUnchangedBulk} from './editor.mjs';
+import {validateCard,editorView,openEditor,editorAction,editorChange,editorInput,editorPaste,draftsView,bulkView,openBulk,bulkAction,bulkInput,bulkPaste,importData,importDeckFiles,discardUnchangedBulk,importSummaryText} from './editor.mjs';
 import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft} from './pdf.mjs';
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=339;
+export const RELEASE=340;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -398,6 +398,7 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
  const S=[['make','카드 만들기',[
   L('AI로 만들기','<b>새 덱 → AI로 만들기</b>: ① 형식 복사 → ② ChatGPT·Claude에 강의안과 함께 붙여넣기 → ③ AI가 준 JSON 코드를 붙여넣으면 바로 새 덱.'),
   L('파일로','PDF·JSON·CSV는 같은 창 아래 칸에 올리거나 <b>홈 화면에 끌어다 놓기</b>. 덱 이름은 파일 이름.'),
+  L('한꺼번에 고치기','덱 편집에서 JSON을 다시 올리면 이미 있는 카드는 새로 생기지 않고 <b>고쳐져요</b>(내보낸 파일의 id로, 없으면 똑같은 문제 글로 찾아요). 파일 아래 <b>수정 · 새 카드 · 그대로</b> 장수를 보고 <b>반영</b>. 학습 기록은 그대로, 파일에 없는 카드는 안 지워져요.'),
   L('직접 쓰기','덱 편집의 <b>카드 직접 작성</b>·<b>다른 덱에서 가져오기</b>. 사진은 Ctrl+V로 붙여넣기.'),
   L('넣을 수 있는 것','문제·해설의 <b>표</b>(엑셀에서 복사해 붙여넣기), 선지별 사진·해설, 음원·동영상(30MB까지), 카드 맨 위 <b>카드 제목</b>.'),
   L('실루엣','사진을 그림자로 가렸다가 정답 때 보여 줘요. 흰 배경은 자동으로 지워요. 덱 전체는 <b>실루엣으로 학습</b>으로.')]],
@@ -424,7 +425,7 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
   L('휴지통','지운 카드·덱은 몇 번째였는지 보이고, 복구하면 원래 자리로.')]],
  ['share','내보내기 · 공유',[
   L('PDF 문제지','덱 메뉴 → 내보내기. 문제 옆에 정답·해설(인쇄 창에서 ‘PDF로 저장’).'),
-  L('JSON','사진까지 담겨 다시 가져올 수 있어요. 틀린 문제만 새 덱·JSON으로도.'),
+  L('JSON','사진까지 담겨 다시 가져올 수 있어요. 고쳐서 같은 덱에 올리면 그 카드들이 고쳐져요. 틀린 문제만 새 덱·JSON으로도.'),
   L('카드 한 장','학습 중 공유 버튼 → 사진으로 복사·저장, AI용 텍스트 복사.'),
   L('공유 드라이브','왼쪽 메뉴. 공유된 덱은 그대로 학습하거나 <b>복사</b>해서 내 것으로.')]],
  ['sync','저장 · 동기화',[
@@ -854,6 +855,7 @@ async function workshopAction(w,d){
  const keptIds=new Set(draft.workspace.cards.map(c=>c.id)),removedIds=draft.existing?ctx.state.cards.filter(c=>c.deckId===draft.deckId&&!keptIds.has(c.id)).map(c=>c.id):[],delPlan=removedIds.length?M.linkedDeletePlan(ctx.state,removedIds,draft.deckId,[],{includeShared:!!ctx.sharedDrive?.isAdmin}):[],delDecks=delPlan.length?await chooseLinkedDecks(delPlan,draft.deckId,draft.name,{mode:'delete'}):[];if(delDecks===null)return true;
  const result=await mutate(s=>{if(JSON.stringify(workshopLinkedPlan(s,draft,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('연결된 덱이 변경되었습니다. 다시 저장해 주세요.');const deck=commitWorkshop(s,draft);M.applyLinkedEdits(s,plan,targets,validateCard);const extraDel=M.linkedDeleteIds(s,delPlan,delDecks);if(extraDel.length)M.trashItems(s,extraDel.map(id=>({kind:'card',id})));return deck},{render:false});const unfinished=w.drafts.map(x=>{const out=structuredClone(x);out.deckId=result.id;for(const row of out.kind==='pdf'?out.rows||[]:[out])for(const side of ['frontMedia','backMedia','originalMedia'])if(row[side])row[side]=row[side].map(ref=>w.state.media[ref]?.data||ref);for(const row of out.kind==='pdf'?out.rows||[]:[out])if(Array.isArray(row.optionMedia))row.optionMedia=row.optionMedia.map(l=>(Array.isArray(l)?l:[]).map(ref=>w.state.media[ref]?.data||ref));return out});ctx.drafts=ctx.drafts.filter(x=>x.id!==draft.id);ctx.drafts.push(...unfinished);ctx.work=null;await persistDrafts();ctx.folderId=result.folderId;route('home');toast(draft.existing?'변경사항을 저장했습니다.':'덱을 만들었습니다.')}finally{w.committing=false}break}
  case'attachment-open':await openAttachment(w,d.id);break;
+ case'import-apply':await applyImport(w);break;
  case'attachment-remove':{if(w.attachmentBusy||w.inlineBulk&&w.bulk)break;if(!await confirm('첨부파일을 제외할까요?','아직 저장하지 않은 이 파일의 가져오기 작업을 제거합니다.','삭제'))break;const draft=w.workshop;if(draft.activeAttachment===d.id){w.bulk=null;w.drafts=w.drafts.filter(x=>x.attachmentId!==d.id);w.pdf=null;draft.activeAttachment=null}draft.attachments=(draft.attachments||[]).filter(x=>x.id!==d.id);await w.persistDrafts();w.draw();break}
  case'write-cards':{if(w.composerClosing||w.panelToggling)break;if(w.workshop.activeAttachment){toast('첨부파일 처리를 먼저 마쳐 주세요.');break}if(w.inlineBulk&&w.bulk){await closeComposer(w);break}if(w.workshop.shelf?.open)await shelfAction(w,{action:'work-copy'});if(w.attachOpen)await toggleWorkPanel(w,'attachOpen','#attachPanel');w.selectMode=false;w.selected.clear();w.inlineBulk=true;if(w.bulk)w.draw();else openBulk(w,false);animateWorkPanel('#inlineComposer',true);await w.persistDrafts();break}
  case'bulk-back':if(w.inlineBulk)await closeComposer(w);break;
@@ -863,7 +865,7 @@ async function workshopAction(w,d){
  case'copy-ai-format':{const ask=d.mode==='ask',ok=await copyText(ask?AI_FORMAT_PROMPT+AI_ASK:AI_FORMAT_PROMPT);toast(!ok?'복사하지 못했어요.':ask?'AI에게 보낼 글을 복사했어요. AI 채팅에 붙여넣고 자료를 함께 올리세요.':'카드 JSON 형식을 복사했어요. AI에게 붙여넣고 자료를 함께 주세요.');if(ok&&ask)main.querySelector('.ai-step[data-step="1"]')?.classList.add('done');break}
  case'ai-paste-go':{const t=main.querySelector('#aiPaste');if(t)await takeAiAnswer(w,t.value);break}
 
- case'attach-guide':await ask('첨부 가이드','<div class="file-guide"><p class="muted">자료에 맞는 파일을 하나 선택하면 자동으로 해당 제작 화면으로 연결됩니다. 원본 파일은 브라우저에서 처리됩니다.</p><section><h3>'+icon('pdf')+' PDF · 이미지 또는 문제 자료</h3><p>문제와 정답이 번갈아 배치된 PDF를 추천합니다. 페이지를 짝지어 고화질 이미지 카드로 만들거나, 전반부와 후반부를 연결할 수 있습니다. 강의자료는 한 페이지씩 가져와 정답을 직접 입력할 수 있습니다. 텍스트 객관식 변환은 선지와 정답이 명시된 문항만 지원하며, 스캔 사진의 글자를 자동 인식하지는 않습니다.</p><small>최대 150MB · 생성된 카드 및 사진은 검토 후 저장</small></section><section><h3>'+icon('json')+' JSON · 카드 데이터</h3><p>ChatGPT 등으로 정리한 문제와 정답, 카드 제목을 여러 장 가져올 때 좋습니다. 아래처럼 카드 객체를 배열로 작성한 .json 파일을 첨부하세요. 객관식은 선지 개수 제한 없이 options 배열을 넣고, 복수정답은 correctIndices 배열에 0부터 시작하는 번호로 지정합니다. 예: 2번과 6번은 [1,5]. correctIndices 대신 answer에 정답 번호(1부터), ②, B, 선지 문장을 써도 됩니다. 사진은 frontMedia 배열에 data:image/…;base64 또는 https 주소로 넣으세요(파일 이름은 불가). ```json 코드블록째 붙여넣어도 됩니다.</p><pre>'+esc(JSON.stringify([{front:'문제',back:'정답',note:'카드 제목',type:'basic'},{type:'mcq',front:'옳은 것을 모두 고르세요.',options:['A','B','C','D','E','F'],correctIndices:[1,5]}],null,2))+'</pre></section><section><h3>'+icon('table')+' CSV / TSV · 표 형태 자료</h3><p>엑셀이나 스프레드시트에 정리한 단어·문제·정답 목록에 적합합니다. 첫 열은 문제, 둘째 열은 정답, 셋째 열은 선택 사항인 카드 제목으로 구성하세요. CSV는 쉼표, TSV는 탭으로 구분합니다. 한글은 UTF-8로 저장하는 것을 추천합니다.</p><pre>front,back,note\nAxillary nerve,액와신경,카드 제목</pre><small>JSON · CSV · TSV 최대 200MB</small></section><p class="small muted">첨부한 카드들은 검토 및 저장 후 제작 중인 덱에 들어가며, 최종 덱 저장을 눌러야 라이브러리에 반영됩니다. 사진이 많으면 무료 저장 한도에 따라 동기화가 제한될 수 있습니다.</p></div>',{ok:'확인'});break;
+ case'attach-guide':await ask('첨부 가이드','<div class="file-guide"><p class="muted">자료에 맞는 파일을 하나 선택하면 자동으로 해당 제작 화면으로 연결됩니다. 원본 파일은 브라우저에서 처리됩니다.</p><section><h3>'+icon('pdf')+' PDF · 이미지 또는 문제 자료</h3><p>문제와 정답이 번갈아 배치된 PDF를 추천합니다. 페이지를 짝지어 고화질 이미지 카드로 만들거나, 전반부와 후반부를 연결할 수 있습니다. 강의자료는 한 페이지씩 가져와 정답을 직접 입력할 수 있습니다. 텍스트 객관식 변환은 선지와 정답이 명시된 문항만 지원하며, 스캔 사진의 글자를 자동 인식하지는 않습니다.</p><small>최대 150MB · 생성된 카드 및 사진은 검토 후 저장</small></section><section><h3>'+icon('json')+' JSON · 카드 데이터</h3><p>ChatGPT 등으로 정리한 문제와 정답, 카드 제목을 여러 장 가져올 때 좋습니다. 아래처럼 카드 객체를 배열로 작성한 .json 파일을 첨부하세요. 객관식은 선지 개수 제한 없이 options 배열을 넣고, 복수정답은 correctIndices 배열에 0부터 시작하는 번호로 지정합니다. 예: 2번과 6번은 [1,5]. correctIndices 대신 answer에 정답 번호(1부터), ②, B, 선지 문장을 써도 됩니다. 사진은 frontMedia 배열에 data:image/…;base64 또는 https 주소로 넣으세요(파일 이름은 불가). ```json 코드블록째 붙여넣어도 됩니다.</p><pre>'+esc(JSON.stringify([{front:'문제',back:'정답',note:'카드 제목',type:'basic'},{type:'mcq',front:'옳은 것을 모두 고르세요.',options:['A','B','C','D','E','F'],correctIndices:[1,5]}],null,2))+'</pre></section><section><h3>'+icon('table')+' CSV / TSV · 표 형태 자료</h3><p>엑셀이나 스프레드시트에 정리한 단어·문제·정답 목록에 적합합니다. 첫 열은 문제, 둘째 열은 정답, 셋째 열은 선택 사항인 카드 제목으로 구성하세요. CSV는 쉼표, TSV는 탭으로 구분합니다. 한글은 UTF-8로 저장하는 것을 추천합니다.</p><pre>front,back,note\nAxillary nerve,액와신경,카드 제목</pre><small>JSON · CSV · TSV 최대 200MB</small></section><p class="small muted">JSON에 이 덱에 이미 있는 카드(같은 id, 또는 덱에 하나뿐인 똑같은 문제 글)가 있으면 새로 만들지 않고 적힌 항목만 고칩니다. 파일 아래 수정 · 새 카드 · 그대로 장수를 확인하고 반영을 누르세요.</p><p class="small muted">첨부한 카드들은 검토 및 저장 후 제작 중인 덱에 들어가며, 최종 덱 저장을 눌러야 라이브러리에 반영됩니다. 사진이 많으면 무료 저장 한도에 따라 동기화가 제한될 수 있습니다.</p></div>',{ok:'확인'});break;
  case'edit-card':{const c=w.state.cards.find(x=>x.id===d.id);if(!c)break;if(c.type==='occlusion'){await openEditor(w,d.id);break}const r=await quickCardForm(w,c,w.state);if(!r)break;await w.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0)throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(r.fresh))state.media[k]??={data};state.cards[i]={...r.updated,star:state.cards[i].star}});toast('카드를 수정했습니다.');break}
 
 
@@ -943,12 +945,23 @@ async function openAttachment(w,id){
  if(w.bulk){if(d.activeAttachment===id)route('bulk');else toast('작성 중인 카드를 먼저 저장하세요.');return}
  w.attachmentBusy=true;w.inlineBulk=false;d.activeAttachment=id;let next=false;
  try{await w.persistDrafts();if(entry.ext==='pdf'){const saved=w.drafts.find(x=>x.kind==='pdf'&&x.attachmentId===id);if(saved)await resumePDFDraft(w,saved);else{openPDF(w);w.pdf.attachmentId=id;await pdfChange(w,{id:'pdfFile',files:[entry.file]})}}else{await importData(w,await entry.file.text(),{show:false});if(!w.bulk)throw Error('카드 데이터가 비어 있습니다.');
+   // A file that updates cards already in this deck stops at a one-line summary under the file (수정 n장 · 새 카드 n장 · 그대로 n장)
+   // and waits for 반영 (2026-12-20); nothing to change → nothing saved.
+   const sum=w.bulk.importSummary;if(sum&&!sum.edit&&!sum.new){w.bulk=null;await w.finishAttachment();if(ctx.route!=='deck')route('deck');else w.draw();toast(entry.name+' · 바뀐 카드가 없어요 · 그대로 '+sum.same+'장');next=true}
+   else if(sum){await w.persistDrafts();if(ctx.route!=='deck')route('deck');else w.draw();return}
    // JSON/CSV/TSV go straight into the deck — no review step (user 2026-12-11 '바로 업로드'); a card that can't be made opens the review instead
-   let n=0;try{n=await bulkAction(w,{action:'bulk-save',direct:true})}catch(err){await w.persistDrafts();w.go('bulk');toast(entry.name+' · '+(err.message||'확인이 필요해요')+' — 고친 뒤 저장해 주세요');return}
-   w.bulk=null;await w.persistDrafts();if(ctx.route!=='deck')route('deck');else w.draw();toast(entry.name+' · 카드 '+n+'장을 넣었어요');next=true}}
+   else next=await saveAttachment(w,entry)}}
  catch(err){d.activeAttachment=null;await w.persistDrafts();if(ctx.work===w)route('deck');toast(entry.name+' · '+(err.message||'읽을 수 없습니다.'))}finally{w.attachmentBusy=false}
  if(next&&ctx.work===w&&!d.activeAttachment&&d.attachments?.length)await openAttachment(w,d.attachments[0].id)
 }
+// Saves the active card file's rows as one step (one 실행 취소 undoes the whole file). Updated cards keep their ids, so 변경사항 저장 asks
+// about linked decks once for all of them, as for any card edit. Returns true when the next file may open.
+async function saveAttachment(w,entry){const sum=w.bulk?.importSummary;
+ let n=0;try{n=await bulkAction(w,{action:'bulk-save',direct:true})}catch(err){await w.persistDrafts();w.go('bulk');toast(entry.name+' · '+(err.message||'확인이 필요해요')+' — 고친 뒤 저장해 주세요');return false}
+ w.bulk=null;await w.persistDrafts();if(ctx.route!=='deck')route('deck');else w.draw();toast(entry.name+' · '+(sum?importSummaryText(sum)+' 반영했어요':'카드 '+n+'장을 넣었어요'));return true}
+async function applyImport(w){const d=w.workshop,entry=d.attachments?.find(x=>x.id===d.activeAttachment);if(w.attachmentBusy||!entry||!w.bulk?.importSummary)return;
+ w.attachmentBusy=true;let next=false;try{next=await saveAttachment(w,entry)}finally{w.attachmentBusy=false}
+ if(next&&ctx.work===w&&!d.activeAttachment&&d.attachments?.length)await openAttachment(w,d.attachments[0].id)}
 // Card files (JSON/CSV/TSV) dragged from the computer onto the home or a folder become decks there (user 2026-12-19). Only file drags
 // count — moving tiles inside the app is not a file drag. A shared-drive folder takes nothing: the decks go to the top of 내 드라이브.
 let innerDrag=false;document.addEventListener('dragstart',()=>{innerDrag=true});document.addEventListener('dragend',()=>{innerDrag=false}); // a photo dragged inside the page is not a card file

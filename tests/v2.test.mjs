@@ -471,7 +471,31 @@ test('JSON export round-trips through the importer (photos, choices, answers, no
  const back=M.parseImportJSON(JSON.stringify(file)).cards;
  assert.equal(back.length,3);assert.deepEqual(back[0].correctIndices,[0,2]);assert.deepEqual(back[0].options,['a','b','c']);assert.equal(back[0].frontMedia[0],img);assert.equal(back[0].optionMedia[0][0],img);assert.equal(back[0].note,'2025 기출');assert.equal(back[1].type,'cloze');assert.equal(back[2].back,'B');
  const multi=M.exportFile([{name:'A',cards:M.exportCards(s,['c3'])},{name:'B',cards:M.exportCards(s,['c2'])}]);assert.equal(M.parseImportJSON(JSON.stringify(multi)).cards.length,2);
- assert.ok(!JSON.stringify(file).includes('"id"'));
+ assert.deepEqual(file.cards.map(c=>c.id),['c1','c2','c3']);assert.ok(!JSON.stringify(file).includes('ratings'));
+});
+test('re-importing JSON into a deck updates the cards it already has (id, then a one-of-a-kind question) and only the written fields',()=>{
+ const s=M.empty(),D=M.createDeck(s,'덱'),O=M.createDeck(s,'다른 덱'),img='data:image/png;base64,iVBORw0KGgo=';s.media={aaaa:{data:img}};
+ s.cards=[{id:'a',deckId:D.id,type:'basic',front:'심장 박동',back:'60-100',explanation:'old',note:'제목',frontMedia:['aaaa'],backMedia:[],star:true,linkedRoot:'r'},
+  {id:'b',deckId:D.id,type:'mcq',front:'고르시오',back:'',options:['x','y'],correctIndex:1,optionNotes:['x 아님',''],frontMedia:[],backMedia:[]},
+  {id:'c',deckId:D.id,type:'basic',front:'같은 문제',back:'1',frontMedia:[],backMedia:[]},{id:'d',deckId:D.id,type:'basic',front:'같은 문제',back:'2',frontMedia:[],backMedia:[]},
+  {id:'e',deckId:O.id,type:'basic',front:'다른 덱 문제',back:'z',frontMedia:[],backMedia:[]}];
+ const run=list=>{const r=M.parseImportJSON(JSON.stringify(list));return M.matchImport(s,D.id,r.cards,r.written)};
+ // by id: only the written field changes; photo, note, star, link stay
+ let p=run([{id:'a',front:'심장 박동',explanation:'new'}]);assert.equal(p[0].status,'edit');assert.equal(p[0].cardId,'a');
+ assert.equal(p[0].card.explanation,'new');assert.equal(p[0].card.back,'60-100');assert.equal(p[0].card.note,'제목');assert.deepEqual(p[0].card.frontMedia,['aaaa']);assert.equal(p[0].card.star,true);assert.equal(p[0].card.linkedRoot,'r');
+ // by question text (spaces/line endings at the ends don't matter), type must match; mcq answer + notes untouched unless written
+ p=run([{type:'mcq',question:'  고르시오\r\n',options:['x','y'],explanation:'해설'}]);assert.equal(p[0].status,'edit');assert.equal(p[0].cardId,'b');assert.equal(M.answerIndices(p[0].card)[0],1);assert.deepEqual(p[0].card.optionNotes,['x 아님','']);
+ assert.equal(run([{type:'text',front:'고르시오',back:'q'}])[0].status,'new');
+ // a question that appears twice in the deck, or twice in the file, is a new card; so is another deck's card and an empty question
+ assert.equal(run([{front:'같은 문제',back:'3'}])[0].status,'new');
+ assert.deepEqual(run([{front:'심장 박동',back:'1'},{front:'심장 박동',back:'2'}]).map(x=>x.status),['new','new']);
+ assert.equal(run([{front:'다른 덱 문제',back:'z'}])[0].status,'new');assert.equal(run([{id:'e',front:'다른 덱 문제',back:'z'}])[0].status,'new');
+ assert.ok(!('id' in run([{id:'e',front:'x',back:'y'}])[0].card));
+ // nothing written differs -> 그대로; the exported file read back is all 그대로 (photos compare by content)
+ assert.equal(run([{id:'a',explanation:'old'}])[0].status,'same');
+ const back=JSON.parse(JSON.stringify(M.exportFile([{name:'덱',cards:M.exportCards(s,['a','b','c','d'])}])));
+ assert.deepEqual(run(back.cards).map(x=>x.status),['same','same','same','same']);
+ back.cards[2].back='9';const q=run(back.cards);assert.deepEqual(q.map(x=>x.status),['same','same','edit','same']);assert.equal(q[2].cardId,'c');
 });
 import {cardForAI} from '../public/v2/study.mjs';
 import {textForAI} from '../public/v2/table-text.mjs';

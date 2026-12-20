@@ -4,7 +4,7 @@ export const AI_FORMAT_VERSION='2026-12-20';
 export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 
 출력: JSON 배열 하나. [ {카드}, {카드}, … ]  (또는 { "cards": [ … ] })
-가져오면 모두 새 카드로 추가된다. id·학습 기록 필드는 쓰지 않는다. 문자열 안 줄바꿈은 \\n.
+새 카드에는 id·학습 기록 필드를 쓰지 않는다. 문자열 안 줄바꿈은 \\n.
 
 공통 필드 (모든 유형)
 - type: "basic" | "mcq" | "cloze" | "text" | "image" | "silhouette"
@@ -34,6 +34,13 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 5) image (주관식 — 사진만 있는 문제): frontMedia(사진, 필수), back(정답), front(질문, 선택 — 없으면 사진만 보임), accepted(선택).
 6) silhouette (실루엣 맞히기): image와 같은 필드. 문제 사진이 검은 그림자로 보이고 정답을 보면 원래 사진이 나타난다.
    배경이 투명한 PNG가 가장 잘 된다. 흰색 등 한 가지 색 배경도 그 색이 자동으로 지워진다.
+
+이미 만든 카드 수정
+- 고칠 카드만, 카드 전체를 위 형식으로 다시 출력한다. 같은 덱에 넣으면 새 카드가 아니라 그 카드가 고쳐진다.
+- 카드에 id가 있으면 그대로 둔다 (id로 카드를 찾는다).
+- id가 없으면 front를 글자 하나도 바꾸지 않는다 (front로 카드를 찾는다).
+- id가 없는데 문제 글(front) 자체를 바꿔야 하면, 사용자에게 "덱을 내보내서 그 JSON 파일을 붙여 달라"고 말한다.
+- 카드 삭제는 파일로 할 수 없다. 지울 카드는 사용자에게 말로 알려 준다.
 
 예시
 [

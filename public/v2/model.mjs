@@ -307,10 +307,65 @@ function answerTokens(v){
  if(typeof v==='string'&&/^\s*[\dA-Za-z①-⑳]+\s*(?:[,，/]\s*[\dA-Za-z①-⑳]+\s*)+$/.test(v))return v.split(/[,，/]/).map(x=>x.trim());
  return [v]
 }
-// JSON export in the same shape the importer reads (photos as data URLs, no ids or study records), so a file can be re-imported or edited.
+// Which card fields a JSON card actually wrote (after aliases) — re-importing an existing card changes only these (2026-12-20),
+// so the defaults the parser fills in (empty note, no photos…) never wipe what the card already has.
+function writtenFields(x,mcq){
+ // An empty value ("" or []) counts as not written: a file can never blank out what a card already has (data first — erase in the editor).
+ const has=(...k)=>k.some(n=>x[n]!=null&&x[n]!==''&&!(Array.isArray(x[n])&&!x[n].length)),w=[];
+ if(has('type','silhouette'))w.push('type');
+ if(has('front','question','prompt','problem'))w.push('front');
+ if(has('back')||!mcq&&has('answer'))w.push('back');
+ if(has('note','description'))w.push('note');
+ if(has('labs','lab','labValues'))w.push('labs');
+ if(has('explanation'))w.push('explanation');
+ if(has('accepted'))w.push('accepted');
+ if(has('frontMedia','frontImage','image','images','audio','video'))w.push('frontMedia');
+ if(has('backMedia','backImage','backAudio','backVideo'))w.push('backMedia');
+ for(const k of ['source','masks','annotations','originalMedia'])if(has(k))w.push(k);
+ if(mcq){const objs=importList(x.options??x.choices).some(v=>v&&typeof v==='object'&&!Array.isArray(v));
+  if(has('options','choices','optionMedia','optionImages','choiceImages'))w.push('options');
+  if(objs||has('optionMedia','optionImages','choiceImages'))w.push('optionMedia');
+  if(objs||has('optionNotes','optionExplanations','choiceExplanations','optionComments','choiceNotes'))w.push('optionNotes');
+  if(has('correctIndices','correctIndex','answerIndex','correctAnswer','correct','answers','answer'))w.push('answer')}
+ return w
+}
+// Question text as it is matched on re-import: only the ends and line endings are tidied.
+export const importFront=t=>String(t??'').replace(/\r\n?/g,'\n').split('\n').map(l=>l.replace(/\s+$/,'')).join('\n').trim();
+function mergeImport(s,t,c,fields){
+ const has=new Set(fields),m=clone(t),dataOf=new Map();for(const ref of cardRefs(t)){const d=s.media?.[ref]?.data;if(d)dataOf.set(d,ref)}
+ const refOf=v=>typeof v==='string'&&dataOf.get(v)||v; // a photo the card already has stays the same stored photo
+ if(has.has('type')){m.type=c.type;if(c.silhouette)m.silhouette=true;else delete m.silhouette}
+ for(const k of ['front','back'])if(has.has(k)&&importFront(c[k])!==importFront(t[k])){m[k]=c[k]||'';m[k+'Html']=''}
+ for(const k of ['note','explanation'])if(has.has(k))m[k]=c[k]||'';
+ if(has.has('labs')){if(c.labs)m.labs=c.labs;else delete m.labs}
+ if(has.has('accepted'))m.accepted=[...arr(c.accepted)];
+ for(const k of ['frontMedia','backMedia','originalMedia'])if(has.has(k))m[k]=arr(c[k]).map(refOf);
+ for(const k of ['masks','annotations','source'])if(has.has(k))m[k]=clone(c[k]);
+ if(has.has('options'))m.options=[...arr(c.options)];
+ if(has.has('optionMedia')){if(c.optionMedia)m.optionMedia=c.optionMedia.map(l=>arr(l).map(refOf));else delete m.optionMedia}
+ if(has.has('optionNotes')){if(c.optionNotes)m.optionNotes=[...c.optionNotes];else delete m.optionNotes}
+ if(has.has('answer')){m.correctIndices=[...arr(c.correctIndices)];m.correctIndex=c.correctIndex}
+ return m
+}
+// Re-importing into a deck (2026-12-20 '해설 등을 일괄 수정'): a JSON card is the deck's existing card when (a) its id is one of
+// this deck's card ids, or else (b) its type and question text are exactly those of one card — and that text appears once in the deck
+// and once in the file (an empty question never matches by text). Only the deck the file goes into is searched. Nothing is deleted.
+// Returns one entry per JSON card: {status:'new'|'edit'|'same', card, cardId?}; an edit's card is the existing card with just the
+// written fields replaced (ids, star, links, origin stay).
+export function matchImport(s,deckId,cards,written=[]){
+ const deck=s.cards.filter(c=>c.deckId===deckId),byId=new Map(deck.map(c=>[c.id,c])),hit=cards.map(()=>null),used=new Set();
+ cards.forEach((c,i)=>{const t=typeof c?.id==='string'&&byId.get(c.id);if(t&&!used.has(t.id)){used.add(t.id);hit[i]=t}});
+ const key=c=>c.type+'\u0000'+importFront(c.front),tally=list=>{const m=new Map();for(const c of list)if(importFront(c.front))m.set(key(c),(m.get(key(c))||0)+1);return m};
+ const freeDeck=deck.filter(c=>!used.has(c.id)),inDeck=tally(freeDeck),inFile=tally(cards.filter((_,i)=>!hit[i]));
+ cards.forEach((c,i)=>{if(hit[i]||!importFront(c.front))return;const k=key(c);if(inDeck.get(k)===1&&inFile.get(k)===1)hit[i]=freeDeck.find(x=>importFront(x.front)&&key(x)===k)});
+ return cards.map((c,i)=>{const t=hit[i];if(!t){const card={...c};delete card.id;return {status:'new',card}}
+  const card=mergeImport(s,t,c,written[i]||[]);return {status:Object.keys(cardContentPatch(t,card)).length?'edit':'same',cardId:t.id,card}})
+}
+// JSON export in the same shape the importer reads (photos as data URLs, no study records), so a file can be re-imported or edited.
+// Each card carries its id (2026-12-20): importing the file back into the same deck updates those cards instead of adding copies.
 export function exportCards(s,cardIds,extraMedia=null){
  const set=new Set(cardIds),look=ref=>/^https?:\/\//i.test(ref)?ref:(s.media?.[ref]?.data||extraMedia?.[ref]?.data||null),imgs=a=>(a||[]).map(look).filter(Boolean);
- return s.cards.filter(c=>set.has(c.id)).map(c=>{const o={type:c.type,front:c.front||''};
+ return s.cards.filter(c=>set.has(c.id)).map(c=>{const o={id:c.id,type:c.type,front:c.front||''};
   if(c.type==='mcq'){o.options=[...(c.options||[])];o.correctIndices=answerIndices(c);if((c.optionMedia||[]).some(l=>l?.length))o.optionMedia=(c.options||[]).map((_,i)=>imgs(c.optionMedia?.[i]));{const on=optionNotesFor(c);if(on)o.optionNotes=on}if(String(c.back||'').trim())o.back=c.back}
   else o.back=c.back||'';
   for(const k of ['explanation','note','labs'])if(String(c[k]||'').trim())o[k]=c[k];
@@ -367,7 +422,8 @@ export function parseImportJSON(text){
   }else c.back=importText(x.back??x.answer,where,'back');
   return c
  });
- return {cards,warnings:unresolved.length?['정답 번호를 확인하지 못한 객관식: '+unresolved.join(', ')+'번 카드. 검토 화면에서 정답 번호를 입력해 주세요.']:[]}
+ const written=list.map((x,n)=>{const w=writtenFields(x,cards[n].type==='mcq');if(cards[n].type==='mcq'&&!w.includes('explanation')&&cards[n].explanation)w.push('explanation');return w});
+ return {cards,written,warnings:unresolved.length?['정답 번호를 확인하지 못한 객관식: '+unresolved.join(', ')+'번 카드. 검토 화면에서 정답 번호를 입력해 주세요.']:[]}
 }
 
 /* ---------- Shared drive ----------
