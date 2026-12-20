@@ -1675,6 +1675,7 @@ test('둘러보기 (? button): a practice library in memory — keys it does not
  await page.keyboard.press('Enter');await expect(tip).toHaveText('정답이 나왔어요!');
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('다시 정답 보기');
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('알았다면 → 암기 완료');
+ await page.keyboard.press('KeyW');await page.waitForTimeout(300);await expect(page.locator('.dock-item[data-dock="known"]')).toBeVisible(); // only 암기 완료 here: W (다시 풀기) is held back
  await page.keyboard.press('KeyR');await expect(tip).toHaveText('객관식');
  expect(await saved()).toBe(before); // rating a practice card wrote nothing
  await expect(page.locator('#tour .tour-skip')).toHaveText('튜토리얼 건너뛰기');await page.locator('#tour .tour-skip').click();await page.locator('#tour [data-tour="skip-yes"]').click();
