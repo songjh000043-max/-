@@ -259,10 +259,14 @@ export function initTour(ctx,api){
   const act=T.list.filter(s=>!s.glass),n=act.indexOf(st)+1,text=typeof st.text==='function'?st.text():st.text,title=typeof st.title==='function'?st.title():st.title;
   tip.classList.toggle('pill',!!st.tip);
   if(st.tip){tip.innerHTML='<span class="tour-chap">'+esc(st.chap||'')+'</span><b class="pill-title">'+esc(title||'')+'</b><span class="pill-text">'+fill(ctx,String(text||''))+'</span><button type="button" class="tour-skip" data-tour="practice-skip">끝내기</button>';if(motion())tip.animate([{opacity:0,transform:tip.style.transform+' translateY(-8px)'},{opacity:1,transform:tip.style.transform}],{duration:300,easing:'ease-out'});return} // the practice: one slim line at the top, out of the card's way
+  const was=!tip.hidden&&!!tip.querySelector('h3')&&!tip.classList.contains('pill'),h0=was?tip.offsetHeight:0;
   tip.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span><button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||'').replace('{K}',esc(keyOf(ctx,'star'))))+'</p>'
    +footHTML(st)
    +'<div class="tour-progress" aria-hidden="true"><i style="width:'+Math.round(n/act.length*100)+'%"></i></div>';
-  if(motion())tip.animate([{opacity:0,filter:'blur(2px)'},{opacity:1,filter:'none'}],{duration:240,easing:'ease-out'})
+  if(!motion())return;
+  if(was){const h1=tip.offsetHeight;if(Math.abs(h1-h0)>1)tip.animate([{height:h0+'px'},{height:h1+'px'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'}); // the bubble stays; the new words come in where the old ones were
+   for(const el of tip.querySelectorAll('h3,.tour-text,.tour-foot'))el.animate([{opacity:.3},{opacity:1}],{duration:200,easing:'ease-out'})}
+  else tip.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'})
  }
  // the bottom row: ‹ 이전 (Backspace) · 다음 → (Enter) or 'try it' dots
  function footHTML(st){const bk=prevIndex()>=0?'<button type="button" class="tour-back" data-tour="back" title="이전 단계'+(touch()?'':' · Backspace')+'">‹ 이전</button>':'',next=st.next||T.revisit;
@@ -314,13 +318,13 @@ export function initTour(ctx,api){
   if(!T)return;T.raf=requestAnimationFrame(place);check();const st=T.list[T.i];if(!st||!T.dom)return;
   const want=!!(isStudy(st)&&innerWidth>=1100&&innerHeight>=560);if(want!==coachOn)coach(want);
   T.dom.classList.toggle('track',pressing); // a finger or the mouse is down (dragging the bar): the ring follows exactly, no easing
-  const mini=T.dom.querySelector('.tour-mini');{const on=coachOn&&!st.glass&&!st.nomini&&!matchMedia('(hover:none)').matches&&!!document.querySelector('.active-study'),v=on?'display:grid;top:'+Math.round((document.querySelector('header')?.getBoundingClientRect().bottom||64)+16)+'px':'display:none';if(mini._css!==v){mini._css=v;mini.style.cssText=v}if(on){const ak=allowOf(st).join();if(mini._ak!==ak){mini._ak=ak;mini.innerHTML=miniKb(allowOf(st))}}}
+  const mini=T.dom.querySelector('.tour-mini');{const on=coachOn&&!st.glass&&!st.nomini&&!matchMedia('(hover:none)').matches&&!!document.querySelector('.active-study'),v=coachOn&&!matchMedia('(hover:none)').matches?'display:grid;top:'+Math.round((document.querySelector('header')?.getBoundingClientRect().bottom||64)+16)+'px'+(on?'':';opacity:0;visibility:hidden'):'display:none';if(mini._css!==v){mini._css=v;mini.style.cssText=v}if(on){const ak=allowOf(st).join();if(mini._ak!==ak){mini._ak=ak;mini.innerHTML=miniKb(allowOf(st))}}}
   if(st.glass||st.inDialog||T.dom.querySelector('.tour-tip').hidden){T.cur.hole=T.cur.ring=null;T.mv={};T.dom.classList.remove('veiled');return}
   const hole=T.dom.querySelector('.tour-hole'),ring=T.dom.querySelector('.tour-ring'),tip=T.dom.querySelector('.tour-tip'),W=innerWidth,H=innerHeight;
   const box=(el,pad)=>{if(!el)return null;const b=el.getBoundingClientRect();if(!b.width&&!b.height||b.bottom<0||b.top>H||b.right<0||b.left>W)return null;const x=Math.max(2,b.left-pad),y=Math.max(2,b.top-pad);return {x,y,w:Math.max(0,Math.min(W-2,b.right+pad)-x),h:Math.max(0,Math.min(H-2,b.bottom+pad)-y)}};
   // study steps light only the control to press (the rest of the screen is grey); a step that is done already points at the next step's target
   const pst=T.peek||st,t=target(pst),study=isStudy(st),ft=t?(study?(t.closest?.('.study-control')||t):t):null,fb=ft?box(ft,study?6:(pst.pad??8)):null,ex=pst.extra&&box(document.querySelector(pst.extra),0);
-  const region=ex&&fb?(()=>{const x=Math.min(fb.x,ex.x),y=Math.min(fb.y,ex.y);return {x,y,w:Math.max(fb.x+fb.w,ex.x+ex.w)-x,h:Math.max(fb.y+fb.h,ex.y+ex.h)-y}})():fb,focus=study?fb:null,id=t?(t.__id||ft):null; // a panel the step talks about (the card list) is lit too
+  const region=ex&&fb?(()=>{const x=Math.min(fb.x,ex.x),y=Math.min(fb.y,ex.y);return {x,y,w:Math.max(fb.x+fb.w,ex.x+ex.w)-x,h:Math.max(fb.y+fb.h,ex.y+ex.h)-y}})():fb,focus=fb,id=t?(t.__id||ft):null; // a panel the step talks about (the card list) is lit too
   if(!t&&T.ready&&st.target&&!st.free){if(++T.missing>50){T.missing=-1e9;advance();return}}else T.missing=0; // a target that never shows (screen size, a feature that is not there) is passed over
   const blocks=T.dom.querySelectorAll('.tour-block'),css=(el,v)=>{if(el._css!==v){el._css=v;el.style.cssText=v}};
   // motion: the guide sits exactly on its target every frame, so it moves with the button, bar or card as the app animates them (no catching up);
@@ -334,7 +338,7 @@ export function initTour(ctx,api){
    if(id!==m.id){m.id=id;const c=T.cur[key],d=Math.hypot(live.x-c.x,live.y-c.y)+Math.abs(live.w-c.w)+Math.abs(live.h-c.h);m.tr=motion()&&d>2?{from:{...c},t0:now,dur:Math.min(330,Math.max(180,160+d*.2))}:null}
    if(m.tr&&!pressing){const p=Math.min(1,(now-m.tr.t0)/m.tr.dur),e=1-Math.pow(1-p,3),f=m.tr.from;T.cur[key]={x:f.x+(live.x-f.x)*e,y:f.y+(live.y-f.y)*e,w:f.w+(live.w-f.w)*e,h:f.h+(live.h-f.h)*e};if(p>=1)m.tr=null}
    else{m.tr=null;T.cur[key]={...live}}return T.cur[key]};
-  if(st.free){T.mv.veil=false;T.mv.lost=0;T.dom.classList.remove('veiled')}else{const lost=!region;if(lost){T.mv.lost=T.mv.lost||now;if(!veil&&now-T.mv.lost>90)T.mv.veil=true}
+  if(st.free){T.mv.veil=false;T.mv.lost=0;T.dom.classList.remove('veiled')}else{const lost=!region;if(lost){T.mv.lost=T.mv.lost||now;if(!veil&&now-T.mv.lost>(t?450:90))T.mv.veil=true}
    else{T.mv.lost=0;if(!T.cur.hole&&!veil)T.mv.veil=true; // the first frame of a step after a full-screen page: fade in, not slide in
     if(T.mv.veil){const k=Math.round(region.x)+','+Math.round(region.y)+','+Math.round(region.w)+','+Math.round(region.h);if(k===T.mv.k)T.mv.same=(T.mv.same||0)+1;else{T.mv.k=k;T.mv.same=0;T.mv.at=T.mv.at||now}
      if(T.mv.same>=2||now-(T.mv.at||now)>260){T.mv.veil=false;T.mv.at=0;T.mv.same=0}}}
@@ -342,13 +346,13 @@ export function initTour(ctx,api){
   const fx=v=>Math.round(v*10)/10;
   if(st.free){css(hole,'display:none');css(ring,'display:none');for(const k of blocks)css(k,'display:none');T.cur.hole=null;T.cur.ring=null}
   else{const R=follow('hole',region)||{x:W/2,y:H/2,w:0,h:0},G=focus?follow('ring',focus):null;
-   css(hole,'display:block;transform:translate('+fx(R.x)+'px,'+fx(R.y)+'px);width:'+fx(R.w)+'px;height:'+fx(R.h)+'px');hole.classList.toggle('quiet',study);
+   css(hole,'display:block;transform:translate('+fx(R.x)+'px,'+fx(R.y)+'px);width:'+fx(R.w)+'px;height:'+fx(R.h)+'px');hole.classList.add('quiet');
    css(ring,G?'display:block;transform:translate('+fx(G.x)+'px,'+fx(G.y)+'px);width:'+fx(G.w)+'px;height:'+fx(G.h)+'px':'display:none');
    const set=(k,v)=>css(T.dom.querySelector('[data-b="'+k+'"]'),'display:block;'+v);
    set('t','left:0;top:0;width:100%;height:'+R.y+'px');set('b','left:0;top:'+(R.y+R.h)+'px;width:100%;bottom:0');set('l','left:0;top:'+R.y+'px;width:'+R.x+'px;height:'+R.h+'px');set('r','left:'+(R.x+R.w)+'px;top:'+R.y+'px;right:0;height:'+R.h+'px');
    set('h',(st.next&&!st.touch?'':'display:none;')+'left:'+R.x+'px;top:'+R.y+'px;width:'+R.w+'px;height:'+R.h+'px')} // an info step: the lit part is to look at, not to press
   // the bubble: in the coach column, else next to the thing to press (never on top of it), else a corner
-  const tw=tip.offsetWidth,th=tip.offsetHeight,m=12,F=focus||region;let x,y;
+  const tw=tip.offsetWidth,th=tip.offsetHeight,m=12,F=(study?focus:region)||region;let x,y;
   const clampX=v=>Math.min(Math.max(8,v),W-tw-8),clampY=v=>Math.min(Math.max(8,v),H-th-8),hit=(px,py,q)=>q&&px<q.x+q.w&&px+tw>q.x&&py<q.y+q.h&&py+th>q.y;
   if(st.tip){x=(W-tw)/2;y=Math.max(6,((document.querySelector('header')?.getBoundingClientRect().height||60)-th)/2)}
   else if(coachOn&&st.place!=='left'){x=W-tw-16;const mb=mini.style.display==='none'?0:mini.getBoundingClientRect().bottom+12;y=Math.min(H-th-8,Math.max(mb,clampY(F?F.y+F.h/2-th/2:H/2-th/2)))}

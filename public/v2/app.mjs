@@ -19,7 +19,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=331;
+export const RELEASE=332;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -206,14 +206,18 @@ function animateView(oldSelectionRects=new Map(),oldItems=null){
  if(study&&prior.route==='study'&&!session?.complete){
   const back=session===prior.session&&now.index<prior.index;
   if(ctx.swipeIn){ctx.swipeIn=0;return} // a swipe: the stand-in (drawn exactly like the real card) already slid into place, so the real card just takes its spot
-  if(document.documentElement.classList.contains('study-holding')){motion(main.querySelector('.question'),[{opacity:.45,transform:'perspective(1100px) translateX('+(back?-26:26)+'px) rotateY('+(back?7:-7)+'deg)'},{opacity:1,transform:'none'}],back?'study-card-previous':'study-card-next',190);return} // holding ‹ › (desktop): the same turn as one press, a bit quicker
-  motion(main.querySelector('.question'),[{opacity:.45,transform:'perspective(1100px) translateX('+(back?-26:26)+'px) rotateY('+(back?7:-7)+'deg)'},{opacity:1,transform:'perspective(1100px) translateX(0) rotateY(0)'}],back?'study-card-previous':'study-card-next',260); // the next card turns in a little, like the swipe (2026-12-13)
+  const turn=main.querySelector('.active-study.framed>.study-stage>.question>.study-question-body')||main.querySelector('.question'); // a computer's framed card: only the body turns, the frame and its top row stay put
+  if(document.documentElement.classList.contains('study-holding')){motion(turn,[{opacity:.45,transform:'perspective(1100px) translateX('+(back?-26:26)+'px) rotateY('+(back?7:-7)+'deg)'},{opacity:1,transform:'none'}],back?'study-card-previous':'study-card-next',190);return} // holding ‹ › (desktop): the same turn as one press, a bit quicker
+  motion(turn,[{opacity:.45,transform:'perspective(1100px) translateX('+(back?-26:26)+'px) rotateY('+(back?7:-7)+'deg)'},{opacity:1,transform:'perspective(1100px) translateX(0) rotateY(0)'}],back?'study-card-previous':'study-card-next',260); // the next card turns in a little, like the swipe (2026-12-13)
   return
  }
  if(study){
   // Open the card like a short lift into focus; the controls stay in their final layout.
-  motion(main.querySelector('.question')||main.querySelector('.summary-view'),[{opacity:.22,transform:'translateY(22px) scale(.965)'},{opacity:1,transform:'translateY(0) scale(1)'}],'study-enter',260);
-  for(const el of main.querySelectorAll('.study-heading,.active-study>.study-top>.compact-progress,.active-study>.study-options,.study-dock'))motion(el,[{opacity:.35},{opacity:1}],'study-enter-controls',200);
+  const card=main.querySelector('.question')||main.querySelector('.summary-view'),framedTop=main.querySelector('.active-study.framed>.study-top');
+  motion(card,[{opacity:.22,transform:'translateY(22px) scale(.965)'},{opacity:1,transform:'translateY(0) scale(1)'}],'study-enter',260);
+  if(framedTop&&card){const c=card.getBoundingClientRect(),t=framedTop.getBoundingClientRect();framedTop.style.transformOrigin='50% '+Math.round(c.top+c.height/2-t.top)+'px'; // the card's top row rises with the card as one piece (same centre), no seam
+   motion(framedTop,[{opacity:.22,transform:'translateY(22px) scale(.965)'},{opacity:1,transform:'translateY(0) scale(1)'}],'study-enter-top',260)}
+  for(const el of main.querySelectorAll((framedTop?'':'.study-heading,.active-study>.study-top>.compact-progress,')+'.active-study>.study-options,.study-dock'))motion(el,[{opacity:.35},{opacity:1}],'study-enter-controls',200);
   return
  }
  if(route==='home'&&prior.route==='home'&&folder!==prior.folder){
@@ -721,7 +725,9 @@ function tileMenu(t){main.querySelector('.tile-pop')?.remove();if(!t)return;cons
  main.append(pop);const r=more.getBoundingClientRect(),h=pop.offsetHeight,below=r.bottom+6+h<=innerHeight-8;pop.style.top=(below?r.bottom+6:Math.max(8,r.top-6-h))+'px';pop.style.right=Math.max(8,innerWidth-r.right)+'px';pop.classList.toggle('up',!below)}
 function closeTileMenu(){const pop=main.querySelector('.tile-pop');if(!pop&&!ctx.moreOpen)return;pop?.remove();for(const o of main.querySelectorAll('.more-open')){o.classList.remove('more-open');o.querySelector('.tile-more')?.setAttribute('aria-expanded','false')}ctx.moreOpen=null}
 document.addEventListener('pointerdown',e=>{if(main.querySelector('.tile-pop')&&!e.target.closest?.('.tile-pop,.tile-more'))closeTileMenu()},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&main.querySelector('.tile-pop'))closeTileMenu()});addEventListener('resize',()=>{if(main.querySelector('.tile-pop'))closeTileMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&main.querySelector('.tile-pop'))closeTileMenu()});
+// a study shortcut pressed while the menu or header button that was clicked last still has focus drew a focus ring around it (2026-12-20 cleanup): let go of that focus first
+document.addEventListener('keydown',e=>{const a=document.activeElement;if(e.key.length===1&&e.key!==' '&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&ctx.route==='study'&&a&&a!==document.body&&a.closest?.('#sidebar,header')&&!a.matches('input,textarea,select,[contenteditable]'))a.blur()},true);addEventListener('resize',()=>{if(main.querySelector('.tile-pop'))closeTileMenu()});
 addEventListener('scroll',e=>{if(main.querySelector('.tile-pop')&&!e.target?.closest?.('.tile-pop'))closeTileMenu()},{capture:true,passive:true});
 main.addEventListener('click',e=>{if(e.target.closest('.tile-pop [data-action]'))setTimeout(()=>{const p=main.querySelector('.tile-pop');if(p&&!['star'].includes(e.target.closest('[data-action]')?.dataset.action))closeTileMenu()},0)});
 // Press and hold a deck or folder in the library (it lifts), then let go: selection mode starts with that one already picked
