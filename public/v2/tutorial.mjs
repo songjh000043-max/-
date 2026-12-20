@@ -82,7 +82,7 @@ function steps(ctx,api){
  const vis=q=>{for(const e of document.querySelectorAll(q))if(e.getClientRects().length&&!e.closest('.swipe-peek-stage'))return e;return null};
  // one ring around several things (all the choices): a stand-in with the union of their boxes
  const group=q=>{const els=[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length&&!e.closest('.swipe-peek-stage'));if(!els.length)return null;
-  return {getClientRects:()=>[1],getBoundingClientRect(){const r=els.map(e=>e.getBoundingClientRect()),l=Math.min(...r.map(b=>b.left)),t=Math.min(...r.map(b=>b.top)),R=Math.max(...r.map(b=>b.right)),B=Math.max(...r.map(b=>b.bottom));return {left:l,top:t,right:R,bottom:B,width:R-l,height:B-t}}}};
+  return {__id:q,getClientRects:()=>[1],getBoundingClientRect(){const r=els.map(e=>e.getBoundingClientRect()),l=Math.min(...r.map(b=>b.left)),t=Math.min(...r.map(b=>b.top)),R=Math.max(...r.map(b=>b.right)),B=Math.max(...r.map(b=>b.bottom));return {left:l,top:t,right:R,bottom:B,width:R-l,height:B-t}}}};
  const split=()=>!!vis(Q+' .sx-split'),folded=()=>document.documentElement.classList.contains('sx-folded');
  const fold=()=>(folded()?'f':'o')+(document.querySelector(Q+' details.exp-drop[open]')?'d':'')+(document.querySelector(Q+'.exp-open')?'x':'');
 const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?.origStar||'KeyD',trial=()=>origStar()==='KeyS'?'KeyG':'KeyS';
@@ -109,8 +109,8 @@ const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?
 {chap:'카드 학습',card:'tut-4',target:()=>group(Q+' .blank, '+Q+' .cz-word')||vis(Q),allow:['blank'],only:'.blank',title:'빈칸',text:'빈칸 카드예요. 가려진 빈칸 <b>하나</b>를 눌러 열어 보세요.',done:()=>on('tut-4')&&(s().opened?.length||0)>=1},
   {chap:'카드 학습',card:'tut-4',target:()=>vis('.study-dock [data-action="cloze-all"]')||REV(),allow:['reveal'],only:RS,title:'나머지는 한 번에',text:'하나씩 열어도 되고, {reveal}를 누르면 남은 빈칸이 <b>한 번에</b> 열려요. 눌러 보세요.',done:()=>on('tut-4')&&(s().opened?.length||0)>=2},
 {chap:'카드 학습',card:'tut-4',target:KNOWN,allow:['known'],only:KS,title:'빈칸도 평가는 똑같아요',text:'{known}로 넘어가요.',done:()=>rated('tut-4')},
-  {chap:'카드 학습',card:'tut-5',target:()=>vis('[data-action="study-skip"]')||vis('[data-action="study-next"]'),allow:['next'],title:'건너뛰기',text:'이 카드는 잠깐 미뤄 볼까요? {next}를 누르면 평가하지 않고 다음 카드로 넘어가요.'+(touch()?' 카드를 왼쪽으로 밀어도 돼요.':''),done:()=>on('tut-6')},
-  {chap:'카드 학습',card:'tut-6',target:()=>vis('[data-action="study-prev"]'),allow:['previous'],title:'이전 카드',text:'방금 카드가 신경 쓰이면 {previous}로 돌아가요.'+(touch()?' 오른쪽으로 밀어도 돼요.':''),done:()=>on('tut-5')},
+  {chap:'카드 학습',card:'tut-5',target:()=>vis('[data-action="study-skip"]')||vis('[data-action="study-next"]'),allow:['next'],title:'건너뛰기',text:'이 카드는 잠깐 미뤄 볼까요? {next}를 누르면 평가하지 않고 다음 카드로 넘어가요.',done:()=>on('tut-6')},
+  {chap:'카드 학습',card:'tut-6',target:()=>vis('[data-action="study-prev"]'),allow:['previous'],title:'이전 카드',text:'방금 카드가 신경 쓰이면 {previous}로 돌아가요.',done:()=>on('tut-5')},
 {chap:'카드 학습',card:'tut-5',target:revThenKnown,allow:RK,only:RKo,title:'정답 → 평가',text:'{reveal}로 정답을 보고 {known}로 넘어가요.'+(touch()?'':' 손가락은 그대로!'),done:()=>rated('tut-5')},
   {chap:'카드 학습',card:'tut-6',target:()=>vis('.head-star')||OPTS(),allow:['star','opts'],title:'즐겨찾기',text:()=>(vis('.head-star')?'마음에 드는 카드는 {star}로 즐겨찾기 ★.':'마음에 드는 카드는 오른쪽 위 <b>三</b> 안의 <b>☆</b>로 즐겨찾기.')+' 왼쪽 메뉴의 <b>즐겨찾기</b>에 모여서 따로 풀 수 있어요.',done:()=>!!card('tut-6')?.star},
 {chap:'카드 학습',card:'tut-6',enter:()=>{if(ctx.studyOptsOpen)press(OPTS())},skip:()=>touch()||!vis('.head-star .key-bind'),target:()=>vis('.head-star .key-bind'),allow:['bind'],only:'.head-star .key-bind',title:'단축키가 불편하다면?',text:()=>'화면에 보이는 키는 눌러서 바꿀 수 있어요. 즐겨찾기 ☆ 아래의 작은 <kbd class="tour-key">'+esc(keyOf(ctx,'star'))+'</kbd> 키를 <b>마우스로</b> 눌러 보세요.',done:()=>!!document.querySelector('.capturing')},
@@ -209,14 +209,14 @@ export function initTour(ctx,api){
   d.addEventListener('pointerdown',e=>{if(e.target.closest('.tour-block'))nudge()});
   d.addEventListener('click',onTourClick);
   const down=()=>{pressing=true},up=()=>{pressing=false};addEventListener('pointerdown',down,true);addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);addEventListener('blur',up);T.unpress=()=>{removeEventListener('pointerdown',down,true);removeEventListener('pointerup',up,true);removeEventListener('pointercancel',up,true);removeEventListener('blur',up);pressing=false};
-  T.raf=requestAnimationFrame(place);T.poll=setInterval(check,140)
+  T.raf=requestAnimationFrame(place);T.poll=setInterval(check,140);T.mv={}
  }
  function onTourClick(e){const b=e.target.closest('[data-tour]');if(!b||!T)return;e.preventDefault();e.stopPropagation();const k=b.dataset.tour;
    if(k==='next'||k==='start')advance();else if(k==='back')back();else if(k==='skip')askSkip();else if(k==='skip-yes'||k==='finish')end({done:true});else if(k==='skip-no')render();else if(k==='guide'){end({done:false,silent:true}).then(()=>api.guide?.())}else if(k==='practice-skip')go(T.list.findIndex(s=>s.id==='final'))}
  function go(i){
   if(!T)return;const prev=T.list[T.i];try{prev?.leave?.()}catch{}
   T.i=i;const st=T.list[i];if(!st){end();return}
-  T.ready=false;T.missing=0;T.clicked=false;T.mem={};const me=T;
+  T.ready=false;T.missing=0;T.clicked=false;T.mem={};T.peek=null;const me=T;
   (async()=>{
    if(st.skip?.()){go(i+T.dir);return}
    if(st.card&&ctx.route==='home'&&!ctx.session)await api.startDeckStudy(D1,'continue').catch(()=>{});
@@ -224,7 +224,7 @@ export function initTour(ctx,api){
    if(st.enter){try{await st.enter()}catch(e){console.warn(e)}}
    if(T!==me||T.i!==i)return;
    if(st.skip?.()){go(i+T.dir);return} // the screen it needs did not come (a narrow window, a phone)
-   const tg=target(st);if(tg&&ctx.route!=='study'){const b=tg.getBoundingClientRect(),top=(document.querySelector('header')?.getBoundingClientRect().bottom||60)+12;if(b.top<top||b.bottom>innerHeight-16)tg.scrollIntoView({block:'center',behavior:motion()?'smooth':'auto'})} // home rows below the fold come into view first
+   const tg=target(st);if(tg&&(ctx.route!=='study'||!document.querySelector('.active-study'))){const b=tg.getBoundingClientRect(),top=(document.querySelector('header')?.getBoundingClientRect().bottom||60)+12;if(b.top<top||b.bottom>innerHeight-16)tg.scrollIntoView({block:'center',behavior:motion()?'smooth':'auto'})} // home rows below the fold come into view first
    if(!st.glass&&!st.inDialog)try{T.saved[i]={state:structuredClone(ctx.state),session:ctx.session?structuredClone(ctx.session):null,opts:!!ctx.studyOptsOpen,route:ctx.route,drive:ctx.drive}}catch{T.saved[i]=null} // what ‹ 이전 puts back
    T.snap=st.snap?.();T.revisit=false;if(T.dir<0&&st.done){try{T.revisit=!!st.done(T.snap)}catch{}} // back on a step already done: it waits for 다음
    render();T.ready=true;T.dir=1
@@ -244,8 +244,10 @@ export function initTour(ctx,api){
   if(!T||!T.ready)return;const st=T.list[T.i];if(st?.inDialog&&!document.querySelector('#modal[open]')){T.ready=false;advance();return} // the window was closed early: on to the home steps
   if(!st||st.glass||!st.done||T.revisit)return;
   let ok=false;try{ok=st.done(T.snap)}catch{}
-  if(ok){T.ready=false;const me=T,i=T.i;const t=setTimeout(()=>{if(T===me&&T.i===i)advance()},st.tip?250:560);T.timers.push(t);T.dom.querySelector('.tour-tip')?.classList.add('done')}
+  if(ok){T.ready=false;const me=T,i=T.i;T.peek=peekNext();const t=setTimeout(()=>{if(T===me&&T.i===i)advance()},st.tip?250:340);T.timers.push(t);T.dom.querySelector('.tour-tip')?.classList.add('done')}
  }
+ // the step after this one, when it is on the same screen: the guide heads there the moment this step is done (no beat of waiting on the old spot)
+ function peekNext(){let j=T.i+1,n;while((n=T.list[j])){let sk=false;try{sk=!!n.skip?.()}catch{}if(!sk)break;j++}return n&&!n.glass&&!n.inDialog&&!n.free&&screenOf(n)===screenOf(T.list[T.i])&&!n.enter?n:null}
  function target(st){if(!st?.target)return null;const t=typeof st.target==='function'?st.target():document.querySelector(st.target);return t&&t.getClientRects().length?t:null}
  function render(){
   if(!T)return;const st=T.list[T.i],tip=T.dom.querySelector('.tour-tip'),glass=T.dom.querySelector('.tour-glass');
@@ -308,30 +310,40 @@ export function initTour(ctx,api){
   clearTimeout(coach.t);coach.t=setTimeout(()=>{if(ctx.route==='study')api.draw()},330)} // the card is re-fitted once the menu has moved
  const isStudy=st=>ctx.route==='study'&&!st.free&&!st.glass;
  // the lit part (the whole study screen on study steps, else the target) and a ring on the thing to press; both follow the app every frame
- const moving=el=>el instanceof Element&&document.getAnimations().some(a=>{if(a.playState!=='running')return false;const g=a.effect?.target;if(!(g instanceof Element)||g.closest?.('#tour'))return false;if(a.effect.getComputedTiming?.().iterations===Infinity)return false;return g.contains(el)||el.contains(g)});
  function place(){
-  if(!T)return;T.raf=requestAnimationFrame(place);const st=T.list[T.i];if(!st||!T.dom)return;
+  if(!T)return;T.raf=requestAnimationFrame(place);check();const st=T.list[T.i];if(!st||!T.dom)return;
   const want=!!(isStudy(st)&&innerWidth>=1100&&innerHeight>=560);if(want!==coachOn)coach(want);
   T.dom.classList.toggle('track',pressing); // a finger or the mouse is down (dragging the bar): the ring follows exactly, no easing
   const mini=T.dom.querySelector('.tour-mini');{const on=coachOn&&!st.glass&&!st.nomini&&!matchMedia('(hover:none)').matches&&!!document.querySelector('.active-study'),v=on?'display:grid;top:'+Math.round((document.querySelector('header')?.getBoundingClientRect().bottom||64)+16)+'px':'display:none';if(mini._css!==v){mini._css=v;mini.style.cssText=v}if(on){const ak=allowOf(st).join();if(mini._ak!==ak){mini._ak=ak;mini.innerHTML=miniKb(allowOf(st))}}}
-  if(st.glass||st.inDialog||T.dom.querySelector('.tour-tip').hidden)return;
+  if(st.glass||st.inDialog||T.dom.querySelector('.tour-tip').hidden){T.cur.hole=T.cur.ring=null;T.mv={};T.dom.classList.remove('veiled');return}
   const hole=T.dom.querySelector('.tour-hole'),ring=T.dom.querySelector('.tour-ring'),tip=T.dom.querySelector('.tour-tip'),W=innerWidth,H=innerHeight;
-  const box=(el,pad)=>{if(!el)return null;const b=el.getBoundingClientRect();if(!b.width&&!b.height)return null;const x=Math.max(2,b.left-pad),y=Math.max(2,b.top-pad);return {x,y,w:Math.max(0,Math.min(W-2,b.right+pad)-x),h:Math.max(0,Math.min(H-2,b.bottom+pad)-y)}};
-  const t=target(st),study=isStudy(st),region0=study?box(document.querySelector('.active-study')||document.querySelector('#main .summary-view')||document.querySelector('#main'),6):box(t,st.pad??8),ex=st.extra&&box(document.querySelector(st.extra),0),region=ex&&region0?(()=>{const x=Math.min(region0.x,ex.x),y=Math.min(region0.y,ex.y);return {x,y,w:Math.max(region0.x+region0.w,ex.x+ex.w)-x,h:Math.max(region0.y+region0.h,ex.y+ex.h)-y}})():region0; // a panel the step talks about (the card list) is lit too
-  // the ring hugs the whole control (button + its key chip), and holds still while the app animates it in, then glides once — no shrinking mid-way
-  const ft=study&&t?(t.closest?.('.study-control')||t):null;let focus=ft?box(ft,6):null;
-  if(focus){if(pressing){T.ringBox=focus;T.ringEl=ft}else if(T.ringBox&&T.ringEl===ft&&moving(ft))focus=T.ringBox;else if(T.ringBox&&T.ringEl!==ft&&moving(ft))focus=T.ringBox;else{T.ringBox=focus;T.ringEl=ft}}else{T.ringBox=null;T.ringEl=null}
+  const box=(el,pad)=>{if(!el)return null;const b=el.getBoundingClientRect();if(!b.width&&!b.height||b.bottom<0||b.top>H||b.right<0||b.left>W)return null;const x=Math.max(2,b.left-pad),y=Math.max(2,b.top-pad);return {x,y,w:Math.max(0,Math.min(W-2,b.right+pad)-x),h:Math.max(0,Math.min(H-2,b.bottom+pad)-y)}};
+  // study steps light only the control to press (the rest of the screen is grey); a step that is done already points at the next step's target
+  const pst=T.peek||st,t=target(pst),study=isStudy(st),ft=t?(study?(t.closest?.('.study-control')||t):t):null,fb=ft?box(ft,study?6:(pst.pad??8)):null,ex=pst.extra&&box(document.querySelector(pst.extra),0);
+  const region=ex&&fb?(()=>{const x=Math.min(fb.x,ex.x),y=Math.min(fb.y,ex.y);return {x,y,w:Math.max(fb.x+fb.w,ex.x+ex.w)-x,h:Math.max(fb.y+fb.h,ex.y+ex.h)-y}})():fb,focus=study?fb:null,id=t?(t.__id||ft):null; // a panel the step talks about (the card list) is lit too
   if(!t&&T.ready&&st.target&&!st.free){if(++T.missing>50){T.missing=-1e9;advance();return}}else T.missing=0; // a target that never shows (screen size, a feature that is not there) is passed over
   const blocks=T.dom.querySelectorAll('.tour-block'),css=(el,v)=>{if(el._css!==v){el._css=v;el.style.cssText=v}};
-  // everything glides with one spring, every frame (no CSS transitions to retarget): the lit part, the ring and the bubble keep going from where they are —
-  // a target that is not there yet (the next screen still coming in) keeps them where they were instead of collapsing; while dragging they sit exactly on it
+  // motion: the guide sits exactly on its target every frame, so it moves with the button, bar or card as the app animates them (no catching up);
+  // a new target is reached by one short eased glide that ends on the live box (it may still be moving); when the target is gone (a screen change)
+  // the guide fades out where it is and fades back in on the next target once it has settled — it never wanders across the screen looking for it
   const now=performance.now(),dt=Math.min(80,now-(T.lt||now));T.lt=now;const kk=motion()?1-Math.exp(-dt/85):1;
   const glide=(key,tgt,exact)=>{if(!tgt)return T.cur[key]||null;const c=T.cur[key];if(!c||exact||kk>=1){T.cur[key]={...tgt};return T.cur[key]}for(const p in tgt){const d=tgt[p]-c[p];c[p]=Math.abs(d)<.35?tgt[p]:c[p]+d*kk}return c};
+  const veil=T.mv.veil;
+  const follow=(key,live)=>{const m=T.mv[key]||(T.mv[key]={});if(!live)return T.cur[key]||null;
+   if(!T.cur[key]||veil){T.cur[key]={...live};m.id=id;m.tr=null;return T.cur[key]}
+   if(id!==m.id){m.id=id;const c=T.cur[key],d=Math.hypot(live.x-c.x,live.y-c.y)+Math.abs(live.w-c.w)+Math.abs(live.h-c.h);m.tr=motion()&&d>2?{from:{...c},t0:now,dur:Math.min(330,Math.max(180,160+d*.2))}:null}
+   if(m.tr&&!pressing){const p=Math.min(1,(now-m.tr.t0)/m.tr.dur),e=1-Math.pow(1-p,3),f=m.tr.from;T.cur[key]={x:f.x+(live.x-f.x)*e,y:f.y+(live.y-f.y)*e,w:f.w+(live.w-f.w)*e,h:f.h+(live.h-f.h)*e};if(p>=1)m.tr=null}
+   else{m.tr=null;T.cur[key]={...live}}return T.cur[key]};
+  if(st.free){T.mv.veil=false;T.mv.lost=0;T.dom.classList.remove('veiled')}else{const lost=!region;if(lost){T.mv.lost=T.mv.lost||now;if(!veil&&now-T.mv.lost>90)T.mv.veil=true}
+   else{T.mv.lost=0;if(!T.cur.hole&&!veil)T.mv.veil=true; // the first frame of a step after a full-screen page: fade in, not slide in
+    if(T.mv.veil){const k=Math.round(region.x)+','+Math.round(region.y)+','+Math.round(region.w)+','+Math.round(region.h);if(k===T.mv.k)T.mv.same=(T.mv.same||0)+1;else{T.mv.k=k;T.mv.same=0;T.mv.at=T.mv.at||now}
+     if(T.mv.same>=2||now-(T.mv.at||now)>260){T.mv.veil=false;T.mv.at=0;T.mv.same=0}}}
+   T.dom.classList.toggle('veiled',!!T.mv.veil)}
   const fx=v=>Math.round(v*10)/10;
   if(st.free){css(hole,'display:none');css(ring,'display:none');for(const k of blocks)css(k,'display:none');T.cur.hole=null;T.cur.ring=null}
-  else{const R=glide('hole',region,pressing)||{x:W/2,y:H/2,w:0,h:0},G=glide('ring',focus,pressing);
+  else{const R=follow('hole',region)||{x:W/2,y:H/2,w:0,h:0},G=focus?follow('ring',focus):null;
    css(hole,'display:block;transform:translate('+fx(R.x)+'px,'+fx(R.y)+'px);width:'+fx(R.w)+'px;height:'+fx(R.h)+'px');hole.classList.toggle('quiet',study);
-   css(ring,G?'display:block;opacity:'+(focus?1:0)+';transform:translate('+fx(G.x)+'px,'+fx(G.y)+'px);width:'+fx(G.w)+'px;height:'+fx(G.h)+'px':'display:none');
+   css(ring,G?'display:block;transform:translate('+fx(G.x)+'px,'+fx(G.y)+'px);width:'+fx(G.w)+'px;height:'+fx(G.h)+'px':'display:none');
    const set=(k,v)=>css(T.dom.querySelector('[data-b="'+k+'"]'),'display:block;'+v);
    set('t','left:0;top:0;width:100%;height:'+R.y+'px');set('b','left:0;top:'+(R.y+R.h)+'px;width:100%;bottom:0');set('l','left:0;top:'+R.y+'px;width:'+R.x+'px;height:'+R.h+'px');set('r','left:'+(R.x+R.w)+'px;top:'+R.y+'px;right:0;height:'+R.h+'px');
    set('h',(st.next&&!st.touch?'':'display:none;')+'left:'+R.x+'px;top:'+R.y+'px;width:'+R.w+'px;height:'+R.h+'px')} // an info step: the lit part is to look at, not to press
