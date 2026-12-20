@@ -1,0 +1,142 @@
+[
+  {
+    "id": "TWINLEAF_TOWN",
+    "nameKo": "떡잎마을",
+    "x": 46,
+    "y": 155,
+    "shape": 0
+  },
+  {
+    "id": "SANDGEM_TOWN",
+    "nameKo": "잔모래마을",
+    "x": 60,
+    "y": 148,
+    "shape": 0
+  },
+  {
+    "id": "FLOAROMA_TOWN",
+    "nameKo": "꽃향기마을",
+    "x": 60,
+    "y": 102,
+    "shape": 1
+  },
+  {
+    "id": "SOLACEON_TOWN",
+    "nameKo": "신수마을",
+    "x": 147,
+    "y": 106,
+    "shape": 5
+  },
+  {
+    "id": "CELESTIC_TOWN",
+    "nameKo": "봉신마을",
+    "x": 123,
+    "y": 78,
+    "shape": 0
+  },
+  {
+    "id": "SURVIVAL_AREA",
+    "nameKo": "서바이벌에리어",
+    "x": 165,
+    "y": 36,
+    "shape": 0
+  },
+  {
+    "id": "RESORT_AREA",
+    "nameKo": "리조트에리어",
+    "x": 200,
+    "y": 64,
+    "shape": 0
+  },
+  {
+    "id": "JUBILIFE_CITY",
+    "nameKo": "축복시티",
+    "x": 56,
+    "y": 130,
+    "shape": 2
+  },
+  {
+    "id": "CANALAVE_CITY",
+    "nameKo": "운하시티",
+    "x": 32,
+    "y": 123,
+    "shape": 1
+  },
+  {
+    "id": "OREBURGH_CITY",
+    "nameKo": "무쇠시티",
+    "x": 85,
+    "y": 130,
+    "shape": 4
+  },
+  {
+    "id": "ETERNA_CITY",
+    "nameKo": "영원시티",
+    "x": 91,
+    "y": 81,
+    "shape": 3
+  },
+  {
+    "id": "HEARTHOME_CITY",
+    "nameKo": "연고시티",
+    "x": 126,
+    "y": 116,
+    "shape": 2
+  },
+  {
+    "id": "PASTORIA_CITY",
+    "nameKo": "들판시티",
+    "x": 154,
+    "y": 144,
+    "shape": 2
+  },
+  {
+    "id": "VEILSTONE_CITY",
+    "nameKo": "장막시티",
+    "x": 175,
+    "y": 95,
+    "shape": 2
+  },
+  {
+    "id": "SUNYSHORE_CITY",
+    "nameKo": "물가시티",
+    "x": 210,
+    "y": 130,
+    "shape": 2
+  },
+  {
+    "id": "SNOWPOINT_CITY",
+    "nameKo": "선단시티",
+    "x": 102,
+    "y": 11,
+    "shape": 1
+  },
+  {
+    "id": "FIGHT_AREA",
+    "nameKo": "파이트에리어",
+    "x": 162,
+    "y": 57,
+    "shape": 5
+  },
+  {
+    "id": "ROUTE_221",
+    "nameKo": "팔파크",
+    "x": 88,
+    "y": 162,
+    "shape": 6
+  },
+  {
+    "id": "POKEMON_LEAGUE",
+    "nameKo": "챔피언로드",
+    "x": 207,
+    "y": 92,
+    "shape": 6
+  },
+  {
+    "id": "POKEMON_LEAGUE",
+    "nameKo": "포켓몬리그",
+    "x": 207,
+    "y": 85,
+    "shape": 0
+  }
+]

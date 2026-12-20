@@ -1792,6 +1792,7 @@ test('학습 포인트: 1 per studied card, 시험 모드 2 for a right card · 
   {id:'s1',deckId:'a',type:'basic',front:'Q1',back:'A1'},{id:'s2',deckId:'a',type:'basic',front:'Q2',back:'A2'},
   {id:'e1',deckId:'e',type:'text',front:'E1?',back:'right'},{id:'e2',deckId:'e',type:'text',front:'E2?',back:'right'}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.evaluate(()=>window.__dcSetGames([]));
  await navTo(page,'settings'); await expect(page.locator('.points-panel')).toContainText('학습 포인트');await expect(page.locator('#gameModeSwitch')).toHaveCount(0);await expect(page.locator('[data-nav="game"]')).toHaveCount(0); // no game yet: no switch
  await navTo(page,'home');await page.locator('.decktile').filter({hasText:'Study'}).locator('[data-action="study"][data-mode="continue"]').click();
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-retry-card"]').click();await page.locator('[data-action="study-submit"]').click();await expect(pts).toHaveText('0 P'); // looking is not studying

@@ -1,0 +1,3150 @@
+// 포켓몬 신오지방 — 오버레이 메뉴 & 모달 UI 모듈
+// Daily Cards TASTE.md 기준: 무채색·둥근 평면 카드, 1px 테두리, 다크모드 옅은 회색, 도트 스프라이트 선명하게.
+
+const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
+const STYLE_ID = 'pk-menus-style';
+
+const TYPE_COLORS = {
+  normal: '#8a8d82',
+  fire: '#cf6736',
+  water: '#4f7fc4',
+  grass: '#599652',
+  electric: '#c59d24',
+  ice: '#5da5ad',
+  fighting: '#a84f44',
+  poison: '#8c5a9c',
+  ground: '#b08b4f',
+  flying: '#7388c4',
+  psychic: '#c45b7d',
+  bug: '#7c9436',
+  rock: '#948356',
+  ghost: '#65598a',
+  dragon: '#5d59b8',
+  dark: '#5d5249',
+  steel: '#768594',
+  fairy: '#bd759c',
+};
+
+const TYPE_KO_FALLBACK = {
+  normal: '노말', fire: '불꽃', water: '물', grass: '풀', electric: '전기',
+  ice: '얼음', fighting: '격투', poison: '독', ground: '땅', flying: '비행',
+  psychic: '에스퍼', bug: '벌레', rock: '바위', ghost: '고스트', dragon: '드래곤',
+  dark: '악', steel: '강철', fairy: '페어리',
+};
+
+const STAT_META = [
+  ['hp', 'HP'],
+  ['atk', '공격'],
+  ['def', '방어'],
+  ['spa', '특공'],
+  ['spd', '특방'],
+  ['spe', '스피드'],
+];
+
+const STAT_KO = Object.fromEntries(STAT_META);
+
+const STATUS_META = {
+  psn: { label: '독', color: '#8c5a9c' },
+  tox: { label: '맹독', color: '#704182' },
+  brn: { label: '화상', color: '#cf6736' },
+  par: { label: '마비', color: '#c59d24' },
+  slp: { label: '잠듦', color: '#757d84' },
+  frz: { label: '얼음', color: '#5da5ad' },
+  fnt: { label: '기절', color: '#ab4747' },
+};
+
+const CATEGORY_KO = {
+  physical: '물리',
+  special: '특수',
+  status: '변화',
+};
+
+const TRAINER_PATHS = {
+  male_front: 'trainers/player_male_front.png',
+  male_back: 'trainers/player_male_back.png',
+  female_front: 'trainers/player_female_front.png',
+  female_back: 'trainers/player_female_back.png',
+  clerk: 'trainers/clerk.png',
+  rowan: 'trainers/rowan.png',
+};
+
+// assets/ui/badge_case.png (256x192) 각 음각 홈의 실측 중심 좌표
+const BADGE_SLOTS = [
+  { x: 44, y: 60, w: 42 },
+  { x: 100, y: 60, w: 44 },
+  { x: 156, y: 60, w: 44 },
+  { x: 212, y: 60, w: 42 },
+  { x: 44, y: 116, w: 44 },
+  { x: 100, y: 116, w: 42 },
+  { x: 156, y: 116, w: 42 },
+  { x: 212, y: 116, w: 42 },
+];
+
+const STARTER_FLAVOR = {
+  '387': '단단한 등껍질과 높은 내구력을 지닌 풀 타입 파트너',
+  '390': '민첩한 스피드와 강력한 격투·불꽃 기술의 어태커',
+  '393': '강철 타입으로 진화해 탄탄한 상성을 자랑하는 파트너',
+};
+
+const REGION_NAME_KO = {
+  sinnoh: '신오지방',
+  kanto: '관동지방',
+  johto: '성도지방',
+  hoenn: '호연지방',
+  unova: '하나지방',
+  kalos: '칼로스지방',
+  alola: '알로라지방',
+  galar: '가라르지방',
+  paldea: '팔데아지방',
+};
+
+const MENU_CSS = `
+.game-host[data-game="pokemon"] .pk-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(16, 22, 18, 0.44);
+  backdrop-filter: blur(2px);
+  box-sizing: border-box;
+}
+.game-host[data-game="pokemon"] .pk-modal-backdrop *,
+.game-host[data-game="pokemon"] .pk-modal-backdrop *::before,
+.game-host[data-game="pokemon"] .pk-modal-backdrop *::after {
+  box-sizing: border-box;
+}
+.game-host[data-game="pokemon"] .pk-modal {
+  width: min(860px, 100%);
+  max-height: min(88dvh, 780px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.game-host[data-game="pokemon"] .pk-modal.pk-modal-sm { width: min(500px, 100%); }
+.game-host[data-game="pokemon"] .pk-modal.pk-modal-md { width: min(680px, 100%); }
+.game-host[data-game="pokemon"] .pk-modal.pk-modal-lg { width: min(940px, 100%); }
+
+.game-host[data-game="pokemon"] .pk-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  flex: none;
+}
+.game-host[data-game="pokemon"] .pk-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.game-host[data-game="pokemon"] .pk-modal-sub {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.game-host[data-game="pokemon"] .pk-close-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+.game-host[data-game="pokemon"] .pk-close-btn:hover {
+  background: var(--sub);
+  color: var(--ink);
+}
+.game-host[data-game="pokemon"] .pk-modal-body {
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.game-host[data-game="pokemon"] .pk-modal-foot {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: none;
+  background: var(--surface);
+}
+
+.game-host[data-game="pokemon"] .pk-px {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.game-host[data-game="pokemon"] .pk-item-icon {
+  object-fit: contain;
+  flex: none;
+  user-select: none;
+}
+.game-host[data-game="pokemon"] .pk-muted { color: var(--muted); }
+.game-host[data-game="pokemon"] .pk-small { font-size: 12px; }
+.game-host[data-game="pokemon"] .pk-xs { font-size: 11px; }
+.game-host[data-game="pokemon"] .pk-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.game-host[data-game="pokemon"] .pk-row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.game-host[data-game="pokemon"] .pk-stack { display: flex; flex-direction: column; gap: 8px; }
+
+.game-host[data-game="pokemon"] .pk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.game-host[data-game="pokemon"] .pk-btn:hover:not(:disabled) { background: var(--sub); }
+.game-host[data-game="pokemon"] .pk-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.game-host[data-game="pokemon"] .pk-btn-sm { min-height: 30px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+.game-host[data-game="pokemon"] .pk-btn-primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.game-host[data-game="pokemon"] .pk-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  background: var(--brand);
+}
+.game-host[data-game="pokemon"] .pk-btn-danger { color: var(--bad); }
+.game-host[data-game="pokemon"] .pk-btn-ghost { background: var(--sub); border-color: transparent; }
+
+.game-host[data-game="pokemon"] .pk-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  flex: none;
+  scrollbar-width: thin;
+}
+.game-host[data-game="pokemon"] .pk-tab {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+.game-host[data-game="pokemon"] .pk-tab:hover { background: var(--sub); color: var(--ink); }
+.game-host[data-game="pokemon"] .pk-tab.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.game-host[data-game="pokemon"] .pk-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+.game-host[data-game="pokemon"] .pk-card-sub {
+  background: var(--sub);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.game-host[data-game="pokemon"] .pk-note {
+  background: var(--sub);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.game-host[data-game="pokemon"] .pk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  border: 1px solid var(--line);
+  background: var(--sub);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.game-host[data-game="pokemon"] .pk-pill-good {
+  border-color: color-mix(in srgb, var(--good) 45%, transparent);
+  background: color-mix(in srgb, var(--good) 14%, var(--surface));
+  color: var(--good);
+}
+.game-host[data-game="pokemon"] .pk-pill-bad {
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  background: color-mix(in srgb, var(--bad) 14%, var(--surface));
+  color: var(--bad);
+}
+.game-host[data-game="pokemon"] .pk-type-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+}
+
+.game-host[data-game="pokemon"] .pk-hp-track,
+.game-host[data-game="pokemon"] .pk-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  overflow: hidden;
+}
+.game-host[data-game="pokemon"] .pk-hp-fill,
+.game-host[data-game="pokemon"] .pk-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 160ms ease;
+}
+.game-host[data-game="pokemon"] .pk-hp-fill.is-high { background: #3b9c65; }
+.game-host[data-game="pokemon"] .pk-hp-fill.is-mid { background: #cfa12b; }
+.game-host[data-game="pokemon"] .pk-hp-fill.is-low { background: #c94e4e; }
+.game-host[data-game="pokemon"] .pk-exp-fill { background: #4f7fc4; }
+
+.game-host[data-game="pokemon"] .pk-empty {
+  padding: 26px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--sub);
+}
+
+/* Region Hub */
+.game-host[data-game="pokemon"] .pk-region-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.game-host[data-game="pokemon"] .pk-region-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-region-card.is-active {
+  border-color: var(--brand);
+}
+.game-host[data-game="pokemon"] .pk-region-card.is-locked {
+  opacity: 0.6;
+  border-style: dashed;
+  background: var(--sub);
+}
+.game-host[data-game="pokemon"] .pk-region-stats {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.game-host[data-game="pokemon"] .pk-region-stats strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Starter Picker */
+.game-host[data-game="pokemon"] .pk-gender-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.game-host[data-game="pokemon"] .pk-gender-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+}
+.game-host[data-game="pokemon"] .pk-gender-btn.is-selected {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+}
+.game-host[data-game="pokemon"] .pk-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.game-host[data-game="pokemon"] .pk-starter-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: center;
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-starter-card:hover { background: var(--sub); }
+.game-host[data-game="pokemon"] .pk-starter-card.is-selected {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+}
+.game-host[data-game="pokemon"] .pk-mini-stats {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+.game-host[data-game="pokemon"] .pk-mini-stat-row {
+  display: grid;
+  grid-template-columns: 32px 1fr 26px;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+}
+.game-host[data-game="pokemon"] .pk-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+/* Town Map */
+.game-host[data-game="pokemon"] .pk-map-wrap {
+  position: relative;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  aspect-ratio: 256 / 192;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--sub);
+}
+.game-host[data-game="pokemon"] .pk-map-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.game-host[data-game="pokemon"] .pk-map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.game-host[data-game="pokemon"] .pk-map-pin-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: #6c7670;
+  box-sizing: border-box;
+}
+.game-host[data-game="pokemon"] .pk-map-pin.is-visited .pk-map-pin-dot {
+  background: var(--brand);
+  width: 12px;
+  height: 12px;
+}
+.game-host[data-game="pokemon"] .pk-map-pin.is-selected .pk-map-pin-dot {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.game-host[data-game="pokemon"] .pk-map-pin.is-current .pk-map-pin-dot {
+  background: #d84b4b;
+  width: 13px;
+  height: 13px;
+  outline: 2px solid #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game-host[data-game="pokemon"] .pk-map-pin.is-current::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2px solid #d84b4b;
+    animation: pk-pin-pulse 1.6s ease-out infinite;
+    pointer-events: none;
+  }
+}
+@keyframes pk-pin-pulse {
+  0% { transform: scale(0.75); opacity: 0.9; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+.game-host[data-game="pokemon"] .pk-map-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Bag / Shop Lists */
+.game-host[data-game="pokemon"] .pk-item-list {
+  display: grid;
+  gap: 8px;
+}
+.game-host[data-game="pokemon"] .pk-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-item-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.game-host[data-game="pokemon"] .pk-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.game-host[data-game="pokemon"] .pk-qty-group {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.game-host[data-game="pokemon"] .pk-qty-btn {
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.game-host[data-game="pokemon"] .pk-qty-btn:last-child { border-right: 0; }
+.game-host[data-game="pokemon"] .pk-qty-btn.is-active {
+  background: var(--sub);
+  color: var(--ink);
+}
+.game-host[data-game="pokemon"] .pk-target-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.game-host[data-game="pokemon"] .pk-target-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-target-card:hover:not(:disabled) { background: var(--sub); }
+.game-host[data-game="pokemon"] .pk-target-card:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Party & Summary */
+.game-host[data-game="pokemon"] .pk-party-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.game-host[data-game="pokemon"] .pk-party-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-party-card.is-lead {
+  border-color: var(--brand);
+}
+.game-host[data-game="pokemon"] .pk-party-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-summary-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.game-host[data-game="pokemon"] .pk-summary-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--sub);
+  text-align: center;
+}
+.game-host[data-game="pokemon"] .pk-stat-row {
+  display: grid;
+  grid-template-columns: 52px 42px minmax(0, 1fr) 86px;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.game-host[data-game="pokemon"] .pk-move-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.game-host[data-game="pokemon"] .pk-move-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-move-card.is-new {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+}
+.game-host[data-game="pokemon"] .pk-move-card.is-pick { cursor: pointer; }
+.game-host[data-game="pokemon"] .pk-move-card.is-pick:hover { background: var(--sub); }
+
+/* PC Box */
+.game-host[data-game="pokemon"] .pk-pc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 12px;
+  align-items: start;
+}
+.game-host[data-game="pokemon"] .pk-box-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.game-host[data-game="pokemon"] .pk-box-slot {
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--sub);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  position: relative;
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+}
+.game-host[data-game="pokemon"] .pk-box-slot.is-filled { background: var(--surface); }
+.game-host[data-game="pokemon"] .pk-box-slot.is-selected {
+  border-color: var(--brand);
+  outline: 1px solid var(--brand);
+}
+.game-host[data-game="pokemon"] .pk-box-lv {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1;
+}
+.game-host[data-game="pokemon"] .pk-party-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.game-host[data-game="pokemon"] .pk-strip-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 11px;
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-strip-slot:hover:not(:disabled) { background: var(--sub); }
+.game-host[data-game="pokemon"] .pk-strip-slot:disabled { opacity: 0.45; cursor: not-allowed; }
+.game-host[data-game="pokemon"] .pk-strip-slot.is-selected { border-color: var(--brand); }
+
+/* Pokedex */
+.game-host[data-game="pokemon"] .pk-dex-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 12px;
+  align-items: start;
+}
+.game-host[data-game="pokemon"] .pk-dex-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.game-host[data-game="pokemon"] .pk-dex-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  position: relative;
+  min-width: 0;
+  text-align: center;
+}
+.game-host[data-game="pokemon"] .pk-dex-cell.is-unseen {
+  background: var(--sub);
+  opacity: 0.62;
+}
+.game-host[data-game="pokemon"] .pk-dex-cell.is-seen img {
+  opacity: 0.55;
+  filter: grayscale(0.45);
+}
+.game-host[data-game="pokemon"] .pk-dex-cell.is-selected { border-color: var(--brand); }
+.game-host[data-game="pokemon"] .pk-dex-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--good);
+}
+
+/* Trainer Card */
+.game-host[data-game="pokemon"] .pk-tcard {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px;
+  gap: 14px;
+  align-items: center;
+}
+.game-host[data-game="pokemon"] .pk-tcard.rank-normal { background: var(--sub); }
+.game-host[data-game="pokemon"] .pk-tcard.rank-bronze {
+  background: color-mix(in srgb, #a3744d 14%, var(--surface));
+  border-color: color-mix(in srgb, #a3744d 40%, var(--line));
+}
+.game-host[data-game="pokemon"] .pk-tcard.rank-silver {
+  background: color-mix(in srgb, #7e8b96 15%, var(--surface));
+  border-color: color-mix(in srgb, #7e8b96 42%, var(--line));
+}
+.game-host[data-game="pokemon"] .pk-tcard.rank-gold {
+  background: color-mix(in srgb, #c29b36 16%, var(--surface));
+  border-color: color-mix(in srgb, #c29b36 45%, var(--line));
+}
+.game-host[data-game="pokemon"] .pk-tcard.rank-black {
+  background: #2b3033;
+  border-color: #464e52;
+  color: #edf2ee;
+}
+.game-host[data-game="pokemon"] .pk-tcard.rank-black .pk-muted { color: #b5c0bc; }
+.game-host[data-game="pokemon"] .pk-tcard-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.game-host[data-game="pokemon"] .pk-badge-case {
+  position: relative;
+  width: min(384px, 100%);
+  margin: 0 auto;
+  aspect-ratio: 256 / 192;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.game-host[data-game="pokemon"] .pk-badge-slot-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.game-host[data-game="pokemon"] .pk-badge-slot-btn img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.game-host[data-game="pokemon"] .pk-badge-slot-btn.is-missing img {
+  opacity: 0;
+}
+
+/* Evolution & HoF */
+.game-host[data-game="pokemon"] .pk-evo-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 18px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--sub);
+}
+.game-host[data-game="pokemon"] .pk-hof-party {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.game-host[data-game="pokemon"] .pk-hof-mon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--sub);
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .game-host[data-game="pokemon"] .pk-modal-backdrop { padding: 8px; align-items: flex-end; }
+  .game-host[data-game="pokemon"] .pk-modal { max-height: 92dvh; border-radius: 16px; }
+  .game-host[data-game="pokemon"] .pk-region-grid { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-starter-grid { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-gender-row { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-party-grid { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-summary-layout { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-move-grid { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-pc-layout { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-party-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .game-host[data-game="pokemon"] .pk-dex-layout { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-dex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 290px; }
+  .game-host[data-game="pokemon"] .pk-tcard { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-target-grid { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-stat-row { grid-template-columns: 44px 36px minmax(0, 1fr) 74px; gap: 6px; }
+  .game-host[data-game="pokemon"] .pk-hof-party { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-host[data-game="pokemon"] .pk-item-row { flex-wrap: wrap; }
+  .game-host[data-game="pokemon"] .pk-item-actions { width: 100%; justify-content: flex-end; }
+}
+`;
+
+export function ensureMenuStyles() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById(STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = MENU_CSS;
+  document.head.appendChild(style);
+}
+
+export function removeMenuStyles() {
+  if (typeof document === 'undefined') return;
+  document.getElementById(STYLE_ID)?.remove();
+}
+
+// ---------------------------------------------------------------------------
+// DOM & asset helpers (strictly safe textContent / createElementNS only)
+// ---------------------------------------------------------------------------
+
+function assetUrl(rel) {
+  if (!rel) return '';
+  if (/^https?:\/\//i.test(rel)) return rel;
+  return new URL(String(rel).replace(/^\/+/, ''), ASSETS_BASE).href;
+}
+
+function el(tag, props, children) {
+  const node = document.createElement(tag);
+  if (props) {
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'className' || k === 'class') node.className = String(v);
+      else if (k === 'text') node.textContent = String(v);
+      else if (k === 'dataset' && typeof v === 'object') {
+        for (const [dk, dv] of Object.entries(v)) {
+          if (dv !== undefined && dv !== null) node.dataset[dk] = String(dv);
+        }
+      } else if (k === 'style' && typeof v === 'object') {
+        Object.assign(node.style, v);
+      } else if (k.startsWith('on') && typeof v === 'function') {
+        node.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (v === true) {
+        node.setAttribute(k, '');
+      } else {
+        node.setAttribute(k, String(v));
+      }
+    }
+  }
+  const append = (c) => {
+    if (c === undefined || c === null || c === false) return;
+    if (Array.isArray(c)) c.forEach(append);
+    else if (c instanceof Node) node.appendChild(c);
+    else node.appendChild(document.createTextNode(String(c)));
+  };
+  append(children);
+  return node;
+}
+
+function svgEl(paths, size = 16, cls = '') {
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('width', String(size));
+  s.setAttribute('height', String(size));
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '2');
+  s.setAttribute('stroke-linecap', 'round');
+  s.setAttribute('stroke-linejoin', 'round');
+  s.setAttribute('aria-hidden', 'true');
+  if (cls) s.setAttribute('class', cls);
+  for (const d of paths) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    s.appendChild(p);
+  }
+  return s;
+}
+
+const iconLock = (size = 15) =>
+  svgEl(['M7 11V7a5 5 0 0 1 10 0v4', 'M5 11h14v10H5z'], size);
+
+const iconBagPlaceholder = (size = 24) =>
+  svgEl(['M6 7h12l1 13H5L6 7z', 'M9 7a3 3 0 0 1 6 0'], size);
+
+const iconArrowRight = (size = 20) =>
+  svgEl(['M5 12h14', 'M13 6l6 6-6 6'], size);
+
+const iconBack = (size = 16) =>
+  svgEl(['M15 18l-6-6 6-6'], size);
+
+function makeImg(rel, alt, { size, cls = '', pixel = true, fallbackRel = null } = {}) {
+  if (!rel) return el('span', { className: 'pk-muted pk-xs', text: '?' });
+  const img = document.createElement('img');
+  img.src = assetUrl(rel);
+  img.alt = alt || '';
+  img.decoding = 'async';
+  img.draggable = false;
+  if (cls) img.className = cls;
+  if (pixel) img.classList.add('pk-px');
+  if (size) {
+    img.style.width = `${size}px`;
+    img.style.height = `${size}px`;
+    img.style.objectFit = 'contain';
+  }
+  if (fallbackRel) {
+    img.addEventListener('error', () => {
+      if (img.dataset.pkFallbackDone) return;
+      img.dataset.pkFallbackDone = '1';
+      img.src = assetUrl(fallbackRel);
+    });
+  }
+  return img;
+}
+
+function trainerImg(key, alt, size = 72) {
+  const path = TRAINER_PATHS[key] || TRAINER_PATHS.male_front;
+  const fallback = path.endsWith('.png.png') ? path.slice(0, -4) : null;
+  return makeImg(path, alt, { size, pixel: true, fallbackRel: fallback });
+}
+
+function itemImg(item, size = 32) {
+  if (!item?.icon) {
+    return el('span', {
+      className: 'pk-item-icon pk-muted',
+      style: {
+        width: `${size}px`,
+        height: `${size}px`,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: '8px',
+        background: 'var(--sub)',
+        border: '1px solid var(--line)',
+      },
+    }, iconBagPlaceholder(Math.round(size * 0.6)));
+  }
+  const img = makeImg(item.icon, item.nameKo || item.slug || '', { size, pixel: false, cls: 'pk-item-icon' });
+  img.addEventListener('error', () => {
+    if (img.dataset.pkIconErr) return;
+    img.dataset.pkIconErr = '1';
+    img.replaceWith(iconBagPlaceholder(Math.round(size * 0.65)));
+  });
+  return img;
+}
+
+// ---------------------------------------------------------------------------
+// Data accessors (defensive across exact engine object shapes)
+// ---------------------------------------------------------------------------
+
+function getSpeciesMap(db) {
+  return db?.pokedex?.species || db?.species || db?.pokedex || {};
+}
+
+function getSpecies(db, key) {
+  if (!key) return null;
+  const map = getSpeciesMap(db);
+  return map[key] || map[String(key)] || null;
+}
+
+function getSinnohOrder(db) {
+  return db?.pokedex?.sinnohOrder || db?.sinnohOrder || [];
+}
+
+function getMove(db, slug) {
+  if (!slug) return null;
+  return db?.moves?.[slug] || null;
+}
+
+function getItem(db, slug) {
+  if (!slug) return null;
+  return db?.items?.[slug] || null;
+}
+
+function getAbility(db, slug) {
+  if (!slug) return null;
+  return db?.abilities?.[slug] || null;
+}
+
+function getRules(db) {
+  return db?.rules || {};
+}
+
+function getTypeKo(db, type) {
+  return getRules(db).typesKo?.[type] || TYPE_KO_FALLBACK[type] || type;
+}
+
+function typePill(db, type) {
+  return el('span', {
+    className: 'pk-type-pill',
+    text: getTypeKo(db, type),
+    style: { backgroundColor: TYPE_COLORS[type] || '#777' },
+  });
+}
+
+function statusPill(status) {
+  if (!status) return null;
+  const key = String(status).toLowerCase();
+  const meta = STATUS_META[key];
+  if (!meta) return null;
+  return el('span', {
+    className: 'pk-type-pill',
+    text: meta.label,
+    style: { backgroundColor: meta.color },
+  });
+}
+
+function genderBadge(gender) {
+  if (!gender) return null;
+  const g = String(gender).toLowerCase();
+  if (g === 'm' || g === 'male') {
+    return el('span', { text: '♂', style: { color: '#4f7fc4', fontWeight: '700' }, 'aria-label': '수컷' });
+  }
+  if (g === 'f' || g === 'female') {
+    return el('span', { text: '♀', style: { color: '#c45b7d', fontWeight: '700' }, 'aria-label': '암컷' });
+  }
+  return null;
+}
+
+function monKey(mon) {
+  return String(mon?.speciesKey || mon?.key || mon?.dexId || '');
+}
+
+function monName(db, mon) {
+  if (mon?.nickname) return mon.nickname;
+  return getSpecies(db, monKey(mon))?.nameKo || mon?.nameKo || '포켓몬';
+}
+
+function monHp(mon) {
+  const max = Math.max(1, Number(mon?.maxHp ?? mon?.stats?.hp ?? 1));
+  const cur = Math.max(0, Math.min(max, Number(mon?.currentHp ?? mon?.hp ?? max)));
+  return { cur, max, pct: Math.round((cur / max) * 100) };
+}
+
+function hpFillClass(pct) {
+  if (pct > 50) return 'is-high';
+  if (pct > 20) return 'is-mid';
+  return 'is-low';
+}
+
+function hpBar(mon) {
+  const { cur, max, pct } = monHp(mon);
+  return el('div', { className: 'pk-stack', style: { gap: '3px', width: '100%' } }, [
+    el('div', { className: 'pk-hp-track' }, [
+      el('div', { className: `pk-hp-fill ${hpFillClass(pct)}`, style: { width: `${pct}%` } }),
+    ]),
+    el('div', { className: 'pk-row-between pk-xs pk-muted' }, [
+      el('span', { text: 'HP' }),
+      el('span', { text: `${cur} / ${max}` }),
+    ]),
+  ]);
+}
+
+function monSprite(db, mon, variant = 'box', size = 40) {
+  const sp = getSpecies(db, monKey(mon));
+  const rel = variant === 'front'
+    ? (sp?.sprites?.front || `pokemon/front/${monKey(mon).replace('-', '_')}.png`)
+    : (sp?.sprites?.box || `pokemon/box/${monKey(mon).replace('-', '_')}.png`);
+  return makeImg(rel, monName(db, mon), { size, pixel: true });
+}
+
+function getNatureObj(db, nature) {
+  if (!nature && nature !== 0) return null;
+  if (typeof nature === 'object' && (nature.name_ko || nature.nameKo)) return nature;
+  const natures = getRules(db).natures || {};
+  if (natures[String(nature)]) return natures[String(nature)];
+  const list = Object.values(natures);
+  return list.find((n) => n.slug === nature || n.name_ko === nature || n.name_en === nature) || null;
+}
+
+function formatNature(db, nature) {
+  const n = getNatureObj(db, nature);
+  if (!n) return '-';
+  const name = n.name_ko || n.nameKo || n.slug;
+  if (n.boost && n.drop && n.boost !== n.drop) {
+    return `${name} (${STAT_KO[n.boost] || n.boost}↑ / ${STAT_KO[n.drop] || n.drop}↓)`;
+  }
+  return `${name} (보정 없음)`;
+}
+
+function normalizeMoves(db, mon) {
+  const raw = Array.isArray(mon?.moves) ? mon.moves : [];
+  return raw.map((entry) => {
+    const slug = typeof entry === 'string' ? entry : entry?.slug;
+    const info = getMove(db, slug);
+    const maxPp = Number(entry?.maxPp ?? info?.pp ?? 0);
+    const pp = Number(entry?.pp ?? maxPp);
+    return { slug, pp, maxPp, info };
+  }).filter((m) => m.slug);
+}
+
+function calcExpProgress(db, mon) {
+  const sp = getSpecies(db, monKey(mon));
+  const lv = Math.max(1, Number(mon?.level || 1));
+  if (lv >= 100) return { cur: 0, need: 0, pct: 100, isMax: true };
+  if (mon?.expToNext != null && mon?.expInLevel != null) {
+    const need = Math.max(1, Number(mon.expInLevel) + Number(mon.expToNext));
+    return { cur: Number(mon.expInLevel), need, pct: Math.max(0, Math.min(100, Math.round((Number(mon.expInLevel) / need) * 100))), isMax: false };
+  }
+  const table = getRules(db).expTables?.[sp?.growthRate || 'medium'] || null;
+  if (!Array.isArray(table)) return { cur: 0, need: 0, pct: 0, isMax: false };
+  const curThreshold = Number(table[lv - 1] ?? 0);
+  const nextThreshold = Number(table[lv] ?? table[table.length - 1] ?? curThreshold + 1);
+  const exp = Number(mon?.exp ?? curThreshold);
+  const need = Math.max(1, nextThreshold - curThreshold);
+  const cur = Math.max(0, Math.min(need, exp - curThreshold));
+  return { cur, need, pct: Math.round((cur / need) * 100), isMax: false };
+}
+
+function toSet(val) {
+  if (!val) return new Set();
+  if (val instanceof Set) return val;
+  if (Array.isArray(val)) return new Set(val.map(String));
+  if (typeof val === 'object') {
+    return new Set(Object.entries(val).filter(([, v]) => Boolean(v)).map(([k]) => String(k)));
+  }
+  return new Set();
+}
+
+function getBadgeCount(regionState) {
+  const b = regionState?.badges;
+  if (typeof b === 'number') return b;
+  if (b instanceof Set) return b.size;
+  if (Array.isArray(b)) return b.length;
+  if (b && typeof b === 'object') return Object.values(b).filter(Boolean).length;
+  return 0;
+}
+
+function hasBadge(regionState, badge) {
+  const b = regionState?.badges;
+  if (typeof b === 'number') return b >= badge.index;
+  const set = toSet(b);
+  return set.has(String(badge.id)) || set.has(String(badge.index)) || set.has(String(badge.leaderId));
+}
+
+function isHmUnlocked(regionState, hm) {
+  const explicit = toSet(regionState?.unlockedHms || regionState?.hms);
+  if (explicit.has(hm.id) || explicit.has(hm.code)) return true;
+  const cleared = toSet(regionState?.clearedStages || regionState?.completedStages);
+  if (hm.unlockStageId && cleared.has(hm.unlockStageId)) return true;
+  if (hm.unlockBadge && getBadgeCount(regionState) >= hm.unlockBadge) return true;
+  return false;
+}
+
+function getDexSets(regionState) {
+  const seen = toSet(regionState?.pokedexSeen || regionState?.pokedex?.seen || regionState?.dexSeen);
+  const caught = toSet(regionState?.pokedexCaught || regionState?.pokedex?.caught || regionState?.dexCaught);
+  for (const k of caught) seen.add(k);
+  return { seen, caught };
+}
+
+function getWonBattles(regionState) {
+  return Number(regionState?.stats?.battlesWon ?? regionState?.battlesWon ?? 0);
+}
+
+function getTotalTurns(regionState) {
+  return Number(regionState?.playTurns ?? regionState?.stats?.totalTurns ?? regionState?.totalTurns ?? 0);
+}
+
+function getPointsSpent(regionState) {
+  return Number(regionState?.stats?.pointsSpent ?? regionState?.pointsSpent ?? 0);
+}
+
+function getMoney(regionState) {
+  return Number(regionState?.money ?? 0);
+}
+
+function formatMoney(n) {
+  return `${Number(n || 0).toLocaleString('ko-KR')}원`;
+}
+
+function getParty(regionState) {
+  return Array.isArray(regionState?.party) ? regionState.party : [];
+}
+
+function getBoxes(regionState) {
+  const raw = regionState?.boxes || regionState?.pcBoxes || [];
+  const boxes = [];
+  for (let i = 0; i < 3; i++) {
+    const src = Array.isArray(raw[i]) ? raw[i] : [];
+    const arr = src.slice(0, 30);
+    while (arr.length < 30) arr.push(null);
+    boxes.push(arr);
+  }
+  return boxes;
+}
+
+function getBank(saveState) {
+  if (Array.isArray(saveState?.crossRegionBank)) return saveState.crossRegionBank;
+  if (Array.isArray(saveState?.bank)) return saveState.bank;
+  return [];
+}
+
+function getPlayerGender(regionState) {
+  const g = String(regionState?.playerGender || regionState?.gender || 'male').toLowerCase();
+  return g === 'f' || g === 'female' ? 'female' : 'male';
+}
+
+function getPlayerName(regionState) {
+  return regionState?.playerName || regionState?.name || (getPlayerGender(regionState) === 'female' ? '빛나' : '광휘');
+}
+
+function regionNameKo(id) {
+  return REGION_NAME_KO[id] || id || '신오지방';
+}
+
+function getEvoTargetsForItem(db, mon, slug) {
+  const sp = getSpecies(db, monKey(mon));
+  if (!sp || !Array.isArray(sp.evolutions)) return [];
+  return sp.evolutions.filter((ev) => ev.item === slug);
+}
+
+function isEvolutionItem(db, slug) {
+  const item = getItem(db, slug);
+  if (!item) return false;
+  if (item.category && String(item.category).includes('진화')) return true;
+  const species = Object.values(getSpeciesMap(db));
+  return species.some((sp) => (sp.evolutions || []).some((ev) => ev.item === slug));
+}
+
+function isTargetedItem(db, item) {
+  if (!item) return false;
+  if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
+  if (isEvolutionItem(db, item.slug)) return true;
+  return false;
+}
+
+function isUsableItem(db, item) {
+  if (!item) return false;
+  if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
+  if (isEvolutionItem(db, item.slug)) return true;
+  if (item.slug === 'repel' || item.slug === 'super-repel' || item.slug === 'max-repel') return true;
+  if (item.slug === 'escape-rope') return true;
+  return false;
+}
+
+function getTargetHint(db, mon, item) {
+  const { cur, max } = monHp(mon);
+  const slug = item.slug;
+  if (isEvolutionItem(db, slug)) {
+    const evs = getEvoTargetsForItem(db, mon, slug);
+    if (evs.length > 0) {
+      const toSp = getSpecies(db, evs[0].toKey);
+      return { ok: true, label: `진화 가능 → ${toSp?.nameKo || evs[0].toKey}` };
+    }
+    return { ok: false, label: '사용 불가' };
+  }
+  if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? '레벨 +1' : '최고 레벨' };
+  const cat = String(item.category || '');
+  if (cat.includes('기절 회복')) {
+    return cur === 0 ? { ok: true, label: '기절 회복 가능' } : { ok: false, label: '기절하지 않음' };
+  }
+  if (cat.includes('체력 회복')) {
+    if (cur === 0) return { ok: false, label: '기절함' };
+    return cur < max ? { ok: true, label: `HP ${cur}/${max}` } : { ok: false, label: '체력 가득' };
+  }
+  if (cat.includes('상태이상')) {
+    if (cur === 0) return { ok: false, label: '기절함' };
+    return mon.status ? { ok: true, label: '상태이상 치료' } : { ok: false, label: '정상' };
+  }
+  if (cat.includes('PP')) {
+    const needs = normalizeMoves(db, mon).some((m) => m.pp < m.maxPp);
+    return needs ? { ok: true, label: 'PP 회복 가능' } : { ok: false, label: 'PP 가득' };
+  }
+  return { ok: cur > 0, label: cur > 0 ? '사용 가능' : '기절함' };
+}
+
+// ---------------------------------------------------------------------------
+// Modal Shell
+// ---------------------------------------------------------------------------
+
+function createModal({ name, title, subtitle, size = '', allowClose = true, onClose, bodyChildren = [], footChildren = [] }) {
+  ensureMenuStyles();
+  let closed = false;
+  const close = () => {
+    if (closed || !allowClose) return;
+    closed = true;
+    if (typeof onClose === 'function') onClose();
+    else backdrop.remove();
+  };
+
+  const closeBtn = allowClose
+    ? el('button', {
+        type: 'button',
+        className: 'pk-close-btn',
+        'aria-label': '닫기',
+        dataset: { pkClose: '1' },
+        text: '×',
+        onClick: close,
+      })
+    : null;
+
+  const head = el('div', { className: 'pk-modal-head' }, [
+    el('div', { className: 'pk-modal-title-wrap' }, [
+      el('h2', { className: 'pk-modal-title', text: title }),
+      subtitle ? el('span', { className: 'pk-modal-sub', text: subtitle }) : null,
+    ]),
+    closeBtn,
+  ]);
+
+  const body = el('div', { className: 'pk-modal-body' }, bodyChildren);
+  const foot = footChildren.length ? el('div', { className: 'pk-modal-foot' }, footChildren) : null;
+
+  const panel = el('div', {
+    className: `pk-modal ${size}`.trim(),
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': title,
+    onClick: (e) => e.stopPropagation(),
+  }, [head, body, foot]);
+
+  const backdrop = el('div', {
+    className: 'pk-modal-backdrop',
+    dataset: { pkModal: name },
+    onClick: (e) => {
+      if (e.target === backdrop && allowClose) close();
+    },
+  }, [panel]);
+
+  return { backdrop, panel, head, body, foot, close };
+}
+
+// ---------------------------------------------------------------------------
+// 1. Region Hub
+// ---------------------------------------------------------------------------
+
+export function renderRegionHub(regions, saveState, { onSelectRegion, onClose, allowClose = true } = {}) {
+  const list = Array.isArray(regions) ? regions : (regions?.regions || []);
+  const grid = el('div', { className: 'pk-region-grid' });
+
+  for (const r of list) {
+    const rState = saveState?.regions?.[r.id] || (saveState?.regionId === r.id ? saveState : null);
+    const playable = Boolean(r.playable);
+    const badgeCount = playable ? getBadgeCount(rState) : 0;
+    const dexCaught = playable ? getDexSets(rState).caught.size : 0;
+    const started = Boolean(rState && (getParty(rState).length > 0 || rState.started || rState.currentStageId));
+    const cleared = Boolean(rState?.championCleared);
+
+    const card = el('div', {
+      className: `pk-region-card ${playable ? 'is-active' : 'is-locked'}`,
+    }, [
+      el('div', { className: 'pk-row-between' }, [
+        el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+          !playable ? el('span', { className: 'pk-muted', style: { display: 'inline-flex' } }, iconLock(14)) : null,
+          el('strong', { text: r.nameKo || r.id, style: { fontSize: '15px' } }),
+        ]),
+        el('span', {
+          className: `pk-pill ${cleared ? 'pk-pill-good' : ''}`,
+          text: playable ? (cleared ? '챔피언 클리어!' : `${r.gen}세대`) : '준비중',
+        }),
+      ]),
+      el('div', { className: 'pk-xs pk-muted', text: r.subtitle || '' }),
+      playable
+        ? el('div', { className: 'pk-region-stats' }, [
+            el('span', null, ['배지 ', el('strong', { text: `${badgeCount}/${r.totalBadges || 8}` })]),
+            el('span', null, ['도감 ', el('strong', { text: `${dexCaught}/210` })]),
+          ])
+        : el('div', { className: 'pk-xs pk-muted', text: `${r.gen}세대 지방 · 업데이트 예정` }),
+      el('button', {
+        type: 'button',
+        className: `pk-btn pk-btn-sm ${playable ? 'pk-btn-primary' : ''}`,
+        style: { marginTop: 'auto', width: '100%' },
+        disabled: !playable,
+        text: playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비중',
+        onClick: playable ? () => onSelectRegion?.(r.id) : undefined,
+      }),
+    ]);
+    grid.appendChild(card);
+  }
+
+  const note = el('div', {
+    className: 'pk-note',
+    text: '지방을 클리어한 뒤 다른 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾으면 이전 지방 포켓몬을 꺼내 쓸 수 있습니다.',
+  });
+
+  const { backdrop } = createModal({
+    name: 'region-hub',
+    title: '지방 선택',
+    subtitle: '포켓몬 모험 허브',
+    size: 'pk-modal-lg',
+    allowClose,
+    onClose,
+    bodyChildren: [note, grid],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 2. Starter Picker
+// ---------------------------------------------------------------------------
+
+export function renderStarterPicker(db, { onPick, onClose } = {}) {
+  const starterIds = db?.pokedex?.starters || ['387', '390', '393'];
+  let gender = 'male';
+  let customName = false;
+  let playerName = '광휘';
+  let selectedKey = starterIds[0];
+
+  const nameInput = el('input', {
+    type: 'text',
+    className: 'pk-input',
+    maxlength: 12,
+    value: playerName,
+    placeholder: '주인공 이름 (최대 12자)',
+    'aria-label': '주인공 이름',
+    onInput: (e) => {
+      playerName = e.target.value;
+      customName = true;
+    },
+  });
+
+  const maleBtn = el('button', {
+    type: 'button',
+    className: 'pk-gender-btn is-selected',
+    onClick: () => setGender('male'),
+  }, [
+    trainerImg('male_front', '광휘', 64),
+    el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+      el('strong', { text: '남자 주인공 (광휘)' }),
+      el('span', { className: 'pk-xs pk-muted', text: '신오지방 트레이너' }),
+    ]),
+  ]);
+
+  const femaleBtn = el('button', {
+    type: 'button',
+    className: 'pk-gender-btn',
+    onClick: () => setGender('female'),
+  }, [
+    trainerImg('female_front', '빛나', 64),
+    el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+      el('strong', { text: '여자 주인공 (빛나)' }),
+      el('span', { className: 'pk-xs pk-muted', text: '신오지방 트레이너' }),
+    ]),
+  ]);
+
+  function setGender(next) {
+    gender = next;
+    maleBtn.classList.toggle('is-selected', gender === 'male');
+    femaleBtn.classList.toggle('is-selected', gender === 'female');
+    if (!customName || playerName.trim() === '' || playerName === '광휘' || playerName === '빛나') {
+      playerName = gender === 'female' ? '빛나' : '광휘';
+      nameInput.value = playerName;
+      customName = false;
+    }
+  }
+
+  const starterCards = new Map();
+  const starterGrid = el('div', { className: 'pk-starter-grid' });
+
+  for (const key of starterIds) {
+    const sp = getSpecies(db, key);
+    if (!sp) continue;
+    const bs = sp.baseStats || {};
+    const statRows = STAT_META.map(([statKey, label]) => {
+      const val = Number(bs[statKey] || 0);
+      return el('div', { className: 'pk-mini-stat-row' }, [
+        el('span', { className: 'pk-muted', text: label }),
+        el('div', { className: 'pk-bar-track', style: { height: '5px' } }, [
+          el('div', {
+            className: 'pk-bar-fill',
+            style: {
+              width: `${Math.min(100, Math.round((val / 100) * 100))}%`,
+              backgroundColor: TYPE_COLORS[sp.types?.[0]] || 'var(--brand)',
+            },
+          }),
+        ]),
+        el('span', { text: String(val), style: { textAlign: 'right' } }),
+      ]);
+    });
+
+    const card = el('button', {
+      type: 'button',
+      className: `pk-starter-card ${key === selectedKey ? 'is-selected' : ''}`,
+      onClick: () => {
+        selectedKey = key;
+        for (const [k, node] of starterCards) node.classList.toggle('is-selected', k === selectedKey);
+      },
+    }, [
+      makeImg(sp.sprites?.front || `pokemon/front/${key}.png`, sp.nameKo, { size: 88, pixel: true }),
+      el('strong', { text: sp.nameKo, style: { fontSize: '15px' } }),
+      el('div', { className: 'pk-row', style: { justifyContent: 'center', gap: '4px' } }, (sp.types || []).map((t) => typePill(db, t))),
+      el('div', { className: 'pk-xs pk-muted', text: STARTER_FLAVOR[key] || '' }),
+      el('div', { className: 'pk-mini-stats' }, statRows),
+    ]);
+    starterCards.set(key, card);
+    starterGrid.appendChild(card);
+  }
+
+  const confirmBtn = el('button', {
+    type: 'button',
+    className: 'pk-btn pk-btn-primary',
+    text: '이 파트너와 모험 시작!',
+    onClick: () => {
+      const cleanName = (playerName || '').trim().slice(0, 12) || (gender === 'female' ? '빛나' : '광휘');
+      onPick?.({ starterKey: selectedKey, gender, playerName: cleanName });
+    },
+  });
+
+  const { backdrop } = createModal({
+    name: 'starter-picker',
+    title: '마박사의 가방 · 파트너 선택',
+    subtitle: '신오지방 시작',
+    size: 'pk-modal-lg',
+    allowClose: Boolean(onClose),
+    onClose,
+    bodyChildren: [
+      el('div', { className: 'pk-card-sub pk-stack', style: { gap: '8px' } }, [
+        el('div', { className: 'pk-row', style: { gap: '10px' } }, [
+          trainerImg('rowan', '마박사', 52),
+          el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
+            el('strong', { text: '모험을 떠날 준비를 하자꾸나!' }),
+            el('span', { className: 'pk-xs pk-muted', text: '주인공 모습과 이름을 정하고, 첫 번째 파트너 포켓몬을 골라 보세요.' }),
+          ]),
+        ]),
+        el('div', { className: 'pk-gender-row' }, [maleBtn, femaleBtn]),
+        el('label', { className: 'pk-stack', style: { gap: '4px' } }, [
+          el('span', { className: 'pk-xs pk-muted', text: '주인공 이름' }),
+          nameInput,
+        ]),
+      ]),
+      starterGrid,
+    ],
+    footChildren: [confirmBtn],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Town Map (Fly)
+// ---------------------------------------------------------------------------
+
+export function renderTownMap(db, regionState, { onFly, onClose } = {}) {
+  const rules = getRules(db);
+  const flyLocations = Array.isArray(rules.flyLocations) ? rules.flyLocations : [];
+  const flyHm = (rules.hms || []).find((h) => h.id === 'fly');
+  const flyUnlocked = flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked);
+  const visited = toSet(regionState?.visitedFlyIds || regionState?.visitedLocations || regionState?.visitedTowns || regionState?.unlockedFly);
+  const currentId = String(regionState?.currentLocation || regionState?.currentFlyId || regionState?.flyId || '');
+  if (currentId) visited.add(currentId);
+
+  let selectedIdx = flyLocations.findIndex((l) => l.id === currentId);
+  if (selectedIdx < 0) selectedIdx = flyLocations.findIndex((l) => visited.has(l.id));
+  if (selectedIdx < 0) selectedIdx = 0;
+
+  const mapWrap = el('div', { className: 'pk-map-wrap' }, [
+    makeImg('maps/fly_map.png', '신오지방 타운맵', { cls: 'pk-map-img', pixel: true }),
+  ]);
+  const infoBox = el('div', { className: 'pk-card-sub' });
+  const pinButtons = [];
+
+  function updateInfo() {
+    infoBox.replaceChildren();
+    const loc = flyLocations[selectedIdx];
+    if (!loc) return;
+    const isVisited = visited.has(loc.id);
+    const isCurrent = loc.id === currentId;
+    const canFly = flyUnlocked && isVisited && !isCurrent && typeof onFly === 'function';
+
+    infoBox.appendChild(el('div', { className: 'pk-row-between' }, [
+      el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+        el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+          el('strong', { text: loc.nameKo }),
+          isCurrent ? el('span', { className: 'pk-pill', text: '현재 위치' }) : null,
+          isVisited && !isCurrent ? el('span', { className: 'pk-pill pk-pill-good', text: '방문함' }) : null,
+          !isVisited ? el('span', { className: 'pk-pill', text: '미방문' }) : null,
+        ]),
+        el('span', {
+          className: 'pk-xs pk-muted',
+          text: isCurrent
+            ? '현재 머무르고 있는 장소입니다.'
+            : !flyUnlocked
+              ? '장막시티 관장 자두 격파 후 HM02 공중날기가 해금됩니다.'
+              : isVisited
+                ? '공중날기로 즉시 이동할 수 있습니다.'
+                : '아직 방문하지 않은 지역입니다.',
+        }),
+      ]),
+      el('button', {
+        type: 'button',
+        className: `pk-btn pk-btn-sm ${canFly ? 'pk-btn-primary' : ''}`,
+        disabled: !canFly,
+        text: isCurrent ? '여기 있음' : '공중날기',
+        onClick: canFly ? () => onFly(loc.id) : undefined,
+      }),
+    ]));
+
+    pinButtons.forEach((btn, i) => btn.classList.toggle('is-selected', i === selectedIdx));
+  }
+
+  flyLocations.forEach((loc, i) => {
+    const isVisited = visited.has(loc.id);
+    const isCurrent = loc.id === currentId;
+    const pin = el('button', {
+      type: 'button',
+      className: `pk-map-pin ${isVisited ? 'is-visited' : ''} ${isCurrent ? 'is-current' : ''}`,
+      style: {
+        left: `${(loc.x / 256) * 100}%`,
+        top: `${(loc.y / 192) * 100}%`,
+        zIndex: isCurrent ? '4' : (loc.nameKo === '포켓몬리그' ? '3' : isVisited ? '2' : '1'),
+      },
+      title: loc.nameKo,
+      'aria-label': loc.nameKo,
+      onClick: () => {
+        selectedIdx = i;
+        updateInfo();
+        if (flyUnlocked && isVisited && !isCurrent && typeof onFly === 'function') {
+          onFly(loc.id);
+        }
+      },
+    }, [el('span', { className: 'pk-map-pin-dot' })]);
+    pinButtons.push(pin);
+    mapWrap.appendChild(pin);
+  });
+
+  // 중복 ID(POKEMON_LEAGUE)를 제외한 방문 마을 빠른 이동 칩
+  const seenIds = new Set();
+  const chips = el('div', { className: 'pk-map-chips' });
+  flyLocations.forEach((loc, i) => {
+    if (!visited.has(loc.id) || seenIds.has(loc.id)) return;
+    seenIds.add(loc.id);
+    const isCurrent = loc.id === currentId;
+    chips.appendChild(el('button', {
+      type: 'button',
+      className: `pk-btn pk-btn-sm ${isCurrent ? 'pk-btn-ghost' : ''}`,
+      disabled: isCurrent ? false : !flyUnlocked,
+      text: isCurrent ? `${loc.nameKo} (현재)` : loc.nameKo,
+      onClick: () => {
+        selectedIdx = i;
+        updateInfo();
+        if (flyUnlocked && !isCurrent) onFly?.(loc.id);
+      },
+    }));
+  });
+
+  updateInfo();
+
+  const { backdrop } = createModal({
+    name: 'town-map',
+    title: '타운맵 · 공중날기',
+    subtitle: flyUnlocked ? 'HM02 해금됨' : 'HM02 잠김',
+    size: 'pk-modal-md',
+    onClose,
+    bodyChildren: [
+      el('div', { className: 'pk-row-between' }, [
+        el('span', {
+          className: `pk-pill ${flyUnlocked ? 'pk-pill-good' : ''}`,
+          text: flyUnlocked ? '공중날기(HM02) 해금됨' : '장막시티 관장 자두 격파 후 해금',
+        }),
+        el('div', { className: 'pk-row pk-xs pk-muted', style: { gap: '10px' } }, [
+          el('span', { text: '● 빨강: 현재' }),
+          el('span', { text: '● 초록: 방문' }),
+          el('span', { text: '● 회색: 미방문' }),
+        ]),
+      ]),
+      mapWrap,
+      infoBox,
+      chips.childElementCount ? el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
+        el('span', { className: 'pk-xs pk-muted', text: '방문한 지역 빠른 선택' }),
+        chips,
+      ]) : null,
+    ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Bag (7 pockets + HM no-slot tab)
+// ---------------------------------------------------------------------------
+
+const BAG_TABS = [
+  ['all', '전체'],
+  ['medicine', '회복'],
+  ['balls', '볼'],
+  ['battle', '배틀·스프레이'],
+  ['held', '지닌물건·진화'],
+  ['berries', '열매'],
+  ['hms', '비전스킬(HM)'],
+];
+
+export function renderBag(db, regionState, { onUseItem, onClose } = {}) {
+  let activeTab = 'all';
+  let pickingSlug = null;
+
+  const tabsEl = el('div', { className: 'pk-tabs' });
+  const contentEl = el('div', { className: 'pk-stack', style: { gap: '8px' } });
+
+  function matchesTab(item) {
+    if (activeTab === 'all') return true;
+    if (activeTab === 'held') return item.pocket === 'held' || isEvolutionItem(db, item.slug);
+    return item.pocket === activeTab;
+  }
+
+  function renderTabs() {
+    tabsEl.replaceChildren();
+    for (const [id, label] of BAG_TABS) {
+      tabsEl.appendChild(el('button', {
+        type: 'button',
+        className: `pk-tab ${activeTab === id ? 'is-active' : ''}`,
+        text: label,
+        onClick: () => {
+          activeTab = id;
+          pickingSlug = null;
+          renderTabs();
+          renderContent();
+        },
+      }));
+    }
+  }
+
+  function renderContent() {
+    contentEl.replaceChildren();
+    if (activeTab === 'hms') {
+      contentEl.appendChild(el('div', {
+        className: 'pk-note',
+        text: '9세대 방식 적용: 기술 슬롯을 차지하지 않고, 배지·스토리 진행에 따라 필드 비전스킬이 자동으로 해금됩니다.',
+      }));
+      const hms = getRules(db).hms || [];
+      const list = el('div', { className: 'pk-item-list' });
+      for (const hm of hms) {
+        const unlocked = isHmUnlocked(regionState, hm);
+        list.appendChild(el('div', { className: 'pk-item-row' }, [
+          el('div', {
+            className: 'pk-pill',
+            style: { minWidth: '52px', justifyContent: 'center' },
+            text: hm.code,
+          }),
+          el('div', { className: 'pk-item-info' }, [
+            el('strong', { text: hm.nameKo, style: { fontSize: '14px' } }),
+            el('span', { className: 'pk-xs pk-muted', text: hm.fieldEffectKo }),
+          ]),
+          el('span', {
+            className: `pk-pill ${unlocked ? 'pk-pill-good' : ''}`,
+            text: unlocked ? '해금됨' : `배지 ${hm.unlockBadge} 필요`,
+          }),
+        ]));
+      }
+      contentEl.appendChild(list);
+      return;
+    }
+
+    const bag = regionState?.bag || {};
+    const entries = Object.entries(bag)
+      .filter(([, count]) => Number(count) > 0)
+      .map(([slug, count]) => ({ slug, count: Number(count), item: getItem(db, slug) }))
+      .filter((e) => e.item && matchesTab(e.item));
+
+    if (!entries.length) {
+      contentEl.appendChild(el('div', { className: 'pk-empty', text: '이 주머니에 보관 중인 도구가 없습니다.' }));
+      return;
+    }
+
+    const party = getParty(regionState);
+    const list = el('div', { className: 'pk-item-list' });
+
+    for (const { slug, count, item } of entries) {
+      const usable = isUsableItem(db, item);
+      const targeted = isTargetedItem(db, item);
+      const isOpen = pickingSlug === slug;
+
+      const wrap = el('div', { className: 'pk-stack', style: { gap: '6px' } });
+      wrap.appendChild(el('div', { className: 'pk-item-row' }, [
+        itemImg(item, 36),
+        el('div', { className: 'pk-item-info' }, [
+          el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+            el('strong', { text: item.nameKo || slug }),
+            el('span', { className: 'pk-pill', text: `×${count}` }),
+          ]),
+          el('span', { className: 'pk-xs pk-muted', text: item.effectKo || item.category || '' }),
+        ]),
+        el('div', { className: 'pk-item-actions' }, [
+          usable && typeof onUseItem === 'function'
+            ? el('button', {
+                type: 'button',
+                className: `pk-btn pk-btn-sm ${isOpen ? '' : 'pk-btn-primary'}`,
+                text: isOpen ? '취소' : '사용',
+                onClick: () => {
+                  if (targeted) {
+                    pickingSlug = isOpen ? null : slug;
+                    renderContent();
+                  } else {
+                    onUseItem(slug, null, null);
+                  }
+                },
+              })
+            : el('span', {
+                className: 'pk-pill',
+                text: item.pocket === 'balls' ? '배틀용' : item.pocket === 'held' ? '지닌 도구' : item.pocket === 'key' ? '중요한 물건' : '보관',
+              }),
+        ]),
+      ]));
+
+      if (isOpen && targeted) {
+        const targetGrid = el('div', { className: 'pk-target-grid', style: { paddingLeft: '8px' } });
+        if (!party.length) {
+          targetGrid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
+        } else {
+          party.forEach((mon, idx) => {
+            const hint = getTargetHint(db, mon, item);
+            const { cur, max, pct } = monHp(mon);
+            targetGrid.appendChild(el('button', {
+              type: 'button',
+              className: 'pk-target-card',
+              disabled: !hint.ok,
+              onClick: () => onUseItem?.(slug, idx, mon),
+            }, [
+              monSprite(db, mon, 'box', 36),
+              el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
+                el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
+                  el('strong', { text: `${monName(db, mon)}`, style: { fontSize: '12px' } }),
+                  el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1}` }),
+                ]),
+                el('div', { className: 'pk-hp-track', style: { height: '5px' } }, [
+                  el('div', { className: `pk-hp-fill ${hpFillClass(pct)}`, style: { width: `${pct}%` } }),
+                ]),
+                el('div', { className: 'pk-row-between pk-xs' }, [
+                  el('span', { className: 'pk-muted', text: `${cur}/${max}` }),
+                  el('span', { style: { color: hint.ok ? 'var(--good)' : 'var(--muted)' }, text: hint.label }),
+                ]),
+              ]),
+            ]));
+          });
+        }
+        wrap.appendChild(targetGrid);
+      }
+      list.appendChild(wrap);
+    }
+    contentEl.appendChild(list);
+  }
+
+  renderTabs();
+  renderContent();
+
+  const { backdrop } = createModal({
+    name: 'bag',
+    title: '가방',
+    subtitle: '9세대 효과 반영',
+    size: 'pk-modal-lg',
+    onClose,
+    bodyChildren: [tabsEl, contentEl],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 5. Party + 4-Tab Summary
+// ---------------------------------------------------------------------------
+
+const SUMMARY_TABS = [
+  ['info', '정보'],
+  ['stats', '능력치'],
+  ['moves', '기술'],
+  ['item', '도구·진화'],
+];
+
+export function renderParty(db, regionState, { onSelectLead, onDepositPC, onGiveItem, onTakeItem, onClose } = {}) {
+  const party = getParty(regionState);
+  let summaryTab = 'info';
+
+  const container = el('div', { className: 'pk-stack', style: { gap: '12px' } });
+
+  function renderSummary(idx) {
+    const mon = party[idx];
+    if (!mon) {
+      renderList();
+      return;
+    }
+    const sp = getSpecies(db, monKey(mon));
+    const heldSlug = mon.heldItem || mon.item || null;
+    const heldItem = getItem(db, heldSlug);
+    const abilitySlug = mon.ability || sp?.abilities?.[0] || null;
+    const ability = getAbility(db, abilitySlug);
+
+    const tabs = el('div', { className: 'pk-tabs' }, SUMMARY_TABS.map(([id, label]) =>
+      el('button', {
+        type: 'button',
+        className: `pk-tab ${summaryTab === id ? 'is-active' : ''}`,
+        text: label,
+        onClick: () => {
+          summaryTab = id;
+          renderSummary(idx);
+        },
+      }),
+    ));
+
+    const hero = el('div', { className: 'pk-summary-hero' }, [
+      monSprite(db, mon, 'front', 96),
+      el('div', { className: 'pk-row', style: { justifyContent: 'center', gap: '6px' } }, [
+        el('strong', { text: monName(db, mon), style: { fontSize: '16px' } }),
+        genderBadge(mon.gender),
+      ]),
+      el('div', { className: 'pk-row', style: { justifyContent: 'center', gap: '6px' } }, [
+        el('span', { className: 'pk-pill', text: `Lv.${mon.level || 1}` }),
+        el('span', { className: 'pk-xs pk-muted', text: sp?.sinnohNo ? `신오 No.${String(sp.sinnohNo).padStart(3, '0')}` : `전국 No.${sp?.dexId || monKey(mon)}` }),
+        statusPill(mon.status),
+      ]),
+      el('div', { className: 'pk-row', style: { justifyContent: 'center', gap: '4px' } }, (sp?.types || []).map((t) => typePill(db, t))),
+      hpBar(mon),
+    ]);
+
+    const panel = el('div', { className: 'pk-card pk-stack', style: { gap: '10px', minWidth: '0' } });
+
+    if (summaryTab === 'info') {
+      const happy = Math.max(0, Math.min(255, Number(mon.happiness ?? sp?.baseHappiness ?? 70)));
+      const rows = [
+        ['성격', formatNature(db, mon.nature)],
+        ['특성', ability ? ability.nameKo : (abilitySlug || '-')],
+        ['특성 효과', ability?.descKo || '-'],
+        ['출신 지방', regionNameKo(mon.originRegion || regionState?.regionId || 'sinnoh')],
+        ['만난 곳', mon.metLocation ? `${mon.metLocation}${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}` : `신오지방${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}`],
+        ['친밀도', `${happy} / 255`],
+      ];
+      for (const [k, v] of rows) {
+        panel.appendChild(el('div', { className: 'pk-row-between', style: { gap: '10px', alignItems: 'flex-start', borderBottom: '1px solid var(--line)', paddingBottom: '6px' } }, [
+          el('span', { className: 'pk-xs pk-muted', style: { flex: 'none', minWidth: '64px' }, text: k }),
+          el('span', { className: 'pk-small', style: { textAlign: 'right', wordBreak: 'keep-all' }, text: v }),
+        ]));
+      }
+    } else if (summaryTab === 'stats') {
+      const nature = getNatureObj(db, mon.nature);
+      const stats = mon.stats || {};
+      const ivs = mon.ivs || {};
+      const evs = mon.evs || {};
+      panel.appendChild(el('div', { className: 'pk-row-between pk-xs pk-muted' }, [
+        el('span', { text: '능력치 (실수치)' }),
+        el('span', { text: '개체값 / 노력치' }),
+      ]));
+      for (const [key, label] of STAT_META) {
+        const val = Number(stats[key] ?? (key === 'hp' ? monHp(mon).max : 0));
+        const iv = Number(ivs[key] ?? 0);
+        const ev = Number(evs[key] ?? 0);
+        const up = nature?.boost === key && nature?.drop !== key;
+        const down = nature?.drop === key && nature?.boost !== key;
+        panel.appendChild(el('div', { className: 'pk-stat-row' }, [
+          el('span', {
+            style: { fontWeight: '650', color: up ? 'var(--bad)' : down ? '#4f7fc4' : 'var(--ink)' },
+            text: `${label}${up ? '↑' : down ? '↓' : ''}`,
+          }),
+          el('strong', { text: String(val), style: { textAlign: 'right' } }),
+          el('div', { className: 'pk-bar-track' }, [
+            el('div', {
+              className: 'pk-bar-fill',
+              style: {
+                width: `${Math.min(100, Math.round((val / 250) * 100))}%`,
+                backgroundColor: up ? '#c96557' : down ? '#6388be' : 'var(--brand)',
+              },
+            }),
+          ]),
+          el('span', { className: 'pk-xs pk-muted', style: { textAlign: 'right' }, text: `IV ${iv} · EV ${ev}` }),
+        ]));
+      }
+      const exp = calcExpProgress(db, mon);
+      panel.appendChild(el('div', { className: 'pk-card-sub pk-stack', style: { gap: '4px', marginTop: '4px' } }, [
+        el('div', { className: 'pk-row-between pk-xs' }, [
+          el('strong', { text: '경험치' }),
+          el('span', { className: 'pk-muted', text: exp.isMax ? 'MAX Lv.100' : `다음 레벨까지 ${Math.max(0, exp.need - exp.cur).toLocaleString('ko-KR')}` }),
+        ]),
+        el('div', { className: 'pk-bar-track' }, [
+          el('div', { className: 'pk-bar-fill pk-exp-fill', style: { width: `${exp.pct}%` } }),
+        ]),
+      ]));
+    } else if (summaryTab === 'moves') {
+      const moves = normalizeMoves(db, mon);
+      const grid = el('div', { className: 'pk-move-grid' });
+      if (!moves.length) {
+        panel.appendChild(el('div', { className: 'pk-empty', text: '배운 기술이 없습니다.' }));
+      } else {
+        for (const m of moves) {
+          const info = m.info;
+          grid.appendChild(el('div', { className: 'pk-move-card' }, [
+            el('div', { className: 'pk-row-between', style: { gap: '6px' } }, [
+              el('strong', { text: info?.nameKo || m.slug }),
+              info?.type ? typePill(db, info.type) : null,
+            ]),
+            el('div', { className: 'pk-row pk-xs pk-muted', style: { gap: '8px' } }, [
+              el('span', { text: CATEGORY_KO[info?.category] || '-' }),
+              el('span', { text: `위력 ${info?.power ?? '-'}` }),
+              el('span', { text: `명중 ${info?.accuracy ?? '-'}` }),
+              el('span', { text: `PP ${m.pp}/${m.maxPp}` }),
+            ]),
+            el('span', { className: 'pk-xs pk-muted', text: info?.descKo || '' }),
+          ]));
+        }
+        panel.appendChild(grid);
+      }
+    } else {
+      // 도구 · 진화
+      panel.appendChild(el('div', { className: 'pk-card-sub pk-row-between' }, [
+        el('div', { className: 'pk-row', style: { gap: '8px', minWidth: '0' } }, [
+          heldItem ? itemImg(heldItem, 30) : iconBagPlaceholder(22),
+          el('div', { className: 'pk-stack', style: { gap: '1px' } }, [
+            el('strong', { text: heldItem ? heldItem.nameKo : '지닌 도구 없음', style: { fontSize: '13px' } }),
+            el('span', { className: 'pk-xs pk-muted', text: heldItem?.effectKo || '가방의 지닌 도구·열매를 맡길 수 있습니다.' }),
+          ]),
+        ]),
+        heldItem && typeof onTakeItem === 'function'
+          ? el('button', {
+              type: 'button',
+              className: 'pk-btn pk-btn-sm',
+              text: '해제',
+              onClick: () => onTakeItem(idx),
+            })
+          : null,
+      ]));
+
+      const bag = regionState?.bag || {};
+      const giveable = Object.entries(bag)
+        .filter(([, cnt]) => Number(cnt) > 0)
+        .map(([slug, cnt]) => ({ slug, cnt: Number(cnt), item: getItem(db, slug) }))
+        .filter((e) => e.item && (e.item.pocket === 'held' || e.item.pocket === 'berries'));
+
+      if (giveable.length && typeof onGiveItem === 'function') {
+        panel.appendChild(el('span', { className: 'pk-xs pk-muted', text: '도구 지니게 하기' }));
+        const chips = el('div', { className: 'pk-row', style: { gap: '6px' } });
+        for (const { slug, cnt, item } of giveable.slice(0, 12)) {
+          chips.appendChild(el('button', {
+            type: 'button',
+            className: 'pk-btn pk-btn-sm',
+            onClick: () => onGiveItem(idx, slug),
+          }, [itemImg(item, 18), el('span', { text: `${item.nameKo} ×${cnt}` })]));
+        }
+        panel.appendChild(chips);
+      }
+
+      const evos = Array.isArray(sp?.evolutions) ? sp.evolutions : [];
+      panel.appendChild(el('span', { className: 'pk-xs pk-muted', text: '진화 정보' }));
+      if (!evos.length) {
+        panel.appendChild(el('div', { className: 'pk-xs pk-muted', text: '추가 진화가 없는 포켓몬입니다.' }));
+      } else {
+        for (const ev of evos) {
+          const toSp = getSpecies(db, ev.toKey);
+          const evItem = ev.item ? getItem(db, ev.item) : null;
+          const owned = ev.item && Number(bag[ev.item] || 0) > 0;
+          const cond = ev.item
+            ? `도구: ${evItem?.nameKo || ev.item}${owned ? ' (보유 중)' : ''}`
+            : ev.minLevel
+              ? `레벨 ${ev.minLevel} 이상`
+              : ev.happiness
+                ? `친밀도 ${ev.happiness} 이상`
+                : ev.trigger === 'trade'
+                  ? '연결의끈 / 통신 진화'
+                  : '특수 조건';
+          panel.appendChild(el('div', { className: 'pk-item-row' }, [
+            makeImg(toSp?.sprites?.box || `pokemon/box/${ev.toKey}.png`, toSp?.nameKo || '', { size: 32, pixel: true }),
+            el('div', { className: 'pk-item-info' }, [
+              el('strong', { text: `→ ${toSp?.nameKo || ev.toKey}`, style: { fontSize: '13px' } }),
+              el('span', { className: 'pk-xs pk-muted', text: cond }),
+            ]),
+            owned ? el('span', { className: 'pk-pill pk-pill-good', text: '사용 가능' }) : null,
+          ]));
+        }
+      }
+    }
+
+    container.replaceChildren(
+      el('div', { className: 'pk-row-between' }, [
+        el('button', {
+          type: 'button',
+          className: 'pk-btn pk-btn-sm',
+          onClick: () => {
+            renderList();
+          },
+        }, [iconBack(14), el('span', { text: '파티 목록으로' })]),
+        tabs,
+      ]),
+      el('div', { className: 'pk-summary-layout' }, [hero, panel]),
+    );
+  }
+
+  function renderList() {
+    if (!party.length) {
+      container.replaceChildren(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
+      return;
+    }
+    const grid = el('div', { className: 'pk-party-grid' });
+    party.forEach((mon, idx) => {
+      const heldSlug = mon.heldItem || mon.item || null;
+      const heldItem = getItem(db, heldSlug);
+      const isLead = idx === 0;
+      grid.appendChild(el('div', { className: `pk-party-card ${isLead ? 'is-lead' : ''}` }, [
+        el('div', { className: 'pk-party-top' }, [
+          monSprite(db, mon, 'box', 44),
+          el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
+            el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
+              el('div', { className: 'pk-row', style: { gap: '5px', minWidth: '0' } }, [
+                el('strong', { text: monName(db, mon) }),
+                genderBadge(mon.gender),
+                isLead ? el('span', { className: 'pk-pill pk-pill-good', text: '선두' }) : null,
+              ]),
+              el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1}` }),
+            ]),
+            el('div', { className: 'pk-row', style: { gap: '4px' } }, [
+              statusPill(mon.status),
+              heldItem
+                ? el('span', { className: 'pk-pill' }, [itemImg(heldItem, 14), el('span', { text: heldItem.nameKo })])
+                : el('span', { className: 'pk-xs pk-muted', text: '지닌 도구 없음' }),
+            ]),
+          ]),
+        ]),
+        hpBar(mon),
+        el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+          el('button', {
+            type: 'button',
+            className: 'pk-btn pk-btn-sm',
+            disabled: isLead || typeof onSelectLead !== 'function',
+            text: '선두로',
+            onClick: () => onSelectLead?.(idx),
+          }),
+          el('button', {
+            type: 'button',
+            className: 'pk-btn pk-btn-sm pk-btn-primary',
+            text: '상세보기',
+            onClick: () => {
+              summaryTab = 'info';
+              renderSummary(idx);
+            },
+          }),
+          el('button', {
+            type: 'button',
+            className: 'pk-btn pk-btn-sm',
+            disabled: party.length <= 1 || typeof onDepositPC !== 'function',
+            text: 'PC로 보내기',
+            onClick: () => onDepositPC?.(idx),
+          }),
+        ]),
+      ]));
+    });
+    container.replaceChildren(grid);
+  }
+
+  renderList();
+
+  const { backdrop } = createModal({
+    name: 'party',
+    title: '포켓몬 파티',
+    subtitle: `${party.length} / 6`,
+    size: 'pk-modal-lg',
+    onClose,
+    bodyChildren: [container],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 6. PC Box + Cross-Region Bank
+// ---------------------------------------------------------------------------
+
+export function renderPCBox(
+  db,
+  regionState,
+  saveState,
+  { onDeposit, onWithdraw, onDepositBank, onWithdrawBank, onClose } = {},
+) {
+  const boxes = getBoxes(regionState);
+  const party = getParty(regionState);
+  const bank = getBank(saveState);
+  const bankUnlocked = Boolean(regionState?.championCleared);
+
+  let tab = 'box-0';
+  let selectedSlot = null;
+
+  const tabsEl = el('div', { className: 'pk-tabs' });
+  const bodyWrap = el('div', { className: 'pk-stack', style: { gap: '12px' } });
+
+  function renderTabs() {
+    tabsEl.replaceChildren();
+    for (let i = 0; i < 3; i++) {
+      const id = `box-${i}`;
+      const used = boxes[i].filter(Boolean).length;
+      tabsEl.appendChild(el('button', {
+        type: 'button',
+        className: `pk-tab ${tab === id ? 'is-active' : ''}`,
+        text: `박스 ${i + 1} (${used})`,
+        onClick: () => {
+          tab = id;
+          selectedSlot = null;
+          renderTabs();
+          renderBody();
+        },
+      }));
+    }
+    tabsEl.appendChild(el('button', {
+      type: 'button',
+      className: `pk-tab ${tab === 'bank' ? 'is-active' : ''}`,
+      text: bankUnlocked ? `전국 은행 (${bank.length})` : '전국 은행 🔒',
+      onClick: () => {
+        tab = 'bank';
+        selectedSlot = null;
+        renderTabs();
+        renderBody();
+      },
+    }));
+  }
+
+  function renderSidePanel(mon, isBank, boxIdx, slotIdx) {
+    if (!mon) {
+      return el('div', { className: 'pk-card pk-empty', text: '포켓몬을 선택하면 정보가 표시됩니다.' });
+    }
+    const sp = getSpecies(db, monKey(mon));
+    const { cur, max } = monHp(mon);
+    const canWithdraw = party.length < 6;
+    const moves = normalizeMoves(db, mon);
+
+    return el('div', { className: 'pk-card pk-stack', style: { gap: '8px' } }, [
+      el('div', { className: 'pk-row', style: { gap: '10px' } }, [
+        monSprite(db, mon, 'front', 64),
+        el('div', { className: 'pk-stack', style: { gap: '3px', minWidth: '0' } }, [
+          el('div', { className: 'pk-row', style: { gap: '4px' } }, [
+            el('strong', { text: monName(db, mon) }),
+            genderBadge(mon.gender),
+          ]),
+          el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1} · HP ${cur}/${max}` }),
+          el('div', { className: 'pk-row', style: { gap: '4px' } }, (sp?.types || []).map((t) => typePill(db, t))),
+        ]),
+      ]),
+      el('div', { className: 'pk-xs pk-muted', text: `성격: ${formatNature(db, mon.nature)}` }),
+      el('div', { className: 'pk-xs pk-muted', text: `출신: ${regionNameKo(mon.originRegion || 'sinnoh')}` }),
+      moves.length
+        ? el('div', { className: 'pk-row', style: { gap: '4px' } }, moves.map((m) =>
+            el('span', { className: 'pk-pill', text: m.info?.nameKo || m.slug }),
+          ))
+        : null,
+      el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
+        isBank
+          ? el('button', {
+              type: 'button',
+              className: 'pk-btn pk-btn-sm pk-btn-primary',
+              disabled: !bankUnlocked || !canWithdraw || typeof onWithdrawBank !== 'function',
+              text: !bankUnlocked ? '챔피언 클리어 후 꺼내기' : canWithdraw ? '파티로 꺼내기' : '파티가 가득 참',
+              onClick: () => onWithdrawBank?.(slotIdx),
+            })
+          : el('button', {
+              type: 'button',
+              className: 'pk-btn pk-btn-sm pk-btn-primary',
+              disabled: !canWithdraw || typeof onWithdraw !== 'function',
+              text: canWithdraw ? '파티로 꺼내기' : '파티가 가득 참',
+              onClick: () => onWithdraw?.(boxIdx, slotIdx),
+            }),
+        !isBank && typeof onDepositBank === 'function'
+          ? el('button', {
+              type: 'button',
+              className: 'pk-btn pk-btn-sm',
+              disabled: !bankUnlocked,
+              text: bankUnlocked ? '전국 은행에 보관' : '전국 은행 (챔피언 후 해금)',
+              onClick: () => onDepositBank?.({ source: 'box', boxIdx, slotIdx, mon }),
+            })
+          : null,
+      ]),
+    ]);
+  }
+
+  function renderBody() {
+    bodyWrap.replaceChildren();
+    const isBank = tab === 'bank';
+    const boxIdx = isBank ? -1 : Number(tab.split('-')[1]);
+
+    if (isBank && !bankUnlocked) {
+      bodyWrap.appendChild(el('div', { className: 'pk-card-sub pk-row', style: { gap: '10px' } }, [
+        el('span', { className: 'pk-muted', style: { display: 'inline-flex' } }, iconLock(18)),
+        el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+          el('strong', { text: '전국 은행이 아직 잠겨 있습니다' }),
+          el('span', { className: 'pk-xs pk-muted', text: '신오지방 챔피언을 꺾으면 다른 지방에서 데려온 포켓몬을 꺼내 쓸 수 있어요!' }),
+        ]),
+      ]));
+    }
+
+    const slots = isBank ? bank : boxes[boxIdx];
+    const grid = el('div', { className: 'pk-box-grid' });
+    const count = isBank ? Math.max(12, Math.ceil(slots.length / 6) * 6) : 30;
+    for (let i = 0; i < count; i++) {
+      const mon = slots[i] || null;
+      const lockedView = isBank && !bankUnlocked;
+      const slotBtn = el('button', {
+        type: 'button',
+        className: `pk-box-slot ${mon ? 'is-filled' : ''} ${selectedSlot === i ? 'is-selected' : ''}`,
+        style: lockedView && mon ? { opacity: '0.55' } : undefined,
+        'aria-label': mon ? `${monName(db, mon)} Lv.${mon.level || 1}` : '빈 슬롯',
+        onClick: () => {
+          selectedSlot = mon ? i : null;
+          renderBody();
+        },
+      }, mon ? [
+        monSprite(db, mon, 'box', 36),
+        el('span', { className: 'pk-box-lv', text: `${mon.level || 1}` }),
+      ] : []);
+      grid.appendChild(slotBtn);
+    }
+
+    const selMon = selectedSlot != null ? slots[selectedSlot] || null : null;
+    bodyWrap.appendChild(el('div', { className: 'pk-pc-layout' }, [
+      grid,
+      renderSidePanel(selMon, isBank, boxIdx, selectedSlot),
+    ]));
+
+    // 하단 파티 보관 바
+    const strip = el('div', { className: 'pk-party-strip' });
+    party.forEach((mon, pIdx) => {
+      const disabled = party.length <= 1 || (isBank ? (!bankUnlocked || typeof onDepositBank !== 'function') : typeof onDeposit !== 'function');
+      strip.appendChild(el('button', {
+        type: 'button',
+        className: 'pk-strip-slot',
+        disabled,
+        onClick: () => {
+          if (isBank) onDepositBank?.(pIdx);
+          else onDeposit?.(pIdx, boxIdx);
+        },
+      }, [
+        monSprite(db, mon, 'box', 32),
+        el('span', { text: monName(db, mon), style: { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }),
+        el('span', { className: 'pk-xs pk-muted', text: isBank ? '은행 보관' : '박스 보관' }),
+      ]));
+    });
+
+    bodyWrap.appendChild(el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
+      el('div', { className: 'pk-row-between' }, [
+        el('span', { className: 'pk-xs pk-muted', text: isBank ? '현재 파티 → 전국 은행에 넣기 (최소 1마리 유지)' : `현재 파티 → 박스 ${boxIdx + 1}에 보관 (최소 1마리 유지)` }),
+        el('span', { className: 'pk-xs pk-muted', text: `파티 ${party.length}/6` }),
+      ]),
+      strip,
+    ]));
+  }
+
+  renderTabs();
+  renderBody();
+
+  const { backdrop } = createModal({
+    name: 'pc-box',
+    title: 'PC 박스 · 전국 은행',
+    subtitle: bankUnlocked ? '전국 연동 해금' : '챔피언 후 전국 연동',
+    size: 'pk-modal-lg',
+    onClose,
+    bodyChildren: [tabsEl, bodyWrap],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 7. Pokedex (Sinnoh 210 + extra caught forms)
+// ---------------------------------------------------------------------------
+
+export function renderPokedex(db, regionState, { onClose } = {}) {
+  const { seen, caught } = getDexSets(regionState);
+  const sinnohOrder = getSinnohOrder(db);
+  const sinnohSet = new Set(sinnohOrder);
+  const extraKeys = [...new Set([...seen, ...caught])].filter((k) => !sinnohSet.has(k) && getSpecies(db, k));
+  const allKeys = [...sinnohOrder, ...extraKeys];
+
+  let filter = 'all';
+  let query = '';
+  let selectedKey = sinnohOrder[0] || allKeys[0] || null;
+
+  const sinnohSeen = sinnohOrder.filter((k) => seen.has(k)).length;
+  const sinnohCaught = sinnohOrder.filter((k) => caught.has(k)).length;
+
+  const searchInput = el('input', {
+    type: 'search',
+    className: 'pk-input',
+    placeholder: '이름 또는 번호 검색 (예: 모부기, Garchomp, 1)',
+    'aria-label': '도감 검색',
+    onInput: (e) => {
+      query = e.target.value.trim().toLowerCase();
+      renderGrid();
+    },
+  });
+
+  const filterBar = el('div', { className: 'pk-tabs' });
+  const gridEl = el('div', { className: 'pk-dex-grid' });
+  const detailEl = el('div', { className: 'pk-card' });
+
+  const FILTERS = [
+    ['all', '전체'],
+    ['seen', '발견'],
+    ['caught', '포획'],
+    ['unseen', '미발견'],
+  ];
+
+  function renderFilters() {
+    filterBar.replaceChildren(...FILTERS.map(([id, label]) =>
+      el('button', {
+        type: 'button',
+        className: `pk-tab ${filter === id ? 'is-active' : ''}`,
+        text: label,
+        onClick: () => {
+          filter = id;
+          renderFilters();
+          renderGrid();
+        },
+      }),
+    ));
+  }
+
+  function renderDetail() {
+    detailEl.replaceChildren();
+    const key = selectedKey;
+    const sp = getSpecies(db, key);
+    if (!sp) {
+      detailEl.appendChild(el('div', { className: 'pk-empty', text: '도감 항목을 선택하세요.' }));
+      return;
+    }
+    const isCaught = caught.has(key);
+    const isSeen = seen.has(key);
+    const noText = sp.sinnohNo ? `No.${String(sp.sinnohNo).padStart(3, '0')}` : `전국 ${sp.dexId}`;
+
+    if (!isSeen && !isCaught) {
+      detailEl.appendChild(el('div', { className: 'pk-stack', style: { alignItems: 'center', textAlign: 'center', padding: '18px 8px', gap: '8px' } }, [
+        el('div', { className: 'pk-pill', text: noText }),
+        el('div', { style: { fontSize: '36px', color: 'var(--muted)', lineHeight: '1' }, text: '?' }),
+        el('strong', { text: '???' }),
+        el('span', { className: 'pk-xs pk-muted', text: '아직 발견하지 못한 포켓몬입니다.' }),
+      ]));
+      return;
+    }
+
+    const bs = sp.baseStats || {};
+    const bst = STAT_META.reduce((s, [k]) => s + Number(bs[k] || 0), 0);
+    const abilityList = (sp.abilities || []).map((slug) => getAbility(db, slug)?.nameKo || slug);
+
+    detailEl.appendChild(el('div', { className: 'pk-stack', style: { gap: '8px' } }, [
+      el('div', { className: 'pk-row-between' }, [
+        el('span', { className: 'pk-xs pk-muted', text: noText }),
+        el('span', { className: `pk-pill ${isCaught ? 'pk-pill-good' : ''}`, text: isCaught ? '포획' : '발견' }),
+      ]),
+      el('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' } }, [
+        makeImg(sp.sprites?.front || `pokemon/front/${key}.png`, sp.nameKo, {
+          size: 84,
+          pixel: true,
+        }),
+        el('strong', { text: `${sp.nameKo}${sp.formKo ? ` (${sp.formKo})` : ''}`, style: { fontSize: '15px' } }),
+        el('span', { className: 'pk-xs pk-muted', text: sp.nameEn || '' }),
+        el('div', { className: 'pk-row', style: { gap: '4px', justifyContent: 'center' } }, (sp.types || []).map((t) => typePill(db, t))),
+      ]),
+      isCaught ? el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
+        el('div', { className: 'pk-row-between pk-xs pk-muted' }, [
+          el('span', { text: `키 ${sp.heightM ?? '-'}m` }),
+          el('span', { text: `몸무게 ${sp.weightKg ?? '-'}kg` }),
+        ]),
+        el('div', { className: 'pk-xs pk-muted', text: `특성: ${abilityList.join(' / ') || '-'}` }),
+        el('div', { className: 'pk-row-between pk-xs' }, [
+          el('strong', { text: '종족값' }),
+          el('span', { className: 'pk-muted', text: `합계 ${bst}` }),
+        ]),
+        el('div', { className: 'pk-mini-stats' }, STAT_META.map(([k, label]) => {
+          const val = Number(bs[k] || 0);
+          return el('div', { className: 'pk-mini-stat-row' }, [
+            el('span', { className: 'pk-muted', text: label }),
+            el('div', { className: 'pk-bar-track', style: { height: '5px' } }, [
+              el('div', { className: 'pk-bar-fill', style: { width: `${Math.min(100, Math.round((val / 160) * 100))}%`, backgroundColor: 'var(--brand)' } }),
+            ]),
+            el('span', { text: String(val), style: { textAlign: 'right' } }),
+          ]);
+        })),
+        Array.isArray(sp.evolutions) && sp.evolutions.length
+          ? el('div', { className: 'pk-stack', style: { gap: '4px' } }, [
+              el('span', { className: 'pk-xs pk-muted', text: '진화' }),
+              el('div', { className: 'pk-row', style: { gap: '4px' } }, sp.evolutions.map((ev) => {
+                const toSp = getSpecies(db, ev.toKey);
+                if (!toSp) return null;
+                return el('button', {
+                  type: 'button',
+                  className: 'pk-btn pk-btn-sm',
+                  text: `→ ${toSp.nameKo}`,
+                  onClick: () => {
+                    selectedKey = ev.toKey;
+                    renderGrid();
+                    renderDetail();
+                  },
+                });
+              })),
+            ])
+          : null,
+      ]) : el('div', { className: 'pk-xs pk-muted', style: { textAlign: 'center' }, text: '포획하면 상세 종족값과 진화 정보를 볼 수 있습니다.' }),
+    ]));
+    if (!isCaught && isSeen) {
+      const img = detailEl.querySelector('img');
+      if (img) img.style.opacity = '0.6';
+    }
+  }
+
+  function renderGrid() {
+    gridEl.replaceChildren();
+    const filtered = allKeys.filter((key) => {
+      const sp = getSpecies(db, key);
+      if (!sp) return false;
+      const isCaught = caught.has(key);
+      const isSeen = seen.has(key);
+      if (filter === 'seen' && !isSeen) return false;
+      if (filter === 'caught' && !isCaught) return false;
+      if (filter === 'unseen' && isSeen) return false;
+      if (!query) return true;
+      const noStr = sp.sinnohNo ? String(sp.sinnohNo) : String(sp.dexId || '');
+      const matchSeen = isSeen && (
+        (sp.nameKo || '').toLowerCase().includes(query) ||
+        (sp.nameEn || '').toLowerCase().includes(query)
+      );
+      return matchSeen || noStr.includes(query) || noStr.padStart(3, '0').includes(query);
+    });
+
+    if (!filtered.length) {
+      gridEl.appendChild(el('div', { className: 'pk-empty', style: { gridColumn: '1 / -1' }, text: '조건에 맞는 포켓몬이 없습니다.' }));
+      return;
+    }
+
+    for (const key of filtered) {
+      const sp = getSpecies(db, key);
+      const isCaught = caught.has(key);
+      const isSeen = seen.has(key);
+      const noText = sp.sinnohNo ? String(sp.sinnohNo).padStart(3, '0') : `EX`;
+      gridEl.appendChild(el('button', {
+        type: 'button',
+        className: `pk-dex-cell ${!isSeen ? 'is-unseen' : isCaught ? 'is-caught' : 'is-seen'} ${selectedKey === key ? 'is-selected' : ''}`,
+        onClick: () => {
+          selectedKey = key;
+          renderGrid();
+          renderDetail();
+        },
+      }, [
+        isCaught ? el('span', { className: 'pk-dex-dot', title: '포획함' }) : null,
+        el('span', { className: 'pk-xs pk-muted', style: { fontSize: '10px' }, text: noText }),
+        isSeen
+          ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, sp.nameKo, { size: 34, pixel: true })
+          : el('span', { style: { width: '34px', height: '34px', display: 'grid', placeItems: 'center', color: 'var(--muted)', fontSize: '16px', fontWeight: '700' }, text: '?' }),
+        el('span', {
+          className: 'pk-xs',
+          style: { fontSize: '11px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+          text: isSeen ? sp.nameKo : '???',
+        }),
+      ]));
+    }
+  }
+
+  renderFilters();
+  renderGrid();
+  renderDetail();
+
+  const { backdrop } = createModal({
+    name: 'pokedex',
+    title: '신오 도감',
+    subtitle: `발견 ${sinnohSeen} / ${sinnohOrder.length || 210} · 포획 ${sinnohCaught} / ${sinnohOrder.length || 210}`,
+    size: 'pk-modal-lg',
+    onClose,
+    bodyChildren: [
+      el('div', { className: 'pk-row-between', style: { gap: '8px' } }, [
+        el('div', { style: { flex: '1 1 220px', minWidth: '0' } }, [searchInput]),
+        filterBar,
+      ]),
+      el('div', { className: 'pk-dex-layout' }, [gridEl, detailEl]),
+    ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 8. Trainer Card (8 Badges on authentic Pt Badge Case + HoF)
+// ---------------------------------------------------------------------------
+
+function cardRank(badgeCount, cleared) {
+  if (cleared) return { cls: 'rank-black', label: '신오 챔피언' };
+  if (badgeCount >= 8) return { cls: 'rank-gold', label: '골드 카드' };
+  if (badgeCount >= 6) return { cls: 'rank-silver', label: '실버 카드' };
+  if (badgeCount >= 3) return { cls: 'rank-bronze', label: '브론즈 카드' };
+  return { cls: 'rank-normal', label: '도전자' };
+}
+
+export function renderTrainerCard(db, regionState, { onClose } = {}) {
+  const badges = getRules(db).badges || [];
+  const badgeCount = getBadgeCount(regionState);
+  const cleared = Boolean(regionState?.championCleared);
+  const rank = cardRank(badgeCount, cleared);
+  const gender = getPlayerGender(regionState);
+  const name = getPlayerName(regionState);
+  const dexCaught = getDexSets(regionState).caught.size;
+
+  const badgeCaption = el('div', { className: 'pk-xs pk-muted', style: { textAlign: 'center', minHeight: '18px' }, text: '배지를 눌러 관장 정보를 확인하세요.' });
+
+  const badgeCase = el('div', { className: 'pk-badge-case' }, [
+    makeImg('ui/badge_case.png', '신오 배지 케이스', { cls: 'pk-map-img', pixel: true }),
+  ]);
+
+  badges.slice(0, 8).forEach((badge, i) => {
+    const slot = BADGE_SLOTS[i];
+    if (!slot) return;
+    const earned = hasBadge(regionState, badge);
+    badgeCase.appendChild(el('button', {
+      type: 'button',
+      className: `pk-badge-slot-btn ${earned ? 'is-earned' : 'is-missing'}`,
+      style: {
+        left: `${(slot.x / 256) * 100}%`,
+        top: `${(slot.y / 192) * 100}%`,
+        width: `${(slot.w / 256) * 100}%`,
+        height: `${(slot.w / 192) * 100}%`,
+      },
+      'aria-label': badge.nameKo,
+      onClick: () => {
+        badgeCaption.textContent = earned
+          ? `${badge.nameKo} · ${badge.cityKo} 관장 ${badge.leaderNameKo} (레벨 캡 ${badge.levelCap})`
+          : `미획득 배지 · ${badge.cityKo} 관장 ${badge.leaderNameKo} 격파 시 획득`;
+      },
+    }, [makeImg(badge.icon || `ui/badge_${badge.index}.png`, badge.nameKo, { pixel: true })]));
+  });
+
+  const stats = [
+    ['보유 금액', formatMoney(getMoney(regionState))],
+    ['승리 배틀', `${getWonBattles(regionState)}회`],
+    ['총 배틀 턴', `${getTotalTurns(regionState)}턴`],
+    ['사용 학습 포인트', `${getPointsSpent(regionState)}P`],
+    ['도감 포획', `${dexCaught}마리`],
+    ['획득 배지', `${badgeCount} / 8`],
+  ];
+
+  const cardEl = el('div', { className: `pk-tcard ${rank.cls}` }, [
+    el('div', { className: 'pk-stack', style: { gap: '10px', minWidth: '0' } }, [
+      el('div', { className: 'pk-row-between' }, [
+        el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+          el('strong', { text: name, style: { fontSize: '20px' } }),
+          el('span', { className: 'pk-xs pk-muted', text: `${regionNameKo(regionState?.regionId || 'sinnoh')} · ${rank.label}` }),
+        ]),
+        el('span', { className: `pk-pill ${cleared ? 'pk-pill-good' : ''}`, text: cleared ? '챔피언' : '도전자' }),
+      ]),
+      el('div', { className: 'pk-tcard-stats' }, stats.map(([label, value]) =>
+        el('div', { className: 'pk-stack', style: { gap: '1px' } }, [
+          el('span', { className: 'pk-xs pk-muted', text: label }),
+          el('strong', { text: value, style: { fontSize: '14px' } }),
+        ]),
+      )),
+    ]),
+    el('div', { style: { display: 'flex', justifyContent: 'center' } }, [
+      trainerImg(gender === 'female' ? 'female_front' : 'male_front', name, 108),
+    ]),
+  ]);
+
+  const rawHof = regionState?.hallOfFame || regionState?.hofHistory || regionState?.hof || [];
+  const hofList = Array.isArray(rawHof) ? rawHof : [];
+  const hofEl = el('div', { className: 'pk-stack', style: { gap: '8px' } }, [
+    el('strong', { text: '전당 등록 기록', style: { fontSize: '14px' } }),
+  ]);
+
+  if (!hofList.length) {
+    hofEl.appendChild(el('div', { className: 'pk-empty', text: '아직 전당 등록 기록이 없습니다.' }));
+  } else {
+    hofList.slice().reverse().forEach((entry, idx) => {
+      const partyArr = Array.isArray(entry) ? entry : (entry?.party || []);
+      const rawDate = entry?.clearedAt || entry?.date || '';
+      const formatted = typeof rawDate === 'number'
+        ? new Date(rawDate).toLocaleDateString('ko-KR')
+        : rawDate ? String(rawDate).slice(0, 10) : '';
+      hofEl.appendChild(el('div', { className: 'pk-card-sub pk-stack', style: { gap: '6px' } }, [
+        el('div', { className: 'pk-row-between pk-xs pk-muted' }, [
+          el('strong', { text: `${hofList.length - idx}회차 챔피언`, style: { color: 'var(--ink)' } }),
+          el('span', { text: formatted }),
+        ]),
+        el('div', { className: 'pk-row', style: { gap: '8px' } }, partyArr.map((mon) =>
+          el('div', { className: 'pk-row', style: { gap: '4px' } }, [
+            monSprite(db, mon, 'box', 32),
+            el('span', { className: 'pk-xs', text: `${monName(db, mon)} Lv.${mon.level || 1}` }),
+          ]),
+        )),
+      ]));
+    });
+  }
+
+  const { backdrop } = createModal({
+    name: 'trainer-card',
+    title: '트레이너 카드',
+    subtitle: `${badgeCount}/8 배지`,
+    size: 'pk-modal-md',
+    onClose,
+    bodyChildren: [
+      cardEl,
+      el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
+        el('strong', { text: '배지 케이스', style: { fontSize: '14px' } }),
+        badgeCase,
+        badgeCaption,
+      ]),
+      hofEl,
+    ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 9. Friendly Shop (Buy / Sell + Premier Ball x10 bonus)
+// ---------------------------------------------------------------------------
+
+export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = {}) {
+  let tab = 'buy';
+  const buyQtys = new Map();
+  const sellQtys = new Map();
+
+  const moneyEl = el('span', { className: 'pk-pill', text: `보유 금액: ${formatMoney(getMoney(regionState))}` });
+  const tabsEl = el('div', { className: 'pk-tabs' });
+  const listEl = el('div', { className: 'pk-item-list' });
+
+  const buyEntries = (Array.isArray(stock) ? stock : [])
+    .map((entry) => {
+      const slug = typeof entry === 'string' ? entry : entry?.slug;
+      const item = getItem(db, slug);
+      if (!item) return null;
+      const price = Number(entry?.price ?? item.buyPrice ?? 0);
+      return price > 0 ? { slug, price, item } : null;
+    })
+    .filter(Boolean);
+
+  function renderTabs() {
+    tabsEl.replaceChildren(
+      el('button', {
+        type: 'button',
+        className: `pk-tab ${tab === 'buy' ? 'is-active' : ''}`,
+        text: '구매',
+        onClick: () => { tab = 'buy'; renderTabs(); renderList(); },
+      }),
+      el('button', {
+        type: 'button',
+        className: `pk-tab ${tab === 'sell' ? 'is-active' : ''}`,
+        text: '판매',
+        onClick: () => { tab = 'sell'; renderTabs(); renderList(); },
+      }),
+    );
+  }
+
+  function renderList() {
+    listEl.replaceChildren();
+    const money = getMoney(regionState);
+    moneyEl.textContent = `보유 금액: ${formatMoney(money)}`;
+
+    if (tab === 'buy') {
+      if (!buyEntries.length) {
+        listEl.appendChild(el('div', { className: 'pk-empty', text: '현재 구매 가능한 도구가 없습니다.' }));
+        return;
+      }
+      for (const { slug, price, item } of buyEntries) {
+        const qty = buyQtys.get(slug) || 1;
+        const total = price * qty;
+        const canAfford = money >= total;
+        const ownedCount = Number(regionState?.bag?.[slug] || 0);
+        const qtyGroup = el('div', { className: 'pk-qty-group' }, [1, 5, 10].map((n) =>
+          el('button', {
+            type: 'button',
+            className: `pk-qty-btn ${qty === n ? 'is-active' : ''}`,
+            text: String(n),
+            onClick: () => { buyQtys.set(slug, n); renderList(); },
+          }),
+        ));
+
+        listEl.appendChild(el('div', { className: 'pk-item-row' }, [
+          itemImg(item, 36),
+          el('div', { className: 'pk-item-info' }, [
+            el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+              el('strong', { text: item.nameKo }),
+              el('span', { className: 'pk-xs pk-muted', text: `${formatMoney(price)}` }),
+              ownedCount > 0 ? el('span', { className: 'pk-xs pk-muted', text: `(보유 ${ownedCount})` }) : null,
+            ]),
+            el('span', { className: 'pk-xs pk-muted', text: item.effectKo || '' }),
+            slug === 'poke-ball'
+              ? el('span', { className: 'pk-xs', style: { color: 'var(--brand)', fontWeight: '600' }, text: '몬스터볼 10개 구매 시 프레미어볼 +1 증정!' })
+              : null,
+          ]),
+          el('div', { className: 'pk-item-actions' }, [
+            qtyGroup,
+            el('button', {
+              type: 'button',
+              className: 'pk-btn pk-btn-sm pk-btn-primary',
+              disabled: !canAfford || typeof onBuy !== 'function',
+              text: `${formatMoney(total)} 구매`,
+              onClick: () => onBuy?.(slug, qty, total),
+            }),
+          ]),
+        ]));
+      }
+      return;
+    }
+
+    const bag = regionState?.bag || {};
+    const sellEntries = Object.entries(bag)
+      .filter(([, count]) => Number(count) > 0)
+      .map(([slug, count]) => {
+        const item = getItem(db, slug);
+        if (!item) return null;
+        const unitSell = Number(item.sellPrice ?? Math.floor(Number(item.buyPrice || 0) / 2));
+        return unitSell > 0 ? { slug, count: Number(count), unitSell, item } : null;
+      })
+      .filter(Boolean);
+
+    if (!sellEntries.length) {
+      listEl.appendChild(el('div', { className: 'pk-empty', text: '판매할 수 있는 도구가 없습니다.' }));
+      return;
+    }
+
+    for (const { slug, count, unitSell, item } of sellEntries) {
+      const sel = sellQtys.get(slug) || 1;
+      const qty = sel === 'all' ? count : Math.min(count, Number(sel));
+      const total = unitSell * qty;
+      const qtyGroup = el('div', { className: 'pk-qty-group' }, [
+        [1, '1'],
+        [5, '5'],
+        ['all', '전체'],
+      ].map(([v, label]) =>
+        el('button', {
+          type: 'button',
+          className: `pk-qty-btn ${sel === v ? 'is-active' : ''}`,
+          text: label,
+          onClick: () => { sellQtys.set(slug, v); renderList(); },
+        }),
+      ));
+
+      listEl.appendChild(el('div', { className: 'pk-item-row' }, [
+        itemImg(item, 36),
+        el('div', { className: 'pk-item-info' }, [
+          el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+            el('strong', { text: item.nameKo }),
+            el('span', { className: 'pk-pill', text: `×${count}` }),
+          ]),
+          el('span', { className: 'pk-xs pk-muted', text: `판매가 개당 ${formatMoney(unitSell)} (50%)` }),
+        ]),
+        el('div', { className: 'pk-item-actions' }, [
+          qtyGroup,
+          el('button', {
+            type: 'button',
+            className: 'pk-btn pk-btn-sm',
+            disabled: typeof onSell !== 'function',
+            text: `+${formatMoney(total)} 판매`,
+            onClick: () => onSell?.(slug, qty, total),
+          }),
+        ]),
+      ]));
+    }
+  }
+
+  renderTabs();
+  renderList();
+
+  const { backdrop } = createModal({
+    name: 'shop',
+    title: '프렌들리숍',
+    size: 'pk-modal-lg',
+    onClose,
+    bodyChildren: [
+      el('div', { className: 'pk-card-sub pk-row-between' }, [
+        el('div', { className: 'pk-row', style: { gap: '10px' } }, [
+          trainerImg('clerk', '점원', 48),
+          el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+            el('strong', { text: '어서 오세요! 무엇을 도와드릴까요?' }),
+            el('span', { className: 'pk-xs pk-muted', text: '배지가 늘어날수록 더 다양한 볼과 회복 도구가 입고됩니다.' }),
+          ]),
+        ]),
+        moneyEl,
+      ]),
+      tabsEl,
+      listEl,
+    ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 10. Move Learn Modal
+// ---------------------------------------------------------------------------
+
+export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip } = {}) {
+  const newMove = getMove(db, newMoveSlug);
+  const existing = normalizeMoves(db, mon);
+
+  const newCard = el('div', { className: 'pk-move-card is-new' }, [
+    el('div', { className: 'pk-row-between' }, [
+      el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+        el('span', { className: 'pk-pill pk-pill-good', text: '새 기술' }),
+        el('strong', { text: newMove?.nameKo || newMoveSlug }),
+      ]),
+      newMove?.type ? typePill(db, newMove.type) : null,
+    ]),
+    el('div', { className: 'pk-row pk-xs pk-muted', style: { gap: '8px' } }, [
+      el('span', { text: CATEGORY_KO[newMove?.category] || '-' }),
+      el('span', { text: `위력 ${newMove?.power ?? '-'}` }),
+      el('span', { text: `명중 ${newMove?.accuracy ?? '-'}` }),
+      el('span', { text: `PP ${newMove?.pp ?? '-'}` }),
+    ]),
+    el('span', { className: 'pk-xs pk-muted', text: newMove?.descKo || '' }),
+  ]);
+
+  const existingGrid = el('div', { className: 'pk-move-grid' }, existing.map((m, idx) =>
+    el('button', {
+      type: 'button',
+      className: 'pk-move-card is-pick',
+      onClick: () => onReplace?.(idx),
+    }, [
+      el('div', { className: 'pk-row-between', style: { width: '100%', gap: '6px' } }, [
+        el('strong', { text: m.info?.nameKo || m.slug }),
+        m.info?.type ? typePill(db, m.info.type) : null,
+      ]),
+      el('div', { className: 'pk-row pk-xs pk-muted', style: { gap: '8px' } }, [
+        el('span', { text: CATEGORY_KO[m.info?.category] || '-' }),
+        el('span', { text: `위력 ${m.info?.power ?? '-'}` }),
+        el('span', { text: `명중 ${m.info?.accuracy ?? '-'}` }),
+        el('span', { text: `PP ${m.pp}/${m.maxPp}` }),
+      ]),
+      el('span', { className: 'pk-xs pk-muted', text: m.info?.descKo || '' }),
+      el('span', { className: 'pk-xs', style: { color: 'var(--bad)', fontWeight: '650', marginTop: '2px' }, text: '이 기술을 잊고 배우기' }),
+    ]),
+  ));
+
+  const { backdrop } = createModal({
+    name: 'move-learn',
+    title: '기술 배우기',
+    subtitle: `${monName(db, mon)} · Lv.${mon?.level || 1}`,
+    size: 'pk-modal-md',
+    allowClose: true,
+    onClose: onSkip,
+    bodyChildren: [
+      el('div', { className: 'pk-row', style: { gap: '10px' } }, [
+        monSprite(db, mon, 'box', 48),
+        el('span', {
+          className: 'pk-small',
+          text: `${monName(db, mon)}이(가) 새 기술을 배우려 합니다. 잊게 할 기술을 선택하세요.`,
+        }),
+      ]),
+      newCard,
+      existingGrid,
+    ],
+    footChildren: [
+      el('button', {
+        type: 'button',
+        className: 'pk-btn',
+        text: '배우지 않기',
+        onClick: () => onSkip?.(),
+      }),
+    ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 11. Evolution Modal
+// ---------------------------------------------------------------------------
+
+export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {}) {
+  const fromSp = getSpecies(db, monKey(mon));
+  const toSp = getSpecies(db, toKey);
+  const fromName = fromSp?.nameKo || monName(db, mon);
+  const toName = toSp?.nameKo || String(toKey);
+
+  const { backdrop } = createModal({
+    name: 'evolution',
+    title: '진화 확인',
+    subtitle: `${fromName} → ${toName}`,
+    size: 'pk-modal-sm',
+    allowClose: true,
+    onClose: onCancel,
+    bodyChildren: [
+      el('div', { className: 'pk-evo-stage' }, [
+        el('div', { className: 'pk-stack', style: { alignItems: 'center', gap: '4px' } }, [
+          monSprite(db, mon, 'front', 88),
+          el('strong', { text: fromName }),
+          el('div', { className: 'pk-row', style: { gap: '4px' } }, (fromSp?.types || []).map((t) => typePill(db, t))),
+        ]),
+        el('span', { className: 'pk-muted', style: { display: 'inline-flex' } }, iconArrowRight(24)),
+        el('div', { className: 'pk-stack', style: { alignItems: 'center', gap: '4px' } }, [
+          makeImg(toSp?.sprites?.front || `pokemon/front/${String(toKey).replace('-', '_')}.png`, toName, { size: 88, pixel: true }),
+          el('strong', { text: toName }),
+          el('div', { className: 'pk-row', style: { gap: '4px' } }, (toSp?.types || []).map((t) => typePill(db, t))),
+        ]),
+      ]),
+      el('div', { className: 'pk-small pk-muted', style: { textAlign: 'center' }, text: `오잉? ${monName(db, mon)}의 상태가 이상하다! ${toName}(으)로 진화할 수 있습니다.` }),
+    ],
+    footChildren: [
+      el('button', {
+        type: 'button',
+        className: 'pk-btn',
+        text: '진화 취소',
+        onClick: () => onCancel?.(),
+      }),
+      el('button', {
+        type: 'button',
+        className: 'pk-btn pk-btn-primary',
+        text: '진화시키기',
+        onClick: () => onConfirm?.(),
+      }),
+    ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 12. Hall of Fame Modal
+// ---------------------------------------------------------------------------
+
+export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegions } = {}) {
+  const rawHof = regionState?.hallOfFame || regionState?.hofHistory || regionState?.hof || [];
+  const latest = Array.isArray(rawHof) && rawHof.length ? rawHof[rawHof.length - 1] : null;
+  const party = Array.isArray(latest) ? latest : (Array.isArray(latest?.party) && latest.party.length ? latest.party : getParty(regionState));
+  const gender = getPlayerGender(regionState);
+  const name = getPlayerName(regionState);
+
+  const partyGrid = el('div', { className: 'pk-hof-party' }, party.map((mon) =>
+    el('div', { className: 'pk-hof-mon' }, [
+      monSprite(db, mon, 'front', 64),
+      el('strong', { text: monName(db, mon), style: { fontSize: '13px' } }),
+      el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1}` }),
+    ]),
+  ));
+
+  const { backdrop } = createModal({
+    name: 'hall-of-fame',
+    title: '신오지방 챔피언 등극!',
+    subtitle: '전당 등록 완료',
+    size: 'pk-modal-md',
+    allowClose: Boolean(onContinue),
+    onClose: onContinue,
+    bodyChildren: [
+      el('div', { className: 'pk-card-sub pk-row', style: { gap: '12px' } }, [
+        trainerImg(gender === 'female' ? 'female_front' : 'male_front', name, 64),
+        el('div', { className: 'pk-stack', style: { gap: '4px', minWidth: '0' } }, [
+          el('strong', { text: `축하합니다, ${name} 챔피언!`, style: { fontSize: '16px' } }),
+          el('span', { className: 'pk-xs pk-muted', text: '신오지방의 모든 시련을 넘어 전당에 이름을 새겼습니다.' }),
+          el('span', { className: 'pk-pill pk-pill-good', style: { alignSelf: 'flex-start' }, text: '전국 은행(다른 지방 포켓몬 연동) 해금됨!' }),
+        ]),
+      ]),
+      partyGrid,
+    ],
+    footChildren: [
+      typeof onOpenRegions === 'function'
+        ? el('button', {
+            type: 'button',
+            className: 'pk-btn',
+            text: '지방 선택 허브',
+            onClick: () => onOpenRegions(),
+          })
+        : null,
+      el('button', {
+        type: 'button',
+        className: 'pk-btn pk-btn-primary',
+        text: '포스트게임 계속하기',
+        onClick: () => onContinue?.(),
+      }),
+    ],
+  });
+  return backdrop;
+}

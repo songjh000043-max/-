@@ -1,0 +1,1249 @@
+/**
+ * Pokémon Sinnoh (Pt story + Gen 9 mechanics + Option A DS pixel art)
+ * Entry module for Daily Cards v2 Game Mode (BRIDGE v1).
+ */
+
+import {
+  createEmptyRegionState,
+  depositToCrossRegionBank,
+  depositToPC,
+  loadSave,
+  saveState,
+  withdrawFromCrossRegionBank,
+  withdrawFromPC,
+} from './engine/state.mjs';
+import {
+  createMon,
+  evolveMon,
+  getTypeEffectiveness,
+  learnOrReplaceMove,
+} from './engine/pokemon.mjs';
+import { createBattle, stepBattle } from './engine/battle.mjs';
+import {
+  advanceStage,
+  applyRepel,
+  buyItem,
+  flyTo,
+  getMartStock,
+  getStage,
+  getStageProgressSummary,
+  pickStarter,
+  rollWildEncounter,
+  sellItem,
+  useFieldItem,
+  usePokemonCenter,
+} from './engine/story.mjs';
+import { createStageUI } from './ui/stage.mjs';
+import { renderControls } from './ui/battle_controls.mjs';
+import {
+  ensureMenuStyles,
+  renderBag,
+  renderEvolutionModal,
+  renderHallOfFameModal,
+  renderMoveLearnModal,
+  renderParty,
+  renderPCBox,
+  renderPokedex,
+  renderRegionHub,
+  renderShop,
+  renderStarterPicker,
+  renderTownMap,
+  renderTrainerCard,
+} from './ui/menus.mjs';
+
+const DATA_FILES = [
+  ['pokedex', 'pokedex.json'],
+  ['moves', 'moves.json'],
+  ['abilities', 'abilities.json'],
+  ['items', 'items.json'],
+  ['rules', 'rules.json'],
+  ['regions', 'regions.json'],
+  ['story', 'sinnoh_story.json'],
+];
+
+let cachedDbPromise = null;
+
+function ensureStylesheet() {
+  if (!document.getElementById('pk-game-style')) {
+    const link = document.createElement('link');
+    link.id = 'pk-game-style';
+    link.rel = 'stylesheet';
+    link.href = new URL('./style.css', import.meta.url).href;
+    document.head.appendChild(link);
+  }
+  ensureMenuStyles();
+}
+
+function loadDB() {
+  if (cachedDbPromise) return cachedDbPromise;
+  cachedDbPromise = (async () => {
+    const base = new URL('./data/', import.meta.url);
+    const entries = await Promise.all(
+      DATA_FILES.map(async ([key, fname]) => {
+        const res = await fetch(new URL(fname, base).href);
+        if (!res.ok) throw new Error(`데이터를 불러오지 못했어요: ${fname}`);
+        return [key, await res.json()];
+      }),
+    );
+    return Object.fromEntries(entries);
+  })().catch((err) => {
+    cachedDbPromise = null;
+    throw err;
+  });
+  return cachedDbPromise;
+}
+
+function clone(v) {
+  if (v === undefined) return undefined;
+  if (typeof structuredClone === 'function') return structuredClone(v);
+  return JSON.parse(JSON.stringify(v));
+}
+
+function isLocalHost() {
+  const h = globalThis.location?.hostname || '';
+  return h === 'localhost' || h === '127.0.0.1';
+}
+
+export async function mount(host, api) {
+  ensureStylesheet();
+  const db = await loadDB();
+  let save = await loadSave(api);
+  if (!save.regions) save.regions = {};
+  if (!save.regions.sinnoh) save.regions.sinnoh = createEmptyRegionState('sinnoh');
+
+  let disposed = false;
+  let busy = false;
+  let battleSubView = 'root';
+  let bagTab = 'balls';
+  let lowPointsMsg = '';
+  let whiteoutMode = false;
+  let whiteoutMsg = '';
+  let activeModal = null;
+  let lastBattleText = '';
+  let modalOpen = false;
+  const pendingPostBattleQueue = [];
+
+  const toast = (msg) => {
+    if (msg && api?.toast) api.toast(String(msg));
+  };
+
+  function getRegionState() {
+    const rid = save.currentRegion || 'sinnoh';
+    if (!save.regions[rid]) save.regions[rid] = createEmptyRegionState(rid);
+    return save.regions[rid];
+  }
+
+  function persist() {
+    return saveState(api, save);
+  }
+
+  function closeModal() {
+    if (activeModal) {
+      activeModal.remove();
+      activeModal = null;
+      modalOpen = false;
+    }
+  }
+
+  function openModal(node) {
+    closeModal();
+    if (!node || disposed) return;
+    activeModal = node;
+    modalOpen = true;
+    node.addEventListener('click', (ev) => {
+      if (ev.target === node && node.querySelector('[data-pk-close]')) {
+        closeModal();
+      }
+      const closeBtn = ev.target.closest?.('[data-pk-close]');
+      if (closeBtn && node.contains(closeBtn)) {
+        closeModal();
+      }
+    });
+    host.appendChild(node);
+  }
+
+  function buildProgressMeta(stage, summary, regionState) {
+    if (!stage) return null;
+    const ch = (db.story.chapters || []).find((c) => c.chapter === stage.chapter);
+    const label = ch ? `${stage.chapter}장 · ${summary.labelKo}` : summary.labelKo;
+    if (stage.type === 'route' || stage.type === 'gym' || stage.type === 'galactic') {
+      const steps = [];
+      const wildTarget = stage.encounters?.targetWins || 0;
+      if (wildTarget > 0) {
+        const wDone = Math.min(wildTarget, regionState.stageProgress?.wildWins || 0);
+        steps.push({
+          label: `야생 ${wDone}/${wildTarget}`,
+          done: wDone >= wildTarget,
+          active: summary.phase === 'wild',
+        });
+      }
+      const trLen = stage.trainers?.length || 0;
+      if (trLen > 0) {
+        const tDone = Math.min(trLen, regionState.stageProgress?.trainerIdx || 0);
+        steps.push({
+          label: `트레이너 ${tDone}/${trLen}`,
+          done: tDone >= trLen,
+          active: summary.phase === 'trainer',
+        });
+      }
+      if (stage.starterRival) {
+        const rDone = Boolean(regionState.stageProgress?.rivalDone);
+        steps.push({ label: '라이벌', done: rDone, active: Boolean(summary.rivalBattle) });
+      }
+      if (stage.boss) {
+        const bDone = Boolean(regionState.stageProgress?.bossDone);
+        steps.push({
+          label: stage.boss.nameKo || '보스',
+          done: bDone,
+          active: summary.phase === 'boss' && !summary.rivalBattle,
+        });
+      }
+      if (stage.wildBoss) {
+        const wbDone = Boolean(regionState.stageProgress?.wildBossDone);
+        steps.push({ label: stage.wildBoss.nameKo, done: wbDone, active: summary.phase === 'wildBoss' });
+      }
+      if (steps.length > 0) return { label, steps };
+    }
+    return {
+      label,
+      current: summary.current || 0,
+      total: Math.max(1, summary.total || 1),
+    };
+  }
+
+  function updateHeader() {
+    const rs = getRegionState();
+    const summary = getStageProgressSummary(db, rs);
+    const stage = summary.stage;
+    const regionInfo = (db.regions || []).find((r) => r.id === (save.currentRegion || 'sinnoh'));
+    const ch = stage ? (db.story.chapters || []).find((c) => c.chapter === stage.chapter) : null;
+    stageUI.updateHeader({
+      regionName: regionInfo?.nameKo || '신오지방',
+      locationKo: stage?.locationKo || stage?.nameKo || '신오지방',
+      chapterTitle: ch ? `${ch.chapter}장` : '',
+      points: api?.points?.balance?.() ?? 0,
+      money: rs.money || 0,
+      badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
+      repelRemaining: rs.repelRemaining || 0,
+      repelActiveType: rs.repelActiveType,
+      progress: buildProgressMeta(stage, summary, rs),
+    });
+  }
+
+  function toViewBattle(b) {
+    if (!b) return null;
+    const pParty = (b.playerSide?.team || []).map((m, idx) =>
+      idx === b.playerSide.activeIdx ? { ...m, stages: b.playerSide.stages } : m,
+    );
+    const eParty = (b.enemySide?.team || []).map((m, idx) =>
+      idx === b.enemySide.activeIdx ? { ...m, stages: b.enemySide.stages } : m,
+    );
+    const pIdx = b.playerSide?.activeIdx ?? 0;
+    const eIdx = b.enemySide?.activeIdx ?? 0;
+    const lastLog = lastBattleText || (Array.isArray(b.log) && b.log.length ? b.log[b.log.length - 1] : '');
+    return {
+      ...b,
+      isWild: b.kind === 'wild' || b.kind === 'wildBoss',
+      wildCaught: b.outcome === 'caught',
+      playerParty: pParty,
+      playerIndex: pIdx,
+      playerMon: pParty[pIdx] || null,
+      enemyParty: eParty,
+      enemyIndex: eIdx,
+      enemyMon: eParty[eIdx] || null,
+      text: lastLog,
+    };
+  }
+
+  function showTownNpc(stage) {
+    if (stage?.id === 'ch01_sandgem_lab') {
+      return {
+        sprite: 'trainers/rowan.png',
+        nameKo: '마박사',
+        text: stage.descKo || '신오도감과 기본 도구를 챙겼어요. 포켓몬센터·상점·타운맵을 자유롭게 이용하세요.',
+      };
+    }
+    if (stage?.id === 'ch02_jubilife') {
+      return {
+        sprite: 'trainers/policeman.png',
+        nameKo: '핸섬',
+        text: '축복시티에서는 상점과 센터를 이용할 수 있다. 준비가 끝나면 203번도로로 출발하자!',
+      };
+    }
+    if (stage?.id === 'ch05_hearthome_intro') {
+      return {
+        sprite: 'trainers/champion_cynthia.png',
+        nameKo: '난천',
+        text: '연고시티에는 멋진 체육관이 있어. 준비가 되면 다음으로 향해 줘.',
+      };
+    }
+    return {
+      sprite: 'trainers/pokemoncenterlady.png',
+      nameKo: '간호순',
+      text: `${stage?.locationKo || '마을'}에 오신 것을 환영합니다! 회복과 정비를 마친 뒤 다음 모험을 떠나 보세요.`,
+    };
+  }
+
+  function showUnlockedToasts(unlocked) {
+    if (!unlocked) return;
+    if (unlocked.badge) {
+      toast(`${unlocked.badge.nameKo} 획득!`);
+    }
+    if (unlocked.hm) {
+      toast(`비전 스킬 「${unlocked.hm.nameKo}」 해금! (비전 슬롯 불필요)`);
+    }
+    if (unlocked.fly) {
+      const fl = (db.rules.flyLocations || []).find((f) => f.id === unlocked.fly);
+      if (fl) toast(`공중날기 지점 등록: ${fl.nameKo}`);
+    }
+    if (Array.isArray(unlocked.rewards) && unlocked.rewards.length > 0) {
+      const msg = unlocked.rewards
+        .map((r) => `${db.items[r.slug]?.nameKo || r.slug} ×${r.qty}`)
+        .join(', ');
+      toast(`도구 획득: ${msg}`);
+    }
+  }
+
+  function processPostBattleQueue(onDone) {
+    if (pendingPostBattleQueue.length === 0) {
+      onDone();
+      return;
+    }
+    const task = pendingPostBattleQueue.shift();
+    if (task.kind === 'move') {
+      openModal(
+        renderMoveLearnModal(db, task.mon, task.moveSlug, {
+          onReplace: async (slotIdx) => {
+            const rs = getRegionState();
+            const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
+            if (liveMon) {
+              learnOrReplaceMove(db, liveMon, task.moveSlug, slotIdx);
+              const mKo = db.moves[task.moveSlug]?.nameKo || task.moveSlug;
+              toast(`${liveMon.nickname || '포켓몬'}이(가) ${mKo}을(를) 배웠어요!`);
+              await persist();
+            }
+            closeModal();
+            processPostBattleQueue(onDone);
+          },
+          onSkip: () => {
+            closeModal();
+            processPostBattleQueue(onDone);
+          },
+        }),
+      );
+      return;
+    }
+    if (task.kind === 'evo') {
+      openModal(
+        renderEvolutionModal(db, task.mon, task.toKey, {
+          onConfirm: async () => {
+            const rs = getRegionState();
+            const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
+            if (liveMon) {
+              const oldName = liveMon.nickname || db.pokedex.species[liveMon.key]?.nameKo || '포켓몬';
+              evolveMon(db, liveMon, task.toKey);
+              const newName = db.pokedex.species[task.toKey]?.nameKo || '포켓몬';
+              if (!rs.pokedexCaught.includes(task.toKey)) rs.pokedexCaught.push(task.toKey);
+              if (!rs.pokedexSeen.includes(task.toKey)) rs.pokedexSeen.push(task.toKey);
+              toast(`축하해요! ${oldName}이(가) ${newName}(으)로 진화했어요!`);
+              await persist();
+            }
+            closeModal();
+            processPostBattleQueue(onDone);
+          },
+          onCancel: () => {
+            closeModal();
+            processPostBattleQueue(onDone);
+          },
+        }),
+      );
+      return;
+    }
+    processPostBattleQueue(onDone);
+  }
+
+  function renderControlsForCurrent(mode, extra = {}) {
+    const rs = getRegionState();
+    const summary = getStageProgressSummary(db, rs);
+    const stage = summary.stage;
+    const viewBattle = rs.activeBattle ? toViewBattle(rs.activeBattle) : null;
+    renderControls(stageUI.controlsSlot, {
+      mode,
+      db,
+      battle: viewBattle,
+      subView: battleSubView,
+      bagTab,
+      bag: rs.bag,
+      party: viewBattle?.playerParty || rs.party,
+      activeIndex: viewBattle?.playerIndex ?? 0,
+      forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
+      lowPointsMsg,
+      whiteoutMsg,
+      busy,
+      healFree: Boolean(stage?.healFree),
+      canHeal: Boolean(rs.party?.length > 0 && stage?.type !== 'story'),
+      hasShop: Boolean(stage?.martId),
+      repelRemaining: rs.repelRemaining || 0,
+      routeCleared: summary.phase === 'complete',
+      canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
+      getEffectiveness: (moveType, targetTypes) => getTypeEffectiveness(moveType, targetTypes, db.rules),
+      onNext: handleNext,
+      onOpenStarter: openStarterPicker,
+      onExplore: handleExplore,
+      onUseRepel: handleQuickRepel,
+      onCenter: handleCenter,
+      onOpenShop: openShop,
+      onOpenMap: () => openMenu('map'),
+      onBattleAction: handleBattleAction,
+      onSetSubView: (sv) => {
+        battleSubView = sv;
+        renderControlsForCurrent('battle');
+      },
+      onSetBagTab: (tab) => {
+        bagTab = tab;
+        renderControlsForCurrent('battle');
+      },
+      onOpenMenu: openMenu,
+      onWhiteoutRecover: handleWhiteoutRecover,
+      ...extra,
+    });
+  }
+
+  function renderCurrentView({ instant = false } = {}) {
+    if (disposed) return;
+    const rs = getRegionState();
+    updateHeader();
+
+    if (whiteoutMode) {
+      stageUI.showSpeaker({
+        sprite: 'trainers/pokemoncenterlady.png',
+        nameKo: '포켓몬센터',
+        text: whiteoutMsg || '포켓몬이 모두 쓰러졌어요. 가까운 포켓몬센터에서 회복해 주세요.',
+        instant: true,
+      });
+      renderControlsForCurrent('whiteout');
+      return;
+    }
+
+    if (rs.activeBattle && !rs.activeBattle.outcome) {
+      const vb = toViewBattle(rs.activeBattle);
+      stageUI.showBattle(db, vb, rs.playerGender || 'male');
+      renderControlsForCurrent('battle');
+      return;
+    }
+
+    const summary = getStageProgressSummary(db, rs);
+    const stage = summary.stage;
+    if (!stage) {
+      stageUI.showSpeaker({
+        sprite: 'trainers/champion_cynthia.png',
+        nameKo: '신오지방',
+        text: '모든 이야기를 마쳤어요! 다른 지방으로 떠나거나 포켓몬을 더 모아 보세요.',
+        instant,
+      });
+      renderControlsForCurrent('postgame');
+      return;
+    }
+
+    stageUI.setBackdrop({
+      bg: stage.bg,
+      enemyGround: stage.enemyGround,
+      playerGround: stage.playerGround,
+    });
+
+    if (summary.phase === 'dialogue') {
+      const d = stage.dialogues[rs.stageProgress?.dialogueIdx || 0];
+      stageUI.showSpeaker({
+        sprite: d?.sprite || '',
+        nameKo: d?.nameKo || '',
+        text: d?.text || stage.descKo || '',
+        instant,
+      });
+      renderControlsForCurrent('story', {
+        nextLabel: (rs.stageProgress?.dialogueIdx || 0) + 1 >= (stage.dialogues || []).length
+          ? '다음 ▶'
+          : '계속 ▶',
+      });
+      return;
+    }
+
+    if (summary.phase === 'starter') {
+      stageUI.showSpeaker({
+        sprite: 'trainers/rowan.png',
+        nameKo: '마박사',
+        text: '모부기·불꽃숭이·팽도리 중 함께 여행할 파트너를 선택해 보렴!',
+        instant,
+      });
+      renderControlsForCurrent('starter');
+      return;
+    }
+
+    if (summary.phase === 'town') {
+      const npc = showTownNpc(stage);
+      stageUI.showSpeaker({ ...npc, instant });
+      renderControlsForCurrent('town');
+      return;
+    }
+
+    if (summary.phase === 'wild' || summary.phase === 'trainer') {
+      const repelTxt = rs.repelRemaining > 0
+        ? (rs.repelRemaining >= 99
+          ? '스프레이가 작동 중이에요! 다음 탐험 시 야생 포켓몬을 피하고 트레이너에게 직행합니다.'
+          : `스프레이 효과가 ${rs.repelRemaining}회 남았어요! 탐험 시 트레이너에게 직행합니다.`)
+        : (summary.phase === 'wild'
+          ? `${stage.nameKo} — 풀숲을 탐험해 야생 포켓몬과 싸우거나 스프레이로 트레이너에게 직행하세요.`
+          : `${stage.nameKo} — 트레이너 ${summary.labelKo}이(가) 승부를 기다리고 있어요!`);
+      stageUI.showSpeaker({
+        sprite: summary.phase === 'trainer'
+          ? (stage.trainers?.[rs.stageProgress?.trainerIdx || 0]?.sprite || '')
+          : '',
+        nameKo: summary.phase === 'trainer' ? summary.labelKo : stage.locationKo,
+        text: repelTxt,
+        instant,
+      });
+      renderControlsForCurrent(stage.postgame ? 'postgame' : 'route');
+      return;
+    }
+
+    if (summary.phase === 'boss') {
+      const trainer = summary.rivalBattle
+        ? (stage.starterRival?.[rs.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
+        : stage.boss;
+      stageUI.showSpeaker({
+        sprite: trainer?.sprite || '',
+        nameKo: trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || stage.nameKo),
+        text: trainer?.intro || `${stage.nameKo} 승부가 준비되었습니다!`,
+        instant,
+      });
+      renderControlsForCurrent('story', { nextLabel: '승부 시작! ▶' });
+      return;
+    }
+
+    if (summary.phase === 'wildBoss') {
+      const wb = stage.wildBoss;
+      const sp = db.pokedex.species[wb?.key];
+      stageUI.showSpeaker({
+        sprite: sp?.sprites?.front || '',
+        nameKo: wb?.nameKo || sp?.nameKo || '전설의 포켓몬',
+        text: wb?.intro || `${wb?.nameKo || '전설의 포켓몬'}이(가) 모습을 드러냈습니다!`,
+        instant,
+      });
+      renderControlsForCurrent('story', { nextLabel: '전설 배틀 시작! ▶' });
+      return;
+    }
+
+    // Complete / postgame fallback
+    stageUI.showSpeaker({
+      sprite: 'trainers/champion_cynthia.png',
+      nameKo: stage.nameKo,
+      text: stage.descKo || '다음 구역으로 나아갈 준비가 되었습니다.',
+      instant,
+    });
+    renderControlsForCurrent(stage.postgame ? 'postgame' : 'story', { nextLabel: '다음 구역 ▶' });
+  }
+
+  async function startBattle(opts, vsMeta = null) {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    busy = true;
+    battleSubView = 'root';
+    lowPointsMsg = '';
+    lastBattleText = '';
+    try {
+      if (vsMeta?.nameKo && vsMeta?.sprite) {
+        await stageUI.showVsCutIn(vsMeta);
+      }
+      const battle = createBattle(db, {
+        ...opts,
+        regionState: rs,
+      });
+      const introLine = opts.enemyTrainer?.intro
+        || (opts.kind === 'wildBoss'
+          ? `${opts.wildMon?.nickname || '전설의 포켓몬'}이(가) 나타났다!`
+          : opts.kind === 'wild'
+            ? `야생 ${opts.wildMon?.nickname || '포켓몬'}이(가) 나타났다!`
+            : `${opts.enemyTrainer?.nameKo || '트레이너'}이(가) 승부를 걸어왔다!`);
+      lastBattleText = introLine;
+      const vb = toViewBattle(battle);
+      stageUI.showBattle(db, vb, rs.playerGender || 'male');
+      if (battle.introEvents?.length) {
+        await stageUI.playBattleEvents(db, vb, battle.introEvents, {
+          onText: (t) => { lastBattleText = t; },
+        });
+      }
+      await persist();
+    } finally {
+      busy = false;
+    }
+    updateHeader();
+    renderControlsForCurrent('battle');
+  }
+
+  async function handleNext() {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    const summary = getStageProgressSummary(db, rs);
+    const stage = summary.stage;
+    if (!stage) return;
+
+    if (summary.phase === 'dialogue' || summary.phase === 'town' || summary.phase === 'complete') {
+      const res = advanceStage(db, rs);
+      showUnlockedToasts(res.unlocked);
+      await persist();
+      if (res.unlocked?.hallOfFame) {
+        openModal(
+          renderHallOfFameModal(db, rs, {
+            onContinue: () => {
+              closeModal();
+              renderCurrentView();
+            },
+            onOpenRegions: () => {
+              closeModal();
+              openMenu('regions');
+            },
+          }),
+        );
+        return;
+      }
+      renderCurrentView();
+      return;
+    }
+
+    if (summary.phase === 'starter') {
+      openStarterPicker();
+      return;
+    }
+
+    if (summary.phase === 'boss') {
+      const trainer = summary.rivalBattle
+        ? (stage.starterRival?.[rs.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
+        : stage.boss;
+      if (!trainer) return;
+      await startBattle(
+        {
+          kind: 'boss',
+          enemyTrainer: trainer,
+          bg: stage.bg,
+          enemyGround: stage.enemyGround,
+          playerGround: stage.playerGround,
+          stageId: stage.id,
+        },
+        {
+          nameKo: trainer.nameKo,
+          titleKo: trainer.titleKo || (summary.rivalBattle ? '라이벌' : '보스'),
+          sprite: trainer.sprite,
+        },
+      );
+      return;
+    }
+
+    if (summary.phase === 'wildBoss') {
+      const wb = stage.wildBoss;
+      if (!wb) return;
+      const mon = createMon(db, wb.key, wb.level, {
+        originRegion: 'sinnoh',
+        metLocation: stage.locationKo || stage.nameKo,
+        metLevel: wb.level,
+      });
+      if (!rs.pokedexSeen.includes(wb.key)) rs.pokedexSeen.push(wb.key);
+      await startBattle({
+        kind: 'wildBoss',
+        wildMon: mon,
+        catchable: Boolean(wb.catchable),
+        bg: stage.bg,
+        enemyGround: stage.enemyGround,
+        playerGround: stage.playerGround,
+        stageId: stage.id,
+      });
+      return;
+    }
+
+    await handleExplore();
+  }
+
+  async function handleExplore() {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    const summary = getStageProgressSummary(db, rs);
+    const stage = summary.stage;
+    if (!stage) return;
+
+    if (summary.phase === 'wild') {
+      const wildMon = rollWildEncounter(db, stage, rs);
+      if (!wildMon) {
+        // Repel skipped wild encounters straight to trainers
+        if (!rs.stageProgress) rs.stageProgress = {};
+        rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+        toast('스프레이 효과로 야생 포켓몬을 피하고 트레이너에게 직행합니다!');
+        await persist();
+        const nextSum = getStageProgressSummary(db, rs);
+        if (nextSum.phase === 'trainer') {
+          const tr = stage.trainers[rs.stageProgress.trainerIdx || 0];
+          await startBattle({
+            kind: 'trainer',
+            enemyTrainer: tr,
+            bg: stage.bg,
+            enemyGround: stage.enemyGround,
+            playerGround: stage.playerGround,
+            stageId: stage.id,
+          });
+          return;
+        }
+        renderCurrentView();
+        return;
+      }
+      await startBattle({
+        kind: 'wild',
+        wildMon,
+        catchable: true,
+        bg: stage.bg,
+        enemyGround: stage.enemyGround,
+        playerGround: stage.playerGround,
+        stageId: stage.id,
+      });
+      return;
+    }
+
+    if (summary.phase === 'trainer') {
+      const tr = stage.trainers[rs.stageProgress?.trainerIdx || 0];
+      if (!tr) return;
+      await startBattle({
+        kind: 'trainer',
+        enemyTrainer: tr,
+        bg: stage.bg,
+        enemyGround: stage.enemyGround,
+        playerGround: stage.playerGround,
+        stageId: stage.id,
+      });
+      return;
+    }
+
+    await handleNext();
+  }
+
+  async function handleQuickRepel() {
+    const rs = getRegionState();
+    const order = ['repel', 'super-repel', 'max-repel'];
+    const found = order.find((slug) => (rs.bag?.[slug] || 0) > 0);
+    if (!found) {
+      toast('스프레이가 없어요! 프렌들리숍에서 구매할 수 있어요.');
+      return;
+    }
+    const res = applyRepel(db, rs, found);
+    toast(res.msg);
+    await persist();
+    renderCurrentView();
+  }
+
+  async function handleCenter() {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    const stage = getStage(db, rs.stageId);
+    const res = await usePokemonCenter(db, rs, api, { freeStoryHeal: Boolean(stage?.healFree) });
+    toast(res.msg);
+    if (res.ok) {
+      await persist();
+      updateHeader();
+    }
+    renderCurrentView();
+  }
+
+  async function handleWhiteoutRecover() {
+    const rs = getRegionState();
+    const res = await usePokemonCenter(db, rs, api, { whiteout: true });
+    whiteoutMode = false;
+    whiteoutMsg = '';
+    rs.activeBattle = null;
+    toast(res.msg);
+    await persist();
+    renderCurrentView();
+  }
+
+  async function handleBattleAction(uiAction) {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    const battle = rs.activeBattle;
+    if (!battle || battle.outcome) return;
+
+    // Map battle_controls.mjs action shape -> battle.mjs stepBattle action shape
+    let engineAction;
+    if (uiAction.type === 'move') {
+      engineAction = { type: 'move', moveIdx: uiAction.index ?? uiAction.moveIdx ?? 0 };
+    } else if (uiAction.type === 'switch') {
+      engineAction = { type: 'switch', partyIdx: uiAction.index ?? uiAction.partyIdx ?? 0 };
+    } else if (uiAction.type === 'item') {
+      const slug = uiAction.itemSlug || uiAction.slug;
+      const def = db.items[slug];
+      if (def?.pocket === 'balls') {
+        engineAction = { type: 'ball', itemSlug: slug };
+      } else {
+        engineAction = { type: 'item', itemSlug: slug, partyIdx: uiAction.partyIdx };
+      }
+    } else if (uiAction.type === 'run') {
+      engineAction = { type: 'run' };
+    } else {
+      engineAction = uiAction;
+    }
+
+    const costsPoint = engineAction.type !== 'run' && !battle.forcedSwitch;
+    const bal = api?.points?.balance?.() ?? 0;
+    if (costsPoint && bal < 1) {
+      lowPointsMsg = '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+      battleSubView = 'root';
+      renderControlsForCurrent('battle');
+      return;
+    }
+
+    busy = true;
+    lowPointsMsg = '';
+    renderControlsForCurrent('battle');
+
+    try {
+      const res = stepBattle(db, battle, engineAction, rs);
+      const invalid = Boolean(res.events?.[0]?.invalid);
+
+      if (!invalid && res.turnCost > 0) {
+        const spent = api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴');
+        if (spent === false) {
+          lowPointsMsg = '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+          busy = false;
+          renderControlsForCurrent('battle');
+          return;
+        }
+        rs.playTurns = (rs.playTurns || 0) + res.turnCost;
+        rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
+      }
+
+      const vb = toViewBattle(battle);
+      await stageUI.playBattleEvents(db, vb, res.events || [], {
+        onText: (t) => { lastBattleText = t; },
+      });
+
+      if (res.outcome === 'win' || res.outcome === 'caught') {
+        if (res.outcome === 'win') rs.battlesWon = (rs.battlesWon || 0) + 1;
+        // Enqueue pending move-learn & evolution modals from EXP gains
+        for (const gain of res.battle.expGains || []) {
+          const liveMon = rs.party.find((m) => m.uid === gain.uid);
+          if (!liveMon) continue;
+          for (const mv of gain.pendingMoves || []) {
+            pendingPostBattleQueue.push({ kind: 'move', mon: clone(liveMon), moveSlug: mv });
+          }
+          if (Array.isArray(gain.evolutions) && gain.evolutions.length > 0) {
+            pendingPostBattleQueue.push({ kind: 'evo', mon: clone(liveMon), toKey: gain.evolutions[0].toKey });
+          }
+        }
+        rs.activeBattle = null;
+        battleSubView = 'root';
+        const adv = advanceStage(db, rs);
+        showUnlockedToasts(adv.unlocked);
+        await persist();
+        updateHeader();
+        busy = false;
+        processPostBattleQueue(() => {
+          if (adv.unlocked?.hallOfFame) {
+            openModal(
+              renderHallOfFameModal(db, rs, {
+                onContinue: () => {
+                  closeModal();
+                  renderCurrentView();
+                },
+                onOpenRegions: () => {
+                  closeModal();
+                  openMenu('regions');
+                },
+              }),
+            );
+            return;
+          }
+          renderCurrentView();
+        });
+        return;
+      }
+
+      if (res.outcome === 'ran') {
+        rs.activeBattle = null;
+        battleSubView = 'root';
+        await persist();
+        busy = false;
+        renderCurrentView();
+        return;
+      }
+
+      if (res.outcome === 'lose') {
+        rs.activeBattle = null;
+        battleSubView = 'root';
+        whiteoutMode = true;
+        whiteoutMsg = (api?.points?.balance?.() ?? 0) < 5
+          ? '포인트가 5P 미만이라 가까운 포켓몬센터에서 응급 무료 회복을 받을 수 있어요.'
+          : '가까운 포켓몬센터에서 회복하고 다시 도전하세요! (5 P)';
+        await persist();
+        busy = false;
+        renderCurrentView();
+        return;
+      }
+
+      battleSubView = battle.forcedSwitch ? 'party' : 'root';
+      await persist();
+      updateHeader();
+      busy = false;
+      renderControlsForCurrent('battle');
+    } catch (err) {
+      busy = false;
+      console.error('pokemon battle error', err);
+      toast('배틀 처리 중 오류가 발생했어요.');
+      renderControlsForCurrent('battle');
+    }
+  }
+
+  function openStarterPicker() {
+    openModal(
+      renderStarterPicker(db, {
+        onPick: async ({ starterKey, gender, playerName }) => {
+          const rs = getRegionState();
+          const res = pickStarter(db, rs, starterKey, playerName, gender);
+          if (!res.ok) {
+            toast(res.reason);
+            return;
+          }
+          closeModal();
+          await persist();
+          toast(`${res.mon.nickname}와(과) 신오 모험을 시작해요!`);
+          if (res.rival) {
+            await startBattle(
+              {
+                kind: 'boss',
+                enemyTrainer: res.rival,
+                bg: 'bg/plain_day.png',
+                enemyGround: 'grounds/grass_enemy_day.png',
+                playerGround: 'grounds/grass_player_day.png',
+                stageId: rs.stageId,
+              },
+              {
+                nameKo: res.rival.nameKo,
+                titleKo: res.rival.titleKo || '라이벌',
+                sprite: res.rival.sprite,
+              },
+            );
+            return;
+          }
+          renderCurrentView();
+        },
+        onClose: closeModal,
+      }),
+    );
+  }
+
+  function reopenIfOpen(modalKey, fn) {
+    if (modalOpen && activeModal?.dataset?.pkModal === modalKey) fn();
+  }
+
+  function openShop() {
+    const rs = getRegionState();
+    const stock = getMartStock(db, rs);
+    openModal(
+      renderShop(db, rs, stock, {
+        onBuy: async (slug, qty) => {
+          const res = buyItem(db, rs, slug, qty);
+          toast(res.msg);
+          if (res.ok) {
+            await persist();
+            updateHeader();
+            reopenIfOpen('shop', openShop);
+          }
+        },
+        onSell: async (slug, qty) => {
+          const res = sellItem(db, rs, slug, qty);
+          toast(res.msg);
+          if (res.ok) {
+            await persist();
+            updateHeader();
+            reopenIfOpen('shop', openShop);
+          }
+        },
+        onClose: closeModal,
+      }),
+    );
+  }
+
+  function openRegionHubModal(allowClose = true) {
+    openModal(
+      renderRegionHub(db.regions, save, {
+        allowClose,
+        onSelectRegion: async (regionId) => {
+          const reg = (db.regions || []).find((r) => r.id === regionId);
+          if (!reg || !reg.playable) {
+            toast('아직 준비 중인 지방이에요!');
+            return;
+          }
+          save.currentRegion = regionId;
+          if (!save.regions[regionId]) save.regions[regionId] = createEmptyRegionState(regionId);
+          whiteoutMode = false;
+          closeModal();
+          await persist();
+          renderCurrentView();
+        },
+        onClose: closeModal,
+      }),
+    );
+  }
+
+  function openMenu(menuId) {
+    if (menuId === 'study') {
+      closeModal();
+      const homeNav = document.querySelector('[data-nav="home"]');
+      if (homeNav) homeNav.click();
+      return;
+    }
+
+    const rs = getRegionState();
+
+    if (menuId === 'regions') {
+      openRegionHubModal(Boolean(save.currentRegion));
+      return;
+    }
+
+    if (menuId === 'map') {
+      openModal(
+        renderTownMap(db, rs, {
+          onFly: async (locId) => {
+            if (rs.activeBattle && !rs.activeBattle.outcome) {
+              toast('배틀 중에는 공중날기를 쓸 수 없어요.');
+              return;
+            }
+            const res = flyTo(db, rs, locId);
+            toast(res.msg || (res.ok ? '이동했어요!' : '이동할 수 없어요.'));
+            if (res.ok) {
+              closeModal();
+              await persist();
+              renderCurrentView();
+            }
+          },
+          onClose: closeModal,
+        }),
+      );
+      return;
+    }
+
+    if (menuId === 'bag') {
+      openModal(
+        renderBag(db, rs, {
+          onUseItem: async (slug, monIdx) => {
+            const res = useFieldItem(db, rs, slug, monIdx ?? 0);
+            toast(res.msg);
+            if (res.ok) {
+              await persist();
+              updateHeader();
+              if (res.pendingMoves?.length && rs.party[monIdx ?? 0]) {
+                for (const mv of res.pendingMoves) {
+                  pendingPostBattleQueue.push({ kind: 'move', mon: clone(rs.party[monIdx ?? 0]), moveSlug: mv });
+                }
+              }
+              if (res.evolvedTo) {
+                if (!rs.pokedexCaught.includes(res.evolvedTo)) rs.pokedexCaught.push(res.evolvedTo);
+                if (!rs.pokedexSeen.includes(res.evolvedTo)) rs.pokedexSeen.push(res.evolvedTo);
+              }
+              reopenIfOpen('bag', () => openMenu('bag'));
+              if (pendingPostBattleQueue.length > 0 && modalOpen && activeModal?.dataset?.pkModal === 'bag') {
+                closeModal();
+                processPostBattleQueue(() => openMenu('bag'));
+              }
+            }
+          },
+          onClose: closeModal,
+        }),
+      );
+      return;
+    }
+
+    if (menuId === 'party') {
+      openModal(
+        renderParty(db, rs, {
+          onSelectLead: async (idx) => {
+            if (idx <= 0 || idx >= rs.party.length) return;
+            const [picked] = rs.party.splice(idx, 1);
+            rs.party.unshift(picked);
+            await persist();
+            toast(`${picked.nickname || '포켓몬'}이(가) 선두가 되었어요!`);
+            reopenIfOpen('party', () => openMenu('party'));
+          },
+          onDepositPC: async (idx) => {
+            const res = depositToPC(rs, idx, 0);
+            toast(res.ok ? 'PC 박스로 보냈어요.' : res.reason);
+            if (res.ok) {
+              await persist();
+              reopenIfOpen('party', () => openMenu('party'));
+            }
+          },
+          onGiveItem: async (idx, slug) => {
+            const mon = rs.party[idx];
+            if (!mon || !rs.bag?.[slug]) return;
+            if (mon.heldItem) {
+              rs.bag[mon.heldItem] = (rs.bag[mon.heldItem] || 0) + 1;
+            }
+            rs.bag[slug] -= 1;
+            if (rs.bag[slug] <= 0) delete rs.bag[slug];
+            mon.heldItem = slug;
+            await persist();
+            toast(`${db.items[slug]?.nameKo || slug}을(를) 지니게 했어요!`);
+            reopenIfOpen('party', () => openMenu('party'));
+          },
+          onTakeItem: async (idx) => {
+            const mon = rs.party[idx];
+            if (!mon?.heldItem) return;
+            const old = mon.heldItem;
+            rs.bag[old] = (rs.bag[old] || 0) + 1;
+            mon.heldItem = null;
+            await persist();
+            toast(`${db.items[old]?.nameKo || old}을(를) 가방에 넣었어요.`);
+            reopenIfOpen('party', () => openMenu('party'));
+          },
+          onClose: closeModal,
+        }),
+      );
+      return;
+    }
+
+    if (menuId === 'pc') {
+      const rid = save.currentRegion || 'sinnoh';
+      openModal(
+        renderPCBox(db, rs, save, {
+          onDeposit: async (partyIdx, boxIdx) => {
+            const res = depositToPC(rs, partyIdx, boxIdx);
+            toast(res.ok ? '박스에 보관했어요.' : res.reason);
+            if (res.ok) {
+              await persist();
+              reopenIfOpen('pc-box', () => openMenu('pc'));
+            }
+          },
+          onWithdraw: async (boxIdx, slotIdx) => {
+            const res = withdrawFromPC(rs, boxIdx, slotIdx);
+            toast(res.ok ? '파티로 데려왔어요.' : res.reason);
+            if (res.ok) {
+              await persist();
+              reopenIfOpen('pc-box', () => openMenu('pc'));
+            }
+          },
+          onDepositBank: async (arg) => {
+            let res;
+            if (arg && typeof arg === 'object' && arg.source === 'box') {
+              res = depositToCrossRegionBank(save, rid, 'box', arg.boxIdx, arg.slotIdx);
+            } else {
+              res = depositToCrossRegionBank(save, rid, 'party', arg);
+            }
+            toast(res.ok ? '전국 은행에 보관했어요!' : res.reason);
+            if (res.ok) {
+              await persist();
+              reopenIfOpen('pc-box', () => openMenu('pc'));
+            }
+          },
+          onWithdrawBank: async (bankIdx) => {
+            const res = withdrawFromCrossRegionBank(save, rid, bankIdx);
+            toast(res.ok ? '전국 은행에서 파티로 꺼냈어요!' : res.reason);
+            if (res.ok) {
+              await persist();
+              reopenIfOpen('pc-box', () => openMenu('pc'));
+            }
+          },
+          onClose: closeModal,
+        }),
+      );
+      return;
+    }
+
+    if (menuId === 'pokedex') {
+      openModal(renderPokedex(db, rs, { onClose: closeModal }));
+      return;
+    }
+
+    if (menuId === 'cards') {
+      openModal(renderTrainerCard(db, rs, { onClose: closeModal }));
+      return;
+    }
+
+    if (menuId === 'shop') {
+      openShop();
+    }
+  }
+
+  const stageUI = createStageUI(host, { onOpenMenu: openMenu });
+
+  const offPoints = api?.points?.onChange
+    ? api.points.onChange((bal) => {
+      if (disposed) return;
+      updateHeader();
+      const rs = getRegionState();
+      if (rs.activeBattle && !rs.activeBattle.outcome && lowPointsMsg && bal >= 1) {
+        lowPointsMsg = '';
+        renderControlsForCurrent('battle');
+      }
+    })
+    : () => {};
+
+  const onKeyDown = (ev) => {
+    if (disposed) return;
+    const tag = ev.target?.tagName?.toLowerCase() || '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (ev.key === 'Escape' && modalOpen) {
+      ev.preventDefault();
+      closeModal();
+      return;
+    }
+    if ((ev.key === 'Enter' || ev.key === ' ') && !modalOpen && !busy) {
+      const rs = getRegionState();
+      if (!rs.activeBattle && !whiteoutMode) {
+        const summary = getStageProgressSummary(db, rs);
+        if (summary.phase === 'dialogue') {
+          ev.preventDefault();
+          handleNext();
+        }
+      }
+    }
+  };
+  document.addEventListener('keydown', onKeyDown);
+
+  if (isLocalHost()) {
+    globalThis.__pkDebug = {
+      getState: () => clone(save),
+      getDb: () => db,
+      setState: async (next) => {
+        save = clone(next);
+        whiteoutMode = false;
+        lowPointsMsg = '';
+        await persist();
+        closeModal();
+        renderCurrentView({ instant: true });
+      },
+      saveNow: () => persist(),
+      openMenu: (id) => openMenu(id),
+    };
+  }
+
+  renderCurrentView({ instant: true });
+  if (!save.currentRegion) {
+    openRegionHubModal(false);
+  }
+
+  return {
+    pause() {
+      stageUI.cancelAnimations();
+    },
+    resume() {
+      if (disposed) return;
+      const bal = api?.points?.balance?.() ?? 0;
+      if (lowPointsMsg && bal >= 1) lowPointsMsg = '';
+      updateHeader();
+      if (!modalOpen) renderCurrentView({ instant: true });
+    },
+    unmount() {
+      disposed = true;
+      if (typeof offPoints === 'function') offPoints();
+      document.removeEventListener('keydown', onKeyDown);
+      closeModal();
+      stageUI.destroy();
+      host.replaceChildren();
+      if (isLocalHost() && globalThis.__pkDebug) {
+        delete globalThis.__pkDebug;
+      }
+    },
+  };
+}

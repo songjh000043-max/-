@@ -1,0 +1,1036 @@
+import {
+  assetUrl as assetUrlFn,
+  el,
+  getBallIcon as ballIconFn,
+  getPokemonSprite,
+  getTrainerSprite as trainerSpriteFn,
+  STATUS_LABELS,
+} from './assets.mjs';
+
+const QUICK_MENUS = [
+  { id: 'map', label: '타운맵' },
+  { id: 'bag', label: '가방' },
+  { id: 'party', label: '포켓몬' },
+  { id: 'pc', label: 'PC' },
+  { id: 'pokedex', label: '도감' },
+  { id: 'cards', label: '카드' },
+  { id: 'regions', label: '지방' },
+];
+
+const WEATHER_LABELS = {
+  sun: '쾌청',
+  sunny: '쾌청',
+  'harsh-sunlight': '쾌청',
+  rain: '비',
+  sand: '모래바람',
+  sandstorm: '모래바람',
+  hail: '싸라기눈',
+  snow: '눈',
+};
+
+const TERRAIN_LABELS = {
+  electric: '일렉트릭필드',
+  grassy: '그래스필드',
+  misty: '미스트필드',
+  psychic: '사이코필드',
+};
+
+const STAT_SHORT_KO = {
+  atk: '공',
+  def: '방',
+  spa: '특공',
+  spd: '특방',
+  spe: '스피드',
+  acc: '명중',
+  eva: '회피',
+};
+
+const DEFAULT_BG = 'bg/plain_day.png';
+const DEFAULT_ENEMY_GROUND = 'grounds/grass_enemy_day.png';
+const DEFAULT_PLAYER_GROUND = 'grounds/grass_player_day.png';
+
+function isFastAnim() {
+  const win = globalThis.window;
+  if (!win) return true;
+  if (win.__pkFastAnim) return true;
+  try {
+    return Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  } catch {
+    return false;
+  }
+}
+
+function getSpeciesMap(db) {
+  if (!db?.pokedex) return {};
+  return db.pokedex.species || db.pokedex;
+}
+
+function lookupSpecies(db, mon) {
+  if (!mon) return null;
+  if (mon.sprites && mon.nameKo) return mon;
+  const key = mon.speciesKey ?? mon.key ?? mon.dexId;
+  const map = getSpeciesMap(db);
+  return map[String(key)] || map[key] || mon.species || null;
+}
+
+function resolveBattleMon(battle, side) {
+  if (!battle) return null;
+  if (side === 'player') {
+    if (battle.playerMon) return battle.playerMon;
+    if (battle.playerActive) return battle.playerActive;
+    if (battle.player?.active) return battle.player.active;
+    if (Array.isArray(battle.playerParty)) {
+      return battle.playerParty[battle.playerIndex ?? battle.activeIndex ?? 0] || battle.playerParty[0] || null;
+    }
+    if (Array.isArray(battle.player?.party)) {
+      return battle.player.party[battle.player.activeIndex ?? 0] || battle.player.party[0] || null;
+    }
+    return null;
+  }
+  if (battle.enemyMon) return battle.enemyMon;
+  if (battle.enemyActive) return battle.enemyActive;
+  if (battle.enemy?.active) return battle.enemy.active;
+  if (Array.isArray(battle.enemyParty)) {
+    return battle.enemyParty[battle.enemyIndex ?? 0] || battle.enemyParty[0] || null;
+  }
+  if (Array.isArray(battle.enemy?.party)) {
+    return battle.enemy.party[battle.enemy.activeIndex ?? 0] || battle.enemy.party[0] || null;
+  }
+  return null;
+}
+
+function resolveEnemyParty(battle) {
+  if (!battle) return [];
+  if (Array.isArray(battle.enemyParty)) return battle.enemyParty;
+  if (Array.isArray(battle.enemy?.party)) return battle.enemy.party;
+  if (Array.isArray(battle.trainer?.party)) return battle.trainer.party;
+  return [];
+}
+
+function resolveTrainer(battle) {
+  if (!battle) return null;
+  if (battle.kind === 'wild' || battle.isWild === true) return null;
+  return battle.enemyTrainer || battle.trainer || null;
+}
+
+function hpColor(pct) {
+  if (pct > 50) return '#34a853';
+  if (pct > 20) return '#f0ad26';
+  return '#df4840';
+}
+
+function formatGender(g) {
+  if (!g) return { symbol: '', cls: '' };
+  const s = String(g).toLowerCase();
+  if (s === 'm' || s === 'male' || s === '♂') return { symbol: '♂', cls: 'pk-gender-m' };
+  if (s === 'f' || s === 'female' || s === '♀') return { symbol: '♀', cls: 'pk-gender-f' };
+  return { symbol: '', cls: '' };
+}
+
+function computeExpPct(db, mon, species) {
+  if (!mon) return 0;
+  if (typeof mon.expPct === 'number') return Math.max(0, Math.min(100, mon.expPct));
+  if (typeof mon.expProgress === 'number') return Math.max(0, Math.min(100, mon.expProgress * 100));
+  if (typeof mon.expToNext === 'number' && mon.expToNext > 0 && typeof mon.expIntoLevel === 'number') {
+    return Math.max(0, Math.min(100, (mon.expIntoLevel / mon.expToNext) * 100));
+  }
+  const lv = Number(mon.level ?? mon.lv ?? 1);
+  if (lv >= 100) return 100;
+  const table = db?.rules?.expTables?.[species?.growthRate || mon.growthRate];
+  if (Array.isArray(table) && typeof mon.exp === 'number') {
+    const start = table[lv] ?? 0;
+    const next = table[lv + 1] ?? start + 1;
+    if (next <= start) return 100;
+    return Math.max(0, Math.min(100, ((mon.exp - start) / (next - start)) * 100));
+  }
+  return 0;
+}
+
+function normalizeHp(mon) {
+  const maxHp = Math.max(1, Math.round(Number(mon?.maxHp ?? mon?.stats?.hp ?? 1)));
+  const rawHp = mon?.hp ?? maxHp;
+  const hp = Math.max(0, Math.min(maxHp, Math.round(Number(rawHp))));
+  const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+  return { hp, maxHp, pct };
+}
+
+function getEffectiveStatus(mon, hp) {
+  if (hp <= 0 || mon?.fainted || mon?.status === 'fnt') return 'fnt';
+  if (!mon?.status) return null;
+  return String(mon.status).toLowerCase();
+}
+
+export function createStageUI(host, callbacks = {}) {
+  const onOpenMenu = callbacks.onOpenMenu || (() => {});
+
+  // Header bar
+  const regionPill = el('span', { class: 'pk-region-pill' }, ['신오지방']);
+  const locationEl = el('strong', { class: 'pk-location' }, ['떡잎마을']);
+  const chapterEl = el('span', { class: 'pk-chapter' });
+  const headerLeft = el('div', { class: 'pk-header-left' }, [regionPill, locationEl, chapterEl]);
+
+  const pointsBtn = el('button', {
+    type: 'button',
+    class: 'pk-stat-pill pk-points-pill',
+    title: '카드 학습으로 포인트 적립',
+    onClick: () => onOpenMenu('study'),
+  }, ['★ 0 P']);
+  const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
+  const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['배지 0/8']);
+  const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
+  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn]);
+
+  const headerBar = el('div', { class: 'pk-header' }, [headerLeft, headerRight]);
+
+  // Quick Menu strip
+  const quickButtons = new Map();
+  const quickStrip = el(
+    'nav',
+    { class: 'pk-quick-menu', 'aria-label': '게임 메뉴' },
+    QUICK_MENUS.map((m) => {
+      const btn = el('button', {
+        type: 'button',
+        class: 'pk-quick-btn',
+        dataset: { menu: m.id },
+        onClick: () => onOpenMenu(m.id),
+      }, [m.label]);
+      quickButtons.set(m.id, btn);
+      return btn;
+    }),
+  );
+
+  // Route progress bar
+  const progressLabel = el('span', { class: 'pk-progress-label' });
+  const progressTrack = el('div', { class: 'pk-progress-track' });
+  const progressBar = el('div', { class: 'pk-progress-bar', hidden: true }, [progressLabel, progressTrack]);
+
+  // Battle stage layers
+  const bgImg = el('img', { class: 'pk-bg', alt: '', decoding: 'async', draggable: 'false' });
+  const enemyGroundImg = el('img', { class: 'pk-ground pk-ground-enemy', alt: '', decoding: 'async', draggable: 'false' });
+  const playerGroundImg = el('img', { class: 'pk-ground pk-ground-player', alt: '', decoding: 'async', draggable: 'false' });
+
+  const weatherPill = el('div', { class: 'pk-weather-pill', hidden: true });
+
+  // Enemy actor
+  const enemySprite = el('img', { class: 'pk-sprite pk-sprite-enemy', alt: '', decoding: 'async', draggable: 'false' });
+  const enemyActor = el('div', { class: 'pk-actor pk-actor-enemy' }, [enemySprite]);
+
+  // Player actor
+  const playerSprite = el('img', { class: 'pk-sprite pk-sprite-player', alt: '', decoding: 'async', draggable: 'false' });
+  const playerActor = el('div', { class: 'pk-actor pk-actor-player' }, [playerSprite]);
+
+  // Build HUD helper
+  function buildHud(side) {
+    const name = el('span', { class: 'pk-hud-name' });
+    const gender = el('span', { class: 'pk-hud-gender' });
+    const lv = el('span', { class: 'pk-hud-lv' });
+    const topRow = el('div', { class: 'pk-hud-top' }, [
+      el('div', { class: 'pk-hud-title' }, [name, gender]),
+      lv,
+    ]);
+
+    const hpFill = el('div', { class: 'pk-hp-fill' });
+    const hpBar = el('div', { class: 'pk-hp-track' }, [hpFill]);
+    const hpLabel = el('span', { class: 'pk-hp-tag' }, ['HP']);
+    const hpRow = el('div', { class: 'pk-hp-row' }, [hpLabel, hpBar]);
+
+    const statusBadge = el('span', { class: 'pk-status-chip', hidden: true });
+    const hpText = el('span', { class: 'pk-hp-text' });
+    const partyDots = el('div', { class: 'pk-party-dots', hidden: true });
+    const metaRow = el('div', { class: 'pk-hud-meta' }, [
+      statusBadge,
+      side === 'enemy' ? partyDots : null,
+      hpText,
+    ]);
+
+    const stagesRow = el('div', { class: 'pk-stages-row' });
+
+    const expFill = side === 'player' ? el('div', { class: 'pk-exp-fill' }) : null;
+    const expBar = side === 'player' ? el('div', { class: 'pk-exp-track' }, [expFill]) : null;
+
+    const card = el(
+      'div',
+      { class: `pk-hud pk-hud-${side}`, hidden: true },
+      [topRow, hpRow, metaRow, stagesRow, expBar],
+    );
+
+    return { card, name, gender, lv, hpFill, hpText, statusBadge, partyDots, stagesRow, expFill };
+  }
+
+  const enemyHud = buildHud('enemy');
+  const playerHud = buildHud('player');
+
+  // Poké Ball FX overlay (uses DS 32x185 spritesheet cleanly cropped via background-size)
+  const ballSpriteEl = el('div', { class: 'pk-ball-sprite' });
+  const ballFx = el('div', { class: 'pk-ball-fx', hidden: true }, [ballSpriteEl]);
+
+  // VS Cut-in banner
+  const vsSprite = el('img', { class: 'pk-vs-sprite', alt: '', draggable: 'false' });
+  const vsTitle = el('span', { class: 'pk-vs-title' });
+  const vsName = el('strong', { class: 'pk-vs-name' });
+  const vsBanner = el('div', { class: 'pk-vs-banner', hidden: true }, [
+    el('div', { class: 'pk-vs-stripe' }, [
+      el('div', { class: 'pk-vs-info' }, [
+        el('span', { class: 'pk-vs-badge' }, ['VS']),
+        vsTitle,
+        vsName,
+      ]),
+      vsSprite,
+    ]),
+  ]);
+
+  const stageEl = el('div', { class: 'pk-stage' }, [
+    bgImg,
+    enemyGroundImg,
+    playerGroundImg,
+    weatherPill,
+    enemyActor,
+    playerActor,
+    enemyHud.card,
+    playerHud.card,
+    ballFx,
+    vsBanner,
+  ]);
+
+  // Dialogue box attached directly below stage
+  const speakerTag = el('span', { class: 'pk-speaker-tag', hidden: true });
+  const dialogueText = el('p', { class: 'pk-dialogue-text' });
+  let fullDialogueText = '';
+  let typeTimer = null;
+  let typeResolve = null;
+
+  function finishTypewriter() {
+    if (typeTimer) {
+      clearTimeout(typeTimer);
+      typeTimer = null;
+    }
+    dialogueText.textContent = fullDialogueText;
+    if (typeResolve) {
+      const fn = typeResolve;
+      typeResolve = null;
+      fn();
+    }
+  }
+
+  const dialogueBox = el(
+    'div',
+    {
+      class: 'pk-dialogue',
+      onClick: () => {
+        if (typeTimer) finishTypewriter();
+      },
+    },
+    [speakerTag, dialogueText],
+  );
+
+  const viewportCard = el('div', { class: 'pk-viewport-card' }, [stageEl, dialogueBox]);
+  const controlsSlot = el('div', { class: 'pk-controls-slot' });
+
+  const root = el('div', { class: 'pk-root' }, [
+    headerBar,
+    quickStrip,
+    progressBar,
+    viewportCard,
+    controlsSlot,
+  ]);
+
+  if (host) {
+    host.dataset.game = 'pokemon';
+    host.replaceChildren(root);
+  }
+
+  // Internal animation cancellation state
+  let animToken = 0;
+  let activeTimers = new Set();
+  let lastBg = '';
+  let lastEnemyGround = '';
+  let lastPlayerGround = '';
+  let lastEnemySpriteSrc = '';
+  let lastPlayerSpriteSrc = '';
+  let playerGenderState = 'male';
+
+  function wait(ms, token) {
+    if (ms <= 0 || isFastAnim()) return Promise.resolve(token === animToken);
+    return new Promise((resolve) => {
+      const id = setTimeout(() => {
+        activeTimers.delete(id);
+        resolve(token === animToken);
+      }, ms);
+      activeTimers.add(id);
+    });
+  }
+
+  function clearTransientClasses() {
+    for (const node of [enemySprite, playerSprite, enemyActor, playerActor, stageEl]) {
+      node.classList.remove(
+        'pk-lunge-player',
+        'pk-lunge-enemy',
+        'pk-hit',
+        'pk-faint',
+        'pk-shake-stage',
+        'pk-caught-hide',
+      );
+    }
+    ballFx.classList.remove('pk-ball-throwing', 'pk-ball-shaking', 'pk-ball-caught', 'pk-ball-open');
+    ballFx.hidden = true;
+    vsBanner.hidden = true;
+    vsBanner.classList.remove('pk-vs-active');
+  }
+
+  function cancelAnimations() {
+    animToken += 1;
+    for (const id of activeTimers) clearTimeout(id);
+    activeTimers.clear();
+    finishTypewriter();
+    clearTransientClasses();
+  }
+
+  function setImgIfChanged(img, src) {
+    if (!src) {
+      img.hidden = true;
+      img.removeAttribute('src');
+      return;
+    }
+    img.hidden = false;
+    if (img.getAttribute('src') !== src) {
+      img.src = src;
+    }
+  }
+
+  function setDialogue(text, { speaker = '', instant = false, token = animToken } = {}) {
+    const cleanText = text == null ? '' : String(text);
+    if (speaker) {
+      speakerTag.textContent = speaker;
+      speakerTag.hidden = false;
+    } else {
+      speakerTag.hidden = true;
+      speakerTag.textContent = '';
+    }
+
+    fullDialogueText = cleanText;
+    finishTypewriter();
+
+    if (instant || isFastAnim() || !cleanText) {
+      dialogueText.textContent = cleanText;
+      return Promise.resolve(token === animToken);
+    }
+
+    dialogueText.textContent = '';
+    const chars = Array.from(cleanText);
+    const stepMs = chars.length > 50 ? 10 : 14;
+    let i = 0;
+
+    return new Promise((resolve) => {
+      typeResolve = () => resolve(token === animToken);
+      const tick = () => {
+        if (token !== animToken) {
+          typeTimer = null;
+          if (typeResolve) {
+            const fn = typeResolve;
+            typeResolve = null;
+            fn();
+          }
+          return;
+        }
+        i = Math.min(chars.length, i + 2);
+        dialogueText.textContent = chars.slice(0, i).join('');
+        if (i >= chars.length) {
+          typeTimer = null;
+          if (typeResolve) {
+            const fn = typeResolve;
+            typeResolve = null;
+            fn();
+          }
+          return;
+        }
+        typeTimer = setTimeout(tick, stepMs);
+      };
+      typeTimer = setTimeout(tick, stepMs);
+    });
+  }
+
+  function updateWeatherPill(battle) {
+    const parts = [];
+    const wRaw = typeof battle?.weather === 'object' ? battle.weather?.type : battle?.weather;
+    const tRaw = typeof battle?.terrain === 'object' ? battle.terrain?.type : battle?.terrain;
+    if (wRaw && WEATHER_LABELS[String(wRaw).toLowerCase()]) {
+      parts.push(WEATHER_LABELS[String(wRaw).toLowerCase()]);
+    }
+    if (tRaw && TERRAIN_LABELS[String(tRaw).toLowerCase()]) {
+      parts.push(TERRAIN_LABELS[String(tRaw).toLowerCase()]);
+    }
+    if (!parts.length) {
+      weatherPill.hidden = true;
+      weatherPill.textContent = '';
+    } else {
+      weatherPill.textContent = parts.join(' · ');
+      weatherPill.hidden = false;
+    }
+  }
+
+  function updateStatusChip(chip, status) {
+    if (!status) {
+      chip.hidden = true;
+      chip.textContent = '';
+      chip.className = 'pk-status-chip';
+      return;
+    }
+    const label = STATUS_LABELS[status] || status;
+    chip.textContent = label;
+    chip.className = `pk-status-chip pk-status-${status === 'tox' ? 'psn' : status}`;
+    chip.hidden = false;
+  }
+
+  function updateStagesRow(row, mon) {
+    const stages = mon?.stages || mon?.statStages || mon?.boosts || {};
+    const chips = [];
+    for (const [k, v] of Object.entries(stages)) {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n === 0) continue;
+      const short = STAT_SHORT_KO[k] || k;
+      chips.push(
+        el('span', { class: `pk-stage-chip ${n > 0 ? 'pk-stage-up' : 'pk-stage-down'}` }, [
+          `${short}${n > 0 ? '+' : ''}${n}`,
+        ]),
+      );
+    }
+    row.replaceChildren(...chips);
+  }
+
+  function updatePartyDots(container, party) {
+    if (!Array.isArray(party) || party.length === 0) {
+      container.hidden = true;
+      container.replaceChildren();
+      return;
+    }
+    const dots = [];
+    const total = Math.min(6, Math.max(party.length, 1));
+    for (let i = 0; i < total; i++) {
+      const m = party[i];
+      const hp = Number(m?.hp ?? m?.maxHp ?? 1);
+      const alive = hp > 0 && !m?.fainted && m?.status !== 'fnt';
+      const hasStatus = alive && Boolean(m?.status);
+      const cls = !alive ? 'pk-dot-fnt' : hasStatus ? 'pk-dot-status' : 'pk-dot-alive';
+      dots.push(el('span', { class: `pk-party-dot ${cls}`, title: alive ? '정상' : '기절' }));
+    }
+    container.replaceChildren(...dots);
+    container.hidden = false;
+  }
+
+  function renderHud(hud, db, mon, side, enemyParty, showDots) {
+    if (!mon) {
+      hud.card.hidden = true;
+      return;
+    }
+    const species = lookupSpecies(db, mon);
+    const { hp, maxHp, pct } = normalizeHp(mon);
+    const status = getEffectiveStatus(mon, hp);
+    const displayName = mon.nickname || mon.nameKo || species?.nameKo || '포켓몬';
+    const g = formatGender(mon.gender);
+    const lvNum = mon.level ?? mon.lv ?? 1;
+
+    hud.card.hidden = false;
+    hud.name.textContent = displayName;
+    hud.gender.textContent = g.symbol;
+    hud.gender.className = `pk-hud-gender ${g.cls}`;
+    hud.lv.textContent = `Lv.${lvNum}`;
+
+    hud.hpFill.style.width = `${pct.toFixed(1)}%`;
+    hud.hpFill.style.backgroundColor = hpColor(pct);
+
+    if (side === 'enemy') {
+      hud.hpText.textContent = `${Math.ceil(pct)}%`;
+      updatePartyDots(hud.partyDots, showDots ? enemyParty : []);
+    } else {
+      hud.hpText.textContent = `HP ${hp}/${maxHp}`;
+      if (hud.expFill) {
+        const expPct = computeExpPct(db, mon, species);
+        hud.expFill.style.width = `${expPct.toFixed(1)}%`;
+      }
+    }
+
+    updateStatusChip(hud.statusBadge, status);
+    updateStagesRow(hud.stagesRow, mon);
+  }
+
+  function updateHeader(info = {}) {
+    if (info.regionName !== undefined) {
+      regionPill.textContent = info.regionName || '신오지방';
+    }
+    if (info.locationKo !== undefined) {
+      locationEl.textContent = info.locationKo || '';
+    }
+    if (info.chapterTitle !== undefined) {
+      chapterEl.textContent = info.chapterTitle || '';
+      chapterEl.hidden = !info.chapterTitle;
+    }
+    if (info.points !== undefined) {
+      const p = Math.max(0, Math.floor(Number(info.points) || 0));
+      pointsBtn.textContent = `★ ${p.toLocaleString('ko-KR')} P`;
+      pointsBtn.classList.toggle('is-empty', p < 1);
+    }
+    if (info.money !== undefined) {
+      const m = Math.max(0, Math.floor(Number(info.money) || 0));
+      moneyEl.textContent = `${m.toLocaleString('ko-KR')}원`;
+    }
+    if (info.badgesCount !== undefined) {
+      const b = Math.max(0, Math.floor(Number(info.badgesCount) || 0));
+      badgeEl.textContent = `배지 ${b}/8`;
+      badgeEl.hidden = false;
+    }
+    if (info.repelRemaining !== undefined) {
+      const r = Math.max(0, Math.floor(Number(info.repelRemaining) || 0));
+      if (r > 0) {
+        const label = (info.repelActiveType === 'max-repel' || info.repelActiveType === 'max' || info.repelActiveType === 'skip' || r >= 99)
+          ? '스프레이 · 도로 끝까지 스킵'
+          : `스프레이 ${r}회`;
+        repelEl.textContent = label;
+        repelEl.hidden = false;
+      } else {
+        repelEl.hidden = true;
+      }
+    }
+    if (info.progress !== undefined) {
+      const prog = info.progress;
+      if (!prog) {
+        progressBar.hidden = true;
+      } else {
+        progressBar.hidden = false;
+        progressLabel.textContent = prog.label || '';
+        progressTrack.replaceChildren();
+        if (Array.isArray(prog.steps) && prog.steps.length) {
+          for (const st of prog.steps) {
+            const done = Boolean(st.done);
+            const active = Boolean(st.active);
+            const dot = el('span', {
+              class: `pk-step-dot ${done ? 'is-done' : ''} ${active ? 'is-active' : ''}`,
+              title: st.label || '',
+            }, [st.label || '']);
+            progressTrack.appendChild(dot);
+          }
+        } else {
+          const total = Math.max(1, Number(prog.total) || 1);
+          const cur = Math.max(0, Math.min(total, Number(prog.current) || 0));
+          const pct = typeof prog.pct === 'number' ? prog.pct : (cur / total) * 100;
+          const bar = el('div', { class: 'pk-progress-fill' });
+          bar.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
+          progressTrack.appendChild(el('div', { class: 'pk-progress-rail' }, [bar]));
+        }
+      }
+    }
+  }
+
+  function setBackdrop({ bg, enemyGround, playerGround } = {}) {
+    const nextBg = bg || DEFAULT_BG;
+    const nextEG = enemyGround || DEFAULT_ENEMY_GROUND;
+    const nextPG = playerGround || DEFAULT_PLAYER_GROUND;
+    if (nextBg !== lastBg) {
+      lastBg = nextBg;
+      setImgIfChanged(bgImg, assetUrlFn(nextBg));
+    }
+    if (nextEG !== lastEnemyGround) {
+      lastEnemyGround = nextEG;
+      setImgIfChanged(enemyGroundImg, assetUrlFn(nextEG));
+    }
+    if (nextPG !== lastPlayerGround) {
+      lastPlayerGround = nextPG;
+      setImgIfChanged(playerGroundImg, assetUrlFn(nextPG));
+    }
+  }
+
+  function showSpeaker({ sprite, nameKo, text, instant = false } = {}) {
+    cancelAnimations();
+    stageEl.classList.add('is-story');
+    stageEl.classList.remove('is-battle');
+    enemyHud.card.hidden = true;
+    playerHud.card.hidden = true;
+    weatherPill.hidden = true;
+    playerActor.hidden = true;
+
+    enemyActor.hidden = !sprite;
+    enemySprite.classList.add('pk-is-trainer');
+    enemySprite.classList.remove('pk-caught-hide', 'pk-faint');
+    if (sprite) {
+      const src = trainerSpriteFn(sprite);
+      lastEnemySpriteSrc = src;
+      setImgIfChanged(enemySprite, src);
+    } else {
+      lastEnemySpriteSrc = '';
+      setImgIfChanged(enemySprite, '');
+    }
+
+    setDialogue(text || '', { speaker: nameKo || '', instant });
+  }
+
+  function applyBattleSprites(db, battle, playerGender) {
+    const pMon = resolveBattleMon(battle, 'player');
+    const eMon = resolveBattleMon(battle, 'enemy');
+    const pSpecies = lookupSpecies(db, pMon);
+    const eSpecies = lookupSpecies(db, eMon);
+
+    // Enemy sprite (mon or intro trainer)
+    const showTrainerIntro = Boolean(battle?.showEnemyTrainer && resolveTrainer(battle)?.sprite);
+    enemyActor.hidden = false;
+    if (showTrainerIntro) {
+      enemySprite.classList.add('pk-is-trainer');
+      const src = trainerSpriteFn(resolveTrainer(battle).sprite);
+      if (src !== lastEnemySpriteSrc) {
+        lastEnemySpriteSrc = src;
+        setImgIfChanged(enemySprite, src);
+      }
+    } else {
+      enemySprite.classList.remove('pk-is-trainer');
+      const src = eSpecies ? getPokemonSprite(eSpecies, 'front') : '';
+      if (src !== lastEnemySpriteSrc) {
+        lastEnemySpriteSrc = src;
+        setImgIfChanged(enemySprite, src);
+      }
+      if (battle?.wildCaught) enemySprite.classList.add('pk-caught-hide');
+      else enemySprite.classList.remove('pk-caught-hide');
+      const eHp = normalizeHp(eMon).hp;
+      enemySprite.classList.toggle('pk-faint', Boolean(eMon) && eHp <= 0 && !battle?.wildCaught);
+    }
+
+    // Player sprite (mon or trainer back)
+    playerActor.hidden = false;
+    if (pMon && !battle?.showPlayerTrainer) {
+      playerSprite.classList.remove('pk-is-trainer');
+      const src = pSpecies ? getPokemonSprite(pSpecies, 'back') : '';
+      if (src !== lastPlayerSpriteSrc) {
+        lastPlayerSpriteSrc = src;
+        setImgIfChanged(playerSprite, src);
+      }
+      const pHp = normalizeHp(pMon).hp;
+      playerSprite.classList.toggle('pk-faint', pHp <= 0);
+    } else {
+      playerSprite.classList.add('pk-is-trainer');
+      const backKey = (playerGender || playerGenderState) === 'female'
+        ? 'trainers/player_female_back.png'
+        : 'trainers/player_male_back.png';
+      const src = trainerSpriteFn(backKey);
+      if (src !== lastPlayerSpriteSrc) {
+        lastPlayerSpriteSrc = src;
+        setImgIfChanged(playerSprite, src);
+      }
+      playerSprite.classList.remove('pk-faint');
+    }
+  }
+
+  function updateBattleState(db, battle) {
+    if (!battle) return;
+    stageEl.classList.remove('is-story');
+    stageEl.classList.add('is-battle');
+    enemyActor.hidden = false;
+    playerActor.hidden = false;
+
+    if (battle.bg || battle.enemyGround || battle.playerGround) {
+      setBackdrop({
+        bg: battle.bg || lastBg || DEFAULT_BG,
+        enemyGround: battle.enemyGround || lastEnemyGround || DEFAULT_ENEMY_GROUND,
+        playerGround: battle.playerGround || lastPlayerGround || DEFAULT_PLAYER_GROUND,
+      });
+    }
+
+    const pMon = resolveBattleMon(battle, 'player');
+    const eMon = resolveBattleMon(battle, 'enemy');
+    const trainer = resolveTrainer(battle);
+    const enemyParty = resolveEnemyParty(battle);
+
+    renderHud(enemyHud, db, eMon, 'enemy', enemyParty, Boolean(trainer));
+    renderHud(playerHud, db, pMon, 'player', [], false);
+    updateWeatherPill(battle);
+    applyBattleSprites(db, battle, playerGenderState);
+  }
+
+  function showBattle(db, battle, playerGender = 'male') {
+    cancelAnimations();
+    playerGenderState = playerGender === 'female' ? 'female' : 'male';
+    updateBattleState(db, battle);
+    const initialMsg = battle?.text || battle?.message || (Array.isArray(battle?.log) ? battle.log[battle.log.length - 1] : '') || '';
+    if (initialMsg) {
+      setDialogue(initialMsg, { instant: true });
+    }
+  }
+
+  async function triggerLunge(side, token) {
+    const sprite = side === 'player' ? playerSprite : enemySprite;
+    const cls = side === 'player' ? 'pk-lunge-player' : 'pk-lunge-enemy';
+    sprite.classList.remove(cls);
+    void sprite.offsetWidth;
+    sprite.classList.add(cls);
+    const alive = await wait(230, token);
+    sprite.classList.remove(cls);
+    return alive;
+  }
+
+  async function triggerHitFlash(side, token) {
+    const sprite = side === 'player' ? playerSprite : enemySprite;
+    sprite.classList.remove('pk-hit');
+    stageEl.classList.remove('pk-shake-stage');
+    void sprite.offsetWidth;
+    sprite.classList.add('pk-hit');
+    stageEl.classList.add('pk-shake-stage');
+    const alive = await wait(280, token);
+    sprite.classList.remove('pk-hit');
+    stageEl.classList.remove('pk-shake-stage');
+    return alive;
+  }
+
+  function setBallFrame(url, mode = 'closed') {
+    ballSpriteEl.style.backgroundImage = `url("${url}")`;
+    ballSpriteEl.classList.remove('is-open', 'is-flash');
+    if (mode === 'open') ballSpriteEl.classList.add('is-open');
+    else if (mode === 'flash') ballSpriteEl.classList.add('is-flash');
+  }
+
+  async function playBallSequence(ev, token) {
+    const slug = ev.ballSlug || ev.ball || 'poke-ball';
+    const url = ballIconFn(slug);
+    const shakes = Math.max(0, Math.min(3, Number(ev.shakes ?? (ev.caught ? 3 : 1))));
+    const caught = Boolean(ev.caught ?? ev.success);
+
+    if (isFastAnim()) {
+      if (caught) enemySprite.classList.add('pk-caught-hide');
+      else enemySprite.classList.remove('pk-caught-hide');
+      return token === animToken;
+    }
+
+    ballFx.hidden = false;
+    setBallFrame(url, 'closed');
+    ballFx.classList.remove('pk-ball-throwing', 'pk-ball-shaking', 'pk-ball-caught', 'pk-ball-open');
+    void ballFx.offsetWidth;
+    ballFx.classList.add('pk-ball-throwing');
+    if (!(await wait(320, token))) return false;
+
+    setBallFrame(url, 'open');
+    enemySprite.classList.add('pk-caught-hide');
+    if (!(await wait(140, token))) return false;
+    setBallFrame(url, 'closed');
+    ballFx.classList.remove('pk-ball-throwing');
+
+    for (let i = 0; i < shakes; i++) {
+      ballFx.classList.remove('pk-ball-shaking');
+      void ballFx.offsetWidth;
+      ballFx.classList.add('pk-ball-shaking');
+      if (!(await wait(290, token))) return false;
+    }
+
+    if (caught) {
+      ballFx.classList.remove('pk-ball-shaking');
+      ballFx.classList.add('pk-ball-caught');
+      await wait(320, token);
+      ballFx.hidden = true;
+    } else {
+      ballFx.classList.remove('pk-ball-shaking');
+      setBallFrame(url, 'open');
+      ballFx.classList.add('pk-ball-open');
+      enemySprite.classList.remove('pk-caught-hide');
+      await wait(240, token);
+      ballFx.hidden = true;
+    }
+    return token === animToken;
+  }
+
+  async function showVsCutIn({ nameKo = '', titleKo = '', sprite = '' } = {}) {
+    if (isFastAnim()) return;
+    const token = ++animToken;
+    vsTitle.textContent = titleKo || '';
+    vsTitle.hidden = !titleKo;
+    vsName.textContent = nameKo || '';
+    if (sprite) {
+      setImgIfChanged(vsSprite, trainerSpriteFn(sprite));
+    } else {
+      setImgIfChanged(vsSprite, '');
+    }
+    vsBanner.hidden = false;
+    vsBanner.classList.remove('pk-vs-active');
+    void vsBanner.offsetWidth;
+    vsBanner.classList.add('pk-vs-active');
+    await wait(900, token);
+    if (token === animToken) {
+      vsBanner.hidden = true;
+      vsBanner.classList.remove('pk-vs-active');
+    }
+  }
+
+  async function playBattleEvents(db, battle, events = [], { onText } = {}) {
+    const token = ++animToken;
+    const list = Array.isArray(events) ? events : [];
+    const emitText = async (txt, speaker = '') => {
+      if (!txt) return true;
+      if (typeof onText === 'function') onText(txt);
+      return setDialogue(txt, { speaker, token });
+    };
+
+    for (const ev of list) {
+      if (token !== animToken) return false;
+      if (!ev) continue;
+
+      const kind = ev.type || ev.kind || 'text';
+      const targetSide = ev.target === 'player' || ev.target === 'enemy'
+        ? ev.target
+        : (ev.side === 'player' || ev.side === 'enemy' ? ev.side : 'enemy');
+
+      if (kind === 'vs') {
+        await showVsCutIn(ev);
+        if (ev.text) await emitText(ev.text);
+        continue;
+      }
+
+      if (kind === 'move' || kind === 'use_move') {
+        if (ev.text) await emitText(ev.text);
+        const atkSide = ev.side === 'enemy' ? 'enemy' : 'player';
+        if (!(await triggerLunge(atkSide, token))) return false;
+        continue;
+      }
+
+      if (kind === 'damage' || kind === 'hit') {
+        if (ev.text) await emitText(ev.text);
+        const hud = targetSide === 'player' ? playerHud : enemyHud;
+        if (typeof ev.hp === 'number' && typeof ev.maxHp === 'number' && ev.maxHp > 0) {
+          const pct = Math.max(0, Math.min(100, (ev.hp / ev.maxHp) * 100));
+          hud.hpFill.style.width = `${pct.toFixed(1)}%`;
+          hud.hpFill.style.backgroundColor = hpColor(pct);
+          hud.hpText.textContent = targetSide === 'enemy'
+            ? `${Math.ceil(pct)}%`
+            : `HP ${Math.max(0, Math.round(ev.hp))}/${Math.round(ev.maxHp)}`;
+        }
+        if (!(await triggerHitFlash(targetSide, token))) return false;
+        if (!(await wait(isFastAnim() ? 0 : 120, token))) return false;
+        continue;
+      }
+
+      if (kind === 'heal' || kind === 'drain') {
+        if (ev.text) await emitText(ev.text);
+        const hud = targetSide === 'player' ? playerHud : enemyHud;
+        if (typeof ev.hp === 'number' && typeof ev.maxHp === 'number' && ev.maxHp > 0) {
+          const pct = Math.max(0, Math.min(100, (ev.hp / ev.maxHp) * 100));
+          hud.hpFill.style.width = `${pct.toFixed(1)}%`;
+          hud.hpFill.style.backgroundColor = hpColor(pct);
+          hud.hpText.textContent = targetSide === 'enemy'
+            ? `${Math.ceil(pct)}%`
+            : `HP ${Math.max(0, Math.round(ev.hp))}/${Math.round(ev.maxHp)}`;
+        }
+        if (!(await wait(240, token))) return false;
+        continue;
+      }
+
+      if (kind === 'status') {
+        if (ev.text) await emitText(ev.text);
+        const hud = targetSide === 'player' ? playerHud : enemyHud;
+        updateStatusChip(hud.statusBadge, ev.status || ev.value || null);
+        if (!(await wait(200, token))) return false;
+        continue;
+      }
+
+      if (kind === 'boost' || kind === 'stat') {
+        if (ev.text) await emitText(ev.text);
+        const hud = targetSide === 'player' ? playerHud : enemyHud;
+        if (ev.stages) updateStagesRow(hud.stagesRow, { stages: ev.stages });
+        if (!(await wait(160, token))) return false;
+        continue;
+      }
+
+      if (kind === 'weather' || kind === 'terrain') {
+        updateWeatherPill({
+          weather: ev.weather !== undefined ? ev.weather : battle?.weather,
+          terrain: ev.terrain !== undefined ? ev.terrain : battle?.terrain,
+        });
+        if (ev.text) await emitText(ev.text);
+        if (!(await wait(160, token))) return false;
+        continue;
+      }
+
+      if (kind === 'faint') {
+        if (ev.text) await emitText(ev.text);
+        const sprite = targetSide === 'player' ? playerSprite : enemySprite;
+        const hud = targetSide === 'player' ? playerHud : enemyHud;
+        hud.hpFill.style.width = '0%';
+        hud.hpFill.style.backgroundColor = '#df4840';
+        updateStatusChip(hud.statusBadge, 'fnt');
+        sprite.classList.add('pk-faint');
+        if (!(await wait(340, token))) return false;
+        continue;
+      }
+
+      if (kind === 'ball' || kind === 'throw_ball' || kind === 'catch') {
+        if (ev.text && ev.beforeText !== false) await emitText(ev.text);
+        if (!(await playBallSequence(ev, token))) return false;
+        if (ev.resultText) await emitText(ev.resultText);
+        continue;
+      }
+
+      if (kind === 'switch' || kind === 'send_out') {
+        if (ev.text) await emitText(ev.text);
+        const mon = ev.mon || (typeof ev.value === 'number'
+          ? (targetSide === 'enemy' ? battle?.enemyParty?.[ev.value] : battle?.playerParty?.[ev.value])
+          : null);
+        if (mon) {
+          const sp = lookupSpecies(db, mon);
+          if (targetSide === 'enemy') {
+            enemySprite.classList.remove('pk-faint', 'pk-caught-hide', 'pk-is-trainer');
+            const src = sp ? getPokemonSprite(sp, 'front') : '';
+            lastEnemySpriteSrc = src;
+            setImgIfChanged(enemySprite, src);
+            renderHud(enemyHud, db, mon, 'enemy', resolveEnemyParty(battle), Boolean(resolveTrainer(battle)));
+          } else {
+            playerSprite.classList.remove('pk-faint', 'pk-is-trainer');
+            const src = sp ? getPokemonSprite(sp, 'back') : '';
+            lastPlayerSpriteSrc = src;
+            setImgIfChanged(playerSprite, src);
+            renderHud(playerHud, db, mon, 'player', [], false);
+          }
+        }
+        if (!(await wait(240, token))) return false;
+        continue;
+      }
+
+      if (kind === 'exp' || kind === 'level_up') {
+        if (ev.text) await emitText(ev.text);
+        if (playerHud.expFill) {
+          const pct = typeof ev.expPct === 'number'
+            ? ev.expPct
+            : kind === 'level_up'
+              ? 0
+              : null;
+          if (pct !== null) {
+            playerHud.expFill.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
+          }
+        }
+        if (ev.level) playerHud.lv.textContent = `Lv.${ev.level}`;
+        if (!(await wait(220, token))) return false;
+        continue;
+      }
+
+      if (ev.text || ev.message) {
+        await emitText(ev.text || ev.message, ev.speaker || '');
+        if (!(await wait(120, token))) return false;
+      }
+    }
+
+    if (token === animToken && battle) {
+      updateBattleState(db, battle);
+    }
+    return token === animToken;
+  }
+
+  function destroy() {
+    cancelAnimations();
+    root.remove();
+  }
+
+  return {
+    root,
+    stageEl,
+    controlsSlot,
+    updateHeader,
+    setBackdrop,
+    showSpeaker,
+    showBattle,
+    updateBattleState,
+    playBattleEvents,
+    showVsCutIn,
+    cancelAnimations,
+    destroy,
+  };
+}

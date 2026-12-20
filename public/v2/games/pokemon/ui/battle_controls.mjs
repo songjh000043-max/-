@@ -1,0 +1,665 @@
+import { el, getItemIcon, getPokemonSprite, STATUS_LABELS, TYPE_COLORS, TYPE_LABELS } from './assets.mjs';
+
+const CAT_LABELS = {
+  physical: '물리',
+  special: '특수',
+  status: '변화',
+};
+
+const BAG_TABS = [
+  { id: 'balls', label: '볼' },
+  { id: 'medicine', label: '회복' },
+  { id: 'battle', label: '배틀' },
+];
+
+let localBagTab = 'balls';
+
+function getSpeciesMap(db) {
+  if (!db?.pokedex) return {};
+  return db.pokedex.species || db.pokedex;
+}
+
+function lookupSpecies(db, mon) {
+  if (!mon) return null;
+  if (mon.sprites && mon.nameKo) return mon;
+  const key = mon.speciesKey ?? mon.key ?? mon.dexId;
+  const map = getSpeciesMap(db);
+  return map[String(key)] || map[key] || mon.species || null;
+}
+
+function lookupMove(db, entry) {
+  if (!entry) return null;
+  if (typeof entry === 'string') {
+    const def = db?.moves?.[entry];
+    return def ? { ...def, slug: entry, pp: def.pp ?? 1, maxPp: def.pp ?? 1 } : null;
+  }
+  const slug = entry.slug || entry.id || entry.name;
+  const def = slug ? db?.moves?.[slug] : null;
+  const maxPp = entry.maxPp ?? def?.pp ?? entry.pp ?? 1;
+  const pp = entry.pp ?? maxPp;
+  return {
+    ...(def || {}),
+    ...entry,
+    slug,
+    pp,
+    maxPp,
+  };
+}
+
+function calcEffectiveness(db, moveType, enemyTypes) {
+  if (!moveType || !Array.isArray(enemyTypes) || !enemyTypes.length) return 1;
+  const row = db?.rules?.typeChart?.[moveType];
+  if (!row) return 1;
+  let mult = 1;
+  for (const t of enemyTypes) {
+    const f = row[t];
+    if (typeof f === 'number') mult *= f;
+  }
+  return mult;
+}
+
+function effectivenessBadge(mult) {
+  if (mult === 0) return { text: '효과 없음 0×', cls: 'pk-eff-immune' };
+  if (mult >= 4) return { text: '효과 굉장 4×', cls: 'pk-eff-super' };
+  if (mult >= 2) return { text: '효과 굉장 2×', cls: 'pk-eff-super' };
+  if (mult <= 0.25) return { text: '별로 0.25×', cls: 'pk-eff-resist' };
+  if (mult <= 0.5) return { text: '별로 0.5×', cls: 'pk-eff-resist' };
+  return null;
+}
+
+function hpColor(pct) {
+  if (pct > 50) return '#34a853';
+  if (pct > 20) return '#f0ad26';
+  return '#df4840';
+}
+
+function resolveBattle(ctx) {
+  return ctx.battle || null;
+}
+
+function resolveIsWild(ctx) {
+  if (typeof ctx.isWild === 'boolean') return ctx.isWild;
+  const b = resolveBattle(ctx);
+  if (!b) return true;
+  if (typeof b.isWild === 'boolean') return b.isWild;
+  if (b.kind) return b.kind === 'wild';
+  return !b.trainer && !b.enemyTrainer;
+}
+
+function resolvePlayerMon(ctx) {
+  if (ctx.playerMon) return ctx.playerMon;
+  const b = resolveBattle(ctx);
+  if (!b) return null;
+  if (b.playerMon) return b.playerMon;
+  if (b.playerActive) return b.playerActive;
+  if (Array.isArray(b.playerParty)) {
+    return b.playerParty[b.playerIndex ?? b.activeIndex ?? 0] || b.playerParty[0] || null;
+  }
+  return null;
+}
+
+function resolveEnemyTypes(ctx) {
+  if (Array.isArray(ctx.enemyTypes) && ctx.enemyTypes.length) return ctx.enemyTypes;
+  const b = resolveBattle(ctx);
+  const eMon = ctx.enemyMon || b?.enemyMon || b?.enemyActive || b?.enemyParty?.[b?.enemyIndex ?? 0];
+  if (Array.isArray(eMon?.types) && eMon.types.length) return eMon.types;
+  const sp = lookupSpecies(ctx.db, eMon);
+  return sp?.types || [];
+}
+
+function resolveParty(ctx) {
+  if (Array.isArray(ctx.party)) return ctx.party;
+  const b = resolveBattle(ctx);
+  if (Array.isArray(b?.playerParty)) return b.playerParty;
+  return [];
+}
+
+function resolveActiveIndex(ctx) {
+  if (typeof ctx.activeIndex === 'number') return ctx.activeIndex;
+  const b = resolveBattle(ctx);
+  if (typeof b?.playerIndex === 'number') return b.playerIndex;
+  if (typeof b?.activeIndex === 'number') return b.activeIndex;
+  return 0;
+}
+
+function normalizeBagItems(ctx) {
+  const bag = ctx.bag || ctx.items || {};
+  const itemDefs = ctx.db?.items || {};
+  const entries = [];
+
+  if (Array.isArray(bag)) {
+    for (const row of bag) {
+      const slug = row.slug || row.id;
+      const count = Number(row.count ?? row.qty ?? 0);
+      if (!slug || count <= 0) continue;
+      const def = itemDefs[slug] || row;
+      entries.push({ ...def, slug, count });
+    }
+  } else if (typeof bag === 'object') {
+    for (const [slug, rawQty] of Object.entries(bag)) {
+      const count = Number(rawQty);
+      if (!slug || !Number.isFinite(count) || count <= 0) continue;
+      const def = itemDefs[slug];
+      if (!def) continue;
+      entries.push({ ...def, slug, count });
+    }
+  }
+  return entries;
+}
+
+function matchesBagTab(item, tabId) {
+  const pocket = String(item.pocket || '').toLowerCase();
+  if (tabId === 'balls') return pocket === 'balls';
+  if (tabId === 'medicine') return pocket === 'medicine' || pocket === 'berries';
+  if (tabId === 'battle') return pocket === 'battle';
+  return false;
+}
+
+function buildLowPointsBanner(ctx, isWild) {
+  const msg = ctx.lowPointsMsg || '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+  const actions = [
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-sm',
+      onClick: () => ctx.onOpenMenu?.('party'),
+    }, ['상태 확인']),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-sm pk-btn-primary',
+      onClick: () => ctx.onOpenMenu?.('study'),
+    }, ['카드 학습']),
+  ];
+  if (isWild) {
+    actions.push(
+      el('button', {
+        type: 'button',
+        class: 'pk-btn pk-btn-sm',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onBattleAction?.({ type: 'run' }),
+      }, ['도망']),
+    );
+  }
+  return el('div', { class: 'pk-low-points-banner', role: 'status' }, [
+    el('p', { class: 'pk-low-points-text' }, [msg]),
+    el('div', { class: 'pk-low-points-actions' }, actions),
+  ]);
+}
+
+function renderStoryControls(ctx) {
+  const healLabel = ctx.healFree ? '무료 회복' : '센터 5P';
+  const extras = [];
+  if (ctx.canHeal || ctx.healFree) {
+    extras.push(
+      el('button', {
+        type: 'button',
+        class: 'pk-btn',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onCenter?.(),
+      }, [healLabel]),
+    );
+  }
+  if (ctx.hasShop) {
+    extras.push(
+      el('button', {
+        type: 'button',
+        class: 'pk-btn',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onOpenShop?.(),
+      }, ['상점']),
+    );
+  }
+
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-story' }, [
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-primary pk-btn-lg',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onNext?.(),
+    }, [ctx.nextLabel || '다음 ▶']),
+    extras.length ? el('div', { class: 'pk-ctrl-row' }, extras) : null,
+  ]);
+}
+
+function renderStarterControls(ctx) {
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-starter' }, [
+    el('p', { class: 'pk-ctrl-hint' }, ['신오지방에서 함께할 첫 파트너 포켓몬을 골라 보세요.']),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-primary pk-btn-lg',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onOpenStarter?.(),
+    }, ['파트너 선택하기']),
+  ]);
+}
+
+function renderTownControls(ctx) {
+  const healLabel = ctx.healFree ? '무료 회복' : '포켓몬센터 (5 P)';
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-grid-2' }, [
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-primary',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onNext?.(),
+    }, ['다음 스토리 ▶']),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onCenter?.(),
+    }, [healLabel]),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onOpenShop?.(),
+    }, ['프렌들리숍']),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn',
+      disabled: Boolean(ctx.busy),
+      onClick: () => (ctx.onOpenMap ? ctx.onOpenMap() : ctx.onOpenMenu?.('map')),
+    }, ['타운맵 / 공중날기']),
+  ]);
+}
+
+function renderRouteControls(ctx) {
+  const repelRemaining = Number(ctx.repelRemaining || 0);
+  const healLabel = ctx.healFree ? '무료 회복' : '포켓몬센터 (5 P)';
+  const exploreLabel = repelRemaining > 0
+    ? '스프레이로 트레이너 직행 ▶'
+    : '탐험하기 (야생/트레이너)';
+  const cleared = Boolean(ctx.routeCleared || ctx.canAdvance);
+
+  return el('div', { class: 'pk-ctrl-panel' }, [
+    el('div', { class: 'pk-ctrl-grid-2' }, [
+      el('button', {
+        type: 'button',
+        class: `pk-btn ${cleared ? '' : 'pk-btn-primary'}`,
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onExplore?.(),
+      }, [exploreLabel]),
+      el('button', {
+        type: 'button',
+        class: 'pk-btn',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onUseRepel?.(),
+      }, [repelRemaining > 0 ? `스프레이 사용 (${repelRemaining}회 남음)` : '스프레이 사용']),
+      el('button', {
+        type: 'button',
+        class: 'pk-btn',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onCenter?.(),
+      }, [healLabel]),
+      el('button', {
+        type: 'button',
+        class: 'pk-btn',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onOpenShop?.(),
+      }, ['상점']),
+    ]),
+    cleared
+      ? el('button', {
+        type: 'button',
+        class: 'pk-btn pk-btn-primary pk-btn-wide',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onNext?.(),
+      }, ['다음 구역 ▶'])
+      : null,
+  ]);
+}
+
+function renderBattleRoot(ctx, isWild) {
+  const disabled = Boolean(ctx.busy);
+  const lowPoints = Boolean(ctx.lowPointsMsg);
+
+  return el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-cmd-btn pk-cmd-fight',
+      disabled,
+      onClick: () => ctx.onSetSubView?.('moves'),
+    }, [
+      el('strong', {}, ['싸우기']),
+      el('small', {}, [lowPoints ? '1 P 필요' : '기술 선택 · 1 P']),
+    ]),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-cmd-btn',
+      disabled,
+      onClick: () => ctx.onSetSubView?.('bag'),
+    }, [
+      el('strong', {}, ['가방']),
+      el('small', {}, ['볼 · 회복']),
+    ]),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-cmd-btn',
+      disabled,
+      onClick: () => ctx.onSetSubView?.('party'),
+    }, [
+      el('strong', {}, ['포켓몬']),
+      el('small', {}, ['교체 · 상태']),
+    ]),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-cmd-btn',
+      disabled: disabled || !isWild,
+      title: isWild ? '야생 배틀에서 도망치기' : '트레이너 배틀에서는 도망칠 수 없어요',
+      onClick: () => ctx.onBattleAction?.({ type: 'run' }),
+    }, [
+      el('strong', {}, ['도망']),
+      el('small', {}, [isWild ? '야생 이탈' : '트레이너 배틀']),
+    ]),
+  ]);
+}
+
+function renderBattleMoves(ctx) {
+  const pMon = resolvePlayerMon(ctx);
+  const enemyTypes = resolveEnemyTypes(ctx);
+  const typesKo = ctx.db?.rules?.typesKo || TYPE_LABELS;
+  const rawMoves = Array.isArray(pMon?.moves) ? pMon.moves : [];
+  const moves = rawMoves.map((m) => lookupMove(ctx.db, m)).filter(Boolean);
+  const allEmpty = moves.length > 0 && moves.every((m) => Number(m.pp) <= 0);
+  const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
+
+  const header = el('div', { class: 'pk-subctrl-head' }, [
+    el('div', { class: 'pk-subctrl-title' }, [
+      el('strong', {}, ['기술 선택']),
+      el('span', { class: 'pk-cost-hint' }, ['1 P 소모']),
+    ]),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-sm',
+      onClick: () => ctx.onSetSubView?.('root'),
+    }, ['← 뒤로']),
+  ]);
+
+  if (!moves.length || allEmpty) {
+    return el('div', { class: 'pk-subctrl' }, [
+      header,
+      el('button', {
+        type: 'button',
+        class: 'pk-btn pk-btn-primary pk-btn-wide',
+        disabled,
+        onClick: () => ctx.onBattleAction?.({ type: 'move', index: 0, struggle: true }),
+      }, ['발버둥 (남은 PP 없음)']),
+    ]);
+  }
+
+  const grid = el(
+    'div',
+    { class: 'pk-ctrl-grid-2 pk-moves-grid' },
+    moves.slice(0, 4).map((m, idx) => {
+      const pp = Math.max(0, Number(m.pp ?? 0));
+      const maxPp = Math.max(1, Number(m.maxPp ?? m.pp ?? 1));
+      const typeKey = m.type || 'normal';
+      const typeColor = TYPE_COLORS[typeKey] || TYPE_COLORS.normal;
+      const typeKo = typesKo[typeKey] || TYPE_LABELS[typeKey] || typeKey;
+      const catKo = CAT_LABELS[m.category] || '';
+      const isDamaging = m.category !== 'status' && Number(m.power || 0) > 0;
+      const mult = typeof m.effectiveness === 'number'
+        ? m.effectiveness
+        : typeof ctx.getEffectiveness === 'function'
+          ? ctx.getEffectiveness(typeKey, enemyTypes)
+          : calcEffectiveness(ctx.db, typeKey, enemyTypes);
+      const eff = isDamaging ? effectivenessBadge(mult) : null;
+
+      return el(
+        'button',
+        {
+          type: 'button',
+          class: 'pk-btn pk-move-btn',
+          disabled: disabled || pp <= 0,
+          onClick: () => ctx.onBattleAction?.({ type: 'move', index: idx, moveSlug: m.slug }),
+        },
+        [
+          el('div', { class: 'pk-move-top' }, [
+            el('span', { class: 'pk-move-name' }, [m.nameKo || m.slug || '기술']),
+            el('span', { class: 'pk-type-chip', style: { backgroundColor: typeColor } }, [typeKo]),
+          ]),
+          el('div', { class: 'pk-move-bottom' }, [
+            el('span', { class: 'pk-move-meta' }, [`${catKo} · PP ${pp}/${maxPp}`]),
+            eff ? el('span', { class: `pk-eff-badge ${eff.cls}` }, [eff.text]) : null,
+          ]),
+        ],
+      );
+    }),
+  );
+
+  return el('div', { class: 'pk-subctrl' }, [header, grid]);
+}
+
+function renderBattleBag(slot, ctx, isWild) {
+  const activeTab = ctx.bagTab || localBagTab;
+  const allItems = normalizeBagItems(ctx);
+  const filtered = allItems.filter((it) => matchesBagTab(it, activeTab));
+  const disabled = Boolean(ctx.busy);
+
+  const tabBar = el(
+    'div',
+    { class: 'pk-bag-tabs' },
+    BAG_TABS.map((t) =>
+      el('button', {
+        type: 'button',
+        class: `pk-btn pk-btn-sm ${activeTab === t.id ? 'is-active' : ''}`,
+        onClick: () => {
+          localBagTab = t.id;
+          if (typeof ctx.onSetBagTab === 'function') ctx.onSetBagTab(t.id);
+          else renderControls(slot, { ...ctx, bagTab: t.id });
+        },
+      }, [t.label]),
+    ),
+  );
+
+  const header = el('div', { class: 'pk-subctrl-head' }, [
+    tabBar,
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-sm',
+      onClick: () => ctx.onSetSubView?.('root'),
+    }, ['← 뒤로']),
+  ]);
+
+  if (!filtered.length) {
+    return el('div', { class: 'pk-subctrl' }, [
+      header,
+      el('p', { class: 'pk-ctrl-empty' }, ['이 칸에 사용할 수 있는 도구가 없어요.']),
+    ]);
+  }
+
+  const list = el(
+    'div',
+    { class: 'pk-bag-list' },
+    filtered.map((item) => {
+      const iconUrl = getItemIcon(item);
+      const isBall = activeTab === 'balls';
+      const ballBlocked = isBall && !isWild;
+      return el(
+        'button',
+        {
+          type: 'button',
+          class: 'pk-btn pk-bag-item',
+          disabled: disabled || ballBlocked,
+          title: ballBlocked ? '트레이너의 포켓몬은 잡을 수 없어요' : (item.effectKo || ''),
+          onClick: () => ctx.onBattleAction?.({ type: 'item', itemSlug: item.slug, slug: item.slug }),
+        },
+        [
+          iconUrl
+            ? el('img', { class: 'pk-bag-icon', src: iconUrl, alt: '', loading: 'lazy' })
+            : el('span', { class: 'pk-bag-icon pk-bag-icon-empty' }),
+          el('div', { class: 'pk-bag-info' }, [
+            el('div', { class: 'pk-bag-name-row' }, [
+              el('strong', {}, [item.nameKo || item.slug]),
+              el('span', { class: 'pk-bag-qty' }, [`×${item.count}`]),
+            ]),
+            el('span', { class: 'pk-bag-eff' }, [
+              ballBlocked ? '트레이너 배틀 사용 불가' : (item.effectKo || item.category || ''),
+            ]),
+          ]),
+        ],
+      );
+    }),
+  );
+
+  return el('div', { class: 'pk-subctrl' }, [header, list]);
+}
+
+function renderBattleParty(ctx) {
+  const party = resolveParty(ctx);
+  const activeIdx = resolveActiveIndex(ctx);
+  const forced = Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch);
+  const disabled = Boolean(ctx.busy);
+
+  const header = el('div', { class: 'pk-subctrl-head' }, [
+    el('strong', { class: 'pk-subctrl-title' }, [
+      forced ? '교체할 포켓몬 선택' : '포켓몬 교체',
+    ]),
+    forced
+      ? el('span', { class: 'pk-cost-hint' }, ['필수 교체'])
+      : el('button', {
+        type: 'button',
+        class: 'pk-btn pk-btn-sm',
+        onClick: () => ctx.onSetSubView?.('root'),
+      }, ['← 뒤로']),
+  ]);
+
+  const grid = el(
+    'div',
+    { class: 'pk-party-grid' },
+    party.slice(0, 6).map((mon, idx) => {
+      const sp = lookupSpecies(ctx.db, mon);
+      const maxHp = Math.max(1, Math.round(Number(mon?.maxHp ?? mon?.stats?.hp ?? 1)));
+      const hp = Math.max(0, Math.min(maxHp, Math.round(Number(mon?.hp ?? maxHp))));
+      const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+      const fainted = hp <= 0 || Boolean(mon?.fainted) || mon?.status === 'fnt';
+      const status = fainted ? 'fnt' : (mon?.status ? String(mon.status).toLowerCase() : null);
+      const isActive = idx === activeIdx;
+      const boxUrl = sp ? getPokemonSprite(sp, 'box') : '';
+      const name = mon?.nickname || mon?.nameKo || sp?.nameKo || '포켓몬';
+
+      return el(
+        'button',
+        {
+          type: 'button',
+          class: `pk-btn pk-party-btn ${isActive ? 'is-active' : ''} ${fainted ? 'is-fainted' : ''}`,
+          disabled: disabled || isActive || fainted,
+          onClick: () => ctx.onBattleAction?.({ type: 'switch', index: idx }),
+        },
+        [
+          boxUrl
+            ? el('img', { class: 'pk-party-icon', src: boxUrl, alt: '' })
+            : el('span', { class: 'pk-party-icon' }),
+          el('div', { class: 'pk-party-info' }, [
+            el('div', { class: 'pk-party-top' }, [
+              el('span', { class: 'pk-party-name' }, [name]),
+              el('span', { class: 'pk-party-lv' }, [`Lv.${mon?.level ?? mon?.lv ?? 1}`]),
+            ]),
+            el('div', { class: 'pk-hp-track pk-hp-track-sm' }, [
+              el('div', {
+                class: 'pk-hp-fill',
+                style: { width: `${pct.toFixed(1)}%`, backgroundColor: hpColor(pct) },
+              }),
+            ]),
+            el('div', { class: 'pk-party-bottom' }, [
+              el('span', { class: 'pk-party-hp' }, [`${hp}/${maxHp}`]),
+              status
+                ? el('span', { class: `pk-status-chip pk-status-${status === 'tox' ? 'psn' : status}` }, [
+                  STATUS_LABELS[status] || status,
+                ])
+                : isActive
+                  ? el('span', { class: 'pk-active-tag' }, ['출전 중'])
+                  : null,
+            ]),
+          ]),
+        ],
+      );
+    }),
+  );
+
+  return el('div', { class: 'pk-subctrl' }, [header, grid]);
+}
+
+function renderBattleControls(slot, ctx) {
+  const isWild = resolveIsWild(ctx);
+  const forced = Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch);
+  const subView = forced ? 'party' : (ctx.subView || 'root');
+
+  const panel = el('div', { class: 'pk-ctrl-panel pk-ctrl-battle' });
+  if (ctx.lowPointsMsg) {
+    panel.appendChild(buildLowPointsBanner(ctx, isWild));
+  }
+
+  if (subView === 'moves') panel.appendChild(renderBattleMoves(ctx));
+  else if (subView === 'bag') panel.appendChild(renderBattleBag(slot, ctx, isWild));
+  else if (subView === 'party') panel.appendChild(renderBattleParty(ctx));
+  else panel.appendChild(renderBattleRoot(ctx, isWild));
+
+  return panel;
+}
+
+function renderPostgameControls(ctx) {
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-grid-2' }, [
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-primary',
+      disabled: Boolean(ctx.busy),
+      onClick: () => (ctx.onExplore ? ctx.onExplore() : ctx.onNext?.()),
+    }, ['파이트에리어 / 재도전']),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onNext?.(),
+    }, ['다음 단계 ▶']),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-span-2',
+      disabled: Boolean(ctx.busy),
+      onClick: () => ctx.onCenter?.(),
+    }, [ctx.healFree ? '무료 회복' : '센터 (5 P)']),
+  ]);
+}
+
+function renderWhiteoutControls(ctx) {
+  const msg = ctx.whiteoutMsg || '5 P 미만이어도 가까운 포켓몬센터에서 안전하게 회복해 줘요.';
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-whiteout' }, [
+    el('p', { class: 'pk-ctrl-hint' }, [msg]),
+    el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-primary pk-btn-lg',
+      disabled: Boolean(ctx.busy),
+      onClick: () => (ctx.onWhiteoutRecover ? ctx.onWhiteoutRecover() : ctx.onCenter?.()),
+    }, ['눈앞이 캄캄해졌다... 포켓몬센터로 이동하기']),
+  ]);
+}
+
+export function renderControls(slot, ctx = {}) {
+  if (!slot) return;
+  const mode = ctx.mode || 'story';
+  let node;
+  switch (mode) {
+    case 'starter':
+      node = renderStarterControls(ctx);
+      break;
+    case 'town':
+      node = renderTownControls(ctx);
+      break;
+    case 'route':
+      node = renderRouteControls(ctx);
+      break;
+    case 'battle':
+      node = renderBattleControls(slot, ctx);
+      break;
+    case 'postgame':
+      node = renderPostgameControls(ctx);
+      break;
+    case 'whiteout':
+      node = renderWhiteoutControls(ctx);
+      break;
+    case 'story':
+    default:
+      node = renderStoryControls(ctx);
+      break;
+  }
+  slot.replaceChildren(node);
+}

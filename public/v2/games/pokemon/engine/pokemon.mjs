@@ -1,0 +1,483 @@
+/**
+ * Pure Pokémon species, stat calculation, EXP, evolution, and move helpers.
+ * Zero DOM dependency.
+ */
+
+const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+const HARDY_NATURE = {
+  id: 1,
+  slug: 'hardy',
+  name_ko: '노력',
+  name_en: 'Hardy',
+  nameKo: '노력',
+  nameEn: 'Hardy',
+  boost: null,
+  drop: null,
+};
+
+let uidCounter = 0;
+
+function makeUid() {
+  uidCounter += 1;
+  return `mon_${Date.now().toString(36)}_${uidCounter.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function getSpecies(db, key) {
+  const speciesMap = db?.pokedex?.species || db?.pokedex || {};
+  return speciesMap[String(key)] || null;
+}
+
+function normalizeGenderReq(req) {
+  if (req == null || req === '') return null;
+  if (req === 1 || req === 'f' || req === 'female') return 'f';
+  if (req === 2 || req === 'm' || req === 'male') return 'm';
+  return String(req);
+}
+
+export function getNatureInfo(natureKey, rules) {
+  const list = rules?.natures || [];
+  if (!natureKey) return { ...HARDY_NATURE };
+  const target = String(natureKey).toLowerCase();
+  const found = list.find(
+    (n) =>
+      String(n.slug).toLowerCase() === target ||
+      String(n.name_en || '').toLowerCase() === target ||
+      String(n.name_ko || '').toLowerCase() === target
+  );
+  if (!found) return { ...HARDY_NATURE };
+  return {
+    ...found,
+    nameKo: found.name_ko ?? found.nameKo ?? found.slug,
+    nameEn: found.name_en ?? found.nameEn ?? found.slug,
+  };
+}
+
+export function calcStats(species, level, ivs = {}, evs = {}, natureKey = 'hardy', rules = null) {
+  const lvl = clamp(Math.floor(level || 1), 1, 100);
+  const base = species?.baseStats || { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 };
+  const nature = getNatureInfo(natureKey, rules);
+  const stats = {};
+
+  for (const s of STAT_KEYS) {
+    const iv = clamp(Math.floor(ivs[s] ?? 0), 0, 31);
+    const ev = clamp(Math.floor(evs[s] ?? 0), 0, 252);
+    if (s === 'hp') {
+      if (base.hp === 1) {
+        stats.hp = 1; // Shedinja
+      } else {
+        stats.hp = Math.floor(((2 * base.hp + iv + Math.floor(ev / 4)) * lvl) / 100) + lvl + 10;
+      }
+    } else {
+      let val = Math.floor(((2 * base[s] + iv + Math.floor(ev / 4)) * lvl) / 100) + 5;
+      if (nature.boost === s) val = Math.floor(val * 1.1);
+      else if (nature.drop === s) val = Math.floor(val * 0.9);
+      stats[s] = val;
+    }
+  }
+  return stats;
+}
+
+export function expForLevel(growthRate, level, rules) {
+  const lvl = clamp(Math.floor(level || 1), 1, 100);
+  if (lvl <= 1) return 0;
+  const table = rules?.expTables?.[growthRate] || rules?.expTables?.medium;
+  if (Array.isArray(table) && table.length >= lvl) {
+    return table[lvl - 1];
+  }
+  // Fallback medium-fast cubic curve
+  return lvl * lvl * lvl;
+}
+
+export function expToNextLevel(mon, species, rules) {
+  if (!mon || mon.level >= 100) return 0;
+  const growthRate = species?.growthRate || 'medium';
+  const nextExp = expForLevel(growthRate, mon.level + 1, rules);
+  return Math.max(0, nextExp - (mon.exp ?? 0));
+}
+
+export function getTypeEffectiveness(moveType, targetTypes, rules) {
+  if (!moveType || !targetTypes) return 1;
+  const types = Array.isArray(targetTypes) ? targetTypes : [targetTypes];
+  const row = rules?.typeChart?.[String(moveType).toLowerCase()];
+  if (!row) return 1;
+  let mult = 1;
+  for (const t of types) {
+    if (!t) continue;
+    const val = row[String(t).toLowerCase()];
+    mult *= typeof val === 'number' ? val : 1;
+  }
+  return mult;
+}
+
+function buildMoveSlot(db, slug) {
+  const move = db?.moves?.[slug];
+  const maxPp = move?.pp ?? 35;
+  return {
+    slug,
+    pp: maxPp,
+    maxPp,
+  };
+}
+
+function pickInitialMoves(db, species, level, customMoves) {
+  if (Array.isArray(customMoves) && customMoves.length > 0) {
+    return customMoves.slice(0, 4).map((m) => {
+      if (typeof m === 'string') return buildMoveSlot(db, m);
+      const maxPp = m.maxPp ?? db?.moves?.[m.slug]?.pp ?? 35;
+      return { slug: m.slug, pp: m.pp ?? maxPp, maxPp };
+    });
+  }
+  const learnset = (species?.levelUpMoves || [])
+    .filter(([lv, slug]) => lv <= level && db?.moves?.[slug])
+    .sort((a, b) => a[0] - b[0]);
+
+  const dedup = [];
+  for (const [, slug] of learnset) {
+    const existingIdx = dedup.indexOf(slug);
+    if (existingIdx !== -1) dedup.splice(existingIdx, 1);
+    dedup.push(slug);
+  }
+  const chosen = dedup.slice(-4);
+  if (chosen.length === 0) {
+    chosen.push(db?.moves?.tackle ? 'tackle' : Object.keys(db?.moves || {})[0] || 'tackle');
+  }
+  return chosen.map((slug) => buildMoveSlot(db, slug));
+}
+
+function rollGender(species) {
+  const rate = species?.genderRate;
+  if (rate == null || rate < 0) return 'genderless';
+  if (rate === 0) return 'm';
+  if (rate >= 8) return 'f';
+  return Math.random() * 8 < rate ? 'f' : 'm';
+}
+
+export function createMon(db, key, level, opts = {}) {
+  const species = getSpecies(db, key);
+  if (!species) {
+    throw new Error(`알 수 없는 포켓몬 키입니다: ${key}`);
+  }
+  const rules = db.rules;
+  const lvl = clamp(Math.floor(level || 5), 1, 100);
+  const ivs = {};
+  const evs = {};
+  for (const s of STAT_KEYS) {
+    ivs[s] = opts.ivs?.[s] != null ? clamp(Math.floor(opts.ivs[s]), 0, 31) : Math.floor(Math.random() * 32);
+    evs[s] = opts.evs?.[s] != null ? clamp(Math.floor(opts.evs[s]), 0, 252) : 0;
+  }
+
+  const natures = rules?.natures || [HARDY_NATURE];
+  const nature = opts.nature
+    ? getNatureInfo(opts.nature, rules).slug
+    : natures[Math.floor(Math.random() * natures.length)].slug;
+
+  const abilities = Array.isArray(species.abilities) && species.abilities.length > 0 ? species.abilities : [];
+  const ability =
+    opts.ability !== undefined
+      ? opts.ability
+      : abilities.length > 0
+      ? abilities[Math.floor(Math.random() * abilities.length)]
+      : null;
+
+  const gender = opts.gender ?? rollGender(species);
+  const shiny = opts.shiny != null ? Boolean(opts.shiny) : Math.random() < 1 / 4096;
+  const stats = calcStats(species, lvl, ivs, evs, nature, rules);
+  const moves = pickInitialMoves(db, species, lvl, opts.moves);
+  const exp = opts.exp != null ? opts.exp : expForLevel(species.growthRate, lvl, rules);
+
+  return {
+    uid: opts.uid || makeUid(),
+    key: String(species.key),
+    nickname: opts.nickname || species.nameKo,
+    level: lvl,
+    exp,
+    nature,
+    ability,
+    gender,
+    shiny,
+    ivs,
+    evs,
+    stats,
+    hp: stats.hp,
+    maxHp: stats.hp,
+    status: null,
+    sleepTurns: 0,
+    toxCounter: 0,
+    happiness: opts.happiness ?? species.baseHappiness ?? 70,
+    heldItem: opts.heldItem ?? null,
+    moves,
+    originRegion: opts.originRegion ?? 'sinnoh',
+    metLocation: opts.metLocation ?? '신오지방',
+    metLevel: opts.metLevel ?? lvl,
+  };
+}
+
+export function getLevelUpEvolutionCandidates(db, mon) {
+  const species = getSpecies(db, mon?.key);
+  if (!species || !Array.isArray(species.evolutions)) return [];
+  const out = [];
+  for (const evo of species.evolutions) {
+    if (evo.trigger !== 'level-up') continue;
+    const target = getSpecies(db, evo.toKey);
+    if (!target) continue;
+    if (evo.minLevel != null && mon.level < evo.minLevel) continue;
+    if (evo.happiness != null && (mon.happiness ?? 0) < evo.happiness) continue;
+    if (evo.item != null && mon.heldItem !== evo.item) continue;
+    if (evo.gender != null) {
+      const req = normalizeGenderReq(evo.gender);
+      if (req && mon.gender !== req) continue;
+    }
+    if (evo.knownMove != null && !(mon.moves || []).some((m) => m.slug === evo.knownMove)) continue;
+    out.push({
+      toKey: String(evo.toKey),
+      nameKo: target.nameKo,
+      trigger: evo.trigger,
+      minLevel: evo.minLevel ?? null,
+      happiness: evo.happiness ?? null,
+      item: evo.item ?? null,
+      timeOfDay: evo.timeOfDay || '',
+      gender: evo.gender ?? null,
+      knownMove: evo.knownMove ?? null,
+    });
+  }
+  return out;
+}
+
+export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel) {
+  const species = getSpecies(db, mon.key);
+  const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
+  const newStats = calcStats(species, newLevel, mon.ivs, mon.evs, mon.nature, db.rules);
+  mon.stats = newStats;
+  mon.maxHp = newStats.hp;
+  const hpDiff = Math.max(0, newStats.hp - oldMaxHp);
+  if (mon.hp > 0) {
+    mon.hp = Math.min(mon.maxHp, mon.hp + hpDiff);
+  }
+  mon.happiness = Math.min(255, (mon.happiness ?? 70) + (newLevel - oldLevel) * 2);
+
+  const newMoves = [];
+  const pendingMoves = [];
+  const known = new Set((mon.moves || []).map((m) => m.slug));
+  const pendingSet = new Set();
+
+  const learnedAtLevels = (species?.levelUpMoves || [])
+    .filter(([lv, slug]) => lv > oldLevel && lv <= newLevel && db?.moves?.[slug])
+    .sort((a, b) => a[0] - b[0]);
+
+  for (const [, slug] of learnedAtLevels) {
+    if (known.has(slug) || pendingSet.has(slug)) continue;
+    if (mon.moves.length < 4) {
+      mon.moves.push(buildMoveSlot(db, slug));
+      known.add(slug);
+      newMoves.push(slug);
+    } else {
+      pendingMoves.push(slug);
+      pendingSet.add(slug);
+    }
+  }
+
+  const evolutions = getLevelUpEvolutionCandidates(db, mon);
+  return { newMoves, pendingMoves, evolutions };
+}
+
+export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false, isWildBoss = false, participants = null) {
+  const gains = [];
+  if (!regionState || !Array.isArray(regionState.party) || regionState.party.length === 0) {
+    return { gains };
+  }
+  const defeatedSpecies = getSpecies(db, defeatedMon?.key ?? defeatedMon);
+  if (!defeatedSpecies) return { gains };
+  const defeatedLv = clamp(Math.floor(defeatedMon?.level ?? 5), 1, 100);
+  const baseExp = defeatedSpecies.baseExp ?? 64;
+  const rawBase = Math.max(1, Math.floor((baseExp * defeatedLv) / 5));
+
+  const participantSet = Array.isArray(participants) && participants.length > 0 ? new Set(participants) : null;
+  const firstLivingIdx = regionState.party.findIndex((m) => m && m.hp > 0);
+
+  for (let i = 0; i < regionState.party.length; i++) {
+    const mon = regionState.party[i];
+    if (!mon || mon.hp <= 0) continue;
+    const species = getSpecies(db, mon.key);
+    if (!species) continue;
+
+    const isParticipant = participantSet ? participantSet.has(mon.uid) : i === firstLivingIdx;
+    let expMult = isParticipant ? 1 : 0.5; // Gen 9 Exp Share
+    if (isTrainer) expMult *= 1.5;
+    else if (isWildBoss) expMult *= 1.35;
+    if (mon.heldItem === 'lucky-egg') expMult *= 1.5;
+
+    const expGained = mon.level >= 100 ? 0 : Math.max(1, Math.floor(rawBase * expMult));
+    const oldLevel = mon.level;
+    const maxExp = expForLevel(species.growthRate, 100, db.rules);
+    mon.exp = Math.min(maxExp, (mon.exp ?? 0) + expGained);
+
+    let newLevel = oldLevel;
+    while (newLevel < 100 && mon.exp >= expForLevel(species.growthRate, newLevel + 1, db.rules)) {
+      newLevel += 1;
+    }
+
+    let newMoves = [];
+    let pendingMoves = [];
+    let evolutions = [];
+    if (newLevel > oldLevel) {
+      mon.level = newLevel;
+      const res = applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel);
+      newMoves = res.newMoves;
+      pendingMoves = res.pendingMoves;
+      evolutions = res.evolutions;
+    }
+
+    gains.push({
+      uid: mon.uid,
+      nameKo: mon.nickname || species.nameKo,
+      expGained,
+      leveledUp: newLevel > oldLevel,
+      oldLevel,
+      newLevel,
+      newMoves,
+      pendingMoves,
+      evolutions,
+    });
+  }
+
+  return { gains };
+}
+
+export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
+  const move = db?.moves?.[newMoveSlug];
+  if (!move) {
+    return { ok: false, reason: '존재하지 않는 기술이에요.' };
+  }
+  if (!Array.isArray(mon.moves)) mon.moves = [];
+  if (mon.moves.some((m) => m.slug === newMoveSlug)) {
+    return { ok: false, reason: '이미 배운 기술이에요.' };
+  }
+  const slot = buildMoveSlot(db, newMoveSlug);
+  if (mon.moves.length < 4 && (replaceIdx == null || replaceIdx < 0)) {
+    mon.moves.push(slot);
+    return { ok: true, learned: newMoveSlug, replaced: null };
+  }
+  if (replaceIdx != null && replaceIdx >= 0 && replaceIdx < mon.moves.length) {
+    const replaced = mon.moves[replaceIdx].slug;
+    mon.moves[replaceIdx] = slot;
+    return { ok: true, learned: newMoveSlug, replaced };
+  }
+  return { ok: false, reason: '교체할 기술 슬롯을 선택하세요.' };
+}
+
+export function evolveMon(db, mon, toKey) {
+  const oldSpecies = getSpecies(db, mon?.key);
+  const newSpecies = getSpecies(db, toKey);
+  if (!oldSpecies || !newSpecies) {
+    return { ok: false, reason: '진화할 포켓몬 데이터를 찾을 수 없어요.' };
+  }
+
+  const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
+  const oldSlotIdx = Math.max(0, (oldSpecies.abilities || []).indexOf(mon.ability));
+  const newAbilities = Array.isArray(newSpecies.abilities) ? newSpecies.abilities : [];
+  if (newAbilities.length > 0) {
+    mon.ability = newAbilities[Math.min(oldSlotIdx, newAbilities.length - 1)] || newAbilities[0];
+  }
+
+  const hadDefaultName = !mon.nickname || mon.nickname === oldSpecies.nameKo;
+  mon.key = String(newSpecies.key);
+  if (hadDefaultName) {
+    mon.nickname = newSpecies.nameKo;
+  }
+
+  const newStats = calcStats(newSpecies, mon.level, mon.ivs, mon.evs, mon.nature, db.rules);
+  mon.stats = newStats;
+  mon.maxHp = newStats.hp;
+  const hpDiff = Math.max(0, newStats.hp - oldMaxHp);
+  if (mon.hp > 0) {
+    mon.hp = Math.min(mon.maxHp, mon.hp + hpDiff);
+  }
+
+  const newMoves = [];
+  const pendingMoves = [];
+  const known = new Set((mon.moves || []).map((m) => m.slug));
+  const evoMoves = (newSpecies.levelUpMoves || []).filter(([lv, slug]) => (lv === 0 || lv === mon.level) && db?.moves?.[slug]);
+  for (const [, slug] of evoMoves) {
+    if (known.has(slug)) continue;
+    if (mon.moves.length < 4) {
+      mon.moves.push(buildMoveSlot(db, slug));
+      known.add(slug);
+      newMoves.push(slug);
+    } else {
+      pendingMoves.push(slug);
+    }
+  }
+
+  return {
+    ok: true,
+    mon,
+    oldKey: String(oldSpecies.key),
+    newKey: String(newSpecies.key),
+    oldNameKo: oldSpecies.nameKo,
+    newNameKo: newSpecies.nameKo,
+    newMoves,
+    pendingMoves,
+  };
+}
+
+export function healMon(mon) {
+  if (!mon) return mon;
+  mon.maxHp = mon.stats?.hp ?? mon.maxHp ?? 1;
+  mon.hp = mon.maxHp;
+  mon.status = null;
+  mon.sleepTurns = 0;
+  mon.toxCounter = 0;
+  for (const m of mon.moves || []) {
+    m.pp = m.maxPp;
+  }
+  return mon;
+}
+
+export function healParty(regionState) {
+  if (!regionState || !Array.isArray(regionState.party)) return [];
+  for (const mon of regionState.party) {
+    healMon(mon);
+  }
+  return regionState.party;
+}
+
+export function getUsableEvoTargets(db, mon, itemSlug) {
+  const species = getSpecies(db, mon?.key);
+  if (!species || !Array.isArray(species.evolutions)) return [];
+  const targets = [];
+  for (const evo of species.evolutions) {
+    if (evo.trigger !== 'use-item' || evo.item !== itemSlug) continue;
+    if (evo.gender != null) {
+      const req = normalizeGenderReq(evo.gender);
+      if (req && mon.gender !== req) continue;
+    }
+    const targetSpecies = getSpecies(db, evo.toKey);
+    if (!targetSpecies) continue;
+    targets.push({
+      toKey: String(evo.toKey),
+      nameKo: targetSpecies.nameKo,
+      trigger: evo.trigger,
+      item: evo.item,
+      gender: evo.gender ?? null,
+    });
+  }
+  return targets;
+}
+
+export function applyEvoItem(db, mon, itemSlug, targetKey) {
+  const targets = getUsableEvoTargets(db, mon, itemSlug);
+  if (targets.length === 0) {
+    return { ok: false, reason: '이 포켓몬에게는 사용할 수 없는 도구예요.' };
+  }
+  const chosen =
+    targetKey != null ? targets.find((t) => String(t.toKey) === String(targetKey)) : targets[0];
+  if (!chosen) {
+    return { ok: false, reason: '선택한 진화 대상을 찾을 수 없어요.' };
+  }
+  const res = evolveMon(db, mon, chosen.toKey);
+  return { ...res, usedItem: itemSlug };
+}

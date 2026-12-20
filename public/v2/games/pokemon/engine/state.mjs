@@ -1,0 +1,405 @@
+/**
+ * Pure persistence & cross-region save state helpers for Pokémon Sinnoh.
+ * Owns its own IndexedDB (`dc-game-pokemon`, store `saves`) and gracefully
+ * falls back to an in-memory Map when `indexedDB` is unavailable (e.g. Node).
+ * Never touches `ctx.state`, `dailycards`, Firestore, or `dc-points:*`.
+ */
+
+const IDB_NAME = 'dc-game-pokemon';
+const IDB_VERSION = 1;
+const IDB_STORE = 'saves';
+const MAX_BOXES = 3;
+const MAX_BOX_SLOTS = 30;
+const MAX_PARTY_SIZE = 6;
+
+const memoryStore = new Map();
+
+function cloneData(value) {
+  if (value === undefined) return undefined;
+  if (typeof structuredClone === 'function') {
+    return structuredClone(value);
+  }
+  return JSON.parse(JSON.stringify(value));
+}
+
+function getStoreKey(api) {
+  return String(api?.store?.key || 'pokemon-default');
+}
+
+function openDatabase() {
+  if (typeof indexedDB === 'undefined' || !indexedDB) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGet(key) {
+  const db = await openDatabase();
+  if (!db) {
+    return memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null;
+  }
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        const val = req.result ?? null;
+        try { db.close(); } catch {}
+        resolve(val);
+      };
+      req.onerror = () => {
+        try { db.close(); } catch {}
+        resolve(memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null);
+      };
+    } catch {
+      try { db.close(); } catch {}
+      resolve(memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null);
+    }
+  });
+}
+
+async function idbPut(key, value) {
+  const snapshot = cloneData(value);
+  memoryStore.set(key, snapshot);
+  const db = await openDatabase();
+  if (!db) return true;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.put(snapshot, key);
+      req.onsuccess = () => {
+        try { db.close(); } catch {}
+        resolve(true);
+      };
+      req.onerror = () => {
+        try { db.close(); } catch {}
+        resolve(false);
+      };
+    } catch {
+      try { db.close(); } catch {}
+      resolve(false);
+    }
+  });
+}
+
+function createEmptyStageProgress() {
+  return {
+    dialogueIdx: 0,
+    wildWins: 0,
+    trainerIdx: 0,
+    bossDone: false,
+    rivalDone: false,
+    wildBossDone: false,
+    rewardClaimed: false,
+  };
+}
+
+export function createEmptyRegionState(regionId = 'sinnoh') {
+  const isSinnoh = regionId === 'sinnoh';
+  return {
+    started: false,
+    playerName: '트레이너',
+    playerGender: 'm',
+    starterKey: null,
+    starterSlug: null,
+    stageId: isSinnoh ? 'ch01_rowan_intro' : null,
+    stageProgress: createEmptyStageProgress(),
+    completedStages: [],
+    badges: [],
+    hms: [],
+    visitedFlyIds: isSinnoh ? ['TWINLEAF_TOWN'] : [],
+    martTier: 1,
+    money: 3000,
+    repelRemaining: 0,
+    repelActiveType: null,
+    party: [],
+    boxes: Array.from({ length: MAX_BOXES }, () => []),
+    bag: {},
+    pokedexSeen: [],
+    pokedexCaught: [],
+    championCleared: false,
+    hallOfFame: [],
+    playTurns: 0,
+    battlesWon: 0,
+    pointsSpent: 0,
+    activeBattle: null,
+  };
+}
+
+export function createEmptySave() {
+  return {
+    version: 1,
+    currentRegion: null,
+    regions: {
+      sinnoh: createEmptyRegionState('sinnoh'),
+    },
+    crossRegionBank: [],
+    updatedAt: Date.now(),
+  };
+}
+
+function mergeRegionState(regionId, raw) {
+  const base = createEmptyRegionState(regionId);
+  if (!raw || typeof raw !== 'object') return base;
+  const merged = {
+    ...base,
+    ...raw,
+    stageProgress: {
+      ...base.stageProgress,
+      ...(raw.stageProgress && typeof raw.stageProgress === 'object' ? raw.stageProgress : {}),
+    },
+    completedStages: Array.isArray(raw.completedStages) ? [...raw.completedStages] : base.completedStages,
+    badges: Array.isArray(raw.badges) ? [...raw.badges] : base.badges,
+    hms: Array.isArray(raw.hms) ? [...raw.hms] : base.hms,
+    visitedFlyIds: Array.isArray(raw.visitedFlyIds) ? [...raw.visitedFlyIds] : base.visitedFlyIds,
+    party: Array.isArray(raw.party) ? cloneData(raw.party) : [],
+    bag: raw.bag && typeof raw.bag === 'object' ? { ...raw.bag } : {},
+    pokedexSeen: Array.isArray(raw.pokedexSeen) ? [...raw.pokedexSeen] : [],
+    pokedexCaught: Array.isArray(raw.pokedexCaught) ? [...raw.pokedexCaught] : [],
+    hallOfFame: Array.isArray(raw.hallOfFame) ? cloneData(raw.hallOfFame) : [],
+    activeBattle: raw.activeBattle ? cloneData(raw.activeBattle) : null,
+  };
+  const boxes = Array.isArray(raw.boxes) ? cloneData(raw.boxes) : [];
+  while (boxes.length < MAX_BOXES) boxes.push([]);
+  merged.boxes = boxes.map((b) => (Array.isArray(b) ? b : []));
+  return merged;
+}
+
+function mergeSave(raw) {
+  const base = createEmptySave();
+  if (!raw || typeof raw !== 'object') return base;
+  const regions = {};
+  const rawRegions = raw.regions && typeof raw.regions === 'object' ? raw.regions : {};
+  const regionIds = new Set(['sinnoh', ...Object.keys(rawRegions)]);
+  for (const id of regionIds) {
+    regions[id] = mergeRegionState(id, rawRegions[id]);
+  }
+  return {
+    version: 1,
+    currentRegion: raw.currentRegion && regions[raw.currentRegion] ? raw.currentRegion : null,
+    regions,
+    crossRegionBank: Array.isArray(raw.crossRegionBank) ? cloneData(raw.crossRegionBank) : [],
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now(),
+  };
+}
+
+function buildSummary(state) {
+  const regions = {};
+  for (const [id, rs] of Object.entries(state.regions || {})) {
+    regions[id] = {
+      started: Boolean(rs.started),
+      playerName: rs.playerName || '트레이너',
+      stageId: rs.stageId || null,
+      badges: Array.isArray(rs.badges) ? rs.badges.length : 0,
+      partyCount: Array.isArray(rs.party) ? rs.party.length : 0,
+      pokedexSeen: Array.isArray(rs.pokedexSeen) ? rs.pokedexSeen.length : 0,
+      pokedexCaught: Array.isArray(rs.pokedexCaught) ? rs.pokedexCaught.length : 0,
+      championCleared: Boolean(rs.championCleared),
+      money: rs.money ?? 0,
+      battlesWon: rs.battlesWon ?? 0,
+      playTurns: rs.playTurns ?? 0,
+      pointsSpent: rs.pointsSpent ?? 0,
+    };
+  }
+  return {
+    version: state.version ?? 1,
+    currentRegion: state.currentRegion ?? null,
+    updatedAt: state.updatedAt,
+    crossRegionBankCount: Array.isArray(state.crossRegionBank) ? state.crossRegionBank.length : 0,
+    regions,
+  };
+}
+
+export async function loadSave(api) {
+  const key = getStoreKey(api);
+  const raw = await idbGet(key);
+  return mergeSave(raw);
+}
+
+export async function saveState(api, state) {
+  const key = getStoreKey(api);
+  const normalized = mergeSave(state);
+  normalized.updatedAt = Date.now();
+  if (state && typeof state === 'object') {
+    state.updatedAt = normalized.updatedAt;
+  }
+  await idbPut(key, normalized);
+  if (api?.store?.set && typeof api.store.set === 'function') {
+    try {
+      await Promise.resolve(api.store.set(buildSummary(normalized)));
+    } catch {
+      // Lightweight mirror failure should not break IDB save.
+    }
+  }
+  return normalized;
+}
+
+export function startNewRegion(state, regionId) {
+  if (!state || typeof state !== 'object') {
+    throw new Error('유효한 세이브 상태가 필요합니다.');
+  }
+  if (!state.regions || typeof state.regions !== 'object') {
+    state.regions = {};
+  }
+  // Does not carry over Pokémon from any previous region; existing regions stay intact.
+  const fresh = createEmptyRegionState(regionId);
+  state.regions[regionId] = fresh;
+  state.currentRegion = regionId;
+  state.updatedAt = Date.now();
+  return fresh;
+}
+
+export function depositToCrossRegionBank(state, regionId, source = 'party', boxIdx = 0, slotIdx = 0) {
+  const region = state?.regions?.[regionId];
+  if (!region) {
+    return { ok: false, reason: '존재하지 않는 지방입니다.' };
+  }
+  if (region.championCleared !== true) {
+    return { ok: false, reason: '챔피언 클리어 후에만 다른 지방 보관함에 맡길 수 있어요.' };
+  }
+  if (!Array.isArray(state.crossRegionBank)) {
+    state.crossRegionBank = [];
+  }
+
+  let mon = null;
+  if (source === 'party') {
+    const idx = arguments.length === 4 ? boxIdx : slotIdx;
+    if (region.party.length <= 1) {
+      return { ok: false, reason: '파티에는 최소 1마리의 포켓몬이 있어야 해요.' };
+    }
+    if (idx < 0 || idx >= region.party.length || !region.party[idx]) {
+      return { ok: false, reason: '선택한 파티 슬롯에 포켓몬이 없어요.' };
+    }
+    [mon] = region.party.splice(idx, 1);
+  } else if (source === 'box') {
+    const box = region.boxes?.[boxIdx];
+    if (!Array.isArray(box) || slotIdx < 0 || slotIdx >= box.length || !box[slotIdx]) {
+      return { ok: false, reason: '선택한 박스 슬롯에 포켓몬이 없어요.' };
+    }
+    [mon] = box.splice(slotIdx, 1);
+  } else {
+    return { ok: false, reason: '올바르지 않은 보관 위치입니다.' };
+  }
+
+  mon.originRegion = mon.originRegion || regionId;
+  state.crossRegionBank.push(mon);
+  state.updatedAt = Date.now();
+  return { ok: true, mon, bankIdx: state.crossRegionBank.length - 1 };
+}
+
+export function withdrawFromCrossRegionBank(state, regionId, bankIdx) {
+  const region = state?.regions?.[regionId];
+  if (!region) {
+    return { ok: false, reason: '존재하지 않는 지방입니다.' };
+  }
+  if (region.championCleared !== true) {
+    return { ok: false, reason: '챔피언 클리어 후에만 다른 지방 포켓몬을 꺼낼 수 있어요.' };
+  }
+  if (!Array.isArray(state.crossRegionBank) || bankIdx < 0 || bankIdx >= state.crossRegionBank.length) {
+    return { ok: false, reason: '보관함에서 해당 포켓몬을 찾을 수 없어요.' };
+  }
+
+  const mon = state.crossRegionBank[bankIdx];
+  let destination = 'party';
+  let targetBoxIdx = null;
+  if (region.party.length < MAX_PARTY_SIZE) {
+    state.crossRegionBank.splice(bankIdx, 1);
+    region.party.push(mon);
+  } else {
+    if (!Array.isArray(region.boxes)) region.boxes = Array.from({ length: MAX_BOXES }, () => []);
+    targetBoxIdx = region.boxes.findIndex((b) => Array.isArray(b) && b.length < MAX_BOX_SLOTS);
+    if (targetBoxIdx === -1) {
+      return { ok: false, reason: '파티와 PC 박스가 모두 가득 찼어요.' };
+    }
+    state.crossRegionBank.splice(bankIdx, 1);
+    region.boxes[targetBoxIdx].push(mon);
+    destination = 'box';
+  }
+
+  markCaught(region, mon.key);
+  state.updatedAt = Date.now();
+  return { ok: true, mon, destination, boxIdx: targetBoxIdx };
+}
+
+export function depositToPC(regionState, partyIdx, boxIdx = 0) {
+  if (!regionState || !Array.isArray(regionState.party)) {
+    return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  }
+  if (regionState.party.length <= 1) {
+    return { ok: false, reason: '파티에는 최소 1마리의 포켓몬이 있어야 해요.' };
+  }
+  if (partyIdx < 0 || partyIdx >= regionState.party.length || !regionState.party[partyIdx]) {
+    return { ok: false, reason: '선택한 파티 슬롯에 포켓몬이 없어요.' };
+  }
+  if (!Array.isArray(regionState.boxes)) {
+    regionState.boxes = Array.from({ length: MAX_BOXES }, () => []);
+  }
+  while (regionState.boxes.length <= boxIdx) {
+    regionState.boxes.push([]);
+  }
+  const box = regionState.boxes[boxIdx];
+  if (box.length >= MAX_BOX_SLOTS) {
+    return { ok: false, reason: '선택한 박스가 가득 찼어요.' };
+  }
+  const [mon] = regionState.party.splice(partyIdx, 1);
+  box.push(mon);
+  return { ok: true, mon, boxIdx, slotIdx: box.length - 1 };
+}
+
+export function withdrawFromPC(regionState, boxIdx, slotIdx) {
+  if (!regionState || !Array.isArray(regionState.party)) {
+    return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  }
+  if (regionState.party.length >= MAX_PARTY_SIZE) {
+    return { ok: false, reason: '파티가 가득 찼어요. (최대 6마리)' };
+  }
+  const box = regionState.boxes?.[boxIdx];
+  if (!Array.isArray(box) || slotIdx < 0 || slotIdx >= box.length || !box[slotIdx]) {
+    return { ok: false, reason: '선택한 박스 슬롯에 포켓몬이 없어요.' };
+  }
+  const [mon] = box.splice(slotIdx, 1);
+  regionState.party.push(mon);
+  return { ok: true, mon, partyIdx: regionState.party.length - 1 };
+}
+
+export function markSeen(regionState, key) {
+  if (!regionState || key == null) return false;
+  if (!Array.isArray(regionState.pokedexSeen)) regionState.pokedexSeen = [];
+  const k = String(key);
+  if (!regionState.pokedexSeen.includes(k)) {
+    regionState.pokedexSeen.push(k);
+    return true;
+  }
+  return false;
+}
+
+export function markCaught(regionState, key) {
+  if (!regionState || key == null) return false;
+  markSeen(regionState, key);
+  if (!Array.isArray(regionState.pokedexCaught)) regionState.pokedexCaught = [];
+  const k = String(key);
+  if (!regionState.pokedexCaught.includes(k)) {
+    regionState.pokedexCaught.push(k);
+    return true;
+  }
+  return false;
+}
+
+export const PC_BOX_CAPACITY = MAX_BOX_SLOTS;
+export const PARTY_CAPACITY = MAX_PARTY_SIZE;
