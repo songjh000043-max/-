@@ -1672,8 +1672,8 @@ test('둘러보기 (? button): a practice library in memory — keys it does not
  const tip=page.locator('#tour .tour-tip h3');await expect(tip).toHaveText('첫 카드예요');
  await page.keyboard.press('KeyR');await expect(page.locator('#tour .tour-hint')).toBeVisible();await expect(tip).toHaveText('첫 카드예요'); // not this step's key: held back with a hint
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('정답이 나왔어요!');
- await page.keyboard.press('Backspace');await expect(tip).toHaveText('첫 카드예요');await expect(page.locator('#tour .tour-next')).toBeVisible(); // ‹ 이전: an already-done step waits for 다음
- await page.keyboard.press('Enter');await expect(tip).toHaveText('정답이 나왔어요!');
+ await page.keyboard.press('Backspace');await expect(tip).toHaveText('첫 카드예요');await expect(page.locator('.study-dock [data-action="study-submit"]')).toBeVisible(); // ‹ 이전 puts the card back as it was: the answer is hidden again
+ await page.keyboard.press('KeyW');await expect(tip).toHaveText('정답이 나왔어요!');
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('다시 정답 보기');
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('알았다면 → 암기 완료');
  await page.keyboard.press('KeyW');await page.waitForTimeout(300);await expect(page.locator('.dock-item[data-dock="known"]')).toBeVisible(); // only 암기 완료 here: W (다시 풀기) is held back
@@ -1710,8 +1710,7 @@ test('튜토리얼 모의고사: copied from the practice 공유 드라이브, i
  await open(page);
  const saved=()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>{const s=g.result||{decks:[],cards:[]};ok({decks:s.decks.filter(d=>!d.shared).map(d=>d.name),cards:s.cards.length})}}}));
  const run=async()=>{await page.locator('#guide').click();await page.locator('#tour [data-tour="start"]').click();await expect(page.locator('#tour .tour-tip h3')).toHaveText('첫 카드예요');
-  expect(await page.evaluate(()=>window.__dcTourGo('공유된 덱'))).toBe(true);await expect(page.locator('#tour .tour-tip h3')).toHaveText('공유된 덱');await expect(page.locator('.shared-section .decktile').filter({hasText:'전설의 포켓몬 모의고사'})).toHaveCount(1);
-  await page.locator('#tour [data-tour="next"]').click();await expect(page.locator('#tour .tour-tip h3')).toHaveText('내 드라이브로 가져오기');
+  expect(await page.evaluate(()=>window.__dcTourGo('모의고사 가져오기'))).toBe(true);await expect(page.locator('#tour .tour-tip h3')).toHaveText('모의고사 가져오기');await expect(page.locator('.shared-section .decktile').filter({hasText:'전설의 포켓몬 모의고사'})).toHaveCount(1);
   await page.locator('.shared-section .share-copy').first().click();await expect(page.locator('#tour .tour-card h2')).toHaveText('전설의 포켓몬 모의고사');
   await page.locator('#tour [data-tour="practice-skip"]').click();await page.locator('#tour [data-tour="finish"]').click();await expect(page.locator('#tour')).toHaveCount(0);await page.waitForTimeout(600)};
  await run();
@@ -1719,4 +1718,30 @@ test('튜토리얼 모의고사: copied from the practice 공유 드라이브, i
  expect(await saved()).toEqual({decks:['전설의 포켓몬 모의고사'],cards:10});
  await run(); // a library already in use: nothing more is added
  expect(await saved()).toEqual({decks:['전설의 포켓몬 모의고사'],cards:10});
+});
+test('불러오는 동안 학습: the deck picked in 설정 is studied from this device while the newest save loads, then merged into it (2026-12-20)',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const deck=(id,name)=>({id,name,folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false}}),card=(id,deckId,q)=>({id,deckId,type:'text',front:q,back:'답 '+q,frontMedia:[],backMedia:[]});
+ const local={schema:2,folders:[],decks:[deck('bd','기다림 덱'),deck('other','다른 덱')],cards:[card('b1','bd','하나'),card('b2','bd','둘'),card('b3','bd','셋'),card('o1','other','기타')],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await navTo(page,'settings');await expect(page.locator('#bootDeckPick')).toBeVisible();
+ expect(await page.evaluate(()=>{localStorage.setItem('dc-boot-deck','bd');return localStorage.getItem('dc-boot-deck')})).toBe('bd');
+ await page.evaluate(s=>window.__dcBootSim.start(s),local);
+ const go=page.locator('.boot-state [data-boot-study="bd"]');await expect(go).toContainText('기다림 덱');await go.click();
+ await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-deck-name')).toHaveText('기다림 덱');
+ await page.evaluate(()=>window.__dcBootSim.progress(63));await expect(page.locator('#bootLine span')).toHaveText('최신 기록 불러오는 중 · 63%');
+ await page.keyboard.press('KeyW');await page.keyboard.press('KeyR');await expect(page.locator('.active-study')).toContainText('둘');
+ // the newest save from the cloud has one more deck (another device added it)
+ const server=structuredClone(local);server.decks.push(deck('nd','새 기기 덱'));server.cards.push(card('n1','nd','새것'));
+ await page.evaluate(s=>window.__dcBootSim.finish(s),server);
+ await expect(page.locator('.active-study')).toContainText('둘'); // still on the same card
+ await expect(page.locator('#bootLine span')).toHaveText('최신 기록을 다 불러왔어요');
+ await expect.poll(()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:sim');g.onsuccess=()=>{const s=g.result;ok(s?JSON.stringify({decks:s.decks.map(d=>d.name).sort(),b1:s.ratings?.b1}):'none')}}}))).toBe(JSON.stringify({decks:['기다림 덱','다른 덱','새 기기 덱'].sort(),b1:'known'}));
+});
+test('불러오는 동안 학습: leaving the study before the save is in shows the loading screen again, with 이어서 학습',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const local={schema:2,folders:[],decks:[{id:'bd',name:'기다림 덱',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'bd',type:'text',front:'하나',back:'1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.evaluate(s=>{localStorage.removeItem('dc-boot-deck');window.__dcBootSim.start(s)},local);
+ await page.locator('.boot-state [data-boot-pick]').selectOption('bd');await expect(page.locator('.active-study')).toBeVisible();
+ await page.locator('.active-study [data-action="study-exit"]').first().click();await expect(page.locator('.boot-state')).toBeVisible();await expect(page.locator('.boot-state [data-boot-study="bd"]')).toContainText('이어서 학습');
+ await page.locator('.boot-state [data-boot-study="bd"]').click();await expect(page.locator('.active-study')).toBeVisible();
 });

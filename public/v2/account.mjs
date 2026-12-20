@@ -160,7 +160,7 @@ export async function initAccount(ctx,hooks){
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
    if(!user){await hooks.setAccount('v2:guest',await ctx.read('v2:guest')||M.empty());login.textContent='Google 로그인';status('게스트 · 기기 내 저장');return}
    const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid,{token:()=>auth.currentUser?.uid===user.uid?auth.currentUser.getIdToken():null}),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:null,conflict:false,manual:false,prompted:false,conflictTimer:0};
-   let record=await ctx.read(key);const oldLocal=await ctx.read('account:'+user.uid);
+   let record=await ctx.read(key);const oldLocal=await ctx.read('account:'+user.uid),hadLocal=!!record;
    if(!record){
     const source=await remote.read();if(g!==generation)return;
     if(source.original!==null&&source.original!==undefined)await ctx.store('v2:legacy-original:'+user.uid,{payload:source.original,revision:source.revision});
@@ -203,6 +203,7 @@ export async function initAccount(ctx,hooks){
     box.querySelector('.boot-choice')?.remove();box.insertAdjacentHTML('beforeend','<div class="boot-choice"><p class="boot-err">최신 기록을 받지 못했어요 · '+esc(reason)+'</p><div class="boot-actions"><button type="button" class="primary" data-boot="retry">다시 시도</button><button type="button" data-boot="local">이 기기 기록으로 열기</button></div><p class="small muted">이 기기 기록으로 열어도 연결되면 자동으로 최신 기록을 받아요.</p></div>');
     const done=v=>{window.removeEventListener('online',online);box.querySelector('.boot-choice')?.remove();res(v)},online=()=>done('retry');
     window.addEventListener('online',online);box.querySelector('[data-boot=retry]').onclick=()=>done('retry');box.querySelector('[data-boot=local]').onclick=()=>done('local');status('최신 기록 받기 실패 · '+reason)});
+   if(hadLocal)hooks.bootLocal?.(key,record.state); // the boot screen can offer this device's copy of a chosen deck to study while the newest save comes (2026-12-20)
    for(let tries=0;;tries++){
     try{record=await bootSync(record);break}
     catch(e){if(g!==generation)return;console.warn('boot sync',e);
