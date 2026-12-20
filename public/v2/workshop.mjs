@@ -87,8 +87,8 @@ export function commitWorkshop(s,d,verify=validateCard){
 }
 // 'AI로 카드 만들기' three steps — the deck editor's attach panel and the 새 덱 → 파일 첨부 dialog share it (user 2026-12-20).
 // The tips step: how this user's cards are made (handover notes §7) — shown as phrases to add, and copyable in one go.
-export const AI_TIPS=[['기출 문제는 덱 맨 앞에, 발문·선지·정답·사진을 원본 그대로 넣어 줘','복수정답은 단답으로 바꾸지 않아요'],['그다음엔 강의안에서 교수님이 강조한 것 → 반복해서 나온 것 → 아직 안 나온 강조점 순서로 만들어 줘',''],['주관식은 짧은 질문·짧은 답으로, 한 카드에 질문 하나만',''],['빈칸 카드는 질환명을 먼저 쓰고 핵심어만 가려 줘. 긴 문장은 나눠서','빈칸 여러 개도 돼요'],['정답 근거는 해설에(표로 정리해도 좋아), 카드 제목엔 자료 이름·페이지','제목은 카드 맨 위에 크게 보여요']];
-export function aiSteps({named=false}={}){const tip=([t,d])=>'<li><b>“'+t+'”</b>'+(d?'<span> — '+d+'</span>':'')+'</li>';
+export const AI_TIPS=[['한 카드에는 개념 하나만, 질문만 봐도 주제를 알 수 있게','섞이면 카드를 나눠요'],['자료에 있는 내용만 쓰고, 기출은 원문을 그대로, 출처는 카드 제목에 남겨 줘','불확실한 정답은 해설에 밝혀요'],['객관식은 선지마다 왜 틀렸는지 해설을 달아 줘','한 카드로 여러 개념을 복습할 수 있어요'],['외울 핵심어는 빈칸 카드로, 빈칸은 꼭 필요한 말에만','한 문장에 빈칸 여러 개도 돼요'],['주관식은 영어·약어도 정답으로 인정해 줘','다른 표기를 같이 넣을 수 있어요'],['모양으로 알아보는 사진은 실루엣 카드로','그림자로 나오고, 정답을 보면 원래 사진이 보여요. 배경이 투명하거나 단색이면 잘 돼요'],['청진음·영상은 문제나 정답에 붙여 줘','열 때나 정답을 볼 때 바로 재생돼요'],['증례 수치는 검사 수치 칸으로 빼 줘','접었다 펼 수 있어서 문제가 짧아져요'],['비교·감별은 해설에 표로 정리해 줘','문제에도 표를 넣을 수 있고, 칸 합치기도 돼요'],['카드 제목엔 출처(시험·연도·번호)나 주제를 같은 규칙으로','제목은 카드 맨 위와 목록에 크게 보여요']];
+export function aiSteps({named=false}={}){const tip=([t,d])=>'<li><b>“'+t+'”</b>'+(d?'<span>: '+d+'</span>':'')+'</li>';
  return '<div class="ai-steps'+(named?' ai-steps-named':'')+'">'+(named?'':'<p class="ai-steps-title">'+icon('sparkle')+'AI로 카드 만들기</p>')+'<ol>'
  +'<li class="ai-step" data-step="1"><span class="ai-n">1</span><div class="ai-body"><b>AI에게 보낼 글 복사</b><small>카드 형식과 부탁이 함께 복사돼요</small></div><button type="button" class="with-icon ai-go" data-action="copy-ai-format" data-mode="ask">'+icon('copy')+'복사</button></li>'
  +'<li class="ai-step" data-step="2"><span class="ai-n">2</span><div class="ai-body"><b>평소 쓰는 AI 채팅에 붙여넣기</b><small>ChatGPT·Claude·Gemini 등 아무거나 괜찮아요. 강의안 PDF나 사진을 같이 올려 보내세요</small></div></li>'
