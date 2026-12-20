@@ -755,7 +755,14 @@ function sideIn(q,D,ease){if(!sideWide())return false;const el=q.querySelector('
  q.querySelector(':scope>.sx-split,:scope>.study-question-body>.sx-split')?.animate([{opacity:0},{opacity:1}],{duration:Math.round(D*.5),delay:Math.round(D*.5),easing:'ease-out',fill:'backwards'});return true}
 function sideOut(o,D,ease){if(!o?.node)return;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',boxSizing:'border-box',overflow:'hidden'});document.body.append(g);const r=rad(o.radius);
  const a=g.animate([{clipPath:'inset(0 0 0 0 round '+r+')'},{clipPath:'inset(0 0 0 100% round '+r+')'}],{duration:D,easing:ease,fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove()}
-function playReveal(f,revealed){{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;for(const el of document.querySelectorAll('.active-study [data-pin]')){el.dataset.pin='0';el.style.transform='';el.classList.remove('stuck')}const ease='cubic-bezier(.22,.75,.25,1)',D=f.type==='basic'?540:460;
+// The frame that first lays out the revealed card is the slow one (measured 33ms with a long question): the animations' clock started inside it, so the
+// first frame that moved was already ~27% along the fast-start curve — a visible '툭' (user 2026-12-20 '아직 끊기는 거 같은데'). Hold every animation
+// the reveal starts at its first keyframe until that frame is on screen, then start them together.
+function playReveal(f,revealed){if(typeof document.getAnimations!=='function'||typeof requestAnimationFrame!=='function')return playRevealNow(f,revealed);
+ const before=new Set(document.getAnimations());playRevealNow(f,revealed);const held=document.getAnimations().filter(a=>!before.has(a)&&a.playState!=='finished');if(!held.length)return;
+ for(const a of held){try{a.pause()}catch{}}let done=false;const go=()=>{if(done)return;done=true;for(const a of held){try{if(a.playState==='paused')a.play()}catch{}}};
+ requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,150)}
+function playRevealNow(f,revealed){{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;for(const el of document.querySelectorAll('.active-study [data-pin]')){el.dataset.pin='0';el.style.transform='';el.classList.remove('stuck')}const ease='cubic-bezier(.22,.75,.25,1)',D=f.type==='basic'?540:460;
  // 사진 구조 맞히기 (user 2026-12-18): the photo fills the card before the answer; revealing shrinks it smoothly (FLIP from its old box) and the
  // answer rises into the freed space below; 다시 풀기 plays it backwards (the photo grows back).
  if(f.type==='image'){q._fitText?.();const fr=q.querySelector('.study-question-body .zoom-frame'),img=fr?.querySelector('img'),row=q.querySelector('.img-answer-row');
