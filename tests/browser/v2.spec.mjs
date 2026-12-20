@@ -1684,3 +1684,17 @@ test('둘러보기 (? button): a practice library in memory — keys it does not
  expect(await page.evaluate(()=>localStorage.getItem('dc-tour-done'))).toBe('1');
  await page.waitForTimeout(500);expect(await saved()).toBe(before);
 });
+
+test('search (2026-12-20): pill filters, a photo card shows its photo, and pressing a card opens that card in study (no edit window)',async({page})=>{
+ await open(page);const dot='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+ const state={schema:2,folders:[],decks:[{id:'d1',name:'검색 덱',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual'}}],cards:[
+  {id:'c1',deckId:'d1',type:'image',front:'',back:'수색 사진',frontMedia:['k1'],backMedia:[],note:'사진 문제'},{id:'c2',deckId:'d1',type:'text',front:'수색 질문 둘',back:'답 둘',frontMedia:[],backMedia:[]},{id:'c3',deckId:'d1',type:'text',front:'수색 질문 셋',back:'답 셋',frontMedia:[],backMedia:[]}],
+  ratings:{},events:[],trash:[],media:{k1:{data:dot}},settings:{sort:'manual',layout:'list',theme:'system',shortcuts:{}}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.locator('#globalSearch').fill('수색');await expect(page.locator('.search-results .resultrow')).toHaveCount(3);
+ await expect(page.locator('.search-count')).toHaveText('3개');await expect(page.locator('.search-filters select.filter-pill')).toHaveCount(4);
+ await expect(page.locator('.resultrow img.result-thumb')).toHaveCount(1);
+ await page.locator('.resultrow').filter({hasText:'수색 질문 셋'}).locator('[data-action="study-card"]').click();
+ await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('#modal')).not.toBeVisible();
+ await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question')).toContainText('수색 질문 셋');
+});

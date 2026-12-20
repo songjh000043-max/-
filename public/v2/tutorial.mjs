@@ -143,7 +143,7 @@ const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?
   {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="4"]',next:true,title:'④ 답을 붙여넣으면 끝',text:'AI가 준 JSON 코드를 통째로 복사해 이 칸에 붙여넣으면 그 순간 새 덱이 생겨요. 덱 이름은 바로 위 칸에 적어요. 사진이 필요한 문제는 사진까지 넣어 달라고 하면 돼요.'},
   {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .modal-close',title:'창 닫기',text:'다 봤으면 오른쪽 위 <b>✕</b>로 창을 닫아요.',done:()=>!dlg()},
   {chap:'홈',target:'.layout-switch',allow:[],next:true,title:'보기 방식',text:'목록형 ↔ 박스형. 폴더도 덱처럼 끌어서 정리하고, 폴더째로 <b>▶ 학습</b>할 수 있어요.'},
-  {chap:'홈',target:()=>vis('header .searchbar'),allow:[],next:true,title:'검색',text:'문제·정답·선지·해설·카드 제목까지 전부 찾아줘요.'},
+  {chap:'홈',target:()=>vis('header .searchbar'),allow:[],next:true,title:'검색',text:'문제·정답·선지·해설·카드 제목까지 전부 찾아줘요. 결과에서 카드를 누르면 학습 화면의 그 카드로 바로 가요.'},
   {chap:'공유 드라이브',skip:()=>innerWidth<=850,target:()=>vis('#nav [data-nav="shared"]'),allow:['any'],only:'#nav [data-nav="shared"]',title:'공유 드라이브',text:'다른 사람이 공유한 덱은 왼쪽 메뉴의 <b>공유 드라이브</b>에 있어요. 눌러 보세요.',done:()=>ctx.route==='home'&&ctx.drive==='shared'},
   {chap:'공유 드라이브',enter:()=>{if(!(ctx.route==='home'&&ctx.drive==='shared'))press(document.querySelector('#nav [data-nav="shared"]'))},target:()=>vis('.shared-section .decktile')||vis('.shared-section'),allow:[],next:true,title:'공유된 덱',text:'누구나 볼 수 있게 공유된 덱이에요. 그대로 <b>▶ 학습</b>해도 되고, 공부 기록은 <b>나만</b> 봐요. 공유된 덱 자체는 고칠 수 없어요.'},
   {chap:'공유 드라이브',target:()=>vis('.shared-section .share-copy'),allow:['any'],only:'.shared-section .share-copy',title:'내 것으로 복사',text:'고치고 싶으면 <b>복사</b>를 눌러 내 드라이브로 가져와요. 눌러 보세요.',done:()=>ctx.state.decks.some(d=>!d.shared&&d.name.startsWith(SHARED_NAME))},
