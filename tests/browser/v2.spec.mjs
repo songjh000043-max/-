@@ -1292,9 +1292,10 @@ test('editing a deck description keeps the page still (row grows, other rows tak
  for(const [w,h,n] of [[1280,720,8],[390,844,12]]){await page.setViewportSize({width:w,height:h});await page.waitForTimeout(300);
   const d=page.locator('.deck-description').nth(n),top=()=>d.evaluate(el=>Math.round(el.closest('.decktile').getBoundingClientRect().top));
   await d.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-400));await page.waitForTimeout(300);const t0=await top();
-  await d.click();await page.waitForTimeout(250);expect(Math.abs(await top()-t0)).toBeLessThan(3);
-  await page.keyboard.type(' 아주 긴 설명을 덧붙여서 두 줄이 넘어가게 만들어 봅니다'.repeat(3));await page.waitForTimeout(200);expect(Math.abs(await top()-t0)).toBeLessThan(3);
-  await page.keyboard.press('Control+Enter');await page.waitForTimeout(900);expect(Math.abs(await top()-t0)).toBeLessThan(3)}
+  await d.click();await page.waitForTimeout(400);await expect(d.locator('xpath=ancestor::article')).toHaveClass(/study-open/); /* a closed row: the first tap opens its buttons (2026-12-20) */
+  const t1=await top();await d.click();await page.waitForTimeout(250);await expect(page.locator('.deck-inline-input')).toHaveCount(1);expect(Math.abs(await top()-t1)).toBeLessThan(3);
+  await page.keyboard.type(' 아주 긴 설명을 덧붙여서 두 줄이 넘어가게 만들어 봅니다'.repeat(3));await page.waitForTimeout(200);expect(Math.abs(await top()-t1)).toBeLessThan(3);
+  await page.keyboard.press('Control+Enter');await page.waitForTimeout(900);expect(Math.abs(await top()-t1)).toBeLessThan(3)}
 });
 
 test('folder study: ▶ on the folder tile and at the top inside, all decks (sub-folders too) from the first unchecked card; 오답 복습 for the folder',async({page})=>{
