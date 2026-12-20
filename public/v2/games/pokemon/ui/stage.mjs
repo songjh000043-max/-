@@ -178,7 +178,16 @@ export function createStageUI(host, callbacks = {}) {
   const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
   const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['배지 0/8']);
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
-  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn]);
+  // Admin-only developer mode entry (never rendered unless the caller opts in).
+  const devBtn = callbacks.showDev === true
+    ? el('button', {
+      type: 'button',
+      class: 'pk-stat-pill pk-dev-pill',
+      title: '개발자 모드',
+      onClick: () => onOpenMenu('dev'),
+    }, ['DEV'])
+    : null;
+  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn, devBtn]);
 
   const headerBar = el('div', { class: 'pk-header' }, [headerLeft, headerRight]);
 
@@ -222,10 +231,11 @@ export function createStageUI(host, callbacks = {}) {
   // Build HUD helper
   function buildHud(side) {
     const name = el('span', { class: 'pk-hud-name' });
+    const shiny = el('span', { class: 'pk-shiny-star', hidden: true, title: '이로치', 'aria-label': '이로치' }, ['★']);
     const gender = el('span', { class: 'pk-hud-gender' });
     const lv = el('span', { class: 'pk-hud-lv' });
     const topRow = el('div', { class: 'pk-hud-top' }, [
-      el('div', { class: 'pk-hud-title' }, [name, gender]),
+      el('div', { class: 'pk-hud-title' }, [name, shiny, gender]),
       lv,
     ]);
 
@@ -254,7 +264,7 @@ export function createStageUI(host, callbacks = {}) {
       [topRow, hpRow, metaRow, stagesRow, expBar],
     );
 
-    return { card, name, gender, lv, hpFill, hpText, statusBadge, partyDots, stagesRow, expFill };
+    return { card, name, shiny, gender, lv, hpFill, hpText, statusBadge, partyDots, stagesRow, expFill };
   }
 
   const enemyHud = buildHud('enemy');
@@ -538,6 +548,7 @@ export function createStageUI(host, callbacks = {}) {
 
     hud.card.hidden = false;
     hud.name.textContent = displayName;
+    hud.shiny.hidden = mon.shiny !== true;
     hud.gender.textContent = g.symbol;
     hud.gender.className = `pk-hud-gender ${g.cls}`;
     hud.lv.textContent = `Lv.${lvNum}`;
@@ -585,9 +596,19 @@ export function createStageUI(host, callbacks = {}) {
       badgeEl.textContent = `배지 ${b}/8`;
       badgeEl.hidden = false;
     }
+    if (devBtn && info.devMode !== undefined) {
+      devBtn.textContent = info.devMode ? 'DEV ON' : 'DEV';
+      devBtn.classList.toggle('is-on', Boolean(info.devMode));
+    }
+    if (info.devMode !== undefined) {
+      pointsBtn.classList.toggle('is-dev-free', Boolean(info.devMode));
+    }
     if (info.repelRemaining !== undefined) {
       const r = Math.max(0, Math.floor(Number(info.repelRemaining) || 0));
-      if (r > 0) {
+      if (info.devNoWild) {
+        repelEl.textContent = '야생 차단 ON';
+        repelEl.hidden = false;
+      } else if (r > 0) {
         const label = (info.repelActiveType === 'max-repel' || info.repelActiveType === 'max' || info.repelActiveType === 'skip' || r >= 99)
           ? '스프레이 · 도로 끝까지 스킵'
           : `스프레이 ${r}회`;
@@ -727,7 +748,7 @@ export function createStageUI(host, callbacks = {}) {
       }
     } else {
       enemySprite.classList.remove('pk-is-trainer');
-      const src = eSpecies ? getPokemonSprite(eSpecies, 'front') : '';
+      const src = eSpecies ? getPokemonSprite(eSpecies, 'front', eMon?.shiny === true) : '';
       if (src !== lastEnemySpriteSrc) {
         lastEnemySpriteSrc = src;
         setImgIfChanged(enemySprite, src);
@@ -742,7 +763,7 @@ export function createStageUI(host, callbacks = {}) {
     playerActor.hidden = false;
     if (pMon && !battle?.showPlayerTrainer) {
       playerSprite.classList.remove('pk-is-trainer');
-      const src = pSpecies ? getPokemonSprite(pSpecies, 'back') : '';
+      const src = pSpecies ? getPokemonSprite(pSpecies, 'back', pMon?.shiny === true) : '';
       if (src !== lastPlayerSpriteSrc) {
         lastPlayerSpriteSrc = src;
         setImgIfChanged(playerSprite, src);
@@ -1017,13 +1038,13 @@ export function createStageUI(host, callbacks = {}) {
           const sp = lookupSpecies(db, mon);
           if (targetSide === 'enemy') {
             enemySprite.classList.remove('pk-faint', 'pk-caught-hide', 'pk-is-trainer');
-            const src = sp ? getPokemonSprite(sp, 'front') : '';
+            const src = sp ? getPokemonSprite(sp, 'front', mon.shiny === true) : '';
             lastEnemySpriteSrc = src;
             setImgIfChanged(enemySprite, src);
             renderHud(enemyHud, db, mon, 'enemy', resolveEnemyParty(battle), Boolean(resolveTrainer(battle)));
           } else {
             playerSprite.classList.remove('pk-faint', 'pk-is-trainer');
-            const src = sp ? getPokemonSprite(sp, 'back') : '';
+            const src = sp ? getPokemonSprite(sp, 'back', mon.shiny === true) : '';
             lastPlayerSpriteSrc = src;
             setImgIfChanged(playerSprite, src);
             renderHud(playerHud, db, mon, 'player', [], false);

@@ -77,9 +77,21 @@ export function assetUrl(rel) {
   return ASSETS_BASE + clean;
 }
 
-export function getPokemonSprite(species, side = 'front') {
+/** Only species with a bundled shiny sprite; every other shiny keeps its normal sprite (+ a ★ badge). */
+const SHINY_SPRITE_KEYS = new Set(['493']);
+
+export function hasShinySprite(species) {
+  if (!species) return false;
+  return SHINY_SPRITE_KEYS.has(String(species.key)) || SHINY_SPRITE_KEYS.has(String(species.dexId));
+}
+
+export function getPokemonSprite(species, side = 'front', shiny = false) {
   if (!species) return '';
   const validSide = side === 'back' || side === 'box' ? side : 'front';
+  if (shiny === true && hasShinySprite(species)) {
+    const key = SHINY_SPRITE_KEYS.has(String(species.key)) ? String(species.key) : String(species.dexId);
+    return assetUrl(`pokemon/${validSide === 'back' ? 'back' : 'front'}/${key}_shiny.png`);
+  }
   const local = species.sprites?.[validSide];
   if (local) return assetUrl(local);
   if (species.sprites?.sdGen5) return species.sprites.sdGen5;

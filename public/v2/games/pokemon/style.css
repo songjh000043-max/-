@@ -1475,3 +1475,182 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-eff-resist {
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Developer mode (admin accounts only) — neutral, flat, theme-aware   */
+/* ------------------------------------------------------------------ */
+.game-host[data-game="pokemon"] .pk-dev-pill {
+  cursor: pointer;
+  min-height: 26px;
+  font-family: inherit;
+  letter-spacing: 0.04em;
+  background: var(--pk-card-bg);
+  color: var(--pk-muted);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-pill:hover {
+  background: var(--pk-sub-bg);
+  color: var(--pk-ink);
+}
+
+.game-host[data-game="pokemon"] .pk-dev-pill.is-on {
+  background: var(--pk-ink);
+  border-color: var(--pk-ink);
+  color: var(--pk-card-bg);
+}
+
+/* 0 P is normal while dev mode is on — no low-points warning tint. */
+.game-host[data-game="pokemon"] .pk-points-pill.is-dev-free.is-empty {
+  border-color: var(--pk-line);
+  background: var(--pk-card-bg);
+  color: var(--pk-ink);
+}
+
+.game-host[data-game="pokemon"] .pk-shiny-star {
+  flex: none;
+  margin-left: 3px;
+  color: #c79a1e;
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-shiny-star {
+  color: #e6c453;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-stack {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-row {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 7px;
+  min-width: 0;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-row .pk-btn-dev {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pk-muted);
+  background: var(--pk-sub-bg);
+  border: 1px solid var(--pk-line);
+  box-shadow: none;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-row .pk-btn-dev:hover:not(:disabled) {
+  color: var(--pk-ink);
+}
+
+.game-host[data-game="pokemon"] .pk-dev-row .pk-btn-dev.is-on,
+.game-host[data-game="pokemon"] .pk-btn.pk-btn-dev-on {
+  background: var(--pk-ink);
+  border-color: var(--pk-ink);
+  color: var(--pk-card-bg);
+}
+
+/* DEV modal */
+.game-host[data-game="pokemon"] .pk-dev-section {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--pk-line);
+  border-radius: 14px;
+  background: var(--pk-card-bg);
+  min-width: 0;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-section > strong {
+  font-size: 13px;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-line:has(> .pk-dev-select:last-child) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.game-host[data-game="pokemon"] .pk-dev-line.pk-dev-line-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.game-host[data-game="pokemon"] .pk-dev-line.pk-dev-line-gen {
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.game-host[data-game="pokemon"] .pk-dev-select {
+  min-width: 0;
+  appearance: auto;
+  cursor: pointer;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-field,
+.game-host[data-game="pokemon"] .pk-dev-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-level {
+  width: 72px;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pk-ink);
+}
+
+.game-host[data-game="pokemon"] .pk-dev-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .game-host[data-game="pokemon"] .pk-dev-line.pk-dev-line-gen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .game-host[data-game="pokemon"] .pk-dev-line.pk-dev-line-3 {
+    grid-template-columns: 1fr;
+  }
+  .game-host[data-game="pokemon"] .pk-dev-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .game-host[data-game="pokemon"] .pk-dev-filter > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Keep ON toggles and DEV-modal primaries readable on hover and in dark mode (ink on surface, both themes). */
+.game-host[data-game="pokemon"] .pk-dev-row .pk-btn-dev.is-on:hover:not(:disabled),
+.game-host[data-game="pokemon"] .pk-btn.pk-btn-dev-on:hover:not(:disabled),
+.game-host[data-game="pokemon"] [data-pk-modal="dev"] .pk-btn-primary,
+.game-host[data-game="pokemon"] [data-pk-modal="dev"] .pk-btn-primary:hover:not(:disabled) {
+  background: var(--pk-ink);
+  border-color: var(--pk-ink);
+  color: var(--pk-card-bg);
+  filter: none;
+}
+
+.game-host[data-game="pokemon"] [data-pk-modal="dev"] .pk-btn-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}

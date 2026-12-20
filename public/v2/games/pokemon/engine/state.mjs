@@ -197,7 +197,18 @@ function mergeSave(raw) {
     regions,
     crossRegionBank: Array.isArray(raw.crossRegionBank) ? cloneData(raw.crossRegionBank) : [],
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now(),
+    ...mergeDevFields(raw),
   };
+}
+
+/** Developer mode fields: the backup is kept byte-for-byte (never normalized) so OFF restores losslessly. */
+function mergeDevFields(raw) {
+  const out = {};
+  if (raw.devMode === true) out.devMode = true;
+  if (raw.devBackup && typeof raw.devBackup === 'object' && Object.keys(raw.devBackup).length > 0) {
+    out.devBackup = cloneData(raw.devBackup);
+  }
+  return out;
 }
 
 function buildSummary(state) {
@@ -431,3 +442,128 @@ export function markCaught(regionState, key) {
 
 export const PC_BOX_CAPACITY = MAX_BOX_SLOTS;
 export const PARTY_CAPACITY = MAX_PARTY_SIZE;
+
+/* ------------------------------------------------------------------ */
+/* Developer mode (admin accounts only — gated by the caller)          */
+/* ------------------------------------------------------------------ */
+
+export const DEV_ARCEUS_KEY = '493';
+export const DEV_ARCEUS_MOVES = Object.freeze(['judgment', 'spacial-rend', 'roar-of-time', 'phantom-force']);
+export const DEV_ITEM_QTY = 999;
+export const DEV_MONEY = 9999999;
+
+/** Every item in `db.items` at 999 — called after any dev-mode action so nothing ever runs out. */
+export function refillDevBag(db, regionState) {
+  if (!regionState) return;
+  if (!regionState.bag || typeof regionState.bag !== 'object') regionState.bag = {};
+  for (const slug of Object.keys(db?.items || {})) {
+    regionState.bag[slug] = DEV_ITEM_QTY;
+  }
+}
+
+function findFreeBox(regionState) {
+  if (!Array.isArray(regionState.boxes)) regionState.boxes = Array.from({ length: MAX_BOXES }, () => []);
+  let box = regionState.boxes.find((b) => Array.isArray(b) && b.length < MAX_BOX_SLOTS);
+  if (!box) {
+    box = [];
+    regionState.boxes.push(box);
+  }
+  return box;
+}
+
+/**
+ * Turns developer mode on for `regionId`.
+ * `makeMon(key, level, opts)` is injected (createMon bound to db) to keep this module free of engine imports.
+ */
+export function enableDevMode(db, state, regionId, makeMon) {
+  if (!state || typeof state !== 'object' || typeof makeMon !== 'function') {
+    return { ok: false, reason: '유효한 세이브 상태가 필요합니다.' };
+  }
+  const rid = regionId || state.currentRegion || 'sinnoh';
+  if (!state.regions || typeof state.regions !== 'object') state.regions = {};
+  if (!state.regions[rid]) state.regions[rid] = createEmptyRegionState(rid);
+  if (!state.devBackup || typeof state.devBackup !== 'object') state.devBackup = {};
+  if (!state.devBackup[rid]) {
+    state.devBackup[rid] = cloneData(state.regions[rid]);
+  }
+  const rs = state.regions[rid];
+  state.devMode = true;
+  rs.devNoWild = false;
+  if (!rs.started) {
+    rs.started = true;
+    if (!rs.starterKey) {
+      rs.starterKey = '390';
+      rs.starterSlug = 'chimchar';
+    }
+  }
+  if (!Array.isArray(rs.party)) rs.party = [];
+
+  // A battle saved before dev mode keeps a stale copy of the party — drop it so the new lead takes effect.
+  rs.activeBattle = null;
+
+  if (!(rs.party[0]?.key === DEV_ARCEUS_KEY && rs.party[0]?.devMon === true)) {
+    const arceus = makeMon(DEV_ARCEUS_KEY, 100, {
+      shiny: true,
+      nickname: '아르세우스',
+      moves: [...DEV_ARCEUS_MOVES],
+      metLocation: '개발자 모드',
+    });
+    arceus.devMon = true;
+    if (rs.party.length >= MAX_PARTY_SIZE) {
+      findFreeBox(rs).push(rs.party.pop());
+    }
+    rs.party.unshift(arceus);
+  }
+  markCaught(rs, DEV_ARCEUS_KEY);
+
+  refillDevBag(db, rs);
+  rs.money = DEV_MONEY;
+  state.updatedAt = Date.now();
+  return { ok: true, regionState: rs };
+}
+
+/** Turns developer mode off and restores every backed-up region exactly as it was before ON. */
+export function disableDevMode(state) {
+  if (!state || typeof state !== 'object') return { ok: false, restored: [] };
+  const restored = [];
+  const backup = state.devBackup && typeof state.devBackup === 'object' ? state.devBackup : {};
+  if (!state.regions || typeof state.regions !== 'object') state.regions = {};
+  for (const rid of Object.keys(backup)) {
+    state.regions[rid] = cloneData(backup[rid]);
+    delete backup[rid];
+    restored.push(rid);
+  }
+  delete state.devBackup;
+  state.devMode = false;
+  state.updatedAt = Date.now();
+  return { ok: true, restored };
+}
+
+/** Jumps straight to a story stage with fresh progress (dev mode). */
+export function devJumpToStage(regionState, stageId) {
+  if (!regionState || !stageId) return false;
+  regionState.activeBattle = null;
+  regionState.stageId = stageId;
+  regionState.stageProgress = createEmptyStageProgress();
+  if (Array.isArray(regionState.completedStages)) {
+    // Re-entering a town must show its hub again.
+    regionState.completedStages = regionState.completedStages.filter((id) => id !== stageId);
+  }
+  return true;
+}
+
+/** Adds a generated Pokémon to the party or the PC (dev mode generator). */
+export function devAddMon(regionState, mon, dest = 'party') {
+  if (!regionState || !mon) return { ok: false, reason: '포켓몬을 만들 수 없어요.' };
+  if (!Array.isArray(regionState.party)) regionState.party = [];
+  if (dest === 'party') {
+    if (regionState.party.length >= MAX_PARTY_SIZE) {
+      return { ok: false, reason: '파티가 가득 찼어요. (최대 6마리) PC 박스에 추가해 주세요.' };
+    }
+    regionState.party.push(mon);
+  } else {
+    findFreeBox(regionState).push(mon);
+  }
+  markCaught(regionState, mon.key);
+  return { ok: true, mon, dest };
+}

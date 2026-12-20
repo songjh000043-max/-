@@ -185,8 +185,39 @@ function buildLowPointsBanner(ctx, isWild) {
   ]);
 }
 
+/** Dev mode strip (admin only): instant battle win + wild-encounter block toggle. */
+function renderDevRow(ctx, { skip = false, wild = false } = {}) {
+  if (!ctx.devMode) return null;
+  const btns = [];
+  if (skip && ctx.onDevSkipBattle) {
+    btns.push(el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-dev',
+      disabled: Boolean(ctx.busy),
+      dataset: { pkDev: 'skip-battle' },
+      onClick: () => ctx.onDevSkipBattle(),
+    }, ['DEV 배틀 스킵']));
+  }
+  if (wild && ctx.onDevToggleWild) {
+    btns.push(el('button', {
+      type: 'button',
+      class: `pk-btn pk-btn-dev ${ctx.devNoWild ? 'is-on' : ''}`,
+      disabled: Boolean(ctx.busy),
+      dataset: { pkDev: 'toggle-wild' },
+      'aria-pressed': ctx.devNoWild ? 'true' : 'false',
+      onClick: () => ctx.onDevToggleWild(),
+    }, [ctx.devNoWild ? '야생 차단 ON' : '야생 차단 OFF']));
+  }
+  if (!btns.length) return null;
+  return el('div', { class: 'pk-dev-row' }, btns);
+}
+
+function freeLabel(ctx, normal) {
+  return ctx.devMode ? 'DEV 무료 회복' : normal;
+}
+
 function renderStoryControls(ctx) {
-  const healLabel = ctx.healFree ? '무료 회복' : '센터 5P';
+  const healLabel = ctx.healFree ? '무료 회복' : freeLabel(ctx, '센터 5P');
   const extras = [];
   if (ctx.canHeal) {
     extras.push(
@@ -225,6 +256,7 @@ function renderStoryControls(ctx) {
         onClick: () => ctx.onSkip?.(),
       }, ['이 장면 건너뛰기'])
       : null,
+    renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
   ]);
 }
 
@@ -256,7 +288,7 @@ function renderStarterControls(ctx) {
 }
 
 function renderTownControls(ctx) {
-  const healLabel = ctx.healFree ? '무료 회복' : '포켓몬센터 (5 P)';
+  const healLabel = ctx.healFree ? '무료 회복' : freeLabel(ctx, '포켓몬센터 (5 P)');
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-grid-2' }, [
     el('button', {
       type: 'button',
@@ -287,10 +319,12 @@ function renderTownControls(ctx) {
 
 function renderRouteControls(ctx) {
   const repelRemaining = Number(ctx.repelRemaining || 0);
-  const healLabel = ctx.healFree ? '무료 회복' : '포켓몬센터 (5 P)';
-  const exploreLabel = repelRemaining > 0
-    ? '스프레이로 트레이너 직행 ▶'
-    : '탐험하기 (야생/트레이너)';
+  const healLabel = ctx.healFree ? '무료 회복' : freeLabel(ctx, '포켓몬센터 (5 P)');
+  const exploreLabel = ctx.devMode && ctx.devNoWild
+    ? '야생 차단 · 트레이너 직행 ▶'
+    : repelRemaining > 0
+      ? '스프레이로 트레이너 직행 ▶'
+      : '탐험하기 (야생/트레이너)';
   const cleared = Boolean(ctx.routeCleared || ctx.canAdvance);
 
   return el('div', { class: 'pk-ctrl-panel' }, [
@@ -328,14 +362,16 @@ function renderRouteControls(ctx) {
         onClick: () => ctx.onNext?.(),
       }, ['다음 구역 ▶'])
       : null,
+    renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle), wild: true }),
   ]);
 }
 
 function renderBattleRoot(ctx, isWild) {
   const disabled = Boolean(ctx.busy);
   const lowPoints = Boolean(ctx.lowPointsMsg);
+  const fightHint = ctx.devMode ? '기술 선택 · 0 P' : (lowPoints ? '1 P 필요' : '기술 선택 · 1 P');
 
-  return el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
+  const pad = el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
     el('button', {
       type: 'button',
       class: 'pk-btn pk-cmd-btn pk-cmd-fight',
@@ -343,7 +379,7 @@ function renderBattleRoot(ctx, isWild) {
       onClick: () => ctx.onSetSubView?.('moves'),
     }, [
       el('strong', {}, ['싸우기']),
-      el('small', {}, [lowPoints ? '1 P 필요' : '기술 선택 · 1 P']),
+      el('small', {}, [fightHint]),
     ]),
     el('button', {
       type: 'button',
@@ -374,6 +410,8 @@ function renderBattleRoot(ctx, isWild) {
       el('small', {}, [isWild ? '야생 이탈' : '트레이너 배틀']),
     ]),
   ]);
+  const devRow = renderDevRow(ctx, { skip: true });
+  return devRow ? el('div', { class: 'pk-dev-stack' }, [pad, devRow]) : pad;
 }
 
 function renderBattleMoves(ctx) {
@@ -388,7 +426,7 @@ function renderBattleMoves(ctx) {
   const header = el('div', { class: 'pk-subctrl-head' }, [
     el('div', { class: 'pk-subctrl-title' }, [
       el('strong', {}, ['기술 선택']),
-      el('span', { class: 'pk-cost-hint' }, ['1 P 소모']),
+      el('span', { class: 'pk-cost-hint' }, [ctx.devMode ? 'DEV · 0 P · 원킬' : '1 P 소모']),
     ]),
     el('button', {
       type: 'button',
@@ -639,7 +677,8 @@ function renderPostgameControls(ctx) {
       class: 'pk-btn pk-btn-span-2',
       disabled: Boolean(ctx.busy),
       onClick: () => ctx.onCenter?.(),
-    }, [ctx.healFree ? '무료 회복' : '센터 (5 P)']),
+    }, [ctx.healFree ? '무료 회복' : freeLabel(ctx, '센터 (5 P)')]),
+    renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle), wild: true }),
   ]);
 }
 

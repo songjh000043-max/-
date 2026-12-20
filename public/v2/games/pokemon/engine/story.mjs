@@ -580,6 +580,9 @@ export function rollWildEncounter(db, stage, regionState) {
   const pool = stage?.encounters?.pool;
   if (!Array.isArray(pool) || pool.length === 0) return null;
 
+  // Dev mode wild block: skips every wild encounter without touching repel counters or the bag.
+  if (regionState?.devNoWild === true) return null;
+
   if (regionState && (regionState.repelRemaining || 0) > 0) {
     if (regionState.repelRemaining < 99) {
       regionState.repelRemaining -= 1;
@@ -638,6 +641,12 @@ export function applyRepel(db, regionState, itemSlug) {
 export async function usePokemonCenter(db, regionState, api, opts = {}) {
   const cost = db?.rules?.pointCosts?.pokemonCenter ?? 5;
   const stage = getStage(db, regionState?.stageId);
+
+  if (opts.devMode === true) {
+    // Developer mode never touches the study point wallet.
+    healParty(regionState);
+    return { ok: true, free: true, dev: true, cost: 0, msg: '포켓몬이 모두 건강해졌어요! (DEV · 0 P)' };
+  }
 
   if (opts.freeStoryHeal && stage?.healFree) {
     healParty(regionState);

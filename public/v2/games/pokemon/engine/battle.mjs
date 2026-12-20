@@ -4,7 +4,7 @@
  */
 
 import { createMon, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
-import { markCaught, markSeen, PC_BOX_CAPACITY, PARTY_CAPACITY } from './state.mjs';
+import { markCaught, markSeen, PC_BOX_CAPACITY, PARTY_CAPACITY, refillDevBag } from './state.mjs';
 
 const STRUGGLE_MOVE = {
   slug: 'struggle',
@@ -148,6 +148,29 @@ function createSideState(team, activeIdx = 0) {
   };
 }
 
+/** Developer mode: the player's side is untouchable (0 damage, no ailments, PP never drops). */
+function isDevPlayer(battle, sideName) {
+  return battle?.devMode === true && sideName === 'player';
+}
+
+function normalizeDevPlayerSide(battle) {
+  if (battle?.devMode !== true) return;
+  for (const mon of battle.playerSide.team) {
+    if (!mon) continue;
+    mon.status = null;
+    mon.sleepTurns = 0;
+    mon.toxCounter = 0;
+    for (const slot of mon.moves || []) slot.pp = slot.maxPp;
+  }
+  const vol = battle.playerSide.volatile;
+  vol.flinch = false;
+  vol.confusion = 0;
+  vol.leechSeed = false;
+  vol.yawn = 0;
+  vol.taunt = 0;
+  vol.choiceLock = null;
+}
+
 function getActive(battle, sideName) {
   const side = sideName === 'player' ? battle.playerSide : battle.enemySide;
   return side.team[side.activeIdx] || null;
@@ -222,6 +245,7 @@ function isStatusImmune(db, target, status) {
 function applyStatus(db, battle, sideName, status, events, sourceText = null) {
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0 || !status) return false;
+  if (isDevPlayer(battle, sideName)) return false;
   if (isStatusImmune(db, mon, status)) return false;
   mon.status = status;
   if (status === 'slp') {
@@ -624,6 +648,17 @@ function checkDefensiveAbilityImmunity(battle, defSideName, move, events) {
 function dealDamageWithSurvival(battle, sideName, rawDamage, events, extraEvt = {}) {
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0) return 0;
+  if (isDevPlayer(battle, sideName)) {
+    // Only a direct hit gets a line; residual chip (weather etc.) is silently ignored.
+    if (extraEvt.effectiveness != null) {
+      pushEvent(events, battle, {
+        type: 'text',
+        side: sideName,
+        text: `${monLabel(mon, sideName)}은(는) 아무런 피해도 받지 않았다!`,
+      });
+    }
+    return 0;
+  }
   let dmg = Math.max(1, rawDamage);
   const wasFull = mon.hp === mon.maxHp;
   let survivedMsg = null;
@@ -695,6 +730,7 @@ function checkAccuracy(battle, attSideName, move) {
 function applySecondaryEffect(db, battle, attSideName, defSideName, sec, events) {
   const defender = getActive(battle, defSideName);
   if (!defender || defender.hp <= 0) return;
+  if (isDevPlayer(battle, defSideName)) return;
   const chance = sec.chance ?? 100;
   if (Math.random() * 100 >= chance) return;
   if (sec.status) {
@@ -730,6 +766,33 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events) {
   const attacker = getActive(battle, attSideName);
   const defender = getActive(battle, defSideName);
   if (!attacker || attacker.hp <= 0 || !defender || defender.hp <= 0) return;
+
+  // Developer mode: any player move (attack, status, type-immune) always lands and KOs in one hit. No PP cost.
+  if (isDevPlayer(battle, attSideName)) {
+    const devMove = getMoveData(db, moveSlug) || STRUGGLE_MOVE;
+    if (moveSlot) moveSlot.pp = moveSlot.maxPp;
+    pushEvent(events, battle, {
+      type: 'move',
+      side: attSideName,
+      moveNameKo: devMove.nameKo,
+      value: devMove.slug,
+      text: `${monLabel(attacker, attSideName)}의 ${devMove.nameKo}!`,
+    });
+    const dealt = defender.hp;
+    defender.hp = 0;
+    pushEvent(events, battle, {
+      type: 'damage',
+      side: defSideName,
+      value: dealt,
+      hp: 0,
+      maxHp: defender.maxHp,
+      effectiveness: 1,
+      crit: false,
+      moveNameKo: devMove.nameKo,
+      text: `${monLabel(defender, defSideName)}에게 ${dealt}의 피해! 일격에 쓰러뜨렸다!`,
+    });
+    return;
+  }
 
   // Flinch check
   if (attSide.volatile.flinch) {
@@ -983,6 +1046,14 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events) {
     }
 
     // Opponent-targeted status moves
+    if (isDevPlayer(battle, defSideName)) {
+      pushEvent(events, battle, {
+        type: 'text',
+        side: defSideName,
+        text: `${monLabel(defender, defSideName)}에게는 효과가 없었다!`,
+      });
+      return;
+    }
     if (!checkAccuracy(battle, attSideName, move)) {
       pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 빗나갔다!' });
       return;
@@ -1194,7 +1265,8 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events) {
       defender.hp > 0 &&
       attacker.heldItem === 'razor-fang' &&
       !(move.secondaries || []).some((s) => s.volatileStatus === 'flinch') &&
-      Math.random() < 0.1
+      Math.random() < 0.1 &&
+      !isDevPlayer(battle, defSideName)
     ) {
       defSide.volatile.flinch = true;
     }
@@ -1818,8 +1890,9 @@ function useBattleItem(db, battle, itemSlug, partyIdx, regionState, events) {
   return { invalid: true, msg: '배틀 중에는 사용할 수 없는 도구예요.' };
 }
 
-function finalizeResult(battle, events, outcome, turnCost, regionState) {
-  const result = { battle, events, outcome, turnCost };
+function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
+  // Developer mode turns are always free (the caller never spends study points).
+  const result = { battle, events, outcome, turnCost: battle.devMode === true ? 0 : turnCost };
   if (outcome === 'win' || outcome === 'caught') {
     result.reward = {
       money: battle.prizeMoney || 0,
@@ -1827,6 +1900,10 @@ function finalizeResult(battle, events, outcome, turnCost, regionState) {
     };
   }
   if (regionState) {
+    if (battle.devMode === true) {
+      normalizeDevPlayerSide(battle);
+      refillDevBag(db, regionState);
+    }
     syncPlayerTeamToRegion(battle, regionState);
     if (outcome) {
       regionState.activeBattle = null;
@@ -1916,6 +1993,10 @@ export function createBattle(db, opts = {}) {
     escapeAttempts: 0,
     expGains: [],
   };
+  if (opts.devMode === true) {
+    battle.devMode = true;
+    normalizeDevPlayerSide(battle);
+  }
 
   if (isTrainer && Array.isArray(enemyTrainer?.healItems) && enemyTrainer.healItems.length > 0) {
     battle.enemyHealItems = [...enemyTrainer.healItems];
@@ -1937,8 +2018,13 @@ export function createBattle(db, opts = {}) {
   return battle;
 }
 
-export function stepBattle(db, battle, action, regionState) {
+export function stepBattle(db, battle, action, regionState, opts = {}) {
   const events = [];
+  if (battle && !battle.outcome && opts && opts.devMode !== undefined) {
+    if (opts.devMode === true) battle.devMode = true;
+    else delete battle.devMode;
+  }
+  if (battle?.devMode === true && !battle.outcome) normalizeDevPlayerSide(battle);
   if (!battle || battle.outcome) {
     pushEvent(events, battle || { log: [] }, {
       type: 'text',
@@ -1949,20 +2035,20 @@ export function stepBattle(db, battle, action, regionState) {
   }
   if (!action || !action.type) {
     pushEvent(events, battle, { type: 'text', invalid: true, text: '올바른 행동을 선택하세요.' });
-    return finalizeResult(battle, events, battle.outcome, 0, regionState);
+    return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
   }
 
   // Forced switch after faint (turnCost = 0, enemy does not act)
   if (battle.forcedSwitch) {
     if (action.type !== 'switch') {
       pushEvent(events, battle, { type: 'text', invalid: true, text: '쓰러진 포켓몬을 대신할 포켓몬을 선택하세요.' });
-      return finalizeResult(battle, events, null, 0, regionState);
+      return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const idx = action.partyIdx;
     const nextMon = battle.playerSide.team[idx];
     if (!nextMon || nextMon.hp <= 0 || idx === battle.playerSide.activeIdx) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: '전투할 수 있는 다른 포켓몬을 선택하세요.' });
-      return finalizeResult(battle, events, null, 0, regionState);
+      return finalizeResult(db, battle, events, null, 0, regionState);
     }
     battle.playerSide.activeIdx = idx;
     battle.playerSide.stages = createEmptyStages();
@@ -1978,14 +2064,14 @@ export function stepBattle(db, battle, action, regionState) {
       text: `가랏! ${nextMon.nickname}!`,
     });
     applySwitchInAbility(db, battle, 'player', events);
-    return finalizeResult(battle, events, battle.outcome, 0, regionState);
+    return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
   }
 
   // Run (turnCost = 0)
   if (action.type === 'run') {
     if (!battle.canRun) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: '트레이너 배틀에서는 도망칠 수 없어요!' });
-      return finalizeResult(battle, events, null, 0, regionState);
+      return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const pSpe = calcEffectiveSpeed(battle, 'player');
     const eSpe = calcEffectiveSpeed(battle, 'enemy');
@@ -1997,7 +2083,7 @@ export function stepBattle(db, battle, action, regionState) {
     } else {
       pushEvent(events, battle, { type: 'text', text: '도망칠 수 없었다!' });
     }
-    return finalizeResult(battle, events, battle.outcome, 0, regionState);
+    return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
   }
 
   // Voluntary switch (turnCost = 1)
@@ -2006,7 +2092,7 @@ export function stepBattle(db, battle, action, regionState) {
     const nextMon = battle.playerSide.team[idx];
     if (!nextMon || nextMon.hp <= 0 || idx === battle.playerSide.activeIdx) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: '교체할 수 있는 다른 포켓몬을 선택하세요.' });
-      return finalizeResult(battle, events, null, 0, regionState);
+      return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const prevMon = getActive(battle, 'player');
     battle.playerSide.activeIdx = idx;
@@ -2031,7 +2117,7 @@ export function stepBattle(db, battle, action, regionState) {
       checkFaintsAndOutcome(db, battle, regionState, events);
     }
     if (!battle.outcome) battle.turn += 1;
-    return finalizeResult(battle, events, battle.outcome, 1, regionState);
+    return finalizeResult(db, battle, events, battle.outcome, 1, regionState);
   }
 
   // Throw Poké Ball (turnCost = 1)
@@ -2039,7 +2125,7 @@ export function stepBattle(db, battle, action, regionState) {
     const ballRes = tryCatchBall(db, battle, action.itemSlug, regionState, events);
     if (ballRes.invalid) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: ballRes.msg });
-      return finalizeResult(battle, events, null, 0, regionState);
+      return finalizeResult(db, battle, events, null, 0, regionState);
     }
     if (!ballRes.caught) {
       const enemyChoice = chooseEnemyAction(db, battle);
@@ -2051,7 +2137,7 @@ export function stepBattle(db, battle, action, regionState) {
       }
       if (!battle.outcome) battle.turn += 1;
     }
-    return finalizeResult(battle, events, battle.outcome, 1, regionState);
+    return finalizeResult(db, battle, events, battle.outcome, 1, regionState);
   }
 
   // Use battle item (turnCost = 1)
@@ -2059,7 +2145,7 @@ export function stepBattle(db, battle, action, regionState) {
     const itemRes = useBattleItem(db, battle, action.itemSlug, action.partyIdx, regionState, events);
     if (itemRes.invalid) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: itemRes.msg });
-      return finalizeResult(battle, events, null, 0, regionState);
+      return finalizeResult(db, battle, events, null, 0, regionState);
     }
     if (!itemRes.fled) {
       const enemyChoice = chooseEnemyAction(db, battle);
@@ -2071,7 +2157,7 @@ export function stepBattle(db, battle, action, regionState) {
       }
       if (!battle.outcome) battle.turn += 1;
     }
-    return finalizeResult(battle, events, battle.outcome, 1, regionState);
+    return finalizeResult(db, battle, events, battle.outcome, 1, regionState);
   }
 
   // Move action (turnCost = 1)
@@ -2088,7 +2174,7 @@ export function stepBattle(db, battle, action, regionState) {
       const slot = pActive.moves[idx];
       if (!slot || slot.pp <= 0) {
         pushEvent(events, battle, { type: 'text', invalid: true, text: '사용할 수 있는 기술을 선택하세요.' });
-        return finalizeResult(battle, events, null, 0, regionState);
+        return finalizeResult(db, battle, events, null, 0, regionState);
       }
       if (
         battle.playerSide.volatile.choiceLock &&
@@ -2096,7 +2182,7 @@ export function stepBattle(db, battle, action, regionState) {
         pActive.moves.some((m) => m.slug === battle.playerSide.volatile.choiceLock && m.pp > 0)
       ) {
         pushEvent(events, battle, { type: 'text', invalid: true, text: '구애 도구 효과로 같은 기술만 쓸 수 있어요!' });
-        return finalizeResult(battle, events, null, 0, regionState);
+        return finalizeResult(db, battle, events, null, 0, regionState);
       }
       pSlug = slot.slug;
       pSlot = slot;
@@ -2151,9 +2237,42 @@ export function stepBattle(db, battle, action, regionState) {
       checkFaintsAndOutcome(db, battle, regionState, events);
     }
     if (!battle.outcome) battle.turn += 1;
-    return finalizeResult(battle, events, battle.outcome, 1, regionState);
+    return finalizeResult(db, battle, events, battle.outcome, 1, regionState);
   }
 
   pushEvent(events, battle, { type: 'text', invalid: true, text: `알 수 없는 행동입니다: ${action.type}` });
-  return finalizeResult(battle, events, null, 0, regionState);
+  return finalizeResult(db, battle, events, null, 0, regionState);
+}
+
+/**
+ * Developer mode: ends the current battle as an instant win (EXP, prize money and
+ * win counters are granted exactly like a normal victory; costs no turn).
+ */
+export function devWinBattle(db, battle, regionState) {
+  const events = [];
+  if (!battle || battle.outcome) {
+    return { battle, events, outcome: battle?.outcome ?? null, turnCost: 0 };
+  }
+  battle.devMode = true;
+  battle.forcedSwitch = false;
+  for (const mon of battle.enemySide.team) {
+    if (!mon || mon.hp <= 0) continue;
+    mon.hp = 0;
+    awardEnemyFaintExp(db, battle, mon, regionState, events);
+  }
+  battle.outcome = 'win';
+  battle.prizeMoney = computePrizeMoney(battle, regionState);
+  if (regionState) {
+    regionState.money = (regionState.money || 0) + battle.prizeMoney;
+    regionState.battlesWon = (regionState.battlesWon || 0) + 1;
+  }
+  pushEvent(events, battle, {
+    type: 'win',
+    value: battle.prizeMoney,
+    text:
+      battle.prizeMoney > 0
+        ? `DEV 배틀 스킵! 상금 ${battle.prizeMoney.toLocaleString()}원을 받았다!`
+        : 'DEV 배틀 스킵!',
+  });
+  return finalizeResult(db, battle, events, 'win', 0, regionState);
 }

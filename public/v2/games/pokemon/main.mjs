@@ -7,7 +7,12 @@ import {
   createEmptyRegionState,
   depositToCrossRegionBank,
   depositToPC,
+  devAddMon,
+  devJumpToStage,
+  disableDevMode,
+  enableDevMode,
   loadSave,
+  refillDevBag,
   saveState,
   withdrawFromCrossRegionBank,
   withdrawFromPC,
@@ -19,7 +24,7 @@ import {
   healParty,
   learnOrReplaceMove,
 } from './engine/pokemon.mjs';
-import { createBattle, stepBattle } from './engine/battle.mjs';
+import { createBattle, devWinBattle, stepBattle } from './engine/battle.mjs';
 import {
   advanceStage,
   applyRepel,
@@ -42,6 +47,7 @@ import { renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
   renderBag,
+  renderDevPanel,
   renderEvolutionModal,
   renderHallOfFameModal,
   renderMoveLearnModal,
@@ -103,6 +109,8 @@ function clone(v) {
   return JSON.parse(JSON.stringify(v));
 }
 
+const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
+
 function isLocalHost() {
   const h = globalThis.location?.hostname || '';
   return h === 'localhost' || h === '127.0.0.1';
@@ -114,6 +122,16 @@ export async function mount(host, api) {
   let save = await loadSave(api, db.story);
   if (!save.regions) save.regions = {};
   if (!save.regions.sinnoh) save.regions.sinnoh = createEmptyRegionState('sinnoh');
+
+  // Developer mode is strictly for admin accounts. A dev save opened by anyone else is
+  // rolled back to its pre-dev backup before anything is rendered.
+  const isAdmin = api?.user?.isAdmin === true;
+  if (!isAdmin && (save.devMode === true || save.devBackup)) {
+    disableDevMode(save);
+    await saveState(api, save);
+  }
+  const devOn = () => isAdmin && save.devMode === true;
+  const tmState = { query: '', type: '', cat: '' };
 
   let disposed = false;
   let busy = false;
@@ -141,7 +159,23 @@ export async function mount(host, api) {
   }
 
   function persist() {
+    // Dev mode: every item stays at 999 no matter what was just used, given or sold.
+    if (devOn()) refillDevBag(db, getRegionState());
     return saveState(api, save);
+  }
+
+  /** Drops per-session view state that belongs to the progress being replaced (dev ON/OFF, stage jump). */
+  function resetTransientView() {
+    stageUI.cancelAnimations();
+    whiteoutMode = false;
+    whiteoutMsg = '';
+    lowPointsMsg = '';
+    lastBattleText = '';
+    battleSubView = 'root';
+    choiceReplyQueue = null;
+    healedKeys.clear();
+    pendingPostBattleQueue.length = 0;
+    busy = false;
   }
 
   function closeModal() {
@@ -233,6 +267,8 @@ export async function mount(host, api) {
       badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
       repelRemaining: rs.repelRemaining || 0,
       repelActiveType: rs.repelActiveType,
+      devMode: devOn(),
+      devNoWild: devOn() && rs.devNoWild === true,
       progress: buildProgressMeta(stage, summary, rs),
     });
   }
@@ -456,6 +492,12 @@ export async function mount(host, api) {
       repelRemaining: rs.repelRemaining || 0,
       routeCleared: summary.phase === 'complete',
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
+      devMode: devOn(),
+      devNoWild: devOn() && rs.devNoWild === true,
+      devCanSkipBattle: devOn() && rs.party?.length > 0 && !whiteoutMode
+        && (Boolean(viewBattle && !viewBattle.outcome) || DEV_SKIP_PHASES.has(summary.phase)),
+      onDevSkipBattle: handleDevSkipBattle,
+      onDevToggleWild: handleDevToggleWild,
       getEffectiveness: (moveType, targetTypes) => getTypeEffectiveness(moveType, targetTypes, db.rules),
       onNext: handleNext,
       onOpenStarter: openStarterPicker,
@@ -593,7 +635,9 @@ export async function mount(host, api) {
     }
 
     if (summary.phase === 'wild' || summary.phase === 'trainer') {
-      const repelTxt = rs.repelRemaining > 0
+      const repelTxt = devOn() && rs.devNoWild && summary.phase === 'wild'
+        ? '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.'
+        : rs.repelRemaining > 0
         ? (rs.repelRemaining >= 99
           ? '스프레이가 작동 중이에요! 다음 탐험 시 야생 포켓몬을 피하고 트레이너에게 직행합니다.'
           : `스프레이 효과가 ${rs.repelRemaining}회 남았어요! 탐험 시 트레이너에게 직행합니다.`)
@@ -664,6 +708,7 @@ export async function mount(host, api) {
       const battle = createBattle(db, {
         ...opts,
         regionState: rs,
+        devMode: devOn(),
       });
       const introLine = opts.enemyTrainer?.intro
         || (opts.kind === 'wildBoss'
@@ -851,7 +896,9 @@ export async function mount(host, api) {
         // Repel skipped wild encounters straight to trainers
         if (!rs.stageProgress) rs.stageProgress = {};
         rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
-        toast('스프레이 효과로 야생 포켓몬을 피하고 트레이너에게 직행합니다!');
+        toast(devOn() && rs.devNoWild
+          ? '야생 차단 ON — 야생 포켓몬 없이 트레이너에게 직행합니다!'
+          : '스프레이 효과로 야생 포켓몬을 피하고 트레이너에게 직행합니다!');
         await persist();
         const nextSum = getStageProgressSummary(db, rs);
         if (nextSum.phase === 'trainer') {
@@ -916,7 +963,7 @@ export async function mount(host, api) {
     if (busy || disposed) return;
     const rs = getRegionState();
     const stage = getStage(db, rs.stageId);
-    const res = await usePokemonCenter(db, rs, api, { freeStoryHeal: Boolean(stage?.healFree) });
+    const res = await usePokemonCenter(db, rs, api, { freeStoryHeal: Boolean(stage?.healFree), devMode: devOn() });
     toast(res.msg);
     if (res.ok) {
       await persist();
@@ -927,13 +974,221 @@ export async function mount(host, api) {
 
   async function handleWhiteoutRecover() {
     const rs = getRegionState();
-    const res = await usePokemonCenter(db, rs, api, { whiteout: true });
+    const res = await usePokemonCenter(db, rs, api, { whiteout: true, devMode: devOn() });
     whiteoutMode = false;
     whiteoutMsg = '';
     rs.activeBattle = null;
     toast(res.msg);
     await persist();
     renderCurrentView();
+  }
+
+  /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
+  async function concludeBattleWin(res, rs) {
+    // Enqueue pending move-learn & evolution modals from EXP gains
+    for (const gain of res.battle.expGains || []) {
+      const liveMon = rs.party.find((m) => m.uid === gain.uid);
+      if (!liveMon) continue;
+      for (const mv of gain.pendingMoves || []) {
+        pendingPostBattleQueue.push({ kind: 'move', mon: clone(liveMon), moveSlug: mv });
+      }
+      if (Array.isArray(gain.evolutions) && gain.evolutions.length > 0) {
+        pendingPostBattleQueue.push({ kind: 'evo', mon: clone(liveMon), toKey: gain.evolutions[0].toKey });
+      }
+    }
+    rs.activeBattle = null;
+    battleSubView = 'root';
+    const adv = advanceStage(db, rs);
+    showUnlockedToasts(adv.unlocked);
+    await persist();
+    updateHeader();
+    busy = false;
+    processPostBattleQueue(() => {
+      if (adv.unlocked?.hallOfFame) {
+        showHallOfFame(rs);
+        return;
+      }
+      renderCurrentView();
+    });
+  }
+
+  /** Dev mode: wins the battle in progress — or the one waiting on this screen — instantly, for 0 P. */
+  async function handleDevSkipBattle() {
+    if (!devOn() || busy || disposed || whiteoutMode) return;
+    const rs = getRegionState();
+    if (!rs.party?.length) {
+      toast('파티에 포켓몬이 없어요.');
+      return;
+    }
+    let battle = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
+    busy = true;
+    try {
+      if (!battle) {
+        const summary = getStageProgressSummary(db, rs);
+        const stage = summary.stage;
+        if (!stage || !DEV_SKIP_PHASES.has(summary.phase)) {
+          busy = false;
+          return;
+        }
+        const base = {
+          regionState: rs,
+          devMode: true,
+          bg: stage.bg,
+          enemyGround: stage.enemyGround,
+          playerGround: stage.playerGround,
+          stageId: stage.id,
+        };
+        if (summary.phase === 'wild') {
+          const wildMon = rollWildEncounter(db, stage, rs);
+          if (!wildMon) {
+            // Wild block (or a repel) is on: there is no wild battle to win, go straight past them.
+            if (!rs.stageProgress) rs.stageProgress = {};
+            rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+            await persist();
+            busy = false;
+            renderCurrentView();
+            return;
+          }
+          battle = createBattle(db, { ...base, kind: 'wild', wildMon, catchable: true });
+        } else if (summary.phase === 'trainer') {
+          const tr = stage.trainers?.[rs.stageProgress?.trainerIdx || 0];
+          if (tr) battle = createBattle(db, { ...base, kind: 'trainer', enemyTrainer: tr });
+        } else if (summary.phase === 'boss') {
+          const trainer = summary.rivalBattle
+            ? (stage.starterRival?.[rs.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
+            : stage.boss;
+          if (trainer) battle = createBattle(db, { ...base, kind: 'boss', enemyTrainer: trainer });
+        } else if (summary.phase === 'wildBoss' && stage.wildBoss) {
+          const wb = stage.wildBoss;
+          const mon = createMon(db, wb.key, wb.level, {
+            originRegion: 'sinnoh',
+            metLocation: stage.locationKo || stage.nameKo,
+            metLevel: wb.level,
+          });
+          battle = createBattle(db, { ...base, kind: 'wildBoss', wildMon: mon, catchable: Boolean(wb.catchable) });
+        }
+        if (!battle) {
+          busy = false;
+          return;
+        }
+      }
+      stageUI.cancelAnimations();
+      lowPointsMsg = '';
+      lastBattleText = '';
+      const res = devWinBattle(db, battle, rs);
+      toast(res.reward?.money > 0
+        ? `DEV 배틀 스킵 — 상금 ${res.reward.money.toLocaleString('ko-KR')}원`
+        : 'DEV 배틀 스킵');
+      await concludeBattleWin(res, rs);
+    } catch (err) {
+      busy = false;
+      console.error('pokemon dev skip error', err);
+      toast('배틀 스킵 중 오류가 발생했어요.');
+      renderCurrentView({ instant: true });
+    }
+  }
+
+  /** Dev mode: wild-encounter block ON/OFF (no repel is consumed). Returns the new value. */
+  async function handleDevToggleWild() {
+    if (!devOn() || disposed) return undefined;
+    const rs = getRegionState();
+    rs.devNoWild = rs.devNoWild !== true;
+    await persist();
+    updateHeader();
+    if (!busy && !(rs.activeBattle && !rs.activeBattle.outcome)) renderCurrentView({ instant: true });
+    return rs.devNoWild;
+  }
+
+  async function handleDevToggle(next) {
+    if (!isAdmin || disposed) return;
+    const rid = save.currentRegion || 'sinnoh';
+    resetTransientView();
+    if (next) {
+      enableDevMode(db, save, rid, (key, level, opts) => createMon(db, key, level, opts));
+    } else {
+      disableDevMode(save);
+    }
+    await persist();
+    toast(next
+      ? '개발자 모드 ON — 원래 진행 상태는 따로 보관했어요.'
+      : '개발자 모드 OFF — 켜기 전 진행 상태로 돌아왔어요.');
+    closeModal();
+    renderCurrentView({ instant: true });
+    openMenu('dev');
+  }
+
+  async function handleDevJump(stageId) {
+    if (!devOn() || disposed) return;
+    const rs = getRegionState();
+    const stage = getStage(db, stageId);
+    if (!stage) return;
+    resetTransientView();
+    devJumpToStage(rs, stageId);
+    closeModal();
+    await persist();
+    toast(`${stage.nameKo || stageId}(으)로 이동했어요.`);
+    renderCurrentView({ instant: true });
+  }
+
+  async function handleDevCreateMon({ key, level, shiny, dest }) {
+    if (!devOn() || disposed) return;
+    const rs = getRegionState();
+    let mon;
+    try {
+      mon = createMon(db, key, level, { shiny: Boolean(shiny), metLocation: '개발자 모드', metLevel: level });
+    } catch {
+      toast('그 포켓몬은 만들 수 없어요.');
+      return;
+    }
+    const res = devAddMon(rs, mon, dest === 'pc' ? 'pc' : 'party');
+    if (!res.ok) {
+      toast(res.reason);
+      return;
+    }
+    await persist();
+    toast(`${shiny ? '★ ' : ''}${mon.nickname} Lv.${mon.level}을(를) ${dest === 'pc' ? 'PC 박스' : '파티'}에 추가했어요.`);
+  }
+
+  /** Dev mode TM pocket: teach any move at once (4 moves already → pick the one to replace). */
+  async function handleDevTeachMove(moveSlug, partyIdx) {
+    if (!devOn() || disposed) return;
+    const rs = getRegionState();
+    const mon = rs.party?.[partyIdx];
+    if (!mon) return;
+    const reopen = () => openMenu('bag', { tab: 'tms' });
+    const teach = async (slotIdx) => {
+      const res = learnOrReplaceMove(db, mon, moveSlug, slotIdx);
+      if (!res.ok) {
+        toast(res.reason);
+        return;
+      }
+      // A battle in progress works on its own copy of the party.
+      const live = rs.activeBattle && !rs.activeBattle.outcome
+        ? rs.activeBattle.playerSide?.team?.find((m) => m.uid === mon.uid)
+        : null;
+      if (live) live.moves = clone(mon.moves);
+      toast(`${mon.nickname || '포켓몬'}이(가) ${db.moves[moveSlug]?.nameKo || moveSlug}을(를) 배웠어요!`);
+      await persist();
+      if (live && !busy) renderControlsForCurrent('battle');
+    };
+    if ((mon.moves || []).length < 4) {
+      await teach(null);
+      reopenIfOpen('bag', reopen);
+      return;
+    }
+    openModal(
+      renderMoveLearnModal(db, mon, moveSlug, {
+        onReplace: async (slotIdx) => {
+          await teach(slotIdx);
+          closeModal();
+          reopen();
+        },
+        onSkip: () => {
+          closeModal();
+          reopen();
+        },
+      }),
+    );
   }
 
   async function handleBattleAction(uiAction) {
@@ -962,7 +1217,7 @@ export async function mount(host, api) {
       engineAction = uiAction;
     }
 
-    const costsPoint = engineAction.type !== 'run' && !battle.forcedSwitch;
+    const costsPoint = !devOn() && engineAction.type !== 'run' && !battle.forcedSwitch;
     const bal = api?.points?.balance?.() ?? 0;
     if (costsPoint && bal < 1) {
       lowPointsMsg = '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
@@ -976,7 +1231,7 @@ export async function mount(host, api) {
     renderControlsForCurrent('battle');
 
     try {
-      const res = stepBattle(db, battle, engineAction, rs);
+      const res = stepBattle(db, battle, engineAction, rs, { devMode: devOn() });
       const invalid = Boolean(res.events?.[0]?.invalid);
 
       if (!invalid && res.turnCost > 0) {
@@ -997,31 +1252,7 @@ export async function mount(host, api) {
       });
 
       if (res.outcome === 'win' || res.outcome === 'caught') {
-        // Enqueue pending move-learn & evolution modals from EXP gains
-        for (const gain of res.battle.expGains || []) {
-          const liveMon = rs.party.find((m) => m.uid === gain.uid);
-          if (!liveMon) continue;
-          for (const mv of gain.pendingMoves || []) {
-            pendingPostBattleQueue.push({ kind: 'move', mon: clone(liveMon), moveSlug: mv });
-          }
-          if (Array.isArray(gain.evolutions) && gain.evolutions.length > 0) {
-            pendingPostBattleQueue.push({ kind: 'evo', mon: clone(liveMon), toKey: gain.evolutions[0].toKey });
-          }
-        }
-        rs.activeBattle = null;
-        battleSubView = 'root';
-        const adv = advanceStage(db, rs);
-        showUnlockedToasts(adv.unlocked);
-        await persist();
-        updateHeader();
-        busy = false;
-        processPostBattleQueue(() => {
-          if (adv.unlocked?.hallOfFame) {
-            showHallOfFame(rs);
-            return;
-          }
-          renderCurrentView();
-        });
+        await concludeBattleWin(res, rs);
         return;
       }
 
@@ -1152,7 +1383,31 @@ export async function mount(host, api) {
     );
   }
 
-  function openMenu(menuId) {
+  function openMenu(menuId, menuOpts = {}) {
+    if (menuId === 'dev') {
+      if (!isAdmin) return;
+      const rsDev = getRegionState();
+      const hasBattle = Boolean(rsDev.activeBattle && !rsDev.activeBattle.outcome);
+      openModal(
+        renderDevPanel(db, rsDev, {
+          devMode: devOn(),
+          canSkipBattle: devOn() && rsDev.party?.length > 0 && !whiteoutMode
+            && (hasBattle || DEV_SKIP_PHASES.has(getStageProgressSummary(db, rsDev).phase)),
+          onToggleDev: handleDevToggle,
+          onJump: handleDevJump,
+          onToggleWild: handleDevToggleWild,
+          onSkipBattle: () => {
+            closeModal();
+            handleDevSkipBattle();
+          },
+          onOpenTMs: () => openMenu('bag', { tab: 'tms' }),
+          onCreateMon: handleDevCreateMon,
+          onClose: closeModal,
+        }),
+      );
+      return;
+    }
+
     if (menuId === 'study') {
       closeModal();
       const homeNav = document.querySelector('[data-nav="home"]');
@@ -1214,6 +1469,10 @@ export async function mount(host, api) {
               }
             }
           },
+          devMode: devOn(),
+          initialTab: menuOpts.tab,
+          tmState,
+          onTeachMove: handleDevTeachMove,
           onClose: closeModal,
         }),
       );
@@ -1289,6 +1548,10 @@ export async function mount(host, api) {
             }
           },
           onDepositBank: async (arg) => {
+            if (devOn()) {
+              toast('개발자 모드에서는 전국 은행을 쓸 수 없어요. (원래 세이브 보호)');
+              return;
+            }
             let res;
             if (arg && typeof arg === 'object' && arg.source === 'box') {
               res = depositToCrossRegionBank(save, rid, 'box', arg.boxIdx, arg.slotIdx);
@@ -1302,6 +1565,10 @@ export async function mount(host, api) {
             }
           },
           onWithdrawBank: async (bankIdx) => {
+            if (devOn()) {
+              toast('개발자 모드에서는 전국 은행을 쓸 수 없어요. (원래 세이브 보호)');
+              return;
+            }
             const res = withdrawFromCrossRegionBank(save, rid, bankIdx);
             toast(res.ok ? '전국 은행에서 파티로 꺼냈어요!' : res.reason);
             if (res.ok) {
@@ -1331,7 +1598,8 @@ export async function mount(host, api) {
   }
 
   const stageUI = createStageUI(host, {
-    onOpenMenu: openMenu,
+    showDev: isAdmin,
+    onOpenMenu: (id) => openMenu(id),
     onDialogueAdvance: () => { handleDialogueAdvance(); },
   });
 

@@ -1166,8 +1166,24 @@ function hpBar(mon) {
   ]);
 }
 
+const SHINY_SPRITE_KEYS = new Set(['493']);
+
+/** Golden ★ next to a shiny Pokémon's name (null when not shiny). */
+function shinyStar(mon) {
+  if (mon?.shiny !== true) return null;
+  return el('span', { className: 'pk-shiny-star', title: '이로치', 'aria-label': '이로치', text: '★' });
+}
+
 function monSprite(db, mon, variant = 'box', size = 40) {
   const sp = getSpecies(db, monKey(mon));
+  if (mon?.shiny === true && SHINY_SPRITE_KEYS.has(monKey(mon))) {
+    // Bundled shiny art exists only as the battle sprite; it scales down cleanly for box-size slots.
+    return makeImg(`pokemon/front/${monKey(mon)}_shiny.png`, monName(db, mon), {
+      size,
+      pixel: true,
+      fallbackRel: sp?.sprites?.front || null,
+    });
+  }
   const rel = variant === 'front'
     ? (sp?.sprites?.front || `pokemon/front/${monKey(mon).replace('-', '_')}.png`)
     : (sp?.sprites?.box || `pokemon/box/${monKey(mon).replace('-', '_')}.png`);
@@ -1792,9 +1808,155 @@ const BAG_TABS = [
   ['hms', '비전스킬(HM)'],
 ];
 
-export function renderBag(db, regionState, { onUseItem, onClose } = {}) {
-  let activeTab = 'all';
+/** Dev-mode TM pocket: every move in `db.moves`, searchable, unlimited (×999). */
+function buildTmPocket(db, regionState, onTeachMove, tmState = {}) {
+  const allMoves = Object.values(db?.moves || {})
+    .filter((m) => m && m.slug)
+    .sort((a, b) => String(a.nameKo || a.slug).localeCompare(String(b.nameKo || b.slug), 'ko'));
+  const types = [...new Set(allMoves.map((m) => m.type).filter(Boolean))];
+  // `tmState` lives in the caller so search/filters survive the modal being rebuilt after teaching.
+  let query = String(tmState.query || '').trim().toLowerCase();
+  let typeFilter = tmState.type || '';
+  let catFilter = tmState.cat || '';
+  let pickingMove = null;
+
+  const countEl = el('span', { className: 'pk-xs pk-muted' });
+  const listEl = el('div', { className: 'pk-item-list', dataset: { pkTmList: '1' } });
+
+  const searchInput = el('input', {
+    type: 'search',
+    className: 'pk-input',
+    placeholder: '기술 이름 검색 (한글·영문)',
+    'aria-label': '기술머신 검색',
+    dataset: { pkTmSearch: '1' },
+    onInput: (e) => {
+      tmState.query = String(e.target.value || '');
+      query = tmState.query.trim().toLowerCase();
+      pickingMove = null;
+      renderList();
+    },
+  });
+  const typeSelect = el('select', {
+    className: 'pk-input pk-dev-select',
+    'aria-label': '타입 필터',
+    onChange: (e) => {
+      typeFilter = e.target.value;
+      tmState.type = typeFilter;
+      pickingMove = null;
+      renderList();
+    },
+  }, [
+    el('option', { value: '', text: '모든 타입' }),
+    ...types.map((t) => el('option', { value: t, text: getTypeKo(db, t) })),
+  ]);
+  const catSelect = el('select', {
+    className: 'pk-input pk-dev-select',
+    'aria-label': '분류 필터',
+    onChange: (e) => {
+      catFilter = e.target.value;
+      tmState.cat = catFilter;
+      pickingMove = null;
+      renderList();
+    },
+  }, [
+    el('option', { value: '', text: '모든 분류' }),
+    ...Object.entries(CATEGORY_KO).map(([k, v]) => el('option', { value: k, text: v })),
+  ]);
+
+  function matches(m) {
+    if (typeFilter && m.type !== typeFilter) return false;
+    if (catFilter && m.category !== catFilter) return false;
+    if (!query) return true;
+    return String(m.nameKo || '').toLowerCase().includes(query)
+      || String(m.nameEn || '').toLowerCase().includes(query)
+      || String(m.slug).includes(query);
+  }
+
+  function renderList() {
+    const party = getParty(regionState);
+    const shown = allMoves.filter(matches);
+    countEl.textContent = `${shown.length} / ${allMoves.length}종 · 써도 줄지 않아요`;
+    listEl.replaceChildren();
+    if (!shown.length) {
+      listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 기술이 없습니다.' }));
+      return;
+    }
+    for (const m of shown) {
+      const isOpen = pickingMove === m.slug;
+      const wrap = el('div', { className: 'pk-stack', style: { gap: '6px' } });
+      wrap.appendChild(el('div', { className: 'pk-item-row', dataset: { pkTm: m.slug } }, [
+        m.type ? typePill(db, m.type) : null,
+        el('div', { className: 'pk-item-info' }, [
+          el('div', { className: 'pk-row', style: { gap: '6px' } }, [
+            el('strong', { text: m.nameKo || m.slug }),
+            el('span', { className: 'pk-pill', text: '×999' }),
+          ]),
+          el('span', {
+            className: 'pk-xs pk-muted',
+            text: `${CATEGORY_KO[m.category] || '-'} · 위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`,
+          }),
+        ]),
+        el('div', { className: 'pk-item-actions' }, [
+          el('button', {
+            type: 'button',
+            className: `pk-btn pk-btn-sm ${isOpen ? '' : 'pk-btn-primary'}`,
+            text: isOpen ? '취소' : '가르치기',
+            onClick: () => {
+              pickingMove = isOpen ? null : m.slug;
+              renderList();
+            },
+          }),
+        ]),
+      ]));
+      if (isOpen) {
+        const grid = el('div', { className: 'pk-target-grid', style: { paddingLeft: '8px' } });
+        if (!party.length) {
+          grid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
+        }
+        party.forEach((mon, idx) => {
+          const knows = (mon.moves || []).some((mv) => (mv?.slug || mv) === m.slug);
+          grid.appendChild(el('button', {
+            type: 'button',
+            className: 'pk-target-card',
+            disabled: knows,
+            onClick: () => onTeachMove?.(m.slug, idx),
+          }, [
+            monSprite(db, mon, 'box', 36),
+            el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
+              el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
+                el('strong', { style: { fontSize: '12px' } }, [monName(db, mon), shinyStar(mon)]),
+                el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1}` }),
+              ]),
+              el('span', {
+                className: 'pk-xs',
+                style: { color: knows ? 'var(--muted)' : 'var(--good)' },
+                text: knows ? '이미 배운 기술' : ((mon.moves || []).length < 4 ? '바로 배우기' : '기술 교체'),
+              }),
+            ]),
+          ]));
+        });
+        wrap.appendChild(grid);
+      }
+      listEl.appendChild(wrap);
+    }
+  }
+
+  searchInput.value = tmState.query || '';
+  typeSelect.value = typeFilter;
+  catSelect.value = catFilter;
+  renderList();
+  return el('div', { className: 'pk-stack', style: { gap: '8px' } }, [
+    el('div', { className: 'pk-dev-filter' }, [searchInput, typeSelect, catSelect]),
+    countEl,
+    listEl,
+  ]);
+}
+
+export function renderBag(db, regionState, { onUseItem, onClose, devMode = false, onTeachMove, initialTab, tmState } = {}) {
+  const tabs = devMode ? [...BAG_TABS, ['tms', '기술머신']] : BAG_TABS;
+  let activeTab = tabs.some(([id]) => id === initialTab) ? initialTab : 'all';
   let pickingSlug = null;
+  let tmPocket = null;
 
   const tabsEl = el('div', { className: 'pk-tabs' });
   const contentEl = el('div', { className: 'pk-stack', style: { gap: '8px' } });
@@ -1807,10 +1969,11 @@ export function renderBag(db, regionState, { onUseItem, onClose } = {}) {
 
   function renderTabs() {
     tabsEl.replaceChildren();
-    for (const [id, label] of BAG_TABS) {
+    for (const [id, label] of tabs) {
       tabsEl.appendChild(el('button', {
         type: 'button',
         className: `pk-tab ${activeTab === id ? 'is-active' : ''}`,
+        dataset: { pkBagTab: id },
         text: label,
         onClick: () => {
           activeTab = id;
@@ -1824,6 +1987,12 @@ export function renderBag(db, regionState, { onUseItem, onClose } = {}) {
 
   function renderContent() {
     contentEl.replaceChildren();
+    if (activeTab === 'tms') {
+      // Built once so the search box keeps focus and its text while the list filters.
+      if (!tmPocket) tmPocket = buildTmPocket(db, regionState, onTeachMove, tmState || {});
+      contentEl.appendChild(tmPocket);
+      return;
+    }
     if (activeTab === 'hms') {
       contentEl.appendChild(el('div', {
         className: 'pk-note',
@@ -1921,7 +2090,7 @@ export function renderBag(db, regionState, { onUseItem, onClose } = {}) {
               monSprite(db, mon, 'box', 36),
               el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
                 el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
-                  el('strong', { text: `${monName(db, mon)}`, style: { fontSize: '12px' } }),
+                  el('strong', { style: { fontSize: '12px' } }, [monName(db, mon), shinyStar(mon)]),
                   el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1}` }),
                 ]),
                 el('div', { className: 'pk-hp-track', style: { height: '5px' } }, [
@@ -1948,7 +2117,7 @@ export function renderBag(db, regionState, { onUseItem, onClose } = {}) {
   const { backdrop } = createModal({
     name: 'bag',
     title: '가방',
-    subtitle: '9세대 효과 반영',
+    subtitle: devMode ? 'DEV · 모든 도구 ×999 무한' : '9세대 효과 반영',
     size: 'pk-modal-lg',
     onClose,
     bodyChildren: [tabsEl, contentEl],
@@ -2000,7 +2169,7 @@ export function renderParty(db, regionState, { onSelectLead, onDepositPC, onGive
     const hero = el('div', { className: 'pk-summary-hero' }, [
       monSprite(db, mon, 'front', 96),
       el('div', { className: 'pk-row', style: { justifyContent: 'center', gap: '6px' } }, [
-        el('strong', { text: monName(db, mon), style: { fontSize: '16px' } }),
+        el('strong', { style: { fontSize: '16px' } }, [monName(db, mon), shinyStar(mon)]),
         genderBadge(mon.gender),
       ]),
       el('div', { className: 'pk-row', style: { justifyContent: 'center', gap: '6px' } }, [
@@ -2197,7 +2366,7 @@ export function renderParty(db, regionState, { onSelectLead, onDepositPC, onGive
           el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
             el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
               el('div', { className: 'pk-row', style: { gap: '5px', minWidth: '0' } }, [
-                el('strong', { text: monName(db, mon) }),
+                el('strong', {}, [monName(db, mon), shinyStar(mon)]),
                 genderBadge(mon.gender),
                 isLead ? el('span', { className: 'pk-pill pk-pill-good', text: '선두' }) : null,
               ]),
@@ -2320,7 +2489,7 @@ export function renderPCBox(
         monSprite(db, mon, 'front', 64),
         el('div', { className: 'pk-stack', style: { gap: '3px', minWidth: '0' } }, [
           el('div', { className: 'pk-row', style: { gap: '4px' } }, [
-            el('strong', { text: monName(db, mon) }),
+            el('strong', {}, [monName(db, mon), shinyStar(mon)]),
             genderBadge(mon.gender),
           ]),
           el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1} · HP ${cur}/${max}` }),
@@ -2420,7 +2589,7 @@ export function renderPCBox(
         },
       }, [
         monSprite(db, mon, 'box', 32),
-        el('span', { text: monName(db, mon), style: { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }),
+        el('span', { style: { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, [monName(db, mon), shinyStar(mon)]),
         el('span', { className: 'pk-xs pk-muted', text: isBank ? '은행 보관' : '박스 보관' }),
       ]));
     });
@@ -3106,7 +3275,7 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
   const partyGrid = el('div', { className: 'pk-hof-party' }, party.map((mon) =>
     el('div', { className: 'pk-hof-mon' }, [
       monSprite(db, mon, 'front', 64),
-      el('strong', { text: monName(db, mon), style: { fontSize: '13px' } }),
+      el('strong', { style: { fontSize: '13px' } }, [monName(db, mon), shinyStar(mon)]),
       el('span', { className: 'pk-xs pk-muted', text: `Lv.${mon.level || 1}` }),
     ]),
   ));
@@ -3145,6 +3314,208 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
         onClick: () => onContinue?.(),
       }),
     ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 13. Developer panel (admin accounts only — the caller gates rendering)
+// ---------------------------------------------------------------------------
+
+export function renderDevPanel(db, regionState, {
+  devMode = false,
+  canSkipBattle = false,
+  onToggleDev,
+  onJump,
+  onToggleWild,
+  onSkipBattle,
+  onOpenTMs,
+  onCreateMon,
+  onClose,
+} = {}) {
+  const body = [];
+
+  body.push(el('div', { className: 'pk-dev-section' }, [
+    el('div', { className: 'pk-row-between' }, [
+      el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+        el('strong', { text: '개발자 모드' }),
+        el('span', {
+          className: 'pk-xs pk-muted',
+          text: devMode
+            ? '끄면 켜기 전 진행 상태로 그대로 돌아갑니다.'
+            : '켜도 지금 진행 상태는 따로 보관되어 그대로 남습니다.',
+        }),
+      ]),
+      el('button', {
+        type: 'button',
+        className: `pk-btn ${devMode ? '' : 'pk-btn-primary'}`,
+        dataset: { pkDev: 'toggle' },
+        'aria-pressed': devMode ? 'true' : 'false',
+        text: devMode ? '끄기' : '켜기',
+        onClick: () => onToggleDev?.(!devMode),
+      }),
+    ]),
+    devMode
+      ? el('div', { className: 'pk-row', style: { gap: '5px' } },
+        ['Lv.100 이로치 아르세우스', '0 P', '원킬', '무적', 'PP 무한', '도구 ×999'].map((t) =>
+          el('span', { className: 'pk-pill', text: t })))
+      : null,
+  ]));
+
+  if (devMode) {
+    // --- Story jump
+    const stages = db?.story?.stages || [];
+    const stageSelect = el('select', {
+      className: 'pk-input pk-dev-select',
+      'aria-label': '이동할 스토리',
+      dataset: { pkDev: 'stage-select' },
+    }, stages.map((st, i) => el('option', {
+      value: st.id,
+      selected: st.id === regionState?.stageId,
+      text: `${String(i + 1).padStart(2, '0')} · ${st.chapter ? `${st.chapter}장 ` : ''}${st.nameKo || st.id}`,
+    })));
+    if (regionState?.stageId) stageSelect.value = regionState.stageId;
+    body.push(el('div', { className: 'pk-dev-section' }, [
+      el('strong', { text: `스토리 이동 (${stages.length}개)` }),
+      el('div', { className: 'pk-dev-line' }, [
+        stageSelect,
+        el('button', {
+          type: 'button',
+          className: 'pk-btn pk-btn-primary',
+          dataset: { pkDev: 'jump' },
+          text: '이동',
+          onClick: () => onJump?.(stageSelect.value),
+        }),
+      ]),
+    ]));
+
+    // --- Battle tools
+    let noWild = regionState?.devNoWild === true;
+    const wildBtn = el('button', {
+      type: 'button',
+      className: 'pk-btn',
+      dataset: { pkDev: 'toggle-wild' },
+      onClick: async () => {
+        const next = await onToggleWild?.();
+        if (typeof next === 'boolean') {
+          noWild = next;
+          syncWildBtn();
+        }
+      },
+    });
+    function syncWildBtn() {
+      wildBtn.textContent = noWild ? '야생 차단 ON' : '야생 차단 OFF';
+      wildBtn.classList.toggle('pk-btn-dev-on', noWild);
+      wildBtn.setAttribute('aria-pressed', noWild ? 'true' : 'false');
+    }
+    syncWildBtn();
+    body.push(el('div', { className: 'pk-dev-section' }, [
+      el('strong', { text: '배틀' }),
+      el('div', { className: 'pk-dev-line pk-dev-line-3' }, [
+        wildBtn,
+        el('button', {
+          type: 'button',
+          className: 'pk-btn',
+          dataset: { pkDev: 'skip-battle' },
+          disabled: !canSkipBattle,
+          title: canSkipBattle ? '지금 배틀을 바로 이깁니다' : '지금은 스킵할 배틀이 없어요',
+          text: '배틀 스킵',
+          onClick: () => onSkipBattle?.(),
+        }),
+        el('button', {
+          type: 'button',
+          className: 'pk-btn',
+          dataset: { pkDev: 'open-tms' },
+          text: '기술머신 ×999',
+          onClick: () => onOpenTMs?.(),
+        }),
+      ]),
+    ]));
+
+    // --- Pokémon generator
+    const speciesList = Object.values(getSpeciesMap(db))
+      .filter((sp) => sp && sp.key != null)
+      .sort((a, b) => (a.dexId || 0) - (b.dexId || 0) || String(a.key).localeCompare(String(b.key)));
+    const speciesSelect = el('select', {
+      className: 'pk-input pk-dev-select',
+      'aria-label': '포켓몬 선택',
+      dataset: { pkDev: 'species-select' },
+    });
+    function fillSpecies(q) {
+      const query = String(q || '').trim().toLowerCase();
+      const num = query.replace(/^(no\.?|#)/, '');
+      const hits = speciesList.filter((sp) => {
+        if (!query) return true;
+        return String(sp.nameKo || '').toLowerCase().includes(query)
+          || String(sp.nameEn || '').toLowerCase().includes(query)
+          || String(sp.slug || '').toLowerCase().includes(query)
+          || (/^\d+$/.test(num) && Number(sp.dexId) === Number(num));
+      });
+      speciesSelect.replaceChildren(...hits.map((sp) => el('option', {
+        value: String(sp.key),
+        text: `No.${String(sp.dexId ?? sp.key).padStart(3, '0')} ${sp.nameKo}${sp.formKo ? ` (${sp.formKo})` : ''} · ${sp.nameEn || sp.slug || ''}`,
+      })));
+      if (!hits.length) {
+        speciesSelect.appendChild(el('option', { value: '', text: '검색 결과 없음' }));
+      }
+    }
+    fillSpecies('');
+    const searchInput = el('input', {
+      type: 'search',
+      className: 'pk-input',
+      placeholder: '이름·영문·도감 번호',
+      'aria-label': '포켓몬 검색',
+      dataset: { pkDev: 'species-search' },
+      onInput: (e) => fillSpecies(e.target.value),
+    });
+    const levelInput = el('input', {
+      type: 'number',
+      className: 'pk-input pk-dev-level',
+      min: '1',
+      max: '100',
+      value: '50',
+      'aria-label': '레벨',
+      dataset: { pkDev: 'level' },
+    });
+    const shinyInput = el('input', { type: 'checkbox', dataset: { pkDev: 'shiny' } });
+    const submit = (dest) => {
+      const key = speciesSelect.value;
+      if (!key) return;
+      const lv = Math.max(1, Math.min(100, Math.floor(Number(levelInput.value) || 50)));
+      levelInput.value = String(lv);
+      onCreateMon?.({ key, level: lv, shiny: shinyInput.checked, dest });
+    };
+    body.push(el('div', { className: 'pk-dev-section' }, [
+      el('strong', { text: '포켓몬 생성' }),
+      el('div', { className: 'pk-dev-line' }, [searchInput, speciesSelect]),
+      el('div', { className: 'pk-dev-line pk-dev-line-gen' }, [
+        el('label', { className: 'pk-dev-field' }, [el('span', { className: 'pk-xs pk-muted', text: 'Lv.' }), levelInput]),
+        el('label', { className: 'pk-dev-check' }, [shinyInput, el('span', {}, ['이로치 ', el('span', { className: 'pk-shiny-star', text: '★' })])]),
+        el('button', {
+          type: 'button',
+          className: 'pk-btn pk-btn-primary',
+          dataset: { pkDev: 'add-party' },
+          text: '파티에 추가',
+          onClick: () => submit('party'),
+        }),
+        el('button', {
+          type: 'button',
+          className: 'pk-btn',
+          dataset: { pkDev: 'add-pc' },
+          text: 'PC 박스에 추가',
+          onClick: () => submit('pc'),
+        }),
+      ]),
+    ]));
+  }
+
+  const { backdrop } = createModal({
+    name: 'dev',
+    title: 'DEV',
+    subtitle: '관리자 전용',
+    size: 'pk-modal-md',
+    onClose,
+    bodyChildren: [el('div', { className: 'pk-stack', style: { gap: '10px' } }, body)],
   });
   return backdrop;
 }
