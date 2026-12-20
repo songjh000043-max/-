@@ -689,6 +689,12 @@ test('studyCard: a deck studied as 객관식 gets 5 stable choices from similar 
  d.studySettings={...d.studySettings,answerMode:'text'};const w=M.studyCard(s,s.cards[6]);assert.equal(w.type,'text');assert.equal(w.back,'비장');assert.equal(M.studyCard(s,s.cards[0]),s.cards[0]);
  d.studySettings={answerMode:'mcq'};const lone=M.empty(),d2=M.createDeck(lone,'E');d2.studySettings={answerMode:'mcq'};lone.cards.push({...mk('z','하나'),deckId:d2.id});assert.equal(M.studyCard(lone,lone.cards[0]).type,'text');
 });
+test('객관식으로 학습: the choice count is 4 · 5 · 15 or typed (2–30), as many as the deck has otherwise (2026-12-20)',()=>{
+ const s=M.empty();const d=M.createDeck(s,'D');const mk=(id,back)=>({id,deckId:d.id,type:'text',front:id+'?',back,frontMedia:[],backMedia:[]});
+ for(let i=0;i<20;i++)s.cards.push(mk('c'+i,'장기'+i));
+ for(const n of [4,5,15,30]){d.studySettings={answerMode:'mcq',choiceCount:n};const v=M.studyCard(s,s.cards[0]);assert.equal(v.options.length,Math.min(n,20),'n='+n);assert.equal(v.options[v.correctIndex],'장기0');assert.equal(new Set(v.options).size,v.options.length)}
+ d.studySettings={answerMode:'mcq'};assert.equal(M.studyCard(s,s.cards[0]).options.length,5);assert.equal(M.choiceCountOf({choiceCount:99}),5);assert.equal(M.choiceCountOf({choiceCount:2}),2);
+});
 test('둘러보기 practice library: built from the 공유 드라이브 포켓몬 decks (NFD names), valid, and the real library is never changed',async()=>{
  const {buildTourState}=await import('../public/v2/tutorial.mjs');
  const real=M.empty();real.settings.shortcuts={starKey:'KeyS'};real.settings.dockOrder=['known','missed','retry'];

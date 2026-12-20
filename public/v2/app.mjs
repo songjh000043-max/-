@@ -19,7 +19,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=334;
+export const RELEASE=335;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -393,7 +393,7 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
   L('파일로','PDF·JSON·CSV는 같은 창 아래 칸에 올리거나 <b>홈 화면에 끌어다 놓기</b>. 덱 이름은 파일 이름.'),
   L('직접 쓰기','덱 편집의 <b>카드 직접 작성</b>·<b>다른 덱에서 가져오기</b>. 사진은 Ctrl+V로 붙여넣기.'),
   L('넣을 수 있는 것','문제·해설의 <b>표</b>(엑셀에서 복사해 붙여넣기), 선지별 사진·해설, 음원·동영상(30MB까지), 카드 맨 위 <b>카드 제목</b>.'),
-  L('실루엣','사진을 그림자로 가렸다가 정답 때 보여 줘요. 흰 배경은 자동으로 지워요.')]],
+  L('실루엣','사진을 그림자로 가렸다가 정답 때 보여 줘요. 흰 배경은 자동으로 지워요. 덱 전체는 <b>실루엣으로 학습</b>으로.')]],
  ['study','학습하기',[
   '<li class="g-keys">'+K('W','정답 보기 · 다시 풀기')+K('R','암기 완료')+K('E','다시 보기')+K('Q','이전')+K('T','다음')+K('F','해설 접기')+K('D','즐겨찾기')+'<small>설정에서 바꾸거나, 학습 화면의 키를 눌러 그 자리에서 바꿔요. ‹ ›나 Q·T를 꾹 누르면 빠르게 넘어가요.</small></li>',
   L('평가','정답을 보고 <b>암기 완료</b> 또는 <b>다시 보기</b> — 기록하고 바로 다음 카드. 다시 보기는 <b>오답 복습</b>에 모여요.'),
@@ -401,12 +401,13 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
   L('주관식','정답이 문제 아래 크게. 사진 없는 카드는 카드를 눌러도 정답 ↔ 문제. <b>✎ 입력</b>을 켜면 답을 써서 채점.'),
   L('빈칸','빈칸을 하나씩 눌러 열거나 <b>W</b>로 한 번에.'),
   L('해설 칸','넓은 화면에선 오른쪽 칸에. 가운데 바를 끌어 크기 조절, 바의 화살표나 <b>F</b>로 접기.'),
-  L('三 학습 옵션','자동 이동·카드 랜덤 순서·선지 섞기·실루엣, <b>모든 카드 객관식으로/주관식으로 학습</b>, 공유·수정·삭제.'),
+  L('학습 모드','덱 줄을 눌러 <b>객관식으로 학습</b>(보기 4·5·15개나 직접 입력 — 같은 덱의 다른 정답으로 보기)·<b>주관식으로</b>·<b>실루엣으로</b>. 카드는 그대로, 학습 중 위의 표시 ✕로 원래대로.'),
+  L('三 학습 옵션','자동 이동·카드 랜덤 순서·선지 섞기, 공유·수정·삭제.'),
   L('시험 모드','덱 편집의 모드에서. 끝까지 풀고 한꺼번에 채점해 정오표를 보여 줘요.'),
   L('▶ 이어서 학습','아직 평가 안 한 카드부터, 카드 번호 그대로. 위치 버튼(3 / 20)을 누르면 카드 목록.'),
   L('휴대폰','한 화면에 맞춰지고, 카드를 옆으로 밀어 넘겨요. 긴 해설은 접혀 있어요.')]],
  ['organize','정리하기',[
-  L('덱 줄 누르기','아래로 <b>▶ 이어서 학습 · ↺ 처음부터 · 오답 복습</b>. 열린 줄에서 제목·설명을 누르면 그 자리에서 수정.'),
+  L('덱 줄 누르기','아래로 <b>▶ 이어서 학습 · ↺ 처음부터 · 오답 복습</b>과 학습 모드(객관식으로·주관식으로·실루엣으로). 열린 줄에서 제목·설명을 누르면 그 자리에서 수정.'),
   L('숨은 버튼','줄 끝 <b>三</b>(또는 줄을 왼쪽으로 밀기): 즐겨찾기·랜덤·색상·복사·복제·내보내기·초기화·삭제.'),
   L('꾹 누르기','색이 차오르면 선택 모드 — 여러 개를 골라 이동·묶기·합치기·내보내기·삭제. 그냥 끌면 순서 바꾸기.'),
   L('폴더','폴더째 <b>▶ 학습</b>·<b>오답 복습</b>(하위 폴더까지). 덱을 끌어 폴더나 위 경로에 놓으면 옮겨져요.'),
@@ -495,7 +496,9 @@ async function onAction(d,b,e){
   if(target&&list.some(x=>x.kind==='folder'&&M.descendants(ctx.state,x.id).has(target))){toast('폴더를 자기 안에는 붙여넣을 수 없어요.');break}
   await mutate(s=>{for(const x of list){const src=item(s,x.kind,x.id);if(src?.shared){M.copySharedToMine(s,[x],target);continue}const n=M.duplicate(s,x.kind,x.id);if(x.kind==='folder'){n.parentId=target;n.name=M.uniqueName(s,'folder',src.name,target,n.id)}else{n.folderId=target;n.name=M.uniqueName(s,'deck',src.name,target,n.id)}}});toast(list.length+'개를 붙여넣었어요.');break}case'bulk-star':{const list=selected(),v=list.some(x=>x.kind==='deck'?!M.deckStarred(ctx.state,x.id):!item(ctx.state,x.kind,x.id)?.star);await mutate(s=>list.forEach(x=>M.setFavorite(s,x.kind,x.id,v)));break}
  case'deck-random':{let on=false;await mutate(s=>{const x=s.decks.find(v=>v.id===id);if(!x)return;on=!prefs(s,x).random;x.studySettings={...(x.studySettings||{}),random:on}});toast(on?'카드 랜덤 순서를 켰어요.':'카드 랜덤 순서를 껐어요 · 덱 순서대로.');break}
-case'study':case'study-recent':await startDeckStudy(ctx,id,d.mode);break;
+case'study':case'study-recent':closeMcqPick();if(d.as!==undefined)await studyAs(id,d.as,Number(d.count)||0);await startDeckStudy(ctx,id,d.mode);break;
+   case'study-mcq-pick':toggleMcqPick(b);break;
+   case'study-mcq-custom':{const box=b.closest('.mcq-pick'),inp=box?.querySelector('input'),n=Math.round(Number(inp?.value));if(!(n>=2&&n<=30)){ctx.toast('보기 개수는 2~30개로 정해 주세요.');inp?.focus();break}closeMcqPick();await studyAs(d.id,'mcq',n);await startDeckStudy(ctx,d.id,'continue');break}
  case'star-study':await startStudy(ctx,favoriteCards(ctx.state),d.mode);break;case'sort-favorites':if(FAV_SORTS.some(([k])=>k===d.value)&&ctx.state.settings.favSort!==d.value)await mutate(s=>{s.settings.favSort=d.value});break;case'study-folder':await startFolderStudy(ctx,d.id,d.mode||'continue');break;
  case'home-group-folder':{
   if(ctx.route!=='home'||ctx.work||ctx.locked||!ctx.selectMode)break;
@@ -751,6 +754,21 @@ function bindWorkshopSticky(){workshopSticky?.disconnect();workshopSticky=null;c
 let creatingDirect=false;
 // 새 덱 opens a light menu under the button: 파일 첨부 / 직접 만들기 (user 2026-12-20). It lives in the DOM only — any redraw drops it.
 function closeDeckMenu(){const m=main.querySelector('.deck-menu');if(!m)return;main.querySelector('#newDeck')?.setAttribute('aria-expanded','false');m.classList.add('closing');setTimeout(()=>m.remove(),140)}
+// 학습 모드 (2026-12-20): ▶ 이어서·↺ 처음부터·오답 복습 study the cards as made; 객관식으로 · 주관식으로 · 실루엣으로 학습 study them in that form.
+// Only the deck's own studySettings change (answerMode · silhouette · choiceCount), and only when they differ.
+async function studyAs(id,as,count){const x=ctx.state.decks.find(v=>v.id===id);if(!x)return;const p={...(x.studySettings||{})},before=JSON.stringify(p);
+ if(as==='mcq'||as==='text')p.answerMode=as;else delete p.answerMode;if(as==='silhouette')p.silhouette=true;else delete p.silhouette;if(as==='mcq'&&count>=2&&count<=30)p.choiceCount=count;
+ if(JSON.stringify(p)!==before)await ctx.mutate(state=>{const y=state.decks.find(v=>v.id===id);if(y)y.studySettings=p},{render:false})}
+// 객관식으로 학습 ▾: how many choices — 4 · 5 · 15 or typed in (2–30); the deck remembers the last one
+function closeMcqPick(){const m=document.querySelector('.mcq-pick');if(!m)return;m.classList.add('closing');document.querySelector('[data-action="study-mcq-pick"][aria-expanded="true"]')?.setAttribute('aria-expanded','false');setTimeout(()=>m.remove(),140)}
+function toggleMcqPick(btn){const open=document.querySelector('.mcq-pick:not(.closing)');if(open){const same=open.dataset.id===btn.dataset.id;closeMcqPick();if(same)return}
+ const id=btn.dataset.id,deck=ctx.state.decks.find(v=>v.id===id);if(!deck)return;const now=M.choiceCountOf(deck.studySettings),m=document.createElement('div');m.className='mcq-pick';m.dataset.id=id;m.setAttribute('role','menu');
+ m.innerHTML='<p class="mcq-pick-title">보기 몇 개로 풀까요?</p><div class="mcq-pick-row">'+[4,5,15].map(n=>'<button type="button" role="menuitem" class="'+(n===now?'on':'')+'" data-action="study" data-mode="continue" data-as="mcq" data-count="'+n+'" data-id="'+esc(id)+'"><b>'+n+'</b>지선다</button>').join('')+'</div><label class="mcq-pick-custom"><span>직접 입력</span><input type="number" inputmode="numeric" min="2" max="30" value="'+([4,5,15].includes(now)?'':now)+'" placeholder="2~30" aria-label="보기 개수 직접 입력"><button type="button" class="primary" data-action="study-mcq-custom" data-id="'+esc(id)+'">시작</button></label><p class="mcq-pick-note">주관식 카드는 같은 덱의 다른 정답으로 보기를 만들어요. 다른 정답이 모자라면 있는 만큼만.</p>';
+ document.body.appendChild(m);m.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||ctx.locked)return;Promise.resolve(onAction(b.dataset,b,e)).catch(fail)}); // outside #main: the home view's own motion doesn't carry it
+ const place=()=>{const r=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight,below=r.bottom+6+h<=innerHeight-8;m.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';m.style.top=(below?r.bottom+6:Math.max(8,r.top-6-h))+'px'};place();
+ btn.setAttribute('aria-expanded','true');const inp=m.querySelector('input');inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();m.querySelector('[data-action="study-mcq-custom"]').click()}});
+ const off=e=>{if(!m.isConnected||m.classList.contains('closing')){done();return}if(e.type==='keydown'){if(e.key==='Escape'){closeMcqPick();btn.focus()}return}if(e.type==='scroll'){if(!btn.isConnected)closeMcqPick();else place();return}if(!m.contains(e.target)&&!btn.contains(e.target))closeMcqPick()},done=()=>{document.removeEventListener('pointerdown',off,true);document.removeEventListener('keydown',off,true);removeEventListener('scroll',off,true)};
+ document.addEventListener('pointerdown',off,true);document.addEventListener('keydown',off,true);addEventListener('scroll',off,true)}
 function toggleDeckMenu(btn){if(main.querySelector('.deck-menu:not(.closing)')){closeDeckMenu();return}const box=btn.parentElement,m=document.createElement('div');m.className='deck-menu';m.setAttribute('role','menu');
  m.innerHTML='<button type="button" role="menuitem" data-action="deck-attach">'+icon('sparkle')+'<span><b>AI로 만들기</b><small>AI에게 맡기기 · 파일 첨부(PDF·JSON·CSV)</small></span></button><button type="button" role="menuitem" data-action="direct-create" data-kind="deck">'+icon('edit')+'<span><b>직접 만들기</b><small>카드를 한 장씩 작성</small></span></button>';
  m.style.left=btn.offsetLeft+'px';box.appendChild(m);btn.setAttribute('aria-expanded','true');m.querySelector('button').focus({preventScroll:true});

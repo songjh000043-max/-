@@ -1,7 +1,7 @@
 
 import {cardImageBlob} from './print-export.mjs';
 import {applySilhouettes} from './silhouette.mjs';
-import {studyCard} from './model.mjs';
+import {studyCard,choiceCountOf} from './model.mjs';
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck} from './model.mjs';
 import {validateCard,readImage,readMedia} from './editor.mjs';
 import {explanationHtml,tableFieldHead,textForAI,hasTable} from './table-text.mjs';
@@ -14,6 +14,10 @@ let autoTimer=0;
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
 const deckFor=(ctx,s=ctx.session)=>ctx.state.decks.find(d=>d.id===s?.deckId);
 // Deck name (big) and its description (small) above the study card (user 2026-12-12); a favourites session is titled 즐겨찾기.
+// 학습 모드 tag beside the title while a deck is studied as 객관식 / 주관식 / 실루엣 (2026-12-20): ✕ = back to the cards as made
+const modeTag=(ctx,s)=>{const d=deckFor(ctx,s);if(!d)return '';const st=prefsOfDeck(ctx.state,d),label=st.answerMode==='mcq'?'객관식 '+choiceCountOf(st)+'지':st.answerMode==='text'?'주관식':st.silhouette?'실루엣':'';
+ const short=st.answerMode==='mcq'?choiceCountOf(st)+'지':label;
+ return label?'<button type="button" class="study-mode-tag" data-action="study-answer-mode" data-mode="" aria-label="학습 모드 '+label+' 끝내기" title="학습 모드: '+label+' · 누르면 카드를 만든 그대로 풀어요"><span class="mt-long">'+label+'</span><span class="mt-short">'+short+'</span><span class="mode-x" aria-hidden="true">✕</span></button>':''};
 const studyTitle=(ctx,s)=>{const d=deckFor(ctx,s),fo=s?.folderId?ctx.state.folders.find(f=>f.id===s.folderId):null,name=d?d.name:fo?fo.name:s?.deckId?'':s?.folderId?'폴더':'즐겨찾기',desc=d?String(d.description||'').trim():fo?'폴더 전체 학습 · 덱 '+folderDecks(ctx.state,fo.id).length+'개':'';if(!name)return '';const w=[...name].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1.7:1),0); /* a long title gets a smaller font instead of being cut (user 2026-12-15) */return '<div class="study-title"><h1 class="study-deck-name'+(w>36?' name-longer':w>22?' name-long':'')+'" title="'+esc(name)+'">'+esc(name)+'</h1>'+(desc?'<p class="study-deck-desc" title="'+esc(desc)+'">'+esc(desc)+'</p>':'')+'</div>'};
 const storedCard=ctx=>ctx.state.cards.find(c=>c.id===ctx.session?.ids[ctx.session.i]);
 const current=ctx=>studyCard(ctx.state,storedCard(ctx)); // as it is studied: a deck's 풀이 방식 / 실루엣 can show it as 객관식·주관식·shadow (model studyCard) — the stored card is untouched
@@ -344,7 +348,7 @@ function studyViewBase(ctx){const s=ctx.session,c0=current(ctx),c=imgView(ctx,c0
  const feedback=complete?'<div class="study-feedback '+(s.rating==='known'?'blue':s.rating==='missed'?'red':'')+'">'+(s.rating==='known'?'정답입니다!'+(autoAdvance?' · 다음 카드로 이동':''):s.rating==='missed'?'오답입니다. 정답과 해설을 확인하세요.':'학습 결과를 선택하세요.')+'</div>':'';
  // 사진 구조 맞히기 on a computer (user 2026-12-18 '덱 제목·바·화살표를 카드 안으로 — 사진 공간을 키워'): the top row (back, deck name, gauge,
  // ‹ n/m ›, 三) is drawn inside the card's own head row, so the photo gets that height too.
- const topHtml='<div class="study-top"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+studyTitle(ctx,s)+(s.random?posNav:'')+(c?'<span class="study-star-control head-star">'+star('card',c)+key('star')+'</span>':'')+'<button type="button" class="study-opts-toggle" data-action="study-opts" aria-label="학습 설정 (자동 이동·랜덤·선지 섞기)" aria-expanded="'+!!ctx.studyOptsOpen+'">'+icon('more')+'</button></div>'+progress.replace('POSNAV',posNav)+'</div>',photoTop=desk&&t==='image'&&(c.frontMedia||[]).some(r=>mediaUrl(ctx.state,r)),titleNote=photoTop&&!!cardInfo(c);
+ const topHtml='<div class="study-top"><div class="row between study-heading"><button data-action="study-exit">← 돌아가기</button>'+studyTitle(ctx,s)+modeTag(ctx,s)+(s.random?posNav:'')+(c?'<span class="study-star-control head-star">'+star('card',c)+key('star')+'</span>':'')+'<button type="button" class="study-opts-toggle" data-action="study-opts" aria-label="학습 설정 (자동 이동·랜덤·선지 섞기)" aria-expanded="'+!!ctx.studyOptsOpen+'">'+icon('more')+'</button></div>'+progress.replace('POSNAV',posNav)+'</div>',photoTop=desk&&t==='image'&&(c.frontMedia||[]).some(r=>mediaUrl(ctx.state,r)),titleNote=photoTop&&!!cardInfo(c);
  // a computer shows one framed card for every card type (2026-12-20 '깔끔하지 않은 것들'): the top row (back, deck name, gauge, ‹ n/m ›, ☆, 三) is the card's
  // own top, the same on every card — it used to live inside the card only for photo cards and jumped by 30px between a photo card and the next one.
  // It never turns with the card (only the card's body does), so ‹ › stay under the pointer. A photo card's title sits right under the deck name (user 2026-12-19).
@@ -838,8 +842,8 @@ export async function studyAction(ctx,d,b,e){
  if(a==='study-side-fold'){sideFold();return true} // 해설 접기·펼치기 beside the question (bar chevron / F) — remembered on this device
  if(a==='study-share'){await shareCard(ctx,storedCard(ctx)||c);return true}
  if(a==='study-answer-mode'){ // 풀이 방식: the deck is shown as made / all 객관식 / all 주관식; a card not yet rated starts over in the new form
-  const deck=deckFor(ctx),want=d.mode==='mcq'||d.mode==='text'?d.mode:'',mode=d.toggle&&deck&&prefsOfDeck(ctx.state,deck).answerMode===want?'':want;if(ctx.locked||s.busy||!deck){ctx.draw();return true} // 두 스위치(모든 카드 객관식으로 / 주관식으로): 켜진 걸 다시 누르면 원래대로
-  await ctx.mutate(state=>{const x=state.decks.find(v=>v.id===deck.id);if(!x)return;const p={...prefsOfDeck(state,x)};if(mode)p.answerMode=mode;else delete p.answerMode;x.studySettings=p},{render:false});
+  const deck=deckFor(ctx),want=d.mode==='mcq'||d.mode==='text'?d.mode:'',mode=d.toggle&&deck&&prefsOfDeck(ctx.state,deck).answerMode===want?'':want;const plain=!mode;if(ctx.locked||s.busy||!deck){ctx.draw();return true} // 두 스위치(모든 카드 객관식으로 / 주관식으로): 켜진 걸 다시 누르면 원래대로
+  await ctx.mutate(state=>{const x=state.decks.find(v=>v.id===deck.id);if(!x)return;const p={...prefsOfDeck(state,x)};if(mode)p.answerMode=mode;else delete p.answerMode;if(plain)delete p.silhouette;x.studySettings=p},{render:false});
   const cid=s.ids[s.i];if(cid&&!s.rating){delete s.attempts[cid];prepare(ctx)}
   await persist(ctx,{draw:false});if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(mode==='mcq'?'이 덱을 객관식으로 풀어요.':mode==='text'?'이 덱을 주관식으로 풀어요.':'카드를 만든 그대로 풀어요.');return true
  }
