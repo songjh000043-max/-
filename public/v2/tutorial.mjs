@@ -6,7 +6,7 @@
 import * as M from './model.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 
-const DONE_KEY='dc-tour-done',D1='tut-d1',D2='tut-d2',D3='tut-d3',F1='tut-f1';
+const SHARED_NAME='포켓몬 도감 맛보기',DONE_KEY='dc-tour-done',D1='tut-d1',D2='tut-d2',D3='tut-d3',F1='tut-f1';
 const NFC=v=>String(v??'').normalize('NFC').trim();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const touch=()=>matchMedia('(hover:none)').matches||innerWidth<=850;
@@ -32,7 +32,7 @@ export function buildTourState(real){
  s.settings={...s.settings,layout:'list',sort:'manual',autoCorrectQuiz:false,theme:real.settings?.theme,dockOrder:real.settings?.dockOrder,shortcuts:structuredClone(real.settings?.shortcuts||{}),gradingIndividual:true,tutorial:true};
  const deck=(id,name,description,folderId=null)=>{s.decks.push({id,name,folderId,color:'none',description,createdAt:now,star:false,studySettings:{random:false,gradingMode:'individual',shuffleChoices:false}})};
  s.folders.push({id:F1,name:'스타팅 모음',parentId:null,color:'none',createdAt:now,star:false});
- deck(D1,'포켓몬 첫걸음','둘러보기용 연습 덱');deck(D2,'전설의 포켓몬 10제','실전 연습');deck(D3,'1세대 스타팅','폴더 안의 덱',F1);
+ deck(D1,'포켓몬 첫걸음','튜토리얼용 연습 덱');deck(D2,'전설의 포켓몬 10제','실전 연습');deck(D3,'1세대 스타팅','폴더 안의 덱',F1);
  const media=ref=>{if(typeof ref==='string'&&!/^https?:/i.test(ref)&&real.media?.[ref])s.media[ref]=real.media[ref];return ref};
  const base={front:'',back:'',frontHtml:'',backHtml:'',frontMedia:[],backMedia:[],explanation:'',note:'',options:[],correctIndex:0,accepted:[],source:{},masks:[],annotations:[],maskImageIndex:0,targetMask:0,star:false};
  const card=(id,deckId,o)=>{s.cards.push({...base,id,deckId,...o})};
@@ -60,6 +60,9 @@ export function buildTourState(real){
  card('leg-8',D2,{type:'text',front:'썬더·파이어와 함께 ‘전설의 새’로 불리는 얼음 타입 포켓몬은?',back:'프리져',explanation:'프리져 얼음 / 비행 · 썬더 전기 / 비행 · 파이어 불꽃 / 비행'});
  card('leg-9',D2,{type:'mcq',front:'1세대 ‘전설의 새’를 모두 고르세요.',options:['프리져','썬더','파이어','칠색조','루기아'],correctIndex:0,correctIndices:[0,1,2],explanation:'칠색조와 루기아는 2세대 전설이에요.'});
  photo('leg-10',D2,'아르세우스','모든 포켓몬을 만들었다고 전해지는 알파 포켓몬은?',{silhouette:true});
+ // a 공유 드라이브 deck to look at and copy (read-only like the real ones)
+ s.decks.push({id:'tut-sh',name:SHARED_NAME,folderId:null,color:'none',description:'공유 드라이브 예시',createdAt:now,star:false,shared:true,studySettings:{random:false,gradingMode:'individual',shuffleChoices:false}});
+ photo('sh-1','tut-sh','피카츄','전기 타입의 대표 포켓몬은?');photo('sh-2','tut-sh','꼬부기','물 타입 1세대 스타팅 포켓몬은?');photo('sh-3','tut-sh','파이리','불꽃 타입 1세대 스타팅 포켓몬은?');
  photo('st-1',D3,'이상해씨','풀 / 독 타입 스타팅 포켓몬은?');card('st-2',D3,{type:'text',front:'불꽃 타입 1세대 스타팅 포켓몬은?',back:'파이리'});card('st-3',D3,{type:'text',front:'물 타입 1세대 스타팅 포켓몬은?',back:'꼬부기'});
  return M.normalizeLibrary(s)
 }
@@ -81,6 +84,7 @@ function steps(ctx,api){
   return {getClientRects:()=>[1],getBoundingClientRect(){const r=els.map(e=>e.getBoundingClientRect()),l=Math.min(...r.map(b=>b.left)),t=Math.min(...r.map(b=>b.top)),R=Math.max(...r.map(b=>b.right)),B=Math.max(...r.map(b=>b.bottom));return {left:l,top:t,right:R,bottom:B,width:R-l,height:B-t}}}};
  const split=()=>!!vis(Q+' .sx-split'),folded=()=>document.documentElement.classList.contains('sx-folded');
  const fold=()=>(folded()?'f':'o')+(document.querySelector(Q+' details.exp-drop[open]')?'d':'')+(document.querySelector(Q+'.exp-open')?'x':'');
+const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?.origStar||'KeyD',trial=()=>origStar()==='KeyS'?'KeyG':'KeyS';
  const rated=id=>!!res(id)&&cur()!==id,photoCard=id=>card(id)?.type==='image';
  // what to press: the 정답 보기 / 다시 풀기 button in the dock, a rating button, the choices, the arrows
  const REV=()=>vis('.study-dock [data-action="study-submit"]')||vis('.study-dock [data-action="cloze-all"]')||vis('.study-dock [data-action="study-retry-card"]')||vis('.study-dock'),
@@ -107,8 +111,9 @@ function steps(ctx,api){
   {chap:'카드 학습',card:'tut-5',target:DOCK,allow:['reveal','known','missed'],title:'정답 → 평가',text:'{reveal}로 정답을 보고 {known}로 넘어가요.'+(touch()?'':' 손가락은 그대로!'),done:()=>rated('tut-5')},
   {chap:'카드 학습',card:'tut-6',target:()=>vis('.head-star')||OPTS(),allow:['star','opts'],title:'즐겨찾기',text:()=>(vis('.head-star')?'마음에 드는 카드는 {star}로 즐겨찾기 ★.':'마음에 드는 카드는 오른쪽 위 <b>三</b> 안의 <b>☆</b>로 즐겨찾기.')+' 왼쪽 메뉴의 <b>즐겨찾기</b>에 모여서 따로 풀 수 있어요.',done:()=>!!card('tut-6')?.star},
   {chap:'카드 학습',card:'tut-6',enter:()=>{if(ctx.studyOptsOpen)press(OPTS())},skip:()=>touch()||!vis('.head-star .key-bind'),target:()=>vis('.head-star .key-bind'),allow:['bind'],title:'단축키가 불편하다면?',text:()=>'키 칩을 누르면 그 자리에서 키를 바꿀 수 있어요. 즐겨찾기 아래의 <kbd class="tour-key">'+esc(keyOf(ctx,'star'))+'</kbd> 칩을 눌러 보세요.',done:()=>!!document.querySelector('.capturing')},
-  {chap:'카드 학습',card:'tut-6',skip:()=>touch(),target:()=>vis('.head-star'),allow:['bind','any'],title:'원하는 키를 눌러요',text:'예를 들어 <kbd class="tour-key">S</kbd>를 눌러 보세요. (여기서 바꾼 키는 연습에서만 쓰여요)',snap:()=>JSON.stringify(bindings(ctx.state.settings)),done:a=>!document.querySelector('.capturing')&&JSON.stringify(bindings(ctx.state.settings))!==a},
-  {chap:'카드 학습',card:'tut-6',skip:()=>touch(),target:()=>vis('.head-star'),allow:[],next:true,title:'바뀌었어요!',text:'이제 즐겨찾기는 {star}예요. 학습 화면의 키 칩(정답 보기·이전·다음·해설…)은 모두 이렇게 바꿀 수 있고, <b>설정 → 학습 단축키</b>에서 한꺼번에 보거나 <b>기본값 복원</b>도 돼요.'},
+  {chap:'카드 학습',card:'tut-6',skip:()=>touch(),target:()=>vis('.head-star'),allow:['bind','any'],title:'원하는 키를 눌러요',text:()=>'예를 들어 <kbd class="tour-key">'+esc(keyLabel(trial()))+'</kbd>를 눌러 보세요.',snap:()=>JSON.stringify(bindings(ctx.state.settings)),done:a=>!document.querySelector('.capturing')&&JSON.stringify(bindings(ctx.state.settings))!==a},
+  {chap:'카드 학습',card:'tut-6',skip:()=>touch(),target:()=>vis('.head-star'),allow:[],next:true,title:'바뀌었어요!',text:'이제 즐겨찾기는 {star}예요. 정답 보기·이전·다음·해설… 학습 화면의 키 칩은 모두 이렇게 바꿀 수 있어요.'},
+  {chap:'카드 학습',card:'tut-6',skip:()=>touch()||!vis('.head-star .key-bind'),target:()=>vis('.head-star .key-bind'),allow:['bind'],title:'다시 되돌려요',text:()=>'이번엔 원래대로! 칩을 누르고 <kbd class="tour-key">'+esc(keyLabel(origStar()))+'</kbd>를 눌러요. <b>설정 → 학습 단축키</b>에서 한꺼번에 보거나 <b>기본값 복원</b>도 돼요.',done:()=>!document.querySelector('.capturing')&&bindings(ctx.state.settings).star===origStar()},
   {chap:'카드 학습',card:'tut-6',target:DOCK,allow:['reveal','known','missed'],title:'다음 카드로',text:'{reveal} → {known}로 넘어가요.',done:()=>rated('tut-6')},
   {chap:'카드 학습',card:'tut-7',target:CHOICES,allow:['choice'],title:'정답이 여러 개',text:'정답이 여러 개인 문제예요. <b>선택 0/3</b>이 다 찰 때까지 고르면 그때 채점돼요.',done:()=>on('tut-7')&&sub()},
   {chap:'카드 학습',card:'tut-7',target:DOCK,allow:['known','missed','next','reveal','explain'],title:'평가하고 넘어가요',text:'{known} 또는 {missed}로 평가해요. (객관식은 맞혔는지가 이미 기록돼서 {next}로 넘어가도 돼요)',done:()=>study()&&cur()==='tut-8'},
@@ -129,12 +134,22 @@ function steps(ctx,api){
   {chap:'홈',target:'.decktile[data-item-id="'+D1+'"]',allow:['any'],title:'꾹 누르기',text:touch()?'이 줄을 <b>꾹</b> 누르고 있다가 떼면 선택 모드가 돼요. (누른 채 움직이면 순서 바꾸기)':'이 줄을 <b>꾹</b> 누르고 있으면 색이 차오르며 선택 모드가 돼요. (그냥 끌면 순서 바꾸기)',done:()=>!!ctx.selectMode},
   {chap:'홈',target:'.selectionbar',allow:['any'],title:'선택 바',text:'여러 개를 골라 복사 · 복제 · 이동 · 새 폴더로 묶기 · 합쳐서 새 덱 · 내보내기 · 삭제를 한 번에 해요. 오른쪽 <b>✕</b>를 눌러 선택을 끝내요.',done:()=>!ctx.selectMode},
   {chap:'홈',target:'#newDeck',allow:['any'],title:'새 덱 만들기',text:'<b>새 덱</b>을 눌러 보세요.',done:()=>!!document.querySelector('.deck-menu:not(.closing)')},
-  {chap:'홈',target:()=>vis('.deck-menu')||vis('#newDeck'),allow:[],next:true,title:'AI로 카드 만들기',text:'<b>파일 첨부</b>를 고르면 안내가 나와요: 형식 글 복사 → 평소 쓰는 AI 채팅에 강의안·PDF와 함께 붙여넣기 → AI가 준 답을 붙여넣으면 덱 완성. JSON 파일을 홈 화면에 <b>끌어다 놓아도</b> 바로 덱이 돼요. 한 장씩 쓰려면 <b>직접 만들기</b>.',leave:()=>{if(document.querySelector('.deck-menu:not(.closing)'))press(document.querySelector('#newDeck'))}},
+  {chap:'홈',target:()=>vis('.deck-menu [data-action="deck-attach"]'),allow:['any'],title:'파일 첨부',text:'<b>파일 첨부</b>를 눌러 보세요. 파일이 없어도 돼요 — 안에서 AI로 카드를 만드는 방법까지 알려 드릴게요. (한 장씩 쓰려면 옆의 <b>직접 만들기</b>)',done:dlg,leave:()=>{if(!dlg()&&document.querySelector('.deck-menu:not(.closing)'))press(document.querySelector('#newDeck'))}},
+  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .attach-drop',next:true,title:'파일이 있다면',text:'강의안 <b>PDF</b>를 올리면 문제를 읽어 카드로 바꾸는 화면이 열리고, AI가 만들어 준 <b>JSON·CSV</b> 파일은 바로 새 덱이 돼요. 덱 이름은 파일 이름 그대로. 파일을 <b>홈 화면 아무 곳</b>에 끌어다 놓아도 똑같아요.'},
+  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="1"]',next:true,title:'① AI에게 보낼 글 복사',text:'파일이 없다면 AI에게 맡겨요. <b>복사</b>를 누르면 카드 형식과 부탁 글이 한꺼번에 복사돼요.'},
+  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="2"]',next:true,title:'② AI 채팅에 붙여넣기',text:'ChatGPT·Claude·Gemini 등 평소 쓰는 AI 채팅에 붙여넣고, <b>강의안 PDF나 사진</b>을 같이 올려 보내요.'},
+  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="3"]',next:true,title:'③ 이렇게 덧붙이면 더 좋아요',text:'‘기출 문제는 원래 순서대로 앞에’, ‘교수님 강조는 빠짐없이’ 같은 부탁을 골라 같은 메시지에 써요. <b>전부 복사</b>로 한 번에 가져갈 수도 있어요.'},
+  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="4"]',next:true,title:'④ 답을 붙여넣으면 끝',text:'AI가 준 JSON 코드를 통째로 복사해 이 칸에 붙여넣으면 그 순간 새 덱이 생겨요. 덱 이름은 바로 위 칸에 적어요. 사진이 필요한 문제는 사진까지 넣어 달라고 하면 돼요.'},
+  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .modal-close',title:'창 닫기',text:'다 봤으면 오른쪽 위 <b>✕</b>로 창을 닫아요.',done:()=>!dlg()},
   {chap:'홈',target:'.layout-switch',allow:[],next:true,title:'보기 방식',text:'목록형 ↔ 박스형. 폴더도 덱처럼 끌어서 정리하고, 폴더째로 <b>▶ 학습</b>할 수 있어요.'},
   {chap:'홈',target:()=>vis('header .searchbar'),allow:[],next:true,title:'검색',text:'문제·정답·선지·해설·카드 제목까지 전부 찾아줘요.'},
+  {chap:'공유 드라이브',skip:()=>innerWidth<=850,target:()=>vis('#nav [data-nav="shared"]'),allow:['any'],title:'공유 드라이브',text:'다른 사람이 공유한 덱은 왼쪽 메뉴의 <b>공유 드라이브</b>에 있어요. 눌러 보세요.',done:()=>ctx.route==='home'&&ctx.drive==='shared'},
+  {chap:'공유 드라이브',enter:()=>{if(!(ctx.route==='home'&&ctx.drive==='shared'))press(document.querySelector('#nav [data-nav="shared"]'))},target:()=>vis('.shared-section .decktile')||vis('.shared-section'),allow:[],next:true,title:'공유된 덱',text:'누구나 볼 수 있게 공유된 덱이에요. 그대로 <b>▶ 학습</b>해도 되고, 공부 기록은 <b>나만</b> 봐요. 공유된 덱 자체는 고칠 수 없어요.'},
+  {chap:'공유 드라이브',target:()=>vis('.shared-section .share-copy'),allow:['any'],title:'내 것으로 복사',text:'고치고 싶으면 <b>복사</b>를 눌러 내 드라이브로 가져와요. 눌러 보세요.',done:()=>ctx.state.decks.some(d=>!d.shared&&d.name.startsWith(SHARED_NAME))},
+  {chap:'공유 드라이브',target:()=>{const d=ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME));return d&&vis('.decktile[data-item-id="'+d.id+'"]')},allow:[],next:true,title:'내 드라이브로 왔어요',text:'복사본은 내 덱이라 카드를 고치고 지우고 더할 수 있어요. 원래 공유 덱이 바뀌어도 내 복사본은 그대로예요.'},
   {chap:'홈',target:()=>innerWidth<=850?vis('#menu'):vis('#nav'),allow:[],next:true,title:'메뉴',text:'<b>즐겨찾기</b> · <b>공유 드라이브</b>(공유된 덱을 복사해서 내 것으로) · <b>휴지통</b>(지운 건 원래 자리로 복구) · <b>설정</b>(단축키·테마·백업).'},
   {chap:'홈',skip:()=>innerWidth<=850,target:()=>vis('#sidebar .sync'),allow:[],next:true,title:'클라우드',text:'로그인하면 기기끼리 자동으로 맞춰져요. 실수했다면 <b>이전 기록 불러오기</b>로 되돌려요.'},
-  {chap:'홈',target:'#guide',allow:[],next:true,title:'언제든 다시',text:'이 <b>?</b> 버튼으로 둘러보기를 언제든 다시 할 수 있어요.'},
+  {chap:'홈',target:'#guide',allow:[],next:true,title:'언제든 다시',text:'이 <b>?</b> 버튼으로 튜토리얼을 언제든 다시 할 수 있어요.'},
   {id:'practice',glass:'practice'},
   {chap:'실전',free:true,tip:true,enter:async()=>{await api.startDeckStudy(D2,'continue')},title:'전설의 포켓몬 10제',text:'도움말 없이 풀어 봐요 · 막히면 {reveal} 알면 {known} 모르면 {missed}',done:()=>ctx.route!=='study'||!!s()?.complete},
   {id:'final',glass:'final'}
@@ -151,25 +166,26 @@ export function initTour(ctx,api){
   try{
    if(!await api.prepare())return;await api.settle(); // the real study position and every pending save are written first
    if(T||ctx.locked||ctx.sandbox)return;
-   ctx.sandbox={state:ctx.state,route:ctx.route,folderId:ctx.folderId,drive:ctx.drive};
+   ctx.sandbox={state:ctx.state,route:ctx.route,folderId:ctx.folderId,drive:ctx.drive,sharedDrive:ctx.sharedDrive,drafts:ctx.drafts,origStar:bindings(ctx.state.settings).star||'KeyD'};
+   ctx.sharedDrive={isAdmin:false,practice:true};ctx.drafts=structuredClone(ctx.drafts??[]); // nothing in the tour can reach the real 공유 드라이브 or the real 임시 저장
    ctx.session=null;ctx.suspendedStudy=null;ctx.selectMode=false;ctx.selected?.clear?.();ctx.studyOpen=null;ctx.moreOpen=null;ctx.folderId=null;ctx.drive='mine';ctx.studyOptsOpen=false;
    ctx.state=buildTourState(ctx.sandbox.state);document.documentElement.classList.add('tour-on');
-   T={i:-1,list:steps(ctx,api),auto,timers:[],missing:0};buildDom();api.route('home');go(0)
+   T={i:-1,dir:1,list:steps(ctx,api),auto,timers:[],missing:0};buildDom();api.route('home');go(0)
   }finally{starting=false}
  };
  // done: remember it was seen · now: no waiting (an account switch or a restore is replacing the library) · silent: no toast, stay put
  const end=async({done=true,silent=false,now=false}={})=>{
-  if(!T&&!ctx.sandbox)return;const t=T;T=null;
+  if(!T&&!ctx.sandbox)return;const t=T;T=null;if(t?.list[t.i]?.inDialog){const m=document.querySelector('#modal[open]');try{m?.close()}catch{}}
   if(t){t.timers.forEach(clearTimeout);cancelAnimationFrame(t.raf);clearInterval(t.poll);t.dom?.remove()}coach(false);clearTimeout(coach.t);
-  document.documentElement.classList.remove('tour-on');
+  document.documentElement.classList.remove('tour-on');clearDialogBox();
   if(done)try{localStorage.setItem(DONE_KEY,'1')}catch{}
   const sb=ctx.sandbox;if(!sb)return;ctx.session=null;ctx.suspendedStudy=null;
   if(!now){try{await api.settle()}catch{}} // practice saves still on their way land in the practice library
-  if(ctx.sandbox!==sb)return;ctx.sandbox=null;ctx.state=sb.state;ctx.session=null;ctx.studyOptsOpen=false;ctx.selectMode=false;ctx.selected?.clear?.();ctx.studyOpen=null;ctx.moreOpen=null;
+  if(ctx.sandbox!==sb)return;ctx.sandbox=null;ctx.state=sb.state;if(ctx.sharedDrive?.practice)ctx.sharedDrive=sb.sharedDrive;ctx.drafts=sb.drafts;ctx.work=null;ctx.session=null;ctx.studyOptsOpen=false;ctx.selectMode=false;ctx.selected?.clear?.();ctx.studyOpen=null;ctx.moreOpen=null;
   if(now)return;
   ctx.folderId=sb.route==='home'&&(sb.folderId===null||ctx.state.folders.some(f=>f.id===sb.folderId))?sb.folderId:null;ctx.drive=sb.drive||'mine';
   api.applyTheme?.();api.route('home');api.loadShared?.();
-  if(!silent)api.toast?.('둘러보기는 오른쪽 위 ? 버튼으로 언제든 다시 할 수 있어요.')
+  if(!silent)api.toast?.('튜토리얼은 오른쪽 위 ? 버튼으로 언제든 다시 할 수 있어요.')
  };
  ctx.startTour=start;ctx.endTour=end;ctx.tourActive=()=>!!T;
 
@@ -178,28 +194,36 @@ export function initTour(ctx,api){
   d.innerHTML='<div class="tour-hole"></div><div class="tour-ring"></div><div class="tour-block" data-b="t"></div><div class="tour-block" data-b="b"></div><div class="tour-block" data-b="l"></div><div class="tour-block" data-b="r"></div><div class="tour-block" data-b="h"></div><div class="tour-mini" aria-hidden="true"></div><div class="tour-tip" role="dialog" aria-live="polite" hidden></div><div class="tour-glass" hidden></div>';
   document.body.append(d);T.dom=d;
   d.addEventListener('pointerdown',e=>{if(e.target.closest('.tour-block'))nudge()});
-  d.addEventListener('click',e=>{const b=e.target.closest('[data-tour]');if(!b)return;e.preventDefault();const k=b.dataset.tour;
-   if(k==='next'||k==='start')advance();else if(k==='skip')askSkip();else if(k==='skip-yes'||k==='finish')end({done:true});else if(k==='skip-no')render();else if(k==='guide'){end({done:false,silent:true}).then(()=>api.guide?.())}else if(k==='practice-skip')go(T.list.findIndex(s=>s.id==='final'))});
+  d.addEventListener('click',onTourClick);
   T.raf=requestAnimationFrame(place);T.poll=setInterval(check,140)
  }
+ function onTourClick(e){const b=e.target.closest('[data-tour]');if(!b||!T)return;e.preventDefault();e.stopPropagation();const k=b.dataset.tour;
+   if(k==='next'||k==='start')advance();else if(k==='back')back();else if(k==='skip')askSkip();else if(k==='skip-yes'||k==='finish')end({done:true});else if(k==='skip-no')render();else if(k==='guide'){end({done:false,silent:true}).then(()=>api.guide?.())}else if(k==='practice-skip')go(T.list.findIndex(s=>s.id==='final'))}
  function go(i){
   if(!T)return;const prev=T.list[T.i];try{prev?.leave?.()}catch{}
   T.i=i;const st=T.list[i];if(!st){end();return}
   T.ready=false;T.missing=0;const me=T;
   (async()=>{
-   if(st.skip?.()){go(i+1);return}
+   if(st.skip?.()){go(i+T.dir);return}
    if(st.card&&ctx.route==='home'&&!ctx.session)await api.startDeckStudy(D1,'continue').catch(()=>{});
    if(st.card&&ctx.route==='study'&&ctx.session&&!ctx.session.complete){const k=ctx.session.ids.indexOf(st.card);if(k>=0&&k!==ctx.session.i)await api.studyAction({action:'study-jump',index:String(k)}).catch(()=>{})}
    if(st.enter){try{await st.enter()}catch(e){console.warn(e)}}
    if(T!==me||T.i!==i)return;
-   if(st.skip?.()){go(i+1);return} // the screen it needs did not come (a narrow window, a phone)
+   if(st.skip?.()){go(i+T.dir);return} // the screen it needs did not come (a narrow window, a phone)
    const tg=target(st);if(tg&&ctx.route!=='study'){const b=tg.getBoundingClientRect(),top=(document.querySelector('header')?.getBoundingClientRect().bottom||60)+12;if(b.top<top||b.bottom>innerHeight-16)tg.scrollIntoView({block:'center',behavior:motion()?'smooth':'auto'})} // home rows below the fold come into view first
-   T.snap=st.snap?.();render();T.ready=true
+   T.snap=st.snap?.();T.revisit=false;if(T.dir<0&&st.done){try{T.revisit=!!st.done(T.snap)}catch{}} // back on a step already done: it waits for 다음
+   render();T.ready=true;T.dir=1
   })()
  }
- function advance(){if(!T)return;go(T.i+1)}
+ function advance(){if(!T)return;T.dir=1;go(T.i+1)}
+ // ‹ 이전 (Backspace): back to the step before, as long as it is on the same screen (a card can not be un-rated, a closed window not reopened)
+ const screenOf=st=>!st?'':st.glass?'g-'+st.glass:st.inDialog?'dialog':st.card?'study':st.chap==='학습 완료'?'summary':st.tip?'practice':'home';
+ function prevIndex(){if(!T)return -1;const cur=T.list[T.i];let j=T.i-1;while(j>=0){const st=T.list[j];let sk=false;try{sk=!!st.skip?.()}catch{}if(!sk)break;j--}
+  if(j<0)return -1;const a=screenOf(cur),b=screenOf(T.list[j]);return a===b||b==='g-intro'&&a==='study'?j:-1}
+ function back(){const j=prevIndex();if(j<0)return;T.dir=-1;go(j)}
  function check(){
-  if(!T||!T.ready)return;const st=T.list[T.i];if(!st||st.glass||!st.done)return;
+  if(!T||!T.ready)return;const st=T.list[T.i];if(st?.inDialog&&!document.querySelector('#modal[open]')){T.ready=false;advance();return} // the window was closed early: on to the home steps
+  if(!st||st.glass||!st.done||T.revisit)return;
   let ok=false;try{ok=st.done(T.snap)}catch{}
   if(ok){T.ready=false;const me=T,i=T.i;const t=setTimeout(()=>{if(T===me&&T.i===i)advance()},st.tip?250:560);T.timers.push(t);T.dom.querySelector('.tour-tip')?.classList.add('done')}
  }
@@ -209,20 +233,33 @@ export function initTour(ctx,api){
   T.dom.classList.toggle('free',!!st.free);T.dom.classList.toggle('as-tip',!!st.tip);
   if(st.glass){T.dom.classList.add('glassy');glass.hidden=false;tip.hidden=true;glass.innerHTML=glassHTML(st.glass);if(st.glass==='final'&&motion())confetti(glass);if(motion())glass.querySelector('.tour-card')?.animate([{opacity:0,transform:'translateY(10px) scale(.985)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});requestAnimationFrame(()=>glass.querySelector('[data-tour="start"],[data-tour="finish"]')?.focus({preventScroll:true}));return}
   T.dom.classList.remove('glassy');glass.hidden=true;glass.innerHTML='';tip.hidden=false;tip.classList.remove('done');
+  clearDialogBox();T.dom.classList.toggle('in-dialog',!!st.inDialog);if(st.inDialog){dialogBox(st);return}
   T.dom.querySelector('.tour-mini').innerHTML=miniKb(st.allow||[]);
   const act=T.list.filter(s=>!s.glass),n=act.indexOf(st)+1,text=typeof st.text==='function'?st.text():st.text,title=typeof st.title==='function'?st.title():st.title;
   tip.classList.toggle('pill',!!st.tip);
   if(st.tip){tip.innerHTML='<span class="tour-chap">'+esc(st.chap||'')+'</span><b class="pill-title">'+esc(title||'')+'</b><span class="pill-text">'+fill(ctx,String(text||''))+'</span><button type="button" class="tour-skip" data-tour="practice-skip">끝내기</button>';if(motion())tip.animate([{opacity:0,transform:tip.style.transform+' translateY(-8px)'},{opacity:1,transform:tip.style.transform}],{duration:300,easing:'ease-out'});return} // the practice: one slim line at the top, out of the card's way
-  tip.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span><button type="button" class="tour-skip" data-tour="'+(st.tip?'practice-skip':'skip')+'">'+(st.tip?'끝내기':'건너뛰기')+'</button></div><h3>'+esc(title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||'').replace('{K}',esc(keyOf(ctx,'star'))))+'</p>'
-   +(st.next?'<div class="tour-foot"><button type="button" class="primary tour-next" data-tour="next">다음 →</button>'+(touch()?'':'<small class="tour-enter">Enter</small>')+'</div>':st.tip?'':'<div class="tour-foot wait"><span class="tour-wait" aria-hidden="true"><i></i><i></i><i></i></span><small>직접 해 보세요</small></div>')
+  tip.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span><button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||'').replace('{K}',esc(keyOf(ctx,'star'))))+'</p>'
+   +footHTML(st)
    +'<div class="tour-progress" aria-hidden="true"><i style="width:'+Math.round(n/act.length*100)+'%"></i></div>';
   if(motion())tip.animate([{opacity:0,filter:'blur(2px)'},{opacity:1,filter:'none'}],{duration:240,easing:'ease-out'})
  }
+ // the bottom row: ‹ 이전 (Backspace) · 다음 → (Enter) or 'try it' dots
+ function footHTML(st){const bk=prevIndex()>=0?'<button type="button" class="tour-back" data-tour="back" title="이전 단계'+(touch()?'':' · Backspace')+'">‹ 이전</button>':'',next=st.next||T.revisit;
+  return next?'<div class="tour-foot">'+bk+'<span class="tour-gap"></span>'+(touch()?'':'<small class="tour-enter">Enter</small>')+'<button type="button" class="primary tour-next" data-tour="next">다음 →</button></div>'
+   :'<div class="tour-foot wait">'+bk+'<span class="tour-wait" aria-hidden="true"><i></i><i></i><i></i></span><small>직접 해 보세요</small></div>'}
+ // steps inside a window (새 덱 → 파일 첨부): the window sits above everything, so the guide box goes inside it, next to a ring on the part it talks about
+ function clearDialogBox(){document.querySelectorAll('.tour-inline').forEach(e=>e.remove());document.querySelectorAll('.tour-focus').forEach(e=>e.classList.remove('tour-focus'))}
+ function dialogBox(st){const body=document.querySelector('#modalBody');if(!body)return;const act=T.list.filter(s=>!s.glass),n=act.indexOf(st)+1,text=typeof st.text==='function'?st.text():st.text;
+  const box=document.createElement('div');box.className='tour-inline';box.setAttribute('role','note');
+  box.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span><button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(st.title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||''))+'</p>'+footHTML(st);
+  box.addEventListener('click',onTourClick);body.prepend(box);
+  const f=st.focus&&document.querySelector(st.focus);if(f){f.classList.add('tour-focus');if(!f.closest('.modal-heading'))f.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'auto'})}
+  if(motion())box.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'})}
  // the end: a short shower of paper (quiet greys, a little green) — gone in three seconds
  function confetti(box){const c=document.createElement('div');c.className='tour-confetti';c.setAttribute('aria-hidden','true');const cols=['var(--ink)','#8e8e93','#c7c7cc','#d1d1d6','var(--good)'];
   c.innerHTML=Array.from({length:42},(_,i)=>'<i style="left:'+(Math.random()*100).toFixed(1)+'%;background:'+cols[i%cols.length]+';width:'+(5+Math.random()*6|0)+'px;height:'+(8+Math.random()*8|0)+'px;animation-delay:'+(Math.random()*.5).toFixed(2)+'s;animation-duration:'+(1.6+Math.random()*1.2).toFixed(2)+'s;--r:'+((Math.random()*2-1)*540|0)+'deg;--dx:'+((Math.random()*2-1)*80|0)+'px"></i>').join('');
   box.prepend(c);setTimeout(()=>c.remove(),3400)}
- function askSkip(){const tip=T.dom.querySelector('.tour-tip');tip.innerHTML='<h3>둘러보기를 건너뛸까요?</h3><p class="tour-text">연습한 내용은 사라지고 내 자료는 그대로예요. 오른쪽 위 <b>?</b> 버튼으로 언제든 다시 할 수 있어요.</p><div class="tour-foot"><button type="button" data-tour="skip-no">계속하기</button><button type="button" class="primary" data-tour="skip-yes">건너뛰기</button></div>'}
+ function askSkip(){const tip=T.list[T.i]?.inDialog&&document.querySelector('.tour-inline')||T.dom.querySelector('.tour-tip');tip.innerHTML='<h3>튜토리얼을 건너뛸까요?</h3><p class="tour-text">연습한 내용은 사라지고 내 자료는 그대로예요. 오른쪽 위 <b>?</b> 버튼으로 언제든 다시 할 수 있어요.</p><div class="tour-foot"><button type="button" data-tour="skip-no">계속하기</button><button type="button" class="primary" data-tour="skip-yes">튜토리얼 건너뛰기</button></div>'}
  // the coach column's little keyboard: every bound key, the ones this step asks for lit (a pressed key flashes)
  const SHORT={reveal:'정답',previous:'이전',next:'넘기기',known:'암기',missed:'다시 보기',explain:'해설',star:'즐겨찾기'};
  function miniKb(allow){const b=bindings(ctx.state.settings),by={};for(const [a,c] of Object.entries(b))if(c&&SHORT[a])by[c]=a;
@@ -234,10 +271,10 @@ export function initTour(ctx,api){
   const key=k=>{const a=byKey['Key'+k];return '<span class="kb-key'+(a?' on k-'+a:'')+'"><b>'+k+'</b>'+(a?'<small>'+esc(lab[a]).replace('\n','<br>')+'</small>':'')+'</span>'};
   const elsewhere=Object.entries(byKey).filter(([code])=>!/^Key[QWERTASDFG]$/.test(code)).map(([code,a])=>'<span><kbd>'+esc(keyLabel(code))+'</kbd> '+esc(lab[a].replace('\n',' / '))+'</span>').join('');
   const kb=(small)=>'<div class="kb'+(small?' small':'')+'" aria-hidden="true"><div class="kb-row">'+[...'QWERT'].map(key).join('')+'</div><div class="kb-row r2">'+[...'ASDFG'].map(key).join('')+'</div>'+(elsewhere?'<div class="kb-else">'+elsewhere+'</div>':'')+'</div>';
-  if(kind==='intro')return '<div class="tour-card intro"><p class="tour-eyebrow">처음 오셨나요? · 5분 둘러보기</p><h2>'+(touch()?'버튼 세 개면 충분해요':'왼손은 Q W E R 위에')+'</h2>'+(touch()?'<p class="tour-lead"><b>정답 보기 → 암기 완료 / 다시 보기</b>. 카드 공부는 이게 전부예요. 포켓몬 카드로 직접 풀어 보며 익혀요.</p><div class="tour-phone" aria-hidden="true"><span class="ph-card">?</span><span class="ph-btn">정답 보기</span><span class="ph-row"><span class="ph-no">✕ 다시 보기</span><span class="ph-ok">✓ 암기 완료</span></span></div>':'<p class="tour-lead">손가락을 올려 두면 마우스 없이 카드 공부가 끝나요. 포켓몬 카드로 직접 풀어 보며 익혀요.</p>'+kb(false))+'<ul class="tour-points"><li>연습용 카드라서 <b>내 자료와 기록은 그대로</b>예요</li><li>언제든 <b>건너뛰기</b>, 다시 보려면 오른쪽 위 <b>?</b></li></ul><div class="tour-actions"><button type="button" class="ghost" data-tour="skip-yes">건너뛰기</button><button type="button" class="primary big" data-tour="start">시작하기 →</button></div><button type="button" class="link" data-tour="guide">글로 된 사용설명서 보기</button></div>';
-  if(kind==='practice')return '<div class="tour-card"><p class="tour-eyebrow">마지막 단계</p><h2>실전 10제</h2><p class="tour-lead">이번엔 도움말 없이 혼자 풀어 봐요. 전설의 포켓몬이라 조금 어려울 거예요. 주관식·객관식·빈칸·실루엣이 섞여 나와요.</p>'+(touch()?'':kb(true))+'<div class="tour-actions"><button type="button" class="ghost" data-tour="practice-skip">건너뛰기</button><button type="button" class="primary big" data-tour="start">10제 시작 →</button></div></div>';
+  if(kind==='intro')return '<div class="tour-card intro"><p class="tour-eyebrow">처음 오셨나요? · 5분 튜토리얼</p><h2>'+(touch()?'버튼 세 개면 충분해요':'왼손은 Q W E R 위에')+'</h2>'+(touch()?'<p class="tour-lead"><b>정답 보기 → 암기 완료 / 다시 보기</b>. 카드 공부는 이게 전부예요. 포켓몬 카드로 직접 풀어 보며 익혀요.</p><div class="tour-phone" aria-hidden="true"><span class="ph-card">?</span><span class="ph-btn">정답 보기</span><span class="ph-row"><span class="ph-no">✕ 다시 보기</span><span class="ph-ok">✓ 암기 완료</span></span></div>':'<p class="tour-lead">손가락을 올려 두면 마우스 없이 카드 공부가 끝나요. 포켓몬 카드로 직접 풀어 보며 익혀요.</p>'+kb(false))+'<ul class="tour-points"><li>연습용 카드라서 <b>내 자료와 기록은 그대로</b>예요</li><li>언제든 <b>튜토리얼 건너뛰기</b>, 한 단계 뒤로는 <b>‹ 이전</b>'+(touch()?'':'(Backspace)')+', 다시 보려면 오른쪽 위 <b>?</b></li></ul><div class="tour-actions"><button type="button" class="ghost" data-tour="skip-yes">튜토리얼 건너뛰기</button><button type="button" class="primary big" data-tour="start">시작하기 →</button></div><button type="button" class="link" data-tour="guide">글로 된 사용설명서 보기</button></div>';
+  if(kind==='practice')return '<div class="tour-card"><p class="tour-eyebrow">마지막 단계</p><h2>실전 10제</h2><p class="tour-lead">이번엔 도움말 없이 혼자 풀어 봐요. 전설의 포켓몬이라 조금 어려울 거예요. 주관식·객관식·빈칸·실루엣이 섞여 나와요.</p>'+(touch()?'':kb(true))+'<div class="tour-actions"><button type="button" class="ghost" data-tour="practice-skip">10제 건너뛰기</button><button type="button" class="primary big" data-tour="start">10제 시작 →</button></div></div>';
   const s=ctx.session?.deckId===D2?ctx.session:ctx.state.settings.sessions?.[D2],ids=s?.ids||[],r=ids.map(id=>s.results?.[id]),known=r.filter(x=>x==='known').length,tried=r.filter(Boolean).length;
-  return '<div class="tour-card final"><p class="tour-eyebrow">둘러보기 완료</p><h2>'+(tried?(known>=8?'대단해요! ':known>=5?'좋아요! ':'수고했어요! ')+'10제 중 '+known+'개 정답':'이제 내 덱으로 시작해요')+'</h2>'+(tried?'<p class="tour-lead">이제 내 덱으로 시작해요. 조금 더 알아 두면 좋은 것들:</p>':'<p class="tour-lead">조금 더 알아 두면 좋은 것들:</p>')+'<ul class="tour-more"><li><b>시험 모드</b><span>덱 편집의 ‘모드’에서. 끝까지 풀고 한꺼번에 채점</span></li><li><b>PDF 문제지</b><span>덱 메뉴 → 내보내기. 문제 옆에 정답·해설</span></li><li><b>틀린 문제만 새 덱</b><span>학습 완료 화면 · 내보내기</span></li><li><b>해설 표</b><span>줄마다 칸 수를 달리해서 정리</span></li><li><b>공유 드라이브</b><span>공유된 덱을 복사해서 내 것으로</span></li><li><b>폴더째 학습</b><span>폴더 줄의 ▶ 학습 · 오답 복습</span></li></ul><div class="tour-actions"><button type="button" class="link" data-tour="guide">사용설명서</button><button type="button" class="primary big" data-tour="finish">내 덱으로 →</button></div></div>'
+  return '<div class="tour-card final"><p class="tour-eyebrow">튜토리얼 완료</p><h2>'+(tried?(known>=8?'대단해요! ':known>=5?'좋아요! ':'수고했어요! ')+'10제 중 '+known+'개 정답':'이제 내 덱으로 시작해요')+'</h2>'+(tried?'<p class="tour-lead">이제 내 덱으로 시작해요. 조금 더 알아 두면 좋은 것들:</p>':'<p class="tour-lead">조금 더 알아 두면 좋은 것들:</p>')+'<ul class="tour-more"><li><b>시험 모드</b><span>덱 편집의 ‘모드’에서. 끝까지 풀고 한꺼번에 채점</span></li><li><b>PDF 문제지</b><span>덱 메뉴 → 내보내기. 문제 옆에 정답·해설</span></li><li><b>틀린 문제만 새 덱</b><span>학습 완료 화면 · 내보내기</span></li><li><b>해설 표</b><span>줄마다 칸 수를 달리해서 정리</span></li><li><b>폴더째 오답 복습</b><span>폴더 줄의 오답 복습 — 하위 폴더까지 한꺼번에</span></li><li><b>휴지통</b><span>지운 카드·덱은 원래 자리로 복구</span></li></ul><div class="tour-actions"><button type="button" class="link" data-tour="guide">사용설명서</button><button type="button" class="primary big" data-tour="finish">내 덱으로 →</button></div></div>'
  }
  // coach mode (study steps on a wide window): the left menu folds away and the card makes room on the right for the bubble, so it never covers the card
  let sideAdded=false,coachOn=false;
@@ -246,14 +283,18 @@ export function initTour(ctx,api){
   clearTimeout(coach.t);coach.t=setTimeout(()=>{if(ctx.route==='study')api.draw()},330)} // the card is re-fitted once the menu has moved
  const isStudy=st=>ctx.route==='study'&&!st.free&&!st.glass;
  // the lit part (the whole study screen on study steps, else the target) and a ring on the thing to press; both follow the app every frame
+ const moving=el=>el instanceof Element&&document.getAnimations().some(a=>{if(a.playState!=='running')return false;const g=a.effect?.target;if(!(g instanceof Element)||g.closest?.('#tour'))return false;if(a.effect.getComputedTiming?.().iterations===Infinity)return false;return g.contains(el)||el.contains(g)});
  function place(){
   if(!T)return;T.raf=requestAnimationFrame(place);const st=T.list[T.i];if(!st||!T.dom)return;
   const want=!!(isStudy(st)&&innerWidth>=1100&&innerHeight>=560);if(want!==coachOn)coach(want);
   const mini=T.dom.querySelector('.tour-mini');{const on=coachOn&&!st.glass&&!matchMedia('(hover:none)').matches&&!!document.querySelector('.active-study'),v=on?'display:grid;top:'+Math.round((document.querySelector('header')?.getBoundingClientRect().bottom||64)+16)+'px':'display:none';if(mini._css!==v){mini._css=v;mini.style.cssText=v}}
-  if(st.glass||T.dom.querySelector('.tour-tip').hidden)return;
+  if(st.glass||st.inDialog||T.dom.querySelector('.tour-tip').hidden)return;
   const hole=T.dom.querySelector('.tour-hole'),ring=T.dom.querySelector('.tour-ring'),tip=T.dom.querySelector('.tour-tip'),W=innerWidth,H=innerHeight;
   const box=(el,pad)=>{if(!el)return null;const b=el.getBoundingClientRect();if(!b.width&&!b.height)return null;const x=Math.max(2,b.left-pad),y=Math.max(2,b.top-pad);return {x,y,w:Math.max(0,Math.min(W-2,b.right+pad)-x),h:Math.max(0,Math.min(H-2,b.bottom+pad)-y)}};
-  const t=target(st),study=isStudy(st),region=study?box(document.querySelector('.active-study')||document.querySelector('#main .summary-view')||document.querySelector('#main'),6):box(t,st.pad??8),focus=study?box(t,6):null;
+  const t=target(st),study=isStudy(st),region=study?box(document.querySelector('.active-study')||document.querySelector('#main .summary-view')||document.querySelector('#main'),6):box(t,st.pad??8);
+  // the ring hugs the whole control (button + its key chip), and holds still while the app animates it in, then glides once — no shrinking mid-way
+  const ft=study&&t?(t.closest?.('.study-control')||t):null;let focus=ft?box(ft,6):null;
+  if(focus){if(T.ringBox&&T.ringEl===ft&&moving(ft))focus=T.ringBox;else if(T.ringBox&&T.ringEl!==ft&&moving(ft))focus=T.ringBox;else{T.ringBox=focus;T.ringEl=ft}}else{T.ringBox=null;T.ringEl=null}
   if(!t&&T.ready&&st.target&&!st.free){if(++T.missing>50){T.missing=-1e9;advance();return}}else T.missing=0; // a target that never shows (screen size, a feature that is not there) is passed over
   const blocks=T.dom.querySelectorAll('.tour-block'),css=(el,v)=>{if(el._css!==v){el._css=v;el.style.cssText=v}};
   if(st.free){css(hole,'display:none');css(ring,'display:none');for(const k of blocks)css(k,'display:none')}
@@ -281,9 +322,12 @@ export function initTour(ctx,api){
   hint.innerHTML=st.next?'읽어 보고 '+(touch()?'':'<kbd class="tour-key">Enter</kbd> 또는 ')+'<b>다음</b>을 눌러요':w.length&&act?fill(ctx,'지금은 '+w.slice(0,2).map(a=>'{'+a+'}').join(' 또는 ')+'를 눌러 보세요'):'안내한 곳을 눌러 보세요'}
  // keys: study keys other than the ones this step teaches are held back (so the practice stays on track); Enter = 다음
  addEventListener('keydown',e=>{
-  if(!T)return;const st=T.list[T.i];if(!st)return;{const c=eventCode(e),el=c&&T.dom?.querySelector('.tour-mini [data-code="'+c+'"]');if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}}if(document.querySelector('.capturing')||document.querySelector('dialog[open]'))return;if(e.target.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]'))return;
+  if(!T)return;const st=T.list[T.i];if(!st)return;
+  if(st.inDialog&&document.querySelector('#modal[open]')&&!document.querySelector('.capturing')&&!e.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]')){if(e.key==='Enter'&&(st.next||T.revisit)){e.preventDefault();e.stopImmediatePropagation();advance()}else if(e.key==='Backspace'){e.preventDefault();e.stopImmediatePropagation();back()}return}
+  {const c=eventCode(e),el=c&&T.dom?.querySelector('.tour-mini [data-code="'+c+'"]');if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}}if(document.querySelector('.capturing')||document.querySelector('dialog[open]'))return;if(e.target.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]'))return;
   if(st.glass){if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();T.dom.querySelector('[data-tour="start"],[data-tour="finish"]')?.click()}else if(e.key!=='Tab'&&e.key!=='Escape'){const code=eventCode(e);if(code){e.preventDefault();e.stopImmediatePropagation()}}return}
-  if(st.next&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();advance();return}
+  if((st.next||T.revisit)&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();advance();return}
+  if(e.key==='Backspace'&&!st.glass){e.preventDefault();e.stopImmediatePropagation();back();return}
   if(!T.ready&&!st.free){const c=eventCode(e);if(c){e.preventDefault();e.stopImmediatePropagation()}return} // between two steps nothing slips through
   if(st.free||(st.allow||[]).includes('any'))return;
   const code=eventCode(e);if(!code)return;const b=bindings(ctx.state.settings),act=Object.keys(b).find(k=>b[k]===code);
@@ -291,7 +335,7 @@ export function initTour(ctx,api){
   const allow=st.allow||[];if(allow.includes(act)||act==='reveal'&&allow.includes('blank'))return;e.preventDefault();e.stopImmediatePropagation();nudge(act)
  },true);
  // clicks on study buttons that are not this step's lesson are held back the same way
- const logical=el=>{const a=el.dataset?.action;if(['study-submit','study-retry-card','cloze-all','study-reveal'].includes(a))return 'reveal';if(a==='cloze-one'||el.classList.contains('blank'))return 'blank';if(a==='study-rate')return el.dataset.rating==='known'?'known':'missed';if(a==='study-next'||a==='study-skip')return 'next';if(a==='study-prev')return 'previous';if(a==='star')return 'star';if(a==='study-choice')return 'choice';if(a==='bind-shortcut')return 'bind';if(a==='study-opts')return 'opts';if(a==='study-exit')return 'exit';if(a==='study-answer-mode')return 'mode';if(a&&(a.startsWith('study-')||a.startsWith('cloze-')))return 'card';return null};
+ const logical=el=>{const a=el.dataset?.action;if(['study-submit','study-retry-card','cloze-all','study-reveal'].includes(a))return 'reveal';if(a==='cloze-one'||el.classList.contains('blank'))return 'blank';if(a==='study-rate')return el.dataset.rating==='known'?'known':'missed';if(a==='study-next'||a==='study-skip')return 'next';if(a==='study-prev')return 'previous';if(a==='star')return 'star';if(a==='study-choice')return 'choice';if(a==='bind-shortcut')return 'bind';if(a==='study-opts')return 'opts';if(a==='study-exit')return 'exit';if(a==='study-answer-mode')return 'mode';if(a==='direct-create'||a==='edit-deck'||a==='open-deck')return 'direct';if(a&&(a.startsWith('study-')||a.startsWith('cloze-')))return 'card';return null};
  document.addEventListener('click',e=>{
   if(!T||bypass)return;const st=T.list[T.i];if(!st||st.glass||st.free||e.target.closest?.('#tour'))return;if(!T.ready){e.preventDefault();e.stopImmediatePropagation();return}const allow=st.allow||[];if(allow.includes('any'))return;
   const el=e.target.closest?.('[data-action],.blank');if(el){const act=logical(el);if(act&&!allow.includes(act)&&!(act==='reveal'&&allow.includes('blank'))){e.preventDefault();e.stopImmediatePropagation();nudge(act);return}}

@@ -1671,11 +1671,13 @@ test('둘러보기 (? button): a practice library in memory — keys it does not
  const tip=page.locator('#tour .tour-tip h3');await expect(tip).toHaveText('첫 카드예요');
  await page.keyboard.press('KeyR');await expect(page.locator('#tour .tour-hint')).toBeVisible();await expect(tip).toHaveText('첫 카드예요'); // not this step's key: held back with a hint
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('정답이 나왔어요!');
+ await page.keyboard.press('Backspace');await expect(tip).toHaveText('첫 카드예요');await expect(page.locator('#tour .tour-next')).toBeVisible(); // ‹ 이전: an already-done step waits for 다음
+ await page.keyboard.press('Enter');await expect(tip).toHaveText('정답이 나왔어요!');
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('다시 정답 보기');
  await page.keyboard.press('KeyW');await expect(tip).toHaveText('알았다면 → 암기 완료');
  await page.keyboard.press('KeyR');await expect(tip).toHaveText('객관식');
  expect(await saved()).toBe(before); // rating a practice card wrote nothing
- await page.locator('#tour .tour-skip').click();await page.locator('#tour [data-tour="skip-yes"]').click();
+ await expect(page.locator('#tour .tour-skip')).toHaveText('튜토리얼 건너뛰기');await page.locator('#tour .tour-skip').click();await page.locator('#tour [data-tour="skip-yes"]').click();
  await expect(page.locator('#tour')).toHaveCount(0);await expect(page.locator('.home-heading h1')).toBeVisible();
  await expect(page.locator('.decktile').filter({hasText:'내 진짜 덱'})).toHaveCount(1);await expect(page.locator('.decktile').filter({hasText:'포켓몬 첫걸음'})).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('dc-tour-done'))).toBe('1');
