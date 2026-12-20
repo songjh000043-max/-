@@ -1,67 +1,139 @@
-# 인수인계서 — 게임 채팅 (Daily Cards v2 게임 모드)
+# 인수인계서 — 게임 채팅 (Daily Cards v2 게임 모드 · 포켓몬 신오지방 v1 배포 완료)
 
-2026-12-20 저녁 작성. 이 채팅은 카드 학습 사이트 **안에 들어가는 게임**을 만든다. 첫 게임은 포켓몬 게임이고, 나중에 다른 게임도 추가된다.
+2026-12-21 갱신. 이 채팅은 카드 학습 사이트 **Daily Cards v2 안에 들어가는 게임**을 맡는다. 첫 게임인 **포켓몬 신오지방(Pt 본가 스토리 + 9세대 시스템 + DS 픽셀아트)** 1차 버전이 이미 구현·검증·배포되어 있다(`release 343 pokemon-sinnoh`, 커밋 `082272a`, CI 런 `50641734808` 전체 통과).
 카드 사이트 본체는 같은 저장소에서 **카드 채팅**이 맡는다(인수인계서: 저장소 루트 `HANDOVER-site.md`).
 
 ---
 
 ## 0. 처음 열었을 때 할 일
 
-1. 저장소 `songjh000043-max/-`를 받고 `npm install`.
-2. 저장소 루트의 **`TASTE.md`(재효 님 취향·성향 노트)**를 꼭 읽는다. 디자인·움직임·소통 취향이 실제 한 말과 함께 있다. 게임도 이 취향에 맞춰야 한다.
-3. 이 폴더(`public/v2/games/`)의 `CLAUDE.md`(작업 규칙) → `BRIDGE.md`(사이트와의 약속) → `REQUESTS.md`(요청함) 순서로 읽는다.
-4. 사용자에게 **만들고 싶은 포켓몬 게임이 어떤 것인지** 묻는다. 사용자는 "내가 직접 만든 포켓몬 게임"이라고 했다. 이미 만든 코드나 기획 문서가 있을 수 있으니, 있으면 받아서 시작한다. 아직 게임 내용은 정해 진 게 없다.
+1. 저장소 `songjh000043-max/-` 최신 동기화(`git pull --rebase --autostash origin main`) 및 `npm install`.
+2. 저장소 루트의 **`TASTE.md`**(재효 님 취향·성향 노트)를 꼭 읽는다. 디자인·움직임·소통 취향이 담겨 있다.
+3. 이 폴더(`public/v2/games/`)의 `CLAUDE.md`(작업 규칙) → `BRIDGE.md`(사이트와의 약속) → `REQUESTS.md`(요청함) → 이 `HANDOVER.md` 순서로 읽는다.
+4. 포켓몬 신오지방 1차 버전이 이미 라이브에 올라가 있으므로, 기존 구조를 파악한 뒤 사용자 요청(신오 고도화 또는 다음 지방 제작 등)을 바로 이어받는다.
 
-## 1. 사용자
+## 1. 사용자 & 디자인 취향
 
-- 송재효(재효), 의대생. 카드 학습 사이트를 직접 기획해 클로드와 만들어 왔다.
-- **보고·답변은 항상 한국어로, 짧게.** 항목별 ✓/✗.
-- 속도를 중요하게 여긴다. 승인을 기다리기보다 체크리스트를 보여 주고 바로 시작하는 걸 좋아한다.
-- 디자인 취향: 무채색, 둥근 모서리, 단순하고 고급스러운 느낌. 애니메이션은 끊김·깜빡임·튐 없이 자연스럽게(아주 꼼꼼히 본다). 자세한 건 `TASTE.md`.
-  - 게임은 사이트보다 색이 들어가도 자연스럽지만, 사이트와 이어지는 부분(버튼·글꼴·둥근 정도·다크 모드)은 사이트 톤을 따르는 게 좋다. 확실하지 않으면 시안을 두어 개 보여 주고 고르게 한다.
-- 화면은 직접 찍어 보고 확인한 뒤 보고한다. "테스트해 보세요"라고 넘기지 않는다.
+- **송재효(재효)**, 의대생. 보고·답변은 **항상 한국어로, 짧게(항목별 ✓/✗)**.
+- 속도와 퀄리티를 모두 중요하게 여긴다. 승인 대기보다 체크리스트를 보여 주고 바로 실행하는 걸 선호한다.
+- 디자인 취향(`TASTE.md`): 무채색/중립 외곽 크롬, 둥근 모서리(`14px~16px`), 플랫 버튼, 부드러운 회색 다크 모드(순검정 금지), 끊김·깜빡임·튐 없는 자연스러운 애니메이션.
+  - 게임 무대 내부는 DS 픽셀아트(`image-rendering: pixelated`)가 돋보이게 두고, 바깥 크롬·모달·글꼴·버튼은 사이트 CSS 변수(`--bg`, `--surface`, `--sub`, `--ink`, `--muted`, `--line`, `--brand`, `--good`, `--bad`)를 따른다.
+- **화면은 반드시 직접 찍어 확인한 뒤 보고**한다. "테스트해 보세요"라고 넘기지 않는다.
 
-## 2. 게임의 자리 (지금까지 정해진 것)
+## 2. 현재 배포 상태 (포켓몬 신오지방 v1 — `release 343`, 커밋 `082272a`)
 
-- 게임은 별도 앱이 아니라 **사이트 안의 '게임 모드'**다. 사용자는 설정에서 게임 모드를 켜고 끈다. 켜면 왼쪽 메뉴에 '게임'이 생기고, 끄면 사이트는 평소와 똑같다.
-- 게임 코드는 게임 화면을 열 때만 불러온다. 사이트 속도에 영향을 주지 않아야 한다.
-- **학습 포인트 제도가 있다.** 사용자가 카드를 학습하면 포인트가 쌓이고, 그 포인트로 게임을 한다. 포인트 적립·보관은 카드 채팅이 관리하고, 게임은 잔액을 보고 쓰기만 한다. 포인트는 나중에 학습 화면 테마·스킨 구입 등 게임 밖에서도 쓰인다.
-  - 참고로 적립 규칙: 학습 모드 카드당 1점, 시험 모드 맞은 카드 2점·틀린 카드 1점.
-- 처음 아이디어는 "문제 하나 풀 때마다 포켓몬 동작이 하나 나가는" 방식이었다. 지금은 "포인트를 모아서 게임을 한다"로 정리됐다. 학습 화면 안에 게임을 띄우거나 정답/오답 신호를 받고 싶으면 요청함으로 카드 채팅에 요청한다(지금은 없음).
+- **게임 등록 완료**: `public/v2/games/index.mjs`
+  ```js
+  export const GAMES=[{id:'pokemon', name:'포켓몬', entry:'./pokemon/main.mjs'}];
+  ```
+  설정에서 **게임 모드**를 켜면 왼쪽 메뉴에 `게임`이 나타난다.
+- **확정된 기획·설계**:
+  - **화풍(안 A)**: DS 픽셀아트 통일 — 1~4세대 Pt `80×80` / 6~9세대·리전폼 확장 시 Showdown `gen5/` `96×96` 손도트 / NPC Showdown `trainers/` `80×80` / 9세대 도구 `160×160`은 가방·상점 UI에 분리.
+  - **플레이 방식**: 오버월드 걷기 없음(**타운맵/공중날기 맵만** 사용). **배틀 화면이 상시 메인 무대**이며, 스토리 대화(마박사·엄마·태홍·핸섬·관장·난천 등)도 배틀 무대 위에서 진행.
+  - **스토리**: `포켓몬스터 Pt 기라티나` 본가 **17장 48스테이지** (`포켓몬스터 Pt 완전 정리.pdf` 대조 반영):
+    - 떡잎마을 마박사/엄마 → 진실호수 태홍 첫 등장 → 201번도로 파트너 선택(모부기·불꽃숭이·팽도리) & 용식 1차전 → 잔모래마을(타운 허브) → 202번도로
+    - 축복시티(포켓치·타운맵·핸섬·갤럭시단) → 203번도로 용식 2차전 → 무쇠탄광 → 무쇠시티 강석(`콜배지`, `바위깨기`)
+    - 204번도로 → 골짜기발전소 마스 → 영원의숲 모미 → 영원시티 난천(`풀베기`)·유채(`포레스트배지`) → 갤럭시 영원빌딩 쥬피터
+    - 206~207번도로 → 연고시티 난천·멜리사(`렐릭배지`) → 209번도로 용식 3차전·신수유적(`안개제거`) → 210~215번도로 → 장막시티 자두(`코블배지`, `공중날기`)
+    - 214~213번도로 → 들판시티 용식 4차전 → 맥실러(`펜배지`) → 비전신약 → 봉신마을 태홍 1차전(`파도타기`)
+    - 218번도로·운하시티 용식 5차전 → 동관(`마인배지`) → 강철섬 현이(`괴력`) → 운하도서관 폭발 → 입지호수 새턴 → 진실호수 마스 2차
+    - 216~217번도로 → 선단시티 무청(`글레이셜배지`, `락클라임`) → **예지호수(`ch11_lake_acuity`: 쥬피터에게 진 용식의 다짐)**
+    - 장막시티 갤럭시단 본부 태홍 2차(**마스터볼 보상**)·새턴 2차 → 천관산(핸섬) → 창기둥(용식 회복·붉은쇠사슬·마스·쥬피터)
+    - 깨어진세계 태홍 3차 최종전 → 기라티나 오리진폼 Lv.47(포획 가능, 하이퍼볼 5개 지원) + 난천 명대사
+    - 222번도로 → 물가시티 대엽·전진(`비컨배지`, 규리 `폭포오르기`) → 223번수로 → 챔피언로드(용식 6차전)
+    - 사천왕 충호·들국화·대엽·**오엽** → 챔피언 난천 → 전당 등록(`championCleared = true`)
+    - 엔딩 후: 파이트에리어(용식 재대결) → 하드마운틴(마스·히드런 Lv.70) → 챔피언 난천 재대결
+    - 주요 보스 에이스 포켓몬에 `자뭉열매`/`오랭열매` 장착(`battle.mjs`에서 `heldItem` 유지).
+  - **9세대 현대화**: 비전 머신 8종(`바위깨기`/`풀베기`/`안개제거`/`공중날기`/`파도타기`/`괴력`/`락클라임`/`폭포오르기`)은 기술 슬롯·비전 포켓몬 없이 스토리 진행으로 자동 해금. 9세대 학습장치(출전 100%, 대기 50%), 물리/특수 분화, 특성, 지닌물건, 날씨, 상태이상, 9세대 포획 공식, 9세대 도구 수치 반영.
+  - **학습 포인트 연동 (`api.points`)**:
+    - 배틀 턴당 `1 P` 소모 (도망·기절 후 강제 교체·무효 입력은 `0 P`).
+    - `0 P`일 때는 라이브 배틀 상태를 유지한 채 안내 배너(`카드 학습` / `상태 확인` / 야생 시 `도망`) 표시, 포인트를 모으면 바로 재개 가능.
+    - 포켓몬센터 `5 P` 회복 (전멸 시 `5 P` 미만이면 응급 무료 회복 안전망; 스토리 무료 회복 구간 별도 지원).
+    - 스프레이는 걸음 수 대신 **야생 스킵(트레이너 직행)**: `repel`=3회, `super-repel`=6회, `max-repel`=해당 도로 끝까지(`99`).
+  - **지방 허브 & 교차 지방 규칙**: 신오지방 플레이 가능, 나머지 8개 지방(관동·성도·호연·하나·칼로스·알로라·가라르·팔데아)은 회색 비활성 `준비중`. 타 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾어 `championCleared === true`가 되어야 PC `전국 은행`(`crossRegionBank`)에서 다른 지방 포켓몬을 꺼내 쓸 수 있다.
 
-## 3. 기술 약속 요약 (자세히는 `BRIDGE.md`)
+## 3. 코드·데이터 구조 맵
 
-- 게임 등록: `games/index.mjs`의 `GAMES`에 `{id:'pokemon', name:'포켓몬', entry:'./pokemon/main.mjs'}` 한 줄. 지금은 빈 목록이라 설정에 게임 모드 스위치가 아직 안 보인다. 등록하는 순간 생긴다.
-- 진입 모듈: `export function mount(host, api)` → `{unmount, pause, resume}`(모두 선택). 다른 메뉴로 가면 `pause`, 돌아오면 같은 화면을 다시 붙이고 `resume`.
-- `api.points.balance()` / `api.points.spend(n, 이유)`(모자라면 false) / `api.points.onChange(cb)`.
-- `api.store.get()/set()`: 이 게임·이 계정의 작은 JSON 저장. 큰 데이터는 자기 IndexedDB(`dc-game-<id>`).
-- `api.toast(글)`, `api.theme()`(light/dark).
-- 게임 데이터는 지금 **기기별**이다(폰과 컴퓨터가 따로). 계정 동기화가 필요하면 요청함에.
+- `public/v2/games/pokemon/`
+  - `main.mjs`: 진입 모듈 `export async function mount(host, api)` → `{ pause, resume, unmount }`. JSON 싱글턴 캐시(`loadDB`), `toViewBattle` 어댑터, `reopenIfOpen` 비동기 모달 경쟁 방지 가드, `localhost`/`127.0.0.1` 전용 테스트 훅 `window.__pkDebug`(운영 호스트 비활성).
+  - `engine/` (순수 ES 모듈 — `pokemon`/`battle`/`story`는 DOM 무의존, Node에서 직접 import 가능):
+    - `state.mjs`: 자체 IndexedDB `dc-game-pokemon`(objectStore `saves`, 키 `api.store.key`) + `api.store` 경량 요약 미러. `startNewRegion`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
+    - `pokemon.mjs`: 개체 생성, 능력치/성격/경험치 곡선, 타입 상성, 9세대 학습장치(`grantExpToParty`), 기술 습득·교체, 레벨·도구 진화.
+    - `battle.mjs`: 9세대 턴 시뮬레이터(`createBattle`, `stepBattle`), `turnCost` 반환, 특성·지닌물건(보스 열매 포함)·날씨·스크린·상태이상·연속기·발버둥·14종 볼 포획 공식·스마트 AI·상금(`prizeMult × 4 × 최고레벨`, 부적금화 ×2).
+    - `story.mjs`: `getStage`, `getStageProgressSummary`, `pickStarter`, `advanceStage`(마을 진입 시 보상/플라이/마트 티어 지급 후 타운 허브 정지), `rollWildEncounter`, `applyRepel`, `usePokemonCenter`, `unlockHM`, `flyTo`, 상점(`getMartStock`, `buyItem` 몬스터볼 10개당 프레미어볼 +1, `sellItem`), 필드 아이템 사용, 전당 등록.
+  - `ui/`:
+    - `assets.mjs`: `new URL('../assets/', import.meta.url)` 기반 경로 해석 + `sdGen5` fallback, 18타입 색/한글, 상태이상 한글, 안전한 `el()` DOM 헬퍼(`innerHTML` 미사용).
+    - `stage.mjs`: 상단 헤더, 7개 퀵 메뉴, 경로 진행 바, DS `16:10` 픽셀 배틀 무대(배경·바닥·화자 모드·날씨/필드 칩·HUD·6볼 도트·EXP 바·볼 투척/흔들림/포획 FX·VS 컷인), 타이프라이터 대화창, 취소 가능한 `playBattleEvents`.
+    - `battle_controls.mjs`: `story`/`starter`/`town`/`route`/`battle`(`root`/`moves` 실시간 상성 배지/`bag`/`party`)/`postgame`/`whiteout` + `0 P` 대기 배너.
+    - `menus.mjs`: `<style id="pk-menus-style">` 스코프 주입, 12종 모달(`region-hub`, `starter-picker`, `town-map`, `bag` 7탭+비전스킬 8종, `party`+4탭 상세, `pc-box`+잠금/해제 `전국 은행`, `pokedex` 210, `trainer-card`+`badge_case.png` 실측 홈 좌표 8배지, `shop`, `move-learn`, `evolution`, `hall-of-fame`).
+  - `style.css`: 모든 규칙이 `.game-host[data-game="pokemon"]` 및 `html[data-theme="dark"]` 하위로 엄격 스코핑. 데스크톱 `1280×800` 한 화면 수납, 모바일 `390×844` 가로 오버플로우 없음, `prefers-reduced-motion` 대응.
+  - `data/` (`0.66 MB`): `pokedex.json`(232종·신오도감 210), `moves.json`(457기술), `abilities.json`(99특성), `items.json`(119도구), `rules.json`, `regions.json`, `sinnoh_story.json`(17장 48스테이지).
+  - `assets/` (`2.26 MB`): `bg/`(19), `grounds/`(38), `pokemon/{front,back,box}/`(232×3), `trainers/`(48, Showdown `rowan`/`johanna`/`pokemoncenterlady`/`clerk` 포함), `items/`(119), `maps/`(`town_map.png`, `fly_map.png`, `fly_locations.json`), `ui/`(`badge_case.png`, 투명 크롭 `badge_1..8.png`, `ball_throws/*.png`, `status_icons.png`).
+- `tests/browser/games-pokemon.spec.mjs`: 포켓몬 전체 핵심 루프·포인트 연동·7개 메뉴·전국 은행 잠금/해제·모바일 오버플로우·pause/resume/unmount E2E 테스트.
 
-## 4. 작업 규칙
+## 4. 로컬 참고 자료 & 스크립트 위치 (재효 님 맥 전용, git 미포함)
 
-- 고치는 곳은 `public/v2/games/` 안과 `tests/browser/games-*.spec.mjs`뿐. 밖의 파일은 읽기만 한다.
-  - 예외: 배포할 때 `node scripts/release.mjs 이름`이 `sw.js`·`index.html`·`app.mjs`·`style.css`의 릴리스 번호를 함께 바꾼다. 이건 괜찮다.
-- 학습 기록(사이트 state·IndexedDB·Firestore)과 포인트 저장소(`dc-points:*`)를 직접 건드리지 않는다. 포인트는 `api.points`로만.
-- 테스트는 브라우저 테스트(`tests/browser/games-*.spec.mjs`)로 쓴다. `npm test`는 사이트 단위 테스트만 돌리므로 거기에 넣지 않는다. 가짜 게임 목록은 `window.__dcSetGames([...])`(운영 호스트가 아닐 때만). 예시는 `tests/browser/v2.spec.mjs`의 '학습 포인트: …' 테스트.
-- 배포: 저장소 루트 `CLAUDE.md` 1장(배포 파이프라인)과 커밋 방법만 따른다. 나머지 장은 카드 채팅용이다.
-  - 작업 시작과 push 전에 `git pull --rebase origin main`(카드 채팅도 main에 push). 릴리스 번호가 겹쳐 충돌하면 pull 후 release를 다시 돌린다.
-  - 게임 폴더만 바꾼 push는 커밋 메시지에 `[fast]`를 넣어 빠르게 배포해도 된다(브라우저 테스트는 뒤에서 돈다).
-  - `gh run watch <id> --exit-status`로 CI 결과를 본 뒤 보고한다.
-- 게임 CSS는 게임 폴더 안 파일로 두고 선택자는 `.game-host` 아래로만. 사이트 색 변수(`--surface --ink --muted --line --sub`)를 쓰면 라이트·다크가 맞는다.
-- 저장소가 **공개**다. 비밀 키를 커밋하지 않는다.
-- 포켓몬은 저작권이 있는 캐릭터다. 공식 그림은 공개 저장소에 넣어도 된다(2026-12-20 재효 님 결정). 음원은 넣기 전에 사용자와 먼저 상의한다(사이트의 공유 드라이브 덱은 외부 사진 주소를 쓰고 있다).
+- **`.claude/ref/`** (`.git/info/exclude`로 git 제외됨):
+  - `GAME_DESIGN_DIRECTION.md`
+  - `pokemon-gen9/`: 1~9세대 도구 `2,223`종 구체 수치(`items_mechanics.jsonl`/`.csv`), `moves_mechanics.jsonl`, `machines_enriched.jsonl`, 160×160 원본 이미지(`Pokemon_Gen9_AI/images/`)
+  - `pokemon-gen9-pokedex/`: 1~9세대 `1,351`종(리전폼 58·메가진화 97·거다이 34 포함) 도감(`pokemon.jsonl`), `920`기술(`moves_all.jsonl`), `315`특성(`abilities.jsonl`), `learnsets_pt.json`, `learnsets_latest.json`, `core_rules.json`, `sprites_option_a_manifest.json`
+  - `pokemon-pt/`: Pt `7,303` PNG, 실제 DS UI `258`장(`ui/`), `encounters.json`(158맵), `mart_shops.json`, `trainer_prize_multipliers.json`, `story_chapters.json`, `pt_guide.txt`, `pt_complete_guide.txt`(`포켓몬스터 Pt 완전 정리.pdf` 전문 추출, 48,883줄)
+- **`/Users/songjaehyo/Downloads/`**: 원본 PDF/ZIP (`포켓몬스터 Pt 완전 정리.pdf`, `Pokemon_Pt_Atlas.pdf`, `Pokemon_Pt_AI.zip`, `Pokemon_Gen9_AI.zip`, `포켓몬 도구·기술머신 총정리 (1~9세대).pdf`).
+- **빌드·엔진 테스트 스크립트** (재효 님 맥 이전 세션 scratch 폴더):
+  `/Users/songjaehyo/Library/Application Support/orca/agy-sessions/820f99046de7af838bea5d80b7292113/brain/fefff1ab-80df-4fc5-8049-385da1445a60/scratch/`
+  - `build_pokemon_game_bundle.py`: `.claude/ref/` → `public/v2/games/pokemon/{data,assets}/` 번들 생성 및 깨진 참조 0건 검증
+  - `test_pokemon_engine.mjs`: 순수 엔진 8개 테스트 스위트 (`node ...`로 실행)
+  - 다른 기기/세션에서 이 scratch 폴더가 없으면 `public/v2/games/pokemon/data/*.json`을 직접 편집하거나 새 스크립트를 작성하면 된다.
 
-## 5. 카드 채팅과 소통하는 법
+## 5. 작업 규칙 & `BRIDGE.md` 요약 & 카드 채팅 소통
 
-- **요청함 `public/v2/games/REQUESTS.md`**에 한 줄 쓰고, 사용자에게 "카드 채팅에 요청함 확인시켜 주세요"라고 말한다.
-- 형식: `- [ ] 날짜 · 게임 → 카드 · 내용`. 처리한 쪽이 `[x]`와 `→ 답:`을 적는다. 지우지 않는다.
-- 약속(`BRIDGE.md`)은 카드 채팅이 관리한다. 바뀌면 버전이 올라가고 요청함에 알림이 남는다. 작업 시작 때마다 확인한다.
-- 요청해 볼 만한 것(필요해지면): 학습 화면 안 게임 칸, 카드를 풀 때마다 정답/오답 신호, 게임 데이터·포인트 계정 동기화, 오프라인용 게임 파일 미리 받기.
+- **수정 범위**: `public/v2/games/` 안과 `tests/browser/games-*.spec.mjs`만 수정.
+  - 예외 1: `node scripts/release.mjs <이름>` 실행 시 `public/v2/{sw.js,index.html,app.mjs,style.css}`의 릴리스 번호가 갱신된다.
+  - 예외 2(기완료): `pokemon` 등록으로 인해 `tests/browser/v2.spec.mjs` **1795행**에 `await page.evaluate(()=>window.__dcSetGames([]));` 1줄을 추가해 빈 게임 목록 검증을 유지하고 `REQUESTS.md`에 기록했다.
+- **절대 건드리지 않을 것**: `ctx.state`, 사이트 IndexedDB(`dailycards`), Firestore, `dc-points:*`. 포인트는 `api.points`로만, 세이브는 `api.store` / `dc-game-pokemon`에만.
+- **`BRIDGE.md` v1**: `mount(host, api)` → `{ unmount, pause, resume }`, `api.points.{balance, spend, onChange}`, `api.store.{get, set, key}`, `api.toast`, `api.theme`.
+- **카드 채팅 소통**: 요청은 `public/v2/games/REQUESTS.md`에 `- [ ] 날짜 · 게임 → 카드 · 내용`으로 남기고 사용자에게 확인을 부탁한다.
+- **공개 저장소**: 비밀 키 커밋 금지. 포켓몬 공식 이미지는 공개 저장소에 넣어도 됨(2026-12-20 재효 님 결정). 음원은 넣기 전에 사용자와 먼저 상의.
 
-## 6. 환경 메모
+## 6. 테스트·검증·배포 방법 & 알려진 함정
 
-- 셸에서 운영 사이트는 프록시로 막힌다(403). 운영 확인은 사용자 크롬(Claude in Chrome)으로, 읽기만.
-- `npx playwright install`이 막혀 있으니 브라우저 테스트는 `PW_CHANNEL=chrome`(/usr/bin/google-chrome)으로.
-  예: `timeout 150 env PW_CHANNEL=chrome npx playwright test --reporter=line --timeout=40000 -g "games"`
-- 화면 확인용 하니스 도구는 저장소 `dev/harness/`에 있다(`helpers.mjs`의 `open`, `shot` 등). 파일 안 경로가 `/home/claude/tools`·`/home/claude/-`로 고정돼 있어서, 쓰려면 `cp -r dev/harness /home/claude/tools`(저장소가 다른 곳이면 `/home/claude/-`로 심볼릭 링크).
+- **문법·사이트 단위 테스트**:
+  ```bash
+  find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;
+  npm test
+  ```
+- **포켓몬 E2E 브라우저 테스트**:
+  ```bash
+  PW_CHANNEL=chrome npx playwright test tests/browser/games-pokemon.spec.mjs --reporter=line --timeout=60000
+  ```
+  스크린샷을 저장하려면 `PK_SHOTS_DIR=/tmp/pk-shots` 환경변수를 지정한다(미지정 시 저장 생략 — Linux CI 호환).
+- **릴리스·푸시·CI 확인**:
+  ```bash
+  git pull --rebase --autostash origin main
+  node scripts/release.mjs <이름>
+  git -c http.postBuffer=524288000 -c http.version=HTTP/1.1 -c push.negotiate=true push origin HEAD:main
+  gh run watch <run-id> --repo songjh000043-max/- --exit-status
+  ```
+  게임 폴더 변경은 커밋 메시지에 `[fast]`를 넣을 수 있다(`.md`만 수정한 커밋은 `paths-ignore`로 재배포하지 않음).
+- **알려진 함정 모음**:
+  1. `ui/ball_throws/*.png`는 단일 아이콘이 아니라 `32×185` 세로 스프라이트 시트다(`.pk-ball-sprite`에서 프레임 크롭 처리됨).
+  2. `badge_case_sprites.png`는 64px가 아니라 **65px**(64px + 1px 검은 구분선) 간격이다.
+  3. Showdown `gen5-back/`의 9세대 포켓몬(`#906~#1025`, 팔데아폼)은 실제 뒷모습이 아니라 좌우 반전된 앞모습이다(팔데아 추가 시 참고).
+  4. `main.mjs`의 `reopenIfOpen` 가드: `await persist()` 완료 뒤 모달을 재렌더할 때, 사용자가 이미 `Escape`로 닫은 모달이 다시 열리지 않도록 유지한다.
+  5. `tests/browser/v2.spec.mjs`의 `학습 포인트` 시험 모드 연속 Enter 검증은 로컬 macOS에서 가끔 타이밍 레이스가 나지만 GitHub Actions CI 4개 샤드에서는 정상 통과한다(`study.mjs`는 건드리지 말 것).
+  6. 사천왕 Lucian 이름은 `포켓몬스터 Pt 완전 정리.pdf`에 `오곤`으로 적혀 있으나, 현재 한국 공식 표기 **`오엽`**을 사용한다.
+  7. 대용량 PNG를 여러 장 푸시할 때 HTTPS `HTTP 401 curl 56`으로 끊길 수 있으니 위 `http.postBuffer=524288000 -c http.version=HTTP/1.1` 옵션을 붙인다.
+  8. 셸 프록시에서 운영 사이트 접근은 403으로 막힐 수 있다. 운영 확인은 사용자 크롬으로 읽기만.
+
+## 7. 다음 AI를 위한 이어받기 우선순위 (백로그)
+
+1. **추가 지방 제작 (관동·성도·호연·하나·칼로스·알로라·가라르·팔데아)**:
+   - `regions.json`에서 해당 지방 `playable: true` 전환 → `<region>_story.json` 작성 → `startNewRegion`으로 지방별 독립 세이브(타 지방 이동 시 처음부터 육성, 해당 지방 챔피언 클리어 후 `crossRegionBank` 잠금 해제).
+   - 6~9세대·리전폼은 `.claude/ref/pokemon-gen9-pokedex/sprites_option_a_manifest.json`의 Showdown `gen5/` 도트 활용, 번들 용량 관리 유의.
+2. **신오지방 디테일 고도화(선택)**:
+   - `pt_complete_guide.txt`에 정리된 관장·사천왕·챔피언·갤럭시단의 **실제 전용 기술배치(moves)** 반영(현재는 레벨업 기준 자동 편성).
+   - 보스 트레이너 회복약 사용 AI, 배틀 이펙트/날씨 시각 연출 강화, 비전 스킬 필드 보너스 이벤트 추가.
+   - 음원은 사용자와 먼저 상의 후 진행.
+3. **카드 채팅 연동 요청 후보 (`REQUESTS.md`)**:
+   - 게임 세이브·포인트 클라우드 동기화(현재 게임 세이브는 기기별 IndexedDB 보관)
+   - 학습 화면 내 게임 연동 또는 오프라인용 게임 파일 프리캐시.
