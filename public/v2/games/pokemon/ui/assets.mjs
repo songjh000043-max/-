@@ -191,6 +191,22 @@ export function getSpriteBottomTrim(relPathOrUrl) {
   return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
 }
 
+/**
+ * Pt-original float/shadow pose of a sprite: `{ bottomTrim, addlY, floatLift, shadow, shadowX }`.
+ * Trainers/unknown → no shadow; front sprites missing from the `pose` map → small shadow, no lift.
+ */
+export function getSpritePose(relPathOrUrl) {
+  const bottomTrim = getSpriteBottomTrim(relPathOrUrl);
+  const key = normalizeAssetRel(relPathOrUrl);
+  if (!key.startsWith('pokemon/front/')) return { bottomTrim, addlY: 0, floatLift: 0, shadow: 'none', shadowX: 0 };
+  const table = spriteMetrics?.pose;
+  const hit = table?.[key] || table?.[key.replace(/_shiny(\.[a-z0-9]+)$/i, '$1')];
+  if (!hit) return { bottomTrim, addlY: 0, floatLift: 0, shadow: 'small', shadowX: 0 };
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const shadow = ['none', 'small', 'medium', 'large'].includes(hit.shadow) ? hit.shadow : 'small';
+  return { bottomTrim, addlY: num(hit.addlY), floatLift: num(hit.floatLift), shadow, shadowX: num(hit.shadowX) };
+}
+
 /** Geometry of an enemy pad PNG: `{ w, h, centerYRatio, opaqueTopRatio, opaqueBottomRatio, empty? }`. */
 export function getEnemyBaseMeta(relPathOrUrl) {
   const key = normalizeAssetRel(relPathOrUrl);

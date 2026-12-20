@@ -3,8 +3,18 @@
  * Zero DOM dependency; state is fully JSON-serializable for IndexedDB saves.
  */
 
-import { createMon, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
-import { markCaught, markSeen, PARTY_CAPACITY, refillDevBag, storeMonInPC } from './state.mjs';
+import { calcStats, createMon, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
+import {
+  EV_STAT_MAX,
+  EV_TOTAL_MAX,
+  markCaught,
+  markSeen,
+  normalizeEvs,
+  PARTY_CAPACITY,
+  refillDevBag,
+  STAT_KEYS,
+  storeMonInPC,
+} from './state.mjs';
 
 const STRUGGLE_MOVE = {
   slug: 'struggle',
@@ -448,6 +458,7 @@ function pullNewStatsIntoBattleMon(regionState, battle) {
     bMon.level = src.level;
     bMon.exp = src.exp;
     bMon.stats = clone(src.stats);
+    if (src.evs) bMon.evs = clone(src.evs);
     bMon.maxHp = src.maxHp;
     bMon.hp = src.hp;
     bMon.happiness = src.happiness;
@@ -1279,10 +1290,72 @@ function findNextHealthyIndex(team, excludeIdx = -1) {
   return team.findIndex((m, idx) => idx !== excludeIdx && m && m.hp > 0);
 }
 
+/** EV yield of a defeated species: its highest base stat(s), +1 / +2 / +3 by base-stat total (<450 / <530 / ≥530). */
+export function getEvYield(species) {
+  const base = species?.baseStats;
+  if (!base) return {};
+  const bst = STAT_KEYS.reduce((sum, k) => sum + (Number(base[k]) || 0), 0);
+  const amount = bst >= 530 ? 3 : bst >= 450 ? 2 : 1;
+  const top = Math.max(...STAT_KEYS.map((k) => Number(base[k]) || 0));
+  const yieldMap = {};
+  for (const k of STAT_KEYS) if ((Number(base[k]) || 0) === top) yieldMap[k] = amount;
+  return yieldMap;
+}
+
+/**
+ * Adds `yieldMap` EVs to `mon` (252 per stat, 510 total). Recomputes stats when something changed;
+ * a fainted Pokémon stays fainted and a living one only gains the HP its max HP grew by.
+ * Returns the EVs actually added (empty object when nothing changed).
+ */
+export function applyEvGain(db, mon, yieldMap) {
+  const gained = {};
+  if (!mon || !yieldMap) return gained;
+  mon.evs = normalizeEvs(mon.evs);
+  let total = STAT_KEYS.reduce((sum, k) => sum + mon.evs[k], 0);
+  for (const k of STAT_KEYS) {
+    const want = Math.max(0, Math.floor(Number(yieldMap[k]) || 0));
+    const add = Math.min(want, EV_STAT_MAX - mon.evs[k], EV_TOTAL_MAX - total);
+    if (add <= 0) continue;
+    mon.evs[k] += add;
+    total += add;
+    gained[k] = add;
+  }
+  if (!Object.keys(gained).length) return gained;
+  const species = getSpecies(db, mon.key);
+  if (!species) return gained;
+  const oldMax = mon.maxHp ?? mon.stats?.hp ?? 0;
+  const stats = calcStats(species, mon.level, mon.ivs || {}, mon.evs, mon.nature, db?.rules);
+  mon.stats = stats;
+  mon.maxHp = stats.hp;
+  if ((mon.hp ?? 0) <= 0) mon.hp = 0;
+  else mon.hp = clamp(mon.hp + Math.max(0, stats.hp - oldMax), 1, stats.hp);
+  return gained;
+}
+
+/** Gives EVs to the living participants (or the first living party member) of the region party. Never in dev mode. */
+function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
+  if (battle?.devMode === true || regionState?.devMode === true) return;
+  if (!regionState || !Array.isArray(regionState.party)) return;
+  const yieldMap = getEvYield(getSpecies(db, defeatedEnemy?.key));
+  if (!Object.keys(yieldMap).length) return;
+  const participants = Array.isArray(battle.participants) && battle.participants.length ? new Set(battle.participants) : null;
+  const firstLivingIdx = regionState.party.findIndex((m) => m && m.hp > 0);
+  regionState.party.forEach((mon, i) => {
+    if (!mon || mon.hp <= 0) return;
+    if (participants ? !participants.has(mon.uid) : i !== firstLivingIdx) return;
+    const gained = applyEvGain(db, mon, yieldMap);
+    if (Object.keys(gained).length) {
+      if (!Array.isArray(battle.evGains)) battle.evGains = [];
+      battle.evGains.push({ uid: mon.uid, gained });
+    }
+  });
+}
+
 function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
   syncPlayerTeamToRegion(battle, regionState);
   // Developer mode never grants EXP, so no level-up, move or evolution can follow either.
   if (battle.devMode === true || regionState?.devMode === true) return;
+  awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events);
   const isTrainer = battle.kind === 'trainer' || battle.kind === 'boss';
   const isWildBoss = battle.kind === 'wildBoss';
   const expRes = grantExpToParty(db, regionState, defeatedEnemy, isTrainer, isWildBoss, battle.participants);

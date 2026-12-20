@@ -5,6 +5,7 @@ import {
   getEnemyBaseMeta,
   getPokemonSprite,
   getSpriteBottomTrim,
+  getSpritePose,
   getTrainerSprite as trainerSpriteFn,
   STATUS_LABELS,
 } from './assets.mjs';
@@ -15,7 +16,7 @@ const QUICK_MENUS = [
   { id: 'party', label: '포켓몬' },
   { id: 'pc', label: 'PC' },
   { id: 'pokedex', label: '도감' },
-  { id: 'cards', label: '카드' },
+  { id: 'cards', label: '트레이너 카드' },
   { id: 'regions', label: '지방' },
 ];
 
@@ -175,6 +176,13 @@ function resolveEnemyParty(battle) {
   return [];
 }
 
+// Falls back to the active mon alone so the player tray never disappears mid-battle.
+function resolvePlayerParty(battle, activeMon) {
+  if (Array.isArray(battle?.playerParty) && battle.playerParty.length) return battle.playerParty;
+  if (Array.isArray(battle?.player?.party) && battle.player.party.length) return battle.player.party;
+  return activeMon ? [activeMon] : [];
+}
+
 function resolveTrainer(battle) {
   if (!battle) return null;
   if (battle.kind === 'wild' || battle.isWild === true) return null;
@@ -319,6 +327,9 @@ export function createStageUI(host, callbacks = {}) {
   // the lunge / hit / faint animations.
   const enemyFoot = el('div', { class: 'pk-sprite-foot' }, [enemySprite]);
   const enemyActor = el('div', { class: 'pk-actor pk-actor-enemy' }, [enemyFoot]);
+  // Pt-style foot shadow: a stage child (not an actor child), so it stays glued to the pad ellipse
+  // centre while the sprite floats, lunges or gets hit.
+  const enemyShadow = el('div', { class: 'pk-enemy-shadow', 'aria-hidden': 'true', dataset: { shadow: 'none' } });
 
   // Player actor
   const playerSprite = el('img', { class: 'pk-sprite pk-sprite-player', alt: '', decoding: 'async', draggable: 'false' });
@@ -342,8 +353,14 @@ export function createStageUI(host, callbacks = {}) {
 
     const statusBadge = el('span', { class: 'pk-status-chip', hidden: true });
     const hpText = el('span', { class: 'pk-hp-text' });
-    // Enemy trainer party: Pt-style 6-slot ball tray hanging under the card.
-    const partyDots = el('div', { class: 'pk-ball-tray pk-party-dots', role: 'img', hidden: true });
+    // Pt-style 6-slot ball tray: hangs under the enemy card (trainer battles only) and sits on top
+    // of the player card (every battle).
+    const partyDots = el('div', {
+      class: side === 'enemy' ? 'pk-ball-tray pk-party-dots' : 'pk-ball-tray',
+      role: 'img',
+      hidden: true,
+      dataset: { pkTray: side },
+    });
     const metaRow = el('div', { class: 'pk-hud-meta' }, [statusBadge, hpText]);
 
     const stagesRow = el('div', { class: 'pk-stages-row' });
@@ -354,7 +371,7 @@ export function createStageUI(host, callbacks = {}) {
     const card = el(
       'div',
       { class: `pk-hud pk-hud-${side}`, hidden: true },
-      [topRow, hpRow, metaRow, stagesRow, expBar, side === 'enemy' ? partyDots : null],
+      [topRow, hpRow, metaRow, stagesRow, expBar, partyDots],
     );
 
     return { card, name, shiny, gender, lv, hpFill, hpText, statusBadge, partyDots, stagesRow, expFill };
@@ -397,6 +414,7 @@ export function createStageUI(host, callbacks = {}) {
     enemyGroundImg,
     playerGroundImg,
     weatherPill,
+    enemyShadow,
     enemyActor,
     playerActor,
     enemyHud.card,
@@ -720,7 +738,7 @@ export function createStageUI(host, callbacks = {}) {
     row.replaceChildren(...chips);
   }
 
-  function updatePartyDots(container, party) {
+  function updatePartyDots(container, party, labelPrefix = '남은 포켓몬') {
     if (!Array.isArray(party) || party.length === 0) {
       container.hidden = true;
       container.replaceChildren();
@@ -745,11 +763,11 @@ export function createStageUI(host, callbacks = {}) {
       slots.push(slot);
     }
     container.replaceChildren(...slots);
-    container.setAttribute('aria-label', `남은 포켓몬 ${aliveCount}/${total}`);
+    container.setAttribute('aria-label', `${labelPrefix} ${aliveCount}/${total}`);
     container.hidden = false;
   }
 
-  function renderHud(hud, db, mon, side, enemyParty, showDots) {
+  function renderHud(hud, db, mon, side, party, showDots) {
     if (!mon) {
       hud.card.hidden = true;
       return;
@@ -773,9 +791,10 @@ export function createStageUI(host, callbacks = {}) {
 
     if (side === 'enemy') {
       hud.hpText.textContent = `${Math.ceil(pct)}%`;
-      updatePartyDots(hud.partyDots, showDots ? enemyParty : []);
+      updatePartyDots(hud.partyDots, showDots ? party : []);
     } else {
       hud.hpText.textContent = `HP ${hp}/${maxHp}`;
+      updatePartyDots(hud.partyDots, showDots ? party : [], '내 남은 포켓몬');
       if (hud.expFill) {
         const expPct = computeExpPct(db, mon, species);
         hud.expFill.style.width = `${expPct.toFixed(1)}%`;
@@ -890,8 +909,14 @@ export function createStageUI(host, callbacks = {}) {
   /** Lowers the enemy sprite by its transparent bottom rows so the feet touch the actor's baseline. */
   function syncEnemyFoot() {
     const trim = lastEnemySpriteSrc ? getSpriteBottomTrim(lastEnemySpriteSrc) : 0;
-    const scale = enemySprite.classList.contains('pk-is-trainer') ? TRAINER_SPRITE_SCALE : 1;
+    const isTrainer = enemySprite.classList.contains('pk-is-trainer');
+    const scale = isTrainer ? TRAINER_SPRITE_SCALE : 1;
     enemyActor.style.setProperty('--pk-bottom-trim', String(Math.round(trim * scale * 10000) / 10000));
+    // Pt pose: floaters hover above the pad by floatLift (addlY / 80), the shadow stays on the pad.
+    const pose = lastEnemySpriteSrc && !isTrainer ? getSpritePose(lastEnemySpriteSrc) : null;
+    enemyActor.style.setProperty('--pk-float-lift', String(pose ? pose.floatLift : 0));
+    enemyShadow.dataset.shadow = pose ? pose.shadow : 'none';
+    enemyShadow.style.setProperty('--pk-shadow-x', String(pose ? pose.shadowX : 0));
   }
 
   function setDialogueProgress(text) {
@@ -1168,7 +1193,7 @@ export function createStageUI(host, callbacks = {}) {
     const enemyParty = resolveEnemyParty(battle);
 
     renderHud(enemyHud, db, eMon, 'enemy', enemyParty, Boolean(trainer));
-    renderHud(playerHud, db, pMon, 'player', [], false);
+    renderHud(playerHud, db, pMon, 'player', resolvePlayerParty(battle, pMon), true);
     updateWeatherPill(battle);
     applyBattleSprites(db, battle, playerGenderState);
   }
@@ -1412,7 +1437,7 @@ export function createStageUI(host, callbacks = {}) {
             const src = sp ? getPokemonSprite(sp, 'back', mon.shiny === true) : '';
             lastPlayerSpriteSrc = src;
             setImgIfChanged(playerSprite, src);
-            renderHud(playerHud, db, mon, 'player', [], false);
+            renderHud(playerHud, db, mon, 'player', resolvePlayerParty(battle, mon), true);
           }
         }
         if (!(await wait(240, token))) return false;

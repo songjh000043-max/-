@@ -12,7 +12,7 @@ import {
   getUsableEvoTargets,
   healParty,
 } from './pokemon.mjs';
-import { markCaught, markSeen } from './state.mjs';
+import { markCaught, markSeen, NATIONAL_DEX_STAGE_ID } from './state.mjs';
 
 export const STARTER_SLUGS = Object.freeze({
   387: 'turtwig',
@@ -354,6 +354,12 @@ function finalizeStage(db, regionState, stage) {
   if (!Array.isArray(regionState.completedStages)) regionState.completedStages = [];
   if (!regionState.completedStages.includes(stage.id)) {
     regionState.completedStages.push(stage.id);
+  }
+
+  // Professor Oak upgrades the Sinnoh Pokédex to the National Pokédex in this post-game stage.
+  if (stage.id === NATIONAL_DEX_STAGE_ID && !regionState.nationalDex) {
+    regionState.nationalDex = true;
+    unlocked.nationalDex = true;
   }
 
   let movedTo = null;

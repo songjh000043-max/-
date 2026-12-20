@@ -142,10 +142,39 @@ function normalizeMarkings(raw) {
   return MON_MARKINGS.map((_, i) => raw?.[i] === true);
 }
 
+export const STAT_KEYS = Object.freeze(['hp', 'atk', 'def', 'spa', 'spd', 'spe']);
+export const IV_MAX = 31;
+export const EV_STAT_MAX = 252;
+export const EV_TOTAL_MAX = 510;
+
+/** Always a full 6-key `{ hp, atk, def, spa, spd, spe }` of integers in `0..max` (missing / bad keys → 0). */
+export function normalizeStatBlock(raw, max) {
+  const out = {};
+  for (const k of STAT_KEYS) {
+    const n = Math.floor(Number(raw?.[k]));
+    out[k] = Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : 0;
+  }
+  return out;
+}
+
+/** Normalizes EVs to 0..252 each and trims the overflow beyond the 510 total (from the last stat backwards). */
+export function normalizeEvs(raw) {
+  const evs = normalizeStatBlock(raw, EV_STAT_MAX);
+  let excess = STAT_KEYS.reduce((sum, k) => sum + evs[k], 0) - EV_TOTAL_MAX;
+  for (let i = STAT_KEYS.length - 1; i >= 0 && excess > 0; i -= 1) {
+    const cut = Math.min(evs[STAT_KEYS[i]], excess);
+    evs[STAT_KEYS[i]] -= cut;
+    excess -= cut;
+  }
+  return evs;
+}
+
 /** Fills in the optional per-Pokémon fields; nickname, metLocation and everything else stay untouched. */
 function normalizeMonMeta(mon) {
   if (!isObject(mon)) return mon;
   mon.markings = normalizeMarkings(mon.markings);
+  mon.ivs = normalizeStatBlock(mon.ivs, IV_MAX);
+  mon.evs = normalizeEvs(mon.evs);
   if (mon.heldItem === undefined) mon.heldItem = null;
   return mon;
 }
@@ -201,6 +230,22 @@ export function storeMonInPC(rs, mon) {
   return { ok: true, mon, boxIdx: placed?.boxIdx ?? null, slotIdx: placed?.slotIdx ?? null, overflow: !placed };
 }
 
+/**
+ * Stage where Professor Oak upgrades the Sinnoh Pokédex to the National Pokédex
+ * (first post-game stage after the Hall of Fame, `data/sinnoh_story.json`).
+ */
+export const NATIONAL_DEX_STAGE_ID = 'pg_fight_area';
+
+/** True once the Oak National-Dex stage is in `completedStages` (also covers old saves). */
+export function isOakNationalDexCleared(rs) {
+  return Array.isArray(rs?.completedStages) && rs.completedStages.includes(NATIONAL_DEX_STAGE_ID);
+}
+
+/** National Pokédex available: developer mode, the saved flag, or the Oak stage already cleared. */
+export function hasNationalDex(rs, devMode = false) {
+  return Boolean(devMode || rs?.nationalDex || isOakNationalDexCleared(rs));
+}
+
 export function createEmptyRegionState(regionId = 'sinnoh') {
   const isSinnoh = regionId === 'sinnoh';
   return {
@@ -226,6 +271,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     pokedexSeen: [],
     pokedexCaught: [],
     championCleared: false,
+    nationalDex: false,
     hallOfFame: [],
     playTurns: 0,
     battlesWon: 0,
@@ -275,6 +321,7 @@ function mergeRegionState(regionId, raw) {
   merged.boxes = Array.isArray(raw.boxes) ? cloneData(raw.boxes) : [];
   merged.boxMeta = normalizeBoxMeta(raw.boxMeta);
   if (Array.isArray(raw.pcOverflow)) merged.pcOverflow = cloneData(raw.pcOverflow);
+  merged.nationalDex = Boolean(raw.nationalDex === true || isOakNationalDexCleared(merged));
   ensurePC(merged);
   for (const mon of [...merged.party, ...merged.boxes.flat(), ...(merged.pcOverflow || [])]) normalizeMonMeta(mon);
   return merged;
@@ -577,6 +624,24 @@ export function reorderParty(rs, fromIdx, toIdx) {
   }
   [party[fromIdx], party[toIdx]] = [party[toIdx], party[fromIdx]];
   return { ok: true, mon: party[toIdx], fromIdx, toIdx };
+}
+
+/**
+ * Moves the move at `fromIdx` to `toIdx` of the Pokémon at `loc` (splice-move: the others shift).
+ * Move objects are moved as-is, so slug / pp / maxPp are never lost.
+ */
+export function reorderMoves(rs, loc, fromIdx, toIdx) {
+  const mon = getMonAt(rs, loc);
+  if (!mon) return fail(isValidLoc(loc) ? NO_MON_REASON : BAD_SLOT_REASON);
+  const moves = mon.moves;
+  if (!Array.isArray(moves) || !inRange(fromIdx, moves.length) || !inRange(toIdx, moves.length)) {
+    return fail('올바르지 않은 기술 순서입니다.');
+  }
+  if (fromIdx !== toIdx) {
+    const [moved] = moves.splice(fromIdx, 1);
+    moves.splice(toIdx, 0, moved);
+  }
+  return { ok: true, moves };
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   giveHeldItem,
   loadSave,
   refillDevBag,
+  reorderMoves,
   reorderParty,
   resetAllGameSave,
   resetRegionSave,
@@ -234,13 +235,34 @@ export async function mount(host, api) {
     const live = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
     // A battle in progress works on its own copy of the party; without this the next turn would
     // write the old held items back over the new ones.
+    let movesChanged = false;
     for (const copy of live?.playerSide?.team || []) {
       const mon = rs.party.find((m) => m.uid === copy.uid);
-      if (mon) copy.heldItem = mon.heldItem ?? null;
+      if (!mon) continue;
+      copy.heldItem = mon.heldItem ?? null;
+      if (syncMoveOrder(copy, mon)) movesChanged = true;
     }
     const saved = persist();
     if (!live && !busy && !speedRunning && rs.party[0]?.uid !== oldLead) renderCurrentView({ instant: true });
+    if (live && movesChanged && !busy) renderControlsForCurrent('battle');
     return saved;
+  }
+
+  /**
+   * Re-orders a battle copy's moves to the saved Pokémon's order (a move reordered in the PC / party menu).
+   * The copy keeps its own move objects, so PP spent in this battle is never reset. True when the order changed.
+   */
+  function syncMoveOrder(copy, mon) {
+    if (!Array.isArray(copy.moves) || !Array.isArray(mon.moves) || copy.moves.length !== mon.moves.length) return false;
+    const slugOf = (m) => (typeof m === 'string' ? m : m?.slug);
+    const pool = [...copy.moves];
+    const ordered = mon.moves.map((m) => {
+      const i = pool.findIndex((c) => slugOf(c) === slugOf(m));
+      return i >= 0 ? pool.splice(i, 1)[0] : null;
+    });
+    if (ordered.some((m) => !m) || ordered.every((m, i) => m === copy.moves[i])) return false;
+    copy.moves = ordered;
+    return true;
   }
 
   /** Dev mode: remembers the current progress so `← 직전으로` can return to it. */
@@ -1763,6 +1785,11 @@ export async function mount(host, api) {
             if (res.ok) afterRosterChange(rs, oldLead);
             return res;
           },
+          onReorderMoves: (idx, from, to) => {
+            const res = reorderMoves(rs, { area: 'party', idx }, from, to);
+            if (res.ok) afterRosterChange(rs, rs.party[0]?.uid);
+            return res;
+          },
           onDepositPC: async (idx) => {
             const oldLead = rs.party[0]?.uid;
             const freeBox = rs.boxes.findIndex((box) => box.some((m) => !m));
@@ -1803,7 +1830,7 @@ export async function mount(host, api) {
       };
       const bankAction = async (run) => {
         if (devOn()) {
-          return { ok: false, reason: '개발자 모드에서는 전국 은행을 쓸 수 없어요. (원래 세이브 보호)' };
+          return { ok: false, reason: '개발자 모드에서는 전국 PC를 쓸 수 없어요. (원래 세이브 보호)' };
         }
         const res = run();
         if (res.ok) await changed();
