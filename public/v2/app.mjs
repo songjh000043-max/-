@@ -19,7 +19,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=332;
+export const RELEASE=333;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 const ctx={state:M.empty(),route:'home',drive:'mine',folderId:null,deckId:null,query:'',filters:{kind:'all',type:'',rating:'',color:'',star:false},selectMode:false,selected:new Set(),trashSelected:new Set(),draftSelected:new Set(),draftSelectMode:false,visible:[],drafts:[],editing:null,bulk:null,pdf:null,session:null,suspendedStudy:null,locked:true,ready:false};
@@ -661,6 +661,8 @@ async function navigateMenu(r){
  }finally{navigatingMenu=false;pendingActions--;touchUI()}
 }
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)navigateMenu(b.dataset.nav).catch(fail)});
+// a menu or header button clicked with the mouse lets go of focus, so a later key press doesn't draw a focus ring around it (2026-12-20 cleanup)
+document.addEventListener('click',e=>{if(!e.detail)return;const b=e.target.closest?.('button');if(b&&b.closest('#sidebar,header'))setTimeout(()=>{if(document.activeElement===b)b.blur()},0)});
 $('#brand').onclick=()=>navigateMenu('home').catch(fail);$('#menu').onclick=()=>{if(!ctx.locked)setSidebar(!$('#sidebar').classList.contains('open'))};
 // 컴퓨터: 왼쪽 메뉴 숨기기/보이기 (user 2026-12-15), kept per device
 const sideHidden=h=>{document.documentElement.classList.toggle('side-hidden',h);$('#sideToggle').setAttribute('aria-pressed',String(h));$('#sideToggle').setAttribute('aria-label',h?'왼쪽 메뉴 보이기':'왼쪽 메뉴 숨기기')};try{sideHidden(!!localStorage.getItem('dc-side-hidden'))}catch{}
@@ -694,7 +696,7 @@ async function loadShared({quiet=true}={}){const drive=ctx.sharedDrive;if(!drive
 // Local/preview only (never on the production hosts): lets tests plug in an in-memory shared drive to exercise the admin path.
 if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcBootSim={ // tests: play the account's boot (the preview host has no sign-in)
  start(state,key='v2:sim'){ctx.ready=false;ctx.locked=true;main.setAttribute('aria-busy','true');main.innerHTML='<section class="boot-state panel" role="status"><h2>학습 자료를 불러오는 중</h2><p class="muted">클라우드의 최신 기록을 받아오고 있어요.</p></section>';accountHooks.bootLocal(key,state)},
- progress(p){const box=bootNode||main.querySelector('.boot-state');let b=box.querySelector('.boot-pct');if(!b){box.insertAdjacentHTML('beforeend','<div class="boot-bar"><i></i></div><b class="boot-pct">0%</b>');b=box.querySelector('.boot-pct')}b.textContent=p+'%'},
+ progress(p){const box=bootNode||main.querySelector('.boot-state');let b=box.querySelector('.boot-pct');if(!b){box.insertAdjacentHTML('beforeend','<div class="boot-bar"><i></i></div><b class="boot-pct">0%</b>');b=box.querySelector('.boot-pct')}b.textContent=p+'%';const i=box.querySelector('.boot-bar>i');if(i)i.style.width=p+'%'},
  async finish(state,key='v2:sim'){await accountHooks.setAccount(key,state);accountHooks.lock(false)}};
 if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcCanSync=o=>ctx.canApplyRemote(o);if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcUseSharedDrive=drive=>{ctx.sharedDrive=drive;ctx.sharedAt=0;return loadShared()};
 let sharedPush=Promise.resolve(),sharedQueued=false;
