@@ -323,14 +323,14 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
 
 .game-host[data-game="pokemon"] .pk-actor-enemy {
   right: 11.5%;
-  bottom: 43%;
+  bottom: 36%;
   width: 31%;
   height: 46%;
 }
 
 .game-host[data-game="pokemon"] .pk-actor-player {
   left: 11%;
-  bottom: 5%;
+  bottom: -6%;
   width: 34%;
   height: 50%;
   z-index: 5;
@@ -725,22 +725,51 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-status-fnt {
   object-fit: contain;
 }
 
-/* Dialogue box */
+/* Dialogue box.
+   The height is reserved up front (speaker row + two text lines) and the whole line is laid out
+   before typing starts, so the box never grows or re-wraps while a line is being typed. */
 .game-host[data-game="pokemon"] .pk-dialogue {
+  --pk-dlg-font: 14px;
+  --pk-dlg-lh: 1.55;
+  --pk-dlg-tag-h: 20px;
   position: relative;
-  min-height: 70px;
-  padding: 11px 14px;
+  box-sizing: border-box;
+  min-height: calc(var(--pk-dlg-tag-h) + 4px + var(--pk-dlg-font) * var(--pk-dlg-lh) * 2 + 24px);
+  padding: 11px 14px 13px;
   background: var(--pk-card-bg);
   color: var(--pk-ink);
   display: grid;
-  align-content: center;
-  gap: 3px;
+  grid-template-rows: var(--pk-dlg-tag-h) auto;
+  align-content: start;
+  gap: 4px;
   cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-host[data-game="pokemon"] .pk-dialogue:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--pk-line);
+}
+
+/* Battle messages have no speaker row: keep the same box, centre the text. */
+.game-host[data-game="pokemon"] .pk-dialogue:not(.is-story) {
+  grid-template-rows: auto;
+  align-content: center;
+  cursor: default;
 }
 
 .game-host[data-game="pokemon"] .pk-speaker-tag {
+  grid-row: 1;
+  align-self: center;
   display: inline-block;
+  box-sizing: border-box;
   width: fit-content;
+  max-width: calc(100% - 120px);
+  height: var(--pk-dlg-tag-h);
+  line-height: calc(var(--pk-dlg-tag-h) - 4px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 700;
   padding: 1px 7px;
@@ -750,20 +779,42 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-status-fnt {
   border: 1px solid var(--pk-line);
 }
 
-.game-host[data-game="pokemon"] .pk-dialogue-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.48;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  min-height: 22px;
+.game-host[data-game="pokemon"] .pk-speaker-tag[hidden] {
+  display: none;
 }
 
-/* Story dialogue progress (e.g. "3 / 12"), top-right of the dialogue box */
-.game-host[data-game="pokemon"] .pk-dialogue-progress {
+.game-host[data-game="pokemon"] .pk-dialogue-text {
+  margin: 0;
+  font-size: var(--pk-dlg-font);
+  line-height: var(--pk-dlg-lh);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  min-height: calc(1.55em * 2);
+  min-height: calc(var(--pk-dlg-lh) * 2em);
+}
+
+.game-host[data-game="pokemon"] .pk-dialogue.is-story .pk-dialogue-text {
+  grid-row: 2;
+  padding-right: 14px;
+}
+
+/* Not typed yet: already laid out, just invisible. */
+.game-host[data-game="pokemon"] .pk-untyped {
+  visibility: hidden;
+}
+
+/* Top-right: quiet "건너뛰기" + progress counter (e.g. "3 / 11") */
+.game-host[data-game="pokemon"] .pk-dialogue-meta {
   position: absolute;
-  top: 7px;
-  right: 11px;
+  top: 11px;
+  right: 12px;
+  height: var(--pk-dlg-tag-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-host[data-game="pokemon"] .pk-dialogue-progress {
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1;
@@ -775,9 +826,109 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-status-fnt {
   user-select: none;
 }
 
-/* Narration (no speaker tag) keeps clear of the progress label */
-.game-host[data-game="pokemon"] .pk-dialogue:has(.pk-dialogue-progress:not([hidden])) .pk-speaker-tag[hidden] + .pk-dialogue-text {
-  padding-right: 48px;
+.game-host[data-game="pokemon"] .pk-dialogue-skip {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--pk-muted);
+  opacity: 0.7;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 5px;
+  margin: 0 -5px 0 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.game-host[data-game="pokemon"] .pk-dialogue-skip[hidden] {
+  display: none;
+}
+
+.game-host[data-game="pokemon"] .pk-dialogue-skip:hover,
+.game-host[data-game="pokemon"] .pk-dialogue-skip:focus-visible {
+  opacity: 1;
+  color: var(--pk-ink);
+  background: var(--pk-sub-bg);
+  outline: none;
+}
+
+/* Bottom-right "▼": shown once the line is fully typed */
+.game-host[data-game="pokemon"] .pk-dialogue-next {
+  position: absolute;
+  right: 13px;
+  bottom: 8px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--pk-muted);
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 160ms ease;
+}
+
+.game-host[data-game="pokemon"] .pk-dialogue.is-story.is-ready .pk-dialogue-next {
+  opacity: 0.75;
+  animation: pk-dialogue-next 1.5s ease-in-out 200ms infinite;
+}
+
+@keyframes pk-dialogue-next {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 0.22; }
+}
+
+/* Scene transition: short fade to black and back, optional place caption in the centre */
+.game-host[data-game="pokemon"] .pk-scene-cut {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0f1412;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.game-host[data-game="pokemon"] .pk-scene-cut[hidden] {
+  display: none;
+}
+
+.game-host[data-game="pokemon"] .pk-scene-cut.is-playing {
+  animation: pk-scene-cut 280ms ease-in-out both;
+}
+
+.game-host[data-game="pokemon"] .pk-scene-cut.is-playing.has-caption {
+  animation: pk-scene-cut-caption 880ms ease-in-out both;
+}
+
+.game-host[data-game="pokemon"] .pk-scene-cut-caption {
+  max-width: 86%;
+  padding: 0 10px;
+  color: #f3f6f4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.game-host[data-game="pokemon"] .pk-scene-cut-caption:empty {
+  display: none;
+}
+
+@keyframes pk-scene-cut {
+  0% { opacity: 0; }
+  43%, 50% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes pk-scene-cut-caption {
+  0% { opacity: 0; }
+  14%, 76% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* Controls area */
@@ -1416,13 +1567,15 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-eff-resist {
   }
 
   .game-host[data-game="pokemon"] .pk-dialogue {
-    min-height: 62px;
-    padding: 9px 11px;
+    --pk-dlg-font: 13px;
+    --pk-dlg-lh: 1.5;
+    min-height: calc(var(--pk-dlg-tag-h) + 4px + var(--pk-dlg-font) * var(--pk-dlg-lh) * 2 + 20px);
+    padding: 9px 11px 11px;
   }
 
-  .game-host[data-game="pokemon"] .pk-dialogue-text {
-    font-size: 13px;
-    line-height: 1.42;
+  .game-host[data-game="pokemon"] .pk-dialogue-meta {
+    top: 9px;
+    right: 10px;
   }
 
   .game-host[data-game="pokemon"] .pk-controls-slot {
@@ -1464,7 +1617,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-eff-resist {
   .game-host[data-game="pokemon"] .pk-ball-shaking,
   .game-host[data-game="pokemon"] .pk-ball-caught,
   .game-host[data-game="pokemon"] .pk-ball-open,
-  .game-host[data-game="pokemon"] .pk-vs-banner.pk-vs-active .pk-vs-stripe {
+  .game-host[data-game="pokemon"] .pk-vs-banner.pk-vs-active .pk-vs-stripe,
+  .game-host[data-game="pokemon"] .pk-scene-cut.is-playing,
+  .game-host[data-game="pokemon"] .pk-dialogue.is-story.is-ready .pk-dialogue-next {
     animation: none !important;
   }
 
@@ -1524,6 +1679,16 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-shiny-star {
   display: grid;
   gap: 7px;
   min-width: 0;
+}
+
+.game-host[data-game="pokemon"] .pk-ctrl-panel.pk-ctrl-devonly {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.game-host[data-game="pokemon"] .pk-dev-row .pk-btn-dev:disabled {
+  opacity: 0.45;
 }
 
 .game-host[data-game="pokemon"] .pk-dev-row {

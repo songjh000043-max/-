@@ -638,19 +638,24 @@ export function applyRepel(db, regionState, itemSlug) {
   };
 }
 
+/**
+ * Pokémon Centers exist only in towns/cities and at the Pokémon League (incl. the Fight Area hub).
+ * Routes, caves, gyms and story scenes have none — whiteout recovery is the only exception.
+ */
+export function canUsePokemonCenter(stage) {
+  if (!stage) return false;
+  if (stage.type === 'town' || stage.type === 'league') return true;
+  if (stage.hub === true && stage.flyId) return true;
+  return /league|fight_area/i.test(String(stage.id || ''));
+}
+
 export async function usePokemonCenter(db, regionState, api, opts = {}) {
   const cost = db?.rules?.pointCosts?.pokemonCenter ?? 5;
-  const stage = getStage(db, regionState?.stageId);
 
   if (opts.devMode === true) {
     // Developer mode never touches the study point wallet.
     healParty(regionState);
     return { ok: true, free: true, dev: true, cost: 0, msg: '포켓몬이 모두 건강해졌어요! (DEV · 0 P)' };
-  }
-
-  if (opts.freeStoryHeal && stage?.healFree) {
-    healParty(regionState);
-    return { ok: true, free: true, cost: 0, msg: '포켓몬이 모두 건강해졌어요! (무료 회복)' };
   }
 
   let spendOk = false;

@@ -567,3 +567,41 @@ export function devAddMon(regionState, mon, dest = 'party') {
   markCaught(regionState, mon.key);
   return { ok: true, mon, dest };
 }
+
+/* ------------------------------------------------------------------ */
+/* Game reset (game save only — study records and study points are     */
+/* owned by the card site and are never touched here)                  */
+/* ------------------------------------------------------------------ */
+
+/** Resets one region to a fresh start. Other regions and the cross-region bank are kept. */
+export function resetRegionSave(save, regionId) {
+  if (!save || typeof save !== 'object') return { ok: false, reason: '유효한 세이브 상태가 필요합니다.' };
+  const rid = regionId || save.currentRegion || 'sinnoh';
+  if (!save.regions || typeof save.regions !== 'object') save.regions = {};
+  save.regions[rid] = createEmptyRegionState(rid);
+  // A dev-mode backup of this region would bring the old progress back on dev OFF — drop it too.
+  if (save.devBackup && typeof save.devBackup === 'object') {
+    delete save.devBackup[rid];
+    if (Object.keys(save.devBackup).length === 0) {
+      delete save.devBackup;
+      save.devMode = false;
+    }
+  } else if (save.devMode === true) {
+    save.devMode = false;
+  }
+  save.updatedAt = Date.now();
+  return { ok: true, regionId: rid, regionState: save.regions[rid] };
+}
+
+/** Resets every region and the cross-region bank, and leaves developer mode off. */
+export function resetAllGameSave(save) {
+  if (!save || typeof save !== 'object') return { ok: false, reason: '유효한 세이브 상태가 필요합니다.' };
+  const ids = new Set(['sinnoh', ...Object.keys(save.regions && typeof save.regions === 'object' ? save.regions : {})]);
+  save.regions = {};
+  for (const id of ids) save.regions[id] = createEmptyRegionState(id);
+  save.crossRegionBank = [];
+  save.devMode = false;
+  save.devBackup = {};
+  save.updatedAt = Date.now();
+  return { ok: true, regions: [...ids] };
+}

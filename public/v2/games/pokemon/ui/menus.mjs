@@ -65,6 +65,7 @@ const TRAINER_PATHS = {
   female_front: 'trainers/player_female_front.png',
   female_back: 'trainers/player_female_back.png',
   clerk: 'trainers/clerk.png',
+  nurse: 'trainers/pokemoncenterlady.png',
   rowan: 'trainers/rowan.png',
 };
 
@@ -865,16 +866,257 @@ const MENU_CSS = `
   opacity: 0;
 }
 
-/* Evolution & HoF */
+/* Evolution (DS Gen 4 style scene) & HoF */
 .game-host[data-game="pokemon"] .pk-evo-stage {
+  --pk-evo-step: 300ms;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #6fbdf0 0%, #9fd8f8 48%, #d9f2fd 100%);
+  flex: none;
+  isolation: isolate;
+}
+html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-evo-stage {
+  filter: brightness(0.9) saturate(0.94);
+}
+.game-host[data-game="pokemon"] .pk-evo-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 190%;
+  aspect-ratio: 1;
+  margin: -95% 0 0 -95%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.42) 0deg 8deg, rgba(255, 255, 255, 0) 8deg 22.5deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.75) 26%, transparent 60%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.75) 26%, transparent 60%);
+  animation: pk-evo-spin 18s linear infinite;
+}
+.game-host[data-game="pokemon"] .pk-evo-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 52%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.5) 22%, rgba(255, 255, 255, 0) 56%);
+}
+.game-host[data-game="pokemon"] .pk-evo-star {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  background: #fff;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  opacity: 0.25;
+  animation: pk-evo-twinkle 1.9s ease-in-out infinite;
+}
+.game-host[data-game="pokemon"] .pk-evo-mon {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  margin: -80px 0 0 -80px;
+  transform: scale(1);
+  transform-origin: 50% 60%;
+  opacity: 1;
+  transition:
+    transform var(--pk-evo-step) ease-in-out,
+    opacity var(--pk-evo-step) ease-in-out,
+    filter 380ms ease;
+  will-change: transform, opacity;
+}
+.game-host[data-game="pokemon"] .pk-evo-stage[data-show="from"] .pk-evo-to,
+.game-host[data-game="pokemon"] .pk-evo-stage[data-show="to"] .pk-evo-from {
+  opacity: 0;
+  transform: scale(0.46);
+}
+.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="glow"] .pk-evo-mon,
+.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="morph"] .pk-evo-mon,
+.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="flash"] .pk-evo-mon {
+  filter: brightness(0) invert(1) drop-shadow(0 0 6px rgba(255, 255, 255, 0.9));
+}
+.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="morph"] .pk-evo-rays,
+.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="flash"] .pk-evo-rays {
+  animation-duration: 5s;
+}
+.game-host[data-game="pokemon"] .pk-evo-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 620ms ease-out;
+}
+.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="flash"] .pk-evo-flash {
+  opacity: 1;
+  transition: opacity 260ms ease-in;
+}
+.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="done"] .pk-evo-mon {
+  transition: none;
+}
+.game-host[data-game="pokemon"] .pk-evo-msg {
+  margin: 0;
+  min-height: calc(1.5em * 2);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 18px 12px;
-  border-radius: 14px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.game-host[data-game="pokemon"] .pk-evo-action {
+  min-width: 112px;
+}
+@keyframes pk-evo-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes pk-evo-twinkle {
+  0%, 100% { opacity: 0.2; transform: rotate(45deg) scale(0.7); }
+  50% { opacity: 0.95; transform: rotate(45deg) scale(1.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-host[data-game="pokemon"] .pk-evo-rays,
+  .game-host[data-game="pokemon"] .pk-evo-star {
+    animation: none;
+  }
+  .game-host[data-game="pokemon"] .pk-evo-mon,
+  .game-host[data-game="pokemon"] .pk-evo-flash {
+    transition: none;
+  }
+}
+
+/* Pokémon Center */
+.game-host[data-game="pokemon"] .pk-center-nurse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.game-host[data-game="pokemon"] .pk-center-nurse-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-center-line {
+  font-size: 14px;
+  line-height: 1.45;
+  min-height: calc(1.45em * 2);
+  display: flex;
+  align-items: center;
+  word-break: keep-all;
+}
+.game-host[data-game="pokemon"] .pk-center-wallet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  flex: none;
+}
+/* Same pane height on both tabs, so switching tabs never resizes or moves the modal. */
+.game-host[data-game="pokemon"] .pk-center-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: min(360px, 46dvh);
+  flex: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+.game-host[data-game="pokemon"] .pk-center-pane > * {
+  flex: none;
+}
+.game-host[data-game="pokemon"] .pk-center-mon-info .pk-hp-track {
+  flex: none;
+}
+.game-host[data-game="pokemon"] .pk-center-heal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.game-host[data-game="pokemon"] .pk-center-party {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.game-host[data-game="pokemon"] .pk-center-mon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
   border: 1px solid var(--line);
-  background: var(--sub);
+  background: var(--surface);
+  min-width: 0;
+}
+.game-host[data-game="pokemon"] .pk-center-mon-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.game-host[data-game="pokemon"] .pk-center-mon-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.game-host[data-game="pokemon"] .pk-center-status {
+  flex: none;
+  min-height: 18px;
+  display: inline-flex;
+  align-items: center;
+}
+.game-host[data-game="pokemon"] .pk-center-party .pk-hp-fill {
+  transition: width 520ms ease, background-color 200ms ease;
+}
+.game-host[data-game="pokemon"] .pk-center-heal-btn {
+  align-self: center;
+  min-width: 240px;
+  min-height: 42px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-host[data-game="pokemon"] .pk-center-party .pk-hp-fill { transition: none; }
+}
+
+/* Region hub: reset zone */
+.game-host[data-game="pokemon"] .pk-reset-zone {
+  width: 100%;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.game-host[data-game="pokemon"] .pk-reset-text {
+  flex: 1 1 220px;
+  min-width: 0;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.game-host[data-game="pokemon"] .pk-reset-warn {
+  color: var(--bad);
+  font-weight: 600;
+}
+.game-host[data-game="pokemon"] .pk-reset-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.game-host[data-game="pokemon"] .pk-reset-zone .pk-btn {
+  color: var(--muted);
+}
+.game-host[data-game="pokemon"] .pk-reset-zone .pk-btn:hover:not(:disabled) {
+  color: var(--ink);
+}
+.game-host[data-game="pokemon"] .pk-reset-zone .pk-btn.pk-btn-danger {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+.game-host[data-game="pokemon"] .pk-dev-line.pk-dev-back-line {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .game-host[data-game="pokemon"] .pk-hof-party {
   display: grid;
@@ -912,6 +1154,10 @@ const MENU_CSS = `
   .game-host[data-game="pokemon"] .pk-hof-party { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .game-host[data-game="pokemon"] .pk-item-row { flex-wrap: wrap; }
   .game-host[data-game="pokemon"] .pk-item-actions { width: 100%; justify-content: flex-end; }
+  .game-host[data-game="pokemon"] .pk-center-party { grid-template-columns: 1fr; }
+  .game-host[data-game="pokemon"] .pk-center-nurse { flex-wrap: wrap; }
+  .game-host[data-game="pokemon"] .pk-center-wallet { flex-direction: row; width: 100%; justify-content: flex-end; }
+  .game-host[data-game="pokemon"] .pk-center-heal-btn { align-self: stretch; min-width: 0; }
 }
 `;
 
@@ -1455,7 +1701,14 @@ function createModal({ name, title, subtitle, size = '', allowClose = true, onCl
 // 1. Region Hub
 // ---------------------------------------------------------------------------
 
-export function renderRegionHub(regions, saveState, { onSelectRegion, onClose, allowClose = true } = {}) {
+export function renderRegionHub(regions, saveState, {
+  onSelectRegion,
+  onClose,
+  allowClose = true,
+  currentRegionId = null,
+  onResetRegion,
+  onResetAll,
+} = {}) {
   const list = Array.isArray(regions) ? regions : (regions?.regions || []);
   const grid = el('div', { className: 'pk-region-grid' });
 
@@ -1512,8 +1765,83 @@ export function renderRegionHub(regions, saveState, { onSelectRegion, onClose, a
     allowClose,
     onClose,
     bodyChildren: [note, grid],
+    footChildren: [buildResetZone(list, saveState, { currentRegionId, onResetRegion, onResetAll })],
   });
   return backdrop;
+}
+
+/** Hub footer: reset this region / reset everything, each behind a two-step confirmation. */
+function buildResetZone(list, saveState, { currentRegionId, onResetRegion, onResetAll } = {}) {
+  const zone = el('div', { className: 'pk-reset-zone' });
+  const regionId = currentRegionId && saveState?.regions?.[currentRegionId] ? currentRegionId : null;
+  const regionName = regionId
+    ? ((list.find((r) => r.id === regionId) || {}).nameKo || regionNameKo(regionId))
+    : '';
+  let busy = false;
+
+  const btn = (text, kind, onClick, cls = '') => el('button', {
+    type: 'button',
+    className: `pk-btn pk-btn-sm ${cls}`.trim(),
+    dataset: { pkReset: kind },
+    text,
+    onClick,
+  });
+
+  function show(step, target) {
+    if (step === 0) {
+      zone.replaceChildren(
+        el('span', { className: 'pk-xs pk-muted pk-reset-text', text: '초기화는 게임 진행만 지워요. 카드 학습 기록과 학습 포인트는 그대로예요.' }),
+        el('div', { className: 'pk-reset-actions' }, [
+          el('button', {
+            type: 'button',
+            className: 'pk-btn pk-btn-sm',
+            dataset: { pkReset: 'region' },
+            disabled: !regionId || typeof onResetRegion !== 'function',
+            text: '현재 지방 초기화',
+            onClick: () => show(1, 'region'),
+          }),
+          el('button', {
+            type: 'button',
+            className: 'pk-btn pk-btn-sm',
+            dataset: { pkReset: 'all' },
+            disabled: typeof onResetAll !== 'function',
+            text: '전체 초기화',
+            onClick: () => show(1, 'all'),
+          }),
+        ]),
+      );
+      return;
+    }
+    const what = target === 'region'
+      ? `${regionName}의 포켓몬·배지·도구·스토리 진행`
+      : '모든 지방의 진행과 전국 은행의 포켓몬';
+    if (step === 1) {
+      zone.replaceChildren(
+        el('span', { className: 'pk-xs pk-reset-text', text: `${what}을 처음 상태로 되돌릴까요?` }),
+        el('div', { className: 'pk-reset-actions' }, [
+          btn('취소', 'cancel', () => show(0)),
+          btn('계속', 'next', () => show(2, target)),
+        ]),
+      );
+      return;
+    }
+    // Step 2 swaps the button order, so a double click on "계속" lands on "취소", never on the reset.
+    zone.replaceChildren(
+      el('span', { className: 'pk-xs pk-reset-text pk-reset-warn', text: `정말 초기화할까요? ${target === 'region' ? regionName : '전체'} 초기화는 되돌릴 수 없어요.` }),
+      el('div', { className: 'pk-reset-actions' }, [
+        btn('초기화하기', 'confirm', () => {
+          if (busy) return;
+          busy = true;
+          if (target === 'region') onResetRegion?.(regionId);
+          else onResetAll?.();
+        }, 'pk-btn-danger'),
+        btn('취소', 'cancel', () => show(0)),
+      ]),
+    );
+  }
+
+  show(0);
+  return zone;
 }
 
 // ---------------------------------------------------------------------------
@@ -2964,7 +3292,8 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
 // 9. Friendly Shop (Buy / Sell + Premier Ball x10 bonus)
 // ---------------------------------------------------------------------------
 
-export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = {}) {
+/** Buy / sell panel shared by the Friendly Shop modal and the Pokémon Center's shop tab. */
+function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
   let tab = 'buy';
   const buyQtys = new Map();
   const sellQtys = new Map();
@@ -2982,6 +3311,15 @@ export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = 
       return price > 0 ? { slug, price, item } : null;
     })
     .filter(Boolean);
+
+  /** Refreshes the list in place once the purchase/sale has been saved (the modal may be gone by then). */
+  function afterTrade(result) {
+    if (result && typeof result.then === 'function') {
+      result.then(() => {
+        if (listEl.isConnected) renderList();
+      }, () => {});
+    }
+  }
 
   function renderTabs() {
     tabsEl.replaceChildren(
@@ -3044,7 +3382,7 @@ export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = 
               className: 'pk-btn pk-btn-sm pk-btn-primary',
               disabled: !canAfford || typeof onBuy !== 'function',
               text: `${formatMoney(total)} 구매`,
-              onClick: () => onBuy?.(slug, qty, total),
+              onClick: () => afterTrade(onBuy?.(slug, qty, total)),
             }),
           ]),
         ]));
@@ -3101,7 +3439,7 @@ export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = 
             className: 'pk-btn pk-btn-sm',
             disabled: typeof onSell !== 'function',
             text: `+${formatMoney(total)} 판매`,
-            onClick: () => onSell?.(slug, qty, total),
+            onClick: () => afterTrade(onSell?.(slug, qty, total)),
           }),
         ]),
       ]));
@@ -3110,6 +3448,11 @@ export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = 
 
   renderTabs();
   renderList();
+  return { moneyEl, tabsEl, listEl };
+}
+
+export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = {}) {
+  const { moneyEl, tabsEl, listEl } = buildShopPanel(db, regionState, stock, { onBuy, onSell });
 
   const { backdrop } = createModal({
     name: 'shop',
@@ -3119,7 +3462,7 @@ export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = 
     bodyChildren: [
       el('div', { className: 'pk-card-sub pk-row-between' }, [
         el('div', { className: 'pk-row', style: { gap: '10px' } }, [
-          trainerImg('clerk', '점원', 48),
+          trainerImg('nurse', '간호순', 48),
           el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
             el('strong', { text: '어서 오세요! 무엇을 도와드릴까요?' }),
             el('span', { className: 'pk-xs pk-muted', text: '배지가 늘어날수록 더 다양한 볼과 회복 도구가 입고됩니다.' }),
@@ -3129,6 +3472,178 @@ export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = 
       ]),
       tabsEl,
       listEl,
+    ],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// 9b. Pokémon Center (towns · cities · Pokémon League): nurse + heal tab + Friendly Shop tab
+// ---------------------------------------------------------------------------
+
+function monNeedsHeal(mon) {
+  const { cur, max } = monHp(mon);
+  if (cur < max || mon?.status) return true;
+  return (mon?.moves || []).some((m) => m && typeof m === 'object' && Number(m.pp ?? 0) < Number(m.maxPp ?? m.pp ?? 0));
+}
+
+export function renderPokemonCenter(db, regionState, stock, {
+  tab: initialTab = 'heal',
+  locationKo = '',
+  healCost = 5,
+  devMode = false,
+  getPoints,
+  onHeal,
+  onBuy,
+  onSell,
+  onClose,
+} = {}) {
+  let tab = initialTab === 'shop' ? 'shop' : 'heal';
+  let healing = false;
+  const cost = Math.max(0, Math.floor(Number(healCost) || 0));
+  const costLabel = `${cost} P`;
+
+  const shop = buildShopPanel(db, regionState, stock, { onBuy, onSell });
+  const nurseLine = el('strong', { className: 'pk-center-line' });
+  const nurseSub = el('span', { className: 'pk-xs pk-muted' });
+  const pointsEl = el('span', { className: 'pk-pill' });
+  const tabsEl = el('div', { className: 'pk-tabs pk-center-tabs', role: 'tablist' });
+  const paneEl = el('div', { className: 'pk-center-pane' });
+
+  // --- Heal tab (rows are built once and updated in place so the HP bars glide instead of popping)
+  const partyEl = el('div', { className: 'pk-center-party' });
+  const rows = getParty(regionState).map((mon) => {
+    const fill = el('div', { className: 'pk-hp-fill' });
+    const hpText = el('span', { className: 'pk-xs pk-muted' });
+    const statusSlot = el('span', { className: 'pk-center-status' });
+    partyEl.appendChild(el('div', { className: 'pk-center-mon' }, [
+      monSprite(db, mon, 'box', 36),
+      el('div', { className: 'pk-center-mon-info' }, [
+        el('div', { className: 'pk-row-between', style: { flexWrap: 'nowrap' } }, [
+          el('span', { className: 'pk-center-mon-name' }, [
+            el('strong', { text: monName(db, mon) }),
+            shinyStar(mon),
+            el('span', { className: 'pk-xs pk-muted', text: ` Lv.${mon?.level ?? 1}` }),
+          ]),
+          statusSlot,
+        ]),
+        el('div', { className: 'pk-hp-track' }, [fill]),
+        hpText,
+      ]),
+    ]));
+    return { mon, fill, hpText, statusSlot };
+  });
+  if (!rows.length) {
+    partyEl.appendChild(el('div', { className: 'pk-empty', text: '아직 함께하는 포켓몬이 없어요.' }));
+  }
+  const healBtn = el('button', {
+    type: 'button',
+    className: 'pk-btn pk-btn-primary pk-center-heal-btn',
+    dataset: { pkAction: 'center-heal' },
+    onClick: async () => {
+      if (healing || typeof onHeal !== 'function') return;
+      healing = true;
+      syncHeal();
+      let res = null;
+      try {
+        res = await onHeal();
+      } finally {
+        healing = false;
+      }
+      if (!paneEl.isConnected) return;
+      syncHeal(res);
+    },
+  });
+  const healPane = el('div', { className: 'pk-center-heal' }, [partyEl, healBtn]);
+
+  function syncHeal(result) {
+    let needs = false;
+    for (const r of rows) {
+      const { cur, max, pct } = monHp(r.mon);
+      r.fill.className = `pk-hp-fill ${hpFillClass(pct)}`;
+      r.fill.style.width = `${pct}%`;
+      r.hpText.textContent = `HP ${cur} / ${max}`;
+      const fainted = cur <= 0;
+      const pill = fainted ? statusPill('fnt') : (r.mon?.status ? statusPill(r.mon.status) : null);
+      r.statusSlot.replaceChildren(...(pill ? [pill] : []));
+      if (monNeedsHeal(r.mon)) needs = true;
+    }
+    const points = Math.max(0, Math.floor(Number(getPoints?.() ?? 0)));
+    pointsEl.textContent = devMode ? '★ DEV · 0 P' : `★ ${points.toLocaleString('ko-KR')} P`;
+    healBtn.disabled = healing || !rows.length || !needs;
+    healBtn.textContent = !rows.length
+      ? '회복할 포켓몬이 없어요'
+      : !needs
+        ? '모두 건강해요'
+        : `포켓몬을 쉬게 하기 · ${costLabel}`;
+    if (tab !== 'heal') return;
+    if (result?.ok) {
+      nurseLine.textContent = '오래 기다리셨습니다! 맡겨 주신 포켓몬이 모두 건강해졌어요.';
+      nurseSub.textContent = '또 이용해 주세요!';
+    } else if (result && result.ok === false) {
+      nurseLine.textContent = result.msg || `회복에는 학습 포인트 ${costLabel}가 필요해요.`;
+      nurseSub.textContent = '카드 학습으로 포인트를 모은 뒤 다시 들러 주세요.';
+    } else {
+      nurseLine.textContent = '안녕하세요! 포켓몬센터입니다. 포켓몬을 쉬게 해 드릴까요?';
+      nurseSub.textContent = devMode
+        ? '개발자 모드에서는 포인트가 들지 않아요.'
+        : `회복 한 번에 학습 포인트 ${costLabel}가 들어요.`;
+    }
+  }
+
+  function renderTabs() {
+    tabsEl.replaceChildren(...[
+      ['heal', `회복 (${costLabel})`],
+      ['shop', '프렌들리숍'],
+    ].map(([id, label]) => el('button', {
+      type: 'button',
+      className: `pk-tab ${tab === id ? 'is-active' : ''}`,
+      role: 'tab',
+      'aria-selected': tab === id ? 'true' : 'false',
+      dataset: { pkTab: id },
+      text: label,
+      onClick: () => {
+        if (tab === id) return;
+        tab = id;
+        renderTabs();
+        renderPane();
+      },
+    })));
+  }
+
+  function renderPane() {
+    if (tab === 'heal') {
+      paneEl.replaceChildren(healPane);
+      syncHeal();
+      return;
+    }
+    nurseLine.textContent = '프렌들리숍도 이곳에서 함께 이용하실 수 있어요.';
+    nurseSub.textContent = '배지가 늘어날수록 더 다양한 볼과 회복 도구가 입고됩니다.';
+    paneEl.replaceChildren(shop.tabsEl, shop.listEl);
+  }
+
+  renderTabs();
+  renderPane();
+  if (tab === 'shop') syncHeal();
+
+  const { backdrop } = createModal({
+    name: 'center',
+    title: '포켓몬센터',
+    subtitle: locationKo || '',
+    size: 'pk-modal-lg',
+    onClose,
+    bodyChildren: [
+      el('div', { className: 'pk-card-sub pk-center-nurse' }, [
+        trainerImg('nurse', '간호순', 64),
+        el('div', { className: 'pk-stack pk-center-nurse-text', style: { gap: '3px' } }, [
+          el('span', { className: 'pk-xs pk-muted', text: '간호순' }),
+          nurseLine,
+          nurseSub,
+        ]),
+        el('div', { className: 'pk-center-wallet' }, [pointsEl, shop.moneyEl]),
+      ]),
+      tabsEl,
+      paneEl,
     ],
   });
   return backdrop;
@@ -3214,49 +3729,137 @@ export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip }
 // 11. Evolution Modal
 // ---------------------------------------------------------------------------
 
+function evoFastAnim() {
+  const win = globalThis.window;
+  if (!win) return true;
+  if (win.__pkFastAnim) return true;
+  try {
+    return Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  } catch {
+    return false;
+  }
+}
+
+// Each entry is how long one silhouette stays up before swapping to the other: the swaps accelerate.
+// An odd number of swaps ends on the evolved form.
+const EVO_PULSE_MS = [460, 400, 340, 290, 240, 200, 165, 135, 110, 95, 85, 80, 80];
+
+/**
+ * DS (Gen 4) style evolution scene: sky-blue radial light stage, white glowing silhouettes that
+ * swap faster and faster, a white flash, then the evolved Pokémon.
+ * `onConfirm` applies the evolution (after the scene); `onCancel` stops it while it is still playing.
+ */
 export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {}) {
   const fromSp = getSpecies(db, monKey(mon));
   const toSp = getSpecies(db, toKey);
   const fromName = fromSp?.nameKo || monName(db, mon);
   const toName = toSp?.nameKo || String(toKey);
+  const displayName = monName(db, mon);
+
+  const fromImg = monSprite(db, mon, 'front', 160);
+  fromImg.classList.add('pk-evo-mon', 'pk-evo-from');
+  const toImg = makeImg(toSp?.sprites?.front || `pokemon/front/${String(toKey).replace('-', '_')}.png`, toName, { size: 160, pixel: true });
+  toImg.classList.add('pk-evo-mon', 'pk-evo-to');
+
+  const stars = [[12, 22], [27, 70], [40, 14], [63, 80], [76, 24], [88, 62], [52, 90], [8, 52]].map(([x, y], idx) =>
+    el('span', {
+      className: 'pk-evo-star',
+      style: { left: `${x}%`, top: `${y}%`, animationDelay: `${(idx * 0.37).toFixed(2)}s` },
+    }));
+  const stageEl = el('div', { className: 'pk-evo-stage', dataset: { phase: 'intro', show: 'from' } }, [
+    el('div', { className: 'pk-evo-rays' }),
+    el('div', { className: 'pk-evo-glow' }),
+    ...stars,
+    fromImg,
+    toImg,
+    el('div', { className: 'pk-evo-flash' }),
+  ]);
+  const msgEl = el('p', {
+    className: 'pk-evo-msg',
+    role: 'status',
+    text: `어라……? ${displayName}의 상태가……!`,
+  });
+
+  let done = false;
+  let settled = false;
+  const timers = new Set();
+  const stop = () => {
+    for (const id of timers) clearTimeout(id);
+    timers.clear();
+  };
+  const later = (ms, fn) => {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      if (settled || !backdrop.isConnected) return;
+      fn();
+    }, ms);
+    timers.add(id);
+  };
+  const cancel = () => {
+    if (settled) return;
+    settled = true;
+    stop();
+    onCancel?.();
+  };
+  const confirm = () => {
+    if (settled) return;
+    settled = true;
+    stop();
+    onConfirm?.();
+  };
+
+  const actionBtn = el('button', {
+    type: 'button',
+    className: 'pk-btn pk-evo-action',
+    dataset: { pkEvo: 'cancel' },
+    text: '진화 취소',
+    onClick: () => (done ? confirm() : cancel()),
+  });
+
+  function finish() {
+    done = true;
+    stageEl.dataset.phase = 'done';
+    stageEl.dataset.show = 'to';
+    msgEl.textContent = `축하해요! ${displayName}은(는) ${toName}(으)로 진화했어요!`;
+    actionBtn.textContent = '확인';
+    actionBtn.dataset.pkEvo = 'confirm';
+    actionBtn.classList.add('pk-btn-primary');
+  }
+
+  function pulse(idx) {
+    if (idx >= EVO_PULSE_MS.length) {
+      stageEl.dataset.phase = 'flash';
+      later(380, finish);
+      return;
+    }
+    const ms = EVO_PULSE_MS[idx];
+    stageEl.style.setProperty('--pk-evo-step', `${ms}ms`);
+    stageEl.dataset.show = stageEl.dataset.show === 'to' ? 'from' : 'to';
+    later(ms, () => pulse(idx + 1));
+  }
+
+  if (evoFastAnim()) {
+    // Reduced motion / fast animation: no pulsing — a short still moment (cancel stays possible), then the result.
+    stageEl.dataset.phase = 'still';
+    later(600, finish);
+  } else {
+    later(750, () => { stageEl.dataset.phase = 'glow'; });
+    later(1200, () => {
+      stageEl.dataset.phase = 'morph';
+      pulse(0);
+    });
+  }
 
   const { backdrop } = createModal({
     name: 'evolution',
-    title: '진화 확인',
+    title: '진화',
     subtitle: `${fromName} → ${toName}`,
     size: 'pk-modal-sm',
     allowClose: true,
-    onClose: onCancel,
-    bodyChildren: [
-      el('div', { className: 'pk-evo-stage' }, [
-        el('div', { className: 'pk-stack', style: { alignItems: 'center', gap: '4px' } }, [
-          monSprite(db, mon, 'front', 88),
-          el('strong', { text: fromName }),
-          el('div', { className: 'pk-row', style: { gap: '4px' } }, (fromSp?.types || []).map((t) => typePill(db, t))),
-        ]),
-        el('span', { className: 'pk-muted', style: { display: 'inline-flex' } }, iconArrowRight(24)),
-        el('div', { className: 'pk-stack', style: { alignItems: 'center', gap: '4px' } }, [
-          makeImg(toSp?.sprites?.front || `pokemon/front/${String(toKey).replace('-', '_')}.png`, toName, { size: 88, pixel: true }),
-          el('strong', { text: toName }),
-          el('div', { className: 'pk-row', style: { gap: '4px' } }, (toSp?.types || []).map((t) => typePill(db, t))),
-        ]),
-      ]),
-      el('div', { className: 'pk-small pk-muted', style: { textAlign: 'center' }, text: `오잉? ${monName(db, mon)}의 상태가 이상하다! ${toName}(으)로 진화할 수 있습니다.` }),
-    ],
-    footChildren: [
-      el('button', {
-        type: 'button',
-        className: 'pk-btn',
-        text: '진화 취소',
-        onClick: () => onCancel?.(),
-      }),
-      el('button', {
-        type: 'button',
-        className: 'pk-btn pk-btn-primary',
-        text: '진화시키기',
-        onClick: () => onConfirm?.(),
-      }),
-    ],
+    // Once the scene has finished the Pokémon has visibly evolved: closing then confirms it.
+    onClose: () => (done ? confirm() : cancel()),
+    bodyChildren: [stageEl, msgEl],
+    footChildren: [actionBtn],
   });
   return backdrop;
 }
@@ -3325,6 +3928,9 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
 export function renderDevPanel(db, regionState, {
   devMode = false,
   canSkipBattle = false,
+  canGoBack = false,
+  backLabel = '',
+  onBack,
   onToggleDev,
   onJump,
   onToggleWild,
@@ -3359,6 +3965,25 @@ export function renderDevPanel(db, regionState, {
       ? el('div', { className: 'pk-row', style: { gap: '5px' } },
         ['Lv.100 이로치 아르세우스', '0 P', '원킬', '무적', 'PP 무한', '도구 ×999'].map((t) =>
           el('span', { className: 'pk-pill', text: t })))
+      : null,
+    devMode
+      ? el('div', { className: 'pk-dev-line pk-dev-back-line' }, [
+        el('button', {
+          type: 'button',
+          className: 'pk-btn',
+          dataset: { pkDev: 'back' },
+          disabled: !canGoBack || typeof onBack !== 'function',
+          title: '직전 진행 상태로 되돌리기',
+          text: '← 직전으로',
+          onClick: () => onBack?.(),
+        }),
+        el('span', {
+          className: 'pk-xs pk-muted',
+          text: canGoBack
+            ? `직전 진행 상태로 바로 돌아갑니다${backLabel ? ` (${backLabel} 전)` : ''}.`
+            : '되돌릴 진행 기록이 아직 없어요.',
+        }),
+      ])
       : null,
   ]));
 

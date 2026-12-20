@@ -49,6 +49,11 @@ const DEFAULT_BG = 'bg/plain_day.png';
 const DEFAULT_ENEMY_GROUND = 'grounds/grass_enemy_day.png';
 const DEFAULT_PLAYER_GROUND = 'grounds/grass_player_day.png';
 
+// Keep in sync with the `.pk-scene-cut` keyframes in style.css.
+const SCENE_CUT_IN_MS = 120;
+const SCENE_CUT_MS = 280;
+const SCENE_CUT_CAPTION_MS = 880;
+
 function isFastAnim() {
   const win = globalThis.window;
   if (!win) return true;
@@ -289,6 +294,10 @@ export function createStageUI(host, callbacks = {}) {
     ]),
   ]);
 
+  // Scene transition cover (short fade to black + optional place caption)
+  const sceneCutCaption = el('span', { class: 'pk-scene-cut-caption' });
+  const sceneCutEl = el('div', { class: 'pk-scene-cut', hidden: true, 'aria-hidden': 'true' }, [sceneCutCaption]);
+
   const stageEl = el('div', { class: 'pk-stage' }, [
     bgImg,
     enemyGroundImg,
@@ -300,21 +309,38 @@ export function createStageUI(host, callbacks = {}) {
     playerHud.card,
     ballFx,
     vsBanner,
+    sceneCutEl,
   ]);
 
-  // Dialogue box attached directly below stage
+  // Dialogue box attached directly below stage.
+  // The whole line is laid out from the first frame: typed characters are visible and the rest
+  // stays invisible in place, so typing never re-wraps the text or changes the box height.
   const speakerTag = el('span', { class: 'pk-speaker-tag', hidden: true });
-  const dialogueText = el('p', { class: 'pk-dialogue-text' });
+  const typedSpan = el('span', { class: 'pk-typed' });
+  const untypedSpan = el('span', { class: 'pk-untyped', 'aria-hidden': 'true' });
+  const dialogueText = el('p', { class: 'pk-dialogue-text' }, [typedSpan, untypedSpan]);
   let fullDialogueText = '';
   let typeTimer = null;
   let typeResolve = null;
+  let advanceHintWanted = false;
+  let scenePending = false; // a scene cut is covering the stage; the next line is not on screen yet
+
+  function setTyped(shown, rest) {
+    typedSpan.textContent = shown;
+    untypedSpan.textContent = rest;
+  }
+
+  function syncAdvanceHint() {
+    dialogueBox.classList.toggle('is-ready', advanceHintWanted && !typeTimer);
+  }
 
   function finishTypewriter() {
     if (typeTimer) {
       clearTimeout(typeTimer);
       typeTimer = null;
     }
-    dialogueText.textContent = fullDialogueText;
+    setTyped(fullDialogueText, '');
+    syncAdvanceHint();
     if (typeResolve) {
       const fn = typeResolve;
       typeResolve = null;
@@ -323,17 +349,33 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   const dialogueProgress = el('span', { class: 'pk-dialogue-progress', hidden: true, 'aria-hidden': 'true' });
+  let skipHandler = null;
+  const dialogueSkipBtn = el('button', {
+    type: 'button',
+    class: 'pk-dialogue-skip',
+    hidden: true,
+    'aria-label': '이 장면 건너뛰기',
+    // Keep keyboard focus on the dialogue box so Enter/Space keep advancing lines after a mouse skip.
+    onMousedown: (ev) => ev.preventDefault(),
+    onClick: (ev) => {
+      ev.stopPropagation();
+      skipHandler?.();
+    },
+  }, ['건너뛰기']);
+  const dialogueMeta = el('div', { class: 'pk-dialogue-meta' }, [dialogueSkipBtn, dialogueProgress]);
+  const advanceHint = el('span', { class: 'pk-dialogue-next', 'aria-hidden': 'true' }, ['▼']);
 
   const dialogueBox = el(
     'div',
     {
       class: 'pk-dialogue',
+      tabindex: '0',
       onClick: () => {
         if (typeTimer) finishTypewriter();
-        else callbacks.onDialogueAdvance?.();
+        else if (!scenePending) callbacks.onDialogueAdvance?.();
       },
     },
-    [speakerTag, dialogueText, dialogueProgress],
+    [speakerTag, dialogueText, dialogueMeta, advanceHint],
   );
 
   const viewportCard = el('div', { class: 'pk-viewport-card' }, [stageEl, dialogueBox]);
@@ -360,6 +402,7 @@ export function createStageUI(host, callbacks = {}) {
   let lastPlayerGround = '';
   let lastEnemySpriteSrc = '';
   let lastPlayerSpriteSrc = '';
+  let lastSceneKey = '';
   let playerGenderState = 'male';
 
   function wait(ms, token) {
@@ -389,6 +432,9 @@ export function createStageUI(host, callbacks = {}) {
     ballFx.hidden = true;
     vsBanner.hidden = true;
     vsBanner.classList.remove('pk-vs-active');
+    sceneCutEl.hidden = true;
+    sceneCutEl.classList.remove('is-playing', 'has-caption');
+    scenePending = false;
   }
 
   function cancelAnimations() {
@@ -428,11 +474,12 @@ export function createStageUI(host, callbacks = {}) {
     finishTypewriter();
 
     if (instant || isFastAnim() || !cleanText) {
-      dialogueText.textContent = cleanText;
+      setTyped(cleanText, '');
+      syncAdvanceHint();
       return Promise.resolve(token === animToken);
     }
 
-    dialogueText.textContent = '';
+    setTyped('', cleanText);
     const chars = Array.from(cleanText);
     const stepMs = chars.length > 50 ? 10 : 14;
     let i = 0;
@@ -442,6 +489,7 @@ export function createStageUI(host, callbacks = {}) {
       const tick = () => {
         if (token !== animToken) {
           typeTimer = null;
+          syncAdvanceHint();
           if (typeResolve) {
             const fn = typeResolve;
             typeResolve = null;
@@ -450,9 +498,10 @@ export function createStageUI(host, callbacks = {}) {
           return;
         }
         i = Math.min(chars.length, i + 2);
-        dialogueText.textContent = chars.slice(0, i).join('');
+        setTyped(chars.slice(0, i).join(''), chars.slice(i).join(''));
         if (i >= chars.length) {
           typeTimer = null;
+          syncAdvanceHint();
           if (typeResolve) {
             const fn = typeResolve;
             typeResolve = null;
@@ -463,6 +512,7 @@ export function createStageUI(host, callbacks = {}) {
         typeTimer = setTimeout(tick, stepMs);
       };
       typeTimer = setTimeout(tick, stepMs);
+      syncAdvanceHint();
     });
   }
 
@@ -672,6 +722,38 @@ export function createStageUI(host, callbacks = {}) {
     dialogueProgress.hidden = !str;
   }
 
+  function setDialogueSkip(fn) {
+    skipHandler = typeof fn === 'function' ? fn : null;
+    dialogueSkipBtn.hidden = !skipHandler;
+  }
+
+  /**
+   * Short fade to black and back. `swap` runs while the stage is covered so the backdrop/speaker
+   * change is never seen as a hard cut. Skipped entirely under reduced motion / fast animation.
+   */
+  function playSceneCut(caption, swap) {
+    const token = animToken;
+    const label = caption ? String(caption) : '';
+    sceneCutCaption.textContent = label;
+    sceneCutEl.classList.remove('is-playing', 'has-caption');
+    sceneCutEl.hidden = false;
+    void sceneCutEl.offsetWidth;
+    sceneCutEl.classList.toggle('has-caption', Boolean(label));
+    sceneCutEl.classList.add('is-playing');
+    scenePending = true;
+    dialogueBox.classList.remove('is-ready');
+    wait(SCENE_CUT_IN_MS, token).then((alive) => {
+      if (!alive) return;
+      scenePending = false;
+      swap();
+      wait((label ? SCENE_CUT_CAPTION_MS : SCENE_CUT_MS) - SCENE_CUT_IN_MS, token).then((still) => {
+        if (!still) return;
+        sceneCutEl.hidden = true;
+        sceneCutEl.classList.remove('is-playing', 'has-caption');
+      });
+    });
+  }
+
   function playStageFx(fx) {
     const cls = fx === 'shake' ? 'pk-shake-stage' : fx === 'flash' ? 'pk-flash-stage' : '';
     if (!cls || isFastAnim()) return;
@@ -694,40 +776,60 @@ export function createStageUI(host, callbacks = {}) {
     playerGround,
     fx,
     progressText,
+    onSkip = null,
+    advanceHint: wantsHint = false,
+    sceneKey = '',
+    sceneCut = '',
   } = {}) {
     cancelAnimations();
-    stageEl.classList.add('is-story');
-    stageEl.classList.remove('is-battle');
-    enemyHud.card.hidden = true;
-    playerHud.card.hidden = true;
-    weatherPill.hidden = true;
-    playerActor.hidden = true;
 
-    if (bg || enemyGround || playerGround) {
-      setBackdrop({
-        bg: bg || lastBg || DEFAULT_BG,
-        enemyGround: enemyGround || lastEnemyGround || DEFAULT_ENEMY_GROUND,
-        playerGround: playerGround || lastPlayerGround || DEFAULT_PLAYER_GROUND,
-      });
-    }
+    const nextBg = bg || lastBg || DEFAULT_BG;
+    const caption = typeof sceneCut === 'string' ? sceneCut.trim() : '';
+    const isNewLine = Boolean(sceneKey) && sceneKey !== lastSceneKey;
+    const bgChanged = Boolean(sceneKey) && Boolean(lastSceneKey) && Boolean(lastBg) && nextBg !== lastBg;
+    const cut = !instant && !isFastAnim() && ((isNewLine && Boolean(caption)) || bgChanged);
+    lastSceneKey = sceneKey || '';
 
-    const spriteStr = sprite ? String(sprite) : '';
-    const isPokemonSprite = /^\.?\/?pokemon\//.test(spriteStr);
-    enemyActor.hidden = !spriteStr;
-    enemySprite.classList.toggle('pk-is-trainer', !isPokemonSprite);
-    enemySprite.classList.remove('pk-caught-hide', 'pk-faint');
-    if (spriteStr) {
-      const src = isPokemonSprite ? assetUrlFn(spriteStr) : trainerSpriteFn(spriteStr);
-      lastEnemySpriteSrc = src;
-      setImgIfChanged(enemySprite, src);
-    } else {
-      lastEnemySpriteSrc = '';
-      setImgIfChanged(enemySprite, '');
-    }
+    const apply = () => {
+      stageEl.classList.add('is-story');
+      stageEl.classList.remove('is-battle');
+      dialogueBox.classList.add('is-story');
+      enemyHud.card.hidden = true;
+      playerHud.card.hidden = true;
+      weatherPill.hidden = true;
+      playerActor.hidden = true;
 
-    setDialogueProgress(progressText);
-    setDialogue(text || '', { speaker: nameKo || '', instant });
-    playStageFx(fx);
+      if (bg || enemyGround || playerGround) {
+        setBackdrop({
+          bg: nextBg,
+          enemyGround: enemyGround || lastEnemyGround || DEFAULT_ENEMY_GROUND,
+          playerGround: playerGround || lastPlayerGround || DEFAULT_PLAYER_GROUND,
+        });
+      }
+
+      const spriteStr = sprite ? String(sprite) : '';
+      const isPokemonSprite = /^\.?\/?pokemon\//.test(spriteStr);
+      enemyActor.hidden = !spriteStr;
+      enemySprite.classList.toggle('pk-is-trainer', !isPokemonSprite);
+      enemySprite.classList.remove('pk-caught-hide', 'pk-faint');
+      if (spriteStr) {
+        const src = isPokemonSprite ? assetUrlFn(spriteStr) : trainerSpriteFn(spriteStr);
+        lastEnemySpriteSrc = src;
+        setImgIfChanged(enemySprite, src);
+      } else {
+        lastEnemySpriteSrc = '';
+        setImgIfChanged(enemySprite, '');
+      }
+
+      advanceHintWanted = Boolean(wantsHint);
+      setDialogueProgress(progressText);
+      setDialogueSkip(onSkip);
+      setDialogue(text || '', { speaker: nameKo || '', instant });
+      playStageFx(fx);
+    };
+
+    if (cut) playSceneCut(caption, apply);
+    else apply();
   }
 
   function applyBattleSprites(db, battle, playerGender) {
@@ -788,7 +890,12 @@ export function createStageUI(host, callbacks = {}) {
     if (!battle) return;
     stageEl.classList.remove('is-story');
     stageEl.classList.add('is-battle');
+    dialogueBox.classList.remove('is-story');
+    advanceHintWanted = false;
+    syncAdvanceHint();
     setDialogueProgress('');
+    setDialogueSkip(null);
+    lastSceneKey = '';
     enemyActor.hidden = false;
     playerActor.hidden = false;
 
@@ -1100,7 +1207,7 @@ export function createStageUI(host, callbacks = {}) {
     playBattleEvents,
     showVsCutIn,
     cancelAnimations,
-    isTyping: () => Boolean(typeTimer),
+    isTyping: () => Boolean(typeTimer) || scenePending,
     finishTyping: finishTypewriter,
     destroy,
   };

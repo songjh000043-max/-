@@ -185,10 +185,20 @@ function buildLowPointsBanner(ctx, isWild) {
   ]);
 }
 
-/** Dev mode strip (admin only): instant battle win + wild-encounter block toggle. */
+/** Dev mode strip (admin only): step back, instant battle win, wild-encounter block toggle. */
 function renderDevRow(ctx, { skip = false, wild = false } = {}) {
   if (!ctx.devMode) return null;
   const btns = [];
+  if (ctx.onDevBack) {
+    btns.push(el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-dev',
+      disabled: Boolean(ctx.busy) || !ctx.devCanGoBack,
+      dataset: { pkDev: 'back' },
+      title: '직전 진행 상태로 되돌리기',
+      onClick: () => ctx.onDevBack(),
+    }, ['← 직전으로']));
+  }
   if (skip && ctx.onDevSkipBattle) {
     btns.push(el('button', {
       type: 'button',
@@ -212,34 +222,26 @@ function renderDevRow(ctx, { skip = false, wild = false } = {}) {
   return el('div', { class: 'pk-dev-row' }, btns);
 }
 
-function freeLabel(ctx, normal) {
-  return ctx.devMode ? 'DEV 무료 회복' : normal;
+/** Pokémon Center entry — only where a center exists (towns, cities, Pokémon League). */
+function centerButton(ctx, extraClass = '') {
+  if (!ctx.canCenter) return null;
+  return el('button', {
+    type: 'button',
+    class: `pk-btn ${extraClass}`.trim(),
+    disabled: Boolean(ctx.busy),
+    dataset: { pkAction: 'center' },
+    onClick: () => ctx.onCenter?.(),
+  }, ['포켓몬센터']);
 }
 
-function renderStoryControls(ctx) {
-  const healLabel = ctx.healFree ? '무료 회복' : freeLabel(ctx, '센터 5P');
-  const extras = [];
-  if (ctx.canHeal) {
-    extras.push(
-      el('button', {
-        type: 'button',
-        class: 'pk-btn',
-        disabled: Boolean(ctx.busy),
-        onClick: () => ctx.onCenter?.(),
-      }, [healLabel]),
-    );
-  }
-  if (ctx.hasShop) {
-    extras.push(
-      el('button', {
-        type: 'button',
-        class: 'pk-btn',
-        disabled: Boolean(ctx.busy),
-        onClick: () => ctx.onOpenShop?.(),
-      }, ['상점']),
-    );
-  }
+/** Story lines advance by clicking the dialogue box itself: no bottom buttons (dev strip only). */
+function renderDialogueControls(ctx) {
+  const devRow = renderDevRow(ctx);
+  return devRow ? el('div', { class: 'pk-ctrl-panel pk-ctrl-devonly' }, [devRow]) : null;
+}
 
+/** A moment the player must act on: start a boss battle / move on to the next area. */
+function renderStoryControls(ctx) {
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-story' }, [
     el('button', {
       type: 'button',
@@ -247,15 +249,7 @@ function renderStoryControls(ctx) {
       disabled: Boolean(ctx.busy),
       onClick: () => ctx.onNext?.(),
     }, [ctx.nextLabel || '다음 ▶']),
-    extras.length ? el('div', { class: 'pk-ctrl-row' }, extras) : null,
-    ctx.canSkip
-      ? el('button', {
-        type: 'button',
-        class: 'pk-btn-skip',
-        disabled: Boolean(ctx.busy),
-        onClick: () => ctx.onSkip?.(),
-      }, ['이 장면 건너뛰기'])
-      : null,
+    centerButton(ctx),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
   ]);
 }
@@ -272,7 +266,7 @@ function renderChoiceControls(ctx) {
       disabled: Boolean(ctx.busy),
       onClick: () => ctx.onChoice?.(idx),
     }, [String(label)]);
-  }));
+  }).concat(renderDevRow(ctx) || []));
 }
 
 function renderStarterControls(ctx) {
@@ -284,42 +278,32 @@ function renderStarterControls(ctx) {
       disabled: Boolean(ctx.busy),
       onClick: () => ctx.onOpenStarter?.(),
     }, ['파트너 선택하기']),
+    renderDevRow(ctx),
   ]);
 }
 
 function renderTownControls(ctx) {
-  const healLabel = ctx.healFree ? '무료 회복' : freeLabel(ctx, '포켓몬센터 (5 P)');
+  const center = centerButton(ctx);
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-grid-2' }, [
     el('button', {
       type: 'button',
-      class: 'pk-btn pk-btn-primary',
+      class: 'pk-btn pk-btn-primary pk-btn-span-2',
       disabled: Boolean(ctx.busy),
       onClick: () => ctx.onNext?.(),
     }, ['다음 스토리 ▶']),
+    center,
     el('button', {
       type: 'button',
-      class: 'pk-btn',
-      disabled: Boolean(ctx.busy),
-      onClick: () => ctx.onCenter?.(),
-    }, [healLabel]),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn',
-      disabled: Boolean(ctx.busy),
-      onClick: () => ctx.onOpenShop?.(),
-    }, ['프렌들리숍']),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn',
+      class: `pk-btn ${center ? '' : 'pk-btn-span-2'}`.trim(),
       disabled: Boolean(ctx.busy),
       onClick: () => (ctx.onOpenMap ? ctx.onOpenMap() : ctx.onOpenMenu?.('map')),
     }, ['타운맵 / 공중날기']),
+    renderDevRow(ctx),
   ]);
 }
 
 function renderRouteControls(ctx) {
   const repelRemaining = Number(ctx.repelRemaining || 0);
-  const healLabel = ctx.healFree ? '무료 회복' : freeLabel(ctx, '포켓몬센터 (5 P)');
   const exploreLabel = ctx.devMode && ctx.devNoWild
     ? '야생 차단 · 트레이너 직행 ▶'
     : repelRemaining > 0
@@ -341,18 +325,6 @@ function renderRouteControls(ctx) {
         disabled: Boolean(ctx.busy),
         onClick: () => ctx.onUseRepel?.(),
       }, [repelRemaining > 0 ? `스프레이 사용 (${repelRemaining}회 남음)` : '스프레이 사용']),
-      el('button', {
-        type: 'button',
-        class: 'pk-btn',
-        disabled: Boolean(ctx.busy),
-        onClick: () => ctx.onCenter?.(),
-      }, [healLabel]),
-      el('button', {
-        type: 'button',
-        class: 'pk-btn',
-        disabled: Boolean(ctx.busy),
-        onClick: () => ctx.onOpenShop?.(),
-      }, ['상점']),
     ]),
     cleared
       ? el('button', {
@@ -672,12 +644,7 @@ function renderPostgameControls(ctx) {
       disabled: Boolean(ctx.busy),
       onClick: () => ctx.onNext?.(),
     }, ['다음 단계 ▶']),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-span-2',
-      disabled: Boolean(ctx.busy),
-      onClick: () => ctx.onCenter?.(),
-    }, [ctx.healFree ? '무료 회복' : freeLabel(ctx, '센터 (5 P)')]),
+    centerButton(ctx, 'pk-btn-span-2'),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle), wild: true }),
   ]);
 }
@@ -721,10 +688,14 @@ export function renderControls(slot, ctx = {}) {
     case 'choice':
       node = renderChoiceControls(ctx);
       break;
+    case 'dialogue':
+      node = renderDialogueControls(ctx);
+      break;
     case 'story':
     default:
       node = renderStoryControls(ctx);
       break;
   }
-  slot.replaceChildren(node);
+  if (node) slot.replaceChildren(node);
+  else slot.replaceChildren();
 }

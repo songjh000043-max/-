@@ -13,6 +13,8 @@ import {
   enableDevMode,
   loadSave,
   refillDevBag,
+  resetAllGameSave,
+  resetRegionSave,
   saveState,
   withdrawFromCrossRegionBank,
   withdrawFromPC,
@@ -29,6 +31,7 @@ import {
   advanceStage,
   applyRepel,
   buyItem,
+  canUsePokemonCenter,
   flyTo,
   formatStoryText,
   getMartStock,
@@ -54,6 +57,7 @@ import {
   renderParty,
   renderPCBox,
   renderPokedex,
+  renderPokemonCenter,
   renderRegionHub,
   renderShop,
   renderStarterPicker,
@@ -110,6 +114,7 @@ function clone(v) {
 }
 
 const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
+const DEV_HISTORY_MAX = 30;
 
 function isLocalHost() {
   const h = globalThis.location?.hostname || '';
@@ -147,6 +152,16 @@ export async function mount(host, api) {
   // Story dialogue session state (not persisted)
   const healedKeys = new Set();
   let choiceReplyQueue = null; // { key, lines, idx, retry }
+  // Dev mode "← 직전으로": progress snapshots taken right before each progress change (not persisted).
+  const devHistory = [];
+
+  const isEmbedded = () => {
+    try {
+      return api?.isEmbedded?.() === true;
+    } catch {
+      return false;
+    }
+  };
 
   const toast = (msg) => {
     if (msg && api?.toast) api.toast(String(msg));
@@ -162,6 +177,37 @@ export async function mount(host, api) {
     // Dev mode: every item stays at 999 no matter what was just used, given or sold.
     if (devOn()) refillDevBag(db, getRegionState());
     return saveState(api, save);
+  }
+
+  /** Dev mode: remembers the current progress so `← 직전으로` can return to it. */
+  function pushDevHistory(label = '') {
+    if (!devOn()) return;
+    const rs = getRegionState();
+    const snap = { stageId: rs.stageId, stageProgress: clone(rs.stageProgress), label };
+    const last = devHistory[devHistory.length - 1];
+    if (last && last.stageId === snap.stageId
+      && JSON.stringify(last.stageProgress) === JSON.stringify(snap.stageProgress)) return;
+    devHistory.push(snap);
+    if (devHistory.length > DEV_HISTORY_MAX) devHistory.splice(0, devHistory.length - DEV_HISTORY_MAX);
+  }
+
+  async function handleDevBack() {
+    if (!devOn() || disposed || devHistory.length === 0) return;
+    const snap = devHistory.pop();
+    const rs = getRegionState();
+    resetTransientView();
+    rs.stageId = snap.stageId;
+    rs.stageProgress = clone(snap.stageProgress);
+    rs.activeBattle = null;
+    if (Array.isArray(rs.completedStages)) {
+      // Going back into a town must show its hub again.
+      rs.completedStages = rs.completedStages.filter((id) => id !== snap.stageId);
+    }
+    const wasDevPanel = modalOpen && activeModal?.dataset?.pkModal === 'dev';
+    closeModal();
+    await persist();
+    renderCurrentView({ instant: true });
+    if (wasDevPanel) openMenu('dev');
   }
 
   /** Drops per-session view state that belongs to the progress being replaced (dev ON/OFF, stage jump). */
@@ -192,6 +238,8 @@ export async function mount(host, api) {
     activeModal = node;
     modalOpen = true;
     node.addEventListener('click', (ev) => {
+      // The modal's own close handler may already have opened the next modal — never close that one.
+      if (activeModal !== node) return;
       if (ev.target === node && node.querySelector('[data-pk-close]')) {
         closeModal();
       }
@@ -360,9 +408,9 @@ export async function mount(host, api) {
       sprite: resolveStorySprite(d.sprite || '', rs) || '',
       nameKo: formatStoryText(d.nameKo || '', rs, db),
       text: formatStoryText(d.text || '', rs, db),
-      bg: d.bg || stage?.bg,
-      enemyGround: d.enemyGround || stage?.enemyGround,
-      playerGround: d.playerGround || stage?.playerGround,
+      bg: d.bg || stage?.bg || 'bg/plain_day.png',
+      enemyGround: d.enemyGround || stage?.enemyGround || 'grounds/grass_enemy_day.png',
+      playerGround: d.playerGround || stage?.playerGround || 'grounds/grass_player_day.png',
       fx: d.fx,
     };
   }
@@ -486,9 +534,7 @@ export async function mount(host, api) {
       lowPointsMsg,
       whiteoutMsg,
       busy,
-      healFree: Boolean(stage?.healFree),
-      canHeal: Boolean(rs.party?.length > 0 && (stage?.healFree || stage?.type !== 'story')),
-      hasShop: Boolean(stage?.martId),
+      canCenter: canUsePokemonCenter(stage),
       repelRemaining: rs.repelRemaining || 0,
       routeCleared: summary.phase === 'complete',
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
@@ -496,15 +542,16 @@ export async function mount(host, api) {
       devNoWild: devOn() && rs.devNoWild === true,
       devCanSkipBattle: devOn() && rs.party?.length > 0 && !whiteoutMode
         && (Boolean(viewBattle && !viewBattle.outcome) || DEV_SKIP_PHASES.has(summary.phase)),
+      devCanGoBack: devOn() && devHistory.length > 0,
       onDevSkipBattle: handleDevSkipBattle,
       onDevToggleWild: handleDevToggleWild,
+      onDevBack: handleDevBack,
       getEffectiveness: (moveType, targetTypes) => getTypeEffectiveness(moveType, targetTypes, db.rules),
       onNext: handleNext,
       onOpenStarter: openStarterPicker,
       onExplore: handleExplore,
       onUseRepel: handleQuickRepel,
-      onCenter: handleCenter,
-      onOpenShop: openShop,
+      onCenter: () => openCenter('heal'),
       onOpenMap: () => openMenu('map'),
       onBattleAction: handleBattleAction,
       onSetSubView: (sv) => {
@@ -557,15 +604,11 @@ export async function mount(host, api) {
       return;
     }
 
-    stageUI.setBackdrop({
-      bg: stage.bg,
-      enemyGround: stage.enemyGround,
-      playerGround: stage.playerGround,
-    });
-
     if (isDialoguePhase(summary.phase)) {
+      // The backdrop is swapped by showSpeaker (under the scene-cut cover when the place changes).
       const dc = getDialogueContext(rs, summary);
       const progressText = `${dc.idx + 1} / ${dc.list.length}`;
+      const sceneCut = typeof dc.line?.sceneCut === 'string' ? formatStoryText(dc.line.sceneCut, rs, db) : '';
 
       if (dc.reply) {
         // Reply lines to a chosen option; a reply without its own speaker keeps the asker on screen.
@@ -580,15 +623,29 @@ export async function mount(host, api) {
           playerGround: dc.line?.playerGround,
           ...replyLine,
         };
-        stageUI.showSpeaker({ ...speakerPropsFromLine(replyBase, stage, rs), instant, progressText });
+        stageUI.showSpeaker({
+          ...speakerPropsFromLine(replyBase, stage, rs),
+          instant,
+          progressText,
+          advanceHint: true,
+          sceneKey: `${dc.key}|reply|${dc.reply.choiceIdx}|${dc.reply.idx}`,
+        });
         applyDialogueHeal(replyLine, `${dc.key}|reply|${dc.reply.choiceIdx}|${dc.reply.idx}`, rs);
-        renderControlsForCurrent('story', { nextLabel: '계속 ▶', canSkip: false });
+        renderControlsForCurrent('dialogue');
         return;
       }
 
       const props = speakerPropsFromLine(dc.line, stage, rs);
       if (!props.text) props.text = stage.descKo || '';
-      stageUI.showSpeaker({ ...props, instant, progressText });
+      stageUI.showSpeaker({
+        ...props,
+        instant,
+        progressText,
+        advanceHint: !dc.choosing,
+        onSkip: dc.choosing ? null : handleSkip,
+        sceneKey: dc.key,
+        sceneCut,
+      });
       applyDialogueHeal(dc.line, dc.key, rs);
 
       if (dc.choosing) {
@@ -602,13 +659,15 @@ export async function mount(host, api) {
         return;
       }
 
-      renderControlsForCurrent('story', {
-        nextLabel: dc.idx + 1 >= dc.list.length ? '다음 ▶' : '계속 ▶',
-        canSkip: true,
-        onSkip: handleSkip,
-      });
+      renderControlsForCurrent('dialogue');
       return;
     }
+
+    stageUI.setBackdrop({
+      bg: stage.bg,
+      enemyGround: stage.enemyGround,
+      playerGround: stage.playerGround,
+    });
 
     if (summary.phase === 'starter') {
       stageUI.showSpeaker({
@@ -760,6 +819,7 @@ export async function mount(host, api) {
     }
 
     if (isDialoguePhase(summary.phase) || summary.phase === 'town' || summary.phase === 'complete') {
+      pushDevHistory(isDialoguePhase(summary.phase) ? '대사' : '다음');
       const res = advanceStage(db, rs);
       showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
       await persist();
@@ -840,6 +900,7 @@ export async function mount(host, api) {
       return;
     }
     if (retry) return;
+    pushDevHistory('선택지');
     const res = advanceStage(db, rs);
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
     await persist();
@@ -855,6 +916,7 @@ export async function mount(host, api) {
     const rs = getRegionState();
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
     if (!dc || dc.reply || dc.choosing) return;
+    pushDevHistory('건너뛰기');
     const res = skipCurrentDialogues(db, rs);
     if (!res.ok) return;
     if (res.healed) toast('파티가 모두 회복되었어요!');
@@ -894,6 +956,7 @@ export async function mount(host, api) {
       const wildMon = rollWildEncounter(db, stage, rs);
       if (!wildMon) {
         // Repel skipped wild encounters straight to trainers
+        pushDevHistory('야생 스킵');
         if (!rs.stageProgress) rs.stageProgress = {};
         rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
         toast(devOn() && rs.devNoWild
@@ -959,17 +1022,52 @@ export async function mount(host, api) {
     renderCurrentView();
   }
 
-  async function handleCenter() {
+  /** Unified Pokémon Center (towns, cities and the Pokémon League only): heal tab + Friendly Shop tab. */
+  function openCenter(tab = 'heal') {
     if (busy || disposed) return;
     const rs = getRegionState();
     const stage = getStage(db, rs.stageId);
-    const res = await usePokemonCenter(db, rs, api, { freeStoryHeal: Boolean(stage?.healFree), devMode: devOn() });
-    toast(res.msg);
-    if (res.ok) {
-      await persist();
-      updateHeader();
+    if (!canUsePokemonCenter(stage) || (rs.activeBattle && !rs.activeBattle.outcome)) {
+      toast('포켓몬센터는 마을·시티와 포켓몬리그에서만 들를 수 있어요.');
+      return;
     }
-    renderCurrentView();
+    openModal(
+      renderPokemonCenter(db, rs, getMartStock(db, rs), {
+        tab,
+        locationKo: stage?.locationKo || stage?.nameKo || '',
+        healCost: devOn() ? 0 : (db.rules?.pointCosts?.pokemonCenter ?? 5),
+        devMode: devOn(),
+        getPoints: () => api?.points?.balance?.() ?? 0,
+        onHeal: async () => {
+          const res = await usePokemonCenter(db, rs, api, { devMode: devOn() });
+          toast(res.msg);
+          if (res.ok) {
+            await persist();
+            updateHeader();
+          }
+          return res;
+        },
+        onBuy: async (slug, qty) => {
+          const res = buyItem(db, rs, slug, qty);
+          toast(res.msg);
+          if (res.ok) {
+            await persist();
+            updateHeader();
+          }
+          return res;
+        },
+        onSell: async (slug, qty) => {
+          const res = sellItem(db, rs, slug, qty);
+          toast(res.msg);
+          if (res.ok) {
+            await persist();
+            updateHeader();
+          }
+          return res;
+        },
+        onClose: closeModal,
+      }),
+    );
   }
 
   async function handleWhiteoutRecover() {
@@ -998,6 +1096,7 @@ export async function mount(host, api) {
     }
     rs.activeBattle = null;
     battleSubView = 'root';
+    pushDevHistory('배틀');
     const adv = advanceStage(db, rs);
     showUnlockedToasts(adv.unlocked);
     await persist();
@@ -1042,6 +1141,7 @@ export async function mount(host, api) {
           const wildMon = rollWildEncounter(db, stage, rs);
           if (!wildMon) {
             // Wild block (or a repel) is on: there is no wild battle to win, go straight past them.
+            pushDevHistory('야생 스킵');
             if (!rs.stageProgress) rs.stageProgress = {};
             rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
             await persist();
@@ -1075,6 +1175,7 @@ export async function mount(host, api) {
       stageUI.cancelAnimations();
       lowPointsMsg = '';
       lastBattleText = '';
+      pushDevHistory('배틀 스킵');
       const res = devWinBattle(db, battle, rs);
       toast(res.reward?.money > 0
         ? `DEV 배틀 스킵 — 상금 ${res.reward.money.toLocaleString('ko-KR')}원`
@@ -1103,6 +1204,7 @@ export async function mount(host, api) {
     if (!isAdmin || disposed) return;
     const rid = save.currentRegion || 'sinnoh';
     resetTransientView();
+    devHistory.length = 0;
     if (next) {
       enableDevMode(db, save, rid, (key, level, opts) => createMon(db, key, level, opts));
     } else {
@@ -1122,6 +1224,7 @@ export async function mount(host, api) {
     const rs = getRegionState();
     const stage = getStage(db, stageId);
     if (!stage) return;
+    pushDevHistory('스토리 이동');
     resetTransientView();
     devJumpToStage(rs, stageId);
     closeModal();
@@ -1374,9 +1477,31 @@ export async function mount(host, api) {
           save.currentRegion = regionId;
           if (!save.regions[regionId]) save.regions[regionId] = createEmptyRegionState(regionId);
           whiteoutMode = false;
+          devHistory.length = 0;
           closeModal();
           await persist();
           renderCurrentView();
+        },
+        currentRegionId: save.currentRegion || null,
+        onResetRegion: async (regionId) => {
+          const reg = (db.regions || []).find((r) => r.id === regionId);
+          if (!reg || !save.regions?.[regionId]) return;
+          resetTransientView();
+          devHistory.length = 0;
+          resetRegionSave(save, regionId);
+          await persist();
+          toast(`${reg.nameKo || '지방'} 진행 상황을 초기화했어요.`);
+          renderCurrentView({ instant: true });
+          openRegionHubModal(Boolean(save.currentRegion));
+        },
+        onResetAll: async () => {
+          resetTransientView();
+          devHistory.length = 0;
+          resetAllGameSave(save);
+          await persist();
+          toast('게임 진행 상황을 모두 초기화했어요. (학습 기록·포인트는 그대로예요)');
+          renderCurrentView({ instant: true });
+          openRegionHubModal(Boolean(save.currentRegion));
         },
         onClose: closeModal,
       }),
@@ -1393,6 +1518,9 @@ export async function mount(host, api) {
           devMode: devOn(),
           canSkipBattle: devOn() && rsDev.party?.length > 0 && !whiteoutMode
             && (hasBattle || DEV_SKIP_PHASES.has(getStageProgressSummary(db, rsDev).phase)),
+          canGoBack: devOn() && devHistory.length > 0,
+          backLabel: devHistory.length > 0 ? (devHistory[devHistory.length - 1].label || '') : '',
+          onBack: handleDevBack,
           onToggleDev: handleDevToggle,
           onJump: handleDevJump,
           onToggleWild: handleDevToggleWild,
@@ -1592,6 +1720,11 @@ export async function mount(host, api) {
       return;
     }
 
+    if (menuId === 'center') {
+      openCenter(menuOpts.tab === 'shop' ? 'shop' : 'heal');
+      return;
+    }
+
     if (menuId === 'shop') {
       openShop();
     }
@@ -1621,10 +1754,16 @@ export async function mount(host, api) {
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if (ev.key === 'Escape' && modalOpen) {
       ev.preventDefault();
-      closeModal();
+      // Go through the modal's own close button so its close handler runs (e.g. evolution, move learn).
+      const closeBtn = activeModal?.querySelector?.('.pk-close-btn[data-pk-close]');
+      if (closeBtn) closeBtn.click();
+      else closeModal();
       return;
     }
     if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+      // Embedded next to the study screen: never take Enter/Space away from the card shortcuts
+      // unless the focus is inside the game.
+      if (isEmbedded() && !host.contains(document.activeElement)) return;
       // A focused button/link handles its own Enter/Space (avoids advancing twice).
       if (tag === 'button' || tag === 'a' || ev.target?.isContentEditable) return;
       if (ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
@@ -1639,6 +1778,7 @@ export async function mount(host, api) {
       getDb: () => db,
       setState: async (next) => {
         save = clone(next);
+        devHistory.length = 0;
         whiteoutMode = false;
         lowPointsMsg = '';
         await persist();
