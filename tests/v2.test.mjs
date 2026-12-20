@@ -698,8 +698,8 @@ test('둘러보기 practice library: built from the 공유 드라이브 포켓�
  real.cards.push({id:'m1',deckId:'mine',type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]});real.ratings.m1='known';
  const copy=structuredClone(real),s=buildTourState(real);
  assert.deepEqual(real,copy);M.validate(s);
- assert.deepEqual(s.decks.map(d=>d.name),['포켓몬 첫걸음','전설의 포켓몬 10제','1세대 스타팅','포켓몬 도감 맛보기']);assert.equal(s.decks.find(d=>d.id==='tut-sh').shared,true); // a 공유 드라이브 example to copy
- assert.equal(s.cards.filter(c=>c.deckId==='tut-d1').length,8);assert.equal(s.cards.filter(c=>c.deckId==='tut-d2').length,10);
+ assert.deepEqual(s.decks.map(d=>d.name),['포켓몬 첫걸음','1세대 스타팅','전설의 포켓몬 모의고사']);assert.equal(s.decks.find(d=>d.id==='tut-sh').shared,true); // the closing 모의고사 waits in the 공유 드라이브
+ assert.equal(s.cards.filter(c=>c.deckId==='tut-d1').length,8);assert.equal(s.cards.filter(c=>c.deckId==='tut-sh').length,10);
  const pika=s.cards.find(c=>c.id==='tut-1');assert.equal(pika.type,'image');assert.equal(pika.frontMedia[0],url(25));assert.equal(pika.note,'도감 No.0025'); // no generation in the card title
  const sil=s.cards.find(c=>c.id==='tut-3');assert.equal(sil.silhouette,true);assert.equal(sil.back,'이상해씨');
  assert.equal(s.cards.find(c=>c.id==='tut-2').frontMedia[0],url(4));
@@ -708,5 +708,5 @@ test('둘러보기 practice library: built from the 공유 드라이브 포켓�
  assert.deepEqual(s.settings.shortcuts,{starKey:'KeyS'});assert.notEqual(s.settings.shortcuts,real.settings.shortcuts);assert.deepEqual(s.settings.dockOrder,['known','missed','retry']);
  assert.equal(s.settings.autoCorrectQuiz,false);assert.deepEqual(s.ratings,{});assert.equal(s.events.length,0);
  // without any 포켓몬 decks every card still exists, as written questions
- const plain=buildTourState(M.empty());M.validate(plain);assert.equal(plain.cards.length,24);assert.ok(plain.cards.every(c=>!c.frontMedia.length||/^tut-/.test(c.frontMedia[0])));
+ const plain=buildTourState(M.empty());M.validate(plain);assert.equal(plain.cards.length,21);assert.ok(plain.cards.every(c=>!c.frontMedia.length||/^tut-/.test(c.frontMedia[0])));
 });

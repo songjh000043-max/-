@@ -94,7 +94,7 @@ test('list drag retains row dimensions, one-shot sort permits drag, and favorite
  const first=page.locator('.decktile').first(),last=page.locator('.decktile').last(),handle=first.locator('.progress-track'); // the row itself drags (no ⋮⋮ handle, 2026-12-19)
 const r=await first.boundingBox(),h=await handle.boundingBox(),z=await last.boundingBox();
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+z.height*.75,{steps:15});const ghost=page.locator('.drag-ghost');await expect(ghost).toBeVisible();const box=await ghost.boundingBox();expect(box.height).toBeLessThan(r.height+8);await page.mouse.up();await expect(ghost).toHaveCount(0);await expect(page.locator('.decktile h3')).toHaveText(['Bravo','Zulu','Alpha']);
- await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="star"]').click();await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Bravo question');const icon=await page.locator('.result-icon svg').boundingBox();expect(icon.width).toBeLessThanOrEqual(35);await page.locator('[data-nav="home"]').click();
+ await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="star"]').click();await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Bravo question');const icon=await page.locator('.resultrow :is(.result-icon,.result-thumb)').first().boundingBox();expect(icon.width).toBeLessThanOrEqual(56); /* a card row's picture / type box stays small (2026-12-20) */await page.locator('[data-nav="home"]').click();
  await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="delete"]').evaluate(e=>e.click()); /* CI only: the tray sometimes folds again right after the 즐겨찾기 → 홈 move, so the press goes straight to the button */await expect(page.locator('#modalOK')).toHaveText('삭제');await expect(page.locator('#modalOK')).toHaveCSS('color','rgb(255, 255, 255)');await page.locator('#modal .modal-cancel').click();await page.locator('[data-nav="settings"]').click();await expect(page.locator('h1')).toHaveText('설정')
 });
 
@@ -940,7 +940,7 @@ test('shared drive tab: read-only mirror, study with private records, copy to my
  await tile.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Shared Q1');await expect(page.locator('[data-action="study-edit"],[data-action="study-delete"]')).toHaveCount(0);
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toHaveText('Shared Q2');await page.locator('[data-action="study-exit"]').click();
  await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
- await page.locator('.decktile [data-action="share-copy"]').click();await expect(page.locator('#toast')).toContainText('내 드라이브에 복사');await expect(page.locator('.mine-head')).toBeVisible();
+ await page.locator('.decktile button.share-copy').click();await expect(page.locator('#toast')).toContainText('내 드라이브에 복사');await expect(page.locator('.mine-head')).toBeVisible();
  const copy=page.locator('.deckgrid[data-group="deck"] .decktile').filter({hasText:'공유 덱'});await expect(copy).toHaveCount(1);await expect(copy.locator('.deck-total')).toHaveText('0 / 2');await expect(copy.locator('[data-action="open-deck"]')).toBeVisible();
  await page.reload();await navTo(page,'shared');await page.locator('.shared-section .foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
 });
@@ -1704,4 +1704,18 @@ test('a message shown while a window is open appears above the window, not behin
  await page.evaluate(()=>window.__dcToast?window.__dcToast('창 위 알림'):null);
  const t=page.locator('#toast');if(!await t.isVisible()){await page.locator('#modal [data-action="copy-ai-format"]').first().click()}
  await expect(t).toBeVisible();await page.waitForTimeout(400);const top=await t.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&el.contains(hit)||JSON.stringify({pop:el.matches(':popover-open'),attr:el.getAttribute('popover'),r:[r.x,r.y,r.width,r.height],hit:hit?.outerHTML?.slice(0,80)})});expect(top).toBe(true);
+});
+test('튜토리얼 모의고사: copied from the practice 공유 드라이브, it stays in a brand-new library (and only there)',async({page})=>{
+ await open(page);
+ const saved=()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>{const s=g.result||{decks:[],cards:[]};ok({decks:s.decks.filter(d=>!d.shared).map(d=>d.name),cards:s.cards.length})}}}));
+ const run=async()=>{await page.locator('#guide').click();await page.locator('#tour [data-tour="start"]').click();await expect(page.locator('#tour .tour-tip h3')).toHaveText('첫 카드예요');
+  expect(await page.evaluate(()=>window.__dcTourGo('공유된 덱'))).toBe(true);await expect(page.locator('#tour .tour-tip h3')).toHaveText('공유된 덱');await expect(page.locator('.shared-section .decktile').filter({hasText:'전설의 포켓몬 모의고사'})).toHaveCount(1);
+  await page.locator('#tour [data-tour="next"]').click();await expect(page.locator('#tour .tour-tip h3')).toHaveText('내 드라이브로 가져오기');
+  await page.locator('.shared-section .share-copy').first().click();await expect(page.locator('#tour .tour-card h2')).toHaveText('전설의 포켓몬 모의고사');
+  await page.locator('#tour [data-tour="practice-skip"]').click();await page.locator('#tour [data-tour="finish"]').click();await expect(page.locator('#tour')).toHaveCount(0);await page.waitForTimeout(600)};
+ await run();
+ await expect(page.locator('.decktile').filter({hasText:'전설의 포켓몬 모의고사'})).toHaveCount(1);
+ expect(await saved()).toEqual({decks:['전설의 포켓몬 모의고사'],cards:10});
+ await run(); // a library already in use: nothing more is added
+ expect(await saved()).toEqual({decks:['전설의 포켓몬 모의고사'],cards:10});
 });

@@ -6,7 +6,9 @@
 import * as M from './model.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 
-const SHARED_NAME='포켓몬 도감 맛보기',DONE_KEY='dc-tour-done',D1='tut-d1',D2='tut-d2',D3='tut-d3',F1='tut-f1';
+const SHARED_NAME='전설의 포켓몬 모의고사',SH='tut-sh',EX_NAME='진화 퀴즈 (AI 예시)',DONE_KEY='dc-tour-done',D1='tut-d1',D3='tut-d3',F1='tut-f1';
+// what an AI answers with (step ④ puts it in the paste box): a short JSON of three cards
+const EXAMPLE=JSON.stringify([{type:'text',front:'피카츄에게 천둥의 돌을 쓰면?',back:'라이츄'},{type:'mcq',front:'이브이에게 물의 돌을 쓰면?',options:['샤미드','쥬피썬더','부스터'],correctIndex:0},{type:'cloze',front:'꼬부기는 레벨 16에 {{어니부기}}로 진화한다.'}],null,2);
 const NFC=v=>String(v??'').normalize('NFC').trim();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const touch=()=>matchMedia('(hover:none)').matches||innerWidth<=850;
@@ -32,7 +34,9 @@ export function buildTourState(real){
  s.settings={...s.settings,layout:'list',sort:'manual',autoCorrectQuiz:false,theme:real.settings?.theme,dockOrder:real.settings?.dockOrder,shortcuts:structuredClone(real.settings?.shortcuts||{}),gradingIndividual:true,tutorial:true};
  const deck=(id,name,description,folderId=null)=>{s.decks.push({id,name,folderId,color:'none',description,createdAt:now,star:false,studySettings:{random:false,gradingMode:'individual',shuffleChoices:false}})};
  s.folders.push({id:F1,name:'스타팅 모음',parentId:null,color:'none',createdAt:now,star:false});
- deck(D1,'포켓몬 첫걸음','튜토리얼용 연습 덱');deck(D2,'전설의 포켓몬 10제','실전 연습');deck(D3,'1세대 스타팅','폴더 안의 덱',F1);
+ deck(D1,'포켓몬 첫걸음','튜토리얼용 연습 덱');deck(D3,'1세대 스타팅','폴더 안의 덱',F1);
+ // the closing 모의고사 sits in the 공유 드라이브: the tour copies it to 내 드라이브 and opens it from there (user 2026-12-20)
+ s.decks.push({id:SH,name:SHARED_NAME,folderId:null,color:'none',description:'튜토리얼 마지막 · 10문제',createdAt:now,star:false,shared:true,studySettings:{random:false,gradingMode:'individual',shuffleChoices:false}});
  const media=ref=>{if(typeof ref==='string'&&!/^https?:/i.test(ref)&&real.media?.[ref])s.media[ref]=real.media[ref];return ref};
  const base={front:'',back:'',frontHtml:'',backHtml:'',frontMedia:[],backMedia:[],explanation:'',note:'',options:[],correctIndex:0,accepted:[],source:{},masks:[],annotations:[],maskImageIndex:0,targetMask:0,star:false};
  const card=(id,deckId,o)=>{s.cards.push({...base,id,deckId,...o})};
@@ -50,19 +54,16 @@ export function buildTourState(real){
  card('tut-7',D1,{type:'mcq',front:'풀 타입 스타팅 포켓몬을 모두 고르세요.',options:['이상해씨','치코리타','나무지기','파이리','꼬부기'],correctIndex:0,correctIndices:[0,1,2],explanation:'모부기·주리비얀도 풀 타입 스타팅이에요.'});
  photo('tut-8',D1,'잠만보','길을 막고 잠들어 있는 경우가 많은 거대한 노말 타입 포켓몬은?');
  // 전설의 포켓몬 10제 — the closing practice, a little harder
- photo('leg-1',D2,'뮤츠','뮤의 유전자로 만들어진 에스퍼 타입 전설의 포켓몬은?');
- photo('leg-2',D2,'루기아','바다의 신이라 불리는 은빛 전설의 포켓몬은?',{silhouette:true});
- card('leg-3',D2,{type:'mcq',front:'그란돈과 맞서며 바다를 넓혔다는 전설의 포켓몬은?',options:['가이오가','레쿠쟈','라티오스','루기아'],correctIndex:0,explanation:'그란돈(땅)과 가이오가(물)의 싸움을 레쿠쟈(드래곤 / 비행)가 멈춰요.'});
- photo('leg-4',D2,'레쿠쟈','그란돈과 가이오가의 싸움을 멈춘 하늘의 전설 포켓몬은?',{silhouette:true});
- card('leg-5',D2,{type:'cloze',front:'시간을 다스리는 {{디아루가}}, 공간을 다스리는 {{펄기아}}, 반전세계에 사는 {{기라티나}}',explanation:'디아루가 강철 / 드래곤 · 펄기아 물 / 드래곤 · 기라티나 고스트 / 드래곤'});
- card('leg-6',D2,{type:'mcq',front:'기라티나의 타입은?',options:['고스트 / 드래곤','에스퍼 / 비행','강철 / 드래곤','물 / 드래곤'],correctIndex:0});
- photo('leg-7',D2,'레시라무','진실을 추구한다는 하얀 드래곤 / 불꽃 타입 전설의 포켓몬은?');
- card('leg-8',D2,{type:'text',front:'썬더·파이어와 함께 ‘전설의 새’로 불리는 얼음 타입 포켓몬은?',back:'프리져',explanation:'프리져 얼음 / 비행 · 썬더 전기 / 비행 · 파이어 불꽃 / 비행'});
- card('leg-9',D2,{type:'mcq',front:'1세대 ‘전설의 새’를 모두 고르세요.',options:['프리져','썬더','파이어','칠색조','루기아'],correctIndex:0,correctIndices:[0,1,2],explanation:'칠색조와 루기아는 2세대 전설이에요.'});
- photo('leg-10',D2,'아르세우스','모든 포켓몬을 만들었다고 전해지는 알파 포켓몬은?',{silhouette:true});
- // a 공유 드라이브 deck to look at and copy (read-only like the real ones)
- s.decks.push({id:'tut-sh',name:SHARED_NAME,folderId:null,color:'none',description:'공유 드라이브 예시',createdAt:now,star:false,shared:true,studySettings:{random:false,gradingMode:'individual',shuffleChoices:false}});
- photo('sh-1','tut-sh','피카츄','전기 타입의 대표 포켓몬은?');photo('sh-2','tut-sh','꼬부기','물 타입 1세대 스타팅 포켓몬은?');photo('sh-3','tut-sh','파이리','불꽃 타입 1세대 스타팅 포켓몬은?');
+ photo('leg-1',SH,'뮤츠','뮤의 유전자로 만들어진 에스퍼 타입 전설의 포켓몬은?');
+ photo('leg-2',SH,'루기아','바다의 신이라 불리는 은빛 전설의 포켓몬은?',{silhouette:true});
+ card('leg-3',SH,{type:'mcq',front:'그란돈과 맞서며 바다를 넓혔다는 전설의 포켓몬은?',options:['가이오가','레쿠쟈','라티오스','루기아'],correctIndex:0,explanation:'그란돈(땅)과 가이오가(물)의 싸움을 레쿠쟈(드래곤 / 비행)가 멈춰요.'});
+ photo('leg-4',SH,'레쿠쟈','그란돈과 가이오가의 싸움을 멈춘 하늘의 전설 포켓몬은?',{silhouette:true});
+ card('leg-5',SH,{type:'cloze',front:'시간을 다스리는 {{디아루가}}, 공간을 다스리는 {{펄기아}}, 반전세계에 사는 {{기라티나}}',explanation:'디아루가 강철 / 드래곤 · 펄기아 물 / 드래곤 · 기라티나 고스트 / 드래곤'});
+ card('leg-6',SH,{type:'mcq',front:'기라티나의 타입은?',options:['고스트 / 드래곤','에스퍼 / 비행','강철 / 드래곤','물 / 드래곤'],correctIndex:0});
+ photo('leg-7',SH,'레시라무','진실을 추구한다는 하얀 드래곤 / 불꽃 타입 전설의 포켓몬은?');
+ card('leg-8',SH,{type:'text',front:'썬더·파이어와 함께 ‘전설의 새’로 불리는 얼음 타입 포켓몬은?',back:'프리져',explanation:'프리져 얼음 / 비행 · 썬더 전기 / 비행 · 파이어 불꽃 / 비행'});
+ card('leg-9',SH,{type:'mcq',front:'1세대 ‘전설의 새’를 모두 고르세요.',options:['프리져','썬더','파이어','칠색조','루기아'],correctIndex:0,correctIndices:[0,1,2],explanation:'칠색조와 루기아는 2세대 전설이에요.'});
+ photo('leg-10',SH,'아르세우스','모든 포켓몬을 만들었다고 전해지는 알파 포켓몬은?',{silhouette:true});
  photo('st-1',D3,'이상해씨','풀 / 독 타입 스타팅 포켓몬은?');card('st-2',D3,{type:'text',front:'불꽃 타입 1세대 스타팅 포켓몬은?',back:'파이리'});card('st-3',D3,{type:'text',front:'물 타입 1세대 스타팅 포켓몬은?',back:'꼬부기'});
  return M.normalizeLibrary(s)
 }
@@ -119,8 +120,8 @@ const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?
   {chap:'카드 학습',card:'tut-7',target:CHOICES,allow:['choice'],title:'정답이 여러 개',text:'정답이 여러 개인 문제예요. <b>선택 0/3</b>이 다 찰 때까지 고르면 그때 채점돼요.',done:()=>on('tut-7')&&sub()},
 {chap:'카드 학습',card:'tut-7',target:()=>res('tut-7')==='known'?KNOWN():MISSED(),allow:()=>res('tut-7')==='known'?['known']:['missed'],only:()=>res('tut-7')==='known'?KS:MS,title:()=>res('tut-7')==='known'?'다 맞혔어요!':'아깝게 틀렸어요',text:()=>res('tut-7')==='known'?'{known}로 넘어가요.':'하나라도 틀리면 오답이에요. {missed}로 오답에 남기고 넘어가요.',done:()=>study()&&cur()==='tut-8'},
 {chap:'학습 옵션',card:'tut-8',enter:()=>{if(ctx.studyOptsOpen)press(OPTS())},target:OPTS,allow:['opts'],only:'.study-opts-toggle',title:'三 학습 옵션',text:'오른쪽 위 <b>三</b>을 눌러 보세요. 학습 옵션이 숨어 있어요.',done:()=>!!ctx.studyOptsOpen},
-{chap:'학습 옵션',card:'tut-8',enter:()=>{if(!ctx.studyOptsOpen)press(OPTS())},target:()=>vis('.answer-mode [data-mode="mcq"]')||vis('.answer-mode'),allow:['mode'],only:'[data-action="study-answer-mode"][data-mode="mcq"]',title:'풀이 방식',text:'카드는 그대로 두고 <b>푸는 방식</b>만 바꿔요. <b>객관식</b>을 눌러 보세요 — 주관식 카드도 같은 덱의 다른 정답으로 보기가 만들어져요.',done:()=>deck(D1)?.studySettings?.answerMode==='mcq'},
-{chap:'학습 옵션',card:'tut-8',enter:()=>{if(!ctx.studyOptsOpen)press(OPTS())},target:()=>vis('.answer-mode [data-mode=""]')||vis('.answer-mode'),allow:['mode'],only:'[data-action="study-answer-mode"][data-mode=""]',title:'보기가 생겼죠?',text:'반대로 <b>주관식</b>을 고르면 객관식 카드를 답만 떠올려 풀 수 있어요. 이제 <b>원래대로</b>를 눌러 되돌려요.',done:()=>!deck(D1)?.studySettings?.answerMode},
+{chap:'학습 옵션',card:'tut-8',enter:()=>{if(!ctx.studyOptsOpen)press(OPTS())},target:()=>vis('label:has([data-action="study-answer-mode"][data-mode="mcq"])'),allow:['mode'],only:'label:has([data-action="study-answer-mode"][data-mode="mcq"])',title:'모든 카드 객관식으로',text:'카드는 그대로 두고 <b>푸는 방식</b>만 바꿔요. <b>모든 카드 객관식으로 학습</b>을 켜 보세요 — 주관식 카드도 같은 덱의 다른 정답으로 보기가 만들어져요.',done:()=>deck(D1)?.studySettings?.answerMode==='mcq'},
+{chap:'학습 옵션',card:'tut-8',enter:()=>{if(!ctx.studyOptsOpen)press(OPTS())},target:()=>vis('label:has([data-action="study-answer-mode"][data-mode="mcq"])'),allow:['mode'],only:'label:has([data-action="study-answer-mode"][data-mode="mcq"])',title:'보기가 생겼죠?',text:'옆의 <b>모든 카드 주관식으로 학습</b>을 켜면 반대로 객관식 카드를 답만 떠올려 풀어요. 지금은 켠 스위치를 다시 눌러 <b>꺼요</b> — 끄면 카드를 만든 그대로예요.',done:()=>!deck(D1)?.studySettings?.answerMode},
 {chap:'학습 옵션',card:'tut-8',enter:()=>{if(!ctx.studyOptsOpen)press(OPTS())},target:()=>vis('.active-study .study-options'),allow:[],next:true,title:'다른 스위치들',text:'<b>실루엣</b>(사진 문제를 그림자로), <b>정답 시 자동 이동</b>(맞히면 바로 다음), <b>카드 랜덤 순서</b>, <b>선지 섞기</b>도 여기서 켜고 꺼요. 공유·수정·삭제 버튼도 여기 있어요. 설정은 덱마다 기억돼요.'},
 {chap:'학습 옵션',card:'tut-8',enter:()=>{if(ctx.studyOptsOpen)press(OPTS())},target:()=>vis('.active-study .study-jump-open'),allow:['jump'],only:'.study-jump-open',title:'지금 몇 번째?',text:()=>'<b>'+((s()?.i??0)+1)+' / '+(s()?.ids?.length||0)+'</b> — 덱에서 지금 몇 번째 카드인지예요. 이 숫자를 눌러 보세요.',done:()=>!!s()?.jumpOpen},
   {chap:'학습 옵션',card:'tut-8',target:()=>vis('.jump-close'),extra:'.jump-panel',place:'left',nomini:true,allow:['jump'],only:'.jump-close',title:'카드 목록',text:()=>'덱의 모든 카드가 나와요. 줄을 누르면 그 카드로 바로 가고, 위 칸에서 검색도 돼요.'+(touch()?'':' ({previous} / {next}를 <b>꾹 누르고</b> 있으면 카드가 빠르게 넘어가요)')+' 지금은 오른쪽 위 <b>✕</b>로 닫아요.',done:()=>!s()?.jumpOpen},
@@ -128,31 +129,32 @@ const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?
   {chap:'학습 완료',target:()=>vis('.summary-view'),allow:[],next:true,title:'학습 완료!',text:'맞힌 수와 걸린 시간이 정리돼요. <b>오답 복습</b>으로 틀린 카드만 다시 풀거나, 틀린 문제만 새 덱·AI용 복사로 뽑을 수 있어요.'},
   {chap:'학습 완료',target:()=>vis('.summary-view [data-action="study-exit"]'),allow:['exit'],title:'홈으로',text:'이제 홈 화면을 둘러봐요. <b>홈으로 돌아가기</b>를 눌러요. (공부하다 그냥 나가도 하던 곳은 저장돼요)',done:()=>ctx.route==='home'},
   {chap:'홈',target:'.recent-study',allow:[],next:true,title:'최근 학습',text:'방금 공부한 덱이 맨 위에 떠요. <b>▶ 이어서 학습</b> 한 번이면 하던 곳부터 다시.'},
-  {chap:'홈',target:'.decktile[data-item-id="'+D2+'"]',allow:['any'],only:t=>!t.closest('button,[data-action],input,.row-actions'),title:'덱 줄을 눌러 보세요',text:'<b>전설의 포켓몬 10제</b> 줄을 눌러 보세요.',done:()=>!!document.querySelector('.decktile[data-item-id="'+D2+'"].study-open')},
-  {chap:'홈',target:'.decktile[data-item-id="'+D2+'"]',allow:[],next:true,title:'학습 서랍',text:'<b>▶ 이어서 학습 · ↺ 처음부터 · 오답 복습</b>이 펼쳐져요. 서랍이 열린 줄에서 덱 제목을 한 번 누르면 그 자리에서 이름을 고쳐요.'},
-  {chap:'홈',target:'.decktile[data-item-id="'+D2+'"] .tile-more',allow:['any'],only:'.tile-more',title:'숨은 버튼',text:'줄 끝의 <b>三</b>을 눌러 보세요.'+(touch()?' (줄을 왼쪽으로 밀어도 돼요)':' (트랙패드로 줄을 왼쪽으로 밀어도 돼요)'),done:()=>!!document.querySelector('.decktile[data-item-id="'+D2+'"].more-open')},
-  {chap:'홈',target:'.decktile[data-item-id="'+D2+'"]',allow:[],next:true,title:'덱 메뉴',text:'즐겨찾기 · 랜덤 · 색상 · 복사 · 복제 · <b>내보내기</b>(PDF 문제지 · JSON · 틀린 문제만 새 덱) · 학습 초기화 · 삭제가 다 여기 있어요. 다른 곳을 누르면 접혀요.',leave:()=>{const r=document.querySelector('.decktile.more-open');if(r)ctx.setRowOpen?.(r,false)}},
+  {chap:'홈',target:'.decktile[data-item-id="'+D1+'"]',allow:['any'],only:t=>!t.closest('button,[data-action],input,.row-actions'),title:'덱 줄을 눌러 보세요',text:'<b>포켓몬 첫걸음</b> 줄을 눌러 보세요.',done:()=>!!document.querySelector('.decktile[data-item-id="'+D1+'"].study-open')},
+  {chap:'홈',target:'.decktile[data-item-id="'+D1+'"]',allow:[],next:true,title:'학습 서랍',text:'<b>▶ 이어서 학습 · ↺ 처음부터 · 오답 복습</b>이 펼쳐져요. 서랍이 열린 줄에서 덱 제목을 한 번 누르면 그 자리에서 이름을 고쳐요.'},
+  {chap:'홈',target:'.decktile[data-item-id="'+D1+'"] .tile-more',allow:['any'],only:'.tile-more',title:'숨은 버튼',text:'줄 끝의 <b>三</b>을 눌러 보세요.'+(touch()?' (줄을 왼쪽으로 밀어도 돼요)':' (트랙패드로 줄을 왼쪽으로 밀어도 돼요)'),done:()=>!!document.querySelector('.decktile[data-item-id="'+D1+'"].more-open')},
+  {chap:'홈',target:'.decktile[data-item-id="'+D1+'"]',allow:[],next:true,title:'덱 메뉴',text:'즐겨찾기 · 랜덤 · 색상 · 복사 · 복제 · <b>내보내기</b>(PDF 문제지 · JSON · 틀린 문제만 새 덱) · 학습 초기화 · 삭제가 다 여기 있어요. 다른 곳을 누르면 접혀요.',leave:()=>{const r=document.querySelector('.decktile.more-open');if(r)ctx.setRowOpen?.(r,false)}},
   {chap:'홈',target:'.decktile[data-item-id="'+D1+'"]',allow:['any'],only:t=>!t.closest('button,[data-action],input'),title:'꾹 누르기',text:touch()?'이 줄을 <b>꾹</b> 누르고 있다가 떼면 선택 모드가 돼요. (누른 채 움직이면 순서 바꾸기)':'이 줄을 <b>꾹</b> 누르고 있으면 색이 차오르며 선택 모드가 돼요. (그냥 끌면 순서 바꾸기)',done:()=>!!ctx.selectMode},
   {chap:'홈',target:()=>vis('.selectionbar [data-action="select-mode"]')||vis('.selectionbar'),allow:['any'],only:'.selectionbar [data-action="select-mode"]',title:'선택 바',text:'여러 개를 골라 복사 · 복제 · 이동 · 새 폴더로 묶기 · 합쳐서 새 덱 · 내보내기 · 삭제를 한 번에 해요. 지금은 오른쪽 끝 <b>✕</b>를 눌러 선택을 끝내요.',done:()=>!ctx.selectMode},
-  {chap:'홈',target:'#newDeck',allow:['any'],only:'#newDeck',title:'새 덱 만들기',text:'<b>새 덱</b>을 눌러 보세요.',done:()=>!!document.querySelector('.deck-menu:not(.closing)')},
-  {chap:'홈',target:()=>vis('.deck-menu [data-action="deck-attach"]'),allow:['any'],only:'[data-action="deck-attach"]',title:'파일 첨부',text:'<b>파일 첨부</b>를 눌러 보세요. 파일이 없어도 돼요 — 안에서 AI로 카드를 만드는 방법까지 알려 드릴게요. (한 장씩 쓰려면 옆의 <b>직접 만들기</b>)',done:dlg,leave:()=>{if(!dlg()&&document.querySelector('.deck-menu:not(.closing)'))press(document.querySelector('#newDeck'))}},
-  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .attach-drop',next:true,title:'파일이 있다면',text:'강의안 <b>PDF</b>를 올리면 문제를 읽어 카드로 바꾸는 화면이 열리고, AI가 만들어 준 <b>JSON·CSV</b> 파일은 바로 새 덱이 돼요. 덱 이름은 파일 이름 그대로. 파일을 <b>홈 화면 아무 곳</b>에 끌어다 놓아도 똑같아요.'},
-  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="1"]',next:true,title:'① AI에게 보낼 글 복사',text:'파일이 없다면 AI에게 맡겨요. <b>복사</b>를 누르면 카드 형식과 부탁 글이 한꺼번에 복사돼요.'},
-  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="2"]',next:true,title:'② AI 채팅에 붙여넣기',text:'ChatGPT·Claude·Gemini 등 평소 쓰는 AI 채팅에 붙여넣고, <b>강의안 PDF나 사진</b>을 같이 올려 보내요.'},
-  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="3"]',next:true,title:'③ 이렇게 덧붙이면 더 좋아요',text:'‘기출 문제는 원래 순서대로 앞에’, ‘교수님 강조는 빠짐없이’ 같은 부탁을 골라 같은 메시지에 써요. <b>전부 복사</b>로 한 번에 가져갈 수도 있어요.'},
-  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="4"]',next:true,title:'④ 답을 붙여넣으면 끝',text:'AI가 준 JSON 코드를 통째로 복사해 이 칸에 붙여넣으면 그 순간 새 덱이 생겨요. 덱 이름은 바로 위 칸에 적어요. 사진이 필요한 문제는 사진까지 넣어 달라고 하면 돼요.'},
-  {chap:'파일 첨부',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .modal-close',title:'창 닫기',text:'다 봤으면 오른쪽 위 <b>✕</b>로 창을 닫아요.',done:()=>!dlg()},
+  {id:'ai',glass:'ai'},
+  {chap:'AI로 카드 만들기',target:'#newDeck',allow:['any'],only:'#newDeck',title:'새 덱',text:'<b>새 덱</b>을 눌러요.',done:()=>!!document.querySelector('.deck-menu:not(.closing)')},
+  {chap:'AI로 카드 만들기',target:()=>vis('.deck-menu [data-action="deck-attach"]'),allow:['any'],only:'[data-action="deck-attach"]',title:'AI로 만들기',text:'<b>AI로 만들기</b>를 눌러요. (한 장씩 쓰려면 아래 <b>직접 만들기</b>)',done:dlg,leave:()=>{if(!dlg()&&document.querySelector('.deck-menu:not(.closing)'))press(document.querySelector('#newDeck'))}},
+  {chap:'AI로 카드 만들기',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="1"]',only:'#modal .ai-step[data-step="1"] [data-action="copy-ai-format"]',clicked:'#modal [data-action="copy-ai-format"]',title:'① 형식을 복사해요',text:'AI는 이 앱의 카드 형식(<b>JSON</b>)을 몰라요. <b>복사</b>를 누르면 그 형식 설명과 ‘이걸로 카드 만들어 줘’ 부탁이 한꺼번에 복사돼요. 눌러 보세요.',done:()=>!!T?.clicked},
+  {chap:'AI로 카드 만들기',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="2"]',next:true,title:'② AI 채팅에 붙여넣어요',text:'ChatGPT·Claude·Gemini 등 평소 쓰는 AI의 <b>새 채팅</b>에 붙여넣고, 카드로 만들 <b>강의안 PDF나 사진</b>을 같이 올려 보내요. 그러면 AI가 카드를 JSON 코드로 써 줘요.'},
+  {chap:'AI로 카드 만들기',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="3"]',next:true,title:'③ 부탁을 덧붙이면 더 좋아요',text:'‘기출 문제는 원래 순서대로 앞에’, ‘교수님 강조는 빠짐없이’처럼 필요한 걸 골라 같은 메시지에 써요. <b>전부 복사</b>로 한 번에 가져갈 수도 있어요.'},
+  {chap:'AI로 카드 만들기',inDialog:true,allow:['any'],skip:()=>!dlg(),focus:'#modal .ai-step[data-step="4"]',only:'#modal [data-action="ai-paste-go"]',enter:()=>{const n=document.querySelector('#modal #aiDeckName'),t=document.querySelector('#modal #aiPaste');if(n&&!n.value)n.value=EX_NAME;if(t&&!t.value){t.value=EXAMPLE;t.rows=9;t.classList.add('tour-example')}},title:'④ AI 답을 넣으면 끝',text:'AI는 이렇게 <b>JSON 코드</b>로 답해요 — 예시를 칸에 넣어 뒀어요. 실제로는 AI 답을 통째로 복사해 이 칸에 붙여넣기만 하면 바로 새 덱이 돼요. 지금은 <b>넣기</b>를 눌러 보세요.',done:()=>ctx.state.decks.some(d=>d.name===EX_NAME)},
+  {chap:'AI로 카드 만들기',target:()=>{const d=ctx.state.decks.find(x=>x.name===EX_NAME);return d&&vis('.decktile[data-item-id="'+d.id+'"]')},allow:[],next:true,title:'새 덱이 생겼어요!',text:'붙여넣은 JSON이 그대로 덱이 됐어요. AI가 JSON <b>파일</b>로 줬다면 같은 창 아래 칸에 올리거나 <b>홈 화면에 끌어다 놓아도</b> 돼요. 강의안 PDF를 바로 올리면 문제를 읽어 카드로 바꾸는 화면이 열려요.'},
   {chap:'홈',target:'.layout-switch',allow:[],next:true,title:'보기 방식',text:'목록형 ↔ 박스형. 폴더도 덱처럼 끌어서 정리하고, 폴더째로 <b>▶ 학습</b>할 수 있어요.'},
   {chap:'홈',target:()=>vis('header .searchbar'),allow:[],next:true,title:'검색',text:'문제·정답·선지·해설·카드 제목까지 전부 찾아줘요. 결과에서 카드를 누르면 학습 화면의 그 카드로 바로 가요.'},
-  {chap:'공유 드라이브',skip:()=>innerWidth<=850,target:()=>vis('#nav [data-nav="shared"]'),allow:['any'],only:'#nav [data-nav="shared"]',title:'공유 드라이브',text:'다른 사람이 공유한 덱은 왼쪽 메뉴의 <b>공유 드라이브</b>에 있어요. 눌러 보세요.',done:()=>ctx.route==='home'&&ctx.drive==='shared'},
-  {chap:'공유 드라이브',enter:()=>{if(!(ctx.route==='home'&&ctx.drive==='shared'))press(document.querySelector('#nav [data-nav="shared"]'))},target:()=>vis('.shared-section .decktile')||vis('.shared-section'),allow:[],next:true,title:'공유된 덱',text:'누구나 볼 수 있게 공유된 덱이에요. 그대로 <b>▶ 학습</b>해도 되고, 공부 기록은 <b>나만</b> 봐요. 공유된 덱 자체는 고칠 수 없어요.'},
-  {chap:'공유 드라이브',target:()=>vis('.shared-section .share-copy'),allow:['any'],only:'.shared-section .share-copy',title:'내 것으로 복사',text:'고치고 싶으면 <b>복사</b>를 눌러 내 드라이브로 가져와요. 눌러 보세요.',done:()=>ctx.state.decks.some(d=>!d.shared&&d.name.startsWith(SHARED_NAME))},
-  {chap:'공유 드라이브',target:()=>{const d=ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME));return d&&vis('.decktile[data-item-id="'+d.id+'"]')},allow:[],next:true,title:'내 드라이브로 왔어요',text:'복사본은 내 덱이라 카드를 고치고 지우고 더할 수 있어요. 원래 공유 덱이 바뀌어도 내 복사본은 그대로예요.'},
   {chap:'홈',target:()=>innerWidth<=850?vis('#menu'):vis('#nav'),allow:[],next:true,title:'메뉴',text:'<b>즐겨찾기</b> · <b>공유 드라이브</b>(공유된 덱을 복사해서 내 것으로) · <b>휴지통</b>(지운 건 원래 자리로 복구) · <b>설정</b>(단축키·테마·백업).'},
   {chap:'홈',skip:()=>innerWidth<=850,target:()=>vis('#sidebar .sync'),allow:[],next:true,title:'클라우드',text:'로그인하면 기기끼리 자동으로 맞춰져요. 실수했다면 <b>이전 기록 불러오기</b>로 되돌려요.'},
-  {chap:'홈',target:'#guide',allow:[],next:true,title:'언제든 다시',text:'이 <b>?</b> 버튼으로 튜토리얼을 언제든 다시 할 수 있어요.'},
+  {chap:'홈',target:'#guide',allow:[],next:true,title:'언제든 다시',text:'이 <b>?</b> 버튼으로 튜토리얼을 언제든 다시 할 수 있어요. 이제 마지막 — 모의고사를 가져와 볼까요?'},
+  {chap:'공유 드라이브',skip:()=>innerWidth<=850,target:()=>vis('#nav [data-nav="shared"]'),allow:['any'],only:'#nav [data-nav="shared"]',title:'공유 드라이브',text:'다른 사람이 공유한 덱은 왼쪽 메뉴의 <b>공유 드라이브</b>에 있어요. 눌러 보세요.',done:()=>ctx.route==='home'&&ctx.drive==='shared'},
+  {chap:'공유 드라이브',enter:()=>{if(!(ctx.route==='home'&&ctx.drive==='shared'))press(document.querySelector('#nav [data-nav="shared"]'))},target:()=>vis('.shared-section .decktile')||vis('.shared-section'),allow:[],next:true,title:'공유된 덱',text:'누구나 볼 수 있게 공유된 덱이에요. 여기 <b>'+SHARED_NAME+'</b>가 있어요. 그대로 학습해도 되고, 공부 기록은 <b>나만</b> 봐요.'},
+  {chap:'공유 드라이브',target:()=>{const c=[...document.querySelectorAll('.shared-section [data-action="share-copy"]')].find(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&getComputedStyle(e).visibility!=='hidden'});return c||vis('.shared-section .decktile .tile-more')},allow:['any'],only:'.shared-section [data-action="share-copy"], .shared-section .tile-more',title:'내 드라이브로 가져오기',text:()=>'<b>복사</b>를 눌러 내 드라이브로 가져와요.'+(innerWidth<=850?' (줄 끝 <b>三</b>을 누르면 나와요)':'')+' 복사본은 내 덱이라 카드를 고치고 더할 수 있어요.',done:()=>!!(()=>ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME)))(),leave:()=>{const d=ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME));if(d&&d.name!==SHARED_NAME)ctx.mutate?.(st=>{const x=st.decks.find(y=>y.id===d.id);if(x)x.name=SHARED_NAME},{render:true}).catch(()=>{})}},
   {id:'practice',glass:'practice'},
-  {chap:'실전',free:true,tip:true,enter:async()=>{await api.startDeckStudy(D2,'continue')},title:'전설의 포켓몬 10제',text:'도움말 없이 풀어 봐요 · 막히면 {reveal} 알면 {known} 모르면 {missed}',done:()=>ctx.route!=='study'||!!s()?.complete},
+  {chap:'모의고사',target:()=>{const d=(()=>ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME)))();return d&&vis('.decktile[data-item-id="'+d.id+'"]')},allow:['any'],only:t=>!t.closest('button,[data-action],input,.row-actions'),title:'내 드라이브에 왔어요',text:'<b>'+SHARED_NAME+'</b> 줄을 눌러 열어요.',done:()=>{const d=(()=>ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME)))();return !!d&&!!document.querySelector('.decktile[data-item-id="'+d.id+'"].study-open')}},
+  {chap:'모의고사',target:()=>{const d=(()=>ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME)))();return d&&vis('.decktile[data-item-id="'+d.id+'"] [data-action="study"][data-mode="continue"]')},allow:['any'],only:t=>{const d=(()=>ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME)))();return !!d&&!!t.closest('.decktile[data-item-id="'+d.id+'"] [data-action="study"][data-mode="continue"]')},title:'시작!',text:'<b>▶ 이어서 학습</b>을 누르면 모의고사가 시작돼요. 이제 도움말 없이 풀어 봐요.',done:()=>ctx.route==='study'&&!!s()&&s().deckId===(()=>ctx.state.decks.find(x=>!x.shared&&x.name.startsWith(SHARED_NAME)))()?.id},
+  {chap:'모의고사',free:true,tip:true,title:SHARED_NAME,text:'막히면 {reveal} · 알면 {known} · 모르면 {missed}',done:()=>ctx.route!=='study'||!!s()?.complete},
   {id:'final',glass:'final'}
  ]
 }
@@ -185,12 +187,22 @@ export function initTour(ctx,api){
   if(done)try{localStorage.setItem(DONE_KEY,'1')}catch{}
   const sb=ctx.sandbox;if(!sb)return;ctx.session=null;ctx.suspendedStudy=null;
   if(!now){try{await api.settle()}catch{}} // practice saves still on their way land in the practice library
-  if(ctx.sandbox!==sb)return;ctx.sandbox=null;ctx.state=sb.state;if(ctx.sharedDrive?.practice)ctx.sharedDrive=sb.sharedDrive;ctx.drafts=sb.drafts;ctx.work=null;ctx.session=null;ctx.studyOptsOpen=false;ctx.selectMode=false;ctx.selected?.clear?.();ctx.studyOpen=null;ctx.moreOpen=null;
+  if(ctx.sandbox!==sb)return;const practice=ctx.state;ctx.sandbox=null;ctx.state=sb.state;if(ctx.sharedDrive?.practice)ctx.sharedDrive=sb.sharedDrive;ctx.drafts=sb.drafts;ctx.work=null;ctx.session=null;ctx.studyOptsOpen=false;ctx.selectMode=false;ctx.selected?.clear?.();ctx.studyOpen=null;ctx.moreOpen=null;
   if(now)return;
   ctx.folderId=sb.route==='home'&&(sb.folderId===null||ctx.state.folders.some(f=>f.id===sb.folderId))?sb.folderId:null;ctx.drive=sb.drive||'mine';
+  // a brand-new library (no deck or card of its own yet): the 모의고사 copied in the tour is kept for real (user 2026-12-20 — not for accounts already in use)
+  let kept=false;try{kept=await keepMock(practice)}catch(e){console.warn(e)}
   api.applyTheme?.();api.route('home');api.loadShared?.();
-  if(!silent)api.toast?.('튜토리얼은 오른쪽 위 ? 버튼으로 언제든 다시 할 수 있어요.')
+  if(!silent||kept)api.toast?.(kept?'‘'+SHARED_NAME+'’를 내 드라이브에 넣어 두었어요. 튜토리얼은 ? 버튼으로 언제든 다시 할 수 있어요.':'튜토리얼은 오른쪽 위 ? 버튼으로 언제든 다시 할 수 있어요.')
  };
+ async function keepMock(practice){
+  const copy=practice?.decks?.find(d=>!d.shared&&d.name.startsWith(SHARED_NAME));if(!copy||!ctx.mutate)return false;
+  const real=ctx.state,shared=new Set(real.decks.filter(d=>d.shared).map(d=>d.id));
+  if(real.decks.some(d=>!d.shared)||real.folders.some(f=>!f.shared)||real.cards.some(c=>!shared.has(c.deckId)))return false; // an account already in use: nothing is added
+  const cards=practice.cards.filter(c=>c.deckId===copy.id).map(c=>{const x=structuredClone(c);delete x.sourceId;delete x.linkedRoot;delete x.origin;x.star=false;return x});if(!cards.length)return false;
+  const refs=new Set(cards.flatMap(c=>[...(c.frontMedia||[]),...(c.backMedia||[]),...(c.optionMedia||[]).flat()]));
+  await ctx.mutate(st=>{if(st.decks.some(d=>d.id===copy.id))return;const d=structuredClone(copy);d.name=SHARED_NAME;delete d.sourceId;d.folderId=null;d.star=false;d.shared=false;delete d.shared;st.decks.push(d);st.cards.push(...cards.filter(c=>!st.cards.some(o=>o.id===c.id)));for(const r of refs)if(practice.media?.[r]&&!st.media[r])st.media[r]=structuredClone(practice.media[r])});
+  return true}
  ctx.startTour=start;ctx.endTour=end;ctx.tourActive=()=>!!T;
 
  function buildDom(){
@@ -207,7 +219,7 @@ export function initTour(ctx,api){
  function go(i){
   if(!T)return;const prev=T.list[T.i];try{prev?.leave?.()}catch{}
   T.i=i;const st=T.list[i];if(!st){end();return}
-  T.ready=false;T.missing=0;const me=T;
+  T.ready=false;T.missing=0;T.clicked=false;const me=T;
   (async()=>{
    if(st.skip?.()){go(i+T.dir);return}
    if(st.card&&ctx.route==='home'&&!ctx.session)await api.startDeckStudy(D1,'continue').catch(()=>{});
@@ -254,12 +266,17 @@ export function initTour(ctx,api){
    :'<div class="tour-foot wait">'+bk+'<span class="tour-wait" aria-hidden="true"><i></i><i></i><i></i></span><small>직접 해 보세요</small></div>'}
  // steps inside a window (새 덱 → 파일 첨부): the window sits above everything, so the guide box goes inside it, next to a ring on the part it talks about
  function clearDialogBox(){document.querySelectorAll('.tour-inline').forEach(e=>e.remove());document.querySelectorAll('.tour-focus').forEach(e=>e.classList.remove('tour-focus'))}
+ // the callout sits right under the part it talks about (not pinned over the window), with an arrow up to it
  function dialogBox(st){const body=document.querySelector('#modalBody');if(!body)return;const act=T.list.filter(s=>!s.glass),n=act.indexOf(st)+1,text=typeof st.text==='function'?st.text():st.text;
-  const box=document.createElement('div');box.className='tour-inline';box.setAttribute('role','note');
+  const f=st.focus&&document.querySelector(st.focus),box=document.createElement(f?.tagName==='LI'?'li':'div');box.className='tour-inline';box.setAttribute('role','note');
   box.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span><button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(st.title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||''))+'</p>'+footHTML(st);
-  box.addEventListener('click',onTourClick);body.prepend(box);
-  const f=st.focus&&document.querySelector(st.focus);if(f){f.classList.add('tour-focus');if(!f.closest('.modal-heading'))f.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'auto'})}
+  box.addEventListener('click',onTourClick);if(f&&!f.closest('.modal-heading'))f.after(box);else{box.classList.add('top');body.prepend(box)}
+  if(f){f.classList.add('tour-focus');let sc=f.parentElement;while(sc&&sc!==document.body&&!(/(auto|scroll)/.test(getComputedStyle(sc).overflowY)&&sc.scrollHeight>sc.clientHeight))sc=sc.parentElement;if(sc===document.body)sc=null;const head=sc?.querySelector('.modal-heading')?.offsetHeight||0;
+   requestAnimationFrame(()=>{if(!sc)return;const r=sc.getBoundingClientRect(),a=f.getBoundingClientRect(),b=box.getBoundingClientRect(),room=r.height-head-24,top=a.top-r.top-head-14;
+    const want=b.bottom-a.top<=room?sc.scrollTop+top:sc.scrollTop+(b.bottom-r.bottom)+16; // the part and its callout together, else the callout in full
+    if(Math.abs(want-sc.scrollTop)>2)sc.scrollTo({top:Math.max(0,want),behavior:motion()?'smooth':'auto'})})}
   if(motion())box.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'})}
+ function nudgeBox(){const b=document.querySelector('.tour-inline');if(!b)return;b.classList.remove('nudge');void b.offsetWidth;b.classList.add('nudge');let h=b.querySelector('.tour-hint');if(!h){h=document.createElement('p');h.className='tour-hint';b.querySelector('.tour-text')?.after(h)}h.textContent='테두리 친 곳을 눌러 보세요'}
  // the end: a short shower of paper (quiet greys, a little green) — gone in three seconds
  function confetti(box){const c=document.createElement('div');c.className='tour-confetti';c.setAttribute('aria-hidden','true');const cols=['var(--ink)','#8e8e93','#c7c7cc','#d1d1d6','var(--good)'];
   c.innerHTML=Array.from({length:42},(_,i)=>'<i style="left:'+(Math.random()*100).toFixed(1)+'%;background:'+cols[i%cols.length]+';width:'+(5+Math.random()*6|0)+'px;height:'+(8+Math.random()*8|0)+'px;animation-delay:'+(Math.random()*.5).toFixed(2)+'s;animation-duration:'+(1.6+Math.random()*1.2).toFixed(2)+'s;--r:'+((Math.random()*2-1)*540|0)+'deg;--dx:'+((Math.random()*2-1)*80|0)+'px"></i>').join('');
@@ -277,9 +294,10 @@ export function initTour(ctx,api){
   const elsewhere=Object.entries(byKey).filter(([code])=>!/^Key[QWERTASDFG]$/.test(code)).map(([code,a])=>'<span><kbd>'+esc(keyLabel(code))+'</kbd> '+esc(lab[a].replace('\n',' / '))+'</span>').join('');
   const kb=(small)=>'<div class="kb'+(small?' small':'')+'" aria-hidden="true"><div class="kb-row">'+[...'QWERT'].map(key).join('')+'</div><div class="kb-row r2">'+[...'ASDFG'].map(key).join('')+'</div>'+(elsewhere?'<div class="kb-else">'+elsewhere+'</div>':'')+'</div>';
   if(kind==='intro')return '<div class="tour-card intro"><p class="tour-eyebrow">처음 오셨나요? · 5분 튜토리얼</p><h2>'+(touch()?'버튼 세 개면 충분해요':'왼손은 Q W E R 위에')+'</h2>'+(touch()?'<p class="tour-lead"><b>정답 보기 → 암기 완료 / 다시 보기</b>. 카드 공부는 이게 전부예요. 포켓몬 카드로 직접 풀어 보며 익혀요.</p><div class="tour-phone" aria-hidden="true"><span class="ph-card">?</span><span class="ph-btn">정답 보기</span><span class="ph-row"><span class="ph-no">✕ 다시 보기</span><span class="ph-ok">✓ 암기 완료</span></span></div>':'<p class="tour-lead">손가락을 올려 두면 마우스 없이 카드 공부가 끝나요. 포켓몬 카드로 직접 풀어 보며 익혀요.</p>'+kb(false))+'<ul class="tour-points"><li>연습용 카드라서 <b>내 자료와 기록은 그대로</b>예요</li><li>언제든 <b>튜토리얼 건너뛰기</b>, 한 단계 뒤로는 <b>‹ 이전</b>'+(touch()?'':'(Backspace)')+', 다시 보려면 오른쪽 위 <b>?</b></li></ul><div class="tour-actions"><button type="button" class="ghost" data-tour="skip-yes">튜토리얼 건너뛰기</button><button type="button" class="primary big" data-tour="start">시작하기 →</button></div><button type="button" class="link" data-tour="guide">글로 된 사용설명서 보기</button></div>';
-  if(kind==='practice')return '<div class="tour-card"><p class="tour-eyebrow">마지막 단계</p><h2>실전 10제</h2><p class="tour-lead">이번엔 도움말 없이 혼자 풀어 봐요. 전설의 포켓몬이라 조금 어려울 거예요. 주관식·객관식·빈칸·실루엣이 섞여 나와요.</p>'+(touch()?'':kb(true))+'<div class="tour-actions"><button type="button" class="ghost" data-tour="practice-skip">10제 건너뛰기</button><button type="button" class="primary big" data-tour="start">10제 시작 →</button></div></div>';
-  const s=ctx.session?.deckId===D2?ctx.session:ctx.state.settings.sessions?.[D2],ids=s?.ids||[],r=ids.map(id=>s.results?.[id]),known=r.filter(x=>x==='known').length,tried=r.filter(Boolean).length;
-  return '<div class="tour-card final"><p class="tour-eyebrow">튜토리얼 완료</p><h2>'+(tried?(known>=8?'대단해요! ':known>=5?'좋아요! ':'수고했어요! ')+'10제 중 '+known+'개 정답':'이제 내 덱으로 시작해요')+'</h2>'+(tried?'<p class="tour-lead">이제 내 덱으로 시작해요. 조금 더 알아 두면 좋은 것들:</p>':'<p class="tour-lead">조금 더 알아 두면 좋은 것들:</p>')+'<ul class="tour-more"><li><b>시험 모드</b><span>덱 편집의 ‘모드’에서. 끝까지 풀고 한꺼번에 채점</span></li><li><b>PDF 문제지</b><span>덱 메뉴 → 내보내기. 문제 옆에 정답·해설</span></li><li><b>틀린 문제만 새 덱</b><span>학습 완료 화면 · 내보내기</span></li><li><b>해설 표</b><span>줄마다 칸 수를 달리해서 정리</span></li><li><b>폴더째 오답 복습</b><span>폴더 줄의 오답 복습 — 하위 폴더까지 한꺼번에</span></li><li><b>휴지통</b><span>지운 카드·덱은 원래 자리로 복구</span></li></ul><div class="tour-actions"><button type="button" class="link" data-tour="guide">사용설명서</button><button type="button" class="primary big" data-tour="finish">내 덱으로 →</button></div></div>'
+  if(kind==='practice')return '<div class="tour-card"><p class="tour-eyebrow">마지막 단계</p><h2>'+SHARED_NAME+'</h2><p class="tour-lead">방금 내 드라이브로 가져온 모의고사를 <b>직접 열어서</b> 풀어 봐요. 이번엔 도움말 없이! 주관식·객관식·빈칸·실루엣이 섞인 10문제예요.</p>'+(touch()?'':kb(true))+'<div class="tour-actions"><button type="button" class="ghost" data-tour="practice-skip">모의고사 건너뛰기</button><button type="button" class="primary big" data-tour="start">좋아요 →</button></div></div>';
+  if(kind==='ai')return '<div class="tour-card ai"><p class="tour-eyebrow">카드 만들기</p><h2>카드는 AI가 만들어요</h2><p class="tour-lead">강의안을 AI에게 주면 카드를 대신 써 줘요. 다만 AI는 이 앱의 카드 형식(<b>JSON</b>)을 모르니 먼저 알려 줘야 해요.</p><ol class="tour-flow"><li><b>① 형식 복사</b><span>앱이 쓰는 JSON 형식 설명</span></li><li><b>② AI에 붙여넣기</b><span>+ 강의안 PDF·사진</span></li><li><b>③ AI가 답해요</b><span>카드를 JSON 코드로</span></li><li><b>④ 붙여넣기</b><span>그 순간 새 덱 완성</span></li></ol><div class="tour-actions"><button type="button" class="primary big" data-tour="start">직접 해 보기 →</button></div></div>';
+  const mk=ctx.state.decks.find(d=>!d.shared&&d.name.startsWith(SHARED_NAME))?.id,s=mk&&(ctx.session?.deckId===mk?ctx.session:ctx.state.settings.sessions?.[mk]),ids=s?.ids||[],r=ids.map(id=>s.results?.[id]),known=r.filter(x=>x==='known').length,tried=r.filter(Boolean).length;
+  return '<div class="tour-card final"><p class="tour-eyebrow">튜토리얼 완료</p><h2>'+(tried?(known>=8?'대단해요! ':known>=5?'좋아요! ':'수고했어요! ')+'모의고사 '+ids.length+'문제 중 '+known+'개 정답':'이제 내 덱으로 시작해요')+'</h2>'+(tried?'<p class="tour-lead">이제 내 덱으로 시작해요. 조금 더 알아 두면 좋은 것들:</p>':'<p class="tour-lead">조금 더 알아 두면 좋은 것들:</p>')+'<ul class="tour-more"><li><b>시험 모드</b><span>덱 편집의 ‘모드’에서. 끝까지 풀고 한꺼번에 채점</span></li><li><b>PDF 문제지</b><span>덱 메뉴 → 내보내기. 문제 옆에 정답·해설</span></li><li><b>틀린 문제만 새 덱</b><span>학습 완료 화면 · 내보내기</span></li><li><b>해설 표</b><span>줄마다 칸 수를 달리해서 정리</span></li><li><b>폴더째 오답 복습</b><span>폴더 줄의 오답 복습 — 하위 폴더까지 한꺼번에</span></li><li><b>휴지통</b><span>지운 카드·덱은 원래 자리로 복구</span></li></ul><div class="tour-actions"><button type="button" class="link" data-tour="guide">사용설명서</button><button type="button" class="primary big" data-tour="finish">내 덱으로 →</button></div></div>'
  }
  // coach mode (study steps on a wide window): the left menu folds away and the card makes room on the right for the bubble, so it never covers the card
  let sideAdded=false,coachOn=false;
@@ -344,7 +362,8 @@ export function initTour(ctx,api){
  const logical=el=>{const a=el.dataset?.action;if(['study-submit','study-retry-card','cloze-all','study-reveal'].includes(a))return 'reveal';if(a==='cloze-one'||el.classList.contains('blank'))return 'blank';if(a==='study-rate')return el.dataset.rating==='known'?'known':'missed';if(a==='study-next'||a==='study-skip')return 'next';if(a==='study-prev')return 'previous';if(a==='star')return 'star';if(a==='study-choice')return 'choice';if(a==='bind-shortcut')return 'bind';if(a==='study-opts')return 'opts';if(a==='study-exit')return 'exit';if(a==='study-answer-mode')return 'mode';if(a==='study-jump-open'||a==='study-jump-close'||a==='study-jump'||a==='study-strip')return 'jump';if(a==='direct-create'||a==='edit-deck'||a==='open-deck')return 'direct';if(a&&(a.startsWith('study-')||a.startsWith('cloze-')))return 'card';return null};
  document.addEventListener('click',e=>{
   if(!T||bypass)return;const st=T.list[T.i];if(!st||st.glass||st.free||e.target.closest?.('#tour'))return;if(!T.ready){e.preventDefault();e.stopImmediatePropagation();return}const allow=allowOf(st);
-  if(!onlyOk(st,e.target)&&!e.target.closest?.('#modal')){e.preventDefault();e.stopImmediatePropagation();const el=e.target.closest?.('[data-action],.blank');nudge(el?logical(el):e.target.closest?.('.question.flash-tap')?'reveal':null);return} // only the thing the step points at
+  if(!onlyOk(st,e.target)&&!(e.target.closest?.('#modal')&&!st.inDialog)){e.preventDefault();e.stopImmediatePropagation();const el=e.target.closest?.('[data-action],.blank');if(st.inDialog)nudgeBox();else nudge(el?logical(el):e.target.closest?.('.question.flash-tap')?'reveal':null);return} // only the thing the step points at
+  if(st.clicked&&e.target.closest?.(st.clicked))T.clicked=true;
   if(allow.includes('any'))return;
   const el=e.target.closest?.('[data-action],.blank');if(el){const act=logical(el);if(act&&!allow.includes(act)){e.preventDefault();e.stopImmediatePropagation();nudge(act);return}}
   else if(e.target.closest?.('.question.flash-tap')&&!allow.includes('reveal')){e.preventDefault();e.stopImmediatePropagation();nudge('reveal');return} // a tap on a 주관식 card flips it (= 정답 보기 / 다시 풀기)
@@ -353,5 +372,6 @@ export function initTour(ctx,api){
  // the first time this device opens the app (never under automated tests) the tour starts by itself, on 홈
  const auto=()=>{if(autoTried)return;try{if(localStorage.getItem(DONE_KEY)||navigator.webdriver)return}catch{return}autoTried=true;
   const tryStart=(n=0)=>{if(T||ctx.sandbox)return;if(ctx.ready&&!ctx.locked&&ctx.route==='home'&&!document.querySelector('dialog[open]')&&!document.querySelector('main .boot-state'))start({auto:true}).catch(()=>{});else if(n<60)setTimeout(()=>tryStart(n+1),500)};setTimeout(tryStart,700)};
+ if(!['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcTourGo=t=>{if(!T)return false;const i=T.list.findIndex(x=>x.id===t||x.title===t);if(i<0)return false;T.dir=1;go(i);return true}; // tests: jump to a step
  return {start,end,auto}
 }

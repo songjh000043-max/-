@@ -94,7 +94,7 @@ export function aiSteps({named=false}={}){const tip=([t,d])=>'<li><b>“'+t+'”
  +'<li class="ai-step" data-step="2"><span class="ai-n">2</span><div class="ai-body"><b>평소 쓰는 AI 채팅에 붙여넣기</b><small>ChatGPT·Claude·Gemini 등 아무거나 괜찮아요. 강의안 PDF나 사진을 같이 올려 보내세요</small></div></li>'
  +'<li class="ai-step ai-tip-step" data-step="3"><span class="ai-n">3</span><div class="ai-body"><b>이렇게 덧붙이면 카드가 더 좋아져요</b><small>필요한 것만 골라 2번 메시지에 같이 쓰세요</small><button type="button" class="with-icon ai-go" data-action="copy-ai-tips">'+icon('copy')+'전부 복사</button><ul class="ai-tips">'+AI_TIPS.map(tip).join('')+'</ul></div></li>'
  +'<li class="ai-step" data-step="4"><span class="ai-n">4</span><div class="ai-body"><b>AI가 준 JSON 코드를 통째로 복사해 붙여넣기</b><small>'+(named?'붙여넣는 순간 새 덱이 만들어져요.':'붙여넣는 순간 이 덱에 카드로 들어가요.')+'</small>'
- +'<small class="ai-file-note">'+(named?'JSON 파일로 받았다면 위 칸이나 <b>홈 화면 아무 곳</b>에 끌어다 놓아도 돼요 — 덱 이름은 <b>파일 이름</b>으로 자동으로 정해져요.':'JSON 파일로 받았다면 위 칸에 끌어다 놓아도 돼요.')+'</small>'
+ +'<small class="ai-file-note">'+(named?'JSON 파일로 받았다면 아래 칸이나 <b>홈 화면 아무 곳</b>에 끌어다 놓아도 돼요 — 덱 이름은 <b>파일 이름</b>으로 자동으로 정해져요.':'JSON 파일로 받았다면 위 칸에 끌어다 놓아도 돼요.')+'</small>'
  +'<div class="ai-paste-row">'+(named?'<input id="aiDeckName" class="ai-name" maxlength="120" placeholder="덱 이름 (비우면 ‘AI 카드’)" aria-label="덱 이름">':'')+'<textarea id="aiPaste" rows="2" placeholder="JSON 코드 붙여넣기" aria-label="JSON 코드 붙여넣기"></textarea><button type="button" data-action="ai-paste-go">넣기</button></div></div></li></ol>'
  +(named?'':'<div class="row between attach-caption"><p class="small muted">PDF · JSON · CSV · TSV 파일도 바로 첨부돼요</p><button class="with-icon guide-link" data-action="attach-guide">'+icon('info')+'첨부 가이드</button></div>')+'</div>'}
 export function workshopView(ctx){
