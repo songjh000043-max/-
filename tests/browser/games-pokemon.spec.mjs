@@ -554,3 +554,165 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect(pageErrors, 'Zero page errors expected').toEqual([]);
   expect(consoleErrors, 'Zero console errors expected').toEqual([]);
 });
+
+test('Pokémon DEV: administrator tools, free battle and exact save restoration', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.addInitScript(() => {
+    window.__pkFastAnim = true;
+    document.addEventListener('DOMContentLoaded', () => {
+      const icon = document.createElement('link');
+      icon.rel = 'icon';
+      icon.href = '/icons/icon-192.png';
+      document.head.append(icon);
+    }, { once: true });
+    document.addEventListener('error', (event) => {
+      if (event.target instanceof HTMLImageElement && event.target.closest('.game-host')) {
+        console.error('Game image failed to load', event.target.src);
+      }
+    }, true);
+  });
+
+  const adminEmail = 'songjh000043@gmail.com';
+  const dev = page.locator('.pk-dev-pill');
+  const panel = page.locator('[data-pk-modal="dev"]');
+  const close = page.locator('.pk-modal-backdrop .pk-close-btn');
+  const points = page.locator('.pk-points-pill');
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+
+  await openSite(page);
+  await enableGameAndOpen(page);
+  const hub = page.locator('[data-pk-modal="region-hub"]');
+  await hub.getByRole('button', { name: /신오/ }).first().click();
+  await expect(dev).toHaveCount(0);
+  await page.evaluate((email) => window.__dcSetGameUser({ email, isAdmin: false }), adminEmail);
+  await expect(page.locator('.pk-dialogue')).toBeVisible();
+  await expect(dev).toHaveCount(0);
+  await page.evaluate((email) => window.__dcSetGameUser({ email, isAdmin: true }), adminEmail);
+  await expect(dev).toHaveText('DEV');
+
+  await page.evaluate(async () => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    rs.party = [createMon(debug.getDb(), '390', 12)];
+    rs.bag = { potion: 3, repel: 2 };
+    rs.money = 4321;
+    await debug.setState(save);
+  });
+  const original = await region();
+  const originalPoints = await points.textContent();
+  expect(originalPoints).toContain('0 P');
+  await dev.click();
+  await panel.getByRole('button', { name: '켜기', exact: true }).click();
+  await expect(dev).toHaveText('DEV ON');
+  await expect(panel.getByRole('button', { name: '끄기', exact: true })).toBeVisible();
+
+  const arceus = (await region()).party[0];
+  expect(arceus).toMatchObject({ key: '493', level: 100, shiny: true });
+  expect(arceus.moves.map(({ slug }) => slug)).toEqual([
+    'judgment', 'spacial-rend', 'roar-of-time', 'phantom-force',
+  ]);
+  await snap(page, 'dev_panel_light.png');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await snap(page, 'dev_panel_dark.png');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+
+  for (const destination of ['파티에 추가', 'PC 박스에 추가']) {
+    await panel.getByLabel('포켓몬 검색').fill('445');
+    await expect(panel.getByLabel('포켓몬 선택')).toHaveValue('445');
+    await panel.getByRole('button', { name: destination, exact: true }).click();
+  }
+  await expect.poll(async () => (await region()).party.map(({ key }) => key)).toContain('445');
+  await expect.poll(async () => (await region()).boxes.flat().map(({ key }) => key)).toContain('445');
+
+  await panel.getByRole('button', { name: '기술머신 ×999' }).click();
+  await page.getByLabel('기술머신 검색').fill('splash');
+  const tm = page.locator('[data-pk-tm="splash"]');
+  await expect(tm).toContainText('×999');
+  await snap(page, 'dev_tm_tab.png');
+  await tm.getByRole('button', { name: '가르치기' }).click();
+  await page.locator('.pk-target-card').filter({ hasText: '한카리아스' }).click();
+  await page.locator('[data-pk-modal="move-learn"] .is-pick').first().click();
+  await expect(tm).toContainText('×999');
+  expect((await region()).party.find(({ key }) => key === '445').moves.map(({ slug }) => slug)).toContain('splash');
+  await close.click();
+
+  await dev.click();
+  await panel.getByLabel('이동할 스토리').selectOption('ch02_route_203');
+  await panel.getByRole('button', { name: '이동', exact: true }).click();
+  await expect.poll(async () => (await region()).stageId).toBe('ch02_route_203');
+  const skipScene = page.getByRole('button', { name: '이 장면 건너뛰기' });
+  await skipScene.click();
+  const explore = page.getByRole('button', { name: /탐험하기|트레이너 직행/ });
+  await expect(explore).toContainText('탐험하기');
+
+  await dev.click();
+  const wild = panel.locator('[data-pk-dev="toggle-wild"]');
+  await wild.click();
+  await expect(wild).toHaveText('야생 차단 ON');
+  await close.click();
+  await expect(explore).toContainText('야생 차단');
+  await dev.click();
+  await wild.click();
+  await expect(wild).toHaveText('야생 차단 OFF');
+  await close.click();
+  await expect(explore).toContainText('탐험하기');
+
+  expect(Object.values((await region()).bag).every((quantity) => quantity === 999)).toBe(true);
+  await page.getByRole('button', { name: '스프레이 사용', exact: true }).click();
+  await expect(page.locator('.pk-header')).toContainText('스프레이 3회');
+  expect((await region()).bag.repel).toBe(999);
+  await explore.click();
+  const fight = page.locator('.pk-cmd-fight');
+  await expect(fight).toBeVisible();
+  // Make the opponent land a damaging move with guaranteed paralysis before Arceus acts.
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const enemy = save.regions.sinnoh.activeBattle.enemySide.team[0];
+    enemy.stats.spe = 1000;
+    enemy.moves = [{ slug: 'nuzzle', pp: 20, maxPp: 20 }];
+    await debug.setState(save);
+  });
+  const shiny = page.locator('.pk-stage img[src$="493_shiny.png"]:visible');
+  await expect.poll(() => shiny.first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  await assertNoBrokenImages(page, 'DEV battle');
+
+  await fight.click();
+  const moves = page.locator('.pk-move-btn');
+  await expect(moves).toHaveCount(4);
+  for (const name of ['심판의뭉치', '공간절단', '시간의포효', '고스트다이브']) {
+    await expect(moves.filter({ hasText: name })).toBeVisible();
+  }
+  await snap(page, 'dev_arceus_battle.png');
+  const before = (await region()).activeBattle;
+  expect(before.enemySide.team[0].hp).toBe(before.enemySide.team[0].maxHp);
+  await moves.filter({ hasText: '심판의뭉치' }).click();
+  await expect(fight).toBeEnabled();
+  const after = await region();
+  expect(after.activeBattle.enemySide.team[0].hp).toBe(0);
+  expect(after.activeBattle.enemySide.team[0].moves[0].pp).toBe(19);
+  expect(after.activeBattle.playerSide.team[0]).toMatchObject({
+    hp: before.playerSide.team[0].hp,
+    status: null,
+    moves: before.playerSide.team[0].moves,
+  });
+  expect(after.pointsSpent).toBe(original.pointsSpent);
+  await expect(points).toHaveText(originalPoints);
+
+  await page.getByRole('button', { name: 'DEV 배틀 스킵', exact: true }).click();
+  await expect.poll(async () => (await region()).activeBattle).toBeNull();
+  expect((await region()).battlesWon).toBe(after.battlesWon + 1);
+  await dev.click();
+  await panel.getByRole('button', { name: '끄기', exact: true }).click();
+  await expect(dev).toHaveText('DEV');
+  expect(await region()).toEqual(original);
+  await expect(points).toHaveText(originalPoints);
+  await assertNoBrokenImages(page, 'DEV disabled');
+  expect(errors).toEqual([]);
+});
