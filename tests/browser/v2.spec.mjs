@@ -1759,3 +1759,28 @@ test('불러오는 동안 학습: leaving the study before the save is in shows 
  await page.locator('.active-study [data-action="study-exit"]').first().click();await expect(page.locator('.boot-state')).toBeVisible();await expect(page.locator('.boot-state [data-boot-study="bd"]')).toContainText('이어서 학습');
  await page.locator('.boot-state [data-boot-study="bd"]').click();await expect(page.locator('.active-study')).toBeVisible();
 });
+
+test('학습 포인트: 1 per studied card, 시험 모드 2 for a right card · 1 for a wrong one; 게임 모드 mounts a game that spends them',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);const pts=page.locator('#pointsChip b');await expect(pts).toHaveText('0 P');
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Study',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}},{id:'e',name:'Exam',folderId:null,color:'none',description:'',studySettings:{gradingMode:'batch',random:false,shuffleChoices:false}}],cards:[
+  {id:'s1',deckId:'a',type:'basic',front:'Q1',back:'A1'},{id:'s2',deckId:'a',type:'basic',front:'Q2',back:'A2'},
+  {id:'e1',deckId:'e',type:'text',front:'E1?',back:'right'},{id:'e2',deckId:'e',type:'text',front:'E2?',back:'right'}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'settings'); await expect(page.locator('.points-panel')).toContainText('학습 포인트');await expect(page.locator('#gameModeSwitch')).toHaveCount(0);await expect(page.locator('[data-nav="game"]')).toHaveCount(0); // no game yet: no switch
+ await navTo(page,'home');await page.locator('.decktile').filter({hasText:'Study'}).locator('[data-action="study"][data-mode="continue"]').click();
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-retry-card"]').click();await page.locator('[data-action="study-submit"]').click();await expect(pts).toHaveText('0 P'); // looking is not studying
+ await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(pts).toHaveText('1 P');
+ await expect(page.locator('.prompt')).toHaveText('Q2');await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="missed"]').click();await expect(pts).toHaveText('2 P');
+ await navTo(page,'home');await page.locator('.decktile').filter({hasText:'Exam'}).locator('[data-action="study"][data-mode="continue"]').click();
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');await q.locator('#studyAnswer').fill('right');await q.locator('#studyAnswer').press('Enter');await expect(q.locator('.prompt')).toHaveText('E2?');await q.locator('#studyAnswer').fill('wrong');await q.locator('#studyAnswer').press('Enter');
+ await expect(pts).toHaveText('5 P'); // 2 (right) + 1 (wrong)
+ expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dc-points:')).length)).toBe(1);
+ // a game: only with 게임 모드 on; it gets the points api and its own store
+ const game="data:text/javascript,"+encodeURIComponent("export function mount(host,api){host.innerHTML='<button id=\"gSpend\">spend</button><span id=\"gBal\"></span>';const show=()=>host.querySelector('#gBal').textContent=api.points.balance()+'/'+api.version+'/'+JSON.stringify(api.store.get());show();const off=api.points.onChange(show);host.querySelector('#gSpend').onclick=()=>{const ok=api.points.spend(3,'test');api.store.set({ok});show()};window.__gMounts=(window.__gMounts||0)+1;return{unmount(){off();window.__gUn=1}}}");
+ await page.evaluate(g=>window.__dcSetGames([{id:'t',name:'Test game',entry:g}]),game);
+ await navTo(page,'settings');await expect(page.locator('[data-nav="game"]')).toHaveCount(0);await page.locator('#gameModeSwitch').check();await expect(page.locator('[data-nav="game"]')).toBeVisible();
+ await navTo(page,'game');await expect(page.locator('.game-host #gBal')).toHaveText('5/1/null');await page.locator('#gSpend').click();await expect(page.locator('#gBal')).toHaveText('2/1/{"ok":true}');await expect(pts).toHaveText('2 P');await expect(page.locator('.game-page .points-pill')).toHaveText('2 P');
+ await page.locator('#gSpend').click();await expect(page.locator('#gBal')).toHaveText('2/1/{"ok":false}'); // not enough: nothing spent
+ await navTo(page,'home');await navTo(page,'game');await expect(page.locator('#gBal')).toHaveText('2/1/{"ok":false}');expect(await page.evaluate(()=>window.__gMounts)).toBe(1); // coming back does not mount again
+ await navTo(page,'settings');await page.locator('#gameModeSwitch').uncheck();await expect(page.locator('[data-nav="game"]')).toHaveCount(0);expect(await page.evaluate(()=>window.__gUn)).toBe(1);
+});

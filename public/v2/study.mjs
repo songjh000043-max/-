@@ -1,5 +1,6 @@
 
 import {cardImageBlob} from './print-export.mjs';
+import {earn as earnPoints} from './points.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {studyCard,choiceCountOf} from './model.mjs';
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck} from './model.mjs';
@@ -65,8 +66,11 @@ const running=new Set();
 // A new session reads the saved record: run any save still waiting and let them all finish first.
 export async function settleSaves(){for(const f of [...laterWaits])f();await Promise.allSettled([...running])}
 function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
+// 학습 포인트 (2026-12-20): 카드를 평가하면 1점, 시험 모드는 맞으면 2점·틀리면 1점 — 한 번의 학습에서 카드마다 한 번만. 튜토리얼 연습은 제외.
+const pointed=new WeakMap();
+function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(g.has(cid))return;g.add(cid);earnPoints(n,'study')}
 async function persistNow(ctx,{rating=null,draw=true,later=0}={}){
- const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);capture(s);tick(s);
+ const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);if(rating&&c&&['known','missed'].includes(rating))award(ctx,s,c.id,1);capture(s);tick(s);
  const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
  const seq=++saveSeq;if(later)await waitLater(later); // let the next screen / card paint and slide in before the heavy write
  if(changed)await ctx.mutate(state=>{
@@ -263,7 +267,7 @@ const QUICK_TYPES=['basic','mcq','cloze','text','image'];
 const photoFoldHtml=(s,photo,n)=>'<details class="photo-fold"'+(s.photoOpen?' open':'')+'><summary data-action="study-photo-fold"><span class="photo-fold-label">사진'+(n>1?' '+n+'장':'')+'</span><span class="photo-fold-hint"></span></summary><div class="photo-fold-body"><div class="stem-photo">'+photo+'<button type="button" class="stem-zoom" data-action="study-zoom-stem" aria-label="문제 사진 크게 보기" title="문제 사진 크게 보기">'+icon('search')+'</button></div></div></details>';
 async function gradeBatch(ctx,s){const graded=[],review=[];
  for(const cid of s.ids){const c=studyCard(ctx.state,ctx.state.cards.find(x=>x.id===cid));if(!batchOf(ctx.state,c))continue;const at=s.attempts[cid];if(at?.submitted)continue;const given=examGiven(c,at);if(!given&&!s.visited.has(cid)&&['known','missed'].includes(ctx.state.ratings[cid]))continue;review.push(cid);if(!given)continue;
-  const r=examRight(c,at)?'known':'missed';s.results[cid]=r;Object.assign(at,{submitted:true,rating:r,ratingTrigger:'correct'});if(c.type==='cloze')at.opened=clozeKeys(c).map((_,k)=>k);graded.push([cid,r,at.attemptId||id()])}
+  const r=examRight(c,at)?'known':'missed';s.results[cid]=r;award(ctx,s,cid,r==='known'?2:1);Object.assign(at,{submitted:true,rating:r,ratingTrigger:'correct'});if(c.type==='cloze')at.opened=clozeKeys(c).map((_,k)=>k);graded.push([cid,r,at.attemptId||id()])}
  s.batchGraded=true;if(!review.length)return;s.batchReview=review;s.batchSeen=false;
  if(graded.length)await ctx.mutate(state=>{for(const [cid,r,att] of graded){if(!state.cards.some(x=>x.id===cid))continue;state.ratings[cid]=r;state.events.push({id:cid,rating:r,time:Date.now(),attemptId:att})}},{render:false})}
 function batchReviewView(ctx){const s=ctx.session,st=ctx.state,items=s.batchReview.map((cid,n)=>{const c=studyCard(st,st.cards.find(x=>x.id===cid));if(!c)return null;const at=s.attempts[cid]||{},mcq=c.type==='mcq',order=mcq?(at.choices?.length?at.choices:choiceOrder(c,false)).map(o=>o.index):[],sel=Array.isArray(at.selectedIndices)?at.selectedIndices:[],right=mcq?answerIndices(c):[],r=s.results[cid];return{c,n,mcq,at,order,sel,right,r,given:examGiven(c,at)}}).filter(Boolean);
