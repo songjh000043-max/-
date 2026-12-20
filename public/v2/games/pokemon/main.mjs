@@ -11,13 +11,15 @@ import {
   devJumpToStage,
   disableDevMode,
   enableDevMode,
+  giveHeldItem,
   loadSave,
   refillDevBag,
+  reorderParty,
   resetAllGameSave,
   resetRegionSave,
   saveState,
+  takeHeldItem,
   withdrawFromCrossRegionBank,
-  withdrawFromPC,
 } from './engine/state.mjs';
 import {
   createMon,
@@ -48,6 +50,7 @@ import {
 } from './engine/story.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
+import { loadSpriteMetrics } from './ui/assets.mjs';
 import { renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
@@ -97,9 +100,6 @@ function ensureSpeedStyles() {
   const style = document.createElement('style');
   style.id = 'pk-speed-style';
   style.textContent = `
-${root} .pk-speed-pill { cursor: pointer; min-height: 26px; font-family: inherit; background: var(--pk-card-bg); color: var(--pk-muted); transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
-${root} .pk-speed-pill:hover { background: var(--pk-sub-bg); color: var(--pk-ink); }
-${root} .pk-speed-pill.is-on, ${root} .pk-speed-pill.is-on:hover { background: var(--pk-ink); border-color: var(--pk-ink); color: var(--pk-card-bg); }
 ${root} .pk-speed-text { margin: 0; line-height: 1.6; word-break: keep-all; }
 ${root} .pk-speed-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 ${root} .pk-speed-actions .pk-btn { width: 100%; min-height: 44px; }
@@ -144,7 +144,8 @@ function isLocalHost() {
 
 export async function mount(host, api) {
   ensureStylesheet();
-  const db = await loadDB();
+  // Sprite metrics (enemy foot alignment) load next to the game data; they never block on failure.
+  const [db] = await Promise.all([loadDB(), loadSpriteMetrics()]);
   let save = await loadSave(api, db.story);
   if (!save.regions) save.regions = {};
   if (!save.regions.sinnoh) save.regions.sinnoh = createEmptyRegionState('sinnoh');
@@ -185,6 +186,7 @@ export async function mount(host, api) {
   let activeModal = null;
   let lastBattleText = '';
   let modalOpen = false;
+  let skipCutOnce = false; // "건너뛰기" lands on the next scene without its caption cut
   const pendingPostBattleQueue = [];
   // Story dialogue session state (not persisted)
   const healedKeys = new Set();
@@ -213,8 +215,32 @@ export async function mount(host, api) {
   function persist() {
     // Dev mode: every item stays at 999 no matter what was just used, given or sold.
     if (devOn()) refillDevBag(db, getRegionState());
+    noteShinySeen(getRegionState());
     mirrorSpeedFlag();
     return saveState(api, save);
+  }
+
+  /** The Pokédex offers its shiny preview for species that were met as shiny. */
+  function noteShinySeen(rs) {
+    for (const mon of rs.activeBattle?.enemySide?.team || []) {
+      if (mon?.shiny !== true) continue;
+      if (!Array.isArray(rs.shinySeen)) rs.shinySeen = [];
+      if (!rs.shinySeen.includes(String(mon.key))) rs.shinySeen.push(String(mon.key));
+    }
+  }
+
+  /** Saves a change made in the PC / party menus and brings the screen behind the modal up to date. */
+  function afterRosterChange(rs, oldLead) {
+    const live = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
+    // A battle in progress works on its own copy of the party; without this the next turn would
+    // write the old held items back over the new ones.
+    for (const copy of live?.playerSide?.team || []) {
+      const mon = rs.party.find((m) => m.uid === copy.uid);
+      if (mon) copy.heldItem = mon.heldItem ?? null;
+    }
+    const saved = persist();
+    if (!live && !busy && !speedRunning && rs.party[0]?.uid !== oldLead) renderCurrentView({ instant: true });
+    return saved;
   }
 
   /** Dev mode: remembers the current progress so `← 직전으로` can return to it. */
@@ -250,6 +276,7 @@ export async function mount(host, api) {
 
   /** Drops per-session view state that belongs to the progress being replaced (dev ON/OFF, stage jump). */
   function resetTransientView() {
+    stageUI.cancelPendingOverlays();
     stageUI.cancelAnimations();
     whiteoutMode = false;
     whiteoutMsg = '';
@@ -715,6 +742,8 @@ export async function mount(host, api) {
         onSkip: dc.choosing ? null : handleSkip,
         sceneKey: dc.key,
         sceneCut,
+        // Speed mode and scene skips never stop on a click-to-continue cut.
+        skipCut: skipCutOnce || save.speedMode === true,
       });
       applyDialogueHeal(dc.line, dc.key, rs);
 
@@ -766,7 +795,7 @@ export async function mount(host, api) {
     if (summary.phase === 'wild' || summary.phase === 'trainer') {
       const repelTxt = devOn() && rs.devNoWild && summary.phase === 'wild'
         ? '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.'
-        : rs.repelRemaining > 0
+        : !devOn() && rs.repelRemaining > 0
         ? (rs.repelRemaining >= 99
           ? '스프레이가 작동 중이에요! 다음 탐험 시 야생 포켓몬을 피하고 트레이너에게 직행합니다.'
           : `스프레이 효과가 ${rs.repelRemaining}회 남았어요! 탐험 시 트레이너에게 직행합니다.`)
@@ -830,9 +859,18 @@ export async function mount(host, api) {
     lowPointsMsg = '';
     lastBattleText = '';
     try {
-      if (vsMeta?.nameKo && vsMeta?.sprite) {
-        await stageUI.showVsCutIn(vsMeta);
-        if (disposed) return;
+      // Special trainers (gym leaders, rival, commanders, Cyrus, Elite Four, champion) and bosses get
+      // the VS cut-in, which waits for a click. The flag may sit on the battle or on the trainer.
+      const tr = opts.enemyTrainer;
+      const vsWanted = Boolean(tr) && (opts.isSpecialTrainer === true || opts.isBoss === true
+        || tr.isSpecialTrainer === true || tr.isBoss === true || opts.kind === 'boss');
+      const vs = vsWanted
+        ? { nameKo: tr.nameKo, titleKo: tr.titleKo || '', sprite: tr.sprite, ...(vsMeta || {}) }
+        : null;
+      if (vs?.nameKo && vs?.sprite && save.speedMode !== true) {
+        const go = await stageUI.playVsBanner(vs);
+        // Cancelled (dev jump, reset, pause…): whoever cancelled has already redrawn the screen.
+        if (!go || disposed) return;
       }
       const battle = createBattle(db, {
         ...opts,
@@ -862,7 +900,10 @@ export async function mount(host, api) {
   }
 
   async function handleNext() {
-    if (busy || disposed) return;
+    if (disposed) return;
+    // A focused button pressed with Enter while a cut is waiting: the press belongs to the cut.
+    if (stageUI.dismissOverlay()) return;
+    if (busy) return;
     const rs = getRegionState();
     if (rs.currentFlyId) {
       delete rs.currentFlyId;
@@ -961,6 +1002,7 @@ export async function mount(host, api) {
 
   async function handleChoice(choiceIdx) {
     if (busy || disposed) return;
+    if (stageUI.dismissOverlay()) return;
     const rs = getRegionState();
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
     if (!dc?.choosing) return;
@@ -1002,12 +1044,20 @@ export async function mount(host, api) {
       showHallOfFame(rs);
       return;
     }
-    renderCurrentView();
+    skipCutOnce = true;
+    try {
+      renderCurrentView();
+    } finally {
+      skipCutOnce = false;
+    }
   }
 
   /** Enter / Space / dialogue-box click: finish typing first, otherwise go to the next line. */
   function handleDialogueAdvance() {
-    if (disposed || busy || modalOpen || whiteoutMode) return false;
+    if (disposed || modalOpen) return false;
+    // A waiting scene cut / VS cut-in takes the key first (also while a battle is being set up).
+    if (stageUI.dismissOverlay()) return true;
+    if (busy || whiteoutMode) return false;
     const rs = getRegionState();
     if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
@@ -1189,7 +1239,13 @@ export async function mount(host, api) {
 
   /** Dev mode: wins the battle in progress — or the one waiting on this screen — instantly, for 0 P. */
   async function handleDevSkipBattle() {
-    if (!devOn() || busy || disposed || whiteoutMode) return;
+    if (!devOn() || disposed) return;
+    if (stageUI.hasPendingOverlay()) {
+      // A VS cut-in is waiting for a click: drop it and let its startBattle() unwind first.
+      stageUI.cancelPendingOverlays();
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    }
+    if (busy || disposed || whiteoutMode) return;
     const rs = getRegionState();
     if (!rs.party?.length) {
       toast('파티에 포켓몬이 없어요.');
@@ -1276,8 +1332,12 @@ export async function mount(host, api) {
     return rs.devNoWild;
   }
 
-  async function handleDevToggle(next) {
+  async function handleDevToggle(next, { reopenPanel = true } = {}) {
     if (!isAdmin || disposed) return;
+    if (Boolean(next) === devOn()) {
+      updateHeader();
+      return;
+    }
     const rid = save.currentRegion || 'sinnoh';
     resetTransientView();
     devHistory.length = 0;
@@ -1292,7 +1352,7 @@ export async function mount(host, api) {
       : '개발자 모드 OFF — 켜기 전 진행 상태로 돌아왔어요.');
     closeModal();
     renderCurrentView({ instant: true });
-    openMenu('dev');
+    if (reopenPanel) openMenu('dev');
   }
 
   async function handleDevJump(stageId) {
@@ -1550,6 +1610,7 @@ export async function mount(host, api) {
             toast('아직 준비 중인 지방이에요!');
             return;
           }
+          stageUI.cancelPendingOverlays();
           save.currentRegion = regionId;
           if (!save.regions[regionId]) save.regions[regionId] = createEmptyRegionState(regionId);
           whiteoutMode = false;
@@ -1689,41 +1750,41 @@ export async function mount(host, api) {
         renderParty(db, rs, {
           onSelectLead: async (idx) => {
             if (idx <= 0 || idx >= rs.party.length) return;
+            const oldLead = rs.party[0]?.uid;
             const [picked] = rs.party.splice(idx, 1);
             rs.party.unshift(picked);
-            await persist();
+            await afterRosterChange(rs, oldLead);
             toast(`${picked.nickname || '포켓몬'}이(가) 선두가 되었어요!`);
             reopenIfOpen('party', () => openMenu('party'));
           },
+          onReorder: (from, to) => {
+            const oldLead = rs.party[0]?.uid;
+            const res = reorderParty(rs, from, to);
+            if (res.ok) afterRosterChange(rs, oldLead);
+            return res;
+          },
           onDepositPC: async (idx) => {
-            const res = depositToPC(rs, idx, 0);
+            const oldLead = rs.party[0]?.uid;
+            const freeBox = rs.boxes.findIndex((box) => box.some((m) => !m));
+            const res = depositToPC(rs, idx, Math.max(0, freeBox));
             toast(res.ok ? 'PC 박스로 보냈어요.' : res.reason);
             if (res.ok) {
-              await persist();
+              await afterRosterChange(rs, oldLead);
               reopenIfOpen('party', () => openMenu('party'));
             }
           },
           onGiveItem: async (idx, slug) => {
-            const mon = rs.party[idx];
-            if (!mon || !rs.bag?.[slug]) return;
-            if (mon.heldItem) {
-              rs.bag[mon.heldItem] = (rs.bag[mon.heldItem] || 0) + 1;
-            }
-            rs.bag[slug] -= 1;
-            if (rs.bag[slug] <= 0) delete rs.bag[slug];
-            mon.heldItem = slug;
-            await persist();
-            toast(`${db.items[slug]?.nameKo || slug}을(를) 지니게 했어요!`);
+            const res = giveHeldItem(rs, { area: 'party', idx }, slug, { devMode: devOn() });
+            toast(res.ok ? `${db.items[slug]?.nameKo || slug}을(를) 지니게 했어요!` : res.reason);
+            if (!res.ok) return;
+            await afterRosterChange(rs, rs.party[0]?.uid);
             reopenIfOpen('party', () => openMenu('party'));
           },
           onTakeItem: async (idx) => {
-            const mon = rs.party[idx];
-            if (!mon?.heldItem) return;
-            const old = mon.heldItem;
-            rs.bag[old] = (rs.bag[old] || 0) + 1;
-            mon.heldItem = null;
-            await persist();
-            toast(`${db.items[old]?.nameKo || old}을(를) 가방에 넣었어요.`);
+            const res = takeHeldItem(rs, { area: 'party', idx }, { devMode: devOn() });
+            toast(res.ok ? `${db.items[res.itemId]?.nameKo || res.itemId}을(를) 가방에 넣었어요.` : res.reason);
+            if (!res.ok) return;
+            await afterRosterChange(rs, rs.party[0]?.uid);
             reopenIfOpen('party', () => openMenu('party'));
           },
           onClose: closeModal,
@@ -1734,53 +1795,28 @@ export async function mount(host, api) {
 
     if (menuId === 'pc') {
       const rid = save.currentRegion || 'sinnoh';
+      let lead = rs.party[0]?.uid;
+      const changed = () => {
+        const oldLead = lead;
+        lead = rs.party[0]?.uid;
+        return afterRosterChange(rs, oldLead);
+      };
+      const bankAction = async (run) => {
+        if (devOn()) {
+          return { ok: false, reason: '개발자 모드에서는 전국 은행을 쓸 수 없어요. (원래 세이브 보호)' };
+        }
+        const res = run();
+        if (res.ok) await changed();
+        return res;
+      };
       openModal(
         renderPCBox(db, rs, save, {
-          onDeposit: async (partyIdx, boxIdx) => {
-            const res = depositToPC(rs, partyIdx, boxIdx);
-            toast(res.ok ? '박스에 보관했어요.' : res.reason);
-            if (res.ok) {
-              await persist();
-              reopenIfOpen('pc-box', () => openMenu('pc'));
-            }
-          },
-          onWithdraw: async (boxIdx, slotIdx) => {
-            const res = withdrawFromPC(rs, boxIdx, slotIdx);
-            toast(res.ok ? '파티로 데려왔어요.' : res.reason);
-            if (res.ok) {
-              await persist();
-              reopenIfOpen('pc-box', () => openMenu('pc'));
-            }
-          },
-          onDepositBank: async (arg) => {
-            if (devOn()) {
-              toast('개발자 모드에서는 전국 은행을 쓸 수 없어요. (원래 세이브 보호)');
-              return;
-            }
-            let res;
-            if (arg && typeof arg === 'object' && arg.source === 'box') {
-              res = depositToCrossRegionBank(save, rid, 'box', arg.boxIdx, arg.slotIdx);
-            } else {
-              res = depositToCrossRegionBank(save, rid, 'party', arg);
-            }
-            toast(res.ok ? '전국 은행에 보관했어요!' : res.reason);
-            if (res.ok) {
-              await persist();
-              reopenIfOpen('pc-box', () => openMenu('pc'));
-            }
-          },
-          onWithdrawBank: async (bankIdx) => {
-            if (devOn()) {
-              toast('개발자 모드에서는 전국 은행을 쓸 수 없어요. (원래 세이브 보호)');
-              return;
-            }
-            const res = withdrawFromCrossRegionBank(save, rid, bankIdx);
-            toast(res.ok ? '전국 은행에서 파티로 꺼냈어요!' : res.reason);
-            if (res.ok) {
-              await persist();
-              reopenIfOpen('pc-box', () => openMenu('pc'));
-            }
-          },
+          devMode: devOn(),
+          onChange: changed,
+          onDepositBank: (arg) => bankAction(() => (arg?.source === 'box'
+            ? depositToCrossRegionBank(save, rid, 'box', arg.boxIdx, arg.slotIdx)
+            : depositToCrossRegionBank(save, rid, 'party', arg))),
+          onWithdrawBank: (bankIdx) => bankAction(() => withdrawFromCrossRegionBank(save, rid, bankIdx)),
           onClose: closeModal,
         }),
       );
@@ -1788,7 +1824,7 @@ export async function mount(host, api) {
     }
 
     if (menuId === 'pokedex') {
-      openModal(renderPokedex(db, rs, { onClose: closeModal }));
+      openModal(renderPokedex(db, rs, { devMode: devOn(), onClose: closeModal }));
       return;
     }
 
@@ -1882,6 +1918,8 @@ export async function mount(host, api) {
   }
 
   async function setSpeedMode(on) {
+    // Speed mode never waits on a click-to-continue overlay.
+    if (on) stageUI.cancelPendingOverlays();
     save.speedMode = on;
     speedIdleReason = '';
     if (!on) {
@@ -1892,15 +1930,23 @@ export async function mount(host, api) {
     await persist();
   }
 
-  async function handleToggleSpeed() {
+  /** Header switch. `want` is the switch position the player asked for (undefined = flip). */
+  async function handleToggleSpeed(want) {
     if (disposed) return;
-    if (save.speedMode === true) {
+    const next = typeof want === 'boolean' ? want : save.speedMode !== true;
+    if (next === (save.speedMode === true)) {
+      updateHeader();
+      return;
+    }
+    if (!next) {
       await setSpeedMode(false);
       toast('스피드 모드 OFF');
       return;
     }
     const points = api?.points?.balance?.() ?? 0;
     if (points >= 1 && !devOn()) {
+      // The switch stays OFF until one of the two "ON" choices is taken (취소/닫기 = still OFF).
+      updateHeader();
       openSpeedConfirm(points);
       return;
     }
@@ -1941,7 +1987,8 @@ export async function mount(host, api) {
 
   const stageUI = createStageUI(host, {
     showDev: isAdmin,
-    onToggleSpeed: () => { handleToggleSpeed(); },
+    onToggleSpeed: (next) => { handleToggleSpeed(next); },
+    onToggleDev: (next) => { handleDevToggle(next, { reopenPanel: false }); },
     onOpenMenu: (id) => openMenu(id),
     onDialogueAdvance: () => { handleDialogueAdvance(); },
   });
@@ -1967,15 +2014,18 @@ export async function mount(host, api) {
   const onKeyDown = (ev) => {
     if (disposed) return;
     const tag = ev.target?.tagName?.toLowerCase() || '';
-    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const isToggle = tag === 'input' && /^(checkbox|radio)$/.test(ev.target.type);
+    if ((tag === 'input' && !isToggle) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
     if (ev.key === 'Escape' && modalOpen) {
       ev.preventDefault();
+      // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
+      if (activeModal?.pkEscape?.()) return;
       // Go through the modal's own close button so its close handler runs (e.g. evolution, move learn).
-      const closeBtn = activeModal?.querySelector?.('.pk-close-btn[data-pk-close]');
-      if (closeBtn) closeBtn.click();
-      else closeModal();
+      // Without one the modal needs an answer (the first region choice) and stays open.
+      activeModal?.querySelector?.('.pk-close-btn[data-pk-close]')?.click();
       return;
     }
+    if (isToggle) return;
     if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
       // Embedded next to the study screen: never take Enter/Space away from the card shortcuts
       // unless the focus is inside the game.
@@ -2016,6 +2066,7 @@ export async function mount(host, api) {
       paused = true;
       stopSpeedTimer();
       document.removeEventListener('keydown', onKeyDown);
+      stageUI.cancelPendingOverlays();
       stageUI.cancelAnimations();
     },
     resume() {
@@ -2034,6 +2085,7 @@ export async function mount(host, api) {
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);
       closeModal();
+      stageUI.cancelPendingOverlays();
       stageUI.destroy();
       host.replaceChildren();
       if (isLocalHost() && globalThis.__pkDebug) {

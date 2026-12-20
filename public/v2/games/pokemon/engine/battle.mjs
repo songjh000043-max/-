@@ -4,7 +4,7 @@
  */
 
 import { createMon, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
-import { markCaught, markSeen, PC_BOX_CAPACITY, PARTY_CAPACITY, refillDevBag } from './state.mjs';
+import { markCaught, markSeen, PARTY_CAPACITY, refillDevBag, storeMonInPC } from './state.mjs';
 
 const STRUGGLE_MOVE = {
   slug: 'struggle',
@@ -470,7 +470,8 @@ function rollCrit(move, attacker, attackerSide, defender) {
   return Math.random() < chance;
 }
 
-function computeDamage(db, battle, attSideName, move, opts = {}) {
+/** Damage of one hit for the active pair. `opts.crit` + `opts.fixedRandom: 1` gives the upper bound. */
+export function computeDamage(db, battle, attSideName, move, opts = {}) {
   const defSideName = oppSideName(attSideName);
   const attSide = getSide(battle, attSideName);
   const defSide = getSide(battle, defSideName);
@@ -1280,6 +1281,8 @@ function findNextHealthyIndex(team, excludeIdx = -1) {
 
 function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
   syncPlayerTeamToRegion(battle, regionState);
+  // Developer mode never grants EXP, so no level-up, move or evolution can follow either.
+  if (battle.devMode === true || regionState?.devMode === true) return;
   const isTrainer = battle.kind === 'trainer' || battle.kind === 'boss';
   const isWildBoss = battle.kind === 'wildBoss';
   const expRes = grantExpToParty(db, regionState, defeatedEnemy, isTrainer, isWildBoss, battle.participants);
@@ -1644,13 +1647,7 @@ function storeCaughtMon(regionState, caughtMon) {
     regionState.party.push(caughtMon);
     return 'party';
   }
-  if (!Array.isArray(regionState.boxes)) regionState.boxes = [[], [], []];
-  let boxIdx = regionState.boxes.findIndex((b) => Array.isArray(b) && b.length < PC_BOX_CAPACITY);
-  if (boxIdx === -1) {
-    regionState.boxes.push([]);
-    boxIdx = regionState.boxes.length - 1;
-  }
-  regionState.boxes[boxIdx].push(caughtMon);
+  storeMonInPC(regionState, caughtMon);
   return 'pc';
 }
 
@@ -2245,8 +2242,8 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
 }
 
 /**
- * Developer mode: ends the current battle as an instant win (EXP, prize money and
- * win counters are granted exactly like a normal victory; costs no turn).
+ * Developer mode: ends the current battle as an instant win (prize money and
+ * win counters are granted like a normal victory, EXP never is; costs no turn).
  */
 export function devWinBattle(db, battle, regionState) {
   const events = [];

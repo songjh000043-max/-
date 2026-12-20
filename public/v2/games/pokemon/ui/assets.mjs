@@ -134,6 +134,70 @@ export function getTrainerSprite(rel) {
   return assetUrl(str);
 }
 
+const DEFAULT_ENEMY_BASE_META = Object.freeze({
+  w: 128,
+  h: 64,
+  centerYRatio: 0.5156,
+  opaqueTopRatio: 0.2812,
+  opaqueBottomRatio: 0.75,
+});
+
+let spriteMetrics = null;
+let spriteMetricsPromise = null;
+
+/**
+ * Loads `data/sprite_metrics.json` once (bottom trim per sprite + enemy pad geometry).
+ * Never rejects: without the file every sprite simply keeps a 0 trim.
+ */
+export function loadSpriteMetrics() {
+  if (spriteMetricsPromise) return spriteMetricsPromise;
+  spriteMetricsPromise = (async () => {
+    try {
+      const res = await fetch(new URL('../data/sprite_metrics.json', import.meta.url).href);
+      if (!res.ok) throw new Error(String(res.status));
+      spriteMetrics = await res.json();
+    } catch {
+      spriteMetrics = null;
+      spriteMetricsPromise = null; // allow a retry on the next mount
+    }
+    return spriteMetrics;
+  })();
+  return spriteMetricsPromise;
+}
+
+/** `https://…/assets/pokemon/front/387.png?v=1` → `pokemon/front/387.png`; `roark` → `trainers/roark.png`. */
+function normalizeAssetRel(relOrUrl) {
+  if (!relOrUrl) return '';
+  let str = String(relOrUrl).split(/[?#]/)[0];
+  if (str.startsWith(ASSETS_BASE)) str = str.slice(ASSETS_BASE.length);
+  else {
+    const at = str.lastIndexOf('/assets/');
+    if (at >= 0) str = str.slice(at + '/assets/'.length);
+  }
+  str = str.replace(/^\.?\//, '');
+  if (!str.includes('/')) str = `trainers/${str}`;
+  if (!/\.[a-z0-9]+$/i.test(str)) str += '.png';
+  return str;
+}
+
+/** Transparent rows under the lowest opaque pixel, as a share of the sprite height (0 when unknown). */
+export function getSpriteBottomTrim(relPathOrUrl) {
+  const table = spriteMetrics?.bottomTrim;
+  if (!table) return 0;
+  const key = normalizeAssetRel(relPathOrUrl);
+  let val = table[key];
+  if (val === undefined) val = table[key.replace(/_shiny(\.[a-z0-9]+)$/i, '$1')];
+  const num = Number(val);
+  return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
+}
+
+/** Geometry of an enemy pad PNG: `{ w, h, centerYRatio, opaqueTopRatio, opaqueBottomRatio, empty? }`. */
+export function getEnemyBaseMeta(relPathOrUrl) {
+  const key = normalizeAssetRel(relPathOrUrl);
+  const meta = spriteMetrics?._meta?.enemyBase?.[key];
+  return meta ? { ...DEFAULT_ENEMY_BASE_META, ...meta } : { ...DEFAULT_ENEMY_BASE_META };
+}
+
 function appendChildSafe(parent, child) {
   if (child === null || child === undefined || child === false) return;
   if (Array.isArray(child)) {

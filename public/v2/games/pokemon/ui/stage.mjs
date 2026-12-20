@@ -2,7 +2,9 @@ import {
   assetUrl as assetUrlFn,
   el,
   getBallIcon as ballIconFn,
+  getEnemyBaseMeta,
   getPokemonSprite,
+  getSpriteBottomTrim,
   getTrainerSprite as trainerSpriteFn,
   STATUS_LABELS,
 } from './assets.mjs';
@@ -49,10 +51,71 @@ const DEFAULT_BG = 'bg/plain_day.png';
 const DEFAULT_ENEMY_GROUND = 'grounds/grass_enemy_day.png';
 const DEFAULT_PLAYER_GROUND = 'grounds/grass_player_day.png';
 
-// Keep in sync with the `.pk-scene-cut` keyframes in style.css.
+// Keep in sync with the `.pk-scene-cut` opacity transition in style.css.
+// Plain backdrop swap: 120 in + 40 hold + 120 out = 280ms. A captioned cut waits for a click instead.
 const SCENE_CUT_IN_MS = 120;
-const SCENE_CUT_MS = 280;
-const SCENE_CUT_CAPTION_MS = 880;
+const SCENE_CUT_HOLD_MS = 40;
+const SCENE_CUT_OUT_MS = 120;
+const SCENE_CUT_ARM_MS = 260; // ignore the click/key that started the cut
+const VS_IN_MS = 400;
+const VS_OUT_MS = 160;
+const TRAINER_SPRITE_SCALE = 0.92; // `.pk-sprite.pk-is-trainer` size in style.css
+
+// 16px Poké Ball for the enemy party tray; the parts are coloured per state in style.css.
+const BALL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+  + '<circle class="pk-ball-bottom" cx="8" cy="8" r="7"/>'
+  + '<path class="pk-ball-top" d="M1 8a7 7 0 0 1 14 0z"/>'
+  + '<path class="pk-ball-shine" d="M3.7 5.9a4.6 4.6 0 0 1 2.9-2.7" fill="none" stroke-width="1.3" stroke-linecap="round"/>'
+  + '<rect class="pk-ball-band" x="1" y="7.1" width="14" height="1.8"/>'
+  + '<circle class="pk-ball-band" cx="8" cy="8" r="2.7"/>'
+  + '<circle class="pk-ball-button" cx="8" cy="8" r="1.5"/>'
+  + '<circle class="pk-ball-rim" cx="8" cy="8" r="7" fill="none" stroke-width="1.2"/>'
+  + '</svg>';
+
+/**
+ * Site-style ON/OFF switch (`public/v2/style.css` `.switch-ui` look, game-scoped classes).
+ * Returns the `<label class="pk-switch">` node with two extras: `.input` (the checkbox,
+ * `role="switch"`) and `.setChecked(bool)` (sync without firing `onChange`).
+ * `dataAttr` becomes `data-pk-switch` on the input; `variant` adds `pk-switch-<variant>`.
+ * `onChange(checked, input, event)` runs on user toggles only.
+ */
+export function createPkSwitch({
+  id = '',
+  label = '',
+  checked = false,
+  variant = '',
+  dataAttr = '',
+  title = '',
+  onChange,
+} = {}) {
+  const input = el('input', {
+    type: 'checkbox',
+    role: 'switch',
+    class: 'pk-switch-input',
+    id: id || null,
+    'data-pk-switch': dataAttr || null,
+    'aria-label': label || title || null,
+    checked: Boolean(checked),
+  });
+  const root = el('label', {
+    class: `pk-switch${variant ? ` pk-switch-${variant}` : ''}${checked ? ' is-on' : ''}`,
+    title: title || null,
+  }, [
+    input,
+    el('span', { class: 'pk-switch-track', 'aria-hidden': 'true' }),
+    el('span', { class: 'pk-switch-label' }, [label]),
+  ]);
+  input.addEventListener('change', (ev) => {
+    root.classList.toggle('is-on', input.checked);
+    if (typeof onChange === 'function') onChange(input.checked, input, ev);
+  });
+  root.input = input;
+  root.setChecked = (value) => {
+    input.checked = Boolean(value);
+    root.classList.toggle('is-on', input.checked);
+  };
+  return root;
+}
 
 function isFastAnim() {
   const win = globalThis.window;
@@ -183,25 +246,41 @@ export function createStageUI(host, callbacks = {}) {
   const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
   const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['배지 0/8']);
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
-  // Admin-only developer mode entry (never rendered unless the caller opts in).
-  const devBtn = callbacks.showDev === true
-    ? el('button', {
-      type: 'button',
-      class: 'pk-stat-pill pk-dev-pill',
+  // Admin-only developer mode switch + tools button (never rendered unless the caller opts in).
+  const devSwitch = callbacks.showDev === true
+    ? createPkSwitch({
+      label: 'DEV',
+      variant: 'compact',
+      dataAttr: 'dev',
       title: '개발자 모드',
-      onClick: () => onOpenMenu('dev'),
-    }, ['DEV'])
+      onChange: (next) => callbacks.onToggleDev?.(next),
+    })
     : null;
-  const speedBtn = callbacks.onToggleSpeed
+  const devGearBtn = devSwitch
     ? el('button', {
       type: 'button',
-      class: 'pk-stat-pill pk-speed-pill',
-      title: '스피드 모드 — 학습 포인트로 배틀과 이야기를 자동 진행',
-      'aria-pressed': 'false',
-      onClick: () => callbacks.onToggleSpeed(),
-    }, ['스피드'])
+      class: 'pk-dev-gear',
+      'data-pk-action': 'dev-panel',
+      title: '개발자 도구',
+      'aria-label': '개발자 도구',
+      onClick: () => onOpenMenu('dev'),
+    }, ['⚙'])
     : null;
-  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn, speedBtn, devBtn]);
+  const devCtl = devSwitch ? el('span', { class: 'pk-dev-ctl' }, [devSwitch, devGearBtn]) : null;
+  const speedSwitch = callbacks.onToggleSpeed
+    ? createPkSwitch({
+      label: '스피드',
+      variant: 'compact',
+      dataAttr: 'speed',
+      title: '스피드 모드 — 학습 포인트로 배틀과 이야기를 자동 진행',
+      onChange: (next) => callbacks.onToggleSpeed(next),
+    })
+    : null;
+  const headerToggles = speedSwitch || devCtl
+    ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, devCtl])
+    : null;
+  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
+  let headerDevMode = false;
 
   const headerBar = el('div', { class: 'pk-header' }, [headerLeft, headerRight]);
 
@@ -236,7 +315,10 @@ export function createStageUI(host, callbacks = {}) {
 
   // Enemy actor
   const enemySprite = el('img', { class: 'pk-sprite pk-sprite-enemy', alt: '', decoding: 'async', draggable: 'false' });
-  const enemyActor = el('div', { class: 'pk-actor pk-actor-enemy' }, [enemySprite]);
+  // The foot wrapper carries the bottom-trim offset, so the sprite's own transform stays free for
+  // the lunge / hit / faint animations.
+  const enemyFoot = el('div', { class: 'pk-sprite-foot' }, [enemySprite]);
+  const enemyActor = el('div', { class: 'pk-actor pk-actor-enemy' }, [enemyFoot]);
 
   // Player actor
   const playerSprite = el('img', { class: 'pk-sprite pk-sprite-player', alt: '', decoding: 'async', draggable: 'false' });
@@ -260,12 +342,9 @@ export function createStageUI(host, callbacks = {}) {
 
     const statusBadge = el('span', { class: 'pk-status-chip', hidden: true });
     const hpText = el('span', { class: 'pk-hp-text' });
-    const partyDots = el('div', { class: 'pk-party-dots', hidden: true });
-    const metaRow = el('div', { class: 'pk-hud-meta' }, [
-      statusBadge,
-      side === 'enemy' ? partyDots : null,
-      hpText,
-    ]);
+    // Enemy trainer party: Pt-style 6-slot ball tray hanging under the card.
+    const partyDots = el('div', { class: 'pk-ball-tray pk-party-dots', role: 'img', hidden: true });
+    const metaRow = el('div', { class: 'pk-hud-meta' }, [statusBadge, hpText]);
 
     const stagesRow = el('div', { class: 'pk-stages-row' });
 
@@ -275,7 +354,7 @@ export function createStageUI(host, callbacks = {}) {
     const card = el(
       'div',
       { class: `pk-hud pk-hud-${side}`, hidden: true },
-      [topRow, hpRow, metaRow, stagesRow, expBar],
+      [topRow, hpRow, metaRow, stagesRow, expBar, side === 'enemy' ? partyDots : null],
     );
 
     return { card, name, shiny, gender, lv, hpFill, hpText, statusBadge, partyDots, stagesRow, expFill };
@@ -301,11 +380,17 @@ export function createStageUI(host, callbacks = {}) {
       ]),
       vsSprite,
     ]),
+    el('span', { class: 'pk-overlay-hint pk-vs-hint' }, ['클릭하여 배틀 시작 ▼']),
   ]);
 
-  // Scene transition cover (short fade to black + optional place caption)
-  const sceneCutCaption = el('span', { class: 'pk-scene-cut-caption' });
-  const sceneCutEl = el('div', { class: 'pk-scene-cut', hidden: true, 'aria-hidden': 'true' }, [sceneCutCaption]);
+  // Scene transition cover: fade to black; with a caption it stays until the player clicks.
+  const sceneCutTitle = el('strong', { class: 'pk-scene-cut-title' });
+  const sceneCutDesc = el('span', { class: 'pk-scene-cut-desc' });
+  const sceneCutCaption = el('div', { class: 'pk-scene-cut-caption' }, [sceneCutTitle, sceneCutDesc]);
+  const sceneCutEl = el('div', { class: 'pk-scene-cut', hidden: true }, [
+    sceneCutCaption,
+    el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['클릭하여 계속 ▼']),
+  ]);
 
   const stageEl = el('div', { class: 'pk-stage' }, [
     bgImg,
@@ -340,7 +425,7 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   function syncAdvanceHint() {
-    dialogueBox.classList.toggle('is-ready', advanceHintWanted && !typeTimer);
+    dialogueBox.classList.toggle('is-ready', advanceHintWanted && !typeTimer && !scenePending);
   }
 
   function finishTypewriter() {
@@ -380,6 +465,7 @@ export function createStageUI(host, callbacks = {}) {
       class: 'pk-dialogue',
       tabindex: '0',
       onClick: () => {
+        if (dismissOverlay()) return;
         if (typeTimer) finishTypewriter();
         else if (!scenePending) callbacks.onDialogueAdvance?.();
       },
@@ -439,11 +525,71 @@ export function createStageUI(host, callbacks = {}) {
     }
     ballFx.classList.remove('pk-ball-throwing', 'pk-ball-shaking', 'pk-ball-caught', 'pk-ball-open');
     ballFx.hidden = true;
-    vsBanner.hidden = true;
-    vsBanner.classList.remove('pk-vs-active');
+  }
+
+  // --- Click-to-continue overlays (captioned scene cut, VS cut-in). One can wait at a time. ---
+  let pendingOverlay = null;
+  let overlayEpoch = 0;
+
+  function hideSceneCut() {
     sceneCutEl.hidden = true;
-    sceneCutEl.classList.remove('is-playing', 'has-caption');
-    scenePending = false;
+    sceneCutEl.classList.remove('is-on', 'has-caption');
+  }
+
+  function hideVsBanner() {
+    vsBanner.hidden = true;
+    vsBanner.classList.remove('pk-vs-active', 'pk-vs-out');
+  }
+
+  /** Resolves true on a stage click (or `dismissOverlay()`), false when cancelled. */
+  function waitForOverlayClick({ armDelay = 0, onCancel } = {}) {
+    if (pendingOverlay) pendingOverlay.cancel();
+    return new Promise((resolve) => {
+      const armedAt = performance.now() + armDelay;
+      const entry = {
+        dismiss() {
+          if (performance.now() >= armedAt) settle(true);
+        },
+        cancel() {
+          settle(false);
+        },
+      };
+      function onClick(ev) {
+        ev.stopPropagation();
+        entry.dismiss();
+      }
+      function settle(ok) {
+        if (pendingOverlay !== entry) return;
+        pendingOverlay = null;
+        stageEl.removeEventListener('click', onClick);
+        if (!ok && typeof onCancel === 'function') onCancel();
+        resolve(ok);
+      }
+      stageEl.addEventListener('click', onClick);
+      pendingOverlay = entry;
+    });
+  }
+
+  /** Enter/Space/dialogue click: true while an overlay is waiting (the input belongs to it). */
+  function dismissOverlay() {
+    if (!pendingOverlay) return false;
+    pendingOverlay.dismiss();
+    return true;
+  }
+
+  /**
+   * Settles a waiting scene cut / VS cut-in right away (their promises resolve false), removes
+   * their listeners and hides both overlays. Safe to call at any time.
+   */
+  function cancelPendingOverlays() {
+    overlayEpoch += 1;
+    if (pendingOverlay) pendingOverlay.cancel();
+    hideSceneCut();
+    hideVsBanner();
+    if (scenePending) {
+      scenePending = false;
+      syncAdvanceHint();
+    }
   }
 
   function cancelAnimations() {
@@ -454,6 +600,7 @@ export function createStageUI(host, callbacks = {}) {
     }
     activeTimers.clear();
     finishTypewriter();
+    cancelPendingOverlays();
     clearTransientClasses();
   }
 
@@ -577,19 +724,28 @@ export function createStageUI(host, callbacks = {}) {
     if (!Array.isArray(party) || party.length === 0) {
       container.hidden = true;
       container.replaceChildren();
+      container.removeAttribute('aria-label');
       return;
     }
-    const dots = [];
-    const total = Math.min(6, Math.max(party.length, 1));
-    for (let i = 0; i < total; i++) {
+    const total = Math.min(6, party.length);
+    const slots = [];
+    let aliveCount = 0;
+    for (let i = 0; i < 6; i++) {
+      if (i >= total) {
+        slots.push(el('span', { class: 'pk-ball-slot is-empty', dataset: { state: 'empty' } }));
+        continue;
+      }
       const m = party[i];
       const hp = Number(m?.hp ?? m?.maxHp ?? 1);
       const alive = hp > 0 && !m?.fainted && m?.status !== 'fnt';
-      const hasStatus = alive && Boolean(m?.status);
-      const cls = !alive ? 'pk-dot-fnt' : hasStatus ? 'pk-dot-status' : 'pk-dot-alive';
-      dots.push(el('span', { class: `pk-party-dot ${cls}`, title: alive ? '정상' : '기절' }));
+      const state = !alive ? 'fnt' : m?.status ? 'status' : 'alive';
+      if (alive) aliveCount += 1;
+      const slot = el('span', { class: `pk-ball-slot is-${state}`, dataset: { state } });
+      slot.innerHTML = BALL_SVG;
+      slots.push(slot);
     }
-    container.replaceChildren(...dots);
+    container.replaceChildren(...slots);
+    container.setAttribute('aria-label', `남은 포켓몬 ${aliveCount}/${total}`);
     container.hidden = false;
   }
 
@@ -655,24 +811,20 @@ export function createStageUI(host, callbacks = {}) {
       badgeEl.textContent = `배지 ${b}/8`;
       badgeEl.hidden = false;
     }
-    if (speedBtn && info.speedMode !== undefined) {
-      const on = Boolean(info.speedMode);
-      speedBtn.textContent = on ? '스피드 ON' : '스피드';
-      speedBtn.classList.toggle('is-on', on);
-      speedBtn.setAttribute('aria-pressed', String(on));
-    }
-    if (devBtn && info.devMode !== undefined) {
-      devBtn.textContent = info.devMode ? 'DEV ON' : 'DEV';
-      devBtn.classList.toggle('is-on', Boolean(info.devMode));
+    if (speedSwitch && info.speedMode !== undefined) {
+      speedSwitch.setChecked(Boolean(info.speedMode));
     }
     if (info.devMode !== undefined) {
-      pointsBtn.classList.toggle('is-dev-free', Boolean(info.devMode));
+      headerDevMode = Boolean(info.devMode);
+      if (devSwitch) devSwitch.setChecked(headerDevMode);
+      pointsBtn.classList.toggle('is-dev-free', headerDevMode);
     }
-    if (info.repelRemaining !== undefined) {
+    if (info.repelRemaining !== undefined || info.devNoWild !== undefined || info.devMode !== undefined) {
       const r = Math.max(0, Math.floor(Number(info.repelRemaining) || 0));
-      if (info.devNoWild) {
-        repelEl.textContent = '야생 차단 ON';
-        repelEl.hidden = false;
+      if (headerDevMode) {
+        // Dev mode never counts repels: only the wild-block badge, and only while it is on.
+        repelEl.textContent = info.devNoWild === true ? '야생 차단 ON' : '';
+        repelEl.hidden = info.devNoWild !== true;
       } else if (r > 0) {
         const label = (info.repelActiveType === 'max-repel' || info.repelActiveType === 'max' || info.repelActiveType === 'skip' || r >= 99)
           ? '스프레이 · 도로 끝까지 스킵'
@@ -724,11 +876,22 @@ export function createStageUI(host, callbacks = {}) {
     if (nextEG !== lastEnemyGround) {
       lastEnemyGround = nextEG;
       setImgIfChanged(enemyGroundImg, assetUrlFn(nextEG));
+      // The enemy stands on the pad's ellipse centre, which sits at a different height per pad PNG.
+      const pad = getEnemyBaseMeta(nextEG);
+      stageEl.style.setProperty('--pk-pad-center-y', String(pad.centerYRatio));
+      stageEl.style.setProperty('--pk-pad-ar', String(pad.w / pad.h));
     }
     if (nextPG !== lastPlayerGround) {
       lastPlayerGround = nextPG;
       setImgIfChanged(playerGroundImg, assetUrlFn(nextPG));
     }
+  }
+
+  /** Lowers the enemy sprite by its transparent bottom rows so the feet touch the actor's baseline. */
+  function syncEnemyFoot() {
+    const trim = lastEnemySpriteSrc ? getSpriteBottomTrim(lastEnemySpriteSrc) : 0;
+    const scale = enemySprite.classList.contains('pk-is-trainer') ? TRAINER_SPRITE_SCALE : 1;
+    enemyActor.style.setProperty('--pk-bottom-trim', String(Math.round(trim * scale * 10000) / 10000));
   }
 
   function setDialogueProgress(text) {
@@ -743,28 +906,78 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   /**
-   * Short fade to black and back. `swap` runs while the stage is covered so the backdrop/speaker
-   * change is never seen as a hard cut. Skipped entirely under reduced motion / fast animation.
+   * Fade to black, run `swap` under the cover, fade back. Returns a Promise:
+   * true = played to the end, false = cancelled on the way.
+   * - Without a caption: the quick automatic 280ms cut.
+   * - With a caption (`\n` = title line + description): the cover stays, shows `클릭하여 계속 ▼`
+   *   and waits for a stage click / `dismissOverlay()`; it resolves as the fade-out starts.
+   * `onCancel` runs synchronously when a waiting cut is cancelled after `swap` already ran.
    */
-  function playSceneCut(caption, swap) {
+  function playSceneCut(caption, swap, { onCancel } = {}) {
+    const runSwap = typeof swap === 'function' ? swap : () => {};
+    const label = caption ? String(caption).replace(/\\n/g, '\n').trim() : '';
+    if (isFastAnim()) {
+      runSwap();
+      return Promise.resolve(true);
+    }
     const token = animToken;
-    const label = caption ? String(caption) : '';
-    sceneCutCaption.textContent = label;
-    sceneCutEl.classList.remove('is-playing', 'has-caption');
+    const epoch = overlayEpoch;
+    const [titleLine, ...descLines] = label.split('\n').map((l) => l.trim()).filter(Boolean);
+    sceneCutTitle.textContent = titleLine || '';
+    sceneCutDesc.textContent = descLines.join('\n');
+    sceneCutDesc.hidden = descLines.length === 0;
+    sceneCutCaption.classList.toggle('has-desc', descLines.length > 0);
+    sceneCutEl.classList.remove('is-on', 'has-caption');
     sceneCutEl.hidden = false;
     void sceneCutEl.offsetWidth;
-    sceneCutEl.classList.toggle('has-caption', Boolean(label));
-    sceneCutEl.classList.add('is-playing');
+    sceneCutEl.classList.add('is-on');
     scenePending = true;
     dialogueBox.classList.remove('is-ready');
-    wait(SCENE_CUT_IN_MS, token).then((alive) => {
-      if (!alive) return;
-      scenePending = false;
-      swap();
-      wait((label ? SCENE_CUT_CAPTION_MS : SCENE_CUT_MS) - SCENE_CUT_IN_MS, token).then((still) => {
-        if (!still) return;
-        sceneCutEl.hidden = true;
-        sceneCutEl.classList.remove('is-playing', 'has-caption');
+
+    return new Promise((resolve) => {
+      wait(SCENE_CUT_IN_MS, token).then((alive) => {
+        if (!alive) {
+          resolve(false);
+          return;
+        }
+        if (epoch !== overlayEpoch) {
+          // cancelPendingOverlays() hit during the fade-in: show the new scene without the cut.
+          scenePending = false;
+          runSwap();
+          if (typeof onCancel === 'function') onCancel();
+          resolve(false);
+          return;
+        }
+        runSwap();
+        if (!label) {
+          scenePending = false;
+          syncAdvanceHint();
+          wait(SCENE_CUT_HOLD_MS, token).then((held) => {
+            if (!held) {
+              resolve(false);
+              return;
+            }
+            sceneCutEl.classList.remove('is-on');
+            wait(SCENE_CUT_OUT_MS, token).then((still) => {
+              if (still) hideSceneCut();
+              resolve(still);
+            });
+          });
+          return;
+        }
+        sceneCutEl.classList.add('has-caption');
+        waitForOverlayClick({ armDelay: SCENE_CUT_ARM_MS, onCancel }).then((ok) => {
+          if (!ok) {
+            resolve(false);
+            return;
+          }
+          scenePending = false;
+          sceneCutEl.classList.remove('is-on');
+          wait(SCENE_CUT_OUT_MS + 60, token).then((still) => {
+            if (still) hideSceneCut();
+          });
+          resolve(true);
+        });
       });
     });
   }
@@ -795,6 +1008,7 @@ export function createStageUI(host, callbacks = {}) {
     advanceHint: wantsHint = false,
     sceneKey = '',
     sceneCut = '',
+    skipCut = false,
   } = {}) {
     cancelAnimations();
 
@@ -802,10 +1016,20 @@ export function createStageUI(host, callbacks = {}) {
     const caption = typeof sceneCut === 'string' ? sceneCut.trim() : '';
     const isNewLine = Boolean(sceneKey) && sceneKey !== lastSceneKey;
     const bgChanged = Boolean(sceneKey) && Boolean(lastSceneKey) && Boolean(lastBg) && nextBg !== lastBg;
-    const cut = !instant && !isFastAnim() && ((isNewLine && Boolean(caption)) || bgChanged);
+    const canCut = !instant && !skipCut && !isFastAnim();
+    const captionCut = canCut && isNewLine && Boolean(caption);
+    const cut = captionCut || (canCut && bgChanged);
     lastSceneKey = sceneKey || '';
 
-    const apply = () => {
+    let textShown = false;
+    const showText = (textInstant) => {
+      if (textShown) return;
+      textShown = true;
+      setDialogue(text || '', { speaker: nameKo || '', instant: textInstant });
+      if (!textInstant) playStageFx(fx);
+    };
+
+    const apply = (withText = true) => {
       stageEl.classList.add('is-story');
       stageEl.classList.remove('is-battle');
       dialogueBox.classList.add('is-story');
@@ -835,16 +1059,31 @@ export function createStageUI(host, callbacks = {}) {
         lastEnemySpriteSrc = '';
         setImgIfChanged(enemySprite, '');
       }
+      syncEnemyFoot();
 
       advanceHintWanted = Boolean(wantsHint);
       setDialogueProgress(progressText);
       setDialogueSkip(onSkip);
-      setDialogue(text || '', { speaker: nameKo || '', instant });
-      playStageFx(fx);
+      if (withText) {
+        textShown = true;
+        setDialogue(text || '', { speaker: nameKo || '', instant });
+        playStageFx(fx);
+      } else {
+        // Captioned cut: the line is typed only after the player clicks the cover away.
+        setDialogue('', { instant: true });
+      }
     };
 
-    if (cut) playSceneCut(caption, apply);
-    else apply();
+    if (captionCut) {
+      return playSceneCut(caption, () => apply(false), { onCancel: () => showText(true) })
+        .then((ok) => {
+          if (ok) showText(false);
+          return ok;
+        });
+    }
+    if (cut) return playSceneCut('', apply);
+    apply();
+    return Promise.resolve(true);
   }
 
   function applyBattleSprites(db, battle, playerGender) {
@@ -875,6 +1114,7 @@ export function createStageUI(host, callbacks = {}) {
       const eHp = normalizeHp(eMon).hp;
       enemySprite.classList.toggle('pk-faint', Boolean(eMon) && eHp <= 0 && !battle?.wildCaught);
     }
+    syncEnemyFoot();
 
     // Player sprite (mon or trainer back)
     playerActor.hidden = false;
@@ -1022,26 +1262,28 @@ export function createStageUI(host, callbacks = {}) {
     return token === animToken;
   }
 
-  async function showVsCutIn({ nameKo = '', titleKo = '', sprite = '' } = {}) {
-    if (isFastAnim()) return;
+  /**
+   * Special-trainer VS cut-in: slides in (~400ms), then stays with `클릭하여 배틀 시작 ▼` until the
+   * player clicks the stage (or `dismissOverlay()`). Resolves true to go on, false when cancelled.
+   */
+  async function playVsBanner({ nameKo = '', titleKo = '', sprite = '' } = {}) {
+    if (isFastAnim()) return true;
+    cancelPendingOverlays();
     const token = ++animToken;
     vsTitle.textContent = titleKo || '';
     vsTitle.hidden = !titleKo;
     vsName.textContent = nameKo || '';
-    if (sprite) {
-      setImgIfChanged(vsSprite, trainerSpriteFn(sprite));
-    } else {
-      setImgIfChanged(vsSprite, '');
-    }
+    setImgIfChanged(vsSprite, sprite ? trainerSpriteFn(sprite) : '');
     vsBanner.hidden = false;
-    vsBanner.classList.remove('pk-vs-active');
+    vsBanner.classList.remove('pk-vs-active', 'pk-vs-out');
     void vsBanner.offsetWidth;
     vsBanner.classList.add('pk-vs-active');
-    await wait(900, token);
-    if (token === animToken) {
-      vsBanner.hidden = true;
-      vsBanner.classList.remove('pk-vs-active');
-    }
+    const ok = await waitForOverlayClick({ armDelay: VS_IN_MS });
+    if (!ok || token !== animToken) return false;
+    vsBanner.classList.add('pk-vs-out');
+    const alive = await wait(VS_OUT_MS, token);
+    if (alive) hideVsBanner();
+    return alive;
   }
 
   async function playBattleEvents(db, battle, events = [], { onText } = {}) {
@@ -1063,7 +1305,7 @@ export function createStageUI(host, callbacks = {}) {
         : (ev.side === 'player' || ev.side === 'enemy' ? ev.side : 'enemy');
 
       if (kind === 'vs') {
-        await showVsCutIn(ev);
+        await playVsBanner(ev);
         if (ev.text) await emitText(ev.text);
         continue;
       }
@@ -1163,6 +1405,7 @@ export function createStageUI(host, callbacks = {}) {
             const src = sp ? getPokemonSprite(sp, 'front', mon.shiny === true) : '';
             lastEnemySpriteSrc = src;
             setImgIfChanged(enemySprite, src);
+            syncEnemyFoot();
             renderHud(enemyHud, db, mon, 'enemy', resolveEnemyParty(battle), Boolean(resolveTrainer(battle)));
           } else {
             playerSprite.classList.remove('pk-faint', 'pk-is-trainer');
@@ -1220,10 +1463,17 @@ export function createStageUI(host, callbacks = {}) {
     showBattle,
     updateBattleState,
     playBattleEvents,
-    showVsCutIn,
+    playSceneCut,
+    playVsBanner,
+    showVsCutIn: playVsBanner,
     cancelAnimations,
+    cancelPendingOverlays,
+    dismissOverlay,
+    hasPendingOverlay: () => Boolean(pendingOverlay),
     isTyping: () => Boolean(typeTimer) || scenePending,
-    finishTyping: finishTypewriter,
+    finishTyping: () => {
+      if (!dismissOverlay()) finishTypewriter();
+    },
     destroy,
   };
 }

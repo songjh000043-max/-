@@ -583,7 +583,7 @@ export function rollWildEncounter(db, stage, regionState) {
   // Dev mode wild block: skips every wild encounter without touching repel counters or the bag.
   if (regionState?.devNoWild === true) return null;
 
-  if (regionState && (regionState.repelRemaining || 0) > 0) {
+  if (regionState && regionState.devMode !== true && (regionState.repelRemaining || 0) > 0) {
     if (regionState.repelRemaining < 99) {
       regionState.repelRemaining -= 1;
       if (regionState.repelRemaining <= 0) {
@@ -621,6 +621,13 @@ export function applyRepel(db, regionState, itemSlug) {
   const skips = db?.rules?.repelSkips?.[itemSlug] ?? db?.items?.[itemSlug]?.repelSkips;
   if (!skips) {
     return { ok: false, msg: '벌레회피스프레이 도구가 아니에요.', remaining: regionState?.repelRemaining || 0 };
+  }
+  if (regionState?.devMode === true) {
+    // Dev mode has no repel steps and uses nothing up: a spray only switches the wild block on.
+    regionState.devNoWild = true;
+    regionState.repelRemaining = 0;
+    regionState.repelActiveType = null;
+    return { ok: true, dev: true, msg: '야생 차단 ON — 야생 포켓몬이 나타나지 않아요. (DEV)', remaining: 0 };
   }
   if (!consumeBagItem(regionState, itemSlug, 1)) {
     const nameKo = db?.items?.[itemSlug]?.nameKo || itemSlug;

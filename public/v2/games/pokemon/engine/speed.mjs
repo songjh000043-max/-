@@ -4,7 +4,7 @@
  * Study points are spent only through `api.points` (turns) and usePokemonCenter (heals).
  */
 
-import { createBattle, stepBattle } from './battle.mjs';
+import { computeDamage, createBattle, stepBattle } from './battle.mjs';
 import {
   createMon,
   evolveMon,
@@ -15,16 +15,28 @@ import {
 } from './pokemon.mjs';
 import {
   advanceStage,
+  buyItem,
   canUsePokemonCenter,
+  getMartStock,
   getStageProgressSummary,
   rollWildEncounter,
   usePokemonCenter,
 } from './story.mjs';
-import { markCaught, markSeen } from './state.mjs';
+import { markCaught, markSeen, PARTY_CAPACITY } from './state.mjs';
 
 const POTION_ORDER = ['full-restore', 'max-potion', 'hyper-potion', 'super-potion', 'potion'];
 const LOW_HP_RATIO = 0.35;
 const CENTER_HP_RATIO = 0.45;
+// Balls speed mode may throw on its own, cheapest first. The Master Ball must never be in this list.
+const CATCH_BALLS = ['poke-ball', 'great-ball', 'dusk-ball', 'ultra-ball', 'quick-ball'];
+const MART_BALLS = ['poke-ball', 'great-ball', 'ultra-ball'];
+const MAX_THROWS = 3;
+const MAX_WEAKEN_TURNS = 2;
+const GOOD_CATCH_CHANCE = 0.5;
+const MIN_CATCH_CHANCE = 0.05;
+const SUPPLY_MIN_MONEY = 1500;
+const SUPPLY_QTY = 3;
+const SELF_KO_MOVES = new Set(['explosion', 'self-destruct', 'memento', 'misty-explosion']);
 const ABILITY_IMMUNITY = {
   levitate: 'ground',
   'flash-fire': 'fire',
@@ -130,6 +142,79 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   return { type: 'move', moveIdx: attack?.idx ?? status?.idx ?? Math.max(0, any) };
 }
 
+/** Approximate chance (0..1) that one throw catches the target at its current HP — same formula as the battle engine. */
+function catchChance(db, battle, target, slug) {
+  let bonus = db.items?.[slug]?.ballBonus ?? 1;
+  if (slug === 'quick-ball') bonus = battle.turn === 1 ? 5 : 1;
+  if (slug === 'dusk-ball') bonus = /cave|distortion|night/i.test(battle.bg || '') ? 3 : 1;
+  const status = ['slp', 'frz'].includes(target.status) ? 2.5 : target.status ? 1.5 : 1;
+  const rate = speciesOf(db, target)?.captureRate ?? 45;
+  const a = (1 - (2 * hpRatio(target)) / 3) * rate * bonus * status;
+  return Math.min(1, (a / 255) ** 0.75);
+}
+
+/** Strongest attack that cannot knock the target out even with a critical hit and the best roll, or -1. */
+function pickWeakeningMove(db, battle, active, target) {
+  const lock = battle.playerSide.volatile?.choiceLock;
+  const locked = lock && active.moves.some((m) => m.slug === lock && m.pp > 0);
+  let best = { idx: -1, damage: 0 };
+  active.moves.forEach((slot, idx) => {
+    const move = db.moves?.[slot.slug];
+    if (!(slot.pp > 0) || (locked && slot.slug !== lock) || SELF_KO_MOVES.has(slot.slug)) return;
+    if (movePower(move) <= 0 || moveEffectiveness(db, move, target) === 0) return;
+    const hits = Array.isArray(move.multihit) ? move.multihit[1] : move.multihit || 1;
+    const damage = computeDamage(db, battle, 'player', move, { crit: true, fixedRandom: 1 }).damage * hits;
+    if (damage < target.hp && damage > best.damage) best = { idx, damage };
+  });
+  return best.idx;
+}
+
+/**
+ * Catch attempt for a regular wild battle while the party has room: weaken first when that is safe, then throw.
+ * Returns null when this battle should simply be fought (legendaries, known species, no balls, in danger…).
+ */
+export function chooseCatchAction(db, battle, regionState) {
+  const party = regionState?.party || [];
+  if (battle.kind !== 'wild' || !battle.catchable || battle.forcedSwitch || party.length >= PARTY_CAPACITY) return null;
+  const active = battle.playerSide.team[battle.playerSide.activeIdx];
+  const target = battle.enemySide.team[battle.enemySide.activeIdx];
+  const species = speciesOf(db, target);
+  if (!species || species.isLegendary || species.isMythical) return null;
+  if (party.some((m) => String(m.key) === String(target.key))) return null;
+  if ((battle.speedThrows || 0) >= MAX_THROWS || hpRatio(active) <= LOW_HP_RATIO) return null;
+
+  const balls = CATCH_BALLS.filter((slug) => (regionState.bag?.[slug] || 0) > 0)
+    .map((slug) => ({ slug, chance: catchChance(db, battle, target, slug) }));
+  if (balls.length === 0) return null;
+  const pick = balls.find((b) => b.chance >= GOOD_CATCH_CHANCE)
+    || balls.reduce((best, b) => (b.chance > best.chance ? b : best));
+  if (pick.chance < GOOD_CATCH_CHANCE && (battle.speedWeakenTurns || 0) < MAX_WEAKEN_TURNS) {
+    const moveIdx = pickWeakeningMove(db, battle, active, target);
+    if (moveIdx !== -1) return { type: 'move', moveIdx };
+  }
+  return pick.chance >= MIN_CATCH_CHANCE ? { type: 'ball', itemSlug: pick.slug } : null;
+}
+
+/** Buys a few potions / Poké Balls when one of them has run out. Returns the number of items bought. */
+function buySupplies(db, rs) {
+  if ((rs.money || 0) < SUPPLY_MIN_MONEY) return 0;
+  const noneOf = (slugs) => slugs.every((slug) => !((rs.bag?.[slug] || 0) > 0));
+  const stock = new Map(getMartStock(db, rs).map((e) => [e.slug, e.buyPrice]));
+  const buy = (slug) => {
+    const price = stock.get(slug);
+    const qty = price > 0 ? Math.min(SUPPLY_QTY, Math.floor((rs.money || 0) / price)) : 0;
+    return qty > 0 && buyItem(db, rs, slug, qty).ok ? qty : 0;
+  };
+  let bought = 0;
+  // Balls first: they are cheap, and a fuller party is worth more than a better potion.
+  if ((rs.party || []).length < PARTY_CAPACITY && noneOf(MART_BALLS)) bought += buy('poke-ball');
+  if (noneOf(POTION_ORDER)) {
+    const canAffordSuper = stock.has('super-potion') && rs.money >= stock.get('super-potion') * SUPPLY_QTY;
+    bought += buy(canAffordSuper ? 'super-potion' : 'potion');
+  }
+  return bought;
+}
+
 function autoLearnMove(db, mon, slug, learned) {
   let res;
   if ((mon.moves || []).length < 4) {
@@ -213,6 +298,8 @@ function applyLineHeal(rs, summary) {
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
  * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'story_complete' | 'no_party' | 'stuck'
+ * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
+ * `pointsSpent`, `bought`. `spent` and `centerHeals` are the older names of `pointsSpent` and `heals`.
  */
 export async function runSpeedMode(db, regionState, api, { budget = null, devMode = false, maxTurns = 200 } = {}) {
   const rs = regionState;
@@ -226,6 +313,11 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     spent: 0,
     turns: 0,
     wins: 0,
+    caught: 0,
+    heals: 0,
+    stagesCleared: 0,
+    pointsSpent: 0,
+    bought: 0,
     centerHeals: 0,
     evolved: [],
     learned: [],
@@ -241,6 +333,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const res = advanceStage(db, rs);
     if (res.unlocked?.badge) out.badges.push(res.unlocked.badge.nameKo || res.unlocked.badge.id);
     if (res.unlocked?.hallOfFame) out.hallOfFame = true;
+    if (res.completedStageId) out.stagesCleared += 1;
     if (res.ok) out.progressed = true;
     return res.ok;
   };
@@ -265,8 +358,12 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         if (pointsLeft() < 1) { out.reason = 'budget'; break; }
         if (out.turns >= maxTurns) { out.reason = 'max_turns'; break; }
       }
-      const action = chooseSmartPlayerAction(db, battle, rs);
+      // Dev mode wins in one hit and keeps its party as it is, so it never catches or shops.
+      const catchAction = dev ? null : chooseCatchAction(db, battle, rs);
+      const action = catchAction || chooseSmartPlayerAction(db, battle, rs);
       if (action.type === 'item') battle.speedHealTurn = battle.turn;
+      else if (action.type === 'ball') battle.speedThrows = (battle.speedThrows || 0) + 1;
+      else if (catchAction) battle.speedWeakenTurns = (battle.speedWeakenTurns || 0) + 1;
       const res = stepBattle(db, battle, action, rs, { devMode: dev });
       if (res.events?.[0]?.invalid) break;
       out.progressed = true;
@@ -279,6 +376,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
       }
       if (res.outcome === 'win' || res.outcome === 'caught') {
         out.wins += 1;
+        if (res.outcome === 'caught') out.caught += 1;
         settleExpGains(db, rs, res.battle.expGains, out);
         advance();
       } else if (res.outcome === 'lose') {
@@ -302,9 +400,10 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         continue;
       }
       const avg = party.reduce((sum, m) => sum + hpRatio(m), 0) / party.length;
-      const fainted = party.filter((m) => !(m.hp > 0)).length;
-      if ((avg < CENTER_HP_RATIO || fainted * 2 >= party.length) && canUsePokemonCenter(stage)
+      const inTown = canUsePokemonCenter(stage);
+      if (inTown && (avg < CENTER_HP_RATIO || party.some((m) => !(m.hp > 0)))
         && (dev || pointsLeft() >= centerCost) && await heal(false)) continue;
+      if (inTown && !dev) out.bought += buySupplies(db, rs);
     }
 
     if (phase === 'starter') { out.reason = 'need_starter'; break; }
@@ -336,7 +435,9 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
   const last = getStageProgressSummary(db, rs).stage;
   out.stageId = rs.stageId;
   out.locationKo = last?.locationKo || last?.nameKo || '신오지방';
+  out.heals = out.centerHeals;
+  out.pointsSpent = out.spent;
   out.ok = out.reason !== 'stuck';
-  out.summary = `스피드 완료 · ${out.spent}P 사용 · ${out.wins}승 · ${out.locationKo}`;
+  out.summary = `스피드 완료 · ${out.spent}P 사용 · ${out.wins}승${out.caught ? ` · ${out.caught}마리 포획` : ''} · ${out.locationKo}`;
   return out;
 }

@@ -58,12 +58,23 @@ function calcEffectiveness(db, moveType, enemyTypes) {
   return mult;
 }
 
+/** Micro badge for a damaging move vs the current target: full word + a short form for narrow panes. */
 function effectivenessBadge(mult) {
-  if (mult === 0) return { text: '효과 없음 0×', cls: 'pk-eff-immune' };
-  if (mult >= 4) return { text: '효과 굉장 4×', cls: 'pk-eff-super' };
-  if (mult >= 2) return { text: '효과 굉장 2×', cls: 'pk-eff-super' };
-  if (mult <= 0.25) return { text: '별로 0.25×', cls: 'pk-eff-resist' };
-  if (mult <= 0.5) return { text: '별로 0.5×', cls: 'pk-eff-resist' };
+  if (!Number.isFinite(mult) || mult === 1) return null;
+  if (mult === 0) return { text: '무효', short: '0×', cls: 'pk-eff-immune', label: '효과 없음 (0배)' };
+  if (mult >= 2) {
+    const n = mult >= 4 ? 4 : 2;
+    return { text: '효과 굉장', short: `${n}×`, cls: 'pk-eff-super', label: `효과가 굉장함 (${n}배)` };
+  }
+  if (mult > 0 && mult < 1) {
+    const quarter = mult <= 0.25;
+    return {
+      text: '별로',
+      short: quarter ? '¼' : '½',
+      cls: 'pk-eff-resist',
+      label: `효과가 별로 (${quarter ? '0.25' : '0.5'}배)`,
+    };
+  }
   return null;
 }
 
@@ -452,7 +463,17 @@ function renderBattleMoves(ctx) {
           ]),
           el('div', { class: 'pk-move-bottom' }, [
             el('span', { class: 'pk-move-meta' }, [`${catKo} · PP ${pp}/${maxPp}`]),
-            eff ? el('span', { class: `pk-eff-badge ${eff.cls}` }, [eff.text]) : null,
+            eff
+              ? el('span', {
+                class: `pk-eff-badge ${eff.cls}`,
+                title: eff.label,
+                'aria-label': eff.label,
+                dataset: { eff: String(mult) },
+              }, [
+                el('span', { class: 'pk-eff-full', 'aria-hidden': 'true' }, [eff.text]),
+                el('span', { class: 'pk-eff-short', 'aria-hidden': 'true' }, [eff.short]),
+              ])
+              : null,
           ]),
         ],
       );

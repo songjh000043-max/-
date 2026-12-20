@@ -8,9 +8,16 @@
 const IDB_NAME = 'dc-game-pokemon';
 const IDB_VERSION = 1;
 const IDB_STORE = 'saves';
-const MAX_BOXES = 3;
-const MAX_BOX_SLOTS = 30;
 const MAX_PARTY_SIZE = 6;
+
+/** Platinum PC: 18 boxes of 30 fixed slots (`mon | null`). */
+export const PC_BOX_COUNT = 18;
+export const PC_BOX_CAPACITY = 30;
+export const PC_WALLPAPER_COUNT = 6;
+export const PC_BOX_NAME_MAX = 16;
+export const PARTY_CAPACITY = MAX_PARTY_SIZE;
+/** Order of `mon.markings`. */
+export const MON_MARKINGS = Object.freeze(['circle', 'triangle', 'square', 'heart', 'star', 'diamond']);
 
 const memoryStore = new Map();
 
@@ -111,6 +118,89 @@ function createEmptyStageProgress() {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* PC box shape                                                        */
+/* ------------------------------------------------------------------ */
+
+const isObject = (v) => Boolean(v) && typeof v === 'object';
+const inRange = (n, size) => Number.isInteger(n) && n >= 0 && n < size;
+const clampWallpaper = (n) => Math.min(PC_WALLPAPER_COUNT, Math.max(1, Math.round(Number(n)) || 1));
+const cleanBoxName = (name) => [...String(name ?? '').trim()].slice(0, PC_BOX_NAME_MAX).join('').trim();
+
+function createEmptyBoxes() {
+  return Array.from({ length: PC_BOX_COUNT }, () => Array(PC_BOX_CAPACITY).fill(null));
+}
+
+function normalizeBoxMeta(raw) {
+  return Array.from({ length: PC_BOX_COUNT }, (_, i) => ({
+    name: cleanBoxName(raw?.[i]?.name) || `박스 ${i + 1}`,
+    wallpaper: raw?.[i]?.wallpaper == null ? (i % PC_WALLPAPER_COUNT) + 1 : clampWallpaper(raw[i].wallpaper),
+  }));
+}
+
+function normalizeMarkings(raw) {
+  return MON_MARKINGS.map((_, i) => raw?.[i] === true);
+}
+
+/** Fills in the optional per-Pokémon fields; nickname, metLocation and everything else stay untouched. */
+function normalizeMonMeta(mon) {
+  if (!isObject(mon)) return mon;
+  mon.markings = normalizeMarkings(mon.markings);
+  if (mon.heldItem === undefined) mon.heldItem = null;
+  return mon;
+}
+
+/**
+ * Brings `rs.boxes` / `rs.boxMeta` to the fixed 18 × 30 shape in place (slot positions are kept).
+ * Pokémon that do not fit wait in `rs.pcOverflow` and return to the first free slot later — never dropped.
+ */
+function ensurePC(rs) {
+  const raw = Array.isArray(rs.boxes) ? rs.boxes : [];
+  const overflow = Array.isArray(rs.pcOverflow) ? rs.pcOverflow.filter(Boolean) : [];
+  const ready = raw.length === PC_BOX_COUNT
+    && raw.every((b) => Array.isArray(b) && b.length === PC_BOX_CAPACITY);
+  if (!ready) {
+    const boxes = createEmptyBoxes();
+    raw.forEach((box, b) => {
+      if (!Array.isArray(box)) return;
+      box.forEach((mon, i) => {
+        if (!mon) return;
+        if (b < PC_BOX_COUNT && i < PC_BOX_CAPACITY) boxes[b][i] = mon;
+        else overflow.push(mon);
+      });
+    });
+    rs.boxes = boxes;
+  }
+  for (const box of overflow.length ? rs.boxes : []) {
+    for (let i = 0; i < PC_BOX_CAPACITY && overflow.length; i += 1) {
+      if (!box[i]) box[i] = overflow.shift();
+    }
+  }
+  if (overflow.length) rs.pcOverflow = overflow;
+  else delete rs.pcOverflow;
+  if (!Array.isArray(rs.boxMeta) || rs.boxMeta.length !== PC_BOX_COUNT) rs.boxMeta = normalizeBoxMeta(rs.boxMeta);
+  return rs.boxes;
+}
+
+/** Puts `mon` into the first free PC slot. Returns `{ boxIdx, slotIdx }`, or null when all 540 slots are taken. */
+function placeInFirstFreeSlot(rs, mon) {
+  const boxes = ensurePC(rs);
+  for (let boxIdx = 0; boxIdx < PC_BOX_COUNT; boxIdx += 1) {
+    const slotIdx = boxes[boxIdx].findIndex((m) => !m);
+    if (slotIdx === -1) continue;
+    boxes[boxIdx][slotIdx] = mon;
+    return { boxIdx, slotIdx };
+  }
+  return null;
+}
+
+/** Sends a newly obtained Pokémon to the PC. A completely full PC parks it in `pcOverflow` instead of losing it. */
+export function storeMonInPC(rs, mon) {
+  const placed = placeInFirstFreeSlot(rs, mon);
+  if (!placed) rs.pcOverflow = [...(rs.pcOverflow || []), mon];
+  return { ok: true, mon, boxIdx: placed?.boxIdx ?? null, slotIdx: placed?.slotIdx ?? null, overflow: !placed };
+}
+
 export function createEmptyRegionState(regionId = 'sinnoh') {
   const isSinnoh = regionId === 'sinnoh';
   return {
@@ -130,7 +220,8 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     repelRemaining: 0,
     repelActiveType: null,
     party: [],
-    boxes: Array.from({ length: MAX_BOXES }, () => []),
+    boxes: createEmptyBoxes(),
+    boxMeta: normalizeBoxMeta(),
     bag: {},
     pokedexSeen: [],
     pokedexCaught: [],
@@ -155,6 +246,11 @@ export function createEmptySave() {
   };
 }
 
+/** Returns a complete, detached copy of a (possibly old) region save: 18 × 30 boxes, box names, markings… */
+export function normalizeRegionState(raw, regionId = 'sinnoh') {
+  return mergeRegionState(regionId, raw);
+}
+
 function mergeRegionState(regionId, raw) {
   const base = createEmptyRegionState(regionId);
   if (!raw || typeof raw !== 'object') return base;
@@ -176,9 +272,11 @@ function mergeRegionState(regionId, raw) {
     hallOfFame: Array.isArray(raw.hallOfFame) ? cloneData(raw.hallOfFame) : [],
     activeBattle: raw.activeBattle ? cloneData(raw.activeBattle) : null,
   };
-  const boxes = Array.isArray(raw.boxes) ? cloneData(raw.boxes) : [];
-  while (boxes.length < MAX_BOXES) boxes.push([]);
-  merged.boxes = boxes.map((b) => (Array.isArray(b) ? b : []));
+  merged.boxes = Array.isArray(raw.boxes) ? cloneData(raw.boxes) : [];
+  merged.boxMeta = normalizeBoxMeta(raw.boxMeta);
+  if (Array.isArray(raw.pcOverflow)) merged.pcOverflow = cloneData(raw.pcOverflow);
+  ensurePC(merged);
+  for (const mon of [...merged.party, ...merged.boxes.flat(), ...(merged.pcOverflow || [])]) normalizeMonMeta(mon);
   return merged;
 }
 
@@ -191,14 +289,35 @@ function mergeSave(raw) {
   for (const id of regionIds) {
     regions[id] = mergeRegionState(id, rawRegions[id]);
   }
-  return {
+  return syncDevFlag({
     version: 1,
     currentRegion: raw.currentRegion && regions[raw.currentRegion] ? raw.currentRegion : null,
     regions,
     crossRegionBank: Array.isArray(raw.crossRegionBank) ? cloneData(raw.crossRegionBank) : [],
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now(),
     ...mergeDevFields(raw),
-  };
+  });
+}
+
+/**
+ * Mirrors `state.devMode` into each region (`rs.devMode`), because the battle and story engines only
+ * receive the region state. Repel steps never exist in dev mode — only `rs.devNoWild` ON/OFF does.
+ */
+function syncDevFlag(state) {
+  for (const [rid, rs] of Object.entries(state.regions || {})) {
+    if (!isObject(rs)) continue;
+    if (state.devMode !== true) {
+      delete rs.devMode;
+      continue;
+    }
+    rs.devMode = true;
+    if (state.devBackup?.[rid]) {
+      rs.repelRemaining = 0;
+      rs.repelActiveType = null;
+      rs.devNoWild = rs.devNoWild === true;
+    }
+  }
+  return state;
 }
 
 /** Developer mode fields: the backup is kept byte-for-byte (never normalized) so OFF restores losslessly. */
@@ -300,6 +419,7 @@ export function startNewRegion(state, regionId) {
   const fresh = createEmptyRegionState(regionId);
   state.regions[regionId] = fresh;
   state.currentRegion = regionId;
+  syncDevFlag(state);
   state.updatedAt = Date.now();
   return fresh;
 }
@@ -327,11 +447,12 @@ export function depositToCrossRegionBank(state, regionId, source = 'party', boxI
     }
     [mon] = region.party.splice(idx, 1);
   } else if (source === 'box') {
-    const box = region.boxes?.[boxIdx];
-    if (!Array.isArray(box) || slotIdx < 0 || slotIdx >= box.length || !box[slotIdx]) {
+    const box = ensurePC(region)[boxIdx];
+    mon = box?.[slotIdx] || null;
+    if (!mon) {
       return { ok: false, reason: '선택한 박스 슬롯에 포켓몬이 없어요.' };
     }
-    [mon] = box.splice(slotIdx, 1);
+    box[slotIdx] = null;
   } else {
     return { ok: false, reason: '올바르지 않은 보관 위치입니다.' };
   }
@@ -361,13 +482,12 @@ export function withdrawFromCrossRegionBank(state, regionId, bankIdx) {
     state.crossRegionBank.splice(bankIdx, 1);
     region.party.push(mon);
   } else {
-    if (!Array.isArray(region.boxes)) region.boxes = Array.from({ length: MAX_BOXES }, () => []);
-    targetBoxIdx = region.boxes.findIndex((b) => Array.isArray(b) && b.length < MAX_BOX_SLOTS);
-    if (targetBoxIdx === -1) {
+    const placed = placeInFirstFreeSlot(region, mon);
+    if (!placed) {
       return { ok: false, reason: '파티와 PC 박스가 모두 가득 찼어요.' };
     }
     state.crossRegionBank.splice(bankIdx, 1);
-    region.boxes[targetBoxIdx].push(mon);
+    targetBoxIdx = placed.boxIdx;
     destination = 'box';
   }
 
@@ -386,19 +506,17 @@ export function depositToPC(regionState, partyIdx, boxIdx = 0) {
   if (partyIdx < 0 || partyIdx >= regionState.party.length || !regionState.party[partyIdx]) {
     return { ok: false, reason: '선택한 파티 슬롯에 포켓몬이 없어요.' };
   }
-  if (!Array.isArray(regionState.boxes)) {
-    regionState.boxes = Array.from({ length: MAX_BOXES }, () => []);
+  const box = ensurePC(regionState)[boxIdx];
+  if (!box) {
+    return { ok: false, reason: '존재하지 않는 박스입니다.' };
   }
-  while (regionState.boxes.length <= boxIdx) {
-    regionState.boxes.push([]);
-  }
-  const box = regionState.boxes[boxIdx];
-  if (box.length >= MAX_BOX_SLOTS) {
+  const slotIdx = box.findIndex((m) => !m);
+  if (slotIdx === -1) {
     return { ok: false, reason: '선택한 박스가 가득 찼어요.' };
   }
   const [mon] = regionState.party.splice(partyIdx, 1);
-  box.push(mon);
-  return { ok: true, mon, boxIdx, slotIdx: box.length - 1 };
+  box[slotIdx] = mon;
+  return { ok: true, mon, boxIdx, slotIdx };
 }
 
 export function withdrawFromPC(regionState, boxIdx, slotIdx) {
@@ -408,13 +526,282 @@ export function withdrawFromPC(regionState, boxIdx, slotIdx) {
   if (regionState.party.length >= MAX_PARTY_SIZE) {
     return { ok: false, reason: '파티가 가득 찼어요. (최대 6마리)' };
   }
-  const box = regionState.boxes?.[boxIdx];
-  if (!Array.isArray(box) || slotIdx < 0 || slotIdx >= box.length || !box[slotIdx]) {
+  const box = ensurePC(regionState)[boxIdx];
+  const mon = box?.[slotIdx];
+  if (!mon) {
     return { ok: false, reason: '선택한 박스 슬롯에 포켓몬이 없어요.' };
   }
-  const [mon] = box.splice(slotIdx, 1);
+  box[slotIdx] = null;
   regionState.party.push(mon);
   return { ok: true, mon, partyIdx: regionState.party.length - 1 };
+}
+
+/* ------------------------------------------------------------------ */
+/* PC & party operations                                               */
+/*                                                                     */
+/* Location (`loc`): { area: 'party', idx } | { area: 'box', boxIdx, slotIdx } */
+/* Every helper checks first and changes nothing when it returns ok: false. */
+/* ------------------------------------------------------------------ */
+
+const LAST_MON_REASON = '파티에 최소 1마리는 남아 있어야 합니다.';
+const NO_MON_REASON = '선택한 자리에 포켓몬이 없어요.';
+const BAD_SLOT_REASON = '올바르지 않은 자리입니다.';
+const BAD_BOX_REASON = '존재하지 않는 박스입니다.';
+const fail = (reason, extra) => ({ ok: false, reason, ...extra });
+
+function isValidLoc(loc) {
+  if (loc?.area === 'party') return inRange(loc.idx, MAX_PARTY_SIZE);
+  return loc?.area === 'box' && inRange(loc.boxIdx, PC_BOX_COUNT) && inRange(loc.slotIdx, PC_BOX_CAPACITY);
+}
+
+const isSameLoc = (a, b) =>
+  a.area === b.area && (a.area === 'party' ? a.idx === b.idx : a.boxIdx === b.boxIdx && a.slotIdx === b.slotIdx);
+
+/** The Pokémon at `loc`, or null for an empty / invalid slot. */
+export function getMonAt(rs, loc) {
+  if (!rs || !isValidLoc(loc)) return null;
+  if (loc.area === 'party') return rs.party?.[loc.idx] || null;
+  return ensurePC(rs)[loc.boxIdx][loc.slotIdx] || null;
+}
+
+function setMonAt(rs, loc, mon) {
+  if (loc.area === 'party') rs.party[loc.idx] = mon;
+  else rs.boxes[loc.boxIdx][loc.slotIdx] = mon;
+}
+
+/** Swaps two party slots (index 0 is the lead). */
+export function reorderParty(rs, fromIdx, toIdx) {
+  const party = rs?.party;
+  if (!Array.isArray(party) || !inRange(fromIdx, party.length) || !inRange(toIdx, party.length)) {
+    return fail(BAD_SLOT_REASON);
+  }
+  [party[fromIdx], party[toIdx]] = [party[toIdx], party[fromIdx]];
+  return { ok: true, mon: party[toIdx], fromIdx, toIdx };
+}
+
+/**
+ * Moves the Pokémon at `from` to `to`, swapping when `to` is occupied.
+ * The party never has holes: dropping on an empty party slot appends at the end.
+ * `action`: 'move' | 'swap' | 'none' (same slot). `to` in the result is where the Pokémon ended up.
+ */
+export function moveOrSwapSlot(rs, from, to) {
+  if (!rs || !Array.isArray(rs.party) || !isValidLoc(from) || !isValidLoc(to)) return fail(BAD_SLOT_REASON);
+  const mon = getMonAt(rs, from);
+  if (!mon) return fail(NO_MON_REASON);
+  if (isSameLoc(from, to)) return { ok: true, action: 'none', mon, other: null, from, to };
+  const other = getMonAt(rs, to);
+  if (other) {
+    setMonAt(rs, from, other);
+    setMonAt(rs, to, mon);
+    return { ok: true, action: 'swap', mon, other, from, to };
+  }
+  if (from.area === 'party') {
+    if (to.area === 'box' && rs.party.length <= 1) return fail(LAST_MON_REASON);
+    rs.party.splice(from.idx, 1);
+  } else {
+    setMonAt(rs, from, null);
+  }
+  let dest = to;
+  if (to.area === 'party') {
+    rs.party.push(mon);
+    dest = { area: 'party', idx: rs.party.length - 1 };
+  } else {
+    setMonAt(rs, to, mon);
+  }
+  return { ok: true, action: 'move', mon, other: null, from, to: dest };
+}
+
+/**
+ * Moves several box slots into the free slots of `targetBoxIdx`, in order, until that box is full.
+ * Empty sources and Pokémon already in the target box are skipped. `ok` is false when nothing moved.
+ */
+export function multiMovePC(rs, sources, targetBoxIdx) {
+  if (!rs || !Array.isArray(sources) || !inRange(targetBoxIdx, PC_BOX_COUNT)) {
+    return fail(BAD_BOX_REASON, { moved: 0, full: false, moves: [] });
+  }
+  const target = ensurePC(rs)[targetBoxIdx];
+  const moves = [];
+  let full = false;
+  for (const src of sources) {
+    const from = { area: 'box', boxIdx: src?.boxIdx, slotIdx: src?.slotIdx };
+    const mon = getMonAt(rs, from);
+    if (!mon || from.boxIdx === targetBoxIdx) continue;
+    const slotIdx = target.findIndex((m) => !m);
+    if (slotIdx === -1) {
+      full = true;
+      break;
+    }
+    setMonAt(rs, from, null);
+    target[slotIdx] = mon;
+    moves.push({ from, to: { area: 'box', boxIdx: targetBoxIdx, slotIdx } });
+  }
+  const result = { moved: moves.length, full, moves };
+  if (moves.length > 0) return { ok: true, ...result };
+  return fail(full ? '선택한 박스가 가득 찼어요.' : '옮길 포켓몬이 없어요.', result);
+}
+
+/** Renames a box (trimmed, cut to 16 characters). */
+export function renameBox(rs, boxIdx, name) {
+  if (!rs || !inRange(boxIdx, PC_BOX_COUNT)) return fail(BAD_BOX_REASON);
+  const clean = cleanBoxName(name);
+  if (!clean) return fail('박스 이름을 입력해 주세요.');
+  ensurePC(rs);
+  rs.boxMeta[boxIdx].name = clean;
+  return { ok: true, boxIdx, name: clean };
+}
+
+/** Sets a box wallpaper (clamped to 1..6). */
+export function setBoxWallpaper(rs, boxIdx, wallpaperId) {
+  if (!rs || !inRange(boxIdx, PC_BOX_COUNT)) return fail(BAD_BOX_REASON);
+  ensurePC(rs);
+  rs.boxMeta[boxIdx].wallpaper = clampWallpaper(wallpaperId);
+  return { ok: true, boxIdx, wallpaper: rs.boxMeta[boxIdx].wallpaper };
+}
+
+/** Toggles one of the six markings (see MON_MARKINGS for the order). */
+export function toggleMonMarking(rs, loc, markIdx) {
+  const mon = getMonAt(rs, loc);
+  if (!mon) return fail(NO_MON_REASON);
+  if (!inRange(markIdx, MON_MARKINGS.length)) return fail('올바르지 않은 마킹입니다.');
+  mon.markings = normalizeMarkings(mon.markings);
+  mon.markings[markIdx] = !mon.markings[markIdx];
+  return { ok: true, mon, markings: [...mon.markings] };
+}
+
+/** Replaces all six markings at once. */
+export function setMonMarkings(rs, loc, markings) {
+  const mon = getMonAt(rs, loc);
+  if (!mon) return fail(NO_MON_REASON);
+  if (!Array.isArray(markings)) return fail('올바르지 않은 마킹입니다.');
+  mon.markings = normalizeMarkings(markings);
+  return { ok: true, mon, markings: [...mon.markings] };
+}
+
+function addToBag(rs, slug, delta) {
+  if (!isObject(rs.bag)) rs.bag = {};
+  const next = (rs.bag[slug] || 0) + delta;
+  if (next > 0) rs.bag[slug] = next;
+  else delete rs.bag[slug];
+}
+
+// The dev bag is always ×999, so held items neither use it up nor add to it.
+const isBagInfinite = (rs, opts) => opts?.devMode === true || rs?.devMode === true;
+
+/** Gives a bag item to the Pokémon; the item it was holding goes back to the bag (`returned`). */
+export function giveHeldItem(rs, loc, itemId, opts) {
+  const mon = getMonAt(rs, loc);
+  if (!mon) return fail(NO_MON_REASON);
+  if (!itemId || typeof itemId !== 'string') return fail('올바르지 않은 도구입니다.');
+  const infinite = isBagInfinite(rs, opts);
+  if (!infinite && !(rs.bag?.[itemId] > 0)) return fail('가방에 그 도구가 없어요.');
+  const returned = mon.heldItem || null;
+  if (!infinite) {
+    addToBag(rs, itemId, -1);
+    if (returned) addToBag(rs, returned, 1);
+  }
+  mon.heldItem = itemId;
+  return { ok: true, mon, itemId, returned };
+}
+
+/** Takes the held item back into the bag. */
+export function takeHeldItem(rs, loc, opts) {
+  const mon = getMonAt(rs, loc);
+  if (!mon) return fail(NO_MON_REASON);
+  const itemId = mon.heldItem;
+  if (!itemId) return fail('지니고 있는 도구가 없어요.');
+  if (!isBagInfinite(rs, opts)) addToBag(rs, itemId, 1);
+  mon.heldItem = null;
+  return { ok: true, mon, itemId };
+}
+
+/** Exchanges the held items of two Pokémon (one side may be empty-handed). The bag is not involved. */
+export function swapHeldItems(rs, locA, locB) {
+  const a = getMonAt(rs, locA);
+  const b = getMonAt(rs, locB);
+  if (!a || !b) return fail(NO_MON_REASON);
+  if (a === b) return fail('서로 다른 포켓몬을 선택해 주세요.');
+  if (!a.heldItem && !b.heldItem) return fail('바꿀 도구가 없어요.');
+  [a.heldItem, b.heldItem] = [b.heldItem || null, a.heldItem || null];
+  return { ok: true, monA: a, monB: b };
+}
+
+/** Releases a Pokémon for good. Its held item goes back to the bag (`returned`). */
+export function releasePokemon(rs, loc) {
+  const mon = getMonAt(rs, loc);
+  if (!mon) return fail(NO_MON_REASON);
+  if (loc.area === 'party') {
+    if (rs.party.length <= 1) return fail(LAST_MON_REASON);
+    rs.party.splice(loc.idx, 1);
+  } else {
+    setMonAt(rs, loc, null);
+  }
+  const returned = mon.heldItem || null;
+  if (returned && !isBagInfinite(rs)) addToBag(rs, returned, 1);
+  return { ok: true, mon, returned };
+}
+
+const speciesOf = (db, mon) => db?.pokedex?.species?.[String(mon?.key)] || null;
+const FORM_DEX_ID = { rotom: 479, shaymin: 492 };
+
+function dexNo(db, mon) {
+  const key = String(mon.key);
+  return speciesOf(db, mon)?.dexId ?? (parseInt(key, 10) || FORM_DEX_ID[key.split('-')[0]] || 9999);
+}
+
+/**
+ * Sorts a box and packs it from slot 0.
+ * 'dex' (national no.), 'level' (high → low), 'name' (nickname), 'type' (needs `db`; without it falls back to 'dex').
+ */
+export function sortBox(rs, boxIdx, mode, db = null) {
+  if (!rs || !inRange(boxIdx, PC_BOX_COUNT)) return fail(BAD_BOX_REASON);
+  const nameOf = (m) => String(m.nickname || speciesOf(db, m)?.nameKo || m.key);
+  const typeOf = (m) => (speciesOf(db, m)?.types || []).join('/');
+  const compare = {
+    dex: () => 0,
+    level: (a, b) => (b.level || 0) - (a.level || 0),
+    name: (a, b) => nameOf(a).localeCompare(nameOf(b), 'ko'),
+    type: (a, b) => typeOf(a).localeCompare(typeOf(b)),
+  }[mode];
+  if (!compare) return fail('올바르지 않은 정렬 기준입니다.');
+  const boxes = ensurePC(rs);
+  const mons = boxes[boxIdx].filter(Boolean).sort(
+    (a, b) => compare(a, b) || dexNo(db, a) - dexNo(db, b) || (b.level || 0) - (a.level || 0)
+  );
+  boxes[boxIdx] = [...mons, ...Array(PC_BOX_CAPACITY - mons.length).fill(null)];
+  return { ok: true, boxIdx, mode, count: mons.length };
+}
+
+/**
+ * Searches all 18 boxes. Criteria are combined with AND; an empty filter matches every Pokémon.
+ * `query`: nickname / species name / exact key or dex no. · `marking`: index or name from MON_MARKINGS.
+ */
+export function searchPC(rs, db, filter = {}) {
+  const matches = [];
+  const counts = Array(PC_BOX_COUNT).fill(0);
+  if (!rs) return fail('유효하지 않은 지역 상태입니다.', { matches, counts, total: 0 });
+  const { query, type, marking, shinyOnly, heldOnly } = filter || {};
+  const q = String(query ?? '').trim().toLowerCase();
+  const hasMarking = marking != null && marking !== '';
+  const markIdx = typeof marking === 'string' && MON_MARKINGS.includes(marking)
+    ? MON_MARKINGS.indexOf(marking)
+    : Number(marking);
+  ensurePC(rs).forEach((box, boxIdx) => {
+    box.forEach((mon, slotIdx) => {
+      if (!mon) return;
+      const sp = speciesOf(db, mon);
+      if (q) {
+        const byName = [mon.nickname, sp?.nameKo, sp?.nameEn].some((n) => n && String(n).toLowerCase().includes(q));
+        if (!byName && String(mon.key) !== q && String(dexNo(db, mon)) !== q) return;
+      }
+      if (type && !sp?.types?.includes(type)) return;
+      if (hasMarking && mon.markings?.[markIdx] !== true) return;
+      if (shinyOnly && !mon.shiny) return;
+      if (heldOnly && !mon.heldItem) return;
+      matches.push({ boxIdx, slotIdx, mon });
+      counts[boxIdx] += 1;
+    });
+  });
+  return { ok: true, matches, counts, total: matches.length };
 }
 
 export function markSeen(regionState, key) {
@@ -440,9 +827,6 @@ export function markCaught(regionState, key) {
   return false;
 }
 
-export const PC_BOX_CAPACITY = MAX_BOX_SLOTS;
-export const PARTY_CAPACITY = MAX_PARTY_SIZE;
-
 /* ------------------------------------------------------------------ */
 /* Developer mode (admin accounts only — gated by the caller)          */
 /* ------------------------------------------------------------------ */
@@ -461,18 +845,9 @@ export function refillDevBag(db, regionState) {
   }
 }
 
-function findFreeBox(regionState) {
-  if (!Array.isArray(regionState.boxes)) regionState.boxes = Array.from({ length: MAX_BOXES }, () => []);
-  let box = regionState.boxes.find((b) => Array.isArray(b) && b.length < MAX_BOX_SLOTS);
-  if (!box) {
-    box = [];
-    regionState.boxes.push(box);
-  }
-  return box;
-}
-
 /**
- * Turns developer mode on for `regionId`.
+ * Turns developer mode on for `regionId`: the region is backed up untouched, then the active party
+ * becomes a single Lv.100 shiny Arceus.
  * `makeMon(key, level, opts)` is injected (createMon bound to db) to keep this module free of engine imports.
  */
 export function enableDevMode(db, state, regionId, makeMon) {
@@ -489,6 +864,7 @@ export function enableDevMode(db, state, regionId, makeMon) {
   const rs = state.regions[rid];
   state.devMode = true;
   rs.devNoWild = false;
+  syncDevFlag(state);
   if (!rs.started) {
     rs.started = true;
     if (!rs.starterKey) {
@@ -496,24 +872,18 @@ export function enableDevMode(db, state, regionId, makeMon) {
       rs.starterSlug = 'chimchar';
     }
   }
-  if (!Array.isArray(rs.party)) rs.party = [];
 
   // A battle saved before dev mode keeps a stale copy of the party — drop it so the new lead takes effect.
   rs.activeBattle = null;
 
-  if (!(rs.party[0]?.key === DEV_ARCEUS_KEY && rs.party[0]?.devMon === true)) {
-    const arceus = makeMon(DEV_ARCEUS_KEY, 100, {
-      shiny: true,
-      nickname: '아르세우스',
-      moves: [...DEV_ARCEUS_MOVES],
-      metLocation: '개발자 모드',
-    });
-    arceus.devMon = true;
-    if (rs.party.length >= MAX_PARTY_SIZE) {
-      findFreeBox(rs).push(rs.party.pop());
-    }
-    rs.party.unshift(arceus);
-  }
+  const arceus = makeMon(DEV_ARCEUS_KEY, 100, {
+    shiny: true,
+    nickname: '아르세우스',
+    moves: [...DEV_ARCEUS_MOVES],
+    metLocation: '개발자 모드',
+  });
+  arceus.devMon = true;
+  rs.party = [arceus];
   markCaught(rs, DEV_ARCEUS_KEY);
 
   refillDevBag(db, rs);
@@ -535,6 +905,7 @@ export function disableDevMode(state) {
   }
   delete state.devBackup;
   state.devMode = false;
+  syncDevFlag(state);
   state.updatedAt = Date.now();
   return { ok: true, restored };
 }
@@ -563,7 +934,7 @@ export function devAddMon(regionState, mon, dest = 'party') {
     }
     regionState.party.push(mon);
   } else {
-    findFreeBox(regionState).push(mon);
+    storeMonInPC(regionState, mon);
   }
   markCaught(regionState, mon.key);
   return { ok: true, mon, dest };
@@ -590,6 +961,7 @@ export function resetRegionSave(save, regionId) {
   } else if (save.devMode === true) {
     save.devMode = false;
   }
+  syncDevFlag(save);
   save.updatedAt = Date.now();
   return { ok: true, regionId: rid, regionState: save.regions[rid] };
 }
