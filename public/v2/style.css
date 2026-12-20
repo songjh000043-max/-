@@ -3366,3 +3366,52 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .points-pill{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
 .game-mode-row{margin-top:12px}
 .game-page{display:grid;gap:14px}.game-head-right{gap:10px;align-items:center}.game-slot{min-height:min(70vh,640px)}.game-host{width:100%;min-height:inherit}
+
+/* 학습 화면 옆 게임창 (2026-12-21): 카드 | 크기 조절 바 | 게임. body.study-split is only there with 게임 모드 on, on a computer, pane shown */
+.study-game-toggle{display:none}
+@media(min-width:851px){
+ .active-study>.study-top>.study-heading>.study-game-toggle{order:8;display:inline-grid;place-items:center;flex:none;width:38px;height:34px;min-height:34px;padding:0;border-radius:11px;box-shadow:none;color:var(--muted)}
+ .active-study>.study-top>.study-heading>.study-game-toggle.on{background:var(--sub);color:var(--ink)}
+ body.study-split main{display:grid;grid-template-columns:minmax(0,1fr) 14px min(var(--sgw,420px),max(320px,100% - 454px));align-items:start}
+ body.study-split main>*{grid-column:1;min-width:0}
+ body.study-split main>.study-game-resizer{grid-column:2;grid-row:1}
+ body.study-split main>.study-game-pane{grid-column:3;grid-row:1}
+ .study-game-resizer,.study-game-pane{position:sticky;top:calc(var(--header-h,72px) + 12px);height:calc(100dvh - var(--header-h,72px) - 26px)}
+ .study-game-resizer{cursor:col-resize;touch-action:none;outline:0}
+ .study-game-resizer::before{content:"";position:absolute;top:50%;left:50%;width:4px;height:44px;transform:translate(-50%,-50%);border-radius:4px;background:var(--line);transition:background-color .15s,height .15s}
+ .study-game-resizer:is(:hover,:focus-visible,.dragging)::before{background:var(--muted);height:72px}
+ /* contain: the game's own position:fixed windows stay inside this pane — the card beside it is never covered */
+ .study-game-pane{contain:layout paint;background:var(--surface);border:1px solid var(--line);border-radius:24px;overflow:hidden;animation:study-game-in .22s cubic-bezier(.2,.75,.25,1)}
+ #studyGameSlot{height:100%;min-width:0;padding:10px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin}
+ /* the card's top row by its own width: the gauge, then the key hints give way first */
+ body.study-split .active-study.framed>.study-top{container:study-top/inline-size;padding-inline:16px}
+ html.sg-dragging,html.sg-dragging *{cursor:col-resize!important;user-select:none!important}
+ html.sg-dragging .study-game-pane{pointer-events:none}
+ /* the card column is narrow: the explanation goes under the question, as in a half-screen window */
+ body.split-narrow .active-study>.study-stage>.study-fit.has-side-answer{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;flex:1;min-height:0;overflow:auto}
+ body.split-narrow .active-study>.study-stage>.study-fit.has-side-answer>:is(.study-question-body,.answer){flex:0 0 auto;min-width:0;max-height:none;overflow:visible;margin:0}
+ html.sx-folded body.split-narrow .active-study>.study-stage>.question.has-side-answer>.answer{opacity:1;pointer-events:auto;overflow:visible}
+ body.split-narrow .active-study>.study-stage>.question.has-side-answer>.sx-split{display:none}
+ body.split-narrow .study-middle .dock-hint{display:none}
+ body.study-split .study-dock .study-nav{container:study-nav/inline-size}
+}
+@keyframes study-game-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.study-game-pane{animation:none}}
+/* same top and height as the fitted card beside it */
+@media(min-width:851px) and (min-height:500px){body.study-split:has(.active-study :is(.photo-mcq,.study-fit)) main>:is(.study-game-resizer,.study-game-pane){top:calc(var(--header-h,72px) + 10px);height:calc(100dvh - var(--header-h,72px) - 20px)}}
+@container study-top (max-width:860px){
+ body.study-split .active-study.framed>.study-top>.compact-progress{min-width:48px;flex:1 1 80px}
+ body.study-split .active-study.framed>.study-top .study-title{flex:2 1 0;max-width:none;min-width:56px}
+}
+@container study-top (max-width:640px){
+ body.study-split .active-study.framed>.study-top>.compact-progress,body.study-split .active-study.framed>.study-top .study-control>.study-key{display:none!important}
+}
+@container study-top (max-width:440px){
+ body.study-split .active-study.framed>.study-top .study-title,body.study-split .active-study.framed>.study-top .study-jump-open>svg{display:none}
+ body.study-split .active-study.framed>.study-top :is(.study-opts-toggle,.study-game-toggle){width:32px}
+ body.study-split .active-study.framed>.study-top .study-jump-open{padding-inline:8px}
+ body.study-split .active-study.framed>.study-top .pos-nav{gap:2px;margin-inline:-3px}
+ body.study-split .active-study.framed>.study-top [data-action="study-exit"]{font-size:0}
+ body.study-split .active-study.framed>.study-top [data-action="study-exit"]::before{content:'←';font-size:15px}
+}
+@container study-nav (max-width:470px){body.study-split .study-dock .study-control>.study-key{display:none!important}body.study-split .study-dock .study-middle button{white-space:nowrap;font-size:13px;padding-inline:6px}}

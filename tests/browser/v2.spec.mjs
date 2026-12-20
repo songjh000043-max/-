@@ -1812,3 +1812,42 @@ test('학습 포인트: 1 per studied card, 시험 모드 2 for a right card · 
  expect(await page.evaluate(()=>window.__gUser.isAdmin)).toBe(false);await page.evaluate(()=>window.__dcSetGameUser({email:'songjh000043@gmail.com',isAdmin:true}));await expect.poll(()=>page.evaluate(()=>window.__gUser)).toEqual({email:'songjh000043@gmail.com',isAdmin:true});
  await navTo(page,'settings');await page.locator('#gameModeSwitch').uncheck();await expect(page.locator('[data-nav="game"]')).toHaveCount(0);expect(await page.evaluate(()=>window.__gUn)).toBe(1);
 });
+
+test('스플릿: 게임 모드 puts the game beside the study card — resize, hide/show, and the same running game while cards turn',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});await open(page);
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Split',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards:[1,2,3].map(n=>({id:'s'+n,deckId:'a',type:'basic',front:'Question number '+n+' with a few more words so that the line has to wrap',back:'A'+n})),ratings:{},events:[],trash:[],media:{},settings:{}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ const game="data:text/javascript,"+encodeURIComponent("export function mount(host,api){const g=window.__g={mount:(window.__g?.mount||0)+1,pause:0,resume:0,api};host.innerHTML='<input id=\"gIn\"><p id=\"gBox\" style=\"height:1500px\">game</p><i id=\"gFix\" style=\"position:fixed;inset:0;pointer-events:none\"></i>';return{pause(){g.pause++},resume(){g.resume++}}}");
+ await page.evaluate(g=>window.__dcSetGames([{id:'t',name:'Test game',entry:g}]),game);
+ const study=()=>page.locator('.decktile').filter({hasText:'Split'}).locator('[data-action="study"][data-mode="continue"]').click(),pane=page.locator('.study-game-pane'),toggle=page.locator('[data-action="toggle-study-game"]'),card=page.locator('.active-study');
+ const g=()=>page.evaluate(()=>({mount:window.__g.mount,pause:window.__g.pause,resume:window.__g.resume,embedded:window.__g.api.isEmbedded()}));
+ const still=()=>page.evaluate(()=>({x:document.documentElement.scrollWidth<=innerWidth,y:scrollY}));
+ // 게임 모드 off: nothing of it is in the page
+ await navTo(page,'home');await study();await expect(card).toBeVisible();await expect(pane).toHaveCount(0);await expect(toggle).toHaveCount(0);await expect(page.locator('.study-game-resizer')).toHaveCount(0);expect(await page.evaluate(()=>document.body.className)).not.toMatch(/split/);const full=(await card.boundingBox()).width;
+ await navTo(page,'settings');await page.locator('#gameModeSwitch').check();await navTo(page,'game');await expect(page.locator('#gameSlot #gBox')).toBeVisible();expect((await g()).embedded).toBe(false);
+ await page.evaluate(()=>{window.__node=document.querySelector('.game-host')});
+ // 게임 화면 → 학습 화면: the same game, moved
+ await navTo(page,'home');await study();await expect(page.locator('#studyGameSlot #gBox')).toBeVisible();expect(await g()).toMatchObject({mount:1,embedded:true});
+ const a=await card.boundingBox(),b=await pane.boundingBox();expect(Math.round(b.width)).toBe(420);expect(b.x).toBeGreaterThanOrEqual(a.x+a.width);expect(Math.abs(b.height-a.height)).toBeLessThan(3);expect(await still()).toEqual({x:true,y:0});
+ // turning cards and opening answers never touches the running game (not even taken out of the page)
+ const before=await g();await page.evaluate(()=>{document.querySelector('#studyGameSlot').scrollTop=120;document.querySelector('#gIn').value='typed';window.__moved=0;new MutationObserver(l=>{for(const m of l)for(const n of m.removedNodes)if(n.contains?.(window.__node))window.__moved++}).observe(document.body,{childList:true,subtree:true})});
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toContainText('number 2');await page.keyboard.press('t');await expect(page.locator('.prompt')).toContainText('number 3');await page.keyboard.press('q');await expect(page.locator('.prompt')).toContainText('number 2');
+ expect(await g()).toEqual(before);expect(await page.evaluate(()=>[window.__moved,document.querySelector('#studyGameSlot').firstChild===window.__node,document.querySelector('#studyGameSlot').scrollTop,document.querySelector('#gIn').value])).toEqual([0,true,120,'typed']);
+ // typing in the game is not a study shortcut
+ await page.evaluate(()=>{document.querySelector('#studyGameSlot').scrollTop=0});await page.locator('#gIn').click();await page.keyboard.type('wt');await expect(page.locator('.prompt')).toContainText('number 2');await expect(page.locator('[data-action="study-submit"]')).toBeVisible();
+ // a wheel over either side never moves the page
+ for(const box of [a,b]){await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,4000)}await page.waitForTimeout(100);expect(await still()).toEqual({x:true,y:0});
+ // the bar: drag, limits, remembered; the text is fitted to the new width
+ const drag=async dx=>{const r=await page.locator('.study-game-resizer').boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y,{steps:12});await page.mouse.up();await page.waitForTimeout(80);const q=await page.evaluate(()=>{const b=document.querySelector('.active-study .study-question-body');return b.scrollHeight<=b.clientHeight+2&&b.scrollWidth<=b.clientWidth+2});expect(q).toBe(true);expect(await still()).toEqual({x:true,y:0});return [Math.round((await pane.boundingBox()).width),await page.evaluate(()=>localStorage.getItem('dc2-study-game-width'))]};
+ expect(await drag(-60)).toEqual([480,'480']);expect(await drag(700)).toEqual([320,'320']);const wide=await drag(-900);expect(wide[0]).toBeGreaterThan(480);expect(wide[0]).toBeLessThanOrEqual(600);expect(wide[1]).toBe(String(wide[0]));expect(await drag(wide[0]-380)).toEqual([380,'380']);
+ await page.locator('.study-game-resizer').focus();await page.keyboard.press('ArrowLeft');expect(await page.evaluate(()=>localStorage.getItem('dc2-study-game-width'))).toBe('400');await expect(page.locator('.prompt')).toContainText('number 2');
+ expect(await g()).toEqual(before);
+ // hide / show
+ await toggle.click();await expect(pane).toHaveCount(0);await expect(page.locator('.study-game-resizer')).toHaveCount(0);expect(Math.abs((await card.boundingBox()).width-full)).toBeLessThan(2);expect(await g()).toMatchObject({mount:1,pause:before.pause+1,embedded:false});expect(await page.evaluate(()=>localStorage.getItem('dc2-study-game-hidden'))).toBe('1');
+ await page.keyboard.press('t');await expect(page.locator('.prompt')).toContainText('number 3');await expect(pane).toHaveCount(0);expect((await g()).pause).toBe(before.pause+1);
+ await toggle.click();await expect(page.locator('#studyGameSlot #gBox')).toBeVisible();expect(Math.round((await pane.boundingBox()).width)).toBe(400);expect(await g()).toMatchObject({mount:1,pause:before.pause+1,resume:before.resume+1,embedded:true});expect(await page.evaluate(()=>document.querySelector('#studyGameSlot').firstChild===window.__node)).toBe(true);
+ // straight to the game page and out
+ await navTo(page,'game');await expect(page.locator('#gameSlot #gBox')).toBeVisible();expect(await g()).toMatchObject({mount:1,pause:before.pause+1,embedded:false});await navTo(page,'home');expect((await g()).pause).toBe(before.pause+2);
+ // phone width: the study screen has no game
+ await study();await expect(pane).toBeVisible();await page.setViewportSize({width:390,height:844});await expect(pane).toHaveCount(0);await expect(toggle).toHaveCount(0);expect((await g()).pause).toBe(before.pause+3);expect(await still()).toEqual({x:true,y:0});
+});
