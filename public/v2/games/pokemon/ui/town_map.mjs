@@ -1,0 +1,275 @@
+// Sinnoh Town Map (Fly) — DS-style map with city/town marker overlays.
+// Geometry comes from data/sinnoh_map_info.json (measured from assets/maps/fly_map.png, 256x192).
+// Pure DOM (textContent only); styles live in style.css under `.pk-tmap*`.
+
+const INFO_URL = new URL('../data/sinnoh_map_info.json', import.meta.url);
+const ASSETS_BASE = new URL('../assets/', import.meta.url);
+
+// Same numbers as the JSON `image` block, so the frame has its final size before the JSON arrives.
+const DEFAULT_IMAGE = { src: 'maps/fly_map.png', width: 256, height: 192, view: [20, 0, 216, 168] };
+
+const KIND_KO = {
+  route: '도로',
+  lake: '호수',
+  mountain: '산',
+  forest: '숲',
+  facility: '시설',
+  cave: '동굴',
+  island: '섬',
+  marsh: '습지',
+};
+const COLOR_KO = { red: '도시', blue: '마을', green: '명소' };
+
+let infoPromise = null;
+let infoCache = null;
+
+function normalizeInfo(raw) {
+  const image = { ...DEFAULT_IMAGE, ...(raw?.image || {}) };
+  const fix = (e, flyable) => {
+    const rect = Array.isArray(e?.rect) && e.rect.length === 4 ? e.rect.map(Number) : null;
+    if (!rect || !e.id) return null;
+    const rects = Array.isArray(e.rects) && e.rects.length
+      ? e.rects.filter((r) => Array.isArray(r) && r.length === 4).map((r) => r.map(Number))
+      : [rect];
+    return {
+      ...e,
+      rect,
+      rects: rects.length ? rects : [rect],
+      flyable,
+      flyId: flyable ? String(e.flyId || e.id) : null,
+      buildings: Array.isArray(e.buildings) ? e.buildings : [],
+    };
+  };
+  return {
+    image,
+    places: (raw?.places || []).map((e) => fix(e, true)).filter(Boolean),
+    terrain: (raw?.terrain || []).map((e) => fix(e, false)).filter(Boolean),
+  };
+}
+
+/** Singleton fetch of the map info JSON. A failed load is not cached, so reopening retries. */
+export function loadSinnohMapInfo() {
+  if (!infoPromise) {
+    infoPromise = fetch(INFO_URL)
+      .then((res) => {
+        if (!res.ok) throw new Error(`sinnoh_map_info ${res.status}`);
+        return res.json();
+      })
+      .then((raw) => {
+        infoCache = normalizeInfo(raw);
+        return infoCache;
+      })
+      .catch((err) => {
+        infoPromise = null;
+        throw err;
+      });
+  }
+  return infoPromise;
+}
+
+/** Already-loaded map info, or null while it is still loading. */
+export function getSinnohMapInfo() {
+  return infoCache;
+}
+
+function h(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+const pct = (v, total) => `${((v / total) * 100).toFixed(4)}%`;
+
+function bboxOf(rects) {
+  const x0 = Math.min(...rects.map((r) => r[0]));
+  const y0 = Math.min(...rects.map((r) => r[1]));
+  const x1 = Math.max(...rects.map((r) => r[0] + r[2]));
+  const y1 = Math.max(...rects.map((r) => r[1] + r[3]));
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+
+/**
+ * Build the map view.
+ * @param {object} opts
+ * @param {Set<string>} opts.visited   fly ids the player has reached
+ * @param {string} opts.currentId      fly id of the current location ('' when unknown)
+ * @param {boolean} opts.flyUnlocked   HM Fly unlocked
+ * @param {(flyId: string) => void} [opts.onFly]
+ * @returns {HTMLElement}
+ */
+export function createTownMapView({ visited, currentId = '', flyUnlocked = false, onFly } = {}) {
+  const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
+  const canAct = typeof onFly === 'function';
+
+  const root = h('div', 'pk-tmap');
+  const frame = h('div', 'pk-tmap-frame');
+  const canvas = h('div', 'pk-tmap-canvas');
+  const img = document.createElement('img');
+  img.className = 'pk-tmap-img pk-px';
+  img.alt = '신오지방 타운맵';
+  img.decoding = 'async';
+  img.draggable = false;
+  const zonesEl = h('div', 'pk-tmap-zones');
+  canvas.append(img, zonesEl);
+  frame.appendChild(canvas);
+
+  const infoEl = h('div', 'pk-tmap-info');
+  infoEl.setAttribute('aria-live', 'polite');
+  root.append(frame, infoEl);
+
+  function layout(image) {
+    const [vx, vy, vw, vh] = image.view;
+    frame.style.aspectRatio = `${vw} / ${vh}`;
+    canvas.style.width = pct(image.width, vw);
+    canvas.style.height = pct(image.height, vh);
+    canvas.style.left = pct(-vx, vw);
+    canvas.style.top = pct(-vy, vh);
+    const src = new URL(image.src, ASSETS_BASE).href;
+    if (img.src !== src) img.src = src;
+  }
+
+  let selected = null;
+  let lastPointerType = 'mouse';
+  const zoneByEntry = new Map();
+
+  const stateOf = (entry) => {
+    if (!entry.flyable) return 'terrain';
+    if (entry.flyId === currentId) return 'current';
+    return visitedSet.has(entry.flyId) ? 'visited' : 'locked';
+  };
+  const canFly = (entry) => canAct && flyUnlocked && stateOf(entry) === 'visited';
+
+  function renderInfo(entry) {
+    infoEl.replaceChildren();
+    if (!entry) return;
+    const state = stateOf(entry);
+
+    const head = h('div', 'pk-tmap-info-head');
+    if (entry.flyable) {
+      const sw = h('span', `pk-tmap-swatch is-${state === 'locked' ? 'locked' : entry.color || 'red'}`);
+      sw.setAttribute('aria-hidden', 'true');
+      head.appendChild(sw);
+    }
+    head.appendChild(h('strong', 'pk-tmap-name', entry.nameKo));
+    head.appendChild(h('span', 'pk-tmap-kind', entry.flyable ? (COLOR_KO[entry.color] || '도시') : (KIND_KO[entry.kind] || '지형')));
+    const stateLabel = state === 'current' ? '현재 위치'
+      : state === 'visited' ? '방문함'
+        : state === 'locked' ? '미방문'
+          : '공중날기 불가';
+    head.appendChild(h('span', `pk-tmap-state is-${state}`, stateLabel));
+
+    const text = h('div', 'pk-tmap-info-text');
+    text.appendChild(head);
+    if (entry.buildings.length) {
+      const tags = h('div', 'pk-tmap-tags');
+      for (const b of entry.buildings) tags.appendChild(h('span', 'pk-tmap-tag', b));
+      text.appendChild(tags);
+    }
+    text.appendChild(h('p', 'pk-tmap-summary', entry.summaryKo || ''));
+    infoEl.appendChild(text);
+
+    if (entry.flyable) {
+      const ok = canFly(entry);
+      const btn = h('button', `pk-btn pk-btn-sm pk-tmap-fly${ok ? ' pk-btn-primary' : ''}`,
+        state === 'current' ? '여기 있음'
+          : state === 'locked' ? '미방문'
+            : flyUnlocked ? '공중날기' : '공중날기 잠김');
+      btn.type = 'button';
+      btn.disabled = !ok;
+      if (ok) btn.addEventListener('click', () => onFly(entry.flyId));
+      infoEl.appendChild(btn);
+    }
+  }
+
+  function select(entry) {
+    if (selected === entry) return;
+    if (selected) zoneByEntry.get(selected)?.classList.remove('is-active');
+    selected = entry;
+    if (entry) zoneByEntry.get(entry)?.classList.add('is-active');
+    renderInfo(entry);
+  }
+
+  function buildZone(entry, image) {
+    const state = stateOf(entry);
+    // Markers carry a 1px white rim on the map, so the DS cursor sits one pixel outside the colour.
+    const pad = entry.flyable ? 1 : 0;
+    const bb = bboxOf(entry.rects);
+    const box = [bb[0] - pad, bb[1] - pad, bb[2] + pad * 2, bb[3] + pad * 2];
+
+    const zone = h('button', `pk-tmap-zone is-${state}${entry.rects.length > 1 ? ' is-multi' : ''}`);
+    zone.type = 'button';
+    zone.dataset.pkMapZone = entry.id;
+    zone.setAttribute('aria-label', `${entry.nameKo}${state === 'locked' ? ' (미방문)' : ''}`);
+    if (state === 'locked') zone.setAttribute('aria-disabled', 'true');
+    zone.style.left = pct(box[0], image.width);
+    zone.style.top = pct(box[1], image.height);
+    zone.style.width = pct(box[2], image.width);
+    zone.style.height = pct(box[3], image.height);
+
+    for (const r of entry.rects) {
+      const piece = h('span', 'pk-tmap-piece');
+      piece.style.left = pct(r[0] - box[0], box[2]);
+      piece.style.top = pct(r[1] - box[1], box[3]);
+      piece.style.width = pct(r[2], box[2]);
+      piece.style.height = pct(r[3], box[3]);
+      piece.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse' || !e.pointerType) select(entry);
+      });
+      zone.appendChild(piece);
+    }
+    if (entry.flyable) zone.appendChild(h('span', 'pk-tmap-cursor'));
+
+    zone.addEventListener('pointerdown', (e) => {
+      lastPointerType = e.pointerType || 'mouse';
+    });
+    zone.addEventListener('focus', () => select(entry));
+    zone.addEventListener('click', () => {
+      const wasSelected = selected === entry;
+      select(entry);
+      if (!canFly(entry)) return;
+      // Touch has no hover: the first tap shows the place, the second tap flies.
+      if (lastPointerType === 'touch' && !wasSelected) return;
+      onFly(entry.flyId);
+    });
+    zoneByEntry.set(entry, zone);
+    return zone;
+  }
+
+  function apply(info) {
+    layout(info.image);
+    zonesEl.replaceChildren();
+    zoneByEntry.clear();
+    const area = (e) => e.rect[2] * e.rect[3];
+    // Larger terrain first so small pieces (and all towns) stay on top and reachable.
+    const terrain = [...info.terrain].sort((a, b) => area(b) - area(a));
+    for (const e of terrain) zonesEl.appendChild(buildZone(e, info.image));
+    for (const e of info.places) zonesEl.appendChild(buildZone(e, info.image));
+
+    const places = info.places;
+    const initial = places.find((p) => p.flyId === currentId && p.id === p.flyId)
+      || places.find((p) => p.flyId === currentId)
+      || places.find((p) => visitedSet.has(p.flyId))
+      || places[0]
+      || null;
+    selected = null;
+    select(initial);
+  }
+
+  layout(DEFAULT_IMAGE);
+  if (infoCache) {
+    apply(infoCache);
+  } else {
+    infoEl.appendChild(h('p', 'pk-tmap-summary pk-tmap-loading', '지도 정보를 불러오는 중…'));
+    loadSinnohMapInfo().then(
+      (info) => {
+        if (root.isConnected || !zonesEl.childElementCount) apply(info);
+      },
+      () => {
+        infoEl.replaceChildren(h('p', 'pk-tmap-summary', '지도 정보를 불러오지 못했어요. 타운맵을 다시 열어 주세요.'));
+      },
+    );
+  }
+
+  return root;
+}

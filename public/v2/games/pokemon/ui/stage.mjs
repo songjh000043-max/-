@@ -192,7 +192,16 @@ export function createStageUI(host, callbacks = {}) {
       onClick: () => onOpenMenu('dev'),
     }, ['DEV'])
     : null;
-  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn, devBtn]);
+  const speedBtn = callbacks.onToggleSpeed
+    ? el('button', {
+      type: 'button',
+      class: 'pk-stat-pill pk-speed-pill',
+      title: '스피드 모드 — 학습 포인트로 배틀과 이야기를 자동 진행',
+      'aria-pressed': 'false',
+      onClick: () => callbacks.onToggleSpeed(),
+    }, ['스피드'])
+    : null;
+  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn, speedBtn, devBtn]);
 
   const headerBar = el('div', { class: 'pk-header' }, [headerLeft, headerRight]);
 
@@ -645,6 +654,12 @@ export function createStageUI(host, callbacks = {}) {
       const b = Math.max(0, Math.floor(Number(info.badgesCount) || 0));
       badgeEl.textContent = `배지 ${b}/8`;
       badgeEl.hidden = false;
+    }
+    if (speedBtn && info.speedMode !== undefined) {
+      const on = Boolean(info.speedMode);
+      speedBtn.textContent = on ? '스피드 ON' : '스피드';
+      speedBtn.classList.toggle('is-on', on);
+      speedBtn.setAttribute('aria-pressed', String(on));
     }
     if (devBtn && info.devMode !== undefined) {
       devBtn.textContent = info.devMode ? 'DEV ON' : 'DEV';

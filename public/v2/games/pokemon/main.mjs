@@ -37,6 +37,7 @@ import {
   getMartStock,
   getStage,
   getStageProgressSummary,
+  getTownStageForFly,
   pickStarter,
   resolveStorySprite,
   rollWildEncounter,
@@ -45,6 +46,7 @@ import {
   useFieldItem,
   usePokemonCenter,
 } from './engine/story.mjs';
+import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { renderControls } from './ui/battle_controls.mjs';
 import {
@@ -86,6 +88,23 @@ function ensureStylesheet() {
     document.head.appendChild(link);
   }
   ensureMenuStyles();
+  ensureSpeedStyles();
+}
+
+function ensureSpeedStyles() {
+  if (document.getElementById('pk-speed-style')) return;
+  const root = '.game-host[data-game="pokemon"]';
+  const style = document.createElement('style');
+  style.id = 'pk-speed-style';
+  style.textContent = `
+${root} .pk-speed-pill { cursor: pointer; min-height: 26px; font-family: inherit; background: var(--pk-card-bg); color: var(--pk-muted); transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+${root} .pk-speed-pill:hover { background: var(--pk-sub-bg); color: var(--pk-ink); }
+${root} .pk-speed-pill.is-on, ${root} .pk-speed-pill.is-on:hover { background: var(--pk-ink); border-color: var(--pk-ink); color: var(--pk-card-bg); }
+${root} .pk-speed-text { margin: 0; line-height: 1.6; word-break: keep-all; }
+${root} .pk-speed-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+${root} .pk-speed-actions .pk-btn { width: 100%; min-height: 44px; }
+`;
+  document.head.appendChild(style);
 }
 
 function loadDB() {
@@ -115,6 +134,8 @@ function clone(v) {
 
 const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
 const DEV_HISTORY_MAX = 30;
+const SPEED_MAX_TURNS = 200;
+const SPEED_RETRY_MS = 250;
 
 function isLocalHost() {
   const h = globalThis.location?.hostname || '';
@@ -128,11 +149,22 @@ export async function mount(host, api) {
   if (!save.regions) save.regions = {};
   if (!save.regions.sinnoh) save.regions.sinnoh = createEmptyRegionState('sinnoh');
 
+  // Speed mode flag. state.mjs keeps only known top-level fields on save, so the flag is mirrored
+  // into the region states (which keep extra fields) and read back from there.
+  save.speedMode = Object.values(save.regions).some((r) => r?.speedMode === true);
+  function mirrorSpeedFlag() {
+    for (const r of Object.values(save.regions)) {
+      if (save.speedMode === true) r.speedMode = true;
+      else delete r.speedMode;
+    }
+  }
+
   // Developer mode is strictly for admin accounts. A dev save opened by anyone else is
   // rolled back to its pre-dev backup before anything is rendered.
   const isAdmin = api?.user?.isAdmin === true;
   if (!isAdmin && (save.devMode === true || save.devBackup)) {
     disableDevMode(save);
+    mirrorSpeedFlag();
     await saveState(api, save);
   }
   const devOn = () => isAdmin && save.devMode === true;
@@ -140,6 +172,11 @@ export async function mount(host, api) {
 
   let disposed = false;
   let busy = false;
+  let paused = false;
+  let speedRunning = false;
+  let pendingSpeedBudget = 0;
+  let speedTimer = null;
+  let speedIdleReason = '';
   let battleSubView = 'root';
   let bagTab = 'balls';
   let lowPointsMsg = '';
@@ -176,6 +213,7 @@ export async function mount(host, api) {
   function persist() {
     // Dev mode: every item stays at 999 no matter what was just used, given or sold.
     if (devOn()) refillDevBag(db, getRegionState());
+    mirrorSpeedFlag();
     return saveState(api, save);
   }
 
@@ -300,6 +338,21 @@ export async function mount(host, api) {
     };
   }
 
+  function flyDestination(rs) {
+    if (!rs.currentFlyId) return null;
+    const stage = getTownStageForFly(db, rs.currentFlyId);
+    const location = db.rules?.flyLocations?.find(({ id }) => id === rs.currentFlyId);
+    if (!location && !stage) return null;
+    const locationKo = location?.nameKo || stage.locationKo;
+    return {
+      ...stage,
+      locationKo,
+      type: rs.currentFlyId === 'TWINLEAF_TOWN' || rs.currentFlyId.startsWith('ROUTE_')
+        ? 'story'
+        : 'town',
+    };
+  }
+
   function updateHeader() {
     const rs = getRegionState();
     const summary = getStageProgressSummary(db, rs);
@@ -308,7 +361,7 @@ export async function mount(host, api) {
     const ch = stage ? (db.story.chapters || []).find((c) => c.chapter === stage.chapter) : null;
     stageUI.updateHeader({
       regionName: regionInfo?.nameKo || '신오지방',
-      locationKo: stage?.locationKo || stage?.nameKo || '신오지방',
+      locationKo: flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || '신오지방',
       chapterTitle: ch ? `${ch.chapter}장` : '',
       points: api?.points?.balance?.() ?? 0,
       money: rs.money || 0,
@@ -316,6 +369,7 @@ export async function mount(host, api) {
       repelRemaining: rs.repelRemaining || 0,
       repelActiveType: rs.repelActiveType,
       devMode: devOn(),
+      speedMode: save.speedMode === true,
       devNoWild: devOn() && rs.devNoWild === true,
       progress: buildProgressMeta(stage, summary, rs),
     });
@@ -534,7 +588,7 @@ export async function mount(host, api) {
       lowPointsMsg,
       whiteoutMsg,
       busy,
-      canCenter: canUsePokemonCenter(stage),
+      canCenter: canUsePokemonCenter(flyDestination(rs) || stage),
       repelRemaining: rs.repelRemaining || 0,
       routeCleared: summary.phase === 'complete',
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
@@ -588,6 +642,22 @@ export async function mount(host, api) {
       const vb = toViewBattle(rs.activeBattle);
       stageUI.showBattle(db, vb, rs.playerGender || 'male');
       renderControlsForCurrent('battle');
+      return;
+    }
+
+    const destination = flyDestination(rs);
+    if (destination) {
+      stageUI.setBackdrop({
+        bg: destination.bg,
+        enemyGround: destination.enemyGround,
+        playerGround: destination.playerGround,
+      });
+      stageUI.showSpeaker({
+        nameKo: destination.locationKo,
+        text: `${destination.locationKo}에 도착했어요.`,
+        instant,
+      });
+      renderControlsForCurrent('town');
       return;
     }
 
@@ -794,6 +864,12 @@ export async function mount(host, api) {
   async function handleNext() {
     if (busy || disposed) return;
     const rs = getRegionState();
+    if (rs.currentFlyId) {
+      delete rs.currentFlyId;
+      await persist();
+      renderCurrentView();
+      return;
+    }
     const summary = getStageProgressSummary(db, rs);
     const stage = summary.stage;
     if (!stage) return;
@@ -933,7 +1009,7 @@ export async function mount(host, api) {
   function handleDialogueAdvance() {
     if (disposed || busy || modalOpen || whiteoutMode) return false;
     const rs = getRegionState();
-    if (rs.activeBattle && !rs.activeBattle.outcome) return false;
+    if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
     if (!dc) return false;
     if (stageUI.isTyping()) {
@@ -1026,7 +1102,7 @@ export async function mount(host, api) {
   function openCenter(tab = 'heal') {
     if (busy || disposed) return;
     const rs = getRegionState();
-    const stage = getStage(db, rs.stageId);
+    const stage = flyDestination(rs) || getStage(db, rs.stageId);
     if (!canUsePokemonCenter(stage) || (rs.activeBattle && !rs.activeBattle.outcome)) {
       toast('포켓몬센터는 마을·시티와 포켓몬리그에서만 들를 수 있어요.');
       return;
@@ -1559,8 +1635,9 @@ export async function mount(host, api) {
               return;
             }
             const res = flyTo(db, rs, locId);
-            toast(res.msg || (res.ok ? '이동했어요!' : '이동할 수 없어요.'));
+            toast(res.ok ? `${res.locationKo}(으)로 이동했어요!` : res.reason || '이동할 수 없어요.');
             if (res.ok) {
+              rs.currentFlyId = res.flyId;
               closeModal();
               await persist();
               renderCurrentView();
@@ -1730,15 +1807,154 @@ export async function mount(host, api) {
     }
   }
 
+  /** Queues points for speed mode; they are played as soon as nothing else is going on. */
+  function queueSpeedRun(points) {
+    pendingSpeedBudget += points;
+    // Deferred by a tick: on an account switch the wallet changes just before this game is unmounted.
+    scheduleSpeedRun(0);
+  }
+
+  function scheduleSpeedRun(delay) {
+    if (speedTimer || disposed || paused || pendingSpeedBudget <= 0) return;
+    speedTimer = setTimeout(() => {
+      speedTimer = null;
+      drainSpeedQueue();
+    }, delay);
+  }
+
+  function stopSpeedTimer() {
+    clearTimeout(speedTimer);
+    speedTimer = null;
+  }
+
+  async function drainSpeedQueue() {
+    if (disposed || paused || pendingSpeedBudget <= 0) return;
+    if (save.speedMode !== true) {
+      pendingSpeedBudget = 0;
+      return;
+    }
+    if (busy || speedRunning || modalOpen) {
+      scheduleSpeedRun(SPEED_RETRY_MS);
+      return;
+    }
+    const budget = pendingSpeedBudget;
+    pendingSpeedBudget = 0;
+    speedRunning = true;
+    let result = null;
+    try {
+      pushDevHistory('스피드');
+      resetTransientView();
+      busy = true;
+      const rs = getRegionState();
+      delete rs.currentFlyId;
+      result = await runSpeedMode(db, rs, api, {
+        budget,
+        devMode: devOn(),
+        maxTurns: Math.max(SPEED_MAX_TURNS, budget),
+      });
+    } catch (err) {
+      console.error('pokemon speed mode error', err);
+      toast('스피드 모드 진행 중 오류가 발생했어요.');
+    }
+    try {
+      await persist();
+    } finally {
+      speedRunning = false;
+      busy = false;
+    }
+    if (disposed) return;
+    battleSubView = getRegionState().activeBattle?.forcedSwitch ? 'party' : 'root';
+    if (!paused) renderCurrentView({ instant: true });
+    if (result) showSpeedResult(result);
+    scheduleSpeedRun(0);
+  }
+
+  function showSpeedResult(res) {
+    // Waiting at the same spot (starter choice, end of story): say it once, not after every card.
+    if (!res.progressed && speedIdleReason === res.reason) return;
+    speedIdleReason = res.progressed ? '' : res.reason;
+    const note = {
+      need_starter: ' · 파트너 포켓몬을 골라 주세요',
+      whiteout: ' · 전멸 후 회복',
+      story_complete: ' · 모든 이야기 완료',
+    }[res.reason] || '';
+    toast(`${res.summary}${res.hallOfFame ? ' · 전당등록!' : ''}${note}`);
+  }
+
+  async function setSpeedMode(on) {
+    save.speedMode = on;
+    speedIdleReason = '';
+    if (!on) {
+      pendingSpeedBudget = 0;
+      stopSpeedTimer();
+    }
+    updateHeader();
+    await persist();
+  }
+
+  async function handleToggleSpeed() {
+    if (disposed) return;
+    if (save.speedMode === true) {
+      await setSpeedMode(false);
+      toast('스피드 모드 OFF');
+      return;
+    }
+    const points = api?.points?.balance?.() ?? 0;
+    if (points >= 1 && !devOn()) {
+      openSpeedConfirm(points);
+      return;
+    }
+    await setSpeedMode(true);
+    toast('스피드 모드 ON — 카드 학습으로 포인트가 쌓이면 바로 자동 진행합니다.');
+  }
+
+  function openSpeedConfirm(points) {
+    const n = points.toLocaleString('ko-KR');
+    const node = document.createElement('div');
+    node.className = 'pk-modal-backdrop';
+    node.dataset.pkModal = 'speed';
+    node.innerHTML = `
+      <div class="pk-modal pk-modal-sm" role="dialog" aria-modal="true" aria-label="스피드 모드">
+        <div class="pk-modal-head">
+          <div class="pk-modal-title-wrap"><h2 class="pk-modal-title">스피드 모드</h2></div>
+          <button type="button" class="pk-close-btn" data-pk-close="1" aria-label="닫기">×</button>
+        </div>
+        <div class="pk-modal-body">
+          <p class="pk-speed-text">현재 쌓여 있는 학습 포인트 ${n} P가 있어요. 지금 바로 전부 사용해 자동 진행할까요?</p>
+          <div class="pk-speed-actions">
+            <button type="button" class="pk-btn pk-btn-primary" data-speed="all">전부 사용 (${n} P)</button>
+            <button type="button" class="pk-btn" data-speed="future">앞으로 쌓이는 포인트만</button>
+            <button type="button" class="pk-btn" data-speed="cancel" data-pk-close="1">취소</button>
+          </div>
+        </div>
+      </div>`;
+    const choose = async (useAll) => {
+      closeModal();
+      await setSpeedMode(true);
+      if (useAll) queueSpeedRun(points);
+      else toast('스피드 모드 ON — 앞으로 쌓이는 포인트로 자동 진행합니다.');
+    };
+    node.querySelector('[data-speed="all"]').addEventListener('click', () => choose(true));
+    node.querySelector('[data-speed="future"]').addEventListener('click', () => choose(false));
+    openModal(node);
+  }
+
   const stageUI = createStageUI(host, {
     showDev: isAdmin,
+    onToggleSpeed: () => { handleToggleSpeed(); },
     onOpenMenu: (id) => openMenu(id),
     onDialogueAdvance: () => { handleDialogueAdvance(); },
   });
 
+  let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange
     ? api.points.onChange((bal) => {
       if (disposed) return;
+      // Always track the balance, so points spent by the game itself never look like new points.
+      const gained = bal - prevBal;
+      prevBal = bal;
+      if (gained > 0 && save.speedMode === true) queueSpeedRun(gained);
+      if (speedRunning) return; // only the final state is shown
       updateHeader();
       const rs = getRegionState();
       if (rs.activeBattle && !rs.activeBattle.outcome && lowPointsMsg && bal >= 1) {
@@ -1797,19 +2013,24 @@ export async function mount(host, api) {
 
   return {
     pause() {
+      paused = true;
+      stopSpeedTimer();
       document.removeEventListener('keydown', onKeyDown);
       stageUI.cancelAnimations();
     },
     resume() {
       if (disposed) return;
+      paused = false;
       document.addEventListener('keydown', onKeyDown);
       const bal = api?.points?.balance?.() ?? 0;
       if (lowPointsMsg && bal >= 1) lowPointsMsg = '';
       updateHeader();
-      if (!modalOpen) renderCurrentView({ instant: true });
+      if (!modalOpen && !speedRunning) renderCurrentView({ instant: true });
+      scheduleSpeedRun(0);
     },
     unmount() {
       disposed = true;
+      stopSpeedTimer();
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);
       closeModal();

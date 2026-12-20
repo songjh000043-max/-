@@ -543,6 +543,7 @@ export function disableDevMode(state) {
 export function devJumpToStage(regionState, stageId) {
   if (!regionState || !stageId) return false;
   regionState.activeBattle = null;
+  delete regionState.currentFlyId;
   regionState.stageId = stageId;
   regionState.stageProgress = createEmptyStageProgress();
   if (Array.isArray(regionState.completedStages)) {
