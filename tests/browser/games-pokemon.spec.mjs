@@ -2014,13 +2014,25 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
 
   // In-game alert instead of the site toast: top of the stage, never over the buttons.
   await setRoad();
-  await page.locator('[data-pk-action="repel"]').click();
-  const alert = page.locator('.pk-viewport-card .pk-alert');
-  await expect(alert).toContainText('스프레이가 없어요');
+  // Click + measure inside the page in one go: on a slow CI runner the alert can hide again
+  // before a separate boundingBox() round trip (it times out by design).
+  const alertProbe = await page.evaluate(() => new Promise((resolve) => {
+    document.querySelector('[data-pk-action="repel"]').click();
+    const t0 = performance.now();
+    const tick = () => {
+      const a = document.querySelector('.pk-viewport-card .pk-alert');
+      if (a && !a.hidden && a.textContent.includes('스프레이가 없어요')) {
+        const ar = a.getBoundingClientRect();
+        const sr = document.querySelector('.pk-stage').getBoundingClientRect();
+        resolve({ ok: true, alertBottom: ar.bottom, stageBottom: sr.bottom });
+      } else if (performance.now() - t0 > 5000) resolve({ ok: false });
+      else requestAnimationFrame(tick);
+    };
+    tick();
+  }));
+  expect(alertProbe.ok).toBe(true);
   await expect(page.locator('#toast')).toBeHidden();
-  const alertBox = await alert.boundingBox();
-  const stageBox = await page.locator('.pk-stage').boundingBox();
-  expect(alertBox.y + alertBox.height).toBeLessThanOrEqual(stageBox.y + stageBox.height);
+  expect(alertProbe.alertBottom).toBeLessThanOrEqual(alertProbe.stageBottom);
   await snap(page, '33_in_game_alert.png');
 
   // Reading pace (real animation timing): every battle line stays up at least ~0.9 s.
