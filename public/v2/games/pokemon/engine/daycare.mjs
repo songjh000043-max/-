@@ -7,6 +7,7 @@
  */
 
 import { applyLevelUpStatsAndMoves, createMon, expForLevel } from './pokemon.mjs';
+import { withJosa } from './josa.mjs';
 import { createEmptyDaycare, markCaught, PARTY_CAPACITY, STAT_KEYS, storeMonInPC } from './state.mjs';
 
 export const DAYCARE_BASE_FEE = 100;
@@ -91,7 +92,7 @@ export function depositToDaycare(db, rs, partyIdx, { devMode = false } = {}) {
   };
   if (daycare.slots.filter(Boolean).length < 2) daycare.stepCounter = 0;
   const nameKo = mon.nickname || speciesOf(db, mon.key)?.nameKo || '포켓몬';
-  return { ok: true, slotIdx, mon, msg: `${nameKo}을(를) 맡았단다. 소중히 키워 줄게!` };
+  return { ok: true, slotIdx, mon, msg: `${withJosa(nameKo, '을', '를')} 맡았단다. 소중히 키워 줄게!` };
 }
 
 /** Fee to take a slot back: 100 + 100 per level gained. */
@@ -121,7 +122,7 @@ export function withdrawFromDaycare(db, rs, slotIdx, { devMode = false } = {}) {
     fee,
     levelsGained,
     ...placed,
-    msg: `${nameKo}을(를) 돌려받았다! (${fee.toLocaleString()}원 지불${levelsGained ? ` · ${levelsGained}레벨 성장` : ''})`,
+    msg: `${withJosa(nameKo, '을', '를')} 돌려받았다! (${fee.toLocaleString()}원 지불${levelsGained ? ` · ${levelsGained}레벨 성장` : ''})`,
   };
 }
 

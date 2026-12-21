@@ -4787,7 +4787,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   color: var(--pk-ink);
 }
 
-/* Items really picked up on this road */
+/* Every item of this road: picked up (icon + name) or still there (faded ???); ball = lying, magnifier = hidden */
 .game-host[data-game="pokemon"] .pk-road-items {
   display: flex;
   flex-wrap: wrap;
@@ -4801,7 +4801,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   gap: 4px;
   max-width: 100%;
   min-width: 0;
-  padding: 2px 8px 2px 4px;
+  min-height: 24px;
+  padding: 2px 8px 2px 6px;
   border-radius: 999px;
   border: 1px solid var(--pk-line);
   background: var(--pk-card-bg);
@@ -4809,6 +4810,27 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
+}
+
+.game-host[data-game="pokemon"] .pk-road-item.is-missing {
+  border-style: dashed;
+  background: transparent;
+  color: var(--pk-muted);
+  opacity: 0.7;
+}
+
+.game-host[data-game="pokemon"] .pk-road-item-kind {
+  flex: none;
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  color: var(--pk-muted);
+}
+
+.game-host[data-game="pokemon"] .pk-road-item-kind svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .game-host[data-game="pokemon"] .pk-road-item-icon {
@@ -4826,6 +4848,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   white-space: nowrap;
 }
 
+.game-host[data-game="pokemon"] .pk-road-item.is-missing .pk-road-item-name {
+  letter-spacing: 0.08em;
+}
+
 .game-host[data-game="pokemon"] .pk-road-item-qty {
   flex: none;
   color: var(--pk-muted);
@@ -4836,9 +4862,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   flex: none;
   padding: 0 5px;
   border-radius: 6px;
-  background: var(--pk-warn-bg);
-  border: 1px solid var(--pk-warn-border);
-  color: var(--pk-warn-ink);
+  background: var(--pk-sub-bg);
+  border: 1px solid var(--pk-line);
+  color: var(--pk-muted);
   font-size: 10px;
   font-weight: 700;
 }
