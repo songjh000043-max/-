@@ -334,7 +334,7 @@ export const importFront=t=>String(t??'').replace(/\r\n?/g,'\n').split('\n').map
 function mergeImport(s,t,c,fields){
  const has=new Set(fields),m=clone(t),dataOf=new Map();for(const ref of cardRefs(t)){const d=s.media?.[ref]?.data;if(d)dataOf.set(d,ref)}
  const refOf=v=>typeof v==='string'&&dataOf.get(v)||v; // a photo the card already has stays the same stored photo
- if(has.has('type')){m.type=c.type;if(c.silhouette)m.silhouette=true;else delete m.silhouette}
+ if(has.has('type')){m.type=c.type;delete m.silhouette}
  for(const k of ['front','back'])if(has.has(k)&&importFront(c[k])!==importFront(t[k])){m[k]=c[k]||'';m[k+'Html']=''}
  for(const k of ['note','explanation'])if(has.has(k))m[k]=c[k]||'';
  if(has.has('labs')){if(c.labs)m.labs=c.labs;else delete m.labs}
@@ -371,7 +371,6 @@ export function exportCards(s,cardIds,extraMedia=null){
   for(const k of ['explanation','note','labs'])if(String(c[k]||'').trim())o[k]=c[k];
   if((c.accepted||[]).length)o.accepted=[...c.accepted];if(c.source)o.source=clone(c.source);
   const fm=imgs(c.frontMedia),bm=imgs(c.backMedia);if(fm.length)o.frontMedia=fm;if(bm.length)o.backMedia=bm;
-  if(c.silhouette&&c.type==='image')o.silhouette=true;
   if(c.type==='occlusion'){if(c.masks)o.masks=clone(c.masks);if(c.annotations)o.annotations=clone(c.annotations);const om=imgs(c.originalMedia);if(om.length)o.originalMedia=om}
   return o})}
 export function exportFile(groups){const meta={format:'daily-cards',version:1,exportedAt:new Date().toISOString()};
@@ -392,7 +391,7 @@ export function parseImportJSON(text){
  const cards=list.map((x,n)=>{
   const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 합니다.');
   const c={...x};for(const k of IMPORT_ALIASES)delete c[k];
-  const mcq=isMCQ(x),sil=/^(silhouette|shadow|실루엣|그림자)$/i.test(String(x.type||'').trim().replace(/[\s_-]+/g,''))||x.silhouette===true||x.silhouette==='true';c.type=sil?'image':typeOf(x)||(mcq?'mcq':'basic');if(sil)c.silhouette=true;else delete c.silhouette;if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
+  const mcq=isMCQ(x),sil=/^(silhouette|shadow|실루엣|그림자)$/i.test(String(x.type||'').trim().replace(/[\s_-]+/g,''))||x.silhouette===true||x.silhouette==='true';c.type=sil?'image':typeOf(x)||(mcq?'mcq':'basic');delete c.silhouette; /* 실루엣 in a file = a 주관식 photo card (2026-12-21) */if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
   c.front=importText(x.front??x.question??x.prompt??x.problem,where,'front');
   c.note=importText(x.note??x.description,where,'note');
   {const labs=x.labs??x.lab??x.labValues;const t=Array.isArray(labs)?labs.map(v=>importText(v,where,'labs')).join('\n'):importText(labs,where,'labs');if(t.trim())c.labs=t;else delete c.labs}c.explanation=importText(x.explanation,where,'explanation');
@@ -600,8 +599,9 @@ function asWritten(c){
 export const choiceCountOf=st=>{const n=Math.round(Number(st?.choiceCount));return n>=2&&n<=30?n:5};
 export function studyCard(s,c){
  if(!c)return c;const st=s.decks.find(d=>d.id===c.deckId)?.studySettings||{},mode=st.answerMode==='mcq'||st.answerMode==='text'?st.answerMode:'',sil=st.silhouette===true,n=choiceCountOf(st);
- if(!mode&&!sil)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
- let v=c;if(mode==='mcq'&&['basic','text','image'].includes(c.type))v=asChoice(s,c,n)||c;else if(mode==='text'&&c.type==='mcq')v=asWritten(c)||c;
+ if(!mode&&!sil&&!c.silhouette)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
+ let v=c;if(v.silhouette){v={...v};delete v.silhouette} // 실루엣 카드는 없앰 (user 2026-12-21 '실루엣 카드들 전부 주관식으로, 실루엣은 그 기능으로'): an old card made as 실루엣 is a plain 주관식 photo card — only the deck's 실루엣으로 학습 shows shadows
+ if(mode==='mcq'&&['basic','text','image'].includes(v.type))v=asChoice(s,v,n)||v;else if(mode==='text'&&v.type==='mcq')v=asWritten(v)||v;
  if(sil&&['basic','text','image'].includes(v.type)&&(v.frontMedia||[]).length&&!v.silhouette)v={...v,silhouette:true};
  studyMemo.set(c,{sig,cards:s.cards,v});return v
 }
