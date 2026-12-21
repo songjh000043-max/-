@@ -160,7 +160,7 @@ function press(el){if(!el)return;bypass=true;try{el.click()}finally{bypass=false
 export function initTour(ctx,api){
  let starting=false,autoTried=false;
  const start=async({auto=false}={})=>{
-  if(T||starting||ctx.locked||!ctx.ready||ctx.sandbox||ctx.bootStudy)return;starting=true;
+  if(T||starting||ctx.locked||!ctx.ready||ctx.sandbox||ctx.bootStudy||ctx.waitStudy)return;starting=true;
   try{
    if(!await api.prepare())return;await api.settle(); // the real study position and every pending save are written first
    if(T||ctx.locked||ctx.sandbox)return;

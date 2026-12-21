@@ -1779,6 +1779,28 @@ test('불러오는 동안 학습: the deck picked in 설정 is studied from this
  await expect(page.locator('#bootLine span')).toHaveText('최신 기록을 다 불러왔어요');
  await expect.poll(()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:sim');g.onsuccess=()=>{const s=g.result;ok(s?JSON.stringify({decks:s.decks.map(d=>d.name).sort(),b1:s.ratings?.b1}):'none')}}}))).toBe(JSON.stringify({decks:['기다림 덱','다른 덱','새 기기 덱'].sort(),b1:'known'}));
 });
+test('기다리며 학습 — 동기화 중에도: a cloud save / pull lock offers the chosen deck; what was studied is merged into the pulled copy (2026-12-21)',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const deck=(id,name)=>({id,name,folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}),card=(id,d,f)=>({id,deckId:d,type:'text',front:f,back:f+' 답',frontMedia:[],backMedia:[]});
+ const local={schema:2,folders:[],decks:[deck('bd','기다림 덱'),deck('other','다른 덱')],cards:[card('b1','bd','하나'),card('b2','bd','둘'),card('b3','bd','셋'),card('o1','other','기타')],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(local))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await page.evaluate(()=>localStorage.setItem('dc-boot-deck','bd'));await navTo(page,'home');
+ // a quick lock shows nothing; a longer one offers the deck
+ await page.evaluate(()=>{window.__dcWaitSim.sync(true);window.__dcWaitSim.lock(true);window.__dcWaitSim.lock(false)});await page.waitForTimeout(900);await expect(page.locator('#waitStudy')).toHaveCount(0);
+ await page.evaluate(()=>window.__dcWaitSim.lock(true));await expect(page.locator('#main')).toHaveJSProperty('inert',true);
+ const go=page.locator('#waitStudy [data-wait-study="bd"]');await expect(go).toContainText('기다림 덱');await go.click();
+ await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('#main')).toHaveJSProperty('inert',false);await expect(page.locator('#sidebar')).toHaveJSProperty('inert',true);
+ await page.keyboard.press('KeyW');await page.keyboard.press('KeyR');await expect(page.locator('.active-study')).toContainText('둘');
+ // leaving the study while it still saves: the screen waits again, with 이어서 학습
+ await page.locator('.active-study [data-action="study-exit"]').first().click();await expect(page.locator('#waitStudy [data-wait-study="bd"]')).toContainText('이어서 학습');await expect(page.locator('#main')).toHaveJSProperty('inert',true);
+ await page.locator('#waitStudy [data-wait-study="bd"]').click();await expect(page.locator('.active-study')).toContainText('둘');
+ // the pulled copy has one more deck (another device added it); the lock ends
+ const server=structuredClone(local);server.decks.push(deck('nd','새 기기 덱'));server.cards.push(card('n1','nd','새것'));
+ await page.evaluate(s=>{window.__dcWaitSim.replace(s);window.__dcWaitSim.lock(false)},server);
+ await expect(page.locator('#bootLine span')).toHaveText('저장이 끝났어요 — 푼 기록도 합쳤어요');await expect(page.locator('.active-study')).toContainText('둘'); // same card
+ await expect(page.locator('#sidebar')).toHaveJSProperty('inert',false);
+ await navTo(page,'home');await expect(page.locator('.decktile[data-item-id="nd"]')).toBeVisible();await expect(page.locator('.decktile[data-item-id="bd"]')).toContainText('1 / 3');
+});
 test('불러오는 동안 학습: leaving the study before the save is in shows the loading screen again, with 이어서 학습',async({page})=>{
  await page.setViewportSize({width:1280,height:800});await open(page);
  const local={schema:2,folders:[],decks:[{id:'bd',name:'기다림 덱',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'bd',type:'text',front:'하나',back:'1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};

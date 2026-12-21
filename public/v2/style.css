@@ -3271,6 +3271,17 @@ html.tour-on #tour.as-tip~#toast,html.tour-on:has(#tour.as-tip) #toast{top:auto;
 #bootLine>i{display:block;height:100%;width:0;background:var(--ink);transition:width .4s cubic-bezier(.2,.8,.2,1)}
 #bootLine>span{position:absolute;top:-8px;right:14px;font-size:11px;line-height:1;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.08);white-space:nowrap}
 #bootLine.done>i{background:var(--good)}#bootLine.leaving{opacity:0}
+/* 기다리며 학습 — 동기화 중에도 (2026-12-21): the offer floats over the waiting screen; the top line runs while studying */
+.wait-study{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));translate:-50% 0;z-index:70;width:min(380px,calc(100vw - 24px));box-sizing:border-box;display:grid;gap:8px;justify-items:center;padding:16px 18px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--float-shadow,0 12px 34px rgba(0,0,0,.14));animation:dc-menu-in .2s cubic-bezier(.2,.8,.3,1);text-align:center}
+.wait-study .boot-study-lead{margin:0;font-weight:800;font-size:14px}
+.wait-study .wait-status:empty{display:none}
+.wait-study small{color:var(--muted);font-size:12px}
+.wait-study .primary{width:100%;border-radius:999px;min-height:44px;font-weight:800}
+.wait-study .boot-pick{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--muted);font-weight:600}
+.wait-study .boot-pick select{width:auto;max-width:220px;border-radius:999px;padding:6px 12px;font-size:13px}
+#bootLine.busy>i{width:28%;animation:dc-wait-line 1.3s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes dc-wait-line{from{transform:translateX(-100%)}to{transform:translateX(360%)}}
+@media(prefers-reduced-motion:reduce){#bootLine.busy>i{animation:none;width:100%;opacity:.35}}
 .boot-deck-panel select{max-width:360px;margin-top:10px}
 /* tutorial guide (2026-12-20 '가이드 빼고 전부 회색, 너무 어둡지 않게 · 어색하면 스르륵 없앴다가 다시'): a light grey veil over everything but the thing to press;
    the guide fades out in place while the screen changes and fades back in on the next target */
