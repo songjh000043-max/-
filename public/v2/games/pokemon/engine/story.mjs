@@ -5,6 +5,7 @@
  */
 
 import { createBattle } from './battle.mjs';
+import { withJosa } from './josa.mjs';
 import {
   applyEvoItem,
   applyLevelUpStatsAndMoves,
@@ -40,43 +41,8 @@ const MAX_TOTAL_EV = 510;
 /* Korean particles (조사)                                              */
 /* ------------------------------------------------------------------ */
 
-// How a trailing Latin letter / digit is read aloud: 'b' = ends in a 받침, 'r' = ends in ㄹ, '' = vowel.
-const LATIN_FINAL = Object.freeze({
-  A: '', B: '', C: '', D: '', E: '', F: '', G: '', H: '', I: '', J: '', K: '', L: 'r', M: 'b',
-  N: 'b', O: '', P: '', Q: '', R: 'r', S: '', T: '', U: '', V: '', W: '', X: '', Y: '', Z: '',
-});
-const DIGIT_FINAL = Object.freeze(['b', 'r', '', 'b', '', '', 'b', 'r', 'r', '']);
-
-/**
- * Last sound of `word`: `'b'` (받침), `'r'` (ㄹ 받침) or `''` (no 받침). Trailing spaces, brackets,
- * punctuation and symbols (♂, ♀, …) are skipped; Hangul, Latin letters (A/B/C…) and digits are read.
- */
-function finalSound(word) {
-  const chars = [...String(word ?? '')];
-  for (let i = chars.length - 1; i >= 0; i -= 1) {
-    const ch = chars[i];
-    const code = ch.codePointAt(0);
-    if (code >= 0xac00 && code <= 0xd7a3) {
-      const jong = (code - 0xac00) % 28;
-      if (jong === 0) return '';
-      return jong === 8 ? 'r' : 'b';
-    }
-    if (/[A-Za-z]/.test(ch)) return LATIN_FINAL[ch.toUpperCase()];
-    if (/[0-9]/.test(ch)) return DIGIT_FINAL[Number(ch)];
-  }
-  return '';
-}
-
-/**
- * `word` + the particle that fits its last sound: `withJosa('짧은치마 A', '이', '가')` → `'짧은치마 A가'`,
- * `withJosa('태홍', '이', '가')` → `'태홍이'`. For `'으로' / '로'` a ㄹ 받침 takes `'로'` (`'레벨 7로'`).
- */
-export function withJosa(word, batchim, noBatchim) {
-  const w = String(word ?? '');
-  const fin = finalSound(w);
-  const useBatchim = fin === 'b' || (fin === 'r' && batchim !== '으로');
-  return w + (useBatchim ? batchim : noBatchim);
-}
+// `withJosa` lives in josa.mjs (battle.mjs uses it too, without importing the story engine).
+export { withJosa };
 
 function getSpecies(db, key) {
   const map = db?.pokedex?.species || db?.pokedex || {};
@@ -250,7 +216,7 @@ function summarizePhase(stage, regionState, road) {
     }
     return {
       phase: 'trainer',
-      labelKo: trainers[trainerIdx]?.nameKo || '트레이너',
+      labelKo: trainerFullName(trainers[trainerIdx]),
       current: trainerIdx,
       total: trainers.length,
       trainerIdx,
@@ -261,7 +227,7 @@ function summarizePhase(stage, regionState, road) {
     return { phase: 'wild', labelKo: `${stage.locationKo || stage.nameKo} 야생`, current: wildSteps, total: wildTarget };
   }
   if (!road && trainerIdx < trainers.length) {
-    return { phase: 'trainer', labelKo: trainers[trainerIdx]?.nameKo || '트레이너', current: trainerIdx, total: trainers.length, trainerIdx };
+    return { phase: 'trainer', labelKo: trainerFullName(trainers[trainerIdx]), current: trainerIdx, total: trainers.length, trainerIdx };
   }
 
   if (stage.starterRival && !prog.rivalDone) {
@@ -1480,13 +1446,19 @@ export function getRoadCollectibleCounts(world, regionState, stageId, db = null)
 /* Trainer names & next road action                                    */
 /* ------------------------------------------------------------------ */
 
+/** `'반바지꼬마 용태'`: job title + personal name (bosses: `'갤럭시단 간부 마스'`). */
+function trainerFullName(t, fallback = '트레이너') {
+  if (!t) return fallback;
+  return t.titleKo ? `${t.titleKo} ${t.nameKo || ''}`.trim() : (t.nameKo || fallback);
+}
+
 /**
- * Display name of trainer `trainerIdx` of `stageId` from the current data (`'반바지꼬마 B'`), so a save made
- * before the A/B/C names still shows the new name. `fallback` is used when the trainer does not exist.
+ * Display name of trainer `trainerIdx` of `stageId` from the current data (`'반바지꼬마 용태'`), so a save made
+ * before the personal names still shows the new name. `fallback` is used when the trainer does not exist.
  */
 export function getTrainerDisplayName(db, stageId, trainerIdx, fallback = '트레이너') {
   const t = getStage(db, stageId)?.trainers?.[trainerIdx];
-  return t?.nameKo || fallback;
+  return trainerFullName(t, fallback);
 }
 
 /**

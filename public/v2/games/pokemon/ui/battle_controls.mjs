@@ -249,6 +249,9 @@ function centerButton(ctx, extraClass = '') {
 /** Story lines advance by clicking the dialogue box itself: no bottom buttons (dev strip only). */
 function renderDialogueControls(ctx) {
   const devRow = renderDevRow(ctx);
+  // Road story lines keep the road's open gates below (back to the last town / road).
+  const gates = Array.isArray(ctx.gates) && ctx.gates.length ? renderGateSection(ctx) : null;
+  if (gates) return el('div', { class: 'pk-ctrl-panel pk-ctrl-dialogue-gates' }, [gates, devRow]);
   return devRow ? el('div', { class: 'pk-ctrl-panel pk-ctrl-devonly' }, [devRow]) : null;
 }
 
@@ -515,6 +518,18 @@ function renderLegacyRouteControls(ctx) {
   ]);
 }
 
+// Kind marks of the road item chips (monochrome): a ball lying on the road / a hidden find (magnifier).
+const FIELD_ITEM_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
+  + '<circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/>'
+  + '<path d="M1.4 6h9.2" stroke="currentColor" stroke-width="1.2"/>'
+  + '<circle cx="6" cy="6" r="1.5" fill="var(--pk-card-bg, #fff)" stroke="currentColor" stroke-width="1.1"/>'
+  + '</svg>';
+const HIDDEN_ITEM_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
+  + '<circle cx="5" cy="5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'
+  + '<path d="M7.5 7.5l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+  + '</svg>';
+
+/** `도구 획득 n/N`: every road item (lying + hidden) picked up so far. */
 function collectibleBadge(ctx) {
   const c = ctx.collectibles;
   if (!c || typeof c !== 'object') return null;
@@ -527,35 +542,50 @@ function collectibleBadge(ctx) {
   const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
   return el('span', {
     class: `pk-road-collect${done ? ' is-done' : ''}`,
-    title: '이 도로에서 주운 도구 / 숨겨진 도구',
+    title: `일반 도구 ${fieldDone}/${fieldTotal} · 숨김 도구 ${hiddenDone}/${hiddenTotal}`,
     dataset: { pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
-  }, [`도구 ${fieldDone}/${fieldTotal} · 숨김 ${hiddenDone}/${hiddenTotal}`]);
+  }, [`도구 획득 ${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`]);
 }
 
-/** Chips of what was really picked up on this road: icon + name + ×N, `숨김` tag for a hidden find. */
+/**
+ * Every item of this road, lying ones first: a picked-up item shows its icon, name and ×N; one still
+ * on the road is a faded `???`. A ball mark = lying on the road, a magnifier + `숨김` = hidden find.
+ */
 function collectedItemChips(ctx) {
-  const list = Array.isArray(ctx.collectibles?.collected) ? ctx.collectibles.collected.filter(Boolean) : [];
+  const c = ctx.collectibles;
+  const all = Array.isArray(c?.items) ? c.items.filter(Boolean) : null;
+  const list = all || (Array.isArray(c?.collected) ? c.collected.filter(Boolean).map((it) => ({ ...it, collected: true })) : []);
   if (!list.length) return null;
   return el('div', {
     class: 'pk-road-items',
     role: 'list',
-    'aria-label': '이 도로에서 획득한 도구',
-    dataset: { pkRoadItems: list.length },
+    'aria-label': '이 도로의 도구',
+    dataset: { pkRoadItems: list.filter((it) => it.collected).length },
   }, list.map((it) => {
-    const name = it.nameKo || it.slug || '도구';
+    const got = it.collected !== false;
+    const name = got ? (it.nameKo || it.slug || '도구') : '???';
     const qty = Math.max(1, Math.floor(Number(it.qty) || 1));
-    const src = getItemIcon(it.icon || it.slug);
+    const src = got ? getItemIcon(it.icon || it.slug) : '';
+    const kind = el('span', { class: 'pk-road-item-kind', 'aria-hidden': 'true' });
+    kind.innerHTML = it.hidden ? HIDDEN_ITEM_SVG : FIELD_ITEM_SVG;
+    const kindKo = it.hidden ? '숨김 도구' : '일반 도구';
     return el('span', {
-      class: `pk-road-item${it.hidden ? ' is-hidden-item' : ''}`,
+      class: `pk-road-item${it.hidden ? ' is-hidden-item' : ''}${got ? ' is-got' : ' is-missing'}`,
       role: 'listitem',
-      title: it.labelKo ? `${name} — ${it.labelKo}` : name,
-      dataset: { pkRoadItem: it.slug || '', pkRoadItemHidden: it.hidden ? '1' : null },
+      title: got ? `${name} — ${kindKo} · 획득` : `${kindKo} · 아직 못 찾음`,
+      'aria-label': got ? `${name} ${qty}개 — ${kindKo} 획득` : `${kindKo} — 아직 못 찾음`,
+      dataset: {
+        pkRoadItem: got ? (it.slug || '') : null,
+        pkRoadItemMissing: got ? null : '1',
+        pkRoadItemHidden: it.hidden ? '1' : null,
+      },
     }, [
+      kind,
       src
         ? el('img', { class: 'pk-road-item-icon', src, alt: '', decoding: 'async', draggable: 'false' })
         : null,
       el('span', { class: 'pk-road-item-name' }, [name]),
-      el('span', { class: 'pk-road-item-qty' }, [`×${qty}`]),
+      got ? el('span', { class: 'pk-road-item-qty' }, [`×${qty}`]) : null,
       it.hidden ? el('span', { class: 'pk-road-item-tag' }, ['숨김']) : null,
     ]);
   }));

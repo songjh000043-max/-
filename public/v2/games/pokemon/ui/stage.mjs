@@ -69,6 +69,11 @@ const DEFAULT_PLAYER_GROUND = 'grounds/grass_player_day.png';
 // Keep in sync with the `.pk-scene-cut` opacity transition in style.css.
 // Plain backdrop swap: 120 in + 40 hold + 120 out = 280ms. A captioned cut waits for a click instead.
 const SCENE_CUT_IN_MS = 120;
+// Reading time of a battle result line: base + per character, clamped (a tap skips it).
+const READ_HOLD_BASE_MS = 520;
+const READ_HOLD_PER_CHAR_MS = 24;
+const READ_HOLD_MIN_MS = 850;
+const READ_HOLD_MAX_MS = 1700;
 const SCENE_CUT_HOLD_MS = 40;
 const SCENE_CUT_OUT_MS = 120;
 const SCENE_CUT_ARM_MS = 260; // ignore the click/key that started the cut
@@ -543,6 +548,7 @@ export function createStageUI(host, callbacks = {}) {
       onClick: () => {
         if (dismissOverlay()) return;
         if (typeTimer) finishTypewriter();
+        else if (skipReadHold()) return;
         else if (!scenePending) callbacks.onDialogueAdvance?.();
       },
     },
@@ -618,6 +624,42 @@ export function createStageUI(host, callbacks = {}) {
       activeTimers.set(id, resolve);
     });
   }
+
+  // Battle result lines (damage, effectiveness, stat changes, EXP, level up, faint, prize…) stay up long
+  // enough to read; a tap on the text box (or the stage) moves on at once. Move-use lines keep their pace.
+  let readHoldSkip = null;
+  function readHoldMs(text) {
+    const len = Array.from(String(text || '')).length;
+    return Math.max(READ_HOLD_MIN_MS, Math.min(READ_HOLD_MAX_MS, READ_HOLD_BASE_MS + len * READ_HOLD_PER_CHAR_MS));
+  }
+  function readHold(ms, token) {
+    if (ms <= 0 || isFastAnim()) return Promise.resolve(token === animToken);
+    return new Promise((resolve) => {
+      let id = null;
+      const done = () => {
+        if (id !== null) {
+          clearTimeout(id);
+          activeTimers.delete(id);
+          id = null;
+        }
+        if (readHoldSkip === done) readHoldSkip = null;
+        dialogueBox.classList.remove('is-ready');
+        resolve(token === animToken);
+      };
+      id = setTimeout(done, ms);
+      activeTimers.set(id, () => done());
+      readHoldSkip = done;
+      // `▼`: a tap continues.
+      dialogueBox.classList.add('is-ready');
+    });
+  }
+  /** True when a reading hold was waiting (and is now skipped). */
+  function skipReadHold() {
+    if (!readHoldSkip) return false;
+    readHoldSkip();
+    return true;
+  }
+  stageEl.addEventListener('click', () => { skipReadHold(); });
 
   function clearTransientClasses() {
     for (const node of [enemySprite, playerSprite, enemyActor, playerActor, stageEl]) {
@@ -1562,13 +1604,26 @@ export function createStageUI(host, callbacks = {}) {
     return alive;
   }
 
-  async function playBattleEvents(db, battle, events = [], { onText } = {}) {
+  /**
+   * Plays engine events in order. A result line (anything but a move-use / send-out / ball-throw line)
+   * is held for reading right before the next line replaces it, and after the last one
+   * (`readHold: false` turns that off, e.g. for speed mode).
+   */
+  async function playBattleEvents(db, battle, events = [], { onText, readHold: holdResults = true } = {}) {
     const token = ++animToken;
     const list = Array.isArray(events) ? events : [];
-    const emitText = async (txt, speaker = '') => {
+    let pendingHoldMs = 0;
+    const emitText = async (txt, speaker = '', { result = true } = {}) => {
       if (!txt) return true;
+      if (pendingHoldMs > 0) {
+        const ms = pendingHoldMs;
+        pendingHoldMs = 0;
+        if (!(await readHold(ms, token))) return false;
+      }
       if (typeof onText === 'function') onText(txt);
-      return setDialogue(txt, { speaker, token });
+      const ok = await setDialogue(txt, { speaker, token });
+      if (result && holdResults) pendingHoldMs = readHoldMs(txt);
+      return ok;
     };
 
     for (const ev of list) {
@@ -1587,7 +1642,7 @@ export function createStageUI(host, callbacks = {}) {
       }
 
       if (kind === 'move' || kind === 'use_move') {
-        if (ev.text) await emitText(ev.text);
+        if (ev.text) await emitText(ev.text, '', { result: false });
         const atkSide = ev.side === 'enemy' ? 'enemy' : 'player';
         if (!(await triggerLunge(atkSide, token))) return false;
         continue;
@@ -1663,14 +1718,14 @@ export function createStageUI(host, callbacks = {}) {
       }
 
       if (kind === 'ball' || kind === 'throw_ball' || kind === 'catch') {
-        if (ev.text && ev.beforeText !== false) await emitText(ev.text);
+        if (ev.text && ev.beforeText !== false) await emitText(ev.text, '', { result: false });
         if (!(await playBallSequence(ev, token))) return false;
         if (ev.resultText) await emitText(ev.resultText);
         continue;
       }
 
       if (kind === 'switch' || kind === 'send_out') {
-        if (ev.text) await emitText(ev.text);
+        if (ev.text) await emitText(ev.text, '', { result: false });
         const mon = ev.mon || (typeof ev.value === 'number'
           ? (targetSide === 'enemy' ? battle?.enemyParty?.[ev.value] : battle?.playerParty?.[ev.value])
           : null);
@@ -1718,6 +1773,12 @@ export function createStageUI(host, callbacks = {}) {
       }
     }
 
+    // The last result line stays up for reading before the controls ask what to do next.
+    if (pendingHoldMs > 0 && token === animToken) {
+      const ms = pendingHoldMs;
+      pendingHoldMs = 0;
+      if (!(await readHold(ms, token))) return false;
+    }
     if (token === animToken && battle) {
       updateBattleState(db, battle);
     }
@@ -1750,6 +1811,13 @@ export function createStageUI(host, callbacks = {}) {
     cancelPendingOverlays,
     dismissOverlay,
     hasPendingOverlay: () => Boolean(pendingOverlay),
+    /** Holds `text` (already on screen) for its reading time; a tap skips. Resolves false when cancelled. */
+    holdForReading: (text) => readHold(readHoldMs(text), animToken),
+    /** Player's turn: replaces the last battle line with the command prompt (`불꽃숭이는 무엇을 할까?`). */
+    showBattlePrompt: (text) => {
+      skipReadHold();
+      setDialogue(text, { instant: true });
+    },
     isTyping: () => Boolean(typeTimer) || scenePending,
     finishTyping: () => {
       if (!dismissOverlay()) finishTypewriter();

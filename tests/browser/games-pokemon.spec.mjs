@@ -1612,7 +1612,8 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await expect(back).toBeEnabled();
   await expect(back).toContainText(/←\s*축복시티/);
   const trainers = page.locator('.pk-road-trainers .pk-road-trainer-name');
-  await expect(trainers).toHaveText(['반바지꼬마 A', '반바지꼬마 B']);
+  await expect(trainers).toHaveText(['지수', '승우']);
+  await expect(page.locator('.pk-road-trainers .pk-road-trainer-title')).toHaveText(['반바지꼬마', '반바지꼬마']);
   const road = page.locator('.pk-ctrl-road');
   const trainerButton = road.locator('[data-pk-action="wild"][data-pk-opens="trainer"]');
   await expect(trainerButton).toContainText('트레이너와 승부');
@@ -1624,7 +1625,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     await expect(chip.locator('.pk-road-item-name')).toHaveText(name);
     await expect(chip.locator('.pk-road-item-qty')).toHaveText(qty);
   }
-  await expect(road.locator('[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨김');
+  await expect(road.locator('[data-pk-road-item-hidden="1"].is-got .pk-road-item-tag')).toHaveText('숨김');
   const before = await region();
   await back.click();
   await expect(page.locator('.pk-ctrl-town')).toBeVisible();
@@ -1840,4 +1841,96 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   await page.locator('[data-pk-trainer-idx="0"]').click();
   await expect(page.locator('.pk-dialogue')).toContainText(rematchLine);
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
+});
+
+test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt and trainer names', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 6);
+  await studyCards(page, 6);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const dialogue = page.locator('.pk-dialogue');
+  const road = 'ch01_route_202';
+
+  // Every trainer has a job title + personal name; no `A / B / C` suffixes remain and names never repeat in one place.
+  const names = await page.evaluate(() => window.__pkDebug.getDb().story.stages.map((stage) => ({
+    id: stage.id,
+    names: (stage.trainers || []).map((t) => (t.titleKo ? `${t.titleKo} ${t.nameKo}` : t.nameKo)),
+  })));
+  for (const { id, names: list } of names) {
+    for (const n of list) expect(n, id).not.toMatch(/ [ABC]$|[♂♀]/);
+    expect(new Set(list).size, id).toBe(list.length);
+  }
+  expect(names.find((s) => s.id === road).names).toEqual(['반바지꼬마 용태', '짧은치마 루미', '반바지꼬마 승해']);
+
+  // Unfinished road, still on its story lines: the way back is already there, and progress survives the trip.
+  await page.evaluate(async (road) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, {
+      stageId: road, activeBattle: null,
+      stageProgress: { dialogueIdx: 1, wildWins: 0, wildSteps: 0, trainerIdx: 0 },
+      party: [createMon(debug.getDb(), '390', 12, { moves: ['leer'] })],
+    });
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+      if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
+    }
+    rs.completedStages = rs.completedStages.filter((id) => id !== road);
+    await debug.setState(save);
+  }, road);
+  const back = page.locator('[data-pk-gate="ch01_sandgem_lab"]');
+  await expect(page.locator('.pk-ctrl-dialogue-gates')).toBeVisible();
+  await expect(back).toBeEnabled();
+  await expect(page.locator('[data-pk-gate="ch02_jubilife"]')).toHaveCount(0);
+  await snap(page, '20_road_202_story_back_gate.png');
+  await back.click();
+  await expect(page.locator('.pk-ctrl-town')).toBeVisible();
+  expect((await region()).stageId).toBe('ch01_sandgem_lab');
+  await page.locator('[data-pk-gate="ch01_route_202"]').click();
+  await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(1);
+  await expect(back).toBeEnabled();
+
+  // Road screen (not cleared): back gate + item chips with progress, lying / hidden marks and ??? for the missing.
+  await page.evaluate(async (road) => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    rs.stageProgress = { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 1 };
+    rs.metTrainers[road] = [0];
+    rs.collectedItems = rs.collectedItems.filter((id) => !id.startsWith(road));
+    rs.collectedItems.push(`${road}_f1`);
+    await debug.setState(save);
+  }, road);
+  const panel = page.locator('.pk-ctrl-road');
+  await expect(back).toBeEnabled();
+  await expect(panel.locator('.pk-road-collect')).toHaveText('도구 획득 1/3');
+  await expect(panel.locator('.pk-road-item')).toHaveCount(3);
+  await expect(panel.locator('.pk-road-item.is-got .pk-road-item-name')).toHaveText(['몬스터볼']);
+  await expect(panel.locator('.pk-road-item.is-missing .pk-road-item-name')).toHaveText(['???', '???']);
+  await expect(panel.locator('.pk-road-item.is-missing[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨김');
+  await expect(panel.locator('.pk-road-item .pk-road-item-kind svg')).toHaveCount(3);
+  await expect(page.locator('.pk-road-trainers .pk-road-trainer-name')).toHaveText(['용태']);
+  await expect(dialogue).toContainText('짧은치마 루미');
+  await snap(page, '21_road_202_item_chips_trainer_name.png');
+  await page.setViewportSize({ width: 320, height: 720 });
+  const overflow = await panel.evaluate((el) => [...el.querySelectorAll('.pk-road-item')]
+    .map((chip) => chip.getBoundingClientRect().right - el.getBoundingClientRect().right));
+  for (const o of overflow) expect(o).toBeLessThanOrEqual(1);
+  await snap(page, '22_road_202_items_320.png', SHOT_DIR, { fullPage: true });
+  await page.setViewportSize({ width: 1200, height: 900 });
+
+  // Trainer battle: the personal name in the challenge, then the turn prompt replaces old lines.
+  await page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+  await page.locator('.pk-stage.is-battle').waitFor();
+  await expect(dialogue).toContainText('불꽃숭이는 무엇을 할까?');
+  await page.locator('.pk-controls-slot .pk-cmd-fight').click();
+  await page.locator('.pk-move-btn', { hasText: '째려보기' }).click();
+  await expect.poll(async () => (await region()).playTurns).toBeGreaterThan(0);
+  await expect(dialogue).toContainText('불꽃숭이는 무엇을 할까?');
+  await expect(page.locator('.pk-root')).not.toContainText(/이\(가\)|은\(는\)|을\(를\)|\(으\)로/);
+  await snap(page, '23_battle_turn_prompt.png');
 });

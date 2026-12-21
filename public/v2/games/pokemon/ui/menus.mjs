@@ -3638,7 +3638,7 @@ export function renderPCBox(
             }
             subPanel = null;
             pcMemory.sort = id;
-            commit(`${boxName(boxIdx)} — ${label}으로 정렬했어요.`);
+            commit(`${boxName(boxIdx)} — ${withJosa(label, '으로', '로')} 정렬했어요.`);
           },
         }))) : null,
       ]),

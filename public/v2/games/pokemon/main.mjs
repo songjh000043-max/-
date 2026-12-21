@@ -27,7 +27,7 @@ import {
   healParty,
   learnOrReplaceMove,
 } from './engine/pokemon.mjs';
-import { createBattle, devWinBattle, stepBattle } from './engine/battle.mjs';
+import { createBattle, devWinBattle, stepBattle, trainerLabel } from './engine/battle.mjs';
 import {
   advanceStage,
   applyRepel,
@@ -537,6 +537,23 @@ export async function mount(host, api) {
     });
   }
 
+  /** Command prompt of the player's turn: `불꽃숭이는 무엇을 할까?` (a forced switch asks for the next one). */
+  function battlePromptText(b) {
+    if (!b || b.outcome) return '';
+    if (b.forcedSwitch) return '다음에 내보낼 포켓몬을 골라 주세요!';
+    const mon = b.playerSide?.team?.[b.playerSide?.activeIdx ?? 0];
+    const name = mon?.nickname || db?.pokedex?.species?.[mon?.key]?.nameKo || '포켓몬';
+    return `${withJosa(name, '은', '는')} 무엇을 할까?`;
+  }
+
+  /** Player's turn starts: the last turn's lines make way for the prompt (also kept for re-renders). */
+  function promptBattleTurn(b) {
+    const text = battlePromptText(b);
+    if (!text) return;
+    lastBattleText = text;
+    stageUI.showBattlePrompt(text);
+  }
+
   function toViewBattle(b) {
     if (!b) return null;
     const pParty = (b.playerSide?.team || []).map((m, idx) =>
@@ -809,6 +826,8 @@ export async function mount(host, api) {
     }
 
     if (rs.activeBattle && !rs.activeBattle.outcome) {
+      // Back on a battle (reload, closed menu, …): it is the player's turn, so the prompt, not an old line.
+      if (!busy) lastBattleText = battlePromptText(rs.activeBattle) || lastBattleText;
       const vb = toViewBattle(rs.activeBattle);
       stageUI.showBattle(db, vb, rs.playerGender || 'male');
       renderControlsForCurrent('battle');
@@ -861,6 +880,12 @@ export async function mount(host, api) {
     if (isDialoguePhase(summary.phase)) {
       // The backdrop is swapped by showSpeaker (under the scene-cut cover when the place changes).
       const dc = getDialogueContext(rs, summary);
+      // A road's story lines never trap the player: its open gates (back to the last town / road) stay
+      // under the text, and walking away keeps the dialogue index for the next visit.
+      const roadGates = summary.road
+        ? getStageGates(db, world(), rs, stage.id, devOn()).filter((g) => g.unlocked !== false)
+        : [];
+      const gateCtx = roadGates.length ? { gates: roadGates, onTravelGate: handleTravelGate } : {};
       const progressText = `${dc.idx + 1} / ${dc.list.length}`;
       const sceneCut = typeof dc.line?.sceneCut === 'string' ? formatStoryText(dc.line.sceneCut, rs, db) : '';
 
@@ -885,7 +910,7 @@ export async function mount(host, api) {
           sceneKey: `${dc.key}|reply|${dc.reply.choiceIdx}|${dc.reply.idx}`,
         });
         applyDialogueHeal(replyLine, `${dc.key}|reply|${dc.reply.choiceIdx}|${dc.reply.idx}`, rs);
-        renderControlsForCurrent('dialogue');
+        renderControlsForCurrent('dialogue', gateCtx);
         return;
       }
 
@@ -915,7 +940,7 @@ export async function mount(host, api) {
         return;
       }
 
-      renderControlsForCurrent('dialogue');
+      renderControlsForCurrent('dialogue', gateCtx);
       return;
     }
 
@@ -1068,7 +1093,7 @@ export async function mount(host, api) {
 
   /** Met & beaten trainers of this road, for the rematch list. */
   function roadTrainerList(stageId) {
-    // Names come from the current story data (`반바지꼬마 A` / `B`), so same-class trainers stay apart.
+    // Names come from the current story data (`반바지꼬마 용태`), so same-class trainers stay apart.
     return getMetTrainers(db, getRegionState(), stageId)
       .filter((t) => t.rematchable)
       .map((t) => ({
@@ -1305,15 +1330,21 @@ export async function mount(host, api) {
           ? `${withJosa(opts.wildMon?.nickname || '전설의 포켓몬', '이', '가')} 나타났다!`
           : opts.kind === 'wild'
             ? `야생 ${withJosa(opts.wildMon?.nickname || '포켓몬', '이', '가')} 나타났다!`
-            : `${withJosa(opts.enemyTrainer?.nameKo || '트레이너', '이', '가')} 승부를 걸어왔다!`);
+            : `${withJosa(trainerLabel(opts.enemyTrainer, '트레이너'), '이', '가')} 승부를 걸어왔다!`);
       lastBattleText = introLine;
       const vb = toViewBattle(battle);
       stageUI.showBattle(db, vb, rs.playerGender || 'male');
+      let alive = true;
       if (battle.introEvents?.length) {
-        await stageUI.playBattleEvents(db, vb, battle.introEvents, {
+        alive = await stageUI.playBattleEvents(db, vb, battle.introEvents, {
           onText: (t) => { lastBattleText = t; },
+          readHold: save.speedMode !== true,
         });
+      } else if (save.speedMode !== true) {
+        // The encounter / challenge line gets its reading time before the command prompt.
+        alive = await stageUI.holdForReading(introLine);
       }
+      if (alive && !disposed && rs.activeBattle === battle) promptBattleTurn(battle);
       await persist();
     } finally {
       busy = false;
@@ -1959,8 +1990,9 @@ export async function mount(host, api) {
       }
 
       const vb = toViewBattle(battle);
-      await stageUI.playBattleEvents(db, vb, res.events || [], {
+      const played = await stageUI.playBattleEvents(db, vb, res.events || [], {
         onText: (t) => { lastBattleText = t; },
+        readHold: save.speedMode !== true,
       });
 
       if (res.outcome === 'win' || res.outcome === 'caught') {
@@ -1993,6 +2025,7 @@ export async function mount(host, api) {
       }
 
       battleSubView = battle.forcedSwitch ? 'party' : 'root';
+      if (played !== false && !disposed) promptBattleTurn(battle);
       await persist();
       updateHeader();
       busy = false;
