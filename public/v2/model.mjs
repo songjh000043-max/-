@@ -547,7 +547,7 @@ function mergeKeys(base,local,server,both=(k,l,s)=>s){
 export function mergePoints(a,b){if(!(a&&typeof a==='object')&&!(b&&typeof b==='object'))return undefined;const out={earned:{},spent:{}};for(const side of ['earned','spent'])for(const src of [a?.[side],b?.[side]])if(src&&typeof src==='object')for(const [k,v] of Object.entries(src)){const n=Math.max(0,Math.floor(Number(v)||0));if(n>(out[side][k]||0))out[side][k]=n}return out}
 const eventKey=e=>[e?.id,e?.time,e?.rating,e?.attemptId??''].join('|');
 export function mergeStates(base,local,server){
- const out=clone(server);
+ const {media:_m,...rest}=server||{},out=clone(rest); // photos are shared, not copied (a 50 MB+ library copied twice at once crashed iPhones, 2026-12-21)
  for(const k of ['folders','decks','cards','trash'])out[k]=mergeById(base?.[k],local?.[k],server?.[k]);
  // events: the server's, minus the ones removed here (학습 초기화), plus the ones added here
  const bk=new Set(arr(base?.events).map(eventKey)),lk=new Set(arr(local?.events).map(eventKey)),sk=new Set(arr(server?.events).map(eventKey));

@@ -3445,3 +3445,11 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
  body.study-split .active-study.framed>.study-top [data-action="study-exit"]::before{content:'←';font-size:15px}
 }
 @container study-nav (max-width:470px){body.study-split .study-dock .study-control>.study-key{display:none!important}body.study-split .study-dock .study-middle button{white-space:nowrap;font-size:13px;padding-inline:6px}}
+/* 불러오는 동안 학습 중 다운로드가 막혔을 때: 학습은 그대로, 위에 작게 묻기 (2026-12-21) */
+#bootLine.asking>span{display:none}
+#bootAsk{position:fixed;z-index:41;top:calc(var(--header-h,60px) + 8px);left:50%;translate:-50% 0;width:min(440px,calc(100vw - 20px));display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.14);animation:dc-ask-in .22s ease-out}
+#bootAsk p{margin:0;flex:1;min-width:0;display:grid;gap:2px;font-size:12px;line-height:1.35}#bootAsk p b{font-size:13px}#bootAsk p span{color:var(--muted)}
+#bootAsk>div{display:flex;gap:6px;flex:none}#bootAsk button{min-height:34px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+@media(max-width:520px){#bootAsk{flex-wrap:wrap}#bootAsk>div{width:100%}#bootAsk button{flex:1}}
+@keyframes dc-ask-in{from{opacity:0;transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){#bootAsk{animation:none}}

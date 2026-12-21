@@ -1821,10 +1821,21 @@ test('불러오는 동안 학습: leaving the study before the save is in shows 
  const local={schema:2,folders:[],decks:[{id:'bd',name:'기다림 덱',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'bd',type:'text',front:'하나',back:'1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await page.evaluate(s=>{localStorage.removeItem('dc-boot-deck');window.__dcBootSim.start(s)},local);
  await page.locator('.boot-state [data-boot-pick]').selectOption('bd');await expect(page.locator('.active-study')).toBeVisible();
+ await page.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})))); // the study glides in: a click mid-glide missed the button
  await page.locator('.active-study [data-action="study-exit"]').first().click();await expect(page.locator('.boot-state')).toBeVisible();await expect(page.locator('.boot-state [data-boot-study="bd"]')).toContainText('이어서 학습');
  await page.locator('.boot-state [data-boot-study="bd"]').click();await expect(page.locator('.active-study')).toBeVisible();
 });
 
+test('불러오는 동안 학습: a download that hits a wall while studying asks on top of the card — the study is not thrown back to the loading screen (2026-12-21)',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);
+ const local={schema:2,folders:[],decks:[{id:'bd',name:'기다림 덱',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'bd',type:'text',front:'하나',back:'1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
+ await page.evaluate(s=>{localStorage.setItem('dc-boot-deck','bd');window.__dcBootSim.start(s)},local);
+ await page.locator('.boot-state [data-boot-study="bd"]').click();await expect(page.locator('.active-study')).toBeVisible();
+ // what account.mjs puts on the (hidden) loading screen after its own retries
+ await page.evaluate(()=>{const box=document.querySelector('#main .boot-state');window.__picked='';box.insertAdjacentHTML('beforeend','<div class="boot-choice"><p class="boot-err">최신 기록을 받지 못했어요 · 연결이 너무 느려 응답이 끊겼어요.</p><div class="boot-actions"><button type="button" class="primary" data-boot="retry">다시 시도</button><button type="button" data-boot="local">이 기기 기록으로 열기</button></div></div>');for(const b of box.querySelectorAll('[data-boot]'))b.onclick=()=>{window.__picked=b.dataset.boot;box.querySelector('.boot-choice').remove()}});
+ await expect(page.locator('#bootAsk')).toContainText('연결이 너무 느려');await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.boot-state')).toBeHidden();
+ await page.locator('#bootAsk [data-ask="local"]').click();expect(await page.evaluate(()=>window.__picked)).toBe('local');await expect(page.locator('#bootAsk')).toHaveCount(0);await expect(page.locator('.active-study')).toBeVisible();
+});
 test('학습 포인트: 1 per studied card, 시험 모드 2 for a right card · 1 for a wrong one; 게임 모드 mounts a game that spends them',async({page})=>{
  await page.setViewportSize({width:1280,height:800});await open(page);const pts=page.locator('#pointsChip b');await expect(pts).toHaveText('0 P');
  const state={schema:2,folders:[],decks:[{id:'a',name:'Study',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}},{id:'e',name:'Exam',folderId:null,color:'none',description:'',studySettings:{gradingMode:'batch',random:false,shuffleChoices:false}}],cards:[
