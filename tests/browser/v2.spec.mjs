@@ -1401,6 +1401,21 @@ test('flashcard: tapping the card shows the answer and tapping again the questio
  await page.locator('[data-action="study-next"],[data-action="study-skip"]').first().click();await expect(page.locator('.prompt')).toHaveText('Front C');await page.locator('[data-action="study-prev"]').first().click();
  await expect(page.locator('.prompt')).toHaveText('Pick B');await expect(page.locator('.choice.right,.choice.wrong')).toHaveCount(0); // graded but not rated with 다시 보기/암기 완료 → the question again
 });
+test('PDF 문제지: a question with many photos and a long explanation fits on one page — photos in an even grid, the first page is not left empty (2026-12-21)',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const ph=await page.evaluate(()=>[[900,600],[600,900],[1200,500],[700,700],[1000,800],[800,1100]].map(([w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#ccc';g.fillRect(0,0,w,h);return c.toDataURL('image/png')}));
+ const media={};ph.forEach((d,i)=>media['p'+i]={data:d});const exp='| 항목 | 내용 |\n|---|---|\n'+Array.from({length:14},(_,i)=>'| 줄 '+i+' | '+'긴 해설 문장입니다 '.repeat(6)+' |').join('\n');
+ const state={schema:2,folders:[],decks:[{id:'d',name:'Bones',folderId:null,color:'none',description:''}],cards:[
+  {id:'c1',deckId:'d',type:'image',front:'',back:'foramen',frontMedia:['p0','p1','p2','p3','p4','p5'],backMedia:[],explanation:exp},{id:'c2',deckId:'d',type:'image',front:'',back:'one',frontMedia:['p0'],backMedia:[]}],ratings:{},events:[],trash:[],media,settings:{sort:'manual',layout:'grid'}};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
+ await page.locator('[data-nav="home"]').click();await page.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++}});
+ await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="pdf"]').click();await expect.poll(()=>page.evaluate(()=>window.__printed)).toBe(1);
+ const rows=page.locator('#printArea .pq');await expect(rows.nth(0).locator('.pq-imgs.multi .pq-img')).toHaveCount(6);await expect(rows.nth(1).locator('.pq-imgs:not(.multi) .pq-img')).toHaveCount(1);
+ // laid out at the printed width (A4 less the margins), the title and the first question together fit on the first page
+ const fit=await page.evaluate(()=>{const el=document.getElementById('printArea'),mm=96/25.4;el.classList.add('pq-measure');el.style.width=186*mm+'px';const d=el.querySelector('.pq-deck'),top=d.querySelector('.pq-head').getBoundingClientRect().height+d.querySelector('.pq-cols').getBoundingClientRect().height,h=[...el.querySelectorAll('.pq')].map(x=>x.getBoundingClientRect().height);el.classList.remove('pq-measure');el.style.width='';return {ok:top+h[0]<=270*mm,each:h.every(v=>v<=270*mm),cells:new Set([...el.querySelectorAll('.pq-imgs.multi .pq-img')].map(i=>Math.round(i.getBoundingClientRect().height))).size}});
+ expect(fit).toEqual({ok:true,each:true,cells:1});
+ await page.evaluate(()=>dispatchEvent(new Event('afterprint')));
+});
 test('press and hold a deck starts selection with it picked; shared decks also get the PDF/JSON export choice',async({page})=>{
  await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Hold A',folderId:null,color:'none',description:''},{id:'d2',name:'Hold B',folderId:null,color:'none',description:''},{id:'s1',name:'Shared S',folderId:null,color:'none',description:'',shared:true}],cards:[{id:'c1',deckId:'d1',type:'basic',front:'Q',back:'A'},{id:'c2',deckId:'s1',type:'basic',front:'SQ',back:'SA'}],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();

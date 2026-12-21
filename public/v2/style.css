@@ -1864,6 +1864,13 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 #printArea .pq-stem{white-space:normal;overflow-wrap:anywhere}
 #printArea .pq-img{display:block;max-width:100%;max-height:62mm;object-fit:contain;margin:5px 0;border:1px solid #ddd}
 #printArea .pq-img.small{max-height:34mm}
+/* question photos: an even grid, each photo centred in its cell; print-export fitSheet sizes them so a question never runs over a page (2026-12-21) */
+#printArea .pq-imgs{display:grid;grid-template-columns:repeat(var(--pq-cols,1),minmax(0,1fr));gap:4px;margin:5px 0;justify-items:center;align-items:center}
+#printArea .pq-imgs .pq-img{margin:0;max-width:100%;max-height:var(--pq-ih,62mm);width:auto;height:auto}
+#printArea .pq-imgs.multi .pq-img{width:100%;height:var(--pq-ih,50mm);max-height:none;object-fit:contain;border:0;background:#fff;outline:1px solid #e3e3e3;outline-offset:-1px}
+#printArea .pq-exp{zoom:var(--pq-az,1)}
+#printArea.pq-measure{display:block!important;position:absolute!important;left:-20000px;top:0;visibility:hidden}
+#printArea.pq-measure .pq{align-items:start}
 #printArea .pq-opt-img{display:block;max-width:60%;max-height:34mm;object-fit:contain;margin:3px 0}
 #printArea .pq-opts{list-style:none;margin:5px 0 0;padding:0;display:grid;gap:1px}
 #printArea .pq-opts li{display:flex;gap:5px}
