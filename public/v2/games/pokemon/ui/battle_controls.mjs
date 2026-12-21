@@ -1054,6 +1054,18 @@ export function renderControls(slot, ctx = {}) {
       node = renderStoryControls(ctx);
       break;
   }
+  // A different panel (road → battle, command → moves, battle → road…) is swapped in whole, already
+  // filled, and eases in over the old one's place; a re-render of the same panel (busy → ready,
+  // points changed) just swaps without any fade.
+  const forced = mode === 'battle' && Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch);
+  const key = mode === 'battle' ? `battle:${forced ? 'party' : (ctx.subView || 'root')}` : String(mode);
+  const prevKey = slot.dataset.pkCtl || '';
+  slot.dataset.pkCtl = key;
+  const fade = Boolean(node) && prevKey !== '' && prevKey !== key && slot.childElementCount > 0 && !quickControls(slot);
+  if (slot.pkCtlFade) {
+    try { slot.pkCtlFade.finish(); } catch { /* gone */ }
+    slot.pkCtlFade = null;
+  }
   keepScroll(slot, () => {
     // Removing a focused button without blurring it makes iOS Safari jump to the top of the page.
     const active = slot.ownerDocument?.activeElement;
@@ -1061,6 +1073,21 @@ export function renderControls(slot, ctx = {}) {
     if (node) slot.replaceChildren(node);
     else slot.replaceChildren();
   });
+  if (fade && typeof node.animate === 'function') {
+    slot.pkCtlFade = node.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+  }
+}
+
+/** Test hook / reduced motion / speed mode: panels swap without the fade. */
+function quickControls(slot) {
+  const win = slot.ownerDocument?.defaultView;
+  if (!win || win.__pkFastAnim) return true;
+  if (slot.closest?.('.pk-root')?.classList.contains('is-speed')) return true;
+  try {
+    return Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  } catch {
+    return false;
+  }
 }
 
 /**

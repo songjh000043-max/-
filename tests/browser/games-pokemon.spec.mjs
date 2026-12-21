@@ -2442,3 +2442,239 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   await expect(page.locator('.pk-progress-label')).not.toContainText('클리어');
   await expect(page.locator('.pk-controls-slot')).not.toContainText('클리어');
 });
+
+// --- Screen transitions, checked frame by frame (requestAnimationFrame), with real animations on. ---
+// Per frame: the old picture (the fading snapshot `.pk-stage-ghost`) and the new one never show at
+// the same time, a sprite is never shown before its image is decoded, and the buttons area is never
+// empty (where buttons belong).
+function installFrameLog() {
+  const stage = document.querySelector('.game-host[data-game="pokemon"] .pk-stage');
+  const slot = document.querySelector('.game-host[data-game="pokemon"] .pk-controls-slot');
+  const eff = (node) => {
+    let o = 1;
+    for (let n = node; n && n.nodeType === 1; n = n.parentElement) {
+      if (n.hidden) return 0;
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+      o *= Number(cs.opacity);
+      if (n === stage || n === stage.parentElement) break;
+    }
+    return o;
+  };
+  const pics = (root) => (root ? Array.from(root.querySelectorAll('.pk-sprite, .pk-town-art')) : []);
+  const tagEl = document.querySelector('.game-host[data-game="pokemon"] .pk-speaker-tag');
+  const lineEl = document.querySelector('.game-host[data-game="pokemon"] .pk-dialogue-text');
+  const typedEl = document.querySelector('.game-host[data-game="pokemon"] .pk-typed');
+  const readText = () => ({
+    tag: tagEl.hidden ? '' : tagEl.textContent,
+    tagOn: eff(tagEl) > 0.1,
+    line: typedEl.textContent,
+    lineOn: eff(lineEl) > 0.1,
+  });
+  // `textEarly`: frames of the first screen change where the old picture is still at 50 %+ while a
+  // new speaker name or a new line (vs the frame before the change began) is already visible.
+  const log = {
+    frames: 0, overlap: 0, halfLoaded: 0, emptyButtons: 0, sawGhost: false, minNew: 1, enemySrcs: [], stageHeights: [],
+    textEarly: 0, ghostFrames: 0, running: true,
+  };
+  let prevText = readText();
+  let base = null; // text on screen right before the first ghost
+  let phase = 'before';
+  const tick = () => {
+    if (!log.running) return;
+    log.frames += 1;
+    const ghost = stage.parentElement.querySelector(':scope > .pk-stage-ghost');
+    const real = pics(stage).filter((img) => !ghost || !ghost.contains(img));
+    let newVis = 0;
+    for (const img of real) {
+      const o = eff(img);
+      if (o > 0.05 && (!img.complete || img.naturalWidth === 0)) log.halfLoaded += 1;
+      newVis = Math.max(newVis, o);
+    }
+    let oldVis = 0;
+    for (const img of pics(ghost)) oldVis = Math.max(oldVis, eff(img));
+    if (oldVis > 0.05) log.sawGhost = true;
+    const text = readText();
+    if (phase === 'before' && ghost) {
+      phase = 'ghost';
+      base = prevText;
+    }
+    if (phase === 'ghost') {
+      if (!ghost) phase = 'after';
+      else {
+        log.ghostFrames += 1;
+        const newTag = text.tagOn && text.tag !== '' && text.tag !== base.tag;
+        const newLine = text.lineOn && text.line !== '' && text.line !== base.line;
+        if (oldVis >= 0.5 && (newTag || newLine)) log.textEarly += 1;
+      }
+    }
+    prevText = text;
+    if (newVis > 0.5 && oldVis > 0.5) log.overlap += 1;
+    log.minNew = Math.min(log.minNew, newVis);
+    if (!slot.querySelector('button')) log.emptyButtons += 1;
+    const src = stage.querySelector(':scope > .pk-actor-enemy .pk-sprite-enemy')?.getAttribute('src') || '';
+    if (log.enemySrcs.at(-1) !== src) log.enemySrcs.push(src);
+    const h = Math.round(stage.getBoundingClientRect().height);
+    if (log.stageHeights.at(-1) !== h) log.stageHeights.push(h);
+    requestAnimationFrame(tick);
+  };
+  window.__pkFrameLog = log;
+  requestAnimationFrame(tick);
+}
+
+async function filmStrip(page, fname, action) {
+  if (!SHOT_DIR) {
+    await action();
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const frames = [];
+  cdp.on('Page.screencastFrame', ({ data, sessionId }) => {
+    frames.push(data);
+    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+  });
+  const view = page.viewportSize();
+  const box = await page.locator('.game-host[data-game="pokemon"] .pk-root').boundingBox();
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: view.width, maxHeight: view.height, everyNthFrame: 1 });
+  try {
+    await action();
+  } finally {
+    await cdp.send('Page.stopScreencast').catch(() => {});
+    await cdp.detach().catch(() => {});
+  }
+  if (!frames.length) return;
+  const picked = frames.length <= 12 ? frames : Array.from({ length: 12 }, (_, i) => frames[Math.round(i * (frames.length - 1) / 11)]);
+  // Each frame cropped to the game (header … buttons), side by side in capture order.
+  const png = await page.evaluate(async ({ list, box, viewW }) => {
+    const imgs = await Promise.all(list.map(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/jpeg;base64,${b64}`;
+      await img.decode();
+      return img;
+    }));
+    const k = imgs[0].width / viewW;
+    const sx = box.x * k;
+    const sy = box.y * k;
+    const sw = box.width * k;
+    const sh = Math.min(imgs[0].height - sy, box.height * k);
+    const w = 300;
+    const h = Math.round(sh * (w / sw));
+    const cols = Math.min(6, imgs.length);
+    const canvas = document.createElement('canvas');
+    canvas.width = w * cols;
+    canvas.height = h * Math.ceil(imgs.length / cols);
+    const ctx = canvas.getContext('2d');
+    imgs.forEach((img, i) => ctx.drawImage(img, sx, sy, sw, sh, (i % cols) * w, Math.floor(i / cols) * h, w, h));
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, { list: picked, box, viewW: view.width });
+  fs.writeFileSync(path.join(SHOT_DIR, fname), Buffer.from(png, 'base64'));
+}
+
+test('Pokémon transitions: old and new never on screen together, no blank buttons, no half-loaded sprite', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 6);
+  await studyCards(page, 6);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const road = 'ch01_route_202';
+  const setRoad = (progress, cleared = false) => page.evaluate(async ({ road, progress, cleared }) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, {
+      stageId: road, activeBattle: null, repelRemaining: 0, stageProgress: progress,
+      party: [createMon(debug.getDb(), '445', 100, { moves: ['dragon-claw'] })],
+    });
+    rs.completedStages = rs.completedStages.filter((id) => id !== road);
+    if (cleared) rs.completedStages.push(road);
+    await debug.setState(save);
+  }, { road, progress, cleared });
+  async function measure(label, fname, action, { buttons = true, ghost = true } = {}) {
+    await page.evaluate(() => { window.__pkFastAnim = false; });
+    await page.evaluate(installFrameLog);
+    await filmStrip(page, fname, async () => {
+      await action();
+      await page.waitForTimeout(450); // the fade-in ends
+    });
+    const log = await page.evaluate(() => {
+      window.__pkFrameLog.running = false;
+      return window.__pkFrameLog;
+    });
+    await page.evaluate(() => { window.__pkFastAnim = true; });
+    expect(log.frames, `${label}: frames logged`).toBeGreaterThan(10);
+    expect(log.overlap, `${label}: frames with the old and the new picture both opaque`).toBe(0);
+    expect(log.halfLoaded, `${label}: frames with a sprite shown before its image loaded`).toBe(0);
+    if (buttons) expect(log.emptyButtons, `${label}: frames with an empty buttons area`).toBe(0);
+    if (ghost) expect(log.sawGhost, `${label}: the old picture fades out`).toBe(true);
+    expect(log.stageHeights, `${label}: the stage keeps its size`).toHaveLength(1);
+    expect(log.textEarly, `${label}: frames with a new name / line over the old picture`).toBe(0);
+    if (ghost) expect(log.ghostFrames, `${label}: the cross-fade stays short`).toBeLessThan(20);
+    return log;
+  }
+  const wild = page.locator('[data-pk-action="wild"]');
+  const fight = page.locator('.pk-controls-slot .pk-cmd-fight');
+
+  // 1) Road → trainer battle: the road's speaker fades out, the battle (trainer → Pokémon) fades in,
+  //    and the battle's own (dimmed) buttons replace the road's at once.
+  await setRoad({ dialogueIdx: 100, wildWins: 99, wildSteps: 99 });
+  await expect(wild).toBeVisible();
+  const toBattle = await measure('road → trainer battle', 'transition_01_road_to_trainer_battle.png', async () => {
+    await wild.click();
+    await expect(fight).toBeEnabled({ timeout: 20000 });
+  });
+  expect(toBattle.enemySrcs.length, 'trainer, then the sent-out Pokémon').toBeGreaterThanOrEqual(2);
+
+  // 2) Battle won → back on the road.
+  await measure('battle end → road', 'transition_02_battle_to_road.png', async () => {
+    await fight.click();
+    await page.locator('.pk-move-btn').first().click();
+    await expect(page.locator('.pk-stage.is-story')).toBeVisible({ timeout: 20000 });
+    const skip = page.getByRole('button', { name: '이 장면 건너뛰기' });
+    if (await skip.isVisible()) await skip.click();
+    await expect(page.locator('.pk-controls-slot [data-pk-gate]').first()).toBeVisible({ timeout: 20000 });
+  });
+
+  // 3) Gate → town: the road fades out, the town map fades in.
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    const stages = debug.getDb().story.stages;
+    const upTo = stages.findIndex((st) => st.id === 'ch02_route_203');
+    for (const st of stages.slice(0, upTo)) if (!rs.completedStages.includes(st.id)) rs.completedStages.push(st.id);
+    Object.assign(rs, { stageId: 'ch02_route_203', activeBattle: null, stageProgress: { dialogueIdx: 100, wildWins: 99, wildSteps: 99 } });
+    await debug.setState(save);
+  });
+  const back = page.locator('[data-pk-gate="ch02_jubilife"]');
+  await expect(back).toBeEnabled();
+  await measure('gate → town', 'transition_03_gate_to_town.png', async () => {
+    await back.click();
+    await expect(page.locator('.pk-stage.is-town')).toBeVisible();
+    await expect(page.locator('.pk-ctrl-town')).toBeVisible();
+  });
+
+  // 4) Story line with a new speaker: the old one fades out before the new one fades in.
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    Object.assign(save.regions.sinnoh, { stageId: 'ch01_starter_pick', activeBattle: null, stageProgress: { dialogueIdx: 1 } });
+    await debug.setState(save);
+  });
+  const evt = page.locator('.pk-evt-line');
+  for (let i = 0; i < 8 && await evt.isVisible(); i++) { // item lines from the battle wait for a tap
+    await page.waitForTimeout(300);
+    await evt.click({ timeout: 1000 }).catch(() => {});
+  }
+  await expect(evt).toBeHidden();
+  const tag = page.locator('.pk-speaker-tag');
+  await expect(tag).toHaveText('용식');
+  await page.waitForTimeout(1300); // the minimum reading time of the line
+  const story = await measure('story speaker change', 'transition_04_story_speaker.png', async () => {
+    await page.locator('.pk-dialogue').click();
+    await expect(tag).toHaveText('마박사');
+  }, { buttons: false });
+  expect(story.minNew, 'the new speaker starts hidden').toBeLessThan(0.1);
+});

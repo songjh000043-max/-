@@ -437,20 +437,51 @@ export async function mount(host, api) {
     }
   }
 
-  function removeModal() {
+  // Opening / closing a menu fades (a re-render or a swap to the next menu does not).
+  let leavingModal = null;
+  function quickModalAnim() {
+    if (window.__pkFastAnim || save.speedMode === true) return true;
+    try {
+      return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    } catch {
+      return false;
+    }
+  }
+
+  function dropLeavingModal() {
+    leavingModal?.remove();
+    leavingModal = null;
+  }
+
+  function removeModal({ fade = false } = {}) {
     if (!activeModal) return;
     modalScrollMemo = captureModalScroll(activeModal);
     // Blur first: removing a focused control makes iOS Safari jump to the top of the page.
     const active = document.activeElement;
     if (active && activeModal.contains(active)) active.blur?.();
-    activeModal.remove();
+    const node = activeModal;
     activeModal = null;
     modalOpen = false;
+    if (!fade || quickModalAnim() || typeof node.animate !== 'function') {
+      node.remove();
+      return;
+    }
+    // The closing menu is no longer the menu: no clicks, no `data-pk-modal`, gone after its fade.
+    dropLeavingModal();
+    leavingModal = node;
+    node.removeAttribute('data-pk-modal');
+    node.setAttribute('inert', '');
+    node.style.pointerEvents = 'none';
+    node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in', fill: 'forwards' })
+      .finished.catch(() => {}).then(() => {
+        if (leavingModal === node) leavingModal = null;
+        node.remove();
+      });
   }
 
   function closeModal() {
     if (!activeModal) return;
-    keepScroll(host, removeModal);
+    keepScroll(host, () => removeModal({ fade: true }));
   }
 
   function openModal(node) {
@@ -458,14 +489,21 @@ export async function mount(host, api) {
       closeModal();
       return;
     }
+    const fresh = !activeModal && !leavingModal;
     keepScroll(host, () => {
       removeModal();
+      dropLeavingModal();
       activeModal = node;
       modalOpen = true;
       host.appendChild(node);
       restoreModalScroll(node, modalScrollMemo);
     });
     modalScrollMemo = null;
+    if (fresh && !quickModalAnim() && typeof node.animate === 'function') {
+      node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+      const card = node.querySelector('.pk-modal');
+      card?.animate?.([{ transform: 'translateY(6px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    }
     node.addEventListener('click', (ev) => {
       // The modal's own close handler may already have opened the next modal — never close that one.
       if (activeModal !== node) return;
@@ -1371,7 +1409,14 @@ export async function mount(host, api) {
         ? { nameKo: tr.nameKo, titleKo: tr.titleKo || '', sprite: tr.sprite, ...(vsMeta || {}) }
         : null;
       if (vs?.nameKo && vs?.sprite && save.speedMode !== true) {
-        const go = await stageUI.playVsBanner(vs);
+        // The road's buttons dim while the cut-in waits (they do nothing until the battle starts).
+        stageUI.controlsSlot.classList.add('pk-ctrl-wait');
+        let go;
+        try {
+          go = await stageUI.playVsBanner(vs);
+        } finally {
+          stageUI.controlsSlot.classList.remove('pk-ctrl-wait');
+        }
         // Cancelled (dev jump, reset, pause…): whoever cancelled has already redrawn the screen.
         if (!go || disposed) return;
       }
@@ -1389,6 +1434,8 @@ export async function mount(host, api) {
       lastBattleText = introLine;
       const vb = toViewBattle(battle);
       stageUI.showBattle(db, vb, rs.playerGender || 'male');
+      // The battle's own buttons (dimmed until the intro lines end) replace the road's at once.
+      renderControlsForCurrent('battle');
       let alive = true;
       if (battle.introEvents?.length) {
         alive = await stageUI.playBattleEvents(db, vb, battle.introEvents, {

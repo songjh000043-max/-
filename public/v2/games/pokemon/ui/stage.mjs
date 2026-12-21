@@ -84,6 +84,10 @@ const BALL_SETTLE_MS = 260; // the ball lands, then the first wobble
 const NOTICE_ARM_MS = 220; // an event line ignores the tap/key that triggered it
 const NOTIFY_MS = 2400; // short in-game alert on top of the stage
 const VS_OUT_MS = 160;
+const XF_OUT_MS = 120; // screen change: the old picture fades out (linear)…
+const XF_IN_MS = 140; // …and the new one fades in once its images are decoded
+const XF_OVERLAP_AT = 0.55; // …starting when the old one is just past half-way (≈ 66 + 140 ms in all)
+const XF_DECODE_CAP_MS = 400; // never wait longer than this for a sprite to decode
 const TRAINER_SPRITE_SCALE = 0.92; // `.pk-sprite.pk-is-trainer` size in style.css
 
 // 16px Poké Ball for the enemy party tray; the parts are coloured per state in style.css.
@@ -458,6 +462,7 @@ export function createStageUI(host, callbacks = {}) {
   const townBadge = el('div', { class: 'pk-town-badge' }, [townName, townSub]);
   let townAction = null;
   let townMapToken = 0;
+  let lastTownKey = '';
   const runTownAction = () => {
     if (pendingOverlay || typeof townAction !== 'function') return;
     townAction();
@@ -556,6 +561,8 @@ export function createStageUI(host, callbacks = {}) {
       },
       onClick: () => {
         if (dismissOverlay()) return;
+        // The next line is about to appear with the new picture: the tap must not skip it.
+        if (textHold?.queued) return;
         if (typeTimer) finishTypewriter();
         else if (skipReadHold()) return;
         else if (!scenePending) callbacks.onDialogueAdvance?.();
@@ -685,6 +692,7 @@ export function createStageUI(host, callbacks = {}) {
   syncRoadLayout();
 
   // Internal animation cancellation state
+  let speedOn = false; // speed mode (updateHeader): no screen-change fades
   let animToken = 0;
   const activeTimers = new Map();
   let lastBg = '';
@@ -939,7 +947,261 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
+  // --- Stage transitions -------------------------------------------------------------------
+  // The DOM switches at once (state stays synchronous for the game code); what the player sees is
+  // a short cross-fade: a snapshot of the old picture ("ghost", same `.pk-stage` classes and vars so
+  // every clone keeps its exact place) fades out, and once the new images are decoded and the old
+  // picture is past half-way, the new layers fade in. The dialogue follows the picture: a new
+  // speaker name / line is held back (the old line fades out with the old picture) and appears in
+  // the frame the new picture starts fading in, so no new name or word ever sits over the old
+  // character. A new change while one runs snaps the running fade-in to its end state first, so
+  // rapid clicks never stack animations.
+  let xfToken = 0;
+  let xfGhost = null;
+  let xfGhostAnim = null;
+  let xfGhostMid = null; // resolves when the fading ghost is past half-way
+  const xfHolds = new Map(); // layer -> holding Animation (opacity 0)
+  let xfReveals = [];
+  // Held dialogue: { queued: { text, opts, resolve } | null, fade, done, release }
+  let textHold = null;
+
+  function canAnimateNode(node) {
+    return Boolean(node && typeof node.animate === 'function');
+  }
+
+  function isRendered(node) {
+    if (!node || node.hidden || !node.isConnected) return false;
+    if (node.getClientRects().length === 0) return false;
+    const cs = globalThis.getComputedStyle?.(node);
+    return !cs || (cs.visibility !== 'hidden' && cs.display !== 'none');
+  }
+
+  function finishReveals() {
+    for (const a of xfReveals) {
+      try { a.finish(); } catch { /* already gone */ }
+    }
+    xfReveals = [];
+  }
+
+  function dropGhost() {
+    if (xfGhostAnim) {
+      try { xfGhostAnim.cancel(); } catch { /* ignore */ }
+      xfGhostAnim = null;
+    }
+    xfGhost?.remove();
+    xfGhost = null;
+    xfGhostMid = null;
+  }
+
+  function holdText() {
+    if (textHold) return;
+    let release;
+    const done = new Promise((resolve) => { release = resolve; });
+    textHold = { queued: null, fade: null, done, release };
+  }
+
+  /** Shows the held line now (typing starts here); `fadeIn` eases the new name / line in. */
+  function releaseText({ fadeIn = true } = {}) {
+    const hold = textHold;
+    if (!hold) return;
+    textHold = null;
+    hold.fade?.cancel();
+    const q = hold.queued;
+    if (q) {
+      // A line queued before a later cancel shows at once instead of half-typing.
+      const stale = q.opts.token !== animToken;
+      setDialogueNow(q.text, { ...q.opts, instant: q.opts.instant || stale }).then(q.resolve);
+      if (fadeIn && !isFastAnim() && !speedOn) {
+        for (const n of [speakerTag, dialogueText]) {
+          if (canAnimateNode(n)) xfReveals.push(n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, easing: 'ease-out' }));
+        }
+      }
+    }
+    hold.release();
+  }
+
+  /** Resolves once a held line is on screen (right away when none is held). */
+  function textShown() {
+    return textHold ? textHold.done : Promise.resolve();
+  }
+
+  /** Ends any running transition at its end state (new picture and line fully visible). */
+  function finishTransition() {
+    xfToken += 1;
+    finishReveals();
+    for (const a of xfHolds.values()) {
+      try { a.cancel(); } catch { /* ignore */ }
+    }
+    xfHolds.clear();
+    dropGhost();
+    releaseText({ fadeIn: false });
+  }
+
+  function decodeShown(layers) {
+    const imgs = [];
+    for (const layer of layers) {
+      if (!isRendered(layer)) continue;
+      const list = layer.tagName === 'IMG' ? [layer] : Array.from(layer.querySelectorAll('img'));
+      for (const img of list) {
+        if (img.hidden || !img.getAttribute('src') || typeof img.decode !== 'function') continue;
+        imgs.push(img.decode().catch(() => {}));
+      }
+    }
+    if (!imgs.length) return Promise.resolve();
+    return Promise.race([
+      Promise.all(imgs),
+      new Promise((resolve) => { setTimeout(resolve, XF_DECODE_CAP_MS); }),
+    ]);
+  }
+
+  function cloneForGhost(node) {
+    const copy = node.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.removeAttribute('role');
+    copy.removeAttribute('tabindex');
+    copy.removeAttribute('aria-label');
+    copy.classList.remove('pk-lunge-player', 'pk-lunge-enemy', 'pk-hit');
+    for (const inner of copy.querySelectorAll('.pk-lunge-player, .pk-lunge-enemy, .pk-hit')) {
+      inner.classList.remove('pk-lunge-player', 'pk-lunge-enemy', 'pk-hit');
+    }
+    return copy;
+  }
+
+  /** Fade-out of the ghost (linear, so "half-way" is half the time) and of a replaced line. */
+  function startGhostFade() {
+    const ghost = xfGhost;
+    const anim = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: XF_OUT_MS,
+      easing: 'linear',
+      fill: 'forwards',
+    });
+    xfGhostAnim = anim;
+    anim.finished.then(() => {
+      if (xfGhost === ghost) dropGhost();
+    }, () => {});
+    if (textHold?.queued && !textHold.fade && canAnimateNode(dialogueText)) {
+      const fades = [speakerTag, dialogueText].map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: XF_OUT_MS,
+        easing: 'linear',
+        fill: 'forwards',
+      }));
+      textHold.fade = { cancel: () => fades.forEach((a) => a.cancel()) };
+    }
+    xfGhostMid = anim.ready.catch(() => {}).then(() => new Promise((resolve) => {
+      setTimeout(resolve, Math.round(XF_OUT_MS * XF_OVERLAP_AT));
+    }));
+  }
+
+  /**
+   * Runs `apply` (synchronous DOM changes) with a cross-fade: `layers` as they look now fade out,
+   * the same layers fade in once their images are decoded. `withBg`: the backdrop changes too (the
+   * old one fades away above the new one, after the new one is decoded).
+   */
+  let xfApplying = false;
+  function stageTransition(layers, apply, { withBg = false } = {}) {
+    if (xfApplying) {
+      apply();
+      return;
+    }
+    if (isFastAnim() || speedOn || !stageEl.isConnected || sceneCutEl.classList.contains('is-on')
+      || !canAnimateNode(stageEl)) {
+      if (xfHolds.size || xfGhost || textHold) finishTransition();
+      apply();
+      return;
+    }
+    finishReveals();
+    const token = ++xfToken;
+    const shown = layers.filter((n) => !xfHolds.has(n) && isRendered(n));
+    const bgShown = withBg && isRendered(bgImg) && Boolean(bgImg.getAttribute('src'));
+    if (shown.length || bgShown) {
+      if (!xfGhost) {
+        // A sibling laid exactly over the stage's box (not a child: the stage's new classes must not
+        // restyle the old picture).
+        const ghost = el('div', { class: stageEl.className, 'aria-hidden': 'true', inert: '' });
+        ghost.classList.add('pk-stage-ghost');
+        ghost.classList.remove('pk-shake-stage', 'pk-flash-stage');
+        const inline = stageEl.getAttribute('style');
+        if (inline) ghost.setAttribute('style', inline);
+        ghost.style.top = `${stageEl.offsetTop + stageEl.clientTop}px`;
+        ghost.style.left = `${stageEl.offsetLeft + stageEl.clientLeft}px`;
+        ghost.style.width = `${stageEl.clientWidth}px`;
+        ghost.style.height = `${stageEl.clientHeight}px`;
+        viewportCard.insertBefore(ghost, stageEl.nextSibling);
+        xfGhost = ghost;
+      }
+      if (bgShown) xfGhost.prepend(cloneForGhost(bgImg));
+      for (const n of shown) xfGhost.appendChild(cloneForGhost(n));
+    }
+    // From here every new line waits for the new picture.
+    holdText();
+    xfApplying = true;
+    try {
+      apply();
+    } finally {
+      xfApplying = false;
+    }
+    for (const n of layers) {
+      if (xfHolds.has(n) || !canAnimateNode(n)) continue;
+      xfHolds.set(n, n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 600000, fill: 'forwards' }));
+    }
+    Promise.all([decodeShown(layers), withBg ? decodeShown([bgImg]) : null]).then(() => {
+      if (token !== xfToken) return undefined;
+      if (xfGhost && !xfGhostAnim) startGhostFade();
+      return xfGhostMid || undefined;
+    }).then(() => {
+      if (token !== xfToken) return;
+      const held = Array.from(xfHolds.entries());
+      xfHolds.clear();
+      for (const [n, hold] of held) {
+        try { hold.cancel(); } catch { /* ignore */ }
+        if (!isRendered(n)) continue;
+        try {
+          xfReveals.push(n.animate([{ opacity: 0, offset: 0 }], { duration: XF_IN_MS, easing: 'ease-out' }));
+        } catch {
+          xfReveals.push(n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, easing: 'ease-out' }));
+        }
+      }
+      releaseText();
+    });
+  }
+
+  /** Layers that make up the stage picture (everything but the backdrop and the overlays). */
+  function stageLayers() {
+    return [
+      townLayer, enemyGroundImg, playerGroundImg, weatherPill, enemyShadow, enemyActor, playerActor,
+      enemyHud.card, playerHud.card,
+    ];
+  }
+
+  function stageMode() {
+    if (stageEl.classList.contains('is-town')) return 'town';
+    if (stageEl.classList.contains('is-battle')) return 'battle';
+    if (stageEl.classList.contains('is-story')) return 'story';
+    return '';
+  }
+
+  /** Src the sprite will show after `setImgIfChanged(img, src)` ('' = hidden). */
+  function shownSrc(img, actor) {
+    if (actor.hidden || img.hidden) return '';
+    return img.getAttribute('src') || '';
+  }
+
+  /**
+   * Dialogue line (+ speaker name). During a screen change the line waits for the new picture
+   * (see `stageTransition`); the latest one wins and the promise resolves when it has been typed.
+   */
   function setDialogue(text, { speaker = '', instant = false, token = animToken } = {}) {
+    if (textHold) {
+      const prev = textHold.queued;
+      return new Promise((resolve) => {
+        textHold.queued = { text, opts: { speaker, instant, token }, resolve };
+        prev?.resolve(prev.opts.token === animToken);
+      });
+    }
+    return setDialogueNow(text, { speaker, instant, token });
+  }
+
+  function setDialogueNow(text, { speaker = '', instant = false, token = animToken } = {}) {
     const cleanText = text == null ? '' : String(text);
     if (speaker) {
       speakerTag.textContent = speaker;
@@ -1135,6 +1397,12 @@ export function createStageUI(host, callbacks = {}) {
       badgeEl.textContent = `배지 ${b}/8`;
       badgeEl.hidden = false;
     }
+    if (info.speedMode !== undefined) {
+      // Speed mode skips the screen-change fades (stage and buttons).
+      speedOn = Boolean(info.speedMode);
+      root.classList.toggle('is-speed', speedOn);
+      if (speedOn) finishTransition();
+    }
     if (speedSwitch && info.speedMode !== undefined) {
       speedSwitch.setChecked(Boolean(info.speedMode));
     }
@@ -1189,7 +1457,20 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
-  function setBackdrop({ bg, enemyGround, playerGround } = {}) {
+  /** Backdrop + pads; a change on screen cross-fades (old backdrop away once the new one is decoded). */
+  function setBackdrop(opts = {}) {
+    const nextBg = opts.bg || DEFAULT_BG;
+    const nextEG = opts.enemyGround || DEFAULT_ENEMY_GROUND;
+    const nextPG = opts.playerGround || DEFAULT_PLAYER_GROUND;
+    const layers = [];
+    if (nextEG !== lastEnemyGround) layers.push(enemyGroundImg);
+    if (nextPG !== lastPlayerGround) layers.push(playerGroundImg);
+    const withBg = nextBg !== lastBg;
+    if (!withBg && !layers.length) return;
+    stageTransition(layers, () => applyBackdrop(opts), { withBg });
+  }
+
+  function applyBackdrop({ bg, enemyGround, playerGround } = {}) {
     const nextBg = bg || DEFAULT_BG;
     const nextEG = enemyGround || DEFAULT_ENEMY_GROUND;
     const nextPG = playerGround || DEFAULT_PLAYER_GROUND;
@@ -1340,8 +1621,8 @@ export function createStageUI(host, callbacks = {}) {
     sceneCut = '',
     skipCut = false,
   } = {}) {
-    cancelAnimations();
-
+    // `cancelAnimations()` runs right before the DOM changes: a fade-out snapshot taken after it
+    // would show a fainted / caught Pokémon again (it clears those classes).
     const nextBg = bg || lastBg || DEFAULT_BG;
     const caption = typeof sceneCut === 'string' ? sceneCut.trim() : '';
     const isNewLine = Boolean(sceneKey) && sceneKey !== lastSceneKey;
@@ -1350,6 +1631,12 @@ export function createStageUI(host, callbacks = {}) {
     const captionCut = canCut && isNewLine && Boolean(caption);
     const cut = captionCut || (canCut && bgChanged);
     lastSceneKey = sceneKey || '';
+
+    const spriteStr = sprite ? String(sprite) : '';
+    const isPokemonSprite = /^\.?\/?pokemon\//.test(spriteStr);
+    const nextSpriteSrc = spriteStr
+      ? (isPokemonSprite ? assetUrlFn(spriteStr) : trainerSpriteFn(spriteStr))
+      : '';
 
     let textShown = false;
     const showText = (textInstant) => {
@@ -1377,13 +1664,11 @@ export function createStageUI(host, callbacks = {}) {
         });
       }
 
-      const spriteStr = sprite ? String(sprite) : '';
-      const isPokemonSprite = /^\.?\/?pokemon\//.test(spriteStr);
       enemyActor.hidden = !spriteStr;
       enemySprite.classList.toggle('pk-is-trainer', !isPokemonSprite);
       enemySprite.classList.remove('pk-caught-hide', 'pk-faint');
       if (spriteStr) {
-        const src = isPokemonSprite ? assetUrlFn(spriteStr) : trainerSpriteFn(spriteStr);
+        const src = nextSpriteSrc;
         lastEnemySpriteSrc = src;
         setImgIfChanged(enemySprite, src);
       } else {
@@ -1406,14 +1691,33 @@ export function createStageUI(host, callbacks = {}) {
     };
 
     if (captionCut) {
+      cancelAnimations();
       return playSceneCut(caption, () => apply(false), { onCancel: () => showText(true) })
         .then((ok) => {
           if (ok) showText(false);
           return ok;
         });
     }
-    if (cut) return playSceneCut('', apply);
-    apply();
+    if (cut) {
+      cancelAnimations();
+      return playSceneCut('', apply);
+    }
+    // Same view, new speaker / place: the old picture fades out, the new one fades in when ready.
+    const withBg = Boolean(bg || enemyGround || playerGround) && nextBg !== lastBg;
+    const prevMode = stageMode();
+    const run = () => {
+      cancelAnimations();
+      apply();
+    };
+    if (prevMode !== 'story') {
+      stageTransition(stageLayers(), run, { withBg });
+    } else if (nextSpriteSrc !== shownSrc(enemySprite, enemyActor)) {
+      stageTransition([enemyActor, enemyShadow], run, { withBg });
+    } else if (withBg) {
+      stageTransition([], run, { withBg });
+    } else {
+      run();
+    }
     return Promise.resolve(true);
   }
 
@@ -1474,7 +1778,25 @@ export function createStageUI(host, callbacks = {}) {
     message,
     onAction = null,
   } = {}) {
-    cancelAnimations();
+    const picked = mapImage || image;
+    const rel = picked ? String(picked).replace(/^\.?\//, '').replace(/^assets\//, '') : '';
+    const apply = () => {
+      cancelAnimations(); // after the fade-out snapshot (see showSpeaker)
+      applyTownScene({
+        nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction,
+      });
+    };
+    const key = `${rel}|${mapId || ''}|${nameKo || ''}`;
+    const sameTown = key === lastTownKey;
+    lastTownKey = key;
+    if (stageMode() !== 'town') stageTransition(stageLayers(), apply);
+    else if (!sameTown) stageTransition([townLayer], apply);
+    else apply();
+  }
+
+  function applyTownScene({
+    nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction,
+  }) {
     setRoadTrainers([], { visible: false });
     stageEl.classList.remove('is-story', 'is-battle');
     stageEl.classList.add('is-town');
@@ -1489,8 +1811,6 @@ export function createStageUI(host, callbacks = {}) {
     enemyActor.hidden = true;
     playerActor.hidden = true;
 
-    const picked = mapImage || image;
-    const rel = picked ? String(picked).replace(/^\.?\//, '').replace(/^assets\//, '') : '';
     stageEl.classList.toggle('has-town-art', Boolean(rel));
     setImgIfChanged(townArt, rel ? assetUrlFn(rel) : '');
     townArt.alt = rel ? `신오지방 타운맵${nameKo ? ` — 현재 위치 ${nameKo}` : ''}` : '';
@@ -1567,15 +1887,57 @@ export function createStageUI(host, callbacks = {}) {
       ]);
     }) : [];
     if (roadPanel.hidden && !show) return;
+    const appearing = roadPanel.hidden && show;
     keepScroll(roadPanel, () => {
       const active = roadPanel.ownerDocument?.activeElement;
       if (active && roadPanel.contains(active)) active.blur?.();
       roadListEl.replaceChildren(...nodes);
       roadPanel.hidden = !show;
     });
+    // Back on the road: the met-trainer list eases in with the road picture instead of popping up.
+    if (appearing && !isFastAnim() && !speedOn && typeof roadPanel.animate === 'function') {
+      roadPanel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, delay: XF_OUT_MS, easing: 'ease-out', fill: 'backwards' });
+    }
   }
 
+  /** Sprite URLs the battle view shows: `{ enemy, player }`. */
+  function battleSpriteSrcs(db, battle, playerGender) {
+    const pMon = resolveBattleMon(battle, 'player');
+    const eMon = resolveBattleMon(battle, 'enemy');
+    const pSpecies = lookupSpecies(db, pMon);
+    const eSpecies = lookupSpecies(db, eMon);
+    const enemy = battle?.showEnemyTrainer && resolveTrainer(battle)?.sprite
+      ? trainerSpriteFn(resolveTrainer(battle).sprite)
+      : (eSpecies ? getPokemonSprite(eSpecies, 'front', eMon?.shiny === true) : '');
+    let player;
+    if (pMon && !battle?.showPlayerTrainer) {
+      player = pSpecies ? getPokemonSprite(pSpecies, 'back', pMon?.shiny === true) : '';
+    } else {
+      player = trainerSpriteFn((playerGender || playerGenderState) === 'female'
+        ? 'trainers/player_female_back.png'
+        : 'trainers/player_male_back.png');
+    }
+    return { enemy, player };
+  }
+
+  /**
+   * Battle sprites, with a fade when a sprite changes while the battle is on screen (a trainer sends
+   * out a Pokémon, a switch…): the old one fades out, the new one fades in once decoded.
+   */
   function applyBattleSprites(db, battle, playerGender) {
+    if (stageMode() !== 'battle') {
+      applyBattleSpritesNow(db, battle, playerGender);
+      return;
+    }
+    const next = battleSpriteSrcs(db, battle, playerGender);
+    const layers = [];
+    if (next.enemy !== shownSrc(enemySprite, enemyActor)) layers.push(enemyActor, enemyShadow);
+    if (next.player !== shownSrc(playerSprite, playerActor)) layers.push(playerActor);
+    if (layers.length) stageTransition(layers, () => applyBattleSpritesNow(db, battle, playerGender));
+    else applyBattleSpritesNow(db, battle, playerGender);
+  }
+
+  function applyBattleSpritesNow(db, battle, playerGender) {
     const pMon = resolveBattleMon(battle, 'player');
     const eMon = resolveBattleMon(battle, 'enemy');
     const pSpecies = lookupSpecies(db, pMon);
@@ -1665,13 +2027,20 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   function showBattle(db, battle, playerGender = 'male') {
-    cancelAnimations();
     playerGenderState = playerGender === 'female' ? 'female' : 'male';
-    updateBattleState(db, battle);
-    const initialMsg = battle?.text || battle?.message || (Array.isArray(battle?.log) ? battle.log[battle.log.length - 1] : '') || '';
-    if (initialMsg) {
-      setDialogue(initialMsg, { instant: true });
-    }
+    const apply = () => {
+      cancelAnimations(); // after the fade-out snapshot (see showSpeaker)
+      updateBattleState(db, battle);
+      const initialMsg = battle?.text || battle?.message || (Array.isArray(battle?.log) ? battle.log[battle.log.length - 1] : '') || '';
+      if (initialMsg) {
+        setDialogue(initialMsg, { instant: true });
+      }
+    };
+    // Into a battle from a road / town / story line: the old picture fades out, the battle fades in.
+    if (stageMode() !== 'battle') {
+      const nextBg = battle?.bg || lastBg || DEFAULT_BG;
+      stageTransition(stageLayers(), apply, { withBg: Boolean(battle?.bg) && nextBg !== lastBg });
+    } else apply();
   }
 
   async function triggerLunge(side, token) {
@@ -1920,18 +2289,23 @@ export function createStageUI(host, callbacks = {}) {
           : null);
         if (mon) {
           const sp = lookupSpecies(db, mon);
+          // The previous sprite (trainer, fainted or recalled Pokémon) fades out, the new one fades in.
           if (targetSide === 'enemy') {
-            enemySprite.classList.remove('pk-faint', 'pk-caught-hide', 'pk-is-trainer');
-            const src = sp ? getPokemonSprite(sp, 'front', mon.shiny === true) : '';
-            lastEnemySpriteSrc = src;
-            setImgIfChanged(enemySprite, src);
-            syncEnemyFoot();
+            stageTransition([enemyActor, enemyShadow], () => {
+              enemySprite.classList.remove('pk-faint', 'pk-caught-hide', 'pk-is-trainer');
+              const src = sp ? getPokemonSprite(sp, 'front', mon.shiny === true) : '';
+              lastEnemySpriteSrc = src;
+              setImgIfChanged(enemySprite, src);
+              syncEnemyFoot();
+            });
             renderHud(enemyHud, db, mon, 'enemy', resolveEnemyParty(battle), Boolean(resolveTrainer(battle)));
           } else {
-            playerSprite.classList.remove('pk-faint', 'pk-is-trainer');
-            const src = sp ? getPokemonSprite(sp, 'back', mon.shiny === true) : '';
-            lastPlayerSpriteSrc = src;
-            setImgIfChanged(playerSprite, src);
+            stageTransition([playerActor], () => {
+              playerSprite.classList.remove('pk-faint', 'pk-is-trainer');
+              const src = sp ? getPokemonSprite(sp, 'back', mon.shiny === true) : '';
+              lastPlayerSpriteSrc = src;
+              setImgIfChanged(playerSprite, src);
+            });
             renderHud(playerHud, db, mon, 'player', resolvePlayerParty(battle, mon), true);
           }
         }
@@ -1975,6 +2349,7 @@ export function createStageUI(host, callbacks = {}) {
 
   function destroy() {
     cancelAnimations();
+    finishTransition();
     clearEvents();
     hideAlert();
     if (fitFrame) globalThis.cancelAnimationFrame?.(fitFrame);
@@ -2005,13 +2380,17 @@ export function createStageUI(host, callbacks = {}) {
     dismissOverlay,
     hasPendingOverlay: () => Boolean(pendingOverlay),
     /** Holds `text` (already on screen) for its reading time; a tap skips. Resolves false when cancelled. */
-    holdForReading: (text) => readHold(readHoldMs(text), animToken),
+    // Counted from the moment the line is actually on screen (it may wait for a screen change).
+    holdForReading: (text) => {
+      const token = animToken;
+      return textShown().then(() => readHold(readHoldMs(text), token));
+    },
     /** Player's turn: replaces the last battle line with the command prompt (`불꽃숭이는 무엇을 할까?`). */
     showBattlePrompt: (text) => {
       skipReadHold();
       setDialogue(text, { instant: true });
     },
-    isTyping: () => Boolean(typeTimer) || scenePending,
+    isTyping: () => Boolean(typeTimer) || scenePending || Boolean(textHold?.queued),
     /** Skips a battle line's reading hold. True when one was waiting. */
     skipReadHold,
     /** Event line in the dialogue box (+ `icon` in the middle of the stage); resolves when tapped away. */

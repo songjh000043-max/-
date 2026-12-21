@@ -5591,3 +5591,25 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
 @container pk-detail (max-width: 440px) {
   .game-host[data-game="pokemon"] .pk-pcx-layer-card > * { word-break: keep-all; overflow-wrap: break-word; }
 }
+
+/* Screen change snapshot (stage.mjs `stageTransition`): a copy of the old picture with the same
+   `.pk-stage` classes and variables, laid exactly over the stage (box set inline) while it fades out. */
+.game-host[data-game="pokemon"] .pk-stage.pk-stage-ghost {
+  position: absolute;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  z-index: 8;
+  pointer-events: none;
+}
+
+/* VS cut-in waiting for its click: the road's buttons below are dimmed and inert (main.mjs). */
+.game-host[data-game="pokemon"] .pk-controls-slot.pk-ctrl-wait {
+  opacity: 0.5;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-host[data-game="pokemon"] .pk-controls-slot.pk-ctrl-wait { transition: none; }
+}
