@@ -1462,8 +1462,8 @@ test('실루엣으로 맞히기: the question photo is a shadow until the answer
  // the white was taken away from the edges in, the red disc stays
  const px=await img.evaluate(async i=>{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d');g.drawImage(i,0,0);return [g.getImageData(2,2,1,1).data[3],g.getImageData(c.width/2,c.height/2,1,1).data[3]]});expect(px).toEqual([0,255]);
  // 실루엣 is no card type: the card editor doesn't offer it, and a card once made as 실루엣 studies as a plain 주관식 photo card
- await page.locator('[data-action="study-edit"]').evaluate(b=>b.click());await expect(page.locator('#quick-type option[value="silhouette"]')).toHaveCount(0);await page.keyboard.press('Escape');
- await page.locator('.active-study [data-action="study-exit"]').first().evaluate(b=>b.click());await expect(page.locator('.home-heading h1')).toBeVisible();
+ await page.locator('[data-action="study-edit"]').evaluate(b=>b.click());await expect(page.locator('#quick-type option[value="silhouette"]')).toHaveCount(0);await page.locator('#modal .modal-close').click();await expect(page.locator('#modal')).not.toBeVisible();
+ await navTo(page,'home');
  await page.locator('.decktile[data-item-id="b"] [data-action="study"][data-mode="continue"]').first().evaluate(b=>b.click());await expect(q.locator('.img-answer-row')).toHaveCount(0);await expect(q).not.toHaveClass(/silhouette/);await expect(q.locator('.study-card-head .tag')).toHaveText('주관식');
 });
 test('학습 모드: photo-structure and 주관식 cards have no answer box; the photo fills the card, then shrinks for a big centred answer with a 해설 dropdown',async({page})=>{
