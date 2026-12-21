@@ -32,6 +32,7 @@ import {
   remindMove,
   renameMon,
   restoreFossil,
+  withJosa,
 } from '../engine/story.mjs';
 import {
   collectDaycareEgg,
@@ -2119,11 +2120,8 @@ export function renderTownMap(db, regionState, { onFly, onClose, currentMapId = 
     size: 'pk-modal-md',
     onClose,
     bodyChildren: [
-      el('div', { className: 'pk-row-between' }, [
-        el('span', {
-          className: `pk-pill ${flyUnlocked ? 'pk-pill-good' : ''}`,
-          text: flyUnlocked ? '방문한 곳을 누르면 바로 날아가요' : '장막시티 관장 자두 격파 후 해금',
-        }),
+      // The fly status (locked / ready) is the banner at the top of the map view itself.
+      el('div', { className: 'pk-row-between pk-tmap-legend-row' }, [
         el('div', { className: 'pk-tmap-legend pk-xs pk-muted' }, [
           el('span', { className: 'pk-tmap-swatch is-red', 'aria-hidden': 'true' }),
           el('span', { className: 'pk-tmap-swatch is-blue', 'aria-hidden': 'true' }),
@@ -2731,7 +2729,7 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
         notice(res?.reason || '순서를 바꿀 수 없어요.', true);
         return false;
       }
-      if (to === 0 || from === 0) notice(`${monName(db, party[0])}이(가) 선두가 되었어요!`);
+      if (to === 0 || from === 0) notice(`${withJosa(monName(db, party[0]), '이', '가')} 선두가 되었어요!`);
       renderList();
       return true;
     },
@@ -3042,7 +3040,7 @@ export function renderPokemonDetail(db, regionState, mon, {
             refuse(res.reason);
             return;
           }
-          onEdited?.(`${getItem(db, res.itemId)?.nameKo || res.itemId}을(를) 가방에 넣었어요.`);
+          onEdited?.(`${withJosa(getItem(db, res.itemId)?.nameKo || res.itemId, '을', '를')} 가방에 넣었어요.`);
         },
       }) : null,
       editable ? el('button', {
@@ -3067,7 +3065,7 @@ export function renderPokemonDetail(db, regionState, mon, {
             return;
           }
           onToggleGiving?.(false);
-          onEdited?.(`${monName(db, mon)}에게 ${item.nameKo}을(를) 지니게 했어요.`);
+          onEdited?.(`${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
         },
       }, [itemImg(item, 20), el('span', { text: item.nameKo }), el('span', { className: 'pk-muted', text: `×${cnt}` })]))
       : [el('div', { className: 'pk-xs pk-muted', style: { padding: '6px' }, text: '가방에 지니게 할 도구가 없습니다.' })]) : null,
@@ -3889,8 +3887,8 @@ export function renderPCBox(
     if (!res.ok) return refuse(res.reason, node);
     for (const m of res.moves) picked.delete(getMonAt(rs, m.to));
     commit(res.full
-      ? `${res.moved}마리를 옮겼어요. ${boxName(target)}이(가) 가득 차 나머지는 그대로예요.`
-      : `${res.moved}마리를 ${boxName(target)}(으)로 옮겼어요.`);
+      ? `${res.moved}마리를 옮겼어요. ${withJosa(boxName(target), '이', '가')} 가득 차 나머지는 그대로예요.`
+      : `${res.moved}마리를 ${withJosa(boxName(target), '으로', '로')} 옮겼어요.`);
     return true;
   }
 
@@ -3905,10 +3903,10 @@ export function renderPCBox(
     if (res.action === 'swap') msg = `${nameOf(res.mon)} ↔ ${nameOf(res.other)}`;
     else if (from.area !== res.to.area) {
       msg = res.to.area === 'party'
-        ? `${nameOf(res.mon)}을(를) 파티로 데려왔어요.`
-        : `${nameOf(res.mon)}을(를) ${boxName(res.to.boxIdx)}에 맡겼어요.`;
+        ? `${withJosa(nameOf(res.mon), '을', '를')} 파티로 데려왔어요.`
+        : `${withJosa(nameOf(res.mon), '을', '를')} ${boxName(res.to.boxIdx)}에 맡겼어요.`;
     } else if (from.area === 'box' && from.boxIdx !== res.to.boxIdx) {
-      msg = `${nameOf(res.mon)}을(를) ${boxName(res.to.boxIdx)}(으)로 옮겼어요.`;
+      msg = `${withJosa(nameOf(res.mon), '을', '를')} ${withJosa(boxName(res.to.boxIdx), '으로', '로')} 옮겼어요.`;
     }
     commit(msg);
     return true;
@@ -3918,7 +3916,7 @@ export function renderPCBox(
   function moveToBox(from, target, node) {
     if (from.area === 'box' && from.boxIdx === target) return false;
     const slotIdx = boxes()[target].findIndex((m) => !m);
-    if (slotIdx < 0) return refuse(`${boxName(target)}이(가) 가득 찼어요.`, node);
+    if (slotIdx < 0) return refuse(`${withJosa(boxName(target), '이', '가')} 가득 찼어요.`, node);
     return moveMon(from, { area: 'box', boxIdx: target, slotIdx }, node);
   }
 
@@ -4048,12 +4046,12 @@ export function renderPCBox(
           }
           selected = null;
           closeDetailLayer();
-          commit(`${who}을(를) 놓아주었어요. 바이바이!${hasItems ? ' (지닌 도구는 가방으로)' : ''}`);
+          commit(`${withJosa(who, '을', '를')} 놓아주었어요. 바이바이!${hasItems ? ' (지닌 도구는 가방으로)' : ''}`);
         }),
         btn('release-cancel', '취소', '', close),
       ],
     );
-    show(`${who}을(를) 놓아줄까요?`, hasItems ? '지닌 도구는 가방으로 돌아옵니다.' : '박스에서 떠나보냅니다.', [
+    show(`${withJosa(who, '을', '를')} 놓아줄까요?`, hasItems ? '지닌 도구는 가방으로 돌아옵니다.' : '박스에서 떠나보냅니다.', [
       btn('release-cancel', '취소', '', close),
       btn('release-next', '계속', '', finalStep),
     ]);
@@ -4143,7 +4141,7 @@ export function renderPCBox(
           text: '빼기',
           onClick: () => {
             const res = takeHeldItem(rs, loc, { devMode });
-            if (res.ok) commit(`${getItem(db, res.itemId)?.nameKo || res.itemId}을(를) 가방에 넣었어요.`);
+            if (res.ok) commit(`${withJosa(getItem(db, res.itemId)?.nameKo || res.itemId, '을', '를')} 가방에 넣었어요.`);
             else refuse(res.reason);
           },
         }) : null,
@@ -4162,7 +4160,7 @@ export function renderPCBox(
                 return;
               }
               givingItem = false;
-              commit(`${nameOf(mon)}에게 ${item.nameKo}을(를) 지니게 했어요.`);
+              commit(`${nameOf(mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
             },
           }, [itemImg(item, 22), el('span', { text: item.nameKo }), el('span', { className: 'pk-muted', text: `×${cnt}` })]))
         : el('div', { className: 'pk-pcx-card-empty pk-muted', text: '가방에 지니게 할 도구가 없습니다.' })) : null,
@@ -4299,12 +4297,12 @@ function dexSummaryKo(db, sp) {
   const evos = (sp.evolutions || []).map((ev) => {
     const to = getSpecies(db, ev.toKey)?.nameKo;
     if (!to) return null;
-    if (ev.item) return `${getItem(db, ev.item)?.nameKo || ev.item}(으)로 ${to}`;
+    if (ev.item) return `${withJosa(getItem(db, ev.item)?.nameKo || ev.item, '으로', '로')} ${to}`;
     if (ev.minLevel) return `Lv.${ev.minLevel}에 ${to}`;
     if (ev.happiness) return `친밀도가 높으면 ${to}`;
     return `특수한 조건으로 ${to}`;
   }).filter(Boolean);
-  parts.push(evos.length ? `${evos.join(', ')}(으)로 진화한다.` : '더 진화하지 않는다.');
+  parts.push(evos.length ? `${withJosa(evos.join(', '), '으로', '로')} 진화한다.` : '더 진화하지 않는다.');
   parts.push(`포획률 ${sp.captureRate ?? '-'} · 성장 ${GROWTH_KO[sp.growthRate] || sp.growthRate || '-'}.`);
   return parts.join(' ');
 }
@@ -5189,7 +5187,7 @@ export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip }
         monSprite(db, mon, 'box', 48),
         el('span', {
           className: 'pk-small',
-          text: `${monName(db, mon)}이(가) 새 기술을 배우려 합니다. 잊게 할 기술을 선택하세요.`,
+          text: `${withJosa(monName(db, mon), '이', '가')} 새 기술을 배우려 합니다. 잊게 할 기술을 선택하세요.`,
         }),
       ]),
       newCard,
@@ -5302,7 +5300,7 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {
     done = true;
     stageEl.dataset.phase = 'done';
     stageEl.dataset.show = 'to';
-    msgEl.textContent = `축하해요! ${displayName}은(는) ${toName}(으)로 진화했어요!`;
+    msgEl.textContent = `축하해요! ${withJosa(displayName, '은', '는')} ${withJosa(toName, '으로', '로')} 진화했어요!`;
     actionBtn.textContent = '확인';
     actionBtn.dataset.pkEvo = 'confirm';
     actionBtn.classList.add('pk-btn-primary');
@@ -5755,7 +5753,7 @@ function facilityStockList(db, rs, slugs, { onBought, notice, priceOf } = {}) {
                 notice?.(res.reason, true);
                 return;
               }
-              notice?.(`${res.nameKo} ×${res.qty}을(를) 샀어요!`);
+              notice?.(`${res.nameKo} ×${withJosa(res.qty, '을', '를')} 샀어요!`);
               onBought?.(res);
               paint();
             },
@@ -5957,7 +5955,7 @@ export function renderFlowerShopModal(db, regionState, { onChange, onClose } = {
             return;
           }
           shell.say(res.msg);
-          shell.notice(`${res.nameKo}을(를) 받았다!`);
+          shell.notice(`${withJosa(res.nameKo, '을', '를')} 받았다!`);
           onChange?.();
           paintFree();
           stock.paint();
@@ -6143,7 +6141,7 @@ export function renderMoveReminderModal(db, regionState, { onChange, onClose } =
     const mon = getParty(rs)[pick];
     if (mon && !isEggMon(mon)) {
       const list = getLearnablePastMoves(db, mon);
-      parts.push(el('div', { className: 'pk-ctrl-section-title', text: `${monName(db, mon)}이(가) 떠올릴 수 있는 기술` }));
+      parts.push(el('div', { className: 'pk-ctrl-section-title', text: `${withJosa(monName(db, mon), '이', '가')} 떠올릴 수 있는 기술` }));
       parts.push(el('div', { className: 'pk-fac-moves' }, list.map((m) => {
         const info = getMove(db, m.slug);
         return el('button', {
@@ -6230,7 +6228,7 @@ export function renderMoveDeleterModal(db, regionState, { onChange, onClose } = 
               paint();
               return;
             }
-            const msg = `${monName(db, mon)}은(는) ${getMove(db, res.removed)?.nameKo || res.removed}을(를) 깨끗이 잊었다!`;
+            const msg = `${withJosa(monName(db, mon), '은', '는')} ${withJosa(getMove(db, res.removed)?.nameKo || res.removed, '을', '를')} 깨끗이 잊었다!`;
             shell.say(msg);
             shell.notice(msg);
             onChange?.();
@@ -6280,7 +6278,7 @@ export function renderNameRaterModal(db, regionState, { locationKo = '', onChang
           return;
         }
         shell.say(res.msg);
-        shell.notice(`${res.nickname}(으)로 이름을 바꿨어요.`);
+        shell.notice(`${withJosa(res.nickname, '으로', '로')} 이름을 바꿨어요.`);
         onChange?.();
         paint();
       };

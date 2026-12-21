@@ -36,6 +36,48 @@ export const STARTER_SLUGS = Object.freeze({
 const MAX_SINGLE_EV = 252;
 const MAX_TOTAL_EV = 510;
 
+/* ------------------------------------------------------------------ */
+/* Korean particles (조사)                                              */
+/* ------------------------------------------------------------------ */
+
+// How a trailing Latin letter / digit is read aloud: 'b' = ends in a 받침, 'r' = ends in ㄹ, '' = vowel.
+const LATIN_FINAL = Object.freeze({
+  A: '', B: '', C: '', D: '', E: '', F: '', G: '', H: '', I: '', J: '', K: '', L: 'r', M: 'b',
+  N: 'b', O: '', P: '', Q: '', R: 'r', S: '', T: '', U: '', V: '', W: '', X: '', Y: '', Z: '',
+});
+const DIGIT_FINAL = Object.freeze(['b', 'r', '', 'b', '', '', 'b', 'r', 'r', '']);
+
+/**
+ * Last sound of `word`: `'b'` (받침), `'r'` (ㄹ 받침) or `''` (no 받침). Trailing spaces, brackets,
+ * punctuation and symbols (♂, ♀, …) are skipped; Hangul, Latin letters (A/B/C…) and digits are read.
+ */
+function finalSound(word) {
+  const chars = [...String(word ?? '')];
+  for (let i = chars.length - 1; i >= 0; i -= 1) {
+    const ch = chars[i];
+    const code = ch.codePointAt(0);
+    if (code >= 0xac00 && code <= 0xd7a3) {
+      const jong = (code - 0xac00) % 28;
+      if (jong === 0) return '';
+      return jong === 8 ? 'r' : 'b';
+    }
+    if (/[A-Za-z]/.test(ch)) return LATIN_FINAL[ch.toUpperCase()];
+    if (/[0-9]/.test(ch)) return DIGIT_FINAL[Number(ch)];
+  }
+  return '';
+}
+
+/**
+ * `word` + the particle that fits its last sound: `withJosa('짧은치마 A', '이', '가')` → `'짧은치마 A가'`,
+ * `withJosa('태홍', '이', '가')` → `'태홍이'`. For `'으로' / '로'` a ㄹ 받침 takes `'로'` (`'레벨 7로'`).
+ */
+export function withJosa(word, batchim, noBatchim) {
+  const w = String(word ?? '');
+  const fin = finalSound(w);
+  const useBatchim = fin === 'b' || (fin === 'r' && batchim !== '으로');
+  return w + (useBatchim ? batchim : noBatchim);
+}
+
 function getSpecies(db, key) {
   const map = db?.pokedex?.species || db?.pokedex || {};
   return map[String(key)] || null;
@@ -388,8 +430,10 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
 }
 
 /**
- * Puts the player on `targetId`. An unfinished stage being left is remembered (minus its wild steps) and
- * restored on return; an already cleared target skips its intro and opens straight on its town / road hub.
+ * Puts the player on `targetId`. An unfinished stage being left is remembered as-is (dialogue index,
+ * wild wins / steps, beaten trainers, boss flags) and restored on return, so going back to a town to heal
+ * or shop never resets a road nor replays its intro. An already cleared target skips its intro and opens
+ * straight on its town / road hub. `resumed` = the target's saved progress was restored.
  */
 function enterStage(db, world, rs, targetId) {
   const target = getStage(db, targetId);
@@ -398,17 +442,19 @@ function enterStage(db, world, rs, targetId) {
   if (fromId && fromId !== targetId && !isCompleted(rs, fromId) && rs.stageProgress) {
     const { lastBattle, ...memo } = rs.stageProgress;
     void lastBattle;
-    rs.stageProgressMemo[fromId] = { ...memo, wildSteps: 0 };
+    rs.stageProgressMemo[fromId] = { ...memo };
   }
   rs.stageId = targetId;
   delete rs.currentFlyId;
   const cleared = isCompleted(rs, targetId);
+  let resumed = false;
   if (cleared) {
     rs.stageProgress = clearedStageProgress(target);
     delete rs.stageProgressMemo[targetId];
   } else if (rs.stageProgressMemo[targetId]) {
-    rs.stageProgress = { ...freshStageProgress(), ...rs.stageProgressMemo[targetId], wildSteps: 0 };
+    rs.stageProgress = { ...freshStageProgress(), ...rs.stageProgressMemo[targetId] };
     delete rs.stageProgressMemo[targetId];
+    resumed = true;
   } else {
     rs.stageProgress = freshStageProgress();
   }
@@ -420,7 +466,8 @@ function enterStage(db, world, rs, targetId) {
   }
   let fly = null;
   if (cleared && target) fly = unlockFlyId(rs, target.unlockFly);
-  return { stage: target, cleared, skippedIntro: cleared, fly };
+  const introSeen = resumed && (rs.stageProgress.dialogueIdx || 0) >= (target?.dialogues || []).length;
+  return { stage: target, cleared, skippedIntro: cleared || introSeen, resumed, fly };
 }
 
 /** Takes the battle result stamped by battle.mjs (`stageProgress.lastBattle`) if it belongs to this stage. */
@@ -451,7 +498,7 @@ function makeRepelExpired(db, regionState, slug) {
     remainingInBag,
     messageKo: remainingInBag > 0
       ? '스프레이의 효과가 떨어졌다! 또 쓰시겠습니까?'
-      : `스프레이의 효과가 떨어졌다! ${nameKo}을(를) 모두 소진했다.`,
+      : `스프레이의 효과가 떨어졌다! ${withJosa(nameKo, '을', '를')} 모두 소진했다.`,
     choicesKo: remainingInBag > 0 ? ['예', '아니오'] : [],
   };
 }
@@ -548,6 +595,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
         action: 'travel',
         movedTo: stage.nextStageId,
         skippedIntro: entered.skippedIntro,
+        resumed: entered.resumed,
         stageCompleted: false,
         unlocked: { ...emptyUnlocked(), fly: entered.fly },
         summary: getStageProgressSummary(db, regionState),
@@ -783,7 +831,7 @@ export function applyRepel(db, regionState, itemSlug) {
     return { ok: false, msg: '아직 스프레이의 효과가 남아 있어요.', remaining: regionState.repelRemaining };
   }
   if (!consumeBagItem(regionState, itemSlug, 1)) {
-    return { ok: false, msg: `${nameKo}이(가) 가방에 없어요.`, remaining: regionState?.repelRemaining || 0 };
+    return { ok: false, msg: `${withJosa(nameKo, '이', '가')} 가방에 없어요.`, remaining: regionState?.repelRemaining || 0 };
   }
   regionState.repelRemaining = trainers;
   regionState.repelActiveType = itemSlug;
@@ -792,7 +840,7 @@ export function applyRepel(db, regionState, itemSlug) {
     slug: itemSlug,
     nameKo,
     trainers,
-    msg: `${nameKo}을(를) 사용했다! 다음 트레이너 ${trainers}명까지 야생 포켓몬을 피합니다.`,
+    msg: `${withJosa(nameKo, '을', '를')} 사용했다! 다음 트레이너 ${trainers}명까지 야생 포켓몬을 피합니다.`,
     remaining: trainers,
     remainingInBag: regionState.bag?.[itemSlug] || 0,
   };
@@ -1023,7 +1071,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   const item = db?.items?.[itemSlug];
   if (!item) return { ok: false, msg: '존재하지 않는 도구예요.' };
   if ((regionState?.bag?.[itemSlug] || 0) <= 0) {
-    return { ok: false, msg: `${item.nameKo || itemSlug}이(가) 가방에 없어요.` };
+    return { ok: false, msg: `${withJosa(item.nameKo || itemSlug, '이', '가')} 가방에 없어요.` };
   }
 
   // Repels
@@ -1042,7 +1090,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     markCaught(regionState, evoRes.newKey);
     return {
       ok: true,
-      msg: `${evoRes.oldNameKo}이(가) ${evoRes.newNameKo}(으)로 진화했다!`,
+      msg: `${withJosa(evoRes.oldNameKo, '이', '가')} ${withJosa(evoRes.newNameKo, '으로', '로')} 진화했다!`,
       evolution: evoRes,
     };
   }
@@ -1058,7 +1106,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     consumeBagItem(regionState, itemSlug, 1);
     return {
       ok: true,
-      msg: `${mon.nickname}의 레벨이 ${mon.level}(으)로 올랐다!`,
+      msg: `${mon.nickname}의 레벨이 ${withJosa(String(mon.level), '으로', '로')} 올랐다!`,
       oldLevel,
       newLevel: mon.level,
       ...up,
@@ -1099,7 +1147,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     mon.sleepTurns = 0;
     mon.toxCounter = 0;
     consumeBagItem(regionState, itemSlug, 1);
-    return { ok: true, msg: `${mon.nickname}이(가) 기운을 차렸다!` };
+    return { ok: true, msg: `${withJosa(mon.nickname, '이', '가')} 기운을 차렸다!` };
   }
 
   // Potions / Status cures / Berries
@@ -1220,8 +1268,9 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
 
 /**
  * Walks through an unlocked gate of the current stage. A town / road that reached its hub is settled first
- * (badge, HM, fly…). Wild steps reset; `metTrainers`, `completedStages` and collected items stay.
- * A cleared target skips its intro and opens on its hub.
+ * (badge, HM, fly…). An unfinished stage keeps its whole progress (dialogue index, wild wins / steps,
+ * beaten trainers) for when the player comes back (`resumed: true`, no intro replay); `metTrainers`,
+ * `completedStages` and collected road items are never reset. A cleared target skips its intro and opens on its hub.
  */
 export function travelThroughGate(db, world, regionState, targetStageId, devMode = false) {
   const rs = regionState;
@@ -1252,6 +1301,7 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
     stage: target,
     cleared: entered.cleared,
     skippedIntro: entered.skippedIntro,
+    resumed: entered.resumed,
     completedStageId,
     unlocked,
     visitedLocations: [...(rs.visitedLocations || [])],
@@ -1374,16 +1424,235 @@ export function rollHiddenRoadItem(db, world, regionState, stageId, rng = Math.r
   return { id: null, slug, qty: 1, nameKo: db.items[slug].nameKo || slug, labelKo: '숨겨진 아이템', hidden: true, bonus: true };
 }
 
-/** `{ fieldDone, fieldTotal, hiddenDone, hiddenTotal }` of a road. */
-export function getRoadCollectibleCounts(world, regionState, stageId) {
+/**
+ * Road item status: `{ fieldDone, fieldTotal, hiddenDone, hiddenTotal }` (unchanged counts) plus
+ * - `items`: every placed item of the road `[{ id, slug, nameKo, displayNameKo, labelKo, qty, hidden, collected,
+ *   icon, afterTrainerIdx }]` (field items first; `displayNameKo` is `'???'` for a hidden item not found yet),
+ * - `collected`: only the picked-up entries of `items`,
+ * - `missing`: `{ field, hidden, total }` counts still to find, `allDone`.
+ * `db` (optional, 4th arg) resolves `nameKo` / `icon` from `items.json`; without it the slug is used.
+ */
+export function getRoadCollectibleCounts(world, regionState, stageId, db = null) {
   const { field, hidden } = roadItemsOf(world, stageId);
   const got = new Set(regionState?.collectedItems || []);
   const gotHidden = new Set(regionState?.collectedHiddenItems || []);
+  const describe = (entry, isHidden) => {
+    const meta = db?.items?.[entry.item] || null;
+    const collected = isHidden ? gotHidden.has(entry.id) : got.has(entry.id);
+    const nameKo = meta?.nameKo || entry.item;
+    return {
+      id: entry.id,
+      slug: entry.item,
+      nameKo,
+      displayNameKo: isHidden && !collected ? '???' : nameKo,
+      labelKo: entry.labelKo || '',
+      qty: entry.qty || 1,
+      hidden: isHidden,
+      collected,
+      icon: meta?.icon || (entry.item ? `items/${entry.item}.png` : ''),
+      afterTrainerIdx: isHidden ? null : (entry.afterTrainerIdx ?? 0),
+    };
+  };
+  const items = [
+    ...field.filter((e) => e?.id && e.item).map((e) => describe(e, false)),
+    ...hidden.filter((e) => e?.id && e.item).map((e) => describe(e, true)),
+  ];
+  const fieldDone = field.filter((e) => got.has(e.id)).length;
+  const hiddenDone = hidden.filter((e) => gotHidden.has(e.id)).length;
+  const missing = {
+    field: field.length - fieldDone,
+    hidden: hidden.length - hiddenDone,
+    total: field.length - fieldDone + hidden.length - hiddenDone,
+  };
   return {
-    fieldDone: field.filter((e) => got.has(e.id)).length,
+    fieldDone,
     fieldTotal: field.length,
-    hiddenDone: hidden.filter((e) => gotHidden.has(e.id)).length,
+    hiddenDone,
     hiddenTotal: hidden.length,
+    items,
+    collected: items.filter((i) => i.collected),
+    missing,
+    allDone: missing.total === 0,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Trainer names & next road action                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Display name of trainer `trainerIdx` of `stageId` from the current data (`'반바지꼬마 B'`), so a save made
+ * before the A/B/C names still shows the new name. `fallback` is used when the trainer does not exist.
+ */
+export function getTrainerDisplayName(db, stageId, trainerIdx, fallback = '트레이너') {
+  const t = getStage(db, stageId)?.trainers?.[trainerIdx];
+  return t?.nameKo || fallback;
+}
+
+/**
+ * Met trainers of `stageId` (`regionState.metTrainers` keeps indices only), named from the current
+ * story data: `[{ trainerIdx, id, nameKo, titleKo, fullNameKo, sprite, defeated, rematchable, lineKo }]`.
+ */
+export function getMetTrainers(db, regionState, stageId) {
+  const stage = getStage(db, stageId);
+  const met = Array.isArray(regionState?.metTrainers?.[stageId]) ? regionState.metTrainers[stageId] : [];
+  const rematchable = new Set(getRematchableTrainers(db, regionState, stageId).map((t) => t.trainerIdx));
+  const beatenUpTo = isCompleted(regionState, stageId)
+    ? Infinity
+    : regionState?.stageId === stageId ? (regionState.stageProgress?.trainerIdx || 0) : 0;
+  return met
+    .filter((idx) => stage?.trainers?.[idx])
+    .map((idx) => {
+      const t = stage.trainers[idx];
+      return {
+        trainerIdx: idx,
+        id: t.id || null,
+        nameKo: t.nameKo || '트레이너',
+        titleKo: t.titleKo || '',
+        fullNameKo: t.titleKo ? `${t.titleKo} ${t.nameKo}` : (t.nameKo || '트레이너'),
+        sprite: t.sprite || '',
+        defeated: idx < beatenUpTo,
+        rematchable: rematchable.has(idx),
+        lineKo: t.rematchLineKo || '',
+      };
+    });
+}
+
+/**
+ * What the main road / stage action does right now, so the button label matches the battle it opens.
+ * Returns `{ phase, action, opensBattle, buttonLabelKo, subLabelKo, messageKo, trainerIdx, trainer,
+ * repelSkip, wildLeft, trainersLeft, road, cleared }`:
+ * - `action`: `'dialogue' | 'afterDialogue' | 'starter' | 'wild' | 'trainer' | 'rival' | 'boss' | 'wildBoss'
+ *   | 'town' | 'roadHub' | 'complete'`
+ * - `opensBattle`: `'wild' | 'trainer' | 'boss' | 'wildBoss' | null` — the battle the main button starts
+ *   (`'trainer'` also when a spray / dev wild block skips the wild steps: `repelSkip: true`).
+ * - `trainer`: `{ nameKo, titleKo, fullNameKo, sprite }` of the trainer / rival / boss waiting, else null.
+ */
+export function getStageNextAction(db, regionState) {
+  const summary = getStageProgressSummary(db, regionState);
+  const stage = summary.stage;
+  const base = {
+    phase: summary.phase,
+    action: summary.phase,
+    opensBattle: null,
+    buttonLabelKo: '다음 ▶',
+    subLabelKo: '',
+    messageKo: '',
+    trainerIdx: null,
+    trainer: null,
+    repelSkip: false,
+    wildLeft: 0,
+    trainersLeft: 0,
+    road: Boolean(summary.road),
+    cleared: Boolean(stage && isCompleted(regionState, stage.id)),
+  };
+  if (!stage) return { ...base, action: 'complete', buttonLabelKo: '모험 완료' };
+  const place = stage.locationKo || stage.nameKo;
+  const pack = (t) => (t
+    ? {
+      nameKo: t.nameKo || '',
+      titleKo: t.titleKo || '',
+      fullNameKo: t.titleKo ? `${t.titleKo} ${t.nameKo}` : (t.nameKo || ''),
+      sprite: t.sprite || '',
+    }
+    : null);
+
+  switch (summary.phase) {
+    case 'dialogue':
+    case 'afterDialogue':
+      return { ...base, buttonLabelKo: '다음 ▶' };
+    case 'starter':
+      return { ...base, buttonLabelKo: '파트너 고르기' };
+    case 'wild': {
+      const wildLeft = Math.max(0, (summary.total || 0) - (summary.current || 0));
+      return {
+        ...base,
+        opensBattle: 'wild',
+        buttonLabelKo: '야생 포켓몬 찾기',
+        subLabelKo: summary.trainersLeft ? `야생 ${wildLeft}번 더 · 트레이너 ${summary.trainersLeft}명` : `야생 ${wildLeft}번 더`,
+        messageKo: `${place} — 풀숲을 탐험해 보세요.${wildLeft && summary.trainersLeft ? ` 야생 포켓몬 ${wildLeft}번을 더 만나면 트레이너가 나타나요.` : ''}`,
+        wildLeft,
+        trainersLeft: summary.trainersLeft || 0,
+      };
+    }
+    case 'trainer': {
+      const idx = summary.trainerIdx ?? (regionState?.stageProgress?.trainerIdx || 0);
+      const t = pack(stage.trainers?.[idx]);
+      const name = t?.fullNameKo || summary.labelKo || '트레이너';
+      return {
+        ...base,
+        opensBattle: 'trainer',
+        buttonLabelKo: '트레이너와 승부',
+        subLabelKo: `${name} · ${idx + 1}/${summary.total || 1}`,
+        messageKo: `${place} — ${withJosa(name, '이', '가')} 승부를 기다리고 있어요!`,
+        trainerIdx: idx,
+        trainer: t,
+        repelSkip: Boolean(summary.repelSkip),
+        trainersLeft: Math.max(0, (summary.total || 0) - idx),
+      };
+    }
+    case 'boss': {
+      const rival = summary.rivalBattle
+        ? (stage.starterRival?.[regionState?.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
+        : null;
+      const t = pack(rival || stage.boss);
+      const name = t?.fullNameKo || summary.labelKo || '상대';
+      return {
+        ...base,
+        action: summary.rivalBattle ? 'rival' : 'boss',
+        opensBattle: 'boss',
+        buttonLabelKo: summary.rivalBattle ? '라이벌과 승부' : '승부 시작!',
+        subLabelKo: name,
+        messageKo: `${withJosa(name, '이', '가')} 승부를 걸어 왔다!`,
+        trainer: t,
+      };
+    }
+    case 'wildBoss': {
+      const name = stage.wildBoss?.nameKo || summary.labelKo || '전설의 포켓몬';
+      return {
+        ...base,
+        opensBattle: 'wildBoss',
+        buttonLabelKo: '전설 배틀 시작!',
+        subLabelKo: name,
+        messageKo: `${withJosa(name, '이', '가')} 모습을 드러냈다!`,
+      };
+    }
+    case 'town':
+      return { ...base, buttonLabelKo: '마을 둘러보기' };
+    default:
+      if (summary.road) {
+        return {
+          ...base,
+          action: 'roadHub',
+          opensBattle: 'wild',
+          buttonLabelKo: '야생 포켓몬 찾기',
+          subLabelKo: '클리어 · 계속 탐험',
+          messageKo: `${withJosa(place, '을', '를')} 클리어했어요! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 게이트로 이동하세요.`,
+        };
+      }
+      return { ...base, action: 'complete', buttonLabelKo: '다음 구역 ▶' };
+  }
+}
+
+/**
+ * Speaker for a cleared non-road, non-town stage shown again (gate / fly back to e.g. Lake Verity):
+ * the stage's own `revisitNpc` when the data has one, otherwise nobody on stage (empty `sprite`) with
+ * the place name — never a stand-in character. `{ sprite, nameKo, text, bg, enemyGround, playerGround }`.
+ */
+export function getStageRevisitSpeaker(db, regionState, stageId) {
+  const stage = getStage(db, stageId || regionState?.stageId);
+  if (!stage) return { sprite: '', nameKo: '신오지방', text: '모든 이야기를 마쳤어요!', bg: '', enemyGround: '', playerGround: '' };
+  const npc = stage.revisitNpc || null;
+  const place = stage.locationKo || stage.nameKo;
+  return {
+    sprite: npc?.sprite ? resolveStorySprite(npc.sprite, regionState) : '',
+    nameKo: npc?.nameKo ? formatStoryText(npc.nameKo, regionState, db) : place,
+    text: npc?.text
+      ? formatStoryText(npc.text, regionState, db)
+      : `${place} — 이미 지나온 곳이에요. 게이트로 다른 곳에 갈 수 있어요.`,
+    bg: stage.bg || '',
+    enemyGround: stage.enemyGround || '',
+    playerGround: stage.playerGround || '',
   };
 }
 
@@ -1447,7 +1716,7 @@ export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = 
   addBagItem(regionState, slug, 1);
   regionState.flowerClaimedStamp = stamp;
   const nameKo = db.items[slug].nameKo || slug;
-  return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${nameKo}을(를) 받았다!` };
+  return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${withJosa(nameKo, '을', '를')} 받았다!` };
 }
 
 /** Oreburgh Mining Museum: revives a fossil (`skull-fossil` → 408, `armor-fossil` → 410) at Lv.20. */
@@ -1465,7 +1734,7 @@ export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   markCaught(rs, mon.key);
   const placed = receiveMon(rs, mon);
   const nameKo = getSpecies(db, key)?.nameKo || mon.nickname;
-  return { ok: true, mon, ...placed, msg: `화석이 ${nameKo}(으)로 되살아났다!` };
+  return { ok: true, mon, ...placed, msg: `화석이 ${withJosa(nameKo, '으로', '로')} 되살아났다!` };
 }
 
 /** Level-up moves the Pokémon could have learned up to its level but does not know now (move reminder). */
@@ -1504,7 +1773,7 @@ export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null, op
   if (payWith === 'heart-scale') consumeBagItem(rs, 'heart-scale', 1);
   else rs.money -= MOVE_REMINDER_PRICE;
   const nameKo = db.moves[moveSlug]?.nameKo || moveSlug;
-  return { ok: true, learned: moveSlug, replaced: res.replaced, paidWith: payWith, msg: `${mon.nickname}은(는) ${nameKo}을(를) 떠올렸다!` };
+  return { ok: true, learned: moveSlug, replaced: res.replaced, paidWith: payWith, msg: `${withJosa(mon.nickname, '은', '는')} ${withJosa(nameKo, '을', '를')} 떠올렸다!` };
 }
 
 /** Canalave move deleter: forgets one move (a Pokémon always keeps at least one). */
@@ -1537,7 +1806,7 @@ export function massageMon(regionState, partyIdx, { stamp = todayStamp() } = {})
   const before = mon.happiness ?? 70;
   mon.happiness = Math.min(255, before + MASSAGE_HAPPINESS);
   regionState.massageStamp = stamp;
-  return { ok: true, mon, gained: mon.happiness - before, happiness: mon.happiness, msg: `${mon.nickname}은(는) 기분이 좋아 보인다!` };
+  return { ok: true, mon, gained: mon.happiness - before, happiness: mon.happiness, msg: `${withJosa(mon.nickname, '은', '는')} 기분이 좋아 보인다!` };
 }
 
 const DEX_COMMENTS = [

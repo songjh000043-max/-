@@ -89,6 +89,67 @@ function bboxOf(rects) {
   return [x0, y0, x1 - x0, y1 - y0];
 }
 
+/** Centre of the entry's area: its single rect, or the piece nearest the middle of a bent road. */
+function centerOf(entry) {
+  const bb = bboxOf(entry.rects);
+  const cx = bb[0] + bb[2] / 2;
+  const cy = bb[1] + bb[3] / 2;
+  let best = null;
+  let bestD = Infinity;
+  for (const r of entry.rects) {
+    const rx = r[0] + r[2] / 2;
+    const ry = r[1] + r[3] / 2;
+    const d = (rx - cx) ** 2 + (ry - cy) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = [rx, ry];
+    }
+  }
+  return best || [cx, cy];
+}
+
+/**
+ * Where map id `id` (a town or a terrain entry) sits on the whole map image, in % of the image:
+ * `{ id, nameKo, flyable, box: { left, top, width, height }, center: { left, top }, headWidth }`, or null.
+ * `box` is the marker with its 1px rim (towns), `headWidth` a 16px head. Used by the town scene on the stage.
+ */
+export function locateOnSinnohMap(info, id) {
+  const key = String(id || '');
+  if (!info || !key) return null;
+  const entry = info.places.find((e) => e.id === key) || info.terrain.find((e) => e.id === key)
+    || info.places.find((e) => e.flyId === key);
+  if (!entry) return null;
+  const { width, height } = info.image;
+  const pad = entry.flyable ? 1 : 0;
+  const bb = bboxOf(entry.rects);
+  const [x, y] = centerOf(entry);
+  return {
+    id: entry.id,
+    nameKo: entry.nameKo || '',
+    flyable: entry.flyable,
+    box: {
+      left: pct(bb[0] - pad, width),
+      top: pct(bb[1] - pad, height),
+      width: pct(bb[2] + pad * 2, width),
+      height: pct(bb[3] + pad * 2, height),
+    },
+    center: { left: pct(x, width), top: pct(y, height) },
+    headWidth: pct(16, width),
+  };
+}
+
+const FLY_LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
+  + '<path d="M3.6 5.4V3.9a2.4 2.4 0 0 1 4.8 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/>'
+  + '<rect x="2.3" y="5.3" width="7.4" height="5.2" rx="1.2" fill="currentColor"/>'
+  + '</svg>';
+
+function lockIcon(className = 'pk-tmap-lock-ico') {
+  const span = h('span', className);
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = FLY_LOCK_SVG; // static markup, no user text
+  return span;
+}
+
 /**
  * Build the map view.
  * @param {object} opts
@@ -112,8 +173,27 @@ export function createTownMapView({
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
 
-  const root = h('div', 'pk-tmap');
-  const frame = h('div', 'pk-tmap-frame');
+  const locked = !flyUnlocked;
+  const root = h('div', `pk-tmap ${locked ? 'is-fly-locked' : 'is-fly-open'}`);
+  root.dataset.pkFly = locked ? 'locked' : 'open';
+
+  // Fly status banner above the map: a clear lock notice, or the calm "ready" line.
+  const banner = h('div', `pk-tmap-banner ${locked ? 'is-locked' : 'is-open'}`);
+  banner.setAttribute('role', 'status');
+  banner.dataset.pkFlyBanner = locked ? 'locked' : 'open';
+  if (locked) {
+    const text = h('span', 'pk-tmap-banner-text');
+    text.append(h('strong', '', '공중날기 잠김'), h('span', '', '장막시티 관장 자두 격파 후 해금'));
+    banner.append(lockIcon('pk-tmap-banner-ico'), text);
+  } else {
+    const ico = h('span', 'pk-tmap-banner-ico', '✈');
+    ico.setAttribute('aria-hidden', 'true');
+    const text = h('span', 'pk-tmap-banner-text');
+    text.append(h('strong', '', '공중날기 사용 가능'), h('span', '', '방문한 곳을 누르면 바로 날아가요'));
+    banner.append(ico, text);
+  }
+
+  const frame = h('div', `pk-tmap-frame${locked ? ' is-fly-locked' : ''}`);
   const canvas = h('div', 'pk-tmap-canvas');
   const img = document.createElement('img');
   img.className = 'pk-tmap-img pk-px';
@@ -134,10 +214,17 @@ export function createTownMapView({
   playerEl.append(ringEl, headImg);
   canvas.append(img, zonesEl, playerEl);
   frame.appendChild(canvas);
+  if (locked) {
+    // Corner badge on the map itself; the map stays fully visible and browsable.
+    const corner = h('div', 'pk-tmap-lockbadge');
+    corner.dataset.pkFlyBadge = 'locked';
+    corner.append(lockIcon(), h('span', '', '공중날기 잠김 (열람 전용)'));
+    frame.appendChild(corner);
+  }
 
   const infoEl = h('div', 'pk-tmap-info');
   infoEl.setAttribute('aria-live', 'polite');
-  root.append(frame, infoEl);
+  root.append(banner, frame, infoEl);
 
   function layout(image) {
     const [vx, vy, vw, vh] = image.view;
@@ -194,12 +281,26 @@ export function createTownMapView({
 
     if (entry.flyable) {
       const ok = canFly(entry);
-      const btn = h('button', `pk-btn pk-btn-sm pk-tmap-fly${ok ? ' pk-btn-primary' : ''}`,
-        state === 'current' ? '여기 있음'
-          : state === 'locked' ? '미방문'
-            : flyUnlocked ? '공중날기' : '공중날기 잠김');
+      // A visited town while Fly is still locked: an unmistakable lock button, not a plain grey one.
+      const flyLocked = locked && state === 'visited';
+      if (locked) {
+        const badge = h('span', 'pk-tmap-state is-fly-locked');
+        badge.dataset.pkFlyState = 'locked';
+        badge.append(lockIcon(), h('span', '', '공중날기 잠김'));
+        head.appendChild(badge);
+      }
+      const btn = h('button', `pk-btn pk-btn-sm pk-tmap-fly${ok ? ' pk-btn-primary' : ''}${flyLocked ? ' is-fly-locked' : ''}`);
       btn.type = 'button';
       btn.disabled = !ok;
+      if (flyLocked) {
+        btn.dataset.pkFlyLocked = '1';
+        btn.setAttribute('aria-label', '공중날기 잠김 — 자두 격파 후 이용 가능');
+        btn.append(lockIcon(), h('span', '', '공중날기 잠김 — 자두 격파 후 이용 가능'));
+      } else {
+        btn.textContent = state === 'current' ? '여기 있음'
+          : state === 'locked' ? '미방문'
+            : '✈ 공중날기';
+      }
       if (ok) btn.addEventListener('click', () => onFly(entry.flyId));
       infoEl.appendChild(btn);
     }
@@ -271,25 +372,6 @@ export function createTownMapView({
     });
     zoneByEntry.set(entry, zone);
     return zone;
-  }
-
-  /** Centre of the entry's area: its single rect, or the piece nearest the middle of a bent road. */
-  function centerOf(entry) {
-    const bb = bboxOf(entry.rects);
-    const cx = bb[0] + bb[2] / 2;
-    const cy = bb[1] + bb[3] / 2;
-    let best = null;
-    let bestD = Infinity;
-    for (const r of entry.rects) {
-      const rx = r[0] + r[2] / 2;
-      const ry = r[1] + r[3] / 2;
-      const d = (rx - cx) ** 2 + (ry - cy) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = [rx, ry];
-      }
-    }
-    return best || [cx, cy];
   }
 
   function placePlayer(info) {

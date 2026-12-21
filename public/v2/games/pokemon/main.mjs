@@ -36,14 +36,17 @@ import {
   flyTo,
   formatStoryText,
   getMartStock,
+  getMetTrainers,
   getOwnedRepels,
-  getRematchableTrainers,
   getRoadCollectibleCounts,
   getStage,
   getStageGates,
+  getStageNextAction,
   getStageProgressSummary,
+  getStageRevisitSpeaker,
   getTownForStage,
   getTownStageForFly,
+  getTrainerDisplayName,
   healAtMom,
   isRoadStage,
   pickStarter,
@@ -55,6 +58,7 @@ import {
   travelThroughGate,
   useFieldItem,
   usePokemonCenter,
+  withJosa,
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
@@ -256,7 +260,7 @@ export async function mount(host, api) {
     }
     for (const mon of res?.hatched || []) {
       const nameKo = db.pokedex.species[mon.key]?.nameKo || mon.nickname || '포켓몬';
-      toast(`축하합니다! 알이 부화해서 ${nameKo}이(가) 태어났다!`);
+      toast(`축하합니다! 알이 부화해서 ${withJosa(nameKo, '이', '가')} 태어났다!`);
     }
     if (res?.eggCreated) toast('키우미집 할아버지: 맡긴 포켓몬이 알을 가지고 있었단다! (신수마을 키우미집)');
     return res;
@@ -265,10 +269,10 @@ export async function mount(host, api) {
   /** Road item pickups returned by advanceStage. */
   function showRoadFinds(adv) {
     for (const it of adv?.roadItems || []) {
-      toast(`길가에서 ${it.nameKo}${it.qty > 1 ? ` ${it.qty}개` : ''}을(를) 주웠다!`);
+      toast(`길가에서 ${it.qty > 1 ? `${it.nameKo} ${it.qty}개를` : withJosa(it.nameKo, '을', '를')} 주웠다!`);
     }
     if (adv?.hiddenItem) {
-      toast(`다우징 반응! 숨겨진 ${adv.hiddenItem.nameKo}을(를) 발견했다!`);
+      toast(`다우징 반응! 숨겨진 ${withJosa(adv.hiddenItem.nameKo, '을', '를')} 발견했다!`);
     }
   }
 
@@ -692,7 +696,7 @@ export async function mount(host, api) {
             if (liveMon) {
               learnOrReplaceMove(db, liveMon, task.moveSlug, slotIdx);
               const mKo = db.moves[task.moveSlug]?.nameKo || task.moveSlug;
-              toast(`${liveMon.nickname || '포켓몬'}이(가) ${mKo}을(를) 배웠어요!`);
+              toast(`${withJosa(liveMon.nickname || '포켓몬', '이', '가')} ${withJosa(mKo, '을', '를')} 배웠어요!`);
               await persist();
             }
             closeModal();
@@ -718,7 +722,7 @@ export async function mount(host, api) {
               const newName = db.pokedex.species[task.toKey]?.nameKo || '포켓몬';
               if (!rs.pokedexCaught.includes(task.toKey)) rs.pokedexCaught.push(task.toKey);
               if (!rs.pokedexSeen.includes(task.toKey)) rs.pokedexSeen.push(task.toKey);
-              toast(`축하해요! ${oldName}이(가) ${newName}(으)로 진화했어요!`);
+              toast(`축하해요! ${withJosa(oldName, '이', '가')} ${withJosa(newName, '으로', '로')} 진화했어요!`);
               await persist();
             }
             closeModal();
@@ -756,6 +760,7 @@ export async function mount(host, api) {
       canCenter: canUsePokemonCenter(db, rs, world()),
       repelRemaining: rs.repelRemaining || 0,
       routeCleared: summary.phase === 'complete',
+      nextAction: getStageNextAction(db, rs),
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
       devMode: devOn(),
       devNoWild: devOn() && rs.devNoWild === true,
@@ -961,6 +966,8 @@ export async function mount(host, api) {
     }
 
     if (summary.phase === 'wild' || summary.phase === 'trainer') {
+      const nextAct = getStageNextAction(db, rs);
+      const trainerName = getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
       const repelTxt = devOn() && rs.devNoWild && summary.phase === 'wild'
         ? '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.'
         : !devOn() && rs.repelRemaining > 0
@@ -969,12 +976,12 @@ export async function mount(host, api) {
           : `스프레이 효과가 ${rs.repelRemaining}회 남았어요! 탐험 시 트레이너에게 직행합니다.`)
         : (summary.phase === 'wild'
           ? `${stage.nameKo} — 풀숲을 탐험해 야생 포켓몬과 싸우거나 스프레이로 트레이너에게 직행하세요.`
-          : `${stage.nameKo} — 트레이너 ${summary.labelKo}이(가) 승부를 기다리고 있어요!`);
+          : (nextAct.messageKo || `${stage.nameKo} — ${withJosa(trainerName, '이', '가')} 승부를 기다리고 있어요!`));
       stageUI.showSpeaker({
         sprite: summary.phase === 'trainer'
           ? (stage.trainers?.[rs.stageProgress?.trainerIdx || 0]?.sprite || '')
           : '',
-        nameKo: summary.phase === 'trainer' ? summary.labelKo : stage.locationKo,
+        nameKo: summary.phase === 'trainer' ? (nextAct.trainer?.fullNameKo || trainerName) : stage.locationKo,
         text: repelTxt,
         instant,
       });
@@ -992,7 +999,13 @@ export async function mount(host, api) {
         text: trainer?.intro || `${stage.nameKo} 승부가 준비되었습니다!`,
         instant,
       });
-      renderControlsForCurrent('story', { nextLabel: '승부 시작! ▶' });
+      // The button names the battle it opens: a rival match or this stage's boss fight.
+      const bossName = trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || summary.labelKo || '');
+      renderControlsForCurrent('story', {
+        nextLabel: summary.rivalBattle ? '라이벌과 승부 ▶' : '보스전 도전 ▶',
+        nextSub: bossName ? `${bossName} · ${stage.locationKo || stage.nameKo}` : (stage.locationKo || stage.nameKo || ''),
+        nextOpens: 'boss',
+      });
       return;
     }
 
@@ -1002,20 +1015,20 @@ export async function mount(host, api) {
       stageUI.showSpeaker({
         sprite: sp?.sprites?.front || '',
         nameKo: wb?.nameKo || sp?.nameKo || '전설의 포켓몬',
-        text: wb?.intro || `${wb?.nameKo || '전설의 포켓몬'}이(가) 모습을 드러냈습니다!`,
+        text: wb?.intro || `${withJosa(wb?.nameKo || '전설의 포켓몬', '이', '가')} 모습을 드러냈습니다!`,
         instant,
       });
-      renderControlsForCurrent('story', { nextLabel: '전설 배틀 시작! ▶' });
+      renderControlsForCurrent('story', {
+        nextLabel: '전설 배틀 시작! ▶',
+        nextSub: wb?.nameKo || sp?.nameKo || '',
+        nextOpens: 'wildBoss',
+      });
       return;
     }
 
-    // Complete / postgame fallback
-    stageUI.showSpeaker({
-      sprite: 'trainers/champion_cynthia.png',
-      nameKo: stage.nameKo,
-      text: stage.descKo || '다음 구역으로 나아갈 준비가 되었습니다.',
-      instant,
-    });
+    // Cleared story stage shown again (gate / fly back): the stage's own revisit speaker, or nobody —
+    // never a stand-in character (this used to put Cynthia on Lake Verity instead of Cyrus).
+    stageUI.showSpeaker({ ...getStageRevisitSpeaker(db, rs, stage.id), instant });
     const doneGates = getStageGates(db, world(), rs, stage.id, devOn());
     if (doneGates.length && !stage.postgame) {
       renderControlsForCurrent('route', {
@@ -1036,8 +1049,11 @@ export async function mount(host, api) {
     stageUI.showTownScene({
       nameKo: town.nameKo || stage?.locationKo || '',
       subtitleKo: town.subtitleKo || '',
-      image: town.image || '',
+      mapImage: town.mapImage || '',
+      mapId: town.mapId || '',
+      playerGender: rs.playerGender || 'male',
       message,
+      onAction: () => openMenu('map'),
     });
     const extra = {
       town,
@@ -1052,19 +1068,24 @@ export async function mount(host, api) {
 
   /** Met & beaten trainers of this road, for the rematch list. */
   function roadTrainerList(stageId) {
-    return getRematchableTrainers(db, getRegionState(), stageId).map((t) => ({
-      trainerIdx: t.trainerIdx,
-      nameKo: t.trainer?.nameKo || '트레이너',
-      titleKo: t.trainer?.titleKo || '',
-      sprite: t.trainer?.sprite || '',
-      defeated: true,
-    }));
+    // Names come from the current story data (`반바지꼬마 A` / `B`), so same-class trainers stay apart.
+    return getMetTrainers(db, getRegionState(), stageId)
+      .filter((t) => t.rematchable)
+      .map((t) => ({
+        trainerIdx: t.trainerIdx,
+        nameKo: t.nameKo,
+        titleKo: t.titleKo,
+        sprite: t.sprite,
+        defeated: true,
+        rematchable: true,
+      }));
   }
 
   /** Road / dungeon screen: wild search, spray, collected items, nearby facilities, gates, met trainers. */
   function renderRoadView(stage, summary, rs, instant) {
     const cleared = summary.phase === 'complete';
     const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
+    const nextAct = getStageNextAction(db, rs);
     let text;
     if (devOn() && rs.devNoWild && !cleared) {
       text = '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.';
@@ -1076,7 +1097,9 @@ export async function mount(host, api) {
       const left = Math.max(0, (summary.total || 0) - (summary.current || 0));
       text = `${stage.nameKo} — 풀숲을 탐험해 보세요.${left ? ` 야생 포켓몬 ${left}번을 더 만나면 트레이너가 나타나요.` : ''}`;
     } else {
-      text = `${stage.nameKo} — 트레이너 ${summary.labelKo}이(가) 승부를 기다리고 있어요!`;
+      const who = nextAct.trainer?.fullNameKo
+        || getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
+      text = nextAct.messageKo || `${stage.nameKo} — ${withJosa(who, '이', '가')} 승부를 기다리고 있어요!`;
     }
     stageUI.showSpeaker({
       sprite: trainer?.sprite || '',
@@ -1088,7 +1111,7 @@ export async function mount(host, api) {
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
     renderControlsForCurrent(mode, {
       gates,
-      collectibles: getRoadCollectibleCounts(world(), rs, stage.id),
+      collectibles: getRoadCollectibleCounts(world(), rs, stage.id, db),
       town: getTownForStage(world(), stage.id),
       routeCleared: cleared,
       onTravelGate: handleTravelGate,
@@ -1226,7 +1249,7 @@ export async function mount(host, api) {
     const left = Number(getRegionState().bag?.[found.slug] || 0);
     const expired = { ...found, remainingInBag: left };
     if (!(expired.remainingInBag > 0) || devOn()) {
-      toast(`스프레이의 효과가 떨어졌다! ${expired.nameKo}을(를) 모두 소진했다.`);
+      toast(`스프레이의 효과가 떨어졌다! ${withJosa(expired.nameKo, '을', '를')} 모두 소진했다.`);
       onDone?.();
       return;
     }
@@ -1279,10 +1302,10 @@ export async function mount(host, api) {
       });
       const introLine = introText || opts.enemyTrainer?.intro
         || (opts.kind === 'wildBoss'
-          ? `${opts.wildMon?.nickname || '전설의 포켓몬'}이(가) 나타났다!`
+          ? `${withJosa(opts.wildMon?.nickname || '전설의 포켓몬', '이', '가')} 나타났다!`
           : opts.kind === 'wild'
-            ? `야생 ${opts.wildMon?.nickname || '포켓몬'}이(가) 나타났다!`
-            : `${opts.enemyTrainer?.nameKo || '트레이너'}이(가) 승부를 걸어왔다!`);
+            ? `야생 ${withJosa(opts.wildMon?.nickname || '포켓몬', '이', '가')} 나타났다!`
+            : `${withJosa(opts.enemyTrainer?.nameKo || '트레이너', '이', '가')} 승부를 걸어왔다!`);
       lastBattleText = introLine;
       const vb = toViewBattle(battle);
       stageUI.showBattle(db, vb, rs.playerGender || 'male');
@@ -1815,7 +1838,7 @@ export async function mount(host, api) {
     devJumpToStage(rs, stageId);
     closeModal();
     await persist();
-    toast(`${stage.nameKo || stageId}(으)로 이동했어요.`);
+    toast(`${withJosa(stage.nameKo || stageId, '으로', '로')} 이동했어요.`);
     renderCurrentView({ instant: true });
   }
 
@@ -1835,7 +1858,7 @@ export async function mount(host, api) {
       return;
     }
     await persist();
-    toast(`${shiny ? '★ ' : ''}${mon.nickname} Lv.${mon.level}을(를) ${dest === 'pc' ? 'PC 박스' : '파티'}에 추가했어요.`);
+    toast(`${shiny ? '★ ' : ''}${mon.nickname} ${withJosa(`Lv.${mon.level}`, '을', '를')} ${dest === 'pc' ? 'PC 박스' : '파티'}에 추가했어요.`);
   }
 
   /** Dev mode TM pocket: teach any move at once (4 moves already → pick the one to replace). */
@@ -1856,7 +1879,7 @@ export async function mount(host, api) {
         ? rs.activeBattle.playerSide?.team?.find((m) => m.uid === mon.uid)
         : null;
       if (live) live.moves = clone(mon.moves);
-      toast(`${mon.nickname || '포켓몬'}이(가) ${db.moves[moveSlug]?.nameKo || moveSlug}을(를) 배웠어요!`);
+      toast(`${withJosa(mon.nickname || '포켓몬', '이', '가')} ${withJosa(db.moves[moveSlug]?.nameKo || moveSlug, '을', '를')} 배웠어요!`);
       await persist();
       if (live && !busy) renderControlsForCurrent('battle');
     };
@@ -1994,7 +2017,7 @@ export async function mount(host, api) {
           }
           closeModal();
           await persist();
-          toast(`${res.mon.nickname}와(과) 신오 모험을 시작해요!`);
+          toast(`${withJosa(res.mon.nickname, '과', '와')} 신오 모험을 시작해요!`);
           if (res.rival) {
             await startBattle(
               {
@@ -2150,7 +2173,7 @@ export async function mount(host, api) {
               return;
             }
             const res = flyTo(db, rs, locId);
-            toast(res.ok ? `${res.locationKo}(으)로 이동했어요!` : res.reason || '이동할 수 없어요.');
+            toast(res.ok ? `${withJosa(res.locationKo, '으로', '로')} 이동했어요!` : res.reason || '이동할 수 없어요.');
             if (res.ok) {
               rs.currentFlyId = res.flyId;
               closeModal();
@@ -2208,7 +2231,7 @@ export async function mount(host, api) {
             const [picked] = rs.party.splice(idx, 1);
             rs.party.unshift(picked);
             await afterRosterChange(rs, oldLead);
-            toast(`${picked.nickname || '포켓몬'}이(가) 선두가 되었어요!`);
+            toast(`${withJosa(picked.nickname || '포켓몬', '이', '가')} 선두가 되었어요!`);
             reopenIfOpen('party', () => openMenu('party'));
           },
           onReorder: (from, to) => {

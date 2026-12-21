@@ -86,7 +86,8 @@
    "id": "twinleaf",
    "nameKo": "떡잎마을",
    "subtitleKo": "모험이 시작되는 작은 마을",
-   "image": "towns/twinleaf.jpg",
+   "mapId": "TWINLEAF_TOWN",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": false,
    "facilities": [
     "mom"
@@ -100,7 +101,8 @@
    "id": "sandgem",
    "nameKo": "잔모래마을",
    "subtitleKo": "마박사 연구소가 있는 바닷가 마을",
-   "image": "towns/sandgem.png",
+   "mapId": "SANDGEM_TOWN",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -114,7 +116,8 @@
    "id": "jubilife",
    "nameKo": "축복시티",
    "subtitleKo": "신오 최대의 도시",
-   "image": "towns/jubilife.png",
+   "mapId": "JUBILIFE_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center"
@@ -127,7 +130,8 @@
    "id": "oreburgh",
    "nameKo": "무쇠시티",
    "subtitleKo": "탄광과 화석의 도시",
-   "image": "towns/oreburgh.png",
+   "mapId": "OREBURGH_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -141,7 +145,8 @@
    "id": "floaroma",
    "nameKo": "꽃향기마을",
    "subtitleKo": "꽃이 만발한 달콤한 마을",
-   "image": "towns/floaroma.png",
+   "mapId": "FLOAROMA_TOWN",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -156,7 +161,8 @@
    "id": "eterna",
    "nameKo": "영원시티",
    "subtitleKo": "숲과 전설이 깃든 도시",
-   "image": "towns/eterna.png",
+   "mapId": "ETERNA_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -172,7 +178,8 @@
    "id": "hearthome",
    "nameKo": "연고시티",
    "subtitleKo": "콘테스트의 중심 도시",
-   "image": "towns/hearthome.png",
+   "mapId": "HEARTHOME_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -187,7 +194,8 @@
    "id": "solaceon",
    "nameKo": "신수마을",
    "subtitleKo": "키우미집이 있는 마을",
-   "image": "towns/solaceon.png",
+   "mapId": "SOLACEON_TOWN",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -201,7 +209,8 @@
    "id": "veilstone",
    "nameKo": "장막시티",
    "subtitleKo": "백화점과 갤럭시단 본부의 도시",
-   "image": "towns/veilstone.png",
+   "mapId": "VEILSTONE_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -217,7 +226,8 @@
    "id": "pastoria",
    "nameKo": "들판시티",
    "subtitleKo": "습지 옆 초록의 도시",
-   "image": "towns/pastoria.png",
+   "mapId": "PASTORIA_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -232,7 +242,8 @@
    "id": "celestic",
    "nameKo": "봉신마을",
    "subtitleKo": "고대 유적이 잠든 마을",
-   "image": "towns/celestic.png",
+   "mapId": "CELESTIC_TOWN",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center"
@@ -245,7 +256,8 @@
    "id": "canalave",
    "nameKo": "운하시티",
    "subtitleKo": "항구와 도서관의 도시",
-   "image": "towns/canalave.png",
+   "mapId": "CANALAVE_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center",
@@ -259,7 +271,8 @@
    "id": "snowpoint",
    "nameKo": "선단시티",
    "subtitleKo": "눈 덮인 북쪽 도시",
-   "image": "towns/snowpoint.png",
+   "mapId": "SNOWPOINT_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center"
@@ -272,7 +285,8 @@
    "id": "sunyshore",
    "nameKo": "물가시티",
    "subtitleKo": "태양빛 가득한 항구 도시",
-   "image": "towns/sunyshore.png",
+   "mapId": "SUNYSHORE_CITY",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center"
@@ -285,7 +299,8 @@
    "id": "league",
    "nameKo": "포켓몬리그",
    "subtitleKo": "챔피언을 향한 마지막 관문",
-   "image": "towns/pokemon_league.png",
+   "mapId": "POKEMON_LEAGUE",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center"
@@ -302,7 +317,8 @@
    "id": "fight_area",
    "nameKo": "파이트에리어",
    "subtitleKo": "배틀존의 관문",
-   "image": "towns/fight_area.png",
+   "mapId": "FIGHT_AREA",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
     "center"
@@ -316,7 +332,8 @@
    "id": "survival_area",
    "nameKo": "서바이벌에리어",
    "subtitleKo": "배틀존의 야생 지대",
-   "image": "towns/survival_area.png",
+   "mapId": "SURVIVAL_AREA",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": false,
    "facilities": [],
    "stageIds": []
@@ -325,7 +342,8 @@
    "id": "resort_area",
    "nameKo": "리조트에리어",
    "subtitleKo": "배틀존의 휴양지",
-   "image": "towns/resort_area.png",
+   "mapId": "RESORT_AREA",
+   "mapImage": "maps/fly_map.png",
    "hasCenter": false,
    "facilities": [],
    "stageIds": []
@@ -342,6 +360,16 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "ch01_sandgem_lab",
+     "lockReasonKo": "잔모래마을에 먼저 가 보세요"
+    }
    }
   ],
   "ch01_lake_verity": [
@@ -350,6 +378,16 @@
     "labelKo": "201번도로",
     "direction": "forward",
     "kind": "story",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   },
+   {
+    "to": "ch01_rowan_intro",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town",
     "unlock": {
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
@@ -378,6 +416,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch01_rowan_intro",
+    "labelKo": "떡잎마을",
+    "direction": "west",
+    "kind": "town"
    }
   ],
   "ch01_route_202": [
@@ -390,6 +434,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "south",
+    "kind": "town"
    }
   ],
   "ch02_jubilife": [
@@ -441,6 +491,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch02_jubilife",
+    "labelKo": "축복시티",
+    "direction": "west",
+    "kind": "town"
    }
   ],
   "ch02_oreburgh_mine": [
@@ -453,6 +509,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch02_route_203",
+    "labelKo": "203번도로",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch02_oreburgh_gym": [
@@ -465,6 +527,18 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch02_oreburgh_mine",
+    "labelKo": "무쇠탄광",
+    "direction": "south",
+    "kind": "route"
+   },
+   {
+    "to": "ch02_route_203",
+    "labelKo": "203번도로",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch03_route_204": [
@@ -477,6 +551,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch02_jubilife",
+    "labelKo": "축복시티",
+    "direction": "south",
+    "kind": "town"
    }
   ],
   "ch03_valley_windworks": [
@@ -489,6 +569,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch03_route_204",
+    "labelKo": "꽃향기마을",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch04_eterna_forest": [
@@ -501,6 +587,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch03_route_204",
+    "labelKo": "꽃향기마을",
+    "direction": "south",
+    "kind": "route"
    }
   ],
   "ch04_eterna_gym": [
@@ -513,6 +605,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch04_eterna_forest",
+    "labelKo": "영원의숲",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch04_galactic_eterna": [
@@ -525,6 +623,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "back",
+    "kind": "town"
    }
   ],
   "ch05_route_206_207": [
@@ -566,6 +670,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch05_route_206_207",
+    "labelKo": "207번도로",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch05_hearthome_gym": [
@@ -578,6 +688,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch05_hearthome_intro",
+    "labelKo": "연고시티 광장",
+    "direction": "back",
+    "kind": "town"
    }
   ],
   "ch06_route_209": [
@@ -590,6 +706,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch05_hearthome_gym",
+    "labelKo": "연고시티",
+    "direction": "west",
+    "kind": "town"
    }
   ],
   "ch06_route_210_215": [
@@ -602,6 +724,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch06_route_209",
+    "labelKo": "신수마을",
+    "direction": "south",
+    "kind": "route"
    }
   ],
   "ch06_veilstone_gym": [
@@ -614,6 +742,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch06_route_210_215",
+    "labelKo": "215번도로",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch07_route_214_213": [
@@ -626,6 +760,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch06_veilstone_gym",
+    "labelKo": "장막시티",
+    "direction": "north",
+    "kind": "town"
    }
   ],
   "ch07_pastoria_rival": [
@@ -638,6 +778,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "213번도로",
+    "direction": "east",
+    "kind": "route"
    }
   ],
   "ch07_pastoria_gym": [
@@ -650,6 +796,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch07_pastoria_rival",
+    "labelKo": "들판시티 입구",
+    "direction": "back",
+    "kind": "dungeon"
    }
   ],
   "ch08_celestic_ruins": [
@@ -662,6 +814,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch06_route_210_215",
+    "labelKo": "210번도로",
+    "direction": "east",
+    "kind": "route"
    }
   ],
   "ch09_route_218_canalave": [
@@ -674,6 +832,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch02_jubilife",
+    "labelKo": "축복시티",
+    "direction": "east",
+    "kind": "town"
    }
   ],
   "ch09_canalave_gym": [
@@ -686,6 +850,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch09_route_218_canalave",
+    "labelKo": "218번도로",
+    "direction": "east",
+    "kind": "route"
    }
   ],
   "ch09_iron_island": [
@@ -698,6 +868,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch09_canalave_gym",
+    "labelKo": "운하시티",
+    "direction": "back",
+    "kind": "town"
    }
   ],
   "ch10_lake_valor": [
@@ -710,6 +886,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "213번도로",
+    "direction": "south",
+    "kind": "route"
    }
   ],
   "ch10_lake_verity": [
@@ -722,6 +904,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch01_rowan_intro",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town"
    }
   ],
   "ch11_route_216_217": [
@@ -734,6 +922,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch05_hearthome_gym",
+    "labelKo": "연고시티",
+    "direction": "south",
+    "kind": "town"
    }
   ],
   "ch11_snowpoint_gym": [
@@ -746,6 +940,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch11_route_216_217",
+    "labelKo": "217번도로",
+    "direction": "south",
+    "kind": "route"
    }
   ],
   "ch11_lake_acuity": [
@@ -758,6 +958,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch11_snowpoint_gym",
+    "labelKo": "선단시티",
+    "direction": "south",
+    "kind": "town"
    }
   ],
   "ch12_galactic_cyrus": [
@@ -770,6 +976,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch06_veilstone_gym",
+    "labelKo": "장막시티",
+    "direction": "back",
+    "kind": "town"
    }
   ],
   "ch12_galactic_hq": [
@@ -782,6 +994,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch06_veilstone_gym",
+    "labelKo": "장막시티",
+    "direction": "back",
+    "kind": "town"
    }
   ],
   "ch13_mt_coronet_climb": [
@@ -794,6 +1012,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch05_route_206_207",
+    "labelKo": "207번도로",
+    "direction": "south",
+    "kind": "route"
    }
   ],
   "ch13_spear_pillar": [
@@ -806,6 +1030,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch13_mt_coronet_climb",
+    "labelKo": "천관산",
+    "direction": "back",
+    "kind": "route"
    }
   ],
   "ch14_distortion_cyrus": [
@@ -818,6 +1048,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch13_spear_pillar",
+    "labelKo": "창기둥",
+    "direction": "back",
+    "kind": "dungeon"
    }
   ],
   "ch14_distortion_giratina": [
@@ -830,6 +1066,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch13_spear_pillar",
+    "labelKo": "창기둥",
+    "direction": "back",
+    "kind": "dungeon"
    }
   ],
   "ch15_route_222": [
@@ -842,6 +1084,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "213번도로",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch15_sunyshore_gym": [
@@ -854,6 +1102,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch15_route_222",
+    "labelKo": "222번도로",
+    "direction": "west",
+    "kind": "route"
    }
   ],
   "ch16_route_223": [
@@ -866,6 +1120,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch15_sunyshore_gym",
+    "labelKo": "물가시티",
+    "direction": "south",
+    "kind": "town"
    }
   ],
   "ch16_victory_road": [
@@ -878,6 +1138,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch16_route_223",
+    "labelKo": "223번수로",
+    "direction": "south",
+    "kind": "route"
    }
   ],
   "ch17_e4_aaron": [
@@ -890,6 +1156,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch16_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "back",
+    "kind": "route"
    }
   ],
   "ch17_e4_bertha": [
@@ -950,6 +1222,12 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "ch15_sunyshore_gym",
+    "labelKo": "물가시티",
+    "direction": "west",
+    "kind": "town"
    }
   ],
   "pg_stark_mountain": [
@@ -962,9 +1240,22 @@
      "requireCurrentCleared": true,
      "lockReasonKo": "이 구역을 먼저 클리어하세요"
     }
+   },
+   {
+    "to": "pg_fight_area",
+    "labelKo": "파이트에리어",
+    "direction": "south",
+    "kind": "route"
    }
   ],
-  "pg_cynthia_rematch": []
+  "pg_cynthia_rematch": [
+   {
+    "to": "pg_fight_area",
+    "labelKo": "파이트에리어",
+    "direction": "back",
+    "kind": "route"
+   }
+  ]
  },
  "routeItems": {
   "ch01_route_202": {

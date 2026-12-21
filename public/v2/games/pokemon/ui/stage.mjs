@@ -10,6 +10,7 @@ import {
   STATUS_LABELS,
 } from './assets.mjs';
 import { keepScroll } from './battle_controls.mjs';
+import { getSinnohMapInfo, loadSinnohMapInfo, locateOnSinnohMap } from './town_map.mjs';
 
 const QUICK_MENUS = [
   { id: 'map', label: '타운맵' },
@@ -424,20 +425,41 @@ export function createStageUI(host, callbacks = {}) {
     el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['클릭하여 계속 ▼']),
   ]);
 
-  // Town scene: the town's symbol art fills the stage, with a name badge over a soft bottom scrim.
+  // Town scene: the whole Sinnoh town map, uncropped (a wrapper with the image's exact aspect ratio,
+  // contained and centred in the stage), with the current town's blinking cursor, the player's head
+  // on it and a compact name badge in the corner. A click opens the town map.
   const townArt = el('img', { class: 'pk-town-art', alt: '', decoding: 'async', draggable: 'false', hidden: true });
+  const townHere = el('span', { class: 'pk-town-here', 'aria-hidden': 'true', hidden: true });
+  const townHead = el('img', { class: 'pk-town-player-head', alt: '현재 위치', decoding: 'async', draggable: 'false' });
+  const townPlayer = el('div', { class: 'pk-town-player', hidden: true }, [
+    el('span', { class: 'pk-town-player-ring', 'aria-hidden': 'true' }),
+    townHead,
+  ]);
+  // Same crop as the town-map modal (view 20,0,216,168 of the 256x192 art): the DS bottom bar is clipped.
+  // The canvas keeps the full 256x192 coordinate space so cursor/head percentages stay exact.
+  const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townHere, townPlayer]);
+  const townMap = el('div', { class: 'pk-town-map', hidden: true }, [townCanvas]);
   const townName = el('strong', { class: 'pk-town-name' });
   const townSub = el('span', { class: 'pk-town-sub' });
   const townBadge = el('div', { class: 'pk-town-badge' }, [townName, townSub]);
   let townAction = null;
+  let townMapToken = 0;
+  const runTownAction = () => {
+    if (pendingOverlay || typeof townAction !== 'function') return;
+    townAction();
+  };
   const townLayer = el('div', {
     class: 'pk-town-layer',
     hidden: true,
-    onClick: () => {
-      if (pendingOverlay || typeof townAction !== 'function') return;
-      townAction();
+    // No focus on tap: a focused layer that is later hidden makes iOS Safari jump to the top.
+    onMousedown: (ev) => ev.preventDefault(),
+    onClick: runTownAction,
+    onKeydown: (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      runTownAction();
     },
-  }, [townArt, el('div', { class: 'pk-town-scrim', 'aria-hidden': 'true' }), townBadge]);
+  }, [townMap, townBadge]);
 
   const stageEl = el('div', { class: 'pk-stage' }, [
     bgImg,
@@ -1185,17 +1207,53 @@ export function createStageUI(host, callbacks = {}) {
     stageEl.classList.remove('is-town', 'has-town-art');
     townLayer.hidden = true;
     townAction = null;
+    townMapToken += 1;
+  }
+
+  /** Puts the current-town cursor and the player's head on the map wrapper (% of the map image). */
+  function placeTownMarker(mapId, gender) {
+    const token = ++townMapToken;
+    const put = (info) => {
+      if (token !== townMapToken) return;
+      const spot = locateOnSinnohMap(info, mapId);
+      townHere.hidden = !spot;
+      townPlayer.hidden = !spot;
+      if (!spot) {
+        delete townMap.dataset.pkTownMapId;
+        return;
+      }
+      townMap.dataset.pkTownMapId = spot.id;
+      Object.assign(townHere.style, spot.box);
+      townPlayer.style.left = spot.center.left;
+      townPlayer.style.top = spot.center.top;
+      townPlayer.style.width = spot.headWidth;
+      townPlayer.dataset.gender = gender;
+      setImgIfChanged(townHead, assetUrlFn(`ui/map/head_${gender}.png`));
+    };
+    const cached = getSinnohMapInfo();
+    if (cached) {
+      put(cached);
+      return;
+    }
+    townHere.hidden = true;
+    townPlayer.hidden = true;
+    loadSinnohMapInfo().then(put, () => {});
   }
 
   /**
-   * Town hub scene: `assets/<image>` fills the stage (Pt PNG = pixelated, JPG = smooth) under a name
-   * badge; battle sprites, pads, shadow, HUDs and ball trays are hidden (`.pk-stage.is-town`).
-   * Without `image` the current backdrop stays and only the badge is drawn.
-   * `message` goes to the dialogue box, `locationKo` to the header; `onAction` runs on an art click.
+   * Town hub scene: the whole region map `assets/<mapImage>` (256x192 fly map) is shown uncropped and
+   * undistorted in the middle of the stage, with the town `mapId` (a `sinnoh_map_info.json` id)
+   * highlighted by a blinking cursor and the player's head, plus a compact name badge in the corner.
+   * Battle sprites, pads, shadow, HUDs and ball trays are hidden (`.pk-stage.is-town`).
+   * Without `mapImage` the current backdrop stays and only the badge is drawn.
+   * `message` goes to the dialogue box, `locationKo` to the header; `onAction` runs on a map click.
    */
   function showTownScene({
     nameKo = '',
     subtitleKo = '',
+    mapImage = '',
+    mapId = '',
+    playerGender,
     image = '',
     locationKo,
     message,
@@ -1216,11 +1274,20 @@ export function createStageUI(host, callbacks = {}) {
     enemyActor.hidden = true;
     playerActor.hidden = true;
 
-    const rel = image ? String(image).replace(/^\.?\//, '').replace(/^assets\//, '') : '';
+    const picked = mapImage || image;
+    const rel = picked ? String(picked).replace(/^\.?\//, '').replace(/^assets\//, '') : '';
     stageEl.classList.toggle('has-town-art', Boolean(rel));
-    townArt.classList.toggle('is-smooth', Boolean(rel) && !/\.png(\?|#|$)/i.test(rel));
     setImgIfChanged(townArt, rel ? assetUrlFn(rel) : '');
-    townArt.alt = rel && nameKo ? `${nameKo} 전경` : '';
+    townArt.alt = rel ? `신오지방 타운맵${nameKo ? ` — 현재 위치 ${nameKo}` : ''}` : '';
+    townMap.hidden = !rel;
+    if (rel && mapId) {
+      const gender = (playerGender || playerGenderState) === 'female' ? 'female' : 'male';
+      placeTownMarker(String(mapId), gender);
+    } else {
+      townMapToken += 1;
+      townHere.hidden = true;
+      townPlayer.hidden = true;
+    }
     if (!rel && !lastBg) setBackdrop({});
 
     townName.textContent = nameKo || '';
@@ -1229,6 +1296,15 @@ export function createStageUI(host, callbacks = {}) {
     townBadge.hidden = !nameKo && !subtitleKo;
     townAction = typeof onAction === 'function' ? onAction : null;
     townLayer.classList.toggle('is-clickable', Boolean(townAction));
+    if (townAction) {
+      townLayer.setAttribute('role', 'button');
+      townLayer.setAttribute('tabindex', '0');
+      townLayer.setAttribute('aria-label', `${nameKo ? `${nameKo} — ` : ''}타운맵 열기`);
+    } else {
+      townLayer.removeAttribute('role');
+      townLayer.removeAttribute('tabindex');
+      townLayer.removeAttribute('aria-label');
+    }
     townLayer.hidden = false;
 
     if (locationKo !== undefined) locationEl.textContent = locationKo || '';
@@ -1250,7 +1326,7 @@ export function createStageUI(host, callbacks = {}) {
       const title = t.titleKo || '';
       const name = t.nameKo || '트레이너';
       const full = title && title !== name ? `${title} ${name}` : name;
-      const locked = t.defeated === false || !canRematch;
+      const locked = t.defeated === false || t.rematchable === false || !canRematch;
       const src = t.sprite ? trainerSpriteFn(t.sprite) : '';
       const icon = el('span', { class: 'pk-road-trainer-re', 'aria-hidden': 'true' });
       icon.innerHTML = REMATCH_SVG;

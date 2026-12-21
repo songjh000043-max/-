@@ -1,14 +1,34 @@
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const URL = 'http://127.0.0.1:4173/v2/';
+const faviconUrl = new globalThis.URL('/favicon.ico', URL).href;
+const test = base.extend({
+  browserErrors: [async ({ page }, use) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() !== 'error') return;
+      if (message.location().url === faviconUrl && message.text().includes('404')) return;
+      errors.push(message.text());
+    });
+    await page.addInitScript(() => {
+      document.addEventListener('error', event => {
+        if (event.target instanceof HTMLImageElement) console.error('Image failed to load', event.target.src);
+      }, true);
+    });
+    await use();
+    expect(errors, 'Console, page and image load errors').toEqual([]);
+  }, { auto: true }],
+});
+
 test.use({ actionTimeout: 8000 });
 
-const URL = 'http://127.0.0.1:4173/v2/';
 const SHOT_DIR = process.env.PK_SHOTS_DIR || '';
 const LEGACY_SHOT_DIR = SHOT_DIR ? path.join(SHOT_DIR, 'legacy') : '';
 if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
-async function snap(page, fname, dir = SHOT_DIR) {
+async function snap(page, fname, dir = SHOT_DIR, options = {}) {
   if (!dir) return;
   fs.mkdirSync(dir, { recursive: true });
   const toast = page.locator('#toast');
@@ -16,7 +36,7 @@ async function snap(page, fname, dir = SHOT_DIR) {
     await toast.evaluate((el) => el.click());
     await expect(toast).toBeHidden();
   }
-  await page.screenshot({ path: path.join(dir, fname), animations: 'disabled' });
+  await page.screenshot({ path: path.join(dir, fname), animations: 'disabled', ...options });
 }
 
 async function capture(page) {
@@ -1433,6 +1453,10 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
 });
 
 test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ page }) => {
+  const townArtRequests = [];
+  page.on('request', request => {
+    if (new globalThis.URL(request.url()).pathname.includes('/assets/towns/')) townArtRequests.push(request.url());
+  });
   await page.addInitScript(() => { window.__pkFastAnim = true; });
   await openSite(page);
   await enableGameAndOpen(page);
@@ -1469,8 +1493,58 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     }, stageId);
   }
 
+  async function assertTownMap(id) {
+    const layer = page.locator('.pk-town-layer.is-clickable');
+    const map = layer.locator(`.pk-town-map[data-pk-town-map-id="${id}"]`);
+    const art = map.locator('img.pk-town-art[src$="maps/fly_map.png"]');
+    await expect(art).toBeVisible();
+    await expect(map.locator('img.pk-town-player-head[src*="ui/map/head_"]')).toBeVisible();
+    await assertNoBrokenImages(page, id);
+    const geometry = await art.evaluate(img => {
+      const bounds = img.getBoundingClientRect();
+      const clip = img.closest('.pk-town-map').getBoundingClientRect();
+      const wrap = img.closest('.pk-town-map');
+      const head = wrap.querySelector('.pk-town-player-head').getBoundingClientRect();
+      const here = wrap.querySelector('.pk-town-here').getBoundingClientRect();
+      const nx = (v) => (v - bounds.left) / bounds.width * 256;
+      const ny = (v) => (v - bounds.top) / bounds.height * 192;
+      return {
+        clipRatioError: Math.abs(clip.width / clip.height - 216 / 168),
+        headInHere: Math.abs((head.left + head.right) / 2 - (here.left + here.right) / 2) < here.width / 2 + 8
+          && Math.abs((head.top + head.bottom) / 2 - (here.top + here.bottom) / 2) < here.height / 2 + 8,
+        viewOrigin: [nx(clip.left), ny(clip.top), nx(clip.right), ny(clip.bottom)].map(v => Math.round(v)),
+        layerBg: getComputedStyle(img.closest('.pk-town-layer')).backgroundColor,
+        naturalSize: [img.naturalWidth, img.naturalHeight],
+        ratioError: Math.abs(bounds.width - bounds.height * img.naturalWidth / img.naturalHeight),
+        // Map body (modal view) must sit fully inside the stage layer: 0px clipping of the map body.
+        crop: (() => {
+          const L = img.closest('.pk-town-layer').getBoundingClientRect();
+          return [L.left - clip.left, clip.right - L.right, L.top - clip.top, clip.bottom - L.bottom]
+            .map(px => Math.max(0, Math.round(px)));
+        })(),
+        // The art must fully cover the visible window (no gap showing the layer behind it).
+        uncovered: [bounds.left - clip.left, clip.right - bounds.right, bounds.top - clip.top, clip.bottom - bounds.bottom]
+          .map(px => Math.max(0, Math.round(px))),
+      };
+    });
+    expect(geometry.naturalSize).toEqual([256, 192]);
+    expect(geometry.ratioError).toBeLessThan(0.1);
+    expect(geometry.crop).toEqual([0, 0, 0, 0]);
+    expect(geometry.uncovered).toEqual([0, 0, 0, 0]);
+    expect(geometry.clipRatioError).toBeLessThan(0.01);
+    expect(geometry.viewOrigin).toEqual([20, 0, 236, 168]);
+    expect(geometry.headInHere).toBe(true);
+    expect(geometry.layerBg).toBe('rgb(24, 164, 189)');
+    return layer;
+  }
+
+  const wave3Dir = SHOT_DIR && path.join(SHOT_DIR, 'wave3');
   await visit('ch01_rowan_intro');
-  await expect(page.locator('img[src$="twinleaf.jpg"]:visible')).toBeVisible();
+  const twinleafMap = await assertTownMap('TWINLEAF_TOWN');
+  await snap(page, '03_town_twinleaf_fullmap.png', wave3Dir);
+  await twinleafMap.click();
+  await expect(modal('town-map')).toBeVisible();
+  await modal('town-map').locator('.pk-close-btn').click();
   await expect(facility('mom')).toContainText('엄마의 집');
   await expect(facility('center')).toHaveCount(0);
   await facility('mom').click();
@@ -1487,6 +1561,107 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await expect(canalaveGate).toBeDisabled();
   await expect(canalaveGate).toContainText(/배지 5개 이상.*봉신마을/);
   await snap(page, '02_town_jubilife_gates.png');
+
+  const jubilifeMap = await assertTownMap('JUBILIFE_CITY');
+  await snap(page, '04_town_jubilife_fullmap.png', wave3Dir);
+  await jubilifeMap.click();
+  const townMap = modal('town-map');
+  await expect(townMap.locator('.pk-tmap.is-fly-locked[data-pk-fly="locked"]')).toBeVisible();
+  await expect(townMap.locator('[data-pk-fly-banner="locked"]')).toContainText('장막시티 관장 자두 격파 후 해금');
+  await expect(townMap.locator('.pk-tmap-frame.is-fly-locked .pk-tmap-lockbadge')).toContainText('공중날기 잠김');
+  await townMap.getByRole('button', { name: '떡잎마을', exact: true }).click();
+  const fly = townMap.locator('.pk-tmap-fly.is-fly-locked[data-pk-fly-locked="1"]');
+  await expect(fly).toContainText('공중날기 잠김');
+  await expect(fly).toBeDisabled();
+  await snap(page, '05_townmap_fly_locked.png', wave3Dir);
+  await townMap.locator('.pk-close-btn').click();
+
+  const desktopViewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await assertTownMap('JUBILIFE_CITY');
+  for (const w of [390, 320]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    const over = await page.locator('.pk-gate-btn').evaluateAll(btns => btns.map(b => {
+      const card = b.getBoundingClientRect();
+      const worst = [b, ...b.querySelectorAll('*')].reduce((m, n) => Math.max(m, n.scrollWidth - n.clientWidth), 0);
+      const inner = [...b.querySelectorAll('*')].reduce((m, n) => Math.max(m, n.getBoundingClientRect().right - card.right), -999);
+      return { id: b.dataset.pkGate, overflow: b.scrollWidth - b.clientWidth, worst, inner };
+    }));
+    expect(over.length).toBeGreaterThan(0);
+    for (const o of over) {
+      expect(o.overflow, `${o.id}@${w}`).toBeLessThanOrEqual(0);
+      expect(o.worst, `${o.id}@${w}`).toBeLessThanOrEqual(0);
+      expect(o.inner, `${o.id}@${w}`).toBeLessThanOrEqual(0);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await snap(page, '06_mobile_390_town_fullmap.png', wave3Dir, { fullPage: true });
+  await page.setViewportSize(desktopViewport);
+
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    rs.stageId = 'ch02_route_203';
+    rs.stageProgress = { dialogueIdx: 4, wildWins: 2, wildSteps: 1, trainerIdx: 2 };
+    rs.metTrainers.ch02_route_203 = [0, 1];
+    rs.collectedItems.push('ch02_route_203_f1');    rs.collectedHiddenItems.push('ch02_route_203_h1');
+    await debug.setState(save);
+  });
+  const back = page.locator('[data-pk-gate="ch02_jubilife"].is-return[data-pk-gate-dir="back"]');
+  await expect(back).toBeEnabled();
+  await expect(back).toContainText(/←\s*축복시티/);
+  const trainers = page.locator('.pk-road-trainers .pk-road-trainer-name');
+  await expect(trainers).toHaveText(['반바지꼬마 A', '반바지꼬마 B']);
+  const road = page.locator('.pk-ctrl-road');
+  const trainerButton = road.locator('[data-pk-action="wild"][data-pk-opens="trainer"]');
+  await expect(trainerButton).toContainText('트레이너와 승부');
+  await expect(road.getByText('야생 포켓몬 찾기', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.pk-root')).not.toContainText(/이\(가\)|은\(는\)|을\(를\)/);
+  for (const [id, name, qty] of [['repel', '벌레회피스프레이', '×2'], ['star-piece', '별의조각', '×1']]) {
+    const chip = road.locator(`[data-pk-road-item="${id}"]`);
+    await expect(chip.locator('img.pk-road-item-icon')).toBeVisible();
+    await expect(chip.locator('.pk-road-item-name')).toHaveText(name);
+    await expect(chip.locator('.pk-road-item-qty')).toHaveText(qty);
+  }
+  await expect(road.locator('[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨김');
+  const before = await region();
+  await back.click();
+  await expect(page.locator('.pk-ctrl-town')).toBeVisible();
+  await page.locator('[data-pk-gate="ch02_route_203"]').click();
+  await expect(trainerButton).toBeVisible();
+  await expect.poll(async () => {
+    const { stageProgress, metTrainers, collectedItems, collectedHiddenItems } = await region();
+    return { stageProgress, metTrainers, collectedItems, collectedHiddenItems };
+  }).toMatchObject({
+    stageProgress: before.stageProgress,
+    metTrainers: before.metTrainers,
+    collectedItems: before.collectedItems,
+    collectedHiddenItems: before.collectedHiddenItems,
+  });
+  await snap(page, '02_route203_gate_cta_items_ab.png', wave3Dir);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(trainerButton).toBeVisible();
+  await snap(page, '07_mobile_390_route203.png', wave3Dir, { fullPage: true });
+  await page.setViewportSize(desktopViewport);
+
+  const dialogue = page.locator('.pk-dialogue');
+  const cyrus = page.locator('.pk-sprite-enemy[src$="/galactic_boss.png"]');
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.regions.sinnoh.stageId = 'ch01_lake_verity';
+    save.regions.sinnoh.stageProgress = { dialogueIdx: 3 };
+    await debug.setState(save);
+  });
+  for (const idx of [3, 4, 5]) {
+    await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(idx);
+    await expect(cyrus).toBeVisible();
+    if (idx === 4) await snap(page, '01_lake_verity_cyrus.png', wave3Dir);
+    if (idx < 5) await dialogue.click();
+  }
+  await visit('ch01_lake_verity');
+  await expect(page.locator('.pk-sprite-enemy[src$="/champion_cynthia.png"]:visible')).toHaveCount(0);
 
   let herbShot;
   for (const [stage, id, panel, title] of [
@@ -1558,6 +1733,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     }
     await current.getByRole('button', { name: '닫기', exact: true }).first().click();
   }
+  expect(townArtRequests).toEqual([]);
 });
 
 test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch', async ({ page }) => {
