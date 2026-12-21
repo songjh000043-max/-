@@ -5361,3 +5361,233 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   overflow-wrap: anywhere;
   line-height: 1.3;
 }
+
+/* ------------------------------------------------------------------ */
+/* Narrow game window (study split pane ~300-440px, phones): text is   */
+/* never below 11px; the layout changes instead (rows, columns, the    */
+/* less important words hidden). Wide windows keep their look.         */
+/* ------------------------------------------------------------------ */
+.game-host[data-game="pokemon"] .pk-root {
+  container: pk-root / inline-size;
+}
+
+.game-host[data-game="pokemon"] .pk-nobr {
+  white-space: nowrap;
+}
+
+@container pk-root (max-width: 440px) {
+  /* Header: place + speed switch on one row, the stat pills on the second. */
+  .game-host[data-game="pokemon"] .pk-header {
+    justify-content: flex-start;
+    gap: 5px 6px;
+  }
+  .game-host[data-game="pokemon"] .pk-header-right { display: contents; }
+  .game-host[data-game="pokemon"] .pk-header-left { flex: 1 1 auto; flex-wrap: nowrap; }
+  .game-host[data-game="pokemon"] .pk-header-toggles { order: 1; margin-left: auto; }
+  .game-host[data-game="pokemon"] .pk-header-right > :not(.pk-header-toggles) { order: 2; }
+  /* Line break between the two rows (its own empty flex line; the margin cancels one row gap). */
+  .game-host[data-game="pokemon"] .pk-header::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+    margin-bottom: -5px;
+  }
+  .game-host[data-game="pokemon"] .pk-header .pk-stat-pill { font-size: 11px; padding: 2px 7px; }
+  .game-host[data-game="pokemon"] .pk-location { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+  /* Quick menu: all seven buttons in one row ('트레이너 카드' → '카드'). */
+  .game-host[data-game="pokemon"] .pk-root .pk-quick-menu { overflow: visible; gap: 4px; }
+  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn,
+  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn:nth-child(n + 5) {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px 2px;
+    font-size: 12px;
+  }
+  .game-host[data-game="pokemon"] .pk-quick-long { display: none; }
+
+  /* Route progress: the label and the step chips wrap instead of shrinking. */
+  .game-host[data-game="pokemon"] .pk-progress-bar { flex-wrap: wrap; row-gap: 3px; padding: 4px 8px; }
+  .game-host[data-game="pokemon"] .pk-progress-label { flex: 1 1 auto; }
+  .game-host[data-game="pokemon"] .pk-progress-track { flex: 0 1 auto; }
+  .game-host[data-game="pokemon"] .pk-step-dot { font-size: 11px; overflow: visible; }
+
+  /* Road / gates / dialogue small print. */
+  .game-host[data-game="pokemon"] .pk-ctrl-road .pk-cmd-btn small,
+  .game-host[data-game="pokemon"] .pk-gate-sub,
+  .game-host[data-game="pokemon"] .pk-road-item-tag,
+  .game-host[data-game="pokemon"] .pk-dialogue-skip,
+  .game-host[data-game="pokemon"] .pk-dialogue-progress,
+  .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-trainer-title { font-size: 11px; }
+  .game-host[data-game="pokemon"] .pk-gate-sub { text-wrap: balance; }
+  .game-host[data-game="pokemon"] .pk-gate-sub > span:not(.pk-gate-lock) { min-width: 0; }
+}
+
+/* Battle HUD: crisp numbers and labels like the original HUD. */
+@container pk-view (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-hud { width: min(47%, 222px); padding: 5px 8px; gap: 2px; }
+  .game-host[data-game="pokemon"] .pk-hud-name { font-size: 12px; }
+  .game-host[data-game="pokemon"] .pk-hud-lv { font-size: 11.5px; }
+  .game-host[data-game="pokemon"] .pk-hp-tag { font-size: 11px; letter-spacing: 0; }
+  .game-host[data-game="pokemon"] .pk-hp-text { font-size: 11.5px; }
+  .game-host[data-game="pokemon"] .pk-hud-meta { min-height: 14px; }
+  .game-host[data-game="pokemon"] .pk-stage-chip,
+  .game-host[data-game="pokemon"] .pk-status-chip,
+  .game-host[data-game="pokemon"] .pk-weather-pill { font-size: 11px; }
+}
+
+/* Battle controls: moves, bag and party cards. */
+@container pk-ctrl (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-type-chip,
+  .game-host[data-game="pokemon"] .pk-eff-badge,
+  .game-host[data-game="pokemon"] .pk-party-lv,
+  .game-host[data-game="pokemon"] .pk-party-hp,
+  .game-host[data-game="pokemon"] .pk-status-chip { font-size: 11px; }
+
+  .game-host[data-game="pokemon"] .pk-bag-list { grid-template-columns: minmax(0, 1fr); }
+  .game-host[data-game="pokemon"] .pk-bag-eff { font-size: 11px; white-space: normal; word-break: keep-all; }
+
+  /* Party card: the name gets the whole first row; Lv and HP share the last one. */
+  .game-host[data-game="pokemon"] .pk-party-btn { gap: 6px; padding: 5px 7px; }
+  .game-host[data-game="pokemon"] .pk-party-icon { width: 28px; height: 28px; }
+  .game-host[data-game="pokemon"] .pk-party-info {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 4px;
+    row-gap: 2px;
+  }
+  .game-host[data-game="pokemon"] .pk-party-btn .pk-party-top,
+  .game-host[data-game="pokemon"] .pk-party-btn .pk-party-bottom { display: contents; }
+  .game-host[data-game="pokemon"] .pk-party-name { grid-column: 1 / -1; grid-row: 1; }
+  .game-host[data-game="pokemon"] .pk-party-info:has(.pk-status-chip) .pk-party-name { grid-column: 1; }
+  .game-host[data-game="pokemon"] .pk-party-info > .pk-hp-track { grid-column: 1 / -1; grid-row: 2; }
+  .game-host[data-game="pokemon"] .pk-party-lv { grid-column: 1; grid-row: 3; }
+  .game-host[data-game="pokemon"] .pk-party-hp { grid-column: 2; grid-row: 3; text-align: right; }
+  .game-host[data-game="pokemon"] .pk-party-info .pk-status-chip { grid-column: 2; grid-row: 1; justify-self: end; }
+  .game-host[data-game="pokemon"] .pk-active-tag { display: none; }
+}
+
+/* Menus (bag, party, PC, Pokédex …) in a narrow window. */
+@container pk-modal (max-width: 440px) {
+  /* Bag: pocket tabs wrap instead of scrolling out of sight. */
+  .game-host[data-game="pokemon"] .pk-modal .pk-tabs.pk-bagx-tabs { flex-wrap: wrap; overflow: visible; }
+
+  /* Pokédex: counters and the national-dex hint wrap to a second row. */
+  .game-host[data-game="pokemon"] .pk-modal .pk-dexx-banner { flex-wrap: wrap; row-gap: 4px; }
+
+  /* PC: party in 2 columns so names are never cut; compact pills. */
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-party-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-pname { font-size: 13px; }
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-plv { font-size: 11px; }
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-pill { padding: 4px 10px; gap: 6px; font-size: 12.5px; }
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-pill-k { padding-right: 6px; }
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-lv,
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-boxcell-n,
+  .game-host[data-game="pokemon"] .pk-modal .pk-pcx-hit,
+  .game-host[data-game="pokemon"] .pk-modal .pk-nat,
+  .game-host[data-game="pokemon"] .pk-modal .pk-iv-v,
+  .game-host[data-game="pokemon"] .pk-modal .pk-mvrow-pp small,
+  .game-host[data-game="pokemon"] .pk-modal .pk-evcard-total,
+  .game-host[data-game="pokemon"] .pk-modal .pk-ivev-row.is-head { font-size: 11px; }
+
+  /* Detail: move facts and the held-item hint wrap instead of being cut. */
+  .game-host[data-game="pokemon"] .pk-modal .pk-mvrow-meta,
+  .game-host[data-game="pokemon"] .pk-modal .pk-mdv-held-text .pk-xs {
+    white-space: normal;
+    word-break: keep-all;
+    overflow: visible;
+  }
+}
+
+/* Pokémon detail layer (party / PC): its own container, outside the modal box. */
+@container pk-detail (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-nat,
+  .game-host[data-game="pokemon"] .pk-iv-v,
+  .game-host[data-game="pokemon"] .pk-mvrow-pp small,
+  .game-host[data-game="pokemon"] .pk-evcard-total,
+  .game-host[data-game="pokemon"] .pk-ivev-row.is-head { font-size: 11px; }
+  .game-host[data-game="pokemon"] .pk-mvrow-meta,
+  .game-host[data-game="pokemon"] .pk-mdv-held-text .pk-xs {
+    white-space: normal;
+    word-break: keep-all;
+    overflow: visible;
+  }
+}
+
+/* Story dialogue in a narrow stage: the speaker name and "건너뛰기" share the first row
+   (no fixed 120px reserve), so short windows don't cut the name. */
+@container pk-view (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-dialogue.is-story { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+  .game-host[data-game="pokemon"] .pk-dialogue.is-story .pk-speaker-tag { grid-column: 1; max-width: 100%; }
+  .game-host[data-game="pokemon"] .pk-dialogue.is-story .pk-dialogue-text { grid-column: 1 / -1; }
+  .game-host[data-game="pokemon"] .pk-dialogue.is-story .pk-dialogue-meta { position: static; grid-column: 2; grid-row: 1; }
+}
+
+/* Narrow AND short window (e.g. study split pane at 1440×620): one header row (place · points ·
+   speed), the route progress as the header's second line, tighter gaps. Badges and money are in
+   the trainer card. Tall or wide windows are untouched. */
+@container pk-root (max-width: 440px) {
+  @media (max-height: 700px) {
+    .game-host[data-game="pokemon"] .pk-root { gap: 4px; }
+    .game-host[data-game="pokemon"] .pk-header { flex-wrap: nowrap; padding: 4px 6px 4px 9px; }
+    .game-host[data-game="pokemon"] .pk-header::after { display: none; }
+    .game-host[data-game="pokemon"] .pk-header-left { flex: 1 1 auto; min-width: 0; }
+    .game-host[data-game="pokemon"] .pk-header .pk-badge-pill,
+    .game-host[data-game="pokemon"] .pk-header .pk-money-pill,
+    .game-host[data-game="pokemon"] .pk-chapter { display: none; }
+    .game-host[data-game="pokemon"] .pk-header-right > :not(.pk-header-toggles) { order: 1; flex: none; }
+    .game-host[data-game="pokemon"] .pk-header-toggles { order: 2; margin-left: 0; min-height: 26px; }
+    .game-host[data-game="pokemon"] .pk-header .pk-points-pill { min-height: 24px; }
+    /* Progress bar right under the header, drawn as its second line. */
+    .game-host[data-game="pokemon"] .pk-root > * { order: 3; }
+    .game-host[data-game="pokemon"] .pk-root > .pk-header { order: 0; }
+    .game-host[data-game="pokemon"] .pk-root > .pk-progress-bar { order: 1; }
+    .game-host[data-game="pokemon"] .pk-root > .pk-quick-menu { order: 2; }
+    .game-host[data-game="pokemon"] .pk-root:has(> .pk-progress-bar:not([hidden])) > .pk-header {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+    .game-host[data-game="pokemon"] .pk-root > .pk-progress-bar {
+      margin-top: -4px;
+      border-top: 0;
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+    }
+    .game-host[data-game="pokemon"] .pk-root .pk-quick-btn,
+    .game-host[data-game="pokemon"] .pk-root .pk-quick-btn:nth-child(n + 5) { min-height: 30px; padding-block: 3px; }
+    .game-host[data-game="pokemon"] .pk-progress-bar { min-height: 24px; padding-block: 2px; }
+    .game-host[data-game="pokemon"] .pk-dialogue {
+      --pk-dlg-tag-h: 18px;
+      min-height: calc(var(--pk-dlg-tag-h) + 4px + var(--pk-dlg-font) * var(--pk-dlg-lh) * 2 + 17px);
+      padding-top: 8px;
+      padding-bottom: 9px;
+    }
+    /* Buttons area: the reserve (tallest battle panel) shrinks with tighter buttons. */
+    .game-host[data-game="pokemon"] .pk-controls-slot { min-height: 168px; }
+    .game-host[data-game="pokemon"] .pk-ctrl-panel { padding: 8px; }
+    .game-host[data-game="pokemon"] .pk-cmd-btn { min-height: 48px; }
+    .game-host[data-game="pokemon"] .pk-btn.pk-move-btn { min-height: 50px; padding-block: 6px; }
+    .game-host[data-game="pokemon"] .pk-party-btn { min-height: 50px; }
+    .game-host[data-game="pokemon"] .pk-ctrl-road,
+    .game-host[data-game="pokemon"] .pk-ctrl-town,
+    .game-host[data-game="pokemon"] .pk-ctrl-dialogue-gates { gap: 5px; padding: 7px; }
+    .game-host[data-game="pokemon"] .pk-ctrl-road .pk-cmd-btn { min-height: 46px; padding-block: 5px; }
+    .game-host[data-game="pokemon"] .pk-road-strip .pk-facility-chip { min-height: 24px; }
+    .game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-btn { min-height: 40px; padding-block: 4px; }
+    .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-btn { min-height: 34px; padding-block: 4px; }
+    .game-host[data-game="pokemon"] .pk-dialogue-meta { top: 8px; }
+  }
+}
+
+/* Narrow window: Korean words never split mid-word (long tokens still break to avoid overflow). */
+@container pk-root (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-root > * { word-break: keep-all; overflow-wrap: break-word; }
+}
+@container pk-modal (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-modal > * { word-break: keep-all; overflow-wrap: break-word; }
+  .game-host[data-game="pokemon"] .pk-modal .pk-dexx-banner { flex: 1 1 100%; min-width: 0; }
+  .game-host[data-game="pokemon"] .pk-modal .pk-dexx-lockhint { white-space: normal; }
+}
+@container pk-detail (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-pcx-layer-card > * { word-break: keep-all; overflow-wrap: break-word; }
+}

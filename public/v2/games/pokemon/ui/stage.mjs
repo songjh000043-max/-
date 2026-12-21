@@ -18,7 +18,7 @@ const QUICK_MENUS = [
   { id: 'party', label: '포켓몬' },
   { id: 'pc', label: 'PC' },
   { id: 'pokedex', label: '도감' },
-  { id: 'cards', label: '트레이너 카드' },
+  { id: 'cards', label: '트레이너 카드', short: '카드' },
   { id: 'regions', label: '지방' },
 ];
 
@@ -56,7 +56,7 @@ const REPEL_SHORT_KO = {
   'super-repel': '실버',
   'max-repel': '골드',
 };
-const FIT_MIN_STAGE_H = 180; // smallest stage height (px) the fit-to-screen rule shrinks to
+const FIT_MIN_STAGE_H = 140; // smallest stage height (px) the fit-to-screen rule shrinks to
 const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
 const REMATCH_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
   + '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
@@ -328,8 +328,12 @@ export function createStageUI(host, callbacks = {}) {
         type: 'button',
         class: 'pk-quick-btn',
         dataset: { menu: m.id },
+        // A narrow game window hides the long part ('트레이너 ') so all seven buttons fit one row.
+        'aria-label': m.short ? m.label : null,
         onClick: () => onOpenMenu(m.id),
-      }, [m.label]);
+      }, m.short
+        ? [el('span', {}, [el('span', { class: 'pk-quick-long' }, [m.label.slice(0, -m.short.length)]), m.short])]
+        : [m.label]);
       quickButtons.set(m.id, btn);
       return btn;
     }),

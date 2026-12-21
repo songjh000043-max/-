@@ -1273,15 +1273,15 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
     const u = gate.unlock || {};
     const reasons = [];
     if (u.requireCurrentCleared && !isStageCleared(db, regionState, id)) {
-      reasons.push('이 구역을 먼저 클리어하세요');
+      reasons.push(stage?.trainers?.length ? '트레이너를 모두 이기면 열려요' : '이곳 이야기를 마치면 열려요');
     }
     for (const need of [].concat(u.requireStageCleared || [])) {
       if (need && !isStageCleared(db, regionState, need)) {
-        reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need} 클리어가 필요합니다`);
+        reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need} 이후에 열려요`);
       }
     }
     if (u.requireBadgeCount && badgeCount < u.requireBadgeCount) {
-      reasons.push(`배지 ${u.requireBadgeCount}개 이상이 필요합니다`);
+      reasons.push(`배지 ${u.requireBadgeCount}개가 있어야 열려요`);
     }
     const unlocked = dev || reasons.length === 0;
     return {
@@ -1565,6 +1565,16 @@ export function getMetTrainers(db, regionState, stageId) {
  *   (`'trainer'` also when a spray / dev wild block skips the wild steps: `repelSkip: true`).
  * - `trainer`: `{ nameKo, titleKo, fullNameKo, sprite }` of the trainer / rival / boss waiting, else null.
  */
+/** Where the wild Pokémon hide, by the stage's backdrop: cave, forest, water side, snow or grass. */
+export function exploreHintKo(stage) {
+  const bg = String(stage?.bg || '');
+  if (bg.includes('cave')) return '동굴 안을 탐험해 보세요.';
+  if (bg.includes('forest')) return '숲속을 탐험해 보세요.';
+  if (bg.includes('water')) return '물가와 풀숲을 탐험해 보세요.';
+  if (bg.includes('snow')) return '눈 덮인 풀숲을 탐험해 보세요.';
+  return '풀숲을 탐험해 보세요.';
+}
+
 export function getStageNextAction(db, regionState) {
   const summary = getStageProgressSummary(db, regionState);
   const stage = summary.stage;
@@ -1607,7 +1617,7 @@ export function getStageNextAction(db, regionState) {
         opensBattle: 'wild',
         buttonLabelKo: '야생 포켓몬 찾기',
         subLabelKo: summary.trainersLeft ? `야생 ${wildLeft}번 더 · 트레이너 ${summary.trainersLeft}명` : `야생 ${wildLeft}번 더`,
-        messageKo: `${place} — 풀숲을 탐험해 보세요.${wildLeft && summary.trainersLeft ? ` 야생 포켓몬 ${wildLeft}번을 더 만나면 트레이너가 나타나요.` : ''}`,
+        messageKo: `${place} — ${exploreHintKo(stage)}${wildLeft && summary.trainersLeft ? ` 야생 포켓몬 ${wildLeft}번을 더 만나면 트레이너가 나타나요.` : ''}`,
         wildLeft,
         trainersLeft: summary.trainersLeft || 0,
       };

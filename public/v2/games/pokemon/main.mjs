@@ -60,6 +60,7 @@ import {
   usePokemonCenter,
   whiteoutToCenter,
   withJosa,
+  exploreHintKo,
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
@@ -261,6 +262,8 @@ export async function mount(host, api) {
   const world = () => db.world || null;
   const makeMon = (key, level, opts) => createMon(db, key, level, opts);
   let townMessageOnce = ''; // one-off line for the next town scene (Mom's heal …)
+  // "○○ 클리어!" belongs to the visit that cleared the road; leaving and coming back is a plain revisit.
+  let roadVisit = { key: '', clearedOnArrival: false };
 
   /** Town of a Fly destination (`currentFlyId` = a map id such as `JUBILIFE_CITY`). */
   function townForFly(flyId) {
@@ -476,10 +479,22 @@ export async function mount(host, api) {
     });
   }
 
+  /** True while the player is still on the road they just cleared (false once they leave and return). */
+  function freshRoadClear(rs, summary) {
+    const key = `${save.currentRegion || 'sinnoh'}|${rs.stageId}|${rs.currentFlyId || ''}`;
+    const done = Boolean(summary.road) && (rs.completedStages || []).includes(rs.stageId);
+    if (roadVisit.key !== key) roadVisit = { key, clearedOnArrival: done };
+    return done && summary.phase === 'complete' && !roadVisit.clearedOnArrival;
+  }
+
   function buildProgressMeta(stage, summary, regionState) {
     if (!stage) return null;
     const ch = (db.story.chapters || []).find((c) => c.chapter === stage.chapter);
-    const label = ch ? `${stage.chapter}장 · ${summary.labelKo}` : summary.labelKo;
+    const fresh = freshRoadClear(regionState, summary);
+    const base = summary.roadCleared && !fresh
+      ? (stage.locationKo || stage.nameKo)
+      : summary.labelKo;
+    const label = ch ? `${stage.chapter}장 · ${base}` : base;
     if (stage.type === 'route' || stage.type === 'gym' || stage.type === 'galactic') {
       const steps = [];
       const wildTarget = stage.encounters?.targetWins || 0;
@@ -543,6 +558,7 @@ export async function mount(host, api) {
   function updateHeader() {
     const rs = getRegionState();
     const summary = getStageProgressSummary(db, rs);
+    freshRoadClear(rs, summary); // every screen marks the visit, so leaving a road ends its 'just cleared'
     const stage = summary.stage;
     const regionInfo = (db.regions || []).find((r) => r.id === (save.currentRegion || 'sinnoh'));
     const ch = stage ? (db.story.chapters || []).find((c) => c.chapter === stage.chapter) : null;
@@ -807,6 +823,7 @@ export async function mount(host, api) {
       canCenter: canUsePokemonCenter(db, rs, world()),
       repelRemaining: rs.repelRemaining || 0,
       routeCleared: summary.phase === 'complete',
+      routeJustCleared: freshRoadClear(rs, summary),
       nextAction: getStageNextAction(db, rs),
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
       devMode: devOn(),
@@ -1030,8 +1047,8 @@ export async function mount(host, api) {
           ? '스프레이가 작동 중이에요! 다음 탐험 시 야생 포켓몬을 피하고 트레이너에게 직행합니다.'
           : `스프레이 효과가 ${rs.repelRemaining}회 남았어요! 탐험 시 트레이너에게 직행합니다.`)
         : (summary.phase === 'wild'
-          ? `${stage.nameKo} — 풀숲을 탐험해 야생 포켓몬과 싸우거나 스프레이로 트레이너에게 직행하세요.`
-          : (nextAct.messageKo || `${stage.nameKo} — ${withJosa(trainerName, '이', '가')} 승부를 기다리고 있어요!`));
+          ? `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너에게 직행하세요.`
+          : (nextAct.messageKo || `${stage.locationKo || stage.nameKo} — ${withJosa(trainerName, '이', '가')} 승부를 기다리고 있어요!`));
       stageUI.showSpeaker({
         sprite: summary.phase === 'trainer'
           ? (stage.trainers?.[rs.stageProgress?.trainerIdx || 0]?.sprite || '')
@@ -1146,15 +1163,19 @@ export async function mount(host, api) {
       text = '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.';
     } else if (!devOn() && rs.repelRemaining > 0 && !cleared) {
       text = `스프레이 효과 중! 트레이너 ${rs.repelRemaining}명을 만날 때까지 야생 포켓몬이 나오지 않아요.`;
-    } else if (cleared) {
+    } else if (cleared && freshRoadClear(rs, summary)) {
       text = `${stage.locationKo || stage.nameKo} 클리어! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 게이트로 이동하세요.`;
+    } else if (cleared) {
+      text = roadTrainerList(stage.id).length
+        ? '야생 포켓몬을 찾거나, 만났던 트레이너와 다시 겨뤄 볼까?'
+        : '야생 포켓몬을 더 찾아볼까?';
     } else if (summary.phase === 'wild') {
       const left = Math.max(0, (summary.total || 0) - (summary.current || 0));
-      text = `${stage.nameKo} — 풀숲을 탐험해 보세요.${left ? ` 야생 포켓몬 ${left}번을 더 만나면 트레이너가 나타나요.` : ''}`;
+      text = `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage)}${left ? ` 야생 포켓몬 ${left}번을 더 만나면 트레이너가 나타나요.` : ''}`;
     } else {
       const who = nextAct.trainer?.fullNameKo
         || getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
-      text = nextAct.messageKo || `${stage.nameKo} — ${withJosa(who, '이', '가')} 승부를 기다리고 있어요!`;
+      text = nextAct.messageKo || `${stage.locationKo || stage.nameKo} — ${withJosa(who, '이', '가')} 승부를 기다리고 있어요!`;
     }
     stageUI.showSpeaker({
       sprite: trainer?.sprite || '',

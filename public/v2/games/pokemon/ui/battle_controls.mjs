@@ -407,7 +407,7 @@ function renderGateSection(ctx) {
     } else if (back) {
       sub = el('small', { class: 'pk-gate-sub' }, ['돌아가기']);
     } else if (gate.cleared) {
-      sub = el('small', { class: 'pk-gate-sub' }, ['클리어']);
+      sub = el('small', { class: 'pk-gate-sub' }, ['다녀온 곳']);
     }
     return el('button', {
       type: 'button',
@@ -607,6 +607,8 @@ function roadMainAction(ctx) {
       opens: 'trainer',
       label: '트레이너와 승부',
       sub: `${name} · 트레이너 ${idx + 1}/${total}`,
+      // Same text, but a narrow window breaks it only between the name and the count.
+      subParts: [`${name} ·`, ' ', `트레이너 ${idx + 1}/${total}`],
     };
   }
   const cleared = Boolean(ctx.routeCleared);
@@ -614,7 +616,7 @@ function roadMainAction(ctx) {
     opens: 'wild',
     label: '야생 포켓몬 찾기',
     sub: cleared
-      ? '클리어 · 계속 탐험'
+      ? (ctx.routeJustCleared ? '클리어 · 계속 탐험' : '자유 탐험')
       : devBlock
         ? 'DEV 야생 차단'
         : repelRemaining > 0 ? '스프레이 중' : (na?.subLabelKo || '야생 · 트레이너'),
@@ -641,7 +643,9 @@ function renderRouteControls(ctx) {
         // `wild` is the explore handler's id; `pkOpens` is the battle it really starts.
         dataset: { pkAction: 'wild', pkOpens: main.opens },
         onClick: () => ctx.onExplore?.(),
-      }, [el('strong', {}, [main.label]), el('small', {}, [main.sub])]),
+      }, [el('strong', {}, [main.label]), el('small', {}, main.subParts
+        ? main.subParts.map((t) => (t.trim() ? el('span', { class: 'pk-nobr' }, [t]) : t))
+        : [main.sub])]),
       el('button', {
         type: 'button',
         class: `pk-btn pk-cmd-btn${repelRemaining > 0 ? ' is-repel-on' : ''}`,

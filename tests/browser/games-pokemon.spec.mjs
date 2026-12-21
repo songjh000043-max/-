@@ -2241,3 +2241,204 @@ test('Pokémon engine 3: whiteout to the last Pokémon Center, taunt and gym tra
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await page.evaluate(() => { window.__pkFastAnim = true; });
 });
+
+test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick menu buttons visible', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 10);
+  await studyCards(page, 8);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const road = 'ch01_route_202';
+  const setRoad = () => page.evaluate(async (road) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, {
+      stageId: road, activeBattle: null, repelRemaining: 0, money: 12345,
+      stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 0 },
+      party: [
+        createMon(debug.getDb(), '390', 14, { moves: ['ember', 'leer', 'scratch', 'taunt'] }),
+        createMon(debug.getDb(), '396', 10), createMon(debug.getDb(), '399', 9), createMon(debug.getDb(), '403', 8),
+      ],
+    });
+    rs.bag = { 'poke-ball': 5, potion: 3, antidote: 1, 'escape-rope': 1, 'oran-berry': 2 };
+    rs.metTrainers[road] = [];
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+      if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
+    }
+    rs.completedStages = rs.completedStages.filter((id) => id !== road);
+    await debug.setState(save);
+  }, road);
+  // Visible text in the game (or in the open menu): ≥ 11px, nothing cut off, quick menu fully shown.
+  const assertReadable = async (label, scope) => {
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const r = await page.evaluate((scope) => {
+      const pkRoot = document.querySelector(`${scope} .pk-root`);
+      const host = pkRoot.closest('.game-host');
+      const modals = [...host.querySelectorAll('.pk-modal-backdrop')].filter((m) => m.getBoundingClientRect().height > 0);
+      const top = modals.at(-1);
+      const layer = top && [...top.querySelectorAll('.pk-pkd-layer, .pk-pcx-layer')].filter((l) => l.getBoundingClientRect().height > 0).at(-1);
+      const root = layer || top?.querySelector('.pk-modal') || pkRoot;
+      const box = root.getBoundingClientRect();
+      const shown = (e) => {
+        const b = e.getBoundingClientRect();
+        if (b.width <= 1 || b.height <= 1 || e.closest('[hidden], [aria-hidden="true"]')) return false;
+        if (b.bottom <= 0 || b.top >= innerHeight || b.right <= 0 || b.left >= innerWidth) return false;
+        const hit = document.elementFromPoint(Math.min(innerWidth - 1, b.left + Math.min(6, b.width / 2)), Math.min(innerHeight - 1, b.top + b.height / 2));
+        return Boolean(hit && (e.contains(hit) || hit.contains(e)));
+      };
+      const texts = [...root.querySelectorAll('*')].filter((e) => [...e.childNodes]
+        .some((n) => n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.textContent)) && shown(e));
+      const name = (e) => `${e.textContent.trim().replace(/\s+/g, ' ').slice(0, 24)} <${e.className || e.tagName}>`;
+      const tiny = texts.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11).map((e) => `${getComputedStyle(e).fontSize} ${name(e)}`);
+      const clipped = texts.filter((e) => {
+        const cs = getComputedStyle(e);
+        if (cs.overflowX === 'visible' || e.matches('input, textarea, select')) return false;
+        return e.scrollWidth > e.clientWidth + 1;
+      }).map(name);
+      const outside = texts.filter((e) => {
+        const b = e.getBoundingClientRect();
+        return b.right > box.right + 1 || b.left < box.left - 1;
+      }).map(name);
+      const strip = pkRoot.querySelector('.pk-quick-menu').getBoundingClientRect();
+      const quickOut = root === pkRoot
+        ? [...pkRoot.querySelectorAll('.pk-quick-btn')].filter((b) => {
+          const q = b.getBoundingClientRect();
+          return q.width < 20 || q.left < strip.left - 1 || q.right > strip.right + 1 || b.scrollWidth > b.clientWidth + 1;
+        }).map((b) => b.textContent)
+        : [];
+      return { width: Math.round(box.width), tiny, clipped, outside, quickOut };
+    }, scope);
+    expect(r.tiny, `${label} (${r.width}px): text below 11px`).toEqual([]);
+    expect(r.clipped, `${label}: cut-off text`).toEqual([]);
+    expect(r.outside, `${label}: text outside its box`).toEqual([]);
+    expect(r.quickOut, `${label}: quick menu buttons cut`).toEqual([]);
+  };
+  const close = async (scope) => {
+    for (let i = 0; i < 3; i++) {
+      const button = page.locator(`${scope} .pk-modal-backdrop`).locator('[data-pk-detail="close"], [data-pk-close]').filter({ visible: true }).last();
+      if (!await button.count()) break;
+      await button.click();
+    }
+    await expect(page.locator(`${scope} .pk-modal-backdrop`)).toHaveCount(0);
+  };
+  const tour = async (label, scope) => {
+    const S = (selector) => page.locator(`${scope} ${selector}`);
+    await setRoad();
+    await expect(S('.pk-ctrl-road')).toBeVisible();
+    await assertReadable(`${label} road`, scope);
+    await snap(page, `40_narrow_${label}_road.png`);
+    for (const [menu, ready] of [['bag', '[data-pk-modal="bag"]'], ['pc', '[data-pk-modal="pc-box"]'], ['pokedex', '[data-pk-modal="pokedex"]'], ['party', '[data-pk-modal="party"]']]) {
+      await S(`.pk-quick-btn[data-menu="${menu}"]`).click();
+      await expect(S(ready)).toBeVisible();
+      await assertReadable(`${label} ${menu}`, scope);
+      if (menu === 'pc') {
+        await S('.pk-pcx-pslot[data-pk-idx="0"]').click();
+        await assertReadable(`${label} pc selected`, scope);
+      }
+      if (menu === 'party') {
+        await S('[data-pk-party-detail]').first().click();
+        await expect(S('[data-pk-mon-detail]')).toBeVisible();
+        await assertReadable(`${label} party detail`, scope);
+      }
+      await snap(page, `41_narrow_${label}_${menu}.png`);
+      await close(scope);
+    }
+    await S('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+    await expect(S('.pk-dialogue')).toContainText('무엇을 할까?', { timeout: 15000 });
+    await assertReadable(`${label} battle`, scope);
+    await snap(page, `42_narrow_${label}_battle.png`);
+    const back = S('.pk-controls-slot button').filter({ hasText: '← 뒤로' });
+    for (const [i, view] of [[0, 'moves'], [1, 'bag'], [2, 'party']]) {
+      await S('.pk-cmd-pad .pk-cmd-btn').nth(i).click();
+      await expect(back).toBeVisible();
+      await assertReadable(`${label} battle ${view}`, scope);
+      await back.click();
+    }
+  };
+
+  // Study split window dragged to its narrowest.
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await navTo(page, 'home');
+  await page.locator('.decktile').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await expect(page.locator('#studyGameSlot .pk-root')).toBeVisible();
+  const sep = page.getByRole('separator', { name: '게임창 크기 조절' });
+  const b = await sep.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 800, b.y + b.height / 2, { steps: 10 });
+  await page.mouse.up();
+  expect(await page.locator('#studyGameSlot .pk-root').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThan(330);
+  await tour('split', '#studyGameSlot');
+  // A short window (1440×620): road and battle buttons without scrolling the pane.
+  await page.setViewportSize({ width: 1440, height: 620 });
+  await setRoad();
+  await expect(page.locator('#studyGameSlot .pk-ctrl-road')).toBeVisible();
+  const fits = () => page.evaluate(() => {
+    const pane = document.querySelector('#studyGameSlot');
+    const bottom = pane.getBoundingClientRect().bottom;
+    const over = [...pane.querySelectorAll('.pk-controls-slot button')].filter((n) => n.offsetParent)
+      .map((n) => n.getBoundingClientRect().bottom - bottom).filter((d) => d > 1);
+    return { scroll: pane.scrollHeight - pane.clientHeight, over };
+  });
+  await expect.poll(fits).toEqual({ scroll: 0, over: [] });
+  await assertReadable('split short road', '#studyGameSlot');
+  await snap(page, '43_narrow_split_short_road.png');
+
+  // Phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await navTo(page, 'game');
+  await expect(page.locator('.game-host[data-game="pokemon"] .pk-root')).toBeVisible();
+  await tour('phone', '#main');
+});
+
+test('Pokémon road clear wording: "클리어!" only on the visit that cleared it', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 4);
+  await studyCards(page, 2);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const road = 'ch01_route_202';
+  const go = (stageId, cleared) => page.evaluate(async ({ stageId, cleared, road }) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, {
+      stageId, activeBattle: null, repelRemaining: 0,
+      stageProgress: { dialogueIdx: 100, wildWins: 2, wildSteps: 2, trainerIdx: 3 },
+      party: [createMon(debug.getDb(), '390', 12, { moves: ['ember'] })],
+    });
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+      if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
+    }
+    rs.completedStages = rs.completedStages.filter((id) => id !== road);
+    if (cleared) rs.completedStages.push(road);
+    await debug.setState(save);
+  }, { stageId, cleared, road });
+  const dialogue = page.locator('.pk-dialogue');
+  const explore = page.locator('[data-pk-action="wild"]');
+  // On the road while it gets cleared: the celebration line.
+  await go(road, false);
+  await go(road, true);
+  // Professor's after-clear lines come first; skip them.
+  const skip = page.getByRole('button', { name: '이 장면 건너뛰기' });
+  if (await skip.isVisible()) await skip.click();
+  await expect(dialogue).toContainText('202번도로 클리어!');
+  await expect(explore).toContainText('클리어 · 계속 탐험');
+  // Leave and come back: a plain revisit, no "클리어" anywhere on the road screen.
+  await go('ch01_sandgem_lab', false);
+  await expect(page.locator('.pk-ctrl-town, .pk-dialogue.is-story').first()).toBeVisible();
+  await expect(dialogue).not.toContainText('202번도로');
+  await go(road, true);
+  if (await skip.isVisible()) await skip.click(); // the debug state resets the after-clear line index
+  await expect(explore).toBeVisible();
+  await expect(dialogue).not.toContainText('클리어');
+  await expect(explore).toContainText('자유 탐험');
+  await expect(page.locator('.pk-progress-label')).not.toContainText('클리어');
+  await expect(page.locator('.pk-controls-slot')).not.toContainText('클리어');
+});
