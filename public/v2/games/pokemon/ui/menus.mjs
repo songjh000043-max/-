@@ -1060,6 +1060,17 @@ function el(tag, props, children) {
   return node;
 }
 
+/** Like `scrollIntoView({ block: 'nearest' })`, but only ever moves `container` — never the page. */
+function scrollChildIntoView(container, child) {
+  if (!container || !child || !container.contains(child)) return;
+  const box = container.getBoundingClientRect();
+  const row = child.getBoundingClientRect();
+  const top = row.top - box.top - container.clientTop;
+  const bottom = top + row.height;
+  if (top < 0) container.scrollTop += top;
+  else if (bottom > container.clientHeight) container.scrollTop += Math.min(top, bottom - container.clientHeight);
+}
+
 function svgEl(paths, size = 16, cls = '') {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
@@ -3572,7 +3583,7 @@ export function renderPCBox(
       });
       input.value = boxName(boxIdx);
       requestAnimationFrame(() => {
-        input.focus();
+        input.focus({ preventScroll: true });
         input.select();
       });
       return input;
@@ -3891,7 +3902,7 @@ export function renderPCBox(
         el('span', { className: 'pk-small pk-muted', text }),
         el('div', { className: 'pk-pcx-confirm-btns' }, buttons),
       ]));
-      buttons.find((b) => b.dataset.pkPc === 'release-cancel')?.focus();
+      buttons.find((b) => b.dataset.pkPc === 'release-cancel')?.focus({ preventScroll: true });
     };
     const finalStep = () => show(
       '정말로 놓아줄까요?',
@@ -3924,7 +3935,7 @@ export function renderPCBox(
       btn('release-next', '계속', '', finalStep),
     ]);
     panel.appendChild(layer);
-    layer.querySelector('[data-pk-pc="release-cancel"]').focus();
+    layer.querySelector('[data-pk-pc="release-cancel"]').focus({ preventScroll: true });
   }
 
   // --- "상세 보기" layer (IV / EV + move drag) --------------------------------
@@ -4286,7 +4297,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     shinyView = false;
     const row = rowByKey.get(key);
     row?.classList.add('is-selected');
-    if (reveal && row) row.scrollIntoView({ block: 'nearest' });
+    if (reveal && row) scrollChildIntoView(listEl, row);
     renderDetail();
   }
 
@@ -4468,7 +4479,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     paintBanner();
     renderList();
     renderDetail();
-    rowByKey.get(selectedKey)?.scrollIntoView({ block: 'nearest' });
+    scrollChildIntoView(listEl, rowByKey.get(selectedKey));
   }
 
   function paintBanner() {

@@ -106,6 +106,8 @@ export function createPkSwitch({
     el('span', { class: 'pk-switch-track', 'aria-hidden': 'true' }),
     el('span', { class: 'pk-switch-label' }, [label]),
   ]);
+  // A tap toggles without moving focus: focusing the hidden checkbox can make mobile Safari scroll the page.
+  root.addEventListener('mousedown', (ev) => ev.preventDefault());
   input.addEventListener('change', (ev) => {
     root.classList.toggle('is-on', input.checked);
     if (typeof onChange === 'function') onChange(input.checked, input, ev);
@@ -482,6 +484,11 @@ export function createStageUI(host, callbacks = {}) {
     {
       class: 'pk-dialogue',
       tabindex: '0',
+      // Take focus by hand (Enter/Space keep advancing) so a tap never scrolls the page to the box.
+      onMousedown: (ev) => {
+        ev.preventDefault();
+        ev.currentTarget.focus({ preventScroll: true });
+      },
       onClick: () => {
         if (dismissOverlay()) return;
         if (typeTimer) finishTypewriter();

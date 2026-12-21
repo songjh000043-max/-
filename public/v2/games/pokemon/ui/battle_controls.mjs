@@ -717,6 +717,56 @@ export function renderControls(slot, ctx = {}) {
       node = renderStoryControls(ctx);
       break;
   }
-  if (node) slot.replaceChildren(node);
-  else slot.replaceChildren();
+  keepScroll(slot, () => {
+    // Removing a focused button without blurring it makes iOS Safari jump to the top of the page.
+    const active = slot.ownerDocument?.activeElement;
+    if (active && active !== slot && slot.contains(active)) active.blur?.();
+    if (node) slot.replaceChildren(node);
+    else slot.replaceChildren();
+  });
+}
+
+/**
+ * Runs a DOM swap without letting the page (or a scrollable ancestor such as the study side pane)
+ * lose its scroll position. Restores right after the swap, and once more on the next frame unless
+ * the player touched, clicked, scrolled or typed in between.
+ */
+export function keepScroll(anchor, mutate) {
+  const doc = anchor?.ownerDocument;
+  const win = doc?.defaultView;
+  if (!win || typeof win.scrollTo !== 'function') {
+    mutate();
+    return;
+  }
+  const x = win.scrollX;
+  const y = win.scrollY;
+  const boxes = [];
+  for (let p = anchor.parentElement; p && p !== doc.documentElement && p !== doc.body; p = p.parentElement) {
+    boxes.push([p, p.scrollTop, p.scrollLeft]);
+  }
+  const restore = () => {
+    for (const [box, top, left] of boxes) {
+      if (!box.isConnected) continue;
+      if (box.scrollTop !== top) box.scrollTop = top;
+      if (box.scrollLeft !== left) box.scrollLeft = left;
+    }
+    if (win.scrollX !== x || win.scrollY !== y) win.scrollTo(x, y);
+  };
+  try {
+    mutate();
+  } finally {
+    restore();
+    if (typeof win.requestAnimationFrame === 'function') {
+      let touched = false;
+      const mark = () => { touched = true; };
+      // Any input in between means the player (or a site navigation they tapped) owns the scroll now.
+      const events = ['touchstart', 'touchmove', 'touchend', 'wheel', 'pointerdown', 'click', 'keydown'];
+      const opts = { capture: true, passive: true };
+      for (const type of events) win.addEventListener(type, mark, opts);
+      win.requestAnimationFrame(() => {
+        for (const type of events) win.removeEventListener(type, mark, opts);
+        if (!touched && anchor.isConnected) restore();
+      });
+    }
+  }
 }

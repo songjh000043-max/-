@@ -52,7 +52,7 @@ import {
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { loadSpriteMetrics } from './ui/assets.mjs';
-import { renderControls } from './ui/battle_controls.mjs';
+import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
   renderBag,
@@ -311,19 +311,62 @@ export async function mount(host, api) {
     busy = false;
   }
 
-  function closeModal() {
-    if (activeModal) {
-      activeModal.remove();
-      activeModal = null;
-      modalOpen = false;
+  // Scroll containers inside a modal; re-rendering the same modal keeps their positions.
+  const MODAL_SCROLLERS = '.pk-modal, .pk-modal-card, .pk-modal-body, .pk-bag-list, .pk-bagx-list, .pk-dexx-list, '
+    + '.pk-pcx-grid, .pk-pcx-scroll, .pk-pcx-party, .pk-pcx-cardslot, .pk-pcx-bag, .pk-pcx-layer-card';
+  let modalScrollMemo = null;
+
+  function captureModalScroll(node) {
+    const type = node?.dataset?.pkModal;
+    if (!type) return null;
+    const tops = [];
+    const boxes = [node, ...node.querySelectorAll(MODAL_SCROLLERS)];
+    boxes.forEach((box, i) => {
+      if (box.scrollTop || box.scrollLeft) tops.push([i, box.scrollTop, box.scrollLeft]);
+    });
+    return { type, count: boxes.length, tops, at: Date.now() };
+  }
+
+  function restoreModalScroll(node, memo) {
+    if (!memo || memo.type !== node?.dataset?.pkModal || Date.now() - memo.at > 1500) return;
+    const boxes = [node, ...node.querySelectorAll(MODAL_SCROLLERS)];
+    // A different layout (another tab, another inner layer) has other scrollers: start from the top.
+    if (boxes.length !== memo.count) return;
+    for (const [i, top, left] of memo.tops) {
+      boxes[i].scrollTop = top;
+      boxes[i].scrollLeft = left;
     }
   }
 
+  function removeModal() {
+    if (!activeModal) return;
+    modalScrollMemo = captureModalScroll(activeModal);
+    // Blur first: removing a focused control makes iOS Safari jump to the top of the page.
+    const active = document.activeElement;
+    if (active && activeModal.contains(active)) active.blur?.();
+    activeModal.remove();
+    activeModal = null;
+    modalOpen = false;
+  }
+
+  function closeModal() {
+    if (!activeModal) return;
+    keepScroll(host, removeModal);
+  }
+
   function openModal(node) {
-    closeModal();
-    if (!node || disposed) return;
-    activeModal = node;
-    modalOpen = true;
+    if (!node || disposed) {
+      closeModal();
+      return;
+    }
+    keepScroll(host, () => {
+      removeModal();
+      activeModal = node;
+      modalOpen = true;
+      host.appendChild(node);
+      restoreModalScroll(node, modalScrollMemo);
+    });
+    modalScrollMemo = null;
     node.addEventListener('click', (ev) => {
       // The modal's own close handler may already have opened the next modal — never close that one.
       if (activeModal !== node) return;
@@ -335,7 +378,6 @@ export async function mount(host, api) {
         closeModal();
       }
     });
-    host.appendChild(node);
   }
 
   function buildProgressMeta(stage, summary, regionState) {

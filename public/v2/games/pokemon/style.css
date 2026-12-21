@@ -2327,6 +2327,22 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-shiny-star {
   outline: none;
   pointer-events: none;
   -webkit-tap-highlight-color: transparent;
+  /* The site gives every phone <button> min-height: 44px — a marker must stay exactly its % box. */
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  line-height: 0;
+}
+
+/* Touch: a wider invisible hit area around each town; the veil and cursor keep their exact pixels. */
+@media (pointer: coarse) {
+  .game-host[data-game="pokemon"] .pk-tmap-zone:not(.is-terrain) .pk-tmap-piece::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    background: transparent;
+    pointer-events: auto;
+  }
 }
 
 .game-host[data-game="pokemon"] .pk-tmap-piece {
@@ -3935,5 +3951,39 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-dexx-stage {
   .game-host[data-game="pokemon"] .pk-tmap-zone.is-terrain.is-active .pk-tmap-piece,
   .game-host[data-game="pokemon"] .pk-tmap-zone.is-terrain:focus-visible .pk-tmap-piece {
     animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Phone scroll stability + compact buttons.                           */
+/* The site's phone rule `button { min-height: 44px }` must not        */
+/* stretch the game's small fixed-size buttons, and swapping the       */
+/* controls must never shorten the page (that makes Safari jump up).   */
+/* ------------------------------------------------------------------ */
+.game-host[data-game="pokemon"] .pk-dialogue-skip,
+.game-host[data-game="pokemon"] .pk-pcx-mark,
+.game-host[data-game="pokemon"] .pk-pcx-nav,
+.game-host[data-game="pokemon"] .pk-pcx-name {
+  min-height: 0;
+}
+
+.game-host[data-game="pokemon"] .pk-viewport-card,
+.game-host[data-game="pokemon"] .pk-stage-card,
+.game-host[data-game="pokemon"] .pk-dialogue,
+.game-host[data-game="pokemon"] .pk-dialogue-box,
+.game-host[data-game="pokemon"] .pk-controls-slot,
+.game-host[data-game="pokemon"] .pk-modal,
+.game-host[data-game="pokemon"] .pk-modal-card {
+  overflow-anchor: none;
+}
+
+/* Height of the tallest battle panel (four moves), so battle ↔ moves ↔ animation ↔ story never resize the page. */
+.game-host[data-game="pokemon"] .pk-controls-slot {
+  min-height: 186px;
+}
+
+@media (max-width: 720px) {
+  .game-host[data-game="pokemon"] .pk-controls-slot {
+    min-height: 182px;
   }
 }

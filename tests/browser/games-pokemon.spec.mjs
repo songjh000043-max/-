@@ -7,14 +7,15 @@ test.use({ actionTimeout: 8000 });
 const URL = 'http://127.0.0.1:4173/v2/';
 const SHOT_DIR = process.env.PK_SHOTS_DIR || '';
 if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
-async function snap(page, fname) {
-  if (!SHOT_DIR) return;
+async function snap(page, fname, dir = SHOT_DIR) {
+  if (!dir) return;
+  fs.mkdirSync(dir, { recursive: true });
   const toast = page.locator('#toast');
   if (await toast.isVisible()) {
     await toast.evaluate((el) => el.click());
     await expect(toast).toBeHidden();
   }
-  await page.screenshot({ path: path.join(SHOT_DIR, fname), animations: 'disabled' });
+  await page.screenshot({ path: path.join(dir, fname), animations: 'disabled' });
 }
 
 async function openSite(page) {
@@ -161,6 +162,42 @@ async function assertHeaderFits(page) {
   expect(await page.locator('.pk-header').evaluate((header) => header.scrollWidth - header.clientWidth)).toBeLessThanOrEqual(1);
 }
 
+async function assertScrollPosition(page, initialY, label) {
+  const actualY = await page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return window.scrollY;
+  });
+  expect(Math.abs(actualY - initialY), `${label}: scrollY ${initialY} → ${actualY}`).toBeLessThanOrEqual(2);
+}
+
+async function assertMobileLayout(page, label) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), label).toBeLessThanOrEqual(390);
+  await assertNoBrokenImages(page, label);
+}
+
+async function clickInViewport(page, locator) {
+  await expect(locator).toBeVisible();
+  const point = await locator.evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const x = (left + right) / 2;
+    const y = (Math.max(0, top) + Math.min(innerHeight, bottom)) / 2;
+    return { x, y, hit: el.contains(document.elementFromPoint(x, y)) };
+  });
+  expect(point.hit, `Control must be reachable without scrolling at (${point.x}, ${point.y})`).toBe(true);
+  await page.mouse.click(point.x, point.y);
+}
+
+async function tapMapZone(session, locator) {
+  await expect(locator).toBeVisible();
+  const { x, y, width, height } = await locator.boundingBox();
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+  });
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
 test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region lock, pause/resume & visual shots', async ({ page }) => {
   const consoleErrors = [];
   const pageErrors = [];
@@ -193,7 +230,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.evaluate(() => { window.__pkFastAnim = true; });
 
   // Spend the first point in battle, then earn the rest by resuming this deck.
-  await seedCards(page, 24);
+  await seedCards(page, 25);
   await studyCards(page, 1);
   await enableGameAndOpen(page);
 
@@ -749,29 +786,162 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await speed.click();
   await expect(speed).not.toBeChecked();
 
-  // 7. Mobile 390x844 overflow check + screenshots (Region Hub & Battle)
+  // Earn the point for the mobile battle turn with speed mode off.
+  await navTo(page, 'home');
+  await page.locator('.decktile').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('[data-action="study-submit"]').click();
+  await page.locator('[data-action="study-rate"][data-rating="known"]').click();
+  await navTo(page, 'game');
+
+  const mobileShots = process.env.PK_MOBILE_SHOTS_DIR || '';
+  const quick = (name) => page.locator('.pk-quick-menu').getByRole('button', { name, exact: true });
+  const close = (modal) => modal.getByRole('button', { name: '닫기', exact: true }).first();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(async () => {
-    const st = window.__pkDebug.getState();
-    const rs = st.regions.sinnoh;
-    rs.activeBattle = null;
+  await setStage('ch01_route_202', 1);
+  const items = JSON.parse(fs.readFileSync(new globalThis.URL('../../public/v2/games/pokemon/data/items.json', import.meta.url)));
+  await page.evaluate(async (slugs) => {
+    const save = window.__pkDebug.getState();
+    const rs = save.regions.sinnoh;
     rs.repelRemaining = 0;
     rs.repelActiveType = null;
-    rs.stageId = 'ch01_route_202';
-    rs.stageProgress = { dialogueIdx: 0, wildWins: 0, trainerIdx: 0, bossDone: false, rivalDone: false, wildBossDone: false, rewardClaimed: false };
-    await window.__pkDebug.setState(st);
+    rs.bag = Object.fromEntries(slugs.map((slug) => [slug, 3]));
+    await window.__pkDebug.setState(save);
+  }, ['poke-ball', 'great-ball', 'repel', ...Object.keys(items).filter((slug) =>
+    !['poke-ball', 'great-ball', 'repel'].includes(slug)).slice(0, 20)]);
+  await quick('타운맵').click();
+  const lockedCity = mapModal.locator('[data-pk-map-zone="SUNYSHORE_CITY"]');
+  await expect(lockedCity).toHaveClass(/is-locked/);
+  await expect(city).toHaveClass(/is-visited/);
+  const zones = await mapModal.locator('.pk-tmap-zone').evaluateAll((elements) => elements.map((zone) => ({
+    name: zone.dataset.pkMapZone,
+    height: zone.getBoundingClientRect().height,
+    expected: zone.parentElement.getBoundingClientRect().height * parseFloat(zone.style.height) / 100,
+    lockedTown: zone.matches('.is-locked:not(.is-terrain)'),
+  })));
+  expect(zones.filter(({ lockedTown }) => lockedTown).length).toBeGreaterThan(0);
+  for (const { name, height, expected, lockedTown } of zones) {
+    expect(Math.abs(height - expected), name).toBeLessThanOrEqual(1.5);
+    if (lockedTown) expect(height, name).toBeLessThan(28);
+  }
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await tapMapZone(touch, lockedCity);
+  await expect(info).toContainText('물가시티');
+  await expect(info).toContainText('미방문');
+  await assertMobileLayout(page, 'mobile town map');
+  await snap(page, '01_mobile_town_map.png', mobileShots);
+  await tapMapZone(touch, city);
+  await expect(info).toContainText('무쇠시티');
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await touch.detach();
+  await close(mapModal).click();
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  // The compact standalone game can fit entirely in Chrome's viewport. Add
+  // trailing page content so window scrolling is exercised without resizing the game.
+  await page.evaluate(async () => {
+    // Let the previous modal close finish restoring its scroll position.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const footer = document.createElement('div');
+    footer.id = 'pk-test-scroll-space';
+    footer.style.cssText = 'position:absolute; top:840px; height:1px; width:1px; pointer-events:none';
+    document.body.append(footer);
+    window.scrollTo(0, 120);
   });
-  await skip.click();
-  await page.locator('.pk-controls-slot button', { hasText: '탐험하기' }).click();
+  const initialY = await page.evaluate(() => window.scrollY);
+  expect(initialY).toBeGreaterThanOrEqual(100);
+  const checkScroll = (label) => assertScrollPosition(page, initialY, label);
+  await clickInViewport(page, dialogue);
+  await expect(dialogue).toContainText('포켓몬은 건강한 상태면');
+  await checkScroll('dialogue');
+  await clickInViewport(page, skip);
+  await checkScroll('skip dialogue');
+  await clickInViewport(page, controls.getByRole('button', { name: '탐험하기' }));
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
-  await page.locator('.pk-cmd-fight').click();
-  const mobileOverflowBattle = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-  expect(mobileOverflowBattle, 'Mobile battle should not overflow horizontally').toBe(true);
+  await checkScroll('start battle');
+  const fight = page.locator('.pk-cmd-fight');
+  await clickInViewport(page, fight);
+  await expect(page.locator('.pk-moves-grid')).toBeVisible();
+  await checkScroll('fight');
   await expect(tray).toBeHidden();
   await expect(playerTray).toBeVisible();
   await expect(playerTray.locator('[data-state]')).toHaveCount(6);
+  const initialTurns = (await region()).playTurns;
+  await clickInViewport(page, page.locator('.pk-move-btn').first());
+  await checkScroll('select move');
+  await expect.poll(async () => (await region()).playTurns).toBe(initialTurns + 1);
+  await checkScroll('turn finished');
   await assertHeaderFits(page);
-  await assertNoBrokenImages(page, 'mobile-battle');
+  await assertMobileLayout(page, 'mobile battle');
+  await snap(page, '02_mobile_battle_scrolled.png', mobileShots);
+
+  for (const [name, modal, action, selected] of [
+    ['타운맵', mapModal, lockedCity.locator('.pk-tmap-piece').first(), '물가시티'],
+    ['가방', bagModal, bagModal.getByRole('button', { name: /비전스킬/ }), '바위깨기'],
+    ['도감', dexModal, dexModal.locator('.pk-dexx-row').filter({ hasText: '모부기' }).first(), '어린잎포켓몬'],
+    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세보기' }).first(), '능력치'],
+    ['PC', pcModal, pcModal.getByRole('button', { name: '다음 박스' }), '박스 2'],
+  ]) {
+    await clickInViewport(page, quick(name));
+    await expect(modal).toBeVisible();
+    await checkScroll(`open ${name}`);
+    if (name === 'PC') {
+      await pcModal.locator('[data-pk-pc-mode="mon"]').click();
+      await checkScroll('switch to Pokémon boxes');
+    }
+    if (name === '타운맵') await clickInViewport(page, action);
+    else await action.click();
+    await expect(modal).toContainText(selected);
+    await checkScroll(`interact with ${name}`);
+    if (name === '가방') {
+      await bagModal.getByRole('button', { name: '전체', exact: true }).click();
+      await checkScroll('bag pocket change');
+      const list = bagModal.locator('.pk-bagx-list');
+      const repel = bagModal.locator('[data-pk-bag-peek="item:repel"]');
+      await list.evaluate((el) => { el.scrollTop = 70; });
+      const use = repel.getByRole('button', { name: '사용' });
+      const before = await list.evaluate((el) => el.scrollTop);
+      expect(before).toBeGreaterThan(0);
+      // Run the button's action without Chrome moving the pointer over another
+      // bag row or Playwright scrolling the list before the rerender.
+      await use.evaluate((button) => button.click());
+      await expect.poll(async () => (await region()).bag.repel).toBe(2);
+      await expect(repel.locator('.pk-bagx-count')).toHaveText('×2');
+      expect(Math.abs(await list.evaluate((el) => el.scrollTop) - before)).toBeLessThanOrEqual(2);
+      await checkScroll('bag rerender after using repel');
+    }
+    await assertMobileLayout(page, name);
+    await close(modal).click();
+    await expect(modal).toBeHidden();
+    await checkScroll(`close ${name}`);
+  }
+
+  await page.locator('#pk-test-scroll-space').evaluate((el) => el.remove());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await quick('PC').click();
+  await expect(pcModal).toContainText('재효의 PC');
+  await pcModal.locator('.pk-pcx-pslot:not(.is-empty)').first().click();
+  for (const selector of ['.pk-pcx-mark', '.pk-pcx-nav']) {
+    const buttons = pcModal.locator(selector);
+    expect(await buttons.count()).toBeGreaterThan(0);
+    for (const height of await buttons.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))) {
+      expect(height, selector).toBeLessThan(44);
+    }
+  }
+  await assertMobileLayout(page, 'mobile PC');
+  if (mobileShots) {
+    const mark = pcModal.locator('.pk-pcx-mark').first();
+    await mark.evaluate((button) => {
+      const body = button.closest('.pk-modal-body');
+      const clipped = button.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
+      if (clipped > 0) body.scrollTop += clipped + 16;
+    });
+    await expect(mark).toBeInViewport();
+    await expect(pcModal.locator('.pk-pcx-nav').first()).toBeInViewport();
+    await snap(page, '03_mobile_pc_compact.png', mobileShots);
+  }
+  await close(pcModal).click();
 
   await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
   await expect(page.locator('.pk-modal-backdrop[data-pk-modal="region-hub"]')).toBeVisible();
