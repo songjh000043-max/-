@@ -116,6 +116,15 @@ export function wildStepsBeforeTrainer(stage, k) {
   return Math.max(0, upTo(k + 1) - upTo(k));
 }
 
+/**
+ * Wild steps before road trainer `k`, rolled at random (0 … 2× the even spread, same average) so a trainer
+ * can show up at any time — the player is never told a count. Stored as `stageProgress.wildNeed`.
+ */
+export function rollWildNeed(stage, k, rng = Math.random) {
+  const base = wildStepsBeforeTrainer(stage, k);
+  return Math.floor(rng() * (2 * base + 1));
+}
+
 /** Repel (non-dev) or the dev wild block: road exploring goes straight to the next unbeaten trainer. */
 function isWildBypassed(rs) {
   if (rs?.devMode === true) return rs.devNoWild === true;
@@ -204,7 +213,8 @@ function summarizePhase(stage, regionState, road) {
   }
 
   if (road && trainerIdx < trainers.length) {
-    const need = wildStepsBeforeTrainer(stage, trainerIdx);
+    // `wildNeed` is the rolled count; saves without it (and fixed test states) use the even spread.
+    const need = Number.isFinite(prog.wildNeed) ? prog.wildNeed : wildStepsBeforeTrainer(stage, trainerIdx);
     if (!isWildBypassed(regionState) && wildSteps < need) {
       return {
         phase: 'wild',
@@ -524,12 +534,14 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   } else if (before.phase === 'wild') {
     prog.wildWins = (prog.wildWins || 0) + 1;
     prog.wildSteps = (prog.wildSteps || 0) + 1;
+    if (road && !Number.isFinite(prog.wildNeed)) prog.wildNeed = rollWildNeed(stage, prog.trainerIdx || 0, rng);
     action = 'wild';
     if (road && last?.outcome !== 'caught' && world) extras.hiddenItem = rollHiddenRoadItem(db, world, regionState, stage.id, rng);
   } else if (before.phase === 'trainer') {
     const idx = prog.trainerIdx || 0;
     prog.trainerIdx = idx + 1;
     prog.wildSteps = 0;
+    if (road) prog.wildNeed = rollWildNeed(stage, idx + 1, rng);
     recordMetTrainer(regionState, stage.id, idx);
     action = 'trainer';
     if (road) {
@@ -1616,8 +1628,8 @@ export function getStageNextAction(db, regionState) {
         ...base,
         opensBattle: 'wild',
         buttonLabelKo: '야생 포켓몬 찾기',
-        subLabelKo: summary.trainersLeft ? `야생 ${wildLeft}번 더 · 트레이너 ${summary.trainersLeft}명` : `야생 ${wildLeft}번 더`,
-        messageKo: `${place} — ${exploreHintKo(stage)}${wildLeft && summary.trainersLeft ? ` 야생 포켓몬 ${wildLeft}번을 더 만나면 트레이너가 나타나요.` : ''}`,
+        subLabelKo: summary.trainersLeft ? `야생 · 트레이너 ${summary.trainersLeft}명 남음` : '야생',
+        messageKo: `${place} — ${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`,
         wildLeft,
         trainersLeft: summary.trainersLeft || 0,
       };

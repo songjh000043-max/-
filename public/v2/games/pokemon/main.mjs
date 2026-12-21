@@ -498,7 +498,8 @@ export async function mount(host, api) {
     if (stage.type === 'route' || stage.type === 'gym' || stage.type === 'galactic') {
       const steps = [];
       const wildTarget = stage.encounters?.targetWins || 0;
-      if (wildTarget > 0) {
+      // Roads with trainers show no wild count: when a trainer turns up is left to chance.
+      if (wildTarget > 0 && !(stage.trainers?.length && summary.road)) {
         const wDone = Math.min(wildTarget, regionState.stageProgress?.wildWins || 0);
         steps.push({
           label: `야생 ${wDone}/${wildTarget}`,
@@ -1170,8 +1171,7 @@ export async function mount(host, api) {
         ? '야생 포켓몬을 찾거나, 만났던 트레이너와 다시 겨뤄 볼까?'
         : '야생 포켓몬을 더 찾아볼까?';
     } else if (summary.phase === 'wild') {
-      const left = Math.max(0, (summary.total || 0) - (summary.current || 0));
-      text = `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage)}${left ? ` 야생 포켓몬 ${left}번을 더 만나면 트레이너가 나타나요.` : ''}`;
+      text = `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     } else {
       const who = nextAct.trainer?.fullNameKo
         || getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
