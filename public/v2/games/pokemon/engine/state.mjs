@@ -105,11 +105,60 @@ async function idbPut(key, value) {
   });
 }
 
+/**
+ * Repel = number of road trainers it lets you walk straight to (wild encounters are skipped until then).
+ * Dev mode never uses these counters (it only toggles `rs.devNoWild`).
+ */
+export const REPEL_TRAINER_COUNTS = Object.freeze({ repel: 1, 'super-repel': 2, 'max-repel': 3 });
+
+/** Fresh daycare (Solaceon): two deposit slots, at most one waiting egg. */
+export function createEmptyDaycare() {
+  return { slots: [null, null], egg: null, stepCounter: 0 };
+}
+
+function normalizeDaycare(raw) {
+  const base = createEmptyDaycare();
+  if (!isObject(raw)) return base;
+  const slots = Array.isArray(raw.slots) ? raw.slots : [];
+  base.slots = [0, 1].map((i) => (isObject(slots[i]) && isObject(slots[i].mon) ? cloneData(slots[i]) : null));
+  base.egg = isObject(raw.egg) ? cloneData(raw.egg) : null;
+  const steps = Math.floor(Number(raw.stepCounter));
+  base.stepCounter = Number.isFinite(steps) && steps > 0 ? steps : 0;
+  return base;
+}
+
+/** `{ [stageId]: number[] }` with each list sorted ascending and de-duplicated (bad entries dropped). */
+function normalizeMetTrainers(raw) {
+  const out = {};
+  if (!isObject(raw) || Array.isArray(raw)) return out;
+  for (const [stageId, list] of Object.entries(raw)) {
+    if (!Array.isArray(list)) continue;
+    const idxs = [...new Set(list.map((n) => Math.floor(Number(n))).filter((n) => Number.isInteger(n) && n >= 0))]
+      .sort((a, b) => a - b);
+    if (idxs.length) out[stageId] = idxs;
+  }
+  return out;
+}
+
+const uniqueStrings = (raw) => (Array.isArray(raw) ? [...new Set(raw.filter((v) => typeof v === 'string' && v))] : []);
+
+/** Records that the trainer `trainerIdx` of `stageId` was met (sorted, de-duplicated). Returns true when new. */
+export function recordMetTrainer(rs, stageId, trainerIdx) {
+  const idx = Math.floor(Number(trainerIdx));
+  if (!rs || !stageId || !Number.isInteger(idx) || idx < 0) return false;
+  if (!isObject(rs.metTrainers) || Array.isArray(rs.metTrainers)) rs.metTrainers = {};
+  const list = Array.isArray(rs.metTrainers[stageId]) ? rs.metTrainers[stageId] : [];
+  if (list.includes(idx)) return false;
+  rs.metTrainers[stageId] = [...list, idx].sort((a, b) => a - b);
+  return true;
+}
+
 function createEmptyStageProgress() {
   return {
     dialogueIdx: 0,
     afterDialogueIdx: 0,
     wildWins: 0,
+    wildSteps: 0,
     trainerIdx: 0,
     bossDone: false,
     rivalDone: false,
@@ -277,6 +326,13 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     battlesWon: 0,
     pointsSpent: 0,
     activeBattle: null,
+    metTrainers: {},
+    collectedItems: [],
+    collectedHiddenItems: [],
+    daycare: createEmptyDaycare(),
+    flowerClaimedStamp: '',
+    visitedLocations: [],
+    stageProgressMemo: {},
   };
 }
 
@@ -317,13 +373,27 @@ function mergeRegionState(regionId, raw) {
     pokedexCaught: Array.isArray(raw.pokedexCaught) ? [...raw.pokedexCaught] : [],
     hallOfFame: Array.isArray(raw.hallOfFame) ? cloneData(raw.hallOfFame) : [],
     activeBattle: raw.activeBattle ? cloneData(raw.activeBattle) : null,
+    metTrainers: normalizeMetTrainers(raw.metTrainers),
+    collectedItems: uniqueStrings(raw.collectedItems),
+    collectedHiddenItems: uniqueStrings(raw.collectedHiddenItems),
+    daycare: normalizeDaycare(raw.daycare),
+    flowerClaimedStamp: typeof raw.flowerClaimedStamp === 'string' ? raw.flowerClaimedStamp : '',
+    visitedLocations: uniqueStrings(raw.visitedLocations),
+    stageProgressMemo: isObject(raw.stageProgressMemo) && !Array.isArray(raw.stageProgressMemo)
+      ? cloneData(raw.stageProgressMemo)
+      : {},
   };
+  // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
+  if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {
+    merged.stageProgress.wildSteps = Math.max(0, Math.floor(Number(raw.stageProgress.wildWins) || 0));
+  }
   merged.boxes = Array.isArray(raw.boxes) ? cloneData(raw.boxes) : [];
   merged.boxMeta = normalizeBoxMeta(raw.boxMeta);
   if (Array.isArray(raw.pcOverflow)) merged.pcOverflow = cloneData(raw.pcOverflow);
   merged.nationalDex = Boolean(raw.nationalDex === true || isOakNationalDexCleared(merged));
   ensurePC(merged);
   for (const mon of [...merged.party, ...merged.boxes.flat(), ...(merged.pcOverflow || [])]) normalizeMonMeta(mon);
+  for (const slot of merged.daycare.slots) if (slot) normalizeMonMeta(slot.mon);
   return merged;
 }
 

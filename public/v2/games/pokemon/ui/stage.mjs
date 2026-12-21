@@ -9,6 +9,7 @@ import {
   getTrainerSprite as trainerSpriteFn,
   STATUS_LABELS,
 } from './assets.mjs';
+import { keepScroll } from './battle_controls.mjs';
 
 const QUICK_MENUS = [
   { id: 'map', label: '타운맵' },
@@ -47,6 +48,18 @@ const STAT_SHORT_KO = {
   acc: '명중',
   eva: '회피',
 };
+
+// Header repel badge: counts the trainers the active spray still skips (`실버 2명`).
+const REPEL_SHORT_KO = {
+  repel: '벌레',
+  'super-repel': '실버',
+  'max-repel': '골드',
+};
+const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
+const REMATCH_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+  + '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+  + '<path d="M13.4 2.2v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+  + '</svg>';
 
 const DEFAULT_BG = 'bg/plain_day.png';
 const DEFAULT_ENEMY_GROUND = 'grounds/grass_enemy_day.png';
@@ -411,8 +424,24 @@ export function createStageUI(host, callbacks = {}) {
     el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['클릭하여 계속 ▼']),
   ]);
 
+  // Town scene: the town's symbol art fills the stage, with a name badge over a soft bottom scrim.
+  const townArt = el('img', { class: 'pk-town-art', alt: '', decoding: 'async', draggable: 'false', hidden: true });
+  const townName = el('strong', { class: 'pk-town-name' });
+  const townSub = el('span', { class: 'pk-town-sub' });
+  const townBadge = el('div', { class: 'pk-town-badge' }, [townName, townSub]);
+  let townAction = null;
+  const townLayer = el('div', {
+    class: 'pk-town-layer',
+    hidden: true,
+    onClick: () => {
+      if (pendingOverlay || typeof townAction !== 'function') return;
+      townAction();
+    },
+  }, [townArt, el('div', { class: 'pk-town-scrim', 'aria-hidden': 'true' }), townBadge]);
+
   const stageEl = el('div', { class: 'pk-stage' }, [
     bgImg,
+    townLayer,
     enemyGroundImg,
     playerGroundImg,
     weatherPill,
@@ -499,13 +528,21 @@ export function createStageUI(host, callbacks = {}) {
   );
 
   const viewportCard = el('div', { class: 'pk-viewport-card' }, [stageEl, dialogueBox]);
+  // Trainers already met on this road: a side panel on wide hosts, a scrolling chip row otherwise.
+  // (A plain div: the site styles every <aside> as its own sidebar.)
+  const roadListEl = el('div', { class: 'pk-road-trainers-list' });
+  const roadPanel = el('div', { class: 'pk-road-trainers', hidden: true, role: 'group', 'aria-label': '만났던 트레이너' }, [
+    el('strong', { class: 'pk-road-trainers-title' }, ['만났던 트레이너']),
+    roadListEl,
+  ]);
+  const viewRow = el('div', { class: 'pk-view-row' }, [viewportCard, roadPanel]);
   const controlsSlot = el('div', { class: 'pk-controls-slot' });
 
   const root = el('div', { class: 'pk-root' }, [
     headerBar,
     quickStrip,
     progressBar,
-    viewportCard,
+    viewRow,
     controlsSlot,
   ]);
 
@@ -513,6 +550,30 @@ export function createStageUI(host, callbacks = {}) {
     host.dataset.game = 'pokemon';
     host.replaceChildren(root);
   }
+
+  // The root is capped at 640px, so the side layout keys off the host's own width (window, phone
+  // and study split pane alike) instead of a media query.
+  function syncRoadLayout() {
+    const box = root.parentElement;
+    if (!box) return;
+    let width = box.clientWidth;
+    try {
+      const cs = globalThis.getComputedStyle?.(box);
+      if (cs) width -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    } catch { /* keep clientWidth */ }
+    const wide = width >= SIDE_PANEL_MIN_WIDTH;
+    root.classList.toggle('is-wide', wide);
+    // Room right of the 480px stage card, up to the host edge: 80px inside the 640px root + its margin.
+    const room = 72 + Math.max(0, (width - root.clientWidth) / 2);
+    if (wide) root.style.setProperty('--pk-side-w', `${Math.floor(Math.max(132, Math.min(184, room)))}px`);
+    else root.style.removeProperty('--pk-side-w');
+  }
+  let roadResizeObserver = null;
+  if (typeof globalThis.ResizeObserver === 'function' && root.parentElement) {
+    roadResizeObserver = new globalThis.ResizeObserver(syncRoadLayout);
+    roadResizeObserver.observe(root.parentElement);
+  }
+  syncRoadLayout();
 
   // Internal animation cancellation state
   let animToken = 0;
@@ -852,10 +913,10 @@ export function createStageUI(host, callbacks = {}) {
         repelEl.textContent = info.devNoWild === true ? '야생 차단 ON' : '';
         repelEl.hidden = info.devNoWild !== true;
       } else if (r > 0) {
-        const label = (info.repelActiveType === 'max-repel' || info.repelActiveType === 'max' || info.repelActiveType === 'skip' || r >= 99)
-          ? '스프레이 · 도로 끝까지 스킵'
-          : `스프레이 ${r}회`;
-        repelEl.textContent = label;
+        const kind = REPEL_SHORT_KO[info.repelActiveType] || '스프레이';
+        repelEl.textContent = `${kind} ${r}명`;
+        repelEl.title = `스프레이 효과: 트레이너 ${r}명을 만날 때까지 야생 포켓몬이 나오지 않아요`;
+        repelEl.dataset.repel = String(info.repelActiveType || '');
         repelEl.hidden = false;
       } else {
         repelEl.hidden = true;
@@ -1062,6 +1123,7 @@ export function createStageUI(host, callbacks = {}) {
     };
 
     const apply = (withText = true) => {
+      leaveTownScene();
       stageEl.classList.add('is-story');
       stageEl.classList.remove('is-battle');
       dialogueBox.classList.add('is-story');
@@ -1116,6 +1178,110 @@ export function createStageUI(host, callbacks = {}) {
     if (cut) return playSceneCut('', apply);
     apply();
     return Promise.resolve(true);
+  }
+
+  function leaveTownScene() {
+    if (!stageEl.classList.contains('is-town')) return;
+    stageEl.classList.remove('is-town', 'has-town-art');
+    townLayer.hidden = true;
+    townAction = null;
+  }
+
+  /**
+   * Town hub scene: `assets/<image>` fills the stage (Pt PNG = pixelated, JPG = smooth) under a name
+   * badge; battle sprites, pads, shadow, HUDs and ball trays are hidden (`.pk-stage.is-town`).
+   * Without `image` the current backdrop stays and only the badge is drawn.
+   * `message` goes to the dialogue box, `locationKo` to the header; `onAction` runs on an art click.
+   */
+  function showTownScene({
+    nameKo = '',
+    subtitleKo = '',
+    image = '',
+    locationKo,
+    message,
+    onAction = null,
+  } = {}) {
+    cancelAnimations();
+    setRoadTrainers([], { visible: false });
+    stageEl.classList.remove('is-story', 'is-battle');
+    stageEl.classList.add('is-town');
+    dialogueBox.classList.remove('is-story');
+    advanceHintWanted = false;
+    setDialogueProgress('');
+    setDialogueSkip(null);
+    lastSceneKey = '';
+    enemyHud.card.hidden = true;
+    playerHud.card.hidden = true;
+    weatherPill.hidden = true;
+    enemyActor.hidden = true;
+    playerActor.hidden = true;
+
+    const rel = image ? String(image).replace(/^\.?\//, '').replace(/^assets\//, '') : '';
+    stageEl.classList.toggle('has-town-art', Boolean(rel));
+    townArt.classList.toggle('is-smooth', Boolean(rel) && !/\.png(\?|#|$)/i.test(rel));
+    setImgIfChanged(townArt, rel ? assetUrlFn(rel) : '');
+    townArt.alt = rel && nameKo ? `${nameKo} 전경` : '';
+    if (!rel && !lastBg) setBackdrop({});
+
+    townName.textContent = nameKo || '';
+    townSub.textContent = subtitleKo || '';
+    townSub.hidden = !subtitleKo;
+    townBadge.hidden = !nameKo && !subtitleKo;
+    townAction = typeof onAction === 'function' ? onAction : null;
+    townLayer.classList.toggle('is-clickable', Boolean(townAction));
+    townLayer.hidden = false;
+
+    if (locationKo !== undefined) locationEl.textContent = locationKo || '';
+    if (message !== undefined) setDialogue(message || '', { instant: true });
+    else syncAdvanceHint();
+  }
+
+  /**
+   * Met-trainer list of the current road. `trainers`: [{ trainerIdx, nameKo, titleKo, sprite, defeated }].
+   * Shown only while `visible` and the list is not empty; a click calls `onRematch(trainerIdx)`.
+   * A battle or a town scene hides it by itself; call it again when the road screen returns
+   * (after `showSpeaker`), and with `visible: false` for plain story lines.
+   */
+  function setRoadTrainers(trainers, { onRematch, visible = true } = {}) {
+    const list = Array.isArray(trainers) ? trainers.filter(Boolean) : [];
+    const show = Boolean(visible) && list.length > 0;
+    const canRematch = typeof onRematch === 'function';
+    const nodes = show ? list.map((t) => {
+      const title = t.titleKo || '';
+      const name = t.nameKo || '트레이너';
+      const full = title && title !== name ? `${title} ${name}` : name;
+      const locked = t.defeated === false || !canRematch;
+      const src = t.sprite ? trainerSpriteFn(t.sprite) : '';
+      const icon = el('span', { class: 'pk-road-trainer-re', 'aria-hidden': 'true' });
+      icon.innerHTML = REMATCH_SVG;
+      return el('button', {
+        type: 'button',
+        class: `pk-road-trainer${t.defeated === false ? '' : ' is-defeated'}`,
+        disabled: locked,
+        title: locked ? full : `${full} — 재대결`,
+        'aria-label': locked ? full : `${full} 재대결`,
+        dataset: { pkTrainerIdx: t.trainerIdx },
+        // No focus on tap: a focused chip that is later removed makes iOS Safari jump to the top.
+        onMousedown: (ev) => ev.preventDefault(),
+        onClick: () => onRematch(t.trainerIdx),
+      }, [
+        src
+          ? el('img', { class: 'pk-road-trainer-sprite', src, alt: '', decoding: 'async', draggable: 'false' })
+          : el('span', { class: 'pk-road-trainer-sprite is-empty', 'aria-hidden': 'true' }),
+        el('span', { class: 'pk-road-trainer-text' }, [
+          title && title !== name ? el('small', { class: 'pk-road-trainer-title' }, [title]) : null,
+          el('span', { class: 'pk-road-trainer-name' }, [name]),
+        ]),
+        icon,
+      ]);
+    }) : [];
+    if (roadPanel.hidden && !show) return;
+    keepScroll(roadPanel, () => {
+      const active = roadPanel.ownerDocument?.activeElement;
+      if (active && roadPanel.contains(active)) active.blur?.();
+      roadListEl.replaceChildren(...nodes);
+      roadPanel.hidden = !show;
+    });
   }
 
   function applyBattleSprites(db, battle, playerGender) {
@@ -1175,6 +1341,8 @@ export function createStageUI(host, callbacks = {}) {
 
   function updateBattleState(db, battle) {
     if (!battle) return;
+    leaveTownScene();
+    setRoadTrainers([], { visible: false });
     stageEl.classList.remove('is-story');
     stageEl.classList.add('is-battle');
     dialogueBox.classList.remove('is-story');
@@ -1482,6 +1650,8 @@ export function createStageUI(host, callbacks = {}) {
 
   function destroy() {
     cancelAnimations();
+    roadResizeObserver?.disconnect();
+    roadResizeObserver = null;
     root.remove();
   }
 
@@ -1492,6 +1662,8 @@ export function createStageUI(host, callbacks = {}) {
     updateHeader,
     setBackdrop,
     showSpeaker,
+    showTownScene,
+    setRoadTrainers,
     showBattle,
     updateBattleState,
     playBattleEvents,

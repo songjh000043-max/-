@@ -11,6 +11,7 @@ import {
   markSeen,
   normalizeEvs,
   PARTY_CAPACITY,
+  recordMetTrainer,
   refillDevBag,
   STAT_KEYS,
   storeMonInPC,
@@ -492,6 +493,7 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   const defSpecies = getSpecies(db, defender.key);
   const attTypes = attSpecies?.types || [];
   const defTypes = defSpecies?.types || [];
+  if (defender?.isEgg === true) return { damage: 0, eff: 0, crit: false, blocked: true };
 
   const eff = opts.forceNeutralType ? 1 : getTypeEffectiveness(move.type, defTypes, db.rules);
   if (eff === 0) return { damage: 0, eff: 0, crit: false, blocked: false };
@@ -1286,8 +1288,11 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events) {
   void lastEff;
 }
 
+/** Eggs (`mon.isEgg`) never battle: no lead, no switch-in, no EXP / EVs, no damage. */
+const canBattle = (m) => Boolean(m) && m.isEgg !== true && m.hp > 0;
+
 function findNextHealthyIndex(team, excludeIdx = -1) {
-  return team.findIndex((m, idx) => idx !== excludeIdx && m && m.hp > 0);
+  return team.findIndex((m, idx) => idx !== excludeIdx && canBattle(m));
 }
 
 /** EV yield of a defeated species: its highest base stat(s), +1 / +2 / +3 by base-stat total (<450 / <530 / ≥530). */
@@ -1339,9 +1344,9 @@ function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
   const yieldMap = getEvYield(getSpecies(db, defeatedEnemy?.key));
   if (!Object.keys(yieldMap).length) return;
   const participants = Array.isArray(battle.participants) && battle.participants.length ? new Set(battle.participants) : null;
-  const firstLivingIdx = regionState.party.findIndex((m) => m && m.hp > 0);
+  const firstLivingIdx = regionState.party.findIndex(canBattle);
   regionState.party.forEach((mon, i) => {
-    if (!mon || mon.hp <= 0) return;
+    if (!canBattle(mon)) return;
     if (participants ? !participants.has(mon.uid) : i !== firstLivingIdx) return;
     const gained = applyEvGain(db, mon, yieldMap);
     if (Object.keys(gained).length) {
@@ -1358,7 +1363,12 @@ function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
   awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events);
   const isTrainer = battle.kind === 'trainer' || battle.kind === 'boss';
   const isWildBoss = battle.kind === 'wildBoss';
-  const expRes = grantExpToParty(db, regionState, defeatedEnemy, isTrainer, isWildBoss, battle.participants);
+  // Eggs are left out of the EXP share (the party list itself is never reordered).
+  const party = Array.isArray(regionState?.party) ? regionState.party : [];
+  const expView = party.some((m) => m?.isEgg === true)
+    ? { ...regionState, party: party.filter((m) => m?.isEgg !== true) }
+    : regionState;
+  const expRes = grantExpToParty(db, expView, defeatedEnemy, isTrainer, isWildBoss, battle.participants);
   pullNewStatsIntoBattleMon(regionState, battle);
   for (const g of expRes.gains) {
     battle.expGains.push(g);
@@ -1847,6 +1857,7 @@ function useBattleItem(db, battle, itemSlug, partyIdx, regionState, events) {
   const targetIdx = partyIdx != null ? partyIdx : battle.playerSide.activeIdx;
   const mon = battle.playerSide.team[targetIdx];
   if (!mon) return { invalid: true, msg: '대상 포켓몬을 찾을 수 없어요.' };
+  if (mon.isEgg === true) return { invalid: true, msg: '알에게는 사용할 수 없어요.' };
   const sideTag = targetIdx === battle.playerSide.activeIdx ? 'player' : undefined;
 
   if (item.statBoost) {
@@ -1976,12 +1987,57 @@ function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
     }
     syncPlayerTeamToRegion(battle, regionState);
     if (outcome) {
+      stampStageResult(db, battle, regionState, outcome);
       regionState.activeBattle = null;
     } else {
       regionState.activeBattle = battle;
     }
   }
   return result;
+}
+
+/** Index of `enemyTrainer` in its stage's `trainers` (explicit index, same object, current progress, then id). */
+function resolveTrainerIdx(db, stageId, enemyTrainer, regionState, explicitIdx) {
+  if (Number.isInteger(explicitIdx) && explicitIdx >= 0) return explicitIdx;
+  const trainers = (db?.story?.stages || []).find((s) => s.id === stageId)?.trainers;
+  if (!Array.isArray(trainers) || !trainers.length) return null;
+  let idx = trainers.indexOf(enemyTrainer);
+  if (idx !== -1) return idx;
+  const cur = regionState?.stageId === stageId ? regionState.stageProgress?.trainerIdx : null;
+  const sameTrainer = (t) => t && t.id === enemyTrainer.id && t.nameKo === enemyTrainer.nameKo;
+  if (Number.isInteger(cur) && sameTrainer(trainers[cur])) return cur;
+  idx = trainers.findIndex(sameTrainer);
+  return idx === -1 ? null : idx;
+}
+
+/**
+ * Leaves the outcome of a battle of the current stage for the story engine: a wild escape counts as a
+ * road step right away; a win / catch is stamped in `stageProgress.lastBattle` for advanceStage.
+ */
+function stampStageResult(db, battle, regionState, outcome) {
+  if (!regionState || !outcome || battle.resultStamped) return;
+  battle.resultStamped = true;
+  if (!battle.stageId || battle.stageId !== regionState.stageId) return;
+  if (!regionState.stageProgress || typeof regionState.stageProgress !== 'object') return;
+  const prog = regionState.stageProgress;
+  delete prog.lastBattle;
+  if (outcome === 'ran') {
+    if (battle.kind !== 'wild') return;
+    const stage = (db?.story?.stages || []).find((s) => s.id === battle.stageId);
+    if (Array.isArray(stage?.encounters?.pool) && stage.encounters.pool.length > 0) {
+      prog.wildSteps = (prog.wildSteps || 0) + 1;
+    }
+    return;
+  }
+  if (outcome === 'win' || outcome === 'caught') {
+    prog.lastBattle = {
+      kind: battle.kind,
+      outcome,
+      stageId: battle.stageId,
+      trainerIdx: battle.trainerIdx ?? null,
+      rematch: battle.rematch === true,
+    };
+  }
 }
 
 export function createBattle(db, opts = {}) {
@@ -2004,8 +2060,11 @@ export function createBattle(db, opts = {}) {
   if (playerTeam.length === 0) {
     throw new Error('배틀을 시작할 파티 포켓몬이 없습니다.');
   }
-  let pActiveIdx = playerTeam.findIndex((m) => m && m.hp > 0);
-  if (pActiveIdx === -1) pActiveIdx = 0;
+  let pActiveIdx = playerTeam.findIndex(canBattle);
+  if (pActiveIdx === -1) pActiveIdx = playerTeam.findIndex((m) => m && m.isEgg !== true);
+  if (pActiveIdx === -1) {
+    throw new Error('배틀에 나갈 수 있는 포켓몬이 없습니다. (알은 싸울 수 없어요)');
+  }
 
   let enemyTeam = [];
   if (isTrainer && enemyTrainer) {
@@ -2063,6 +2122,14 @@ export function createBattle(db, opts = {}) {
     escapeAttempts: 0,
     expGains: [],
   };
+  if (kind === 'trainer' && enemyTrainer) {
+    const trainerIdx = resolveTrainerIdx(db, stageId, enemyTrainer, regionState, opts.trainerIdx);
+    if (trainerIdx != null) {
+      battle.trainerIdx = trainerIdx;
+      if (regionState && stageId) recordMetTrainer(regionState, stageId, trainerIdx);
+    }
+  }
+  if (opts.rematch === true) battle.rematch = true;
   if (opts.devMode === true) {
     battle.devMode = true;
     normalizeDevPlayerSide(battle);
@@ -2116,8 +2183,8 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     }
     const idx = action.partyIdx;
     const nextMon = battle.playerSide.team[idx];
-    if (!nextMon || nextMon.hp <= 0 || idx === battle.playerSide.activeIdx) {
-      pushEvent(events, battle, { type: 'text', invalid: true, text: '전투할 수 있는 다른 포켓몬을 선택하세요.' });
+    if (!canBattle(nextMon) || idx === battle.playerSide.activeIdx) {
+      pushEvent(events, battle, { type: 'text', invalid: true, text: nextMon?.isEgg ? '알은 싸울 수 없어요!' : '전투할 수 있는 다른 포켓몬을 선택하세요.' });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     battle.playerSide.activeIdx = idx;
@@ -2160,8 +2227,8 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
   if (action.type === 'switch') {
     const idx = action.partyIdx;
     const nextMon = battle.playerSide.team[idx];
-    if (!nextMon || nextMon.hp <= 0 || idx === battle.playerSide.activeIdx) {
-      pushEvent(events, battle, { type: 'text', invalid: true, text: '교체할 수 있는 다른 포켓몬을 선택하세요.' });
+    if (!canBattle(nextMon) || idx === battle.playerSide.activeIdx) {
+      pushEvent(events, battle, { type: 'text', invalid: true, text: nextMon?.isEgg ? '알은 싸울 수 없어요!' : '교체할 수 있는 다른 포켓몬을 선택하세요.' });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const prevMon = getActive(battle, 'player');

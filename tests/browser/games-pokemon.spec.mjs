@@ -6,6 +6,7 @@ test.use({ actionTimeout: 8000 });
 
 const URL = 'http://127.0.0.1:4173/v2/';
 const SHOT_DIR = process.env.PK_SHOTS_DIR || '';
+const LEGACY_SHOT_DIR = SHOT_DIR ? path.join(SHOT_DIR, 'legacy') : '';
 if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
 async function snap(page, fname, dir = SHOT_DIR) {
   if (!dir) return;
@@ -16,6 +17,50 @@ async function snap(page, fname, dir = SHOT_DIR) {
     await expect(toast).toBeHidden();
   }
   await page.screenshot({ path: path.join(dir, fname), animations: 'disabled' });
+}
+
+async function capture(page) {
+  return SHOT_DIR ? page.screenshot({ animations: 'disabled' }) : null;
+}
+
+async function snapPair(page, first, fname) {
+  if (!first) return;
+  const second = await capture(page);
+  const png = await page.evaluate(async (frames) => {
+    const images = await Promise.all(frames.map(async (frame) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${frame}`;
+      await img.decode();
+      return img;
+    }));
+    const canvas = document.createElement('canvas');
+    canvas.width = images[0].width + images[1].width;
+    canvas.height = Math.max(images[0].height, images[1].height);
+    const context = canvas.getContext('2d');
+    context.drawImage(images[0], 0, 0);
+    context.drawImage(images[1], images[0].width, 0);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, [first, second].map(frame => frame.toString('base64')));
+  fs.writeFileSync(path.join(SHOT_DIR, fname), Buffer.from(png, 'base64'));
+}
+
+async function savedSinnoh(page) {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('dc-game-pokemon', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const request = db.transaction('saves').objectStore('saves').getAll();
+        request.onsuccess = () => resolve(request.result[0]?.regions.sinnoh);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
 }
 
 async function openSite(page) {
@@ -199,6 +244,7 @@ async function tapMapZone(session, locator) {
 }
 
 test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region lock, pause/resume & visual shots', async ({ page }) => {
+  test.setTimeout(120000);
   const consoleErrors = [];
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
@@ -230,7 +276,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.evaluate(() => { window.__pkFastAnim = true; });
 
   // Spend the first point in battle, then earn the rest by resuming this deck.
-  await seedCards(page, 25);
+  await seedCards(page, 42);
   await studyCards(page, 1);
   await enableGameAndOpen(page);
 
@@ -322,7 +368,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(playerTray).toBeVisible();
   await expect(playerTray.locator('[data-state]')).toHaveCount(6);
   await expect(page.getByRole('button', { name: '트레이너 카드', exact: true })).toBeVisible();
-  await snap(page, '05_battle_both_trays.png');
+  await snap(page, '05_battle_both_trays.png', LEGACY_SHOT_DIR);
   await expect(tray).toHaveAttribute('aria-label', '남은 포켓몬 1/1');
   await expect(tray.locator('[data-state="alive"]')).toHaveCount(1);
   await expect(tray.locator('[data-state="empty"]')).toHaveCount(5);
@@ -381,9 +427,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await splitPC.locator('.pk-pcx-pslot.is-filled').first().click();
   await assertNoBrokenImages(page, 'narrow split PC');
   expect(await splitPC.locator('.pk-modal-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  await snap(page, '02_pc_champions_narrow.png');
+  await snap(page, '02_pc_champions_narrow.png', LEGACY_SHOT_DIR);
   await splitPC.locator('.pk-close-btn').click();
-  for (let i = 0; i < 21; i++) {
+  for (let i = 0; i < 37; i++) {
     await page.locator('[data-action="study-submit"]').click();
     await page.locator('[data-action="study-rate"][data-rating="known"]').click();
     if (i === 0) expect(await embedded.evaluate((root, original) => root === original, gameRoot)).toBe(true);
@@ -411,7 +457,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   });
   await page.locator('.pk-cmd-fight').click();
   await page.locator('.pk-move-btn').filter({ hasText: '할퀴기' }).click();
-  await expect(page.locator('#pointsChip b')).toHaveText('20 P');
+  await expect(page.locator('#pointsChip b')).toHaveText('36 P');
   const evolution = page.locator('[data-pk-modal="evolution"]');
   const evoStage = evolution.locator('.pk-evo-stage');
   await expect(page.locator('.pk-enemy-shadow')).toBeHidden();
@@ -434,6 +480,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const beforeQuiz = (await region()).bag;
   for (const ordinal of ['첫 번째', '두 번째', '세 번째']) {
     await expect(dialogue).toContainText(ordinal);
+    await expect(dialogue).not.toContainText('포켓치');
     await choices.getByText('X', { exact: true }).click();
     await dialogue.click();
     await expect(dialogue).toContainText(ordinal);
@@ -442,11 +489,12 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   }
   await dialogue.click();
   await expect(dialogue).toContainText('마침 잘 왔구나');
+  await expect(dialogue).not.toContainText('포켓치');
   // The items are stage rewards, granted after the battle and closing dialogue.
   await setStage('ch02_jubilife', 25, { trainerIdx: 1, bossDone: true, rivalDone: true });
   await skip.click();
-  expect((await region()).bag.potion).toBeGreaterThan(beforeQuiz.potion || 0);
-  expect((await region()).bag['poke-ball']).toBeGreaterThan(beforeQuiz['poke-ball'] || 0);
+  expect((await region()).bag.potion - (beforeQuiz.potion || 0)).toBe(5);
+  expect((await region()).bag['poke-ball'] - (beforeQuiz['poke-ball'] || 0)).toBe(10);
   await setStage('ch01_route_202');
   await skip.click();
   // 6. Test Route + Repel skip + 5 P Center + Mart Premier Ball bonus + all 7 menus
@@ -466,9 +514,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   });
 
   // Repel skip straight to trainer!
-  await page.locator('.pk-controls-slot button', { hasText: '스프레이 사용' }).click();
-  await expect(page.locator('.pk-header')).toContainText('스프레이 3회');
-  await page.locator('.pk-controls-slot button', { hasText: '스프레이로 트레이너 직행' }).click();
+  await page.locator('[data-pk-action="repel"]').click();
+  await expect(page.locator('.pk-header')).toContainText('벌레 1명');
+  await page.locator('[data-pk-action="wild"]').click();
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await expect(page.locator('.pk-party-dots')).toBeVisible(); // trainer party dots!
 
@@ -479,8 +527,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await window.__pkDebug.setState(st);
   });
 
-  // 5 P Pokemon Center heal (20 P -> 15 P)
-  const centerButton = controls.getByRole('button', { name: '포켓몬센터', exact: true });
+  // 5 P Pokemon Center heal (36 P -> 31 P)
+  const centerButton = controls.locator('[data-pk-facility="center"]');
   await expect(centerButton).toHaveCount(0);
   await expect(controls.getByRole('button', { name: /상점/ })).toHaveCount(0);
   const center = page.locator('[data-pk-modal="center"]');
@@ -493,7 +541,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     if (town === 'ch01_sandgem_lab') await page.keyboard.press('Escape');
   }
   await center.getByRole('button', { name: '포켓몬을 쉬게 하기 · 5 P' }).click();
-  await expect(page.locator('#pointsChip b')).toHaveText('15 P');
+  await expect(page.locator('#pointsChip b')).toHaveText('31 P');
   const restored = (await region()).party[0];
   expect(restored.hp).toBe(restored.maxHp);
 
@@ -541,8 +589,10 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect((await region()).stageId).toBe('ch02_jubilife');
   await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
   await expect(city).toHaveClass(/is-current/);
+  await expect(mapModal.locator('.pk-tmap-player-head')).toBeVisible();
+  await snap(page, '07_town_map_player_head.png');
   await page.keyboard.press('Escape');
-  await controls.getByRole('button', { name: /다음 스토리/ }).click();
+  await controls.locator('[data-pk-action="next"]').click();
   await expect(page.locator('.pk-header')).toContainText('축복시티');
 
   // Bag + HM Field Skills tab
@@ -550,7 +600,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const bagModal = page.locator('.pk-modal-backdrop[data-pk-modal="bag"]');
   await expect(bagModal).toBeVisible();
   await expect(bagModal.locator('.pk-bagx-sprite, .pk-bagx-stage')).toHaveCount(0);
-  await snap(page, '06_bag_clean.png');
+  await snap(page, '06_bag_clean.png', LEGACY_SHOT_DIR);
   await assertNoBrokenImages(page, 'bag');
   await bagModal.getByRole('button', { name: /비전스킬/ }).click();
   await expect(bagModal).toContainText('바위깨기');
@@ -563,8 +613,15 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(partyModal).toBeVisible();
   await expect(partyModal.locator('.pk-party-card')).toHaveCount(6);
   await partyModal.getByRole('button', { name: '상세보기' }).first().click();
-  await expect(partyModal).toContainText('능력치');
+  const partyDetail = partyModal.locator('.pk-pkd-layer');
+  await expect(partyDetail).toBeVisible();
+  await expect(partyDetail.locator('[data-pk-total="bst"]')).toContainText('BST');
+  const mark = partyDetail.locator('[data-pk-detail-mark="0"]');
+  await mark.click();
+  await expect(mark).toHaveAttribute('aria-pressed', 'true');
   await assertNoBrokenImages(page, 'party-summary');
+  await page.keyboard.press('Escape');
+  await expect(partyDetail).toBeHidden();
   await page.keyboard.press('Escape');
 
   // Pokédex
@@ -580,7 +637,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await dexModal.locator('.pk-dexx-row.is-caught').filter({ hasText: '모부기' }).click();
   await expect(dexModal.locator('.pk-dexx-detail')).toContainText('어린잎포켓몬');
   await expect(dexModal.locator('.pk-dexx-detail')).toContainText('흙으로 만들어진 등껍질은 물을 먹으면 한층 단단해진다. 호수 근처에서 살고 있다.');
-  await snap(page, '07_pokedex_sinnoh_locked.png');
+  await snap(page, '07_pokedex_sinnoh_locked.png', LEGACY_SHOT_DIR);
   await page.keyboard.press('Escape');
 
   // PC Box + Cross-Region Bank LOCKED before Champion
@@ -642,7 +699,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(232);
   const dexIds = (await dexModal.locator('.pk-dexx-no').allTextContents()).map(Number);
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
-  await snap(page, '08_pokedex_national_unlocked.png');
+  await snap(page, '08_pokedex_national_unlocked.png', LEGACY_SHOT_DIR);
   await page.keyboard.press('Escape');
 
   // Boss AI uses one potion before our status move and updates the enemy HUD.
@@ -711,7 +768,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
       await debug.setState(save);
     }, key);
     const margin = await assertEnemyFeet(page, key, ['468', '41'].includes(key) ? 12 : 0);
-    if (key === '468') await snap(page, '09_floating_shadow_togekiss.png');
+    if (key === '468') await snap(page, '09_floating_shadow_togekiss.png', LEGACY_SHOT_DIR);
     if (key === '487_origin') console.log(`Giratina Origin top clearance: ${margin.toFixed(2)}px`);
   }
 
@@ -722,6 +779,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     const rs = save.regions.sinnoh;
     Object.assign(rs.party[0].stats, { atk: 999, spa: 999, spe: 999 });
     rs.party[0].hp = 1;
+    rs.party[0].moves = [{ slug: 'flamethrower', pp: 40, maxPp: 40 }];
     rs.bag['quick-ball'] = 10;
     await debug.setState(save);
   });
@@ -738,7 +796,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await speed.click();
   await page.evaluate(() => {
     const random = Math.random;
-    Math.random = () => 0.1;
+    Math.random = () => 0.4;
     window.__pkFastAnim = false;
     const interruptions = [];
     const observer = new MutationObserver((records) => {
@@ -829,6 +887,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(info).toContainText('물가시티');
   await expect(info).toContainText('미방문');
   await assertMobileLayout(page, 'mobile town map');
+  await expect(mapModal.locator('.pk-tmap-player-head')).toHaveAttribute('src', /head_(male|female)\.png$/);
+  const mobileMapShot = await capture(page);
   await snap(page, '01_mobile_town_map.png', mobileShots);
   await tapMapZone(touch, city);
   await expect(info).toContainText('무쇠시티');
@@ -857,7 +917,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await checkScroll('dialogue');
   await clickInViewport(page, skip);
   await checkScroll('skip dialogue');
-  await clickInViewport(page, controls.getByRole('button', { name: '탐험하기' }));
+  await snapPair(page, mobileMapShot, '10_mobile_road_and_map.png');
+  await clickInViewport(page, controls.locator('[data-pk-action="wild"]'));
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await checkScroll('start battle');
   const fight = page.locator('.pk-cmd-fight');
@@ -880,14 +941,14 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     ['타운맵', mapModal, lockedCity.locator('.pk-tmap-piece').first(), '물가시티'],
     ['가방', bagModal, bagModal.getByRole('button', { name: /비전스킬/ }), '바위깨기'],
     ['도감', dexModal, dexModal.locator('.pk-dexx-row').filter({ hasText: '모부기' }).first(), '어린잎포켓몬'],
-    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세보기' }).first(), '능력치'],
+    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세보기' }).first(), '종족값'],
     ['PC', pcModal, pcModal.getByRole('button', { name: '다음 박스' }), '박스 2'],
   ]) {
     await clickInViewport(page, quick(name));
     await expect(modal).toBeVisible();
     await checkScroll(`open ${name}`);
     if (name === 'PC') {
-      await pcModal.locator('[data-pk-pc-mode="mon"]').click();
+      await pcModal.locator('[data-pk-pc-mode="region"]').click();
       await checkScroll('switch to Pokémon boxes');
     }
     if (name === '타운맵') await clickInViewport(page, action);
@@ -895,6 +956,11 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await expect(modal).toContainText(selected);
     await checkScroll(`interact with ${name}`);
     if (name === '가방') {
+      const sprayTab = bagModal.getByRole('button', { name: /배틀·스프레이/ });
+      await sprayTab.click();
+      await checkScroll('bag spray pocket');
+      await expect(bagModal.locator('[data-pk-bag-peek="item:repel"]')).toBeVisible();
+      await assertMobileLayout(page, 'bag spray pocket');
       await bagModal.getByRole('button', { name: '전체', exact: true }).click();
       await checkScroll('bag pocket change');
       const list = bagModal.locator('.pk-bagx-list');
@@ -912,6 +978,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
       await checkScroll('bag rerender after using repel');
     }
     await assertMobileLayout(page, name);
+    if (name === '포켓몬') await page.keyboard.press('Escape');
     await close(modal).click();
     await expect(modal).toBeHidden();
     await checkScroll(`close ${name}`);
@@ -1095,8 +1162,8 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect.poll(async () => (await region()).stageId).toBe('ch02_route_203');
   const skipScene = page.getByRole('button', { name: '이 장면 건너뛰기' });
   await skipScene.click();
-  const explore = page.getByRole('button', { name: /탐험하기|트레이너 직행/ });
-  await expect(explore).toContainText('탐험하기');
+  const explore = page.locator('[data-pk-action="wild"]');
+  await expect(explore).toContainText('야생 포켓몬 찾기');
 
   await gear.click();
   const wild = panel.locator('[data-pk-switch="dev-spray"]');
@@ -1111,7 +1178,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(wild).not.toBeChecked();
   await expect(header).not.toContainText(/야생 차단 ON|회 남음/);
   await close.click();
-  await expect(explore).toContainText('탐험하기');
+  await expect(explore).toContainText('야생 포켓몬 찾기');
   expect(Object.values((await region()).bag).every((quantity) => quantity === 999)).toBe(true);
   await explore.click();
   const fight = page.locator('.pk-cmd-fight');
@@ -1227,9 +1294,11 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   for (const [selector, columns] of [['.pk-pcx', 3], ['.pk-pcx-grid', 5]]) {
     expect(await pc.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
   }
-  await snap(page, '01_pc_champions_wide.png');
+  await expect(pc.locator('[data-pk-pc-mode]')).toHaveText(['신오 PC', /^전국 PC/]);
+  await expect(pc.getByRole('button', { name: /포켓몬 정리|도구 정리/ })).toHaveCount(0);
+  await snap(page, '08_pc_sinnoh_national_tabs.png');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-  await snap(page, '03_pc_champions_dark.png');
+  await snap(page, '03_pc_champions_dark.png', LEGACY_SHOT_DIR);
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
 
   const moveSlugs = () => region().then(rs => rs.party[0].moves.map(move => move.slug));
@@ -1244,12 +1313,14 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await expect(detail.locator('[data-pk-iv="hp"]')).toHaveText('31');
   await expect(detail.locator('[data-pk-iv="atk"]')).toHaveText('0');
   await expect(detail.locator('[data-pk-ev="hp"]')).toHaveText('252');
-  await snap(page, '04_detail_iv_ev_moves.png');
+  await expect(detail).toContainText(/종족값.*BST/);
+  await expect(detail).toContainText('실수치');
+  await snap(page, '09_unified_detail_bst.png');
   const updatedMoves = await moveSlugs();
   const detailMoves = detail.locator('[data-pk-move]');
   await dragSlot(page, detailMoves.nth(1), detailMoves.nth(2));
   const savedMoves = [updatedMoves[0], updatedMoves[2], updatedMoves[1], ...updatedMoves.slice(3)];
-  await expect.poll(moveSlugs).toEqual(savedMoves);
+  await expect.poll(async () => (await savedSinnoh(page))?.party[0]?.moves.map(move => move.slug)).toEqual(savedMoves);
   await page.reload();
   await navTo(page, 'game');
   await openPC();
@@ -1286,14 +1357,11 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await partySlot(0).click();
   await tool('give-item').click();
   await pc.locator('[data-pk-pc-give="sitrus-berry"]').click();
-  await pc.getByRole('button', { name: '도구 정리' }).click();
-  await dragSlot(page, boxSlot(0), partySlot(0));
-  await expect.poll(async () => (await region()).party[0]?.heldItem).toBe('oran-berry');
-  await expect.poll(async () => (await region()).boxes[1][0]?.heldItem).toBe('sitrus-berry');
+  await expect.poll(async () => (await region()).party[0]?.heldItem).toBe('sitrus-berry');
   await boxSlot(0).click();
   await tool('take-item').click();
   await expect.poll(async () => Boolean((await region()).boxes[1][0]?.heldItem)).toBe(false);
-  await pc.locator('[data-pk-pc-mode="mon"]').click();
+  await pc.locator('[data-pk-pc-mode="region"]').click();
 
   await tool('filter').click();
   await tool('search').fill('모부기');
@@ -1307,7 +1375,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await tool('rename').click();
   await tool('rename-input').fill('검증 박스');
   await tool('rename-input').press('Enter');
-  await expect.poll(async () => (await region()).boxMeta[1].name).toBe('검증 박스');
+  await expect.poll(async () => (await savedSinnoh(page))?.boxMeta[1]?.name).toBe('검증 박스');
   await page.keyboard.press('Escape');
   await page.reload();
   await navTo(page, 'game');
@@ -1362,4 +1430,238 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await expect(pc.getByRole('alertdialog')).toHaveCount(0);
   await expect(pc).toContainText('최소 1마리');
   expect((await region()).party).toHaveLength(1);
+});
+
+test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const facility = (id) => page.locator(`[data-pk-facility="${id}"]`);
+  const modal = (id) => page.locator(`[data-pk-modal="${id}"]`);
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+
+  await page.evaluate(async () => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    rs.party = [
+      createMon(debug.getDb(), '390', 10),
+      createMon(debug.getDb(), '396', 10, { gender: 'm' }),
+      createMon(debug.getDb(), '396', 10, { gender: 'f' }),
+    ];
+    rs.party[0].hp = 1;
+    rs.money = 5000;
+    await debug.setState(save);
+  });
+  async function visit(stageId) {
+    await page.evaluate(async (stageId) => {
+      const debug = window.__pkDebug;
+      const save = debug.getState();
+      const rs = save.regions.sinnoh;
+      Object.assign(rs, {
+        stageId, activeBattle: null,
+        stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true },
+      });
+      if (!rs.completedStages.includes(stageId)) rs.completedStages.push(stageId);
+      await debug.setState(save);
+    }, stageId);
+  }
+
+  await visit('ch01_rowan_intro');
+  await expect(page.locator('img[src$="twinleaf.jpg"]:visible')).toBeVisible();
+  await expect(facility('mom')).toContainText('엄마의 집');
+  await expect(facility('center')).toHaveCount(0);
+  await facility('mom').click();
+  await expect.poll(async () => {
+    const [mon] = (await region()).party;
+    return mon.hp === mon.maxHp;
+  }).toBe(true);
+  await expect(page.locator('.pk-header')).toContainText('0 P');
+  await snap(page, '01_town_twinleaf_art_mom.png');
+
+  await visit('ch02_jubilife');
+  await expect(page.locator('[data-pk-gate]')).toHaveCount(4);
+  const canalaveGate = page.locator('[data-pk-gate="ch09_route_218_canalave"]');
+  await expect(canalaveGate).toBeDisabled();
+  await expect(canalaveGate).toContainText(/배지 5개 이상.*봉신마을/);
+  await snap(page, '02_town_jubilife_gates.png');
+
+  let herbShot;
+  for (const [stage, id, panel, title] of [
+    ['ch01_sandgem_lab', 'lab', 'lab', '연구소'],
+    ['ch02_oreburgh_gym', 'fossil', 'fossil', '화석'],
+    ['ch03_valley_windworks', 'flower', 'flower', '플라워숍'],
+    ['ch04_eterna_gym', 'name_rater', 'name-rater', '작명가'],
+    ['ch04_eterna_gym', 'herb', 'herb', '한방약 상점'],
+    ['ch07_pastoria_gym', 'move_reminder', 'move-reminder', '기술 매니아'],
+    ['ch09_canalave_gym', 'move_deleter', 'move-deleter', '기술 잊기'],
+    ['ch06_veilstone_gym', 'dept_store', 'dept-store', '백화점'],
+    ['ch06_route_209', 'daycare', 'daycare', '키우미집'],
+  ]) {
+    await visit(stage);
+    await facility(id).click();
+    const current = modal(panel);
+    await expect(current).toContainText(title);
+    await assertNoBrokenImages(page, title);
+    if (id === 'herb') herbShot = await capture(page);
+    if (id === 'dept_store') {
+      for (let floor = 1; floor <= 5; floor++) {
+        const button = current.locator(`[data-pk-floor="${floor}F"]`);
+        await expect(button).toContainText(`${floor}F`);
+        await button.click();
+        await expect(button).toHaveAttribute('aria-selected', 'true');
+        await expect(current.locator('.pk-fac-floor')).not.toContainText('null');
+        await expect(current.locator('.pk-fac-floor .pk-fac-note')).toHaveCount(floor === 3 ? 1 : 0);
+      }
+      await snapPair(page, herbShot, '06_dept_herb_facility.png');
+    }
+    if (id === 'daycare') {
+      await current.locator('[data-pk-dc="deposit"]').first().click();
+      await current.locator('[data-pk-fac-pick="1"]').click();
+      await expect(current.locator('[data-pk-dc="withdraw"]')).toHaveCount(1);
+      await expect(current.locator('[data-pk-dc="compat"]')).toContainText('한 마리');
+      await current.locator('[data-pk-dc="deposit"]').click();
+      await current.locator('[data-pk-fac-pick="1"]').click();
+      await expect(current.locator('[data-pk-dc="withdraw"]')).toHaveCount(2);
+      await expect(current.locator('[data-pk-dc="compat"]')).toHaveAttribute('data-pk-dc-level', '2');
+      await snap(page, '05_daycare_modal.png');
+      await current.getByRole('button', { name: '닫기', exact: true }).first().click();
+      // Seed the last breeding step, then let normal gate travel generate the egg.
+      await page.evaluate(async () => {
+        const debug = window.__pkDebug;
+        const save = debug.getState();
+        save.regions.sinnoh.daycare.stepCounter = 3;
+        Math.random = () => 0.05;
+        await debug.setState(save);
+      });
+      const gate = page.locator('[data-pk-gate="ch06_route_210_215"]');
+      await gate.click();
+      await expect.poll(async () => Boolean((await region()).daycare.egg)).toBe(true);
+      await visit(stage);
+      await facility(id).click();
+      await current.locator('[data-pk-dc="egg-take"]').click();
+      await expect.poll(async () => (await region()).party.some(mon => mon.isEgg)).toBe(true);
+      await current.locator('[data-pk-dc="withdraw"]').first().click();
+      await expect(current.locator('[data-pk-dc="withdraw"]')).toHaveCount(1);
+      await current.getByRole('button', { name: '닫기', exact: true }).first().click();
+      await page.evaluate(async () => {
+        const debug = window.__pkDebug;
+        const save = debug.getState();
+        save.regions.sinnoh.party.find(mon => mon.isEgg).eggStepsLeft = 1;
+        await debug.setState(save);
+      });
+      await gate.click();
+      await expect.poll(async () => (await region()).party.some(mon => mon.hatched && mon.key === '396')).toBe(true);
+      continue;
+    }
+    await current.getByRole('button', { name: '닫기', exact: true }).first().click();
+  }
+});
+
+test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 8);
+  await studyCards(page, 8);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const wild = page.locator('[data-pk-action="wild"]');
+  const spray = page.locator('[data-pk-action="repel"]');
+  const picker = page.locator('[data-pk-modal="spray-picker"]');
+  const expire = page.locator('[data-pk-modal="spray-expire"]');
+  const road = 'ch01_route_202';
+  const forward = page.locator('[data-pk-gate="ch02_jubilife"]');
+
+  const volumes = await page.evaluate(async (road) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const db = debug.getDb();
+    Object.assign(save.regions.sinnoh, {
+      stageId: road, activeBattle: null, stageProgress: { dialogueIdx: 100 },
+      party: [createMon(db, '445', 100, { moves: ['dragon-claw'] })],
+      bag: { repel: 2, 'super-repel': 1, 'max-repel': 1 },
+    });
+    Math.random = () => 0.05;
+    await debug.setState(save);
+    return ['ch16_victory_road', 'ch09_route_218_canalave']
+      .map(id => db.story.stages.find(stage => stage.id === id).trainers.length);
+  }, road);
+  expect(volumes[0]).toBeGreaterThanOrEqual(12);
+  expect(volumes[1]).toBeGreaterThanOrEqual(4);
+  await expect(forward).toBeDisabled();
+  async function flee() {
+    await wild.click();
+    await page.getByRole('button', { name: /도망.*야생 이탈/ }).click();
+    await expect(wild).toBeVisible();
+  }
+  await flee();
+  await expect.poll(async () => (await region()).stageProgress.wildSteps).toBe(1);
+
+  let pickerShot;
+  for (const [slug, count, badge, quantity] of [
+    ['max-repel', 3, '골드', 1],
+    ['super-repel', 2, '실버', 1],
+    ['repel', 1, '벌레', 2],
+  ]) {
+    await spray.click();
+    const option = picker.locator(`[data-pk-spray="${slug}"]`);
+    await expect(option.locator('.pk-spray-name')).toHaveText(new RegExp(`^.+ \\(${count}명\\)$`));
+    await expect(option.locator('.pk-spray-qty')).toHaveText(`×${quantity}`);
+    if (slug === 'max-repel') pickerShot = await capture(page);
+    await option.click();
+    await expect(page.locator('.pk-header')).toContainText(`${badge} ${count}명`);
+    if (slug !== 'repel') {
+      await page.evaluate(async (slug) => {
+        const debug = window.__pkDebug;
+        const save = debug.getState();
+        const rs = save.regions.sinnoh;
+        rs.repelRemaining = 0;
+        rs.repelActiveType = null;
+        rs.bag[slug] = 1;
+        await debug.setState(save);
+      }, slug);
+    }
+  }
+
+  async function win() {
+    const turn = (await region()).playTurns;
+    await page.locator('.pk-stage.is-battle').waitFor();
+    await page.locator('.pk-controls-slot .pk-cmd-fight').click();
+    await page.locator('.pk-move-btn').first().click();
+    await expect.poll(async () => (await region()).playTurns).toBe(turn + 1);
+  }
+  await wild.click();
+  await win();
+  await expect(expire).toContainText('스프레이의 효과가 떨어졌다! 또 쓰시겠습니까?');
+  await expect(expire.locator('[data-pk-spray-answer="yes"]')).toBeVisible();
+  await expect(expire.locator('[data-pk-spray-answer="no"]')).toBeVisible();
+  await snapPair(page, pickerShot, '04_spray_picker_and_prompt.png');
+  await expire.locator('[data-pk-spray-answer="yes"]').click();
+  await expect.poll(async () => (await region()).repelRemaining).toBe(1);
+  await expect.poll(async () => (await region()).collectedItems.length).toBeGreaterThan(0);
+  await wild.click();
+  await win();
+  await expect(page.locator('#toast')).toContainText('모두 소진했다.');
+
+  await wild.click();
+  await win();
+  await page.getByRole('button', { name: '이 장면 건너뛰기' }).click();
+  await expect(forward).toBeEnabled();
+  expect((await region()).stageId).toBe(road);
+  await expect(page.getByRole('group', { name: '만났던 트레이너' })).toBeVisible();
+  await snap(page, '03_road_gates_met_trainers.png');
+  await wild.click();
+  await win();
+  await expect.poll(async () => (await region()).collectedHiddenItems.length).toBeGreaterThan(0);
+  await flee();
+
+  const rematchLine = await page.evaluate((road) => window.__pkDebug.getDb().story.stages
+    .find(stage => stage.id === road).trainers[0].rematchLineKo, road);
+  await page.locator('[data-pk-trainer-idx="0"]').click();
+  await expect(page.locator('.pk-dialogue')).toContainText(rematchLine);
+  await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
 });

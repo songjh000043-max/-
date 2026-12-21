@@ -293,7 +293,120 @@ function renderStarterControls(ctx) {
   ]);
 }
 
-function renderTownControls(ctx) {
+const FACILITY_META = {
+  mom: { label: '엄마의 집', sub: '무료 회복' },
+  center: { label: '포켓몬센터', sub: '회복 · 상점' },
+  lab: { label: '마박사 연구소', sub: '도감 평가' },
+  fossil: { label: '화석 복원소', sub: '화석 되살리기' },
+  flower: { label: '플라워숍', sub: '열매' },
+  herb: { label: '한방약 상점', sub: '한방약' },
+  name_rater: { label: '작명가', sub: '이름 바꾸기' },
+  daycare: { label: '포켓몬 키우미집', sub: '맡기기 · 알' },
+  dept_store: { label: '장막 백화점', sub: '쇼핑' },
+  massage: { label: '마사지', sub: '친밀도' },
+  move_reminder: { label: '기술 매니아', sub: '기술 떠올리기' },
+  move_deleter: { label: '기술 잊기', sub: '기술 지우기' },
+  shop: { label: '프렌들리숍', sub: '상점' },
+  map: { label: '타운맵', sub: '공중날기' },
+};
+
+const GATE_ARROWS = {
+  north: '↑',
+  up: '↑',
+  south: '↓',
+  down: '↓',
+  west: '←',
+  east: '→',
+  northeast: '↗',
+  northwest: '↖',
+  southeast: '↘',
+  southwest: '↙',
+  forward: '▶',
+  back: '◀',
+};
+
+const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
+  + '<path d="M3.6 5.4V3.9a2.4 2.4 0 0 1 4.8 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/>'
+  + '<rect x="2.3" y="5.3" width="7.4" height="5.2" rx="1.2" fill="currentColor"/>'
+  + '</svg>';
+
+/** Facility ids that really exist here, in data order. A town without a center never lists one. */
+function listFacilities(ctx) {
+  const town = ctx.town;
+  if (!town || !Array.isArray(town.facilities)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of town.facilities) {
+    const id = String(raw || '');
+    if (!FACILITY_META[id] || seen.has(id)) continue;
+    if (id === 'center' && town.hasCenter === false) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/** `onOpenFacility(id)` when wired; otherwise the old center / shop / map entry points. */
+function openFacility(ctx, id) {
+  if (typeof ctx.onOpenFacility === 'function') {
+    ctx.onOpenFacility(id);
+    return;
+  }
+  if (id === 'center' || id === 'shop') ctx.onCenter?.();
+  else if (id === 'map') (ctx.onOpenMap ? ctx.onOpenMap() : ctx.onOpenMenu?.('map'));
+}
+
+function facilityButton(ctx, id, { compact = false } = {}) {
+  const meta = FACILITY_META[id];
+  return el('button', {
+    type: 'button',
+    class: compact ? 'pk-btn pk-btn-sm pk-facility-chip' : 'pk-btn pk-facility-btn',
+    disabled: Boolean(ctx.busy),
+    dataset: { pkFacility: id, pkAction: id === 'center' ? 'center' : null },
+    onClick: () => openFacility(ctx, id),
+  }, compact
+    ? [meta.label]
+    : [el('strong', {}, [meta.label]), el('small', {}, [meta.sub])]);
+}
+
+/** `이동 게이트`: every gate of this place; a locked one is disabled and says why. */
+function renderGateSection(ctx) {
+  const gates = Array.isArray(ctx.gates) ? ctx.gates.filter((g) => g && g.to) : [];
+  if (!gates.length) return null;
+  const buttons = gates.map((gate) => {
+    const open = gate.unlocked !== false;
+    const label = gate.labelKo || gate.to;
+    const arrow = GATE_ARROWS[gate.direction] || '▶';
+    let sub = null;
+    if (!open) {
+      const lock = el('span', { class: 'pk-gate-lock', 'aria-hidden': 'true' });
+      lock.innerHTML = LOCK_SVG;
+      sub = el('small', { class: 'pk-gate-sub' }, [lock, el('span', {}, [gate.lockReasonKo || '아직 갈 수 없어요'])]);
+    } else if (gate.isStoryNext) {
+      sub = el('small', { class: 'pk-gate-sub' }, ['다음 목적지']);
+    } else if (gate.cleared) {
+      sub = el('small', { class: 'pk-gate-sub' }, ['클리어']);
+    }
+    return el('button', {
+      type: 'button',
+      class: `pk-btn pk-gate-btn ${open ? 'is-open' : 'is-locked'}${open && gate.isStoryNext ? ' is-story-next' : ''}`,
+      disabled: !open || Boolean(ctx.busy),
+      'aria-label': open ? `${label}(으)로 이동` : `${label} — 잠김: ${gate.lockReasonKo || '아직 갈 수 없어요'}`,
+      dataset: { pkGate: gate.to, pkGateState: open ? 'open' : 'locked' },
+      onClick: () => ctx.onTravelGate?.(gate.to),
+    }, [
+      el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true' }, [arrow]),
+      el('span', { class: 'pk-gate-text' }, [el('strong', {}, [label]), sub]),
+    ]);
+  });
+  return el('div', { class: 'pk-gates', role: 'group', 'aria-label': '이동 게이트' }, [
+    el('div', { class: 'pk-ctrl-section-title' }, ['이동 게이트']),
+    el('div', { class: 'pk-gate-grid' }, buttons),
+  ]);
+}
+
+/** Pre-world layout (no `town` / `gates` in ctx): next story, center, town map. */
+function renderLegacyTownControls(ctx) {
   const center = centerButton(ctx);
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-grid-2' }, [
     el('button', {
@@ -313,7 +426,37 @@ function renderTownControls(ctx) {
   ]);
 }
 
-function renderRouteControls(ctx) {
+function renderTownControls(ctx) {
+  if (!ctx.town && !Array.isArray(ctx.gates)) return renderLegacyTownControls(ctx);
+  const gates = Array.isArray(ctx.gates) ? ctx.gates : [];
+  const facilities = listFacilities(ctx);
+  // Without town data the old center rule (`canCenter`) still decides.
+  const legacyCenter = ctx.town ? null : centerButton(ctx, 'pk-facility-btn');
+  const hasStoryGate = gates.some((g) => g && g.isStoryNext && g.unlocked !== false);
+  const showNext = ctx.showNext === undefined ? !hasStoryGate : Boolean(ctx.showNext);
+
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-town' }, [
+    showNext
+      ? el('button', {
+        type: 'button',
+        class: 'pk-btn pk-btn-primary pk-btn-wide',
+        disabled: Boolean(ctx.busy),
+        dataset: { pkAction: 'next' },
+        onClick: () => ctx.onNext?.(),
+      }, [ctx.nextLabel || '다음 스토리 ▶'])
+      : null,
+    el('div', { class: 'pk-facility-grid' }, [
+      ...facilities.map((id) => facilityButton(ctx, id)),
+      legacyCenter,
+      facilityButton(ctx, 'map'),
+    ]),
+    renderGateSection(ctx),
+    renderDevRow(ctx),
+  ]);
+}
+
+/** Pre-world road layout (no `gates` / `collectibles` in ctx). */
+function renderLegacyRouteControls(ctx) {
   const repelRemaining = Number(ctx.repelRemaining || 0);
   const exploreLabel = ctx.devMode && ctx.devNoWild
     ? '야생 차단 · 트레이너 직행 ▶'
@@ -343,6 +486,77 @@ function renderRouteControls(ctx) {
         class: 'pk-btn pk-btn-primary pk-btn-wide',
         disabled: Boolean(ctx.busy),
         onClick: () => ctx.onNext?.(),
+      }, ['다음 구역 ▶'])
+      : null,
+    renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle), wild: true }),
+  ]);
+}
+
+function collectibleBadge(ctx) {
+  const c = ctx.collectibles;
+  if (!c || typeof c !== 'object') return null;
+  const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const fieldTotal = n(c.fieldTotal);
+  const hiddenTotal = n(c.hiddenTotal);
+  if (!fieldTotal && !hiddenTotal) return null;
+  const fieldDone = Math.min(fieldTotal, n(c.fieldDone));
+  const hiddenDone = Math.min(hiddenTotal, n(c.hiddenDone));
+  const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
+  return el('span', {
+    class: `pk-road-collect${done ? ' is-done' : ''}`,
+    title: '이 도로에서 주운 도구 / 숨겨진 도구',
+    dataset: { pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
+  }, [`도구 ${fieldDone}/${fieldTotal} · 숨김 ${hiddenDone}/${hiddenTotal}`]);
+}
+
+/** Road / dungeon hub: wild search (always on), spray, collected items, nearby facilities, gates. */
+function renderRouteControls(ctx) {
+  if (!Array.isArray(ctx.gates) && !ctx.collectibles && !ctx.town) return renderLegacyRouteControls(ctx);
+  const repelRemaining = Math.max(0, Math.floor(Number(ctx.repelRemaining) || 0));
+  const cleared = Boolean(ctx.routeCleared);
+  const gates = Array.isArray(ctx.gates) ? ctx.gates : [];
+  const devBlock = Boolean(ctx.devMode && ctx.devNoWild);
+  const wildSub = devBlock
+    ? 'DEV 야생 차단 · 트레이너 직행'
+    : repelRemaining > 0
+      ? '스프레이 중 · 트레이너 직행'
+      : cleared ? '클리어 · 계속 탐험' : '야생 · 트레이너';
+  const facilities = listFacilities(ctx);
+  const badge = collectibleBadge(ctx);
+
+  return el('div', { class: 'pk-ctrl-panel pk-ctrl-road' }, [
+    el('div', { class: 'pk-ctrl-grid-2' }, [
+      el('button', {
+        type: 'button',
+        class: `pk-btn pk-cmd-btn ${cleared ? '' : 'pk-cmd-fight'}`.trim(),
+        disabled: Boolean(ctx.busy),
+        dataset: { pkAction: 'wild' },
+        onClick: () => ctx.onExplore?.(),
+      }, [el('strong', {}, ['야생 포켓몬 찾기']), el('small', {}, [wildSub])]),
+      el('button', {
+        type: 'button',
+        class: `pk-btn pk-cmd-btn${repelRemaining > 0 ? ' is-repel-on' : ''}`,
+        disabled: Boolean(ctx.busy),
+        dataset: { pkAction: 'repel', pkRepelLeft: repelRemaining },
+        onClick: () => ctx.onUseRepel?.(),
+      }, [
+        el('strong', {}, ['스프레이']),
+        el('small', {}, [repelRemaining > 0 ? `트레이너 ${repelRemaining}명 남음` : '야생 포켓몬 피하기']),
+      ]),
+    ]),
+    badge || facilities.length
+      ? el('div', { class: 'pk-road-meta' }, [
+        badge,
+        ...facilities.map((id) => facilityButton(ctx, id, { compact: true })),
+      ])
+      : null,
+    renderGateSection(ctx),
+    cleared && !gates.length && ctx.onNext
+      ? el('button', {
+        type: 'button',
+        class: 'pk-btn pk-btn-primary pk-btn-wide',
+        disabled: Boolean(ctx.busy),
+        onClick: () => ctx.onNext(),
       }, ['다음 구역 ▶'])
       : null,
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle), wild: true }),
@@ -695,6 +909,10 @@ export function renderControls(slot, ctx = {}) {
       node = renderTownControls(ctx);
       break;
     case 'route':
+    case 'road':
+    case 'field':
+    case 'dungeon':
+    case 'galactic':
       node = renderRouteControls(ctx);
       break;
     case 'battle':

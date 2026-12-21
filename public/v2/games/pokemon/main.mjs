@@ -11,7 +11,6 @@ import {
   devJumpToStage,
   disableDevMode,
   enableDevMode,
-  giveHeldItem,
   loadSave,
   refillDevBag,
   reorderMoves,
@@ -19,7 +18,6 @@ import {
   resetAllGameSave,
   resetRegionSave,
   saveState,
-  takeHeldItem,
   withdrawFromCrossRegionBank,
 } from './engine/state.mjs';
 import {
@@ -38,17 +36,27 @@ import {
   flyTo,
   formatStoryText,
   getMartStock,
+  getOwnedRepels,
+  getRematchableTrainers,
+  getRoadCollectibleCounts,
   getStage,
+  getStageGates,
   getStageProgressSummary,
+  getTownForStage,
   getTownStageForFly,
+  healAtMom,
+  isRoadStage,
   pickStarter,
   resolveStorySprite,
   rollWildEncounter,
   sellItem,
   skipCurrentDialogues,
+  startTrainerRematch,
+  travelThroughGate,
   useFieldItem,
   usePokemonCenter,
 } from './engine/story.mjs';
+import { tickDaycareProgress } from './engine/daycare.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { loadSpriteMetrics } from './ui/assets.mjs';
@@ -56,16 +64,28 @@ import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
   renderBag,
+  renderDaycareModal,
+  renderDeptStoreModal,
   renderDevPanel,
   renderEvolutionModal,
+  renderFlowerShopModal,
+  renderFossilModal,
   renderHallOfFameModal,
+  renderHerbShopModal,
+  renderLabEvalModal,
+  renderMassageModal,
+  renderMoveDeleterModal,
   renderMoveLearnModal,
+  renderMoveReminderModal,
+  renderNameRaterModal,
   renderParty,
   renderPCBox,
   renderPokedex,
   renderPokemonCenter,
   renderRegionHub,
   renderShop,
+  renderSprayExpireModal,
+  renderSprayPickerModal,
   renderStarterPicker,
   renderTownMap,
   renderTrainerCard,
@@ -79,6 +99,7 @@ const DATA_FILES = [
   ['rules', 'rules.json'],
   ['regions', 'regions.json'],
   ['story', 'sinnoh_story.json'],
+  ['world', 'sinnoh_world.json'],
 ];
 
 let cachedDbPromise = null;
@@ -206,6 +227,50 @@ export async function mount(host, api) {
   const toast = (msg) => {
     if (msg && api?.toast) api.toast(String(msg));
   };
+
+  const world = () => db.world || null;
+  const makeMon = (key, level, opts) => createMon(db, key, level, opts);
+  let townMessageOnce = ''; // one-off line for the next town scene (Mom's heal …)
+
+  /** Town of a Fly destination (`currentFlyId` = a map id such as `JUBILIFE_CITY`). */
+  function townForFly(flyId) {
+    const w = world();
+    if (!flyId || !w?.stageToMapId) return null;
+    for (const [stageId, mapId] of Object.entries(w.stageToMapId)) {
+      if (mapId !== flyId) continue;
+      const town = getTownForStage(w, stageId);
+      if (town) return town;
+    }
+    return null;
+  }
+
+  /** Day Care + party eggs: `ticks` units of play. Hatches and new eggs are announced. */
+  function tickDaycare(rs, ticks = 1) {
+    if (devOn() || !rs) return null;
+    let res = null;
+    try {
+      res = tickDaycareProgress(db, rs, makeMon, Math.max(1, Math.floor(ticks) || 1));
+    } catch (err) {
+      console.error('pokemon daycare tick error', err);
+      return null;
+    }
+    for (const mon of res?.hatched || []) {
+      const nameKo = db.pokedex.species[mon.key]?.nameKo || mon.nickname || '포켓몬';
+      toast(`축하합니다! 알이 부화해서 ${nameKo}이(가) 태어났다!`);
+    }
+    if (res?.eggCreated) toast('키우미집 할아버지: 맡긴 포켓몬이 알을 가지고 있었단다! (신수마을 키우미집)');
+    return res;
+  }
+
+  /** Road item pickups returned by advanceStage. */
+  function showRoadFinds(adv) {
+    for (const it of adv?.roadItems || []) {
+      toast(`길가에서 ${it.nameKo}${it.qty > 1 ? ` ${it.qty}개` : ''}을(를) 주웠다!`);
+    }
+    if (adv?.hiddenItem) {
+      toast(`다우징 반응! 숨겨진 ${adv.hiddenItem.nameKo}을(를) 발견했다!`);
+    }
+  }
 
   function getRegionState() {
     const rid = save.currentRegion || 'sinnoh';
@@ -493,7 +558,14 @@ export async function mount(host, api) {
     };
   }
 
-  function showTownNpc(stage) {
+  function showTownNpc(stage, town = null) {
+    if (town && town.hasCenter === false) {
+      return {
+        sprite: '',
+        nameKo: town.nameKo,
+        text: `${town.nameKo}에 왔어요. 엄마의 집에서 포켓몬을 무료로 쉬게 할 수 있어요.`,
+      };
+    }
     if (stage?.id === 'ch01_sandgem_lab') {
       return {
         sprite: 'trainers/rowan.png',
@@ -681,7 +753,7 @@ export async function mount(host, api) {
       lowPointsMsg,
       whiteoutMsg,
       busy,
-      canCenter: canUsePokemonCenter(flyDestination(rs) || stage),
+      canCenter: canUsePokemonCenter(db, rs, world()),
       repelRemaining: rs.repelRemaining || 0,
       routeCleared: summary.phase === 'complete',
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
@@ -739,7 +811,18 @@ export async function mount(host, api) {
     }
 
     const destination = flyDestination(rs);
+    const flyTown = destination ? townForFly(rs.currentFlyId) : null;
+    if (destination && flyTown) {
+      showTown(flyTown, {
+        message: townMessageOnce || `${flyTown.nameKo}에 도착했어요. 시설을 이용한 뒤 원래 위치로 돌아갈 수 있어요.`,
+        gates: [],
+        showNext: true,
+        nextLabel: '원래 위치로 돌아가기 ▶',
+      });
+      return;
+    }
     if (destination) {
+      stageUI.setRoadTrainers([], { visible: false });
       stageUI.setBackdrop({
         bg: destination.bg,
         enemyGround: destination.enemyGround,
@@ -766,6 +849,9 @@ export async function mount(host, api) {
       renderControlsForCurrent('postgame');
       return;
     }
+
+    // Story lines, starter choice, boss intros: no met-trainer list (a road screen shows it again below).
+    stageUI.setRoadTrainers([], { visible: false });
 
     if (isDialoguePhase(summary.phase)) {
       // The backdrop is swapped by showSpeaker (under the scene-cut cover when the place changes).
@@ -845,6 +931,22 @@ export async function mount(host, api) {
       return;
     }
 
+    const town = getTownForStage(world(), stage.id);
+    if (town && (summary.phase === 'town' || (summary.phase === 'complete' && !summary.road))) {
+      const npc = summary.phase === 'town'
+        ? (stage.townNpc
+          ? formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db)
+          : showTownNpc(stage, town).text)
+        : `${town.nameKo} — 시설을 이용하거나 게이트로 다른 곳에 갈 수 있어요.`;
+      showTown(town, { message: townMessageOnce || npc, stage });
+      return;
+    }
+
+    if (summary.road && (summary.phase === 'wild' || summary.phase === 'trainer' || summary.phase === 'complete')) {
+      renderRoadView(stage, summary, rs, instant);
+      return;
+    }
+
     if (summary.phase === 'town') {
       const npc = stage.townNpc
         ? {
@@ -914,11 +1016,243 @@ export async function mount(host, api) {
       text: stage.descKo || '다음 구역으로 나아갈 준비가 되었습니다.',
       instant,
     });
+    const doneGates = getStageGates(db, world(), rs, stage.id, devOn());
+    if (doneGates.length && !stage.postgame) {
+      renderControlsForCurrent('route', {
+        gates: doneGates,
+        routeCleared: true,
+        onTravelGate: handleTravelGate,
+        onOpenFacility: handleOpenFacility,
+      });
+      return;
+    }
     renderControlsForCurrent(stage.postgame ? 'postgame' : 'story', { nextLabel: '다음 구역 ▶' });
   }
 
-  async function startBattle(opts, vsMeta = null) {
+  /** Town hub: the town's art on the stage, facilities + gates below. */
+  function showTown(town, { message = '', stage = null, gates, showNext, nextLabel } = {}) {
+    const rs = getRegionState();
+    townMessageOnce = '';
+    stageUI.showTownScene({
+      nameKo: town.nameKo || stage?.locationKo || '',
+      subtitleKo: town.subtitleKo || '',
+      image: town.image || '',
+      message,
+    });
+    const extra = {
+      town,
+      gates: gates || getStageGates(db, world(), rs, rs.stageId, devOn()),
+      onOpenFacility: handleOpenFacility,
+      onTravelGate: handleTravelGate,
+    };
+    if (showNext !== undefined) extra.showNext = showNext;
+    if (nextLabel) extra.nextLabel = nextLabel;
+    renderControlsForCurrent('town', extra);
+  }
+
+  /** Met & beaten trainers of this road, for the rematch list. */
+  function roadTrainerList(stageId) {
+    return getRematchableTrainers(db, getRegionState(), stageId).map((t) => ({
+      trainerIdx: t.trainerIdx,
+      nameKo: t.trainer?.nameKo || '트레이너',
+      titleKo: t.trainer?.titleKo || '',
+      sprite: t.trainer?.sprite || '',
+      defeated: true,
+    }));
+  }
+
+  /** Road / dungeon screen: wild search, spray, collected items, nearby facilities, gates, met trainers. */
+  function renderRoadView(stage, summary, rs, instant) {
+    const cleared = summary.phase === 'complete';
+    const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
+    let text;
+    if (devOn() && rs.devNoWild && !cleared) {
+      text = '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.';
+    } else if (!devOn() && rs.repelRemaining > 0 && !cleared) {
+      text = `스프레이 효과 중! 트레이너 ${rs.repelRemaining}명을 만날 때까지 야생 포켓몬이 나오지 않아요.`;
+    } else if (cleared) {
+      text = `${stage.locationKo || stage.nameKo} 클리어! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 게이트로 이동하세요.`;
+    } else if (summary.phase === 'wild') {
+      const left = Math.max(0, (summary.total || 0) - (summary.current || 0));
+      text = `${stage.nameKo} — 풀숲을 탐험해 보세요.${left ? ` 야생 포켓몬 ${left}번을 더 만나면 트레이너가 나타나요.` : ''}`;
+    } else {
+      text = `${stage.nameKo} — 트레이너 ${summary.labelKo}이(가) 승부를 기다리고 있어요!`;
+    }
+    stageUI.showSpeaker({
+      sprite: trainer?.sprite || '',
+      nameKo: trainer ? (trainer.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : trainer.nameKo) : stage.locationKo,
+      text,
+      instant,
+    });
+    const gates = getStageGates(db, world(), rs, stage.id, devOn());
+    const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
+    renderControlsForCurrent(mode, {
+      gates,
+      collectibles: getRoadCollectibleCounts(world(), rs, stage.id),
+      town: getTownForStage(world(), stage.id),
+      routeCleared: cleared,
+      onTravelGate: handleTravelGate,
+      onOpenFacility: handleOpenFacility,
+    });
+    stageUI.setRoadTrainers(roadTrainerList(stage.id), { onRematch: handleRematch, visible: true });
+  }
+
+  async function handleTravelGate(targetId) {
+    if (busy || disposed || modalOpen) return;
+    if (stageUI.dismissOverlay()) return;
+    const rs = getRegionState();
+    pushDevHistory('이동');
+    const res = travelThroughGate(db, world(), rs, targetId, devOn());
+    if (!res.ok) {
+      toast(res.reason || '지금은 갈 수 없어요.');
+      return;
+    }
+    showUnlockedToasts(res.unlocked);
+    tickDaycare(rs, 1);
+    await persist();
+    if (res.unlocked?.hallOfFame) {
+      showHallOfFame(rs);
+      return;
+    }
+    renderCurrentView();
+  }
+
+  /** Rematch from the met-trainer list: the trainer's line first, then the battle. */
+  async function handleRematch(trainerIdx) {
+    if (busy || disposed || modalOpen) return;
+    if (stageUI.dismissOverlay()) return;
+    const rs = getRegionState();
+    const stage = getStage(db, rs.stageId);
+    const tr = stage?.trainers?.[trainerIdx];
+    if (!tr) return;
+    if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
+      toast('싸울 수 있는 포켓몬이 없어요.');
+      return;
+    }
+    busy = true;
+    stageUI.setRoadTrainers([], { visible: false });
+    stageUI.showSpeaker({
+      sprite: tr.sprite || '',
+      nameKo: tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo,
+      text: tr.rematchLineKo || tr.intro || '한 번 더 승부다!',
+    });
+    renderControlsForCurrent('story', { busy: true, nextLabel: '승부 준비 중…' });
+    if (save.speedMode !== true) await new Promise((resolve) => { setTimeout(resolve, 1100); });
+    busy = false;
+    if (disposed) return;
+    const res = startTrainerRematch(db, rs, rs.stageId, trainerIdx);
+    if (!res.ok) {
+      toast(res.reason || '지금은 재대결할 수 없어요.');
+      renderCurrentView({ instant: true });
+      return;
+    }
+    await startBattle({ kind: 'trainer', enemyTrainer: res.trainer, stageId: rs.stageId }, null, res.battle, res.introLine);
+  }
+
+  /** Town / road facility buttons (`world.towns[].facilities`). */
+  function handleOpenFacility(id) {
     if (busy || disposed) return;
+    const rs = getRegionState();
+    if (rs.activeBattle && !rs.activeBattle.outcome) return;
+    const changed = () => {
+      const saved = persist();
+      updateHeader();
+      return saved;
+    };
+    const town = rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId);
+    const base = { onChange: changed, onClose: closeModal };
+    switch (id) {
+      case 'center':
+        openCenter('heal');
+        return;
+      case 'shop':
+        openCenter('shop');
+        return;
+      case 'map':
+        openMenu('map');
+        return;
+      case 'mom': {
+        const res = healAtMom(rs);
+        toast(res.msg || res.reason);
+        if (!res.ok) return;
+        townMessageOnce = res.msg;
+        changed().then(() => {
+          if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
+        });
+        return;
+      }
+      case 'lab':
+        openModal(renderLabEvalModal(db, rs, { onClose: closeModal }));
+        return;
+      case 'fossil':
+        openModal(renderFossilModal(db, rs, base));
+        return;
+      case 'flower':
+        openModal(renderFlowerShopModal(db, rs, base));
+        return;
+      case 'herb':
+        openModal(renderHerbShopModal(db, rs, base));
+        return;
+      case 'name_rater':
+        openModal(renderNameRaterModal(db, rs, { ...base, locationKo: town?.nameKo || '' }));
+        return;
+      case 'daycare':
+        openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn() }));
+        return;
+      case 'dept_store':
+        openModal(renderDeptStoreModal(db, rs, base));
+        return;
+      case 'massage':
+        openModal(renderMassageModal(db, rs, base));
+        return;
+      case 'move_reminder':
+        openModal(renderMoveReminderModal(db, rs, base));
+        return;
+      case 'move_deleter':
+        openModal(renderMoveDeleterModal(db, rs, base));
+        return;
+      default:
+        toast('아직 준비 중인 시설이에요.');
+    }
+  }
+
+  /** After a road trainer: the spray ran out. Same kind left → ask 예/아니오, none left → toast. */
+  function showRepelExpired(found, onDone) {
+    if (!found) {
+      onDone?.();
+      return;
+    }
+    // The count is read now: road items picked up after the same trainer may have added more.
+    const left = Number(getRegionState().bag?.[found.slug] || 0);
+    const expired = { ...found, remainingInBag: left };
+    if (!(expired.remainingInBag > 0) || devOn()) {
+      toast(`스프레이의 효과가 떨어졌다! ${expired.nameKo}을(를) 모두 소진했다.`);
+      onDone?.();
+      return;
+    }
+    let answered = false;
+    const finish = async (yes) => {
+      if (answered) return;
+      answered = true;
+      closeModal();
+      if (yes) {
+        const rs = getRegionState();
+        const res = applyRepel(db, rs, expired.slug);
+        toast(res.msg);
+        if (res.ok) await persist();
+      }
+      onDone?.();
+    };
+    openModal(renderSprayExpireModal(db, expired, {
+      onYes: () => finish(true),
+      onNo: () => finish(false),
+    }));
+  }
+
+  /** `prebuilt`: a battle already created by the engine (trainer rematch); `introText` overrides its first line. */
+  async function startBattle(opts, vsMeta = null, prebuilt = null, introText = '') {
+    if (busy || disposed) return;
+    stageUI.setRoadTrainers([], { visible: false });
     const rs = getRegionState();
     busy = true;
     battleSubView = 'root';
@@ -928,7 +1262,7 @@ export async function mount(host, api) {
       // Special trainers (gym leaders, rival, commanders, Cyrus, Elite Four, champion) and bosses get
       // the VS cut-in, which waits for a click. The flag may sit on the battle or on the trainer.
       const tr = opts.enemyTrainer;
-      const vsWanted = Boolean(tr) && (opts.isSpecialTrainer === true || opts.isBoss === true
+      const vsWanted = !prebuilt && Boolean(tr) && (opts.isSpecialTrainer === true || opts.isBoss === true
         || tr.isSpecialTrainer === true || tr.isBoss === true || opts.kind === 'boss');
       const vs = vsWanted
         ? { nameKo: tr.nameKo, titleKo: tr.titleKo || '', sprite: tr.sprite, ...(vsMeta || {}) }
@@ -938,12 +1272,12 @@ export async function mount(host, api) {
         // Cancelled (dev jump, reset, pause…): whoever cancelled has already redrawn the screen.
         if (!go || disposed) return;
       }
-      const battle = createBattle(db, {
+      const battle = prebuilt || createBattle(db, {
         ...opts,
         regionState: rs,
         devMode: devOn(),
       });
-      const introLine = opts.enemyTrainer?.intro
+      const introLine = introText || opts.enemyTrainer?.intro
         || (opts.kind === 'wildBoss'
           ? `${opts.wildMon?.nickname || '전설의 포켓몬'}이(가) 나타났다!`
           : opts.kind === 'wild'
@@ -1003,7 +1337,7 @@ export async function mount(host, api) {
 
     if (isDialoguePhase(summary.phase) || summary.phase === 'town' || summary.phase === 'complete') {
       pushDevHistory(isDialoguePhase(summary.phase) ? '대사' : '다음');
-      const res = advanceStage(db, rs);
+      const res = advanceStage(db, rs, null, { world: world() });
       showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
       await persist();
       if (res.unlocked?.hallOfFame) {
@@ -1085,7 +1419,7 @@ export async function mount(host, api) {
     }
     if (retry) return;
     pushDevHistory('선택지');
-    const res = advanceStage(db, rs);
+    const res = advanceStage(db, rs, null, { world: world() });
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
     await persist();
     if (res.unlocked?.hallOfFame) {
@@ -1144,6 +1478,25 @@ export async function mount(host, api) {
     const stage = summary.stage;
     if (!stage) return;
 
+    if (summary.road && summary.phase === 'complete') {
+      // Cleared road: wild Pokémon keep appearing (EXP, catches, hidden items) — the player stays here.
+      const wildMon = rollWildEncounter(db, stage, rs);
+      if (!wildMon) {
+        toast(devOn() && rs.devNoWild ? '야생 차단 ON — 야생 포켓몬이 나타나지 않아요.' : '야생 포켓몬이 보이지 않아요.');
+        return;
+      }
+      await startBattle({
+        kind: 'wild',
+        wildMon,
+        catchable: true,
+        bg: stage.bg,
+        enemyGround: stage.enemyGround,
+        playerGround: stage.playerGround,
+        stageId: stage.id,
+      });
+      return;
+    }
+
     if (summary.phase === 'wild') {
       const wildMon = rollWildEncounter(db, stage, rs);
       if (!wildMon) {
@@ -1200,18 +1553,43 @@ export async function mount(host, api) {
     await handleNext();
   }
 
-  async function handleQuickRepel() {
+  async function useRepel(slug) {
     const rs = getRegionState();
-    const order = ['repel', 'super-repel', 'max-repel'];
-    const found = order.find((slug) => (rs.bag?.[slug] || 0) > 0);
-    if (!found) {
+    const res = applyRepel(db, rs, slug);
+    toast(res.msg);
+    if (!res.ok) return;
+    await persist();
+    if (!disposed && !modalOpen && !busy) renderCurrentView();
+  }
+
+  /** `스프레이`: two or more kinds in the bag → choose one, a single kind → used right away. */
+  async function handleQuickRepel() {
+    if (busy || disposed) return;
+    const rs = getRegionState();
+    if (devOn()) {
+      await useRepel('repel');
+      return;
+    }
+    if ((rs.repelRemaining || 0) > 0) {
+      toast(`아직 스프레이의 효과가 남아 있어요. (트레이너 ${rs.repelRemaining}명)`);
+      return;
+    }
+    const owned = getOwnedRepels(db, rs);
+    if (!owned.length) {
       toast('스프레이가 없어요! 프렌들리숍에서 구매할 수 있어요.');
       return;
     }
-    const res = applyRepel(db, rs, found);
-    toast(res.msg);
-    await persist();
-    renderCurrentView();
+    if (owned.length === 1) {
+      await useRepel(owned[0].slug);
+      return;
+    }
+    openModal(renderSprayPickerModal(db, owned, {
+      onPick: async (slug) => {
+        closeModal();
+        await useRepel(slug);
+      },
+      onClose: closeModal,
+    }));
   }
 
   /** Unified Pokémon Center (towns, cities and the Pokémon League only): heal tab + Friendly Shop tab. */
@@ -1219,14 +1597,15 @@ export async function mount(host, api) {
     if (busy || disposed) return;
     const rs = getRegionState();
     const stage = flyDestination(rs) || getStage(db, rs.stageId);
-    if (!canUsePokemonCenter(stage) || (rs.activeBattle && !rs.activeBattle.outcome)) {
+    if (!canUsePokemonCenter(db, rs, world()) || (rs.activeBattle && !rs.activeBattle.outcome)) {
       toast('포켓몬센터는 마을·시티와 포켓몬리그에서만 들를 수 있어요.');
       return;
     }
     openModal(
       renderPokemonCenter(db, rs, getMartStock(db, rs), {
         tab,
-        locationKo: stage?.locationKo || stage?.nameKo || '',
+        locationKo: (rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId))?.nameKo
+          || stage?.locationKo || stage?.nameKo || '',
         healCost: devOn() ? 0 : (db.rules?.pointCosts?.pokemonCenter ?? 5),
         devMode: devOn(),
         getPoints: () => api?.points?.balance?.() ?? 0,
@@ -1274,7 +1653,7 @@ export async function mount(host, api) {
   }
 
   /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
-  async function concludeBattleWin(res, rs) {
+  async function concludeBattleWin(res, rs, turns = 1) {
     // Enqueue pending move-learn & evolution modals from EXP gains
     for (const gain of res.battle.expGains || []) {
       const liveMon = rs.party.find((m) => m.uid === gain.uid);
@@ -1289,8 +1668,10 @@ export async function mount(host, api) {
     rs.activeBattle = null;
     battleSubView = 'root';
     pushDevHistory('배틀');
-    const adv = advanceStage(db, rs);
+    const adv = advanceStage(db, rs, null, { world: world() });
     showUnlockedToasts(adv.unlocked);
+    showRoadFinds(adv);
+    tickDaycare(rs, turns);
     await persist();
     updateHeader();
     busy = false;
@@ -1300,6 +1681,9 @@ export async function mount(host, api) {
         return;
       }
       renderCurrentView();
+      showRepelExpired(adv.repelExpired, () => {
+        if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
+      });
     });
   }
 
@@ -1557,13 +1941,15 @@ export async function mount(host, api) {
       });
 
       if (res.outcome === 'win' || res.outcome === 'caught') {
-        await concludeBattleWin(res, rs);
+        await concludeBattleWin(res, rs, battle.turn || 1);
         return;
       }
 
       if (res.outcome === 'ran') {
+        // battle.mjs already counted the escape as a road wild step (the next trainer may now appear).
         rs.activeBattle = null;
         battleSubView = 'root';
+        tickDaycare(rs, battle.turn || 1);
         await persist();
         busy = false;
         renderCurrentView();
@@ -1756,6 +2142,8 @@ export async function mount(host, api) {
     if (menuId === 'map') {
       openModal(
         renderTownMap(db, rs, {
+          currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
+          playerGender: rs.playerGender || 'male',
           onFly: async (locId) => {
             if (rs.activeBattle && !rs.activeBattle.outcome) {
               toast('배틀 중에는 공중날기를 쓸 수 없어요.');
@@ -1844,20 +2232,8 @@ export async function mount(host, api) {
               reopenIfOpen('party', () => openMenu('party'));
             }
           },
-          onGiveItem: async (idx, slug) => {
-            const res = giveHeldItem(rs, { area: 'party', idx }, slug, { devMode: devOn() });
-            toast(res.ok ? `${db.items[slug]?.nameKo || slug}을(를) 지니게 했어요!` : res.reason);
-            if (!res.ok) return;
-            await afterRosterChange(rs, rs.party[0]?.uid);
-            reopenIfOpen('party', () => openMenu('party'));
-          },
-          onTakeItem: async (idx) => {
-            const res = takeHeldItem(rs, { area: 'party', idx }, { devMode: devOn() });
-            toast(res.ok ? `${db.items[res.itemId]?.nameKo || res.itemId}을(를) 가방에 넣었어요.` : res.reason);
-            if (!res.ok) return;
-            await afterRosterChange(rs, rs.party[0]?.uid);
-            reopenIfOpen('party', () => openMenu('party'));
-          },
+          onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
+          devMode: devOn(),
           onClose: closeModal,
         }),
       );
@@ -1957,6 +2333,7 @@ export async function mount(host, api) {
       result = await runSpeedMode(db, rs, api, {
         budget,
         devMode: devOn(),
+        world: world(),
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
       });
     } catch (err) {

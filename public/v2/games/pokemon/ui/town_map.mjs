@@ -94,11 +94,21 @@ function bboxOf(rects) {
  * @param {object} opts
  * @param {Set<string>} opts.visited   fly ids the player has reached
  * @param {string} opts.currentId      fly id of the current location ('' when unknown)
+ * @param {string} [opts.currentMapId] map id of where the player stands — a town or a terrain entry
+ *                                     (road, lake, mountain…); draws the player's head there
+ * @param {'male'|'female'} [opts.playerGender]
  * @param {boolean} opts.flyUnlocked   HM Fly unlocked
  * @param {(flyId: string) => void} [opts.onFly]
  * @returns {HTMLElement}
  */
-export function createTownMapView({ visited, currentId = '', flyUnlocked = false, onFly } = {}) {
+export function createTownMapView({
+  visited,
+  currentId = '',
+  currentMapId = '',
+  playerGender = 'male',
+  flyUnlocked = false,
+  onFly,
+} = {}) {
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
 
@@ -111,7 +121,18 @@ export function createTownMapView({ visited, currentId = '', flyUnlocked = false
   img.decoding = 'async';
   img.draggable = false;
   const zonesEl = h('div', 'pk-tmap-zones');
-  canvas.append(img, zonesEl);
+  // Player head marker: its own layer above the zones, never a tap target.
+  const playerEl = h('div', 'pk-tmap-player');
+  playerEl.hidden = true;
+  const headImg = document.createElement('img');
+  headImg.className = 'pk-tmap-player-head pk-px';
+  headImg.alt = '현재 위치';
+  headImg.decoding = 'async';
+  headImg.draggable = false;
+  const ringEl = h('span', 'pk-tmap-player-ring');
+  ringEl.setAttribute('aria-hidden', 'true');
+  playerEl.append(ringEl, headImg);
+  canvas.append(img, zonesEl, playerEl);
   frame.appendChild(canvas);
 
   const infoEl = h('div', 'pk-tmap-info');
@@ -252,6 +273,47 @@ export function createTownMapView({ visited, currentId = '', flyUnlocked = false
     return zone;
   }
 
+  /** Centre of the entry's area: its single rect, or the piece nearest the middle of a bent road. */
+  function centerOf(entry) {
+    const bb = bboxOf(entry.rects);
+    const cx = bb[0] + bb[2] / 2;
+    const cy = bb[1] + bb[3] / 2;
+    let best = null;
+    let bestD = Infinity;
+    for (const r of entry.rects) {
+      const rx = r[0] + r[2] / 2;
+      const ry = r[1] + r[3] / 2;
+      const d = (rx - cx) ** 2 + (ry - cy) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = [rx, ry];
+      }
+    }
+    return best || [cx, cy];
+  }
+
+  function placePlayer(info) {
+    const id = String(currentMapId || '');
+    const entry = id
+      ? (info.places.find((e) => e.id === id) || info.terrain.find((e) => e.id === id)
+        || info.places.find((e) => e.flyId === id))
+      : null;
+    playerEl.hidden = !entry;
+    root.classList.toggle('has-player', Boolean(entry));
+    if (!entry) return;
+    const [x, y] = centerOf(entry);
+    const gender = playerGender === 'female' ? 'female' : 'male';
+    const src = new URL(`ui/map/head_${gender}.png`, ASSETS_BASE).href;
+    if (headImg.src !== src) headImg.src = src;
+    playerEl.dataset.pkMapPlayer = entry.id;
+    playerEl.dataset.gender = gender;
+    playerEl.style.left = pct(x, info.image.width);
+    playerEl.style.top = pct(y, info.image.height);
+    // 16px head in map pixels, so it scales with the map like every marker.
+    playerEl.style.width = pct(16, info.image.width);
+    zoneByEntry.get(entry)?.classList.add('has-player');
+  }
+
   function apply(info) {
     layout(info.image);
     zonesEl.replaceChildren();
@@ -261,6 +323,7 @@ export function createTownMapView({ visited, currentId = '', flyUnlocked = false
     const terrain = [...info.terrain].sort((a, b) => area(b) - area(a));
     for (const e of terrain) zonesEl.appendChild(buildZone(e, info.image));
     for (const e of info.places) zonesEl.appendChild(buildZone(e, info.image));
+    placePlayer(info);
 
     const places = info.places;
     const initial = places.find((p) => p.flyId === currentId && p.id === p.flyId)

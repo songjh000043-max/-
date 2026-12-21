@@ -1,0 +1,1685 @@
+{
+ "version": 1,
+ "stageToMapId": {
+  "ch01_rowan_intro": "TWINLEAF_TOWN",
+  "ch01_lake_verity": "LAKE_VERITY",
+  "ch01_starter_pick": "ROUTE_201",
+  "ch01_sandgem_lab": "SANDGEM_TOWN",
+  "ch01_route_202": "ROUTE_202",
+  "ch02_jubilife": "JUBILIFE_CITY",
+  "ch02_route_203": "ROUTE_203",
+  "ch02_oreburgh_mine": "OREBURGH_MINE",
+  "ch02_oreburgh_gym": "OREBURGH_CITY",
+  "ch03_route_204": "ROUTE_204",
+  "ch03_valley_windworks": "VALLEY_WINDWORKS",
+  "ch04_eterna_forest": "ETERNA_FOREST",
+  "ch04_eterna_gym": "ETERNA_CITY",
+  "ch04_galactic_eterna": "ETERNA_CITY",
+  "ch05_route_206_207": "ROUTE_206",
+  "ch05_hearthome_intro": "HEARTHOME_CITY",
+  "ch05_hearthome_gym": "HEARTHOME_CITY",
+  "ch06_route_209": "ROUTE_209",
+  "ch06_route_210_215": "ROUTE_210",
+  "ch06_veilstone_gym": "VEILSTONE_CITY",
+  "ch07_route_214_213": "ROUTE_214",
+  "ch07_pastoria_rival": "PASTORIA_CITY",
+  "ch07_pastoria_gym": "PASTORIA_CITY",
+  "ch08_celestic_ruins": "CELESTIC_TOWN",
+  "ch09_route_218_canalave": "ROUTE_218",
+  "ch09_canalave_gym": "CANALAVE_CITY",
+  "ch09_iron_island": "IRON_ISLAND",
+  "ch10_lake_valor": "LAKE_VALOR",
+  "ch10_lake_verity": "LAKE_VERITY",
+  "ch11_route_216_217": "ROUTE_216",
+  "ch11_snowpoint_gym": "SNOWPOINT_CITY",
+  "ch11_lake_acuity": "LAKE_ACUITY",
+  "ch12_galactic_cyrus": "VEILSTONE_CITY",
+  "ch12_galactic_hq": "VEILSTONE_CITY",
+  "ch13_mt_coronet_climb": "MT_CORONET",
+  "ch13_spear_pillar": "MT_CORONET",
+  "ch14_distortion_cyrus": "MT_CORONET",
+  "ch14_distortion_giratina": "MT_CORONET",
+  "ch15_route_222": "ROUTE_222",
+  "ch15_sunyshore_gym": "SUNYSHORE_CITY",
+  "ch16_route_223": "ROUTE_223",
+  "ch16_victory_road": "VICTORY_ROAD",
+  "ch17_e4_aaron": "POKEMON_LEAGUE",
+  "ch17_e4_bertha": "POKEMON_LEAGUE",
+  "ch17_e4_flint": "POKEMON_LEAGUE",
+  "ch17_e4_lucian": "POKEMON_LEAGUE",
+  "ch17_champion_cynthia": "POKEMON_LEAGUE",
+  "pg_fight_area": "FIGHT_AREA",
+  "pg_stark_mountain": "STARK_MOUNTAIN",
+  "pg_cynthia_rematch": "POKEMON_LEAGUE"
+ },
+ "stageToTownId": {
+  "ch01_rowan_intro": "twinleaf",
+  "ch01_starter_pick": "twinleaf",
+  "ch01_sandgem_lab": "sandgem",
+  "ch02_jubilife": "jubilife",
+  "ch02_oreburgh_gym": "oreburgh",
+  "ch03_route_204": "floaroma",
+  "ch03_valley_windworks": "floaroma",
+  "ch04_eterna_gym": "eterna",
+  "ch04_galactic_eterna": "eterna",
+  "ch05_hearthome_intro": "hearthome",
+  "ch05_hearthome_gym": "hearthome",
+  "ch06_route_209": "solaceon",
+  "ch06_veilstone_gym": "veilstone",
+  "ch12_galactic_hq": "veilstone",
+  "ch07_pastoria_rival": "pastoria",
+  "ch07_pastoria_gym": "pastoria",
+  "ch08_celestic_ruins": "celestic",
+  "ch09_canalave_gym": "canalave",
+  "ch11_snowpoint_gym": "snowpoint",
+  "ch15_sunyshore_gym": "sunyshore",
+  "ch17_e4_aaron": "league",
+  "ch17_e4_bertha": "league",
+  "ch17_e4_flint": "league",
+  "ch17_e4_lucian": "league",
+  "ch17_champion_cynthia": "league",
+  "pg_fight_area": "fight_area",
+  "pg_cynthia_rematch": "fight_area"
+ },
+ "towns": [
+  {
+   "id": "twinleaf",
+   "nameKo": "떡잎마을",
+   "subtitleKo": "모험이 시작되는 작은 마을",
+   "image": "towns/twinleaf.jpg",
+   "hasCenter": false,
+   "facilities": [
+    "mom"
+   ],
+   "stageIds": [
+    "ch01_rowan_intro",
+    "ch01_starter_pick"
+   ]
+  },
+  {
+   "id": "sandgem",
+   "nameKo": "잔모래마을",
+   "subtitleKo": "마박사 연구소가 있는 바닷가 마을",
+   "image": "towns/sandgem.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "lab"
+   ],
+   "stageIds": [
+    "ch01_sandgem_lab"
+   ]
+  },
+  {
+   "id": "jubilife",
+   "nameKo": "축복시티",
+   "subtitleKo": "신오 최대의 도시",
+   "image": "towns/jubilife.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "ch02_jubilife"
+   ]
+  },
+  {
+   "id": "oreburgh",
+   "nameKo": "무쇠시티",
+   "subtitleKo": "탄광과 화석의 도시",
+   "image": "towns/oreburgh.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "fossil"
+   ],
+   "stageIds": [
+    "ch02_oreburgh_gym"
+   ]
+  },
+  {
+   "id": "floaroma",
+   "nameKo": "꽃향기마을",
+   "subtitleKo": "꽃이 만발한 달콤한 마을",
+   "image": "towns/floaroma.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "flower"
+   ],
+   "stageIds": [
+    "ch03_route_204",
+    "ch03_valley_windworks"
+   ]
+  },
+  {
+   "id": "eterna",
+   "nameKo": "영원시티",
+   "subtitleKo": "숲과 전설이 깃든 도시",
+   "image": "towns/eterna.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "herb",
+    "name_rater"
+   ],
+   "stageIds": [
+    "ch04_eterna_gym",
+    "ch04_galactic_eterna"
+   ]
+  },
+  {
+   "id": "hearthome",
+   "nameKo": "연고시티",
+   "subtitleKo": "콘테스트의 중심 도시",
+   "image": "towns/hearthome.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "name_rater"
+   ],
+   "stageIds": [
+    "ch05_hearthome_intro",
+    "ch05_hearthome_gym"
+   ]
+  },
+  {
+   "id": "solaceon",
+   "nameKo": "신수마을",
+   "subtitleKo": "키우미집이 있는 마을",
+   "image": "towns/solaceon.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "daycare"
+   ],
+   "stageIds": [
+    "ch06_route_209"
+   ]
+  },
+  {
+   "id": "veilstone",
+   "nameKo": "장막시티",
+   "subtitleKo": "백화점과 갤럭시단 본부의 도시",
+   "image": "towns/veilstone.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "dept_store",
+    "massage"
+   ],
+   "stageIds": [
+    "ch06_veilstone_gym",
+    "ch12_galactic_hq"
+   ]
+  },
+  {
+   "id": "pastoria",
+   "nameKo": "들판시티",
+   "subtitleKo": "습지 옆 초록의 도시",
+   "image": "towns/pastoria.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "move_reminder"
+   ],
+   "stageIds": [
+    "ch07_pastoria_rival",
+    "ch07_pastoria_gym"
+   ]
+  },
+  {
+   "id": "celestic",
+   "nameKo": "봉신마을",
+   "subtitleKo": "고대 유적이 잠든 마을",
+   "image": "towns/celestic.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "ch08_celestic_ruins"
+   ]
+  },
+  {
+   "id": "canalave",
+   "nameKo": "운하시티",
+   "subtitleKo": "항구와 도서관의 도시",
+   "image": "towns/canalave.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "move_deleter"
+   ],
+   "stageIds": [
+    "ch09_canalave_gym"
+   ]
+  },
+  {
+   "id": "snowpoint",
+   "nameKo": "선단시티",
+   "subtitleKo": "눈 덮인 북쪽 도시",
+   "image": "towns/snowpoint.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "ch11_snowpoint_gym"
+   ]
+  },
+  {
+   "id": "sunyshore",
+   "nameKo": "물가시티",
+   "subtitleKo": "태양빛 가득한 항구 도시",
+   "image": "towns/sunyshore.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "ch15_sunyshore_gym"
+   ]
+  },
+  {
+   "id": "league",
+   "nameKo": "포켓몬리그",
+   "subtitleKo": "챔피언을 향한 마지막 관문",
+   "image": "towns/pokemon_league.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "ch17_e4_aaron",
+    "ch17_e4_bertha",
+    "ch17_e4_flint",
+    "ch17_e4_lucian",
+    "ch17_champion_cynthia"
+   ]
+  },
+  {
+   "id": "fight_area",
+   "nameKo": "파이트에리어",
+   "subtitleKo": "배틀존의 관문",
+   "image": "towns/fight_area.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "pg_fight_area",
+    "pg_cynthia_rematch"
+   ]
+  },
+  {
+   "id": "survival_area",
+   "nameKo": "서바이벌에리어",
+   "subtitleKo": "배틀존의 야생 지대",
+   "image": "towns/survival_area.png",
+   "hasCenter": false,
+   "facilities": [],
+   "stageIds": []
+  },
+  {
+   "id": "resort_area",
+   "nameKo": "리조트에리어",
+   "subtitleKo": "배틀존의 휴양지",
+   "image": "towns/resort_area.png",
+   "hasCenter": false,
+   "facilities": [],
+   "stageIds": []
+  }
+ ],
+ "gates": {
+  "ch01_rowan_intro": [
+   {
+    "to": "ch01_lake_verity",
+    "labelKo": "진실호수",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch01_lake_verity": [
+   {
+    "to": "ch01_starter_pick",
+    "labelKo": "201번도로",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch01_starter_pick": [
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch01_sandgem_lab": [
+   {
+    "to": "ch01_route_202",
+    "labelKo": "202번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch01_route_202": [
+   {
+    "to": "ch02_jubilife",
+    "labelKo": "축복시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch02_jubilife": [
+   {
+    "to": "ch02_route_203",
+    "labelKo": "203번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   },
+   {
+    "to": "ch01_route_202",
+    "labelKo": "202번도로",
+    "direction": "south",
+    "kind": "route"
+   },
+   {
+    "to": "ch03_route_204",
+    "labelKo": "204번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireBadgeCount": 1,
+     "lockReasonKo": "배지 1개 이상이 필요합니다"
+    }
+   },
+   {
+    "to": "ch09_route_218_canalave",
+    "labelKo": "218번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireBadgeCount": 5,
+     "requireStageCleared": "ch08_celestic_ruins",
+     "lockReasonKo": "배지 5개 이상 + 봉신마을 클리어 후 열립니다"
+    }
+   }
+  ],
+  "ch02_route_203": [
+   {
+    "to": "ch02_oreburgh_mine",
+    "labelKo": "무쇠탄광",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch02_oreburgh_mine": [
+   {
+    "to": "ch02_oreburgh_gym",
+    "labelKo": "무쇠시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch02_oreburgh_gym": [
+   {
+    "to": "ch03_route_204",
+    "labelKo": "204번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch03_route_204": [
+   {
+    "to": "ch03_valley_windworks",
+    "labelKo": "골짜기발전소",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch03_valley_windworks": [
+   {
+    "to": "ch04_eterna_forest",
+    "labelKo": "영원의숲",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch04_eterna_forest": [
+   {
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch04_eterna_gym": [
+   {
+    "to": "ch04_galactic_eterna",
+    "labelKo": "영원시티",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch04_galactic_eterna": [
+   {
+    "to": "ch05_route_206_207",
+    "labelKo": "206번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch05_route_206_207": [
+   {
+    "to": "ch05_hearthome_intro",
+    "labelKo": "연고시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   },
+   {
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "west",
+    "kind": "town"
+   },
+   {
+    "to": "ch13_mt_coronet_climb",
+    "labelKo": "천관산",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireBadgeCount": 7,
+     "requireStageCleared": "ch12_galactic_hq",
+     "lockReasonKo": "배지 7개 이상 + 갤럭시단 본부 클리어 후 열립니다"
+    }
+   }
+  ],
+  "ch05_hearthome_intro": [
+   {
+    "to": "ch05_hearthome_gym",
+    "labelKo": "연고시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch05_hearthome_gym": [
+   {
+    "to": "ch06_route_209",
+    "labelKo": "209번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch06_route_209": [
+   {
+    "to": "ch06_route_210_215",
+    "labelKo": "210번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch06_route_210_215": [
+   {
+    "to": "ch06_veilstone_gym",
+    "labelKo": "장막시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch06_veilstone_gym": [
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "214번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch07_route_214_213": [
+   {
+    "to": "ch07_pastoria_rival",
+    "labelKo": "들판시티",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch07_pastoria_rival": [
+   {
+    "to": "ch07_pastoria_gym",
+    "labelKo": "들판시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch07_pastoria_gym": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch08_celestic_ruins": [
+   {
+    "to": "ch09_route_218_canalave",
+    "labelKo": "218번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch09_route_218_canalave": [
+   {
+    "to": "ch09_canalave_gym",
+    "labelKo": "운하시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch09_canalave_gym": [
+   {
+    "to": "ch09_iron_island",
+    "labelKo": "강철섬",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch09_iron_island": [
+   {
+    "to": "ch10_lake_valor",
+    "labelKo": "입지호수",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch10_lake_valor": [
+   {
+    "to": "ch10_lake_verity",
+    "labelKo": "진실호수",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch10_lake_verity": [
+   {
+    "to": "ch11_route_216_217",
+    "labelKo": "216번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch11_route_216_217": [
+   {
+    "to": "ch11_snowpoint_gym",
+    "labelKo": "선단시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch11_snowpoint_gym": [
+   {
+    "to": "ch11_lake_acuity",
+    "labelKo": "예지호수",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch11_lake_acuity": [
+   {
+    "to": "ch12_galactic_cyrus",
+    "labelKo": "장막시티",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch12_galactic_cyrus": [
+   {
+    "to": "ch12_galactic_hq",
+    "labelKo": "장막시티",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch12_galactic_hq": [
+   {
+    "to": "ch13_mt_coronet_climb",
+    "labelKo": "천관산",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch13_mt_coronet_climb": [
+   {
+    "to": "ch13_spear_pillar",
+    "labelKo": "천관산",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch13_spear_pillar": [
+   {
+    "to": "ch14_distortion_cyrus",
+    "labelKo": "천관산",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch14_distortion_cyrus": [
+   {
+    "to": "ch14_distortion_giratina",
+    "labelKo": "천관산",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch14_distortion_giratina": [
+   {
+    "to": "ch15_route_222",
+    "labelKo": "222번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch15_route_222": [
+   {
+    "to": "ch15_sunyshore_gym",
+    "labelKo": "물가시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch15_sunyshore_gym": [
+   {
+    "to": "ch16_route_223",
+    "labelKo": "223번수로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch16_route_223": [
+   {
+    "to": "ch16_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch16_victory_road": [
+   {
+    "to": "ch17_e4_aaron",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch17_e4_aaron": [
+   {
+    "to": "ch17_e4_bertha",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch17_e4_bertha": [
+   {
+    "to": "ch17_e4_flint",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch17_e4_flint": [
+   {
+    "to": "ch17_e4_lucian",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch17_e4_lucian": [
+   {
+    "to": "ch17_champion_cynthia",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "ch17_champion_cynthia": [
+   {
+    "to": "pg_fight_area",
+    "labelKo": "파이트에리어",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "pg_fight_area": [
+   {
+    "to": "pg_stark_mountain",
+    "labelKo": "하드마운틴",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "pg_stark_mountain": [
+   {
+    "to": "pg_cynthia_rematch",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+    }
+   }
+  ],
+  "pg_cynthia_rematch": []
+ },
+ "routeItems": {
+  "ch01_route_202": {
+   "field": [
+    {
+     "id": "ch01_route_202_f1",
+     "item": "poke-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch01_route_202_f2",
+     "item": "antidote",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch01_route_202_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch02_route_203": {
+   "field": [
+    {
+     "id": "ch02_route_203_f1",
+     "item": "repel",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch02_route_203_f2",
+     "item": "potion",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch02_route_203_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch02_oreburgh_mine": {
+   "field": [
+    {
+     "id": "ch02_oreburgh_mine_f1",
+     "item": "antidote",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch02_oreburgh_mine_f2",
+     "item": "repel",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch02_oreburgh_mine_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    },
+    {
+     "id": "ch02_oreburgh_mine_h2",
+     "item": "skull-fossil",
+     "qty": 1,
+     "labelKo": "탄광 속 화석"
+    }
+   ]
+  },
+  "ch03_route_204": {
+   "field": [
+    {
+     "id": "ch03_route_204_f1",
+     "item": "poke-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch03_route_204_f2",
+     "item": "antidote",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch03_route_204_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch03_valley_windworks": {
+   "field": [
+    {
+     "id": "ch03_valley_windworks_f1",
+     "item": "poke-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch03_valley_windworks_f2",
+     "item": "antidote",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch03_valley_windworks_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch04_eterna_forest": {
+   "field": [
+    {
+     "id": "ch04_eterna_forest_f1",
+     "item": "paralyze-heal",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch04_eterna_forest_f2",
+     "item": "super-potion",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch04_eterna_forest_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch04_galactic_eterna": {
+   "field": [
+    {
+     "id": "ch04_galactic_eterna_f1",
+     "item": "super-potion",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch04_galactic_eterna_f2",
+     "item": "great-ball",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch04_galactic_eterna_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch05_route_206_207": {
+   "field": [
+    {
+     "id": "ch05_route_206_207_f1",
+     "item": "great-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch05_route_206_207_f2",
+     "item": "escape-rope",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch05_route_206_207_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch06_route_209": {
+   "field": [
+    {
+     "id": "ch06_route_209_f1",
+     "item": "great-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch06_route_209_f2",
+     "item": "escape-rope",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch06_route_209_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch06_route_210_215": {
+   "field": [
+    {
+     "id": "ch06_route_210_215_f1",
+     "item": "super-potion",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch06_route_210_215_f2",
+     "item": "great-ball",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch06_route_210_215_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch07_route_214_213": {
+   "field": [
+    {
+     "id": "ch07_route_214_213_f1",
+     "item": "paralyze-heal",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch07_route_214_213_f2",
+     "item": "super-potion",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch07_route_214_213_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch07_pastoria_rival": {
+   "field": [
+    {
+     "id": "ch07_pastoria_rival_f1",
+     "item": "great-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch07_pastoria_rival_f2",
+     "item": "escape-rope",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch07_pastoria_rival_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch08_celestic_ruins": {
+   "field": [
+    {
+     "id": "ch08_celestic_ruins_f1",
+     "item": "escape-rope",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch08_celestic_ruins_f2",
+     "item": "paralyze-heal",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch08_celestic_ruins_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch09_route_218_canalave": {
+   "field": [
+    {
+     "id": "ch09_route_218_canalave_f1",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch09_route_218_canalave_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch09_route_218_canalave_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch09_iron_island": {
+   "field": [
+    {
+     "id": "ch09_iron_island_f1",
+     "item": "great-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch09_iron_island_f2",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch09_iron_island_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    },
+    {
+     "id": "ch09_iron_island_h2",
+     "item": "armor-fossil",
+     "qty": 1,
+     "labelKo": "강철섬 화석"
+    }
+   ]
+  },
+  "ch10_lake_valor": {
+   "field": [
+    {
+     "id": "ch10_lake_valor_f1",
+     "item": "full-heal",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch10_lake_valor_f2",
+     "item": "hyper-potion",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch10_lake_valor_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch10_lake_verity": {
+   "field": [
+    {
+     "id": "ch10_lake_verity_f1",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch10_lake_verity_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch10_lake_verity_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch11_route_216_217": {
+   "field": [
+    {
+     "id": "ch11_route_216_217_f1",
+     "item": "hyper-potion",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch11_route_216_217_f2",
+     "item": "great-ball",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch11_route_216_217_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch12_galactic_cyrus": {
+   "field": [
+    {
+     "id": "ch12_galactic_cyrus_f1",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch12_galactic_cyrus_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch12_galactic_cyrus_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch12_galactic_hq": {
+   "field": [
+    {
+     "id": "ch12_galactic_hq_f1",
+     "item": "great-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch12_galactic_hq_f2",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch12_galactic_hq_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch13_mt_coronet_climb": {
+   "field": [
+    {
+     "id": "ch13_mt_coronet_climb_f1",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch13_mt_coronet_climb_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch13_mt_coronet_climb_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch13_spear_pillar": {
+   "field": [
+    {
+     "id": "ch13_spear_pillar_f1",
+     "item": "hyper-potion",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch13_spear_pillar_f2",
+     "item": "great-ball",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch13_spear_pillar_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch14_distortion_cyrus": {
+   "field": [
+    {
+     "id": "ch14_distortion_cyrus_f1",
+     "item": "max-repel",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch14_distortion_cyrus_f2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch14_distortion_cyrus_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch14_distortion_giratina": {
+   "field": [
+    {
+     "id": "ch14_distortion_giratina_f1",
+     "item": "ultra-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch14_distortion_giratina_f2",
+     "item": "max-potion",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch14_distortion_giratina_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch15_route_222": {
+   "field": [
+    {
+     "id": "ch15_route_222_f1",
+     "item": "ultra-ball",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch15_route_222_f2",
+     "item": "max-potion",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch15_route_222_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch16_route_223": {
+   "field": [
+    {
+     "id": "ch16_route_223_f1",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch16_route_223_f2",
+     "item": "max-repel",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch16_route_223_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "ch16_victory_road": {
+   "field": [
+    {
+     "id": "ch16_victory_road_f1",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "ch16_victory_road_f2",
+     "item": "max-repel",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch16_victory_road_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  }
+ }
+}

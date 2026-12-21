@@ -5,6 +5,7 @@
  */
 
 import { computeDamage, createBattle, stepBattle } from './battle.mjs';
+import { tickDaycareProgress } from './daycare.mjs';
 import {
   createMon,
   evolveMon,
@@ -18,8 +19,10 @@ import {
   buyItem,
   canUsePokemonCenter,
   getMartStock,
+  getStageGates,
   getStageProgressSummary,
   rollWildEncounter,
+  travelThroughGate,
   usePokemonCenter,
 } from './story.mjs';
 import { markCaught, markSeen, PARTY_CAPACITY } from './state.mjs';
@@ -48,6 +51,8 @@ const ABILITY_IMMUNITY = {
 const speciesOf = (db, mon) => db?.pokedex?.species?.[String(mon?.key)] || null;
 const typesOf = (db, mon) => speciesOf(db, mon)?.types || [];
 const hpRatio = (mon) => (mon?.hp > 0 ? mon.hp / Math.max(1, mon.maxHp || 1) : 0);
+/** Eggs never battle (and never count as party health). */
+const isFighter = (mon) => Boolean(mon) && mon.isEgg !== true;
 
 /** Expected power of a damaging move (average hits for multi-hit moves). 0 for status / fixed-damage moves. */
 function movePower(move) {
@@ -88,7 +93,7 @@ function matchup(db, mon, enemy) {
 function pickForcedSwitch(db, team, activeIdx, enemy) {
   let best = null;
   team.forEach((mon, idx) => {
-    if (idx === activeIdx || !(mon?.hp > 0)) return;
+    if (idx === activeIdx || !isFighter(mon) || !(mon.hp > 0)) return;
     const score = matchup(db, mon, enemy).score;
     const bulk = mon.level * hpRatio(mon);
     if (!best || score > best.score || (score === best.score && bulk > best.bulk)) best = { idx, score, bulk };
@@ -117,7 +122,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   if (cur.incoming > 1 || cur.offense <= 0.5) {
     let best = null;
     side.team.forEach((mon, idx) => {
-      if (idx === side.activeIdx || hpRatio(mon) <= LOW_HP_RATIO || mon.level < active.level * 0.7) return;
+      if (idx === side.activeIdx || !isFighter(mon) || hpRatio(mon) <= LOW_HP_RATIO || mon.level < active.level * 0.7) return;
       const m = matchup(db, mon, enemy);
       if (m.incoming > 1 || m.offense < 1 || m.score < Math.max(0.5, cur.score * 2)) return;
       if (!best || m.score > best.score) best = { idx, score: m.score };
@@ -298,10 +303,12 @@ function applyLineHeal(rs, summary) {
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
  * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'story_complete' | 'no_party' | 'stuck'
+ * A cleared road is left through its unlocked story gate (`world` option or `db.world`); repel expiry
+ * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
  * `pointsSpent`, `bought`. `spent` and `centerHeals` are the older names of `pointsSpent` and `heals`.
  */
-export async function runSpeedMode(db, regionState, api, { budget = null, devMode = false, maxTurns = 200 } = {}) {
+export async function runSpeedMode(db, regionState, api, { budget = null, devMode = false, maxTurns = 200, world = null } = {}) {
   const rs = regionState;
   const dev = devMode === true;
   const balance = () => Math.max(0, Math.floor(Number(api?.points?.balance?.()) || 0));
@@ -321,6 +328,8 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     centerHeals: 0,
     evolved: [],
     learned: [],
+    hatched: [],
+    gatesUsed: 0,
     badges: [],
     hallOfFame: false,
     locationKo: '',
@@ -328,9 +337,29 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     progressed: false,
   };
   const pointsLeft = () => (dev ? limit - out.turns : Math.min(limit - out.spent, balance()));
+  const makeMon = (key, level, opts) => createMon(db, key, level, opts);
+  const tickDaycare = (ticks) => {
+    if (dev) return;
+    const res = tickDaycareProgress(db, rs, makeMon, ticks);
+    for (const mon of res.hatched || []) out.hatched.push({ uid: mon.uid, key: mon.key, nameKo: mon.nickname });
+  };
+  /** Cleared road: walk through its unlocked story gate (no world data → the old "next" step). */
+  const leaveRoad = (stage) => {
+    const gate = getStageGates(db, world, rs, stage.id, dev).find((g) => g.isStoryNext && g.unlocked)
+      || getStageGates(db, world, rs, stage.id, dev).find((g) => g.to === stage.nextStageId && g.unlocked);
+    if (gate) {
+      const res = travelThroughGate(db, world, rs, gate.to, dev);
+      if (res.ok) {
+        out.gatesUsed += 1;
+        out.progressed = true;
+        return true;
+      }
+    }
+    return advance();
+  };
 
   const advance = () => {
-    const res = advanceStage(db, rs);
+    const res = advanceStage(db, rs, null, { world });
     if (res.unlocked?.badge) out.badges.push(res.unlocked.badge.nameKo || res.unlocked.badge.id);
     if (res.unlocked?.hallOfFame) out.hallOfFame = true;
     if (res.completedStageId) out.stagesCleared += 1;
@@ -367,7 +396,10 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
       const res = stepBattle(db, battle, action, rs, { devMode: dev });
       if (res.events?.[0]?.invalid) break;
       out.progressed = true;
-      if (!forced) out.turns += 1;
+      if (!forced) {
+        out.turns += 1;
+        tickDaycare(1);
+      }
       if (res.turnCost > 0) {
         if (api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴') === false) { out.reason = 'budget'; break; }
         out.spent += res.turnCost;
@@ -392,7 +424,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const { stage, phase } = summary;
     if (!stage) { out.reason = 'story_complete'; break; }
 
-    const party = rs.party || [];
+    const party = (rs.party || []).filter(isFighter);
     if (party.length > 0) {
       if (!party.some((m) => m.hp > 0)) {
         // Reloaded on the whiteout screen: recover first, then play on.
@@ -400,7 +432,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         continue;
       }
       const avg = party.reduce((sum, m) => sum + hpRatio(m), 0) / party.length;
-      const inTown = canUsePokemonCenter(stage);
+      const inTown = canUsePokemonCenter(db, rs, world);
       if (inTown && (avg < CENTER_HP_RATIO || party.some((m) => !(m.hp > 0)))
         && (dev || pointsLeft() >= centerCost) && await heal(false)) continue;
       if (inTown && !dev) out.bought += buySupplies(db, rs);
@@ -418,6 +450,10 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     }
     if (phase === 'complete') {
       if (!stage.nextStageId) { out.reason = 'story_complete'; break; }
+      if (summary.roadHub) {
+        if (!leaveRoad(stage)) break;
+        continue;
+      }
       advance();
       continue;
     }
@@ -429,7 +465,11 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const opts = nextBattleOptions(db, rs, summary);
     out.progressed = true;
     if (opts) createBattle(db, { ...opts, regionState: rs, devMode: dev });
-    else rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+    else {
+      // Wild part skipped (dev wild block): straight on to the next trainer.
+      rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+      rs.stageProgress.wildSteps = Math.max(rs.stageProgress.wildSteps || 0, summary.total || 0);
+    }
   }
 
   const last = getStageProgressSummary(db, rs).stage;

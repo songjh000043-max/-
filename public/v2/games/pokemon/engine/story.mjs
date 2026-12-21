@@ -4,6 +4,7 @@
  * Zero DOM dependency.
  */
 
+import { createBattle } from './battle.mjs';
 import {
   applyEvoItem,
   applyLevelUpStatsAndMoves,
@@ -11,8 +12,20 @@ import {
   expForLevel,
   getUsableEvoTargets,
   healParty,
+  learnOrReplaceMove,
 } from './pokemon.mjs';
-import { markCaught, markSeen, NATIONAL_DEX_STAGE_ID } from './state.mjs';
+import {
+  getMonAt,
+  markCaught,
+  markSeen,
+  NATIONAL_DEX_STAGE_ID,
+  PARTY_CAPACITY,
+  recordMetTrainer,
+  REPEL_TRAINER_COUNTS,
+  storeMonInPC,
+} from './state.mjs';
+
+export { REPEL_TRAINER_COUNTS };
 
 export const STARTER_SLUGS = Object.freeze({
   387: 'turtwig',
@@ -40,20 +53,81 @@ function consumeBagItem(regionState, itemSlug, qty = 1) {
   return true;
 }
 
+function freshStageProgress() {
+  return {
+    dialogueIdx: 0,
+    afterDialogueIdx: 0,
+    wildWins: 0,
+    wildSteps: 0,
+    trainerIdx: 0,
+    bossDone: false,
+    rivalDone: false,
+    wildBossDone: false,
+    rewardClaimed: false,
+  };
+}
+
+/** Progress of a stage that was already cleared once: intro, battles and rewards all done (hub only). */
+function clearedStageProgress(stage) {
+  return {
+    dialogueIdx: (stage?.dialogues || []).length,
+    afterDialogueIdx: (stage?.afterDialogues || []).length,
+    wildWins: stage?.encounters?.targetWins || 0,
+    wildSteps: 0,
+    trainerIdx: (stage?.trainers || []).length,
+    bossDone: true,
+    rivalDone: true,
+    wildBossDone: true,
+    rewardClaimed: true,
+  };
+}
+
 function ensureStageProgress(regionState) {
   if (!regionState.stageProgress || typeof regionState.stageProgress !== 'object') {
-    regionState.stageProgress = {
-      dialogueIdx: 0,
-      afterDialogueIdx: 0,
-      wildWins: 0,
-      trainerIdx: 0,
-      bossDone: false,
-      rivalDone: false,
-      wildBossDone: false,
-      rewardClaimed: false,
-    };
+    regionState.stageProgress = freshStageProgress();
   }
   return regionState.stageProgress;
+}
+
+const isCompleted = (rs, stageId) => Array.isArray(rs?.completedStages) && rs.completedStages.includes(stageId);
+
+/** Roads (routes, caves, forests, Stark Mountain…): every stage with a wild encounter pool. */
+export function isRoadStage(stage) {
+  return Array.isArray(stage?.encounters?.pool) && stage.encounters.pool.length > 0;
+}
+
+/**
+ * Wild steps (wins, catches or escapes) needed between road trainer `k - 1` and trainer `k`.
+ * The stage's `targetWins` is spread over its trainers, so the total wild count of a road is unchanged.
+ */
+export function wildStepsBeforeTrainer(stage, k) {
+  const target = Math.max(0, Math.floor(stage?.encounters?.targetWins || 0));
+  const total = (stage?.trainers || []).length;
+  if (total === 0) return target;
+  const upTo = (n) => Math.ceil((target * Math.min(n, total)) / total);
+  return Math.max(0, upTo(k + 1) - upTo(k));
+}
+
+/** Repel (non-dev) or the dev wild block: road exploring goes straight to the next unbeaten trainer. */
+function isWildBypassed(rs) {
+  if (rs?.devMode === true) return rs.devNoWild === true;
+  return (rs?.repelRemaining || 0) > 0;
+}
+
+function resolveWorld(db, world) {
+  return world || db?.world || null;
+}
+
+function findTown(world, townId) {
+  const towns = world?.towns;
+  if (!townId || !towns) return null;
+  if (Array.isArray(towns)) return towns.find((t) => t?.id === townId) || null;
+  return towns[townId] || null;
+}
+
+/** Town of a stage (`world.stageToTownId`), or null for roads / dungeons / scenes. */
+export function getTownForStage(world, stageId) {
+  return findTown(world, world?.stageToTownId?.[stageId]);
 }
 
 export function getStage(db, stageId) {
@@ -75,6 +149,7 @@ export function getTownStageForFly(db, flyId) {
 export function getStageProgressSummary(db, regionState) {
   const stage = getStage(db, regionState?.stageId);
   const repelRemaining = regionState?.repelRemaining || 0;
+  const repelActiveType = repelRemaining > 0 ? regionState?.repelActiveType || null : null;
   if (!stage) {
     return {
       stage: null,
@@ -84,163 +159,105 @@ export function getStageProgressSummary(db, regionState) {
       current: 0,
       total: 0,
       repelRemaining,
+      repelActiveType,
       nextLabelKo: null,
+      road: false,
     };
   }
-
-  const prog = ensureStageProgress(regionState);
+  const road = isRoadStage(stage);
   const nextStage = stage.nextStageId ? getStage(db, stage.nextStageId) : null;
-  const nextLabelKo = nextStage?.nameKo ?? null;
+  const common = {
+    stage,
+    chapter: stage.chapter,
+    repelRemaining,
+    repelActiveType,
+    nextLabelKo: nextStage?.nameKo ?? null,
+    road,
+  };
+  return { ...common, ...summarizePhase(stage, regionState, road) };
+}
+
+function summarizePhase(stage, regionState, road) {
+  const prog = ensureStageProgress(regionState);
   const dialogues = stage.dialogues || [];
   const trainers = stage.trainers || [];
   const wildTarget = stage.encounters?.targetWins || 0;
+  const trainerIdx = prog.trainerIdx || 0;
+  const wildSteps = prog.wildSteps || 0;
 
   if ((prog.dialogueIdx || 0) < dialogues.length) {
-    return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'dialogue',
-      labelKo: stage.nameKo,
-      current: prog.dialogueIdx || 0,
-      total: dialogues.length,
-      repelRemaining,
-      nextLabelKo,
-    };
+    return { phase: 'dialogue', labelKo: stage.nameKo, current: prog.dialogueIdx || 0, total: dialogues.length };
   }
-
   if (stage.type === 'starter' && !regionState.starterKey) {
-    return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'starter',
-      labelKo: '파트너 선택',
-      current: 0,
-      total: 1,
-      repelRemaining,
-      nextLabelKo,
-    };
+    return { phase: 'starter', labelKo: '파트너 선택', current: 0, total: 1 };
   }
-
   if (stage.type === 'starter' && stage.starterRival && !prog.rivalDone) {
-    return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'boss',
-      labelKo: '라이벌 용식',
-      current: 0,
-      total: 1,
-      rivalBattle: true,
-      repelRemaining,
-      nextLabelKo,
-    };
+    return { phase: 'boss', labelKo: '라이벌 용식', current: 0, total: 1, rivalBattle: true };
   }
 
-  if (wildTarget > 0 && (prog.wildWins || 0) < wildTarget) {
+  if (road && trainerIdx < trainers.length) {
+    const need = wildStepsBeforeTrainer(stage, trainerIdx);
+    if (!isWildBypassed(regionState) && wildSteps < need) {
+      return {
+        phase: 'wild',
+        labelKo: `${stage.locationKo || stage.nameKo} 야생`,
+        current: wildSteps,
+        total: need,
+        trainersLeft: trainers.length - trainerIdx,
+      };
+    }
     return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'wild',
-      labelKo: `${stage.locationKo || stage.nameKo} 야생`,
-      current: prog.wildWins || 0,
-      total: wildTarget,
-      repelRemaining,
-      nextLabelKo,
-    };
-  }
-
-  if ((prog.trainerIdx || 0) < trainers.length) {
-    const nextTrainer = trainers[prog.trainerIdx || 0];
-    return {
-      stage,
-      chapter: stage.chapter,
       phase: 'trainer',
-      labelKo: nextTrainer?.nameKo || '트레이너',
-      current: prog.trainerIdx || 0,
+      labelKo: trainers[trainerIdx]?.nameKo || '트레이너',
+      current: trainerIdx,
       total: trainers.length,
-      repelRemaining,
-      nextLabelKo,
+      trainerIdx,
+      repelSkip: wildSteps < need,
     };
+  }
+  if (wildTarget > 0 && trainers.length === 0 && wildSteps < wildTarget && !isWildBypassed(regionState)) {
+    return { phase: 'wild', labelKo: `${stage.locationKo || stage.nameKo} 야생`, current: wildSteps, total: wildTarget };
+  }
+  if (!road && trainerIdx < trainers.length) {
+    return { phase: 'trainer', labelKo: trainers[trainerIdx]?.nameKo || '트레이너', current: trainerIdx, total: trainers.length, trainerIdx };
   }
 
   if (stage.starterRival && !prog.rivalDone) {
     const slug = regionState.starterSlug || 'turtwig';
     const rival = stage.starterRival[slug] || Object.values(stage.starterRival)[0];
-    return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'boss',
-      labelKo: rival?.nameKo || '라이벌',
-      current: 0,
-      total: 1,
-      rivalBattle: true,
-      repelRemaining,
-      nextLabelKo,
-    };
+    return { phase: 'boss', labelKo: rival?.nameKo || '라이벌', current: 0, total: 1, rivalBattle: true };
   }
-
   if (stage.boss && !prog.bossDone) {
-    return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'boss',
-      labelKo: stage.boss.nameKo,
-      current: 0,
-      total: 1,
-      repelRemaining,
-      nextLabelKo,
-    };
+    return { phase: 'boss', labelKo: stage.boss.nameKo, current: 0, total: 1 };
   }
-
   if (stage.wildBoss && !prog.wildBossDone) {
-    return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'wildBoss',
-      labelKo: stage.wildBoss.nameKo,
-      current: 0,
-      total: 1,
-      repelRemaining,
-      nextLabelKo,
-    };
+    return { phase: 'wildBoss', labelKo: stage.wildBoss.nameKo, current: 0, total: 1 };
   }
 
   const afterDialogues = Array.isArray(stage.afterDialogues) ? stage.afterDialogues : [];
   if ((prog.afterDialogueIdx || 0) < afterDialogues.length) {
-    return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'afterDialogue',
-      labelKo: stage.nameKo,
-      current: prog.afterDialogueIdx || 0,
-      total: afterDialogues.length,
-      repelRemaining,
-      nextLabelKo,
-    };
+    return { phase: 'afterDialogue', labelKo: stage.nameKo, current: prog.afterDialogueIdx || 0, total: afterDialogues.length };
   }
 
-  if (stage.type === 'town' && !regionState.completedStages?.includes(stage.id)) {
+  if (stage.type === 'town' && !isCompleted(regionState, stage.id)) {
+    return { phase: 'town', labelKo: stage.nameKo, current: 1, total: 1 };
+  }
+
+  if (road) {
+    // Cleared road: the player stays here (wild battles, rematches, hidden items) until a gate is used.
+    const cleared = isCompleted(regionState, stage.id);
     return {
-      stage,
-      chapter: stage.chapter,
-      phase: 'town',
-      labelKo: stage.nameKo,
+      phase: 'complete',
+      labelKo: `${stage.locationKo || stage.nameKo} 클리어`,
       current: 1,
       total: 1,
-      repelRemaining,
-      nextLabelKo,
+      roadHub: cleared,
+      roadCleared: cleared,
+      repelIdle: (regionState?.repelRemaining || 0) > 0,
     };
   }
 
-  return {
-    stage,
-    chapter: stage.chapter,
-    phase: 'complete',
-    labelKo: `${stage.nameKo} 완료`,
-    current: 1,
-    total: 1,
-    repelRemaining,
-    nextLabelKo,
-  };
+  return { phase: 'complete', labelKo: `${stage.nameKo} 완료`, current: 1, total: 1 };
 }
 
 export function pickStarter(db, regionState, starterKey, playerName, playerGender) {
@@ -295,15 +312,25 @@ function claimStageRewards(regionState, stage) {
   return granted;
 }
 
-function finalizeStage(db, regionState, stage) {
-  const unlocked = {
-    badge: null,
-    hm: null,
-    fly: null,
-    martTier: null,
-    rewards: [],
-    hallOfFame: null,
-  };
+function emptyUnlocked() {
+  return { badge: null, hm: null, fly: null, martTier: null, rewards: [], hallOfFame: null };
+}
+
+function unlockFlyId(regionState, flyId) {
+  if (!flyId) return null;
+  if (!Array.isArray(regionState.visitedFlyIds)) regionState.visitedFlyIds = [];
+  if (regionState.visitedFlyIds.includes(flyId)) return null;
+  regionState.visitedFlyIds.push(flyId);
+  return flyId;
+}
+
+/**
+ * Grants a stage's clear unlocks (rewards, badge, HM, fly, mart tier, Hall of Fame) and marks it cleared.
+ * Roads (`stay: true`) keep the player where they are; any other stage moves on to `nextStageId`.
+ */
+function finalizeStage(db, regionState, stage, { stay = false, world = null } = {}) {
+  const unlocked = emptyUnlocked();
+  const firstClear = !isCompleted(regionState, stage.id);
 
   unlocked.rewards = claimStageRewards(regionState, stage);
 
@@ -326,13 +353,7 @@ function finalizeStage(db, regionState, stage) {
     }
   }
 
-  if (stage.unlockFly) {
-    if (!Array.isArray(regionState.visitedFlyIds)) regionState.visitedFlyIds = [];
-    if (!regionState.visitedFlyIds.includes(stage.unlockFly)) {
-      regionState.visitedFlyIds.push(stage.unlockFly);
-      unlocked.fly = stage.unlockFly;
-    }
-  }
+  unlocked.fly = unlockFlyId(regionState, stage.unlockFly);
 
   if (stage.unlockMartTier != null) {
     if (stage.unlockMartTier > (regionState.martTier || 1)) {
@@ -341,14 +362,9 @@ function finalizeStage(db, regionState, stage) {
     }
   }
 
-  if (stage.isHallOfFame) {
+  // A revisited Hall of Fame stage must not record the team twice.
+  if (stage.isHallOfFame && firstClear) {
     unlocked.hallOfFame = completeHallOfFame(db, regionState);
-  }
-
-  // Clear route repel when completing a route stage (including max-repel = 99)
-  if (stage.encounters) {
-    regionState.repelRemaining = 0;
-    regionState.repelActiveType = null;
   }
 
   if (!Array.isArray(regionState.completedStages)) regionState.completedStages = [];
@@ -363,34 +379,123 @@ function finalizeStage(db, regionState, stage) {
   }
 
   let movedTo = null;
-  if (stage.nextStageId) {
+  if (!stay && stage.nextStageId) {
     movedTo = stage.nextStageId;
-    regionState.stageId = stage.nextStageId;
-    regionState.stageProgress = {
-      dialogueIdx: 0,
-      afterDialogueIdx: 0,
-      wildWins: 0,
-      trainerIdx: 0,
-      bossDone: false,
-      rivalDone: false,
-      wildBossDone: false,
-      rewardClaimed: false,
-    };
+    enterStage(db, world, regionState, stage.nextStageId);
   }
 
   return { unlocked, movedTo };
 }
 
-export function advanceStage(db, regionState, eventType = null) {
+/**
+ * Puts the player on `targetId`. An unfinished stage being left is remembered (minus its wild steps) and
+ * restored on return; an already cleared target skips its intro and opens straight on its town / road hub.
+ */
+function enterStage(db, world, rs, targetId) {
+  const target = getStage(db, targetId);
+  const fromId = rs.stageId;
+  if (!rs.stageProgressMemo || typeof rs.stageProgressMemo !== 'object') rs.stageProgressMemo = {};
+  if (fromId && fromId !== targetId && !isCompleted(rs, fromId) && rs.stageProgress) {
+    const { lastBattle, ...memo } = rs.stageProgress;
+    void lastBattle;
+    rs.stageProgressMemo[fromId] = { ...memo, wildSteps: 0 };
+  }
+  rs.stageId = targetId;
+  delete rs.currentFlyId;
+  const cleared = isCompleted(rs, targetId);
+  if (cleared) {
+    rs.stageProgress = clearedStageProgress(target);
+    delete rs.stageProgressMemo[targetId];
+  } else if (rs.stageProgressMemo[targetId]) {
+    rs.stageProgress = { ...freshStageProgress(), ...rs.stageProgressMemo[targetId], wildSteps: 0 };
+    delete rs.stageProgressMemo[targetId];
+  } else {
+    rs.stageProgress = freshStageProgress();
+  }
+  const w = resolveWorld(db, world);
+  const loc = w?.stageToMapId?.[targetId] || target?.flyId || null;
+  if (loc) {
+    if (!Array.isArray(rs.visitedLocations)) rs.visitedLocations = [];
+    if (!rs.visitedLocations.includes(loc)) rs.visitedLocations.push(loc);
+  }
+  let fly = null;
+  if (cleared && target) fly = unlockFlyId(rs, target.unlockFly);
+  return { stage: target, cleared, skippedIntro: cleared, fly };
+}
+
+/** Takes the battle result stamped by battle.mjs (`stageProgress.lastBattle`) if it belongs to this stage. */
+function takeLastBattle(regionState, stageId) {
+  const prog = regionState?.stageProgress;
+  const last = prog?.lastBattle || null;
+  if (prog) delete prog.lastBattle;
+  return last && (last.stageId == null || last.stageId === stageId) ? last : null;
+}
+
+/** One road trainer beaten (not a rematch): repel tick. Returns `repelExpired` when it just ran out. */
+function tickRepelAfterTrainer(db, regionState) {
+  if (regionState?.devMode === true || !((regionState?.repelRemaining || 0) > 0)) return null;
+  regionState.repelRemaining -= 1;
+  if (regionState.repelRemaining > 0) return null;
+  const slug = regionState.repelActiveType || 'repel';
+  regionState.repelRemaining = 0;
+  regionState.repelActiveType = null;
+  return makeRepelExpired(db, regionState, slug);
+}
+
+function makeRepelExpired(db, regionState, slug) {
+  const nameKo = db?.items?.[slug]?.nameKo || slug;
+  const remainingInBag = regionState?.bag?.[slug] || 0;
+  return {
+    slug,
+    nameKo,
+    remainingInBag,
+    messageKo: remainingInBag > 0
+      ? '스프레이의 효과가 떨어졌다! 또 쓰시겠습니까?'
+      : `스프레이의 효과가 떨어졌다! ${nameKo}을(를) 모두 소진했다.`,
+    choicesKo: remainingInBag > 0 ? ['예', '아니오'] : [],
+  };
+}
+
+/**
+ * Moves the story on by one step. A battle win (`lastBattle` stamped by battle.mjs, or `eventType`)
+ * counts for the matching phase; rematches never progress anything. Road extras are returned when
+ * they happen: `repelExpired`, `roadItems` (field items after a trainer), `hiddenItem` (after a wild win).
+ * `opts.world` (or `db.world`) enables the road item helpers; `opts.rng` is for tests.
+ */
+export function advanceStage(db, regionState, eventType = null, opts = {}) {
   const stage = getStage(db, regionState?.stageId);
   if (!stage) {
     return { ok: false, reason: '진행할 스테이지가 없습니다.', summary: getStageProgressSummary(db, regionState) };
   }
 
+  const world = resolveWorld(db, opts?.world);
+  const rng = typeof opts?.rng === 'function' ? opts.rng : Math.random;
   const prog = ensureStageProgress(regionState);
+  const last = takeLastBattle(regionState, stage.id);
   const before = getStageProgressSummary(db, regionState);
+  const road = before.road;
   let action = eventType || before.phase;
   let earlyRewards = [];
+  const extras = {};
+
+  if (last?.rematch) {
+    return {
+      ok: true,
+      action: 'rematch',
+      rematch: true,
+      trainerIdx: last.trainerIdx ?? null,
+      stageCompleted: false,
+      summary: before,
+    };
+  }
+
+  const wildResult = last?.kind === 'wild' || (eventType === 'wild' && !last);
+  if (wildResult && before.phase !== 'wild') {
+    // A wild battle outside the wild phase (cleared road, repel walk…): it only counts as a step.
+    prog.wildSteps = (prog.wildSteps || 0) + 1;
+    if (road && last?.outcome !== 'caught' && world) extras.hiddenItem = rollHiddenRoadItem(db, world, regionState, stage.id, rng);
+    return { ok: true, action: 'wild', stayed: true, stageCompleted: false, ...extras, summary: getStageProgressSummary(db, regionState) };
+  }
 
   if (before.phase === 'dialogue') {
     prog.dialogueIdx = (prog.dialogueIdx || 0) + 1;
@@ -403,10 +508,20 @@ export function advanceStage(db, regionState, eventType = null) {
     return { ok: false, reason: '파트너 포켓몬을 먼저 선택하세요.', summary: before };
   } else if (before.phase === 'wild') {
     prog.wildWins = (prog.wildWins || 0) + 1;
+    prog.wildSteps = (prog.wildSteps || 0) + 1;
     action = 'wild';
+    if (road && last?.outcome !== 'caught' && world) extras.hiddenItem = rollHiddenRoadItem(db, world, regionState, stage.id, rng);
   } else if (before.phase === 'trainer') {
-    prog.trainerIdx = (prog.trainerIdx || 0) + 1;
+    const idx = prog.trainerIdx || 0;
+    prog.trainerIdx = idx + 1;
+    prog.wildSteps = 0;
+    recordMetTrainer(regionState, stage.id, idx);
     action = 'trainer';
+    if (road) {
+      const expired = tickRepelAfterTrainer(db, regionState);
+      if (expired) extras.repelExpired = expired;
+      if (world) extras.roadItems = collectRoadTrainerItems(db, world, regionState, stage.id, idx);
+    }
   } else if (before.phase === 'boss') {
     if (before.rivalBattle || eventType === 'rival') {
       prog.rivalDone = true;
@@ -422,12 +537,29 @@ export function advanceStage(db, regionState, eventType = null) {
     prog.afterDialogueIdx = (prog.afterDialogueIdx || 0) + 1;
     action = 'afterDialogue';
   } else if (before.phase === 'town' || before.phase === 'complete') {
-    const fin = finalizeStage(db, regionState, stage);
+    if (road && isCompleted(regionState, stage.id)) {
+      // "Next" on a cleared road = walking through its story gate.
+      if (!stage.nextStageId) {
+        return { ok: false, reason: '더 나아갈 곳이 없어요.', summary: before };
+      }
+      const entered = enterStage(db, world, regionState, stage.nextStageId);
+      return {
+        ok: true,
+        action: 'travel',
+        movedTo: stage.nextStageId,
+        skippedIntro: entered.skippedIntro,
+        stageCompleted: false,
+        unlocked: { ...emptyUnlocked(), fly: entered.fly },
+        summary: getStageProgressSummary(db, regionState),
+      };
+    }
+    const fin = finalizeStage(db, regionState, stage, { stay: road, world });
     return {
       ok: true,
       action: 'stageComplete',
       completedStageId: stage.id,
       movedTo: fin.movedTo,
+      roadCleared: road,
       unlocked: fin.unlocked,
       summary: getStageProgressSummary(db, regionState),
     };
@@ -436,15 +568,9 @@ export function advanceStage(db, regionState, eventType = null) {
   const after = getStageProgressSummary(db, regionState);
   // On entering town hub after dialogues, grant town rewards/fly/martTier immediately while staying at Town Hub
   if (after.phase === 'town' && before.phase !== 'town') {
-    const unlocked = { badge: null, hm: null, fly: null, martTier: null, rewards: [], hallOfFame: null };
+    const unlocked = emptyUnlocked();
     unlocked.rewards = claimStageRewards(regionState, stage);
-    if (stage.unlockFly) {
-      if (!Array.isArray(regionState.visitedFlyIds)) regionState.visitedFlyIds = [];
-      if (!regionState.visitedFlyIds.includes(stage.unlockFly)) {
-        regionState.visitedFlyIds.push(stage.unlockFly);
-        unlocked.fly = stage.unlockFly;
-      }
-    }
+    unlocked.fly = unlockFlyId(regionState, stage.unlockFly);
     if (stage.unlockMartTier != null && stage.unlockMartTier > (regionState.martTier || 1)) {
       regionState.martTier = stage.unlockMartTier;
       unlocked.martTier = stage.unlockMartTier;
@@ -455,12 +581,13 @@ export function advanceStage(db, regionState, eventType = null) {
       stageCompleted: false,
       enteredTown: true,
       unlocked,
+      ...extras,
       summary: after,
     };
   }
-  // Automatically finalize once all objectives of the stage are complete
-  if (after.phase === 'complete') {
-    const fin = finalizeStage(db, regionState, stage);
+  // Automatically finalize once all objectives of the stage are complete (roads stay put).
+  if (after.phase === 'complete' && !isCompleted(regionState, stage.id)) {
+    const fin = finalizeStage(db, regionState, stage, { stay: road, world });
     if (earlyRewards.length > 0 && fin.unlocked.rewards.length === 0) {
       fin.unlocked.rewards = earlyRewards;
     }
@@ -470,7 +597,9 @@ export function advanceStage(db, regionState, eventType = null) {
       stageCompleted: true,
       completedStageId: stage.id,
       movedTo: fin.movedTo,
+      roadCleared: road,
       unlocked: fin.unlocked,
+      ...extras,
       summary: getStageProgressSummary(db, regionState),
     };
   }
@@ -480,6 +609,7 @@ export function advanceStage(db, regionState, eventType = null) {
     action,
     stageCompleted: false,
     earlyRewards,
+    ...extras,
     summary: after,
   };
 }
@@ -589,15 +719,12 @@ export function rollWildEncounter(db, stage, regionState) {
   // Dev mode wild block: skips every wild encounter without touching repel counters or the bag.
   if (regionState?.devNoWild === true) return null;
 
+  // Repel: no wild Pokémon while this road still has an unbeaten trainer (the repel ticks per trainer,
+  // see advanceStage). On a road whose trainers are all beaten, wild Pokémon appear as usual.
   if (regionState && regionState.devMode !== true && (regionState.repelRemaining || 0) > 0) {
-    if (regionState.repelRemaining < 99) {
-      regionState.repelRemaining -= 1;
-      if (regionState.repelRemaining <= 0) {
-        regionState.repelRemaining = 0;
-        regionState.repelActiveType = null;
-      }
-    }
-    return null;
+    const onThisRoad = !regionState.stageId || regionState.stageId === stage.id;
+    const trainerLeft = (regionState.stageProgress?.trainerIdx || 0) < (stage.trainers || []).length;
+    if (onThisRoad && trainerLeft && !isCompleted(regionState, stage.id)) return null;
   }
 
   const totalRate = pool.reduce((sum, e) => sum + (e.rate || 1), 0);
@@ -623,9 +750,25 @@ export function rollWildEncounter(db, stage, regionState) {
   return mon;
 }
 
+/** Repels in the bag: `[{ slug, nameKo, trainers, qty }]` (weakest first). */
+export function getOwnedRepels(db, regionState) {
+  return Object.entries(REPEL_TRAINER_COUNTS)
+    .map(([slug, trainers]) => ({
+      slug,
+      nameKo: db?.items?.[slug]?.nameKo || slug,
+      trainers,
+      qty: regionState?.bag?.[slug] || 0,
+    }))
+    .filter((r) => r.qty > 0);
+}
+
+/**
+ * Repel = the next N road trainers come straight away, no wild Pokémon in between
+ * (`repel` 1 · `super-repel` 2 · `max-repel` 3). Dev mode only switches the wild block on.
+ */
 export function applyRepel(db, regionState, itemSlug) {
-  const skips = db?.rules?.repelSkips?.[itemSlug] ?? db?.items?.[itemSlug]?.repelSkips;
-  if (!skips) {
+  const trainers = REPEL_TRAINER_COUNTS[itemSlug];
+  if (!trainers) {
     return { ok: false, msg: '벌레회피스프레이 도구가 아니에요.', remaining: regionState?.repelRemaining || 0 };
   }
   if (regionState?.devMode === true) {
@@ -635,19 +778,23 @@ export function applyRepel(db, regionState, itemSlug) {
     regionState.repelActiveType = null;
     return { ok: true, dev: true, msg: '야생 차단 ON — 야생 포켓몬이 나타나지 않아요. (DEV)', remaining: 0 };
   }
+  const nameKo = db?.items?.[itemSlug]?.nameKo || itemSlug;
+  if ((regionState?.repelRemaining || 0) > 0) {
+    return { ok: false, msg: '아직 스프레이의 효과가 남아 있어요.', remaining: regionState.repelRemaining };
+  }
   if (!consumeBagItem(regionState, itemSlug, 1)) {
-    const nameKo = db?.items?.[itemSlug]?.nameKo || itemSlug;
     return { ok: false, msg: `${nameKo}이(가) 가방에 없어요.`, remaining: regionState?.repelRemaining || 0 };
   }
-  regionState.repelRemaining = skips;
+  regionState.repelRemaining = trainers;
   regionState.repelActiveType = itemSlug;
-  const nameKo = db?.items?.[itemSlug]?.nameKo || itemSlug;
   return {
     ok: true,
-    msg: skips >= 99
-      ? `${nameKo}을(를) 사용했다! 이 도로의 야생 포켓몬을 모두 피합니다.`
-      : `${nameKo}을(를) 사용했다! 다음 야생 조우 ${skips}회를 피합니다.`,
-    remaining: skips,
+    slug: itemSlug,
+    nameKo,
+    trainers,
+    msg: `${nameKo}을(를) 사용했다! 다음 트레이너 ${trainers}명까지 야생 포켓몬을 피합니다.`,
+    remaining: trainers,
+    remainingInBag: regionState.bag?.[itemSlug] || 0,
   };
 }
 
@@ -655,11 +802,34 @@ export function applyRepel(db, regionState, itemSlug) {
  * Pokémon Centers exist only in towns/cities and at the Pokémon League (incl. the Fight Area hub).
  * Routes, caves, gyms and story scenes have none — whiteout recovery is the only exception.
  */
-export function canUsePokemonCenter(stage) {
+function stageHasCenter(stage) {
   if (!stage) return false;
   if (stage.type === 'town' || stage.type === 'league') return true;
   if (stage.hub === true && stage.flyId) return true;
   return /league|fight_area/i.test(String(stage.id || ''));
+}
+
+/**
+ * `canUsePokemonCenter(db, rs, world)`: town data decides (`hasCenter: false` → Twinleaf uses Mom's house).
+ * The old one-argument form `canUsePokemonCenter(stage)` still works for stage objects.
+ */
+export function canUsePokemonCenter(dbOrStage, regionState, world) {
+  const legacy = regionState === undefined && !dbOrStage?.story;
+  if (legacy) return stageHasCenter(dbOrStage);
+  const db = dbOrStage;
+  const w = resolveWorld(db, world);
+  const flyId = regionState?.currentFlyId;
+  if (flyId) {
+    // Standing in a Fly destination rather than on the story stage.
+    const stageId = Object.keys(w?.stageToMapId || {}).find((id) => w.stageToMapId[id] === flyId && getTownForStage(w, id));
+    if (stageId) return getTownForStage(w, stageId).hasCenter !== false;
+    if (flyId === 'TWINLEAF_TOWN' || flyId.startsWith('ROUTE_')) return false;
+  }
+  const stage = getStage(db, regionState?.stageId);
+  if (!stage) return false;
+  const town = getTownForStage(w, stage.id);
+  if (town) return town.hasCenter !== false;
+  return stageHasCenter(stage);
 }
 
 export async function usePokemonCenter(db, regionState, api, opts = {}) {
@@ -857,7 +1027,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   }
 
   // Repels
-  if (item.repelSkips || db?.rules?.repelSkips?.[itemSlug]) {
+  if (REPEL_TRAINER_COUNTS[itemSlug]) {
     return applyRepel(db, regionState, itemSlug);
   }
 
@@ -995,4 +1165,397 @@ export function completeHallOfFame(db, regionState) {
   regionState.hallOfFame.push(snapshot);
   void db;
   return snapshot;
+}
+
+/* ------------------------------------------------------------------ */
+/* World gates (sinnoh_world.json `gates`)                             */
+/* ------------------------------------------------------------------ */
+
+/** Cleared = in `completedStages`, or the player is on it and already reached its town / clear hub. */
+export function isStageCleared(db, regionState, stageId) {
+  if (isCompleted(regionState, stageId)) return true;
+  if (regionState?.stageId !== stageId) return false;
+  const { phase } = getStageProgressSummary(db, regionState);
+  return phase === 'town' || phase === 'complete';
+}
+
+/**
+ * Gates out of `stageId`: `[{ to, labelKo, direction, kind, unlocked, lockReasonKo, isStoryNext }]`.
+ * `unlock` keys: `requireCurrentCleared`, `requireStageCleared` (id or ids), `requireBadgeCount`. Dev mode opens all.
+ */
+export function getStageGates(db, world, regionState, stageId, devMode = false) {
+  const w = resolveWorld(db, world);
+  const id = stageId || regionState?.stageId;
+  const list = Array.isArray(w?.gates?.[id]) ? w.gates[id] : [];
+  const stage = getStage(db, id);
+  const dev = devMode === true || regionState?.devMode === true;
+  const badgeCount = Array.isArray(regionState?.badges) ? regionState.badges.length : 0;
+  return list.map((gate) => {
+    const u = gate.unlock || {};
+    const reasons = [];
+    if (u.requireCurrentCleared && !isStageCleared(db, regionState, id)) {
+      reasons.push('이 구역을 먼저 클리어하세요');
+    }
+    for (const need of [].concat(u.requireStageCleared || [])) {
+      if (need && !isStageCleared(db, regionState, need)) {
+        reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need} 클리어가 필요합니다`);
+      }
+    }
+    if (u.requireBadgeCount && badgeCount < u.requireBadgeCount) {
+      reasons.push(`배지 ${u.requireBadgeCount}개 이상이 필요합니다`);
+    }
+    const unlocked = dev || reasons.length === 0;
+    return {
+      to: gate.to,
+      labelKo: gate.labelKo || getStage(db, gate.to)?.locationKo || gate.to,
+      direction: gate.direction || 'forward',
+      kind: gate.kind || 'route',
+      unlocked,
+      lockReasonKo: unlocked ? null : (u.lockReasonKo || reasons.join(' · ')),
+      isStoryNext: Boolean(stage?.nextStageId) && gate.to === stage.nextStageId,
+      cleared: isCompleted(regionState, gate.to),
+    };
+  });
+}
+
+/**
+ * Walks through an unlocked gate of the current stage. A town / road that reached its hub is settled first
+ * (badge, HM, fly…). Wild steps reset; `metTrainers`, `completedStages` and collected items stay.
+ * A cleared target skips its intro and opens on its hub.
+ */
+export function travelThroughGate(db, world, regionState, targetStageId, devMode = false) {
+  const rs = regionState;
+  if (!rs || !getStage(db, rs.stageId)) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
+  const gate = getStageGates(db, world, rs, rs.stageId, devMode).find((g) => g.to === targetStageId);
+  if (!gate) return { ok: false, reason: '여기서는 그곳으로 갈 수 없어요.' };
+  if (!gate.unlocked) return { ok: false, reason: gate.lockReasonKo || '아직 지나갈 수 없어요.', gate };
+  const target = getStage(db, targetStageId);
+  if (!target) return { ok: false, reason: '존재하지 않는 구역이에요.' };
+
+  const from = rs.stageId;
+  const stage = getStage(db, from);
+  let unlocked = emptyUnlocked();
+  let completedStageId = null;
+  const { phase } = getStageProgressSummary(db, rs);
+  if (!isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
+    unlocked = finalizeStage(db, rs, stage, { stay: true, world }).unlocked;
+    completedStageId = from;
+  }
+  const entered = enterStage(db, world, rs, targetStageId);
+  if (entered.fly && !unlocked.fly) unlocked.fly = entered.fly;
+  return {
+    ok: true,
+    from,
+    to: targetStageId,
+    gate,
+    stage: target,
+    cleared: entered.cleared,
+    skippedIntro: entered.skippedIntro,
+    completedStageId,
+    unlocked,
+    visitedLocations: [...(rs.visitedLocations || [])],
+    flyDestinations: [...(rs.visitedFlyIds || [])],
+    summary: getStageProgressSummary(db, rs),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Trainer rematches                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Trainers of `stageId` that can be fought again: met and already beaten. */
+export function getRematchableTrainers(db, regionState, stageId) {
+  const stage = getStage(db, stageId);
+  const met = regionState?.metTrainers?.[stageId] || [];
+  const beatenUpTo = isCompleted(regionState, stageId)
+    ? Infinity
+    : regionState?.stageId === stageId ? (regionState.stageProgress?.trainerIdx || 0) : 0;
+  return met
+    .filter((idx) => idx < beatenUpTo && stage?.trainers?.[idx])
+    .map((idx) => ({ trainerIdx: idx, trainer: stage.trainers[idx], lineKo: stage.trainers[idx].rematchLineKo || '' }));
+}
+
+/**
+ * Starts a rematch with a met & beaten trainer of the current stage: `{ ok, trainer, introLine, battle }`.
+ * EXP, EVs and prize money are paid as usual; the story does not move (advanceStage returns `rematch`).
+ */
+export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
+  const rs = regionState;
+  if (!rs) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '이미 배틀 중이에요.' };
+  if (rs.stageId !== stageId) return { ok: false, reason: '그 트레이너가 있는 곳에서만 재대결할 수 있어요.' };
+  const stage = getStage(db, stageId);
+  const idx = Math.floor(Number(trainerIdx));
+  const trainer = stage?.trainers?.[idx];
+  if (!trainer) return { ok: false, reason: '그런 트레이너는 없어요.' };
+  if (!getRematchableTrainers(db, rs, stageId).some((t) => t.trainerIdx === idx)) {
+    return { ok: false, reason: '아직 승부하지 않은 트레이너예요.' };
+  }
+  if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
+    return { ok: false, reason: '싸울 수 있는 포켓몬이 없어요.' };
+  }
+  const battle = createBattle(db, {
+    kind: 'trainer',
+    enemyTrainer: trainer,
+    regionState: rs,
+    bg: stage.bg,
+    enemyGround: stage.enemyGround,
+    playerGround: stage.playerGround,
+    stageId,
+    trainerIdx: idx,
+    rematch: true,
+    devMode: rs.devMode === true,
+  });
+  return { ok: true, trainer, trainerIdx: idx, introLine: trainer.rematchLineKo || trainer.intro || '', battle };
+}
+
+/* ------------------------------------------------------------------ */
+/* Road items (sinnoh_world.json `routeItems`)                         */
+/* ------------------------------------------------------------------ */
+
+function roadItemsOf(world, stageId) {
+  const entry = world?.routeItems?.[stageId];
+  return {
+    field: Array.isArray(entry?.field) ? entry.field : [],
+    hidden: Array.isArray(entry?.hidden) ? entry.hidden : [],
+  };
+}
+
+function itemGrant(db, entry, extra = {}) {
+  return {
+    id: entry.id,
+    slug: entry.item,
+    qty: entry.qty || 1,
+    nameKo: db?.items?.[entry.item]?.nameKo || entry.item,
+    labelKo: entry.labelKo || '',
+    ...extra,
+  };
+}
+
+/** Gives every not-yet-picked field item of the road unlocked by beating trainer `trainerIdx` (and earlier). */
+export function collectRoadTrainerItems(db, world, regionState, stageId, trainerIdx) {
+  const rs = regionState;
+  const w = resolveWorld(db, world);
+  if (!rs) return [];
+  if (!Array.isArray(rs.collectedItems)) rs.collectedItems = [];
+  const granted = [];
+  for (const entry of roadItemsOf(w, stageId).field) {
+    if (!entry?.id || !entry.item || rs.collectedItems.includes(entry.id)) continue;
+    if ((entry.afterTrainerIdx ?? 0) > trainerIdx) continue;
+    addBagItem(rs, entry.item, entry.qty || 1);
+    rs.collectedItems.push(entry.id);
+    granted.push(itemGrant(db, entry));
+  }
+  return granted;
+}
+
+/**
+ * After a road wild win: ~30% to find the next hidden item; once all are found, ~10% for a bonus
+ * Oran Berry or Heart Scale. Returns the grant or null.
+ */
+export function rollHiddenRoadItem(db, world, regionState, stageId, rng = Math.random) {
+  const rs = regionState;
+  const w = resolveWorld(db, world);
+  if (!rs) return null;
+  if (!Array.isArray(rs.collectedHiddenItems)) rs.collectedHiddenItems = [];
+  const { hidden } = roadItemsOf(w, stageId);
+  const next = hidden.find((e) => e?.id && e.item && !rs.collectedHiddenItems.includes(e.id));
+  if (next) {
+    if (rng() >= 0.3) return null;
+    addBagItem(rs, next.item, next.qty || 1);
+    rs.collectedHiddenItems.push(next.id);
+    return itemGrant(db, next, { hidden: true, bonus: false });
+  }
+  if (rng() >= 0.1) return null;
+  const slug = rng() < 0.5 ? 'oran-berry' : 'heart-scale';
+  if (!db?.items?.[slug]) return null;
+  addBagItem(rs, slug, 1);
+  return { id: null, slug, qty: 1, nameKo: db.items[slug].nameKo || slug, labelKo: '숨겨진 아이템', hidden: true, bonus: true };
+}
+
+/** `{ fieldDone, fieldTotal, hiddenDone, hiddenTotal }` of a road. */
+export function getRoadCollectibleCounts(world, regionState, stageId) {
+  const { field, hidden } = roadItemsOf(world, stageId);
+  const got = new Set(regionState?.collectedItems || []);
+  const gotHidden = new Set(regionState?.collectedHiddenItems || []);
+  return {
+    fieldDone: field.filter((e) => got.has(e.id)).length,
+    fieldTotal: field.length,
+    hiddenDone: hidden.filter((e) => gotHidden.has(e.id)).length,
+    hiddenTotal: hidden.length,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Town facilities                                                     */
+/* ------------------------------------------------------------------ */
+
+const NICKNAME_MAX = 10;
+const MOVE_REMINDER_PRICE = 2000;
+const MASSAGE_HAPPINESS = 10;
+const FOSSIL_LEVEL = 20;
+const FOSSIL_SPECIES = Object.freeze({ 'skull-fossil': '408', 'armor-fossil': '410' });
+
+function todayStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Puts a new Pokémon into the party, or the PC when the party is full. */
+function receiveMon(rs, mon) {
+  if (!Array.isArray(rs.party)) rs.party = [];
+  if (rs.party.length < PARTY_CAPACITY) {
+    rs.party.push(mon);
+    return { destination: 'party', partyIdx: rs.party.length - 1 };
+  }
+  const placed = storeMonInPC(rs, mon);
+  return { destination: 'box', boxIdx: placed.boxIdx, slotIdx: placed.slotIdx };
+}
+
+/** Twinleaf Town: Mom heals the whole party for free (Twinleaf has no Pokémon Center). */
+export function healAtMom(regionState) {
+  if (!regionState?.party?.length) return { ok: false, msg: '회복할 포켓몬이 없어요.' };
+  healParty(regionState);
+  return { ok: true, free: true, cost: 0, msg: '엄마: 어머, 많이 지쳤구나. 푹 쉬고 가렴! (포켓몬이 모두 건강해졌다!)' };
+}
+
+/** Buys from a facility counter (herb shop, department store floors, flower shop). Price: override or `buyPrice`. */
+export function buyFacilityItem(db, regionState, itemSlug, qty = 1, priceOverride = null) {
+  const count = Math.floor(qty);
+  if (!Number.isFinite(count) || count <= 0) return { ok: false, reason: '구매 수량은 1개 이상이어야 해요.' };
+  const item = db?.items?.[itemSlug];
+  if (!item) return { ok: false, reason: '존재하지 않는 도구예요.' };
+  const unitPrice = priceOverride != null ? Math.floor(Number(priceOverride)) : (item.buyPrice ?? 0);
+  if (!(unitPrice > 0)) return { ok: false, reason: '판매하지 않는 도구예요.' };
+  const total = unitPrice * count;
+  if ((regionState.money || 0) < total) return { ok: false, reason: `돈이 부족해요. (필요: ${total.toLocaleString()}원)` };
+  regionState.money -= total;
+  addBagItem(regionState, itemSlug, count);
+  return { ok: true, itemSlug, nameKo: item.nameKo || itemSlug, qty: count, unitPrice, total, money: regionState.money };
+}
+
+/** Floaroma flower shop: one free random berry per day (`flowerClaimedStamp`). */
+export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = Math.random } = {}) {
+  if (!regionState) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  if (regionState.flowerClaimedStamp === stamp) {
+    return { ok: false, reason: '오늘은 이미 열매를 받았어요. 내일 또 와 주세요!' };
+  }
+  const berries = Object.keys(db?.items || {}).filter((slug) => db.items[slug]?.pocket === 'berries');
+  if (!berries.length) return { ok: false, reason: '오늘은 나눠 줄 열매가 없어요.' };
+  const slug = berries[Math.min(berries.length - 1, Math.floor(rng() * berries.length))];
+  addBagItem(regionState, slug, 1);
+  regionState.flowerClaimedStamp = stamp;
+  const nameKo = db.items[slug].nameKo || slug;
+  return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${nameKo}을(를) 받았다!` };
+}
+
+/** Oreburgh Mining Museum: revives a fossil (`skull-fossil` → 408, `armor-fossil` → 410) at Lv.20. */
+export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
+  const rs = regionState;
+  const key = FOSSIL_SPECIES[fossilSlug] || (db?.items?.[fossilSlug]?.fossilSpecies != null
+    ? String(db.items[fossilSlug].fossilSpecies)
+    : null);
+  if (!key || !getSpecies(db, key)) return { ok: false, reason: '복원할 수 없는 화석이에요.' };
+  if (!((rs?.bag?.[fossilSlug] || 0) > 0)) return { ok: false, reason: '그 화석을 가지고 있지 않아요.' };
+  const make = typeof makeMon === 'function' ? makeMon : (k, lv, o) => createMon(db, k, lv, o);
+  const mon = make(key, FOSSIL_LEVEL, { originRegion: 'sinnoh', metLocation: '무쇠시티', metLevel: FOSSIL_LEVEL });
+  if (!mon) return { ok: false, reason: '화석 복원에 실패했어요.' };
+  consumeBagItem(rs, fossilSlug, 1);
+  markCaught(rs, mon.key);
+  const placed = receiveMon(rs, mon);
+  const nameKo = getSpecies(db, key)?.nameKo || mon.nickname;
+  return { ok: true, mon, ...placed, msg: `화석이 ${nameKo}(으)로 되살아났다!` };
+}
+
+/** Level-up moves the Pokémon could have learned up to its level but does not know now (move reminder). */
+export function getLearnablePastMoves(db, mon) {
+  if (!mon || mon.isEgg) return [];
+  const known = new Set((mon.moves || []).map((m) => m.slug));
+  const seen = new Set();
+  const out = [];
+  for (const [lv, slug] of getSpecies(db, mon.key)?.levelUpMoves || []) {
+    if (lv > (mon.level || 1) || known.has(slug) || seen.has(slug) || !db?.moves?.[slug]) continue;
+    seen.add(slug);
+    out.push({ slug, level: lv, nameKo: db.moves[slug].nameKo || slug });
+  }
+  return out;
+}
+
+/**
+ * Pastoria move reminder: teaches a forgotten level-up move for one Heart Scale, or 2,000 money without one
+ * (`opts.payWith`: 'heart-scale' | 'money'). `replaceIdx` is needed when the Pokémon knows four moves.
+ */
+export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null, opts = {}) {
+  const rs = regionState;
+  const mon = getMonAt(rs, loc);
+  if (!mon || mon.isEgg) return { ok: false, reason: '기술을 떠올릴 포켓몬을 선택해 주세요.' };
+  if (!getLearnablePastMoves(db, mon).some((m) => m.slug === moveSlug)) {
+    return { ok: false, reason: '그 기술은 떠올릴 수 없어요.' };
+  }
+  const hasScale = (rs.bag?.['heart-scale'] || 0) > 0;
+  const payWith = opts.payWith || (hasScale ? 'heart-scale' : 'money');
+  if (payWith === 'heart-scale' && !hasScale) return { ok: false, reason: '하트비늘이 없어요.' };
+  if (payWith === 'money' && (rs.money || 0) < MOVE_REMINDER_PRICE) {
+    return { ok: false, reason: `돈이 부족해요. (필요: ${MOVE_REMINDER_PRICE.toLocaleString()}원)` };
+  }
+  const res = learnOrReplaceMove(db, mon, moveSlug, (mon.moves || []).length >= 4 ? replaceIdx : null);
+  if (!res.ok) return res;
+  if (payWith === 'heart-scale') consumeBagItem(rs, 'heart-scale', 1);
+  else rs.money -= MOVE_REMINDER_PRICE;
+  const nameKo = db.moves[moveSlug]?.nameKo || moveSlug;
+  return { ok: true, learned: moveSlug, replaced: res.replaced, paidWith: payWith, msg: `${mon.nickname}은(는) ${nameKo}을(를) 떠올렸다!` };
+}
+
+/** Canalave move deleter: forgets one move (a Pokémon always keeps at least one). */
+export function deleteMonMove(regionState, loc, moveIdx) {
+  const mon = getMonAt(regionState, loc);
+  if (!mon || mon.isEgg) return { ok: false, reason: '포켓몬을 선택해 주세요.' };
+  const moves = mon.moves || [];
+  if (!Number.isInteger(moveIdx) || moveIdx < 0 || moveIdx >= moves.length) return { ok: false, reason: '올바르지 않은 기술이에요.' };
+  if (moves.length <= 1) return { ok: false, reason: '기술을 하나도 남기지 않을 수는 없어요.' };
+  const [removed] = moves.splice(moveIdx, 1);
+  return { ok: true, removed: removed.slug, moves };
+}
+
+/** Name rater: new nickname (trimmed, at most 10 characters). */
+export function renameMon(regionState, loc, nickname) {
+  const mon = getMonAt(regionState, loc);
+  if (!mon || mon.isEgg) return { ok: false, reason: '이름을 바꿀 포켓몬을 선택해 주세요.' };
+  const clean = [...String(nickname ?? '').replace(/\s+/g, ' ').trim()].slice(0, NICKNAME_MAX).join('').trim();
+  if (!clean) return { ok: false, reason: '새 이름을 입력해 주세요.' };
+  const old = mon.nickname;
+  mon.nickname = clean;
+  return { ok: true, mon, oldName: old, nickname: clean, msg: `${old}… 아니, ${clean}! 좋은 이름이에요!` };
+}
+
+/** Veilstone massage: friendship up, once per day. */
+export function massageMon(regionState, partyIdx, { stamp = todayStamp() } = {}) {
+  const mon = regionState?.party?.[partyIdx];
+  if (!mon || mon.isEgg) return { ok: false, reason: '마사지할 포켓몬을 선택해 주세요.' };
+  if (regionState.massageStamp === stamp) return { ok: false, reason: '오늘은 이미 마사지를 받았어요. 내일 또 오세요!' };
+  const before = mon.happiness ?? 70;
+  mon.happiness = Math.min(255, before + MASSAGE_HAPPINESS);
+  regionState.massageStamp = stamp;
+  return { ok: true, mon, gained: mon.happiness - before, happiness: mon.happiness, msg: `${mon.nickname}은(는) 기분이 좋아 보인다!` };
+}
+
+const DEX_COMMENTS = [
+  [210, '신오도감 완성이다! 정말 대단하구나. 자네는 내 자랑스러운 조수일세!'],
+  [150, '대단해! 신오지방 포켓몬을 거의 다 만났군. 조금만 더 힘내게!'],
+  [100, '도감이 꽤 두꺼워졌구먼. 여러 장소를 돌아다니며 더 찾아보게나.'],
+  [50, '좋아, 순조롭군. 풀숲과 동굴을 구석구석 살펴보게.'],
+  [10, '아직 시작일 뿐이야. 여러 포켓몬을 만나 보게나.'],
+  [0, '포켓몬을 만나면 도감에 기록된다네. 어서 모험을 떠나게!'],
+];
+
+/** Professor Rowan's Pokédex evaluation (Sinnoh dex seen / caught). */
+export function evaluatePokedex(db, regionState) {
+  const order = (db?.pokedex?.sinnohOrder || []).map(String);
+  const inDex = (k) => order.length === 0 || order.includes(String(k));
+  const seen = new Set((regionState?.pokedexSeen || []).map(String).filter(inDex)).size;
+  const caught = new Set((regionState?.pokedexCaught || []).map(String).filter(inDex)).size;
+  const total = order.length || 210;
+  const commentKo = DEX_COMMENTS.find(([min]) => seen >= min)?.[1] || DEX_COMMENTS[DEX_COMMENTS.length - 1][1];
+  return { ok: true, seen, caught, total, complete: seen >= total, speakerKo: '마박사', commentKo };
 }
