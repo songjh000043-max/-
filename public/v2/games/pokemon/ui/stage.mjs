@@ -56,6 +56,7 @@ const REPEL_SHORT_KO = {
   'super-repel': '실버',
   'max-repel': '골드',
 };
+const FIT_MIN_STAGE_H = 180; // smallest stage height (px) the fit-to-screen rule shrinks to
 const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
 const REMATCH_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
   + '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
@@ -72,12 +73,16 @@ const SCENE_CUT_IN_MS = 120;
 // Reading time of a battle result line: base + per character, clamped (a tap skips it).
 const READ_HOLD_BASE_MS = 520;
 const READ_HOLD_PER_CHAR_MS = 24;
-const READ_HOLD_MIN_MS = 850;
+const READ_HOLD_MIN_MS = 900;
 const READ_HOLD_MAX_MS = 1700;
 const SCENE_CUT_HOLD_MS = 40;
 const SCENE_CUT_OUT_MS = 120;
 const SCENE_CUT_ARM_MS = 260; // ignore the click/key that started the cut
 const VS_IN_MS = 400;
+const BALL_SHAKE_MS = 420; // one wobble of the thrown ball (`pk-ball-shake` in style.css runs inside it)
+const BALL_SETTLE_MS = 260; // the ball lands, then the first wobble
+const NOTICE_ARM_MS = 220; // an event line ignores the tap/key that triggered it
+const NOTIFY_MS = 2400; // short in-game alert on top of the stage
 const VS_OUT_MS = 160;
 const TRAINER_SPRITE_SCALE = 0.92; // `.pk-sprite.pk-is-trainer` size in style.css
 
@@ -555,7 +560,22 @@ export function createStageUI(host, callbacks = {}) {
     [speakerTag, dialogueText, dialogueMeta, advanceHint],
   );
 
-  const viewportCard = el('div', { class: 'pk-viewport-card' }, [stageEl, dialogueBox]);
+  // Event lines (item found, badge, heal, evolution…): shown over the dialogue box, a tap / key
+  // moves on. An item line also shows the item in the middle of the stage.
+  const evtText = el('p', { class: 'pk-evt-text' });
+  const evtLine = el('div', {
+    class: 'pk-evt-line',
+    hidden: true,
+    role: 'status',
+    'aria-live': 'polite',
+    onMousedown: (ev) => ev.preventDefault(),
+  }, [evtText, el('span', { class: 'pk-evt-next', 'aria-hidden': 'true' }, ['▼'])]);
+  const evtImg = el('img', { class: 'pk-evt-item-img', alt: '', decoding: 'async', draggable: 'false' });
+  const evtItem = el('div', { class: 'pk-evt-item', hidden: true, 'aria-hidden': 'true' }, [evtImg]);
+  stageEl.appendChild(evtItem);
+  // Short in-game alert (not enough points, a locked way…) on top of the stage: never over the buttons.
+  const alertEl = el('div', { class: 'pk-alert', hidden: true, role: 'status', 'aria-live': 'polite' });
+  const viewportCard = el('div', { class: 'pk-viewport-card' }, [stageEl, dialogueBox, evtLine, alertEl]);
   // Trainers already met on this road: a side panel on wide hosts, a scrolling chip row otherwise.
   // (A plain div: the site styles every <aside> as its own sidebar.)
   const roadListEl = el('div', { class: 'pk-road-trainers-list' });
@@ -581,7 +601,61 @@ export function createStageUI(host, callbacks = {}) {
 
   // The root is capped at 640px, so the side layout keys off the host's own width (window, phone
   // and study split pane alike) instead of a media query.
+  // Stage size: the whole game (header … stage … dialogue … buttons) fits the visible height of the
+  // page or of the study side pane, so the buttons never need a scroll. The stage keeps its 16:10
+  // shape and only gets narrower; the buttons area is reserved at its fixed min-height so switching
+  // between road / town / battle never resizes the stage.
+  let fitFrame = 0;
+  function scrollBoxOf(node) {
+    for (let p = node?.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const cs = globalThis.getComputedStyle?.(p);
+      if (cs && /(auto|scroll)/.test(cs.overflowY) && p.clientHeight > 0) return p;
+    }
+    return null;
+  }
+  function syncFit() {
+    fitFrame = 0;
+    if (!root.isConnected) return;
+    const win = globalThis.window;
+    const box = scrollBoxOf(root);
+    const rootRect = root.getBoundingClientRect();
+    let viewH;
+    let top;
+    let bottomPad = 10;
+    if (box) {
+      const cs = globalThis.getComputedStyle(box);
+      viewH = box.clientHeight;
+      top = rootRect.top - box.getBoundingClientRect().top + box.scrollTop;
+      bottomPad = parseFloat(cs.paddingBottom) || 0;
+    } else {
+      viewH = win?.visualViewport?.height || win?.innerHeight || 0;
+      top = rootRect.top + (win?.scrollY || 0);
+    }
+    if (!viewH) return;
+    const stageH = stageEl.getBoundingClientRect().height;
+    const ctrlH = controlsSlot.getBoundingClientRect().height;
+    const ctrlMin = parseFloat(globalThis.getComputedStyle(controlsSlot).minHeight) || 0;
+    const rest = rootRect.height - stageH - ctrlH + Math.max(ctrlMin, Math.min(ctrlH, ctrlMin + 24));
+    const room = Math.floor(viewH - top - rest - bottomPad);
+    const naturalW = Math.min(480, viewRow.clientWidth || 480);
+    const minH = Math.min(naturalW / 1.6, FIT_MIN_STAGE_H);
+    const capW = room >= naturalW / 1.6 ? 0 : Math.floor(Math.max(minH, room) * 1.6);
+    const cur = root.style.getPropertyValue('--pk-card-max');
+    const next = capW ? `${capW}px` : '';
+    if (cur !== next) {
+      if (next) root.style.setProperty('--pk-card-max', next);
+      else root.style.removeProperty('--pk-card-max');
+    }
+    root.classList.toggle('is-fit', Boolean(capW));
+    if (evtCurrent) placeEvtLine();
+  }
+  function queueFit() {
+    if (fitFrame || typeof globalThis.requestAnimationFrame !== 'function') return;
+    fitFrame = globalThis.requestAnimationFrame(syncFit);
+  }
+
   function syncRoadLayout() {
+    queueFit();
     const box = root.parentElement;
     if (!box) return;
     let width = box.clientWidth;
@@ -600,7 +674,10 @@ export function createStageUI(host, callbacks = {}) {
   if (typeof globalThis.ResizeObserver === 'function' && root.parentElement) {
     roadResizeObserver = new globalThis.ResizeObserver(syncRoadLayout);
     roadResizeObserver.observe(root.parentElement);
+    // The buttons area can change height (road ↔ battle): the stage cap follows on the next frame.
+    roadResizeObserver.observe(controlsSlot);
   }
+  globalThis.addEventListener?.('resize', queueFit);
   syncRoadLayout();
 
   // Internal animation cancellation state
@@ -660,6 +737,98 @@ export function createStageUI(host, callbacks = {}) {
     return true;
   }
   stageEl.addEventListener('click', () => { skipReadHold(); });
+
+  // --- Event lines (queued) and short alerts ---
+  const evtQueue = [];
+  let evtCurrent = null;
+  let evtTimer = null;
+  function placeEvtLine() {
+    evtLine.style.top = `${Math.round(stageEl.offsetHeight)}px`;
+  }
+  function finishEvt() {
+    if (evtTimer) clearTimeout(evtTimer);
+    evtTimer = null;
+    const cur = evtCurrent;
+    evtCurrent = null;
+    evtLine.hidden = true;
+    evtItem.hidden = true;
+    evtItem.classList.remove('is-pop');
+    cur?.resolve(true);
+    pumpEvt();
+  }
+  function pumpEvt() {
+    if (evtCurrent || !evtQueue.length || !root.isConnected) return;
+    const next = evtQueue.shift();
+    const { passive } = next;
+    evtCurrent = { ...next, armedAt: performance.now() + NOTICE_ARM_MS };
+    evtText.textContent = next.text;
+    placeEvtLine();
+    evtLine.classList.toggle('is-passive', passive);
+    evtLine.hidden = false;
+    if (next.icon) {
+      evtImg.src = next.icon;
+      evtItem.hidden = false;
+      evtItem.classList.remove('is-pop');
+      void evtItem.offsetWidth;
+      evtItem.classList.add('is-pop');
+    } else {
+      evtItem.hidden = true;
+    }
+    if (passive) evtTimer = setTimeout(finishEvt, evtQueue.length ? 300 : 900);
+  }
+  /** Consumes a tap / key while an event line waits. True when the input belonged to it. */
+  function advanceEvt() {
+    if (!evtCurrent || evtCurrent.passive) return false;
+    if (performance.now() >= evtCurrent.armedAt) finishEvt();
+    return true;
+  }
+  function announce(text, { icon = '' } = {}) {
+    if (!text) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      // Test hook (`__pkFastAnim`, read when the line is announced): the line shows but lets every
+      // tap through and leaves by itself.
+      evtQueue.push({ text: String(text), icon: icon || '', passive: Boolean(globalThis.window?.__pkFastAnim), resolve });
+      pumpEvt();
+    });
+  }
+  function clearEvents() {
+    const waiting = evtQueue.splice(0);
+    if (evtCurrent) finishEvt();
+    for (const it of waiting) it.resolve(false);
+  }
+  // Taps on the stage / dialogue go to a waiting event line first.
+  viewportCard.addEventListener('click', (ev) => {
+    if (!evtCurrent || evtCurrent.passive) return;
+    if (alertEl.contains(ev.target)) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    advanceEvt();
+  }, true);
+
+  let alertTimer = null;
+  function hideAlert() {
+    if (alertTimer) clearTimeout(alertTimer);
+    alertTimer = null;
+    alertEl.hidden = true;
+  }
+  /** Short alert at the top of the stage, or at the top of an open game modal (`container`). */
+  function notify(text, { container = null } = {}) {
+    if (!text) return;
+    const parent = container && container.isConnected ? container : viewportCard;
+    if (alertEl.parentNode !== parent) parent.appendChild(alertEl);
+    alertEl.classList.toggle('is-in-modal', parent !== viewportCard);
+    alertEl.textContent = String(text);
+    alertEl.hidden = false;
+    alertEl.classList.remove('is-in');
+    void alertEl.offsetWidth;
+    alertEl.classList.add('is-in');
+    if (alertTimer) clearTimeout(alertTimer);
+    alertTimer = setTimeout(hideAlert, Math.max(NOTIFY_MS, 1200 + Array.from(String(text)).length * 70));
+  }
+  alertEl.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    hideAlert();
+  });
 
   function clearTransientClasses() {
     for (const node of [enemySprite, playerSprite, enemyActor, playerActor, stageEl]) {
@@ -1556,12 +1725,13 @@ export function createStageUI(host, callbacks = {}) {
     if (!(await wait(140, token))) return false;
     setBallFrame(url, 'closed');
     ballFx.classList.remove('pk-ball-throwing');
+    if (!(await wait(BALL_SETTLE_MS, token))) return false;
 
     for (let i = 0; i < shakes; i++) {
       ballFx.classList.remove('pk-ball-shaking');
       void ballFx.offsetWidth;
       ballFx.classList.add('pk-ball-shaking');
-      if (!(await wait(290, token))) return false;
+      if (!(await wait(BALL_SHAKE_MS, token))) return false;
     }
 
     if (caught) {
@@ -1612,17 +1782,32 @@ export function createStageUI(host, callbacks = {}) {
   async function playBattleEvents(db, battle, events = [], { onText, readHold: holdResults = true } = {}) {
     const token = ++animToken;
     const list = Array.isArray(events) ? events : [];
+    // Every line stays up long enough to read before the next one replaces it. A result line is held
+    // in full after its animation; a lead line (move use, send-out, ball throw) counts the animation
+    // that follows it (lunge, ball, sprite) toward its reading time. A tap / key skips a hold.
     let pendingHoldMs = 0;
+    let leadShownAt = 0;
+    let leadHoldMs = 0;
+    const takeHold = () => {
+      let ms = pendingHoldMs;
+      if (leadHoldMs > 0) ms = Math.max(ms, leadHoldMs - (performance.now() - leadShownAt));
+      pendingHoldMs = 0;
+      leadHoldMs = 0;
+      return ms;
+    };
     const emitText = async (txt, speaker = '', { result = true } = {}) => {
       if (!txt) return true;
-      if (pendingHoldMs > 0) {
-        const ms = pendingHoldMs;
-        pendingHoldMs = 0;
-        if (!(await readHold(ms, token))) return false;
-      }
+      const ms = takeHold();
+      if (ms > 0 && !(await readHold(ms, token))) return false;
       if (typeof onText === 'function') onText(txt);
       const ok = await setDialogue(txt, { speaker, token });
-      if (result && holdResults) pendingHoldMs = readHoldMs(txt);
+      if (holdResults) {
+        if (result) pendingHoldMs = readHoldMs(txt);
+        else {
+          leadShownAt = performance.now();
+          leadHoldMs = readHoldMs(txt);
+        }
+      }
       return ok;
     };
 
@@ -1773,11 +1958,10 @@ export function createStageUI(host, callbacks = {}) {
       }
     }
 
-    // The last result line stays up for reading before the controls ask what to do next.
-    if (pendingHoldMs > 0 && token === animToken) {
-      const ms = pendingHoldMs;
-      pendingHoldMs = 0;
-      if (!(await readHold(ms, token))) return false;
+    // The last line stays up for reading before the controls ask what to do next.
+    if (token === animToken) {
+      const ms = takeHold();
+      if (ms > 0 && !(await readHold(ms, token))) return false;
     }
     if (token === animToken && battle) {
       updateBattleState(db, battle);
@@ -1787,6 +1971,11 @@ export function createStageUI(host, callbacks = {}) {
 
   function destroy() {
     cancelAnimations();
+    clearEvents();
+    hideAlert();
+    if (fitFrame) globalThis.cancelAnimationFrame?.(fitFrame);
+    fitFrame = 0;
+    globalThis.removeEventListener?.('resize', queueFit);
     roadResizeObserver?.disconnect();
     roadResizeObserver = null;
     root.remove();
@@ -1819,6 +2008,15 @@ export function createStageUI(host, callbacks = {}) {
       setDialogue(text, { instant: true });
     },
     isTyping: () => Boolean(typeTimer) || scenePending,
+    /** Skips a battle line's reading hold. True when one was waiting. */
+    skipReadHold,
+    /** Event line in the dialogue box (+ `icon` in the middle of the stage); resolves when tapped away. */
+    announce,
+    /** True while an event line waits; `advanceEvent()` moves it on (true = the input belonged to it). */
+    hasEvent: () => Boolean(evtCurrent),
+    advanceEvent: advanceEvt,
+    /** Short alert on top of the stage (or of `container`, an open modal). */
+    notify,
     finishTyping: () => {
       if (!dismissOverlay()) finishTypewriter();
     },

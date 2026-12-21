@@ -1822,7 +1822,7 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   await expect.poll(async () => (await region()).collectedItems.length).toBeGreaterThan(0);
   await wild.click();
   await win();
-  await expect(page.locator('#toast')).toContainText('모두 소진했다.');
+  await expect(page.locator('.pk-evt-line')).toContainText('모두 소진했다.');
 
   await wild.click();
   await win();
@@ -1919,7 +1919,9 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
   await page.setViewportSize({ width: 320, height: 720 });
   const overflow = await panel.evaluate((el) => [...el.querySelectorAll('.pk-road-item')]
     .map((chip) => chip.getBoundingClientRect().right - el.getBoundingClientRect().right));
-  for (const o of overflow) expect(o).toBeLessThanOrEqual(1);
+  // The item strip scrolls sideways inside the panel; the panel itself never overflows.
+  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(overflow.length).toBe(3);
   await snap(page, '22_road_202_items_320.png', SHOT_DIR, { fullPage: true });
   await page.setViewportSize({ width: 1200, height: 900 });
 
@@ -1933,4 +1935,297 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
   await expect(dialogue).toContainText('불꽃숭이는 무엇을 할까?');
   await expect(page.locator('.pk-root')).not.toContainText(/이\(가\)|은\(는\)|을\(를\)|\(으\)로/);
   await snap(page, '23_battle_turn_prompt.png');
+});
+
+test('Pokémon UX 3: one screen without scrolling, event lines with item art, in-game alerts, keyboard and reading pace', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 10);
+  await studyCards(page, 8);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const dialogue = page.locator('.pk-dialogue');
+  const road = 'ch01_route_202';
+  const setRoad = (level = 12, moves = ['leer']) => page.evaluate(async ({ road, level, moves }) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, {
+      stageId: road, activeBattle: null, repelRemaining: 0, repelActiveType: null,
+      stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 0 },
+      party: [createMon(debug.getDb(), '390', level, { moves })],
+    });
+    rs.bag = { 'poke-ball': 5 };
+    rs.metTrainers[road] = [];
+    rs.collectedItems = (rs.collectedItems || []).filter((id) => !id.startsWith(road));
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+      if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
+    }
+    rs.completedStages = rs.completedStages.filter((id) => id !== road);
+    await debug.setState(save);
+  }, { road, level, moves });
+  const setTown = (id) => page.evaluate(async (id) => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, { stageId: id, activeBattle: null, stageProgress: { dialogueIdx: 100, wildWins: 0, wildSteps: 0, trainerIdx: 0 } });
+    if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
+    await debug.setState(save);
+  }, id);
+  // Every visible control (and the stage + dialogue) ends inside the visible height, with no scroll.
+  const assertOneScreen = async (label, scope = '') => {
+    const r = await page.evaluate((scope) => {
+      const box = scope ? document.querySelector(scope) : null;
+      const bottom = box ? box.getBoundingClientRect().bottom : innerHeight;
+      const root = box ? box.querySelector('.pk-root') : document.querySelector('.pk-root');
+      const nodes = [root.querySelector('.pk-viewport-card'),
+        ...root.querySelectorAll('.pk-controls-slot button, .pk-quick-menu button')].filter((n) => n && n.offsetParent);
+      return {
+        scroll: box ? box.scrollTop : scrollY,
+        over: nodes.map((n) => n.getBoundingClientRect().bottom - bottom).filter((d) => d > 1),
+      };
+    }, scope);
+    expect(r.scroll, `${label}: no scroll`).toBe(0);
+    expect(r.over, `${label}: controls below the fold`).toEqual([]);
+  };
+
+  for (const [name, vp] of [['desktop', { width: 1200, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
+    await page.setViewportSize(vp);
+    await setRoad();
+    await expect(page.locator('.pk-ctrl-road')).toBeVisible();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await assertOneScreen(`${name} road`);
+    await snap(page, `30_${name}_road_one_screen.png`);
+    await setTown('ch01_sandgem_lab');
+    const tour = page.getByRole('button', { name: '이 장면 건너뛰기' });
+    if (await tour.isVisible()) await tour.click();
+    await expect(page.locator('.pk-ctrl-town')).toBeVisible();
+    await assertOneScreen(`${name} town`);
+    await snap(page, `31_${name}_town_one_screen.png`);
+    await setRoad();
+    await page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+    await expect(dialogue).toContainText('무엇을 할까?');
+    await assertOneScreen(`${name} battle`);
+    await snap(page, `32_${name}_battle_one_screen.png`);
+  }
+  await page.setViewportSize({ width: 1200, height: 900 });
+
+  // In-game alert instead of the site toast: top of the stage, never over the buttons.
+  await setRoad();
+  await page.locator('[data-pk-action="repel"]').click();
+  const alert = page.locator('.pk-viewport-card .pk-alert');
+  await expect(alert).toContainText('스프레이가 없어요');
+  await expect(page.locator('#toast')).toBeHidden();
+  const alertBox = await alert.boundingBox();
+  const stageBox = await page.locator('.pk-stage').boundingBox();
+  expect(alertBox.y + alertBox.height).toBeLessThanOrEqual(stageBox.y + stageBox.height);
+  await snap(page, '33_in_game_alert.png');
+
+  // Reading pace (real animation timing): every battle line stays up at least ~0.9 s.
+  await setRoad(60, ['ember', 'leer']);
+  // Lines from the town tour skips above (test mode: they leave by themselves) are gone first.
+  await expect(page.locator('.pk-evt-line')).toBeHidden();
+  await page.evaluate(() => { window.__pkFastAnim = false; });
+  await page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+  await expect(dialogue).toContainText('무엇을 할까?', { timeout: 10000 });
+  await page.evaluate(() => {
+    const text = document.querySelector('.pk-dialogue-text');
+    window.__pkLines = [];
+    new MutationObserver(() => {
+      const t = text.textContent;
+      const last = window.__pkLines[window.__pkLines.length - 1];
+      if (!last || last.t !== t) window.__pkLines.push({ t, at: performance.now() });
+    }).observe(text, { childList: true, subtree: true, characterData: true });
+  });
+  await page.locator('.pk-controls-slot .pk-cmd-fight').click();
+  await page.locator('.pk-move-btn', { hasText: '불꽃세례' }).click();
+  // The first trainer Pokémon faints: the item found on the road waits as an event line with its art.
+  const evt = page.locator('.pk-evt-line');
+  await expect(evt).toContainText('손에 넣었다!', { timeout: 20000 });
+  const lines = await page.evaluate(() => window.__pkLines);
+  expect(lines.length).toBeGreaterThanOrEqual(3);
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (/무엇을 할까/.test(lines[i].t)) continue;
+    expect(lines[i + 1].at - lines[i].at, `"${lines[i].t}" on screen`).toBeGreaterThanOrEqual(850);
+  }
+  const itemArt = page.locator('.pk-stage .pk-evt-item:not([hidden]) img');
+  await expect(itemArt).toBeVisible();
+  expect(await itemArt.getAttribute('src')).toMatch(/\/items\/.+\.png$/);
+  expect(await itemArt.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await snap(page, '34_item_event_line_with_art.png');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await snap(page, '35_item_event_line_mobile.png');
+  await page.setViewportSize({ width: 1200, height: 900 });
+  // A plain letter key moves the event line on, like a tap; modifier keys and shortcuts do not.
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('Shift');
+  await page.keyboard.press('Control+KeyK');
+  await expect(evt).toBeVisible();
+  await page.waitForTimeout(250);
+  await page.keyboard.press('KeyX');
+  await expect(evt).toBeHidden();
+  expect((await region()).collectedItems.some((id) => id.startsWith(road))).toBe(true);
+
+  // Keyboard skips a battle line's reading hold.
+  await setRoad(60, ['ember', 'leer']);
+  await page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+  await expect(dialogue).toContainText('무엇을 할까?', { timeout: 10000 });
+  await page.locator('.pk-controls-slot .pk-cmd-fight').click();
+  await page.locator('.pk-move-btn', { hasText: '째려보기' }).click();
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  const started = Date.now();
+  while (Date.now() - started < 8000 && !(await dialogue.textContent()).includes('무엇을 할까?')) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(60);
+  }
+  await expect(dialogue).toContainText('무엇을 할까?');
+  expect(Date.now() - started).toBeLessThan(3500);
+  await page.evaluate(() => { window.__pkFastAnim = true; });
+
+  // Story lines: any key advances like a click.
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, { stageId: 'ch01_route_202', activeBattle: null, stageProgress: { dialogueIdx: 0, wildWins: 0, wildSteps: 0, trainerIdx: 0 } });
+    await debug.setState(save);
+  });
+  const idx0 = (await region()).stageProgress.dialogueIdx;
+  await page.keyboard.press('KeyA');
+  await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(idx0 + 1);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(idx0 + 2);
+
+  // Study split pane: the game beside the card also fits without scrolling its pane.
+  await navTo(page, 'home');
+  await page.locator('.decktile').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await expect(page.locator('#studyGameSlot .pk-root')).toBeVisible();
+  await setRoad();
+  await expect(page.locator('#studyGameSlot .pk-ctrl-road')).toBeVisible();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await assertOneScreen('split road', '#studyGameSlot');
+  await snap(page, '36_split_road_one_screen.png');
+});
+
+test('Pokémon engine 3: whiteout to the last Pokémon Center, taunt and gym trainer titles', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 8);
+  await studyCards(page, 8);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const dialogue = page.locator('.pk-dialogue');
+  const road = 'ch02_route_203';
+
+  // Gym trainers carry the gym title with their Pt personal name (job kept as `jobKo`).
+  const gymNames = await page.evaluate(() => window.__pkDebug.getDb().story.stages
+    .filter((s) => s.type === 'gym').flatMap((s) => s.trainers.map((t) => `${t.titleKo} ${t.nameKo}`)));
+  expect(gymNames.length).toBe(16);
+  for (const n of gymNames) expect(n).toMatch(/^체육관 트레이너 \S+$/);
+  expect(gymNames).toContain('체육관 트레이너 진한');
+
+  // Lose on Route 203 after beating two trainers: rushed back to Jubilife's Center, healed for free.
+  await page.evaluate(async (road) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const debug = window.__pkDebug;
+    const db = debug.getDb();
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    const order = db.story.stages.map((s) => s.id);
+    const mon = createMon(db, '390', 8, { moves: ['scratch'] });
+    mon.hp = 1;
+    Object.assign(rs, {
+      stageId: road, activeBattle: null, lastCenterStageId: 'ch02_jubilife', playerName: '재효',
+      completedStages: order.slice(0, order.indexOf(road)),
+      stageProgress: { dialogueIdx: 100, wildWins: 0, wildSteps: 3, trainerIdx: 2 },
+      party: [mon],
+    });
+    const trainer = db.story.stages.find((s) => s.id === road).trainers[2];
+    const battle = createBattle(db, { kind: 'trainer', regionState: rs, enemyTrainer: trainer, stageId: road });
+    for (const foe of battle.enemySide.team) foe.stats.spe = 999;
+    Math.random = () => 0.5;
+    await debug.setState(save);
+  }, road);
+  await page.locator('.pk-stage.is-battle').waitFor();
+  const before = await region();
+  await page.locator('.pk-controls-slot .pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect(dialogue).toContainText('재효는 눈앞이 깜깜해졌다!');
+  await expect(dialogue).toContainText('축복시티 포켓몬센터로 돌아왔다');
+  const lost = await region();
+  expect(lost.stageId).toBe('ch02_jubilife');
+  expect(lost.party[0].hp).toBe(lost.party[0].maxHp);
+  expect(lost.pointsSpent).toBe((before.pointsSpent || 0) + 1);
+  expect(lost.stageProgressMemo[road]).toMatchObject({ trainerIdx: 2, wildSteps: 3 });
+  await snap(page, '30_whiteout_line.png');
+  await page.getByRole('button', { name: /포켓몬센터로 이동/ }).click();
+  await expect(dialogue).toContainText('축복시티 포켓몬센터입니다');
+  await expect(page.locator('#pointsChip b')).toHaveText('7 P');
+  await snap(page, '31_whiteout_center_nurse.png');
+
+  // Back on the road: beaten trainers stay beaten, the lost one waits again.
+  await page.locator(`[data-pk-gate="${road}"]`).click();
+  await expect.poll(async () => (await region()).stageId).toBe(road);
+  expect((await region()).stageProgress).toMatchObject({ trainerIdx: 2, wildSteps: 3 });
+
+  // Taunt: the taunted foe cannot use Growl; its AI switches to attacks.
+  await page.evaluate(async () => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const debug = window.__pkDebug;
+    const db = debug.getDb();
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    const mon = createMon(db, '390', 30, { moves: ['taunt', 'scratch'] });
+    mon.stats.spe = 999;
+    rs.party = [mon];
+    const foe = createMon(db, '396', 12, { moves: ['growl', 'tackle'] });
+    foe.stats.hp = foe.maxHp = foe.hp = 400;
+    createBattle(db, { kind: 'wild', regionState: rs, wildMon: foe });
+    await debug.setState(save);
+  });
+  await page.locator('.pk-stage.is-battle').waitFor();
+  for (const move of ['도발', '할퀴기', '할퀴기']) {
+    const turns = (await region()).playTurns;
+    await page.locator('.pk-controls-slot .pk-cmd-fight').click();
+    await page.locator('.pk-move-btn', { hasText: move }).click();
+    await expect.poll(async () => (await region()).playTurns).toBe(turns + 1);
+  }
+  const log = (await region()).activeBattle.log;
+  const tauntAt = log.findIndex((l) => l.includes('도발에 넘어가'));
+  expect(tauntAt).toBeGreaterThan(-1);
+  expect(log.slice(tauntAt).some((l) => l.includes('울음소리!'))).toBe(false);
+  await snap(page, '32_taunt_battle.png');
+
+  // Gym trainer challenge: the gym title and the personal name show in full (button, then the battle line).
+  await page.evaluate(async () => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const db = debug.getDb();
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    const gym = db.story.stages.find((s) => s.id === 'ch02_oreburgh_gym');
+    Object.assign(rs, {
+      stageId: gym.id, activeBattle: null, repelRemaining: 0, repelActiveType: null,
+      stageProgress: { dialogueIdx: gym.dialogues.length, trainerIdx: 0 },
+      party: [createMon(db, '390', 20, { moves: ['scratch'] })],
+    });
+    await debug.setState(save);
+    window.__pkFastAnim = false;
+  });
+  const challenge = page.locator('.pk-controls-slot').getByRole('button', { name: /트레이너와 승부/ });
+  await expect(challenge).toContainText('체육관 트레이너 진한');
+  await snap(page, '33_gym_trainer_challenge.png');
+  await expect(dialogue).toContainText('체육관 트레이너 진한');
+  // A first tap may only close the previous battle's leftover overlay.
+  await expect.poll(async () => {
+    if (!(await region()).activeBattle) await challenge.click().catch(() => {});
+    return Boolean((await region()).activeBattle);
+  }).toBe(true);
+  await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
+  await page.evaluate(() => { window.__pkFastAnim = true; });
 });

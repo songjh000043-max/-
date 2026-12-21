@@ -58,12 +58,13 @@ import {
   travelThroughGate,
   useFieldItem,
   usePokemonCenter,
+  whiteoutToCenter,
   withJosa,
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
-import { loadSpriteMetrics } from './ui/assets.mjs';
+import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
@@ -209,6 +210,7 @@ export async function mount(host, api) {
   let lowPointsMsg = '';
   let whiteoutMode = false;
   let whiteoutMsg = '';
+  let whiteoutPlace = '';
   let activeModal = null;
   let lastBattleText = '';
   let modalOpen = false;
@@ -228,9 +230,33 @@ export async function mount(host, api) {
     }
   };
 
+  // Short alerts stay inside the game (top of the stage, or of an open game modal): the site toast
+  // sits at the bottom of the screen and covered the buttons on phones.
   const toast = (msg) => {
-    if (msg && api?.toast) api.toast(String(msg));
+    if (!msg || disposed) return;
+    try {
+      stageUI.notify(String(msg), { container: modalOpen && activeModal?.isConnected ? activeModal : null });
+    } catch {
+      if (api?.toast) api.toast(String(msg));
+    }
   };
+  // Event lines (item found, badge, heal, evolution…) go to the dialogue box; a tap / key moves on.
+  // Speed mode plays by itself: there they become short alerts.
+  const announce = (text, { item = '', icon = '' } = {}) => {
+    if (!text || disposed) return;
+    if (speedRunning) {
+      toast(text);
+      return;
+    }
+    try {
+      const src = icon || (item ? getItemIcon(db.items?.[item] || item) : '');
+      stageUI.announce(String(text), { icon: src || '' });
+    } catch {
+      toast(text);
+    }
+  };
+  /** `○○을(를) 손에 넣었다!` (with `N개를` for more than one). */
+  const gotItemLine = (nameKo, qty = 1, prefix = '') => `${prefix}${qty > 1 ? `${nameKo} ${qty}개를` : withJosa(nameKo, '을', '를')} 손에 넣었다!`;
 
   const world = () => db.world || null;
   const makeMon = (key, level, opts) => createMon(db, key, level, opts);
@@ -260,19 +286,20 @@ export async function mount(host, api) {
     }
     for (const mon of res?.hatched || []) {
       const nameKo = db.pokedex.species[mon.key]?.nameKo || mon.nickname || '포켓몬';
-      toast(`축하합니다! 알이 부화해서 ${withJosa(nameKo, '이', '가')} 태어났다!`);
+      announce(`축하합니다! 알이 부화해서 ${withJosa(nameKo, '이', '가')} 태어났다!`);
     }
-    if (res?.eggCreated) toast('키우미집 할아버지: 맡긴 포켓몬이 알을 가지고 있었단다! (신수마을 키우미집)');
+    if (res?.eggCreated) announce('키우미집 할아버지: 맡긴 포켓몬이 알을 가지고 있었단다! (신수마을 키우미집)');
     return res;
   }
 
   /** Road item pickups returned by advanceStage. */
   function showRoadFinds(adv) {
     for (const it of adv?.roadItems || []) {
-      toast(`길가에서 ${it.qty > 1 ? `${it.nameKo} ${it.qty}개를` : withJosa(it.nameKo, '을', '를')} 주웠다!`);
+      announce(gotItemLine(it.nameKo, it.qty, '길가에서 '), { item: it.slug });
     }
     if (adv?.hiddenItem) {
-      toast(`다우징 반응! 숨겨진 ${withJosa(adv.hiddenItem.nameKo, '을', '를')} 발견했다!`);
+      const hid = adv.hiddenItem;
+      announce(gotItemLine(hid.nameKo, hid.qty, '다우징 반응! 숨겨진 '), { item: hid.slug });
     }
   }
 
@@ -659,7 +686,7 @@ export async function mount(host, api) {
     if (!rs.party.length || line?.healParty !== true || healedKeys.has(key)) return;
     healedKeys.add(key);
     healParty(rs);
-    toast('파티가 모두 회복되었어요!');
+    announce('포켓몬들이 모두 건강해졌다!');
     persist();
   }
 
@@ -680,21 +707,24 @@ export async function mount(host, api) {
 
   function showUnlockedToasts(unlocked) {
     if (!unlocked) return;
+    // Items first (handed over in the scene), then the badge and what it opens.
+    if (Array.isArray(unlocked.rewards)) {
+      for (const r of unlocked.rewards) {
+        if (!r?.slug) continue;
+        const qty = Math.max(1, Math.floor(Number(r.qty) || 1));
+        announce(gotItemLine(db.items[r.slug]?.nameKo || r.slug, qty), { item: r.slug });
+      }
+    }
     if (unlocked.badge) {
-      toast(`${unlocked.badge.nameKo} 획득!`);
+      const b = unlocked.badge;
+      announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
     }
     if (unlocked.hm) {
-      toast(`비전 스킬 「${unlocked.hm.nameKo}」 해금! (비전 슬롯 불필요)`);
+      announce(`비전 스킬 「${unlocked.hm.nameKo}」 해금! 이제 필드에서 쓸 수 있다! (비전 슬롯 불필요)`);
     }
     if (unlocked.fly) {
       const fl = (db.rules.flyLocations || []).find((f) => f.id === unlocked.fly);
-      if (fl) toast(`공중날기 지점 등록: ${fl.nameKo}`);
-    }
-    if (Array.isArray(unlocked.rewards) && unlocked.rewards.length > 0) {
-      const msg = unlocked.rewards
-        .map((r) => `${db.items[r.slug]?.nameKo || r.slug} ×${r.qty}`)
-        .join(', ');
-      toast(`도구 획득: ${msg}`);
+      if (fl) announce(`${withJosa(fl.nameKo, '이', '가')} 공중날기 지점에 등록되었다!`);
     }
   }
 
@@ -713,7 +743,7 @@ export async function mount(host, api) {
             if (liveMon) {
               learnOrReplaceMove(db, liveMon, task.moveSlug, slotIdx);
               const mKo = db.moves[task.moveSlug]?.nameKo || task.moveSlug;
-              toast(`${withJosa(liveMon.nickname || '포켓몬', '이', '가')} ${withJosa(mKo, '을', '를')} 배웠어요!`);
+              announce(`${withJosa(liveMon.nickname || '포켓몬', '은', '는')} 새로 ${withJosa(mKo, '을', '를')} 배웠다!`);
               await persist();
             }
             closeModal();
@@ -739,7 +769,7 @@ export async function mount(host, api) {
               const newName = db.pokedex.species[task.toKey]?.nameKo || '포켓몬';
               if (!rs.pokedexCaught.includes(task.toKey)) rs.pokedexCaught.push(task.toKey);
               if (!rs.pokedexSeen.includes(task.toKey)) rs.pokedexSeen.push(task.toKey);
-              toast(`축하해요! ${withJosa(oldName, '이', '가')} ${withJosa(newName, '으로', '로')} 진화했어요!`);
+              announce(`축하합니다! ${withJosa(oldName, '은', '는')} ${withJosa(newName, '으로', '로')} 진화했다!`);
               await persist();
             }
             closeModal();
@@ -772,7 +802,7 @@ export async function mount(host, api) {
       activeIndex: viewBattle?.playerIndex ?? 0,
       forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
       lowPointsMsg,
-      whiteoutMsg,
+      whiteoutMsg: whiteoutMode ? '포켓몬은 모두 무료로 회복됐어요 (0 P). 이긴 트레이너와 도로 진행도는 그대로예요.' : '',
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
       repelRemaining: rs.repelRemaining || 0,
@@ -816,9 +846,9 @@ export async function mount(host, api) {
 
     if (whiteoutMode) {
       stageUI.showSpeaker({
-        sprite: 'trainers/pokemoncenterlady.png',
-        nameKo: '포켓몬센터',
-        text: whiteoutMsg || '포켓몬이 모두 쓰러졌어요. 가까운 포켓몬센터에서 회복해 주세요.',
+        sprite: rs.playerGender === 'female' ? 'trainers/player_female_front.png' : 'trainers/player_male_front.png',
+        nameKo: rs.playerName || '트레이너',
+        text: whiteoutMsg || '눈앞이 깜깜해졌다!',
         instant: true,
       });
       renderControlsForCurrent('whiteout');
@@ -1221,8 +1251,11 @@ export async function mount(host, api) {
         return;
       case 'mom': {
         const res = healAtMom(rs);
-        toast(res.msg || res.reason);
-        if (!res.ok) return;
+        // A heal shows up as Mom's line in the town scene; only a refusal needs an alert.
+        if (!res.ok) {
+          toast(res.reason || res.msg);
+          return;
+        }
         townMessageOnce = res.msg;
         changed().then(() => {
           if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
@@ -1274,7 +1307,7 @@ export async function mount(host, api) {
     const left = Number(getRegionState().bag?.[found.slug] || 0);
     const expired = { ...found, remainingInBag: left };
     if (!(expired.remainingInBag > 0) || devOn()) {
-      toast(`스프레이의 효과가 떨어졌다! ${withJosa(expired.nameKo, '을', '를')} 모두 소진했다.`);
+      announce(`스프레이의 효과가 떨어졌다! ${withJosa(expired.nameKo, '을', '를')} 모두 소진했다.`);
       onDone?.();
       return;
     }
@@ -1286,7 +1319,8 @@ export async function mount(host, api) {
       if (yes) {
         const rs = getRegionState();
         const res = applyRepel(db, rs, expired.slug);
-        toast(res.msg);
+        if (res.ok) announce(res.msg, { item: expired.slug });
+        else toast(res.msg);
         if (res.ok) await persist();
       }
       onDone?.();
@@ -1491,7 +1525,7 @@ export async function mount(host, api) {
     pushDevHistory('건너뛰기');
     const res = skipCurrentDialogues(db, rs);
     if (!res.ok) return;
-    if (res.healed) toast('파티가 모두 회복되었어요!');
+    if (res.healed) announce('포켓몬들이 모두 건강해졌다!');
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
     await persist();
     if (res.unlocked?.hallOfFame) {
@@ -1509,8 +1543,16 @@ export async function mount(host, api) {
   /** Enter / Space / dialogue-box click: finish typing first, otherwise go to the next line. */
   function handleDialogueAdvance() {
     if (disposed || modalOpen) return false;
+    // An event line (item found, badge…) takes the input first.
+    if (stageUI.advanceEvent()) return true;
     // A waiting scene cut / VS cut-in takes the key first (also while a battle is being set up).
     if (stageUI.dismissOverlay()) return true;
+    // A battle line on screen: finish its typing, then skip its reading hold.
+    if (busy && stageUI.isTyping()) {
+      stageUI.finishTyping();
+      return true;
+    }
+    if (stageUI.skipReadHold()) return true;
     if (busy || whiteoutMode) return false;
     const rs = getRegionState();
     if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
@@ -1610,7 +1652,8 @@ export async function mount(host, api) {
   async function useRepel(slug) {
     const rs = getRegionState();
     const res = applyRepel(db, rs, slug);
-    toast(res.msg);
+    if (res.ok) announce(res.msg, { item: slug });
+    else toast(res.msg);
     if (!res.ok) return;
     await persist();
     if (!disposed && !modalOpen && !busy) renderCurrentView();
@@ -1697,13 +1740,21 @@ export async function mount(host, api) {
 
   async function handleWhiteoutRecover() {
     const rs = getRegionState();
-    const res = await usePokemonCenter(db, rs, api, { whiteout: true, devMode: devOn() });
+    // The battle loss already healed the party for free and moved the player (whiteoutToCenter).
+    const place = whiteoutPlace;
     whiteoutMode = false;
     whiteoutMsg = '';
+    whiteoutPlace = '';
     rs.activeBattle = null;
-    toast(res.msg);
     await persist();
     renderCurrentView();
+    stageUI.showSpeaker({
+      sprite: 'trainers/pokemoncenterlady.png',
+      nameKo: '간호순',
+      text: place
+        ? `${place} 포켓몬센터입니다. 맡겨 주신 포켓몬은 모두 건강해졌습니다! 또 이용해 주세요!`
+        : '포켓몬들이 푹 쉬고 모두 건강해졌어요! 다시 힘내 보자!',
+    });
   }
 
   /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
@@ -2014,10 +2065,12 @@ export async function mount(host, api) {
       if (res.outcome === 'lose') {
         rs.activeBattle = null;
         battleSubView = 'root';
+        // Whiteout: free full heal at the last visited Pokémon Center (no study points); the road keeps its progress.
+        const wo = whiteoutToCenter(db, rs, world());
         whiteoutMode = true;
-        whiteoutMsg = (api?.points?.balance?.() ?? 0) < 5
-          ? '포인트가 5P 미만이라 가까운 포켓몬센터에서 응급 무료 회복을 받을 수 있어요.'
-          : '가까운 포켓몬센터에서 회복하고 다시 도전하세요! (5 P)';
+        whiteoutPlace = wo.hasCenter ? wo.placeKo : '';
+        whiteoutMsg = `${withJosa(rs.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다! `
+          + (wo.hasCenter ? `…서둘러 ${wo.placeKo} 포켓몬센터로 돌아왔다!` : '…서둘러 집으로 돌아왔다!');
         await persist();
         busy = false;
         renderCurrentView();
@@ -2530,15 +2583,21 @@ export async function mount(host, api) {
       return;
     }
     if (isToggle) return;
-    if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
-      // Embedded next to the study screen: never take Enter/Space away from the card shortcuts
-      // unless the focus is inside the game.
-      if (isEmbedded() && !host.contains(document.activeElement)) return;
-      // A focused button/link handles its own Enter/Space (avoids advancing twice).
-      if (tag === 'button' || tag === 'a' || ev.target?.isContentEditable) return;
-      if (ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-      if (handleDialogueAdvance()) ev.preventDefault();
-    }
+    // Any key moves a line on, like a tap: Enter, Space, arrows, letters, digits… Modifier keys alone,
+    // browser shortcuts (Ctrl/Cmd/Alt + key), Tab, Escape and function keys are left alone.
+    const key = ev.key || '';
+    const isEnterSpace = key === 'Enter' || key === ' ' || key === 'Spacebar';
+    const advanceKey = isEnterSpace || /^Arrow(Up|Down|Left|Right)$/.test(key) || Array.from(key).length === 1;
+    if (!advanceKey || ev.isComposing || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (modalOpen || paused) return;
+    // Only while the game itself is on screen.
+    if (!host.isConnected || !host.getClientRects().length || document.visibilityState === 'hidden') return;
+    // Embedded next to the study screen: never take keys away from the card shortcuts
+    // unless the focus is inside the game.
+    if (isEmbedded() && !host.contains(document.activeElement)) return;
+    // A focused button/link handles its own Enter/Space (avoids advancing twice).
+    if (isEnterSpace && (tag === 'button' || tag === 'a')) return;
+    if (handleDialogueAdvance()) ev.preventDefault();
   };
   document.addEventListener('keydown', onKeyDown);
 

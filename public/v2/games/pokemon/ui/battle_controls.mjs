@@ -653,13 +653,18 @@ function renderRouteControls(ctx) {
         el('small', {}, [repelRemaining > 0 ? `트레이너 ${repelRemaining}명 남음` : '야생 포켓몬 피하기']),
       ]),
     ]),
-    badge || facilities.length
-      ? el('div', { class: 'pk-road-meta' }, [
-        badge,
-        ...facilities.map((id) => facilityButton(ctx, id, { compact: true })),
+    // One line under the commands (scrolls sideways when long): progress badge, nearby facilities, items.
+    badge || facilities.length || chips
+      ? el('div', { class: 'pk-road-strip' }, [
+        badge || facilities.length
+          ? el('div', { class: 'pk-road-meta' }, [
+            badge,
+            ...facilities.map((id) => facilityButton(ctx, id, { compact: true })),
+          ])
+          : null,
+        chips,
       ])
       : null,
-    chips,
     renderGateSection(ctx),
     cleared && !gates.length && ctx.onNext
       ? el('button', {

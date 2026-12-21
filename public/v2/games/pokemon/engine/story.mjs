@@ -412,6 +412,8 @@ function enterStage(db, world, rs, targetId) {
   }
   rs.stageId = targetId;
   delete rs.currentFlyId;
+  // The last town / city with a Pokémon Center the player stood in: whiteouts send the player back there.
+  if (stageHasCenterIn(db, world, targetId)) rs.lastCenterStageId = targetId;
   const cleared = isCompleted(rs, targetId);
   let resumed = false;
   if (cleared) {
@@ -844,6 +846,69 @@ export function canUsePokemonCenter(dbOrStage, regionState, world) {
   const town = getTownForStage(w, stage.id);
   if (town) return town.hasCenter !== false;
   return stageHasCenter(stage);
+}
+
+/** Does `stageId` (a town / city / League stage) have a Pokémon Center? Twinleaf (Mom's house) does not. */
+function stageHasCenterIn(db, world, stageId) {
+  const w = resolveWorld(db, world);
+  const town = getTownForStage(w, stageId);
+  if (town) return town.hasCenter !== false;
+  return stageHasCenter(getStage(db, stageId));
+}
+
+/**
+ * Pokémon Center the player is rushed to after a whiteout: the last town / city with a Center entered
+ * (`rs.lastCenterStageId`), else (old saves) the latest one at or before the current stage in story order
+ * among the current and cleared stages. null = none yet (e.g. the first rival battle near Twinleaf).
+ */
+export function findWhiteoutCenterStage(db, regionState, world = null) {
+  const rs = regionState;
+  if (!rs) return null;
+  if (rs.lastCenterStageId && getStage(db, rs.lastCenterStageId) && stageHasCenterIn(db, world, rs.lastCenterStageId)) {
+    return rs.lastCenterStageId;
+  }
+  const stages = db?.story?.stages || [];
+  const cur = stages.findIndex((st) => st.id === rs.stageId);
+  for (let i = cur; i >= 0; i--) {
+    const st = stages[i];
+    if ((i === cur || isCompleted(rs, st.id)) && stageHasCenterIn(db, world, st.id)) return st.id;
+  }
+  return null;
+}
+
+/**
+ * Whiteout ("눈앞이 깜깜해졌다"): the party is fully healed for free (no study points) at the last visited
+ * Pokémon Center and the player stands there. The unfinished stage left behind keeps its progress
+ * (beaten trainers, wild steps, dialogue index) through `enterStage`'s memo, so going back resumes it —
+ * a lost trainer / boss is fought again, beaten ones are not. Money is not reduced (no such rule here).
+ */
+export function whiteoutToCenter(db, regionState, world = null) {
+  const rs = regionState;
+  if (!rs) return { ok: false };
+  rs.activeBattle = null;
+  if (rs.stageProgress) delete rs.stageProgress.lastBattle;
+  healParty(rs);
+  const from = rs.stageId;
+  const target = findWhiteoutCenterStage(db, rs, world);
+  let moved = false;
+  if (target && target !== from) {
+    enterStage(db, world, rs, target);
+    moved = true;
+  } else {
+    delete rs.currentFlyId;
+  }
+  const w = resolveWorld(db, world);
+  const here = rs.stageId;
+  const town = getTownForStage(w, here);
+  const stage = getStage(db, here);
+  return {
+    ok: true,
+    from,
+    to: here,
+    moved,
+    hasCenter: Boolean(target),
+    placeKo: town?.nameKo || stage?.locationKo || stage?.nameKo || '',
+  };
 }
 
 export async function usePokemonCenter(db, regionState, api, opts = {}) {

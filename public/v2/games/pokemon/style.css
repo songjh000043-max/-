@@ -5050,3 +5050,314 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
 @container pk-view (max-width: 330px) {
   .game-host[data-game="pokemon"] .pk-ctrl-road .pk-cmd-btn small { font-size: 10px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* UX 3: one screen without scrolling, event lines, in-game alerts.     */
+/* ------------------------------------------------------------------ */
+
+/* The stage card narrows (16:10 kept) when the visible height is short: `--pk-card-max` from stage.mjs. */
+.game-host[data-game="pokemon"] .pk-root .pk-viewport-card {
+  position: relative;
+  max-width: min(100%, var(--pk-card-max, 480px));
+}
+
+.game-host[data-game="pokemon"] .pk-root.is-wide .pk-road-trainers {
+  left: calc(50% + min(240px, var(--pk-card-max, 480px) / 2) + 8px);
+}
+
+/* Narrow host: the met-trainer chips float over the top of the stage instead of taking a row. */
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-trainers {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 9;
+  width: calc(min(100%, var(--pk-card-max, 480px)) - 12px);
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-trainers-list {
+  flex: 0 1 auto;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-trainer {
+  height: 34px;
+  max-width: 150px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: color-mix(in srgb, var(--pk-card-bg) 92%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+}
+
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-trainer-sprite {
+  width: 28px;
+  height: 28px;
+}
+
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-trainer-title {
+  font-size: 9px;
+}
+
+/* Quick menu: always one row; a narrow host scrolls it sideways instead of wrapping to two rows. */
+.game-host[data-game="pokemon"] .pk-root .pk-quick-menu {
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.game-host[data-game="pokemon"] .pk-root .pk-quick-menu::-webkit-scrollbar {
+  display: none;
+}
+
+@container pk-quick (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn,
+  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn:nth-child(n + 5) {
+    flex: 1 0 auto;
+    min-height: 32px;
+    padding: 4px 7px;
+    font-size: 11.5px;
+  }
+}
+
+/* Road / town / story-gate panels: compact so the buttons stay on the first screen. */
+.game-host[data-game="pokemon"] .pk-ctrl-road,
+.game-host[data-game="pokemon"] .pk-ctrl-town,
+.game-host[data-game="pokemon"] .pk-ctrl-dialogue-gates {
+  gap: 6px;
+  padding: 8px;
+}
+
+.game-host[data-game="pokemon"] .pk-ctrl-road .pk-cmd-btn {
+  min-height: 48px;
+  padding: 6px 11px;
+}
+
+.game-host[data-game="pokemon"] .pk-road-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.game-host[data-game="pokemon"] .pk-road-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.game-host[data-game="pokemon"] .pk-road-strip > .pk-road-meta,
+.game-host[data-game="pokemon"] .pk-road-strip > .pk-road-items {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.game-host[data-game="pokemon"] .pk-road-strip .pk-road-item {
+  flex: none;
+  max-width: none;
+}
+
+.game-host[data-game="pokemon"] .pk-road-strip .pk-facility-chip {
+  min-height: 26px;
+  padding: 2px 10px;
+}
+
+/* The gate buttons say where they go: the `이동 게이트` heading stays for screen readers only. */
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-gates .pk-ctrl-section-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-grid > .pk-gate-btn:only-child {
+  grid-column: 1 / -1;
+}
+
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-btn {
+  min-height: 42px;
+  padding: 5px 9px;
+}
+
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-grid {
+  gap: 6px;
+}
+
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-btn {
+  min-height: 42px;
+  padding: 5px 10px;
+}
+
+@container pk-ctrl (min-width: 400px) {
+  .game-host[data-game="pokemon"] .pk-ctrl-town .pk-facility-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Event line ("…을(를) 손에 넣었다!"): covers the dialogue box until tapped. */
+.game-host[data-game="pokemon"] .pk-evt-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  display: grid;
+  align-content: center;
+  box-sizing: border-box;
+  padding: 11px 30px 13px 14px;
+  background: var(--pk-card-bg);
+  color: var(--pk-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: pk-evt-in 160ms ease-out;
+}
+
+.game-host[data-game="pokemon"] .pk-evt-line[hidden] {
+  display: none;
+}
+
+.game-host[data-game="pokemon"] .pk-evt-line.is-passive {
+  pointer-events: none;
+}
+
+.game-host[data-game="pokemon"] .pk-evt-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.game-host[data-game="pokemon"] .pk-evt-next {
+  position: absolute;
+  right: 13px;
+  bottom: 8px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--pk-muted);
+  animation: pk-dialogue-next 1.5s ease-in-out 200ms infinite;
+}
+
+@container pk-view (max-width: 400px) {
+  .game-host[data-game="pokemon"] .pk-evt-line { padding: 9px 26px 11px 11px; }
+  .game-host[data-game="pokemon"] .pk-evt-text { font-size: 13px; line-height: 1.5; }
+}
+
+/* The item in the middle of the stage (9th-gen 160px art, scaled down smoothly). */
+.game-host[data-game="pokemon"] .pk-evt-item {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 11;
+  width: 26%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0 52%, rgba(255, 255, 255, 0) 71%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.game-host[data-game="pokemon"] .pk-evt-item[hidden] {
+  display: none;
+}
+
+.game-host[data-game="pokemon"] .pk-stage .pk-evt-item-img {
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+.game-host[data-game="pokemon"] .pk-evt-item.is-pop {
+  animation: pk-evt-pop 380ms cubic-bezier(0.2, 0.8, 0.3, 1.15) both;
+}
+
+@keyframes pk-evt-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pk-evt-pop {
+  from { opacity: 0; transform: translate(-50%, -38%) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Short in-game alert: top of the stage (or of an open game modal), never over the buttons. */
+.game-host[data-game="pokemon"] .pk-alert {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 25;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pk-ink) 88%, transparent);
+  color: var(--pk-card-bg);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.game-host[data-game="pokemon"] .pk-alert[hidden] {
+  display: none;
+}
+
+.game-host[data-game="pokemon"] .pk-alert.is-in-modal {
+  top: 12px;
+  z-index: 5;
+}
+
+.game-host[data-game="pokemon"] .pk-alert.is-in {
+  animation: pk-alert-in 180ms ease-out;
+}
+
+@keyframes pk-alert-in {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-host[data-game="pokemon"] .pk-evt-line,
+  .game-host[data-game="pokemon"] .pk-evt-item.is-pop,
+  .game-host[data-game="pokemon"] .pk-alert.is-in,
+  .game-host[data-game="pokemon"] .pk-evt-next {
+    animation: none;
+  }
+}
+
+/* Gym / legacy road pad: a long "트레이너와 승부 · 이름 · 순번" label wraps inside its button. */
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-ctrl-panel:not(.pk-ctrl-road) > .pk-ctrl-grid-2:not(.pk-cmd-pad):not(.pk-moves-grid) > .pk-btn {
+  min-width: 0;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}

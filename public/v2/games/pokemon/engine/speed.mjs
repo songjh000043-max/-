@@ -4,7 +4,7 @@
  * Study points are spent only through `api.points` (turns) and usePokemonCenter (heals).
  */
 
-import { computeDamage, createBattle, stepBattle } from './battle.mjs';
+import { computeDamage, createBattle, moveBlockReason, stepBattle } from './battle.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
 import {
   createMon,
@@ -24,6 +24,7 @@ import {
   rollWildEncounter,
   travelThroughGate,
   usePokemonCenter,
+  whiteoutToCenter,
 } from './story.mjs';
 import { markCaught, markSeen, PARTY_CAPACITY } from './state.mjs';
 
@@ -119,7 +120,8 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
 
   // 2. Switch out of a bad matchup when someone clearly better is available.
   const cur = matchup(db, active, enemy);
-  if (cur.incoming > 1 || cur.offense <= 0.5) {
+  const trapped = Boolean(side.volatile?.cantEscape || side.volatile?.bound > 0);
+  if (!trapped && (cur.incoming > 1 || cur.offense <= 0.5)) {
     let best = null;
     side.team.forEach((mon, idx) => {
       if (idx === side.activeIdx || !isFighter(mon) || hpRatio(mon) <= LOW_HP_RATIO || mon.level < active.level * 0.7) return;
@@ -138,6 +140,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   let any = -1;
   active.moves.forEach((slot, idx) => {
     if (!(slot.pp > 0) || (locked && slot.slug !== lock)) return;
+    if (moveBlockReason(db, battle, 'player', slot.slug)) return; // Taunt / Disable / Torment
     if (any < 0) any = idx;
     const score = scoreMove(db, active, enemy, slot.slug);
     if (score > 0 && (!attack || score > attack.score)) attack = { idx, score };
@@ -412,7 +415,10 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         settleExpGains(db, rs, res.battle.expGains, out);
         advance();
       } else if (res.outcome === 'lose') {
-        await heal(true);
+        // Whiteout: free heal at the last visited Pokémon Center (0 P), the road keeps its progress.
+        whiteoutToCenter(db, rs, world);
+        out.centerHeals += 1;
+        out.progressed = true;
         out.reason = 'whiteout';
         break;
       }
@@ -427,8 +433,10 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const party = (rs.party || []).filter(isFighter);
     if (party.length > 0) {
       if (!party.some((m) => m.hp > 0)) {
-        // Reloaded on the whiteout screen: recover first, then play on.
-        await heal(true);
+        // Reloaded on the whiteout screen: recover first (free, at the last Pokémon Center), then play on.
+        whiteoutToCenter(db, rs, world);
+        out.centerHeals += 1;
+        out.progressed = true;
         continue;
       }
       const avg = party.reduce((sum, m) => sum + hpRatio(m), 0) / party.length;
