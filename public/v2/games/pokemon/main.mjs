@@ -450,19 +450,21 @@ export async function mount(host, api) {
     const stage = summary.stage;
     const regionInfo = (db.regions || []).find((r) => r.id === (save.currentRegion || 'sinnoh'));
     const ch = stage ? (db.story.chapters || []).find((c) => c.chapter === stage.chapter) : null;
-    stageUI.updateHeader({
-      regionName: regionInfo?.nameKo || '신오지방',
-      locationKo: flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || '신오지방',
-      chapterTitle: ch ? `${ch.chapter}장` : '',
-      points: api?.points?.balance?.() ?? 0,
-      money: rs.money || 0,
-      badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
-      repelRemaining: rs.repelRemaining || 0,
-      repelActiveType: rs.repelActiveType,
-      devMode: devOn(),
-      speedMode: save.speedMode === true,
-      devNoWild: devOn() && rs.devNoWild === true,
-      progress: buildProgressMeta(stage, summary, rs),
+    keepScroll(host, () => {
+      stageUI.updateHeader({
+        regionName: regionInfo?.nameKo || '신오지방',
+        locationKo: flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || '신오지방',
+        chapterTitle: ch ? `${ch.chapter}장` : '',
+        points: api?.points?.balance?.() ?? 0,
+        money: rs.money || 0,
+        badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
+        repelRemaining: rs.repelRemaining || 0,
+        repelActiveType: rs.repelActiveType,
+        devMode: devOn(),
+        speedMode: save.speedMode === true,
+        devNoWild: devOn() && rs.devNoWild === true,
+        progress: buildProgressMeta(stage, summary, rs),
+      });
     });
   }
 
