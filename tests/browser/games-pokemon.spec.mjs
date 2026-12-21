@@ -1559,7 +1559,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await expect(page.locator('[data-pk-gate]')).toHaveCount(4);
   const canalaveGate = page.locator('[data-pk-gate="ch09_route_218_canalave"]');
   await expect(canalaveGate).toBeDisabled();
-  await expect(canalaveGate).toContainText(/배지 5개 이상.*봉신마을/);
+  await expect(canalaveGate).toContainText(/배지 5개.*봉신마을/);
   await snap(page, '02_town_jubilife_gates.png');
 
   const jubilifeMap = await assertTownMap('JUBILIFE_CITY');

@@ -357,8 +357,7 @@
     "direction": "forward",
     "kind": "story",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -379,8 +378,7 @@
     "direction": "forward",
     "kind": "story",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -389,8 +387,7 @@
     "direction": "south",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -401,8 +398,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -413,8 +409,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -431,8 +426,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -449,8 +443,7 @@
     "direction": "east",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -466,7 +459,7 @@
     "kind": "route",
     "unlock": {
      "requireBadgeCount": 1,
-     "lockReasonKo": "배지 1개 이상이 필요합니다"
+     "lockReasonKo": "배지 1개가 있어야 열려요"
     }
    },
    {
@@ -477,7 +470,7 @@
     "unlock": {
      "requireBadgeCount": 5,
      "requireStageCleared": "ch08_celestic_ruins",
-     "lockReasonKo": "배지 5개 이상 + 봉신마을 클리어 후 열립니다"
+     "lockReasonKo": "배지 5개와 봉신마을 이후에 열려요"
     }
    }
   ],
@@ -488,8 +481,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -506,8 +498,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -524,8 +515,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -548,8 +538,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -566,8 +555,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -584,8 +572,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -602,8 +589,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -620,8 +606,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -638,8 +623,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -656,7 +640,7 @@
     "unlock": {
      "requireBadgeCount": 7,
      "requireStageCleared": "ch12_galactic_hq",
-     "lockReasonKo": "배지 7개 이상 + 갤럭시단 본부 클리어 후 열립니다"
+     "lockReasonKo": "배지 7개와 갤럭시단 본부 이후에 열려요"
     }
    }
   ],
@@ -667,8 +651,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -685,8 +668,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -703,8 +685,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -721,8 +702,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -739,8 +719,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -757,8 +736,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -775,8 +753,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -793,8 +770,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -811,8 +787,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -829,8 +804,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -847,8 +821,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -865,8 +838,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -883,8 +855,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -901,8 +872,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -919,8 +889,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -937,8 +906,7 @@
     "direction": "forward",
     "kind": "story",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -955,8 +923,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -973,8 +940,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -991,8 +957,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1009,8 +974,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1027,8 +991,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1045,8 +1008,7 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1063,8 +1025,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1081,8 +1042,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1099,8 +1059,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1117,8 +1076,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1135,8 +1093,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1153,8 +1110,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1171,8 +1127,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -1183,8 +1138,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -1195,8 +1149,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -1207,8 +1160,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -1219,8 +1171,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -1237,8 +1188,7 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "이 구역을 먼저 클리어하세요"
+     "requireCurrentCleared": true
     }
    },
    {
