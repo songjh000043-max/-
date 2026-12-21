@@ -131,6 +131,8 @@ export function createTownMapView({ visited, currentId = '', flyUnlocked = false
 
   let selected = null;
   let lastPointerType = 'mouse';
+  let tapInProgress = false;
+  let selectedBeforeTap = null;
   const zoneByEntry = new Map();
 
   const stateOf = (entry) => {
@@ -220,16 +222,30 @@ export function createTownMapView({ visited, currentId = '', flyUnlocked = false
     }
     if (entry.flyable) zone.appendChild(h('span', 'pk-tmap-cursor'));
 
-    zone.addEventListener('pointerdown', (e) => {
-      lastPointerType = e.pointerType || 'mouse';
-    });
+    const markTapStart = (pointerType) => {
+      lastPointerType = pointerType || 'mouse';
+      if (!tapInProgress) {
+        selectedBeforeTap = selected;
+        tapInProgress = true;
+      }
+    };
+    const clearTap = () => {
+      tapInProgress = false;
+      selectedBeforeTap = null;
+    };
+    zone.addEventListener('touchstart', () => markTapStart('touch'), { passive: true });
+    zone.addEventListener('pointerdown', (e) => markTapStart(e.pointerType || 'mouse'));
+    zone.addEventListener('pointercancel', clearTap);
+    zone.addEventListener('touchcancel', clearTap, { passive: true });
     zone.addEventListener('focus', () => select(entry));
-    zone.addEventListener('click', () => {
-      const wasSelected = selected === entry;
+    zone.addEventListener('click', (e) => {
+      const isTouch = e.detail > 0 && lastPointerType === 'touch';
+      const wasSelected = isTouch ? selectedBeforeTap === entry : selected === entry;
+      clearTap();
       select(entry);
       if (!canFly(entry)) return;
       // Touch has no hover: the first tap shows the place, the second tap flies.
-      if (lastPointerType === 'touch' && !wasSelected) return;
+      if (isTouch && !wasSelected) return;
       onFly(entry.flyId);
     });
     zoneByEntry.set(entry, zone);
