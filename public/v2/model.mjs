@@ -24,7 +24,8 @@ export async function attachMedia(s,data){if(typeof data!=='string'||!MEDIA_DATA
 export function optionNotesFor(c,n){const src=Array.isArray(c?.optionNotes)?c.optionNotes:[];const out=Array.from({length:n??arr(c?.options).length},(_,i)=>String(src[i]??'').trim());return out.some(Boolean)?out:null}
 export function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia),...arr(c.optionMedia).flatMap(x=>arr(x))].filter(x=>typeof x==='string')}
 export async function migrateLegacy(old){
- if(old?.schema===2){const s=clone(old);validate(s);return s}
+ // photos are kept as they are (2026-12-22: copying ~54MB of photo text each time the saved copy was opened left two copies in an iPhone's memory)
+ if(old?.schema===2){const {media,...rest}=old,c=clone(rest),s={};for(const k of Object.keys(old))s[k]=k!=='media'?c[k]:media&&typeof media==='object'&&!Array.isArray(media)?Object.fromEntries(Object.entries(media).map(([h,v])=>[h,v&&typeof v==='object'?{...v}:v])):clone(media);validate(s);return s}
  if(!old||!Array.isArray(old.cards))throw Error('지원하지 않는 이전 데이터 형식');
  const s=empty(),names=[...new Set([...arr(old.decks),...old.cards.map(c=>c.category)])],map=new Map();
  for(const f of arr(old.folders)){if(typeof f?.id!=='string'||!f.id||typeof f.name!=='string')throw Error('폴더 정보 손상');s.folders.push({id:f.id,name:f.name,parentId:null,color:DEFAULT_FOLDER_COLOR,createdAt:f.createdAt||0,star:false})}

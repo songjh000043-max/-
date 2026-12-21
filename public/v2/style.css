@@ -3453,3 +3453,6 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 @media(max-width:520px){#bootAsk{flex-wrap:wrap}#bootAsk>div{width:100%}#bootAsk button{flex:1}}
 @keyframes dc-ask-in{from{opacity:0;transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){#bootAsk{animation:none}}
+
+/* 2026-12-22: no pull-to-refresh / page bounce (a pull down while studying on an iPhone reloaded the page and threw the study back to the loading screen) */
+html,body{overscroll-behavior-y:none}

@@ -1826,6 +1826,32 @@ test('불러오는 동안 학습: leaving the study before the save is in shows 
  await page.locator('.boot-state [data-boot-study="bd"]').click();await expect(page.locator('.active-study')).toBeVisible();
 });
 
+test('불러오는 동안 학습: answers survive a reload in the middle of the load — put back into the next study, or into the newest save (2026-12-22)',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);const K='v2:account:sim';
+ const deck=(id,name)=>({id,name,folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false}}),card=(id,deckId,q)=>({id,deckId,type:'text',front:q,back:'답 '+q,frontMedia:[],backMedia:[]});
+ const local={schema:2,folders:[],decks:[deck('bd','기다림 덱')],cards:[card('b1','bd','하나'),card('b2','bd','둘'),card('b3','bd','셋')],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ const server=structuredClone(local);server.ratings.b3='missed'; // the other device answered b3
+ const idb=k=>page.evaluate(k=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get(k);g.onsuccess=()=>ok(g.result??null)}}),k);
+ const studyOne=async()=>{await page.evaluate(()=>localStorage.setItem('dc-boot-deck','bd'));await page.evaluate(([s,k])=>window.__dcBootSim.start(s,k),[local,K]);
+  await page.locator('.boot-state [data-boot-study="bd"]').click();await expect(page.locator('.active-study')).toContainText('하나');
+  await page.keyboard.press('KeyW');await page.keyboard.press('KeyR');await expect(page.locator('.active-study')).toContainText('둘');
+  await expect.poll(async()=>JSON.stringify((await idb(K+':boot-pending'))?.delta?.ratings||null)).toBe(JSON.stringify({b1:[null,'known']}));
+  await page.reload();await expect(page.locator('#main h1')).toHaveText('홈')};
+ // 1) studied again while it loads: the answer and the place come back
+ await studyOne();
+ await page.evaluate(([s,k])=>window.__dcBootSim.start(s,k),[local,K]);await page.locator('.boot-state [data-boot-study="bd"]').click();
+ await expect(page.locator('.active-study')).toContainText('둘');await expect(page.locator('#toast, .toast').filter({hasText:'지난번에 기다리며 푼 기록을 이어서 불러왔어요'}).first()).toBeVisible();
+ await page.evaluate(([s,k])=>window.__dcBootSim.finish(s,k),[server,K]);await expect(page.locator('.active-study')).toContainText('둘');
+ await expect.poll(async()=>{const r=await idb(K);return JSON.stringify([r?.ratings?.b1,r?.ratings?.b3])}).toBe(JSON.stringify(['known','missed']));
+ await expect.poll(()=>idb(K+':boot-pending')).toBe(null);
+ // 2) not studied again: the answer goes into the newest save when it is in
+ await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');await page.evaluate(k=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const t=r.result.transaction('data','readwrite');t.objectStore('data').delete(k);t.oncomplete=ok}}),K);
+ await studyOne();
+ await page.evaluate(([s,k])=>window.__dcBootSim.start(s,k),[local,K]);await expect(page.locator('.boot-state [data-boot-study="bd"]')).toBeVisible();
+ await page.evaluate(([s,k])=>window.__dcBootSim.finish(s,k),[server,K]);
+ await expect.poll(async()=>{const r=await idb(K);return JSON.stringify([r?.ratings?.b1,r?.ratings?.b3])}).toBe(JSON.stringify(['known','missed']));
+ await expect.poll(()=>idb(K+':boot-pending')).toBe(null);
+});
 test('불러오는 동안 학습: a download that hits a wall while studying asks on top of the card — the study is not thrown back to the loading screen (2026-12-21)',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);
  const local={schema:2,folders:[],decks:[{id:'bd',name:'기다림 덱',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'bd',type:'text',front:'하나',back:'1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
