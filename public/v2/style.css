@@ -1,7 +1,7 @@
 :root{--dc-css-release:378}
-:root{--bg:#f6f8f6;--surface:#fff;--sub:#edf2ee;--ink:#21382e;--muted:#66776c;--line:#dce6df;--brand:#24755f;--accent:#d8eee1;--bad:#ab4747;--good:#28794b;--head:#19352f;--shadow:0 10px 30px #172b2020;color-scheme:light}html[data-theme=dark]{--bg:#161c19;--surface:#222b26;--sub:#2c3730;--ink:#e5eee8;--muted:#a3b4aa;--line:#3b4a40;--brand:#388d72;--accent:#304d3e;--bad:#f09696;--good:#92d7ab;--head:#1a3027;--shadow:0 10px 30px #0005;color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}button,input,textarea,select{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 12px;cursor:pointer;font-weight:600}@media(hover:hover){button:hover{background:var(--sub)}}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.primary{background:var(--brand);color:white;border-color:var(--brand)}@media(hover:hover){.primary:hover{filter:brightness(1.08);background:var(--brand)}}.danger{color:var(--bad)}.icon{border:0;background:transparent;color:var(--muted);height:34px;width:34px;padding:5px;display:inline-grid;place-items:center;flex:none;font-size:19px}.icon svg{width:20px;height:20px}@media(hover:hover){.icon:hover{background:var(--sub);color:var(--ink)}}.icon.star-on{color:#e9b949}.grip{touch-action:none;user-select:none;cursor:grab;width:32px;height:42px}.grip svg{height:26px;width:26px}.muted{color:var(--muted)}.small{font-size:12px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between}.end{justify-content:flex-end}.stack{display:grid;gap:12px}.grow{flex:1;min-width:0}.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.7px}h2{font-size:19px}h3{font-size:15px}label{display:block;font-weight:650;font-size:13px;margin:8px 0 5px}input:not([type=checkbox],[type=radio],[type=color]),textarea,select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 11px}input[type=checkbox]{accent-color:var(--brand);width:16px;height:16px}input[type=color]{width:33px;height:33px;border:0;background:transparent;padding:2px}textarea{resize:vertical}header{position:sticky;top:0;z-index:5;background:var(--head);color:#eef6f1;display:flex;align-items:center;gap:10px;padding:12px 20px;min-height:60px}header .icon{color:#d7e6dc}@media(hover:hover){header .icon:hover{background:#ffffff15}}header button{background:#ffffff12;border-color:#ffffff25;color:inherit}header .brand{background:none;border:0;font-size:16px;letter-spacing:.06em;white-space:nowrap;padding:5px 8px}.brand small{opacity:.55;font-size:10px}.searchbar{display:flex;align-items:center;background:#ffffff13;border:1px solid #ffffff18;gap:8px;border-radius:12px;padding:0 10px;flex:1;max-width:620px;margin:0 auto;color:inherit}.searchbar input{background:transparent!important;border:0!important;color:white;padding:9px 0}.searchbar input::placeholder{color:#bbd1c2}.searchbar span{font-size:23px}#menu{display:none}#shell{display:grid;grid-template-columns:205px minmax(0,1fr);min-height:calc(100vh - 65px)}aside{padding:19px 13px;position:sticky;top:65px;height:calc(100dvh - 65px);display:flex;flex-direction:column;gap:16px;border-right:1px solid var(--line);background:var(--bg)}.new{padding:13px 16px;text-align:left;font-size:15px;box-shadow:var(--shadow)}nav{display:grid;gap:4px}nav button{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;padding:11px 13px;font-weight:500}nav button svg{height:19px;width:19px}nav button.active{background:var(--accent);color:var(--ink);font-weight:700}.sync{margin-top:auto;color:var(--muted);font-size:12px;display:grid;gap:5px}.sync button{font-size:12px}main{padding:24px 26px 60px;max-width:1400px;width:100%;min-width:0;margin:auto;align-self:start}.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}.empty{text-align:center;padding:45px 12px;color:var(--muted)}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0}.toolbar select{width:auto;max-width:165px}.crumb{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.crumb button{border:0;background:none;padding:7px;font-weight:600}@media(hover:hover){.crumb button:hover{background:var(--sub)}}.foldergrid,.deckgrid{display:grid;gap:12px}.foldergrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:12px 0 25px}.deckgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.foldertile{display:flex;gap:4px;align-items:center;min-height:65px;padding:7px;background:var(--sub);border:1px solid transparent;border-radius:12px;min-width:0}.folder-open{display:flex;align-items:center;gap:9px;min-width:0;flex:1;text-align:left;border:0;background:none;padding:3px 0}.folder-art{flex:none;width:38px;height:34px}.foldertile .icon{width:27px}.foldertile .icon svg{width:17px;height:17px}.foldertile .grip svg{width:22px;height:22px}.decktile{border:1px solid var(--line);border-top:4px solid var(--item-color);background:var(--surface);border-radius:13px;padding:13px;display:grid;gap:11px;min-width:0}.decktile h3{font-size:16px}.tilehead{display:flex;align-items:center;gap:2px}.tilehead .icon{width:30px}.studybuttons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.studybuttons button{font-size:12px;padding:10px 3px;white-space:nowrap}.bar{height:6px;background:var(--sub);border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--item-color,var(--brand));border-radius:10px}.library-list{display:grid;grid-template-columns:1fr!important;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.library-list>*{border-radius:0;border:0;border-bottom:1px solid var(--line);background:var(--surface)}.library-list>*:last-child{border-bottom:0}.library-list .decktile{grid-template-columns:minmax(0,1.4fr) minmax(90px,.7fr) minmax(195px,1fr);align-items:center;border-left:4px solid var(--item-color);gap:15px}.library-list .foldertile{padding:8px 12px}.selected{outline:2px solid var(--brand);outline-offset:-2px}.drop-target{outline:2px solid var(--brand)!important;background:var(--accent)!important;outline-offset:2px}.drag-placeholder{opacity:.16}.drag-ghost{position:fixed!important;pointer-events:none!important;z-index:1000!important;top:0!important;left:0!important;margin:0!important;box-shadow:var(--shadow);opacity:.97;will-change:transform;transform-origin:top left}.cardrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);min-height:60px}.cardrow:last-child{border:0}.cardrow .thumb{width:55px;height:45px;object-fit:contain;border-radius:4px;vertical-align:middle}.tag{font-size:11px;background:var(--sub);color:var(--muted);padding:3px 6px;border-radius:5px}.editarea{max-width:1020px;margin:auto}.rich{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}.formatbar{display:flex;gap:3px;align-items:center;padding:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}.formatbar button{padding:6px 9px}.contentedit{min-height:125px;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;outline:none}.mediaarea{display:flex;flex-wrap:wrap;gap:9px;margin:8px 0}.mediaitem{position:relative;border:1px solid var(--line);border-radius:8px;padding:5px;display:grid;gap:4px;max-width:160px}.mediaitem img{width:140px;height:100px;object-fit:contain}.dropzone{padding:16px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--muted);cursor:pointer}.study{max-width:820px;margin:auto}.question{min-height:220px;padding:24px;display:grid;gap:16px;align-content:center;overflow-wrap:anywhere}.question img{display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:auto}.question .prompt{font-size:clamp(18px,2.7vw,26px);white-space:pre-wrap}.choice{display:flex;text-align:left;gap:10px;align-items:center;width:100%;padding:13px}.choice.chosen{border-color:var(--brand);background:var(--accent)}.choice.right{border-color:var(--good);color:var(--good)}.choice.wrong{border-color:var(--bad);color:var(--bad)}.blank{border:0;background:var(--accent);color:var(--ink);padding:1px 8px;display:inline;min-width:60px}.blank.revealed{color:var(--good)}.answer{background:var(--sub);border-radius:10px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}.resultrow{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 0}.resultrow:last-child{border:0}.resultrow button.link{border:0;background:none;text-align:left;flex:1;min-width:0}.palette{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.swatch{border:2px solid transparent;border-radius:50%;width:32px;height:32px;padding:0}.swatch.on{outline:2px solid var(--ink);outline-offset:2px}.wide-table{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}td textarea{min-width:130px}dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,580px);max-height:90dvh;padding:20px;box-shadow:var(--shadow)}dialog::backdrop{background:#10271d80}#modalBody{margin:18px 0}#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:50;background:var(--head);color:white;border-radius:10px;padding:12px 16px;box-shadow:var(--shadow);max-width:94vw;display:flex;align-items:center;gap:12px}#toast button{background:#ffffff20;color:white;border-color:#ffffff30}#toast[hidden],[hidden]{display:none!important}.check-label{display:flex;gap:7px;align-items:center;font-weight:500;margin:5px 0}.imagewrap{position:relative;display:inline-block;max-width:100%;line-height:0}.imagewrap img{width:100%;height:auto;max-height:none}.imagewrap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.imagewrap .mask{position:absolute;background:#e9cc79;border:1px solid #9f843f}.imagewrap .mask.target{background:#df8b7e;border:2px solid #a84d42}.imagewrap .mask.show{background:transparent;border:2px solid #6caa7e}.source{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.guide{line-height:1.8}.guide h3{margin-top:10px}.selectionbar{background:var(--accent);padding:9px 11px;border-radius:10px}.importpreview img{width:100px;max-height:90px;object-fit:contain}@media(max-width:850px){#shell{grid-template-columns:1fr}aside{display:none;position:fixed;top:61px;left:0;z-index:9;height:calc(100dvh - 61px);width:220px;box-shadow:var(--shadow)}aside.open{display:flex}#menu{display:grid}main{padding:18px 14px 45px}header{padding:9px 10px;gap:5px}header .brand{font-size:12px;padding:2px}header .brand small{display:none}header #login{font-size:12px;padding:7px}.library-list .decktile{grid-template-columns:1fr;gap:8px}.foldergrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.deckgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}@media(max-width:480px){header #guide,header #theme{width:26px}header .brand{display:none}.foldertile .icon{width:24px}.foldertile{flex-wrap:wrap}.foldergrid{grid-template-columns:1fr 1fr;gap:6px}.deckgrid{grid-template-columns:1fr}.decktile .tilehead .icon{width:27px}.cardrow{grid-template-columns:auto auto minmax(0,1fr) auto;gap:3px}.cardrow .ops{display:grid;gap:1px}.question{padding:15px}.searchbar{min-width:0}}
+:root{--bg:#f6f8f6;--surface:#fff;--sub:#edf2ee;--ink:#21382e;--muted:#66776c;--line:#dce6df;--brand:#24755f;--accent:#d8eee1;--bad:#ab4747;--good:#28794b;--head:#19352f;--shadow:0 10px 30px #172b2020;color-scheme:light}html[data-theme=dark]{--bg:#161c19;--surface:#222b26;--sub:#2c3730;--ink:#e5eee8;--muted:#a3b4aa;--line:#3b4a40;--brand:#388d72;--accent:#304d3e;--bad:#f09696;--good:#92d7ab;--head:#1a3027;--shadow:0 10px 30px #0005;color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}button,input,textarea,select{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 12px;cursor:pointer;font-weight:600}@media(hover:hover){button:hover{background:var(--sub)}}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.primary{background:var(--brand);color:white;border-color:var(--brand)}@media(hover:hover){.primary:hover{filter:brightness(1.08);background:var(--brand)}}.danger{color:var(--bad)}.icon{border:0;background:transparent;color:var(--muted);height:34px;width:34px;padding:5px;display:inline-grid;place-items:center;flex:none;font-size:19px}.icon svg{width:20px;height:20px}@media(hover:hover){.icon:hover{background:var(--sub);color:var(--ink)}}.icon.star-on{color:#e9b949}.grip{touch-action:none;user-select:none;cursor:grab;width:32px;height:42px}.grip svg{height:26px;width:26px}.muted{color:var(--muted)}.small{font-size:12px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between}.end{justify-content:flex-end}.stack{display:grid;gap:12px}.grow{flex:1;min-width:0}.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.7px}h2{font-size:19px}h3{font-size:15px}label{display:block;font-weight:650;font-size:13px;margin:8px 0 5px}input:not([type=checkbox],[type=radio],[type=color]),textarea,select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 11px}input[type=checkbox]{accent-color:var(--brand);width:16px;height:16px}input[type=color]{width:33px;height:33px;border:0;background:transparent;padding:2px}textarea{resize:vertical}header{position:sticky;top:0;z-index:5;background:var(--head);color:#eef6f1;display:flex;align-items:center;gap:10px;padding:12px 20px;min-height:60px}header .icon{color:#d7e6dc}@media(hover:hover){header .icon:hover{background:#ffffff15}}header button{background:#ffffff12;border-color:#ffffff25;color:inherit}header .brand{background:none;border:0;font-size:16px;letter-spacing:.06em;white-space:nowrap;padding:5px 8px}.brand small{opacity:.55;font-size:10px}.searchbar{display:flex;align-items:center;background:#ffffff13;border:1px solid #ffffff18;gap:8px;border-radius:12px;padding:0 10px;flex:1;max-width:620px;margin:0 auto;color:inherit}.searchbar input{background:transparent!important;border:0!important;color:white;padding:9px 0}.searchbar input::placeholder{color:#bbd1c2}.searchbar span{font-size:23px}#menu{display:none}#shell{display:grid;grid-template-columns:205px minmax(0,1fr);min-height:calc(100vh - 65px)}aside{padding:19px 13px;position:sticky;top:65px;height:calc(100dvh - 65px);display:flex;flex-direction:column;gap:16px;border-right:1px solid var(--line);background:var(--bg)}.new{padding:13px 16px;text-align:left;font-size:15px;box-shadow:var(--shadow)}nav{display:grid;gap:4px}nav button{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;padding:11px 13px;font-weight:500}nav button svg{height:19px;width:19px}nav button.active{background:var(--accent);color:var(--ink);font-weight:700}.sync{margin-top:auto;color:var(--muted);font-size:12px;display:grid;gap:5px}.sync button{font-size:12px}main{padding:24px 26px 60px;max-width:1400px;width:100%;min-width:0;margin:auto;align-self:start}.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}.empty{text-align:center;padding:45px 12px;color:var(--muted)}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0}.toolbar select{width:auto;max-width:165px}.crumb{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.crumb button{border:0;background:none;padding:7px;font-weight:600}@media(hover:hover){.crumb button:hover{background:var(--sub)}}.foldergrid,.deckgrid{display:grid;gap:12px}.foldergrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:12px 0 25px}.deckgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.foldertile{display:flex;gap:4px;align-items:center;min-height:65px;padding:7px;background:var(--sub);border:1px solid transparent;border-radius:12px;min-width:0}.folder-open{display:flex;align-items:center;gap:9px;min-width:0;flex:1;text-align:left;border:0;background:none;padding:3px 0}.folder-art{flex:none;width:38px;height:34px}.foldertile .icon{width:27px}.foldertile .icon svg{width:17px;height:17px}.foldertile .grip svg{width:22px;height:22px}.decktile{border:1px solid var(--line);border-top:4px solid var(--item-color);background:var(--surface);border-radius:13px;padding:13px;display:grid;gap:11px;min-width:0}.decktile h3{font-size:16px}.tilehead{display:flex;align-items:center;gap:2px}.tilehead .icon{width:30px}.studybuttons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.studybuttons button{font-size:12px;padding:10px 3px;white-space:nowrap}.bar{height:6px;background:var(--sub);border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--item-color,var(--brand));border-radius:10px}.library-list{display:grid;grid-template-columns:1fr!important;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.library-list>*{border-radius:0;border:0;border-bottom:1px solid var(--line);background:var(--surface)}.library-list>*:last-child{border-bottom:0}.library-list .decktile{grid-template-columns:minmax(0,1.4fr) minmax(90px,.7fr) minmax(195px,1fr);align-items:center;border-left:4px solid var(--item-color);gap:15px}.library-list .foldertile{padding:8px 12px}.selected{outline:2px solid var(--brand);outline-offset:-2px}.drop-target{outline:2px solid var(--brand)!important;background:var(--accent)!important;outline-offset:2px}.drag-placeholder{opacity:.16}.drag-ghost{position:fixed!important;pointer-events:none!important;z-index:1000!important;top:0!important;left:0!important;margin:0!important;box-shadow:var(--shadow);opacity:.97;will-change:transform;transform-origin:top left}.cardrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);min-height:60px}.cardrow:last-child{border:0}.cardrow .thumb{width:55px;height:45px;object-fit:contain;border-radius:4px;vertical-align:middle}.tag{font-size:11px;background:var(--sub);color:var(--muted);padding:3px 6px;border-radius:5px}.editarea{max-width:1020px;margin:auto}.rich{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}.formatbar{display:flex;gap:3px;align-items:center;padding:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}.formatbar button{padding:6px 9px}.contentedit{min-height:125px;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;outline:none}.mediaarea{display:flex;flex-wrap:wrap;gap:9px;margin:8px 0}.mediaitem{position:relative;border:1px solid var(--line);border-radius:8px;padding:5px;display:grid;gap:4px;max-width:160px}.mediaitem img{width:140px;height:100px;object-fit:contain}.dropzone{padding:16px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--muted);cursor:pointer}.study{max-width:820px;margin:auto}.question{min-height:220px;padding:24px;display:grid;gap:16px;align-content:center;overflow-wrap:anywhere}.question img{display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:auto}.question .prompt{font-size:clamp(18px,2.7vw,26px);white-space:pre-wrap}.choice{display:flex;text-align:left;gap:10px;align-items:center;width:100%;padding:13px}.choice.chosen{border-color:var(--brand);background:var(--accent)}.choice.right{border-color:var(--good);color:var(--good)}.choice.wrong{border-color:var(--bad);color:var(--bad)}.blank{border:0;background:var(--accent);color:var(--ink);padding:1px 8px;display:inline;min-width:60px}.blank.revealed{color:var(--good)}.answer{background:var(--sub);border-radius:10px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}.resultrow{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 0}.resultrow:last-child{border:0}.resultrow button.link{border:0;background:none;text-align:left;flex:1;min-width:0}.palette{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.swatch{border:2px solid transparent;border-radius:50%;width:32px;height:32px;padding:0}.swatch.on{outline:2px solid var(--ink);outline-offset:2px}.wide-table{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}td textarea{min-width:130px}dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,580px);max-height:90dvh;padding:20px;box-shadow:var(--shadow)}dialog::backdrop{background:#10271d80}#modalBody{margin:18px 0}#toast{position:fixed;bottom:max(20px,var(--toast-lift,0px));left:50%;transform:translateX(-50%);z-index:50;background:var(--head);color:white;border-radius:10px;padding:12px 16px;box-shadow:var(--shadow);max-width:94vw;display:flex;align-items:center;gap:12px}#toast button{background:#ffffff20;color:white;border-color:#ffffff30}#toast[hidden],[hidden]{display:none!important}.check-label{display:flex;gap:7px;align-items:center;font-weight:500;margin:5px 0}.imagewrap{position:relative;display:inline-block;max-width:100%;line-height:0}.imagewrap img{width:100%;height:auto;max-height:none}.imagewrap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.imagewrap .mask{position:absolute;background:#e9cc79;border:1px solid #9f843f}.imagewrap .mask.target{background:#df8b7e;border:2px solid #a84d42}.imagewrap .mask.show{background:transparent;border:2px solid #6caa7e}.source{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.guide{line-height:1.8}.guide h3{margin-top:10px}.selectionbar{background:var(--accent);padding:9px 11px;border-radius:10px}.importpreview img{width:100px;max-height:90px;object-fit:contain}@media(max-width:850px){#shell{grid-template-columns:1fr}aside{display:none;position:fixed;top:61px;left:0;z-index:9;height:calc(100dvh - 61px);width:220px;box-shadow:var(--shadow)}aside.open{display:flex}#menu{display:grid}main{padding:18px 14px 45px}header{padding:9px 10px;gap:5px}header .brand{font-size:12px;padding:2px}header .brand small{display:none}header #login{font-size:12px;padding:7px}.library-list .decktile{grid-template-columns:1fr;gap:8px}.foldergrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.deckgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}@media(max-width:480px){header #guide,header #theme{width:26px}header .brand{display:none}.foldertile .icon{width:24px}.foldertile{flex-wrap:wrap}.foldergrid{grid-template-columns:1fr 1fr;gap:6px}.deckgrid{grid-template-columns:1fr}.decktile .tilehead .icon{width:27px}.cardrow{grid-template-columns:auto auto minmax(0,1fr) auto;gap:3px}.cardrow .ops{display:grid;gap:1px}.question{padding:15px}.searchbar{min-width:0}}
 .mask-resize{position:absolute;right:-5px;bottom:-5px;width:14px;height:14px;border:1px solid #826b30;background:#fff;border-radius:3px;cursor:nwse-resize;touch-action:none}
-.progress-track{display:flex;height:9px;border-radius:6px;overflow:hidden;background:#dce2e5;margin:8px 0 6px;gap:0}.progress-track>span{display:block;flex:none;height:100%}.progress-known{background:#397fda}.progress-missed{background:#dc565b}.progress-fresh{background:#dce2e5}html[data-theme=dark] .progress-fresh{background:#48534f}.progress-legend{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:11px;color:var(--muted);line-height:1.4}.progress-legend span{display:inline-flex;align-items:center;gap:4px}.progress-legend i{width:8px;height:8px;display:inline-block;border-radius:2px}.shortcut-settings{display:grid;margin-top:12px}.shortcut-settings>.row{padding:9px 0;border-bottom:1px solid var(--line)}.key-bind{min-width:100px}.key-bind.capturing{outline:2px solid var(--brand)}kbd{font:600 12px/1.3 ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:2px 5px;background:var(--sub);color:var(--ink)}.shortcut-hints{line-height:2.2}
+.progress-track{display:flex;height:9px;border-radius:6px;overflow:hidden;background:#dce2e5;margin:8px 0 6px;gap:0}.progress-track>span{display:block;flex:none;height:100%}.progress-known{background:#397fda}.progress-missed{background:#dc565b}.progress-fresh{background:#dce2e5}html[data-theme=dark] .progress-fresh{background:#48534f}.progress-legend{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:11px;color:var(--muted);line-height:1.4}.progress-legend span{display:inline-flex;align-items:center;gap:4px}.progress-legend i{width:8px;height:8px;display:inline-block;border-radius:2px}.shortcut-settings{display:grid;margin-top:12px}.shortcut-settings>.row{padding:9px 0;border-bottom:1px solid var(--line)}.key-bind{min-width:64px}.key-bind.capturing{outline:2px solid var(--brand)}kbd{font-family:inherit;font-size:12px;font-weight:700;line-height:1.3;border:1px solid var(--line);border-radius:4px;padding:2px 5px;background:var(--sub);color:var(--ink)}.shortcut-hints{line-height:2.2}
 
 /* A coherent, restrained motion and visual system. */
 :root{--motion:160ms;--ease:cubic-bezier(.2,.75,.25,1);--soft-shadow:0 2px 8px #182b2010;--float-shadow:0 8px 25px #182b2015}
@@ -53,7 +53,7 @@ dialog:not([open]){display:none!important;pointer-events:none}
 dialog::backdrop{transition:none!important;animation:dc-backdrop-in 130ms ease both}
 dialog:not([open])::backdrop{pointer-events:none;display:none}
 
-.workshop{max-width:1100px;margin:auto}.workshop-head{position:sticky;top:74px;z-index:2;background:var(--bg);padding:8px 0 13px;border-bottom:1px solid var(--line)}.workshop-head h1{margin-top:10px}.work-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.work-tabs{border-bottom:1px solid var(--line);gap:4px}.work-tabs button{border:0;border-bottom:3px solid transparent;background:transparent;border-radius:8px 8px 0 0;padding:12px 16px}.work-tabs button.active{border-bottom-color:var(--brand);color:var(--brand);background:var(--sub)}.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);margin:0}.switch-row:last-child{border-bottom:0}.switch-row .grow{display:grid;gap:3px}.switch-ui{display:inline-flex;align-items:center;position:relative;gap:7px;flex:none;cursor:pointer}.switch-ui input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}.switch-track{display:block;width:43px;height:25px;border-radius:18px;background:#939f99;padding:3px;transition:background 160ms}.switch-track:after{content:'';display:block;width:19px;height:19px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform 160ms}.switch-ui input:checked+.switch-track{background:var(--brand)}.switch-ui input:checked+.switch-track:after{transform:translateX(18px)}.switch-ui input:focus-visible+.switch-track{outline:2px solid var(--brand);outline-offset:3px}.switch-label{min-width:25px;font-size:10px;color:var(--muted)}.copy-list{max-height:45vh;overflow:auto}.copy-option{display:flex;align-items:center;gap:9px;padding:8px;border-bottom:1px solid var(--line)}.copy-option span{min-width:0;display:grid;gap:3px}.copy-option strong{overflow-wrap:anywhere}.copy-option small{font-weight:400;color:var(--muted)}.studybuttons button{display:grid;gap:2px;justify-items:center;align-content:center;min-height:43px;white-space:normal}.studybuttons button small{font-size:10px;font-weight:500;opacity:.8}.studybuttons .review-red{background:#c63e47;color:white;border-color:#c63e47}.studybuttons .review-red:hover{background:#b9343c}.progress-legend small{font-size:10px;opacity:.8}.progress-legend{gap:4px 9px}.library-list .progress-legend small{display:none}.library-list .decktile{grid-template-columns:minmax(190px,1fr) minmax(220px,.9fr) minmax(245px,1fr)}@media(max-width:850px){.library-list .decktile{grid-template-columns:1fr}.work-meta{grid-template-columns:1fr;gap:10px}.workshop-head{top:61px}.workshop-head .row{gap:5px}}
+.workshop{max-width:1100px;margin:auto}.work-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.work-tabs{border-bottom:1px solid var(--line);gap:4px}.work-tabs button{border:0;border-bottom:3px solid transparent;background:transparent;border-radius:8px 8px 0 0;padding:12px 16px}.work-tabs button.active{border-bottom-color:var(--brand);color:var(--brand);background:var(--sub)}.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);margin:0}.switch-row:last-child{border-bottom:0}.switch-row .grow{display:grid;gap:3px}.switch-ui{display:inline-flex;align-items:center;position:relative;gap:7px;flex:none;cursor:pointer}.switch-ui input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}.switch-track{display:block;width:43px;height:25px;border-radius:18px;background:#939f99;padding:3px;transition:background 160ms}.switch-track:after{content:'';display:block;width:19px;height:19px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform 160ms}.switch-ui input:checked+.switch-track{background:var(--brand)}.switch-ui input:checked+.switch-track:after{transform:translateX(18px)}.switch-ui input:focus-visible+.switch-track{outline:2px solid var(--brand);outline-offset:3px}.switch-label{min-width:25px;font-size:10px;color:var(--muted)}.copy-list{max-height:45vh;overflow:auto}.copy-option{display:flex;align-items:center;gap:9px;padding:8px;border-bottom:1px solid var(--line)}.copy-option span{min-width:0;display:grid;gap:3px}.copy-option strong{overflow-wrap:anywhere}.copy-option small{font-weight:400;color:var(--muted)}.studybuttons button{display:grid;gap:2px;justify-items:center;align-content:center;min-height:43px;white-space:normal}.studybuttons button small{font-size:10px;font-weight:500;opacity:.8}.studybuttons .review-red{background:#c63e47;color:white;border-color:#c63e47}.studybuttons .review-red:hover{background:#b9343c}.progress-legend small{font-size:10px;opacity:.8}.progress-legend{gap:4px 9px}.library-list .progress-legend small{display:none}.library-list .decktile{grid-template-columns:minmax(190px,1fr) minmax(220px,.9fr) minmax(245px,1fr)}@media(max-width:850px){.library-list .decktile{grid-template-columns:1fr}.work-meta{grid-template-columns:1fr;gap:10px}.workshop-head{top:61px}.workshop-head .row{gap:5px}}
 
 .inline-switch{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);background:var(--surface);border-radius:10px;margin:0;font-size:12px}.inline-switch .switch-track{transform:scale(.88)}.study-feedback{text-align:center;font-weight:650;font-size:14px;min-height:20px}.blue{color:#397fda}.red{color:#c63e47}.review-red{background:#c63e47;color:#fff;border-color:#c63e47}.review-red:hover{background:#b9343c}.summary-view{max-width:560px;padding:28px;margin:15px auto}.summary-title{text-align:center;display:grid;gap:7px;justify-items:center}.summary-check{border-radius:50%;background:var(--sub);color:var(--brand);width:48px;height:48px;display:grid;place-items:center;font-size:27px}.summary-ring{width:156px;height:156px;border-radius:50%;background:conic-gradient(#397fda var(--correct),#dc565b 0);display:grid;place-items:center;margin:4px auto}.summary-ring>div{width:130px;height:130px;border-radius:50%;background:var(--surface);display:grid;align-content:center;justify-items:center}.summary-ring strong{font-size:29px}.summary-ring small{font-size:11px;color:var(--muted)}.summary-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 0;border-block:1px solid var(--line)}.summary-stats>div{display:grid;justify-items:center;gap:4px}.summary-stats span{font-size:12px;color:var(--muted)}.summary-stats strong{font-size:18px}
 
@@ -103,9 +103,8 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
  .cardrow{grid-template-columns:40px minmax(0,1fr);gap:3px 6px;align-items:center;padding:10px 0}
  .cardrow:has(input[data-select]){grid-template-columns:24px 36px minmax(0,1fr)}
  .cardrow>.ops{grid-column:2/-1;display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:5px}.cardrow:has(input[data-select])>.ops{grid-column:3/-1}
- .cardrow .ops .icon{width:40px;height:44px}.cardrow h3{white-space:normal;overflow-wrap:anywhere}
- .workshop-head{position:static;padding:4px 0 10px;gap:10px}.workshop-head>div:first-child{min-width:0;flex:1}.workshop-head>div:first-child p{max-width:45ch}.workshop-head>div:last-child{justify-content:flex-end}.workshop-head [data-action=work-commit]{min-height:48px}
- .workshop-head h1{overflow-wrap:anywhere}.work-meta{grid-template-columns:minmax(0,1fr);gap:10px}.work-tabs button{flex:1;min-height:46px}.work-tabs{flex-wrap:nowrap}
+ .cardrow .ops .icon{width:40px;height:44px}
+ .work-meta{grid-template-columns:minmax(0,1fr);gap:10px}.work-tabs button{flex:1;min-height:46px}.work-tabs{flex-wrap:nowrap}
  .workshop .palette{gap:10px}.swatch{width:35px;height:35px;min-height:35px}.switch-row{gap:9px;min-height:68px}
  .editarea,.workshop,.study{min-width:0}.formatbar button{min-height:40px;padding:6px 9px}.formatbar select{width:auto;max-width:100%}.contentedit{padding:11px;min-height:112px}.mediaitem{max-width:calc(50% - 5px);min-width:0}.mediaitem img{max-width:100%;height:100px}.mediaarea{gap:6px}.dropzone{min-height:55px;padding:12px}
  .editor-actions{position:sticky;bottom:0;z-index:3;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);flex-wrap:nowrap}.editor-actions button{flex:1}.desktop-key{display:none}
@@ -113,7 +112,7 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
  .resultrow{gap:5px}.resultrow button.link{padding:7px;min-width:0}.resultrow .tag{white-space:nowrap}.resultrow .grow{min-width:0;overflow-wrap:anywhere}
  dialog{width:min(calc(100vw - 20px),540px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);padding:16px;overscroll-behavior:contain}
  .modal-heading .icon{width:44px;height:44px}.method-tile{min-height:120px}.method-tile:hover{transform:none}.copy-list{max-height:45dvh}
- #toast{bottom:calc(12px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100vw - 24px);z-index:50;font-size:13px}
+ #toast{bottom:max(calc(12px + env(safe-area-inset-bottom,0px)),var(--toast-lift,0px));width:max-content;max-width:calc(100vw - 24px);z-index:50;font-size:13px}
  body[data-route=study] main{padding-top:10px;padding-bottom:0}
  .active-study{display:flex;flex-direction:column;gap:8px;min-height:calc(100dvh - var(--header-h) - 10px)}
  .study-heading{min-height:44px}.study-heading button{padding:8px 12px}
@@ -162,6 +161,7 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
 .unified-tools button[aria-expanded=true]{background:var(--sub);border-color:var(--brand);color:var(--ink)}
 .unified-tools button[aria-expanded=true]>svg{color:var(--brand)}
 .tool-separator{width:1px;height:24px;background:var(--line);margin:0 2px}
+.unified-tools .history-tool{width:38px;padding:0;justify-content:center}.unified-tools [data-action=work-undo]{margin-left:auto}
 .tool-chevron{display:inline-flex;align-items:center;justify-content:center;transition:transform 220ms cubic-bezier(.2,.75,.25,1)}
 .shelf-toggle[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
 .tool-chevron svg{width:13px!important;height:13px!important}
@@ -310,7 +310,7 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
 /* Phone list view is intentionally denser than the card grid. Keep all actions and
    accessible counts; use compact two-line rows instead of full-width card stacks. */
 @media(max-width:600px){
- .deckgrid.library-list{gap:0;border-radius:9px;overflow:hidden}
+ .deckgrid.library-list{gap:0;overflow:hidden}
  .library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-areas:"intro intro" "progress actions";column-gap:8px;row-gap:2px;padding:3px 8px 5px;border-left-width:3px;align-items:center}
  .library-list .deck-intro{grid-area:intro;gap:0}
  .library-list .decktile .tilehead{gap:0;min-height:30px}
@@ -406,7 +406,7 @@ html[data-theme=dark] .folder-symbol{background:#514325;color:#ffda76}
 .decktile .tilehead h3{font-weight:700}
 .foldertile{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--soft-shadow)}
 .folder-open{border:0;background:transparent}
-.library-list{border:1.5px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}
+.library-list{border:1.5px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:hidden}
 .library-list .decktile,.library-list .foldertile{border:0;border-bottom:1.5px solid var(--line);border-radius:0;box-shadow:none}
 .library-list .decktile{border-left:4px solid var(--item-color)}
 .library-list .decktile:last-child,.library-list .foldertile:last-child{border-bottom:0}
@@ -447,8 +447,8 @@ html[data-theme=dark] .folder-symbol{background:#514325;color:#ffda76}
 .switch-ui input:checked+.switch-track{background:var(--lime-edge)}
 dialog{border:2px solid var(--line);border-radius:26px;box-shadow:0 20px 70px #1b2d4945}
 dialog::backdrop{background:#15273c70}
-#toast{background:var(--ink);color:var(--surface);border-radius:16px}
-#toast button{color:inherit;background:transparent;border-color:currentColor;box-shadow:none}
+#toast{background:var(--ink);color:var(--surface);border-radius:16px;word-break:keep-all;overflow-wrap:anywhere}
+#toast button{color:inherit;background:transparent;border-color:currentColor;box-shadow:none;white-space:nowrap;flex:none} /* 실행 취소 stays on one line beside a long message (it broke into two on phones) */
 #sidebarShade:not([hidden]){background:#0000004d;box-shadow:none}
 @media(max-width:850px){
  header .brand{font-size:15px}
@@ -460,7 +460,6 @@ dialog::backdrop{background:#15273c70}
  .library-list .decktile:hover,.library-list .foldertile:hover{box-shadow:none}
 }
 @media(max-width:600px){
- .deckgrid.library-list{border-radius:16px}
  .library-list .decktile{border-left-width:3px}
  .library-list .decktile .tilehead .icon{border-radius:10px}
  .home-heading .home-stats{font-size:11px}
@@ -510,7 +509,7 @@ dialog::backdrop{background:#15273c70}
 
 .choice[aria-pressed=true].right,.choice[aria-pressed=true].wrong{border-width:2px;outline:1px solid currentColor;outline-offset:-3px}
 .choice[aria-pressed=false].right{border-style:dashed}
-.mcq-edit-hint{margin:0;color:var(--muted)}
+.mcq-edit-hint{margin:0;color:var(--muted)}.study-card-head>.mcq-edit-hint{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* One stable navigation row: skip until rated, then continue using the same slot. */
 .study-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
@@ -761,20 +760,60 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .workshop .cardrow{width:100%;min-width:0;max-width:100%;grid-template-columns:auto minmax(0,1fr) auto}
 .workshop .cardrow:has(input[data-select]){grid-template-columns:auto auto minmax(0,1fr) auto}
 .workshop .cardrow>.grow{width:100%;min-width:0;overflow:hidden}
-.workshop .cardrow .card-prompt-preview,.workshop .cardrow p.ellipsis,.workshop .cardrow .origin-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+/* a card is one line — #n · type · title question — answer · photo; on phones and beside the open shelf two lines: question / #n · type · answer (2026-12-23) */
+.workshop .cardrow{min-height:44px;padding-block:1px}
+@media(min-width:851px){.workshop .cardrow .ops .icon{height:36px;min-height:36px}}
+.card-line{display:flex;align-items:center;gap:8px}
+.card-line .cl-q,.card-line .cl-a{display:contents}
+.card-line .card-no,.card-line .tag{order:-1;flex:none;white-space:nowrap;text-align:center}
+.card-line .card-no{min-width:42px}.card-line .tag{min-width:52px}
+.card-line .card-title-preview{flex:0 0 auto;max-width:34%}
+.card-line .card-prompt-preview{flex:0 1 auto;font-size:14px}
+.workshop .cardrow p.card-answer-preview{flex:1 1 0;min-width:22%;font-size:13px}.card-line .card-answer-preview::before{content:'— '}
+.workshop .card-line .origin-label{flex:0 1 auto;max-width:24%;margin-left:auto}
+.card-line>.thumb{flex:none;order:1;width:40px;height:40px;margin-left:auto;object-fit:cover;border-radius:8px}
+.workshop .filtered .cardrow .grip{opacity:.25;pointer-events:none}
+@media(max-width:850px){.workshop .cardrow{min-height:60px}.card-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.card-line .cl-q,.card-line .cl-a{display:flex;align-items:center;gap:6px;min-width:0;grid-column:1}.card-line .card-title-preview{max-width:55%}.card-line .card-no{min-width:0}.card-line .tag{min-width:0}.workshop .cardrow p.card-answer-preview{min-width:0}.card-line .card-answer-preview::before{content:none}.card-line>.thumb{grid-area:1/2/3/3}}
+.shelf-open .card-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.shelf-open .card-line .cl-q{display:grid;gap:1px;grid-column:1;min-width:0}.shelf-open .card-line .cl-a{display:flex;align-items:center;gap:6px;min-width:0;grid-column:1}.shelf-open .card-line .card-title-preview{max-width:100%}.workshop .shelf-open .cardrow p.card-answer-preview{min-width:0}.shelf-open .card-line .card-answer-preview::before{content:none}.shelf-open .card-line>.thumb{grid-area:1/2/3/3}
 .inline-composer{min-width:0;max-width:100%;width:100%;padding:12px;overflow:hidden}
 .inline-compose{max-width:none;width:100%;margin:0;grid-template-columns:minmax(0,1fr)}
 .inline-compose .bulk-card,.inline-compose .bulk-fields>div{min-width:0;max-width:100%}
+.inline-compose>.row.between:first-child>.compose-modes{margin-right:auto}
+@media(max-width:600px){.inline-compose>.row.between:first-child>*{flex:1 1 40%}.inline-compose>.row.between:first-child>.compose-modes{flex-basis:100%;flex-wrap:nowrap}.compose-modes button{flex:1}}
 .compose-modes button[aria-pressed=true]{background:var(--sky-soft);color:var(--sky-ink);border-color:var(--sky)}
 .compose-toggle .tool-chevron{transition:transform 180ms var(--ease)}.compose-toggle[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
 .workshop .attach-panel{animation:none}
 .workshop [data-group=card][inert]{opacity:.65}
-@media(min-width:851px){.workshop-head{top:var(--header-h,74px);isolation:isolate;background:var(--bg);z-index:3;padding-top:12px}.workshop-head::before{content:'';position:absolute;z-index:-1;inset:-4px -2px 0;background:var(--bg);pointer-events:none}}
+/* deck editor head: ← · name · save on one line, pinned on every screen so saving never needs a scroll back up (2026-12-23) */
+.workshop{--wk-top:var(--header-h,74px)}
+.workshop-head{position:sticky;top:var(--wk-top);z-index:4;display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;padding:8px 0;background:var(--bg);isolation:isolate;border-bottom:1px solid var(--line)}
+.workshop-head::before{content:'';position:absolute;z-index:-1;inset:-4px -2px 0;background:var(--bg);pointer-events:none}
+.workshop-head h1{flex:1;min-width:0;font-size:21px;line-height:1.35}
+.workshop-head .work-back{flex:none;gap:6px}
+.workshop-head [data-action=work-commit]{flex:none;min-width:112px}
+.workshop-head [data-action=work-commit]:disabled{background:var(--sub);border-color:var(--line);color:var(--muted);opacity:1}
+/* phones: the header's first row scrolls away while a deck is edited; its search row, this head and the tools stay — under a fifth of the screen */
+@media(max-width:850px){body[data-route=deck] header{top:-48px}.workshop{--wk-top:calc(var(--header-h,107px) - 48px)}.workshop-head{gap:8px;padding:4px 0}.workshop-head .work-back{width:44px;min-height:40px;padding:0;font-size:18px}.workshop-head .work-back span{display:none}.workshop-head h1{font-size:17px}.workshop-head [data-action=work-commit]{min-height:40px;padding:8px 12px}}
+/* the deck's name, and everything else about it folded into one line */
+.work-name{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px}
+.work-name label{margin:0}
+.work-info{display:flex;align-items:center;gap:6px;max-width:360px;min-height:40px;padding:6px 12px;font-size:13px;color:var(--muted);box-shadow:none}
+.work-info-text{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
+.work-info-where{overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:650}
+.work-dot{flex:none;width:12px;height:12px;border-radius:50%}
+.work-info .tool-chevron{margin-left:auto;transition:transform 180ms var(--ease)}.work-info[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
+.work-more{display:grid;gap:12px;min-width:0}
+@media(max-width:600px){.work-name{grid-template-columns:auto minmax(0,1fr);gap:8px 10px;padding:10px 12px}.work-info{grid-column:1/-1;max-width:none;width:100%}}
+/* an empty deck offers its three ways in */
+.work-empty{padding:34px 14px}.work-empty h2{font-size:18px;color:var(--ink)}
+.work-empty-ways{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}.work-empty-ways button{min-height:44px}
+.work-empty-ways svg{width:18px;height:18px}
+.work-nomatch{padding:34px 14px}.work-nomatch[hidden],.cardrow[hidden]{display:none}
+@media(max-width:600px){.work-empty-ways{display:grid}}
 @media(max-width:850px){.workshop .work-split.shelf-open{display:block}.workshop .cardrow{grid-template-columns:40px minmax(0,1fr)}.workshop .cardrow:has(input[data-select]){grid-template-columns:24px 36px minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.compose-toggle .tool-chevron{transition:none}}
+@media(prefers-reduced-motion:reduce){.compose-toggle .tool-chevron,.work-info .tool-chevron{transition:none}}
 
 /* Keep nested rows and the sticky heading opaque throughout route transitions. */
-.workshop .workshop-head{min-width:0;max-width:100%;background:var(--bg)}
 .workshop .work-target>[data-group=card]{width:100%;overflow:hidden}
 .workshop .cardrow>.ops{min-width:0;max-width:100%}
 
@@ -788,11 +827,17 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .active-study .study-type-mcq .answer,.active-study .study-type-basic .answer,.active-study .study-type-cloze .answer{font-size:clamp(15px,1.4vw,19px);line-height:1.55}
 .active-study .study-type-cloze .blank{font:inherit;line-height:1.2;vertical-align:baseline;min-width:3.6em;max-width:100%;padding:.16em .48em;margin:.08em .09em;display:inline-block;border:1.5px solid color-mix(in srgb,var(--sky) 48%,var(--line));border-radius:.45em;background:var(--sky-soft);color:var(--sky-ink);box-shadow:none;white-space:normal;text-align:center;overflow-wrap:anywhere;cursor:pointer}
 .active-study .study-type-cloze .blank:hover{border-color:var(--sky);background:color-mix(in srgb,var(--sky) 16%,var(--surface))}
-.active-study .study-type-cloze .blank.revealed{display:inline;min-width:0;background:var(--accent);color:var(--good);border-color:transparent;box-decoration-break:clone;-webkit-box-decoration-break:clone;font-weight:750}
+.active-study .study-type-cloze .blank.revealed[data-fits]{display:inline-block;min-width:4.6em}
+.active-study .study-type-cloze .blank.revealed:not([data-fits]){display:inline;min-width:0}
+.active-study .study-type-cloze .blank.revealed{background:var(--accent);color:var(--good);border-color:transparent;box-decoration-break:clone;-webkit-box-decoration-break:clone;font-weight:750}
 .blank-dots{letter-spacing:.18em;font-size:.85em;white-space:nowrap;display:inline-block;min-width:2.5em;line-height:1}
 .cloze-status{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0;color:var(--muted);font-size:12px;line-height:1.4}
 .cloze-count{font-weight:750;font-variant-numeric:tabular-nums;color:var(--sky-ink);white-space:nowrap}.cloze-hint{flex:1;min-width:0}.cloze-reset{font-size:12px;padding:5px 9px;min-height:32px;box-shadow:none;background:var(--surface);color:var(--muted)}
 .active-study .study-text-only .study-question-body{display:flex;flex-direction:column;min-height:0}.study-text-only .study-text-stage{flex:1 0 auto}.study-text-only .study-question-body>.answer{flex:none}
+/* the explanation of a blank card opens under the sentence, which stays in the middle where it was read (2026-12-23) */
+.active-study .study-text-stage:has(>.answer){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) auto minmax(min-content,1fr)}
+.study-text-stage:has(>.answer)>.prompt{grid-row:2}
+.study-text-stage>.answer{grid-row:3;align-self:start;width:100%;margin-top:clamp(12px,2.4vh,24px)}
 @media(min-height:500px){
  body[data-route=study]:has(.study-fit) main{padding-top:10px;padding-bottom:10px}
  .active-study:has(>.study-stage>.study-fit){display:flex;flex-direction:column;width:100%;max-width:1250px;height:calc(100dvh - var(--header-h,72px) - 20px);min-height:340px;gap:7px}
@@ -813,12 +858,19 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
    larger question stem), compact padding so two-line choices stay slim, round number
    badges, and Korean wrapping at word boundaries. */
 .active-study .study-type-mcq{--mcq-choice-font:clamp(13px,calc(var(--study-fit-font,22px)*.78),18.5px)}
+@media(min-width:1100px) and (min-height:1000px){.active-study .study-type-mcq{--mcq-choice-font:clamp(13px,calc(var(--study-fit-font,22px)*.78),22px)}}
 /* Never let the flex/grid column squeeze the stem or the choices; overflow is handled by the fit step. */
 .active-study .study-type-mcq .study-question-body>*,.active-study .study-type-mcq .photo-mcq-options>*{flex-shrink:0}
 .active-study .study-type-mcq .study-question-body,.active-study .study-type-mcq .photo-mcq-options{grid-auto-rows:max-content}
 .active-study .study-type-mcq .prompt{word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;margin-bottom:4px}
 .active-study .study-type-mcq .choice{font-size:var(--mcq-choice-font);line-height:1.38;min-height:max(38px,2.75em);padding:.62em .85em .68em;gap:.65em;align-items:center;border-radius:14px;word-break:keep-all;overflow-wrap:anywhere;flex-shrink:0}
 .active-study .study-type-mcq .choice+.choice{margin-top:-2px}
+/* the smallest text still did not fit: slimmer rows before the card has to scroll (app fitText) */
+.active-study .study-type-mcq.fit-tight .choice{min-height:0;padding:.3em .85em .36em}
+.active-study .study-type-mcq.fit-tight .choice+.choice{margin-top:-4px}
+.active-study .study-type-mcq.fit-tight .choice-note{margin-top:0;line-height:1.3}
+/* one row gap before and after grading (it was 8 → 10px, and every choice crept down) */
+@media(min-width:851px){.active-study .question.study-type-mcq>.study-question-body{row-gap:8px}}
 .active-study .study-type-mcq .choice>.choice-no{flex:none;display:grid;place-items:center;width:1.7em;height:1.7em;min-width:0;border-radius:50%;font-size:.8em;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;transition:background-color 160ms var(--ease),color 160ms var(--ease)}
 .active-study .study-type-mcq .choice>.choice-text{flex:1;min-width:0;text-wrap:pretty}
 .active-study .study-type-mcq .choice.chosen>.choice-no{background:var(--ink);color:var(--bg)}
@@ -857,9 +909,9 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 
 /* Lab values from the card's 랩수치 field: a compact grid panel under the question. */
 .active-study .lab-panel{display:block;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;margin:2px 0 4px;padding:.45em .75em;border-radius:12px;background:var(--sub);border:1.5px solid var(--line);font-size:max(12.5px,calc(var(--study-fit-font,20px)*.74));line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);flex-shrink:0}
-.active-study .lab-panel .lab-item{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.active-study .lab-cols{columns:14em auto;column-gap:1.4em}
 .active-study .study-type-basic .lab-panel{max-width:58ch;margin:10px auto 0;width:100%}
-@media(max-width:850px){.active-study .lab-panel{font-size:max(12px,calc(var(--study-fit-font,20px)*.7))}}
+@media(max-width:850px){.active-study .lab-panel{font-size:max(12px,calc(var(--study-fit-font,20px)*.7))}.active-study .lab-cols{columns:2;column-gap:1em}}
 
 /* Quick edit: labs mover and photo thumbnails. */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -922,6 +974,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .jump-dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line)}
 .jump-dot.known{background:var(--known);border-color:var(--known)}
 .jump-dot.missed{background:var(--missed);border-color:var(--missed)}
+.jump-dot.given{background:var(--ink);border-color:var(--ink)}.jump-dot.open{border-color:var(--muted)}
 .jump-dot.seen{background:var(--fresh);border-color:var(--fresh);opacity:.5}
 .jump-empty{margin:18px 0;text-align:center;color:var(--muted);font-size:13px}
 @media(max-width:850px){
@@ -1066,9 +1119,9 @@ h3.deck-inline-edit.deck-inline-input::-webkit-scrollbar{display:none}
 .drive-title svg{width:19px;height:19px;color:var(--brand)}
 @media(max-width:600px){.library-toolbar:has(>.drive-title){flex-wrap:wrap;row-gap:8px}.library-toolbar>.drive-title{flex-basis:100%}}
 /* Deck editing: tools row (and the selection bar in select mode) stay pinned under the title bar while scrolling. */
-.workshop .unified-tools{position:sticky;z-index:3;top:var(--header-h,74px);background:var(--bg);padding:6px 0;margin-block:-6px;box-shadow:0 8px 10px -10px #2a3b5240}
-.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-tools-h,52px) - 6px)}
-@media(min-width:851px){.workshop .unified-tools{top:calc(var(--header-h,74px) + var(--ws-head-h,0px))}.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-head-h,0px) + var(--ws-tools-h,52px) - 6px)}}
+.workshop .unified-tools{position:sticky;z-index:3;top:calc(var(--wk-top) + var(--ws-head-h,0px));background:var(--bg);padding:6px 0;margin-block:-6px;box-shadow:0 8px 10px -10px #2a3b5240}
+.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--wk-top) + var(--ws-head-h,0px) + var(--ws-tools-h,52px) - 6px)}
+@media(max-width:850px){.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--wk-top) + var(--ws-head-h,0px))}} /* phones: while picking, the selection bar slides over the pinned tools instead of adding a row */
 /* Phones: the selection bar is one swipeable line (the tools row keeps wrapping: its drop-down menus must not be clipped). */
 /* Choice photo: magnifier button opens the full-screen viewer (the photo itself still picks the choice). */
 .choice-img{position:relative;display:inline-block;max-width:100%}
@@ -1306,10 +1359,14 @@ body[data-route=study] main{overflow-x:clip}
 .image-viewer .iv-stage img.iv-smooth{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 /* 일괄 채점 결과 */
 .batch-review{max-width:1180px;width:100%;margin:0 auto;gap:14px}
-.batch-head h1{margin:0}.batch-head p{margin:2px 0 0}
+.batch-head{padding-bottom:8px;margin-bottom:-8px}.batch-head h1{margin:0}.batch-head p{margin:2px 0 0}
 .batch-score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.batch-score>div{display:grid;justify-items:center;gap:2px;padding:12px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line)}
+.batch-score>:is(div,button){display:grid;justify-items:center;gap:2px;padding:12px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line)}
 .batch-score strong{font-size:24px;font-weight:850;font-variant-numeric:tabular-nums}.batch-score span{font-size:12px;color:var(--muted);font-weight:700}
+.batch-score>button{font:inherit;color:inherit;min-height:0;box-shadow:none}
+.batch-score>button:not(:disabled):hover{background:var(--sub)}.batch-score>button:disabled{opacity:1;cursor:default}
+.batch-score>button[aria-pressed=true],.batch-score>button[aria-pressed=true]:hover{border-color:var(--ink);background:var(--sub)}
+.batch-review.only-wrong :is(tbody tr,.batch-item):not(.is-wrong,.was-wrong),.batch-review.only-blank :is(tbody tr,.batch-item):not(.is-blank){display:none}
 .batch-score .blue{color:var(--sky-ink)}.batch-score .red{color:var(--bad)}
 .batch-table-wrap{padding:6px 8px;overflow-x:auto}
 .batch-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
@@ -1319,29 +1376,39 @@ body[data-route=study] main{overflow-x:clip}
 .batch-table .bt-q{white-space:normal;width:60%;color:var(--ink)}
 .batch-table tbody tr{cursor:pointer;transition:background-color .15s}.batch-table tbody tr:hover{background:var(--sky-soft)}
 .bt-mark{display:inline-grid;place-items:center;min-width:28px;padding:2px 8px;border-radius:999px;font-weight:850;font-size:12px}
-.is-right .bt-mark{background:color-mix(in srgb,var(--lime) 30%,var(--surface));color:var(--good)}
+.is-right .bt-mark{background:color-mix(in srgb,var(--good) 16%,var(--surface));color:var(--good)}
 .is-wrong .bt-mark{background:color-mix(in srgb,var(--bad) 16%,var(--surface));color:var(--bad)}
 .is-blank .bt-mark{background:var(--sub);color:var(--muted)}
-.batch-item{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;padding:16px;scroll-margin-top:90px;border-left:4px solid var(--line)}
-.batch-item.is-right{border-left-color:var(--lime)}.batch-item.is-wrong{border-left-color:var(--bad)}
+.batch-item{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;padding:16px;border-left:4px solid var(--line)}
+.batch-item.is-right{border-left-color:var(--good)}.batch-item.is-wrong{border-left-color:var(--bad)}
 .bi-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bi-head b{font-size:15px}.bi-head small{color:var(--muted);font-size:11.5px}
 .bi-result{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:var(--sub);color:var(--muted)}
-.is-right .bi-result{background:color-mix(in srgb,var(--lime) 30%,var(--surface));color:var(--good)}.is-wrong .bi-result{background:color-mix(in srgb,var(--bad) 16%,var(--surface));color:var(--bad)}
+.is-right .bi-result{background:color-mix(in srgb,var(--good) 16%,var(--surface));color:var(--good)}.is-wrong .bi-result{background:color-mix(in srgb,var(--bad) 16%,var(--surface));color:var(--bad)}
 .bi-prompt{font-size:15.5px;font-weight:650;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px}
 .bi-photos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.bi-photos img{max-height:150px;max-width:100%;border-radius:8px;border:1px solid var(--line);object-fit:contain;background:var(--surface)}
 .bi-photos.stem img{max-height:220px}
 .bi-choices{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
 .bi-choices li{display:flex;align-items:flex-start;gap:8px;padding:7px 10px;border-radius:12px;border:1.5px solid var(--line);font-size:14px;line-height:1.45}
-.bi-choices li.right{border-color:var(--lime-edge,var(--lime));background:color-mix(in srgb,var(--lime) 16%,var(--surface))}
-.bi-choices li.wrong{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 9%,var(--surface))}
+/* same marks as the choices in 학습 모드: a right answer that was not picked is dashed */
+.bi-choices li.right{border-color:var(--brand);background:var(--accent);color:var(--good)}.bi-choices li.right:not(.picked){border-style:dashed}
+.bi-choices li.wrong{border-color:var(--coral);background:var(--coral-soft);color:var(--bad)}
 .bi-no{flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;font-size:.8em;font-weight:800;background:color-mix(in srgb,currentColor 10%,transparent)}
 .bi-text{flex:1;min-width:0;overflow-wrap:anywhere}
-.bi-tag{flex:none;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink)}
+.bi-tag{flex:none;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--surface);color:var(--sky-ink)}
 .bi-a{border-left:1.5px dashed var(--line);padding-left:16px;font-size:14px;line-height:1.6}
-.bi-answer{margin:0 0 8px;font-weight:750}.bi-answer span{font-size:11.5px;font-weight:800;color:var(--good);background:color-mix(in srgb,var(--lime) 26%,var(--surface));padding:2px 8px;border-radius:999px;margin-right:4px}
+.bi-answer{margin:0 0 8px;font-weight:750}.bi-answer span{font-size:11.5px;font-weight:800;color:var(--good);background:color-mix(in srgb,var(--good) 16%,var(--surface));padding:2px 8px;border-radius:999px;margin-right:4px}
 .batch-foot{justify-content:flex-end}
+.batch-again-row{display:grid;justify-items:center}.batch-again{border:0;background:none;box-shadow:none;min-height:32px;padding:4px 10px;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}.batch-again:hover{background:none;color:var(--ink)}
 .mcq-batch-hint{margin:0 0 2px}
-@media(max-width:850px){.batch-item{grid-template-columns:minmax(0,1fr)}.bi-a{border-left:0;border-top:1.5px dashed var(--line);padding:10px 0 0}.batch-score{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-table .bt-q{display:none}}
+@media(max-width:850px){.batch-item{grid-template-columns:minmax(0,1fr)}.bi-a{border-left:0;border-top:1.5px dashed var(--line);padding:10px 0 0}.batch-score{grid-template-columns:repeat(2,minmax(0,1fr))}
+ /* phone: the question on its own line, 내 답 → 정답 small under it */
+ .batch-table thead{display:none}.batch-table,.batch-table tbody{display:block}
+ .batch-table tr{display:grid;grid-template-columns:26px fit-content(48%) minmax(0,1fr) auto;column-gap:6px;row-gap:1px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line)}.batch-table tr:last-child{border-bottom:0}
+ .batch-table td{padding:0;border:0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .batch-table .bt-no{grid-row:1/3;color:var(--muted);font-weight:700}.batch-table .bt-q{grid-column:2/4;width:auto;white-space:nowrap;font-size:14px;line-height:1.35}
+ .batch-table :is(.bt-mine,.bt-right){grid-row:2;font-size:12px;line-height:1.35;color:var(--muted)}.batch-table .bt-mine{grid-column:2}.batch-table .bt-right{grid-column:3}.batch-table .bt-right::before{content:'→ '}
+ .batch-table .bt-res{grid-column:4;grid-row:1/3}
+}
 /* 다중정답 선택 수: right-aligned next to the choices and stays in view while the choices scroll */
 .active-study .mcq-count{position:relative;z-index:5;align-self:flex-end;justify-self:end;margin:0 0 4px auto;box-shadow:0 3px 10px #10203a1f}
 @media(max-width:850px){.active-study .mcq-count{top:calc(var(--header-h,56px) + 6px)}}
@@ -1362,17 +1429,14 @@ body[data-route=study] main{overflow-x:clip}
 }
 /* mobile deck editing: the tool row stays compact — secondary tools become icon buttons */
 @media(max-width:600px){
- .unified-tools .history-tool span,.unified-tools [data-action="work-export"] span{display:none}
- .unified-tools .history-tool,.unified-tools [data-action="work-export"]{padding-inline:10px}
-}
+ }
 /* small phones: the deck tile head keeps room for the title (export lives in deck editing / selection there) */
-@media(max-width:480px){.decktile .tilehead [data-action="deck-export"]{display:none}}
 .batch-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .summary-view .summary-copy{justify-content:center}
 @media(max-width:600px){.batch-head{flex-direction:column;align-items:stretch;gap:10px}.batch-actions{justify-content:stretch}.batch-actions>button{flex:1}}
 
 /* 주관식 / 사진 주관식: same readable, fitted question size as multiple choice; a roomy answer box */
-.active-study :is(.study-type-text,.study-type-image) .prompt{font-size:var(--study-fit-font,clamp(19px,2vw,28px));line-height:1.45;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;text-wrap:pretty}
+.active-study :is(.study-type-text,.study-type-image) :is(.prompt,.sq-q){font-size:var(--study-fit-font,clamp(19px,2vw,28px));line-height:1.45;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;text-wrap:pretty}
 .active-study :is(.study-type-text,.study-type-image) #studyAnswer{font-size:max(16px,calc(var(--study-fit-font,22px)*.72));padding:.6em .8em;border-radius:14px;min-height:2.6em}
 .active-study :is(.study-type-text,.study-type-image).study-fit .study-question-body img{max-height:var(--fit-img-h,32vh);width:auto;max-width:100%;object-fit:contain}
 .active-study :is(.study-type-text,.study-type-image) .study-question-body{grid-auto-rows:max-content;align-content:start}
@@ -1439,7 +1503,7 @@ body[data-route=study] main{overflow-x:clip}
 .deckgrid:not(.library-list) .decktile .tilehead{flex-wrap:wrap;align-items:center;row-gap:0}
 .deckgrid:not(.library-list) .decktile .tilehead .deck-title-group{flex:1 1 calc(100% - 46px);align-items:baseline;flex-wrap:wrap;column-gap:6px;row-gap:0;overflow:visible}
 .deckgrid:not(.library-list) .decktile .tilehead .deck-title-group h3{white-space:normal;overflow:hidden;text-overflow:clip;overflow-wrap:anywhere;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;font-size:16px}
-.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:32px;height:32px;min-height:32px;padding:6px;margin-top:2px}
+.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:clamp(28px,calc(100%/11),32px);height:32px;min-height:32px;padding:6px 0;margin-top:2px} /* ☆ + the ten of the 덱 메뉴 on one line */
 .deckgrid:not(.library-list) .decktile .tilehead>.icon[data-action="star"]{margin-left:auto}
 .deckgrid:not(.library-list) .decktile .tilehead>.grip{align-self:flex-start;margin-top:1px}
 /* 다른 덱에서 가져오기: 내 드라이브 / 공유 드라이브를 별도 칸으로 */
@@ -1496,8 +1560,8 @@ body[data-route=study] main{overflow-x:clip}
  .deckgrid.library-list .deck-description[contenteditable]+.deck-desc-pop{display:none}
  .deckgrid.library-list{overflow:visible}
  /* the list no longer clips (so the drop-down can show): round the end rows themselves */
- .deckgrid.library-list>.decktile:first-child{border-top-left-radius:16px;border-top-right-radius:16px}
- .deckgrid.library-list>.decktile:last-child{border-bottom-left-radius:16px;border-bottom-right-radius:16px}
+ .deckgrid.library-list>.decktile:first-child{border-top-left-radius:calc(var(--radius) - 1px);border-top-right-radius:calc(var(--radius) - 1px)}
+ .deckgrid.library-list>.decktile:last-child{border-bottom-left-radius:calc(var(--radius) - 1px);border-bottom-right-radius:calc(var(--radius) - 1px)}
 }
 /* Deck descriptions (user 2026-12-11): line breaks show as typed; at most 2 lines, then "…" (list rows: 1 line, or 2 when any deck in the list needs 2 — app
    markClampedDescriptions sets .desc-two so every row keeps the same height). The full text drops down on hover when cut. Editing shows everything. */
@@ -1747,6 +1811,9 @@ body[data-route=study] main{overflow-x:clip}
 .cz-count{font-weight:800;color:var(--sky-ink);background:var(--sky-soft);padding:2px 9px;border-radius:999px}
 .cz-count.none{color:var(--muted);background:var(--sub)}
 .cz-hint b{color:var(--ink);font-weight:700}
+.cz-need{display:none;color:var(--bad);font-weight:700}
+.cz-foot.need .cz-need{display:inline}
+.cz-foot.need .cz-hint{display:none}
 .cz-pop{position:absolute;z-index:30;filter:drop-shadow(0 6px 14px #0003);animation:cz-pop-in .14s ease-out}
 .cz-pop::after{content:'';position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:var(--ink);transform:translateX(-50%) rotate(45deg);border-radius:2px}
 .cz-pop.below::after{bottom:auto;top:-5px}
@@ -1797,7 +1864,6 @@ body[data-route=study] main{overflow-x:clip}
  .shelf-panel,.shelf-open .work-target{height:calc(100dvh - var(--header-h,64px) - var(--ws-head-h,0px) - var(--ws-tools-h,56px) - 18px);max-height:none;min-height:400px}
  .shelf-divider{height:calc(100dvh - var(--header-h,64px) - var(--ws-head-h,0px) - var(--ws-tools-h,56px) - 18px);min-height:400px}
 }
-@media(min-width:851px){.workshop:has(.work-split.shelf-open) .workshop-head p.small{display:none}}
 /* shelf cards: one slim line each — [☐][⋮⋮][#n][문제 한 줄…][유형][●][보기] (user 2026-12-12 '한 화면에 더 많이, 한 줄만') */
 .shelf-card{min-height:38px;padding:4px 6px;gap:7px;border-radius:8px}
 .shelf-card .grow{display:flex;align-items:center;gap:7px;min-width:0}
@@ -1900,8 +1966,9 @@ body[data-route=study] main{overflow-x:clip}
 .shelf-open .work-target .card-prompt-preview{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
 .shelf-tree .shelf-branch .branch-toggle .grow{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
 @media(min-width:851px) and (max-width:1099px){.study-stage>.study-arrow{width:44px}.study-stage{gap:10px}}
-/* half-screen / tablet deck editing: undo·redo become icons so the tool row stays on one line */
-@media(min-width:601px) and (max-width:1099px){.unified-tools .history-tool span{display:none}.unified-tools .history-tool{padding-inline:9px}.unified-tools .tool-separator{display:none}.unified-tools button{padding-inline:8px}}
+/* half-screen / tablet deck editing: tighter buttons and short names so the tool row stays on one line */
+@media(min-width:601px) and (max-width:1099px){.unified-tools :is(.tool-separator,.tool-chevron){display:none}.unified-tools button{padding-inline:8px}}
+@media(min-width:601px) and (max-width:1180px){.unified-tools>button:not(.attach-main) .t-long{display:none}.unified-tools>button:not(.attach-main) .t-short{display:inline}}
 /* Home list layout (2026-12-12 '새 폴더가 밑의 덱이랑 붙어 있어 위계가 안 보여'): each '+ 새 …' row hangs right under its own list,
    and the folder group and the deck group are set apart by a clear gap */
 .foldergrid.library-list{margin:12px 0 6px}
@@ -2026,8 +2093,7 @@ body[data-route=study] main{overflow-x:clip}
 /* ===== Phone deck editor (2026-12-12 '모바일 버튼이 너무 많아 → 三 뒤로') ===== */
 .unified-tools .t-short,.unified-tools .tools-more,.cardrow>.tile-more{display:none}
 @media(max-width:850px){
- .workshop .workshop-head h1{font-size:21px;line-height:1.25}
- .workshop .cardrow{grid-template-columns:40px minmax(0,1fr) auto!important;align-items:center;row-gap:4px;padding-block:8px}
+ .workshop .cardrow{grid-template-columns:40px minmax(0,1fr) auto!important;align-items:center;row-gap:4px}
  .workshop .cardrow:has(input[data-select]){grid-template-columns:24px 36px minmax(0,1fr) auto!important}
  .workshop .cardrow>.tile-more{display:inline-grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border-radius:11px;background:transparent;border:0;box-shadow:none;color:var(--muted)}
  .workshop .cardrow>.tile-more svg{width:20px;height:20px}
@@ -2045,10 +2111,7 @@ body[data-route=study] main{overflow-x:clip}
  .unified-tools .history-tool{order:5}
  .unified-tools .tools-more{display:inline-grid!important;place-items:center;order:6;width:40px;padding:0!important;margin-left:auto}
  .unified-tools .tools-more svg{width:20px;height:20px}
- .unified-tools>[data-action="select-mode"],.unified-tools>[data-action="work-export"]{display:none!important;order:8}
- .unified-tools.more-open::after{content:'';flex-basis:100%;order:7}
- .unified-tools.more-open>[data-action="select-mode"],.unified-tools.more-open>[data-action="work-export"],.unified-tools>[data-action="select-mode"][aria-expanded=true]{display:inline-flex!important;animation:dc-more-in .18s ease-out}
- .unified-tools.more-open>[data-action="work-export"] span{display:inline!important}
+ .unified-tools>[data-action="select-mode"],.unified-tools>[data-action="work-export"]{display:none!important}
  .unified-tools.more-open .tools-more{background:var(--sub)}
 }
 @media(max-width:850px){
@@ -2084,9 +2147,8 @@ body[data-route=study] main{overflow-x:clip}
 .swipe-peek .peek-end b{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--sub);font-size:28px}
 /* ===== Phone 三 → vertical menu under the button (2026-12-12 '세줄 밑에 세로로') ===== */
 @media(max-width:850px){
- .foldergrid.library-list .foldertile.more-open::after,.deckgrid.library-list .decktile.more-open .tilehead::after,.unified-tools.more-open::after{display:none!important;content:none!important}
+ .foldergrid.library-list .foldertile.more-open::after,.deckgrid.library-list .decktile.more-open .tilehead::after{display:none!important;content:none!important}
  .foldergrid.library-list .foldertile.more-open>.folder-missed,.foldergrid.library-list .foldertile.more-open>.icon:not(.grip),.deckgrid.library-list .decktile.more-open .tilehead>.icon:not(.grip),.workshop .cardrow.more-open>.ops{display:none!important}
- .unified-tools.more-open>[data-action="select-mode"]:not([aria-expanded=true]),.unified-tools.more-open>[data-action="work-export"]{display:none!important}
 }
 .tile-pop{position:fixed;z-index:60;display:flex;flex-direction:column;gap:2px;min-width:188px;max-width:calc(100vw - 16px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px #14203033,0 2px 6px #14203018;animation:dc-pop-in .16s ease-out;transform-origin:top right}
 .tile-pop.up{transform-origin:bottom right}
@@ -2100,7 +2162,7 @@ body[data-route=study] main{overflow-x:clip}
 .tile-pop .pop-item small{margin-left:auto;font-weight:700}
 /* ===== Phone deck row: one line [⋮⋮ 제목 · 설명… n/m 三] + [진행 ── ▶ 학습 · 오답] (2026-12-12 '설명 옆으로, 날씬하게') ===== */
 @media(max-width:850px){
- .deckgrid.library-list .decktile{padding:6px 8px 8px calc(10px - var(--stripe,0px))!important;row-gap:5px!important}
+ .deckgrid.library-list .decktile{padding:6px 8px 0 calc(10px - var(--stripe,0px));row-gap:5px!important;padding-bottom:calc(8px + var(--tray-room));grid-template-rows:max-content} /* max-content: the name line keeps its height while the row's own height is animated (it bobbed 10px) */
  /* first line, always: [☐][이름 …][n / m]. The count is pinned to its right end (--count = its letters); a description shares the line while it has
     room for a few words, else it goes under the title — the '·' hangs outside its left edge, so there it is clipped away */
  .deckgrid.library-list .decktile .deck-intro{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0;min-height:0;position:relative;overflow:hidden;padding-right:calc(var(--count,5)*6.4px + 6px)}
@@ -2160,9 +2222,13 @@ body[data-route=study] main{overflow-x:clip}
  .active-study .question .study-card-head .icon{width:34px!important;height:32px!important;min-height:32px!important;padding:6px!important}
  .active-study .question .study-card-head .tag{padding:3px 9px;font-size:11.5px}
  .active-study .study-type-mcq .choice+.choice{margin-top:-3px}
+ .active-study .study-type-mcq.fit-tight .choice{padding:.26em .7em .3em}
+ /* a wide table scrolls in its own box instead of pushing the choices out of the card */
+ .active-study .study-question-body{grid-template-columns:minmax(0,1fr)}.active-study .study-question-body>.prompt{min-width:0}
 }
 #toast{cursor:pointer;pointer-events:auto}
-@media(max-width:850px){body[data-route=study] #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}}
+/* --toast-lift: how high the bar fixed to the bottom edge reaches (app.mjs placeToast); a game keeps its commands at the bottom, so on a phone the message goes under the header */
+@media(max-width:850px){body[data-route=game] #toast{bottom:auto;top:calc(var(--header-h,60px) + 8px)}}
 @media(max-width:850px){
  /* a card that still does not fit at the smallest text scrolls inside itself (flashcards had overflow:hidden from an older rule — long tables were cut off, 2026-12-13) */
  .active-study>.study-stage>.question{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch}
@@ -2264,13 +2330,15 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .active-study .card-strip{display:none}
 .active-study>.study-top{flex:none;display:flex;align-items:center;gap:14px;min-width:0}
 .active-study>.study-top>.study-heading{flex:1 1 auto;min-width:200px}
-.active-study>.study-top>.compact-progress{flex:0 5 40%;max-width:560px;min-width:160px}
+.active-study>.study-top>.compact-progress{flex:1 1 0;min-width:0} /* the gauge takes what is left, down to nothing: ☆ and 三 stay inside the card in a half-width window and at its right end on a wide one (2026-12-23) */
 .active-study>.study-top>.strip-row{flex:none}
 .study-title .study-deck-name.name-long{font-size:clamp(16px,1.35vw,20px)}
 .study-title .study-deck-name.name-longer{font-size:clamp(14px,1.1vw,17px)}
 @media(max-width:850px){.active-study>.study-top{display:contents}.active-study>.study-top>.study-heading .study-deck-name.name-long{font-size:14.5px}.active-study>.study-top>.study-heading .study-deck-name.name-longer{font-size:13px}}
-/* fitText measures every card with 검사 수치 closed, so opening/closing it never changes the text size (2026-12-15) */
-.question.fit-measuring .lab-fold>.lab-panel{display:none!important}
+/* fitText measures every card with 검사 수치 open (at its full height, also mid-glide), so opening/closing it never changes the text size (2026-12-15; open since 2026-12-23) */
+.active-study .question.fit-measuring .lab-fold>.lab-panel{height:auto!important;margin:5px 0 4px!important;padding:.45em .75em!important}
+/* …and at the width it has beside the explanation, before the answer and with the explanation folded too: one size throughout */
+.active-study .question.fit-measuring[style*="--sx-pw"]>.study-question-body>:not(.study-card-head,.sx-split,.sx-panel){max-width:var(--sx-pw)}
 /* the blank morph copies wrap like the sentence (keep-all) — otherwise a long answer wrapped mid-word during the motion and jumped at the end (2026-12-15) */
 .blank-morph-layer{word-break:keep-all}
 
@@ -2321,8 +2389,7 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .cardrow .card-title-preview{font-size:1.02rem;font-weight:800;margin:2px 0 1px;color:var(--ink)}
 .cardrow .card-prompt-preview.card-prompt-sub{font-size:.86rem;font-weight:600;color:var(--muted);margin:0}
 .jump-text.has-title .jump-title{font-weight:800;font-size:1.02em}
-/* deck editor: 파일 첨부 is the main way in (green, first); 'AI용 JSON 형식 복사' beside it, on phones inside the 三 menu (user 2026-12-16) */
-.unified-tools>.attach-main{order:-2}.unified-tools>.ai-format-copy{order:-1}
+/* deck editor: 파일 첨부 is the main way in (first); 'AI용 JSON 형식 복사' stands by 내보내기, on phones inside the 三 menu (user 2026-12-16) */
 .unified-tools>.attach-main svg{stroke-width:2.4}
 .pop-item[data-action="copy-ai-format"] .t-short{display:none}.pop-item[data-action="copy-ai-format"] .t-long{display:inline!important}
 @media(max-width:600px){.unified-tools>.attach-main span.t-short{display:inline!important}.unified-tools>.ai-format-copy{display:none!important}}
@@ -2352,7 +2419,7 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 /* export chooser: a second group for the deck's wrong answers (2026-12-17) */
 .share-section-label{margin:14px 2px 6px;font-size:.82rem;font-weight:800;color:var(--muted);letter-spacing:.01em}
 /* phone: a graded MCQ is sized as its unanswered self (app fitText `fit-as-open`), so coming back to it shows the same text size (2026-12-17) */
-.active-study .question.fit-as-open>.answer,.active-study .question.fit-as-open .choice-note{display:none!important}
+.active-study .question.fit-as-open>.answer,.active-study .question.fit-as-open .study-text-stage>.answer,.active-study .question.fit-as-open .choice-note{display:none!important}
 /* a question with a table (2026-12-17 '문제에도 표'): same table look as explanations, a little smaller than the question text, centred in flash cards */
 .stem-rich .text-block{white-space:pre-wrap;overflow-wrap:anywhere}
 .stem-rich .text-block+.text-table-wrap,.stem-rich .text-table-wrap+.text-block{margin-top:.5em}
@@ -2361,18 +2428,20 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .study-text-stage .stem-rich .text-table-wrap{width:fit-content;margin-inline:auto}.study-text-stage .stem-rich .text-table{width:auto}
 .active-study .question .stem-rich table{font-size:.82em}
 /* 시험 모드 (2026-12-17): typed answers for flash, blank and 주관식 cards */
-.active-study .cloze-input{display:inline-block;width:6.2em;max-width:100%;margin:0 .15em;padding:.05em .35em;font:inherit;font-weight:700;color:var(--brand);text-align:center;vertical-align:baseline;background:var(--sky-soft,#e6f2fc);border:0;border-bottom:2.5px solid var(--sky,#3a95e0);border-radius:8px 8px 4px 4px;outline:none;box-shadow:none}
-.active-study .cloze-input:focus{background:#fff;border-bottom-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky,#3a95e0) 25%,transparent)}
+.active-study .cloze-input{display:inline-block;width:6.2em;max-width:100%;margin:.12em .15em;padding:.05em .35em;font:inherit;font-weight:700;color:var(--ink);text-align:center;vertical-align:baseline;background:var(--sky-soft);border:1.5px solid color-mix(in srgb,var(--sky) 48%,var(--line));border-radius:.45em;outline:none;box-shadow:none} /* the same box as .blank in 학습 모드 */
+.active-study .cloze-input:focus{background:var(--surface);border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 25%,transparent)}
 .active-study #studyAnswer.exam-answer{display:block;width:min(100%,560px);margin:14px auto 0;text-align:center;font-size:max(16px,calc(var(--study-fit-font,20px)*.8))}
 .exam-hint{text-align:center;margin-top:8px}
 .exam-mine{margin:10px auto 0;text-align:center;font-size:max(13px,calc(var(--study-fit-font,18px)*.62));font-weight:700}
 .exam-mine>span:first-child{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;font-size:.82em;background:var(--sub);color:var(--muted)}
-.exam-mine.ok{color:var(--blue,#2f6fd0)}.exam-mine.bad{color:var(--coral,#d34b4b)}
-.exam-blank.ok{color:var(--blue,#2f6fd0)}.exam-blank.bad{color:var(--coral,#d34b4b);text-decoration:line-through;text-decoration-thickness:1.5px}
+.exam-mine.ok{color:var(--good)}.exam-mine.bad{color:var(--bad)}
+.exam-blank.ok{color:var(--good)}.exam-blank.bad{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1.5px}
+.exam-blank.none{display:inline-block;width:2.4em;height:1em;vertical-align:-.1em;border-bottom:1.5px dashed var(--muted)}
 .exam-sep{margin:0 6px;color:var(--muted)}
-.bi-typed{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:var(--sub);font-weight:700}
-.bi-typed>span:first-child{margin-right:8px;font-size:.82em;color:var(--muted)}
-.bi-typed.right{background:color-mix(in srgb,var(--blue,#2f6fd0) 10%,var(--surface))}.bi-typed.wrong{background:color-mix(in srgb,var(--coral,#d34b4b) 10%,var(--surface))}
+.bi-typed{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:8px 12px;border-radius:12px;background:var(--sub);font-weight:700}
+.bi-mine{flex:1;min-width:0;overflow-wrap:anywhere}.bi-fix{flex:none;min-height:32px;padding:4px 12px;border-radius:999px;font-size:12.5px}
+.bi-mine>span:first-child{margin-right:8px;font-size:.82em;color:var(--muted)}
+.bi-typed.right{background:color-mix(in srgb,var(--good) 10%,var(--surface))}.bi-typed.wrong{background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
 
 /* 사진 구조 맞히기 (2026-12-18 '구조물이 잘 안 보인다'): the photo is the card — compact top row (card title beside the type tag),
    no empty prompt line, no answer box in 학습 모드; the answer row is reserved before reveal so the photo never changes size. */
@@ -2400,7 +2469,8 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 @keyframes dc-exp-drop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 @media (max-width:850px){.active-study .study-type-image .head-note{font-size:11.5px}.active-study .study-type-image .exp-drop>summary{padding:7px 11px;font-size:13.5px}.active-study .study-type-image .exp-drop-body{font-size:14px}}
 .fit-measuring .study-type-image .img-answer{animation:none}
-.active-study:has(.question.study-type-image) .study-feedback{display:none}
+/* 정답입니다 / 결과를 선택하세요: on no card any more — the line came in with the answer and pushed the card up 28px; the coloured choices say it (2026-12-23) */
+.active-study .study-feedback{display:none}
 
 /* 사진 구조 맞히기, computer: the study top row lives inside the card head — one line:
    [← 돌아가기][덱 이름][사진 구조 맞히기][카드 제목 …][진행 바][‹ n/m ›][공유·별·수정·삭제][三] (2026-12-18) */
@@ -2511,7 +2581,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 @container (max-width:1000px){@media(min-width:851px){.foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto 70px;grid-template-areas:"intro buttons side" "progress progress side";column-gap:12px;row-gap:5px}
  .foldergrid.library-list .foldertile>.folder-open{grid-area:intro;min-height:30px!important}}}
 @media(max-width:850px){
- .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"intro intro intro" "progress buttons side";column-gap:5px;row-gap:5px;padding:6px 8px 8px 4px!important;border-left-width:3px}
+ .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"intro intro intro" "progress buttons side";column-gap:5px;row-gap:5px;padding:6px 8px calc(8px + var(--tray-room)) 4px!important;border-left-width:3px}
  .foldergrid.library-list .foldertile>.folder-open{grid-area:intro;padding-left:4px}.foldergrid.library-list .foldertile>:is(.compact-progress,.no-cards){margin-left:30px;margin-right:3px}
  .foldergrid.library-list .foldertile .folder-open h3{font-size:15px}
  .foldergrid.library-list .foldertile .folder-art,.foldergrid.library-list .foldertile .folder-open>svg{width:22px!important;height:22px!important}
@@ -2540,9 +2610,46 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .active-study .question.study-type-image{display:flex!important;flex-direction:column}
 .active-study .question.study-type-image>.study-question-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-content:normal}
 .active-study .question.study-type-image>.study-question-body>*{flex:0 0 auto}
-.active-study .question.study-type-image>.study-question-body>.zoom-frame{flex:1 1 0;min-height:90px;width:100%;max-width:100%;display:flex;align-items:center;justify-content:center;margin:0}
-.active-study .question.study-type-image>.study-question-body>.zoom-frame>img{width:100%;height:100%;max-height:none;object-fit:contain}
-.active-study .question.study-type-image>.study-question-body>.zoom-frame>:not(img){max-height:100%;max-width:100%}
+.active-study .question.study-type-image :is(.study-question-body,.qa-side)>.zoom-frame{flex:1 1 0;min-height:90px;width:100%;max-width:100%;display:flex;align-items:center;justify-content:center;margin:0}
+.active-study .question.study-type-image :is(.study-question-body,.qa-side)>.zoom-frame>img{width:100%;height:100%;max-height:none;object-fit:contain}
+.active-study .question.study-type-image :is(.study-question-body,.qa-side)>.zoom-frame>:not(img){max-height:100%;max-width:100%}
+/* 문제 사진 | 정답 사진 (2026-12-23): side by side, on a phone one above the other — the question photo used to shrink to 92px as soon as the answer had one */
+.active-study .question.study-type-image>.study-question-body>.qa-photos{flex:1 1 0;min-height:0;display:flex;gap:14px}
+.qa-photos>.qa-side{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px}
+.qa-photos>.qa-side:has(.img-flip){position:relative;z-index:1}
+@media(max-width:850px){.active-study .question.study-type-image>.study-question-body>.qa-photos{flex-direction:column;gap:8px}.qa-photos>.qa-side{flex-grow:2}.qa-photos>.qa-back{flex-grow:3}.active-study .question.study-type-image .qa-side>.zoom-frame{min-height:64px}
+ /* a wide photo leaves its box half empty: the question (and the answer) move up beside it; zoomed in, the photo gets the whole box back (app fitText --lift) */
+ .active-study .question.study-type-image>.study-question-body>.zoom-frame~*{translate:0 calc(-1*var(--lift,0px));transition:translate .2s cubic-bezier(.2,.8,.2,1)}
+ .active-study .question.study-type-image>.study-question-body>.zoom-frame.is-zoomed~*{translate:none}
+ .active-study .question.study-type-image.lift-set>.study-question-body>*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.active-study .question.study-type-image>.study-question-body>.zoom-frame~*{transition:none!important}}
+/* phone on its side (2026-12-23): the header, the deck row and the gauge left the card 155px — the answer and the choices were cut off. No site header here
+   (← 돌아가기 brings it back), deck name and gauge on one row, slimmer buttons, no type tag; a photo stands left of its question and answer. */
+@media(max-width:850px) and (max-height:499px){
+ body:has(main .active-study)>header{display:none}
+ .active-study{grid-template-columns:minmax(0,1fr) minmax(80px,20%) auto;grid-template-rows:auto minmax(0,1fr) auto auto!important;height:calc(100dvh - 4px)!important;row-gap:4px!important}
+ .active-study>.study-top>.study-heading{grid-column:1}
+ .active-study>.study-top>.compact-progress{grid-column:2;grid-row:1}
+ .active-study>.study-top>.strip-row>.study-jump-open{grid-column:3;grid-row:1}
+ .active-study>.study-stage{grid-row:2}.active-study>.source{grid-row:3}.active-study>.study-dock{grid-row:4}
+ .active-study .study-dock{padding-top:5px!important;padding-bottom:calc(5px + env(safe-area-inset-bottom,0px))!important}
+ .active-study .study-dock .study-middle button{min-height:44px!important}
+ .active-study>.study-stage>.study-arrow{bottom:calc(env(safe-area-inset-bottom,0px) + 5px)!important}
+ .active-study>.study-stage>.study-arrow .nav-arrow{height:44px!important;min-height:44px!important}
+ .active-study .question .study-card-head>.tag,.active-study .question .study-card-head:not(:has(.head-note)){display:none!important}
+ .active-study>.study-stage>.study-fit:not(.has-side-answer){display:grid;grid-template-rows:minmax(0,1fr)}
+ /* choices that still do not fit stand two in a row */
+ .active-study .question.study-type-mcq.fit-tight>.study-question-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px}
+ .active-study .question.study-type-mcq.fit-tight>.study-question-body>:not(.choice){grid-column:1/-1}
+ .active-study .question.study-type-mcq.fit-tight>.study-question-body>.choice{margin-top:0}
+ .active-study .question.study-type-image>.study-question-body:has(>:is(.zoom-frame,.qa-photos)):has(>:is(.prompt,.sq-q,.img-answer-row)):not(:has(>.zoom-frame~.zoom-frame)){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(0,1fr);column-gap:16px}
+ .active-study .question.study-type-image>.study-question-body>.study-card-head{grid-column:1/-1;grid-row:1}
+ .active-study .question.study-type-image>.study-question-body>:is(.zoom-frame,.qa-photos){grid-column:1;grid-row:2/-1;height:0;min-height:100%} /* (its own picture must not stretch the rows beside it) */
+ .active-study .question.study-type-image>.study-question-body>:is(.prompt,.sq-q){grid-column:2;grid-row:3;align-self:end}
+ .active-study .question.study-type-image>.study-question-body>.img-answer-row{grid-column:2;grid-row:4}
+ .active-study .question.study-type-image>.study-question-body>#studyAnswer{grid-column:2;grid-row:5}
+ .active-study .question.study-type-image>.study-question-body>.qa-photos{flex-direction:row}
+}
 /* computer photo card head (2026-12-19 사용자 '진도율 %로, 카드 설명은 덱 제목 바로 밑, 화살표 단축키 살리고 즐찾·편집·삭제·공유는 단축키 없이, 공유 버튼 통일') */
 .active-study.top-in-card .merged-head .study-title{max-width:30%;display:flex;flex-direction:column;justify-content:center;gap:1px}
 .active-study.top-in-card .merged-head .study-deck-name{font-size:17px!important}
@@ -2621,7 +2728,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .pos-nav>.study-arrow .study-key.key-bind kbd{font-size:10.5px;color:var(--ink);opacity:.62}
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:7"]){--tw:calc(7*var(--tb) + 14px)}
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:8"]){--tw:calc(8*var(--tb) + 14px)}
-@media(max-width:850px){.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:6"],>.row-actions[style="--n:7"],>.row-actions[style="--n:8"]){--tb:min(50px,calc((100vw - 56px)/7))}.library-list .row-actions>button::after{font-size:10px}}
 .active-study .study-type-image .exp-drop>summary .exp-key{min-height:0;height:auto;width:auto;box-shadow:none;cursor:pointer;margin-left:6px;display:inline-flex;align-items:center}
 .active-study .study-type-image .exp-drop>summary .exp-key:hover{border-color:var(--sky,#3a95e0);color:var(--ink)}
 .active-study .study-type-image .exp-drop>summary .exp-key kbd{font:inherit;border:0;background:none;padding:0;box-shadow:none;color:inherit}
@@ -2630,7 +2736,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 /* tray: the row stays clipped while its content slides back, and the title fades as it slides away (user 2026-12-19 '제목이 사라질 때 애니 이상해') */
 .library-list :is(.decktile,.foldertile).tray-closing{overflow:clip}
 .library-list :is(.decktile,.foldertile)>:is(.deck-intro,.folder-open){transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .22s ease}
-.library-list :is(.decktile,.foldertile).more-open>:is(.deck-intro,.folder-open){opacity:0}
 /* no blue ring around a row whose study buttons are out */
 .library-list .decktile.study-open{box-shadow:none!important}
 .drag-layout{position:fixed;inset:0;z-index:1000;pointer-events:none!important;overflow:visible!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important;display:block!important}
@@ -2704,8 +2809,22 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .selectionbar .sel-ib:disabled{opacity:.4}
 .selectionbar .sel-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .selectionbar .with-icon{min-height:38px;border-radius:var(--control-radius)}
-@media(max-width:600px){.selectionbar .sel-ib{width:36px;height:36px;min-height:36px}.selectionbar .sel-tools{gap:5px}}
-@media(max-width:600px){.selectionbar .with-icon{min-height:36px;padding:0 10px;font-size:13px}}
+@media(max-width:600px){.selectionbar .with-icon{min-height:36px;padding:0 10px;font-size:13px}
+ /* phone: [n개 선택 · 전체 선택 · ✕] over the rest, each with its name under it like the 덱 메뉴; on 홈 it takes the tool row's place (2026-12-23) */
+ .selectionbar:has(>.sel-tools){display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;padding:4px 6px 6px}
+ .selectionbar:has(>.sel-tools)>strong{order:1;flex:1;padding-left:8px}
+ .selectionbar>.sel-tools{display:contents}
+ .selectionbar>.sel-tools::before{content:"";order:2;flex:0 0 100%;height:0}
+ .selectionbar .sel-tools>.sel-ib{order:3;flex:1 1 36px;min-width:0;width:auto;height:48px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+ .selectionbar .sel-tools>.sel-ib::after{content:attr(data-tray);font-size:10px;font-weight:700;line-height:1.1;letter-spacing:-.03em;white-space:nowrap;color:var(--muted)}
+ .selectionbar .sel-tools>.sel-ib:is([data-head],[data-end]){order:1;flex:none;height:36px;min-height:36px}
+ .selectionbar .sel-tools>[data-head]{flex-direction:row;padding:0 10px;gap:5px}
+ .selectionbar .sel-tools>[data-head]::after{font-size:12.5px;letter-spacing:0;color:inherit}
+ .selectionbar .sel-tools>[data-end]{width:40px}
+ .selectionbar .sel-tools>[data-end]::after{content:none}
+ .selectionbar .sel-sep{display:none}
+ .sticky-tools:has(>.selectionbar)>.library-toolbar{display:none}
+}
 /* 주관식 answer box on/off beside 정답 보기 (2026-12-19) */
 .study-middle.has-type-toggle{grid-template-columns:auto minmax(0,1fr)!important}
 .type-toggle-wrap{flex:none}
@@ -2723,7 +2842,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 }
 @container (max-width:1000px){@media(min-width:851px){.foldergrid.library-list .foldertile>input[data-select]{top:20px}}}
 @media(max-width:850px){.foldergrid.library-list .foldertile>input[data-select]{top:10px;transform:none;left:10px}}
-@media(max-width:600px){.selectionbar .sel-tools{gap:2px;flex-wrap:nowrap}.selectionbar .sel-ib{width:31px;height:34px;min-height:34px}.selectionbar .sel-ib svg{width:18px;height:18px}.selectionbar .sel-sep{display:none}}
 @media(max-width:850px){.foldergrid.library-list .foldertile>input[data-select]~.folder-open{padding-left:34px}}
 @media(max-width:850px){.active-study .study-dock .study-middle.has-type-toggle>.type-toggle-wrap{flex:0 0 56px!important;width:56px}.active-study .study-dock .study-middle.has-type-toggle>.type-toggle-wrap .type-toggle{width:56px;justify-content:center;padding:0}}
 .type-toggle.on{background:var(--sky-soft)!important;color:var(--brand)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--sky) 60%,transparent)}
@@ -2749,22 +2867,36 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .library-list .folder-open>.grow>p{flex:none}
 .library-list .folder-open>.grow>h3{flex:0 1 auto;min-width:2.5em}
 }
-/* phone: the open tray covers the row, the rest fades out of the way */
-@media(max-width:850px){.library-list :is(.decktile,.foldertile)>:not(.row-actions){transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}.library-list :is(.decktile,.foldertile).more-open>:not(.row-actions){opacity:0}}
+/* phone: the first line (the name) stays; the tray takes the place of the line under it, as wide as the row, and the row grows by what the tray
+   needs beyond that line (--tray-room follows the swipe, then settles). Up to 7 icons in one line, more in two (2026-12-23) */
+@media(max-width:850px){
+ .library-list{overflow:clip}
+ .library-list :is(.decktile,.foldertile){--tw:100%!important;--tray-room:min(var(--tray-grow),-.5*var(--sx,0px));--tray-grow:24px}
+ .library-list :is(.decktile,.foldertile):has(>.row-actions.two-lines){--tray-grow:78px}
+ .library-list :is(.decktile,.foldertile).swiping{transition:none}
+ .library-list :is(.decktile,.foldertile)>:not(.row-actions){transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+ .library-list :is(.decktile,.foldertile):is(.more-open,.swiping)>:is(.deck-intro,.folder-open){transform:none}
+ .library-list :is(.decktile,.foldertile).more-open>:not(.row-actions,.deck-intro,.folder-open){opacity:0;pointer-events:none}
+ .library-list .row-actions{grid-area:2/auto/auto/auto;top:0;bottom:auto;width:auto;left:0;padding:0 4px;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px 0}
+ .library-list .row-actions.two-lines{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .library-list .row-actions.two-lines[style="--n:8"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .library-list .row-actions>button{width:auto;height:52px;gap:2px;padding:2px 0}
+ .library-list .row-actions>button::after{letter-spacing:-.03em}
+}
 @media(min-width:851px){
  #shell{min-height:calc(100dvh - var(--header-h,70px))}
  aside{top:var(--header-h,70px);height:calc(100dvh - var(--header-h,70px))}
 }
-/* instant name bubble for icon-only buttons (selection bar; native title waits ~1s, user 2026-12-19 '바로 뜨게') */
-[data-tip]{position:relative}
-@media(hover:hover){[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 9px;border-radius:9px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:700;line-height:1.2;pointer-events:none;z-index:40;box-shadow:0 6px 16px -6px #0006;animation:dc-tip-center-in .12s ease-out}}
-@keyframes dc-tip-center-in{from{opacity:0;transform:translate(-50%,-3px)}to{opacity:1;transform:translate(-50%,0)}}
+/* instant name bubble for icon-only buttons (native title waits ~1s, user 2026-12-19 '바로 뜨게'): .float-tip, filled by tooltips.mjs and the row tray in drag.mjs */
 .selectionbar,.selectionbar .sel-tools{overflow:visible}
 /* 주관식 without a photo (flash / text cards on the shared screen): question in the middle, big; the answer row comes up under it */
-.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){margin-top:auto;text-align:center;font-size:clamp(20px,2.4vw,32px);font-weight:750;line-height:1.4;max-width:min(100%,46em);align-self:center;text-wrap:balance}
+.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){margin-top:auto;text-align:center;font-size:var(--study-fit-font,clamp(20px,2.4vw,32px));font-weight:750;line-height:1.4;max-width:min(100%,46em);align-self:center;text-wrap:balance}
 .question.study-type-image.no-photo .study-question-body>:last-child{margin-bottom:auto}
-.question.study-type-image.no-photo .img-answer{font-size:clamp(28px,3.6vw,48px)} /* 주관식 정답 글씨 크게 (user 2026-12-21 '좀 더 키워봐') */
-@media(max-width:850px){.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){font-size:clamp(18px,5vw,24px)}}
+.question.study-type-image.no-photo .img-answer{font-size:clamp(20px,calc(var(--study-fit-font,24px)*1.5),clamp(28px,3.6vw,48px))} /* 주관식 정답 글씨 크게 (user 2026-12-21 '좀 더 키워봐'); a long card shrinks the question and the answer together */
+@media(max-width:850px){.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){font-size:var(--study-fit-font,clamp(18px,5vw,24px))}}
+/* a longer answer is not shouted: over 20 letters a step down, over 40 like the question itself (study answerSize, 2026-12-23) */
+.active-study .question.study-type-image .img-answer.ans-mid{font-size:clamp(20px,calc(var(--study-fit-font,22px)*1.2),36px);line-height:1.3}
+.active-study .question.study-type-image .img-answer.ans-long{font-size:max(16px,var(--study-fit-font,22px));line-height:1.4;font-weight:750}
 /* my typed answer, shown as what I wrote (user 2026-12-19 '내가 입력한 거처럼') */
 .img-mine{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;border-radius:10px;border:1.5px dashed currentColor;background:var(--surface)!important;font-weight:600}
 .img-mine .mine-lbl{font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--sub);color:var(--muted);white-space:nowrap}
@@ -2774,6 +2906,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .img-mine.bad .mine-txt{text-decoration:line-through;text-decoration-thickness:1.5px}
 .question.study-type-image .img-answer.prompt{margin:0;padding:0;border:0;background:none;text-align:inherit;max-width:none;white-space:normal}
 .question.study-type-image .sq-q{opacity:1;color:var(--ink);transform:none}
+.question.study-type-image>.study-question-body>:is(.prompt,.sq-q){align-self:center;text-align:center;text-wrap:balance}
 /* my answer: never cut — it wraps under the answer when long (user 2026-12-19) */
 .active-study .study-type-image .img-answer-main{flex-wrap:wrap;row-gap:6px}
 .active-study .study-type-image .img-mine{flex:0 1 auto;max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;border-radius:10px;text-align:left;text-decoration:none}
@@ -2817,7 +2950,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .recent-label{flex:none;font-size:11.5px}.recent-label svg{width:13px;height:13px;align-self:center}
 /* the name keeps its room; when under 80px is left the path wraps to a second line, which is clipped */
 .recent-text{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;flex:1;min-width:0;height:21px;overflow:hidden}
-.recent-name{flex:0 1 auto;min-width:0;max-width:100%;font-size:14.5px;line-height:21px}
+.recent-name{flex:0 1 auto;min-width:0;max-width:100%;font-size:14.5px;line-height:21px}.recent-name svg{width:15px;height:15px;margin-right:4px;vertical-align:-2px;color:var(--muted)}
 .recent-path{flex:1 1 80px;min-width:0;font-size:11.5px;line-height:21px}
 .recent-study>.progress-track{height:12px}
 .recent-buttons{gap:6px}
@@ -2826,8 +2959,8 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 @media(max-width:1300px){.recent-study{grid-template-columns:minmax(0,1fr) auto;padding:7px 8px 7px 12px;gap:6px 10px}.recent-info{grid-column:1/-1}}
 @media(max-width:850px){.recent-study{margin-bottom:8px}.recent-name{font-size:14px}.recent-path{display:none}.recent-buttons button{min-height:30px;padding:0 9px}.recent-buttons .study-main,.recent-buttons .review-red{min-width:0}}
 /* 덱 메뉴 hover names (2026-12-19) */
-.float-tip{position:fixed;z-index:2000;padding:5px 9px;border-radius:9px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px -6px #0006;animation:dc-tip-in .12s ease-out}
-.deck-random.is-on{color:var(--sky-ink)}
+.float-tip{position:fixed;z-index:2000;max-width:min(320px,calc(100vw - 12px));word-break:keep-all;padding:5px 9px;border-radius:9px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px -6px #0006;animation:dc-tip-in .12s ease-out}
+:is(.deck-random,.deck-exam).is-on{color:var(--sky-ink)}
 /* ☆ shows its key (D) under it, the same keycap as ‹ › (2026-12-19 '즐겨찾기 밑에 단축키') */
 .active-study .head-star{position:relative}
 .active-study .head-star:has(>.study-key)>button.icon{height:40px;width:46px;padding-bottom:12px}
@@ -2867,6 +3000,10 @@ html[data-theme=dark]{
  --shadow:0 24px 60px -20px #000c;--soft-shadow:0 0 0 transparent;--float-shadow:0 1px 2px #0008,0 8px 24px -12px #000a;
  --deck-plus-bg:#1a1a1c
 }
+/* the theme switch: every colour changes in the same frame (app.mjs applyTheme) and the whole picture cross-fades; only the switch's knob keeps its slide */
+html.theme-switching,html.theme-switching *:not(.theme-thumb),html.theme-switching *::before,html.theme-switching *::after{transition:none!important}
+html.theme-switching .theme-thumb{transition-property:transform!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo","Pretendard","Segoe UI","Noto Sans KR",sans-serif;font-weight:450;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-weight:700;letter-spacing:-.025em}
 h1{font-weight:720}
@@ -2885,6 +3022,7 @@ header .brand{color:var(--ink);font-weight:760;letter-spacing:-.045em}
 header{border-bottom:1px solid var(--line);box-shadow:none}
 .switch-track{background:#d1d1d6}.switch-ui input:checked+.switch-track{background:var(--ink)}
 html[data-theme=dark] .switch-track{background:#3a3a3e}
+.switch-ui input:checked+.switch-track:after{background:var(--surface)}
 nav button.active{background:var(--sub);border-color:transparent;color:var(--ink)}
 #nav .nav-cursor{border-color:transparent;background:var(--sub)}
 ::selection{background:#1c1c1e22}
@@ -2896,7 +3034,7 @@ dialog::backdrop{background:#0000004d;backdrop-filter:blur(2px)}
 .direct-create .create-folder,.direct-create .create-folder:hover{color:var(--ink);background:var(--surface);border-color:var(--line);filter:none}
 @media(hover:hover){.direct-create .create-folder:hover{background:var(--sub)}}
 @media(hover:none){.direct-create .create-folder:active{background:var(--sub)}}
-.decktile .studybuttons .study-main.study-done:disabled,.study-done:disabled{background:var(--surface)!important;color:var(--muted)!important;border-color:var(--line)!important}
+.decktile .studybuttons .study-main.study-done:disabled,.study-done:disabled{opacity:1;background:var(--surface)!important;color:var(--muted)!important;border-color:var(--line)!important}
 .sync button{color:var(--ink)}
 .sync-actions #syncPush.is-saved:disabled{color:var(--muted)}
 .decktile{border:1px solid var(--line);border-top:1px solid var(--line)}
@@ -2935,10 +3073,11 @@ button.icon.danger,.icon.danger svg{color:var(--muted)!important}
 #modal.confirm-mode .modal-close{display:none}
 #modal.confirm-mode #modalTitle{font-size:18px}
 #modal.confirm-mode #modalBody{margin:10px 0 22px;color:var(--muted);line-height:1.6}
+#modal.confirm-mode #modalBody strong{color:var(--ink)}
 #modal.confirm-mode #modalForm>.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin:0;max-width:none}
 #modal.confirm-mode #modalForm>.modal-actions button{min-width:88px;min-height:40px;padding-inline:16px}
-#modal.confirm-mode #modalOK.danger{background:var(--bad);border-color:var(--bad);color:#fff}
-@media(max-width:480px){#modal.confirm-mode #modalForm>.modal-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
+#modal.confirm-mode #modalOK.danger{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+@media(max-width:480px){#modal.confirm-mode #modalForm>.modal-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}#modal.confirm-mode #modalForm>.modal-actions button{min-width:0;padding-inline:8px}}
 .active-study .study-middle .study-control>button:not(.study-key):not(:disabled):hover{background:transparent}
 @media(hover:hover){.active-study .study-middle .study-control:not(:has(>button.primary)):has(>button:not(.study-key):not(:disabled):hover){--group-bg:var(--sub)}}
 @media(hover:none){.active-study .study-middle .study-control:not(:has(>button.primary)):has(>button:not(.study-key):not(:disabled):active){--group-bg:var(--sub)}}
@@ -2986,7 +3125,7 @@ button.icon.danger,.icon.danger svg{color:var(--muted)!important}
 .decktile.hold-lift::after,.foldertile.hold-lift::after{animation:none;clip-path:none}
 @keyframes dc-hold-clip{from{clip-path:inset(0 100% 0 0);opacity:.6}to{clip-path:inset(0 0 0 0);opacity:1}}
 /* 2026-12-20 folder name edited in place + colour palette right from the tray */
-.folder-rename{position:fixed;z-index:80;transform:translateY(-50%);margin:0;padding:3px 7px;min-height:0;height:auto;border:1.5px solid var(--ink);border-radius:9px;background:var(--surface);color:var(--ink);outline:none;box-shadow:var(--float-shadow)}
+.folder-rename{position:absolute;z-index:3;transform:translateY(-50%);margin:0;padding:3px 7px;min-height:0;height:auto;border:1.5px solid var(--ink);border-radius:9px;background:var(--surface);color:var(--ink);outline:none;box-shadow:var(--float-shadow)}
 .color-pick svg{width:20px;height:20px}
 .color-pop{position:fixed;z-index:80;display:grid;grid-template-columns:repeat(7,26px);gap:7px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--float-shadow);animation:dc-menu-in .15s cubic-bezier(.2,.8,.3,1)}
 .color-pop.closing{animation:dc-menu-out .13s ease forwards;pointer-events:none}
@@ -3016,12 +3155,14 @@ body:has(.color-pop) .float-tip{display:none!important}
 /* folder name edit looks like the deck title edit: same tint + ring, grows with the text (2026-12-20 '덱 제목처럼 자연스럽게') */
 .folder-rename{padding:0 4px!important;border:0!important;border-radius:6px!important;background:color-mix(in srgb,var(--sky) 10%,var(--surface))!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--sky) 55%,transparent)!important;color:var(--ink);caret-color:var(--sky-ink);min-width:2em;line-height:inherit}
 /* list folder rows round their outer corners like deck rows, so the hold fill (and hover tint) follow the list's rounded box (2026-12-20) */
-.foldergrid.library-list>.foldertile:first-child{border-top-left-radius:17px;border-top-right-radius:17px}
-.foldergrid.library-list>.foldertile:last-child{border-bottom-left-radius:17px;border-bottom-right-radius:17px}
+.foldergrid.library-list>.foldertile:first-child{border-top-left-radius:calc(var(--radius) - 1px);border-top-right-radius:calc(var(--radius) - 1px)}
+.foldergrid.library-list>.foldertile:last-child{border-bottom-left-radius:calc(var(--radius) - 1px);border-bottom-right-radius:calc(var(--radius) - 1px)}
 /* press-and-hold: the row eases down a touch at once (so a plain click still feels pressed); the fill waits 0.12 s and ends with the 0.48 s hold — a click never shows it (2026-12-20) */
 .decktile.hold-press::after,.foldertile.hold-press::after{animation:dc-hold-clip .36s cubic-bezier(.3,.1,.3,1) .12s both}
-.library-list .decktile,.library-list .foldertile{transition:background-color .16s ease,border-radius .18s ease,transform .2s ease}
-.library-list .decktile.hold-press,.library-list .foldertile.hold-press{transform:scale(.985);border-radius:12px!important;box-shadow:none!important;transition:transform .48s cubic-bezier(.3,.1,.3,1),border-radius .18s ease}
+.library-list .decktile,.library-list .foldertile{transition:background-color .16s ease,border-radius .18s ease,transform .2s ease,padding-bottom .2s cubic-bezier(.2,.8,.2,1) .1s}
+/* a phone tray folds from the press, but its room waits a moment (.1s above): the row being tapped below must not slip away from under the finger */
+.library-list :is(.decktile,.foldertile).more-open{transition-delay:0s}
+.library-list .decktile.hold-press,.library-list .foldertile.hold-press{transform:scale(.985);border-radius:12px!important;box-shadow:none!important;transition:transform .48s cubic-bezier(.3,.1,.3,1),border-radius .18s ease,padding-bottom .2s cubic-bezier(.2,.8,.2,1) .1s}
 /* 실루엣 맞히기 (2026-12-20): the question photo is a shadow until the answer; the photo itself never shows before it is cut out */
 .question.silhouette .zoom-frame img{will-change:filter} /* its own layer the whole time: the shadow fading away doesn't re-draw the big photo when it ends (a 200ms stall the first time, 2026-12-21) */
 .question.silhouette.sil-shadow .zoom-frame img{filter:brightness(0)}
@@ -3087,13 +3228,13 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.75
 #tour .tour-tip h3{margin:9px 0 5px;font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
 #tour .tour-text{margin:0;font-size:14.5px;line-height:1.6;word-break:keep-all;color:var(--ink)}
 #tour .tour-text b{font-weight:800}
-#tour kbd.tour-key{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin:0 1px;border-radius:7px;border:1px solid var(--line);border-bottom-width:3px;background:var(--sub);color:var(--ink);font:800 12.5px/1 inherit;vertical-align:1px}
+#tour kbd.tour-key{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin:0 1px;border-radius:7px;border:1px solid var(--line);border-bottom-width:3px;background:var(--sub);color:var(--ink);font-size:12.5px;font-weight:800;line-height:1;vertical-align:1px}
 #tour .tour-btn{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--ink);color:var(--surface);font-weight:800;font-size:13px}
 #tour .tour-hint{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
 #tour .tour-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:12px 0 12px}
 #tour .tour-foot button{min-height:36px;border-radius:11px;padding:0 14px;font-weight:800}
 #tour .tour-enter{color:var(--muted);font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:2px 6px;order:-1}
-#tour .tour-foot.wait{justify-content:flex-start;gap:8px;color:var(--muted);font-size:12.5px;font-weight:700}
+#tour .tour-foot.wait{gap:8px;color:var(--muted);font-size:12.5px;font-weight:700}
 #tour .tour-wait{display:inline-flex;gap:4px}#tour .tour-wait i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35;animation:tour-dot 1.2s infinite}
 #tour .tour-wait i:nth-child(2){animation-delay:.15s}#tour .tour-wait i:nth-child(3){animation-delay:.3s}
 @keyframes tour-dot{0%,60%,100%{opacity:.25;transform:none}30%{opacity:1;transform:translateY(-2px)}}
@@ -3177,9 +3318,8 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 #tour .tour-glass>.tour-card{position:relative;z-index:1}
 #tour.in-dialog .tour-hole,#tour.in-dialog .tour-block,#tour.in-dialog .tour-ring,#tour.in-dialog .tour-tip,#tour.in-dialog .tour-mini{display:none!important}
 #tour .tour-foot .tour-gap{flex:1}
-#tour .tour-back,.tour-inline .tour-back{border:0;background:none;color:var(--muted);font:inherit;font-weight:800;font-size:13px;padding:6px 8px;min-height:0;box-shadow:none;cursor:pointer;margin-right:auto}
+#tour .tour-foot .tour-back,.tour-inline .tour-back{border:0;background:none;color:var(--muted);font:inherit;font-weight:800;font-size:13px;padding:6px 8px;min-height:0;box-shadow:none;cursor:pointer;margin:0 auto 0 -8px}
 #tour .tour-back:hover,.tour-inline .tour-back:hover{color:var(--ink)}
-#tour .tour-foot.wait .tour-back{order:9;margin-left:auto;margin-right:0}
 .tour-inline{position:relative;list-style:none;margin:12px 0 16px;padding:12px 14px 4px;border-radius:14px;background:var(--surface);color:var(--ink);border:1.5px solid var(--ink);box-shadow:0 12px 28px rgba(0,0,0,.13);z-index:3}
 .tour-inline::before{content:'';position:absolute;left:30px;top:-8px;width:13px;height:13px;background:var(--surface);border-left:1.5px solid var(--ink);border-top:1.5px solid var(--ink);transform:rotate(45deg);border-top-left-radius:3px}
 .tour-inline.top{margin-top:0}.tour-inline.top::before{display:none}
@@ -3190,13 +3330,13 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 .tour-inline .tour-text{margin:0;font-size:13.5px;line-height:1.6;word-break:keep-all;color:color-mix(in srgb,var(--ink) 86%,transparent)}
 .tour-inline .tour-hint{margin:6px 0 0;font-size:12.5px;font-weight:700;color:var(--bad)}
 .tour-inline.nudge{animation:tour-nudge .38s}
-.tour-inline .tour-foot{display:flex;align-items:center;gap:10px;margin:8px 0 8px;min-height:34px}
+.tour-inline .tour-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:8px 0 8px;min-height:34px}
 .tour-inline .tour-foot button.primary{background:var(--ink);color:var(--surface);border:0;min-height:32px;border-radius:999px;padding:0 15px;font-weight:800;font-size:13px;box-shadow:none}
 .tour-inline .tour-enter{color:var(--muted);font-size:10.5px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 .tour-inline .tour-foot.wait{color:var(--muted);font-size:12.5px;font-weight:700}
 .tour-inline .tour-wait{display:inline-flex;gap:4px}.tour-inline .tour-wait i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.4;animation:tour-dot 1.2s infinite}
 .tour-inline .tour-wait i:nth-child(2){animation-delay:.15s}.tour-inline .tour-wait i:nth-child(3){animation-delay:.3s}
-.tour-inline kbd.tour-key{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;background:var(--ink);color:var(--surface);font:800 12px/1 inherit}
+.tour-inline kbd.tour-key{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;background:var(--ink);color:var(--surface);font-weight:800;line-height:1}
 .tour-inline .tour-btn{padding:1px 8px;border-radius:999px;background:var(--ink);color:var(--surface);font-weight:800;font-size:13px}
 #modal textarea.tour-example{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--sub)}
 /* the AI glass card: four steps in a row (two by two on a phone) */
@@ -3224,7 +3364,7 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 html[data-theme=dark] .search-filters select.filter-pill.is-set{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1c1e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 .search-filters label.filter-pill{display:inline-flex;align-items:center;gap:7px;padding:0 14px;cursor:pointer;user-select:none}.search-filters label.filter-pill input{width:14px;height:14px;margin:0;accent-color:currentColor}
 .search-filters label.filter-pill.is-set input{display:none}
-.search-results{padding:6px 16px}.search-results .resultrow{padding:8px 0;gap:10px}
+.search-results{padding:6px 16px}.search-results .resultrow{padding:8px 0;gap:10px}.resultrow:has(>input[data-select]){padding-left:12px}
 .resultrow .result-open{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:10px}
 .resultrow .result-open:hover{background:var(--sub)}
 .result-thumb,.resultrow .result-open .result-icon{flex:none;width:52px;height:52px;border-radius:10px;background:var(--sub);display:grid;place-items:center;overflow:hidden}
@@ -3245,9 +3385,9 @@ html.tour-on #tour.as-tip~#toast,html.tour-on:has(#tour.as-tip) #toast{top:auto;
 .g2 .g-hero{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:var(--ink);color:var(--surface)}
 .g2 .g-hero>div{display:grid;gap:2px;flex:1}.g2 .g-hero b{font-size:15px}.g2 .g-hero span{font-size:13px;opacity:.75}
 .g2 .g-hero .primary{background:var(--surface);color:var(--ink);border:0;border-radius:999px;padding:9px 16px;font-weight:800;white-space:nowrap;box-shadow:none}
-.g2 .g-toc{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:2;padding:6px 0;background:var(--surface)}
+.g2 .g-toc{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:var(--g-top,43px);z-index:2;padding:6px 0;background:var(--surface)}
 .g2 .g-toc button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;min-height:0;box-shadow:none}
-.g2 .g-sec{border:1px solid var(--line);border-radius:16px;padding:14px 16px 8px;scroll-margin-top:52px}
+.g2 .g-sec{border:1px solid var(--line);border-radius:16px;padding:14px 16px 8px;scroll-margin-top:var(--g-stop,124px)}
 .g2 .g-sec h3{margin:0 0 8px;font-size:16px;font-weight:850;letter-spacing:-.01em}
 .g2 .g-list{list-style:none;margin:0;padding:0;display:grid}
 .g2 .g-list li{display:grid;grid-template-columns:128px 1fr;gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:13.5px}
@@ -3256,9 +3396,10 @@ html.tour-on #tour.as-tip~#toast,html.tour-on:has(#tour.as-tip) #toast{top:auto;
 .g2 .g-list li>span b{color:var(--ink)}
 .g2 .g-keys{display:flex!important;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .g2 .g-key{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px 4px 4px;border-radius:999px;background:var(--sub)}
-.g2 .g-key kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--ink);color:var(--surface);font:800 12.5px/1 inherit}
+.g2 .g-key kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--ink);color:var(--surface);font-size:12.5px;font-weight:800;line-height:1}
 .g2 .g-keys small{flex-basis:100%;color:var(--muted);font-size:12px}
-@media (max-width:600px){.g2 .g-list li{grid-template-columns:1fr;gap:2px}.g2 .g-hero{flex-direction:column;align-items:stretch}.g2 .g-sec{padding:12px 13px 6px}}
+.g2 .g-keys>details{flex:1}.g2 .g-keys summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;min-height:32px}.g2 .g-keys summary span{color:var(--muted);font-size:12px}.g2 .g-keys details>div{display:flex;flex-wrap:wrap;gap:6px 10px;padding:6px 0 4px}
+@media (max-width:600px){.g2 .g-toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.g2 .g-toc::-webkit-scrollbar{display:none}.g2 .g-toc button{flex:none}.g2 .g-list li{grid-template-columns:1fr;gap:2px}.g2 .g-hero{flex-direction:column;align-items:stretch}.g2 .g-sec{padding:12px 13px 6px}}
 /* tutorial motion (2026-12-20 '툭툭 튀지 않게, 다음 화면으로 자연스럽게'): the lit part, ring and bubble are moved by a spring in JS every frame — no CSS transitions to retarget */
 #tour .tour-hole,#tour .tour-tip{transition:none!important}#tour .tour-ring{transition:opacity .2s ease!important}
 /* 불러오는 동안 학습 (2026-12-20): the boot screen's deck button, and a slim % line under the header while studying */
@@ -3283,6 +3424,12 @@ html.tour-on #tour.as-tip~#toast,html.tour-on:has(#tour.as-tip) #toast{top:auto;
 #bootLine.busy>i{width:28%;animation:dc-wait-line 1.3s cubic-bezier(.45,0,.55,1) infinite}
 @keyframes dc-wait-line{from{transform:translateX(-100%)}to{transform:translateX(360%)}}
 @media(prefers-reduced-motion:reduce){#bootLine.busy>i{animation:none;width:100%;opacity:.35}}
+.settings-page{max-width:760px;margin-top:18px}.settings-page .switch-row:last-child{padding-bottom:0;border-bottom:0;min-height:0}
+.settings-page .shortcut-settings{grid-template-columns:1fr 1fr;column-gap:28px}.settings-page .shortcut-settings>.row{padding:6px 0;flex-wrap:nowrap}.settings-page .shortcut-settings>.row:last-child{border-bottom:0}
+.settings-page .key-bind kbd{border:0;background:none;padding:0;font-size:15px;color:inherit}
+@media(hover:hover){.settings-page :is(.key-bind,[data-action="reset-shortcuts"]){min-height:34px;padding-block:4px}}
+.key-panel>summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none;margin:-13px;padding:13px}.key-panel>summary::-webkit-details-marker{display:none}.key-panel>summary::after{content:'';width:7px;height:7px;margin-left:auto;align-self:center;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}.key-panel[open]>summary::after{transform:rotate(-135deg)}.key-panel[open]>summary+p{margin-top:12px}.key-panel>.row:last-child{margin-top:12px}
+@media(max-width:600px){.settings-page .shortcut-settings{grid-template-columns:1fr}}
 .boot-deck-panel select{max-width:360px;margin-top:10px}
 /* tutorial guide (2026-12-20 '가이드 빼고 전부 회색, 너무 어둡지 않게 · 어색하면 스르륵 없앴다가 다시'): a light grey veil over everything but the thing to press;
    the guide fades out in place while the screen changes and fades back in on the next target */
@@ -3302,7 +3449,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 /* one framed study card on a computer (2026-12-20 cleanup): the top row is the card's top on every card type (it used to sit inside only photo cards) */
 @media (min-width:851px){
  .active-study.framed>.study-top{position:relative;z-index:1;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:0;margin:0 0 -7px;padding:14px 30px 6px;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0}
- .active-study.framed>.study-stage>.question{border-top:0;border-top-left-radius:0;border-top-right-radius:0;padding-top:10px}
+ .active-study.framed>.study-stage>.question,.active-study.framed>.study-stage>.question.study-fit:not(.has-side-answer){border-top:0;border-top-left-radius:0;border-top-right-radius:0;padding-top:10px}
  .active-study.framed>.study-top [data-action="study-exit"]{padding:6px 10px;font-size:13px;min-height:34px}
  .active-study.framed>.study-top .study-title{flex:0 1 auto;min-width:min(8em,22%);max-width:30%;display:flex;flex-direction:column;justify-content:center;gap:1px}
  .active-study.framed>.study-top .study-deck-name{font-size:17px!important;line-height:1.25;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3310,7 +3457,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
  .active-study.framed.has-title-note>.study-top .study-deck-desc{display:none}
  .active-study.framed.photo-top>.study-stage>.question .study-card-head{display:none}
 }
-@media (min-width:851px){.active-study.framed>.study-top .study-title{flex:0 0 24%;max-width:24%;min-width:0}}
+@media (min-width:851px){.active-study.framed>.study-top .study-title{flex:0 1 24%;max-width:24%;min-width:80px}}
 /* grid (박스형) tidy-up (2026-12-20 cleanup): a folder box reads like a deck box — name, its icons on one row, then ▶ 학습 | 오답 복습 side by side;
    the deck box description lines up with its title (the 30px gap was for the old ⋮⋮ grip) */
 .foldergrid:not(.library-list){grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
@@ -3321,14 +3468,9 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .foldergrid:not(.library-list) .foldertile>:is(.folder-study,.folder-missed){order:2;flex:1 1 0;min-width:0;justify-content:center;text-align:center}
 .deckgrid:not(.library-list) .deck-intro>.deck-description{margin-left:2px!important}
 @media (max-width:850px){.library-list .folder-buttons :is(.fs-long,.folder-missed small){display:none}}
-/* phone tray: as many icons as there are, all inside the row (8 icons used to push the first one past the left edge) */
-@media(max-width:850px){
- .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:8"]){--tb:min(50px,calc((100vw - 50px)/8))}
- .library-list .row-actions>button::after{letter-spacing:-.03em}
-}
-/* a 9th tray icon (AI로 고치기, 2026-12-23): a computer has the room; a phone row holds 8 at most, so there it stays under 내보내기 → AI로 고치기 */
+/* 9–10 tray icons (AI로 고치기 · 시험 모드, 2026-12-23) */
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:9"]){--tw:calc(9*var(--tb) + 14px)}
-@media(max-width:850px){.library-list .row-actions>[data-action="deck-ai-fix"]{display:none!important}.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:9"]){--tw:calc(8*var(--tb) + 14px);--tb:min(50px,calc((100vw - 50px)/8))}}
+.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:10"]){--tw:calc(10*var(--tb) + 14px)}
 .foldergrid:not(.library-list){grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .foldergrid:not(.library-list) .foldertile>:is(.folder-study,.folder-missed){flex:1 1 40%}
 /* phone summary: when 초기화 후 재학습 is the main (full-width) button, 홈으로 takes the whole next row instead of half of it */
@@ -3354,7 +3496,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .study-trio>.study-main:not(:disabled) .mode-sub{color:inherit;opacity:.72}
 .study-trio .mode-caret{font-size:10px;opacity:.6}
 .study-trio>.study-mode[aria-expanded="true"]{background:var(--sub)}
-@media(hover:hover){.study-trio>.study-mode:hover{background:var(--sub)}}
+@media(hover:hover){.study-trio>.study-mode:hover,.library-list .decktile .study-drawer>.study-restart:not(:disabled):hover{background:var(--sub)}}
 .library-list .decktile .study-drawer{flex-wrap:wrap;align-items:center}
 /* box tiles: the joined row on its own line, 오답 복습 under it */
 .decktile .studybuttons:has(>.study-trio){grid-template-columns:minmax(0,1fr)!important}
@@ -3400,7 +3542,8 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 /* explanation beside the question: the question wraps at its beside-the-explanation width before the answer, and the explanation keeps its
    layout while folding/unfolding (2026-12-20) */
 @media(min-width:1100px) and (min-height:580px){
- .active-study>.study-stage>.question.has-side-answer{padding-left:clamp(20px,2.4vw,34px);padding-right:clamp(20px,2.4vw,34px)}
+ .active-study>.study-stage>.question.has-side-answer{padding-left:clamp(20px,2.4vw,34px);padding-right:clamp(20px,2.4vw,34px);padding-bottom:clamp(18px,2vw,28px)}
+ .active-study>.study-stage>.question.sx-pre.study-type-mcq>.study-question-body>.lab-fold,
  .active-study>.study-stage>.question.sx-pre.study-type-mcq>.study-question-body>.prompt,
  .active-study>.study-stage>.question.has-side-answer:not(.photo-folded):not(.photo-kept)>.study-question-body>.prompt{max-width:var(--sx-pw,none)}
  .active-study>.study-stage>.question.sx-pre.study-type-image>.study-question-body>:is(.prompt,.sq-q),
@@ -3480,7 +3623,7 @@ html,body{overscroll-behavior-y:none}
 .select-toggle svg{width:16px;height:16px;color:var(--muted)}
 .select-toggle[aria-expanded=true],.select-toggle[aria-expanded=true]:not(:disabled):hover{background:var(--sub);border-color:var(--ink);color:var(--ink)}
 .select-toggle[aria-expanded=true] svg{color:var(--ink)}
-:is(.library-list .decktile,.library-list .foldertile,.cardrow,.search-results [data-item-kind]):has(input[data-select]:checked){background:linear-gradient(var(--ink),var(--ink)) left/3px 100% no-repeat,var(--sub);box-shadow:none}
+:is(.library-list .decktile,.library-list .foldertile,.cardrow,.resultrow):has(input[data-select]:checked){background:linear-gradient(var(--ink),var(--ink)) left/3px 100% no-repeat,var(--sub);box-shadow:none}
 :is(.deckgrid,.foldergrid):not(.library-list)>:is(.decktile,.foldertile):has(input[data-select]:checked){background:var(--sub);box-shadow:0 0 0 1.5px var(--ink)}
 .cardrow:has(input[data-select]:checked) .tag{background:var(--surface)}
 .workshop .cardrow:has(input[data-select]){padding-left:12px}

@@ -24,6 +24,25 @@ test('card restore without parent deck and independent reset',async()=>{
 test('grading and shuffling preserve original correct index',async()=>{
  const s=await M.migrateLegacy(old),c=s.cards[2];assert.equal(M.grade(c,1),true);assert.equal(M.grade(c,0),false);assert.equal(M.choiceOrder(c,true,()=>0)[0].index,1);assert.equal(M.grade({type:'text',back:'Axillary nerve\n겨드랑신경'},' AXILLARY   nerve '),true)
 });
+test('typed answers: spaces are ignored and A (B) accepts A, B or both',()=>{
+ const ok=(back,typed,type='text')=>M.grade({type,back},typed);
+ for(const typed of ['넙다리뼈','femur','FEMUR','넙다리뼈 (femur)','넙다리뼈(femur)','넙다리뼈（femur）'])assert.equal(ok('넙다리뼈 (femur)',typed),true,typed);
+ assert.equal(ok('배바깥빗근 널힘줄','배바깥빗근널힘줄','image'),true);assert.equal(ok('볼기뼈 (hip bone)','hipbone'),true);assert.equal(ok('다른 답\n넙다리뼈 (femur)','femur'),true);assert.equal(M.grade({type:'text',back:'X',accepted:['Y (Z)']},'z'),true);
+ // order of a list, half an answer, nested or leading brackets: only the whole answer
+ assert.equal(ok('항문올림근, 꼬리근','꼬리근, 항문올림근'),false);assert.equal(ok('넙다리뼈 (femur)','넙다리'),false);assert.equal(ok('넙다리뼈 (femur)','(femur)'),false);
+ assert.equal(ok('(좌) 신장','신장'),false);assert.equal(ok('(좌) 신장','좌'),false);assert.equal(ok('(좌) 신장','(좌)신장'),true);
+ // only a bracket; a bracket that is a sign belongs to the answer
+ assert.equal(ok('(femur)','femur'),false);assert.equal(ok('(femur)','(femur)'),true);assert.equal(ok('HBsAg (+)','HBsAg'),false);assert.equal(ok('HBsAg (+)','+'),false);assert.equal(ok('HBsAg (+)','HBsAg(+)'),true);
+ // nothing written is never right
+ for(const back of ['','  ','()','넙다리뼈 ()','넙다리뼈 (femur)'])for(const typed of ['','   ',null,undefined])assert.equal(ok(back,typed),false);
+ assert.equal(ok('넙다리뼈 ( )',')'),false);assert.equal(M.sameAnswer('막 부분','막부분'),true)
+});
+test('typed answers: several answers count in any order and with any separator (주관식으로 on a multi-answer card)',()=>{
+ const card={id:'m',deckId:'d',type:'mcq',front:'Q',options:['가','나','다'],correctIndices:[0,2]},v=M.studyCard({decks:[{id:'d',studySettings:{answerMode:'text'}}],cards:[card]},card);assert.deepEqual(v.answerParts,['가','다']);assert.equal(v.back,'가, 다');assert.equal(card.answerParts,undefined);
+ for(const [typed,want] of [['가, 다',true],['다, 가',true],['가,다',true],['다 / 가',true],['다\n가',true],['가',false],['가, 다, 나',false],['가, 가',false],['나, 다',false],['',false]])assert.equal(M.grade(v,typed),want,JSON.stringify(typed));
+ const d={type:'text',back:'Na+, K+ pump, 넙다리뼈 (femur)',answerParts:['Na+, K+ pump','넙다리뼈 (femur)']};assert.equal(M.grade(d,'femur, na+ k+ pump'),true);assert.equal(M.grade(d,'넙다리뼈'),false);
+ assert.equal(M.grade({type:'text',back:'가, 다'},'다, 가'),false); // a card written with one answer keeps exact grading
+});
 test('search, duplicate normalization, automatic cloze emphasis and numbers',async()=>{
  const s=await M.migrateLegacy(old);assert.equal(M.search(s,'question')[0].item.id,'c3');assert.equal(M.search(s,'한글',{kind:'card'})[0].item.id,'c1');const c={...s.cards[2],id:'copy',options:['right','wrong'],correctIndex:0};assert.equal(M.duplicateCandidates(s,c)[0].id,'c3');const t='Axillary nerve는 15~90° 구간';const spans=[{start:0,end:14},{start:t.indexOf('15'),end:t.indexOf('°')+1}];assert.ok(M.makeCloze(t,spans).includes('{{Axillary nerve}}'));assert.ok(M.makeCloze(t,spans).includes('{{15~90°}}'))
 });
@@ -94,7 +113,7 @@ test('sentence-based cloze keeps multiple blanks per sentence and original image
 
 import {SHORTCUTS,bindings,assignShortcut} from '../public/v2/shortcuts.mjs';
 test('shortcut defaults and overrides, duplicate prevention, backward-compatible settings',()=>{
- const s={};assert.deepEqual(SHORTCUTS.map(([k])=>bindings(s)[k]),['KeyW','KeyT','KeyQ','KeyR','KeyE','KeyF','KeyD']);assert.throws(()=>assignShortcut(s,'reveal','KeyR'),/이미 지정/);assignShortcut(s,'reveal','KeyY');assert.equal(bindings(s).reveal,'KeyY');assert.equal(bindings(s).next,'KeyT');assert.throws(()=>assignShortcut(s,'next','KeyY'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,7)
+ const s={};assert.deepEqual(SHORTCUTS.map(([k])=>bindings(s)[k]),['KeyW','KeyT','KeyQ','KeyR','KeyE','KeyF','KeyD']);assert.throws(()=>assignShortcut(s,'reveal','KeyR'),/^Error: R은 이미 ‘암기 완료’에 쓰고 있어요\.$/);assignShortcut(s,'reveal','KeyY');assert.equal(bindings(s).reveal,'KeyY');assert.equal(bindings(s).next,'KeyT');assert.throws(()=>assignShortcut(s,'next','KeyY'),/이미 ‘/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,7)
 });
 test('seen-only rating survives export, restore and deck reset',async()=>{
  const s=await M.migrateLegacy(old);s.ratings.c2='seen';const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.restore(s,e.id);assert.equal(s.ratings.c2,'seen');const packet=await encode(s);assert.equal((await decode(packet.manifest,k=>packet.parts[k])).ratings.c2,'seen');M.resetDeck(s,s.cards.find(c=>c.id==='c2').deckId);assert.equal(s.ratings.c2,undefined)
@@ -104,13 +123,20 @@ test('one-shot ordering and deck favorites expand to individual cards',async()=>
  const s=await M.migrateLegacy(old);const a=s.decks[0],b=s.decks[1];a.star=true;M.normalizeLibrary(s);assert.equal(a.star,false);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>c.star));assert.ok(M.deckStarred(s,a.id));M.setFavorite(s,'deck',a.id);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>!c.star));M.setFavorite(s,'deck',b.id,true);assert.ok(M.deckStarred(s,b.id));M.sortLibrary(s,null,'name');assert.equal(s.settings.sort,'manual');const ids=s.decks.filter(d=>d.folderId===null).map(d=>d.id).reverse();M.reorder(s,'deck',ids,null);assert.deepEqual(s.decks.filter(d=>d.folderId===null).map(d=>d.id),ids)
 });
 
-import {makeWorkshop,commitWorkshop,copyCards,prefs,touchWorkshopPref} from '../public/v2/workshop.mjs';
+import {makeWorkshop,commitWorkshop,copyCards,prefs,touchWorkshopPref,syncWorkshopStars,workshopStale} from '../public/v2/workshop.mjs';
 test('workshop does not mutate the live library until commit; preserves ratings and copy independence',async()=>{
  const s=await M.migrateLegacy(old),before=structuredClone(s),draft=makeWorkshop(s,null);assert.deepEqual(s,before);assert.throws(()=>commitWorkshop(s,draft),/덱 이름/);draft.name='Copy';assert.throws(()=>commitWorkshop(s,draft),/한 장/);copyCards(draft,s,['c1']);const copy=commitWorkshop(s,draft,()=>{});assert.equal(s.cards.filter(c=>c.deckId===copy.id).length,1);assert.notEqual(s.cards.find(c=>c.deckId===copy.id).id,'c1');assert.equal(s.ratings.c1,'known');assert.equal(prefs(s,copy).autoCorrect,true);
  const edit=makeWorkshop(s,null,s.cards.find(c=>c.id==='c1').deckId);edit.name='Edited';s.ratings.c1='missed';commitWorkshop(s,edit,()=>{});assert.equal(s.ratings.c1,'missed');assert.equal(s.cards.find(c=>c.id==='c1').front,before.cards.find(c=>c.id==='c1').front)
 });
+test('a waiting deck draft follows stars pressed elsewhere, keeps its own, and never touches study records (2026-12-23)',async()=>{
+ const s=await M.migrateLegacy(old),deckId=s.cards.find(c=>c.id==='c1').deckId,ids=s.cards.filter(c=>c.deckId===deckId).map(c=>c.id),d=makeWorkshop(s,null,deckId),star=(st,id)=>!!st.cards.find(c=>c.id===id).star,was=star(s,'c1');
+ M.setFavorite(s,'card','c1',!was);s.ratings.c1='missed';s.events.push({id:'e-new',cardId:'c1',rating:'missed',at:1});const events=structuredClone(s.events);
+ syncWorkshopStars(s,d);assert.equal(star(d.workspace,'c1'),!was);assert.equal(workshopStale(s,d),false);assert.equal(workshopChanged({workshop:d,state:d.workspace,drafts:[],bulk:null}),false);
+ M.setFavorite(s,'card','c1',was);d.name='Edited';commitWorkshop(s,d,()=>{});assert.equal(star(s,'c1'),was);assert.equal(s.ratings.c1,'missed');assert.deepEqual(s.events,events);
+ const e=makeWorkshop(s,null,deckId);M.setFavorite(e.workspace,'card','c1',!was);assert.equal(workshopChanged({workshop:e,state:e.workspace,drafts:[],bulk:null}),true);commitWorkshop(s,e,()=>{});assert.equal(star(s,'c1'),!was);assert.deepEqual(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id),ids)
+});
 test('workshop refuses conflicting edits and saves removed cards in trash',async()=>{
- const s=await M.migrateLegacy(old),deckId=s.cards[0].deckId,d=makeWorkshop(s,null,deckId);s.cards[0].front='changed elsewhere';assert.throws(()=>commitWorkshop(s,d,()=>{}),/변경되었습니다/);const fresh=makeWorkshop(s,null,deckId);fresh.workspace.cards=fresh.workspace.cards.filter(c=>c.id!=='c1');commitWorkshop(s,fresh,()=>{});assert.ok(s.trash.some(e=>e.cards.some(c=>c.item.id==='c1')));assert.ok(!s.cards.some(c=>c.id==='c1'))
+ const s=await M.migrateLegacy(old),deckId=s.cards[0].deckId,d=makeWorkshop(s,null,deckId);s.cards[0].front='changed elsewhere';assert.throws(()=>commitWorkshop(s,d,()=>{}),/다른 곳에서 바뀌어/);const fresh=makeWorkshop(s,null,deckId);fresh.workspace.cards=fresh.workspace.cards.filter(c=>c.id!=='c1');commitWorkshop(s,fresh,()=>{});assert.ok(s.trash.some(e=>e.cards.some(c=>c.item.id==='c1')));assert.ok(!s.cards.some(c=>c.id==='c1'))
 });
 
 import {stageTransfer,transferDuplicates,reorderGroup,historySnapshot,restoreHistory,pushHistory} from '../public/v2/shelf.mjs';
@@ -133,7 +159,7 @@ test('note survives staged copy and final save',async()=>{
 });
 
 import {eventCode} from '../public/v2/shortcuts.mjs';
-test('Shift shared shortcut',()=>{const settings={};assignShortcut(settings,'reveal','Shift');assert.equal(bindings(settings).reveal,'Shift');assert.equal(eventCode({code:'ShiftLeft',shiftKey:true}),'Shift');assert.equal(eventCode({code:'ShiftRight',shiftKey:true}),'Shift');assert.equal(eventCode({code:'KeyA',shiftKey:true}),null);assert.throws(()=>assignShortcut(settings,'next','Shift'),/이미 지정/)});
+test('Shift shared shortcut',()=>{const settings={};assignShortcut(settings,'reveal','Shift');assert.equal(bindings(settings).reveal,'Shift');assert.equal(eventCode({code:'ShiftLeft',shiftKey:true}),'Shift');assert.equal(eventCode({code:'ShiftRight',shiftKey:true}),'Shift');assert.equal(eventCode({code:'KeyA',shiftKey:true}),null);assert.throws(()=>assignShortcut(settings,'next','Shift'),/이미 ‘/)});
 
 import {batchParts,MAX_WRITE_BYTES,MAX_WRITES,refsOf} from '../public/v2/storage.mjs';
 test('large sync stages bounded transactions and publishes only complete snapshots',async()=>{
@@ -329,7 +355,7 @@ test('remote history pagination preserves descending revisions and requests the 
  const remote=makeRemote(api,null,'u');assert.deepEqual(await remote.listHistory({before:8,limit:41}),[{revision:7,savedAt:123,decks:2,cards:3}]);assert.deepEqual(calls[0].slice(1),[['order','revision','desc'],['after',8],['limit',41]]);
 });
 
-import {libraryStats,colorFilterOptions} from '../public/v2/library-ui.mjs';
+import {libraryStats,colorFilterOptions,searchItems,openRun,recentFolder} from '../public/v2/library-ui.mjs';
 test('library stats count descendants once and use evaluated cards rather than views or event count',()=>{
  const s={folders:[{id:'p',parentId:null},{id:'c',parentId:'p'},{id:'other',parentId:null}],decks:[{id:'a',folderId:'p'},{id:'b',folderId:'c'},{id:'d',folderId:'other'}],cards:[{id:'1',deckId:'a'},{id:'2',deckId:'b'},{id:'3',deckId:'b'},{id:'4',deckId:'b'},{id:'5',deckId:'d'}],ratings:{'1':'known','2':'missed','3':'seen','5':'known'}};
  assert.deepEqual(libraryStats(s,'p'),{decks:2,cards:4,rated:2,pct:50});
@@ -852,3 +878,24 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
 
 test('search colour filter: names, only colours in use, hidden when there are none',()=>{const o=(...c)=>colorFilterOptions({folders:[],decks:c.map(color=>({color}))});
  assert.deepEqual(o('none','none'),[]);assert.deepEqual(o('#526D9A','none','#FFCA47').map(x=>x[1]),['색상 없음','노랑','남색']);assert.deepEqual(o('#123456').map(x=>x[1]),['직접 고른 색']);assert.deepEqual(o('#123456','#654321').map(x=>x[1]),['직접 고른 색 1','직접 고른 색 2']);assert.equal(M.PALETTE.every(c=>!/직접/.test(o(c)[0][1])),true)});
+
+test('search words: every word has to be there, in any order; filters still apply',()=>{const s={folders:[{id:'f',name:'전립샘 폴더',parentId:null}],decks:[{id:'d',name:'정맥과 전립샘',folderId:null}],cards:[{id:'a',deckId:'d',type:'text',front:'전립샘의 정맥은?',back:'x'},{id:'b',deckId:'d',type:'text',front:'전립샘',back:'정맥얼기',star:true},{id:'c',deckId:'d',type:'text',front:'전립샘',back:'동맥'}],ratings:{}},ids=(q,f)=>searchItems(s,q,f).map(x=>x.item.id).join();
+ assert.equal(ids('정맥 전립샘'),'d,a,b');assert.equal(ids(' 전립샘  정맥 '),'d,a,b');assert.equal(ids('전립샘 정맥',{star:true}),'b');assert.equal(ids('전립샘'),'f,d,a,b,c');assert.equal(ids('전립샘 없음'),'');assert.equal(ids('',{kind:'deck'}),'d')});
+
+test('openRun: a finished deck still has a run only while something in it is left — an ungraded answer or a 처음부터 run in the middle',()=>{
+ const cards=['a','b','c'].map(id=>({id,deckId:'d'})),st=(se,o={})=>({decks:[{id:'d',studySettings:{gradingMode:o.mode||'individual'}}],cards,ratings:o.ratings||{a:'known',b:'known',c:'missed'},settings:{sessions:{d:{ids:['a','b','c'],i:1,mode:'restart',attempts:{},results:{},...se}}}});
+ assert.deepEqual(openRun(st({}),'d'),{at:2,total:3,given:0});assert.equal(openRun(st({complete:true}),'d'),null);assert.equal(openRun(st({i:0}),'d'),null);
+ assert.equal(openRun(st({mode:'continue'}),'d'),null);assert.equal(openRun(st({i:2,results:{a:'known',b:'known',c:'known'}}),'d'),null);assert.equal(openRun(st({},{ratings:{a:'known'}}),'d'),null); // unchecked cards left: ▶ goes by those
+ const wrote={mode:'continue',attempts:{a:{answer:'x',submitted:false}}};assert.equal(openRun(st(wrote),'d'),null);assert.deepEqual(openRun(st(wrote,{mode:'batch'}),'d'),{at:2,total:3,given:1});assert.equal(openRun(st({...wrote,batchGraded:true},{mode:'batch'}),'d'),null);
+});
+
+test('recentFolder: the last folder leads until a deck is studied on its own or the folder is gone',()=>{
+ const s=(o={})=>({folders:[{id:'f',parentId:null}],decks:[{id:'d',folderId:'f'},{id:'x',folderId:null}],cards:[{id:'c',deckId:'d'},{id:'y',deckId:'x'}],events:[{id:'c',time:120}],settings:{sessions:{}},...o}),last={id:'f',at:100};
+ assert.equal(recentFolder(s(),last).folder.id,'f');assert.equal(recentFolder(s(),last).time,120);assert.equal(recentFolder(s({folders:[]}),last),null);assert.equal(recentFolder(s(),null),null);
+ assert.equal(recentFolder(s({events:[{id:'y',time:130}]}),last),null);assert.equal(recentFolder(s({settings:{sessions:{d:{savedAt:130}}}}),last),null);
+});
+
+test('study card: 검사 수치 stands in columns only when there are four or more short lines; a long answer is not shown as big as a short one (2026-12-23)',async()=>{const {labPanel,answerSize}=await import('../public/v2/study.mjs');const L=n=>Array.from({length:n},(_,i)=>'K '+i+' mmol/L').join('\n');
+ assert.ok(!labPanel(L(3)).includes('lab-cols'));assert.ok(labPanel(L(4)).includes('lab-cols'));assert.ok(!labPanel(L(4)+'\n복부 초음파에서 담낭벽이 두꺼워지고 담석이 보였다').includes('lab-cols'));assert.equal(labPanel('  '),'');
+ assert.ok(labPanel('<b>1\n2\n3\n4').includes('&lt;b&gt;'));
+ assert.equal(answerSize('방광'),'');assert.equal(answerSize('가'.repeat(20)),'');assert.equal(answerSize('가'.repeat(21)),' ans-mid');assert.equal(answerSize('가'.repeat(41)),' ans-long')});

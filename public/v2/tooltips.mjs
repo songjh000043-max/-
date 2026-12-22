@@ -1,5 +1,6 @@
-// Hover tips (native title, like the theme switch). Filled in lazily on first hover so every
-// re-rendered button gets one without touching each template. Existing titles are kept.
+// Hover tips, worked out on hover so every re-rendered button gets one without touching each template.
+// A button that is only an icon shows its name at once in a small bubble (data-tip → .float-tip, the same one the
+// selection bar and the 덱 메뉴 use); a button with words keeps the slower native title, and only if it says more than the words.
 const ACTION = {
   'study|continue': '이어서 학습 — 하던 곳부터, 없으면 아직 안 푼 카드부터',
   'study|missed': '오답 복습 — 오답으로 표시한 카드만 다시 학습',
@@ -18,7 +19,8 @@ const ACTION = {
   'study-retry': '이번 학습에서 틀린 카드만 다시',
   'study-restart': '처음부터 다시',
   'study-deck-continue': '아직 학습하지 않은 카드부터 이어서',
-  'tile-more': '별표·수정·초기화·삭제 등 더 보기',
+  'tile-more': '덱 메뉴 — 편집·복사·내보내기·삭제 등',
+  'tile-more|folder': '폴더 메뉴 — 이름·색상·복사·삭제 등',
   'study-folder-continue': '폴더에서 아직 학습하지 않은 카드부터 이어서',
   'study-folder-missed': '폴더 안 모든 덱의 오답 카드만 다시',
   'study-deck-missed': '이 덱의 오답(다시 보기) 카드 전체 복습',
@@ -39,7 +41,7 @@ const ACTION = {
   'select-mode': '여러 개 선택 — 꾹 눌러 끌면 연속으로 선택/해제',
   'select-all': '모두 선택',
   'write-cards': '카드 직접 작성 · 일괄 편집',
-  'bulk-save': '작성한 카드 검토 후 저장',
+  'bulk-save': '작성한 카드를 덱에 넣기',
   'bulk-back': '작성 영역 닫기',
   'empty-trash': '휴지통 비우기 — 영구 삭제',
   'export': '백업 파일로 내보내기',
@@ -67,7 +69,7 @@ function tipFor(el) {
   const pref = (el.matches('[data-pref]') ? el : el.querySelector('input[data-pref]'))?.dataset.pref;
   if (pref && PREF[pref] && el.matches('label,[role="switch"],input')) return PREF[pref];
   const a = el.dataset.action;
-  let tip = a ? (ACTION[a + '|' + (el.dataset.mode || el.dataset.rating || '')] || ACTION[a] || '') : '';
+  let tip = a ? (ACTION[a + '|' + (el.dataset.mode || el.dataset.rating || (el.closest('.foldertile') ? 'folder' : ''))] || ACTION[a] || '') : '';
   if (!tip) {
     const label = el.getAttribute('aria-label') || '';
     const visible = (el.textContent || '').replace(/\s+/g, ' ').trim();
@@ -80,13 +82,47 @@ function tipFor(el) {
   return tip;
 }
 
+const words = (s) => s.replace(/[^\p{L}\p{N}]/gu, '');
+let bubble = null, over = null;
+function hide() { over = null; bubble?.remove(); bubble = null; }
+function show(el, text) {
+  over = el;
+  bubble ??= Object.assign(document.createElement('div'), { className: 'float-tip' });
+  bubble.textContent = text;
+  (el.closest('dialog[open]') || document.body).append(bubble); // an open window covers everything outside it
+  // a window that is animating or blurred is what 'fixed' counts from, so take off where 0,0 really is (offset sizes ignore the pop-in motion)
+  bubble.style.cssText = 'left:0;top:0;animation:none';
+  const { left: x0, top: y0 } = bubble.getBoundingClientRect();
+  bubble.style.animation = '';
+  const r = el.getBoundingClientRect(), w = bubble.offsetWidth, h = bubble.offsetHeight;
+  let y = r.bottom + 6;
+  if (y + h > innerHeight - 6) y = r.top - h - 6;
+  bubble.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) - x0 + 'px';
+  bubble.style.top = y - y0 + 'px';
+}
+
 export function bindTooltips(root = document) {
   root.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
     const el = e.target.closest?.(TARGET);
-    if (!el || el.hasAttribute('title') || el.hasAttribute('data-tip') || el.dataset.tipDone) return;
+    if (el === over && el) return;
+    hide();
+    if (!el || el.closest('.row-actions')) return; // the row tray names its own icons (drag.mjs)
+    const shown = words(el.textContent || ''), title = el.getAttribute('title');
+    if (!shown && !el.closest('.game-host')) {
+      const tip = title || el.dataset.tip || tipFor(el);
+      if (!tip) return;
+      if (title) { el.removeAttribute('title'); if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', title); }
+      el.dataset.tip = tip;
+      show(el, tip);
+      return;
+    }
+    if (title !== null) { if (title && words(title) === shown) el.removeAttribute('title'); return; }
+    if (el.dataset.tipDone) return;
     el.dataset.tipDone = '1';
     const tip = tipFor(el);
-    if (tip) el.setAttribute('title', tip);
+    if (tip && words(tip) !== shown) el.setAttribute('title', tip);
   }, true);
+  for (const type of ['pointerdown', 'scroll', 'keydown']) addEventListener(type, hide, true);
+  document.documentElement.addEventListener('pointerleave', hide);
 }
