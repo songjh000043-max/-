@@ -509,7 +509,7 @@ dialog::backdrop{background:#15273c70}
 
 .choice[aria-pressed=true].right,.choice[aria-pressed=true].wrong{border-width:2px;outline:1px solid currentColor;outline-offset:-3px}
 .choice[aria-pressed=false].right{border-style:dashed}
-.mcq-edit-hint{margin:0;color:var(--muted)}
+.mcq-edit-hint{margin:0;color:var(--muted)}.study-card-head>.mcq-edit-hint{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* One stable navigation row: skip until rated, then continue using the same slot. */
 .study-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
@@ -787,11 +787,17 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .active-study .study-type-mcq .answer,.active-study .study-type-basic .answer,.active-study .study-type-cloze .answer{font-size:clamp(15px,1.4vw,19px);line-height:1.55}
 .active-study .study-type-cloze .blank{font:inherit;line-height:1.2;vertical-align:baseline;min-width:3.6em;max-width:100%;padding:.16em .48em;margin:.08em .09em;display:inline-block;border:1.5px solid color-mix(in srgb,var(--sky) 48%,var(--line));border-radius:.45em;background:var(--sky-soft);color:var(--sky-ink);box-shadow:none;white-space:normal;text-align:center;overflow-wrap:anywhere;cursor:pointer}
 .active-study .study-type-cloze .blank:hover{border-color:var(--sky);background:color-mix(in srgb,var(--sky) 16%,var(--surface))}
-.active-study .study-type-cloze .blank.revealed{display:inline;min-width:0;background:var(--accent);color:var(--good);border-color:transparent;box-decoration-break:clone;-webkit-box-decoration-break:clone;font-weight:750}
+.active-study .study-type-cloze .blank.revealed[data-fits]{display:inline-block;min-width:4.6em}
+.active-study .study-type-cloze .blank.revealed:not([data-fits]){display:inline;min-width:0}
+.active-study .study-type-cloze .blank.revealed{background:var(--accent);color:var(--good);border-color:transparent;box-decoration-break:clone;-webkit-box-decoration-break:clone;font-weight:750}
 .blank-dots{letter-spacing:.18em;font-size:.85em;white-space:nowrap;display:inline-block;min-width:2.5em;line-height:1}
 .cloze-status{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0;color:var(--muted);font-size:12px;line-height:1.4}
 .cloze-count{font-weight:750;font-variant-numeric:tabular-nums;color:var(--sky-ink);white-space:nowrap}.cloze-hint{flex:1;min-width:0}.cloze-reset{font-size:12px;padding:5px 9px;min-height:32px;box-shadow:none;background:var(--surface);color:var(--muted)}
 .active-study .study-text-only .study-question-body{display:flex;flex-direction:column;min-height:0}.study-text-only .study-text-stage{flex:1 0 auto}.study-text-only .study-question-body>.answer{flex:none}
+/* the explanation of a blank card opens under the sentence, which stays in the middle where it was read (2026-12-23) */
+.active-study .study-text-stage:has(>.answer){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) auto minmax(min-content,1fr)}
+.study-text-stage:has(>.answer)>.prompt{grid-row:2}
+.study-text-stage>.answer{grid-row:3;align-self:start;width:100%;margin-top:clamp(12px,2.4vh,24px)}
 @media(min-height:500px){
  body[data-route=study]:has(.study-fit) main{padding-top:10px;padding-bottom:10px}
  .active-study:has(>.study-stage>.study-fit){display:flex;flex-direction:column;width:100%;max-width:1250px;height:calc(100dvh - var(--header-h,72px) - 20px);min-height:340px;gap:7px}
@@ -812,12 +818,19 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
    larger question stem), compact padding so two-line choices stay slim, round number
    badges, and Korean wrapping at word boundaries. */
 .active-study .study-type-mcq{--mcq-choice-font:clamp(13px,calc(var(--study-fit-font,22px)*.78),18.5px)}
+@media(min-width:1100px) and (min-height:1000px){.active-study .study-type-mcq{--mcq-choice-font:clamp(13px,calc(var(--study-fit-font,22px)*.78),22px)}}
 /* Never let the flex/grid column squeeze the stem or the choices; overflow is handled by the fit step. */
 .active-study .study-type-mcq .study-question-body>*,.active-study .study-type-mcq .photo-mcq-options>*{flex-shrink:0}
 .active-study .study-type-mcq .study-question-body,.active-study .study-type-mcq .photo-mcq-options{grid-auto-rows:max-content}
 .active-study .study-type-mcq .prompt{word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;margin-bottom:4px}
 .active-study .study-type-mcq .choice{font-size:var(--mcq-choice-font);line-height:1.38;min-height:max(38px,2.75em);padding:.62em .85em .68em;gap:.65em;align-items:center;border-radius:14px;word-break:keep-all;overflow-wrap:anywhere;flex-shrink:0}
 .active-study .study-type-mcq .choice+.choice{margin-top:-2px}
+/* the smallest text still did not fit: slimmer rows before the card has to scroll (app fitText) */
+.active-study .study-type-mcq.fit-tight .choice{min-height:0;padding:.3em .85em .36em}
+.active-study .study-type-mcq.fit-tight .choice+.choice{margin-top:-4px}
+.active-study .study-type-mcq.fit-tight .choice-note{margin-top:0;line-height:1.3}
+/* one row gap before and after grading (it was 8 → 10px, and every choice crept down) */
+@media(min-width:851px){.active-study .question.study-type-mcq>.study-question-body{row-gap:8px}}
 .active-study .study-type-mcq .choice>.choice-no{flex:none;display:grid;place-items:center;width:1.7em;height:1.7em;min-width:0;border-radius:50%;font-size:.8em;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;transition:background-color 160ms var(--ease),color 160ms var(--ease)}
 .active-study .study-type-mcq .choice>.choice-text{flex:1;min-width:0;text-wrap:pretty}
 .active-study .study-type-mcq .choice.chosen>.choice-no{background:var(--ink);color:var(--bg)}
@@ -856,9 +869,9 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 
 /* Lab values from the card's 랩수치 field: a compact grid panel under the question. */
 .active-study .lab-panel{display:block;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;margin:2px 0 4px;padding:.45em .75em;border-radius:12px;background:var(--sub);border:1.5px solid var(--line);font-size:max(12.5px,calc(var(--study-fit-font,20px)*.74));line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);flex-shrink:0}
-.active-study .lab-panel .lab-item{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.active-study .lab-cols{columns:14em auto;column-gap:1.4em}
 .active-study .study-type-basic .lab-panel{max-width:58ch;margin:10px auto 0;width:100%}
-@media(max-width:850px){.active-study .lab-panel{font-size:max(12px,calc(var(--study-fit-font,20px)*.7))}}
+@media(max-width:850px){.active-study .lab-panel{font-size:max(12px,calc(var(--study-fit-font,20px)*.7))}.active-study .lab-cols{columns:2;column-gap:1em}}
 
 /* Quick edit: labs mover and photo thumbnails. */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -1385,7 +1398,7 @@ body[data-route=study] main{overflow-x:clip}
 @media(max-width:600px){.batch-head{flex-direction:column;align-items:stretch;gap:10px}.batch-actions{justify-content:stretch}.batch-actions>button{flex:1}}
 
 /* 주관식 / 사진 주관식: same readable, fitted question size as multiple choice; a roomy answer box */
-.active-study :is(.study-type-text,.study-type-image) .prompt{font-size:var(--study-fit-font,clamp(19px,2vw,28px));line-height:1.45;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;text-wrap:pretty}
+.active-study :is(.study-type-text,.study-type-image) :is(.prompt,.sq-q){font-size:var(--study-fit-font,clamp(19px,2vw,28px));line-height:1.45;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;text-wrap:pretty}
 .active-study :is(.study-type-text,.study-type-image) #studyAnswer{font-size:max(16px,calc(var(--study-fit-font,22px)*.72));padding:.6em .8em;border-radius:14px;min-height:2.6em}
 .active-study :is(.study-type-text,.study-type-image).study-fit .study-question-body img{max-height:var(--fit-img-h,32vh);width:auto;max-width:100%;object-fit:contain}
 .active-study :is(.study-type-text,.study-type-image) .study-question-body{grid-auto-rows:max-content;align-content:start}
@@ -2176,6 +2189,9 @@ body[data-route=study] main{overflow-x:clip}
  .active-study .question .study-card-head .icon{width:34px!important;height:32px!important;min-height:32px!important;padding:6px!important}
  .active-study .question .study-card-head .tag{padding:3px 9px;font-size:11.5px}
  .active-study .study-type-mcq .choice+.choice{margin-top:-3px}
+ .active-study .study-type-mcq.fit-tight .choice{padding:.26em .7em .3em}
+ /* a wide table scrolls in its own box instead of pushing the choices out of the card */
+ .active-study .study-question-body{grid-template-columns:minmax(0,1fr)}.active-study .study-question-body>.prompt{min-width:0}
 }
 #toast{cursor:pointer;pointer-events:auto}
 /* --toast-lift: how high the bar fixed to the bottom edge reaches (app.mjs placeToast); a game keeps its commands at the bottom, so on a phone the message goes under the header */
@@ -2281,13 +2297,15 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .active-study .card-strip{display:none}
 .active-study>.study-top{flex:none;display:flex;align-items:center;gap:14px;min-width:0}
 .active-study>.study-top>.study-heading{flex:1 1 auto;min-width:200px}
-.active-study>.study-top>.compact-progress{flex:0 5 40%;max-width:560px;min-width:160px}
+.active-study>.study-top>.compact-progress{flex:1 1 0;min-width:0} /* the gauge takes what is left, down to nothing: ☆ and 三 stay inside the card in a half-width window and at its right end on a wide one (2026-12-23) */
 .active-study>.study-top>.strip-row{flex:none}
 .study-title .study-deck-name.name-long{font-size:clamp(16px,1.35vw,20px)}
 .study-title .study-deck-name.name-longer{font-size:clamp(14px,1.1vw,17px)}
 @media(max-width:850px){.active-study>.study-top{display:contents}.active-study>.study-top>.study-heading .study-deck-name.name-long{font-size:14.5px}.active-study>.study-top>.study-heading .study-deck-name.name-longer{font-size:13px}}
-/* fitText measures every card with 검사 수치 closed, so opening/closing it never changes the text size (2026-12-15) */
-.question.fit-measuring .lab-fold>.lab-panel{display:none!important}
+/* fitText measures every card with 검사 수치 open (at its full height, also mid-glide), so opening/closing it never changes the text size (2026-12-15; open since 2026-12-23) */
+.active-study .question.fit-measuring .lab-fold>.lab-panel{height:auto!important;margin:5px 0 4px!important;padding:.45em .75em!important}
+/* …and at the width it has beside the explanation, before the answer and with the explanation folded too: one size throughout */
+.active-study .question.fit-measuring[style*="--sx-pw"]>.study-question-body>:not(.study-card-head,.sx-split,.sx-panel){max-width:var(--sx-pw)}
 /* the blank morph copies wrap like the sentence (keep-all) — otherwise a long answer wrapped mid-word during the motion and jumped at the end (2026-12-15) */
 .blank-morph-layer{word-break:keep-all}
 
@@ -2369,7 +2387,7 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 /* export chooser: a second group for the deck's wrong answers (2026-12-17) */
 .share-section-label{margin:14px 2px 6px;font-size:.82rem;font-weight:800;color:var(--muted);letter-spacing:.01em}
 /* phone: a graded MCQ is sized as its unanswered self (app fitText `fit-as-open`), so coming back to it shows the same text size (2026-12-17) */
-.active-study .question.fit-as-open>.answer,.active-study .question.fit-as-open .choice-note{display:none!important}
+.active-study .question.fit-as-open>.answer,.active-study .question.fit-as-open .study-text-stage>.answer,.active-study .question.fit-as-open .choice-note{display:none!important}
 /* a question with a table (2026-12-17 '문제에도 표'): same table look as explanations, a little smaller than the question text, centred in flash cards */
 .stem-rich .text-block{white-space:pre-wrap;overflow-wrap:anywhere}
 .stem-rich .text-block+.text-table-wrap,.stem-rich .text-table-wrap+.text-block{margin-top:.5em}
@@ -2419,7 +2437,8 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 @keyframes dc-exp-drop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 @media (max-width:850px){.active-study .study-type-image .head-note{font-size:11.5px}.active-study .study-type-image .exp-drop>summary{padding:7px 11px;font-size:13.5px}.active-study .study-type-image .exp-drop-body{font-size:14px}}
 .fit-measuring .study-type-image .img-answer{animation:none}
-.active-study:has(.question.study-type-image) .study-feedback{display:none}
+/* 정답입니다 / 결과를 선택하세요: on no card any more — the line came in with the answer and pushed the card up 28px; the coloured choices say it (2026-12-23) */
+.active-study .study-feedback{display:none}
 
 /* 사진 구조 맞히기, computer: the study top row lives inside the card head — one line:
    [← 돌아가기][덱 이름][사진 구조 맞히기][카드 제목 …][진행 바][‹ n/m ›][공유·별·수정·삭제][三] (2026-12-18) */
@@ -2559,9 +2578,46 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .active-study .question.study-type-image{display:flex!important;flex-direction:column}
 .active-study .question.study-type-image>.study-question-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-content:normal}
 .active-study .question.study-type-image>.study-question-body>*{flex:0 0 auto}
-.active-study .question.study-type-image>.study-question-body>.zoom-frame{flex:1 1 0;min-height:90px;width:100%;max-width:100%;display:flex;align-items:center;justify-content:center;margin:0}
-.active-study .question.study-type-image>.study-question-body>.zoom-frame>img{width:100%;height:100%;max-height:none;object-fit:contain}
-.active-study .question.study-type-image>.study-question-body>.zoom-frame>:not(img){max-height:100%;max-width:100%}
+.active-study .question.study-type-image :is(.study-question-body,.qa-side)>.zoom-frame{flex:1 1 0;min-height:90px;width:100%;max-width:100%;display:flex;align-items:center;justify-content:center;margin:0}
+.active-study .question.study-type-image :is(.study-question-body,.qa-side)>.zoom-frame>img{width:100%;height:100%;max-height:none;object-fit:contain}
+.active-study .question.study-type-image :is(.study-question-body,.qa-side)>.zoom-frame>:not(img){max-height:100%;max-width:100%}
+/* 문제 사진 | 정답 사진 (2026-12-23): side by side, on a phone one above the other — the question photo used to shrink to 92px as soon as the answer had one */
+.active-study .question.study-type-image>.study-question-body>.qa-photos{flex:1 1 0;min-height:0;display:flex;gap:14px}
+.qa-photos>.qa-side{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px}
+.qa-photos>.qa-side:has(.img-flip){position:relative;z-index:1}
+@media(max-width:850px){.active-study .question.study-type-image>.study-question-body>.qa-photos{flex-direction:column;gap:8px}.qa-photos>.qa-side{flex-grow:2}.qa-photos>.qa-back{flex-grow:3}.active-study .question.study-type-image .qa-side>.zoom-frame{min-height:64px}
+ /* a wide photo leaves its box half empty: the question (and the answer) move up beside it; zoomed in, the photo gets the whole box back (app fitText --lift) */
+ .active-study .question.study-type-image>.study-question-body>.zoom-frame~*{translate:0 calc(-1*var(--lift,0px));transition:translate .2s cubic-bezier(.2,.8,.2,1)}
+ .active-study .question.study-type-image>.study-question-body>.zoom-frame.is-zoomed~*{translate:none}
+ .active-study .question.study-type-image.lift-set>.study-question-body>*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.active-study .question.study-type-image>.study-question-body>.zoom-frame~*{transition:none!important}}
+/* phone on its side (2026-12-23): the header, the deck row and the gauge left the card 155px — the answer and the choices were cut off. No site header here
+   (← 돌아가기 brings it back), deck name and gauge on one row, slimmer buttons, no type tag; a photo stands left of its question and answer. */
+@media(max-width:850px) and (max-height:499px){
+ body:has(main .active-study)>header{display:none}
+ .active-study{grid-template-columns:minmax(0,1fr) minmax(80px,20%) auto;grid-template-rows:auto minmax(0,1fr) auto auto!important;height:calc(100dvh - 4px)!important;row-gap:4px!important}
+ .active-study>.study-top>.study-heading{grid-column:1}
+ .active-study>.study-top>.compact-progress{grid-column:2;grid-row:1}
+ .active-study>.study-top>.strip-row>.study-jump-open{grid-column:3;grid-row:1}
+ .active-study>.study-stage{grid-row:2}.active-study>.source{grid-row:3}.active-study>.study-dock{grid-row:4}
+ .active-study .study-dock{padding-top:5px!important;padding-bottom:calc(5px + env(safe-area-inset-bottom,0px))!important}
+ .active-study .study-dock .study-middle button{min-height:44px!important}
+ .active-study>.study-stage>.study-arrow{bottom:calc(env(safe-area-inset-bottom,0px) + 5px)!important}
+ .active-study>.study-stage>.study-arrow .nav-arrow{height:44px!important;min-height:44px!important}
+ .active-study .question .study-card-head>.tag,.active-study .question .study-card-head:not(:has(.head-note)){display:none!important}
+ .active-study>.study-stage>.study-fit:not(.has-side-answer){display:grid;grid-template-rows:minmax(0,1fr)}
+ /* choices that still do not fit stand two in a row */
+ .active-study .question.study-type-mcq.fit-tight>.study-question-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px}
+ .active-study .question.study-type-mcq.fit-tight>.study-question-body>:not(.choice){grid-column:1/-1}
+ .active-study .question.study-type-mcq.fit-tight>.study-question-body>.choice{margin-top:0}
+ .active-study .question.study-type-image>.study-question-body:has(>:is(.zoom-frame,.qa-photos)):has(>:is(.prompt,.sq-q,.img-answer-row)):not(:has(>.zoom-frame~.zoom-frame)){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(0,1fr);column-gap:16px}
+ .active-study .question.study-type-image>.study-question-body>.study-card-head{grid-column:1/-1;grid-row:1}
+ .active-study .question.study-type-image>.study-question-body>:is(.zoom-frame,.qa-photos){grid-column:1;grid-row:2/-1;height:0;min-height:100%} /* (its own picture must not stretch the rows beside it) */
+ .active-study .question.study-type-image>.study-question-body>:is(.prompt,.sq-q){grid-column:2;grid-row:3;align-self:end}
+ .active-study .question.study-type-image>.study-question-body>.img-answer-row{grid-column:2;grid-row:4}
+ .active-study .question.study-type-image>.study-question-body>#studyAnswer{grid-column:2;grid-row:5}
+ .active-study .question.study-type-image>.study-question-body>.qa-photos{flex-direction:row}
+}
 /* computer photo card head (2026-12-19 사용자 '진도율 %로, 카드 설명은 덱 제목 바로 밑, 화살표 단축키 살리고 즐찾·편집·삭제·공유는 단축키 없이, 공유 버튼 통일') */
 .active-study.top-in-card .merged-head .study-title{max-width:30%;display:flex;flex-direction:column;justify-content:center;gap:1px}
 .active-study.top-in-card .merged-head .study-deck-name{font-size:17px!important}
@@ -2802,10 +2858,13 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 /* instant name bubble for icon-only buttons (native title waits ~1s, user 2026-12-19 '바로 뜨게'): .float-tip, filled by tooltips.mjs and the row tray in drag.mjs */
 .selectionbar,.selectionbar .sel-tools{overflow:visible}
 /* 주관식 without a photo (flash / text cards on the shared screen): question in the middle, big; the answer row comes up under it */
-.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){margin-top:auto;text-align:center;font-size:clamp(20px,2.4vw,32px);font-weight:750;line-height:1.4;max-width:min(100%,46em);align-self:center;text-wrap:balance}
+.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){margin-top:auto;text-align:center;font-size:var(--study-fit-font,clamp(20px,2.4vw,32px));font-weight:750;line-height:1.4;max-width:min(100%,46em);align-self:center;text-wrap:balance}
 .question.study-type-image.no-photo .study-question-body>:last-child{margin-bottom:auto}
-.question.study-type-image.no-photo .img-answer{font-size:clamp(28px,3.6vw,48px)} /* 주관식 정답 글씨 크게 (user 2026-12-21 '좀 더 키워봐') */
-@media(max-width:850px){.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){font-size:clamp(18px,5vw,24px)}}
+.question.study-type-image.no-photo .img-answer{font-size:clamp(20px,calc(var(--study-fit-font,24px)*1.5),clamp(28px,3.6vw,48px))} /* 주관식 정답 글씨 크게 (user 2026-12-21 '좀 더 키워봐'); a long card shrinks the question and the answer together */
+@media(max-width:850px){.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){font-size:var(--study-fit-font,clamp(18px,5vw,24px))}}
+/* a longer answer is not shouted: over 20 letters a step down, over 40 like the question itself (study answerSize, 2026-12-23) */
+.active-study .question.study-type-image .img-answer.ans-mid{font-size:clamp(20px,calc(var(--study-fit-font,22px)*1.2),36px);line-height:1.3}
+.active-study .question.study-type-image .img-answer.ans-long{font-size:max(16px,var(--study-fit-font,22px));line-height:1.4;font-weight:750}
 /* my typed answer, shown as what I wrote (user 2026-12-19 '내가 입력한 거처럼') */
 .img-mine{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;border-radius:10px;border:1.5px dashed currentColor;background:var(--surface)!important;font-weight:600}
 .img-mine .mine-lbl{font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--sub);color:var(--muted);white-space:nowrap}
@@ -2815,6 +2874,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .img-mine.bad .mine-txt{text-decoration:line-through;text-decoration-thickness:1.5px}
 .question.study-type-image .img-answer.prompt{margin:0;padding:0;border:0;background:none;text-align:inherit;max-width:none;white-space:normal}
 .question.study-type-image .sq-q{opacity:1;color:var(--ink);transform:none}
+.question.study-type-image>.study-question-body>:is(.prompt,.sq-q){align-self:center;text-align:center;text-wrap:balance}
 /* my answer: never cut — it wraps under the answer when long (user 2026-12-19) */
 .active-study .study-type-image .img-answer-main{flex-wrap:wrap;row-gap:6px}
 .active-study .study-type-image .img-mine{flex:0 1 auto;max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;border-radius:10px;text-align:left;text-decoration:none}
@@ -3357,7 +3417,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 /* one framed study card on a computer (2026-12-20 cleanup): the top row is the card's top on every card type (it used to sit inside only photo cards) */
 @media (min-width:851px){
  .active-study.framed>.study-top{position:relative;z-index:1;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:0;margin:0 0 -7px;padding:14px 30px 6px;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0}
- .active-study.framed>.study-stage>.question{border-top:0;border-top-left-radius:0;border-top-right-radius:0;padding-top:10px}
+ .active-study.framed>.study-stage>.question,.active-study.framed>.study-stage>.question.study-fit:not(.has-side-answer){border-top:0;border-top-left-radius:0;border-top-right-radius:0;padding-top:10px}
  .active-study.framed>.study-top [data-action="study-exit"]{padding:6px 10px;font-size:13px;min-height:34px}
  .active-study.framed>.study-top .study-title{flex:0 1 auto;min-width:min(8em,22%);max-width:30%;display:flex;flex-direction:column;justify-content:center;gap:1px}
  .active-study.framed>.study-top .study-deck-name{font-size:17px!important;line-height:1.25;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3365,7 +3425,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
  .active-study.framed.has-title-note>.study-top .study-deck-desc{display:none}
  .active-study.framed.photo-top>.study-stage>.question .study-card-head{display:none}
 }
-@media (min-width:851px){.active-study.framed>.study-top .study-title{flex:0 0 24%;max-width:24%;min-width:0}}
+@media (min-width:851px){.active-study.framed>.study-top .study-title{flex:0 1 24%;max-width:24%;min-width:80px}}
 /* grid (박스형) tidy-up (2026-12-20 cleanup): a folder box reads like a deck box — name, its icons on one row, then ▶ 학습 | 오답 복습 side by side;
    the deck box description lines up with its title (the 30px gap was for the old ⋮⋮ grip) */
 .foldergrid:not(.library-list){grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
@@ -3450,7 +3510,8 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 /* explanation beside the question: the question wraps at its beside-the-explanation width before the answer, and the explanation keeps its
    layout while folding/unfolding (2026-12-20) */
 @media(min-width:1100px) and (min-height:580px){
- .active-study>.study-stage>.question.has-side-answer{padding-left:clamp(20px,2.4vw,34px);padding-right:clamp(20px,2.4vw,34px)}
+ .active-study>.study-stage>.question.has-side-answer{padding-left:clamp(20px,2.4vw,34px);padding-right:clamp(20px,2.4vw,34px);padding-bottom:clamp(18px,2vw,28px)}
+ .active-study>.study-stage>.question.sx-pre.study-type-mcq>.study-question-body>.lab-fold,
  .active-study>.study-stage>.question.sx-pre.study-type-mcq>.study-question-body>.prompt,
  .active-study>.study-stage>.question.has-side-answer:not(.photo-folded):not(.photo-kept)>.study-question-body>.prompt{max-width:var(--sx-pw,none)}
  .active-study>.study-stage>.question.sx-pre.study-type-image>.study-question-body>:is(.prompt,.sq-q),

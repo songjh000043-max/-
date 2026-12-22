@@ -894,3 +894,8 @@ test('recentFolder: the last folder leads until a deck is studied on its own or 
  assert.equal(recentFolder(s(),last).folder.id,'f');assert.equal(recentFolder(s(),last).time,120);assert.equal(recentFolder(s({folders:[]}),last),null);assert.equal(recentFolder(s(),null),null);
  assert.equal(recentFolder(s({events:[{id:'y',time:130}]}),last),null);assert.equal(recentFolder(s({settings:{sessions:{d:{savedAt:130}}}}),last),null);
 });
+
+test('study card: 검사 수치 stands in columns only when there are four or more short lines; a long answer is not shown as big as a short one (2026-12-23)',async()=>{const {labPanel,answerSize}=await import('../public/v2/study.mjs');const L=n=>Array.from({length:n},(_,i)=>'K '+i+' mmol/L').join('\n');
+ assert.ok(!labPanel(L(3)).includes('lab-cols'));assert.ok(labPanel(L(4)).includes('lab-cols'));assert.ok(!labPanel(L(4)+'\n복부 초음파에서 담낭벽이 두꺼워지고 담석이 보였다').includes('lab-cols'));assert.equal(labPanel('  '),'');
+ assert.ok(labPanel('<b>1\n2\n3\n4').includes('&lt;b&gt;'));
+ assert.equal(answerSize('방광'),'');assert.equal(answerSize('가'.repeat(20)),'');assert.equal(answerSize('가'.repeat(21)),' ans-mid');assert.equal(answerSize('가'.repeat(41)),' ans-long')});
