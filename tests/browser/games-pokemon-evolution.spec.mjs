@@ -1,0 +1,141 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { createMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { settleExpGains } from '../../public/v2/games/pokemon/engine/speed.mjs';
+
+const db = Object.fromEntries(['pokedex', 'moves', 'items', 'rules'].map((name) => [
+  name, JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url))),
+]));
+const targets = (mon, context) => getLevelUpEvolutionCandidates(db, mon, context).map((x) => x.toKey);
+
+test('모든 레벨업 진화에 조건과 도착 종이 있고 조건 충족 시 진화 가능', () => {
+  const species = Object.values(db.pokedex.species);
+  expect(species).toHaveLength(233);
+  for (const sp of species) {
+    for (const rule of sp.evolutions) {
+      expect(db.pokedex.species[rule.toKey]).toBeDefined();
+      if (rule.trigger !== 'level-up') continue;
+      expect(rule.minLevel || rule.happiness || rule.knownMove || rule.heldItem || rule.stageId || rule.partyKey || rule.minBeauty).toBeTruthy();
+      if (rule.knownMove) expect(db.moves[rule.knownMove]).toBeDefined();
+      const mon = {
+        key: sp.key, level: rule.minLevel || 10, happiness: rule.happiness, beauty: rule.minBeauty,
+        gender: rule.gender?.[0], heldItem: rule.heldItem, moves: [{ slug: rule.knownMove }],
+      };
+      const ctx = { stageId: rule.stageId, party: [{ key: rule.partyKey }], hour: rule.timeOfDay === 'night' ? 20 : 4 };
+      expect(targets(mon, ctx)).toContain(rule.toKey);
+      expect(targets({ key: sp.key, level: 1 }, { hour: 12 })).not.toContain(rule.toKey);
+    }
+  }
+});
+
+test('친밀도, 현지 시각 경계, 장소, 알 제외 동료, 성별 및 도구 시간', () => {
+  const eevee = { key: '133', happiness: 160 };
+  expect([3, 4, 19, 20].map((hour) => targets(eevee, { hour }))).toEqual([['197'], ['196'], ['196'], ['197']]);
+  expect(targets({ ...eevee, happiness: 159 }, { hour: 4 })).toEqual([]);
+  expect(targets(eevee, { hour: 4, stageId: 'ch04_eterna_forest' })).toEqual(['196', '470']);
+  expect(targets({ key: '133' }, { stageId: 'ch11_route_216_217' })).toEqual(['471']);
+  expect(targets({ key: '82' }, { stageId: 'ch13_mt_coronet_climb' })).toEqual(['462']);
+  expect(targets({ key: '458' }, { party: [{ key: '223', isEgg: true }] })).toEqual([]);
+  expect(getUsableEvoTargets(db, { key: '281', gender: 'f' }, 'dawn-stone')).toEqual([]);
+  expect(getUsableEvoTargets(db, { key: '207' }, 'razor-fang', { hour: 19 })).toEqual([]);
+});
+
+test('사탕과 스피드 진화, 도구 소비 및 중복 경험치 처리', () => {
+  const mon = createMon(db, '207', 100, { heldItem: 'razor-fang' });
+  const rs = { party: [mon], hour: 12, bag: { 'rare-candy': 1 } };
+  expect(useFieldItem(db, rs, 'rare-candy').ok).toBe(false);
+  rs.hour = 22;
+  expect(useFieldItem(db, rs, 'rare-candy').evolutions[0].toKey).toBe('472');
+  expect(mon.heldItem).toBe('razor-fang');
+  const gain = { uid: mon.uid, leveledUp: true };
+  const out = { learned: [], evolved: [] };
+  settleExpGains(db, rs, [gain, gain], out);
+  expect(mon.heldItem).toBeNull();
+  expect(rs.pokedexCaught).toEqual(['472']);
+  expect(rs.pokedexSeen).toEqual(['472']);
+  expect(out.evolved).toHaveLength(1);
+  rs.party = [createMon(db, '265', 7)];
+  settleExpGains(db, rs, [{ uid: rs.party[0].uid, leveledUp: true }], out);
+  expect(rs.party[0].key).toBe('265');
+  expect(out.evolutionChoices[0].uid).toBe(rs.party[0].uid);
+  rs.party = [createMon(db, '95', 10)];
+  rs.bag['metal-coat'] = 1;
+  expect(useFieldItem(db, rs, 'metal-coat').ok).toBe(true);
+  expect(rs.pokedexCaught).toContain('208');
+});
+
+test('레벨업 직후 기술 조건 재판정과 진화 기술 교체 대기', () => {
+  const mon = createMon(db, '190', 31, { moves: ['growl'] });
+  const rs = { party: [mon], bag: { 'rare-candy': 1, 'metal-coat': 1 } };
+  expect(targets(mon)).toEqual([]);
+  expect(useFieldItem(db, rs, 'rare-candy').evolutions[0].toKey).toBe('424');
+  mon.moves = [];
+  settleExpGains(db, rs, [{ uid: mon.uid, leveledUp: true, pendingMoves: ['double-hit'] }], { learned: [], evolved: [] });
+  expect(mon.key).toBe('424');
+  rs.party = [createMon(db, '123', 30, { moves: ['quick-attack', 'leer', 'focus-energy', 'pursuit'] })];
+  expect(useFieldItem(db, rs, 'metal-coat').pendingMoves).toContain('bullet-punch');
+  expect(rs.bag['metal-coat'] || 0).toBe(0);
+});
+
+test('복수 진화 모달에서 두 번째 후보 선택 또는 취소', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  const result = await page.evaluate(async () => {
+    const { renderEvolutionChoice } = await import('/v2/games/pokemon/ui/menus.mjs');
+    const db = { pokedex: await (await fetch('pokedex.json')).json() };
+    const choices = [];
+    for (const idx of [1, 2]) {
+      const modal = renderEvolutionChoice(db, { key: '265' }, [{ toKey: '266', nameKo: '266' }, { toKey: '268', nameKo: '268' }],
+        (key) => choices.push(key), () => choices.push('cancel'));
+      document.body.append(modal);
+      modal.querySelectorAll('.pk-btn')[idx].click();
+      modal.remove();
+    }
+    return choices;
+  });
+  expect(result).toEqual(['268', 'cancel']);
+});
+
+test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.replaceChildren();
+    const host = document.createElement('div');
+    host.className = 'game-host';
+    document.body.append(host);
+    const { mount } = await import('../main.mjs');
+    const { createMon } = await import('../engine/pokemon.mjs');
+    const api = { store: { key: 'dc-game:pokemon:evo-test', set() {} }, points: { balance: () => 0 } };
+    await mount(host, api);
+    const debug = window.__pkDebug, save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, { started: true, stageId: 'ch04_eterna_forest', bag: { 'rare-candy': 2 },
+      party: [createMon(debug.getDb(), '133', 14, { moves: ['growl'], happiness: 180 })] });
+    await debug.setState(save);
+    debug.openMenu('bag');
+  });
+  const choose = async () => {
+    await page.locator('[data-pk-bag-peek="item:rare-candy"] button').click();
+    await page.locator('.pk-target-card').first().click();
+    await expect(page.locator('[data-pk-modal="evolution-choice"]')).toBeVisible();
+  };
+  await choose();
+  await page.getByRole('button', { name: '진화 취소' }).click();
+  expect(await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.party[0].key)).toBe('133');
+  await choose();
+  if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: process.env.PK_SHOTS_DIR + '/evolution-choice.png' });
+  await page.getByRole('button', { name: '리피아', exact: true }).click();
+  await page.locator('[data-pk-evo="confirm"]').click();
+  await expect(page.locator('[data-pk-modal="bag"]')).toBeVisible();
+  const saved = await page.evaluate(async () => {
+    const { loadSave } = await import('../engine/state.mjs');
+    return (await loadSave({ store: { key: 'dc-game:pokemon:evo-test' } })).regions.sinnoh;
+  });
+  expect(saved.party[0].key).toBe('470');
+  expect(saved.pokedexCaught).toContain('470');
+  expect(saved.bag['rare-candy'] || 0).toBe(0);
+});

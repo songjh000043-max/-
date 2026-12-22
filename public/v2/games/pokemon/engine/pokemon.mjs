@@ -226,7 +226,18 @@ export function createMon(db, key, level, opts = {}) {
   };
 }
 
-export function getLevelUpEvolutionCandidates(db, mon) {
+// Sinnoh morning starts at 04:00 and counts as day for evolution.
+export function evolutionContext({ stageId, party, hour = new Date().getHours() } = {}) {
+  return { stageId, party, hour };
+}
+
+function matchesTime(evo, hour) {
+  return !evo.timeOfDay || evo.timeOfDay === (hour >= 4 && hour < 20 ? 'day' : 'night');
+}
+
+export function getLevelUpEvolutionCandidates(db, mon, context) {
+  if (mon?.isEgg || mon?.heldItem === 'everstone') return [];
+  const { stageId, party, hour } = evolutionContext(context);
   const species = getSpecies(db, mon?.key);
   if (!species || !Array.isArray(species.evolutions)) return [];
   const out = [];
@@ -236,7 +247,12 @@ export function getLevelUpEvolutionCandidates(db, mon) {
     if (!target) continue;
     if (evo.minLevel != null && mon.level < evo.minLevel) continue;
     if (evo.happiness != null && (mon.happiness ?? 0) < evo.happiness) continue;
-    if (evo.item != null && mon.heldItem !== evo.item) continue;
+    if (!matchesTime(evo, hour)) continue;
+    if (evo.stageId && evo.stageId !== stageId) continue;
+    if (evo.partyKey && !party?.some((m) => m && !m.isEgg && String(m.key) === evo.partyKey)) continue;
+    if (evo.minBeauty && !(mon.beauty >= evo.minBeauty)) continue;
+    const heldItem = evo.heldItem ?? evo.item;
+    if (heldItem && mon.heldItem !== heldItem) continue;
     if (evo.gender != null) {
       const req = normalizeGenderReq(evo.gender);
       if (req && mon.gender !== req) continue;
@@ -248,7 +264,7 @@ export function getLevelUpEvolutionCandidates(db, mon) {
       trigger: evo.trigger,
       minLevel: evo.minLevel ?? null,
       happiness: evo.happiness ?? null,
-      item: evo.item ?? null,
+      item: heldItem ?? null,
       timeOfDay: evo.timeOfDay || '',
       gender: evo.gender ?? null,
       knownMove: evo.knownMove ?? null,
@@ -257,7 +273,7 @@ export function getLevelUpEvolutionCandidates(db, mon) {
   return out;
 }
 
-export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel) {
+export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, context) {
   const species = getSpecies(db, mon.key);
   const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
   const newStats = calcStats(species, newLevel, mon.ivs, mon.evs, mon.nature, db.rules);
@@ -290,7 +306,7 @@ export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel) {
     }
   }
 
-  const evolutions = getLevelUpEvolutionCandidates(db, mon);
+  const evolutions = getLevelUpEvolutionCandidates(db, mon, context);
   return { newMoves, pendingMoves, evolutions };
 }
 
@@ -336,7 +352,7 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
     let evolutions = [];
     if (newLevel > oldLevel) {
       mon.level = newLevel;
-      const res = applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel);
+      const res = applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, regionState);
       newMoves = res.newMoves;
       pendingMoves = res.pendingMoves;
       evolutions = res.evolutions;
@@ -383,7 +399,7 @@ export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
   return { ok: false, reason: '교체할 기술 슬롯을 선택하세요.' };
 }
 
-export function evolveMon(db, mon, toKey) {
+export function evolveMon(db, mon, toKey, { usedItem } = {}) {
   const oldSpecies = getSpecies(db, mon?.key);
   const newSpecies = getSpecies(db, toKey);
   if (!oldSpecies || !newSpecies) {
@@ -391,6 +407,9 @@ export function evolveMon(db, mon, toKey) {
   }
 
   const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
+  const rule = oldSpecies.evolutions?.find((e) => e.trigger === 'level-up' && String(e.toKey) === String(toKey));
+  const required = rule?.heldItem ?? rule?.item;
+  if (!usedItem && required && required === mon.heldItem) mon.heldItem = null;
   const oldSlotIdx = Math.max(0, (oldSpecies.abilities || []).indexOf(mon.ability));
   const newAbilities = Array.isArray(newSpecies.abilities) ? newSpecies.abilities : [];
   if (newAbilities.length > 0) {
@@ -423,6 +442,7 @@ export function evolveMon(db, mon, toKey) {
       newMoves.push(slug);
     } else {
       pendingMoves.push(slug);
+      known.add(slug);
     }
   }
 
@@ -459,12 +479,14 @@ export function healParty(regionState) {
   return regionState.party;
 }
 
-export function getUsableEvoTargets(db, mon, itemSlug) {
+export function getUsableEvoTargets(db, mon, itemSlug, context) {
+  if (mon?.isEgg) return [];
+  const { hour } = evolutionContext(context);
   const species = getSpecies(db, mon?.key);
   if (!species || !Array.isArray(species.evolutions)) return [];
   const targets = [];
   for (const evo of species.evolutions) {
-    if (evo.trigger !== 'use-item' || evo.item !== itemSlug) continue;
+    if (evo.trigger !== 'use-item' || evo.item !== itemSlug || !matchesTime(evo, hour)) continue;
     if (evo.gender != null) {
       const req = normalizeGenderReq(evo.gender);
       if (req && mon.gender !== req) continue;
@@ -482,8 +504,8 @@ export function getUsableEvoTargets(db, mon, itemSlug) {
   return targets;
 }
 
-export function applyEvoItem(db, mon, itemSlug, targetKey) {
-  const targets = getUsableEvoTargets(db, mon, itemSlug);
+export function applyEvoItem(db, mon, itemSlug, targetKey, context) {
+  const targets = getUsableEvoTargets(db, mon, itemSlug, context);
   if (targets.length === 0) {
     return { ok: false, reason: '이 포켓몬에게는 사용할 수 없는 도구예요.' };
   }
@@ -492,6 +514,6 @@ export function applyEvoItem(db, mon, itemSlug, targetKey) {
   if (!chosen) {
     return { ok: false, reason: '선택한 진화 대상을 찾을 수 없어요.' };
   }
-  const res = evolveMon(db, mon, chosen.toKey);
+  const res = evolveMon(db, mon, chosen.toKey, { usedItem: itemSlug });
   return { ...res, usedItem: itemSlug };
 }

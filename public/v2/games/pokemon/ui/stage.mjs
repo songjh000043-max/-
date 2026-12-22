@@ -618,6 +618,8 @@ export function createStageUI(host, callbacks = {}) {
   // shape and only gets narrower; the buttons area is reserved at its fixed min-height so switching
   // between road / town / battle never resizes the stage.
   let fitFrame = 0;
+  // Only measure the host notification. Its content, lifetime and placement belong to the site.
+  const siteToast = document.getElementById('toast');
   function scrollBoxOf(node) {
     for (let p = node?.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
       const cs = globalThis.getComputedStyle?.(p);
@@ -644,10 +646,13 @@ export function createStageUI(host, callbacks = {}) {
       top = rootRect.top + (win?.scrollY || 0);
     }
     if (!viewH) return;
+    const covered = siteToast && !siteToast.hidden && win?.innerWidth <= 850
+      ? Math.ceil(siteToast.offsetHeight + 20) : 0;
+    root.style.paddingBottom = covered ? covered + 'px' : '';
     const stageH = stageEl.getBoundingClientRect().height;
     const ctrlH = controlsSlot.getBoundingClientRect().height;
     const ctrlMin = parseFloat(globalThis.getComputedStyle(controlsSlot).minHeight) || 0;
-    const rest = rootRect.height - stageH - ctrlH + Math.max(ctrlMin, Math.min(ctrlH, ctrlMin + 24));
+    const rest = root.getBoundingClientRect().height - stageH - ctrlH + Math.max(ctrlMin, Math.min(ctrlH, ctrlMin + 24));
     const room = Math.floor(viewH - top - rest - bottomPad);
     const naturalW = Math.min(480, viewRow.clientWidth || 480);
     const minH = Math.min(naturalW / 1.6, FIT_MIN_STAGE_H);
@@ -688,6 +693,7 @@ export function createStageUI(host, callbacks = {}) {
     roadResizeObserver.observe(root.parentElement);
     // The buttons area can change height (road ↔ battle): the stage cap follows on the next frame.
     roadResizeObserver.observe(controlsSlot);
+    if (siteToast) roadResizeObserver.observe(siteToast);
   }
   globalThis.addEventListener?.('resize', queueFit);
   syncRoadLayout();
@@ -824,12 +830,15 @@ export function createStageUI(host, callbacks = {}) {
     alertTimer = null;
     alertEl.hidden = true;
   }
-  /** Short alert at the top of the stage, or at the top of an open game modal (`container`). */
-  function notify(text, { container = null } = {}) {
-    if (!text) return;
-    const parent = container && container.isConnected ? container : viewportCard;
+  // Carry the same notification (and original expiry) across a modal refresh.
+  function placeAlert(container = null) {
+    const parent = container?.isConnected ? container : viewportCard;
     if (alertEl.parentNode !== parent) parent.appendChild(alertEl);
     alertEl.classList.toggle('is-in-modal', parent !== viewportCard);
+  }
+  function notify(text, { container = null } = {}) {
+    if (!text) return;
+    placeAlert(container);
     alertEl.textContent = String(text);
     alertEl.hidden = false;
     alertEl.classList.remove('is-in');
@@ -1266,7 +1275,11 @@ export function createStageUI(host, callbacks = {}) {
       parts.push(WEATHER_LABELS[String(wRaw).toLowerCase()]);
     }
     if (tRaw && TERRAIN_LABELS[String(tRaw).toLowerCase()]) {
-      parts.push(TERRAIN_LABELS[String(tRaw).toLowerCase()]);
+      const remaining = battle.terrainTurns > 0 ? ' ' + battle.terrainTurns : '';
+      parts.push(TERRAIN_LABELS[String(tRaw).toLowerCase()] + remaining);
+    }
+    for (const [key, label] of [['trickRoomTurns', '트릭룸'], ['wonderRoomTurns', '원더룸'], ['gravityTurns', '중력']]) {
+      if (battle?.[key] > 0) parts.push(label + ' ' + battle[key]);
     }
     if (!parts.length) {
       weatherPill.hidden = true;
@@ -2257,6 +2270,7 @@ export function createStageUI(host, callbacks = {}) {
 
       if (kind === 'weather' || kind === 'terrain') {
         updateWeatherPill({
+          ...battle,
           weather: ev.weather !== undefined ? ev.weather : battle?.weather,
           terrain: ev.terrain !== undefined ? ev.terrain : battle?.terrain,
         });
@@ -2413,6 +2427,7 @@ export function createStageUI(host, callbacks = {}) {
     advanceEvent: advanceEvt,
     /** Short alert on top of the stage (or of `container`, an open modal). */
     notify,
+    placeAlert,
     finishTyping: () => {
       if (!dismissOverlay()) finishTypewriter();
     },

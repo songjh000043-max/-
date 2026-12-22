@@ -1,0 +1,124 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { buyMachine, machineCatalog, teachMachine } from '../../public/v2/games/pokemon/engine/machines.mjs';
+
+const db = Object.fromEntries(['pokedex', 'moves'].map(name =>
+  [name, JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)))]));
+
+test('기술머신은 구매와 학습 성공 시에만 돈과 수량을 차감한다', () => {
+  const mon = { key: '133', moves: [] };
+  const rs = { money: 2000, party: [mon], bag: {} };
+  expect(machineCatalog(db).size).toBe(128);
+  expect(buyMachine(db, rs, 'splash').ok).toBe(false);
+  expect(teachMachine(db, rs, mon, 'dig').ok).toBe(false);
+  expect(buyMachine(db, rs, 'dig').ok).toBe(true);
+  expect(buyMachine(db, rs, 'dig').ok).toBe(false);
+  expect(rs.money).toBe(0);
+  const teach = () => teachMachine(db, rs, mon, 'dig').ok;
+  mon.isEgg = true;
+  expect(teach()).toBe(false);
+  mon.isEgg = false;
+  rs.activeBattle = {};
+  expect(teach()).toBe(false);
+  rs.activeBattle = null;
+  mon.key = '129';
+  expect(teach()).toBe(false);
+  mon.key = '133';
+  mon.moves = [{ slug: 'dig' }];
+  expect(teach()).toBe(false);
+  expect(rs.bag['tm-dig']).toBe(1);
+  mon.moves = [];
+  expect(teach()).toBe(true);
+  expect(mon.moves[0].slug).toBe('dig');
+  expect(rs.bag).toEqual({});
+});
+
+async function game(page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden>사이트 알림</div>';
+    const { mount } = await import('../main.mjs');
+    const { createMon } = await import('../engine/pokemon.mjs');
+    await mount(document.querySelector('.game-host'), {
+      store: { key: 'dc-game:pokemon:comfort-test', set() {} }, points: { balance: () => 0 },
+    });
+    const debug = window.__pkDebug, save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    const stageId = 'ch06_veilstone_gym';
+    Object.assign(save.regions.sinnoh, {
+      started: true, stageId, completedStages: [stageId], money: 4000, bag: {},
+      stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true },
+      pokedexSeen: ['133', '399'], pokedexCaught: ['133'],
+      party: [createMon(debug.getDb(), '133', 20, { shiny: true, moves: ['growl', 'tackle', 'tail-whip', 'swift'] }),
+        createMon(debug.getDb(), '129', 7, { shiny: false })],
+    });
+    await debug.setState(save);
+  });
+}
+const shot = async (page, name) => {
+  if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: process.env.PK_SHOTS_DIR + '/' + name + '.png' });
+};
+
+test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습, 모바일 알림 및 저장', async ({ page }) => {
+  await game(page);
+  const tm = page.locator('[data-pk-tm="dig"] button');
+  await page.locator('[data-pk-facility="dept_store"]').click();
+  await page.locator('[data-pk-floor="3F"]').click();
+  await page.getByRole('button', { name: '기술머신', exact: true }).click();
+  await page.getByLabel('기술머신 검색').fill('구멍파기');
+  await tm.click();
+  await expect(page.locator('.pk-tm-buy')).toContainText('이브이');
+  await shot(page, 'tm-store');
+  await page.locator('[data-pk-buy-tm="dig"]').click();
+  const note = page.locator('.pk-notice.is-on');
+  await expect(note).toContainText('가방');
+  await note.click();
+  await expect(note).toBeHidden();
+  await page.locator('.pk-close-btn').first().click();
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await page.locator('[data-pk-bag-tab="tms"]').click();
+  await tm.click();
+  const targets = page.locator('.pk-target-card');
+  await expect(targets.nth(1)).toBeDisabled();
+  await expect(targets.first().locator('img')).toHaveAttribute('src', /133_shiny.png/);
+  await shot(page, 'tm-bag');
+  await targets.first().click();
+  await page.getByText('배우지 않기', { exact: true }).click();
+  await expect(page.locator('[data-pk-tm="dig"]')).toContainText('×1');
+  await tm.click();
+  await targets.first().click();
+  await page.locator('.is-pick').first().click();
+  const alert = page.locator('[data-pk-modal="bag"] .pk-alert');
+  await expect(alert).toContainText('구멍파기');
+  await expect(alert).toBeVisible();
+  await expect(tm).toHaveCount(0);
+  await shot(page, 'tm-alert');
+  await alert.click();
+  await expect(alert).toBeHidden();
+  const rs = await page.evaluate(async () => {
+    const { loadSave } = await import('../engine/state.mjs');
+    return (await loadSave({ store: { key: 'dc-game:pokemon:comfort-test' } })).regions.sinnoh;
+  });
+  expect(rs.money).toBe(2000);
+  expect(rs.bag['tm-dig']).toBeUndefined();
+  expect(rs.party[0].moves[0].slug).toBe('dig');
+});
+
+test('도감에서 발견한 종에게만 획득처와 발견한 이로치 표시', async ({ page }) => {
+  await game(page);
+  await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
+  const place = page.locator('.pk-dexx-habitat');
+  await page.locator('[data-pk-dex-key="387"]').click();
+  await expect(place).toContainText('발견하면');
+  await page.locator('[data-pk-dex-key="399"]').click();
+  await expect(place).toContainText('202번도로');
+  await expect(page.locator('[data-pk-dex="shiny"]')).toHaveCount(0);
+  await shot(page, 'dex-area');
+  await page.locator('[data-pk-dex-key="133"]').click();
+  await page.locator('[data-pk-dex="shiny"]').click();
+  await expect(page.locator('.pk-dexx-big')).toHaveAttribute('src', /133_shiny.png/);
+  await shot(page, 'dex-shiny');
+});

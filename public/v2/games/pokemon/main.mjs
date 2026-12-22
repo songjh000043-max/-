@@ -12,6 +12,7 @@ import {
   disableDevMode,
   enableDevMode,
   loadSave,
+  markCaught,
   refillDevBag,
   reorderMoves,
   reorderParty,
@@ -23,10 +24,13 @@ import {
 import {
   createMon,
   evolveMon,
+  evolutionContext,
+  getLevelUpEvolutionCandidates,
   getTypeEffectiveness,
   healParty,
   learnOrReplaceMove,
 } from './engine/pokemon.mjs';
+import { teachMachine } from './engine/machines.mjs';
 import { createBattle, devWinBattle, stepBattle, trainerLabel } from './engine/battle.mjs';
 import {
   advanceStage,
@@ -34,6 +38,7 @@ import {
   buyItem,
   canUsePokemonCenter,
   flyTo,
+  getDevFlyLocation,
   formatStoryText,
   getMartStock,
   getMetTrainers,
@@ -68,6 +73,7 @@ import {
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
+import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
@@ -77,6 +83,7 @@ import {
   renderDeptStoreModal,
   renderDevPanel,
   renderEvolutionModal,
+  renderEvolutionChoice,
   renderFlowerShopModal,
   renderFossilModal,
   renderHallOfFameModal,
@@ -200,7 +207,8 @@ export async function mount(host, api) {
     await saveState(api, save);
   }
   const devOn = () => isAdmin && save.devMode === true;
-  const tmState = { query: '', type: '', cat: '' };
+  if (devOn() && save.regions.sinnoh.currentFlyId) await loadSinnohMapInfo().catch(() => {});
+  const tmState = { normal: {}, dev: {} };
 
   let disposed = false;
   let busy = false;
@@ -272,6 +280,11 @@ export async function mount(host, api) {
   function townForFly(flyId) {
     const w = world();
     if (!flyId || !w?.stageToMapId) return null;
+    if (devOn()) {
+      const entry = getDevFlyLocation(getSinnohMapInfo(), flyId);
+      if (entry) return w.towns.find((town) => town.mapId === flyId)
+        || { mapId: flyId, nameKo: entry.nameKo, mapImage: 'maps/fly_map.png', facilities: [], hasCenter: false };
+    }
     for (const [stageId, mapId] of Object.entries(w.stageToMapId)) {
       if (mapId !== flyId) continue;
       const town = getTownForStage(w, stageId);
@@ -325,7 +338,7 @@ export async function mount(host, api) {
 
   /** The Pokédex offers its shiny preview for species that were met as shiny. */
   function noteShinySeen(rs) {
-    for (const mon of rs.activeBattle?.enemySide?.team || []) {
+    for (const mon of [...(rs.party || []), ...(rs.activeBattle?.enemySide?.team || [])]) {
       if (mon?.shiny !== true) continue;
       if (!Array.isArray(rs.shinySeen)) rs.shinySeen = [];
       if (!rs.shinySeen.includes(String(mon.key))) rs.shinySeen.push(String(mon.key));
@@ -371,9 +384,12 @@ export async function mount(host, api) {
   function pushDevHistory(label = '') {
     if (!devOn()) return;
     const rs = getRegionState();
-    const snap = { stageId: rs.stageId, stageProgress: clone(rs.stageProgress), label };
+    const snap = {
+      stageId: rs.stageId, currentFlyId: rs.currentFlyId, stageProgress: clone(rs.stageProgress), label,
+      completed: rs.completedStages?.includes(rs.stageId),
+    };
     const last = devHistory[devHistory.length - 1];
-    if (last && last.stageId === snap.stageId
+    if (last && last.stageId === snap.stageId && last.currentFlyId === snap.currentFlyId
       && JSON.stringify(last.stageProgress) === JSON.stringify(snap.stageProgress)) return;
     devHistory.push(snap);
     if (devHistory.length > DEV_HISTORY_MAX) devHistory.splice(0, devHistory.length - DEV_HISTORY_MAX);
@@ -385,11 +401,14 @@ export async function mount(host, api) {
     const rs = getRegionState();
     resetTransientView();
     rs.stageId = snap.stageId;
+    if (snap.currentFlyId) rs.currentFlyId = snap.currentFlyId;
+    else delete rs.currentFlyId;
     rs.stageProgress = clone(snap.stageProgress);
     rs.activeBattle = null;
     if (Array.isArray(rs.completedStages)) {
       // Going back into a town must show its hub again.
-      rs.completedStages = rs.completedStages.filter((id) => id !== snap.stageId);
+      if (!snap.completed) rs.completedStages = rs.completedStages.filter((id) => id !== snap.stageId);
+      else if (!rs.completedStages.includes(snap.stageId)) rs.completedStages.push(snap.stageId);
     }
     const wasDevPanel = modalOpen && activeModal?.dataset?.pkModal === 'dev';
     closeModal();
@@ -463,6 +482,7 @@ export async function mount(host, api) {
     const active = document.activeElement;
     if (active && activeModal.contains(active)) active.blur?.();
     const node = activeModal;
+    stageUI.placeAlert();
     activeModal = null;
     modalOpen = false;
     if (!fade || quickModalAnim() || typeof node.animate !== 'function') {
@@ -499,6 +519,7 @@ export async function mount(host, api) {
       activeModal = node;
       modalOpen = true;
       host.appendChild(node);
+      stageUI.placeAlert(node);
       restoreModalScroll(node, modalScrollMemo);
     });
     modalScrollMemo = null;
@@ -584,6 +605,8 @@ export async function mount(host, api) {
 
   function flyDestination(rs) {
     if (!rs.currentFlyId) return null;
+    const marker = devOn() && getDevFlyLocation(getSinnohMapInfo(), rs.currentFlyId);
+    if (marker) return { locationKo: marker.nameKo, type: 'town' };
     const stage = getTownStageForFly(db, rs.currentFlyId);
     const location = db.rules?.flyLocations?.find(({ id }) => id === rs.currentFlyId);
     if (!location && !stage) return null;
@@ -603,7 +626,8 @@ export async function mount(host, api) {
     freshRoadClear(rs, summary); // every screen marks the visit, so leaving a road ends its 'just cleared'
     const stage = summary.stage;
     const regionInfo = (db.regions || []).find((r) => r.id === (save.currentRegion || 'sinnoh'));
-    const ch = stage ? (db.story.chapters || []).find((c) => c.chapter === stage.chapter) : null;
+    const devFlight = devOn() && rs.currentFlyId;
+    const ch = stage && !devFlight ? (db.story.chapters || []).find((c) => c.chapter === stage.chapter) : null;
     keepScroll(host, () => {
       stageUI.updateHeader({
         regionName: regionInfo?.nameKo || '신오지방',
@@ -617,7 +641,7 @@ export async function mount(host, api) {
         devMode: devOn(),
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
-        progress: buildProgressMeta(stage, summary, rs),
+        progress: devFlight ? null : buildProgressMeta(stage, summary, rs),
       });
     });
   }
@@ -792,9 +816,12 @@ export async function mount(host, api) {
       return;
     }
     const task = pendingPostBattleQueue.shift();
+    const current = getRegionState().party.find((m) => m.uid === task.mon.uid);
+    if (!current) return processPostBattleQueue(onDone);
     if (task.kind === 'move') {
+      if (current.moves.some((m) => m.slug === task.moveSlug)) return processPostBattleQueue(onDone);
       openModal(
-        renderMoveLearnModal(db, task.mon, task.moveSlug, {
+        renderMoveLearnModal(db, current, task.moveSlug, {
           onReplace: async (slotIdx) => {
             const rs = getRegionState();
             const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
@@ -816,17 +843,30 @@ export async function mount(host, api) {
       return;
     }
     if (task.kind === 'evo') {
+      const candidates = getLevelUpEvolutionCandidates(db, current, task.context);
+      if (!candidates.length) return processPostBattleQueue(onDone);
+      if (!task.toKey && candidates.length > 1) {
+        openModal(renderEvolutionChoice(db, current, candidates, (toKey) => {
+          pendingPostBattleQueue.unshift({ ...task, toKey });
+          processPostBattleQueue(onDone);
+        }, () => {
+          closeModal();
+          processPostBattleQueue(onDone);
+        }));
+        return;
+      }
+      task.toKey ??= candidates[0].toKey;
       openModal(
-        renderEvolutionModal(db, task.mon, task.toKey, {
+        renderEvolutionModal(db, current, task.toKey, {
           onConfirm: async () => {
             const rs = getRegionState();
             const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
             if (liveMon) {
               const oldName = liveMon.nickname || db.pokedex.species[liveMon.key]?.nameKo || '포켓몬';
-              evolveMon(db, liveMon, task.toKey);
-              const newName = db.pokedex.species[task.toKey]?.nameKo || '포켓몬';
-              if (!rs.pokedexCaught.includes(task.toKey)) rs.pokedexCaught.push(task.toKey);
-              if (!rs.pokedexSeen.includes(task.toKey)) rs.pokedexSeen.push(task.toKey);
+              const evo = evolveMon(db, liveMon, task.toKey);
+              const newName = evo.newNameKo;
+              markCaught(rs, evo.newKey);
+              pendingPostBattleQueue.unshift(...evo.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: liveMon, moveSlug })));
               announce(`축하합니다! ${withJosa(oldName, '은', '는')} ${withJosa(newName, '으로', '로')} 진화했다!`);
               await persist();
             }
@@ -870,7 +910,7 @@ export async function mount(host, api) {
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
       devMode: devOn(),
       devNoWild: devOn() && rs.devNoWild === true,
-      devCanSkipBattle: devOn() && rs.party?.length > 0 && !whiteoutMode
+      devCanSkipBattle: devOn() && !rs.currentFlyId && rs.party?.length > 0 && !whiteoutMode
         && (Boolean(viewBattle && !viewBattle.outcome) || DEV_SKIP_PHASES.has(summary.phase)),
       devCanGoBack: devOn() && devHistory.length > 0,
       onDevSkipBattle: handleDevSkipBattle,
@@ -926,9 +966,15 @@ export async function mount(host, api) {
     const destination = flyDestination(rs);
     const flyTown = destination ? townForFly(rs.currentFlyId) : null;
     if (destination && flyTown) {
+      const gates = devOn() ? db.story.stages
+        .filter((s) => world().stageToMapId[s.id] === rs.currentFlyId)
+        .map((s) => ({ to: s.id, labelKo: s.nameKo })) : [];
       showTown(flyTown, {
-        message: townMessageOnce || `${flyTown.nameKo}에 도착했어요. 시설을 이용한 뒤 원래 위치로 돌아갈 수 있어요.`,
-        gates: [],
+        message: townMessageOnce || (devOn()
+          ? `${flyTown.nameKo}에 도착했어요.${gates.length ? ' 게이트를 선택하면 해당 장면을 처음부터 시작해요.' : ''}`
+          : `${flyTown.nameKo}에 도착했어요. 시설을 이용한 뒤 원래 위치로 돌아갈 수 있어요.`),
+        gates,
+        onTravelGate: handleDevJump,
         showNext: true,
         nextLabel: '원래 위치로 돌아가기 ▶',
       });
@@ -1166,7 +1212,7 @@ export async function mount(host, api) {
   }
 
   /** Town hub: the town's art on the stage, facilities + gates below. */
-  function showTown(town, { message = '', stage = null, gates, showNext, nextLabel } = {}) {
+  function showTown(town, { message = '', stage = null, gates, showNext, nextLabel, onTravelGate = handleTravelGate } = {}) {
     const rs = getRegionState();
     townMessageOnce = '';
     stageUI.showTownScene({
@@ -1182,7 +1228,7 @@ export async function mount(host, api) {
       town,
       gates: gates || getStageGates(db, world(), rs, rs.stageId, devOn()),
       onOpenFacility: handleOpenFacility,
-      onTravelGate: handleTravelGate,
+      onTravelGate,
     };
     if (showNext !== undefined) extra.showNext = showNext;
     if (nextLabel) extra.nextLabel = nextLabel;
@@ -1846,9 +1892,11 @@ export async function mount(host, api) {
       for (const mv of gain.pendingMoves || []) {
         pendingPostBattleQueue.push({ kind: 'move', mon: clone(liveMon), moveSlug: mv });
       }
-      if (Array.isArray(gain.evolutions) && gain.evolutions.length > 0) {
-        pendingPostBattleQueue.push({ kind: 'evo', mon: clone(liveMon), toKey: gain.evolutions[0].toKey });
-      }
+    }
+    // Capture the battle location before advancing, but check moves after learning.
+    const leveled = new Set(res.battle.expGains?.filter((g) => g.leveledUp).map((g) => g.uid));
+    for (const mon of rs.party) {
+      if (leveled.has(mon.uid)) pendingPostBattleQueue.push({ kind: 'evo', mon, context: evolutionContext(rs) });
     }
     rs.activeBattle = null;
     battleSubView = 'root';
@@ -2025,18 +2073,21 @@ export async function mount(host, api) {
   }
 
   /** Dev mode TM pocket: teach any move at once (4 moves already → pick the one to replace). */
-  async function handleDevTeachMove(moveSlug, partyIdx) {
-    if (!devOn() || disposed) return;
+  async function handleTeachMove(moveSlug, partyIdx) {
+    if (disposed) return;
     const rs = getRegionState();
     const mon = rs.party?.[partyIdx];
     if (!mon) return;
     const reopen = () => openMenu('bag', { tab: 'tms' });
+    let teaching = false;
     const teach = async (slotIdx) => {
-      const res = learnOrReplaceMove(db, mon, moveSlug, slotIdx);
+      if (teaching || disposed || rs !== getRegionState()) return;
+      const res = teachMachine(db, rs, mon, moveSlug, slotIdx, devOn());
       if (!res.ok) {
         toast(res.reason);
         return;
       }
+      teaching = true;
       // A battle in progress works on its own copy of the party.
       const live = rs.activeBattle && !rs.activeBattle.outcome
         ? rs.activeBattle.playerSide?.team?.find((m) => m.uid === mon.uid)
@@ -2045,18 +2096,16 @@ export async function mount(host, api) {
       toast(`${withJosa(mon.nickname || '포켓몬', '이', '가')} ${withJosa(db.moves[moveSlug]?.nameKo || moveSlug, '을', '를')} 배웠어요!`);
       await persist();
       if (live && !busy) renderControlsForCurrent('battle');
+      return true;
     };
     if ((mon.moves || []).length < 4) {
-      await teach(null);
-      reopenIfOpen('bag', reopen);
+      if (await teach(null)) reopenIfOpen('bag', reopen);
       return;
     }
     openModal(
       renderMoveLearnModal(db, mon, moveSlug, {
         onReplace: async (slotIdx) => {
-          await teach(slotIdx);
-          closeModal();
-          reopen();
+          if (await teach(slotIdx)) reopenIfOpen('move-learn', reopen);
         },
         onSkip: () => {
           closeModal();
@@ -2337,6 +2386,7 @@ export async function mount(host, api) {
     if (menuId === 'map') {
       openModal(
         renderTownMap(db, rs, {
+          devMode: devOn(),
           currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
           playerGender: rs.playerGender || 'male',
           leads: getLegendLeads(db, world(), rs, devOn()),
@@ -2357,9 +2407,10 @@ export async function mount(host, api) {
               toast('배틀 중에는 공중날기를 쓸 수 없어요.');
               return;
             }
-            const res = flyTo(db, rs, locId);
+            const res = flyTo(db, rs, locId, devOn() ? getSinnohMapInfo() : null);
             toast(res.ok ? `${withJosa(res.locationKo, '으로', '로')} 이동했어요!` : res.reason || '이동할 수 없어요.');
             if (res.ok) {
+              pushDevHistory('공중날기');
               rs.currentFlyId = res.flyId;
               closeModal();
               await persist();
@@ -2386,9 +2437,8 @@ export async function mount(host, api) {
                   pendingPostBattleQueue.push({ kind: 'move', mon: clone(rs.party[monIdx ?? 0]), moveSlug: mv });
                 }
               }
-              if (res.evolvedTo) {
-                if (!rs.pokedexCaught.includes(res.evolvedTo)) rs.pokedexCaught.push(res.evolvedTo);
-                if (!rs.pokedexSeen.includes(res.evolvedTo)) rs.pokedexSeen.push(res.evolvedTo);
+              if (Array.isArray(res.evolutions)) {
+                pendingPostBattleQueue.push({ kind: 'evo', mon: rs.party[monIdx ?? 0], context: evolutionContext(rs) });
               }
               reopenIfOpen('bag', () => openMenu('bag'));
               if (pendingPostBattleQueue.length > 0 && modalOpen && activeModal?.dataset?.pkModal === 'bag') {
@@ -2399,8 +2449,8 @@ export async function mount(host, api) {
           },
           devMode: devOn(),
           initialTab: menuOpts.tab,
-          tmState,
-          onTeachMove: handleDevTeachMove,
+          tmState: devOn() ? tmState.dev : tmState.normal,
+          onTeachMove: handleTeachMove,
           onClose: closeModal,
         }),
       );
@@ -2558,6 +2608,13 @@ export async function mount(host, api) {
     battleSubView = getRegionState().activeBattle?.forcedSwitch ? 'party' : 'root';
     if (!paused) renderCurrentView({ instant: true });
     if (result) showSpeedResult(result);
+    if (result?.evolutionChoices?.length) {
+      for (const { uid, context } of result.evolutionChoices) {
+        const mon = getRegionState().party.find(m => m.uid === uid);
+        if (mon) pendingPostBattleQueue.push({ kind: 'evo', mon, context });
+      }
+      processPostBattleQueue(() => renderCurrentView({ instant: true }));
+    }
     scheduleSpeedRun(0);
   }
 

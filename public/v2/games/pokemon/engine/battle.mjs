@@ -229,7 +229,13 @@ function monLabel(mon, sideName) {
 }
 
 /** Battle types of the active Pokémon of `sideName` (Soak etc. override the species types until switch-out). */
-function monTypes(db, battle, sideName) {
+function multitype(mon) {
+  return mon?.ability === 'multitype' && String(mon.key) === '493';
+}
+
+export function monTypes(db, battle, sideName) {
+  const mon = getActive(battle, sideName);
+  if (multitype(mon)) return [db.items?.[mon.heldItem]?.numbers?.arceus_type || 'normal'];
   const side = getSide(battle, sideName);
   if (Array.isArray(side?.volatile?.typeOverride) && side.volatile.typeOverride.length) return side.volatile.typeOverride;
   return getSpecies(db, getActive(battle, sideName)?.key)?.types || [];
@@ -285,12 +291,15 @@ function calcEffectiveSpeed(battle, sideName) {
   if (!mon) return 0;
   let spe = mon.stats?.spe ?? 10;
   spe = Math.floor(spe * stageMult(side.stages.spe, null));
-  if (mon.status === 'par') spe = Math.floor(spe * 0.5);
-  if (mon.heldItem === 'choice-scarf') spe = Math.floor(spe * 1.5);
+  if (mon.ability === 'quick-feet' && mon.status) spe = Math.floor(spe * 1.5);
+  else if (mon.status === 'par') spe = Math.floor(spe * 0.5);
+  if (mon.ability === 'slow-start' && (side.volatile.activeTurns || 0) < 5) spe = Math.floor(spe / 2);
+  if (mon.ability === 'unburden' && mon.unburden && !mon.heldItem) spe *= 2;
+  if (activeItem(mon) === 'choice-scarf') spe = Math.floor(spe * 1.5);
   if (side.screens.tailwind > 0) spe = Math.floor(spe * 2);
-  if (mon.ability === 'chlorophyll' && battle.weather === 'sun') spe *= 2;
-  if (mon.ability === 'swift-swim' && battle.weather === 'rain') spe *= 2;
-  if (mon.ability === 'sand-rush' && battle.weather === 'sand') spe *= 2;
+  if (mon.ability === 'chlorophyll' && effectiveWeather(battle) === 'sun') spe *= 2;
+  if (mon.ability === 'swift-swim' && effectiveWeather(battle) === 'rain') spe *= 2;
+  if (mon.ability === 'sand-rush' && effectiveWeather(battle) === 'sand') spe *= 2;
   return Math.max(1, spe);
 }
 
@@ -302,16 +311,23 @@ function isStatusImmune(db, target, status, typesOverride = null) {
   if ((status === 'psn' || status === 'tox') && (types.includes('poison') || types.includes('steel'))) return true;
   if (status === 'frz' && types.includes('ice')) return true;
   if (status === 'slp' && (target.ability === 'insomnia' || target.ability === 'vital-spirit')) return true;
+  if (status === 'frz' && target.ability === 'magma-armor') return true;
   if (status === 'par' && target.ability === 'limber') return true;
   if (status === 'brn' && target.ability === 'water-veil') return true;
   if ((status === 'psn' || status === 'tox') && target.ability === 'immunity') return true;
   return false;
 }
 
+function fieldPrevents(db, battle, sideName, status) {
+  return (battle.terrain === 'misty' || (battle.terrain === 'electric' && status === 'slp'))
+    && isGrounded(db, battle, sideName);
+}
+
 function applyStatus(db, battle, sideName, status, events, sourceText = null, opts = {}) {
   const mon = getActive(battle, sideName);
-  if (!mon || mon.hp <= 0 || !status) return false;
+  if (!mon || mon.hp <= 0 || !status || fieldPrevents(db, battle, sideName, status)) return false;
   if (isDevPlayer(battle, sideName)) return false;
+  if (mon.ability === 'leaf-guard' && effectiveWeather(battle) === 'sun') return false;
   if (isStatusImmune(db, mon, status, monTypes(db, battle, sideName))) return false;
   // Safeguard blocks ailments from the opposing side's moves (not from the Pokémon's own contact ability).
   if (opts.fromOpponent && getSide(battle, sideName).screens?.safeguard > 0) {
@@ -334,6 +350,9 @@ function applyStatus(db, battle, sideName, status, events, sourceText = null, op
     maxHp: mon.maxHp,
     text: sourceText ? `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(sourceText, '으로', '로')} ${sKo} 상태가 되었다!` : `${withJosa(monLabel(mon, sideName), '은', '는')} ${sKo} 상태가 되었다!`,
   });
+  if (opts.fromOpponent && !opts.reflected && mon.ability === 'synchronize' && ['par', 'brn', 'psn', 'tox'].includes(status)) {
+    applyStatus(db, battle, oppSideName(sideName), status, events, null, { fromOpponent: true, reflected: true });
+  }
   checkStatusBerry(battle, sideName, events);
   return true;
 }
@@ -348,12 +367,17 @@ function applyStatStage(battle, sideName, stat, delta, events, isEnemyAction = f
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 능력은 흰안개 덕분에 떨어지지 않았다!` });
       return false;
     }
+    if ((stat === 'atk' && mon.ability === 'hyper-cutter') || (stat === 'acc' && mon.ability === 'keen-eye')) {
+      pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 ${mon.ability === 'keen-eye' ? '날카로운눈으로' : '괴력집게로'} 능력이 떨어지지 않았다!` });
+      return false;
+    }
     if (mon.ability === 'clear-body' || mon.ability === 'white-smoke') {
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 클리어바디로 능력이 떨어지지 않았다!` });
       return false;
     }
   }
 
+  if (mon.ability === 'simple' && stat !== 'crit') delta *= 2;
   const prev = side.stages[stat] ?? 0;
   const next = clamp(prev + delta, -6, 6);
   if (next === prev) {
@@ -365,6 +389,7 @@ function applyStatStage(battle, sideName, stat, delta, events, isEnemyAction = f
     return false;
   }
   side.stages[stat] = next;
+  if (isEnemyAction && delta < 0 && mon.ability === 'competitive') applyStatStage(battle, sideName, 'spa', 2, events);
   const diffAbs = Math.abs(delta);
   const adverb = diffAbs >= 3 ? '극도로 ' : diffAbs === 2 ? '크게 ' : '';
   pushEvent(events, battle, {
@@ -390,14 +415,40 @@ function setWeather(battle, weatherKey, turns, events, reason = '') {
   });
 }
 
+// Only consumption (not theft, Knock Off or a swap) makes an item recyclable.
+function consumeHeldItem(mon, battle) {
+  mon.consumedTurn = battle.turn;
+  mon.consumedItem = mon.heldItem;
+  loseItem(mon);
+}
+
+function activeItem(mon) {
+  return mon.ability === 'klutz' ? null : mon.heldItem;
+}
+
+function loseItem(mon) {
+  if (mon.ability === 'unburden' && mon.heldItem) mon.unburden = true;
+  mon.heldItem = null;
+}
+
+// Cloud Nine suppresses effects, but the weather timer keeps running.
+function effectiveWeather(battle) {
+  if (!battle?.weather) return null;
+  for (const side of [battle.playerSide, battle.enemySide]) {
+    const mon = side?.team?.[side.activeIdx];
+    if (mon?.hp > 0 && mon.ability === 'cloud-nine') return null;
+  }
+  return battle.weather;
+}
+
 function checkHpBerry(battle, sideName, events) {
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0) return;
   if (mon.hp > Math.floor(mon.maxHp / 2)) return;
-  if (mon.heldItem === 'sitrus-berry') {
+  if (activeItem(mon) === 'sitrus-berry') {
     const heal = Math.max(1, Math.floor(mon.maxHp / 4));
     mon.hp = Math.min(mon.maxHp, mon.hp + heal);
-    mon.heldItem = null;
+    consumeHeldItem(mon, battle);
     pushEvent(events, battle, {
       type: 'heal',
       side: sideName,
@@ -406,10 +457,10 @@ function checkHpBerry(battle, sideName, events) {
       maxHp: mon.maxHp,
       text: `${withJosa(monLabel(mon, sideName), '은', '는')} 자뭉열매로 체력을 회복했다!`,
     });
-  } else if (mon.heldItem === 'oran-berry') {
+  } else if (activeItem(mon) === 'oran-berry') {
     const heal = 10;
     mon.hp = Math.min(mon.maxHp, mon.hp + heal);
-    mon.heldItem = null;
+    consumeHeldItem(mon, battle);
     pushEvent(events, battle, {
       type: 'heal',
       side: sideName,
@@ -424,14 +475,14 @@ function checkHpBerry(battle, sideName, events) {
 function checkStatusBerry(battle, sideName, events) {
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0 || !mon.status) return;
-  const cures = BERRY_CURE_MAP[mon.heldItem];
+  const cures = BERRY_CURE_MAP[activeItem(mon)];
   if (!cures || !cures.includes(mon.status)) return;
-  const itemKo = mon.heldItem === 'lum-berry' ? '리샘열매' : '열매';
+  const itemKo = activeItem(mon) === 'lum-berry' ? '리샘열매' : '열매';
   const prevKo = STATUS_KO[mon.status] || mon.status;
   mon.status = null;
   mon.sleepTurns = 0;
   mon.toxCounter = 0;
-  mon.heldItem = null;
+  consumeHeldItem(mon, battle);
   pushEvent(events, battle, {
     type: 'status',
     side: sideName,
@@ -449,7 +500,21 @@ function applySwitchInAbility(db, battle, sideName, events) {
   const opp = getActive(battle, oppName);
 
   switch (mon.ability) {
+    case 'anticipation':
+      if (opp?.moves.some(slot => {
+        const m = getMoveData(db, slot.slug);
+        return m?.ohko || (m && m.category !== 'status' && moveEffectiveness(db, battle, sideName, m.type) > 1);
+      })) pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(monLabel(mon, sideName), '이', '가')} 위험을 감지했다!` });
+      break;
+    case 'trace':
+      if (opp?.ability && !['trace', 'multitype', 'neutralizing-gas', 'flower-gift'].includes(opp.ability)) {
+        mon.originalMoveAbility ??= mon.ability;
+        mon.ability = opp.ability;
+        applySwitchInAbility(db, battle, sideName, events);
+      }
+      break;
     case 'intimidate':
+      if (['inner-focus', 'oblivious', 'own-tempo', 'scrappy'].includes(opp?.ability)) break;
       if (opp && opp.hp > 0) {
         pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 특성 위협!` });
         applyStatStage(battle, oppName, 'atk', -1, events, true);
@@ -476,7 +541,7 @@ function applySwitchInAbility(db, battle, sideName, events) {
       break;
     case 'download':
       if (opp && opp.hp > 0) {
-        const boostStat = (opp.stats?.def ?? 50) <= (opp.stats?.spd ?? 50) ? 'atk' : 'spa';
+        const boostStat = (opp.stats?.def ?? 50) < (opp.stats?.spd ?? 50) ? 'atk' : 'spa';
         pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 특성 다운로드!` });
         applyStatStage(battle, sideName, boostStat, 1, events, false);
       }
@@ -508,7 +573,10 @@ function syncPlayerTeamToRegion(battle, regionState) {
     // Items knocked off / swapped in battle come back afterwards (Gen 5+); used berries stay used.
     target.heldItem = bMon.battleOrigItem !== undefined ? bMon.battleOrigItem : (bMon.heldItem ?? null);
     if (Array.isArray(bMon.moves)) {
-      target.moves = bMon.moves.map((m) => ({ slug: m.slug, pp: m.pp, maxPp: m.maxPp }));
+      target.moves = bMon.moves.map((slot) => {
+        const { slug, pp, maxPp } = slot.mimicOriginal || slot;
+        return { slug, pp, maxPp };
+      });
     }
   }
 }
@@ -525,7 +593,10 @@ function pullNewStatsIntoBattleMon(regionState, battle) {
     bMon.maxHp = src.maxHp;
     bMon.hp = src.hp;
     bMon.happiness = src.happiness;
-    bMon.moves = clone(src.moves);
+    // Preserve a temporary Mimic slot through an intervening level-up.
+    const old = bMon.moves;
+    bMon.moves = clone(src.moves).map((slot, i) =>
+      slot.slug === 'mimic' && old[i]?.mimicOriginal ? old[i] : slot);
   }
 }
 
@@ -557,8 +628,12 @@ function freshTurnState() {
   };
 }
 
-function resolveMoveType(battle, move) {
-  if (move?.slug === 'weather-ball' && battle?.weather && WEATHER_BALL_TYPE[battle.weather]) return WEATHER_BALL_TYPE[battle.weather];
+export function resolveMoveType(battle, move, db, sideName = 'player') {
+  if (move?.slug === 'judgment') {
+    const held = activeItem(getActive(battle, sideName));
+    return db?.items?.[held]?.numbers?.arceus_type || move.type;
+  }
+  if (move?.slug === 'weather-ball' && battle?.weather && WEATHER_BALL_TYPE[effectiveWeather(battle)]) return WEATHER_BALL_TYPE[effectiveWeather(battle)];
   return move?.type;
 }
 
@@ -567,8 +642,8 @@ function moveEffectiveness(db, battle, defSideName, moveType) {
   const side = getSide(battle, defSideName);
   let types = monTypes(db, battle, defSideName);
   if (moveType === 'ground') {
-    if ((side?.volatile?.magnetRise || 0) > 0) return 0;
-    if (side?.volatile?.smackDown) types = types.filter((t) => t !== 'flying');
+    if (!isGrounded(db, battle, defSideName) && (side?.volatile?.magnetRise || 0) > 0) return 0;
+    if (battle.gravityTurns > 0 || side?.volatile?.smackDown || side?.volatile?.ingrain) types = types.filter((t) => t !== 'flying');
   }
   return getTypeEffectiveness(moveType, types, db.rules);
 }
@@ -663,9 +738,9 @@ function resolveMovePower(db, battle, attSideName, move) {
   if (move.slug === 'payback' && ts.moved?.[defSideName]) p *= 2;
   if ((move.slug === 'avalanche' || move.slug === 'revenge') && ts.hitBy?.[attSideName]) p *= 2;
   if (move.slug === 'assurance' && ts.damaged?.[defSideName]) p *= 2;
-  if (move.slug === 'knock-off' && defender.heldItem) p = Math.floor(p * 1.5);
-  if (move.slug === 'weather-ball' && battle.weather) p = 100;
-  if ((move.slug === 'solar-beam' || move.slug === 'solar-blade') && battle.weather && battle.weather !== 'sun') p = Math.floor(p / 2);
+  if (move.slug === 'knock-off' && defender.heldItem && !multitype(defender)) p = Math.floor(p * 1.5);
+  if (move.slug === 'weather-ball' && effectiveWeather(battle)) p = 100;
+  if ((move.slug === 'solar-beam' || move.slug === 'solar-blade') && effectiveWeather(battle) && effectiveWeather(battle) !== 'sun') p = Math.floor(p / 2);
   return p;
 }
 
@@ -705,18 +780,26 @@ function fixedMoveDamage(battle, attSideName, move) {
 }
 
 function rollCrit(move, attacker, attackerSide, defender) {
-  if (defender.ability === 'battle-armor' || defender.ability === 'shell-armor') return false;
+  if (attacker.ability !== 'mold-breaker' && (defender.ability === 'battle-armor' || defender.ability === 'shell-armor')) return false;
   if (move.alwaysCrit) return true;
   let stage = Math.max(0, (move.critRatio ?? 1) - 1);
+  if (attacker.ability === 'super-luck') stage++;
   stage += attackerSide.stages.crit || 0;
   if (attackerSide.volatile.focusEnergy) stage += 2;
-  if (attacker.heldItem === 'razor-claw' || attacker.heldItem === 'scope-lens') stage += 1;
+  if (activeItem(attacker) === 'razor-claw' || activeItem(attacker) === 'scope-lens') stage += 1;
   // Gen 9 crit table
   let chance = 1 / 24;
   if (stage === 1) chance = 1 / 8;
   else if (stage === 2) chance = 1 / 2;
   else if (stage >= 3) chance = 1;
   return Math.random() < chance;
+}
+
+// Swap base stats only. Rank modifiers belong to the original stat keys.
+function battleStat(battle, side, mon, key) {
+  if (battle.wonderRoomTurns > 0 && (key === 'def' || key === 'spd')) key = key === 'def' ? 'spd' : 'def';
+  if (side.volatile.powerTrick && (key === 'atk' || key === 'def')) key = key === 'atk' ? 'def' : 'atk';
+  return mon.stats[key];
 }
 
 /** Damage of one hit for the active pair. `opts.crit` + `opts.fixedRandom: 1` gives the upper bound. */
@@ -729,7 +812,7 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   const attTypes = monTypes(db, battle, attSideName);
   if (defender?.isEgg === true) return { damage: 0, eff: 0, crit: false, blocked: true };
 
-  const moveType = resolveMoveType(battle, move);
+  const moveType = resolveMoveType(battle, move, db, attSideName);
   const eff = opts.forceNeutralType ? 1 : moveEffectiveness(db, battle, defSideName, moveType);
   if (eff === 0) return { damage: 0, eff: 0, crit: false, blocked: false };
 
@@ -748,27 +831,45 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   const defKey = isPhysical || ['psyshock', 'psystrike', 'secret-sword'].includes(move.slug) ? 'def' : 'spd';
   const atkSrc = move.slug === 'foul-play' ? defender : attacker;
   const atkSrcSide = move.slug === 'foul-play' ? defSide : attSide;
-  let atkStat = atkSrc.stats[atkKey];
-  let defStat = defender.stats[defKey];
+  let atkStat = battleStat(battle, atkSrcSide, atkSrc, atkKey);
+  let defStat = battleStat(battle, defSide, defender, defKey);
 
-  const atkStage = atkSrcSide.stages[atkKey] || 0;
-  const defStage = defSide.stages[defKey] || 0;
+  const defensiveAbility = attacker.ability === 'mold-breaker' ? null : defender.ability;
+  const atkStage = defensiveAbility === 'unaware' && atkSrc === attacker ? 0 : atkSrcSide.stages[atkKey] || 0;
+  const defStage = attacker.ability === 'unaware' ? 0 : defSide.stages[defKey] || 0;
   atkStat = Math.floor(atkStat * stageMult(crit && atkStage < 0 ? 0 : atkStage, db.rules));
   defStat = Math.floor(defStat * stageMult(crit && defStage > 0 ? 0 : defStage, db.rules));
 
+  if (isPhysical) {
+    if (['huge-power', 'pure-power'].includes(attacker.ability)) atkStat *= 2;
+    if ((attacker.ability === 'guts' && attacker.status) || attacker.ability === 'hustle' ||
+        (attacker.ability === 'flower-gift' && effectiveWeather(battle) === 'sun')) atkStat = Math.floor(atkStat * 1.5);
+    if (attacker.ability === 'slow-start' && (attSide.volatile.activeTurns || 0) < 5) atkStat = Math.floor(atkStat / 2);
+  } else if (attacker.ability === 'solar-power' && effectiveWeather(battle) === 'sun') atkStat = Math.floor(atkStat * 1.5);
+  if (defKey === 'def' && defensiveAbility === 'marvel-scale' && defender.status) defStat = Math.floor(defStat * 1.5);
+  if (defKey === 'spd' && defensiveAbility === 'flower-gift' && effectiveWeather(battle) === 'sun') defStat = Math.floor(defStat * 1.5);
+
   // Choice Band / Specs
-  if (isPhysical && attacker.heldItem === 'choice-band') atkStat = Math.floor(atkStat * 1.5);
-  if (!isPhysical && attacker.heldItem === 'choice-specs') atkStat = Math.floor(atkStat * 1.5);
+  if (isPhysical && activeItem(attacker) === 'choice-band') atkStat = Math.floor(atkStat * 1.5);
+  if (!isPhysical && activeItem(attacker) === 'choice-specs') atkStat = Math.floor(atkStat * 1.5);
 
   // Weather stat boosts (Gen 9: Snow boosts Ice Def, Sand boosts Rock SpD)
-  if (battle.weather === 'snow' && isPhysical && defTypes.includes('ice')) {
+  if (effectiveWeather(battle) === 'snow' && isPhysical && defTypes.includes('ice')) {
     defStat = Math.floor(defStat * 1.5);
   }
-  if (battle.weather === 'sand' && !isPhysical && defTypes.includes('rock')) {
+  if (effectiveWeather(battle) === 'sand' && !isPhysical && defTypes.includes('rock')) {
     defStat = Math.floor(defStat * 1.5);
   }
 
   let effectivePower = power;
+  if ((attacker.ability === 'technician' && power <= 60) ||
+      (attacker.ability === 'sharpness' && move.flags?.includes('slicing'))) effectivePower = Math.floor(power * 1.5);
+  if (attacker.ability === 'rivalry' && attacker.gender && defender.gender &&
+      ![attacker.gender, defender.gender].includes('genderless')) {
+    effectivePower = Math.floor(power * (attacker.gender === defender.gender ? 1.25 : 0.75));
+  }
+  if (moveType === 'fire' && defensiveAbility === 'dry-skin') effectivePower = Math.floor(effectivePower * 1.25);
+  if (moveType === 'fire' && defensiveAbility === 'heatproof') effectivePower = Math.floor(effectivePower / 2);
   // Pinch abilities
   const lowHp = attacker.hp <= Math.floor(attacker.maxHp / 3);
   if (lowHp) {
@@ -777,17 +878,27 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
     if (attacker.ability === 'torrent' && moveType === 'water') effectivePower = Math.floor(effectivePower * 1.5);
     if (attacker.ability === 'swarm' && moveType === 'bug') effectivePower = Math.floor(effectivePower * 1.5);
   }
-  if (attSide.volatile.flashFire && moveType === 'fire') {
+  if (attacker.ability === 'flash-fire' && attSide.volatile.flashFire && moveType === 'fire') {
     effectivePower = Math.floor(effectivePower * 1.5);
   }
 
+  if (battle.terrain) {
+    const boost = battle.terrain === 'electric' ? 'electric' : battle.terrain === 'grassy' ? 'grass' : null;
+    if (moveType === boost && isGrounded(db, battle, attSideName)) effectivePower = Math.floor(effectivePower * 1.3);
+    if (isGrounded(db, battle, defSideName) &&
+        ((battle.terrain === 'misty' && moveType === 'dragon') ||
+         (battle.terrain === 'grassy' && ['earthquake', 'bulldoze', 'magnitude'].includes(move.slug)))) {
+      effectivePower = Math.max(1, Math.floor(effectivePower / 2));
+    }
+  }
+
   // Type-boosting held items & Griseous Orb
-  const heldData = attacker.heldItem ? db?.items?.[attacker.heldItem] : null;
+  const heldData = activeItem(attacker) ? db?.items?.[activeItem(attacker)] : null;
   if (heldData?.numbers?.boost_type === moveType) {
     effectivePower = Math.floor(effectivePower * (heldData.numbers.power_mult ?? 1.2));
   } else if (
-    (moveType === 'dragon' || moveType === LEGEND_ORBS[attacker.heldItem]?.type) &&
-    String(attacker.key).split('-')[0] === LEGEND_ORBS[attacker.heldItem]?.key
+    (moveType === 'dragon' || moveType === LEGEND_ORBS[activeItem(attacker)]?.type) &&
+    String(attacker.key).split('-')[0] === LEGEND_ORBS[activeItem(attacker)]?.key
   ) {
     effectivePower = Math.floor(effectivePower * 1.2);
   }
@@ -797,10 +908,10 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   ) + 2;
 
   // Weather damage modifiers
-  if (battle.weather === 'sun') {
+  if (effectiveWeather(battle) === 'sun') {
     if (moveType === 'fire') dmg = Math.floor(dmg * 1.5);
     else if (moveType === 'water') dmg = Math.floor(dmg * 0.5);
-  } else if (battle.weather === 'rain') {
+  } else if (effectiveWeather(battle) === 'rain') {
     if (moveType === 'water') dmg = Math.floor(dmg * 1.5);
     else if (moveType === 'fire') dmg = Math.floor(dmg * 0.5);
   }
@@ -833,18 +944,20 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   }
 
   // Defensive abilities
-  if (defender.ability === 'thick-fat' && (moveType === 'fire' || moveType === 'ice')) {
+  if (crit && attacker.ability === 'sniper') dmg = Math.floor(dmg * 1.5);
+  if (eff < 1 && attacker.ability === 'tinted-lens') dmg *= 2;
+  if (defensiveAbility === 'thick-fat' && (moveType === 'fire' || moveType === 'ice')) {
     dmg = Math.floor(dmg * 0.5);
   }
-  if ((defender.ability === 'filter' || defender.ability === 'solid-rock') && eff > 1) {
+  if ((defensiveAbility === 'filter' || defensiveAbility === 'solid-rock') && eff > 1) {
     dmg = Math.floor(dmg * 0.75);
   }
 
   // Held damage multipliers
-  if (attacker.heldItem === 'expert-belt' && eff > 1) {
+  if (activeItem(attacker) === 'expert-belt' && eff > 1) {
     dmg = Math.floor(dmg * 1.2);
   }
-  if (attacker.heldItem === 'life-orb') {
+  if (activeItem(attacker) === 'life-orb') {
     dmg = Math.floor(dmg * 1.3);
   }
 
@@ -854,9 +967,17 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
 function checkDefensiveAbilityImmunity(battle, defSideName, move, events) {
   const defender = getActive(battle, defSideName);
   if (!defender || !move.type) return false;
+  if (getActive(battle, oppSideName(defSideName))?.ability === 'mold-breaker') return false;
   if (move.category === 'status' && move.type !== 'ground') return false;
+  const boost = move.type === 'electric' && defender.ability === 'motor-drive' ? 'spe'
+    : (move.type === 'electric' && defender.ability === 'lightning-rod') ||
+      (move.type === 'water' && defender.ability === 'storm-drain') ? 'spa' : null;
+  if (boost) {
+    applyStatStage(battle, defSideName, boost, 1, events);
+    return true;
+  }
 
-  if (move.type === 'ground' && defender.ability === 'levitate') {
+  if (move.type === 'ground' && defender.ability === 'levitate' && !(battle.gravityTurns > 0 || getSide(battle, defSideName).volatile.smackDown || getSide(battle, defSideName).volatile.ingrain)) {
     pushEvent(events, battle, {
       type: 'text',
       side: defSideName,
@@ -903,6 +1024,7 @@ function checkDefensiveAbilityImmunity(battle, defSideName, move, events) {
 }
 
 function dealDamageWithSurvival(battle, sideName, rawDamage, events, extraEvt = {}) {
+  if (extraEvt.ignoreSash && !extraEvt.directCost && getActive(battle, sideName)?.ability === 'magic-guard') return 0;
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0) return 0;
   if (isDevPlayer(battle, sideName)) {
@@ -921,12 +1043,12 @@ function dealDamageWithSurvival(battle, sideName, rawDamage, events, extraEvt = 
   let survivedMsg = null;
 
   if (dmg >= mon.hp && wasFull && !extraEvt.ignoreSash) {
-    if (mon.ability === 'sturdy') {
+    if (mon.ability === 'sturdy' && getActive(battle, oppSideName(sideName))?.ability !== 'mold-breaker') {
       dmg = mon.hp - 1;
       survivedMsg = `${withJosa(monLabel(mon, sideName), '은', '는')} 특성 옹골참으로 버텼다!`;
-    } else if (mon.heldItem === 'focus-sash') {
+    } else if (activeItem(mon) === 'focus-sash') {
       dmg = mon.hp - 1;
-      mon.heldItem = null;
+      consumeHeldItem(mon, battle);
       survivedMsg = `${withJosa(monLabel(mon, sideName), '은', '는')} 기합의띠로 버텼다!`;
     }
   }
@@ -972,14 +1094,24 @@ function rollHitCount(multihit) {
 
 function checkAccuracy(battle, attSideName, move) {
   if (move.accuracy == null || move.accuracy === true) return true;
-  if (battle.weather === 'rain' && (move.slug === 'thunder' || move.slug === 'hurricane')) return true;
-  if (battle.weather === 'snow' && move.slug === 'blizzard') return true;
+  if (effectiveWeather(battle) === 'rain' && (move.slug === 'thunder' || move.slug === 'hurricane')) return true;
+  if (effectiveWeather(battle) === 'snow' && move.slug === 'blizzard') return true;
   const attSide = getSide(battle, attSideName);
   const defSide = getSide(battle, oppSideName(attSideName));
   const attacker = getActive(battle, attSideName);
+  const defender = getActive(battle, oppSideName(attSideName));
+  if (attacker.ability === 'no-guard' || defender.ability === 'no-guard') return true;
   let acc = move.accuracy;
+  if (battle.gravityTurns > 0) acc *= 5 / 3;
+  if (attacker.ability === 'hustle' && move.category === 'physical') acc *= 0.8;
+  if (attacker.ability !== 'mold-breaker') {
+    if ((defender.ability === 'sand-veil' && effectiveWeather(battle) === 'sand') ||
+        (defender.ability === 'snow-cloak' && effectiveWeather(battle) === 'snow')) acc *= 0.8;
+    if (defender.ability === 'tangled-feet' && defSide.volatile.confusion > 0) acc *= 0.5;
+  }
   if (attacker.ability === 'compound-eyes') acc *= 1.3;
-  const stageDiff = clamp((attSide.stages.acc || 0) - (defSide.stages.eva || 0), -6, 6);
+  const eva = attacker.ability === 'unaware' ? 0 : attacker.ability === 'keen-eye' ? Math.min(0, defSide.stages.eva || 0) : defSide.stages.eva || 0;
+  const stageDiff = clamp((attacker.ability !== 'mold-breaker' && defender.ability === 'unaware' ? 0 : attSide.stages.acc || 0) - eva, -6, 6);
   acc *= accStageMult(stageDiff, null);
   return Math.random() * 100 < acc;
 }
@@ -988,14 +1120,16 @@ function applySecondaryEffect(db, battle, attSideName, defSideName, sec, events)
   const defender = getActive(battle, defSideName);
   if (!defender || defender.hp <= 0) return;
   if (isDevPlayer(battle, defSideName)) return;
-  const chance = sec.chance ?? 100;
+  const attacker = getActive(battle, attSideName);
+  if (defender.ability === 'shield-dust' && !sec.self && attacker.ability !== 'mold-breaker') return;
+  const chance = (sec.chance ?? 100) * (attacker.ability === 'serene-grace' ? 2 : 1);
   if (Math.random() * 100 >= chance) return;
   if (sec.status) {
     applyStatus(db, battle, defSideName, sec.status, events, null, { fromOpponent: true, silent: true });
   }
   if (sec.volatileStatus === 'flinch') {
     if (defender.ability !== 'inner-focus') getSide(battle, defSideName).volatile.flinch = true;
-  } else if (sec.volatileStatus === 'confusion' && getSide(battle, defSideName).volatile.confusion <= 0 && !(getSide(battle, defSideName).screens?.safeguard > 0)) {
+  } else if (sec.volatileStatus === 'confusion' && !fieldPrevents(db, battle, defSideName, 'confusion') && defender.ability !== 'own-tempo' && getSide(battle, defSideName).volatile.confusion <= 0 && !(getSide(battle, defSideName).screens?.safeguard > 0)) {
     getSide(battle, defSideName).volatile.confusion = 2 + Math.floor(Math.random() * 4);
     pushEvent(events, battle, {
       type: 'status',
@@ -1082,6 +1216,11 @@ export function moveBlockReason(db, battle, sideName, slug) {
   const v = side?.volatile || {};
   const move = getMoveData(db, slug);
   if (!move) return null;
+  const foe = getSide(battle, oppSideName(sideName));
+  if (foe?.volatile?.imprison && foe.team[foe.activeIdx]?.moves.some(slot => slot.slug === slug)) {
+    return `봉인 때문에 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!`;
+  }
+  if (battle.gravityTurns > 0 && move.flags?.includes('gravity')) return '중력 때문에 쓸 수 없다!';
   if (move.category === 'status' && (v.taunt || 0) > 0) return `도발당한 상태라 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!`;
   if ((v.disable || 0) > 0 && v.disableMove === slug) return `${withJosa(move.nameKo, '은', '는')} 사슬묶기로 쓸 수 없다!`;
   if (v.torment && v.lastMove === slug && slug !== 'struggle') return `트집 때문에 ${withJosa(move.nameKo, '을', '를')} 연속으로 쓸 수 없다!`;
@@ -1093,7 +1232,7 @@ function isGrounded(db, battle, sideName) {
   const mon = getActive(battle, sideName);
   const side = getSide(battle, sideName);
   if (!mon) return false;
-  if (side.volatile.smackDown) return true;
+  if (battle.gravityTurns > 0 || side.volatile.smackDown || side.volatile.ingrain) return true;
   if ((side.volatile.magnetRise || 0) > 0) return false;
   if (mon.ability === 'levitate') return false;
   return !monTypes(db, battle, sideName).includes('flying');
@@ -1104,7 +1243,8 @@ function canEscapeOrSwitch(db, battle, sideName) {
   const mon = getActive(battle, sideName);
   if (!mon) return true;
   if (monTypes(db, battle, sideName).includes('ghost')) return true;
-  if (mon.heldItem === 'shed-shell') return true;
+  if (activeItem(mon) === 'shed-shell') return true;
+  if (getActive(battle, oppSideName(sideName))?.ability === 'magnet-pull' && monTypes(db, battle, sideName).includes('steel')) return false;
   return !(side.volatile.cantEscape || (side.volatile.bound || 0) > 0);
 }
 
@@ -1114,7 +1254,7 @@ function applyEntryHazards(db, battle, sideName, events) {
   const mon = getActive(battle, sideName);
   const hz = side?.hazards;
   if (!hz || !mon || mon.hp <= 0) return;
-  if (mon.heldItem === 'heavy-duty-boots') return;
+  if (activeItem(mon) === 'heavy-duty-boots') return;
   if (hz.stealthRock) {
     const eff = getTypeEffectiveness('rock', monTypes(db, battle, sideName), db.rules);
     const dmg = Math.max(1, Math.floor((mon.maxHp * eff) / 8));
@@ -1146,15 +1286,80 @@ function applyEntryHazards(db, battle, sideName, events) {
 }
 
 /** Puts `idx` in for `sideName` (switch event, abilities, hazards). Caller writes the lead-in line. */
+// Keep suppression on the battle copy only. The gas can disappear on a switch or a knockout.
+function syncNeutralizingGas(db, battle, events) {
+  for (const sn of ['player', 'enemy']) {
+    const mon = getActive(battle, sn);
+    const foe = getActive(battle, oppSideName(sn));
+    if (!mon || mon.hp <= 0) continue;
+    if (foe?.ability === 'neutralizing-gas' && foe.hp > 0) {
+      if (!mon.ability || ['neutralizing-gas', 'multitype'].includes(mon.ability)) continue;
+      mon.suppressedAbility = mon.ability;
+      mon.ability = null;
+      pushEvent(events, battle, { type: 'text', side: sn, text: '화학변화가스로 특성이 억제됐다!' });
+    } else if (mon.suppressedAbility) {
+      mon.ability = mon.suppressedAbility;
+      delete mon.suppressedAbility;
+      applySwitchInAbility(db, battle, sn, events);
+    }
+  }
+}
+
+function restoreTemporaryChanges(mon) {
+  if (!mon) return;
+  if (mon.suppressedAbility) {
+    mon.ability = mon.suppressedAbility;
+    delete mon.suppressedAbility;
+  }
+  if (mon.originalMoveAbility !== undefined) {
+    mon.ability = mon.originalMoveAbility;
+    delete mon.originalMoveAbility;
+  }
+  for (const [i, slot] of mon.moves.entries()) {
+    if (slot.mimicOriginal) mon.moves[i] = slot.mimicOriginal;
+  }
+}
+
+function clearAilment(mon, sideName, battle, events) {
+  if (!mon.status) return;
+  mon.status = null;
+  mon.sleepTurns = mon.toxCounter = 0;
+  pushEvent(events, battle, { type: 'status', side: sideName, value: null,
+    text: `${monLabel(mon, sideName)}의 상태 이상이 나았다!` });
+}
+
+function resolveHealingWish(side, sideName, mon, battle, events) {
+  if (!side.healingWish || mon.hp <= 0) return;
+  const dance = side.healingWish === 'lunar-dance';
+  if (mon.hp === mon.maxHp && !mon.status && !(dance && mon.moves.some(m => m.pp < m.maxPp))) return;
+  side.healingWish = null;
+  clearAilment(mon, sideName, battle, events);
+  const amount = mon.maxHp - mon.hp;
+  mon.hp = mon.maxHp;
+  if (dance) for (const slot of mon.moves) slot.pp = slot.maxPp;
+  pushEvent(events, battle, { type: 'heal', side: sideName, value: amount, hp: mon.hp, maxHp: mon.maxHp,
+    text: dance ? '초승달춤으로 체력과 PP가 모두 회복됐다!' : '치유소원으로 체력이 모두 회복됐다!' });
+}
+
 function switchInMon(db, battle, sideName, idx, events, text) {
   const side = getSide(battle, sideName);
+  const outgoing = getActive(battle, sideName);
+  if (outgoing) delete outgoing.unburden;
+  if (outgoing?.hp > 0 && outgoing.ability === 'natural-cure') {
+    outgoing.status = null;
+    outgoing.sleepTurns = outgoing.toxCounter = 0;
+  }
   const mon = side.team[idx];
+  restoreTemporaryChanges(getActive(battle, sideName));
   side.activeIdx = idx;
   side.stages = createEmptyStages();
   side.volatile = createEmptyVolatile();
+  side.volatile.enteredTurn = battle.turn;
   if (sideName === 'player') addParticipant(battle, mon.uid);
   pushEvent(events, battle, { type: 'switch', side: sideName, value: idx, hp: mon.hp, maxHp: mon.maxHp, text });
+  syncNeutralizingGas(db, battle, events);
   applySwitchInAbility(db, battle, sideName, events);
+  resolveHealingWish(side, sideName, mon, battle, events);
   applyEntryHazards(db, battle, sideName, events);
 }
 
@@ -1183,6 +1388,16 @@ function dragOut(db, battle, sideName, events) {
  * Status-category moves with their own rule (Taunt, Encore, Disable, Yawn, Curse, hazards, Haze, Roar …).
  * Returns true when the move was fully handled here.
  */
+const ROOM_EFFECTS = { trickRoomTurns: '트릭룸', wonderRoomTurns: '원더룸', gravityTurns: '중력' };
+const TERRAIN_NAMES = { electric: '일렉트릭필드', grassy: '그래스필드', misty: '미스트필드' };
+
+function setTerrain(battle, terrain, events) {
+  battle.terrain = terrain;
+  battle.terrainTurns = terrain ? 5 : 0;
+  pushEvent(events, battle, { type: 'terrain', terrain,
+    text: terrain ? `${TERRAIN_NAMES[terrain]}가 펼쳐졌다!` : '필드가 원래대로 돌아왔다!' });
+}
+
 function runSpecialStatusMove(db, battle, attSideName, move, events) {
   const defSideName = oppSideName(attSideName);
   const attSide = getSide(battle, attSideName);
@@ -1190,10 +1405,11 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
   const attacker = getActive(battle, attSideName);
   const defender = getActive(battle, defSideName);
   const ts = turnState(battle);
-  const fail = (text = '하지만 실패했다!') => {
+  const announce = (text) => {
     pushEvent(events, battle, { type: 'text', side: attSideName, text });
     return true;
   };
+  const fail = (text = '하지만 실패했다!') => announce(text);
   const A = withJosa(monLabel(attacker, attSideName), '은', '는');
   const Dname = monLabel(defender, defSideName);
   const D = withJosa(Dname, '은', '는');
@@ -1209,6 +1425,117 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
   if (DOUBLES_ONLY_MOVES.has(move.slug)) return fail();
 
   switch (move.slug) {
+    case 'electric-terrain':
+    case 'grassy-terrain':
+    case 'misty-terrain': {
+      const terrain = move.slug.split('-')[0];
+      if (battle.terrain === terrain) return fail();
+      setTerrain(battle, terrain, events);
+      return true;
+    }
+    case 'trick-room':
+    case 'wonder-room':
+    case 'gravity': {
+      const key = move.slug === 'gravity' ? 'gravityTurns' : move.slug === 'trick-room' ? 'trickRoomTurns' : 'wonderRoomTurns';
+      if (key === 'gravityTurns') {
+        if (battle.gravityTurns > 0) return fail();
+        for (const side of [attSide, defSide]) {
+          side.volatile.magnetRise = 0;
+          if (['bounce', 'fly', 'sky-drop'].includes(side.volatile.charging)) interruptMove(side);
+        }
+      }
+      battle[key] = battle[key] > 0 ? 0 : 5;
+      return announce(battle[key] ? `${move.nameKo}의 효과가 시작됐다!` : `${move.nameKo}의 효과가 사라졌다!`);
+    }
+    case 'power-trick':
+      attSide.volatile.powerTrick = !attSide.volatile.powerTrick;
+      return announce(`${A} 공격과 방어를 바꿨다!`);
+    case 'magic-coat':
+      (ts.coat ??= {})[attSideName] = true;
+      return announce(`${A} 매직코트를 둘렀다!`);
+    case 'imprison':
+      if (attSide.volatile.imprison) return fail();
+      attSide.volatile.imprison = true;
+      return announce(`${A} 상대와 같은 기술을 봉인했다!`);
+    case 'healing-wish':
+    case 'lunar-dance':
+      if (findNextHealthyIndex(attSide.team, attSide.activeIdx) < 0) return fail('교체할 포켓몬이 없다!');
+      attSide.healingWish = move.slug;
+      selfKnockOut(battle, attSideName, events);
+      return true;
+    case 'lunar-blessing': {
+      const heal = Math.min(attacker.maxHp - attacker.hp, Math.round(attacker.maxHp / 4));
+      if (!heal && !attacker.status) return fail();
+      clearAilment(attacker, attSideName, battle, events);
+      attacker.hp += heal;
+      if (heal) pushEvent(events, battle, { type: 'heal', side: attSideName, value: heal,
+        hp: attacker.hp, maxHp: attacker.maxHp, text: `${A} 체력을 회복했다!` });
+      return true;
+    }
+    case 'take-heart':
+      clearAilment(attacker, attSideName, battle, events);
+      applyStatStage(battle, attSideName, 'spa', 1, events);
+      applyStatStage(battle, attSideName, 'spd', 1, events);
+      return true;
+    case 'flower-shield': {
+      const grass = [attSideName, defSideName].filter(sn => monTypes(db, battle, sn).includes('grass'));
+      if (!grass.length) return fail('풀타입 포켓몬이 없다!');
+      for (const sn of grass) applyStatStage(battle, sn, 'def', 1, events);
+      return true;
+    }
+    case 'magnetic-flux':
+      if (!['plus', 'minus'].includes(attacker.ability)) return fail('플러스나 마이너스 특성이 필요하다!');
+      applyStatStage(battle, attSideName, 'def', 1, events);
+      applyStatStage(battle, attSideName, 'spd', 1, events);
+      return true;
+    case 'recycle':
+      if (attacker.heldItem || !attacker.consumedItem) return fail('되찾을 도구가 없다!');
+      attacker.heldItem = attacker.consumedItem;
+      delete attacker.consumedItem;
+      delete attacker.unburden;
+      announce(`${A} 사용한 도구를 되찾았다!`);
+      checkHpBerry(battle, attSideName, events);
+      checkStatusBerry(battle, attSideName, events);
+      return true;
+    case 'mimic': {
+      const last = getMoveData(db, defSide.volatile.lastMove);
+      const i = attacker.moves.findIndex(s => s.slug === 'mimic');
+      if (i < 0 || !last || last.slug === 'struggle' || last.flags?.includes('failmimic')
+          || attacker.moves.some(s => s.slug === last.slug)) return fail();
+      attacker.moves[i] = { slug: last.slug, pp: last.pp, maxPp: last.pp, mimicOriginal: attacker.moves[i] };
+      return announce(`${A} ${withJosa(last.nameKo, '을', '를')} 흉내 냈다!`);
+    }
+    case 'conversion-2': {
+      const lastType = defSide.volatile.lastMoveType || getMoveData(db, defSide.volatile.lastMove)?.type;
+      if (!lastType || attacker.ability === 'multitype') return fail();
+      const current = monTypes(db, battle, attSideName);
+      const choices = Object.keys(db.rules.typesKo).filter(t =>
+        !current.includes(t) && getTypeEffectiveness(lastType, [t], db.rules) < 1);
+      if (!choices.length) return fail();
+      const type = choices[Math.floor(Math.random() * choices.length)];
+      attSide.volatile.typeOverride = [type];
+      return announce(`${A} ${db.rules.typesKo[type]}타입으로 변했다!`);
+    }
+    case 'worry-seed':
+    case 'entrainment':
+    case 'role-play': {
+      if (vsFoe()) return true;
+      const recipient = move.slug === 'role-play' ? attSideName : defSideName;
+      const target = getActive(battle, recipient);
+      const ability = move.slug === 'worry-seed' ? 'insomnia' : recipient === attSideName ? defender.ability : attacker.ability;
+      if (!ability || target.ability === ability || target.ability === 'multitype' ||
+          ['multitype', 'trace', 'neutralizing-gas', 'flower-gift'].includes(ability)) return fail();
+      if (target.originalMoveAbility === undefined) target.originalMoveAbility = target.suppressedAbility || target.ability || null;
+      delete target.suppressedAbility;
+      target.ability = ability;
+      announce(`${monLabel(target, recipient)}의 특성이 ${withJosa(db.abilities?.[ability]?.nameKo || ability, '으로', '로')} 바뀌었다!`);
+      if (target.status && isStatusImmune(db, { ...target, status: null }, target.status, monTypes(db, battle, recipient))) {
+        clearAilment(target, recipient, battle, events);
+      }
+      syncNeutralizingGas(db, battle, events);
+      applySwitchInAbility(db, battle, recipient, events);
+      return true;
+    }
     case 'splash':
       return fail('하지만 아무 일도 일어나지 않았다!');
     case 'teleport':
@@ -1254,6 +1581,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       return true;
     }
     case 'yawn': {
+      if (battle.terrain === 'electric' && isGrounded(db, battle, defSideName)) return fail();
       if (vsFoe()) return true;
       if (defSide.volatile.yawn > 0 || defender.status || isStatusImmune(db, defender, 'slp', monTypes(db, battle, defSideName)) || defSide.screens.safeguard > 0) return fail();
       defSide.volatile.yawn = 2;
@@ -1284,7 +1612,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
         if (defSide.volatile.curse) return fail();
         const cost = Math.max(1, Math.floor(attacker.maxHp / 2));
         defSide.volatile.curse = true;
-        dealDamageWithSurvival(battle, attSideName, cost, events, { ignoreSash: true, text: `${A} 자신의 체력을 깎아서 ${Dname}에게 저주를 걸었다!` });
+        dealDamageWithSurvival(battle, attSideName, cost, events, { directCost: true, ignoreSash: true, text: `${A} 자신의 체력을 깎아서 ${Dname}에게 저주를 걸었다!` });
         return true;
       }
       applyStatStage(battle, attSideName, 'spe', -1, events, false);
@@ -1435,6 +1763,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
     }
     case 'defog': {
       if (vsFoe()) return true;
+      if (battle.terrain) setTerrain(battle, null, events);
       applyStatStage(battle, defSideName, 'eva', -1, events, true);
       for (const sn of ['player', 'enemy']) {
         getSide(battle, sn).hazards = { stealthRock: false, spikes: 0, toxicSpikes: 0, stickyWeb: false };
@@ -1532,16 +1861,17 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       // Trainer opponents pass their stat changes to the next Pokémon. (The player's own Baton Pass needs a
       // mid-turn party pick, which the battle screen does not have yet: it fails.)
       if (attSideName !== 'enemy' || battle.kind === 'wild' || battle.kind === 'wildBoss') return fail();
-      const keep = { stages: { ...attSide.stages }, substituteHp: attSide.volatile.substituteHp, confusion: attSide.volatile.confusion, focusEnergy: attSide.volatile.focusEnergy };
+      const keep = { powerTrick: attSide.volatile.powerTrick, stages: { ...attSide.stages }, substituteHp: attSide.volatile.substituteHp, confusion: attSide.volatile.confusion, focusEnergy: attSide.volatile.focusEnergy };
       if (!enemyPivot(db, battle, attSideName, events)) return fail();
       attSide.stages = keep.stages;
-      Object.assign(attSide.volatile, { substituteHp: keep.substituteHp, confusion: keep.confusion, focusEnergy: keep.focusEnergy });
+      Object.assign(attSide.volatile, { powerTrick: keep.powerTrick, substituteHp: keep.substituteHp, confusion: keep.confusion, focusEnergy: keep.focusEnergy });
       pushEvent(events, battle, { type: 'text', side: attSideName, text: '능력 변화가 그대로 이어졌다!' });
       return true;
     }
     case 'trick':
     case 'switcheroo': {
       if (vsFoe()) return true;
+      if (multitype(attacker) || multitype(defender) || (defender.ability === 'sticky-hold' && attacker.ability !== 'mold-breaker')) return fail();
       if (!attacker.heldItem && !defender.heldItem) return fail();
       // Player items come back after the battle: keep the original for the party save.
       if (defSideName === 'player' && defender.battleOrigItem === undefined) defender.battleOrigItem = defender.heldItem ?? null;
@@ -1634,6 +1964,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
     // Flinch check
     if (attSide.volatile.flinch) {
       attSide.volatile.flinch = false;
+      if (attacker.ability === 'steadfast') applyStatStage(battle, attSideName, 'spe', 1, events);
       interruptMove(attSide);
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 풀이 죽어 움직일 수 없다!` });
       return;
@@ -1690,7 +2021,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
             1,
             Math.floor(Math.floor((Math.floor((2 * attacker.level) / 5 + 2) * 40 * attacker.stats.atk) / Math.max(1, attacker.stats.def)) / 50) + 2
           );
-          dealDamageWithSurvival(battle, attSideName, selfDmg, events, { ignoreSash: true, text: '' });
+          dealDamageWithSurvival(battle, attSideName, selfDmg, events, { directCost: true, ignoreSash: true, text: '' });
           return;
         }
       }
@@ -1724,23 +2055,26 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
   const ppCost = defender.ability === 'pressure' && move.target !== 'self' ? 2 : 1;
   if (moveSlot && moveSlug !== 'struggle' && !called && !continuing) {
     moveSlot.pp = Math.max(0, moveSlot.pp - ppCost);
-    if (moveSlot.pp === 0 && attacker.heldItem === 'leppa-berry') {
+    if (moveSlot.pp === 0 && activeItem(attacker) === 'leppa-berry') {
       moveSlot.pp = Math.min(moveSlot.maxPp, 10);
-      attacker.heldItem = null;
+      consumeHeldItem(attacker, battle);
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 과사열매로 ${move.nameKo}의 PP를 10 회복했다!` });
     }
   }
 
   // Choice lock
-  if (['choice-band', 'choice-specs', 'choice-scarf'].includes(attacker.heldItem) && !attSide.volatile.choiceLock && !called) {
+  if (['choice-band', 'choice-specs', 'choice-scarf'].includes(activeItem(attacker)) && !attSide.volatile.choiceLock && !called) {
     attSide.volatile.choiceLock = move.slug;
   }
-  if (!called) attSide.volatile.lastMove = move.slug;
+  if (!called) {
+    attSide.volatile.lastMove = move.slug;
+    attSide.volatile.lastMoveType = resolveMoveType(battle, move, db, attSideName);
+  }
 
   // Two-turn moves: charge now (Solar Beam skips the charge in sun).
   if (flags.includes('charge') && attSide.volatile.charging !== move.slug) {
-    const sunSkip = (move.slug === 'solar-beam' || move.slug === 'solar-blade') && battle.weather === 'sun';
-    if (!sunSkip && !(attacker.heldItem === 'power-herb')) {
+    const sunSkip = (move.slug === 'solar-beam' || move.slug === 'solar-blade') && effectiveWeather(battle) === 'sun';
+    if (!sunSkip && !(activeItem(attacker) === 'power-herb')) {
       attSide.volatile.charging = move.slug;
       attSide.volatile.semiInvuln = SEMI_INVULN[move.slug] || null;
       pushEvent(events, battle, {
@@ -1755,13 +2089,15 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
       if (move.slug === 'meteor-beam') applyStatStage(battle, attSideName, 'spa', 1, events, false);
       return;
     }
-    if (attacker.heldItem === 'power-herb' && !sunSkip) {
-      attacker.heldItem = null;
+    if (activeItem(attacker) === 'power-herb' && !sunSkip) {
+      consumeHeldItem(attacker, battle);
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 파워풀하브로 바로 공격했다!` });
     }
   }
-  attSide.volatile.charging = null;
-  attSide.volatile.semiInvuln = null;
+  if (!callOpts.reflected) {
+    attSide.volatile.charging = null;
+    attSide.volatile.semiInvuln = null;
+  }
 
   pushEvent(events, battle, {
     type: 'move',
@@ -1804,6 +2140,14 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
 
   // Target is protected?
   const targetsOpponent = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly'].includes(move.target);
+  if (SELF_KO_MOVES.has(move.slug) && (attacker.ability === 'damp' || (defender.ability === 'damp' && attacker.ability !== 'mold-breaker'))) {
+    pushEvent(events, battle, { type: 'text', side: attSideName, text: `습기 때문에 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!` });
+    return;
+  }
+  if (targetsOpponent && defender.ability === 'soundproof' && flags.includes('sound') && attacker.ability !== 'mold-breaker') {
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: '효과가 없는 것 같다...' });
+    return;
+  }
   if (targetsOpponent && defSide.volatile.protect) {
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 공격을 막아냈다!` });
     if (SELF_KO_MOVES.has(move.slug)) selfKnockOut(battle, attSideName, events);
@@ -1811,9 +2155,15 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
   }
 
   // Target is high in the sky / underground (Fly, Dig …)
-  if (targetsOpponent && defSide.volatile.semiInvuln && !(HITS_SEMI[defSide.volatile.semiInvuln]?.has(move.slug)) && !(attSide.volatile.lockOn > 0)) {
+  if (targetsOpponent && attacker.ability !== 'no-guard' && defender.ability !== 'no-guard' && defSide.volatile.semiInvuln && !(HITS_SEMI[defSide.volatile.semiInvuln]?.has(move.slug)) && !(attSide.volatile.lockOn > 0)) {
     pushEvent(events, battle, { type: 'text', side: attSideName, text: `하지만 ${monLabel(defender, defSideName)}에게는 맞지 않았다!` });
     if (SELF_KO_MOVES.has(move.slug)) selfKnockOut(battle, attSideName, events);
+    return;
+  }
+
+  if (!callOpts.reflected && turnState(battle).coat?.[defSideName] && flags.includes('reflectable')) {
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: '매직코트가 기술을 되돌려 보냈다!' });
+    executeMove(db, battle, defSideName, move.slug, null, events, { called: true, reflected: true });
     return;
   }
 
@@ -1832,7 +2182,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
     // Screens / team effects
     if (SCREEN_MOVES.has(move.slug)) {
       const key = { reflect: 'reflect', 'light-screen': 'lightScreen', 'aurora-veil': 'auroraVeil', mist: 'mist', tailwind: 'tailwind' }[move.slug];
-      if (attSide.screens[key] > 0 || (move.slug === 'aurora-veil' && battle.weather !== 'snow')) {
+      if (attSide.screens[key] > 0 || (move.slug === 'aurora-veil' && effectiveWeather(battle) !== 'snow')) {
         pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 실패했다!' });
         return;
       }
@@ -1857,7 +2207,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
 
     // Heal moves
     if (move.slug === 'rest') {
-      if (attacker.hp >= attacker.maxHp || isStatusImmune(db, { ...attacker, status: null }, 'slp', monTypes(db, battle, attSideName))) {
+      if (attacker.hp >= attacker.maxHp || fieldPrevents(db, battle, attSideName, 'slp') || isStatusImmune(db, { ...attacker, status: null }, 'slp', monTypes(db, battle, attSideName))) {
         pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 실패했다!' });
         return;
       }
@@ -1881,8 +2231,8 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
     if (move.heal || HEAL_MOVES_WEATHER.has(move.slug)) {
       let ratio = move.heal ? move.heal[0] / move.heal[1] : 0.5;
       if (HEAL_MOVES_WEATHER.has(move.slug)) {
-        if (battle.weather === 'sun') ratio = 2 / 3;
-        else if (battle.weather) ratio = 0.25;
+        if (effectiveWeather(battle) === 'sun') ratio = 2 / 3;
+        else if (effectiveWeather(battle)) ratio = 0.25;
       }
       const heal = Math.max(1, Math.floor(attacker.maxHp * ratio));
       const actual = Math.min(attacker.maxHp - attacker.hp, heal);
@@ -1974,7 +2324,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
         pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 이미 혼란 상태다!` });
       } else if (defSide.screens.safeguard > 0) {
         pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 신비의부적에 보호받고 있다!` });
-      } else if (defender.ability === 'own-tempo') {
+      } else if (defender.ability === 'own-tempo' || fieldPrevents(db, battle, defSideName, 'confusion')) {
         pushEvent(events, battle, { type: 'text', side: defSideName, text: '하지만 효과가 없는 것 같다...' });
       } else {
         defSide.volatile.confusion = 2 + Math.floor(Math.random() * 4);
@@ -2021,7 +2371,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
     }
     if (attSide.volatile.lockedTurns <= 0) {
       attSide.volatile.lockedMove = null;
-      if (attSide.volatile.confusion <= 0 && attacker.ability !== 'own-tempo') {
+      if (attSide.volatile.confusion <= 0 && attacker.ability !== 'own-tempo' && !fieldPrevents(db, battle, attSideName, 'confusion')) {
         attSide.volatile.confusion = 2 + Math.floor(Math.random() * 4);
         pushEvent(events, battle, { type: 'status', side: attSideName, value: 'confusion', text: `${A} 지쳐서 혼란에 빠졌다!` });
       }
@@ -2058,19 +2408,22 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     return pushEvent(events, battle, { type: 'text', side: defSideName, text: `${monLabel(defender, defSideName)}에게는 효과가 없는 것 같다...` });
   }
   if ((move.slug === 'spit-up') && !(attSide.volatile.stockpile > 0)) return fail();
-  if (move.slug === 'fling' && !attacker.heldItem) return fail();
+  if (move.slug === 'fling' && (!attacker.heldItem || multitype(attacker))) return fail();
   if (move.slug === 'snore' && attacker.status !== 'slp') return fail();
   if (move.slug === 'last-resort' && (attacker.moves || []).length < 2) return fail();
+
+  const type = resolveMoveType(battle, move, db, attSideName);
+  if (type !== move.type) move = { ...move, type };
 
   // Damaging move checks
   if (checkDefensiveAbilityImmunity(battle, defSideName, move, events)) return;
 
   if (move.ohko) {
-    if (attacker.level < defender.level) {
+    if (attacker.level < defender.level || (defender.ability === 'sturdy' && attacker.ability !== 'mold-breaker')) {
       return pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 전혀 통하지 않았다!' });
     }
     const ohkoAcc = 30 + (attacker.level - defender.level);
-    if (Math.random() * 100 >= ohkoAcc && !(attSide.volatile.lockOn > 0)) {
+    if (attacker.ability !== 'no-guard' && defender.ability !== 'no-guard' && Math.random() * 100 >= ohkoAcc && !(attSide.volatile.lockOn > 0)) {
       return pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 빗나갔다!' });
     }
     if (moveEffectiveness(db, battle, defSideName, move.type) === 0 || (move.slug === 'sheer-cold' && monTypes(db, battle, defSideName).includes('ice'))) {
@@ -2102,7 +2455,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   let hitSub = false;
 
   for (let h = 0; h < hits; h++) {
-    if (defender.hp <= 0) break;
+    if (defender.hp <= 0 || attacker.hp <= 0) break;
     const crit = rollCrit(move, attacker, attSide, defender);
     const calc = computeDamage(db, battle, attSideName, move, {
       crit,
@@ -2161,6 +2514,40 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       ts.lastHit[defSideName] = { amount: dealt, category: move.category };
     }
 
+    if (defender.ability === 'cursed-body' && attacker.hp > 0 && !attSide.volatile.disable &&
+        move.slug !== 'struggle' && Math.random() < 0.3) {
+      attSide.volatile.disable = 5;
+      attSide.volatile.disableMove = move.slug;
+      pushEvent(events, battle, { type: 'text', side: attSideName, text: `저주받은바디 때문에 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없게 되었다!` });
+    }
+
+    // Contact reactions (Rocky Helmet, Static, Flame Body, Poison Point)
+    const isContact = flags.includes('contact');
+    if (isContact && attacker.hp > 0) {
+      if (activeItem(defender) === 'rocky-helmet') {
+        const rhDmg = Math.max(1, Math.floor(attacker.maxHp / 6));
+        dealDamageWithSurvival(battle, attSideName, rhDmg, events, {
+          ignoreSash: true,
+          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 울퉁불퉁멧으로 피해를 입었다!`,
+        });
+      }
+      if (defender.ability === 'aftermath' && defender.hp <= 0 && attacker.ability !== 'damp') {
+        dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(attacker.maxHp / 4)), events, {
+          ignoreSash: true, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 유폭으로 피해를 입었다!`,
+        });
+      }
+      if (defender.ability === 'cute-charm' && defender.hp > 0 && attacker.ability !== 'oblivious' &&
+          attacker.gender && defender.gender && attacker.gender !== defender.gender &&
+          ![attacker.gender, defender.gender].includes('genderless') && !isDevPlayer(battle, attSideName) && !attSide.volatile.attract && Math.random() < 0.3) {
+        attSide.volatile.attract = defender.uid || true;
+        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 헤롱헤롱해졌다!` });
+      }
+      const contactAb = STATUS_ABILITY_CONTACT[defender.ability];
+      if (contactAb && attacker.hp > 0 && Math.random() * 100 < contactAb.chance) {
+        applyStatus(db, battle, attSideName, contactAb.status, events, contactAb.text);
+      }
+    }
+
     // Fire move thaws frozen defender
     if (move.type === 'fire' && defender.status === 'frz' && defender.hp > 0) {
       defender.status = null;
@@ -2187,13 +2574,17 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   }
   if (move.slug === 'fling' && attacker.heldItem) {
     if (attSideName === 'player' && attacker.battleOrigItem === undefined) attacker.battleOrigItem = attacker.heldItem;
-    attacker.heldItem = null;
+    consumeHeldItem(attacker, battle);
   }
 
   if (totalDamage > 0) {
     // Drain (Dream Eater heals half too)
     const drain = move.drain || (move.slug === 'dream-eater' ? [1, 2] : null);
-    if (drain && attacker.hp > 0) {
+    if (drain && attacker.hp > 0 && defender.ability === 'liquid-ooze' && move.slug !== 'dream-eater') {
+      dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(totalDamage * drain[0] / drain[1])), events, {
+        ignoreSash: true, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 해감액을 흡수했다!`,
+      });
+    } else if (drain && attacker.hp > 0) {
       const heal = Math.max(1, Math.floor((totalDamage * drain[0]) / drain[1]));
       const actual = Math.min(attacker.maxHp - attacker.hp, heal);
       if (actual > 0) {
@@ -2209,7 +2600,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       }
     }
     // Shell Bell
-    if (attacker.heldItem === 'shell-bell' && attacker.hp > 0) {
+    if (activeItem(attacker) === 'shell-bell' && attacker.hp > 0) {
       const heal = Math.max(1, Math.floor(totalDamage / 8));
       const actual = Math.min(attacker.maxHp - attacker.hp, heal);
       if (actual > 0) {
@@ -2233,28 +2624,12 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       });
     }
     // Life Orb recoil
-    if (attacker.heldItem === 'life-orb' && attacker.hp > 0) {
+    if (activeItem(attacker) === 'life-orb' && attacker.hp > 0) {
       const loDmg = Math.max(1, Math.floor(attacker.maxHp / 10));
       dealDamageWithSurvival(battle, attSideName, loDmg, events, {
         ignoreSash: true,
         text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 생명의구슬의 반동으로 체력을 ${loDmg} 잃었다!`,
       });
-    }
-
-    // Contact reactions (Rocky Helmet, Static, Flame Body, Poison Point)
-    const isContact = flags.includes('contact');
-    if (isContact && attacker.hp > 0 && !hitSub) {
-      if (defender.heldItem === 'rocky-helmet') {
-        const rhDmg = Math.max(1, Math.floor(attacker.maxHp / 6));
-        dealDamageWithSurvival(battle, attSideName, rhDmg, events, {
-          ignoreSash: true,
-          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 울퉁불퉁멧으로 피해를 입었다!`,
-        });
-      }
-      const contactAb = STATUS_ABILITY_CONTACT[defender.ability];
-      if (contactAb && attacker.hp > 0 && Math.random() * 100 < contactAb.chance) {
-        applyStatus(db, battle, attSideName, contactAb.status, events, contactAb.text);
-      }
     }
 
     // Self boosts from attacking move (e.g. Close Combat, Leaf Storm)
@@ -2287,7 +2662,8 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     if (
       defender.hp > 0 &&
       !hitSub &&
-      attacker.heldItem === 'razor-fang' &&
+      (activeItem(attacker) === 'razor-fang' || attacker.ability === 'stench') &&
+      !['shield-dust', 'inner-focus'].includes(defender.ability) &&
       !(move.secondaries || []).some((s) => s.volatileStatus === 'flinch') &&
       Math.random() < 0.1 &&
       !isDevPlayer(battle, defSideName)
@@ -2298,7 +2674,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     // Move-specific after effects
     if (!hitSub && defender.hp > 0) {
       if (move.volatileStatus === 'partiallytrapped' && !(defSide.volatile.bound > 0) && !isDevPlayer(battle, defSideName)) {
-        defSide.volatile.bound = attacker.heldItem === 'grip-claw' ? 7 : 4 + Math.floor(Math.random() * 2);
+        defSide.volatile.bound = activeItem(attacker) === 'grip-claw' ? 7 : 4 + Math.floor(Math.random() * 2);
         defSide.volatile.boundKo = move.nameKo;
         pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${move.nameKo}에 갇혔다!` });
       }
@@ -2309,15 +2685,15 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
         if (defSide.volatile.semiInvuln === 'sky') interruptMove(defSide);
         if (wasUp) pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 땅으로 떨어졌다!` });
       }
-      if ((move.slug === 'knock-off' || move.slug === 'thief' || move.slug === 'covet') && defender.heldItem && !isDevPlayer(battle, defSideName)) {
+      if ((move.slug === 'knock-off' || move.slug === 'thief' || move.slug === 'covet') && defender.heldItem && !multitype(defender) && (defender.ability !== 'sticky-hold' || attacker.ability === 'mold-breaker') && !isDevPlayer(battle, defSideName)) {
         const itemKo = db?.items?.[defender.heldItem]?.nameKo || defender.heldItem;
         if (defSideName === 'player' && defender.battleOrigItem === undefined) defender.battleOrigItem = defender.heldItem;
         if (move.slug === 'knock-off') {
-          defender.heldItem = null;
+          loseItem(defender);
           pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} ${monLabel(defender, defSideName)}의 ${withJosa(itemKo, '을', '를')} 탁 쳐서 떨궜다!` });
         } else if (!attacker.heldItem && attSideName === 'enemy') {
           attacker.heldItem = defender.heldItem;
-          defender.heldItem = null;
+          loseItem(defender);
           pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} ${monLabel(defender, defSideName)}에게서 ${withJosa(itemKo, '을', '를')} 빼앗았다!` });
         }
       }
@@ -2482,6 +2858,7 @@ function computePrizeMoney(battle, regionState) {
 function checkFaintsAndOutcome(db, battle, regionState, events) {
   if (battle.outcome) return true;
 
+  syncNeutralizingGas(db, battle, events);
   const pActive = getActive(battle, 'player');
   const eActive = getActive(battle, 'enemy');
 
@@ -2559,14 +2936,47 @@ function runEndOfTurn(db, battle, events) {
   battle.playerSide.volatile.endure = false;
   battle.enemySide.volatile.endure = false;
 
+  for (const sideName of ['player', 'enemy']) {
+    const mon = getActive(battle, sideName);
+    if (!mon || mon.hp <= 0) continue;
+    const v = getSide(battle, sideName).volatile;
+    const opp = getActive(battle, oppSideName(sideName));
+    const ab = mon.ability;
+    v.activeTurns = (v.activeTurns || 0) + 1;
+    if (ab === 'speed-boost' && v.enteredTurn !== battle.turn) applyStatStage(battle, sideName, 'spe', 1, events);
+    if (mon.status && ((ab === 'hydration' && effectiveWeather(battle) === 'rain') || (ab === 'shed-skin' && Math.random() < 1 / 3))) {
+      mon.status = null;
+      mon.sleepTurns = mon.toxCounter = 0;
+      pushEvent(events, battle, { type: 'status', side: sideName, value: null, hp: mon.hp, maxHp: mon.maxHp,
+        text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${ab === 'hydration' ? '촉촉바디로' : '탈피로'} 상태 이상이 나았다!` });
+    }
+    if ((ab === 'ice-body' && effectiveWeather(battle) === 'snow') || (ab === 'dry-skin' && effectiveWeather(battle) === 'rain')) {
+      const heal = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / (ab === 'ice-body' ? 16 : 8))));
+      mon.hp += heal;
+      if (heal) pushEvent(events, battle, { type: 'heal', side: sideName, value: heal, hp: mon.hp, maxHp: mon.maxHp,
+        text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${ab === 'ice-body' ? '아이스바디로' : '건조피부로'} 체력을 회복했다!` });
+    }
+    const chipText = [
+      effectiveWeather(battle) === 'sun' && ['solar-power', 'dry-skin'].includes(ab)
+        && `${ab === 'solar-power' ? '선파워로' : '건조피부로'} 피해를 입었다!`,
+      mon.status === 'slp' && opp?.hp > 0 && opp.ability === 'bad-dreams' && '나이트메어에 시달리고 있다!',
+    ].filter(Boolean);
+    for (const text of chipText) {
+      if (mon.hp <= 0) break;
+      dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(mon.maxHp / 8)), events, {
+        ignoreSash: true, text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${text}`,
+      });
+    }
+  }
+
   // Weather chip & countdown (Gen 9: Snow does NOT chip damage!)
   if (battle.weather) {
-    if (battle.weather === 'sand') {
+    if (effectiveWeather(battle) === 'sand') {
       for (const sideName of ['player', 'enemy']) {
         const mon = getActive(battle, sideName);
         if (!mon || mon.hp <= 0) continue;
         const types = monTypes(db, battle, sideName);
-        if (types.includes('rock') || types.includes('ground') || types.includes('steel')) continue;
+        if (mon.ability === 'sand-veil' || types.includes('rock') || types.includes('ground') || types.includes('steel')) continue;
         const chip = Math.max(1, Math.floor(mon.maxHp / 16));
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
@@ -2588,7 +2998,7 @@ function runEndOfTurn(db, battle, events) {
     const mon = getActive(battle, sideName);
     if (!mon || mon.hp <= 0) continue;
 
-    if (mon.heldItem === 'leftovers' && mon.hp < mon.maxHp) {
+    if (activeItem(mon) === 'leftovers' && mon.hp < mon.maxHp) {
       const heal = Math.max(1, Math.floor(mon.maxHp / 16));
       const actual = Math.min(mon.maxHp - mon.hp, heal);
       mon.hp += actual;
@@ -2624,14 +3034,18 @@ function runEndOfTurn(db, battle, events) {
         ignoreSash: true,
         text: `씨뿌리기가 ${monLabel(mon, sideName)}의 체력을 빼앗는다!`,
       });
-      if (opp && opp.hp > 0 && opp.hp < opp.maxHp) {
+      if (dealt > 0 && opp?.hp > 0 && mon.ability === 'liquid-ooze') {
+        dealDamageWithSurvival(battle, oppSideName(sideName), dealt, events, {
+          ignoreSash: true, text: `${withJosa(monLabel(opp, oppSideName(sideName)), '은', '는')} 해감액을 흡수했다!`,
+        });
+      } else if (opp && opp.hp > 0 && opp.hp < opp.maxHp) {
         opp.hp = Math.min(opp.maxHp, opp.hp + dealt);
       }
     }
 
     if (mon.hp > 0) {
       if (mon.status === 'brn') {
-        const chip = Math.max(1, Math.floor(mon.maxHp / 16));
+        const chip = Math.max(1, Math.floor(mon.maxHp / (mon.ability === 'heatproof' ? 32 : 16)));
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
           text: `${withJosa(monLabel(mon, sideName), '은', '는')} 화상 피해를 입었다!`,
@@ -2719,6 +3133,36 @@ function runEndOfTurn(db, battle, events) {
     v.turnsActive = (v.turnsActive || 0) + 1;
   }
 
+  if (battle.terrain === 'grassy') {
+    for (const sn of ['player', 'enemy']) {
+      const mon = getActive(battle, sn);
+      if (!mon || mon.hp <= 0 || mon.hp >= mon.maxHp || !isGrounded(db, battle, sn)) continue;
+      const gain = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / 16)));
+      mon.hp += gain;
+      pushEvent(events, battle, { type: 'heal', side: sn, value: gain, hp: mon.hp, maxHp: mon.maxHp,
+        text: '그래스필드로 체력을 회복했다!' });
+    }
+  }
+  if (battle.terrainTurns > 0 && --battle.terrainTurns === 0) setTerrain(battle, null, events);
+  for (const [key, label] of Object.entries(ROOM_EFFECTS)) {
+    if (battle[key] > 0 && --battle[key] === 0) {
+      pushEvent(events, battle, { type: 'text', text: `${label}의 효과가 사라졌다!` });
+    }
+  }
+
+  for (const sn of ['player', 'enemy']) {
+    const mon = getActive(battle, sn);
+    const other = getActive(battle, oppSideName(sn));
+    if (mon?.ability !== 'pickup' || mon.hp <= 0 || mon.heldItem ||
+        other?.consumedTurn !== battle.turn || !other.consumedItem) continue;
+    mon.heldItem = other.consumedItem;
+    delete other.consumedItem;
+    pushEvent(events, battle, { type: 'text', side: sn,
+      text: `${withJosa(monLabel(mon, sn), '이', '가')} ${withJosa(db.items?.[mon.heldItem]?.nameKo || '도구', '을', '를')} 주웠다!` });
+    checkHpBerry(battle, sn, events);
+    checkStatusBerry(battle, sn, events);
+  }
+
   // Decrement screens
   for (const sideName of ['player', 'enemy']) {
     const s = getSide(battle, sideName).screens;
@@ -2756,10 +3200,11 @@ export function enemyAiTier(battle) {
 
 const AI_NOISE = [70, 40, 25, 15, 10];
 
-function abilityBlocksMove(target, move) {
+function abilityBlocksMove(target, move, grounded) {
   const t = move.type;
   return (
-    (t === 'ground' && target.ability === 'levitate') ||
+    (target.ability === 'soundproof' && move.flags?.includes('sound')) ||
+    (t === 'ground' && !grounded && target.ability === 'levitate') ||
     (t === 'fire' && target.ability === 'flash-fire') ||
     (t === 'water' && (target.ability === 'water-absorb' || target.ability === 'dry-skin' || target.ability === 'storm-drain')) ||
     (t === 'electric' && (target.ability === 'volt-absorb' || target.ability === 'motor-drive' || target.ability === 'lightning-rod')) ||
@@ -2768,9 +3213,11 @@ function abilityBlocksMove(target, move) {
 }
 
 /** Expected damage of `move` from `sideName` on the current foe (no crit, average roll, expected hits). */
-function estimateMoveDamage(db, battle, sideName, move) {
+export function estimateMoveDamage(db, battle, sideName, move) {
   const target = getActive(battle, oppSideName(sideName));
-  if (!target || abilityBlocksMove(target, move)) return { damage: 0, eff: 0 };
+  const type = resolveMoveType(battle, move, db, sideName);
+  if (type !== move.type) move = { ...move, type };
+  if (!target || (getActive(battle, sideName)?.ability !== 'mold-breaker' && abilityBlocksMove(target, move, isGrounded(db, battle, oppSideName(sideName))))) return { damage: 0, eff: 0 };
   const calc = computeDamage(db, battle, sideName, move, { crit: false, fixedRandom: 0.92 });
   let dmg = calc.damage || 0;
   if (calc.eff === 0) return { damage: 0, eff: 0 };
@@ -2805,6 +3252,16 @@ function statusMoveUseless(db, battle, m) {
   if (DOUBLES_ONLY_MOVES.has(m.slug) || m.slug === 'splash' || m.slug === 'celebrate') return true;
   if (vsFoe && pv.substituteHp > 0 && !(m.flags || []).includes('bypasssub') && !(m.flags || []).includes('sound')) return true;
   switch (m.slug) {
+    case 'gravity': return battle.gravityTurns > 0;
+    case 'electric-terrain': case 'misty-terrain': case 'grassy-terrain': return battle.terrain === m.slug.split('-')[0];
+    case 'imprison': return eS.volatile.imprison || !enemy.moves.some(x => player.moves.some(y => x.slug === y.slug));
+    case 'magnetic-flux': return !['plus', 'minus'].includes(enemy.ability);
+    case 'flower-shield': return !monTypes(db, battle, 'enemy').includes('grass');
+    case 'healing-wish': case 'lunar-dance': return enemy.hp * 3 > enemy.maxHp ||
+      !eS.team.some((x, i) => i !== eS.activeIdx && canBattle(x) && (x.hp < x.maxHp || x.status));
+    case 'recycle': return enemy.heldItem || !enemy.consumedItem;
+    case 'mimic': case 'conversion-2': return !pv.lastMove;
+    case 'lunar-blessing': return !enemy.status && enemy.hp === enemy.maxHp;
     case 'taunt': return pv.taunt > 0;
     case 'encore': return !pv.lastMove || pv.encore > 0;
     case 'disable': return !pv.lastMove || pv.disable > 0;
@@ -2843,7 +3300,7 @@ function statusMoveUseless(db, battle, m) {
   if (m.weather) return normalizeWeather(m.weather) === battle.weather;
   if (SCREEN_MOVES.has(m.slug)) {
     const key = { reflect: 'reflect', 'light-screen': 'lightScreen', 'aurora-veil': 'auroraVeil', mist: 'mist', tailwind: 'tailwind' }[m.slug];
-    return eS.screens[key] > 0 || (m.slug === 'aurora-veil' && battle.weather !== 'snow');
+    return eS.screens[key] > 0 || (m.slug === 'aurora-veil' && effectiveWeather(battle) !== 'snow');
   }
   if (m.status) {
     if (player.status || pS.screens.safeguard > 0) return true;
@@ -2885,7 +3342,7 @@ function scoreEnemyMove(db, battle, entry, tier, ctx) {
     if (lethal && (m.priority || 0) > 0) score += 40;
     if (est.eff >= 2 && tier >= 1) score += 10;
     if (m.accuracy != null && m.accuracy !== true) score *= Math.min(1, m.accuracy / 100);
-    if ((m.flags || []).includes('charge') && !((m.slug === 'solar-beam' || m.slug === 'solar-blade') && battle.weather === 'sun')) score *= 0.6;
+    if ((m.flags || []).includes('charge') && !((m.slug === 'solar-beam' || m.slug === 'solar-blade') && effectiveWeather(battle) === 'sun')) score *= 0.6;
     if ((m.flags || []).includes('recharge') && !lethal) score *= 0.75;
     if (SELF_KO_MOVES.has(m.slug) && !(hpRatio < 0.3 || lethal)) score -= 80;
     if (m.slug === 'final-gambit' && !lethal) score -= 80;
@@ -3180,6 +3637,10 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
 
   if (caught) {
     const caughtMon = clone(target);
+    restoreTemporaryChanges(caughtMon);
+    delete caughtMon.consumedItem;
+    delete caughtMon.consumedTurn;
+    delete caughtMon.unburden;
     if (itemSlug === 'heal-ball' || item.healOnCatch) healMon(caughtMon);
     if (itemSlug === 'luxury-ball') caughtMon.happiness = Math.min(255, (caughtMon.happiness ?? 70) + 15);
     const storedIn = storeCaughtMon(regionState, caughtMon);
@@ -3358,6 +3819,15 @@ function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
     }
     syncPlayerTeamToRegion(battle, regionState);
     if (outcome) {
+      if (!battle.devMode && db.items?.honey && (outcome === 'win' || outcome === 'caught')) {
+        for (const mon of regionState.party || []) {
+          if (!mon || mon.isEgg || mon.heldItem || mon.ability !== 'honey-gather') continue;
+          if (Math.random() >= Math.ceil(mon.level / 10) * 0.05) continue;
+          mon.heldItem = 'honey';
+          pushEvent(events, battle, { type: 'text', side: 'player',
+            text: `${withJosa(mon.nickname, '이', '가')} 달콤한꿀을 모았다!` });
+        }
+      }
       stampStageResult(db, battle, regionState, outcome);
       regionState.activeBattle = null;
     } else {
@@ -3512,6 +3982,7 @@ export function createBattle(db, opts = {}) {
   }
 
   const introEvents = [];
+  syncNeutralizingGas(db, battle, introEvents);
   const pSpe = calcEffectiveSpeed(battle, 'player');
   const eSpe = calcEffectiveSpeed(battle, 'enemy');
   const order = pSpe >= eSpe ? ['player', 'enemy'] : ['enemy', 'player'];
@@ -3574,7 +4045,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: '트레이너 배틀에서는 도망칠 수 없어요!' });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
-    if (!canEscapeOrSwitch(db, battle, 'player')) {
+    if (getActive(battle, 'player').ability !== 'run-away' && !canEscapeOrSwitch(db, battle, 'player')) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: '도망칠 수 없다! (묶여 있거나 검은눈빛에 걸려 있어요)' });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
@@ -3582,7 +4053,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     const eSpe = calcEffectiveSpeed(battle, 'enemy');
     battle.escapeAttempts = (battle.escapeAttempts || 0) + 1;
     const odds = ((pSpe * 128) / Math.max(1, eSpe) + 30 * battle.escapeAttempts) % 256;
-    if (pSpe >= eSpe || Math.floor(Math.random() * 256) < odds || battle.escapeAttempts >= 3) {
+    if (getActive(battle, 'player').ability === 'run-away' || pSpe >= eSpe || Math.floor(Math.random() * 256) < odds || battle.escapeAttempts >= 3) {
       battle.outcome = 'ran';
       pushEvent(events, battle, { type: 'ran', text: '무사히 도망쳤다!' });
     } else {
@@ -3726,7 +4197,9 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       } else {
         const pSpe = calcEffectiveSpeed(battle, 'player');
         const eSpe = calcEffectiveSpeed(battle, 'enemy');
-        first = pSpe > eSpe ? 'player' : eSpe > pSpe ? 'enemy' : Math.random() < 0.5 ? 'player' : 'enemy';
+        const faster = pSpe > eSpe ? 'player' : 'enemy';
+        first = pSpe === eSpe ? (Math.random() < 0.5 ? 'player' : 'enemy')
+          : battle.trickRoomTurns > 0 ? oppSideName(faster) : faster;
       }
     }
 

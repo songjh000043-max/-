@@ -11,6 +11,7 @@ import {
   applyLevelUpStatsAndMoves,
   createMon,
   expForLevel,
+  getLevelUpEvolutionCandidates,
   getUsableEvoTargets,
   healParty,
   learnOrReplaceMove,
@@ -1028,14 +1029,26 @@ export function hasHM(regionState, hmId) {
   return Boolean(Array.isArray(regionState?.hms) && regionState.hms.includes(hmId));
 }
 
-export function canTravelTo(regionState, flyId) {
+// DEV uses the exact marker id. Some distinct markers share the same normal Fly destination.
+export function getDevFlyLocation(mapInfo, id) {
+  return mapInfo?.places?.find((entry) => entry.id === id)
+    || mapInfo?.terrain?.find((entry) => entry.id === id);
+}
+
+export function canTravelTo(regionState, flyId, mapInfo) {
+  if (regionState?.devMode === true && mapInfo) return Boolean(getDevFlyLocation(mapInfo, flyId));
   return (
     hasHM(regionState, 'fly') &&
     Boolean(Array.isArray(regionState?.visitedFlyIds) && regionState.visitedFlyIds.includes(flyId))
   );
 }
 
-export function flyTo(db, regionState, flyId) {
+export function flyTo(db, regionState, flyId, mapInfo) {
+  if (regionState?.devMode === true && mapInfo) {
+    const entry = getDevFlyLocation(mapInfo, flyId);
+    if (!entry) return { ok: false, reason: '지도에 없는 장소예요.' };
+    return { ok: true, flyId, locationKo: entry.nameKo, stage: getTownStageForFly(db, flyId) };
+  }
   if (!hasHM(regionState, 'fly')) {
     return { ok: false, reason: '비전 스킬 「공중날기」가 필요해요. (장막체육관 클리어)' };
   }
@@ -1166,8 +1179,8 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   if (!mon) return { ok: false, msg: '대상 포켓몬을 찾을 수 없어요.' };
 
   // Evolution stones / items
-  if (item.evoItem || getUsableEvoTargets(db, mon, itemSlug).length > 0) {
-    const evoRes = applyEvoItem(db, mon, itemSlug);
+  if (item.evoItem || getUsableEvoTargets(db, mon, itemSlug, regionState).length > 0) {
+    const evoRes = applyEvoItem(db, mon, itemSlug, null, regionState);
     if (!evoRes.ok) return { ok: false, msg: evoRes.reason };
     consumeBagItem(regionState, itemSlug, 1);
     markCaught(regionState, evoRes.newKey);
@@ -1175,17 +1188,24 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
       ok: true,
       msg: `${withJosa(evoRes.oldNameKo, '이', '가')} ${withJosa(evoRes.newNameKo, '으로', '로')} 진화했다!`,
       evolution: evoRes,
+      pendingMoves: evoRes.pendingMoves,
     };
   }
 
   // Rare Candy
   if (item.rareCandy) {
-    if (mon.level >= 100) return { ok: false, msg: '이미 최고 레벨(Lv.100)이에요!' };
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    if (mon.level >= 100) {
+      const evolutions = getLevelUpEvolutionCandidates(db, mon, regionState);
+      if (!evolutions.length) return { ok: false, msg: '이미 최고 레벨(Lv.100)이에요!' };
+      consumeBagItem(regionState, itemSlug, 1);
+      return { ok: true, msg: '진화 가능', evolutions, pendingMoves: [] };
+    }
     const species = getSpecies(db, mon.key);
     const oldLevel = mon.level;
     mon.level += 1;
     mon.exp = expForLevel(species?.growthRate || 'medium', mon.level, db.rules);
-    const up = applyLevelUpStatsAndMoves(db, mon, oldLevel, mon.level);
+    const up = applyLevelUpStatsAndMoves(db, mon, oldLevel, mon.level, regionState);
     consumeBagItem(regionState, itemSlug, 1);
     return {
       ok: true,

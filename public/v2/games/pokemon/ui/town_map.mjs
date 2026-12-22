@@ -159,6 +159,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  *                                     (road, lake, mountain…); draws the player's head there
  * @param {'male'|'female'} [opts.playerGender]
  * @param {boolean} opts.flyUnlocked   HM Fly unlocked
+ * @param {boolean} [opts.devMode]     allow every map marker, including terrain
  * @param {(flyId: string) => void} [opts.onFly]
  * @param {Array} [opts.leads]         post-game leads (`getLegendLeads`): `?` marks and the rumour list
  * @param {string} [opts.currentStageId]
@@ -171,6 +172,7 @@ export function createTownMapView({
   currentMapId = '',
   playerGender = 'male',
   flyUnlocked = false,
+  devMode = false,
   onFly,
   leads = [],
   currentStageId = '',
@@ -195,7 +197,9 @@ export function createTownMapView({
     const ico = h('span', 'pk-tmap-banner-ico', '✈');
     ico.setAttribute('aria-hidden', 'true');
     const text = h('span', 'pk-tmap-banner-text');
-    text.append(h('strong', '', '공중날기 사용 가능'), h('span', '', '방문한 곳을 누르면 바로 날아가요'));
+    text.append(h('strong', '', '공중날기 사용 가능'), h('span', '', devMode
+      ? '미방문 지역과 도로, 호수, 동굴에도 갈 수 있어요'
+      : '방문한 곳을 누르면 바로 날아가요'));
     banner.append(ico, text);
   }
 
@@ -284,12 +288,14 @@ export function createTownMapView({
   let selectedBeforeTap = null;
   const zoneByEntry = new Map();
 
+  const destinationId = (entry) => devMode ? entry.id : entry.flyId;
   const stateOf = (entry) => {
+    if (devMode) return entry.id === currentId ? 'current' : 'available';
     if (!entry.flyable) return 'terrain';
     if (entry.flyId === currentId) return 'current';
     return visitedSet.has(entry.flyId) ? 'visited' : 'locked';
   };
-  const canFly = (entry) => canAct && flyUnlocked && stateOf(entry) === 'visited';
+  const canFly = (entry) => canAct && flyUnlocked && stateOf(entry) === (devMode ? 'available' : 'visited');
 
   function renderInfo(entry) {
     infoEl.replaceChildren();
@@ -304,7 +310,8 @@ export function createTownMapView({
     }
     head.appendChild(h('strong', 'pk-tmap-name', entry.nameKo));
     head.appendChild(h('span', 'pk-tmap-kind', entry.flyable ? (COLOR_KO[entry.color] || '도시') : (KIND_KO[entry.kind] || '지형')));
-    const stateLabel = state === 'current' ? '현재 위치'
+    const stateLabel = state === 'available' ? '이동 가능'
+      : state === 'current' ? '현재 위치'
       : state === 'visited' ? '방문함'
         : state === 'locked' ? '미방문'
           : '공중날기 불가';
@@ -320,7 +327,7 @@ export function createTownMapView({
     text.appendChild(h('p', 'pk-tmap-summary', entry.summaryKo || ''));
     infoEl.appendChild(text);
 
-    if (entry.flyable) {
+    if (entry.flyable || devMode) {
       const ok = canFly(entry);
       // A visited town while Fly is still locked: an unmistakable lock button, not a plain grey one.
       const flyLocked = locked && state === 'visited';
@@ -342,7 +349,7 @@ export function createTownMapView({
           : state === 'locked' ? '미방문'
             : '✈ 공중날기';
       }
-      if (ok) btn.addEventListener('click', () => onFly(entry.flyId));
+      if (ok) btn.addEventListener('click', () => onFly(destinationId(entry)));
       infoEl.appendChild(btn);
     }
   }
@@ -363,7 +370,7 @@ export function createTownMapView({
     const bb = bboxOf(entry.rects);
     const box = [bb[0] - pad, bb[1] - pad, bb[2] + pad * 2, bb[3] + pad * 2];
 
-    const zone = h('button', `pk-tmap-zone is-${state}${entry.rects.length > 1 ? ' is-multi' : ''}`);
+    const zone = h('button', `pk-tmap-zone is-${state}${devMode && !entry.flyable ? ' is-terrain' : ''}${entry.rects.length > 1 ? ' is-multi' : ''}`);
     zone.type = 'button';
     zone.dataset.pkMapZone = entry.id;
     zone.setAttribute('aria-label', `${entry.nameKo}${state === 'locked' ? ' (미방문)' : ''}`);
@@ -412,7 +419,7 @@ export function createTownMapView({
       const wasSelected = isTouch ? selectedBeforeTap === entry : selected === entry;
       clearTap();
       select(entry);
-      if (openLeads.has(entry.id)) {
+      if (!devMode && openLeads.has(entry.id)) {
         // A place with a rumour shows it first; Fly stays on its own button.
         leadRows.get(entry.id)[0].scrollIntoView({ block: 'nearest' });
         return;
@@ -420,7 +427,7 @@ export function createTownMapView({
       if (!canFly(entry)) return;
       // Touch has no hover: the first tap shows the place, the second tap flies.
       if (isTouch && !wasSelected) return;
-      onFly(entry.flyId);
+      onFly(destinationId(entry));
     });
     zoneByEntry.set(entry, zone);
     return zone;
@@ -460,7 +467,8 @@ export function createTownMapView({
     placePlayer(info);
 
     const places = info.places;
-    const initial = places.find((p) => p.flyId === currentId && p.id === p.flyId)
+    const initial = (devMode && [...places, ...info.terrain].find((p) => p.id === (currentId || currentMapId)))
+      || places.find((p) => p.flyId === currentId && p.id === p.flyId)
       || places.find((p) => p.flyId === currentId)
       || places.find((p) => visitedSet.has(p.flyId))
       || places[0]

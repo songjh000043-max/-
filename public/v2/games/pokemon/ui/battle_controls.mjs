@@ -1,4 +1,5 @@
 import { el, getItemIcon, getPokemonSprite, STATUS_LABELS, TYPE_COLORS, TYPE_LABELS } from './assets.mjs';
+import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
 import { withJosa } from '../engine/story.mjs';
 
 const CAT_LABELS = {
@@ -737,7 +738,9 @@ function renderBattleMoves(ctx) {
   const typesKo = ctx.db?.rules?.typesKo || TYPE_LABELS;
   const rawMoves = Array.isArray(pMon?.moves) ? pMon.moves : [];
   const moves = rawMoves.map((m) => lookupMove(ctx.db, m)).filter(Boolean);
-  const allEmpty = moves.length > 0 && moves.every((m) => Number(m.pp) <= 0);
+  const live = ctx.battle?.playerSide && ctx.battle?.enemySide;
+  const reasons = moves.map(m => live && !ctx.devMode ? moveBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
+  const allEmpty = moves.length > 0 && moves.every((m, i) => Number(m.pp) <= 0 || reasons[i]);
   const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
 
   const header = el('div', { class: 'pk-subctrl-head' }, [
@@ -760,7 +763,7 @@ function renderBattleMoves(ctx) {
         class: 'pk-btn pk-btn-primary pk-btn-wide',
         disabled,
         onClick: () => ctx.onBattleAction?.({ type: 'move', index: 0, struggle: true }),
-      }, ['발버둥 (남은 PP 없음)']),
+      }, [reasons.some(Boolean) ? '발버둥 (사용 가능한 기술 없음)' : '발버둥 (남은 PP 없음)']),
     ]);
   }
 
@@ -770,12 +773,13 @@ function renderBattleMoves(ctx) {
     moves.slice(0, 4).map((m, idx) => {
       const pp = Math.max(0, Number(m.pp ?? 0));
       const maxPp = Math.max(1, Number(m.maxPp ?? m.pp ?? 1));
-      const typeKey = m.type || 'normal';
+      const typeKey = (live ? resolveMoveType(ctx.battle, m, ctx.db) : m.type) || 'normal';
       const typeColor = TYPE_COLORS[typeKey] || TYPE_COLORS.normal;
       const typeKo = typesKo[typeKey] || TYPE_LABELS[typeKey] || typeKey;
       const catKo = CAT_LABELS[m.category] || '';
       const isDamaging = m.category !== 'status' && Number(m.power || 0) > 0;
-      const mult = typeof m.effectiveness === 'number'
+      const mult = live && isDamaging ? estimateMoveDamage(ctx.db, ctx.battle, 'player', m).eff
+        : typeof m.effectiveness === 'number'
         ? m.effectiveness
         : typeof ctx.getEffectiveness === 'function'
           ? ctx.getEffectiveness(typeKey, enemyTypes)
@@ -787,7 +791,8 @@ function renderBattleMoves(ctx) {
         {
           type: 'button',
           class: 'pk-btn pk-move-btn',
-          disabled: disabled || pp <= 0,
+          disabled: disabled || pp <= 0 || Boolean(reasons[idx]),
+          title: reasons[idx] || '',
           onClick: () => ctx.onBattleAction?.({ type: 'move', index: idx, moveSlug: m.slug }),
         },
         [
@@ -796,7 +801,7 @@ function renderBattleMoves(ctx) {
             el('span', { class: 'pk-type-chip', style: { backgroundColor: typeColor } }, [typeKo]),
           ]),
           el('div', { class: 'pk-move-bottom' }, [
-            el('span', { class: 'pk-move-meta' }, [`${catKo} · PP ${pp}/${maxPp}`]),
+            el('span', { class: 'pk-move-meta' }, [reasons[idx] ? '사용 불가' : `${catKo} · PP ${pp}/${maxPp}`]),
             eff
               ? el('span', {
                 class: `pk-eff-badge ${eff.cls}`,
@@ -922,7 +927,7 @@ function renderBattleParty(ctx) {
       const fainted = hp <= 0 || Boolean(mon?.fainted) || mon?.status === 'fnt';
       const status = fainted ? 'fnt' : (mon?.status ? String(mon.status).toLowerCase() : null);
       const isActive = idx === activeIdx;
-      const boxUrl = sp ? getPokemonSprite(sp, 'box') : '';
+      const boxUrl = sp ? getPokemonSprite(sp, 'box', mon.shiny === true) : '';
       const name = mon?.nickname || mon?.nameKo || sp?.nameKo || '포켓몬';
 
       return el(

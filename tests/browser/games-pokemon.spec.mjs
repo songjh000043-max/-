@@ -1123,6 +1123,61 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(dev).toBeChecked();
   await expect(panel).toBeHidden();
   await expect.poll(async () => (await region()).party.length).toBe(1);
+  const map = page.locator('[data-pk-modal="town-map"]');
+  const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  const zone = (id) => map.locator(`[data-pk-map-zone="${id}"] .pk-tmap-piece`).first();
+  await openMap();
+  await expect(map.locator('.pk-tmap-zone.is-available')).toHaveCount(61);
+  await expect(map.locator('[aria-disabled="true"]')).toHaveCount(0);
+  await expect(map).toContainText('DEV · 모든 지역');
+  const flightCheck = await page.evaluate(async () => {
+    const { flyTo } = await import('/v2/games/pokemon/engine/story.mjs');
+    const { getSinnohMapInfo } = await import('/v2/games/pokemon/ui/town_map.mjs');
+    const info = getSinnohMapInfo();
+    const db = window.__pkDebug.getDb();
+    const rs = window.__pkDebug.getState().regions.sinnoh;
+    const normal = { ...rs, devMode: false, hms: ['fly'] };
+    return {
+      blocked: [...info.places, ...info.terrain].filter(({ id }) => !flyTo(db, rs, id, info).ok),
+      unknown: flyTo(db, rs, 'NOT_ON_MAP', info).ok,
+      unvisited: flyTo(db, normal, 'SNOWPOINT_CITY', info).ok,
+      terrain: flyTo(db, normal, 'ROUTE_202', info).ok,
+    };
+  });
+  expect(flightCheck).toEqual({ blocked: [], unknown: false, unvisited: false, terrain: false });
+  await zone('SNOWPOINT_CITY').hover();
+  await snap(page, 'dev_fly_map.png');
+  // An open rumour should not intercept the flight.
+  await zone('SNOWPOINT_CITY').click();
+  await expect(page.locator('.pk-header')).toContainText('선단시티');
+  await expect(page.locator('[data-pk-gate="pg_regigigas"]')).toBeEnabled();
+  await openMap();
+  await zone('ROUTE_202').click();
+  await expect(page.locator('.pk-header')).toContainText('202번도로');
+  await page.locator('[data-pk-gate="ch01_route_202"]').click();
+  await expect.poll(async () => (await region()).stageId).toBe('ch01_route_202');
+  await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
+  await expect(page.locator('[data-pk-town-map-id="ROUTE_202"]')).toBeVisible();
+  await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
+  await expect(page.locator('.pk-header')).toContainText('선단시티');
+  await openMap();
+  await zone('VICTORY_ROAD').click();
+  await expect(page.locator('.pk-header')).toContainText('챔피언로드');
+  await openMap();
+  await zone('POKEMON_LEAGUE').click();
+  await expect(page.locator('.pk-header')).toContainText('포켓몬리그');
+  await snap(page, 'dev_fly_league.png');
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMap();
+  await zone('GREAT_MARSH').click();
+  await expect(page.locator('[data-pk-town-map-id="GREAT_MARSH"]')).toBeVisible();
+  await snap(page, 'dev_fly_mobile.png');
+  await page.setViewportSize(desktop);
+  await page.getByRole('button', { name: /원래 위치로 돌아가기/ }).click();
+  await expect.poll(async () => (await region()).currentFlyId).toBeFalsy();
+  expect((await region()).visitedFlyIds).toEqual(original.visitedFlyIds);
+  expect((await region()).hms).toEqual(original.hms);
   await page.getByRole('button', { name: 'PC', exact: true }).click();
   const pc = page.locator('[data-pk-modal="pc-box"]');
   await pc.locator('[data-pk-pc-mode="bank"]').click();

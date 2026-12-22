@@ -4,11 +4,12 @@
  * Study points are spent only through `api.points` (turns) and usePokemonCenter (heals).
  */
 
-import { computeDamage, createBattle, moveBlockReason, stepBattle } from './battle.mjs';
+import { computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
 import {
   createMon,
   evolveMon,
+  evolutionContext,
   getLevelUpEvolutionCandidates,
   getTypeEffectiveness,
   healParty,
@@ -67,15 +68,6 @@ function movePower(move) {
 function moveEffectiveness(db, move, target) {
   if (ABILITY_IMMUNITY[target?.ability] === move.type) return 0;
   return getTypeEffectiveness(move.type, typesOf(db, target), db.rules);
-}
-
-function scoreMove(db, attacker, target, slug) {
-  const move = db?.moves?.[slug];
-  const power = movePower(move);
-  if (power <= 0) return 0;
-  const stab = typesOf(db, attacker).includes(move.type) ? 1.5 : 1;
-  const acc = typeof move.accuracy === 'number' ? move.accuracy / 100 : 1;
-  return moveEffectiveness(db, move, target) * power * stab * acc;
 }
 
 /** Type matchup of `mon` against `enemy`: best attacking multiplier and worst multiplier taken from its types. */
@@ -142,7 +134,10 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
     if (!(slot.pp > 0) || (locked && slot.slug !== lock)) return;
     if (moveBlockReason(db, battle, 'player', slot.slug)) return; // Taunt / Disable / Torment
     if (any < 0) any = idx;
-    const score = scoreMove(db, active, enemy, slot.slug);
+    const move = db.moves?.[slot.slug];
+    const score = move && move.category !== 'status'
+      ? estimateMoveDamage(db, battle, 'player', move).damage * (typeof move.accuracy === 'number' ? move.accuracy / 100 : 1)
+      : 0;
     if (score > 0 && (!attack || score > attack.score)) attack = { idx, score };
     if (db.moves?.[slot.slug]?.category === 'status' && (!status || slot.pp > status.pp)) status = { idx, pp: slot.pp };
   });
@@ -169,7 +164,8 @@ function pickWeakeningMove(db, battle, active, target) {
   active.moves.forEach((slot, idx) => {
     const move = db.moves?.[slot.slug];
     if (!(slot.pp > 0) || (locked && slot.slug !== lock) || SELF_KO_MOVES.has(slot.slug)) return;
-    if (movePower(move) <= 0 || moveEffectiveness(db, move, target) === 0) return;
+    if (movePower(move) <= 0 || moveBlockReason(db, battle, 'player', slot.slug)
+        || !estimateMoveDamage(db, battle, 'player', move).damage) return;
     const hits = Array.isArray(move.multihit) ? move.multihit[1] : move.multihit || 1;
     const damage = computeDamage(db, battle, 'player', move, { crit: true, fixedRandom: 1 }).damage * hits;
     if (damage < target.hp && damage > best.damage) best = { idx, damage };
@@ -238,14 +234,22 @@ function autoLearnMove(db, mon, slug, learned) {
 }
 
 /** Level-up follow-ups without any modal: new moves first, then evolution (and its own moves). */
-function settleExpGains(db, rs, gains, out) {
+export function settleExpGains(db, rs, gains, out) {
   for (const gain of gains || []) {
     const mon = rs.party.find((m) => m.uid === gain.uid);
     if (!mon) continue;
     for (const slug of gain.pendingMoves || []) autoLearnMove(db, mon, slug, out.learned);
-    const toKey = gain.evolutions?.[0]?.toKey;
-    // One battle can list the same evolution several times — only take it while it is still valid.
-    if (!toKey || !getLevelUpEvolutionCandidates(db, mon).some((e) => e.toKey === toKey)) continue;
+  }
+  const leveled = new Set(gains?.filter((g) => g.leveledUp).map((g) => g.uid));
+  for (const mon of rs.party) {
+    if (!leveled.has(mon.uid)) continue;
+    const candidates = getLevelUpEvolutionCandidates(db, mon, rs);
+    if (candidates.length > 1) {
+      (out.evolutionChoices ??= []).push({ uid: mon.uid, context: evolutionContext(rs) });
+      continue;
+    }
+    if (!candidates.length) continue;
+    const [{ toKey }] = candidates;
     const evo = evolveMon(db, mon, toKey);
     if (!evo.ok) continue;
     markCaught(rs, evo.newKey);
@@ -417,6 +421,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         if (res.outcome === 'caught') out.caught += 1;
         settleExpGains(db, rs, res.battle.expGains, out);
         advance();
+        if (out.evolutionChoices?.length) { out.reason = 'evolution'; break; }
       } else if (res.outcome === 'lose') {
         // Whiteout: free heal at the last visited Pokémon Center (0 P), the road keeps its progress.
         whiteoutToCenter(db, rs, world);

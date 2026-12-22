@@ -40,6 +40,10 @@ import {
   getDaycareStatus,
   withdrawFromDaycare,
 } from '../engine/daycare.mjs';
+import { getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../engine/pokemon.mjs';
+import { getPokemonSprite, hasShinySprite } from './assets.mjs';
+import { habitatLines } from './habitats.mjs';
+import { TM_PRICE, buyMachine, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView, loadSinnohMapInfo } from './town_map.mjs';
 
@@ -1283,8 +1287,6 @@ function hpBar(mon) {
   ]);
 }
 
-const SHINY_SPRITE_KEYS = new Set(['493']);
-
 /** Golden ★ next to a shiny Pokémon's name (null when not shiny). */
 function shinyStar(mon) {
   if (mon?.shiny !== true) return null;
@@ -1316,9 +1318,9 @@ function monSprite(db, mon, variant = 'box', size = 40) {
     return makeImg(variant === 'front' ? 'eggs/egg_front.png' : 'eggs/egg_icon.png', '알', { size, pixel: true });
   }
   const sp = getSpecies(db, monKey(mon));
-  if (mon?.shiny === true && SHINY_SPRITE_KEYS.has(monKey(mon))) {
+  if (mon?.shiny === true && hasShinySprite(sp)) {
     // Bundled shiny art exists only as the battle sprite; it scales down cleanly for box-size slots.
-    return makeImg(`pokemon/front/${monKey(mon)}_shiny.png`, monName(db, mon), {
+    return makeImg(getPokemonSprite(sp, 'front', true), monName(db, mon), {
       size,
       pixel: true,
       fallbackRel: sp?.sprites?.front || null,
@@ -1463,18 +1465,12 @@ function regionNameKo(id) {
   return REGION_NAME_KO[id] || id || '신오지방';
 }
 
-function getEvoTargetsForItem(db, mon, slug) {
-  const sp = getSpecies(db, monKey(mon));
-  if (!sp || !Array.isArray(sp.evolutions)) return [];
-  return sp.evolutions.filter((ev) => ev.item === slug);
-}
-
 function isEvolutionItem(db, slug) {
   const item = getItem(db, slug);
   if (!item) return false;
-  if (item.category && String(item.category).includes('진화')) return true;
+  if (!item.evoItem) return false;
   const species = Object.values(getSpeciesMap(db));
-  return species.some((sp) => (sp.evolutions || []).some((ev) => ev.item === slug));
+  return species.some((sp) => (sp.evolutions || []).some((ev) => ev.trigger === 'use-item' && ev.item === slug));
 }
 
 function isTargetedItem(db, item) {
@@ -1493,17 +1489,20 @@ function isUsableItem(db, item) {
   return false;
 }
 
-function getTargetHint(db, mon, item) {
+function getTargetHint(db, mon, item, regionState) {
   if (isEggMon(mon)) return { ok: false, label: '알에게는 쓸 수 없어요' };
   const { cur, max } = monHp(mon);
   const slug = item.slug;
   if (isEvolutionItem(db, slug)) {
-    const evs = getEvoTargetsForItem(db, mon, slug);
+    const evs = getUsableEvoTargets(db, mon, slug, regionState);
     if (evs.length > 0) {
       const toSp = getSpecies(db, evs[0].toKey);
       return { ok: true, label: `진화 가능 → ${toSp?.nameKo || evs[0].toKey}` };
     }
     return { ok: false, label: '사용 불가' };
+  }
+  if (slug === 'rare-candy' && mon.level >= 100 && getLevelUpEvolutionCandidates(db, mon, regionState).length) {
+    return { ok: true, label: '진화 가능' };
   }
   if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? '레벨 +1' : '최고 레벨' };
   const cat = String(item.category || '');
@@ -1760,6 +1759,14 @@ function attachDrag(root, { begin, accepts, drop, scroller }) {
 function createNotice(panel) {
   let timer = 0;
   const node = el('div', { className: 'pk-notice', role: 'status', 'aria-live': 'polite' });
+  const dismiss = () => {
+    clearTimeout(timer);
+    node.classList.remove('is-on');
+  };
+  node.addEventListener('click', ev => {
+    ev.stopPropagation();
+    dismiss();
+  });
   panel.appendChild(node);
   return (text, bad = false) => {
     if (!text) return;
@@ -1768,7 +1775,7 @@ function createNotice(panel) {
     node.classList.add('is-on');
     if (bad) shakeNode(node.firstChild && node);
     clearTimeout(timer);
-    timer = setTimeout(() => node.classList.remove('is-on'), 2400);
+    timer = setTimeout(dismiss, Math.max(2400, 1200 + Array.from(text).length * 70));
   };
 }
 
@@ -2086,13 +2093,13 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
 // 3. Town Map (Fly)
 // ---------------------------------------------------------------------------
 
-export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], currentMapId = null, playerGender = null } = {}) {
+export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], currentMapId = null, playerGender = null, devMode = false } = {}) {
   const rules = getRules(db);
   const flyHm = (rules.hms || []).find((h) => h.id === 'fly');
-  const flyUnlocked = flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked);
+  const flyUnlocked = devMode || (flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked));
   const visited = toSet(regionState?.visitedFlyIds || regionState?.visitedLocations || regionState?.visitedTowns || regionState?.unlockedFly);
   let currentId = String(regionState?.currentLocation || regionState?.currentFlyId || regionState?.flyId || '');
-  if (!currentId) {
+  if (!currentId && !devMode) {
     // Standing in a town hub counts as "here"; routes, gyms and dungeons stay flyable-to-town.
     const stageId = regionState?.currentStageId || regionState?.stageId;
     const stage = (db?.story?.stages || []).find((s) => s.id === stageId);
@@ -2110,6 +2117,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
     currentMapId: mapId,
     playerGender: playerGender || getPlayerGender(regionState),
     flyUnlocked,
+    devMode,
     onFly,
     leads,
     currentStageId: regionState?.currentFlyId ? '' : regionState?.stageId,
@@ -2119,12 +2127,12 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
   const { backdrop } = createModal({
     name: 'town-map',
     title: '타운맵 · 공중날기',
-    subtitle: flyUnlocked ? 'HM02 해금됨' : 'HM02 잠김',
+    subtitle: devMode ? 'DEV · 모든 지역' : flyUnlocked ? 'HM02 해금됨' : 'HM02 잠김',
     size: 'pk-modal-md',
     onClose,
     bodyChildren: [
       // The fly status (locked / ready) is the banner at the top of the map view itself.
-      el('div', { className: 'pk-row-between pk-tmap-legend-row' }, [
+      !devMode && el('div', { className: 'pk-row-between pk-tmap-legend-row' }, [
         el('div', { className: 'pk-tmap-legend pk-xs pk-muted' }, [
           el('span', { className: 'pk-tmap-swatch is-red', 'aria-hidden': 'true' }),
           el('span', { className: 'pk-tmap-swatch is-blue', 'aria-hidden': 'true' }),
@@ -2151,13 +2159,15 @@ const BAG_TABS = [
   ['held', '지닌물건·진화'],
   ['berries', '열매'],
   ['key', '중요한 도구'],
+  ['tms', '기술머신'],
   ['hms', '비전스킬(HM)'],
 ];
 
-/** Dev-mode TM pocket: every move in `db.moves`, searchable, unlimited (×999). */
-function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
-  const allMoves = Object.values(db?.moves || {})
-    .filter((m) => m && m.slug)
+/** Shared search for the department store, bag and admin's unlimited practice moves. */
+function buildTmPocket(db, regionState, { devMode = false, onTeachMove, tmState = {}, onPeek, onBuy }) {
+  const catalog = devMode ? null : machineCatalog(db);
+  const allMoves = Object.values(db.moves)
+    .filter(m => devMode || (catalog.has(m.slug) && (onBuy || machineCount(regionState, m.slug) > 0)))
     .sort((a, b) => String(a.nameKo || a.slug).localeCompare(String(b.nameKo || b.slug), 'ko'));
   const types = [...new Set(allMoves.map((m) => m.type).filter(Boolean))];
   // `tmState` lives in the caller so search/filters survive the modal being rebuilt after teaching.
@@ -2166,8 +2176,16 @@ function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
   let catFilter = tmState.cat || '';
   let pickingMove = null;
 
+  if (!allMoves.length) {
+    return el('div', { className: 'pk-empty', text: '보유한 기술머신이 없어요. 장막백화점 3층에서 구매할 수 있어요.' });
+  }
   const countEl = el('span', { className: 'pk-xs pk-muted' });
-  const listEl = el('div', { className: 'pk-item-list', dataset: { pkTmList: '1' } });
+  const compatible = el('input', { type: 'checkbox', checked: tmState.compatible, onChange: e => {
+    tmState.compatible = e.target.checked;
+    pickingMove = null;
+    renderList();
+  } });
+  const listEl = el('div', { className: 'pk-item-list pk-tm-list', dataset: { pkTmList: '1' } });
 
   const searchInput = el('input', {
     type: 'search',
@@ -2220,8 +2238,9 @@ function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
 
   function renderList() {
     const party = getParty(regionState);
-    const shown = allMoves.filter(matches);
-    countEl.textContent = `${shown.length} / ${allMoves.length}종 · 써도 줄지 않아요`;
+    const shown = allMoves.filter(m => matches(m) && (!compatible.checked ||
+      party.some(mon => !machineBlock(db, regionState, mon, m.slug, devMode))));
+    countEl.textContent = `${shown.length} / ${allMoves.length}종`;
     listEl.replaceChildren();
     if (!shown.length) {
       listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 기술이 없습니다.' }));
@@ -2240,7 +2259,7 @@ function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
         el('div', { className: 'pk-item-info' }, [
           el('div', { className: 'pk-row', style: { gap: '6px' } }, [
             el('strong', { text: m.nameKo || m.slug }),
-            el('span', { className: 'pk-pill', text: '×999' }),
+            el('span', { className: 'pk-pill', text: devMode ? '×999' : `×${machineCount(regionState, m.slug)}` }),
           ]),
           el('span', {
             className: 'pk-xs pk-muted',
@@ -2251,26 +2270,43 @@ function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
           el('button', {
             type: 'button',
             className: `pk-btn pk-btn-sm ${isOpen ? '' : 'pk-btn-primary'}`,
-            text: isOpen ? '취소' : '가르치기',
+            text: isOpen ? '취소' : onBuy ? '구매 보기' : '가르치기',
             onClick: () => {
               pickingMove = isOpen ? null : m.slug;
               renderList();
+              const current = listEl.querySelector('[data-pk-tm="' + m.slug + '"]');
+              if (!isOpen) scrollChildIntoView(listEl.closest('.pk-bagx-list, .pk-modal-body'), current?.parentElement);
             },
           }),
         ]),
       ]));
       if (isOpen) {
+        if (onBuy) {
+          const learners = party.filter(mon => !machineBlock(db, regionState, mon, m.slug)).map(mon => monName(db, mon));
+          wrap.appendChild(el('div', { className: 'pk-card-sub pk-stack pk-tm-buy' }, [
+            el('span', { className: 'pk-xs pk-muted', text: m.descKo }),
+            el('span', { className: 'pk-small', text: learners.length ? '배울 수 있는 포켓몬 · ' + learners.join(', ') : '지금 파티에서 새로 배울 포켓몬이 없어요.' }),
+            el('button', { type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkBuyTm: m.slug },
+              text: `1개 구매 · ${formatMoney(TM_PRICE)}`, disabled: getMoney(regionState) < TM_PRICE,
+              onClick: () => {
+                if (onBuy(m)) pickingMove = null;
+                renderList();
+              },
+            }),
+          ]));
+          listEl.appendChild(wrap);
+          continue;
+        }
         const grid = el('div', { className: 'pk-target-grid', style: { paddingLeft: '8px' } });
         if (!party.length) {
           grid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
         }
         party.forEach((mon, idx) => {
-          const egg = isEggMon(mon);
-          const knows = !egg && (mon.moves || []).some((mv) => (mv?.slug || mv) === m.slug);
+          const blocked = machineBlock(db, regionState, mon, m.slug, devMode);
           grid.appendChild(el('button', {
             type: 'button',
             className: 'pk-target-card',
-            disabled: knows || egg,
+            disabled: Boolean(blocked),
             onClick: () => onTeachMove?.(m.slug, idx),
           }, [
             monSprite(db, mon, 'box', 36),
@@ -2281,8 +2317,8 @@ function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
               ]),
               el('span', {
                 className: 'pk-xs',
-                style: { color: knows ? 'var(--muted)' : 'var(--good)' },
-                text: egg ? '알에게는 가르칠 수 없어요' : knows ? '이미 배운 기술' : ((mon.moves || []).length < 4 ? '바로 배우기' : '기술 교체'),
+                style: { color: blocked ? 'var(--muted)' : 'var(--good)' },
+                text: blocked || ((mon.moves || []).length < 4 ? '바로 배우기' : '기술 교체'),
               }),
             ]),
           ]));
@@ -2299,7 +2335,10 @@ function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
   renderList();
   return el('div', { className: 'pk-stack', style: { gap: '8px' } }, [
     el('div', { className: 'pk-dev-filter' }, [searchInput, typeSelect, catSelect]),
-    countEl,
+    el('div', { className: 'pk-row-between' }, [
+      el('label', { className: 'pk-dev-check pk-xs' }, [compatible, '파티가 배울 수 있는 기술만']),
+      countEl,
+    ]),
     listEl,
   ]);
 }
@@ -2310,7 +2349,7 @@ function buildTmPocket(db, regionState, onTeachMove, tmState = {}, onPeek) {
 let bagLastTab = 'all';
 
 export function renderBag(db, regionState, { onUseItem, onClose, devMode = false, onTeachMove, initialTab, tmState } = {}) {
-  const tabs = devMode ? [...BAG_TABS, ['tms', '기술머신']] : BAG_TABS;
+  const tabs = BAG_TABS;
   const hasTab = (want) => tabs.some(([id]) => id === want);
   let activeTab = hasTab(initialTab) ? initialTab : hasTab(bagLastTab) ? bagLastTab : 'all';
   bagLastTab = activeTab;
@@ -2383,17 +2422,17 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
     if (activeTab === 'tms') {
       // Built once so the search box keeps focus and its text while the list filters.
       if (!tmPocket) {
-        tmPocket = buildTmPocket(db, regionState, onTeachMove, tmState || {}, (m) => {
+        tmPocket = buildTmPocket(db, regionState, { devMode, onTeachMove, tmState, onPeek: (m) => {
           showDetail({
             icon: m.type ? typePill(db, m.type) : null,
             title: m.nameKo || m.slug,
             pills: [CATEGORY_KO[m.category] || '-', `위력 ${m.power || '-'}`, `명중 ${m.accuracy ?? '-'}`, `PP ${m.pp ?? '-'}`],
             text: m.descKo || '',
           });
-        });
+        } });
       }
       contentEl.appendChild(tmPocket);
-      showDetail({ title: '기술머신', pills: ['DEV · ×999'], text: '기술을 고른 뒤 파티 포켓몬에게 가르칩니다. 써도 줄지 않아요.' });
+      showDetail({ title: '기술머신', pills: [devMode ? 'DEV · ×999' : '1회용'], text: devMode ? '모든 기술을 횟수 제한 없이 가르칠 수 있어요.' : '기술을 배우면 1개를 사용해요. 장막백화점 3층에서 구매할 수 있어요.' });
       return;
     }
     if (activeTab === 'hms') {
@@ -2515,7 +2554,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
           targetGrid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
         } else {
           party.forEach((mon, idx) => {
-            const hint = getTargetHint(db, mon, item);
+            const hint = getTargetHint(db, mon, item, regionState);
             const { cur, max, pct } = monHp(mon);
             targetGrid.appendChild(el('button', {
               type: 'button',
@@ -4292,6 +4331,20 @@ function dexClassKo(sp) {
   return '일반 포켓몬';
 }
 
+function evolutionHint(db, rule) {
+  const parts = [];
+  if (rule.gender) parts.push(rule.gender === 'female' ? '암컷' : '수컷');
+  if (rule.timeOfDay) parts.push(rule.timeOfDay === 'day' ? '낮(04~20시)' : '밤(20~04시)');
+  if (rule.happiness) parts.push('친밀도 ' + rule.happiness + ' 이상');
+  if (rule.knownMove) parts.push(getMove(db, rule.knownMove).nameKo + ' 습득');
+  if (rule.heldItem) parts.push(getItem(db, rule.heldItem).nameKo + ' 지니기');
+  if (rule.partyKey) parts.push(getSpecies(db, rule.partyKey).nameKo + ' 동행');
+  if (rule.stageId) parts.push(db.story?.stages.find(s => s.id === rule.stageId)?.locationKo);
+  if (rule.trigger === 'use-item') parts.push(getItem(db, rule.item).nameKo + ' 사용');
+  else parts.push(rule.minLevel ? 'Lv.' + rule.minLevel + ' 이상' : '레벨업');
+  return parts.filter(Boolean).join(' · ');
+}
+
 /** Fallback entry for species without an official text, composed only from recorded data (types, abilities, evolution, capture rate). */
 function dexSummaryKo(db, sp) {
   const types = (sp.types || []).map((t) => getTypeKo(db, t)).join('·');
@@ -4427,9 +4480,9 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
 
     const canShiny = known && (devMode || shinyKeys.has(String(key)));
     const shinyOn = canShiny && shinyView;
-    const hasShinyArt = SHINY_SPRITE_KEYS.has(String(key));
+    const places = known ? habitatLines(db, regionState, key) : [];
 
-    const stage = el('div', { className: `pk-dexx-stage ${known && !isCaught ? 'is-seen' : ''}`, dataset: { pkDexShiny: shinyOn ? '1' : null } }, [
+    const stage = el('div', { className: `pk-dexx-stage ${known && !isCaught && !shinyOn ? 'is-seen' : ''}`, dataset: { pkDexShiny: shinyOn ? '1' : null } }, [
       shinyOn ? el('span', { className: 'pk-shiny-star pk-dexx-shinymark', 'aria-hidden': 'true', text: '★' }) : null,
       known
         ? fluidSprite(monSprite(db, { key, shiny: shinyOn }, 'front', 96), 'pk-dexx-big')
@@ -4461,9 +4514,6 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
               renderDetail();
             },
           })
-        : null,
-      shinyOn && !hasShinyArt
-        ? el('span', { className: 'pk-xs pk-muted', text: '전용 이로치 도트가 없어 배틀과 같은 모습으로 보여 줍니다.' })
         : null,
     ]);
 
@@ -4507,19 +4557,29 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
           : '만나면 모습과 타입이 도감에 기록됩니다.',
     });
 
-    const evos = isCaught && Array.isArray(sp.evolutions) ? sp.evolutions.filter((ev) => getSpecies(db, ev.toKey)) : [];
-    const evoRow = evos.length
-      ? el('div', { className: 'pk-row', style: { gap: '4px' } }, evos.map((ev) => el('button', {
-          type: 'button',
-          className: 'pk-btn pk-btn-sm',
-          text: `→ ${getSpecies(db, ev.toKey).nameKo}`,
-          onClick: () => selectKey(ev.toKey, { reveal: true }),
-        })))
+    const routes = new Map();
+    for (const rule of (isCaught ? sp.evolutions || [] : [])) {
+      if (!getSpecies(db, rule.toKey) || rule.trigger === 'trade' || rule.minBeauty) continue;
+      if (!routes.has(rule.toKey)) routes.set(rule.toKey, []);
+      routes.get(rule.toKey).push(evolutionHint(db, rule));
+    }
+    const evoRow = routes.size
+      ? el('div', { className: 'pk-stack', style: { gap: '4px' } }, [...routes].map(([key, hints]) => el('button', {
+          type: 'button', className: 'pk-btn pk-btn-sm', style: { flexWrap: 'wrap', whiteSpace: 'normal' },
+          onClick: () => selectKey(key, { reveal: true }),
+        }, [
+          el('strong', { text: '→ ' + getSpecies(db, key).nameKo }),
+          el('span', { className: 'pk-xs pk-muted', text: hints.join(' 또는 ') }),
+        ])))
       : null;
 
     detailEl.append(
       el('div', { className: 'pk-dexx-top' }, [stage, head]),
       facts,
+      el('section', { className: 'pk-dexx-habitat', 'aria-label': '출현 지역과 획득 방법' }, [
+        el('strong', { text: '출현 지역 · 획득 방법' }),
+        ...(known ? places : ['발견하면 출현 정보를 볼 수 있어요.']).map(text => el('span', { text })),
+      ]),
       statsEl,
       desc,
     );
@@ -5228,6 +5288,26 @@ function evoFastAnim() {
 // An odd number of swaps ends on the evolved form.
 const EVO_PULSE_MS = [460, 400, 340, 290, 240, 200, 165, 135, 110, 95, 85, 80, 80];
 
+/** Several evolutions are ready at once (Eevee): the player picks one or cancels. */
+export function renderEvolutionChoice(db, mon, candidates, onChoose, onCancel) {
+  return createModal({
+    name: 'evolution-choice', title: monName(db, mon) + '의 진화', subtitle: '진화할 모습을 선택하세요',
+    size: 'pk-modal-sm', allowClose: true, onClose: onCancel,
+    bodyChildren: candidates.map(({ toKey, nameKo }) => {
+      const target = getSpecies(db, toKey);
+      return el('button', {
+        type: 'button', className: 'pk-btn pk-target-card', 'aria-label': nameKo,
+        onClick: () => onChoose(toKey),
+      }, [
+        monSprite(db, { key: toKey, shiny: mon.shiny }, 'box', 36),
+        el('strong', { text: nameKo }),
+        el('span', { className: 'pk-xs pk-muted', text: target.types.map(t => getTypeKo(db, t)).join(' · ') }),
+      ]);
+    }),
+    footChildren: [el('button', { type: 'button', className: 'pk-btn', text: '진화 취소', onClick: onCancel })],
+  }).backdrop;
+}
+
 /**
  * DS (Gen 4) style evolution scene: sky-blue radial light stage, white glowing silhouettes that
  * swap faster and faster, a white flash, then the evolved Pokémon.
@@ -5242,7 +5322,7 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {
 
   const fromImg = monSprite(db, mon, 'front', 160);
   fromImg.classList.add('pk-evo-mon', 'pk-evo-from');
-  const toImg = makeImg(toSp?.sprites?.front || `pokemon/front/${String(toKey).replace('-', '_')}.png`, toName, { size: 160, pixel: true });
+  const toImg = monSprite(db, { key: toKey, shiny: mon.shiny }, 'front', 160);
   toImg.classList.add('pk-evo-mon', 'pk-evo-to');
 
   const stars = [[12, 22], [27, 70], [40, 14], [63, 80], [76, 24], [88, 62], [52, 90], [8, 52]].map(([x, y], idx) =>
@@ -5441,7 +5521,7 @@ export function renderDevPanel(db, regionState, {
     }),
     devMode
       ? el('div', { className: 'pk-row', style: { gap: '5px' } },
-        ['Lv.100 이로치 아르세우스', '0 P', '원킬', '무적', 'PP 무한', '도구 ×999'].map((t) =>
+        ['Lv.100 이로치 아르세우스', '0 P', '원킬', '무적', 'PP 무한', '도구 ×999', '전 지역 공중날기'].map((t) =>
           el('span', { className: 'pk-pill', text: t })))
       : null,
     devMode
@@ -5634,8 +5714,8 @@ const HERB_STOCK = ['energy-powder', 'energy-root', 'heal-powder', 'revival-herb
 const DEPT_FLOORS = [
   ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
   ['2F', '배틀 · 회복', ['x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed', 'x-accuracy', 'dire-hit', 'guard-spec', 'max-potion', 'full-restore', 'max-revive', 'ether', 'max-ether', 'elixir']],
-  ['3F', '기술머신', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
-  ['4F', '영양제', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos']],
+  ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
+  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos']],
   ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
 ];
 const FOSSILS = [['skull-fossil', '408'], ['armor-fossil', '410']];
@@ -6003,7 +6083,10 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
       },
     })));
     const [f, label, slugs] = DEPT_FLOORS[floor];
-    const { listEl } = facilityStockList(db, rs, slugs, {
+    const extras = Object.values(db.items).filter(item =>
+      (f === '4F' && item.evoItem) || (f === '3F' && item.numbers?.arceus_type));
+    const stock = [...slugs, ...extras.map(item => item.slug)];
+    const { listEl } = facilityStockList(db, rs, stock, {
       notice: shell.notice,
       onBought: () => {
         onChange?.();
@@ -6012,7 +6095,30 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
     });
     paneEl.replaceChildren(listEl);
     if (f === '3F') {
-      paneEl.prepend(el('div', { className: 'pk-fac-note pk-xs pk-muted', text: '9세대 학습장치 규칙이라 기술머신 대신 타입 강화 지닌 도구를 팔고 있어요. 기술은 들판시티 기술 매니아에게서 떠올릴 수 있어요.' }));
+      const note = el('div', { className: 'pk-fac-note pk-xs pk-muted' });
+      const sections = el('div', { className: 'pk-tabs' });
+      let machines;
+      function show(machinesOn) {
+        if (machinesOn && !machines) {
+          machines = buildTmPocket(db, rs, { onBuy: move => {
+            const result = buyMachine(db, rs, move.slug);
+            if (result.ok) {
+              shell.syncMoney();
+              onChange?.();
+            }
+            shell.notice(result.ok ? `${move.nameKo} 기술머신 1개를 가방에 넣었어요.` : result.reason, !result.ok);
+            return result.ok;
+          } });
+        }
+        sections.replaceChildren(...['타입 강화 도구', '기술머신'].map((name, i) => el('button', {
+          type: 'button', className: 'pk-tab' + (machinesOn === Boolean(i) ? ' is-active' : ''),
+          text: name, 'aria-pressed': String(machinesOn === Boolean(i)), onClick: () => show(Boolean(i)),
+        })));
+        note.textContent = machinesOn ? `한 개에 ${formatMoney(TM_PRICE)} · 가방에서 한 번씩 사용할 수 있어요.`
+          : '플레이트를 지니면 해당 타입 기술이 강해져요. 멀티타입 특성의 아르세우스는 타입도 바뀌어요.';
+        paneEl.replaceChildren(sections, note, machinesOn ? machines : listEl);
+      }
+      show(false);
     }
     shell.say(`${f} ${label} 매장입니다.`);
   }
