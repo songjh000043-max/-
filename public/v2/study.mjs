@@ -1441,3 +1441,11 @@ export function bindStudyPanel(ctx){
  const cur=list.querySelector('.jump-item.current');if(cur&&!input.value)cur.scrollIntoView({block:'center'});
  if(s.jumpEnter!==false&&matchMedia('(hover:hover)').matches)input.focus({preventScroll:true});
 }
+// Keep the screen on while studying (2026-12-23: a phone went dark in the middle of a long 해설). Nothing is shown. The lock goes when the study
+// screen is left, the tab is hidden, or nothing was touched for 5 minutes; the next tap or key takes it again. Unsupported or refused: nothing happens.
+const AWAKE_MS=300000;let awake=null,awakeOn=false,awakeAsking=false,awakeTimer=0;
+function dropAwake(){clearTimeout(awakeTimer);awakeTimer=0;const l=awake;awake=null;l?.release?.()?.catch?.(()=>{})}
+async function touchAwake(){if(!awakeOn||document.hidden||!navigator.wakeLock?.request)return;clearTimeout(awakeTimer);awakeTimer=setTimeout(dropAwake,AWAKE_MS);if(awake||awakeAsking)return;
+ awakeAsking=true;try{const l=await navigator.wakeLock.request('screen');if(!awakeTimer)l.release?.()?.catch?.(()=>{});else{awake=l;l.addEventListener?.('release',()=>{if(awake===l)awake=null})}}catch{}finally{awakeAsking=false}} // awakeTimer 0: left or hidden while it was being granted
+export function keepAwake(on){if(on===awakeOn)return;awakeOn=on;if(on)touchAwake();else dropAwake()}
+if(typeof document!=='undefined'){for(const t of ['pointerdown','keydown'])addEventListener(t,touchAwake,{capture:true,passive:true});document.addEventListener('visibilitychange',()=>{if(document.hidden)dropAwake();else touchAwake()})}

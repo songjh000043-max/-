@@ -2253,3 +2253,53 @@ test('deck editor head and search: 저장됨 until something changed, 덱 정보
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await expect(save).toBeInViewport();expect(await page.locator('.unified-tools').evaluate(e=>e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(844*.2);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  await search.fill('nerve');await page.locator('.workshop-head [data-action="home"]').click();await page.locator('#modalDiscard').click();await expect(page.locator('.home-heading h1')).toBeVisible();await expect(search).toHaveValue('');await expect(search).toHaveAttribute('placeholder','폴더, 덱, 카드 검색')
 });
+test('search: ▶ 학습 studies only the cards found, or only the ticked ones, and comes back to the results from the card and from the last screen (2026-12-23)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','수색 덱'),plainDeck('e','다른 덱')],cards:[plainCard('c1','d','수색 하나'),plainCard('x','d','딴 문제'),plainCard('c2','e','수색 둘'),plainCard('c3','e','수색 셋')]});
+ const q=page.locator('#globalSearch'),go=page.locator('.search-study'),card=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),rows=page.locator('.resultrow');
+ await q.fill('다른');await expect(rows).toHaveCount(1);await expect(go).toHaveCount(0);await q.fill('수색');await expect(rows).toHaveCount(4);await expect(go).toHaveText('▶ 학습 3장');await go.click();
+ await expect(card).toContainText('수색 하나');await expect(page.locator('.active-study .study-deck-name')).toHaveText('검색 결과');await page.locator('.active-study [data-action="study-exit"]').click();await expect(q).toHaveValue('수색');await expect(rows).toHaveCount(4);
+ await page.locator('.search-head .select-toggle').click();await rows.filter({hasText:'수색 셋'}).locator('.result-open').click();await expect(go).toHaveText('▶ 학습 1장');await go.click();await expect(card).toContainText('수색 셋');
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();await expect(page.locator('.summary-view')).toContainText('검색 결과 학습');
+ await page.locator('.summary-view [data-action="study-exit"]').click();await expect(page.locator('.search-head h1')).toBeVisible();await expect(q).toHaveValue('수색');await expect(go).toHaveText('▶ 학습 3장');
+});
+test('search: Enter in the empty field opens the filters alone; nothing is listed until one is picked (2026-12-23)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','덱 하나'),plainDeck('e','덱 둘')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나'),plainCard('c3','e','다')],ratings:{c1:'missed',c3:'missed'}});
+ const q=page.locator('#globalSearch'),rows=page.locator('.resultrow');await q.click();await q.press('Enter');await expect(page.locator('.search-results')).toHaveText('필터를 고르면 모아 볼 수 있어요');await expect(rows).toHaveCount(0);await expect(page.locator('.search-study')).toHaveCount(0);
+ await page.locator('#ratingFilter').selectOption('missed');await expect(rows).toHaveCount(2);await page.locator('.search-study').click();await expect(page.locator('.active-study')).toBeVisible();await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();
+ await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question')).toContainText('다');await page.locator('.active-study [data-action="study-exit"]').click();await expect(rows).toHaveCount(1);await expect(q).toHaveValue('');
+ await page.locator('#clearSearch').click();await expect(page.locator('.decktile')).toHaveCount(2);
+});
+test('search: long results are drawn 60 at a time while scrolling; the count, 전체 선택 and ▶ 학습 go by all of them (2026-12-23)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','덱')],cards:Array.from({length:200},(_,i)=>plainCard('c'+i,'d','수색 '+i))});const rows=page.locator('.resultrow');
+ await page.locator('#globalSearch').fill('수색');await expect(page.locator('.search-count')).toHaveText('200개');await expect(rows).toHaveCount(60);await expect(page.locator('.search-study')).toHaveText('▶ 학습 200장');
+ await page.locator('.search-head .select-toggle').click();await page.locator('[data-action="select-all"]').click();await expect(page.locator('.selectionbar strong')).toHaveText('200개 선택');
+ await expect(async()=>{await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));expect(await rows.count()).toBe(200)}).toPass();await expect(page.locator('.resultrow input:checked')).toHaveCount(200);
+ expect(new Set(await page.locator('.result-text strong').allTextContents()).size).toBe(200);await page.locator('.search-head .select-toggle').evaluate(e=>e.click());await expect(rows.first().locator('input')).toHaveCount(0);await expect(rows).toHaveCount(200);
+ await page.locator('.result-open').nth(150).click();await expect(page.locator('.active-study')).toBeVisible();await page.locator('.active-study [data-action="study-exit"]').click();await expect(rows).toHaveCount(200);expect(await page.evaluate(()=>scrollY)).toBeGreaterThan(3000);
+});
+test('최근 학습 says how many cards were studied today, only when there are any (2026-12-23)',async({page})=>{
+ await open(page);const now=Date.now(),ev=(id,time)=>({id,rating:'known',time,attemptId:id+time}),lib=events=>({decks:[plainDeck('d','덱')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나')],ratings:{c1:'known'},events}),label=page.locator('.recent-label');
+ await seedState(page,lib([ev('c1',now-3*864e5)]));await expect(label).toHaveText('최근 학습 · 3일 전');
+ await navTo(page,'home');await page.locator('.recent-study .study-main').click();await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();await expect(page.locator('.summary-view')).toBeVisible();await navTo(page,'home');
+ await expect(label).toHaveText('최근 학습 · 방금 · 오늘 1장');await page.setViewportSize({width:390,height:844});await expect(page.locator('.recent-ago')).toBeHidden();
+});
+test('the screen is kept on while studying: taken on entering, let go on leaving, when the tab is hidden and after 5 idle minutes (2026-12-23)',async({page})=>{
+ await page.addInitScript(()=>{const w=window.__wake={asked:0,freed:0,idle:null};const st=window.setTimeout;window.setTimeout=(f,ms,...a)=>{if(ms===300000)w.idle=f;return st(f,ms,...a)};
+  Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{w.asked++;if(w.refuse)throw new DOMException('no','NotAllowedError');return{release:async()=>{w.freed++},addEventListener(){}}}}});
+  w.hide=v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'))}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await seedState(page,{decks:[plainDeck('d','덱')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나')]});
+ const n=()=>page.evaluate(()=>[__wake.asked,__wake.freed]),start=()=>page.locator('.recent-study .study-main,.decktile [data-action="study"]').first().evaluate(e=>e.click());expect(await n()).toEqual([0,0]);
+ await start();await expect(page.locator('.active-study')).toBeVisible();await expect.poll(n).toEqual([1,0]);await page.keyboard.press('Shift');expect(await n()).toEqual([1,0]);
+ await page.evaluate(()=>__wake.hide(true));await expect.poll(n).toEqual([1,1]);await page.evaluate(()=>__wake.hide(false));await expect.poll(n).toEqual([2,1]);
+ await page.evaluate(()=>__wake.idle());await expect.poll(n).toEqual([2,2]);await page.locator('.active-study .question').first().click({position:{x:5,y:5}});await expect.poll(n).toEqual([3,2]);
+ await page.locator('.active-study [data-action="study-exit"]').click();await expect.poll(n).toEqual([3,3]);await page.locator('h1').first().click();expect(await n()).toEqual([3,3]);
+ await page.evaluate(()=>{__wake.refuse=true});await start();await expect(page.locator('.active-study')).toBeVisible();await expect.poll(async()=>(await n())[0]).toBeGreaterThan(3);expect((await n())[1]).toBe(3);expect(errors).toEqual([]);
+});
+test('PDF 문제지: 정답 맨 뒤에 prints the questions alone and every answer at the end; the window always opens on 정답 옆에 (2026-12-23)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','Print deck')],cards:[{...plainCard('c1','d','Front one'),back:'Back one',explanation:'why one'},{...plainCard('c2','d','Front two'),back:'Back two'}]});await page.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++}});
+ const openExport=async()=>{await page.locator('.decktile [data-action="deck-export"]').first().evaluate(e=>e.click());await expect(page.locator('#modal')).toBeVisible()},seg=page.locator('[data-pdf-back]');
+ await openExport();await expect(seg.nth(0)).toHaveAttribute('aria-pressed','true');await seg.nth(1).click();await expect(seg.nth(1)).toHaveAttribute('aria-pressed','true');await page.locator('[data-export="pdf"]').click();await expect.poll(()=>page.evaluate(()=>window.__printed)).toBe(1);
+ const pages=page.locator('#printArea .pq-deck');await expect(pages).toHaveCount(2);await expect(pages.nth(0)).toContainText('Front two');await expect(pages.nth(0)).not.toContainText('Back');await expect(pages.nth(0)).not.toContainText('why');await expect(pages.nth(1)).toContainText('Back one');await expect(pages.nth(1).locator('.pq-no')).toHaveText(['1.','2.']);
+ await page.evaluate(()=>dispatchEvent(new Event('afterprint')));await openExport();await expect(seg.nth(0)).toHaveAttribute('aria-pressed','true');await page.locator('[data-export="pdf"]').click();await expect.poll(()=>page.evaluate(()=>window.__printed)).toBe(2);
+ await expect(pages).toHaveCount(1);await expect(page.locator('#printArea .pq').first().locator('.pq-a')).toContainText('Back one');
+});
