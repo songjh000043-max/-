@@ -53,7 +53,7 @@ dialog:not([open]){display:none!important;pointer-events:none}
 dialog::backdrop{transition:none!important;animation:dc-backdrop-in 130ms ease both}
 dialog:not([open])::backdrop{pointer-events:none;display:none}
 
-.workshop{max-width:1100px;margin:auto}.workshop-head{position:sticky;top:74px;z-index:2;background:var(--bg);padding:8px 0 13px;border-bottom:1px solid var(--line)}.workshop-head h1{margin-top:10px}.work-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.work-tabs{border-bottom:1px solid var(--line);gap:4px}.work-tabs button{border:0;border-bottom:3px solid transparent;background:transparent;border-radius:8px 8px 0 0;padding:12px 16px}.work-tabs button.active{border-bottom-color:var(--brand);color:var(--brand);background:var(--sub)}.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);margin:0}.switch-row:last-child{border-bottom:0}.switch-row .grow{display:grid;gap:3px}.switch-ui{display:inline-flex;align-items:center;position:relative;gap:7px;flex:none;cursor:pointer}.switch-ui input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}.switch-track{display:block;width:43px;height:25px;border-radius:18px;background:#939f99;padding:3px;transition:background 160ms}.switch-track:after{content:'';display:block;width:19px;height:19px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform 160ms}.switch-ui input:checked+.switch-track{background:var(--brand)}.switch-ui input:checked+.switch-track:after{transform:translateX(18px)}.switch-ui input:focus-visible+.switch-track{outline:2px solid var(--brand);outline-offset:3px}.switch-label{min-width:25px;font-size:10px;color:var(--muted)}.copy-list{max-height:45vh;overflow:auto}.copy-option{display:flex;align-items:center;gap:9px;padding:8px;border-bottom:1px solid var(--line)}.copy-option span{min-width:0;display:grid;gap:3px}.copy-option strong{overflow-wrap:anywhere}.copy-option small{font-weight:400;color:var(--muted)}.studybuttons button{display:grid;gap:2px;justify-items:center;align-content:center;min-height:43px;white-space:normal}.studybuttons button small{font-size:10px;font-weight:500;opacity:.8}.studybuttons .review-red{background:#c63e47;color:white;border-color:#c63e47}.studybuttons .review-red:hover{background:#b9343c}.progress-legend small{font-size:10px;opacity:.8}.progress-legend{gap:4px 9px}.library-list .progress-legend small{display:none}.library-list .decktile{grid-template-columns:minmax(190px,1fr) minmax(220px,.9fr) minmax(245px,1fr)}@media(max-width:850px){.library-list .decktile{grid-template-columns:1fr}.work-meta{grid-template-columns:1fr;gap:10px}.workshop-head{top:61px}.workshop-head .row{gap:5px}}
+.workshop{max-width:1100px;margin:auto}.work-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.work-tabs{border-bottom:1px solid var(--line);gap:4px}.work-tabs button{border:0;border-bottom:3px solid transparent;background:transparent;border-radius:8px 8px 0 0;padding:12px 16px}.work-tabs button.active{border-bottom-color:var(--brand);color:var(--brand);background:var(--sub)}.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);margin:0}.switch-row:last-child{border-bottom:0}.switch-row .grow{display:grid;gap:3px}.switch-ui{display:inline-flex;align-items:center;position:relative;gap:7px;flex:none;cursor:pointer}.switch-ui input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}.switch-track{display:block;width:43px;height:25px;border-radius:18px;background:#939f99;padding:3px;transition:background 160ms}.switch-track:after{content:'';display:block;width:19px;height:19px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform 160ms}.switch-ui input:checked+.switch-track{background:var(--brand)}.switch-ui input:checked+.switch-track:after{transform:translateX(18px)}.switch-ui input:focus-visible+.switch-track{outline:2px solid var(--brand);outline-offset:3px}.switch-label{min-width:25px;font-size:10px;color:var(--muted)}.copy-list{max-height:45vh;overflow:auto}.copy-option{display:flex;align-items:center;gap:9px;padding:8px;border-bottom:1px solid var(--line)}.copy-option span{min-width:0;display:grid;gap:3px}.copy-option strong{overflow-wrap:anywhere}.copy-option small{font-weight:400;color:var(--muted)}.studybuttons button{display:grid;gap:2px;justify-items:center;align-content:center;min-height:43px;white-space:normal}.studybuttons button small{font-size:10px;font-weight:500;opacity:.8}.studybuttons .review-red{background:#c63e47;color:white;border-color:#c63e47}.studybuttons .review-red:hover{background:#b9343c}.progress-legend small{font-size:10px;opacity:.8}.progress-legend{gap:4px 9px}.library-list .progress-legend small{display:none}.library-list .decktile{grid-template-columns:minmax(190px,1fr) minmax(220px,.9fr) minmax(245px,1fr)}@media(max-width:850px){.library-list .decktile{grid-template-columns:1fr}.work-meta{grid-template-columns:1fr;gap:10px}.workshop-head{top:61px}.workshop-head .row{gap:5px}}
 
 .inline-switch{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);background:var(--surface);border-radius:10px;margin:0;font-size:12px}.inline-switch .switch-track{transform:scale(.88)}.study-feedback{text-align:center;font-weight:650;font-size:14px;min-height:20px}.blue{color:#397fda}.red{color:#c63e47}.review-red{background:#c63e47;color:#fff;border-color:#c63e47}.review-red:hover{background:#b9343c}.summary-view{max-width:560px;padding:28px;margin:15px auto}.summary-title{text-align:center;display:grid;gap:7px;justify-items:center}.summary-check{border-radius:50%;background:var(--sub);color:var(--brand);width:48px;height:48px;display:grid;place-items:center;font-size:27px}.summary-ring{width:156px;height:156px;border-radius:50%;background:conic-gradient(#397fda var(--correct),#dc565b 0);display:grid;place-items:center;margin:4px auto}.summary-ring>div{width:130px;height:130px;border-radius:50%;background:var(--surface);display:grid;align-content:center;justify-items:center}.summary-ring strong{font-size:29px}.summary-ring small{font-size:11px;color:var(--muted)}.summary-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 0;border-block:1px solid var(--line)}.summary-stats>div{display:grid;justify-items:center;gap:4px}.summary-stats span{font-size:12px;color:var(--muted)}.summary-stats strong{font-size:18px}
 
@@ -103,9 +103,8 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
  .cardrow{grid-template-columns:40px minmax(0,1fr);gap:3px 6px;align-items:center;padding:10px 0}
  .cardrow:has(input[data-select]){grid-template-columns:24px 36px minmax(0,1fr)}
  .cardrow>.ops{grid-column:2/-1;display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:5px}.cardrow:has(input[data-select])>.ops{grid-column:3/-1}
- .cardrow .ops .icon{width:40px;height:44px}.cardrow h3{white-space:normal;overflow-wrap:anywhere}
- .workshop-head{position:static;padding:4px 0 10px;gap:10px}.workshop-head>div:first-child{min-width:0;flex:1}.workshop-head>div:first-child p{max-width:45ch}.workshop-head>div:last-child{justify-content:flex-end}.workshop-head [data-action=work-commit]{min-height:48px}
- .workshop-head h1{overflow-wrap:anywhere}.work-meta{grid-template-columns:minmax(0,1fr);gap:10px}.work-tabs button{flex:1;min-height:46px}.work-tabs{flex-wrap:nowrap}
+ .cardrow .ops .icon{width:40px;height:44px}
+ .work-meta{grid-template-columns:minmax(0,1fr);gap:10px}.work-tabs button{flex:1;min-height:46px}.work-tabs{flex-wrap:nowrap}
  .workshop .palette{gap:10px}.swatch{width:35px;height:35px;min-height:35px}.switch-row{gap:9px;min-height:68px}
  .editarea,.workshop,.study{min-width:0}.formatbar button{min-height:40px;padding:6px 9px}.formatbar select{width:auto;max-width:100%}.contentedit{padding:11px;min-height:112px}.mediaitem{max-width:calc(50% - 5px);min-width:0}.mediaitem img{max-width:100%;height:100px}.mediaarea{gap:6px}.dropzone{min-height:55px;padding:12px}
  .editor-actions{position:sticky;bottom:0;z-index:3;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);flex-wrap:nowrap}.editor-actions button{flex:1}.desktop-key{display:none}
@@ -162,6 +161,7 @@ dialog:not([open])::backdrop{pointer-events:none;display:none}
 .unified-tools button[aria-expanded=true]{background:var(--sub);border-color:var(--brand);color:var(--ink)}
 .unified-tools button[aria-expanded=true]>svg{color:var(--brand)}
 .tool-separator{width:1px;height:24px;background:var(--line);margin:0 2px}
+.unified-tools .history-tool{width:38px;padding:0;justify-content:center}.unified-tools [data-action=work-undo]{margin-left:auto}
 .tool-chevron{display:inline-flex;align-items:center;justify-content:center;transition:transform 220ms cubic-bezier(.2,.75,.25,1)}
 .shelf-toggle[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
 .tool-chevron svg{width:13px!important;height:13px!important}
@@ -760,20 +760,60 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .workshop .cardrow{width:100%;min-width:0;max-width:100%;grid-template-columns:auto minmax(0,1fr) auto}
 .workshop .cardrow:has(input[data-select]){grid-template-columns:auto auto minmax(0,1fr) auto}
 .workshop .cardrow>.grow{width:100%;min-width:0;overflow:hidden}
-.workshop .cardrow .card-prompt-preview,.workshop .cardrow p.ellipsis,.workshop .cardrow .origin-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+/* a card is one line — #n · type · title question — answer · photo; on phones and beside the open shelf two lines: question / #n · type · answer (2026-12-23) */
+.workshop .cardrow{min-height:44px;padding-block:1px}
+@media(min-width:851px){.workshop .cardrow .ops .icon{height:36px;min-height:36px}}
+.card-line{display:flex;align-items:center;gap:8px}
+.card-line .cl-q,.card-line .cl-a{display:contents}
+.card-line .card-no,.card-line .tag{order:-1;flex:none;white-space:nowrap;text-align:center}
+.card-line .card-no{min-width:42px}.card-line .tag{min-width:52px}
+.card-line .card-title-preview{flex:0 0 auto;max-width:34%}
+.card-line .card-prompt-preview{flex:0 1 auto;font-size:14px}
+.workshop .cardrow p.card-answer-preview{flex:1 1 0;min-width:22%;font-size:13px}.card-line .card-answer-preview::before{content:'— '}
+.workshop .card-line .origin-label{flex:0 1 auto;max-width:24%;margin-left:auto}
+.card-line>.thumb{flex:none;order:1;width:40px;height:40px;margin-left:auto;object-fit:cover;border-radius:8px}
+.workshop .filtered .cardrow .grip{opacity:.25;pointer-events:none}
+@media(max-width:850px){.workshop .cardrow{min-height:60px}.card-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.card-line .cl-q,.card-line .cl-a{display:flex;align-items:center;gap:6px;min-width:0;grid-column:1}.card-line .card-title-preview{max-width:55%}.card-line .card-no{min-width:0}.card-line .tag{min-width:0}.workshop .cardrow p.card-answer-preview{min-width:0}.card-line .card-answer-preview::before{content:none}.card-line>.thumb{grid-area:1/2/3/3}}
+.shelf-open .card-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.shelf-open .card-line .cl-q{display:grid;gap:1px;grid-column:1;min-width:0}.shelf-open .card-line .cl-a{display:flex;align-items:center;gap:6px;min-width:0;grid-column:1}.shelf-open .card-line .card-title-preview{max-width:100%}.workshop .shelf-open .cardrow p.card-answer-preview{min-width:0}.shelf-open .card-line .card-answer-preview::before{content:none}.shelf-open .card-line>.thumb{grid-area:1/2/3/3}
 .inline-composer{min-width:0;max-width:100%;width:100%;padding:12px;overflow:hidden}
 .inline-compose{max-width:none;width:100%;margin:0;grid-template-columns:minmax(0,1fr)}
 .inline-compose .bulk-card,.inline-compose .bulk-fields>div{min-width:0;max-width:100%}
+.inline-compose>.row.between:first-child>.compose-modes{margin-right:auto}
+@media(max-width:600px){.inline-compose>.row.between:first-child>*{flex:1 1 40%}.inline-compose>.row.between:first-child>.compose-modes{flex-basis:100%;flex-wrap:nowrap}.compose-modes button{flex:1}}
 .compose-modes button[aria-pressed=true]{background:var(--sky-soft);color:var(--sky-ink);border-color:var(--sky)}
 .compose-toggle .tool-chevron{transition:transform 180ms var(--ease)}.compose-toggle[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
 .workshop .attach-panel{animation:none}
 .workshop [data-group=card][inert]{opacity:.65}
-@media(min-width:851px){.workshop-head{top:var(--header-h,74px);isolation:isolate;background:var(--bg);z-index:3;padding-top:12px}.workshop-head::before{content:'';position:absolute;z-index:-1;inset:-4px -2px 0;background:var(--bg);pointer-events:none}}
+/* deck editor head: ← · name · save on one line, pinned on every screen so saving never needs a scroll back up (2026-12-23) */
+.workshop{--wk-top:var(--header-h,74px)}
+.workshop-head{position:sticky;top:var(--wk-top);z-index:4;display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;padding:8px 0;background:var(--bg);isolation:isolate;border-bottom:1px solid var(--line)}
+.workshop-head::before{content:'';position:absolute;z-index:-1;inset:-4px -2px 0;background:var(--bg);pointer-events:none}
+.workshop-head h1{flex:1;min-width:0;font-size:21px;line-height:1.35}
+.workshop-head .work-back{flex:none;gap:6px}
+.workshop-head [data-action=work-commit]{flex:none;min-width:112px}
+.workshop-head [data-action=work-commit]:disabled{background:var(--sub);border-color:var(--line);color:var(--muted);opacity:1}
+/* phones: the header's first row scrolls away while a deck is edited; its search row, this head and the tools stay — under a fifth of the screen */
+@media(max-width:850px){body[data-route=deck] header{top:-48px}.workshop{--wk-top:calc(var(--header-h,107px) - 48px)}.workshop-head{gap:8px;padding:4px 0}.workshop-head .work-back{width:44px;min-height:40px;padding:0;font-size:18px}.workshop-head .work-back span{display:none}.workshop-head h1{font-size:17px}.workshop-head [data-action=work-commit]{min-height:40px;padding:8px 12px}}
+/* the deck's name, and everything else about it folded into one line */
+.work-name{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px}
+.work-name label{margin:0}
+.work-info{display:flex;align-items:center;gap:6px;max-width:360px;min-height:40px;padding:6px 12px;font-size:13px;color:var(--muted);box-shadow:none}
+.work-info-text{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
+.work-info-where{overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:650}
+.work-dot{flex:none;width:12px;height:12px;border-radius:50%}
+.work-info .tool-chevron{margin-left:auto;transition:transform 180ms var(--ease)}.work-info[aria-expanded=true] .tool-chevron{transform:rotate(180deg)}
+.work-more{display:grid;gap:12px;min-width:0}
+@media(max-width:600px){.work-name{grid-template-columns:auto minmax(0,1fr);gap:8px 10px;padding:10px 12px}.work-info{grid-column:1/-1;max-width:none;width:100%}}
+/* an empty deck offers its three ways in */
+.work-empty{padding:34px 14px}.work-empty h2{font-size:18px;color:var(--ink)}
+.work-empty-ways{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}.work-empty-ways button{min-height:44px}
+.work-empty-ways svg{width:18px;height:18px}
+.work-nomatch{padding:34px 14px}.work-nomatch[hidden],.cardrow[hidden]{display:none}
+@media(max-width:600px){.work-empty-ways{display:grid}}
 @media(max-width:850px){.workshop .work-split.shelf-open{display:block}.workshop .cardrow{grid-template-columns:40px minmax(0,1fr)}.workshop .cardrow:has(input[data-select]){grid-template-columns:24px 36px minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.compose-toggle .tool-chevron{transition:none}}
+@media(prefers-reduced-motion:reduce){.compose-toggle .tool-chevron,.work-info .tool-chevron{transition:none}}
 
 /* Keep nested rows and the sticky heading opaque throughout route transitions. */
-.workshop .workshop-head{min-width:0;max-width:100%;background:var(--bg)}
 .workshop .work-target>[data-group=card]{width:100%;overflow:hidden}
 .workshop .cardrow>.ops{min-width:0;max-width:100%}
 
@@ -1079,9 +1119,9 @@ h3.deck-inline-edit.deck-inline-input::-webkit-scrollbar{display:none}
 .drive-title svg{width:19px;height:19px;color:var(--brand)}
 @media(max-width:600px){.library-toolbar:has(>.drive-title){flex-wrap:wrap;row-gap:8px}.library-toolbar>.drive-title{flex-basis:100%}}
 /* Deck editing: tools row (and the selection bar in select mode) stay pinned under the title bar while scrolling. */
-.workshop .unified-tools{position:sticky;z-index:3;top:var(--header-h,74px);background:var(--bg);padding:6px 0;margin-block:-6px;box-shadow:0 8px 10px -10px #2a3b5240}
-.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-tools-h,52px) - 6px)}
-@media(min-width:851px){.workshop .unified-tools{top:calc(var(--header-h,74px) + var(--ws-head-h,0px))}.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-head-h,0px) + var(--ws-tools-h,52px) - 6px)}}
+.workshop .unified-tools{position:sticky;z-index:3;top:calc(var(--wk-top) + var(--ws-head-h,0px));background:var(--bg);padding:6px 0;margin-block:-6px;box-shadow:0 8px 10px -10px #2a3b5240}
+.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--wk-top) + var(--ws-head-h,0px) + var(--ws-tools-h,52px) - 6px)}
+@media(max-width:850px){.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--wk-top) + var(--ws-head-h,0px))}} /* phones: while picking, the selection bar slides over the pinned tools instead of adding a row */
 /* Phones: the selection bar is one swipeable line (the tools row keeps wrapping: its drop-down menus must not be clipped). */
 /* Choice photo: magnifier button opens the full-screen viewer (the photo itself still picks the choice). */
 .choice-img{position:relative;display:inline-block;max-width:100%}
@@ -1389,9 +1429,7 @@ body[data-route=study] main{overflow-x:clip}
 }
 /* mobile deck editing: the tool row stays compact — secondary tools become icon buttons */
 @media(max-width:600px){
- .unified-tools .history-tool span,.unified-tools [data-action="work-export"] span{display:none}
- .unified-tools .history-tool,.unified-tools [data-action="work-export"]{padding-inline:10px}
-}
+ }
 /* small phones: the deck tile head keeps room for the title (export lives in deck editing / selection there) */
 .batch-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .summary-view .summary-copy{justify-content:center}
@@ -1826,7 +1864,6 @@ body[data-route=study] main{overflow-x:clip}
  .shelf-panel,.shelf-open .work-target{height:calc(100dvh - var(--header-h,64px) - var(--ws-head-h,0px) - var(--ws-tools-h,56px) - 18px);max-height:none;min-height:400px}
  .shelf-divider{height:calc(100dvh - var(--header-h,64px) - var(--ws-head-h,0px) - var(--ws-tools-h,56px) - 18px);min-height:400px}
 }
-@media(min-width:851px){.workshop:has(.work-split.shelf-open) .workshop-head p.small{display:none}}
 /* shelf cards: one slim line each — [☐][⋮⋮][#n][문제 한 줄…][유형][●][보기] (user 2026-12-12 '한 화면에 더 많이, 한 줄만') */
 .shelf-card{min-height:38px;padding:4px 6px;gap:7px;border-radius:8px}
 .shelf-card .grow{display:flex;align-items:center;gap:7px;min-width:0}
@@ -1929,8 +1966,9 @@ body[data-route=study] main{overflow-x:clip}
 .shelf-open .work-target .card-prompt-preview{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
 .shelf-tree .shelf-branch .branch-toggle .grow{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
 @media(min-width:851px) and (max-width:1099px){.study-stage>.study-arrow{width:44px}.study-stage{gap:10px}}
-/* half-screen / tablet deck editing: undo·redo become icons so the tool row stays on one line */
-@media(min-width:601px) and (max-width:1099px){.unified-tools .history-tool span{display:none}.unified-tools .history-tool{padding-inline:9px}.unified-tools .tool-separator{display:none}.unified-tools button{padding-inline:8px}}
+/* half-screen / tablet deck editing: tighter buttons and short names so the tool row stays on one line */
+@media(min-width:601px) and (max-width:1099px){.unified-tools :is(.tool-separator,.tool-chevron){display:none}.unified-tools button{padding-inline:8px}}
+@media(min-width:601px) and (max-width:1180px){.unified-tools>button:not(.attach-main) .t-long{display:none}.unified-tools>button:not(.attach-main) .t-short{display:inline}}
 /* Home list layout (2026-12-12 '새 폴더가 밑의 덱이랑 붙어 있어 위계가 안 보여'): each '+ 새 …' row hangs right under its own list,
    and the folder group and the deck group are set apart by a clear gap */
 .foldergrid.library-list{margin:12px 0 6px}
@@ -2055,8 +2093,7 @@ body[data-route=study] main{overflow-x:clip}
 /* ===== Phone deck editor (2026-12-12 '모바일 버튼이 너무 많아 → 三 뒤로') ===== */
 .unified-tools .t-short,.unified-tools .tools-more,.cardrow>.tile-more{display:none}
 @media(max-width:850px){
- .workshop .workshop-head h1{font-size:21px;line-height:1.25}
- .workshop .cardrow{grid-template-columns:40px minmax(0,1fr) auto!important;align-items:center;row-gap:4px;padding-block:8px}
+ .workshop .cardrow{grid-template-columns:40px minmax(0,1fr) auto!important;align-items:center;row-gap:4px}
  .workshop .cardrow:has(input[data-select]){grid-template-columns:24px 36px minmax(0,1fr) auto!important}
  .workshop .cardrow>.tile-more{display:inline-grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border-radius:11px;background:transparent;border:0;box-shadow:none;color:var(--muted)}
  .workshop .cardrow>.tile-more svg{width:20px;height:20px}
@@ -2074,10 +2111,7 @@ body[data-route=study] main{overflow-x:clip}
  .unified-tools .history-tool{order:5}
  .unified-tools .tools-more{display:inline-grid!important;place-items:center;order:6;width:40px;padding:0!important;margin-left:auto}
  .unified-tools .tools-more svg{width:20px;height:20px}
- .unified-tools>[data-action="select-mode"],.unified-tools>[data-action="work-export"]{display:none!important;order:8}
- .unified-tools.more-open::after{content:'';flex-basis:100%;order:7}
- .unified-tools.more-open>[data-action="select-mode"],.unified-tools.more-open>[data-action="work-export"],.unified-tools>[data-action="select-mode"][aria-expanded=true]{display:inline-flex!important;animation:dc-more-in .18s ease-out}
- .unified-tools.more-open>[data-action="work-export"] span{display:inline!important}
+ .unified-tools>[data-action="select-mode"],.unified-tools>[data-action="work-export"]{display:none!important}
  .unified-tools.more-open .tools-more{background:var(--sub)}
 }
 @media(max-width:850px){
@@ -2113,9 +2147,8 @@ body[data-route=study] main{overflow-x:clip}
 .swipe-peek .peek-end b{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--sub);font-size:28px}
 /* ===== Phone 三 → vertical menu under the button (2026-12-12 '세줄 밑에 세로로') ===== */
 @media(max-width:850px){
- .foldergrid.library-list .foldertile.more-open::after,.deckgrid.library-list .decktile.more-open .tilehead::after,.unified-tools.more-open::after{display:none!important;content:none!important}
+ .foldergrid.library-list .foldertile.more-open::after,.deckgrid.library-list .decktile.more-open .tilehead::after{display:none!important;content:none!important}
  .foldergrid.library-list .foldertile.more-open>.folder-missed,.foldergrid.library-list .foldertile.more-open>.icon:not(.grip),.deckgrid.library-list .decktile.more-open .tilehead>.icon:not(.grip),.workshop .cardrow.more-open>.ops{display:none!important}
- .unified-tools.more-open>[data-action="select-mode"]:not([aria-expanded=true]),.unified-tools.more-open>[data-action="work-export"]{display:none!important}
 }
 .tile-pop{position:fixed;z-index:60;display:flex;flex-direction:column;gap:2px;min-width:188px;max-width:calc(100vw - 16px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px #14203033,0 2px 6px #14203018;animation:dc-pop-in .16s ease-out;transform-origin:top right}
 .tile-pop.up{transform-origin:bottom right}
@@ -2356,8 +2389,7 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .cardrow .card-title-preview{font-size:1.02rem;font-weight:800;margin:2px 0 1px;color:var(--ink)}
 .cardrow .card-prompt-preview.card-prompt-sub{font-size:.86rem;font-weight:600;color:var(--muted);margin:0}
 .jump-text.has-title .jump-title{font-weight:800;font-size:1.02em}
-/* deck editor: 파일 첨부 is the main way in (green, first); 'AI용 JSON 형식 복사' beside it, on phones inside the 三 menu (user 2026-12-16) */
-.unified-tools>.attach-main{order:-2}.unified-tools>.ai-format-copy{order:-1}
+/* deck editor: 파일 첨부 is the main way in (first); 'AI용 JSON 형식 복사' stands by 내보내기, on phones inside the 三 menu (user 2026-12-16) */
 .unified-tools>.attach-main svg{stroke-width:2.4}
 .pop-item[data-action="copy-ai-format"] .t-short{display:none}.pop-item[data-action="copy-ai-format"] .t-long{display:inline!important}
 @media(max-width:600px){.unified-tools>.attach-main span.t-short{display:inline!important}.unified-tools>.ai-format-copy{display:none!important}}
