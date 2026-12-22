@@ -804,4 +804,12 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
  assert.deepEqual(A('{"format":"x","cards":[{"id":"1"},{"id":"2"}]}'),[['1','2'],false,0]);assert.deepEqual(A('{"cards":[{"id":"1"},{"id":'),[['1'],true,0]);
  assert.deepEqual(A('[{"id":"1",},{"id":"2"}]'),[['2'],false,1]);assert.deepEqual(A('고칠 게 없어요'),[[],false,0]);
  assert.deepEqual(F.wordDiff('장내 암모니아 흡수','장내 암모니아 흡수를 줄인다').at(-1)[0],'+');assert.equal(F.wordDiff('완전히 다른 글 하나 둘 셋','새로 쓴 문장 입니다 넷 다섯'),null);
+ // 바뀌는 내용 (2026-12-23): fixes in card order whatever order the AI used, new cards after them under a heading and unmarked, tables as tables, the question under a titled card
+ const B=(no,note,ex)=>({before:{id:'c'+no,type:'basic',front:'문제'+no,back:'답',note},after:{id:'c'+no,type:'basic',front:'문제'+no,back:'답',note,explanation:ex},no,error:''});
+ const html=F.reviewHTML([B(3,'','새 해설'),{before:null,after:{type:'basic',front:'새 문제',back:'새 답'},no:0,error:''},B(1,'제목 있음','| 항목 | 내용 |\n|---|---|\n| a | b |')]);
+ assert.deepEqual([...html.matchAll(/data-fix="(\d)" data-kind="(\w+)"/g)].map(m=>m[1]+m[2]),['2edit','0edit','1new']);assert.ok(html.indexOf('fix-group')>html.indexOf('data-fix="0"')&&html.includes('새로 추가되는 카드 1장'));
+ assert.ok(html.includes('<p class="fix-q ellipsis">문제1</p>')&&!html.includes('>문제3</p>'));assert.ok(html.includes('<table')&&!html.includes('|---|'));assert.ok(!/<ins>새 문제/.test(html)&&html.includes('<ins>새 해설</ins>'));
+ assert.equal(F.partRange(1,120),'51–100번');assert.equal(F.partRange(2,120),'101–120번');
+ const g=F.fixGuideHTML({name:'D',count:120,photos:false,from:1,done:[0]});assert.match(g,/data-part="0" class=" sent"/);assert.match(g,/data-part="1" class="on"/);assert.ok(!g.includes('<select'));assert.equal((g.match(/target="_blank" rel="noopener"/g)||[]).length,3);
+ assert.match(F.fixText({name:'D',ask:'x',cards:[]}),/id 말고 문제의 앞부분/);
 });
