@@ -106,7 +106,7 @@ export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
  // ↺ 처음부터 with a run still under way (every card checked, so ▶ goes back to it): starting over would drop it — ask once
  if(mode==='restart'&&run){const pick=await ctx.ask(run.given?'풀던 시험이 있어요':'풀던 학습이 있어요','<p>'+run.total+'장 중 '+run.at+'번째까지 왔어요. '+(run.given?'새로 시작하면 쓴 답이 지워져요.':'새로 시작하면 첫 카드부터 다시 봐요. 학습 기록은 그대로예요.')+'</p>',{ok:'이어서',discard:'새로 시작'});if(!pick)return;if(pick===true)mode='continue'}
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
-  cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(run)s.mode='restart';else if(!s.mode||s.mode==='restart')s.mode='continue'; /* a 처음부터 run resumes like 이어서 학습: at the first unchecked card — with none left, at the place it was left, every card in turn */s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
+  cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(run||cards.every(c=>['known','missed'].includes(ctx.state.ratings[c.id])))s.mode='restart';else if(!s.mode||s.mode==='restart')s.mode='continue'; /* a 처음부터 run resumes like 이어서 학습: at the first unchecked card — with none left, at the place it was left, every card in turn */s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
   // The deck's 랜덤 setting changed since this session began: re-order the cards not studied yet (those already seen keep their places).
   {const want=!!prefs(ctx.state,deck).random;if(!!s.random!==want){const head=s.ids.slice(0,s.i),rest=s.ids.slice(s.i);if(want){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:head}))}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...head,...rest];s.random=want}
   // sessions shuffled the old way (plain shuffle, before 2026-12-18): the cards after the current one are spread once
@@ -121,7 +121,8 @@ export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
  if(mode==='continue'&&fresh.length&&fresh.length<cards.length){const want=!!prefs(ctx.state,deck).random,rest=want?spreadShuffle(fresh,deckPos(ctx)):[...fresh];
   if(!want){await startStudy(ctx,cards,mode,deckId,{preserveOrder:true,startAt:cards.findIndex(c=>!learned(c)),random:false});return} // card numbers stay the deck's (user 2026-12-11); 다음 skips cards already checked
   const done=cards.filter(learned);await startStudy(ctx,[...done,...rest],mode,deckId,{preserveOrder:true,startAt:done.length,random:want});return}
- await startStudy(ctx,mode==='missed'?cards.filter(c=>ctx.state.ratings[c.id]==='missed'):cards,mode,deckId)
+ // every card already checked (e.g. 객관식으로 on a finished deck): 'continue' passes over checked cards, so the run ended after one card — each card comes in turn instead
+ await startStudy(ctx,mode==='missed'?cards.filter(c=>ctx.state.ratings[c.id]==='missed'):cards,mode==='continue'&&cards.length&&!fresh.length?'restart':mode,deckId)
 }
 // 폴더 전체 학습 (user 2026-12-12): every deck in the folder (sub-folders too) one after another, in library order.
 // ▶ = like a deck's ▶ 학습: starts at the first card not yet checked and 다음 passes over checked ones; 'missed' = the folder's 오답 only.
