@@ -107,7 +107,7 @@ test('sentence-based cloze keeps multiple blanks per sentence and original image
 
 import {SHORTCUTS,bindings,assignShortcut} from '../public/v2/shortcuts.mjs';
 test('shortcut defaults and overrides, duplicate prevention, backward-compatible settings',()=>{
- const s={};assert.deepEqual(SHORTCUTS.map(([k])=>bindings(s)[k]),['KeyW','KeyT','KeyQ','KeyR','KeyE','KeyF','KeyD']);assert.throws(()=>assignShortcut(s,'reveal','KeyR'),/이미 지정/);assignShortcut(s,'reveal','KeyY');assert.equal(bindings(s).reveal,'KeyY');assert.equal(bindings(s).next,'KeyT');assert.throws(()=>assignShortcut(s,'next','KeyY'),/이미 지정/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,7)
+ const s={};assert.deepEqual(SHORTCUTS.map(([k])=>bindings(s)[k]),['KeyW','KeyT','KeyQ','KeyR','KeyE','KeyF','KeyD']);assert.throws(()=>assignShortcut(s,'reveal','KeyR'),/^Error: R은 이미 ‘암기 완료’에 쓰고 있어요\.$/);assignShortcut(s,'reveal','KeyY');assert.equal(bindings(s).reveal,'KeyY');assert.equal(bindings(s).next,'KeyT');assert.throws(()=>assignShortcut(s,'next','KeyY'),/이미 ‘/);assert.throws(()=>assignShortcut(s,'next','Escape'));assert.equal(SHORTCUTS.length,7)
 });
 test('seen-only rating survives export, restore and deck reset',async()=>{
  const s=await M.migrateLegacy(old);s.ratings.c2='seen';const e=M.trashItems(s,[{kind:'card',id:'c2'}]);M.restore(s,e.id);assert.equal(s.ratings.c2,'seen');const packet=await encode(s);assert.equal((await decode(packet.manifest,k=>packet.parts[k])).ratings.c2,'seen');M.resetDeck(s,s.cards.find(c=>c.id==='c2').deckId);assert.equal(s.ratings.c2,undefined)
@@ -146,7 +146,7 @@ test('note survives staged copy and final save',async()=>{
 });
 
 import {eventCode} from '../public/v2/shortcuts.mjs';
-test('Shift shared shortcut',()=>{const settings={};assignShortcut(settings,'reveal','Shift');assert.equal(bindings(settings).reveal,'Shift');assert.equal(eventCode({code:'ShiftLeft',shiftKey:true}),'Shift');assert.equal(eventCode({code:'ShiftRight',shiftKey:true}),'Shift');assert.equal(eventCode({code:'KeyA',shiftKey:true}),null);assert.throws(()=>assignShortcut(settings,'next','Shift'),/이미 지정/)});
+test('Shift shared shortcut',()=>{const settings={};assignShortcut(settings,'reveal','Shift');assert.equal(bindings(settings).reveal,'Shift');assert.equal(eventCode({code:'ShiftLeft',shiftKey:true}),'Shift');assert.equal(eventCode({code:'ShiftRight',shiftKey:true}),'Shift');assert.equal(eventCode({code:'KeyA',shiftKey:true}),null);assert.throws(()=>assignShortcut(settings,'next','Shift'),/이미 ‘/)});
 
 import {batchParts,MAX_WRITE_BYTES,MAX_WRITES,refsOf} from '../public/v2/storage.mjs';
 test('large sync stages bounded transactions and publishes only complete snapshots',async()=>{

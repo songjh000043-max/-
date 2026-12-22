@@ -51,8 +51,9 @@ test('progress merges viewed-only into unlearned; custom shortcut persists',asyn
  await expect(page.locator('.decktile .progress-track')).toHaveAttribute('aria-label','암기 완료 1장, 오답 1장, 미학습 2장');await expect(page.locator('.decktile .progress-percent')).toHaveText(['25%','25%']);await expect(page.locator('.decktile .deck-title-group .deck-total')).toHaveText('2 / 4');await expect(page.locator('.decktile .progress-legend')).toHaveCount(0);await expect(page.locator('.decktile')).not.toContainText('평가한 카드');await expect(page.locator('.decktile [data-action="open-deck"]')).toHaveAttribute('aria-label','덱 편집');await expect(page.locator('.decktile .studybuttons button').first()).toHaveCSS('flex-direction','row');await expect(page.locator('.decktile')).not.toContainText('확인만 함');
  await page.locator('[data-nav="settings"]').click();
  await page.locator('[data-action="bind-shortcut"][data-key-action="next"]').click();
- await page.keyboard.press('KeyY');await expect(page.locator('#toast')).toContainText('이미 지정된 키');
- await page.locator('[data-action="reset-shortcuts"]').click();await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('W')
+ await page.keyboard.press('KeyY');await expect(page.locator('#toast')).toContainText('Y는 이미 ‘정답 보기 / 다시 풀기’에 쓰고 있어요.');
+ await page.locator('[data-action="reset-shortcuts"]').click();await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('W');
+ await page.locator('#toast button').click();await expect(page.locator('[data-key-action="reveal"] kbd')).toHaveText('Y') // the keys the user had chosen come back
 });
 
 test('consolidated card chooser, direct creation buttons and data import',async({page})=>{
@@ -95,7 +96,7 @@ test('list drag retains row dimensions, one-shot sort permits drag, and favorite
 const r=await first.boundingBox(),h=await handle.boundingBox(),z=await last.boundingBox();
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+z.height*.75,{steps:15});const ghost=page.locator('.drag-ghost');await expect(ghost).toBeVisible();const box=await ghost.boundingBox();expect(box.height).toBeLessThan(r.height+8);await page.mouse.up();await expect(ghost).toHaveCount(0);await expect(page.locator('.decktile h3')).toHaveText(['Bravo','Zulu','Alpha']);
  await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="star"]').click();await page.locator('[data-nav="favorites"]').click();await expect(page.locator('.resultrow')).toHaveCount(1);await expect(page.locator('.resultrow')).toContainText('Bravo question');const icon=await page.locator('.resultrow :is(.result-icon,.result-thumb)').first().boundingBox();expect(icon.width).toBeLessThanOrEqual(56); /* a card row's picture / type box stays small (2026-12-20) */await page.locator('[data-nav="home"]').click();
- await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="delete"]').evaluate(e=>e.click()); /* CI only: the tray sometimes folds again right after the 즐겨찾기 → 홈 move, so the press goes straight to the button */await expect(page.locator('#modalOK')).toHaveText('삭제');await expect(page.locator('#modalOK')).toHaveCSS('color','rgb(255, 255, 255)');await page.locator('#modal .modal-cancel').click();await page.locator('[data-nav="settings"]').click();await expect(page.locator('h1')).toHaveText('설정')
+ await page.locator('.decktile').first().locator('.tile-more').click();await page.locator('.decktile').first().locator('[data-action="delete"]').evaluate(e=>e.click()); /* CI only: the tray sometimes folds again right after the 즐겨찾기 → 홈 move, so the press goes straight to the button */await expect(page.locator('#modalTitle')).toHaveText('‘Bravo’을(를) 지울까요?');await expect(page.locator('#modalOK')).toHaveText('휴지통으로');await expect(page.locator('#modalOK')).not.toHaveClass(/danger/);await page.locator('#modal .modal-cancel').click();await page.locator('[data-nav="settings"]').click();await expect(page.locator('h1')).toHaveText('설정')
 });
 
 test('workshop stays local until final commit, resumes and copies cards without changing source',async({page})=>{
@@ -1434,6 +1435,7 @@ test('flashcard: tapping the card shows the answer and tapping again the questio
  await open(page);const state={schema:2,folders:[],decks:[{id:'d',name:'Tap D',folderId:null,color:'none',description:''}],cards:[{id:'a',deckId:'d',type:'basic',front:'Front A',back:'Back A'},{id:'b',deckId:'d',type:'mcq',front:'Pick B',back:'',options:['x','B','z'],correctIndex:1},{id:'c',deckId:'d',type:'basic',front:'Front C',back:'Back C'}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('Front A');
+ await page.locator('#toast').click({position:{x:8,y:8}});await expect(page.locator('#toast')).toBeHidden(); // 백업 복원's own message
  const q=page.locator('.active-study>.study-stage>.question');const tap=async()=>{const b=await q.boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height-30)};
  await tap();await expect(page.locator('.prompt')).toHaveText('Back A');await tap();await expect(page.locator('.prompt')).toHaveText('Front A');
  await page.evaluate(()=>{const t=document.querySelector('#toast');t.textContent='작업에 실패했습니다.';t.hidden=false});await page.locator('#toast').click();await expect(page.locator('#toast')).toBeHidden();
@@ -2084,4 +2086,21 @@ test('trash: restoring in any ticking order puts a card back in its deck, purged
  await page.locator('[data-action="restore"][data-id="t3"]').click();await expect(page.locator('#toast')).toContainText('원래 폴더가 없어 홈에 복원했어요');
  await box('t0').check();await box('t1').check();await box('t2').check();await page.locator('[data-action="purge"][data-id="t0"]').click();await page.locator('#modalOK').click();await expect(page.locator('.trash-bar strong')).toHaveText('2개 선택');
  await page.locator('[data-action="trash-restore-selected"]').click();await expect(page.locator('#main .empty')).toBeVisible();await navTo(page,'home');await expect(page.locator('.decktile h3').filter({hasText:'복구된 카드'})).toHaveCount(0);await expect(page.locator('.decktile').filter({hasText:'덱 하나'})).toContainText('0 / 1');
+});
+test('백업 복원: a broken file is refused in Korean, the window says what changes to what, and 실행 취소 brings the library back (2026-12-23)',async({page})=>{
+ await open(page);await make(page,'deck','Keep me');await startEditor(page);await page.locator('#frontEditor').fill('QK');await page.locator('#backEditor').fill('AK');await save(page);await finishDeck(page);
+ await navTo(page,'settings');const pick=(text)=>page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(text)}),toast=page.locator('#toast');
+ for(const bad of ['{"a":','{}','[]']){await pick(bad);await expect(toast).toContainText('백업 파일을 읽을 수 없어요');await expect(page.locator('#modal')).not.toBeVisible();await toast.click();await expect(toast).toBeHidden()}
+ await pick('{"cards":[]}');await expect(page.locator('#modalBody')).toContainText('덱 1개 · 카드 1장');await expect(page.locator('#modalBody')).toContainText('덱 0개 · 카드 0장');await expect(page.locator('#modalBody strong')).toContainText('백업 파일에 카드가 없어요');
+ const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#modalDiscard').click()]);expect(file.suggestedFilename()).toContain('backup');await expect(page.locator('#modal')).toBeVisible();
+ await page.locator('#modalOK').click();await expect(page.locator('.decktile')).toHaveCount(0);await toast.getByRole('button',{name:'실행 취소'}).click();await expect(page.locator('.decktile')).toContainText('Keep me');
+ await page.reload();await expect(page.locator('.decktile')).toContainText('Keep me');
+});
+test('a message never covers the study buttons; an icon button names itself at once (2026-12-23)',async({page})=>{
+ await open(page);await make(page,'deck','Toast');for(const n of [1,2]){await startEditor(page);await page.locator('#frontEditor').fill('Q'+n);await page.locator('#backEditor').fill('A'+n);await save(page)}await finishDeck(page);
+ await page.locator('#guide').hover();await expect(page.locator('.float-tip')).toContainText('튜토리얼');
+ for(const size of [{width:1280,height:800},{width:390,height:844}]){await page.setViewportSize(size);await page.locator('.decktile [data-action="study"][data-mode="continue"]').first().evaluate(e=>e.click());await expect(page.locator('.study-dock')).toBeVisible();
+  await page.locator('[data-pref="random"]').first().evaluate(e=>e.click());await expect(page.locator('#toast')).toBeVisible();await page.waitForTimeout(400);
+  expect(await page.evaluate(()=>document.querySelector('.study-dock').getBoundingClientRect().top-document.querySelector('#toast').getBoundingClientRect().bottom)).toBeGreaterThan(0);
+  await navTo(page,'home')}
 });
