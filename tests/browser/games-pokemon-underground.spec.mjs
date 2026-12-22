@@ -530,3 +530,28 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
   }
   expect(errors).toEqual([]);
 });
+
+test('화면: 사파리 중이거나 배틀 중이면 탐험세트를 써도 내려가지 않는다', async ({ page }) => {
+  const { errors, visit, region } = await boot(page, 'dc-game:pokemon:ug-lock');
+  const kit = { bag: { 'explorer-kit': 1 }, underground: { hasKit: true } };
+  const tryKit = async (reason) => {
+    await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+    await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
+    await page.locator('[data-pk-bag-peek="item:explorer-kit"]').getByRole('button', { name: '사용' }).click();
+    await expect(page.getByText(reason)).toBeVisible();
+    await expect(page.locator('[data-pk-modal="underground"]')).toHaveCount(0);
+  };
+  const stageId = 'ch07_pastoria_gym';
+  await visit(stageId, { ...kit, safari: { active: true, zone: 1, balls: 30, steps: 30, dailySeed: '', dailyRareByZone: [], scopeUses: 0, scopeZones: [], caughtKeys: [], stageId } });
+  await tryKit('사파리 게임을 마치면');
+  await page.getByRole('button', { name: /야생 찾기/ }).click();
+  await expect.poll(async () => (await region()).activeBattle?.special?.kind).toBe('safari');
+  await expect(page.locator('[data-pk-safari-act="ball"]')).toBeEnabled();
+  await tryKit('배틀 중에는 지하통로로');
+  await visit(stageId, { ...kit, safari: { active: false } });
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
+  await page.locator('[data-pk-bag-peek="item:explorer-kit"]').getByRole('button', { name: '사용' }).click();
+  await expect(page.locator('[data-pk-modal="underground"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
