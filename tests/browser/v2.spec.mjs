@@ -630,6 +630,18 @@ test('menu cursor slides and selection mode animates only on entering and leavin
  await page.emulateMedia({reducedMotion:'reduce'});await clear();await navTo(page,'home');await expect(page.locator('#nav [aria-current="page"]')).toHaveAttribute('data-nav','home');expect(await motions()).toEqual([])
 });
 
+test('a button pressed while its page still glides in is not lost, and 선택 slides the titles over instead of jumping (2026-12-23)',async({page})=>{
+ await page.setViewportSize({width:1440,height:850});await page.emulateMedia({reducedMotion:'no-preference'});await open(page);await make(page,'folder','Glide folder');const row=page.locator('.foldertile h3').first();
+ // held in the middle of the glide: the motion waits under the pointer, the button stays there, the click lands
+ await navTo(page,'settings');await page.locator('[data-nav="home"]').evaluate(el=>el.click());
+ const held=await page.evaluate(async()=>{while(!document.getAnimations().some(q=>q.id==='menu-enter'))await new Promise(requestAnimationFrame);await new Promise(r=>setTimeout(r,40));const b=document.querySelector('.toolbar [data-action="select-mode"]'),x=()=>b.getBoundingClientRect().left,a=x();b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,button:0}));const c=x();await new Promise(r=>setTimeout(r,80));const d=x();dispatchEvent(new PointerEvent('pointerup',{pointerId:1}));await new Promise(r=>setTimeout(r,450));return{jump:Math.abs(c-a),drift:Math.abs(d-c),left:document.getAnimations().filter(q=>q.id==='menu-enter').length}});
+ expect(held.jump).toBeLessThan(3);expect(held.drift).toBeLessThan(3);expect(held.left).toBe(0);
+ await page.locator('[data-action="layout"][data-value="list"]').click();await page.waitForTimeout(450);
+ for(const _ of [1,2]){const x0=(await row.boundingBox()).x;
+  const step=await page.evaluate(async()=>{const x=()=>document.querySelector('.foldertile h3').getBoundingClientRect().left,from=x();document.querySelector('.selectionbar [data-action="select-mode"],[data-action="select-mode"]').click();await new Promise(r=>setTimeout(r,0));const a=document.getAnimations().filter(q=>q.id==='selection-shift');a.forEach(q=>{q.pause();q.currentTime=0});const first=x();a.forEach(q=>q.play());return{n:a.length,first:Math.abs(first-from)}});
+  expect(step.n).toBeGreaterThan(0);expect(step.first).toBeLessThan(2);await page.waitForTimeout(350);expect(Math.abs((await row.boundingBox()).x-x0)).toBeGreaterThan(10)}
+ await expect(page.locator('.bar-leaving,.selectionbar')).toHaveCount(0);
+});
 test('sidebar indicator stays mounted and moves continuously even when interrupted',async({page})=>{
  await page.setViewportSize({width:1440,height:850});await page.emulateMedia({reducedMotion:'no-preference'});await open(page);
  const cursor=page.locator('#nav .nav-cursor'),home=page.locator('#nav [data-nav="home"]');

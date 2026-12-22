@@ -310,7 +310,7 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
 /* Phone list view is intentionally denser than the card grid. Keep all actions and
    accessible counts; use compact two-line rows instead of full-width card stacks. */
 @media(max-width:600px){
- .deckgrid.library-list{gap:0;overflow:hidden}
+ .deckgrid.library-list{gap:0;overflow:clip}
  .library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-areas:"intro intro" "progress actions";column-gap:8px;row-gap:2px;padding:3px 8px 5px;border-left-width:3px;align-items:center}
  .library-list .deck-intro{grid-area:intro;gap:0}
  .library-list .decktile .tilehead{gap:0;min-height:30px}
@@ -2801,6 +2801,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 }
 /* instant name bubble for icon-only buttons (native title waits ~1s, user 2026-12-19 '바로 뜨게'): .float-tip, filled by tooltips.mjs and the row tray in drag.mjs */
 .selectionbar,.selectionbar .sel-tools{overflow:visible}
+.bar-leaving{position:absolute;left:0;overflow:hidden;pointer-events:none}
 /* 주관식 without a photo (flash / text cards on the shared screen): question in the middle, big; the answer row comes up under it */
 .question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){margin-top:auto;text-align:center;font-size:clamp(20px,2.4vw,32px);font-weight:750;line-height:1.4;max-width:min(100%,46em);align-self:center;text-wrap:balance}
 .question.study-type-image.no-photo .study-question-body>:last-child{margin-bottom:auto}
@@ -3142,7 +3143,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.75
 #tour .tour-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:12px 0 12px}
 #tour .tour-foot button{min-height:36px;border-radius:11px;padding:0 14px;font-weight:800}
 #tour .tour-enter{color:var(--muted);font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:2px 6px;order:-1}
-#tour .tour-foot.wait{gap:8px;color:var(--muted);font-size:12.5px;font-weight:700}
+#tour .tour-foot.wait{min-height:36px;gap:8px;color:var(--muted);font-size:12.5px;font-weight:700}
 #tour .tour-wait{display:inline-flex;gap:4px}#tour .tour-wait i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35;animation:tour-dot 1.2s infinite}
 #tour .tour-wait i:nth-child(2){animation-delay:.15s}#tour .tour-wait i:nth-child(3){animation-delay:.3s}
 @keyframes tour-dot{0%,60%,100%{opacity:.25;transform:none}30%{opacity:1;transform:translateY(-2px)}}
