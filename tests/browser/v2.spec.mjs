@@ -1440,7 +1440,7 @@ test('deck editor and composer use the same choice rows as quick edit: the answe
 
 test('writing cards by keyboard: the question box is ready, Cmd/Ctrl+Enter goes on with the same type, 표시·자르기 is one press from quick edit (2026-12-23)',async({page})=>{
  await open(page);await make(page,'deck','Keyboard');await page.locator('[data-action="write-cards"]').click();const f=(r,k)=>page.locator('[data-row="'+r+'"][data-field="'+k+'"]');
- await expect(f(0,'front')).toBeFocused();await expect(page.locator('[data-action="work-export"]')).toBeDisabled();await f(0,'type').selectOption('mcq');await f(0,'front').fill('Q1');const c=page.locator('.bulk-card').first();
+ await expect(f(0,'front')).toBeFocused();await expect(page.locator('[data-action="work-export"]:not([disabled])')).toHaveCount(0); /* nothing to export while writing (an empty deck has no button at all) */await f(0,'type').selectOption('mcq');await f(0,'front').fill('Q1');const c=page.locator('.bulk-card').first();
  await c.locator('[data-cr-text]').first().fill('one\nline');await expect(f(0,'options')).toHaveValue('one line');await c.locator('[data-cr-text]').nth(1).fill('B');await c.locator('[data-cr-correct]').nth(1).click();
  await c.locator('[data-cr-text]').nth(1).press('Control+Enter');await expect(page.locator('.bulk-card')).toHaveCount(2);await expect(c.locator('.cr-row')).toHaveCount(2);await expect(f(1,'front')).toBeFocused();await expect(f(1,'type')).toHaveValue('mcq');
  await page.keyboard.press('Control+Enter');await expect(page.locator('.bulk-card')).toHaveCount(2); // an empty card is not left behind by another one

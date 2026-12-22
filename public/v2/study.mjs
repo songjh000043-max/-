@@ -106,6 +106,9 @@ export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
  const deck=ctx.state.decks.find(d=>d.id===deckId);if(!deck)return ctx.toast('덱이 없습니다.');const cards=ctx.state.cards.filter(c=>c.deckId===deckId),valid=new Set(cards.map(c=>c.id)),saved=ctx.state.settings.sessions?.[deckId],run=openRun(ctx.state,deckId);
  // ↺ 처음부터 with a run still under way (every card checked, so ▶ goes back to it): starting over would drop it — ask once
  if(mode==='restart'&&run){const pick=await ctx.ask(run.given?'풀던 시험이 있어요':'풀던 학습이 있어요','<p>'+run.total+'장 중 '+run.at+'번째까지 왔어요. '+(run.given?'새로 시작하면 쓴 답이 지워져요.':'새로 시작하면 첫 카드부터 다시 봐요. 학습 기록은 그대로예요.')+'</p>',{ok:'이어서',discard:'새로 시작'});if(!pick)return;if(pick===true)mode='continue'}
+ // 오답 복습 takes the deck's place in 이어서 학습: an exam left in the middle would lose the answers written but not graded yet — ask once (2026-12-23)
+ if(mode==='missed'&&saved&&!saved.complete&&!saved.batchGraded&&prefs(ctx.state,deck).gradingMode==='batch'){const n=Object.entries(saved.attempts||{}).filter(([id,a])=>valid.has(id)&&a&&!a.submitted&&(a.selectedIndices?.length||String(a.answer||'').trim()||(a.blanks||[]).some(v=>String(v||'').trim()))).length;
+  if(n){const pick=await ctx.ask('풀던 시험이 있어요','<p>쓴 답 '+n+'개가 아직 채점되지 않았어요. 오답 복습을 시작하면 그 답이 지워져요.</p>',{ok:'시험 이어서',discard:'오답 복습'});if(!pick)return;if(pick===true)mode='continue'}}
  if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
   cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(run||cards.every(c=>['known','missed'].includes(ctx.state.ratings[c.id])))s.mode='restart';else if(!s.mode||s.mode==='restart')s.mode='continue'; /* a 처음부터 run resumes like 이어서 학습: at the first unchecked card — with none left, at the place it was left, every card in turn */s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
   // The deck's 랜덤 setting changed since this session began: re-order the cards not studied yet (those already seen keep their places).
@@ -1181,7 +1184,8 @@ export async function studyChange(ctx,x){
   if(ctx.session===s&&ctx.route==='study')ctx.draw();return true
  }
  if(x.dataset.prefScope==='study'&&['autoCorrectQuiz','autoCorrectCard'].includes(x.dataset.pref)){
-  const key=x.dataset.pref,value=x.checked,prior=prefs(ctx.state,null)[key];if(ctx.locked||!s||s.busy){x.checked=prior;return true}
+  const key=x.dataset.pref,value=x.checked,prior=prefs(ctx.state,null)[key];if(ctx.locked||!s){x.checked=prior;return true}
+  if(s.busy){await whenIdle(s);if(ctx.session!==s||ctx.route!=='study'||ctx.locked)return true} // flipped while the answer was still being drawn: it used to snap back unsaid — now it waits that moment out
   cancelAuto();
   try{await ctx.mutate(state=>{state.settings[key]=value},{render:false})}catch(err){if(x.isConnected)x.checked=prefs(ctx.state,null)[key];throw err}
   if(ctx.session===s&&ctx.route==='study'){
