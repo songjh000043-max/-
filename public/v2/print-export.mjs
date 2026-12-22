@@ -11,7 +11,11 @@ const imgs=(s,refs,cls='pq-img')=>(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(
 const gallery=(s,refs)=>{const n=(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).length;return n?'<div class="pq-imgs'+(n>1?' multi':'')+'" style="--pq-cols:'+(n>1?2:1)+'">'+imgs(s,refs)+'</div>':''};
 const text=t=>hasTable(t)?explanationHtml(String(t).trim()):esc(String(t??'').trim()).replace(/\n/g,'<br>');
 const clozeParts=front=>{const blanks=[];let n=0;const q=esc(String(front||'')).replace(/\{\{([^{}]*)\}\}/g,(_,a)=>{blanks.push(a);n++;return '<span class="pq-blank"><i>'+n+'</i></span>'}).replace(/\n/g,'<br>');return {q,blanks}};
-function item(s,c,no){
+// 사진 가리기 on a sheet without the answer beside it: the covers are drawn over the photo ('?' = the one asked)
+const covered=(s,c)=>'<div class="pq-imgs">'+(c.frontMedia||[]).map((r,i)=>{const u=mediaUrl(s,r);if(!u)return'';const im='<img class="pq-img" src="'+esc(u)+'" alt="">',on=i===(c.maskImageIndex||0)?c.masks||[]:[],pc=v=>Math.max(0,Math.min(1,Number(v)||0))*100+'%';
+ return '<div class="pq-occ">'+im+on.map((m,k)=>'<i style="left:'+pc(m.x)+';top:'+pc(m.y)+';width:'+pc(m.w)+';height:'+pc(m.h)+(m.shape==='ellipse'?';border-radius:50%':'')+'">'+(k===(c.targetMask??0)?'?':'')+'</i>').join('')+'</div>'}).join('')+'</div>';
+// part: '' = the row with the answer beside the question · 'q' = the question alone · 'a' = the answer alone (정답 맨 뒤에)
+function item(s,c,no,part=''){
  let q='',a='';const exp=String(c.explanation||'').trim(),note=String(cardInfo(c)||'').trim(),labs=String(c.labs||'').trim();
  if(c.type==='mcq'){
   const opts=Array.isArray(c.options)?c.options:[],right=new Set(answerIndices(c)),notes=optionNotesFor(c,opts.length)||[],om=Array.isArray(c.optionMedia)?c.optionMedia:[];
@@ -23,8 +27,8 @@ function item(s,c,no){
   const {q:stem,blanks}=clozeParts(c.front);q='<div class="pq-stem">'+stem+'</div>'+gallery(s,c.frontMedia);
   a='<ol class="pq-blanks">'+blanks.map((b,i)=>'<li><i>'+(i+1)+'</i>'+text(b)+'</li>').join('')+'</ol>'+(String(c.back||'').trim()?'<div class="pq-key-text">'+text(c.back)+'</div>':'');
  }else if(c.type==='occlusion'){
-  q='<div class="pq-stem">'+(text(c.front)||'사진 가리기 카드')+'</div>'+gallery(s,c.originalMedia?.length?c.originalMedia:c.frontMedia);
-  a='<div class="pq-key-text">'+(text(c.back)||'<span class="pq-muted">사진에서 가린 부분이 정답</span>')+'</div>';
+  q='<div class="pq-stem">'+(text(c.front)||'사진 가리기 카드')+'</div>'+(part==='q'&&c.frontMedia?.length&&c.masks?.length?covered(s,c):gallery(s,c.originalMedia?.length?c.originalMedia:c.frontMedia));
+  a='<div class="pq-key-text">'+(text(c.back)||'<span class="pq-muted">사진에서 가린 부분이 정답</span>')+'</div>'+(part==='a'?imgs(s,c.originalMedia?.length?c.originalMedia:c.frontMedia,'pq-img small'):'');
  }else{
   q='<div class="pq-stem">'+text(c.front)+'</div>'+gallery(s,c.frontMedia);
   const acc=(Array.isArray(c.accepted)?c.accepted:[]).filter(x=>String(x).trim());
@@ -33,10 +37,15 @@ function item(s,c,no){
  if(labs)q+='<div class="pq-labs">'+text(labs)+'</div>';
  if(note)q='<div class="pq-title">'+text(note)+'</div>'+q; // 카드 제목·출처 first, above the question (user 2026-12-18)
  if(exp)a+='<div class="pq-exp">'+explanationHtml(exp)+'</div>';
- return '<section class="pq"><div class="pq-q"><b class="pq-no">'+no+'.</b><div class="pq-body">'+q+'</div></div><div class="pq-a"><span class="pq-a-label">정답</span>'+a+'</div></section>'}
-export function printSheetHTML(s,groups){
+ if(part==='a')return '<section class="pq pq-solo pq-ans"><b class="pq-no">'+no+'.</b><div class="pq-a">'+a+'</div></section>';
+ return '<section class="pq'+(part?' pq-solo':'')+'"><div class="pq-q"><b class="pq-no">'+no+'.</b><div class="pq-body">'+q+'</div></div>'+(part?'':'<div class="pq-a"><span class="pq-a-label">정답</span>'+a+'</div>')+'</section>'}
+// back (2026-12-23): the questions alone first, every deck's answers by number at the very end, so the sheet can be solved on paper
+export function printSheetHTML(s,groups,{back=false}={}){
  const today=new Date(),date=today.getFullYear()+'.'+String(today.getMonth()+1).padStart(2,'0')+'.'+String(today.getDate()).padStart(2,'0');
- return groups.filter(g=>g.cards.length).map((g,gi)=>'<article class="pq-deck'+(gi?' pq-break':'')+'"><header class="pq-head"><div><h1>'+esc(g.name)+'</h1>'+(String(g.description||'').trim()?'<p>'+text(g.description)+'</p>':'')+'</div><div class="pq-meta">문제 '+g.cards.length+'개 · '+date+'</div></header>'
+ const live=groups.filter(g=>g.cards.length);
+ if(back){const head=(t,sub,meta)=>'<header class="pq-head"><div><h1>'+esc(t)+'</h1>'+sub+'</div><div class="pq-meta">'+meta+'</div></header>',page=(g,first,h,part)=>'<article class="pq-deck'+(first?'':' pq-break')+'">'+h+g.cards.map((c,i)=>item(s,c,i+1,part)).join('')+'</article>';
+  return live.map((g,i)=>page(g,!i,head(g.name,String(g.description||'').trim()?'<p>'+text(g.description)+'</p>':'','문제 '+g.cards.length+'개 · '+date),'q')).join('')+live.map(g=>page(g,false,head('정답 · 해설',live.length>1?'<p>'+esc(g.name)+'</p>':'',g.cards.length+'개'),'a')).join('')}
+ return live.map((g,gi)=>'<article class="pq-deck'+(gi?' pq-break':'')+'"><header class="pq-head"><div><h1>'+esc(g.name)+'</h1>'+(String(g.description||'').trim()?'<p>'+text(g.description)+'</p>':'')+'</div><div class="pq-meta">문제 '+g.cards.length+'개 · '+date+'</div></header>'
   +'<div class="pq-cols"><span>문제</span><span>정답 · 해설</span></div>'+g.cards.map((c,i)=>item(s,c,i+1)).join('')+'</article>').join('')}
 // Every question fits on one page (user 2026-12-21 '적어도 한 문제가 한 페이지 안에', '첫 페이지가 그냥 비어'): a question taller than a page used
 // to jump whole to the next page (leaving page 1 empty under the title) and still run over. The sheet is laid out at the printed width first; a row
@@ -53,10 +62,10 @@ function fitSheet(el){el.classList.add('pq-measure');el.style.width=PAGE_W+'px';
  try{for(const d of el.querySelectorAll('.pq-deck')){const top=[d.querySelector('.pq-head'),d.querySelector('.pq-cols')].reduce((t,x)=>t+(x?x.getBoundingClientRect().height:0),0),B=PAGE_H-top-14;for(const pq of d.querySelectorAll('.pq'))fitRow(pq,B)}}
  finally{el.classList.remove('pq-measure');el.style.width=''}}
 // Lay the sheet out and open the print dialog; the page title becomes the PDF's default file name.
-export async function printDecks(s,groups){
+export async function printDecks(s,groups,{back=false}={}){
  const live=groups.filter(g=>g.cards.length);if(!live.length)return false;
  let el=document.getElementById('printArea');if(!el){el=document.createElement('div');el.id='printArea';document.body.append(el)}
- el.innerHTML=printSheetHTML(s,live);const root=document.documentElement,title=document.title;
+ el.innerHTML=printSheetHTML(s,live,{back});const root=document.documentElement,title=document.title;
  document.title=(live.length===1?live[0].name:live[0].name+' 외 '+(live.length-1)+'개 덱')+' 문제지';root.classList.add('printing');
  const done=()=>{root.classList.remove('printing');document.title=title;el.innerHTML='';removeEventListener('afterprint',done)};
  addEventListener('afterprint',done);

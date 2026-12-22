@@ -355,7 +355,7 @@ test('remote history pagination preserves descending revisions and requests the 
  const remote=makeRemote(api,null,'u');assert.deepEqual(await remote.listHistory({before:8,limit:41}),[{revision:7,savedAt:123,decks:2,cards:3}]);assert.deepEqual(calls[0].slice(1),[['order','revision','desc'],['after',8],['limit',41]]);
 });
 
-import {libraryStats,colorFilterOptions,searchItems,openRun,recentFolder} from '../public/v2/library-ui.mjs';
+import {libraryStats,colorFilterOptions,searchItems,openRun,recentFolder,todayCount} from '../public/v2/library-ui.mjs';
 test('library stats count descendants once and use evaluated cards rather than views or event count',()=>{
  const s={folders:[{id:'p',parentId:null},{id:'c',parentId:'p'},{id:'other',parentId:null}],decks:[{id:'a',folderId:'p'},{id:'b',folderId:'c'},{id:'d',folderId:'other'}],cards:[{id:'1',deckId:'a'},{id:'2',deckId:'b'},{id:'3',deckId:'b'},{id:'4',deckId:'b'},{id:'5',deckId:'d'}],ratings:{'1':'known','2':'missed','3':'seen','5':'known'}};
  assert.deepEqual(libraryStats(s,'p'),{decks:2,cards:4,rated:2,pct:50});
@@ -894,3 +894,12 @@ test('recentFolder: the last folder leads until a deck is studied on its own or 
  assert.equal(recentFolder(s(),last).folder.id,'f');assert.equal(recentFolder(s(),last).time,120);assert.equal(recentFolder(s({folders:[]}),last),null);assert.equal(recentFolder(s(),null),null);
  assert.equal(recentFolder(s({events:[{id:'y',time:130}]}),last),null);assert.equal(recentFolder(s({settings:{sessions:{d:{savedAt:130}}}}),last),null);
 });
+
+test('오늘 푼 장수: different cards rated since midnight; yesterday, plain views and a clock ahead do not count',()=>{const now=new Date(2026,11,23,14).getTime(),mid=new Date(2026,11,23).getTime(),ev=(id,rating,time)=>({id,rating,time});
+ assert.equal(todayCount({events:[ev('a','known',mid),ev('a','missed',now-1),ev('b','missed',now),ev('c','known',mid-1),ev('d','seen',now-5),ev('e','known',now+1)]},now),2);assert.equal(todayCount({events:[]},now),0);assert.equal(todayCount({},now),0)});
+
+test('PDF 문제지 정답 맨 뒤에: the questions carry no answer, the answers follow by number after every deck; a covered photo stays covered',async()=>{const {printSheetHTML}=await import('../public/v2/print-export.mjs');
+ const u='data:image/png;base64,AA',s={media:{p:{data:u}}},g=[{name:'D1',cards:[{type:'mcq',front:'Q1',options:['Aa','Bb'],correctIndices:[1],explanation:'why1'},{type:'occlusion',front:'Q2',back:'Hidden',frontMedia:['p'],masks:[{x:.1,y:.1,w:.2,h:.2},{x:.5,y:.5,w:.2,h:.2}],targetMask:1}]},{name:'D2',cards:[{type:'cloze',front:'{{Zed}} x',back:''}]}];
+ const html=printSheetHTML(s,g,{back:true}),at=html.indexOf('정답 · 해설'),q=html.slice(0,at),a=html.slice(at);assert.ok(at>0);for(const x of ['why1','Hidden','Zed','pq-key','pq-a"'])assert.ok(!q.includes(x),x);for(const x of ['Q1','Q2','D2'])assert.ok(q.includes(x),x);
+ assert.equal((q.match(/<i style=/g)||[]).length,2);assert.match(q,/<\/i><i style="[^"]*">\?<\/i>/);for(const x of ['②','why1','Hidden','Zed','D1','D2'])assert.ok(a.includes(x),x);
+ const plain=printSheetHTML(s,g);assert.ok(plain.indexOf('why1')<plain.indexOf('Q2'));assert.ok(!plain.includes('pq-solo'))});

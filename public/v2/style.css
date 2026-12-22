@@ -1261,6 +1261,8 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 /* study share dialog */
 .share-options{display:grid;gap:8px}
 .share-option{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left;border-radius:14px;min-height:56px}
+/* PDF 문제지: 정답 옆에 | 정답 맨 뒤에 sits inside the same box, under its text */
+.share-pdf{position:relative}.share-pdf .share-option{align-items:start;padding-bottom:58px}.share-pdf .fav-sort{position:absolute;left:54px;bottom:12px;width:auto}.share-pdf .fav-sort button{flex:none;min-height:30px;padding:4px 12px;font-size:12.5px}
 .share-option svg{width:22px!important;height:22px!important;color:var(--sky-ink)}
 .share-option strong{display:block;font-size:14.5px}.share-option small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--muted);white-space:normal}
 /* flashcards with photos: photos shrink so question + photo + answer fit on one screen (fitText sets --fit-img-h) */
@@ -1899,6 +1901,15 @@ body[data-route=study] main{overflow-x:clip}
 #printArea .text-table th{background:#eef0f3!important;font-weight:700}
 #printArea .pq-title{font-size:8.5pt;font-weight:700;color:#555;margin-bottom:2px}
 #printArea .pq-muted{color:#777}
+/* 정답 맨 뒤에 (2026-12-23): the question over the whole width, then the answers by number */
+#printArea .pq-solo{grid-template-columns:minmax(0,1fr)}
+#printArea .pq-solo .pq-q{padding:9px 0 12px}
+#printArea .pq-ans{grid-template-columns:auto minmax(0,1fr);gap:6px;padding:6px 0 7px}
+#printArea .pq-ans .pq-a{padding:0;border:0;background:none}
+#printArea .pq-ans .pq-key{display:inline;font-size:11pt}#printArea .pq-ans .pq-key+.pq-key-text{display:inline;margin-left:6px}
+#printArea .pq-occ{position:relative;width:fit-content;max-width:100%}
+#printArea .pq-occ .pq-img{display:block;width:auto;height:auto;max-height:var(--pq-ih,62mm)}
+#printArea .pq-occ i{position:absolute;display:grid;place-items:center;overflow:hidden;background:#d9d9d9;border:1px solid #111;font-style:normal;font-weight:800;font-size:9pt}
 /* phones, 목록형 folder rows: name gets the whole first line, [▶ 학습] + icons go to the line below (the ▶ 학습 pill squeezed the name into one letter per line, 2026-12-12) */
 @media(max-width:850px){
  .foldergrid.library-list .foldertile{flex-wrap:wrap;row-gap:2px;align-items:center}
@@ -2855,7 +2866,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .recent-study{grid-template-columns:minmax(0,1fr) minmax(120px,22%) auto;gap:6px 14px;margin:12px 0 2px;padding:6px 8px 6px 14px;border-width:1px;border-radius:14px}
 .recent-study::before{width:4px}
 .recent-info{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
-.recent-label{flex:none;font-size:11.5px}.recent-label svg{width:13px;height:13px;align-self:center}
+.recent-label{flex:none;font-size:11.5px}.recent-label svg{width:13px;height:13px;align-self:center}@media(max-width:600px){.recent-ago{display:none}} /* phone: '오늘 42장' takes the place of '방금', the deck name keeps its room */
 /* the name keeps its room; when under 80px is left the path wraps to a second line, which is clipped */
 .recent-text{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;flex:1;min-width:0;height:21px;overflow:hidden}
 .recent-name{flex:0 1 auto;min-width:0;max-width:100%;font-size:14.5px;line-height:21px}.recent-name svg{width:15px;height:15px;margin-right:4px;vertical-align:-2px;color:var(--muted)}
@@ -3262,7 +3273,8 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 .question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q):not(:has(~ .img-answer-row)),.question.study-type-image.no-photo .study-question-body>.img-answer-row{margin-bottom:auto}
 #tour.track .tour-ring,#tour.track .tour-hole{transition:none!important} /* dragging (the 해설 bar): the ring sits exactly on it, no easing wobble */
 /* 검색 화면 (2026-12-20): 제목 줄 [검색 결과 · n개 ……… 선택], 필터는 왼쪽부터 같은 크기 알약, 카드 줄은 사진 미리보기 + 문제 / 정답 / 덱 · 유형 */
-.search-head{display:flex;align-items:baseline;gap:10px}.search-head h1{flex:none}.search-head .search-count{color:var(--muted);font-weight:600;font-size:14px}.search-head>button{margin-left:auto;align-self:center}
+.search-head{display:flex;align-items:baseline;gap:10px}.search-head h1{flex:none}.search-head .search-count{color:var(--muted);font-weight:600;font-size:14px;white-space:nowrap}.search-head>button{margin-left:auto;align-self:center}.search-head>.search-study{white-space:nowrap}.search-head>.search-study+button{margin-left:0}
+@media(max-width:380px){.search-count:has(+.search-study){display:none}}
 .toolbar.search-filters{justify-content:flex-start;gap:8px;margin:14px 0 12px}
 .search-filters .filter-pill{width:auto;max-width:180px;height:34px;margin:0;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;font-weight:600;color:var(--ink);box-shadow:none}
 .search-filters select.filter-pill{appearance:none;-webkit-appearance:none;padding:0 30px 0 14px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:13px;cursor:pointer}
