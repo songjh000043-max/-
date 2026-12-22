@@ -2979,7 +2979,7 @@ button.icon.danger:not(:disabled):hover,button.icon.danger:not(:disabled):hover 
 .decktile.hold-lift::after,.foldertile.hold-lift::after{animation:none;clip-path:none}
 @keyframes dc-hold-clip{from{clip-path:inset(0 100% 0 0);opacity:.6}to{clip-path:inset(0 0 0 0);opacity:1}}
 /* 2026-12-20 folder name edited in place + colour palette right from the tray */
-.folder-rename{position:fixed;z-index:80;transform:translateY(-50%);margin:0;padding:3px 7px;min-height:0;height:auto;border:1.5px solid var(--ink);border-radius:9px;background:var(--surface);color:var(--ink);outline:none;box-shadow:var(--float-shadow)}
+.folder-rename{position:absolute;z-index:3;transform:translateY(-50%);margin:0;padding:3px 7px;min-height:0;height:auto;border:1.5px solid var(--ink);border-radius:9px;background:var(--surface);color:var(--ink);outline:none;box-shadow:var(--float-shadow)}
 .color-pick svg{width:20px;height:20px}
 .color-pop{position:fixed;z-index:80;display:grid;grid-template-columns:repeat(7,26px);gap:7px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--float-shadow);animation:dc-menu-in .15s cubic-bezier(.2,.8,.3,1)}
 .color-pop.closing{animation:dc-menu-out .13s ease forwards;pointer-events:none}
@@ -3217,7 +3217,7 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 html[data-theme=dark] .search-filters select.filter-pill.is-set{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1c1e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 .search-filters label.filter-pill{display:inline-flex;align-items:center;gap:7px;padding:0 14px;cursor:pointer;user-select:none}.search-filters label.filter-pill input{width:14px;height:14px;margin:0;accent-color:currentColor}
 .search-filters label.filter-pill.is-set input{display:none}
-.search-results{padding:6px 16px}.search-results .resultrow{padding:8px 0;gap:10px}
+.search-results{padding:6px 16px}.search-results .resultrow{padding:8px 0;gap:10px}.resultrow:has(>input[data-select]){padding-left:12px}
 .resultrow .result-open{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:10px}
 .resultrow .result-open:hover{background:var(--sub)}
 .result-thumb,.resultrow .result-open .result-icon{flex:none;width:52px;height:52px;border-radius:10px;background:var(--sub);display:grid;place-items:center;overflow:hidden}
@@ -3473,7 +3473,7 @@ html,body{overscroll-behavior-y:none}
 .select-toggle svg{width:16px;height:16px;color:var(--muted)}
 .select-toggle[aria-expanded=true],.select-toggle[aria-expanded=true]:not(:disabled):hover{background:var(--sub);border-color:var(--ink);color:var(--ink)}
 .select-toggle[aria-expanded=true] svg{color:var(--ink)}
-:is(.library-list .decktile,.library-list .foldertile,.cardrow,.search-results [data-item-kind]):has(input[data-select]:checked){background:linear-gradient(var(--ink),var(--ink)) left/3px 100% no-repeat,var(--sub);box-shadow:none}
+:is(.library-list .decktile,.library-list .foldertile,.cardrow,.resultrow):has(input[data-select]:checked){background:linear-gradient(var(--ink),var(--ink)) left/3px 100% no-repeat,var(--sub);box-shadow:none}
 :is(.deckgrid,.foldergrid):not(.library-list)>:is(.decktile,.foldertile):has(input[data-select]:checked){background:var(--sub);box-shadow:0 0 0 1.5px var(--ink)}
 .cardrow:has(input[data-select]:checked) .tag{background:var(--surface)}
 .workshop .cardrow:has(input[data-select]){padding-left:12px}

@@ -329,7 +329,7 @@ test('remote history pagination preserves descending revisions and requests the 
  const remote=makeRemote(api,null,'u');assert.deepEqual(await remote.listHistory({before:8,limit:41}),[{revision:7,savedAt:123,decks:2,cards:3}]);assert.deepEqual(calls[0].slice(1),[['order','revision','desc'],['after',8],['limit',41]]);
 });
 
-import {libraryStats,colorFilterOptions} from '../public/v2/library-ui.mjs';
+import {libraryStats,colorFilterOptions,searchItems} from '../public/v2/library-ui.mjs';
 test('library stats count descendants once and use evaluated cards rather than views or event count',()=>{
  const s={folders:[{id:'p',parentId:null},{id:'c',parentId:'p'},{id:'other',parentId:null}],decks:[{id:'a',folderId:'p'},{id:'b',folderId:'c'},{id:'d',folderId:'other'}],cards:[{id:'1',deckId:'a'},{id:'2',deckId:'b'},{id:'3',deckId:'b'},{id:'4',deckId:'b'},{id:'5',deckId:'d'}],ratings:{'1':'known','2':'missed','3':'seen','5':'known'}};
  assert.deepEqual(libraryStats(s,'p'),{decks:2,cards:4,rated:2,pct:50});
@@ -816,3 +816,6 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
 
 test('search colour filter: names, only colours in use, hidden when there are none',()=>{const o=(...c)=>colorFilterOptions({folders:[],decks:c.map(color=>({color}))});
  assert.deepEqual(o('none','none'),[]);assert.deepEqual(o('#526D9A','none','#FFCA47').map(x=>x[1]),['색상 없음','노랑','남색']);assert.deepEqual(o('#123456').map(x=>x[1]),['직접 고른 색']);assert.deepEqual(o('#123456','#654321').map(x=>x[1]),['직접 고른 색 1','직접 고른 색 2']);assert.equal(M.PALETTE.every(c=>!/직접/.test(o(c)[0][1])),true)});
+
+test('search words: every word has to be there, in any order; filters still apply',()=>{const s={folders:[{id:'f',name:'전립샘 폴더',parentId:null}],decks:[{id:'d',name:'정맥과 전립샘',folderId:null}],cards:[{id:'a',deckId:'d',type:'text',front:'전립샘의 정맥은?',back:'x'},{id:'b',deckId:'d',type:'text',front:'전립샘',back:'정맥얼기',star:true},{id:'c',deckId:'d',type:'text',front:'전립샘',back:'동맥'}],ratings:{}},ids=(q,f)=>searchItems(s,q,f).map(x=>x.item.id).join();
+ assert.equal(ids('정맥 전립샘'),'d,a,b');assert.equal(ids(' 전립샘  정맥 '),'d,a,b');assert.equal(ids('전립샘 정맥',{star:true}),'b');assert.equal(ids('전립샘'),'f,d,a,b,c');assert.equal(ids('전립샘 없음'),'');assert.equal(ids('',{kind:'deck'}),'d')});
