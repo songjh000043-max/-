@@ -320,15 +320,10 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
  .library-list .decktile .tilehead .grip{width:25px}
  .library-list .deck-description{font-size:11px;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 2px 2px}
  .library-list .decktile .compact-progress{grid-area:progress;height:12px;border-radius:4px}
- .library-list .decktile .progress-percent{font-size:8px}
- .library-list .decktile .studybuttons{grid-area:actions;gap:3px}
- .library-list .decktile .studybuttons button{min-height:34px;padding:3px 1px;gap:0;font-size:10px;border-radius:6px;line-height:1.15}
- .library-list .decktile .studybuttons button:not(.study-main) small{display:none}
- .library-list .decktile .studybuttons button strong{font-weight:650}
+ .library-list .decktile .progress-percent{font-size:9px}
 }
 @media(max-width:360px){
  .library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);column-gap:5px;padding-inline:6px}
- .library-list .decktile .studybuttons button{font-size:9px}
  .library-list .decktile .tilehead .icon{width:29px}
 }
 
@@ -406,7 +401,7 @@ html[data-theme=dark] .folder-symbol{background:#514325;color:#ffda76}
 .panel,.method-tile,.shelf-panel,.attachment-queue,.bulk-card{border:1.5px solid var(--line);border-radius:var(--radius);box-shadow:var(--soft-shadow)}
 .decktile{border:1.5px solid var(--line);border-top:4px solid var(--item-color);border-radius:20px;box-shadow:var(--soft-shadow)}
 .decktile:hover{box-shadow:var(--float-shadow)}
-.decktile .tilehead h3{font-weight:800}
+.decktile .tilehead h3{font-weight:700}
 .foldertile{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--soft-shadow)}
 .folder-open{border:0;background:transparent}
 .library-list{border:1.5px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}
@@ -464,7 +459,6 @@ dialog::backdrop{background:#15273c70}
 @media(max-width:600px){
  .deckgrid.library-list{border-radius:16px}
  .library-list .decktile{border-left-width:3px}
- .library-list .decktile .studybuttons button{border-radius:9px}
  .library-list .decktile .tilehead .icon{border-radius:10px}
  .home-heading .home-stats{font-size:11px}
 }
@@ -526,7 +520,6 @@ dialog::backdrop{background:#15273c70}
 .drag-layout .drag-ghost{max-width:none!important;pointer-events:none!important}
 @media(max-width:600px){
  .library-list .decktile .tilehead .deck-title-group{margin-left:5px}
- .drag-layout.library-list .decktile .studybuttons small{display:none}
 }
 
 /* Sync directions are always visible and the drawer follows the iOS visual viewport. */
@@ -721,9 +714,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .deckgrid.library-list .decktile{align-items:center}
 .library-list .deck-intro{grid-template-rows:auto auto;align-content:center}
 .library-list .deck-description{line-height:1.4;min-height:2.8em;margin:0 2px;white-space:pre-wrap;overflow-wrap:anywhere}
-.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{content:"";display:block;min-height:2.8em;font-size:12px}
-.library-list .decktile:last-child{border-bottom:1.5px solid transparent}
-@media(max-width:850px){.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{font-size:11px}}
+.library-list :is(.decktile,.foldertile):last-child{border-bottom:1.5px solid transparent}
 /* Active navigation marker is a single rounded surface sliding behind menu labels. */
 #nav{position:relative;isolation:isolate}
 #nav .nav-cursor{position:absolute;top:0;inset-inline:0;border:1.5px solid color-mix(in srgb,var(--sky) 50%,var(--line));background:var(--sky-soft);border-radius:14px;pointer-events:none;z-index:0;transition:none;transform-origin:top left}
@@ -738,6 +729,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .study-position{font-size:18px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .deck-total{font-size:13px;font-weight:750}
 .deck-total.deck-position{color:var(--sky-ink)}
+.deck-total.is-done::after{content:"✓";content:"✓" / "학습 완료";margin-left:4px}
 .active-study>.study-options{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none}
 .study-options .inline-switch{min-width:0;flex:0 1 auto;gap:7px;padding:3px 8px;font-weight:700;font-size:12px;min-height:36px;white-space:nowrap}
 .study-options .switch-ui{min-height:32px;min-width:0;gap:3px}
@@ -950,6 +942,9 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 /* Deck tile: two equal, smaller study buttons; the progress bar takes the freed width. */
 .decktile .studybuttons{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .deckgrid:not(.library-list) .decktile .studybuttons button{min-height:34px}
+/* tiles in one row are equally tall: the spare height goes under the title, never into the buttons */
+.deckgrid:not(.library-list) .decktile{grid-template-rows:1fr auto auto}
+.deckgrid:not(.library-list) .deck-intro{align-content:start}
 @media(min-width:851px){.library-list .decktile{grid-template-columns:minmax(160px,1fr) minmax(180px,1.4fr) minmax(150px,.5fr)}}
 @media(max-width:850px){.active-study>.study-options.has-multi .inline-switch:first-child{grid-column:1/-1}.study-options .inline-switch span:first-child{white-space:normal;line-height:1.2}}
 /* Graded photo MCQ: picture folds above the choices so choices and explanation sit side by side. */
@@ -1151,8 +1146,6 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
  .library-list .decktile .tilehead{min-height:30px}
  .library-list .decktile .tilehead .icon{width:30px;height:30px;padding:5px}
  .library-list .deck-description{font-size:11.5px;line-height:1.3;min-height:2.6em}
- .library-list .deck-intro:not(:has(.deck-description,.description-input))::after{min-height:2.6em;font-size:11.5px;line-height:1.3}
- .library-list .decktile .studybuttons button{min-height:30px}
  .library-list .decktile .compact-progress{height:14px}
 }
 
@@ -1169,14 +1162,13 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
  .active-study>.study-stage>.question{flex:1 1 auto;min-height:0}
  .active-study:not(:has(.photo-mcq,>.study-stage>.study-fit)){height:auto}
 }
-/* narrow desktop windows (half-screen): list rows by the list's own width — title + progress on the left, buttons on the right */
+/* narrow desktop windows (half-screen): list rows by the list's own width — the title line over the progress bar, ☆ 三 on the right (folder rows below: same columns) */
 @media(min-width:851px){.deckgrid.library-list{container-type:inline-size}}
 @container (max-width:1000px){@media(min-width:851px){
- .library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(220px,260px);grid-template-areas:"intro intro" "progress actions";row-gap:4px;column-gap:12px;align-items:center}
+ .library-list .decktile{grid-template-columns:minmax(0,1fr) 70px;grid-template-areas:"intro side" "progress side";row-gap:5px;column-gap:12px;align-items:center}
  /* the title line gets the whole width (it was squeezed to a few letters next to the buttons in half-screen windows, 2026-12-12) */
  .library-list .decktile .deck-intro{grid-area:intro}
  .library-list .decktile .compact-progress{grid-area:progress;align-self:center}
- .library-list .decktile .studybuttons{grid-area:actions;grid-column:auto;align-self:center}
 }}
 
 /* very short desktop windows: the page scrolls, so keep the answer buttons reachable */
@@ -1410,21 +1402,15 @@ body[data-route=study] main{overflow-x:clip}
 @media(max-width:600px){.trash-detail{padding:4px 8px 12px}.trash-peek{display:flex;margin:4px 0 0}}
 /* phone list view: slim rows — [⋮⋮ title · count · icons] / [progress ─── ▶ 학습 · 오답] */
 @media(max-width:850px){
- .deckgrid.library-list .decktile{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"intro intro" "progress actions"!important;padding:5px 8px 7px 6px;row-gap:3px;column-gap:8px;min-height:0}
+ .deckgrid.library-list .decktile{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"intro intro" "progress side"!important;padding:5px 8px 7px 6px;row-gap:3px;column-gap:8px;min-height:0}
  .deckgrid.library-list .decktile .deck-intro{grid-area:intro;min-height:0;gap:0}
- .deckgrid.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{display:none}
  .deckgrid.library-list .deck-description{-webkit-line-clamp:1;line-clamp:1;min-height:0;font-size:11px;line-height:1.35;margin:0 0 0 30px}
  .deckgrid.library-list .decktile .tilehead{min-height:34px;gap:2px}
  .deckgrid.library-list .decktile .tilehead .icon{width:32px;height:32px;min-height:32px;padding:6px}
  .deckgrid.library-list .decktile .tilehead h3{font-size:14px}
- .deckgrid.library-list .decktile .compact-progress{grid-area:progress;align-self:center;height:12px;margin:0 0 0 30px}
- .deckgrid.library-list .decktile .studybuttons{grid-area:actions;grid-column:auto;display:flex;gap:5px;align-self:center}
- .deckgrid.library-list .decktile .studybuttons button{min-height:30px;height:30px;padding:2px 11px;font-size:12px;gap:3px;border-radius:10px;white-space:nowrap}
- .deckgrid.library-list .decktile .studybuttons button:not(.study-main) small{display:none}
+ .deckgrid.library-list .decktile .compact-progress{align-self:center;height:12px;margin:0}
 }
 @media(max-width:850px){
- /* when any deck in the list has a description, every row keeps the same one-line slot so rows stay even; with none, no slot at all */
- .deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{display:block;content:"";min-height:1.35em;font-size:11px;margin-left:30px}
  .deckgrid.library-list .deck-description{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-height:1.35em}
 }
 /* 학습: 카드별 진행 칸 (진행 바 아래). 파랑=암기 완료, 빨강=다시 보기, 회색=아직, 테두리=지금 카드. 칸이 좁아지면 번호 숨김, 아주 많으면 여러 줄 */
@@ -1494,14 +1480,14 @@ body[data-route=study] main{overflow-x:clip}
    a description that doesn't fit drops down in full on hover (.deck-desc-pop, only when app marks it .is-clamped). */
 .deck-desc-pop{display:none}
 @media(min-width:851px){
- .deckgrid.library-list .decktile{padding:5px 12px;row-gap:2px;min-height:0;position:relative}
+ .deckgrid.library-list .decktile{padding:5px 12px 5px calc(12px - var(--stripe,0px));row-gap:2px;min-height:0;position:relative}
  .deckgrid.library-list .decktile .deck-intro{gap:0;position:relative}
+ /* with a description anywhere in the list every row is as tall as a described one, and shorter content sits in its middle */
+ .deckgrid.library-list:has(.deck-description) .deck-intro{min-height:calc(30px + 1.4*11.5px + 1px)}
+ .deckgrid.library-list.desc-two:has(.deck-description) .deck-intro{min-height:calc(30px + 2.8*11.5px + 1px)}
  .deckgrid.library-list .decktile .tilehead{min-height:30px}
  .deckgrid.library-list .decktile .tilehead .icon{width:30px;height:30px;min-height:30px;padding:5px}
  .deckgrid.library-list .deck-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden;white-space:normal;min-height:0;max-height:1.4em;font-size:11.5px;line-height:1.4;margin:0 4px 1px 30px}
- .deckgrid.library-list .deck-intro:not(:has(.deck-description,.description-input))::after{display:none}
- .deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{display:block;content:"";min-height:1.4em;font-size:11.5px;margin-bottom:1px}
- .deckgrid.library-list .decktile .studybuttons button{min-height:30px;height:30px}
  .deckgrid.library-list .decktile .compact-progress{height:12px}
  .deckgrid.library-list .deck-desc-pop{display:block;position:absolute;left:24px;right:0;top:calc(100% - 2px);z-index:6;padding:8px 11px;border-radius:11px;background:var(--surface);border:1.5px solid var(--line);box-shadow:var(--float-shadow,0 10px 24px #10203a24);font-size:12px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none;transition:opacity .16s ease,transform .16s ease,visibility 0s linear .16s}
  .deckgrid.library-list .deck-description.is-clamped:hover+.deck-desc-pop{opacity:1;visibility:visible;transform:none;transition-delay:.12s,.12s,0s}
@@ -1511,19 +1497,13 @@ body[data-route=study] main{overflow-x:clip}
  .deckgrid.library-list>.decktile:first-child{border-top-left-radius:16px;border-top-right-radius:16px}
  .deckgrid.library-list>.decktile:last-child{border-bottom-left-radius:16px;border-bottom-right-radius:16px}
 }
-/* the empty description slot must be exactly one description line tall (an empty pseudo still took its line-height) */
-.deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:1.35em;line-height:1.35;overflow:hidden}
-@media(min-width:851px){.deckgrid.library-list:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:1.4em;line-height:1.4}}
 /* Deck descriptions (user 2026-12-11): line breaks show as typed; at most 2 lines, then "…" (list rows: 1 line, or 2 when any deck in the list needs 2 — app
    markClampedDescriptions sets .desc-two so every row keeps the same height). The full text drops down on hover when cut. Editing shows everything. */
 .deckgrid .deck-description:not(.description-input){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:ellipsis}
 .deckgrid .deck-description.description-input{display:block;-webkit-line-clamp:unset;line-clamp:none;max-height:none;white-space:pre-wrap;overflow:visible}
 .deckgrid.library-list .deck-description:not(.description-input){-webkit-line-clamp:1;line-clamp:1;max-height:none}
-.deckgrid.library-list.desc-two .deck-description:not(.description-input){-webkit-line-clamp:2;line-clamp:2;min-height:2.7em}
-.deckgrid.library-list.desc-two:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:2.7em}
+.deckgrid.library-list.desc-two .deck-description:not(.description-input){-webkit-line-clamp:2;line-clamp:2}
 @media(min-width:851px){
- .deckgrid.library-list.desc-two .deck-description:not(.description-input){min-height:2.8em}
- .deckgrid.library-list.desc-two:has(.deck-description) .deck-intro:not(:has(.deck-description,.description-input))::after{height:2.8em}
  /* box tiles get the same hover drop-down */
  .deckgrid:not(.library-list) .deck-intro{position:relative}
  .deckgrid:not(.library-list) .deck-desc-pop{display:block;position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;padding:8px 11px;border-radius:11px;background:var(--surface);border:1.5px solid var(--line);box-shadow:var(--float-shadow,0 10px 24px #10203a24);font-size:12px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none;transition:opacity .16s ease,transform .16s ease,visibility 0s linear .16s}
@@ -1976,7 +1956,6 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
  .deckgrid.library-list .decktile .tilehead>.tile-more{order:3;margin-left:auto}
  .deckgrid.library-list .decktile .tilehead>.icon:not(.grip){display:none}
  .deckgrid.library-list .decktile .deck-title-group{order:1}
- .deckgrid.library-list .decktile .studybuttons button{min-height:28px;height:28px;padding:2px 10px}
 }
 @media(max-width:850px){
  .folder-study-row button{min-height:34px;padding:5px 12px;font-size:13px}
@@ -2127,19 +2106,23 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 .tile-pop .pop-item small{margin-left:auto;font-weight:700}
 /* ===== Phone deck row: one line [⋮⋮ 제목 · 설명… n/m 三] + [진행 ── ▶ 학습 · 오답] (2026-12-12 '설명 옆으로, 날씬하게') ===== */
 @media(max-width:850px){
- .deckgrid.library-list .decktile{padding:6px 8px 8px 4px!important;row-gap:5px!important}
- .deckgrid.library-list .decktile .deck-intro{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0;min-height:0}
+ .deckgrid.library-list .decktile{padding:6px 8px 8px calc(10px - var(--stripe,0px))!important;row-gap:5px!important}
+ /* first line, always: [☐][이름 …][n / m]. The count is pinned to its right end (--count = its letters); a description shares the line while it has
+    room for a few words, else it goes under the title — the '·' hangs outside its left edge, so there it is clipped away */
+ .deckgrid.library-list .decktile .deck-intro{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0;min-height:0;position:relative;overflow:hidden;padding-right:calc(var(--count,5)*6.4px + 6px)}
+ .deckgrid.library-list .decktile .tilehead>input[data-select]{order:0;margin:0 4px 0 0}
+ .deckgrid.library-list .decktile .tilehead>input[data-select]~.deck-title-group>h3:only-of-type{max-width:calc(100% - 40px)}
  .deckgrid.library-list .decktile .tilehead,.deckgrid.library-list .decktile .deck-title-group{display:contents!important}
  .deckgrid.library-list .decktile .tilehead>.grip{order:0}
- .deckgrid.library-list .decktile .deck-title-group>h3{order:1;flex:0 1 auto;max-width:60%;min-width:0;font-size:15px!important;line-height:1.3;margin:0!important;text-align:left}
- .deckgrid.library-list .decktile .deck-description{order:2;flex:1 1 0;min-width:24px;margin:0!important;font-size:12px!important;line-height:1.3;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;display:block!important;-webkit-line-clamp:unset!important;min-height:0!important;height:auto!important;color:var(--muted)}
- .deckgrid.library-list .decktile .deck-description:not(:empty)::before{content:"· ";color:var(--line-strong,#b6c2cf)}
- .deckgrid.library-list .decktile .deck-description.description-input{order:6;flex-basis:100%;white-space:pre-wrap!important;font-size:13px!important;margin-top:4px!important}
+ .deckgrid.library-list .decktile .deck-title-group>h3{order:1;flex:0 1 auto;max-width:60%;min-width:0;font-size:15px!important;line-height:1.3;margin:0 10px 0 0!important;text-align:left}
+ .deckgrid.library-list .decktile .deck-description{order:2;flex:1 1 0;min-width:min(96px,100%);margin:0 0 0 -10px!important;font-size:12px!important;line-height:1.3;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;display:block!important;-webkit-line-clamp:unset!important;min-height:0!important;height:auto!important;color:var(--muted)}
+ .deckgrid.library-list .decktile .deck-description:not(:empty)::before{content:"·";display:inline-block;width:10px;color:var(--line-strong,#b6c2cf)}
+ .deckgrid.library-list .decktile .deck-description.description-input{order:6;flex-basis:100%;white-space:pre-wrap!important;font-size:13px!important;margin:4px 0 0!important}
  .deckgrid.library-list .decktile .deck-description.description-input::before{content:none}
- .deckgrid.library-list .decktile .deck-title-group>.deck-total{order:3;flex:none;font-size:11px!important;margin-left:auto}
+ .deckgrid.library-list .decktile .deck-title-group>.deck-total{position:absolute;right:0;top:0;line-height:19.5px;font-size:11px!important}
  .deckgrid.library-list .decktile .deck-desc-pop{display:none!important}
  .deckgrid.library-list .decktile .tilehead>.tile-more{order:4;margin-left:0!important}
- .deckgrid.library-list .decktile .deck-title-group>h3.title-input{max-width:none;flex:1 1 100%}
+ .deckgrid.library-list .decktile .deck-title-group>h3.title-input{max-width:none!important;flex:1 1 100%;margin:0!important}
 }
 /* phone home/folder tool row: one even height, a little air between buttons (2026-12-12 '간격 답답, 위아래 줄여') */
 @media(max-width:600px){
@@ -2189,7 +2172,6 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
  .row:has(>.toolbar-create) [data-action="reset-folder"]{width:38px;padding:0!important;justify-content:center}
  .row:has(>.toolbar-create) [data-action="reset-folder"] span{display:none}
 }
-@media(max-width:850px){.deckgrid.library-list .decktile .deck-intro::after{display:none!important}}
 #toast{cursor:pointer;pointer-events:auto}
 @media(max-width:850px){body[data-route=study] #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}}
 @media(max-width:850px){
@@ -2218,7 +2200,7 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 @media(max-width:850px){
  .deckgrid.library-list .decktile .deck-title-group>h3{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;display:block!important;-webkit-line-clamp:unset!important}
  .deckgrid.library-list .decktile .tilehead>[data-action="share-copy"]{display:none!important}
- .deckgrid.library-list .decktile .deck-title-group>h3:only-of-type{max-width:none}
+ .deckgrid.library-list .decktile .deck-title-group>h3:only-of-type{max-width:calc(100% - 10px)}
  .foldergrid.library-list .foldertile .folder-open h3,.foldergrid.library-list .foldertile h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
  .active-study>.study-top>.study-heading .study-title{overflow:hidden}
  .active-study>.study-top>.study-heading .study-deck-name{display:block}
@@ -2513,40 +2495,49 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 /* 三 on every width in list rows (where the icons used to be) */
 .foldergrid.library-list .tile-more,.deckgrid.library-list .tile-more{display:inline-grid;place-items:center;flex:none;width:32px;height:30px;min-height:30px;padding:0;border-radius:10px;background:transparent;border:0;box-shadow:none;color:var(--muted)}
 .foldergrid.library-list .tile-more svg,.deckgrid.library-list .tile-more svg{width:20px;height:20px}
+@media(hover:hover){.library-list .row-side .tile-more:hover{background:var(--sub);color:var(--ink)}}
 .library-list .more-open .tile-more{background:var(--sub);color:var(--text)}
-.deckgrid.library-list .decktile .studybuttons{grid-template-columns:repeat(2,minmax(0,1fr)) auto!important}
-.deckgrid.library-list .decktile .studybuttons>.tile-more{align-self:center;margin:0!important}
 @media(max-width:850px){.foldergrid.library-list .foldertile>.folder-missed{order:2;margin-left:0!important;min-height:30px;height:30px;padding:2px 10px;font-size:12px;border-radius:10px}}
-/* List folder rows = deck rows (2026-12-19): one line [📁 이름 · 덱 n · 카드 m] / progress of every card inside / ▶ 학습 · 오답 · 三 */
+/* List folder rows = deck rows (2026-12-19): [📁 이름 · 덱 n · 카드 m] [▶ 학습 · 오답] [progress of every card inside] [☆ 三]. The bar and .row-side
+   end both kinds of row, so they line up down the page */
 .foldergrid.library-list .foldertile{display:grid!important;align-items:center;min-height:0!important;border-left:4px solid var(--line);border-radius:0}
 .foldergrid.library-list .foldertile>.folder-open{display:flex;align-items:center;gap:8px;min-width:0;min-height:0!important;height:auto!important;padding:0;margin:0;background:transparent;border:0;box-shadow:none;text-align:left}
 .foldergrid.library-list .foldertile .folder-art,.foldergrid.library-list .foldertile .folder-open>svg{width:26px!important;height:26px!important;flex:none}
 .foldergrid.library-list .foldertile .folder-open .grow{display:flex;align-items:baseline;gap:8px;min-width:0}
 .foldergrid.library-list .foldertile .folder-open h3{margin:0;font-size:16px;line-height:1.3;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .foldergrid.library-list .foldertile .folder-open p{margin:0;font-size:12px;line-height:1.3;white-space:nowrap;flex:none;color:var(--muted)}
+.library-list :is(.decktile,.foldertile)>:is(.compact-progress,.no-cards){grid-area:progress}
+.library-list .row-side{grid-area:side;display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.library-list .row-side .icon{width:34px;height:34px;min-height:34px;padding:0;display:inline-grid;place-items:center;border-radius:11px}
+.library-list .row-side .icon svg{width:18px;height:18px}
+.no-cards{font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap}
+.library-list .no-cards{line-height:12px}
 .foldergrid.library-list .foldertile .compact-progress{height:12px;min-width:0}
-.foldergrid.library-list .foldertile .folder-buttons{display:flex;gap:5px;align-items:center;justify-content:flex-end;min-width:0}
-.foldergrid.library-list .foldertile .folder-buttons>button:not(.tile-more){flex:1 1 0;min-width:0;min-height:30px;height:30px;padding:2px 11px;font-size:12px;gap:3px;border-radius:10px;white-space:nowrap;margin:0!important;order:0!important;display:inline-flex;align-items:center;justify-content:center}
-.foldergrid.library-list .foldertile .folder-buttons>.folder-missed small{display:none}
-.foldergrid.library-list .foldertile .folder-buttons>.tile-more{order:0!important;margin:0!important}
+.foldergrid.library-list .foldertile .folder-buttons{grid-area:buttons;display:flex;gap:5px;align-items:center;justify-content:flex-end;min-width:0;transition:opacity .16s ease}
+.foldergrid.library-list .foldertile:is(.more-open,.swiping)>.folder-buttons{opacity:0;pointer-events:none;transform:none}
+.foldergrid.library-list .foldertile .folder-buttons>button{flex:none;min-width:0;min-height:30px;height:30px;padding:2px 11px;font-size:12px;gap:3px;border-radius:10px;white-space:nowrap;margin:0!important;display:inline-flex;align-items:center;justify-content:center}
 @media(min-width:851px){
  .foldergrid.library-list{container-type:inline-size}
- .foldergrid.library-list .foldertile{grid-template-columns:minmax(160px,1fr) minmax(180px,1.4fr) minmax(150px,.5fr);column-gap:10px;padding:5px 12px!important}
+ .foldergrid.library-list .foldertile{padding:5px 12px!important}
 }
-@container (max-width:1000px){@media(min-width:851px){.foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) minmax(220px,260px);grid-template-areas:"intro intro" "progress actions";column-gap:12px;row-gap:2px}
- .foldergrid.library-list .foldertile>.folder-open{grid-area:intro}.foldergrid.library-list .foldertile>.compact-progress{grid-area:progress}.foldergrid.library-list .foldertile>.folder-buttons{grid-area:actions}}}
+@container (max-width:1000px){@media(min-width:851px){.foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto 70px;grid-template-areas:"intro buttons side" "progress progress side";column-gap:12px;row-gap:5px}
+ .foldergrid.library-list .foldertile>.folder-open{grid-area:intro;min-height:30px!important}}}
 @media(max-width:850px){
- .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"intro intro" "progress actions";column-gap:8px;row-gap:5px;padding:6px 8px 8px 4px!important;border-left-width:3px}
- .foldergrid.library-list .foldertile>.folder-open{grid-area:intro;padding-left:4px}.foldergrid.library-list .foldertile>.compact-progress{grid-area:progress;margin-left:30px}.foldergrid.library-list .foldertile>.folder-buttons{grid-area:actions}
+ .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"intro intro intro" "progress buttons side";column-gap:5px;row-gap:5px;padding:6px 8px 8px 4px!important;border-left-width:3px}
+ .foldergrid.library-list .foldertile>.folder-open{grid-area:intro;padding-left:4px}.foldergrid.library-list .foldertile>:is(.compact-progress,.no-cards){margin-left:30px;margin-right:3px}
  .foldergrid.library-list .foldertile .folder-open h3{font-size:15px}
  .foldergrid.library-list .foldertile .folder-art,.foldergrid.library-list .foldertile .folder-open>svg{width:22px!important;height:22px!important}
- .foldergrid.library-list .foldertile .folder-buttons>button:not(.tile-more){height:28px;min-height:28px;padding:2px 10px;flex:none}
+ .foldergrid.library-list .foldertile .folder-buttons>button{height:28px;min-height:28px;padding:2px 10px}
 }
 .foldertile .compact-progress{height:12px;margin:0;border-radius:99px;min-width:0;background:var(--fresh)}
 .foldertile .compact-progress>span{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
 .foldertile .compact-progress .progress-known{background:var(--known)}.foldertile .compact-progress .progress-missed{background:var(--missed)}.foldertile .compact-progress .progress-fresh{background:var(--fresh)}
-.foldertile .progress-percent{display:block;color:white;font-size:8px;font-weight:800;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #0005}
+.foldertile .progress-percent{display:block;color:white;font-size:10px;font-weight:800;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #0005}
 @container (max-width:25px){.foldertile .progress-percent{visibility:hidden}}
+@media(max-width:850px){.library-list .foldertile .progress-percent{font-size:9px}}
+/* numbers inside the bar take the colour that reads on their own segment, light and dark theme alike */
+.compact-progress .progress-known .progress-percent{color:var(--surface);text-shadow:none}
+.compact-progress .progress-fresh .progress-percent{color:color-mix(in srgb,var(--ink) 72%,var(--fresh));text-shadow:none}
 
 /* boot progress 0–100 % (2026-12-19) */
 .boot-bar{width:min(260px,72vw);height:10px;border-radius:999px;background:var(--sub,#eef2f6);overflow:hidden;margin-top:6px;box-shadow:inset 0 0 0 1px var(--line,#dbe3ea)}
@@ -2617,12 +2608,9 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .library-list .decktile>.study-drawer{transform:none!important}
 @media(max-width:600px){.library-list .decktile .study-drawer{gap:5px}.library-list .decktile .study-drawer>button{flex:1 1 auto;min-width:0;padding:0 7px;font-size:12.5px;overflow:hidden}.library-list .decktile .study-drawer>button{text-overflow:ellipsis}.library-list .decktile .study-drawer>.review-red small{display:none}}
 .library-list :is(.decktile,.foldertile) .studybuttons{justify-content:flex-end}
-.library-list .decktile .studybuttons>.tile-more{margin-left:auto}
 /* a closed row's title is not a text field yet: plain pointer, no edit tint — it opens the drawer; once open, a tap renames */
 .library-list .decktile:not(.study-open) h3.deck-inline-edit:not(.deck-inline-input){cursor:pointer}
 @media(hover:hover){.library-list .decktile:not(.study-open) h3.deck-inline-edit:not(.deck-inline-input):hover{background:none;box-shadow:none}}
-.deckgrid.library-list .decktile .studybuttons:not(.folder-buttons){display:flex!important;justify-content:flex-end}
-.deckgrid.library-list .decktile .studybuttons:not(.folder-buttons)>.tile-more{margin-left:auto!important}
 /* rows grow/shrink from the top: content never re-centres while the drawer opens or folds (it bobbed up and down) */
 .library-list :is(.decktile,.foldertile){align-content:start}
 @media(min-width:851px){.deckgrid.library-list .decktile .deck-description{margin-left:0!important}} /* the ⋮⋮ handle is gone: the description lines up under the title */
@@ -2674,8 +2662,9 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .pos-nav>*:not(.study-arrow){min-height:40px}
 /* wide list rows: the progress bar is shorter and sits on the right, next to 三 (user 2026-12-19 '바 위치 부자연스러워, 줄이고 오른쪽에') */
 @media(min-width:851px){@container (min-width:1001px){
- .deckgrid.library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(200px,34%) auto;column-gap:16px}
- .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) minmax(200px,34%) auto;column-gap:16px}
+ .deckgrid.library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(200px,34%) 70px;grid-template-areas:"intro progress side";column-gap:16px}
+ .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto minmax(200px,34%) 70px;grid-template-areas:"intro buttons progress side";column-gap:16px}
+ .foldergrid.library-list .foldertile>.folder-open{grid-area:intro}
 }}
 /* 왼쪽 메뉴 접기/펴기: the column narrows while the menu keeps its width and slides out under it, fading (no re-wrapping text) */
 @media(min-width:851px){
@@ -2708,11 +2697,14 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 @media (hover:none),(max-width:850px){.active-study .study-key,.active-study .exp-key,.active-study .key-bind{display:none!important}}
 /* computer study screen: the page itself never scrolls (it moved 5px — and a wheel over the card moved it, user 2026-12-19 '카드에서 미세하게 스크롤') */
 @media(min-width:851px) and (min-height:520px){html:has(main .active-study),html:has(main .active-study) body{overflow:hidden}}
+/* phone rows: ☆ 三 and the folder's study buttons look small but take a finger's height; the side inset stays within half the gap between neighbours */
+@media(max-width:850px){
+ .library-list .row-side>button:is(.icon,.tile-more){height:28px;min-height:28px}
+ .library-list .row-side>button,.library-list .folder-buttons>button{position:relative}
+ .library-list .row-side>button::before,.library-list .folder-buttons>button::before{content:"";position:absolute;inset:-8px -2px}
+ .library-list .row-side>.tile-more::before{right:-8px}
+}
 /* ☆ out of the tray / 三 bar (2026-12-19 '즐겨찾기들은 밖으로'): beside 三 on list rows, before 三 on the study head */
-.library-list .row-star{display:inline-flex;align-items:center;flex:none;margin-left:auto}
-.library-list .row-star+.tile-more{margin-left:4px!important}
-.library-list .row-star>button.icon{width:34px;height:34px;min-height:34px;padding:0;display:inline-grid;place-items:center;border-radius:11px}
-.foldergrid.library-list .foldertile .folder-buttons>.row-star{order:0}
 .head-star{display:inline-flex;align-items:center;flex:none}
 .active-study>.study-top>.study-heading>.head-star{order:8}
 .active-study.top-in-card .merged-head .head-star{order:7}
@@ -2739,23 +2731,28 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .foldergrid.library-list .foldertile{position:relative}
 .foldergrid.library-list .foldertile>input[data-select]{position:absolute;left:12px;top:50%;transform:translateY(-50%);margin:0;z-index:2}
 .foldergrid.library-list .foldertile>input[data-select]~.folder-open{padding-left:28px}
+@media(min-width:851px){
+ .deckgrid.library-list .tilehead>input[data-select]{position:absolute;left:0;top:50%;transform:translateY(-50%);margin:0}
+ .deckgrid.library-list .deck-intro:has(>.tilehead>input[data-select]){padding-left:28px}
+}
+@container (max-width:1000px){@media(min-width:851px){.foldergrid.library-list .foldertile>input[data-select]{top:20px}}}
 @media(max-width:850px){.foldergrid.library-list .foldertile>input[data-select]{top:10px;transform:none;left:10px}}
 @media(max-width:600px){.selectionbar .sel-tools{gap:2px;flex-wrap:nowrap}.selectionbar .sel-ib{width:31px;height:34px;min-height:34px}.selectionbar .sel-ib svg{width:18px;height:18px}.selectionbar .sel-sep{display:none}}
 @media(max-width:850px){.foldergrid.library-list .foldertile>input[data-select]~.folder-open{padding-left:34px}}
 @media(max-width:850px){.active-study .study-dock .study-middle.has-type-toggle>.type-toggle-wrap{flex:0 0 56px!important;width:56px}.active-study .study-dock .study-middle.has-type-toggle>.type-toggle-wrap .type-toggle{width:56px;justify-content:center;padding:0}}
 .type-toggle.on{background:var(--sky-soft)!important;color:var(--brand)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--sky) 60%,transparent)}
-/* list folder rows: study buttons keep one width whatever the card counts, so the bars line up (2026-12-19) */
+/* list folder rows: study buttons keep one width whatever the card counts, so they line up (2026-12-19) — only a very long count grows them */
 @media(min-width:851px){
- .foldergrid.library-list .folder-buttons>.folder-study{width:132px;flex:none;justify-content:center;white-space:nowrap;overflow:hidden}
- .foldergrid.library-list .folder-buttons>.folder-missed{width:124px;flex:none;justify-content:center;white-space:nowrap;overflow:hidden}
+ .foldergrid.library-list .foldertile .folder-buttons>.folder-study{min-width:138px;padding:2px 9px}
+ .foldergrid.library-list .foldertile .folder-buttons>.folder-missed{min-width:94px;padding:2px 9px}
  .foldergrid.library-list .folder-buttons small{font-variant-numeric:tabular-nums}
 }
 /* list rows (computer): the title and counts stay put while the bar + buttons slide; the title gives way with … (user 2026-12-19) */
 @media(min-width:851px){
 .library-list :is(.decktile,.foldertile)>:is(.deck-intro,.folder-open){max-width:var(--im,100%);min-width:0;overflow:hidden;transition:max-width .28s cubic-bezier(.2,.8,.2,1)}
-.library-list :is(.decktile,.foldertile)>.progress-track{transition:margin .28s cubic-bezier(.2,.8,.2,1)}
-.library-list :is(.decktile,.foldertile):is(.more-open,.swiping)>.progress-track{transform:none!important;margin-right:calc(-1 * var(--sx,0px));margin-left:min(0px,calc(100% + var(--sx,0px) - 110px))}
-.library-list .swiping>.progress-track{transition:none!important}
+.library-list :is(.decktile,.foldertile)>:is(.progress-track,.no-cards){transition:margin .28s cubic-bezier(.2,.8,.2,1)}
+.library-list :is(.decktile,.foldertile):is(.more-open,.swiping)>:is(.progress-track,.no-cards){transform:none!important;margin-right:calc(-1 * var(--sx,0px));margin-left:min(0px,calc(100% + var(--sx,0px) - 110px))}
+.library-list .swiping>:is(.progress-track,.no-cards){transition:none!important}
 .library-list :is(.decktile,.foldertile):is(.more-open,.swiping)>:is(.deck-intro,.folder-open){transform:none!important;opacity:1!important}
 .library-list .swiping>:is(.deck-intro,.folder-open){transition:none!important}
 .library-list .deck-intro .deck-title-group{min-width:0;flex-wrap:nowrap}
@@ -2769,7 +2766,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 /* phone: the open tray covers the row, the rest fades out of the way */
 @media(max-width:850px){.library-list :is(.decktile,.foldertile)>:not(.row-actions){transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}.library-list :is(.decktile,.foldertile).more-open>:not(.row-actions){opacity:0}}
 @media(min-width:851px){
- .foldergrid.library-list .folder-buttons>.folder-study{width:176px}
  #shell{min-height:calc(100dvh - var(--header-h,70px))}
  aside{top:var(--header-h,70px);height:calc(100dvh - var(--header-h,70px))}
 }
@@ -2911,8 +2907,8 @@ dialog::backdrop{background:#0000004d;backdrop-filter:blur(2px)}
 .sync-actions #syncPush.is-saved:disabled{color:var(--muted)}
 .decktile{border:1px solid var(--line);border-top:1px solid var(--line)}
 .decktile:not([style*="--item-color:var(--line)"]){border-top:3px solid var(--item-color)}
-.library-list .decktile,.library-list .decktile:not([style*="--item-color:var(--line)"]){border-top:0;border-left:3px solid var(--item-color)}
-.library-list .decktile[style*="--item-color:var(--line)"]{border-left:0}
+.library-list .decktile,.library-list .decktile:not([style*="--item-color:var(--line)"]){border-top:0;border-left:3px solid var(--item-color);--stripe:3px}
+.library-list .decktile[style*="--item-color:var(--line)"]{border-left:0;--stripe:0px}
 .foldergrid.library-list .foldertile{border-left:0}
 .recent-study::before{display:none}
 .recent-study{background:var(--surface);border:1px solid var(--line)}
@@ -3328,7 +3324,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .foldergrid:not(.library-list) .foldertile>.tile-more+.icon,.foldergrid:not(.library-list) .foldertile>.folder-open+.icon{margin-left:auto}
 .foldergrid:not(.library-list) .foldertile>:is(.folder-study,.folder-missed){order:2;flex:1 1 0;min-width:0;justify-content:center;text-align:center}
 .deckgrid:not(.library-list) .deck-intro>.deck-description{margin-left:2px!important}
-@media (max-width:1150px){.library-list .folder-buttons .fs-long{display:none}}
+@media (max-width:850px){.library-list .folder-buttons :is(.fs-long,.folder-missed small){display:none}}
 /* phone tray: as many icons as there are, all inside the row (8 icons used to push the first one past the left edge) */
 @media(max-width:850px){
  .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:8"]){--tb:min(50px,calc((100vw - 50px)/8))}
@@ -3370,6 +3366,10 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .decktile .studybuttons .study-trio>button{flex:1 1 auto;flex-direction:row;align-items:center;justify-content:center;min-height:38px;padding:0 8px;font-size:12px}
 .decktile .studybuttons .study-trio>.study-main{flex-grow:1.6}
 .decktile .studybuttons .study-trio .mode-sub{display:none}
+.decktile .studybuttons{container-type:inline-size}
+@container (max-width:335px){.decktile .studybuttons .study-trio .sm-long{display:none}}
+@container (max-width:470px){.decktile .studybuttons .study-trio:has(>:nth-child(4)) .sm-long{display:none}}
+.decktile .studybuttons>.deck-add{grid-column:1/-1}
 @media(max-width:850px){.decktile .studybuttons .study-trio>button{min-height:44px}}
 @media(max-width:600px){.library-list .decktile .study-drawer>.study-trio{flex:1 1 100%}.library-list .decktile .study-drawer .study-trio>button{flex:1 1 auto;align-items:center;text-align:center;padding:5px 5px 6px;font-size:12.5px}.library-list .decktile .study-drawer .study-trio .mode-sub{font-size:10.5px}}
 .mcq-pick{position:fixed;z-index:60;width:min(300px,calc(100vw - 16px));padding:12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--float-shadow);display:grid;gap:10px;animation:dc-menu-in .16s cubic-bezier(.2,.8,.3,1);transform-origin:top left}
