@@ -768,6 +768,9 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 /* a card is one line — #n · type · title question — answer · photo; on phones and beside the open shelf two lines: question / #n · type · answer (2026-12-23) */
 .workshop .cardrow{min-height:44px;padding-block:1px}
 @media(min-width:851px){.workshop .cardrow .ops .icon{height:36px;min-height:36px}}
+/* a long deck: rows off the screen are laid out only when they come near (2026-12-23). The kept size is a row's exact inside height — 45px, phones 60px with padding and line — so the scrollbar never moves. Beside the shelf rows differ in height, so not there. */
+.workshop .work-split:not(.shelf-open) .cardrow{content-visibility:auto;contain-intrinsic-size:auto 42px}
+@media(max-width:850px){.workshop .work-split:not(.shelf-open) .cardrow{contain-intrinsic-size:auto 57px}}
 .card-line{display:flex;align-items:center;gap:8px}
 .card-line .cl-q,.card-line .cl-a{display:contents}
 .card-line .card-no,.card-line .tag{order:-1;flex:none;white-space:nowrap;text-align:center}
@@ -779,7 +782,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .card-line>.thumb{flex:none;order:1;width:40px;height:40px;margin-left:auto;object-fit:cover;border-radius:8px}
 .workshop .filtered .cardrow .grip{opacity:.25;pointer-events:none}
 @media(max-width:850px){.workshop .cardrow{min-height:60px}.card-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.card-line .cl-q,.card-line .cl-a{display:flex;align-items:center;gap:6px;min-width:0;grid-column:1}.card-line .card-title-preview{max-width:55%}.card-line .card-no{min-width:0}.card-line .tag{min-width:0}.workshop .cardrow p.card-answer-preview{min-width:0}.card-line .card-answer-preview::before{content:none}.card-line>.thumb{grid-area:1/2/3/3}}
-.shelf-open .card-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.shelf-open .card-line .cl-q{display:grid;gap:1px;grid-column:1;min-width:0}.shelf-open .card-line .cl-a{display:flex;align-items:center;gap:6px;min-width:0;grid-column:1}.shelf-open .card-line .card-title-preview{max-width:100%}.workshop .shelf-open .cardrow p.card-answer-preview{min-width:0}.shelf-open .card-line .card-answer-preview::before{content:none}.shelf-open .card-line>.thumb{grid-area:1/2/3/3}
+@media(min-width:851px){.shelf-open .card-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.shelf-open .card-line .cl-q{display:grid;gap:1px;grid-column:1;min-width:0}.shelf-open .card-line .cl-a{display:flex;align-items:center;gap:6px;min-width:0;grid-column:1}.shelf-open .card-line .card-title-preview{max-width:100%}.workshop .shelf-open .cardrow p.card-answer-preview{min-width:0}.shelf-open .card-line .card-answer-preview::before{content:none}.shelf-open .card-line>.thumb{grid-area:1/2/3/3}}
 .inline-composer{min-width:0;max-width:100%;width:100%;padding:12px;overflow:hidden}
 .inline-compose{max-width:none;width:100%;margin:0;grid-template-columns:minmax(0,1fr)}
 .inline-compose .bulk-card,.inline-compose .bulk-fields>div{min-width:0;max-width:100%}
@@ -1993,7 +1996,7 @@ body[data-route=study] main{overflow-x:clip}
 /* Half-screen desktop (851–1099px, 2026-12-12 '화면 절반 분할'): slimmer sidebar so titles get the width */
 @media(min-width:851px) and (max-width:1099px){#shell{grid-template-columns:178px minmax(0,1fr)}#sidebar{padding-left:9px;padding-right:9px}#sidebar nav button{padding:10px 10px;gap:8px}#sidebar .sync-actions button{padding:7px 8px;gap:6px;font-size:12px}#sidebar .sync{font-size:11px}main{padding-left:18px;padding-right:18px}}
 /* Shelf open: the deck's own card list is narrow, so the question gets two lines instead of one cut-off line */
-.shelf-open .work-target .card-prompt-preview{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+@media(min-width:851px){.shelf-open .work-target .card-prompt-preview{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}}
 .shelf-tree .shelf-branch .branch-toggle .grow{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
 @media(min-width:851px) and (max-width:1099px){.study-stage>.study-arrow{width:44px}.study-stage{gap:10px}}
 /* half-screen / tablet deck editing: tighter buttons and short names so the tool row stays on one line */
@@ -2872,7 +2875,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
  .selectionbar .sel-tools>[data-end]{width:40px}
  .selectionbar .sel-tools>[data-end]::after{content:none}
  .selectionbar .sel-sep{display:none}
- .sticky-tools:has(>.selectionbar)>.library-toolbar{display:none}
+ .sticky-tools:has(>.selectionbar)>.library-toolbar,.workshop:has(.work-target>.selectionbar:not([inert]))>.unified-tools{display:none}
 }
 /* 주관식 answer box on/off beside 정답 보기 (2026-12-19) */
 .study-middle.has-type-toggle{grid-template-columns:auto minmax(0,1fr)!important}
