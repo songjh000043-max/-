@@ -1292,6 +1292,7 @@ test('card head row follows the scroll after grading ('+W+'x'+HH+(exp?'':', no e
  await expect(page.locator('.cardrow')).toHaveCount(1);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
  for(const i of [0,2,4]){await page.locator('.choice').nth(i).evaluate(e=>e.click());await page.waitForTimeout(250)}await expect(page.locator('.study-feedback')).toContainText('오답');await page.waitForTimeout(900);
  const gap=await page.evaluate(async()=>{const head=document.querySelector('.study-card-head');let sc=null;for(let e=head.parentElement;e&&e!==document.documentElement;e=e.parentElement){const cs=getComputedStyle(e);if(e.scrollHeight>e.clientHeight+2&&/(auto|scroll)/.test(cs.overflowY)){sc=e;break}}
+  if(!sc&&document.documentElement.scrollHeight<=innerHeight+2)return 0; /* the graded card fits the screen (text is sized to fit since 2026-12-23): nothing scrolls, nothing to follow */
   if(sc)sc.scrollTop=300;else scrollTo(0,300);await new Promise(r=>setTimeout(r,250));const vis=Math.max(document.querySelector('header').getBoundingClientRect().bottom,sc?sc.getBoundingClientRect().top:0);return Math.abs(head.getBoundingClientRect().top-vis)});
  expect(gap).toBeLessThan(4);
 });
@@ -1371,6 +1372,7 @@ test('quick edit choices are rows: the answer stays with its choice through inse
  await page.locator('.qc-text').nth(2).press('End');await page.locator('.qc-text').nth(2).press('Enter');await expect(page.locator('.qc-text')).toHaveCount(4);
  await page.locator('.qc-text').nth(3).evaluate(el=>{const dt=new DataTransfer();dt.setData('text/plain','① D\n② E');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))});expect(await texts()).toEqual(['A','A2','C','D','E']);
  await page.locator('.qc-text').nth(4).fill('');await page.locator('.qc-text').nth(4).press('Backspace');expect(await texts()).toEqual(['A','A2','C','D']);
+ await page.waitForTimeout(500); // the window is still scrolling to the row the caret went to: measure the grip once it rests
  const g=await page.locator('.qchoice').nth(2).locator('[data-qc-grip]').boundingBox(),top=await page.locator('.qchoice').first().boundingBox();
  await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+g.width/2,top.y+4,{steps:8});await page.mouse.up();
  expect(await texts()).toEqual(['C','A','A2','D']);expect(await marks()).toEqual([true,false,false,false]); // dragged C keeps its ✓
@@ -1481,7 +1483,7 @@ test('PDF 문제지: deck export lays every question beside its answer and opens
   {id:'c2',deckId:'d',type:'basic',front:'Front Q',back:'Back A',frontMedia:[],backMedia:[]},
   {id:'c3',deckId:'d',type:'cloze',front:'{{Courvoisier}} sign',back:'',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'grid',theme:'system'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
- await page.locator('[data-nav="home"]').click();await page.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++}});
+ await navTo(page,'home');await page.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++}});
  await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="pdf"]').click();await expect.poll(()=>page.evaluate(()=>window.__printed)).toBe(1);
  const rows=page.locator('#printArea .pq');await expect(rows).toHaveCount(3);await expect(page.locator('#printArea .pq-head h1')).toHaveText('Print deck');
  await expect(rows.nth(0).locator('.pq-q')).toContainText('Pick two');await expect(rows.nth(0).locator('.pq-opts li')).toHaveCount(3);await expect(rows.nth(0).locator('.pq-key')).toHaveText('① ③');await expect(rows.nth(0).locator('.pq-a')).toContainText('because');
@@ -1517,7 +1519,7 @@ test('PDF 문제지: a question with many photos and a long explanation fits on 
  const state={schema:2,folders:[],decks:[{id:'d',name:'Bones',folderId:null,color:'none',description:''}],cards:[
   {id:'c1',deckId:'d',type:'image',front:'',back:'foramen',frontMedia:['p0','p1','p2','p3','p4','p5'],backMedia:[],explanation:exp},{id:'c2',deckId:'d',type:'image',front:'',back:'one',frontMedia:['p0'],backMedia:[]}],ratings:{},events:[],trash:[],media,settings:{sort:'manual',layout:'grid'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();
- await page.locator('[data-nav="home"]').click();await page.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++}});
+ await navTo(page,'home');await page.evaluate(()=>{window.__printed=0;window.print=()=>{window.__printed++}});
  await page.locator('.decktile [data-action="deck-export"]').click();await page.locator('[data-export="pdf"]').click();await expect.poll(()=>page.evaluate(()=>window.__printed)).toBe(1);
  const rows=page.locator('#printArea .pq');await expect(rows.nth(0).locator('.pq-imgs.multi .pq-img')).toHaveCount(6);await expect(rows.nth(1).locator('.pq-imgs:not(.multi) .pq-img')).toHaveCount(1);
  // laid out at the printed width (A4 less the margins), the title and the first question together fit on the first page
@@ -1689,7 +1691,7 @@ test('시험 모드: flash, blank and 주관식 cards take typed answers, nothin
  await expect(page.locator('#batch-item-1 .bi-typed')).toContainText('복통');await expect(page.locator('#batch-item-1 .bi-answer')).toContainText('발열 / 황달');
  // the deck setting reads 학습 / 시험
  await page.locator('.batch-head [data-action="study-batch-done"]').click();await navTo(page,'home');await page.locator('[data-action="open-deck"]').click();
- await expect(page.locator('.grading-segment')).toContainText('학습');await expect(page.locator('.grading-segment')).toContainText('시험');
+ await openInfo(page);await expect(page.locator('.grading-segment')).toContainText('학습');await expect(page.locator('.grading-segment')).toContainText('시험');
 });
 const examState=(cards,extra={})=>({schema:2,folders:[{id:'f',name:'Folder',parentId:null,color:'none'}],decks:[{id:'a',name:'Exam',folderId:extra.folder?'f':null,color:'none',description:'',studySettings:{gradingMode:'batch',random:false,shuffleChoices:false}}],cards:cards.map(c=>({deckId:'a',...c})),ratings:extra.ratings||{},events:[],trash:[],media:{},settings:{}});
 const loadExam=async(page,state)=>{await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home')};
@@ -1738,7 +1740,7 @@ test('시험 모드: leaving a folder session asks about ungraded answers; 1–9
  await go();await expect(pos).toHaveText('1 / 3');await page.keyboard.press('1');await expect(page.locator('.choice').nth(0)).toHaveClass(/chosen/);await page.keyboard.press('2');await expect(page.locator('.choice').nth(1)).toHaveClass(/chosen/);await expect(page.locator('.choice.chosen')).toHaveCount(1);
  await page.keyboard.press('3');await expect(pos).toHaveText('2 / 3');
  await exit.click();await expect(page.locator('#modalTitle')).toHaveText('푼 문제를 채점할까요?');await expect(page.locator('#modalBody')).toContainText('답한 1문제가');await page.locator('.modal-cancel').click();await expect(pos).toHaveText('2 / 3');
- await exit.click();await page.locator('#modalOK').click();await openInfo(page);await expect(page.locator('.home-heading')).toBeVisible();await go();await expect(pos).toHaveText('2 / 3'); /* the graded one is done */
+ await exit.click();await page.locator('#modalOK').click();await expect(page.locator('.home-heading')).toBeVisible();await go();await expect(pos).toHaveText('2 / 3'); /* the graded one is done */
 });
 test('a question can hold a table: drawn as a table in study, and quick edit has the 표 button and spreadsheet paste for the question',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});
@@ -2119,7 +2121,7 @@ test('선택 looks the same on the deck list and in deck editing; the 주관식 
  await expect(toggle).toHaveText('선택');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(toggle).toHaveText('선택');const homeLook=await look();
  await toggle.click();await expect(page.locator('.selectionbar')).toHaveCount(0);
  await page.locator('.decktile [data-action="open-deck"]').evaluate(e=>e.click());await expect(page.locator('#workName')).toBeVisible();
- await expect(page.locator('.grading-segment')).toContainText('개별 채점');await expect(page.locator('.grading-segment')).toContainText('일괄 채점');
+ await openInfo(page);await expect(page.locator('.grading-segment')).toContainText('개별 채점');await expect(page.locator('.grading-segment')).toContainText('일괄 채점');
  await toggle.click();const bar=a=>page.locator('.selectionbar [data-action="'+a+'"]'),first=page.locator('.work-target .card-prompt-preview').first();
  expect(await look()).toBe(homeLook);await expect(bar('bulk-delete')).toBeDisabled();
  await bar('select-all').click();await expect(page.locator('.selectionbar strong')).toHaveText('4개 선택');await bar('select-all').click();await expect(page.locator('.selectionbar strong')).toHaveText('0개 선택');
@@ -2171,7 +2173,7 @@ test('백업 복원: a broken file is refused in Korean, the window says what ch
  await open(page);await make(page,'deck','Keep me');await startEditor(page);await page.locator('#frontEditor').fill('QK');await page.locator('#backEditor').fill('AK');await save(page);await finishDeck(page);
  await navTo(page,'settings');const pick=(text)=>page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(text)}),toast=page.locator('#toast');
  for(const bad of ['{"a":','{}','[]']){await pick(bad);await expect(toast).toContainText('백업 파일을 읽을 수 없어요');await expect(page.locator('#modal')).not.toBeVisible();await toast.click();await expect(toast).toBeHidden()}
- await pick('{"cards":[]}');await expect(page.locator('#modalBody')).toContainText('덱 1개 · 카드 1장');await openInfo(page);await expect(page.locator('#modalBody')).toContainText('덱 0개 · 카드 0장');await expect(page.locator('#modalBody strong')).toContainText('백업 파일에 카드가 없어요');
+ await pick('{"cards":[]}');await expect(page.locator('#modalBody')).toContainText('덱 1개 · 카드 1장');await expect(page.locator('#modalBody')).toContainText('덱 0개 · 카드 0장');await expect(page.locator('#modalBody strong')).toContainText('백업 파일에 카드가 없어요');
  const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#modalDiscard').click()]);expect(file.suggestedFilename()).toContain('backup');await expect(page.locator('#modal')).toBeVisible();
  await page.locator('#modalOK').click();await expect(page.locator('.decktile')).toHaveCount(0);await toast.getByRole('button',{name:'실행 취소'}).click();await expect(page.locator('.decktile')).toContainText('Keep me');
  await page.reload();await expect(page.locator('.decktile')).toContainText('Keep me');
@@ -2189,8 +2191,8 @@ test('search: a card or deck opened from the results comes back to them (words, 
  await q.fill('문제 수색');await expect(rows).toHaveCount(30);await page.locator('#ratingFilter').selectOption('fresh');await page.evaluate(()=>scrollTo(0,500));const y=await page.evaluate(()=>scrollY);expect(y).toBeGreaterThan(300);
  await rows.nth(9).locator('.result-open').click();await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question')).toContainText('수색 문제 9');await page.locator('[data-action="study-submit"]').click();await page.locator('.active-study [data-action="study-exit"]').click();
  await expect(page.locator('.search-head h1')).toBeVisible();await expect(q).toHaveValue('문제 수색');await expect(page.locator('#ratingFilter')).toHaveValue('fresh');expect(Math.abs(await page.evaluate(()=>scrollY)-y)).toBeLessThan(120);
- await page.locator('#ratingFilter').selectOption('');await q.fill('수색');await page.locator('.result-deck .result-open').click();await expect(page.locator('#workDescription')).toBeVisible();await page.locator('[data-action="home"]').first().click();await expect(page.locator('.search-head h1')).toBeVisible();await expect(q).toHaveValue('수색');
- await page.locator('.result-deck .result-open').click();await expect(page.locator('#workDescription')).toBeVisible();await navTo(page,'home');await expect(page.locator('.decktile')).toHaveCount(1);await expect(q).toHaveValue('');
+ await page.locator('#ratingFilter').selectOption('');await q.fill('수색');await page.locator('.result-deck .result-open').click();await expect(page.locator('#workName')).toBeVisible();await page.locator('[data-action="home"]').first().click();await expect(page.locator('.search-head h1')).toBeVisible();await expect(q).toHaveValue('수색');
+ await page.locator('.result-deck .result-open').click();await expect(page.locator('#workName')).toBeVisible();await navTo(page,'home');await expect(page.locator('.decktile')).toHaveCount(1);await expect(q).toHaveValue('');
  await q.fill('수색');await page.locator('#main .select-toggle').click();await rows.nth(2).locator('.result-open').click();await expect(page.locator('.selectionbar strong')).toHaveText('1개 선택');await expect(page.locator('.search-head h1')).toBeVisible();
  await rows.nth(2).locator('[data-action="star"]').click();await expect(rows.nth(2).locator('.star-on')).toHaveCount(1);await expect(page.locator('.selectionbar strong')).toHaveText('1개 선택');await rows.nth(2).locator('.result-open').click();await expect(page.locator('.selectionbar strong')).toHaveText('0개 선택');
 });
