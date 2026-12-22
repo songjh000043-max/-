@@ -872,3 +872,8 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
 
 test('search colour filter: names, only colours in use, hidden when there are none',()=>{const o=(...c)=>colorFilterOptions({folders:[],decks:c.map(color=>({color}))});
  assert.deepEqual(o('none','none'),[]);assert.deepEqual(o('#526D9A','none','#FFCA47').map(x=>x[1]),['색상 없음','노랑','남색']);assert.deepEqual(o('#123456').map(x=>x[1]),['직접 고른 색']);assert.deepEqual(o('#123456','#654321').map(x=>x[1]),['직접 고른 색 1','직접 고른 색 2']);assert.equal(M.PALETTE.every(c=>!/직접/.test(o(c)[0][1])),true)});
+
+test('study card: 검사 수치 stands in columns only when there are four or more short lines; a long answer is not shown as big as a short one (2026-12-23)',async()=>{const {labPanel,answerSize}=await import('../public/v2/study.mjs');const L=n=>Array.from({length:n},(_,i)=>'K '+i+' mmol/L').join('\n');
+ assert.ok(!labPanel(L(3)).includes('lab-cols'));assert.ok(labPanel(L(4)).includes('lab-cols'));assert.ok(!labPanel(L(4)+'\n복부 초음파에서 담낭벽이 두꺼워지고 담석이 보였다').includes('lab-cols'));assert.equal(labPanel('  '),'');
+ assert.ok(labPanel('<b>1\n2\n3\n4').includes('&lt;b&gt;'));
+ assert.equal(answerSize('방광'),'');assert.equal(answerSize('가'.repeat(20)),'');assert.equal(answerSize('가'.repeat(21)),' ans-mid');assert.equal(answerSize('가'.repeat(41)),' ans-long')});

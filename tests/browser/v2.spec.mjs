@@ -2147,3 +2147,20 @@ test('a message never covers the study buttons; an icon button names itself at o
   expect(await page.evaluate(()=>document.querySelector('.study-dock').getBoundingClientRect().top-document.querySelector('#toast').getBoundingClientRect().bottom)).toBeGreaterThan(0);
   await navTo(page,'home')}
 });
+test('study fit: the question keeps its place and text size when an MCQ is graded or a 주관식 answer is shown; labs are counted, a long answer card can be read to the end, no page scroll (2026-12-23)',async({page})=>{
+ test.setTimeout(120000);await open(page);
+ const labs='Na 138 mmol/L\nK 5.9 mmol/L\nBUN 42 mg/dL\nCr 3.1 mg/dL\nCa 7.8 mg/dL\nP 6.2 mg/dL',opts=['속엉덩정맥','전립샘정맥얼기','위곧창자정맥','음부정맥','바깥엉덩정맥'];
+ const cards=[{type:'mcq',front:'55세 남자가 배뇨 곤란으로 왔다. 척추로 전이를 일으키는 경로로 가장 알맞은 것은?',options:opts,correctIndex:1,labs,optionNotes:opts.map(()=>'짧은 해설이다.'),explanation:'전립샘암의 척추 전이는 정맥얼기를 통한다.'},{type:'text',front:'골반 저 구조의 이름은?',back:'항문올림근'},{type:'text',front:'긴 문제이다. '.repeat(40),back:'긴 정답이다. '.repeat(70)}].map((c,i)=>({id:'c'+i,deckId:'a',note:'',...c}));
+ const state={schema:2,folders:[],decks:[{id:'a',name:'골반',folderId:null,color:'none',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards,ratings:{},events:[],trash:[],media:{},settings:{layout:'grid'}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home');
+ await page.setViewportSize({width:1440,height:900});await page.locator('[data-action="study"][data-mode="continue"]').first().click();const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');await expect(q).toBeVisible();
+ const at=()=>page.evaluate(()=>{const q=document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),p=q.querySelector('.prompt:not(.img-answer),.sq-q'),c=q.querySelector('.choice');return{y:p.getBoundingClientRect().y,fs:parseFloat(getComputedStyle(p).fontSize),c:c?c.getBoundingClientRect().y:0,over:q.scrollHeight-q.clientHeight,page:document.documentElement.scrollHeight-innerHeight}});
+ const click=a=>page.locator('.active-study '+a).first().evaluate(b=>b.click());
+ for(const [w,h] of [[1440,900],[390,844]]){await page.setViewportSize({width:w,height:h});await page.waitForTimeout(700);const a=await at();expect(a.over,w+' before').toBeLessThan(3);await click('.choice');await page.waitForTimeout(900);const b=await at();
+  expect(Math.abs(a.y-b.y),w+' question').toBeLessThan(2);expect(Math.abs(a.c-b.c),w+' first choice').toBeLessThan(2);expect(Math.abs(a.fs-b.fs),w+' size').toBeLessThan(.6);expect(b.page).toBeLessThan(2);await click('[data-action="study-retry-card"]');await page.waitForTimeout(700)}
+ await page.setViewportSize({width:1280,height:650});await click('[data-action="study-skip"],.active-study [data-action="study-next"]');await page.waitForTimeout(800);
+ const s0=await at();await click('[data-action="study-submit"]');await page.waitForTimeout(900);expect(Math.abs((await at()).fs-s0.fs)).toBeLessThan(.6);
+ await click('[data-action="study-skip"],.active-study [data-action="study-next"]');await page.waitForTimeout(800);await click('[data-action="study-submit"]');await page.waitForTimeout(900);
+ await q.hover();await page.mouse.wheel(0,3000);await page.waitForTimeout(300);
+ const end=await page.evaluate(()=>{const q=document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)>.question');return q.querySelector('.img-answer').getBoundingClientRect().bottom-q.getBoundingClientRect().bottom});expect(end).toBeLessThan(1);
+});
