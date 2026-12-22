@@ -595,6 +595,10 @@ export function createStageUI(host, callbacks = {}) {
     el('strong', { class: 'pk-road-trainers-title' }, ['만났던 트레이너']),
     roadListEl,
   ]);
+  const goal = el('strong');
+  const guide = el('button', {
+    type: 'button', class: 'pk-journey', hidden: true, onClick: () => onOpenMenu('journey'),
+  }, [el('span', {}, ['스토리 가이드']), goal]);
   const viewRow = el('div', { class: 'pk-view-row' }, [viewportCard, roadPanel]);
   const controlsSlot = el('div', { class: 'pk-controls-slot' });
 
@@ -602,6 +606,7 @@ export function createStageUI(host, callbacks = {}) {
     headerBar,
     quickStrip,
     progressBar,
+    guide,
     viewRow,
     controlsSlot,
   ]);
@@ -682,6 +687,8 @@ export function createStageUI(host, callbacks = {}) {
     } catch { /* keep clientWidth */ }
     const wide = width >= SIDE_PANEL_MIN_WIDTH;
     root.classList.toggle('is-wide', wide);
+    if (wide && guide.parentNode !== viewRow) viewRow.append(guide);
+    if (!wide && guide.parentNode !== root) root.insertBefore(guide, viewRow);
     // Room right of the 480px stage card, up to the host edge: 80px inside the 640px root + its margin.
     const room = 72 + Math.max(0, (width - root.clientWidth) / 2);
     if (wide) root.style.setProperty('--pk-side-w', `${Math.floor(Math.max(132, Math.min(184, room)))}px`);
@@ -1387,6 +1394,11 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   function updateHeader(info = {}) {
+    if (info.guide !== undefined) {
+      guide.hidden = !info.guide;
+      goal.textContent = info.guide;
+      queueFit();
+    }
     if (info.regionName !== undefined) {
       regionPill.textContent = info.regionName || '신오지방';
     }

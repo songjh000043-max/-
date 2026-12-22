@@ -163,7 +163,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @param {(flyId: string) => void} [opts.onFly]
  * @param {Array} [opts.leads]         post-game leads (`getLegendLeads`): `?` marks and the rumour list
  * @param {string} [opts.currentStageId]
- * @param {(stageId: string) => void} [opts.onLead]
+ * @param {(mapId: string) => void} [opts.onLead]
  * @returns {HTMLElement}
  */
 export function createTownMapView({
@@ -199,7 +199,7 @@ export function createTownMapView({
     const text = h('span', 'pk-tmap-banner-text');
     text.append(h('strong', '', '공중날기 사용 가능'), h('span', '', devMode
       ? '미방문 지역과 도로, 호수, 동굴에도 갈 수 있어요'
-      : '방문한 곳을 누르면 바로 날아가요'));
+      : leads.length ? '?가 있는 장소를 누르면 이야기가 시작돼요' : '방문한 곳을 누르면 바로 날아가요'));
     banner.append(ico, text);
   }
 
@@ -253,17 +253,8 @@ export function createTownMapView({
       text.append(h('strong', '', lead.state === 'roaming' ? '떠도는 포켓몬' : lead.titleKo));
       text.append(h('span', '', lead.state === 'locked' ? lead.lockReasonKo : lead.hintKo));
       row.append(text);
-      if (lead.state === 'open') {
-        const here = lead.stageId === currentStageId;
-        const btn = h('button', 'pk-btn pk-btn-sm', here ? '여기 있음' : '가 보기');
-        btn.type = 'button';
-        btn.disabled = here || typeof onLead !== 'function';
-        btn.setAttribute('aria-label', `${lead.titleKo} ${btn.textContent}`);
-        btn.addEventListener('click', () => onLead(lead.stageId));
-        row.append(btn);
-      } else if (lead.state === 'locked') {
-        row.append(lockIcon());
-      }
+      if (lead.state === 'locked') row.append(lockIcon());
+      else if (lead.stageId === currentStageId) row.append(h('span', 'pk-xs', '현재 위치'));
       if (!leadRows.has(lead.mapId)) leadRows.set(lead.mapId, []);
       leadRows.get(lead.mapId).push(row);
       box.append(row);
@@ -393,7 +384,9 @@ export function createTownMapView({
     }
     if (entry.flyable) zone.appendChild(h('span', 'pk-tmap-cursor'));
     if (openLeads.has(entry.id)) {
+      zone.setAttribute('aria-label', `${entry.nameKo} · 소문이 있는 곳`);
       const mark = h('span', 'pk-tmap-mark', '?');
+      if (devMode) mark.style.pointerEvents = 'none';
       mark.setAttribute('aria-hidden', 'true');
       zone.appendChild(mark);
     }
@@ -420,8 +413,7 @@ export function createTownMapView({
       clearTap();
       select(entry);
       if (!devMode && openLeads.has(entry.id)) {
-        // A place with a rumour shows it first; Fly stays on its own button.
-        leadRows.get(entry.id)[0].scrollIntoView({ block: 'nearest' });
+        onLead?.(entry.id);
         return;
       }
       if (!canFly(entry)) return;

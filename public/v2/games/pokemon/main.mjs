@@ -25,6 +25,7 @@ import {
   writeSaveNote,
 } from './engine/state.mjs';
 import {
+  arceusLock,
   createMon,
   evolveMon,
   evolutionContext,
@@ -33,10 +34,14 @@ import {
   healParty,
   learnOrReplaceMove,
 } from './engine/pokemon.mjs';
+import { journeyGuide } from './engine/guide.mjs';
+import { playFerry } from './ui/ferry.mjs';
 import { teachMachine } from './engine/machines.mjs';
 import { createBattle, devWinBattle, stepBattle, trainerLabel } from './engine/battle.mjs';
 import {
   advanceStage,
+  enterVisit,
+  resumeGym,
   applyRepel,
   buyItem,
   canUsePokemonCenter,
@@ -107,6 +112,8 @@ import {
   renderPokemonCenter,
   renderRegionHub,
   renderRotomRoomModal,
+  renderArrivalChoices,
+  renderJourneyLog,
   renderSaveChoiceModal,
   renderShop,
   renderSprayExpireModal,
@@ -704,6 +711,7 @@ export async function mount(host, api) {
         devMode: devOn(),
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
+        guide: rs.guideHidden ? '' : journeyGuide(db, rs, summary),
         progress: devFlight ? null : buildProgressMeta(stage, summary, rs),
       });
     });
@@ -981,6 +989,10 @@ export async function mount(host, api) {
       onDevToggleWild: handleDevToggleWild,
       onDevBack: handleDevBack,
       getEffectiveness: (moveType, targetTypes) => getTypeEffectiveness(moveType, targetTypes, db.rules),
+      // Only inside the gym: the street scenes before its door have nothing to walk out of.
+      onLeaveGym: stage?.type === 'gym' && !rs.currentFlyId && !rs.stageProgress?.bossDone
+        && (rs.stageProgress?.dialogueIdx || 0) >= (stage.visits?.find(v => v.gym)?.at || 0)
+        && ['dialogue', 'trainer', 'boss'].includes(summary.phase) ? leaveGym : null,
       onNext: handleNext,
       onOpenStarter: openStarterPicker,
       onExplore: handleExplore,
@@ -1033,12 +1045,15 @@ export async function mount(host, api) {
       const gates = devOn() ? db.story.stages
         .filter((s) => world().stageToMapId[s.id] === rs.currentFlyId)
         .map((s) => ({ to: s.id, labelKo: s.nameKo })) : [];
+      if (rs.currentFlyId === 'CANALAVE_CITY') {
+        gates.push(...getStageGates(db, world(), rs, 'ch09_canalave_gym', devOn()).filter(g => g.kind === 'ferry'));
+      }
       showTown(flyTown, {
         message: townMessageOnce || (devOn()
           ? `${flyTown.nameKo}에 도착했어요.${gates.length ? ' 게이트를 선택하면 해당 장면을 처음부터 시작해요.' : ''}`
           : `${flyTown.nameKo}에 도착했어요. 시설을 이용한 뒤 원래 위치로 돌아갈 수 있어요.`),
         gates,
-        onTravelGate: handleDevJump,
+        onTravelGate: id => id === 'ch09_iron_island' ? handleTravelGate(id) : handleDevJump(id),
         showNext: true,
         nextLabel: '원래 위치로 돌아가기 ▶',
       });
@@ -1161,6 +1176,10 @@ export async function mount(host, api) {
     }
 
     const town = getTownForStage(world(), stage.id);
+    if (town && summary.phase === 'visit') {
+      showTown(town, { message: summary.visit.hint, stage, showNext: false });
+      return;
+    }
     if (town && (summary.phase === 'town' || (summary.phase === 'complete' && !summary.road))) {
       const npc = summary.phase === 'town'
         ? (stage.townNpc
@@ -1228,7 +1247,7 @@ export async function mount(host, api) {
       // The button names the battle it opens: a rival match or this stage's boss fight.
       const bossName = trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || summary.labelKo || '');
       renderControlsForCurrent('story', {
-        nextLabel: summary.rivalBattle ? '라이벌과 승부 ▶' : '보스전 도전 ▶',
+        nextLabel: summary.rivalBattle ? '라이벌과 승부 ▶' : stage.type === 'gym' ? '관장에게 도전 ▶' : '보스전 도전 ▶',
         nextSub: bossName ? `${bossName} · ${stage.locationKo || stage.nameKo}` : (stage.locationKo || stage.nameKo || ''),
         nextOpens: 'boss',
       });
@@ -1237,10 +1256,17 @@ export async function mount(host, api) {
 
     if (summary.phase === 'wildBoss') {
       const wb = stage.wildBoss;
+      const lock = stage.id === 'pg_arceus' && arceusLock(db, rs);
+      if (lock) {
+        stageUI.showSpeaker({ sprite: '', nameKo: '시작의 방', text: lock, instant });
+        renderControlsForCurrent('town', { gates: getStageGates(db, world(), rs, stage.id, devOn()),
+          showNext: false, onOpenFacility: handleOpenFacility, onTravelGate: handleTravelGate });
+        return;
+      }
       const sp = db.pokedex.species[wb?.key];
       stageUI.showSpeaker({
         sprite: sp?.sprites?.front || '',
-        nameKo: wb?.nameKo || sp?.nameKo || '전설의 포켓몬',
+        nameKo: '',
         text: wb?.intro || `${withJosa(wb?.nameKo || '전설의 포켓몬', '이', '가')} 모습을 드러냈습니다!`,
         instant,
       });
@@ -1259,7 +1285,8 @@ export async function mount(host, api) {
     // never a stand-in character (this used to put Cynthia on Lake Verity instead of Cyrus).
     stageUI.showSpeaker({ ...getStageRevisitSpeaker(db, rs, stage.id), instant });
     const doneGates = getStageGates(db, world(), rs, stage.id, devOn());
-    if (doneGates.length && stage.quest) {
+    // A finished place with nothing to catch offers its exits, not a wild search that finds nothing.
+    if (doneGates.length && (stage.quest || !stage.encounters?.pool?.length)) {
       renderControlsForCurrent('town', { gates: doneGates, showNext: false, onOpenFacility: handleOpenFacility, onTravelGate: handleTravelGate });
       return;
     }
@@ -1276,6 +1303,59 @@ export async function mount(host, api) {
   }
 
   /** Town hub: the town's art on the stage, facilities + gates below. */
+  async function leaveGym() {
+    const rs = getRegionState();
+    if (busy || disposed || modalOpen || rs.activeBattle || getStage(db, rs.stageId)?.type !== 'gym') return;
+    pushDevHistory('체육관 나가기');
+    rs.stageProgress.outsideGym = true;
+    choiceReplyQueue = null;
+    stageUI.cancelPendingOverlays();
+    await persist();
+    renderCurrentView();
+  }
+
+  function townVisits(town, rs, gates) {
+    const visits = [];
+    const visit = !rs.currentFlyId && getStageProgressSummary(db, rs).visit;
+    const gym = db.story.stages.find(s => s.type === 'gym' && world().stageToTownId[s.id] === town.id);
+    const go = async fn => {
+      if (busy || disposed || modalOpen) return;
+      pushDevHistory('방문');
+      if (!fn()) return;
+      await persist();
+      renderCurrentView();
+    };
+    if (visit && !visit.gym) visits.push({ ...visit, subtitle: '방문하기', action: () => go(() => enterVisit(db, rs)) });
+    if (!gym) return visits;
+    const done = rs.completedStages.includes(gym.id);
+    const gate = gates.find(g => g.to === gym.id && g.unlocked);
+    const flyResume = rs.currentFlyId && (rs.stageId === gym.id || rs.stageProgressMemo?.[gym.id]);
+    const locked = !done && !visit?.gym && !gate && !flyResume;
+    const leader = gym.boss.nameKo;
+    visits.push({
+      label: '체육관', gym: true, done, locked,
+      subtitle: done ? leader + ' · 재대결' : locked ? '마을 이야기 진행 후' : '관장 ' + leader,
+      action: () => {
+        if (done) {
+          const opponents = [...gym.trainers, gym.boss];
+          openModal(renderArrivalChoices(opponents.map((tr, i) => ({
+            stageId: String(i), titleKo: (tr === gym.boss ? '관장 ' : '트레이너 ') + tr.nameKo,
+          })), { title: gym.locationKo + ' 체육관 · 재대결', onClose: closeModal, onPick: index => {
+            if (busy || disposed || rs.activeBattle) return;
+            const tr = opponents[index];
+            closeModal();
+            if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return toast('싸울 수 있는 포켓몬이 없어요.');
+            startBattle({ kind: tr === gym.boss ? 'boss' : 'trainer', enemyTrainer: tr, rematch: true,
+              bg: gym.bg, enemyGround: gym.enemyGround, playerGround: gym.playerGround, stageId: rs.stageId });
+          } }));
+        } else if (visit?.gym) go(() => enterVisit(db, rs));
+        else if (flyResume) go(() => resumeGym(db, rs, gym.id));
+        else if (gate) handleTravelGate(gym.id, true);
+      },
+    });
+    return visits;
+  }
+
   function showTown(town, { message = '', stage = null, gates, showNext, nextLabel, onTravelGate = handleTravelGate } = {}) {
     const rs = getRegionState();
     townMessageOnce = '';
@@ -1290,13 +1370,16 @@ export async function mount(host, api) {
     });
     // Rotom's room only matters (and only shows) once a Rotom has been caught.
     const facilities = (town.facilities || []).filter((id) => id !== 'rotom_room' || devOn() || rs.pokedexCaught?.includes('479'));
+    const exits = gates || getStageGates(db, world(), rs, rs.stageId, devOn());
+    const visits = townVisits(town, rs, exits);
     const extra = {
-      town: { ...town, facilities },
-      gates: gates || getStageGates(db, world(), rs, rs.stageId, devOn()),
+      town: { ...town, facilities }, visits,
+      gates: exits.filter(g => !(g.isStoryNext && !g.cleared && getStage(db, g.to)?.type === 'gym')),
       onOpenFacility: handleOpenFacility,
       onTravelGate,
     };
     if (showNext !== undefined) extra.showNext = showNext;
+    else if (visits.length || exits.length) extra.showNext = false;
     if (nextLabel) extra.nextLabel = nextLabel;
     renderControlsForCurrent('town', extra);
   }
@@ -1358,7 +1441,31 @@ export async function mount(host, api) {
     stageUI.setRoadTrainers(roadTrainerList(stage.id), { onRematch: handleRematch, visible: true });
   }
 
-  async function handleTravelGate(targetId) {
+  // Only react to actual arrivals. Drawing a saved scene or walking out to heal must not reopen it.
+  async function arriveAt(mapId, fromMap = false) {
+    const rs = getRegionState();
+    const leads = getLegendLeads(db, world(), rs, devOn()).filter(l =>
+      l.mapId === mapId && l.state === 'open' && (fromMap || l.kind !== 'road'));
+    if (!leads.length) return;
+    const enter = async stageId => {
+      if (busy || disposed || rs !== getRegionState()) return;
+      pushDevHistory('이동');
+      const res = travelToLead(db, world(), rs, stageId, devOn());
+      if (!res.ok) return toast(res.reason);
+      closeModal();
+      choiceReplyQueue = null;
+      await persist();
+      renderCurrentView();
+    };
+    // Picked on the map = go. Passing through on foot or by Fly = an offer the player may decline,
+    // so a rumour never walls off the road or city it sits on.
+    if (fromMap && leads.length === 1) return enter(leads[0].stageId);
+    if (!fromMap && modalOpen) return;
+    openModal(renderArrivalChoices(leads, { onPick: enter, onClose: closeModal,
+      ...(fromMap ? {} : { title: '소문이 들려오는 곳이에요', stayLabel: '지금은 지나가기' }) }));
+  }
+
+  async function handleTravelGate(targetId, enterGym = false) {
     if (busy || disposed || modalOpen) return;
     if (stageUI.dismissOverlay()) return;
     const rs = getRegionState();
@@ -1368,14 +1475,26 @@ export async function mount(host, api) {
       toast(res.reason || '지금은 갈 수 없어요.');
       return;
     }
+    if (enterGym && getStageProgressSummary(db, rs).visit?.gym) enterVisit(db, rs);
     showUnlockedToasts(res.unlocked);
     tickDaycare(rs, 1);
-    await persist();
+    busy = true;
+    try {
+      await Promise.all([persist(), res.gate.kind === 'ferry' && playFerry(stageUI.stageEl, targetId === 'ch09_iron_island')]);
+    } finally {
+      busy = false;
+    }
+    if (disposed) return;
     if (res.unlocked?.hallOfFame) {
       showHallOfFame(rs);
       return;
     }
     renderCurrentView();
+    const to = getStage(db, res.to);
+    if (rs.championCleared && !devOn() && res.gate.kind !== 'ferry' && !getStage(db, res.from)?.quest
+        && !to.postgame && !to.id.startsWith('ch14_') && rs.completedStages.includes(to.id)) {
+      await arriveAt(world().stageToMapId[to.id]);
+    }
   }
 
   /** Rematch from the met-trainer list: the trainer's line first, then the battle. */
@@ -1668,7 +1787,7 @@ export async function mount(host, api) {
 
     if (summary.phase === 'wildBoss') {
       const wb = stage.wildBoss;
-      if (!wb) return;
+      if (!wb || (stage.id === 'pg_arceus' && arceusLock(db, rs))) return;
       const mon = createMon(db, wb.key, wb.level, {
         originRegion: 'sinnoh',
         metLocation: stage.locationKo || stage.nameKo,
@@ -2466,18 +2585,7 @@ export async function mount(host, api) {
           currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
           playerGender: rs.playerGender || 'male',
           leads: getLegendLeads(db, world(), rs, devOn()),
-          onLead: async (stageId) => {
-            if (busy) return;
-            pushDevHistory('이동');
-            const res = travelToLead(db, world(), rs, stageId, devOn());
-            if (!res.ok) {
-              toast(res.reason);
-              return;
-            }
-            closeModal();
-            await persist();
-            renderCurrentView();
-          },
+          onLead: mapId => arriveAt(mapId, true),
           onFly: async (locId) => {
             if (rs.activeBattle && !rs.activeBattle.outcome) {
               toast('배틀 중에는 공중날기를 쓸 수 없어요.');
@@ -2491,6 +2599,7 @@ export async function mount(host, api) {
               closeModal();
               await persist();
               renderCurrentView();
+              if (!devOn()) await arriveAt(res.flyId);
             }
           },
           onClose: closeModal,
@@ -2609,8 +2718,19 @@ export async function mount(host, api) {
       return;
     }
 
+    const toggleGuide = () => {
+      rs.guideHidden = !rs.guideHidden;
+      closeModal();
+      updateHeader();
+      persist();
+    };
+    if (menuId === 'journey') {
+      if (!busy) openModal(renderJourneyLog(db, rs, journeyGuide(db, rs, getStageProgressSummary(db, rs)),
+        { onClose: closeModal, onHide: toggleGuide }));
+      return;
+    }
     if (menuId === 'cards') {
-      openModal(renderTrainerCard(db, rs, { onClose: closeModal }));
+      openModal(renderTrainerCard(db, rs, { onClose: closeModal, onToggleGuide: toggleGuide }));
       return;
     }
 

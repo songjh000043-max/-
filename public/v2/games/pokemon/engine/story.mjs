@@ -8,6 +8,7 @@ import { createBattle } from './battle.mjs';
 import { claimStageGifts, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
 import {
+  arceusLock,
   applyEvoItem,
   applyLevelUpStatsAndMoves,
   createMon,
@@ -178,6 +179,27 @@ export function getTownStageForFly(db, flyId) {
   );
 }
 
+export function enterVisit(db, rs) {
+  if (rs.activeBattle && !rs.activeBattle.outcome) return false;
+  const { visit } = getStageProgressSummary(db, rs);
+  if (!visit) return false;
+  rs.stageProgress.enteredAt = visit.at;
+  delete rs.stageProgress.outsideGym;
+  return true;
+}
+
+/** Resume a previously visited gym from Fly, preserving both the journey and gym progress. */
+export function resumeGym(db, rs, id) {
+  const gym = getStage(db, id);
+  if (!rs.currentFlyId || gym?.type !== 'gym' || db.world.stageToMapId[id] !== rs.currentFlyId
+      || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
+  if (id !== rs.stageId && !rs.stageProgressMemo?.[id]) return false;
+  if (id === rs.stageId) delete rs.currentFlyId;
+  else enterStage(db, db.world, rs, id);
+  if (getStageProgressSummary(db, rs).visit?.gym) enterVisit(db, rs);
+  return true;
+}
+
 export function getStageProgressSummary(db, regionState) {
   const stage = getStage(db, regionState?.stageId);
   const repelRemaining = regionState?.repelRemaining || 0;
@@ -217,6 +239,12 @@ function summarizePhase(stage, regionState, road) {
   const trainerIdx = prog.trainerIdx || 0;
   const wildSteps = prog.wildSteps || 0;
 
+  // A city stop is a real choice. Skipping speech must never enter a building.
+  const visit = stage.visits?.find(v => (v.at === (prog.dialogueIdx || 0) && prog.enteredAt !== v.at)
+    || (v.gym && prog.outsideGym));
+  if (visit && !isCompleted(regionState, stage.id) && !prog.bossDone) {
+    return { phase: 'visit', visit, labelKo: visit.label, current: 0, total: 1 };
+  }
   if ((prog.dialogueIdx || 0) < dialogues.length) {
     return { phase: 'dialogue', labelKo: stage.nameKo, current: prog.dialogueIdx || 0, total: dialogues.length };
   }
@@ -421,6 +449,11 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
     unlocked.nationalDex = true;
   }
 
+  // After a major encounter, return control to the player at the local exits.
+  if (firstClear && stage.chapter >= 2 && !stage.postgame && stage.type !== 'league'
+      && stage.type !== 'town' && world?.gates?.[stage.id]?.length) stay = true;
+  if (firstClear && stage.id === 'ch09_iron_island') regionState.libraryPending = true;
+  if (stage.id === 'ch09_canalave_library') delete regionState.libraryPending;
   let movedTo = null;
   if (!stay && stage.nextStageId) {
     movedTo = stage.nextStageId;
@@ -468,7 +501,9 @@ function enterStage(db, world, rs, targetId) {
     if (!rs.visitedLocations.includes(loc)) rs.visitedLocations.push(loc);
   }
   let fly = null;
-  if (cleared && target) fly = unlockFlyId(rs, target.unlockFly);
+  if (target?.type === 'gym' && !cleared && !rs.stageProgress.bossDone
+      && rs.stageProgress.dialogueIdx >= target.visits?.find(v => v.gym)?.at) rs.stageProgress.outsideGym = true;
+  if ((cleared && target) || target?.type === 'gym') fly = unlockFlyId(rs, target.unlockFly);
   const introSeen = resumed && (rs.stageProgress.dialogueIdx || 0) >= (target?.dialogues || []).length;
   return { stage: target, cleared, skippedIntro: cleared || introSeen, resumed, fly };
 }
@@ -603,6 +638,8 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   } else if (before.phase === 'afterDialogue') {
     prog.afterDialogueIdx = (prog.afterDialogueIdx || 0) + 1;
     action = 'afterDialogue';
+  } else if (before.phase === 'visit') {
+    return { ok: false, reason: '방문할 곳을 선택해 주세요.', summary: before };
   } else if (before.phase === 'town' || before.phase === 'complete') {
     if (road && isCompleted(regionState, stage.id)) {
       // "Next" on a cleared road = walking through its story gate.
@@ -704,8 +741,9 @@ export function skipCurrentDialogues(db, regionState) {
   const prog = ensureStageProgress(regionState);
   const { list, key } = block;
   const start = Math.min(prog[key] || 0, list.length);
-  let stop = list.length;
-  for (let i = start; i < list.length; i += 1) {
+  const visit = before.phase === 'dialogue' && stage.visits?.find(v => v.at > start);
+  let stop = visit ? visit.at : list.length;
+  for (let i = start; i < stop; i += 1) {
     if (Array.isArray(list[i]?.choices) && list[i].choices.length > 0) {
       stop = i;
       break;
@@ -720,16 +758,16 @@ export function skipCurrentDialogues(db, regionState) {
   if (healed) healParty(regionState);
 
   const skippedCount = stop - start;
-  const stoppedAtChoice = stop < list.length;
+  const stoppedAtChoice = Boolean(list[stop]?.choices?.length);
 
-  if (stoppedAtChoice) {
+  if (stop < list.length) {
     prog[key] = stop;
     return {
       ok: true,
       action: before.phase,
       skippedCount,
       healed,
-      stoppedAtChoice: true,
+      stoppedAtChoice,
       stageCompleted: false,
       unlocked: null,
       earlyRewards: [],
@@ -781,7 +819,7 @@ export function resolveStorySprite(sprite, regionState) {
 }
 
 export function rollWildEncounter(db, stage, regionState, { roamers = true, rng = Math.random } = {}) {
-  const pool = stage?.encounters?.pool;
+  const pool = stage?.encounters?.pool?.filter(entry => !entry.championOnly || regionState?.championCleared);
   if (!Array.isArray(pool) || pool.length === 0) return null;
 
   // Dev mode wild block: skips every wild encounter without touching repel counters or the bag.
@@ -956,6 +994,8 @@ export function whiteoutToCenter(db, regionState, world = null) {
   const here = rs.stageId;
   const town = getTownForStage(w, here);
   const stage = getStage(db, here);
+  if (stage?.type === 'gym' && !isCompleted(rs, here)
+      && (rs.stageProgress.dialogueIdx || 0) >= (stage.visits?.find(v => v.gym)?.at || 0)) rs.stageProgress.outsideGym = true;
   return {
     ok: true,
     from,
@@ -1341,7 +1381,18 @@ export function isStageCleared(db, regionState, stageId) {
 export function getStageGates(db, world, regionState, stageId, devMode = false) {
   const w = resolveWorld(db, world);
   const id = stageId || regionState?.stageId;
-  const list = Array.isArray(w?.gates?.[id]) ? w.gates[id] : [];
+  let list = Array.isArray(w?.gates?.[id]) ? w.gates[id] : [];
+  // The first return continues the story. Later trips land at the pier, including legacy saves.
+  if (id === 'ch09_iron_island' && regionState.libraryPending) {
+    list = list.map(g => g.kind === 'ferry' ? { ...g, to: 'ch09_canalave_library' } : g);
+  }
+  if (id === 'ch09_canalave_gym' && isCompleted(regionState, 'ch09_iron_island')) {
+    if (regionState.libraryPending) {
+      list = [{ to: 'ch09_canalave_library', labelKo: '운하도서관' }, ...list];
+    } else {
+      list = [{ to: 'ch10_lake_valor', labelKo: '입지호수' }, ...list];
+    }
+  }
   const stage = getStage(db, id);
   const dev = devMode === true || regionState?.devMode === true;
   const badgeCount = Array.isArray(regionState?.badges) ? regionState.badges.length : 0;
@@ -1349,7 +1400,8 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
     const u = gate.unlock || {};
     const reasons = [];
     if (u.requireCurrentCleared && !isStageCleared(db, regionState, id)) {
-      reasons.push(stage?.trainers?.length ? '트레이너를 모두 이기면 열려요' : '이곳 이야기를 마치면 열려요');
+      reasons.push(stage?.type === 'gym' ? '관장에게 이기면 열려요'
+        : stage?.trainers?.length ? '트레이너를 모두 이기면 열려요' : '이곳 이야기를 마치면 열려요');
     }
     for (const need of [].concat(u.requireStageCleared || [])) {
       if (need && !isStageCleared(db, regionState, need)) {
@@ -1386,7 +1438,9 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   const rs = regionState;
   if (!rs || !getStage(db, rs.stageId)) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
-  const gate = getStageGates(db, world, rs, rs.stageId, devMode).find((g) => g.to === targetStageId);
+  const fromPort = rs.currentFlyId === 'CANALAVE_CITY' && targetStageId === 'ch09_iron_island';
+  const gate = getStageGates(db, world, rs, fromPort ? 'ch09_canalave_gym' : rs.stageId, devMode)
+    .find((g) => g.to === targetStageId);
   if (!gate) return { ok: false, reason: '여기서는 그곳으로 갈 수 없어요.' };
   if (!gate.unlocked) return { ok: false, reason: gate.lockReasonKo || '아직 지나갈 수 없어요.', gate };
   const target = getStage(db, targetStageId);
@@ -1397,11 +1451,13 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   let unlocked = emptyUnlocked();
   let completedStageId = null;
   const { phase } = getStageProgressSummary(db, rs);
-  if (!isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
+  if (!fromPort && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
     unlocked = finalizeStage(db, rs, stage, { stay: true, world }).unlocked;
     completedStageId = from;
   }
-  const entered = enterStage(db, world, rs, targetStageId);
+  const sameIsland = fromPort && from === targetStageId;
+  if (sameIsland) delete rs.currentFlyId;
+  const entered = sameIsland ? { resumed: true, cleared: isCompleted(rs, from) } : enterStage(db, world, rs, targetStageId);
   if (entered.fly && !unlocked.fly) unlocked.fly = entered.fly;
   return {
     ok: true,
@@ -1496,6 +1552,11 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
       if (stage.roamer && !isCaught(rs, stage.roamer.key)) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
       continue;
     }
+    const lock = stage.id === 'pg_arceus' && arceusLock(db, rs);
+    if (lock) {
+      out.push({ ...base, state: 'locked', lockReasonKo: lock });
+      continue;
+    }
     const need = lead.need || {};
     const ready = (need.stages || []).every((id) => isCompleted(rs, id))
       && (need.seen || []).every(seen)
@@ -1514,6 +1575,10 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   if (!rs.championCleared && devMode !== true && rs.devMode !== true) return { ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' };
   const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
   if (lead?.state !== 'open') return { ok: false, reason: lead?.lockReasonKo || '지금은 갈 수 없어요.' };
+  if (stageId === 'ch09_iron_island' && rs.stageId !== stageId) {
+    // The steel shard rumour points to a ship, never a direct teleport across the sea.
+    stageId = 'ch09_canalave_gym';
+  }
   if (rs.stageId === stageId) {
     delete rs.currentFlyId;
     return { ok: true, to: stageId, stage: getStage(db, stageId), resumed: true };
@@ -1794,6 +1859,8 @@ export function getStageNextAction(db, regionState) {
     : null);
 
   switch (summary.phase) {
+    case 'visit':
+      return { ...base, buttonLabelKo: summary.visit.label, messageKo: summary.visit.hint };
     case 'dialogue':
     case 'afterDialogue':
       return { ...base, buttonLabelKo: '다음 ▶' };

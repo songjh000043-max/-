@@ -4723,7 +4723,7 @@ function cardRank(badgeCount, cleared) {
   return { cls: 'rank-normal', label: '도전자' };
 }
 
-export function renderTrainerCard(db, regionState, { onClose } = {}) {
+export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = {}) {
   const badges = getRules(db).badges || [];
   const badgeCount = getBadgeCount(regionState);
   const cleared = Boolean(regionState?.championCleared);
@@ -4828,6 +4828,8 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
     onClose,
     bodyChildren: [
       cardEl,
+      onToggleGuide ? el('button', { type: 'button', className: 'pk-btn',
+        text: regionState.guideHidden ? '스토리 가이드 켜기' : '스토리 가이드 숨기기', onClick: onToggleGuide }) : null,
       el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
         el('strong', { text: '배지 케이스', style: { fontSize: '14px' } }),
         badgeCase,
@@ -6699,4 +6701,45 @@ export function renderSprayExpireModal(db, expired, { onYes, onNo } = {}) {
     ],
   });
   return backdrop;
+}
+
+
+export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 향할까요?', stayLabel = '' }) {
+  return createModal({
+    name: 'arrival',
+    title,
+    onClose,
+    bodyChildren: [el('div', { className: 'pk-stack', style: { gap: '10px' } },
+      leads.map(lead => el('button', {
+        type: 'button', className: 'pk-btn pk-btn-wide',
+        dataset: { pkDestination: lead.stageId },
+        text: lead.titleKo, onClick: () => onPick(lead.stageId),
+      })).concat(stayLabel ? [el('button', {
+        type: 'button', className: 'pk-btn pk-btn-wide', dataset: { pkDestination: 'stay' },
+        text: stayLabel, onClick: onClose,
+      })] : []))],
+  }).backdrop;
+}
+
+export function renderJourneyLog(db, rs, goal, { onClose, onHide }) {
+  const byId = new Map(db.story.stages.map(s => [s.id, s]));
+  const entries = [...new Set(rs.completedStages)].reverse().map(id => byId.get(id)).filter(Boolean);
+  const records = entries.map(s => el('li', { className: 'pk-journey-record' }, [
+    el('span', { className: 'pk-xs pk-muted', text: s.side ? '곁길' : s.postgame ? '전당등록 후' : s.chapter + '장' }),
+    el('strong', { text: s.nameKo }),
+    s.descKo ? el('div', { className: 'pk-xs pk-muted', text: s.descKo }) : null,
+  ]));
+  return createModal({
+    name: 'journey', title: '스토리 가이드', onClose, size: 'pk-modal-md',
+    bodyChildren: [
+      el('div', { className: 'pk-card-sub pk-stack' }, [
+        el('span', { className: 'pk-xs pk-muted', text: '다음 목표' }), el('strong', { text: goal }),
+      ]),
+      el('h3', { text: `완료한 이야기 · ${entries.length}개` }),
+      entries.length ? el('ol', { className: 'pk-journey-log' }, records)
+        : el('p', { className: 'pk-muted', text: '첫 이야기를 마치면 여기에 기록돼요.' }),
+    ],
+    footChildren: [el('button', { type: 'button', className: 'pk-btn', text: '가이드 숨기기', onClick: onHide }),
+      el('span', { className: 'pk-xs pk-muted', text: '트레이너 카드에서 다시 켤 수 있어요.' })],
+  }).backdrop;
 }

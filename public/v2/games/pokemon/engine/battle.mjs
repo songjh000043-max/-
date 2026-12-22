@@ -3,7 +3,7 @@
  * Zero DOM dependency; state is fully JSON-serializable for IndexedDB saves.
  */
 
-import { calcStats, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
+import { arceusLock, calcStats, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
 import {
   EV_STAT_MAX,
@@ -3570,6 +3570,11 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
   if (!battle.catchable) {
     return { invalid: true, msg: '트레이너의 포켓몬은 잡을 수 없어요!' };
   }
+  const target = getActive(battle, 'enemy');
+  if (String(target.key) === '493') {
+    const msg = arceusLock(db, regionState);
+    if (msg) return { invalid: true, msg };
+  }
   const qty = regionState?.bag?.[itemSlug] || 0;
   if (qty <= 0) {
     return { invalid: true, msg: `${withJosa(item.nameKo || itemSlug, '이', '가')} 부족해요.` };
@@ -3579,7 +3584,6 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
   regionState.bag[itemSlug] = qty - 1;
   if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
 
-  const target = getActive(battle, 'enemy');
   const species = getSpecies(db, target.key);
   const targetTypes = species?.types || [];
 

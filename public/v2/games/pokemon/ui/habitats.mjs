@@ -26,8 +26,8 @@ function buildIndex(db) {
   const add = (key, line) => lines.get(String(key))?.add(line);
   for (const stage of db.story.stages) {
     const place = stage.locationKo || stage.nameKo;
-    for (const { key, minLv = 2, maxLv = minLv } of stage.encounters?.pool || []) {
-      add(key, `야생 · ${place} (Lv.${minLv}${maxLv === minLv ? '' : '~' + maxLv})`);
+    for (const { key, minLv = 2, maxLv = minLv, championOnly } of stage.encounters?.pool || []) {
+      add(key, `${championOnly ? '챔피언 이후 ' : ''}야생 · ${place} (Lv.${minLv}${maxLv === minLv ? '' : '~' + maxLv})`);
     }
     const boss = stage.wildBoss;
     if (boss) add(boss.key, `${stage.side ? '이벤트' : '야생 보스'} · ${place} (Lv.${boss.level})`);

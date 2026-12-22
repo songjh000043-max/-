@@ -17,6 +17,7 @@ import {
 } from './pokemon.mjs';
 import {
   advanceStage,
+  enterVisit,
   buyItem,
   canUsePokemonCenter,
   getMartStock,
@@ -367,11 +368,12 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
   };
 
   const advance = () => {
+    const doneBefore = rs.completedStages.length;
     const res = advanceStage(db, rs, null, { world });
     if (res.unlocked?.badge) out.badges.push(res.unlocked.badge.nameKo || res.unlocked.badge.id);
     if (res.unlocked?.hallOfFame) out.hallOfFame = true;
     for (const gift of res.unlocked?.gifts || []) out.gifts.push(gift.msg);
-    if (res.completedStageId) out.stagesCleared += 1;
+    if (rs.completedStages.length > doneBefore) out.stagesCleared += 1;
     if (res.ok) out.progressed = true;
     return res.ok;
   };
@@ -460,6 +462,10 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     if (phase === 'dialogue' || phase === 'afterDialogue') {
       applyLineHeal(rs, summary);
       advance();
+      continue;
+    }
+    if (phase === 'visit') {
+      if (!enterVisit(db, rs)) break;
       continue;
     }
     if (phase === 'town') {

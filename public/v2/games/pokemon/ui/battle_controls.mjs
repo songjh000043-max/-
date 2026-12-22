@@ -252,11 +252,18 @@ function renderDialogueControls(ctx) {
   const devRow = renderDevRow(ctx);
   // Road story lines keep the road's open gates below (back to the last town / road).
   const gates = Array.isArray(ctx.gates) && ctx.gates.length ? renderGateSection(ctx) : null;
-  if (gates) return el('div', { class: 'pk-ctrl-panel pk-ctrl-dialogue-gates' }, [gates, devRow]);
+  if (gates || ctx.onLeaveGym) return el('div', { class: 'pk-ctrl-panel pk-ctrl-dialogue-gates' }, [gates, gymExit(ctx), devRow]);
   return devRow ? el('div', { class: 'pk-ctrl-panel pk-ctrl-devonly' }, [devRow]) : null;
 }
 
 /** A moment the player must act on: start a boss battle / move on to the next area. */
+function gymExit(ctx) {
+  return ctx.onLeaveGym ? el('button', {
+    type: 'button', class: 'pk-btn', dataset: { pkAction: 'leave-gym' },
+    disabled: Boolean(ctx.busy), onClick: ctx.onLeaveGym,
+  }, ['체육관 나가기']) : null;
+}
+
 function renderStoryControls(ctx) {
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-story' }, [
     el('button', {
@@ -268,7 +275,7 @@ function renderStoryControls(ctx) {
     }, ctx.nextSub
       ? [el('strong', {}, [ctx.nextLabel || '다음 ▶']), el('small', {}, [ctx.nextSub])]
       : [ctx.nextLabel || '다음 ▶']),
-    centerButton(ctx),
+    ctx.onLeaveGym ? gymExit(ctx) : centerButton(ctx),
     renderGateSection(ctx),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
   ]);
@@ -419,7 +426,7 @@ function renderGateSection(ctx) {
       class: `pk-btn pk-gate-btn ${open ? 'is-open' : 'is-locked'}${open && gate.isStoryNext ? ' is-story-next' : ''}${back ? ' is-return' : ''}`,
       disabled: !open || Boolean(ctx.busy),
       'aria-label': open
-        ? `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}`
+        ? gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}`
         : `${label} — 잠김: ${gate.lockReasonKo || '아직 갈 수 없어요'}`,
       dataset: {
         pkGate: gate.to,
@@ -479,6 +486,11 @@ function renderTownControls(ctx) {
       }, [ctx.nextLabel || '다음 스토리 ▶'])
       : null,
     el('div', { class: 'pk-facility-grid' }, [
+      ...(ctx.visits || []).map(v => el('button', {
+        type: 'button', class: 'pk-btn pk-facility-btn' + (v.done ? '' : ' pk-btn-primary'),
+        disabled: Boolean(ctx.busy || v.locked), dataset: { pkFacility: v.gym ? 'gym' : 'visit' },
+        onClick: v.action,
+      }, [el('strong', {}, [v.label]), el('small', {}, [v.subtitle])])),
       ...facilities.map((id) => facilityButton(ctx, id)),
       legacyCenter,
       facilityButton(ctx, 'map'),
@@ -504,7 +516,7 @@ function renderLegacyRouteControls(ctx) {
         dataset: { pkAction: 'wild', pkOpens: main.opens },
         onClick: () => ctx.onExplore?.(),
       }, [exploreLabel]),
-      el('button', {
+      ctx.onLeaveGym ? gymExit(ctx) : el('button', {
         type: 'button',
         class: 'pk-btn',
         disabled: Boolean(ctx.busy),

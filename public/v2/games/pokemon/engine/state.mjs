@@ -383,6 +383,13 @@ function mergeRegionState(regionId, raw) {
       ? cloneData(raw.stageProgressMemo)
       : {},
   };
+  // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
+  const island = 'ch09_iron_island';
+  const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];
+  if (!merged.completedStages.includes(island) && oldProgress?.afterDialogueIdx >= 4) {
+    merged.stageProgressMemo.ch09_canalave_library = { dialogueIdx: oldProgress.afterDialogueIdx - 4 };
+    oldProgress.afterDialogueIdx = 3;
+  }
   // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
   if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {
     merged.stageProgress.wildSteps = Math.max(0, Math.floor(Number(raw.stageProgress.wildWins) || 0));

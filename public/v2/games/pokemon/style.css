@@ -5702,3 +5702,46 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   .game-host[data-game="pokemon"] .pk-modal .pk-dev-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .game-host[data-game="pokemon"] .pk-modal .pk-dev-filter > :first-child { grid-column: 1 / -1; }
 }
+
+/* The guide sits opposite the rematch list. On phones it becomes one compact row. */
+.game-host[data-game="pokemon"] .pk-journey {
+  display:flex; gap:8px; align-items:center; width:min(100%,var(--pk-card-max,480px));
+  margin:0 auto; padding:7px 10px; min-height:0; border:1px solid var(--pk-line);
+  border-radius:12px; background:var(--pk-card-bg); color:var(--pk-ink); text-align:left;
+  cursor:pointer; font-size:12px; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere;
+}
+.game-host[data-game="pokemon"] .pk-journey[hidden] { display:none; }
+.game-host[data-game="pokemon"] .pk-journey span { color:var(--pk-muted); font-size:11px; flex:none; }
+.game-host[data-game="pokemon"] .pk-journey::after { content:'›'; margin-left:auto; color:var(--pk-muted); }
+.game-host[data-game="pokemon"] .pk-root.is-wide .pk-journey {
+  position:absolute; top:0; right:calc(50% + min(240px,var(--pk-card-max,480px) / 2) + 8px);
+  width:var(--pk-side-w,132px); flex-direction:column; align-items:flex-start; padding:13px; font-size:14px;
+}
+.game-host[data-game="pokemon"] .pk-root.is-wide .pk-journey::after {
+  content:'모험 기록 ›'; font-size:12px; margin:4px 0 0;
+}
+.game-host[data-game="pokemon"] .pk-journey-log { margin:0; padding:0; list-style:none; }
+.game-host[data-game="pokemon"] .pk-journey-record {
+  display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:baseline;
+  padding:12px 0; border-top:1px solid var(--pk-line); font-size:14px; line-height:1.55;
+}
+.game-host[data-game="pokemon"] .pk-journey-record div { grid-column:1/-1; }
+
+/* Share the header's progress row when the study pane has very little vertical space. */
+@container pk-root (max-width: 440px) {
+  @media (max-height: 700px), (max-width: 360px) {
+    .game-host[data-game="pokemon"] .pk-root:has(> .pk-journey:not([hidden])) > .pk-progress-bar { display:none; }
+    .game-host[data-game="pokemon"] .pk-root > .pk-journey {
+      width:100%; margin-top:-4px; padding:2px 8px; min-height:24px;
+      border-top:0; border-top-left-radius:0; border-top-right-radius:0; font-size:11px;
+    }
+  }
+}
+
+@container pk-root (max-width: 440px) {
+  @media (max-height: 700px) {
+    .game-host[data-game="pokemon"] .pk-root > .pk-journey { order:1; }
+  }
+}
+.game-host[data-game="pokemon"] .pk-facility-btn.pk-btn-primary small { color:inherit; opacity:.9; }
+.game-host[data-game="pokemon"] .pk-tmap-mark { z-index:2; }

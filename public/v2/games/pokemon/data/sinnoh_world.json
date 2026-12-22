@@ -74,7 +74,8 @@
   "side_great_marsh": "GREAT_MARSH",
   "ev_drifloon": "VALLEY_WINDWORKS",
   "ev_rotom": "ETERNA_FOREST",
-  "ev_spiritomb": "ROUTE_209"
+  "ev_spiritomb": "ROUTE_209",
+  "ch09_canalave_library": "CANALAVE_CITY"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -103,7 +104,8 @@
   "ch17_e4_lucian": "league",
   "ch17_champion_cynthia": "league",
   "pg_fight_area": "fight_area",
-  "pg_cynthia_rematch": "fight_area"
+  "pg_cynthia_rematch": "fight_area",
+  "ch09_canalave_library": "canalave"
  },
  "towns": [
   {
@@ -291,7 +293,8 @@
     "move_deleter"
    ],
    "stageIds": [
-    "ch09_canalave_gym"
+    "ch09_canalave_gym",
+    "ch09_canalave_library"
    ]
   },
   {
@@ -639,7 +642,7 @@
   "ch04_eterna_gym": [
    {
     "to": "ch04_galactic_eterna",
-    "labelKo": "영원시티",
+    "labelKo": "갤럭시단 영원빌딩",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -701,7 +704,7 @@
   "ch05_hearthome_intro": [
    {
     "to": "ch05_hearthome_gym",
-    "labelKo": "연고시티",
+    "labelKo": "연고시티 체육관",
     "direction": "forward",
     "kind": "town",
     "unlock": {
@@ -814,7 +817,7 @@
   "ch07_pastoria_rival": [
    {
     "to": "ch07_pastoria_gym",
-    "labelKo": "들판시티",
+    "labelKo": "들판시티 체육관",
     "direction": "forward",
     "kind": "town",
     "unlock": {
@@ -891,9 +894,9 @@
   "ch09_canalave_gym": [
    {
     "to": "ch09_iron_island",
-    "labelKo": "강철섬",
+    "labelKo": "강철섬행 배 타기",
     "direction": "forward",
-    "kind": "route",
+    "kind": "ferry",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -907,19 +910,10 @@
   ],
   "ch09_iron_island": [
    {
-    "to": "ch10_lake_valor",
-    "labelKo": "입지호수",
-    "direction": "forward",
-    "kind": "dungeon",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
     "to": "ch09_canalave_gym",
-    "labelKo": "운하시티",
+    "labelKo": "운하시티로 돌아가기",
     "direction": "back",
-    "kind": "town"
+    "kind": "ferry"
    }
   ],
   "ch10_lake_valor": [
@@ -1010,7 +1004,7 @@
   "ch12_galactic_cyrus": [
    {
     "to": "ch12_galactic_hq",
-    "labelKo": "장막시티",
+    "labelKo": "갤럭시단 본부 안쪽",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -1044,7 +1038,7 @@
   "ch13_mt_coronet_climb": [
    {
     "to": "ch13_spear_pillar",
-    "labelKo": "천관산",
+    "labelKo": "창기둥",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -1078,7 +1072,7 @@
   "ch14_distortion_cyrus": [
    {
     "to": "ch14_distortion_giratina",
-    "labelKo": "천관산",
+    "labelKo": "깨어진 세계 심층부",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -1467,6 +1461,32 @@
     "labelKo": "들판시티",
     "direction": "back",
     "kind": "town"
+   }
+  ],
+  "ch09_canalave_library": [
+   {
+    "to": "ch10_lake_valor",
+    "labelKo": "입지호수",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch09_iron_island",
+    "labelKo": "강철섬행 배 타기",
+    "direction": "forward",
+    "kind": "ferry",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch09_route_218_canalave",
+    "labelKo": "218번도로",
+    "direction": "east",
+    "kind": "route"
    }
   ]
  },
@@ -2286,7 +2306,7 @@
    "mapId": "IRON_ISLAND",
    "titleKo": "강철섬",
    "kind": "road",
-   "hintKo": "광산 깊은 곳에서 묘한 금속이 나온다고 한다.",
+   "hintKo": "운하시티에서 배를 타자. 광산 깊은 곳에 묘한 금속이 있다고 한다.",
    "lockReasonKo": "",
    "need": {
     "stages": [
@@ -2443,7 +2463,7 @@
    "mapId": "MT_CORONET",
    "titleKo": "시작의 방",
    "kind": "legend",
-   "hintKo": "피리를 불 곳은 하늘과 가장 가까운 곳이다.",
+   "hintKo": "창기둥에서 천계의피리를 불어 보자.",
    "lockReasonKo": "하늘에 닿을 음색이 있으면 열려요",
    "need": {
     "items": [

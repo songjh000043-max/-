@@ -2860,11 +2860,21 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     out.letter = [lead('pg_shaymin').state, hunt('pg_oak_letter'), rs.bag['oaks-letter'], hunt('pg_shaymin')];
     out.lakes = [hunt('pg_uxie'), hunt('pg_azelf'), lead('pg_celestic_elder').state, hunt('pg_mesprit'), lead('pg_celestic_elder').state, lead('pg_mesprit').state];
     out.pillar = [lead('pg_palkia').state, hunt('pg_celestic_elder'), hunt('pg_palkia'), rs.bag['lustrous-orb'], lead('pg_azure_flute').state, hunt('pg_dialga'), rs.bag['adamant-orb']];
-    out.arceus = [lead('pg_arceus').state, hunt('pg_azure_flute'), rs.bag['azure-flute'], hunt('pg_arceus')];
+    out.arceus = [lead('pg_arceus').state, hunt('pg_azure_flute'), rs.bag['azure-flute'], lead('pg_arceus').state];
+    const caught = rs.pokedexCaught;
+    rs.pokedexCaught = Object.keys(db.pokedex.species).filter(k => !['493', '480'].includes(k));
+    out.arceus.push(lead('pg_arceus').lockReasonKo, S.travelToLead(db, w, rs, 'pg_arceus', true).ok);
+    rs.pokedexCaught = rs.pokedexCaught.filter(k => k !== '487').concat('480');
+    out.arceus.push(hunt('pg_arceus'));
+    rs.pokedexCaught = caught;
     out.moon = [hunt('pg_darkrai'), hunt('pg_canalave_sailor'), hunt('pg_cresselia'), rs.bag['lunar-wing'], hunt('pg_canalave_dream'), rs.bag['lunar-wing'] || 0, rs.bag['member-card'], hunt('pg_darkrai')];
     out.temple = [lead('ch09_iron_island'), hunt('pg_snowpoint_temple'), lead('pg_regigigas').state];
     for (const id of ['ch11_route_216_217', 'ch09_iron_island', 'ch16_victory_road']) {
       const go = S.travelToLead(db, w, rs, id);
+      if (id === 'ch09_iron_island') {
+        if (rs.stageId !== 'ch09_canalave_gym') throw new Error('missing ferry');
+        S.travelThroughGate(db, w, rs, id);
+      }
       const found = S.rollHiddenRoadItem(db, w, rs, id, () => 0.1);
       out.temple.push(go.ok && found?.slug, lead(id));
     }
@@ -2918,7 +2928,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   expect(flow.letter).toEqual(['locked', 'complete', 1, 'caught']);
   expect(flow.lakes).toEqual(['caught', 'caught', 'locked', 'complete', 'open', 'roaming']);
   expect(flow.pillar).toEqual(['locked', 'complete', 'caught', 1, 'locked', 'caught', 1]);
-  expect(flow.arceus).toEqual(['locked', 'complete', 1, 'caught']);
+  expect(flow.arceus).toEqual(['locked', 'complete', 1, 'locked', expect.stringContaining('224/225'), false, 'caught']);
   expect(flow.moon).toEqual(['pg_darkrai: 여관에 들어갈 카드가 있으면 열려요', 'complete', 'complete', 1, 'complete', 0, 1, 'caught']);
   expect(flow.temple).toEqual([null, 'complete', 'locked', 'regi-ice-piece', null, 'regi-steel-piece', null, 'regi-rock-piece', null, 'caught', 0]);
   expect(flow.giratina).toBe('caught');
@@ -2933,7 +2943,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   expect(flow.speed).toEqual(['legendary', 0]);
 
   // Screen: no rumours before the Champion, `?` marks and rows after.
-  const setUp = (champion) => page.evaluate(async (champion) => {
+  const setUp = (champion, fullDex = false) => page.evaluate(async ([champion, fullDex]) => {
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const debug = window.__pkDebug;
     const db = debug.getDb();
@@ -2943,6 +2953,8 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     rs.hms = ['fly'];
     rs.championCleared = champion;
     rs.completedStages = db.story.stages.filter((s) => !s.postgame && (champion || !s.id.startsWith('ch17'))).map((s) => s.id);
+    rs.pokedexCaught = fullDex ? Object.keys(db.pokedex.species).filter(k => k !== '493') : [];
+    rs.stageProgressMemo = {};
     rs.pokedexSeen = ['480', '481', '482', '483', '484', '487-origin'];
     rs.bag = { 'ultra-ball': 5, 'master-ball': 1, 'oaks-letter': 1, 'lunar-wing': 1, 'member-card': 1, 'azure-flute': 1, 'regi-ice-piece': 1, 'regi-steel-piece': 1, 'regi-rock-piece': 1 };
     if (champion) rs.completedStages.push('pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor');
@@ -2950,7 +2962,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     rs.stageProgress = { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true };
     rs.activeBattle = null;
     await debug.setState(save);
-  }, champion);
+  }, [champion, fullDex]);
   const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
   await setUp(false);
   await openMap();
@@ -2963,9 +2975,12 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await openMap();
   await expect(map.locator('.pk-tmap-mark').first()).toBeVisible();
   await snap(page, 'legend_town_map.png');
-  // A town with a rumour shows it instead of flying off at once.
+  await expect(map.locator('.pk-tmap-lead button')).toHaveCount(0);
   await map.locator('[data-pk-map-zone="SNOWPOINT_CITY"]').locator('.pk-tmap-mark').click();
-  await expect(map.locator('[data-pk-lead="pg_regigigas"]')).toHaveClass(/is-here/);
+  await expect(map).toBeHidden();
+  expect(await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('pg_regigigas');
+  await setUp(true);
+  await openMap();
   await page.setViewportSize({ width: 390, height: 844 });
   await map.locator('[data-pk-lead="pg_uxie"]').scrollIntoViewIfNeeded();
   await snap(page, 'legend_town_map_mobile.png');
@@ -2988,9 +3003,13 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     }).toPass({ timeout: 15000 });
   };
   for (const [id, key] of Object.entries({ ...bosses, ...roamers })) {
-    await setUp(true);
+    await setUp(true, id === 'pg_arceus');
     await openMap();
-    await map.locator(`[data-pk-lead="${id}"] button`).click();
+    const mapId = await page.evaluate(id => window.__pkDebug.getDb().world.leads.find(l => l.stageId === id).mapId, id);
+    await map.locator(`[data-pk-map-zone="${mapId}"] .pk-tmap-mark`).click({ timeout: 4000 });
+    if (['MT_CORONET', 'CANALAVE_CITY'].includes(mapId)) {
+      await page.locator(`[data-pk-destination="${id}"]`).click({ timeout: 4000 });
+    }
     await expect(map).toBeHidden();
     const cut = page.locator('.pk-scene-cut');
     if (await cut.isVisible().catch(() => false)) await cut.click();
@@ -3028,7 +3047,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   }, hp);
   await setUp(true);
   await openMap();
-  await map.locator('[data-pk-lead="pg_uxie"] button').click();
+  await map.locator('[data-pk-map-zone="LAKE_ACUITY"] .pk-tmap-mark').click();
   const cut = page.locator('.pk-scene-cut');
   if (await cut.isVisible().catch(() => false)) await cut.click();
   await skip.click();
@@ -3063,4 +3082,178 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await bag.locator('.pk-bagx-row').filter({ hasText: '오박사의편지' }).click();
   await expect(bag).toContainText('224번도로로 와 달라고');
   await snap(page, 'legend_bag.png');
+});
+
+test('Pokémon ferry: Canalave round trip, saved progress, library, arrival events and Arceus lock', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 12);
+  await studyCards(page, 8);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const details = await page.evaluate(async () => {
+    const dbg = window.__pkDebug;
+    const db = dbg.getDb();
+    const S = await import('/v2/games/pokemon/engine/story.mjs');
+    const { normalizeRegionState } = await import('/v2/games/pokemon/engine/state.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle, stepBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const save = dbg.getState();
+    const rs = save.regions.sinnoh;
+    const port = 'ch09_canalave_gym', island = 'ch09_iron_island', library = 'ch09_canalave_library';
+    rs.party = [createMon(db, '445', 90)];
+    rs.stageId = port;
+    rs.stageProgress = { dialogueIdx: 100, trainerIdx: 100, bossDone: true, afterDialogueIdx: S.getStage(db, port).afterDialogues.length - 1 };
+    S.advanceStage(db, rs);
+    const result = { port: rs.stageId, cleared: rs.completedStages.includes(port) };
+    await dbg.setState(save);
+    const old = normalizeRegionState({ stageId: island, stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 10 }, completedStages: [port] });
+    S.advanceStage(db, old);
+    result.island = [old.stageId, S.getStageGates(db, db.world, old).map(g => g.to)];
+    S.travelThroughGate(db, db.world, old, library);
+    result.library = [old.stageId, old.stageProgress.dialogueIdx];
+    const check = normalizeRegionState({ party: rs.party, bag: { 'master-ball': 1 }, stageId: 'pg_arceus' });
+    const battle = createBattle(db, { kind: 'wildBoss', wildMon: createMon(db, '493', 80), catchable: true, regionState: check });
+    const throwBall = () => stepBattle(db, battle, { type: 'ball', itemSlug: 'master-ball' }, check);
+    throwBall();
+    result.blocked = [battle.outcome, check.bag['master-ball']];
+    check.pokedexCaught = Object.keys(db.pokedex.species).filter(k => k !== '493');
+    throwBall();
+    result.caught = battle.outcome;
+    const road = S.getStage(db, 'ch01_route_202');
+    result.extra = road.encounters.pool.filter(p => p.championOnly).map(p => {
+      const stage = { ...road, encounters: { pool: [p] } };
+      return [S.rollWildEncounter(db, stage, null), S.rollWildEncounter(db, stage, { championCleared: true }).key];
+    });
+    return result;
+  });
+  expect(details).toEqual({ port: 'ch09_canalave_gym', cleared: true,
+    island: ['ch09_iron_island', ['ch09_canalave_library']], library: ['ch09_canalave_library', 6],
+    blocked: [null, 1], caught: 'caught', extra: ['387','390','393','133'].map(k => [null, k]) });
+  const read = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const set = (values) => page.evaluate(async values => {
+    const state = window.__pkDebug.getState();
+    Object.assign(state.regions.sinnoh, values);
+    await window.__pkDebug.setState(state);
+  }, values);
+  const outbound = page.getByRole('button', { name: '강철섬행 배 타기', exact: true });
+  const inbound = page.getByRole('button', { name: '운하시티로 돌아가기', exact: true });
+  await snap(page, 'ferry_port.png');
+  await page.evaluate(() => { window.__pkFastAnim = false; });
+  await page.bringToFront();
+  await outbound.click();
+  const ship = page.locator('.pk-ferry');
+  await expect(ship).toBeVisible();
+  await page.waitForTimeout(600);
+  await snap(page, 'ferry_out.png');
+  await ship.click();
+  await expect(ship).toHaveCount(0);
+  await page.evaluate(() => { window.__pkFastAnim = true; });
+  await set({ stageProgress: { dialogueIdx: 2 } });
+  await expect(inbound).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { window.__pkFastAnim = false; });
+  await inbound.click();
+  await expect(ship).toBeVisible();
+  await page.waitForTimeout(650);
+  await snap(page, 'ferry_return_mobile.png');
+  await expect(ship).toHaveCount(0);
+  await expect(outbound).toBeVisible();
+  await page.evaluate(() => { window.__pkFastAnim = true; });
+  await outbound.click();
+  await expect(inbound).toBeVisible();
+  expect((await read()).stageProgress.dialogueIdx).toBe(2);
+  await set({ stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 4 },
+    libraryPending: true, completedStages: ['ch09_canalave_gym', 'ch09_iron_island'] });
+  await expect(page.locator('[data-pk-gate="ch10_lake_valor"]')).toHaveCount(0);
+  await inbound.click();
+  await expect.poll(async () => (await read()).stageId).toBe('ch09_canalave_library');
+  await set({ stageId: 'ch01_route_202', stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100 },
+    libraryPending: false, completedStages: ['ch09_canalave_gym', 'ch01_route_202', 'ch01_sandgem_lab'],
+    championCleared: true, hms: ['fly'], visitedFlyIds: ['CANALAVE_CITY', 'SNOWPOINT_CITY'] });
+  // Walking into a place with a rumour offers it; declining leaves the place usable.
+  await page.locator('[data-pk-gate="ch01_sandgem_lab"]').click();
+  await page.locator('[data-pk-destination="stay"]').click();
+  await expect(page.locator('[data-pk-modal="arrival"]')).toHaveCount(0);
+  expect((await read()).stageId).toBe('ch01_sandgem_lab');
+  await page.locator('[data-pk-gate="ch01_route_202"]').click();
+  await expect.poll(async () => (await read()).stageId).toBe('ch01_route_202');
+  await page.locator('[data-pk-gate="ch01_sandgem_lab"]').click();
+  await page.locator('[data-pk-destination="pg_oak_letter"]').click();
+  await expect.poll(async () => (await read()).stageId).toBe('pg_oak_letter');
+  await set({ stageId: 'ch01_route_202', currentFlyId: 'CANALAVE_CITY' });
+  await outbound.click();
+  await expect.poll(async () => (await read()).stageId).toBe('ch09_iron_island');
+});
+
+test('Pokémon gym visits, saved trainer wins, story log and guide settings', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 12);
+  await studyCards(page, 8);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+  const setup = async (stageId, done = false) => page.evaluate(async ([stageId, done]) => {
+    const debug = window.__pkDebug;
+    const db = debug.getDb();
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const index = db.story.stages.findIndex(s => s.id === stageId);
+    Object.assign(rs, { party: [createMon(db, '445', 95)], stageId, activeBattle: null,
+      completedStages: db.story.stages.slice(0, index + Number(done)).map(s => s.id),
+      stageProgress: done ? { dialogueIdx: 100, trainerIdx: 100, bossDone: true, afterDialogueIdx: 100 } : { dialogueIdx: 0 } });
+    await debug.setState(save);
+  }, [stageId, done]);
+  const gym = page.locator('[data-pk-facility="gym"]');
+  const exit = page.locator('[data-pk-action="leave-gym"]');
+  const skip = page.getByRole('button', { name: '이 장면 건너뛰기' });
+  const guide = page.locator('.pk-journey');
+  const first = 'ch02_oreburgh_gym';
+  await setup(first);
+  await expect(gym).toBeEnabled();
+  await expect(guide).toContainText('체육관');
+  await page.keyboard.press('ArrowRight');
+  await expect(gym).toBeVisible();
+  await snap(page, 'gym_city.png');
+  await guide.click();
+  const log = page.locator('[data-pk-modal="journey"]');
+  await expect(log.locator('li')).toHaveCount(8);
+  await expect(log.locator('li').first()).toContainText('무쇠탄광');
+  await snap(page, 'guide_log.png');
+  await log.getByText('가이드 숨기기').click();
+  await expect(guide).toBeHidden();
+  await page.locator('[data-menu="cards"]').click();
+  await page.getByText('스토리 가이드 켜기').click();
+  await expect(guide).toBeVisible();
+  await gym.click();
+  await skip.click();
+  const trainer = page.locator('[data-pk-opens="trainer"]');
+  await expect(trainer).toContainText('1/2');
+  for (let i = 1; i <= 2; i++) {
+    await page.evaluate(async () => {
+      const S = await import('/v2/games/pokemon/engine/story.mjs');
+      const dbg = window.__pkDebug;
+      const state = dbg.getState();
+      S.advanceStage(dbg.getDb(), state.regions.sinnoh);
+      await dbg.setState(state);
+    });
+    await exit.click();
+    await expect(gym).toBeEnabled();
+    await gym.click();
+    if (i === 1) await expect(trainer).toContainText('2/2');
+    else await expect(page.locator('[data-pk-opens="boss"]')).toContainText('관장');
+  }
+  await setup('ch15_sunyshore_gym');
+  await skip.click();
+  await page.locator('[data-pk-facility="visit"]').filter({hasText:'해변등대'}).click();
+  await skip.click();
+  await expect(gym).toBeEnabled();
+  await setup(first, true);
+  await gym.click();
+  await expect(page.locator('[data-pk-destination]')).toHaveCount(3);
+  await page.locator('[data-pk-destination="2"]').click();
+  const vs = page.locator('.pk-vs-banner');
+  if (await vs.isVisible()) await vs.click();
+  await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.activeBattle?.rematch)).toBe(true);
 });

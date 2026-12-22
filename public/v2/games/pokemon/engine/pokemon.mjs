@@ -517,3 +517,14 @@ export function applyEvoItem(db, mon, itemSlug, targetKey, context) {
   const res = evolveMon(db, mon, chosen.toKey, { usedItem: itemSlug });
   return { ...res, usedItem: itemSlug };
 }
+
+/** Count registered species, not sightings or alternate forms (including Giratina). */
+export function arceusLock(db, rs) {
+  const species = db.pokedex.species;
+  const required = new Set(Object.values(species).map(s => Number(s.dexId)).filter(id => id > 0 && id !== 493));
+  const total = required.size;
+  for (const key of rs.pokedexCaught || []) required.delete(Number(species[key]?.dexId));
+  return required.size || !total
+    ? `다른 모든 포켓몬을 잡으면 열려요 (${total - required.size}/${total}종)`
+    : '';
+}

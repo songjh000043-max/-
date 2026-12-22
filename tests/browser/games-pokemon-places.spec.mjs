@@ -204,3 +204,30 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
   expect((await region()).bag.gracidea).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가 끊기지 않는다', async () => {
+  const { journeyGuide } = await import('../../public/v2/games/pokemon/engine/guide.mjs');
+  const rs = start('ch01_route_202', { completedStages: db.story.stages.slice(0, 4).map(s => s.id), starterSlug: 'turtwig' });
+  const visits = [];
+  for (let n = 0; n < 1800 && !rs.championCleared; n++) {
+    const s = story.getStageProgressSummary(db, rs);
+    const id = s.stage.id;
+    expect(journeyGuide(db, rs, s), id).toBeTruthy();
+    if (s.phase === 'visit') {
+      visits.push(s.visit.label);
+      expect(story.advanceStage(db, rs).ok).toBe(false);
+      expect(story.enterVisit(db, rs)).toBe(true);
+    } else if (s.phase === 'town' || s.phase === 'complete') {
+      const go = story.travelThroughGate(db, w, rs, s.stage.nextStageId);
+      expect(go.ok, id + ' ' + go.reason).toBe(true);
+    } else {
+      if (s.phase === 'wildBoss') rs.stageProgress.lastBattle = { kind: 'wildBoss', outcome: 'caught', stageId: id };
+      const result = story.advanceStage(db, rs);
+      if (s.stage.type === 'gym') expect(rs.stageId).toBe(id);
+      expect(result.ok, id).toBe(true);
+    }
+  }
+  expect(rs.championCleared).toBe(true);
+  expect(rs.badges.length).toBe(8);
+  expect(visits).toEqual(['체육관','체육관','콘테스트장','체육관','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
+});
