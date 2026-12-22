@@ -1760,6 +1760,9 @@ body[data-route=study] main{overflow-x:clip}
 .cz-count{font-weight:800;color:var(--sky-ink);background:var(--sky-soft);padding:2px 9px;border-radius:999px}
 .cz-count.none{color:var(--muted);background:var(--sub)}
 .cz-hint b{color:var(--ink);font-weight:700}
+.cz-need{display:none;color:var(--bad);font-weight:700}
+.cz-foot.need .cz-need{display:inline}
+.cz-foot.need .cz-hint{display:none}
 .cz-pop{position:absolute;z-index:30;filter:drop-shadow(0 6px 14px #0003);animation:cz-pop-in .14s ease-out}
 .cz-pop::after{content:'';position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:var(--ink);transform:translateX(-50%) rotate(45deg);border-radius:2px}
 .cz-pop.below::after{bottom:auto;top:-5px}

@@ -4,6 +4,7 @@
 // The card text is still stored as "…{{answer}}…" in a (hidden) source textarea, which every form already reads.
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 export function parseCloze(s){s=String(s||'');const out=[];let at=0;for(const m of s.matchAll(/\{\{([^{}]*)\}\}/g)){if(m.index>at)out.push({t:s.slice(at,m.index),b:false});if(m[1])out.push({t:m[1],b:true});at=m.index+m[0].length}if(at<s.length)out.push({t:s.slice(at),b:false});return out}
+const NEED_BLANK='빈칸을 하나 이상 만들어 주세요 · 글자를 드래그하면 빈칸이 돼요';
 const chip=t=>'<span class="cz-blank" contenteditable="false" data-cz-blank>'+esc(t)+'</span>';
 const segHTML=segs=>segs.map(g=>g.b?chip(g.t):esc(g.t)).join('');
 const toStr=segs=>segs.map(g=>g.b?'{{'+g.t.replace(/[{}]/g,'')+'}}':g.t).join('');
@@ -35,7 +36,9 @@ function placeCaret(el,at){const sel=getSelection();if(!sel)return;let left=at;c
  r.selectNodeContents(el);r.collapse(false);sel.removeAllRanges();sel.addRange(r)}
 function render(f,segs,caret){const el=editorOf(f);el.innerHTML=segHTML(segs);if(caret!=null&&document.activeElement===el)placeCaret(el,caret)}
 function sync(f){const el=editorOf(f),src=srcOf(f),value=toStr(model(el)).replace(/\n+$/,'');if(src.value!==value){src.value=value;src.dispatchEvent(new Event('input',{bubbles:true}))}count(f)}
-function count(f){const n=editorOf(f).querySelectorAll('[data-cz-blank]').length,c=f.querySelector('.cz-count');if(c){c.textContent='빈칸 '+n+'개';c.classList.toggle('none',!n)}}
+function count(f){const n=editorOf(f).querySelectorAll('[data-cz-blank]').length,c=f.querySelector('.cz-count');if(c){c.textContent='빈칸 '+n+'개';c.classList.toggle('none',!n)}if(n)f.querySelector('.cz-foot').classList.remove('need')}
+// saving with no blank: say so right under the editor, where the hint was (the real field is hidden, so the browser had nowhere to show it — 2026-12-23)
+export function needBlank(f){if(!f)return;const foot=f.querySelector('.cz-foot');if(!foot.querySelector('.cz-need'))foot.insertAdjacentHTML('beforeend','<span class="cz-need" role="alert">'+NEED_BLANK+'</span>');foot.classList.add('need');const el=editorOf(f);el.focus();el.scrollIntoView({block:'nearest'})}
 export function setClozeMode(f,on){if(!f)return;f.dataset.czOn=on?'1':'0';if(on){render(f,parseCloze(srcOf(f).value));count(f)}hidePop(f)}
 // turn a selection into a blank (whitespace at the ends is left out; blanks it touches are merged into it)
 function makeBlank(f){const el=editorOf(f),sel=getSelection();if(!sel?.rangeCount)return;const r=sel.getRangeAt(0);if(!el.contains(r.startContainer)||!el.contains(r.endContainer))return;

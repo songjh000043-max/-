@@ -117,13 +117,20 @@ test('one-shot ordering and deck favorites expand to individual cards',async()=>
  const s=await M.migrateLegacy(old);const a=s.decks[0],b=s.decks[1];a.star=true;M.normalizeLibrary(s);assert.equal(a.star,false);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>c.star));assert.ok(M.deckStarred(s,a.id));M.setFavorite(s,'deck',a.id);assert.ok(s.cards.filter(c=>c.deckId===a.id).every(c=>!c.star));M.setFavorite(s,'deck',b.id,true);assert.ok(M.deckStarred(s,b.id));M.sortLibrary(s,null,'name');assert.equal(s.settings.sort,'manual');const ids=s.decks.filter(d=>d.folderId===null).map(d=>d.id).reverse();M.reorder(s,'deck',ids,null);assert.deepEqual(s.decks.filter(d=>d.folderId===null).map(d=>d.id),ids)
 });
 
-import {makeWorkshop,commitWorkshop,copyCards,prefs,touchWorkshopPref} from '../public/v2/workshop.mjs';
+import {makeWorkshop,commitWorkshop,copyCards,prefs,touchWorkshopPref,syncWorkshopStars,workshopStale} from '../public/v2/workshop.mjs';
 test('workshop does not mutate the live library until commit; preserves ratings and copy independence',async()=>{
  const s=await M.migrateLegacy(old),before=structuredClone(s),draft=makeWorkshop(s,null);assert.deepEqual(s,before);assert.throws(()=>commitWorkshop(s,draft),/덱 이름/);draft.name='Copy';assert.throws(()=>commitWorkshop(s,draft),/한 장/);copyCards(draft,s,['c1']);const copy=commitWorkshop(s,draft,()=>{});assert.equal(s.cards.filter(c=>c.deckId===copy.id).length,1);assert.notEqual(s.cards.find(c=>c.deckId===copy.id).id,'c1');assert.equal(s.ratings.c1,'known');assert.equal(prefs(s,copy).autoCorrect,true);
  const edit=makeWorkshop(s,null,s.cards.find(c=>c.id==='c1').deckId);edit.name='Edited';s.ratings.c1='missed';commitWorkshop(s,edit,()=>{});assert.equal(s.ratings.c1,'missed');assert.equal(s.cards.find(c=>c.id==='c1').front,before.cards.find(c=>c.id==='c1').front)
 });
+test('a waiting deck draft follows stars pressed elsewhere, keeps its own, and never touches study records (2026-12-23)',async()=>{
+ const s=await M.migrateLegacy(old),deckId=s.cards.find(c=>c.id==='c1').deckId,ids=s.cards.filter(c=>c.deckId===deckId).map(c=>c.id),d=makeWorkshop(s,null,deckId),star=(st,id)=>!!st.cards.find(c=>c.id===id).star,was=star(s,'c1');
+ M.setFavorite(s,'card','c1',!was);s.ratings.c1='missed';s.events.push({id:'e-new',cardId:'c1',rating:'missed',at:1});const events=structuredClone(s.events);
+ syncWorkshopStars(s,d);assert.equal(star(d.workspace,'c1'),!was);assert.equal(workshopStale(s,d),false);assert.equal(workshopChanged({workshop:d,state:d.workspace,drafts:[],bulk:null}),false);
+ M.setFavorite(s,'card','c1',was);d.name='Edited';commitWorkshop(s,d,()=>{});assert.equal(star(s,'c1'),was);assert.equal(s.ratings.c1,'missed');assert.deepEqual(s.events,events);
+ const e=makeWorkshop(s,null,deckId);M.setFavorite(e.workspace,'card','c1',!was);assert.equal(workshopChanged({workshop:e,state:e.workspace,drafts:[],bulk:null}),true);commitWorkshop(s,e,()=>{});assert.equal(star(s,'c1'),!was);assert.deepEqual(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id),ids)
+});
 test('workshop refuses conflicting edits and saves removed cards in trash',async()=>{
- const s=await M.migrateLegacy(old),deckId=s.cards[0].deckId,d=makeWorkshop(s,null,deckId);s.cards[0].front='changed elsewhere';assert.throws(()=>commitWorkshop(s,d,()=>{}),/변경되었습니다/);const fresh=makeWorkshop(s,null,deckId);fresh.workspace.cards=fresh.workspace.cards.filter(c=>c.id!=='c1');commitWorkshop(s,fresh,()=>{});assert.ok(s.trash.some(e=>e.cards.some(c=>c.item.id==='c1')));assert.ok(!s.cards.some(c=>c.id==='c1'))
+ const s=await M.migrateLegacy(old),deckId=s.cards[0].deckId,d=makeWorkshop(s,null,deckId);s.cards[0].front='changed elsewhere';assert.throws(()=>commitWorkshop(s,d,()=>{}),/다른 곳에서 바뀌어/);const fresh=makeWorkshop(s,null,deckId);fresh.workspace.cards=fresh.workspace.cards.filter(c=>c.id!=='c1');commitWorkshop(s,fresh,()=>{});assert.ok(s.trash.some(e=>e.cards.some(c=>c.item.id==='c1')));assert.ok(!s.cards.some(c=>c.id==='c1'))
 });
 
 import {stageTransfer,transferDuplicates,reorderGroup,historySnapshot,restoreHistory,pushHistory} from '../public/v2/shelf.mjs';

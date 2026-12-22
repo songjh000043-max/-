@@ -9,7 +9,7 @@ import {explanationHtml,tableFieldHead,textForAI,hasTable} from './table-text.mj
 import {spreadShuffle,cardInfo,trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile,folderDecks} from './model.mjs';
 import {$,esc,ib,icon,star,mediaImg,mediaUrl,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
-import {clozeFieldHTML} from './cloze-edit.mjs';
+import {clozeFieldHTML,needBlank} from './cloze-edit.mjs';
 import {prefs,deckPrefs as prefsOfDeck,autoAdvanceFor,inlineAutoSwitches} from './workshop.mjs';
 let autoTimer=0;
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
@@ -441,7 +441,7 @@ export async function quickCardForm(ctx,c,mediaState){
  const parseNums=t=>String(t||'').split(/[^0-9]+/).filter(Boolean).map(n=>Number(n)-1);
  let rows=(c.options||[]).map((t,i)=>({text:choiceMarkerOnly(t)&&(optMedia[i]||[]).length&&/^사진 \d+$/.test(t)?'':String(t),note:optNotes[i]||'',media:optMedia[i]||[],correct:false}));
  for(const i of wasMCQ?answerIndices(c):[])if(rows[i])rows[i].correct=true;
- const rowsFromDraft=()=>{const lines=String(draft.options||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),nums=new Set(parseNums(draft.numbers));rows=lines.map((t,i)=>({text:t,note:rows[i]?.note||'',media:rows[i]?.media||[],correct:nums.has(i)}));while(rows.length<2)rows.push({text:'',note:'',media:[],correct:false})};
+ const rowsFromDraft=()=>{const old=kept(),lines=String(draft.options||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),nums=new Set(parseNums(draft.numbers));rows=lines.map((t,i)=>({text:t,note:old[i]?.note||'',media:old[i]?.media||[],correct:nums.has(i)}));while(rows.length<2)rows.push({text:'',note:'',media:[],correct:false})};
  if(type==='mcq')while(rows.length<2)rows.push({text:'',note:'',media:[],correct:false});
  const kept=()=>rows.filter(r=>String(r.text).trim()||r.media.length);
  const keptText=()=>kept().map((r,i)=>String(r.text).trim()||'사진 '+(i+1));
@@ -465,10 +465,15 @@ export async function quickCardForm(ctx,c,mediaState){
  const body='<div class="quick-card-form">'+typePicker+'<div class="quick-fields">'+fields()+'</div><div class="quick-photo-slot">'+photos()+'</div>'+(c.type==='occlusion'?'<p class="small muted">가림막 카드는 유형과 가림막이 기존대로 유지됩니다.</p>':'')+'</div>';
  const read=()=>{for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))draft[el.id.slice(6)]=el.value;syncDraft()};
  const values=()=>{read();const v={};for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))v[el.id.slice(6)]=el.value;v.type=type;
+  if(['image','silhouette'].includes(type)&&!photoLocked&&!media.front.length)v.type='text'; // its photo was taken out: a plain 주관식 (it could not be saved at all)
   if(type==='mcq'){if(wasMCQ){if(v.explanation===explanation)delete v.explanation;else v.back=''}else v.back=''} // MCQ back = explanation slot; an old flashcard answer moves into the choices
   if(!photoLocked){v.frontMedia=[...media.front];v.backMedia=[...media.back]}if(type==='mcq'){v.options=draft.options;v.numbers=draft.numbers;v.optionMedia=kept().map(r=>[...r.media]);v.optionNotes=kept().map(r=>r.note||'')}return v};
  const updated=await ctx.ask('카드 빠른 수정',body,{ok:'저장',guard:true,onOpen:()=>{
-  const form=$('.quick-card-form'),q=id=>form.querySelector('#quick-'+id),validate=()=>{const front=q('front');front.setCustomValidity('');try{quickCardUpdate(c,values())}catch(e){front.setCustomValidity(e.message)}};
+  const form=$('.quick-card-form'),q=id=>form.querySelector('#quick-'+id),validate=()=>{for(const el of form.querySelectorAll('.quick-fields :is(textarea,input)'))el.setCustomValidity('');
+   // each message sits on the box it is about; 발문 stays optional as long as the card has a photo (user 2026-12-19)
+   try{const v=values();if(!['cloze','occlusion'].includes(type)&&!String(v.front||'').trim()&&!(photoLocked?c.frontMedia||[]:media.front).length&&!(type==='mcq'&&rows.some(r=>r.media.length)))throw Error('문제를 입력하거나 사진을 넣어 주세요.');quickCardUpdate(c,v)}
+   catch(e){const m=e.message;((/선지/.test(m)?form.querySelector('[data-qc-text]'):/^정답/.test(m)?q('back'):null)||q('front')).setCustomValidity(m)}};
+  form.addEventListener('invalid',e=>{const f=e.target.closest('.cz-field');if(f){e.preventDefault();needBlank(f)}},true); // the cloze source is hidden: the message goes under the editor
   const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(mediaState||ctx.state,ref);
   const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=list(side).map((ref,i)=>{const k=avKind(mediaState||ctx.state,ref);return '<span class="quick-thumb'+(k?' quick-av':'')+'">'+(k?avChip(k):'<img src="'+esc(src(ref)||'')+'" alt="'+labelOf(side)+' '+(i+1)+'">')+'<button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+labelOf(side)+' '+(i+1)+' 삭제">×</button></span>'}).join('')+'<label class="quick-thumb quick-thumb-add" title="'+labelOf(side)+' 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif'+(side.startsWith('opt-')?'':',audio/*,video/*')+'" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+labelOf(side)+' 추가</span></label>'};
   const add=async(side,files)=>{for(const f of files){try{list(side).push(await (side.startsWith('opt-')?readImage(f):readMedia(f)))}catch(e){ctx.toast(e.message)}}paint(side);syncDraft();validate()};
