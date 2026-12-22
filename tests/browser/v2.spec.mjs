@@ -115,8 +115,8 @@ test('correct auto-advance, wrong pause, persisted resume and completion summary
  // '학습' again: checked cards (First known, Second missed) are in front, study goes straight to the first unchecked one
  await page.waitForTimeout(900); // the rating is saved right after the next card is drawn — let that write finish before reloading (slow CI lost it, 2026-12-16)
  await page.reload();await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toContainText('Third');await expect(page.locator('.study-position')).toHaveText('3 / 3');await expect(page.locator('.card-strip .cs-known')).toHaveCount(1);await expect(page.locator('.card-strip .cs-missed')).toHaveCount(1);await page.locator('[data-action="study-submit"]').click();await page.locator('[data-rating="known"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await expect(page.locator('.summary-ring')).toContainText('67%');await expect(page.locator('[data-action="study-restart"]')).toHaveCount(0);await expect(page.locator('[data-action="study-deck-missed"]')).toContainText('오답 복습 · 1장');await page.locator('[data-action="study-deck-missed"]').click();await expect(page.locator('.prompt')).toContainText('Second');await expect(page.locator('.study-position')).toHaveText('1 / 1')
- // finished again: '초기화 후 재학습' clears the deck's checks and starts from the first card
- ;await page.locator('[data-action="study-submit"]').click();await page.locator('[data-rating="known"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await expect(page.locator('[data-action="study-deck-missed"]')).toBeDisabled();
+ // finished again: '학습 기록 초기화하고 처음부터' clears the deck's checks and starts from the first card
+ ;await page.locator('[data-action="study-submit"]').click();await page.locator('[data-rating="known"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await expect(page.locator('[data-action="study-deck-missed"]')).toHaveCount(0);await expect(page.locator('.summary-view button.primary')).toHaveText('홈으로 돌아가기');
  await page.locator('[data-action="study-reset-restart"]').click();await page.locator('#modalOK').click();await expect(page.locator('.prompt')).toContainText('First');await expect(page.locator('.study-position')).toHaveText('1 / 3');await expect(page.locator('.card-strip .cs-known,.card-strip .cs-missed')).toHaveCount(0)
 });
 
@@ -1194,7 +1194,7 @@ test('▶ 학습 keeps the deck numbers, starts at the first unchecked card and 
  await page.locator('[data-action="study-skip"]').click();await expect(page.locator('.prompt')).toHaveText('C');await rate('known');await expect(page.locator('.prompt')).toHaveText('D');await page.locator('[data-action="study-exit"]').click();
  await page.locator('[data-action="study"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('B');await expect(page.locator('.study-position')).toHaveText('2 / 4');await expect(page.locator('.card-strip .cs-cell span')).toHaveText(['1','2','3','4']);await expect(page.locator('.card-strip .cs-cell').nth(0)).toHaveClass(/cs-known/);
  await rate('missed');await expect(page.locator('.prompt')).toHaveText('D');await expect(page.locator('.study-position')).toHaveText('4 / 4'); // C was already checked
- await page.locator('[data-action="study-skip"]').click();await expect(page.getByRole('heading',{name:'학습 완료!'})).toBeVisible();await expect(page.locator('[data-action="study-deck-continue"]')).toContainText('1장');
+ await page.locator('[data-action="study-skip"]').click();await expect(page.getByRole('heading',{name:'여기까지 학습했어요'})).toBeVisible();await expect(page.locator('.summary-view button.primary')).toHaveText('▶ 이어서 학습 · 1장');await expect(page.locator('[data-action="study-deck-missed"]')).toContainText('1장');
  await page.locator('[data-action="study-deck-continue"]').click();await expect(page.locator('.prompt')).toHaveText('D');await expect(page.locator('.study-position')).toHaveText('4 / 4');
 });
 test('turning on 정답 시 자동 이동 on a quiz already answered right moves on at once; a wrong one stays',async({page})=>{
@@ -1467,7 +1467,7 @@ test('folder study: ▶ on the folder tile and at the top inside, all decks (sub
  const top=page.locator('.folder-study-row');await expect(top.locator('[data-mode="continue"]')).toContainText('1장');await expect(top.locator('[data-mode="missed"]')).toContainText('2장');
  await top.locator('[data-mode="missed"]').click();await expect(page.locator('.cs-cell')).toHaveCount(2);await expect(page.locator('.question')).toContainText('a Q2');
  for(let k=0;k<2;k++){await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="missed"]').click()}
- await expect(page.locator('[data-action="study-folder-missed"]')).toContainText('2장');await page.locator('[data-action="study-folder-missed"]').click();await expect(page.locator('.cs-cell')).toHaveCount(2); // finished screen: 폴더 오답 복습
+ await expect(page.locator('.summary-title')).toContainText('Folder F · 폴더 전체 학습');await expect(page.locator('.summary-view button.primary')).toHaveText('▶ 폴더 학습 계속 · 1장');await expect(page.locator('[data-action="study-folder-missed"]')).toContainText('2장');await page.locator('[data-action="study-folder-missed"]').click();await expect(page.locator('.cs-cell')).toHaveCount(2); // finished screen: 폴더 오답 복습
 });
 
 test('favorites sort: 덱 이름순 · 최신순 · 카드 이름순, and 순서대로 학습하기 follows it',async({page})=>{
