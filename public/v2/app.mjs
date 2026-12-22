@@ -12,7 +12,7 @@ import {initAccount} from './account.mjs';
 import {printDecks} from './print-export.mjs';
 import {AI_FORMAT_PROMPT,AI_ASK,AI_GUIDE} from './ai-format.mjs';
 import {FIX_CHUNK,fixCards,fixText,answerCards,reviewHTML,fixGuideHTML,partRange} from './ai-fix.mjs';
-import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre} from './study.mjs';
+import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
@@ -483,17 +483,17 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
   L('직접 쓰기','덱 편집의 <b>카드 직접 작성</b>·<b>다른 덱에서 가져오기</b>. 사진은 Ctrl+V로 붙여넣기.'),
   L('넣을 수 있는 것','문제·해설의 <b>표</b>(엑셀에서 복사해 붙여넣기), 선지별 사진·해설, 음원·동영상(30MB까지), 카드 맨 위 <b>카드 제목</b>.')]],
  ['study','학습하기',[
-  '<li class="g-keys">'+K('W','정답 보기 · 다시 풀기')+K('R','암기 완료')+K('E','다시 보기')+K('Q','이전')+K('T','다음')+K('F','해설 접기')+K('D','즐겨찾기')+'<small>설정에서 바꾸거나, 학습 화면의 키를 눌러 그 자리에서 바꿔요. ‹ ›나 Q·T를 꾹 누르면 빠르게 넘어가요.</small></li>',
+  '<li class="g-keys">'+K('W','정답 보기 · 다시 풀기')+K('R','암기 완료')+K('E','다시 보기')+K('Q','이전')+K('T','다음')+K('F','해설 접기')+K('D','즐겨찾기')+K('1~9','선지 고르기')+'<small>설정에서 바꾸거나, 학습 화면의 키를 눌러 그 자리에서 바꿔요. ‹ ›나 Q·T를 꾹 누르면 빠르게 넘어가요.</small></li>',
   L('평가','정답을 보고 <b>암기 완료</b> 또는 <b>다시 보기</b> — 기록하고 바로 다음 카드. 다시 보기는 <b>오답 복습</b>에 모여요.'),
   L('객관식','선지를 누르면 바로 채점. 정답이 여러 개면 개수만큼 고른 순간 채점.'),
-  L('주관식','정답이 문제 아래 크게. 사진 없는 카드는 카드를 눌러도 정답 ↔ 문제. <b>✎ 입력</b>을 켜면 답을 써서 채점.'),
+  L('주관식','정답이 문제 아래 크게. 사진 없는 카드는 카드를 눌러도 정답 ↔ 문제. <b>✎ 입력</b>을 켜면 답을 써서 채점(띄어쓰기는 무시하고, 정답이 ‘넙다리뼈 (femur)’면 둘 중 하나만 써도 정답).'),
   L('빈칸','빈칸을 하나씩 눌러 열거나 <b>W</b>로 한 번에.'),
   L('해설 칸','넓은 화면에선 오른쪽 칸에. 가운데 바를 끌어 크기 조절, 바의 화살표나 <b>F</b>로 접기.'),
   L('학습 포인트','카드를 학습하면 포인트가 쌓여요 — <b>학습 모드</b>는 카드마다 1점, <b>시험 모드</b>는 맞은 카드 2점·틀린 카드 1점. 왼쪽 메뉴 아래에서 지금 포인트를 볼 수 있고, 게임 같은 곳에 써요. 게임 모드에선 카드 옆 게임창에서 바로. 같은 계정이면 컴퓨터와 폰에서 쌓은 포인트가 합쳐져요.'),
   L('게임 모드','설정에서 켜면 왼쪽 메뉴에 게임이 생겨요. 컴퓨터에선 <b>학습 화면 옆에 게임창</b>이 나란히 — 사이의 바를 끌어 크기 조절, 위의 게임창 버튼으로 숨기기·다시 보이기. 게임은 하던 그대로 이어져요.'),
   L('다른 방식으로 풀기','덱 줄을 누르면 <b>▶ 이어서 학습</b> 옆에 <b>객관식으로</b>(보기 4·5·15개나 직접 입력. 주관식 카드는 같은 덱의 다른 정답으로 보기를 만들고, 이미 객관식인 카드도 그 개수에 맞춰요)·<b>주관식으로</b>(객관식도 보기 없이 답을 떠올려요)·<b>실루엣으로</b>(문제 사진을 그림자만 남기고 맞혀요, 흰 배경은 자동으로 지워요)가 한 줄로 붙어 있어요. 어느 것을 눌러도 하던 곳부터 이어서 풀고, 다 푼 덱이면 처음부터 시작해요. 카드는 그대로, 학습 중 위의 <b>주관식 모드 ✕</b> 같은 표시에서 ✕를 누르면 원래대로, <b>객관식 모드 5지</b>를 누르면 보기 개수를 바꿔요.'),
   L('三 학습 옵션','자동 이동·카드 랜덤 순서·선지 섞기, 공유·수정·삭제.'),
-  L('학습 모드 · 시험 모드','덱 편집의 <b>모드</b>에서 골라요. <b>학습 모드</b>(개별 채점)는 문제마다 바로 정답과 해설을, <b>시험 모드</b>(일괄 채점)는 끝까지 풀고 한꺼번에 채점해 정오표를 보여 줘요.'),
+  L('학습 모드 · 시험 모드','덱 편집의 <b>모드</b>에서 골라요. <b>학습 모드</b>(개별 채점)는 문제마다 바로 정답과 해설을, <b>시험 모드</b>(일괄 채점)는 끝까지 풀고 마지막 문제의 <b>채점하기</b>로 한꺼번에 채점해 정오표를 보여 줘요. 정오표에서 <b>오답</b>·<b>미응답</b> 칸을 누르면 그 문제만 남고, 맞게 쓴 답이 오답이면 <b>맞은 걸로</b>를 누르세요.'),
   L('▶ 이어서 학습','아직 평가 안 한 카드부터, 카드 번호 그대로. 위치 버튼(3 / 20)을 누르면 카드 목록.'),
   L('휴대폰','한 화면에 맞춰지고, 카드를 옆으로 밀어 넘겨요. 긴 해설은 접혀 있어요.')]],
  ['organize','정리하기',[
@@ -757,6 +757,8 @@ async function navigateMenu(r){
   const spot=()=>{const sp=homeSpots[want];ctx.drive=want;ctx.folderId=sp&&(sp.folder===null||ctx.state.folders.some(f=>f.id===sp.folder&&!!f.shared===(want==='shared')))?sp.folder:null;if(want==='shared'&&(!ctx.sharedAt||Date.now()-ctx.sharedAt>60000))setTimeout(()=>loadShared(),0)};
   // 홈 (sidebar) / the logo pressed on 홈 itself: out of the folder, or to the top (user 2026-12-11)
   if(from==='home'&&r==='home'){setSidebar(false);if(curDrive()!==want){homeSpots[curDrive()]={folder:ctx.folderId,y:drawerY??window.scrollY};spot();route('home');return}if(ctx.folderId){ctx.folderId=null;route('home')}else window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return}
+  // 설정·휴지통·즐겨찾기·임시 저장 only pause the card; anywhere else ends a folder / 즐겨찾기 session, whose answers are not saved
+  if((from==='study'||session&&ctx.suspendedStudy===session)&&!['settings','trash','favorites','drafts'].includes(r)&&!(want==='mine'&&from!=='study')&&!await leaveExam(ctx))return;
   if(from==='study')await pauseStudy(ctx);
   if(!await leaveWorkshop()||key!==accountKey||ctx.locked)return;
   // Saving the deck on the way out lands on home first; keep going to the page that was picked.
@@ -884,12 +886,12 @@ function toggleDeckMenu(btn){if(main.querySelector('.deck-menu:not(.closing)')){
 async function createDirect(kind){
  if(ctx.locked||creatingDirect||!['folder','deck'].includes(kind))return;
  creatingDirect=true;
- try{setSidebar(false);if(ctx.route==='study')await pauseStudy(ctx);if(await leaveWorkshop())await createOrEdit(kind)}finally{creatingDirect=false}
+ try{setSidebar(false);if(ctx.route==='study'){if(!await leaveExam(ctx))return;await pauseStudy(ctx)}if(await leaveWorkshop())await createOrEdit(kind)}finally{creatingDirect=false}
 }
 
 function chooseCardMethod(){let selected=null;const options=[['single','edit','mint','직접 작성','텍스트와 사진으로 카드 한 장씩 작성'],['bulk','table','blue','일괄 작성','여러 장의 새 카드를 한꺼번에 추가'],['pdf','pdf','rose','PDF 가져오기','문족·강의안을 카드로 변환'],['data','json','violet','파일 가져오기','JSON · CSV · TSV']];
  return ask('카드 추가','<p class="chooser-intro">원하는 카드 제작 방식을 선택하세요.</p><div class="method-grid">'+options.map(([mode,glyph,tone,title,desc])=>'<button type="button" class="method-tile" data-method="'+mode+'"><span class="method-icon '+tone+'">'+icon(glyph)+'</span><strong>'+title+'</strong><span class="method-description">'+desc+'</span><span class="method-arrow">'+icon('arrow')+'</span></button>').join('')+'</div>',{chooser:true,readValues:()=>selected,onOpen:()=>{$('#modalBody').querySelectorAll('[data-method]').forEach(b=>b.onclick=()=>{selected=b.dataset.method;dialog.close('ok')})}})}
-let searchPending=false;$('#globalSearch').oninput=async e=>{if(searchPending)return;const value=e.target.value;try{if(ctx.work){searchPending=true;if(!await leaveWorkshop()){e.target.value=ctx.query;return}}if(ctx.route==='study'){cancelAuto();await pauseStudy(ctx)}ctx.query=value;$('#clearSearch').hidden=!ctx.query;ctx.suspendedStudy=null;ctx.route=ctx.query?'search':'home';ctx.selectMode=false;ctx.selected.clear();draw()}catch(err){fail(err)}finally{searchPending=false}};
+let searchPending=false;$('#globalSearch').oninput=async e=>{if(searchPending)return;const value=e.target.value;try{if(ctx.work){searchPending=true;if(!await leaveWorkshop()){e.target.value=ctx.query;return}}if(ctx.route==='study'){searchPending=true;if(!await leaveExam(ctx)){e.target.value=ctx.query;return}cancelAuto();await pauseStudy(ctx)}ctx.query=value;$('#clearSearch').hidden=!ctx.query;ctx.suspendedStudy=null;ctx.route=ctx.query?'search':'home';ctx.selectMode=false;ctx.selected.clear();draw()}catch(err){fail(err)}finally{searchPending=false}};
 $('#clearSearch').onclick=()=>{$('#globalSearch').value='';ctx.query='';route('home')};
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyTheme);
 window.addEventListener('keydown',e=>{if(e.defaultPrevented)return;if(ctx.route==='study'){studyKey(ctx,e).catch(fail);return}if(ctx.route==='editor'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();editorAction(active(),{action:'save-card'},null,e).catch(fail)}});

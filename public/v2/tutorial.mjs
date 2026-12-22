@@ -380,7 +380,7 @@ export function initTour(ctx,api){
   if(!T.ready&&!st.free){const c=eventCode(e);if(c){e.preventDefault();e.stopImmediatePropagation()}return} // between two steps nothing slips through
   if(st.free||allowOf(st).includes('any'))return;
   const code=eventCode(e);if(!code)return;const b=bindings(ctx.state.settings),act=Object.keys(b).find(k=>b[k]===code);
-  if(!act){if(code==='Enter'||code==='Space'){e.preventDefault();e.stopImmediatePropagation()}return}
+  if(!act){if(code==='Enter'||code==='Space'||/^(?:Digit|Numpad)[1-9]$/.test(code)){e.preventDefault();e.stopImmediatePropagation()}return}
   const allow=allowOf(st);if(allow.includes(act))return;e.preventDefault();e.stopImmediatePropagation();nudge(act)
  },true);
  // clicks on study buttons that are not this step's lesson are held back the same way

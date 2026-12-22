@@ -1614,12 +1614,49 @@ test('시험 모드: flash, blank and 주관식 cards take typed answers, nothin
  // 주관식 left empty (skipped), MCQ answered
  await expect(q.locator('#studyAnswer')).toBeVisible();await page.locator('.study-batch-next').click();
  await q.locator('[data-action="study-choice"][data-index="1"]').evaluate(e=>e.click());await page.locator('.study-batch-next').click();
+ await expect(page.locator('#modalBody')).toHaveText('안 푼 문제 1개 (3번)');await page.locator('#modalDiscard').click();
  await expect(page.locator('.batch-review h1')).toHaveText('시험 결과');
  await expect(page.locator('.batch-score strong').nth(0)).toHaveText('2');await expect(page.locator('.batch-score strong').nth(1)).toHaveText('1');await expect(page.locator('.batch-score strong').nth(2)).toHaveText('1');
  await expect(page.locator('#batch-item-1 .bi-typed')).toContainText('복통');await expect(page.locator('#batch-item-1 .bi-answer')).toContainText('발열 / 황달');
  // the deck setting reads 학습 / 시험
  await page.locator('.batch-head [data-action="study-batch-done"]').click();await navTo(page,'home');await page.locator('[data-action="open-deck"]').click();
  await expect(page.locator('.grading-segment')).toContainText('학습');await expect(page.locator('.grading-segment')).toContainText('시험');
+});
+const examState=(cards,extra={})=>({schema:2,folders:[{id:'f',name:'Folder',parentId:null,color:'none'}],decks:[{id:'a',name:'Exam',folderId:extra.folder?'f':null,color:'none',description:'',studySettings:{gradingMode:'batch',random:false,shuffleChoices:false}}],cards:cards.map(c=>({deckId:'a',...c})),ratings:extra.ratings||{},events:[],trash:[],media:{},settings:{}});
+const loadExam=async(page,state)=>{await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home')};
+const textCards=n=>Array.from({length:n},(_,i)=>({id:'c'+(i+1),type:'text',front:'Q'+(i+1),back:'정답'+(i+1)+' (ans'+(i+1)+')'}));
+test('시험 모드: an answer sent with Enter does not leak into the next question; 채점하기 asks only when something is empty',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});await loadExam(page,examState(textCards(3)));await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ const box=page.locator('.active-study>.study-stage:not(.swipe-peek-stage) #studyAnswer'),next=page.locator('.study-batch-next'),pos=page.locator('.study-position');
+ await expect(box).toBeFocused();await page.keyboard.type('첫답');await page.keyboard.press('Enter');await expect(pos).toHaveText('2 / 3');await expect(box).toHaveValue('');await expect(box).toBeFocused();await expect(next).toContainText('건너뛰기');await next.click();
+ await expect(pos).toHaveText('3 / 3');await expect(next).toContainText('채점하기');await box.fill('ANS3');await expect(next).toContainText('채점하기');await next.click();
+ await expect(page.locator('#modalBody')).toHaveText('안 푼 문제 1개 (2번)');await page.locator('#modalOK').click();await expect(pos).toHaveText('2 / 3');await expect(box).toHaveValue('');
+ await next.click();await expect(pos).toHaveText('3 / 3');await expect(box).toHaveValue('ANS3');await page.waitForTimeout(600);await next.click();await page.locator('#modalDiscard').click();
+ const row=n=>page.locator('.batch-table tbody tr').nth(n);await expect(row(0)).toContainText('첫답');await expect(row(1)).toContainText('미응답');await expect(row(1)).not.toContainText('첫답');await expect(row(2).locator('.bt-mark')).toHaveText('O');
+});
+test('시험 결과: 오답 box filters, 맞은 걸로 changes the same record and undoes it, the finished screen counts the same and leads back',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});await loadExam(page,examState(textCards(4),{ratings:{c1:'known'}}));await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ const box=page.locator('.active-study>.study-stage:not(.swipe-peek-stage) #studyAnswer'),next=page.locator('.study-batch-next'),pos=page.locator('.study-position'),score=page.locator('.batch-score strong');
+ await expect(pos).toHaveText('2 / 4');await box.fill('정답 2');await box.press('Enter');await expect(pos).toHaveText('3 / 4');await box.fill('비슷한 답');
+ // leaving and coming back: the first question without an answer
+ await page.locator('.active-study [data-action="study-exit"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();await page.waitForTimeout(500);await page.locator('[data-action="study"][data-mode="continue"]').first().click();await expect(pos).toHaveText('4 / 4');
+ await next.click();await page.locator('#modalDiscard').click();await expect(score).toHaveText(['1','1','1','33%']);await expect(page.locator('.batch-table .bt-no')).toHaveText(['2','3','4']); /* the numbers seen while solving */
+ const wrong=page.locator('.batch-pick[data-only="wrong"]');await wrong.click();await expect(wrong).toHaveAttribute('aria-pressed','true');await expect(page.locator('.batch-item:visible')).toHaveCount(1);await expect(page.locator('.batch-table tbody tr:visible')).toHaveCount(1);
+ const fix=page.locator('#batch-item-1 .bi-fix');await expect(fix).toHaveText('맞은 걸로');await fix.click();await expect(fix).toHaveText('되돌리기');await expect(score).toHaveText(['2','0','1','67%']);await expect(page.locator('#batch-item-1 .bi-result')).toHaveText('정답');
+ await fix.click();await expect(score).toHaveText(['1','1','1','33%']);await fix.click();await wrong.click();await expect(page.locator('.batch-item:visible')).toHaveCount(3);
+ await page.locator('.batch-head [data-action="study-batch-done"]').click();await expect(page.locator('.summary-ring strong')).toHaveText('67%');await expect(page.locator('.summary-stats')).toHaveText('문제3개정답2개오답0개미응답1개');
+ await page.locator('.batch-again').click();await expect(page.locator('.batch-review h1')).toHaveText('시험 결과');await expect(fix).toHaveText('되돌리기');
+ await navTo(page,'settings');const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export"]').click()]);const saved=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8')),st=saved.state||saved;
+ expect(st.ratings.c3).toBe('known');expect(st.events.filter(e=>e.id==='c3').map(e=>e.rating)).toEqual(['known']);
+});
+test('시험 모드: leaving a folder session asks about ungraded answers; 1–9 pick a choice, the user\'s own key first',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});const state=examState([{id:'m',type:'mcq',front:'M',options:['A','B','C'],correctIndex:1},...textCards(2)],{folder:true});state.settings.shortcuts={reveal:'KeyW',next:'Digit3',previous:'KeyQ',known:'KeyR',missed:'KeyE'};await loadExam(page,state);
+ const go=()=>page.locator('[data-action="study-folder"][data-mode="continue"]').first().click(),exit=page.locator('.active-study [data-action="study-exit"]'),pos=page.locator('.study-position');
+ await go();await expect(pos).toHaveText('1 / 3');await page.waitForTimeout(500);await exit.click();await expect(page.locator('.home-heading')).toBeVisible(); /* nothing answered: no question */
+ await go();await expect(pos).toHaveText('1 / 3');await page.keyboard.press('1');await expect(page.locator('.choice').nth(0)).toHaveClass(/chosen/);await page.keyboard.press('2');await expect(page.locator('.choice').nth(1)).toHaveClass(/chosen/);await expect(page.locator('.choice.chosen')).toHaveCount(1);
+ await page.keyboard.press('3');await expect(pos).toHaveText('2 / 3');
+ await exit.click();await expect(page.locator('#modalTitle')).toHaveText('푼 문제를 채점할까요?');await expect(page.locator('#modalBody')).toContainText('답한 1문제가');await page.locator('.modal-cancel').click();await expect(pos).toHaveText('2 / 3');
+ await exit.click();await page.locator('#modalOK').click();await expect(page.locator('.home-heading')).toBeVisible();await go();await expect(pos).toHaveText('2 / 3'); /* the graded one is done */
 });
 test('a question can hold a table: drawn as a table in study, and quick edit has the 표 button and spreadsheet paste for the question',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});

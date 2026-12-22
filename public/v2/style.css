@@ -1308,8 +1308,12 @@ body[data-route=study] main{overflow-x:clip}
 .batch-review{max-width:1180px;width:100%;margin:0 auto;gap:14px}
 .batch-head h1{margin:0}.batch-head p{margin:2px 0 0}
 .batch-score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.batch-score>div{display:grid;justify-items:center;gap:2px;padding:12px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line)}
+.batch-score>:is(div,button){display:grid;justify-items:center;gap:2px;padding:12px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line)}
 .batch-score strong{font-size:24px;font-weight:850;font-variant-numeric:tabular-nums}.batch-score span{font-size:12px;color:var(--muted);font-weight:700}
+.batch-score>button{font:inherit;color:inherit;min-height:0;box-shadow:none}
+.batch-score>button:not(:disabled):hover{background:var(--sub)}.batch-score>button:disabled{opacity:1;cursor:default}
+.batch-score>button[aria-pressed=true],.batch-score>button[aria-pressed=true]:hover{border-color:var(--ink);background:var(--sub)}
+.batch-review.only-wrong :is(tbody tr,.batch-item):not(.is-wrong,.was-wrong),.batch-review.only-blank :is(tbody tr,.batch-item):not(.is-blank){display:none}
 .batch-score .blue{color:var(--sky-ink)}.batch-score .red{color:var(--bad)}
 .batch-table-wrap{padding:6px 8px;overflow-x:auto}
 .batch-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
@@ -1340,8 +1344,17 @@ body[data-route=study] main{overflow-x:clip}
 .bi-a{border-left:1.5px dashed var(--line);padding-left:16px;font-size:14px;line-height:1.6}
 .bi-answer{margin:0 0 8px;font-weight:750}.bi-answer span{font-size:11.5px;font-weight:800;color:var(--good);background:color-mix(in srgb,var(--lime) 26%,var(--surface));padding:2px 8px;border-radius:999px;margin-right:4px}
 .batch-foot{justify-content:flex-end}
+.batch-again-row{display:grid;justify-items:center}.batch-again{border:0;background:none;box-shadow:none;min-height:32px;padding:4px 10px;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}.batch-again:hover{background:none;color:var(--ink)}
 .mcq-batch-hint{margin:0 0 2px}
-@media(max-width:850px){.batch-item{grid-template-columns:minmax(0,1fr)}.bi-a{border-left:0;border-top:1.5px dashed var(--line);padding:10px 0 0}.batch-score{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-table .bt-q{display:none}}
+@media(max-width:850px){.batch-item{grid-template-columns:minmax(0,1fr)}.bi-a{border-left:0;border-top:1.5px dashed var(--line);padding:10px 0 0}.batch-score{grid-template-columns:repeat(2,minmax(0,1fr))}
+ /* phone: the question on its own line, 내 답 → 정답 small under it */
+ .batch-table thead{display:none}.batch-table,.batch-table tbody{display:block}
+ .batch-table tr{display:grid;grid-template-columns:26px fit-content(48%) minmax(0,1fr) auto;column-gap:6px;row-gap:1px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line)}.batch-table tr:last-child{border-bottom:0}
+ .batch-table td{padding:0;border:0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .batch-table .bt-no{grid-row:1/3;color:var(--muted);font-weight:700}.batch-table .bt-q{grid-column:2/4;width:auto;white-space:nowrap;font-size:14px;line-height:1.35}
+ .batch-table :is(.bt-mine,.bt-right){grid-row:2;font-size:12px;line-height:1.35;color:var(--muted)}.batch-table .bt-mine{grid-column:2}.batch-table .bt-right{grid-column:3}.batch-table .bt-right::before{content:'→ '}
+ .batch-table .bt-res{grid-column:4;grid-row:1/3}
+}
 /* 다중정답 선택 수: right-aligned next to the choices and stays in view while the choices scroll */
 .active-study .mcq-count{position:relative;z-index:5;align-self:flex-end;justify-self:end;margin:0 0 4px auto;box-shadow:0 3px 10px #10203a1f}
 @media(max-width:850px){.active-study .mcq-count{top:calc(var(--header-h,56px) + 6px)}}
@@ -2370,8 +2383,9 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .exam-mine.ok{color:var(--blue,#2f6fd0)}.exam-mine.bad{color:var(--coral,#d34b4b)}
 .exam-blank.ok{color:var(--blue,#2f6fd0)}.exam-blank.bad{color:var(--coral,#d34b4b);text-decoration:line-through;text-decoration-thickness:1.5px}
 .exam-sep{margin:0 6px;color:var(--muted)}
-.bi-typed{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:var(--sub);font-weight:700}
-.bi-typed>span:first-child{margin-right:8px;font-size:.82em;color:var(--muted)}
+.bi-typed{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:8px 12px;border-radius:12px;background:var(--sub);font-weight:700}
+.bi-mine{flex:1;min-width:0;overflow-wrap:anywhere}.bi-fix{flex:none;min-height:32px;padding:4px 12px;border-radius:999px;font-size:12.5px}
+.bi-mine>span:first-child{margin-right:8px;font-size:.82em;color:var(--muted)}
 .bi-typed.right{background:color-mix(in srgb,var(--blue,#2f6fd0) 10%,var(--surface))}.bi-typed.wrong{background:color-mix(in srgb,var(--coral,#d34b4b) 10%,var(--surface))}
 
 /* 사진 구조 맞히기 (2026-12-18 '구조물이 잘 안 보인다'): the photo is the card — compact top row (card title beside the type tag),
