@@ -1927,3 +1927,24 @@ test('스플릿: 게임 모드 puts the game beside the study card — resize, h
  // phone width: the study screen has no game
  await study();await expect(pane).toBeVisible();await page.setViewportSize({width:390,height:844});await expect(pane).toHaveCount(0);await expect(toggle).toHaveCount(0);expect((await g()).pause).toBe(before.pause+3);expect(await still()).toEqual({x:true,y:0});
 });
+
+test('선택 looks the same on the deck list and in deck editing; the 전부 주관식 ✕ tag stays readable under the mouse; 학습/시험 모드 say how they grade',async({page})=>{
+ const cards=[1,2,3].map(n=>({id:'c'+n,deckId:'a',type:'text',front:'Q'+n,back:'A'+n})).concat([{id:'m',deckId:'a',type:'mcq',front:'M',options:['x','y'],correctIndex:0}]);
+ const state={schema:2,folders:[],decks:[{id:'a',name:'Same select',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards,ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await open(page);await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'s.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await navTo(page,'home');
+ const toggle=page.locator('#main .select-toggle'),look=()=>page.locator('.selectionbar .sel-ib').first().evaluate(e=>{const c=getComputedStyle(e);return [c.width,c.height,c.borderRadius].join()});
+ await expect(toggle).toHaveText('선택');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(toggle).toHaveText('선택');const homeLook=await look();
+ await toggle.click();await expect(page.locator('.selectionbar')).toHaveCount(0);
+ await page.locator('.decktile [data-action="open-deck"]').evaluate(e=>e.click());await expect(page.locator('#workName')).toBeVisible();
+ await expect(page.locator('.grading-segment')).toContainText('개별 채점');await expect(page.locator('.grading-segment')).toContainText('일괄 채점');
+ await toggle.click();const bar=a=>page.locator('.selectionbar [data-action="'+a+'"]'),first=page.locator('.work-target .card-prompt-preview').first();
+ expect(await look()).toBe(homeLook);await expect(bar('bulk-delete')).toBeDisabled();
+ await bar('select-all').click();await expect(page.locator('.selectionbar strong')).toHaveText('4개 선택');await bar('select-all').click();await expect(page.locator('.selectionbar strong')).toHaveText('0개 선택');
+ await page.locator('.work-target input[data-select]').nth(2).click();await bar('work-top').click();await expect(first).toContainText('Q3');await bar('work-bottom').click();await expect(first).toContainText('Q1');
+ await bar('share-selected').click();await expect(page.locator('[data-export="pdf"]')).toBeVisible();const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-export="json"]').click()]);expect(dl.suggestedFilename()).toContain('카드 1장');
+ await bar('select-mode').click();await expect(page.locator('.selectionbar')).toHaveCount(0);
+ await open(page);await page.locator('.study-modes [data-as="text"]').evaluate(e=>e.click());
+ const tag=page.locator('.study-mode-tag');await expect(tag).toContainText('전부 주관식');await tag.hover();await page.waitForTimeout(250);
+ const lum=await tag.evaluate(e=>{const l=v=>{const [r,g,b]=v.match(/[\d.]+/g).map(Number);return .3*r+.59*g+.11*b},c=getComputedStyle(e);return Math.abs(l(c.color)-l(c.backgroundColor))});expect(lum).toBeGreaterThan(120);
+ await tag.click();await expect(tag).toHaveCount(0);
+});
