@@ -485,9 +485,9 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
   L('해설 칸','넓은 화면에선 오른쪽 칸에. 가운데 바를 끌어 크기 조절, 바의 화살표나 <b>F</b>로 접기.'),
   L('학습 포인트','카드를 학습하면 포인트가 쌓여요 — <b>학습 모드</b>는 카드마다 1점, <b>시험 모드</b>는 맞은 카드 2점·틀린 카드 1점. 왼쪽 메뉴 아래에서 지금 포인트를 볼 수 있고, 게임 같은 곳에 써요. 게임 모드에선 카드 옆 게임창에서 바로. 같은 계정이면 컴퓨터와 폰에서 쌓은 포인트가 합쳐져요.'),
   L('게임 모드','설정에서 켜면 왼쪽 메뉴에 게임이 생겨요. 컴퓨터에선 <b>학습 화면 옆에 게임창</b>이 나란히 — 사이의 바를 끌어 크기 조절, 위의 게임창 버튼으로 숨기기·다시 보이기. 게임은 하던 그대로 이어져요.'),
-  L('학습 모드','덱 줄을 눌러 <b>전부 객관식으로</b>(주관식 카드도 같은 덱의 다른 정답으로 만든 보기 4·5·15개나 직접 입력 중에서 골라요)·<b>전부 주관식으로</b>(객관식도 보기 없이 답을 떠올려요)·<b>실루엣으로 맞히기</b>(문제 사진을 그림자만 남기고 맞혀요, 흰 배경은 자동으로 지워요). 카드는 그대로, 학습 중 위의 표시 ✕로 원래대로.'),
+  L('다른 방식으로 풀기','덱 줄을 눌러 <b>전부 객관식으로</b>(주관식 카드도 같은 덱의 다른 정답으로 만든 보기 4·5·15개나 직접 입력 중에서 골라요)·<b>전부 주관식으로</b>(객관식도 보기 없이 답을 떠올려요)·<b>실루엣으로 맞히기</b>(문제 사진을 그림자만 남기고 맞혀요, 흰 배경은 자동으로 지워요). 카드는 그대로, 학습 중 위의 <b>전부 주관식 ✕</b> 같은 표시를 누르면 원래대로.'),
   L('三 학습 옵션','자동 이동·카드 랜덤 순서·선지 섞기, 공유·수정·삭제.'),
-  L('시험 모드','덱 편집의 모드에서. 끝까지 풀고 한꺼번에 채점해 정오표를 보여 줘요.'),
+  L('학습 모드 · 시험 모드','덱 편집의 <b>모드</b>에서 골라요. <b>학습 모드</b>(개별 채점)는 문제마다 바로 정답과 해설을, <b>시험 모드</b>(일괄 채점)는 끝까지 풀고 한꺼번에 채점해 정오표를 보여 줘요.'),
   L('▶ 이어서 학습','아직 평가 안 한 카드부터, 카드 번호 그대로. 위치 버튼(3 / 20)을 누르면 카드 목록.'),
   L('휴대폰','한 화면에 맞춰지고, 카드를 옆으로 밀어 넘겨요. 긴 해설은 접혀 있어요.')]],
  ['organize','정리하기',[
@@ -948,11 +948,11 @@ async function workshopAction(w,d){
 
 
  case'select-mode':if(w.selectMode)await animateWorkPanel('.selectionbar',false);w.selectMode=!w.selectMode;w.selected.clear();w.draw();break;
- case'select-all':w.selected=new Set(w.visible.map(x=>'card:'+x.id));w.draw();break;
+ case'select-all':w.selected=w.selected.size===w.visible.length?new Set():new Set(w.visible.map(x=>'card:'+x.id));w.draw();break;
  case'star':await w.mutate(s=>M.setFavorite(s,'card',d.id));break;
  case'duplicate':await w.mutate(s=>M.duplicate(s,'card',d.id));break;
  case'bulk-copy':await w.mutate(s=>selected().forEach(id=>M.duplicate(s,'card',id)));break;
- case'work-export':case'export-json':case'export-pdf':{const ids=a==='work-export'?w.state.cards.map(c=>c.id):selected();if(!ids.length)break;const name=String(w.workshop?.name||w.state.decks[0]?.name||'덱').trim()||'덱';const how=a==='export-pdf'?'pdf':a==='export-json'?'json':await exportChooser(ids.length);if(!how)break;if(how==='pdf'){const set=new Set(ids);await printDecks({media:{...ctx.state.media,...(w.state.media||{})}},[{name,description:w.state.decks[0]?.description,cards:w.state.cards.filter(c=>set.has(c.id))}]);break}downloadJSON(M.exportFile([{name,cards:M.exportCards(w.state,ids,ctx.state.media)}]),name+(ids.length<w.state.cards.length?' 카드 '+ids.length+'장':''));toast('카드 '+ids.length+'장을 JSON으로 내보냈어요.');break}
+ case'work-export':case'share-selected':case'export-json':case'export-pdf':{const ids=a==='work-export'?w.state.cards.map(c=>c.id):selected();if(!ids.length)break;const name=String(w.workshop?.name||w.state.decks[0]?.name||'덱').trim()||'덱';const how=a==='export-pdf'?'pdf':a==='export-json'?'json':await exportChooser(ids.length);if(!how)break;if(how==='pdf'){const set=new Set(ids);await printDecks({media:{...ctx.state.media,...(w.state.media||{})}},[{name,description:w.state.decks[0]?.description,cards:w.state.cards.filter(c=>set.has(c.id))}]);break}downloadJSON(M.exportFile([{name,cards:M.exportCards(w.state,ids,ctx.state.media)}]),name+(ids.length<w.state.cards.length?' 카드 '+ids.length+'장':''));toast('카드 '+ids.length+'장을 JSON으로 내보냈어요.');break}
  case'bulk-star':{const ids=selected(),v=ids.some(id=>!w.state.cards.find(c=>c.id===id)?.star);await w.mutate(s=>ids.forEach(id=>M.setFavorite(s,'card',id,v)));break}
  case'delete':case'bulk-delete':{const ids=a==='delete'?[d.id]:selected();if(!ids.length)break;if(await confirm('카드를 삭제할까요?','최종 저장 시 변경사항이 적용됩니다. 기존 카드는 휴지통에서 복구할 수 있습니다.','삭제')){await w.mutate(s=>{s.cards=s.cards.filter(c=>!ids.includes(c.id))});w.selected.clear();w.draw()}break}
  default:return false

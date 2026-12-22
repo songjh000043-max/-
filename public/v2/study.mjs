@@ -16,9 +16,13 @@ export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
 const deckFor=(ctx,s=ctx.session)=>ctx.state.decks.find(d=>d.id===s?.deckId);
 // Deck name (big) and its description (small) above the study card (user 2026-12-12); a favourites session is titled 즐겨찾기.
 // 학습 모드 tag beside the title while a deck is studied as 객관식 / 주관식 / 실루엣 (2026-12-20): ✕ = back to the cards as made
-const modeTag=(ctx,s)=>{const d=deckFor(ctx,s);if(!d)return '';const st=prefsOfDeck(ctx.state,d),label=st.answerMode==='mcq'?'객관식 '+choiceCountOf(st)+'지':st.answerMode==='text'?'주관식':st.silhouette?'실루엣':'';
- const short=st.answerMode==='mcq'?choiceCountOf(st)+'지':label;
- return label?'<button type="button" class="study-mode-tag" data-action="study-answer-mode" data-mode="" aria-label="학습 모드 '+label+' 끝내기" title="학습 모드: '+label+' · 누르면 카드를 만든 그대로 풀어요"><span class="mt-long">'+label+'</span><span class="mt-short">'+short+'</span><span class="mode-x" aria-hidden="true">✕</span></button>':''};
+const modeTag=(ctx,s)=>{const d=deckFor(ctx,s);if(!d)return '';const st=prefsOfDeck(ctx.state,d),label=st.answerMode==='mcq'?'전부 객관식 '+choiceCountOf(st)+'지':st.answerMode==='text'?'전부 주관식':st.silhouette?'실루엣':'';
+ const short=st.answerMode==='mcq'?choiceCountOf(st)+'지':label.replace('전부 ','');
+ return label?'<button type="button" class="study-mode-tag" data-action="study-answer-mode" data-mode="" aria-label="'+label+' 끝내기" title="지금 푸는 방식: '+label+' · 누르면 카드를 만든 그대로 풀어요"><span class="mt-long">'+label+'</span><span class="mt-short">'+short+'</span><span class="mode-x" aria-hidden="true">'+icon('close')+'</span></button>':''};
+// ✕ on it: the tag folds away while the title and bar take its room, then the card is redrawn (user 2026-12-22 '애니나 버튼도 이상')
+function foldModeTag(el){if(!el?.classList?.contains('study-mode-tag')||!motionOK()||!el.animate)return null;let p=el.parentElement;while(p&&getComputedStyle(p).display==='contents')p=p.parentElement;
+ const gap=parseFloat(getComputedStyle(p).columnGap)||0,cs=getComputedStyle(el);el.style.overflow='hidden';el.style.minWidth='0';
+ return el.animate([{width:el.offsetWidth+'px',opacity:1,paddingLeft:cs.paddingLeft,paddingRight:cs.paddingRight,marginRight:'0px'},{opacity:0,offset:.6},{width:'0px',opacity:0,paddingLeft:'0px',paddingRight:'0px',borderWidth:'0px',marginRight:-gap+'px'}],{duration:220,easing:'cubic-bezier(.3,.7,.2,1)',fill:'forwards'}).finished.catch(()=>{})}
 const studyTitle=(ctx,s)=>{const d=deckFor(ctx,s),fo=s?.folderId?ctx.state.folders.find(f=>f.id===s.folderId):null,name=d?d.name:fo?fo.name:s?.deckId?'':s?.folderId?'폴더':'즐겨찾기',desc=d?String(d.description||'').trim():fo?'폴더 전체 학습 · 덱 '+folderDecks(ctx.state,fo.id).length+'개':'';if(!name)return '';const w=[...name].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1.7:1),0); /* a long title gets a smaller font instead of being cut (user 2026-12-15) */return '<div class="study-title"><h1 class="study-deck-name'+(w>36?' name-longer':w>22?' name-long':'')+'" title="'+esc(name)+'">'+esc(name)+'</h1>'+(desc?'<p class="study-deck-desc" title="'+esc(desc)+'">'+esc(desc)+'</p>':'')+'</div>'};
 const storedCard=ctx=>ctx.state.cards.find(c=>c.id===ctx.session?.ids[ctx.session.i]);
 const current=ctx=>studyCard(ctx.state,storedCard(ctx)); // as it is studied: a deck's 풀이 방식 / 실루엣 can show it as 객관식·주관식·shadow (model studyCard) — the stored card is untouched
@@ -863,10 +867,10 @@ export async function studyAction(ctx,d,b,e){
  if(a==='study-side-fold'){sideFold();return true} // 해설 접기·펼치기 beside the question (bar chevron / F) — remembered on this device
  if(a==='study-share'){await shareCard(ctx,storedCard(ctx)||c);return true}
  if(a==='study-answer-mode'){ // 풀이 방식: the deck is shown as made / all 객관식 / all 주관식; a card not yet rated starts over in the new form
-  const deck=deckFor(ctx),want=d.mode==='mcq'||d.mode==='text'?d.mode:'',mode=d.toggle&&deck&&prefsOfDeck(ctx.state,deck).answerMode===want?'':want;const plain=!mode;if(ctx.locked||s.busy||!deck){ctx.draw();return true} // 두 스위치(모든 카드 객관식으로 / 주관식으로): 켜진 걸 다시 누르면 원래대로
+  const deck=deckFor(ctx),want=d.mode==='mcq'||d.mode==='text'?d.mode:'',mode=d.toggle&&deck&&prefsOfDeck(ctx.state,deck).answerMode===want?'':want;const plain=!mode;if(ctx.locked||s.busy||!deck){ctx.draw();return true}const gone=plain?foldModeTag(b):null; // 두 스위치(모든 카드 객관식으로 / 주관식으로): 켜진 걸 다시 누르면 원래대로
   await ctx.mutate(state=>{const x=state.decks.find(v=>v.id===deck.id);if(!x)return;const p={...prefsOfDeck(state,x)};if(mode)p.answerMode=mode;else delete p.answerMode;if(plain)delete p.silhouette;x.studySettings=p},{render:false});
   const cid=s.ids[s.i];if(cid&&!s.rating){delete s.attempts[cid];prepare(ctx)}
-  await persist(ctx,{draw:false});if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(mode==='mcq'?'이 덱을 객관식으로 풀어요.':mode==='text'?'이 덱을 주관식으로 풀어요.':'카드를 만든 그대로 풀어요.');return true
+  await persist(ctx,{draw:false});await gone;if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(mode==='mcq'?'이 덱을 객관식으로 풀어요.':mode==='text'?'이 덱을 주관식으로 풀어요.':'카드를 만든 그대로 풀어요.');return true
  }
  if(a==='study-zoom'){const list=[];s.choices.forEach((o,i)=>(c?.optionMedia?.[o.index]||[]).forEach((ref,k)=>list.push({src:mediaUrl(ctx.state,ref),label:'선지 '+(i+1)+(s.choices[i]?.label&&!choiceMarkerOnly(s.choices[i].label)?' · '+s.choices[i].label:''),key:o.index+':'+k})));const at=Math.max(0,list.findIndex(x=>x.key===d.index+':'+(d.k||0)));openImageViewer(list,at);return true} // view only: no grading
  if(a==='study-copy-choice'){const o=s.choices.find(x=>String(x.index)===String(d.index)),text=String(o?.label??c?.options?.[Number(d.index)]??'').trim();if(text&&await copyText(text)){b?.classList.add('copied');setTimeout(()=>b?.classList.remove('copied'),900);ctx.toast('선지를 복사했어요')}else ctx.toast('복사하지 못했어요');return true} // copy only: no grading, no redraw

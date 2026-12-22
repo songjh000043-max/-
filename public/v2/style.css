@@ -1068,7 +1068,6 @@ h3.deck-inline-edit.deck-inline-input::-webkit-scrollbar{display:none}
 .workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-tools-h,52px) - 6px)}
 @media(min-width:851px){.workshop .unified-tools{top:calc(var(--header-h,74px) + var(--ws-head-h,0px))}.workshop .work-split:not(.shelf-open) .work-target>.selectionbar{top:calc(var(--header-h,74px) + var(--ws-head-h,0px) + var(--ws-tools-h,52px) - 6px)}}
 /* Phones: the selection bar is one swipeable line (the tools row keeps wrapping: its drop-down menus must not be clipped). */
-@media(max-width:600px){.workshop .work-target>.selectionbar{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.workshop .work-target>.selectionbar::-webkit-scrollbar{display:none}.workshop .work-target>.selectionbar>*{flex:none!important;white-space:nowrap}}
 /* Choice photo: magnifier button opens the full-screen viewer (the photo itself still picks the choice). */
 .choice-img{position:relative;display:inline-block;max-width:100%}
 .choice-img>.choice-zoom{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,#0b1424 62%,transparent);color:#fff;cursor:pointer;box-shadow:0 2px 6px #0004;transition:transform .12s,background .12s}
@@ -3373,11 +3372,15 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .mcq-pick-custom input{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:10px;font-size:14px}
 .mcq-pick-custom button{height:34px;min-height:34px;padding:0 14px;border-radius:10px}
 .mcq-pick-note{margin:0;font-size:11.5px;line-height:1.45;color:var(--muted);word-break:keep-all}
-.study-mode-tag{flex:none;display:inline-flex;align-items:center;gap:5px;height:26px;min-height:26px;padding:0 6px 0 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--ink);color:var(--surface);border:0;box-shadow:none;white-space:nowrap}
-.study-mode-tag .mode-x{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;font-size:9px;background:color-mix(in srgb,var(--surface) 22%,transparent)}
-.study-mode-tag:hover{background:var(--ink);filter:brightness(1.15)}
+.study-mode-tag{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;min-height:34px;padding:0 7px 0 12px!important;border-radius:999px;font-size:12.5px;font-weight:750;line-height:1;background:var(--sub);color:var(--ink);border:1.5px solid var(--line);box-shadow:none;white-space:nowrap;transition:background-color .15s,border-color .15s,transform .12s}
+.study-mode-tag .mode-x{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:var(--muted);transition:background-color .15s,color .15s}
+.study-mode-tag .mode-x svg{width:14px;height:14px;stroke-width:2.2}
+/* the global button:hover paints --sub: the old dark tag turned light under white text and vanished (2026-12-22) */
+@media(hover:hover){.study-mode-tag:not(:disabled):hover{background:var(--surface);border-color:color-mix(in srgb,var(--ink) 45%,var(--line))}.study-mode-tag:hover .mode-x{background:var(--ink);color:var(--surface)}}
+.study-mode-tag:active{transform:scale(.96)}
+.active-study.top-in-card .merged-head .study-mode-tag{order:3}
 .study-mode-tag .mt-short{display:none}
-@media(max-width:600px){.study-mode-tag .mt-long{display:none}.study-mode-tag .mt-short{display:inline}.study-mode-tag{height:24px;min-height:24px;padding:0 4px 0 8px;font-size:11.5px}}
+@media(max-width:600px){.study-mode-tag .mt-long{display:none}.study-mode-tag .mt-short{display:inline}.study-mode-tag{padding:0 5px 0 10px!important;gap:3px;font-size:12px}}
 /* explanation beside the question: the question wraps at its beside-the-explanation width before the answer, and the explanation keeps its
    layout while folding/unfolding (2026-12-20) */
 @media(min-width:1100px) and (min-height:580px){
@@ -3456,3 +3459,22 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 
 /* 2026-12-22: no pull-to-refresh / page bounce (a pull down while studying on an iPhone reloaded the page and threw the study back to the loading screen) */
 html,body{overscroll-behavior-y:none}
+
+/* 2026-12-22 선택: one look for the deck list and deck editing (user '덱 항목도 덱 수정에서 선택돼 있는 것처럼, 선택 바는 덱 항목 것을 따라') */
+.select-toggle svg{width:16px;height:16px;color:var(--muted)}
+.select-toggle[aria-expanded=true],.select-toggle[aria-expanded=true]:not(:disabled):hover{background:var(--sub);border-color:var(--ink);color:var(--ink)}
+.select-toggle[aria-expanded=true] svg{color:var(--ink)}
+:is(.library-list .decktile,.library-list .foldertile,.cardrow,.search-results [data-item-kind]):has(input[data-select]:checked){background:linear-gradient(var(--ink),var(--ink)) left/3px 100% no-repeat,var(--sub);box-shadow:none}
+:is(.deckgrid,.foldergrid):not(.library-list)>:is(.decktile,.foldertile):has(input[data-select]:checked){background:var(--sub);box-shadow:0 0 0 1.5px var(--ink)}
+.cardrow:has(input[data-select]:checked) .tag{background:var(--surface)}
+.workshop .cardrow:has(input[data-select]){padding-left:12px}
+.workshop .cardrow.picked{border-bottom-color:var(--line)}
+/* 학습 모드 / 시험 모드: how each one grades, right under its name */
+.learn-chip .grading-segment.two-line{width:auto;min-height:0;grid-template-columns:1fr 1fr}
+.grading-segment.two-line .grading-segment-option span{flex-direction:column;gap:2px;min-height:46px;padding:6px 20px;line-height:1.25;text-align:center}
+.grading-segment.two-line b{font-size:13px;font-weight:800}
+.grading-segment.two-line small{font-size:11.5px;font-weight:550;opacity:.8}
+@media(max-width:600px){.learn-chip.grading-setting:has(.two-line){flex-direction:column;align-items:stretch;gap:6px;padding:10px;border-radius:22px}.learn-chip.grading-setting .grading-segment.two-line{width:100%!important}.learn-chip.grading-setting .grading-segment.two-line .grading-segment-option span{min-height:58px;padding:6px 12px;white-space:normal;word-break:keep-all}.learn-chip.grading-setting:has(.two-line) .learn-chip-label{padding-left:4px}}
+/* inside a folder with no subfolders the bar sat right on the first deck row */
+.sticky-tools:has(>.selectionbar)+:is(.deckgrid,.foldergrid){margin-top:12px}
+@media(max-width:600px){.library-toolbar .row:has(>[data-action="reset-folder"])>.select-toggle svg{display:none}}
