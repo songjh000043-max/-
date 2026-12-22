@@ -787,3 +787,21 @@ test('학습 포인트 동기화: 기기 칸마다 큰 값으로 합치고, 다�
  // 계정을 바꾸면 섞이지 않음
  P.setAccount('acct-b');assert.deepEqual(P.totals(),{earned:0,spent:0,balance:0});const st2=M.empty();P.stamp(st2);assert.equal(st2.settings.points,undefined);
 });
+test('AI로 고치기: an answer with only the id and the changed fields updates that card; cut-off or wrapped answers are read (2026-12-22)',async()=>{
+ const F=await import('../public/v2/ai-fix.mjs');
+ const s=M.empty(),d=M.createDeck(s,'D');const uid=n=>'abcdef0'+n+'-1111-4222-8333-444444444444';
+ s.cards.push({id:uid(1),deckId:d.id,type:'mcq',front:'M',back:'',options:['a','b','c'],correctIndex:2,frontMedia:['h1'],backMedia:[]},{id:uid(2),deckId:d.id,type:'cloze',front:'{{x}} y',back:'',frontMedia:[],backMedia:[]},{id:'plain',deckId:d.id,type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]});
+ s.media.h1={data:'data:image/png;base64,AAAA'};
+ const sent=F.fixCards(s,s.cards.map(c=>c.id));assert.deepEqual(sent.map(c=>c.id),['abcdef01','abcdef02','plain']);assert.equal(sent[0].frontMedia,undefined);assert.equal(sent[0].photos,'문제 1개');
+ const known=M.deckCardFinder(s,d.id),read=list=>{const r=M.parseImportJSON(JSON.stringify(list),{known});assert.deepEqual(r.warnings,[]);return M.matchImport(s,d.id,r.cards,r.written)};
+ const p=read([{id:'abcdef01',optionNotes:['n','','m'],photos:'문제 1개'},{id:'abcdef02',explanation:'e'},{id:'plain',back:'A'},{id:'nope',explanation:'?'}]);
+ assert.deepEqual(p.map(x=>x.status),['edit','edit','same','new']);assert.equal(p[3].unknownId,true);
+ assert.deepEqual(p[0].card.optionNotes,['n','','m']);assert.deepEqual(p[0].card.options,['a','b','c']);assert.deepEqual(M.answerIndices(p[0].card),[2]);assert.deepEqual(p[0].card.frontMedia,['h1']);assert.equal(p[0].card.id,uid(1));assert.equal(p[1].card.type,'cloze');
+ s.cards.push({...s.cards[1],id:uid(2).replace('-1111','-9999')});assert.equal(M.deckCardFinder(s,d.id)('abcdef02'),null); // two cards with the same first letters: only the full id counts
+ const A=t=>{const r=F.answerCards(t);return [r.cards.map(c=>c.id),r.cut,r.broken]};
+ assert.deepEqual(A('네 {{빈칸}} 고쳤어요\n```json\n[{"id":"1","a":"}\\"{"}]\n```\n나머지\n```json\n[{"id":"2"}]\n```'),[['1','2'],false,0]);
+ assert.deepEqual(A('[{"id":"1"},{"id":"2","explanation":"끊긴'),[['1'],true,0]);
+ assert.deepEqual(A('{"format":"x","cards":[{"id":"1"},{"id":"2"}]}'),[['1','2'],false,0]);assert.deepEqual(A('{"cards":[{"id":"1"},{"id":'),[['1'],true,0]);
+ assert.deepEqual(A('[{"id":"1",},{"id":"2"}]'),[['2'],false,1]);assert.deepEqual(A('고칠 게 없어요'),[[],false,0]);
+ assert.deepEqual(F.wordDiff('장내 암모니아 흡수','장내 암모니아 흡수를 줄인다').at(-1)[0],'+');assert.equal(F.wordDiff('완전히 다른 글 하나 둘 셋','새로 쓴 문장 입니다 넷 다섯'),null);
+});

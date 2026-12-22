@@ -353,13 +353,19 @@ function mergeImport(s,t,c,fields){
 // and once in the file (an empty question never matches by text). Only the deck the file goes into is searched. Nothing is deleted.
 // Returns one entry per JSON card: {status:'new'|'edit'|'same', card, cardId?}; an edit's card is the existing card with just the
 // written fields replaced (ids, star, links, origin stay).
+// A long card id (uuid) is given to an AI by its first 8 letters when that is unique in the deck: less to copy, fewer copying mistakes (2026-12-22).
+const SHORT_ID=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+export function shortIds(s,deckId){const deck=s.cards.filter(c=>c.deckId===deckId),n=new Map();for(const c of deck){const k=c.id.slice(0,8);n.set(k,(n.get(k)||0)+1)}
+ return new Map(deck.map(c=>[c.id,SHORT_ID.test(c.id)&&n.get(c.id.slice(0,8))===1?c.id.slice(0,8):c.id]))}
+export function deckCardFinder(s,deckId){const by=new Map();for(const [id,short] of shortIds(s,deckId))by.set(short,id);const cards=new Map(s.cards.filter(c=>c.deckId===deckId).map(c=>[c.id,c]));
+ return id=>{if(typeof id!=='string'&&typeof id!=='number')return null;const k=String(id).trim();return cards.get(k)||cards.get(by.get(k))||null}}
 export function matchImport(s,deckId,cards,written=[]){
- const deck=s.cards.filter(c=>c.deckId===deckId),byId=new Map(deck.map(c=>[c.id,c])),hit=cards.map(()=>null),used=new Set();
- cards.forEach((c,i)=>{const t=typeof c?.id==='string'&&byId.get(c.id);if(t&&!used.has(t.id)){used.add(t.id);hit[i]=t}});
+ const deck=s.cards.filter(c=>c.deckId===deckId),find=deckCardFinder(s,deckId),hit=cards.map(()=>null),used=new Set();
+ cards.forEach((c,i)=>{const t=find(c?.id);if(t&&!used.has(t.id)){used.add(t.id);hit[i]=t}});
  const key=c=>c.type+'\u0000'+importFront(c.front),tally=list=>{const m=new Map();for(const c of list)if(importFront(c.front))m.set(key(c),(m.get(key(c))||0)+1);return m};
  const freeDeck=deck.filter(c=>!used.has(c.id)),inDeck=tally(freeDeck),inFile=tally(cards.filter((_,i)=>!hit[i]));
  cards.forEach((c,i)=>{if(hit[i]||!importFront(c.front))return;const k=key(c);if(inDeck.get(k)===1&&inFile.get(k)===1)hit[i]=freeDeck.find(x=>importFront(x.front)&&key(x)===k)});
- return cards.map((c,i)=>{const t=hit[i];if(!t){const card={...c};delete card.id;return {status:'new',card}}
+ return cards.map((c,i)=>{const t=hit[i];if(!t){const card={...c};delete card.id;return {status:'new',card,...(c?.id!=null&&c.id!==''?{unknownId:true}:{})}}
   const card=mergeImport(s,t,c,written[i]||[]);return {status:Object.keys(cardContentPatch(t,card)).length?'edit':'same',cardId:t.id,card}})
 }
 // JSON export in the same shape the importer reads (photos as data URLs, no study records), so a file can be re-imported or edited.
@@ -376,12 +382,17 @@ export function exportCards(s,cardIds,extraMedia=null){
   return o})}
 export function exportFile(groups){const meta={format:'daily-cards',version:1,exportedAt:new Date().toISOString()};
  return groups.length===1?{...meta,deck:groups[0].name,cards:groups[0].cards}:{...meta,decks:groups.map(g=>({name:g.name,cards:g.cards}))}}
-export function parseImportJSON(text){
+// known (optional): id → the deck's card. A card written with only its id and the changed fields borrows its type, choices and answer from that card,
+// so an answer like {id, optionNotes} is read as the multiple-choice card it is (2026-12-22).
+function fillKnown(x,known){const t=x&&typeof x==='object'&&!Array.isArray(x)?known?.(x.id):null;if(!t)return x;const y={...x};if(!String(y.type||'').trim())y.type=t.type;
+ if(t.type==='mcq'&&/^mcq$/i.test(String(y.type).trim())){if(['options','choices'].every(k=>y[k]==null))y.options=[...arr(t.options)];if(['correctIndices','correctIndex','answerIndex','correctAnswer','correct','answers','answer'].every(k=>y[k]==null))y.correctIndices=answerIndices(t)}return y}
+export function parseImportJSON(text,{known=null}={}){
  const body=stripCodeFence(text);let obj;
  try{obj=JSON.parse(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
  const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:Array.isArray(obj?.decks)&&obj.decks.every(d=>Array.isArray(d?.cards))?obj.decks.flatMap(d=>d.cards):obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
  if(!list)throw Error('카드 배열이 필요합니다. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
  if(!list.length)throw Error('가져올 카드가 없습니다.');
+ const asWritten=[...list];if(known)for(let i=0;i<list.length;i++)list[i]=fillKnown(list[i],known);
  // Other names that card generators use for the same types (multi = several correct answers, still mcq).
  const TYPE_ALIASES={multi:'mcq',multiple:'mcq',multiplechoice:'mcq',multianswer:'mcq',mc:'mcq',choice:'mcq',quiz:'mcq','객관식':'mcq','복수정답':'mcq',flashcard:'basic',flash:'basic',card:'basic','플래시카드':'basic',blank:'cloze',fill:'cloze','빈칸':'cloze',short:'text',shortanswer:'text','주관식':'text',photo:'image','사진':'image'};
  const typeOf=x=>{const t=typeof x?.type==='string'?x.type.trim():'';if(!t)return '';const k=t.toLowerCase().replace(/[\s_-]+/g,'');return TYPES.includes(t)?t:TYPE_ALIASES[k]||TYPE_ALIASES[t]||t};
@@ -422,7 +433,7 @@ export function parseImportJSON(text){
   }else c.back=importText(x.back??x.answer,where,'back');
   return c
  });
- const written=list.map((x,n)=>{const w=writtenFields(x,cards[n].type==='mcq');if(cards[n].type==='mcq'&&!w.includes('explanation')&&cards[n].explanation)w.push('explanation');return w});
+ const written=asWritten.map((x,n)=>{const w=writtenFields(x,cards[n].type==='mcq');if(cards[n].type==='mcq'&&!w.includes('explanation')&&cards[n].explanation)w.push('explanation');return w});
  return {cards,written,warnings:unresolved.length?['정답 번호를 확인하지 못한 객관식: '+unresolved.join(', ')+'번 카드. 검토 화면에서 정답 번호를 입력해 주세요.']:[]}
 }
 
