@@ -1045,7 +1045,7 @@ async function openAttachment(w,id){
  if(d.activeAttachment&&d.activeAttachment!==id){toast('현재 첨부파일을 먼저 저장하거나 제외하세요.');return}
  if(w.bulk){if(d.activeAttachment===id)route('bulk');else toast('작성 중인 카드를 먼저 저장하세요.');return}
  w.attachmentBusy=true;w.inlineBulk=false;d.activeAttachment=id;let next=false,review=false;
- try{await w.persistDrafts();if(entry.ext==='pdf'){const saved=w.drafts.find(x=>x.kind==='pdf'&&x.attachmentId===id);if(saved)await resumePDFDraft(w,saved);else{openPDF(w);w.pdf.attachmentId=id;await pdfChange(w,{id:'pdfFile',files:[entry.file]})}}else{await importData(w,await entry.file.text(),{show:false});if(!w.bulk)throw Error('카드 데이터가 비어 있습니다.');
+ try{await w.persistDrafts();if(entry.ext==='pdf'){const saved=w.drafts.find(x=>x.kind==='pdf'&&x.attachmentId===id);if(saved)await resumePDFDraft(w,saved);else{openPDF(w);w.pdf.attachmentId=id;await pdfChange(w,{id:'pdfFile',files:[entry.file]})}}else{await importData(w,await M.readText(entry.file),{show:false,name:entry.name});if(!w.bulk)throw Error('카드 데이터가 비어 있습니다.');
    // A file that updates cards already in this deck stops at a one-line summary under the file (수정 n장 · 새 카드 n장 · 그대로 n장)
    // and waits for 반영 (2026-12-20); nothing to change → nothing saved.
    const sum=w.bulk.importSummary;if(sum&&!sum.edit&&!sum.new){w.bulk=null;await w.finishAttachment();if(ctx.route!=='deck')route('deck');else w.draw();toast(entry.name+' · 바뀐 카드가 없어요 · 그대로 '+sum.same+'장');next=true}
@@ -1058,9 +1058,9 @@ async function openAttachment(w,id){
 }
 // Saves the active card file's rows as one step (one 실행 취소 undoes the whole file). Updated cards keep their ids, so 변경사항 저장 asks
 // about linked decks once for all of them, as for any card edit. Returns true when the next file may open.
-async function saveAttachment(w,entry){const sum=w.bulk?.importSummary;
+async function saveAttachment(w,entry){const sum=w.bulk?.importSummary,notice=sum?'':M.importNotice([w.bulk?.rows||[]]); /* with a summary the before/after window has already said it */
  let n=0;try{n=await bulkAction(w,{action:'bulk-save',direct:true})}catch(err){await w.persistDrafts();w.go('bulk');toast(entry.name+' · '+(err.message||'확인이 필요해요')+' — 고친 뒤 저장해 주세요');return false}
- w.bulk=null;await w.persistDrafts();if(ctx.route!=='deck')route('deck');else w.draw();toast(entry.name+' · '+(sum?importSummaryText(sum)+' 반영했어요':'카드 '+n+'장을 넣었어요'));return true}
+ w.bulk=null;await w.persistDrafts();if(ctx.route!=='deck')route('deck');else w.draw();toast(entry.name+' · '+(sum?importSummaryText(sum)+' 반영했어요':'카드 '+n+'장을 넣었어요'+(notice&&' · '+notice)));return true}
 async function applyImport(w){const d=w.workshop,entry=d.attachments?.find(x=>x.id===d.activeAttachment);if(w.attachmentBusy||!entry||!w.bulk?.importSummary)return;
  w.attachmentBusy=true;let next=false;try{next=await saveAttachment(w,entry)}finally{w.attachmentBusy=false}
  if(next&&ctx.work===w&&!d.activeAttachment&&d.attachments?.length)await openAttachment(w,d.attachments[0].id)}
@@ -1120,7 +1120,7 @@ async function fixInLibrary(deckId,rows,more=''){const draft=makeWorkshop(ctx.st
  toast(fixedText(rows)+more,()=>mutate(s=>{for(const [id,json] of after)if(JSON.stringify(s.cards.find(c=>c.id===id))!==json)throw Error('그 사이 카드가 또 바뀌어서 되돌리지 않았어요.');const gone=new Set(added);s.cards=s.cards.filter(c=>!gone.has(c.id)).map(c=>before.get(c.id)||c);for(const id of added)delete s.ratings[id];for(const x of Object.values(s.settings.sessions||{}))if(Array.isArray(x?.ids)&&x.ids.some(id=>gone.has(id)))x.ids=x.ids.filter(id=>!gone.has(id))}));return true}
 // A card file that updates cards already in the deck: the same before/after window opens by itself; closing it leaves the file waiting in the list.
 async function reviewAttachment(w){const d=w.workshop;if(ctx.work!==w||w.attachmentBusy||!d.activeAttachment||!w.bulk?.importSummary||dialog.open)return;
- const keep=await reviewRows(w.state,w.bulk.rows,{cancel:'나중에',note:'고친 뒤 ‘변경사항 저장’을 눌러야 덱에 저장돼요.'});if(!keep||ctx.work!==w||!w.bulk)return;
+ const keep=await reviewRows(w.state,w.bulk.rows,{cancel:'나중에',note:[M.importNotice([w.bulk.rows]),'고친 뒤 ‘변경사항 저장’을 눌러야 덱에 저장돼요.'].filter(Boolean).join('. ')});if(!keep||ctx.work!==w||!w.bulk)return;
  const all=w.bulk.rows,rows=all.filter((_,i)=>keep.has(i)),sum=w.bulk.importSummary;sum.edit=rows.filter(r=>r.cardId).length;sum.new=rows.length-sum.edit;w.bulk.rows=rows;await applyImport(w)}
 // Card files (JSON/CSV/TSV) dragged from the computer onto the home or a folder become decks there (user 2026-12-19). Only file drags
 // count — moving tiles inside the app is not a file drag. A shared-drive folder takes nothing: the decks go to the top of 내 드라이브.
@@ -1134,5 +1134,5 @@ document.addEventListener('drop',async e=>{if(!fileDrag(e))return;fileDragDepth=
  const files=[...e.dataTransfer.files].filter(f=>CARD_FILE.test(f.name));if(!files.length){toast('JSON·CSV·TSV 카드 파일을 놓아 주세요.');return}
  try{await makeDecksFromFiles(files)}catch(err){fail(err)}});
 async function makeDecksFromFiles(files){const folder=ctx.folderId&&!ctx.state.folders.find(f=>f.id===ctx.folderId)?.shared?ctx.folderId:null;pendingActions++;
- try{const made=await importDeckFiles(ctx,files,folder);if(!made.length)return false;ctx.selectMode=false;if(ctx.route!=='home')route('home');else draw();toast(made.length===1?'"'+made[0].name+'" 덱을 만들었어요 · 카드 '+made[0].cards+'장':'덱 '+made.length+'개를 만들었어요 · 카드 '+made.reduce((n,d)=>n+d.cards,0)+'장')}finally{pendingActions--}}
+ try{const made=await importDeckFiles(ctx,files,folder);if(!made.length)return false;ctx.selectMode=false;if(ctx.route!=='home')route('home');else draw();const notice=M.importNotice(made.map(d=>d.rows));toast((made.length===1?'"'+made[0].name+'" 덱을 만들었어요 · 카드 '+made[0].cards+'장':'덱 '+made.length+'개를 만들었어요 · 카드 '+made.reduce((n,d)=>n+d.cards,0)+'장')+(notice&&' · '+notice))}finally{pendingActions--}}
 function bindAttachDrop(w){const zone=main.querySelector('.attach-drop');if(!zone)return;zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const files=[...e.dataTransfer.files];if(files.length)attachWorkFiles(w,files).catch(fail)}}

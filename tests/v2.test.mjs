@@ -473,6 +473,36 @@ test('JSON export round-trips through the importer (photos, choices, answers, no
  const multi=M.exportFile([{name:'A',cards:M.exportCards(s,['c3'])},{name:'B',cards:M.exportCards(s,['c2'])}]);assert.equal(M.parseImportJSON(JSON.stringify(multi)).cards.length,2);
  assert.deepEqual(file.cards.map(c=>c.id),['c1','c2','c3']);assert.ok(!JSON.stringify(file).includes('ratings'));
 });
+test('JSON export → import keeps which mask a 사진 가리기 card asks, and formatting',()=>{
+ const s=M.empty(),D=M.createDeck(s,'왕복'),img='data:image/png;base64,iVBORw0KGgo=';s.media={aaaa:{data:img}};const masks=[0,1,2].map(i=>({x:i/10,y:.1,w:.05,h:.05,shape:'rect'}));
+ s.cards=[2,0,1].map((t,i)=>({id:'o'+i,deckId:D.id,type:'occlusion',front:'',back:'',frontMedia:['aaaa','aaaa'],backMedia:[],masks,maskImageIndex:1,targetMask:t}));
+ s.cards.push({id:'h',deckId:D.id,type:'basic',front:'굵은 A & B',frontHtml:'<b>굵은</b> A &amp; B',back:'답',backHtml:'답',star:true,frontMedia:[],backMedia:[]});
+ const ids=s.cards.map(c=>c.id),out=JSON.parse(JSON.stringify(M.exportFile([{name:'왕복',cards:M.exportCards(s,ids)}]))),read=o=>M.parseImportJSON(JSON.stringify(o)).cards;
+ let back=read(out);assert.deepEqual(back.slice(0,3).map(c=>[c.oneMask,c.targetMask,c.maskImageIndex]),[[true,2,1],[true,0,1],[true,1,1]]);assert.deepEqual(back[0].masks,masks);
+ assert.equal(back[3].frontHtml,'<b>굵은</b> A &amp; B');assert.equal('backHtml' in out.cards[3],false);assert.equal('star' in out.cards[3],false);
+ {const r=M.parseImportJSON(JSON.stringify(out));assert.ok(M.matchImport(s,D.id,r.cards,r.written).every(x=>x.status==='same'))}
+ // the text was edited but the formatting was not: the new words win
+ out.cards[3].front='고친 문제';assert.equal(read(out)[3].frontHtml,undefined);
+ // a file from before: a full set takes its masks in order, a lone card is still split when saved
+ for(const c of out.cards)delete c.targetMask;back=read(out);assert.deepEqual(back.slice(0,3).map(c=>[c.oneMask,c.targetMask]),[[true,0],[true,1],[true,2]]);assert.equal(read(out.cards.slice(0,1))[0].oneMask,undefined);
+ // the text given to an AI has neither
+ const ai=M.exportCards(s,ids,{});assert.ok(ai.every(c=>!('frontHtml' in c)&&!('targetMask' in c)));
+});
+test('JSON import: an empty choice is left out and the answer, notes and photos move with the rest',()=>{
+ const img='data:image/png;base64,iVBORw0KGgo=',one=x=>{const r=M.parseImportJSON(JSON.stringify([{type:'mcq',front:'Q',...x}]));return{...r.cards[0],w:r.warnings.length}};
+ const n=one({options:['','A','B','C'],correctIndices:[1,3],optionNotes:['','a','b','c'],optionMedia:[[],[],[img],[]]});
+ assert.deepEqual([n.options,n.correctIndices,n.correctIndex,n.optionNotes,n.optionMedia],[['A','B','C'],[0,2],0,['a','b','c'],[[],[img],[]]]);
+ const t=one({options:['A','','B'],answer:'B',optionNotes:['a','','b']});assert.deepEqual([t.options,t.correctIndices,t.optionNotes,t.w],[['A','B'],[1],['a','b'],0]);assert.ok(M.validAnswers(t));
+ const bad=one({options:['A','','B'],correctIndices:[1]});assert.equal(M.validAnswers(bad),false);assert.equal(bad.w,1); // the answer is the empty choice: asked, not guessed
+});
+test('card files: bracket headings are not JSON, a tab inside a comma file, CP949 text, copies and empty questions are mentioned',async()=>{
+ const j=M.looksLikeJSON;assert.equal(j('[2024 족보] 방 수는?,4개'),false);assert.equal(j('{{심장}}은 뛴다,x'),false);assert.equal(j('["A"] 문제,답','a.csv'),false);
+ for(const x of ['[]','[ {"front":"a"}]','{"cards":[]}','[\n{'])assert.equal(j(x),true);assert.equal(j('[{"front":"a","back":"b"}]','a.csv'),true);assert.equal(j('[null]','a.json'),true);
+ const sep=M.tableSep;assert.equal(sep('질문1,답1\n질문2,"답\t2"'),',');assert.equal(sep('질문1,"답\t1"\n질문2,답'),',');assert.equal(sep('질문1,답\t1','a.csv'),',');assert.equal(sep('폐, 심장\t답'),'\t');assert.equal(sep('a\tb','a.csv'),'\t');assert.equal(sep('a,b','a.tsv'),'\t');assert.equal(sep('제목\n문제\t답'),'\t');
+ const read=b=>M.readText(new Blob([b]));assert.equal(await read(new Uint8Array([0xB9,0xAE,0xC1,0xA6,0x31,0x2C,0xB4,0xE4,0x31])),'문제1,답1');assert.equal(await read('\ufeff문제,답 \ufffd'),'문제,답 \ufffd');
+ const c={type:'basic',front:'a',back:'b'};assert.equal(M.importNotice([[c,{...c},{type:'basic',front:' ',back:'x'}]]),'똑같은 카드 1장, 문제가 빈 카드 1장이 있어요');assert.equal(M.importNotice([[c],[{...c}]]),'');
+ const q={type:'mcq',front:'q',options:['사진 1','사진 2'],correctIndices:[0]};assert.equal(M.importNotice([[{...q,optionMedia:[['x'],['y']]},{...q,optionMedia:[['x'],['z']]}]]),'');
+});
 test('re-importing JSON into a deck updates the cards it already has (id, then a one-of-a-kind question) and only the written fields',()=>{
  const s=M.empty(),D=M.createDeck(s,'덱'),O=M.createDeck(s,'다른 덱'),img='data:image/png;base64,iVBORw0KGgo=';s.media={aaaa:{data:img}};
  s.cards=[{id:'a',deckId:D.id,type:'basic',front:'심장 박동',back:'60-100',explanation:'old',note:'제목',frontMedia:['aaaa'],backMedia:[],star:true,linkedRoot:'r'},
