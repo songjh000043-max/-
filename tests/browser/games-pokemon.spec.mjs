@@ -2678,3 +2678,62 @@ test('Pokémon transitions: old and new never on screen together, no blank butto
   }, { buttons: false });
   expect(story.minNew, 'the new speaker starts hidden').toBeLessThan(0.1);
 });
+
+test('Pokémon battle: EXP bar fills and hit lines read like the originals (no damage numbers)', async ({ page }) => {
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 4);
+  await studyCards(page, 4);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+
+  const startPct = await page.evaluate(async () => {
+    const { createMon, expForLevel } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const db = debug.getDb();
+    const mon = createMon(db, '445', 30, { moves: ['dragon-claw'] });
+    const growth = db.pokedex.species['445'].growthRate;
+    const a = expForLevel(growth, 30, db.rules);
+    const b = expForLevel(growth, 31, db.rules);
+    mon.exp = a + Math.round((b - a) * 0.98); // 98% of the way: the win levels it up
+    Object.assign(save.regions.sinnoh, {
+      stageId: 'ch01_route_202', activeBattle: null, stageProgress: { dialogueIdx: 100 }, party: [mon],
+    });
+    Math.random = () => 0.05;
+    await debug.setState(save);
+    return 98;
+  });
+  await page.locator('[data-pk-action="wild"]').click();
+  await page.locator('.pk-stage.is-battle').waitFor();
+  await page.evaluate(async () => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.regions.sinnoh.activeBattle.enemySide.team[0] = createMon(debug.getDb(), '445', 5); // dragon vs dragon: super effective
+    await debug.setState(save);
+  });
+  const fill = page.locator('.pk-hud-player .pk-exp-fill');
+  const width = () => fill.evaluate((el) => parseFloat(el.style.width));
+  await expect.poll(width).toBeCloseTo(startPct, 0);
+
+  await page.evaluate(() => {
+    const log = window.__pkLog = { widths: [], lines: [] };
+    const el = document.querySelector('.pk-hud-player .pk-exp-fill');
+    new MutationObserver(() => log.widths.push(parseFloat(el.style.width))).observe(el, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(() => {
+      const t = document.querySelector('.pk-dialogue-text')?.textContent?.trim();
+      if (t && log.lines.at(-1) !== t) log.lines.push(t);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').filter({ hasText: '드래곤클로' }).click();
+  await expect.poll(() => page.evaluate(() => window.__pkLog.lines.some((l) => l.includes('경험치')))).toBe(true);
+  const log = await page.evaluate(() => window.__pkLog);
+  expect(log.lines.some((l) => l.includes('효과가 굉장했다!')), log.lines.join(' | ')).toBe(true);
+  expect(log.lines.filter((l) => /\d+의 피해|피해를 \d/.test(l)), 'no damage numbers').toEqual([]);
+  // Fills to the end, wraps to empty for the new level, then rises again.
+  expect(log.widths).toContain(100);
+  expect(log.widths.at(-1)).toBeGreaterThan(0);
+  expect(log.widths.at(-1)).toBeLessThan(startPct);
+});

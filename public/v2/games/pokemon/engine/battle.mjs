@@ -3,7 +3,7 @@
  * Zero DOM dependency; state is fully JSON-serializable for IndexedDB saves.
  */
 
-import { calcStats, createMon, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
+import { calcStats, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
 import {
   EV_STAT_MAX,
@@ -404,7 +404,7 @@ function checkHpBerry(battle, sideName, events) {
       value: heal,
       hp: mon.hp,
       maxHp: mon.maxHp,
-      text: `${withJosa(monLabel(mon, sideName), '은', '는')} 자뭉열매로 체력을 ${heal} 회복했다!`,
+      text: `${withJosa(monLabel(mon, sideName), '은', '는')} 자뭉열매로 체력을 회복했다!`,
     });
   } else if (mon.heldItem === 'oran-berry') {
     const heal = 10;
@@ -416,7 +416,7 @@ function checkHpBerry(battle, sideName, events) {
       value: heal,
       hp: mon.hp,
       maxHp: mon.maxHp,
-      text: `${withJosa(monLabel(mon, sideName), '은', '는')} 오랭열매로 체력을 ${heal} 회복했다!`,
+      text: `${withJosa(monLabel(mon, sideName), '은', '는')} 오랭열매로 체력을 회복했다!`,
     });
   }
 }
@@ -532,6 +532,13 @@ function pullNewStatsIntoBattleMon(regionState, battle) {
 /* ------------------------------------------------------------------ */
 /* Move-specific power / type / fixed damage (Gen 9 rules)             */
 /* ------------------------------------------------------------------ */
+
+// Griseous / Adamant / Lustrous Orb: ×1.2 to the holder's Dragon moves and its other STAB type.
+const LEGEND_ORBS = {
+  'griseous-orb': { key: '487', type: 'ghost' },
+  'adamant-orb': { key: '483', type: 'steel' },
+  'lustrous-orb': { key: '484', type: 'water' },
+};
 
 const WEATHER_BALL_TYPE = { sun: 'fire', rain: 'water', sand: 'rock', snow: 'ice' };
 
@@ -779,9 +786,8 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   if (heldData?.numbers?.boost_type === moveType) {
     effectivePower = Math.floor(effectivePower * (heldData.numbers.power_mult ?? 1.2));
   } else if (
-    attacker.heldItem === 'griseous-orb' &&
-    String(attacker.key).startsWith('487') &&
-    (moveType === 'ghost' || moveType === 'dragon')
+    (moveType === 'dragon' || moveType === LEGEND_ORBS[attacker.heldItem]?.type) &&
+    String(attacker.key).split('-')[0] === LEGEND_ORBS[attacker.heldItem]?.key
   ) {
     effectivePower = Math.floor(effectivePower * 1.2);
   }
@@ -876,7 +882,7 @@ function checkDefensiveAbilityImmunity(battle, defSideName, move, events) {
       value: heal,
       hp: defender.hp,
       maxHp: defender.maxHp,
-      text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 물을 흡수해 체력을 ${heal} 회복했다!`,
+      text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 물을 흡수해 체력을 회복했다!`,
     });
     return true;
   }
@@ -889,7 +895,7 @@ function checkDefensiveAbilityImmunity(battle, defSideName, move, events) {
       value: heal,
       hp: defender.hp,
       maxHp: defender.maxHp,
-      text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 전기를 흡수해 체력을 ${heal} 회복했다!`,
+      text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 전기를 흡수해 체력을 회복했다!`,
     });
     return true;
   }
@@ -1114,7 +1120,7 @@ function applyEntryHazards(db, battle, sideName, events) {
     const dmg = Math.max(1, Math.floor((mon.maxHp * eff) / 8));
     dealDamageWithSurvival(battle, sideName, dmg, events, {
       ignoreSash: true,
-      text: `${monLabel(mon, sideName)}에게 뾰족한 바위가 박혔다! (${dmg})`,
+      text: `${monLabel(mon, sideName)}에게 뾰족한 바위가 박혔다!`,
     });
   }
   if (mon.hp > 0 && hz.spikes > 0 && isGrounded(db, battle, sideName)) {
@@ -1122,7 +1128,7 @@ function applyEntryHazards(db, battle, sideName, events) {
     const dmg = Math.max(1, Math.floor(mon.maxHp / div));
     dealDamageWithSurvival(battle, sideName, dmg, events, {
       ignoreSash: true,
-      text: `${withJosa(monLabel(mon, sideName), '은', '는')} 압정뿌리기의 피해를 ${dmg} 입었다!`,
+      text: `${withJosa(monLabel(mon, sideName), '은', '는')} 압정뿌리기의 피해를 입었다!`,
     });
   }
   if (mon.hp > 0 && hz.toxicSpikes > 0 && isGrounded(db, battle, sideName)) {
@@ -1400,7 +1406,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       attSide.stages.def = clamp(attSide.stages.def - n, -6, 6);
       attSide.stages.spd = clamp(attSide.stages.spd - n, -6, 6);
       attSide.volatile.stockpile = 0;
-      pushEvent(events, battle, { type: 'heal', side: attSideName, value: actual, hp: attacker.hp, maxHp: attacker.maxHp, text: `${A} 체력을 ${actual} 회복했다!` });
+      pushEvent(events, battle, { type: 'heal', side: attSideName, value: actual, hp: attacker.hp, maxHp: attacker.maxHp, text: `${A} 체력을 회복했다!` });
       return true;
     }
     case 'stealth-rock':
@@ -1484,7 +1490,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       const actual = Math.min(attacker.maxHp - attacker.hp, atk);
       if (actual > 0) {
         attacker.hp += actual;
-        pushEvent(events, battle, { type: 'heal', side: attSideName, value: actual, hp: attacker.hp, maxHp: attacker.maxHp, text: `${A} 체력을 ${actual} 회복했다!` });
+        pushEvent(events, battle, { type: 'heal', side: attSideName, value: actual, hp: attacker.hp, maxHp: attacker.maxHp, text: `${A} 체력을 회복했다!` });
       }
       return true;
     }
@@ -1499,7 +1505,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       const actual = Math.min(defender.maxHp - defender.hp, Math.max(1, Math.floor(defender.maxHp / 2)));
       if (actual <= 0) return fail();
       defender.hp += actual;
-      pushEvent(events, battle, { type: 'heal', side: defSideName, value: actual, hp: defender.hp, maxHp: defender.maxHp, text: `${D} 체력을 ${actual} 회복했다!` });
+      pushEvent(events, battle, { type: 'heal', side: defSideName, value: actual, hp: defender.hp, maxHp: defender.maxHp, text: `${D} 체력을 회복했다!` });
       return true;
     }
     case 'perish-song': {
@@ -1608,7 +1614,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
       effectiveness: 1,
       crit: false,
       moveNameKo: devMove.nameKo,
-      text: `${monLabel(defender, defSideName)}에게 ${dealt}의 피해! 일격에 쓰러뜨렸다!`,
+      text: '',
     });
     return;
   }
@@ -1684,7 +1690,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
             1,
             Math.floor(Math.floor((Math.floor((2 * attacker.level) / 5 + 2) * 40 * attacker.stats.atk) / Math.max(1, attacker.stats.def)) / 50) + 2
           );
-          dealDamageWithSurvival(battle, attSideName, selfDmg, events, { ignoreSash: true, text: `${A} ${selfDmg}의 피해를 입었다!` });
+          dealDamageWithSurvival(battle, attSideName, selfDmg, events, { ignoreSash: true, text: '' });
           return;
         }
       }
@@ -1891,7 +1897,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
         value: actual,
         hp: attacker.hp,
         maxHp: attacker.maxHp,
-        text: `${A} 체력을 ${actual} 회복했다!`,
+        text: `${A} 체력을 회복했다!`,
       });
       if (move.slug === 'roost') attSide.volatile.roosted = true;
       return;
@@ -2092,6 +2098,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   if (hits > 1 && attacker.ability === 'skill-link') hits = Array.isArray(move.multihit) ? move.multihit[1] : hits;
   let totalDamage = 0;
   let hitsLanded = 0;
+  let hitEffText = '';
   let hitSub = false;
 
   for (let h = 0; h < hits; h++) {
@@ -2135,12 +2142,16 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       continue;
     }
 
-    const effText = calc.fixed ? '' : calc.eff >= 2 ? ' 효과가 굉장했다!' : calc.eff > 0 && calc.eff < 1 ? ' 효과가 별로인 듯하다...' : '';
+    // Like the originals: no damage numbers — the HP bar drops, then only crit / effectiveness lines.
+    // Multi-hit moves say the effectiveness once, after the hit count.
+    if (h === 0) hitEffText = calc.fixed ? '' : calc.eff >= 2 ? '효과가 굉장했다!' : calc.eff > 0 && calc.eff < 1 ? '효과가 별로인 듯하다...' : '';
+    const hitLine = [calc.crit ? '급소에 맞았다!' : '', hits > 1 ? '' : hitEffText].filter(Boolean).join(' ');
     const dealt = amount <= 0 ? 0 : dealDamageWithSurvival(battle, defSideName, amount, events, {
       effectiveness: calc.fixed ? 1 : calc.eff,
       crit: calc.crit,
       moveNameKo: move.nameKo,
-      text: `${monLabel(defender, defSideName)}에게 ${amount}의 피해!${calc.crit ? ' 급소에 맞았다!' : ''}${effText}`,
+      text: hitLine,
+      textAfter: true,
     });
     totalDamage += dealt;
     hitsLanded += 1;
@@ -2158,7 +2169,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   }
 
   if (hits > 1 && hitsLanded > 0) {
-    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${hitsLanded}번 맞았다!` });
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: [hitEffText, `${hitsLanded}번 맞았다!`].filter(Boolean).join(' ') });
   }
 
   // Destiny Bond: the attacker goes down with the target.
@@ -2209,7 +2220,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
           value: actual,
           hp: attacker.hp,
           maxHp: attacker.maxHp,
-          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 조개껍질방울로 체력을 ${actual} 회복했다!`,
+          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 조개껍질방울로 체력을 회복했다!`,
         });
       }
     }
@@ -2218,7 +2229,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       const recoilDmg = Math.max(1, Math.floor((totalDamage * move.recoil[0]) / move.recoil[1]));
       dealDamageWithSurvival(battle, attSideName, recoilDmg, events, {
         ignoreSash: true,
-        text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 반동으로 ${recoilDmg}의 피해를 입었다!`,
+        text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 반동으로 피해를 입었다!`,
       });
     }
     // Life Orb recoil
@@ -2237,7 +2248,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
         const rhDmg = Math.max(1, Math.floor(attacker.maxHp / 6));
         dealDamageWithSurvival(battle, attSideName, rhDmg, events, {
           ignoreSash: true,
-          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 울퉁불퉁멧으로 ${rhDmg}의 피해를 입었다!`,
+          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 울퉁불퉁멧으로 피해를 입었다!`,
         });
       }
       const contactAb = STATUS_ABILITY_CONTACT[defender.ability];
@@ -2433,7 +2444,18 @@ function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
     battle.expGains.push(g);
     let txt = `${withJosa(g.nameKo, '은', '는')} 경험치 ${withJosa(String(g.expGained), '을', '를')} 얻었다!`;
     if (g.leveledUp) txt += ` (Lv.${g.oldLevel} → Lv.${g.newLevel})`;
-    pushEvent(events, battle, {
+    // The on-field mon's EXP bar fills along with its line (wrapping once per level gained).
+    const onField = getActive(battle, 'player')?.uid === g.uid;
+    pushEvent(events, battle, onField ? {
+      type: 'exp',
+      side: 'player',
+      value: g,
+      text: txt,
+      expFrom: expPctAt(g.growthRate, g.oldLevel, g.oldExp, db.rules),
+      expPct: expPctAt(g.growthRate, g.newLevel, g.newExp, db.rules),
+      levelsGained: g.newLevel - g.oldLevel,
+      level: g.newLevel,
+    } : {
       type: 'text',
       side: 'player',
       value: g,
@@ -2548,7 +2570,7 @@ function runEndOfTurn(db, battle, events) {
         const chip = Math.max(1, Math.floor(mon.maxHp / 16));
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 모래바람에 피해를 ${chip} 입었다!`,
+          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 모래바람에 피해를 입었다!`,
         });
       }
     }
@@ -2576,7 +2598,7 @@ function runEndOfTurn(db, battle, events) {
         value: actual,
         hp: mon.hp,
         maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sideName), '은', '는')} 먹다남은음식으로 체력을 ${actual} 회복했다!`,
+        text: `${withJosa(monLabel(mon, sideName), '은', '는')} 먹다남은음식으로 체력을 회복했다!`,
       });
     }
 
@@ -2590,7 +2612,7 @@ function runEndOfTurn(db, battle, events) {
         value: actual,
         hp: mon.hp,
         maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sideName), '은', '는')} 체력을 ${actual} 회복했다!`,
+        text: `${withJosa(monLabel(mon, sideName), '은', '는')} 체력을 회복했다!`,
       });
     }
 
@@ -2600,7 +2622,7 @@ function runEndOfTurn(db, battle, events) {
       const chip = Math.max(1, Math.floor(mon.maxHp / 8));
       const dealt = dealDamageWithSurvival(battle, sideName, chip, events, {
         ignoreSash: true,
-        text: `${monLabel(mon, sideName)}의 체력이 씨뿌리기로 ${chip} 흡수되었다!`,
+        text: `씨뿌리기가 ${monLabel(mon, sideName)}의 체력을 빼앗는다!`,
       });
       if (opp && opp.hp > 0 && opp.hp < opp.maxHp) {
         opp.hp = Math.min(opp.maxHp, opp.hp + dealt);
@@ -2612,20 +2634,20 @@ function runEndOfTurn(db, battle, events) {
         const chip = Math.max(1, Math.floor(mon.maxHp / 16));
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 화상으로 ${chip}의 피해를 입었다!`,
+          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 화상 피해를 입었다!`,
         });
       } else if (mon.status === 'psn') {
         const chip = Math.max(1, Math.floor(mon.maxHp / 8));
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 독으로 ${chip}의 피해를 입었다!`,
+          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 독 피해를 입었다!`,
         });
       } else if (mon.status === 'tox') {
         mon.toxCounter = Math.max(1, (mon.toxCounter || 0) + 1);
         const chip = Math.max(1, Math.floor((mon.maxHp * mon.toxCounter) / 16));
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 맹독으로 ${chip}의 피해를 입었다!`,
+          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 맹독 피해를 입었다!`,
         });
       }
     }
@@ -2645,12 +2667,12 @@ function runEndOfTurn(db, battle, events) {
         v.boundKo = null;
       } else {
         const chip = Math.max(1, Math.floor(mon.maxHp / 8));
-        dealDamageWithSurvival(battle, sideName, chip, events, { ignoreSash: true, text: `${L} ${v.boundKo || '조이기'}의 피해를 ${chip} 입었다!` });
+        dealDamageWithSurvival(battle, sideName, chip, events, { ignoreSash: true, text: `${L} ${v.boundKo || '조이기'}의 피해를 입었다!` });
       }
     }
     if (mon.hp > 0 && v.curse) {
       const chip = Math.max(1, Math.floor(mon.maxHp / 4));
-      dealDamageWithSurvival(battle, sideName, chip, events, { ignoreSash: true, text: `${L} 저주로 ${chip}의 피해를 입었다!` });
+      dealDamageWithSurvival(battle, sideName, chip, events, { ignoreSash: true, text: `${L} 저주로 피해를 입었다!` });
     }
     if (side.wish) {
       side.wish.turns -= 1;
@@ -2660,7 +2682,7 @@ function runEndOfTurn(db, battle, events) {
         if (mon.hp > 0 && mon.hp < mon.maxHp) {
           const actual = Math.min(mon.maxHp - mon.hp, w.amount);
           mon.hp += actual;
-          pushEvent(events, battle, { type: 'heal', side: sideName, value: actual, hp: mon.hp, maxHp: mon.maxHp, text: `${w.from || '포켓몬'}의 희망사항이 이루어졌다! 체력을 ${actual} 회복했다!` });
+          pushEvent(events, battle, { type: 'heal', side: sideName, value: actual, hp: mon.hp, maxHp: mon.maxHp, text: `${w.from || '포켓몬'}의 희망사항이 이루어졌다! 체력을 회복했다!` });
         }
       }
     }

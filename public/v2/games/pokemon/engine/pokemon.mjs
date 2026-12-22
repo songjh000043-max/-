@@ -99,6 +99,16 @@ export function expToNextLevel(mon, species, rules) {
   return Math.max(0, nextExp - (mon.exp ?? 0));
 }
 
+/** Percent (0–100) of the way from `level` to the next level for a given total EXP. */
+export function expPctAt(growthRate, level, exp, rules) {
+  const lv = clamp(Math.floor(level || 1), 1, 100);
+  if (lv >= 100) return 100;
+  const start = expForLevel(growthRate, lv, rules);
+  const next = expForLevel(growthRate, lv + 1, rules);
+  if (next <= start) return 100;
+  return clamp(((exp ?? 0) - start) / (next - start) * 100, 0, 100);
+}
+
 export function getTypeEffectiveness(moveType, targetTypes, rules) {
   if (!moveType || !targetTypes) return 1;
   const types = Array.isArray(targetTypes) ? targetTypes : [targetTypes];
@@ -312,6 +322,7 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
 
     const expGained = mon.level >= 100 ? 0 : Math.max(1, Math.floor(rawBase * expMult));
     const oldLevel = mon.level;
+    const oldExp = mon.exp ?? 0;
     const maxExp = expForLevel(species.growthRate, 100, db.rules);
     mon.exp = Math.min(maxExp, (mon.exp ?? 0) + expGained);
 
@@ -335,6 +346,9 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
       uid: mon.uid,
       nameKo: mon.nickname || species.nameKo,
       expGained,
+      oldExp,
+      newExp: mon.exp,
+      growthRate: species.growthRate,
       leveledUp: newLevel > oldLevel,
       oldLevel,
       newLevel,

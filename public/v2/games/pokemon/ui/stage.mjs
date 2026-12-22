@@ -242,10 +242,11 @@ function computeExpPct(db, mon, species) {
   }
   const lv = Number(mon.level ?? mon.lv ?? 1);
   if (lv >= 100) return 100;
-  const table = db?.rules?.expTables?.[species?.growthRate || mon.growthRate];
+  const table = db?.rules?.expTables?.[species?.growthRate || mon.growthRate] || db?.rules?.expTables?.medium;
   if (Array.isArray(table) && typeof mon.exp === 'number') {
-    const start = table[lv] ?? 0;
-    const next = table[lv + 1] ?? start + 1;
+    // table[i] = total EXP to reach level i+1 (same indexing as engine expForLevel).
+    const start = lv <= 1 ? 0 : (table[lv - 1] ?? 0);
+    const next = table[lv] ?? start + 1;
     if (next <= start) return 100;
     return Math.max(0, Math.min(100, ((mon.exp - start) / (next - start)) * 100));
   }
@@ -2207,7 +2208,7 @@ export function createStageUI(host, callbacks = {}) {
       }
 
       if (kind === 'damage' || kind === 'hit') {
-        if (ev.text) await emitText(ev.text);
+        if (ev.text && !ev.textAfter) await emitText(ev.text);
         const hud = targetSide === 'player' ? playerHud : enemyHud;
         if (typeof ev.hp === 'number' && typeof ev.maxHp === 'number' && ev.maxHp > 0) {
           const pct = Math.max(0, Math.min(100, (ev.hp / ev.maxHp) * 100));
@@ -2218,6 +2219,7 @@ export function createStageUI(host, callbacks = {}) {
             : `HP ${Math.max(0, Math.round(ev.hp))}/${Math.round(ev.maxHp)}`;
         }
         if (!(await triggerHitFlash(targetSide, token))) return false;
+        if (ev.text && ev.textAfter) await emitText(ev.text);
         if (!(await wait(isFastAnim() ? 0 : 120, token))) return false;
         continue;
       }
@@ -2315,18 +2317,29 @@ export function createStageUI(host, callbacks = {}) {
 
       if (kind === 'exp' || kind === 'level_up') {
         if (ev.text) await emitText(ev.text);
-        if (playerHud.expFill) {
-          const pct = typeof ev.expPct === 'number'
-            ? ev.expPct
-            : kind === 'level_up'
-              ? 0
-              : null;
-          if (pct !== null) {
-            playerHud.expFill.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
+        const fill = playerHud.expFill;
+        const setW = (p) => { if (fill) fill.style.width = `${Math.max(0, Math.min(100, p)).toFixed(1)}%`; };
+        const target = typeof ev.expPct === 'number' ? ev.expPct : (kind === 'level_up' ? 0 : null);
+        const wraps = Math.max(0, Number(ev.levelsGained) || 0);
+        if (fill && target !== null) {
+          if (wraps > 0) {
+            // Fill to the end, snap back to empty (new level), then fill to where the EXP now sits.
+            const startLv = Number(ev.level) - wraps;
+            for (let i = 0; i < Math.min(wraps, 3); i++) {
+              setW(100);
+              if (!(await wait(340, token))) return false;
+              fill.style.transition = 'none';
+              setW(0);
+              void fill.offsetWidth;
+              fill.style.transition = '';
+              if (Number.isFinite(startLv)) playerHud.lv.textContent = `Lv.${startLv + i + 1}`;
+            }
           }
+          setW(target);
+          if (!(await wait(340, token))) return false;
         }
         if (ev.level) playerHud.lv.textContent = `Lv.${ev.level}`;
-        if (!(await wait(220, token))) return false;
+        if (!(await wait(120, token))) return false;
         continue;
       }
 
