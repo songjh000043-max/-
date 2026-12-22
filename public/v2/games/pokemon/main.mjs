@@ -397,6 +397,7 @@ export async function mount(host, api) {
    *   quick(rs)         extra buttons `[{ id, label, sub }]` for the town / road on screen
    *   ownsView(rs), renderView({ instant })   true while the feature owns the whole screen; draws it, returns true
    *   locationKo(rs)    header place name while it owns the screen
+   *   guideKo(rs)       header guide line while it owns the screen or its battle is on (empty = the story's)
    *   battleState(rs)   region-like object its battles run on (default: the region itself)
    *   step(battle, action)        replaces stepBattle (same result shape)
    *   battleControls(battle, { busy, act })   node instead of the usual command pad (null = usual)
@@ -682,7 +683,7 @@ export async function mount(host, api) {
         devMode: devOn(),
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
-        guide: rs.guideHidden ? '' : journeyGuide(db, rs, summary),
+        guide: rs.guideHidden ? '' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
       });
     });
   }

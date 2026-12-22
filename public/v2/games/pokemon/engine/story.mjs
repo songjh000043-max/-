@@ -7,6 +7,7 @@
 import { createBattle } from './battle.mjs';
 import { claimStageGifts, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
+import { safariRunning } from './safari.mjs';
 import {
   arceusLock,
   applyEvoItem,
@@ -1085,7 +1086,10 @@ export function canTravelTo(regionState, flyId, mapInfo) {
   );
 }
 
+const SAFARI_HOLD = '사파리 게임 중이에요. 먼저 대습초원에서 퇴장해 주세요.';
+
 export function flyTo(db, regionState, flyId, mapInfo) {
+  if (safariRunning(regionState)) return { ok: false, reason: SAFARI_HOLD };
   if (regionState?.devMode === true && mapInfo) {
     const entry = getDevFlyLocation(mapInfo, flyId);
     if (!entry) return { ok: false, reason: '지도에 없는 장소예요.' };
@@ -1572,6 +1576,7 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   const rs = regionState;
   if (!rs) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
+  if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
   if (!rs.championCleared && devMode !== true && rs.devMode !== true) return { ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' };
   const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
   if (lead?.state !== 'open') return { ok: false, reason: lead?.lockReasonKo || '지금은 갈 수 없어요.' };
@@ -1582,6 +1587,41 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   if (rs.stageId === stageId) {
     delete rs.currentFlyId;
     return { ok: true, to: stageId, stage: getStage(db, stageId), resumed: true };
+  }
+  const entered = enterStage(db, world, rs, stageId);
+  return { ok: true, to: stageId, stage: entered.stage, resumed: entered.resumed };
+}
+
+/** A place the player has already been to: cleared, left half-way, or the one they stand on. */
+export function isStageVisited(regionState, stageId) {
+  return isCompleted(regionState, stageId) || regionState?.stageId === stageId
+    || Boolean(regionState?.stageProgressMemo?.[stageId]);
+}
+
+/**
+ * Goes back to a visited stage (honey tree list, a finished Safari Game). The stage left behind keeps its progress.
+ * Not during a battle, a story line on screen, an unfinished League challenge or the Safari Game.
+ */
+export function travelToVisitedStage(db, world, regionState, stageId, devMode = false) {
+  const rs = regionState;
+  const target = getStage(db, stageId);
+  if (!rs || !target) return { ok: false, reason: '존재하지 않는 구역이에요.' };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
+  if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
+  if (devMode !== true && rs.devMode !== true && !isStageVisited(rs, stageId)) {
+    return { ok: false, reason: '아직 가 보지 않은 곳이에요.' };
+  }
+  const { stage, phase } = getStageProgressSummary(db, rs);
+  if (stage?.type === 'league' && !isCompleted(rs, stage.id)) {
+    return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
+  }
+  // Flown somewhere else: the unfinished line waits at the place left behind, not on this screen.
+  if (!rs.currentFlyId && ['dialogue', 'afterDialogue', 'starter'].includes(phase)) {
+    return { ok: false, reason: '이야기를 마친 뒤에 이동할 수 있어요.' };
+  }
+  if (rs.stageId === stageId) {
+    delete rs.currentFlyId;
+    return { ok: true, to: stageId, stage: target, resumed: true };
   }
   const entered = enterStage(db, world, rs, stageId);
   return { ok: true, to: stageId, stage: entered.stage, resumed: entered.resumed };

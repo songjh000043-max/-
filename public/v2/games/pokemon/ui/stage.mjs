@@ -2008,7 +2008,8 @@ export function createStageUI(host, callbacks = {}) {
     const enemyParty = resolveEnemyParty(battle);
 
     renderHud(enemyHud, db, eMon, 'enemy', enemyParty, Boolean(trainer));
-    renderHud(playerHud, db, pMon, 'player', resolvePlayerParty(battle, pMon), true);
+    // The trainer alone (Safari Game) has no HP or EXP to show.
+    renderHud(playerHud, db, battle.showPlayerTrainer ? null : pMon, 'player', resolvePlayerParty(battle, pMon), true);
     updateWeatherPill(battle);
     applyBattleSprites(db, battle, playerGenderState);
   }

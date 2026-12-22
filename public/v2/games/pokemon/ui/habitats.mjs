@@ -1,6 +1,8 @@
 import { STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
+import { SAFARI_MAX_LV, SAFARI_MIN_LV, SAFARI_PLACE, SAFARI_RARES, SAFARI_ZONES } from '../engine/safari.mjs';
+import { HONEY_COMMON, HONEY_MAX_LV, HONEY_MIN_LV, HONEY_RARE, honeyTrees, MUNCHLAX_KEY, MUNCHLAX_TREES } from '../engine/honey.mjs';
 
 function evolutionLine(db, parent, rule) {
   const item = db.items?.[rule.heldItem ?? rule.item]?.nameKo;
@@ -34,6 +36,19 @@ function buildIndex(db) {
     if (stage.type === 'starter') {
       for (const key of Object.keys(STARTER_SLUGS)) add(key, `스타팅 · ${place}에서 선택 (Lv.5)`);
     }
+  }
+  const safariZones = new Map();
+  SAFARI_ZONES.forEach((pool, i) => pool.forEach(([key]) => safariZones.set(key, [...(safariZones.get(key) || []), i + 1])));
+  const safariLv = `(Lv.${SAFARI_MIN_LV}~${SAFARI_MAX_LV})`;
+  for (const [key, zones] of safariZones) {
+    add(key, `사파리 · ${SAFARI_PLACE} ${zones.length === SAFARI_ZONES.length ? '모든 구역' : `${zones.join('·')}구역`} ${safariLv}`);
+  }
+  for (const key of SAFARI_RARES) add(key, `사파리 · ${SAFARI_PLACE} 오늘의 희귀종, 구역은 매일 바뀜 ${safariLv}`);
+  const trees = honeyTrees(db).length;
+  if (trees) {
+    const honeyLv = `(Lv.${HONEY_MIN_LV}~${HONEY_MAX_LV})`;
+    for (const [key] of [...HONEY_COMMON, ...HONEY_RARE]) add(key, `달콤한꿀 나무 · 신오 ${trees}곳 ${honeyLv}`);
+    add(MUNCHLAX_KEY, `달콤한꿀 나무 · ${trees}곳 중 ${MUNCHLAX_TREES}그루에서만 아주 드물게 ${honeyLv}`);
   }
   for (const item of Object.values(db.items || {})) {
     if (item.fossilSpecies) add(item.fossilSpecies, `화석 복원 · 무쇠시티 (${item.nameKo}, Lv.20)`);

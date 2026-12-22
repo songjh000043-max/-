@@ -2629,5 +2629,112 @@
    "offerKo": "폴리곤을 한 마리 더 데려왔는데 돌볼 시간이 없구나. 네가 데려가 주겠니?",
    "thanksKo": "폴리곤은 잘 지내니? 사람이 프로그램으로 만들어 낸 포켓몬이란다."
   }
+ ],
+ "honeyTrees": [
+  {
+   "id": "honey_205_south",
+   "nameKo": "205번도로 남쪽",
+   "stageId": "ch03_valley_windworks"
+  },
+  {
+   "id": "honey_205_north",
+   "nameKo": "205번도로 북쪽",
+   "stageId": "ch04_eterna_forest"
+  },
+  {
+   "id": "honey_windworks",
+   "nameKo": "골짜기발전소",
+   "stageId": "ch03_valley_windworks"
+  },
+  {
+   "id": "honey_ironworks",
+   "nameKo": "타타라제철소",
+   "stageId": "ch03_valley_windworks"
+  },
+  {
+   "id": "honey_meadow",
+   "nameKo": "꽃향기의 꽃밭",
+   "stageId": "side_floaroma_meadow"
+  },
+  {
+   "id": "honey_eterna_forest",
+   "nameKo": "영원의숲",
+   "stageId": "ch04_eterna_forest"
+  },
+  {
+   "id": "honey_206",
+   "nameKo": "206번도로",
+   "stageId": "ch05_route_206_207"
+  },
+  {
+   "id": "honey_207",
+   "nameKo": "207번도로",
+   "stageId": "ch05_route_206_207"
+  },
+  {
+   "id": "honey_208",
+   "nameKo": "208번도로",
+   "stageId": "ch05_hearthome_intro"
+  },
+  {
+   "id": "honey_209",
+   "nameKo": "209번도로",
+   "stageId": "ch06_route_209"
+  },
+  {
+   "id": "honey_210_south",
+   "nameKo": "210번도로 남쪽",
+   "stageId": "ch06_route_210_215"
+  },
+  {
+   "id": "honey_210_north",
+   "nameKo": "210번도로 북쪽",
+   "stageId": "ch06_route_210_215"
+  },
+  {
+   "id": "honey_211",
+   "nameKo": "211번도로",
+   "stageId": "ch08_celestic_ruins"
+  },
+  {
+   "id": "honey_212_north",
+   "nameKo": "212번도로 북쪽",
+   "stageId": "ch05_hearthome_gym"
+  },
+  {
+   "id": "honey_212_south",
+   "nameKo": "212번도로 남쪽",
+   "stageId": "ch07_pastoria_gym"
+  },
+  {
+   "id": "honey_213",
+   "nameKo": "213번도로",
+   "stageId": "ch07_route_214_213"
+  },
+  {
+   "id": "honey_214",
+   "nameKo": "214번도로",
+   "stageId": "ch07_route_214_213"
+  },
+  {
+   "id": "honey_215",
+   "nameKo": "215번도로",
+   "stageId": "ch06_route_210_215"
+  },
+  {
+   "id": "honey_218",
+   "nameKo": "218번도로",
+   "stageId": "ch09_route_218_canalave"
+  },
+  {
+   "id": "honey_221",
+   "nameKo": "221번도로",
+   "stageId": "ch01_sandgem_lab"
+  },
+  {
+   "id": "honey_222",
+   "nameKo": "222번도로",
+   "stageId": "ch15_route_222"
+  }
  ]
 }

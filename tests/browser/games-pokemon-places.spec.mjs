@@ -36,7 +36,7 @@ test('이야기에서 준다던 알 두 개를 실제로 받고, 예전 저장�
   expect(old.party).toHaveLength(3);
 });
 
-test('꽃밭·대습초원은 들어가면 바로 자유롭게 야생을 만나고 되돌아온다', () => {
+test('꽃밭은 바로 자유롭게 야생을 만나고, 대습초원은 사파리로만 잡으며, 둘 다 되돌아온다', () => {
   for (const [from, side] of [['ch03_route_204', 'side_floaroma_meadow'], ['ch07_pastoria_gym', 'side_great_marsh']]) {
     const rs = start(from);
     expect(gate(rs, side).unlocked).toBe(false);
@@ -44,10 +44,15 @@ test('꽃밭·대습초원은 들어가면 바로 자유롭게 야생을 만나�
     expect(story.travelThroughGate(db, w, rs, side).ok).toBe(true);
     const stage = story.getStage(db, side);
     for (const line of stage.dialogues) { expect(line.text).toBeTruthy(); story.advanceStage(db, rs); }
-    expect(story.getStageProgressSummary(db, rs)).toMatchObject({ phase: 'complete', roadHub: true });
-    const met = new Set();
-    for (let i = 0; i < 4000; i += 1) met.add(story.rollWildEncounter(db, stage, rs, { roamers: false }).key);
-    expect([...met].sort()).toEqual(stage.encounters.pool.map((e) => e.key).sort());
+    const road = side === 'side_floaroma_meadow';
+    expect(story.getStageProgressSummary(db, rs)).toMatchObject({ phase: 'complete', road });
+    expect(rs).toMatchObject({ stageId: side });
+    expect(rs.completedStages).toContain(side);
+    if (road) {
+      const met = new Set();
+      for (let i = 0; i < 4000; i += 1) met.add(story.rollWildEncounter(db, stage, rs, { roamers: false }).key);
+      expect([...met].sort()).toEqual(stage.encounters.pool.map((e) => e.key).sort());
+    } else expect(story.rollWildEncounter(db, stage, rs)).toBeNull();
     expect(story.travelThroughGate(db, w, rs, from).ok).toBe(true);
   }
 });
@@ -153,6 +158,8 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
   await expect(page.locator('.game-host')).not.toContainText('클리어');
   await shot('places-meadow');
   await visit('side_great_marsh');
+  await expect(page.locator('[data-pk-facility="safari"]')).toBeVisible();
+  await expect(page.locator('[data-pk-action="wild"]')).toHaveCount(0);
   await shot('places-marsh');
 
   for (const id of ['ev_drifloon', 'ev_rotom', 'ev_spiritomb']) {

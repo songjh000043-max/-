@@ -1,3 +1,324 @@
+/**
+ * Great Marsh Safari Game (Platinum): six areas, a daily rare Pokémon in each, Safari Balls, bait and mud.
+ * Pure ES module, no DOM. Chance and time come in as `rng` / `now`.
+ * It sits in an import cycle with state.mjs, so state / battle imports are used inside functions only.
+ */
+import { createMon } from './pokemon.mjs';
+import { withJosa } from './josa.mjs';
+import { storeCaughtMon } from './battle.mjs';
+import { markCaught, markSeen } from './state.mjs';
+
+export const SAFARI_FEE = 500;
+export const SAFARI_SCOPE_FEE = 100;
+export const SAFARI_BALLS = 30;
+export const SAFARI_STEPS = 30;
+export const SAFARI_MIN_LV = 20;
+export const SAFARI_MAX_LV = 30;
+/** Chance that a wild search meets the area's rare Pokémon of the day. */
+export const SAFARI_RARE_RATE = 0.15;
+export const SAFARI_PLACE = '대습초원';
+
+/** `[species key, weight]` of areas 1–6: meadow edge → deep water. */
+export const SAFARI_ZONES = Object.freeze([
+  [['194', 25], ['400', 25], ['397', 20], ['163', 20], ['183', 10]],
+  [['194', 25], ['183', 20], ['400', 20], ['397', 15], ['163', 10], ['164', 10]],
+  [['194', 20], ['183', 20], ['54', 20], ['400', 15], ['163', 15], ['195', 10]],
+  [['339', 25], ['194', 20], ['183', 15], ['397', 15], ['400', 15], ['195', 10]],
+  [['195', 20], ['339', 20], ['164', 20], ['54', 20], ['400', 20]],
+  [['195', 25], ['339', 25], ['164', 20], ['397', 15], ['183', 15]],
+]);
+
+/** Yanma, Skorupi, Croagunk, Carnivine, Tropius, Tangela: one per area, dealt anew every day. */
+export const SAFARI_RARES = Object.freeze(['193', '451', '453', '455', '357', '114']);
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const count = (v, max) => clamp(Math.floor(Number(v) || 0), 0, max);
+const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
 export function normalizeSafari(raw) {
-  return { active: false, ...(raw || {}) };
+  const r = isObject(raw) ? raw : {};
+  const rares = (Array.isArray(r.dailyRareByZone) ? r.dailyRareByZone : []).map(String);
+  const balls = count(r.balls, SAFARI_BALLS);
+  const active = r.active === true;
+  return {
+    active,
+    zone: clamp(Math.floor(Number(r.zone) || 1), 1, SAFARI_ZONES.length),
+    balls: active ? balls : 0,
+    steps: active ? count(r.steps, SAFARI_STEPS) : 0,
+    dailySeed: typeof r.dailySeed === 'string' ? r.dailySeed : '',
+    dailyRareByZone: rares.length === SAFARI_ZONES.length && rares.every((k) => SAFARI_RARES.includes(k)) ? rares : [],
+    scopeUses: count(r.scopeUses, 9999),
+    /** Areas whose rare Pokémon was seen through the binoculars today. */
+    scopeZones: [...new Set((Array.isArray(r.scopeZones) ? r.scopeZones : []).filter((z) => Number.isInteger(z) && z >= 1 && z <= SAFARI_ZONES.length))],
+    caughtKeys: Array.isArray(r.caughtKeys) ? r.caughtKeys.map(String) : [],
+    /** Stage the game was entered from: a jump elsewhere (dev mode) ends it. */
+    stageId: typeof r.stageId === 'string' ? r.stageId : null,
+    /** Developer mode switch: balls and steps never run out. */
+    unlimited: r.unlimited !== false,
+  };
+}
+
+function safariOf(rs) {
+  if (!isObject(rs.safari)) rs.safari = normalizeSafari();
+  return rs.safari;
+}
+
+export function safariDateStamp(now = Date.now()) {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Shuffled rare list; the same `seed` text always deals the same areas. */
+export function safariDailyRares(seed) {
+  let h = 2166136261;
+  for (const ch of String(seed)) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+  const next = () => {
+    h = (h + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = [...SAFARI_RARES];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(next() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Deals today's rare Pokémon when the date changed. True when something changed. */
+export function syncSafariDay(rs, now = Date.now()) {
+  const s = safariOf(rs);
+  const today = safariDateStamp(now);
+  if (s.dailySeed === today && s.dailyRareByZone.length === SAFARI_ZONES.length) return false;
+  s.dailySeed = today;
+  s.dailyRareByZone = safariDailyRares(today);
+  s.scopeUses = 0;
+  s.scopeZones = [];
+  return true;
+}
+
+/** Developer mode: another deal for today. */
+export function rerollSafariRares(rs, { now = Date.now(), rng = Math.random } = {}) {
+  syncSafariDay(rs, now);
+  const s = safariOf(rs);
+  const before = s.dailyRareByZone.join();
+  for (let i = 0; i < 20 && s.dailyRareByZone.join() === before; i += 1) {
+    s.dailyRareByZone = safariDailyRares(`${s.dailySeed}|${rng()}`);
+  }
+  s.scopeZones = [];
+}
+
+export const safariRunning = (rs) => rs?.safari?.active === true && rs.safari.stageId === rs.stageId;
+export const safariUnlimited = (rs) => rs?.devMode === true && rs.safari?.unlimited !== false;
+const isFree = (rs) => rs?.devMode === true;
+
+function pay(rs, fee) {
+  if (isFree(rs)) return true;
+  if ((rs.money || 0) < fee) return false;
+  rs.money -= fee;
+  return true;
+}
+
+const POOR = '돈이 부족해요.';
+
+export function enterSafari(rs, { now = Date.now() } = {}) {
+  if (safariRunning(rs)) return { ok: false, reason: '이미 사파리 게임 중이에요.' };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 들어갈 수 없어요.' };
+  if (!pay(rs, SAFARI_FEE)) return { ok: false, reason: POOR };
+  syncSafariDay(rs, now);
+  Object.assign(safariOf(rs), {
+    active: true, zone: 1, balls: SAFARI_BALLS, steps: SAFARI_STEPS, caughtKeys: [], stageId: rs.stageId ?? null,
+  });
+  return { ok: true };
+}
+
+/** Why the game is over: `'balls' | 'steps' | ''`. */
+export function safariOver(rs) {
+  if (!rs?.safari?.active || safariUnlimited(rs)) return '';
+  if (rs.safari.balls <= 0) return 'balls';
+  return rs.safari.steps <= 0 ? 'steps' : '';
+}
+
+/** Ends the game: the balls left are handed back. Returns what was caught this time. */
+export function leaveSafari(rs) {
+  const s = safariOf(rs);
+  const out = { caughtKeys: [...s.caughtKeys], ballsLeft: s.balls };
+  Object.assign(s, { active: false, zone: 1, balls: 0, steps: 0, caughtKeys: [], stageId: null });
+  if (rs.bag) delete rs.bag['safari-ball'];
+  return out;
+}
+
+function takeStep(rs) {
+  if (!safariRunning(rs)) return { ok: false, reason: '사파리 게임 중이 아니에요.' };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중이에요.' };
+  if (safariOver(rs)) return { ok: false, reason: '사파리 게임이 끝났어요.' };
+  if (!safariUnlimited(rs)) rs.safari.steps -= 1;
+  return { ok: true };
+}
+
+export function moveSafariZone(rs, zone) {
+  if (!Number.isInteger(zone) || zone < 1 || zone > SAFARI_ZONES.length || zone === rs.safari?.zone) return { ok: false };
+  const res = takeStep(rs);
+  if (res.ok) rs.safari.zone = zone;
+  return res;
+}
+
+/** One step through the marsh: always meets a wild Pokémon of the area. */
+export function searchSafari(db, rs, { now = Date.now(), rng = Math.random } = {}) {
+  const res = takeStep(rs);
+  if (!res.ok) return res;
+  syncSafariDay(rs, now);
+  const { zone, dailyRareByZone } = rs.safari;
+  let key = '';
+  if (rng() < SAFARI_RARE_RATE) key = dailyRareByZone[zone - 1];
+  else {
+    const pool = SAFARI_ZONES[zone - 1];
+    let roll = rng() * pool.reduce((sum, [, w]) => sum + w, 0);
+    key = (pool.find(([, w]) => (roll -= w) < 0) || pool[pool.length - 1])[0];
+  }
+  const level = SAFARI_MIN_LV + Math.min(SAFARI_MAX_LV - SAFARI_MIN_LV, Math.floor(rng() * (SAFARI_MAX_LV - SAFARI_MIN_LV + 1)));
+  return { ok: true, mon: createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level }) };
+}
+
+/** Second-floor binoculars: three random areas and their rare Pokémon of the day. */
+export function useSafariScope(rs, { now = Date.now(), rng = Math.random } = {}) {
+  if (!pay(rs, SAFARI_SCOPE_FEE)) return { ok: false, reason: POOR };
+  syncSafariDay(rs, now);
+  const s = safariOf(rs);
+  const zones = SAFARI_ZONES.map((_, i) => i + 1);
+  const picked = [];
+  while (picked.length < 3) picked.push(zones.splice(Math.min(zones.length - 1, Math.floor(rng() * zones.length)), 1)[0]);
+  picked.sort((a, b) => a - b);
+  s.scopeUses += 1;
+  s.scopeZones = [...new Set([...s.scopeZones, ...picked])].sort((a, b) => a - b);
+  return { ok: true, shown: picked.map((zone) => ({ zone, key: s.dailyRareByZone[zone - 1] })) };
+}
+
+/* ------------------------------------------------------------------ */
+/* Safari battle                                                       */
+/* ------------------------------------------------------------------ */
+
+export const safariStageMult = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s));
+
+export function safariCatchRate(species, catchStage) {
+  return clamp(Math.floor((species?.captureRate ?? 45) * 1.5 * safariStageMult(catchStage)), 3, 255);
+}
+
+/** Species without a `fleeRate`: the harder it is to catch, the sooner it runs. */
+export function safariFleeChance(species, fleeStage) {
+  const base = clamp(species?.fleeRate ?? Math.round(120 - (species?.captureRate ?? 45) * 0.35), 15, 220);
+  return clamp(Math.floor(base * safariStageMult(fleeStage)) / 255, 0.05, 0.9);
+}
+
+const emptySide = (team) => ({ team, activeIdx: 0, stages: {}, volatile: {}, screens: {} });
+
+/**
+ * The trainer stands on the player's side (`showPlayerTrainer`), so a fainted party changes nothing: the stand-in
+ * team entry only carries the name for the command prompt.
+ */
+export function createSafariBattle(db, rs, mon) {
+  markSeen(rs, mon.key);
+  const battle = {
+    kind: 'wild',
+    special: { kind: 'safari' },
+    noGain: true,
+    stageId: null,
+    bg: 'bg/plain_day.png',
+    enemyGround: 'grounds/mud_enemy_day.png',
+    playerGround: 'grounds/mud_player_day.png',
+    showPlayerTrainer: true,
+    enemyTrainer: null,
+    playerSide: emptySide([{ uid: 'safari-trainer', key: null, nickname: rs.playerName || '트레이너', level: 1, hp: 1, maxHp: 1, moves: [] }]),
+    enemySide: emptySide([mon]),
+    weather: null,
+    terrain: null,
+    turn: 1,
+    log: [],
+    introEvents: [],
+    outcome: null,
+    forcedSwitch: false,
+    canRun: true,
+    catchable: true,
+    participants: [],
+    expGains: [],
+    safari: { catchStage: 0, fleeStage: 0 },
+  };
+  if (rs.devMode === true) battle.devMode = true;
+  rs.activeBattle = battle;
+  return battle;
+}
+
+/** One command: `{ type: 'ball' | 'mud' | 'bait' | 'run' }`. Same result shape as `stepBattle`. */
+export function stepSafariBattle(db, rs, battle, action, { rng = Math.random } = {}) {
+  const events = [];
+  const say = (ev) => {
+    events.push(ev);
+    if (ev.text) battle.log.push(ev.text);
+  };
+  const finish = (cost) => {
+    if (!battle.outcome) battle.turn += 1;
+    return { battle, events, outcome: battle.outcome, turnCost: rs.devMode === true ? 0 : cost };
+  };
+  const refuse = (text) => {
+    events.push({ type: 'text', invalid: true, text });
+    return { battle, events, outcome: null, turnCost: 0 };
+  };
+  if (battle.outcome) return refuse('이미 끝난 배틀이에요.');
+
+  const mon = battle.enemySide.team[0];
+  const species = db.pokedex.species[mon.key];
+  const st = battle.safari;
+  const endless = safariUnlimited(rs);
+
+  if (action?.type === 'run') {
+    battle.outcome = 'ran';
+    say({ type: 'ran', text: '무사히 도망쳤다!' });
+    return finish(0);
+  }
+  if (action?.type === 'bait') {
+    st.catchStage = Math.max(-6, st.catchStage - 1);
+    st.fleeStage = Math.max(-6, st.fleeStage - 1);
+    say({ type: 'text', side: 'enemy', text: '먹이를 던져주었다! 가까이에서 먹기 시작했다.' });
+  } else if (action?.type === 'mud') {
+    st.catchStage = Math.min(6, st.catchStage + 1);
+    st.fleeStage = Math.min(6, st.fleeStage + 1);
+    say({ type: 'text', side: 'enemy', text: '진흙을 던졌다! 화가 난 모양이다!' });
+  } else if (action?.type === 'ball') {
+    if (!endless && rs.safari.balls <= 0) return refuse('사파리볼이 없어요.');
+    if (!endless) rs.safari.balls -= 1;
+    const max = Math.max(1, mon.maxHp);
+    const a = (safariCatchRate(species, st.catchStage) * (3 * max - 2 * clamp(mon.hp, 1, max))) / (3 * max);
+    const b = Math.floor(65536 / ((255 / Math.max(1, a)) ** 0.1875));
+    let shakes = 0;
+    while (shakes < 4 && Math.floor(rng() * 65536) < b) shakes += 1;
+    const caught = shakes === 4;
+    // The Nest Ball is the closest sprite to the green Safari Ball.
+    say({ type: 'ball', side: 'enemy', ballSlug: 'nest-ball', shakes, caught, text: '사파리볼을 던졌다!' });
+    if (caught) {
+      const caughtMon = JSON.parse(JSON.stringify(mon));
+      const storedIn = storeCaughtMon(rs, caughtMon);
+      markCaught(rs, caughtMon.key);
+      rs.safari.caughtKeys.push(caughtMon.key);
+      rs.battlesWon = (rs.battlesWon || 0) + 1;
+      battle.outcome = 'caught';
+      say({
+        type: 'caught', side: 'enemy', ballSlug: 'nest-ball', shakes, caught, value: { mon: caughtMon, storedIn },
+        text: `신난다! ${withJosa(mon.nickname, '을', '를')} 잡았다!${storedIn === 'pc' ? ' (PC 박스로 전송됨)' : ''}`,
+      });
+      return finish(1);
+    }
+    say({ type: 'text', side: 'enemy', text: shakes === 3 ? '아깝다! 조금만 더 하면 잡을 수 있었는데!' : '야생 포켓몬이 볼에서 튀어나왔다!' });
+    if (!endless && rs.safari.balls <= 0) {
+      battle.outcome = 'ran';
+      say({ type: 'ran', text: '안내방송: 사파리볼을 모두 썼습니다! 사파리 게임을 마칩니다.' });
+      return finish(1);
+    }
+  } else return refuse('알 수 없는 행동이에요.');
+
+  if (rng() < safariFleeChance(species, st.fleeStage)) {
+    battle.outcome = 'ran';
+    say({ type: 'ran', side: 'enemy', text: `야생 ${withJosa(mon.nickname, '은', '는')} 도망쳐 버렸다!` });
+  }
+  return finish(1);
 }
