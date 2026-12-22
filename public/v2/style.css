@@ -197,8 +197,8 @@ button:focus:not(:focus-visible),[role=separator]:focus:not(:focus-visible),.she
 button:focus-visible,[role=separator]:focus-visible,.shelf-tree:focus-visible{outline:2px solid color-mix(in srgb,var(--brand) 65%,transparent);outline-offset:2px}
 .switch-ui input:focus:not(:focus-visible)+.switch-track{outline:none}
 button,input,select,label{-webkit-tap-highlight-color:transparent}
-.sort-tools{display:inline-flex;gap:5px;flex-wrap:wrap;align-items:center}
-.sort-tools button{font-size:12px;min-height:38px;padding:8px 10px;white-space:nowrap}
+.sort-tools{display:inline-flex;gap:6px;align-items:center}
+.sort-tools button{white-space:nowrap}
 .choice{transition:background-color 160ms var(--ease),border-color 160ms var(--ease),color 160ms var(--ease),box-shadow 160ms var(--ease);opacity:1}
 .choice.chosen{box-shadow:inset 0 0 0 1px var(--brand)}
 .choice.right:disabled,.choice.wrong:disabled{opacity:1}
@@ -207,7 +207,6 @@ button,input,select,label{-webkit-tap-highlight-color:transparent}
 .study-feedback{animation:dc-feedback-in 180ms var(--ease) both}
 @keyframes dc-feedback-in{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
 nav button small{font-variant-numeric:tabular-nums;min-width:22px;text-align:center}
-@media(max-width:850px){.sort-tools button{min-height:44px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.study-feedback{animation:none!important}}
 
 #modalFooter #modalDiscard[hidden]{display:none!important}
@@ -446,7 +445,7 @@ dialog{border:2px solid var(--line);border-radius:26px;box-shadow:0 20px 70px #1
 dialog::backdrop{background:#15273c70}
 #toast{background:var(--ink);color:var(--surface);border-radius:16px}
 #toast button{color:inherit;background:transparent;border-color:currentColor;box-shadow:none}
-#sidebarShade:not([hidden]){background:#1b2d4955;box-shadow:none}
+#sidebarShade:not([hidden]){background:#0000004d;box-shadow:none}
 @media(max-width:850px){
  header .brand{font-size:15px}
  aside{border-radius:0 0 24px 0}
@@ -744,10 +743,12 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 
 /* Explicit parent navigation sits alongside library tools without crowding the breadcrumb. */
 .library-toolbar.has-parent{justify-content:space-between;align-items:center}
-.folder-back{min-width:0;max-width:100%;min-height:38px;padding:7px 11px;font-size:12px;font-weight:750;background:var(--surface);color:var(--sky-ink);border:1.5px solid var(--line)}
+.folder-back{min-width:0;max-width:100%}
 .folder-back span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .folder-back:hover{border-color:var(--sky)}
-@media(max-width:850px){.library-toolbar.has-parent{justify-content:flex-start;gap:7px}.folder-back{min-height:38px;max-width:100%}.library-toolbar.has-parent>.row{max-width:100%;flex-wrap:wrap}}
+.home-heading .heading-path .path-back{display:none}
+@media(max-width:600px){.home-heading .heading-path .path-back{display:inline-grid;place-items:center;flex:none;width:32px;height:36px;margin-left:-6px}.path-back svg{width:21px;height:21px}}
+@media(max-width:850px){.library-toolbar.has-parent{justify-content:flex-start;gap:7px}.library-toolbar.has-parent>.row{max-width:100%}}
 
 /* Inline card composer and stable workshop columns. */
 .workshop,.work-split,.work-target,.work-target>[data-group=card]{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
@@ -1132,10 +1133,10 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .stem-zoom:hover{background:#0b1424}
 @media(min-width:851px) and (min-height:580px){.active-study .photo-mcq-media:has(.mcq-count)>img,.active-study .photo-mcq-media:has(.mcq-count) .imagewrap{max-height:calc(100cqh - 56px)}}
 /* 박스형 | 목록형 as one sliding switch */
-.layout-switch{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border:1.5px solid var(--line);border-radius:999px;background:var(--sub);isolation:isolate;transition:box-shadow .18s}
+.layout-switch{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--sub);isolation:isolate;transition:box-shadow .18s}
 .layout-switch::before{content:'';position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc((100% - 8px) / 2);border-radius:999px;background:var(--surface);box-shadow:0 0 0 transparent,0 2px 6px #1b2d4918;transition:transform 260ms cubic-bezier(.3,1.3,.5,1)}
 .layout-switch.is-list::before{transform:translateX(calc(100% + 2px))}
-.layout-switch>button.icon{position:relative;z-index:1;width:38px;height:32px;min-height:32px;border-radius:999px;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--muted)}
+.layout-switch>button.icon{position:relative;z-index:1;width:38px;height:30px;min-height:30px;border-radius:999px;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--muted)}
 .layout-switch>button.icon.selected{color:var(--sky-ink)}
 .layout-switch>button.icon svg{width:18px;height:18px}
 @media(hover:hover){.layout-switch:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 18%,transparent)}.layout-switch>button.icon:not(.selected):hover{color:var(--ink)}}
@@ -1204,17 +1205,14 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .trash-origin .trash-origin-item b{overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* trash: readable rows — kind + count badge, title, origin chip, time */
 .trash-summary{margin:6px 0 14px;font-size:14px;color:var(--ink)}.trash-summary b{font-weight:800}.trash-summary span{color:var(--muted)}
-.trash-toolbar{margin:0 0 6px;flex-wrap:wrap;gap:6px}
 .trash-day{display:flex;align-items:baseline;gap:8px;margin:18px 2px 8px;font-size:15px;font-weight:800;color:var(--ink)}.trash-day small{font-size:12px;font-weight:600;color:var(--muted)}
 .trash-list{padding:4px 0;overflow:hidden}
 .trash-row{display:grid!important;grid-template-columns:auto 62px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .trash-row:last-child{border-bottom:0}
-.trash-kind{display:grid;justify-items:center;align-content:center;gap:1px;height:62px;border-radius:14px;background:var(--sky-soft);color:var(--sky-ink);line-height:1}
+.trash-kind{display:grid;justify-items:center;align-content:center;gap:1px;height:62px;border-radius:14px;background:var(--sub);color:var(--ink);line-height:1}
 .trash-kind svg{width:18px!important;height:18px!important;margin-bottom:3px}
 .trash-kind b{font-size:19px;font-weight:850;font-variant-numeric:tabular-nums}
 .trash-kind small{font-size:11px;font-weight:700}
-.trash-kind.kind-deck{background:color-mix(in srgb,var(--lime) 22%,var(--surface));color:var(--good)}
-.trash-kind.kind-folder{background:color-mix(in srgb,var(--sun) 28%,var(--surface));color:color-mix(in srgb,var(--sun) 40%,var(--ink))}
 .trash-body{display:grid;gap:4px;min-width:0}
 .trash-title{margin:0;display:flex;align-items:baseline;gap:8px;min-width:0}
 .trash-title strong{font-size:15px;font-weight:700;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-width:0}
@@ -1228,7 +1226,7 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .trash-restore svg{width:16px!important;height:16px!important}
 @media(max-width:600px){
  .trash-row{grid-template-columns:auto 48px minmax(0,1fr) auto;gap:9px;padding:11px 8px 11px 10px}
- .trash-kind{height:52px;border-radius:12px}
+ .trash-kind{height:56px;border-radius:12px}
  .trash-actions{flex-direction:column;gap:4px}.trash-restore{min-height:36px;padding:6px 9px}.trash-restore span{display:none}
  .trash-kind b{font-size:16px}.trash-title strong{font-size:14px}
 }
@@ -1238,7 +1236,6 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .active-study .choice-photo-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--choice-img-h,180px)*1.2)),1fr))}
 .active-study .choice-photo-grid .choice .choice-media img{max-height:var(--choice-img-h,180px);height:var(--choice-img-h,180px);width:100%;max-width:100%;object-fit:contain}
 @media(max-width:480px){.active-study .choice-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.active-study .choice-photo-grid .choice .choice-media img{height:auto;max-height:42vw}}
-@media(max-width:600px){.trash-toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.trash-toolbar button{font-size:12px;padding:6px 3px;min-height:36px;white-space:nowrap}.trash-toolbar>span{grid-column:1/-1}}
 /* image viewer: wheel/pinch zoom with transforms; the dark space around the photo closes it */
 .image-viewer .iv-stage{position:relative;display:block;overflow:hidden;padding:0;margin:16px 16px 0;touch-action:none;cursor:default}
 .image-viewer .iv-stage img,.image-viewer.zoomed .iv-stage img{position:absolute;left:50%;top:50%;width:auto;height:auto;max-width:none;max-height:none;border-radius:6px;background:transparent;box-shadow:0 10px 40px #0008;transform-origin:center;cursor:zoom-in;user-select:none;-webkit-user-drag:none;will-change:transform}
@@ -1468,7 +1465,6 @@ body[data-route=study] main{overflow-x:clip}
 .sticky-tools::before{content:'';position:absolute;inset:0 -10px;background:var(--bg);z-index:-1;pointer-events:none}
 .sticky-tools.stuck{box-shadow:0 9px 10px -10px #2a3b5245}
 .sticky-tools.stuck::before{border-bottom:1px solid var(--line)}
-@media(max-width:600px){.library-toolbar .folder-reset span{display:none}.library-toolbar .folder-reset{padding-inline:10px}}
 /* sidebar cloud controls: two full-width rows with icons (labels got longer: 클라우드에 저장 / 이전 기록 불러오기) */
 .sync-actions{grid-template-columns:minmax(0,1fr);gap:6px}
 .sync-actions button{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:36px;padding:7px 12px;font-size:12.5px;font-weight:750;white-space:nowrap;text-align:left}
@@ -1559,7 +1555,7 @@ body[data-route=study] main{overflow-x:clip}
 @media(max-width:850px){.study-dock .study-nav .study-middle .rate-missed,.study-dock .study-nav .study-middle .rate-known{font-size:14px;gap:5px}}
 /* 색상 없음 swatch: white with a diagonal stroke */
 .swatch.swatch-none{background:var(--surface)!important;border:1.5px solid var(--line);position:relative;overflow:hidden}
-.swatch.swatch-none::after{content:'';position:absolute;left:50%;top:-20%;width:2px;height:140%;background:#e5576b;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.swatch.swatch-none::after{content:'';position:absolute;left:50%;top:-20%;width:2px;height:140%;background:var(--muted);transform:translateX(-50%) rotate(45deg);border-radius:2px}
 /* card strip fills the whole row (cells share the width; no maximum) */
 .card-strip .cs-cell{max-width:none!important}
 
@@ -1633,10 +1629,15 @@ body[data-route=study] main{overflow-x:clip}
 .study-stage>.study-arrow .study-key.key-bind{max-width:calc(100% - 6px);padding:2px 4px}
 .study-stage>.study-arrow .study-key.key-long kbd{font-size:8.5px!important;text-overflow:clip}
 /* 새 폴더 / 새 덱 live in the toolbar for good (user 2026-12-12 '스크롤 내릴 때 움직이지 말고') */
-.library-toolbar .toolbar-create{display:flex;gap:6px;width:auto!important}
-.library-toolbar .toolbar-create button{flex:none!important;min-height:36px;padding:6px 13px;font-size:13px;border-radius:16px}
-.library-toolbar .toolbar-create button svg{width:17px;height:17px}
-@media(max-width:600px){.library-toolbar .toolbar-create span{display:none}.library-toolbar .toolbar-create button{padding:6px 9px}}
+.library-toolbar .toolbar-create,.paste-tools{display:flex;align-items:center;gap:6px;width:auto!important}
+.library-toolbar .toolbar-create button{flex:none!important}
+.library-toolbar :is(.toolbar-create button,.paste-items) svg{width:17px;height:17px}
+/* one size for the whole row; making things (새 폴더 · 새 덱 · 붙여넣기) and looking at them (정렬 · 보기 · 선택) are two groups, a little apart */
+.library-toolbar>.row{gap:6px}
+.library-toolbar :is(.toolbar-create,.paste-tools,.sort-tools)>button:where(:not(.icon)),.library-toolbar :is(.select-toggle,.folder-reset,.folder-back){min-height:38px;padding:6px 12px;font-size:13px;font-weight:600;border-radius:12px}
+.library-toolbar .toolbar-create:not(:has(+.paste-tools)),.paste-tools{margin-right:8px}
+.paste-tools>.icon{margin-left:-4px}.paste-tools>.icon svg{width:16px;height:16px}
+@media(max-width:600px){.library-toolbar .toolbar-create>button>span{display:none}}
 /* …and a dashed "add" tile where the next folder / deck would go: last tile of the grid, or a slim row under a list */
 .add-tile.empty-create-tile{display:flex;align-items:center;justify-content:center;gap:12px;min-height:88px;height:100%;padding:14px 16px;background:transparent;border-radius:18px;text-align:left;color:var(--ink)}
 .add-tile .add-text{display:grid;gap:2px}
@@ -1648,7 +1649,7 @@ body[data-route=study] main{overflow-x:clip}
 .deckgrid.library-list.is-empty{display:none}
 .deckgrid.is-empty:not(.library-list){min-height:0}
 @media(max-width:480px){.add-tile.empty-create-tile:not(.add-row){min-height:64px}}
-@media(max-width:600px){.library-toolbar .sort-word{display:none}.library-toolbar{gap:6px}.library-toolbar>.row{gap:5px}}
+@media(max-width:600px){.library-toolbar .sort-word{display:none}.library-toolbar{gap:6px}}
 /* 다시 풀기 hover: the ↺ turns a little, like the › on 다시 보기 / 암기 완료 slides (user 2026-12-12) */
 .study-middle .rate-retry .rate-mark{display:inline-block;transition:transform .25s cubic-bezier(.3,.7,.3,1);opacity:.8}
 @media(hover:hover){.study-middle .rate-retry:hover .rate-mark{transform:rotate(-60deg);opacity:1}}
@@ -1886,17 +1887,6 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
  .foldergrid.library-list .foldertile.shared-tile>.folder-study{margin-left:4px}
  .foldergrid.library-list .foldertile>.icon:not(.grip){width:34px;height:34px;min-height:34px;padding:6px}
 }
-/* ≤400px (360-wide phones): the home/folder tool row fits on one line */
-@media(max-width:400px){
- .library-toolbar,.library-toolbar .row,.library-toolbar .sort-tools{gap:4px!important}
- .library-toolbar .toolbar-create{gap:4px!important;padding:0!important}
- .library-toolbar button{font-size:12px}
- .library-toolbar .sort-tools button{padding-inline:6px!important;font-size:11.5px}
- .library-toolbar .toolbar-create button{width:33px!important;min-width:33px!important;padding:0!important;justify-content:center}
- .library-toolbar .layout-switch button{width:29px!important;min-width:29px!important;padding:0!important}
- .library-toolbar .folder-reset{padding-inline:7px!important}
- .library-toolbar [data-action="select-mode"]{padding-inline:8px!important}
-}
 /* 600–850px windows (half-screen, tablets): photo questions keep the side-by-side layout, so the stage fills the column like on desktop */
 @media(min-width:600px) and (max-width:850px) and (min-height:500px){.active-study:has(.photo-mcq)>.study-stage{flex:1 1 auto}}
 /* Half-screen desktop (851–1099px, 2026-12-12 '화면 절반 분할'): slimmer sidebar so titles get the width */
@@ -1959,7 +1949,6 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 }
 @media(max-width:850px){
  .folder-study-row button{min-height:34px;padding:5px 12px;font-size:13px}
- .folder-back{min-height:32px!important;padding:4px 12px!important;font-size:13px!important;gap:6px}
  .folder-back svg{width:16px;height:16px}
  .add-tile.add-row{min-height:36px;padding:5px 14px}
  .foldergrid.library-list .foldertile.more-open>.folder-missed{min-height:30px!important}
@@ -2126,16 +2115,19 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
 }
 /* phone home/folder tool row: one even height, a little air between buttons (2026-12-12 '간격 답답, 위아래 줄여') */
 @media(max-width:600px){
- .row:has(>.toolbar-create){gap:8px!important;align-items:center;flex-wrap:nowrap;padding-block:2px}
- .row:has(>.toolbar-create) button,.row:has(>.toolbar-create) .layout-switch{min-height:36px!important;height:36px!important;padding-block:0!important;box-shadow:0 0 0 transparent}
- .row:has(>.toolbar-create) .layout-switch{padding:3px!important;box-shadow:none}
- .row:has(>.toolbar-create) .layout-switch button{min-height:30px!important;height:30px!important;box-shadow:none}
- .toolbar-create{gap:6px!important}
- .toolbar-create button{width:38px!important;padding:0!important;border-radius:12px!important}
- .row:has(>.toolbar-create) [data-action="sort-library"]{padding-inline:11px!important;font-size:13px!important;border-radius:12px}
- .row:has(>.toolbar-create) [data-action="select-mode"],.row:has(>.toolbar-create) [data-action="reset-folder"]{padding-inline:11px!important;border-radius:12px}
+ .library-toolbar>.row{width:100%;flex-wrap:nowrap;padding-block:2px}
+ .library-toolbar .toolbar-create>button{width:38px;padding:0}
+ .library-toolbar .layout-switch>button.icon{width:30px}
+ .library-toolbar .sort-tools>button{padding-inline:7px}
+ .library-toolbar .select-toggle{padding-inline:8px;margin-left:auto;gap:5px}
+ .library-toolbar .folder-reset,.library-toolbar .folder-back{display:none} /* 초기화 is in the folder's own menu; ← sits in the path above */
+ /* something copied: 붙여넣기 n + ✕ get a line of their own under the tools */
+ .library-toolbar>.row:has(>.paste-tools){flex-wrap:wrap}
+ .library-toolbar .toolbar-create:has(+.paste-tools){margin-right:8px}
+ .library-toolbar .paste-tools{order:1;flex:1 0 100%;margin-right:0}
+ .library-toolbar .paste-tools>.paste-items{flex:1}
 }
-@media(max-width:380px){.row:has(>.toolbar-create){gap:5px!important}.row:has(>.toolbar-create) [data-action="sort-library"]{padding-inline:8px!important}}
+@media(max-width:380px){.library-toolbar .toolbar-create,.library-toolbar>.row,.library-toolbar .sort-tools{gap:4px}.library-toolbar .select-toggle svg{display:none}}
 /* phone 학습 완료: everything on one screen (2026-12-12 '한 페이지에 들어오게') */
 @media(max-width:850px){
  .summary-view{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;padding:14px 14px calc(12px + env(safe-area-inset-bottom,0px))!important;margin:4px auto 8px!important}
@@ -2163,14 +2155,6 @@ html[data-theme=dark] .cz-pop-btn:not(.drop),html[data-theme=dark] .cz-pop:not(:
  .active-study .question .study-card-head .icon{width:34px!important;height:32px!important;min-height:32px!important;padding:6px!important}
  .active-study .question .study-card-head .tag{padding:3px 9px;font-size:11.5px}
  .active-study .study-type-mcq .choice+.choice{margin-top:-3px}
-}
-@media(max-width:600px){
- .row:has(>.toolbar-create){gap:6px!important}
- .row:has(>.toolbar-create) [data-action="sort-library"]{padding-inline:9px!important;font-size:12.5px!important}
- .row:has(>.toolbar-create) .sort-tools{gap:4px!important}
- .row:has(>.toolbar-create) [data-action="select-mode"]{padding-inline:10px!important}
- .row:has(>.toolbar-create) [data-action="reset-folder"]{width:38px;padding:0!important;justify-content:center}
- .row:has(>.toolbar-create) [data-action="reset-folder"] span{display:none}
 }
 #toast{cursor:pointer;pointer-events:auto}
 @media(max-width:850px){body[data-route=study] #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}}
@@ -2819,21 +2803,26 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .foldergrid[data-group=folder]+.deckgrid[data-group=deck]{margin-top:14px}
 .foldergrid.library-list[data-group=folder]+.deckgrid.library-list[data-group=deck]{margin-top:22px}
 .library-empty{margin-top:14px}
+.library-start{display:grid;justify-items:center;gap:14px;padding:clamp(48px,14vh,130px) 16px;text-align:center;word-break:keep-all;text-wrap:balance}
+.library-start p{font-size:17px;font-weight:650}.library-start .row{justify-content:center}.library-start button{min-height:44px;padding:9px 18px;border-radius:12px}.library-start button svg{width:17px;height:17px}.library-start small{color:var(--muted);font-size:13px}
 .recent-study>.progress-track{height:16px}.recent-study .compact-progress>span{display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
 .recent-study .progress-percent{display:block;color:#fff;font-size:10px;font-weight:800;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #0005}
 @container (max-width:25px){.recent-study .progress-percent{visibility:hidden}}
 /* 최근 학습: one slim line (2026-12-19 '너무 커') */
-.recent-study{grid-template-columns:minmax(0,1fr) minmax(110px,.8fr) auto;gap:6px 14px;margin:4px 0 12px;padding:6px 8px 6px 14px;border-width:1px;border-radius:14px}
+.recent-study{grid-template-columns:minmax(0,1fr) minmax(120px,22%) auto;gap:6px 14px;margin:12px 0 2px;padding:6px 8px 6px 14px;border-width:1px;border-radius:14px}
 .recent-study::before{width:4px}
 .recent-info{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 .recent-label{flex:none;font-size:11.5px}.recent-label svg{width:13px;height:13px;align-self:center}
-.recent-name{flex:0 1 auto;min-width:0;font-size:14.5px;line-height:1.4}
-.recent-path{flex:0 1000 auto;min-width:0;font-size:11.5px}
+/* the name keeps its room; when under 80px is left the path wraps to a second line, which is clipped */
+.recent-text{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;flex:1;min-width:0;height:21px;overflow:hidden}
+.recent-name{flex:0 1 auto;min-width:0;max-width:100%;font-size:14.5px;line-height:21px}
+.recent-path{flex:1 1 80px;min-width:0;font-size:11.5px;line-height:21px}
 .recent-study>.progress-track{height:12px}
 .recent-buttons{gap:6px}
 .recent-buttons button{min-height:30px;padding:0 11px;border-radius:9px;font-size:12.5px}
 .recent-buttons .study-main{min-width:118px}.recent-buttons .review-red{min-width:92px}
-@media(max-width:850px){.recent-study{grid-template-columns:minmax(0,1fr) auto;padding:7px 8px 7px 12px;gap:6px 10px}.recent-info{grid-column:1/-1}.recent-name{font-size:14px}.recent-path{display:none}.recent-buttons button{min-height:30px;padding:0 9px}.recent-buttons .study-main,.recent-buttons .review-red{min-width:0}}
+@media(max-width:1300px){.recent-study{grid-template-columns:minmax(0,1fr) auto;padding:7px 8px 7px 12px;gap:6px 10px}.recent-info{grid-column:1/-1}}
+@media(max-width:850px){.recent-study{margin-bottom:8px}.recent-name{font-size:14px}.recent-path{display:none}.recent-buttons button{min-height:30px;padding:0 9px}.recent-buttons .study-main,.recent-buttons .review-red{min-width:0}}
 /* 덱 메뉴 hover names (2026-12-19) */
 .float-tip{position:fixed;z-index:2000;padding:5px 9px;border-radius:9px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px -6px #0006;animation:dc-tip-in .12s ease-out}
 .deck-random.is-on{color:var(--sky-ink)}
@@ -2971,7 +2960,7 @@ button.icon.danger:not(:disabled):hover,button.icon.danger:not(:disabled):hover 
 .ai-paste-row{display:flex;gap:6px;margin-top:6px}.ai-paste-row textarea{flex:1;min-height:44px;resize:vertical;font-size:13px;border-radius:10px}.ai-paste-row button{flex:none;align-self:stretch;border-radius:10px;padding-inline:14px}
 .ai-steps .attach-caption{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
 .toolbar-create .deck-menu span{display:grid!important}
-.toolbar-create .deck-menu button,.row:has(>.toolbar-create) .toolbar-create .deck-menu button,.library-toolbar .toolbar-create .deck-menu button{width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;padding:9px 11px!important;justify-content:flex-start!important;border:0!important;border-radius:10px!important;background:transparent;box-shadow:none!important}
+.toolbar-create .deck-menu button,.library-toolbar .toolbar-create .deck-menu button{width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;padding:9px 11px!important;justify-content:flex-start!important;border:0!important;border-radius:10px!important;background:transparent;box-shadow:none!important}
 .toolbar-create .deck-menu button:hover,.toolbar-create .deck-menu button:focus-visible{background:var(--sub)}
 /* 2026-12-20 hover on a folder / deck: a quiet tint and a slightly darker edge — no movement */
 @media(hover:hover){
@@ -3235,7 +3224,7 @@ html[data-theme=dark] .search-filters select.filter-pill.is-set{background-image
 .result-thumb{object-fit:contain;padding:3px;border:1px solid var(--line)}
 .result-icon.result-type{font-size:11px;font-weight:700;color:var(--muted)}
 .result-text{display:grid;min-width:0;gap:1px}.result-text strong{font-size:15px}.result-ans{font-size:13px;color:var(--ink);opacity:.75}.result-ans::before{content:'정답 ';color:var(--muted);font-weight:600;font-size:11.5px}
-@media (max-width:600px){.toolbar.search-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:10px -14px;padding:0 14px}.toolbar.search-filters::-webkit-scrollbar{display:none}.search-filters .filter-pill{flex:none}.search-results{padding:4px 10px}.result-thumb,.resultrow .result-open .result-icon{width:44px;height:44px}.resultrow .result-open{gap:10px;padding:5px 4px}}
+@media (max-width:600px){.toolbar.search-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:10px -14px;padding:0 34px 0 14px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}.toolbar.search-filters::-webkit-scrollbar{display:none}.search-filters .filter-pill{flex:none}.search-results{padding:4px 10px}.resultrow>.tag{display:none}.resultrow .result-text strong{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35;overflow-wrap:anywhere}.result-icon.result-type{font-size:10px;text-align:center;word-break:keep-all}.result-thumb,.resultrow .result-open .result-icon{width:44px;height:44px}.resultrow .result-open{gap:10px;padding:5px 4px}}
 #toast[popover]{top:auto;right:auto;margin:0;border:0;overflow:visible;height:auto;inset-inline-end:auto;inset-block-start:auto} /* over an open window: same place and look as always */
 .deck-file-body .ai-intro{margin:0 0 4px;font-size:13.5px;color:var(--muted)}.deck-file-body .ai-steps{margin-top:6px}.deck-file-body .file-label{margin:18px 0 8px}
 /* tutorial on a phone (2026-12-20): the closing list stays two by two so 내 덱으로 is on screen; a tall glass card scrolls from its top; messages show at the top, off the buttons the tour points at */
@@ -3496,8 +3485,7 @@ html,body{overscroll-behavior-y:none}
 .grading-segment.two-line small{font-size:11.5px;font-weight:550;opacity:.8}
 @media(max-width:600px){.learn-chip.grading-setting:has(.two-line){flex-direction:column;align-items:stretch;gap:6px;padding:10px;border-radius:22px}.learn-chip.grading-setting .grading-segment.two-line{width:100%!important}.learn-chip.grading-setting .grading-segment.two-line .grading-segment-option span{min-height:58px;padding:6px 12px;white-space:normal;word-break:keep-all}.learn-chip.grading-setting:has(.two-line) .learn-chip-label{padding-left:4px}}
 /* inside a folder with no subfolders the bar sat right on the first deck row */
-.sticky-tools:has(>.selectionbar)+:is(.deckgrid,.foldergrid){margin-top:12px}
-@media(max-width:600px){.library-toolbar .row:has(>[data-action="reset-folder"])>.select-toggle svg{display:none}}
+.sticky-tools:has(>.selectionbar)+:is(.deckgrid,.foldergrid,.panel){margin-top:12px}
 /* AI로 고치기 (2026-12-22): guide window and the before → after window */
 #modal:has(.fix-body){width:min(680px,calc(100vw - 24px))}
 .fix-steps ol{gap:16px}

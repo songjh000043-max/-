@@ -329,7 +329,7 @@ test('remote history pagination preserves descending revisions and requests the 
  const remote=makeRemote(api,null,'u');assert.deepEqual(await remote.listHistory({before:8,limit:41}),[{revision:7,savedAt:123,decks:2,cards:3}]);assert.deepEqual(calls[0].slice(1),[['order','revision','desc'],['after',8],['limit',41]]);
 });
 
-import {libraryStats} from '../public/v2/library-ui.mjs';
+import {libraryStats,colorFilterOptions} from '../public/v2/library-ui.mjs';
 test('library stats count descendants once and use evaluated cards rather than views or event count',()=>{
  const s={folders:[{id:'p',parentId:null},{id:'c',parentId:'p'},{id:'other',parentId:null}],decks:[{id:'a',folderId:'p'},{id:'b',folderId:'c'},{id:'d',folderId:'other'}],cards:[{id:'1',deckId:'a'},{id:'2',deckId:'b'},{id:'3',deckId:'b'},{id:'4',deckId:'b'},{id:'5',deckId:'d'}],ratings:{'1':'known','2':'missed','3':'seen','5':'known'}};
  assert.deepEqual(libraryStats(s,'p'),{decks:2,cards:4,rated:2,pct:50});
@@ -813,3 +813,6 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
  const g=F.fixGuideHTML({name:'D',count:120,photos:false,from:1,done:[0]});assert.match(g,/data-part="0" class=" sent"/);assert.match(g,/data-part="1" class="on"/);assert.ok(!g.includes('<select'));assert.equal((g.match(/target="_blank" rel="noopener"/g)||[]).length,3);
  assert.match(F.fixText({name:'D',ask:'x',cards:[]}),/id 말고 문제의 앞부분/);
 });
+
+test('search colour filter: names, only colours in use, hidden when there are none',()=>{const o=(...c)=>colorFilterOptions({folders:[],decks:c.map(color=>({color}))});
+ assert.deepEqual(o('none','none'),[]);assert.deepEqual(o('#526D9A','none','#FFCA47').map(x=>x[1]),['색상 없음','노랑','남색']);assert.deepEqual(o('#123456').map(x=>x[1]),['직접 고른 색']);assert.deepEqual(o('#123456','#654321').map(x=>x[1]),['직접 고른 색 1','직접 고른 색 2']);assert.equal(M.PALETTE.every(c=>!/직접/.test(o(c)[0][1])),true)});

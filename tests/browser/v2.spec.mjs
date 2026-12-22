@@ -351,7 +351,7 @@ test('monochrome design (2026-12-20) uses quiet rounded controls and keeps mobil
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
  await expect(page.locator('header')).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(page.locator('#newDeck')).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(page.locator('#newDeck')).toHaveClass(/create-folder/);
- await expect(page.locator('#newDeck')).toHaveCSS('border-radius','16px');
+ await expect(page.locator('#newDeck')).toHaveCSS('border-radius','12px');
  await make(page,'deck','Playful deck');await expect(page.locator('.work-meta')).toHaveCSS('border-radius','16px');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await expect(page.locator('.decktile')).toHaveCSS('border-radius','20px');
  await page.setViewportSize({width:390,height:844});await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.decktile .compact-progress')).toHaveCSS('height','12px');await page.locator('.decktile .compact-progress').first().click();await expect(page.locator('.decktile.study-open .study-drawer .study-main small').first()).toBeVisible(); /* list rows: the study buttons sit in a drawer under the tapped row (2026-12-19) */
@@ -401,7 +401,7 @@ test('selected decks move into one new folder without copying cards',async({page
  await open(page);for(const name of ['Group A','Group B','Keep C']){await make(page,'deck',name);await startEditor(page);await page.locator('#frontEditor').fill(name);await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page)}
  const group=page.locator('[data-action="home-group-folder"]');await expect(group).toHaveCount(0);await page.locator('[data-action="select-mode"]').click();await expect(page.locator('.selectionbar [data-action="bulk-move"] + [data-action="home-group-folder"]')).toBeVisible();await expect(group).toBeDisabled();
  await page.locator('.decktile').filter({hasText:'Group A'}).locator('input[data-select="deck"]').check();await page.locator('.decktile').filter({hasText:'Group B'}).locator('input[data-select="deck"]').check();await expect(group).toBeEnabled();await group.click();await page.locator('#groupFolderName').fill('Grouped decks');await page.locator('#modalOK').click();
- await expect(page.locator('.foldertile h3')).toHaveText('Grouped decks');await expect(page.locator('.decktile h3')).toHaveText('Keep C');await expect(page.locator('.home-stats')).toHaveCount(0);await page.locator('.foldertile .folder-open').click();await expect(page.locator('.home-stats')).toHaveText('덱 2개 · 카드 2장 · 총 학습률 0%');await expect(page.locator('.decktile h3')).toHaveText(['Group A','Group B']);await expect(page.locator('.deck-total')).toHaveText(['0 / 1','0 / 1']);await page.reload();await expect(page.locator('.foldertile h3')).toHaveText('Grouped decks');
+ await expect(page.locator('.foldertile h3')).toHaveText('Grouped decks');await expect(page.locator('.decktile h3')).toHaveText('Keep C');await expect(page.locator('.home-stats')).toHaveCount(0);await page.locator('.foldertile .folder-open').click();await expect(page.locator('.home-stats')).toHaveText('덱 2개 · 카드 2장 · 0장 학습');await expect(page.locator('.decktile h3')).toHaveText(['Group A','Group B']);await expect(page.locator('.deck-total')).toHaveText(['0 / 1','0 / 1']);await page.reload();await expect(page.locator('.foldertile h3')).toHaveText('Grouped decks');
 });
 
 test('grading mode is a direct two-option switch and persists per deck on mobile',async({page})=>{
@@ -718,8 +718,8 @@ test('back on 홈 from any page keeps the folder and scroll it was left at; 홈/
  await into();await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');await into();await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈'); // 홈 while already on home (inside a folder) also goes to the top
  await into();await navTo(page,'favorites');await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');await navTo(page,'trash');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈 › Parent › Child');
  await page.locator('#brand').click();await expect(page.locator('.heading-path')).toHaveText('홈');
- await page.setViewportSize({width:390,height:844});await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈');await into();await expect(page.locator('.folder-back')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
- await page.locator('.folder-back').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent');await expect(page.locator('.folder-back')).toHaveText('홈으로');await page.locator('.folder-back').click();await expect(page.locator('.heading-path')).toHaveText('홈');await expect(page.locator('.folder-back')).toHaveCount(0);
+ await page.setViewportSize({width:390,height:844});await navTo(page,'settings');await navTo(page,'home');await expect(page.locator('.heading-path')).toHaveText('홈');await into();await expect(page.locator('.folder-back')).toBeHidden();await expect(page.locator('.path-back')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy(); // phone: ← sits in the path instead of a row of its own
+ await page.locator('.path-back').click();await expect(page.locator('.heading-path')).toHaveText('홈 › Parent');await page.locator('.path-back').click();await expect(page.locator('.heading-path')).toHaveText('홈');await expect(page.locator('.folder-back')).toHaveCount(0);
 });
 
  test('inline composer edits existing cards and toggles without leaving deck',async({page})=>{
@@ -1242,7 +1242,7 @@ test('card head row follows the scroll after grading ('+W+'x'+HH+(exp?'':', no e
 });
 test('새 폴더 / 새 덱 stay in the toolbar while scrolling; no dashed add tiles',async({page})=>{
  await page.setViewportSize({width:1280,height:520});await open(page);
- await expect(page.locator('.add-tile')).toHaveCount(0);await expect(page.locator('.library-empty')).toBeVisible();
+ await expect(page.locator('.add-tile')).toHaveCount(0);await expect(page.locator('.library-start')).toBeVisible();
  for(let i=0;i<14;i++){await page.locator('#newFolder').click();await page.locator('#itemName').fill('F'+i);await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible()}
  await expect(page.locator('.add-tile')).toHaveCount(0);await expect(page.locator('.foldergrid > :last-child')).toHaveClass(/foldertile/);
  const btn=page.locator('.library-toolbar #newFolder');await page.evaluate(()=>scrollTo(0,0));await expect(btn).toBeVisible();await page.waitForTimeout(300);const y0=(await btn.boundingBox()).y;await page.mouse.wheel(0,600);await expect.poll(async()=>(await btn.boundingBox())?.y??9999).toBeLessThan(y0);await expect(btn).toBeVisible();
@@ -1807,7 +1807,7 @@ test('search (2026-12-20): pill filters, a photo card shows its photo, and press
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');await expect(page.locator('.decktile').filter({hasText:'검색 덱'})).toHaveCount(1);
  await page.locator('#globalSearch').fill('수색');await expect(page.locator('.search-results .resultrow')).toHaveCount(3);
- await expect(page.locator('.search-count')).toHaveText('3개');await expect(page.locator('.search-filters select.filter-pill')).toHaveCount(4);
+ await expect(page.locator('.search-count')).toHaveText('3개');await expect(page.locator('.search-filters select.filter-pill')).toHaveCount(3); // no colours in use → no colour filter
  await expect(page.locator('.resultrow img.result-thumb')).toHaveCount(1);
  await page.locator('.resultrow').filter({hasText:'수색 질문 셋'}).locator('[data-action="study-card"]').click();
  await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('#modal')).not.toBeVisible();
@@ -2014,4 +2014,29 @@ test('home rows: folder and deck columns line up; Enter opens a closed deck row,
  await row('a').locator('h3').focus();await page.keyboard.press('Enter');await expect(row('a')).toHaveClass(/study-open/);await expect(row('a').locator('h3')).not.toHaveAttribute('contenteditable',/./);await page.keyboard.press('Enter');await expect(row('a').locator('h3')).toHaveAttribute('contenteditable',/./);await page.keyboard.press('Escape');
  await row('b').locator('.compact-progress').click();await expect(row('b').locator('.deck-total')).toHaveClass(/is-done/);await expect(row('b').locator('.study-drawer [data-mode="restart"]')).toHaveCount(1);
  await row('e').locator('h3').click();await expect(row('e').locator('.no-cards')).toHaveText('카드 없음');await expect(row('e').locator('.study-drawer button')).toHaveText(['＋ 카드 추가']);await row('e').locator('[data-action="add-cards"]').click();await expect(page.locator('#workName')).toHaveValue('Row E');
+});
+const seedState=async(page,extra)=>{const state={schema:2,folders:[],decks:[],cards:[],ratings:{},events:[],trash:[],media:{},settings:{sort:'manual',layout:'list',theme:'system'},...extra};
+ await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home')};
+const plainDeck=(id,name,o={})=>({id,name,folderId:null,color:'none',description:'',...o}),plainCard=(id,deckId,front)=>({id,deckId,type:'text',front,back:'답',frontMedia:[],backMedia:[]});
+test('search: a filter drops hidden rows from the selection, so 삭제 only takes what is on screen',async({page})=>{
+ await open(page);await seedState(page,{folders:[{id:'f',name:'수색 폴더',parentId:null,color:'none'}],decks:[plainDeck('d','수색 덱',{color:'#FFCA47'})],cards:[plainCard('c1','d','수색 하나'),plainCard('c2','d','수색 둘')]});
+ await page.locator('#globalSearch').fill('수색');await expect(page.locator('.resultrow')).toHaveCount(4);await expect(page.locator('#colorFilter option')).toHaveText(['모든 색상','색상 없음','노랑']);
+ await page.locator('#main .select-toggle').click();await page.locator('[data-action="select-all"]').click();await expect(page.locator('.selectionbar strong')).toHaveText('4개 선택');
+ await page.locator('#kindFilter').selectOption('folder');await expect(page.locator('.resultrow')).toHaveCount(1);await expect(page.locator('.selectionbar strong')).toHaveText('1개 선택');
+ await page.locator('[data-action="bulk-delete"]').click();await page.locator('#modalOK').click();await expect(page.locator('.resultrow')).toHaveCount(0);await page.locator('#kindFilter').selectOption('all');await expect(page.locator('.resultrow')).toHaveCount(3);
+});
+test('이름순 and ☆ on a deck can be undone; the empty library offers both ways to make a deck',async({page})=>{
+ await open(page);await expect(page.locator('.library-start button')).toHaveText(['AI로 만들기','직접 만들기']);await expect(page.locator('.sort-tools,.layout-switch,.library-toolbar .select-toggle')).toHaveCount(0);
+ await seedState(page,{decks:[plainDeck('z','Zulu'),plainDeck('a','Alpha')],cards:[plainCard('c1','z','Q1'),plainCard('c2','z','Q2')]});const names=page.locator('.decktile h3');
+ await page.locator('[data-action="sort-library"][data-value="name"]').click();await expect(names).toHaveText(['Alpha','Zulu']);await expect(page.locator('#toast')).toContainText('이름순으로 정렬했어요');await page.locator('#toast button').click();await expect(names).toHaveText(['Zulu','Alpha']);
+ await page.locator('.decktile').filter({hasText:'Zulu'}).locator('.row-side [data-action="star"]').click();await expect(page.locator('#toast')).toContainText('카드 2장을 즐겨찾기에 넣었어요');await expect(page.locator('[data-nav="favorites"] small')).toHaveText('2');
+ await page.locator('#toast button').click();await expect(page.locator('.decktile .row-side .star-on')).toHaveCount(0);
+});
+test('trash: restoring in any ticking order puts a card back in its deck, purged rows leave the selection, a lost folder is said',async({page})=>{
+ await open(page);const c1=plainCard('c1','d','카드 하나'),d=plainDeck('d','덱 하나',{folderId:'gone'}),entry=(id,o)=>({id,deletedAt:Date.now(),selection:[],folders:[],decks:[],cards:[],ratings:{},events:[],...o});
+ const trash=[entry('t2',{decks:[{item:d,index:0}]}),entry('t1',{cards:[{item:c1,index:0,after:'',pos:1}]}),entry('t0',{decks:[{item:plainDeck('x','버릴 덱'),index:0}]}),entry('t3',{decks:[{item:plainDeck('y','떠돌이',{folderId:'gone'}),index:0}]})];
+ await seedState(page,{decks:[plainDeck('k','남은 덱')],trash});await navTo(page,'trash');const box=id=>page.locator('[data-trash-check="'+id+'"]');await expect(page.locator('.trash-bar button:disabled')).toHaveCount(3);
+ await page.locator('[data-action="restore"][data-id="t3"]').click();await expect(page.locator('#toast')).toContainText('원래 폴더가 없어 홈에 복원했어요');
+ await box('t0').check();await box('t1').check();await box('t2').check();await page.locator('[data-action="purge"][data-id="t0"]').click();await page.locator('#modalOK').click();await expect(page.locator('.trash-bar strong')).toHaveText('2개 선택');
+ await page.locator('[data-action="trash-restore-selected"]').click();await expect(page.locator('#main .empty')).toBeVisible();await navTo(page,'home');await expect(page.locator('.decktile h3').filter({hasText:'복구된 카드'})).toHaveCount(0);await expect(page.locator('.decktile').filter({hasText:'덱 하나'})).toContainText('0 / 1');
 });
