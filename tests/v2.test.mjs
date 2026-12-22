@@ -37,6 +37,12 @@ test('typed answers: spaces are ignored and A (B) accepts A, B or both',()=>{
  for(const back of ['','  ','()','넙다리뼈 ()','넙다리뼈 (femur)'])for(const typed of ['','   ',null,undefined])assert.equal(ok(back,typed),false);
  assert.equal(ok('넙다리뼈 ( )',')'),false);assert.equal(M.sameAnswer('막 부분','막부분'),true)
 });
+test('typed answers: several answers count in any order and with any separator (주관식으로 on a multi-answer card)',()=>{
+ const card={id:'m',deckId:'d',type:'mcq',front:'Q',options:['가','나','다'],correctIndices:[0,2]},v=M.studyCard({decks:[{id:'d',studySettings:{answerMode:'text'}}],cards:[card]},card);assert.deepEqual(v.answerParts,['가','다']);assert.equal(v.back,'가, 다');assert.equal(card.answerParts,undefined);
+ for(const [typed,want] of [['가, 다',true],['다, 가',true],['가,다',true],['다 / 가',true],['다\n가',true],['가',false],['가, 다, 나',false],['가, 가',false],['나, 다',false],['',false]])assert.equal(M.grade(v,typed),want,JSON.stringify(typed));
+ const d={type:'text',back:'Na+, K+ pump, 넙다리뼈 (femur)',answerParts:['Na+, K+ pump','넙다리뼈 (femur)']};assert.equal(M.grade(d,'femur, na+ k+ pump'),true);assert.equal(M.grade(d,'넙다리뼈'),false);
+ assert.equal(M.grade({type:'text',back:'가, 다'},'다, 가'),false); // a card written with one answer keeps exact grading
+});
 test('search, duplicate normalization, automatic cloze emphasis and numbers',async()=>{
  const s=await M.migrateLegacy(old);assert.equal(M.search(s,'question')[0].item.id,'c3');assert.equal(M.search(s,'한글',{kind:'card'})[0].item.id,'c1');const c={...s.cards[2],id:'copy',options:['right','wrong'],correctIndex:0};assert.equal(M.duplicateCandidates(s,c)[0].id,'c3');const t='Axillary nerve는 15~90° 구간';const spans=[{start:0,end:14},{start:t.indexOf('15'),end:t.indexOf('°')+1}];assert.ok(M.makeCloze(t,spans).includes('{{Axillary nerve}}'));assert.ok(M.makeCloze(t,spans).includes('{{15~90°}}'))
 });

@@ -27,6 +27,9 @@ function foldModeTag(el){if(!el?.classList?.contains('study-mode-tag')||!motionO
 const studyTitle=(ctx,s)=>{const d=deckFor(ctx,s),fo=s?.folderId?ctx.state.folders.find(f=>f.id===s.folderId):null,name=d?d.name:fo?fo.name:s?.deckId?'':s?.folderId?'폴더':'즐겨찾기',desc=d?String(d.description||'').trim():fo?'폴더 전체 학습 · 덱 '+folderDecks(ctx.state,fo.id).length+'개':'';if(!name)return '';const w=[...name].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1.7:1),0); /* a long title gets a smaller font instead of being cut (user 2026-12-15) */return '<div class="study-title"><h1 class="study-deck-name'+(w>36?' name-longer':w>22?' name-long':'')+'" title="'+esc(name)+'">'+esc(name)+'</h1>'+(desc?'<p class="study-deck-desc" title="'+esc(desc)+'">'+esc(desc)+'</p>':'')+'</div>'};
 const storedCard=ctx=>ctx.state.cards.find(c=>c.id===ctx.session?.ids[ctx.session.i]);
 const current=ctx=>studyCard(ctx.state,storedCard(ctx)); // as it is studied: a deck's 풀이 방식 / 실루엣 can show it as 객관식·주관식·shadow (model studyCard) — the stored card is untouched
+// A newer copy of the library arrived mid-study (app.mjs adoptState): when the card on screen is gone or was changed, the session's card is prepared and drawn again.
+export const studyCardKey=ctx=>JSON.stringify(current(ctx)||null);
+export function refreshStudyCard(ctx,before){const s=ctx.session;if(!s||studyCardKey(ctx)===before)return;const cid=s.ids[s.i];if(cid)delete s.attempts[cid];prepare(ctx);ctx.draw()}
 const copySession=s=>{const {busy,clock,prefOverride,photoOpen,jumpOpen,jumpEnter,jumpQuery,...rest}=s;return {...structuredClone(rest),visited:[...s.visited]}};
 const selection=s=>Array.isArray(s.selectedIndices)?s.selectedIndices:Number.isInteger(s.selected)&&s.selected>=0?[s.selected]:[];
 function capture(s){if(s.ids[s.i])s.attempts[s.ids[s.i]]={submitted:s.submitted,answer:s.answer,blanks:[...(s.blanks||[])],selected:s.selected,selectedIndices:[...selection(s)],opened:[...s.opened],rating:s.rating,ratingTrigger:s.ratingTrigger||'',attemptId:s.attemptId,choices:structuredClone(s.choices)}}
@@ -73,15 +76,19 @@ function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>runnin
 // 학습 포인트 (2026-12-20): 카드를 평가하면 1점, 시험 모드는 맞으면 2점·틀리면 1점 — 한 번의 학습에서 카드마다 한 번만. 튜토리얼 연습은 제외.
 const pointed=new WeakMap();
 function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(g.has(cid))return;g.add(cid);earnPoints(n,'study')}
-async function persistNow(ctx,{rating=null,draw=true,later=0}={}){
+// 암기 완료/다시 보기 whose save failed after the card had already moved on (keep): written again with this session's next save — the screen said 암기 완료 while the record stayed 봤음 for good.
+const unsaved=[];
+async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);if(rating&&c&&['known','missed'].includes(rating))award(ctx,s,c.id,1);capture(s);tick(s);
- const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen];pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
+ const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen],again=unsaved.splice(0).filter(u=>u.s===s),rate=(state,u)=>{if(!state.cards.some(x=>x.id===u.id))return;state.ratings[u.id]=u.rating;const e=state.events.find(x=>x.attemptId===u.aid);if(e)e.rating=u.rating;else state.events.push({id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0||again.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
  const seq=++saveSeq;if(later)await waitLater(later); // let the next screen / card paint and slide in before the heavy write
- if(changed)await ctx.mutate(state=>{
+ const now=Date.now();
+ if(changed)try{await ctx.mutate(state=>{
+  for(const u of again)rate(state,u); // first, so a newer answer on the same card below wins
   for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)
-  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating){state.ratings[c.id]=rating;const e=state.events.find(x=>x.attemptId===aid);if(e)e.rating=rating;else state.events.push({id:c.id,rating,time:Date.now(),attemptId:aid})}}
+  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating)rate(state,{id:c.id,rating,aid,time:now})}
   if(deckId&&seq>=savedSeq&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved;savedSeq=seq}
- },{render:false});
+ },{render:false})}catch(e){if(ctx.session===s){unsaved.push(...again);if(keep&&rating&&c)unsaved.push({s,id:c.id,rating,aid,time:now})}for(const sid of seen)pendingSeen.add(sid);throw e}
  if(draw&&ctx.session===s&&ctx.route==='study')ctx.draw()
 }
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
@@ -1022,7 +1029,7 @@ export async function studyAction(ctx,d,b,e){
   if(paint&&!s.complete&&!((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger))){paintNow();if(!document.hidden)await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))} // let the new card reach the screen before the save's heavy copy runs
   const advance=paint&&!s.complete&&(rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger);
   const lazy=!rated&&!s.complete&&(d.hold||['study-next','study-skip','study-prev','study-jump','study-strip'].includes(a));
-  if(advance){autoNext=persist(ctx,{rating:rated,draw:false,later:nextIndex(ctx,s)>=s.ids.length?0:420}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
+  if(advance){autoNext=persist(ctx,{rating:rated,draw:false,keep:true,later:nextIndex(ctx,s)>=s.ids.length?0:420}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
   else if(lazy){const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)} // just moving between cards: the position is saved a moment later, once — so cards can be flipped through back to back
   else await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
  }catch(err){if(ctx.session===s){for(const k of ['batchGraded','batchReview','batchSeen'])if(!(k in previous))delete s[k]; /* the exam was not graded after all: left set, the next try skipped grading and showed 0% */Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
