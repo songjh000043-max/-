@@ -2,6 +2,7 @@
 // the reader for its answer, and the before → after list shown before anything changes. Pure functions; app.mjs runs the windows.
 import * as M from './model.mjs';
 import {esc,icon,typeNames} from './library-ui.mjs';
+import {hasTable,explanationHtml} from './table-text.mjs';
 export const FIX_CHUNK=50; // more cards than this are offered in parts: long answers get cut off
 export const FIX_IDEAS=[['해설 짧게','해설을 두세 줄로 짧게 줄여 줘'],['해설을 표로','해설을 표로 정리해 줘'],['선지별 해설','객관식 선지마다 왜 틀렸는지 해설을 달아 줘'],['오타 고치기','오타와 띄어쓰기만 고쳐 줘'],['영어·약어 인정','주관식 정답에 영어·약어도 같이 인정해 줘']];
 const RULES=`[답하는 방법]
@@ -9,6 +10,7 @@ const RULES=`[답하는 방법]
 - 카드마다 id를 그대로 쓰고, 바뀐 항목만 적어. 예: [{"id":"1a2b3c4d","explanation":"새 해설"}]
 - 적은 항목은 통째로 바뀌어. 한 단어만 고쳐도 그 항목의 전체 글을 적어.
 - 부탁하지 않은 항목과 카드는 건드리지 마. 확실하지 않은 의학 사실은 고치지 말고 말로 알려 줘.
+- 카드를 말로 가리킬 때는 id 말고 문제의 앞부분으로 불러 줘. 나는 id를 볼 수 없어.
 - 항목을 빈 값으로 지우거나 카드를 삭제하는 건 안 돼. 필요하면 말로 알려 줘.
 - 새 카드를 더해 달라고 하면 id 없이 type·front·back까지 다 적어.
 - 답이 길어 다 못 쓰면 카드 단위로 끊어 배열을 닫고, 내가 "계속"이라고 하면 남은 카드를 새 배열로 줘.
@@ -63,25 +65,32 @@ export function wordDiff(a,b){const x=words(a),y=words(b);let s=0;while(s<x.leng
  const same=s+e+L[0],longest=Math.max(x.length,y.length),shortest=Math.min(x.length,y.length);if(longest>5&&same/longest<.55&&same/shortest<.85)return null; // mostly kept (or only added to / cut down): marked inside the text
  let i=0,j=0;while(i<p.length||j<q.length){if(i<p.length&&j<q.length&&p[i]===q[j]){push('=',p[i]);i++;j++}else if(i<p.length&&(j>=q.length||L[(i+1)*w+j]>=L[i*w+j+1])){push('-',p[i]);i++}else{push('+',q[j]);j++}}
  push('=',e?x.slice(-e).join(''):'');return out}
-function fieldHTML(f){const head='<dt>'+f.label+'</dt>';if(f.plain)return head+'<dd>'+esc(f.to)+'</dd>';
- if(!f.from)return head+'<dd><ins>'+esc(f.to)+'</ins></dd>';if(!f.to)return head+'<dd><del>'+esc(f.from)+'</del></dd>';
- const d=wordDiff(f.from,f.to);if(d)return head+'<dd>'+d.map(([k,t])=>k==='='?esc(t):k==='-'?'<del>'+esc(t)+'</del>':'<ins>'+esc(t)+'</ins>').join('')+'</dd>';
- return head+'<dd class="fix-two"><div class="fix-old">'+esc(f.from)+'</div><div class="fix-new">'+esc(f.to)+'</div></dd>'}
+// A table is shown as a table (old above new), not as rows of | marks; a new card is plain text: all of it is new, so nothing is marked.
+const shownText=t=>hasTable(t)?'<div class="fix-rich">'+explanationHtml(t)+'</div>':esc(t),blanks=t=>t.replace(/\{\{([^{}]+)\}\}/g,'[$1]');
+function fieldHTML(f,fresh){const head='<dt>'+f.label+'</dt>';if(f.plain)return head+'<dd>'+esc(f.to)+'</dd>';
+ if(f.label==='문제')f={...f,from:blanks(f.from),to:blanks(f.to)};if(fresh)return head+'<dd>'+shownText(f.to)+'</dd>';
+ const table=hasTable(f.from)||hasTable(f.to);
+ if(!f.from)return head+'<dd>'+(table?'<div class="fix-new">'+shownText(f.to)+'</div>':'<ins>'+esc(f.to)+'</ins>')+'</dd>';if(!f.to)return head+'<dd><del>'+esc(f.from)+'</del></dd>';
+ const d=table?null:wordDiff(f.from,f.to);if(d)return head+'<dd>'+d.map(([k,t])=>k==='='?esc(t):k==='-'?'<del>'+esc(t)+'</del>':'<ins>'+esc(t)+'</ins>').join('')+'</dd>';
+ return head+'<dd class="fix-two"><div class="fix-old">'+shownText(f.from)+'</div><div class="fix-new">'+shownText(f.to)+'</div></dd>'}
 const plainText=t=>String(t||'').replace(/\{\{([^{}]+)\}\}/g,'[$1]').replace(/\s+/g,' ').trim();
 const styled=(c,k)=>/<(?!br\s*\/?>)[a-z]/i.test(c[k+'Html']||'');
 // items: [{before,after,no,error}] in the order they will be saved. The checkbox value is the index in that order.
 export function reviewHTML(items,{note=''}={}){
+ const order=items.map((_,i)=>i).sort((a,b)=>!items[a].before-!items[b].before||(items[a].before?items[a].no-items[b].no:0)||a-b),fresh=items.filter(x=>!x.before).length;let head=fresh<items.length;
  return (note?'<p class="fix-note">'+esc(note)+'</p>':'')+'<div class="fix-head"><label class="fix-all"><input type="checkbox" id="fixAll" checked> <span id="fixCount"></span></label><span class="fix-key" aria-hidden="true"><del>지워지는 글</del> <ins>새로 들어가는 글</ins></span></div><ul class="fix-list">'
- +items.map((x,i)=>{const c=x.after,title=plainText(M.cardInfo(x.before||c)||c.front)||'사진 카드',fs=x.before?changedFields(x.before,c):changedFields({type:c.type},c),lost=x.before&&['front','back'].filter(k=>styled(x.before,k)&&!styled(c,k));
-  return '<li class="fix-item'+(x.error?' bad':'')+'"><label class="fix-title"><input type="checkbox" data-fix="'+i+'" '+(x.error?'disabled':'checked')+'><span class="fix-no">'+(x.before?'#'+x.no:'새 카드')+'</span><b class="ellipsis">'+esc(title)+'</b></label>'
-   +(x.error?'<p class="fix-error">넣을 수 없어요 · '+esc(x.error)+'</p>':'')+'<dl>'+(fs.map(fieldHTML).join('')||'<dt>형식</dt><dd>보이는 내용은 같아요</dd>')+'</dl>'+(lost?.length?'<p class="fix-lost">'+lost.map(k=>k==='front'?'문제':'정답').join('·')+'의 굵은 글씨·색 같은 서식은 빠져요</p>':'')+'</li>'}).join('')+'</ul>'}
+ +order.map(i=>{const x=items[i],c=x.after,info=plainText(M.cardInfo(x.before||c)),ask=plainText((x.before||c).front),title=info||ask||'사진 카드',group=!x.before&&head?(head=false,'<li class="fix-group">새로 추가되는 카드 '+fresh+'장</li>'):'',fs=x.before?changedFields(x.before,c):changedFields({type:c.type},c),lost=x.before&&['front','back'].filter(k=>styled(x.before,k)&&!styled(c,k));
+  return group+'<li class="fix-item'+(x.error?' bad':'')+(x.before?'':' fresh')+'"><label class="fix-title"><input type="checkbox" data-fix="'+i+'" data-kind="'+(x.before?'edit':'new')+'" '+(x.error?'disabled':'checked')+'><span class="fix-no">'+(x.before?'#'+x.no:'새 카드')+'</span><b class="ellipsis">'+esc(title)+'</b></label>'
+   +(x.before&&info&&ask&&info!==ask?'<p class="fix-q ellipsis">'+esc(ask)+'</p>':'')+(x.error?'<p class="fix-error">넣을 수 없어요 · '+esc(x.error)+'</p>':'')+'<dl>'+(fs.filter(f=>x.before||f.label!=='제목'||plainText(f.to)!==title).map(f=>fieldHTML(f,!x.before)).join('')||'<dt>형식</dt><dd>보이는 내용은 같아요</dd>')+'</dl>'+(lost?.length?'<p class="fix-lost">'+lost.map(k=>k==='front'?'문제':'정답').join('·')+'의 굵은 글씨·색 같은 서식은 빠져요</p>':'')+'</li>'}).join('')+'</ul>'}
 /* ---------- the guide window ---------- */
-export function fixGuideHTML({name,count,photos,ask='',copied=false,answer='',from=0}){
+const AI_SITES=[['ChatGPT','https://chatgpt.com/'],['Claude','https://claude.ai/new'],['Gemini','https://gemini.google.com/app']];
+export const partRange=(i,count)=>(i*FIX_CHUNK+1)+'–'+Math.min(count,(i+1)*FIX_CHUNK)+'번';
+export function fixGuideHTML({name,count,photos,ask='',copied=false,answer='',from=0,done=[]}){
  const parts=Math.ceil(count/FIX_CHUNK),n=(k,cls,body)=>'<li class="ai-step'+cls+'" data-step="'+k+'"><span class="ai-n">'+k+'</span><div class="ai-body">'+body+'</div></li>';
  return '<p class="ai-intro">‘'+esc(name)+'’ · 카드 '+count+'장</p><div class="ai-steps ai-steps-named fix-steps"><ol>'
  +n(1,'','<b>무엇을 고칠까요?</b><textarea id="fixAsk" rows="2" placeholder="예: 해설을 두세 줄로 짧게 줄여 줘" aria-label="AI에게 할 부탁">'+esc(ask)+'</textarea><div class="fix-ideas">'+FIX_IDEAS.map(([l,t])=>'<button type="button" data-idea="'+esc(t)+'">'+esc(l)+'</button>').join('')+'</div>')
- +n(2,copied?' done':'','<b>AI에게 보낼 글 복사</b><small>부탁 · 카드 내용 · 답하는 방법이 한 번에 복사돼요</small>'+(parts>1?'<label class="fix-part">보낼 카드 <select id="fixPart"><option value="all">전체 '+count+'장</option>'+Array.from({length:parts},(_,i)=>'<option value="'+i+'" '+(i===from?'selected':'')+'>'+(i*FIX_CHUNK+1)+'–'+Math.min(count,(i+1)*FIX_CHUNK)+'번</option>').join('')+'</select><small>많으면 AI 답이 끊겨요. '+FIX_CHUNK+'장씩 나눠 보내는 걸 추천해요</small></label>':'')
-  +'<div class="fix-row"><button type="button" class="primary with-icon" id="fixCopy">'+icon('copy')+'<span>복사</span></button><button type="button" class="fix-link" id="fixFile">파일로 받기</button></div>')
- +n(3,'','<b>평소 쓰는 AI 채팅에 붙여넣고 보내기</b><small>ChatGPT·Claude·Gemini 아무거나 괜찮아요. 카드 파일은 따로 안 올려도 돼요'+(photos?'. 사진은 보내지 않지만 카드에는 그대로 남아요':'')+'</small>')
- +n(4,'','<b>AI 답을 통째로 가져오기</b><small>바로 바뀌지 않아요. 무엇이 바뀌는지 먼저 보여 드려요</small><textarea id="fixAnswer" rows="3" placeholder="AI 답을 여기에 붙여넣기" aria-label="AI 답">'+esc(answer)+'</textarea><div class="fix-row"><button type="button" class="with-icon" id="fixPaste">'+icon('copy')+'<span>붙여넣기</span></button><label class="fix-link" for="fixUpload">파일로 받았어요<input id="fixUpload" type="file" accept=".json,.txt,application/json" aria-label="AI가 준 파일"></label></div>')
+ +n(2,copied?' done':'','<b>AI에게 보낼 글 복사</b><small>부탁 · 카드 내용 · 답하는 방법이 한 번에 복사돼요</small>'+(parts>1?'<div class="fix-part"><span>보낼 카드</span><div class="fix-chips" role="group" aria-label="보낼 카드">'+Array.from({length:parts},(_,i)=>'<button type="button" data-part="'+i+'" class="'+(i===from?'on':'')+(done.includes(i)?' sent':'')+'" aria-pressed="'+(i===from)+'"'+(done.includes(i)?' title="이미 고친 묶음"':'')+'>'+partRange(i,count)+'</button>').join('')+'<button type="button" data-part="all" aria-pressed="false">전체 '+count+'장</button></div><small>'+FIX_CHUNK+'장씩 '+parts+'번에 나눠 보내요. 한꺼번에 보내면 AI 답이 중간에 끊길 수 있어요</small></div>':'')
+  +'<div class="fix-row"><button type="button" class="primary with-icon" id="fixCopy">'+icon('copy')+'<span>복사</span></button><button type="button" class="fix-link" id="fixFile">복사 대신 파일로 저장</button></div>')
+ +n(3,'','<b>AI 채팅에 붙여넣고 보내기</b><small>평소 쓰는 AI 아무거나 괜찮아요'+(photos?'. 사진은 AI에게 안 보내고, 카드에는 그대로 있어요':'')+'</small><div class="fix-open"><span>바로 열기</span>'+AI_SITES.map(([l,u])=>'<a href="'+u+'" target="_blank" rel="noopener" aria-label="'+l+' 열기 (새 창)">'+l+'</a>').join('')+'</div>')
+ +n(4,'','<b>AI 답을 통째로 가져오기</b><small>바로 바뀌지 않아요. 무엇이 바뀌는지 먼저 보여 드려요</small><textarea id="fixAnswer" rows="3" placeholder="AI 답을 여기에 붙여넣기" aria-label="AI 답">'+esc(answer)+'</textarea><div class="fix-row"><button type="button" class="with-icon" id="fixPaste">'+icon('paste')+'<span>붙여넣기</span></button><label class="fix-link" for="fixUpload">답 파일 올리기<input id="fixUpload" type="file" accept=".json,.txt,application/json" aria-label="AI가 준 파일"></label></div>')
  +'</ol></div>'}

@@ -11,7 +11,7 @@ import {bindShelf,shelfAction,shelfInput,shelfChange,historySnapshot,pushHistory
 import {initAccount} from './account.mjs';
 import {printDecks} from './print-export.mjs';
 import {AI_FORMAT_PROMPT,AI_ASK,AI_GUIDE} from './ai-format.mjs';
-import {FIX_CHUNK,fixCards,fixText,answerCards,reviewHTML,fixGuideHTML} from './ai-fix.mjs';
+import {FIX_CHUNK,fixCards,fixText,answerCards,reviewHTML,fixGuideHTML,partRange} from './ai-fix.mjs';
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {initTour} from './tutorial.mjs';
@@ -474,7 +474,7 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
  const S=[['make','카드 만들기',[
   L('AI로 만들기','<b>새 덱 → AI로 만들기</b>: ① 형식 복사 → ② ChatGPT·Claude에 강의안과 함께 붙여넣기 → ③ AI가 준 JSON 코드를 붙여넣으면 바로 새 덱.'),
   L('파일로','PDF·JSON·CSV는 같은 창 아래 칸에 올리거나 <b>홈 화면에 끌어다 놓기</b>. 덱 이름은 파일 이름.'),
-  L('AI로 고치기','덱의 <b>내보내기</b>나 덱 편집에 있어요. 부탁을 적고 <b>복사</b>하면 카드 내용과 부탁이 같이 복사돼요. AI 답을 붙여넣으면 <b>바뀌는 내용</b>을 먼저 보여 주고, 고른 카드만 고쳐요. 학습 기록은 그대로. 몇 장만 고치려면 덱 편집에서 <b>선택</b>한 뒤 누르세요.'),
+  L('AI로 고치기','덱의 <b>내보내기</b>나 덱 편집에 있어요(컴퓨터에선 덱 줄의 ✦ 아이콘으로도). 부탁을 적고 <b>복사</b>하면 카드 내용과 부탁이 같이 복사돼요. <b>바로 열기</b>로 ChatGPT·Claude·Gemini를 열어 붙여넣고, AI 답을 통째로 가져오면 <b>바뀌는 내용</b>을 먼저 보여 줘요. 고칠 카드와 새로 추가되는 카드를 따로 세고, 표는 표 모양으로 보여 주며, 체크한 카드만 바뀌어요. 학습 기록은 그대로. 50장이 넘는 덱은 50장씩 나눠 보내고, 끝낸 묶음엔 ✓가 붙어요. 몇 장만 고치려면 덱 편집에서 <b>선택</b>한 뒤 누르세요.'),
   L('JSON 파일로 고치기','덱 편집에서 JSON을 다시 올려도 돼요. 이미 있는 카드는 새로 생기지 않고 <b>고쳐져요</b>(내보낸 파일의 id로, 없으면 똑같은 문제 글로 찾아요). 파일에 없는 카드는 안 지워져요.'),
   L('직접 쓰기','덱 편집의 <b>카드 직접 작성</b>·<b>다른 덱에서 가져오기</b>. 사진은 Ctrl+V로 붙여넣기.'),
   L('넣을 수 있는 것','문제·해설의 <b>표</b>(엑셀에서 복사해 붙여넣기), 선지별 사진·해설, 음원·동영상(30MB까지), 카드 맨 위 <b>카드 제목</b>.')]],
@@ -487,13 +487,13 @@ function guide(){const L=(t,d)=>'<li><b>'+t+'</b><span>'+d+'</span></li>',K=(k,d
   L('해설 칸','넓은 화면에선 오른쪽 칸에. 가운데 바를 끌어 크기 조절, 바의 화살표나 <b>F</b>로 접기.'),
   L('학습 포인트','카드를 학습하면 포인트가 쌓여요 — <b>학습 모드</b>는 카드마다 1점, <b>시험 모드</b>는 맞은 카드 2점·틀린 카드 1점. 왼쪽 메뉴 아래에서 지금 포인트를 볼 수 있고, 게임 같은 곳에 써요. 게임 모드에선 카드 옆 게임창에서 바로. 같은 계정이면 컴퓨터와 폰에서 쌓은 포인트가 합쳐져요.'),
   L('게임 모드','설정에서 켜면 왼쪽 메뉴에 게임이 생겨요. 컴퓨터에선 <b>학습 화면 옆에 게임창</b>이 나란히 — 사이의 바를 끌어 크기 조절, 위의 게임창 버튼으로 숨기기·다시 보이기. 게임은 하던 그대로 이어져요.'),
-  L('다른 방식으로 풀기','덱 줄을 눌러 <b>객관식 모드</b>(보기 4·5·15개나 직접 입력. 주관식 카드는 같은 덱의 다른 정답으로 보기를 만들고, 이미 객관식인 카드도 그 개수에 맞춰요)·<b>주관식 모드</b>(객관식도 보기 없이 답을 떠올려요)·<b>실루엣 모드</b>(문제 사진을 그림자만 남기고 맞혀요, 흰 배경은 자동으로 지워요). 카드는 그대로, 학습 중 위의 <b>주관식 모드 ✕</b> 같은 표시에서 ✕를 누르면 원래대로, <b>객관식 모드 5지</b>를 누르면 보기 개수를 바꿔요.'),
+  L('다른 방식으로 풀기','덱 줄을 누르면 <b>▶ 이어서 학습</b> 옆에 <b>객관식으로</b>(보기 4·5·15개나 직접 입력. 주관식 카드는 같은 덱의 다른 정답으로 보기를 만들고, 이미 객관식인 카드도 그 개수에 맞춰요)·<b>주관식으로</b>(객관식도 보기 없이 답을 떠올려요)·<b>실루엣으로</b>(문제 사진을 그림자만 남기고 맞혀요, 흰 배경은 자동으로 지워요)가 한 줄로 붙어 있어요. 어느 것을 눌러도 하던 곳부터 이어서 풀어요. 카드는 그대로, 학습 중 위의 <b>주관식 모드 ✕</b> 같은 표시에서 ✕를 누르면 원래대로, <b>객관식 모드 5지</b>를 누르면 보기 개수를 바꿔요.'),
   L('三 학습 옵션','자동 이동·카드 랜덤 순서·선지 섞기, 공유·수정·삭제.'),
   L('학습 모드 · 시험 모드','덱 편집의 <b>모드</b>에서 골라요. <b>학습 모드</b>(개별 채점)는 문제마다 바로 정답과 해설을, <b>시험 모드</b>(일괄 채점)는 끝까지 풀고 한꺼번에 채점해 정오표를 보여 줘요.'),
   L('▶ 이어서 학습','아직 평가 안 한 카드부터, 카드 번호 그대로. 위치 버튼(3 / 20)을 누르면 카드 목록.'),
   L('휴대폰','한 화면에 맞춰지고, 카드를 옆으로 밀어 넘겨요. 긴 해설은 접혀 있어요.')]],
  ['organize','정리하기',[
-  L('덱 줄 누르기','아래로 <b>▶ 이어서 학습 · ↺ 처음부터 · 오답 복습</b>과 학습 모드(객관식·주관식·실루엣). 열린 줄에서 제목·설명을 누르면 그 자리에서 수정.'),
+  L('덱 줄 누르기','아래로 <b>▶ 이어서 학습</b>(옆에 객관식으로·주관식으로·실루엣으로)<b> · ↺ 처음부터 · 오답 복습</b>. 열린 줄에서 제목·설명을 누르면 그 자리에서 수정.'),
   L('숨은 버튼','줄 끝 <b>三</b>(또는 줄을 왼쪽으로 밀기): 즐겨찾기·랜덤·색상·복사·복제·내보내기·초기화·삭제.'),
   L('꾹 누르기','색이 차오르면 선택 모드 — 여러 개를 골라 이동·묶기·합치기·내보내기·삭제. 그냥 끌면 순서 바꾸기.'),
   L('폴더','폴더째 <b>▶ 학습</b>·<b>오답 복습</b>(하위 폴더까지). 덱을 끌어 폴더나 위 경로에 놓으면 옮겨져요.'),
@@ -584,6 +584,7 @@ async function onAction(d,b,e){
  case'deck-random':{let on=false;await mutate(s=>{const x=s.decks.find(v=>v.id===id);if(!x)return;on=!prefs(s,x).random;x.studySettings={...(x.studySettings||{}),random:on}});toast(on?'카드 랜덤 순서를 켰어요.':'카드 랜덤 순서를 껐어요 · 덱 순서대로.');break}
 case'study':case'study-as':case'study-recent':closeMcqPick();if(d.as!==undefined)await studyAs(id,d.as,Number(d.count)||0);await startDeckStudy(ctx,id,d.mode||'continue');break;
    case'study-mcq-pick':toggleMcqPick(b);break;
+   case'deck-ai-fix':await aiFix(id);break;
    case'study-mcq-custom':{const box=b.closest('.mcq-pick'),inp=box?.querySelector('input'),n=Math.round(Number(inp?.value));if(!(n>=2&&n<=30)){ctx.toast('보기 개수는 2~30개로 정해 주세요.');inp?.focus();break}closeMcqPick();if(ctx.route==='study'){await studyAction(ctx,{action:'study-answer-mode',mode:'mcq',count:n});break}await studyAs(d.id,'mcq',n);await startDeckStudy(ctx,d.id,'continue');break}
  case'star-study':await startStudy(ctx,favoriteCards(ctx.state),d.mode);break;case'sort-favorites':if(FAV_SORTS.some(([k])=>k===d.value)&&ctx.state.settings.favSort!==d.value)await mutate(s=>{s.settings.favSort=d.value});break;case'study-folder':await startFolderStudy(ctx,d.id,d.mode||'continue');break;
  case'home-group-folder':{
@@ -841,7 +842,7 @@ function bindWorkshopSticky(){workshopSticky?.disconnect();workshopSticky=null;c
 let creatingDirect=false;
 // 새 덱 opens a light menu under the button: 파일 첨부 / 직접 만들기 (user 2026-12-20). It lives in the DOM only — any redraw drops it.
 function closeDeckMenu(){const m=main.querySelector('.deck-menu');if(!m)return;main.querySelector('#newDeck')?.setAttribute('aria-expanded','false');m.classList.add('closing');setTimeout(()=>m.remove(),140)}
-// 학습 모드 (2026-12-20): ▶ 이어서·↺ 처음부터·오답 복습 study the cards as made; 객관식으로 · 주관식으로 · 실루엣으로 학습 study them in that form.
+// 학습 방식 (2026-12-20, joined into one row 2026-12-23): ▶ 이어서·↺ 처음부터·오답 복습 study the cards as made; 객관식으로 · 주관식으로 · 실루엣으로 continue the same study in that form.
 // Only the deck's own studySettings change (answerMode · silhouette · choiceCount), and only when they differ.
 async function studyAs(id,as,count){const x=ctx.state.decks.find(v=>v.id===id);if(!x)return;const p={...(x.studySettings||{})},before=JSON.stringify(p);
  if(as==='mcq'||as==='text')p.answerMode=as;else delete p.answerMode;if(as==='silhouette')p.silhouette=true;else delete p.silhouette;if(as==='mcq'&&count>=2&&count<=30)p.choiceCount=count;
@@ -1047,53 +1048,60 @@ async function applyImport(w){const d=w.workshop,entry=d.attachments?.find(x=>x.
 // ---------- AI로 고치기 (user 2026-12-22): guide window → before/after window → saved. From the home the cards are saved right away (with 실행 취소);
 // inside the deck editor they go into the draft like any other edit. Nothing changes until the before/after window is confirmed.
 async function reviewRows(state,rows,{ok='고치기',cancel='뒤로',note=''}={}){const items=reviewItems(state,rows);
- return ask('바뀌는 내용',reviewHTML(items,{note}),{ok,cancel,onOpen:()=>{const body=$('#modalBody'),boxes=[...body.querySelectorAll('[data-fix]:not(:disabled)')],all=body.querySelector('#fixAll');body.classList.add('fix-body');
-  const sync=()=>{const on=boxes.filter(b=>b.checked).length;body.querySelector('#fixCount').textContent=on===boxes.length?on+'장 모두':boxes.length+'장 중 '+on+'장';$('#modalOK').textContent=on?on+'장 '+ok:ok;$('#modalOK').disabled=!on;all.checked=on===boxes.length&&on>0;all.indeterminate=on>0&&on<boxes.length;for(const b of boxes)b.closest('.fix-item').classList.toggle('off',!b.checked)};
+ return ask('바뀌는 내용',reviewHTML(items,{note}),{ok,cancel,onOpen:()=>{const body=$('#modalBody'),boxes=[...body.querySelectorAll('[data-fix]:not(:disabled)')],all=body.querySelector('#fixAll');body.classList.add('fix-body');dialog.scrollTop=0; /* the guide before it may have been scrolled down */
+  const kinds=list=>{const add=list.filter(b=>b.dataset.kind==='new').length;return [list.length-add,add]},[allEdit,allNew]=kinds(boxes);
+  const sync=()=>{const picked=boxes.filter(b=>b.checked),on=picked.length,[e,a]=kinds(picked);body.querySelector('#fixCount').textContent=on===boxes.length?[allEdit?'고칠 카드 '+allEdit+'장':'',allNew?'새 카드 '+allNew+'장':''].filter(Boolean).join(' · '):boxes.length+'장 중 '+on+'장 고름';$('#modalOK').textContent=e&&a?e+'장 고치고 '+a+'장 추가':a?a+'장 추가':e?e+'장 '+ok:ok;$('#modalOK').disabled=!on;all.checked=on===boxes.length&&on>0;all.indeterminate=on>0&&on<boxes.length;for(const b of boxes)b.closest('.fix-item').classList.toggle('off',!b.checked)};
   all.onchange=()=>{for(const b of boxes)b.checked=all.checked;sync()};body.querySelector('.fix-list').onchange=sync;sync()},
   readValues:()=>new Set([...$('#modalBody').querySelectorAll('[data-fix]:checked')].map(b=>Number(b.dataset.fix)))})}
-const fixMemory=new Map(); // per deck, until the page closes: the request, what was copied, an answer that was not used yet
+const fixMemory=new Map(); // per deck, until the page closes: the request, what was copied, an answer that was not used yet, the parts already done
+const fixedText=rows=>{const e=rows.filter(r=>r.cardId).length,a=rows.length-e;return e&&a?'카드 '+e+'장을 고치고 '+a+'장을 추가했어요.':a?'카드 '+a+'장을 추가했어요.':'카드 '+e+'장을 고쳤어요.'};
 async function readFixAnswer(state,deckId,text){
  if(/\[답하는 방법\]/.test(text)&&/\[카드\]/.test(text)){toast('AI에게 보낼 글이 그대로 들어왔어요. AI가 준 답을 복사해 주세요.');return null}
- const r=answerCards(text);if(!r.cards.length){toast(r.cut||r.broken?'AI 답의 JSON이 깨져 있어요. AI에게 “JSON만 다시 줘”라고 해 보세요.':'카드 JSON을 찾지 못했어요. AI 답 전체를 복사해서 붙여넣어 주세요.');return null}
+ const r=answerCards(text);if(!r.cards.length){toast(r.cut||r.broken?'AI 답의 JSON이 깨져 있어요. AI에게 “JSON만 다시 줘”라고 해 보세요.':'고친 카드가 든 답이 아니에요. AI가 되물었다면 채팅에서 대답한 뒤, 카드가 담긴 답을 통째로 복사해 오세요.');return null}
  const h={state,deckId,bulk:null};await importData(h,JSON.stringify(r.cards),{show:false,fix:true});const sum=h.bulk.importSummary;
  if(!h.bulk.rows.length){toast(sum.missing===r.cards.length?'이 덱의 카드가 아니에요. 다른 덱의 답인지 확인해 주세요.':'바뀐 카드가 없어요.');return null}
  return {rows:h.bulk.rows,note:[r.cut?'AI 답이 중간에 끊겨 끝까지 온 카드만 읽었어요. AI에게 “계속”이라고 하고 나머지도 넣어 주세요.':'',r.broken?'형식이 깨진 카드 '+r.broken+'장은 읽지 못했어요.':'',sum.missing?'이 덱에 없는 카드 '+sum.missing+'장은 뺐어요.':''].filter(Boolean).join(' ')}}
-async function fixGuide({state,deckId,name,ids,mem}){let result=null,busy=false;const photos=state.cards.some(c=>ids.includes(c.id)&&M.cardRefs(c).length);
+async function fixGuide({state,deckId,name,ids,mem}){let result=null,busy=false,back=()=>{},blur=()=>{};const photos=state.cards.some(c=>ids.includes(c.id)&&M.cardRefs(c).length);
  await ask('AI로 카드 고치기',fixGuideHTML({name,count:ids.length,photos,...mem}),{info:true,onOpen:()=>{const body=$('#modalBody'),q=s=>body.querySelector(s),askBox=q('#fixAsk'),box=q('#fixAnswer'),step=k=>q('.ai-step[data-step="'+k+'"]'),pasteBtn=q('#fixPaste');body.classList.add('fix-body');
   const label=()=>{pasteBtn.querySelector('span').textContent=box.value.trim()?'바뀌는 내용 보기':'붙여넣기';pasteBtn.querySelector('svg').style.display=box.value.trim()?'none':''};
-  const phase=()=>{const sent=mem.copied;step(1).classList.toggle('done',sent);step(2).classList.toggle('done',sent);step(4).classList.toggle('now',sent);q('#fixCopy').classList.toggle('primary',!sent);q('#fixCopy span').textContent=sent?'다시 복사':'복사';pasteBtn.classList.toggle('primary',sent)};
-  const text=()=>{const part=q('#fixPart')?.value,list=part&&part!=='all'?ids.slice(part*FIX_CHUNK,(+part+1)*FIX_CHUNK):ids;mem.part=part;return {n:list.length,body:fixText({name,ask:mem.ask,cards:fixCards(state,list)})}};
-  const sent=message=>{mem.copied=true;phase();toast(message);step(3).scrollIntoView({block:'nearest',behavior:'smooth'})};
+  const phase=()=>{const sent=mem.copied,got=!!box.value.trim(),back=sent&&(mem.back||got);step(1).classList.toggle('done',sent);step(2).classList.toggle('done',sent);step(3).classList.toggle('now',sent&&!back);step(3).classList.toggle('done',back);step(4).classList.toggle('now',back||got);q('#fixCopy').classList.toggle('primary',!sent);q('#fixCopy span').textContent=sent?'다시 복사':'복사';pasteBtn.classList.toggle('primary',back||got)};
+  const grow=()=>{askBox.style.height='auto';askBox.style.height=Math.min(220,askBox.scrollHeight+2)+'px'}; // the whole request stays readable (it used to be cut through the second line on a phone)
+  const chips=[...body.querySelectorAll('.fix-chips [data-part]')];for(const c of chips)c.onclick=()=>{for(const x of chips){x.classList.toggle('on',x===c);x.setAttribute('aria-pressed',x===c)}if(mem.copied){mem.copied=mem.back=false;phase()}};
+  const text=()=>{const part=chips.find(c=>c.classList.contains('on'))?.dataset.part,list=part&&part!=='all'?ids.slice(part*FIX_CHUNK,(+part+1)*FIX_CHUNK):ids;mem.part=part;return {n:list.length,body:fixText({name,ask:mem.ask,cards:fixCards(state,list)})}};
+  const sent=message=>{mem.copied=true;mem.back=false;away=false;phase();toast(message);step(3).scrollIntoView({block:'nearest',behavior:'smooth'})};
   const take=async value=>{if(busy)return;busy=true;try{const r=await readFixAnswer(state,deckId,value);if(r&&dialog.open){result=r;hideToast();dialog.close('ok')}}catch(err){fail(err)}finally{busy=false}};
-  askBox.oninput=()=>{mem.ask=askBox.value;if(mem.copied){mem.copied=false;phase()}};
+  askBox.oninput=()=>{mem.ask=askBox.value;grow();if(mem.copied){mem.copied=mem.back=false;phase()}};
+  let away=false;back=()=>{if(document.visibilityState!=='visible')away=true;else if(away&&mem.copied&&!mem.back){mem.back=true;phase();step(4).scrollIntoView({block:'nearest',behavior:'smooth'})}};blur=()=>{away=true};addEventListener('focus',back);addEventListener('blur',blur);document.addEventListener('visibilitychange',back);
   body.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{const t=b.dataset.idea,now=askBox.value.trim();if(!now.includes(t))askBox.value=now?now+'\n'+t:t;askBox.oninput()});
-  q('#fixCopy').onclick=async()=>{const t=text();if(await copyText(t.body))sent('카드 '+t.n+'장과 부탁을 복사했어요. AI 채팅에 붙여넣으세요.');else toast('복사하지 못했어요. ‘파일로 받기’를 써 보세요.')};
+  q('#fixCopy').onclick=async()=>{const t=text();if(await copyText(t.body))sent('카드 '+t.n+'장과 부탁을 복사했어요. AI 채팅에 붙여넣으세요.');else toast('복사하지 못했어요. ‘복사 대신 파일로 저장’을 써 보세요.')};
   q('#fixFile').onclick=()=>{const t=text();downloadText(t.body,name+' - AI에게 보낼 글');sent('파일을 받았어요. AI 채팅에 올리고 “파일대로 해 줘”라고 하세요.')};
-  box.oninput=()=>{mem.answer=box.value;label()};box.addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if(!t)return;e.preventDefault();box.value=t;box.oninput();take(t)});
+  box.oninput=()=>{mem.answer=box.value;label();phase()};box.addEventListener('paste',e=>{const t=e.clipboardData?.getData('text');if(!t)return;e.preventDefault();box.value=t;box.oninput();take(t)});
   pasteBtn.onclick=async()=>{if(!box.value.trim()){let t='';try{t=await navigator.clipboard.readText()}catch{}if(!t.trim()){box.focus();toast('칸에 AI 답을 붙여넣어 주세요.');return}box.value=t;box.oninput()}take(box.value)};
   const file=async f=>{if(!f)return;box.value=await f.text();box.oninput();take(box.value)};q('#fixUpload').onchange=e=>file(e.target.files[0]);
   body.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();box.classList.add('drop-target')}};body.ondragleave=()=>box.classList.remove('drop-target');body.ondrop=e=>{box.classList.remove('drop-target');if(e.dataTransfer.files.length){e.preventDefault();file(e.dataTransfer.files[0])}};
-  phase();label()}});
- const b=$('#modalBody');b.ondragover=b.ondragleave=b.ondrop=null;return result}
+  phase();label();grow()}});
+ removeEventListener('focus',back);removeEventListener('blur',blur);document.removeEventListener('visibilitychange',back);const b=$('#modalBody');b.ondragover=b.ondragleave=b.ondrop=null;return result}
 async function aiFix(deckId,{w=null,ids=null}={}){if(ctx.locked||dialog.open)return;
  if(!w&&ctx.drafts.some(x=>x.kind==='deck'&&x.existing&&x.deckId===deckId)){await openWorkshop(deckId);if(!ctx.work)return;toast('저장하지 않은 편집이 남아 있어 덱 편집에서 열었어요.');w=ctx.work}
  if(w&&(w.bulk||w.workshop.attachments?.length)){toast('작성 중인 카드나 첨부파일을 먼저 저장하거나 닫으세요.');return}
  const st=()=>w?w.state:ctx.state,pick=()=>st().cards.filter(c=>c.deckId===deckId&&(!ids||ids.has(c.id))).map(c=>c.id),deck=st().decks.find(d=>d.id===deckId);if(!deck)return;if(!pick().length){toast('고칠 카드가 없어요.');return}
- const name=String(w?.workshop.name||deck.name).trim()||'덱';let mem=fixMemory.get(deckId);if(!mem)fixMemory.set(deckId,mem={ask:'',copied:false,answer:'',from:0});
+ const name=String(w?.workshop.name||deck.name).trim()||'덱';let mem=fixMemory.get(deckId);if(!mem)fixMemory.set(deckId,mem={ask:'',copied:false,back:false,answer:'',from:0,done:[]});
  for(;;){const r=await fixGuide({state:st(),deckId,name,ids:pick(),mem});if(!r)return;
-  const keep=await reviewRows(st(),r.rows,{note:r.note});if(!keep)continue;
-  try{const rows=r.rows.filter((_,i)=>keep.has(i));if(w){if(ctx.work!==w)return;await fixInDraft(w,rows)}else if(!await fixInLibrary(deckId,rows))continue}catch(err){fail(err);continue}
-  mem.answer='';mem.copied=false;if(mem.part&&mem.part!=='all')mem.from=Math.min(+mem.part+1,Math.ceil(pick().length/FIX_CHUNK)-1);return}}
-async function fixInDraft(w,rows){w.bulk={deckId:w.deckId,edit:false,rows};try{await bulkAction(w,{action:'bulk-save',direct:true})}finally{w.bulk=null}await w.persistDrafts();w.selected.clear();w.selectMode=false;w.draw();toast('카드 '+rows.length+'장을 고쳤어요. ‘변경사항 저장’을 눌러야 끝나요.')}
-async function fixInLibrary(deckId,rows){const draft=makeWorkshop(ctx.state,null,deckId),opts={includeShared:!!ctx.sharedDrive?.isAdmin};await saveRows(draft.workspace,rows);
+  const keep=await reviewRows(st(),r.rows,{note:[r.note,w?'고친 뒤 ‘변경사항 저장’을 눌러야 덱에 저장돼요.':''].filter(Boolean).join(' ')});if(!keep)continue;
+  // sent in parts: the part just done is ticked and the next one is ready when the window is opened again
+  const parts=Math.ceil(pick().length/FIX_CHUNK),part=mem.part&&mem.part!=='all'?+mem.part:-1,done=part>=0?[...new Set([...mem.done,part])]:mem.done,next=part>=0?Array.from({length:parts},(_,i)=>i).find(i=>!done.includes(i)):undefined,more=next===undefined?'':' 다음은 '+partRange(next,pick().length)+' 차례예요.';
+  try{const rows=r.rows.filter((_,i)=>keep.has(i));if(w){if(ctx.work!==w)return;await fixInDraft(w,rows,more)}else if(!await fixInLibrary(deckId,rows,more))continue}catch(err){fail(err);continue}
+  mem.answer='';mem.copied=mem.back=false;mem.done=done;if(next!==undefined)mem.from=next;return}}
+async function fixInDraft(w,rows,more=''){w.bulk={deckId:w.deckId,edit:false,rows};try{await bulkAction(w,{action:'bulk-save',direct:true})}finally{w.bulk=null}await w.persistDrafts();w.selected.clear();w.selectMode=false;w.draw();toast(fixedText(rows)+' ‘변경사항 저장’을 눌러야 끝나요.'+more)}
+async function fixInLibrary(deckId,rows,more=''){const draft=makeWorkshop(ctx.state,null,deckId),opts={includeShared:!!ctx.sharedDrive?.isAdmin};await saveRows(draft.workspace,rows);
  const plan=workshopLinkedPlan(ctx.state,draft,opts),targets=await chooseLinkedDecks(plan,deckId,draft.name);if(targets===null)return false;
  const had=new Set(ctx.state.cards.map(c=>c.id)),touched=new Set([...rows.map(r=>r.cardId).filter(Boolean),...plan.flatMap(p=>p.targets).filter(t=>targets.includes(t.deckId)).map(t=>t.id)]),before=new Map(ctx.state.cards.filter(c=>touched.has(c.id)).map(c=>[c.id,structuredClone(c)]));
  await mutate(s=>{commitWorkshop(s,draft);M.applyLinkedEdits(s,plan,targets,validateCard)});
  const added=ctx.state.cards.filter(c=>c.deckId===deckId&&!had.has(c.id)).map(c=>c.id),after=new Map(ctx.state.cards.filter(c=>touched.has(c.id)||added.includes(c.id)).map(c=>[c.id,JSON.stringify(c)]));
- toast('카드 '+rows.length+'장을 고쳤어요.',()=>mutate(s=>{for(const [id,json] of after)if(JSON.stringify(s.cards.find(c=>c.id===id))!==json)throw Error('그 사이 카드가 또 바뀌어서 되돌리지 않았어요.');const gone=new Set(added);s.cards=s.cards.filter(c=>!gone.has(c.id)).map(c=>before.get(c.id)||c);for(const id of added)delete s.ratings[id];for(const x of Object.values(s.settings.sessions||{}))if(Array.isArray(x?.ids)&&x.ids.some(id=>gone.has(id)))x.ids=x.ids.filter(id=>!gone.has(id))}));return true}
+ toast(fixedText(rows)+more,()=>mutate(s=>{for(const [id,json] of after)if(JSON.stringify(s.cards.find(c=>c.id===id))!==json)throw Error('그 사이 카드가 또 바뀌어서 되돌리지 않았어요.');const gone=new Set(added);s.cards=s.cards.filter(c=>!gone.has(c.id)).map(c=>before.get(c.id)||c);for(const id of added)delete s.ratings[id];for(const x of Object.values(s.settings.sessions||{}))if(Array.isArray(x?.ids)&&x.ids.some(id=>gone.has(id)))x.ids=x.ids.filter(id=>!gone.has(id))}));return true}
 // A card file that updates cards already in the deck: the same before/after window opens by itself; closing it leaves the file waiting in the list.
 async function reviewAttachment(w){const d=w.workshop;if(ctx.work!==w||w.attachmentBusy||!d.activeAttachment||!w.bulk?.importSummary||dialog.open)return;
- const keep=await reviewRows(w.state,w.bulk.rows,{ok:'반영',cancel:'나중에'});if(!keep||ctx.work!==w||!w.bulk)return;
+ const keep=await reviewRows(w.state,w.bulk.rows,{cancel:'나중에',note:'고친 뒤 ‘변경사항 저장’을 눌러야 덱에 저장돼요.'});if(!keep||ctx.work!==w||!w.bulk)return;
  const all=w.bulk.rows,rows=all.filter((_,i)=>keep.has(i)),sum=w.bulk.importSummary;sum.edit=rows.filter(r=>r.cardId).length;sum.new=rows.length-sum.edit;w.bulk.rows=rows;await applyImport(w)}
 // Card files (JSON/CSV/TSV) dragged from the computer onto the home or a folder become decks there (user 2026-12-19). Only file drags
 // count — moving tiles inside the app is not a file drag. A shared-drive folder takes nothing: the decks go to the top of 내 드라이브.
