@@ -41,7 +41,7 @@ const ACTION = {
   'select-mode': '여러 개 선택 — 꾹 눌러 끌면 연속으로 선택/해제',
   'select-all': '모두 선택',
   'write-cards': '카드 직접 작성 · 일괄 편집',
-  'bulk-save': '작성한 카드 검토 후 저장',
+  'bulk-save': '작성한 카드를 덱에 넣기',
   'bulk-back': '작성 영역 닫기',
   'empty-trash': '휴지통 비우기 — 영구 삭제',
   'export': '백업 파일로 내보내기',
