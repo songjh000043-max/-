@@ -657,6 +657,12 @@ test('색상 없음: new folders/decks have no colour; it survives normalising a
 test('release stamp is the same in sw.js, index.html, style.css and app.mjs',async()=>{const fs=await import('node:fs');const rd=f=>fs.readFileSync(new URL('../public/v2/'+f,import.meta.url),'utf8');
  const n=rd('sw.js').match(/dc2-release-(\d+)/)[1];assert.match(rd('index.html'),new RegExp('style\\.css\\?v='+n+'"'));assert.match(rd('index.html'),new RegExp('app\\.mjs\\?v='+n+'"'));assert.match(rd('style.css'),new RegExp('--dc-css-release:'+n+'[;}]'));assert.match(rd('app.mjs'),new RegExp('RELEASE='+n+';'))});
 
+test('style.css uses no variable that nothing defines — not even with a fallback (var(--panel,#fff) stayed white in the dark theme)',async()=>{const fs=await import('node:fs');const dir=new URL('../public/v2/',import.meta.url);
+ const css=fs.readFileSync(new URL('style.css',dir),'utf8').replace(/\/\*[\s\S]*?\*\//g,''),js=fs.readdirSync(dir).filter(f=>f.endsWith('.mjs')).map(f=>fs.readFileSync(new URL(f,dir),'utf8')).join('\n');
+ const optional=new Set(['--exp-w']); // a size knob whose fallback is the real value
+ const defined=new Set([...css.matchAll(/[{;\s](--[\w-]+)\s*:/g),...js.matchAll(/(--[\w-]+)(?=['"`]?\s*[,:])/g)].map(m=>m[1]));
+ assert.deepEqual([...new Set([...css.matchAll(/var\(\s*(--[\w-]+)/g)].map(m=>m[1]))].filter(v=>!defined.has(v)&&!optional.has(v)),[])});
+
 test('선지 섞기: when the answer would stay on its own number, the choices are shuffled once more',()=>{
  const c={type:'mcq',options:['A','B','C','D','E'],correctIndex:2};const seq=[.9999,.9999,.9999,.9999,0,0,0,0];let k=0;const rnd=()=>seq[k++]??0;
  const o=M.choiceOrder(c,true,rnd);assert.notEqual(o[2].index,2);assert.equal(k,8);
