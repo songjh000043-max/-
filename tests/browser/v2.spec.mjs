@@ -1369,7 +1369,7 @@ test('quick edit choices are rows: the answer stays with its choice through inse
  await page.locator('.qc-text').nth(2).press('End');await page.locator('.qc-text').nth(2).press('Enter');await expect(page.locator('.qc-text')).toHaveCount(4);
  await page.locator('.qc-text').nth(3).evaluate(el=>{const dt=new DataTransfer();dt.setData('text/plain','① D\n② E');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))});expect(await texts()).toEqual(['A','A2','C','D','E']);
  await page.locator('.qc-text').nth(4).fill('');await page.locator('.qc-text').nth(4).press('Backspace');expect(await texts()).toEqual(['A','A2','C','D']);
- const g=await page.locator('.qchoice').nth(2).locator('[data-qc-grip]').boundingBox(),top=await page.locator('.qchoice').first().boundingBox();
+ await page.waitForTimeout(500); /* the window is still gliding to the row the caret went to */const g=await page.locator('.qchoice').nth(2).locator('[data-qc-grip]').boundingBox(),top=await page.locator('.qchoice').first().boundingBox();
  await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+g.width/2,top.y+4,{steps:8});await page.mouse.up();
  expect(await texts()).toEqual(['C','A','A2','D']);expect(await marks()).toEqual([true,false,false,false]); // dragged C keeps its ✓
  await page.locator('.qchoice').nth(3).locator('[data-qc-correct]').click();expect(await marks()).toEqual([true,false,false,true]);
@@ -1413,6 +1413,19 @@ test('deck editor and composer use the same choice rows as quick edit: the answe
  await page.locator('.cr-row').nth(1).locator('[data-cr-note]').fill('B is right');await expect(page.locator('#choiceNotes')).toHaveValue('\nB is right');
  await save(page);await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
  await page.locator('[data-action="study-choice"]').filter({hasText:'B'}).first().evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');await expect(page.locator('.choice-note')).toContainText('B is right');
+});
+
+test('writing cards by keyboard: the question box is ready, Cmd/Ctrl+Enter goes on with the same type, 표시·자르기 is one press from quick edit (2026-12-23)',async({page})=>{
+ await open(page);await make(page,'deck','Keyboard');await page.locator('[data-action="write-cards"]').click();const f=(r,k)=>page.locator('[data-row="'+r+'"][data-field="'+k+'"]');
+ await expect(f(0,'front')).toBeFocused();await expect(page.locator('[data-action="work-export"]')).toBeDisabled();await f(0,'type').selectOption('mcq');await f(0,'front').fill('Q1');const c=page.locator('.bulk-card').first();
+ await c.locator('[data-cr-text]').first().fill('one\nline');await expect(f(0,'options')).toHaveValue('one line');await c.locator('[data-cr-text]').nth(1).fill('B');await c.locator('[data-cr-correct]').nth(1).click();
+ await c.locator('[data-cr-text]').nth(1).press('Control+Enter');await expect(page.locator('.bulk-card')).toHaveCount(2);await expect(c.locator('.cr-row')).toHaveCount(2);await expect(f(1,'front')).toBeFocused();await expect(f(1,'type')).toHaveValue('mcq');
+ await page.keyboard.press('Control+Enter');await expect(page.locator('.bulk-card')).toHaveCount(2); // an empty card is not left behind by another one
+ await page.locator('[data-action="bulk-save"]').click();await expect(page.locator('.cardrow')).toHaveCount(1);await expect(page.locator('#toast')).toContainText('카드 1장을 넣었어요');
+ await page.locator('.cardrow [data-action="edit-card"]').click();await expect(page.locator('[data-quick-annotate="front"]')).toBeHidden();
+ await page.locator('[data-quick-file="front"]').setInputFiles({name:'p.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')});
+ await page.locator('#quick-front').fill('Q1 changed');await page.locator('[data-quick-annotate="front"]').click();await expect(page.locator('#annotateCanvas')).toBeVisible();await expect(page.locator('#frontEditor')).toHaveText('Q1 changed');
+ await page.locator('[data-action="editor-back"]').click();await expect(page.locator('.cardrow')).toContainText('Q1 changed');
 });
 
 test('editing a deck description keeps the page still (row grows, other rows take a 2nd line on save)',async({page})=>{
