@@ -98,7 +98,12 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
 }
 // The first card shows before the session is saved (it used to wait for the save: ~90ms on a phone with a big library, 2026-12-23). Practice and
 // 기다리며 학습 keep everything in memory — cheap, and their panels read the saved session right away — so those still save first.
-async function openStudy(ctx){if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
+// The first card's own photos are read before the screen opens (at most 120ms, usually a few): the card then knows their sizes on its very first frame —
+// on a phone the question under a wide photo sat low for one frame and jumped up 180px (2026-12-23). Later cards were already read ahead (warmNeighbours).
+async function warmFirst(ctx){const c=current(ctx);if(!c||typeof Image!=='function')return;const jobs=[];
+ for(const ref of [...(c.frontMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean)){const u=mediaUrl(ctx.state,ref);if(!u||warmed.has(u))continue;const im=new Image();im.decoding='async';im.src=u;warmed.set(u,im);if(im.decode)jobs.push(im.decode().catch(()=>{}))}
+ while(warmed.size>24)warmed.delete(warmed.keys().next().value);if(jobs.length)await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))])}
+async function openStudy(ctx){const s=ctx.session;await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
 const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x&&typeof x==='object'?x.id:x)}; // ids or card objects (the card-object callers fell back to plain shuffles)
