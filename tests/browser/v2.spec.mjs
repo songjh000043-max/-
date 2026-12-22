@@ -1634,6 +1634,19 @@ test('시험 모드: an answer sent with Enter does not leak into the next quest
  await next.click();await expect(pos).toHaveText('3 / 3');await expect(box).toHaveValue('ANS3');await page.waitForTimeout(600);await next.click();await page.locator('#modalDiscard').click();
  const row=n=>page.locator('.batch-table tbody tr').nth(n);await expect(row(0)).toContainText('첫답');await expect(row(1)).toContainText('미응답');await expect(row(1)).not.toContainText('첫답');await expect(row(2).locator('.bt-mark')).toHaveText('O');
 });
+test('시험 모드 화면: the hint is on the first question only, the card list marks unanswered questions, a tapped result row clears the title row, an answer kept from 시험 모드 shows in 학습 모드',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});await loadExam(page,examState([{id:'z',type:'cloze',front:'{{가}}와 {{나}}'},{id:'m',type:'mcq',front:'둘 고르기',options:['A','B','C'],correctIndices:[0,1]},...textCards(6)]));await page.locator('[data-action="study"][data-mode="continue"]').first().click();
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),next=page.locator('.study-batch-next'),pos=page.locator('.study-position');
+ await expect(q.locator('.mcq-batch-hint')).toHaveCount(1);await q.locator('.cloze-input').nth(0).fill('가');await next.click();
+ await expect(pos).toHaveText('2 / 8');await expect(q.locator('.mcq-batch-hint')).toHaveCount(0);await q.locator('.choice').nth(0).click();await expect(next).toHaveClass(/primary/);await next.click();await expect(pos).toHaveText('3 / 8');
+ await page.locator('.study-jump-open').click();await expect(page.locator('.jump-count')).toHaveText('전체 8장 · 답한 문제 2 · 안 푼 문제 6');await expect(page.locator('.jump-dot.given')).toHaveCount(2);await expect(page.locator('.jump-dot.open')).toHaveCount(6);
+ await page.locator('.jump-item').nth(7).click();await expect(pos).toHaveText('8 / 8');await page.waitForTimeout(600);await next.click();await page.locator('#modalDiscard').click();
+ const blanks=page.locator('#batch-item-0 .exam-blank');await expect(blanks).toHaveClass([/ok/,/none/]);await expect(page.locator('#batch-item-1 li.right:not(.picked)')).toHaveCSS('border-top-style','dashed');await expect(page.locator('#batch-item-1 li.right.picked')).toHaveCSS('border-top-style','solid');
+ await page.locator('.batch-table tbody tr').nth(2).click();await expect.poll(()=>page.evaluate(()=>Math.round(document.querySelector('#batch-item-2').getBoundingClientRect().top-document.querySelector('.batch-head').getBoundingClientRect().bottom))).toBe(12);
+ // the deck goes to 학습 모드 with answers not graded yet: they are still on the card
+ const state=examState(textCards(2));state.decks[0].studySettings.gradingMode='individual';state.settings.sessions={a:{ids:['c1','c2'],i:0,results:{},visited:['c1'],attempts:{c1:{submitted:false,answer:'쓴 답',blanks:[],selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:'x',choices:[]}},mode:'continue',deckId:'a',random:false,elapsedMs:0,complete:false}};
+ await loadExam(page,state);await page.locator('[data-action="study"][data-mode="continue"]').first().click();await expect(q.locator('.exam-mine')).toContainText('쓴 답');
+});
 test('시험 결과: 오답 box filters, 맞은 걸로 changes the same record and undoes it, the finished screen counts the same and leads back',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});await loadExam(page,examState(textCards(4),{ratings:{c1:'known'}}));await page.locator('[data-action="study"][data-mode="continue"]').first().click();
  const box=page.locator('.active-study>.study-stage:not(.swipe-peek-stage) #studyAnswer'),next=page.locator('.study-batch-next'),pos=page.locator('.study-position'),score=page.locator('.batch-score strong');
