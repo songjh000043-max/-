@@ -146,7 +146,7 @@ test('staged move preserves card identity and latest rating; copy remains indepe
  s.ratings.c3='known';const d=commitWorkshop(s,draft,()=>{});assert.equal(s.cards.find(c=>c.id==='c3').deckId,d.id);assert.equal(s.ratings.c3,'known');assert.equal(s.cards.find(c=>c.id==='c1').deckId,before.cards[0].deckId);assert.deepEqual(s.events,before.events);assert.equal(Object.keys(s.media).length,1)
 });
 test('move conflicts do not mutate original, group reorder and undo preserve relative order',async()=>{
- const s=await M.migrateLegacy(old),d=makeWorkshop(s,null);d.name='New';const w=d.workspace;const ids=stageTransfer(w,s,['c1','c2','c3'],'move');const before=historySnapshot(w);reorderGroup(w,[ids[0],ids[2]],3);assert.deepEqual(w.cards.map(c=>c.id),[ids[1],ids[0],ids[2]]);const h={undo:[],redo:[]};pushHistory(h,before,historySnapshot(w));restoreHistory(w,h.undo.pop());assert.deepEqual(w.cards.map(c=>c.id),ids);s.cards[0].front='changed';const live=structuredClone(s);assert.throws(()=>commitWorkshop(s,d,()=>{}),/원본 카드가 변경/);assert.deepEqual(s,live)
+ const s=await M.migrateLegacy(old),d=makeWorkshop(s,null);d.name='New';const w=d.workspace;const ids=stageTransfer(w,s,['c1','c2','c3'],'move');const before=historySnapshot(w);reorderGroup(w,[ids[0],ids[2]],3);assert.deepEqual(w.cards.map(c=>c.id),[ids[1],ids[0],ids[2]]);const h={undo:[],redo:[]};pushHistory(h,before,historySnapshot(w));restoreHistory(w,h.undo.pop());assert.deepEqual(w.cards.map(c=>c.id),ids);s.cards[0].front='changed';const live=structuredClone(s);assert.throws(()=>commitWorkshop(s,d,()=>{}),/원본 카드가 바뀌/);assert.deepEqual(s,live)
 });
 
 test('moving a card leaves other cards in the source resume session',async()=>{
@@ -388,7 +388,7 @@ test('JSON import normalizes answer numbers, letters, aliases, fences and reject
  assert.equal(one('{"cards":[{"front":"Q","back":"A","note":"n"}]}').note,'n');
  assert.throws(()=>M.parseImportJSON('[{"front":"Q","image":"q1.png","back":"x"}]'),/1번 카드: 사진·음원·동영상 "q1.png"/);
  assert.throws(()=>M.parseImportJSON('[{"front":"Q",}]'),/JSON 형식 오류/);
- assert.throws(()=>M.parseImportJSON('[]'),/카드가 없습니다/);
+ assert.throws(()=>M.parseImportJSON('[]'),/카드가 없어요/);
  assert.throws(()=>M.parseImportJSON('[{"front":{"x":1},"back":"a"}]'),/front 값은 글자/);
 });
 

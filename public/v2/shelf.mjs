@@ -29,7 +29,7 @@ export function pendingMoves(work,live){
  const pending=work.settings.pendingMoves||{},moves=[];
  for(const c of work.cards)if(Object.hasOwn(pending,c.id)){
   const original=live.cards.find(x=>x.id===c.id);
-  if(!original||original.deckId===c.deckId||JSON.stringify(original)!==pending[c.id])throw Error('이동 예정인 원본 카드가 변경되었습니다. 작성본을 유지합니다. 해당 카드를 제거하고 다시 가져오세요.');
+  if(!original||original.deckId===c.deckId||JSON.stringify(original)!==pending[c.id])throw Error('옮기려던 원본 카드가 바뀌었어요. 그 카드를 여기서 빼고 다시 가져와 주세요.');
   moves.push(original)
  }
  return moves
@@ -65,15 +65,15 @@ function sourceRows(w){
  // 내 드라이브 and 공유 드라이브 are separate boxes, so it is always clear where a card comes from (user 2026-12-11)
  const zone=shared=>folders(null,new Set(),shared)+s.decks.filter(d=>d.folderId===null&&!!d.shared===shared).map(deck).join('');
  const mine=zone(false),common=zone(true);
- if(!common)return mine||'<div class="empty">가져올 카드가 없습니다.</div>';
- return '<div class="shelf-zone shelf-zone-mine"><div class="shelf-zone-title">'+icon('folder')+'내 드라이브</div>'+(mine||'<small class="muted shelf-zone-empty">가져올 카드가 없습니다.</small>')+'</div><div class="shelf-zone shelf-zone-shared"><div class="shelf-zone-title">'+icon('share')+'공유 드라이브 <small>읽기 전용 · 가져오면 내 덱에 복사돼요</small></div>'+common+'</div>'
+ if(!common)return mine||'<div class="empty">가져올 카드가 없어요.</div>';
+ return '<div class="shelf-zone shelf-zone-mine"><div class="shelf-zone-title">'+icon('folder')+'내 드라이브</div>'+(mine||'<small class="muted shelf-zone-empty">가져올 카드가 없어요.</small>')+'</div><div class="shelf-zone shelf-zone-shared"><div class="shelf-zone-title">'+icon('share')+'공유 드라이브 <small>읽기 전용 · 가져오면 내 덱에 복사돼요</small></div>'+common+'</div>'
 }
 // the shelf (left, where cards come from) starts at half the width — 40% was too narrow to read (user 2026-12-12); new key so old narrow widths don't stick
 const SHELF_RATIO='dc2-shelf-ratio-v2';
 export function shelfView(w){
  const f=initShelf(w),ratio=Math.max(25,Math.min(65,settingsRead(SHELF_RATIO,50))),height=Math.max(30,Math.min(75,settingsRead('dc2-shelf-height',52)));
  const opts=(a,v)=>a.map(([k,t])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+t+'</option>').join('');
- return '<section class="shelf-panel" id="cardShelf" aria-label="다른 덱에서 가져오기" style="--shelf-height:'+height+'dvh"><div class="shelf-mobile-resize" data-split="height" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="보관함 높이 조절"></div><div class="shelf-head row between"><h3>다른 덱에서 가져오기</h3><div class="shelf-modes row">'+button('shelf-mode','복사','data-value="copy" aria-pressed="'+(f.mode==='copy')+'" title="원본 덱에 그대로 두고 복사"')+button('shelf-mode','이동','data-value="move" aria-pressed="'+(f.mode==='move')+'" title="최종 저장할 때 원본 덱에서 옮겨 옴"')+'</div>'+button('work-copy','닫기')+'</div><input id="shelfSearch" placeholder="덱·카드 검색" value="'+esc(f.query)+'"><div class="shelf-filters"><select data-shelf-filter="rating" aria-label="학습 상태">'+opts([['','전체 상태'],['known','암기 완료'],['missed','오답'],['fresh','미학습']],f.rating)+'</select><select data-shelf-filter="type" aria-label="카드 유형">'+opts([['','전체 유형'],...Object.entries(typeNames).filter(([v])=>v!=='image'&&v!=='basic'&&v!=='occlusion')],f.type)+'</select><label class="check-label shelf-star"><input type="checkbox" data-shelf-filter="star" '+(f.star?'checked':'')+'>즐겨찾기만</label></div><div class="shelf-tree" tabindex="0">'+sourceRows(w)+'</div><div class="shelf-footer"><strong id="shelfCount">'+f.selected.length+'장 선택</strong>'+button('shelf-all','표시 전체')+button('shelf-clear','해제')+button('shelf-add',f.selected.length+'장 '+(f.mode==='move'?'이동':'추가'),'class="primary" '+(!f.selected.length?'disabled':''))+'</div></section>'
+ return '<section class="shelf-panel" id="cardShelf" aria-label="다른 덱에서 가져오기" style="--shelf-height:'+height+'dvh"><div class="shelf-mobile-resize" data-split="height" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="다른 덱에서 가져오기 칸 높이 조절"></div><div class="shelf-head row between"><h3>다른 덱에서 가져오기</h3><div class="shelf-modes row">'+button('shelf-mode','복사','data-value="copy" aria-pressed="'+(f.mode==='copy')+'" title="원본 덱에 그대로 두고 복사"')+button('shelf-mode','이동','data-value="move" aria-pressed="'+(f.mode==='move')+'" title="덱을 저장하면 원래 덱에서 옮겨 와요"')+'</div>'+button('work-copy','닫기')+'</div><input id="shelfSearch" placeholder="덱·카드 검색" value="'+esc(f.query)+'"><div class="shelf-filters"><select data-shelf-filter="rating" aria-label="학습 상태">'+opts([['','전체 상태'],['known','암기 완료'],['missed','오답'],['fresh','미학습']],f.rating)+'</select><select data-shelf-filter="type" aria-label="카드 유형">'+opts([['','전체 유형'],...Object.entries(typeNames).filter(([v])=>v!=='image'&&v!=='basic'&&v!=='occlusion')],f.type)+'</select><label class="check-label shelf-star"><input type="checkbox" data-shelf-filter="star" '+(f.star?'checked':'')+'>즐겨찾기만</label></div><div class="shelf-tree" tabindex="0">'+sourceRows(w)+'</div><div class="shelf-footer"><strong id="shelfCount">'+f.selected.length+'장 선택</strong>'+button('shelf-all','전체 선택','title="지금 보이는 카드 모두 선택"')+button('shelf-clear','선택 해제')+button('shelf-add',f.selected.length+'장 '+(f.mode==='move'?'이동':'추가'),'class="primary" '+(!f.selected.length?'disabled':''))+'</div></section>'
 }
 export function splitView(w,body){
  const f=initShelf(w),ratio=Math.max(25,Math.min(65,settingsRead(SHELF_RATIO,50)));
@@ -98,16 +98,16 @@ function selectSource(w,id,{range=false,toggle=false}={}){
 }
 export async function addFromShelf(w,ids,index=w.state.cards.length){
  const f=initShelf(w),s=w.live(),mode=f.mode,valid=s.cards.filter(c=>ids.includes(c.id)&&c.deckId!==w.deckId&&!(f.mode==='move'&&w.state.cards.some(x=>x.id===c.id)));
- if(!valid.length)return w.toast('추가할 카드가 없습니다.');
+ if(!valid.length)return w.toast('추가할 카드가 없어요.');
  let accepted=valid.map(c=>c.id);const dup=transferDuplicates(w.state,s,accepted).filter(x=>x.kind);
  if(dup.length){
-  const answer=await w.ask('중복 카드 확인','<p>동일하거나 유사한 카드 '+dup.length+'장이 있습니다. 추가할 카드를 선택하세요.</p><div class="copy-list">'+dup.map(x=>'<label class="copy-option"><input type="checkbox" data-dup-id="'+esc(x.id)+'" '+(x.kind==='similar'?'checked':'')+'><span>'+esc(s.cards.find(c=>c.id===x.id)?.front||'사진 카드')+'<small>'+(x.kind==='exact'?'동일 카드':'중복 의심')+'</small></span></label>').join('')+'</div><div class="row"><button type="button" id="dupAll">모두 포함</button><button type="button" id="dupNone">모두 제외</button></div>',{ok:'선택 반영',onOpen:()=>{document.querySelector('#dupAll').onclick=()=>document.querySelectorAll('[data-dup-id]').forEach(x=>x.checked=true);document.querySelector('#dupNone').onclick=()=>document.querySelectorAll('[data-dup-id]').forEach(x=>x.checked=false)},readValues:()=>[...document.querySelectorAll('[data-dup-id]:checked')].map(x=>x.dataset.dupId)});
+  const answer=await w.ask('중복 카드 확인','<p>같거나 비슷한 카드가 '+dup.length+'장 있어요. 그래도 넣을 카드를 골라 주세요.</p><div class="copy-list">'+dup.map(x=>'<label class="copy-option"><input type="checkbox" data-dup-id="'+esc(x.id)+'" '+(x.kind==='similar'?'checked':'')+'><span>'+esc(s.cards.find(c=>c.id===x.id)?.front||'사진 카드')+'<small>'+(x.kind==='exact'?'동일 카드':'중복 의심')+'</small></span></label>').join('')+'</div><div class="row"><button type="button" id="dupAll">모두 포함</button><button type="button" id="dupNone">모두 제외</button></div>',{ok:'선택 반영',onOpen:()=>{document.querySelector('#dupAll').onclick=()=>document.querySelectorAll('[data-dup-id]').forEach(x=>x.checked=true);document.querySelector('#dupNone').onclick=()=>document.querySelectorAll('[data-dup-id]').forEach(x=>x.checked=false)},readValues:()=>[...document.querySelectorAll('[data-dup-id]:checked')].map(x=>x.dataset.dupId)});
   if(answer===null)return;const rejected=new Set(dup.filter(x=>!answer.includes(x.id)).map(x=>x.id));accepted=accepted.filter(x=>!rejected.has(x))
  }
- if(!accepted.length)return w.toast('추가할 카드가 없습니다.');
+ if(!accepted.length)return w.toast('추가할 카드가 없어요.');
  const added=await w.mutate(state=>stageTransfer(state,s,accepted,mode,index),{render:false});
  f.selected=f.selected.filter(x=>!accepted.includes(x));await w.persistDrafts();redraw(w);for(const id of added){const el=[...document.querySelectorAll('[data-item-kind=card]')].find(n=>n.dataset.itemId===id);el?.animate?.([{background:'var(--accent)'},{background:'transparent'}],{duration:450})}
- w.toast(added.length+'장 '+(mode==='move'?'이동 예정':'복사 완료'))
+ w.toast('카드 '+added.length+'장을 '+(mode==='move'?'옮겨 올게요 · 저장하면 옮겨져요':'가져왔어요'))
 }
 export async function shelfAction(w,d){
  const f=initShelf(w),s=w.live(),toggle=(a,id)=>a.includes(id)?a.filter(x=>x!==id):[...a,id];
@@ -217,7 +217,7 @@ export function bindShelf(main,getWork){
   a.index=index;
  }
  function start(a){a.started=true;const f=initShelf(a.w);if(a.kind==='source'){a.ids=f.selected.includes(a.id)?[...f.selected]:[a.id]}else if(a.kind==='deck'){const set=new Set(f.selected),moved=movedHere(a.w),all=a.w.live().cards.filter(c=>c.deckId===a.id&&!moved.has(c.id)).map(c=>c.id);a.ids=all.length&&all.every(id=>set.has(id))?[...new Set([...all,...f.selected])]:all}else{a.ids=a.w.selected.has('card:'+a.id)?[...a.w.selected].map(x=>x.slice(5)):[a.id]}
-  if(!a.ids.length){cancel();return}a.ghost=document.createElement('div');a.ghost.className='transfer-ghost';a.ghost.textContent=a.ids.length+'장 '+(a.kind==='target'?'재배치':f.mode==='move'?'이동':'복사');document.body.append(a.ghost);update();
+  if(!a.ids.length){cancel();return}a.ghost=document.createElement('div');a.ghost.className='transfer-ghost';a.ghost.textContent=a.ids.length+'장 '+(a.kind==='target'?'순서 바꾸기':f.mode==='move'?'이동':'복사');document.body.append(a.ghost);update();
   const tick=()=>{if(p!==a)return;const hit=document.elementFromPoint(a.x,a.y),scroller=hit?.closest('.shelf-tree,.work-target');if(scroller&&scroller.scrollHeight>scroller.clientHeight+1&&['auto','scroll'].includes(getComputedStyle(scroller).overflowY)){const r=scroller.getBoundingClientRect(),speed=a.y<r.top+40?-12:a.y>r.bottom-40?12:0;if(speed)scroller.scrollTop+=speed}else if(a.y>innerHeight-45)window.scrollBy(0,12);else if(a.y<80)window.scrollBy(0,-12);update();a.frame=requestAnimationFrame(tick)};a.frame=requestAnimationFrame(tick)
  }
  main.addEventListener('pointermove',e=>{if(!p||p.pointer!==e.pointerId)return;const a=p;a.x=e.clientX;a.y=e.clientY;const dist=Math.hypot(a.x-a.sx,a.y-a.sy);if(a.kind==='hold'){if(dist>9)cancel();return}e.preventDefault();e.stopImmediatePropagation();if(a.kind==='split'){const r=a.el.closest('.work-split').getBoundingClientRect();setSplit(a.el,a.el.dataset.split,a.el.dataset.split==='width'?(a.x-r.left)/r.width*100:(innerHeight-a.y)/innerHeight*100);return}if(!a.started&&dist>6)start(a);update()},true);
