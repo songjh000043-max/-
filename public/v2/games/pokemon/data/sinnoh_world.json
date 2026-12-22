@@ -197,7 +197,8 @@
     "center",
     "herb",
     "name_rater",
-    "rotom_room"
+    "rotom_room",
+    "underground_man"
    ],
    "stageIds": [
     "ch04_eterna_gym",
@@ -263,7 +264,8 @@
    "hasCenter": true,
    "facilities": [
     "center",
-    "move_reminder"
+    "move_reminder",
+    "safari"
    ],
    "stageIds": [
     "ch07_pastoria_rival",

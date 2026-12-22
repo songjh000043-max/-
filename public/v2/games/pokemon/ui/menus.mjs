@@ -1050,7 +1050,7 @@ function assetUrl(rel) {
   return new URL(String(rel).replace(/^\/+/, ''), ASSETS_BASE).href;
 }
 
-function el(tag, props, children) {
+export function el(tag, props, children) {
   const node = document.createElement(tag);
   if (props) {
     for (const [k, v] of Object.entries(props)) {
@@ -1126,7 +1126,7 @@ const iconArrowRight = (size = 20) =>
 const iconBack = (size = 16) =>
   svgEl(['M15 18l-6-6 6-6'], size);
 
-function makeImg(rel, alt, { size, cls = '', pixel = true, fallbackRel = null } = {}) {
+export function makeImg(rel, alt, { size, cls = '', pixel = true, fallbackRel = null } = {}) {
   if (!rel) return el('span', { className: 'pk-muted pk-xs', text: '?' });
   const img = document.createElement('img');
   img.src = assetUrl(rel);
@@ -1156,7 +1156,7 @@ function trainerImg(key, alt, size = 72) {
   return makeImg(path, alt, { size, pixel: true, fallbackRel: fallback });
 }
 
-function itemImg(item, size = 32) {
+export function itemImg(item, size = 32) {
   if (!item?.icon) {
     return el('span', {
       className: 'pk-item-icon pk-muted',
@@ -1189,7 +1189,7 @@ function getSpeciesMap(db) {
   return db?.pokedex?.species || db?.species || db?.pokedex || {};
 }
 
-function getSpecies(db, key) {
+export function getSpecies(db, key) {
   if (!key) return null;
   const map = getSpeciesMap(db);
   return map[key] || map[String(key)] || null;
@@ -1199,12 +1199,12 @@ function getSinnohOrder(db) {
   return db?.pokedex?.sinnohOrder || db?.sinnohOrder || [];
 }
 
-function getMove(db, slug) {
+export function getMove(db, slug) {
   if (!slug) return null;
   return db?.moves?.[slug] || null;
 }
 
-function getItem(db, slug) {
+export function getItem(db, slug) {
   if (!slug) return null;
   return db?.items?.[slug] || null;
 }
@@ -1218,11 +1218,11 @@ function getRules(db) {
   return db?.rules || {};
 }
 
-function getTypeKo(db, type) {
+export function getTypeKo(db, type) {
   return getRules(db).typesKo?.[type] || TYPE_KO_FALLBACK[type] || type;
 }
 
-function typePill(db, type) {
+export function typePill(db, type) {
   return el('span', {
     className: 'pk-type-pill',
     text: getTypeKo(db, type),
@@ -1242,7 +1242,7 @@ function statusPill(status) {
   });
 }
 
-function genderBadge(gender) {
+export function genderBadge(gender) {
   if (!gender) return null;
   const g = String(gender).toLowerCase();
   if (g === 'm' || g === 'male') {
@@ -1258,12 +1258,12 @@ function monKey(mon) {
   return String(mon?.speciesKey || mon?.key || mon?.dexId || '');
 }
 
-function monName(db, mon) {
+export function monName(db, mon) {
   if (mon?.nickname) return mon.nickname;
   return getSpecies(db, monKey(mon))?.nameKo || mon?.nameKo || '포켓몬';
 }
 
-function monHp(mon) {
+export function monHp(mon) {
   const max = Math.max(1, Number(mon?.maxHp ?? mon?.stats?.hp ?? 1));
   const cur = Math.max(0, Math.min(max, Number(mon?.currentHp ?? mon?.hp ?? max)));
   return { cur, max, pct: Math.round((cur / max) * 100) };
@@ -1275,7 +1275,7 @@ function hpFillClass(pct) {
   return 'is-low';
 }
 
-function hpBar(mon) {
+export function hpBar(mon) {
   const { cur, max, pct } = monHp(mon);
   return el('div', { className: 'pk-stack', style: { gap: '3px', width: '100%' } }, [
     el('div', { className: 'pk-hp-track' }, [
@@ -1289,13 +1289,13 @@ function hpBar(mon) {
 }
 
 /** Golden ★ next to a shiny Pokémon's name (null when not shiny). */
-function shinyStar(mon) {
+export function shinyStar(mon) {
   if (mon?.shiny !== true) return null;
   return el('span', { className: 'pk-shiny-star', title: '이로치', 'aria-label': '이로치', text: '★' });
 }
 
 /** Eggs (`mon.isEgg`) carry only `speciesKey`: they are always drawn as the egg art, never the species. */
-function isEggMon(mon) {
+export function isEggMon(mon) {
   return mon?.isEgg === true;
 }
 
@@ -1310,11 +1310,11 @@ function eggHatchLine(mon) {
 }
 
 /** `Lv.12`, or `알` for an egg. */
-function lvText(mon) {
+export function lvText(mon) {
   return isEggMon(mon) ? '알' : `Lv.${mon?.level || 1}`;
 }
 
-function monSprite(db, mon, variant = 'box', size = 40) {
+export function monSprite(db, mon, variant = 'box', size = 40) {
   if (isEggMon(mon)) {
     return makeImg(variant === 'front' ? 'eggs/egg_front.png' : 'eggs/egg_icon.png', '알', { size, pixel: true });
   }
@@ -1352,7 +1352,7 @@ function formatNature(db, nature) {
   return `${name} (보정 없음)`;
 }
 
-function normalizeMoves(db, mon) {
+export function normalizeMoves(db, mon) {
   const raw = Array.isArray(mon?.moves) ? mon.moves : [];
   return raw.map((entry) => {
     const slug = typeof entry === 'string' ? entry : entry?.slug;
@@ -1435,11 +1435,11 @@ function getPointsSpent(regionState) {
   return Number(regionState?.stats?.pointsSpent ?? regionState?.pointsSpent ?? 0);
 }
 
-function getMoney(regionState) {
+export function getMoney(regionState) {
   return Number(regionState?.money ?? 0);
 }
 
-function formatMoney(n) {
+export function formatMoney(n) {
   return `${Number(n || 0).toLocaleString('ko-KR')}원`;
 }
 
@@ -1488,7 +1488,7 @@ function isUsableItem(db, item) {
   if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
   if (isEvolutionItem(db, item.slug)) return true;
   if (item.slug === 'repel' || item.slug === 'super-repel' || item.slug === 'max-repel') return true;
-  if (item.slug === 'escape-rope') return true;
+  if (item.slug === 'escape-rope' || item.slug === 'explorer-kit') return true;
   return false;
 }
 
@@ -1535,7 +1535,7 @@ function getTargetHint(db, mon, item, regionState) {
 // Modal Shell
 // ---------------------------------------------------------------------------
 
-function createModal({ name, title, subtitle, size = '', allowClose = true, onClose, bodyChildren = [], footChildren = [] }) {
+export function createModal({ name, title, subtitle, size = '', allowClose = true, onClose, bodyChildren = [], footChildren = [] }) {
   ensureMenuStyles();
   let closed = false;
   const close = () => {
@@ -1763,7 +1763,7 @@ function attachDrag(root, { begin, accepts, drop, scroller }) {
 }
 
 /** Short message inside the modal itself (the site toast sits behind the modal's dimmed backdrop). */
-function createNotice(panel) {
+export function createNotice(panel) {
   let timer = 0;
   const node = el('div', { className: 'pk-notice', role: 'status', 'aria-live': 'polite' });
   const dismiss = () => {
@@ -2847,7 +2847,7 @@ function typeIcon(db, type) {
 }
 
 /** Dark slate rounded type pill with a colored icon badge. */
-function typeBadge(db, type) {
+export function typeBadge(db, type) {
   return el('span', { className: 'pk-typebadge', dataset: { pkType: type } }, [
     typeIcon(db, type),
     el('span', { className: 'pk-typebadge-name', text: getTypeKo(db, type) }),
@@ -5715,6 +5715,9 @@ const FACILITY_NPC = {
   massage: ['trainers/picnicker.png', '마사지 아가씨'],
   bebe: ['trainers/lady.png', '비비'],
   porygon_house: ['trainers/scientist.png', '연구원'],
+  safari: ['trainers/pokemoncenterlady.png', '대습초원 안내원'],
+  honey: ['trainers/hiker.png', '꿀 파는 아저씨'],
+  underground: ['trainers/hiker.png', '지하 아저씨'],
   rotom: ['pokemon/front/479.png', '로토무의 방'],
 };
 
@@ -5739,7 +5742,7 @@ function todayKey() {
  * Common facility shell: NPC card (sprite · name · line · money) above the body.
  * Returns `{ backdrop, panel, body, notice, say(text), syncMoney() }`.
  */
-function facilityShell(rs, { name, title, subtitle = '', npc, line = '', size = 'pk-modal-md', onClose }) {
+export function facilityShell(rs, { name, title, subtitle = '', npc, line = '', size = 'pk-modal-md', onClose }) {
   const [sprite, npcName] = FACILITY_NPC[npc] || ['trainers/clerk.png', ''];
   const lineEl = el('strong', { className: 'pk-fac-line', text: line });
   const moneyEl = el('span', { className: 'pk-pill pk-fac-money' });
@@ -5775,7 +5778,7 @@ function facilityShell(rs, { name, title, subtitle = '', npc, line = '', size = 
 }
 
 /** Party chooser for facilities: `check(mon)` → `{ ok, label }`. */
-function facilityPartyPicker(db, rs, { check, selected = -1, onPick }) {
+export function facilityPartyPicker(db, rs, { check, selected = -1, onPick }) {
   const party = getParty(rs);
   if (!party.length) return el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' });
   return el('div', { className: 'pk-target-grid pk-fac-party' }, party.map((mon, idx) => {
@@ -5801,7 +5804,7 @@ function facilityPartyPicker(db, rs, { check, selected = -1, onPick }) {
 }
 
 /** Buy-only stock list for a facility counter (`buyFacilityItem`). */
-function facilityStockList(db, rs, slugs, { onBought, notice, priceOf } = {}) {
+export function facilityStockList(db, rs, slugs, { onBought, notice, priceOf } = {}) {
   const qtys = new Map();
   const listEl = el('div', { className: 'pk-item-list pk-fac-stock' });
   function paint() {

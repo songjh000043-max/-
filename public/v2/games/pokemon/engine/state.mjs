@@ -11,6 +11,10 @@ const IDB_STORE = 'saves';
 const MAX_PARTY_SIZE = 6;
 
 /** Platinum PC: 18 boxes of 30 fixed slots (`mon | null`). */
+import { normalizeSafari } from './safari.mjs';
+import { normalizeHoney } from './honey.mjs';
+import { normalizeUnderground } from './underground.mjs';
+
 export const PC_BOX_COUNT = 18;
 export const PC_BOX_CAPACITY = 30;
 export const PC_WALLPAPER_COUNT = 6;
@@ -337,6 +341,9 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     visitedLocations: [],
     stageProgressMemo: {},
     storyRev: STORY_REV,
+    safari: normalizeSafari(),
+    honeyTrees: normalizeHoney(),
+    underground: normalizeUnderground(),
   };
 }
 
@@ -417,6 +424,9 @@ function mergeRegionState(regionId, raw) {
       ? cloneData(raw.stageProgressMemo)
       : {},
   };
+  merged.safari = normalizeSafari(raw.safari);
+  merged.honeyTrees = normalizeHoney(raw.honeyTrees);
+  merged.underground = normalizeUnderground(raw.underground);
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';
   const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];

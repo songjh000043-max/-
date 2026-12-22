@@ -326,6 +326,10 @@ const FACILITY_META = {
   porygon_house: { label: '연구원의 집', sub: '이야기하기' },
   rotom_room: { label: '로토무의 방', sub: '폼 체인지' },
   shop: { label: '프렌들리숍', sub: '상점' },
+  safari: { label: '대습초원', sub: '사파리 게임' },
+  honey_shop: { label: '꿀 가게', sub: '달콤한꿀' },
+  underground_man: { label: '지하 아저씨의 집', sub: '지하통로' },
+  frontier: { label: '배틀프런티어', sub: '5대 시설' },
   map: { label: '타운맵', sub: '공중날기' },
 };
 
@@ -356,10 +360,13 @@ function lockMark() {
   return lock;
 }
 
+/** Buttons added by the facility features (`{ id, label, sub }`): honey trees, the Underground… */
+const extraIds = (ctx) => (ctx.extraFacilities || []).map((f) => f.id);
+
 /** Facility ids that really exist here, in data order. A town without a center never lists one. */
 function listFacilities(ctx) {
   const town = ctx.town;
-  if (!town || !Array.isArray(town.facilities)) return [];
+  if (!town || !Array.isArray(town.facilities)) return extraIds(ctx);
   const seen = new Set();
   const out = [];
   for (const raw of town.facilities) {
@@ -369,7 +376,7 @@ function listFacilities(ctx) {
     seen.add(id);
     out.push(id);
   }
-  return out;
+  return [...out, ...extraIds(ctx)];
 }
 
 /** `onOpenFacility(id)` when wired; otherwise the old center / shop / map entry points. */
@@ -383,7 +390,7 @@ function openFacility(ctx, id) {
 }
 
 function facilityButton(ctx, id, { compact = false } = {}) {
-  const meta = FACILITY_META[id];
+  const meta = ctx.extraFacilities?.find((f) => f.id === id) || FACILITY_META[id];
   return el('button', {
     type: 'button',
     class: compact ? 'pk-btn pk-btn-sm pk-facility-chip' : 'pk-btn pk-facility-btn',
@@ -1002,7 +1009,8 @@ function renderBattleControls(slot, ctx) {
     panel.appendChild(buildLowPointsBanner(ctx, isWild));
   }
 
-  if (subView === 'moves') panel.appendChild(renderBattleMoves(ctx));
+  if (ctx.battleNode) panel.appendChild(ctx.battleNode);
+  else if (subView === 'moves') panel.appendChild(renderBattleMoves(ctx));
   else if (subView === 'bag') panel.appendChild(renderBattleBag(slot, ctx, isWild));
   else if (subView === 'party') panel.appendChild(renderBattleParty(ctx));
   else panel.appendChild(renderBattleRoot(ctx, isWild));
@@ -1059,6 +1067,9 @@ export function renderControls(slot, ctx = {}) {
     case 'dungeon':
     case 'galactic':
       node = renderRouteControls(ctx);
+      break;
+    case 'custom':
+      node = ctx.node;
       break;
     case 'battle':
       node = renderBattleControls(slot, ctx);

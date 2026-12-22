@@ -2804,6 +2804,7 @@ function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
 
 function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
   syncPlayerTeamToRegion(battle, regionState);
+  if (battle.noGain) return;
   // Developer mode never grants EXP, so no level-up, move or evolution can follow either.
   if (battle.devMode === true || regionState?.devMode === true) return;
   awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events);
@@ -2841,6 +2842,7 @@ function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
 }
 
 function computePrizeMoney(battle, regionState) {
+  if (battle.noGain) return 0;
   if (battle.kind !== 'trainer' && battle.kind !== 'boss') return 0;
   const mult = battle.enemyTrainer?.prizeMult ?? 4;
   const maxLv = Math.max(1, ...battle.enemySide.team.map((m) => m.level || 1));
@@ -3551,7 +3553,7 @@ function getMovePriority(db, moveSlug) {
   return m?.priority ?? 0;
 }
 
-function storeCaughtMon(regionState, caughtMon) {
+export function storeCaughtMon(regionState, caughtMon) {
   if (!regionState) return 'party';
   if (!Array.isArray(regionState.party)) regionState.party = [];
   if (regionState.party.length < PARTY_CAPACITY) {
@@ -3823,7 +3825,7 @@ function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
     }
     syncPlayerTeamToRegion(battle, regionState);
     if (outcome) {
-      if (!battle.devMode && db.items?.honey && (outcome === 'win' || outcome === 'caught')) {
+      if (!battle.devMode && !battle.noGain && db.items?.honey && (outcome === 'win' || outcome === 'caught')) {
         for (const mon of regionState.party || []) {
           if (!mon || mon.isEgg || mon.heldItem || mon.ability !== 'honey-gather') continue;
           if (Math.random() >= Math.ceil(mon.level / 10) * 0.05) continue;
@@ -3914,7 +3916,7 @@ export function createBattle(db, opts = {}) {
 
   let enemyTeam = [];
   if (isTrainer && enemyTrainer) {
-    enemyTeam = (enemyTrainer.party || []).map((p) => {
+    enemyTeam = opts.enemyTeam ? opts.enemyTeam.map((m) => clone(m)) : (enemyTrainer.party || []).map((p) => {
       const m = createMon(db, p.key, p.level, {
         originRegion: 'sinnoh',
         metLocation: trainerLabel(enemyTrainer, '트레이너'),
@@ -3976,6 +3978,10 @@ export function createBattle(db, opts = {}) {
     }
   }
   if (opts.rematch === true) battle.rematch = true;
+  // Facility battles (`special: { kind }`): main.mjs hands their outcome to that feature, not to the story.
+  if (opts.special) battle.special = { ...opts.special };
+  // `noGain`: no EXP, EVs, prize money or honey (rental / level-capped facility battles).
+  if (opts.noGain === true) battle.noGain = true;
   if (opts.devMode === true) {
     battle.devMode = true;
     normalizeDevPlayerSide(battle);

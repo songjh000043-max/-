@@ -84,6 +84,9 @@ import { createCloudSync } from './engine/cloud.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
+import { createSafariFeature } from './ui/safari.mjs';
+import { createHoneyFeature } from './ui/honey.mjs';
+import { createUndergroundFeature } from './ui/underground.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
@@ -387,6 +390,30 @@ export async function mount(host, api) {
     }),
   });
 
+  /**
+   * Facility features (safari, honey trees, Underground…). Every member is optional:
+   *   kind              `battle.special.kind` of its battles
+   *   facilities, open(id)        town / quick button ids and what they open
+   *   quick(rs)         extra buttons `[{ id, label, sub }]` for the town / road on screen
+   *   ownsView(rs), renderView({ instant })   true while the feature owns the whole screen; draws it, returns true
+   *   locationKo(rs)    header place name while it owns the screen
+   *   battleState(rs)   region-like object its battles run on (default: the region itself)
+   *   step(battle, action)        replaces stepBattle (same result shape)
+   *   battleControls(battle, { busy, act })   node instead of the usual command pad (null = usual)
+   *   ownsLoss          true = a loss goes to afterBattle instead of the whiteout
+   *   afterBattle(outcome, battle, res)       outcome: win | caught | ran | lose — state changes only
+   *   resumeView(outcome, battle)  after the EXP / evolution modals; return true if it drew the screen
+   *   tick(rs, turns)   play turns / earned study points went by
+   *   blocksSpeed(rs)   reason text while speed mode must not run
+   */
+  const features = [];
+  const featureOf = (battle) => (battle?.special ? features.find((f) => f.kind === battle.special.kind) : null) || null;
+  const viewOwner = () => features.find((f) => f.ownsView?.(getRegionState())) || null;
+  const tickFeatures = (turns) => {
+    const n = Math.max(0, Math.floor(Number(turns) || 0));
+    if (n > 0) for (const f of features) f.tick?.(getRegionState(), n);
+  };
+
   function getRegionState() {
     const rid = save.currentRegion || 'sinnoh';
     if (!save.regions[rid]) save.regions[rid] = createEmptyRegionState(rid);
@@ -646,7 +673,7 @@ export async function mount(host, api) {
     keepScroll(host, () => {
       stageUI.updateHeader({
         regionName: regionInfo?.nameKo || '신오지방',
-        locationKo: flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || '신오지방',
+        locationKo: viewOwner()?.locationKo?.(rs) || flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || '신오지방',
         points: api?.points?.balance?.() ?? 0,
         money: rs.money || 0,
         badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
@@ -917,6 +944,9 @@ export async function mount(host, api) {
       nextAction: getStageNextAction(db, rs),
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
       devMode: devOn(),
+      extraFacilities: ['town', 'route', 'postgame'].includes(mode) ? features.flatMap((f) => f.quick?.(rs) || []) : [],
+      battleNode: viewBattle && !viewBattle.outcome
+        ? featureOf(rs.activeBattle)?.battleControls?.(rs.activeBattle, { busy, act: handleBattleAction }) || null : null,
       devNoWild: devOn() && rs.devNoWild === true,
       devCanSkipBattle: devOn() && !rs.currentFlyId && rs.party?.length > 0 && !whiteoutMode
         && (Boolean(viewBattle && !viewBattle.outcome) || DEV_SKIP_PHASES.has(summary.phase)),
@@ -974,6 +1004,8 @@ export async function mount(host, api) {
       renderControlsForCurrent('battle');
       return;
     }
+
+    if (viewOwner()?.renderView({ instant })) return;
 
     const destination = flyDestination(rs);
     const flyTown = destination ? townForFly(rs.currentFlyId) : null;
@@ -1479,6 +1511,11 @@ export async function mount(host, api) {
     };
     const town = rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId);
     const base = { onChange: changed, onClose: closeModal };
+    const feature = features.find((f) => f.facilities?.includes(id));
+    if (feature) {
+      feature.open(id);
+      return;
+    }
     switch (id) {
       case 'center':
         openCenter('heal');
@@ -2016,8 +2053,8 @@ export async function mount(host, api) {
     });
   }
 
-  /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
-  async function concludeBattleWin(res, rs, turns = 1) {
+  /** Move-learn and evolution questions that follow a battle's EXP. */
+  function queueExpFollowUps(res, rs) {
     // Enqueue pending move-learn & evolution modals from EXP gains
     for (const gain of res.battle.expGains || []) {
       const liveMon = rs.party.find((m) => m.uid === gain.uid);
@@ -2031,6 +2068,27 @@ export async function mount(host, api) {
     for (const mon of rs.party) {
       if (leveled.has(mon.uid)) pendingPostBattleQueue.push({ kind: 'evo', mon, context: evolutionContext(rs) });
     }
+  }
+
+  /** End of a facility battle: the feature takes the result, the story never hears of it. */
+  async function concludeFeatureBattle(feature, res, rs, battle) {
+    queueExpFollowUps(res, rs);
+    rs.activeBattle = null;
+    battleSubView = 'root';
+    feature.afterBattle?.(res.outcome, battle, res);
+    tickDaycare(rs, battle.turn || 1);
+    tickFeatures(battle.turn || 1);
+    await persist();
+    updateHeader();
+    busy = false;
+    processPostBattleQueue(() => {
+      if (!feature.resumeView?.(res.outcome, battle)) renderCurrentView();
+    });
+  }
+
+  /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
+  async function concludeBattleWin(res, rs, turns = 1) {
+    queueExpFollowUps(res, rs);
     rs.activeBattle = null;
     battleSubView = 'root';
     pushDevHistory('배틀');
@@ -2039,6 +2097,7 @@ export async function mount(host, api) {
     if (adv.wildBossRetry) announce('쓰러졌던 포켓몬이 다시 몸을 일으켰다! 마음을 가다듬고 다시 도전하자.');
     showRoadFinds(adv);
     tickDaycare(rs, turns);
+    tickFeatures(turns);
     await persist();
     updateHeader();
     busy = false;
@@ -2125,7 +2184,18 @@ export async function mount(host, api) {
       lowPointsMsg = '';
       lastBattleText = '';
       pushDevHistory('배틀 스킵');
-      const res = devWinBattle(db, battle, rs);
+      const feature = featureOf(battle);
+      if (feature?.step) {
+        busy = false;
+        toast('이 배틀은 건너뛸 수 없어요.');
+        renderCurrentView({ instant: true });
+        return;
+      }
+      const res = devWinBattle(db, battle, feature?.battleState?.(rs) || rs);
+      if (feature) {
+        await concludeFeatureBattle(feature, { ...res, outcome: 'win' }, rs, battle);
+        return;
+      }
       toast(res.reward?.money > 0
         ? `DEV 배틀 스킵 — 상금 ${res.reward.money.toLocaleString('ko-KR')}원`
         : 'DEV 배틀 스킵');
@@ -2288,9 +2358,13 @@ export async function mount(host, api) {
     renderControlsForCurrent('battle');
 
     try {
-      const res = stepBattle(db, battle, engineAction, rs, { devMode: devOn() });
+      const feature = featureOf(battle);
+      const res = feature?.step
+        ? feature.step(battle, engineAction)
+        : stepBattle(db, battle, engineAction, feature?.battleState?.(rs) || rs, { devMode: devOn() });
+      if (feature) rs.activeBattle = res.outcome ? null : battle;
       const invalid = Boolean(res.events?.[0]?.invalid);
-      const fled = settleRoamerTurn(rs, battle, { invalid });
+      const fled = feature ? null : settleRoamerTurn(rs, battle, { invalid });
       if (fled) {
         res.events.push(fled);
         res.outcome = 'ran';
@@ -2314,6 +2388,11 @@ export async function mount(host, api) {
         readHold: save.speedMode !== true,
       });
 
+      if (feature && res.outcome && (res.outcome !== 'lose' || feature.ownsLoss)) {
+        await concludeFeatureBattle(feature, res, rs, battle);
+        return;
+      }
+
       if (res.outcome === 'win' || res.outcome === 'caught') {
         await concludeBattleWin(res, rs, battle.turn || 1);
         return;
@@ -2324,6 +2403,7 @@ export async function mount(host, api) {
         rs.activeBattle = null;
         battleSubView = 'root';
         tickDaycare(rs, battle.turn || 1);
+        tickFeatures(battle.turn || 1);
         await persist();
         busy = false;
         renderCurrentView();
@@ -2334,6 +2414,7 @@ export async function mount(host, api) {
         rs.activeBattle = null;
         battleSubView = 'root';
         // Whiteout: free full heal at the last visited Pokémon Center (no study points); the road keeps its progress.
+        feature?.afterBattle?.('lose', battle, res);
         const wo = whiteoutToCenter(db, rs, world());
         whiteoutMode = true;
         whiteoutPlace = wo.hasCenter ? wo.placeKo : '';
@@ -2550,6 +2631,11 @@ export async function mount(host, api) {
       openModal(
         renderBag(db, rs, {
           onUseItem: async (slug, monIdx) => {
+            if (slug === 'explorer-kit') {
+              closeModal();
+              features.find((f) => f.facilities?.includes('underground'))?.open('underground');
+              return;
+            }
             const res = useFieldItem(db, rs, slug, monIdx ?? 0);
             toast(res.msg);
             if (res.ok) {
@@ -2712,6 +2798,15 @@ export async function mount(host, api) {
       scheduleSpeedRun(SPEED_RETRY_MS);
       return;
     }
+    const held = featureOf(getRegionState().activeBattle) ? '지금 배틀은 직접 마쳐 주세요'
+      : features.map((f) => f.blocksSpeed?.(getRegionState())).find(Boolean);
+    if (held) {
+      // The points stay in the wallet; speed mode goes on with the next ones after the facility.
+      pendingSpeedBudget = 0;
+      if (speedIdleReason !== held) toast(`스피드 모드 대기 중 · ${held}`);
+      speedIdleReason = held;
+      return;
+    }
     const budget = pendingSpeedBudget;
     pendingSpeedBudget = 0;
     speedRunning = true;
@@ -2843,6 +2938,32 @@ export async function mount(host, api) {
     onDialogueAdvance: () => { handleDialogueAdvance(); },
   });
 
+  const featureCtx = {
+    db,
+    api,
+    world,
+    rs: getRegionState,
+    devOn,
+    isBusy: () => busy || disposed,
+    persist,
+    toast,
+    announce,
+    gotItemLine,
+    openModal,
+    closeModal,
+    /** Re-opens a modal only while it is still the one on screen (`reopenIfOpen`). */
+    reopenIfOpen,
+    openMenu,
+    updateHeader,
+    renderCurrentView,
+    renderControls: renderControlsForCurrent,
+    stageUI,
+    makeMon,
+    /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
+    startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
+  };
+  features.push(createSafariFeature(featureCtx), createHoneyFeature(featureCtx), createUndergroundFeature(featureCtx));
+
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange
     ? api.points.onChange((bal) => {
@@ -2850,6 +2971,7 @@ export async function mount(host, api) {
       // Always track the balance, so points spent by the game itself never look like new points.
       const gained = bal - prevBal;
       prevBal = bal;
+      if (gained > 0 && viewReady && save.currentRegion) tickFeatures(gained);
       if (gained > 0 && save.speedMode === true) queueSpeedRun(gained);
       if (speedRunning) return; // only the final state is shown
       updateHeader();
