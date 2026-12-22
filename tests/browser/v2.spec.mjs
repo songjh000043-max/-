@@ -1662,6 +1662,25 @@ test('주관식 정답 reveal: no scrollbar comes and goes while it plays, and t
   expect(r.bars,i+' '+act).toEqual([]);expect(r.drift,i+' '+act).toBeLessThan(6);expect(r.still).toBe(false)}
   if(i<cards.length-1)await page.locator('[data-action="study-skip"],[data-action="study-next"]').first().evaluate(b=>b.click())}
 });
+test('study motion: a graded MCQ, a photo MCQ, the 입력 box and a question+answer photo card never jump a frame, and the two photos never overlap (2026-12-23)',async({page})=>{
+ await open(page);await page.setViewportSize({width:1440,height:900});
+ const photo=c=>page.evaluate(c=>{const v=document.createElement('canvas');v.width=1200;v.height=900;const x=v.getContext('2d');x.fillStyle=c;x.fillRect(0,0,1200,900);return v.toDataURL('image/jpeg',.7)},c);
+ const mcq={type:'mcq',options:['방광','요도','요관','전립샘','정낭'],correctIndex:3,explanation:'방광 아래에 있는 샘',optionNotes:['가','나','다','라','마']};
+ const cards=[{...mcq,front:'옳은 것은?'},{...mcq,front:'사진의 구조는?',frontMedia:['w']},{type:'image',front:'상피의 종류는?',back:'이행상피',frontMedia:['w'],backMedia:['t'],explanation:'우산세포'}].map((c,i)=>({id:'c'+i,deckId:'a',...c}));
+ const state={schema:2,folders:[],decks:[{id:'a',name:'골반',folderId:null,color:'none',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards,ratings:{},events:[],trash:[],media:{w:{data:await photo('#48c')},t:{data:await photo('#4a8')}},settings:{layout:'grid'}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home');
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();await expect(page.locator('.active-study>.study-stage>.question')).toBeVisible();
+ // right after the click (before anything has moved) every piece must still be where it was
+ const press=act=>page.evaluate(act=>new Promise(done=>{const Q='.active-study>.study-stage>.question',box=e=>{const r=e?.getBoundingClientRect();return r?.width?[r.left,r.top,r.right,r.bottom]:null},pic=e=>{const r=box(e);if(!r)return null;const k=Math.min((r[2]-r[0])/e.naturalWidth,(r[3]-r[1])/e.naturalHeight),x=(r[0]+r[2])/2,y=(r[1]+r[3])/2,w=e.naturalWidth*k/2,h=e.naturalHeight*k/2;return[x-w,y-h,x+w,y+h]} /* the picture as drawn (object-fit: contain) */,look=()=>{const q=document.querySelector(Q);return{c:[...q.querySelectorAll('.choice[data-index]')].map(e=>box(e.querySelector('.choice-morph-box')||e)),q:box(q.querySelector('.study-question-body>:is(.prompt,.sq-q)')),p:pic(q.querySelector('.study-question-body .zoom-frame img')),w:q.querySelector('.study-question-body').clientWidth-parseFloat(getComputedStyle(q.querySelector('.study-question-body')).paddingRight)}};
+  const before=look();document.querySelector('.active-study [data-action="'+act+'"]').click();let first=null,over=0,ghosts=0;const widths=new Set(),t0=performance.now();
+  const tick=()=>{const now=look();first??=now;ghosts=Math.max(ghosts,document.querySelectorAll('.reveal-ghost').length);widths.add(Math.round(now.w));
+   const bk=document.querySelector(Q+' .qa-back'),m=bk&&getComputedStyle(bk).clipPath.match(/inset\(([^)]*)\)/),b=pic(bk?.querySelector('img'));if(b&&now.p){const cut=m?m[1].split(' ').map(parseFloat):[0];over=Math.max(over,now.p[2]-Math.max(b[0],box(bk)[0]+(cut.length>3?cut[3]:0)))}
+   if(performance.now()-t0<800)requestAnimationFrame(tick);else{const d=(a,b)=>a&&b?Math.max(...a.map((v,i)=>Math.abs(v-b[i]))):0;done({c:Math.max(0,...before.c.map((x,i)=>d(x,first.c[i]))),q:d(before.q,first.q),p:d(before.p,first.p),over,ghosts,widths:widths.size})}};requestAnimationFrame(tick)}),act);
+ const next=async()=>{await page.locator('[data-action="study-skip"],[data-action="study-next"]').first().evaluate(b=>b.click());await page.waitForTimeout(600)};await page.waitForTimeout(500);
+ for(const act of ['study-reveal','study-retry-card']){const r=await press(act);expect(r.c,act).toBeLessThan(8);expect(r.widths,act).toBeLessThanOrEqual(2)}
+ await next();for(const act of ['study-reveal','study-retry-card'])expect((await press(act)).ghosts,act).toBeGreaterThanOrEqual(6); // the old question and choices fade out instead of being gone at once
+ await next();for(const act of ['study-type-toggle','study-type-toggle','study-submit','study-retry-card']){const r=await press(act);expect(r.q,act).toBeLessThan(8);expect(r.p,act).toBeLessThan(8);expect(r.over,act).toBeLessThan(2)}
+});
 test('시험 모드: flash, blank and 주관식 cards take typed answers, nothing is shown until the end, then all are graded together with my answers',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});
  const state={schema:2,folders:[],decks:[{id:'a',name:'Exam',folderId:null,color:'none',description:'',studySettings:{gradingMode:'batch',random:false,shuffleChoices:false}}],cards:[
