@@ -69,7 +69,12 @@
   "pg_manaphy": "ROUTE_230",
   "pg_azure_flute": "CELESTIC_TOWN",
   "pg_arceus": "MT_CORONET",
-  "pg_giratina": "ROUTE_214"
+  "pg_giratina": "ROUTE_214",
+  "side_floaroma_meadow": "FLOAROMA_TOWN",
+  "side_great_marsh": "GREAT_MARSH",
+  "ev_drifloon": "VALLEY_WINDWORKS",
+  "ev_rotom": "ETERNA_FOREST",
+  "ev_spiritomb": "ROUTE_209"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -186,7 +191,8 @@
    "facilities": [
     "center",
     "herb",
-    "name_rater"
+    "name_rater",
+    "rotom_room"
    ],
    "stageIds": [
     "ch04_eterna_gym",
@@ -202,7 +208,8 @@
    "hasCenter": true,
    "facilities": [
     "center",
-    "name_rater"
+    "name_rater",
+    "bebe"
    ],
    "stageIds": [
     "ch05_hearthome_intro",
@@ -234,7 +241,8 @@
    "facilities": [
     "center",
     "dept_store",
-    "massage"
+    "massage",
+    "porygon_house"
    ],
    "stageIds": [
     "ch06_veilstone_gym",
@@ -565,6 +573,15 @@
     "labelKo": "축복시티",
     "direction": "south",
     "kind": "town"
+   },
+   {
+    "to": "side_floaroma_meadow",
+    "labelKo": "꽃향기 꽃밭",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
    }
   ],
   "ch03_valley_windworks": [
@@ -582,6 +599,15 @@
     "labelKo": "꽃향기마을",
     "direction": "west",
     "kind": "route"
+   },
+   {
+    "to": "ev_drifloon",
+    "labelKo": "골짜기발전소 앞",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
    }
   ],
   "ch04_eterna_forest": [
@@ -599,6 +625,15 @@
     "labelKo": "꽃향기마을",
     "direction": "south",
     "kind": "route"
+   },
+   {
+    "to": "ev_rotom",
+    "labelKo": "숲의양옥집",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
    }
   ],
   "ch04_eterna_gym": [
@@ -712,6 +747,17 @@
     "labelKo": "연고시티",
     "direction": "west",
     "kind": "town"
+   },
+   {
+    "to": "ev_spiritomb",
+    "labelKo": "부서진 돌탑",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireItem": "odd-keystone",
+     "lockReasonKo": "돌탑에 쐐기돌이 빠져 있어요. 210번도로 풀숲에 굴러다닌다는 소문이 있어요"
+    }
    }
   ],
   "ch06_route_210_215": [
@@ -797,6 +843,15 @@
     "labelKo": "들판시티 입구",
     "direction": "back",
     "kind": "dungeon"
+   },
+   {
+    "to": "side_great_marsh",
+    "labelKo": "대습초원",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
    }
   ],
   "ch08_celestic_ruins": [
@@ -1367,6 +1422,46 @@
    }
   ],
   "pg_giratina": [
+   {
+    "to": "ch07_pastoria_gym",
+    "labelKo": "들판시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "side_floaroma_meadow": [
+   {
+    "to": "ch03_route_204",
+    "labelKo": "꽃향기마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "ev_drifloon": [
+   {
+    "to": "ch03_valley_windworks",
+    "labelKo": "골짜기발전소",
+    "direction": "back",
+    "kind": "dungeon"
+   }
+  ],
+  "ev_rotom": [
+   {
+    "to": "ch04_eterna_forest",
+    "labelKo": "영원의숲",
+    "direction": "back",
+    "kind": "route"
+   }
+  ],
+  "ev_spiritomb": [
+   {
+    "to": "ch06_route_209",
+    "labelKo": "209번도로",
+    "direction": "back",
+    "kind": "route"
+   }
+  ],
+  "side_great_marsh": [
    {
     "to": "ch07_pastoria_gym",
     "labelKo": "들판시티",
@@ -2425,6 +2520,52 @@
    "item": "regi-rock-piece",
    "afterStage": "pg_snowpoint_temple",
    "untilStage": "pg_regigigas"
+  },
+  "ch06_route_210_215": {
+   "id": "odd_keystone",
+   "item": "odd-keystone",
+   "afterStage": "ch06_route_209",
+   "untilStage": "ev_spiritomb"
   }
- }
+ },
+ "gifts": [
+  {
+   "id": "togepi_egg",
+   "stageId": "ch04_galactic_eterna",
+   "key": "175",
+   "egg": true,
+   "placeKo": "영원시티",
+   "giverKo": "난천"
+  },
+  {
+   "id": "riolu_egg",
+   "stageId": "ch09_iron_island",
+   "key": "447",
+   "egg": true,
+   "placeKo": "강철섬",
+   "giverKo": "현이"
+  },
+  {
+   "id": "eevee",
+   "facility": "bebe",
+   "key": "133",
+   "level": 20,
+   "placeKo": "연고시티",
+   "giverKo": "비비",
+   "titleKo": "비비의 집",
+   "offerKo": "포켓몬 맡기기 시스템을 관리하는 비비예요. 이 이브이, 당신이라면 잘 키워 줄 것 같아요!",
+   "thanksKo": "이브이가 참 행복해 보여요! 어떤 모습으로 자랄지 기대되네요."
+  },
+  {
+   "id": "porygon",
+   "facility": "porygon_house",
+   "key": "137",
+   "level": 25,
+   "placeKo": "장막시티",
+   "giverKo": "연구원",
+   "titleKo": "연구원의 집",
+   "offerKo": "폴리곤을 한 마리 더 데려왔는데 돌볼 시간이 없구나. 네가 데려가 주겠니?",
+   "thanksKo": "폴리곤은 잘 지내니? 사람이 프로그램으로 만들어 낸 포켓몬이란다."
+  }
+ ]
 }

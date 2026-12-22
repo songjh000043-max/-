@@ -40,6 +40,7 @@ import {
   getDaycareStatus,
   withdrawFromDaycare,
 } from '../engine/daycare.mjs';
+import { ROTOM_FORMS, changeRotomForm, claimGift, gracideaBlock, isGiftClaimed, isRotom } from '../engine/gifts.mjs';
 import { getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../engine/pokemon.mjs';
 import { getPokemonSprite, hasShinySprite } from './assets.mjs';
 import { habitatLines } from './habitats.mjs';
@@ -1475,6 +1476,7 @@ function isEvolutionItem(db, slug) {
 
 function isTargetedItem(db, item) {
   if (!item) return false;
+  if (item.slug === 'gracidea') return true;
   if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
   if (isEvolutionItem(db, item.slug)) return true;
   return false;
@@ -1482,6 +1484,7 @@ function isTargetedItem(db, item) {
 
 function isUsableItem(db, item) {
   if (!item) return false;
+  if (item.slug === 'gracidea') return true;
   if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
   if (isEvolutionItem(db, item.slug)) return true;
   if (item.slug === 'repel' || item.slug === 'super-repel' || item.slug === 'max-repel') return true;
@@ -1493,6 +1496,10 @@ function getTargetHint(db, mon, item, regionState) {
   if (isEggMon(mon)) return { ok: false, label: '알에게는 쓸 수 없어요' };
   const { cur, max } = monHp(mon);
   const slug = item.slug;
+  if (slug === 'gracidea') {
+    const block = gracideaBlock(mon);
+    return { ok: !block, label: block || (mon.key === 'shaymin-sky' ? '랜드폼으로' : '스카이폼으로') };
+  }
   if (isEvolutionItem(db, slug)) {
     const evs = getUsableEvoTargets(db, mon, slug, regionState);
     if (evs.length > 0) {
@@ -5708,6 +5715,9 @@ const FACILITY_NPC = {
   rater: ['trainers/psychic_male.png', '작명가'],
   lab: ['trainers/rowan.png', '마박사'],
   massage: ['trainers/picnicker.png', '마사지 아가씨'],
+  bebe: ['trainers/lady.png', '비비'],
+  porygon_house: ['trainers/scientist.png', '연구원'],
+  rotom: ['pokemon/front/479.png', '로토무의 방'],
 };
 
 const HERB_STOCK = ['energy-powder', 'energy-root', 'heal-powder', 'revival-herb'];
@@ -6000,14 +6010,16 @@ export function renderHerbShopModal(db, regionState, { onChange, onClose } = {})
 }
 
 /** 꽃향기마을 플라워숍: one free berry a day + berry counter. */
-export function renderFlowerShopModal(db, regionState, { onChange, onClose } = {}) {
+export function renderFlowerShopModal(db, regionState, { gracidea = false, onChange, onClose } = {}) {
   const rs = regionState;
   const shell = facilityShell(rs, {
     name: 'flower',
     title: '플라워숍 「꽃향기」',
     subtitle: '꽃향기마을',
     npc: 'flower',
-    line: '어서 오세요! 오늘의 열매를 하나 드릴게요.',
+    line: gracidea
+      ? '어머, 쉐이미잖아요! 이 그라시데아꽃을 드릴게요. 낮에 쉐이미에게 써 보세요!'
+      : '어서 오세요! 오늘의 열매를 하나 드릴게요.',
     onClose,
   });
   const berries = Object.values(db?.items || {}).filter((it) => it?.pocket === 'berries' && Number(it.buyPrice) > 0).map((it) => it.slug);
@@ -6048,6 +6060,7 @@ export function renderFlowerShopModal(db, regionState, { onChange, onClose } = {
     );
   }
   paintFree();
+  if (gracidea) shell.notice('그라시데아꽃을 받았다!');
   shell.content.replaceChildren(freeBox, el('div', { className: 'pk-ctrl-section-title', text: '열매 판매' }), stock.listEl);
   return shell.backdrop;
 }
@@ -6179,6 +6192,127 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
       ]) : null,
       el('div', { className: 'pk-item-list' }, rows),
     );
+  }
+  paint();
+  return shell.backdrop;
+}
+
+/** A townsperson's gift Pokémon (`world.gifts[].facility`): received once, then just a chat. */
+export function renderGiftModal(db, regionState, gift, { onChange, onClose } = {}) {
+  const rs = regionState;
+  const sp = getSpecies(db, gift.key);
+  const claimed = isGiftClaimed(rs, gift.id);
+  const shell = facilityShell(rs, {
+    name: `gift-${gift.id}`,
+    title: gift.titleKo,
+    subtitle: gift.placeKo,
+    npc: gift.facility,
+    line: claimed ? gift.thanksKo : gift.offerKo,
+    onClose,
+  });
+  if (claimed) return shell.backdrop;
+  const showMon = (mon) => el('div', { className: 'pk-fac-result' }, [
+    fluidSprite(monSprite(db, mon, 'front', 80), 'pk-fac-result-img'),
+    el('strong', { text: `${sp.nameKo} Lv.${gift.level}` }),
+  ]);
+  shell.content.replaceChildren(
+    showMon({ key: gift.key }),
+    el('button', {
+      type: 'button',
+      className: 'pk-btn pk-btn-primary',
+      style: { width: '100%' },
+      dataset: { pkGift: gift.id },
+      text: `${withJosa(sp.nameKo, '을', '를')} 받는다`,
+      onClick: () => {
+        const res = claimGift(db, rs, gift);
+        if (!res.ok) {
+          shell.notice(res.reason, true);
+          return;
+        }
+        shell.say(gift.thanksKo);
+        shell.notice(res.msg);
+        shell.content.replaceChildren(showMon(res.mon));
+        onChange?.();
+      },
+    }),
+  );
+  return shell.backdrop;
+}
+
+/** 영원시티 로토무의 방: pick a Rotom, then the appliance it enters (and a move to forget when all four are full). */
+export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}) {
+  const rs = regionState;
+  let pick = getParty(rs).findIndex(isRotom);
+  let waiting = null; // form waiting for a move to forget
+  const shell = facilityShell(rs, {
+    name: 'rotom-room',
+    title: '로토무의 방',
+    subtitle: '영원시티 · 갤럭시단 영원빌딩',
+    npc: 'rotom',
+    line: pick >= 0 ? '전자 제품이 줄지어 있다. 어디에 들여보낼까?' : '전자 제품이 줄지어 있다. 로토무를 데려오면 무슨 일이 생길 것 같다.',
+    onClose,
+  });
+  const change = (key, replaceIdx = null) => {
+    const res = changeRotomForm(db, rs, getParty(rs)[pick], key, replaceIdx);
+    if (res.needsReplace) {
+      waiting = key;
+      shell.say(`${withJosa(getMove(db, res.move)?.nameKo, '을', '를')} 배우려면 기술 하나를 잊어야 해요.`);
+      paint();
+      return;
+    }
+    waiting = null;
+    if (!res.ok) shell.notice(res.reason, true);
+    else {
+      shell.say(res.msg);
+      shell.notice(res.msg);
+      onChange?.();
+    }
+    paint();
+  };
+  function paint() {
+    const mon = getParty(rs)[pick];
+    const parts = [facilityPartyPicker(db, rs, {
+      selected: pick,
+      check: (m) => (isRotom(m) ? { ok: true, label: getSpecies(db, m.key).formKo } : { ok: false, label: isEggMon(m) ? '알' : '로토무가 아니에요' }),
+      onPick: (idx) => { pick = idx; waiting = null; paint(); },
+    })];
+    if (isRotom(mon) && waiting) {
+      parts.push(
+        el('div', { className: 'pk-ctrl-section-title', text: '잊을 기술' }),
+        el('div', { className: 'pk-fac-moves' }, normalizeMoves(db, mon).map((m, idx) => el('button', {
+          type: 'button',
+          className: 'pk-fac-move',
+          dataset: { pkRotomForget: idx },
+          text: getMove(db, m.slug)?.nameKo || m.slug,
+          onClick: () => change(waiting, idx),
+        }))),
+        el('button', { type: 'button', className: 'pk-btn pk-btn-sm', text: '그만두기', onClick: () => { waiting = null; paint(); } }),
+      );
+    } else if (isRotom(mon)) {
+      parts.push(
+        el('div', { className: 'pk-ctrl-section-title', text: '들어갈 전자 제품' }),
+        el('div', { className: 'pk-item-list' }, ROTOM_FORMS.map((form) => {
+          const sp = getSpecies(db, form.key);
+          const here = String(mon.key) === form.key;
+          return el('div', { className: 'pk-item-row' }, [
+            makeImg(sp.sprites.box, sp.nameKo, { size: 40, pixel: true }),
+            el('div', { className: 'pk-item-info' }, [
+              el('strong', { text: form.move ? `${form.appliance} → ${sp.formKo}` : form.appliance }),
+              el('span', { className: 'pk-xs pk-muted', text: form.move ? `${getMove(db, form.move)?.nameKo} 습득` : '폼 전용 기술을 잊어요' }),
+            ]),
+            el('button', {
+              type: 'button',
+              className: 'pk-btn pk-btn-sm pk-btn-primary',
+              disabled: here,
+              dataset: { pkRotomForm: form.key },
+              text: here ? '지금 모습' : '바꾸기',
+              onClick: () => change(form.key),
+            }),
+          ]);
+        })),
+      );
+    }
+    shell.content.replaceChildren(...parts);
   }
   paint();
   return shell.backdrop;

@@ -5,6 +5,7 @@
  */
 
 import { createBattle } from './battle.mjs';
+import { claimStageGifts, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
 import {
   applyEvoItem,
@@ -412,6 +413,7 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
   if (!regionState.completedStages.includes(stage.id)) {
     regionState.completedStages.push(stage.id);
   }
+  if (firstClear) unlocked.gifts = claimStageGifts(db, resolveWorld(db, world), regionState);
 
   // Professor Oak upgrades the Sinnoh Pokédex to the National Pokédex in this post-game stage.
   if (stage.id === NATIONAL_DEX_STAGE_ID && !regionState.nationalDex) {
@@ -1178,6 +1180,8 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   const mon = regionState?.party?.[targetMonIdx];
   if (!mon) return { ok: false, msg: '대상 포켓몬을 찾을 수 없어요.' };
 
+  if (itemSlug === 'gracidea') return useGracidea(db, regionState, mon);
+
   // Evolution stones / items
   if (item.evoItem || getUsableEvoTargets(db, mon, itemSlug, regionState).length > 0) {
     const evoRes = applyEvoItem(db, mon, itemSlug, null, regionState);
@@ -1354,6 +1358,9 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
     }
     if (u.requireBadgeCount && badgeCount < u.requireBadgeCount) {
       reasons.push(`배지 ${u.requireBadgeCount}개가 있어야 열려요`);
+    }
+    if (u.requireItem && !(regionState?.bag?.[u.requireItem] > 0) && !isCompleted(regionState, gate.to)) {
+      reasons.push(`${withJosa(db?.items?.[u.requireItem]?.nameKo || u.requireItem, '이', '가')} 필요해요`);
     }
     const unlocked = dev || reasons.length === 0;
     return {
@@ -1755,6 +1762,8 @@ export function exploreHintKo(stage) {
   return '풀숲을 탐험해 보세요.';
 }
 
+export const isLegendSpecies = (sp) => Boolean(sp?.isLegendary || sp?.isMythical);
+
 export function getStageNextAction(db, regionState) {
   const summary = getStageProgressSummary(db, regionState);
   const stage = summary.stage;
@@ -1839,7 +1848,7 @@ export function getStageNextAction(db, regionState) {
       return {
         ...base,
         opensBattle: 'wildBoss',
-        buttonLabelKo: '전설 배틀 시작!',
+        buttonLabelKo: isLegendSpecies(getSpecies(db, stage.wildBoss?.key)) ? '전설 배틀 시작!' : '배틀 시작!',
         subLabelKo: name,
         messageKo: `${withJosa(name, '이', '가')} 모습을 드러냈다!`,
       };

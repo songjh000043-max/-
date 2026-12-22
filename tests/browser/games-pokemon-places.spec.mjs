@@ -1,0 +1,206 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import * as gifts from '../../public/v2/games/pokemon/engine/gifts.mjs';
+
+const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
+const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const w = db.world;
+const start = (stageId, extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), {
+  started: true, stageId, party: [createMon(db, '399', 20)], ...extra,
+});
+const gate = (rs, to) => story.getStageGates(db, w, rs, rs.stageId).find((g) => g.to === to);
+
+test('이야기에서 준다던 알 두 개를 실제로 받고, 예전 저장도 한 번만 받는다', () => {
+  for (const [stageId, key] of [['ch04_galactic_eterna', '175'], ['ch09_iron_island', '447']]) {
+    const stage = story.getStage(db, stageId);
+    const rs = start(stageId, {
+      stageProgress: { dialogueIdx: 99, trainerIdx: 99, bossDone: true, afterDialogueIdx: stage.afterDialogues.length - 1 },
+    });
+    const res = story.advanceStage(db, rs);
+    expect(res.stageCompleted).toBe(true);
+    expect(res.unlocked.gifts[0].msg).toContain('포켓몬의 알을 받았다');
+    expect(rs.party[1]).toMatchObject({ isEgg: true, speciesKey: key });
+    expect(gifts.claimStageGifts(db, w, rs)).toEqual([]);
+    tickDaycareProgress(db, rs, null, 40);
+    expect(rs.party[1]).toMatchObject({ key, level: 1, hatched: true });
+    expect(rs.party[1].metLocation).toContain('에서 받은 알');
+    expect(rs.pokedexCaught).toContain(key);
+  }
+  const old = start('ch10_lake_valor', { completedStages: ['ch04_galactic_eterna', 'ch09_iron_island'] });
+  expect(gifts.claimStageGifts(db, w, old)).toHaveLength(2);
+  expect(gifts.claimStageGifts(db, w, old)).toHaveLength(0);
+  expect(old.party).toHaveLength(3);
+});
+
+test('꽃밭·대습초원은 들어가면 바로 자유롭게 야생을 만나고 되돌아온다', () => {
+  for (const [from, side] of [['ch03_route_204', 'side_floaroma_meadow'], ['ch07_pastoria_gym', 'side_great_marsh']]) {
+    const rs = start(from);
+    expect(gate(rs, side).unlocked).toBe(false);
+    rs.completedStages.push(from);
+    expect(story.travelThroughGate(db, w, rs, side).ok).toBe(true);
+    const stage = story.getStage(db, side);
+    for (const line of stage.dialogues) { expect(line.text).toBeTruthy(); story.advanceStage(db, rs); }
+    expect(story.getStageProgressSummary(db, rs)).toMatchObject({ phase: 'complete', roadHub: true });
+    const met = new Set();
+    for (let i = 0; i < 4000; i += 1) met.add(story.rollWildEncounter(db, stage, rs, { roamers: false }).key);
+    expect([...met].sort()).toEqual(stage.encounters.pool.map((e) => e.key).sort());
+    expect(story.travelThroughGate(db, w, rs, from).ok).toBe(true);
+  }
+});
+
+test('쐐기돌을 주워야 돌탑이 열리고, 잡으면 쐐기돌이 사라진다', () => {
+  const rs = start('ch06_route_209', { completedStages: ['ch06_route_209'] });
+  expect(gate(rs, 'ev_spiritomb')).toMatchObject({ unlocked: false });
+  expect(gate(rs, 'ev_spiritomb').lockReasonKo).toContain('쐐기돌');
+  expect(story.rollHiddenRoadItem(db, w, rs, 'ch06_route_210_215', () => 0)).toMatchObject({ slug: 'odd-keystone' });
+  expect(story.travelThroughGate(db, w, rs, 'ev_spiritomb').ok).toBe(true);
+  const stage = story.getStage(db, 'ev_spiritomb');
+  stage.dialogues.forEach(() => story.advanceStage(db, rs));
+  expect(story.getStageNextAction(db, rs)).toMatchObject({ opensBattle: 'wildBoss', buttonLabelKo: '배틀 시작!' });
+  rs.stageProgress.lastBattle = { kind: 'wildBoss', outcome: 'win', stageId: stage.id };
+  expect(story.advanceStage(db, rs).wildBossRetry).toBe(true);
+  rs.pokedexCaught.push('442');
+  rs.stageProgress.lastBattle = { kind: 'wildBoss', outcome: 'caught', stageId: stage.id };
+  story.advanceStage(db, rs);
+  story.advanceStage(db, rs);
+  expect(rs.completedStages).toContain('ev_spiritomb');
+  expect(rs.bag['odd-keystone']).toBeUndefined();
+  rs.stageId = 'ch06_route_209';
+  expect(gate(rs, 'ev_spiritomb').unlocked).toBe(true);
+});
+
+test('로토무 폼은 전용 기술 하나만 지니고, 쉐이미는 낮에만 바뀐다', () => {
+  const rs = start('ch04_eterna_gym');
+  const rotom = createMon(db, '479', 50);
+  rs.party.push(rotom);
+  expect(rotom.moves).toHaveLength(4);
+  expect(gifts.changeRotomForm(db, rs, rotom, 'rotom-heat')).toMatchObject({ ok: false, needsReplace: true, move: 'overheat' });
+  expect(rotom.key).toBe('479');
+  expect(gifts.changeRotomForm(db, rs, rotom, 'rotom-heat', 1).ok).toBe(true);
+  for (const form of gifts.ROTOM_FORMS.slice(2)) {
+    expect(gifts.changeRotomForm(db, rs, rotom, form.key).ok).toBe(true);
+    expect(rotom.moves[1].slug).toBe(form.move);
+    expect(rotom.stats.def).toBeGreaterThan(createMon(db, '479', 50, rotom).stats.def - 60);
+  }
+  expect(rotom.moves).toHaveLength(4);
+  expect(gifts.changeRotomForm(db, rs, rotom, '479').ok).toBe(true);
+  expect(rotom.moves).toHaveLength(3);
+  expect(rotom.nickname).toBe('로토무');
+
+  const shaymin = createMon(db, '492', 30);
+  rs.party.push(shaymin);
+  expect(gifts.claimGracidea(rs)).toBe(true);
+  expect(gifts.claimGracidea(rs)).toBe(false);
+  expect(gifts.useGracidea(db, rs, shaymin, 22).ok).toBe(false);
+  expect(gifts.useGracidea(db, rs, shaymin, 10).ok).toBe(true);
+  expect(shaymin).toMatchObject({ key: 'shaymin-sky', ability: 'serene-grace' });
+  expect(rs.pokedexCaught).toContain('shaymin-sky');
+  expect(gifts.useGracidea(db, rs, shaymin, 22).ok).toBe(true);
+  expect(shaymin.key).toBe('492');
+  expect(gifts.useGracidea(db, rs, rs.party[0], 10).ok).toBe(false);
+});
+
+test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·그라시데아꽃', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), {
+      store: { key: 'dc-game:pokemon:places-test', set() {} }, points: { balance: () => 50, spend: () => true },
+    });
+  });
+  const visit = (stageId, { done = true, party = ['399'], extra = {}, progress } = {}) => page.evaluate(async ([id, isDone, keys, more, prog]) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    const all = debug.getDb().story.stages.filter((s) => !s.postgame && !s.side).map((s) => s.id);
+    Object.assign(save.regions.sinnoh, {
+      started: true, stageId: id, activeBattle: null, bag: {}, giftsClaimed: ['togepi_egg', 'riolu_egg'],
+      completedStages: isDone ? [...all, id] : all,
+      stageProgress: prog || { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, wildBossDone: true },
+      party: keys.map((k) => createMon(debug.getDb(), k, 50, { shiny: false })), ...more,
+    });
+    await debug.setState(save);
+  }, [stageId, done, party, extra, progress]);
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const shot = async (name) => {
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` });
+  };
+  const close = () => page.locator('.pk-close-btn').first().click();
+
+  await visit('ch03_route_204');
+  await shot('places-204');
+  await page.locator('[data-pk-gate="side_floaroma_meadow"]').click();
+  await expect.poll(async () => (await region()).stageId).toBe('side_floaroma_meadow');
+  await shot('places-meadow-intro');
+  const dialogue = page.locator('.pk-dialogue');
+  await expect(async () => {
+    await dialogue.click();
+    expect((await region()).completedStages).toContain('side_floaroma_meadow');
+  }).toPass({ timeout: 15000 });
+  await expect(page.locator('[data-pk-gate="ch03_route_204"]')).toBeVisible();
+  await expect(page.locator('.game-host')).not.toContainText('클리어');
+  await shot('places-meadow');
+  await visit('side_great_marsh');
+  await shot('places-marsh');
+
+  for (const id of ['ev_drifloon', 'ev_rotom', 'ev_spiritomb']) {
+    await visit(id, { done: false, progress: { dialogueIdx: 100 }, extra: { pokedexCaught: ['399'] } });
+    await expect(page.getByText('배틀 시작! ▶')).toBeVisible();
+    await expect(page.getByText('전설 배틀')).toHaveCount(0);
+    await shot(`places-${id}`);
+  }
+
+  for (const [stageId, facility, gift, key] of [['ch05_hearthome_gym', 'bebe', 'eevee', '133'], ['ch06_veilstone_gym', 'porygon_house', 'porygon', '137']]) {
+    await visit(stageId);
+    await page.locator(`[data-pk-facility="${facility}"]`).click();
+    await shot(`places-gift-${gift}`);
+    await page.locator(`[data-pk-gift="${gift}"]`).click();
+    await expect.poll(async () => (await region()).party[1]?.key).toBe(key);
+    await shot(`places-gift-${gift}-done`);
+    await close();
+    await page.locator(`[data-pk-facility="${facility}"]`).click();
+    await expect(page.locator('[data-pk-gift]')).toHaveCount(0);
+    await close();
+  }
+
+  await visit('ch04_eterna_gym', { extra: { pokedexCaught: ['399'] } });
+  await expect(page.locator('[data-pk-facility="rotom_room"]')).toHaveCount(0);
+  await visit('ch04_eterna_gym', { party: ['399', '479'], extra: { pokedexCaught: ['479'] } });
+  await shot('places-eterna');
+  await page.locator('[data-pk-facility="rotom_room"]').click();
+  await shot('places-rotom-room');
+  await page.locator('[data-pk-rotom-form="rotom-wash"]').click();
+  await page.locator('[data-pk-rotom-forget="0"]').click();
+  await expect.poll(async () => (await region()).party[1].key).toBe('rotom-wash');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot('places-rotom-room-390');
+  await close();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await visit('ch03_valley_windworks', { party: ['399', '492'] });
+  await page.locator('[data-pk-facility="flower"]').click();
+  await expect.poll(async () => (await region()).bag.gracidea).toBe(1);
+  await shot('places-flower');
+  await close();
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
+  const row = page.locator('[data-pk-bag-peek="item:gracidea"]');
+  await row.getByRole('button', { name: '사용' }).click();
+  await shot('places-gracidea');
+  await page.locator('.pk-target-card', { hasText: '쉐이미' }).click();
+  await expect.poll(async () => (await region()).party[1].key).toBe('shaymin-sky');
+  expect((await region()).bag.gracidea).toBe(1);
+  expect(errors).toEqual([]);
+});

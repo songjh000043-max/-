@@ -1,5 +1,6 @@
 import { STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
+import { ROTOM_FORMS } from '../engine/gifts.mjs';
 
 function evolutionLine(db, parent, rule) {
   const item = db.items?.[rule.heldItem ?? rule.item]?.nameKo;
@@ -29,7 +30,7 @@ function buildIndex(db) {
       add(key, `야생 · ${place} (Lv.${minLv}${maxLv === minLv ? '' : '~' + maxLv})`);
     }
     const boss = stage.wildBoss;
-    if (boss) add(boss.key, `야생 보스 · ${place} (Lv.${boss.level})`);
+    if (boss) add(boss.key, `${stage.side ? '이벤트' : '야생 보스'} · ${place} (Lv.${boss.level})`);
     if (stage.type === 'starter') {
       for (const key of Object.keys(STARTER_SLUGS)) add(key, `스타팅 · ${place}에서 선택 (Lv.5)`);
     }
@@ -37,6 +38,14 @@ function buildIndex(db) {
   for (const item of Object.values(db.items || {})) {
     if (item.fossilSpecies) add(item.fossilSpecies, `화석 복원 · 무쇠시티 (${item.nameKo}, Lv.20)`);
   }
+
+  for (const gift of db.world?.gifts || []) {
+    add(gift.key, `선물 · ${gift.placeKo} ${gift.giverKo} (${gift.egg ? '알' : `Lv.${gift.level}`})`);
+  }
+  for (const form of ROTOM_FORMS) {
+    if (form.move) add(form.key, `폼 체인지 · 영원시티 로토무의 방 (${form.appliance})`);
+  }
+  add('shaymin-sky', '폼 체인지 · 쉐이미에게 그라시데아꽃 사용 (낮, 꽃향기마을 플라워숍에서 받음)');
 
   // Start with obtainable parents so an egg cannot be its own only source.
   const parents = new Set([...lines].filter(([, entries]) => entries.size).map(([key]) => key));

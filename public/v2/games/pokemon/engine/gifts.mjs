@@ -1,0 +1,134 @@
+/**
+ * Gift Pokémon (`sinnoh_world.json` `gifts`) and form changes (Rotom's room, Gracidea). Pure, no DOM.
+ * A gift hangs on a cleared stage (`stageId`, an egg handed over in the story) or on a town facility (`facility`).
+ * Received ids are kept in `rs.giftsClaimed`.
+ */
+
+import { makeGiftEgg } from './daycare.mjs';
+import { withJosa } from './josa.mjs';
+import { calcStats, createMon, learnOrReplaceMove } from './pokemon.mjs';
+import { markCaught, PARTY_CAPACITY, storeMonInPC } from './state.mjs';
+
+const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
+
+export function isGiftClaimed(rs, id) {
+  return Array.isArray(rs?.giftsClaimed) && rs.giftsClaimed.includes(id);
+}
+
+export function getFacilityGift(world, facility) {
+  return (world?.gifts || []).find((g) => g.facility === facility) || null;
+}
+
+/** Gives the gift once: party first, PC when the party is full. */
+export function claimGift(db, rs, gift) {
+  if (!rs || !gift) return { ok: false, reason: '받을 수 있는 포켓몬이 없어요.' };
+  if (isGiftClaimed(rs, gift.id)) return { ok: false, reason: '이미 받았어요.' };
+  const mon = gift.egg
+    ? makeGiftEgg(db, gift.key, `${gift.placeKo}에서 받은 알`)
+    : createMon(db, gift.key, gift.level, { originRegion: 'sinnoh', metLocation: gift.placeKo, metLevel: gift.level });
+  if (!Array.isArray(rs.party)) rs.party = [];
+  const toBox = rs.party.length >= PARTY_CAPACITY;
+  if (toBox) storeMonInPC(rs, mon);
+  else rs.party.push(mon);
+  if (!gift.egg) markCaught(rs, mon.key);
+  rs.giftsClaimed = [...(rs.giftsClaimed || []), gift.id];
+  const name = gift.egg ? '포켓몬의 알' : speciesOf(db, gift.key).nameKo;
+  return {
+    ok: true,
+    mon,
+    destination: toBox ? 'box' : 'party',
+    msg: `${gift.giverKo}에게서 ${withJosa(name, '을', '를')} 받았다!${toBox ? ' (파티가 가득 차 PC로 보냈어요)' : ''}`,
+  };
+}
+
+/** Story gifts of cleared stages not received yet — also for saves that cleared them before gifts existed. */
+export function claimStageGifts(db, world, rs) {
+  return (world?.gifts || [])
+    .filter((g) => g.stageId && rs?.completedStages?.includes(g.stageId) && !isGiftClaimed(rs, g.id))
+    .map((g) => claimGift(db, rs, g))
+    .filter((res) => res.ok);
+}
+
+/* ------------------------------------------------------------------ */
+/* Forms                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Appliance forms and the move each one brings (`479` = the normal Rotom, no extra move). */
+export const ROTOM_FORMS = Object.freeze([
+  { key: '479', appliance: '원래 모습', move: null },
+  { key: 'rotom-heat', appliance: '전자레인지', move: 'overheat' },
+  { key: 'rotom-wash', appliance: '세탁기', move: 'hydro-pump' },
+  { key: 'rotom-frost', appliance: '냉장고', move: 'blizzard' },
+  { key: 'rotom-fan', appliance: '선풍기', move: 'air-slash' },
+  { key: 'rotom-mow', appliance: '잔디깎이', move: 'leaf-storm' },
+]);
+const ROTOM_KEYS = new Set(ROTOM_FORMS.map((f) => f.key));
+const ROTOM_MOVES = new Set(ROTOM_FORMS.map((f) => f.move).filter(Boolean));
+
+export const isRotom = (mon) => Boolean(mon) && !mon.isEgg && ROTOM_KEYS.has(String(mon.key));
+export const isShaymin = (mon) => Boolean(mon) && !mon.isEgg && ['492', 'shaymin-sky'].includes(String(mon.key));
+
+function changeForm(db, rs, mon, toKey) {
+  const from = speciesOf(db, mon.key);
+  const to = speciesOf(db, toKey);
+  const slot = Math.max(0, (from.abilities || []).indexOf(mon.ability));
+  const renamed = mon.nickname && mon.nickname !== from.nameKo;
+  mon.key = String(toKey);
+  mon.ability = to.abilities[Math.min(slot, to.abilities.length - 1)];
+  if (!renamed) mon.nickname = to.nameKo;
+  const lost = Math.max(0, (mon.maxHp || 0) - (mon.hp || 0));
+  const fainted = !(mon.hp > 0);
+  mon.stats = calcStats(to, mon.level, mon.ivs, mon.evs, mon.nature, db.rules);
+  mon.maxHp = mon.stats.hp;
+  mon.hp = fainted ? 0 : Math.max(1, mon.maxHp - lost);
+  markCaught(rs, mon.key);
+  return to;
+}
+
+/**
+ * Rotom's room: the old form's move gives way to the new one. With four other moves `replaceIdx` picks the one
+ * to forget (`needsReplace` asks for it); going back to normal forgets the form move.
+ */
+export function changeRotomForm(db, rs, mon, toKey, replaceIdx = null) {
+  const form = ROTOM_FORMS.find((f) => f.key === toKey);
+  if (!form || !isRotom(mon)) return { ok: false, reason: '로토무를 골라 주세요.' };
+  if (String(mon.key) === toKey) return { ok: false, reason: '이미 그 모습이에요.' };
+  const old = mon.moves.findIndex((m) => ROTOM_MOVES.has(m.slug));
+  if (form.move) {
+    const slot = old >= 0 ? old : (mon.moves.length >= 4 ? replaceIdx : null);
+    if (old < 0 && mon.moves.length >= 4 && !(slot >= 0 && slot < 4 && slot !== null)) {
+      return { ok: false, needsReplace: true, move: form.move, reason: '잊을 기술을 골라 주세요.' };
+    }
+    learnOrReplaceMove(db, mon, form.move, slot);
+  } else if (old >= 0) {
+    if (mon.moves.length > 1) mon.moves.splice(old, 1);
+    else learnOrReplaceMove(db, mon, 'thunder-shock', old);
+  }
+  const to = changeForm(db, rs, mon, toKey);
+  return { ok: true, mon, msg: form.move ? `로토무가 ${withJosa(form.appliance, '으로', '로')} 들어가 ${withJosa(to.formKo, '이', '가')} 되었다!` : '로토무가 원래 모습으로 돌아왔다!' };
+}
+
+const isDaytime = (hour) => hour >= 4 && hour < 20;
+
+/** Why the Gracidea cannot be used on `mon` right now ('' = it can). Sky Forme always turns back. */
+export function gracideaBlock(mon, hour = new Date().getHours()) {
+  if (!isShaymin(mon)) return '사용 불가';
+  if (!(mon.hp > 0)) return '기절함';
+  if (mon.key === 'shaymin-sky') return '';
+  if (mon.status === 'frz') return '얼어 있어요';
+  return isDaytime(hour) ? '' : '낮(04~20시)에만 쓸 수 있어요';
+}
+
+export function useGracidea(db, rs, mon, hour = new Date().getHours()) {
+  const reason = gracideaBlock(mon, hour);
+  if (reason) return { ok: false, msg: reason === '사용 불가' ? '써도 효과가 없어요.' : reason };
+  const to = changeForm(db, rs, mon, mon.key === 'shaymin-sky' ? '492' : 'shaymin-sky');
+  return { ok: true, msg: `쉐이미가 ${withJosa(to.formKo, '으로', '로')} 모습을 바꿨다!` };
+}
+
+/** The flower shop hands over the Gracidea to a trainer who brings Shaymin along. */
+export function claimGracidea(rs) {
+  if (rs?.bag?.gracidea > 0 || !(rs?.party || []).some(isShaymin)) return false;
+  rs.bag = { ...(rs.bag || {}), gracidea: 1 };
+  return true;
+}

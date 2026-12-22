@@ -338,6 +338,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     hatched: [],
     gatesUsed: 0,
     badges: [],
+    gifts: [],
     hallOfFame: false,
     locationKo: '',
     stageId: null,
@@ -369,6 +370,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const res = advanceStage(db, rs, null, { world });
     if (res.unlocked?.badge) out.badges.push(res.unlocked.badge.nameKo || res.unlocked.badge.id);
     if (res.unlocked?.hallOfFame) out.hallOfFame = true;
+    for (const gift of res.unlocked?.gifts || []) out.gifts.push(gift.msg);
     if (res.completedStageId) out.stagesCleared += 1;
     if (res.ok) out.progressed = true;
     return res.ok;
@@ -465,7 +467,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
       continue;
     }
     if (phase === 'complete') {
-      if (!stage.nextStageId) { out.reason = 'story_complete'; break; }
+      if (!stage.nextStageId) { out.reason = stage.side ? 'side_place' : 'story_complete'; break; }
       if (summary.roadHub) {
         if (!leaveRoad(stage)) break;
         continue;

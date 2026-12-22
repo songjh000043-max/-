@@ -69,8 +69,10 @@ import {
   whiteoutToCenter,
   withJosa,
   exploreHintKo,
+  isLegendSpecies,
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
+import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
@@ -86,6 +88,7 @@ import {
   renderEvolutionChoice,
   renderFlowerShopModal,
   renderFossilModal,
+  renderGiftModal,
   renderHallOfFameModal,
   renderHerbShopModal,
   renderLabEvalModal,
@@ -99,6 +102,7 @@ import {
   renderPokedex,
   renderPokemonCenter,
   renderRegionHub,
+  renderRotomRoomModal,
   renderShop,
   renderSprayExpireModal,
   renderSprayPickerModal,
@@ -544,7 +548,7 @@ export async function mount(host, api) {
   /** True while the player is still on the road they just cleared (false once they leave and return). */
   function freshRoadClear(rs, summary) {
     const key = `${save.currentRegion || 'sinnoh'}|${rs.stageId}|${rs.currentFlyId || ''}`;
-    const done = Boolean(summary.road) && (rs.completedStages || []).includes(rs.stageId);
+    const done = Boolean(summary.road) && !summary.stage?.side && (rs.completedStages || []).includes(rs.stageId);
     if (roadVisit.key !== key) roadVisit = { key, clearedOnArrival: done };
     return done && summary.phase === 'complete' && !roadVisit.clearedOnArrival;
   }
@@ -797,6 +801,7 @@ export async function mount(host, api) {
         announce(gotItemLine(db.items[r.slug]?.nameKo || r.slug, qty), { item: r.slug });
       }
     }
+    for (const gift of unlocked.gifts || []) announce(gift.msg);
     if (unlocked.badge) {
       const b = unlocked.badge;
       announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
@@ -1181,7 +1186,7 @@ export async function mount(host, api) {
         instant,
       });
       renderControlsForCurrent('story', {
-        nextLabel: '전설 배틀 시작! ▶',
+        nextLabel: isLegendSpecies(sp) ? '전설 배틀 시작! ▶' : '배틀 시작! ▶',
         nextSub: wb?.nameKo || sp?.nameKo || '',
         nextOpens: 'wildBoss',
         ...(wb?.untilCaught
@@ -1224,8 +1229,10 @@ export async function mount(host, api) {
       message,
       onAction: () => openMenu('map'),
     });
+    // Rotom's room only matters (and only shows) once a Rotom has been caught.
+    const facilities = (town.facilities || []).filter((id) => id !== 'rotom_room' || devOn() || rs.pokedexCaught?.includes('479'));
     const extra = {
-      town,
+      town: { ...town, facilities },
       gates: gates || getStageGates(db, world(), rs, rs.stageId, devOn()),
       onOpenFacility: handleOpenFacility,
       onTravelGate,
@@ -1385,8 +1392,18 @@ export async function mount(host, api) {
       case 'fossil':
         openModal(renderFossilModal(db, rs, base));
         return;
-      case 'flower':
-        openModal(renderFlowerShopModal(db, rs, base));
+      case 'flower': {
+        const gracidea = claimGracidea(rs);
+        if (gracidea) changed();
+        openModal(renderFlowerShopModal(db, rs, { ...base, gracidea }));
+        return;
+      }
+      case 'bebe':
+      case 'porygon_house':
+        openModal(renderGiftModal(db, rs, getFacilityGift(world(), id), base));
+        return;
+      case 'rotom_room':
+        openModal(renderRotomRoomModal(db, rs, base));
         return;
       case 'herb':
         openModal(renderHerbShopModal(db, rs, base));
@@ -2626,8 +2643,10 @@ export async function mount(host, api) {
       need_starter: ' · 파트너 포켓몬을 골라 주세요',
       whiteout: ' · 전멸 후 회복',
       story_complete: ' · 모든 이야기 완료',
-      legendary: ' · 전설의 포켓몬은 직접 만나 보세요',
+      side_place: ' · 이야기는 게이트 밖에서 이어져요',
+      legendary: ' · 여기 포켓몬은 직접 만나 보세요',
     }[res.reason] || '';
+    for (const msg of res.gifts || []) announce(msg);
     toast(`${res.summary}${res.hallOfFame ? ' · 전당등록!' : ''}${note}`);
   }
 
@@ -2774,6 +2793,13 @@ export async function mount(host, api) {
       saveNow: () => persist(),
       openMenu: (id) => openMenu(id),
     };
+  }
+
+  // Eggs promised in the story before gifts existed (old saves).
+  if (save.currentRegion && !devOn()) {
+    const missed = claimStageGifts(db, world(), getRegionState());
+    if (missed.length) persist();
+    for (const gift of missed) announce(gift.msg);
   }
 
   renderCurrentView({ instant: true });

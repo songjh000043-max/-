@@ -5,11 +5,11 @@ test('신오 획득처 233종과 계정별 떠돌이 상태', async ({ page }) =
   const result = await page.evaluate(async () => {
     const root = '/v2/games/pokemon/';
     const { habitatLines } = await import(root + 'ui/habitats.mjs');
-    const [story, pokedex, items, moves] = await Promise.all(
-      ['sinnoh_story', 'pokedex', 'items', 'moves'].map(name =>
+    const [story, pokedex, items, moves, world] = await Promise.all(
+      ['sinnoh_story', 'pokedex', 'items', 'moves', 'sinnoh_world'].map(name =>
         fetch(root + 'data/' + name + '.json').then(response => response.json())),
     );
-    const db = { story, pokedex, items, moves };
+    const db = { story, pokedex, items, moves, world };
     const lines = (key, rs = {}) => habitatLines(db, rs, key);
     const active = lines(481, { championCleared: true, roamers: { 481: {} } });
     const caught = lines(481, { pokedexCaught: ['481'] });
@@ -29,7 +29,11 @@ test('신오 획득처 233종과 계정별 떠돌이 상태', async ({ page }) =
   expect(dex[408][0]).toContain('두개화석');
   expect(dex[443][0]).toContain('한바이트 암컷');
   expect(dex[444]).toContain('진화 · 딥상어동 (Lv.24 이상)');
-  expect(dex[447][0]).toContain('획득처 없음');
+  expect(Object.keys(dex).filter(key => dex[key].join('').includes('획득처 없음'))).toEqual([]);
+  expect(dex[447]).toContain('선물 · 강철섬 현이 (알)');
+  expect(dex[133]).toContain('선물 · 연고시티 비비 (Lv.20)');
+  expect(dex[425]).toContain('이벤트 · 골짜기발전소 앞 (Lv.15)');
+  expect(dex[455]).toEqual(['야생 · 대습초원 (Lv.23~26)', '알 · 신수마을 키우미집 (무스틈니 암컷과 호환되는 수컷)']);
   expect(active[0]).toContain('출현 중');
   expect(caught[0]).toContain('포획 완료');
   expect(dex[481][0]).toContain('진실호수 이벤트 후');

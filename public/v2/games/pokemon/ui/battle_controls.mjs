@@ -315,6 +315,9 @@ const FACILITY_META = {
   massage: { label: '마사지', sub: '친밀도' },
   move_reminder: { label: '기술 매니아', sub: '기술 떠올리기' },
   move_deleter: { label: '기술 잊기', sub: '기술 지우기' },
+  bebe: { label: '비비의 집', sub: '이야기하기' },
+  porygon_house: { label: '연구원의 집', sub: '이야기하기' },
+  rotom_room: { label: '로토무의 방', sub: '폼 체인지' },
   shop: { label: '프렌들리숍', sub: '상점' },
   map: { label: '타운맵', sub: '공중날기' },
 };

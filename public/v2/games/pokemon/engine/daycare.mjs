@@ -254,6 +254,12 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
   };
 }
 
+/** Egg given by someone in the story: no parents, random IVs and nature. */
+export function makeGiftEgg(db, key, hatchedKo, rng = Math.random) {
+  const egg = makeEgg(db, { daycare: { slots: [] } }, key, rng);
+  return { ...egg, inheritedIvs: [], metLocation: hatchedKo, hatchedKo };
+}
+
 /** Collects the waiting egg from the Day Care man (party, or the PC when the party is full). */
 export function collectDaycareEgg(db, rs) {
   if (!rs) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
@@ -307,7 +313,7 @@ function hatchEgg(db, rs, egg, makeMon) {
     ivs: egg.ivs,
     nature: egg.nature,
     originRegion: egg.originRegion || 'sinnoh',
-    metLocation: '키우미집에서 부화',
+    metLocation: egg.hatchedKo || '키우미집에서 부화',
     metLevel: 1,
     happiness: 120,
   });
