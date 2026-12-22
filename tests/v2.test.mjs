@@ -177,7 +177,7 @@ test('large delta batching remains bounded for many chunks and deletions',()=>{
  const parts=Array.from({length:512},(_,i)=>({key:'cards_'+i,size:300000})),batches=batchParts(parts);assert.equal(batches.flat().length,512);assert.ok(batches.every(b=>b.length<MAX_WRITES&&b.reduce((n,x)=>n+x.size+2048,0)<=MAX_WRITE_BYTES))
 });
 
-import {workshopChanged} from '../public/v2/workshop.mjs';
+import {workshopChanged,newDeckDraft,writtenRows} from '../public/v2/workshop.mjs';
 import {openBulk,discardUnchangedBulk} from '../public/v2/editor.mjs';
 test('workshop changes exclude UI state and compare original content',async()=>{
  const s=await M.migrateLegacy(old),d=makeWorkshop(s,null),w={workshop:d,state:d.workspace,drafts:[],bulk:null};
@@ -186,6 +186,13 @@ test('workshop changes exclude UI state and compare original content',async()=>{
  const edit=makeWorkshop(s,null,s.cards[0].deckId),x={workshop:edit,state:edit.workspace,drafts:[]};assert.equal(workshopChanged(x),false);edit.name+=' modified';assert.equal(workshopChanged(x),true);edit.name=s.decks.find(d=>d.id===edit.deckId).name;assert.equal(workshopChanged(x),false);x.state.cards[0].note='Changed';assert.equal(workshopChanged(x),true);
 });
 
+test('a new deck never saved: empty ones are left out, cards still being written are counted with their newest text',async()=>{
+ const s=await M.migrateLegacy(old),d=makeWorkshop(s,null);assert.equal(newDeckDraft(d),null);assert.equal(newDeckDraft(makeWorkshop(s,null,s.decks[0].id)),null);
+ d.bulk={deckId:d.deckId,edit:false,rows:[{id:'r1',type:'basic',front:'',back:'',deckId:d.deckId}]};assert.equal(newDeckDraft(d),null);
+ d.children=[{id:'r1',type:'basic',front:'typed in the one-card editor',back:'',deckId:d.deckId}];const before=JSON.stringify(d);
+ assert.deepEqual(newDeckDraft(d),{id:d.id,name:'',count:1,at:d.updatedAt});assert.equal(writtenRows(d)[0].front,'typed in the one-card editor');assert.equal(JSON.stringify(d),before);
+ d.bulk=null;d.children=[];d.name=' 해부 ';assert.deepEqual(newDeckDraft(d),{id:d.id,name:'해부',count:0,at:d.updatedAt})
+});
 test('unrated and viewed-only cards share the unlearned filter without losing saved history',async()=>{
  const s=await M.migrateLegacy(old);s.ratings.c1='seen';delete s.ratings.c2;s.ratings.c3='known';
  const fresh=M.search(s,'',{kind:'card',rating:'fresh'}).map(x=>x.item.id);
