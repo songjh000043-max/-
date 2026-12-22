@@ -1805,6 +1805,16 @@ test('시험 모드: leaving a folder session asks about ungraded answers; 1–9
  await exit.click();await expect(page.locator('#modalTitle')).toHaveText('푼 문제를 채점할까요?');await expect(page.locator('#modalBody')).toContainText('답한 1문제가');await page.locator('.modal-cancel').click();await expect(pos).toHaveText('2 / 3');
  await exit.click();await page.locator('#modalOK').click();await expect(page.locator('.home-heading')).toBeVisible();await go();await expect(pos).toHaveText('2 / 3'); /* the graded one is done */
 });
+test('시험 모드: a folder exam waiting behind 즐겨찾기 is not replaced by another study without asking',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});const state=examState([{id:'m',type:'mcq',front:'M',options:['A','B','C'],correctIndex:1},...textCards(2)],{folder:true});state.cards[2].star=true;await loadExam(page,state);
+ const modal=page.locator('#modal'),title=page.locator('#modalTitle'),pos=page.locator('.study-position'),asked=async()=>{await expect(modal).toBeVisible();await expect(title).toHaveText('푼 문제를 채점할까요?')},stay=async()=>{await page.locator('.modal-cancel').click();await expect(modal).toBeHidden()};
+ await page.locator('[data-action="study-folder"][data-mode="continue"]').first().click();await expect(pos).toHaveText('1 / 3');await page.locator('.choice').nth(0).click();await expect(page.locator('.choice').nth(0)).toHaveClass(/chosen/);await page.waitForTimeout(500);
+ await navTo(page,'favorites');await expect(page.locator('.active-study')).toHaveCount(0);await expect(modal).toBeHidden(); /* 즐겨찾기 only pauses the exam */
+ const star=page.locator('[data-action="star-study"]:visible').first();await star.click();await asked();await stay();await expect(page.locator('.active-study')).toHaveCount(0);
+ await page.locator('#globalSearch').fill('M');await asked();await stay();await expect(page.locator('#globalSearch')).toHaveValue('');
+ await navTo(page,'home');await expect(pos).toHaveText('1 / 3');await expect(page.locator('.choice').nth(0)).toHaveClass(/chosen/); /* 내 자료 brings the paused exam back, answer and all */
+ await navTo(page,'favorites');await star.click();await asked();await page.locator('#modalDiscard').click();await expect(pos).toHaveText('1 / 1');
+});
 test('a question can hold a table: drawn as a table in study, and quick edit has the 표 button and spreadsheet paste for the question',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});
  const front='다음 검사 결과로 가장 가능성 높은 진단은?\n| 검사 | 결과 |\n|---|---|\n| AST | 820 |\n| ALT | 1040 |';
