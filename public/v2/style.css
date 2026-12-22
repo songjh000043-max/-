@@ -494,6 +494,7 @@ dialog::backdrop{background:#15273c70}
 /* Keep the total next to the deck title in both layouts, even when the title truncates. */
 .deck-title-group{display:flex;align-items:baseline;gap:5px;min-width:0;overflow:hidden}
 .deck-title-group h3{flex:0 1 auto;min-width:0}
+.deck-unsaved{flex:none;color:var(--muted);font-size:11px;font-weight:500;line-height:1.2;white-space:nowrap;margin-right:4px}
 .deck-total{flex:none;color:var(--muted);font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.library-list .deck-title-group{gap:4px}.library-list .deck-total{font-size:10px}}
 
@@ -2125,6 +2126,8 @@ body[data-route=study] main{overflow-x:clip}
  .deckgrid.library-list .decktile .tilehead,.deckgrid.library-list .decktile .deck-title-group{display:contents!important}
  .deckgrid.library-list .decktile .tilehead>.grip{order:0}
  .deckgrid.library-list .decktile .deck-title-group>h3{order:1;flex:0 1 auto;max-width:60%;min-width:0;font-size:15px!important;line-height:1.3;margin:0 10px 0 0!important;text-align:left}
+ .deckgrid.library-list .decktile .deck-unsaved{order:1;margin:0 10px 0 -10px} /* right after the name */
+ .deckgrid.library-list .decktile:has(.deck-unsaved) .deck-title-group>h3{max-width:calc(100% - 78px)!important}
  .deckgrid.library-list .decktile .deck-description{order:2;flex:1 1 0;min-width:min(96px,100%);margin:0 0 0 -10px!important;font-size:12px!important;line-height:1.3;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;display:block!important;-webkit-line-clamp:unset!important;min-height:0!important;height:auto!important;color:var(--muted)}
  .deckgrid.library-list .decktile .deck-description:not(:empty)::before{content:"·";display:inline-block;width:10px;color:var(--line-strong,#b6c2cf)}
  .deckgrid.library-list .decktile .deck-description.description-input{order:6;flex-basis:100%;white-space:pre-wrap!important;font-size:13px!important;margin:4px 0 0!important}
@@ -3002,6 +3005,12 @@ button.icon.danger,.icon.danger svg{color:var(--muted)!important}
 .deck-menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .deck-menu button>svg{width:19px;height:19px;flex:none;color:var(--muted)}
 .deck-menu span{display:grid;gap:1px;line-height:1.25}.deck-menu b{font-size:14px;font-weight:650}.deck-menu small{font-size:12px;color:var(--muted)}
+/* 새 덱 menu, on top: a new deck written but not saved (쓰던 덱 이어서 · ✕ 버리기), the others behind '외 n개' */
+.deck-menu:has(.draft-lines){width:min(300px,calc(100vw - 72px))}
+.draft-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0;padding-bottom:4px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+.draft-line{display:flex;align-items:center;min-width:0}
+.draft-line span{min-width:0;flex:1;grid-template-columns:minmax(0,1fr)}.draft-line b{display:flex;gap:4px;white-space:nowrap}.draft-line i{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.draft-more{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:132px;overflow-y:auto;overscroll-behavior:contain}.draft-more[hidden]{display:none}
 /* attach panel: AI로 카드 만들기 in three steps */
 .ai-steps{margin-top:12px;padding:14px 14px 10px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .ai-steps-title{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:14px;font-weight:650}.ai-steps-title svg{width:17px!important;height:17px!important;flex:none}.ai-steps-title .muted{font-weight:450;font-size:12.5px}
@@ -3016,6 +3025,10 @@ button.icon.danger,.icon.danger svg{color:var(--muted)!important}
 .toolbar-create .deck-menu span{display:grid!important}
 .toolbar-create .deck-menu button,.library-toolbar .toolbar-create .deck-menu button{width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;padding:9px 11px!important;justify-content:flex-start!important;border:0!important;border-radius:10px!important;background:transparent;box-shadow:none!important}
 .toolbar-create .deck-menu button:hover,.toolbar-create .deck-menu button:focus-visible{background:var(--sub)}
+.library-toolbar .toolbar-create .deck-menu [data-action="draft-resume"]{flex:1 1 0!important;width:auto!important;padding-right:4px!important}
+.library-toolbar .toolbar-create .deck-menu .draft-drop{flex:none;width:38px!important;height:38px!important;padding:0!important;justify-content:center!important}.deck-menu .draft-drop>svg{width:15px;height:15px}
+.library-toolbar .toolbar-create .deck-menu .draft-others{padding:5px 11px 5px 41px!important;font-size:12px;font-weight:500;color:var(--muted)}
+@media(max-width:600px){.library-toolbar .toolbar-create .deck-menu .draft-others{padding-left:33px!important}}
 /* 2026-12-20 hover on a folder / deck: a quiet tint and a slightly darker edge — no movement */
 @media(hover:hover){
  .decktile,.foldertile{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}

@@ -50,6 +50,14 @@ export function workshopChanged(w){
  if(w.bulk?.rows?.some(row=>draftHasChanges(row,s)))return true;
  return false
 }
+// The rows being written, each with the newer copy a reload left in the one-card editor (it is kept apart until '덱에 넣기' / 돌아가기).
+export const writtenRows=d=>(d.bulk?.rows||[]).map(r=>(d.children||[]).find(c=>c.kind!=='pdf'&&c.id===r.id)||r);
+// A new deck never saved: what is in it, or null when nothing was written (2026-12-23 '쓰던 덱 이어서').
+export function newDeckDraft(d){
+ if(d?.kind!=='deck'||d.existing||!d.workspace?.decks?.[0])return null;const w=d.workspace,rows=writtenRows(d),name=String(d.name||'').trim();
+ const count=w.cards.length+rows.filter(r=>!r.cardId&&draftHasChanges(r,w)).length;
+ return name||count||String(w.decks[0].description||'').trim()||d.attachments?.length||rows.some(r=>draftHasChanges(r,w))||(d.children||[]).some(r=>draftHasChanges(r,w))?{id:d.id,name,count,at:d.updatedAt||0}:null
+}
 export function makeWorkshop(s,folderId,deckId=null){
  const d=deckId?s.decks.find(x=>x.id===deckId):null;if(deckId&&!d)throw Error('덱이 없습니다.');
  const w=M.empty();w.folders=structuredClone(s.folders);w.settings=structuredClone(s.settings);delete w.settings.sessions;
