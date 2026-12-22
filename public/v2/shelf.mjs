@@ -117,10 +117,11 @@ export async function shelfAction(w,d){
   try{
    const next=!f.open,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,mobile=matchMedia('(max-width:850px)').matches;
    const toolbar=document.querySelector('.shelf-toggle');if(toolbar)toolbar.setAttribute('aria-expanded',String(next));
-   const easing='cubic-bezier(.2,.75,.25,1)';
-   if(!next&&!reduce){const panel=document.querySelector('.shelf-panel'),divider=document.querySelector('.shelf-divider'),split=document.querySelector('.work-split');if(panel?.animate){panel.inert=true;const anim=panel.animate([{opacity:1,transform:'none'},{opacity:0,transform:mobile?'translateY(24px)':'translateY(-8px)'}],{duration:150,easing,fill:'forwards'});divider?.animate?.([{opacity:1},{opacity:0}],{duration:150,fill:'forwards'});if(!mobile&&split){const width=split.getBoundingClientRect().width;split.animate([{gridTemplateColumns:getComputedStyle(split).gridTemplateColumns},{gridTemplateColumns:'0px 0px '+width+'px'}],{duration:150,easing,fill:'forwards'})}await anim.finished.catch(()=>{})}}
-   f.open=next;redraw(w);
-   if(next&&!reduce){const panel=document.querySelector('.shelf-panel'),split=document.querySelector('.work-split'),arrow=document.querySelector('.shelf-toggle .tool-chevron');panel?.animate?.([{opacity:0,transform:mobile?'translateY(28px)':'translateY(-9px)'},{opacity:1,transform:'none'}],{duration:230,easing});arrow?.animate?.([{transform:'rotate(0deg)'},{transform:'rotate(180deg)'}],{duration:230,easing});if(!mobile&&split){const width=split.getBoundingClientRect().width,final=getComputedStyle(split).gridTemplateColumns;split.animate([{gridTemplateColumns:'0px 0px '+width+'px'},{gridTemplateColumns:final}],{duration:230,easing})}}
+   const easing='cubic-bezier(.2,.75,.25,1)',at=q=>document.querySelector(q),mv=(el,k,duration,fill='none')=>el?.animate?.(k,{duration,easing,fill})?.finished.catch(()=>{});
+   // beside the shelf every row is wrapped another way, so on a computer the list fades out and back in at its new place instead of travelling (2026-12-23)
+   if(!reduce){const panel=at('.shelf-panel'),out=[{opacity:1},{opacity:0}];if(panel)panel.inert=true;await Promise.all([!next&&mv(panel,[{opacity:1,transform:'none'},{opacity:0,transform:mobile?'translateY(24px)':'translateY(-8px)'}],mobile?150:100,'forwards'),!next&&mv(at('.shelf-divider'),out,100,'forwards'),!mobile&&mv(at('.work-target'),out,100,'forwards')])}
+   f.open=next;w.glide(()=>redraw(w),{still:!mobile,aim:!next?null:mobile?(now,old,pin)=>{const list=now.get('card');return list?scrollY+Math.max(0,list.top-pin-10):null}:()=>{const by=at('.shelf-panel').getBoundingClientRect().top-w.pinEnd()-10;return Math.abs(by)<8?null:scrollY+by}});
+   if(!reduce){if(!mobile)mv(at('.work-target'),[{opacity:0},{opacity:1}],180);if(next){mv(at('.shelf-panel'),[{opacity:0,transform:mobile?'translateY(28px)':'translateY(-9px)'},{opacity:1,transform:'none'}],220);mv(at('.shelf-toggle .tool-chevron'),[{transform:'rotate(0deg)'},{transform:'rotate(180deg)'}],220)}}
    await w.persistDrafts();
   }finally{w.shelfToggling=false}
   return true

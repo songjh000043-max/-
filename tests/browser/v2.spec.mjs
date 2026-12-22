@@ -1363,6 +1363,16 @@ test('홈 shows the deck studied last, and ▶ 이어서 학습 picks it up',asy
  await navTo(page,'shared');await expect(page.locator('.recent-study')).toHaveCount(0);await navTo(page,'home');
  await rec.locator('[data-action="study-recent"][data-mode="continue"]').click();await expect(page.locator('.prompt')).toHaveText('R2');
 });
+test('deck edit motion: opening and closing 카드 직접 작성 moves the cards one way only; ☆ changes just its button; on a phone the selection bar replaces the tools',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);await make(page,'deck','Motion deck');for(let i=0;i<3;i++)await addBasic(page,'Motion question '+i,'answer');await page.waitForTimeout(400);if(await page.locator('#inlineComposer').count()){await page.locator('[data-action="write-cards"]').click();await expect(page.locator('.inline-composer')).toHaveCount(0)}
+ const run=()=>page.evaluate(()=>new Promise(done=>{const ys=[],t0=performance.now(),f=()=>{ys.push(document.querySelector('.work-target .cardrow').getBoundingClientRect().top);performance.now()-t0<700?requestAnimationFrame(f):done(ys)};document.querySelector('.unified-tools [data-action="write-cards"]').click();requestAnimationFrame(f)}));
+ const turns=ys=>ys.slice(1).map((y,i)=>Math.sign(Math.round(y-ys[i]))).filter((d,i,a)=>d&&a.slice(0,i).some(x=>x&&x!==d)).length;
+ const down=await run();expect(down.at(-1)).toBeGreaterThan(down[0]);expect(turns(down)).toBe(0);
+ const up=await run();expect(up.at(-1)).toBeLessThan(up[0]);expect(turns(up)).toBe(0);await expect(page.locator('.inline-composer')).toHaveCount(0);expect(await page.locator('#main').evaluate(e=>e.style.overflow)).toBe('');
+ const star=page.locator('.cardrow [data-action="star"]').first(),kept=await star.elementHandle();await star.evaluate(b=>b.click());await expect(star).toHaveClass(/star-on/);expect(await kept.evaluate(b=>b.isConnected)).toBe(true);await expect(page.locator('.unified-tools [data-action="work-undo"]')).toBeEnabled();
+ await page.locator('.unified-tools [data-action="select-mode"]').evaluate(b=>b.click());await expect(page.locator('.selectionbar')).toBeVisible();await expect(page.locator('.unified-tools')).toHaveCount(1);await expect(page.locator('.unified-tools')).toBeHidden();
+ await page.locator('.selectionbar [data-action="select-mode"]').click();await expect(page.locator('.unified-tools')).toBeVisible();await expect(page.locator('.selectionbar')).toHaveCount(0)
+});
 test('opening 카드 직접 작성 / 다른 덱에서 가져오기 / 파일 첨부 scrolls the page to that panel',async({page})=>{
  await page.setViewportSize({width:1280,height:700});await open(page);await make(page,'deck','Scroll to panel');await page.locator('[data-action="attach-file"]').click();
  await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(Array.from({length:30},(_,i)=>({front:'Q'+i,back:'A'+i}))))});await expect(page.locator('.cardrow')).toHaveCount(30);
