@@ -447,8 +447,8 @@ html[data-theme=dark] .folder-symbol{background:#514325;color:#ffda76}
 .switch-ui input:checked+.switch-track{background:var(--lime-edge)}
 dialog{border:2px solid var(--line);border-radius:26px;box-shadow:0 20px 70px #1b2d4945}
 dialog::backdrop{background:#15273c70}
-#toast{background:var(--ink);color:var(--surface);border-radius:16px}
-#toast button{color:inherit;background:transparent;border-color:currentColor;box-shadow:none}
+#toast{background:var(--ink);color:var(--surface);border-radius:16px;word-break:keep-all;overflow-wrap:anywhere}
+#toast button{color:inherit;background:transparent;border-color:currentColor;box-shadow:none;white-space:nowrap;flex:none} /* 실행 취소 stays on one line beside a long message (it broke into two on phones) */
 #sidebarShade:not([hidden]){background:#0000004d;box-shadow:none}
 @media(max-width:850px){
  header .brand{font-size:15px}
