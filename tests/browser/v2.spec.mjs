@@ -1004,6 +1004,14 @@ test('selection bar: 복사 → 붙여넣기 in another folder, and holding a dr
  const grip=page.locator('.decktile h3').first(),back=page.locator('.folder-back');const g=await grip.boundingBox(),b=await back.boundingBox();
  await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+20,g.y+20,{steps:4});await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await expect(back).toHaveClass(/spring-wait/);
  await page.waitForTimeout(1300);await page.mouse.up();await expect(page.locator('.heading-path')).toHaveText('홈');await expect(page.locator('#main .decktile')).toHaveCount(2)});
+test('JSON import with an empty choice keeps the answer, choice notes and choice photos together (number and text answers)',async({page})=>{
+ await open(page);const px='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+ const cards=[{type:'mcq',front:'number',options:['','A','B','C'],correctIndices:[1],optionNotes:['','noteA','noteB',''],optionMedia:[[],[px],[],[]]},{type:'mcq',front:'text',options:['A','','B'],answer:'B',optionNotes:['','','noteB'],optionMedia:[[],[],[px]]}];
+ await page.evaluate(text=>{const d=new DataTransfer();d.items.add(new File([text],'blank.json'));document.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}))},JSON.stringify(cards));
+ await expect(page.locator('#toast')).toContainText('카드 2장');
+ const saved=()=>page.evaluate(()=>new Promise(r=>{const q=indexedDB.open('dailycards',1);q.onsuccess=()=>{const g=q.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>{q.result.close();r((g.result?.cards||[]).map(c=>[c.front,c.options,c.correctIndex,c.optionNotes,c.optionMedia.map(l=>l.length)]))}}}));
+ await expect.poll(saved).toEqual([['number',['A','B','C'],0,['noteA','noteB',''],[1,0,0]],['text',['A','B'],1,['','noteB'],[0,1]]]);
+});
 test('JSON export from home selection, deck editing selection and the study share button',async({page})=>{
  await open(page);await make(page,'deck','Export me');for(const n of ['A','B'])await addBasic(page,'Q'+n,'Ans'+n);await finishDeck(page,{manual:true});
  await page.locator('#main [data-action="select-mode"]').click();await page.locator('.decktile input[data-select]').first().check();

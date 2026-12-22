@@ -277,7 +277,21 @@ export function stripCodeFence(text){
  const t=String(text).replace(/^﻿/,'').trim(),m=t.match(/```[a-zA-Z0-9_-]*[^\S\n]*\n([\s\S]*?)\n?```/);
  return m&&/^\s*[\[{]/.test(m[1])?m[1].trim():t
 }
-export function looksLikeJSON(text){return /^\s*[\[{]/.test(stripCodeFence(text))}
+// "[2024 족보] …" and "{{빈칸}} …" also start with a bracket: only what can really begin JSON counts, and a .csv/.tsv is JSON only when all of it parses.
+export function looksLikeJSON(text,name=''){const t=stripCodeFence(text);if(!/^\s*[\[{]/.test(t))return false;if(/\.json$/i.test(name))return true;
+ if(/\.[ct]sv$/i.test(name))try{JSON.parse(t);return true}catch{return false}return /^\s*(?:\{(?!\{)|\[\s*(?:[\[{"\]]|$))/.test(t)}
+// Which character splits a table: the file name first, then the first line (outside quotes) — a tab inside one answer must not turn a comma file into a tab file.
+export function tableSep(text,name=''){if(/\.tsv$/i.test(name))return '\t';const first=String(text).replace(/"[^"]*"/g,'').replace(/^[\r\n]+/,'').split('\n')[0],tab=first.includes('\t'),comma=first.includes(',');
+ return comma&&(!tab||/\.csv$/i.test(name))?',':tab||String(text).includes('\t')?'\t':','}
+// Excel saves Korean CSV as CP949 (euc-kr here): when the bytes are not valid UTF-8, the reading with fewer broken letters is used.
+export async function readText(file){const b=await file.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{}
+ const [u,k]=['utf-8','euc-kr'].map(x=>new TextDecoder(x).decode(b)),bad=t=>t.split('\ufffd').length;return bad(k)<bad(u)?k:u}
+// Copies and empty questions inside the imported file are only mentioned, never refused. groups: one card list per deck.
+export function importNotice(groups){let dup=0,blank=0;for(const cards of groups){const seen=new Set(),refs=new Map(),no=l=>arr(l).map(r=>{if(!refs.has(r))refs.set(r,refs.size);return refs.get(r)}); /* photos compare by number: data URLs are too big to put in a key */
+  for(const c of cards){const k=signature({...c,frontMedia:no(c.frontMedia),backMedia:no(c.backMedia)})+JSON.stringify(arr(c.optionMedia).map(no));if(seen.has(k))dup++;seen.add(k);if(!importFront(c.front)&&!c.frontHtml&&!arr(c.frontMedia).length)blank++}}
+ const t=[dup?'똑같은 카드 '+dup+'장':'',blank?'문제가 빈 카드 '+blank+'장':''].filter(Boolean).join(', ');return t&&t+'이 있어요'}
+// Formatting (굵게, 색…) in a file is used only while it still says the same as the plain text — a file whose text was edited must not show the old words.
+const htmlText=h=>String(h).replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&'),sameWords=(h,t)=>typeof h==='string'&&(!t.trim()||htmlText(h).replace(/[\s\u200b]+/g,'')===t.replace(/[\s\u200b]+/g,''));
 function importText(v,where,key){
  if(v==null)return '';if(typeof v==='string')return v;if(typeof v==='number'||typeof v==='boolean')return String(v);
  throw Error(where+': '+key+' 값은 글자여야 합니다.')
@@ -336,7 +350,7 @@ function mergeImport(s,t,c,fields){
  const has=new Set(fields),m=clone(t),dataOf=new Map();for(const ref of cardRefs(t)){const d=s.media?.[ref]?.data;if(d)dataOf.set(d,ref)}
  const refOf=v=>typeof v==='string'&&dataOf.get(v)||v; // a photo the card already has stays the same stored photo
  if(has.has('type')){m.type=c.type;delete m.silhouette}
- for(const k of ['front','back'])if(has.has(k)&&importFront(c[k])!==importFront(t[k])){m[k]=c[k]||'';m[k+'Html']=''}
+ for(const k of ['front','back'])if(has.has(k)&&importFront(c[k])!==importFront(t[k])){m[k]=c[k]||'';m[k+'Html']=c[k+'Html']||''}
  for(const k of ['note','explanation'])if(has.has(k))m[k]=c[k]||'';
  if(has.has('labs')){if(c.labs)m.labs=c.labs;else delete m.labs}
  if(has.has('accepted'))m.accepted=[...arr(c.accepted)];
@@ -379,6 +393,8 @@ export function exportCards(s,cardIds,extraMedia=null){
   if((c.accepted||[]).length)o.accepted=[...c.accepted];if(c.source)o.source=clone(c.source);
   const fm=imgs(c.frontMedia),bm=imgs(c.backMedia);if(fm.length)o.frontMedia=fm;if(bm.length)o.backMedia=bm;
   if(c.type==='occlusion'){if(c.masks)o.masks=clone(c.masks);if(c.annotations)o.annotations=clone(c.annotations);const om=imgs(c.originalMedia);if(om.length)o.originalMedia=om}
+  // formatting, and which mask this card asks (without it every card is split into all its masks again). The AI copy (ai-fix passes extraMedia) stays plain text.
+  if(!extraMedia){for(const k of ['frontHtml','backHtml']){const [v]=groupValue(c,[k]);if(v)o[k]=v}if(c.type==='occlusion'){o.targetMask=c.targetMask??0;if(c.maskImageIndex)o.maskImageIndex=c.maskImageIndex}}
   return o})}
 export function exportFile(groups){const meta={format:'daily-cards',version:1,exportedAt:new Date().toISOString()};
  return groups.length===1?{...meta,deck:groups[0].name,cards:groups[0].cards}:{...meta,decks:groups.map(g=>({name:g.name,cards:g.cards}))}}
@@ -426,13 +442,21 @@ export function parseImportJSON(text,{known=null}={}){
    else if(x.correctIndex!=null&&x.correctIndex!=='')idx=[Number(x.correctIndex)];
    else{const raw=x.answerIndex??x.correctAnswer??x.correct??x.answers??x.answer;idx=raw==null?[]:answerTokens(raw).map(a=>answerIndex(a,c.options,zeroBased))}
    idx=[...new Set(idx)];
+   // an empty choice is left out; the answer, notes and photos move with the choices that stay
+   {const keep=c.options.map((t,i)=>String(t).trim()?i:-1).filter(i=>i>=0);if(keep.length<c.options.length){idx=idx.map(i=>keep.indexOf(i));for(const k of ['options','optionMedia','optionNotes'])if(c[k])c[k]=keep.map(i=>c[k][i]);if(!c.optionNotes?.some(Boolean))delete c.optionNotes}}
    if(!idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=c.options.length)){idx=[];unresolved.push(n+1)}
    c.correctIndices=idx;c.correctIndex=idx[0]??0;
    // For multiple choice, back holds an optional explanation; never copy the answer token into it.
    c.back=importText(x.back,where,'back');if(!c.explanation&&!x.back&&typeof x.answer==='string'&&idx.length&&x.answer.length>40)c.explanation=x.answer
   }else c.back=importText(x.back??x.answer,where,'back');
+  for(const k of ['front','back'])if(!sameWords(c[k+'Html'],c[k]))delete c[k+'Html'];
   return c
  });
+ // 사진 가리기: a card that says its mask stays one card (oneMask is read while saving, never stored). Older files don't say it: a full set of cards
+ // with the same photo and masks is the set the app had made, so its cards take the masks in order; any other card is split into its masks as before.
+ {const sets=new Map(),refs=new Map();for(const c of cards){delete c.oneMask;if(c.type!=='occlusion'||!Array.isArray(c.masks)||!c.masks.length)continue;if(!Number.isInteger(c.maskImageIndex)||!c.frontMedia[c.maskImageIndex])delete c.maskImageIndex;
+   if(Number.isInteger(c.targetMask)&&c.targetMask>=0&&c.targetMask<c.masks.length){c.oneMask=true;continue}delete c.targetMask;const k=JSON.stringify([c.frontMedia.map(r=>{if(!refs.has(r))refs.set(r,refs.size);return refs.get(r)}),c.masks]);sets.set(k,[...(sets.get(k)||[]),c])}
+  for(const l of sets.values()){const n=l[0].masks.length;if(l.length%n===0)l.forEach((c,i)=>{c.targetMask=i%n;c.oneMask=true})}}
  const written=asWritten.map((x,n)=>{const w=writtenFields(x,cards[n].type==='mcq');if(cards[n].type==='mcq'&&!w.includes('explanation')&&cards[n].explanation)w.push('explanation');return w});
  return {cards,written,warnings:unresolved.length?['정답 번호를 확인하지 못한 객관식: '+unresolved.join(', ')+'번 카드. 검토 화면에서 정답 번호를 입력해 주세요.']:[]}
 }
