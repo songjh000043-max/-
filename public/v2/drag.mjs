@@ -43,7 +43,7 @@ export function bindDrag(ctx,main,nav){
   if(matchMedia('(hover:hover)').matches){main.addEventListener('pointerover',e=>{const b=e.target.closest?.('.row-actions button');if(b&&b!==on)show(b);else if(!b&&on)hide()});main.addEventListener('pointerleave',hide);addEventListener('pointerdown',hide,true);addEventListener('scroll',hide,true);ctx.hideFloatTip=hide}}
  // Computer: the title stays; the bar first shrinks from its right, then slides left once it is short — the title gives way with … exactly as far as the bar or the tray reaches (user 2026-12-19).
  const BAR_MIN=110;
- function roomFor(t,shift){if(innerWidth<=850)return;const i=t.querySelector(':scope>.deck-intro,:scope>.folder-open'),b=t.querySelector(':scope>.progress-track');if(!i||!b)return;
+ function roomFor(t,shift){if(innerWidth<=850)return;const i=t.querySelector(':scope>.deck-intro,:scope>.folder-open'),b=t.querySelector(':scope>.progress-track,:scope>.no-cards');if(!i||!b)return;
   const ir=i.getBoundingClientRect(),br=b.getBoundingClientRect(),cs=getComputedStyle(b),ml=parseFloat(cs.marginLeft)||0,mr=parseFloat(cs.marginRight)||0,cellL=br.left-ml,cellW=br.width+ml+mr,same=Math.abs((br.top+br.bottom)/2-(ir.top+ir.bottom)/2)<ir.height/2;
   const s=Math.max(0,shift),edge=same?cellL-Math.max(0,s-(cellW-BAR_MIN))-10:t.getBoundingClientRect().right-s-8;t.style.setProperty('--im',Math.max(0,Math.round(edge-ir.left))+'px')}
  ctx.fitOpenRows=()=>{for(const o of main.querySelectorAll('.library-list .more-open'))roomFor(o,trayW(o))};
