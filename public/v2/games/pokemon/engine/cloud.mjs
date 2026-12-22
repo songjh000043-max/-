@@ -1,0 +1,137 @@
+/**
+ * Shared progress between devices through the optional site api `api.cloud` (REQUESTS.md, 2026-12-22):
+ * `load()` → `{ rev, savedAt, data } | null`, `save(data, baseRev)` → `{ ok, rev } | { ok: false, conflict: true }`.
+ * No DOM. The save on this device stays the working copy; the shared one is read on opening and written on
+ * stage clears, on leaving and every few minutes. Without `api.cloud` every call does nothing.
+ */
+
+export const CLOUD_FORMAT = 1;
+const PULL_GAP_MS = 60000;
+
+/** Same content → same text, whatever order the keys were added in. */
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map((v) => canonical(v ?? null)).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).filter((k) => value[k] !== undefined).sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+/** What is shared: everything except developer mode, the speed switch (per device) and the save time. */
+export function sharedPart(save) {
+  const { updatedAt, devMode, devBackup, speedMode, ...rest } = JSON.parse(JSON.stringify(save));
+  for (const rs of Object.values(rest.regions || {})) {
+    delete rs.speedMode;
+    delete rs.devMode;
+    delete rs.devNoWild;
+  }
+  return rest;
+}
+
+export const hasProgress = (save) => Object.values(save?.regions || {}).some((rs) => rs?.started);
+
+/**
+ * `meta` = `{ rev, dirty }` kept on this device: the shared version it last matched, and whether it moved on since.
+ * `apply(save)` puts the shared progress on this device; `choose({ remote, savedAt })` → `'local' | 'remote' | null`
+ * (null = later) is only asked when both devices moved on separately; `backup(which, save)` keeps the other one.
+ */
+export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta, blocked, idle, apply, choose, backup, now = Date.now }) {
+  const off = !cloud?.load || !cloud?.save;
+  let meta = { rev: null, dirty: false };
+  let baseline = '';
+  let held = false;
+  let leaving = false;
+  let lastPull = 0;
+  let queue = Promise.resolve();
+
+  const text = (save) => canonical(sharedPart(save));
+  const setMeta = (rev, dirty) => {
+    meta = { rev, dirty };
+    baseline = dirty ? '' : text(getSave());
+    return writeMeta(meta);
+  };
+  const enqueue = (job) => {
+    queue = queue.then(job).catch(() => 'offline');
+    return queue;
+  };
+
+  async function push() {
+    if (held || !meta.dirty || blocked() || !hasProgress(getSave())) return 'idle';
+    const sent = sharedPart(getSave());
+    const res = await cloud.save(JSON.stringify({ format: CLOUD_FORMAT, save: sent }), meta.rev);
+    if (res?.ok) {
+      await setMeta(res.rev, canonical(sent) !== text(getSave()));
+      return 'saved';
+    }
+    return res?.conflict ? pull() : 'offline';
+  }
+
+  async function pull() {
+    if (held || blocked()) return 'idle';
+    lastPull = now();
+    const remote = await cloud.load();
+    if (!remote) {
+      if (hasProgress(getSave())) await setMeta(null, true);
+      return push();
+    }
+    if (remote.rev === meta.rev) return push();
+    const body = JSON.parse(remote.data);
+    if (body.format > CLOUD_FORMAT) {
+      held = true; // written by a newer game version: never touch it from here
+      return 'newer';
+    }
+    const theirs = normalize(body.save);
+    // Never swap the progress in the middle of a move.
+    while (!leaving && !idle()) await new Promise((resolve) => { setTimeout(resolve, 200); });
+    if (leaving || blocked()) return 'idle';
+    if (text(theirs) === text(normalize(getSave()))) {
+      await setMeta(remote.rev, false);
+      return 'same';
+    }
+    let pick = 'remote';
+    if (meta.dirty) {
+      pick = await choose({ remote: theirs, savedAt: remote.savedAt });
+      if (!pick) {
+        held = true;
+        return 'later';
+      }
+      await backup(pick === 'remote' ? 'local' : 'remote', pick === 'remote' ? getSave() : theirs);
+    }
+    if (pick === 'local') {
+      await setMeta(remote.rev, true);
+      return push();
+    }
+    await apply(theirs);
+    await setMeta(remote.rev, false);
+    return 'loaded';
+  }
+
+  return {
+    /** First look at the shared progress; the caller may stop waiting for it (offline). */
+    async start() {
+      if (off) return 'off';
+      const saved = await readMeta();
+      meta = saved ? { rev: saved.rev ?? null, dirty: saved.dirty === true } : { rev: null, dirty: hasProgress(getSave()) };
+      if (!meta.dirty) baseline = text(getSave());
+      return enqueue(pull);
+    },
+    /** After each save on this device. Only the first change since the last match costs a comparison. */
+    changed() {
+      if (off || meta.dirty || blocked() || !baseline || text(getSave()) === baseline) return;
+      meta = { ...meta, dirty: true };
+      writeMeta(meta);
+    },
+    flush: () => (off ? Promise.resolve('off') : enqueue(push)),
+    /** Coming back to the game: look for progress made elsewhere, at most once a minute. */
+    refresh() {
+      if (off || now() - lastPull < PULL_GAP_MS) return Promise.resolve('off');
+      return enqueue(pull);
+    },
+    /** Leaving: send what is left, take nothing in any more. */
+    close() {
+      leaving = true;
+      return this.flush();
+    },
+  };
+}

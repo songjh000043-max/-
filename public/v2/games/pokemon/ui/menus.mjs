@@ -6641,6 +6641,42 @@ export function renderSprayPickerModal(db, repels, { onPick, onClose } = {}) {
 }
 
 /** Spray ran out after a road trainer, more of the same kind in the bag: 예 / 아니오. */
+/** Both devices went on separately: pick the progress to keep (closing = decide next time). */
+export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
+  const when = (at) => (at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+  const card = ({ id, titleKo, save, at }) => {
+    const rs = save.regions?.[save.currentRegion || 'sinnoh'] || {};
+    const stage = (db.story?.stages || []).find((s) => s.id === rs.stageId);
+    const top = Math.max(0, ...getParty(rs).map((m) => Number(m.level) || 0));
+    return el('div', { className: 'pk-card-sub pk-stack', style: { gap: '8px', padding: '14px' }, dataset: { pkSave: id } }, [
+      el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
+        el('strong', { text: titleKo }),
+        el('span', { className: 'pk-xs pk-muted', text: when(at) }),
+      ]),
+      el('span', { style: { fontSize: '13px' }, text: stage?.locationKo || stage?.nameKo || '신오지방' }),
+      el('span', { className: 'pk-xs pk-muted', text: `배지 ${rs.badges?.length || 0}개 · 잡은 포켓몬 ${rs.pokedexCaught?.length || 0}종 · 최고 Lv.${top}` }),
+      el('button', {
+        type: 'button',
+        className: 'pk-btn pk-btn-primary',
+        dataset: { pkSavePick: id },
+        text: '이 진행으로 계속',
+        onClick: () => onPick?.(id),
+      }),
+    ]);
+  };
+  const { backdrop } = createModal({
+    name: 'save-choice',
+    title: '어느 진행으로 이어 할까요?',
+    size: 'pk-modal-md',
+    onClose,
+    bodyChildren: [
+      el('p', { className: 'pk-muted', style: { margin: '0 0 12px', fontSize: '13px' }, text: '두 기기에서 따로 진행했어요. 고르지 않은 쪽은 이 기기에 따로 보관해요.' }),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' } }, options.map(card)),
+    ],
+  });
+  return backdrop;
+}
+
 export function renderSprayExpireModal(db, expired, { onYes, onNo } = {}) {
   const item = getItem(db, expired?.slug);
   const { backdrop } = createModal({
