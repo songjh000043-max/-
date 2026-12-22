@@ -2899,10 +2899,15 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .type-toggle.on{background:var(--sky-soft)!important;color:var(--brand)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--sky) 60%,transparent)}
 /* list folder rows: study buttons keep one width whatever the card counts, so they line up (2026-12-19) — only a very long count grows them */
 @media(min-width:851px){
- .foldergrid.library-list .foldertile .folder-buttons>.folder-study{min-width:138px;padding:2px 9px}
- .foldergrid.library-list .foldertile .folder-buttons>.folder-missed{min-width:94px;padding:2px 9px}
- .foldergrid.library-list .folder-buttons small{font-variant-numeric:tabular-nums}
+ .foldergrid.library-list .foldertile .folder-buttons>.folder-study{min-width:calc(122px + var(--fs-n,2)*7px);padding:2px 9px}
+ .foldergrid.library-list .foldertile .folder-buttons>.folder-missed{padding:2px 9px}
+ /* every count is as wide as the longest one in this list (library-ui folderGrid): the buttons are then equally wide and start at the same place in every row (2026-12-23) */
+ .foldergrid.library-list .folder-buttons small{display:inline-block;min-width:calc(var(--fs-n,2)*1ch + 1em);text-align:right;font-variant-numeric:tabular-nums}
+ .foldergrid.library-list .folder-buttons .folder-missed small{min-width:calc(var(--fm-n,0)*1ch + min(1em,var(--fm-n,0)*1em))}
+ .foldergrid.library-list .folder-buttons .folder-missed small:empty{margin-left:min(3px,var(--fm-n,0)*3px)}
 }
+/* phones show no counts: ▶ 학습 and ✓ 완료 take the same room, so the bars before them end together */
+@media(max-width:850px){.foldergrid.library-list .foldertile .folder-buttons>.folder-study{min-width:58px}.foldergrid.library-list .folder-buttons .folder-missed small:empty{display:none}}
 /* list rows (computer): the title and counts stay put while the bar + buttons slide; the title gives way with … (user 2026-12-19) */
 @media(min-width:851px){
 .library-list :is(.decktile,.foldertile)>:is(.deck-intro,.folder-open){max-width:var(--im,100%);min-width:0;overflow:hidden;transition:max-width .28s cubic-bezier(.2,.8,.2,1)}
