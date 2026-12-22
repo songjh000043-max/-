@@ -922,6 +922,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .jump-dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line)}
 .jump-dot.known{background:var(--known);border-color:var(--known)}
 .jump-dot.missed{background:var(--missed);border-color:var(--missed)}
+.jump-dot.given{background:var(--ink);border-color:var(--ink)}.jump-dot.open{border-color:var(--muted)}
 .jump-dot.seen{background:var(--fresh);border-color:var(--fresh);opacity:.5}
 .jump-empty{margin:18px 0;text-align:center;color:var(--muted);font-size:13px}
 @media(max-width:850px){
@@ -1306,7 +1307,7 @@ body[data-route=study] main{overflow-x:clip}
 .image-viewer .iv-stage img.iv-smooth{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 /* 일괄 채점 결과 */
 .batch-review{max-width:1180px;width:100%;margin:0 auto;gap:14px}
-.batch-head h1{margin:0}.batch-head p{margin:2px 0 0}
+.batch-head{padding-bottom:8px;margin-bottom:-8px}.batch-head h1{margin:0}.batch-head p{margin:2px 0 0}
 .batch-score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .batch-score>:is(div,button){display:grid;justify-items:center;gap:2px;padding:12px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line)}
 .batch-score strong{font-size:24px;font-weight:850;font-variant-numeric:tabular-nums}.batch-score span{font-size:12px;color:var(--muted);font-weight:700}
@@ -1323,26 +1324,27 @@ body[data-route=study] main{overflow-x:clip}
 .batch-table .bt-q{white-space:normal;width:60%;color:var(--ink)}
 .batch-table tbody tr{cursor:pointer;transition:background-color .15s}.batch-table tbody tr:hover{background:var(--sky-soft)}
 .bt-mark{display:inline-grid;place-items:center;min-width:28px;padding:2px 8px;border-radius:999px;font-weight:850;font-size:12px}
-.is-right .bt-mark{background:color-mix(in srgb,var(--lime) 30%,var(--surface));color:var(--good)}
+.is-right .bt-mark{background:color-mix(in srgb,var(--good) 16%,var(--surface));color:var(--good)}
 .is-wrong .bt-mark{background:color-mix(in srgb,var(--bad) 16%,var(--surface));color:var(--bad)}
 .is-blank .bt-mark{background:var(--sub);color:var(--muted)}
-.batch-item{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;padding:16px;scroll-margin-top:90px;border-left:4px solid var(--line)}
-.batch-item.is-right{border-left-color:var(--lime)}.batch-item.is-wrong{border-left-color:var(--bad)}
+.batch-item{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;padding:16px;border-left:4px solid var(--line)}
+.batch-item.is-right{border-left-color:var(--good)}.batch-item.is-wrong{border-left-color:var(--bad)}
 .bi-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bi-head b{font-size:15px}.bi-head small{color:var(--muted);font-size:11.5px}
 .bi-result{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:var(--sub);color:var(--muted)}
-.is-right .bi-result{background:color-mix(in srgb,var(--lime) 30%,var(--surface));color:var(--good)}.is-wrong .bi-result{background:color-mix(in srgb,var(--bad) 16%,var(--surface));color:var(--bad)}
+.is-right .bi-result{background:color-mix(in srgb,var(--good) 16%,var(--surface));color:var(--good)}.is-wrong .bi-result{background:color-mix(in srgb,var(--bad) 16%,var(--surface));color:var(--bad)}
 .bi-prompt{font-size:15.5px;font-weight:650;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px}
 .bi-photos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.bi-photos img{max-height:150px;max-width:100%;border-radius:8px;border:1px solid var(--line);object-fit:contain;background:var(--surface)}
 .bi-photos.stem img{max-height:220px}
 .bi-choices{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
 .bi-choices li{display:flex;align-items:flex-start;gap:8px;padding:7px 10px;border-radius:12px;border:1.5px solid var(--line);font-size:14px;line-height:1.45}
-.bi-choices li.right{border-color:var(--lime-edge,var(--lime));background:color-mix(in srgb,var(--lime) 16%,var(--surface))}
-.bi-choices li.wrong{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 9%,var(--surface))}
+/* same marks as the choices in 학습 모드: a right answer that was not picked is dashed */
+.bi-choices li.right{border-color:var(--brand);background:var(--accent);color:var(--good)}.bi-choices li.right:not(.picked){border-style:dashed}
+.bi-choices li.wrong{border-color:var(--coral);background:var(--coral-soft);color:var(--bad)}
 .bi-no{flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;font-size:.8em;font-weight:800;background:color-mix(in srgb,currentColor 10%,transparent)}
 .bi-text{flex:1;min-width:0;overflow-wrap:anywhere}
-.bi-tag{flex:none;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--sky-soft);color:var(--sky-ink)}
+.bi-tag{flex:none;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--surface);color:var(--sky-ink)}
 .bi-a{border-left:1.5px dashed var(--line);padding-left:16px;font-size:14px;line-height:1.6}
-.bi-answer{margin:0 0 8px;font-weight:750}.bi-answer span{font-size:11.5px;font-weight:800;color:var(--good);background:color-mix(in srgb,var(--lime) 26%,var(--surface));padding:2px 8px;border-radius:999px;margin-right:4px}
+.bi-answer{margin:0 0 8px;font-weight:750}.bi-answer span{font-size:11.5px;font-weight:800;color:var(--good);background:color-mix(in srgb,var(--good) 16%,var(--surface));padding:2px 8px;border-radius:999px;margin-right:4px}
 .batch-foot{justify-content:flex-end}
 .batch-again-row{display:grid;justify-items:center}.batch-again{border:0;background:none;box-shadow:none;min-height:32px;padding:4px 10px;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}.batch-again:hover{background:none;color:var(--ink)}
 .mcq-batch-hint{margin:0 0 2px}
@@ -2378,19 +2380,20 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .study-text-stage .stem-rich .text-table-wrap{width:fit-content;margin-inline:auto}.study-text-stage .stem-rich .text-table{width:auto}
 .active-study .question .stem-rich table{font-size:.82em}
 /* 시험 모드 (2026-12-17): typed answers for flash, blank and 주관식 cards */
-.active-study .cloze-input{display:inline-block;width:6.2em;max-width:100%;margin:0 .15em;padding:.05em .35em;font:inherit;font-weight:700;color:var(--brand);text-align:center;vertical-align:baseline;background:var(--sky-soft,#e6f2fc);border:0;border-bottom:2.5px solid var(--sky,#3a95e0);border-radius:8px 8px 4px 4px;outline:none;box-shadow:none}
-.active-study .cloze-input:focus{background:#fff;border-bottom-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky,#3a95e0) 25%,transparent)}
+.active-study .cloze-input{display:inline-block;width:6.2em;max-width:100%;margin:.12em .15em;padding:.05em .35em;font:inherit;font-weight:700;color:var(--ink);text-align:center;vertical-align:baseline;background:var(--sky-soft);border:1.5px solid color-mix(in srgb,var(--sky) 48%,var(--line));border-radius:.45em;outline:none;box-shadow:none} /* the same box as .blank in 학습 모드 */
+.active-study .cloze-input:focus{background:var(--surface);border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 25%,transparent)}
 .active-study #studyAnswer.exam-answer{display:block;width:min(100%,560px);margin:14px auto 0;text-align:center;font-size:max(16px,calc(var(--study-fit-font,20px)*.8))}
 .exam-hint{text-align:center;margin-top:8px}
 .exam-mine{margin:10px auto 0;text-align:center;font-size:max(13px,calc(var(--study-fit-font,18px)*.62));font-weight:700}
 .exam-mine>span:first-child{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;font-size:.82em;background:var(--sub);color:var(--muted)}
-.exam-mine.ok{color:var(--blue,#2f6fd0)}.exam-mine.bad{color:var(--coral,#d34b4b)}
-.exam-blank.ok{color:var(--blue,#2f6fd0)}.exam-blank.bad{color:var(--coral,#d34b4b);text-decoration:line-through;text-decoration-thickness:1.5px}
+.exam-mine.ok{color:var(--good)}.exam-mine.bad{color:var(--bad)}
+.exam-blank.ok{color:var(--good)}.exam-blank.bad{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1.5px}
+.exam-blank.none{display:inline-block;width:2.4em;height:1em;vertical-align:-.1em;border-bottom:1.5px dashed var(--muted)}
 .exam-sep{margin:0 6px;color:var(--muted)}
 .bi-typed{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:8px 12px;border-radius:12px;background:var(--sub);font-weight:700}
 .bi-mine{flex:1;min-width:0;overflow-wrap:anywhere}.bi-fix{flex:none;min-height:32px;padding:4px 12px;border-radius:999px;font-size:12.5px}
 .bi-mine>span:first-child{margin-right:8px;font-size:.82em;color:var(--muted)}
-.bi-typed.right{background:color-mix(in srgb,var(--blue,#2f6fd0) 10%,var(--surface))}.bi-typed.wrong{background:color-mix(in srgb,var(--coral,#d34b4b) 10%,var(--surface))}
+.bi-typed.right{background:color-mix(in srgb,var(--good) 10%,var(--surface))}.bi-typed.wrong{background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
 
 /* 사진 구조 맞히기 (2026-12-18 '구조물이 잘 안 보인다'): the photo is the card — compact top row (card title beside the type tag),
    no empty prompt line, no answer box in 학습 모드; the answer row is reserved before reveal so the photo never changes size. */
