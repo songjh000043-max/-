@@ -1,0 +1,723 @@
+/** Battle Frontier screens: one hub modal (runs, records, BP exchange, move tutor). Rules live in engine/frontier.mjs. */
+import * as F from '../engine/frontier.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { keepScroll } from './battle_controls.mjs';
+import {
+  createModal, createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, itemImg, makeImg,
+  monName, monSprite, printMedal, renderMoveLearnModal, shinyStar, typePill,
+} from './menus.mjs';
+import { TYPE_COLORS, STATUS_LABELS } from './assets.mjs';
+
+const TABS = [['run', '도전'], ['records', '기록'], ['shop', 'BP 교환소'], ['tutor', '기술가르침']];
+const R = '.game-host[data-game="pokemon"]';
+
+const CSS = `
+${R} .pk-fr .pk-btn, ${R} .pk-fr .pk-tab { min-height: 40px; }
+${R} .pk-fr .pk-close-btn { width: 40px; height: 40px; }
+${R} .pk-fr .pk-btn { white-space: normal; word-break: keep-all; }
+${R} .pk-fr-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+${R} .pk-fr-body p { margin: 0; line-height: 1.5; word-break: keep-all; }
+${R} .pk-fr-body > .pk-tabs { min-width: 0; scrollbar-width: none; }
+${R} .pk-fr-bp { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+${R} .pk-fr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; }
+${R} .pk-fr-card {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px 8px 8px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; min-width: 0;
+}
+${R} button.pk-fr-card { cursor: pointer; }
+${R} button.pk-fr-card:hover:not(:disabled) { background: var(--sub); }
+${R} button.pk-fr-card:disabled { opacity: .55; cursor: not-allowed; }
+${R} .pk-fr-card.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+${R} .pk-fr-card img { image-rendering: pixelated; }
+${R} .pk-fr-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+${R} .pk-fr-text > strong { font-size: 13.5px; overflow-wrap: anywhere; }
+${R} .pk-fr-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+${R} .pk-fr-small { font-size: 12px; color: var(--muted); line-height: 1.45; word-break: keep-all; }
+${R} .pk-fr-no {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface);
+  font-size: 11px; font-weight: 700; flex: none;
+}
+${R} .pk-fr-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+${R} .pk-fr-dots { display: flex; gap: 4px; }
+${R} .pk-fr-dots i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
+${R} .pk-fr-dots i.is-on { background: var(--ink); }
+${R} .pk-fr-foe { display: flex; align-items: center; gap: 12px; }
+${R} .pk-fr-foe .pk-fr-text { flex: 1 1 auto; }
+${R} .pk-fr-foe-team { display: flex; flex: none; }
+${R} .pk-fr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+${R} .pk-fr .pk-modal-body { padding-bottom: 14px; }
+${R} .pk-fr-acts > .pk-btn { flex: 1 1 84px; }
+${R} .pk-fr-acts > p { flex: 1 0 100%; }
+${R} .pk-fr-acts > .pk-btn-primary { flex: 2 1 150px; min-height: 46px; }
+${R} .pk-fr-title { font-size: 13px; font-weight: 700; }
+${R} .pk-fr-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 420px; width: 100%; margin: 0 auto; }
+${R} .pk-fr-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; padding: 4px 2px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; min-width: 0;
+}
+${R} .pk-fr-cell small { font-size: 11px; color: var(--muted); }
+${R} .pk-fr-cell strong { font-size: 13px; line-height: 1.2; word-break: keep-all; }
+${R} .pk-fr-cell.is-foe { background: var(--sub); }
+${R} .pk-fr-cell.is-on { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+${R} .pk-fr-cell.is-on small { color: inherit; opacity: .8; }
+${R} .pk-fr-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; }
+${R} .pk-fr-type {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+}
+${R} .pk-fr-type.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+${R} .pk-fr-type:disabled { opacity: .45; cursor: not-allowed; }
+${R} .pk-fr-type small { font-size: 11px; color: var(--muted); }
+${R} .pk-fr-step { display: flex; align-items: center; justify-content: center; gap: 12px; }
+${R} .pk-fr-step strong { min-width: 118px; text-align: center; font-variant-numeric: tabular-nums; }
+${R} .pk-fr-step .pk-btn { width: 44px; font-size: 18px; }
+${R} .pk-fr-rows { display: flex; flex-direction: column; gap: 6px; }
+${R} .pk-fr-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px 6px 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0;
+}
+${R} .pk-fr-row.has-icon { grid-template-columns: 34px minmax(0, 1fr) auto; }
+${R} .pk-fr-row > .pk-btn { min-width: 72px; }
+${R} .pk-fr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+${R} .pk-fr-chips .pk-fac-chip { min-height: 40px; }
+${R} .pk-fr-medal { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+${R} .pk-fr-medal i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); background: var(--sub); flex: none; }
+${R} .pk-fr-medal.is-silver i { background: #b9bec6; border-color: #969ca6; box-shadow: inset 0 0 0 2px #d9dde3; }
+${R} .pk-fr-medal.is-gold i { background: #d3a83c; border-color: #a9822a; box-shadow: inset 0 0 0 2px #ecca72; }
+${R} .pk-fr-medal.is-none { color: var(--muted); font-weight: 500; }
+${R} .pk-fr-prints { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+${R} .pk-fr-prints > div { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--sub); }
+${R} .pk-fr-big { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px; text-align: center; border-radius: 14px; background: var(--sub); }
+${R} .pk-fr-big > strong { font-size: 19px; }
+/* Long lists scroll under the main buttons. */
+${R} .pk-fr-acts.is-stuck { position: sticky; bottom: -14px; z-index: 2; margin-bottom: -14px; padding: 8px 0 14px; background: var(--surface); }
+@container pk-modal (max-width: 420px) {
+  ${R} .pk-fr .pk-modal-body { padding: 10px 10px 14px; }
+  ${R} .pk-fr .pk-modal-body .pk-tabs { gap: 4px; }
+  ${R} .pk-fr .pk-tab { padding-inline: 9px; }
+}
+`;
+
+function ensureStyles() {
+  if (document.getElementById('pk-frontier-style')) return;
+  const style = document.createElement('style');
+  style.id = 'pk-frontier-style';
+  style.textContent = CSS;
+  document.head.appendChild(style);
+}
+
+const btn = (text, onClick, { primary = false, cls = '', disabled = false, data, label } = {}) => el('button', {
+  type: 'button', className: `pk-btn ${primary ? 'pk-btn-primary' : ''} ${cls}`.trim(), disabled, dataset: data, 'aria-label': label, onClick,
+}, text);
+const small = (text) => el('span', { className: 'pk-fr-small', text });
+/** Why the main button is off, right above it. */
+const why = (text) => (text ? el('p', { className: 'pk-fr-small', dataset: { frReason: '1' }, 'aria-live': 'polite', text }) : null);
+const title = (text) => el('div', { className: 'pk-fr-title', text });
+
+export function createFrontierFeature(ctx) {
+  ensureStyles();
+  const { db } = ctx;
+  let data = null;
+  let loading = null;
+  let starting = false;
+  let modal = null;
+  let notice = null;
+  let painted = '';
+  let spin = 0;
+  // Choices on screen only; everything that matters is saved in rs.frontier.
+  let ui = {};
+  const freshUi = (tab = 'run') => ({ tab, facility: null, picks: [], level: 50, group: 'heal', service: null, item: null, type: null, rank: 0, mine: null, theirs: null, giveUp: false, mon: -1 });
+
+  const frontier = () => ctx.rs().frontier;
+  const still = () => Boolean(window.__pkFastAnim || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  const open = () => modal?.backdrop.isConnected;
+  const save = () => ctx.persist();
+
+  function loadData() {
+    if (!loading) {
+      loading = fetch(new URL('../data/frontier.json', import.meta.url).href).then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      }).then((json) => { data = json; }).catch((err) => { loading = null; throw err; });
+    }
+    return loading;
+  }
+
+  async function openHub(tab = 'run', keep = {}) {
+    if (starting) return;
+    ui = { ...freshUi(tab), ...keep };
+    painted = '';
+    const content = el('div', { className: 'pk-fr-body' });
+    modal = createModal({ name: 'frontier', title: '배틀프런티어', size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content] });
+    modal.panel.classList.add('pk-fr');
+    modal.content = content;
+    modal.bp = el('span', { className: 'pk-pill pk-fr-bp' });
+    modal.panel.querySelector('.pk-close-btn').before(modal.bp);
+    notice = createNotice(modal.panel);
+    const mine = modal;
+    if (!data) content.replaceChildren(el('div', { className: 'pk-empty', text: '불러오는 중이에요…' }));
+    else paint();
+    ctx.openModal(modal.backdrop);
+    if (data) return;
+    try {
+      await loadData();
+    } catch {
+      if (mine !== modal || !open()) return;
+      content.replaceChildren(el('div', { className: 'pk-empty', text: '배틀프런티어를 불러오지 못했어요.' }),
+        el('div', { className: 'pk-fr-acts' }, [btn('다시 불러오기', () => openHub(tab, keep), { primary: true })]));
+      return;
+    }
+    if (mine === modal && open()) paint();
+  }
+
+  /** Redraws the inside of the modal only. A new view starts at the top, the same view keeps its scroll. */
+  function paint() {
+    clearTimeout(spin);
+    const rs = ctx.rs();
+    const run = frontier().run;
+    if (run && F.prepareNext(db, data, rs)) save();
+    const view = [ui.tab, run?.phase, run?.streak, run ? '' : ui.facility].join('|');
+    const { content, body } = modal;
+    const focused = document.activeElement;
+    if (focused && content.contains(focused)) focused.blur();
+    keepScroll(content, () => content.replaceChildren(...[...head(), ...tabView()].filter(Boolean)));
+    if (painted !== view) {
+      body.scrollTop = 0;
+      if (painted && !still()) content.lastElementChild?.parentNode.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 130, easing: 'ease-out' });
+    }
+    painted = view;
+  }
+
+  const set = (next) => { ui = { ...ui, giveUp: false, ...next }; paint(); };
+
+  /** Runs an engine action: refusals become a notice, successes are saved and redrawn. */
+  function act(res, next = {}) {
+    if (!res?.ok) {
+      notice(res?.reason || '지금은 할 수 없어요.', true);
+      return false;
+    }
+    save();
+    ctx.updateHeader();
+    if (res.msg) notice(res.msg);
+    set(next);
+    return true;
+  }
+
+  function head() {
+    modal.bp.textContent = `${frontier().bp} BP`;
+    modal.bp.dataset.frBp = frontier().bp;
+    return [el('div', { className: 'pk-tabs', role: 'tablist' }, TABS.map(([id, label]) => el('button', {
+      type: 'button', className: `pk-tab ${ui.tab === id ? 'is-active' : ''}`, role: 'tab', 'aria-selected': String(ui.tab === id),
+      dataset: { frTab: id }, text: label, onClick: () => { ui = freshUi(id); paint(); },
+    })))];
+  }
+
+  function tabView() {
+    const lock = F.lockReason(ctx.rs(), ctx.devOn());
+    if (lock && ui.tab !== 'records') {
+      return [el('div', { className: 'pk-note', dataset: { frLock: '1' }, text: `${lock}.` }), ui.tab === 'run' ? facilityList(true) : null];
+    }
+    if (ui.tab === 'records') return recordsView();
+    if (ui.tab === 'shop') return shopView();
+    if (ui.tab === 'tutor') return tutorView();
+    const run = frontier().run;
+    if (run) return runView(run);
+    return ui.facility ? entryView(F.FACILITIES[ui.facility]) : [facilityList(false)];
+  }
+
+  /* ---------------- lists ---------------- */
+
+  function facilityList(locked) {
+    const f = frontier();
+    return el('div', { className: 'pk-fr-list' }, F.FACILITY_IDS.map((id) => {
+      const def = F.FACILITIES[id];
+      const now = Math.max(f.streaks[id] || 0, f.streaks[`${id}50`] || 0, f.streaks[`${id}100`] || 0);
+      return el('button', {
+        type: 'button', className: 'pk-fr-card', disabled: locked, dataset: { frFacility: id },
+        onClick: () => set({ facility: id, picks: [] }),
+      }, [
+        makeImg(def.brain.sprite, '', { size: 56 }),
+        el('span', { className: 'pk-fr-text' }, [
+          el('strong', { text: def.nameKo }),
+          small(def.ruleKo),
+          now ? el('span', { className: 'pk-fr-line' }, [el('span', { className: 'pk-pill', text: `${now}연승 중` })]) : null,
+        ]),
+      ]);
+    }));
+  }
+
+  function recordsView() {
+    const f = frontier();
+    return [
+      el('div', { className: 'pk-fr-rows' }, F.FACILITY_IDS.map((id) => {
+        const def = F.FACILITIES[id];
+        return el('div', { className: 'pk-fr-row', dataset: { frRecord: id } }, [
+          el('span', { className: 'pk-fr-text' }, [
+            el('strong', { text: def.nameKo }),
+            small(`최고 ${f.best[id]}연승 · ${def.brain.titleKo} ${def.brain.nameKo}`),
+          ]),
+          printMedal(f.prints[id]),
+        ]);
+      })),
+      el('p', { className: 'pk-fr-small', text: '프런티어 브레인은 21번째와 49번째 배틀에서 기다려요. 배틀스테이지는 50번째와 170번째예요.' }),
+    ];
+  }
+
+  function shopView() {
+    const f = frontier();
+    const rs = ctx.rs();
+    return [el('div', { className: 'pk-fr-rows' }, F.BP_SHOP.map(([slug, price]) => {
+      const item = getItem(db, slug);
+      const have = Number(rs.bag?.[slug] || 0);
+      return el('div', { className: 'pk-fr-row has-icon' }, [
+        itemImg(item, 32),
+        el('span', { className: 'pk-fr-text' }, [
+          el('strong', { text: `${item.nameKo}${have ? ` (보유 ${have})` : ''}` }), small(item.effectKo || ''),
+        ]),
+        btn(`${price} BP`, () => {
+          const res = F.buyWithBp(db, rs, slug);
+          act(res.ok ? { ...res, msg: `${withJosa(res.nameKo, '을', '를')} 받았어요!` } : res);
+        }, { disabled: f.bp < price, data: { frBuy: slug }, label: `${item.nameKo} ${price} BP로 교환` }),
+      ]);
+    }))];
+  }
+
+  function tutorView() {
+    const rs = ctx.rs();
+    const mon = rs.party[ui.mon];
+    const out = [
+      facilityPartyPicker(db, rs, {
+        selected: ui.mon,
+        check: (m) => {
+          const n = F.tutorMoves(db, data, m).length;
+          return { ok: n > 0, label: m.isEgg ? '알' : n ? `배울 수 있는 기술 ${n}개` : '배울 수 있는 기술 없음' };
+        },
+        onPick: (i) => set({ mon: i }),
+      }),
+    ];
+    if (!mon) return [el('p', { className: 'pk-fr-small', text: 'BP를 내면 포켓몬에게 특별한 기술을 가르쳐 줘요. 배울 포켓몬을 골라 주세요.' }), ...out];
+    const teach = (offer, slot) => {
+      const res = F.teachTutor(db, data, rs, ui.mon, offer.slug, slot);
+      if (res.ok) res.msg = `${withJosa(monName(db, mon), '은', '는')} ${withJosa(offer.nameKo, '을', '를')} 배웠어요!`;
+      return res;
+    };
+    out.push(title(`${withJosa(monName(db, mon), '이', '가')} 배울 수 있는 기술`));
+    out.push(el('div', { className: 'pk-fr-rows' }, F.tutorMoves(db, data, mon).map((offer) => {
+      const info = getMove(db, offer.slug);
+      return el('div', { className: 'pk-fr-row' }, [
+        el('span', { className: 'pk-fr-text' }, [
+          el('span', { className: 'pk-fr-line' }, [el('strong', { text: offer.nameKo }), typePill(db, info.type)]),
+          small(`위력 ${info.power ?? '-'} · 명중 ${info.accuracy ?? '-'} · PP ${info.pp}`),
+        ]),
+        btn(`${offer.bp} BP`, () => {
+          if (mon.moves.length < 4) return act(teach(offer, null));
+          const back = { mon: ui.mon };
+          return ctx.openModal(renderMoveLearnModal(db, mon, offer.slug, {
+            onReplace: (slot) => {
+              const res = teach(offer, slot);
+              openHub('tutor', back);
+              act(res, back);
+            },
+            onSkip: () => openHub('tutor', back),
+          }));
+        }, { disabled: frontier().bp < offer.bp, data: { frTeach: offer.slug }, label: `${offer.nameKo} ${offer.bp} BP로 배우기` }),
+      ]);
+    })));
+    return out;
+  }
+
+  /* ---------------- entry ---------------- */
+
+  function monCard(mon, { order = 0, on = false, disabled = false, note = '', moves = true, hp = false, item = true, onClick, dataset } = {}) {
+    const types = getSpecies(db, mon.key)?.types || [];
+    const held = mon.heldItem ? getItem(db, mon.heldItem)?.nameKo : '';
+    return el(onClick ? 'button' : 'div', {
+      ...(onClick ? { type: 'button', onClick, disabled, 'aria-pressed': String(on) } : {}), className: `pk-fr-card ${on ? 'is-on' : ''}`, dataset,
+    }, [
+      monSprite(db, mon, 'front', 56),
+      el('span', { className: 'pk-fr-text' }, [
+        el('span', { className: 'pk-fr-line' }, [
+          order ? el('span', { className: 'pk-fr-no', text: order }) : null,
+          el('strong', {}, [monName(db, mon), shinyStar(mon)]),
+          el('span', { className: 'pk-fr-small', text: `Lv.${mon.level}` }),
+          ...types.map((t) => typePill(db, t)),
+          mon.status ? el('span', { className: 'pk-pill pk-pill-bad', text: STATUS_LABELS[mon.status] || mon.status }) : null,
+        ]),
+        hp ? hpBar(mon) : null,
+        moves ? small(mon.moves.map((m) => getMove(db, m.slug || m)?.nameKo || m.slug).join(' · ')) : null,
+        item ? small(held ? `지닌 도구 ${held}` : '지닌 도구 없음') : null,
+        note ? small(note) : null,
+      ]),
+    ]);
+  }
+
+  /** Numbered multi-choice (entry team, rentals): a tap adds or removes. */
+  const toggle = (i, max) => {
+    if (ui.picks.includes(i)) return set({ picks: ui.picks.filter((x) => x !== i) });
+    return set({ picks: max === 1 ? [i] : ui.picks.length >= max ? ui.picks : [...ui.picks, i] });
+  };
+
+  function entryView(def) {
+    const rs = ctx.rs();
+    const f = frontier();
+    const factory = def.id === 'factory';
+    const streak = f.streaks[F.streakKey(def.id, ui.level)];
+    const res = factory ? { ok: true } : F.checkEntry(db, rs, def.id, ui.picks, ctx.devOn());
+    const info = [
+      `${def.round}연승마다 BP를 받아요.`,
+      factory ? '렌탈 포켓몬 6마리 중 3마리를 골라 싸워요. 이길 때마다 상대 포켓몬과 바꿀 수 있어요.'
+        : `Lv.50이 넘는 포켓몬은 배틀 동안 Lv.50이 돼요. ${def.id === 'castle' ? '배틀이 끝나도 회복되지 않아요.' : '배틀이 끝나면 모두 회복돼요.'}`,
+    ];
+    return [
+      el('div', { className: 'pk-fr-bar' }, [
+        el('strong', { text: def.nameKo, style: { fontSize: '16px' } }),
+        btn('← 시설 고르기', () => set({ facility: null })),
+      ]),
+      el('p', { className: 'pk-fr-small', text: info.join(' ') }),
+      factory ? el('div', { className: 'pk-fr-chips', role: 'group', 'aria-label': '레벨' }, [50, 100].map((lv) => el('button', {
+        type: 'button', className: `pk-fac-chip ${ui.level === lv ? 'is-on' : ''}`, 'aria-pressed': String(ui.level === lv), dataset: { frLevel: lv },
+        text: `Lv.${lv}`, onClick: () => set({ level: lv }),
+      }))) : title(def.pick === 1 ? '함께할 포켓몬 1마리' : `나갈 순서대로 ${def.pick}마리`),
+      factory ? null : el('div', { className: 'pk-fr-list' }, rs.party.map((mon, i) => (mon.isEgg
+        ? el('div', { className: 'pk-fr-card' }, [monSprite(db, mon, 'box', 40), small('알은 참가할 수 없어요.')])
+        : monCard(mon, {
+          order: def.pick > 1 ? ui.picks.indexOf(i) + 1 : 0, on: ui.picks.includes(i), moves: false, dataset: { frPick: i }, onClick: () => toggle(i, def.pick),
+        })))),
+      el('div', { className: 'pk-fr-acts is-stuck' }, [
+        why(res.ok ? '' : res.reason),
+        btn(streak ? `${streak}연승에서 이어서 도전` : '도전 시작', () => {
+          act(F.startRun(db, data, rs, { facility: def.id, picks: ui.picks, level: ui.level, devMode: ctx.devOn() }), { picks: [] });
+        }, { primary: true, disabled: !res.ok, data: { frStart: '1' } }),
+      ]),
+    ];
+  }
+
+  /* ---------------- run ---------------- */
+
+  function runView(run) {
+    const def = F.FACILITIES[run.facility];
+    const bar = el('div', { className: 'pk-fr-bar', dataset: { frPhase: run.phase } }, [
+      el('strong', { text: `${def.nameKo}${run.facility === 'factory' ? ` Lv.${run.level}` : ''} · ${run.streak}연승` }),
+      run.phase === 'over' ? null : el('span', { className: 'pk-fr-dots', role: 'img', 'aria-label': `이번 라운드 ${run.wins}/${def.round}` },
+        Array.from({ length: def.round }, (_, i) => el('i', { className: i < run.wins ? 'is-on' : '' }))),
+    ]);
+    const body = { rent: rentView, type: typeView, roulette: rouletteView, ready: readyView, battle: readyView, swap: swapView, round: roundView, over: overView }[run.phase](run, def);
+    return [bar, ...body];
+  }
+
+  /** Closing the window keeps the run; giving up needs a second tap. */
+  function footer(run, main, reason = '') {
+    const jump = ctx.devOn() && run.phase !== 'swap' ? btn('DEV 브레인 직전 연승으로', () => act(F.jumpBeforeBrain(ctx.rs())), { data: { frJump: '1' } }) : null;
+    return [
+      el('p', { className: 'pk-fr-small', text: '창을 닫아도 지금 상태 그대로 저장돼요. 다음에 이어서 할 수 있어요.' }),
+      el('div', { className: 'pk-fr-acts is-stuck' }, [
+        why(reason),
+        main,
+        btn(ui.giveUp ? '정말 기권할까요? 연승이 끝나요' : '기권', () => {
+          if (!ui.giveUp) return set({ giveUp: true });
+          F.forfeitRun(ctx.rs());
+          save();
+          return set({});
+        }, { cls: ui.giveUp ? 'pk-btn-danger' : '', data: { frGiveup: '1' } }),
+        jump,
+      ]),
+    ];
+  }
+
+  function rentView(run) {
+    const mons = ui.picks.map((i) => run.rentals[i]);
+    const dup = F.duplicateReason(db, mons);
+    return [
+      el('div', { className: 'pk-note', dataset: { frHint: '1' }, text: `첫 상대 힌트 · ${run.next.hint}` }),
+      title('나갈 순서대로 3마리를 빌려 주세요'),
+      el('div', { className: 'pk-fr-list' }, run.rentals.map((mon, i) => monCard(mon, {
+        order: ui.picks.indexOf(i) + 1, on: ui.picks.includes(i), dataset: { frRental: i }, onClick: () => toggle(i, 3),
+      }))),
+      ...footer(run, btn(`이 팀으로 시작 (${ui.picks.length}/3)`, () => act(F.rentTeam(db, ctx.rs(), ui.picks), { picks: [] }),
+        { primary: true, disabled: ui.picks.length !== 3 || Boolean(dup), data: { frRent: '1' } }), dup),
+    ];
+  }
+
+  function typeView(run) {
+    const rs = ctx.rs();
+    const sel = ui.type ? F.hallType(rs, ui.type) : null;
+    const rank = sel?.open.includes(ui.rank) ? ui.rank : sel?.next || 0;
+    const at = sel ? sel.open.indexOf(rank) : -1;
+    const foeLevel = F.hallLevel(run.team[0].level, rank);
+    return [
+      monCard(run.team[0], { moves: false }),
+      title('도전할 타입'),
+      el('div', { className: 'pk-fr-types' }, F.HALL_TYPES.map((t) => {
+        const info = F.hallType(rs, t);
+        return el('button', {
+          type: 'button', className: `pk-fr-type ${ui.type === t ? 'is-on' : ''}`, disabled: !info.open.length, 'aria-pressed': String(ui.type === t),
+          dataset: { frType: t }, onClick: () => set({ type: t, rank: 0 }),
+        }, [
+          el('span', { className: 'pk-type-pill', text: getTypeKo(db, t), style: { backgroundColor: TYPE_COLORS[t] } }),
+          el('small', { text: info.cleared >= 10 ? '완료' : `랭크 ${info.cleared + 1}` }),
+        ]);
+      })),
+      sel ? el('div', { className: 'pk-fr-step' }, [
+        btn('−', () => set({ rank: sel.open[at - 1] }), { disabled: at <= 0, label: '낮은 랭크' }),
+        el('strong', { text: `랭크 ${rank} · Lv.${foeLevel}` }),
+        btn('+', () => set({ rank: sel.open[at + 1] }), { disabled: at >= sel.open.length - 1, label: '높은 랭크' }),
+      ]) : null,
+      sel && sel.open.length > 1 ? el('p', { className: 'pk-fr-small', style: { textAlign: 'center' }, text: '이미 이긴 랭크는 건너뛰거나 다시 도전할 수 있어요. 한 연승에서 같은 랭크는 한 번만 세요.' }) : null,
+      ...footer(run, btn(sel ? `${getTypeKo(db, ui.type)} 타입에 도전` : '타입을 골라 주세요', () => {
+        if (act(F.chooseHall(db, data, rs, ui.type, rank))) fight();
+      }, { primary: true, disabled: !sel, data: { frGo: '1' } })),
+    ];
+  }
+
+  function foeCard(run, { team = false } = {}) {
+    const { trainer, brain, n } = run.next;
+    return el('div', { className: 'pk-card-sub pk-fr-foe', dataset: { frFoe: brain ? 'brain' : 'trainer' } }, [
+      makeImg(trainer.sprite, '', { size: 64 }),
+      el('span', { className: 'pk-fr-text' }, [
+        small(brain ? `${n}번째 배틀 · 프런티어 브레인` : `${n}번째 배틀`),
+        el('strong', { text: `${trainer.titleKo} ${trainer.nameKo}` }),
+        run.facility === 'factory' ? small(run.next.hint) : null,
+        run.next.type ? small(`${getTypeKo(db, run.next.type)} 타입 · 랭크 ${run.next.rank} · Lv.${run.next.team[0].level}`) : null,
+      ]),
+      team ? el('span', { className: 'pk-fr-foe-team' }, run.next.team.map((m) => monSprite(db, m, 'box', 36))) : null,
+    ]);
+  }
+
+  function rouletteView(run) {
+    const { cells, hit } = run.roulette;
+    const nodes = cells.map((id) => {
+      const ev = F.ROULETTE[id];
+      return el('div', { className: `pk-fr-cell ${ev.who === 'foe' ? 'is-foe' : ''}`, title: ev.nameKo, dataset: { frCell: id } }, [
+        el('small', { text: { ally: '우리', foe: '상대', field: '모두' }[ev.who] }), el('strong', { text: ev.icon }),
+      ]);
+    });
+    let at = 0;
+    const move = (to) => { nodes[at].classList.remove('is-on'); at = to; nodes[at].classList.add('is-on'); };
+    const turn = () => {
+      if (!open()) return;
+      move((at + 1) % 16);
+      spin = setTimeout(turn, 95);
+    };
+    nodes[0].classList.add('is-on');
+    if (!still()) spin = setTimeout(turn, 95);
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(spin);
+      const res = F.stopRoulette(ctx.rs());
+      save();
+      if (!res.ok || still()) {
+        set({});
+        return;
+      }
+      stopBtn.disabled = true;
+      // At least five more squares, slower and slower, then exactly on the decided one.
+      const left = 5 + (((hit - at - 5) % 16) + 16) % 16;
+      const step = (i) => {
+        if (!open()) return;
+        if (i > left) { spin = setTimeout(() => set({}), 420); return; }
+        move((at + 1) % 16);
+        spin = setTimeout(() => step(i + 1), 60 + 170 * (i / left) ** 2);
+      };
+      step(1);
+    };
+    const stopBtn = btn('정지', stop, { primary: true, data: { frStop: '1' } });
+    return [foeCard(run, { team: true }), el('div', { className: 'pk-fr-board', 'aria-label': '룰렛' }, nodes), ...footer(run, stopBtn)];
+  }
+
+  function readyView(run) {
+    const castle = run.facility === 'castle';
+    const id = run.facility === 'arcade' ? run.roulette.cells[run.roulette.hit] : null;
+    const event = id ? F.ROULETTE[id] : null;
+    const loans = event?.loan ? ` ${run.team.map((m, i) => `${monName(db, m)} ${getItem(db, run.roulette.loans[i])?.nameKo}`).join(', ')}` : '';
+    const pass = event?.pass;
+    return [
+      foeCard(run, { team: run.facility === 'arcade' }),
+      event ? el('div', { className: 'pk-note', dataset: { frEvent: id } }, [el('strong', { text: `${event.nameKo} ` }), event.descKo + loans]) : null,
+      castle ? castlePanel(run) : null,
+      castle && run.next.seen ? title('상대 포켓몬') : null,
+      castle && run.next.seen ? el('div', { className: 'pk-fr-list', dataset: { frSeen: '1' } }, run.next.team.map((m) => monCard(m, {
+        note: `특성 ${db.abilities[m.ability]?.nameKo || m.ability || '-'}`,
+      }))) : null,
+      title(run.team.length > 1 ? '우리 팀 · 누르면 맨 앞으로 나와요' : '우리 팀'),
+      el('div', { className: 'pk-fr-list' }, run.team.map((m, i) => monCard(m, {
+        order: run.team.length > 1 ? i + 1 : 0, hp: castle, moves: !castle, dataset: { frMine: i },
+        onClick: run.team.length > 1 ? () => { if (i && F.leadWith(ctx.rs(), i)) { save(); set({}); } } : null,
+      }))),
+      ...footer(run, btn(pass ? '다음 배틀로' : '배틀 시작', () => {
+        if (pass) act(F.passBattle(ctx.rs()));
+        else fight();
+      }, { primary: true, data: { frGo: '1' } })),
+    ];
+  }
+
+  function castlePanel(run) {
+    const rs = ctx.rs();
+    const { cp, ranks } = frontier().castle;
+    const cost = F.CASTLE_RANK_COST[ranks[ui.group]];
+    const list = Object.entries(F.CASTLE_SERVICES).filter(([, s]) => s.group === ui.group);
+    const use = (id, opts) => act(F.castleService(db, rs, id, opts), { service: null, item: null });
+    const rows = list.map(([id, s]) => {
+      const reason = F.castleBlock(db, rs, id);
+      const locked = ranks[s.group] < s.rank;
+      return el('div', { className: 'pk-fr-row' }, [
+        el('span', { className: 'pk-fr-text' }, [el('strong', { text: s.nameKo }), small(reason && reason !== 'CP가 부족해요' ? reason : s.descKo)]),
+        btn(`${s.cp} CP`, () => (s.mon ? set({ service: ui.service === id ? null : id, item: null }) : use(id)),
+          { disabled: Boolean(reason), cls: ui.service === id ? 'is-active' : '', data: { frService: id }, label: `${s.nameKo} ${s.cp} CP${locked ? ' 잠김' : ''}` }),
+      ]);
+    });
+    const s = F.CASTLE_SERVICES[ui.service];
+    return el('div', { className: 'pk-fr-body', dataset: { frCastle: '1' } }, [
+      el('div', { className: 'pk-fr-bar' }, [
+        el('div', { className: 'pk-fr-chips', role: 'group', 'aria-label': '캐슬 서비스' }, Object.entries(F.CASTLE_GROUPS).map(([g, ko]) => el('button', {
+          type: 'button', className: `pk-fac-chip ${ui.group === g ? 'is-on' : ''}`, 'aria-pressed': String(ui.group === g), dataset: { frGroup: g },
+          text: `${ko} ${ranks[g]}`, onClick: () => set({ group: g, service: null, item: null }),
+        }))),
+        el('strong', { dataset: { frCp: cp }, text: `${cp} CP${run.lastCp ? ` (+${run.lastCp})` : ''}` }),
+      ]),
+      el('div', { className: 'pk-fr-rows' }, [
+        ...rows,
+        s && s.group === ui.group ? el('div', { className: 'pk-card-sub pk-fr-body' }, [
+          s.items ? title('빌릴 도구') : null,
+          s.items ? el('div', { className: 'pk-fr-chips' }, s.items.map((slug) => el('button', {
+            type: 'button', className: `pk-fac-chip ${ui.item === slug ? 'is-on' : ''}`, 'aria-pressed': String(ui.item === slug), dataset: { frItem: slug },
+            text: getItem(db, slug)?.nameKo || slug, onClick: () => set({ item: slug }),
+          }))) : null,
+          title(s.items && !ui.item ? '도구를 고르면 포켓몬에게 줄 수 있어요' : `${s.nameKo} · 받을 포켓몬`),
+          s.items && !ui.item ? null : el('div', { className: 'pk-fr-chips' }, run.team.map((m, i) => {
+            const why = F.castleBlock(db, rs, ui.service, { monIdx: i, item: ui.item });
+            return btn(why ? `${monName(db, m)} · ${why}` : monName(db, m), () => use(ui.service, { monIdx: i, item: ui.item }), { disabled: Boolean(why), data: { frTarget: i } });
+          })),
+        ]) : null,
+        cost ? el('div', { className: 'pk-fr-row' }, [
+          el('span', { className: 'pk-fr-text' }, [el('strong', { text: `${F.CASTLE_GROUPS[ui.group]} 랭크 ${ranks[ui.group]} → ${ranks[ui.group] + 1}` }), small('더 좋은 서비스가 열려요.')]),
+          btn(`${cost} CP`, () => act(F.castleRankUp(rs, ui.group)), { disabled: cp < cost, data: { frRank: ui.group }, label: `랭크 올리기 ${cost} CP` }),
+        ]) : null,
+      ]),
+    ]);
+  }
+
+  function swapView(run) {
+    const reason = ui.mine != null && ui.theirs != null ? F.swapReason(db, run, ui.mine, ui.theirs) : '';
+    const ready = ui.mine != null && ui.theirs != null && !reason;
+    const done = { mine: null, theirs: null };
+    return [
+      el('p', { text: '이겼어요! 상대 포켓몬 한 마리와 내 포켓몬을 바꿀 수 있어요.' }),
+      title('상대에게서 받을 포켓몬'),
+      el('div', { className: 'pk-fr-list' }, run.next.team.map((m, i) => monCard(m, { on: ui.theirs === i, dataset: { frTheirs: i }, onClick: () => set({ theirs: ui.theirs === i ? null : i }) }))),
+      title('대신 내줄 내 포켓몬'),
+      el('div', { className: 'pk-fr-list' }, run.team.map((m, i) => monCard(m, { on: ui.mine === i, dataset: { frGive: i }, onClick: () => set({ mine: ui.mine === i ? null : i }) }))),
+      el('div', { className: 'pk-fr-acts is-stuck' }, [
+        why(reason),
+        btn('교환하기', () => act(F.swapRental(db, ctx.rs(), ui.mine, ui.theirs), done), { primary: true, disabled: !ready, data: { frSwap: '1' } }),
+        btn('지금 팀 유지', () => act(F.swapRental(db, ctx.rs()), done), { data: { frKeep: '1' } }),
+      ]),
+    ];
+  }
+
+  function rewardLines(run) {
+    const r = run.reward || {};
+    const brain = F.FACILITIES[run.facility].brain;
+    return [
+      r.brainBp ? el('span', { text: `${brain.titleKo} ${withJosa(brain.nameKo, '을', '를')} 이겼어요! +${r.brainBp} BP` }) : null,
+      r.print ? printMedal(r.print) : null,
+      r.bp ? el('span', { text: `라운드 완주 +${r.bp} BP` }) : null,
+    ];
+  }
+
+  function roundView(run, def) {
+    return [
+      el('div', { className: 'pk-fr-big', dataset: { frReward: run.reward?.bp || 0 } }, [el('strong', { text: `${run.streak}연승!` }), ...rewardLines(run)]),
+      el('div', { className: 'pk-fr-acts' }, [
+        btn('다음 라운드', () => { F.nextRound(ctx.rs()); save(); set({ picks: [] }); }, { primary: true, data: { frNext: '1' } }),
+        btn('마치기', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
+      ]),
+      el('p', { className: 'pk-fr-small', text: `마쳐도 연승은 그대로예요. 다음에 ${def.nameKo}에서 이어서 도전할 수 있어요.` }),
+    ];
+  }
+
+  function overView(run, def) {
+    return [
+      el('div', { className: 'pk-fr-big' }, [el('strong', { text: `${run.streak}연승에서 끝났어요` }), small(`최고 기록 ${frontier().best[run.facility]}연승`)]),
+      el('div', { className: 'pk-fr-acts' }, [
+        btn('다시 도전', () => { F.leaveRun(ctx.rs()); save(); set({ facility: def.id, picks: [], level: run.level }); }, { primary: true, data: { frRetry: '1' } }),
+        btn('다른 시설 보기', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
+      ]),
+    ];
+  }
+
+  /* ---------------- battle ---------------- */
+
+  async function fight() {
+    const rs = ctx.rs();
+    const run = frontier().run;
+    if (starting || ctx.isBusy() || !run?.next) return;
+    starting = true;
+    const { trainer, brain } = run.next;
+    try {
+      ctx.closeModal();
+      if (brain && rs.speedMode !== true) {
+        const slot = ctx.stageUI.controlsSlot;
+        slot.classList.add('pk-ctrl-wait');
+        let go;
+        try {
+          go = await ctx.stageUI.playVsBanner(trainer);
+        } finally {
+          slot.classList.remove('pk-ctrl-wait');
+        }
+        if (!go || ctx.isBusy() || ctx.rs() !== rs || frontier().run !== run) return;
+      }
+      const battle = F.beginBattle(db, rs, { devMode: ctx.devOn() });
+      if (!battle) return;
+      rs.activeBattle = battle;
+      await ctx.startBattle({ kind: battle.kind, enemyTrainer: trainer }, { prebuilt: battle, introText: trainer.intro });
+    } finally {
+      starting = false;
+    }
+  }
+
+  function backToHub() {
+    ctx.renderCurrentView({ instant: true });
+    openHub();
+    return true;
+  }
+
+  function onForfeit() {
+    if (ctx.isBusy()) return;
+    const rs = ctx.rs();
+    const { backdrop } = createModal({
+      name: 'frontier-forfeit', title: '기권할까요?', size: 'pk-modal-sm', onClose: ctx.closeModal,
+      bodyChildren: [
+        el('div', { className: 'pk-fr-body' }, [
+          el('p', { text: `지금 그만두면 ${frontier().run?.streak || 0}연승이 여기서 끝나요. 쉬었다 하려면 그냥 나가도 배틀이 저장돼요.` }),
+          el('div', { className: 'pk-fr-acts' }, [
+            btn('계속 싸우기', ctx.closeModal, { primary: true }),
+            btn('기권하기', () => {
+              if (ctx.isBusy() || !rs.activeBattle) return;
+              F.forfeitRun(rs);
+              rs.activeBattle = null;
+              ctx.closeModal();
+              save();
+              backToHub();
+            }, { cls: 'pk-btn-danger', data: { frForfeit: '1' } }),
+          ]),
+        ]),
+      ],
+    });
+    backdrop.firstElementChild.classList.add('pk-fr');
+    ctx.openModal(backdrop);
+  }
+
+  return {
+    kind: F.FRONTIER_KIND,
+    facilities: ['frontier'],
+    ownsLoss: true,
+    open: () => { openHub(); },
+    battleState: F.arenaOf,
+    afterBattle: (outcome) => { F.finishBattle(db, ctx.rs(), outcome); },
+    resumeView: backToHub,
+    blocksSpeed: () => (starting ? '배틀프런티어에서 승부를 준비하고 있어요' : ''),
+    onForfeit,
+  };
+}

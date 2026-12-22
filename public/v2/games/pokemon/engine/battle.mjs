@@ -296,6 +296,8 @@ function calcEffectiveSpeed(battle, sideName) {
   if (mon.ability === 'slow-start' && (side.volatile.activeTurns || 0) < 5) spe = Math.floor(spe / 2);
   if (mon.ability === 'unburden' && mon.unburden && !mon.heldItem) spe *= 2;
   if (activeItem(mon) === 'choice-scarf') spe = Math.floor(spe * 1.5);
+  // Power items halve Speed even for a Klutz holder.
+  if (POWER_ITEMS.has(mon.heldItem)) spe = Math.floor(spe / 2);
   if (side.screens.tailwind > 0) spe = Math.floor(spe * 2);
   if (mon.ability === 'chlorophyll' && effectiveWeather(battle) === 'sun') spe *= 2;
   if (mon.ability === 'swift-swim' && effectiveWeather(battle) === 'rain') spe *= 2;
@@ -303,7 +305,7 @@ function calcEffectiveSpeed(battle, sideName) {
   return Math.max(1, spe);
 }
 
-function isStatusImmune(db, target, status, typesOverride = null) {
+export function isStatusImmune(db, target, status, typesOverride = null) {
   if (!status || target.status) return true;
   const types = typesOverride || getSpecies(db, target.key)?.types || [];
   if (status === 'par' && types.includes('electric')) return true;
@@ -610,6 +612,9 @@ const LEGEND_ORBS = {
   'adamant-orb': { key: '483', type: 'steel' },
   'lustrous-orb': { key: '484', type: 'water' },
 };
+
+const POWER_ITEMS = new Set(['power-weight', 'power-bracer', 'power-belt', 'power-lens', 'power-band', 'power-anklet']);
+const STATUS_ORBS = { 'toxic-orb': 'tox', 'flame-orb': 'brn' };
 
 const WEATHER_BALL_TYPE = { sun: 'fire', rain: 'water', sand: 'rock', snow: 'ice' };
 
@@ -2794,7 +2799,10 @@ function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
   regionState.party.forEach((mon, i) => {
     if (!canBattle(mon)) return;
     if (participants ? !participants.has(mon.uid) : i !== firstLivingIdx) return;
-    const gained = applyEvGain(db, mon, yieldMap);
+    // Power items: +8 to their stat on top of the usual yield (252 / 510 caps in applyEvGain).
+    const power = POWER_ITEMS.has(mon.heldItem) ? db.items?.[mon.heldItem]?.numbers : null;
+    const own = power?.ev_stat ? { ...yieldMap, [power.ev_stat]: (yieldMap[power.ev_stat] || 0) + (power.ev_bonus || 8) } : yieldMap;
+    const gained = applyEvGain(db, mon, own);
     if (Object.keys(gained).length) {
       if (!Array.isArray(battle.evGains)) battle.evGains = [];
       battle.evGains.push({ uid: mon.uid, gained });
@@ -2892,7 +2900,9 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
         text:
           battle.prizeMoney > 0
             ? `승부에서 이겼다! 상금 ${battle.prizeMoney.toLocaleString()}원을 받았다!`
-            : `야생 포켓몬을 물리쳤다!`,
+            : battle.noGain && battle.enemyTrainer
+              ? `${withJosa(trainerLabel(battle.enemyTrainer), '과', '와')}의 승부에서 이겼다!`
+              : `야생 포켓몬을 물리쳤다!`,
       });
       return true;
     }
@@ -2918,7 +2928,9 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
       battle.outcome = 'lose';
       pushEvent(events, battle, {
         type: 'lose',
-        text: `${withJosa(regionState?.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다!`,
+        text: battle.noGain && battle.enemyTrainer
+          ? `${withJosa(trainerLabel(battle.enemyTrainer), '과', '와')}의 승부에서 졌다…`
+          : `${withJosa(regionState?.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다!`,
       });
       return true;
     }
@@ -3163,6 +3175,16 @@ function runEndOfTurn(db, battle, events) {
       text: `${withJosa(monLabel(mon, sn), '이', '가')} ${withJosa(db.items?.[mon.heldItem]?.nameKo || '도구', '을', '를')} 주웠다!` });
     checkHpBerry(battle, sn, events);
     checkStatusBerry(battle, sn, events);
+  }
+
+  // Toxic / Flame Orb: the holder's own item sets the ailment at the end of the turn (usual immunities apply).
+  for (const sideName of ['player', 'enemy']) {
+    const mon = getActive(battle, sideName);
+    const status = mon ? STATUS_ORBS[activeItem(mon)] : null;
+    if (!status || mon.hp <= 0 || mon.status) continue;
+    if (applyStatus(db, battle, sideName, status, events, db.items?.[mon.heldItem]?.nameKo) === true && mon.status === 'tox') {
+      mon.toxCounter = 0; // the first poison damage comes next turn, at 1/16
+    }
   }
 
   // Decrement screens
@@ -3677,6 +3699,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
 function useBattleItem(db, battle, itemSlug, partyIdx, regionState, events) {
   const item = db?.items?.[itemSlug];
   if (!item) return { invalid: true, msg: '알 수 없는 도구입니다.' };
+  if (battle.special?.noBag) return { invalid: true, msg: '이 시설에서는 가방을 쓸 수 없어요.' };
   const qty = regionState?.bag?.[itemSlug] || 0;
   if (qty <= 0) return { invalid: true, msg: `${withJosa(item.nameKo || itemSlug, '이', '가')} 부족해요.` };
 

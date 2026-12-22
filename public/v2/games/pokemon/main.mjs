@@ -87,6 +87,7 @@ import { createStageUI } from './ui/stage.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
+import { createFrontierFeature } from './ui/frontier.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
@@ -405,6 +406,7 @@ export async function mount(host, api) {
    *   resumeView(outcome, battle)  after the EXP / evolution modals; return true if it drew the screen
    *   tick(rs, turns)   play turns / earned study points went by
    *   blocksSpeed(rs)   reason text while speed mode must not run
+   *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
   const features = [];
   const featureOf = (battle) => (battle?.special ? features.find((f) => f.kind === battle.special.kind) : null) || null;
@@ -966,6 +968,7 @@ export async function mount(host, api) {
       onCenter: () => openCenter('heal'),
       onOpenMap: () => openMenu('map'),
       onBattleAction: handleBattleAction,
+      onForfeit: featureOf(rs.activeBattle)?.onForfeit,
       onSetSubView: (sv) => {
         battleSubView = sv;
         renderControlsForCurrent('battle');
@@ -2962,7 +2965,7 @@ export async function mount(host, api) {
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
   };
-  features.push(createSafariFeature(featureCtx), createHoneyFeature(featureCtx), createUndergroundFeature(featureCtx));
+  features.push(createSafariFeature(featureCtx), createHoneyFeature(featureCtx), createUndergroundFeature(featureCtx), createFrontierFeature(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange
