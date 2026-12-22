@@ -14,5 +14,6 @@
   - `await api.cloud.save(data, baseRev)` → `{ok:true, rev}`. 서버의 rev가 `baseRev`(처음이면 `null`)와 다르면 덮어쓰지 말고 `{ok:false, conflict:true}`. 오프라인·오류는 throw. 비교와 쓰기는 한 트랜잭션으로.
   - `data`는 게임이 만든 JSON 문자열(그대로 돌려주면 됨). 크기는 보통 수십 KB, PC를 꽉 채우면 지방 하나에 약 350KB라 지방이 늘면 900KB를 넘을 수 있으니 나눠 저장 필요. 계정·게임 id별로 따로.
   - 부르는 때: 열 때 load, 스테이지 클리어·게임 나갈 때·몇 분에 한 번 save(매 턴 아님). DEV 모드 상태는 올리지 않음. 충돌 때 고르는 창과 진 쪽 백업은 게임이 맡음.
+  - 게임 쪽은 이미 구현됨(`pokemon/engine/cloud.mjs`) — `api.cloud`가 생기면 바로 동작. 가짜 서버 예시는 `tests/browser/games-pokemon-cloud.spec.mjs`.
 - [ ] 2026-12-22 · 게임 → 카드 · **오프라인용 게임 파일** (위 공유 다음 순서). 지금 `sw.js` 캐시는 릴리스마다 통째로 지워져 게임 도트(약 10MB)를 매번 다시 받음. 게임 파일(`games/pokemon/assets/`)만 릴리스에도 남는 별도 캐시로 두고, 미리 받기용 `await api.offline.save(urls, onProgress)` 추가 요청. "오프라인용 받기" 버튼은 게임에 둠.
 - [ ] 2026-12-22 · 게임 → 카드 · BRIDGE.md 갱신 요청: 포인트는 이미 계정 동기화되는데(`settings.points`) "지금은 기기별 보관"·"아직 없는 것"에 남아 있음.

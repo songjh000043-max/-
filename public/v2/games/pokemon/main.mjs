@@ -13,6 +13,8 @@ import {
   enableDevMode,
   loadSave,
   markCaught,
+  normalizeSave,
+  readSaveNote,
   refillDevBag,
   reorderMoves,
   reorderParty,
@@ -20,6 +22,7 @@ import {
   resetRegionSave,
   saveState,
   withdrawFromCrossRegionBank,
+  writeSaveNote,
 } from './engine/state.mjs';
 import {
   createMon,
@@ -72,6 +75,7 @@ import {
   isLegendSpecies,
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
+import { createCloudSync } from './engine/cloud.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
@@ -103,6 +107,7 @@ import {
   renderPokemonCenter,
   renderRegionHub,
   renderRotomRoomModal,
+  renderSaveChoiceModal,
   renderShop,
   renderSprayExpireModal,
   renderSprayPickerModal,
@@ -178,6 +183,7 @@ const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
 const DEV_HISTORY_MAX = 30;
 const SPEED_MAX_TURNS = 200;
 const SPEED_RETRY_MS = 250;
+const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
 function isLocalHost() {
   const h = globalThis.location?.hostname || '';
@@ -326,6 +332,54 @@ export async function mount(host, api) {
     }
   }
 
+  const clearedCount = () => Object.values(save.regions).reduce((n, r) => n + (r?.completedStages?.length || 0), 0);
+  let sharedCleared = clearedCount();
+  let viewReady = false;
+  let openEarly = () => {};
+
+  /** Progress shared between devices (`api.cloud`; without it nothing happens). */
+  const cloud = createCloudSync({
+    cloud: api?.cloud,
+    getSave: () => save,
+    normalize: normalizeSave,
+    readMeta: () => readSaveNote(api, 'cloud'),
+    writeMeta: (meta) => writeSaveNote(api, 'cloud', meta),
+    backup: (which, kept) => writeSaveNote(api, 'backup', { which, at: Date.now(), save: kept }),
+    blocked: () => save.devMode === true || Boolean(save.devBackup),
+    idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
+    apply: async (next) => {
+      const speed = save.speedMode === true;
+      save = next;
+      save.speedMode = speed;
+      mirrorSpeedFlag();
+      sharedCleared = clearedCount();
+      devHistory.length = 0;
+      await saveState(api, save);
+      if (!viewReady || disposed) return;
+      resetTransientView();
+      closeModal();
+      renderCurrentView({ instant: true });
+      announce('다른 기기에서 하던 곳부터 이어서 해요!');
+    },
+    choose: ({ remote, savedAt }) => new Promise((resolve) => {
+      if (!viewReady) openEarly(); // the question needs the game behind it
+      setTimeout(() => {
+        if (disposed) {
+          resolve(null);
+          return;
+        }
+        const done = (pick) => {
+          closeModal();
+          resolve(pick);
+        };
+        openModal(renderSaveChoiceModal(db, [
+          { id: 'local', titleKo: '이 기기', save, at: save.updatedAt },
+          { id: 'remote', titleKo: '다른 기기', save: remote, at: savedAt },
+        ], { onPick: done, onClose: () => done(null) }));
+      }, 0);
+    }),
+  });
+
   function getRegionState() {
     const rid = save.currentRegion || 'sinnoh';
     if (!save.regions[rid]) save.regions[rid] = createEmptyRegionState(rid);
@@ -337,7 +391,12 @@ export async function mount(host, api) {
     if (devOn()) refillDevBag(db, getRegionState());
     noteShinySeen(getRegionState());
     mirrorSpeedFlag();
-    return saveState(api, save);
+    const saved = saveState(api, save);
+    cloud.changed();
+    const cleared = clearedCount();
+    if (cleared > sharedCleared) saved.then(() => cloud.flush());
+    sharedCleared = cleared;
+    return saved;
   }
 
   /** The Pokédex offers its shiny preview for species that were met as shiny. */
@@ -2795,6 +2854,17 @@ export async function mount(host, api) {
     };
   }
 
+  // Progress from another device first, so the game opens on it; offline it opens on its own save.
+  const firstSync = cloud.start();
+  await Promise.race([firstSync, new Promise((resolve) => {
+    openEarly = resolve;
+    setTimeout(resolve, 2500);
+  })]);
+  viewReady = true;
+  const cloudTimer = setInterval(() => cloud.flush(), CLOUD_SAVE_MS);
+  const onVisibility = () => { if (document.hidden) cloud.flush(); else if (!paused) cloud.refresh(); };
+  document.addEventListener('visibilitychange', onVisibility);
+
   // Eggs promised in the story before gifts existed (old saves).
   if (save.currentRegion && !devOn()) {
     const missed = claimStageGifts(db, world(), getRegionState());
@@ -2814,9 +2884,11 @@ export async function mount(host, api) {
       document.removeEventListener('keydown', onKeyDown);
       stageUI.cancelPendingOverlays();
       stageUI.cancelAnimations();
+      cloud.flush();
     },
     resume() {
       if (disposed) return;
+      if (paused) cloud.refresh();
       paused = false;
       document.addEventListener('keydown', onKeyDown);
       const bal = api?.points?.balance?.() ?? 0;
@@ -2827,6 +2899,9 @@ export async function mount(host, api) {
     },
     unmount() {
       disposed = true;
+      cloud.close();
+      clearInterval(cloudTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
       stopSpeedTimer();
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);

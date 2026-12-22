@@ -474,6 +474,13 @@ function buildSummary(state) {
   };
 }
 
+/** A save from elsewhere (shared progress) brought to the current shape. */
+export const normalizeSave = (raw) => mergeSave(raw);
+
+/** Small side records next to the save (`cloud` = sync state, `backup` = progress set aside by a choice). */
+export const readSaveNote = (api, name) => idbGet(`${getStoreKey(api)}:${name}`);
+export const writeSaveNote = (api, name, value) => idbPut(`${getStoreKey(api)}:${name}`, value);
+
 export async function loadSave(api, story) {
   const key = getStoreKey(api);
   const raw = await idbGet(key);
