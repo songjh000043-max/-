@@ -687,6 +687,14 @@ test('색상 없음: new folders/decks have no colour; it survives normalising a
  M.validate(s);assert.equal(M.normalizeLibrary(s).decks[0].color,'none');
 });
 
+// The start page fetches every file app.mjs needs at once instead of level by level (2026-12-23). A new file that app.mjs imports must be added to index.html and sw.js.
+test('index.html preloads exactly the files app.mjs statically imports, and sw.js caches them',async()=>{const fs=await import('node:fs'),path=await import('node:path'),url=await import('node:url');const root=url.fileURLToPath(new URL('../public/v2/',import.meta.url));
+ const seen=new Set(),q=[path.resolve(root,'app.mjs')];while(q.length){const f=q.shift();if(seen.has(f))continue;seen.add(f);for(const m of fs.readFileSync(f,'utf8').matchAll(/(?:^|[;\n}])\s*(?:import|export)\s*(?:[\w*${},\s]+?\s*from\s*)?(['"])(\.{1,2}\/[^'"]+)\1/g))q.push(path.resolve(path.dirname(f),m[2]))}
+ const need=[...seen].map(f=>'./'+path.relative(root,f).split(path.sep).join('/')).filter(f=>f!=='./app.mjs').sort(),html=fs.readFileSync(root+'index.html','utf8');
+ const have=[...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(m=>m[1]);assert.deepEqual([...have].sort(),need);assert.equal(new Set(have).size,have.length);
+ assert.ok(need.length>=20,'the import scan found the app files');assert.ok(!have.some(h=>/\?/.test(h)||/app\.mjs/.test(h)),'no version in a preload address: release.mjs rewrites the first app.mjs?v= it meets, and an address with ?v= would not match the import');
+ assert.ok(html.indexOf('rel="modulepreload"')>html.indexOf('rel="stylesheet"'),'the style sheet is asked for first');
+ const app=fs.readFileSync(root+'sw.js','utf8').match(/APP=\[([^\]]+)\]/)[1];for(const f of need)assert.ok(app.includes("'"+f+"'"),f+' is in the offline list')});
 test('release stamp is the same in sw.js, index.html, style.css and app.mjs',async()=>{const fs=await import('node:fs');const rd=f=>fs.readFileSync(new URL('../public/v2/'+f,import.meta.url),'utf8');
  const n=rd('sw.js').match(/dc2-release-(\d+)/)[1];assert.match(rd('index.html'),new RegExp('style\\.css\\?v='+n+'"'));assert.match(rd('index.html'),new RegExp('app\\.mjs\\?v='+n+'"'));assert.match(rd('style.css'),new RegExp('--dc-css-release:'+n+'[;}]'));assert.match(rd('app.mjs'),new RegExp('RELEASE='+n+';'))});
 
