@@ -160,6 +160,9 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @param {'male'|'female'} [opts.playerGender]
  * @param {boolean} opts.flyUnlocked   HM Fly unlocked
  * @param {(flyId: string) => void} [opts.onFly]
+ * @param {Array} [opts.leads]         post-game leads (`getLegendLeads`): `?` marks and the rumour list
+ * @param {string} [opts.currentStageId]
+ * @param {(stageId: string) => void} [opts.onLead]
  * @returns {HTMLElement}
  */
 export function createTownMapView({
@@ -169,6 +172,9 @@ export function createTownMapView({
   playerGender = 'male',
   flyUnlocked = false,
   onFly,
+  leads = [],
+  currentStageId = '',
+  onLead,
 } = {}) {
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
@@ -224,7 +230,42 @@ export function createTownMapView({
 
   const infoEl = h('div', 'pk-tmap-info');
   infoEl.setAttribute('aria-live', 'polite');
+  const openLeads = new Set(leads.filter((l) => l.state === 'open').map((l) => l.mapId));
+  const leadRows = new Map();
   root.append(banner, frame, infoEl);
+  if (leads.length) root.append(renderLeads());
+
+  /** `신오의 소문`: what can be followed right now first, then what still needs something. */
+  function renderLeads() {
+    const box = h('section', 'pk-tmap-leads');
+    box.setAttribute('aria-label', '신오의 소문');
+    box.append(h('strong', 'pk-tmap-leads-title', '신오의 소문'));
+    const rank = { open: 0, roaming: 1, locked: 2 };
+    for (const lead of [...leads].sort((a, b) => rank[a.state] - rank[b.state])) {
+      const row = h('div', `pk-tmap-lead is-${lead.state}`);
+      row.dataset.pkLead = lead.stageId;
+      row.dataset.pkLeadState = lead.state;
+      const text = h('div', 'pk-tmap-lead-text');
+      text.append(h('strong', '', lead.state === 'roaming' ? '떠도는 포켓몬' : lead.titleKo));
+      text.append(h('span', '', lead.state === 'locked' ? lead.lockReasonKo : lead.hintKo));
+      row.append(text);
+      if (lead.state === 'open') {
+        const here = lead.stageId === currentStageId;
+        const btn = h('button', 'pk-btn pk-btn-sm', here ? '여기 있음' : '가 보기');
+        btn.type = 'button';
+        btn.disabled = here || typeof onLead !== 'function';
+        btn.setAttribute('aria-label', `${lead.titleKo} ${btn.textContent}`);
+        btn.addEventListener('click', () => onLead(lead.stageId));
+        row.append(btn);
+      } else if (lead.state === 'locked') {
+        row.append(lockIcon());
+      }
+      if (!leadRows.has(lead.mapId)) leadRows.set(lead.mapId, []);
+      leadRows.get(lead.mapId).push(row);
+      box.append(row);
+    }
+    return box;
+  }
 
   function layout(image) {
     const [vx, vy, vw, vh] = image.view;
@@ -309,6 +350,7 @@ export function createTownMapView({
   function select(entry) {
     if (selected === entry) return;
     if (selected) zoneByEntry.get(selected)?.classList.remove('is-active');
+    for (const [id, rows] of leadRows) for (const row of rows) row.classList.toggle('is-here', id === entry?.id);
     selected = entry;
     if (entry) zoneByEntry.get(entry)?.classList.add('is-active');
     renderInfo(entry);
@@ -325,7 +367,7 @@ export function createTownMapView({
     zone.type = 'button';
     zone.dataset.pkMapZone = entry.id;
     zone.setAttribute('aria-label', `${entry.nameKo}${state === 'locked' ? ' (미방문)' : ''}`);
-    if (state === 'locked') zone.setAttribute('aria-disabled', 'true');
+    if (state === 'locked' && !openLeads.has(entry.id)) zone.setAttribute('aria-disabled', 'true');
     zone.style.left = pct(box[0], image.width);
     zone.style.top = pct(box[1], image.height);
     zone.style.width = pct(box[2], image.width);
@@ -343,6 +385,11 @@ export function createTownMapView({
       zone.appendChild(piece);
     }
     if (entry.flyable) zone.appendChild(h('span', 'pk-tmap-cursor'));
+    if (openLeads.has(entry.id)) {
+      const mark = h('span', 'pk-tmap-mark', '?');
+      mark.setAttribute('aria-hidden', 'true');
+      zone.appendChild(mark);
+    }
 
     const markTapStart = (pointerType) => {
       lastPointerType = pointerType || 'mouse';
@@ -365,6 +412,11 @@ export function createTownMapView({
       const wasSelected = isTouch ? selectedBeforeTap === entry : selected === entry;
       clearTap();
       select(entry);
+      if (openLeads.has(entry.id)) {
+        // A place with a rumour shows it first; Fly stays on its own button.
+        leadRows.get(entry.id)[0].scrollIntoView({ block: 'nearest' });
+        return;
+      }
       if (!canFly(entry)) return;
       // Touch has no hover: the first tap shows the place, the second tap flies.
       if (isTouch && !wasSelected) return;

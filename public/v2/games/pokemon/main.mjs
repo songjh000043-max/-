@@ -40,6 +40,7 @@ import {
   getOwnedRepels,
   getRoadCollectibleCounts,
   getStage,
+  getLegendLeads,
   getStageGates,
   getStageNextAction,
   getStageProgressSummary,
@@ -52,12 +53,14 @@ import {
   pickStarter,
   resolveStorySprite,
   rollWildEncounter,
+  settleRoamerTurn,
   sellItem,
   skipCurrentDialogues,
   startTrainerRematch,
   travelThroughGate,
   useFieldItem,
   usePokemonCenter,
+  travelToLead,
   whiteoutToCenter,
   withJosa,
   exploreHintKo,
@@ -567,7 +570,7 @@ export async function mount(host, api) {
         });
       }
       if (stage.wildBoss) {
-        const wbDone = Boolean(regionState.stageProgress?.wildBossDone);
+        const wbDone = summary.phase !== 'wildBoss' && Boolean(regionState.stageProgress?.wildBossDone);
         steps.push({ label: stage.wildBoss.nameKo, done: wbDone, active: summary.phase === 'wildBoss' });
       }
       if (steps.length > 0) return { label, steps };
@@ -1053,7 +1056,9 @@ export async function mount(host, api) {
         ? (stage.townNpc
           ? formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db)
           : showTownNpc(stage, town).text)
-        : `${town.nameKo} — 시설을 이용하거나 게이트로 다른 곳에 갈 수 있어요.`;
+        : getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
+          ? `${town.nameKo} — 신오 곳곳에서 소문이 들려온다. 타운맵의 「?」를 살펴보자.`
+          : `${town.nameKo} — 시설을 이용하거나 게이트로 다른 곳에 갈 수 있어요.`;
       showTown(town, { message: townMessageOnce || npc, stage });
       return;
     }
@@ -1133,6 +1138,9 @@ export async function mount(host, api) {
         nextLabel: '전설 배틀 시작! ▶',
         nextSub: wb?.nameKo || sp?.nameKo || '',
         nextOpens: 'wildBoss',
+        ...(wb?.untilCaught
+          ? { gates: getStageGates(db, world(), rs, stage.id, devOn()), onTravelGate: handleTravelGate }
+          : {}),
       });
       return;
     }
@@ -1141,6 +1149,10 @@ export async function mount(host, api) {
     // never a stand-in character (this used to put Cynthia on Lake Verity instead of Cyrus).
     stageUI.showSpeaker({ ...getStageRevisitSpeaker(db, rs, stage.id), instant });
     const doneGates = getStageGates(db, world(), rs, stage.id, devOn());
+    if (doneGates.length && stage.quest) {
+      renderControlsForCurrent('town', { gates: doneGates, showNext: false, onOpenFacility: handleOpenFacility, onTravelGate: handleTravelGate });
+      return;
+    }
     if (doneGates.length && !stage.postgame) {
       renderControlsForCurrent('route', {
         gates: doneGates,
@@ -1843,6 +1855,7 @@ export async function mount(host, api) {
     pushDevHistory('배틀');
     const adv = advanceStage(db, rs, null, { world: world() });
     showUnlockedToasts(adv.unlocked);
+    if (adv.wildBossRetry) announce('쓰러졌던 포켓몬이 다시 몸을 일으켰다! 마음을 가다듬고 다시 도전하자.');
     showRoadFinds(adv);
     tickDaycare(rs, turns);
     await persist();
@@ -2095,6 +2108,11 @@ export async function mount(host, api) {
     try {
       const res = stepBattle(db, battle, engineAction, rs, { devMode: devOn() });
       const invalid = Boolean(res.events?.[0]?.invalid);
+      const fled = settleRoamerTurn(rs, battle, { invalid });
+      if (fled) {
+        res.events.push(fled);
+        res.outcome = 'ran';
+      }
 
       if (!invalid && res.turnCost > 0) {
         const spent = api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴');
@@ -2321,6 +2339,19 @@ export async function mount(host, api) {
         renderTownMap(db, rs, {
           currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
           playerGender: rs.playerGender || 'male',
+          leads: getLegendLeads(db, world(), rs, devOn()),
+          onLead: async (stageId) => {
+            if (busy) return;
+            pushDevHistory('이동');
+            const res = travelToLead(db, world(), rs, stageId, devOn());
+            if (!res.ok) {
+              toast(res.reason);
+              return;
+            }
+            closeModal();
+            await persist();
+            renderCurrentView();
+          },
           onFly: async (locId) => {
             if (rs.activeBattle && !rs.activeBattle.outcome) {
               toast('배틀 중에는 공중날기를 쓸 수 없어요.');
@@ -2538,6 +2569,7 @@ export async function mount(host, api) {
       need_starter: ' · 파트너 포켓몬을 골라 주세요',
       whiteout: ' · 전멸 후 회복',
       story_complete: ' · 모든 이야기 완료',
+      legendary: ' · 전설의 포켓몬은 직접 만나 보세요',
     }[res.reason] || '';
     toast(`${res.summary}${res.hallOfFame ? ' · 전당등록!' : ''}${note}`);
   }

@@ -341,6 +341,7 @@
   "pokemon/front/489.png": 0.2625,
   "pokemon/front/490.png": 0.275,
   "pokemon/front/491.png": 0.125,
+  "pokemon/front/492.png": 0.3125,
   "pokemon/front/493.png": 0.0,
   "pokemon/front/493_shiny.png": 0.0,
   "pokemon/front/54.png": 0.2125,
@@ -1653,6 +1654,12 @@
    "floatLift": 0.15,
    "shadow": "medium",
    "shadowX": 0.05
+  },
+  "pokemon/front/492.png": {
+   "addlY": 1,
+   "floatLift": 0.0125,
+   "shadow": "small",
+   "shadowX": 0.0
   },
   "pokemon/front/493.png": {
    "addlY": 0,

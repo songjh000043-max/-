@@ -50,7 +50,26 @@
   "ch17_champion_cynthia": "POKEMON_LEAGUE",
   "pg_fight_area": "FIGHT_AREA",
   "pg_stark_mountain": "STARK_MOUNTAIN",
-  "pg_cynthia_rematch": "POKEMON_LEAGUE"
+  "pg_cynthia_rematch": "POKEMON_LEAGUE",
+  "pg_uxie": "LAKE_ACUITY",
+  "pg_mesprit": "LAKE_VERITY",
+  "pg_azelf": "LAKE_VALOR",
+  "pg_celestic_elder": "CELESTIC_TOWN",
+  "pg_dialga": "MT_CORONET",
+  "pg_palkia": "MT_CORONET",
+  "pg_snowpoint_temple": "SNOWPOINT_CITY",
+  "pg_regigigas": "SNOWPOINT_CITY",
+  "pg_canalave_sailor": "CANALAVE_CITY",
+  "pg_cresselia": "CANALAVE_CITY",
+  "pg_canalave_dream": "CANALAVE_CITY",
+  "pg_darkrai": "CANALAVE_CITY",
+  "pg_oak_letter": "SANDGEM_TOWN",
+  "pg_shaymin": "ROUTE_224",
+  "pg_phione": "ROUTE_220",
+  "pg_manaphy": "ROUTE_230",
+  "pg_azure_flute": "CELESTIC_TOWN",
+  "pg_arceus": "MT_CORONET",
+  "pg_giratina": "ROUTE_214"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -1186,10 +1205,7 @@
     "to": "pg_cynthia_rematch",
     "labelKo": "포켓몬리그",
     "direction": "forward",
-    "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
+    "kind": "route"
    },
    {
     "to": "pg_fight_area",
@@ -1204,6 +1220,158 @@
     "labelKo": "파이트에리어",
     "direction": "back",
     "kind": "route"
+   }
+  ],
+  "pg_uxie": [
+   {
+    "to": "ch11_snowpoint_gym",
+    "labelKo": "선단시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_mesprit": [
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_azelf": [
+   {
+    "to": "ch07_pastoria_gym",
+    "labelKo": "들판시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_celestic_elder": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_dialga": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_palkia": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_snowpoint_temple": [
+   {
+    "to": "ch11_snowpoint_gym",
+    "labelKo": "선단시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_regigigas": [
+   {
+    "to": "ch11_snowpoint_gym",
+    "labelKo": "선단시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_canalave_sailor": [
+   {
+    "to": "ch09_canalave_gym",
+    "labelKo": "운하시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_cresselia": [
+   {
+    "to": "ch09_canalave_gym",
+    "labelKo": "운하시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_canalave_dream": [
+   {
+    "to": "ch09_canalave_gym",
+    "labelKo": "운하시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_darkrai": [
+   {
+    "to": "ch09_canalave_gym",
+    "labelKo": "운하시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_oak_letter": [
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_shaymin": [
+   {
+    "to": "ch15_sunyshore_gym",
+    "labelKo": "물가시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_phione": [
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_manaphy": [
+   {
+    "to": "ch15_sunyshore_gym",
+    "labelKo": "물가시티",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_azure_flute": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_arceus": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "back",
+    "kind": "town"
+   }
+  ],
+  "pg_giratina": [
+   {
+    "to": "ch07_pastoria_gym",
+    "labelKo": "들판시티",
+    "direction": "back",
+    "kind": "town"
    }
   ]
  },
@@ -1921,6 +2089,342 @@
      "labelKo": "숨겨진 아이템"
     }
    ]
+  }
+ },
+ "leads": [
+  {
+   "stageId": "pg_uxie",
+   "mapId": "LAKE_ACUITY",
+   "titleKo": "예지호수",
+   "kind": "legend",
+   "hintKo": "섬의 동굴에서 희미한 빛이 새어 나온다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "pg_mesprit",
+   "mapId": "LAKE_VERITY",
+   "titleKo": "진실호수",
+   "kind": "legend",
+   "hintKo": "누군가 호수 위를 맴도는 것을 보았다고 한다.",
+   "lockReasonKo": "",
+   "need": {},
+   "roamKo": "엠라이트가 신오의 도로를 떠돌고 있다."
+  },
+  {
+   "stageId": "pg_azelf",
+   "mapId": "LAKE_VALOR",
+   "titleKo": "입지호수",
+   "kind": "legend",
+   "hintKo": "되살아난 호수가 이따금 힘차게 물결친다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "pg_celestic_elder",
+   "mapId": "CELESTIC_TOWN",
+   "titleKo": "봉신마을",
+   "kind": "event",
+   "hintKo": "장로가 들려줄 옛이야기가 있다고 한다.",
+   "lockReasonKo": "호수의 세 포켓몬을 모두 만나면 열려요",
+   "need": {
+    "seen": [
+     "480",
+     "481",
+     "482"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_dialga",
+   "mapId": "MT_CORONET",
+   "titleKo": "창기둥 (낮)",
+   "kind": "legend",
+   "hintKo": "꼭대기에서 시계가 멈춘다는 소문이 있다.",
+   "lockReasonKo": "봉신마을의 옛이야기를 들으면 열려요",
+   "need": {
+    "stages": [
+     "pg_celestic_elder"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_palkia",
+   "mapId": "MT_CORONET",
+   "titleKo": "창기둥 (밤)",
+   "kind": "legend",
+   "hintKo": "꼭대기에서 길이 뒤틀린다는 소문이 있다.",
+   "lockReasonKo": "봉신마을의 옛이야기를 들으면 열려요",
+   "need": {
+    "stages": [
+     "pg_celestic_elder"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_snowpoint_temple",
+   "mapId": "SNOWPOINT_CITY",
+   "titleKo": "선단신전",
+   "kind": "event",
+   "hintKo": "무청이 닫혀 있던 신전 이야기를 꺼냈다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "ch11_route_216_217",
+   "mapId": "ROUTE_217",
+   "titleKo": "217번도로",
+   "kind": "road",
+   "hintKo": "눈보라 속에 녹지 않는 얼음이 있다고 한다.",
+   "lockReasonKo": "",
+   "need": {
+    "stages": [
+     "pg_snowpoint_temple"
+    ]
+   },
+   "doneItem": "regi-ice-piece",
+   "doneStage": "pg_regigigas",
+   "hideLocked": true
+  },
+  {
+   "stageId": "ch09_iron_island",
+   "mapId": "IRON_ISLAND",
+   "titleKo": "강철섬",
+   "kind": "road",
+   "hintKo": "광산 깊은 곳에서 묘한 금속이 나온다고 한다.",
+   "lockReasonKo": "",
+   "need": {
+    "stages": [
+     "pg_snowpoint_temple"
+    ]
+   },
+   "doneItem": "regi-steel-piece",
+   "doneStage": "pg_regigigas",
+   "hideLocked": true
+  },
+  {
+   "stageId": "ch16_victory_road",
+   "mapId": "VICTORY_ROAD",
+   "titleKo": "챔피언로드",
+   "kind": "road",
+   "hintKo": "무늬가 새겨진 바위를 본 사람이 있다고 한다.",
+   "lockReasonKo": "",
+   "need": {
+    "stages": [
+     "pg_snowpoint_temple"
+    ]
+   },
+   "doneItem": "regi-rock-piece",
+   "doneStage": "pg_regigigas",
+   "hideLocked": true
+  },
+  {
+   "stageId": "pg_regigigas",
+   "mapId": "SNOWPOINT_CITY",
+   "titleKo": "선단신전 최심부",
+   "kind": "legend",
+   "hintKo": "세 조각이 서로를 부르듯 떨리고 있다.",
+   "lockReasonKo": "거인의 조각 3개를 모으면 열려요",
+   "need": {
+    "stages": [
+     "pg_snowpoint_temple"
+    ],
+    "items": [
+     "regi-ice-piece",
+     "regi-steel-piece",
+     "regi-rock-piece"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_canalave_sailor",
+   "mapId": "CANALAVE_CITY",
+   "titleKo": "운하시티 항구",
+   "kind": "event",
+   "hintKo": "선원의 집에 며칠째 불이 꺼지지 않는다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "pg_cresselia",
+   "mapId": "CANALAVE_CITY",
+   "titleKo": "만월섬",
+   "kind": "legend",
+   "hintKo": "보름달을 닮은 섬으로 가는 배가 기다린다.",
+   "lockReasonKo": "섬으로 가는 배를 구하면 열려요",
+   "need": {
+    "stages": [
+     "pg_canalave_sailor"
+    ]
+   },
+   "roamKo": "크레세리아가 신오의 도로를 떠돌고 있다."
+  },
+  {
+   "stageId": "pg_canalave_dream",
+   "mapId": "CANALAVE_CITY",
+   "titleKo": "운하시티 선원의 집",
+   "kind": "event",
+   "hintKo": "초승달깃털을 기다리는 아이가 있다.",
+   "lockReasonKo": "꿈을 지키는 깃털이 있으면 열려요",
+   "need": {
+    "stages": [
+     "pg_cresselia"
+    ],
+    "items": [
+     "lunar-wing"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_darkrai",
+   "mapId": "CANALAVE_CITY",
+   "titleKo": "신월섬",
+   "kind": "legend",
+   "hintKo": "50년 전에 문을 닫은 여관이 있다.",
+   "lockReasonKo": "여관에 들어갈 카드가 있으면 열려요",
+   "need": {
+    "items": [
+     "member-card"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_oak_letter",
+   "mapId": "SANDGEM_TOWN",
+   "titleKo": "마박사 연구소",
+   "kind": "event",
+   "hintKo": "마박사가 맡아 둔 물건이 있다고 한다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "pg_shaymin",
+   "mapId": "ROUTE_224",
+   "titleKo": "224번도로",
+   "kind": "legend",
+   "hintKo": "편지에 적힌 하얀 바위가 있는 곳이다.",
+   "lockReasonKo": "누군가의 초대가 있으면 열려요",
+   "need": {
+    "items": [
+     "oaks-letter"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_phione",
+   "mapId": "ROUTE_220",
+   "titleKo": "220번수로",
+   "kind": "legend",
+   "hintKo": "파란 방울이 떼 지어 떠다닌다고 한다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "pg_manaphy",
+   "mapId": "ROUTE_230",
+   "titleKo": "230번수로",
+   "kind": "legend",
+   "hintKo": "밤마다 바다 밑이 붉게 빛난다고 한다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "pg_azure_flute",
+   "mapId": "CELESTIC_TOWN",
+   "titleKo": "봉신마을 벽화",
+   "kind": "event",
+   "hintKo": "난천이 벽화 앞에서 기다리고 있다.",
+   "lockReasonKo": "시간·공간·이면의 주인을 만나면 열려요",
+   "need": {
+    "seen": [
+     "483",
+     "484",
+     "487-origin|487"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_arceus",
+   "mapId": "MT_CORONET",
+   "titleKo": "시작의 방",
+   "kind": "legend",
+   "hintKo": "피리를 불 곳은 하늘과 가장 가까운 곳이다.",
+   "lockReasonKo": "하늘에 닿을 음색이 있으면 열려요",
+   "need": {
+    "items": [
+     "azure-flute"
+    ]
+   }
+  },
+  {
+   "stageId": "pg_giratina",
+   "mapId": "ROUTE_214",
+   "titleKo": "되돌아가는동굴",
+   "kind": "legend",
+   "hintKo": "안개 낀 동굴에서 낯익은 울음소리가 들린다.",
+   "lockReasonKo": "",
+   "need": {},
+   "uncaught": [
+    "487-origin",
+    "487"
+   ]
+  },
+  {
+   "stageId": "pg_fight_area",
+   "mapId": "FIGHT_AREA",
+   "titleKo": "파이트에리어",
+   "kind": "story",
+   "hintKo": "용식이 배틀존에서 기다리고 있다.",
+   "lockReasonKo": "",
+   "need": {}
+  },
+  {
+   "stageId": "pg_stark_mountain",
+   "mapId": "STARK_MOUNTAIN",
+   "titleKo": "하드마운틴",
+   "kind": "story",
+   "hintKo": "화산 깊은 곳이 뜨겁게 끓고 있다.",
+   "lockReasonKo": "",
+   "need": {
+    "stages": [
+     "pg_fight_area"
+    ]
+   },
+   "hideLocked": true
+  },
+  {
+   "stageId": "pg_cynthia_rematch",
+   "mapId": "POKEMON_LEAGUE",
+   "titleKo": "포켓몬리그 챔피언룸",
+   "kind": "story",
+   "hintKo": "난천이 재대결을 기다리고 있다.",
+   "lockReasonKo": "",
+   "need": {
+    "stages": [
+     "pg_fight_area"
+    ]
+   },
+   "hideLocked": true
+  }
+ ],
+ "questItems": {
+  "ch11_route_216_217": {
+   "id": "regi_ice",
+   "item": "regi-ice-piece",
+   "afterStage": "pg_snowpoint_temple",
+   "untilStage": "pg_regigigas"
+  },
+  "ch09_iron_island": {
+   "id": "regi_steel",
+   "item": "regi-steel-piece",
+   "afterStage": "pg_snowpoint_temple",
+   "untilStage": "pg_regigigas"
+  },
+  "ch16_victory_road": {
+   "id": "regi_rock",
+   "item": "regi-rock-piece",
+   "afterStage": "pg_snowpoint_temple",
+   "untilStage": "pg_regigigas"
   }
  }
 }

@@ -268,6 +268,7 @@ function renderStoryControls(ctx) {
       ? [el('strong', {}, [ctx.nextLabel || '다음 ▶']), el('small', {}, [ctx.nextSub])]
       : [ctx.nextLabel || '다음 ▶']),
     centerButton(ctx),
+    renderGateSection(ctx),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
   ]);
 }

@@ -716,7 +716,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.getByRole('button', { name: '도감', exact: true }).click();
   await expect(dexModal.getByRole('button', { name: '신오 도감' })).toBeVisible();
   await dexModal.getByRole('button', { name: '전국 도감' }).click();
-  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(232);
+  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(233);
   const dexIds = (await dexModal.locator('.pk-dexx-no').allTextContents()).map(Number);
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
   await snap(page, '08_pokedex_national_unlocked.png', LEGACY_SHOT_DIR);
@@ -1132,7 +1132,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   const dex = page.locator('[data-pk-modal="pokedex"]');
   await expect(dex.getByRole('button', { name: '신오 도감' })).toBeVisible();
   await dex.getByRole('button', { name: '전국 도감' }).click();
-  await expect(dex.locator('.pk-dexx-row')).toHaveCount(232);
+  await expect(dex.locator('.pk-dexx-row')).toHaveCount(233);
   await page.keyboard.press('Escape');
   await page.locator('.pk-quick-menu').getByRole('button', { name: '포켓몬', exact: true }).click();
   await expect(page.locator('[data-pk-modal="party"] .pk-party-card:not(.is-empty)')).toHaveCount(1);
@@ -2736,4 +2736,276 @@ test('Pokémon battle: EXP bar fills and hit lines read like the originals (no d
   expect(log.widths).toContain(100);
   expect(log.widths.at(-1)).toBeGreaterThan(0);
   expect(log.widths.at(-1)).toBeLessThan(startPct);
+});
+
+test('Pokémon legends: clues, key items, roamers and catch-to-clear stages after the Champion', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.addInitScript(() => { window.__pkFastAnim = true; });
+  await openSite(page);
+  await seedCards(page, 12);
+  await studyCards(page, 8);
+  await enableGameAndOpen(page);
+  await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
+
+  // Story engine: the whole hunt on a detached save, in an order the player picks.
+  const flow = await page.evaluate(async () => {
+    const S = await import('/v2/games/pokemon/engine/story.mjs');
+    const { createEmptyRegionState } = await import('/v2/games/pokemon/engine/state.mjs').then((m) => ({
+      createEmptyRegionState: () => m.normalizeRegionState({}),
+    }));
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const { runSpeedMode } = await import('/v2/games/pokemon/engine/speed.mjs');
+    const db = window.__pkDebug.getDb();
+    const w = db.world;
+    const rs = createEmptyRegionState();
+    rs.party = [createMon(db, '445', 80)];
+    rs.stageId = 'ch15_sunyshore_gym';
+    const lead = (id) => S.getLegendLeads(db, w, rs).find((l) => l.stageId === id) || null;
+    const out = { before: S.getLegendLeads(db, w, rs).length, beforeGo: S.travelToLead(db, w, rs, 'pg_uxie') };
+    rs.championCleared = true;
+    rs.completedStages = db.story.stages.filter((s) => !s.postgame).map((s) => s.id);
+    rs.pokedexSeen = ['487-origin'];
+    out.start = S.getLegendLeads(db, w, rs).map((l) => [l.stageId, l.state, l.lockReasonKo]);
+    const talk = () => {
+      for (let i = 0; i < 20; i += 1) {
+        const { phase } = S.getStageProgressSummary(db, rs);
+        if (phase !== 'dialogue' && phase !== 'afterDialogue') return phase;
+        S.advanceStage(db, rs);
+      }
+      return 'stuck';
+    };
+    const end = (outcome, kind = 'wildBoss') => {
+      if (outcome === 'caught') rs.pokedexCaught.push(S.getStage(db, rs.stageId).wildBoss.key);
+      rs.stageProgress.lastBattle = { kind, outcome, stageId: rs.stageId };
+      return S.advanceStage(db, rs);
+    };
+    const hunt = (id) => {
+      const go = S.travelToLead(db, w, rs, id);
+      if (!go.ok) return `${id}: ${go.reason}`;
+      const phase = talk();
+      if (phase !== 'wildBoss') return phase;
+      const key = S.getStage(db, id).wildBoss.key;
+      rs.pokedexSeen.push(key);
+      const ko = end('win');
+      if (!ko.wildBossRetry || S.getStageProgressSummary(db, rs).phase !== 'wildBoss') return 'KO cleared the stage';
+      // Walk out for a heal and come back: the intro is not replayed, the balls are not handed out twice.
+      const balls = rs.bag['ultra-ball'];
+      const exit = S.getStageGates(db, w, rs, id)[0];
+      S.travelThroughGate(db, w, rs, exit.to);
+      S.travelToLead(db, w, rs, id);
+      if (S.getStageProgressSummary(db, rs).phase !== 'wildBoss' || rs.bag['ultra-ball'] !== balls) return 'not resumed';
+      end('caught');
+      talk();
+      if (!rs.completedStages.includes(id)) return 'catch did not clear';
+      return lead(id) === null ? 'caught' : 'still open';
+    };
+    out.phione = hunt('pg_phione');
+    out.manaphy = hunt('pg_manaphy');
+    out.letter = [lead('pg_shaymin').state, hunt('pg_oak_letter'), rs.bag['oaks-letter'], hunt('pg_shaymin')];
+    out.lakes = [hunt('pg_uxie'), hunt('pg_azelf'), lead('pg_celestic_elder').state, hunt('pg_mesprit'), lead('pg_celestic_elder').state, lead('pg_mesprit').state];
+    out.pillar = [lead('pg_palkia').state, hunt('pg_celestic_elder'), hunt('pg_palkia'), rs.bag['lustrous-orb'], lead('pg_azure_flute').state, hunt('pg_dialga'), rs.bag['adamant-orb']];
+    out.arceus = [lead('pg_arceus').state, hunt('pg_azure_flute'), rs.bag['azure-flute'], hunt('pg_arceus')];
+    out.moon = [hunt('pg_darkrai'), hunt('pg_canalave_sailor'), hunt('pg_cresselia'), rs.bag['lunar-wing'], hunt('pg_canalave_dream'), rs.bag['lunar-wing'] || 0, rs.bag['member-card'], hunt('pg_darkrai')];
+    out.temple = [lead('ch09_iron_island'), hunt('pg_snowpoint_temple'), lead('pg_regigigas').state];
+    for (const id of ['ch11_route_216_217', 'ch09_iron_island', 'ch16_victory_road']) {
+      const go = S.travelToLead(db, w, rs, id);
+      const found = S.rollHiddenRoadItem(db, w, rs, id, () => 0.1);
+      out.temple.push(go.ok && found?.slug, lead(id));
+    }
+    out.temple.push(hunt('pg_regigigas'), rs.bag['regi-ice-piece'] || 0);
+    out.giratina = hunt('pg_giratina');
+
+    // Roamers: met on a road, HP and status kept, back at full health after a knock-out, gone when caught.
+    const road = db.story.stages.find((s) => s.id === 'ch01_route_202');
+    rs.stageId = road.id;
+    rs.pokedexCaught = rs.pokedexCaught.filter((k) => k !== '481');
+    out.noRoamer = S.rollWildEncounter(db, road, rs, { roamers: false, rng: () => 0 }).key;
+    const meet = () => createBattle(db, { kind: 'wild', wildMon: S.rollWildEncounter(db, road, rs, { rng: () => 0 }), regionState: rs, stageId: road.id });
+    let b = meet();
+    const foe = () => b.enemySide.team[0];
+    out.roamKey = foe().key;
+    foe().hp = 10;
+    foe().status = 'par';
+    out.flee = [S.settleRoamerTurn(rs, b, { rng: () => 0.9 }), S.settleRoamerTurn(rs, b, { rng: () => 0 })?.type, b.outcome];
+    b = meet();
+    out.kept = [foe().hp, foe().status];
+    foe().hp = 0;
+    b.outcome = 'win';
+    S.settleRoamerTurn(rs, b);
+    b = meet();
+    out.healed = [foe().hp === foe().maxHp, foe().status];
+    b.outcome = 'caught';
+    rs.pokedexCaught.push(foe().key);
+    S.settleRoamerTurn(rs, b);
+    out.roamLeft = Object.keys(rs.roamers);
+    rs.activeBattle = null;
+
+    // Old save that knocked Heatran out: it waits again, and the League rematch stays open.
+    rs.completedStages.push('pg_fight_area', 'pg_stark_mountain');
+    out.heatranLead = lead('pg_stark_mountain')?.state;
+    S.travelToLead(db, w, rs, 'pg_stark_mountain');
+    out.heatran = [S.getStageProgressSummary(db, rs).phase, end('win').wildBossRetry, S.getStageGates(db, w, rs, 'pg_stark_mountain')[0].unlocked];
+    const speed = await runSpeedMode(db, rs, { points: { balance: () => 50, spend: () => true } }, { budget: 20, world: w });
+    out.speed = [speed.reason, speed.turns];
+    end('caught');
+    out.heatran.push(S.getStageProgressSummary(db, rs).phase, rs.stageId);
+    return out;
+  });
+  expect(flow.before).toBe(0);
+  expect(flow.beforeGo).toEqual({ ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' });
+  const start = Object.fromEntries(flow.start.map(([id, state]) => [id, state]));
+  for (const id of ['pg_uxie', 'pg_mesprit', 'pg_azelf', 'pg_snowpoint_temple', 'pg_canalave_sailor', 'pg_oak_letter', 'pg_phione', 'pg_manaphy', 'pg_giratina']) expect(start[id], id).toBe('open');
+  for (const id of ['pg_dialga', 'pg_palkia', 'pg_regigigas', 'pg_cresselia', 'pg_darkrai', 'pg_shaymin', 'pg_arceus']) expect(start[id], id).toBe('locked');
+  for (const [id, state, reason] of flow.start) if (state === 'locked') expect(reason, id).toContain('열려요');
+  expect(flow.phione).toBe('caught');
+  expect(flow.manaphy).toBe('caught');
+  expect(flow.letter).toEqual(['locked', 'complete', 1, 'caught']);
+  expect(flow.lakes).toEqual(['caught', 'caught', 'locked', 'complete', 'open', 'roaming']);
+  expect(flow.pillar).toEqual(['locked', 'complete', 'caught', 1, 'locked', 'caught', 1]);
+  expect(flow.arceus).toEqual(['locked', 'complete', 1, 'caught']);
+  expect(flow.moon).toEqual(['pg_darkrai: 여관에 들어갈 카드가 있으면 열려요', 'complete', 'complete', 1, 'complete', 0, 1, 'caught']);
+  expect(flow.temple).toEqual([null, 'complete', 'locked', 'regi-ice-piece', null, 'regi-steel-piece', null, 'regi-rock-piece', null, 'caught', 0]);
+  expect(flow.giratina).toBe('caught');
+  expect(flow.noRoamer).not.toMatch(/^48[18]$/);
+  expect(flow.roamKey).toBe('481');
+  expect(flow.flee).toEqual([null, 'ran', 'ran']);
+  expect(flow.kept).toEqual([10, 'par']);
+  expect(flow.healed).toEqual([true, null]);
+  expect(flow.roamLeft).toEqual(['488']);
+  expect(flow.heatranLead).toBe('open');
+  expect(flow.heatran).toEqual(['wildBoss', true, true, 'complete', 'pg_stark_mountain']);
+  expect(flow.speed).toEqual(['legendary', 0]);
+
+  // Screen: no rumours before the Champion, `?` marks and rows after.
+  const setUp = (champion) => page.evaluate(async (champion) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const db = debug.getDb();
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    rs.party = [createMon(db, '445', 90)];
+    rs.hms = ['fly'];
+    rs.championCleared = champion;
+    rs.completedStages = db.story.stages.filter((s) => !s.postgame && (champion || !s.id.startsWith('ch17'))).map((s) => s.id);
+    rs.pokedexSeen = ['480', '481', '482', '483', '484', '487-origin'];
+    rs.bag = { 'ultra-ball': 5, 'master-ball': 1, 'oaks-letter': 1, 'lunar-wing': 1, 'member-card': 1, 'azure-flute': 1, 'regi-ice-piece': 1, 'regi-steel-piece': 1, 'regi-rock-piece': 1 };
+    if (champion) rs.completedStages.push('pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor');
+    rs.stageId = 'ch09_canalave_gym';
+    rs.stageProgress = { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true };
+    rs.activeBattle = null;
+    await debug.setState(save);
+  }, champion);
+  const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  await setUp(false);
+  await openMap();
+  const map = page.locator('[data-pk-modal="town-map"]');
+  await expect(map.locator('.pk-tmap-zone').first()).toBeVisible();
+  await expect(map.locator('.pk-tmap-lead, .pk-tmap-mark')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await setUp(true);
+  await expect(page.locator('.pk-stage-root, .game-host').first()).toContainText('소문이 들려온다');
+  await openMap();
+  await expect(map.locator('.pk-tmap-mark').first()).toBeVisible();
+  await snap(page, 'legend_town_map.png');
+  // A town with a rumour shows it instead of flying off at once.
+  await map.locator('[data-pk-map-zone="SNOWPOINT_CITY"]').locator('.pk-tmap-mark').click();
+  await expect(map.locator('[data-pk-lead="pg_regigigas"]')).toHaveClass(/is-here/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await map.locator('[data-pk-lead="pg_uxie"]').scrollIntoViewIfNeeded();
+  await snap(page, 'legend_town_map_mobile.png');
+  expect(await map.locator('.pk-tmap-leads').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.keyboard.press('Escape');
+
+  // Every legendary stage opens from the map, its intro and battle load their pictures.
+  const bosses = { pg_uxie: '480', pg_azelf: '482', pg_dialga: '483', pg_palkia: '484', pg_regigigas: '486', pg_phione: '489', pg_manaphy: '490', pg_darkrai: '491', pg_shaymin: '492', pg_arceus: '493', pg_giratina: '487' };
+  const roamers = { pg_mesprit: '481', pg_cresselia: '488' };
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const skip = page.locator('.pk-dialogue').getByRole('button', { name: '이 장면 건너뛰기' });
+  // Event lines (items found…) come one after another; tap until none is left.
+  const clearLines = async () => {
+    await expect(async () => {
+      const line = page.locator('.pk-evt-line:visible');
+      if (await line.count()) await line.click({ timeout: 500 }).catch(() => {});
+      await page.waitForTimeout(120);
+      expect(await line.count()).toBe(0);
+    }).toPass({ timeout: 15000 });
+  };
+  for (const [id, key] of Object.entries({ ...bosses, ...roamers })) {
+    await setUp(true);
+    await openMap();
+    await map.locator(`[data-pk-lead="${id}"] button`).click();
+    await expect(map).toBeHidden();
+    const cut = page.locator('.pk-scene-cut');
+    if (await cut.isVisible().catch(() => false)) await cut.click();
+    await skip.click();
+    expect((await region()).stageId).toBe(id);
+    if (roamers[id]) {
+      await expect.poll(async () => (await region()).roamers?.[key]?.level).toBe(50);
+      expect((await region()).completedStages).toContain(id);
+      if (id === 'pg_cresselia') await snap(page, 'legend_cresselia_gone.png');
+      continue;
+    }
+    await clearLines();
+    const fight = page.locator('[data-pk-opens="wildBoss"]');
+    await expect(fight).toBeVisible();
+    await expect(page.locator('.pk-gate-btn')).toHaveCount(1);
+    if (id === 'pg_shaymin') await snap(page, 'legend_shaymin_intro.png');
+    await fight.click();
+    await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+    const battle = (await region()).activeBattle;
+    expect([battle.kind, battle.catchable, battle.enemySide.team[0].key]).toEqual(['wildBoss', true, key]);
+    const loaded = await page.evaluate((key) => [...document.querySelectorAll('.game-host img')]
+      .some((img) => img.src.endsWith(`/pokemon/front/${key}.png`) && img.naturalWidth > 0), key);
+    expect(loaded, `${id} sprite`).toBe(true);
+    await assertNoBrokenImages(page, id);
+    await snap(page, `legend_${id}.png`);
+  }
+
+  // Knocked out → it stands up again; a Master Ball clears the stage for good.
+  const action = async (hp) => page.evaluate(async (hp) => {
+    const st = window.__pkDebug.getState();
+    st.regions.sinnoh.activeBattle.enemySide.team[0].hp = hp;
+    st.regions.sinnoh.activeBattle.enemySide.team[0].stats.spe = 1;
+    st.regions.sinnoh.activeBattle.playerSide.team[0].moves = [{ slug: 'swift', pp: 20, maxPp: 20 }];
+    await window.__pkDebug.setState(st);
+  }, hp);
+  await setUp(true);
+  await openMap();
+  await map.locator('[data-pk-lead="pg_uxie"] button').click();
+  const cut = page.locator('.pk-scene-cut');
+  if (await cut.isVisible().catch(() => false)) await cut.click();
+  await skip.click();
+  await clearLines();
+  await page.locator('[data-pk-opens="wildBoss"]').click();
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await action(1);
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect(page.locator('.pk-evt-line')).toContainText('다시 도전하자');
+  await snap(page, 'legend_retry.png');
+  await clearLines();
+  await page.locator('[data-pk-opens="wildBoss"]').click();
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await page.locator('.pk-controls-slot button', { hasText: '가방' }).click();
+  await page.locator('.pk-controls-slot button', { hasText: '마스터볼' }).click();
+  await expect.poll(async () => (await region()).pokedexCaught).toContain('480');
+  await expect.poll(async () => (await region()).stageProgress.wildBossDone).toBe(true);
+  await clearLines();
+  await skip.click();
+  await expect.poll(async () => (await region()).completedStages).toContain('pg_uxie');
+  await openMap();
+  await expect(map.locator('.pk-tmap-lead').first()).toBeVisible();
+  await expect(map.locator('[data-pk-lead="pg_uxie"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Key items sit in the bag with a description.
+  await page.locator('.pk-quick-menu button', { hasText: '가방' }).click();
+  const bag = page.locator('[data-pk-modal="bag"]');
+  await bag.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
+  await expect(bag.locator('.pk-bagx-row')).toHaveCount(7);
+  await bag.locator('.pk-bagx-row').filter({ hasText: '오박사의편지' }).click();
+  await expect(bag).toContainText('224번도로로 와 달라고');
+  await snap(page, 'legend_bag.png');
 });

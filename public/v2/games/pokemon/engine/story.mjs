@@ -99,6 +99,19 @@ function ensureStageProgress(regionState) {
 
 const isCompleted = (rs, stageId) => Array.isArray(rs?.completedStages) && rs.completedStages.includes(stageId);
 
+const isCaught = (rs, key) => Array.isArray(rs?.pokedexCaught) && rs.pokedexCaught.includes(String(key));
+
+/**
+ * `wildBoss.untilCaught`: the stage only clears with a catch, a knocked-out legendary can be challenged again.
+ * A stage cleared without the catch (old saves) opens its legendary battle again.
+ */
+function isWildBossWaiting(stage, rs, prog) {
+  const wb = stage?.wildBoss;
+  if (!wb) return false;
+  if (wb.untilCaught && isCompleted(rs, stage.id)) return !isCaught(rs, wb.key);
+  return !prog.wildBossDone;
+}
+
 /** Roads (routes, caves, forests, Stark Mountain…): every stage with a wild encounter pool. */
 export function isRoadStage(stage) {
   return Array.isArray(stage?.encounters?.pool) && stage.encounters.pool.length > 0;
@@ -248,7 +261,7 @@ function summarizePhase(stage, regionState, road) {
   if (stage.boss && !prog.bossDone) {
     return { phase: 'boss', labelKo: stage.boss.nameKo, current: 0, total: 1 };
   }
-  if (stage.wildBoss && !prog.wildBossDone) {
+  if (isWildBossWaiting(stage, regionState, prog)) {
     return { phase: 'wildBoss', labelKo: stage.wildBoss.nameKo, current: 0, total: 1 };
   }
 
@@ -378,6 +391,15 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
       regionState.martTier = stage.unlockMartTier;
       unlocked.martTier = stage.unlockMartTier;
     }
+  }
+
+  if (firstClear) {
+    for (const r of stage.clearRewards || []) {
+      addBagItem(regionState, r.slug, r.qty);
+      unlocked.rewards.push({ slug: r.slug, qty: r.qty });
+    }
+    for (const r of stage.consumeItems || []) consumeBagItem(regionState, r.slug, r.qty);
+    if (stage.roamer) startRoamer(db, regionState, stage);
   }
 
   // A revisited Hall of Fame stage must not record the team twice.
@@ -512,6 +534,21 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
       stageCompleted: false,
       summary: before,
     };
+  }
+
+  if (stage.wildBoss?.untilCaught && (before.phase === 'wildBoss' || last?.kind === 'wildBoss')) {
+    const cleared = last?.kind === 'wildBoss' && (last.outcome === 'caught' || regionState.devMode === true);
+    if (cleared) prog.wildBossDone = true;
+    if (!cleared || isCompleted(regionState, stage.id)) {
+      // Knocked out: it shows itself again right here. Already cleared stage: nothing else to settle.
+      return {
+        ok: true,
+        action: 'wildBoss',
+        wildBossRetry: !cleared,
+        stageCompleted: false,
+        summary: getStageProgressSummary(db, regionState),
+      };
+    }
   }
 
   const wildResult = last?.kind === 'wild' || (eventType === 'wild' && !last);
@@ -740,7 +777,7 @@ export function resolveStorySprite(sprite, regionState) {
   return sprite;
 }
 
-export function rollWildEncounter(db, stage, regionState) {
+export function rollWildEncounter(db, stage, regionState, { roamers = true, rng = Math.random } = {}) {
   const pool = stage?.encounters?.pool;
   if (!Array.isArray(pool) || pool.length === 0) return null;
 
@@ -754,6 +791,9 @@ export function rollWildEncounter(db, stage, regionState) {
     const trainerLeft = (regionState.stageProgress?.trainerIdx || 0) < (stage.trainers || []).length;
     if (onThisRoad && trainerLeft && !isCompleted(regionState, stage.id)) return null;
   }
+
+  const roamer = roamers ? rollRoamer(db, regionState, rng) : null;
+  if (roamer) return roamer;
 
   const totalRate = pool.reduce((sum, e) => sum + (e.rate || 1), 0);
   let roll = Math.random() * totalRate;
@@ -1354,6 +1394,108 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
 }
 
 /* ------------------------------------------------------------------ */
+/* Legendary leads (sinnoh_world.json `leads`) and roaming Pokémon     */
+/* ------------------------------------------------------------------ */
+
+const ROAMER_RATE = 0.08;
+const ROAMER_FLEE_RATE = 0.35;
+const QUEST_ITEM_RATE = 0.5;
+
+function startRoamer(db, rs, stage) {
+  const { key, level } = stage.roamer;
+  if (!rs.roamers || typeof rs.roamers !== 'object') rs.roamers = {};
+  if (rs.roamers[key] || isCaught(rs, key)) return;
+  rs.roamers[key] = createMon(db, key, level, {
+    originRegion: 'sinnoh',
+    metLocation: '신오 도로',
+    metLevel: level,
+  });
+  markSeen(rs, key);
+}
+
+function rollRoamer(db, rs, rng) {
+  if (!rs?.championCleared || !rs.roamers) return null;
+  const free = Object.keys(rs.roamers).filter((key) => rs.roamers[key] && !isCaught(rs, key));
+  if (free.length === 0 || rng() >= ROAMER_RATE) return null;
+  return rs.roamers[free[Math.floor(rng() * free.length)]];
+}
+
+/**
+ * Call after every battle step. A roaming Pokémon keeps its HP, PP and status between meetings, may flee at the
+ * end of a turn (not while asleep, frozen or trapped), recovers fully when knocked out, and is gone once caught.
+ * Returns the flee event (the battle is over, `outcome: 'ran'`) or null.
+ */
+export function settleRoamerTurn(rs, battle, { invalid = false, rng = Math.random } = {}) {
+  const foe = battle?.enemySide?.team?.[battle.enemySide.activeIdx];
+  const kept = battle?.kind === 'wild' ? rs?.roamers?.[foe?.key] : null;
+  if (!kept || kept.uid !== foe.uid || invalid) return null;
+  if (battle.outcome === 'caught') {
+    delete rs.roamers[foe.key];
+    return null;
+  }
+  kept.hp = foe.hp > 0 ? foe.hp : kept.maxHp;
+  kept.status = foe.hp > 0 ? foe.status : null;
+  if (foe.hp > 0 && Array.isArray(foe.moves)) kept.moves = foe.moves.map((m) => ({ ...m }));
+  const held = battle.enemySide.volatile || {};
+  if (battle.outcome || battle.forcedSwitch || foe.hp <= 0 || foe.status === 'slp' || foe.status === 'frz'
+    || held.cantEscape || held.bound > 0 || rng() >= ROAMER_FLEE_RATE) return null;
+  battle.outcome = 'ran';
+  rs.activeBattle = null;
+  const text = `${withJosa(foe.nickname, '은', '는')} 어디론가 날아가 버렸다!`;
+  battle.log.push(text);
+  return { type: 'ran', text };
+}
+
+/**
+ * Post-game leads of the town map, none before the Champion is beaten:
+ * `[{ stageId, mapId, titleKo, kind, hintKo, state, lockReasonKo }]`, `state` = `'open' | 'locked' | 'roaming'`.
+ * Finished leads are left out. Dev mode opens every lead.
+ */
+export function getLegendLeads(db, world, regionState, devMode = false) {
+  const rs = regionState;
+  const dev = devMode === true || rs?.devMode === true;
+  if (!rs || (!rs.championCleared && !dev)) return [];
+  const w = resolveWorld(db, world);
+  const seen = (key) => key.split('|').some((k) => rs.pokedexSeen?.includes(k));
+  const out = [];
+  for (const lead of w?.leads || []) {
+    const stage = getStage(db, lead.stageId);
+    if (!stage || lead.uncaught?.some((key) => isCaught(rs, key))) continue;
+    const base = { stageId: lead.stageId, mapId: lead.mapId, titleKo: lead.titleKo, kind: lead.kind, hintKo: lead.hintKo, lockReasonKo: '' };
+    const finished = lead.doneItem
+      ? rs.bag?.[lead.doneItem] > 0 || isCompleted(rs, lead.doneStage)
+      : isCompleted(rs, stage.id) && !(stage.wildBoss?.untilCaught && !isCaught(rs, stage.wildBoss.key));
+    if (finished) {
+      if (stage.roamer && !isCaught(rs, stage.roamer.key)) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
+      continue;
+    }
+    const need = lead.need || {};
+    const ready = (need.stages || []).every((id) => isCompleted(rs, id))
+      && (need.seen || []).every(seen)
+      && (need.items || []).every((slug) => rs.bag?.[slug] > 0);
+    if (ready || dev) out.push({ ...base, state: 'open' });
+    else if (!lead.hideLocked) out.push({ ...base, state: 'locked', lockReasonKo: lead.lockReasonKo });
+  }
+  return out;
+}
+
+/** Goes straight to an open lead from the town map; the stage left behind keeps its progress. */
+export function travelToLead(db, world, regionState, stageId, devMode = false) {
+  const rs = regionState;
+  if (!rs) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
+  if (!rs.championCleared && devMode !== true && rs.devMode !== true) return { ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' };
+  const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
+  if (lead?.state !== 'open') return { ok: false, reason: lead?.lockReasonKo || '지금은 갈 수 없어요.' };
+  if (rs.stageId === stageId) {
+    delete rs.currentFlyId;
+    return { ok: true, to: stageId, stage: getStage(db, stageId), resumed: true };
+  }
+  const entered = enterStage(db, world, rs, stageId);
+  return { ok: true, to: stageId, stage: entered.stage, resumed: entered.resumed };
+}
+
+/* ------------------------------------------------------------------ */
 /* Trainer rematches                                                   */
 /* ------------------------------------------------------------------ */
 
@@ -1452,6 +1594,12 @@ export function rollHiddenRoadItem(db, world, regionState, stageId, rng = Math.r
   const w = resolveWorld(db, world);
   if (!rs) return null;
   if (!Array.isArray(rs.collectedHiddenItems)) rs.collectedHiddenItems = [];
+  const quest = w?.questItems?.[stageId];
+  if (quest && isCompleted(rs, quest.afterStage) && !isCompleted(rs, quest.untilStage) && !rs.bag?.[quest.item]) {
+    if (rng() >= QUEST_ITEM_RATE) return null;
+    addBagItem(rs, quest.item, 1);
+    return itemGrant(db, quest, { hidden: true, bonus: false });
+  }
   const { hidden } = roadItemsOf(w, stageId);
   const next = hidden.find((e) => e?.id && e.item && !rs.collectedHiddenItems.includes(e.id));
   if (next) {

@@ -264,7 +264,7 @@ function nextBattleOptions(db, rs, summary) {
     stageId: stage.id,
   };
   if (phase === 'wild') {
-    const wildMon = rollWildEncounter(db, stage, rs);
+    const wildMon = rollWildEncounter(db, stage, rs, { roamers: false });
     return wildMon ? { ...base, kind: 'wild', wildMon, catchable: true } : null;
   }
   if (phase === 'trainer') {
@@ -305,7 +305,7 @@ function applyLineHeal(rs, summary) {
  *
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
- * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'story_complete' | 'no_party' | 'stuck'
+ * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'story_complete' | 'no_party' | 'legendary' | 'stuck'
  * A cleared road is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
@@ -383,6 +383,9 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
   // Free steps (dialogue, towns) are finite; the cap only protects against broken data.
   for (let guard = maxTurns * 4 + 4000; guard > 0; guard -= 1) {
     const battle = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
+    // A legendary that must be caught is left to the player: speed mode would only knock it out again and again.
+    const here = getStageProgressSummary(db, rs);
+    if (here.phase === 'wildBoss' && here.stage.wildBoss.untilCaught) { out.reason = 'legendary'; break; }
 
     if (battle) {
       const forced = battle.forcedSwitch;

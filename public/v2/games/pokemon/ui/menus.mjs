@@ -2086,7 +2086,7 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
 // 3. Town Map (Fly)
 // ---------------------------------------------------------------------------
 
-export function renderTownMap(db, regionState, { onFly, onClose, currentMapId = null, playerGender = null } = {}) {
+export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], currentMapId = null, playerGender = null } = {}) {
   const rules = getRules(db);
   const flyHm = (rules.hms || []).find((h) => h.id === 'fly');
   const flyUnlocked = flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked);
@@ -2111,6 +2111,9 @@ export function renderTownMap(db, regionState, { onFly, onClose, currentMapId = 
     playerGender: playerGender || getPlayerGender(regionState),
     flyUnlocked,
     onFly,
+    leads,
+    currentStageId: regionState?.currentFlyId ? '' : regionState?.stageId,
+    onLead,
   });
 
   const { backdrop } = createModal({
@@ -2147,6 +2150,7 @@ const BAG_TABS = [
   ['battle', '배틀·스프레이'],
   ['held', '지닌물건·진화'],
   ['berries', '열매'],
+  ['key', '중요한 도구'],
   ['hms', '비전스킬(HM)'],
 ];
 
