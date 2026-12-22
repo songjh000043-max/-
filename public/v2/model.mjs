@@ -80,7 +80,7 @@ export function createDeck(s,name,folderId=null,c=NO_COLOR){if(folderId!==null&&
 export function move(s,kind,itemId,to){
  if(to!==null&&!s.folders.some(f=>f.id===to))throw Error('대상 폴더 없음');
  const item=(kind==='folder'?s.folders:s.decks).find(x=>x.id===itemId);if(!item)throw Error('자료 없음');
- if(kind==='folder'){if(descendants(s,itemId).has(to))throw Error('자기 자신이나 하위 폴더로 이동할 수 없습니다.');item.name=uniqueName(s,kind,item.name,to,item.id);item.parentId=to}
+ if(kind==='folder'){if(descendants(s,itemId).has(to))throw Error('폴더를 자기 안으로는 옮길 수 없어요.');item.name=uniqueName(s,kind,item.name,to,item.id);item.parentId=to}
  else{item.name=uniqueName(s,kind,item.name,to,item.id);item.folderId=to}
  return item
 }
@@ -103,7 +103,7 @@ export function reorder(s,kind,ids,parent){const a=kind==='folder'?s.folders:kin
 export function trashItems(s,selection){
  const fs=new Set(),ds=new Set(),cs=new Set();for(const x of selection){if(x.kind==='folder'&&s.folders.some(f=>f.id===x.id))for(const f of descendants(s,x.id))fs.add(f);else if(x.kind==='deck'&&s.decks.some(d=>d.id===x.id))ds.add(x.id);else if(x.kind==='card'&&s.cards.some(c=>c.id===x.id))cs.add(x.id)}
  for(const d of s.decks)if(fs.has(d.folderId))ds.add(d.id);for(const c of s.cards)if(ds.has(c.deckId))cs.add(c.id);
- if(!fs.size&&!ds.size&&!cs.size)throw Error('선택한 자료가 없습니다.');
+ if(!fs.size&&!ds.size&&!cs.size)throw Error('선택한 자료가 없어요.');
  const take=(a,ids)=>a.map((x,index)=>({item:clone(x),index})).filter(x=>ids.has(x.item.id));
  // after: the card just before it in the same deck ('' = it was first), so restore puts it back in the same spot
  const lastIn={},nIn={},cardsTaken=s.cards.map((c,index)=>{nIn[c.deckId]=(nIn[c.deckId]||0)+1;const r=cs.has(c.id)?{item:clone(c),index,after:lastIn[c.deckId]??'',pos:nIn[c.deckId]}:null;lastIn[c.deckId]=c.id;return r}).filter(Boolean);// pos: 1-based place in its deck, shown in the trash
@@ -112,7 +112,7 @@ export function trashItems(s,selection){
 }
 export function restore(s,entryId){
  const e=s.trash.find(x=>x.id===entryId);if(!e)throw Error('휴지통 항목 없음');
- const ids=new Set([...s.folders,...s.decks,...s.cards].map(x=>x.id));for(const r of [...e.folders,...e.decks,...e.cards])if(ids.has(r.item.id))throw Error('복원할 ID가 이미 존재합니다.');
+ const ids=new Set([...s.folders,...s.decks,...s.cards].map(x=>x.id));for(const r of [...e.folders,...e.decks,...e.cards])if(ids.has(r.item.id))throw Error('복구할 자료가 이미 있어요.');
  const fids=new Set([...s.folders.map(x=>x.id),...e.folders.map(r=>r.item.id)]),dids=new Set([...s.decks.map(x=>x.id),...e.decks.map(r=>r.item.id)]);
  const insert=(a,item,i)=>a.splice(Math.max(0,Math.min(i,a.length)),0,item);
  for(const r of [...e.folders].sort((a,b)=>a.index-b.index)){const f=clone(r.item);if(!fids.has(f.parentId))f.parentId=null;f.name=uniqueName(s,'folder',f.name,f.parentId);insert(s.folders,f,r.index)}
@@ -270,8 +270,8 @@ export function linkedEditPlan(s,changes,deckId,{includeShared=false}={}){
 export function applyLinkedEdits(s,plan,selected,verify=()=>{}){
  const wanted=new Set(selected),updates=new Map();
  for(const entry of plan)for(const target of entry.targets){if(!wanted.has(target.deckId))continue;const current=s.cards.find(c=>c.id===target.id);
-  if(!current||JSON.stringify(current)!==target.before)throw Error('연결된 카드가 변경되었습니다. 다시 저장해 주세요.');
-  const patch=updates.get(target.id)||{};for(const [k,v] of Object.entries(entry.patch)){if(Object.hasOwn(patch,k)&&JSON.stringify(patch[k])!==JSON.stringify(v))throw Error('같은 연결 카드에 서로 다른 수정사항이 있습니다. 나누어 저장해 주세요.');patch[k]=v}updates.set(target.id,patch)
+  if(!current||JSON.stringify(current)!==target.before)throw Error('연결된 카드가 바뀌었어요. 다시 저장해 주세요.');
+  const patch=updates.get(target.id)||{};for(const [k,v] of Object.entries(entry.patch)){if(Object.hasOwn(patch,k)&&JSON.stringify(patch[k])!==JSON.stringify(v))throw Error('연결된 카드가 서로 다르게 고쳐졌어요. 한 장씩 나눠 저장해 주세요.');patch[k]=v}updates.set(target.id,patch)
  }
  for(const [id,patch] of updates){const i=s.cards.findIndex(c=>c.id===id),c=clone(s.cards[i]);for(const [k,v] of Object.entries(patch)){if(v===null)delete c[k];else c[k]=clone(v)}verify(c);s.cards[i]=c;const attempt=s.settings.sessions?.[c.deckId]?.attempts;if(attempt)delete attempt[id]}
  return [...updates.keys()]
@@ -302,14 +302,14 @@ export function importNotice(groups){let dup=0,blank=0;for(const cards of groups
 const htmlText=h=>String(h).replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&'),sameWords=(h,t)=>typeof h==='string'&&(!t.trim()||htmlText(h).replace(/[\s\u200b]+/g,'')===t.replace(/[\s\u200b]+/g,''));
 function importText(v,where,key){
  if(v==null)return '';if(typeof v==='string')return v;if(typeof v==='number'||typeof v==='boolean')return String(v);
- throw Error(where+': '+key+' 값은 글자여야 합니다.')
+ throw Error(where+': '+key+' 값은 글자여야 해요.')
 }
 function importList(v){if(v==null||v==='')return [];if(Array.isArray(v))return v;if(typeof v==='object')return Object.values(v);if(typeof v==='string')return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);return [v]}
 function importMedia(v,where){
  return importList(v).map(x=>{
-  if(typeof x!=='string')throw Error(where+': 사진·음원·동영상 값은 글자(주소)여야 합니다.');const ref=x.trim();
+  if(typeof x!=='string')throw Error(where+': 사진·음원·동영상 값은 글자(주소)여야 해요.');const ref=x.trim();
   if(/^data:(?:image|audio|video)\//i.test(ref)||/^https?:\/\//i.test(ref))return ref;
-  throw Error(where+': 사진·음원·동영상 "'+ref.slice(0,40)+'"을(를) 읽을 수 없습니다. 파일 이름은 쓸 수 없고, data:image/…·data:audio/…·data:video/…;base64 형식이나 https 주소로 넣어 주세요.')
+  throw Error(where+': 사진·음원·동영상 "'+ref.slice(0,40)+'"을(를) 읽을 수 없어요. 파일 이름은 쓸 수 없고, data:image/…·data:audio/…·data:video/…;base64 형식이나 https 주소로 넣어 주세요.')
  })
 }
 // One answer token -> 0-based option index, or -1. Numbers are 1-based answer numbers unless zeroBased.
@@ -414,8 +414,8 @@ export function parseImportJSON(text,{known=null}={}){
  const body=stripCodeFence(text);let obj;
  try{obj=JSON.parse(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
  const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:Array.isArray(obj?.decks)&&obj.decks.every(d=>Array.isArray(d?.cards))?obj.decks.flatMap(d=>d.cards):obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
- if(!list)throw Error('카드 배열이 필요합니다. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
- if(!list.length)throw Error('가져올 카드가 없습니다.');
+ if(!list)throw Error('카드 배열이 필요해요. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
+ if(!list.length)throw Error('가져올 카드가 없어요.');
  const asWritten=[...list];if(known)for(let i=0;i<list.length;i++)list[i]=fillKnown(list[i],known);
  // Other names that card generators use for the same types (multi = several correct answers, still mcq).
  const TYPE_ALIASES={multi:'mcq',multiple:'mcq',multiplechoice:'mcq',multianswer:'mcq',mc:'mcq',choice:'mcq',quiz:'mcq','객관식':'mcq','복수정답':'mcq',flashcard:'basic',flash:'basic',card:'basic','플래시카드':'basic',blank:'cloze',fill:'cloze','빈칸':'cloze',short:'text',shortanswer:'text','주관식':'text',photo:'image','사진':'image'};
@@ -425,7 +425,7 @@ export function parseImportJSON(text,{known=null}={}){
  const zeroBased=list.some(x=>isMCQ(x)&&!Array.isArray(x.correctIndices)&&x.correctIndex==null&&answerTokens(x.answerIndex??x.correctAnswer??x.correct??x.answer??x.answers).some(a=>a===0||a==='0'));
  const unresolved=[];
  const cards=list.map((x,n)=>{
-  const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 합니다.');
+  const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 해요.');
   const c={...x};for(const k of IMPORT_ALIASES)delete c[k];
   const mcq=isMCQ(x),sil=/^(silhouette|shadow|실루엣|그림자)$/i.test(String(x.type||'').trim().replace(/[\s_-]+/g,''))||x.silhouette===true||x.silhouette==='true';c.type=sil?'image':typeOf(x)||(mcq?'mcq':'basic');delete c.silhouette; /* 실루엣 in a file = a 주관식 photo card (2026-12-21) */if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
   c.front=importText(x.front??x.question??x.prompt??x.problem,where,'front');
@@ -523,7 +523,7 @@ export function copySharedToMine(s,items,target=null){
  const copyFolder=(f,parentId)=>{const nf={id:id(),name:uniqueName(s,'folder',f.name,parentId),parentId,color:f.color,star:false,createdAt:Date.now()};s.folders.push(nf);
   for(const sub of s.folders.filter(x=>x.parentId===f.id&&x.shared))copyFolder(sub,nf.id);for(const d of s.decks.filter(x=>x.folderId===f.id&&x.shared))copyDeck(d,nf.id);return nf};
  for(const {kind,id:xid} of items){const x=(kind==='folder'?s.folders:s.decks).find(v=>v.id===xid&&v.shared);if(!x)continue;made.push({kind,id:(kind==='folder'?copyFolder(x,target):copyDeck(x,target)).id})}
- if(!made.length)throw Error('복사할 공유 자료가 없습니다.');return made
+ if(!made.length)throw Error('복사할 공유 자료가 없어요.');return made
 }
 /** Admin: put own folders/decks into the shared state. Republishing the same source keeps shared ids (so everyone's study records stay). */
 export function publishToShared(shared,mine,items){

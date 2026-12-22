@@ -8,7 +8,7 @@ export function bindDrag(ctx,main,nav){
  // Holding a dragged deck/folder over '홈으로'/'상위 폴더로' or a path button for a moment moves it there and opens that folder (user 2026-12-15).
  const SPRING=900,springy=el=>el?.matches?.('.folder-back,.crumb button');
  function mark(dest){if(p.dest?.el!==dest?.el){p.dest?.el.classList.remove('drop-target','spring-wait');dest?.el.classList.add('drop-target');p.springAt=springy(dest?.el)?performance.now():0;if(p.springAt)dest.el.classList.add('spring-wait')}p.dest=dest}
- function spring(){const d=p.dest,id=d.id;cleanup();ctx.mutate(s=>move(s,p0.kind,p0.id,id)).then(()=>{ctx.openFolder?.(id);ctx.toast('이동했습니다.')}).catch(e=>{ctx.draw();ctx.fail(e)})}
+ function spring(){const d=p.dest,id=d.id;cleanup();ctx.mutate(s=>move(s,p0.kind,p0.id,id)).then(()=>{ctx.openFolder?.(id);ctx.toast('옮겼어요.')}).catch(e=>{ctx.draw();ctx.fail(e)})}
  let p0=null;
  function update(){if(!p?.started)return;if(!p.source.isConnected){abort();return}const left=p.ghostHost?Math.max(0,Math.min(innerWidth-p.ghostWidth,p.x-p.dx)):p.x-p.dx;p.ghost.style.transform='translate3d('+left+'px,'+(p.y-p.dy)+'px,0)'+(p.ghostHost?'':' scale(1.015)');let d=destination();if(d&&d.el!==p.source){mark(d);return}mark(null);
   const ns=nodes(),list=p.parent.classList.contains('library-list')||p.kind==='card',target=ns.find(n=>{let r=rect(n);return p.x>r.left+5&&p.x<r.right-5&&p.y>r.top+5&&p.y<r.bottom-5});if(!target||target===p.source)return;
@@ -26,7 +26,7 @@ export function bindDrag(ctx,main,nav){
  function cleanup(){const old=p;if(!old)return null;p=null;ctx.dragActive=false;cancelAnimationFrame(old.frame);old.dest?.el.classList.remove('drop-target','spring-wait');old.ghost?.remove();old.ghostHost?.remove();old.source.classList.remove('drag-placeholder');for(const n of old.parent.children)n.getAnimations?.().forEach(a=>a.cancel());try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}return old}
  function abort(){cleanup()}
  function finish(cancel=false){if(!p)return;const old=p,started=p.started,d=started&&!cancel?destination():null,order=nodes().map(n=>n.dataset.itemId),r=p.parent.getBoundingClientRect(),inside=p.x>=r.left-15&&p.x<=r.right+15&&p.y>=r.top-15&&p.y<=r.bottom+15;cleanup();
- if(!started)return;if(cancel||ctx.state!==old.state||!old.source.isConnected){ctx.draw();return}if(d&&d.el!==old.source){ctx.mutate(s=>move(s,old.kind,old.id,d.id)).then(()=>ctx.toast('이동했습니다.')).catch(e=>{ctx.draw();ctx.fail(e)})}else if(inside&&order.join('\0')!==old.order.join('\0'))ctx.mutate(s=>reorder(s,old.kind,order,old.kind==='card'?old.deckId:old.folderId)).catch(e=>{ctx.draw();ctx.fail(e)});else ctx.draw()
+ if(!started)return;if(cancel||ctx.state!==old.state||!old.source.isConnected){ctx.draw();return}if(d&&d.el!==old.source){ctx.mutate(s=>move(s,old.kind,old.id,d.id)).then(()=>ctx.toast('옮겼어요.')).catch(e=>{ctx.draw();ctx.fail(e)})}else if(inside&&order.join('\0')!==old.order.join('\0'))ctx.mutate(s=>reorder(s,old.kind,order,old.kind==='card'?old.deckId:old.folderId)).catch(e=>{ctx.draw();ctx.fail(e)});else ctx.draw()
  }
  // Library rows/tiles drag by themselves (2026-12-19, no ⋮⋮ handle). Mouse: move = drag (in a list, a leftward move opens the row's tray).
  // Touch: a quick sideways swipe opens/closes the tray, a vertical move scrolls; hold still for a moment and the tile lifts — then
