@@ -16,9 +16,10 @@ export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
 const deckFor=(ctx,s=ctx.session)=>ctx.state.decks.find(d=>d.id===s?.deckId);
 // Deck name (big) and its description (small) above the study card (user 2026-12-12); a favourites session is titled 즐겨찾기.
 // 학습 모드 tag beside the title while a deck is studied as 객관식 / 주관식 / 실루엣 (2026-12-20): ✕ = back to the cards as made
-const modeTag=(ctx,s)=>{const d=deckFor(ctx,s);if(!d)return '';const st=prefsOfDeck(ctx.state,d),label=st.answerMode==='mcq'?'전부 객관식 '+choiceCountOf(st)+'지':st.answerMode==='text'?'전부 주관식':st.silhouette?'실루엣':'';
- const short=st.answerMode==='mcq'?choiceCountOf(st)+'지':label.replace('전부 ','');
- return label?'<button type="button" class="study-mode-tag" data-action="study-answer-mode" data-mode="" aria-label="'+label+' 끝내기" title="지금 푸는 방식: '+label+' · 누르면 카드를 만든 그대로 풀어요"><span class="mt-long">'+label+'</span><span class="mt-short">'+short+'</span><span class="mode-x" aria-hidden="true">'+icon('close')+'</span></button>':''};
+// 객관식 모드 · 5지 is two buttons: the label picks another number of choices, ✕ ends the mode (user 2026-12-22)
+const modeTag=(ctx,s)=>{const d=deckFor(ctx,s);if(!d)return '';const st=prefsOfDeck(ctx.state,d),mcq=st.answerMode==='mcq',n=choiceCountOf(st),label=mcq?'객관식 모드 '+n+'지':st.answerMode==='text'?'주관식 모드':st.silhouette?'실루엣 모드':'';if(!label)return '';
+ const words='<span class="mt-long">'+label+'</span><span class="mt-short">'+(mcq?n+'지':label.replace(' 모드',''))+'</span>',x='<span class="mode-x" aria-hidden="true">'+icon('close')+'</span>',end='data-action="study-answer-mode" data-mode="" aria-label="'+label+' 끝내기" title="누르면 카드를 만든 그대로 풀어요"';
+ return mcq?'<span class="study-mode-tag split" role="group" aria-label="'+label+'"><button type="button" class="mt-pick" data-action="study-mcq-pick" data-id="'+esc(d.id)+'" aria-haspopup="true" title="보기 개수 바꾸기">'+words+'<span class="mode-caret" aria-hidden="true">▾</span></button><button type="button" class="mt-end" '+end+'>'+x+'</button></span>':'<button type="button" class="study-mode-tag" '+end+'>'+words+x+'</button>'};
 // ✕ on it: the tag folds away while the title and bar take its room, then the card is redrawn (user 2026-12-22 '애니나 버튼도 이상')
 function foldModeTag(el){if(!el?.classList?.contains('study-mode-tag')||!motionOK()||!el.animate)return null;let p=el.parentElement;while(p&&getComputedStyle(p).display==='contents')p=p.parentElement;
  const gap=parseFloat(getComputedStyle(p).columnGap)||0,cs=getComputedStyle(el);el.style.overflow='hidden';el.style.minWidth='0';
@@ -269,8 +270,11 @@ function openImageViewer(items,start=0){if(!items.length)return;document.querySe
 export async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok}}
 const QUICK_TYPES=['basic','mcq','cloze','text','image'];
 const photoFoldHtml=(s,photo,n)=>'<details class="photo-fold"'+(s.photoOpen?' open':'')+'><summary data-action="study-photo-fold"><span class="photo-fold-label">사진'+(n>1?' '+n+'장':'')+'</span><span class="photo-fold-hint"></span></summary><div class="photo-fold-body"><div class="stem-photo">'+photo+'<button type="button" class="stem-zoom" data-action="study-zoom-stem" aria-label="문제 사진 크게 보기" title="문제 사진 크게 보기">'+icon('search')+'</button></div></div></details>';
+// the number of choices was changed after this card was answered: find the picked choices again by their words
+function fitChoices(c,at){if(c?.type!=='mcq'||!at?.choices?.length||!at.selectedIndices?.length)return;const o=c.options||[];if(at.choices.length===o.length&&at.choices.every(x=>o[x.index]===x.label))return;
+ at.selectedIndices=at.selectedIndices.map(i=>o.indexOf(at.choices.find(x=>x.index===i)?.label));at.selected=at.selectedIndices[0]??-1;at.choices=choiceOrder(c,false)}
 async function gradeBatch(ctx,s){const graded=[],review=[];
- for(const cid of s.ids){const c=studyCard(ctx.state,ctx.state.cards.find(x=>x.id===cid));if(!batchOf(ctx.state,c))continue;const at=s.attempts[cid];if(at?.submitted)continue;const given=examGiven(c,at);if(!given&&!s.visited.has(cid)&&['known','missed'].includes(ctx.state.ratings[cid]))continue;review.push(cid);if(!given)continue;
+ for(const cid of s.ids){const c=studyCard(ctx.state,ctx.state.cards.find(x=>x.id===cid));if(!batchOf(ctx.state,c))continue;const at=s.attempts[cid];if(at?.submitted)continue;fitChoices(c,at);const given=examGiven(c,at);if(!given&&!s.visited.has(cid)&&['known','missed'].includes(ctx.state.ratings[cid]))continue;review.push(cid);if(!given)continue;
   const r=examRight(c,at)?'known':'missed';s.results[cid]=r;award(ctx,s,cid,r==='known'?2:1);Object.assign(at,{submitted:true,rating:r,ratingTrigger:'correct'});if(c.type==='cloze')at.opened=clozeKeys(c).map((_,k)=>k);graded.push([cid,r,at.attemptId||id()])}
  s.batchGraded=true;if(!review.length)return;s.batchReview=review;s.batchSeen=false;
  if(graded.length)await ctx.mutate(state=>{for(const [cid,r,att] of graded){if(!state.cards.some(x=>x.id===cid))continue;state.ratings[cid]=r;state.events.push({id:cid,rating:r,time:Date.now(),attemptId:att})}},{render:false})}
@@ -759,10 +763,18 @@ function morphChoice(el,o,D,ease,{clamp=false}={}){if(!o||!el.animate)return;con
 // The explanation beside the question (wide screens) comes in as a curtain from the right, in step with the question side narrowing — laid out
 // at its final width the whole time, so nothing in it re-wraps, and it never overlaps the choices (2026-12-20 '선지가 해설 위로 올라와').
 const sideWide=()=>!splitNarrow()&&typeof matchMedia==='function'&&matchMedia('(min-width:1100px) and (min-height:580px)').matches&&!document.documentElement.classList.contains('sx-folded');
+// While the reveal plays, pieces glide past the edge of the card's scrolling boxes: that alone made a scrollbar flash up and vanish, on cards that need no
+// scrolling at all (2026-12-22 '스크롤이 필요없는 상황인데 애니 중간에 스크롤이 떴다 사라졌다'). Until the last piece has landed those boxes may not scroll —
+// sideways never, up and down only when the finished card really is taller than its box. (the text fitting waits too: it would measure the moving pieces)
+const scrollBoxes=q=>[q,q.querySelector('.study-question-body')].filter(e=>e&&/auto|scroll/.test(getComputedStyle(e).overflowY)); // (on a phone only the card itself scrolls)
+const freeCard=q=>{q._still=null;for(const e of [q,...q.querySelectorAll('.reveal-still')])e.classList.remove('reveal-still','reveal-long')};
+function stillCard(q,run,tall){for(const e of scrollBoxes(q)){e.classList.add('reveal-still');e.classList.toggle('reveal-long',tall.includes(e))}const mine=q._still={},end=()=>{if(q._still!==mine)return;freeCard(q);q._fitText?.()};
+ Promise.allSettled(run.map(a=>a.finished)).then(end);setTimeout(end,1500)}
 const rad=r=>String(r||'0px').split(' ')[0];
-function sideIn(q,D,ease){if(!sideWide())return false;const el=q.querySelector(':scope.has-side-answer>.answer,:scope.side-exp>.study-question-body>.sx-panel');if(!el?.animate||!el.getBoundingClientRect().width)return false;const r=rad(getComputedStyle(el).borderRadius);
+function sideIn(q,D,ease){if(!sideWide())return false;const el=q.querySelector(':scope.has-side-answer>.answer,:scope.side-exp>.study-question-body>.sx-panel');if(!el?.animate||!el.getBoundingClientRect().width)return false;const r=rad(getComputedStyle(el).borderRadius),w=el.getBoundingClientRect().width;
  el.animate([{clipPath:'inset(0 0 0 100% round '+r+')'},{clipPath:'inset(0 0 0 0 round '+r+')'}],{duration:D,easing:ease});
- q.querySelector(':scope>.sx-split,:scope>.study-question-body>.sx-split')?.animate([{opacity:0},{opacity:1}],{duration:Math.round(D*.5),delay:Math.round(D*.5),easing:'ease-out',fill:'backwards'});return true}
+ q.querySelector(':scope>.sx-split,:scope>.study-question-body>.sx-split')?.animate([{opacity:0,transform:'translateX('+w+'px)'},{opacity:1,offset:.3},{opacity:1,transform:'none'}],{duration:D,easing:ease}); // the divider rides on the curtain's edge
+ for(const c of el.children)c.animate([{opacity:0},{opacity:1}],{duration:Math.round(D*.6),delay:Math.round(D*.35),easing:'ease-out',fill:'backwards'});return true}
 function sideOut(o,D,ease){if(!o?.node)return;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',boxSizing:'border-box',overflow:'hidden'});document.body.append(g);const r=rad(o.radius);
  const a=g.animate([{clipPath:'inset(0 0 0 0 round '+r+')'},{clipPath:'inset(0 0 0 100% round '+r+')'}],{duration:D,easing:ease,fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove()}
 // The frame that first lays out the revealed card is the slow one (measured 33ms with a long question): the animations' clock started inside it, so the
@@ -775,20 +787,25 @@ function playReveal(f,revealed){if(typeof document.getAnimations!=='function'||t
 function playRevealNow(f,revealed){{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;for(const el of document.querySelectorAll('.active-study [data-pin]')){el.dataset.pin='0';el.style.transform='';el.classList.remove('stuck')}const ease='cubic-bezier(.22,.75,.25,1)',D=f.type==='basic'?540:460;
  // 사진 구조 맞히기 (user 2026-12-18): the photo fills the card before the answer; revealing shrinks it smoothly (FLIP from its old box) and the
  // answer rises into the freed space below; 다시 풀기 plays it backwards (the photo grows back).
- if(f.type==='image'){q._fitText?.();const fr=q.querySelector('.study-question-body .zoom-frame'),img=fr?.querySelector('img'),row=q.querySelector('.img-answer-row'),D2=420;
+ if(f.type==='image'){freeCard(q);q._fitText?.();const fr=q.querySelector('.study-question-body .zoom-frame'),img=fr?.querySelector('img'),row=q.querySelector('.img-answer-row'),D2=420;
   // 사진 구조 맞히기 · 주관식 (2026-12-21 '해설 켜진 상태 애니가 버벅, 처음 열면 항상'): the card is laid out at its final size at once and only
   // transform / opacity / clip-path move — the photo glides and scales from its old box (FLIP), the question glides, the answer row rises in,
   // the side explanation wipes in. It used to grow the answer row's height and the side padding frame by frame, which re-laid out the card and
   // re-drew the full-size photo at a new size on every frame (the first time, at a size the browser had not decoded yet: a long stall).
   const b=q.querySelector('.study-question-body'),pan=b?.querySelector(':scope>.sx-panel');
   if(revealed&&pan)sideIn(q,D2,ease);else if(!revealed&&f.sidePad&&b&&!pan)sideOut(f.sidePanel,D2,ease);
-  const qp=q.querySelector('.study-question-body>:is(.prompt,.sq-q)'),moved=(el,o,dur)=>{if(!el||!o)return;const r=el.getBoundingClientRect(),dx=o.x-r.left,dy=o.y-r.top;if(Math.abs(dx)+Math.abs(dy)<1)return;el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:dur,easing:ease})};
-  moved(qp,f.qbox,D2);
-  if(img&&f.imgC&&!img.style.transform&&!fr.classList.contains('is-zoomed')){const n=imgContent(img);if(n){const k=f.imgC.w/n.w,dx=f.imgC.x+f.imgC.w/2-(n.x+n.w/2),dy=f.imgC.y+f.imgC.h/2-(n.y+n.h/2);
-   if(Math.abs(dx)+Math.abs(dy)>1||Math.abs(k-1)>.005){fr.classList.add('img-flip');const a=img.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+k+')'},{transform:'none'}],{duration:D2,easing:ease});const end=()=>fr.classList.remove('img-flip');a.finished.then(end,end)}}}
-  if(revealed&&row){[...row.children].forEach((el,k)=>el.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:340,delay:40+k*30,easing:ease,fill:'backwards'}));return}
+  // The question, the photo and the answer move as one block: the answer keeps its place under the question (or under the photo's bottom edge) all the way,
+  // instead of fading in where it will end while the rest is still on its way there.
+  const run=[],go=(el,k,o)=>{const a=el.animate(k,{easing:ease,...o});run.push(a);return a},tall=scrollBoxes(q).filter(e=>e.scrollHeight>e.clientHeight+2),long=tall.length>0,mid=r=>r.x+r.w/2;
+  const qp=q.querySelector('.study-question-body>:is(.prompt,.sq-q)'),qr=qp?.getBoundingClientRect(),n=img&&f.imgC&&!img.style.transform&&!fr.classList.contains('is-zoomed')?imgContent(img):null;let lead=null;
+  if(qr&&f.qbox){const dx=mid(f.qbox)-(qr.left+qr.width/2),dy=f.qbox.y-qr.top;lead={dx,dy:f.qbox.y+f.qbox.h-qr.bottom};if(Math.abs(dx)+Math.abs(dy)>=1)go(qp,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D2})}
+  if(n){const k=f.imgC.w/n.w,dx=mid(f.imgC)-mid(n),dy=f.imgC.y+f.imgC.h/2-(n.y+n.h/2);if(!lead||qr.top<n.y+n.h-2)lead={dx,dy:f.imgC.y+f.imgC.h-n.y-n.h}; /* the answer follows whatever is right above it */
+   if(Math.abs(dx)+Math.abs(dy)>1||Math.abs(k-1)>.005){fr.classList.add('img-flip');const a=go(img,[{transform:'translate('+dx+'px,'+dy+'px) scale('+k+')'},{transform:'none'}],{duration:D2}),end=()=>fr.classList.remove('img-flip');a.finished.then(end,end)}}
+  const by=lead||{dx:0,dy:0};
+  if(revealed&&row)for(const el of row.children){go(el,[{transform:'translate('+by.dx+'px,'+(long?0:Math.max(by.dy,10))+'px)'},{transform:'none'}],{duration:D2});go(el,[{opacity:0},{opacity:1}],{duration:260,delay:60,easing:'ease-out',fill:'backwards'})}
   if(!revealed&&f.imgRow?.box){const o=f.imgRow.box,g=f.imgRow.node;g.setAttribute('aria-hidden','true');g.inert=true;g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'5',pointerEvents:'none',boxSizing:'border-box'});document.body.append(g);
-   const a=g.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(10px)'}],{duration:240,easing:ease,fill:'forwards'});a.finished.then(()=>g.remove(),()=>g.remove())}
+   const a=g.animate([{opacity:1,transform:'none'},{opacity:0,offset:.45},{opacity:0,transform:'translate('+(-by.dx)+'px,'+Math.max(-by.dy,10)+'px)'}],{duration:D2,easing:ease,fill:'forwards'});a.finished.then(()=>g.remove(),()=>g.remove())}
+  if(run.length)stillCard(q,run,tall);
   return}
  // When the card's content doesn't fit (many choices) or is scrolled, pieces gliding across a reflowed, clipped card overlap each other and can spill out of it,
  // and animating the column width throws away the scroll position — so that case uses the calm mode too (the picked choice is held in place by holdChoice).
@@ -850,13 +867,17 @@ export async function studyAction(ctx,d,b,e){
  if(['study-share','study-edit','study-delete'].includes(a)&&b?.closest?.('.study-options')){ctx.studyOptsOpen=false;document.querySelector('.active-study')?.classList.remove('opts-open');document.querySelector('.study-opts-toggle')?.setAttribute('aria-expanded','false')} // a card action from the 三 bar folds the bar
  if((a==='study-next'||a==='study-skip'||a==='study-prev')&&!d.hold&&b?.closest?.('.study-arrow')&&ctx.swipeTo&&innerWidth<=850&&motionOK()&&await ctx.swipeTo(a==='study-prev'?-1:1,a))return true; // taps in a row queue up and each plays its slide
  if(s.busy){ // still finishing the last step: moving on / rating waits its turn instead of being dropped (user 2026-12-13 '연속으로 잘 안 눌러져')
-  if(!d.hold&&['study-next','study-skip','study-prev','study-rate'].includes(a)&&waitingActions<1){waitingActions++;try{await whenIdle(s)}finally{waitingActions--}return ctx.session===s&&ctx.route==='study'?studyAction(ctx,d,b,e):true}
+  if(!d.hold&&['study-next','study-skip','study-prev','study-rate','study-exit'].includes(a)&&waitingActions<1){waitingActions++;try{await whenIdle(s)}finally{waitingActions--}return ctx.session===s&&ctx.route==='study'?studyAction(ctx,d,b,e):true}
+  // the next card is on screen while the move to it is still being saved: a choice or 정답 보기 tapped right then was lost (in 시험 모드 the question ended up 미응답). It waits too —
+  // only behind a move, once per button and only for the card it was tapped on, so a double tap never counts twice (2026-12-22)
+  const tap=a+':'+(d.index??'');if(!d.hold&&MOVES.includes(busyWith)&&['study-choice','study-submit','study-reveal'].includes(a)&&!waitingTaps.has(tap)){const id=c?.id;waitingTaps.add(tap);try{await whenIdle(s)}finally{waitingTaps.delete(tap)}return ctx.session===s&&ctx.route==='study'&&current(ctx)?.id===id?studyAction(ctx,d,b,e):true}
   return true}
  const choiceAnchor=a==='study-choice'?choiceTop(d.index):null; // the picked choice stays where it was on screen, even when grading re-lays the card out
  const flipFrom=['study-reveal','study-submit','study-choice','study-retry-card'].includes(a)?revealSnapshot(c,s):null; // where the question/choices were, so revealing can glide them to their new places
  const blanksFrom=c?.type==='cloze'&&a.startsWith('cloze-')&&motionOK()?blankSnapshot():null;
  if(a==='study-copy-missed'){const ids=s.ids.filter(x=>s.results[x]==='missed'),cards=ids.map(x=>ctx.state.cards.find(c=>c.id===x)).filter(Boolean);if(!cards.length){ctx.toast('틀린 문제가 없어요.');return true}const text=missedText(ctx.state,cards);if(copyNow(text))ctx.toast('오답 '+cards.length+'개를 복사했어요.');else copyText(text).then(ok=>ctx.toast(ok?'오답 '+cards.length+'개를 복사했어요.':'복사하지 못했어요.'));return true} // AI 묻기·AI 선택은 없앰 (user 2026-12-13): 오답은 복사만
  if(a==='study-exp-toggle'){const q=document.querySelector('.active-study>.study-stage>.question'),open=!q?.classList.contains('exp-open');ctx.expOpenCard=open?current(ctx)?.id:null;q?.classList.toggle('exp-open',open);q?.classList.toggle('exp-folded',!open);if(open)requestAnimationFrame(()=>(q?.querySelector(':scope>.answer')||q?.querySelector('.explanation-text'))?.scrollIntoView({block:'nearest',behavior:'smooth'}));return true} // phone: a long explanation is folded so the card fits; this opens it (2026-12-12)
+ if(a==='study-mcq-pick'||a==='study-mcq-custom')return false; // the app opens the 보기 개수 box
  if(a==='study-type-toggle'){const on=!typeBox();try{localStorage.setItem('dc-type-answer',on?'1':'0')}catch{}if(!on)s.answer='';ctx.draw();if(on)requestAnimationFrame(()=>document.querySelector('#studyAnswer')?.focus());return true}
  if(a==='study-opts'){ctx.studyOptsOpen=!ctx.studyOptsOpen;const root=document.querySelector('.active-study'),bar=root?.querySelector(':scope>.study-options'),open=ctx.studyOptsOpen;document.querySelector('.study-opts-toggle')?.setAttribute('aria-expanded',String(open));
   // closing keeps the bar's own look until it has folded up (it used to drop its styles first and flash at the top, user 2026-12-19)
@@ -867,10 +888,10 @@ export async function studyAction(ctx,d,b,e){
  if(a==='study-side-fold'){sideFold();return true} // 해설 접기·펼치기 beside the question (bar chevron / F) — remembered on this device
  if(a==='study-share'){await shareCard(ctx,storedCard(ctx)||c);return true}
  if(a==='study-answer-mode'){ // 풀이 방식: the deck is shown as made / all 객관식 / all 주관식; a card not yet rated starts over in the new form
-  const deck=deckFor(ctx),want=d.mode==='mcq'||d.mode==='text'?d.mode:'',mode=d.toggle&&deck&&prefsOfDeck(ctx.state,deck).answerMode===want?'':want;const plain=!mode;if(ctx.locked||s.busy||!deck){ctx.draw();return true}const gone=plain?foldModeTag(b):null; // 두 스위치(모든 카드 객관식으로 / 주관식으로): 켜진 걸 다시 누르면 원래대로
-  await ctx.mutate(state=>{const x=state.decks.find(v=>v.id===deck.id);if(!x)return;const p={...prefsOfDeck(state,x)};if(mode)p.answerMode=mode;else delete p.answerMode;if(plain)delete p.silhouette;x.studySettings=p},{render:false});
-  const cid=s.ids[s.i];if(cid&&!s.rating){delete s.attempts[cid];prepare(ctx)}
-  await persist(ctx,{draw:false});await gone;if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(mode==='mcq'?'이 덱을 객관식으로 풀어요.':mode==='text'?'이 덱을 주관식으로 풀어요.':'카드를 만든 그대로 풀어요.');return true
+  const deck=deckFor(ctx),want=d.mode==='mcq'||d.mode==='text'?d.mode:'',mode=d.toggle&&deck&&prefsOfDeck(ctx.state,deck).answerMode===want?'':want;const plain=!mode;if(ctx.locked||s.busy||!deck){ctx.draw();return true}const gone=plain?foldModeTag(b?.closest?.('.study-mode-tag')):null,count=Math.round(Number(d.count)); // 두 스위치(모든 카드 객관식으로 / 주관식으로): 켜진 걸 다시 누르면 원래대로
+  await ctx.mutate(state=>{const x=state.decks.find(v=>v.id===deck.id);if(!x)return;const p={...prefsOfDeck(state,x)};if(mode)p.answerMode=mode;else delete p.answerMode;if(mode==='mcq'&&count>=2&&count<=30)p.choiceCount=count;if(plain)delete p.silhouette;x.studySettings=p},{render:false});
+  const cid=s.ids[s.i];if(cid&&!s.rating){delete s.attempts[cid];prepare(ctx)}else if(cid&&current(ctx)?.type==='mcq'){capture(s);prepare(ctx)} /* already rated: its choices are laid out anew, the rating stays */
+  await persist(ctx,{draw:false});await gone;if(ctx.session===s&&ctx.route==='study')ctx.draw();ctx.toast(mode==='mcq'?'객관식 모드 · 보기 '+choiceCountOf(prefsOfDeck(ctx.state,deckFor(ctx)))+'개로 풀어요.':mode==='text'?'주관식 모드로 풀어요.':'카드를 만든 그대로 풀어요.');return true
  }
  if(a==='study-zoom'){const list=[];s.choices.forEach((o,i)=>(c?.optionMedia?.[o.index]||[]).forEach((ref,k)=>list.push({src:mediaUrl(ctx.state,ref),label:'선지 '+(i+1)+(s.choices[i]?.label&&!choiceMarkerOnly(s.choices[i].label)?' · '+s.choices[i].label:''),key:o.index+':'+k})));const at=Math.max(0,list.findIndex(x=>x.key===d.index+':'+(d.k||0)));openImageViewer(list,at);return true} // view only: no grading
  if(a==='study-copy-choice'){const o=s.choices.find(x=>String(x.index)===String(d.index)),text=String(o?.label??c?.options?.[Number(d.index)]??'').trim();if(text&&await copyText(text)){b?.classList.add('copied');setTimeout(()=>b?.classList.remove('copied'),900);ctx.toast('선지를 복사했어요')}else ctx.toast('복사하지 못했어요');return true} // copy only: no grading, no redraw
@@ -888,7 +909,7 @@ export async function studyAction(ctx,d,b,e){
    else foldStrip(cells).catch(()=>{}).finally(()=>{done();if(ctx.session===s&&s.jumpOpen){s.jumpOpen=false;s.jumpQuery='';ctx.draw();document.querySelector('.study-jump-open')?.focus({preventScroll:true})}});return true}
   else{s.jumpOpen=opening;s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';ctx.draw();s.jumpEnter=false}
   if(!s.jumpOpen)document.querySelector('.study-jump-open')?.focus({preventScroll:true});return true}
- cancelAuto();const previous=copySession(s);s.busy=true;let rated=null,paint=true,painted=false,autoSlide=null,autoNext=null;
+ cancelAuto();const previous=copySession(s);s.busy=true;busyWith=a;let rated=null,paint=true,painted=false,autoSlide=null,autoNext=null;
  const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id){document.querySelector('.active-study>.study-stage>.question')?._fitText?.();playBlanks(blanksFrom)} /* same frame as the draw (text sized first): waiting a frame painted the new layout bare once — the flicker */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
  try{
   if(a==='study-exit'){ // leave at once, save behind: waiting for the save (whole library to IndexedDB) first held the 돌아가기 tap ~0.3s (user 2026-12-18 '돌아가기 렉')
@@ -1174,7 +1195,7 @@ function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!
  if(dir<0?s.i<=0:nextIndex(ctx,s)>=s.ids.length)return 'stop';
  const b=dir<0?document.querySelector('[data-action="study-prev"]:not(:disabled)'):document.querySelector('[data-action="study-next"]:not(:disabled)')||document.querySelector('.study-arrow [data-action="study-skip"]');if(!b)return 'stop';
  holdMoved=true;const slide=ctx.swipeTo&&innerWidth<=850&&motionOK()?ctx.swipeTo(dir,b.dataset.action,{dur:Math.max(150,interval-50),hold:true}):null;(slide?slide.then(ok=>ok?null:studyAction(ctx,{...b.dataset,hold:'1'},b)):studyAction(ctx,{...b.dataset,hold:'1'},b)).catch(err=>ctx.fail?.(err));return 'moved'} // a run saves once at the end, not on every card (each save copies and writes the whole library — that was the lag)
-let holdFlush=0,sliding=false,waitingActions=0;const idleWaiters=[];
+let holdFlush=0,sliding=false,waitingActions=0,busyWith='';const idleWaiters=[],waitingTaps=new Set(),MOVES=['study-next','study-skip','study-prev','study-rate'];
 const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
 function saveSoon(ctx){clearTimeout(holdFlush);holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study')return;if(s2.busy){saveSoon(ctx);return}persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},1400)} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
 // Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.

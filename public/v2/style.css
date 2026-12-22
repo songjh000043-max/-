@@ -2466,6 +2466,9 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .active-study .zoom-frame img{-webkit-user-drag:none;user-select:none}
 .active-study .zoom-frame.is-zoomed{touch-action:none}
 .active-study .zoom-frame.img-flip{overflow:visible} /* the photo scales from its old (bigger) box while the answer comes in — not cut at the new frame */
+/* 정답이 나오는 동안: 움직이는 조각이 칸 밖으로 잠깐 나가도 스크롤이 생기지 않게 (2026-12-22). 끝난 모습이 정말 길 때(reveal-long)만 위아래 스크롤을 남긴다 */
+.active-study>.study-stage>.question.reveal-still,.active-study .question>.study-question-body.reveal-still{overflow-x:hidden!important}
+.active-study>.study-stage>.question.reveal-still:not(.reveal-long),.active-study .question>.study-question-body.reveal-still:not(.reveal-long){overflow-y:hidden!important}
 .active-study .zoom-frame.on-photo,.active-study .zoom-frame.on-photo img{cursor:zoom-in}
 .active-study .zoom-frame.is-zoomed::after{content:attr(data-zoom);position:absolute;right:8px;bottom:8px;font:700 12px/1 system-ui,sans-serif;color:#fff;background:rgba(20,30,40,.62);padding:6px 9px;border-radius:999px;pointer-events:none}
 /* small (low-resolution) photos also grow to the room the card has — the frame spans the card, the photo keeps its shape (2026-12-18) */
@@ -3377,7 +3380,14 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .study-mode-tag .mode-x svg{width:14px;height:14px;stroke-width:2.2}
 /* the global button:hover paints --sub: the old dark tag turned light under white text and vanished (2026-12-22) */
 @media(hover:hover){.study-mode-tag:not(:disabled):hover{background:var(--surface);border-color:color-mix(in srgb,var(--ink) 45%,var(--line))}.study-mode-tag:hover .mode-x{background:var(--ink);color:var(--surface)}}
-.study-mode-tag:active{transform:scale(.96)}
+.study-mode-tag:not(.split):active{transform:scale(.96)}
+/* 객관식 모드 5지 ▾ | ✕ */
+.study-mode-tag.split{padding:0!important;gap:0;overflow:hidden}
+.study-mode-tag.split>button{height:100%;min-height:0;border:0;border-radius:0;background:transparent!important;box-shadow:none;color:inherit;font:inherit;display:inline-flex;align-items:center;gap:4px;padding:0 5px 0 12px}
+.study-mode-tag.split>.mt-end{padding:0 7px 0 4px}
+.study-mode-tag .mode-caret{font-size:9px;opacity:.6}
+@media(hover:hover){.study-mode-tag.split:hover .mode-x{background:transparent;color:var(--muted)}.study-mode-tag.split>.mt-end:hover .mode-x{background:var(--ink);color:var(--surface)}.study-mode-tag.split>.mt-pick:hover .mode-caret{opacity:1}}
+@media(max-width:600px){.study-mode-tag.split>.mt-pick{padding:0 4px 0 10px}}
 .active-study.top-in-card .merged-head .study-mode-tag{order:3}
 .study-mode-tag .mt-short{display:none}
 @media(max-width:600px){.study-mode-tag .mt-long{display:none}.study-mode-tag .mt-short{display:inline}.study-mode-tag{padding:0 5px 0 10px!important;gap:3px;font-size:12px}}
