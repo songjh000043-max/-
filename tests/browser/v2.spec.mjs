@@ -1438,6 +1438,19 @@ test('deck editor and composer use the same choice rows as quick edit: the answe
  await page.locator('[data-action="study-choice"]').filter({hasText:'B'}).first().evaluate(e=>e.click());await expect(page.locator('.study-feedback')).toContainText('정답');await expect(page.locator('.choice-note')).toContainText('B is right');
 });
 
+test('writing cards by keyboard: the question box is ready, Cmd/Ctrl+Enter goes on with the same type, 표시·자르기 is one press from quick edit (2026-12-23)',async({page})=>{
+ await open(page);await make(page,'deck','Keyboard');await page.locator('[data-action="write-cards"]').click();const f=(r,k)=>page.locator('[data-row="'+r+'"][data-field="'+k+'"]');
+ await expect(f(0,'front')).toBeFocused();await expect(page.locator('[data-action="work-export"]')).toBeDisabled();await f(0,'type').selectOption('mcq');await f(0,'front').fill('Q1');const c=page.locator('.bulk-card').first();
+ await c.locator('[data-cr-text]').first().fill('one\nline');await expect(f(0,'options')).toHaveValue('one line');await c.locator('[data-cr-text]').nth(1).fill('B');await c.locator('[data-cr-correct]').nth(1).click();
+ await c.locator('[data-cr-text]').nth(1).press('Control+Enter');await expect(page.locator('.bulk-card')).toHaveCount(2);await expect(c.locator('.cr-row')).toHaveCount(2);await expect(f(1,'front')).toBeFocused();await expect(f(1,'type')).toHaveValue('mcq');
+ await page.keyboard.press('Control+Enter');await expect(page.locator('.bulk-card')).toHaveCount(2); // an empty card is not left behind by another one
+ await page.locator('[data-action="bulk-save"]').click();await expect(page.locator('.cardrow')).toHaveCount(1);await expect(page.locator('#toast')).toContainText('카드 1장을 넣었어요');
+ await page.locator('.cardrow [data-action="edit-card"]').click();await expect(page.locator('[data-quick-annotate="front"]')).toBeHidden();
+ await page.locator('[data-quick-file="front"]').setInputFiles({name:'p.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')});
+ await page.locator('#quick-front').fill('Q1 changed');await page.locator('[data-quick-annotate="front"]').click();await expect(page.locator('#annotateCanvas')).toBeVisible();await expect(page.locator('#frontEditor')).toHaveText('Q1 changed');
+ await page.locator('[data-action="editor-back"]').click();await expect(page.locator('.cardrow')).toContainText('Q1 changed');
+});
+
 test('editing a deck description keeps the page still (row grows, other rows take a 2nd line on save)',async({page})=>{
  await page.setViewportSize({width:1280,height:720});await open(page);
  const decks=[...Array(14)].map((_,i)=>({id:'d'+i,name:'Deck '+i,folderId:null,color:'#57c84d',description:'짧은 설명 '+i})),cards=decks.map(d=>({id:'c'+d.id,deckId:d.id,type:'basic',front:'Q',back:'A',frontMedia:[],backMedia:[]}));

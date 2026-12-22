@@ -60,7 +60,7 @@ if(typeof document!=='undefined'){
   sync(f)},true);
  document.addEventListener('paste',e=>{const el=e.target.closest?.('.cz-editor');if(!el||!on(fieldOf(el)))return;const t=e.clipboardData?.getData('text/plain');if(t==null)return;e.preventDefault();document.execCommand('insertText',false,t)},true);
  document.addEventListener('keydown',e=>{const el=e.target.closest?.('.cz-editor');if(!el||!on(fieldOf(el)))return;
-  if(e.key==='Enter'&&el.contentEditable!=='plaintext-only'){e.preventDefault();document.execCommand('insertText',false,'\n')}
+  if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&el.contentEditable!=='plaintext-only'){e.preventDefault();document.execCommand('insertText',false,'\n')}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'){e.preventDefault();if(makeBlank(fieldOf(el)))hidePop(fieldOf(el))}},true);
  document.addEventListener('selectionchange',()=>{const sel=getSelection(),n=sel?.anchorNode,el=(n?.nodeType===1?n:n?.parentElement)?.closest?.('.cz-editor'),f=fieldOf(el);
   document.querySelectorAll('.cz-field .cz-pop:not([hidden])').forEach(p=>{if(p.querySelector('[data-cz-do="make"]')&&fieldOf(p)!==f)hidePop(fieldOf(p))});

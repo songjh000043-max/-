@@ -10,6 +10,7 @@ import {spreadShuffle,cardInfo,trashItems,restore,hash,normalizeText,linkedDelet
 import {$,esc,ib,icon,star,mediaImg,mediaUrl,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON,openRun} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {clozeFieldHTML,needBlank} from './cloze-edit.mjs';
+import {growChoices,leavesRow} from './choice-rows.mjs';
 import {prefs,deckPrefs as prefsOfDeck,autoAdvanceFor,inlineAutoSwitches} from './workshop.mjs';
 let autoTimer=0;
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
@@ -496,15 +497,17 @@ export async function quickCardForm(ctx,c,mediaState){
  const choiceRow=(r,i)=>'<div class="qchoice quick-opt-row quick-media-side'+(r.correct?' is-correct':'')+'" data-quick-side="opt-'+i+'" data-qc="'+i+'">'
   +'<span class="qc-grip" data-qc-grip title="끌어서 순서 바꾸기" aria-hidden="true"></span>'
   +'<button type="button" class="qc-correct" data-qc-correct aria-pressed="'+r.correct+'" title="'+(r.correct?'정답 (누르면 해제)':'정답으로 표시')+'" aria-label="선지 '+(i+1)+' 정답 표시"><span class="qc-no">'+(i+1)+'</span><svg class="qc-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></button>'
-  +'<div class="qc-main"><input class="qc-text" data-qc-text value="'+esc(r.text)+'" placeholder="'+(r.media.length?'(사진 선지 · 글자 없어도 돼요)':'선지 '+(i+1))+'" aria-label="선지 '+(i+1)+'">'
-  +'<input class="qc-note quick-onote" data-qc-note value="'+esc(r.note)+'" placeholder="해설 (선택 · 답을 보면 선지 밑에 작게)" aria-label="선지 '+(i+1)+' 해설">'
+  +'<div class="qc-main"><textarea class="qc-text" rows="1" data-qc-text placeholder="'+(r.media.length?'(사진 선지 · 글자 없어도 돼요)':'선지 '+(i+1))+'" aria-label="선지 '+(i+1)+'">'+esc(r.text)+'</textarea>'
+  +'<textarea class="qc-note quick-onote" rows="1" data-qc-note placeholder="해설 (선택 · 답을 보면 선지 밑에 작게)" aria-label="선지 '+(i+1)+' 해설">'+esc(r.note)+'</textarea>'
   +'<div class="quick-media qc-media" data-quick-media="opt-'+i+'"></div></div>'
   +'<div class="qc-tools"><button type="button" class="qc-tool" data-qc-insert title="아래에 선지 추가" aria-label="선지 '+(i+1)+' 아래에 추가">+</button><button type="button" class="qc-tool qc-remove" data-qc-remove title="선지 삭제" aria-label="선지 '+(i+1)+' 삭제">×</button></div></div>';
  const choicesBlock=()=>'<div class="qchoices"><span class="quick-section-label">선지 <span class="small muted">번호 누르면 정답 ✓ · ⋮⋮ 끌어서 순서 · Enter 다음 선지</span></span><div class="qchoice-list">'+rows.map(choiceRow).join('')+'</div><div class="qchoice-add"><button type="button" class="with-icon" data-qc-add>+ 선지 추가</button><button type="button" class="quick-add-photo-choice" data-quick-add-photo-choice>+ 사진 선지</button></div></div>';
  const typePicker='<label for="quick-type">카드 유형</label><select id="quick-type" data-quick-type '+(typeLocked?'disabled':'')+'>'+(typeLocked?[c.type]:QUICK_TYPES.filter(t=>t!=='image'&&t!=='basic')).map(t=>'<option value="'+t+'" '+(t===(c.type==='image'||c.type==='basic'?'text':c.type)?'selected':'')+'>'+esc(typeNames[t])+'</option>').join('')+'</select>';
  const fields=()=>{const graded=type==='mcq',accepted=['text','image','silhouette'].includes(type),labsOK=!['cloze','occlusion'].includes(type);
   return field('note','카드 제목 (선택)',draft.note)+(type==='cloze'?'<label for="quick-front-editor">문제</label>'+clozeFieldHTML({id:'quick-front-editor',value:draft.front,src:'id="quick-front" rows="3"'}):'<div class="table-field">'+tableFieldHead(type==='image'||type==='silhouette'?'문제 (선택)':'문제','quick-front')+'<textarea id="quick-front" rows="3">'+esc(draft.front)+'</textarea></div>')+(labsOK?field('labs','검사 수치 (선택)',draft.labs,2,'<button type="button" class="quick-move-labs" data-quick-move-labs title="문제에서 드래그로 선택한 부분을 검사 수치로 옮깁니다">선택한 부분 옮기기</button>'):'')+(graded?choicesBlock():field('back',type==='cloze'?'정답 보충 (선택)':'정답',draft.back,3))+(accepted?field('accepted','추가 인정 정답 (한 줄에 하나)',draft.accepted):'')+'<div class="table-field">'+tableFieldHead('해설','quick-explanation')+'<textarea id="quick-explanation" rows="3">'+esc(draft.explanation)+'</textarea></div>'};
- const photos=()=>'<div class="quick-photos"><span class="quick-section-label">사진</span>'+(photoLocked?'<p class="small muted">사진 위 표시나 가림막이 있는 카드는 덱 편집에서 사진을 바꿔 주세요.</p>':['front','back'].map(side=>'<div class="quick-media-side" data-quick-side="'+side+'"><span class="small muted">'+sideLabel()[side]+'</span><div class="quick-media" data-quick-media="'+side+'"></div></div>').join('')+'<p class="small muted quick-media-hint">사진을 붙여넣거나(Ctrl+V) 추가 버튼으로 넣을 수 있어요.</p>')+'</div>';
+ // in the deck editor: save what is written here and go on to the photo tools of 세부 편집 (표시·자르기) — detail says which photo
+ let detail=null;const mark=side=>ctx.workshop&&!(type==='mcq'&&side==='back')?'<button type="button" class="photo-mark" data-quick-annotate="'+side+'"'+(photoLocked?'':' hidden')+'>표시·자르기</button>':'',lockedSide=c.annotations?.[0]?.side||'front';
+ const photos=()=>'<div class="quick-photos"><span class="quick-section-label">사진</span>'+(photoLocked?(ctx.workshop?'<div class="quick-side-head"><span class="small muted">사진 위에 표시가 있어요</span>'+mark(lockedSide)+'</div>':'<p class="small muted">사진 위 표시나 가림막이 있는 카드는 덱 편집에서 사진을 바꿔 주세요.</p>'):['front','back'].map(side=>'<div class="quick-media-side" data-quick-side="'+side+'"><div class="quick-side-head"><span class="small muted">'+sideLabel()[side]+'</span>'+mark(side)+'</div><div class="quick-media" data-quick-media="'+side+'"></div></div>').join('')+'<p class="small muted quick-media-hint">사진을 붙여넣거나(Ctrl+V) 추가 버튼으로 넣을 수 있어요.</p>')+'</div>';
  const body='<div class="quick-card-form">'+typePicker+'<div class="quick-fields">'+fields()+'</div><div class="quick-photo-slot">'+photos()+'</div>'+(c.type==='occlusion'?'<p class="small muted">가림막 카드는 유형과 가림막이 기존대로 유지됩니다.</p>':'')+'</div>';
  const read=()=>{for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))draft[el.id.slice(6)]=el.value;syncDraft()};
  const values=()=>{read();const v={};for(const el of document.querySelectorAll('#modalBody .quick-fields :is(textarea,input)[id^="quick-"]'))v[el.id.slice(6)]=el.value;v.type=type;
@@ -518,9 +521,9 @@ export async function quickCardForm(ctx,c,mediaState){
    catch(e){const m=e.message;((/선지/.test(m)?form.querySelector('[data-qc-text]'):/^정답/.test(m)?q('back'):null)||q('front')).setCustomValidity(m)}};
   form.addEventListener('invalid',e=>{const f=e.target.closest('.cz-field');if(f){e.preventDefault();needBlank(f)}},true); // the cloze source is hidden: the message goes under the editor
   const src=ref=>String(ref).startsWith('data:')?ref:mediaUrl(mediaState||ctx.state,ref);
-  const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=list(side).map((ref,i)=>{const k=avKind(mediaState||ctx.state,ref);return '<span class="quick-thumb'+(k?' quick-av':'')+'">'+(k?avChip(k):'<img src="'+esc(src(ref)||'')+'" alt="'+labelOf(side)+' '+(i+1)+'">')+'<button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+labelOf(side)+' '+(i+1)+' 삭제">×</button></span>'}).join('')+'<label class="quick-thumb quick-thumb-add" title="'+labelOf(side)+' 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif'+(side.startsWith('opt-')?'':',audio/*,video/*')+'" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+labelOf(side)+' 추가</span></label>'};
+  const paint=side=>{const box=form.querySelector('[data-quick-media="'+side+'"]');if(!box)return;box.innerHTML=list(side).map((ref,i)=>{const k=avKind(mediaState||ctx.state,ref);return '<span class="quick-thumb'+(k?' quick-av':'')+'">'+(k?avChip(k):'<img src="'+esc(src(ref)||'')+'" alt="'+labelOf(side)+' '+(i+1)+'">')+'<button type="button" class="quick-thumb-remove" data-quick-remove="'+side+'" data-index="'+i+'" aria-label="'+labelOf(side)+' '+(i+1)+' 삭제">×</button></span>'}).join('')+'<label class="quick-thumb quick-thumb-add" title="'+labelOf(side)+' 추가"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif'+(side.startsWith('opt-')?'':',audio/*,video/*')+'" multiple data-quick-file="'+side+'"><span aria-hidden="true">+</span><span class="sr-only">'+labelOf(side)+' 추가</span></label>';const m=form.querySelector('[data-quick-annotate="'+side+'"]');if(m)m.hidden=!list(side).some(ref=>!avKind(mediaState||ctx.state,ref))};
   const add=async(side,files)=>{for(const f of files){try{list(side).push(await (side.startsWith('opt-')?readImage(f):readMedia(f)))}catch(e){ctx.toast(e.message)}}paint(side);syncDraft();validate()};
-  const paintOptions=(focus)=>{const box=form.querySelector('.qchoice-list');if(!box)return;box.innerHTML=rows.map(choiceRow).join('');rows.forEach((_,i)=>paint('opt-'+i));
+  const paintOptions=(focus)=>{const box=form.querySelector('.qchoice-list');if(!box)return;box.innerHTML=rows.map(choiceRow).join('');rows.forEach((_,i)=>paint('opt-'+i));growChoices(box);
    if(focus){const el=box.querySelector('[data-qc="'+focus.i+'"] [data-qc-'+(focus.field||'text')+']');if(el){el.focus({preventScroll:false});if(focus.at!=null)try{el.setSelectionRange(focus.at,focus.at)}catch{}}}};
   const rowOf=el=>Number(el.closest('[data-qc]')?.dataset.qc);
   const newRow=()=>({text:'',note:'',media:[],correct:false});
@@ -532,15 +535,16 @@ export async function quickCardForm(ctx,c,mediaState){
    const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);box.querySelector('.qc-dragging')?.classList.remove('qc-dragging');changed()};
    box.querySelector('[data-qc="'+from+'"]')?.classList.add('qc-dragging');addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
   form.addEventListener('keydown',e=>{const t=e.target;if(!t.matches?.('[data-qc-text]')||e.isComposing)return;const i=rowOf(t);
-   if(e.key==='Enter'){e.preventDefault();rows.splice(i+1,0,newRow());paintOptions({i:i+1});changed()}
+   if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();rows.splice(i+1,0,newRow());paintOptions({i:i+1});changed()}
    else if(e.key==='Backspace'&&!t.value&&!rows[i].media.length&&!rows[i].note&&rows.length>2){e.preventDefault();rows.splice(i,1);const j=Math.max(0,i-1);paintOptions({i:j,at:String(rows[j].text).length});changed()}
-   else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!e.shiftKey){const j=i+(e.key==='ArrowDown'?1:-1);if(rows[j]){e.preventDefault();form.querySelector('[data-qc="'+j+'"] [data-qc-text]')?.focus()}}});
+   else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!e.shiftKey&&leavesRow(t,e.key)){const j=i+(e.key==='ArrowDown'?1:-1);if(rows[j]){e.preventDefault();form.querySelector('[data-qc="'+j+'"] [data-qc-text]')?.focus()}}});
   // several lines pasted into one choice: split them into rows (circled ①… and "1." style markers dropped)
   form.addEventListener('paste',e=>{const t=e.target;if(!t.matches?.('[data-qc-text]'))return;const txt=e.clipboardData?.getData('text/plain')||'';if(!/\r?\n/.test(txt.trim()))return;e.preventDefault();
    const lines=txt.split(/\r?\n/).map(x=>x.replace(/^\s*(?:[\u2460-\u2473]|\(?\d{1,2}[.)]|[A-Ea-e][.)])\s*/,'').trim()).filter(Boolean),i=rowOf(t),cur=rows[i];
    const first=(t.value.slice(0,t.selectionStart)+lines[0]+t.value.slice(t.selectionEnd)).trim();cur.text=first;rows.splice(i+1,0,...lines.slice(1).map(x=>({...newRow(),text:x})));paintOptions({i:i+lines.length-1});changed()},true);
   if(!photoLocked){paint('front');paint('back')}paintOptions();
   form.addEventListener('click',e=>{
+   const an=e.target.closest('[data-quick-annotate]');if(an){e.preventDefault();const side=an.dataset.quickAnnotate;detail={side,index:photoLocked?c.annotations?.[0]?.imageIndex??c.maskImageIndex??0:list(side).findIndex(ref=>!avKind(mediaState||ctx.state,ref))};$('#modalOK').click();if(form.closest('dialog')?.open)detail=null;return}
    if(e.target.closest('[data-quick-add-photo-choice]')){e.preventDefault();let n=rows.findIndex(r=>!String(r.text).trim()&&!r.media.length);if(n<0){rows.push(newRow());n=rows.length-1}paintOptions();changed();form.querySelector('[data-quick-file="opt-'+n+'"]')?.click();return}
    if(e.target.closest('[data-qc-add]')){e.preventDefault();rows.push(newRow());paintOptions({i:rows.length-1});changed();return}
    if(e.target.closest('[data-qc-insert]')){e.preventDefault();const i=rowOf(e.target);rows.splice(i+1,0,newRow());paintOptions({i:i+1});changed();return}
@@ -567,7 +571,7 @@ export async function quickCardForm(ctx,c,mediaState){
  // New photos become media keys before comparing and planning linked edits.
  const fresh={},key=async ref=>{if(!String(ref).startsWith('data:'))return ref;const k=await hash(ref);fresh[k]=ref;return k};for(const side of ['front','back']){const list=updated[side+'Media'];if(Array.isArray(list))updated[side+'Media']=await Promise.all(list.map(key))}
  if(Array.isArray(updated.optionMedia))updated.optionMedia=await Promise.all(updated.optionMedia.map(l=>Promise.all((l||[]).map(key))));
- return JSON.stringify(updated)===JSON.stringify(c)?null:{updated,fresh}
+ const same=JSON.stringify(updated)===JSON.stringify(c);if(detail)return same?{detail}:{updated,fresh,detail};return same?null:{updated,fresh}
 }
 async function quickEdit(ctx,s,c){
  const r=await quickCardForm(ctx,c,ctx.state);if(!r)return;const {updated,fresh}=r;
