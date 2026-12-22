@@ -182,7 +182,7 @@ export function initTour(ctx,api){
  // done: remember it was seen · now: no waiting (an account switch or a restore is replacing the library) · silent: no toast, stay put
  const end=async({done=true,silent=false,now=false}={})=>{
   if(!T&&!ctx.sandbox)return;const t=T;T=null;if(t?.list[t.i]?.inDialog){const m=document.querySelector('#modal[open]');try{m?.close()}catch{}}
-  if(t){t.timers.forEach(clearTimeout);cancelAnimationFrame(t.raf);clearInterval(t.poll);t.unpress?.();t.dom?.remove()}coach(false);clearTimeout(coach.t);
+  if(t){t.timers.forEach(clearTimeout);cancelAnimationFrame(t.raf);clearInterval(t.poll);t.unpress?.();for(const x of t.held||[])x.inert=false;t.dom?.remove()}coach(false);clearTimeout(coach.t);
   document.documentElement.classList.remove('tour-on');clearDialogBox();
   if(done)try{localStorage.setItem(DONE_KEY,'1')}catch{}
   const sb=ctx.sandbox;if(!sb)return;ctx.session=null;ctx.suspendedStudy=null;
@@ -215,9 +215,11 @@ export function initTour(ctx,api){
   T.raf=requestAnimationFrame(place);T.poll=setInterval(check,140);T.mv={}
  }
  function onTourClick(e){const b=e.target.closest('[data-tour]');if(!b||!T)return;e.preventDefault();e.stopPropagation();const k=b.dataset.tour;
-   if(k==='next'||k==='start')advance();else if(k==='back')back();else if(k==='skip')askSkip();else if(k==='skip-yes'||k==='finish')end({done:true});else if(k==='close')end({silent:true});else if(k==='skip-no')render();else if(k==='guide'){end({done:false,silent:true}).then(()=>api.guide?.())}else if(k==='practice-skip')go(T.list.findIndex(s=>s.id==='final'))}
+   if(k==='next'||k==='start')advance();else if(k==='back')back();else if(k==='skip')askSkip();else if(k==='skip-yes'||k==='finish')end({done:true});else if(k==='close')end({silent:true}).then(()=>document.querySelector('#guide')?.focus({preventScroll:true}));else if(k==='skip-no')render();else if(k==='guide'){end({done:false,silent:true}).then(()=>{document.querySelector('#guide')?.focus({preventScroll:true});api.guide?.()})}else if(k==='practice-skip')go(T.list.findIndex(s=>s.id==='final'))}
+ // while a full-window step is up, the page behind it takes no keys and no Tab
+ function hold(on){for(const x of T.held||[])x.inert=false;T.held=on?[...document.body.children].filter(x=>x!==T.dom&&!x.inert&&!x.matches('script,style,dialog,#toast,.float-tip')):[];for(const x of T.held)x.inert=true}
  function go(i){
-  if(!T)return;const prev=T.list[T.i];try{prev?.leave?.()}catch{}if(prev)api.hideToast?.(); // the last step's message would sit on the next thing to press
+  if(!T)return;hold(false);const prev=T.list[T.i];try{prev?.leave?.()}catch{}if(prev)api.hideToast?.(); // the last step's message would sit on the next thing to press
   T.i=i;const st=T.list[i];if(!st){end();return}
   T.ready=false;T.missing=0;T.clicked=false;T.mem={};T.peek=null;const me=T;
   (async()=>{
@@ -256,7 +258,7 @@ export function initTour(ctx,api){
  function render(){
   if(!T)return;const st=T.list[T.i],tip=T.dom.querySelector('.tour-tip'),glass=T.dom.querySelector('.tour-glass');
   T.dom.classList.toggle('free',!!st.free);T.dom.classList.toggle('as-tip',!!st.tip);
-  if(st.glass){T.dom.classList.add('glassy');glass.hidden=false;tip.hidden=true;glass.innerHTML=glassHTML(st.glass);if(st.glass==='final'&&motion())confetti(glass);if(motion())glass.querySelector('.tour-card')?.animate([{opacity:0,transform:'translateY(10px) scale(.985)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});requestAnimationFrame(()=>glass.querySelector('[data-tour="start"],[data-tour="finish"]')?.focus({preventScroll:true}));return}
+  if(st.glass){hold(true);T.dom.classList.add('glassy');glass.hidden=false;tip.hidden=true;glass.innerHTML=glassHTML(st.glass);if(st.glass==='final'&&motion())confetti(glass);if(motion())glass.querySelector('.tour-card')?.animate([{opacity:0,transform:'translateY(10px) scale(.985)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});requestAnimationFrame(()=>glass.querySelector('[data-tour="start"],[data-tour="finish"]')?.focus({preventScroll:true}));return}
   T.dom.classList.remove('glassy');glass.hidden=true;glass.innerHTML='';tip.hidden=false;tip.classList.remove('done');
   clearDialogBox();T.dom.classList.toggle('in-dialog',!!st.inDialog);if(st.inDialog){dialogBox(st);return}
   T.dom.querySelector('.tour-mini').innerHTML=miniKb(allowOf(st));T.dom.querySelector('.tour-mini')._ak=allowOf(st).join();
@@ -377,7 +379,7 @@ export function initTour(ctx,api){
   if(!T)return;const st=T.list[T.i];if(!st)return;
   if(st.inDialog&&document.querySelector('#modal[open]')&&!document.querySelector('.capturing')&&!e.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]')){if(e.key==='Enter'&&(st.next||T.revisit)){e.preventDefault();e.stopImmediatePropagation();advance()}else if(e.key==='Backspace'){e.preventDefault();e.stopImmediatePropagation();back()}return}
   {const c=eventCode(e),el=c&&T.dom?.querySelector('.tour-mini [data-code="'+c+'"]');if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}}if(document.querySelector('.capturing')||document.querySelector('dialog[open]'))return;if(e.target.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]'))return;
-  if(st.glass){if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();T.dom.querySelector('[data-tour="start"],[data-tour="finish"]')?.click()}else if(e.key!=='Tab'&&e.key!=='Escape'){const code=eventCode(e);if(code){e.preventDefault();e.stopImmediatePropagation()}}return}
+  if(st.glass){if(e.key==='Enter'&&e.target.closest?.('.tour-glass button')){e.stopImmediatePropagation();return} /* the focused button does its own thing */if(e.key==='Escape'&&st.glass==='intro'){e.preventDefault();e.stopImmediatePropagation();const at=T.dom.querySelector('[data-tour="close"],[data-tour="skip-yes"]');end({done:true,silent:at?.dataset.tour==='close'}).then(()=>document.querySelector('#guide')?.focus({preventScroll:true}));return}if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();T.dom.querySelector('[data-tour="start"],[data-tour="finish"]')?.click()}else if(e.key!=='Tab'&&e.key!=='Escape'){const code=eventCode(e);if(code){e.preventDefault();e.stopImmediatePropagation()}}return}
   if((st.next||T.revisit)&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();advance();return}
   if(e.key==='Backspace'&&!st.glass){e.preventDefault();e.stopImmediatePropagation();back();return}
   if(!T.ready&&!st.free){const c=eventCode(e);if(c){e.preventDefault();e.stopImmediatePropagation()}return} // between two steps nothing slips through
