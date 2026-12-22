@@ -24,6 +24,19 @@ test('card restore without parent deck and independent reset',async()=>{
 test('grading and shuffling preserve original correct index',async()=>{
  const s=await M.migrateLegacy(old),c=s.cards[2];assert.equal(M.grade(c,1),true);assert.equal(M.grade(c,0),false);assert.equal(M.choiceOrder(c,true,()=>0)[0].index,1);assert.equal(M.grade({type:'text',back:'Axillary nerve\n겨드랑신경'},' AXILLARY   nerve '),true)
 });
+test('typed answers: spaces are ignored and A (B) accepts A, B or both',()=>{
+ const ok=(back,typed,type='text')=>M.grade({type,back},typed);
+ for(const typed of ['넙다리뼈','femur','FEMUR','넙다리뼈 (femur)','넙다리뼈(femur)','넙다리뼈（femur）'])assert.equal(ok('넙다리뼈 (femur)',typed),true,typed);
+ assert.equal(ok('배바깥빗근 널힘줄','배바깥빗근널힘줄','image'),true);assert.equal(ok('볼기뼈 (hip bone)','hipbone'),true);assert.equal(ok('다른 답\n넙다리뼈 (femur)','femur'),true);assert.equal(M.grade({type:'text',back:'X',accepted:['Y (Z)']},'z'),true);
+ // order of a list, half an answer, nested or leading brackets: only the whole answer
+ assert.equal(ok('항문올림근, 꼬리근','꼬리근, 항문올림근'),false);assert.equal(ok('넙다리뼈 (femur)','넙다리'),false);assert.equal(ok('넙다리뼈 (femur)','(femur)'),false);
+ assert.equal(ok('(좌) 신장','신장'),false);assert.equal(ok('(좌) 신장','좌'),false);assert.equal(ok('(좌) 신장','(좌)신장'),true);
+ // only a bracket; a bracket that is a sign belongs to the answer
+ assert.equal(ok('(femur)','femur'),false);assert.equal(ok('(femur)','(femur)'),true);assert.equal(ok('HBsAg (+)','HBsAg'),false);assert.equal(ok('HBsAg (+)','+'),false);assert.equal(ok('HBsAg (+)','HBsAg(+)'),true);
+ // nothing written is never right
+ for(const back of ['','  ','()','넙다리뼈 ()','넙다리뼈 (femur)'])for(const typed of ['','   ',null,undefined])assert.equal(ok(back,typed),false);
+ assert.equal(ok('넙다리뼈 ( )',')'),false);assert.equal(M.sameAnswer('막 부분','막부분'),true)
+});
 test('search, duplicate normalization, automatic cloze emphasis and numbers',async()=>{
  const s=await M.migrateLegacy(old);assert.equal(M.search(s,'question')[0].item.id,'c3');assert.equal(M.search(s,'한글',{kind:'card'})[0].item.id,'c1');const c={...s.cards[2],id:'copy',options:['right','wrong'],correctIndex:0};assert.equal(M.duplicateCandidates(s,c)[0].id,'c3');const t='Axillary nerve는 15~90° 구간';const spans=[{start:0,end:14},{start:t.indexOf('15'),end:t.indexOf('°')+1}];assert.ok(M.makeCloze(t,spans).includes('{{Axillary nerve}}'));assert.ok(M.makeCloze(t,spans).includes('{{15~90°}}'))
 });

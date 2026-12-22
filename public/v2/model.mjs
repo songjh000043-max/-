@@ -159,7 +159,11 @@ export function answerIndices(c){
 export function validAnswers(c){const a=answerIndices(c);return a.length>0&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&i>=0&&i<arr(c.options).length)}
 export function answerNumbers(c){return typeof c.correctNumbers==='string'?c.correctNumbers:answerIndices(c).map(i=>i+1).join(', ')}
 export function answerText(c){return answerIndices(c).map(i=>c.options?.[i]??'').join(' / ')}
-export function grade(c,answer){if(c.type==='mcq'){const expected=answerIndices(c),selected=Array.isArray(answer)?answer:[answer];return validAnswers(c)&&selected.length===expected.length&&new Set(selected).size===selected.length&&selected.every(i=>Number.isInteger(i)&&expected.includes(i))}if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>normalizeText(a)&&normalizeText(a)===normalizeText(answer));return null}
+// Typed answers: spaces don't matter, and a right answer written 'A (B)' is also right as just A or just B. A bracket without a letter or
+// number — 'HBsAg (+)' — is part of the answer, not another name for it.
+const answerKey=x=>normalizeText(x).replace(/\s+/gu,'');
+export function sameAnswer(right,given){const g=answerKey(given),whole=answerKey(right);if(!g||!whole)return false;if(g===whole)return true;const m=/^([^()]+)\(([^()]+)\)$/u.exec(whole);return !!m&&/[\p{L}\p{N}]/u.test(m[2])&&(g===m[1]||g===m[2])}
+export function grade(c,answer){if(c.type==='mcq'){const expected=answerIndices(c),selected=Array.isArray(answer)?answer:[answer];return validAnswers(c)&&selected.length===expected.length&&new Set(selected).size===selected.length&&selected.every(i=>Number.isInteger(i)&&expected.includes(i))}if(['text','image'].includes(c.type))return [c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>sameAnswer(a,answer));return null}
 // 카드 랜덤 순서 (user 2026-12-18 '골고루 잘 안 섞이는 느낌'): a uniform shuffle often puts deck neighbours (cards written from the same
 // question or sentence, numbered together) right next to each other — about two such pairs per deck, plus near-neighbours.
 // This one is still random but keeps each card away from the deck neighbours of the last few cards: candidates are drawn at random,
