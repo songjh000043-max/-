@@ -304,7 +304,7 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
 .decktile .studybuttons button small{flex:none;white-space:nowrap;font-size:10px}
 .library-list .decktile{grid-template-columns:minmax(155px,1fr) minmax(95px,.65fr) minmax(285px,1.25fr);gap:10px;padding:8px 12px}
 @media(max-width:1050px) and (min-width:851px){.library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.library-list .decktile .studybuttons{grid-column:1/-1}}
-@media(max-width:850px){.decktile,.library-list .decktile{grid-template-columns:minmax(0,1fr);padding:8px 10px;gap:5px}.decktile .studybuttons button{min-height:44px;padding:5px 2px;gap:3px}.decktile .tilehead .icon{height:40px}}
+@media(max-width:850px){.decktile,.library-list .decktile{grid-template-columns:minmax(0,1fr);padding:8px 10px;gap:5px}.decktile .studybuttons button{min-height:44px;padding:5px 2px;gap:3px}.decktile .studybuttons button small{font-size:11px}.decktile .tilehead .icon{height:40px}}
 @media(max-width:360px){.decktile .studybuttons button{font-size:10px;gap:2px}.decktile .studybuttons button small{font-size:9px}}
 
 /* Phone list view is intentionally denser than the card grid. Keep all actions and
@@ -319,7 +319,7 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
  .library-list .decktile .tilehead .grip{width:25px}
  .library-list .deck-description{font-size:11px;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 2px 2px}
  .library-list .decktile .compact-progress{grid-area:progress;height:12px;border-radius:4px}
- .library-list .decktile .progress-percent{font-size:9px}
+ .library-list .decktile .progress-percent{font-size:10px}
 }
 @media(max-width:360px){
  .library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);column-gap:5px;padding-inline:6px}
@@ -374,14 +374,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[contenteditable
 input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 header{background:var(--head);color:var(--ink);border-bottom:2px solid var(--line);box-shadow:none}
 header .brand{color:var(--brand);font-weight:900;letter-spacing:-.04em;font-size:20px;box-shadow:none;border:0;background:transparent}
-header .brand small{color:var(--muted);font-weight:800;letter-spacing:0;font-size:10px}
+header .brand small{color:var(--muted);font-weight:800;letter-spacing:0;font-size:11px;opacity:.9}
 header button{background:var(--surface);border-color:var(--line);color:var(--ink)}
 header .icon{color:var(--muted)}@media(hover:hover){header .icon:hover{background:var(--sky-soft);color:var(--sky-ink)}}
 header #login{color:var(--sky-ink);background:var(--sky-soft);border-color:color-mix(in srgb,var(--sky) 40%,var(--line));box-shadow:none}
 .searchbar{background:var(--sub);border:1.5px solid var(--line);color:var(--muted);border-radius:16px}
 .searchbar input{color:var(--ink);box-shadow:none}
-.searchbar input::placeholder{color:var(--muted)}
+input::placeholder,textarea::placeholder,.searchbar input::placeholder{color:var(--muted)}
 .searchbar input:focus{box-shadow:none}
+html.by-tab .searchbar:focus-within{border-color:var(--ink)} /* by-tab: set by the Tab key, dropped by a press (app.mjs) — a text box counts as focus-visible even when clicked */
 
 aside{background:var(--surface);border-right:2px solid var(--line)}
 nav{gap:6px}nav button{border:1.5px solid transparent;border-radius:14px;box-shadow:none;font-weight:750;color:var(--muted)}
@@ -508,6 +509,7 @@ dialog::backdrop{background:#15273c70}
 .boot-retry{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--sky-ink);background:var(--sky-soft);border:1.5px solid var(--line);border-radius:14px;padding:10px 16px;font-weight:750}
 
 .choice[aria-pressed=true].right,.choice[aria-pressed=true].wrong{border-width:2px;outline:1px solid currentColor;outline-offset:-3px}
+html.by-tab .choice[aria-pressed=true]:is(.right,.wrong):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .choice[aria-pressed=false].right{border-style:dashed}
 .mcq-edit-hint{margin:0;color:var(--muted)}.study-card-head>.mcq-edit-hint{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -928,6 +930,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .quick-thumb-add{display:grid;place-items:center;cursor:pointer;border-style:dashed;color:var(--muted);font-size:26px;font-weight:600;background:var(--surface)}
 .quick-thumb-add:hover{color:var(--brand);border-color:var(--brand)}
 .quick-thumb-add input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.quick-thumb-add:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
 .quick-media-hint{margin:0}
 
 /* Deck tile: one main study button (resumes where you stopped), a small restart icon, wrong-answer review. */
@@ -1020,9 +1023,9 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 .active-study .photo-fold-body img{max-height:42dvh;max-width:100%;object-fit:contain}
 .active-study .photo-fold-body .imagewrap img{max-height:none}
 /* Per-choice copy button (copies the choice text only; never grades). */
-.active-study .study-type-mcq .choice>.choice-copy{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-4px -4px -4px 2px;border-radius:9px;color:var(--muted);opacity:.55;cursor:pointer;transition:opacity .12s,background .12s,color .12s}
+.active-study .study-type-mcq .choice>.choice-copy{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-4px -4px -4px 2px;border-radius:9px;color:var(--muted);opacity:.85;cursor:pointer;transition:opacity .12s,background .12s,color .12s}
 .active-study .study-type-mcq .choice>.choice-copy svg{width:16px;height:16px}
-.active-study .study-type-mcq .choice:hover>.choice-copy{opacity:.85}
+.active-study .study-type-mcq .choice:hover>.choice-copy{opacity:1}
 .active-study .study-type-mcq .choice>.choice-copy:hover{opacity:1;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .active-study .study-type-mcq .choice>.choice-copy.copied{opacity:1;color:#fff;background:var(--brand)}
 .quick-card-form select#quick-type{min-height:36px;border-radius:10px;padding:4px 10px;font-weight:700;max-width:220px}
@@ -1523,7 +1526,7 @@ body[data-route=study] main{overflow-x:clip}
 .fit-measuring :is(.choice-morph-box,.choice-morph-old){display:none!important}
 /* per-choice explanation (card.optionNotes), shown under each choice once answered */
 .choice-note{display:block;margin-top:4px;font-size:.8em;line-height:1.45;font-weight:500;color:var(--muted);white-space:pre-wrap;text-align:left}
-.choice.right .choice-note,.choice.wrong .choice-note{color:inherit;opacity:.78}
+.choice.right .choice-note,.choice.wrong .choice-note{color:inherit}
 .td-choices .choice-note,.bi-choices .choice-note{font-size:.86em}
 .quick-onotes{display:grid;gap:6px;margin-top:4px}
 .quick-onote-rows{display:grid;gap:5px}
@@ -1612,7 +1615,7 @@ body[data-route=study] main{overflow-x:clip}
 .study-nav{grid-template-columns:auto minmax(0,1fr) auto!important;gap:8px}
 .study-arrow .nav-arrow{width:52px!important;min-width:52px;padding:0!important;display:grid;place-items:center;border-radius:14px;color:var(--ink)}
 .study-arrow .nav-arrow svg{width:22px;height:22px}
-.study-arrow .nav-arrow:disabled{opacity:.4}
+.study-arrow .nav-arrow:disabled{opacity:.65}
 .study-middle .rate-missed,.study-middle .rate-known{display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px}
 .study-middle .rate-missed .study-button-label,.study-middle .rate-known .study-button-label{display:inline-flex;align-items:center;gap:7px}
 .study-middle .rate-missed{background:var(--coral-soft,#ffe9ec);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
@@ -1638,7 +1641,7 @@ body[data-route=study] main{overflow-x:clip}
 .study-stage>.study-arrow{align-self:center;display:flex;flex-direction:column;align-items:center;gap:7px;min-height:0}
 .study-stage>.study-arrow .nav-arrow{width:48px!important;min-width:48px;height:76px;min-height:76px!important;border-radius:16px;background:var(--surface);border:1.5px solid var(--line);box-shadow:0 0 0 transparent}
 .study-stage>.study-arrow .nav-arrow:not(:disabled):hover{border-color:color-mix(in srgb,var(--sky) 55%,var(--line))}
-.study-stage>.study-arrow .nav-arrow:disabled{opacity:.35;box-shadow:none}
+.study-stage>.study-arrow .nav-arrow:disabled{opacity:.65;box-shadow:none}
 .study-stage>.study-arrow .study-key.key-bind{min-height:24px;padding:2px 6px;font-size:10px;border-radius:7px}
 .study-dock .study-nav{display:block!important}
 .study-middle{grid-template-columns:repeat(var(--n,1),minmax(0,1fr))!important}
@@ -1878,7 +1881,7 @@ body[data-route=study] main{overflow-x:clip}
 @media(max-width:600px){.shelf-card .shelf-type{display:none}}
 /* 폴더 전체 학습 (2026-12-12): ▶ 학습 pill on folder tiles, [▶ 폴더 전체 학습][오답 복습] at the top inside a folder */
 .foldertile .folder-study{flex:none;min-height:34px;padding:5px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
-.folder-study small,.folder-missed small{font-weight:700;opacity:.85;margin-left:3px}
+.folder-study small,.folder-missed small{font-size:11px;font-weight:700;opacity:.92;margin-left:3px}
 .home-heading .heading-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .folder-study-row{display:flex;gap:8px;flex-wrap:wrap}
 .folder-study-row button{min-height:40px;padding:8px 16px;border-radius:999px;font-size:14px;white-space:nowrap}
@@ -1979,7 +1982,7 @@ body[data-route=study] main{overflow-x:clip}
 .foldergrid.library-list+.deckgrid{margin-top:26px}
 /* folder tile 오답 복습: same pill as its ▶ 학습 (user 2026-12-12 '폴더 학습도 오답 복습') */
 .foldertile .folder-missed{flex:none;min-height:34px;padding:5px 12px;border-radius:999px;font-size:13px;white-space:nowrap;box-shadow:0 0 0 transparent}
-.foldertile .folder-missed:disabled{opacity:.45;box-shadow:none}
+.foldertile .folder-missed:disabled{opacity:.65;box-shadow:none}
 .foldergrid.library-list .foldertile>.folder-missed{margin-left:-2px}
 @media(max-width:600px){.foldertile .folder-missed{padding:4px 10px;font-size:12px}.foldertile .folder-study small,.foldertile .folder-missed small{display:none}}
 /* hold ‹ › to run through cards (2026-12-12): no callout/selection while holding on touch screens */
@@ -2206,10 +2209,10 @@ body[data-route=study] main{overflow-x:clip}
  .summary-view .summary-ring{grid-column:1;width:122px!important;height:122px!important;justify-self:center;align-self:center}
  .summary-view .summary-ring>div{width:100px!important;height:100px!important}
  .summary-view .summary-ring strong{font-size:25px!important}
- .summary-view .summary-ring small{font-size:10px!important}
+ .summary-view .summary-ring small{font-size:11px!important}
  .summary-view .summary-stats{grid-column:2;display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;align-self:center}
  .summary-view .summary-stats>div{padding:6px 2px!important}
- .summary-view .summary-stats span{font-size:10.5px!important}
+ .summary-view .summary-stats span{font-size:11px!important}
  .summary-view .summary-stats strong{font-size:16px!important}
  .summary-view>.row.between{font-size:13px;min-height:0;padding:0 2px}
  .summary-view>button{min-height:44px!important;height:44px;font-size:14.5px}
@@ -2358,7 +2361,7 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
  .pos-nav>.study-arrow .nav-arrow svg{width:18px;height:18px;transition:transform .15s ease}
  .pos-nav>.study-arrow:first-child .nav-arrow:not(:disabled):hover svg{transform:translateX(-2px)}
  .pos-nav>.study-arrow:last-child .nav-arrow:not(:disabled):hover svg{transform:translateX(2px)}
- .pos-nav>.study-arrow:has(.nav-arrow:disabled){opacity:.45;box-shadow:none}
+ .pos-nav>.study-arrow:has(.nav-arrow:disabled){opacity:.75;box-shadow:none}
  .active-study>.study-stage{display:flex!important;gap:0!important}
  .active-study>.study-stage>.question{flex:1 1 auto;width:100%}
  .active-study{position:relative;max-width:min(1640px,100%)!important}
@@ -2592,7 +2595,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .foldertile .compact-progress .progress-known{background:var(--known)}.foldertile .compact-progress .progress-missed{background:var(--missed)}.foldertile .compact-progress .progress-fresh{background:var(--fresh)}
 .foldertile .progress-percent{display:block;color:white;font-size:10px;font-weight:800;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #0005}
 @container (max-width:25px){.foldertile .progress-percent{visibility:hidden}}
-@media(max-width:850px){.library-list .foldertile .progress-percent{font-size:9px}}
+@media(max-width:850px){.library-list .foldertile .progress-percent{font-size:10px}}
 /* numbers inside the bar take the colour that reads on their own segment, light and dark theme alike */
 .compact-progress .progress-known .progress-percent{color:var(--surface);text-shadow:none}
 .compact-progress .progress-fresh .progress-percent{color:color-mix(in srgb,var(--ink) 72%,var(--fresh));text-shadow:none}
@@ -2747,7 +2750,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .pos-nav>.study-arrow .nav-arrow{padding-top:4px!important}
 .pos-nav>.study-arrow .study-key.key-bind{left:50%;right:auto;transform:translateX(-50%);bottom:4px;height:15px;min-width:18px;padding:0 4px!important;border:1px solid var(--line)!important;border-radius:5px;background:var(--sub)!important;box-shadow:0 0 0 transparent!important}
 .pos-nav>.study-arrow .study-key.key-bind:hover{border-color:var(--sky,#3a95e0)!important;color:var(--ink)}
-.pos-nav>.study-arrow .study-key.key-bind kbd{font-size:9.5px;line-height:13px;opacity:.75}
+.pos-nav>.study-arrow .study-key.key-bind kbd{font-size:10.5px;line-height:13px;opacity:.75}
 .pos-nav>.study-arrow,.pos-nav>.study-arrow:first-child{height:40px;width:46px}
 .pos-nav>.study-arrow .nav-arrow{padding-top:3px!important}.pos-nav>.study-arrow .nav-arrow svg{width:15px;height:15px}
 .pos-nav>.study-arrow .study-key.key-bind{bottom:3px;height:14px}
@@ -2795,6 +2798,16 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
  .library-list .row-side>button::before,.library-list .folder-buttons>button::before{content:"";position:absolute;inset:-8px -2px}
  .library-list .row-side>.tile-more::before{right:-8px}
 }
+/* other small buttons under a finger (2026-12-23): they look the same, only the area that takes the press grows (--tap) — never past half the gap to the next one */
+.tick-pad{display:none}
+@media(pointer:coarse){
+ :is(.recent-buttons>button,.folder-missed-top,.folder-study:has(+.folder-missed-top),.heading-path>button,.library-toolbar :is(.toolbar-create,.paste-tools,.sort-tools)>button,.library-toolbar :is(.select-toggle,.folder-reset,.folder-back),.layout-switch>button.icon,.foldergrid:not(.library-list) .foldertile>.icon,.deckgrid:not(.library-list) .tilehead>.icon,.selectionbar .sel-ib,.study-jump-open,.study-opts-toggle,.study-top [data-action="study-exit"],.lab-fold>summary,.exp-drop>summary,.qchoice .qc-tool,.qchoice .qc-correct){position:relative}
+ :is(.recent-buttons>button,.folder-missed-top,.folder-study:has(+.folder-missed-top),.heading-path>button,.library-toolbar :is(.toolbar-create,.paste-tools,.sort-tools)>button,.library-toolbar :is(.select-toggle,.folder-reset,.folder-back),.layout-switch>button.icon,.foldergrid:not(.library-list) .foldertile>.icon,.deckgrid:not(.library-list) .tilehead>.icon,.selectionbar .sel-ib,.study-jump-open,.study-opts-toggle,.study-top [data-action="study-exit"],.lab-fold>summary,.exp-drop>summary,.qchoice .qc-tool,.qchoice .qc-correct)::before{content:"";position:absolute;inset:var(--tap,-6px 0)}
+ .recent-buttons>button{--tap:-7px 0}.heading-path>button{--tap:-5px -8px -5px -6px}.heading-path>.path-back,.exp-drop>summary,.library-toolbar button{--tap:-4px 0}
+ .layout-switch>button.icon{--tap:-6px 0}.foldertile>.icon{--tap:-5px -2px}.tilehead>.icon{--tap:-5px 0}.selectionbar .sel-ib{--tap:-5px -1px}
+ .study-jump-open{--tap:-5px -5px -8px}.lab-fold>summary{--tap:-8px -4px}.qchoice .qc-tool{--tap:-3px -7px -3px -4px}.qchoice .qc-correct{--tap:-7px -4px}
+ .trash-row{position:relative}.trash-row>input{position:relative;z-index:1}.trash-row>.tick-pad{display:block;position:absolute;inset:0 auto 0 0;width:38px;margin:0} /* the row's left edge ticks the box */
+}
 /* ☆ out of the tray / 三 bar (2026-12-19 '즐겨찾기들은 밖으로'): beside 三 on list rows, before 三 on the study head */
 .head-star{display:inline-flex;align-items:center;flex:none}
 .active-study>.study-top>.study-heading>.head-star{order:8}
@@ -2806,7 +2819,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .selectionbar .sel-ib{width:38px;height:38px;min-height:38px;padding:0;display:inline-grid;place-items:center;border-radius:var(--control-radius);flex:none}
 .selectionbar .sel-ib svg{width:19px;height:19px}
 .selectionbar .sel-ib.danger{color:var(--bad)}
-.selectionbar .sel-ib:disabled{opacity:.4}
+.selectionbar .sel-ib:disabled{opacity:.65}
 .selectionbar .sel-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .selectionbar .with-icon{min-height:38px;border-radius:var(--control-radius)}
 @media(max-width:600px){.selectionbar .with-icon{min-height:36px;padding:0 10px;font-size:13px}
@@ -2928,7 +2941,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .recent-buttons{display:flex;gap:8px}
 .recent-buttons button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:12px;white-space:nowrap}
 .recent-buttons .study-main{min-width:150px}.recent-buttons .review-red{min-width:120px}
-.recent-buttons small{font-weight:700;opacity:.85}
+.recent-buttons small{font-size:11px;font-weight:700;opacity:.92}
 @media(max-width:850px){.recent-study{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px 10px 16px;gap:8px 12px}.recent-info{grid-column:1/-1}.recent-name{font-size:16.5px}.recent-buttons button{min-height:36px;padding:0 11px}.recent-buttons .study-main{min-width:0}.recent-buttons .review-red{min-width:0}}
 @media(max-width:400px){.recent-buttons .review-red small{display:none}}
 /* 공유 드라이브 page (its own menu item): no box around it */
@@ -2966,7 +2979,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .active-study .head-star:has(>.study-key)>button.icon{height:40px;width:46px;padding-bottom:12px}
 .active-study .head-star>.study-key.key-bind{position:absolute;left:50%;right:auto;top:auto;transform:translateX(-50%);bottom:3px;height:14px;min-width:18px;margin:0;padding:0 4px!important;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line)!important;border-radius:5px;background:var(--sub)!important;box-shadow:0 0 0 transparent!important;color:var(--ink)}
 .active-study .head-star>.study-key.key-bind:hover{border-color:var(--sky,#3a95e0)!important}
-.active-study .head-star>.study-key.key-bind kbd{font:700 9.5px/13px system-ui,sans-serif;border:0;background:none;padding:0;box-shadow:none;color:inherit;opacity:.75}
+.active-study .head-star>.study-key.key-bind kbd{font:700 10.5px/13px system-ui,sans-serif;border:0;background:none;padding:0;box-shadow:none;color:inherit;opacity:.75}
 .active-study .head-star>.study-key.key-bind svg{display:none}
 /* computer photo / 주관식 card: everything is sized to fit, so the card itself never scrolls (2026-12-19 '스크롤 될 게 없는데 스크롤') */
 @media(min-width:851px){.active-study .question.study-type-image{overflow:hidden!important}}
@@ -3016,7 +3029,7 @@ button.primary,.primary{box-shadow:none;font-weight:600}
 .review-red,.studybuttons .review-red,.folder-missed,.recent-buttons .review-red{background:var(--surface)!important;color:var(--bad)!important;border-color:var(--line)!important;box-shadow:none!important}
 @media(hover:hover){.review-red:not(:disabled):hover,.folder-missed:not(:disabled):hover{background:var(--sub)!important}}
 @media(hover:none){.review-red:not(:disabled):active,.folder-missed:not(:disabled):active{background:var(--sub)!important}}
-.review-red:disabled,.folder-missed:disabled{color:var(--muted)!important}
+.review-red:disabled,.folder-missed:disabled{color:var(--muted)!important;opacity:.65}
 .icon.star-on,.star-on{color:var(--ink)!important}
 header .brand{color:var(--ink);font-weight:760;letter-spacing:-.045em}
 header{border-bottom:1px solid var(--line);box-shadow:none}
@@ -3076,7 +3089,7 @@ button.icon.danger,.icon.danger svg{color:var(--muted)!important}
 #modal.confirm-mode #modalBody strong{color:var(--ink)}
 #modal.confirm-mode #modalForm>.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin:0;max-width:none}
 #modal.confirm-mode #modalForm>.modal-actions button{min-width:88px;min-height:40px;padding-inline:16px}
-#modal.confirm-mode #modalOK.danger{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+#modal #modalOK.danger{background:var(--bad);border-color:var(--bad);color:var(--surface)}
 @media(max-width:480px){#modal.confirm-mode #modalForm>.modal-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}#modal.confirm-mode #modalForm>.modal-actions button{min-width:0;padding-inline:8px}}
 .active-study .study-middle .study-control>button:not(.study-key):not(:disabled):hover{background:transparent}
 @media(hover:hover){.active-study .study-middle .study-control:not(:has(>button.primary)):has(>button:not(.study-key):not(:disabled):hover){--group-bg:var(--sub)}}
@@ -3358,6 +3371,7 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 .toolbar.search-filters{justify-content:flex-start;gap:8px;margin:14px 0 12px}
 .search-filters .filter-pill{width:auto;max-width:180px;height:34px;margin:0;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;font-weight:600;color:var(--ink);box-shadow:none}
 .search-filters select.filter-pill{appearance:none;-webkit-appearance:none;padding:0 30px 0 14px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:13px;cursor:pointer}
+.search-filters select.filter-pill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .search-filters .filter-pill:hover{border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
 .search-filters .filter-pill.is-set{background-color:var(--ink);color:var(--surface);border-color:var(--ink)}
 .search-filters select.filter-pill.is-set{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
@@ -3371,7 +3385,7 @@ html[data-theme=dark] .search-filters select.filter-pill.is-set{background-image
 .result-thumb{object-fit:contain;padding:3px;border:1px solid var(--line)}
 .result-icon.result-type{font-size:11px;font-weight:700;color:var(--muted)}
 .result-text{display:grid;min-width:0;gap:1px}.result-text strong{font-size:15px}.result-ans{font-size:13px;color:var(--ink);opacity:.75}.result-ans::before{content:'정답 ';color:var(--muted);font-weight:600;font-size:11.5px}
-@media (max-width:600px){.toolbar.search-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:10px -14px;padding:0 34px 0 14px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}.toolbar.search-filters::-webkit-scrollbar{display:none}.search-filters .filter-pill{flex:none}.search-results{padding:4px 10px}.resultrow>.tag{display:none}.resultrow .result-text strong{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35;overflow-wrap:anywhere}.result-icon.result-type{font-size:10px;text-align:center;word-break:keep-all}.result-thumb,.resultrow .result-open .result-icon{width:44px;height:44px}.resultrow .result-open{gap:10px;padding:5px 4px}}
+@media (max-width:600px){.toolbar.search-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:10px -14px;padding:0 34px 0 14px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}.toolbar.search-filters::-webkit-scrollbar{display:none}.search-filters .filter-pill{flex:none}.search-results{padding:4px 10px}.resultrow>.tag{display:none}.resultrow .result-text strong{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35;overflow-wrap:anywhere}.result-icon.result-type{font-size:11px;text-align:center;word-break:keep-all}.result-thumb,.resultrow .result-open .result-icon{width:44px;height:44px}.resultrow .result-open{gap:10px;padding:5px 4px}}
 #toast[popover]{top:auto;right:auto;margin:0;border:0;overflow:visible;height:auto;inset-inline-end:auto;inset-block-start:auto} /* over an open window: same place and look as always */
 .deck-file-body .ai-intro{margin:0 0 4px;font-size:13.5px;color:var(--muted)}.deck-file-body .ai-steps{margin-top:6px}.deck-file-body .file-label{margin:18px 0 8px}
 /* tutorial on a phone (2026-12-20): the closing list stays two by two so 내 덱으로 is on screen; a tall glass card scrolls from its top; messages show at the top, off the buttons the tour points at */
@@ -3494,7 +3508,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .study-trio .mode-main strong{font-weight:800}.study-trio .mode-main small{font-size:11px;opacity:.85}
 .study-trio .mode-sub{font-size:11px;font-weight:500;line-height:1.3;color:var(--muted);white-space:nowrap}
 .study-trio>.study-main:not(:disabled) .mode-sub{color:inherit;opacity:.72}
-.study-trio .mode-caret{font-size:10px;opacity:.6}
+.study-trio .mode-caret{font-size:11px;opacity:.75}
 .study-trio>.study-mode[aria-expanded="true"]{background:var(--sub)}
 @media(hover:hover){.study-trio>.study-mode:hover,.library-list .decktile .study-drawer>.study-restart:not(:disabled):hover{background:var(--sub)}}
 .library-list .decktile .study-drawer{flex-wrap:wrap;align-items:center}
@@ -3509,7 +3523,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 @container (max-width:470px){.decktile .studybuttons .study-trio:has(>:nth-child(4)) .sm-long{display:none}}
 .decktile .studybuttons>.deck-add{grid-column:1/-1}
 @media(max-width:850px){.decktile .studybuttons .study-trio>button{min-height:44px}}
-@media(max-width:600px){.library-list .decktile .study-drawer>.study-trio{flex:1 1 100%}.library-list .decktile .study-drawer .study-trio>button{flex:1 1 auto;align-items:center;text-align:center;padding:5px 5px 6px;font-size:12.5px}.library-list .decktile .study-drawer .study-trio .mode-sub{font-size:10.5px}}
+@media(max-width:600px){.library-list .decktile .study-drawer>.study-trio{flex:1 1 100%}.library-list .decktile .study-drawer .study-trio>button{flex:1 1 auto;align-items:center;text-align:center;padding:5px 5px 6px;font-size:12.5px}.library-list .decktile .study-drawer .study-trio .mode-sub{font-size:11px}}
 .mcq-pick{position:fixed;z-index:60;width:min(300px,calc(100vw - 16px));padding:12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--float-shadow);display:grid;gap:10px;animation:dc-menu-in .16s cubic-bezier(.2,.8,.3,1);transform-origin:top left}
 .mcq-pick.closing{opacity:0;transition:opacity .12s}
 .mcq-pick-title{margin:0;font-size:13px;font-weight:800}
@@ -3632,7 +3646,7 @@ html,body{overscroll-behavior-y:none}
 .learn-chip .grading-segment.two-line{width:auto;min-height:0;grid-template-columns:1fr 1fr}
 .grading-segment.two-line .grading-segment-option span{flex-direction:column;gap:2px;min-height:46px;padding:6px 20px;line-height:1.25;text-align:center}
 .grading-segment.two-line b{font-size:13px;font-weight:800}
-.grading-segment.two-line small{font-size:11.5px;font-weight:550;opacity:.8}
+.grading-segment.two-line small{font-size:11.5px;font-weight:550}
 @media(max-width:600px){.learn-chip.grading-setting:has(.two-line){flex-direction:column;align-items:stretch;gap:6px;padding:10px;border-radius:22px}.learn-chip.grading-setting .grading-segment.two-line{width:100%!important}.learn-chip.grading-setting .grading-segment.two-line .grading-segment-option span{min-height:58px;padding:6px 12px;white-space:normal;word-break:keep-all}.learn-chip.grading-setting:has(.two-line) .learn-chip-label{padding-left:4px}}
 /* inside a folder with no subfolders the bar sat right on the first deck row */
 .sticky-tools:has(>.selectionbar)+:is(.deckgrid,.foldergrid,.panel){margin-top:12px}

@@ -214,7 +214,7 @@ function trashRow(ctx,e){const open=!!ctx.trashOpen?.has(e.id);
  const inside=kind==='folder'?'덱 '+d+'개 · 카드 '+c+'장 포함':kind==='deck'?'카드 '+c+'장 포함':'';
  const where=kind==='card'?trashOrigin(ctx,e):trashWhere(ctx,kind==='folder'?e.folders[0].item.parentId:e.decks[0].item.folderId);
  const time=FMT.time.format(new Date(e.deletedAt));
- return '<div class="resultrow trash-row"><input type="checkbox" aria-label="휴지통 항목 선택" data-trash-check="'+esc(e.id)+'" '+(ctx.trashSelected.has(e.id)?'checked':'')+'>'
+ return '<div class="resultrow trash-row"><input type="checkbox" id="trash-check-'+esc(e.id)+'" aria-label="휴지통 항목 선택" data-trash-check="'+esc(e.id)+'" '+(ctx.trashSelected.has(e.id)?'checked':'')+'><label class="tick-pad" for="trash-check-'+esc(e.id)+'"></label>'
   +'<div class="trash-kind kind-'+kind+'" data-action="trash-toggle" data-id="'+esc(e.id)+'">'+icon(kind==='card'?'deck':kind)+'<b>'+count+'</b><small>'+label+'</small></div>'
   +'<div class="grow trash-body" data-action="trash-toggle" data-id="'+esc(e.id)+'" role="button" tabindex="0" aria-expanded="'+(open?'true':'false')+'" title="눌러서 안의 내용 보기"><p class="trash-title"><strong>'+esc(first)+'</strong>'+more+'</p>'+where+'<p class="trash-meta">'+time+' 삭제'+(inside?' · '+inside:'')+'<span class="trash-peek">'+icon('chevron')+(open?'접기':'내용 보기')+'</span></p></div>'
   +'<div class="trash-actions"><button type="button" class="trash-restore" data-action="restore" data-id="'+esc(e.id)+'" aria-label="복구">'+icon('undo')+'<span>복구</span></button>'+ib('trash','영구 삭제','purge','data-id="'+esc(e.id)+'"','danger')+'</div></div>'+(open?trashDetail(ctx,e):'')}

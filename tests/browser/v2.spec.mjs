@@ -2161,6 +2161,16 @@ test('이름순 and ☆ on a deck can be undone; the empty library offers both w
  await page.locator('.decktile').filter({hasText:'Zulu'}).locator('.row-side [data-action="star"]').click();await expect(page.locator('#toast')).toContainText('카드 2장을 즐겨찾기에 넣었어요');await expect(page.locator('[data-nav="favorites"] small')).toHaveText('2');
  await page.locator('#toast button').click();await expect(page.locator('.decktile .row-side .star-on')).toHaveCount(0);
 });
+test('keyboard focus: Esc gives it back to the 三, the card list and the tutorial window keep Tab inside, Enter works the focused button (2026-12-23)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','포커스 덱')],cards:[plainCard('c1','d','하나'),plainCard('c2','d','둘')]});await navTo(page,'home');
+ const more=page.locator('.decktile .tile-more');await more.focus();await page.keyboard.press('Enter');await expect(page.locator('.decktile.more-open')).toHaveCount(1);
+ await page.locator('.decktile [data-action="delete"]').focus();await page.keyboard.press('Enter');await expect(page.locator('#modal[open]')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#modal[open]')).toHaveCount(0);await expect(more).toBeFocused();
+ await page.locator('#guide').focus();await page.keyboard.press('Enter');await expect(page.locator('#tour [data-tour="start"]')).toBeFocused();await expect(page.locator('header')).toHaveJSProperty('inert',true);
+ await page.keyboard.press('Escape');await expect(page.locator('#tour')).toHaveCount(0);await expect(page.locator('#guide')).toBeFocused();await expect(page.locator('body>[inert]')).toHaveCount(0);
+ await page.keyboard.press('Enter');await expect(page.locator('#tour [data-tour="start"]')).toBeFocused();await page.locator('#tour [data-tour="guide"]').focus();await page.keyboard.press('Enter');await expect(page.locator('#modalTitle')).toContainText('사용설명서');await page.keyboard.press('Escape');await expect(page.locator('#guide')).toBeFocused();
+ await page.locator('.decktile').click();await page.locator('.decktile [data-action="study"][data-mode="continue"]').click();await page.locator('[data-action="study-jump-open"]').click();await expect(page.locator('#jumpSearch')).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(page.locator('.jump-item').last()).toBeFocused();await page.keyboard.press('Tab');await expect(page.locator('#jumpSearch')).toBeFocused();
+});
 test('trash: restoring in any ticking order puts a card back in its deck, purged rows leave the selection, a lost folder is said',async({page})=>{
  await open(page);const c1=plainCard('c1','d','카드 하나'),d=plainDeck('d','덱 하나',{folderId:'gone'}),entry=(id,o)=>({id,deletedAt:Date.now(),selection:[],folders:[],decks:[],cards:[],ratings:{},events:[],...o});
  const trash=[entry('t2',{decks:[{item:d,index:0}]}),entry('t1',{cards:[{item:c1,index:0,after:'',pos:1}]}),entry('t0',{decks:[{item:plainDeck('x','버릴 덱'),index:0}]}),entry('t3',{decks:[{item:plainDeck('y','떠돌이',{folderId:'gone'}),index:0}]})];
