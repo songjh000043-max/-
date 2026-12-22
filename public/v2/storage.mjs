@@ -2,8 +2,10 @@
 import {hash,validate} from './model.mjs';
 // Limits (2026-12-19 user '조각 한도래 — 비슷한 한도 다 찾아서 해결'): a Firestore document holds 1MiB, so a piece is at most 300KB of text and
 // a big file (video, sound, large photo: over 1MB) is cut in 900KB pieces instead — 3x fewer pieces, and existing photos keep their pieces.
-// The list of pieces (manifest) must fit one document too: ~170 bytes a piece, so 5000 pieces / 900KB of list leaves room under 1MiB.
-export const PART_LIMIT=300000,BIG_PART=900000,BIG_AT=1000000,MAX_BYTES=450*1024*1024,MAX_PARTS=5000,MANIFEST_MAX=900000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
+// The list of pieces (manifest) is ~190 bytes a piece; one document holds ~4700 — a longer list is stored in pieces itself (packManifest).
+// 2026-12-22 (Osmosis 1884장 · 사진 4700개+ → '사진 목록이 너무 깁니다'): the photo list is stored in pieces when it is long (packManifest),
+// so neither the list's size nor 5000 pieces caps the library any more — 20000 pieces, 450MB.
+export const PART_LIMIT=300000,BIG_PART=900000,BIG_AT=1000000,MAX_BYTES=450*1024*1024,MAX_PARTS=20000,MANIFEST_MAX=900000,INDEX_AT=600000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
 const bytes=x=>new TextEncoder().encode(x).length;
 const sections=['folders','decks','cards','ratings','events','trash','settings'];
 const ASCII=/^[\x00-\x7f]*$/;
@@ -28,8 +30,8 @@ export async function encode(s){
   if(performance.now()-lap>24){await new Promise(r=>setTimeout(r,0));lap=performance.now()}} // let taps through between photos
  // 2026-12-18: the part cap was 512 (app-only, not in firestore.rules) and a library of 472 photos hit it at 54MB of 64MB.
  // A photo costs ~240 bytes of manifest, so the 500KB manifest check is the real ceiling (~2000 photos); the message says which limit.
- const nParts=Object.keys(parts).length,mBytes=bytes(JSON.stringify(manifest)),mb=n=>(n/1048576).toFixed(1)+'MB';
- if(manifest.totalBytes>MAX_BYTES||nParts>MAX_PARTS||mBytes>MANIFEST_MAX)throw Error('무료 운영용 계정 저장 한도에 도달했습니다('+(manifest.totalBytes>MAX_BYTES?'용량 '+mb(manifest.totalBytes)+' / '+mb(MAX_BYTES):nParts>MAX_PARTS?'조각 '+nParts+' / '+MAX_PARTS+'개':'사진 목록이 너무 깁니다')+'). 기존 자료를 유지하고 JSON 백업을 저장하세요.');
+ const nParts=Object.keys(parts).length,mb=n=>(n/1048576).toFixed(1)+'MB';
+ if(manifest.totalBytes>MAX_BYTES||nParts>MAX_PARTS)throw Error('무료 운영용 계정 저장 한도에 도달했습니다('+(manifest.totalBytes>MAX_BYTES?'용량 '+mb(manifest.totalBytes)+' / '+mb(MAX_BYTES):'조각 '+nParts+' / '+MAX_PARTS+'개')+'). 기존 자료를 유지하고 JSON 백업을 저장하세요.');
  return{manifest,parts}
 }
 export function refsOf(manifest){
@@ -91,7 +93,6 @@ export async function stageRefs(previous,next,revision){
  }));
  for(const k of sections)manifest.sections[k]=await remap(manifest.sections[k]);
  for(const k of Object.keys(manifest.media))manifest.media[k]=await remap(manifest.media[k]);
- if(bytes(JSON.stringify(manifest))>MANIFEST_MAX)throw Error('저장 목록 한도 초과');
  refsOf(manifest);return{manifest,parts}
 }
 export function batchParts(changed){
@@ -99,6 +100,26 @@ export function batchParts(changed){
  for(const r of changed){const n=r.size+2048;if(batch.length&&(size+n>MAX_WRITE_BYTES||batch.length>=MAX_WRITES-1)){batches.push(batch);batch=[];size=0}batch.push(r);size+=n}
  if(batch.length)batches.push(batch);return batches
 }
+// The list as stored in its one document (1MiB cap). A short list is stored exactly as before (older app versions read it). A long one:
+// the photo list (manifest.media) is cut into pieces like any other data and the document keeps their refs in mediaIndex, media:{}.
+// Piece keys come from keyOf(i, sha) — named by their content, so an unchanged list is not written again. In memory and on the
+// device the list is always whole; only the server document is packed. An older app reading a packed list stops ('이미지 누락')
+// before it can save anything.
+export async function packManifest(manifest,keyOf){
+ if(bytes(JSON.stringify(manifest))<=INDEX_AT)return{stored:manifest,parts:[]};
+ const {media,...rest}=manifest,parts=[];
+ for(const [i,payload] of splitUtf8(JSON.stringify(media),PART_LIMIT).entries()){const digest=await hash(payload);parts.push({key:await keyOf(i,digest),payload,hash:digest,size:bytes(payload)})}
+ const stored={...rest,media:{},mediaIndex:parts.map(({key,hash,size})=>({key,hash,size}))};
+ if(bytes(JSON.stringify(stored))>MANIFEST_MAX)throw Error('저장 목록 한도 초과');return{stored,parts}
+}
+export const indexKeys=stored=>Array.isArray(stored?.mediaIndex)?stored.mediaIndex.map(r=>r.key):[];
+export async function unpackManifest(stored,read){
+ if(!Array.isArray(stored?.mediaIndex))return stored;
+ const text=await Promise.all(stored.mediaIndex.map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');return d.payload}));
+ const {mediaIndex,...rest}=stored,media=JSON.parse(text.join(''));if(!media||typeof media!=='object'||Array.isArray(media))throw Error('저장 목록 형식 오류');return{...rest,media}
+}
+// a piece key from its content: 78 digits, so it fits the chunk names firestore.rules allows
+export const contentDigits=async (i,digest)=>BigInt('0x'+await hash('mediaindex:'+i+':'+digest)).toString(10).padStart(78,'0');
 export async function manifestDigest(m){
  if(!m)return null;refsOf(m);
  const content=a=>a.map(r=>[r.hash,r.size]);
