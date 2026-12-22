@@ -105,7 +105,11 @@ function animateLibrarySort(previous){
  }
 }
 // A drag or other immediate interaction uses the final layout, not animated coordinates.
-main.addEventListener('pointerdown',()=>{cancelSortAnimation();cancelViewMotion()},{capture:true});
+// On the study screen the entering motion is only held while the finger is down: cancelling it there moved the button out from under the pointer (it was still 36px lower), so the release landed on the card and the click was lost — 돌아가기 pressed right after opening a deck did nothing.
+main.addEventListener('pointerdown',()=>{cancelSortAnimation();if(ctx.route!=='study'){cancelViewMotion();return}
+ for(const a of viewAnimations)a.pause();
+ const go=()=>{removeEventListener('pointerup',go,true);removeEventListener('pointercancel',go,true);setTimeout(()=>{for(const a of viewAnimations)if(a.playState==='paused')a.play()},0)};
+ addEventListener('pointerup',go,true);addEventListener('pointercancel',go,true)},{capture:true});
 function resetTransientUI(){
  cancelSortAnimation();cancelViewMotion();touchUI();activePointers.clear();cancelDrag?.();cancelShelf?.();stopCapture?.();
  setSidebar(false);
