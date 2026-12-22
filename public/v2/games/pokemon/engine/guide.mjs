@@ -35,8 +35,15 @@ export function journeyGuide(db, rs, summary) {
   }
   if (visit) return visit.hint;
   if (phase === 'starter') return '함께 떠날 첫 파트너 고르기';
-  if (phase === 'trainer') return `${stage.trainers[summary.trainerIdx].nameKo}에게 도전하기`;
-  if (phase === 'wild') return stage.trainers.length ? '탐험하며 다음 트레이너 찾기' : '야생 포켓몬 찾아보기';
+  // The counts the old progress chips carried; a road never tells when its next trainer turns up.
+  if (phase === 'trainer') {
+    return `${stage.trainers[summary.trainerIdx].nameKo}에게 도전하기 · 트레이너 ${summary.trainerIdx + 1}/${stage.trainers.length}`;
+  }
+  if (phase === 'wild') {
+    if (stage.trainers.length) return '탐험하며 다음 트레이너 찾기';
+    const need = stage.encounters?.targetWins || 0;
+    return need ? `야생 포켓몬 찾아보기 · ${Math.min(need, rs.stageProgress?.wildWins || 0)}/${need}` : '야생 포켓몬 찾아보기';
+  }
   if (phase === 'boss') return `${summary.rivalBattle ? '용식' : stage.boss.nameKo}에게 도전하기`;
   if (phase === 'wildBoss') return `${stage.wildBoss.nameKo} 포획에 도전하기`;
   if (phase === 'dialogue' || phase === 'afterDialogue') {

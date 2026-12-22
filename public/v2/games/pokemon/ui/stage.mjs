@@ -344,10 +344,11 @@ export function createStageUI(host, callbacks = {}) {
     }),
   );
 
-  // Route progress bar
-  const progressLabel = el('span', { class: 'pk-progress-label' });
-  const progressTrack = el('div', { class: 'pk-progress-track' });
-  const progressBar = el('div', { class: 'pk-progress-bar', hidden: true }, [progressLabel, progressTrack]);
+  // The bar under the menu: what to do next. Opens the story log.
+  const goal = el('strong', { class: 'pk-journey-goal' });
+  const guide = el('button', {
+    type: 'button', class: 'pk-progress-bar pk-journey', hidden: true, onClick: () => onOpenMenu('journey'),
+  }, [el('span', { class: 'pk-progress-label' }, ['다음 목표']), goal]);
 
   // Battle stage layers
   const bgImg = el('img', { class: 'pk-bg', alt: '', decoding: 'async', draggable: 'false' });
@@ -595,17 +596,12 @@ export function createStageUI(host, callbacks = {}) {
     el('strong', { class: 'pk-road-trainers-title' }, ['만났던 트레이너']),
     roadListEl,
   ]);
-  const goal = el('strong');
-  const guide = el('button', {
-    type: 'button', class: 'pk-journey', hidden: true, onClick: () => onOpenMenu('journey'),
-  }, [el('span', {}, ['스토리 가이드']), goal]);
   const viewRow = el('div', { class: 'pk-view-row' }, [viewportCard, roadPanel]);
   const controlsSlot = el('div', { class: 'pk-controls-slot' });
 
   const root = el('div', { class: 'pk-root' }, [
     headerBar,
     quickStrip,
-    progressBar,
     guide,
     viewRow,
     controlsSlot,
@@ -687,8 +683,6 @@ export function createStageUI(host, callbacks = {}) {
     } catch { /* keep clientWidth */ }
     const wide = width >= SIDE_PANEL_MIN_WIDTH;
     root.classList.toggle('is-wide', wide);
-    if (wide && guide.parentNode !== viewRow) viewRow.append(guide);
-    if (!wide && guide.parentNode !== root) root.insertBefore(guide, viewRow);
     // Room right of the 480px stage card, up to the host edge: 80px inside the 640px root + its margin.
     const room = 72 + Math.max(0, (width - root.clientWidth) / 2);
     if (wide) root.style.setProperty('--pk-side-w', `${Math.floor(Math.max(132, Math.min(184, room)))}px`);
@@ -1451,34 +1445,6 @@ export function createStageUI(host, callbacks = {}) {
         repelEl.hidden = false;
       } else {
         repelEl.hidden = true;
-      }
-    }
-    if (info.progress !== undefined) {
-      const prog = info.progress;
-      if (!prog) {
-        progressBar.hidden = true;
-      } else {
-        progressBar.hidden = false;
-        progressLabel.textContent = prog.label || '';
-        progressTrack.replaceChildren();
-        if (Array.isArray(prog.steps) && prog.steps.length) {
-          for (const st of prog.steps) {
-            const done = Boolean(st.done);
-            const active = Boolean(st.active);
-            const dot = el('span', {
-              class: `pk-step-dot ${done ? 'is-done' : ''} ${active ? 'is-active' : ''}`,
-              title: st.label || '',
-            }, [st.label || '']);
-            progressTrack.appendChild(dot);
-          }
-        } else {
-          const total = Math.max(1, Number(prog.total) || 1);
-          const cur = Math.max(0, Math.min(total, Number(prog.current) || 0));
-          const pct = typeof prog.pct === 'number' ? prog.pct : (cur / total) * 100;
-          const bar = el('div', { class: 'pk-progress-fill' });
-          bar.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
-          progressTrack.appendChild(el('div', { class: 'pk-progress-rail' }, [bar]));
-        }
       }
     }
   }

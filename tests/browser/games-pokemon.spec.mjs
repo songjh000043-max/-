@@ -2494,7 +2494,7 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   await expect(explore).toBeVisible();
   await expect(dialogue).not.toContainText('클리어');
   await expect(explore).toContainText('자유 탐험');
-  await expect(page.locator('.pk-progress-label')).not.toContainText('클리어');
+  await expect(page.locator('.pk-journey')).not.toContainText('클리어');
   await expect(page.locator('.pk-controls-slot')).not.toContainText('클리어');
 });
 

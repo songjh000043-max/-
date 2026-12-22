@@ -619,60 +619,6 @@ export async function mount(host, api) {
     return done && summary.phase === 'complete' && !roadVisit.clearedOnArrival;
   }
 
-  function buildProgressMeta(stage, summary, regionState) {
-    if (!stage) return null;
-    const ch = (db.story.chapters || []).find((c) => c.chapter === stage.chapter);
-    const fresh = freshRoadClear(regionState, summary);
-    const base = summary.roadCleared && !fresh
-      ? (stage.locationKo || stage.nameKo)
-      : summary.labelKo;
-    const label = ch ? `${stage.chapter}장 · ${base}` : base;
-    if (stage.type === 'route' || stage.type === 'gym' || stage.type === 'galactic') {
-      const steps = [];
-      const wildTarget = stage.encounters?.targetWins || 0;
-      // Roads with trainers show no wild count: when a trainer turns up is left to chance.
-      if (wildTarget > 0 && !(stage.trainers?.length && summary.road)) {
-        const wDone = Math.min(wildTarget, regionState.stageProgress?.wildWins || 0);
-        steps.push({
-          label: `야생 ${wDone}/${wildTarget}`,
-          done: wDone >= wildTarget,
-          active: summary.phase === 'wild',
-        });
-      }
-      const trLen = stage.trainers?.length || 0;
-      if (trLen > 0) {
-        const tDone = Math.min(trLen, regionState.stageProgress?.trainerIdx || 0);
-        steps.push({
-          label: `트레이너 ${tDone}/${trLen}`,
-          done: tDone >= trLen,
-          active: summary.phase === 'trainer',
-        });
-      }
-      if (stage.starterRival) {
-        const rDone = Boolean(regionState.stageProgress?.rivalDone);
-        steps.push({ label: '라이벌', done: rDone, active: Boolean(summary.rivalBattle) });
-      }
-      if (stage.boss) {
-        const bDone = Boolean(regionState.stageProgress?.bossDone);
-        steps.push({
-          label: stage.boss.nameKo || '보스',
-          done: bDone,
-          active: summary.phase === 'boss' && !summary.rivalBattle,
-        });
-      }
-      if (stage.wildBoss) {
-        const wbDone = summary.phase !== 'wildBoss' && Boolean(regionState.stageProgress?.wildBossDone);
-        steps.push({ label: stage.wildBoss.nameKo, done: wbDone, active: summary.phase === 'wildBoss' });
-      }
-      if (steps.length > 0) return { label, steps };
-    }
-    return {
-      label,
-      current: summary.current || 0,
-      total: Math.max(1, summary.total || 1),
-    };
-  }
-
   function flyDestination(rs) {
     if (!rs.currentFlyId) return null;
     const marker = devOn() && getDevFlyLocation(getSinnohMapInfo(), rs.currentFlyId);
@@ -712,7 +658,6 @@ export async function mount(host, api) {
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
         guide: rs.guideHidden ? '' : journeyGuide(db, rs, summary),
-        progress: devFlight ? null : buildProgressMeta(stage, summary, rs),
       });
     });
   }
