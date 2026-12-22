@@ -833,7 +833,7 @@ test('JSON attachment keeps the stated MCQ answer, accepts code fences and expla
  await page.locator('#workFile').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from('```json\n'+JSON.stringify([{type:'mcq',question:'Deltoid?',options:['Median','Axillary','Radial'],answer:2}])+'\n```')});
  await expect(page.locator('.cardrow')).toHaveCount(1);await expect(page.locator('.cardrow')).toContainText('Deltoid?'); // no review step: attached cards go straight in
  await expect(page.locator('.cardrow')).toHaveCount(1);
- await page.locator('[data-action="attach-file"]').click();await page.locator('#workFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'Q',back:'A',image:'q1.png'}]))});
+ if(!await page.locator('#workFile').count())await page.locator('[data-action="attach-file"]').click(); /* the panel stays open after a file went in: pressing 첨부 again would close it (the old close animation left the field there for a moment, which this test used to lean on) */await page.locator('#workFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{front:'Q',back:'A',image:'q1.png'}]))});
  await expect(page.locator('#toast')).toContainText('파일 이름은 쓸 수 없고');await expect(page.locator('.cardrow')).toHaveCount(1);await page.locator('[data-action="attachment-remove"]').click();if(await page.locator('#modalOK').isVisible())await page.locator('#modalOK').click();await expect(page.locator('.attachment-queue')).toHaveCount(0);await finishDeck(page)
 });
 
