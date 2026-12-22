@@ -528,6 +528,8 @@ async function quickEdit(ctx,s,c){
  const changed=['type','front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
  await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('카드가 변경되었습니다. 다시 수정해 주세요.');for(const [k,data] of Object.entries(fresh))state.media[k]??={data};state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
+ // the choices belong to the card as it is being studied (객관식으로 builds them for a 주관식 card): made from the stored card they came out empty
+ if(changed&&ctx.session===s){const v=current(ctx);s.choices=v?.type==='mcq'?choiceOrder(v,effectivePrefs(ctx).shuffleChoices):[];capture(s)}
  ctx.toast('카드를 수정했습니다.')
 }
 // The card as plain text for an AI chat: question, labs, choices, answer, explanation; tables become Markdown tables.
@@ -881,6 +883,9 @@ function playRevealNow(f,revealed){{const q=document.querySelector('.active-stud
  fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',f.type==='basic'?D*.6:D-60)}}
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
+ // 자동 이동: the second click of a double click lands on a choice of the card that has only just come in under the pointer — it must not answer a card nobody has read.
+ // Only a pointer on a choice within 0.3s of an automatic move: a choice tapped right after pressing 다음 still counts (2026-12-22), keys are aimed, and 정답 보기 right after 암기 완료 is how cards are flipped through.
+ if(e&&a==='study-choice'&&arrived?.auto&&arrived.s===s&&arrived.i===s.i&&performance.now()-arrived.t<300)return true;
  // the step past the last card grades the exam: with empty answers left it asks first (every way there: button, key, ›, swipe, 자동 이동)
  if(!s.busy&&!d.sure&&(a==='study-skip'||a==='study-next'&&s.rating)){const empty=examEnd(ctx,s);
   if(empty&&a==='study-skip'&&justArrived(s)){arrived.t=performance.now();return true} // still tapping
@@ -940,7 +945,7 @@ export async function studyAction(ctx,d,b,e){
   if(a==='study-exit'){ // leave at once, save behind: waiting for the save (whole library to IndexedDB) first held the 돌아가기 tap ~0.3s (user 2026-12-18 '돌아가기 렉')
    const saving=persist(ctx,{draw:false,later:300});s.clock=0;ctx.session=null;const to=s.returnRoute==='favorites'?'favorites':'home';ctx.go(to);
    saving.catch(err=>ctx.fail?.(err));Promise.allSettled([saving,...running]).then(()=>setTimeout(()=>{if(ctx.route===to&&!ctx.session&&ctx.canAdoptRemote?.())ctx.draw()},0)).catch(err=>ctx.fail?.(err));return true} // the tiles then show the saved place
-  if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,s.mode,s.deckId,{preserveOrder:true,restart:true,folderId:s.folderId||null});return true}
+  if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,!s.mode||s.mode==='continue'?'restart':s.mode,s.deckId,{preserveOrder:true,restart:true,folderId:s.folderId||null});return true} // 'continue' would skip every card already rated: the run ended after one card
   // finished screen (deck): every card the deck has marked 다시 보기, and 'reset the deck's study record, then start over' (user 2026-12-11; replaces 처음부터 다시 보기)
   if(a==='study-deck-continue'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'continue');return true}
   if(a==='study-deck-missed'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'missed');return true}
@@ -1004,7 +1009,7 @@ export async function studyAction(ctx,d,b,e){
   default:paint=false
   }
   if(rated){s.rating=rated;s.ratingTrigger=a==='study-rate'?'memorized':'correct';s.results[c.id]=rated}else if(!s.rating)s.ratingTrigger=''
-  if(s.i!==previous.i)arrived={s,i:s.i,t:performance.now()};
+  if(s.i!==previous.i)arrived={s,i:s.i,t:performance.now(),auto:!!d.auto};
   if(s.complete)await settleSaves(); // the finished screen counts from the saved record
   if(s.complete&&!s.batchGraded)await gradeBatch(ctx,s);
   // Paint first, save after: saving copies and writes the whole library (photos included) and on an iPhone that took long enough to show as a pause
@@ -1015,10 +1020,10 @@ export async function studyAction(ctx,d,b,e){
   if(advance){autoNext=persist(ctx,{rating:rated,draw:false,later:nextIndex(ctx,s)>=s.ids.length?0:420}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
   else if(lazy){const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)} // just moving between cards: the position is saved a moment later, once — so cards can be flipped through back to back
   else await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
- }catch(err){if(ctx.session===s){Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
+ }catch(err){if(ctx.session===s){for(const k of ['batchGraded','batchReview','batchSeen'])if(!(k in previous))delete s[k]; /* the exam was not graded after all: left set, the next try skipped grading and showed 0% */Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
  if(ctx.session===s&&ctx.route==='study'&&paint){
   // Auto-advance: go straight to the next card — no flash of the graded state or the 다시 보기/암기 완료 buttons.
-  if((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();if(autoSlide)await autoSlide;else await studyAction(ctx,{action:'study-next'}); /* the same turn as › (animateView) */return true}
+  if((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger)){cancelAuto();if(autoSlide)await autoSlide;else await studyAction(ctx,{action:'study-next',auto:'1'}); /* the same turn as › (animateView) */return true}
   if(!painted)paintNow()}
  return true
 }
@@ -1095,6 +1100,7 @@ function flushKey(ctx){if(!queuedKey||handlingKey||ctx.session?.busy)return;cons
 let keyDownAt=0;
 export async function studyKey(ctx,e){
  if(ctx.route==='study'&&ctx.session?.jumpOpen&&e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();await studyAction(ctx,{action:'study-jump-close'});return}
+ if(ctx.route==='study'&&ctx.session?.jumpOpen&&!e.target?.closest?.('input,textarea'))return; // the card list covers the card: R·E·W must not rate the card behind it
  if(e.repeat&&ctx.route==='study'&&ctx.session&&!ctx.locked&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')&&!e.target?.closest?.('input:not([type=checkbox]),textarea,select,[contenteditable=true]')){const k=bindings(ctx.state.settings),act=Object.keys(k).find(x=>k[x]===eventCode(e));if(act==='next'||act==='previous'){e.preventDefault();if(keyHold&&keyHold.code===holdCode(e)){keyHold.last=performance.now();if(keyHold.started)return;clearTimeout(keyHold.timer)}if(performance.now()-keyDownAt>=HOLD_WAIT-60)studyKeyRepeat(ctx,act==='next'?1:-1)}return}
  if(!e.repeat)keyDownAt=performance.now();
  if(ctx.route!=='study'||ctx.locked||!ctx.session||e.repeat||e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
@@ -1203,7 +1209,7 @@ function pinTick(){pinQueued=false;const head=document.querySelector('.active-st
  // Only when an outer box scrolls instead (sticky would be trapped) do we pin by hand.
  let own=null;for(let e=head.parentElement;e&&e!==document.body;e=e.parentElement){if(/(auto|scroll|hidden|clip)/.test(getComputedStyle(e).overflowY)){own=e;break}}
  let outer=false;if(own)for(let e=own.parentElement;e&&e!==document.body;e=e.parentElement){if(e.scrollTop>0&&/(auto|scroll)/.test(getComputedStyle(e).overflowY)){outer=true;break}}
- const viaSticky=!!own&&own.scrollHeight>own.clientHeight+1&&!outer&&scrollY<=0; // an outer box (or the page) is scrolled: sticky in `own` cannot follow thathead.classList.toggle('pin-js',!viaSticky);
+ const viaSticky=!!own&&own.scrollHeight>own.clientHeight+1&&!outer&&scrollY<=0; // an outer box (or the page) is scrolled: sticky in `own` cannot follow that, so the head is pinned by hand below (on top of the CSS sticky, which then has nothing to do)
  let hh=0;if(viaSticky){if(head.dataset.pin){head.removeAttribute('data-pin');head.style.transform=''}if(innerWidth>850){const t=-(parseFloat(getComputedStyle(own).paddingTop)||0)+'px';if(head.style.top!==t)head.style.top=t} /* sticky stops at the scroller's padding edge: pull it up to the real edge so no text shows above it */const st=own.scrollTop>0;head.classList.toggle('stuck',st);hh=st?head.getBoundingClientRect().height:0}
  else{const body=head.parentElement.getBoundingClientRect();hh=pin(head,vis,body.bottom)}
  // the count pill can sit in its own scroller (photo questions: the choices column scrolls by itself) — measure ITS clipping ancestors,
@@ -1335,7 +1341,8 @@ function peekHTML(ctx,c){if(!c)return '<div class="peek-end"><b>✓</b><span>학
  return '<div class="peek-head"><span class="tag">'+typeNames[c.type]+'</span></div><div class="peek-body'+(c.type==='mcq'||c.type==='text'||c.type==='image'?'':' peek-center')+'">'+img+'<div class="peek-prompt">'+front+'</div>'+(c.type==='mcq'?'<div class="peek-choices">'+ord.map((k,n)=>'<div class="peek-choice"><span>'+(n+1)+'</span>'+esc((c.options||[])[k]||'')+'</div>').join('')+'</div>':'')+'</div>'}
 // Flashcards: a tap on the card itself shows the answer, another tap shows the question again (user 2026-12-13)
 export function bindFlashTap(ctx){const q=document.querySelector('.active-study>.study-stage>.question.study-type-image.no-photo');if(!q||document.querySelector('.active-study #studyAnswer:not([disabled])'))return; // a 주관식 card without a photo: tap = 정답 ↔ 문제 (the answer box, when on, takes the taps)
-if(batchOf(ctx.state,current(ctx))&&!ctx.session?.submitted)return; // 시험 모드: tapping must not show the answer before the endq.classList.add('flash-tap');
+if(batchOf(ctx.state,current(ctx))&&!ctx.session?.submitted)return; // 시험 모드: tapping must not show the answer before the end
+ q.classList.add('flash-tap');
  q.addEventListener('click',e=>{const s=ctx.session,c=current(ctx);if(!s||s.busy||s.complete||!['basic','text','image'].includes(c?.type)||e.target.closest('button,a,input,textarea,select,img,video,audio,.av-slot,summary,details,[data-action],[role=button],.stem-photo,[contenteditable]')||getSelection()?.toString())return;studyAction(ctx,{action:s.submitted?'study-retry-card':'study-submit'}).catch(ctx.fail)})}
 export function bindStudySwipe(ctx){ctx.swipeTo=null;const q=document.querySelector('.active-study>.study-stage>.question'),wrap=q?.closest('.active-study');if(!q||!wrap||innerWidth>850&&!('ontouchstart' in window))return;let st=null,peek=null,peekDir=0,peekId=null;
  const handOver=()=>{const pq=peek?.querySelector('.question');ctx.peekFit=pq&&peekId?{id:peekId,style:pq.getAttribute('style')||''}:null}; // the real card starts with exactly the stand-in's fitted sizes
