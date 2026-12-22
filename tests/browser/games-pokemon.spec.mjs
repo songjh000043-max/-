@@ -330,13 +330,16 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     range.selectNodeContents(el);
     return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
   });
-  for (let i = 0; i < 8; i++) {
+  // A click finishes a line that is still typing and only then goes on, so wait for each line to be done.
+  await page.evaluate(() => document.fonts.ready);
+  for (let n = 1; n <= 8; n++) {
+    await expect(dialogue).toContainText(`${n} / 25`);
+    await expect(dialogue).toHaveClass(/is-ready/);
+    if (n === 8) await expect(dialogue).toContainText('세계로 뛰어들어라');
     lineCounts.add(await dialogueLines());
     await dialogue.click();
     expect((await dialogue.boundingBox()).height).toBeCloseTo(initialHeight, 0);
   }
-  await expect(dialogue).toContainText('세계로 뛰어들어라');
-  await dialogue.click();
   await expect(dialogue).toContainText('축복TV 방송');
   lineCounts.add(await dialogueLines());
   expect((await dialogue.boundingBox()).height).toBeCloseTo(initialHeight, 0);
