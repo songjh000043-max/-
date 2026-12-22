@@ -716,6 +716,10 @@ function renderBattleRoot(ctx, isWild) {
   const lowPoints = Boolean(ctx.lowPointsMsg);
   const fightHint = ctx.devMode ? '기술 선택 · 0 P' : (lowPoints ? '1 P 필요' : '기술 선택 · 1 P');
 
+  // Facility battles without a bag (`battle.special.noBag`) and with a retire button (`onForfeit`).
+  const noBag = ctx.battle?.special?.noBag === true;
+  const forfeit = noBag && typeof ctx.onForfeit === 'function';
+
   const pad = el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
     el('button', {
       type: 'button',
@@ -729,11 +733,11 @@ function renderBattleRoot(ctx, isWild) {
     el('button', {
       type: 'button',
       class: 'pk-btn pk-cmd-btn',
-      disabled,
+      disabled: disabled || noBag,
       onClick: () => ctx.onSetSubView?.('bag'),
     }, [
       el('strong', {}, ['가방']),
-      el('small', {}, ['볼 · 회복']),
+      el('small', {}, [noBag ? '여기서는 쓸 수 없음' : '볼 · 회복']),
     ]),
     el('button', {
       type: 'button',
@@ -747,12 +751,12 @@ function renderBattleRoot(ctx, isWild) {
     el('button', {
       type: 'button',
       class: 'pk-btn pk-cmd-btn',
-      disabled: disabled || !isWild,
-      title: isWild ? '야생 배틀에서 도망치기' : '트레이너 배틀에서는 도망칠 수 없어요',
-      onClick: () => ctx.onBattleAction?.({ type: 'run' }),
+      disabled: disabled || (!isWild && !forfeit),
+      title: forfeit ? '이번 도전을 그만두기' : isWild ? '야생 배틀에서 도망치기' : '트레이너 배틀에서는 도망칠 수 없어요',
+      onClick: () => (forfeit ? ctx.onForfeit() : ctx.onBattleAction?.({ type: 'run' })),
     }, [
-      el('strong', {}, ['도망']),
-      el('small', {}, [isWild ? '야생 이탈' : '도망칠 수 없음']),
+      el('strong', {}, [forfeit ? '기권' : '도망']),
+      el('small', {}, [forfeit ? '도전 그만두기' : isWild ? '야생 이탈' : '도망칠 수 없음']),
     ]),
   ]);
   const devRow = renderDevRow(ctx, { skip: true });

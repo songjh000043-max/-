@@ -356,7 +356,8 @@
    "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "frontier"
    ],
    "stageIds": [
     "pg_fight_area",

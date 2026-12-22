@@ -45,6 +45,7 @@ import { getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../engine/po
 import { getPokemonSprite, hasShinySprite } from './assets.mjs';
 import { habitatLines } from './habitats.mjs';
 import { TM_PRICE, buyMachine, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
+import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView, loadSinnohMapInfo } from './town_map.mjs';
 
@@ -4719,6 +4720,28 @@ function cardRank(badgeCount, cleared) {
   return { cls: 'rank-normal', label: '도전자' };
 }
 
+/** Silver / gold commemorative print (`none` = not yet); styled by ui/frontier.mjs. */
+export function printMedal(print) {
+  const text = PRINT_KO[print] ? `${PRINT_KO[print]}프린트` : '아직 없음';
+  return el('span', { className: `pk-fr-medal is-${print}` }, [el('i', { 'aria-hidden': 'true' }), text]);
+}
+
+/** Battle Frontier commemorative prints (hidden until the Frontier has been open to this player). */
+function frontierPrints(regionState) {
+  const f = regionState?.frontier;
+  if (!f?.prints || !(regionState.championCleared || Object.values(f.best || {}).some(Boolean))) return null;
+  return el('div', { className: 'pk-stack', style: { gap: '6px' }, dataset: { pkPrints: '1' } }, [
+    el('strong', { text: '배틀프런티어 기념프린트', style: { fontSize: '14px' } }),
+    el('div', { className: 'pk-fr-prints' }, FACILITY_IDS.map((id) => {
+      const print = f.prints[id] || 'none';
+      return el('div', { dataset: { pkPrint: `${id}:${print}` } }, [
+        el('span', { className: 'pk-xs pk-muted', text: FACILITIES[id].nameKo }),
+        printMedal(print),
+      ]);
+    })),
+  ]);
+}
+
 export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = {}) {
   const badges = getRules(db).badges || [];
   const badgeCount = getBadgeCount(regionState);
@@ -4831,6 +4854,7 @@ export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = 
         badgeCase,
         badgeCaption,
       ]),
+      frontierPrints(regionState),
       hofEl,
     ],
   });
