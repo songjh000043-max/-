@@ -349,7 +349,7 @@ test('remote history pagination preserves descending revisions and requests the 
  const remote=makeRemote(api,null,'u');assert.deepEqual(await remote.listHistory({before:8,limit:41}),[{revision:7,savedAt:123,decks:2,cards:3}]);assert.deepEqual(calls[0].slice(1),[['order','revision','desc'],['after',8],['limit',41]]);
 });
 
-import {libraryStats,colorFilterOptions} from '../public/v2/library-ui.mjs';
+import {libraryStats,colorFilterOptions,openRun,recentFolder} from '../public/v2/library-ui.mjs';
 test('library stats count descendants once and use evaluated cards rather than views or event count',()=>{
  const s={folders:[{id:'p',parentId:null},{id:'c',parentId:'p'},{id:'other',parentId:null}],decks:[{id:'a',folderId:'p'},{id:'b',folderId:'c'},{id:'d',folderId:'other'}],cards:[{id:'1',deckId:'a'},{id:'2',deckId:'b'},{id:'3',deckId:'b'},{id:'4',deckId:'b'},{id:'5',deckId:'d'}],ratings:{'1':'known','2':'missed','3':'seen','5':'known'}};
  assert.deepEqual(libraryStats(s,'p'),{decks:2,cards:4,rated:2,pct:50});
@@ -872,3 +872,16 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
 
 test('search colour filter: names, only colours in use, hidden when there are none',()=>{const o=(...c)=>colorFilterOptions({folders:[],decks:c.map(color=>({color}))});
  assert.deepEqual(o('none','none'),[]);assert.deepEqual(o('#526D9A','none','#FFCA47').map(x=>x[1]),['색상 없음','노랑','남색']);assert.deepEqual(o('#123456').map(x=>x[1]),['직접 고른 색']);assert.deepEqual(o('#123456','#654321').map(x=>x[1]),['직접 고른 색 1','직접 고른 색 2']);assert.equal(M.PALETTE.every(c=>!/직접/.test(o(c)[0][1])),true)});
+
+test('openRun: a finished deck still has a run only while something in it is left — an ungraded answer or a 처음부터 run in the middle',()=>{
+ const cards=['a','b','c'].map(id=>({id,deckId:'d'})),st=(se,o={})=>({decks:[{id:'d',studySettings:{gradingMode:o.mode||'individual'}}],cards,ratings:o.ratings||{a:'known',b:'known',c:'missed'},settings:{sessions:{d:{ids:['a','b','c'],i:1,mode:'restart',attempts:{},results:{},...se}}}});
+ assert.deepEqual(openRun(st({}),'d'),{at:2,total:3,given:0});assert.equal(openRun(st({complete:true}),'d'),null);assert.equal(openRun(st({i:0}),'d'),null);
+ assert.equal(openRun(st({mode:'continue'}),'d'),null);assert.equal(openRun(st({i:2,results:{a:'known',b:'known',c:'known'}}),'d'),null);assert.equal(openRun(st({},{ratings:{a:'known'}}),'d'),null); // unchecked cards left: ▶ goes by those
+ const wrote={mode:'continue',attempts:{a:{answer:'x',submitted:false}}};assert.equal(openRun(st(wrote),'d'),null);assert.deepEqual(openRun(st(wrote,{mode:'batch'}),'d'),{at:2,total:3,given:1});assert.equal(openRun(st({...wrote,batchGraded:true},{mode:'batch'}),'d'),null);
+});
+
+test('recentFolder: the last folder leads until a deck is studied on its own or the folder is gone',()=>{
+ const s=(o={})=>({folders:[{id:'f',parentId:null}],decks:[{id:'d',folderId:'f'},{id:'x',folderId:null}],cards:[{id:'c',deckId:'d'},{id:'y',deckId:'x'}],events:[{id:'c',time:120}],settings:{sessions:{}},...o}),last={id:'f',at:100};
+ assert.equal(recentFolder(s(),last).folder.id,'f');assert.equal(recentFolder(s(),last).time,120);assert.equal(recentFolder(s({folders:[]}),last),null);assert.equal(recentFolder(s(),null),null);
+ assert.equal(recentFolder(s({events:[{id:'y',time:130}]}),last),null);assert.equal(recentFolder(s({settings:{sessions:{d:{savedAt:130}}}}),last),null);
+});

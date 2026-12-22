@@ -310,7 +310,7 @@ html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#59
 /* Phone list view is intentionally denser than the card grid. Keep all actions and
    accessible counts; use compact two-line rows instead of full-width card stacks. */
 @media(max-width:600px){
- .deckgrid.library-list{gap:0;border-radius:9px;overflow:hidden}
+ .deckgrid.library-list{gap:0;overflow:hidden}
  .library-list .decktile{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-areas:"intro intro" "progress actions";column-gap:8px;row-gap:2px;padding:3px 8px 5px;border-left-width:3px;align-items:center}
  .library-list .deck-intro{grid-area:intro;gap:0}
  .library-list .decktile .tilehead{gap:0;min-height:30px}
@@ -406,7 +406,7 @@ html[data-theme=dark] .folder-symbol{background:#514325;color:#ffda76}
 .decktile .tilehead h3{font-weight:700}
 .foldertile{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--soft-shadow)}
 .folder-open{border:0;background:transparent}
-.library-list{border:1.5px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}
+.library-list{border:1.5px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:hidden}
 .library-list .decktile,.library-list .foldertile{border:0;border-bottom:1.5px solid var(--line);border-radius:0;box-shadow:none}
 .library-list .decktile{border-left:4px solid var(--item-color)}
 .library-list .decktile:last-child,.library-list .foldertile:last-child{border-bottom:0}
@@ -460,7 +460,6 @@ dialog::backdrop{background:#15273c70}
  .library-list .decktile:hover,.library-list .foldertile:hover{box-shadow:none}
 }
 @media(max-width:600px){
- .deckgrid.library-list{border-radius:16px}
  .library-list .decktile{border-left-width:3px}
  .library-list .decktile .tilehead .icon{border-radius:10px}
  .home-heading .home-stats{font-size:11px}
@@ -1379,7 +1378,6 @@ body[data-route=study] main{overflow-x:clip}
  .unified-tools .history-tool,.unified-tools [data-action="work-export"]{padding-inline:10px}
 }
 /* small phones: the deck tile head keeps room for the title (export lives in deck editing / selection there) */
-@media(max-width:480px){.decktile .tilehead [data-action="deck-export"]{display:none}}
 .batch-actions{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .summary-view .summary-copy{justify-content:center}
 @media(max-width:600px){.batch-head{flex-direction:column;align-items:stretch;gap:10px}.batch-actions{justify-content:stretch}.batch-actions>button{flex:1}}
@@ -1452,7 +1450,7 @@ body[data-route=study] main{overflow-x:clip}
 .deckgrid:not(.library-list) .decktile .tilehead{flex-wrap:wrap;align-items:center;row-gap:0}
 .deckgrid:not(.library-list) .decktile .tilehead .deck-title-group{flex:1 1 calc(100% - 46px);align-items:baseline;flex-wrap:wrap;column-gap:6px;row-gap:0;overflow:visible}
 .deckgrid:not(.library-list) .decktile .tilehead .deck-title-group h3{white-space:normal;overflow:hidden;text-overflow:clip;overflow-wrap:anywhere;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;font-size:16px}
-.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:32px;height:32px;min-height:32px;padding:6px;margin-top:2px}
+.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:clamp(28px,calc(100%/11),32px);height:32px;min-height:32px;padding:6px 0;margin-top:2px} /* ☆ + the ten of the 덱 메뉴 on one line */
 .deckgrid:not(.library-list) .decktile .tilehead>.icon[data-action="star"]{margin-left:auto}
 .deckgrid:not(.library-list) .decktile .tilehead>.grip{align-self:flex-start;margin-top:1px}
 /* 다른 덱에서 가져오기: 내 드라이브 / 공유 드라이브를 별도 칸으로 */
@@ -1509,8 +1507,8 @@ body[data-route=study] main{overflow-x:clip}
  .deckgrid.library-list .deck-description[contenteditable]+.deck-desc-pop{display:none}
  .deckgrid.library-list{overflow:visible}
  /* the list no longer clips (so the drop-down can show): round the end rows themselves */
- .deckgrid.library-list>.decktile:first-child{border-top-left-radius:16px;border-top-right-radius:16px}
- .deckgrid.library-list>.decktile:last-child{border-bottom-left-radius:16px;border-bottom-right-radius:16px}
+ .deckgrid.library-list>.decktile:first-child{border-top-left-radius:calc(var(--radius) - 1px);border-top-right-radius:calc(var(--radius) - 1px)}
+ .deckgrid.library-list>.decktile:last-child{border-bottom-left-radius:calc(var(--radius) - 1px);border-bottom-right-radius:calc(var(--radius) - 1px)}
 }
 /* Deck descriptions (user 2026-12-11): line breaks show as typed; at most 2 lines, then "…" (list rows: 1 line, or 2 when any deck in the list needs 2 — app
    markClampedDescriptions sets .desc-two so every row keeps the same height). The full text drops down on hover when cut. Editing shows everything. */
@@ -2116,7 +2114,7 @@ body[data-route=study] main{overflow-x:clip}
 .tile-pop .pop-item small{margin-left:auto;font-weight:700}
 /* ===== Phone deck row: one line [⋮⋮ 제목 · 설명… n/m 三] + [진행 ── ▶ 학습 · 오답] (2026-12-12 '설명 옆으로, 날씬하게') ===== */
 @media(max-width:850px){
- .deckgrid.library-list .decktile{padding:6px 8px 8px calc(10px - var(--stripe,0px))!important;row-gap:5px!important}
+ .deckgrid.library-list .decktile{padding:6px 8px 0 calc(10px - var(--stripe,0px));row-gap:5px!important;padding-bottom:calc(8px + var(--tray-room));grid-template-rows:max-content} /* max-content: the name line keeps its height while the row's own height is animated (it bobbed 10px) */
  /* first line, always: [☐][이름 …][n / m]. The count is pinned to its right end (--count = its letters); a description shares the line while it has
     room for a few words, else it goes under the title — the '·' hangs outside its left edge, so there it is clipped away */
  .deckgrid.library-list .decktile .deck-intro{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 6px;min-width:0;min-height:0;position:relative;overflow:hidden;padding-right:calc(var(--count,5)*6.4px + 6px)}
@@ -2529,7 +2527,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 @container (max-width:1000px){@media(min-width:851px){.foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto 70px;grid-template-areas:"intro buttons side" "progress progress side";column-gap:12px;row-gap:5px}
  .foldergrid.library-list .foldertile>.folder-open{grid-area:intro;min-height:30px!important}}}
 @media(max-width:850px){
- .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"intro intro intro" "progress buttons side";column-gap:5px;row-gap:5px;padding:6px 8px 8px 4px!important;border-left-width:3px}
+ .foldergrid.library-list .foldertile{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"intro intro intro" "progress buttons side";column-gap:5px;row-gap:5px;padding:6px 8px calc(8px + var(--tray-room)) 4px!important;border-left-width:3px}
  .foldergrid.library-list .foldertile>.folder-open{grid-area:intro;padding-left:4px}.foldergrid.library-list .foldertile>:is(.compact-progress,.no-cards){margin-left:30px;margin-right:3px}
  .foldergrid.library-list .foldertile .folder-open h3{font-size:15px}
  .foldergrid.library-list .foldertile .folder-art,.foldergrid.library-list .foldertile .folder-open>svg{width:22px!important;height:22px!important}
@@ -2639,7 +2637,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .pos-nav>.study-arrow .study-key.key-bind kbd{font-size:10.5px;color:var(--ink);opacity:.62}
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:7"]){--tw:calc(7*var(--tb) + 14px)}
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:8"]){--tw:calc(8*var(--tb) + 14px)}
-@media(max-width:850px){.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:6"],>.row-actions[style="--n:7"],>.row-actions[style="--n:8"]){--tb:min(50px,calc((100vw - 56px)/7))}.library-list .row-actions>button::after{font-size:10px}}
 .active-study .study-type-image .exp-drop>summary .exp-key{min-height:0;height:auto;width:auto;box-shadow:none;cursor:pointer;margin-left:6px;display:inline-flex;align-items:center}
 .active-study .study-type-image .exp-drop>summary .exp-key:hover{border-color:var(--sky,#3a95e0);color:var(--ink)}
 .active-study .study-type-image .exp-drop>summary .exp-key kbd{font:inherit;border:0;background:none;padding:0;box-shadow:none;color:inherit}
@@ -2648,7 +2645,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 /* tray: the row stays clipped while its content slides back, and the title fades as it slides away (user 2026-12-19 '제목이 사라질 때 애니 이상해') */
 .library-list :is(.decktile,.foldertile).tray-closing{overflow:clip}
 .library-list :is(.decktile,.foldertile)>:is(.deck-intro,.folder-open){transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .22s ease}
-.library-list :is(.decktile,.foldertile).more-open>:is(.deck-intro,.folder-open){opacity:0}
 /* no blue ring around a row whose study buttons are out */
 .library-list .decktile.study-open{box-shadow:none!important}
 .drag-layout{position:fixed;inset:0;z-index:1000;pointer-events:none!important;overflow:visible!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important;display:block!important}
@@ -2722,8 +2718,22 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .selectionbar .sel-ib:disabled{opacity:.4}
 .selectionbar .sel-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .selectionbar .with-icon{min-height:38px;border-radius:var(--control-radius)}
-@media(max-width:600px){.selectionbar .sel-ib{width:36px;height:36px;min-height:36px}.selectionbar .sel-tools{gap:5px}}
-@media(max-width:600px){.selectionbar .with-icon{min-height:36px;padding:0 10px;font-size:13px}}
+@media(max-width:600px){.selectionbar .with-icon{min-height:36px;padding:0 10px;font-size:13px}
+ /* phone: [n개 선택 · 전체 선택 · ✕] over the rest, each with its name under it like the 덱 메뉴; on 홈 it takes the tool row's place (2026-12-23) */
+ .selectionbar:has(>.sel-tools){display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;padding:4px 6px 6px}
+ .selectionbar:has(>.sel-tools)>strong{order:1;flex:1;padding-left:8px}
+ .selectionbar>.sel-tools{display:contents}
+ .selectionbar>.sel-tools::before{content:"";order:2;flex:0 0 100%;height:0}
+ .selectionbar .sel-tools>.sel-ib{order:3;flex:1 1 36px;min-width:0;width:auto;height:48px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+ .selectionbar .sel-tools>.sel-ib::after{content:attr(data-tray);font-size:10px;font-weight:700;line-height:1.1;letter-spacing:-.03em;white-space:nowrap;color:var(--muted)}
+ .selectionbar .sel-tools>.sel-ib:is([data-head],[data-end]){order:1;flex:none;height:36px;min-height:36px}
+ .selectionbar .sel-tools>[data-head]{flex-direction:row;padding:0 10px;gap:5px}
+ .selectionbar .sel-tools>[data-head]::after{font-size:12.5px;letter-spacing:0;color:inherit}
+ .selectionbar .sel-tools>[data-end]{width:40px}
+ .selectionbar .sel-tools>[data-end]::after{content:none}
+ .selectionbar .sel-sep{display:none}
+ .sticky-tools:has(>.selectionbar)>.library-toolbar{display:none}
+}
 /* 주관식 answer box on/off beside 정답 보기 (2026-12-19) */
 .study-middle.has-type-toggle{grid-template-columns:auto minmax(0,1fr)!important}
 .type-toggle-wrap{flex:none}
@@ -2741,7 +2751,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 }
 @container (max-width:1000px){@media(min-width:851px){.foldergrid.library-list .foldertile>input[data-select]{top:20px}}}
 @media(max-width:850px){.foldergrid.library-list .foldertile>input[data-select]{top:10px;transform:none;left:10px}}
-@media(max-width:600px){.selectionbar .sel-tools{gap:2px;flex-wrap:nowrap}.selectionbar .sel-ib{width:31px;height:34px;min-height:34px}.selectionbar .sel-ib svg{width:18px;height:18px}.selectionbar .sel-sep{display:none}}
 @media(max-width:850px){.foldergrid.library-list .foldertile>input[data-select]~.folder-open{padding-left:34px}}
 @media(max-width:850px){.active-study .study-dock .study-middle.has-type-toggle>.type-toggle-wrap{flex:0 0 56px!important;width:56px}.active-study .study-dock .study-middle.has-type-toggle>.type-toggle-wrap .type-toggle{width:56px;justify-content:center;padding:0}}
 .type-toggle.on{background:var(--sky-soft)!important;color:var(--brand)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--sky) 60%,transparent)}
@@ -2767,8 +2776,22 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .library-list .folder-open>.grow>p{flex:none}
 .library-list .folder-open>.grow>h3{flex:0 1 auto;min-width:2.5em}
 }
-/* phone: the open tray covers the row, the rest fades out of the way */
-@media(max-width:850px){.library-list :is(.decktile,.foldertile)>:not(.row-actions){transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}.library-list :is(.decktile,.foldertile).more-open>:not(.row-actions){opacity:0}}
+/* phone: the first line (the name) stays; the tray takes the place of the line under it, as wide as the row, and the row grows by what the tray
+   needs beyond that line (--tray-room follows the swipe, then settles). Up to 7 icons in one line, more in two (2026-12-23) */
+@media(max-width:850px){
+ .library-list{overflow:clip}
+ .library-list :is(.decktile,.foldertile){--tw:100%!important;--tray-room:min(var(--tray-grow),-.5*var(--sx,0px));--tray-grow:24px}
+ .library-list :is(.decktile,.foldertile):has(>.row-actions.two-lines){--tray-grow:78px}
+ .library-list :is(.decktile,.foldertile).swiping{transition:none}
+ .library-list :is(.decktile,.foldertile)>:not(.row-actions){transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+ .library-list :is(.decktile,.foldertile):is(.more-open,.swiping)>:is(.deck-intro,.folder-open){transform:none}
+ .library-list :is(.decktile,.foldertile).more-open>:not(.row-actions,.deck-intro,.folder-open){opacity:0;pointer-events:none}
+ .library-list .row-actions{grid-area:2/auto/auto/auto;top:0;bottom:auto;width:auto;left:0;padding:0 4px;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px 0}
+ .library-list .row-actions.two-lines{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .library-list .row-actions.two-lines[style="--n:8"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .library-list .row-actions>button{width:auto;height:52px;gap:2px;padding:2px 0}
+ .library-list .row-actions>button::after{letter-spacing:-.03em}
+}
 @media(min-width:851px){
  #shell{min-height:calc(100dvh - var(--header-h,70px))}
  aside{top:var(--header-h,70px);height:calc(100dvh - var(--header-h,70px))}
@@ -2832,7 +2855,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .recent-label{flex:none;font-size:11.5px}.recent-label svg{width:13px;height:13px;align-self:center}
 /* the name keeps its room; when under 80px is left the path wraps to a second line, which is clipped */
 .recent-text{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;flex:1;min-width:0;height:21px;overflow:hidden}
-.recent-name{flex:0 1 auto;min-width:0;max-width:100%;font-size:14.5px;line-height:21px}
+.recent-name{flex:0 1 auto;min-width:0;max-width:100%;font-size:14.5px;line-height:21px}.recent-name svg{width:15px;height:15px;margin-right:4px;vertical-align:-2px;color:var(--muted)}
 .recent-path{flex:1 1 80px;min-width:0;font-size:11.5px;line-height:21px}
 .recent-study>.progress-track{height:12px}
 .recent-buttons{gap:6px}
@@ -2842,7 +2865,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 @media(max-width:850px){.recent-study{margin-bottom:8px}.recent-name{font-size:14px}.recent-path{display:none}.recent-buttons button{min-height:30px;padding:0 9px}.recent-buttons .study-main,.recent-buttons .review-red{min-width:0}}
 /* 덱 메뉴 hover names (2026-12-19) */
 .float-tip{position:fixed;z-index:2000;max-width:min(320px,calc(100vw - 12px));word-break:keep-all;padding:5px 9px;border-radius:9px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px -6px #0006;animation:dc-tip-in .12s ease-out}
-.deck-random.is-on{color:var(--sky-ink)}
+:is(.deck-random,.deck-exam).is-on{color:var(--sky-ink)}
 /* ☆ shows its key (D) under it, the same keycap as ‹ › (2026-12-19 '즐겨찾기 밑에 단축키') */
 .active-study .head-star{position:relative}
 .active-study .head-star:has(>.study-key)>button.icon{height:40px;width:46px;padding-bottom:12px}
@@ -2916,7 +2939,7 @@ dialog::backdrop{background:#0000004d;backdrop-filter:blur(2px)}
 .direct-create .create-folder,.direct-create .create-folder:hover{color:var(--ink);background:var(--surface);border-color:var(--line);filter:none}
 @media(hover:hover){.direct-create .create-folder:hover{background:var(--sub)}}
 @media(hover:none){.direct-create .create-folder:active{background:var(--sub)}}
-.decktile .studybuttons .study-main.study-done:disabled,.study-done:disabled{background:var(--surface)!important;color:var(--muted)!important;border-color:var(--line)!important}
+.decktile .studybuttons .study-main.study-done:disabled,.study-done:disabled{opacity:1;background:var(--surface)!important;color:var(--muted)!important;border-color:var(--line)!important}
 .sync button{color:var(--ink)}
 .sync-actions #syncPush.is-saved:disabled{color:var(--muted)}
 .decktile{border:1px solid var(--line);border-top:1px solid var(--line)}
@@ -3037,12 +3060,14 @@ body:has(.color-pop) .float-tip{display:none!important}
 /* folder name edit looks like the deck title edit: same tint + ring, grows with the text (2026-12-20 '덱 제목처럼 자연스럽게') */
 .folder-rename{padding:0 4px!important;border:0!important;border-radius:6px!important;background:color-mix(in srgb,var(--sky) 10%,var(--surface))!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--sky) 55%,transparent)!important;color:var(--ink);caret-color:var(--sky-ink);min-width:2em;line-height:inherit}
 /* list folder rows round their outer corners like deck rows, so the hold fill (and hover tint) follow the list's rounded box (2026-12-20) */
-.foldergrid.library-list>.foldertile:first-child{border-top-left-radius:17px;border-top-right-radius:17px}
-.foldergrid.library-list>.foldertile:last-child{border-bottom-left-radius:17px;border-bottom-right-radius:17px}
+.foldergrid.library-list>.foldertile:first-child{border-top-left-radius:calc(var(--radius) - 1px);border-top-right-radius:calc(var(--radius) - 1px)}
+.foldergrid.library-list>.foldertile:last-child{border-bottom-left-radius:calc(var(--radius) - 1px);border-bottom-right-radius:calc(var(--radius) - 1px)}
 /* press-and-hold: the row eases down a touch at once (so a plain click still feels pressed); the fill waits 0.12 s and ends with the 0.48 s hold — a click never shows it (2026-12-20) */
 .decktile.hold-press::after,.foldertile.hold-press::after{animation:dc-hold-clip .36s cubic-bezier(.3,.1,.3,1) .12s both}
-.library-list .decktile,.library-list .foldertile{transition:background-color .16s ease,border-radius .18s ease,transform .2s ease}
-.library-list .decktile.hold-press,.library-list .foldertile.hold-press{transform:scale(.985);border-radius:12px!important;box-shadow:none!important;transition:transform .48s cubic-bezier(.3,.1,.3,1),border-radius .18s ease}
+.library-list .decktile,.library-list .foldertile{transition:background-color .16s ease,border-radius .18s ease,transform .2s ease,padding-bottom .2s cubic-bezier(.2,.8,.2,1) .1s}
+/* a phone tray folds from the press, but its room waits a moment (.1s above): the row being tapped below must not slip away from under the finger */
+.library-list :is(.decktile,.foldertile).more-open{transition-delay:0s}
+.library-list .decktile.hold-press,.library-list .foldertile.hold-press{transform:scale(.985);border-radius:12px!important;box-shadow:none!important;transition:transform .48s cubic-bezier(.3,.1,.3,1),border-radius .18s ease,padding-bottom .2s cubic-bezier(.2,.8,.2,1) .1s}
 /* 실루엣 맞히기 (2026-12-20): the question photo is a shadow until the answer; the photo itself never shows before it is cut out */
 .question.silhouette .zoom-frame img{will-change:filter} /* its own layer the whole time: the shadow fading away doesn't re-draw the big photo when it ends (a 200ms stall the first time, 2026-12-21) */
 .question.silhouette.sil-shadow .zoom-frame img{filter:brightness(0)}
@@ -3348,14 +3373,9 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .foldergrid:not(.library-list) .foldertile>:is(.folder-study,.folder-missed){order:2;flex:1 1 0;min-width:0;justify-content:center;text-align:center}
 .deckgrid:not(.library-list) .deck-intro>.deck-description{margin-left:2px!important}
 @media (max-width:850px){.library-list .folder-buttons :is(.fs-long,.folder-missed small){display:none}}
-/* phone tray: as many icons as there are, all inside the row (8 icons used to push the first one past the left edge) */
-@media(max-width:850px){
- .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:8"]){--tb:min(50px,calc((100vw - 50px)/8))}
- .library-list .row-actions>button::after{letter-spacing:-.03em}
-}
-/* a 9th tray icon (AI로 고치기, 2026-12-23): a computer has the room; a phone row holds 8 at most, so there it stays under 내보내기 → AI로 고치기 */
+/* 9–10 tray icons (AI로 고치기 · 시험 모드, 2026-12-23) */
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:9"]){--tw:calc(9*var(--tb) + 14px)}
-@media(max-width:850px){.library-list .row-actions>[data-action="deck-ai-fix"]{display:none!important}.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:9"]){--tw:calc(8*var(--tb) + 14px);--tb:min(50px,calc((100vw - 50px)/8))}}
+.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:10"]){--tw:calc(10*var(--tb) + 14px)}
 .foldergrid:not(.library-list){grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .foldergrid:not(.library-list) .foldertile>:is(.folder-study,.folder-missed){flex:1 1 40%}
 /* phone summary: when 초기화 후 재학습 is the main (full-width) button, 홈으로 takes the whole next row instead of half of it */
@@ -3381,7 +3401,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .study-trio>.study-main:not(:disabled) .mode-sub{color:inherit;opacity:.72}
 .study-trio .mode-caret{font-size:10px;opacity:.6}
 .study-trio>.study-mode[aria-expanded="true"]{background:var(--sub)}
-@media(hover:hover){.study-trio>.study-mode:hover{background:var(--sub)}}
+@media(hover:hover){.study-trio>.study-mode:hover,.library-list .decktile .study-drawer>.study-restart:not(:disabled):hover{background:var(--sub)}}
 .library-list .decktile .study-drawer{flex-wrap:wrap;align-items:center}
 /* box tiles: the joined row on its own line, 오답 복습 under it */
 .decktile .studybuttons:has(>.study-trio){grid-template-columns:minmax(0,1fr)!important}
