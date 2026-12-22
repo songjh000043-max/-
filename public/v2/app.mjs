@@ -72,12 +72,15 @@ function persistDrafts(){const data=structuredClone(ctx.drafts),key=accountKey+'
 // A working copy of the library for a change. Photos (media) are big strings that never change in place, so they are shared instead of
 // copied (each entry object is still new): copying every photo on every card change made saving slow on photo-heavy decks (2026-12-13).
 function cloneState(st){if(!st||typeof st!=='object'||!st.media||typeof st.media!=='object')return structuredClone(st);const out={};for(const k of Object.keys(st))out[k]=k==='media'?Object.fromEntries(Object.entries(st.media).map(([h,v])=>[h,v&&typeof v==='object'?{...v}:v])):structuredClone(st[k]);return out}
-async function mutate(fn,{render=true,allowShared=false}={}){
+// A study record: only ratings · events · settings are copied; cards, decks, folders, media and trash are the very same objects, so fn must not
+// change them (study.mjs persistNow only). Copying ~6,000 cards was most of each save — about 50ms on a phone, felt as a hitch (2026-12-23).
+const lightState=st=>({...st,ratings:{...st.ratings},events:structuredClone(st.events),settings:structuredClone(st.settings)});
+async function mutate(fn,{render=true,allowShared=false,light=false}={}){
  if(ctx.locked)throw Error('데이터 연결 중입니다.');
  const key=accountKey;
  const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 변경되었습니다.');const expected=ctx.state,sb=ctx.sandbox||ctx.bootStudy||ctx.waitStudy;
   if(sb){const next=cloneState(expected),result=await fn(next);M.validate(next);if((ctx.sandbox||ctx.bootStudy||ctx.waitStudy)!==sb||ctx.state!==expected)return result;ctx.state=next;if(sb===ctx.bootStudy)noteBootStudy();if(render)draw();return result} // 둘러보기: the practice library lives in memory only — never stored, synced or pushed to the 공유 드라이브
-  let next=cloneState(expected);const result=await fn(next);points.stamp(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();if(touchedShared)pushShared(sharedCount(next)<sharedCount(expected)?'delete':'');return result});writeQueue=job;return job
+  let next=light?lightState(expected):cloneState(expected);const result=await fn(next);points.stamp(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('자료가 변경되었습니다. 다시 시도하세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next);ctx.state=next;if(render)draw();ctx.sync?.changed();if(touchedShared)pushShared(sharedCount(next)<sharedCount(expected)?'delete':'');return result});writeQueue=job;return job
 }
 let stopCapture=null,cancelDrag=null,cancelShelf=null;
 let lastInteraction=performance.now(),pendingActions=0;const activePointers=new Set();

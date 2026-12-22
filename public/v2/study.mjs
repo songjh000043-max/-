@@ -77,7 +77,7 @@ function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>runnin
 const pointed=new WeakMap();
 function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(g.has(cid))return;g.add(cid);earnPoints(n,'study')}
 // 암기 완료/다시 보기 whose save failed after the card had already moved on (keep): written again with this session's next save — the screen said 암기 완료 while the record stayed 봤음 for good.
-const unsaved=[];
+const unsaved=[],rateSeq=new Map(); // rateSeq: saves can wait different times — an older answer never lands over a newer one on the same card
 async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);if(rating&&c&&['known','missed'].includes(rating))award(ctx,s,c.id,1);capture(s);tick(s);
  const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen],again=unsaved.splice(0).filter(u=>u.s===s),rate=(state,u)=>{if(!state.cards.some(x=>x.id===u.id))return;state.ratings[u.id]=u.rating;const e=state.events.find(x=>x.attemptId===u.aid);if(e)e.rating=u.rating;else state.events.push({id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0||again.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
@@ -86,11 +86,14 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  if(changed)try{await ctx.mutate(state=>{
   for(const u of again)rate(state,u); // first, so a newer answer on the same card below wins
   for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)
-  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating)rate(state,{id:c.id,rating,aid,time:now})}
+  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating&&(rateSeq.get(c.id)||0)<seq){rateSeq.set(c.id,seq);rate(state,{id:c.id,rating,aid,time:now})}}
   if(deckId&&seq>=savedSeq&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved;savedSeq=seq}
- },{render:false})}catch(e){if(ctx.session===s){unsaved.push(...again);if(keep&&rating&&c)unsaved.push({s,id:c.id,rating,aid,time:now})}for(const sid of seen)pendingSeen.add(sid);throw e}
+ },{render:false,light:true})}catch(e){if(ctx.session===s){unsaved.push(...again);if(keep&&rating&&c)unsaved.push({s,id:c.id,rating,aid,time:now})}for(const sid of seen)pendingSeen.add(sid);throw e}
  if(draw&&ctx.session===s&&ctx.route==='study')ctx.draw()
 }
+// The first card shows before the session is saved (it used to wait for the save: ~90ms on a phone with a big library, 2026-12-23). Practice and
+// 기다리며 학습 keep everything in memory — cheap, and their panels read the saved session right away — so those still save first.
+async function openStudy(ctx){if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
 const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x&&typeof x==='object'?x.id:x)}; // ids or card objects (the card-object callers fell back to plain shuffles)
@@ -103,7 +106,7 @@ export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
   // sessions shuffled the old way (plain shuffle, before 2026-12-18): the cards after the current one are spread once
   else if(want&&!s.spread&&s.ids.length-s.i>2){const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);s.ids=[...head,...spreadShuffle(rest,deckPos(ctx),{after:head})]}if(s.random)s.spread=1}s.visited=new Set(s.visited||[]);s.attempts??={};learnedFirst(ctx,s,cards);
   // 랜덤 was switched while this card was on screen and it was never answered: it doesn't get to stay first — reorder from here
-  if(s.randomToggleCard){const tid=s.randomToggleCard;delete s.randomToggleCard;if(s.ids[s.i]===tid&&!['known','missed'].includes(ctx.state.ratings[tid])&&!s.results?.[tid]){const rest=s.ids.slice(s.i);if(s.random){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:s.ids.slice(0,s.i)}));if(rest.length>1&&rest[0]===tid){const j=1+Math.floor(Math.random()*(rest.length-1));[rest[0],rest[j]]=[rest[j],rest[0]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...s.ids.slice(0,s.i),...rest];delete s.attempts[tid]}}s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await persist(ctx,{draw:false});ctx.go('study');return
+  if(s.randomToggleCard){const tid=s.randomToggleCard;delete s.randomToggleCard;if(s.ids[s.i]===tid&&!['known','missed'].includes(ctx.state.ratings[tid])&&!s.results?.[tid]){const rest=s.ids.slice(s.i);if(s.random){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:s.ids.slice(0,s.i)}));if(rest.length>1&&rest[0]===tid){const j=1+Math.floor(Math.random()*(rest.length-1));[rest[0],rest[j]]=[rest[j],rest[0]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...s.ids.slice(0,s.i),...rest];delete s.attempts[tid]}}s.clock=Date.now();s.busy=false;s.returnRoute='home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await openStudy(ctx);return
  }
  // '학습' resumes an unfinished session. With none, every card — those already checked (다시 보기/암기 완료) pulled to the front
  // in deck order, the rest after them (shuffled if 랜덤) — starting at the first unchecked card. Card order in the deck is untouched.
@@ -140,7 +143,7 @@ function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(c
 export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){await settleSaves();
  if(!cards.length)return ctx.toast('학습할 카드가 없습니다.');cancelAuto();const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))ids=spreadShuffle(ids,deckPos(ctx));
  ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),spread:1,returnRoute:ctx.route==='favorites'?'favorites':'home',...(folderId?{folderId}:{}),elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
- prepare(ctx);await persist(ctx,{draw:false});ctx.go('study')
+ prepare(ctx);await openStudy(ctx)
 }
 function scheduleAuto(ctx,r,trigger){cancelAuto();const s=ctx.session,c=current(ctx);if(r!=='known'||!c||!autoAdvanceFor(ctx.state,trigger))return;const attempt=s.attemptId;const delay=0;autoTimer=setTimeout(()=>{if(!document.hidden&&ctx.route==='study'&&ctx.session===s&&s.attemptId===attempt&&s.rating===r&&!s.busy&&autoAdvanceFor(ctx.state,trigger))studyAction(ctx,{action:'study-next'}).catch(ctx.fail)},delay)}
 function timeLabel(ms){const seconds=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(seconds/60)+'분 '+seconds%60+'초'}
@@ -1031,6 +1034,9 @@ export async function studyAction(ctx,d,b,e){
   const lazy=!rated&&!s.complete&&(d.hold||['study-next','study-skip','study-prev','study-jump','study-strip'].includes(a));
   if(advance){autoNext=persist(ctx,{rating:rated,draw:false,keep:true,later:nextIndex(ctx,s)>=s.ids.length?0:420}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
   else if(lazy){const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)} // just moving between cards: the position is saved a moment later, once — so cards can be flipped through back to back
+  // 정답 공개·선지 선택·빈칸: the save (a copy of the library) used to start ~35ms after the tap, on the first frames of the reveal — an 85–130ms pause on a phone
+  // (2026-12-23). It waits like 암기 완료's does and is not awaited (busy would hold the next tap); leaving study or hiding the app still saves at once.
+  else if(!s.complete&&['study-reveal','study-choice','study-submit','cloze-one','cloze-all'].includes(a)){if(rated)persist(ctx,{rating:rated,draw:false,keep:true,later:420}).catch(err=>ctx.fail?.(err));else{const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)}}
   else await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
  }catch(err){if(ctx.session===s){for(const k of ['batchGraded','batchReview','batchSeen'])if(!(k in previous))delete s[k]; /* the exam was not graded after all: left set, the next try skipped grading and showed 0% */Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
  if(ctx.session===s&&ctx.route==='study'&&paint){
