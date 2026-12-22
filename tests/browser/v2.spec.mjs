@@ -1438,11 +1438,11 @@ test('학습 모드: the deck is studied as 객관식 (4 · 5 · 15 · typed cho
  await expect(page.locator('[data-action="study-answer-mode"]')).toHaveCount(0); // no switches any more
  await ev('.study-modes [data-action="study-mcq-pick"]');await expect(page.locator('.mcq-pick')).toBeVisible();await expect(page.locator('.mcq-pick [data-count]')).toHaveCount(3);
  await page.locator('.mcq-pick [data-count="5"]').click();
- const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');await expect(page.locator('.study-mode-tag')).toContainText('객관식 5지');
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');await expect(page.locator('.study-mode-tag')).toContainText('객관식 모드 5지');
  const ch=q.locator('.choice');await expect(ch).toHaveCount(5);const labels=await q.locator('.choice .choice-text').allInnerTexts();expect(labels.map(t=>t.split('\n')[0].trim()).sort()).toEqual(['간','뇌','신장','심장','폐'].sort());
  await openOpts(page);await expect(page.locator('.study-options [data-action="study-answer-mode"],.study-options [data-pref="silhouette"]')).toHaveCount(0);await page.locator('.study-opts-toggle').click();
  const right=q.locator('.choice').filter({hasText:'심장'});await right.evaluate(e=>e.click());await expect(right).toHaveClass(/right/);
- await page.locator('[data-action="study-next"],[data-action="study-skip"]').first().evaluate(e=>e.click());await expect(q.locator('.choice')).toHaveCount(3); /* the 객관식 card stays 객관식 */
+ await page.locator('[data-action="study-next"],[data-action="study-skip"]').first().evaluate(e=>e.click());await expect(q.locator('.choice')).toHaveCount(5); /* the 객관식 card has the picked count too (2026-12-22) */await expect(q.locator('.choice').filter({hasText:'간'})).toHaveCount(1);
  // 주관식으로 학습: the 객관식 card is answered from memory
  await page.locator('.active-study [data-action="study-exit"]').first().click();await expect(page.locator('.home-heading h1')).toBeVisible();
  await ev('.study-modes [data-as="text"]');await expect(page.locator('.study-mode-tag')).toContainText('주관식');await expect(q.locator('.choice')).toHaveCount(0);await expect(q).toHaveClass(/study-type-image/);
@@ -1451,7 +1451,11 @@ test('학습 모드: the deck is studied as 객관식 (4 · 5 · 15 · typed cho
  await page.locator('.study-mode-tag').click();await expect(page.locator('.study-mode-tag')).toHaveCount(0);await expect(q.locator('.choice')).toHaveCount(3); /* ✕ = as made */
  // ▶ 이어서 학습 = as made; a typed choice count
  await page.locator('.active-study [data-action="study-exit"]').first().click();await expect(page.locator('.home-heading h1')).toBeVisible();
- await ev('.study-modes [data-action="study-mcq-pick"]');await page.locator('.mcq-pick input').fill('3');await page.locator('.mcq-pick [data-action="study-mcq-custom"]').click();await expect(page.locator('.study-mode-tag')).toContainText('객관식 3지');
+ await ev('.study-modes [data-action="study-mcq-pick"]');await page.locator('.mcq-pick input').fill('3');await page.locator('.mcq-pick [data-action="study-mcq-custom"]').click();await expect(page.locator('.study-mode-tag')).toContainText('객관식 모드 3지');
+ // the tag's name changes the count on the spot, on the same card
+ await page.locator('.cs-cell').nth(1).evaluate(e=>e.click());await expect(q.locator('.choice')).toHaveCount(3);await expect(page.locator('.mcq-pick')).toHaveCount(0);await page.locator('.study-mode-tag .mt-pick').click();await page.locator('.mcq-pick [data-count="4"]').click();await expect(page.locator('.mcq-pick')).toHaveCount(0);await expect(page.locator('.study-mode-tag')).toContainText('4지');await expect(q.locator('.choice')).toHaveCount(4);await expect(q).toContainText('해독 기관?');
+ await page.locator('.study-mode-tag .mt-pick').click();await page.locator('.mcq-pick input').fill('2');await page.locator('.mcq-pick [data-action="study-mcq-custom"]').click();await expect(q.locator('.choice')).toHaveCount(2);await q.locator('.choice').filter({hasText:'간'}).evaluate(e=>e.click());await expect(q.locator('.choice.right')).toHaveCount(1);
+ await expect(page.locator('.mcq-pick')).toHaveCount(0);await page.locator('.study-mode-tag .mt-pick').click();await page.locator('.mcq-pick input').fill('3');await page.locator('.mcq-pick [data-action="study-mcq-custom"]').click();await expect(page.locator('.study-mode-tag')).toContainText('3지');
  await page.locator('.cs-cell').nth(2).evaluate(e=>e.click());await expect(q.locator('.choice')).toHaveCount(3);
  await page.locator('.active-study [data-action="study-exit"]').first().click();await expect(page.locator('.home-heading h1')).toBeVisible();
  await ev('[data-action="study"][data-mode="continue"][data-as=""]');await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-mode-tag')).toHaveCount(0);
@@ -1494,7 +1498,7 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  await expect(q.locator('.study-card-head .head-note')).toHaveText('2024 땡시 3번');
  // computer: the study top row (back, deck name, gauge, ‹ n/m ›) is the top of the card frame (the same on every card type)
  await expect(page.locator('.active-study.framed.photo-top')).toHaveCount(1);await expect(page.locator('.active-study>.study-top [data-action="study-exit"]')).toBeVisible();await expect(page.locator('.active-study>.study-top .study-position')).toHaveText('1 / 2');await expect(page.locator('.active-study>.study-top .study-title-note')).toHaveText('2024 땡시 3번');
- expect(await page.evaluate(()=>{const t=document.querySelector('.active-study>.study-top').getBoundingClientRect(),c=document.querySelector('.active-study>.study-stage>.question').getBoundingClientRect();return Math.abs(t.bottom-c.top)<=8&&Math.abs(t.left-c.left)<=1&&Math.abs(t.right-c.right)<=1})).toBe(true); // 2026-12-20: one framed card on every card type — the top row is the card's own top
+ await expect.poll(()=>page.evaluate(()=>{const t=document.querySelector('.active-study>.study-top').getBoundingClientRect(),c=document.querySelector('.active-study>.study-stage>.question').getBoundingClientRect();return Math.abs(t.bottom-c.top)<=8&&Math.abs(t.left-c.left)<=1&&Math.abs(t.right-c.right)<=1})).toBe(true); // 2026-12-20: one framed card on every card type — the top row is the card's own top
  const size=()=>q.locator('.study-question-body img').first().evaluate(i=>Math.round(i.getBoundingClientRect().width)+'x'+Math.round(i.getBoundingClientRect().height));
  await page.waitForTimeout(300);await expect(q.locator('.img-answer-row')).toHaveCount(0);const before=await size();
  // zoom right in the card: a plain two-finger scroll does not zoom; pinch (ctrl+wheel) / double-click zooms (the frame keeps its size),
@@ -1528,6 +1532,22 @@ test('학습 모드: photo-structure and 주관식 cards have no answer box; the
  await page.locator('.type-toggle').click();await expect(q.locator('#studyAnswer')).toBeVisible();await expect(page.locator('.type-toggle')).toHaveAttribute('aria-pressed','true');await q.locator('#studyAnswer').fill('락툴로즈');await q.locator('#studyAnswer').press('Enter');await expect(q.locator('.img-mine .mm-ok')).toHaveText('락툴로');await expect(q.locator('.img-mine .mm-bad')).toHaveText('즈'); /* only the wrong letter is struck */
  await page.locator('[data-action="study-retry-card"]').first().click();await expect(q.locator('#studyAnswer')).toBeVisible();await q.locator('#studyAnswer').fill('락툴로스');await q.locator('#studyAnswer').press('Enter');await page.waitForTimeout(900);await navTo(page,'home');await expect(page.locator('.decktile .deck-total').first()).toContainText('2 / 2'); // graded right → 암기 완료 (auto move ends the deck)
  expect(await page.evaluate(()=>localStorage.getItem('dc-type-answer'))).toBe('1');await page.evaluate(()=>localStorage.removeItem('dc-type-answer'));
+});
+test('주관식 정답 reveal: no scrollbar comes and goes while it plays, and the answer moves together with the question and the photo (2026-12-22)',async({page})=>{
+ await open(page);await page.setViewportSize({width:1440,height:900});
+ const photo=(w,h)=>page.evaluate(([w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#48c';x.fillRect(0,0,w,h);return c.toDataURL('image/jpeg',.7)},[w,h]);
+ const ex='방광삼각은 두 요관구멍과 속요도구멍 사이의 매끈한 부분이다. '.repeat(3),wide=await photo(1600,900),tall=await photo(800,1500);
+ const cards=[{type:'text',front:'골반 저 구조의 이름은?',back:'항문올림근',explanation:ex},{type:'image',front:'이 구조는?',back:'방광',frontMedia:['w'],explanation:ex},{type:'image',front:'',back:'요관',frontMedia:['t']}].map((c,i)=>({id:'c'+i,deckId:'a',note:'골반',...c}));
+ const state={schema:2,folders:[],decks:[{id:'a',name:'골반',folderId:null,color:'none',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards,ratings:{},events:[],trash:[],media:{w:{data:wide},t:{data:tall}},settings:{layout:'grid'}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home');
+ await page.locator('[data-action="study"][data-mode="continue"]').first().click();const q=page.locator('.active-study>.study-stage>.question');await expect(q).toBeVisible();
+ for(let i=0;i<cards.length;i++){await page.waitForTimeout(500);for(const act of ['study-submit','study-retry-card']){
+  const r=await page.evaluate(act=>new Promise(done=>{const bars=new Set(),gaps=[],t0=performance.now();document.querySelector('.active-study [data-action="'+act+'"]').click();
+   const tick=()=>{const q=document.querySelector('.active-study>.study-stage>.question'),b=q.querySelector('.study-question-body');for(const e of [q,b]){const cs=getComputedStyle(e);if(/auto|scroll/.test(cs.overflowY)&&e.scrollHeight>e.clientHeight+1)bars.add('y');if(/auto|scroll/.test(cs.overflowX)&&e.scrollWidth>e.clientWidth+1)bars.add('x')}
+    const an=q.querySelector('.img-answer')?.getBoundingClientRect(),up=(q.querySelector('.study-question-body>:is(.prompt,.sq-q)')||q.querySelector('.zoom-frame img'))?.getBoundingClientRect();if(an&&up)gaps.push(an.left+an.width/2-up.left-up.width/2);
+    if(performance.now()-t0<750)requestAnimationFrame(tick);else done({bars:[...bars],drift:gaps.length?Math.max(...gaps)-Math.min(...gaps):0,still:!!document.querySelector('.reveal-still')})};requestAnimationFrame(tick)}),act);
+  expect(r.bars,i+' '+act).toEqual([]);expect(r.drift,i+' '+act).toBeLessThan(6);expect(r.still).toBe(false)}
+  if(i<cards.length-1)await page.locator('[data-action="study-skip"],[data-action="study-next"]').first().evaluate(b=>b.click())}
 });
 test('시험 모드: flash, blank and 주관식 cards take typed answers, nothing is shown until the end, then all are graded together with my answers',async({page})=>{
  await open(page);await page.setViewportSize({width:1280,height:850});
@@ -1928,7 +1948,7 @@ test('스플릿: 게임 모드 puts the game beside the study card — resize, h
  await study();await expect(pane).toBeVisible();await page.setViewportSize({width:390,height:844});await expect(pane).toHaveCount(0);await expect(toggle).toHaveCount(0);expect((await g()).pause).toBe(before.pause+3);expect(await still()).toEqual({x:true,y:0});
 });
 
-test('선택 looks the same on the deck list and in deck editing; the 전부 주관식 ✕ tag stays readable under the mouse; 학습/시험 모드 say how they grade',async({page})=>{
+test('선택 looks the same on the deck list and in deck editing; the 주관식 모드 ✕ tag stays readable under the mouse; 학습/시험 모드 say how they grade',async({page})=>{
  const cards=[1,2,3].map(n=>({id:'c'+n,deckId:'a',type:'text',front:'Q'+n,back:'A'+n})).concat([{id:'m',deckId:'a',type:'mcq',front:'M',options:['x','y'],correctIndex:0}]);
  const state={schema:2,folders:[],decks:[{id:'a',name:'Same select',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards,ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
  await open(page);await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'s.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await navTo(page,'home');
@@ -1944,7 +1964,7 @@ test('선택 looks the same on the deck list and in deck editing; the 전부 주
  await bar('share-selected').click();await expect(page.locator('[data-export="pdf"]')).toBeVisible();const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-export="json"]').click()]);expect(dl.suggestedFilename()).toContain('카드 1장');
  await bar('select-mode').click();await expect(page.locator('.selectionbar')).toHaveCount(0);
  await open(page);await page.locator('.study-modes [data-as="text"]').evaluate(e=>e.click());
- const tag=page.locator('.study-mode-tag');await expect(tag).toContainText('전부 주관식');await tag.hover();await page.waitForTimeout(250);
+ const tag=page.locator('.study-mode-tag');await expect(tag).toContainText('주관식 모드');await tag.hover();await page.waitForTimeout(250);
  const lum=await tag.evaluate(e=>{const l=v=>{const [r,g,b]=v.match(/[\d.]+/g).map(Number);return .3*r+.59*g+.11*b},c=getComputedStyle(e);return Math.abs(l(c.color)-l(c.backgroundColor))});expect(lum).toBeGreaterThan(120);
  await tag.click();await expect(tag).toHaveCount(0);
 });

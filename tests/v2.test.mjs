@@ -711,7 +711,7 @@ test('studyCard: a deck studied as 객관식 gets 5 stable choices from similar 
  const mk=(id,back)=>({id,deckId:d.id,type:'text',front:id+'?',back,frontMedia:[],backMedia:[]});
  s.cards.push(mk('a','심장'),mk('b','간'),mk('c','폐'),mk('e','신장'),mk('f','Bulbasaur'),mk('g','췌장'),{id:'m',deckId:d.id,type:'mcq',front:'?',options:['위','비장','담낭'],correctIndex:1});
  const v=M.studyCard(s,s.cards[0]);assert.equal(v.type,'mcq');assert.equal(v.options.length,5);assert.equal(v.options[v.correctIndex],'심장');assert.ok(!v.options.includes('Bulbasaur'));assert.deepEqual(M.studyCard(s,s.cards[0]).options,v.options);
- assert.equal(s.cards[0].type,'text');assert.equal(M.studyCard(s,s.cards[6]),s.cards[6]);
+ assert.equal(s.cards[0].type,'text');assert.equal(M.studyCard(s,s.cards[6]).options.length,5);assert.equal(s.cards[6].options.length,3);
  d.studySettings={...d.studySettings,answerMode:'text'};const w=M.studyCard(s,s.cards[6]);assert.equal(w.type,'text');assert.equal(w.back,'비장');assert.equal(M.studyCard(s,s.cards[0]),s.cards[0]);
  d.studySettings={answerMode:'mcq'};const lone=M.empty(),d2=M.createDeck(lone,'E');d2.studySettings={answerMode:'mcq'};lone.cards.push({...mk('z','하나'),deckId:d2.id});assert.equal(M.studyCard(lone,lone.cards[0]).type,'text');
 });
@@ -720,6 +720,19 @@ test('객관식으로 학습: the choice count is 4 · 5 · 15 or typed (2–30)
  for(let i=0;i<20;i++)s.cards.push(mk('c'+i,'장기'+i));
  for(const n of [4,5,15,30]){d.studySettings={answerMode:'mcq',choiceCount:n};const v=M.studyCard(s,s.cards[0]);assert.equal(v.options.length,Math.min(n,20),'n='+n);assert.equal(v.options[v.correctIndex],'장기0');assert.equal(new Set(v.options).size,v.options.length)}
  d.studySettings={answerMode:'mcq'};assert.equal(M.studyCard(s,s.cards[0]).options.length,5);assert.equal(M.choiceCountOf({choiceCount:99}),5);assert.equal(M.choiceCountOf({choiceCount:2}),2);
+});
+test('객관식 모드 on cards that already are 객관식: the picked count, right choices kept, notes stay with their choice, unsafe cards as made (2026-12-22)',()=>{
+ const s=M.empty(),d=M.createDeck(s,'D');for(let i=0;i<12;i++)s.cards.push({id:'t'+i,deckId:d.id,type:'text',front:'q'+i,back:'장기'+i,frontMedia:[],backMedia:[]});
+ const q=(id,x)=>{const c={id,deckId:d.id,type:'mcq',front:'맞는 것은?',options:['가나','다라','마바','사아','자차'],correctIndex:3,...x};s.cards.push(c);return c},see=(c,n)=>{d.studySettings={answerMode:'mcq',choiceCount:n};return M.studyCard(s,c)},right=v=>M.answerIndices(v).map(i=>v.options[i]).sort();
+ const one=q('m1',{optionNotes:['n가','n다','n마','n사','n자'],optionMedia:[['a'],[],[],['b'],[]]}),two=q('m2',{correctIndex:0,correctIndices:[0,2]}),plain=q('m3',{});
+ for(const n of [2,3,4,5]){const v=see(one,n);assert.equal(v.options.length,n);assert.deepEqual(right(v),['사아']);v.options.forEach((t,i)=>{assert.equal(v.optionNotes[i],'n'+t[0]);assert.deepEqual(v.optionMedia[i],one.optionMedia[one.options.indexOf(t)])})}
+ assert.deepEqual(right(see(two,2)),['가나','마바']);assert.equal(see(two,2).options.length,3);assert.deepEqual(right(see(two,9)),['가나','마바']);assert.equal(see(two,9).options.length,9);
+ const big=see(plain,12);assert.equal(big.options.length,12);assert.equal(new Set(big.options).size,12);assert.deepEqual(right(big),['사아']);assert.deepEqual(see(plain,12).options,big.options);assert.equal(plain.options.length,5);
+ for(const c of [q('u1',{options:['가','나','위의 보기 모두'],correctIndex:2}),q('u2',{options:['①','②','③'],correctIndex:0}),q('u3',{options:['ㄱ, ㄴ','ㄴ, ㄷ','ㄱ, ㄷ'],correctIndex:0})])for(const n of [2,8])assert.equal(see(c,n),c,c.id);
+ for(const x of [{front:'He did not smoke. Which organ is it?'},{options:['위의 대만','전부 근육','located above it'],correctIndex:0}])assert.equal(see(q('k'+s.cards.length,x),8).options.length,8);
+ const last=q('u5',{front:'45세 남자. 다음 중 옳은 것을 고르면?\nWhich is NOT true?'});assert.equal(see(last,9),last);
+ const neg=q('u4',{front:'옳지 않은 것은?'});assert.equal(see(neg,9),neg);assert.equal(see(neg,3).options.length,3);
+ d.studySettings={};assert.equal(M.studyCard(s,plain),plain);
 });
 test('둘러보기 practice library: built from the 공유 드라이브 포켓몬 decks (NFD names), valid, and the real library is never changed',async()=>{
  const {buildTourState}=await import('../public/v2/tutorial.mjs');

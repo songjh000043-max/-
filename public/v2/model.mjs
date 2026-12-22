@@ -581,15 +581,36 @@ const looseKey=v=>normalizeText(v).replace(/[\s.,;:·()[\]{}'"`~!?/\\-]+/g,'');
 function seeded(str){let h=2166136261;for(const ch of String(str)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function cardAnswers(c){if(c.type==='mcq')return answerIndices(c).map(i=>plainAnswer(c.options?.[i])).filter(t=>t&&!choiceMarkerOnly(t));if(['basic','text','image'].includes(c.type))return [plainAnswer(c.back)].filter(Boolean);return []}
 const shape=t=>[/[가-힣]/.test(t),/[A-Za-z]/.test(t),/\d/.test(t)];
+// other cards' answers that look like this one (same deck), nearest first with a little seeded luck — used as wrong choices
+function otherAnswers(s,c,answer,own,rnd,n){
+ const seen=new Set(own.map(looseKey)),pool=[],sa=shape(answer);
+ for(const x of s.cards){if(x.deckId!==c.deckId||x.id===c.id)continue;for(const t of cardAnswers(x)){const k=looseKey(t);if(!k||seen.has(k)||t.length>140)continue;seen.add(k);const sx=shape(t);pool.push({t,score:Math.abs(t.length-answer.length)/Math.max(t.length,answer.length,1)+(sx[0]!==sa[0]?.6:0)+(sx[1]!==sa[1]?.4:0)+(sx[2]!==sa[2]?.25:0)})}}
+ pool.sort((a,b)=>a.score-b.score||(rnd()-.5));const near=pool.slice(0,Math.max(8,n+3));
+ for(let i=near.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[near[i],near[j]]=[near[j],near[i]]}
+ return near.slice(0,n).map(x=>x.t)
+}
 function asChoice(s,c,n=5){
  const answer=plainAnswer(c.back);if(!answer||answer.length>140)return null;
- const own=new Set([answer,...(c.accepted||[])].map(looseKey)),seen=new Set(own),pool=[],sa=shape(answer);
- for(const x of s.cards){if(x.deckId!==c.deckId||x.id===c.id)continue;for(const t of cardAnswers(x)){const k=looseKey(t);if(!k||seen.has(k)||t.length>140)continue;seen.add(k);const sx=shape(t);pool.push({t,score:Math.abs(t.length-answer.length)/Math.max(t.length,answer.length,1)+(sx[0]!==sa[0]?.6:0)+(sx[1]!==sa[1]?.4:0)+(sx[2]!==sa[2]?.25:0)})}}
- if(!pool.length)return null;
- const rnd=seeded(c.id);pool.sort((a,b)=>a.score-b.score||(rnd()-.5));const near=pool.slice(0,Math.max(8,n+3));
- for(let i=near.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[near[i],near[j]]=[near[j],near[i]]}
- const options=[answer,...near.slice(0,n-1).map(x=>x.t)];for(let i=options.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[options[i],options[j]]=[options[j],options[i]]}
+ const rnd=seeded(c.id),others=otherAnswers(s,c,answer,[answer,...(c.accepted||[])],rnd,n-1);if(!others.length)return null;
+ const options=[answer,...others];for(let i=options.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[options[i],options[j]]=[options[j],options[i]]}
  const v={...c,type:'mcq',options,correctIndex:options.indexOf(answer),back:'',backHtml:'',studyAs:'mcq',from:c.type};delete v.correctIndices;delete v.optionNotes;delete v.optionMedia;delete v.accepted;delete v.silhouette;return v
+}
+// a card that already is 객관식 follows the picked count too (user 2026-12-22 '이미 객관식인 것들도 선지 개수 선택'): every right choice stays, wrong ones
+// are taken out or added from the deck's other answers. Left as made when the choices lean on each other or on a picture (①, 모두, ㄱ·ㄴ), and
+// nothing is added to a '아닌 것은?' question — another card's answer could be right there too.
+const LEANS=/^\s*(?:모두|전부)\s*$|(?:모두|전부)\s*(?:맞|옳|정답|해당|틀|아니)|위의?\s*(?:보기|선지|항목|것|모두|전부)|해당\s*없|정답\s*없|둘\s*다|[\u2460-\u2473]|[ㄱ-ㅎ]\s*(?:[,.·ㆍ)]|$)|\b(?:all|none|both|neither) of (?:the|these|them)\b|\ball above\b|^\s*both\b|\b[A-E] (?:and|or) [A-E]\b/i,
+ NEGATIVE=/아닌|아니|않|틀린|잘못|옳지|부적절|부적합|거리가\s*먼|제외|except|\bnot\b|incorrect|\bfalse\b|\bleast\b|unlikely/i,asked=t=>String(t||'').replace(/<[^>]*>/g,' ').split(/(?<=[.?!])\s+|\n+/).map(x=>x.trim()).filter(Boolean).slice(-1)[0]||''; // only the question itself: a case story may well say '…하지 않았다' / 'did not'
+function resizeChoices(s,c,n){
+ const opts=(c.options||[]).map(v=>String(v??'')),right=answerIndices(c),has=i=>(c.optionMedia?.[i]||[]).length>0;
+ if(!validAnswers(c)||opts.some((t,i)=>LEANS.test(t)||choiceMarkerOnly(t)&&!has(i)))return c;
+ const want=Math.max(n,right.length+1),rnd=seeded(c.id+'|n');let keep=opts.map((_,i)=>i),extra=[];
+ if(want<opts.length){const wrong=keep.filter(i=>!right.includes(i));for(let i=wrong.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[wrong[i],wrong[j]]=[wrong[j],wrong[i]]}const stay=new Set([...right,...wrong.slice(0,want-right.length)]);keep=keep.filter(i=>stay.has(i))}
+ else if(want>opts.length){const answer=plainAnswer(opts[right[0]]);if(!answer||answer.length>140||opts.some((_,i)=>has(i))||NEGATIVE.test(asked(c.front)))return c;extra=otherAnswers(s,c,answer,opts.map(plainAnswer),rnd,want-opts.length)}
+ if(keep.length===opts.length&&!extra.length)return c;
+ const rows=keep.map(i=>({t:c.options[i],i}));for(const t of extra)rows.splice(Math.floor(rnd()*(rows.length+1)),0,{t,i:-1});
+ const at=rows.map((r,k)=>right.includes(r.i)?k:-1).filter(k=>k>=0),v={...c,options:rows.map(r=>r.t),correctIndex:at[0],studyAs:'mcq',from:'mcq'};delete v.correctNumbers;
+ if(at.length>1)v.correctIndices=at;else delete v.correctIndices;
+ if(Array.isArray(c.optionNotes))v.optionNotes=rows.map(r=>c.optionNotes[r.i]||'');if(Array.isArray(c.optionMedia))v.optionMedia=rows.map(r=>c.optionMedia[r.i]||[]);return v
 }
 function asWritten(c){
  const right=answerIndices(c),texts=right.map(i=>plainAnswer(c.options?.[i]));if(!texts.length||texts.some((t,k)=>!t||choiceMarkerOnly(t)||(c.optionMedia?.[right[k]]||[]).length))return null;
@@ -602,7 +623,7 @@ export function studyCard(s,c){
  if(!c)return c;const st=s.decks.find(d=>d.id===c.deckId)?.studySettings||{},mode=st.answerMode==='mcq'||st.answerMode==='text'?st.answerMode:'',sil=st.silhouette===true,n=choiceCountOf(st);
  if(!mode&&!sil&&!c.silhouette)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
  let v=c;if(v.silhouette){v={...v};delete v.silhouette} // 실루엣 카드는 없앰 (user 2026-12-21 '실루엣 카드들 전부 주관식으로, 실루엣은 그 기능으로'): an old card made as 실루엣 is a plain 주관식 photo card — only the deck's 실루엣으로 학습 shows shadows
- if(mode==='mcq'&&['basic','text','image'].includes(v.type))v=asChoice(s,v,n)||v;else if(mode==='text'&&v.type==='mcq')v=asWritten(v)||v;
+ if(mode==='mcq'&&['basic','text','image'].includes(v.type))v=asChoice(s,v,n)||v;else if(mode==='mcq'&&v.type==='mcq')v=resizeChoices(s,v,n);else if(mode==='text'&&v.type==='mcq')v=asWritten(v)||v;
  if(sil&&['basic','text','image'].includes(v.type)&&(v.frontMedia||[]).length&&!v.silhouette)v={...v,silhouette:true};
  studyMemo.set(c,{sig,cards:s.cards,v});return v
 }
