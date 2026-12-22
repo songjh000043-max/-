@@ -273,8 +273,7 @@ export function createStageUI(host, callbacks = {}) {
   // Header bar
   const regionPill = el('span', { class: 'pk-region-pill' }, ['신오지방']);
   const locationEl = el('strong', { class: 'pk-location' }, ['떡잎마을']);
-  const chapterEl = el('span', { class: 'pk-chapter' });
-  const headerLeft = el('div', { class: 'pk-header-left' }, [regionPill, locationEl, chapterEl]);
+  const headerLeft = el('div', { class: 'pk-header-left' }, [regionPill, locationEl]);
 
   const pointsBtn = el('button', {
     type: 'button',
@@ -1398,10 +1397,6 @@ export function createStageUI(host, callbacks = {}) {
     }
     if (info.locationKo !== undefined) {
       locationEl.textContent = info.locationKo || '';
-    }
-    if (info.chapterTitle !== undefined) {
-      chapterEl.textContent = info.chapterTitle || '';
-      chapterEl.hidden = !info.chapterTitle;
     }
     if (info.points !== undefined) {
       const p = Math.max(0, Math.floor(Number(info.points) || 0));

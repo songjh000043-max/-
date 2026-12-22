@@ -304,7 +304,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const hub = page.locator('.pk-modal-backdrop[data-pk-modal="region-hub"]');
   await expect(hub).toBeVisible();
   await expect(hub).toContainText('신오지방');
-  await expect(hub.getByRole('button', { name: '준비중' })).toHaveCount(8);
+  await expect(hub.getByRole('button', { name: '준비 중' })).toHaveCount(8);
   await assertNoBrokenImages(page, 'region-hub');
 
   // Enter Sinnoh -> Rowan intro
@@ -632,7 +632,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const partyModal = page.locator('.pk-modal-backdrop[data-pk-modal="party"]');
   await expect(partyModal).toBeVisible();
   await expect(partyModal.locator('.pk-party-card')).toHaveCount(6);
-  await partyModal.getByRole('button', { name: '상세보기' }).first().click();
+  await partyModal.getByRole('button', { name: '상세 보기' }).first().click();
   const partyDetail = partyModal.locator('.pk-pkd-layer');
   await expect(partyDetail).toBeVisible();
   await expect(partyDetail.locator('[data-pk-total="bst"]')).toContainText('BST');
@@ -650,7 +650,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(dexModal).toBeVisible();
   await expect(dexModal).toContainText('신오 도감');
   await expect(dexModal.getByRole('button', { name: '전국 도감' })).toHaveCount(0);
-  await expect(dexModal).toContainText('전당 등록 후 전국도감 해금');
+  await expect(dexModal).toContainText('전당 등록 후 전국 도감 해금');
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(210);
   await dexModal.locator('.pk-dexx-row.is-caught').filter({ hasText: '불꽃숭이' }).click();
   await expect(dexModal.locator('.pk-dexx-detail')).toContainText('불꽃숭이');
@@ -961,7 +961,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     ['타운맵', mapModal, lockedCity.locator('.pk-tmap-piece').first(), '물가시티'],
     ['가방', bagModal, bagModal.getByRole('button', { name: /비전스킬/ }), '바위깨기'],
     ['도감', dexModal, dexModal.locator('.pk-dexx-row').filter({ hasText: '모부기' }).first(), '어린잎포켓몬'],
-    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세보기' }).first(), '종족값'],
+    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세 보기' }).first(), '종족값'],
     ['PC', pcModal, pcModal.getByRole('button', { name: '다음 박스' }), '박스 2'],
   ]) {
     await clickInViewport(page, quick(name));
@@ -1181,7 +1181,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.getByRole('button', { name: 'PC', exact: true }).click();
   const pc = page.locator('[data-pk-modal="pc-box"]');
   await pc.locator('[data-pk-pc-mode="bank"]').click();
-  await expect(pc).toContainText('개발자 모드에서는 전국 PC가 잠깁니다');
+  await expect(pc).toContainText('개발자 모드에서는 전국 PC가 잠겨요');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '도감', exact: true }).click();
   const dex = page.locator('[data-pk-modal="pokedex"]');
@@ -1622,7 +1622,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await jubilifeMap.click();
   const townMap = modal('town-map');
   await expect(townMap.locator('.pk-tmap.is-fly-locked[data-pk-fly="locked"]')).toBeVisible();
-  await expect(townMap.locator('[data-pk-fly-banner="locked"]')).toContainText('장막시티 관장 자두 격파 후 해금');
+  await expect(townMap.locator('[data-pk-fly-banner="locked"]')).toContainText('장막시티 관장 자두에게 이기면 열려요');
   await expect(townMap.locator('.pk-tmap-frame.is-fly-locked .pk-tmap-lockbadge')).toContainText('공중날기 잠김');
   await townMap.getByRole('button', { name: '떡잎마을', exact: true }).click();
   const fly = townMap.locator('.pk-tmap-fly.is-fly-locked[data-pk-fly-locked="1"]');
@@ -3218,8 +3218,9 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   await snap(page, 'gym_city.png');
   await guide.click();
   const log = page.locator('[data-pk-modal="journey"]');
-  await expect(log.locator('li')).toHaveCount(8);
-  await expect(log.locator('li').first()).toContainText('무쇠탄광');
+  await expect(log.locator('li')).toHaveCount(9);
+  await expect(log.locator('li').first()).toContainText('무쇠탄갱');
+  await expect(log).not.toContainText(/\d+장/);
   await snap(page, 'guide_log.png');
   await log.getByText('가이드 숨기기').click();
   await expect(guide).toBeHidden();

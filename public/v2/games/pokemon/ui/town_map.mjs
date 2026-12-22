@@ -191,7 +191,7 @@ export function createTownMapView({
   banner.dataset.pkFlyBanner = locked ? 'locked' : 'open';
   if (locked) {
     const text = h('span', 'pk-tmap-banner-text');
-    text.append(h('strong', '', '공중날기 잠김'), h('span', '', '장막시티 관장 자두 격파 후 해금'));
+    text.append(h('strong', '', '공중날기 잠김'), h('span', '', '장막시티 관장 자두에게 이기면 열려요'));
     banner.append(lockIcon('pk-tmap-banner-ico'), text);
   } else {
     const ico = h('span', 'pk-tmap-banner-ico', '✈');
@@ -333,11 +333,11 @@ export function createTownMapView({
       btn.disabled = !ok;
       if (flyLocked) {
         btn.dataset.pkFlyLocked = '1';
-        btn.setAttribute('aria-label', '공중날기 잠김 — 자두 격파 후 이용 가능');
-        btn.append(lockIcon(), h('span', '', '공중날기 잠김 — 자두 격파 후 이용 가능'));
+        btn.setAttribute('aria-label', '공중날기 잠김 — 장막시티 관장 자두에게 이기면 열려요');
+        btn.append(lockIcon(), h('span', '', '공중날기 잠김'));
       } else {
-        btn.textContent = state === 'current' ? '여기 있음'
-          : state === 'locked' ? '미방문'
+        btn.textContent = state === 'current' ? '지금 있는 곳'
+          : state === 'locked' ? '가 본 뒤에 날아갈 수 있어요'
             : '✈ 공중날기';
       }
       if (ok) btn.addEventListener('click', () => onFly(destinationId(entry)));

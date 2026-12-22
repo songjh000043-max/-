@@ -1842,7 +1842,7 @@ export function renderRegionHub(regions, saveState, {
         ]),
         el('span', {
           className: `pk-pill ${cleared ? 'pk-pill-good' : ''}`,
-          text: playable ? (cleared ? '챔피언 클리어!' : `${r.gen}세대`) : '준비중',
+          text: playable ? (cleared ? '챔피언 클리어!' : `${r.gen}세대`) : '준비 중',
         }),
       ]),
       el('div', { className: 'pk-xs pk-muted', text: r.subtitle || '' }),
@@ -1857,7 +1857,7 @@ export function renderRegionHub(regions, saveState, {
         className: `pk-btn pk-btn-sm ${playable ? 'pk-btn-primary' : ''}`,
         style: { marginTop: 'auto', width: '100%' },
         disabled: !playable,
-        text: playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비중',
+        text: playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비 중',
         onClick: playable ? () => onSelectRegion?.(r.id) : undefined,
       }),
     ]);
@@ -1866,7 +1866,7 @@ export function renderRegionHub(regions, saveState, {
 
   const note = el('div', {
     className: 'pk-note',
-    text: '지방을 클리어한 뒤 다른 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾으면 이전 지방 포켓몬을 꺼내 쓸 수 있습니다.',
+    text: '지방을 클리어한 뒤 다른 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾으면 이전 지방 포켓몬을 꺼내 쓸 수 있어요.',
   });
 
   const { backdrop } = createModal({
@@ -2134,7 +2134,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
   const { backdrop } = createModal({
     name: 'town-map',
     title: '타운맵 · 공중날기',
-    subtitle: devMode ? 'DEV · 모든 지역' : flyUnlocked ? 'HM02 해금됨' : 'HM02 잠김',
+    subtitle: devMode ? 'DEV · 모든 지역' : '',
     size: 'pk-modal-md',
     onClose,
     bodyChildren: [
@@ -2144,6 +2144,8 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
           el('span', { className: 'pk-tmap-swatch is-red', 'aria-hidden': 'true' }),
           el('span', { className: 'pk-tmap-swatch is-blue', 'aria-hidden': 'true' }),
           el('span', { text: '방문' }),
+          el('span', { className: 'pk-tmap-swatch is-green', 'aria-hidden': 'true' }),
+          el('span', { text: '명소' }),
           el('span', { className: 'pk-tmap-swatch is-locked', 'aria-hidden': 'true' }),
           el('span', { text: '미방문' }),
         ]),
@@ -2163,7 +2165,7 @@ const BAG_TABS = [
   ['medicine', '회복'],
   ['balls', '볼'],
   ['battle', '배틀·스프레이'],
-  ['held', '지닌물건·진화'],
+  ['held', '지닌 도구·진화'],
   ['berries', '열매'],
   ['key', '중요한 도구'],
   ['tms', '기술머신'],
@@ -2184,7 +2186,7 @@ function buildTmPocket(db, regionState, { devMode = false, onTeachMove, tmState 
   let pickingMove = null;
 
   if (!allMoves.length) {
-    return el('div', { className: 'pk-empty', text: '보유한 기술머신이 없어요. 장막백화점 3층에서 구매할 수 있어요.' });
+    return el('div', { className: 'pk-empty', text: '보유한 기술머신이 없어요. 장막 백화점 3층에서 구매할 수 있어요.' });
   }
   const countEl = el('span', { className: 'pk-xs pk-muted' });
   const compatible = el('input', { type: 'checkbox', checked: tmState.compatible, onChange: e => {
@@ -2250,7 +2252,7 @@ function buildTmPocket(db, regionState, { devMode = false, onTeachMove, tmState 
     countEl.textContent = `${shown.length} / ${allMoves.length}종`;
     listEl.replaceChildren();
     if (!shown.length) {
-      listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 기술이 없습니다.' }));
+      listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 기술이 없어요.' }));
       return;
     }
     for (const m of shown) {
@@ -2294,7 +2296,7 @@ function buildTmPocket(db, regionState, { devMode = false, onTeachMove, tmState 
             el('span', { className: 'pk-xs pk-muted', text: m.descKo }),
             el('span', { className: 'pk-small', text: learners.length ? '배울 수 있는 포켓몬 · ' + learners.join(', ') : '지금 파티에서 새로 배울 포켓몬이 없어요.' }),
             el('button', { type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkBuyTm: m.slug },
-              text: `1개 구매 · ${formatMoney(TM_PRICE)}`, disabled: getMoney(regionState) < TM_PRICE,
+              text: getMoney(regionState) < TM_PRICE ? `${formatMoney(TM_PRICE)} · 돈 부족` : `1개 구매 · ${formatMoney(TM_PRICE)}`, disabled: getMoney(regionState) < TM_PRICE,
               onClick: () => {
                 if (onBuy(m)) pickingMove = null;
                 renderList();
@@ -2306,7 +2308,7 @@ function buildTmPocket(db, regionState, { devMode = false, onTeachMove, tmState 
         }
         const grid = el('div', { className: 'pk-target-grid', style: { paddingLeft: '8px' } });
         if (!party.length) {
-          grid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
+          grid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
         }
         party.forEach((mon, idx) => {
           const blocked = machineBlock(db, regionState, mon, m.slug, devMode);
@@ -2371,7 +2373,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
   function showDetail(d) {
     detailEl.replaceChildren();
     if (!d) {
-      detailEl.appendChild(el('span', { className: 'pk-bagx-detail-text pk-muted', text: '도구를 고르면 여기에 설명이 표시됩니다.' }));
+      detailEl.appendChild(el('span', { className: 'pk-bagx-detail-text pk-muted', text: '도구를 고르면 여기에 설명이 표시돼요.' }));
       return;
     }
     detailEl.appendChild(el('div', { className: 'pk-bagx-detail-icon' }, [d.icon || iconBagPlaceholder(22)]));
@@ -2380,7 +2382,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
         el('strong', { text: d.title }),
         ...(d.pills || []).map((p) => el('span', { className: 'pk-pill', text: p })),
       ]),
-      el('span', { className: 'pk-bagx-detail-text', text: d.text || '설명이 없는 도구입니다.' }),
+      el('span', { className: 'pk-bagx-detail-text', text: d.text || '설명이 없는 도구예요.' }),
     ]));
   }
 
@@ -2439,7 +2441,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
         } });
       }
       contentEl.appendChild(tmPocket);
-      showDetail({ title: '기술머신', pills: [devMode ? 'DEV · ×999' : '1회용'], text: devMode ? '모든 기술을 횟수 제한 없이 가르칠 수 있어요.' : '기술을 배우면 1개를 사용해요. 장막백화점 3층에서 구매할 수 있어요.' });
+      showDetail({ title: '기술머신', pills: [devMode ? 'DEV · ×999' : '1회용'], text: devMode ? '모든 기술을 횟수 제한 없이 가르칠 수 있어요.' : '기술을 배우면 1개를 사용해요. 장막 백화점 3층에서 구매할 수 있어요.' });
       return;
     }
     if (activeTab === 'hms') {
@@ -2482,8 +2484,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
       contentEl.appendChild(list);
       showDetail({
         title: '비전스킬',
-        pills: ['9세대 방식'],
-        text: '기술 슬롯을 차지하지 않고, 배지·스토리 진행에 따라 필드 비전스킬이 자동으로 해금됩니다.',
+        pills: [],
+        text: '기술 슬롯을 차지하지 않고, 배지·스토리 진행에 따라 필드 비전스킬이 자동으로 해금돼요.',
       });
       markPeek();
       return;
@@ -2496,7 +2498,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
       .filter((e) => e.item && matchesTab(e.item));
 
     if (!entries.length) {
-      contentEl.appendChild(el('div', { className: 'pk-empty', text: '이 주머니에 보관 중인 도구가 없습니다.' }));
+      contentEl.appendChild(el('div', { className: 'pk-empty', text: '이 주머니에 보관 중인 도구가 없어요.' }));
       showDetail(null);
       return;
     }
@@ -2550,7 +2552,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
               })
             : el('span', {
                 className: 'pk-pill',
-                text: item.pocket === 'balls' ? '배틀용' : item.pocket === 'held' ? '지닌 도구' : item.pocket === 'key' ? '중요한 물건' : '보관',
+                text: item.pocket === 'balls' ? '배틀용' : item.pocket === 'held' ? '지닌 도구' : item.pocket === 'key' ? '중요한 도구' : '보관',
               }),
         ]),
       ]));
@@ -2558,7 +2560,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
       if (isOpen && targeted) {
         const targetGrid = el('div', { className: 'pk-target-grid', style: { paddingLeft: '8px' } });
         if (!party.length) {
-          targetGrid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
+          targetGrid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
         } else {
           party.forEach((mon, idx) => {
             const hint = getTargetHint(db, mon, item, regionState);
@@ -2600,7 +2602,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
   const { backdrop } = createModal({
     name: 'bag',
     title: '가방',
-    subtitle: devMode ? 'DEV · 모든 도구 ×999 무한' : '9세대 효과 반영',
+    subtitle: devMode ? 'DEV · 모든 도구 ×999 무한' : '',
     size: 'pk-modal-lg',
     onClose,
     bodyChildren: [
@@ -2632,7 +2634,7 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
 
   function renderList() {
     if (!party.length) {
-      container.replaceChildren(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' }));
+      container.replaceChildren(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
       return;
     }
     const ballUrl = `url("${assetUrl('ui/party/member_ball.png')}")`;
@@ -2705,7 +2707,7 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
           el('button', {
             type: 'button',
             className: 'pk-btn pk-btn-sm pk-btn-primary',
-            text: '상세보기',
+            text: '상세 보기',
             dataset: { pkPartyDetail: idx },
             onClick: () => detail.open(mon),
           }),
@@ -2713,7 +2715,7 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
             type: 'button',
             className: 'pk-btn pk-btn-sm',
             disabled: party.length <= 1 || typeof onDepositPC !== 'function',
-            text: 'PC로 보내기',
+            text: '박스로 보내기',
             onClick: () => onDepositPC?.(idx),
           }),
         ]),
@@ -2964,7 +2966,7 @@ function moveList(db, mon, { canDrag = false, variant = 'pc' } = {}) {
     moveRowMon.set(row, mon);
     list.appendChild(row);
   });
-  if (!list.childElementCount) list.appendChild(el('div', { className: 'pk-mvrow is-empty', text: '배운 기술이 없습니다.' }));
+  if (!list.childElementCount) list.appendChild(el('div', { className: 'pk-mvrow is-empty', text: '배운 기술이 없어요.' }));
   return list;
 }
 
@@ -3118,7 +3120,7 @@ export function renderPokemonDetail(db, regionState, mon, {
           onEdited?.(`${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
         },
       }, [itemImg(item, 20), el('span', { text: item.nameKo }), el('span', { className: 'pk-muted', text: `×${cnt}` })]))
-      : [el('div', { className: 'pk-xs pk-muted', style: { padding: '6px' }, text: '가방에 지니게 할 도구가 없습니다.' })]) : null,
+      : [el('div', { className: 'pk-xs pk-muted', style: { padding: '6px' }, text: '가방에 지니게 할 도구가 없어요.' })]) : null,
   ]);
 
   const canDrag = editable && (mon.moves || []).length > 1;
@@ -3498,7 +3500,7 @@ export function renderPCBox(
     foundBtn.hidden = !found;
     if (found) {
       foundBtn.textContent = found.total ? `${found.total}마리 ▸` : '0마리';
-      foundBtn.title = found.total ? '일치하는 다음 박스로' : '일치하는 포켓몬이 없습니다';
+      foundBtn.title = found.total ? '일치하는 다음 박스로' : '일치하는 포켓몬이 없어요';
       foundBtn.disabled = !found.total;
     }
   }
@@ -3574,9 +3576,8 @@ export function renderPCBox(
       'aria-pressed': String(mode === id),
       className: `pk-pcx-tab ${mode === id ? 'is-active' : ''}`,
       dataset: { pkPcMode: id },
-      text: id === 'bank' && !bankUnlocked ? `${label} 🔒` : label,
       onClick: () => setMode(id),
-    })));
+    }, [label, id === 'bank' && !bankUnlocked ? iconLock(12) : null])));
     const isBank = mode === 'bank';
     countEl.replaceChildren(
       iconBox(15),
@@ -3592,7 +3593,7 @@ export function renderPCBox(
     lockEl.replaceChildren(...(locked ? [
       el('span', { className: 'pk-muted', style: { display: 'inline-flex' } }, iconLock(18)),
       el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
-        el('strong', { text: devMode ? '개발자 모드에서는 전국 PC가 잠깁니다' : '전국 PC는 아직 잠겨 있습니다' }),
+        el('strong', { text: devMode ? '개발자 모드에서는 전국 PC가 잠겨요' : '전국 PC는 아직 잠겨 있어요' }),
         el('span', {
           className: 'pk-xs pk-muted',
           text: devMode
@@ -3717,7 +3718,7 @@ export function renderPCBox(
       type: 'button',
       className: 'pk-pcx-nav',
       'aria-label': dir < 0 ? '이전 박스' : '다음 박스',
-      title: isBank ? null : `${boxName(to)} (끌어다 놓으면 이 박스로 옮깁니다)`,
+      title: isBank ? null : `${boxName(to)} (끌어다 놓으면 이 박스로 옮겨요)`,
       dataset: isBank ? {} : { pkDropArea: 'nav', pkBox: to },
       onClick: () => {
         if (!isBank) {
@@ -4077,7 +4078,7 @@ export function renderPCBox(
     };
     const finalStep = () => show(
       '정말로 놓아줄까요?',
-      '한 번 놓아준 포켓몬은 다시 돌아오지 않습니다.',
+      '한 번 놓아준 포켓몬은 다시 돌아오지 않아요.',
       // Swapped order: a double click on the first step lands on "취소".
       [
         btn('release-confirm', '놓아주기', 'pk-btn-danger', () => {
@@ -4101,7 +4102,7 @@ export function renderPCBox(
         btn('release-cancel', '취소', '', close),
       ],
     );
-    show(`${withJosa(who, '을', '를')} 놓아줄까요?`, hasItems ? '지닌 도구는 가방으로 돌아옵니다.' : '박스에서 떠나보냅니다.', [
+    show(`${withJosa(who, '을', '를')} 놓아줄까요?`, hasItems ? '지닌 도구는 가방으로 돌아와요.' : '박스에서 떠나보내요.', [
       btn('release-cancel', '취소', '', close),
       btn('release-next', '계속', '', finalStep),
     ]);
@@ -4213,7 +4214,7 @@ export function renderPCBox(
               commit(`${nameOf(mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
             },
           }, [itemImg(item, 22), el('span', { text: item.nameKo }), el('span', { className: 'pk-muted', text: `×${cnt}` })]))
-        : el('div', { className: 'pk-pcx-card-empty pk-muted', text: '가방에 지니게 할 도구가 없습니다.' })) : null,
+        : el('div', { className: 'pk-pcx-card-empty pk-muted', text: '가방에 지니게 할 도구가 없어요.' })) : null,
     ]);
   }
 
@@ -4222,7 +4223,7 @@ export function renderPCBox(
     const loc = locate(mon);
     if (!mon || !loc) {
       detailEl.replaceChildren(el('div', { className: 'pk-pcx-card' }, [
-        el('div', { className: 'pk-pcx-card-empty', text: '포켓몬을 선택하면 정보가 표시됩니다.' }),
+        el('div', { className: 'pk-pcx-card-empty', text: '포켓몬을 선택하면 정보가 표시돼요.' }),
       ]));
       return;
     }
@@ -4507,7 +4508,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         ]),
       ]),
       el('strong', { className: 'pk-dexx-name', text: known ? `${sp.nameKo}${sp.formKo ? ` (${sp.formKo})` : ''}` : '???' }),
-      el('span', { className: 'pk-xs pk-muted', text: known ? (sp.nameEn || '') : '아직 발견하지 못한 포켓몬입니다.' }),
+      el('span', { className: 'pk-xs pk-muted', text: known ? (sp.nameEn || '') : '아직 발견하지 못한 포켓몬이에요.' }),
       el('div', { className: 'pk-row', style: { gap: '4px' } }, known ? (sp.types || []).map((t) => typePill(db, t)) : []),
       canShiny
         ? el('button', {
@@ -4560,8 +4561,8 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       text: isCaught
         ? (sp.flavorKo || dexSummaryKo(db, sp))
         : known
-          ? '포획하면 분류·종족값·진화 정보가 도감에 기록됩니다.'
-          : '만나면 모습과 타입이 도감에 기록됩니다.',
+          ? '포획하면 분류·종족값·진화 정보가 도감에 기록돼요.'
+          : '만나면 모습과 타입이 도감에 기록돼요.',
     });
 
     const routes = new Map();
@@ -4614,7 +4615,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     });
 
     if (!filtered.length) {
-      listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 포켓몬이 없습니다.' }));
+      listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 포켓몬이 없어요.' }));
       return;
     }
 
@@ -4659,7 +4660,6 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   }
 
   function paintBanner() {
-    const c = countFor(dexMode);
     const head = national
       ? el('div', { className: 'pk-dexx-modes', role: 'group', 'aria-label': '도감 종류' }, ['sinnoh', 'national'].map((m) => el('button', {
           type: 'button',
@@ -4673,12 +4673,8 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     bannerEl.replaceChildren(
       makeImg('ui/pokedex/banner.png', '', { size: 20, pixel: true }),
       head,
-      el('span', { className: 'pk-pill', dataset: { pkDexCount: 'seen' }, text: `발견 ${c.seen}` }),
-      el('span', { className: 'pk-pill pk-pill-good', dataset: { pkDexCount: 'caught' } }, [
-        el('span', { className: 'pk-ball-mark pk-px', 'aria-hidden': 'true', style: { backgroundImage: ballUrl } }),
-        el('span', { text: `포획 ${c.caught}` }),
-      ]),
-      ...(national ? [] : [el('span', { className: 'pk-dexx-lockhint', dataset: { pkDexLock: '1' } }, [iconLock(12), el('span', { text: '전당 등록 후 전국도감 해금' })])]),
+      // The seen / caught counts are in the window subtitle; they are not repeated here.
+      ...(national ? [] : [el('span', { className: 'pk-dexx-lockhint', dataset: { pkDexLock: '1' } }, [iconLock(12), el('span', { text: '전당 등록 후 전국 도감 해금' })])]),
     );
     const titleEl = panel?.querySelector('.pk-modal-title');
     const subEl = panel?.querySelector('.pk-modal-sub');
@@ -4754,7 +4750,7 @@ export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = 
       'aria-label': badge.nameKo,
       onClick: () => {
         badgeCaption.textContent = earned
-          ? `${badge.nameKo} · ${badge.cityKo} 관장 ${badge.leaderNameKo} (레벨 캡 ${badge.levelCap})`
+          ? `${badge.nameKo} · ${badge.cityKo} 관장 ${badge.leaderNameKo}`
           : `미획득 배지 · ${badge.cityKo} 관장 ${badge.leaderNameKo} 격파 시 획득`;
       },
     }, [makeImg(badge.icon || `ui/badge_${badge.index}.png`, badge.nameKo, { pixel: true })]));
@@ -4764,9 +4760,9 @@ export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = 
     ['보유 금액', formatMoney(getMoney(regionState))],
     ['승리 배틀', `${getWonBattles(regionState)}회`],
     ['총 배틀 턴', `${getTotalTurns(regionState)}턴`],
-    ['사용 학습 포인트', `${getPointsSpent(regionState)}P`],
-    ['도감 포획', `${dexCaught}마리`],
-    ['획득 배지', `${badgeCount} / 8`],
+    ['사용 학습 포인트', `${getPointsSpent(regionState)} P`],
+    ['도감 포획', `${dexCaught}종`],
+    ['획득 배지', `${badgeCount}/8`],
   ];
 
   const cardEl = el('div', { className: `pk-tcard ${rank.cls}` }, [
@@ -4797,7 +4793,7 @@ export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = 
   ]);
 
   if (!hofList.length) {
-    hofEl.appendChild(el('div', { className: 'pk-empty', text: '아직 전당 등록 기록이 없습니다.' }));
+    hofEl.appendChild(el('div', { className: 'pk-empty', text: '아직 전당 등록 기록이 없어요.' }));
   } else {
     hofList.slice().reverse().forEach((entry, idx) => {
       const partyArr = Array.isArray(entry) ? entry : (entry?.party || []);
@@ -4823,7 +4819,7 @@ export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = 
   const { backdrop } = createModal({
     name: 'trainer-card',
     title: '트레이너 카드',
-    subtitle: `${badgeCount}/8 배지`,
+    subtitle: `배지 ${badgeCount}/8`,
     size: 'pk-modal-md',
     onClose,
     bodyChildren: [
@@ -4898,7 +4894,7 @@ function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
 
     if (tab === 'buy') {
       if (!buyEntries.length) {
-        listEl.appendChild(el('div', { className: 'pk-empty', text: '현재 구매 가능한 도구가 없습니다.' }));
+        listEl.appendChild(el('div', { className: 'pk-empty', text: '현재 구매 가능한 도구가 없어요.' }));
         return;
       }
       for (const { slug, price, item } of buyEntries) {
@@ -4934,7 +4930,7 @@ function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
               type: 'button',
               className: 'pk-btn pk-btn-sm pk-btn-primary',
               disabled: !canAfford || typeof onBuy !== 'function',
-              text: `${formatMoney(total)} 구매`,
+              text: canAfford ? `${formatMoney(total)} 구매` : `${formatMoney(total)} · 돈 부족`,
               onClick: () => afterTrade(onBuy?.(slug, qty, total)),
             }),
           ]),
@@ -4955,7 +4951,7 @@ function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
       .filter(Boolean);
 
     if (!sellEntries.length) {
-      listEl.appendChild(el('div', { className: 'pk-empty', text: '판매할 수 있는 도구가 없습니다.' }));
+      listEl.appendChild(el('div', { className: 'pk-empty', text: '판매할 수 있는 도구가 없어요.' }));
       return;
     }
 
@@ -5018,7 +5014,7 @@ export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = 
           trainerImg('nurse', '간호순', 48),
           el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
             el('strong', { text: '어서 오세요! 무엇을 도와드릴까요?' }),
-            el('span', { className: 'pk-xs pk-muted', text: '배지가 늘어날수록 더 다양한 볼과 회복 도구가 입고됩니다.' }),
+            el('span', { className: 'pk-xs pk-muted', text: '배지가 늘어날수록 더 다양한 볼과 회복 도구가 입고돼요.' }),
           ]),
         ]),
         moneyEl,
@@ -5171,7 +5167,7 @@ export function renderPokemonCenter(db, regionState, stock, {
       return;
     }
     nurseLine.textContent = '프렌들리숍도 이곳에서 함께 이용하실 수 있어요.';
-    nurseSub.textContent = '배지가 늘어날수록 더 다양한 볼과 회복 도구가 입고됩니다.';
+    nurseSub.textContent = '배지가 늘어날수록 더 다양한 볼과 회복 도구가 입고돼요.';
     paneEl.replaceChildren(shop.tabsEl, shop.listEl);
   }
 
@@ -5260,7 +5256,7 @@ export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip }
         monSprite(db, mon, 'box', 48),
         el('span', {
           className: 'pk-small',
-          text: `${withJosa(monName(db, mon), '이', '가')} 새 기술을 배우려 합니다. 잊게 할 기술을 선택하세요.`,
+          text: `${withJosa(monName(db, mon), '이', '가')} 새 기술을 배우려고 해요. 잊게 할 기술을 선택하세요.`,
         }),
       ]),
       newCard,
@@ -5479,14 +5475,14 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
         ? el('button', {
             type: 'button',
             className: 'pk-btn',
-            text: '지방 선택 허브',
+            text: '지방 선택',
             onClick: () => onOpenRegions(),
           })
         : null,
       el('button', {
         type: 'button',
         className: 'pk-btn pk-btn-primary',
-        text: '포스트게임 계속하기',
+        text: '모험 계속하기',
         onClick: () => onContinue?.(),
       }),
     ],
@@ -5526,7 +5522,7 @@ export function renderDevPanel(db, regionState, {
       className: 'pk-xs pk-muted',
       text: devMode
         ? '끄면 켜기 전 진행 상태로 그대로 돌아갑니다.'
-        : '켜도 지금 진행 상태는 따로 보관되어 그대로 남습니다.',
+        : '켜도 지금 진행 상태는 따로 보관되어 그대로 남아요.',
     }),
     devMode
       ? el('div', { className: 'pk-row', style: { gap: '5px' } },
@@ -5564,7 +5560,7 @@ export function renderDevPanel(db, regionState, {
     }, stages.map((st, i) => el('option', {
       value: st.id,
       selected: st.id === regionState?.stageId,
-      text: `${String(i + 1).padStart(2, '0')} · ${st.chapter ? `${st.chapter}장 ` : ''}${st.nameKo || st.id}`,
+      text: `${String(i + 1).padStart(2, '0')} · ${st.nameKo || st.id}`,
     })));
     if (regionState?.stageId) stageSelect.value = regionState.stageId;
     body.push(el('div', { className: 'pk-dev-section' }, [
@@ -5586,7 +5582,7 @@ export function renderDevPanel(db, regionState, {
       label: '야생 조우 차단 (스프레이)',
       checked: regionState?.devNoWild === true,
       dataAttr: 'dev-spray',
-      title: '켜 두면 야생 포켓몬이 나오지 않습니다 (스프레이를 쓰지 않아요)',
+      title: '켜 두면 야생 포켓몬이 나오지 않아요 (스프레이는 쓰지 않아요)',
       onChange: async () => {
         wildSwitch.setChecked((await onToggleWild?.()) === true);
       },
@@ -5600,7 +5596,7 @@ export function renderDevPanel(db, regionState, {
           className: 'pk-btn',
           dataset: { pkDev: 'skip-battle' },
           disabled: !canSkipBattle,
-          title: canSkipBattle ? '지금 배틀을 바로 이깁니다' : '지금은 스킵할 배틀이 없어요',
+          title: canSkipBattle ? '지금 배틀을 바로 이겨요' : '지금은 스킵할 배틀이 없어요',
           text: '배틀 스킵',
           onClick: () => onSkipBattle?.(),
         }),
@@ -5781,7 +5777,7 @@ function facilityShell(rs, { name, title, subtitle = '', npc, line = '', size = 
 /** Party chooser for facilities: `check(mon)` → `{ ok, label }`. */
 function facilityPartyPicker(db, rs, { check, selected = -1, onPick }) {
   const party = getParty(rs);
-  if (!party.length) return el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없습니다.' });
+  if (!party.length) return el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' });
   return el('div', { className: 'pk-target-grid pk-fac-party' }, party.map((mon, idx) => {
     const res = check ? check(mon, idx) : { ok: !isEggMon(mon), label: isEggMon(mon) ? '알' : lvText(mon) };
     return el('button', {
@@ -5842,7 +5838,7 @@ function facilityStockList(db, rs, slugs, { onBought, notice, priceOf } = {}) {
             className: 'pk-btn pk-btn-sm pk-btn-primary',
             disabled: money < total,
             dataset: { pkFacBuy: slug },
-            text: `${formatMoney(total)} 구매`,
+            text: money < total ? `${formatMoney(total)} · 돈 부족` : `${formatMoney(total)} 구매`,
             onClick: () => {
               const res = buyFacilityItem(db, rs, slug, qty, priceOf ? price : null);
               if (!res.ok) {
@@ -6148,7 +6144,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
   const shell = facilityShell(rs, {
     name: 'fossil',
     title: '화석 복원소',
-    subtitle: '무쇠시티 탄광 박물관',
+    subtitle: '무쇠시티 탄갱박물관',
     npc: 'fossil',
     line: '화석을 가져오면 옛날 포켓몬으로 되살려 주지!',
     onClose,
@@ -6288,7 +6284,7 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
           text: getMove(db, m.slug)?.nameKo || m.slug,
           onClick: () => change(waiting, idx),
         }))),
-        el('button', { type: 'button', className: 'pk-btn pk-btn-sm', text: '그만두기', onClick: () => { waiting = null; paint(); } }),
+        el('button', { type: 'button', className: 'pk-btn pk-btn-sm', text: '취소', onClick: () => { waiting = null; paint(); } }),
       );
     } else if (isRotom(mon)) {
       parts.push(
@@ -6636,7 +6632,7 @@ export function renderSprayPickerModal(db, repels, { onPick, onClose } = {}) {
         el('span', { className: 'pk-spray-name', text: `${r.nameKo} (${r.trainers}명)` }),
         el('span', { className: 'pk-spray-qty', text: `×${r.qty}` }),
       ]))),
-      el('span', { className: 'pk-xs pk-muted', text: '스프레이 1개 = 다음 트레이너 N명까지 야생 포켓몬이 나오지 않아요.' }),
+      el('span', { className: 'pk-xs pk-muted', text: '괄호 안의 수만큼 트레이너를 만날 때까지 야생 포켓몬이 나오지 않아요.' }),
     ],
   });
   return backdrop;
@@ -6725,7 +6721,7 @@ export function renderJourneyLog(db, rs, goal, { onClose, onHide }) {
   const byId = new Map(db.story.stages.map(s => [s.id, s]));
   const entries = [...new Set(rs.completedStages)].reverse().map(id => byId.get(id)).filter(Boolean);
   const records = entries.map(s => el('li', { className: 'pk-journey-record' }, [
-    el('span', { className: 'pk-xs pk-muted', text: s.side ? '곁길' : s.postgame ? '전당등록 후' : s.chapter + '장' }),
+    s.side || s.postgame ? el('span', { className: 'pk-xs pk-muted', text: s.side ? '곁길' : '전당 등록 후' }) : null,
     el('strong', { text: s.nameKo }),
     s.descKo ? el('div', { className: 'pk-xs pk-muted', text: s.descKo }) : null,
   ]));

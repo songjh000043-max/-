@@ -295,6 +295,9 @@ export function hasNationalDex(rs, devMode = false) {
   return Boolean(devMode || rs?.nationalDex || isOakNationalDexCleared(rs));
 }
 
+/** Story layout revision of a save. 2 = Oreburgh City is its own stop before the mine. */
+export const STORY_REV = 2;
+
 export function createEmptyRegionState(regionId = 'sinnoh') {
   const isSinnoh = regionId === 'sinnoh';
   return {
@@ -333,6 +336,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     flowerClaimedStamp: '',
     visitedLocations: [],
     stageProgressMemo: {},
+    storyRev: STORY_REV,
   };
 }
 
@@ -351,6 +355,36 @@ export function createEmptySave() {
 /** Returns a complete, detached copy of a (possibly old) region save: 18 × 30 boxes, box names, markings… */
 export function normalizeRegionState(raw, regionId = 'sinnoh') {
   return mergeRegionState(regionId, raw);
+}
+
+/**
+ * Rev 2: Oreburgh City (`ch02_oreburgh_city`) opens before the mine, and the mine intro lost the three
+ * city lines it used to start with. A save standing on those lines moves to the city; later saves count it as visited.
+ */
+function migrateStoryLayout(merged, raw) {
+  if ((Number(raw.storyRev) || 1) >= STORY_REV) return;
+  merged.storyRev = STORY_REV;
+  if (merged.stageId == null) return;
+  const city = 'ch02_oreburgh_city';
+  const mine = 'ch02_oreburgh_mine';
+  const done = (id) => merged.completedStages.includes(id);
+  const live = merged.stageId === mine;
+  const prog = live ? merged.stageProgress : merged.stageProgressMemo[mine];
+  if (prog && !done(mine)) {
+    const idx = Math.max(0, Math.floor(Number(prog.dialogueIdx) || 0));
+    if (idx < 3 && !done(city)) {
+      // Still listening to the rival in front of the gym: that scene now belongs to the city.
+      if (live) merged.stageId = city;
+      else merged.stageProgressMemo[city] = { dialogueIdx: idx };
+      if (live) merged.stageProgress = { ...createEmptyStageProgress(), dialogueIdx: idx };
+      else delete merged.stageProgressMemo[mine];
+      return;
+    }
+    prog.dialogueIdx = Math.max(0, idx - 3);
+  }
+  const past = live || done(mine) || done('ch02_oreburgh_gym') || merged.stageId === 'ch02_oreburgh_gym'
+    || Boolean(merged.stageProgressMemo[mine] || merged.stageProgressMemo.ch02_oreburgh_gym) || merged.badges.length > 0;
+  if (past && !done(city)) merged.completedStages.push(city);
 }
 
 function mergeRegionState(regionId, raw) {
@@ -390,6 +424,7 @@ function mergeRegionState(regionId, raw) {
     merged.stageProgressMemo.ch09_canalave_library = { dialogueIdx: oldProgress.afterDialogueIdx - 4 };
     oldProgress.afterDialogueIdx = 3;
   }
+  migrateStoryLayout(merged, raw);
   // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
   if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {
     merged.stageProgress.wildSteps = Math.max(0, Math.floor(Number(raw.stageProgress.wildWins) || 0));

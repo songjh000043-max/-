@@ -8,6 +8,7 @@
   "ch01_route_202": "ROUTE_202",
   "ch02_jubilife": "JUBILIFE_CITY",
   "ch02_route_203": "ROUTE_203",
+  "ch02_oreburgh_city": "OREBURGH_CITY",
   "ch02_oreburgh_mine": "OREBURGH_MINE",
   "ch02_oreburgh_gym": "OREBURGH_CITY",
   "ch03_route_204": "ROUTE_204",
@@ -105,7 +106,8 @@
   "ch17_champion_cynthia": "league",
   "pg_fight_area": "fight_area",
   "pg_cynthia_rematch": "fight_area",
-  "ch09_canalave_library": "canalave"
+  "ch09_canalave_library": "canalave",
+  "ch02_oreburgh_city": "oreburgh"
  },
  "towns": [
   {
@@ -155,7 +157,7 @@
   {
    "id": "oreburgh",
    "nameKo": "무쇠시티",
-   "subtitleKo": "탄광과 화석의 도시",
+   "subtitleKo": "탄갱과 화석의 도시",
    "mapId": "OREBURGH_CITY",
    "mapImage": "maps/fly_map.png",
    "hasCenter": true,
@@ -164,6 +166,7 @@
     "fossil"
    ],
    "stageIds": [
+    "ch02_oreburgh_city",
     "ch02_oreburgh_gym"
    ]
   },
@@ -489,7 +492,7 @@
     "kind": "route",
     "unlock": {
      "requireBadgeCount": 1,
-     "lockReasonKo": "배지 1개가 있어야 열려요"
+     "lockReasonKo": "배지 1개를 모으면 열려요"
     }
    },
    {
@@ -500,16 +503,16 @@
     "unlock": {
      "requireBadgeCount": 5,
      "requireStageCleared": "ch08_celestic_ruins",
-     "lockReasonKo": "배지 5개와 봉신마을 이후에 열려요"
+     "lockReasonKo": "배지 5개를 모으고 봉신마을에 다녀오면 열려요"
     }
    }
   ],
   "ch02_route_203": [
    {
-    "to": "ch02_oreburgh_mine",
-    "labelKo": "무쇠탄광",
+    "to": "ch02_oreburgh_city",
+    "labelKo": "무쇠시티",
     "direction": "forward",
-    "kind": "route",
+    "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -521,14 +524,24 @@
     "kind": "town"
    }
   ],
-  "ch02_oreburgh_mine": [
+  "ch02_oreburgh_city": [
+   {
+    "to": "ch02_oreburgh_mine",
+    "labelKo": "무쇠탄갱",
+    "direction": "south",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
    {
     "to": "ch02_oreburgh_gym",
-    "labelKo": "무쇠시티",
+    "labelKo": "무쇠시티 체육관",
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireStageCleared": "ch02_oreburgh_mine",
+     "lockReasonKo": "관장 강석은 무쇠탄갱에 있어요"
     }
    },
    {
@@ -536,6 +549,23 @@
     "labelKo": "203번도로",
     "direction": "west",
     "kind": "route"
+   }
+  ],
+  "ch02_oreburgh_mine": [
+   {
+    "to": "ch02_oreburgh_gym",
+    "labelKo": "무쇠시티 체육관",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch02_oreburgh_city",
+    "labelKo": "무쇠시티",
+    "direction": "north",
+    "kind": "town"
    }
   ],
   "ch02_oreburgh_gym": [
@@ -550,9 +580,9 @@
    },
    {
     "to": "ch02_oreburgh_mine",
-    "labelKo": "무쇠탄광",
+    "labelKo": "무쇠탄갱",
     "direction": "south",
-    "kind": "route"
+    "kind": "dungeon"
    },
    {
     "to": "ch02_route_203",
@@ -579,7 +609,7 @@
    },
    {
     "to": "side_floaroma_meadow",
-    "labelKo": "꽃향기 꽃밭",
+    "labelKo": "꽃향기의 꽃밭",
     "direction": "forward",
     "kind": "route",
     "unlock": {
@@ -697,7 +727,7 @@
     "unlock": {
      "requireBadgeCount": 7,
      "requireStageCleared": "ch12_galactic_hq",
-     "lockReasonKo": "배지 7개와 갤럭시단 본부 이후에 열려요"
+     "lockReasonKo": "배지 7개를 모으고 갤럭시단 본부에 다녀오면 열려요"
     }
    }
   ],
@@ -982,6 +1012,16 @@
     "labelKo": "217번도로",
     "direction": "south",
     "kind": "route"
+   },
+   {
+    "to": "pg_fight_area",
+    "labelKo": "파이트에리어",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 배를 탈 수 있어요"
+    }
    }
   ],
   "ch11_lake_acuity": [
@@ -1055,7 +1095,7 @@
   "ch13_spear_pillar": [
    {
     "to": "ch14_distortion_cyrus",
-    "labelKo": "천관산",
+    "labelKo": "깨어진세계",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -1072,7 +1112,7 @@
   "ch14_distortion_cyrus": [
    {
     "to": "ch14_distortion_giratina",
-    "labelKo": "깨어진 세계 심층부",
+    "labelKo": "깨어진세계 심층부",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -1243,8 +1283,8 @@
     }
    },
    {
-    "to": "ch15_sunyshore_gym",
-    "labelKo": "물가시티",
+    "to": "ch11_snowpoint_gym",
+    "labelKo": "선단시티",
     "direction": "west",
     "kind": "town"
    }
@@ -1571,7 +1611,7 @@
      "id": "ch02_oreburgh_mine_h2",
      "item": "skull-fossil",
      "qty": 1,
-     "labelKo": "탄광 속 화석"
+     "labelKo": "탄갱 속 화석"
     }
    ]
   },
@@ -2474,7 +2514,7 @@
   {
    "stageId": "pg_giratina",
    "mapId": "ROUTE_214",
-   "titleKo": "되돌아가는동굴",
+   "titleKo": "귀혼동굴",
    "kind": "legend",
    "hintKo": "안개 낀 동굴에서 낯익은 울음소리가 들린다.",
    "lockReasonKo": "",

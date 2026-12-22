@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
@@ -230,4 +230,102 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
   expect(rs.championCleared).toBe(true);
   expect(rs.badges.length).toBe(8);
   expect(visits).toEqual(['체육관','체육관','콘테스트장','체육관','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
+});
+
+test('203번도로 다음은 무쇠시티이고, 탄갱에서 관장을 만나야 체육관이 열린다', () => {
+  const done = { dialogueIdx: 99, afterDialogueIdx: 99, trainerIdx: 99, bossDone: true, rivalDone: true };
+  const rs = start('ch02_route_203', {
+    completedStages: db.story.stages.slice(0, 6).map(s => s.id).concat('ch02_route_203'), stageProgress: { ...done },
+  });
+  expect(story.getStage(db, 'ch02_route_203').nextStageId).toBe('ch02_oreburgh_city');
+  expect(gate(rs, 'ch02_oreburgh_city')).toMatchObject({ labelKo: '무쇠시티', unlocked: true });
+  expect(gate(rs, 'ch02_oreburgh_mine')).toBeUndefined();
+  expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_city').ok).toBe(true);
+  for (let n = 0; n < 9 && story.getStageProgressSummary(db, rs).phase === 'dialogue'; n++) story.advanceStage(db, rs);
+  expect(story.getStageProgressSummary(db, rs).phase).toBe('town');
+  expect(rs.visitedFlyIds).toContain('OREBURGH_CITY');
+  expect(gate(rs, 'ch02_oreburgh_gym')).toMatchObject({ unlocked: false, lockReasonKo: '관장 강석은 무쇠탄갱에 있어요' });
+  expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_gym').ok).toBe(false);
+  expect(gate(rs, 'ch02_oreburgh_mine')).toMatchObject({ labelKo: '무쇠탄갱', unlocked: true });
+  expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_mine').ok).toBe(true);
+  for (let n = 0; n < 80 && !rs.completedStages.includes('ch02_oreburgh_mine'); n++) {
+    const s = story.getStageProgressSummary(db, rs);
+    expect(story.advanceStage(db, rs, ['wild', 'trainer'].includes(s.phase) ? s.phase : null).ok, s.phase).toBe(true);
+  }
+  expect(gate(rs, 'ch02_oreburgh_gym')).toMatchObject({ labelKo: '무쇠시티 체육관', unlocked: true });
+  expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_city').ok).toBe(true);
+  expect(gate(rs, 'ch02_oreburgh_gym').unlocked).toBe(true);
+  expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_gym').ok).toBe(true);
+  expect(rs.stageId).toBe('ch02_oreburgh_gym');
+});
+
+test('예전 저장은 무쇠시티가 생긴 순서에 맞게 한 번만 옮겨진다', () => {
+  const old = (over) => normalizeRegionState({ ...createEmptyRegionState('sinnoh'), storyRev: undefined, started: true, ...over });
+  const city = 'ch02_oreburgh_city';
+  // 탄갱 첫 장면(체육관 앞 라이벌 대사)을 듣던 저장 → 같은 대사 위치로 무쇠시티에서 이어진다.
+  const talking = old({ stageId: 'ch02_oreburgh_mine', stageProgress: { dialogueIdx: 1 }, completedStages: ['ch02_route_203'] });
+  expect(talking).toMatchObject({ stageId: city, storyRev: STORY_REV });
+  expect(talking.stageProgress.dialogueIdx).toBe(1);
+  expect(talking.completedStages).not.toContain(city);
+  // 탄갱 안쪽까지 간 저장 → 빠진 대사 세 줄만큼 당기고, 무쇠시티는 지난 곳이 된다.
+  const inside = old({ stageId: 'ch02_oreburgh_mine', stageProgress: { dialogueIdx: 9, trainerIdx: 1 }, completedStages: ['ch02_route_203'] });
+  expect(inside.stageId).toBe('ch02_oreburgh_mine');
+  expect(inside.stageProgress).toMatchObject({ dialogueIdx: 6, trainerIdx: 1 });
+  expect(inside.completedStages).toContain(city);
+  // 한참 뒤의 저장 → 무쇠시티만 지난 곳으로 채운다.
+  const far = old({ stageId: 'ch06_route_209', badges: ['coal', 'forest', 'relic'], completedStages: ['ch02_oreburgh_mine', 'ch02_oreburgh_gym'] });
+  expect(far.stageId).toBe('ch06_route_209');
+  expect(far.completedStages).toContain(city);
+  // 아직 무쇠시티에 닿지 않은 저장은 그대로다.
+  const early = old({ stageId: 'ch01_route_202' });
+  expect(early.completedStages).toEqual([]);
+  expect(early.storyRev).toBe(STORY_REV);
+  // 다시 불러와도 두 번 옮기지 않는다.
+  const again = normalizeRegionState(JSON.parse(JSON.stringify(inside)));
+  expect(again.stageProgress.dialogueIdx).toBe(6);
+  expect(again.completedStages.filter(id => id === city)).toHaveLength(1);
+});
+
+test('화면: 무쇠시티에서는 체육관이 잠겨 있고 탄갱으로 먼저 간다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), {
+      store: { key: 'dc-game:pokemon:oreburgh-test', set() {} }, points: { balance: () => 50, spend: () => true },
+    });
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, {
+      started: true, stageId: 'ch02_oreburgh_city', starterSlug: 'turtwig', starterKey: '387',
+      completedStages: debug.getDb().story.stages.slice(0, 7).map((s) => s.id),
+      stageProgress: { dialogueIdx: 100 }, visitedFlyIds: ['TWINLEAF_TOWN', 'SANDGEM_TOWN', 'JUBILIFE_CITY', 'OREBURGH_CITY'],
+      party: [createMon(debug.getDb(), '387', 12, { shiny: false })],
+    });
+    await debug.setState(save);
+  });
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const shot = async (name) => {
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` });
+  };
+  const gym = page.locator('[data-pk-facility="gym"]');
+  await expect(page.locator('.pk-header')).toContainText('무쇠시티');
+  await expect(gym).toBeDisabled();
+  await expect(gym).toContainText('관장 강석은 무쇠탄갱에 있어요');
+  await expect(page.locator('[data-pk-gate="ch02_oreburgh_gym"]')).toHaveCount(0);
+  await expect(page.locator('[data-pk-gate="ch02_oreburgh_mine"]')).toContainText('무쇠탄갱');
+  await expect(page.locator('.pk-journey')).toContainText('무쇠탄갱');
+  await shot('oreburgh-city');
+  await page.locator('[data-pk-gate="ch02_oreburgh_mine"]').click();
+  await expect.poll(async () => (await region()).stageId).toBe('ch02_oreburgh_mine');
+  expect((await region()).completedStages).toContain('ch02_oreburgh_city');
+  await shot('oreburgh-mine');
+  expect(errors).toEqual([]);
 });

@@ -643,12 +643,10 @@ export async function mount(host, api) {
     const stage = summary.stage;
     const regionInfo = (db.regions || []).find((r) => r.id === (save.currentRegion || 'sinnoh'));
     const devFlight = devOn() && rs.currentFlyId;
-    const ch = stage && !devFlight ? (db.story.chapters || []).find((c) => c.chapter === stage.chapter) : null;
     keepScroll(host, () => {
       stageUI.updateHeader({
         regionName: regionInfo?.nameKo || '신오지방',
         locationKo: flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || '신오지방',
-        chapterTitle: ch ? `${ch.chapter}장` : '',
         points: api?.points?.balance?.() ?? 0,
         money: rs.money || 0,
         badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
@@ -724,13 +722,6 @@ export async function mount(host, api) {
         sprite: 'trainers/policeman.png',
         nameKo: '핸섬',
         text: '축복시티에서는 상점과 센터를 이용할 수 있다. 준비가 끝나면 203번도로로 출발하자!',
-      };
-    }
-    if (stage?.id === 'ch05_hearthome_intro') {
-      return {
-        sprite: 'trainers/champion_cynthia.png',
-        nameKo: '난천',
-        text: '연고시티에는 멋진 체육관이 있어. 준비가 되면 다음으로 향해 줘.',
       };
     }
     return {
@@ -819,7 +810,7 @@ export async function mount(host, api) {
       announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
     }
     if (unlocked.hm) {
-      announce(`비전 스킬 「${unlocked.hm.nameKo}」 해금! 이제 필드에서 쓸 수 있다! (비전 슬롯 불필요)`);
+      announce(`비전스킬 「${unlocked.hm.nameKo}」 해금! 이제 필드에서 쓸 수 있다!`);
     }
     if (unlocked.fly) {
       const fl = (db.rules.flyLocations || []).find((f) => f.id === unlocked.fly);
@@ -995,12 +986,12 @@ export async function mount(host, api) {
       }
       showTown(flyTown, {
         message: townMessageOnce || (devOn()
-          ? `${flyTown.nameKo}에 도착했어요.${gates.length ? ' 게이트를 선택하면 해당 장면을 처음부터 시작해요.' : ''}`
+          ? `${flyTown.nameKo}에 도착했어요.${gates.length ? ' 장소를 선택하면 해당 장면을 처음부터 시작해요.' : ''}`
           : `${flyTown.nameKo}에 도착했어요. 시설을 이용한 뒤 원래 위치로 돌아갈 수 있어요.`),
         gates,
         onTravelGate: id => id === 'ch09_iron_island' ? handleTravelGate(id) : handleDevJump(id),
         showNext: true,
-        nextLabel: '원래 위치로 돌아가기 ▶',
+        nextLabel: '원래 위치로 돌아가기',
       });
       return;
     }
@@ -1132,7 +1123,7 @@ export async function mount(host, api) {
           : showTownNpc(stage, town).text)
         : getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
           ? `${town.nameKo} — 신오 곳곳에서 소문이 들려온다. 타운맵의 「?」를 살펴보자.`
-          : `${town.nameKo} — 시설을 이용하거나 게이트로 다른 곳에 갈 수 있어요.`;
+          : `${town.nameKo} — 시설을 이용하거나 다른 곳으로 이동할 수 있어요.`;
       showTown(town, { message: townMessageOnce || npc, stage });
       return;
     }
@@ -1159,13 +1150,13 @@ export async function mount(host, api) {
       const nextAct = getStageNextAction(db, rs);
       const trainerName = getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
       const repelTxt = devOn() && rs.devNoWild && summary.phase === 'wild'
-        ? '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.'
+        ? '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너를 바로 만나요.'
         : !devOn() && rs.repelRemaining > 0
         ? (rs.repelRemaining >= 99
-          ? '스프레이가 작동 중이에요! 다음 탐험 시 야생 포켓몬을 피하고 트레이너에게 직행합니다.'
-          : `스프레이 효과가 ${rs.repelRemaining}회 남았어요! 탐험 시 트레이너에게 직행합니다.`)
+          ? '스프레이가 작동 중이에요! 다음 탐험에서 야생 포켓몬을 피하고 트레이너를 바로 만나요.'
+          : `스프레이가 작동 중이에요! 트레이너 ${rs.repelRemaining}명을 만날 때까지 야생 포켓몬을 피해요.`)
         : (summary.phase === 'wild'
-          ? `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너에게 직행하세요.`
+          ? `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`
           : (nextAct.messageKo || `${stage.locationKo || stage.nameKo} — ${withJosa(trainerName, '이', '가')} 승부를 기다리고 있어요!`));
       stageUI.showSpeaker({
         sprite: summary.phase === 'trainer'
@@ -1192,7 +1183,7 @@ export async function mount(host, api) {
       // The button names the battle it opens: a rival match or this stage's boss fight.
       const bossName = trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || summary.labelKo || '');
       renderControlsForCurrent('story', {
-        nextLabel: summary.rivalBattle ? '라이벌과 승부 ▶' : stage.type === 'gym' ? '관장에게 도전 ▶' : '보스전 도전 ▶',
+        nextLabel: summary.rivalBattle ? '라이벌과 승부 ▶' : stage.type === 'gym' ? '관장에게 도전 ▶' : `${withJosa(trainer?.nameKo || '상대', '과', '와')} 승부 ▶`,
         nextSub: bossName ? `${bossName} · ${stage.locationKo || stage.nameKo}` : (stage.locationKo || stage.nameKo || ''),
         nextOpens: 'boss',
       });
@@ -1273,13 +1264,14 @@ export async function mount(host, api) {
     if (visit && !visit.gym) visits.push({ ...visit, subtitle: '방문하기', action: () => go(() => enterVisit(db, rs)) });
     if (!gym) return visits;
     const done = rs.completedStages.includes(gym.id);
-    const gate = gates.find(g => g.to === gym.id && g.unlocked);
+    const gymGate = gates.find(g => g.to === gym.id);
+    const gate = gymGate?.unlocked ? gymGate : null;
     const flyResume = rs.currentFlyId && (rs.stageId === gym.id || rs.stageProgressMemo?.[gym.id]);
     const locked = !done && !visit?.gym && !gate && !flyResume;
     const leader = gym.boss.nameKo;
     visits.push({
       label: '체육관', gym: true, done, locked,
-      subtitle: done ? leader + ' · 재대결' : locked ? '마을 이야기 진행 후' : '관장 ' + leader,
+      subtitle: done ? leader + ' · 재대결' : locked ? (gymGate?.lockReasonKo || '마을 이야기 진행 후') : '관장 ' + leader,
       action: () => {
         if (done) {
           const opponents = [...gym.trainers, gym.boss];
@@ -1319,7 +1311,8 @@ export async function mount(host, api) {
     const visits = townVisits(town, rs, exits);
     const extra = {
       town: { ...town, facilities }, visits,
-      gates: exits.filter(g => !(g.isStoryNext && !g.cleared && getStage(db, g.to)?.type === 'gym')),
+      // The gym button above stands for the way into this town's own gym.
+      gates: exits.filter(g => !(!g.cleared && getStage(db, g.to)?.type === 'gym' && world().stageToTownId[g.to] === town.id)),
       onOpenFacility: handleOpenFacility,
       onTravelGate,
     };
@@ -1351,11 +1344,11 @@ export async function mount(host, api) {
     const nextAct = getStageNextAction(db, rs);
     let text;
     if (devOn() && rs.devNoWild && !cleared) {
-      text = '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너에게 직행합니다.';
+      text = '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너를 바로 만나요.';
     } else if (!devOn() && rs.repelRemaining > 0 && !cleared) {
       text = `스프레이 효과 중! 트레이너 ${rs.repelRemaining}명을 만날 때까지 야생 포켓몬이 나오지 않아요.`;
     } else if (cleared && freshRoadClear(rs, summary)) {
-      text = `${stage.locationKo || stage.nameKo} 클리어! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 게이트로 이동하세요.`;
+      text = `${stage.locationKo || stage.nameKo} 클리어! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 다음 장소로 이동해 보세요.`;
     } else if (cleared) {
       text = roadTrainerList(stage.id).length
         ? '야생 포켓몬을 찾거나, 만났던 트레이너와 다시 겨뤄 볼까?'
@@ -1867,8 +1860,8 @@ export async function mount(host, api) {
         if (!rs.stageProgress) rs.stageProgress = {};
         rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
         toast(devOn() && rs.devNoWild
-          ? '야생 차단 ON — 야생 포켓몬 없이 트레이너에게 직행합니다!'
-          : '스프레이 효과로 야생 포켓몬을 피하고 트레이너에게 직행합니다!');
+          ? '야생 차단 ON — 야생 포켓몬 없이 트레이너를 바로 만나요!'
+          : '스프레이 효과로 야생 포켓몬을 피하고 트레이너를 바로 만나요!');
         await persist();
         const nextSum = getStageProgressSummary(db, rs);
         if (nextSum.phase === 'trainer') {
@@ -2614,7 +2607,7 @@ export async function mount(host, api) {
             const oldLead = rs.party[0]?.uid;
             const freeBox = rs.boxes.findIndex((box) => box.some((m) => !m));
             const res = depositToPC(rs, idx, Math.max(0, freeBox));
-            toast(res.ok ? 'PC 박스로 보냈어요.' : res.reason);
+            toast(res.ok ? '박스로 보냈어요.' : res.reason);
             if (res.ok) {
               await afterRosterChange(rs, oldLead);
               reopenIfOpen('party', () => openMenu('party'));
@@ -2771,7 +2764,7 @@ export async function mount(host, api) {
       legendary: ' · 여기 포켓몬은 직접 만나 보세요',
     }[res.reason] || '';
     for (const msg of res.gifts || []) announce(msg);
-    toast(`${res.summary}${res.hallOfFame ? ' · 전당등록!' : ''}${note}`);
+    toast(`${res.summary}${res.hallOfFame ? ' · 전당 등록!' : ''}${note}`);
   }
 
   async function setSpeedMode(on) {
@@ -2808,7 +2801,7 @@ export async function mount(host, api) {
       return;
     }
     await setSpeedMode(true);
-    toast('스피드 모드 ON — 카드 학습으로 포인트가 쌓이면 바로 자동 진행합니다.');
+    toast('스피드 모드 ON — 카드 학습으로 포인트가 쌓이면 바로 자동으로 진행해요.');
   }
 
   function openSpeedConfirm(points) {
@@ -2835,7 +2828,7 @@ export async function mount(host, api) {
       closeModal();
       await setSpeedMode(true);
       if (useAll) queueSpeedRun(points);
-      else toast('스피드 모드 ON — 앞으로 쌓이는 포인트로 자동 진행합니다.');
+      else toast('스피드 모드 ON — 앞으로 쌓이는 포인트로 자동으로 진행해요.');
     };
     node.querySelector('[data-speed="all"]').addEventListener('click', () => choose(true));
     node.querySelector('[data-speed="future"]').addEventListener('click', () => choose(false));

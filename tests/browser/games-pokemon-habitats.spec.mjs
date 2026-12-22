@@ -25,7 +25,7 @@ test('신오 획득처 233종과 계정별 떠돌이 상태', async ({ page }) =
   }
   expect(dex[399]).toContain('야생 · 202번도로 (Lv.2~4)');
   expect(dex[387][0]).toContain('스타팅 · 201번도로');
-  expect(dex['487-origin'][0]).toContain('야생 보스 · 깨어진 세계');
+  expect(dex['487-origin'][0]).toContain('야생 보스 · 깨어진세계');
   expect(dex[408][0]).toContain('두개화석');
   expect(dex[443][0]).toContain('한바이트 암컷');
   expect(dex[444]).toContain('진화 · 딥상어동 (Lv.24 이상)');

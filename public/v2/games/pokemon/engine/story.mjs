@@ -901,7 +901,7 @@ export function applyRepel(db, regionState, itemSlug) {
     slug: itemSlug,
     nameKo,
     trainers,
-    msg: `${withJosa(nameKo, '을', '를')} 사용했다! 다음 트레이너 ${trainers}명까지 야생 포켓몬을 피합니다.`,
+    msg: `${withJosa(nameKo, '을', '를')} 사용했다! 다음 트레이너 ${trainers}명까지 야생 포켓몬을 피해요.`,
     remaining: trainers,
     remainingInBag: regionState.bag?.[itemSlug] || 0,
   };
@@ -1043,7 +1043,7 @@ export async function usePokemonCenter(db, regionState, api, opts = {}) {
     return {
       ok: false,
       cost,
-      msg: `포켓몬센터 이용에는 학습 포인트 ${cost}P가 필요해요.`,
+      msg: `포켓몬센터 이용에는 학습 포인트 ${cost} P가 필요해요.`,
     };
   }
 
@@ -1092,7 +1092,7 @@ export function flyTo(db, regionState, flyId, mapInfo) {
     return { ok: true, flyId, locationKo: entry.nameKo, stage: getTownStageForFly(db, flyId) };
   }
   if (!hasHM(regionState, 'fly')) {
-    return { ok: false, reason: '비전 스킬 「공중날기」가 필요해요. (장막체육관 클리어)' };
+    return { ok: false, reason: '비전스킬 「공중날기」가 필요해요. (장막시티 관장에게 이기면 열려요)' };
   }
   if (!regionState?.visitedFlyIds?.includes(flyId)) {
     return { ok: false, reason: '아직 방문하지 않은 지역이에요.' };
@@ -1405,11 +1405,11 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
     }
     for (const need of [].concat(u.requireStageCleared || [])) {
       if (need && !isStageCleared(db, regionState, need)) {
-        reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need} 이후에 열려요`);
+        reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need}에 다녀오면 열려요`);
       }
     }
     if (u.requireBadgeCount && badgeCount < u.requireBadgeCount) {
-      reasons.push(`배지 ${u.requireBadgeCount}개가 있어야 열려요`);
+      reasons.push(`배지 ${u.requireBadgeCount}개를 모으면 열려요`);
     }
     if (u.requireItem && !(regionState?.bag?.[u.requireItem] > 0) && !isCompleted(regionState, gate.to)) {
       reasons.push(`${withJosa(db?.items?.[u.requireItem]?.nameKo || u.requireItem, '이', '가')} 필요해요`);
@@ -1930,7 +1930,7 @@ export function getStageNextAction(db, regionState) {
           opensBattle: 'wild',
           buttonLabelKo: '야생 포켓몬 찾기',
           subLabelKo: '클리어 · 계속 탐험',
-          messageKo: `${withJosa(place, '을', '를')} 클리어했어요! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 게이트로 이동하세요.`,
+          messageKo: `${withJosa(place, '을', '를')} 클리어했어요! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 다음 장소로 이동해 보세요.`,
         };
       }
       return { ...base, action: 'complete', buttonLabelKo: '다음 구역 ▶' };

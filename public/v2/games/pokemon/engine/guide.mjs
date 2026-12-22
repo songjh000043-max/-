@@ -37,14 +37,18 @@ export function journeyGuide(db, rs, summary) {
   if (phase === 'starter') return '함께 떠날 첫 파트너 고르기';
   // The counts the old progress chips carried; a road never tells when its next trainer turns up.
   if (phase === 'trainer') {
-    return `${stage.trainers[summary.trainerIdx].nameKo}에게 도전하기 · 트레이너 ${summary.trainerIdx + 1}/${stage.trainers.length}`;
+    return `${withJosa(stage.trainers[summary.trainerIdx].nameKo, '과', '와')} 승부하기 · 트레이너 ${summary.trainerIdx + 1}/${stage.trainers.length}`;
   }
   if (phase === 'wild') {
-    if (stage.trainers.length) return '탐험하며 다음 트레이너 찾기';
+    if (stage.trainers.length) return '야생 포켓몬을 찾으며 다음 트레이너 만나기';
     const need = stage.encounters?.targetWins || 0;
     return need ? `야생 포켓몬 찾아보기 · ${Math.min(need, rs.stageProgress?.wildWins || 0)}/${need}` : '야생 포켓몬 찾아보기';
   }
-  if (phase === 'boss') return `${summary.rivalBattle ? '용식' : stage.boss.nameKo}에게 도전하기`;
+  if (phase === 'boss') {
+    // Only a gym leader is "challenged"; everyone else is a plain battle, like the button under the stage.
+    const who = summary.rivalBattle ? '용식' : stage.boss.nameKo;
+    return stage.type === 'gym' && !summary.rivalBattle ? `${who}에게 도전하기` : `${withJosa(who, '과', '와')} 승부하기`;
+  }
   if (phase === 'wildBoss') return `${stage.wildBoss.nameKo} 포획에 도전하기`;
   if (phase === 'dialogue' || phase === 'afterDialogue') {
     const lines = phase === 'dialogue' ? stage.dialogues : stage.afterDialogues;
@@ -57,7 +61,7 @@ export function journeyGuide(db, rs, summary) {
     }
     return `${stage.locationKo || stage.nameKo}에서 주변 살피기`;
   }
-  if (stage.quest && rs.completedStages.includes(stage.id)) return '게이트로 돌아가 타운맵의 소문 확인하기';
+  if (stage.quest && rs.completedStages.includes(stage.id)) return '돌아간 뒤 타운맵의 소문 확인하기';
   if (rs.championCleared) {
     const leads = getLegendLeads(db, db.world, rs);
     const open = leads.find(l => l.state === 'open');

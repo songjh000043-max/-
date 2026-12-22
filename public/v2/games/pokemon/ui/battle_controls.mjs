@@ -349,6 +349,13 @@ const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
   + '<rect x="2.3" y="5.3" width="7.4" height="5.2" rx="1.2" fill="currentColor"/>'
   + '</svg>';
 
+/** The small padlock in front of a lock reason (travel buttons, a locked gym). */
+function lockMark() {
+  const lock = el('span', { class: 'pk-gate-lock', 'aria-hidden': 'true' });
+  lock.innerHTML = LOCK_SVG;
+  return lock;
+}
+
 /** Facility ids that really exist here, in data order. A town without a center never lists one. */
 function listFacilities(ctx) {
   const town = ctx.town;
@@ -411,12 +418,11 @@ function renderGateSection(ctx) {
       : (GATE_ARROWS[gate.direction] || '▶');
     let sub = null;
     if (!open) {
-      const lock = el('span', { class: 'pk-gate-lock', 'aria-hidden': 'true' });
-      lock.innerHTML = LOCK_SVG;
-      sub = el('small', { class: 'pk-gate-sub' }, [lock, el('span', {}, [gate.lockReasonKo || '아직 갈 수 없어요'])]);
+      sub = el('small', { class: 'pk-gate-sub' }, [lockMark(), el('span', {}, [gate.lockReasonKo || '아직 갈 수 없어요'])]);
     } else if (gate.isStoryNext) {
       sub = el('small', { class: 'pk-gate-sub' }, ['다음 목적지']);
-    } else if (back) {
+    } else if (back && gate.kind !== 'ferry') {
+      // A ferry home already reads "…로 돌아가기".
       sub = el('small', { class: 'pk-gate-sub' }, ['돌아가기']);
     } else if (gate.cleared) {
       sub = el('small', { class: 'pk-gate-sub' }, ['다녀온 곳']);
@@ -487,10 +493,10 @@ function renderTownControls(ctx) {
       : null,
     el('div', { class: 'pk-facility-grid' }, [
       ...(ctx.visits || []).map(v => el('button', {
-        type: 'button', class: 'pk-btn pk-facility-btn' + (v.done ? '' : ' pk-btn-primary'),
+        type: 'button', class: 'pk-btn pk-facility-btn' + (v.locked ? ' is-locked' : v.done ? '' : ' pk-btn-primary'),
         disabled: Boolean(ctx.busy || v.locked), dataset: { pkFacility: v.gym ? 'gym' : 'visit' },
         onClick: v.action,
-      }, [el('strong', {}, [v.label]), el('small', {}, [v.subtitle])])),
+      }, [el('strong', {}, [v.label]), el('small', {}, [v.locked ? lockMark() : null, el('span', {}, [v.subtitle])])])),
       ...facilities.map((id) => facilityButton(ctx, id)),
       legacyCenter,
       facilityButton(ctx, 'map'),
@@ -504,24 +510,23 @@ function renderTownControls(ctx) {
 function renderLegacyRouteControls(ctx) {
   const repelRemaining = Number(ctx.repelRemaining || 0);
   const main = roadMainAction(ctx);
-  const exploreLabel = main.sub ? `${main.label} · ${main.sub}` : main.label;
   const cleared = Boolean(ctx.routeCleared || ctx.canAdvance);
 
   return el('div', { class: 'pk-ctrl-panel' }, [
     el('div', { class: 'pk-ctrl-grid-2' }, [
       el('button', {
         type: 'button',
-        class: `pk-btn ${cleared ? '' : 'pk-btn-primary'}`,
+        class: `pk-btn pk-cta-stack ${cleared ? '' : 'pk-btn-primary'}`,
         disabled: Boolean(ctx.busy),
         dataset: { pkAction: 'wild', pkOpens: main.opens },
         onClick: () => ctx.onExplore?.(),
-      }, [exploreLabel]),
+      }, [el('strong', {}, [main.label]), main.sub ? el('small', {}, [main.sub]) : null]),
       ctx.onLeaveGym ? gymExit(ctx) : el('button', {
         type: 'button',
         class: 'pk-btn',
         disabled: Boolean(ctx.busy),
         onClick: () => ctx.onUseRepel?.(),
-      }, [repelRemaining > 0 ? `스프레이 사용 (${repelRemaining}회 남음)` : '스프레이 사용']),
+      }, [repelRemaining > 0 ? `스프레이 사용 (${repelRemaining}명 남음)` : '스프레이 사용']),
     ]),
     cleared
       ? el('button', {
@@ -740,7 +745,7 @@ function renderBattleRoot(ctx, isWild) {
       onClick: () => ctx.onBattleAction?.({ type: 'run' }),
     }, [
       el('strong', {}, ['도망']),
-      el('small', {}, [isWild ? '야생 이탈' : '트레이너 배틀']),
+      el('small', {}, [isWild ? '야생 이탈' : '도망칠 수 없음']),
     ]),
   ]);
   const devRow = renderDevRow(ctx, { skip: true });
@@ -1033,7 +1038,7 @@ function renderWhiteoutControls(ctx) {
       class: 'pk-btn pk-btn-primary pk-btn-lg',
       disabled: Boolean(ctx.busy),
       onClick: () => (ctx.onWhiteoutRecover ? ctx.onWhiteoutRecover() : ctx.onCenter?.()),
-    }, ['눈앞이 캄캄해졌다... 포켓몬센터로 이동하기']),
+    }, ['포켓몬센터로 이동하기']),
   ]);
 }
 
