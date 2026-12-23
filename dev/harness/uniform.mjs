@@ -76,7 +76,7 @@ const steps={
 };
 const nav=async(p,r)=>{if(await p.locator('#menu').isVisible()&&!await p.locator('#sidebar').evaluate(el=>el.classList.contains('open')))await p.locator('#menu').click();await p.locator('[data-nav="'+r+'"]').click();await p.waitForTimeout(700)};
 const openDeck=async p=>{await p.evaluate(n=>{const t=[...document.querySelectorAll('.decktile')].find(t=>t.textContent.includes(n))||document.querySelector('.decktile');t.querySelector('[data-action="open-deck"]').click()},process.env.DECK||'미생물');await p.waitForSelector('#workName',{timeout:6000});await p.waitForTimeout(500)};
-const study=async p=>{await p.locator('.decktile h3').nth(+process.env.NTH||3).click();await p.waitForTimeout(450);await p.locator('.decktile .study-main:visible').first().click();await p.waitForSelector('.active-study');await p.waitForTimeout(800)};
+const study=async p=>{await p.locator('.decktile h3').nth(+process.env.NTH||3).click();await p.waitForTimeout(450);await p.locator('.decktile .study-main:visible').first().click();await p.waitForTimeout(350);{const h=p.locator('.decktile .study-how [data-as=""]:visible').first();if(await h.count())await h.click()} /* two steps since 2026-12-23: what, then how */await p.waitForSelector('.active-study');await p.waitForTimeout(800)};
 async function runScan(filter){
  const b=await launch(),all=[];
  for(const device of (process.env.DEV||'pc,ph').split(','))for(const [name,fn] of Object.entries(steps)){if(!filter.test(name))continue;

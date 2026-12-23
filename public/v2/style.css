@@ -3575,33 +3575,9 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .deckgrid:not(.library-list) .deck-intro>.tilehead>.deck-title-group{flex:1 0 100%}
 /* boot screen: the % bar sits under the title, the 'study while waiting' box after it (the bar used to land below the box) */
 .boot-state>.boot-study{order:9}
-/* 이어서 학습 · 객관식으로 · 주관식으로 (· 실루엣으로): one joined row of start buttons (user 2026-12-23 '이어서 학습 옆에 병렬로'). The first cell is the
-   filled main button, the others are the same study in another form; a short line under each says what it does (the box tiles are too narrow: tooltip) */
-.study-trio{display:inline-flex;align-items:stretch;min-width:0;border-radius:12px;border:1.5px solid var(--lime-edge);background:var(--surface);overflow:hidden}
-.study-trio>button,.decktile .studybuttons .study-trio>button{flex:0 1 auto;min-width:0;margin:0;border:0;border-radius:0;box-shadow:none;height:auto;min-height:42px;padding:5px 14px 6px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left;white-space:nowrap;font-size:13px;line-height:1.25;font-weight:700;background:transparent;color:var(--ink)}
-.study-trio>button+button,.decktile .studybuttons .study-trio>button+button{border-left:1px solid color-mix(in srgb,var(--ink) 18%,var(--line))}
-.study-trio>.study-main:not(:disabled),.decktile .studybuttons .study-trio>.study-main:not(:disabled){background:var(--lime);color:var(--lime-ink)}
-.study-trio>button:not(:disabled):active{transform:none;filter:brightness(.94)}
-.study-trio .mode-main{display:inline-flex;align-items:center;gap:5px}
-.study-trio .mode-main strong{font-weight:800}.study-trio .mode-main small{font-size:11px;opacity:.85}
-.study-trio .mode-sub{font-size:11px;font-weight:500;line-height:1.3;color:var(--muted);white-space:nowrap}
-.study-trio>.study-main:not(:disabled) .mode-sub{color:inherit;opacity:.72}
-.study-trio .mode-caret{font-size:11px;opacity:.75}
-.study-trio>.study-mode[aria-expanded="true"]{background:var(--sub)}
-@media(hover:hover){.study-trio>.study-mode:hover,.library-list .decktile .study-drawer>.study-restart:not(:disabled):hover{background:var(--sub)}}
 .library-list .decktile .study-drawer{flex-wrap:wrap;align-items:center}
-/* box tiles: the joined row on its own line, 오답 복습 under it */
-.decktile .studybuttons:has(>.study-trio){grid-template-columns:minmax(0,1fr)!important}
-.decktile .studybuttons>.study-trio{display:flex;border-radius:11px}
-.decktile .studybuttons .study-trio>button{flex:1 1 auto;flex-direction:row;align-items:center;justify-content:center;min-height:38px;padding:0 8px;font-size:12px}
-.decktile .studybuttons .study-trio>.study-main{flex-grow:1.6}
-.decktile .studybuttons .study-trio .mode-sub{display:none}
 .decktile .studybuttons{container-type:inline-size}
-@container (max-width:335px){.decktile .studybuttons .study-trio .sm-long{display:none}}
-@container (max-width:470px){.decktile .studybuttons .study-trio:has(>:nth-child(4)) .sm-long{display:none}}
 .decktile .studybuttons>.deck-add{grid-column:1/-1}
-@media(max-width:850px){.decktile .studybuttons .study-trio>button{min-height:44px}}
-@media(max-width:600px){.library-list .decktile .study-drawer>.study-trio{flex:1 1 100%}.library-list .decktile .study-drawer .study-trio>button{flex:1 1 auto;align-items:center;text-align:center;padding:5px 5px 6px;font-size:12.5px}.library-list .decktile .study-drawer .study-trio .mode-sub{font-size:11px}}
 .mcq-pick{position:fixed;z-index:60;width:min(300px,calc(100vw - 16px));padding:12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--float-shadow);display:grid;gap:10px;animation:dc-menu-in .16s cubic-bezier(.2,.8,.3,1);transform-origin:top left}
 .mcq-pick.closing{opacity:0;transition:opacity .12s}
 .mcq-pick-title{margin:0;font-size:13px;font-weight:800}
@@ -3615,22 +3591,11 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .mcq-pick-custom input{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:10px;font-size:14px}
 .mcq-pick-custom button{height:34px;min-height:34px;padding:0 14px;border-radius:10px}
 .mcq-pick-note{margin:0;font-size:11.5px;line-height:1.45;color:var(--muted);word-break:keep-all}
-.study-mode-tag{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;min-height:34px;padding:0 7px 0 12px!important;border-radius:999px;font-size:12.5px;font-weight:750;line-height:1;background:var(--sub);color:var(--ink);border:1.5px solid var(--line);box-shadow:none;white-space:nowrap;transition:background-color .15s,border-color .15s,transform .12s}
-.study-mode-tag .mode-x{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:var(--muted);transition:background-color .15s,color .15s}
-.study-mode-tag .mode-x svg{width:14px;height:14px;stroke-width:2.2}
-/* the global button:hover paints --sub: the old dark tag turned light under white text and vanished (2026-12-22) */
-@media(hover:hover){.study-mode-tag:not(:disabled):hover{background:var(--surface);border-color:color-mix(in srgb,var(--ink) 45%,var(--line))}.study-mode-tag:hover .mode-x{background:var(--ink);color:var(--surface)}}
-.study-mode-tag:not(.split):active{transform:scale(.96)}
-/* 객관식 모드 5지 ▾ | ✕ */
-.study-mode-tag.split{padding:0!important;gap:0;overflow:hidden}
-.study-mode-tag.split>button{height:100%;min-height:0;border:0;border-radius:0;background:transparent!important;box-shadow:none;color:inherit;font:inherit;display:inline-flex;align-items:center;gap:4px;padding:0 5px 0 12px}
-.study-mode-tag.split>.mt-end{padding:0 7px 0 4px}
-.study-mode-tag .mode-caret{font-size:9px;opacity:.6}
-@media(hover:hover){.study-mode-tag.split:hover .mode-x{background:transparent;color:var(--muted)}.study-mode-tag.split>.mt-end:hover .mode-x{background:var(--ink);color:var(--surface)}.study-mode-tag.split>.mt-pick:hover .mode-caret{opacity:1}}
-@media(max-width:600px){.study-mode-tag.split>.mt-pick{padding:0 4px 0 10px}}
+/* 학습 화면의 방식 표시(주관식 모드 · 객관식 모드 5지 · 실루엣 모드): a label only — the form is chosen where the study starts (2026-12-23) */
+.study-mode-tag{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;min-height:34px;padding:0 12px!important;border-radius:999px;font-size:12.5px;font-weight:750;line-height:1;background:var(--sub);color:var(--ink);border:1.5px solid var(--line);box-shadow:none;white-space:nowrap;transition:background-color .15s,border-color .15s,transform .12s}
 .active-study.top-in-card .merged-head .study-mode-tag{order:3}
 .study-mode-tag .mt-short{display:none}
-@media(max-width:600px){.study-mode-tag .mt-long{display:none}.study-mode-tag .mt-short{display:inline}.study-mode-tag{padding:0 5px 0 10px!important;gap:3px;font-size:12px}}
+@media(max-width:600px){.study-mode-tag .mt-long{display:none}.study-mode-tag .mt-short{display:inline}.study-mode-tag{padding:0 10px!important;font-size:12px}}
 /* explanation beside the question: the question wraps at its beside-the-explanation width before the answer, and the explanation keeps its
    layout while folding/unfolding (2026-12-20) */
 @media(min-width:1100px) and (min-height:580px){
@@ -3947,3 +3912,43 @@ html,body{overscroll-behavior-y:none}
 .timer-list .decktile>.tr-time{transition:opacity .18s}
 .timer-list .decktile:is(.more-open,.swiping)>.tr-time{transform:none!important;opacity:0;pointer-events:none}
 .timer-row .deck-description{margin-left:26px}
+
+/* 학습 시작 두 단계 (2026-12-23 사용자 '이어서 학습, 처음부터 학습 이거를 같은 느낌의 버튼으로 병렬로 두고, 누르는 순간 오른쪽에 슬라이드되면서 세개의 버튼'):
+   [▶ 이어서 학습 · ↺ 처음부터 학습 · 오답 복습] — 누른 칸만 검게 남고 그 오른쪽으로 [기본 모드 | 객관식 모드 ▾ | 주관식 모드]가 나온다 (app.mjs setStep이 너비를 재서 움직임).
+   세 칸은 같은 모양(흰 바탕 · 테두리), 방식 칸은 한 줄로 붙은 칸이고 지금 방식에 옅은 바탕. 좁은 곳(폰 · 박스형 덱)은 칸이 줄을 나눠 갖고 '학습'·'모드'를 줄인다. */
+.study-go{display:flex;align-items:center;min-width:0;margin-left:-6px}
+.decktile .study-go button{flex:0 0 auto;margin:0;min-width:0;height:32px;min-height:32px;padding:0 13px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:none;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;font-size:13px;line-height:1;white-space:nowrap;overflow:hidden}
+.decktile .study-go button strong{flex:none;font-weight:800}
+.decktile .study-go button small{flex:none;font-size:11px;font-weight:600;opacity:.75}
+.decktile .study-go .study-what,.decktile .study-go .study-how{margin-left:6px}
+.decktile .study-go.is-stepped .study-what:not(.is-picked),.decktile .study-go:not(.is-stepped) .study-how{flex:0 0 0px;width:0;min-width:0;padding-left:0;padding-right:0;margin-left:0;margin-right:0;border-left-width:0;border-right-width:0;opacity:0;visibility:hidden;overflow:hidden;pointer-events:none}
+.decktile .study-go .study-what.is-picked{background:var(--ink)!important;color:var(--surface)!important;border-color:var(--ink)!important}
+@media(hover:hover){.decktile .study-go button:not(:disabled,.is-picked):hover{background:var(--sub)}}
+.study-how{display:flex;flex:0 0 auto;min-width:0;overflow:hidden}
+.study-how-in{display:flex;flex:1 0 auto;box-sizing:border-box;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.decktile .study-go .study-how .study-mode{height:29px;min-height:29px;border:0;border-radius:0;font-weight:650}
+.decktile .study-go .study-how .study-mode+.study-mode{border-left:1px solid var(--line)}
+.decktile .study-go .study-how .study-mode.on{background:var(--sub);font-weight:800}
+.decktile .study-go .study-how .study-mode:not(:disabled):active{transform:none}
+.study-how .mode-caret{font-size:10px;opacity:.7}
+/* 목록 줄의 서랍: 시작 칸 왼쪽, 시험 모드 · 랜덤 · 초기화는 오른쪽 끝(☆ 三 아래) — 방식 칸이 나와도 제자리 */
+.library-list .decktile .study-drawer{container-type:inline-size;container-name:sdraw;gap:6px 14px}
+.study-drawer>.study-go{flex:0 1 auto}
+.study-drawer>.study-opts{margin-left:auto;display:flex;align-items:center;gap:2px;min-width:0}
+.study-drawer>.study-opts>button{flex:0 0 auto;width:auto;height:32px;min-height:32px;padding:0 10px 0 7px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted);font-size:12.5px;font-weight:700;line-height:1;white-space:nowrap}
+.study-drawer>.study-opts>button svg{width:18px;height:18px;flex:none}
+.study-drawer>.study-opts>button::after{content:attr(data-tray)}
+.study-drawer>.study-opts>button.is-on{color:var(--ink);background:var(--sub)}
+@media(hover:hover){.study-drawer>.study-opts>button:hover{color:var(--ink);background:var(--sub)}}
+@container sdraw (max-width:640px){.study-drawer>.study-go{flex:1 1 100%}.study-drawer>.study-opts{flex:1 1 100%;margin-left:0}.study-drawer>.study-opts>button{flex:1 1 0px}.decktile .study-drawer>.study-go .study-what{flex:1 1 0px;padding:0 6px}.decktile .study-drawer>.study-go.is-stepped .study-what.is-picked{flex:0 0 auto;padding:0 11px}.decktile .study-drawer>.study-go.is-stepped .study-what.is-picked small{display:none}.decktile .study-drawer>.study-go .sm-long{display:none}.decktile .study-drawer>.study-go.is-stepped .study-how{flex:1 1 0px}.decktile .study-drawer>.study-go .study-how-in{flex:1 1 auto;min-width:0}.decktile .study-drawer>.study-go .study-mode{flex:1 1 0px;padding:0 4px}}
+/* 박스형 덱: 한 줄을 세 칸이 나눠 갖는다 (설정 아이콘은 위 아이콘 줄에 그대로) */
+.decktile .studybuttons:has(>.study-go){grid-template-columns:minmax(0,1fr)!important}
+.deckgrid:not(.library-list) .decktile .studybuttons .study-go button{height:34px;min-height:34px}
+.deckgrid:not(.library-list) .study-go .study-what small{display:inline-block;text-align:right;font-variant-numeric:tabular-nums}
+.deckgrid:not(.library-list) .study-go .study-main small{min-width:calc(var(--ds-n,0)*1ch + 1em)}
+.deckgrid:not(.library-list) .study-go .review-red small{min-width:calc(var(--dm-n,0)*1ch + min(1em,var(--dm-n,0)*1em))}
+.deckgrid:not(.library-list) .study-go .study-main small:empty{margin-left:calc(min(5px,var(--ds-n,0)*5px) - 5px)}
+.deckgrid:not(.library-list) .study-go .review-red small:empty{margin-left:calc(min(5px,var(--dm-n,0)*5px) - 5px)}
+.deckgrid:not(.library-list) .decktile .studybuttons .study-go .study-how .study-mode{height:31px;min-height:31px}
+.decktile .studybuttons>.study-go .study-what{flex:1 1 0px;padding:0 6px}.decktile .studybuttons>.study-go.is-stepped .study-what.is-picked{flex:0 0 auto;padding:0 11px}.decktile .studybuttons>.study-go.is-stepped .study-what.is-picked small{display:none}.decktile .studybuttons>.study-go .sm-long{display:none}.decktile .studybuttons>.study-go.is-stepped .study-how{flex:1 1 0px}.decktile .studybuttons>.study-go .study-how-in{flex:1 1 auto;min-width:0}.decktile .studybuttons>.study-go .study-mode{flex:1 1 0px;padding:0 4px}
+@media(max-width:850px){.decktile .study-go button,.study-drawer>.study-opts>button{height:40px;min-height:40px}.decktile .study-go .study-how .study-mode{height:37px;min-height:37px}.deckgrid:not(.library-list) .decktile .studybuttons .study-go button{height:40px;min-height:40px}.deckgrid:not(.library-list) .decktile .studybuttons .study-go .study-how .study-mode{height:37px;min-height:37px}}
