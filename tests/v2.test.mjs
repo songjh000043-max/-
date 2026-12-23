@@ -950,6 +950,10 @@ test('타이머 clock, span and day formats',async()=>{
  for(const [ms,want] of [[0,'0초'],[40000,'40초'],[59600,'59초'] /* like the clock, never ahead of the time really spent */,[60000,'1분'],[750000,'12분 30초'],[1500000,'25분'],[3600000,'1시간'],[6120000,'1시간 42분']])assert.equal(T.span(ms),want);
  assert.equal(T.dayName('2026-12-23'),'12월 23일 (수) · 오늘');assert.equal(T.dayName('2026-12-22'),'12월 22일 (화) · 어제');assert.equal(T.dayName('2026-12-01'),'12월 1일 (화)');assert.equal(T.dayName('2025-12-31','2026-01-01'),'2025년 12월 31일 (수) · 어제');
 });
+test('타이머 down: what is left is rounded up to the second still running, and past zero it counts up with a +',async()=>{
+ const {T}=await timerSetup('t-down');
+ for(const [ms,want] of [[300000,'5:00'],[299400,'5:00'],[299001,'5:00'],[299000,'4:59'],[1000,'0:01'],[1,'0:01'],[0,'0:00'],[-500,'0:00'],[-1000,'+0:01'],[-12000,'+0:12'],[3725000,'1:02:05']])assert.equal(T.down(ms),want,String(ms));
+});
 test('타이머 list: add once, remove and reset with their way back, goal limit, one list per account, broken storage',async()=>{
  const {T,mem,me,ids,saved,other}=await timerSetup('t-store'),reread=()=>{T.setAccount('t-elsewhere');T.setAccount('t-store')};
  assert.deepEqual(T.items(),[]);assert.equal(T.add(['a','b','b','',null,'c']),3);assert.equal(T.add(['a','c']),0);assert.deepEqual(ids(),['a','b','c']);
@@ -1023,6 +1027,8 @@ test('타이머 pause: the seconds up to the press are kept, nothing is counted 
  c.now+=700;assert.equal(T.pause(),false);assert.equal(ms('a'),1600);pass(1000);assert.equal(ms('a'),2600); // none of the time it stood still
  T.pause();c.now+=T.IDLE_MS+1;T.pause();assert.equal(T.idle(),false);pass(1000);assert.equal(ms('a'),3600); // a long 일시정지 is not 'nothing pressed'
  T.pause(true);T.setAccount('t-pause-2');assert.equal(T.isPaused(),false);
+ T.setAccount('t-pause');assert.equal(T.isPaused(),true);assert.equal(localStorage.getItem('dc-timer-paused:t-pause'),'1'); // kept for the account it was pressed in (a reload reads the same key)
+ pass(1000);assert.equal(ms('a'),3600);T.pause(false);assert.equal(localStorage.getItem('dc-timer-paused:t-pause'),null);
 });
 test('타이머 reorder: the rows stand as they were put, unknown ids are ignored and a row the page did not show keeps its place after them',async()=>{
  const {T,ids,saved}=await timerSetup('t-order');T.add(['a','b','c','d']);
