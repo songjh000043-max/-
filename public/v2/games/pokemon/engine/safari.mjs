@@ -46,9 +46,6 @@ export const SAFARI_SPOTS = Object.freeze([
 /** Yanma, Skorupi, Croagunk, Carnivine, Tropius, Tangela: one per area, dealt anew every day. */
 export const SAFARI_RARES = Object.freeze(['193', '451', '453', '455', '357', '114']);
 
-const landLevels = SAFARI_ZONES.flat().flatMap(([, , lo, hi]) => [lo, hi]);
-export const SAFARI_MIN_LV = Math.min(...landLevels);
-export const SAFARI_MAX_LV = Math.max(...landLevels);
 /** Levels of the two Wooper slots it stands in for, by area. */
 const RARE_LEVELS = [[28, 30], [28, 30], [28, 29], [28, 29], [27, 28], [27, 28]];
 
