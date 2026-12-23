@@ -451,6 +451,8 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(a[0] + ((b[0] - a[0]) * i) / 10, a[1] + ((b[1] - a[1]) * i) / 10) });
         await page.waitForTimeout(16);
       }
+      // The finger rests before it lifts: after a flick, Chrome on Linux drops the next tap.
+      await page.waitForTimeout(150);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     const noOverflow = async (label) => {
@@ -478,7 +480,19 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await expect.poll(async () => (await region(page)).party[1].key).toBe('387');
     expect(await top()).toBe(0);
 
+    // The message about the drag lies over the mode buttons and lets taps through, however wide its text is.
+    const note = pc.locator('.pk-pcx-modal > .pk-notice');
+    await note.evaluate((el) => { el.style.width = '100%'; });
+    await expect(note).toHaveClass(/is-on/);
+    await page.evaluate(() => {
+      window.__touch = [];
+      for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) document.addEventListener(type, (e) => window.__touch.push(`${type}:${e.target.dataset?.pkPc || e.target.className}`), true);
+    });
     await tool('items').tap();
+    await expect.poll(() => page.evaluate(() => window.__touch.join(' '))).toContain('click:items');
+    await expect(note).toHaveClass(/is-on/);
+    await note.evaluate((el) => { el.style.width = ''; });
+    await expect(pc.locator('.pk-pcx-modal')).toHaveAttribute('data-pk-pc-tool-mode', 'items');
     await noOverflow('items');
     // Box, bag and drawer are on screen together even in the lowest window.
     const view = await pc.locator('.pk-modal-body').boundingBox();
