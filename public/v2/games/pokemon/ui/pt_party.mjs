@@ -17,7 +17,7 @@ import {
   monSprite,
   shakeNode,
 } from './menu_kit.mjs';
-import { createPtModal, ptBall, ptGender, ptHoldMark, ptShiny, ptStatus } from './pt_kit.mjs';
+import { createPtModal, ptBall, ptGender, ptHoldMark, ptMenu, ptRound, ptSay, ptShiny, ptStatus } from './pt_kit.mjs';
 import { beginMoveDrag, acceptsMoveDrop, createDetailLayer, renderPokemonDetail } from './pt_detail.mjs';
 
 const PARTY_SIZE = 6;
@@ -92,14 +92,6 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
     out ? el('span', { className: 'pk-ptc-out', text: '출전 중' }) : null,
   ]);
 }
-
-/** White window with one command per line and the ▶ cursor. `rows`: [text, props]. */
-const commandMenu = (label, rows) => el('div', { className: 'pk-ptp-menu pk-pt-win', role: 'group', 'aria-label': label },
-  rows.map(([text, props]) => el('button', { type: 'button', className: 'pk-ptp-cmd', text, ...props })));
-
-const sayBox = (text, props = {}) => el('div', { className: 'pk-ptp-say pk-pt-talk', role: 'status', ...props }, [el('span', { text })]);
-
-const roundButton = (text, props = {}) => el('button', { type: 'button', ...props, className: `pk-ptp-end pk-pt-round ${props.className || ''}`.trim(), text });
 
 export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, devMode = false, onClose } = {}) {
   const party = getParty(regionState);
@@ -192,7 +184,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
 
   function commands(idx) {
     const mon = party[idx];
-    return commandMenu(`${slotName(db, mon)} 메뉴`, [
+    return ptMenu(`${slotName(db, mon)} 메뉴`, [
       ['능력치를 본다', { dataset: { pkPartyDetail: idx }, onClick: () => detail.open(mon) }],
       ['순서바꾸기', { dataset: { pkPartyCmd: 'swap' }, disabled: !canDrag, onClick: () => choose(mon, { swap: true }) }],
       ['지닌 물건', { dataset: { pkPartyCmd: 'item' }, disabled: isEggMon(mon), onClick: () => detail.open(mon, { giving: true }) }],
@@ -203,16 +195,16 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   function paintDesk() {
     if (!picked) {
       desk.replaceChildren(
-        sayBox(party.length ? '포켓몬을 선택해 주세요.' : '파티에 포켓몬이 없어요.'),
-        roundButton('돌아가기', { onClick: close }),
+        ptSay(party.length ? '포켓몬을 선택해 주세요.' : '파티에 포켓몬이 없어요.'),
+        ptRound('돌아가기', { onClick: close }),
       );
     } else if (swapping) {
       desk.replaceChildren(
-        sayBox('어디로 바꿀까요?'),
-        roundButton('돌아가기', { dataset: { pkPartyCmd: 'swap-cancel' }, onClick: () => choose(picked) }),
+        ptSay('어디로 바꿀까요?'),
+        ptRound('돌아가기', { dataset: { pkPartyCmd: 'swap-cancel' }, onClick: () => choose(picked) }),
       );
     } else {
-      desk.replaceChildren(sayBox(`${withJosa(slotName(db, picked), '을', '를')} 어떻게 할까요?`), commands(party.indexOf(picked)));
+      desk.replaceChildren(ptSay(`${withJosa(slotName(db, picked), '을', '를')} 어떻게 할까요?`), commands(party.indexOf(picked)));
     }
   }
 
@@ -322,8 +314,8 @@ export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, b
     }));
     const mon = party[picked];
     desk.replaceChildren(...(mon ? [
-      sayBox(say || `${withJosa(slotName(db, mon), '을', '를')} 어떻게 할까요?`),
-      commandMenu(`${slotName(db, mon)} 메뉴`, [
+      ptSay(say || `${withJosa(slotName(db, mon), '을', '를')} 어떻게 할까요?`),
+      ptMenu(`${slotName(db, mon)} 메뉴`, [
         ['교체한다', {
           disabled: busy,
           dataset: { pkBattleCmd: 'switch' },
@@ -337,8 +329,8 @@ export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, b
         ['그만두다', { dataset: { pkBattleCmd: 'cancel' }, onClick: () => { const at = picked; choose(-1); board.children[at]?.focus({ preventScroll: true }); } }],
       ]),
     ] : [
-      sayBox(forced ? '다음에 내보낼 포켓몬을 선택해 주세요.' : '포켓몬을 선택해 주세요.'),
-      forced ? null : roundButton('돌아가기', { onClick: () => onBack?.() }),
+      ptSay(forced ? '다음에 내보낼 포켓몬을 선택해 주세요.' : '포켓몬을 선택해 주세요.'),
+      forced ? null : ptRound('돌아가기', { onClick: () => onBack?.() }),
     ]).filter(Boolean));
   }
 

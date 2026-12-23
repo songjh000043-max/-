@@ -26,6 +26,83 @@ export function ptMessage(text, props = {}) {
   return el('div', { ...props, className: `pk-pt-msg ${props.className || ''}`.trim() }, [el('span', { text })]);
 }
 
+/** White window with one command per line and the ▶ cursor: the one menu window of the game. `rows`: [text, props]. */
+export const ptMenu = (label, rows, { cls = '' } = {}) => el('div', { className: `pk-ptp-menu pk-pt-win ${cls}`.trim(), role: 'group', 'aria-label': label },
+  rows.filter(Boolean).map(([text, props]) => el('button', { type: 'button', className: 'pk-ptp-cmd', text, ...props })));
+
+/** The message window of the field: "포켓몬을 선택해 주세요." */
+export const ptSay = (text, props = {}) => el('div', { className: 'pk-ptp-say pk-pt-talk', role: 'status', ...props }, [el('span', { text })]);
+
+/** The blue round-cornered button: 돌아가기. */
+export const ptRound = (text, props = {}) => el('button', { type: 'button', ...props, className: `pk-ptp-end pk-pt-round ${props.className || ''}`.trim(), text });
+
+/**
+ * `ptMenu` floating beside `anchor`, inside `host` (a positioned box: the modal panel). ▲▼ walk through it, a press
+ * outside closes it and gives the focus back to `anchor`. Rows close it before they run, unless `keep: true` is in their
+ * props. Returns `{ node, close, place }`; the screen's `pkEscape` should call `close()` (true when it was open).
+ */
+export function openPtMenu({ host, anchor, label, rows, cls = '', focus = true, onClose }) {
+  let open = true;
+  const node = ptMenu(label, rows.filter(Boolean).map(([text, { onClick, keep = false, ...props } = {}]) => [text, {
+    ...props,
+    onClick: (ev) => {
+      if (!keep) close();
+      onClick?.(ev);
+    },
+  }]), { cls: `pk-pt-float ${cls}`.trim() });
+
+  function outside(ev) {
+    if (node.contains(ev.target)) return;
+    // The press on the anchor itself only closes: its click must not open the same menu again.
+    if (node.isConnected && anchor?.contains(ev.target)) {
+      const swallow = (click) => { if (anchor.contains(click.target)) { click.stopPropagation(); click.preventDefault(); } };
+      document.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener('click', swallow, true), 600);
+    }
+    close();
+  }
+
+  function close() {
+    if (!open) return false;
+    open = false;
+    document.removeEventListener('pointerdown', outside, true);
+    const inside = node.contains(document.activeElement);
+    node.remove();
+    if (inside && anchor?.isConnected) anchor.focus?.({ preventScroll: true });
+    onClose?.();
+    return true;
+  }
+
+  /** Right of the anchor when there is room, else left of it, else over it; never outside the host. */
+  function place() {
+    const box = host.getBoundingClientRect();
+    const a = anchor.getBoundingClientRect();
+    const pad = 6;
+    node.style.maxHeight = `${Math.floor(box.height - pad * 2)}px`;
+    const w = node.offsetWidth;
+    const h = node.offsetHeight;
+    let x = a.right + 4;
+    if (x + w > box.right - pad) x = a.left - w - 4 >= box.left + pad ? a.left - w - 4 : box.right - pad - w;
+    const y = Math.min(a.top, box.bottom - pad - h);
+    node.style.left = `${Math.round(Math.max(pad, x - box.left) - host.clientLeft)}px`;
+    node.style.top = `${Math.round(Math.max(pad, y - box.top) - host.clientTop)}px`;
+  }
+
+  node.addEventListener('keydown', (ev) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+    if (!step) return;
+    const items = [...node.querySelectorAll('button:not(:disabled)')];
+    items[(items.indexOf(document.activeElement) + step + items.length) % items.length]?.focus({ preventScroll: true });
+    ev.preventDefault();
+    ev.stopPropagation();
+  });
+  host.append(node);
+  place();
+  document.addEventListener('pointerdown', outside, true);
+  if (focus) node.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  return { node, close, place };
+}
+
 /** Gen 4 HP bar: gold HP label, dark bezel, green / yellow / red gauge, `cur / max` on the right. */
 export function ptHpBar(mon, { nums = true } = {}) {
   const { cur, max, pct } = monHp(mon);

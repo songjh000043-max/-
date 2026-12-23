@@ -2,6 +2,7 @@
 // Everything is measured on the 256 × 192 screen of the original: `--u` is one of its pixels, always a whole number here.
 
 import { assetUrl } from './assets.mjs';
+import { RING } from './pt_kit_style.mjs';
 
 const G = '.game-host[data-game="pokemon"]';
 const art = (name) => `url("${assetUrl(`ui/party/${name}.png`)}")`;
@@ -11,7 +12,6 @@ const plate = (selector, name) => ['lead', 'back']
   .map((shape) => `${G} .pk-ptc${shape === 'lead' ? '.is-lead' : ':not(.is-lead)'}${selector} { --plate: ${art(`panel_${shape}_${name}`)}; }`)
   .join('\n');
 
-const RING = '1px 0 0 #292929, -1px 0 0 #292929, 0 1px 0 #292929, 0 -1px 0 #292929, 1px 1px 0 #292929, -1px 1px 0 #292929, 1px -1px 0 #292929, -1px -1px 0 #292929';
 const HALO = RING.replaceAll('#292929', '#fff');
 
 export const PT_PARTY_CSS = String.raw`
@@ -157,67 +157,6 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   text-shadow: none;
   white-space: nowrap;
 }
-
-/* Windows: message, command menu, round button (9-slices of the kit) */
-.game-host[data-game="pokemon"] .pk-ptp-say { display: flex; align-items: center; min-width: 0; min-height: 64px; font-size: 17px; font-weight: 700; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
-.game-host[data-game="pokemon"] .pk-ptp-say > span { min-width: 0; }
-.game-host[data-game="pokemon"] .pk-ptp-end {
-  align-self: end;
-  width: 112px;
-  min-height: 52px;
-  margin: 0;
-  padding: 0;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  text-shadow: ${RING};
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-.game-host[data-game="pokemon"] .pk-ptp-end:is(:active, :focus-visible) { outline: none; }
-@media (hover: hover) { .game-host[data-game="pokemon"] .pk-ptp-end:hover { border-image-source: ${art('button_on')}; } }
-.game-host[data-game="pokemon"] .pk-ptp-menu { display: grid; min-width: 184px; }
-.game-host[data-game="pokemon"] .pk-ptp-cmd {
-  position: relative;
-  min-width: 0;
-  min-height: 40px;
-  margin: 0;
-  padding: 0 8px 0 24px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: #4a4a42;
-  font: inherit;
-  font-size: 17px;
-  font-weight: 700;
-  text-align: left;
-  text-shadow: 1px 1px 0 #cdd5d5;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-/* The outer rows reach a little into the frame */
-.game-host[data-game="pokemon"] .pk-ptp-cmd:first-child { margin-top: -6px; }
-.game-host[data-game="pokemon"] .pk-ptp-cmd:last-child { margin-bottom: -6px; }
-.game-host[data-game="pokemon"] .pk-ptp-cmd::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  width: 12px;
-  height: 20px;
-  margin-top: -10px;
-  background: #4a4a42;
-  clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 8px 6px, 8px 8px, 10px 8px, 10px 12px, 8px 12px, 8px 14px, 6px 14px, 6px 16px, 4px 16px, 4px 18px, 2px 18px, 2px 20px, 0 20px);
-  opacity: 0;
-}
-.game-host[data-game="pokemon"] .pk-ptp-menu:not(:has(.pk-ptp-cmd:hover, .pk-ptp-cmd:focus-visible)) > .pk-ptp-cmd:first-child::before,
-.game-host[data-game="pokemon"] .pk-ptp-cmd:focus-visible::before { opacity: 1; }
-.game-host[data-game="pokemon"] .pk-ptp-cmd:focus-visible { outline: none; }
-.game-host[data-game="pokemon"] .pk-ptp-cmd:disabled { color: #737b7b; text-shadow: none; cursor: default; }
-@media (hover: hover) { .game-host[data-game="pokemon"] .pk-ptp-cmd:hover:not(:disabled)::before { opacity: 1; } }
 
 /* The desk keeps the height of the open menu, so the slots never move */
 .game-host[data-game="pokemon"] .pk-ptp-desk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; align-items: end; gap: 8px; min-height: 172px; }
