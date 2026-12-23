@@ -1026,8 +1026,12 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-status-fnt {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The dialogue box takes focus only so keys keep moving lines on: it never shows a ring. */
+
+.game-host[data-game="pokemon"] .pk-dialogue:focus,
 .game-host[data-game="pokemon"] .pk-dialogue:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--pk-line);
+  outline: none;
+  box-shadow: none;
 }
 
 /* Battle messages have no speaker row: keep the same box, centre the text. */
@@ -2994,7 +2998,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-town-map {
   flex-direction: column;
   overflow-x: hidden;
   overflow-y: auto;
-  overscroll-behavior: auto;
+  overscroll-behavior: contain;
 }
 
 .game-host[data-game="pokemon"] .pk-root.is-wide .pk-road-trainer {
@@ -4202,7 +4206,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-spray-switch.is-on >
     .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-items { display: flex; }
     .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip .pk-road-item { max-width: none; }
     .game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-btn { min-height: 40px; padding-block: 4px; }
-    .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-btn { min-height: 34px; padding-block: 4px; }
+    .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-btn { min-height: 40px; padding-block: 4px; }
     .game-host[data-game="pokemon"] .pk-dialogue-meta { top: 8px; }
   }
 }
@@ -4344,4 +4348,45 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-spray-switch.is-on >
 
 @container pk-modal (max-width: 600px) {
   .game-host[data-game="pokemon"] .pk-modal > .pk-notice { top: 68px; max-width: calc(100% - 24px); }
+}
+
+/* ------------------------------------------------------------------ */
+
+/* Input: nothing in the game gets text-selected, and the game never   */
+
+/* scrolls the page (see stage.mjs syncFit / main.mjs onKeyDown).      */
+
+/* ------------------------------------------------------------------ */
+
+.game-host[data-game="pokemon"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.game-host[data-game="pokemon"] input,
+.game-host[data-game="pokemon"] textarea,
+.game-host[data-game="pokemon"] select,
+.game-host[data-game="pokemon"] [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Lists inside a menu (and the menu's own backdrop) keep their scroll to themselves. */
+
+.game-host[data-game="pokemon"] .pk-modal-backdrop,
+.game-host[data-game="pokemon"] .pk-modal-backdrop *,
+.game-host[data-game="pokemon"] .pk-root .pk-road-trainers-list {
+  overscroll-behavior: contain;
+}
+
+/* More buttons than the window has room for: they scroll inside their own area (`max-height` from syncFit). */
+
+.game-host[data-game="pokemon"] .pk-controls-slot.is-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }

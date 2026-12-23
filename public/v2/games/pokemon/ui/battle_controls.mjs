@@ -971,6 +971,10 @@ export function renderControls(slot, ctx = {}) {
   const prevKey = slot.dataset.pkCtl || '';
   slot.dataset.pkCtl = key;
   const fade = Boolean(node) && prevKey !== '' && prevKey !== key && slot.childElementCount > 0 && !quickControls(slot);
+  // Lines were being tapped on: the buttons that take the place of "next" (a choice, battle commands,
+  // a town's places) must not be pressed by a tap that was meant for the line.
+  watchTaps(slot);
+  if (node && TAP_THROUGH_FROM.has(prevKey) && !TAP_THROUGH_FROM.has(key)) armTapGuard(slot);
   if (slot.pkCtlFade) {
     try { slot.pkCtlFade.finish(); } catch { /* gone */ }
     slot.pkCtlFade = null;
@@ -985,6 +989,42 @@ export function renderControls(slot, ctx = {}) {
   if (fade && typeof node.animate === 'function') {
     slot.pkCtlFade = node.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
   }
+}
+
+const TAP_THROUGH_FROM = new Set(['story', 'dialogue']);
+const TAP_GUARD_MS = 300;
+const TAP_RECENT_MS = 400;
+/** Remembers the last two taps on the game (stage, dialogue box, buttons): two close together = rapid tapping. */
+function watchTaps(slot) {
+  if (slot.pkTapWatch) return;
+  slot.pkTapWatch = true;
+  const win = slot.ownerDocument?.defaultView;
+  (slot.closest?.('.pk-root') || slot).addEventListener('pointerdown', (ev) => {
+    if (!ev.isTrusted || !win) return;
+    slot.pkPrevTap = slot.pkLastTap;
+    slot.pkLastTap = win.performance.now();
+  }, true);
+}
+/** Swallows pointer taps on a freshly swapped-in panel for a moment while taps keep coming. */
+function armTapGuard(slot) {
+  const win = slot.ownerDocument?.defaultView;
+  if (!win || win.__pkFastAnim) return;
+  const now = win.performance.now();
+  // Only while the player is tapping rapidly: one deliberate tap (or a panel that appears by itself)
+  // leaves the new buttons free at once.
+  const last = slot.pkLastTap ?? -Infinity;
+  if (!(now - last < TAP_RECENT_MS && last - (slot.pkPrevTap ?? -Infinity) < TAP_RECENT_MS)) return;
+  slot.pkTapGuardUntil = now + TAP_GUARD_MS;
+  if (slot.pkTapGuard) return;
+  slot.pkTapGuard = true;
+  slot.addEventListener('click', (ev) => {
+    const now = win.performance.now();
+    // Script clicks and Enter/Space on a focused button (detail 0) are deliberate.
+    if (!ev.isTrusted || ev.detail === 0 || !(now < slot.pkTapGuardUntil)) return;
+    slot.pkTapGuardUntil = now + TAP_GUARD_MS;
+    ev.stopPropagation();
+    ev.preventDefault();
+  }, true);
 }
 
 /** Test hook / reduced motion / speed mode: panels swap without the fade. */
