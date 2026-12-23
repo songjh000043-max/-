@@ -1,0 +1,249 @@
+/** 길 연결: 모든 이동은 원작 지도에서 맞닿은 곳으로만, 이야기는 한 동네씩 걸어서 이어진다. */
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { createEmptyRegionState, hasNationalDex, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
+import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+
+const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
+const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const w = db.world;
+const chain = [];
+for (let s = db.story.stages[0]; s; s = story.getStage(db, s.nextStageId)) chain.push(s.id);
+const upTo = (id) => chain.slice(0, chain.indexOf(id) + 1);
+const HUB = { dialogueIdx: 100, afterDialogueIdx: 100, wildSteps: 100, wildWins: 100, trainerIdx: 100, bossDone: true, rivalDone: true, wildBossDone: true };
+
+/** A save that has just finished everything up to `lastDone` and stands on `stageId`. */
+function save(lastDone, stageId = lastDone, extra = {}) {
+  const done = upTo(lastDone);
+  const stages = done.map((id) => story.getStage(db, id));
+  return Object.assign(createEmptyRegionState('sinnoh'), {
+    started: true, starterSlug: 'turtwig', starterKey: '387', party: [createMon(db, '445', 90)],
+    completedStages: done, stageId, stageProgress: done.includes(stageId) ? { ...HUB } : { dialogueIdx: 0 },
+    badges: stages.filter((s) => s.unlockBadge != null).map((s) => String(s.unlockBadge)),
+    hms: stages.map((s) => s.unlockHm).filter(Boolean),
+    visitedFlyIds: [...new Set(['TWINLEAF_TOWN', ...stages.map((s) => s.unlockFly).filter(Boolean)])],
+    championCleared: done.includes('ch17_champion_cynthia'),
+    ...(lastDone === 'ch09_iron_island' ? { libraryPending: true } : {}),
+    ...extra,
+  });
+}
+const at = (rs) => (rs.currentFlyId ? story.flyHubStage(db, w, rs).id : rs.stageId);
+
+/** Follows the marked exit until `goal`; returns the button labels pressed. */
+function walk(rs, goal) {
+  const path = [];
+  while (rs.stageId !== goal || rs.currentFlyId) {
+    const gate = story.getStageGates(db, w, rs, at(rs)).find((g) => g.isStoryNext);
+    const ok = gate?.unlocked && path.length < 20 && story.travelThroughGate(db, w, rs, gate.to).ok;
+    if (!ok) throw new Error(`${goal}에 못 감: ${path.join(' → ')} 다음 (${at(rs)}) ${gate?.lockReasonKo || ''}`);
+    path.push(gate.labelKo);
+  }
+  return path;
+}
+
+// Platinum's map: which places touch. A stage that covers two roads lists both.
+const AREAS = {
+  ch01_rowan_intro: ['떡잎'], ch01_lake_verity: ['진실호수'], ch01_starter_pick: ['201'], ch01_sandgem_lab: ['잔모래'], ch01_route_202: ['202'],
+  ch02_jubilife: ['축복'], ch02_route_203: ['203'], ch02_oreburgh_city: ['무쇠'], ch02_oreburgh_mine: ['탄갱'], ch02_oreburgh_gym: ['무쇠'],
+  ch03_route_204: ['204', '꽃향기'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205'],
+  ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_route_206_207: ['206', '207'],
+  rt_mt_coronet_1f: ['천관산1층'], rt_route_208: ['208'], rt_route_211: ['211서'], rt_route_211_east: ['211동'], rt_route_212: ['212'],
+  ch05_hearthome_intro: ['연고'], ch05_hearthome_gym: ['연고'], ch06_route_209: ['209', '신수'], ev_spiritomb: ['209'], ch06_route_210_215: ['210', '215'],
+  ch06_veilstone_gym: ['장막'], ch12_galactic_cyrus: ['본부', '장막'], ch12_galactic_hq: ['본부', '장막'], ch07_route_214_213: ['214', '213'],
+  ch07_pastoria_rival: ['들판'], ch07_pastoria_gym: ['들판'], side_great_marsh: ['대습초원'], ch08_celestic_ruins: ['봉신'], ch09_route_218_canalave: ['218'],
+  ch09_canalave_gym: ['운하'], ch09_canalave_library: ['운하'], ch09_iron_island: ['강철섬'], ch10_lake_valor: ['입지호수'], ch10_lake_verity: ['진실호수'],
+  ch11_route_216_217: ['216', '217'], ch11_snowpoint_gym: ['선단'], ch11_lake_acuity: ['예지호수'], ch13_mt_coronet_climb: ['천관산'], ch13_spear_pillar: ['창기둥'],
+  ch14_distortion_cyrus: ['깨어진세계'], ch14_distortion_giratina: ['깨어진세계'], ch15_route_222: ['222'], ch15_sunyshore_gym: ['물가'], ch16_route_223: ['223'],
+  ch16_victory_road: ['챔피언로드'], ch17_e4_aaron: ['리그'], ch17_e4_bertha: ['리그'], ch17_e4_flint: ['리그'], ch17_e4_lucian: ['리그'], ch17_champion_cynthia: ['리그'],
+  pg_cynthia_rematch: ['리그'], pg_rowan_lab: ['잔모래'], pg_fight_area: ['파이트'], pg_stark_mountain: ['하드마운틴'], bz_route_224: ['224'], bz_route_225: ['225'],
+  bz_survival_area: ['서바이벌'], bz_route_226: ['226'], bz_route_227: ['227'], bz_route_228: ['228'], bz_route_229: ['229'], bz_resort_area: ['리조트'], bz_route_230: ['230'],
+  pg_uxie: ['선단'], pg_mesprit: ['진실호수'], pg_azelf: ['입지호수'], pg_celestic_elder: ['봉신'], pg_dialga: ['창기둥'], pg_palkia: ['창기둥'], pg_arceus: ['창기둥'],
+  pg_snowpoint_temple: ['선단'], pg_regigigas: ['선단'], pg_canalave_sailor: ['운하'], pg_cresselia: ['운하'], pg_canalave_dream: ['운하'], pg_darkrai: ['운하'],
+  pg_oak_letter: ['잔모래'], pg_phione: ['잔모래'], pg_shaymin: ['224'], pg_manaphy: ['230'], pg_azure_flute: ['봉신'], pg_giratina: ['귀혼동굴'],
+};
+const TOUCH = `떡잎-201 201-진실호수 떡잎-진실호수 201-잔모래 잔모래-202 202-축복 축복-203 203-무쇠 무쇠-탄갱 무쇠-207 206-207 206-영원 축복-204 204-꽃향기
+  꽃향기-꽃밭 꽃향기-205 205-발전소 205-영원의숲 영원의숲-양옥집 영원의숲-영원 영원-211서 211서-천관산1층 천관산1층-211동 211동-봉신 207-천관산1층 천관산1층-208
+  208-연고 천관산1층-216 천관산1층-천관산 천관산-창기둥 창기둥-깨어진세계 연고-209 연고-212 212-들판 209-신수 신수-210 210-215 210-봉신 215-장막 장막-214 장막-본부
+  214-213 213-들판 들판-대습초원 213-입지호수 214-귀혼동굴 214-깨어진세계 213-222 222-물가 물가-223 223-챔피언로드 챔피언로드-리그 챔피언로드-224 리그-224 축복-218
+  218-운하 운하-강철섬 216-217 217-선단 선단-예지호수 선단-파이트 파이트-225 파이트-230 225-서바이벌 서바이벌-226 226-227 226-228 227-하드마운틴 228-229 229-리조트 리조트-230`
+  .split(/\s+/).map((p) => p.split('-'));
+const touches = (a, b) => a.some((x) => b.some((y) => x === y || TOUCH.some(([p, q]) => (p === x && q === y) || (p === y && q === x))));
+
+test('모든 이동 게이트는 원작 지도에서 맞닿은 곳으로만 이어지고, 이름이 도착지와 같다', () => {
+  for (const [from, gates] of Object.entries(w.gates)) {
+    expect(AREAS[from], from).toBeTruthy();
+    expect(new Set(gates.map((g) => [g.labelKo, g.after, g.until].join('|'))).size, from).toBe(gates.length);
+    for (const g of gates) {
+      expect(touches(AREAS[from], AREAS[g.to]), `${from} → ${g.to}`).toBe(true);
+      const to = story.getStage(db, g.to);
+      const names = [to.nameKo, to.locationKo, story.getTownForStage(w, g.to)?.nameKo].join(' ');
+      const key = g.labelKo.replace(/행 배 타기$|로 돌아가기$| 체육관$|^갤럭시단 | 안쪽$| 심층부$/g, '');
+      const road = key.match(/^(\d{3})번(도로|수로)$/)?.[1];
+      expect(names.includes(road || key), `${from} → ${g.to}: ${g.labelKo} / ${names}`).toBe(true);
+    }
+  }
+  // Every road in the ring can be walked back.
+  for (const st of db.story.stages.filter((s) => s.passage)) {
+    expect(w.gates[st.id].every((g) => !g.unlock?.requireCurrentCleared)).toBe(true);
+    for (const g of w.gates[st.id]) expect(w.gates[g.to].some((b) => b.to === st.id || AREAS[b.to].some((a) => AREAS[st.id].includes(a))), `${st.id} ↔ ${g.to}`).toBe(true);
+  }
+});
+
+test('무쇠시티 관장을 이기면 203번도로와 축복시티를 거쳐야 204번도로로 간다', () => {
+  const rs = save('ch02_oreburgh_gym');
+  expect(story.getStageGates(db, w, rs).map((g) => g.labelKo)).toEqual(['203번도로', '무쇠탄갱', '207번도로']);
+  expect(story.getStageGates(db, w, rs).at(-1)).toMatchObject({ unlocked: false });
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('203번도로 경유 · 204번도로 방면');
+  expect(story.travelThroughGate(db, w, rs, 'ch03_route_204').ok).toBe(false);
+  expect(walk(rs, 'ch03_route_204')).toEqual(['203번도로', '축복시티', '204번도로']);
+});
+
+test('이야기 끝까지: 어디서 끝났든, 어느 마을로 날아갔든 표시된 게이트만 따라가면 다음 장소에 닿는다', () => {
+  const paths = {};
+  chain.slice(0, chain.indexOf('pg_fight_area')).forEach((id, i) => {
+    const next = chain[i + 1];
+    if (story.getStage(db, id).type !== 'league') paths[next] = walk(save(id), next);
+    if (story.getStage(db, id).type === 'league' && id !== 'ch17_champion_cynthia') return;
+    for (const fly of save(id).visitedFlyIds) {
+      const flown = save(id);
+      flown.currentFlyId = fly;
+      if (story.flyHubStage(db, w, flown).id !== next) walk(flown, next); // else: flown right to its door
+      if (story.getStage(db, next).type === 'league') continue;
+      // Left half-way by Fly: the way back leads to it, with its progress kept.
+      const half = save(id, next, { stageProgress: { ...HUB, bossDone: false, dialogueIdx: 1 } });
+      half.currentFlyId = fly;
+      if (story.flyHubStage(db, w, half).id === next) continue;
+      walk(half, next);
+      expect(half.stageProgress.dialogueIdx, next).toBe(1);
+    }
+  });
+  expect(paths.ch03_valley_windworks).toEqual(['205번도로', '골짜기발전소']);
+  expect(paths.ch05_hearthome_intro).toEqual(['천관산 1층', '208번도로', '연고시티']);
+  expect(paths.ch08_celestic_ruins).toEqual(['213번도로', '장막시티', '215번도로', '봉신마을']);
+  expect(paths.ch11_route_216_217.slice(-2)).toEqual(['천관산 1층', '216번도로']);
+  expect(paths.ch15_route_222).toEqual(['214번도로', '222번도로']);
+  expect(paths.pg_fight_area.slice(-2)).toEqual(['선단시티', '파이트에리어행 배 타기']);
+});
+
+test('새 도로: 트레이너는 선택이고, 떠났다 와도 이긴 기록이 남는다', () => {
+  const roads = db.story.stages.filter((s) => s.passage);
+  expect(roads.map((s) => s.nameKo)).toEqual(['205번도로', '천관산 1층', '208번도로', '211번도로 서쪽', '211번도로 동쪽', '212번도로']);
+  const names = db.story.stages.flatMap((s) => (s.trainers || []).map((t) => t.id));
+  expect(new Set(names).size).toBe(names.length);
+  const rs = save('ch03_route_204');
+  story.travelThroughGate(db, w, rs, 'rt_route_205');
+  story.advanceStage(db, rs);
+  const summary = story.getStageProgressSummary(db, rs);
+  expect(summary).toMatchObject({ phase: 'wild', road: true });
+  expect(journeyGuide(db, rs, summary)).toBe('골짜기발전소로 이동하기');
+  expect(story.getStageGates(db, w, rs).filter((g) => g.unlocked).map((g) => g.to)).toEqual(['ch03_valley_windworks', 'ch03_route_204']);
+  rs.stageProgress.trainerIdx = 2;
+  story.travelThroughGate(db, w, rs, 'ch03_route_204');
+  story.travelThroughGate(db, w, rs, 'rt_route_205');
+  expect(rs.stageProgress).toMatchObject({ trainerIdx: 2, dialogueIdx: 1 });
+});
+
+test('멀리 가야 할 때만 공중날기를 권하고, 리그 도전 중에는 날아가서 빠져나갈 수 없다', () => {
+  const rs = save('ch08_celestic_ruins');
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('타운맵에서 축복시티로 공중날기');
+  rs.hms = [];
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('211번도로 경유 · 218번도로 방면');
+  const e4 = save('ch17_e4_aaron', 'ch17_e4_bertha');
+  e4.currentFlyId = 'JUBILIFE_CITY';
+  expect(story.travelThroughGate(db, w, e4, 'ch02_route_203').ok).toBe(false);
+  expect(e4.stageId).toBe('ch17_e4_bertha');
+});
+
+test('예전 저장: 오박사 장면은 연구소로, 지나온 길은 가 본 곳으로 한 번만 옮겨진다', () => {
+  const old = (stageId, dialogueIdx, completed) => normalizeRegionState({
+    ...save('ch17_champion_cynthia'), storyRev: 2, stageId, stageProgress: { dialogueIdx }, completedStages: completed || upTo('ch17_champion_cynthia'),
+  });
+  expect(old('pg_fight_area', 3)).toMatchObject({ stageId: 'pg_rowan_lab', stageProgress: { dialogueIdx: 3 } });
+  const later = old('pg_fight_area', 7);
+  expect(later).toMatchObject({ stageId: 'pg_fight_area', stageProgress: { dialogueIdx: 2 } });
+  expect(later.completedStages).toContain('pg_rowan_lab');
+  const done = old('pg_fight_area', 99, [...upTo('ch17_champion_cynthia'), 'pg_fight_area']);
+  expect(done.completedStages).toContain('pg_rowan_lab');
+  expect(hasNationalDex(done)).toBe(true);
+  expect(normalizeRegionState(done)).toMatchObject({ completedStages: done.completedStages, stageProgress: { dialogueIdx: 99 } });
+  expect(story.isStageVisited(done, 'rt_route_208')).toBe(true);
+  // Standing at the old Oreburgh → 204 shortcut's far end with everything behind it: nothing is closed.
+  const mid = normalizeRegionState({ ...save('ch02_oreburgh_gym', 'ch03_route_204'), storyRev: 2 });
+  expect(story.getStageGates(db, w, mid).find((g) => g.labelKo === '축복시티').unlocked).toBe(true);
+});
+
+test('스피드 모드도 한 동네씩 걸어서 다음 이야기로 간다', async () => {
+  const rs = save('ch02_oreburgh_gym');
+  const res = await runSpeedMode(db, rs, { points: { balance: () => 0, spend: () => false } }, { devMode: false, world: w });
+  expect(res.gatesUsed).toBeGreaterThanOrEqual(3);
+  expect(rs.visitedLocations).toEqual(expect.arrayContaining(['ROUTE_203', 'JUBILIFE_CITY', 'ROUTE_204']));
+  expect(rs.stageId).toBe('ch03_route_204');
+});
+
+for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
+  test(`화면(${label}): 무쇠시티에서 204번도로까지 걸어가고, 날아간 마을에서도 길을 떠난다`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+    await page.addStyleTag({ url: '/v2/style.css' });
+    const show = (rs) => page.evaluate(async (over) => {
+      const debug = window.__pkDebug;
+      const state = debug.getState();
+      state.currentRegion = 'sinnoh';
+      Object.assign(state.regions.sinnoh, over);
+      await debug.setState(state);
+    }, rs);
+    await page.evaluate(async () => {
+      window.__pkFastAnim = true;
+      document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+      const { mount } = await import('/v2/games/pokemon/main.mjs');
+      await mount(document.querySelector('.game-host'), {
+        store: { key: 'dc-game:pokemon:roads-test', set() {} }, points: { balance: () => 50, spend: () => true },
+      });
+    });
+    const shot = async (name) => {
+      if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}-${label}.png` });
+    };
+    const gate = (id) => page.locator(`[data-pk-gate="${id}"]`);
+    const place = page.locator('.pk-town-name');
+    await show(save('ch02_oreburgh_gym'));
+    await expect(gate('ch03_route_204')).toHaveCount(0);
+    await expect(gate('ch02_route_203')).toContainText('다음 목적지');
+    await expect(gate('ch05_route_206_207')).toBeDisabled();
+    await shot('roads-oreburgh');
+    await gate('ch02_route_203').click();
+    await expect(place).toHaveText('203번도로');
+    await gate('ch02_jubilife').click();
+    await expect(place).toHaveText('축복시티');
+    await expect(gate('ch03_route_204')).toContainText('다음 목적지');
+    await gate('ch03_route_204').click();
+    await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch03_route_204');
+
+    // Mt. Coronet 1F: the crossroads of four roads.
+    await show(save('ch05_route_206_207', 'rt_mt_coronet_1f', { stageProgress: { dialogueIdx: 1 } }));
+    await expect(place).toHaveText('천관산 1층');
+    await expect(gate('rt_route_208')).toContainText('다음 목적지');
+    await expect(gate('rt_route_211_east')).toBeDisabled();
+    await shot('roads-coronet');
+    await gate('rt_route_208').click();
+    await shot('roads-208-intro');
+
+    // Flown to a town: its own roads lead on, and the place left behind stays reachable.
+    await show(save('ch08_celestic_ruins', 'ch08_celestic_ruins', { currentFlyId: 'JUBILIFE_CITY' }));
+    await expect(place).toHaveText('축복시티');
+    await expect(page.locator('[data-pk-action="next"]')).toHaveText('원래 위치로 돌아가기');
+    await expect(gate('ch09_route_218_canalave')).toContainText('다음 목적지');
+    await shot('roads-flown');
+    await gate('ch09_route_218_canalave').click();
+    await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch09_route_218_canalave');
+
+    // After the Champion: the lab, then the ship at Snowpoint.
+    await show(save('pg_rowan_lab', 'ch11_snowpoint_gym'));
+    await expect(gate('pg_fight_area')).toBeEnabled();
+    await shot('roads-snowpoint');
+    await gate('pg_fight_area').click();
+    await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('pg_fight_area');
+  });
+}

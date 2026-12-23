@@ -71,6 +71,11 @@
   - `assets/` (`2.26 MB`): `bg/`(19), `grounds/`(38), `pokemon/{front,back,box}/`(232×3), `trainers/`(48, Showdown `rowan`/`johanna`/`pokemoncenterlady`/`clerk` 포함), `items/`(119), `maps/`(`town_map.png`, `fly_map.png`, `fly_locations.json`), `ui/`(`badge_case.png`, 투명 크롭 `badge_1..8.png`, `ball_throws/*.png`, `status_icons.png`).
 - `tests/browser/games-pokemon.spec.mjs`: 포켓몬 전체 핵심 루프·포인트 연동·7개 메뉴·전국 은행 잠금/해제·모바일 오버플로우·pause/resume/unmount E2E 테스트.
 
+### 이동 게이트 규칙 (2026-12-23)
+- `sinnoh_world.json` `gates`는 **지도에서 맞닿은 곳끼리만** 잇는다(`games-pokemon-roads.spec.mjs`의 이웃 표가 검사). 다음 이야기가 멀면 `story.nextStoryHop`이 첫 게이트를 골라 `다음 목적지`·가이드·스피드 모드가 함께 쓴다 — `nextStageId`는 이야기 순서일 뿐 이동이 아니다.
+- 게이트 필드 `after`/`until`(그 이야기가 지난 뒤/전까지만 보임), `unlock.*`. 지나가는 도로는 `passage:true`(트레이너는 선택, 게이트는 늘 열림): `rt_route_205·208·211·211_east·212`, `rt_mt_coronet_1f`.
+- 공중날기로 간 마을에서는 `flyHubStage`의 게이트로 걸어 나간다(두고 온 곳의 진행은 보존, 리그 도전 중에는 불가).
+
 ## 4. 로컬 참고 자료 & 스크립트 위치 (재효 님 맥 전용, git 미포함)
 
 - **`.claude/ref/`** (`.git/info/exclude`로 git 제외됨):

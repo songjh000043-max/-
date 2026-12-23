@@ -214,7 +214,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
 
 test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가 끊기지 않는다', async () => {
   const { journeyGuide } = await import('../../public/v2/games/pokemon/engine/guide.mjs');
-  const rs = start('ch01_route_202', { completedStages: db.story.stages.slice(0, 4).map(s => s.id), starterSlug: 'turtwig' });
+  const rs = start('ch01_route_202', { completedStages: db.story.stages.slice(0, 4).map(s => s.id), starterSlug: 'turtwig', starterKey: '387' });
   const visits = [];
   for (let n = 0; n < 1800 && !rs.championCleared; n++) {
     const s = story.getStageProgressSummary(db, rs);
@@ -224,8 +224,9 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
       visits.push(s.visit.label);
       expect(story.advanceStage(db, rs).ok).toBe(false);
       expect(story.enterVisit(db, rs)).toBe(true);
-    } else if (s.phase === 'town' || s.phase === 'complete') {
-      const go = story.travelThroughGate(db, w, rs, s.stage.nextStageId);
+    } else if (s.phase === 'town' || s.phase === 'complete' || (s.stage.passage && s.phase !== 'dialogue')) {
+      // On foot, one neighbouring place at a time.
+      const go = story.travelThroughGate(db, w, rs, story.getStageGates(db, w, rs).find(g => g.isStoryNext)?.to);
       expect(go.ok, id + ' ' + go.reason).toBe(true);
     } else {
       if (s.phase === 'wildBoss') rs.stageProgress.lastBattle = { kind: 'wildBoss', outcome: 'caught', stageId: id };
@@ -259,7 +260,7 @@ test('203번도로 다음은 무쇠시티이고, 탄갱에서 관장을 만나�
     const s = story.getStageProgressSummary(db, rs);
     expect(story.advanceStage(db, rs, ['wild', 'trainer'].includes(s.phase) ? s.phase : null).ok, s.phase).toBe(true);
   }
-  expect(gate(rs, 'ch02_oreburgh_gym')).toMatchObject({ labelKo: '무쇠시티 체육관', unlocked: true });
+  expect(gate(rs, 'ch02_oreburgh_gym')).toBeUndefined(); // 탄갱에서 나오면 먼저 시내
   expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_city').ok).toBe(true);
   expect(gate(rs, 'ch02_oreburgh_gym').unlocked).toBe(true);
   expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_gym').ok).toBe(true);

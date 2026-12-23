@@ -85,11 +85,17 @@
   "bz_route_229": "ROUTE_229",
   "bz_route_230": "ROUTE_230",
   "bz_survival_area": "SURVIVAL_AREA",
-  "bz_resort_area": "RESORT_AREA"
+  "bz_resort_area": "RESORT_AREA",
+  "rt_route_205": "ROUTE_205",
+  "rt_mt_coronet_1f": "MT_CORONET",
+  "rt_route_208": "ROUTE_208",
+  "rt_route_211": "ROUTE_211",
+  "rt_route_211_east": "ROUTE_211",
+  "rt_route_212": "ROUTE_212",
+  "pg_rowan_lab": "SANDGEM_TOWN"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
-  "ch01_starter_pick": "twinleaf",
   "ch01_sandgem_lab": "sandgem",
   "ch02_jubilife": "jubilife",
   "ch02_oreburgh_gym": "oreburgh",
@@ -114,7 +120,7 @@
   "ch17_e4_lucian": "league",
   "ch17_champion_cynthia": "league",
   "pg_fight_area": "fight_area",
-  "pg_cynthia_rematch": "fight_area",
+  "pg_cynthia_rematch": "league",
   "ch09_canalave_library": "canalave",
   "ch02_oreburgh_city": "oreburgh",
   "bz_survival_area": "survival_area",
@@ -132,8 +138,7 @@
     "mom"
    ],
    "stageIds": [
-    "ch01_rowan_intro",
-    "ch01_starter_pick"
+    "ch01_rowan_intro"
    ]
   },
   {
@@ -408,7 +413,8 @@
     "ch17_e4_bertha",
     "ch17_e4_flint",
     "ch17_e4_lucian",
-    "ch17_champion_cynthia"
+    "ch17_champion_cynthia",
+    "pg_cynthia_rematch"
    ]
   },
   {
@@ -427,8 +433,7 @@
     "brave-mint"
    ],
    "stageIds": [
-    "pg_fight_area",
-    "pg_cynthia_rematch"
+    "pg_fight_area"
    ]
   },
   {
@@ -482,17 +487,16 @@
     "kind": "story",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "until": "ch01_lake_verity"
    },
    {
-    "to": "ch01_sandgem_lab",
-    "labelKo": "잔모래마을",
-    "direction": "south",
-    "kind": "town",
-    "unlock": {
-     "requireStageCleared": "ch01_sandgem_lab",
-     "lockReasonKo": "잔모래마을에 먼저 가 보세요"
-    }
+    "to": "ch01_starter_pick",
+    "labelKo": "201번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null,
+    "after": "ch01_lake_verity"
    }
   ],
   "ch01_lake_verity": [
@@ -500,16 +504,7 @@
     "to": "ch01_starter_pick",
     "labelKo": "201번도로",
     "direction": "forward",
-    "kind": "story",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
-    "to": "ch01_rowan_intro",
-    "labelKo": "떡잎마을",
-    "direction": "south",
-    "kind": "town",
+    "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -524,9 +519,47 @@
     "unlock": {
      "requireCurrentCleared": true
     }
+   },
+   {
+    "to": "ch01_lake_verity",
+    "labelKo": "진실호수",
+    "direction": "west",
+    "kind": "story",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "until": "ch10_lake_valor"
+   },
+   {
+    "to": "ch10_lake_verity",
+    "labelKo": "진실호수",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "ch10_lake_valor"
+   },
+   {
+    "to": "ch01_rowan_intro",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
    }
   ],
   "ch01_sandgem_lab": [
+   {
+    "to": "pg_rowan_lab",
+    "labelKo": "마박사 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "ch17_champion_cynthia",
+    "until": "pg_rowan_lab"
+   },
    {
     "to": "ch01_route_202",
     "labelKo": "202번도로",
@@ -537,10 +570,11 @@
     }
    },
    {
-    "to": "ch01_rowan_intro",
-    "labelKo": "떡잎마을",
+    "to": "ch01_starter_pick",
+    "labelKo": "201번도로",
     "direction": "west",
-    "kind": "town"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "ch01_route_202": [
@@ -606,13 +640,25 @@
     "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "until": "ch02_oreburgh_gym"
+   },
+   {
+    "to": "ch02_oreburgh_gym",
+    "labelKo": "무쇠시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "ch02_oreburgh_gym"
    },
    {
     "to": "ch02_jubilife",
     "labelKo": "축복시티",
     "direction": "west",
-    "kind": "town"
+    "kind": "town",
+    "unlock": null
    }
   ],
   "ch02_oreburgh_city": [
@@ -640,54 +686,59 @@
     "labelKo": "203번도로",
     "direction": "west",
     "kind": "route"
+   },
+   {
+    "to": "ch05_route_206_207",
+    "labelKo": "207번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch05_route_206_207",
+     "lockReasonKo": "206번도로 쪽에서 내려오면 열려요"
+    }
    }
   ],
   "ch02_oreburgh_mine": [
    {
-    "to": "ch02_oreburgh_gym",
-    "labelKo": "무쇠시티 체육관",
-    "direction": "forward",
-    "kind": "town",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
     "to": "ch02_oreburgh_city",
     "labelKo": "무쇠시티",
     "direction": "north",
-    "kind": "town"
+    "kind": "town",
+    "unlock": null
    }
   ],
   "ch02_oreburgh_gym": [
    {
-    "to": "ch03_route_204",
-    "labelKo": "204번도로",
-    "direction": "forward",
+    "to": "ch02_route_203",
+    "labelKo": "203번도로",
+    "direction": "west",
     "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
+    "unlock": null
    },
    {
     "to": "ch02_oreburgh_mine",
     "labelKo": "무쇠탄갱",
     "direction": "south",
-    "kind": "dungeon"
+    "kind": "dungeon",
+    "unlock": null
    },
    {
-    "to": "ch02_route_203",
-    "labelKo": "203번도로",
-    "direction": "west",
-    "kind": "route"
+    "to": "ch05_route_206_207",
+    "labelKo": "207번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch05_route_206_207",
+     "lockReasonKo": "206번도로 쪽에서 내려오면 열려요"
+    }
    }
   ],
   "ch03_route_204": [
    {
-    "to": "ch03_valley_windworks",
-    "labelKo": "골짜기발전소",
+    "to": "rt_route_205",
+    "labelKo": "205번도로",
     "direction": "forward",
-    "kind": "dungeon",
+    "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -696,12 +747,13 @@
     "to": "ch02_jubilife",
     "labelKo": "축복시티",
     "direction": "south",
-    "kind": "town"
+    "kind": "town",
+    "unlock": null
    },
    {
     "to": "side_floaroma_meadow",
     "labelKo": "꽃향기의 꽃밭",
-    "direction": "forward",
+    "direction": "north",
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
@@ -710,19 +762,11 @@
   ],
   "ch03_valley_windworks": [
    {
-    "to": "ch04_eterna_forest",
-    "labelKo": "영원의숲",
-    "direction": "forward",
-    "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
-    "to": "ch03_route_204",
-    "labelKo": "꽃향기마을",
+    "to": "rt_route_205",
+    "labelKo": "205번도로",
     "direction": "west",
-    "kind": "route"
+    "kind": "route",
+    "unlock": null
    },
    {
     "to": "ev_drifloon",
@@ -745,10 +789,11 @@
     }
    },
    {
-    "to": "ch03_route_204",
-    "labelKo": "꽃향기마을",
+    "to": "rt_route_205",
+    "labelKo": "205번도로",
     "direction": "south",
-    "kind": "route"
+    "kind": "route",
+    "unlock": null
    },
    {
     "to": "ev_rotom",
@@ -771,35 +816,63 @@
     }
    },
    {
+    "to": "ch05_route_206_207",
+    "labelKo": "206번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch04_galactic_eterna",
+     "lockReasonKo": "갤럭시단 영원빌딩에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "rt_route_211",
+    "labelKo": "211번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
     "to": "ch04_eterna_forest",
     "labelKo": "영원의숲",
     "direction": "west",
-    "kind": "route"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "ch04_galactic_eterna": [
    {
     "to": "ch05_route_206_207",
     "labelKo": "206번도로",
-    "direction": "forward",
+    "direction": "south",
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
    },
    {
-    "to": "ch04_eterna_gym",
-    "labelKo": "영원시티",
-    "direction": "back",
-    "kind": "town"
+    "to": "rt_route_211",
+    "labelKo": "211번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch04_eterna_forest",
+    "labelKo": "영원의숲",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
    }
   ],
   "ch05_route_206_207": [
    {
-    "to": "ch05_hearthome_intro",
-    "labelKo": "연고시티",
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
     "direction": "forward",
-    "kind": "town",
+    "kind": "dungeon",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -807,18 +880,17 @@
    {
     "to": "ch04_eterna_gym",
     "labelKo": "영원시티",
-    "direction": "west",
-    "kind": "town"
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
    },
    {
-    "to": "ch13_mt_coronet_climb",
-    "labelKo": "천관산",
-    "direction": "north",
-    "kind": "route",
+    "to": "ch02_oreburgh_gym",
+    "labelKo": "무쇠시티",
+    "direction": "south",
+    "kind": "town",
     "unlock": {
-     "requireBadgeCount": 7,
-     "requireStageCleared": "ch12_galactic_hq",
-     "lockReasonKo": "배지 7개를 모으고 갤럭시단 본부에 다녀오면 열려요"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -833,10 +905,21 @@
     }
    },
    {
-    "to": "ch05_route_206_207",
-    "labelKo": "207번도로",
+    "to": "rt_route_208",
+    "labelKo": "208번도로",
     "direction": "west",
-    "kind": "route"
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_212",
+    "labelKo": "212번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch07_pastoria_gym",
+     "lockReasonKo": "들판시티 관장에게 이기면 열려요"
+    }
    }
   ],
   "ch05_hearthome_gym": [
@@ -850,10 +933,21 @@
     }
    },
    {
-    "to": "ch05_hearthome_intro",
-    "labelKo": "연고시티 광장",
-    "direction": "back",
-    "kind": "town"
+    "to": "rt_route_208",
+    "labelKo": "208번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_212",
+    "labelKo": "212번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch07_pastoria_gym",
+     "lockReasonKo": "들판시티 관장에게 이기면 열려요"
+    }
    }
   ],
   "ch06_route_209": [
@@ -898,14 +992,43 @@
     "to": "ch06_route_209",
     "labelKo": "신수마을",
     "direction": "south",
-    "kind": "route"
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "ch07_pastoria_gym",
+     "lockReasonKo": "들판시티 관장에게 이기면 열려요"
+    }
    }
   ],
   "ch06_veilstone_gym": [
    {
+    "to": "ch12_galactic_cyrus",
+    "labelKo": "갤럭시단 본부",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null,
+    "after": "ch11_lake_acuity",
+    "until": "ch12_galactic_cyrus"
+   },
+   {
+    "to": "ch12_galactic_hq",
+    "labelKo": "갤럭시단 본부",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null,
+    "after": "ch12_galactic_cyrus",
+    "until": "ch12_galactic_hq"
+   },
+   {
     "to": "ch07_route_214_213",
     "labelKo": "214번도로",
-    "direction": "forward",
+    "direction": "south",
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
@@ -915,7 +1038,8 @@
     "to": "ch06_route_210_215",
     "labelKo": "215번도로",
     "direction": "west",
-    "kind": "route"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "ch07_route_214_213": [
@@ -923,16 +1047,44 @@
     "to": "ch07_pastoria_rival",
     "labelKo": "들판시티",
     "direction": "forward",
-    "kind": "dungeon",
+    "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "until": "ch07_pastoria_gym"
+   },
+   {
+    "to": "ch07_pastoria_gym",
+    "labelKo": "들판시티",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "ch07_pastoria_gym"
    },
    {
     "to": "ch06_veilstone_gym",
     "labelKo": "장막시티",
     "direction": "north",
-    "kind": "town"
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "ch10_lake_valor",
+    "labelKo": "입지호수",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": null,
+    "after": "ch09_canalave_library"
+   },
+   {
+    "to": "ch15_route_222",
+    "labelKo": "222번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null,
+    "after": "ch14_distortion_giratina"
    }
   ],
   "ch07_pastoria_rival": [
@@ -954,24 +1106,25 @@
   ],
   "ch07_pastoria_gym": [
    {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
-    "direction": "forward",
-    "kind": "dungeon",
+    "to": "ch07_route_214_213",
+    "labelKo": "213번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_212",
+    "labelKo": "212번도로",
+    "direction": "west",
+    "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
    },
    {
-    "to": "ch07_pastoria_rival",
-    "labelKo": "들판시티 입구",
-    "direction": "back",
-    "kind": "dungeon"
-   },
-   {
     "to": "side_great_marsh",
     "labelKo": "대습초원",
-    "direction": "forward",
+    "direction": "north",
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
@@ -980,19 +1133,20 @@
   ],
   "ch08_celestic_ruins": [
    {
-    "to": "ch09_route_218_canalave",
-    "labelKo": "218번도로",
-    "direction": "forward",
+    "to": "ch06_route_210_215",
+    "labelKo": "210번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_211_east",
+    "labelKo": "211번도로",
+    "direction": "west",
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
-   },
-   {
-    "to": "ch06_route_210_215",
-    "labelKo": "210번도로",
-    "direction": "east",
-    "kind": "route"
    }
   ],
   "ch09_route_218_canalave": [
@@ -1039,36 +1193,20 @@
   ],
   "ch10_lake_valor": [
    {
-    "to": "ch10_lake_verity",
-    "labelKo": "진실호수",
-    "direction": "forward",
-    "kind": "dungeon",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
     "to": "ch07_route_214_213",
     "labelKo": "213번도로",
-    "direction": "south",
-    "kind": "route"
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
    }
   ],
   "ch10_lake_verity": [
    {
-    "to": "ch11_route_216_217",
-    "labelKo": "216번도로",
-    "direction": "forward",
+    "to": "ch01_starter_pick",
+    "labelKo": "201번도로",
+    "direction": "east",
     "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
-    "to": "ch01_rowan_intro",
-    "labelKo": "떡잎마을",
-    "direction": "south",
-    "kind": "town"
+    "unlock": null
    }
   ],
   "ch11_route_216_217": [
@@ -1082,17 +1220,18 @@
     }
    },
    {
-    "to": "ch05_hearthome_gym",
-    "labelKo": "연고시티",
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
     "direction": "south",
-    "kind": "town"
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "ch11_snowpoint_gym": [
    {
     "to": "ch11_lake_acuity",
     "labelKo": "예지호수",
-    "direction": "forward",
+    "direction": "west",
     "kind": "story",
     "unlock": {
      "requireCurrentCleared": true
@@ -1102,34 +1241,27 @@
     "to": "ch11_route_216_217",
     "labelKo": "217번도로",
     "direction": "south",
-    "kind": "route"
+    "kind": "route",
+    "unlock": null
    },
    {
     "to": "pg_fight_area",
-    "labelKo": "파이트에리어",
-    "direction": "east",
-    "kind": "route",
+    "labelKo": "파이트에리어행 배 타기",
+    "direction": "forward",
+    "kind": "ferry",
     "unlock": {
-     "requireStageCleared": "ch17_champion_cynthia",
+     "requireStageCleared": "pg_rowan_lab",
      "lockReasonKo": "챔피언이 되면 배를 탈 수 있어요"
     }
    }
   ],
   "ch11_lake_acuity": [
    {
-    "to": "ch12_galactic_cyrus",
-    "labelKo": "장막시티",
-    "direction": "forward",
-    "kind": "dungeon",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
     "to": "ch11_snowpoint_gym",
     "labelKo": "선단시티",
-    "direction": "south",
-    "kind": "town"
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
    }
   ],
   "ch12_galactic_cyrus": [
@@ -1151,19 +1283,18 @@
   ],
   "ch12_galactic_hq": [
    {
-    "to": "ch13_mt_coronet_climb",
-    "labelKo": "천관산",
-    "direction": "forward",
+    "to": "ch07_route_214_213",
+    "labelKo": "214번도로",
+    "direction": "south",
     "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
+    "unlock": null
    },
    {
-    "to": "ch06_veilstone_gym",
-    "labelKo": "장막시티",
-    "direction": "back",
-    "kind": "town"
+    "to": "ch06_route_210_215",
+    "labelKo": "215번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
    }
   ],
   "ch13_mt_coronet_climb": [
@@ -1177,10 +1308,11 @@
     }
    },
    {
-    "to": "ch05_route_206_207",
-    "labelKo": "207번도로",
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
     "direction": "south",
-    "kind": "route"
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "ch13_spear_pillar": [
@@ -1219,8 +1351,8 @@
   ],
   "ch14_distortion_giratina": [
    {
-    "to": "ch15_route_222",
-    "labelKo": "222번도로",
+    "to": "ch07_route_214_213",
+    "labelKo": "214번도로",
     "direction": "forward",
     "kind": "route",
     "unlock": {
@@ -1231,7 +1363,8 @@
     "to": "ch13_spear_pillar",
     "labelKo": "창기둥",
     "direction": "back",
-    "kind": "dungeon"
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "ch15_route_222": [
@@ -1314,13 +1447,22 @@
   ],
   "ch17_e4_aaron": [
    {
+    "to": "pg_cynthia_rematch",
+    "labelKo": "포켓몬리그 챔피언룸",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": null,
+    "after": "pg_stark_mountain"
+   },
+   {
     "to": "ch17_e4_bertha",
     "labelKo": "포켓몬리그",
     "direction": "forward",
     "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "until": "ch17_champion_cynthia"
    },
    {
     "to": "ch16_victory_road",
@@ -1374,13 +1516,11 @@
   ],
   "ch17_champion_cynthia": [
    {
-    "to": "pg_fight_area",
-    "labelKo": "파이트에리어",
-    "direction": "forward",
-    "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
+    "to": "ch17_e4_aaron",
+    "labelKo": "포켓몬리그",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
    },
    {
     "to": "bz_route_224",
@@ -1394,15 +1534,6 @@
    }
   ],
   "pg_fight_area": [
-   {
-    "to": "pg_stark_mountain",
-    "labelKo": "하드마운틴",
-    "direction": "forward",
-    "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
    {
     "to": "bz_route_225",
     "labelKo": "225번도로",
@@ -1425,24 +1556,13 @@
    },
    {
     "to": "ch11_snowpoint_gym",
-    "labelKo": "선단시티",
+    "labelKo": "선단시티행 배 타기",
     "direction": "west",
-    "kind": "town"
+    "kind": "ferry",
+    "unlock": null
    }
   ],
   "pg_stark_mountain": [
-   {
-    "to": "pg_cynthia_rematch",
-    "labelKo": "포켓몬리그",
-    "direction": "forward",
-    "kind": "route"
-   },
-   {
-    "to": "pg_fight_area",
-    "labelKo": "파이트에리어",
-    "direction": "south",
-    "kind": "route"
-   },
    {
     "to": "bz_route_227",
     "labelKo": "227번도로",
@@ -1452,10 +1572,11 @@
   ],
   "pg_cynthia_rematch": [
    {
-    "to": "pg_fight_area",
-    "labelKo": "파이트에리어",
+    "to": "ch17_e4_aaron",
+    "labelKo": "포켓몬리그",
     "direction": "back",
-    "kind": "route"
+    "kind": "town",
+    "unlock": null
    }
   ],
   "pg_uxie": [
@@ -1468,18 +1589,20 @@
   ],
   "pg_mesprit": [
    {
-    "to": "ch01_sandgem_lab",
-    "labelKo": "잔모래마을",
+    "to": "ch01_starter_pick",
+    "labelKo": "201번도로",
     "direction": "back",
-    "kind": "town"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "pg_azelf": [
    {
-    "to": "ch07_pastoria_gym",
-    "labelKo": "들판시티",
+    "to": "ch07_route_214_213",
+    "labelKo": "213번도로",
     "direction": "back",
-    "kind": "town"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "pg_celestic_elder": [
@@ -1492,18 +1615,20 @@
   ],
   "pg_dialga": [
    {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
+    "to": "ch13_mt_coronet_climb",
+    "labelKo": "천관산",
     "direction": "back",
-    "kind": "town"
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "pg_palkia": [
    {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
+    "to": "ch13_mt_coronet_climb",
+    "labelKo": "천관산",
     "direction": "back",
-    "kind": "town"
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "pg_snowpoint_temple": [
@@ -1567,13 +1692,8 @@
     "to": "bz_route_224",
     "labelKo": "224번도로",
     "direction": "back",
-    "kind": "route"
-   },
-   {
-    "to": "ch15_sunyshore_gym",
-    "labelKo": "물가시티",
-    "direction": "back",
-    "kind": "town"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "pg_phione": [
@@ -1586,10 +1706,11 @@
   ],
   "pg_manaphy": [
    {
-    "to": "ch15_sunyshore_gym",
-    "labelKo": "물가시티",
+    "to": "bz_route_230",
+    "labelKo": "230번수로",
     "direction": "back",
-    "kind": "town"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "pg_azure_flute": [
@@ -1602,18 +1723,20 @@
   ],
   "pg_arceus": [
    {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
+    "to": "ch13_mt_coronet_climb",
+    "labelKo": "천관산",
     "direction": "back",
-    "kind": "town"
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "pg_giratina": [
    {
-    "to": "ch07_pastoria_gym",
-    "labelKo": "들판시티",
+    "to": "ch07_route_214_213",
+    "labelKo": "214번도로",
     "direction": "back",
-    "kind": "town"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "side_floaroma_meadow": [
@@ -1658,13 +1781,11 @@
   ],
   "ch09_canalave_library": [
    {
-    "to": "ch10_lake_valor",
-    "labelKo": "입지호수",
-    "direction": "forward",
-    "kind": "dungeon",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
+    "to": "ch09_route_218_canalave",
+    "labelKo": "218번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
    },
    {
     "to": "ch09_iron_island",
@@ -1674,12 +1795,6 @@
     "unlock": {
      "requireCurrentCleared": true
     }
-   },
-   {
-    "to": "ch09_route_218_canalave",
-    "labelKo": "218번도로",
-    "direction": "east",
-    "kind": "route"
    }
   ],
   "bz_route_225": [
@@ -1851,6 +1966,172 @@
     "labelKo": "포켓몬리그",
     "direction": "west",
     "kind": "town"
+   }
+  ],
+  "rt_route_205": [
+   {
+    "to": "ch03_valley_windworks",
+    "labelKo": "골짜기발전소",
+    "direction": "east",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "ch04_eterna_forest",
+    "labelKo": "영원의숲",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch03_valley_windworks",
+     "lockReasonKo": "골짜기발전소에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "ch03_route_204",
+    "labelKo": "꽃향기마을",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "rt_mt_coronet_1f": [
+   {
+    "to": "rt_route_208",
+    "labelKo": "208번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch05_route_206_207",
+    "labelKo": "207번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_211",
+    "labelKo": "211번도로 서쪽",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_211_east",
+    "labelKo": "211번도로 동쪽",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch08_celestic_ruins",
+     "lockReasonKo": "210번도로로 봉신마을에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "ch11_route_216_217",
+    "labelKo": "216번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch10_lake_verity",
+     "lockReasonKo": "진실호수에 다녀오면 열려요"
+    },
+    "after": "ch10_lake_valor"
+   },
+   {
+    "to": "ch13_mt_coronet_climb",
+    "labelKo": "천관산",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "ch12_galactic_hq",
+     "requireBadgeCount": 7,
+     "lockReasonKo": "배지 7개를 모으고 갤럭시단 본부에 다녀오면 열려요"
+    }
+   }
+  ],
+  "rt_route_208": [
+   {
+    "to": "ch05_hearthome_intro",
+    "labelKo": "연고시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null,
+    "until": "ch05_hearthome_gym"
+   },
+   {
+    "to": "ch05_hearthome_gym",
+    "labelKo": "연고시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null,
+    "after": "ch05_hearthome_gym"
+   },
+   {
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "rt_route_212": [
+   {
+    "to": "ch05_hearthome_gym",
+    "labelKo": "연고시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "ch07_pastoria_gym",
+    "labelKo": "들판시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "rt_route_211": [
+   {
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
+    "direction": "east",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "ch05_route_206_207",
+     "lockReasonKo": "207번도로 쪽에서 먼저 들어가면 열려요"
+    }
+   }
+  ],
+  "rt_route_211_east": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "pg_rowan_lab": [
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
    }
   ]
  },
@@ -2750,6 +3031,133 @@
      "labelKo": "숨겨진 아이템"
     }
    ]
+  },
+  "rt_route_205": {
+   "field": [
+    {
+     "id": "rt_route_205_f1",
+     "item": "guard-spec",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "rt_route_205_f2",
+     "item": "heal-ball",
+     "qty": 2,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_205_h1",
+     "item": "stardust",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "rt_mt_coronet_1f": {
+   "field": [],
+   "hidden": [
+    {
+     "id": "rt_mt_coronet_1f_h1",
+     "item": "stardust",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "rt_route_208": {
+   "field": [
+    {
+     "id": "rt_route_208_f1",
+     "item": "ether",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "rt_route_208_f2",
+     "item": "great-ball",
+     "qty": 2,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_208_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "rt_route_211": {
+   "field": [
+    {
+     "id": "rt_route_211_f1",
+     "item": "super-potion",
+     "qty": 2,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_211_h1",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "rt_route_211_east": {
+   "field": [
+    {
+     "id": "rt_route_211_east_f1",
+     "item": "carbos",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_211_east_h1",
+     "item": "dusk-stone",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "rt_route_212": {
+   "field": [
+    {
+     "id": "rt_route_212_f1",
+     "item": "hyper-potion",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "rt_route_212_f2",
+     "item": "max-repel",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_212_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
   }
  },
  "leads": [
@@ -3138,12 +3546,12 @@
   {
    "id": "honey_205_south",
    "nameKo": "205번도로 남쪽",
-   "stageId": "ch03_valley_windworks"
+   "stageId": "rt_route_205"
   },
   {
    "id": "honey_205_north",
    "nameKo": "205번도로 북쪽",
-   "stageId": "ch04_eterna_forest"
+   "stageId": "rt_route_205"
   },
   {
    "id": "honey_windworks",
@@ -3178,7 +3586,7 @@
   {
    "id": "honey_208",
    "nameKo": "208번도로",
-   "stageId": "ch05_hearthome_intro"
+   "stageId": "rt_route_208"
   },
   {
    "id": "honey_209",
@@ -3198,17 +3606,17 @@
   {
    "id": "honey_211",
    "nameKo": "211번도로",
-   "stageId": "ch08_celestic_ruins"
+   "stageId": "rt_route_211_east"
   },
   {
    "id": "honey_212_north",
    "nameKo": "212번도로 북쪽",
-   "stageId": "ch05_hearthome_gym"
+   "stageId": "rt_route_212"
   },
   {
    "id": "honey_212_south",
    "nameKo": "212번도로 남쪽",
-   "stageId": "ch07_pastoria_gym"
+   "stageId": "rt_route_212"
   },
   {
    "id": "honey_213",

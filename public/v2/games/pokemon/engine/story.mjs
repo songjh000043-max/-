@@ -451,9 +451,8 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
     unlocked.nationalDex = true;
   }
 
-  // After a major encounter, return control to the player at the local exits.
-  if (firstClear && stage.chapter >= 2 && !stage.postgame && stage.type !== 'league'
-      && stage.type !== 'town' && world?.gates?.[stage.id]?.length) stay = true;
+  // Past the opening chapter the player walks on through the local exits. Only the League passes them along.
+  if (stage.chapter >= 2 && stage.type !== 'league' && resolveWorld(db, world)?.gates?.[stage.id]?.length) stay = true;
   if (firstClear && stage.id === 'ch09_iron_island') regionState.libraryPending = true;
   if (stage.id === 'ch09_canalave_library') delete regionState.libraryPending;
   let movedTo = null;
@@ -645,6 +644,12 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   } else if (before.phase === 'town' || before.phase === 'complete') {
     if (road && isCompleted(regionState, stage.id)) {
       // "Next" on a cleared road = walking through its story gate.
+      if (world?.gates?.[stage.id]?.length) {
+        const hop = nextStoryHop(db, world, regionState, stage.id);
+        if (!hop?.gate.unlocked) return { ok: false, reason: '더 나아갈 곳이 없어요.', summary: before };
+        const res = travelThroughGate(db, world, regionState, hop.gate.to);
+        return { ...res, action: 'travel', movedTo: res.to, stageCompleted: false };
+      }
       if (!stage.nextStageId) {
         return { ok: false, reason: '더 나아갈 곳이 없어요.', summary: before };
       }
@@ -1395,44 +1400,81 @@ export function isStageCleared(db, regionState, stageId) {
   return phase === 'town' || phase === 'complete';
 }
 
-/**
- * Gates out of `stageId`: `[{ to, labelKo, direction, kind, unlocked, lockReasonKo, isStoryNext }]`.
- * `unlock` keys: `requireCurrentCleared`, `requireStageCleared` (id or ids), `requireBadgeCount`, and
- * `requireClearedUnlessFrom` (ring roads: the side the player came in by stays open). Dev mode opens all.
- */
-export function getStageGates(db, world, regionState, stageId, devMode = false) {
-  const w = resolveWorld(db, world);
-  const id = stageId || regionState?.stageId;
-  let list = Array.isArray(w?.gates?.[id]) ? w.gates[id] : [];
-  // The first return continues the story. Later trips land at the pier, including legacy saves.
-  if (id === 'ch09_iron_island' && regionState.libraryPending) {
-    list = list.map(g => g.kind === 'ferry' ? { ...g, to: 'ch09_canalave_library' } : g);
-  }
-  if (id === 'ch09_canalave_gym' && isCompleted(regionState, 'ch09_iron_island')) {
-    if (regionState.libraryPending) {
-      list = [{ to: 'ch09_canalave_library', labelKo: '운하도서관' }, ...list];
-    } else {
-      list = [{ to: 'ch10_lake_valor', labelKo: '입지호수' }, ...list];
+const LIBRARY = 'ch09_canalave_library';
+const chains = new WeakMap();
+
+/** Main story order: the first stage, then every `nextStageId`. */
+function storyChain(db) {
+  const { story } = db;
+  if (!chains.has(story)) {
+    const ids = [];
+    const at = new Map();
+    for (let st = story.stages[0]; st && !at.has(st.id); st = getStage(db, st.nextStageId)) {
+      at.set(st.id, ids.length);
+      ids.push(st.id);
     }
+    chains.set(story, { ids, at });
   }
+  return chains.get(story);
+}
+
+/** Place of the last finished story in the chain (-1 = none). `assume`: a stage taken as finished. */
+function storyPos(db, rs, assume = null) {
+  const { ids, at } = storyChain(db);
+  let pos = -1;
+  for (const id of rs?.completedStages || []) pos = Math.max(pos, at.get(id) ?? -1);
+  pos = Math.max(pos, at.get(assume) ?? -1);
+  // Older saves read the library scene as the end of Iron Island.
+  if (ids[pos + 1] === LIBRARY && assume !== 'ch09_iron_island' && !rs.libraryPending) pos += 1;
+  return pos;
+}
+
+/** Has the story moved past `id`? Holes left by older saves count as passed. */
+export function isStoryPast(db, rs, id) {
+  return makePast(db, rs)(id);
+}
+
+function makePast(db, rs, assume = null) {
+  const { at } = storyChain(db);
+  const pos = storyPos(db, rs, assume);
+  return (id) => id === assume || isCompleted(rs, id) || (at.has(id) && at.get(id) <= pos);
+}
+
+/** `getStageGates` without the story mark. `assume`: a stage taken as finished (looking ahead). */
+function listGates(db, w, regionState, id, dev, assume = null, past = makePast(db, regionState, assume)) {
+  let list = Array.isArray(w?.gates?.[id]) ? w.gates[id] : [];
+  const library = regionState?.libraryPending
+    || (assume === 'ch09_iron_island' && !isCompleted(regionState, assume));
+  // The first return continues the story. Later trips land at the pier, including legacy saves.
+  if (library && id === 'ch09_iron_island') {
+    list = list.map((g) => (g.kind === 'ferry' ? { ...g, to: LIBRARY } : g));
+  }
+  if (library && id === 'ch09_canalave_gym' && isCompleted(regionState, 'ch09_iron_island')) {
+    list = [{ to: LIBRARY, labelKo: '운하도서관' }, ...list];
+  }
+  list = list.filter((g) => (!g.after || past(g.after)) && (!g.until || !past(g.until)));
+  const cleared = (x) => x === assume || isStageCleared(db, regionState, x);
   const stage = getStage(db, id);
-  const dev = devMode === true || regionState?.devMode === true;
-  const badgeCount = Array.isArray(regionState?.badges) ? regionState.badges.length : 0;
+  const badgeCount = (Array.isArray(regionState?.badges) ? regionState.badges.length : 0)
+    + (assume && getStage(db, assume)?.unlockBadge != null ? 1 : 0);
   // Unknown or not one of this road's sides (developer jump…): nothing is held back, so it is never a dead end.
   const from = regionState?.stageId === id ? regionState.stageProgress?.enteredFrom : null;
   const cameFrom = list.some((g) => g.to === from) ? from : null;
   return list.map((gate) => {
     const u = gate.unlock || {};
     const reasons = [];
-    if (u.requireCurrentCleared && !isStageCleared(db, regionState, id)) {
+    let own = 0;
+    if (u.requireCurrentCleared && !cleared(id) && !past(gate.to)) {
+      own += 1;
       reasons.push(stage?.type === 'gym' ? '관장에게 이기면 열려요'
         : stage?.trainers?.length ? '트레이너를 모두 이기면 열려요' : '이곳 이야기를 마치면 열려요');
     }
-    if (u.requireClearedUnlessFrom && cameFrom && cameFrom !== gate.to && !isStageCleared(db, regionState, id)) {
+    if (u.requireClearedUnlessFrom && cameFrom && cameFrom !== gate.to && !cleared(id)) {
+      own += 1;
       reasons.push('트레이너를 모두 이기면 열려요');
     }
     for (const need of [].concat(u.requireStageCleared || [])) {
-      if (need && !isStageCleared(db, regionState, need)) {
+      if (need && !cleared(need) && !past(need)) {
         reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need}에 다녀오면 열려요`);
       }
     }
@@ -1449,11 +1491,87 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
       direction: gate.direction || 'forward',
       kind: gate.kind || 'route',
       unlocked,
+      ownLock: !unlocked && own === reasons.length, // finishing this place opens it
       lockReasonKo: unlocked ? null : (u.lockReasonKo || reasons.join(' · ')),
-      isStoryNext: Boolean(stage?.nextStageId) && gate.to === stage.nextStageId,
       cleared: isCompleted(regionState, gate.to),
     };
   });
+}
+
+/** Quest scenes and side spots: the story is not told from here. */
+function isOffStory(db, stage) {
+  return !stage || Boolean(stage.side || stage.quest)
+    || Boolean(stage.postgame && !stage.battleZone && !storyChain(db).at.has(stage.id));
+}
+
+/**
+ * The way on: the shortest walk over the gates from `fromId` to the next story place, one neighbour at a time.
+ * `{ gate, goal, steps }` (`gate` = the exit to take now, maybe still locked) or null when the story is over.
+ */
+export function nextStoryHop(db, world, regionState, fromId = regionState?.stageId, devMode = false) {
+  const w = resolveWorld(db, world);
+  const rs = regionState;
+  if (!w?.gates || !rs) return null;
+  const dev = devMode === true || rs.devMode === true;
+  const { ids, at } = storyChain(db);
+  // Standing in an unfinished scene: look past it.
+  const assume = fromId === rs.stageId && !isCompleted(rs, fromId) ? fromId : null;
+  const goalId = ids[storyPos(db, rs, assume) + 1];
+  if (!goalId || goalId === fromId) return null;
+  const past = makePast(db, rs, assume);
+  const seen = new Set([fromId]);
+  const queue = [{ id: fromId, gate: null, steps: 0 }];
+  for (const { id, gate, steps } of queue) {
+    for (const g of listGates(db, w, rs, id, dev, assume, past)) {
+      if (seen.has(g.to) || !(g.unlocked || g.ownLock)) continue;
+      const first = gate || g;
+      if (g.to === goalId) {
+        const now = assume ? listGates(db, w, rs, fromId, dev).find((x) => x.to === first.to) : first;
+        return { gate: now || { ...first, unlocked: false }, goal: getStage(db, goalId), steps: steps + 1 };
+      }
+      seen.add(g.to);
+      // Scenes further along the story are not a way through.
+      if (at.has(g.to) && !past(g.to) && g.to !== rs.stageId) continue;
+      if (getStage(db, g.to)?.side) continue;
+      queue.push({ id: g.to, gate: first, steps: steps + 1 });
+    }
+  }
+  return null;
+}
+
+/**
+ * Gates out of `stageId`: `[{ to, labelKo, direction, kind, unlocked, lockReasonKo, isStoryNext }]`.
+ * A gate leads to a neighbouring place only; farther ones are reached by walking on (or by Fly).
+ * `after` / `until`: the gate exists only once / only before that story has passed.
+ * `unlock` keys: `requireCurrentCleared` (not for a place the story already passed), `requireStageCleared`
+ * (id or ids), `requireBadgeCount`, and `requireClearedUnlessFrom` (ring roads: the side the player came in
+ * by stays open). Dev mode opens all. `isStoryNext` marks the exit toward the next story place.
+ */
+export function getStageGates(db, world, regionState, stageId, devMode = false) {
+  const w = resolveWorld(db, world);
+  const id = stageId || regionState?.stageId;
+  const dev = devMode === true || regionState?.devMode === true;
+  const gates = listGates(db, w, regionState, id, dev);
+  const next = isOffStory(db, getStage(db, id)) ? null : nextStoryHop(db, w, regionState, id, dev)?.gate.to;
+  return gates.map((g) => ({ ...g, isStoryNext: g.to === next }));
+}
+
+/** Stage whose exits lead out of the town the player flew to (`currentFlyId`); null = not flown. */
+export function flyHubStage(db, world, regionState) {
+  const rs = regionState;
+  const w = resolveWorld(db, world);
+  if (!rs?.currentFlyId || !w) return null;
+  const town = (Array.isArray(w.towns) ? w.towns : Object.values(w.towns || {})).find((t) => t.mapId === rs.currentFlyId);
+  if (!town) return null;
+  const stages = db.story.stages.filter((s) => w.stageToTownId[s.id] === town.id && w.gates?.[s.id]?.length);
+  const done = stages.filter((s) => isCompleted(rs, s.id));
+  const streets = (list) => list.filter((s) => s.type === 'town' || s.type === 'gym').at(-1) || list[0];
+  return streets(done) || streets(stages.filter((s) => isStageVisited(rs, s.id))) || stages[0] || null;
+}
+
+/** A League challenge is finished or lost, never walked out of by way of Fly. */
+export function inLeagueChallenge(db, regionState) {
+  return getStage(db, regionState?.stageId)?.type === 'league' && !isCompleted(regionState, regionState.stageId);
 }
 
 /**
@@ -1466,26 +1584,28 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   const rs = regionState;
   if (!rs || !getStage(db, rs.stageId)) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
-  const fromPort = rs.currentFlyId === 'CANALAVE_CITY' && targetStageId === 'ch09_iron_island';
-  const gate = getStageGates(db, world, rs, fromPort ? 'ch09_canalave_gym' : rs.stageId, devMode)
-    .find((g) => g.to === targetStageId);
+  // Flown somewhere: the walk starts at that town, and the scene left behind keeps its progress.
+  const hub = flyHubStage(db, world, rs);
+  const flown = Boolean(hub) && hub.id !== rs.stageId;
+  if (rs.currentFlyId && inLeagueChallenge(db, rs)) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
+  const from = flown ? hub.id : rs.stageId;
+  const gate = getStageGates(db, world, rs, from, devMode).find((g) => g.to === targetStageId);
   if (!gate) return { ok: false, reason: '여기서는 그곳으로 갈 수 없어요.' };
   if (!gate.unlocked) return { ok: false, reason: gate.lockReasonKo || '아직 지나갈 수 없어요.', gate };
   const target = getStage(db, targetStageId);
   if (!target) return { ok: false, reason: '존재하지 않는 구역이에요.' };
 
-  const from = rs.stageId;
   const stage = getStage(db, from);
   let unlocked = emptyUnlocked();
   let completedStageId = null;
   const { phase } = getStageProgressSummary(db, rs);
-  if (!fromPort && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
+  if (!flown && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
     unlocked = finalizeStage(db, rs, stage, { stay: true, world }).unlocked;
     completedStageId = from;
   }
-  const sameIsland = fromPort && from === targetStageId;
-  if (sameIsland) delete rs.currentFlyId;
-  const entered = sameIsland ? { resumed: true, cleared: isCompleted(rs, from) } : enterStage(db, world, rs, targetStageId);
+  const back = flown && rs.stageId === targetStageId; // walked back to the very place left by Fly
+  if (back) delete rs.currentFlyId;
+  const entered = back ? { resumed: true, cleared: isCompleted(rs, targetStageId) } : enterStage(db, world, rs, targetStageId);
   if (entered.fly && !unlocked.fly) unlocked.fly = entered.fly;
   if (!entered.cleared && resolveWorld(db, world)?.gates?.[targetStageId]?.some((g) => g.unlock?.requireClearedUnlessFrom)) {
     rs.stageProgress.enteredFrom = from;

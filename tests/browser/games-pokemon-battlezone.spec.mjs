@@ -47,7 +47,7 @@ function settle(rs) {
 
 test('새 스테이지 9곳은 끝에 붙고, 원래 이야기 순서와 옛 저장 위치는 그대로다', () => {
   const ids = db.story.stages.map((s) => s.id);
-  expect(ids.slice(-9).sort()).toEqual(Object.keys(NAMES).sort());
+  expect(ids.filter((id) => id.startsWith('bz_')).sort()).toEqual(Object.keys(NAMES).sort());
   expect(new Set(ids).size).toBe(ids.length);
   expect(story.getStage(db, 'pg_fight_area').nextStageId).toBe('pg_stark_mountain');
   expect(story.getStage(db, 'pg_stark_mountain').nextStageId).toBe('pg_cynthia_rematch');
@@ -55,7 +55,7 @@ test('새 스테이지 9곳은 끝에 붙고, 원래 이야기 순서와 옛 저
   const old = start('pg_stark_mountain', { stageProgress: { dialogueIdx: 4 } });
   delete old.battlezone;
   expect(normalizeRegionState(old)).toMatchObject({ stageId: 'pg_stark_mountain', stageProgress: { dialogueIdx: 4 }, battlezone: { meisterGift: false, meisterTrade: false } });
-  expect(gateTo(start('pg_stark_mountain'), 'pg_fight_area').unlocked).toBe(true);
+  expect(gateTo(start('pg_stark_mountain'), 'pg_fight_area')).toBeUndefined(); // 옆에 붙은 길로만 이어진다
   expect(gateTo(start('pg_stark_mountain'), 'bz_route_227').unlocked).toBe(true);
 });
 
@@ -123,7 +123,7 @@ test('지도 정보: 스테이지·마을·타운맵 이름과 게이트 이름�
       expect([to.locationKo, places.get(w.stageToMapId[g.to]).nameKo], `${from}→${g.to}`).toContain(g.labelKo);
       // 도로끼리는 언제나 되돌아오는 길이 있다.
       const back = from === CHAMPION ? 'ch17_e4_aaron' : from;
-      if (from !== 'pg_shaymin') expect(w.gates[g.to].some((x) => x.to === back), `${g.to}→${back}`).toBe(true);
+      if (!story.getStage(db, from).quest) expect(w.gates[g.to].some((x) => x.to === back), `${g.to}→${back}`).toBe(true);
     }
   }
 });
@@ -190,7 +190,7 @@ test('챔피언이 되기 전에는 배틀존 도로와 224번도로가 잠기�
   }
   const hub = start('pg_fight_area');
   expect(story.getStageGates(db, w, hub, hub.stageId).map((g) => [g.to, g.direction, g.unlocked])).toEqual([
-    ['pg_stark_mountain', 'forward', true], ['bz_route_225', 'north', true], ['bz_route_230', 'east', true], ['ch11_snowpoint_gym', 'west', true],
+    ['bz_route_225', 'north', true], ['bz_route_230', 'east', true], ['ch11_snowpoint_gym', 'west', true],
   ]);
 });
 
@@ -439,8 +439,8 @@ test('화면: 파이트에리어의 큰 배틀프런티어 버튼, 북쪽 길로
   const [big, center] = await Promise.all(['frontier', 'center'].map((id) => facility(page, id).boundingBox()));
   expect(big.width).toBeGreaterThan(center.width * 1.8);
   expect(big.height).toBeGreaterThan(center.height);
-  await expect(page.locator('[data-pk-gate]')).toHaveCount(4);
-  await expect(gateBtn(page, 'ch11_snowpoint_gym')).toContainText('돌아가기');
+  await expect(page.locator('[data-pk-gate]')).toHaveCount(3);
+  await expect(gateBtn(page, 'ch11_snowpoint_gym')).toContainText('선단시티행 배 타기');
   await fits(CONTROLS, 'fight-area');
 
   await gateBtn(page, 'bz_route_225').click();

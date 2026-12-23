@@ -536,8 +536,8 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   rs = await region();
   expect(rs).toMatchObject({ activeBattle: null, stageId: 'ch06_route_209' });
 
-  // 마을에서도 가까운 도로의 나무를 보고, 안 가 본 곳은 잠긴다.
-  await visit('ch05_hearthome_gym', { completedStages: ['ch05_hearthome_intro', 'ch05_hearthome_gym'] });
+  // 한 도로에 두 그루면 함께 보고, 안 가 본 곳은 잠긴다.
+  await visit('rt_route_212', { completedStages: ['ch05_hearthome_intro', 'ch05_hearthome_gym', 'rt_route_212'] });
   await page.locator('[data-pk-facility="honey_trees"]').click();
   await expect(page.locator('.pk-hny-row.is-here')).toHaveCount(2);
   await expect(page.locator('[data-pk-honey-tree="honey_222"] [data-pk-honey="go"]')).toBeDisabled();

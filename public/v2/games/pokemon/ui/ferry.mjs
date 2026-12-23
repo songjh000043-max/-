@@ -144,7 +144,8 @@ function ferryStill() {
   return svg;
 }
 
-export function playFerry(stageEl, toIsland) {
+/** `outbound`: sailing away from Sinnoh's coast (the way back is mirrored). `label` names the ship. */
+export function playFerry(stageEl, outbound, label) {
   if (!stageEl?.isConnected || globalThis.__pkFastAnim || document.hidden) return Promise.resolve();
   let canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -152,9 +153,9 @@ export function playFerry(stageEl, toIsland) {
   const ctx = canvas.getContext('2d');
   if (!ctx) canvas = ferryStill();
   canvas.setAttribute('class', 'pk-ferry');
-  canvas.setAttribute('aria-label', toIsland ? '강철섬으로 가는 배' : '운하시티로 돌아가는 배');
+  canvas.setAttribute('aria-label', label);
   canvas.style.cssText = 'position:absolute;inset:0;z-index:50;width:100%;height:100%;image-rendering:pixelated;touch-action:manipulation;cursor:pointer';
-  if (!toIsland) canvas.style.transform = 'scaleX(-1)';
+  if (!outbound) canvas.style.transform = 'scaleX(-1)';
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return new Promise(resolve => {
     let frame, timer, done = false;

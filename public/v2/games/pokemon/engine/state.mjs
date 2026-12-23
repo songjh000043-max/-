@@ -293,11 +293,11 @@ export function storeMonInPC(rs, mon) {
  * Stage where Professor Oak upgrades the Sinnoh Pokédex to the National Pokédex
  * (first post-game stage after the Hall of Fame, `data/sinnoh_story.json`).
  */
-export const NATIONAL_DEX_STAGE_ID = 'pg_fight_area';
+export const NATIONAL_DEX_STAGE_ID = 'pg_rowan_lab';
 
 /** True once the Oak National-Dex stage is in `completedStages` (also covers old saves). */
 export function isOakNationalDexCleared(rs) {
-  return Array.isArray(rs?.completedStages) && rs.completedStages.includes(NATIONAL_DEX_STAGE_ID);
+  return Array.isArray(rs?.completedStages) && [NATIONAL_DEX_STAGE_ID, 'pg_fight_area'].some((id) => rs.completedStages.includes(id));
 }
 
 /** National Pokédex available: developer mode, the saved flag, or the Oak stage already cleared. */
@@ -305,8 +305,11 @@ export function hasNationalDex(rs, devMode = false) {
   return Boolean(devMode || rs?.nationalDex || isOakNationalDexCleared(rs));
 }
 
-/** Story layout revision of a save. 2 = Oreburgh City is its own stop before the mine. */
-export const STORY_REV = 2;
+/**
+ * Story layout revision of a save. 2 = Oreburgh City is its own stop before the mine.
+ * 3 = roads 205, 208, 211, 212 and Mt. Coronet 1F are places of their own; Oak waits in Rowan's lab.
+ */
+export const STORY_REV = 3;
 
 export function createEmptyRegionState(regionId = 'sinnoh') {
   const isSinnoh = regionId === 'sinnoh';
@@ -379,9 +382,48 @@ export function normalizeRegionState(raw, regionId = 'sinnoh') {
  * city lines it used to start with. A save standing on those lines moves to the city; later saves count it as visited.
  */
 function migrateStoryLayout(merged, raw) {
-  if ((Number(raw.storyRev) || 1) >= STORY_REV) return;
+  const rev = Number(raw.storyRev) || 1;
+  if (rev >= STORY_REV) return;
   merged.storyRev = STORY_REV;
   if (merged.stageId == null) return;
+  if (rev < 2) splitOreburgh(merged);
+  splitOakScene(merged);
+  // Roads this save already travelled, back when they were skipped: known places from the start.
+  for (const [road, after] of Object.entries({
+    rt_route_205: 'ch03_valley_windworks', rt_mt_coronet_1f: 'ch05_route_206_207', rt_route_208: 'ch05_hearthome_intro',
+    rt_route_212: 'ch07_pastoria_gym', rt_route_211_east: 'ch08_celestic_ruins',
+  })) {
+    if (merged.completedStages.includes(after)) merged.stageProgressMemo[road] ??= createEmptyStageProgress();
+  }
+}
+
+/** Oak's five lines left the Fight Area for the lab in Sandgem. */
+function splitOakScene(merged) {
+  const [lab, area] = ['pg_rowan_lab', 'pg_fight_area'];
+  const done = (id) => merged.completedStages.includes(id);
+  const live = merged.stageId === area;
+  if (done(area)) {
+    if (!done(lab)) merged.completedStages.push(lab);
+    return;
+  }
+  const prog = live ? merged.stageProgress : merged.stageProgressMemo[area];
+  if (!prog) return;
+  const idx = Math.max(0, Math.floor(Number(prog.dialogueIdx) || 0));
+  if (idx >= 5) {
+    prog.dialogueIdx = idx - 5;
+    if (!done(lab)) merged.completedStages.push(lab);
+    return;
+  }
+  if (live) {
+    merged.stageId = lab;
+    merged.stageProgress = { ...createEmptyStageProgress(), dialogueIdx: idx };
+  } else {
+    merged.stageProgressMemo[lab] = { dialogueIdx: idx };
+    delete merged.stageProgressMemo[area];
+  }
+}
+
+function splitOreburgh(merged) {
   const city = 'ch02_oreburgh_city';
   const mine = 'ch02_oreburgh_mine';
   const done = (id) => merged.completedStages.includes(id);

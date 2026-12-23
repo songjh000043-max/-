@@ -58,7 +58,9 @@ import {
   getStageGates,
   getStageNextAction,
   getStageProgressSummary,
+  flyHubStage,
   getStageRevisitSpeaker,
+  inLeagueChallenge,
   getTownForStage,
   getTownStageForFly,
   getTrainerDisplayName,
@@ -1027,15 +1029,16 @@ export async function mount(host, api) {
       const gates = devOn() ? db.story.stages
         .filter((s) => world().stageToMapId[s.id] === rs.currentFlyId)
         .map((s) => ({ to: s.id, labelKo: s.nameKo })) : [];
-      if (rs.currentFlyId === 'CANALAVE_CITY') {
-        gates.push(...getStageGates(db, world(), rs, 'ch09_canalave_gym', devOn()).filter(g => g.kind === 'ferry'));
-      }
+      // The town's own exits: walking on from here is a real departure. (Dev lists its scenes instead, plus ships.)
+      const hub = !inLeagueChallenge(db, rs) && flyHubStage(db, world(), rs);
+      const exits = hub ? getStageGates(db, world(), rs, hub.id, devOn()).filter((g) => !devOn() || g.kind === 'ferry') : [];
+      gates.push(...exits);
       showTown(flyTown, {
         message: townMessageOnce || (devOn()
           ? `${flyTown.nameKo}에 도착했어요.${gates.length ? ' 장소를 선택하면 해당 장면을 처음부터 시작해요.' : ''}`
-          : `${flyTown.nameKo}에 도착했어요. 시설을 이용한 뒤 원래 위치로 돌아갈 수 있어요.`),
+          : `${flyTown.nameKo}에 도착했어요. 시설을 이용하거나, 여기서 바로 길을 떠날 수 있어요.`),
         gates,
-        onTravelGate: id => id === 'ch09_iron_island' ? handleTravelGate(id) : handleDevJump(id),
+        onTravelGate: (id) => (exits.some((g) => g.to === id) ? handleTravelGate(id) : handleDevJump(id)),
         showNext: true,
         nextLabel: '원래 위치로 돌아가기',
       });
@@ -1477,7 +1480,8 @@ export async function mount(host, api) {
     tickDaycare(rs, 1);
     busy = true;
     try {
-      await Promise.all([persist(), res.gate.kind === 'ferry' && playFerry(stageUI.stageEl, targetId === 'ch09_iron_island')]);
+      await Promise.all([persist(), res.gate.kind === 'ferry' && playFerry(stageUI.stageEl,
+        ['ch09_iron_island', 'pg_fight_area'].includes(res.to), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`)]);
     } finally {
       busy = false;
     }

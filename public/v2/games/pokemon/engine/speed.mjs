@@ -21,8 +21,10 @@ import {
   buyItem,
   canUsePokemonCenter,
   getMartStock,
+  getStage,
   getStageGates,
   getStageProgressSummary,
+  nextStoryHop,
   rollWildEncounter,
   travelThroughGate,
   usePokemonCenter,
@@ -311,7 +313,7 @@ function applyLineHeal(rs, summary) {
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
  * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'story_complete' | 'no_party' | 'legendary' | 'stuck'
- * A cleared road is left through its unlocked story gate (`world` option or `db.world`); repel expiry
+ * A cleared place is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
  * `pointsSpent`, `bought`. `spent` and `centerHeals` are the older names of `pointsSpent` and `heals`.
@@ -352,19 +354,16 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const res = tickDaycareProgress(db, rs, makeMon, ticks);
     for (const mon of res.hatched || []) out.hatched.push({ uid: mon.uid, key: mon.key, nameKo: mon.nickname });
   };
-  /** Cleared road: walk through its unlocked story gate (no world data → the old "next" step). */
-  const leaveRoad = (stage) => {
-    const gate = getStageGates(db, world, rs, stage.id, dev).find((g) => g.isStoryNext && g.unlocked)
-      || getStageGates(db, world, rs, stage.id, dev).find((g) => g.to === stage.nextStageId && g.unlocked);
-    if (gate) {
-      const res = travelThroughGate(db, world, rs, gate.to, dev);
-      if (res.ok) {
-        out.gatesUsed += 1;
-        out.progressed = true;
-        return true;
-      }
-    }
-    return advance();
+  const walled = (stage) => ((world || db.world)?.gates?.[stage.id] || []).length > 0;
+  /** Finished place: walk through the exit toward the next story place, one neighbour at a time. */
+  const leavePlace = (stage) => {
+    const gate = getStageGates(db, world, rs, stage.id, dev).find((g) => g.isStoryNext && g.unlocked);
+    // The Battle Zone roads are the player's own to explore.
+    if (!gate || stage.battleZone || getStage(db, gate.to).battleZone) return false;
+    if (!travelThroughGate(db, world, rs, gate.to, dev).ok) return false;
+    out.gatesUsed += 1;
+    out.progressed = true;
+    return true;
   };
 
   const advance = () => {
@@ -473,12 +472,13 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
       continue;
     }
     if (phase === 'complete') {
-      if (!stage.nextStageId) { out.reason = stage.side || stage.battleZone ? 'side_place' : 'story_complete'; break; }
-      if (summary.roadHub) {
-        if (!leaveRoad(stage)) break;
-        continue;
+      if (walled(stage) && rs.completedStages.includes(stage.id)) {
+        if (leavePlace(stage)) continue;
+        out.reason = nextStoryHop(db, world, rs, stage.id, dev) ? 'side_place' : 'story_complete';
+        break;
       }
-      advance();
+      if (!stage.nextStageId && !walled(stage)) { out.reason = 'story_complete'; break; }
+      if (!advance()) break;
       continue;
     }
 
