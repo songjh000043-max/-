@@ -3,6 +3,7 @@ import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/
 import { withJosa } from '../engine/story.mjs';
 import { buildBattleBag } from './pt_bag.mjs';
 import { renderPartyPicker } from './pt_party.mjs';
+import { renderAskControls } from './pt_intro.mjs';
 
 const CAT_LABELS = {
   physical: '물리',
@@ -282,7 +283,7 @@ function renderStarterControls(ctx) {
 }
 
 const FACILITY_META = {
-  mom: { label: '엄마의 집', sub: '무료 회복' },
+  mom: { label: '내 집에서 쉬기', sub: '무료 회복' },
   center: { label: '포켓몬센터', sub: '회복 · 상점' },
   lab: { label: '마박사 연구소', sub: '도감 평가' },
   fossil: { label: '화석 복원소', sub: '화석 되살리기' },
@@ -918,7 +919,7 @@ function renderWhiteoutControls(ctx) {
       class: 'pk-btn pk-btn-primary pk-btn-lg',
       disabled: Boolean(ctx.busy),
       onClick: () => (ctx.onWhiteoutRecover ? ctx.onWhiteoutRecover() : ctx.onCenter?.()),
-    }, ['포켓몬센터로 이동하기']),
+    }, [ctx.whiteoutLabel || '포켓몬센터로 이동하기']),
   ]);
 }
 
@@ -954,6 +955,9 @@ export function renderControls(slot, ctx = {}) {
       break;
     case 'choice':
       node = renderChoiceControls(ctx);
+      break;
+    case 'ask':
+      node = renderAskControls(ctx, renderDevRow(ctx));
       break;
     case 'dialogue':
       node = renderDialogueControls(ctx);

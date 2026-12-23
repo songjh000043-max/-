@@ -89,7 +89,7 @@ async function open(page) {
     Object.assign(save.regions.sinnoh, {
       started: true, starterSlug: 'turtwig', starterKey: '387', money: 9000, badges: ['1'], stageId: road,
       completedStages: ids.slice(0, ids.indexOf(road)),
-      stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 1 },
+      stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 1, rivalDone: true },
       metTrainers: { [road]: [0] },
       collectedItems: [`${road}_f1`], collectedHiddenItems: [`${road}_h1`],
       unlockedHMs: ['rock-smash'],
