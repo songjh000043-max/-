@@ -313,8 +313,10 @@ export function hasNationalDex(rs, devMode = false) {
  * 5 = Rowan asks for the names in the opening, Mom's two scenes are stages at home, and what a leader, a
  * commander or the rival says before a battle moved from `dialogues` to `stage.scenes`.
  * 6 = Giratina leaves the Griseous Orb behind.
+ * 7 = Floaroma and Solaceon are towns of their own (they were the far end of Routes 204 and 209), and ways that
+ * need a hidden move remember their first crossing (`hmPassed`).
  */
-export const STORY_REV = 6;
+export const STORY_REV = 7;
 
 export const DEFAULT_RIVAL_NAME = '용식';
 
@@ -357,6 +359,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     flowerClaimedStamp: '',
     visitedLocations: [],
     stageProgressMemo: {},
+    hmPassed: [],
     storyRev: STORY_REV,
     safari: normalizeSafari(),
     honeyTrees: normalizeHoney(),
@@ -407,6 +410,10 @@ function migrateStoryLayout(merged, raw) {
   }
   if (rev < 4) splitGalacticScenes(merged);
   if (rev < 5) moveTalkToBattles(merged);
+  if (rev < 7) {
+    splitTowns(merged);
+    markPassedWays(merged);
+  }
   // Jubilife's talk grew by the fisherman: a save already walking around the city stays there.
   const city = merged.stageId === 'ch02_jubilife' ? merged.stageProgress : merged.stageProgressMemo.ch02_jubilife;
   if (city?.rewardClaimed) city.dialogueIdx = 100;
@@ -466,6 +473,75 @@ function moveTalkToBattles(merged) {
         else merged.stageProgressMemo[home] = { dialogueIdx: heard };
       }
     }
+  }
+}
+
+/** Rev 7: the end of Route 204 is Floaroma Town, the end of Route 209 is Solaceon Town. */
+function splitTowns(merged) {
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const memo = merged.stageProgressMemo;
+  const done = (id) => merged.completedStages.includes(id);
+  const finish = (id) => { if (!done(id)) merged.completedStages.push(id); };
+  const progressOf = (id) => (merged.stageId === id ? merged.stageProgress : memo[id]);
+  /** The road is behind the save; what is left of it is told in the town. */
+  const moveOn = (road, town, prog) => {
+    finish(road);
+    if (merged.stageId === road) {
+      merged.stageId = town;
+      merged.stageProgress = { ...createEmptyStageProgress(), ...prog };
+    } else {
+      delete memo[road];
+      memo[town] = prog;
+    }
+  };
+
+  const [r204, floaroma] = ['ch03_route_204', 'ch03_floaroma_town'];
+  const met = merged.metTrainers[r204];
+  if (met?.some((i) => i >= 5)) {
+    merged.metTrainers[floaroma] = met.filter((i) => i >= 5).map((i) => i - 5);
+    merged.metTrainers[r204] = met.filter((i) => i < 5);
+  }
+  const p204 = progressOf(r204);
+  if (done(r204)) finish(floaroma);
+  else if (p204 && num(p204.trainerIdx) >= 5) {
+    const scene = num(p204.scenes?.['trainer:5']);
+    const battle = merged.stageId === r204 && merged.activeBattle?.kind === 'trainer' && !merged.activeBattle.rematch;
+    if (battle || scene || num(p204.trainerIdx) > 5) {
+      if (battle) merged.activeBattle = null;
+      moveOn(r204, floaroma, { dialogueIdx: 3, enteredAt: 3, trainerIdx: num(p204.trainerIdx) - 5, scenes: { 'trainer:0': scene },
+        afterDialogueIdx: num(p204.afterDialogueIdx) });
+    } else p204.afterDialogueIdx = 0; // the last road trainer is beaten, the grunts were not met yet
+  }
+
+  const [r209, solaceon] = ['ch06_route_209', 'ch06_solaceon_town'];
+  const p209 = progressOf(r209);
+  const line = num(p209?.afterDialogueIdx); // four lines in the ruins, the way back, the fisherman
+  if (done(r209)) finish(solaceon);
+  else if (line >= 5) {
+    p209.afterDialogueIdx = line - 5;
+    finish(solaceon);
+    if (!merged.hms.includes('defog')) merged.hms.push('defog');
+    if (!merged.visitedFlyIds.includes('SOLACEON_TOWN')) merged.visitedFlyIds.push('SOLACEON_TOWN');
+  } else if (line > 0) moveOn(r209, solaceon, { dialogueIdx: 3 + line, enteredAt: 3 });
+
+  if (merged.lastCenterStageId === r204 || merged.lastCenterStageId === 'ch03_valley_windworks') merged.lastCenterStageId = floaroma;
+  if (merged.lastCenterStageId === r209) merged.lastCenterStageId = solaceon;
+}
+
+/** Ways that need a hidden move (`world.hmPaths`) and the places that prove a save went through. */
+const HM_WAYS = {
+  ravaged_path: ['ch03_route_204'], eterna_building: ['ch04_galactic_eterna'], old_chateau: ['ev_rotom'],
+  route_210_fog: ['ch08_celestic_town'], route_218_sea: ['ch09_route_218_canalave'],
+  coronet_west: ['rt_route_211', 'rt_mt_coronet_1f'], coronet_east: ['rt_route_211_east', 'rt_mt_coronet_1f'],
+  coronet_north: ['ch11_route_216_217'], lake_acuity_cliff: ['ch11_lake_acuity'], coronet_climb: ['ch13_mt_coronet_climb'],
+  route_223_sea: ['ch16_route_223'], league_waterfall: ['ch16_victory_road'], victory_road: ['ch17_e4_aaron'],
+  route_226_sea: ['bz_route_226'], route_230_sea: ['bz_route_230'], stark_mountain: ['pg_stark_mountain'],
+};
+
+function markPassedWays(merged) {
+  const been = (id) => merged.completedStages.includes(id) || merged.stageId === id || Boolean(merged.stageProgressMemo[id]);
+  for (const [way, places] of Object.entries(HM_WAYS)) {
+    if (places.every(been) && !merged.hmPassed.includes(way)) merged.hmPassed.push(way);
   }
 }
 
@@ -665,6 +741,7 @@ function mergeRegionState(regionId, raw) {
     daycare: normalizeDaycare(raw.daycare),
     flowerClaimedStamp: typeof raw.flowerClaimedStamp === 'string' ? raw.flowerClaimedStamp : '',
     visitedLocations: uniqueStrings(raw.visitedLocations),
+    hmPassed: uniqueStrings(raw.hmPassed),
     stageProgressMemo: isObject(raw.stageProgressMemo) && !Array.isArray(raw.stageProgressMemo)
       ? cloneData(raw.stageProgressMemo)
       : {},

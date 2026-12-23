@@ -15,6 +15,7 @@
   "ch02_oreburgh_gym": "OREBURGH_CITY",
   "ch03_jubilife_galactic": "JUBILIFE_CITY",
   "ch03_route_204": "ROUTE_204",
+  "ch03_floaroma_town": "FLOAROMA_TOWN",
   "ch03_valley_windworks": "VALLEY_WINDWORKS",
   "ch04_eterna_forest": "ETERNA_FOREST",
   "ch04_eterna_gym": "ETERNA_CITY",
@@ -23,6 +24,7 @@
   "ch05_hearthome_intro": "HEARTHOME_CITY",
   "ch05_hearthome_gym": "HEARTHOME_CITY",
   "ch06_route_209": "ROUTE_209",
+  "ch06_solaceon_town": "SOLACEON_TOWN",
   "ch06_route_210_215": "ROUTE_210",
   "ch06_veilstone_gym": "VEILSTONE_CITY",
   "ch06_veilstone_galactic": "VEILSTONE_CITY",
@@ -107,13 +109,12 @@
   "ch02_jubilife": "jubilife",
   "ch02_oreburgh_gym": "oreburgh",
   "ch03_jubilife_galactic": "jubilife",
-  "ch03_route_204": "floaroma",
-  "ch03_valley_windworks": "floaroma",
+  "ch03_floaroma_town": "floaroma",
   "ch04_eterna_gym": "eterna",
   "ch04_galactic_eterna": "eterna",
   "ch05_hearthome_intro": "hearthome",
   "ch05_hearthome_gym": "hearthome",
-  "ch06_route_209": "solaceon",
+  "ch06_solaceon_town": "solaceon",
   "ch06_veilstone_gym": "veilstone",
   "ch06_veilstone_galactic": "veilstone",
   "ch12_galactic_hq": "veilstone",
@@ -225,8 +226,7 @@
     "gentle-mint"
    ],
    "stageIds": [
-    "ch03_route_204",
-    "ch03_valley_windworks"
+    "ch03_floaroma_town"
    ]
   },
   {
@@ -290,7 +290,7 @@
     "lax-mint"
    ],
    "stageIds": [
-    "ch06_route_209"
+    "ch06_solaceon_town"
    ]
   },
   {
@@ -667,7 +667,9 @@
     "kind": "route",
     "unlock": {
      "requireBadgeCount": 1,
-     "lockReasonKo": "배지 1개를 모으면 열려요"
+     "lockReasonKo": "배지 1개를 모으면 열려요",
+     "requireHm": "rock-smash",
+     "hmPath": "ravaged_path"
     },
     "until": "ch02_oreburgh_gym"
    },
@@ -685,7 +687,10 @@
     "labelKo": "204번도로",
     "direction": "north",
     "kind": "route",
-    "unlock": null,
+    "unlock": {
+     "requireHm": "rock-smash",
+     "hmPath": "ravaged_path"
+    },
     "after": "ch03_jubilife_galactic"
    },
    {
@@ -696,7 +701,9 @@
     "unlock": {
      "requireBadgeCount": 5,
      "requireStageCleared": "ch08_celestic_ruins",
-     "lockReasonKo": "배지 5개를 모으고 봉신마을에 다녀오면 열려요"
+     "lockReasonKo": "배지 5개를 모으고 봉신마을에 다녀오면 열려요",
+     "requireHm": "surf",
+     "hmPath": "route_218_sea"
     }
    }
   ],
@@ -762,7 +769,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch05_route_206_207",
-     "lockReasonKo": "206번도로 쪽에서 내려오면 열려요"
+     "lockReasonKo": "진흙 비탈이 길을 막고 있어요. 자전거를 얻어 206번도로에서 내려오면 지나갈 수 있어요"
     }
    }
   ],
@@ -797,7 +804,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch05_route_206_207",
-     "lockReasonKo": "206번도로 쪽에서 내려오면 열려요"
+     "lockReasonKo": "진흙 비탈이 길을 막고 있어요. 자전거를 얻어 206번도로에서 내려오면 지나갈 수 있어요"
     }
    }
   ],
@@ -808,7 +815,9 @@
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireHm": "rock-smash",
+     "hmPath": "ravaged_path"
     }
    },
    {
@@ -821,10 +830,10 @@
   ],
   "ch03_route_204": [
    {
-    "to": "rt_route_205",
-    "labelKo": "205번도로",
-    "direction": "forward",
-    "kind": "route",
+    "to": "ch03_floaroma_town",
+    "labelKo": "꽃향기마을",
+    "direction": "north",
+    "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -835,6 +844,25 @@
     "direction": "south",
     "kind": "town",
     "unlock": null
+   }
+  ],
+  "ch03_floaroma_town": [
+   {
+    "to": "rt_route_205",
+    "labelKo": "205번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "꽃밭의 갤럭시단을 쫓아내면 열려요"
+    }
+   },
+   {
+    "to": "ch03_route_204",
+    "labelKo": "204번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
    },
    {
     "to": "side_floaroma_meadow",
@@ -842,7 +870,8 @@
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "lockReasonKo": "꽃밭의 갤럭시단을 쫓아내면 열려요"
     }
    }
   ],
@@ -887,7 +916,9 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireHm": "cut",
+     "hmPath": "old_chateau"
     }
    }
   ],
@@ -898,7 +929,9 @@
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireHm": "cut",
+     "hmPath": "eterna_building"
     }
    },
    {
@@ -1048,10 +1081,10 @@
   ],
   "ch06_route_209": [
    {
-    "to": "ch06_route_210_215",
-    "labelKo": "210번도로",
-    "direction": "forward",
-    "kind": "route",
+    "to": "ch06_solaceon_town",
+    "labelKo": "신수마을",
+    "direction": "north",
+    "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -1074,6 +1107,25 @@
     }
    }
   ],
+  "ch06_solaceon_town": [
+   {
+    "to": "ch06_route_210_215",
+    "labelKo": "210번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "신수유적을 둘러보면 열려요"
+    }
+   },
+   {
+    "to": "ch06_route_209",
+    "labelKo": "209번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
   "ch06_route_210_215": [
    {
     "to": "ch06_veilstone_gym",
@@ -1085,10 +1137,10 @@
     }
    },
    {
-    "to": "ch06_route_209",
+    "to": "ch06_solaceon_town",
     "labelKo": "신수마을",
     "direction": "south",
-    "kind": "route",
+    "kind": "town",
     "unlock": null
    },
    {
@@ -1098,7 +1150,9 @@
     "kind": "town",
     "unlock": {
      "requireStageCleared": "ch07_pastoria_galactic",
-     "lockReasonKo": "난천에게 비전신약을 받으면 열려요"
+     "lockReasonKo": "고라파덕 무리가 길을 막고 있어요. 비전신약을 얻으면 지나갈 수 있어요",
+     "requireHm": "defog",
+     "hmPath": "route_210_fog"
     },
     "until": "ch08_celestic_town"
    },
@@ -1109,7 +1163,9 @@
     "kind": "town",
     "unlock": {
      "requireStageCleared": "ch07_pastoria_galactic",
-     "lockReasonKo": "난천에게 비전신약을 받으면 열려요"
+     "lockReasonKo": "고라파덕 무리가 길을 막고 있어요. 비전신약을 얻으면 지나갈 수 있어요",
+     "requireHm": "defog",
+     "hmPath": "route_210_fog"
     },
     "after": "ch08_celestic_town"
    }
@@ -1406,7 +1462,11 @@
     "to": "ch09_route_218_canalave",
     "labelKo": "218번도로",
     "direction": "east",
-    "kind": "route"
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "route_218_sea"
+    }
    }
   ],
   "ch09_iron_island": [
@@ -1462,7 +1522,9 @@
     "kind": "dungeon",
     "unlock": {
      "requireStageCleared": "ch11_snowpoint_gym",
-     "lockReasonKo": "선단시티 관장에게 이기면 열려요"
+     "lockReasonKo": "선단시티 관장에게 이기면 열려요",
+     "requireHm": "rock-climb",
+     "hmPath": "lake_acuity_cliff"
     }
    },
    {
@@ -1480,7 +1542,9 @@
     "direction": "west",
     "kind": "story",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireHm": "rock-climb",
+     "hmPath": "lake_acuity_cliff"
     }
    },
    {
@@ -1657,7 +1721,9 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireHm": "surf",
+     "hmPath": "route_223_sea"
     }
    },
    {
@@ -1674,7 +1740,9 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireHm": "waterfall",
+     "hmPath": "league_waterfall"
     }
    },
    {
@@ -1691,7 +1759,9 @@
     "direction": "forward",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireHm": "strength",
+     "hmPath": "victory_road"
     }
    },
    {
@@ -1824,7 +1894,9 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch17_champion_cynthia",
-     "lockReasonKo": "챔피언이 되면 열려요"
+     "lockReasonKo": "챔피언이 되면 열려요",
+     "requireHm": "surf",
+     "hmPath": "route_230_sea"
     }
    },
    {
@@ -1939,7 +2011,7 @@
   ],
   "side_floaroma_meadow": [
    {
-    "to": "ch03_route_204",
+    "to": "ch03_floaroma_town",
     "labelKo": "꽃향기마을",
     "direction": "back",
     "kind": "town"
@@ -1983,7 +2055,10 @@
     "labelKo": "218번도로",
     "direction": "east",
     "kind": "route",
-    "unlock": null
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "route_218_sea"
+    }
    },
    {
     "to": "ch09_iron_island",
@@ -2020,7 +2095,11 @@
     "to": "bz_route_226",
     "labelKo": "226번수로",
     "direction": "east",
-    "kind": "route"
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "route_226_sea"
+    }
    },
    {
     "to": "bz_route_225",
@@ -2074,7 +2153,9 @@
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireClearedUnlessFrom": true
+     "requireClearedUnlessFrom": true,
+     "requireHm": "strength",
+     "hmPath": "stark_mountain"
     }
    },
    {
@@ -2083,7 +2164,9 @@
     "direction": "south",
     "kind": "route",
     "unlock": {
-     "requireClearedUnlessFrom": true
+     "requireClearedUnlessFrom": true,
+     "requireHm": "surf",
+     "hmPath": "route_226_sea"
     }
    }
   ],
@@ -2103,7 +2186,9 @@
     "direction": "northwest",
     "kind": "route",
     "unlock": {
-     "requireClearedUnlessFrom": true
+     "requireClearedUnlessFrom": true,
+     "requireHm": "surf",
+     "hmPath": "route_226_sea"
     }
    }
   ],
@@ -2132,7 +2217,11 @@
     "to": "bz_route_230",
     "labelKo": "230번수로",
     "direction": "southwest",
-    "kind": "route"
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "route_230_sea"
+    }
    },
    {
     "to": "bz_route_229",
@@ -2194,7 +2283,7 @@
     }
    },
    {
-    "to": "ch03_route_204",
+    "to": "ch03_floaroma_town",
     "labelKo": "꽃향기마을",
     "direction": "west",
     "kind": "town",
@@ -2221,7 +2310,10 @@
     "labelKo": "211번도로 서쪽",
     "direction": "north",
     "kind": "route",
-    "unlock": null
+    "unlock": {
+     "requireHm": "strength",
+     "hmPath": "coronet_west"
+    }
    },
    {
     "to": "rt_route_211_east",
@@ -2230,7 +2322,9 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch08_celestic_ruins",
-     "lockReasonKo": "210번도로로 봉신마을에 다녀오면 열려요"
+     "lockReasonKo": "210번도로로 봉신마을에 다녀오면 열려요",
+     "requireHm": "strength",
+     "hmPath": "coronet_east"
     }
    },
    {
@@ -2240,7 +2334,9 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch10_lake_verity",
-     "lockReasonKo": "진실호수에 다녀오면 열려요"
+     "lockReasonKo": "진실호수에 다녀오면 열려요",
+     "requireHm": "strength",
+     "hmPath": "coronet_north"
     }
    },
    {
@@ -2251,7 +2347,9 @@
     "unlock": {
      "requireStageCleared": "ch12_galactic_hq",
      "requireBadgeCount": 7,
-     "lockReasonKo": "배지 7개를 모으고 갤럭시단 본부에 다녀오면 열려요"
+     "lockReasonKo": "배지 7개를 모으고 갤럭시단 본부에 다녀오면 열려요",
+     "requireHm": "rock-climb",
+     "hmPath": "coronet_climb"
     }
    }
   ],
@@ -2311,7 +2409,9 @@
     "kind": "dungeon",
     "unlock": {
      "requireStageCleared": "ch05_route_206_207",
-     "lockReasonKo": "207번도로 쪽에서 먼저 들어가면 열려요"
+     "lockReasonKo": "207번도로 쪽에서 먼저 들어가면 열려요",
+     "requireHm": "strength",
+     "hmPath": "coronet_west"
     }
    }
   ],
@@ -2337,7 +2437,10 @@
     "labelKo": "천관산 1층",
     "direction": "west",
     "kind": "dungeon",
-    "unlock": null
+    "unlock": {
+     "requireHm": "strength",
+     "hmPath": "coronet_east"
+    }
    }
   ],
   "pg_rowan_lab": [
@@ -2349,6 +2452,110 @@
     "unlock": null
    }
   ]
+ },
+ "hmPaths": {
+  "ravaged_path": {
+   "hm": "rock-smash",
+   "placeKo": "204번도로 험한 샛길",
+   "lockKo": "바위가 길을 막고 있어요. 바위깨기를 얻으면 지나갈 수 있어요",
+   "passKo": "바위깨기로 길을 막은 바위를 부쉈다!"
+  },
+  "eterna_building": {
+   "hm": "cut",
+   "placeKo": "갤럭시단 영원빌딩 앞",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "old_chateau": {
+   "hm": "cut",
+   "placeKo": "숲의양옥집 앞",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 양옥집 앞의 나무를 베었다!"
+  },
+  "route_210_fog": {
+   "hm": "defog",
+   "placeKo": "210번도로 북쪽",
+   "lockKo": "짙은 안개가 길을 가리고 있어요. 안개제거를 얻으면 지나갈 수 있어요",
+   "passKo": "안개제거로 짙은 안개를 걷어 냈다!"
+  },
+  "route_218_sea": {
+   "hm": "surf",
+   "placeKo": "218번도로",
+   "lockKo": "바다가 길을 막고 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 218번도로의 바다를 건넜다!"
+  },
+  "coronet_west": {
+   "hm": "strength",
+   "placeKo": "천관산 1층 북서쪽",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 길을 막은 큰 바위를 밀어냈다!"
+  },
+  "coronet_east": {
+   "hm": "strength",
+   "placeKo": "천관산 1층 북동쪽",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 길을 막은 큰 바위를 밀어냈다!"
+  },
+  "coronet_north": {
+   "hm": "strength",
+   "placeKo": "천관산 1층 북쪽",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 큰 바위를 밀어 북쪽 길을 열었다!"
+  },
+  "lake_acuity_cliff": {
+   "hm": "rock-climb",
+   "placeKo": "예지호수 앞 절벽",
+   "lockKo": "가파른 절벽이 길을 막고 있어요. 록클라임을 얻으면 지나갈 수 있어요",
+   "passKo": "록클라임으로 가파른 절벽을 올랐다!"
+  },
+  "coronet_climb": {
+   "hm": "rock-climb",
+   "placeKo": "천관산 중턱",
+   "lockKo": "가파른 절벽이 길을 막고 있어요. 록클라임을 얻으면 지나갈 수 있어요",
+   "passKo": "록클라임으로 천관산의 절벽을 올랐다!"
+  },
+  "route_223_sea": {
+   "hm": "surf",
+   "placeKo": "223번수로",
+   "lockKo": "바다가 길을 막고 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 223번수로의 바다로 나아갔다!"
+  },
+  "league_waterfall": {
+   "hm": "waterfall",
+   "placeKo": "챔피언로드 앞 폭포",
+   "lockKo": "거센 폭포가 길을 막고 있어요. 폭포오르기를 얻으면 지나갈 수 있어요",
+   "passKo": "폭포오르기로 거센 폭포를 거슬러 올랐다!"
+  },
+  "victory_road": {
+   "hm": "strength",
+   "placeKo": "챔피언로드 안쪽",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 챔피언로드의 큰 바위를 밀어냈다!"
+  },
+  "route_226_sea": {
+   "hm": "surf",
+   "placeKo": "226번수로",
+   "lockKo": "바다가 길을 막고 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 226번수로의 물길을 건넜다!"
+  },
+  "route_230_sea": {
+   "hm": "surf",
+   "placeKo": "230번수로",
+   "lockKo": "바다가 길을 막고 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 230번수로의 바다를 건넜다!"
+  },
+  "stark_mountain": {
+   "hm": "strength",
+   "placeKo": "하드마운틴 입구",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 하드마운틴의 큰 바위를 밀어냈다!"
+  }
+ },
+ "hmUseKo": {
+  "rock-smash": "204번도로 바위를 부술",
+  "cut": "영원빌딩 앞의 나무를 벨",
+  "rock-climb": "예지호수로 가는 절벽을 오를",
+  "waterfall": "챔피언로드 앞 폭포를 오를"
  },
  "routeItems": {
   "ch01_route_202": {

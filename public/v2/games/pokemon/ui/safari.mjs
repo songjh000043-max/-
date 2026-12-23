@@ -333,7 +333,7 @@ export function createSafariFeature(ctx) {
     locationKo: (rs) => (safariRunning(rs) ? `${SAFARI_PLACE} ${rs.safari.zone}구역` : ''),
     guideKo: (rs) => {
       if (!safariRunning(rs)) return '';
-      return rs.activeBattle ? `사파리볼로 포획하기 · 남은 볼 ${ballsText(rs)}` : `${SAFARI_PLACE}에서 포켓몬 찾기 · 남은 걸음 ${stepsText(rs)}`;
+      return rs.activeBattle ? `${SAFARI_PLACE}에서 사파리볼을 던져 포켓몬을 잡으세요 · 남은 볼 ${ballsText(rs)}` : `${SAFARI_PLACE}에서 풀숲을 다니며 포켓몬을 찾으세요 · 남은 걸음 ${stepsText(rs)}`;
     },
     renderView({ instant = false } = {}) {
       const rs = ctx.rs();

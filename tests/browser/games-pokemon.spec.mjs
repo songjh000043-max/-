@@ -1658,7 +1658,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await expect(page.locator('[data-pk-gate]')).toHaveCount(4);
   const canalaveGate = page.locator('[data-pk-gate="ch09_route_218_canalave"]');
   await expect(canalaveGate).toBeDisabled();
-  await expect(canalaveGate).toContainText(/배지 5개.*봉신마을/);
+  await expect(canalaveGate).toContainText('파도타기를 얻으면 건널 수 있어요');
   await snap(page, '02_town_jubilife_gates.png');
 
   const jubilifeMap = await assertTownMap('JUBILIFE_CITY');
@@ -1770,13 +1770,13 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   for (const [stage, id, panel, title] of [
     ['ch01_sandgem_lab', 'lab', 'lab', '연구소'],
     ['ch02_oreburgh_gym', 'fossil', 'fossil', '화석'],
-    ['ch03_valley_windworks', 'flower', 'flower', '플라워숍'],
+    ['ch03_floaroma_town', 'flower', 'flower', '플라워숍'],
     ['ch04_eterna_gym', 'name_rater', 'name-rater', '작명가'],
     ['ch04_eterna_gym', 'herb', 'herb', '한방약 상점'],
     ['ch07_pastoria_gym', 'move_reminder', 'move-reminder', '기술 매니아'],
     ['ch09_canalave_gym', 'move_deleter', 'move-deleter', '기술 잊기'],
     ['ch06_veilstone_gym', 'dept_store', 'dept-store', '백화점'],
-    ['ch06_route_209', 'daycare', 'daycare', '키우미집'],
+    ['ch06_solaceon_town', 'daycare', 'daycare', '키우미집'],
   ]) {
     await visit(stage);
     await facility(id).click();

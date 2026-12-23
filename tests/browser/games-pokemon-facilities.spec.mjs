@@ -402,7 +402,7 @@ test('화면: 대습초원 — 입장·망원경·구역·배틀·새로고침·
   await expect(page.locator('[data-pk-safari-act]')).toHaveCount(4);
   await expect(page.locator('[data-pk-safari-act="ball"]')).toBeEnabled();
   await expect(page.locator('.pk-dialogue')).toContainText('재효는 무엇을 할까?');
-  await expect(page.locator('.pk-journey')).toContainText('사파리볼로 포획하기');
+  await expect(page.locator('.pk-journey')).toContainText('사파리볼을 던져 포켓몬을 잡으세요');
   await expect(page.locator('.pk-stage img[src*="player_male_back"]')).toBeVisible();
   const foe = (await region()).activeBattle.enemySide.team[0].uid;
   expect((await region()).safari.steps).toBe(28);

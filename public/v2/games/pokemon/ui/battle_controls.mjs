@@ -266,7 +266,7 @@ const FACILITY_META = {
   flower: { label: '플라워숍', sub: '열매' },
   herb: { label: '한방약 상점', sub: '한방약' },
   name_rater: { label: '작명가', sub: '이름 바꾸기' },
-  daycare: { label: '포켓몬 키우미집', sub: '맡기기 · 알' },
+  daycare: { label: '포켓몬 키우미집', sub: '맡기기' },
   dept_store: { label: '장막 백화점', sub: '쇼핑' },
   massage: { label: '마사지', sub: '친밀도' },
   move_reminder: { label: '기술 매니아', sub: '기술 떠올리기' },

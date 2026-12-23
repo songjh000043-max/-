@@ -708,7 +708,7 @@ export async function mount(host, api) {
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
         guideHidden: rs.guideHidden === true,
-        guide: (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
+        guide: whiteoutMode ? '' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
       });
     });
     for (const f of features) f.onView?.(rs);
@@ -1535,6 +1535,7 @@ export async function mount(host, api) {
     }
     renderCurrentView();
     showUnlockedToasts(res.unlocked); // after the scene change: the old picture fades out first
+    if (res.hmPass) announce(res.hmPass.textKo);
   }
 
   /** Rematch from the met-trainer list: the trainer's line first, then the battle. */

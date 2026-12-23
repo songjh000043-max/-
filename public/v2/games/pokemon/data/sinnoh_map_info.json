@@ -39,7 +39,7 @@
     {"id": "ROUTE_201", "nameKo": "201번도로", "kind": "route", "rect": [43, 144, 13, 6], "flyable": false, "summaryKo": "떡잎마을과 잔모래마을을 잇는 길. 여기서 첫 파트너를 만났다."},
     {"id": "ROUTE_202", "nameKo": "202번도로", "kind": "route", "rect": [57, 137, 6, 6], "flyable": false, "summaryKo": "잔모래마을에서 축복시티로 올라가는 풀숲 길."},
     {"id": "ROUTE_203", "nameKo": "203번도로", "kind": "route", "rect": [64, 123, 13, 6], "flyable": false, "summaryKo": "축복시티 동쪽 길. 무쇠터널을 지나면 무쇠시티다."},
-    {"id": "ROUTE_204", "nameKo": "204번도로", "kind": "route", "rect": [57, 109, 6, 13], "flyable": false, "summaryKo": "축복시티와 꽃향기마을을 잇는 길. 황폐한 샛길을 지난다."},
+    {"id": "ROUTE_204", "nameKo": "204번도로", "kind": "route", "rect": [57, 109, 6, 13], "flyable": false, "summaryKo": "축복시티와 꽃향기마을을 잇는 길. 험한 샛길을 지난다."},
     {"id": "ROUTE_205", "nameKo": "205번도로", "kind": "route", "rect": [64, 74, 20, 34], "flyable": false, "summaryKo": "꽃향기마을에서 영원의숲을 지나 영원시티로 이어지는 긴 길.", "rects": [[64, 95, 6, 13], [64, 88, 6, 6], [78, 74, 6, 6]]},
     {"id": "ROUTE_206", "nameKo": "206번도로", "kind": "route", "rect": [85, 88, 6, 27], "flyable": false, "summaryKo": "영원시티 남쪽의 사이클링로드. 다리 아래에 미혹의동굴이 있다."},
     {"id": "ROUTE_207", "nameKo": "207번도로", "kind": "route", "rect": [85, 116, 13, 6], "flyable": false, "summaryKo": "무쇠시티 북쪽의 비탈길. 천관산 입구로 이어진다."},

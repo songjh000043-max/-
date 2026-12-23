@@ -1704,6 +1704,16 @@ function makePast(db, rs, assume = null) {
   return (id) => id === assume || isCompleted(rs, id) || (at.has(id) && at.get(id) <= pos);
 }
 
+/**
+ * May the player take a way that needs a hidden move? Also yes for whoever has been over there already, or whose
+ * story left the place that teaches it behind (older saves are never shut in). `assume` as in `makePast`.
+ */
+function canPassHm(db, rs, hm, to, past, assume) {
+  if (hasHM(rs, hm) || past(to) || isStageVisited(rs, to)) return true;
+  const teacher = db.rules?.hms?.find((h) => h.id === hm)?.unlockStageId;
+  return Boolean(teacher) && (past(teacher) || teacher === assume || isStageCleared(db, rs, teacher));
+}
+
 /** Raw exits of a place (`world.gates`). */
 function exitsOf(w, id) {
   const list = w?.gates?.[placeOf(w, id)];
@@ -1746,6 +1756,12 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
     }
     const needs = [].concat(u.requireStageCleared || []);
     const missing = needs.findIndex((need) => !cleared(need) && !past(need));
+    // What stands in the way speaks first, whatever else is still missing.
+    const wall = u.requireHm && !canPassHm(db, regionState, u.requireHm, gate.to, past, assume) ? w.hmPaths?.[u.hmPath] : null;
+    if (wall) {
+      if (stage?.unlockHm === u.requireHm) own += 1;
+      reasons.push(wall.lockKo);
+    }
     for (const need of needs) {
       if (need && !cleared(need) && !past(need)) {
         reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need}에 다녀오면 열려요`);
@@ -1765,7 +1781,8 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       kind: gate.kind || 'route',
       unlocked,
       ownLock: !unlocked && own === reasons.length, // finishing this place opens it
-      lockReasonKo: unlocked ? null : (Array.isArray(u.lockReasonKo) ? u.lockReasonKo[Math.max(0, missing)] : u.lockReasonKo) || reasons.join(' · '),
+      hmPath: u.hmPath || null,
+      lockReasonKo: unlocked ? null : wall?.lockKo || (Array.isArray(u.lockReasonKo) ? u.lockReasonKo[Math.max(0, missing)] : u.lockReasonKo) || reasons.join(' · '),
       cleared: isCompleted(regionState, gate.to),
     };
   });
@@ -1818,7 +1835,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
  * `after` / `until`: the gate exists only once / only before that story has passed.
  * `unlock` keys: `requireCurrentCleared` (not for a place the story already passed), `requireStageCleared`
  * (id or ids), `requireBadgeCount`, and `requireClearedUnlessFrom` (ring roads: the side the player came in
- * by stays open). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
+ * by stays open), `requireHm` (a hidden move; `hmPath` = the obstacle in `world.hmPaths`). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
  * Dev mode opens all. `isStoryNext` marks the exit toward the next story place.
  * Rumoured spots of the place come last (`lead: true`, see `leadGates`).
  */
@@ -1917,11 +1934,19 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   if (!entered.cleared && resolveWorld(db, world)?.gates?.[targetStageId]?.some((g) => g.unlock?.requireClearedUnlessFrom)) {
     rs.stageProgress.enteredFrom = from;
   }
+  // The obstacle on this way is cleared once, with the move that does it (a developer without it just walks by).
+  let hmPass = null;
+  const path = gate.hmPath && resolveWorld(db, world).hmPaths[gate.hmPath];
+  if (path && hasHM(rs, path.hm) && !rs.hmPassed?.includes(gate.hmPath)) {
+    rs.hmPassed = [...(rs.hmPassed || []), gate.hmPath];
+    hmPass = { hm: path.hm, textKo: path.passKo };
+  }
   return {
     ok: true,
     from,
     to: targetStageId,
     gate,
+    hmPass,
     stage: target,
     cleared: entered.cleared,
     skippedIntro: entered.skippedIntro,
