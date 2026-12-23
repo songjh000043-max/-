@@ -214,7 +214,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
 
 test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가 끊기지 않는다', async () => {
   const { journeyGuide } = await import('../../public/v2/games/pokemon/engine/guide.mjs');
-  const rs = start('ch01_route_202', { completedStages: db.story.stages.slice(0, 4).map(s => s.id), starterSlug: 'turtwig', starterKey: '387' });
+  const rs = start('ch01_route_202', { completedStages: db.story.stages.slice(0, 6).map(s => s.id), starterSlug: 'turtwig', starterKey: '387' });
   const visits = [];
   for (let n = 0; n < 1800 && !rs.championCleared; n++) {
     const s = story.getStageProgressSummary(db, rs);
@@ -243,7 +243,7 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
 test('203번도로 다음은 무쇠시티이고, 탄갱에서 관장을 만나야 체육관이 열린다', () => {
   const done = { dialogueIdx: 99, afterDialogueIdx: 99, trainerIdx: 99, bossDone: true, rivalDone: true };
   const rs = start('ch02_route_203', {
-    completedStages: db.story.stages.slice(0, 6).map(s => s.id).concat('ch02_route_203'), stageProgress: { ...done },
+    completedStages: db.story.stages.slice(0, 8).map(s => s.id).concat('ch02_route_203'), stageProgress: { ...done },
   });
   expect(story.getStage(db, 'ch02_route_203').nextStageId).toBe('ch02_oreburgh_city');
   expect(gate(rs, 'ch02_oreburgh_city')).toMatchObject({ labelKo: '무쇠시티', unlocked: true });
@@ -313,7 +313,7 @@ test('화면: 무쇠시티에서는 체육관이 잠겨 있고 탄갱으로 먼�
     save.currentRegion = 'sinnoh';
     Object.assign(save.regions.sinnoh, {
       started: true, stageId: 'ch02_oreburgh_city', starterSlug: 'turtwig', starterKey: '387',
-      completedStages: debug.getDb().story.stages.slice(0, 7).map((s) => s.id),
+      completedStages: debug.getDb().story.stages.slice(0, 9).map((s) => s.id),
       stageProgress: { dialogueIdx: 100 }, visitedFlyIds: ['TWINLEAF_TOWN', 'SANDGEM_TOWN', 'JUBILIFE_CITY', 'OREBURGH_CITY'],
       party: [createMon(debug.getDb(), '387', 12, { shiny: false })],
     });

@@ -4,7 +4,9 @@
   "ch01_rowan_intro": "TWINLEAF_TOWN",
   "ch01_lake_verity": "LAKE_VERITY",
   "ch01_starter_pick": "ROUTE_201",
+  "ch01_home_rest": "TWINLEAF_TOWN",
   "ch01_sandgem_lab": "SANDGEM_TOWN",
+  "ch01_home_farewell": "TWINLEAF_TOWN",
   "ch01_route_202": "ROUTE_202",
   "ch02_jubilife": "JUBILIFE_CITY",
   "ch02_route_203": "ROUTE_203",
@@ -260,7 +262,8 @@
    "facilities": [
     "center",
     "name_rater",
-    "bebe"
+    "bebe",
+    "amity_square"
    ],
    "mints": [
     "timid-mint",
@@ -553,13 +556,47 @@
     "after": "ch10_lake_valor"
    },
    {
+    "to": "ch01_home_rest",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "ch01_starter_pick",
+    "until": "ch01_home_rest"
+   },
+   {
     "to": "ch01_rowan_intro",
     "labelKo": "떡잎마을",
     "direction": "south",
     "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "after": "ch01_home_rest",
+    "until": "ch01_sandgem_lab"
+   },
+   {
+    "to": "ch01_home_farewell",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "ch01_sandgem_lab",
+    "until": "ch01_home_farewell"
+   },
+   {
+    "to": "ch01_rowan_intro",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "ch01_home_farewell"
    }
   ],
   "ch01_sandgem_lab": [
@@ -578,7 +615,8 @@
     "direction": "forward",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireStageCleared": "ch01_home_farewell",
+     "lockReasonKo": "엄마께 인사하고 오면 열려요"
     }
    },
    {
@@ -1992,7 +2030,7 @@
    },
    {
     "to": "pg_survival_rival",
-    "labelKo": "용식과의 승부",
+    "labelKo": "{rival}과의 승부",
     "direction": "forward",
     "kind": "town",
     "unlock": null,
@@ -3660,7 +3698,7 @@
    "mapId": "FIGHT_AREA",
    "titleKo": "파이트에리어",
    "kind": "story",
-   "hintKo": "용식이 배틀존에서 기다리고 있다.",
+   "hintKo": "{rival}이 배틀존에서 기다리고 있다.",
    "lockReasonKo": "마박사 연구소에 다녀오면 열려요",
    "need": {
     "stages": [
@@ -3698,6 +3736,79 @@
    "hideLocked": true
   }
  ],
+ "amitySquare": {
+  "nameKo": "상호교류광장",
+  "allowed": [
+   "25",
+   "35",
+   "54",
+   "387",
+   "388",
+   "389",
+   "390",
+   "391",
+   "392",
+   "393",
+   "394",
+   "395",
+   "417",
+   "425",
+   "427",
+   "440"
+  ],
+  "spots": [
+   {
+    "id": "flowers",
+    "nameKo": "입구 꽃길",
+    "x": 12,
+    "lineKo": "꽃향기를 맡으며 신이 났다!"
+   },
+   {
+    "id": "west_hut",
+    "nameKo": "서쪽 오두막",
+    "x": 30,
+    "lineKo": "오두막 둘레를 한 바퀴 돌았다!",
+    "item": {
+     "id": "amity_f1",
+     "item": "tm-attract",
+     "qty": 1
+    }
+   },
+   {
+    "id": "ruins",
+    "nameKo": "가운데 유적",
+    "x": 50,
+    "lineKo": "오래된 돌기둥을 신기하게 올려다본다.",
+    "item": {
+     "id": "amity_f2",
+     "item": "spooky-plate",
+     "qty": 1
+    }
+   },
+   {
+    "id": "east_hut",
+    "nameKo": "동쪽 오두막",
+    "x": 70,
+    "lineKo": "창문에 비친 제 모습을 보고 놀랐다!",
+    "item": {
+     "id": "amity_f3",
+     "item": "tm-secret-power",
+     "qty": 1
+    }
+   },
+   {
+    "id": "steps",
+    "nameKo": "돌계단 위",
+    "x": 88,
+    "lineKo": "광장이 한눈에 보여 뿌듯한 모양이다!",
+    "item": {
+     "id": "amity_f4",
+     "item": "amulet-coin",
+     "qty": 1
+    }
+   }
+  ]
+ },
  "questItems": {
   "ch11_route_216_217": {
    "id": "regi_ice",
@@ -3872,6 +3983,8 @@
   }
  ],
  "sceneOf": {
+  "ch01_home_rest": "ch01_rowan_intro",
+  "ch01_home_farewell": "ch01_rowan_intro",
   "pg_uxie": "ch11_lake_acuity",
   "pg_mesprit": "ch10_lake_verity",
   "pg_azelf": "ch10_lake_valor",

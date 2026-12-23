@@ -29,7 +29,7 @@ test('신오 획득처 233종과 계정별 떠돌이 상태', async ({ page }) =
   expect(dex[408][0]).toContain('두개의화석');
   expect(dex[443][0]).toContain('한바이트 암컷');
   expect(dex[444]).toContain('진화 · 딥상어동 (Lv.24 이상)');
-  expect(Object.keys(dex).filter(key => dex[key].join('').includes('획득처 없음'))).toEqual([]);
+  expect(Object.keys(dex).filter(key => dex[key].join('').includes('미발견'))).toEqual([]);
   expect(dex[447]).toContain('선물 · 강철섬 현이 (알)');
   expect(dex[133]).toContain('선물 · 연고시티 비비 (Lv.20)');
   expect(dex[425]).toContain('이벤트 · 골짜기발전소 앞 (Lv.15)');

@@ -122,7 +122,7 @@ export const DECOR = Object.freeze({
 });
 
 /** Trader goods by shelf row: `[slug, sphere total]`. Two decorations from DECOR follow them. */
-const TRADE_ROWS = Object.freeze([
+export const TRADE_ROWS = Object.freeze([
   [['skull-fossil', 32], ['armor-fossil', 32]],
   [['fire-stone', 20], ['water-stone', 20], ['thunder-stone', 20], ['leaf-stone', 20]],
   [['moon-stone', 22], ['sun-stone', 22], ['shiny-stone', 26], ['dusk-stone', 26], ['dawn-stone', 26]],
@@ -289,12 +289,14 @@ export function hasExplorerKit(rs) {
   return rs?.underground?.hasKit === true || count(rs?.bag?.['explorer-kit']) > 0;
 }
 
+export const EXPLORER_KIT = 'explorer-kit';
+
 /** 지하 아저씨 hands over the kit, once. */
 export function claimExplorerKit(rs) {
   const u = stateOf(rs);
   if (u.hasKit) return false;
   u.hasKit = true;
-  if (!count(rs.bag?.['explorer-kit'])) addBag(rs, 'explorer-kit');
+  if (!count(rs.bag?.[EXPLORER_KIT])) addBag(rs, EXPLORER_KIT);
   return true;
 }
 

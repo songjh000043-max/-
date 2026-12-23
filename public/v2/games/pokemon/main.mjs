@@ -39,6 +39,8 @@ import { teachMachine } from './engine/machines.mjs';
 import { createBattle, devWinBattle, stepBattle, trainerLabel } from './engine/battle.mjs';
 import {
   advanceStage,
+  answerStoryAsk,
+  arriveHome,
   enterVisit,
   resumeGym,
   applyRepel,
@@ -49,6 +51,8 @@ import {
   flyTo,
   getDevFlyLocation,
   formatStoryText,
+  getAskDefault,
+  getBossBattle,
   getMartStock,
   getTownMints,
   getMetTrainers,
@@ -66,19 +70,20 @@ import {
   getTownStageForFly,
   getTrainerDisplayName,
   healAtMom,
-  isRoadStage,
+  momLine,
   pickStarter,
   resolveStorySprite,
   rollWildEncounter,
+  settleLoss,
   settleRoamerTurn,
   sellItem,
   skipCurrentDialogues,
   startTrainerRematch,
+  stepBackStory,
   travelThroughGate,
   useFieldItem,
   usePokemonCenter,
   travelToLead,
-  whiteoutToCenter,
   withJosa,
   exploreHintKo,
   isLegendSpecies,
@@ -98,6 +103,8 @@ import { createFrontierFeature } from './ui/frontier.mjs';
 import { createBattlezoneFeature } from './ui/battlezone.mjs';
 import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
+import { createAmityFeature } from './ui/amity.mjs';
+import { itemNameKo } from './engine/item_sources.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
@@ -247,6 +254,9 @@ export async function mount(host, api) {
   if (devOn() && save.regions.sinnoh.currentFlyId) await loadSinnohMapInfo().catch(() => {});
   const tmState = { normal: {}, dev: {} };
 
+  // The map's texts name the rival too: they are filled in with the rest of `db`.
+  loadSinnohMapInfo().then((info) => { db.mapInfo = info; }, () => {});
+
   let disposed = false;
   let busy = false;
   let paused = false;
@@ -261,6 +271,9 @@ export async function mount(host, api) {
   let whiteoutMode = false;
   let whiteoutMsg = '';
   let whiteoutPlace = '';
+  let whiteoutHome = false;
+  let momSays = ''; // Mom's greeting for this stay at home (not persisted)
+  let landing = false; // the bird is still coming down: the town map stays until it lands
   let activeModal = null;
   let lastBattleText = '';
   let modalOpen = false;
@@ -543,6 +556,7 @@ export async function mount(host, api) {
     stageUI.cancelAnimations();
     whiteoutMode = false;
     whiteoutMsg = '';
+    momSays = '';
     lowPointsMsg = '';
     lastBattleText = '';
     battleSubView = 'root';
@@ -762,14 +776,7 @@ export async function mount(host, api) {
     };
   }
 
-  function showTownNpc(stage, town = null) {
-    if (town && town.hasCenter === false) {
-      return {
-        sprite: '',
-        nameKo: town.nameKo,
-        text: `${town.nameKo}에 왔어요. 엄마의 집에서 포켓몬을 무료로 쉬게 할 수 있어요.`,
-      };
-    }
+  function showTownNpc(stage) {
     if (stage?.id === 'ch01_sandgem_lab') {
       return {
         sprite: 'trainers/rowan.png',
@@ -799,10 +806,10 @@ export async function mount(host, api) {
   function getDialogueContext(rs, summary) {
     const stage = summary?.stage;
     if (!stage || !isDialoguePhase(summary.phase)) return null;
-    const list = (summary.phase === 'afterDialogue' ? stage.afterDialogues : stage.dialogues) || [];
+    const list = summary.lines || [];
     const idx = summary.current || 0;
     const line = list[idx] || null;
-    const key = `${stage.id}|${summary.phase}|${idx}`;
+    const key = `${stage.id}|${summary.scene || summary.phase}|${idx}`;
     if (choiceReplyQueue && choiceReplyQueue.key !== key) choiceReplyQueue = null;
     const choices = Array.isArray(line?.choices) && line.choices.length > 0 ? line.choices : null;
     return {
@@ -815,6 +822,7 @@ export async function mount(host, api) {
       choices,
       reply: choiceReplyQueue,
       choosing: Boolean(choices) && !choiceReplyQueue,
+      ask: line?.ask || '',
     };
   }
 
@@ -861,7 +869,7 @@ export async function mount(host, api) {
       for (const r of unlocked.rewards) {
         if (!r?.slug) continue;
         const qty = Math.max(1, Math.floor(Number(r.qty) || 1));
-        announce(gotItemLine(db.items[r.slug]?.nameKo || r.slug, qty), { item: r.slug });
+        announce(gotItemLine(itemNameKo(db, r.slug), qty), { item: r.slug });
       }
     }
     for (const gift of unlocked.gifts || []) announce(gift.msg);
@@ -972,6 +980,7 @@ export async function mount(host, api) {
       forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
       lowPointsMsg,
       whiteoutMsg: whiteoutMode ? '포켓몬은 모두 무료로 회복됐어요 (0 P). 이긴 트레이너와 도로 진행도는 그대로예요.' : '',
+      whiteoutLabel: whiteoutHome ? '집으로 돌아가기' : '포켓몬센터로 이동하기',
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
       repelRemaining: rs.repelRemaining || 0,
@@ -1106,7 +1115,7 @@ export async function mount(host, api) {
       const dc = getDialogueContext(rs, summary);
       // A road's story lines never trap the player: its open gates (back to the last town / road) stay
       // under the text, and walking away keeps the dialogue index for the next visit.
-      const roadGates = summary.road
+      const roadGates = summary.road && stage.type !== 'starter'
         ? getStageGates(db, world(), rs, stage.id, devOn()).filter((g) => g.unlocked !== false)
         : [];
       const gateCtx = roadGates.length ? { gates: roadGates, onTravelGate: handleTravelGate } : {};
@@ -1144,16 +1153,23 @@ export async function mount(host, api) {
         ...props,
         instant,
         progressText,
-        advanceHint: !dc.choosing,
-        onSkip: dc.choosing ? null : handleSkip,
+        advanceHint: !dc.choosing && !dc.ask,
+        onSkip: dc.choosing || dc.ask ? null : handleSkip,
         sceneKey: dc.key,
         sceneCut,
         skipCut: skipCutOnce,
       });
       applyDialogueHeal(dc.line, dc.key, rs);
 
+      if (dc.ask) {
+        renderControlsForCurrent('ask', {
+          ask: { kind: dc.ask, value: dc.ask === 'gender' ? '' : getAskDefault(rs, dc.ask) },
+          onAnswer: handleAnswer,
+        });
+        return;
+      }
       if (dc.choosing) {
-        renderControlsForCurrent('choice', {
+        renderControlsForCurrent(dc.choices.some((c) => c?.back) ? 'ask' : 'choice', {
           choices: dc.choices.map((c) => {
             const label = typeof c === 'string' ? c : (c?.label ?? c?.text ?? c?.labelKo ?? '');
             return formatStoryText(label, rs, db);
@@ -1193,7 +1209,7 @@ export async function mount(host, api) {
       const npc = summary.phase === 'town'
         ? (stage.townNpc
           ? formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db)
-          : showTownNpc(stage, town).text)
+          : showTownNpc(stage).text)
         : rumourHere(rs) || (getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
           ? `${town.nameKo} — 신오 곳곳에서 소문이 들려온다. 타운맵의 「?」를 살펴보자.`
           : `${town.nameKo} — 시설을 이용하거나 다른 곳으로 이동할 수 있어요.`);
@@ -1236,9 +1252,7 @@ export async function mount(host, api) {
     }
 
     if (summary.phase === 'boss') {
-      const trainer = summary.rivalBattle
-        ? (stage.starterRival?.[rs.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
-        : stage.boss;
+      const trainer = getBossBattle(rs, summary)?.enemyTrainer;
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
         nameKo: trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || stage.nameKo),
@@ -1251,6 +1265,9 @@ export async function mount(host, api) {
         nextLabel: summary.rivalBattle ? '라이벌과 승부 ▶' : stage.type === 'gym' ? '관장에게 도전 ▶' : `${withJosa(trainer?.nameKo || '상대', '과', '와')} 승부 ▶`,
         nextSub: bossName ? `${bossName} · ${stage.locationKo || stage.nameKo}` : (stage.locationKo || stage.nameKo || ''),
         nextOpens: 'boss',
+        // A rival at the entrance of a road leaves the way back open.
+        ...(stage.rivalFirst && summary.rivalBattle
+          ? { gates: getStageGates(db, world(), rs, stage.id, devOn()).filter((g) => g.unlocked !== false), onTravelGate: handleTravelGate } : {}),
       });
       return;
     }
@@ -1375,7 +1392,17 @@ export async function mount(host, api) {
   function showTown(town, { message = '', stage = null, gates, showNext, nextLabel, onTravelGate = handleTravelGate } = {}) {
     const rs = getRegionState();
     townMessageOnce = '';
-    stageUI.showTownScene({
+    if (town.facilities?.includes('mom') && !landing) {
+      // Home: Mom herself is there instead of the region map.
+      stageUI.showSpeaker({
+        sprite: 'trainers/johanna.png',
+        nameKo: '엄마',
+        text: momSays || momLine(rs),
+        bg: 'bg/indoors_1_day.png',
+        enemyGround: 'grounds/indoors_enemy_all.png',
+        playerGround: 'grounds/indoors_player_all.png',
+      });
+    } else stageUI.showTownScene({
       nameKo: town.nameKo || stage?.locationKo || '',
       subtitleKo: town.subtitleKo || '',
       mapImage: town.mapImage || '',
@@ -1399,6 +1426,14 @@ export async function mount(host, api) {
     else if (visits.length || exits.length) extra.showNext = false;
     if (nextLabel) extra.nextLabel = nextLabel;
     renderControlsForCurrent('town', extra);
+  }
+
+  /** The town the player stands in: flown to, or the one of the current stage. */
+  const townHere = (rs) => (rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId));
+
+  /** Coming into a town: at home Mom looks after the party right away (a scene waiting there does it itself). */
+  function greetAtHome(rs) {
+    momSays = !rs.currentFlyId && getStageProgressSummary(db, rs).lines ? '' : arriveHome(db, world(), rs, townHere(rs));
   }
 
   /** Met & beaten trainers of this road, for the rematch list. */
@@ -1500,6 +1535,7 @@ export async function mount(host, api) {
       return;
     }
     if (enterGym && getStageProgressSummary(db, rs).visit?.gym) enterVisit(db, rs);
+    greetAtHome(rs);
     showUnlockedToasts(res.unlocked);
     tickDaycare(rs, 1);
     busy = true;
@@ -1583,7 +1619,7 @@ export async function mount(host, api) {
           toast(res.reason || res.msg);
           return;
         }
-        townMessageOnce = res.msg;
+        momSays = res.msg;
         changed().then(() => {
           if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
         });
@@ -1771,8 +1807,8 @@ export async function mount(host, api) {
           renderCurrentView();
           return;
         }
-      } else if (dc.choosing) {
-        return; // must pick one of the choices
+      } else if (dc.choosing || dc.ask) {
+        return; // must pick one of the choices / answer
       }
     }
 
@@ -1785,7 +1821,7 @@ export async function mount(host, api) {
         showHallOfFame(rs);
         return;
       }
-      renderCurrentView();
+      await showNextStep(rs, summary);
       return;
     }
 
@@ -1795,19 +1831,11 @@ export async function mount(host, api) {
     }
 
     if (summary.phase === 'boss') {
-      const trainer = summary.rivalBattle
-        ? (stage.starterRival?.[rs.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
-        : stage.boss;
-      if (!trainer) return;
+      const opts = getBossBattle(rs, summary);
+      if (!opts) return;
+      const trainer = opts.enemyTrainer;
       await startBattle(
-        {
-          kind: 'boss',
-          enemyTrainer: trainer,
-          bg: stage.bg,
-          enemyGround: stage.enemyGround,
-          playerGround: stage.playerGround,
-          stageId: stage.id,
-        },
+        opts,
         {
           nameKo: trainer.nameKo,
           titleKo: trainer.titleKo || (summary.rivalBattle ? '라이벌' : '보스'),
@@ -1841,6 +1869,25 @@ export async function mount(host, api) {
     await handleExplore();
   }
 
+  /** After a line: the rival's last word before a battle leads straight into it, anything else is just shown. */
+  async function showNextStep(rs, from) {
+    renderCurrentView();
+    if (from.scene !== 'rival' || disposed || speedRunning) return;
+    const now = getStageProgressSummary(db, rs);
+    if (now.rivalBattle && !now.lines && rs.party.some((m) => !m.isEgg && m.hp > 0)) await handleNext();
+  }
+
+  /** An answer to one of Rowan's questions (`ask` lines). */
+  async function handleAnswer(value) {
+    if (busy || disposed || modalOpen) return;
+    if (stageUI.dismissOverlay()) return;
+    const rs = getRegionState();
+    pushDevHistory('대답');
+    if (!answerStoryAsk(db, rs, value).ok) return;
+    await persist();
+    if (!disposed) renderCurrentView();
+  }
+
   async function handleChoice(choiceIdx) {
     if (busy || disposed) return;
     if (stageUI.dismissOverlay()) return;
@@ -1849,6 +1896,13 @@ export async function mount(host, api) {
     if (!dc?.choosing) return;
     const choice = dc.choices[choiceIdx];
     if (choice == null) return;
+    if (choice.back) {
+      pushDevHistory('다시 정하기');
+      stepBackStory(db, rs, choice.back);
+      await persist();
+      renderCurrentView();
+      return;
+    }
     const rawReply = typeof choice === 'object' ? choice.reply : null;
     const lines = (Array.isArray(rawReply) ? rawReply : rawReply != null ? [rawReply] : [])
       .filter((l) => (typeof l === 'string' ? l : l?.text));
@@ -1874,7 +1928,8 @@ export async function mount(host, api) {
     if (busy || disposed) return;
     const rs = getRegionState();
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
-    if (!dc || dc.reply || dc.choosing) return;
+    if (!dc || dc.reply || dc.choosing || dc.ask) return;
+    const from = getStageProgressSummary(db, rs);
     pushDevHistory('건너뛰기');
     const res = skipCurrentDialogues(db, rs);
     if (!res.ok) return;
@@ -1886,11 +1941,9 @@ export async function mount(host, api) {
       return;
     }
     skipCutOnce = true;
-    try {
-      renderCurrentView();
-    } finally {
-      skipCutOnce = false;
-    }
+    const next = showNextStep(rs, from);
+    skipCutOnce = false;
+    await next;
   }
 
   /** Enter / Space / dialogue-box click: finish typing first, otherwise go to the next line. */
@@ -1915,7 +1968,7 @@ export async function mount(host, api) {
       stageUI.finishTyping();
       return true;
     }
-    if (dc.choosing) return false;
+    if (dc.choosing || dc.ask) return false;
     handleNext();
     return true;
   }
@@ -2097,14 +2150,18 @@ export async function mount(host, api) {
 
   async function handleWhiteoutRecover() {
     const rs = getRegionState();
-    // The battle loss already healed the party for free and moved the player (whiteoutToCenter).
+    // The battle loss already healed the party for free and moved the player (settleLoss).
     const place = whiteoutPlace;
+    const home = whiteoutHome;
     whiteoutMode = false;
     whiteoutMsg = '';
     whiteoutPlace = '';
+    whiteoutHome = false;
     rs.activeBattle = null;
+    momSays = home ? '정신이 드니? 다친 포켓몬들을 안고 뛰어왔더구나. 엄마가 모두 돌봐 주었으니 이제 괜찮아. 건강해졌단다!' : '';
     await persist();
     renderCurrentView();
+    if (home) return;
     stageUI.showSpeaker({
       sprite: 'trainers/pokemoncenterlady.png',
       nameKo: '간호순',
@@ -2246,10 +2303,8 @@ export async function mount(host, api) {
           const tr = stage.trainers?.[rs.stageProgress?.trainerIdx || 0];
           if (tr) battle = createBattle(db, { ...base, kind: 'trainer', enemyTrainer: tr });
         } else if (summary.phase === 'boss') {
-          const trainer = summary.rivalBattle
-            ? (stage.starterRival?.[rs.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
-            : stage.boss;
-          if (trainer) battle = createBattle(db, { ...base, kind: 'boss', enemyTrainer: trainer });
+          const opts = getBossBattle(rs, summary);
+          if (opts) battle = createBattle(db, { ...base, ...opts });
         } else if (summary.phase === 'wildBoss' && stage.wildBoss) {
           const wb = stage.wildBoss;
           const mon = createMon(db, wb.key, wb.level, {
@@ -2575,10 +2630,19 @@ export async function mount(host, api) {
         battleSubView = 'root';
         // Whiteout: free full heal at the last visited Pokémon Center (no study points); the road keeps its progress.
         feature?.afterBattle?.('lose', battle, res);
-        const wo = whiteoutToCenter(db, rs, world());
+        const wo = settleLoss(db, rs, battle, world());
+        if (wo.goesOn) {
+          // The first rival battle: the rival speaks and the story goes on.
+          pushDevHistory('배틀');
+          await persist();
+          busy = false;
+          renderCurrentView();
+          return;
+        }
         whiteoutMode = true;
+        whiteoutHome = wo.home;
         whiteoutPlace = wo.hasCenter ? wo.placeKo : '';
-        whiteoutMsg = `${withJosa(rs.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다! `
+        whiteoutMsg = `${wo.paidKo ? `${wo.paidKo} ` : ''}${withJosa(rs.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다! `
           + (wo.hasCenter ? `…서둘러 ${wo.placeKo} 포켓몬센터로 돌아왔다!` : '…서둘러 집으로 돌아왔다!');
         await persist();
         busy = false;
@@ -2605,9 +2669,10 @@ export async function mount(host, api) {
   function openStarterPicker() {
     openModal(
       renderStarterPicker(db, {
-        onPick: async ({ starterKey, gender, playerName }) => {
+        onPick: async ({ starterKey }) => {
           const rs = getRegionState();
-          const res = pickStarter(db, rs, starterKey, playerName, gender);
+          pushDevHistory('파트너');
+          const res = pickStarter(db, rs, starterKey);
           if (!res.ok) {
             toast(res.reason);
             return;
@@ -2615,24 +2680,6 @@ export async function mount(host, api) {
           closeModal();
           await persist();
           toast(`${withJosa(res.mon.nickname, '과', '와')} 신오 모험을 시작해요!`);
-          if (res.rival) {
-            await startBattle(
-              {
-                kind: 'boss',
-                enemyTrainer: res.rival,
-                bg: 'bg/plain_day.png',
-                enemyGround: 'grounds/grass_enemy_day.png',
-                playerGround: 'grounds/grass_player_day.png',
-                stageId: rs.stageId,
-              },
-              {
-                nameKo: res.rival.nameKo,
-                titleKo: res.rival.titleKo || '라이벌',
-                sprite: res.rival.sprite,
-              },
-            );
-            return;
-          }
           renderCurrentView();
         },
         onClose: closeModal,
@@ -2655,8 +2702,8 @@ export async function mount(host, api) {
           if (res.ok) {
             await persist();
             updateHeader();
-            reopenIfOpen('shop', openShop);
           }
+          return res;
         },
         onSell: async (slug, qty) => {
           const res = sellItem(db, rs, slug, qty);
@@ -2664,8 +2711,8 @@ export async function mount(host, api) {
           if (res.ok) {
             await persist();
             updateHeader();
-            reopenIfOpen('shop', openShop);
           }
+          return res;
         },
         onClose: closeModal,
       }),
@@ -2780,8 +2827,10 @@ export async function mount(host, api) {
             }
             pushDevHistory('공중날기');
             rs.currentFlyId = res.flyId;
+            greetAtHome(rs);
             closeModal();
             busy = true;
+            landing = true;
             try {
               await persist();
               if (disposed) return;
@@ -2797,8 +2846,10 @@ export async function mount(host, api) {
               });
             } finally {
               busy = false;
+              landing = false;
             }
             if (disposed || rs !== getRegionState()) return;
+            if (townHere(rs)?.facilities?.includes('mom')) renderCurrentView();
             toast(`${withJosa(res.locationKo, '으로', '로')} 이동했어요!`);
           },
           onClose: closeModal,
@@ -3012,11 +3063,13 @@ export async function mount(host, api) {
     speedIdleReason = res.progressed ? '' : res.reason;
     const note = {
       need_starter: ' · 파트너 포켓몬을 골라 주세요',
+      need_answer: ' · 마박사의 질문에 답해 주세요',
       whiteout: ' · 전멸 후 회복',
       story_complete: ' · 모든 이야기 완료',
       side_place: ' · 이야기는 게이트 밖에서 이어져요',
       legendary: ' · 여기 포켓몬은 직접 만나 보세요',
     }[res.reason] || '';
+    if (res.paidKo) announce(res.paidKo);
     for (const msg of res.gifts || []) announce(msg);
     toast(`${res.summary}${res.hallOfFame ? ' · 전당 등록!' : ''}${note}`);
   }
@@ -3133,7 +3186,7 @@ export async function mount(host, api) {
     startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
   };
   for (const create of [createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature]) features.push(create(featureCtx));
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange

@@ -315,6 +315,12 @@ export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, context) 
   return { newMoves, pendingMoves, evolutions };
 }
 
+/** Exp. Share: works from the moment it is in the bag, unless it was switched off there (`rs.expShareOff`). */
+export function expShareOn(rs) {
+  return Number(rs?.bag?.['exp-share']) > 0 && rs.expShareOff !== true;
+}
+
+/** Exp. Share on: fighters 100%, the others 50%. Off (or not owned yet): only the fighters, 120%. */
 export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false, isWildBoss = false, participants = null) {
   const gains = [];
   if (!regionState || !Array.isArray(regionState.party) || regionState.party.length === 0) {
@@ -328,6 +334,8 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
 
   const participantSet = Array.isArray(participants) && participants.length > 0 ? new Set(participants) : null;
   const firstLivingIdx = regionState.party.findIndex((m) => m && m.hp > 0);
+  const sharing = expShareOn(regionState);
+  const kindPct = isTrainer ? 150 : isWildBoss ? 135 : 100;
 
   for (let i = 0; i < regionState.party.length; i++) {
     const mon = regionState.party[i];
@@ -336,12 +344,12 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
     if (!species) continue;
 
     const isParticipant = participantSet ? participantSet.has(mon.uid) : i === firstLivingIdx;
-    let expMult = isParticipant ? 1 : 0.5; // Gen 9 Exp Share
-    if (isTrainer) expMult *= 1.5;
-    else if (isWildBoss) expMult *= 1.35;
-    if (mon.heldItem === 'lucky-egg') expMult *= 1.5;
+    if (!isParticipant && !sharing) continue;
+    // Whole percents, rounded down once at the end (1.2 × 1.5 as decimals would lose a point).
+    const sharePct = !isParticipant ? 50 : sharing ? 100 : 120;
+    const eggPct = mon.heldItem === 'lucky-egg' ? 150 : 100;
 
-    const expGained = mon.level >= 100 ? 0 : Math.max(1, Math.floor(rawBase * expMult));
+    const expGained = mon.level >= 100 ? 0 : Math.max(1, Math.floor((rawBase * sharePct * kindPct * eggPct) / 1e6));
     const oldLevel = mon.level;
     const oldExp = mon.exp ?? 0;
     const maxExp = expForLevel(species.growthRate, 100, db.rules);
@@ -461,6 +469,18 @@ export function evolveMon(db, mon, toKey, { usedItem } = {}) {
     newMoves,
     pendingMoves,
   };
+}
+
+export const evTotal = (mon) => STAT_KEYS.reduce((sum, s) => sum + (Number(mon?.evs?.[s]) || 0), 0);
+
+/** Fresh-Start Mochi: every EV back to 0. The HP keeps its share of the (lower) maximum. */
+export function resetEvs(db, mon) {
+  const oldMax = mon.maxHp ?? mon.stats?.hp ?? 1;
+  mon.evs = Object.fromEntries(STAT_KEYS.map((s) => [s, 0]));
+  mon.stats = calcStats(getSpecies(db, mon.key), mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
+  mon.maxHp = mon.stats.hp;
+  mon.hp = mon.hp > 0 ? clamp(Math.round((mon.hp * mon.maxHp) / oldMax), 1, mon.maxHp) : 0;
+  return mon;
 }
 
 export function healMon(mon) {

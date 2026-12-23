@@ -20,6 +20,7 @@ import {
   enterVisit,
   buyItem,
   canUsePokemonCenter,
+  getBossBattle,
   getMartStock,
   getStage,
   getStageGates,
@@ -27,6 +28,7 @@ import {
   nextStoryHop,
   placeOf,
   rollWildEncounter,
+  settleLoss,
   travelThroughGate,
   usePokemonCenter,
   whiteoutToCenter,
@@ -280,10 +282,7 @@ function nextBattleOptions(db, rs, summary) {
     return { ...base, kind: 'trainer', enemyTrainer: stage.trainers[rs.stageProgress.trainerIdx || 0] };
   }
   if (phase === 'boss') {
-    const enemyTrainer = summary.rivalBattle
-      ? (stage.starterRival[rs.starterSlug || 'turtwig'] || Object.values(stage.starterRival)[0])
-      : stage.boss;
-    return { ...base, kind: 'boss', enemyTrainer };
+    return getBossBattle(rs, summary);
   }
   const wb = stage.wildBoss;
   markSeen(rs, wb.key);
@@ -353,8 +352,7 @@ export function speedHoldReason(db, rs, battle) {
 
 /** Same healing a player would get by reading the line (and the reply to the first non-retry choice). */
 function applyLineHeal(rs, summary) {
-  const { stage, phase, current } = summary;
-  const line = (phase === 'afterDialogue' ? stage.afterDialogues : stage.dialogues)?.[current];
+  const line = summary.lines?.[summary.current];
   const choice = line?.choices?.find((c) => c?.retry !== true);
   const replies = choice?.reply == null ? [] : [].concat(choice.reply);
   if (rs.party?.length && [line, ...replies].some((l) => l?.healParty === true)) healParty(rs);
@@ -366,7 +364,7 @@ function applyLineHeal(rs, summary) {
  *
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
- * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'story_complete' | 'no_party' | 'legendary' | 'stuck'
+ * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story_complete' | 'no_party' | 'legendary' | 'stuck'
  * A cleared place is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
@@ -471,7 +469,9 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         if (out.evolutionChoices?.length) { out.reason = 'evolution'; break; }
       } else if (res.outcome === 'lose') {
         // Whiteout: free heal at the last visited Pokémon Center (0 P), the road keeps its progress.
-        whiteoutToCenter(db, rs, world);
+        const loss = settleLoss(db, rs, battle, world);
+        if (loss.goesOn) continue;
+        out.paidKo = loss.paidKo;
         out.centerHeals += 1;
         out.progressed = true;
         out.reason = 'whiteout';
@@ -487,7 +487,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
 
     const party = (rs.party || []).filter(isFighter);
     if (party.length > 0) {
-      if (!party.some((m) => m.hp > 0)) {
+      if (!party.some((m) => m.hp > 0) && !summary.lines) {
         // Reloaded on the whiteout screen: recover first (free, at the last Pokémon Center), then play on.
         whiteoutToCenter(db, rs, world);
         out.centerHeals += 1;
@@ -503,6 +503,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
 
     if (phase === 'starter') { out.reason = 'need_starter'; break; }
     if (phase === 'dialogue' || phase === 'afterDialogue') {
+      if (summary.lines[summary.current].ask) { out.reason = 'need_answer'; break; }
       applyLineHeal(rs, summary);
       advance();
       continue;

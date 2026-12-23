@@ -3,7 +3,7 @@
   "image": {"src": "maps/fly_map.png", "width": 256, "height": 192, "view": [20, 0, 216, 168]},
   "note": "rect/rects = [x, y, w, h] in fly_map.png pixels (256x192). City rects are the measured red/blue/green marker pixels; terrain rects follow the 7px road grid (origin 1,4).",
   "places": [
-    {"id": "TWINLEAF_TOWN", "flyId": "TWINLEAF_TOWN", "nameKo": "떡잎마을", "rect": [43, 151, 6, 6], "color": "blue", "flyable": true, "summaryKo": "모험이 시작되는 작은 마을. 새싹의 풋풋한 향기가 감도는 주인공과 용식의 고향.", "buildings": ["주인공의 집", "용식의 집"]},
+    {"id": "TWINLEAF_TOWN", "flyId": "TWINLEAF_TOWN", "nameKo": "떡잎마을", "rect": [43, 151, 6, 6], "color": "blue", "flyable": true, "summaryKo": "모험이 시작되는 작은 마을. 새싹의 풋풋한 향기가 감도는 주인공과 {rival}의 고향.", "buildings": ["주인공의 집", "{rival}의 집"]},
     {"id": "SANDGEM_TOWN", "flyId": "SANDGEM_TOWN", "nameKo": "잔모래마을", "rect": [57, 144, 6, 6], "color": "blue", "flyable": true, "summaryKo": "바다와 맞닿은 모래의 마을. 마박사의 포켓몬 연구소가 있다.", "buildings": ["마박사 연구소", "포켓몬센터", "프렌들리숍"]},
     {"id": "FLOAROMA_TOWN", "flyId": "FLOAROMA_TOWN", "nameKo": "꽃향기마을", "rect": [57, 95, 6, 13], "color": "blue", "flyable": true, "summaryKo": "사시사철 꽃이 만발해 달콤한 향기로 가득한 마을.", "buildings": ["플라워숍 알록달록", "꽃향기의 꽃밭", "포켓몬센터", "프렌들리숍"]},
     {"id": "SOLACEON_TOWN", "flyId": "SOLACEON_TOWN", "nameKo": "신수마을", "rect": [140, 102, 13, 6], "color": "blue", "flyable": true, "summaryKo": "포켓몬 키우미집과 안농이 잠든 신수유적이 있는 한적한 목장 마을.", "buildings": ["키우미집", "신수유적", "포켓몬 신문사", "포켓몬센터"]},

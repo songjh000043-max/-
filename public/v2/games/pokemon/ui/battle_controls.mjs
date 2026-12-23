@@ -3,6 +3,7 @@ import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/
 import { withJosa } from '../engine/story.mjs';
 import { buildBattleBag } from './pt_bag.mjs';
 import { renderPartyPicker } from './pt_party.mjs';
+import { renderAskControls } from './pt_intro.mjs';
 import { ptButton, ptCategory, ptHead, ptSwitch, ptType } from './pt_kit.mjs';
 
 let localBagTab = 'balls';
@@ -258,7 +259,7 @@ function renderStarterControls(ctx) {
 }
 
 const FACILITY_META = {
-  mom: { label: '엄마의 집', sub: '무료 회복' },
+  mom: { label: '내 집에서 쉬기', sub: '무료 회복' },
   center: { label: '포켓몬센터', sub: '회복 · 상점' },
   lab: { label: '마박사 연구소', sub: '도감 평가' },
   fossil: { label: '화석 복원소', sub: '화석 되살리기' },
@@ -270,6 +271,7 @@ const FACILITY_META = {
   massage: { label: '마사지', sub: '친밀도' },
   move_reminder: { label: '기술 매니아', sub: '기술 떠올리기' },
   move_deleter: { label: '기술 잊기', sub: '기술 지우기' },
+  amity_square: { label: '상호교류광장', sub: '포켓몬과 산책' },
   bebe: { label: '비비의 집', sub: '이야기하기' },
   porygon_house: { label: '연구원의 집', sub: '이야기하기' },
   rotom_room: { label: '로토무의 방', sub: '폼 체인지' },
@@ -886,7 +888,7 @@ function renderWhiteoutControls(ctx) {
       class: 'pk-btn pk-btn-primary pk-btn-lg',
       disabled: Boolean(ctx.busy),
       onClick: () => (ctx.onWhiteoutRecover ? ctx.onWhiteoutRecover() : ctx.onCenter?.()),
-    }, ['포켓몬센터로 이동하기']),
+    }, [ctx.whiteoutLabel || '포켓몬센터로 이동하기']),
   ]);
 }
 
@@ -922,6 +924,9 @@ export function renderControls(slot, ctx = {}) {
       break;
     case 'choice':
       node = renderChoiceControls(ctx);
+      break;
+    case 'ask':
+      node = renderAskControls(ctx, renderDevRow(ctx));
       break;
     case 'dialogue':
       node = renderDialogueControls(ctx);

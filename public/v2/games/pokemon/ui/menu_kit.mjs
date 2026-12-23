@@ -1,7 +1,9 @@
 // Shared kit of the menu modules (menus.mjs, pt_*.mjs): styles, DOM + icon helpers, modal shell, drag & drop, stat helpers.
 
 import { gracideaBlock } from '../engine/gifts.mjs';
-import { getLevelUpEvolutionCandidates, getUsableEvoTargets, statNature } from '../engine/pokemon.mjs';
+import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, statNature } from '../engine/pokemon.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { isHoldable } from '../engine/state.mjs';
 import { getPokemonSprite, hasShinySprite } from './assets.mjs';
 import { loadSinnohMapInfo } from './town_map.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
@@ -256,7 +258,7 @@ const MENU_CSS = `
   scrollbar-width: thin;
 }
 .game-host[data-game="pokemon"] .pk-tab {
-  min-height: 34px;
+  min-height: 40px;
   padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -416,7 +418,7 @@ const MENU_CSS = `
 }
 .game-host[data-game="pokemon"] .pk-input {
   width: 100%;
-  min-height: 38px;
+  min-height: 40px;
   padding: 7px 11px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -445,6 +447,12 @@ const MENU_CSS = `
   background: var(--surface);
   min-width: 0;
 }
+.game-host[data-game="pokemon"] .pk-tm-list .pk-btn { min-height: 40px; padding-inline: 8px; }
+.game-host[data-game="pokemon"] .pk-modal .pk-dev-check { min-height: 40px; }
+.game-host[data-game="pokemon"] .pk-shop-bonus { color: var(--ink); font-weight: 600; }
+.game-host[data-game="pokemon"] .pk-trade-row > .pk-item-info { word-break: keep-all; }
+.game-host[data-game="pokemon"] .pk-trade-row .pk-item-actions { flex-wrap: nowrap; }
+.game-host[data-game="pokemon"] .pk-trade-row .pk-trade-btn { min-width: 116px; min-height: 40px; }
 .game-host[data-game="pokemon"] .pk-item-info {
   flex: 1 1 auto;
   min-width: 0;
@@ -462,25 +470,46 @@ const MENU_CSS = `
 }
 .game-host[data-game="pokemon"] .pk-qty-group {
   display: inline-flex;
+  flex: none;
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
 }
+.game-host[data-game="pokemon"] .pk-qty-input {
+  width: 48px;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.game-host[data-game="pokemon"] .pk-qty-input:focus { outline: 2px solid var(--ink); outline-offset: -2px; }
+.game-host[data-game="pokemon"] .pk-qty-btn:disabled { opacity: 0.4; cursor: default; }
 .game-host[data-game="pokemon"] .pk-qty-btn {
   border: 0;
   border-right: 1px solid var(--line);
   background: var(--surface);
-  color: var(--muted);
-  padding: 4px 8px;
-  font-size: 11px;
+  color: var(--ink);
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px 6px;
+  font-size: 13px;
   font-weight: 650;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .game-host[data-game="pokemon"] .pk-qty-btn:last-child { border-right: 0; }
-.game-host[data-game="pokemon"] .pk-qty-btn.is-active {
-  background: var(--sub);
-  color: var(--ink);
-}
+.game-host[data-game="pokemon"] .pk-qty-group > .pk-qty-btn { border-radius: 0; }
+@media (hover: hover) { .game-host[data-game="pokemon"] .pk-qty-btn:hover:not(:disabled) { background: var(--sub); } }
 .game-host[data-game="pokemon"] .pk-target-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -790,6 +819,11 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-evo-stage {
   .game-host[data-game="pokemon"] .pk-hof-party { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .game-host[data-game="pokemon"] .pk-item-row { flex-wrap: wrap; }
   .game-host[data-game="pokemon"] .pk-item-actions { width: 100%; justify-content: flex-end; }
+  .game-host[data-game="pokemon"] .pk-trade-row > .pk-item-info { flex-basis: calc(100% - 60px); }
+  .game-host[data-game="pokemon"] .pk-trade-row .pk-item-actions { flex-wrap: wrap; }
+  .game-host[data-game="pokemon"] .pk-trade-row .pk-trade-btn { flex: 1 1 96px; min-width: 96px; padding-inline: 6px; }
+  .game-host[data-game="pokemon"] .pk-trade-row .pk-qty-group { flex: 1 1 auto; }
+  .game-host[data-game="pokemon"] .pk-trade-row .pk-qty-input { flex: 1 1 0; }
   .game-host[data-game="pokemon"] .pk-center-party { grid-template-columns: 1fr; }
   .game-host[data-game="pokemon"] .pk-center-nurse { flex-wrap: wrap; }
   .game-host[data-game="pokemon"] .pk-center-wallet { flex-direction: row; width: 100%; justify-content: flex-end; }
@@ -933,8 +967,13 @@ export function trainerImg(key, alt, size = 72) {
   return makeImg(path, alt, { size, pixel: true, fallbackRel: fallback });
 }
 
+// Items whose own picture lies in ui/bag/items (their data has no `icon`).
+const ITEM_ART = new Set(['bicycle', 'town-map', 'old-rod', 'good-rod', 'super-rod', 'vs-seeker', 'oaks-letter', 'lunar-wing',
+  'member-card', 'azure-flute', 'linking-cord', 'regi-ice-piece', 'regi-steel-piece', 'regi-rock-piece']);
+
 export function itemImg(item, size = 32) {
-  if (!item?.icon) {
+  const icon = item?.icon || (ITEM_ART.has(item?.slug) ? `ui/bag/items/${item.slug}.png` : '');
+  if (!icon) {
     return el('span', {
       className: 'pk-item-icon pk-muted',
       style: {
@@ -949,7 +988,9 @@ export function itemImg(item, size = 32) {
       },
     }, iconBagPlaceholder(Math.round(size * 0.6)));
   }
-  const img = makeImg(item.icon, item.nameKo || item.slug || '', { size, pixel: false, cls: 'pk-item-icon' });
+  const img = makeImg(icon, item.nameKo || item.slug || '', { size, pixel: false, cls: 'pk-item-icon' });
+  // The 30px originals stay hard-edged; the 160px ones are scaled down smoothly.
+  img.addEventListener('load', () => img.classList.toggle('pk-px', img.naturalWidth <= 32));
   img.addEventListener('error', () => {
     if (img.dataset.pkIconErr) return;
     img.dataset.pkIconErr = '1';
@@ -1269,48 +1310,124 @@ export function isUsableItem(db, item) {
   return false;
 }
 
+/** Item search by name; `aliasKo` = other names an item is known by. */
+export function itemMatches(item, query) {
+  const flat = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
+  const q = flat(query);
+  return !q || [item?.nameKo, item?.nameEn, ...(item?.aliasKo || [])].some((name) => flat(name).includes(q));
+}
+
+export const QTY_MAX = 999;
+
+/**
+ * The one amount picker of every shop: `− [number] ＋ | ＋10 | 최대`. `max()` = how many can be bought or sold now
+ * (kept within 1…999). The box is never rebuilt while typing: it corrects itself and calls `onChange(qty)`.
+ * Returns `{ node, qty(), sync(), reset() }`; call `sync()` when money or stock changed.
+ */
+export function qtyPicker({ max, allLabel = '최대', label = '개수', onChange }) {
+  let qty = 1;
+  const top = () => Math.min(QTY_MAX, Math.max(1, Math.floor(Number(max()) || 0)));
+  const input = el('input', {
+    type: 'text',
+    inputmode: 'numeric',
+    pattern: '[0-9]*',
+    maxlength: 6,
+    autocomplete: 'off',
+    className: 'pk-qty-input',
+    'aria-label': label,
+    dataset: { pkQty: 'input' },
+    onFocus: () => input.select(),
+    onInput: () => {
+      const digits = input.value.replace(/[^0-9]/g, '');
+      const n = Number(digits);
+      set(n || 1);
+      // An empty box or a leading 0 may still become a number: it is put right on leaving.
+      const text = !n ? digits.slice(0, 1) : String(qty);
+      if (input.value !== text) input.value = text;
+    },
+    onBlur: () => { input.value = String(qty); },
+    onKeyDown: (e) => {
+      const step = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+      if (step) {
+        e.preventDefault();
+        put(qty + step);
+      }
+      if (e.key === 'Enter') input.blur();
+      if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
+    },
+  });
+  const key = (id, text, name, onClick) => el('button', { type: 'button', className: 'pk-qty-btn', text, 'aria-label': name, dataset: { pkQty: id }, onClick });
+  const less = key('less', '−', '하나 줄이기', () => put(qty - 1));
+  const more = key('more', '＋', '하나 늘리기', () => put(qty + 1));
+  const ten = key('ten', '＋10', '열 개 늘리기', () => put(qty + 10));
+  const all = key('all', allLabel, `${allLabel} 개수`, () => put(QTY_MAX));
+  const node = el('div', { className: 'pk-qty-group', role: 'group', 'aria-label': label }, [less, input, more, ten, all]);
+
+  function set(n) {
+    qty = Math.min(top(), Math.max(1, Math.floor(n)));
+    less.disabled = qty <= 1;
+    for (const btn of [more, ten, all]) btn.disabled = qty >= top();
+    onChange?.(qty);
+  }
+  function put(n) {
+    set(n);
+    input.value = String(qty);
+  }
+  function sync() {
+    const before = qty;
+    set(qty);
+    if (qty !== before || document.activeElement !== input) input.value = String(qty);
+  }
+  put(1);
+  return { node, qty: () => qty, sync, reset: () => put(1) };
+}
+
 export function getTargetHint(db, mon, item, regionState) {
   if (isEggMon(mon)) return { ok: false, label: '알에게는 쓸 수 없어요' };
+  if (item.evReset) {
+    const total = evTotal(mon);
+    return total ? { ok: true, label: `노력치 ${total} → 0` } : { ok: false, label: '노력치가 이미 0이에요' };
+  }
   if (item.mint) {
     const name = (slug) => getNatureObj(db, slug)?.name_ko || '노력';
     const now = statNature(mon);
-    return now === item.mint ? { ok: false, label: '이미 같은 효과' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
+    return now === item.mint ? { ok: false, label: '이미 같은 성격이에요' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
   }
   const { cur, max } = monHp(mon);
   const slug = item.slug;
   if (slug === 'gracidea') {
     const block = gracideaBlock(mon);
-    return { ok: !block, label: block || (mon.key === 'shaymin-sky' ? '랜드폼으로' : '스카이폼으로') };
+    return { ok: !block, label: block || (mon.key === 'shaymin-sky' ? '랜드폼이 돼요' : '스카이폼이 돼요') };
   }
   if (isEvolutionItem(db, slug)) {
     const evs = getUsableEvoTargets(db, mon, slug, regionState);
     if (evs.length > 0) {
       const toSp = getSpecies(db, evs[0].toKey);
-      return { ok: true, label: `진화 가능 → ${toSp?.nameKo || evs[0].toKey}` };
+      return { ok: true, label: `${withJosa(toSp?.nameKo || evs[0].toKey, '으로', '로')} 진화해요` };
     }
-    return { ok: false, label: '사용 불가' };
+    return { ok: false, label: '효과가 없어요' };
   }
   if (slug === 'rare-candy' && mon.level >= 100 && getLevelUpEvolutionCandidates(db, mon, regionState).length) {
-    return { ok: true, label: '진화 가능' };
+    return { ok: true, label: '진화할 수 있어요' };
   }
-  if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? '레벨 +1' : '최고 레벨' };
+  if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? `Lv.${mon.level || 1} → Lv.${Number(mon.level || 1) + 1}` : '이미 최고 레벨이에요' };
   const cat = String(item.category || '');
   if (cat.includes('기절 회복')) {
-    return cur === 0 ? { ok: true, label: '기절 회복 가능' } : { ok: false, label: '기절하지 않음' };
+    return cur === 0 ? { ok: true, label: '되살릴 수 있어요' } : { ok: false, label: '기절하지 않았어요' };
   }
   if (cat.includes('체력 회복')) {
-    if (cur === 0) return { ok: false, label: '기절함' };
-    return cur < max ? { ok: true, label: `HP ${cur}/${max}` } : { ok: false, label: '체력 가득' };
+    if (cur === 0) return { ok: false, label: '기절했어요' };
+    return cur < max ? { ok: true, label: `HP ${cur}/${max}` } : { ok: false, label: 'HP가 가득해요' };
   }
   if (cat.includes('상태이상')) {
-    if (cur === 0) return { ok: false, label: '기절함' };
-    return mon.status ? { ok: true, label: '상태이상 치료' } : { ok: false, label: '정상' };
+    if (cur === 0) return { ok: false, label: '기절했어요' };
+    return mon.status ? { ok: true, label: '나을 수 있어요' } : { ok: false, label: '아픈 곳이 없어요' };
   }
   if (cat.includes('PP')) {
     const needs = normalizeMoves(db, mon).some((m) => m.pp < m.maxPp);
-    return needs ? { ok: true, label: 'PP 회복 가능' } : { ok: false, label: 'PP 가득' };
+    return needs ? { ok: true, label: 'PP를 채울 수 있어요' } : { ok: false, label: 'PP가 가득해요' };
   }
-  return { ok: cur > 0, label: cur > 0 ? '사용 가능' : '기절함' };
+  return { ok: cur > 0, label: cur > 0 ? '쓸 수 있어요' : '기절했어요' };
 }
 
 // ---------------------------------------------------------------------------
@@ -1583,12 +1700,16 @@ export function heldItemOf(db, mon) {
   return slug ? getItem(db, slug) || { slug, nameKo: slug } : null;
 }
 
-/** Bag entries a Pokémon can hold. */
+const HOLD_ORDER = ['held', 'berries', 'medicine', 'balls', 'battle'];
+const holdRank = (item) => (HOLD_ORDER.indexOf(item.pocket) + 9) % 9;
+
+/** Bag entries a Pokémon can hold: every pocket but the key items, what is made to be held first. */
 export function holdableBagItems(db, regionState) {
   return Object.entries(regionState?.bag || {})
     .filter(([, cnt]) => Number(cnt) > 0)
     .map(([slug, cnt]) => ({ slug, cnt: Number(cnt), item: getItem(db, slug) }))
-    .filter((e) => e.item && (e.item.pocket === 'held' || e.item.pocket === 'berries'));
+    .filter((e) => isHoldable(e.item))
+    .sort((a, b) => holdRank(a.item) - holdRank(b.item));
 }
 
 // ---------------------------------------------------------------------------

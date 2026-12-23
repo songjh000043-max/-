@@ -1,5 +1,5 @@
 import {
-  flyHubStage, formatStoryText, getLegendLeads, hasHM, isStoryPast, nextStoryHop,
+  flyHubStage, formatStoryText, getLegendLeads, getStageRival, hasHM, isStoryPast, nextStoryHop,
 } from './story.mjs';
 import { withJosa } from './josa.mjs';
 
@@ -64,13 +64,13 @@ export function journeyGuide(db, rs, summary) {
   }
   if (phase === 'boss') {
     // Only a gym leader is "challenged"; everyone else is a plain battle, like the button under the stage.
-    const who = summary.rivalBattle ? '용식' : stage.boss.nameKo;
+    const who = (summary.rivalBattle ? getStageRival(stage, rs) : stage.boss).nameKo;
     return stage.type === 'gym' && !summary.rivalBattle ? `${who}에게 도전하기` : `${withJosa(who, '과', '와')} 승부하기`;
   }
   if (phase === 'wildBoss') return `${stage.wildBoss.nameKo} 포획에 도전하기`;
   if (phase === 'dialogue' || phase === 'afterDialogue') {
-    const lines = phase === 'dialogue' ? stage.dialogues : stage.afterDialogues;
-    const line = lines[summary.current];
+    const line = summary.lines[summary.current];
+    if (line?.ask) return '마박사의 질문에 대답하기';
     if (line?.choices?.length) return '대답을 골라 이야기 이어가기';
     // Only people are talked to: a broadcast or a Pokémon on screen is something to watch.
     const speaker = formatStoryText(line?.nameKo || '', rs, db);

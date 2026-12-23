@@ -2,6 +2,7 @@
 // Daily Cards TASTE.md 기준: 무채색·둥근 평면 카드, 1px 테두리, 다크모드 옅은 회색, 도트 스프라이트 선명하게.
 
 import {
+  MART_BONUS,
   buyFacilityItem,
   claimFlowerBerry,
   deleteMonMove,
@@ -56,11 +57,14 @@ import {
   createNotice,
   typeIcon,
   fluidSprite,
+  qtyPicker,
 } from './menu_kit.mjs';
+import { DEPT_FLOORS, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
 import { buildTmPocket } from './pt_bag.mjs';
 
 // Every screen keeps being imported from here, whichever module draws it.
 export {
+  assetUrl,
   ensureMenuStyles,
   removeMenuStyles,
   el,
@@ -122,58 +126,7 @@ const STARTER_FLAVOR = {
 
 export function renderStarterPicker(db, { onPick, onClose } = {}) {
   const starterIds = db?.pokedex?.starters || ['387', '390', '393'];
-  let gender = 'male';
-  let customName = false;
-  let playerName = '광휘';
   let selectedKey = starterIds[0];
-
-  const nameInput = el('input', {
-    type: 'text',
-    className: 'pk-input',
-    maxlength: 12,
-    value: playerName,
-    placeholder: '주인공 이름 (최대 12자)',
-    'aria-label': '주인공 이름',
-    onInput: (e) => {
-      playerName = e.target.value;
-      customName = true;
-    },
-  });
-
-  const maleBtn = el('button', {
-    type: 'button',
-    className: 'pk-gender-btn is-selected',
-    onClick: () => setGender('male'),
-  }, [
-    trainerImg('male_front', '광휘', 64),
-    el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
-      el('strong', { text: '남자 주인공 (광휘)' }),
-      el('span', { className: 'pk-xs pk-muted', text: '신오지방 트레이너' }),
-    ]),
-  ]);
-
-  const femaleBtn = el('button', {
-    type: 'button',
-    className: 'pk-gender-btn',
-    onClick: () => setGender('female'),
-  }, [
-    trainerImg('female_front', '빛나', 64),
-    el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
-      el('strong', { text: '여자 주인공 (빛나)' }),
-      el('span', { className: 'pk-xs pk-muted', text: '신오지방 트레이너' }),
-    ]),
-  ]);
-
-  function setGender(next) {
-    gender = next;
-    maleBtn.classList.toggle('is-selected', gender === 'male');
-    femaleBtn.classList.toggle('is-selected', gender === 'female');
-    if (!customName || playerName.trim() === '' || playerName === '광휘' || playerName === '빛나') {
-      playerName = gender === 'female' ? '빛나' : '광휘';
-      nameInput.value = playerName;
-      customName = false;
-    }
-  }
 
   const starterCards = new Map();
   const starterGrid = el('div', { className: 'pk-starter-grid' });
@@ -221,16 +174,12 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
     type: 'button',
     className: 'pk-btn pk-btn-primary',
     text: '이 파트너와 모험 시작!',
-    onClick: () => {
-      const cleanName = (playerName || '').trim().slice(0, 12) || (gender === 'female' ? '빛나' : '광휘');
-      onPick?.({ starterKey: selectedKey, gender, playerName: cleanName });
-    },
+    onClick: () => onPick?.({ starterKey: selectedKey }),
   });
 
   const { backdrop } = createModal({
     name: 'starter-picker',
     title: '마박사의 가방 · 파트너 선택',
-    subtitle: '신오지방 시작',
     size: 'pk-modal-lg',
     allowClose: Boolean(onClose),
     onClose,
@@ -239,14 +188,9 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
         el('div', { className: 'pk-row', style: { gap: '10px' } }, [
           trainerImg('rowan', '마박사', 52),
           el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
-            el('strong', { text: '모험을 떠날 준비를 하자꾸나!' }),
-            el('span', { className: 'pk-xs pk-muted', text: '주인공 모습과 이름을 정하고, 첫 번째 파트너 포켓몬을 골라 보세요.' }),
+            el('strong', { text: '마음이 끌리는 포켓몬을 고르거라!' }),
+            el('span', { className: 'pk-xs pk-muted', text: '함께 여행을 떠날 첫 번째 파트너 포켓몬이에요.' }),
           ]),
-        ]),
-        el('div', { className: 'pk-gender-row' }, [maleBtn, femaleBtn]),
-        el('label', { className: 'pk-stack', style: { gap: '4px' } }, [
-          el('span', { className: 'pk-xs pk-muted', text: '주인공 이름' }),
-          nameInput,
         ]),
       ]),
       starterGrid,
@@ -320,15 +264,58 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
 // 9. Friendly Shop (Buy / Sell + Premier Ball x10 bonus)
 // ---------------------------------------------------------------------------
 
+/**
+ * One line of a shop: picture, name, price, `qtyPicker`, trade button. Rows live as long as the list: a trade only
+ * calls their `sync()`, so a number being typed in another row keeps its caret. Returns `{ node, sync }`.
+ */
+function tradeRow({ item, iconSize = 36, unit, sell = false, max, headTail, note, extra, data, btnData, enabled = true, onTrade }) {
+  const btn = el('button', {
+    type: 'button',
+    className: `pk-btn pk-btn-sm pk-trade-btn ${sell ? '' : 'pk-btn-primary'}`.trim(),
+    dataset: btnData,
+    onClick: () => {
+      const qty = picker.qty();
+      if (max() >= qty) onTrade(qty, unit * qty, () => { if (picker.qty() === qty) picker.reset(); }); // not over a number typed meanwhile
+    },
+  });
+  const picker = qtyPicker({
+    label: `${item.nameKo} 개수`,
+    allLabel: sell ? '전부' : '최대',
+    max,
+    onChange: (n) => {
+      const ok = max() >= n;
+      btn.disabled = !enabled || !ok;
+      btn.textContent = sell ? `+${formatMoney(unit * n)} 판매` : ok ? `${formatMoney(unit * n)} 구매` : `${formatMoney(unit * n)} · 돈 부족`;
+    },
+  });
+  const tail = el('span', { className: 'pk-xs pk-muted' });
+  const sync = () => {
+    tail.textContent = headTail();
+    picker.sync();
+  };
+  const node = el('div', { className: 'pk-item-row pk-trade-row', dataset: data }, [
+    itemImg(item, iconSize),
+    el('div', { className: 'pk-item-info' }, [
+      el('div', { className: 'pk-row', style: { gap: '6px' } }, [el('strong', { text: item.nameKo }), tail]),
+      note ? el('span', { className: 'pk-xs pk-muted', text: note }) : null,
+      extra || null,
+    ]),
+    el('div', { className: 'pk-item-actions' }, [picker.node, btn]),
+  ]);
+  sync();
+  return { node, sync };
+}
+
+const ownedText = (rs, slug) => (Number(rs?.bag?.[slug]) > 0 ? ` (보유 ${rs.bag[slug]})` : '');
+
 /** Buy / sell panel shared by the Friendly Shop modal and the Pokémon Center's shop tab. */
 function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
   let tab = 'buy';
-  const buyQtys = new Map();
-  const sellQtys = new Map();
-
-  const moneyEl = el('span', { className: 'pk-pill', text: `보유 금액: ${formatMoney(getMoney(regionState))}` });
+  let rows = [];
+  const moneyEl = el('span', { className: 'pk-pill' });
   const tabsEl = el('div', { className: 'pk-tabs' });
   const listEl = el('div', { className: 'pk-item-list' });
+  const owned = (slug) => Number(regionState?.bag?.[slug] || 0);
 
   const buyEntries = (Array.isArray(stock) ? stock : [])
     .map((entry) => {
@@ -340,141 +327,85 @@ function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
     })
     .filter(Boolean);
 
-  /** Refreshes the list in place once the purchase/sale has been saved (the modal may be gone by then). */
-  function afterTrade(result) {
-    if (result && typeof result.then === 'function') {
-      result.then(() => {
-        if (listEl.isConnected) renderList();
-      }, () => {});
+  function sync() {
+    moneyEl.textContent = `보유 금액: ${formatMoney(getMoney(regionState))}`;
+    if (tab === 'sell') {
+      rows = rows.filter((row) => {
+        if (owned(row.slug) > 0) return true;
+        row.node.remove();
+        return false;
+      });
+      if (!rows.length && !listEl.querySelector('.pk-empty')) listEl.append(el('div', { className: 'pk-empty', text: '판매할 수 있는 도구가 없어요.' }));
     }
+    for (const row of rows) row.sync();
   }
 
+  /** The bag and the money change at once; `onBuy` / `onSell` finish after saving (the modal may be gone by then). */
+  const trade = (fn, slug) => (qty, total, reset) => {
+    const done = (res) => {
+      if (res?.ok) reset();
+      sync();
+    };
+    const res = fn?.(slug, qty, total);
+    if (res && typeof res.then === 'function') res.then(done, () => {});
+    else done(res);
+  };
+
   function renderTabs() {
-    tabsEl.replaceChildren(
-      el('button', {
-        type: 'button',
-        className: `pk-tab ${tab === 'buy' ? 'is-active' : ''}`,
-        text: '구매',
-        onClick: () => { tab = 'buy'; renderTabs(); renderList(); },
-      }),
-      el('button', {
-        type: 'button',
-        className: `pk-tab ${tab === 'sell' ? 'is-active' : ''}`,
-        text: '판매',
-        onClick: () => { tab = 'sell'; renderTabs(); renderList(); },
-      }),
-    );
+    tabsEl.replaceChildren(...[['buy', '구매'], ['sell', '판매']].map(([id, text]) => el('button', {
+      type: 'button',
+      className: `pk-tab ${tab === id ? 'is-active' : ''}`,
+      text,
+      onClick: () => { tab = id; renderTabs(); renderList(); },
+    })));
   }
 
   function renderList() {
     listEl.replaceChildren();
-    const money = getMoney(regionState);
-    moneyEl.textContent = `보유 금액: ${formatMoney(money)}`;
-
+    rows = [];
     if (tab === 'buy') {
-      if (!buyEntries.length) {
-        listEl.appendChild(el('div', { className: 'pk-empty', text: '현재 구매 가능한 도구가 없어요.' }));
-        return;
-      }
+      if (!buyEntries.length) listEl.append(el('div', { className: 'pk-empty', text: '현재 구매 가능한 도구가 없어요.' }));
       for (const { slug, price, item } of buyEntries) {
         if (item.mint && !listEl.querySelector('.pk-shop-mints')) {
           listEl.appendChild(el('div', { className: 'pk-ctrl-section-title pk-shop-mints', text: '이 마을에서 파는 성격 민트' }));
         }
-        const qty = buyQtys.get(slug) || 1;
-        const total = price * qty;
-        const canAfford = money >= total;
-        const ownedCount = Number(regionState?.bag?.[slug] || 0);
-        const qtyGroup = el('div', { className: 'pk-qty-group' }, [1, 5, 10].map((n) =>
-          el('button', {
-            type: 'button',
-            className: `pk-qty-btn ${qty === n ? 'is-active' : ''}`,
-            text: String(n),
-            onClick: () => { buyQtys.set(slug, n); renderList(); },
-          }),
-        ));
-
-        listEl.appendChild(el('div', { className: 'pk-item-row' }, [
-          itemImg(item, 36),
-          el('div', { className: 'pk-item-info' }, [
-            el('div', { className: 'pk-row', style: { gap: '6px' } }, [
-              el('strong', { text: item.nameKo }),
-              el('span', { className: 'pk-xs pk-muted', text: `${formatMoney(price)}` }),
-              ownedCount > 0 ? el('span', { className: 'pk-xs pk-muted', text: `(보유 ${ownedCount})` }) : null,
-            ]),
-            el('span', { className: 'pk-xs pk-muted', text: item.effectKo || '' }),
-            slug === 'poke-ball'
-              ? el('span', { className: 'pk-xs', style: { color: 'var(--brand)', fontWeight: '600' }, text: '몬스터볼 10개 구매 시 프레미어볼 +1 증정!' })
-              : null,
-          ]),
-          el('div', { className: 'pk-item-actions' }, [
-            qtyGroup,
-            el('button', {
-              type: 'button',
-              className: 'pk-btn pk-btn-sm pk-btn-primary',
-              disabled: !canAfford || typeof onBuy !== 'function',
-              text: canAfford ? `${formatMoney(total)} 구매` : `${formatMoney(total)} · 돈 부족`,
-              onClick: () => afterTrade(onBuy?.(slug, qty, total)),
-            }),
-          ]),
-        ]));
+        const row = tradeRow({
+          item,
+          unit: price,
+          max: () => Math.floor(getMoney(regionState) / price),
+          headTail: () => formatMoney(price) + ownedText(regionState, slug),
+          note: item.effectKo || '',
+          extra: slug === MART_BONUS.buys ? el('span', { className: 'pk-xs pk-shop-bonus', text: `${MART_BONUS.per}개 살 때마다 ${getItem(db, MART_BONUS.gives)?.nameKo || '프레미어볼'} 1개를 덤으로 드려요!` }) : null,
+          data: { pkShopItem: slug },
+          btnData: { pkShopBuy: slug },
+          enabled: typeof onBuy === 'function',
+          onTrade: trade(onBuy, slug),
+        });
+        rows.push(row);
+        listEl.append(row.node);
       }
-      return;
-    }
-
-    const bag = regionState?.bag || {};
-    const sellEntries = Object.entries(bag)
-      .filter(([, count]) => Number(count) > 0)
-      .map(([slug, count]) => {
+    } else {
+      for (const slug of Object.keys(regionState?.bag || {})) {
         const item = getItem(db, slug);
-        if (!item) return null;
-        const unitSell = Number(item.sellPrice ?? Math.floor(Number(item.buyPrice || 0) / 2));
-        return unitSell > 0 ? { slug, count: Number(count), unitSell, item } : null;
-      })
-      .filter(Boolean);
-
-    if (!sellEntries.length) {
-      listEl.appendChild(el('div', { className: 'pk-empty', text: '판매할 수 있는 도구가 없어요.' }));
-      return;
+        const unit = Number(item?.sellPrice ?? Math.floor(Number(item?.buyPrice || 0) / 2));
+        if (!item || !(owned(slug) > 0) || !(unit > 0) || item.pocket === 'key') continue;
+        const row = tradeRow({
+          item,
+          unit,
+          sell: true,
+          max: () => owned(slug),
+          headTail: () => `×${owned(slug)}`,
+          note: `판매가 개당 ${formatMoney(unit)} (50%)`,
+          data: { pkShopItem: slug },
+          btnData: { pkShopSell: slug },
+          enabled: typeof onSell === 'function',
+          onTrade: trade(onSell, slug),
+        });
+        rows.push({ ...row, slug });
+        listEl.append(row.node);
+      }
     }
-
-    for (const { slug, count, unitSell, item } of sellEntries) {
-      const sel = sellQtys.get(slug) || 1;
-      const qty = sel === 'all' ? count : Math.min(count, Number(sel));
-      const total = unitSell * qty;
-      const qtyGroup = el('div', { className: 'pk-qty-group' }, [
-        [1, '1'],
-        [5, '5'],
-        ['all', '전체'],
-      ].map(([v, label]) =>
-        el('button', {
-          type: 'button',
-          className: `pk-qty-btn ${sel === v ? 'is-active' : ''}`,
-          text: label,
-          onClick: () => { sellQtys.set(slug, v); renderList(); },
-        }),
-      ));
-
-      listEl.appendChild(el('div', { className: 'pk-item-row' }, [
-        itemImg(item, 36),
-        el('div', { className: 'pk-item-info' }, [
-          el('div', { className: 'pk-row', style: { gap: '6px' } }, [
-            el('strong', { text: item.nameKo }),
-            el('span', { className: 'pk-pill', text: `×${count}` }),
-          ]),
-          el('span', { className: 'pk-xs pk-muted', text: `판매가 개당 ${formatMoney(unitSell)} (50%)` }),
-        ]),
-        el('div', { className: 'pk-item-actions' }, [
-          qtyGroup,
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-sm',
-            disabled: typeof onSell !== 'function',
-            text: `+${formatMoney(total)} 판매`,
-            onClick: () => afterTrade(onSell?.(slug, qty, total)),
-          }),
-        ]),
-      ]));
-    }
+    sync();
   }
 
   renderTabs();
@@ -1199,19 +1130,11 @@ const FACILITY_NPC = {
   porygon_house: ['trainers/scientist.png', '연구원'],
   safari: ['trainers/pokemoncenterlady.png', '대습초원 안내원'],
   honey: ['trainers/hiker.png', '꿀 파는 아저씨'],
+  amity: ['trainers/pokemoncenterlady.png', '광장 안내원'],
   underground: ['trainers/hiker.png', '지하 아저씨'],
   rotom: ['pokemon/front/479.png', '로토무의 방'],
 };
 
-const HERB_STOCK = ['energy-powder', 'energy-root', 'heal-powder', 'revival-herb'];
-const DEPT_FLOORS = [
-  ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
-  ['2F', '배틀 · 회복', ['x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed', 'x-accuracy', 'dire-hit', 'guard-spec', 'max-potion', 'full-restore', 'max-revive', 'ether', 'max-ether', 'elixir']],
-  ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
-  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos']],
-  ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
-  ['B1F', '성격 민트', null], // every item with `mint`
-];
 const FOSSILS = [['skull-fossil', '408'], ['armor-fossil', '410']];
 const REMINDER_PRICE = 2000;
 let deptLastFloor = 0;
@@ -1288,60 +1211,37 @@ export function facilityPartyPicker(db, rs, { check, selected = -1, onPick }) {
 
 /** Buy-only stock list for a facility counter (`buyFacilityItem`). */
 export function facilityStockList(db, rs, slugs, { onBought, notice, priceOf } = {}) {
-  const qtys = new Map();
-  const listEl = el('div', { className: 'pk-item-list pk-fac-stock' });
+  const rows = slugs.map((slug) => {
+    const item = getItem(db, slug);
+    const price = Number(priceOf?.(slug) ?? item?.buyPrice ?? 0);
+    if (!item || !(price > 0)) return null;
+    return tradeRow({
+      item,
+      iconSize: 34,
+      unit: price,
+      max: () => Math.floor(getMoney(rs) / price),
+      headTail: () => formatMoney(price) + ownedText(rs, slug),
+      note: item.effectKo || '',
+      data: { pkFacItem: slug },
+      btnData: { pkFacBuy: slug },
+      onTrade: (qty, total, reset) => {
+        const res = buyFacilityItem(db, rs, slug, qty, priceOf ? price : null);
+        if (!res.ok) {
+          notice?.(res.reason, true);
+          return;
+        }
+        notice?.(`${res.nameKo} ×${withJosa(res.qty, '을', '를')} 샀어요!`);
+        reset();
+        paint();
+        onBought?.(res);
+      },
+    });
+  }).filter(Boolean);
+  const listEl = el('div', { className: 'pk-item-list pk-fac-stock' }, rows.length ? rows.map((row) => row.node)
+    : el('div', { className: 'pk-empty', text: '지금은 파는 물건이 없어요.' }));
   function paint() {
-    const money = getMoney(rs);
-    const rows = slugs.map((slug) => {
-      const item = getItem(db, slug);
-      const price = Number(priceOf?.(slug) ?? item?.buyPrice ?? 0);
-      if (!item || !(price > 0)) return null;
-      const qty = qtys.get(slug) || 1;
-      const total = price * qty;
-      const owned = Number(rs?.bag?.[slug] || 0);
-      return el('div', { className: 'pk-item-row', dataset: { pkFacItem: slug } }, [
-        itemImg(item, 34),
-        el('div', { className: 'pk-item-info' }, [
-          el('div', { className: 'pk-row', style: { gap: '6px' } }, [
-            el('strong', { text: item.nameKo }),
-            el('span', { className: 'pk-xs pk-muted', text: formatMoney(price) }),
-            owned > 0 ? el('span', { className: 'pk-xs pk-muted', text: `(보유 ${owned})` }) : null,
-          ]),
-          el('span', { className: 'pk-xs pk-muted', text: item.effectKo || '' }),
-        ]),
-        el('div', { className: 'pk-item-actions' }, [
-          el('div', { className: 'pk-qty-group' }, [1, 5, 10].map((n) => el('button', {
-            type: 'button',
-            className: `pk-qty-btn ${qty === n ? 'is-active' : ''}`,
-            text: String(n),
-            onClick: () => {
-              qtys.set(slug, n);
-              paint();
-            },
-          }))),
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-sm pk-btn-primary',
-            disabled: money < total,
-            dataset: { pkFacBuy: slug },
-            text: money < total ? `${formatMoney(total)} · 돈 부족` : `${formatMoney(total)} 구매`,
-            onClick: () => {
-              const res = buyFacilityItem(db, rs, slug, qty, priceOf ? price : null);
-              if (!res.ok) {
-                notice?.(res.reason, true);
-                return;
-              }
-              notice?.(`${res.nameKo} ×${withJosa(res.qty, '을', '를')} 샀어요!`);
-              onBought?.(res);
-              paint();
-            },
-          }),
-        ]),
-      ]);
-    }).filter(Boolean);
-    listEl.replaceChildren(...(rows.length ? rows : [el('div', { className: 'pk-empty', text: '지금은 파는 물건이 없어요.' })]));
+    for (const row of rows) row.sync();
   }
-  paint();
   return { listEl, paint };
 }
 
@@ -1506,8 +1406,7 @@ export function renderFlowerShopModal(db, regionState, { gracidea = false, onCha
       : '어서 오세요! 오늘의 열매를 하나 드릴게요.',
     onClose,
   });
-  const berries = Object.values(db?.items || {}).filter((it) => it?.pocket === 'berries' && Number(it.buyPrice) > 0).map((it) => it.slug);
-  const stock = facilityStockList(db, rs, berries, {
+  const stock = facilityStockList(db, rs, flowerStock(db), {
     notice: shell.notice,
     onBought: () => {
       onChange?.();
@@ -1579,11 +1478,8 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
         paint();
       },
     })));
-    const [f, label, slugs] = DEPT_FLOORS[floor];
-    const extras = Object.values(db.items).filter(item =>
-      (f === '4F' && item.evoItem) || (f === '3F' && item.numbers?.arceus_type));
-    const stock = slugs ? [...slugs, ...extras.map(item => item.slug)] : Object.values(db.items).filter(item => item.mint).map(item => item.slug);
-    const { listEl } = facilityStockList(db, rs, stock, {
+    const [f, label] = DEPT_FLOORS[floor];
+    const { listEl } = facilityStockList(db, rs, deptStock(db, f), {
       notice: shell.notice,
       onBought: () => {
         onChange?.();
@@ -1591,19 +1487,19 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
       },
     });
     paneEl.replaceChildren(listEl);
-    if (f === '3F') {
+    if (f === TM_FLOOR) {
       const note = el('div', { className: 'pk-fac-note pk-xs pk-muted' });
       const sections = el('div', { className: 'pk-tabs' });
       let machines;
       function show(machinesOn) {
         if (machinesOn && !machines) {
-          machines = buildTmPocket(db, rs, { onBuy: move => {
-            const result = buyMachine(db, rs, move.slug);
+          machines = buildTmPocket(db, rs, { onBuy: (move, qty) => {
+            const result = buyMachine(db, rs, move.slug, qty);
             if (result.ok) {
               shell.syncMoney();
               onChange?.();
             }
-            shell.notice(result.ok ? `${move.nameKo} 기술머신 1개를 가방에 넣었어요.` : result.reason, !result.ok);
+            shell.notice(result.ok ? `${move.nameKo} 기술머신 ${qty}개를 가방에 넣었어요.` : result.reason, !result.ok);
             return result.ok;
           } });
         }

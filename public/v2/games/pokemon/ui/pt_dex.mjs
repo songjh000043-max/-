@@ -23,6 +23,7 @@ import {
   monSprite,
   scrollChildIntoView,
 } from './menu_kit.mjs';
+import { createItemDex } from './pt_item_dex.mjs';
 import { createPtModal, ptButton, ptType } from './pt_kit.mjs';
 
 const GROWTH_KO = {
@@ -93,8 +94,8 @@ function getNationalOrder(db) {
     .map((e) => e.key);
 }
 
-// Session-only: the Pokédex opens on the list that was open last.
-const dexMemory = { mode: 'sinnoh' };
+// Session-only: the Pokédex opens on the side and the list that were open last.
+const dexMemory = { kind: 'mon', mode: 'sinnoh' };
 
 const FILTERS = [
   ['all', '전체'],
@@ -109,6 +110,8 @@ const card = (cls, title, right, children) => el('section', { className: `pk-dex
   el('div', { className: 'pk-dexx-bar' }, [el('h3', { text: title }), right ? el('span', { text: right }) : null]),
   el('div', { className: 'pk-dexx-pane' }, [el('div', { className: 'pk-dexx-pane-in' }, children)]),
 ]);
+
+const fact = (label, children) => el('div', { className: 'pk-dexx-fact' }, [el('span', { text: label }), el('div', {}, children)]);
 
 /** Corner cursor of the list: one L-shaped image, mirrored for each corner. */
 const rowCursor = () => el('span', { className: 'pk-dexx-cursor', 'aria-hidden': 'true' }, [0, 1, 2, 3].map(() => el('i', { style: { backgroundImage: `url("${assetUrl('ui/pokedex/cursor.png')}")` } })));
@@ -150,22 +153,20 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const cursorEl = rowCursor();
   const detailEl = el('div', { className: 'pk-dexx-detail pk-pt-scroll' });
 
-  const { backdrop, head } = createPtModal({
+  const kindEl = el('div', { className: 'pk-pt-seg pk-dexx-kind', role: 'group', 'aria-label': '도감' });
+  const leds = el('span', { className: 'pk-dexx-leds', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]);
+  const toolsEl = el('div', { className: 'pk-pt-tools' });
+  const monView = el('div', { className: 'pk-dexx' }, [el('div', { className: 'pk-dexx-frame' }, [peekEl, listEl]), detailEl]);
+  let itemDex = null;
+
+  const { backdrop, head, body } = createPtModal({
     name: 'pokedex',
     title: dexLabel(mode),
     subtitle: countLine(),
     size: 'pk-modal-lg',
     cls: 'pk-dexx-win',
     onClose,
-    bodyChildren: [
-      el('div', { className: 'pk-pt-tools' }, [
-        el('span', { className: 'pk-dexx-leds', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]),
-        modeEl,
-        searchInput,
-        filterEl,
-      ]),
-      el('div', { className: 'pk-dexx' }, [el('div', { className: 'pk-dexx-frame' }, [peekEl, listEl]), detailEl]),
-    ],
+    bodyChildren: [toolsEl, monView],
   });
 
   const seg = (label, on, props) => el('button', { type: 'button', className: on ? 'is-active' : '', 'aria-pressed': String(on), text: label, ...props });
@@ -181,8 +182,28 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         renderList();
       },
     })));
-    head.querySelector('.pk-modal-title').textContent = dexLabel(mode);
-    head.querySelector('.pk-modal-sub').textContent = countLine();
+    renderHead();
+  }
+
+  function renderHead() {
+    const items = dexMemory.kind === 'item';
+    head.querySelector('.pk-modal-title').textContent = items ? '도구 도감' : dexLabel(mode);
+    head.querySelector('.pk-modal-sub').textContent = items ? `모두 ${itemDex.count}종` : countLine();
+  }
+
+  /** 포켓몬 | 도구: each side keeps its own list, search and place while the window is open. */
+  function showKind(kind) {
+    dexMemory.kind = kind;
+    const items = kind === 'item';
+    if (items) itemDex ??= createItemDex(db, regionState, { card, fact, cursor: rowCursor() });
+    kindEl.replaceChildren(...[['mon', '포켓몬'], ['item', '도구']].map(([id, label]) => seg(label, id === kind, {
+      dataset: { pkDexKind: id },
+      onClick: () => { if (id !== dexMemory.kind) showKind(id); },
+    })));
+    toolsEl.replaceChildren(leds, kindEl, ...(items ? itemDex.tools : [modeEl, searchInput, filterEl]));
+    body.replaceChildren(toolsEl, items ? itemDex.view : monView);
+    renderHead();
+    if (items) itemDex.reveal();
   }
 
   function setMode(next) {
@@ -219,7 +240,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     if (filter === 'caught' && !caught.has(key)) return false;
     if (filter === 'unseen' && seen.has(key)) return false;
     if (!query) return true;
-    const byName = seen.has(key) && `${sp.nameKo || ''} ${sp.nameEn || ''}`.toLowerCase().includes(query);
+    const byName = `${sp.nameKo || ''} ${sp.nameEn || ''}`.toLowerCase().includes(query);
     return byName || numberOf(sp).includes(query);
   }
 
@@ -235,6 +256,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       const isSeen = seen.has(key);
       const isCaught = caught.has(key);
       const on = selectedKey === key;
+      const named = isSeen || Boolean(query); // looked up by name: no use hiding it
       const row = el('button', {
         type: 'button',
         className: `pk-dexx-row ${isCaught ? 'is-caught' : isSeen ? 'is-seen' : 'is-unseen'} ${on ? 'is-selected' : ''}`,
@@ -243,7 +265,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         onClick: () => selectKey(key),
       }, [
         el('span', { className: 'pk-dexx-no', text: numberOf(sp) }),
-        el('span', { className: `pk-dexx-row-name ${isSeen && sp.nameKo.length > 7 ? 'is-long' : ''}`.trim(), text: isSeen ? sp.nameKo : '???' }),
+        el('span', { className: `pk-dexx-row-name ${named && sp.nameKo.length > 7 ? 'is-long' : ''}`.trim(), text: named ? sp.nameKo : '???' }),
         isSeen ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 32, pixel: true, cls: 'pk-dexx-icon' }) : null,
         isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '포획함', role: 'img', 'aria-label': '포획함' }) : null,
         on ? cursorEl : null,
@@ -267,22 +289,24 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     const shinyOn = canShiny && shinyView;
     const bs = sp.baseStats || {};
 
-    const picture = (big, unseen) => (known
-      ? fluidSprite(monSprite(db, { key, shiny: shinyOn }, 'front', 160), big)
-      : fluidSprite(makeImg('ui/pokedex/unseen_icon.png', '', { size: 128, pixel: true }), unseen));
-    peekEl.replaceChildren(picture('pk-dexx-peek-mon', 'pk-dexx-unseen'));
+    // Not met yet: only the shadow of the Pokémon.
+    const picture = (cls) => {
+      const img = fluidSprite(monSprite(db, { key, shiny: shinyOn }, 'front', 160), cls);
+      img.classList.toggle('is-shadow', !known);
+      return img;
+    };
+    peekEl.replaceChildren(picture('pk-dexx-peek-mon'));
 
     const portrait = el('div', { className: `pk-dexx-portrait ${known ? '' : 'is-unseen'}`.trim(), dataset: { pkDexShiny: shinyOn ? '1' : null } }, [
       shinyOn ? el('span', { className: 'pk-shiny-star pk-dexx-shinymark', 'aria-hidden': 'true', text: '★' }) : null,
-      picture('pk-dexx-big', 'pk-dexx-unseen'),
+      picture('pk-dexx-big'),
     ]);
-    const fact = (label, children) => el('div', { className: 'pk-dexx-fact' }, [el('span', { text: label }), el('div', {}, children)]);
     const entry = el('section', { className: 'pk-dexx-entry', 'aria-label': '도감 항목' }, [
       el('div', { className: 'pk-dexx-ribbon' }, [
         el('span', { className: `pk-dexx-emblem ${isCaught ? 'is-caught' : ''}`.trim(), 'aria-hidden': 'true' }),
         el('h3', {}, [
           el('span', { className: 'pk-dexx-num', text: `${mode === 'sinnoh' && sp.sinnohNo ? '' : '전국 '}No.${numberOf(sp)}` }),
-          el('span', { className: 'pk-dexx-name', text: known ? `${sp.nameKo}${sp.formKo && !sp.nameKo.includes('(') ? ` (${sp.formKo})` : ''}` : '???' }),
+          el('span', { className: 'pk-dexx-name', text: `${sp.nameKo}${sp.formKo && !sp.nameKo.includes('(') ? ` (${sp.formKo})` : ''}` }),
         ]),
         el('span', { className: 'pk-dexx-genus' }, isCaught ? [dexClassKo(sp).replace(/포켓몬$/, ''), el('wbr'), '포켓몬'] : ['???']),
         el('span', { className: 'pk-dexx-state', text: isCaught ? '포획' : known ? '발견' : '미발견' }),
@@ -330,7 +354,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       })),
     ]);
 
-    const places = known ? habitatLines(db, regionState, key) : ['발견하면 출현 정보를 볼 수 있어요.'];
+    const places = habitatLines(db, regionState, key);
     const habitat = card('pk-dexx-habitat', '출현 지역 · 획득 방법', '', [
       el('ul', {}, places.map((text) => el('li', { text }))),
     ]);
@@ -358,5 +382,6 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   renderTools();
   renderList();
   renderDetail();
+  showKind(dexMemory.kind);
   return backdrop;
 }

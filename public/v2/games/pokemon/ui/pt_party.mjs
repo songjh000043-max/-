@@ -81,7 +81,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
       className: 'pk-ptc-mon',
       title: grip ? '끌어서 순서 바꾸기' : null,
       dataset: { pkGrip: grip ? '1' : null },
-    }, [ptBall(open), partyIcon(db, mon), held ? ptHoldMark(held.nameKo) : null]),
+    }, [ptBall(open), partyIcon(db, mon), held ? ptHoldMark(held) : null]),
     el('span', { className: 'pk-ptc-name' }, [
       label,
       egg ? null : ptGender(mon.gender),
@@ -186,7 +186,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
     const mon = party[idx];
     return ptMenu(`${slotName(db, mon)} 메뉴`, [
       ['능력치를 본다', { dataset: { pkPartyDetail: idx }, onClick: () => detail.open(mon) }],
-      ['순서바꾸기', { dataset: { pkPartyCmd: 'swap' }, disabled: !canDrag, onClick: () => choose(mon, { swap: true }) }],
+      ['순서를 바꾼다', { dataset: { pkPartyCmd: 'swap' }, disabled: !canDrag, onClick: () => choose(mon, { swap: true }) }],
       ['지닌 물건', { dataset: { pkPartyCmd: 'item' }, disabled: isEggMon(mon), onClick: () => detail.open(mon, { giving: true }) }],
       ['그만두다', { dataset: { pkPartyCmd: 'cancel' }, onClick: () => choose(null) }],
     ]);
@@ -200,7 +200,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
       );
     } else if (swapping) {
       desk.replaceChildren(
-        ptSay('어디로 바꿀까요?'),
+        ptSay('누구와 자리를 바꿀까요?'),
         ptRound('돌아가기', { dataset: { pkPartyCmd: 'swap-cancel' }, onClick: () => choose(picked) }),
       );
     } else {
@@ -264,7 +264,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   backdrop.pkEscape = () => {
     if (dnd.cancel()) return true;
     if (detail.isOpen) {
-      detail.close();
+      detail.escape();
       return true;
     }
     if (!picked) return false;

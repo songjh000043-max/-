@@ -1,4 +1,4 @@
-/** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 지닌 포켓몬 서랍, 손 커서와 메뉴, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
+/** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 늘 보이는 지닌 포켓몬, 메뉴 창, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
 import { test, expect } from '@playwright/test';
 import { createEmptyRegionState, giveHeldItem, normalizeRegionState, swapHeldItems, takeHeldItem } from '../../public/v2/games/pokemon/engine/state.mjs';
 
@@ -78,9 +78,8 @@ const parts = (page) => {
     box: (i) => pc.locator(`.pk-pcx-slot[data-pk-slot="${i}"]`),
     party: (i) => pc.locator(`.pk-pcx-pslot[data-pk-idx="${i}"]`),
     bag: (slug) => pc.locator(`[data-pk-pc-item="${slug}"]`),
-    menu: pc.locator('.pk-pcx-menu:not(.pk-pcx-sortmenu)'),
+    menu: pc.locator('.pk-ptp-menu'),
     pick: (id) => pc.locator(`[data-pk-pc-menu="${id}"]`),
-    hand: pc.locator('.pk-pcx-hand'),
   };
 };
 const center = async (node) => {
@@ -97,7 +96,7 @@ async function drag(page, from, to) {
   await page.mouse.up();
 }
 
-test('6×5 박스, 모드마다 다른 머리 색, 벽지 0건, 신오 PC와 전국 PC', async ({ page }) => {
+test('6×5 박스, 버튼은 한 가지 모양, 벽지 0건, 신오 PC와 전국 PC', async ({ page }) => {
   const wallpapers = [];
   page.on('request', (r) => /wallpaper/i.test(r.url()) && wallpapers.push(r.url()));
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -109,40 +108,45 @@ test('6×5 박스, 모드마다 다른 머리 색, 벽지 0건, 신오 PC와 전
     return { cols: new Set(cells.map((c) => Math.round(c.left))).size, rows: new Set(cells.map((c) => Math.round(c.top))).size, order: cells[6].top > cells[5].top && cells[5].left > cells[0].left };
   });
   expect(grid).toEqual({ cols: 6, rows: 5, order: true });
-  // Two parts: the preview takes about a third, the box the rest. No third column, no stat card.
+  // The preview takes about a third, the box the middle, the party the right. No stat card.
   const [card, boxRect, window] = await Promise.all([pc.locator('.pk-pcx-cardslot'), pc.locator('.pk-pcx-box'), panel].map((n) => n.boundingBox()));
   expect(card.width / window.width).toBeGreaterThan(0.26);
   expect(card.width / window.width).toBeLessThan(0.36);
   expect(boxRect.x).toBeGreaterThan(card.x + card.width);
-  expect(boxRect.x + boxRect.width).toBeGreaterThan(window.x + window.width - 24);
+  const seats = await pc.locator('.pk-pcx-party').boundingBox();
+  expect(seats.x).toBeGreaterThanOrEqual(boxRect.x + boxRect.width);
+  expect(seats.x + seats.width).toBeGreaterThan(window.x + window.width - 24);
   await expect(pc.locator('.pk-evcard, [data-pk-ev], [data-pk-iv], [data-pk-move]')).toHaveCount(0);
-  await expect(party(0)).toBeHidden();
+  await expect(party(0)).toBeVisible();
 
-  // The mode bar's colour and the glove follow the mode; nothing below the bar moves.
-  const rows = [];
+  // Only the pressed button tells the mode; nothing below the bar moves.
   for (const id of ['move', 'items', 'multi']) {
     if (id !== 'move') await tool(id).click();
     await expect(panel).toHaveAttribute('data-pk-pc-tool-mode', id);
     await expect(tool(id)).toHaveAttribute('aria-pressed', 'true');
     const at = await pc.locator('.pk-pcx-box').boundingBox();
     expect(at).toEqual(boxRect);
-    rows.push(await pc.locator('.pk-pcx-hand').evaluate((el) => [getComputedStyle(el, '::after').backgroundPositionY, getComputedStyle(el.closest('.pk-pcx').querySelector('.pk-pcx-top')).backgroundImage].join()));
     await shot(page, `pc-mode-${id}`);
   }
-  expect(rows[0].split(',')[0]).toBe('0px');
-  expect(rows[1].split(',')[0]).toBe('-56px');
-  expect(rows[2].split(',')[0]).toBe('-112px');
-  expect(rows[1]).toContain('rgb(247, 214, 107)');
   // Escape steps back: mode first, then the window.
   await page.keyboard.press('Escape');
   await expect(panel).toHaveAttribute('data-pk-pc-tool-mode', 'move');
   await expect(pc).toBeVisible();
+  // Every button of the PC is the common one: same height, same letters, two looks (resting / pressed).
+  const buttons = await pc.locator('.pk-pcx .pk-pt-btn:visible').evaluateAll((list) => list.map((n) => {
+    const cs = getComputedStyle(n);
+    return { h: n.getBoundingClientRect().height, font: cs.fontSize, look: [n.getAttribute('aria-pressed') === 'true', n.disabled, cs.color, cs.backgroundImage, cs.backgroundColor, cs.clipPath, cs.transform].join() };
+  }));
+  expect(new Set(buttons.map((b) => `${b.h} ${b.font}`))).toEqual(new Set(['40 14px']));
+  expect(new Set(buttons.map((b) => b.look)).size).toBe(2);
+  // No hand art and no hand cursor; the chosen place has a frame.
+  expect(await pc.evaluate((root) => [root, ...root.querySelectorAll('*')].filter((n) => /pointer|grab/.test(getComputedStyle(n).cursor) || /hands/.test(getComputedStyle(n, '::after').backgroundImage)).length)).toBe(0);
+  expect(await pc.locator('.pk-pcx-slot.is-selected').evaluate((n) => getComputedStyle(n, '::after').borderTopWidth)).toBe('3px');
 
   await expect(pc.getByText(/벽지|배경/)).toHaveCount(0);
   await expect(pc.locator('[data-pk-pc*="wallpaper"], [class*="wallpaper"]')).toHaveCount(0);
 
   // An egg never tells what is inside.
-  await tool('party').click();
   for (const egg of [box(2), party(2)]) {
     await egg.click();
     await expect(egg).toHaveAttribute('aria-label', '알');
@@ -150,8 +154,8 @@ test('6×5 박스, 모드마다 다른 머리 색, 벽지 0건, 신오 PC와 전
     await expect(info).toHaveAttribute('data-pk-egg', '1');
     await expect(info.locator('.pk-pcx-monname')).toHaveText('알');
     await expect(info).not.toContainText(/리오르|격투|Lv\.|♂|♀/);
-    await expect(pc.locator('.pk-pcx-menu').first()).not.toContainText(/리오르|격투/);
-    await expect(pc.locator('.pk-pcx-menuitem', { hasText: '이동한다' })).toBeVisible();
+    await expect(pc.locator('.pk-ptp-menu')).not.toContainText(/리오르|격투/);
+    await expect(pc.locator('.pk-ptp-cmd', { hasText: '이동한다' })).toBeVisible();
     await page.keyboard.press('Escape');
   }
 
@@ -163,12 +167,15 @@ test('6×5 박스, 모드마다 다른 머리 색, 벽지 0건, 신오 PC와 전
   await expect(tool('multi')).toBeDisabled();
   await expect(pc.locator('.pk-pcx-items')).toBeHidden();
   await expect(pc).toContainText('전국 PC는 아직 잠겨 있어요');
+  // The party keeps its place beside the bank.
+  await expect(party(0)).toBeVisible();
+  expect(await pc.locator('.pk-pcx-party').boundingBox()).toEqual(seats);
   await pc.locator('[data-pk-pc-mode="region"]').click();
   await expect(tool('items')).toBeEnabled();
   expect(wallpapers).toEqual([]);
 });
 
-test('포켓몬 정리: 박스↔파티, ◀▶, 박스 이름, 박스 일람', async ({ page }) => {
+test('포켓몬 정리: 박스↔파티, ◀▶, 박스 이름, 박스 목록', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   const { pc, tool, box, party } = parts(page);
@@ -176,7 +183,6 @@ test('포켓몬 정리: 박스↔파티, ◀▶, 박스 이름, 박스 일람', 
     const rs = await region(page);
     return { party: rs.party.map((m) => m.key), box: rs.boxes[0].slice(0, 4).map((m) => m?.key || null) };
   };
-  await tool('party').click();
   await drag(page, box(0), party(1));
   await expect.poll(keys).toEqual({ party: ['445', '387', '447'], box: ['398', '396', '447', null] });
   await drag(page, party(1), box(3));
@@ -189,14 +195,14 @@ test('포켓몬 정리: 박스↔파티, ◀▶, 박스 이름, 박스 일람', 
   await drag(page, party(1), pc.locator('.pk-pcx-title'));
   await expect.poll(async () => (await region(page)).boxes[0][0]?.isEgg).toBe(true);
   await tool('boxes').click();
-  await expect(tool('boxes')).toHaveText('박스 일람');
+  await expect(tool('boxes')).toHaveText('박스 목록');
   await expect(pc.locator('.pk-pcx-boxcell')).toHaveCount(18);
   await shot(page, 'pc-boxes');
   await drag(page, box(3), pc.locator('.pk-pcx-boxcell[data-pk-box="4"]'));
   await expect.poll(async () => (await region(page)).boxes[4][0]?.key).toBe('387');
 });
 
-test('지닌 물건 정리: 주기, 옮기기·맞바꾸기, 빼기를 끌기와 누르기로 하고 저장된다', async ({ page }) => {
+test('지닌 물건 정리: 건네기, 옮기기·맞바꾸기, 빼기를 끌기와 누르기로 하고 저장된다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   const { pc, tool, box, party, bag } = parts(page);
@@ -205,8 +211,7 @@ test('지닌 물건 정리: 주기, 옮기기·맞바꾸기, 빼기를 끌기와
     return [rs.party[0].heldItem, rs.party[1].heldItem, rs.boxes[0][0].heldItem, rs.boxes[0][1].heldItem].map((v) => v || null);
   };
   await tool('items').click();
-  await tool('party').click();
-  await expect(bag('potion')).toHaveCount(0);
+  await expect(bag('potion')).toBeVisible();
   const faded = (slot) => slot.locator('.pk-pcx-icon').evaluate((el) => Number(getComputedStyle(el).opacity));
   expect(await faded(box(0))).toBeLessThan(0.6);
   expect(await faded(box(1))).toBe(1);
@@ -248,26 +253,21 @@ test('지닌 물건 정리: 주기, 옮기기·맞바꾸기, 빼기를 끌기와
   expect((await region(page)).bag['sitrus-berry']).toBe(1);
   // Escape drops the picked-up item before it leaves the mode.
   await page.keyboard.press('Escape');
-  await expect(tool('item-msg')).toHaveText('옮길 도구를 선택하세요.');
+  await expect(tool('item-msg')).toHaveText('옮길 도구를 골라 주세요.');
   await expect(pc.locator('.pk-pcx-modal')).toHaveAttribute('data-pk-pc-tool-mode', 'items');
   await shot(page, 'pc-items-after');
   await expect.poll(() => saved(page)).toContain('"heldItem":"charcoal"');
 });
 
-test('서랍: 눌러서·끌어 올려서 열리고, 2×3이 엇갈리며, 박스를 가리지 않는다', async ({ page }) => {
+test('지닌 포켓몬: 여는 버튼 없이 박스 옆에 늘 보이고, 2×3이 엇갈리며, 빈 칸으로 끌어 넣는다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   const { pc, panel, tool, box, party, bag } = parts(page);
-  await expect(tool('party')).toContainText('지닌 포켓몬');
-  await expect(tool('party')).toContainText('(3/6)');
-  // Hold a Pokémon over the key: the drawer comes out, and the same drag goes on to a seat.
-  await page.mouse.move(...await center(box(0)));
-  await page.mouse.down();
-  await page.mouse.move(...await center(tool('party')), { steps: 8 });
-  await expect(party(3)).toBeVisible();
-  await expect(page.locator('.pk-drag-ghost .pk-pcx-fist')).toBeVisible();
-  await page.mouse.move(...await center(party(3)), { steps: 8 });
-  await page.mouse.up();
+  await expect(pc.locator('[data-pk-pc="party"], [data-pk-pc="party-close"]')).toHaveCount(0);
+  await expect(pc.locator('.pk-pcx-party')).toContainText('3 / 6');
+  await expect(party(5)).toBeVisible();
+  // An empty place of the party takes a Pokémon at the end.
+  await drag(page, box(0), party(3));
   await expect.poll(async () => (await region(page)).party.map((m) => m.key)).toEqual(['445', '398', '447', '387']);
   const seats = await pc.locator('.pk-pcx-pslot').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
   expect(new Set(seats.map(([x]) => x)).size).toBe(2);
@@ -277,10 +277,10 @@ test('서랍: 눌러서·끌어 올려서 열리고, 2×3이 엇갈리며, 박�
   }
   const grid = await pc.locator('.pk-pcx-grid').boundingBox();
   expect((await pc.locator('.pk-pcx-party').boundingBox()).x).toBeGreaterThan(grid.x + grid.width);
-  await shot(page, 'pc-drawer');
-  // Straight onto the key: the end of the party. A full party refuses.
-  await drag(page, box(1), tool('party'));
+  await shot(page, 'pc-party');
+  await drag(page, box(1), party(5));
   await expect.poll(async () => (await region(page)).party.at(-1).key).toBe('396');
+  // A full party takes nobody from the menu.
   await page.evaluate(async () => {
     const save = window.__pkDebug.getState();
     save.regions.sinnoh.party.push(structuredClone(save.regions.sinnoh.party[0]));
@@ -288,34 +288,70 @@ test('서랍: 눌러서·끌어 올려서 열리고, 2×3이 엇갈리며, 박�
     await window.__pkDebug.setState(save);
   });
   if (!(await pc.isVisible())) await page.locator('[data-menu="pc"]').first().click();
-  await drag(page, box(5), tool('party'));
-  await expect(pc.locator('.pk-notice')).toContainText('파티가 가득 찼어요');
-  expect((await region(page)).party).toHaveLength(6);
-  // An item over the key opens it too.
+  await box(5).click();
+  await expect(pc.locator('[data-pk-pc-menu="withdraw"]')).toBeDisabled();
+  await expect(pc.locator('[data-pk-pc-menu="withdraw"]')).toHaveText('파티가 가득 찼어요');
   await page.keyboard.press('Escape');
-  if (!(await pc.isVisible())) await page.locator('[data-menu="pc"]').first().click();
-  await expect(party(0)).toBeHidden();
+  expect((await region(page)).party).toHaveLength(6);
   await tool('items').click();
-  await page.mouse.move(...await center(bag('charcoal')));
-  await page.mouse.down();
-  await page.mouse.move(...await center(tool('party')), { steps: 8 });
-  await expect(party(1)).toBeVisible();
-  await page.mouse.move(...await center(party(1)), { steps: 8 });
-  await page.mouse.up();
+  await drag(page, bag('charcoal'), party(1));
   await expect.poll(async () => (await region(page)).party[1].heldItem).toBe('charcoal');
   await expect(panel).toHaveAttribute('data-pk-pc-tool-mode', 'items');
 });
 
-test('메뉴와 손 커서: 여섯 동작, 이동한다로 집어 놓기, 마킹, 이름, 정렬, 검색, 다중 선택', async ({ page }) => {
+test('메뉴 창: 방향키로 고르고, 바깥을 누르거나 Escape로 한 단계씩 닫히며, 도구를 바꿀 때 한 번 묻는다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
-  const { pc, tool, box, party, menu, pick, hand } = parts(page);
+  const { pc, tool, box, menu, pick } = parts(page);
+  const at = async () => { const mon = (await region(page)).boxes[0][1]; return [mon.heldItem, (await region(page)).bag['sitrus-berry'] || 0]; };
+  await box(1).click();
+  await expect(pick('lift')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(pick('detail')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(pick('cancel')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  await expect(box(1)).toBeFocused();
+  await box(1).click();
+  await pc.locator('.pk-pcx-title').click({ position: { x: 4, y: 4 } });
+  await expect(menu).toHaveCount(0);
+  // Each step back closes one window.
+  await box(1).click();
+  await pick('give-item').click();
+  await expect(menu.locator('.pk-ptp-cmd')).toHaveText(['가방에 넣는다', /목탄/, /오랭열매/, /상처약/, '그만두다']);
+  await menu.locator('[data-pk-pc-give="potion"]').click();
+  await expect(menu).toContainText('찌르꼬는 이미 자뭉열매를 지니고 있어요. 상처약으로 바꿀까요?');
+  await page.keyboard.press('Escape');
+  await expect(pick('give-item')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(pc).toBeVisible();
+  expect(await at()).toEqual(['sitrus-berry', 0]);
+  await box(1).click();
+  await pick('give-item').click();
+  await menu.locator('[data-pk-pc-give="potion"]').click();
+  await pc.locator('[data-pk-swap="yes"]').click();
+  await expect.poll(at).toEqual(['potion', 1]);
+  // 정렬 is the same window, over its button.
+  await tool('sort').click();
+  await expect(menu).toBeVisible();
+  const [pop, key] = [await menu.boundingBox(), await tool('sort').boundingBox()];
+  expect(pop.y + pop.height).toBeLessThanOrEqual(key.y);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(pc).toBeVisible();
+});
+
+test('메뉴: 여섯 동작, 이동한다로 집어 놓기, 마킹, 이름, 정렬, 검색, 다중 선택', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  const { pc, tool, box, party, menu, pick } = parts(page);
   const slots = async (i) => (await region(page)).boxes[i].map((m) => m?.key || null);
-  await box(1).hover();
-  await expect(hand).toHaveAttribute('data-pk-hand', 'point');
   const before = await pc.locator('.pk-pcx-grid').boundingBox();
   await box(1).click();
-  await expect(menu.locator('.pk-pcx-menuitem')).toHaveText(['이동한다', '능력치를 본다', '파티로 꺼내기', '지닌 물건', '마킹', '놓아준다', '그만두다']);
+  await expect(menu.locator('.pk-ptp-cmd')).toHaveText(['이동한다', '능력치를 본다', '파티로 데려온다', '지닌 물건', '마킹', '놓아준다', '그만두다']);
   expect(await pc.locator('.pk-pcx-grid').boundingBox()).toEqual(before);
   await shot(page, 'pc-menu');
   // The same slot closes the menu, 그만두다 and Escape as well.
@@ -325,14 +361,14 @@ test('메뉴와 손 커서: 여섯 동작, 이동한다로 집어 놓기, 마킹
   await pick('cancel').click();
   await expect(menu).toBeHidden();
 
-  // 이동한다: fist → another page → empty place; Escape and 그만두다 put it back.
+  // 이동한다: lifted → another page → empty place; Escape and 그만두다 put it back.
   await box(0).click();
   await pick('lift').click();
-  await expect(hand).toHaveAttribute('data-pk-hand', 'fist');
-  await expect(hand.locator('.pk-pcx-carrymon')).toBeVisible();
+  await expect(box(0)).toHaveClass(/is-lifted/);
+  await expect(pc.locator('.pk-pcx-holdicon')).toBeVisible();
   await expect(tool('hold-msg')).toHaveText('모부기를 어디로 옮길까요?');
   await page.keyboard.press('Escape');
-  await expect(hand).toHaveAttribute('data-pk-hand', 'point');
+  await expect(pc.locator('.is-lifted')).toHaveCount(0);
   await box(0).click();
   await pick('lift').click();
   await tool('hold-cancel').click();
@@ -340,17 +376,16 @@ test('메뉴와 손 커서: 여섯 동작, 이동한다로 집어 놓기, 마킹
   await box(0).click();
   await pick('lift').click();
   await pc.getByRole('button', { name: '다음 박스' }).click();
-  await expect(hand).toHaveAttribute('data-pk-hand', 'fist');
+  await expect(tool('hold-msg')).toBeVisible();
   await box(7).hover();
   await shot(page, 'pc-lift');
   await box(7).click();
   await expect.poll(async () => (await slots(1))[7]).toBe('387');
-  await expect(hand).toHaveAttribute('data-pk-hand', 'point');
+  await expect(tool('hold-msg')).toHaveCount(0);
   expect((await slots(0))[0]).toBe(null);
-  // Exchange with a party member through the drawer.
+  // Exchange with a party member.
   await box(7).click();
   await pick('lift').click();
-  await tool('party').click();
   await party(1).click();
   await expect.poll(async () => [(await region(page)).party[1].key, (await slots(1))[7]]).toEqual(['387', '398']);
 
@@ -402,8 +437,7 @@ test('놓아준다는 두 번 묻고, 싸울 수 있는 마지막 포켓몬은 �
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 900, height: 700 });
   await open(page);
-  const { pc, tool, box, party, pick, hand } = parts(page);
-  expect(await hand.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe('none');
+  const { pc, tool, box, party, pick } = parts(page);
   await box(1).click();
   await pick('release').click();
   const ask = pc.getByRole('alertdialog');
@@ -417,7 +451,6 @@ test('놓아준다는 두 번 묻고, 싸울 수 있는 마지막 포켓몬은 �
   await tool('release-confirm').click();
   await expect.poll(async () => (await region(page)).boxes[0][1]).toBe(null);
   // 찌르호크 leaves; then only 한카리아스 and the egg are left.
-  await tool('party').click();
   await party(1).click();
   await pick('deposit').click();
   await expect.poll(async () => (await region(page)).party.length).toBe(2);
@@ -468,14 +501,11 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await shot(page, `pc-phone-${width}`);
 
     const top = () => pc.locator('.pk-modal-body').evaluate((el) => el.scrollTop);
-    await tool('party').tap();
-    await noOverflow('party');
-    // The drawer covers no place of the box and is on screen together with it.
-    expect((await box(0).boundingBox()).y).toBe(cell.y);
+    // The whole party stands under the box on the first screen.
     const seat = await party(0).boundingBox();
     expect(seat.y).toBeGreaterThan(last.y + last.height);
-    expect((await party(3).boundingBox()).y + 20).toBeLessThan(height);
-    await shot(page, `pc-phone-party-${width}`);
+    const lowest = await party(5).boundingBox();
+    expect(lowest.y + lowest.height).toBeLessThan(height - 8);
     await touchDrag(await center(box(0)), await center(party(1)));
     await expect.poll(async () => (await region(page)).party[1].key).toBe('387');
     expect(await top()).toBe(0);
@@ -494,7 +524,7 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await note.evaluate((el) => { el.style.width = ''; });
     await expect(pc.locator('.pk-pcx-modal')).toHaveAttribute('data-pk-pc-tool-mode', 'items');
     await noOverflow('items');
-    // Box, bag and drawer are on screen together even in the lowest window.
+    // Box, bag and party are on screen together even in the lowest window.
     const view = await pc.locator('.pk-modal-body').boundingBox();
     expect((await box(0).boundingBox()).y).toBeGreaterThanOrEqual(view.y);
     const lastSeat = await party(5).boundingBox();
@@ -512,7 +542,7 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await noOverflow('search');
     await tool('filter').tap();
     await box(1).tap();
-    const pop = await pc.locator('.pk-pcx-menu:not(.pk-pcx-sortmenu)').boundingBox();
+    const pop = await pc.locator('.pk-ptp-menu').boundingBox();
     expect(pop.x).toBeGreaterThanOrEqual(0);
     expect(pop.x + pop.width).toBeLessThanOrEqual(width);
     expect(pop.y + pop.height).toBeLessThanOrEqual(height);
