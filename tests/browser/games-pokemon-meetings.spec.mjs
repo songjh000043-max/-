@@ -240,6 +240,22 @@ test('예전 저장: 읽던 줄에서 그대로 이어지고, 다 들은 이야�
   }
 });
 
+test('지금 저장: 어느 곳 어느 줄에서 저장해도 불러온 뒤 그 줄 그대로다', () => {
+  for (const [i, id] of chain.entries()) {
+    const s = stage(id);
+    for (const [list, at] of [['dialogues', (n) => ({ dialogueIdx: n })], ['afterDialogues', (n) => ({ ...ALL, afterDialogueIdx: n })]]) {
+      for (let n = 0; n <= (s[list] || []).length; n += 1) {
+        const rs = { ...save(chain[i - 1] || id, id), storyRev: STORY_REV };
+        rs.completedStages = rs.completedStages.filter((x) => x !== id);
+        rs.stageProgress = { ...createEmptyRegionState('sinnoh').stageProgress, ...rs.stageProgress, ...at(n) };
+        const back = normalizeRegionState(rs);
+        expect([back.stageId, back.stageProgress, back.stageProgressMemo, back.completedStages], `${id} ${list} ${n}`)
+          .toEqual([rs.stageId, rs.stageProgress, rs.stageProgressMemo, rs.completedStages]);
+      }
+    }
+  }
+});
+
 test('예전 저장: 새로 생긴 곳을 이미 지났다면 지나온 것으로 치고, 어디에도 갇히지 않는다', () => {
   const none = (rs, drop) => ({ ...rs, storyRev: 7, completedStages: rs.completedStages.filter((id) => !drop.includes(id)) });
   const NEW = ['ch05_wayward_cave', 'ch14_home_lab', 'pg_home', 'pg_victory_road_marley'];

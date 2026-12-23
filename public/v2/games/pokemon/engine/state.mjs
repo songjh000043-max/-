@@ -806,9 +806,9 @@ function mergeRegionState(regionId, raw) {
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';
   const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];
-  if (!merged.completedStages.includes(island) && oldProgress?.afterDialogueIdx >= 4) {
+  // (Since rev 9 that ending has six lines of its own; `fillStoryGaps` marks the older four as heard.)
+  if ((Number(raw.storyRev) || 1) < 9 && !merged.completedStages.includes(island) && oldProgress?.afterDialogueIdx >= 4) {
     merged.stageProgressMemo.ch09_canalave_library = { dialogueIdx: oldProgress.afterDialogueIdx - 4 };
-    oldProgress.afterDialogueIdx = 3;
   }
   migrateStoryLayout(merged, raw);
   giveKeyItems(merged);
