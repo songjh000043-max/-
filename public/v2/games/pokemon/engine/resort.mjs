@@ -6,7 +6,7 @@
 import { createMon } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { safariDateStamp } from './safari.mjs';
-import { EV_TOTAL_MAX, STAT_KEYS } from './state.mjs';
+import { DEFAULT_RIVAL_NAME, EV_TOTAL_MAX, STAT_KEYS } from './state.mjs';
 
 export const RESORT_PLACE = '리조트에리어';
 
@@ -74,7 +74,7 @@ export const GUESTS = Object.freeze([
   { id: 'rowan', nameKo: '마박사', roleKo: '포켓몬 박사', sprite: 'trainers/rowan.png', gift: ['ultra-ball', 2],
     lines: ['으흠! 자네가 이런 집을 얻다니 나도 기쁘구먼.', '도감 조사는 쉬엄쉬엄 하게. 이건 연구에 보태고.'],
     fav: ['bookshelf', '좋은 책이 많군. 진화 연구서도 한 권 두게나.'] },
-  { id: 'barry', nameKo: '용식', roleKo: '라이벌', sprite: 'trainers/rival.png', gift: 1000,
+  { id: 'barry', nameKo: '라이벌', roleKo: '라이벌', sprite: 'trainers/rival.png', gift: 1000,
     lines: ['뭐야 뭐야! 이런 별장이 있으면 빨리 말했어야지!', '1분만 쉬고 다시 수행하러 갈 거야! 진짜야!'],
     fav: ['bigsofa', '이 소파, 뛰어들어도 돼? 벌써 뛰어들었지만!'] },
   { id: 'partner', nameKo: '빛나', roleKo: '박사님의 조수', sprite: 'trainers/dawn_pt.png', gift: ['hyper-potion', 1],
@@ -228,6 +228,7 @@ function syncGuestDay(r, now) {
 export function guestInfo(rs, id) {
   const base = GUEST_BY_ID.get(id);
   const girl = ['f', 'female', 'girl'].includes(String(rs?.playerGender || '').toLowerCase());
+  if (id === 'barry') return { ...base, nameKo: rs?.rivalName || DEFAULT_RIVAL_NAME };
   return id === 'partner' && girl ? { ...base, ...LUCAS } : base;
 }
 

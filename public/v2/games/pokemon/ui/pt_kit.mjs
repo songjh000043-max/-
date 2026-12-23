@@ -1,7 +1,8 @@
 // Platinum parts shared by the party, bag, PC and detail screens (styles: pt_kit_style.mjs).
 // Their colours are the game's own and stay the same in the light and the dark theme.
 
-import { STATUS_META, assetUrl, createModal, el, getTypeKo, monHp } from './menu_kit.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { STATUS_META, assetUrl, createModal, el, getTypeKo, itemImg, monHp } from './menu_kit.mjs';
 
 const art = (rel) => `url("${assetUrl(rel)}")`;
 
@@ -26,9 +27,16 @@ export function ptMessage(text, props = {}) {
   return el('div', { ...props, className: `pk-pt-msg ${props.className || ''}`.trim() }, [el('span', { text })]);
 }
 
-/** White window with one command per line and the ▶ cursor: the one menu window of the game. `rows`: [text, props]. */
-export const ptMenu = (label, rows, { cls = '' } = {}) => el('div', { className: `pk-ptp-menu pk-pt-win ${cls}`.trim(), role: 'group', 'aria-label': label },
-  rows.filter(Boolean).map(([text, props]) => el('button', { type: 'button', className: 'pk-ptp-cmd', text, ...props })));
+/**
+ * White window with one command per line and the ▶ cursor: the one menu window of the game. `rows`: [text, props, parts],
+ * where `parts` may add an `icon` before and a `tail` after the text. `say` is a question on top of the commands.
+ */
+export const ptMenu = (label, rows, { cls = '', say = '' } = {}) => el('div', { className: `pk-ptp-menu pk-pt-win ${cls}`.trim(), role: 'group', 'aria-label': label }, [
+  say ? el('p', { className: 'pk-ptp-ask', text: say }) : null,
+  ...rows.filter(Boolean).map(([text, props, { icon, tail } = {}]) => (icon || tail
+    ? el('button', { type: 'button', ...props, className: `pk-ptp-cmd has-parts ${props?.className || ''}`.trim() }, [icon || null, el('span', { text }), tail ? el('small', { text: tail }) : null])
+    : el('button', { type: 'button', ...props, className: `pk-ptp-cmd ${props?.className || ''}`.trim(), text }))),
+]);
 
 /** The message window of the field: "포켓몬을 선택해 주세요." */
 export const ptSay = (text, props = {}) => el('div', { className: 'pk-ptp-say pk-pt-talk', role: 'status', ...props }, [el('span', { text })]);
@@ -39,17 +47,18 @@ export const ptRound = (text, props = {}) => el('button', { type: 'button', ...p
 /**
  * `ptMenu` floating beside `anchor`, inside `host` (a positioned box: the modal panel). ▲▼ walk through it, a press
  * outside closes it and gives the focus back to `anchor`. Rows close it before they run, unless `keep: true` is in their
- * props. Returns `{ node, close, place }`; the screen's `pkEscape` should call `close()` (true when it was open).
+ * props. `at` picks the focused row, `above` opens it over the anchor. Returns `{ node, close, place }`; the screen's `pkEscape` should call `close()` (true when
+ * it was open).
  */
-export function openPtMenu({ host, anchor, label, rows, cls = '', focus = true, onClose }) {
+export function openPtMenu({ host, anchor, label, rows, say = '', cls = '', focus = true, at = 0, above = false, onClose }) {
   let open = true;
-  const node = ptMenu(label, rows.filter(Boolean).map(([text, { onClick, keep = false, ...props } = {}]) => [text, {
+  const node = ptMenu(label, rows.filter(Boolean).map(([text, { onClick, keep = false, ...props } = {}, parts]) => [text, {
     ...props,
     onClick: (ev) => {
       if (!keep) close();
       onClick?.(ev);
     },
-  }]), { cls: `pk-pt-float ${cls}`.trim() });
+  }, parts]), { cls: `pk-pt-float ${cls}`.trim(), say });
 
   function outside(ev) {
     if (node.contains(ev.target)) return;
@@ -83,7 +92,8 @@ export function openPtMenu({ host, anchor, label, rows, cls = '', focus = true, 
     const h = node.offsetHeight;
     let x = a.right + 4;
     if (x + w > box.right - pad) x = a.left - w - 4 >= box.left + pad ? a.left - w - 4 : box.right - pad - w;
-    const y = Math.min(a.top, box.bottom - pad - h);
+    if (above) x = Math.min(a.left, box.right - pad - w);
+    const y = above ? a.top - h - 4 : Math.min(a.top, box.bottom - pad - h);
     node.style.left = `${Math.round(Math.max(pad, x - box.left) - host.clientLeft)}px`;
     node.style.top = `${Math.round(Math.max(pad, y - box.top) - host.clientTop)}px`;
   }
@@ -99,8 +109,27 @@ export function openPtMenu({ host, anchor, label, rows, cls = '', focus = true, 
   host.append(node);
   place();
   document.addEventListener('pointerdown', outside, true);
-  if (focus) node.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  if (focus) {
+    const items = [...node.querySelectorAll('button:not(:disabled)')];
+    (items[at] || items[0])?.focus({ preventScroll: true });
+  }
   return { node, close, place };
+}
+
+/** Before an item takes the place of the one a Pokémon already holds. */
+export const askHeldSwap = ({ who, held, item, onYes, ...menu }) => openPtMenu({
+  ...menu,
+  label: '지닌 물건 바꾸기',
+  say: `${withJosa(who, '은', '는')} 이미 ${withJosa(held, '을', '를')} 지니고 있어요. ${withJosa(item, '으로', '로')} 바꿀까요?`,
+  rows: [['바꾼다', { dataset: { pkSwap: 'yes' }, onClick: onYes }], ['그만두다', { dataset: { pkSwap: 'no' } }]],
+});
+
+/** Plain gauge in the bezel of the HP bar. Any value above 0 shows at least a sliver; `tone`: 'iv' | 'ev' | 'egg'. */
+export function ptGauge(pct, tone = '', props = {}) {
+  const width = Math.max(0, Math.min(100, Number(pct) || 0));
+  return el('span', { 'aria-hidden': 'true', ...props, className: `pk-pt-gauge is-plain ${tone ? `is-${tone}` : ''}`.trim() }, [
+    el('span', { className: 'pk-pt-gauge-track' }, [el('i', { style: { width: width ? `max(2px, ${width}%)` : '0' } })]),
+  ]);
 }
 
 /** Gen 4 HP bar: gold HP label, dark bezel, green / yellow / red gauge, `cur / max` on the right. */
@@ -156,18 +185,10 @@ export function ptType(db, type) {
 
 const CATEGORY_NAME = { physical: '물리', special: '특수', status: '변화' };
 
-/** The 32×16 물리 / 특수 / 변화 icon of the move page. */
+/** Small 물리 / 특수 / 변화 badge of a move. */
 export function ptCategory(category) {
   const name = CATEGORY_NAME[category];
-  if (!name) return null;
-  return el('span', {
-    className: 'pk-pt-cat',
-    role: 'img',
-    title: name,
-    'aria-label': name,
-    dataset: { pkCategory: category },
-    style: { backgroundImage: art(`ui/summary/cat_${category}.png`) },
-  });
+  return name ? el('span', { className: 'pk-pt-cat', dataset: { pkCategory: category }, text: name }) : null;
 }
 
 /** Party Poké Ball: closed, or open for the chosen Pokémon. */
@@ -179,13 +200,7 @@ export function ptBall(open = false) {
   });
 }
 
-/** Small "holds an item" mark of the party menu. */
-export function ptHoldMark(name = '') {
-  return el('span', {
-    className: 'pk-pt-hold',
-    role: 'img',
-    title: name || null,
-    'aria-label': name ? `지닌 도구 ${name}` : '도구를 지님',
-    style: { backgroundImage: art('ui/party/hold_icons.png') },
-  });
+/** The held item itself, small, beside its Pokémon. */
+export function ptHoldMark(item) {
+  return el('span', { className: 'pk-pt-hold', role: 'img', title: item.nameKo, 'aria-label': `지닌 물건 ${item.nameKo}` }, [itemImg(item, 24)]);
 }

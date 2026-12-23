@@ -23,6 +23,7 @@ import {
   statNature,
 } from './pokemon.mjs';
 import {
+  DEFAULT_RIVAL_NAME,
   getMonAt,
   markCaught,
   markSeen,
@@ -66,6 +67,47 @@ function consumeBagItem(regionState, itemSlug, qty = 1) {
   regionState.bag[itemSlug] -= qty;
   if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* The rival's name                                                    */
+/* ------------------------------------------------------------------ */
+
+const rivalTexts = new WeakMap();
+
+/** Every `{ holder, key, text }` of `root` whose text names the rival. */
+function findRivalTexts(root) {
+  const slots = [];
+  const walk = (holder) => {
+    for (const key of Object.keys(holder)) {
+      const v = holder[key];
+      if (typeof v === 'string') {
+        if (v.includes('{rival}')) slots.push({ holder, key, text: v });
+      } else if (v && typeof v === 'object') walk(v);
+    }
+  };
+  walk(root);
+  return slots;
+}
+
+/**
+ * Writes the rival's name into the story, world and map texts (`{rival}` in the data files), so every reader of
+ * `db` gets finished text. The templates are kept aside: a new name (or another save) is filled in again.
+ */
+export function syncRivalName(db, regionState) {
+  const name = regionState?.rivalName || DEFAULT_RIVAL_NAME;
+  for (const root of [db?.story, db?.world, db?.mapInfo]) {
+    if (!root) continue;
+    let state = rivalTexts.get(root);
+    if (!state) {
+      state = { name: null, slots: findRivalTexts(root) };
+      rivalTexts.set(root, state);
+    }
+    if (state.name === name) continue;
+    state.name = name;
+    for (const { holder, key, text } of state.slots) holder[key] = fillNames(text, { rival: name });
+  }
+  return name;
 }
 
 function freshStageProgress() {
@@ -209,7 +251,35 @@ export function resumeGym(db, rs, id) {
   return true;
 }
 
+/**
+ * Lines told around a battle (`stage.scenes`), read with the same controls as `dialogues`:
+ * `rival` / `boss` / `wildBoss` / `trainer:<idx>` come right before that battle, `rivalWon` / `rivalLost` right after
+ * it (`stageProgress.afterScene`), and `names` asks a player who never told a name before the starter is picked.
+ * How far each one was read is kept in `stageProgress.scenes`.
+ */
+function scenePhase(stage, prog, id) {
+  const lines = stage.scenes?.[id];
+  const current = prog.scenes?.[id] || 0;
+  if (!lines || current >= lines.length) return null;
+  return { phase: 'dialogue', scene: id, lines, labelKo: stage.nameKo, current, total: lines.length };
+}
+
+function setSceneLine(prog, id, idx) {
+  prog.scenes = { ...prog.scenes, [id]: idx };
+}
+
+/** The scene that stands before the battle (or starter choice) `next`, if it was not read yet. */
+function sceneBefore(stage, regionState, next) {
+  const { phase } = next;
+  if (isCompleted(regionState, stage.id)) return null;
+  const id = phase === 'starter' ? (regionState.playerName && regionState.playerName !== '트레이너' ? null : 'names')
+    : phase === 'boss' ? (next.rivalBattle ? 'rival' : 'boss')
+      : phase === 'trainer' ? `trainer:${next.trainerIdx}` : phase === 'wildBoss' ? phase : null;
+  return id && scenePhase(stage, ensureStageProgress(regionState), id);
+}
+
 export function getStageProgressSummary(db, regionState) {
+  syncRivalName(db, regionState);
   const stage = getStage(db, regionState?.stageId);
   const repelRemaining = regionState?.repelRemaining || 0;
   const repelActiveType = repelRemaining > 0 ? regionState?.repelActiveType || null : null;
@@ -237,7 +307,42 @@ export function getStageProgressSummary(db, regionState) {
     nextLabelKo: nextStage?.nameKo ?? null,
     road,
   };
-  return { ...common, ...summarizePhase(stage, regionState, road) };
+  const prog = ensureStageProgress(regionState);
+  const after = prog.afterScene && scenePhase(stage, prog, prog.afterScene);
+  if (after) return { ...common, ...after };
+  const now = summarizePhase(stage, regionState, road);
+  return { ...common, ...now, ...sceneBefore(stage, regionState, now) };
+}
+
+function rivalPhase(stage, regionState) {
+  return { phase: 'boss', labelKo: getStageRival(stage, regionState)?.nameKo || '라이벌', current: 0, total: 1, rivalBattle: true };
+}
+
+/** The rival of this stage with the team that answers the player's starter. */
+export function getStageRival(stage, regionState) {
+  const teams = stage?.starterRival;
+  return teams ? teams[regionState?.starterSlug || 'turtwig'] || Object.values(teams)[0] : null;
+}
+
+/** The first battle of all: losing it costs nothing and the story goes on. */
+function isFirstRivalBattle(stage) {
+  return stage?.type === 'starter';
+}
+
+/** `createBattle` options of the rival / boss battle waiting on this stage. */
+export function getBossBattle(regionState, summary) {
+  const { stage, rivalBattle } = summary;
+  const enemyTrainer = rivalBattle ? getStageRival(stage, regionState) : stage.boss;
+  if (!enemyTrainer) return null;
+  return {
+    kind: 'boss',
+    enemyTrainer,
+    bg: stage.bg,
+    enemyGround: stage.enemyGround,
+    playerGround: stage.playerGround,
+    stageId: stage.id,
+    ...(rivalBattle && isFirstRivalBattle(stage) ? { special: { kind: 'story', softLoss: true } } : {}),
+  };
 }
 
 function summarizePhase(stage, regionState, road) {
@@ -255,14 +360,13 @@ function summarizePhase(stage, regionState, road) {
     return { phase: 'visit', visit, labelKo: visit.label, current: 0, total: 1 };
   }
   if ((prog.dialogueIdx || 0) < dialogues.length) {
-    return { phase: 'dialogue', labelKo: stage.nameKo, current: prog.dialogueIdx || 0, total: dialogues.length };
+    return { phase: 'dialogue', lines: dialogues, labelKo: stage.nameKo, current: prog.dialogueIdx || 0, total: dialogues.length };
   }
   if (stage.type === 'starter' && !regionState.starterKey) {
     return { phase: 'starter', labelKo: '파트너 선택', current: 0, total: 1 };
   }
-  if (stage.type === 'starter' && stage.starterRival && !prog.rivalDone) {
-    return { phase: 'boss', labelKo: '라이벌 용식', current: 0, total: 1, rivalBattle: true };
-  }
+  // `rivalFirst`: the rival stops the player right at the entrance, before the wild grass and the trainers.
+  if ((stage.type === 'starter' || stage.rivalFirst) && stage.starterRival && !prog.rivalDone) return rivalPhase(stage, regionState);
 
   if (road && trainerIdx < trainers.length) {
     // `wildNeed` is the rolled count; saves without it (and fixed test states) use the even spread.
@@ -292,11 +396,7 @@ function summarizePhase(stage, regionState, road) {
     return { phase: 'trainer', labelKo: trainerFullName(trainers[trainerIdx]), current: trainerIdx, total: trainers.length, trainerIdx };
   }
 
-  if (stage.starterRival && !prog.rivalDone) {
-    const slug = regionState.starterSlug || 'turtwig';
-    const rival = stage.starterRival[slug] || Object.values(stage.starterRival)[0];
-    return { phase: 'boss', labelKo: rival?.nameKo || '라이벌', current: 0, total: 1, rivalBattle: true };
-  }
+  if (stage.starterRival && !prog.rivalDone) return rivalPhase(stage, regionState);
   if (stage.boss && !prog.bossDone) {
     return { phase: 'boss', labelKo: stage.boss.nameKo, current: 0, total: 1 };
   }
@@ -306,7 +406,7 @@ function summarizePhase(stage, regionState, road) {
 
   const afterDialogues = Array.isArray(stage.afterDialogues) ? stage.afterDialogues : [];
   if ((prog.afterDialogueIdx || 0) < afterDialogues.length) {
-    return { phase: 'afterDialogue', labelKo: stage.nameKo, current: prog.afterDialogueIdx || 0, total: afterDialogues.length };
+    return { phase: 'afterDialogue', lines: afterDialogues, labelKo: stage.nameKo, current: prog.afterDialogueIdx || 0, total: afterDialogues.length };
   }
 
   if (stage.type === 'town' && !isCompleted(regionState, stage.id)) {
@@ -356,6 +456,7 @@ export function pickStarter(db, regionState, starterKey, playerName, playerGende
   if (stage?.type === 'starter') {
     prog.dialogueIdx = (stage.dialogues || []).length;
     prog.rivalDone = false;
+    if (stage.scenes?.names) setSceneLine(prog, 'names', stage.scenes.names.length);
   }
 
   const rival = stage?.starterRival?.[slug] || null;
@@ -458,8 +559,9 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
     unlocked.nationalDex = true;
   }
 
-  // Past the opening chapter the player walks on through the local exits. Only the League passes them along.
-  if (stage.chapter >= 2 && stage.type !== 'league' && exitsOf(resolveWorld(db, world), stage.id).length) stay = true;
+  // The player walks on through the local exits. Only the League and a scene that says so (`moveOn`) pass them along.
+  if (stage.moveOn && firstClear) stay = false;
+  else if (stage.type !== 'league' && exitsOf(resolveWorld(db, world), stage.id).length) stay = true;
   if (firstClear && stage.id === 'ch09_iron_island') regionState.libraryPending = true;
   if (stage.id === 'ch09_canalave_library') delete regionState.libraryPending;
   let movedTo = null;
@@ -565,7 +667,12 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   const rng = typeof opts?.rng === 'function' ? opts.rng : Math.random;
   const prog = ensureStageProgress(regionState);
   const last = takeLastBattle(regionState, stage.id);
-  const before = getStageProgressSummary(db, regionState);
+  let before = getStageProgressSummary(db, regionState);
+  // The battle is already fought (a save from before these scenes): what was left to say before it is dropped.
+  if (last && !last.rematch && ['trainer', 'boss', 'wildBoss'].includes(last.kind) && before.scene) {
+    setSceneLine(prog, before.scene, before.total);
+    before = getStageProgressSummary(db, regionState);
+  }
   const road = before.road;
   let action = eventType || before.phase;
   let earlyRewards = [];
@@ -605,7 +712,14 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     return { ok: true, action: 'wild', stayed: true, stageCompleted: false, ...extras, summary: getStageProgressSummary(db, regionState) };
   }
 
-  if (before.phase === 'dialogue') {
+  if (before.lines?.[before.current]?.ask) {
+    return { ok: false, reason: '대답을 먼저 정해 주세요.', summary: before };
+  }
+  if (before.scene) {
+    setSceneLine(prog, before.scene, before.current + 1);
+    if (prog.afterScene === before.scene && before.current + 1 >= before.total) delete prog.afterScene;
+    action = 'dialogue';
+  } else if (before.phase === 'dialogue') {
     prog.dialogueIdx = (prog.dialogueIdx || 0) + 1;
     action = 'dialogue';
     // Grant wildBoss support items (e.g., Master Ball for Giratina) right after dialogue
@@ -635,6 +749,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   } else if (before.phase === 'boss') {
     if (before.rivalBattle || eventType === 'rival') {
       prog.rivalDone = true;
+      if (stage.scenes?.rivalWon) prog.afterScene = 'rivalWon';
       action = 'rival';
     } else {
       prog.bossDone = true;
@@ -733,32 +848,65 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   };
 }
 
-function getDialogueBlock(stage, phase) {
-  if (phase === 'dialogue') return { list: stage?.dialogues || [], key: 'dialogueIdx' };
-  if (phase === 'afterDialogue') return { list: stage?.afterDialogues || [], key: 'afterDialogueIdx' };
-  return null;
+/** Puts the story on line `idx` of the lines now being read. */
+function setTalkLine(regionState, summary, idx) {
+  const prog = ensureStageProgress(regionState);
+  if (summary.scene) setSceneLine(prog, summary.scene, idx);
+  else prog[summary.phase === 'afterDialogue' ? 'afterDialogueIdx' : 'dialogueIdx'] = idx;
+}
+
+const NAME_MAX = 12;
+
+/** A typed name as it is kept: one line, no braces (they mark names in the story texts), at most 12 letters. */
+function cleanName(value) {
+  return [...String(value ?? '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
+}
+
+/** Name offered in the field of an `ask` line. */
+export function getAskDefault(regionState, ask) {
+  if (ask === 'rivalName') return regionState?.rivalName || DEFAULT_RIVAL_NAME;
+  const own = regionState?.playerName;
+  if (own && !['트레이너', '광휘', '빛나'].includes(own)) return own;
+  return isFemalePlayer(regionState) ? '빛나' : '광휘';
+}
+
+/** Answers the question on screen (`ask`: `gender` | `playerName` | `rivalName`) and goes to the next line. */
+export function answerStoryAsk(db, regionState, value) {
+  const summary = getStageProgressSummary(db, regionState);
+  const ask = summary.lines?.[summary.current]?.ask;
+  if (!ask) return { ok: false, reason: '지금은 물어본 것이 없어요.', summary };
+  if (ask === 'gender') regionState.playerGender = value === 'female' ? 'female' : 'male';
+  else regionState[ask] = cleanName(value) || (ask === 'rivalName' ? DEFAULT_RIVAL_NAME : isFemalePlayer(regionState) ? '빛나' : '광휘');
+  setTalkLine(regionState, summary, summary.current + 1);
+  return { ok: true, ask, summary: getStageProgressSummary(db, regionState) };
+}
+
+/** A choice with `back: n` returns to the question asked `n` lines ago. */
+export function stepBackStory(db, regionState, n) {
+  const summary = getStageProgressSummary(db, regionState);
+  if (!summary.lines) return summary;
+  setTalkLine(regionState, summary, Math.max(0, summary.current - n));
+  return getStageProgressSummary(db, regionState);
 }
 
 /**
  * Skip the rest of the current dialogue block in one go. Stops right before the
- * next line that has `choices` (the player must answer it), otherwise runs to the
+ * next line that has `choices` or an `ask` (the player must answer it), otherwise runs to the
  * end of the block and settles town entry / stage finalize exactly like advanceStage.
  */
 export function skipCurrentDialogues(db, regionState) {
   const before = getStageProgressSummary(db, regionState);
   const stage = before.stage;
-  const block = stage ? getDialogueBlock(stage, before.phase) : null;
-  if (!block) {
+  const list = before.lines;
+  if (!list) {
     return { ok: false, reason: '건너뛸 대화가 없어요.', skippedCount: 0, healed: false, stoppedAtChoice: false, summary: before };
   }
 
-  const prog = ensureStageProgress(regionState);
-  const { list, key } = block;
-  const start = Math.min(prog[key] || 0, list.length);
-  const visit = before.phase === 'dialogue' && stage.visits?.find(v => v.at > start);
+  const start = before.current;
+  const visit = before.phase === 'dialogue' && !before.scene && stage.visits?.find(v => v.at > start);
   let stop = visit ? visit.at : list.length;
   for (let i = start; i < stop; i += 1) {
-    if (Array.isArray(list[i]?.choices) && list[i].choices.length > 0) {
+    if (list[i]?.ask || (Array.isArray(list[i]?.choices) && list[i].choices.length > 0)) {
       stop = i;
       break;
     }
@@ -772,10 +920,10 @@ export function skipCurrentDialogues(db, regionState) {
   if (healed) healParty(regionState);
 
   const skippedCount = stop - start;
-  const stoppedAtChoice = Boolean(list[stop]?.choices?.length);
+  const stoppedAtChoice = Boolean(list[stop]?.ask || list[stop]?.choices?.length);
 
   if (stop < list.length) {
-    prog[key] = stop;
+    setTalkLine(regionState, before, stop);
     return {
       ok: true,
       action: before.phase,
@@ -791,7 +939,7 @@ export function skipCurrentDialogues(db, regionState) {
 
   // Run to the end: leave one line for advanceStage so rewards / town entry /
   // finalize go through the very same path as a normal "next" press.
-  prog[key] = Math.max(start, list.length - 1);
+  setTalkLine(regionState, before, Math.max(start, list.length - 1));
   const res = advanceStage(db, regionState);
   return {
     ...res,
@@ -821,9 +969,15 @@ export function formatStoryText(text, regionState, db) {
   const starterKey = regionState?.starterKey != null ? String(regionState.starterKey) : '';
   const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
   const rivalStarter = getSpecies(db, RIVAL_STARTER_KEY[starterKey])?.nameKo || '파트너';
-  const values = { player, assistant, starter, rivalStarter, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
-  // A particle written right after a name (`{player}는`, `{player}잖아`) follows that name's 받침.
-  return str.replace(STORY_NAME_RE, (_, key, tail = '') => {
+  const rival = regionState?.rivalName || DEFAULT_RIVAL_NAME;
+  const values = { player, assistant, starter, rivalStarter, rival, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
+  return fillNames(str, values);
+}
+
+/** Fills in the names. A particle written right after one (`{player}는`, `{rival}이가`) follows that name's 받침. */
+function fillNames(text, values) {
+  return text.replace(STORY_NAME_RE, (all, key, tail = '') => {
+    if (values[key] == null) return all;
     const pair = STORY_NAME_JOSA[tail];
     return pair ? withJosa(values[key], pair[0], pair[1]) : values[key] + tail;
   });
@@ -833,10 +987,18 @@ const STORY_NAME_JOSA = Object.freeze({
   이: ['이', '가'], 가: ['이', '가'], 은: ['은', '는'], 는: ['은', '는'], 을: ['을', '를'], 를: ['을', '를'],
   과: ['과', '와'], 와: ['과', '와'], 이랑: ['이랑', '랑'], 랑: ['이랑', '랑'],
   잖아: ['이잖아', '잖아'], 구나: ['이구나', '구나'], 로군: ['이로군', '로군'],
+  // `이` after a first name (용식이가 / 민호가), calls and quotes.
+  이가: ['이가', '가'], 이는: ['이는', '는'], 이를: ['이를', '를'], 이도: ['이도', '도'], 이네: ['이네', '네'],
+  아: ['아', '야'], 야: ['아', '야'], 과의: ['과의', '와의'], 와의: ['과의', '와의'],
+  라고: ['이라고', '라고'], 이라고: ['이라고', '라고'], 이라는: ['이라는', '라는'], 라는: ['이라는', '라는'], 였지: ['이었지', '였지'],
 });
-const STORY_NAME_RE = /\{(player|assistant|starter|rivalStarter|assistantSprite)\}((?:이랑|[이가은는을를과와랑])(?![가-힣])|잖아|구나|로군)?/g;
+const STORY_NAME_RE = new RegExp('\\{(player|assistant|starter|rivalStarter|rival|assistantSprite)\\}'
+  + '((?:이라[고는]|이랑|이[가는를도네]|[과와]의|라[고는]|였지|[이가은는을를과와랑아야])(?![가-힣])|잖아|구나|로군)?', 'g');
 
 export function resolveStorySprite(sprite, regionState) {
+  if (sprite === '{playerSprite}') {
+    return isFemalePlayer(regionState) ? 'trainers/player_female_front.png' : 'trainers/player_male_front.png';
+  }
   if (sprite === '{assistantSprite}') {
     return isFemalePlayer(regionState) ? 'trainers/lucas_pt.png' : 'trainers/dawn_pt.png';
   }
@@ -1022,7 +1184,7 @@ export function findWhiteoutCenterStage(db, regionState, world = null) {
  * Whiteout ("눈앞이 깜깜해졌다"): the party is fully healed for free (no study points) at the last visited
  * Pokémon Center and the player stands there. The unfinished stage left behind keeps its progress
  * (beaten trainers, wild steps, dialogue index) through `enterStage`'s memo, so going back resumes it —
- * a lost trainer / boss is fought again, beaten ones are not. Money is not reduced (no such rule here).
+ * a lost trainer / boss is fought again, beaten ones are not. Before the first Center it is Mom's house (`home`).
  */
 export function whiteoutToCenter(db, regionState, world = null) {
   const rs = regionState;
@@ -1031,7 +1193,9 @@ export function whiteoutToCenter(db, regionState, world = null) {
   if (rs.stageProgress) delete rs.stageProgress.lastBattle;
   healParty(rs);
   const from = rs.stageId;
-  const target = findWhiteoutCenterStage(db, rs, world);
+  const center = findWhiteoutCenterStage(db, rs, world);
+  const home = center ? null : homeStage(db, world, rs);
+  const target = center || home;
   let moved = false;
   if (target && target !== from) {
     enterStage(db, world, rs, target);
@@ -1050,9 +1214,55 @@ export function whiteoutToCenter(db, regionState, world = null) {
     from,
     to: here,
     moved,
-    hasCenter: Boolean(target),
+    hasCenter: Boolean(center),
+    home: Boolean(home),
     placeKo: town?.nameKo || stage?.locationKo || stage?.nameKo || '',
   };
+}
+
+/** The town where Mom lives, once its opening scene is over. */
+function homeStage(db, world, rs) {
+  const w = resolveWorld(db, world);
+  const id = db?.story?.stages?.find((s) => getTownForStage(w, s.id)?.facilities?.includes('mom'))?.id;
+  if (!id || !isStoryPast(db, rs, id)) return null;
+  if (placeOf(w, rs.stageId) === id) return rs.stageId;
+  if (!isCompleted(rs, id)) rs.completedStages.push(id);
+  return id;
+}
+
+/** Money per level of the strongest Pokémon handed over after a loss, by number of badges. */
+const LOSS_RATES = Object.freeze([8, 16, 24, 36, 48, 64, 80, 100, 120]);
+
+/** Money a loss costs: trainers only. Wild Pokémon, facilities, the first rival battle and dev mode take nothing. */
+export function getLossMoney(regionState, battle) {
+  const rs = regionState;
+  if (!rs || !battle?.enemyTrainer || battle.special || battle.noGain || battle.devMode || rs.devMode === true) return 0;
+  const top = Math.max(0, ...(rs.party || []).filter((m) => m && !m.isEgg).map((m) => m.level || 1));
+  const rate = LOSS_RATES[Math.min(LOSS_RATES.length - 1, rs.badges?.length || 0)];
+  return Math.min(Math.max(0, rs.money || 0), top * rate);
+}
+
+/**
+ * Settles a lost story battle: the first rival battle just goes on (`goesOn`), anything else pays the winner
+ * (`paid`, `paidKo`) and ends in `whiteoutToCenter`.
+ */
+export function settleLoss(db, regionState, battle, world = null) {
+  const rs = regionState;
+  const stage = getStage(db, rs.stageId);
+  if (battle?.special?.softLoss && isFirstRivalBattle(stage) && !rs.stageProgress.rivalDone) {
+    rs.activeBattle = null;
+    delete rs.stageProgress.lastBattle;
+    rs.stageProgress.rivalDone = true;
+    if (stage.scenes?.rival) setSceneLine(rs.stageProgress, 'rival', stage.scenes.rival.length);
+    if (stage.scenes?.rivalLost) rs.stageProgress.afterScene = 'rivalLost';
+    return { ok: true, goesOn: true, paid: 0, paidKo: '' };
+  }
+  const paid = getLossMoney(rs, battle);
+  // Back on the road the rival challenges the player again, words and all.
+  if (stage?.rivalFirst && battle?.kind === 'boss' && rs.stageProgress.scenes) delete rs.stageProgress.scenes.rival;
+  if (paid) rs.money -= paid;
+  const paidKo = paid ? `${trainerFullName(battle.enemyTrainer)}에게 ${paid.toLocaleString('ko-KR')}원을 건넸다…` : '';
+  return { ...whiteoutToCenter(db, rs, world), goesOn: false, paid, paidKo };
 }
 
 export async function usePokemonCenter(db, regionState, api, opts = {}) {
@@ -2181,9 +2391,7 @@ export function getStageNextAction(db, regionState) {
       };
     }
     case 'boss': {
-      const rival = summary.rivalBattle
-        ? (stage.starterRival?.[regionState?.starterSlug || 'turtwig'] || Object.values(stage.starterRival || {})[0])
-        : null;
+      const rival = summary.rivalBattle ? getStageRival(stage, regionState) : null;
       const t = pack(rival || stage.boss);
       const name = t?.fullNameKo || summary.labelKo || '상대';
       return {
@@ -2269,6 +2477,21 @@ function receiveMon(rs, mon) {
   }
   const placed = storeMonInPC(rs, mon);
   return { destination: 'box', boxIdx: placed.boxIdx, slotIdx: placed.slotIdx };
+}
+
+/** What Mom says at home: on arrival she already heals the party (`arrive`), later she just offers a rest. */
+export function momLine(regionState, { arrive = false } = {}) {
+  if (!regionState?.party?.length) return '조심해서 다녀오렴! 포켓몬이 없으니 풀숲에는 들어가면 안 된다?';
+  if (arrive) return '어서 오렴! 많이 지쳤지? 포켓몬들은 엄마가 푹 쉬게 해 두었단다. 모두 건강해졌어!';
+  return '집에 있는 동안은 언제든 쉬어도 된단다. 포켓몬들도 편안해 보이는구나.';
+}
+
+/** Coming home (on foot, by Fly, after a whiteout): Mom looks after the party. Returns her line, '' elsewhere. */
+export function arriveHome(db, world, regionState, town) {
+  const rs = regionState;
+  if (!town?.facilities?.includes('mom')) return '';
+  if (rs.party?.length) healParty(rs);
+  return momLine(rs, { arrive: true });
 }
 
 /** Twinleaf Town: Mom heals the whole party for free (Twinleaf has no Pokémon Center). */

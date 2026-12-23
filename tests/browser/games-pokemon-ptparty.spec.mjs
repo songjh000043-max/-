@@ -143,7 +143,7 @@ test('카드를 누르면 커맨드 메뉴: 조사가 맞고, 카드는 움직�
   await expect(say).toHaveText('찌르호크를 어떻게 할까요?');
   expect(await face(cards.nth(1))).toBe('back_picked');
   await expect(cards.nth(1).locator('.pk-pt-ball')).toHaveClass(/is-open/);
-  await expect(modal.locator('.pk-ptp-menu button')).toHaveText(['능력치를 본다', '순서바꾸기', '지닌 물건', '그만두다']);
+  await expect(modal.locator('.pk-ptp-menu button')).toHaveText(['능력치를 본다', '순서를 바꾼다', '지닌 물건', '그만두다']);
   expect(await cards.nth(1).boundingBox()).toEqual(before);
   const menuTop = (await modal.locator('.pk-ptp-menu').boundingBox()).y;
   const last = await cards.nth(5).boundingBox();
@@ -200,7 +200,7 @@ test('순서 바꾸기: 메뉴는 초록 칸과 다음에 고른 카드를 맞�
   await cards.nth(1).click();
   await cmd('swap').click();
   expect(await face(cards.nth(1))).toBe('back_swap');
-  await expect(say).toHaveText('어디로 바꿀까요?');
+  await expect(say).toHaveText('누구와 자리를 바꿀까요?');
   await g.shot('swap-1280');
   await cmd('swap-cancel').click();
   await expect(say).toHaveText('찌르호크를 어떻게 할까요?');

@@ -158,6 +158,56 @@ test('기술을 끌어 순서를 바꾸고, 마킹·지닌 도구·기술 떠올
   expect(g.errors).toEqual([]);
 });
 
+test('지닌 물건을 바꿀 때는 한 번 묻고, Escape는 그 창만 닫는다. 약과 볼도 건넬 수 있다', async ({ page }) => {
+  const g = await open(page);
+  const layer = await openDetail(page);
+  const held = async () => { const rs = await g.region(); return [rs.party[0].heldItem, rs.bag.potion || 0, rs.bag.leftovers || 0]; };
+  await layer.locator('[data-pk-detail="give-item"]').click();
+  await layer.locator('[data-pk-detail-give="potion"]').click();
+  const ask = layer.locator('.pk-ptp-menu');
+  await expect(ask).toContainText('한카리아스대장은 이미 먹다남은음식을 지니고 있어요. 상처약으로 바꿀까요?');
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(layer).toBeVisible();
+  expect(await held()).toEqual(['leftovers', 3, 0]);
+  await layer.locator('[data-pk-detail-give="potion"]').click();
+  await layer.locator('[data-pk-swap="yes"]').click();
+  await expect.poll(held).toEqual(['potion', 2, 1]);
+  await expect(layer.locator('[data-pk-detail-held="potion"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(layer).toHaveCount(0);
+  expect(g.errors).toEqual([]);
+});
+
+test('개체값·노력치 막대: 눈금이 없고, 값에 맞는 길이로 틀 안에 있으며, 1도 보인다', async ({ page }) => {
+  const g = await open(page);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    const mon = save.regions.sinnoh.party[0];
+    mon.ivs = { hp: 31, atk: 16, def: 1, spa: 0, spd: 1, spe: 31 };
+    mon.evs = { hp: 252, atk: 126, def: 1, spa: 0, spd: 4, spe: 6 };
+    await window.__pkDebug.setState(save);
+  });
+  const layer = await openDetail(page);
+  const bars = await layer.locator('.pk-ivev-cell .pk-pt-gauge').evaluateAll((list) => list.map((n) => {
+    const [fill, track] = [n.querySelector('i'), n.querySelector('.pk-pt-gauge-track')];
+    const [f, t, b] = [fill, track, n].map((e) => e.getBoundingClientRect());
+    return { w: f.width, pct: f.width / t.width, h: b.height, inside: f.right <= t.right + 0.01 && t.right <= b.right, ticks: /repeating/.test(getComputedStyle(fill).backgroundImage + getComputedStyle(track).backgroundImage) };
+  }));
+  expect(bars).toHaveLength(12);
+  expect(bars.every((b) => b.inside && !b.ticks)).toBe(true);
+  const hp = await layer.locator('.pk-pt-gauge.is-hp').first().boundingBox();
+  expect(new Set(bars.map((b) => b.h))).toEqual(new Set([hp.height]));
+  const [iv, ev] = [bars.filter((_, i) => i % 2 === 0), bars.filter((_, i) => i % 2 === 1)];
+  expect(iv[0].pct).toBeCloseTo(1, 2);
+  expect(iv[1].pct).toBeCloseTo(16 / 31, 1);
+  expect(ev[1].pct).toBeCloseTo(0.5, 1);
+  for (const row of [iv[2], ev[2]]) expect(row.w).toBeGreaterThanOrEqual(2);
+  for (const row of [iv[3], ev[3]]) expect(row.w).toBe(0);
+  await expect(layer.locator('.pk-mdv-page')).toHaveCount(0);
+  expect(g.errors).toEqual([]);
+});
+
 test('알 상세: 그림과 부화까지 남은 걸음만 보인다', async ({ page }) => {
   const g = await open(page);
   const layer = await openDetail(page, 5);

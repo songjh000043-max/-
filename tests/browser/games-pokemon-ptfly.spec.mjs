@@ -85,7 +85,9 @@ test('공중날기 4단계: 컷인, 이륙, 완전 암전에서 장면 교체, �
   expect(log.every((f) => f.ghost === 0 && f.inert && !f.toast)).toBe(true);
   await expect(page.locator('.pk-alert, #toast').filter({ hasText: '떡잎마을로 이동했어요!' }).first()).toBeAttached();
   await expect(page.locator('.pk-controls-slot').locator('xpath=ancestor-or-self::*[@inert]')).toHaveCount(0);
-  await expect(page.locator('.pk-town-player')).toBeVisible();
+  // The bird is gone: Mom comes out to meet the player.
+  await expect(page.locator('.pk-speaker-tag')).toHaveText('엄마');
+  await expect(page.locator('.pk-stage img[src*="johanna"]:visible')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

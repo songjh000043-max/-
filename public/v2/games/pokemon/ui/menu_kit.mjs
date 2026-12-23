@@ -2,6 +2,8 @@
 
 import { gracideaBlock } from '../engine/gifts.mjs';
 import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, statNature } from '../engine/pokemon.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { isHoldable } from '../engine/state.mjs';
 import { getPokemonSprite, hasShinySprite } from './assets.mjs';
 import { loadSinnohMapInfo } from './town_map.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
@@ -965,8 +967,13 @@ export function trainerImg(key, alt, size = 72) {
   return makeImg(path, alt, { size, pixel: true, fallbackRel: fallback });
 }
 
+// Items whose own picture lies in ui/bag/items (their data has no `icon`).
+const ITEM_ART = new Set(['bicycle', 'town-map', 'old-rod', 'good-rod', 'super-rod', 'vs-seeker', 'oaks-letter', 'lunar-wing',
+  'member-card', 'azure-flute', 'linking-cord', 'regi-ice-piece', 'regi-steel-piece', 'regi-rock-piece']);
+
 export function itemImg(item, size = 32) {
-  if (!item?.icon) {
+  const icon = item?.icon || (ITEM_ART.has(item?.slug) ? `ui/bag/items/${item.slug}.png` : '');
+  if (!icon) {
     return el('span', {
       className: 'pk-item-icon pk-muted',
       style: {
@@ -981,7 +988,9 @@ export function itemImg(item, size = 32) {
       },
     }, iconBagPlaceholder(Math.round(size * 0.6)));
   }
-  const img = makeImg(item.icon, item.nameKo || item.slug || '', { size, pixel: false, cls: 'pk-item-icon' });
+  const img = makeImg(icon, item.nameKo || item.slug || '', { size, pixel: false, cls: 'pk-item-icon' });
+  // The 30px originals stay hard-edged; the 160px ones are scaled down smoothly.
+  img.addEventListener('load', () => img.classList.toggle('pk-px', img.naturalWidth <= 32));
   img.addEventListener('error', () => {
     if (img.dataset.pkIconErr) return;
     img.dataset.pkIconErr = '1';
@@ -1382,43 +1391,43 @@ export function getTargetHint(db, mon, item, regionState) {
   if (item.mint) {
     const name = (slug) => getNatureObj(db, slug)?.name_ko || '노력';
     const now = statNature(mon);
-    return now === item.mint ? { ok: false, label: '이미 같은 효과' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
+    return now === item.mint ? { ok: false, label: '이미 같은 성격이에요' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
   }
   const { cur, max } = monHp(mon);
   const slug = item.slug;
   if (slug === 'gracidea') {
     const block = gracideaBlock(mon);
-    return { ok: !block, label: block || (mon.key === 'shaymin-sky' ? '랜드폼으로' : '스카이폼으로') };
+    return { ok: !block, label: block || (mon.key === 'shaymin-sky' ? '랜드폼이 돼요' : '스카이폼이 돼요') };
   }
   if (isEvolutionItem(db, slug)) {
     const evs = getUsableEvoTargets(db, mon, slug, regionState);
     if (evs.length > 0) {
       const toSp = getSpecies(db, evs[0].toKey);
-      return { ok: true, label: `진화 가능 → ${toSp?.nameKo || evs[0].toKey}` };
+      return { ok: true, label: `${withJosa(toSp?.nameKo || evs[0].toKey, '으로', '로')} 진화해요` };
     }
-    return { ok: false, label: '사용 불가' };
+    return { ok: false, label: '효과가 없어요' };
   }
   if (slug === 'rare-candy' && mon.level >= 100 && getLevelUpEvolutionCandidates(db, mon, regionState).length) {
-    return { ok: true, label: '진화 가능' };
+    return { ok: true, label: '진화할 수 있어요' };
   }
-  if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? '레벨 +1' : '최고 레벨' };
+  if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? `Lv.${mon.level || 1} → Lv.${Number(mon.level || 1) + 1}` : '이미 최고 레벨이에요' };
   const cat = String(item.category || '');
   if (cat.includes('기절 회복')) {
-    return cur === 0 ? { ok: true, label: '기절 회복 가능' } : { ok: false, label: '기절하지 않음' };
+    return cur === 0 ? { ok: true, label: '되살릴 수 있어요' } : { ok: false, label: '기절하지 않았어요' };
   }
   if (cat.includes('체력 회복')) {
-    if (cur === 0) return { ok: false, label: '기절함' };
-    return cur < max ? { ok: true, label: `HP ${cur}/${max}` } : { ok: false, label: '체력 가득' };
+    if (cur === 0) return { ok: false, label: '기절했어요' };
+    return cur < max ? { ok: true, label: `HP ${cur}/${max}` } : { ok: false, label: 'HP가 가득해요' };
   }
   if (cat.includes('상태이상')) {
-    if (cur === 0) return { ok: false, label: '기절함' };
-    return mon.status ? { ok: true, label: '상태이상 치료' } : { ok: false, label: '정상' };
+    if (cur === 0) return { ok: false, label: '기절했어요' };
+    return mon.status ? { ok: true, label: '나을 수 있어요' } : { ok: false, label: '아픈 곳이 없어요' };
   }
   if (cat.includes('PP')) {
     const needs = normalizeMoves(db, mon).some((m) => m.pp < m.maxPp);
-    return needs ? { ok: true, label: 'PP 회복 가능' } : { ok: false, label: 'PP 가득' };
+    return needs ? { ok: true, label: 'PP를 채울 수 있어요' } : { ok: false, label: 'PP가 가득해요' };
   }
-  return { ok: cur > 0, label: cur > 0 ? '사용 가능' : '기절함' };
+  return { ok: cur > 0, label: cur > 0 ? '쓸 수 있어요' : '기절했어요' };
 }
 
 // ---------------------------------------------------------------------------
@@ -1691,12 +1700,16 @@ export function heldItemOf(db, mon) {
   return slug ? getItem(db, slug) || { slug, nameKo: slug } : null;
 }
 
-/** Bag entries a Pokémon can hold. */
+const HOLD_ORDER = ['held', 'berries', 'medicine', 'balls', 'battle'];
+const holdRank = (item) => (HOLD_ORDER.indexOf(item.pocket) + 9) % 9;
+
+/** Bag entries a Pokémon can hold: every pocket but the key items, what is made to be held first. */
 export function holdableBagItems(db, regionState) {
   return Object.entries(regionState?.bag || {})
     .filter(([, cnt]) => Number(cnt) > 0)
     .map(([slug, cnt]) => ({ slug, cnt: Number(cnt), item: getItem(db, slug) }))
-    .filter((e) => e.item && (e.item.pocket === 'held' || e.item.pocket === 'berries'));
+    .filter((e) => isHoldable(e.item))
+    .sort((a, b) => holdRank(a.item) - holdRank(b.item));
 }
 
 // ---------------------------------------------------------------------------

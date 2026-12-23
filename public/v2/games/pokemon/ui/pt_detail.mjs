@@ -36,27 +36,20 @@ import {
   statValue,
   typeIcon,
 } from './menu_kit.mjs';
-import { ptBall, ptButton, ptCategory, ptExpBar, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
+import { askHeldSwap, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 
-// Page icons of the summary screen: cells of tabs.png.
-const PAGE_ICON = { info: 0, egg: 0, memo: 1, stats: 2, moves: 4 };
-const TABS_ART = `url("${assetUrl('ui/summary/tabs.png')}")`;
 const MARKS_ART = `url("${assetUrl('ui/pc/marks.png')}")`;
 
-/** One page of the summary: its icon and title, then its content. `part` names it for styles and scrolling. */
+/** One part of the page: its title, then its content. `part` names it for styles and scrolling. */
 function section(part, title, extra, children) {
-  const icon = PAGE_ICON[part];
   return el('section', { className: `pk-mdv-card is-${part}`, dataset: { pkPart: part } }, [
     el('div', { className: 'pk-mdv-bar' }, [
-      icon === undefined ? null : el('i', { className: 'pk-mdv-page', 'aria-hidden': 'true', style: { backgroundImage: TABS_ART, backgroundPosition: `0 ${-32 * icon}px` } }),
       el('h3', { text: title }),
       extra,
     ]),
     children,
   ]);
 }
-
-const gauge = (cls, pct) => el('span', { className: `pk-ivev-bar ${cls}`, 'aria-hidden': 'true' }, [el('i', { style: { width: `${Math.max(0, Math.min(100, pct))}%` } })]);
 
 /**
  * The stat card: totals in the title bar, the HP bar, then one row per stat with
@@ -80,11 +73,11 @@ function statCard(db, mon) {
       el('strong', { className: 'pk-ivev-n', dataset: { pkStatVal: key }, text: String(statValue(mon, key)) }),
       el('span', { className: 'pk-ivev-cell' }, [
         el('span', { className: `pk-ivev-n pk-iv-num ${iv === IV_MAX ? 'is-max' : ''}`, dataset: { pkIv: key }, title: iv === IV_MAX ? '최고 (31)' : null, text: String(iv) }),
-        gauge('is-iv', (iv / IV_MAX) * 100),
+        ptGauge((iv / IV_MAX) * 100, 'iv'),
       ]),
       el('span', { className: 'pk-ivev-cell' }, [
         el('span', { className: `pk-ivev-n pk-ev-num ${ev === EV_STAT_MAX ? 'is-max' : ''}`, dataset: { pkEv: key }, title: ev === EV_STAT_MAX ? '최고 (252)' : null, text: String(ev) }),
-        gauge('is-ev', (ev / EV_STAT_MAX) * 100),
+        ptGauge((ev / EV_STAT_MAX) * 100, 'ev'),
       ]),
     ]);
   });
@@ -169,12 +162,11 @@ export function acceptsMoveDrop(data, area) {
   return area.dataset.pkDropArea === 'move' && moveRowMon.get(area) === data.mon && Number(area.dataset.pkMove) !== data.idx;
 }
 
-/** Slate title bar of the layer: ball, name, gender, level, shiny star, status · section icons · close. */
+/** The common title bar of the layer: name, gender, level, shiny star, status · close. */
 function detailHead(db, mon, onClose) {
   const egg = isEggMon(mon);
   return el('div', { className: 'pk-modal-head pk-mdv-head' }, [
     el('div', { className: 'pk-modal-title-wrap' }, [
-      ptBall(),
       el('h2', { className: 'pk-modal-title', text: egg ? '알' : monName(db, mon) }),
       egg ? null : ptGender(mon.gender),
       egg ? null : el('span', { className: 'pk-modal-sub pk-mdv-lv', text: lvText(mon) }),
@@ -192,13 +184,13 @@ function detailHead(db, mon, onClose) {
   ]);
 }
 
-/** Orange and white name plate of the left side. */
+/** Name plate of the left side, in the blue of a party slot. */
 const plate = (name, facts) => el('div', { className: 'pk-mdv-plate' }, [
-  el('div', {}, [ptBall(), el('strong', { text: name })]),
+  el('div', {}, [el('strong', { text: name })]),
   el('div', {}, facts),
 ]);
 
-/** Cream portrait window with the front sprite. */
+/** Portrait window with the front sprite. */
 function portrait(db, mon) {
   const big = fluidSprite(monSprite(db, mon, 'front', 96), 'pk-mdv-big');
   if (big instanceof HTMLImageElement) big.decoding = 'sync';
@@ -209,7 +201,7 @@ function eggDetail(db, mon, whereKo) {
   const max = Math.max(1, Number(mon.eggStepsMax) || Number(mon.eggStepsLeft) || 1);
   const left = Math.max(0, Math.min(max, Number(mon.eggStepsLeft) || 0));
   const pct = Math.round(((max - left) / max) * 100);
-  return el('div', { className: 'pk-mdv is-egg', dataset: { pkMonDetail: '1', pkEgg: '1' } }, [
+  return el('div', { className: 'pk-mdv is-egg pk-pt-slate', dataset: { pkMonDetail: '1', pkEgg: '1' } }, [
     el('div', { className: 'pk-mdv-col' }, [
       plate('알', [el('span', { text: whereKo || '부화를 기다리는 중' })]),
       el('div', { className: 'pk-mdv-look' }, [portrait(db, mon)]),
@@ -219,9 +211,9 @@ function eggDetail(db, mon, whereKo) {
       el('div', { className: 'pk-mdv-steps' }, [
         el('span', { text: '부화까지 남은 걸음' }),
         el('strong', { dataset: { pkEggSteps: left }, text: left.toLocaleString('ko-KR') }),
-        el('span', { className: 'pk-mdv-egg-bar', role: 'img', 'aria-label': `부화 진행 ${pct}%` }, [el('i', { style: { width: `${pct}%` } })]),
+        el('span', { className: 'pk-mdv-egg-bar', role: 'img', 'aria-label': `부화 진행 ${pct}%` }, [ptGauge(pct, 'egg')]),
       ]),
-      el('p', { text: '배틀하거나 도로를 이동하면 조금씩 부화에 가까워져요.' }),
+      el('p', { text: '배틀을 하거나 도로를 걸으면 조금씩 부화에 가까워져요.' }),
     ])),
   ]);
 }
@@ -230,7 +222,7 @@ function eggDetail(db, mon, whereKo) {
  * 포켓몬 상세 — everything on one page, no tabs. Left: portrait, number, types, markings, held item, EXP, nature,
  * friendship, ribbons. Right: stats (종족값 · 실수치 · IV · EV), ability, draggable moves with the move reminder.
  * Edits go straight to `regionState` through `loc` (party / box); `onEdited(msg)` saves and repaints,
- * `onRefuse(reason)` reports a refusal. Bank Pokémon and `canEdit: false` are read only.
+ * `onRefuse(reason)` reports a refusal, `onAsk(question)` shows the swap question of `askHeldSwap`. Bank Pokémon and `canEdit: false` are read only.
  * An egg shows only its art and how far it is from hatching.
  */
 export function renderPokemonDetail(db, regionState, mon, {
@@ -244,6 +236,7 @@ export function renderPokemonDetail(db, regionState, mon, {
   onReminding,
   onEdited,
   onRefuse,
+  onAsk,
 } = {}) {
   const rs = regionState;
   if (isEggMon(mon)) return eggDetail(db, mon, whereKo);
@@ -263,6 +256,7 @@ export function renderPokemonDetail(db, regionState, mon, {
     disabled: !editable,
     'aria-pressed': String(mon.markings?.[i] === true),
     'aria-label': `${ko} 마킹`,
+    title: `${ko} 마킹`,
     dataset: { pkDetailMark: i },
     onClick: (e) => {
       const res = toggleMonMarking(rs, loc, i);
@@ -277,13 +271,27 @@ export function renderPokemonDetail(db, regionState, mon, {
   }, [el('i', { 'aria-hidden': 'true', style: { maskImage: MARKS_ART, webkitMaskImage: MARKS_ART, maskPosition: `${-24 * i}px 0`, webkitMaskPosition: `${-24 * i}px 0` } })])));
 
   const held = heldItemOf(db, mon);
+  /** Hands over an item of the bag; the one already held goes back to the bag after a question. */
+  const give = (slug, item, anchor) => {
+    const run = () => {
+      const res = giveHeldItem(rs, loc, slug, { devMode, item });
+      if (!res.ok) {
+        refuse(res.reason);
+        return;
+      }
+      onToggleGiving?.(false);
+      onEdited?.(`${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 건네줬어요.${held ? ` ${withJosa(held.nameKo, '은', '는')} 가방에 넣었어요.` : ''}`);
+    };
+    if (held && held.slug !== slug) onAsk?.({ anchor, who: monName(db, mon), held: held.nameKo, item: item.nameKo, onYes: run });
+    else run();
+  };
   const bagItems = editable && giving ? holdableBagItems(db, rs) : [];
   const heldBox = section('held', '지닌 물건', null, el('div', { className: 'pk-mdv-held', dataset: { pkDetailHeld: held?.slug || '' } }, [
     el('div', { className: 'pk-mdv-held-row' }, [
       el('span', { className: 'pk-mdv-held-icon' }, [held ? itemImg(held, 24) : iconBagPlaceholder(20)]),
       el('div', { className: 'pk-mdv-held-text' }, [
         el('strong', { text: held ? held.nameKo : '없음' }),
-        el('span', { text: held ? held.effectKo || '' : '가방의 지닌 물건·열매를 지니게 할 수 있어요.' }),
+        el('span', { text: held ? held.effectKo || '' : editable ? '가방에 있는 도구를 건네줄 수 있어요.' : '' }),
       ]),
     ]),
     editable ? el('div', { className: 'pk-mdv-held-btns' }, [
@@ -298,8 +306,7 @@ export function renderPokemonDetail(db, regionState, mon, {
           onEdited?.(`${withJosa(getItem(db, res.itemId)?.nameKo || res.itemId, '을', '를')} 가방에 넣었어요.`);
         },
       }) : null,
-      ptButton(giving ? '접기' : (held ? '바꾸기' : '주기'), {
-        tone: giving ? '' : 'main',
+      ptButton(giving ? '접기' : (held ? '바꾸기' : '건네준다'), {
         'aria-expanded': String(Boolean(giving)),
         dataset: { pkDetail: 'give-item' },
         onClick: () => onToggleGiving?.(),
@@ -311,17 +318,9 @@ export function renderPokemonDetail(db, regionState, mon, {
         className: 'pk-mdv-bagrow',
         title: item.effectKo || '',
         dataset: { pkDetailGive: slug },
-        onClick: () => {
-          const res = giveHeldItem(rs, loc, slug, { devMode });
-          if (!res.ok) {
-            refuse(res.reason);
-            return;
-          }
-          onToggleGiving?.(false);
-          onEdited?.(`${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
-        },
-      }, [itemImg(item, 24), el('span', { text: item.nameKo }), el('span', { text: `× ${cnt}` })]))
-      : [el('p', { text: '가방에 지니게 할 도구가 없어요.' })]) : null,
+        onClick: (ev) => give(slug, item, ev.currentTarget),
+      }, [itemImg(item, 24), el('span', { text: item.nameKo }), el('span', { text: `×${cnt}` })]))
+      : [el('p', { text: '가방에 건네줄 도구가 없어요.' })]) : null,
   ]));
 
   // 기술 떠올리기: any level-up move up to now, free, right where the moves are.
@@ -345,18 +344,17 @@ export function renderPokemonDetail(db, regionState, mon, {
     ]);
   };
   const remindBox = editable ? el('div', { className: 'pk-mdv-remind' }, [
-    ptButton(reminding ? '떠올리기 접기' : pastMoves.length ? '기술 떠올리기' : '떠올릴 기술 없음', {
-      tone: reminding ? '' : 'mint',
+    ptButton(reminding ? '접기' : pastMoves.length ? '기술 떠올리기' : '떠올릴 기술이 없어요', {
       disabled: !pastMoves.length && !reminding,
       'aria-expanded': String(Boolean(reminding)),
       dataset: { pkDetail: 'remind' },
       onClick: () => onReminding?.(reminding ? null : {}),
     }),
     swapping ? el('div', { className: 'pk-mdv-forget' }, [
-      el('strong', { text: `${swapping.nameKo} 대신 잊을 기술` }),
+      el('strong', { text: `${withJosa(swapping.nameKo, '을', '를')} 배우려면 무엇을 잊을까요?` }),
       ptButton('다시 고르기', { onClick: () => onReminding?.({}) }),
     ]) : null,
-    swapping ? el('div', { className: 'pk-mdv-picks' }, mon.moves.map((mv, i) => moveChoice(mv.slug, () => '잊고 배우기', { pkForget: i },
+    swapping ? el('div', { className: 'pk-mdv-picks' }, mon.moves.map((mv, i) => moveChoice(mv.slug, () => '이 기술을 잊는다', { pkForget: i },
       () => remind(swapping.slug, i)))) : null,
     reminding && !swapping ? el('div', { className: 'pk-mdv-picks' }, pastMoves.length
       ? pastMoves.map((m) => moveChoice(m.slug, (info) => `${m.level ? `Lv.${m.level}` : '진화 기술'} · 위력 ${info?.power || '-'}`, { pkRemind: m.slug },
@@ -366,7 +364,7 @@ export function renderPokemonDetail(db, regionState, mon, {
 
   const canDrag = editable && (mon.moves || []).length > 1;
   const fact = (label, value, props = {}) => el('div', { className: 'pk-mdv-fact', ...props }, [el('span', { text: label }), el('div', {}, value)]);
-  return el('div', { className: 'pk-mdv', dataset: { pkMonDetail: '1' } }, [
+  return el('div', { className: 'pk-mdv pk-pt-slate', dataset: { pkMonDetail: '1' } }, [
     el('div', { className: 'pk-mdv-col' }, [
       plate(sp?.nameKo || monName(db, mon), [
         el('strong', { text: lvText(mon) }),
@@ -401,7 +399,7 @@ export function renderPokemonDetail(db, regionState, mon, {
         el('div', { className: 'pk-mdv-abil' }, [el('span', { text: '특성' }), el('strong', { text: ability?.nameKo || abilitySlug || '-' })]),
         ability?.descKo ? el('p', { text: ability.descKo }) : null,
       ]),
-      section('moves', '지닌 기술', canDrag ? el('span', { className: 'pk-mdv-hint', text: '끌어서 순서 바꾸기' }) : null, [
+      section('moves', '배운 기술', canDrag ? el('span', { className: 'pk-mdv-hint', text: '끌어서 순서 바꾸기' }) : null, [
         moveList(db, mon, { canDrag, variant: 'detail' }),
         remindBox,
       ]),
@@ -419,10 +417,13 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
   let layer = null;
   let layerNotice = null;
   let giving = false;
+  let ask = null; // the open swap question
   let reminding = null; // null = closed, {} = list open, { slug } = picking the move to forget
 
   function close() {
     const was = Boolean(layer);
+    ask?.close();
+    ask = null;
     mon = null;
     giving = false;
     reminding = null;
@@ -457,6 +458,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
       layerNotice = createNotice(layer);
       root.appendChild(layer);
     }
+    ask?.close();
     const next = el('div', { className: 'pk-pcx-layer-card pk-pt pk-pt-scroll' }, [
       detailHead(db, mon, close),
       renderPokemonDetail(db, regionState, mon, {
@@ -480,6 +482,9 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
           if (repaint) paint();
         },
         onRefuse: (reason) => layerNotice?.(reason, true),
+        onAsk: (question) => {
+          ask = askHeldSwap({ ...question, host: layer });
+        },
       }),
     ]);
     if (oldCard) oldCard.replaceWith(next);
@@ -507,6 +512,10 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
       else if (give) showPart('[data-pk-part="held"]');
     },
     close,
+    /** Esc: only the swap question when it is open, else the whole layer. */
+    escape() {
+      if (!ask?.close()) close();
+    },
     paint,
     card: () => layer?.querySelector('.pk-pcx-layer-card') || null,
     notice: (text, bad = false) => layerNotice?.(text, bad),

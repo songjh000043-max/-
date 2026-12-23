@@ -80,16 +80,19 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await page.locator('.pk-close-btn').first().click();
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-bag-tab="tms"]').click();
-  const teach = page.locator('[data-pk-bag-act="teach"]');
-  await teach.click();
+  const teach = async () => {
+    await page.locator('[data-pk-bag-peek="tm:dig"]').click();
+    await page.locator('[data-pk-bag-act="teach"]').click();
+  };
+  await teach();
   const targets = page.locator('.pk-target-card');
   await expect(targets.nth(1)).toBeDisabled();
-  await expect(targets.first().locator('img')).toHaveAttribute('src', /133_shiny.png/);
+  await expect(targets.first().locator('.pk-pt-shiny')).toBeVisible();
   await shot(page, 'tm-bag');
   await targets.first().click();
   await page.getByText('배우지 않기', { exact: true }).click();
   await expect(page.locator('[data-pk-tm="dig"]')).toContainText('×1');
-  await teach.click();
+  await teach();
   await targets.first().click();
   await page.locator('.is-pick').first().click();
   const alert = page.locator('[data-pk-modal="bag"] .pk-alert');

@@ -310,8 +310,12 @@ export function hasNationalDex(rs, devMode = false) {
  * 3 = roads 205, 208, 211, 212 and Mt. Coronet 1F are places of their own; Oak waits in Rowan's lab.
  * 4 = Team Galactic's scenes in Jubilife, Veilstone, Pastoria and Celestic Town are stages of their own, the
  * rival waits in the Survival Area, more grunts fight, and Gym Leaders hand out their TM.
+ * 5 = Rowan asks for the names in the opening, Mom's two scenes are stages at home, and what a leader, a
+ * commander or the rival says before a battle moved from `dialogues` to `stage.scenes`.
  */
-export const STORY_REV = 4;
+export const STORY_REV = 5;
+
+export const DEFAULT_RIVAL_NAME = '용식';
 
 export function createEmptyRegionState(regionId = 'sinnoh') {
   const isSinnoh = regionId === 'sinnoh';
@@ -319,6 +323,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     started: false,
     playerName: '트레이너',
     playerGender: 'm',
+    rivalName: DEFAULT_RIVAL_NAME,
     starterKey: null,
     starterSlug: null,
     stageId: isSinnoh ? 'ch01_rowan_intro' : null,
@@ -399,7 +404,64 @@ function migrateStoryLayout(merged, raw) {
       if (merged.completedStages.includes(after)) merged.stageProgressMemo[road] ??= createEmptyStageProgress();
     }
   }
-  splitGalacticScenes(merged);
+  if (rev < 4) splitGalacticScenes(merged);
+  moveTalkToBattles(merged);
+}
+
+/** Lines left in `dialogues` where the rest is now told right before the battle (rev 5). */
+const SHORTER_INTROS = {
+  ch02_route_203: 0, ch03_route_204: 4, ch03_valley_windworks: 2, ch04_galactic_eterna: 6, ch05_hearthome_gym: 2, ch06_route_209: 4,
+  ch06_veilstone_gym: 2, ch07_pastoria_gym: 2, ch09_route_218_canalave: 2, ch09_canalave_gym: 2, ch09_iron_island: 6, ch10_lake_valor: 5,
+  ch10_lake_verity: 5, ch11_snowpoint_gym: 2, ch12_galactic_cyrus: 19, ch12_galactic_hq: 1, ch15_sunyshore_gym: 13, pg_stark_mountain: 5,
+};
+
+/** Lines that left the front of `afterDialogues` (rev 5). */
+const SHORTER_ENDINGS = { ch02_route_203: 3, ch06_route_209: 3, pg_stark_mountain: 12 };
+
+function moveTalkToBattles(merged) {
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const done = (id) => merged.completedStages.includes(id);
+  const progressOf = (id) => (merged.stageId === id ? merged.stageProgress : merged.stageProgressMemo[id]);
+  for (const [id, len] of Object.entries(SHORTER_INTROS)) {
+    const prog = progressOf(id);
+    if (prog) prog.dialogueIdx = Math.min(num(prog.dialogueIdx), len);
+  }
+  for (const [id, gone] of Object.entries(SHORTER_ENDINGS)) {
+    const prog = progressOf(id);
+    if (prog) prog.afterDialogueIdx = Math.max(0, num(prog.afterDialogueIdx) - gone);
+  }
+  // The names Rowan asks for come after line 5; a save past them is asked before the starter instead.
+  for (const [id, at, added] of [['ch01_rowan_intro', 5, 5], ['ch01_sandgem_lab', 9, 2]]) {
+    const prog = progressOf(id);
+    if (prog && num(prog.dialogueIdx) >= at) prog.dialogueIdx += added;
+  }
+
+  // Mom's lines after the first battle and after the lab are told at home, on a stage of their own.
+  for (const [from, home, line] of [['ch01_starter_pick', 'ch01_home_rest', 7], ['ch01_sandgem_lab', 'ch01_home_farewell', 4]]) {
+    const prog = progressOf(from);
+    if (done(from)) {
+      if (!done(home)) merged.completedStages.push(home);
+    } else if (prog && num(prog.afterDialogueIdx) >= line) {
+      merged.completedStages.push(from);
+      if (from === 'ch01_sandgem_lab' && !prog.rewardClaimed) {
+        for (const [slug, qty] of [['poke-ball', 10], ['potion', 5]]) merged.bag[slug] = num(merged.bag[slug]) + qty;
+        if (!merged.visitedFlyIds.includes('SANDGEM_TOWN')) merged.visitedFlyIds.push('SANDGEM_TOWN');
+      }
+      const heard = num(prog.afterDialogueIdx) - line;
+      if (merged.stageId === from) {
+        // All of Mom's lines heard: only the walk out was left.
+        if (heard >= 5) merged.completedStages.push(home);
+        else merged.stageId = home;
+        merged.stageProgress = heard >= 5
+          ? { ...prog, dialogueIdx: 100, afterDialogueIdx: 100, rewardClaimed: true }
+          : { ...createEmptyStageProgress(), dialogueIdx: heard };
+      } else {
+        delete merged.stageProgressMemo[from];
+        if (heard >= 5) merged.completedStages.push(home);
+        else merged.stageProgressMemo[home] = { dialogueIdx: heard };
+      }
+    }
+  }
 }
 
 /** Saves whose lab presents came before the Exp. Share was one of them: it is theirs, and switched on. */
@@ -596,6 +658,7 @@ function mergeRegionState(regionId, raw) {
       ? cloneData(raw.stageProgressMemo)
       : {},
   };
+  if (typeof merged.rivalName !== 'string' || !merged.rivalName.trim()) merged.rivalName = DEFAULT_RIVAL_NAME;
   merged.safari = normalizeSafari(raw.safari);
   merged.honeyTrees = normalizeHoney(raw.honeyTrees);
   merged.underground = normalizeUnderground(raw.underground);
@@ -1051,14 +1114,18 @@ function addToBag(rs, slug, delta) {
 // The dev bag is always ×999, so held items neither use it up nor add to it.
 const isBagInfinite = (rs, opts) => opts?.devMode === true || rs?.devMode === true;
 
+/** Anything from the bag but key items and machines can be held, whether it does something in battle or not. */
+export const isHoldable = (item) => Boolean(item?.pocket) && item.pocket !== 'key';
+
 const EGG_ITEM_REASON = '알에는 도구를 지니게 할 수 없어요.';
 
-/** Gives a bag item to the Pokémon; the item it was holding goes back to the bag (`returned`). */
+/** Gives a bag item to the Pokémon; the item it was holding goes back to the bag (`returned`). `opts.item` is its data. */
 export function giveHeldItem(rs, loc, itemId, opts) {
   const mon = getMonAt(rs, loc);
   if (!mon) return fail(NO_MON_REASON);
   if (mon.isEgg) return fail(EGG_ITEM_REASON);
-  if (!itemId || typeof itemId !== 'string') return fail('올바르지 않은 도구입니다.');
+  if (!itemId || typeof itemId !== 'string') return fail('올바르지 않은 도구예요.');
+  if (/^(tm|hm)-/.test(itemId) || (opts?.item && !isHoldable(opts.item))) return fail('지닐 수 없는 도구예요.');
   const infinite = isBagInfinite(rs, opts);
   if (!infinite && !(rs.bag?.[itemId] > 0)) return fail('가방에 그 도구가 없어요.');
   const returned = mon.heldItem || null;
