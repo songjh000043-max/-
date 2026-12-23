@@ -671,4 +671,34 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-pcx-act { color: var
 @container pk-detail (max-width: 440px) {
   .game-host[data-game="pokemon"] .pk-pcx-layer-card > * { word-break: keep-all; overflow-wrap: break-word; }
 }
+.game-host[data-game="pokemon"] .pk-evcard { display: flex; flex-direction: column; padding: 3px 0; border-radius: 10px; background: var(--pc-ev, #5c59b6); color: #fff; overflow: hidden; }
+.game-host[data-game="pokemon"] .pk-evrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px minmax(48px, 1.1fr) 28px;
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.game-host[data-game="pokemon"] .pk-evrow:nth-child(even) { background: rgba(255, 255, 255, 0.07); }
+.game-host[data-game="pokemon"] .pk-evrow-label { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; font-weight: 600; }
+.game-host[data-game="pokemon"] .pk-evrow-label .pk-stat-ico { flex: none; opacity: 0.9; }
+.game-host[data-game="pokemon"] .pk-evrow-val { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-variant-numeric: tabular-nums; }
+.game-host[data-game="pokemon"] .pk-evbar { position: relative; height: 7px; border-radius: 2px; background: rgba(20, 18, 64, 0.42); overflow: hidden; }
+.game-host[data-game="pokemon"] .pk-evbar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: #ff9922; }
+.game-host[data-game="pokemon"] .pk-evrow-ev { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.game-host[data-game="pokemon"] .pk-evcard-total { padding: 3px 10px 2px; text-align: right; font-size: 10.5px; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.game-host[data-game="pokemon"] .pk-mvlist.is-pc .pk-mvrow { background: var(--pc-move, #6c69c7); color: #fff; }
+.game-host[data-game="pokemon"] .pk-mvlist.is-pc .pk-mvrow-pp { background: var(--pc-move-pp, #5753b4); }
+.game-host[data-game="pokemon"] .pk-abil { display: flex; min-height: 30px; border-radius: 999px; overflow: hidden; font-size: 12.5px; font-weight: 700; color: #fff; }
+.game-host[data-game="pokemon"] .pk-abil-k { flex: none; display: grid; place-items: center; padding: 0 16px 0 14px; background: #8c89df; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); margin-right: -9px; position: relative; z-index: 1; }
+.game-host[data-game="pokemon"] .pk-abil-v { flex: 1 1 auto; min-width: 0; display: grid; place-items: center; padding: 0 12px 0 18px; background: #635fc0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-host[data-game="pokemon"] .pk-mdv .pk-abil { align-self: flex-start; min-width: 180px; }
+@container pk-modal (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-modal .pk-evcard-total { font-size: 11px; }
+}
+@container pk-detail (max-width: 440px) {
+  .game-host[data-game="pokemon"] .pk-evcard-total { font-size: 11px; }
+}
 `;

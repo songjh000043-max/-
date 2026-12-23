@@ -1,24 +1,6 @@
 // Styles: The Pokémon detail. Injected with the other menu styles by `ensureMenuStyles()`.
 export const PT_DETAIL_CSS = String.raw`
 /* Champions stat card: icon + name | ▲/▼ + stat | orange EV bar | EV */
-.game-host[data-game="pokemon"] .pk-evcard { display: flex; flex-direction: column; padding: 3px 0; border-radius: 10px; background: var(--pc-ev, #5c59b6); color: #fff; overflow: hidden; }
-.game-host[data-game="pokemon"] .pk-evrow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px minmax(48px, 1.1fr) 28px;
-  align-items: center;
-  gap: 6px;
-  min-height: 25px;
-  padding: 0 10px;
-  font-size: 12px;
-}
-.game-host[data-game="pokemon"] .pk-evrow:nth-child(even) { background: rgba(255, 255, 255, 0.07); }
-.game-host[data-game="pokemon"] .pk-evrow-label { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; font-weight: 600; }
-.game-host[data-game="pokemon"] .pk-evrow-label .pk-stat-ico { flex: none; opacity: 0.9; }
-.game-host[data-game="pokemon"] .pk-evrow-val { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-variant-numeric: tabular-nums; }
-.game-host[data-game="pokemon"] .pk-evbar { position: relative; height: 7px; border-radius: 2px; background: rgba(20, 18, 64, 0.42); overflow: hidden; }
-.game-host[data-game="pokemon"] .pk-evbar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: #ff9922; }
-.game-host[data-game="pokemon"] .pk-evrow-ev { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.game-host[data-game="pokemon"] .pk-evcard-total { padding: 3px 10px 2px; text-align: right; font-size: 10.5px; opacity: 0.8; font-variant-numeric: tabular-nums; }
 /* Move rows (PC: indigo bars · detail: neutral cards) */
 .game-host[data-game="pokemon"] .pk-mvlist { display: grid; gap: 4px; }
 .game-host[data-game="pokemon"] .pk-mvrow {
@@ -51,17 +33,12 @@ export const PT_DETAIL_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-mvrow-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
 .game-host[data-game="pokemon"] .pk-mvrow-pp { align-self: stretch; min-width: 52px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .game-host[data-game="pokemon"] .pk-mvrow-pp small { font-size: 10px; opacity: 0.7; }
-.game-host[data-game="pokemon"] .pk-mvlist.is-pc .pk-mvrow { background: var(--pc-move, #6c69c7); color: #fff; }
-.game-host[data-game="pokemon"] .pk-mvlist.is-pc .pk-mvrow-pp { background: var(--pc-move-pp, #5753b4); }
 .game-host[data-game="pokemon"] .pk-mvlist.is-detail .pk-mvrow { min-height: 44px; background: var(--sub); border: 1px solid var(--line); color: var(--ink); }
 .game-host[data-game="pokemon"] .pk-mvlist.is-detail .pk-mvrow-pp { border-left: 1px solid var(--line); }
 .game-host[data-game="pokemon"] .pk-mvrow.is-drag { cursor: grab; }
 .game-host[data-game="pokemon"] .pk-mvrow.is-dragging { opacity: 0.35; }
 .game-host[data-game="pokemon"] .pk-modal .pk-mvrow.is-drop { outline: 2px solid #b8f235; outline-offset: -2px; box-shadow: 0 0 0 3px rgba(184, 242, 53, 0.35); }
 /* Two-tone ability pill: [특성 | 맹화] */
-.game-host[data-game="pokemon"] .pk-abil { display: flex; min-height: 30px; border-radius: 999px; overflow: hidden; font-size: 12.5px; font-weight: 700; color: #fff; }
-.game-host[data-game="pokemon"] .pk-abil-k { flex: none; display: grid; place-items: center; padding: 0 16px 0 14px; background: #8c89df; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); margin-right: -9px; position: relative; z-index: 1; }
-.game-host[data-game="pokemon"] .pk-abil-v { flex: 1 1 auto; min-width: 0; display: grid; place-items: center; padding: 0 12px 0 18px; background: #635fc0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Shared detail view (party summary + PC "상세 보기"): IV / EV table and moves */
 .game-host[data-game="pokemon"] .pk-mdv { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-mdv-top { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; }
@@ -69,7 +46,6 @@ export const PT_DETAIL_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-mdv-big { width: 88px; height: 88px; object-fit: contain; }
 .game-host[data-game="pokemon"] .pk-mdv-id { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .game-host[data-game="pokemon"] .pk-mdv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
-.game-host[data-game="pokemon"] .pk-mdv .pk-abil { align-self: flex-start; min-width: 180px; }
 .game-host[data-game="pokemon"] .pk-ivev { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .game-host[data-game="pokemon"] .pk-ivev-row {
   display: grid;
@@ -213,11 +189,10 @@ export const PT_DETAIL_CSS = String.raw`
 }
 @container pk-modal (max-width: 440px) {
   .game-host[data-game="pokemon"] .pk-modal .pk-iv-v,
-  .game-host[data-game="pokemon"] .pk-modal .pk-mvrow-pp small,
-  .game-host[data-game="pokemon"] .pk-modal .pk-evcard-total,
-  .game-host[data-game="pokemon"] .pk-modal .pk-ivev-row.is-head { font-size: 11px; }
+.game-host[data-game="pokemon"] .pk-modal .pk-mvrow-pp small,
+.game-host[data-game="pokemon"] .pk-modal .pk-ivev-row.is-head { font-size: 11px; }
   .game-host[data-game="pokemon"] .pk-modal .pk-mvrow-meta,
-  .game-host[data-game="pokemon"] .pk-modal .pk-mdv-held-text .pk-xs {
+.game-host[data-game="pokemon"] .pk-modal .pk-mdv-held-text .pk-xs {
     white-space: normal;
     word-break: keep-all;
     overflow: visible;
@@ -225,11 +200,10 @@ export const PT_DETAIL_CSS = String.raw`
 }
 @container pk-detail (max-width: 440px) {
   .game-host[data-game="pokemon"] .pk-iv-v,
-  .game-host[data-game="pokemon"] .pk-mvrow-pp small,
-  .game-host[data-game="pokemon"] .pk-evcard-total,
-  .game-host[data-game="pokemon"] .pk-ivev-row.is-head { font-size: 11px; }
+.game-host[data-game="pokemon"] .pk-mvrow-pp small,
+.game-host[data-game="pokemon"] .pk-ivev-row.is-head { font-size: 11px; }
   .game-host[data-game="pokemon"] .pk-mvrow-meta,
-  .game-host[data-game="pokemon"] .pk-mdv-held-text .pk-xs {
+.game-host[data-game="pokemon"] .pk-mdv-held-text .pk-xs {
     white-space: normal;
     word-break: keep-all;
     overflow: visible;

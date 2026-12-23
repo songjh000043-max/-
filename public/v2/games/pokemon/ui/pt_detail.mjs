@@ -5,71 +5,47 @@ import { getLearnablePastMoves, remindMove, withJosa } from '../engine/story.mjs
 import { statNature } from '../engine/pokemon.mjs';
 import { RIBBONS, ribbonsOf } from '../engine/resort.mjs';
 import {
-  STAT_META,
   CATEGORY_KO,
-  assetUrl,
-  el,
-  iconBagPlaceholder,
-  itemImg,
-  getSpecies,
-  getMove,
-  getItem,
-  getAbility,
-  getTypeKo,
-  statusPill,
-  genderBadge,
-  monKey,
-  monName,
-  monHp,
-  hpFillClass,
-  shinyStar,
-  isEggMon,
-  eggHatchLine,
-  lvText,
-  monSprite,
-  getNatureObj,
-  formatNature,
-  calcExpProgress,
-  regionNameKo,
-  attachDrag,
-  createNotice,
   MARK_GLYPHS,
   MARK_KO,
+  STAT_FULL_KO,
+  STAT_META,
+  attachDrag,
+  calcExpProgress,
+  clampInt,
+  createNotice,
+  eggHatchLine,
+  el,
+  fluidSprite,
+  formatNature,
+  genderBadge,
+  getAbility,
+  getItem,
+  getMove,
+  getNatureObj,
+  getSpecies,
+  getTypeKo,
   heldItemOf,
   holdableBagItems,
-  STAT_FULL_KO,
-  statIcon,
-  natureMark,
+  hpFillClass,
+  iconBagPlaceholder,
+  isEggMon,
+  itemImg,
+  lvText,
+  monHp,
+  monKey,
+  monName,
+  monSprite,
   natureArrow,
-  clampInt,
+  natureMark,
+  regionNameKo,
+  shinyStar,
+  statIcon,
   statValue,
-  typeIcon,
+  statusPill,
   typeBadge,
-  fluidSprite,
+  typeIcon,
 } from './menu_kit.mjs';
-
-/** Champions-style stat card: icon + name | nature arrow + stat | orange EV bar | EV. */
-export function evCard(db, mon) {
-  const nature = getNatureObj(db, statNature(mon));
-  const evs = mon?.evs || {};
-  let total = 0;
-  const rows = STAT_META.map(([key]) => {
-    const ev = clampInt(evs[key], EV_STAT_MAX);
-    total += ev;
-    return el('div', { className: 'pk-evrow', dataset: { pkStat: key } }, [
-      el('span', { className: 'pk-evrow-label' }, [statIcon(key), el('span', { text: STAT_FULL_KO[key] })]),
-      el('span', { className: 'pk-evrow-val' }, [natureArrow(natureMark(nature, key)), el('strong', { text: String(statValue(mon, key)) })]),
-      el('span', { className: 'pk-evbar', role: 'img', 'aria-label': `노력치 ${ev} / ${EV_STAT_MAX}` }, [
-        el('span', { className: 'pk-evbar-fill', style: { width: `${(ev / EV_STAT_MAX) * 100}%` } }),
-      ]),
-      el('span', { className: 'pk-evrow-ev', dataset: { pkEv: key }, text: String(ev) }),
-    ]);
-  });
-  return el('div', { className: 'pk-evcard' }, [
-    ...rows,
-    el('div', { className: 'pk-evcard-total', text: `노력치 합계 ${total} / ${EV_TOTAL_MAX}` }),
-  ]);
-}
 
 /**
  * Full stat table for the detail view, four columns per stat:
@@ -178,23 +154,6 @@ export function beginMoveDrag(db, node) {
 
 export function acceptsMoveDrop(data, area) {
   return area.dataset.pkDropArea === 'move' && moveRowMon.get(area) === data.mon && Number(area.dataset.pkMove) !== data.idx;
-}
-
-/** Ability as a two-tone pill: [특성 | 맹화]. */
-export function abilityPill(ability) {
-  return el('div', { className: 'pk-abil', title: ability?.descKo || '' }, [
-    el('span', { className: 'pk-abil-k', text: '특성' }),
-    el('span', { className: 'pk-abil-v', text: ability?.nameKo || '-' }),
-  ]);
-}
-
-/** Pokéball glyph for the inspector header. */
-export function ballIcon() {
-  return el('span', {
-    className: 'pk-ball-mark pk-px',
-    'aria-hidden': 'true',
-    style: { backgroundImage: `url("${assetUrl('ui/party/member_ball.png')}")` },
-  });
 }
 
 /** Ribbon badges in the detail view (none = no line). */

@@ -52,7 +52,7 @@ export const STAT_META = [
 
 const STAT_KO = Object.fromEntries(STAT_META);
 
-const STATUS_META = {
+export const STATUS_META = {
   psn: { label: '독', color: '#8c5a9c' },
   tox: { label: '맹독', color: '#704182' },
   brn: { label: '화상', color: '#cf6736' },
@@ -1529,7 +1529,7 @@ export function createModal({ name, title, subtitle, size = '', allowClose = tru
 const DRAG_THRESHOLD = 6;
 const DRAG_EDGE = 40;
 
-function menuFastAnim() {
+export function menuFastAnim() {
   if (globalThis.__pkFastAnim) return true;
   return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 }

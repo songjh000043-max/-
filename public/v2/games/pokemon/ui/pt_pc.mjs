@@ -1,6 +1,8 @@
 // 재효의 PC: party, 18 boxes and the cross-region bank.
 
 import {
+  EV_STAT_MAX,
+  EV_TOTAL_MAX,
   PARTY_CAPACITY,
   PC_BOX_CAPACITY,
   PC_BOX_COUNT,
@@ -20,44 +22,92 @@ import {
 import { getLearnablePastMoves, withJosa } from '../engine/story.mjs';
 import { statNature } from '../engine/pokemon.mjs';
 import {
-  TYPE_COLORS,
-  el,
-  svgEl,
-  iconLock,
-  itemImg,
-  getSpecies,
-  getItem,
-  getAbility,
-  getTypeKo,
-  statusPill,
-  genderBadge,
-  monKey,
-  monName,
-  shinyStar,
-  isEggMon,
-  eggHatchLine,
-  lvText,
-  monSprite,
-  getNatureObj,
-  getParty,
-  getBank,
-  regionNameKo,
-  createModal,
-  shakeNode,
-  attachDrag,
-  createNotice,
   MARK_GLYPHS,
   MARK_KO,
+  STAT_FULL_KO,
+  STAT_META,
+  TYPE_COLORS,
+  assetUrl,
+  attachDrag,
+  clampInt,
+  createModal,
+  createNotice,
+  eggHatchLine,
+  el,
+  fluidSprite,
+  genderBadge,
+  getAbility,
+  getBank,
+  getItem,
+  getNatureObj,
+  getParty,
+  getSpecies,
+  getTypeKo,
   heldItemOf,
   holdableBagItems,
+  iconLock,
+  isEggMon,
+  itemImg,
+  lvText,
+  monKey,
+  monName,
+  monSprite,
+  natureArrow,
+  natureMark,
+  regionNameKo,
+  shakeNode,
+  shinyStar,
+  statIcon,
+  statValue,
+  statusPill,
+  svgEl,
   typeBadge,
-  fluidSprite,
 } from './menu_kit.mjs';
-import { evCard, moveList, beginMoveDrag, acceptsMoveDrop, abilityPill, ballIcon, createDetailLayer } from './pt_detail.mjs';
+import { moveList, beginMoveDrag, acceptsMoveDrop, createDetailLayer } from './pt_detail.mjs';
 
 // ---------------------------------------------------------------------------
 // 6. PC Box + Cross-Region Bank
 // ---------------------------------------------------------------------------
+
+/** Champions-style stat card: icon + name | nature arrow + stat | orange EV bar | EV. */
+function evCard(db, mon) {
+  const nature = getNatureObj(db, statNature(mon));
+  const evs = mon?.evs || {};
+  let total = 0;
+  const rows = STAT_META.map(([key]) => {
+    const ev = clampInt(evs[key], EV_STAT_MAX);
+    total += ev;
+    return el('div', { className: 'pk-evrow', dataset: { pkStat: key } }, [
+      el('span', { className: 'pk-evrow-label' }, [statIcon(key), el('span', { text: STAT_FULL_KO[key] })]),
+      el('span', { className: 'pk-evrow-val' }, [natureArrow(natureMark(nature, key)), el('strong', { text: String(statValue(mon, key)) })]),
+      el('span', { className: 'pk-evbar', role: 'img', 'aria-label': `노력치 ${ev} / ${EV_STAT_MAX}` }, [
+        el('span', { className: 'pk-evbar-fill', style: { width: `${(ev / EV_STAT_MAX) * 100}%` } }),
+      ]),
+      el('span', { className: 'pk-evrow-ev', dataset: { pkEv: key }, text: String(ev) }),
+    ]);
+  });
+  return el('div', { className: 'pk-evcard' }, [
+    ...rows,
+    el('div', { className: 'pk-evcard-total', text: `노력치 합계 ${total} / ${EV_TOTAL_MAX}` }),
+  ]);
+}
+
+/** Ability as a two-tone pill: [특성 | 맹화]. */
+function abilityPill(ability) {
+  return el('div', { className: 'pk-abil', title: ability?.descKo || '' }, [
+    el('span', { className: 'pk-abil-k', text: '특성' }),
+    el('span', { className: 'pk-abil-v', text: ability?.nameKo || '-' }),
+  ]);
+}
+
+/** Pokéball glyph for the inspector header. */
+function ballIcon() {
+  return el('span', {
+    className: 'pk-ball-mark pk-px',
+    'aria-hidden': 'true',
+    style: { backgroundImage: `url("${assetUrl('ui/party/member_ball.png')}")` },
+  });
+}
 
 /** PC icons are rebuilt after every move: decode synchronously so a cached sprite never blinks. */
 function pcIcon(db, mon, cls = 'pk-pcx-icon') {
