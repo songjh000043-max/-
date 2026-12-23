@@ -164,6 +164,12 @@ function lookupSpecies(db, mon) {
   return map[String(key)] || map[key] || mon.species || null;
 }
 
+/** What a Pokémon looks like in battle now: `{ species, shiny }` (Transform, Castform's weather forms), else itself. */
+function battleLooks(db, mon, key = mon?.looksKey, shiny = mon?.looksShiny) {
+  const looks = key && key !== String(mon?.key) ? db?.pokedex?.battleForms?.[key] || getSpeciesMap(db)[key] : null;
+  return looks ? { species: looks, shiny: shiny === true } : { species: lookupSpecies(db, mon), shiny: mon?.shiny === true };
+}
+
 function resolveBattleMon(battle, side) {
   if (!battle) return null;
   if (side === 'player') {
@@ -1059,6 +1065,8 @@ export function createStageUI(host, callbacks = {}) {
   function cancelAnimations() {
     if (!flightSwapping) flight?.cancel();
     animToken += 1;
+    heldLooks.player = null;
+    heldLooks.enemy = null;
     for (const [id, resolve] of activeTimers) {
       clearTimeout(id);
       resolve(false);
@@ -2006,18 +2014,34 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
+  /** Looks still to change in the lines being played: the picture waits for its `form` event. */
+  const heldLooks = { player: null, enemy: null };
+  const looksNow = (db, side, mon) => (heldLooks[side] ? battleLooks(db, mon, heldLooks[side].key, heldLooks[side].shiny) : battleLooks(db, mon));
+
+  function showLooks(db, side, mon, key, shiny) {
+    const looks = battleLooks(db, mon, key, shiny);
+    if (side === 'enemy') {
+      lastEnemySpriteSrc = looks.species ? getPokemonSprite(looks.species, 'front', looks.shiny) : '';
+      setImgIfChanged(enemySprite, lastEnemySpriteSrc);
+      syncEnemyFoot();
+    } else {
+      lastPlayerSpriteSrc = looks.species ? getPokemonSprite(looks.species, 'back', looks.shiny) : '';
+      setImgIfChanged(playerSprite, lastPlayerSpriteSrc);
+    }
+  }
+
   /** Sprite URLs the battle view shows: `{ enemy, player }`. */
   function battleSpriteSrcs(db, battle, playerGender) {
     const pMon = resolveBattleMon(battle, 'player');
     const eMon = resolveBattleMon(battle, 'enemy');
-    const pSpecies = lookupSpecies(db, pMon);
-    const eSpecies = lookupSpecies(db, eMon);
+    const { species: pSpecies, shiny: pShiny } = looksNow(db, 'player', pMon);
+    const { species: eSpecies, shiny: eShiny } = looksNow(db, 'enemy', eMon);
     const enemy = battle?.showEnemyTrainer && resolveTrainer(battle)?.sprite
       ? trainerSpriteFn(resolveTrainer(battle).sprite)
-      : (eSpecies ? getPokemonSprite(eSpecies, 'front', eMon?.shiny === true) : '');
+      : (eSpecies ? getPokemonSprite(eSpecies, 'front', eShiny) : '');
     let player;
     if (pMon && !battle?.showPlayerTrainer) {
-      player = pSpecies ? getPokemonSprite(pSpecies, 'back', pMon?.shiny === true) : '';
+      player = pSpecies ? getPokemonSprite(pSpecies, 'back', pShiny) : '';
     } else {
       player = trainerSpriteFn((playerGender || playerGenderState) === 'female'
         ? 'trainers/player_female_back.png'
@@ -2046,8 +2070,8 @@ export function createStageUI(host, callbacks = {}) {
   function applyBattleSpritesNow(db, battle, playerGender) {
     const pMon = resolveBattleMon(battle, 'player');
     const eMon = resolveBattleMon(battle, 'enemy');
-    const pSpecies = lookupSpecies(db, pMon);
-    const eSpecies = lookupSpecies(db, eMon);
+    const { species: pSpecies, shiny: pShiny } = looksNow(db, 'player', pMon);
+    const { species: eSpecies, shiny: eShiny } = looksNow(db, 'enemy', eMon);
 
     // Enemy sprite (mon or intro trainer)
     const showTrainerIntro = Boolean(battle?.showEnemyTrainer && resolveTrainer(battle)?.sprite);
@@ -2061,7 +2085,7 @@ export function createStageUI(host, callbacks = {}) {
       }
     } else {
       enemySprite.classList.remove('pk-is-trainer');
-      const src = eSpecies ? getPokemonSprite(eSpecies, 'front', eMon?.shiny === true) : '';
+      const src = eSpecies ? getPokemonSprite(eSpecies, 'front', eShiny) : '';
       if (src !== lastEnemySpriteSrc) {
         lastEnemySpriteSrc = src;
         setImgIfChanged(enemySprite, src);
@@ -2077,7 +2101,7 @@ export function createStageUI(host, callbacks = {}) {
     playerActor.hidden = false;
     if (pMon && !battle?.showPlayerTrainer) {
       playerSprite.classList.remove('pk-is-trainer');
-      const src = pSpecies ? getPokemonSprite(pSpecies, 'back', pMon?.shiny === true) : '';
+      const src = pSpecies ? getPokemonSprite(pSpecies, 'back', pShiny) : '';
       if (src !== lastPlayerSpriteSrc) {
         lastPlayerSpriteSrc = src;
         setImgIfChanged(playerSprite, src);
@@ -2297,6 +2321,17 @@ export function createStageUI(host, callbacks = {}) {
       return ok;
     };
 
+    // The battle already holds the final looks: start from the one before the first change.
+    for (const side of ['player', 'enemy']) {
+      heldLooks[side] = null;
+      const first = list.find((ev) => ev?.side === side && (ev.type === 'form' || ev.type === 'switch'));
+      const mon = resolveBattleMon(battle, side);
+      if (first?.type === 'form' && mon) {
+        heldLooks[side] = { key: first.from, shiny: first.fromShiny === true };
+        showLooks(db, side, mon, first.from, first.fromShiny === true);
+      }
+    }
+
     for (const ev of list) {
       if (token !== animToken) return false;
       if (!ev) continue;
@@ -2404,19 +2439,32 @@ export function createStageUI(host, callbacks = {}) {
         continue;
       }
 
+      if (kind === 'form') {
+        if (ev.text) await emitText(ev.text, '', { result: false });
+        if (token !== animToken) return false;
+        const mon = resolveBattleMon(battle, targetSide);
+        heldLooks[targetSide] = null;
+        stageTransition(targetSide === 'enemy' ? [enemyActor, enemyShadow] : [playerActor], () => showLooks(db, targetSide, mon, ev.value, ev.shiny));
+        if (!(await wait(240, token))) return false;
+        continue;
+      }
+
       if (kind === 'switch' || kind === 'send_out') {
         if (ev.text) await emitText(ev.text, '', { result: false });
         const mon = ev.mon || (typeof ev.value === 'number'
           ? (targetSide === 'enemy' ? battle?.enemyParty?.[ev.value] : battle?.playerParty?.[ev.value])
           : null);
         if (mon) {
-          const sp = lookupSpecies(db, mon);
+          // Sent out as itself: Imposter and Forecast change it in a later line.
+          const next = list.slice(list.indexOf(ev) + 1).find((e) => e?.side === targetSide && ['form', 'switch'].includes(e.type));
+          heldLooks[targetSide] = next?.type === 'form' ? { key: next.from, shiny: next.fromShiny === true } : null;
+          const { species: sp, shiny } = looksNow(db, targetSide, mon);
           setAway(targetSide, null);
           // The previous sprite (trainer, fainted or recalled Pokémon) fades out, the new one fades in.
           if (targetSide === 'enemy') {
             stageTransition([enemyActor, enemyShadow], () => {
               enemySprite.classList.remove('pk-faint', 'pk-caught-hide', 'pk-is-trainer');
-              const src = sp ? getPokemonSprite(sp, 'front', mon.shiny === true) : '';
+              const src = sp ? getPokemonSprite(sp, 'front', shiny) : '';
               lastEnemySpriteSrc = src;
               setImgIfChanged(enemySprite, src);
               syncEnemyFoot();
@@ -2425,7 +2473,7 @@ export function createStageUI(host, callbacks = {}) {
           } else {
             stageTransition([playerActor], () => {
               playerSprite.classList.remove('pk-faint', 'pk-is-trainer');
-              const src = sp ? getPokemonSprite(sp, 'back', mon.shiny === true) : '';
+              const src = sp ? getPokemonSprite(sp, 'back', shiny) : '';
               lastPlayerSpriteSrc = src;
               setImgIfChanged(playerSprite, src);
             });
