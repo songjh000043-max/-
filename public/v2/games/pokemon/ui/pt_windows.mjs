@@ -451,7 +451,8 @@ export function renderArrivalChoices(leads, { onPick, onClose, title = '어디�
     size: 'pk-modal-sm',
     onClose,
     bodyChildren: [ptMenu(title, [
-      ...leads.map((lead) => [lead.titleKo, { dataset: { pkDestination: lead.stageId }, onClick: () => onPick(lead.stageId) }]),
+      ...leads.map((lead) => [lead.titleKo, { dataset: { pkDestination: lead.stageId }, disabled: Boolean(lead.lockKo), onClick: () => onPick(lead.stageId) },
+        { tail: lead.lockKo || lead.noteKo }]),
       stayLabel ? [stayLabel, { dataset: { pkDestination: 'stay' }, onClick: onStay }] : null,
     ])],
   }).backdrop;

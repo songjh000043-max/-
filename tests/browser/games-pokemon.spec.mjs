@@ -1735,7 +1735,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   const road = page.locator('.pk-ctrl-road');
   const trainerButton = road.locator('[data-pk-action="wild"][data-pk-opens="trainer"]');
   await expect(trainerButton).toContainText('트레이너와 승부');
-  await expect(road.getByText('야생 포켓몬 찾기', { exact: true })).toHaveCount(0);
+  await expect(road.locator('[data-pk-action="search"]')).toContainText('야생 포켓몬 찾기');
   await expect(page.locator('.pk-root')).not.toContainText(/이\(가\)|은\(는\)|을\(를\)/);
   for (const [id, name, qty] of [['repel', '벌레회피스프레이', '×2'], ['star-piece', '별의조각', '×1']]) {
     const chip = road.locator(`[data-pk-road-item="${id}"]`);

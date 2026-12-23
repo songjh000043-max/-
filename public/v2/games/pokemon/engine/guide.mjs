@@ -4,7 +4,7 @@
  * story battle brings (`winKo`: `…를 이기면` + it) and of a place to enter (`visits[].goalKo`); the rest is put together here.
  */
 import {
-  flyHubStage, getLegendLeads, getStageGates, getStageRival, getWalkingPartner, formatStoryText, hasHM, isRoadStage, isStoryPast, isWayThrough, nextStoryHop,
+  flyHubStage, getLegendLeads, getStageGates, getStageRival, getTownForStage, getWalkingPartner, formatStoryText, hasHM, isRoadStage, isStoryPast, isWayThrough, nextStoryHop,
 } from './story.mjs';
 import { withJosa } from './josa.mjs';
 
@@ -189,6 +189,8 @@ function battleAim(db, rs, summary) {
       : `${place}에서 ${beat(mon)} 잡거나 쓰러뜨리면 이야기가 이어져요`;
   }
   if (b.kind === 'wild') {
+    const town = b.special && (db.world.towns.find((t) => t.mapId === rs.currentFlyId) || getTownForStage(db.world, stage.id));
+    if (town) return `${town.nameKo} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
     return summary.road && !isWayThrough(db, rs, stage) && idx < trainers.length && !rs.completedStages.includes(stage.id)
       ? `${place} · 트레이너를 만날 때까지 야생 포켓몬과 싸워요` : `${place} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
   }

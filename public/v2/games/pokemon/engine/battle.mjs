@@ -3690,7 +3690,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
       case 'quick-ball': ballBonus = battle.turn === 1 ? 5.0 : 1.0; break;
       case 'dusk-ball': ballBonus = battle.bg && /cave|distortion|night/i.test(battle.bg) ? 3.0 : 1.0; break;
       case 'net-ball': ballBonus = targetTypes.some((t) => t === 'water' || t === 'bug') ? 3.5 : 1.0; break;
-      case 'dive-ball': ballBonus = battle.bg && /water/i.test(battle.bg) ? 3.5 : 1.0; break;
+      case 'dive-ball': ballBonus = /water/i.test(`${battle.bg} ${battle.enemyGround}`) ? 3.5 : 1.0; break;
       case 'nest-ball': ballBonus = target.level < 30 ? Math.max(1, (41 - target.level) / 10) : 1.0; break;
       case 'repeat-ball': ballBonus = (regionState.pokedexCaught || []).includes(String(target.key)) ? 3.5 : 1.0; break;
       case 'timer-ball': ballBonus = Math.min(4.0, 1 + Math.max(0, battle.turn - 1) * (1229 / 4096)); break;
@@ -4030,10 +4030,7 @@ function stampStageResult(db, battle, regionState, outcome) {
   delete prog.lastBattle;
   if (outcome === 'ran') {
     if (battle.kind !== 'wild') return;
-    const stage = (db?.story?.stages || []).find((s) => s.id === battle.stageId);
-    if (Array.isArray(stage?.encounters?.pool) && stage.encounters.pool.length > 0) {
-      prog.wildSteps = (prog.wildSteps || 0) + 1;
-    }
+    prog.wildSteps = (prog.wildSteps || 0) + 1;
     return;
   }
   if (outcome === 'win' || outcome === 'caught') {

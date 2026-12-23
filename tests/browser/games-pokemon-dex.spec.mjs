@@ -43,6 +43,9 @@ function seeds(open) {
     if (s.wildBoss?.catchable) add(s.wildBoss.key, `보스 ${id}`);
     if (s.roamer) add(s.roamer.key, `떠돌이 ${id}`);
   }
+  for (const t of db.world.towns.filter((x) => x.stageIds.some((id) => open.has(id)))) {
+    for (const e of t.encounters?.pool || []) add(e.key, `야생 ${t.id}`);
+  }
   const facilities = new Set(db.world.towns.filter((t) => t.stageIds.some((id) => open.has(id))).flatMap((t) => t.facilities));
   for (const g of db.world.gifts) if (g.stageId ? open.has(g.stageId) : facilities.has(g.facility)) add(g.key, `선물 ${g.id}`);
   if (facilities.has('safari')) for (const key of [...SAFARI_ZONES.flat().map(([k]) => k), ...SAFARI_RARES]) add(key, '사파리');
@@ -128,7 +131,8 @@ test('신오도감 210종·전국도감 233종을 모두 스스로 얻을 수 �
 });
 
 test('획득처 안내: 빈 곳이 없고, 적힌 장소가 모두 실제로 있다', () => {
-  const places = new Set([...db.story.stages.flatMap((s) => [s.locationKo, s.nameKo]), ...db.world.towns.map((t) => t.nameKo)]);
+  const places = new Set([...db.story.stages.flatMap((s) => [s.locationKo, s.nameKo]), ...db.world.towns.map((t) => t.nameKo),
+    ...db.story.stages.flatMap((s) => s.encounters?.spots || []).map((s) => s.nameKo), '할 수 있는 모든 곳']);
   const bad = [];
   for (const key of Object.keys(species)) {
     for (const line of habitatLines(db, {}, key)) {

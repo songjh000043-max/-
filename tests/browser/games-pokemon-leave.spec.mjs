@@ -539,7 +539,7 @@ test('화면: 갤럭시단 장소마다 나가는 버튼이 하나의 모양으�
       await expect(back, name).toBeEnabled();
       await expect(back.locator('.pk-gate-sub'), name).toHaveText('돌아가기');
       await expect(page.locator('.pk-gate-btn.is-story-next'), name).toHaveCount(0);
-      await expect(page.locator('[data-pk-action="repel"]'), name).toHaveCount(s.encounters && trainerIdx < n ? 1 : 0);
+      await expect(page.locator('[data-pk-action="repel"]'), name).toHaveCount(story.isRoadStage(s) && trainerIdx < n ? 1 : 0);
       // In town the Center stays at hand; an enemy building, a lake or a ruin has none.
       const inTown = ['ch03_jubilife_galactic', 'ch06_veilstone_galactic', 'ch07_pastoria_galactic', 'ch07_pastoria_rival', 'ch08_celestic_town'].includes(id);
       await expect(page.locator('.pk-controls-slot button', { hasText: '포켓몬센터' }), name).toHaveCount(inTown ? 1 : 0);

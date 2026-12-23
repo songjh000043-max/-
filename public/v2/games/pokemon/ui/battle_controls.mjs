@@ -224,6 +224,7 @@ function renderStoryControls(ctx) {
     }, ctx.nextSub
       ? [el('strong', {}, [ctx.nextLabel || '다음 ▶']), el('small', {}, [ctx.nextSub])]
       : [ctx.nextLabel || '다음 ▶']),
+    ctx.canSearch ? searchButton(ctx) : null,
     ctx.onLeaveGym ? gymExit(ctx) : centerButton(ctx),
     renderGateSection(ctx),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
@@ -586,9 +587,9 @@ function spraySwitch(ctx) {
   const left = Math.max(0, Math.floor(Number(ctx.repelRemaining) || 0));
   const held = Math.max(0, Math.floor(Number(ctx.repelHeld) || 0));
   const on = ctx.devMode ? Boolean(ctx.devNoWild) : left > 0;
-  const sub = ctx.devMode ? '야생 포켓몬 피하기'
+  const sub = ctx.devMode ? '야생 피하기'
     : on ? `트레이너 ${left}명 남음`
-      : held ? `트레이너 ${held}명 남겨 둠` : '야생 포켓몬 피하기';
+      : held ? `트레이너 ${held}명 남겨 둠` : '야생 피하기';
   return el('button', {
     type: 'button',
     role: 'switch',
@@ -605,6 +606,18 @@ function spraySwitch(ctx) {
   ]);
 }
 
+/** `야생 포켓몬 찾기` beside a battle that waits: a trainer, a rival or a legend does not end the search. */
+function searchButton(ctx) {
+  return el('button', {
+    type: 'button',
+    class: 'pk-btn pk-cmd-btn',
+    disabled: Boolean(ctx.busy || ctx.searchBlocked),
+    dataset: { pkAction: 'search' },
+    onClick: () => ctx.onSearch?.(),
+  }, [el('strong', {}, ['야생 포켓몬 찾기']), el('small', {}, [ctx.searchBlocked
+    ? (ctx.devMode ? '야생 포켓몬 차단 중' : '스프레이를 뿌린 상태') : '승부는 나중에 해도 돼요'])]);
+}
+
 /** Road / dungeon hub: wild search (always on), spray, collected items, nearby facilities, gates. */
 function renderRouteControls(ctx) {
   if (!Array.isArray(ctx.gates) && !ctx.collectibles && !ctx.town) return renderLegacyRouteControls(ctx);
@@ -616,12 +629,14 @@ function renderRouteControls(ctx) {
   if (ctx.noWild && ctx.canCenter && !facilities.includes('center')) facilities.unshift('center');
   const badge = collectibleBadge(ctx);
   const chips = collectedItemChips(ctx);
+  const search = ctx.canSearch && main.opens === 'trainer';
+  const spray = ctx.noWild || ctx.noSpray ? null : spraySwitch(ctx);
 
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-road' }, [
-    el('div', { class: `pk-ctrl-grid-2${ctx.noWild && !ctx.onLeaveGym ? ' is-single' : ''}` }, [
+    el('div', { class: `pk-ctrl-grid-2${spray || ctx.onLeaveGym ? '' : ' is-single'}` }, [
       el('button', {
         type: 'button',
-        class: `pk-btn pk-cmd-btn ${cleared ? '' : 'pk-cmd-fight'}`.trim(),
+        class: `pk-btn pk-cmd-btn ${cleared ? '' : 'pk-cmd-fight'}${search ? ' pk-btn-span-2' : ''}`.trim(),
         disabled: Boolean(ctx.busy),
         // `wild` is the explore handler's id; `pkOpens` is the battle it really starts.
         dataset: { pkAction: 'wild', pkOpens: main.opens },
@@ -629,7 +644,8 @@ function renderRouteControls(ctx) {
       }, [el('strong', {}, [main.label]), el('small', {}, main.subParts
         ? main.subParts.map((t) => (t.trim() ? el('span', { class: 'pk-nobr' }, [t]) : t))
         : [main.sub])]),
-      ctx.noWild ? null : spraySwitch(ctx),
+      search ? searchButton(ctx) : null,
+      spray,
     ]),
     // One line under the commands (scrolls sideways when long): progress badge, nearby facilities, items.
     badge || facilities.length || chips

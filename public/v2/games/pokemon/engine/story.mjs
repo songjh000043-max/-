@@ -33,6 +33,7 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
+import { chosenSpot, drawWild, wildPool } from './wild.mjs';
 
 export { REPEL_TRAINER_COUNTS };
 
@@ -161,9 +162,12 @@ function isWildBossWaiting(stage, rs, prog) {
   return !prog.wildBossDone;
 }
 
-/** Roads (routes, caves, forests, Stark Mountain…): every stage with a wild encounter pool. */
+/**
+ * Roads (routes, caves, forests, Stark Mountain…): wild Pokémon step in between the trainers (`encounters.targetWins`).
+ * Lakes and towns have wild Pokémon too, but they are only met by looking for them.
+ */
 export function isRoadStage(stage) {
-  return Array.isArray(stage?.encounters?.pool) && stage.encounters.pool.length > 0;
+  return wildPool(stage).length > 0 && Number.isFinite(stage.encounters.targetWins);
 }
 
 /**
@@ -728,7 +732,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     };
   }
 
-  if (stage.wildBoss?.untilCaught && (before.phase === 'wildBoss' || last?.kind === 'wildBoss')) {
+  if (stage.wildBoss?.untilCaught && last?.kind !== 'wild' && (before.phase === 'wildBoss' || last?.kind === 'wildBoss')) {
     const cleared = last?.kind === 'wildBoss' && (last.outcome === 'caught' || regionState.devMode === true);
     if (cleared) prog.wildBossDone = true;
     if (!cleared || isCompleted(regionState, stage.id)) {
@@ -1052,46 +1056,31 @@ export function resolveStorySprite(sprite, regionState) {
   return sprite;
 }
 
-export function rollWildEncounter(db, stage, regionState, { roamers = true, rng = Math.random } = {}) {
-  const pool = stage?.encounters?.pool?.filter(entry => !entry.championOnly || regionState?.championCleared);
-  if (!Array.isArray(pool) || pool.length === 0) return null;
-
+/** True while a spray (or the dev wild block) keeps wild Pokémon away here. */
+export function wildBlocked(regionState, stage) {
   // Dev mode wild block: skips every wild encounter without touching repel counters or the bag.
-  if (regionState?.devNoWild === true) return null;
-
+  if (regionState?.devNoWild === true) return true;
   // Repel: no wild Pokémon while this road still has an unbeaten trainer (the repel ticks per trainer,
   // see advanceStage). On a road whose trainers are all beaten, wild Pokémon appear as usual.
-  if (regionState && regionState.devMode !== true && (regionState.repelRemaining || 0) > 0) {
-    const onThisRoad = !regionState.stageId || regionState.stageId === stage.id;
-    const trainerLeft = (regionState.stageProgress?.trainerIdx || 0) < (stage.trainers || []).length;
-    if (onThisRoad && trainerLeft && !isCompleted(regionState, stage.id)) return null;
-  }
-
-  const roamer = roamers ? rollRoamer(db, regionState, rng) : null;
-  if (roamer) return roamer;
-
-  const totalRate = pool.reduce((sum, e) => sum + (e.rate || 1), 0);
-  let roll = Math.random() * totalRate;
-  let picked = pool[pool.length - 1];
-  for (const entry of pool) {
-    roll -= entry.rate || 1;
-    if (roll <= 0) {
-      picked = entry;
-      break;
-    }
-  }
-
-  const minLv = picked.minLv ?? 2;
-  const maxLv = picked.maxLv ?? minLv;
-  const lv = minLv + Math.floor(Math.random() * (maxLv - minLv + 1));
-  const mon = createMon(db, picked.key, lv, {
-    originRegion: 'sinnoh',
-    metLocation: stage.locationKo || stage.nameKo || '야생',
-    metLevel: lv,
-  });
-  if (regionState) markSeen(regionState, mon.key);
-  return mon;
+  if (!regionState || regionState.devMode === true || !((regionState.repelRemaining || 0) > 0)) return false;
+  const onThisRoad = !regionState.stageId || regionState.stageId === stage.id;
+  const trainerLeft = (regionState.stageProgress?.trainerIdx || 0) < (stage.trainers || []).length;
+  return onThisRoad && trainerLeft && !isCompleted(regionState, stage.id);
 }
+
+/**
+ * Looks for a wild Pokémon at `stage`: `{ mon, spot }` or null. `spotId` = that spot only; otherwise the spot the
+ * player chose on this road, else any spot on foot. Roaming legends pass by on foot, never on a hook.
+ */
+export function findWild(db, stage, regionState, { roamers = true, rng = Math.random, spotId } = {}) {
+  if (!wildPool(stage).length || wildBlocked(regionState, stage)) return null;
+  const chosen = spotId ?? (regionState?.stageId === stage.id ? chosenSpot(db, stage, regionState)?.id : null);
+  const found = drawWild(db, stage, regionState, { spotId: chosen, rng });
+  const roamer = roamers && found && found.spot.kind !== 'rod' ? rollRoamer(db, regionState, rng) : null;
+  return roamer ? { mon: roamer, spot: found.spot } : found;
+}
+
+export const rollWildEncounter = (db, stage, regionState, opts) => findWild(db, stage, regionState, opts)?.mon || null;
 
 /** Repels in the bag: `[{ slug, nameKo, trainers, qty }]` (weakest first). */
 export function getOwnedRepels(db, regionState) {
@@ -2560,7 +2549,7 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
     nameKo: npc?.nameKo ? formatStoryText(npc.nameKo, regionState, db) : place,
     text: npc?.text
       ? formatStoryText(npc.text, regionState, db)
-      : `이미 지나온 곳이에요. 게이트로 다른 곳에 갈 수 있어요.`,
+      : wildPool(stage).length ? '야생 포켓몬을 찾아볼까?' : '이미 지나온 곳이에요. 다른 곳으로 가 볼까?',
     bg: stage.bg || '',
     enemyGround: stage.enemyGround || '',
     playerGround: stage.playerGround || '',

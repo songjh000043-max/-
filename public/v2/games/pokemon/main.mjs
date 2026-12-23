@@ -76,7 +76,9 @@ import {
   momLine,
   pickStarter,
   resolveStorySprite,
-  rollWildEncounter,
+  findWild,
+  isRoadStage,
+  wildBlocked,
   settleLoss,
   settleRoamerTurn,
   sellItem,
@@ -93,6 +95,7 @@ import {
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
+import { wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
 import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
@@ -106,6 +109,7 @@ import { createFrontierFeature } from './ui/frontier.mjs';
 import { createBattlezoneFeature } from './ui/battlezone.mjs';
 import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
+import { createWildFeature, noWildKo } from './ui/wild.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
@@ -449,6 +453,7 @@ export async function mount(host, api) {
    * Facility features (safari, honey trees, Underground…). Every member is optional:
    *   kind              `battle.special.kind` of its battles
    *   facilities, open(id)        town / quick button ids and what they open
+   *   opens(id)         same, for ids made by `quick`
    *   quick(rs)         extra buttons `[{ id, label, sub }]` for the town / road on screen
    *   ownsView(rs), renderView({ instant })   true while the feature owns the whole screen; draws it, returns true
    *   locationKo(rs)    header place name while it owns the screen
@@ -1004,7 +1009,10 @@ export async function mount(host, api) {
       whiteoutLabel: whiteoutHome ? '집으로 돌아가기' : '포켓몬센터로 이동하기',
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
-      noWild: Boolean(stage) && !stage.encounters?.pool?.length,
+      noWild: Boolean(stage) && !wildPool(stage).length,
+      noSpray: !isRoadStage(stage),
+      canSearch: canSearchWild(rs, summary),
+      searchBlocked: Boolean(stage) && wildBlocked(rs, stage),
       repelRemaining: rs.repelRemaining || 0,
       repelHeld: rs.repelHeld?.left || 0,
       routeCleared: summary.phase === 'complete',
@@ -1028,7 +1036,8 @@ export async function mount(host, api) {
         && ['dialogue', 'trainer', 'boss'].includes(summary.phase) ? leaveGym : null,
       onNext: handleNext,
       onOpenStarter: openStarterPicker,
-      onExplore: handleExplore,
+      onExplore: () => handleExplore(),
+      onSearch: () => handleExplore({ search: true }),
       onToggleSpray: handleSpraySwitch,
       onCenter: () => openCenter('heal'),
       onOpenMap: () => openMenu('map'),
@@ -1326,11 +1335,11 @@ export async function mount(host, api) {
     else showPlace(revisit.nameKo, world().stageToMapId[stage.id], rumourHere(rs) || revisit.text);
     const doneGates = getStageGates(db, world(), rs, stage.id, devOn());
     // A finished place with nothing to catch offers its exits, not a wild search that finds nothing.
-    if (doneGates.length && (stage.quest || !stage.encounters?.pool?.length)) {
+    if (doneGates.length && !wildPool(stage).length) {
       renderControlsForCurrent('town', { gates: doneGates, showNext: false, onOpenFacility: handleOpenFacility, onTravelGate: handleTravelGate });
       return;
     }
-    if (doneGates.length && !stage.postgame) {
+    if (doneGates.length && (!stage.postgame || !isRoadStage(stage))) {
       renderControlsForCurrent('route', {
         gates: doneGates,
         routeCleared: true,
@@ -1622,7 +1631,7 @@ export async function mount(host, api) {
     };
     const town = rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId);
     const base = { onChange: changed, onClose: closeModal };
-    const feature = features.find((f) => f.facilities?.includes(id));
+    const feature = features.find((f) => f.facilities?.includes(id) || f.opens?.(id));
     if (feature) {
       feature.open(id);
       return;
@@ -2020,35 +2029,36 @@ export async function mount(host, api) {
     return true;
   }
 
-  async function handleExplore() {
+  /** The rest of the way can wait: wild Pokémon are also met while a trainer, a rival or a boss stands ahead. */
+  function canSearchWild(rs, { stage, phase }) {
+    if (!wildPool(stage).length || rs.currentFlyId) return false;
+    return phase === 'trainer' ? isRoadStage(stage)
+      : phase === 'boss' ? isRoadStage(stage) && !stage.rivalFirst : phase === 'wildBoss';
+  }
+
+  /** A wild battle at this place; false when nothing came. */
+  async function meetWild(rs, stage) {
+    const found = findWild(db, stage, rs);
+    if (found) await startBattle(wildBattleOpts(found, stage.id), null, null, wildIntroKo(found));
+    return Boolean(found);
+  }
+
+  /** `search`: the player looks for a wild Pokémon, whoever is waiting on this road. */
+  async function handleExplore({ search = false } = {}) {
     if (busy || disposed) return;
     const rs = getRegionState();
     const summary = getStageProgressSummary(db, rs);
     const stage = summary.stage;
     if (!stage) return;
 
-    if (summary.road && summary.phase === 'complete') {
-      // Cleared road: wild Pokémon keep appearing (EXP, catches, hidden items) — the player stays here.
-      const wildMon = rollWildEncounter(db, stage, rs);
-      if (!wildMon) {
-        toast(devOn() && rs.devNoWild ? '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.' : '야생 포켓몬이 보이지 않아요.');
-        return;
-      }
-      await startBattle({
-        kind: 'wild',
-        wildMon,
-        catchable: true,
-        bg: stage.bg,
-        enemyGround: stage.enemyGround,
-        playerGround: stage.playerGround,
-        stageId: stage.id,
-      });
+    // Cleared places too: wild Pokémon keep appearing (EXP, catches, hidden items) and the player stays here.
+    if ((search && canSearchWild(rs, summary)) || (summary.phase === 'complete' && wildPool(stage).length)) {
+      if (!(await meetWild(rs, stage))) toast(noWildKo(rs, devOn()));
       return;
     }
 
     if (summary.phase === 'wild') {
-      const wildMon = rollWildEncounter(db, stage, rs);
-      if (!wildMon) {
+      if (!(await meetWild(rs, stage))) {
         // Repel skipped wild encounters straight to trainers
         pushDevHistory('야생 건너뛰기');
         if (!rs.stageProgress) rs.stageProgress = {};
@@ -2071,17 +2081,7 @@ export async function mount(host, api) {
           return;
         }
         renderCurrentView();
-        return;
       }
-      await startBattle({
-        kind: 'wild',
-        wildMon,
-        catchable: true,
-        bg: stage.bg,
-        enemyGround: stage.enemyGround,
-        playerGround: stage.playerGround,
-        stageId: stage.id,
-      });
       return;
     }
 
@@ -2334,8 +2334,8 @@ export async function mount(host, api) {
           stageId: stage.id,
         };
         if (summary.phase === 'wild') {
-          const wildMon = rollWildEncounter(db, stage, rs);
-          if (!wildMon) {
+          const found = findWild(db, stage, rs);
+          if (!found) {
             // Wild block (or a repel) is on: there is no wild battle to win, go straight past them.
             pushDevHistory('야생 건너뛰기');
             if (!rs.stageProgress) rs.stageProgress = {};
@@ -2345,7 +2345,7 @@ export async function mount(host, api) {
             renderCurrentView();
             return;
           }
-          battle = createBattle(db, { ...base, kind: 'wild', wildMon, catchable: true });
+          battle = createBattle(db, { ...base, ...wildBattleOpts(found, stage.id) });
         } else if (summary.phase === 'trainer') {
           const tr = stage.trainers?.[rs.stageProgress?.trainerIdx || 0];
           if (tr) battle = createBattle(db, { ...base, kind: 'trainer', enemyTrainer: tr });
@@ -3222,10 +3222,12 @@ export async function mount(host, api) {
     renderControls: renderControlsForCurrent,
     stageUI,
     makeMon,
+    /** A wild battle at the spot chosen in `stageProgress.spot`. */
+    findWild: () => persist().then(() => handleExplore({ search: true })),
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
   };
-  for (const create of [createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
+  for (const create of [createWildFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
     createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;

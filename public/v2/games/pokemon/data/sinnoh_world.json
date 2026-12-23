@@ -153,7 +153,60 @@
    ],
    "stageIds": [
     "ch01_rowan_intro"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "54",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 90,
+      "spot": "surf"
+     },
+     {
+      "key": "55",
+      "minLv": 20,
+      "maxLv": 40,
+      "rate": 10,
+      "spot": "surf"
+     },
+     {
+      "key": "129",
+      "minLv": 3,
+      "maxLv": 15,
+      "rate": 100,
+      "spot": "old"
+     },
+     {
+      "key": "129",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 65,
+      "spot": "good"
+     },
+     {
+      "key": "118",
+      "minLv": 15,
+      "maxLv": 35,
+      "rate": 35,
+      "spot": "good"
+     },
+     {
+      "key": "130",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 65,
+      "spot": "super"
+     },
+     {
+      "key": "119",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 35,
+      "spot": "super"
+     }
+    ]
+   }
   },
   {
    "id": "sandgem",
@@ -252,7 +305,60 @@
    ],
    "stageIds": [
     "ch04_eterna_gym"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "54",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 90,
+      "spot": "surf"
+     },
+     {
+      "key": "55",
+      "minLv": 20,
+      "maxLv": 40,
+      "rate": 10,
+      "spot": "surf"
+     },
+     {
+      "key": "129",
+      "minLv": 3,
+      "maxLv": 15,
+      "rate": 100,
+      "spot": "old"
+     },
+     {
+      "key": "129",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 65,
+      "spot": "good"
+     },
+     {
+      "key": "339",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 35,
+      "spot": "good"
+     },
+     {
+      "key": "130",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 65,
+      "spot": "super"
+     },
+     {
+      "key": "340",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 35,
+      "spot": "super"
+     }
+    ]
+   }
   },
   {
    "id": "hearthome",
@@ -293,7 +399,28 @@
    ],
    "stageIds": [
     "ch06_solaceon_town"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "201",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 100,
+      "spot": "ruins"
+     }
+    ],
+    "spots": [
+     {
+      "id": "ruins",
+      "nameKo": "신수유적",
+      "kind": "walk",
+      "bg": "bg/cave_2_day.png",
+      "enemyGround": "grounds/cave_enemy_all.png",
+      "playerGround": "grounds/cave_player_all.png"
+     }
+    ]
+   }
   },
   {
    "id": "veilstone",
@@ -333,7 +460,81 @@
     "ch07_pastoria_rival",
     "ch07_pastoria_gym",
     "ch07_pastoria_galactic"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "72",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 60,
+      "spot": "surf"
+     },
+     {
+      "key": "422",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 30,
+      "spot": "surf"
+     },
+     {
+      "key": "73",
+      "minLv": 20,
+      "maxLv": 40,
+      "rate": 5,
+      "spot": "surf"
+     },
+     {
+      "key": "278",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 4,
+      "spot": "surf"
+     },
+     {
+      "key": "423",
+      "minLv": 20,
+      "maxLv": 40,
+      "rate": 1,
+      "spot": "surf"
+     },
+     {
+      "key": "129",
+      "minLv": 3,
+      "maxLv": 15,
+      "rate": 100,
+      "spot": "old"
+     },
+     {
+      "key": "129",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 65,
+      "spot": "good"
+     },
+     {
+      "key": "223",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 35,
+      "spot": "good"
+     },
+     {
+      "key": "130",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 65,
+      "spot": "super"
+     },
+     {
+      "key": "224",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 35,
+      "spot": "super"
+     }
+    ]
+   }
   },
   {
    "id": "celestic",
@@ -351,7 +552,60 @@
    ],
    "stageIds": [
     "ch08_celestic_town"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "54",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 90,
+      "spot": "surf"
+     },
+     {
+      "key": "55",
+      "minLv": 20,
+      "maxLv": 40,
+      "rate": 10,
+      "spot": "surf"
+     },
+     {
+      "key": "129",
+      "minLv": 3,
+      "maxLv": 15,
+      "rate": 100,
+      "spot": "old"
+     },
+     {
+      "key": "129",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 65,
+      "spot": "good"
+     },
+     {
+      "key": "118",
+      "minLv": 15,
+      "maxLv": 35,
+      "rate": 35,
+      "spot": "good"
+     },
+     {
+      "key": "130",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 60,
+      "spot": "super"
+     },
+     {
+      "key": "119",
+      "minLv": 40,
+      "maxLv": 55,
+      "rate": 5,
+      "spot": "super"
+     }
+    ]
+   }
   },
   {
    "id": "canalave",
@@ -371,7 +625,74 @@
    "stageIds": [
     "ch09_canalave_gym",
     "ch09_canalave_library"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "72",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 60,
+      "spot": "surf"
+     },
+     {
+      "key": "422",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 30,
+      "spot": "surf"
+     },
+     {
+      "key": "73",
+      "minLv": 20,
+      "maxLv": 40,
+      "rate": 9,
+      "spot": "surf"
+     },
+     {
+      "key": "423",
+      "minLv": 20,
+      "maxLv": 40,
+      "rate": 1,
+      "spot": "surf"
+     },
+     {
+      "key": "129",
+      "minLv": 3,
+      "maxLv": 15,
+      "rate": 100,
+      "spot": "old"
+     },
+     {
+      "key": "129",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 65,
+      "spot": "good"
+     },
+     {
+      "key": "456",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 35,
+      "spot": "good"
+     },
+     {
+      "key": "130",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 60,
+      "spot": "super"
+     },
+     {
+      "key": "457",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 35,
+      "spot": "super"
+     }
+    ]
+   }
   },
   {
    "id": "snowpoint",
@@ -407,7 +728,74 @@
    ],
    "stageIds": [
     "ch15_sunyshore_gym"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "72",
+      "minLv": 30,
+      "maxLv": 40,
+      "rate": 60,
+      "spot": "surf"
+     },
+     {
+      "key": "278",
+      "minLv": 30,
+      "maxLv": 40,
+      "rate": 30,
+      "spot": "surf"
+     },
+     {
+      "key": "73",
+      "minLv": 30,
+      "maxLv": 50,
+      "rate": 9,
+      "spot": "surf"
+     },
+     {
+      "key": "279",
+      "minLv": 30,
+      "maxLv": 50,
+      "rate": 1,
+      "spot": "surf"
+     },
+     {
+      "key": "129",
+      "minLv": 3,
+      "maxLv": 15,
+      "rate": 100,
+      "spot": "old"
+     },
+     {
+      "key": "129",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 65,
+      "spot": "good"
+     },
+     {
+      "key": "223",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 35,
+      "spot": "good"
+     },
+     {
+      "key": "130",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 60,
+      "spot": "super"
+     },
+     {
+      "key": "224",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 35,
+      "spot": "super"
+     }
+    ]
+   }
   },
   {
    "id": "league",
@@ -430,7 +818,67 @@
     "ch17_e4_lucian",
     "ch17_champion_cynthia",
     "pg_cynthia_rematch"
-   ]
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "278",
+      "minLv": 30,
+      "maxLv": 40,
+      "rate": 60,
+      "spot": "surf"
+     },
+     {
+      "key": "279",
+      "minLv": 30,
+      "maxLv": 50,
+      "rate": 35,
+      "spot": "surf"
+     },
+     {
+      "key": "73",
+      "minLv": 30,
+      "maxLv": 50,
+      "rate": 5,
+      "spot": "surf"
+     },
+     {
+      "key": "129",
+      "minLv": 3,
+      "maxLv": 15,
+      "rate": 100,
+      "spot": "old"
+     },
+     {
+      "key": "129",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 65,
+      "spot": "good"
+     },
+     {
+      "key": "223",
+      "minLv": 10,
+      "maxLv": 25,
+      "rate": 35,
+      "spot": "good"
+     },
+     {
+      "key": "130",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 60,
+      "spot": "super"
+     },
+     {
+      "key": "224",
+      "minLv": 30,
+      "maxLv": 55,
+      "rate": 35,
+      "spot": "super"
+     }
+    ]
+   }
   },
   {
    "id": "fight_area",

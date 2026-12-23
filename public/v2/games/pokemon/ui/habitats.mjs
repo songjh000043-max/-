@@ -2,6 +2,7 @@ import { STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
 import { SAFARI_MAX_LV, SAFARI_MIN_LV, SAFARI_PLACE, SAFARI_RARES, SAFARI_ZONES } from '../engine/safari.mjs';
+import { spotsOf, wildPool } from '../engine/wild.mjs';
 import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
 import { HONEY_COMMON, HONEY_MAX_LV, HONEY_MIN_LV, HONEY_RARE, honeyTrees, MUNCHLAX_KEY, MUNCHLAX_TREES } from '../engine/honey.mjs';
 
@@ -20,6 +21,54 @@ function evolutionLine(db, parent, rule) {
   return `진화 · ${parent.nameKo} (${conditions.filter(Boolean).join(' · ')})`;
 }
 
+const levels = (lo, hi) => `(Lv.${lo}${hi === lo ? '' : `~${hi}`})`;
+const WATER_NAMED = 3;
+const widen = (map, id, row, lo, hi) => {
+  const at = map.get(id) || { ...row, lo, hi };
+  map.set(id, { ...at, lo: Math.min(at.lo, lo), hi: Math.max(at.hi, hi) });
+};
+
+/** Wild Pokémon of every road, cave and waterside: a line for each spot on foot, and one for each way over the water. */
+function addWild(db, add) {
+  const walks = new Map();
+  const places = [...db.story.stages, ...(db.world?.towns || [])].filter((p) => wildPool(p).length);
+  const water = new Map();
+  for (const place of places) {
+    const placeKo = place.locationKo || place.nameKo;
+    for (const spot of spotsOf(place)) {
+      const rows = new Map();
+      for (const e of wildPool(place).filter((x) => (x.spot || 'main') === spot.id)) {
+        widen(rows, `${e.key}|${e.championOnly ? 1 : ''}`, { key: e.key, late: e.championOnly, daily: e.daily }, e.minLv ?? 2, e.maxLv ?? e.minLv ?? 2);
+      }
+      if (spot.kind === 'walk') {
+        const nameKo = /번도로/.test(spot.nameKo) || spot.nameKo.startsWith(placeKo) || !placeKo ? spot.nameKo : `${placeKo} ${spot.nameKo}`;
+        // Two roads of the same name (the two ends of Route 211) share one line.
+        for (const r of rows.values()) {
+          widen(walks, `${r.key}|${r.late ? 1 : ''}|${nameKo}`, { key: r.key, textKo: `${r.late ? '챔피언 이후 ' : ''}야생 · ${nameKo}${r.daily ? ' 날마다 바뀜' : ''}` }, r.lo, r.hi);
+        }
+        continue;
+      }
+      const way = water.get(spot.id) || { nameKo: spot.nameKo, all: new Set(), keys: new Map() };
+      water.set(spot.id, way);
+      way.all.add(placeKo);
+      for (const { key, lo, hi } of rows.values()) {
+        const at = way.keys.get(key) || { in: new Set(), lo: Infinity, hi: 0 };
+        at.in.add(placeKo);
+        way.keys.set(key, { in: at.in, lo: Math.min(at.lo, lo), hi: Math.max(at.hi, hi) });
+      }
+    }
+  }
+  for (const { key, textKo, lo, hi } of walks.values()) add(key, `${textKo} ${levels(lo, hi)}`);
+  for (const { nameKo, all, keys } of water.values()) {
+    for (const [key, at] of keys) {
+      const names = [...at.in];
+      const rest = names.length - WATER_NAMED;
+      const where = names.length === all.size ? '할 수 있는 모든 곳' : names.slice(0, WATER_NAMED).join(', ') + (rest > 0 ? ` 외 ${rest}곳` : '');
+      add(key, `${nameKo} · ${where} ${levels(at.lo, at.hi)}`);
+    }
+  }
+}
+
 // Only index game data. Roaming progress belongs to the current save.
 const indexes = new WeakMap();
 
@@ -29,15 +78,13 @@ function buildIndex(db) {
   const add = (key, line) => lines.get(String(key))?.add(line);
   for (const stage of db.story.stages) {
     const place = stage.locationKo || stage.nameKo;
-    for (const { key, minLv = 2, maxLv = minLv, championOnly } of stage.encounters?.pool || []) {
-      add(key, `${championOnly ? '챔피언 이후 ' : ''}야생 · ${place} (Lv.${minLv}${maxLv === minLv ? '' : '~' + maxLv})`);
-    }
     const boss = stage.wildBoss;
     if (boss) add(boss.key, `${stage.side ? '이벤트' : '야생 보스'} · ${place} (Lv.${boss.level})`);
     if (stage.type === 'starter') {
       for (const key of Object.keys(STARTER_SLUGS)) add(key, `스타팅 · ${place}에서 선택 (Lv.5)`);
     }
   }
+  addWild(db, add);
   const safariZones = new Map();
   SAFARI_ZONES.forEach((pool, i) => pool.forEach(([key]) => safariZones.set(key, [...(safariZones.get(key) || []), i + 1])));
   const safariLv = `(Lv.${SAFARI_MIN_LV}~${SAFARI_MAX_LV})`;

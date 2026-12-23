@@ -19,6 +19,7 @@ import {
   advanceStage,
   buyItem,
   canUsePokemonCenter,
+  findWild,
   getBossBattle,
   getMartStock,
   getStage,
@@ -26,13 +27,13 @@ import {
   getStageProgressSummary,
   nextStoryHop,
   placeOf,
-  rollWildEncounter,
   settleLoss,
   travelThroughGate,
   usePokemonCenter,
   whiteoutToCenter,
 } from './story.mjs';
 import { markCaught, markSeen, PARTY_CAPACITY } from './state.mjs';
+import { wildBattleOpts } from './wild.mjs';
 
 const POTION_ORDER = ['full-restore', 'max-potion', 'hyper-potion', 'super-potion', 'potion'];
 const LOW_HP_RATIO = 0.35;
@@ -274,8 +275,8 @@ function nextBattleOptions(db, rs, summary) {
     stageId: stage.id,
   };
   if (phase === 'wild') {
-    const wildMon = rollWildEncounter(db, stage, rs, { roamers: false });
-    return wildMon ? { ...base, kind: 'wild', wildMon, catchable: true } : null;
+    const found = findWild(db, stage, rs, { roamers: false });
+    return found && wildBattleOpts(found, stage.id);
   }
   if (phase === 'trainer') {
     return { ...base, kind: 'trainer', enemyTrainer: stage.trainers[rs.stageProgress.trainerIdx || 0] };

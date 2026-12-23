@@ -69,8 +69,9 @@ test('도로 데이터: 야생·트레이너·도구·그림·대사가 모두 �
     expect(s.encounters.pool.length, id).toBeGreaterThanOrEqual(7);
     for (const e of s.encounters.pool) {
       expect(db.pokedex.species[e.key], `${id} ${e.key}`).toBeTruthy();
-      expect(e.minLv >= min && e.maxLv <= max && e.minLv <= e.maxLv, `${id} ${e.key} Lv`).toBe(true);
-      expect(habitatLines(db, {}, e.key).join('\n')).toContain(`야생 · ${NAMES[id]} (Lv.${e.minLv}`);
+      // The band is for the grass; the water has its own levels.
+      expect(e.minLv <= e.maxLv && (e.spot || (e.minLv >= min && e.maxLv <= max)), `${id} ${e.key} Lv`).toBe(true);
+      if (!e.spot) expect(habitatLines(db, {}, e.key).join('\n')).toContain(`야생 · ${NAMES[id]} (Lv.${e.minLv}`);
     }
     expect(s.trainers).toHaveLength(4);
     for (const t of s.trainers) {

@@ -166,6 +166,7 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-ptp-menu.pk-pt-float { position: absolute; z-index: 12; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #4a627b #dee6ea; }
 /* Rows with a picture and a number: items to hold, markings */
 .game-host[data-game="pokemon"] .pk-ptp-cmd.has-parts { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.game-host[data-game="pokemon"] .pk-ptp-cmd.has-parts > span:first-child { grid-column: 1 / 3; }
 .game-host[data-game="pokemon"] .pk-ptp-cmd.has-parts > small { padding-left: 8px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* A long list scrolls; its last row, 그만두다, stays in sight */
 .game-host[data-game="pokemon"] .pk-ptp-menu.is-long { max-width: 300px; }

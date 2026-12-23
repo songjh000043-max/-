@@ -39,6 +39,8 @@ ${R} .pk-spray-qty { font-weight: 700; font-variant-numeric: tabular-nums; }
 /* The command window fills the row; long place names fold */
 ${R} .pk-ptp-menu { min-width: 0; }
 ${R} .pk-ptp-cmd { white-space: normal; word-break: keep-all; line-height: 1.3; }
+${R} .pk-ptp-cmd.has-parts { grid-template-columns: 30px auto minmax(0, 1fr); }
+${R} .pk-ptp-cmd.has-parts > small { text-align: right; }
 
 /* Starter */
 ${R} .pk-win-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

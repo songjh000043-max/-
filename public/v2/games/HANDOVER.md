@@ -97,6 +97,14 @@
 - 스피드 모드는 대사·선택·방문 앞에서 멈추고 남은 포인트를 지킨다(`speed.mjs` `storyHoldReason`).
 - 공중날기로 간 마을에서는 `flyHubStage`의 게이트로 걸어 나간다(두고 온 곳의 진행은 보존, 리그 도전 중에는 불가).
 
+### 야생 포켓몬 규칙 (2026-12-24)
+- 표는 원작 Pt 그대로(아침·낮·밤의 평균 확률). 손으로 고치지 말고 `.claude/tools/pk/wild.py <워크트리>`로 다시 만든다(원작 야생에 없어 남긴 줄은 `wild_keep.json`).
+- 모양: `encounters: { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm? }], pool: [{ key, minLv, maxLv, rate, spot?, championOnly?, daily? }] }`. 스테이지와 `sinnoh_world.json`의 `towns[]` 모두 같다. `spot`이 없으면 그 길의 본 풀숲(동굴), 물은 `surf`·`old`·`good`·`super`(적기만 하면 `engine/wild.mjs`가 이름·배경·조건을 붙인다). `daily`는 그 가운데 하루 한 종.
+- `targetWins`가 있어야 도로(트레이너 사이에 야생이 끼어듦)이고, 없으면 `야생 포켓몬 찾기`로만 만난다(호수·발전소 앞·귀혼동굴).
+- 트레이너·라이벌·전설이 기다려도 찾을 수 있다(`canSearchWild`). 들어서자마자 싸우는 라이벌(`rivalFirst`)과 갤럭시단이 있는 호수는 이긴 뒤부터.
+- 마을 물가·신수유적의 배틀은 `special: { kind: 'wild' }`, `stageId: null`이라 이야기를 움직이지 않는다.
+- 넣지 않은 것: 대량발생, 포켓트레, 더블슬롯, 시간대에 따른 차이.
+
 ## 4. 로컬 참고 자료 & 스크립트 위치 (재효 님 맥 전용, git 미포함)
 
 - **`.claude/ref/`** (`.git/info/exclude`로 git 제외됨):
