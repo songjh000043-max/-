@@ -31,8 +31,8 @@
   - **화풍(안 A)**: DS 픽셀아트 통일 — 1~4세대 Pt `80×80` / 6~9세대·리전폼 확장 시 Showdown `gen5/` `96×96` 손도트 / NPC Showdown `trainers/` `80×80` / 9세대 도구 `160×160`은 가방·상점 UI에 분리.
   - **플레이 방식**: 오버월드 걷기 없음(**타운맵/공중날기 맵만** 사용). **배틀 화면이 상시 메인 무대**이며, 스토리 대화(마박사·엄마·태홍·핸섬·관장·난천 등)도 배틀 무대 위에서 진행.
   - **스토리**: `포켓몬스터 Pt 기라티나` 본가 스토리, 본편 49스테이지 · 전체 76스테이지 (`포켓몬스터 Pt 완전 정리.pdf` 대조 반영). 데이터의 `chapter`는 내부 묶음일 뿐, **화면에는 장 번호를 표시하지 않는다**(2026-12-23):
-    - 떡잎마을 마박사/엄마 → 진실호수 태홍 첫 등장 → 201번도로 파트너 선택(모부기·불꽃숭이·팽도리) & 용식 1차전 → 잔모래마을(타운 허브) → 202번도로
-    - 축복시티(포켓치·타운맵·핸섬·갤럭시단) → 203번도로 용식 2차전 → **무쇠시티(`ch02_oreburgh_city`, 타운 허브)** → 시티 남쪽 무쇠탄갱에서 강석을 만남 → 무쇠시티 체육관 강석(`콜배지`, `바위깨기`)
+    - 떡잎마을 마박사(성별·이름·라이벌 이름을 첫 장면에서 물음, 기본 `용식`)/엄마 → 진실호수 태홍 첫 등장 → 201번도로 파트너 선택(모부기·불꽃숭이·팽도리) & 라이벌 1차전(지면 집에서 회복, 돈은 안 잃음) → **내 집(`ch01_home_rest`)** → 잔모래마을(타운 허브, 도감·학습장치) → **내 집(`ch01_home_farewell`, 엄마의 배웅)** → 202번도로
+    - 축복시티(포켓치·타운맵·핸섬·갤럭시단) → 203번도로 라이벌 2차전(들어서자마자, `rivalFirst`) → **무쇠시티(`ch02_oreburgh_city`, 타운 허브)** → 시티 남쪽 무쇠탄갱에서 강석을 만남 → 무쇠시티 체육관 강석(`콜배지`, `바위깨기`)
     - 204번도로 → 골짜기발전소 마스 → 영원의숲 모미 → 영원시티 난천(`풀베기`)·유채(`포레스트배지`) → 갤럭시단 영원빌딩 쥬피터
     - 206~207번도로 → 연고시티 멜리사(`렐릭배지`) → 209번도로 용식 3차전·신수유적(`안개제거`) → 210~215번도로 → 장막시티 자두(`코블배지`, `공중날기`)
     - 214~213번도로 → 들판시티 용식 4차전 → 맥실러(`펜배지`) → 비전신약 → 봉신마을 태홍 1차전(`파도타기`)
@@ -44,11 +44,13 @@
     - 사천왕 충호·들국화·대엽·**오엽** → 챔피언 난천 → 전당 등록(`championCleared = true`)
     - 엔딩 후: 선단시티에서 배로 파이트에리어(용식 재대결) → 하드마운틴(마스·히드런 Lv.70) → 챔피언 난천 재대결
     - 주요 보스 에이스 포켓몬에 `자뭉열매`/`오랭열매` 장착(`battle.mjs`에서 `heldItem` 유지).
-  - **9세대 현대화**: 비전 머신 8종(`바위깨기`/`풀베기`/`안개제거`/`공중날기`/`파도타기`/`괴력`/`락클라임`/`폭포오르기`)은 기술 슬롯·비전 포켓몬 없이 스토리 진행으로 자동 해금. 9세대 학습장치(출전 100%, 대기 50%), 물리/특수 분화, 특성, 지닌물건, 날씨, 상태이상, 9세대 포획 공식, 9세대 도구 수치 반영.
+  - **9세대 현대화**: 비전 머신 8종(`바위깨기`/`풀베기`/`안개제거`/`공중날기`/`파도타기`/`괴력`/`락클라임`/`폭포오르기`)은 기술 슬롯·비전 포켓몬 없이 스토리 진행으로 자동 해금. 학습장치(연구소에서 받음, 가방 중요한 도구에서 켜고 끔: 켬 = 출전 100%·대기 50%, 끔 = 출전만 120%), 물리/특수 분화, 특성, 지닌물건, 날씨, 상태이상, 9세대 포획 공식, 9세대 도구 수치 반영.
   - **학습 포인트 연동 (`api.points`)**:
     - 배틀 턴당 `1 P` 소모 (도망·기절 후 강제 교체·무효 입력은 `0 P`).
     - `0 P`일 때는 라이브 배틀 상태를 유지한 채 안내 배너(`카드 학습` / `상태 확인` / 야생 시 `도망`) 표시, 포인트를 모으면 바로 재개 가능.
     - 포켓몬센터 `5 P` 회복 (전멸 시 `5 P` 미만이면 응급 무료 회복 안전망; 스토리 무료 회복 구간 별도 지원).
+    - **스피드 모드 = 배틀 과정 생략**(빨리 감기가 아님): 배틀은 결과 한 장(`ui/battle_result.mjs`)으로 끝나고, 대사·장면 전환·공중날기는 평소 속도. P가 모자라면 그 자리에서 멈춘다. 시설·전설(`untilCaught`)·떠돌이·이로치는 직접 싸운다.
+    - 트레이너에게 지면 `최고 레벨 × 배지별 배율`만큼 돈을 낸다(가진 만큼만, 야생은 0).
     - 스프레이는 걸음 수 대신 **야생 스킵(트레이너 직행)**: `repel`=3회, `super-repel`=6회, `max-repel`=해당 도로 끝까지(`99`).
   - **지방 허브 & 교차 지방 규칙**: 신오지방 플레이 가능, 나머지 8개 지방(관동·성도·호연·하나·칼로스·알로라·가라르·팔데아)은 회색 비활성 `준비중`. 타 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾어 `championCleared === true`가 되어야 PC `전국 은행`(`crossRegionBank`)에서 다른 지방 포켓몬을 꺼내 쓸 수 있다.
 
@@ -58,7 +60,7 @@
   - `main.mjs`: 진입 모듈 `export async function mount(host, api)` → `{ pause, resume, unmount }`. JSON 싱글턴 캐시(`loadDB`), `toViewBattle` 어댑터, `reopenIfOpen` 비동기 모달 경쟁 방지 가드, `localhost`/`127.0.0.1` 전용 테스트 훅 `window.__pkDebug`(운영 호스트 비활성).
   - `engine/` (순수 ES 모듈 — `pokemon`/`battle`/`story`는 DOM 무의존, Node에서 직접 import 가능):
     - `state.mjs`: 자체 IndexedDB `dc-game-pokemon`(objectStore `saves`, 키 `api.store.key`) + `api.store` 경량 요약 미러. `startNewRegion`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
-    - `pokemon.mjs`: 개체 생성, 능력치/성격/경험치 곡선, 타입 상성, 9세대 학습장치(`grantExpToParty`), 기술 습득·교체, 레벨·도구 진화.
+    - `pokemon.mjs`: 개체 생성, 능력치/성격/경험치 곡선, 타입 상성, 학습장치(`grantExpToParty`, `expShareOn`), 기술 습득·교체, 레벨·도구 진화.
     - `battle.mjs`: 9세대 턴 시뮬레이터(`createBattle`, `stepBattle`), `turnCost` 반환, 특성·지닌물건(보스 열매 포함)·날씨·스크린·상태이상·연속기·발버둥·14종 볼 포획 공식·스마트 AI·상금(`prizeMult × 4 × 최고레벨`, 부적금화 ×2).
     - `story.mjs`: `getStage`, `getStageProgressSummary`, `pickStarter`, `advanceStage`(마을 진입 시 보상/플라이/마트 티어 지급 후 타운 허브 정지), `rollWildEncounter`, `applyRepel`, `usePokemonCenter`, `unlockHM`, `flyTo`, 상점(`getMartStock`, `buyItem` 몬스터볼 10개당 프레미어볼 +1, `sellItem`), 필드 아이템 사용, 전당 등록.
   - `ui/`:
@@ -67,11 +69,20 @@
     - `battle_controls.mjs`: `story`/`starter`/`town`/`route`/`battle`(`root`/`moves` 실시간 상성 배지/`bag`/`party`)/`postgame`/`whiteout` + `0 P` 대기 배너.
     - `menus.mjs`: `<style id="pk-menus-style">` 스코프 주입, 12종 모달(`region-hub`, `starter-picker`, `town-map`, `bag` 7탭+비전스킬 8종, `party`+4탭 상세, `pc-box`+잠금/해제 `전국 은행`, `pokedex` 210, `trainer-card`+`badge_case.png` 실측 홈 좌표 8배지, `shop`, `move-learn`, `evolution`, `hall-of-fame`).
     - Pt 화면: `menus.mjs`는 옛 이름 그대로 내보내는 문이고, 그리는 곳은 `pt_party`·`pt_bag`·`pt_pc`·`pt_detail`·`pt_fly`(각각 `*_style.mjs`와 한 쌍, `ensureMenuStyles()`가 한 번에 넣음). 함께 쓰는 부품은 `pt_kit.mjs`(창·버튼·HP/EXP 게이지·타입·상태·물리/특수/변화 표시), DOM·드래그·모달 도우미는 `menu_kit.mjs`. 색은 라이트·다크 공통 고정값이라 `--ink` 같은 사이트 변수를 쓰지 않는다. 배틀 교체창·배틀 가방도 같은 모듈의 콤팩트판을 `battle_controls.mjs`가 부른다. PC 벽지는 없다(`boxMeta[].wallpaper` 저장 칸만 옛 세이브 호환용).
-    - 공중날기: `main.mjs` `onFly` → `stageUI.playFlySequence` → `pt_fly.mjs` `playFly`(컷인 800 · 이륙 650 · 암전 120 · 착지 750ms, 동작 줄이기·스피드 모드는 250ms 암전). 도착 화면은 암전 중 `onDark`에서 한 번만 바뀐다. 배틀의 공중날기·구멍파기 등은 `volatile.semiInvuln` 동안 스프라이트 `data-away`.
+    - 창·버튼은 새로 만들지 않고 `pt_kit.mjs` 것을 쓴다: 누르면 뜨는 명령 창은 `ptMenu`/`openPtMenu`, 말하는 창 `ptSay`, 큰 버튼 `ptRound`, 하위 화면 머리줄 `ptHead`, 스위치 `ptSwitch`, 게이지 `ptGauge`/`ptHpBar`, 포켓몬 고르기는 `pt_party.mjs`의 `partyCard`.
+    - 배틀 가방이 보여 주는 도구는 `battle.mjs`의 `battleItemKind`/`isBattleItem` 하나가 정한다. 상대가 다음 포켓몬을 낼 때 묻는 상태는 `battle.askSwitch`, 끄면 `rs.askSwitchOff`.
+    - 도구 도감(`pt_item_dex.mjs`)의 구하는 곳은 `engine/item_sources.mjs`가 데이터(상점·`rewardItems`·도로 도구·숨은 도구·교환소)에서 모은다. 새 도구를 넣으면 여기서 `미발견`이 아닌지 확인한다. 상호교류광장은 `engine/amity.mjs`·`ui/amity.mjs`.
+    - 키·스크롤: 게임이 보이는 동안 스크롤 키는 페이지를 밀지 않고, `stage.mjs`의 `syncFit`이 무대와 버튼 칸을 창 높이에 맞춘다(`games-pokemon-input.spec.mjs`).
+    - 공중날기: `main.mjs` `onFly` → `stageUI.playFlySequence` → `pt_fly.mjs` `playFly`(컷인 800 · 이륙 650 · 암전 120 · 착지 750ms, 동작 줄이기는 250ms 암전). 도착 화면은 암전 중 `onDark`에서 한 번만 바뀐다. 배틀의 공중날기·구멍파기 등은 `volatile.semiInvuln` 동안 스프라이트 `data-away`.
   - `style.css`: 모든 규칙이 `.game-host[data-game="pokemon"]` 및 `html[data-theme="dark"]` 하위로 엄격 스코핑. 데스크톱 `1280×800` 한 화면 수납, 모바일 `390×844` 가로 오버플로우 없음, `prefers-reduced-motion` 대응.
   - `data/` (`0.66 MB`): `pokedex.json`(232종·신오도감 210), `moves.json`(457기술), `abilities.json`(99특성), `items.json`(119도구), `rules.json`, `regions.json`, `sinnoh_story.json`(17장 48스테이지).
   - `assets/` (`2.26 MB`): `bg/`(19), `grounds/`(38), `pokemon/{front,back,box}/`(232×3), `trainers/`(48, Showdown `rowan`/`johanna`/`pokemoncenterlady`/`clerk` 포함), `items/`(119), `maps/`(`town_map.png`, `fly_map.png`, `fly_locations.json`), `ui/`(`badge_case.png`, 투명 크롭 `badge_1..8.png`, `ball_throws/*.png`, `status_icons.png`).
 - `tests/browser/games-pokemon.spec.mjs`: 포켓몬 전체 핵심 루프·포인트 연동·7개 메뉴·전국 은행 잠금/해제·모바일 오버플로우·pause/resume/unmount E2E 테스트.
+
+### 이야기 장면 규칙 (2026-12-23)
+- 배틀 앞뒤 대사는 `stage.scenes`에 둔다: `names`(이름 묻기) / `rival`·`rivalWon`·`rivalLost` / `boss` / `wildBoss` / `trainer:<순번>`(그 트레이너 바로 앞). 진행은 `stageProgress.scenes`, 요약의 `phase`는 `dialogue` 그대로다. 말없이 배틀이 시작되거나, 승부를 건 사람 말고 다른 사람과 먼저 싸우는 순서를 만들지 않는다.
+- 라이벌·조수 이름은 `{rival}`·`{assistant}`·`{player}`로 쓴다(뒤에 붙는 조사는 받침에 맞춰진다). 데이터에 `용식`을 박지 않는다.
+- 스테이지가 주는 중요한 도구를 나중에 더할 때는 `state.mjs`의 `KEY_GIFTS`에도 넣어 옛 저장이 받게 한다.
 
 ### 이동 게이트 규칙 (2026-12-23)
 - `sinnoh_world.json` `gates`는 **지도에서 맞닿은 곳끼리만** 잇는다(`games-pokemon-roads.spec.mjs`의 이웃 표가 검사). 다음 이야기가 멀면 `story.nextStoryHop`이 첫 게이트를 골라 `다음 목적지`·가이드·스피드 모드가 함께 쓴다 — `nextStageId`는 이야기 순서일 뿐 이동이 아니다.
@@ -131,7 +142,7 @@
   6. 사천왕 Lucian 이름은 `포켓몬스터 Pt 완전 정리.pdf`에 `오곤`으로 적혀 있으나, 현재 한국 공식 표기 **`오엽`**을 사용한다.
   7. 대용량 PNG를 여러 장 푸시할 때 HTTPS `HTTP 401 curl 56`으로 끊길 수 있으니 위 `http.postBuffer=524288000 -c http.version=HTTP/1.1` 옵션을 붙인다.
   8. 셸 프록시에서 운영 사이트 접근은 403으로 막힐 수 있다. 운영 확인은 사용자 크롬으로 읽기만.
-  9. 스테이지를 끼워 넣거나 대사 줄을 다른 스테이지로 옮기면 **예전 세이브의 위치가 어긋난다.** `engine/state.mjs`의 `STORY_REV`를 올리고 `migrateStoryLayout`에 이전 규칙을 추가한다(2026-12-23 무쇠시티 신설이 rev 2, 테스트는 `games-pokemon-places.spec.mjs`).
+  9. 스테이지를 끼워 넣거나 대사 줄을 다른 스테이지로 옮기면 **예전 세이브의 위치가 어긋난다.** `engine/state.mjs`의 `STORY_REV`를 올리고 `migrateStoryLayout`에 이전 규칙을 추가한다(무쇠시티 신설 rev 2, 이야기 장면·내 집 rev 5, 백금옥 rev 6, 테스트는 `games-pokemon-places.spec.mjs`).
   10. pret/pokeplatinum의 **팔레트 없는(회색조) 타일 PNG는 색 번호가 뒤집혀 있다**(`번호 = 15 - 회색값/17`). 그대로 읽으면 `bag_ui_main`이 형광초록이 된다. 트레이너 카드 앞·뒷면 NSCR은 1바이트짜리 아핀 타일맵, 파티 패널은 `menu_panels.NSCR`의 왼쪽 16칸 × 6줄씩(선두·뒤·빈 칸)이다(2026-12-23 `assets/ui/` 재추출).
 
 ## 7. 다음 AI를 위한 이어받기 우선순위 (백로그)
