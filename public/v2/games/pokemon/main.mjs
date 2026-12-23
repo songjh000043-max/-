@@ -2743,6 +2743,10 @@ export async function mount(host, api) {
               features.find((f) => f.facilities?.includes('underground'))?.open('underground');
               return;
             }
+            if (slug === 'town-map') {
+              openMenu('map');
+              return;
+            }
             const res = useFieldItem(db, rs, slug, monIdx ?? 0);
             toast(res.msg);
             if (res.ok) {

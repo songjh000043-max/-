@@ -2588,6 +2588,12 @@
      "item": "heart-scale",
      "qty": 1,
      "labelKo": "숨은 도구"
+    },
+    {
+     "id": "ch06_route_209_h2",
+     "item": "lucky-egg",
+     "qty": 1,
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2750,6 +2756,12 @@
      "item": "armor-fossil",
      "qty": 1,
      "labelKo": "강철섬 화석"
+    },
+    {
+     "id": "ch09_iron_island_h3",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2828,6 +2840,12 @@
      "item": "heart-scale",
      "qty": 1,
      "labelKo": "숨은 도구"
+    },
+    {
+     "id": "ch11_route_216_217_h2",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2904,6 +2922,12 @@
     {
      "id": "ch13_mt_coronet_climb_h1",
      "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    },
+    {
+     "id": "ch13_mt_coronet_climb_h2",
+     "item": "nugget",
      "qty": 1,
      "labelKo": "숨은 도구"
     }
@@ -3062,6 +3086,12 @@
      "item": "ether",
      "qty": 1,
      "labelKo": "숨은 도구"
+    },
+    {
+     "id": "ch16_victory_road_h2",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3164,6 +3194,12 @@
     {
      "id": "bz_route_228_h1",
      "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    },
+    {
+     "id": "bz_route_228_h2",
+     "item": "nugget",
      "qty": 1,
      "labelKo": "숨은 도구"
     }

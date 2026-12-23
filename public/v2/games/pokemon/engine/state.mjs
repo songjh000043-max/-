@@ -312,8 +312,9 @@ export function hasNationalDex(rs, devMode = false) {
  * rival waits in the Survival Area, more grunts fight, and Gym Leaders hand out their TM.
  * 5 = Rowan asks for the names in the opening, Mom's two scenes are stages at home, and what a leader, a
  * commander or the rival says before a battle moved from `dialogues` to `stage.scenes`.
+ * 6 = Giratina leaves the Griseous Orb behind.
  */
-export const STORY_REV = 5;
+export const STORY_REV = 6;
 
 export const DEFAULT_RIVAL_NAME = '용식';
 
@@ -405,7 +406,11 @@ function migrateStoryLayout(merged, raw) {
     }
   }
   if (rev < 4) splitGalacticScenes(merged);
-  moveTalkToBattles(merged);
+  if (rev < 5) moveTalkToBattles(merged);
+  // Jubilife's talk grew by the fisherman: a save already walking around the city stays there.
+  const city = merged.stageId === 'ch02_jubilife' ? merged.stageProgress : merged.stageProgressMemo.ch02_jubilife;
+  if (city?.rewardClaimed) city.dialogueIdx = 100;
+  if (merged.completedStages.includes('ch14_distortion_giratina') && !(Number(merged.bag['griseous-orb']) > 0)) merged.bag['griseous-orb'] = 1;
 }
 
 /** Lines left in `dialogues` where the rest is now told right before the battle (rev 5). */
@@ -464,12 +469,18 @@ function moveTalkToBattles(merged) {
   }
 }
 
-/** Saves whose lab presents came before the Exp. Share was one of them: it is theirs, and switched on. */
-function giveExpShare(merged) {
-  const lab = 'ch01_sandgem_lab';
-  const given = merged.completedStages.includes(lab) || merged.stageProgressMemo[lab]?.rewardClaimed === true
-    || (merged.stageId === lab && merged.stageProgress.rewardClaimed === true);
-  if (given && !(Number(merged.bag['exp-share']) > 0)) merged.bag['exp-share'] = 1;
+/** Key items a stage hands out (its `rewardItems`). A save that cleared the stage before they were there gets them too. */
+const KEY_GIFTS = {
+  'exp-share': 'ch01_sandgem_lab', 'town-map': 'ch02_jubilife', 'old-rod': 'ch02_jubilife', bicycle: 'ch04_galactic_eterna',
+  'vs-seeker': 'ch05_route_206_207', 'good-rod': 'ch06_route_209', 'super-rod': 'pg_fight_area',
+};
+
+function giveKeyItems(merged) {
+  for (const [slug, id] of Object.entries(KEY_GIFTS)) {
+    const given = merged.completedStages.includes(id) || merged.stageProgressMemo[id]?.rewardClaimed === true
+      || (merged.stageId === id && merged.stageProgress.rewardClaimed === true);
+    if (given && !(Number(merged.bag[slug]) > 0)) merged.bag[slug] = 1;
+  }
 }
 
 /** Trainers that joined a stage in rev 4: `[count before, count now, how many of them stand in front]`. */
@@ -674,7 +685,7 @@ function mergeRegionState(regionId, raw) {
     oldProgress.afterDialogueIdx = 3;
   }
   migrateStoryLayout(merged, raw);
-  giveExpShare(merged);
+  giveKeyItems(merged);
   if (merged.expShareOff !== true) delete merged.expShareOff;
   // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
   if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {

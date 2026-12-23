@@ -48,7 +48,7 @@ test('이야기 순서: 갤럭시단 장면이 원작 자리에 있고 예전 �
   const city = stage('ch02_jubilife');
   expect(JSON.stringify(city)).not.toContain('갤럭시단');
   expect(city.trainers).toEqual([]);
-  expect(city.rewardItems).toEqual([{ slug: 'potion', qty: 5 }, { slug: 'poke-ball', qty: 10 }]);
+  expect(city.rewardItems).toEqual([{ slug: 'potion', qty: 5 }, { slug: 'poke-ball', qty: 10 }, { slug: 'town-map', qty: 1 }, { slug: 'old-rod', qty: 1 }]);
 });
 
 test('원작 팀: 갤럭시단·체육관·라이벌·챔피언의 포켓몬과 레벨', () => {

@@ -1,7 +1,7 @@
 /** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon, evTotal, expShareOn, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
@@ -88,7 +88,7 @@ test('기술머신 여러 개 사기와 비밀의힘 가르치기', () => {
   expect(mon.moves.at(-1).slug).toBe('secret-power');
 });
 
-test('도구 도감: 모든 도구에 구하는 곳이 있거나 미발견이고, 표본 10개는 실제 데이터와 같다', () => {
+test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 데이터와 같다', () => {
   const all = allDexItems(db);
   expect(new Set(all.map((i) => i.slug)).size).toBe(all.length);
   for (const slug of Object.keys(db.items)) expect(all.some((i) => i.slug === slug), slug).toBe(true);
@@ -100,10 +100,7 @@ test('도구 도감: 모든 도구에 구하는 곳이 있거나 미발견이고
     expect(new Set(lines).size, item.slug).toBe(lines.length);
     for (const line of lines) expect(line, item.slug).not.toMatch(/undefined|null|NaN|\[object|_/);
   }
-  // Nowhere to be had yet (told to the owner). The Exp. Share leaves the list once the lab hands it out.
-  expect(none.filter((n) => n !== '학습장치').sort()).toEqual([
-    '네스트볼', '행복의알', '울퉁불퉁멧', '백금옥', '금구슬', '자전거', '타운맵', '낡은낚싯대', '좋은낚싯대', '대단한낚싯대', '배틀서처',
-  ].sort());
+  expect(none).toEqual([]);
 
   const has = (slug, text) => expect(itemSources(db, slug).join('\n'), slug).toContain(text);
   has('fresh-start-mochi', '4F');
@@ -123,6 +120,53 @@ test('도구 도감: 모든 도구에 구하는 곳이 있거나 미발견이고
   has(hidden[0].item, `${placeOf(hiddenId)}의 숨은 도구`);
   has('tm-stealth-rock', '무쇠시티');
   has('poke-ball', '프렌들리숍');
+  for (const [slug, place] of [['bicycle', '영원시티'], ['town-map', '축복시티'], ['vs-seeker', '207번도로'], ['old-rod', '축복시티'],
+    ['good-rod', '209번도로'], ['super-rod', '파이트에리어'], ['griseous-orb', '깨어진세계'], ['nest-ball', '배지 2개부터'],
+    ['nugget', '강철섬'], ['lucky-egg', '209번도로'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
+});
+
+/** Stage → what it hands out, the line that tells it, and who says it. */
+const GIFTS = [
+  ['ch02_jubilife', 'town-map', '타운맵', '{rival}'], ['ch02_jubilife', 'old-rod', '낡은낚싯대', '낚시꾼'],
+  ['ch04_galactic_eterna', 'bicycle', '자전거', '자전거가게 주인'], ['ch05_route_206_207', 'vs-seeker', '배틀서처', '{assistant}'],
+  ['ch06_route_209', 'good-rod', '좋은낚싯대', '낚시꾼'], ['pg_fight_area', 'super-rod', '대단한낚싯대', '낚시꾼'],
+  ['ch14_distortion_giratina', 'griseous-orb', '백금옥', ''],
+];
+
+test('이야기에서 받는 도구: 주는 대사가 먼저 나오고, 끝까지 가면 하나씩 들어온다', () => {
+  for (const [id, slug, name, who] of GIFTS) {
+    const rs = start({ stageId: id, starterSlug: 'chimchar', playerName: '빛나', party: [createMon(db, '392', 60)], bag: {} });
+    let told = false;
+    for (let i = 0; i < 200 && !rs.completedStages.includes(id); i += 1) {
+      const now = story.getStageProgressSummary(db, rs);
+      const line = now.lines?.[now.current];
+      if (line?.text?.includes(`「${name}」`) && story.formatStoryText(line.nameKo, rs, db) === story.formatStoryText(who, rs, db)) told = true;
+      if (!told) expect(rs.bag[slug], `${slug}: 대사보다 먼저 들어왔다`).toBeUndefined();
+      story.advanceStage(db, rs, null, { world: db.world });
+    }
+    expect(told, `${slug} 대사`).toBe(true);
+    expect(rs.bag[slug], slug).toBe(1);
+    expect(normalizeRegionState(rs).bag[slug], slug).toBe(1);
+  }
+});
+
+test('이미 그 장면을 지난 저장에도 한 번만 들어가고, 아직이면 들어가지 않는다', () => {
+  const save = (over) => normalizeRegionState({ started: true, storyRev: STORY_REV - 1, stageId: 'pg_stark_mountain', party: [createMon(db, '392', 60)], bag: {}, ...over });
+  const old = save({ completedStages: GIFTS.map(([id]) => id) });
+  for (const [, slug] of GIFTS) expect(old.bag[slug], slug).toBe(1);
+  for (const slug of ['nest-ball', 'nugget', 'lucky-egg', 'rocky-helmet']) expect(old.bag[slug], slug).toBeUndefined();
+  const again = normalizeRegionState(old);
+  for (const [, slug] of GIFTS) expect(again.bag[slug], slug).toBe(1);
+  // The orb given to a Pokémon is not handed out a second time.
+  delete again.bag['griseous-orb'];
+  again.party[0].heldItem = 'griseous-orb';
+  expect(normalizeRegionState(again).bag['griseous-orb']).toBeUndefined();
+  // In the middle of Jubilife with its presents already in the bag: stays in the city, the two new tools join.
+  const city = save({ stageId: 'ch02_jubilife', completedStages: ['ch01_sandgem_lab'], stageProgress: { dialogueIdx: 15, rewardClaimed: true } });
+  expect([city.bag['town-map'], city.bag['old-rod']]).toEqual([1, 1]);
+  expect(story.getStageProgressSummary(db, city).phase).not.toBe('dialogue');
+  const early = save({ stageId: 'ch02_jubilife', completedStages: ['ch01_sandgem_lab'] });
+  for (const [, slug] of GIFTS) expect(early.bag[slug], slug).toBeUndefined();
 });
 
 test('상호교류광장: 정해진 포켓몬만 들어가고, 물건은 한 번씩만 줍는다', () => {
@@ -350,7 +394,7 @@ test('화면: 못 만난 포켓몬을 이름으로 찾고, 도구 도감에서 �
   await fits('dex-item');
   await search.fill('자전거');
   await list.locator('[data-pk-dex-item]').first().click();
-  await expect(sources).toHaveText('미발견');
+  await expect(sources).toContainText('영원시티');
   await search.fill('');
   await page.getByLabel('주머니').selectOption('tms');
   await expect(list.locator('[data-pk-dex-item]')).toHaveCount(machineCatalog(db).size);
@@ -382,5 +426,31 @@ test('화면: 상호교류광장에서 네 가지를 한 번씩 줍는다', asyn
   expect((await region()).bag['amulet-coin']).toBe(1);
   await box.locator('[data-pk-amity="back"]').click();
   await expect(box.locator('[data-pk-fac-pick="1"]')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('화면: 가방의 모험 도구 설명을 읽고, 타운맵을 바로 연다', async ({ page }) => {
+  const { errors, visit } = await boot(page);
+  const tools = ['bicycle', 'vs-seeker', 'old-rod', 'good-rod', 'super-rod', 'town-map'];
+  await visit('ch02_jubilife', { bag: Object.fromEntries(tools.map((slug) => [slug, 1])) });
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await page.locator('[data-pk-bag-tab="key"]').click();
+  for (const slug of tools) {
+    await page.locator('[data-pk-modal="bag"]').getByRole('button', { name: new RegExp(`^${db.items[slug].nameKo}`) }).first().click();
+    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(db.items[slug].effectKo);
+    await expect(page.locator('[data-pk-bag-act="use"]')).toHaveCount(slug === 'town-map' ? 1 : 0);
+  }
+  const map = page.locator('[data-pk-modal="bag"]').getByRole('button', { name: /^타운맵/ });
+  for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+    await page.locator('[data-pk-bag-tab="key"]').click();
+    await map.click();
+    const box = await page.getByRole('button', { name: '타운맵을 본다' }).boundingBox();
+    expect(box.x >= 0 && box.x + box.width <= width && box.height >= 39.5, `${width} ${JSON.stringify(box)}`).toBe(true);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/bag-tools-${width}.png` });
+  }
+  await page.getByRole('button', { name: '타운맵을 본다' }).click();
+  await expect(page.locator('[data-pk-modal="town-map"]')).toBeVisible();
   expect(errors).toEqual([]);
 });

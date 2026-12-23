@@ -568,7 +568,7 @@ export function createResortFeature(ctx) {
     let art = null;
     let casting = false;
     line.textContent = lastLine || (rs.resort.hooked ? '낚싯줄 끝에 무언가 걸려 있어요!'
-      : '대단한낚싯대를 빌려드려요. Lv.100 잉어킹을 봤다는 소문도 있어요.');
+      : `${Number(rs.bag?.['super-rod']) > 0 ? '대단한낚싯대를 던져 볼까요?' : '대단한낚싯대를 빌려드려요.'} Lv.100 잉어킹을 봤다는 소문도 있어요.`);
     lastLine = '';
 
     /** `frame` 0–3 = rod out … rod up; `float` = where the float is (null = line in hand). */

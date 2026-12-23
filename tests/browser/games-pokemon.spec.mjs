@@ -522,12 +522,18 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await dialogue.click();
   }
   await dialogue.click();
+  // The fisherman at the west gate talks after the quiz.
+  await expect(dialogue).toContainText('낚시 좋아하니?');
+  await dialogue.click();
+  await expect(dialogue).toContainText('「낡은낚싯대」');
+  await dialogue.click();
   await expect(dialogue).toContainText('상처약 5개와 몬스터볼 10개까지');
   await expect(dialogue).not.toContainText('포켓치');
   // The items are stage rewards, granted after the closing line. No Team Galactic on this first visit.
   await skip.click();
   expect((await region()).bag.potion - (beforeQuiz.potion || 0)).toBe(5);
   expect((await region()).bag['poke-ball'] - (beforeQuiz['poke-ball'] || 0)).toBe(10);
+  expect((await region()).bag).toMatchObject({ 'town-map': 1, 'old-rod': 1 });
   await setStage('ch01_route_202');
   await skip.click();
   // 6. Test Route + Repel skip + 5 P Center + Mart Premier Ball bonus + all 7 menus
