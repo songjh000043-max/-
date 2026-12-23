@@ -473,7 +473,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
       continue;
     }
     if (phase === 'complete') {
-      if (!stage.nextStageId) { out.reason = stage.side ? 'side_place' : 'story_complete'; break; }
+      if (!stage.nextStageId) { out.reason = stage.side || stage.battleZone ? 'side_place' : 'story_complete'; break; }
       if (summary.roadHub) {
         if (!leaveRoad(stage)) break;
         continue;

@@ -3027,7 +3027,8 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     await clearLines();
     const fight = page.locator('[data-pk-opens="wildBoss"]');
     await expect(fight).toBeVisible();
-    await expect(page.locator('.pk-gate-btn')).toHaveCount(1);
+    await expect(page.locator('.pk-gate-btn')).toHaveCount(id === 'pg_shaymin' ? 2 : 1); // 꽃의 낙원은 224번도로와도 이어진다
+    if (id === 'pg_shaymin') await expect(page.locator('[data-pk-gate="bz_route_224"]')).toBeVisible();
     if (id === 'pg_shaymin') await snap(page, 'legend_shaymin_intro.png');
     await fight.click();
     await expect(page.locator('.pk-cmd-fight')).toBeEnabled();

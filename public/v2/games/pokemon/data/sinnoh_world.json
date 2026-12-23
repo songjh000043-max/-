@@ -76,7 +76,16 @@
   "ev_drifloon": "VALLEY_WINDWORKS",
   "ev_rotom": "ETERNA_FOREST",
   "ev_spiritomb": "ROUTE_209",
-  "ch09_canalave_library": "CANALAVE_CITY"
+  "ch09_canalave_library": "CANALAVE_CITY",
+  "bz_route_224": "ROUTE_224",
+  "bz_route_225": "ROUTE_225",
+  "bz_route_226": "ROUTE_226",
+  "bz_route_227": "ROUTE_227",
+  "bz_route_228": "ROUTE_228",
+  "bz_route_229": "ROUTE_229",
+  "bz_route_230": "ROUTE_230",
+  "bz_survival_area": "SURVIVAL_AREA",
+  "bz_resort_area": "RESORT_AREA"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -107,7 +116,9 @@
   "pg_fight_area": "fight_area",
   "pg_cynthia_rematch": "fight_area",
   "ch09_canalave_library": "canalave",
-  "ch02_oreburgh_city": "oreburgh"
+  "ch02_oreburgh_city": "oreburgh",
+  "bz_survival_area": "survival_area",
+  "bz_resort_area": "resort_area"
  },
  "towns": [
   {
@@ -356,8 +367,8 @@
    "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center",
-    "frontier"
+    "frontier",
+    "center"
    ],
    "stageIds": [
     "pg_fight_area",
@@ -367,22 +378,32 @@
   {
    "id": "survival_area",
    "nameKo": "서바이벌에리어",
-   "subtitleKo": "배틀존의 야생 지대",
+   "subtitleKo": "강자들이 모이는 마을",
    "mapId": "SURVIVAL_AREA",
    "mapImage": "maps/fly_map.png",
-   "hasCenter": false,
-   "facilities": [],
-   "stageIds": []
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "battleground",
+    "survival_tutor"
+   ],
+   "stageIds": [
+    "bz_survival_area"
+   ]
   },
   {
    "id": "resort_area",
    "nameKo": "리조트에리어",
-   "subtitleKo": "배틀존의 휴양지",
+   "subtitleKo": "물가의 휴양지",
    "mapId": "RESORT_AREA",
    "mapImage": "maps/fly_map.png",
-   "hasCenter": false,
-   "facilities": [],
-   "stageIds": []
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "bz_resort_area"
+   ]
   }
  ],
  "gates": {
@@ -1212,6 +1233,16 @@
     "labelKo": "223번수로",
     "direction": "south",
     "kind": "route"
+   },
+   {
+    "to": "bz_route_224",
+    "labelKo": "224번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
+    }
    }
   ],
   "ch17_e4_aaron": [
@@ -1229,6 +1260,16 @@
     "labelKo": "챔피언로드",
     "direction": "back",
     "kind": "route"
+   },
+   {
+    "to": "bz_route_224",
+    "labelKo": "224번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
+    }
    }
   ],
   "ch17_e4_bertha": [
@@ -1273,6 +1314,16 @@
     "unlock": {
      "requireCurrentCleared": true
     }
+   },
+   {
+    "to": "bz_route_224",
+    "labelKo": "224번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
+    }
    }
   ],
   "pg_fight_area": [
@@ -1283,6 +1334,26 @@
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "bz_route_225",
+    "labelKo": "225번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
+    }
+   },
+   {
+    "to": "bz_route_230",
+    "labelKo": "230번수로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
     }
    },
    {
@@ -1302,6 +1373,12 @@
    {
     "to": "pg_fight_area",
     "labelKo": "파이트에리어",
+    "direction": "south",
+    "kind": "route"
+   },
+   {
+    "to": "bz_route_227",
+    "labelKo": "227번도로",
     "direction": "south",
     "kind": "route"
    }
@@ -1420,6 +1497,12 @@
   ],
   "pg_shaymin": [
    {
+    "to": "bz_route_224",
+    "labelKo": "224번도로",
+    "direction": "back",
+    "kind": "route"
+   },
+   {
     "to": "ch15_sunyshore_gym",
     "labelKo": "물가시티",
     "direction": "back",
@@ -1530,6 +1613,177 @@
     "labelKo": "218번도로",
     "direction": "east",
     "kind": "route"
+   }
+  ],
+  "bz_route_225": [
+   {
+    "to": "bz_survival_area",
+    "labelKo": "서바이벌에리어",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   },
+   {
+    "to": "pg_fight_area",
+    "labelKo": "파이트에리어",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   }
+  ],
+  "bz_survival_area": [
+   {
+    "to": "bz_route_226",
+    "labelKo": "226번수로",
+    "direction": "east",
+    "kind": "route"
+   },
+   {
+    "to": "bz_route_225",
+    "labelKo": "225번도로",
+    "direction": "south",
+    "kind": "route"
+   }
+  ],
+  "bz_route_226": [
+   {
+    "to": "bz_route_227",
+    "labelKo": "227번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   },
+   {
+    "to": "bz_route_228",
+    "labelKo": "228번도로",
+    "direction": "southeast",
+    "kind": "route",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   },
+   {
+    "to": "bz_survival_area",
+    "labelKo": "서바이벌에리어",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   }
+  ],
+  "bz_route_227": [
+   {
+    "to": "pg_stark_mountain",
+    "labelKo": "하드마운틴",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   },
+   {
+    "to": "bz_route_226",
+    "labelKo": "226번수로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   }
+  ],
+  "bz_route_228": [
+   {
+    "to": "bz_route_229",
+    "labelKo": "229번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   },
+   {
+    "to": "bz_route_226",
+    "labelKo": "226번수로",
+    "direction": "northwest",
+    "kind": "route",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   }
+  ],
+  "bz_route_229": [
+   {
+    "to": "bz_resort_area",
+    "labelKo": "리조트에리어",
+    "direction": "east",
+    "kind": "town",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   },
+   {
+    "to": "bz_route_228",
+    "labelKo": "228번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   }
+  ],
+  "bz_resort_area": [
+   {
+    "to": "bz_route_230",
+    "labelKo": "230번수로",
+    "direction": "southwest",
+    "kind": "route"
+   },
+   {
+    "to": "bz_route_229",
+    "labelKo": "229번도로",
+    "direction": "west",
+    "kind": "route"
+   }
+  ],
+  "bz_route_230": [
+   {
+    "to": "pg_fight_area",
+    "labelKo": "파이트에리어",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   },
+   {
+    "to": "bz_resort_area",
+    "labelKo": "리조트에리어",
+    "direction": "east",
+    "kind": "town",
+    "unlock": {
+     "requireClearedUnlessFrom": true
+    }
+   }
+  ],
+  "bz_route_224": [
+   {
+    "to": "ch16_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "southwest",
+    "kind": "route"
+   },
+   {
+    "to": "ch17_e4_aaron",
+    "labelKo": "포켓몬리그",
+    "direction": "west",
+    "kind": "town"
    }
   ]
  },
@@ -2244,6 +2498,188 @@
      "id": "ch16_victory_road_h1",
      "item": "ether",
      "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "bz_route_225": {
+   "field": [
+    {
+     "id": "bz_route_225_f1",
+     "item": "max-revive",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "bz_route_225_f2",
+     "item": "rare-candy",
+     "qty": 1,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "bz_route_225_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "bz_route_226": {
+   "field": [
+    {
+     "id": "bz_route_226_f1",
+     "item": "dive-ball",
+     "qty": 3,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "bz_route_226_f2",
+     "item": "max-elixir",
+     "qty": 1,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "bz_route_226_h1",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "bz_route_227": {
+   "field": [
+    {
+     "id": "bz_route_227_f1",
+     "item": "fire-stone",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "bz_route_227_f2",
+     "item": "full-restore",
+     "qty": 1,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "bz_route_227_h1",
+     "item": "rare-bone",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "bz_route_228": {
+   "field": [
+    {
+     "id": "bz_route_228_f1",
+     "item": "soft-sand",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "bz_route_228_f2",
+     "item": "rare-candy",
+     "qty": 1,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "bz_route_228_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "bz_route_229": {
+   "field": [
+    {
+     "id": "bz_route_229_f1",
+     "item": "net-ball",
+     "qty": 5,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "bz_route_229_f2",
+     "item": "max-potion",
+     "qty": 2,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "bz_route_229_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "bz_route_230": {
+   "field": [
+    {
+     "id": "bz_route_230_f1",
+     "item": "water-stone",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "bz_route_230_f2",
+     "item": "max-ether",
+     "qty": 1,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "bz_route_230_h1",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "숨겨진 아이템"
+    }
+   ]
+  },
+  "bz_route_224": {
+   "field": [
+    {
+     "id": "bz_route_224_f1",
+     "item": "shiny-stone",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "bz_route_224_f2",
+     "item": "rare-candy",
+     "qty": 1,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "bz_route_224_h1",
+     "item": "heart-scale",
+     "qty": 2,
      "labelKo": "숨겨진 아이템"
     }
    ]

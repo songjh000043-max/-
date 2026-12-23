@@ -47,12 +47,29 @@ export const FACILITIES = Object.freeze({
 });
 export const FACILITY_IDS = Object.freeze(Object.keys(FACILITIES));
 
+/** Partner Tower: who comes along (two Pokémon each, `data.partners[id]` = two sets and one spare). */
+export const PARTNERS = Object.freeze({
+  cheryl: { id: 'cheryl', nameKo: '모미', sprite: 'trainers/trainer_cheryl.png', styleKo: '오래 버티는 높은 내구' },
+  mira: { id: 'mira', nameKo: '미라', sprite: 'trainers/trainer_mira.png', styleKo: '강한 특수공격' },
+  riley: { id: 'riley', nameKo: '현이', sprite: 'trainers/trainer_riley.png', styleKo: '강한 물리공격' },
+  marley: { id: 'marley', nameKo: '마리', sprite: 'trainers/trainer_marley.png', styleKo: '먼저 움직이는 스피드' },
+  buck: { id: 'buck', nameKo: '맥', sprite: 'trainers/trainer_buck.png', styleKo: '바위·강철의 단단한 방어' },
+});
+export const PARTNER_IDS = Object.freeze(Object.keys(PARTNERS));
+export const PARTNER_PICK = 2;
+
+/** Battle Tower ranks: total wins and best streak (singles and partner together) needed for rank 1, 2, … 10. */
+export const TOWER_RANKS = Object.freeze([[0, 0], [3, 3], [7, 7], [14, 10], [21, 14], [35, 21], [60, 28], [90, 35], [130, 42], [200, 49]]
+  .map(([wins, best]) => Object.freeze({ wins, best })));
+/** Species kept in the "most used" list. */
+const USED_LIMIT = 40;
+
 /** Battle Hall: the 17 types of the original (no Fairy). */
 export const HALL_TYPES = Object.freeze(['normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground',
   'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel']);
 
 const PHASES = ['rent', 'type', 'roulette', 'ready', 'battle', 'swap', 'round', 'over'];
-const STREAK_KEYS = ['tower', 'factory50', 'factory100', 'arcade', 'castle', 'hall'];
+const STREAK_KEYS = ['tower', 'towerPartner', 'factory50', 'factory100', 'arcade', 'castle', 'hall'];
 
 const CLASSES = [
   ['엘리트트레이너', 'ace_trainer_male', ['준호', '태경', '시온', '도윤', '재하']],
@@ -113,12 +130,28 @@ function cleanRun(raw) {
   // Without a usable opponent the lobby rolls a new one (`prepareNext`).
   if (run.phase === 'battle' && !(okNext && isObj(run.arena) && Array.isArray(run.arena.party))) { run.phase = 'ready'; delete run.arena; }
   if (run.phase === 'swap' && !okNext) run.phase = 'ready';
+  if (run.facility !== 'tower' || run.partner == null) delete run.partner;
+  else if (!PARTNERS[run.partner]) return null;
   run.streak = int(run.streak);
   run.wins = int(run.wins, FACILITIES[run.facility].round);
   run.level = run.facility === 'factory' && run.level === 100 ? 100 : LEVEL_CAP;
-  run.key = streakKey(run.facility, run.level);
+  run.key = streakKey(run.facility, run.level, run.partner);
   if (run.arena) delete run.arena.activeBattle;
   return run;
+}
+
+/** Tower records. Saves from before them start from the tower's best streak and print. */
+function cleanTowerStats(raw, best, print) {
+  const src = isObj(raw) ? raw : {};
+  const partnerBy = {};
+  for (const id of PARTNER_IDS) partnerBy[id] = int(src.partnerBy?.[id]);
+  const used = Object.fromEntries(Object.entries(isObj(src.used) ? src.used : {})
+    .filter(([key, n]) => /^[\w-]{1,24}$/.test(key) && int(n)).slice(0, USED_LIMIT).map(([key, n]) => [key, int(n)]));
+  return {
+    singleBest: Math.max(int(src.singleBest), best), partnerBest: int(src.partnerBest),
+    singleWins: Math.max(int(src.singleWins), best), partnerWins: int(src.partnerWins),
+    brainWins: Math.max(int(src.brainWins), print === 'none' ? 0 : 1), partnerBy, used,
+  };
 }
 
 /** Always a new, detached object; safe with missing or broken values. */
@@ -144,20 +177,52 @@ export function normalizeFrontier(raw) {
     if (c) hall.cleared[t] = c;
     if (u) hall.used[t] = u;
   }
-  return { bp: int(src.bp, 9999), prints, best, streaks, castle, hall, run: cleanRun(src.run) };
+  return {
+    bp: int(src.bp, 9999), prints, best, streaks, castle, hall, run: cleanRun(src.run),
+    towerStats: cleanTowerStats(src.towerStats, best.tower, prints.tower),
+  };
 }
 
 function box(rs) {
-  if (!isObj(rs.frontier) || !isObj(rs.frontier.streaks)) rs.frontier = normalizeFrontier(rs.frontier);
+  if (!isObj(rs.frontier) || !isObj(rs.frontier.streaks) || !isObj(rs.frontier.towerStats)) rs.frontier = normalizeFrontier(rs.frontier);
   return rs.frontier;
 }
 
-export function streakKey(facility, level = LEVEL_CAP) {
+export function streakKey(facility, level = LEVEL_CAP, partner = null) {
+  if (partner) return `${facility}Partner`;
   return facility === 'factory' ? `factory${level === 100 ? 100 : 50}` : facility;
 }
 
 export function lockReason(rs, devMode = false) {
   return devMode || rs?.championCleared ? '' : '챔피언을 이기고 전당에 등록하면 열려요';
+}
+
+/** Rank 1–10 with what is still missing for the next one (`next` = null at the top). */
+export function towerRank(f) {
+  const t = f.towerStats;
+  const wins = t.singleWins + t.partnerWins;
+  const best = Math.max(t.singleBest, t.partnerBest);
+  let rank = 1;
+  while (rank < TOWER_RANKS.length && wins >= TOWER_RANKS[rank].wins && best >= TOWER_RANKS[rank].best) rank += 1;
+  const goal = TOWER_RANKS[rank];
+  return { rank, wins, best, next: goal ? { rank: rank + 1, ...goal, winsLeft: Math.max(0, goal.wins - wins), bestLeft: Math.max(0, goal.best - best) } : null };
+}
+
+/** The species brought most often: `{ key, count }` or null. */
+export function mostUsed(f) {
+  const [top] = Object.entries(f.towerStats.used).sort((a, b) => b[1] - a[1]);
+  return top ? { key: top[0], count: top[1] } : null;
+}
+
+function countUsed(stats, team) {
+  const mine = team.filter((m) => !m.partner).map((m) => String(m.key));
+  for (const key of mine) {
+    if (!stats.used[key] && Object.keys(stats.used).length >= USED_LIMIT) {
+      const least = Object.entries(stats.used).filter(([k]) => !mine.includes(k)).sort((a, b) => a[1] - b[1])[0][0];
+      delete stats.used[least];
+    }
+    stats.used[key] = (stats.used[key] || 0) + 1;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -215,8 +280,8 @@ export function duplicateReason(db, mons) {
 }
 
 /** `picks` = party indexes in battle order. Developer mode may enter with fewer Pokémon. */
-export function checkEntry(db, rs, facility, picks, devMode = false) {
-  const need = FACILITIES[facility]?.pick;
+export function checkEntry(db, rs, facility, picks, devMode = false, partner = null) {
+  const need = partner ? PARTNER_PICK : FACILITIES[facility]?.pick;
   if (!need) return fail('없는 시설이에요.');
   const mons = picks.map((i) => rs.party?.[i]);
   if (mons.some((m) => !m || m.isEgg)) return fail('알은 참가할 수 없어요.');
@@ -227,24 +292,41 @@ export function checkEntry(db, rs, facility, picks, devMode = false) {
   return { ok: true };
 }
 
-export function startRun(db, data, rs, { facility, picks = [], level = LEVEL_CAP, devMode = false, now = Date.now() } = {}, rng = Math.random) {
+/** The partner's two Pokémon: spares step in for a species, other items for an item the player's own already bring. */
+export function partnerTeam(db, data, id, mine, uid, rng = Math.random) {
+  const taken = new Set(mine.map((m) => dexOf(db, m)));
+  const sets = (data.partners?.[id] || []).filter((s) => !taken.has(dexOf(db, s))).slice(0, 2);
+  if (sets.length < 2) sets.push(...pickSets(db, data.sets, 4, 2 - sets.length, [...mine, ...sets], rng));
+  const items = new Set(mine.map((m) => m.heldItem).filter(Boolean));
+  return sets.map((s, i) => {
+    const item = items.has(s.item) ? PARTNER_ITEMS.find((slug) => !items.has(slug) && !sets.some((o) => o.item === slug)) : s.item;
+    items.add(item);
+    const mon = buildSetMon(db, { ...s, item }, LEVEL_CAP, 31, rng);
+    return Object.assign(mon, { uid: `${uid}${i}`, partner: id, nickname: `${PARTNERS[id].nameKo}의 ${speciesOf(db, s.key).nameKo}` });
+  });
+}
+const PARTNER_ITEMS = ['expert-belt', 'lum-berry', 'quick-claw', 'shell-bell', 'silk-scarf'];
+
+export function startRun(db, data, rs, { facility, picks = [], level = LEVEL_CAP, partner = null, devMode = false, now = Date.now() } = {}, rng = Math.random) {
   const lock = lockReason(rs, devMode);
   if (lock) return fail(lock);
   const f = box(rs);
   if (f.run && f.run.phase !== 'over') return fail('이미 진행 중인 도전이 있어요.');
   const def = FACILITIES[facility];
   if (!def) return fail('없는 시설이에요.');
+  if (partner && (facility !== 'tower' || !PARTNERS[partner])) return fail('함께할 파트너를 골라 주세요.');
   const lv = facility === 'factory' && level === 100 ? 100 : LEVEL_CAP;
   let team = [];
   if (facility !== 'factory') {
-    const res = checkEntry(db, rs, facility, picks, devMode);
+    const res = checkEntry(db, rs, facility, picks, devMode, partner);
     if (!res.ok) return res;
     team = picks.map((i, n) => flatCopy(db, rs.party[i], `fr_${now.toString(36)}_${n}`));
+    if (partner) team.push(...partnerTeam(db, data, partner, team, `fr_${now.toString(36)}_p`, rng));
   }
-  const key = streakKey(facility, lv);
+  const key = streakKey(facility, lv, partner);
   f.run = {
     facility, key, level: lv, streak: f.streaks[key], wins: 0, team, next: null, met: [],
-    phase: facility === 'factory' ? 'rent' : 'ready', startedAt: now,
+    phase: facility === 'factory' ? 'rent' : 'ready', startedAt: now, ...(partner ? { partner } : {}),
   };
   prepareNext(db, data, rs, rng);
   return { ok: true, run: f.run };
@@ -352,13 +434,13 @@ function rollOpponent(db, data, run, rng, { type = null, rank = 1 } = {}) {
       : data.sets.filter((s) => speciesOf(db, s.key).types.includes(type));
     sets = brain ? [pickOne(pool, rng)] : pickSets(db, pool, tier, 1, [], rng);
   } else if (brain && data.brains[run.facility]?.[brain]) {
-    sets = shuffled(data.brains[run.facility][brain], rng);
+    sets = shuffled([...data.brains[run.facility][brain], ...(run.partner ? data.brains.towerPartner[brain] : [])], rng);
     iv = 31;
   } else {
     if (brain) iv = 31;
     // Factory opponents never bring what the player has rented (so every trade stays legal).
     const avoid = run.facility === 'factory' ? run.team : [];
-    sets = pickSets(db, data.sets, brain ? 4 : tier, 3, avoid, rng);
+    sets = pickSets(db, data.sets, brain ? 4 : tier, run.partner ? 4 : 3, avoid, rng);
   }
   const team = sets.map((s) => buildSetMon(db, s, level, iv, rng, effort));
   let trainer;
@@ -721,15 +803,26 @@ function advance(f, run, { won = false } = {}) {
   run.streak += 1;
   run.wins += 1;
   f.streaks[run.key] = run.streak;
-  f.best[facility] = Math.max(f.best[facility], run.streak);
+  if (!run.partner) f.best[facility] = Math.max(f.best[facility], run.streak);
   const reward = { bp: 0, brainBp: 0, print: '' };
   if (brain) {
     reward.brainBp = BRAIN_BP;
     const print = brain === 2 ? 'gold' : 'silver';
-    if (f.prints[facility] !== 'gold' && f.prints[facility] !== print) {
+    // Prints belong to the singles record; with a partner the Brain pays BP only.
+    if (!run.partner && f.prints[facility] !== 'gold' && f.prints[facility] !== print) {
       f.prints[facility] = print;
       reward.print = print;
     }
+  }
+  if (facility === 'tower') {
+    const t = f.towerStats;
+    const kind = run.partner ? 'partner' : 'single';
+    t[`${kind}Wins`] += 1;
+    t[`${kind}Best`] = Math.max(t[`${kind}Best`], run.streak);
+    if (run.partner) t.partnerBy[run.partner] += 1;
+    if (brain) t.brainWins += 1;
+    // Also right after a developer jump: nobody has fewer wins than the best streak.
+    t.singleWins = Math.max(t.singleWins, f.best.tower);
   }
   delete run.arena;
   delete run.lastCp;
@@ -766,6 +859,7 @@ export function finishBattle(db, rs, outcome) {
   const f = box(rs);
   const run = f.run;
   if (run?.phase !== 'battle') return false;
+  if (run.facility === 'tower') countUsed(f.towerStats, run.team);
   if (outcome !== 'win') {
     endStreak(f, run);
     return true;
@@ -891,22 +985,29 @@ export function canLearn(db, data, key, slug) {
   return false;
 }
 
-/** Tutor moves this Pokémon does not know yet. */
+/** Moves of a tutor table (`data.tutor`: slug → `{ bp, sphere?, scales?, also }`) this Pokémon does not know yet. */
 export function tutorMoves(db, data, mon) {
   if (!mon || mon.isEgg) return [];
   return Object.entries(data.tutor)
     .filter(([slug]) => db.moves[slug] && !mon.moves.some((m) => (m.slug || m) === slug) && canLearn(db, data, mon.key, slug))
-    .map(([slug, { bp }]) => ({ slug, bp, nameKo: db.moves[slug].nameKo }));
+    .map(([slug, { also, ...price }]) => ({ slug, ...price, nameKo: db.moves[slug].nameKo }));
 }
 
-export function teachTutor(db, data, rs, partyIdx, slug, slot = null) {
-  const f = box(rs);
+/** What a tutor takes: `price(offer)`, `have(rs, offer)`, `pay(rs, offer)`. The Survival Area adds two more. */
+export const PAY_BP = Object.freeze({
+  shortKo: 'BP가 부족해요.',
+  price: (offer) => offer.bp,
+  have: (rs) => box(rs).bp,
+  pay: (rs, offer) => { box(rs).bp -= offer.bp; },
+});
+
+export function teachTutor(db, data, rs, partyIdx, slug, slot = null, coin = PAY_BP) {
   const mon = rs.party?.[partyIdx];
   const offer = tutorMoves(db, data, mon).find((m) => m.slug === slug);
   if (!offer) return fail('배울 수 없는 기술이에요.');
-  if (f.bp < offer.bp) return fail('BP가 부족해요.');
+  if (coin.have(rs, offer) < coin.price(offer)) return fail(coin.shortKo);
   const res = learnOrReplaceMove(db, mon, slug, slot);
   if (!res.ok) return res;
-  f.bp -= offer.bp;
+  coin.pay(rs, offer);
   return { ok: true, mon, ...offer };
 }

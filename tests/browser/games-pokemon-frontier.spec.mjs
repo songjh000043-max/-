@@ -91,7 +91,7 @@ function autoBattle(rs, { boost = false } = {}) {
 }
 
 test('자료: 상대 세트 90개 이상이 모두 배울 수 있는 기술·있는 특성·있는 도구만 쓴다', () => {
-  const brains = Object.values(data.brains).flatMap((b) => Object.values(b)).flat();
+  const brains = [...Object.values(data.brains).flatMap((b) => Object.values(b)).flat(), ...Object.values(data.partners).flat()];
   expect(data.sets.length).toBeGreaterThanOrEqual(90);
   expect(new Set(data.sets.map((s) => s.tier))).toEqual(new Set([1, 2, 3, 4]));
   for (const set of [...data.sets, ...brains]) {
@@ -482,6 +482,118 @@ test('배틀 엔진: 구슬·파워시리즈·가방 금지', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/* Partner Tower, ranks                                                */
+/* ------------------------------------------------------------------ */
+
+const duo = (rs, partner = 'cheryl', picks = [0, 1]) => {
+  const res = F.startRun(db, data, rs, { facility: 'tower', picks, partner });
+  expect(res.reason || 'ok').toBe('ok');
+  return res.run;
+};
+
+test('파트너 타워: 내 2마리 + 파트너 2마리로 상대 4마리와 싸우고, 겹치는 종·도구는 파트너가 바꾼다', () => {
+  withSeed(101, () => {
+    expect(F.PARTNER_IDS).toEqual(['cheryl', 'mira', 'riley', 'marley', 'buck']);
+    for (const id of F.PARTNER_IDS) {
+      const sets = data.partners[id];
+      expect([sets.length, F.PARTNERS[id].nameKo.length > 0, existsSync(new URL(`assets/${F.PARTNERS[id].sprite}`, GAME))], id).toEqual([3, true, true]);
+      const plain = duo(region(), id);
+      expect(plain.team.map((m) => m.partner || '')).toEqual(['', '', id, id]);
+      expect(plain.team.slice(2).map((m) => m.key).every((k) => sets.some((s) => s.key === k)), id).toBe(true);
+      expect(plain.team[2].nickname).toContain(`${F.PARTNERS[id].nameKo}의 `);
+      expect(plain.team.slice(2).every((m) => m.level === 50 && m.moves.length === 4)).toBe(true);
+      expect(plain.next.team).toHaveLength(4);
+      // Every pair of the partner's own species and items in the player's hands still gives a legal team of four.
+      for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) for (const [x, y] of [[0, 1], [1, 0], [1, 2]]) {
+        const rs = region({ party: [createMon(db, sets[a].key, 60, { heldItem: sets[x].item }), createMon(db, sets[b].key, 60, { heldItem: sets[y].item })] });
+        const { team } = duo(rs, id);
+        expect(team, `${id} ${a}${b}${x}${y}`).toHaveLength(4);
+        expect(F.duplicateReason(db, team), `${id} ${a}${b}${x}${y}`).toBe('');
+      }
+    }
+    // Only the player's own two are checked.
+    const rs = region();
+    rs.party.push(createMon(db, '445', 30));
+    expect(F.checkEntry(db, rs, 'tower', [0, 3], false, 'mira').reason).toContain('같은 종류');
+    expect(F.checkEntry(db, rs, 'tower', [0], false, 'mira').reason).toContain('1/2');
+    expect(F.startRun(db, data, rs, { facility: 'arcade', picks: [0, 1], partner: 'mira' }).ok).toBe(false);
+    expect(F.startRun(db, data, rs, { facility: 'tower', picks: [0, 1], partner: 'nobody' }).ok).toBe(false);
+  });
+});
+
+test('파트너 타워: 연승은 따로, 7연승마다 BP, 종수는 BP 20만 주고 프린트는 그대로', () => {
+  withSeed(111, () => {
+    let rs = region();
+    rs.frontier.streaks.tower = 5;
+    rs.frontier.best.tower = 9;
+    rs = normalizeRegionState(rs);
+    const party = JSON.stringify(rs.party);
+    duo(rs, 'riley');
+    while (run(rs).phase !== 'round') {
+      toBattle(rs);
+      const b = autoBattle(rs, { boost: true });
+      expect([b.playerSide.team.length, b.enemySide.team.length, b.outcome]).toEqual([4, 4, 'win']);
+      if (run(rs).phase === 'ready') expect(run(rs).team.every((m) => m.hp === m.maxHp && !m.status && m.moves.every((v) => v.pp === v.maxPp))).toBe(true);
+      const text = JSON.stringify(rs);
+      rs = normalizeRegionState(JSON.parse(text));
+      expect(JSON.stringify(rs.frontier)).toBe(JSON.stringify(JSON.parse(text).frontier));
+    }
+    expect(run(rs)).toMatchObject({ partner: 'riley', key: 'towerPartner', streak: 7, reward: { bp: 3 } });
+    expect([rs.frontier.streaks.tower, rs.frontier.best.tower, rs.frontier.bp]).toEqual([5, 9, 3]);
+    expect(rs.frontier.towerStats).toMatchObject({ partnerBest: 7, partnerWins: 7, singleBest: 9, singleWins: 9, partnerBy: { riley: 7, cheryl: 0 } });
+    // My own two only.
+    expect(rs.frontier.towerStats.used).toEqual({ 445: 7, 448: 7 });
+    F.nextRound(rs);
+    for (const at of [21, 49]) {
+      F.prepareNext(db, data, rs);
+      expect(F.jumpBeforeBrain(rs).at).toBe(at);
+      toBattle(rs);
+      expect([run(rs).next.trainer.nameKo, run(rs).next.team.length, new Set(run(rs).next.team.map((m) => m.key)).size]).toEqual(['종수', 4, 4]);
+      const before = rs.frontier.bp;
+      autoBattle(rs, { boost: true });
+      expect(run(rs).reward).toMatchObject({ brainBp: 20, print: '' });
+      expect([rs.frontier.prints.tower, rs.frontier.bp - before - run(rs).reward.bp]).toEqual(['none', 20]);
+      F.nextRound(rs);
+    }
+    expect(rs.frontier.towerStats.brainWins).toBe(2);
+    F.forfeitRun(rs);
+    expect([rs.frontier.streaks.towerPartner, rs.frontier.streaks.tower]).toEqual([0, 5]);
+    F.leaveRun(rs);
+    // The singles streak goes on where it was.
+    expect(enter(rs, 'tower')).toMatchObject({ streak: 5, key: 'tower' });
+    expect(JSON.stringify(rs.party)).toBe(party);
+  });
+});
+
+test('타워 랭크: 누적 승리와 최고 연승으로 1~10, 옛 저장은 최고 기록에서 계산한다', () => {
+  expect(F.TOWER_RANKS).toHaveLength(10);
+  F.TOWER_RANKS.slice(1).forEach((t, i) => expect(t.wins > F.TOWER_RANKS[i].wins && t.best > F.TOWER_RANKS[i].best).toBe(true));
+  const old = (best, print = 'none') => F.normalizeFrontier({ bp: 3, best: { tower: best }, prints: { tower: print } });
+  expect([0, 3, 21, 49].map((n) => F.towerRank(old(n)).rank)).toEqual([1, 2, 5, 6]);
+  expect(old(21, 'silver').towerStats).toMatchObject({ singleBest: 21, singleWins: 21, brainWins: 1 });
+  const f = old(0);
+  expect(F.towerRank(f).next).toMatchObject({ rank: 2, winsLeft: 3, bestLeft: 3 });
+  Object.assign(f.towerStats, { singleWins: 120, partnerWins: 80, partnerBest: 49 });
+  expect(F.towerRank(f)).toMatchObject({ rank: 10, wins: 200, best: 49, next: null });
+  f.towerStats.partnerWins = 79;
+  expect(F.towerRank(f)).toMatchObject({ rank: 9, next: { rank: 10, winsLeft: 1, bestLeft: 0 } });
+  // The list of used species never grows past its limit, and a new favourite can still get in.
+  withSeed(121, () => {
+    const rs = region();
+    enter(rs, 'tower');
+    rs.frontier.towerStats.used = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`x${i}`, i + 2]));
+    for (let i = 0; i < 3; i += 1) { toBattle(rs); autoBattle(rs, { boost: true }); }
+    expect(Object.keys(rs.frontier.towerStats.used)).toHaveLength(40);
+    expect(rs.frontier.towerStats.used[448]).toBe(3);
+    expect(F.mostUsed(rs.frontier)).toEqual({ key: 'x39', count: 41 });
+  });
+  for (const raw of [null, [], { towerStats: 'x' }, { towerStats: { used: [1], partnerBy: 4, singleWins: -3 } }]) {
+    expect(F.normalizeFrontier(raw).towerStats).toEqual({ singleBest: 0, partnerBest: 0, singleWins: 0, partnerWins: 0, brainWins: 0, partnerBy: { cheryl: 0, mira: 0, riley: 0, marley: 0, buck: 0 }, used: {} });
+  }
+  expect(F.normalizeFrontier({ run: { facility: 'tower', phase: 'ready', partner: 'nobody', team: [{ uid: 'a', key: '445', moves: [] }] } }).run).toBeNull();
+});
+
+/* ------------------------------------------------------------------ */
 /* Screens                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -565,6 +677,7 @@ async function checkLayout(page, name, widths = WIDTHS) {
     await page.waitForTimeout(250);
     await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/dark-${name}.png` });
     await page.evaluate(() => { delete document.documentElement.dataset.theme; });
+    await page.waitForTimeout(250);
   }
   await page.setViewportSize(size);
 }
@@ -796,5 +909,77 @@ test('화면: 브레인 등장 → 은프린트·BP → 트레이너 카드, 교
   await expect(page.locator('[data-pk-print]')).toHaveCount(5);
   await page.locator('[data-pk-print]').last().hover();
   await shot('frontier-card-1280');
+  expect(g.errors).toEqual([]);
+});
+
+test('화면: 대표 카드 → 파트너 타워 → 새로고침 → 7연승 → 명예의전당', async ({ page }) => {
+  test.setTimeout(150000);
+  const g = await openGame(page);
+  const { fr, shot } = g;
+  await g.change((rs) => { rs.frontier.best.tower = 24; Object.assign(rs.frontier.towerStats, { singleBest: 24, singleWins: 30, brainWins: 1, used: { 445: 12 } }); rs.frontier.streaks.tower = 3; rs.frontier.prints.tower = 'silver'; rs.frontier.bp = 41; });
+  await g.hub();
+  const main = page.locator('.pk-fr-card.is-main');
+  await expect(main).toHaveAttribute('data-fr-facility', 'tower');
+  await expect(main).toContainText('24연승');
+  await expect(main).toContainText('은프린트');
+  await expect(main).toContainText('41 BP');
+  await expect(fr('tower-rank')).toContainText('랭크 5');
+  const boxes = await fr('facility').evaluateAll((list) => list.map((n) => n.getBoundingClientRect()).map((b) => [b.top, b.width]));
+  expect(boxes.slice(1).every(([top, w]) => top > boxes[0][0] && w < boxes[0][1])).toBe(true);
+  await checkLayout(page, 'plaza');
+  await shot('frontier-plaza-1280');
+  await main.click();
+  await fr('mode', 'partner').click();
+  await expect(fr('partner')).toHaveCount(5);
+  await expect(fr('reason')).toContainText('파트너');
+  await fr('partner', 'buck').click();
+  await fr('pick', 0).click();
+  await fr('pick', 1).click();
+  await expect(fr('reason')).toHaveCount(0);
+  await shot('frontier-partner-1280');
+  await checkLayout(page, 'partner');
+  await fr('start').click();
+  await expect(fr('phase', 'ready')).toContainText('파트너 맥');
+  await expect(fr('mine')).toHaveCount(4);
+  await expect(fr('mine', 2)).toContainText('맥의 대코파스');
+  await shot('frontier-partner-ready-1280');
+  await checkLayout(page, 'partner-ready');
+  await fr('mine', 2).click();
+  await fr('go').click();
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  const battle = (await g.region()).activeBattle;
+  expect([battle.playerSide.team.length, battle.enemySide.team.length, battle.playerSide.team[0].partner]).toEqual([4, 4, 'buck']);
+  await shot('frontier-partner-battle-1280');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    await shot(`w${width}-partner-battle`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  // The switch list says whose Pokémon each one is.
+  await page.locator('.pk-cmd-btn', { hasText: '포켓몬' }).click();
+  await expect(page.getByText('맥의 강철톤').first()).toBeVisible();
+  await shot('w320-partner-switch');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const saved = await page.evaluate(() => window.__pkDebug.getState());
+  await g.boot(saved);
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await winBattle(page, g);
+  await expect(fr('phase', 'ready')).toContainText('1연승');
+  await g.change((rs) => { rs.frontier.run.streak = 6; rs.frontier.run.wins = 6; rs.frontier.run.next = null; });
+  await g.hub();
+  await fr('go').click();
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await winBattle(page, g);
+  await expect(fr('phase', 'round')).toContainText('7연승');
+  const end = (await g.region()).frontier;
+  expect([end.streaks.towerPartner, end.streaks.tower, end.best.tower, end.bp]).toEqual([7, 3, 24, 44]);
+  await fr('leave').click();
+  await expect(page.locator('.pk-fr-card.is-main')).toContainText('파트너 7연승 중');
+  await fr('tab', 'records').click();
+  await expect(fr('hall')).toBeVisible();
+  await expect(fr('by', 'buck:2')).toBeVisible();
+  await expect(fr('next-rank')).toContainText('남은 것');
+  await shot('frontier-hall-of-fame-1280');
+  await checkLayout(page, 'hall-of-fame');
   expect(g.errors).toEqual([]);
 });

@@ -1380,7 +1380,8 @@ export function isStageCleared(db, regionState, stageId) {
 
 /**
  * Gates out of `stageId`: `[{ to, labelKo, direction, kind, unlocked, lockReasonKo, isStoryNext }]`.
- * `unlock` keys: `requireCurrentCleared`, `requireStageCleared` (id or ids), `requireBadgeCount`. Dev mode opens all.
+ * `unlock` keys: `requireCurrentCleared`, `requireStageCleared` (id or ids), `requireBadgeCount`, and
+ * `requireClearedUnlessFrom` (ring roads: the side the player came in by stays open). Dev mode opens all.
  */
 export function getStageGates(db, world, regionState, stageId, devMode = false) {
   const w = resolveWorld(db, world);
@@ -1400,12 +1401,18 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
   const stage = getStage(db, id);
   const dev = devMode === true || regionState?.devMode === true;
   const badgeCount = Array.isArray(regionState?.badges) ? regionState.badges.length : 0;
+  // Unknown or not one of this road's sides (developer jump…): nothing is held back, so it is never a dead end.
+  const from = regionState?.stageId === id ? regionState.stageProgress?.enteredFrom : null;
+  const cameFrom = list.some((g) => g.to === from) ? from : null;
   return list.map((gate) => {
     const u = gate.unlock || {};
     const reasons = [];
     if (u.requireCurrentCleared && !isStageCleared(db, regionState, id)) {
       reasons.push(stage?.type === 'gym' ? '관장에게 이기면 열려요'
         : stage?.trainers?.length ? '트레이너를 모두 이기면 열려요' : '이곳 이야기를 마치면 열려요');
+    }
+    if (u.requireClearedUnlessFrom && cameFrom && cameFrom !== gate.to && !isStageCleared(db, regionState, id)) {
+      reasons.push('트레이너를 모두 이기면 열려요');
     }
     for (const need of [].concat(u.requireStageCleared || [])) {
       if (need && !isStageCleared(db, regionState, need)) {
@@ -1463,6 +1470,9 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   if (sameIsland) delete rs.currentFlyId;
   const entered = sameIsland ? { resumed: true, cleared: isCompleted(rs, from) } : enterStage(db, world, rs, targetStageId);
   if (entered.fly && !unlocked.fly) unlocked.fly = entered.fly;
+  if (!entered.cleared && resolveWorld(db, world)?.gates?.[targetStageId]?.some((g) => g.unlock?.requireClearedUnlessFrom)) {
+    rs.stageProgress.enteredFrom = from;
+  }
   return {
     ok: true,
     from,
@@ -1859,6 +1869,7 @@ export function getMetTrainers(db, regionState, stageId) {
  */
 /** Where the wild Pokémon hide, by the stage's backdrop: cave, forest, water side, snow or grass. */
 export function exploreHintKo(stage) {
+  if (stage?.weather === 'sandstorm') return '모래바람이 그치지 않아요. 배틀에서도 계속 불어요.';
   const bg = String(stage?.bg || '');
   if (bg.includes('cave')) return '동굴 안을 탐험해 보세요.';
   if (bg.includes('forest')) return '숲속을 탐험해 보세요.';

@@ -388,6 +388,19 @@ export function suggestPayment(sizes, need) {
   return sums.length ? best.get(Math.min(...sums)) : null;
 }
 
+/** Spheres that would pay `need` of one colour: `{ picks, sum }` (no change is given), or null when it is short. */
+export function spherePayment(rs, color, need) {
+  const list = stateOf(rs).spheres[color] || [];
+  const picks = suggestPayment(list, need);
+  return picks && { picks, sum: picks.reduce((n, i) => n + list[i], 0) };
+}
+
+export function paySpheres(rs, color, need) {
+  const pay = spherePayment(rs, color, need);
+  if (pay) takeSpheres(stateOf(rs).spheres[color], pay.picks);
+  return pay;
+}
+
 /* ------------------------------------------------------------------ */
 /* Wall: making and digging                                            */
 /* ------------------------------------------------------------------ */

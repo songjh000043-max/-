@@ -417,6 +417,18 @@ function setWeather(battle, weatherKey, turns, events, reason = '') {
   });
 }
 
+/** Weather of the place itself (`stage.weather`): on from the first turn, and back again once another weather ends. */
+function startBaseWeather(battle, events, again = false) {
+  battle.weather = battle.baseWeather;
+  battle.weatherTurns = 0;
+  const ko = WEATHER_KO[battle.weather] || battle.weather;
+  pushEvent(events, battle, {
+    type: 'weather',
+    value: battle.weather,
+    text: again ? `다시 ${withJosa(ko, '이', '가')} 불기 시작했다!` : `${withJosa(ko, '이', '가')} 거세게 불고 있다!`,
+  });
+}
+
 // Only consumption (not theft, Knock Off or a swap) makes an item recyclable.
 function consumeHeldItem(mon, battle) {
   mon.consumedTurn = battle.turn;
@@ -2928,7 +2940,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
       battle.outcome = 'lose';
       pushEvent(events, battle, {
         type: 'lose',
-        text: battle.noGain && battle.enemyTrainer
+        text: (battle.noGain || battle.special?.softLoss) && battle.enemyTrainer
           ? `${withJosa(trainerLabel(battle.enemyTrainer), '과', '와')}의 승부에서 졌다…`
           : `${withJosa(regionState?.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다!`,
       });
@@ -2998,11 +3010,13 @@ function runEndOfTurn(db, battle, events) {
         });
       }
     }
-    battle.weatherTurns = Math.max(0, (battle.weatherTurns || 1) - 1);
-    if (battle.weatherTurns === 0) {
+    // The place's own weather (Route 228's sandstorm) never runs out.
+    if (battle.weather !== battle.baseWeather) battle.weatherTurns = Math.max(0, (battle.weatherTurns || 1) - 1);
+    if (battle.weather !== battle.baseWeather && battle.weatherTurns === 0) {
       const oldW = WEATHER_KO[battle.weather] || battle.weather;
       battle.weather = null;
       pushEvent(events, battle, { type: 'weather', value: null, text: `${withJosa(oldW, '이', '가')} 그쳤다.` });
+      if (battle.baseWeather) startBaseWeather(battle, events, true);
     }
   }
 
@@ -4015,6 +4029,11 @@ export function createBattle(db, opts = {}) {
   }
 
   const introEvents = [];
+  const placeWeather = stageId ? normalizeWeather(db?.story?.stages?.find((s) => s.id === stageId)?.weather) : null;
+  if (placeWeather) {
+    battle.baseWeather = placeWeather;
+    startBaseWeather(battle, introEvents);
+  }
   syncNeutralizingGas(db, battle, introEvents);
   const pSpe = calcEffectiveSpeed(battle, 'player');
   const eSpe = calcEffectiveSpeed(battle, 'enemy');

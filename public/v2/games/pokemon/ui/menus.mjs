@@ -46,6 +46,7 @@ import { getPokemonSprite, hasShinySprite } from './assets.mjs';
 import { habitatLines } from './habitats.mjs';
 import { TM_PRICE, buyMachine, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
+import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView, loadSinnohMapInfo } from './town_map.mjs';
 
@@ -4742,6 +4743,29 @@ function frontierPrints(regionState) {
   ]);
 }
 
+/** Other Battle Zone records, one line each: `{ id, label, value, medal? }` (medal = text of a gold medal). */
+function battleZoneRows(regionState) {
+  const rows = [];
+  const stamps = regionState?.battleground?.defeatedIds?.length || 0;
+  if (regionState?.championCleared || stamps) {
+    rows.push({ id: 'battleground', label: '승부처 도장', value: `${stamps}/${TRAINER_IDS.length}`, medal: stamps === TRAINER_IDS.length ? '올클리어 트로피' : '' });
+  }
+  return rows;
+}
+
+function battleZoneSummary(regionState) {
+  const rows = battleZoneRows(regionState);
+  return rows.length ? el('div', { className: 'pk-stack', style: { gap: '6px' }, dataset: { pkZoneSummary: '1' } }, rows.map((r) => el('div', {
+    className: 'pk-row-between pk-card-sub', style: { padding: '8px 12px' }, dataset: { pkZone: `${r.id}:${r.value}` },
+  }, [
+    el('strong', { text: r.label, style: { fontSize: '13px' } }),
+    el('span', { className: 'pk-row', style: { gap: '8px' } }, [
+      r.medal ? el('span', { className: 'pk-fr-medal is-gold' }, [el('i', { 'aria-hidden': 'true' }), r.medal]) : null,
+      el('strong', { text: r.value, style: { fontSize: '13px', fontVariantNumeric: 'tabular-nums' } }),
+    ]),
+  ]))) : null;
+}
+
 export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = {}) {
   const badges = getRules(db).badges || [];
   const badgeCount = getBadgeCount(regionState);
@@ -4855,6 +4879,7 @@ export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = 
         badgeCaption,
       ]),
       frontierPrints(regionState),
+      battleZoneSummary(regionState),
       hofEl,
     ],
   });

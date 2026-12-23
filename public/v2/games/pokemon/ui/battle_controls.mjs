@@ -329,7 +329,7 @@ const FACILITY_META = {
   safari: { label: '대습초원', sub: '사파리 게임' },
   honey_shop: { label: '꿀 가게', sub: '달콤한꿀' },
   underground_man: { label: '지하 아저씨의 집', sub: '지하통로' },
-  frontier: { label: '배틀프런티어', sub: '5대 시설' },
+  frontier: { label: '배틀프런티어', sub: '배틀타워 등 5대 시설 도전', feature: true },
   battleground: { label: '승부처', sub: '톱 트레이너 카페' },
   survival_tutor: { label: '기술가르침 집', sub: '고급 기술' },
   meister: { label: '마이스터의 집', sub: '도감 이야기' },
@@ -400,7 +400,8 @@ function facilityButton(ctx, id, { compact = false } = {}) {
   const meta = ctx.extraFacilities?.find((f) => f.id === id) || FACILITY_META[id];
   return el('button', {
     type: 'button',
-    class: compact ? 'pk-btn pk-btn-sm pk-facility-chip' : 'pk-btn pk-facility-btn',
+    class: compact ? 'pk-btn pk-btn-sm pk-facility-chip'
+      : `pk-btn pk-facility-btn${meta.feature ? ' is-feature pk-btn-primary' : ''}`,
     disabled: Boolean(ctx.busy),
     dataset: { pkFacility: id, pkAction: id === 'center' ? 'center' : null },
     onClick: () => openFacility(ctx, id),

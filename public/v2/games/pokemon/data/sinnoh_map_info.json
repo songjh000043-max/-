@@ -61,10 +61,10 @@
     {"id": "ROUTE_223", "nameKo": "223번수로", "kind": "route", "rect": [204, 95, 6, 27], "flyable": false, "summaryKo": "물가시티에서 챔피언로드로 북상하는 거친 바닷길. 폭포오르기가 필요하다."},
     {"id": "ROUTE_224", "nameKo": "224번도로", "kind": "route", "rect": [211, 67, 13, 20], "flyable": false, "summaryKo": "포켓몬리그 동쪽 끝의 길. 하얀 바위가 서 있다.", "rects": [[211, 81, 6, 6], [211, 74, 13, 6], [218, 67, 6, 6]]},
     {"id": "ROUTE_225", "nameKo": "225번도로", "kind": "route", "rect": [155, 32, 13, 20], "flyable": false, "summaryKo": "파이트에리어에서 서바이벌에리어로 오르는 험한 산길.", "rects": [[155, 32, 6, 20], [162, 46, 6, 6]]},
-    {"id": "ROUTE_226", "nameKo": "226번도로", "kind": "route", "rect": [169, 32, 27, 6], "flyable": false, "summaryKo": "서바이벌에리어 동쪽, 바위와 물길이 섞인 길."},
+    {"id": "ROUTE_226", "nameKo": "226번수로", "kind": "route", "rect": [169, 32, 27, 6], "flyable": false, "summaryKo": "서바이벌에리어 동쪽, 바위와 물길이 섞인 길. 마이스터의 집이 있다."},
     {"id": "ROUTE_227", "nameKo": "227번도로", "kind": "route", "rect": [183, 18, 6, 13], "flyable": false, "summaryKo": "화산재가 날리는 길. 하드마운틴으로 이어진다."},
-    {"id": "ROUTE_228", "nameKo": "228번도로", "kind": "route", "rect": [190, 39, 6, 13], "flyable": false, "summaryKo": "모래바람이 부는 길. 리조트에리어 쪽으로 내려간다."},
-    {"id": "ROUTE_229", "nameKo": "229번도로", "kind": "route", "rect": [190, 53, 13, 6], "flyable": false, "summaryKo": "풀이 우거진 길. 리조트에리어 바로 북쪽이다."},
-    {"id": "ROUTE_230", "nameKo": "230번수로", "kind": "route", "rect": [169, 53, 20, 6], "flyable": false, "summaryKo": "파이트에리어 동쪽 바닷길. 229번도로로 이어진다."}
+    {"id": "ROUTE_228", "nameKo": "228번도로", "kind": "route", "rect": [190, 39, 6, 13], "flyable": false, "summaryKo": "모래바람이 그치지 않는 사막 길. 궁극기 전수자의 집이 있다."},
+    {"id": "ROUTE_229", "nameKo": "229번도로", "kind": "route", "rect": [190, 53, 13, 6], "flyable": false, "summaryKo": "풀이 우거진 길. 동쪽으로 리조트에리어와 이어진다."},
+    {"id": "ROUTE_230", "nameKo": "230번수로", "kind": "route", "rect": [169, 53, 20, 6], "flyable": false, "summaryKo": "파이트에리어와 리조트에리어를 잇는 바닷길."}
   ]
 }

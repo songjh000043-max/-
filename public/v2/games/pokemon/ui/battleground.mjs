@@ -1,8 +1,259 @@
-/** Survival Area: the Battleground café and the advanced move tutor (facility contract: `features` in main.mjs). */
+/** Survival Area: the Battleground café and the advanced move tutor (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
+import * as B from '../engine/battleground.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { SPHERE_COLORS, SPHERE_NAMES, sphereTotal } from '../engine/underground.mjs';
+import { keepScroll } from './battle_controls.mjs';
+import { tutorPanel } from './frontier.mjs';
+import { createModal, createNotice, el, formatMoney, makeImg } from './menus.mjs';
+
+const R = '.game-host[data-game="pokemon"]';
+const CSS = `
+${R} .pk-bg .pk-btn, ${R} .pk-bg .pk-tab, ${R} .pk-bg .pk-fac-chip { min-height: 40px; }
+${R} .pk-bg .pk-close-btn { width: 40px; height: 40px; }
+${R} .pk-bg .pk-btn { white-space: normal; word-break: keep-all; }
+${R} .pk-bg .pk-modal-body { padding-bottom: 14px; }
+${R} .pk-bg-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+${R} .pk-bg-body p { margin: 0; line-height: 1.5; word-break: keep-all; }
+${R} .pk-bg-body img { image-rendering: pixelated; }
+${R} .pk-bg-small { font-size: 12px; color: var(--muted); line-height: 1.45; word-break: keep-all; }
+${R} .pk-bg-have { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+${R} .pk-bg-have > span { white-space: nowrap; }
+${R} .pk-bg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 8px; }
+${R} .pk-bg-guest {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px 12px 12px 8px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-width: 0;
+}
+${R} .pk-bg-guest.is-done { background: var(--sub); }
+${R} .pk-bg-guest.is-done > img { opacity: .55; }
+${R} .pk-bg-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+${R} .pk-bg-text strong { font-size: 14px; }
+${R} .pk-bg-line { min-height: 36px; font-size: 13px; line-height: 1.4; word-break: keep-all; }
+${R} .pk-bg-guest > .pk-btn { grid-column: 1 / -1; margin-left: 4px; }
+${R} .pk-bg-talk { display: flex; align-items: center; gap: 12px; }
+${R} .pk-bg-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+${R} .pk-bg-stamp {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--sub); text-align: center; min-width: 0;
+}
+${R} .pk-bg-stamp strong { font-size: 13px; }
+${R} .pk-bg-stamp:not(.is-on) img { filter: grayscale(1); opacity: .35; }
+${R} .pk-bg-stamp:not(.is-on) strong { color: var(--muted); font-weight: 500; }
+${R} .pk-bg-stamp.is-on { background: var(--surface); border-color: var(--ink); }
+${R} .pk-bg-stamp small { font-size: 11px; color: var(--muted); }
+${R} .pk-bg-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+${R} .pk-bg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+@container pk-modal (max-width: 420px) {
+  ${R} .pk-bg .pk-modal-body { padding: 10px 10px 14px; }
+  ${R} .pk-bg-line { min-height: 0; }
+}
+`;
+
+function ensureStyles() {
+  if (document.getElementById('pk-battleground-style')) return;
+  document.head.appendChild(el('style', { id: 'pk-battleground-style', text: CSS }));
+}
+
+const small = (text, dataset) => el('span', { className: 'pk-bg-small', text, dataset });
+const btn = (text, onClick, { primary = false, disabled = false, data, label } = {}) => el('button', {
+  type: 'button', className: `pk-btn ${primary ? 'pk-btn-primary' : ''}`.trim(), disabled, dataset: data, 'aria-label': label, onClick,
+}, text);
+
 export function createBattlegroundFeature(ctx) {
+  ensureStyles();
+  const { db } = ctx;
+  let data = null;
+  let loading = null;
+  let modal = null;
+  let notice = null;
+  // Choices on screen only; everything that matters is saved in rs.battleground.
+  let ui = {};
+  const state = () => ctx.rs().battleground;
+
+  function loadData() {
+    if (!loading) {
+      loading = fetch(new URL('../data/battleground.json', import.meta.url).href).then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      }).then((json) => { data = json; }).catch((err) => { loading = null; throw err; });
+    }
+    return loading;
+  }
+
+  /** `id` = facility id; the window opens at once and fills in when its data is there. */
+  async function openWindow(id, keep = {}) {
+    ui = { id, tab: 'today', mon: -1, coin: 'bp', talk: null, ...keep };
+    const content = el('div', { className: 'pk-bg-body' });
+    modal = createModal({
+      name: id, title: id === 'battleground' ? '승부처' : '기술가르침 집', subtitle: id === 'battleground' ? '톱 트레이너 카페' : '고급 기술',
+      size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content],
+    });
+    modal.panel.classList.add('pk-bg', 'pk-fr');
+    modal.content = content;
+    notice = createNotice(modal.panel);
+    const mine = modal;
+    if (data) paint();
+    else content.replaceChildren(el('div', { className: 'pk-empty', text: '불러오는 중이에요…' }));
+    ctx.openModal(modal.backdrop);
+    if (data) return;
+    try {
+      await loadData();
+    } catch {
+      if (mine !== modal || !mine.backdrop.isConnected) return;
+      content.replaceChildren(el('div', { className: 'pk-empty', text: '정보를 불러오지 못했어요.' }),
+        btn('다시 불러오기', () => openWindow(id, keep), { primary: true }));
+      return;
+    }
+    if (mine === modal && mine.backdrop.isConnected) paint();
+  }
+
+  function paint() {
+    const { content } = modal;
+    const focused = document.activeElement;
+    if (focused && content.contains(focused)) focused.blur();
+    const nodes = ui.id === 'battleground' ? cafeView() : tutorView();
+    keepScroll(content, () => content.replaceChildren(...nodes.filter(Boolean)));
+  }
+  const set = (next) => { ui = { ...ui, ...next }; paint(); };
+
+  /* ---------------- café ---------------- */
+
+  function cafeView() {
+    const rs = ctx.rs();
+    const lock = B.lockReason(rs, ctx.devOn());
+    if (lock) return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: `${lock}.` })];
+    if (B.syncDay(rs)) ctx.persist();
+    const stamps = state().defeatedIds.length;
+    return [
+      el('div', { className: 'pk-tabs', role: 'tablist' }, [['today', '오늘 손님'], ['stamps', `도장판 ${stamps}/${B.TRAINER_IDS.length}`]].map(([id, label]) => el('button', {
+        type: 'button', className: `pk-tab ${ui.tab === id ? 'is-active' : ''}`, role: 'tab', 'aria-selected': String(ui.tab === id),
+        dataset: { bgTab: id }, text: label, onClick: () => { modal.body.scrollTop = 0; set({ tab: id }); },
+      }))),
+      ...(ui.tab === 'today' ? todayView(rs) : stampsView()),
+    ];
+  }
+
+  function todayView(rs) {
+    const dev = ctx.devOn();
+    const { lineupIds, clearedTodayIds, defeatedIds } = state();
+    const talker = ui.talk && B.trainerOf(ui.talk.id);
+    const tired = !B.canFight(rs);
+    return [
+      talker ? el('div', { className: 'pk-card-sub pk-bg-talk', dataset: { bgTalk: ui.talk.won ? 'win' : 'lose' } }, [
+        makeImg(talker.sprite, '', { size: 56 }),
+        el('span', { className: 'pk-bg-text' }, [small(talker.nameKo), el('strong', { text: ui.talk.won ? talker.win : talker.lose }), ui.talk.note ? small(ui.talk.note) : null]),
+      ]) : el('p', { className: 'pk-bg-small', text: '이름난 트레이너들이 쉬어 가는 카페예요. 손님은 날마다 바뀌고, 한 사람과 하루 한 번 이길 수 있어요.' }),
+      tired ? el('div', { className: 'pk-note', dataset: { bgTired: '1' }, text: '싸울 수 있는 포켓몬이 없어요. 포켓몬센터에서 쉬고 오세요.' }) : null,
+      el('div', { className: 'pk-bg-list' }, lineupIds.map((id) => {
+        const t = B.trainerOf(id);
+        const done = clearedTodayIds.includes(id);
+        const levels = data.teams[id].map((s) => s.level);
+        return el('div', { className: `pk-bg-guest ${done ? 'is-done' : ''}`, dataset: { bgGuest: id } }, [
+          makeImg(t.sprite, '', { size: 64 }),
+          el('span', { className: 'pk-bg-text' }, [
+            small(t.titleKo),
+            el('strong', { text: `${t.nameKo}${defeatedIds.includes(id) ? ' · 도장 받음' : ''}` }),
+            el('span', { className: 'pk-bg-line', text: done ? t.win : t.hello }),
+            small(`${t.themeKo} · Lv.${Math.min(...levels)}~${Math.max(...levels)} ${levels.length}마리 · 상금 ${formatMoney(B.prizeOf(data, id))}`),
+          ]),
+          btn(done ? '오늘 완료' : '승부하기', () => fight(id), {
+            primary: !done, disabled: Boolean(B.challengeBlock(rs, id, { devMode: dev })), data: { bgFight: id }, label: `${t.nameKo} ${done ? '오늘 완료' : '승부하기'}`,
+          }),
+        ]);
+      })),
+      dev ? btn('오늘 손님 새로고침', () => {
+        B.rerollGuests(rs);
+        ctx.persist();
+        set({ talk: null });
+      }, { data: { bgReroll: '1' } }) : null,
+    ];
+  }
+
+  function stampsView() {
+    const { defeatedIds, wins } = state();
+    const all = B.allDefeated(ctx.rs());
+    return [
+      el('div', { className: 'pk-card-sub pk-bg-count', dataset: { bgTrophy: all ? '1' : '0' } }, [
+        el('span', { className: 'pk-bg-text' }, [
+          el('strong', { text: all ? '열세 명을 모두 이겼어요!' : `${B.TRAINER_IDS.length - defeatedIds.length}명 더 이기면 트로피를 받아요` }),
+          small(`승부처에서 ${wins}번 이겼어요.`),
+        ]),
+        all ? el('span', { className: 'pk-fr-medal is-gold' }, [el('i', { 'aria-hidden': 'true' }), '올클리어 트로피']) : null,
+      ]),
+      el('div', { className: 'pk-bg-board' }, B.TRAINERS.map((t) => {
+        const on = defeatedIds.includes(t.id);
+        return el('div', { className: `pk-bg-stamp ${on ? 'is-on' : ''}`, dataset: { bgStamp: `${t.id}:${on ? 1 : 0}` } }, [
+          makeImg(t.sprite, '', { size: 56 }), el('strong', { text: t.nameKo }), el('small', { text: on ? '격파' : '아직' }),
+        ]);
+      })),
+    ];
+  }
+
+  async function fight(id) {
+    const rs = ctx.rs();
+    if (ctx.isBusy() || rs.activeBattle) return;
+    const reason = B.challengeBlock(rs, id, { devMode: ctx.devOn() });
+    if (reason) {
+      notice(`${reason}.`, true);
+      return;
+    }
+    const opts = B.battleOptions(db, data, rs, id);
+    ctx.closeModal();
+    // A gym-leader class battle: main.mjs shows the VS cut-in and the trainer's line.
+    await ctx.startBattle(opts);
+  }
+
+  /* ---------------- tutor ---------------- */
+
+  function tutorView() {
+    const rs = ctx.rs();
+    const lock = B.lockReason(rs, ctx.devOn());
+    if (lock) return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: `${lock}.` })];
+    const coin = B.COINS[ui.coin];
+    const have = ui.coin === 'bp' ? [`보유 ${rs.frontier.bp} BP`]
+      : ui.coin === 'scale' ? [`보유 하트비늘 ${Number(rs.bag?.['heart-scale'] || 0)}개`]
+        : ['보유', ...SPHERE_COLORS.map((c) => `${SPHERE_NAMES[c]} ${sphereTotal(rs, c)}`)];
+    const back = () => openWindow('survival_tutor', { mon: ui.mon, coin: ui.coin });
+    return [
+      el('div', { className: 'pk-bg-chips', role: 'group', 'aria-label': '무엇으로 낼까요' }, Object.entries(B.COINS).map(([id, c]) => el('button', {
+        type: 'button', className: `pk-fac-chip ${ui.coin === id ? 'is-on' : ''}`, 'aria-pressed': String(ui.coin === id), dataset: { bgCoin: id },
+        text: `${withJosa(c.nameKo, '으로', '로')} 내기`, onClick: () => set({ coin: id }),
+      }))),
+      el('div', { className: 'pk-bg-small pk-bg-have', dataset: { bgHave: ui.coin } }, have.map((text) => el('span', { text }))),
+      ui.coin === 'sphere' ? small('구슬은 크기를 합쳐서 내요. 딱 맞지 않으면 가장 덜 남게 내고, 거스름은 없어요.') : null,
+      ...tutorPanel(ctx, data, {
+        selected: ui.mon, coin, labelKo: coin.labelKo,
+        intro: '배틀프런티어에서는 가르치지 않는 고급 기술이에요. 배울 포켓몬을 골라 주세요.',
+        onPick: (i) => set({ mon: i }), reopen: back,
+        onTaught: (res) => {
+          if (!res.ok) {
+            notice(res.reason, true);
+            return;
+          }
+          ctx.persist();
+          ctx.updateHeader();
+          notice(res.msg);
+          paint();
+        },
+      }),
+    ];
+  }
+
   return {
-    kind: 'battleground',
+    kind: B.BATTLEGROUND_KIND,
     facilities: ['battleground', 'survival_tutor'],
-    open(id) { ctx.toast(id); },
+    ownsLoss: true,
+    open: (id) => { openWindow(id); },
+    afterBattle: (outcome, battle) => {
+      const rested = !B.canFight(ctx.rs());
+      const { first, trophy } = B.finishBattle(ctx.rs(), battle, outcome);
+      const note = trophy ? '열세 명을 모두 이겨 올클리어 트로피를 받았어요!' : first ? '도장판에 새 도장을 찍었어요!'
+        : rested ? '카페에서 쉬어 포켓몬이 모두 건강해졌어요.' : '';
+      ui.talk = { id: battle.special.trainerId, won: outcome === 'win', note };
+    },
+    resumeView: () => {
+      ctx.renderCurrentView({ instant: true });
+      openWindow('battleground', { talk: ui.talk });
+      return true;
+    },
   };
 }

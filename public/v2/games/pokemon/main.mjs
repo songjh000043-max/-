@@ -409,6 +409,7 @@ export async function mount(host, api) {
    *   afterBattle(outcome, battle, res)       outcome: win | caught | ran | lose — state changes only
    *   resumeView(outcome, battle)  after the EXP / evolution modals; return true if it drew the screen
    *   tick(rs, turns)   play turns / earned study points went by
+   *   onView(rs)        after every redraw of the header (each view, battle turn): keep an own layer on the stage in step
    *   blocksSpeed(rs)   reason text while speed mode must not run
    *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
@@ -691,6 +692,7 @@ export async function mount(host, api) {
         guide: rs.guideHidden ? '' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
       });
     });
+    for (const f of features) f.onView?.(rs);
   }
 
   /** Command prompt of the player's turn: `불꽃숭이는 무엇을 할까?` (a forced switch asks for the next one). */
@@ -1388,6 +1390,8 @@ export async function mount(host, api) {
       text = `스프레이 효과 중! 트레이너 ${rs.repelRemaining}명을 만날 때까지 야생 포켓몬이 나오지 않아요.`;
     } else if (cleared && freshRoadClear(rs, summary)) {
       text = `${stage.locationKo || stage.nameKo} 클리어! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 다음 장소로 이동해 보세요.`;
+    } else if (cleared && stage.weather) {
+      text = `${stage.locationKo} — ${exploreHintKo(stage)}`;
     } else if (cleared) {
       text = roadTrainerList(stage.id).length
         ? '야생 포켓몬을 찾거나, 만났던 트레이너와 다시 겨뤄 볼까?'
