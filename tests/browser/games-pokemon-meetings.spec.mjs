@@ -241,6 +241,24 @@ test('예전 저장: 읽던 줄에서 그대로 이어지고, 다 들은 이야�
   }
 });
 
+test('예전 저장(rev 7·8): 함께 걷던 곳에서 배틀 중이었다면 그 배틀이 그대로이고, 이기면 그 사람이 말을 건다', () => {
+  for (const s of db.story.stages.filter((x) => x.partner && !['ch05_wayward_cave', 'pg_victory_road_marley'].includes(x.id))) {
+    for (const rev of [7, 8]) {
+      for (let idx = 0; idx < s.partner.toTrainer; idx += 1) {
+        const raw = { ...rev7(s.id, {}), storyRev: rev, stageProgress: { dialogueIdx: 8, trainerIdx: idx, wildSteps: 99, scenes: { 'trainer:4': 4 } } };
+        raw.activeBattle = { kind: 'trainer', stageId: s.id, trainerIdx: idx, outcome: null };
+        const rs = normalizeRegionState(raw);
+        const name = `${s.id} rev${rev} ${idx}`;
+        expect(rs, name).toMatchObject({ storyRev: STORY_REV, stageId: s.id, activeBattle: raw.activeBattle, stageProgress: { trainerIdx: idx } });
+        rs.activeBattle = null;
+        rs.stageProgress.lastBattle = { kind: 'trainer', outcome: 'win', stageId: s.id, trainerIdx: idx };
+        story.advanceStage(db, rs, null, { world: w });
+        expect(now(rs), name).toMatchObject({ phase: 'dialogue', scene: `partner:${idx + 1}` });
+      }
+    }
+  }
+});
+
 test('지금 저장: 어느 곳 어느 줄에서 저장해도 불러온 뒤 그 줄 그대로다', () => {
   for (const [i, id] of chain.entries()) {
     const s = stage(id);
