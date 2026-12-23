@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('장막 4F 일반 구매와 가방 직접 사용, 지닌 도구 레벨업', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/items.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/items.json`);
   const result = await page.evaluate(async () => {
     const { renderDeptStoreModal, renderBag } = await import('/v2/games/pokemon/ui/menus.mjs');
     const { getLevelUpEvolutionCandidates } = await import('/v2/games/pokemon/engine/pokemon.mjs');

@@ -2,7 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const URL = 'http://127.0.0.1:4173/v2/';
+const URL = `http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/`;
 const faviconUrl = new globalThis.URL('/favicon.ico', URL).href;
 const test = base.extend({
   browserErrors: [async ({ page }, use) => {

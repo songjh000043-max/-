@@ -119,7 +119,7 @@ test('화면: 다른 기기의 진행으로 열리고, 따로 진행했으면 �
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async () => {
     window.__pkFastAnim = true;

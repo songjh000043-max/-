@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('신오 획득처 233종과 계정별 떠돌이 상태', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   const result = await page.evaluate(async () => {
     const root = '/v2/games/pokemon/';
     const { habitatLines } = await import(root + 'ui/habitats.mjs');

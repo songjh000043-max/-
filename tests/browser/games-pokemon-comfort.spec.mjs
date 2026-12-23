@@ -35,7 +35,7 @@ test('기술머신은 구매와 학습 성공 시에만 돈과 수량을 차감�
 
 async function game(page) {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async () => {
     window.__pkFastAnim = true;

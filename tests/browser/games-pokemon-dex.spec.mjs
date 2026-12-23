@@ -181,7 +181,7 @@ test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', ()
 });
 
 test('장막백화점 4층에 진화에 필요한 도구가 모두 진열된다', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   const sold = await page.evaluate(async () => {
     const root = '/v2/games/pokemon/';
     const [{ renderDeptStoreModal }, { createEmptyRegionState }] = await Promise.all([import(root + 'ui/menus.mjs'), import(root + 'engine/state.mjs')]);

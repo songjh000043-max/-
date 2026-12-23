@@ -48,7 +48,7 @@ async function exerciseAbilities() {
 }
 
 test('전투 특성 배율과 위력 60 경계, 흡수 특성, 턴 종료 효과', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/abilities.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/abilities.json`);
   const values = await page.evaluate(exerciseAbilities);
   expect(values).toEqual([54, 54, 28, 41, 28, 41, 400, 1, 1, 400, 1, 1, 400, 1, 1, null, 400, 400, null, true, 'intimidate', -1]);
 });

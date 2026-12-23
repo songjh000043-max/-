@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/rules.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/rules.json`);
   await page.evaluate(async () => {
     const { createBattle, stepBattle, computeDamage } = await import('../engine/battle.mjs');
     const { createMon } = await import('../engine/pokemon.mjs');

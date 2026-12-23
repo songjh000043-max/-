@@ -51,7 +51,7 @@ test('기술 떠올리기: 돈이 들지 않고, 쓴 PP를 다시 채우는 데 
 });
 
 async function open(page, patch) {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async (over) => {
     window.__pkFastAnim = true;

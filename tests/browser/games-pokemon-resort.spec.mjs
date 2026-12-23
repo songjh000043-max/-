@@ -235,7 +235,7 @@ async function open(page, { width = 1280, height = 800, fast = true } = {}) {
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
   await page.clock.setFixedTime(new Date(DAY));
   await page.setViewportSize({ width, height });
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async (isFast) => {
     window.__pkFastAnim = isFast;

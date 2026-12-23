@@ -79,7 +79,7 @@ test('레벨업 직후 기술 조건 재판정과 진화 기술 교체 대기', 
 });
 
 test('복수 진화 모달에서 두 번째 후보 선택 또는 취소', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   const result = await page.evaluate(async () => {
     const { renderEvolutionChoice } = await import('/v2/games/pokemon/ui/menus.mjs');
     const db = { pokedex: await (await fetch('pokedex.json')).json() };
@@ -98,7 +98,7 @@ test('복수 진화 모달에서 두 번째 후보 선택 또는 취소', async 
 
 test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async () => {
     window.__pkFastAnim = true;

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('이로치 233종의 앞뒤 도트 경로와 배치가 일반 폼과 일치한다', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/pokedex.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/pokedex.json`);
   const result = await page.evaluate(async () => {
     const { getPokemonSprite, hasShinySprite, assetUrl } = await import('../ui/assets.mjs');
     const dex = Object.values((await (await fetch(location.href)).json()).species);

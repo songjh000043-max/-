@@ -114,7 +114,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async () => {
     window.__pkFastAnim = true;
@@ -298,7 +298,7 @@ test('화면: 무쇠시티에서는 체육관이 잠겨 있고 탄갱으로 먼�
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.setViewportSize({ width: 1200, height: 900 });
-  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async () => {
     window.__pkFastAnim = true;

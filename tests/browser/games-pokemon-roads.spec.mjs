@@ -186,7 +186,7 @@ test('스피드 모드도 한 동네씩 걸어서 다음 이야기로 간다', a
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
   test(`화면(${label}): 무쇠시티에서 204번도로까지 걸어가고, 날아간 마을에서도 길을 떠난다`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+    await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
     await page.addStyleTag({ url: '/v2/style.css' });
     const show = (rs) => page.evaluate(async (over) => {
       const debug = window.__pkDebug;
