@@ -469,7 +469,7 @@ test('화면: 대습초원에서 직접 퇴장하고, 개발자 모드는 무료
   await page.locator('[data-pk-facility="safari"]').click();
   await act(page, 'enter').click();
   await act(page, 'leave').click();
-  await page.getByRole('button', { name: '계속하기' }).click();
+  await page.getByRole('button', { name: '계속한다' }).click();
   expect((await region()).safari.active).toBe(true);
   await act(page, 'leave').click();
   await act(page, 'leave-yes').click();
@@ -501,7 +501,8 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   const { errors, visit, region, fits } = await boot(page);
   await visit('side_floaroma_meadow');
   await page.locator('[data-pk-facility="honey_shop"]').click();
-  const honeyRow = page.locator('[data-pk-fac-item="honey"]');
+  await page.locator('[data-pk-fac-item="honey"]').click(); // the row is chosen, the amount and the buy button are below it
+  const honeyRow = page.locator('.pk-shopx-detail:visible');
   await honeyRow.locator('[data-pk-qty="input"]').fill('11');
   await honeyRow.locator('[data-pk-fac-buy="honey"]').click();
   expect(await region()).toMatchObject({ money: 3900, bag: { honey: 11 } });
@@ -545,5 +546,97 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   await expect(page.locator('[data-pk-honey-tree="honey_222"] [data-pk-honey="go"]')).toBeDisabled();
   await visit('ch02_jubilife');
   await expect(page.locator('[data-pk-facility="honey_trees"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 시설 창은 한 가지 모양 — 네모 탭, 가방 줄을 고르면 아래 창에서 사고판다', async ({ page }) => {
+  const { errors, visit, region, fits } = await boot(page);
+  await visit('ch02_jubilife', { bag: { potion: 2 } });
+  await page.locator('[data-pk-facility="center"]').click();
+  const box = page.locator('[data-pk-modal="center"]');
+  await expect(box.locator('.pk-modal')).toHaveClass(/pk-fx/);
+  await expect(box.locator('.pk-fac-line')).toBeVisible();
+  await expect(box.locator('[data-pk-shop-money]')).toHaveText('5,000원');
+  const tabs = box.locator('[data-pk-tab]');
+  await expect(tabs).toHaveCount(3);
+  expect(await tabs.evaluateAll((list) => list.map((n) => `${n.getAttribute('role')} ${getComputedStyle(n).borderRadius}`))).toEqual(Array(3).fill('tab 0px'));
+  await expect(box.locator('.pk-ptc').first()).toBeVisible(); // the slots of the party screen
+  await fits('[data-pk-modal="center"] .pk-modal', 'center-heal');
+
+  await box.locator('[data-pk-tab="shop"]').click();
+  const rows = box.locator('[data-pk-shop-item]:visible');
+  await expect(rows.first()).toHaveClass(/is-peek/); // the first row is chosen
+  await expect(rows.locator('button, input')).toHaveCount(0);
+  const detail = box.locator('.pk-shopx-detail:visible');
+  await expect(detail.locator('[data-pk-shop-buy]')).toHaveCount(1);
+  await box.locator('[data-pk-shop-item="potion"]:visible').click();
+  await expect(detail.locator('[data-pk-shop-buy="potion"]')).toHaveText('산다');
+  await expect(detail).toContainText('가진 수 2');
+  await detail.locator('[data-pk-qty="more"]').click();
+  await fits('[data-pk-modal="center"] .pk-modal', 'center-buy');
+  await detail.locator('[data-pk-shop-buy="potion"]').click();
+  await expect.poll(async () => (await region()).bag.potion).toBe(4);
+  await expect(detail).toContainText('가진 수 4');
+  await expect(box.locator('[data-pk-shop-money]')).not.toHaveText('5,000원');
+
+  await box.locator('[data-pk-tab="sell"]').click();
+  await expect(detail.locator('[data-pk-shop-sell]')).toHaveText('판다');
+  await fits('[data-pk-modal="center"] .pk-modal', 'center-sell');
+  await detail.locator('[data-pk-qty="all"]').click();
+  await detail.locator('[data-pk-shop-sell]').click();
+  await expect.poll(async () => (await region()).bag.potion || 0).toBe(0);
+  await expect(box.locator('[data-pk-shop-item="potion"]:visible')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 기술 매니아는 하트비늘만 받고, 떠올릴 때와 잊을 때 같은 장면이 나온다', async ({ page }) => {
+  const { errors, visit, region } = await boot(page);
+  await page.evaluate(() => {
+    window.__learn = [];
+    new MutationObserver(() => {
+      const t = document.querySelector('[data-pk-learn]')?.textContent;
+      if (t && window.__learn.at(-1) !== t) window.__learn.push(t);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  const said = () => page.evaluate(() => window.__learn.join(' / '));
+  await visit('ch07_pastoria_gym');
+  await page.locator('[data-pk-facility="move_reminder"]').click();
+  const box = page.locator('[data-pk-modal="move-reminder"]');
+  await expect(box.locator('.pk-fac-line')).toContainText('하트비늘이 없구먼');
+  await expect(box.locator('[data-pk-scales]')).toHaveText('하트비늘 0개');
+  await expect(box.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
+  await expect(box).not.toContainText('2,000');
+  await box.locator('.pk-close-btn').click();
+
+  await visit('ch07_pastoria_gym', { bag: { 'heart-scale': 1 } });
+  await page.locator('[data-pk-facility="move_reminder"]').click();
+  await expect(box.locator('.pk-fac-line')).toContainText('하트비늘 하나만');
+  await box.locator('[data-pk-fac-pick="0"]').click();
+  const before = (await region()).party[0].moves.map((m) => m.slug);
+  const want = await box.locator('[data-pk-remind]').first().getAttribute('data-pk-remind');
+  await box.locator('[data-pk-remind]').first().click();
+  if (before.length >= 4) await box.locator('[data-pk-replace="0"]').click();
+  await expect.poll(async () => (await region()).party[0].moves.map((m) => m.slug)).toContain(want);
+  expect(await region()).toMatchObject({ money: 5000 });
+  expect((await region()).bag['heart-scale'] || 0).toBe(0);
+  await expect.poll(said).toMatch(before.length >= 4 ? /깨끗이 잊었다![\s\S]*그리고…[\s\S]*새로 .+ 배웠다!/ : /새로 .+ 배웠다!/);
+  await expect(box.locator('[data-pk-learn]')).toHaveCount(0); // the scene leaves by itself in the test
+  await expect(box.locator('.pk-notice.is-on')).toHaveCount(0); // and nothing repeats it
+  await expect(box.locator('.pk-fac-line')).toContainText('하트비늘이 없구먼');
+  await expect(box.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
+  await box.locator('.pk-close-btn').click();
+
+  await visit('ch09_canalave_gym');
+  await page.evaluate(() => { window.__learn = []; });
+  await page.locator('[data-pk-facility="move_deleter"]').click();
+  const old = page.locator('[data-pk-modal="move-deleter"]');
+  await old.locator('[data-pk-fac-pick="0"]').click();
+  const count = (await region()).party[0].moves.length;
+  await old.locator('[data-pk-forget="0"]').click();
+  await old.locator('[data-pk-forget="0"]').click();
+  await expect.poll(async () => (await region()).party[0].moves.length).toBe(count - 1);
+  await expect.poll(said).toMatch(/1, 2, 3… 짠![\s\S]*사용법을 깨끗이 잊었다!/);
+  expect(await said()).not.toContain('배웠다');
+  await expect(old.locator('.pk-notice.is-on')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

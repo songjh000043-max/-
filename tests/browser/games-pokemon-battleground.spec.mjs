@@ -304,7 +304,7 @@ test('화면: 서바이벌에리어 → 승부처 → 새로고침 → 승리 �
   }
   await expect(bg('talk', 'win')).toContainText('도장');
   await expect(bg('fight', first)).toBeDisabled();
-  await expect(bg('fight', first)).toHaveText('오늘 완료');
+  await expect(bg('fight', first)).toHaveText('오늘은 이겼어요');
   await shot('bg-won-1280');
   await checkLayout(page, 'bg-won');
   let rs = await g.region();

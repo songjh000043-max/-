@@ -16,6 +16,7 @@ import { PT_DEX_CSS } from './pt_dex_style.mjs';
 import { PT_CARD_CSS } from './pt_card_style.mjs';
 import { PT_HUB_CSS } from './pt_hub_style.mjs';
 import { PT_WINDOWS_CSS } from './pt_windows_style.mjs';
+import { PT_FAC_CSS } from './pt_fac_style.mjs';
 
 const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
 const STYLE_ID = 'pk-menus-style';
@@ -415,10 +416,6 @@ const MENU_CSS = `
 }
 .game-host[data-game="pokemon"] .pk-tm-list .pk-btn { min-height: 40px; padding-inline: 8px; }
 .game-host[data-game="pokemon"] .pk-modal .pk-dev-check { min-height: 40px; }
-.game-host[data-game="pokemon"] .pk-shop-bonus { color: var(--ink); font-weight: 600; }
-.game-host[data-game="pokemon"] .pk-trade-row > .pk-item-info { word-break: keep-all; }
-.game-host[data-game="pokemon"] .pk-trade-row .pk-item-actions { flex-wrap: nowrap; }
-.game-host[data-game="pokemon"] .pk-trade-row .pk-trade-btn { min-width: 116px; min-height: 40px; }
 .game-host[data-game="pokemon"] .pk-item-info {
   flex: 1 1 auto;
   min-width: 0;
@@ -520,102 +517,6 @@ const MENU_CSS = `
   align-items: center;
   font-size: 12px;
 }
-
-
-/* Pokémon Center */
-.game-host[data-game="pokemon"] .pk-center-nurse {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.game-host[data-game="pokemon"] .pk-center-nurse-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.game-host[data-game="pokemon"] .pk-center-line {
-  font-size: 14px;
-  line-height: 1.45;
-  min-height: calc(1.45em * 2);
-  display: flex;
-  align-items: center;
-  word-break: keep-all;
-}
-.game-host[data-game="pokemon"] .pk-center-wallet {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-  flex: none;
-}
-/* Same pane height on both tabs, so switching tabs never resizes or moves the modal. */
-.game-host[data-game="pokemon"] .pk-center-pane {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: min(360px, 46dvh);
-  flex: none;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-}
-.game-host[data-game="pokemon"] .pk-center-pane > * {
-  flex: none;
-}
-.game-host[data-game="pokemon"] .pk-center-mon-info .pk-hp-track {
-  flex: none;
-}
-.game-host[data-game="pokemon"] .pk-center-heal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.game-host[data-game="pokemon"] .pk-center-party {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.game-host[data-game="pokemon"] .pk-center-mon {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  min-width: 0;
-}
-.game-host[data-game="pokemon"] .pk-center-mon-info {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.game-host[data-game="pokemon"] .pk-center-mon-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-.game-host[data-game="pokemon"] .pk-center-status {
-  flex: none;
-  min-height: 18px;
-  display: inline-flex;
-  align-items: center;
-}
-.game-host[data-game="pokemon"] .pk-center-party .pk-hp-fill {
-  transition: width 520ms ease, background-color 200ms ease;
-}
-.game-host[data-game="pokemon"] .pk-center-heal-btn {
-  align-self: center;
-  min-width: 240px;
-  min-height: 42px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .game-host[data-game="pokemon"] .pk-center-party .pk-hp-fill { transition: none; }
-}
-
 @media (max-width: 720px) {
   .game-host[data-game="pokemon"] .pk-modal-backdrop { padding: 8px; align-items: flex-end; }
   .game-host[data-game="pokemon"] .pk-modal { max-height: 92dvh; border-radius: 16px; }
@@ -625,15 +526,6 @@ const MENU_CSS = `
   .game-host[data-game="pokemon"] .pk-stat-row { grid-template-columns: 44px 36px minmax(0, 1fr) 74px; gap: 6px; }
   .game-host[data-game="pokemon"] .pk-item-row { flex-wrap: wrap; }
   .game-host[data-game="pokemon"] .pk-item-actions { width: 100%; justify-content: flex-end; }
-  .game-host[data-game="pokemon"] .pk-trade-row > .pk-item-info { flex-basis: calc(100% - 60px); }
-  .game-host[data-game="pokemon"] .pk-trade-row .pk-item-actions { flex-wrap: wrap; }
-  .game-host[data-game="pokemon"] .pk-trade-row .pk-trade-btn { flex: 1 1 96px; min-width: 96px; padding-inline: 6px; }
-  .game-host[data-game="pokemon"] .pk-trade-row .pk-qty-group { flex: 1 1 auto; }
-  .game-host[data-game="pokemon"] .pk-trade-row .pk-qty-input { flex: 1 1 0; }
-  .game-host[data-game="pokemon"] .pk-center-party { grid-template-columns: 1fr; }
-  .game-host[data-game="pokemon"] .pk-center-nurse { flex-wrap: wrap; }
-  .game-host[data-game="pokemon"] .pk-center-wallet { flex-direction: row; width: 100%; justify-content: flex-end; }
-  .game-host[data-game="pokemon"] .pk-center-heal-btn { align-self: stretch; min-width: 0; }
 }
 .game-host[data-game="pokemon"] .pk-ribbon {
   display: inline-block; flex: none; width: 21px; height: 24px; background: url("${ASSETS_BASE}ui/resort/ribbons.png") 0 0 / 105px 24px no-repeat;
@@ -646,7 +538,7 @@ export function ensureMenuStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  style.textContent = [MENU_CSS, PT_KIT_CSS, PT_PARTY_CSS, PT_BAG_CSS, PT_PC_CSS, PT_DETAIL_CSS, PT_DEX_CSS, PT_CARD_CSS, PT_HUB_CSS, PT_FLY_CSS, PT_WINDOWS_CSS].join('\n');
+  style.textContent = [MENU_CSS, PT_KIT_CSS, PT_PARTY_CSS, PT_BAG_CSS, PT_PC_CSS, PT_DETAIL_CSS, PT_DEX_CSS, PT_CARD_CSS, PT_HUB_CSS, PT_FLY_CSS, PT_WINDOWS_CSS, PT_FAC_CSS].join('\n');
   document.head.appendChild(style);
   // Warm the town map data at game mount so the first map open renders in one frame.
   if (typeof fetch === 'function') loadSinnohMapInfo().catch(() => {});

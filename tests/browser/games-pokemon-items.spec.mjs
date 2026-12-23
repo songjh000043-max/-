@@ -280,19 +280,22 @@ test('화면: 상점의 개수 입력 — 사기·팔기·경계값', async ({ p
   await visit('ch02_jubilife', { money: 5000, bag: { potion: 30 } });
   await page.evaluate(() => window.__pkDebug.openMenu('shop'));
   const row = page.locator('[data-pk-shop-item="poke-ball"]').first();
-  const input = qty(row, 'input');
-  const buy = row.locator('[data-pk-shop-buy]');
+  await row.click(); // a row is chosen first; its amount and the one buy button are in the window below the list
+  const box = page.locator('.pk-shopx-detail:visible');
+  const input = qty(box, 'input');
+  const buy = box.locator('[data-pk-shop-buy]');
+  const sum = box.locator('.pk-shopx-sum');
   const price = db.rules.martCommon.find((e) => e.slug === 'poke-ball').price;
   const total = (n) => new RegExp((n * price).toLocaleString('en-US'));
   await expect(input).toHaveValue('1');
   await expect(input).toHaveAttribute('inputmode', 'numeric');
-  await expect(qty(row, 'less')).toBeDisabled();
+  await expect(qty(box, 'less')).toBeDisabled();
   // Typed one key at a time: the caret stays in the same box and the total follows.
   await input.click();
   await page.keyboard.type('12');
   await expect(input).toHaveValue('12');
   await expect(input).toBeFocused();
-  await expect(buy).toContainText(total(12));
+  await expect(sum).toContainText(total(12));
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Backspace');
   await expect(input).toHaveValue('');
@@ -303,14 +306,14 @@ test('화면: 상점의 개수 입력 — 사기·팔기·경계값', async ({ p
     await input.fill(typed);
     await input.blur();
     await expect(input, typed).toHaveValue(shown);
-    await expect(buy).toContainText(total(Number(shown)));
+    await expect(sum).toContainText(total(Number(shown)));
   }
-  await expect(qty(row, 'more')).toBeDisabled();
+  await expect(qty(box, 'more')).toBeDisabled();
   await input.fill('1');
   await input.blur();
-  await qty(row, 'ten').click();
+  await qty(box, 'ten').click();
   await expect(input).toHaveValue('11');
-  await qty(row, 'less').click();
+  await qty(box, 'less').click();
   await expect(input).toHaveValue('10');
   await fits('shop-buy');
   await buy.click();
@@ -318,21 +321,23 @@ test('화면: 상점의 개수 입력 — 사기·팔기·경계값', async ({ p
   expect((await region()).bag['premier-ball']).toBe(1);
   expect((await region()).money).toBe(5000 - 10 * price);
   await expect(input).toHaveValue('1');
-  await qty(row, 'all').click();
+  await qty(box, 'all').click();
   await expect(input).toHaveValue(String(most - 10));
 
   await page.getByRole('tab', { name: /팔기|판매/ }).or(page.getByRole('button', { name: /^(팔기|판매)/ })).first().click();
   const sell = page.locator('[data-pk-shop-item="potion"]').first();
-  await expect(qty(sell, 'all')).toHaveText('전부');
-  await qty(sell, 'input').fill('5');
-  await sell.locator('[data-pk-shop-sell]').click();
+  await sell.click();
+  const sellBox = page.locator('.pk-shopx-detail:visible');
+  await expect(qty(sellBox, 'all')).toHaveText('전부');
+  await qty(sellBox, 'input').fill('5');
+  await sellBox.locator('[data-pk-shop-sell]').click();
   await expect.poll(async () => (await region()).bag.potion).toBe(25);
-  await qty(sell, 'input').fill('999');
-  await expect(qty(sell, 'input')).toHaveValue('25');
+  await qty(sellBox, 'input').fill('999');
+  await expect(qty(sellBox, 'input')).toHaveValue('25');
   await fits('shop-sell');
-  await qty(sell, 'input').fill('3');
-  await qty(sell, 'all').click();
-  await sell.locator('[data-pk-shop-sell]').click();
+  await qty(sellBox, 'input').fill('3');
+  await qty(sellBox, 'all').click();
+  await sellBox.locator('[data-pk-shop-sell]').click();
   await expect.poll(async () => (await region()).bag.potion || 0).toBe(0);
   await expect(sell).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -343,17 +348,17 @@ test('화면: 장막백화점에서 순백떡과 기술머신을 여러 개 산�
   await visit(db.story.stages.find((s) => db.world.towns.find((t) => t.facilities.includes('dept_store')).stageIds.includes(s.id)).id, { money: 10000 });
   await page.locator('[data-pk-facility="dept_store"]').click();
   await page.locator('[data-pk-floor="4F"]').click();
-  const row = page.locator('[data-pk-fac-item="fresh-start-mochi"]');
+  await page.locator('[data-pk-fac-item="fresh-start-mochi"]').click();
+  const row = page.locator('.pk-shopx-detail:visible');
   await qty(row, 'input').fill('7');
-  await row.scrollIntoViewIfNeeded();
-  await fits('dept-mochi', '[data-pk-fac-item="fresh-start-mochi"] [data-pk-fac-buy]');
+  await fits('dept-mochi', '[data-pk-fac-buy="fresh-start-mochi"]');
   await row.locator('[data-pk-fac-buy]').click();
   await expect.poll(async () => (await region()).bag['fresh-start-mochi']).toBe(7);
   expect((await region()).money).toBe(7900);
   await page.locator('[data-pk-floor="3F"]').click();
-  await page.getByRole('button', { name: '기술머신', exact: true }).click();
-  await page.locator('[data-pk-tm="dig"] button').click();
-  const box = page.locator('.pk-tm-buy');
+  await page.getByRole('tab', { name: '기술머신', exact: true }).click();
+  await page.locator('[data-pk-tm="dig"]').click();
+  const box = page.locator('.pk-shopx-detail:visible');
   await qty(box, 'all').click();
   await expect(qty(box, 'input')).toHaveValue('3');
   await fits('dept-tm', '[data-pk-buy-tm]');
@@ -413,7 +418,7 @@ test('화면: 상호교류광장에서 네 가지를 한 번씩 줍는다', asyn
   await page.locator('[data-pk-facility="amity_square"]').click();
   const box = page.locator('[data-pk-modal="amity"]');
   await expect(box.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
-  await expect(box).toContainText('들어갈 수 없어요');
+  await expect(box.locator('[data-pk-fac-pick="0"]')).toContainText('못 들어가요'); // short enough for the slot at 320
   await fits('amity-pick');
   await box.locator('[data-pk-fac-pick="1"]').click();
   for (const [spot, slug] of PRIZES) {

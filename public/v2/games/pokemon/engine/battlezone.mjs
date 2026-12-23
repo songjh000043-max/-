@@ -37,10 +37,10 @@ export function claimMeisterGift(rs) {
 /** Can this party slot go to the Meister? `{ ok, label }` (`label` = why not, or that it fits). */
 export function checkMeisterTrade(rs, idx) {
   const mon = rs?.party?.[idx];
-  if (!mon) return { ok: false, label: '포켓몬 없음' };
-  if (mon.isEgg) return { ok: false, label: '알은 바꿀 수 없어요' };
-  if (!MEISTER_TRADE.take.includes(String(mon.key))) return { ok: false, label: '찾는 포켓몬이 아니에요' };
-  if (!rs.party.some((m, i) => i !== idx && m && !m.isEgg && m.hp > 0)) return { ok: false, label: '싸울 수 있는 마지막 포켓몬' };
+  if (!mon) return { ok: false, label: '포켓몬이 없어요' };
+  if (mon.isEgg) return { ok: false, label: '알이에요' };
+  if (!MEISTER_TRADE.take.includes(String(mon.key))) return { ok: false, label: '안 받아요' };
+  if (!rs.party.some((m, i) => i !== idx && m && !m.isEgg && m.hp > 0)) return { ok: false, label: '마지막 한 마리예요' };
   return { ok: true, label: '바꿀 수 있어요' };
 }
 
@@ -92,11 +92,11 @@ export function nextDexTargets(db, rs, linesOf, n = 3) {
 
 /** Can this Pokémon learn its ultimate move? `{ ok, label, move }`. */
 export function checkUltimate(db, mon) {
-  if (!mon) return { ok: false, label: '포켓몬 없음', move: null };
-  if (mon.isEgg) return { ok: false, label: '알', move: null };
+  if (!mon) return { ok: false, label: '포켓몬이 없어요', move: null };
+  if (mon.isEgg) return { ok: false, label: '알이에요', move: null };
   const move = ULTIMATE_MOVES[mon.key];
-  if (!move || !db.moves?.[move]) return { ok: false, label: '배울 수 없음', move: null };
-  if ((mon.moves || []).some((m) => m.slug === move)) return { ok: false, label: `${db.moves[move].nameKo} 습득함`, move };
+  if (!move || !db.moves?.[move]) return { ok: false, label: '못 배워요', move: null };
+  if ((mon.moves || []).some((m) => m.slug === move)) return { ok: false, label: `${db.moves[move].nameKo} 배웠어요`, move };
   return { ok: true, label: db.moves[move].nameKo, move };
 }
 

@@ -277,7 +277,7 @@ test('마이스터: 선물·교환은 한 번씩이고, 알·엉뚱한 종·마�
   expect(bz.claimMeisterGift(rs)).toEqual([{ slug: 'rare-candy', qty: 3 }, { slug: 'luxury-ball', qty: 5 }]);
   expect(bz.claimMeisterGift(rs)).toEqual([]);
   expect(rs.bag).toEqual({ 'rare-candy': 3, 'luxury-ball': 5 });
-  expect(bz.tradeWithMeister(db, rs, 0)).toMatchObject({ ok: false, reason: '싸울 수 있는 마지막 포켓몬' });
+  expect(bz.tradeWithMeister(db, rs, 0)).toMatchObject({ ok: false, reason: '마지막 한 마리예요' });
   const ko = createMon(db, '399', 10);
   ko.hp = 0;
   rs.party.push(ko, { isEgg: true, key: '55', hp: 1 });
@@ -553,7 +553,7 @@ test('화면: 궁극기 전수자의 집 — 잊을 기술을 골라 배우고, 
   await expect(box).toBeVisible();
   await box.locator('[data-pk-fac-pick="0"]').click();
   await modal(page, 'move-learn').locator('.pk-move-card.is-pick').first().click();
-  await expect(box).toContainText('블러스트번을 배웠다!');
+  await expect(box.locator('.pk-fac-line')).toContainText('소중히 쓰거라'); // the learn scene says "배웠다", the tutor does not repeat it
   expect((await region()).party[0].moves[0]).toEqual({ slug: 'blast-burn', pp: 5, maxPp: 5 });
   await expect(box.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
   expect(errors).toEqual([]);

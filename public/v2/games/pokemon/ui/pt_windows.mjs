@@ -5,7 +5,7 @@ import { createPkSwitch } from './stage.mjs';
 import { createTownMapView } from './town_map.mjs';
 import {
   STAT_META, el, getItem, getMove, getParty, getPlayerGender, getPlayerName, getRules, getSpecies, getSpeciesMap,
-  isHmUnlocked, itemImg, lvText, makeImg, monKey, monName, monSprite, normalizeMoves, toSet, trainerImg,
+  isHmUnlocked, itemImg, lvText, makeImg, monName, monSprite, normalizeMoves, toSet, trainerImg,
 } from './menu_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
 import { createPtModal, ptButton, ptCategory, ptGauge, ptMenu, ptRound, ptShiny, ptType } from './pt_kit.mjs';

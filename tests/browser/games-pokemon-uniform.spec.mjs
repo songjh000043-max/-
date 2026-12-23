@@ -112,8 +112,6 @@ const facility = (id) => async (page) => {
   await page.evaluate((id) => window.facility(id), id);
   await page.locator(`[data-pk-facility="${id}"]`).first().click();
 };
-// The facility and shop windows are restyled by another piece of work: set this to true once it is merged.
-const WITH_FACILITIES = false;
 const FACILITY_WINDOWS = [
   ['center', facility('center')], ['daycare', facility('daycare')], ['herb', facility('herb')], ['flower', facility('flower')],
   ['dept-store', facility('dept_store')], ['fossil', facility('fossil')], ['rotom-room', facility('rotom_room')],
@@ -219,12 +217,10 @@ for (const [part, list] of [[1, WINDOWS.slice(0, half)], [2, WINDOWS.slice(half)
     await auditAll(page, list, (name) => `[data-pk-modal="${name}"]`);
   });
 }
-if (WITH_FACILITIES) {
-  test('시설과 상점 창도 같은 부품으로 되어 있다', async ({ page }) => {
-    test.setTimeout(150000);
-    await auditAll(page, FACILITY_WINDOWS, (name) => `[data-pk-modal="${name}"]`);
-  });
-}
+test('시설과 상점 창도 같은 부품으로 되어 있다', async ({ page }) => {
+  test.setTimeout(150000);
+  await auditAll(page, FACILITY_WINDOWS, (name) => `[data-pk-modal="${name}"]`);
+});
 
 test('메인 화면의 글자, 누르는 자리, 가로 폭', async ({ page }) => {
   test.setTimeout(150000);

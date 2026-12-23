@@ -1,0 +1,233 @@
+// Styles: shop and facility windows (see pt_fac.mjs). Injected with the other menu styles by `ensureMenuStyles()`.
+// The floor, windows, buttons and tabs are those of the bag and the party screen; nothing here has its own look.
+
+const G = '.game-host[data-game="pokemon"]';
+const X = `${G} .pk-fx`;
+/** Boxes with a white face: text on them is dark, text on the slate around them is white. */
+const PAPER = ':is(.pk-pt-win, .pk-pt-talk, .pk-pt-msg, .pk-fx-paper, .pk-card, .pk-card-sub, .pk-note, .pk-item-list, .pk-shopx-list)';
+/** The double border of window.png drawn with lines, for boxes of any size. */
+const FRAME = 'border: 2px solid #314a62; border-radius: 0; background: #fff; box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5;';
+
+export const PT_FAC_CSS = `
+/* ------------------------------ Window ------------------------------- */
+${G} .pk-modal.pk-fx { background: #414152; }
+/* Boxes are white with dark text; a line that lies on the slate itself takes .pk-fx-note / .pk-fx-title (white). */
+${X} > :is(.pk-modal-body, .pk-modal-foot) {
+  --surface: #fff; --sub: #e4ecf0; --ink: #283038; --muted: #506070; --line: #acbdc5; --good: #186838; --bad: #b03040; --pk-brand: #286c84;
+  background: #414152;
+  color: #283038;
+}
+${X} > .pk-modal-body { gap: 8px; padding: 8px; scrollbar-width: thin; scrollbar-color: #7b8394 #414152; }
+${X} > .pk-modal-foot { padding: 0 8px 8px; border: 0; }
+${X} .pk-close-btn { width: 40px; height: 40px; }
+${X} > .pk-modal-body > :is(p, span, strong, h3, small):not([class]) { color: #fff; }
+${X} :is(.pk-fx-paper, .pk-card, .pk-card-sub, .pk-note) { ${FRAME} padding: 10px 12px; }
+${X} .pk-note { font-size: 13px; }
+${X} :focus-visible { outline: 3px solid #f05800; outline-offset: -3px; }
+${X} .pk-fac-content { display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; }
+${X} > .pk-notice { border: 2px solid #314a62; border-radius: 0; background: #fff; box-shadow: inset 0 0 0 2px #acbdc5; color: #283038; }
+${X} > .pk-notice.is-bad { background: #a83040; box-shadow: inset 0 0 0 2px #e898a0; color: #fff; }
+
+/* Loose lines on the slate */
+${X} .pk-fx-note { margin: 0; padding: 0 4px; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.45; text-shadow: 1px 1px 0 #292929; word-break: keep-all; overflow-wrap: anywhere; }
+${X} :is(.pk-fx-title, .pk-ctrl-section-title) { margin: 2px 0 0; padding: 0 4px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.3; text-shadow: 1px 1px 0 #292929; }
+${X} .pk-empty { padding: 18px 12px; border: 0; border-radius: 0; background: none; color: #dfe6ec; font-size: 14px; font-weight: 600; }
+${X} ${PAPER} .pk-empty { color: #506070; }
+
+/* The person behind the counter: sprite, talk window, what the player has */
+${X} .pk-fx-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 6px; min-width: 0; }
+${X} .pk-fx-npc { position: relative; flex: none; width: 60px; height: 72px; overflow: hidden; }
+${X} .pk-fx-npc > img { position: absolute; left: 50%; bottom: 0; width: 80px; height: 80px; max-width: none; margin-left: -40px; object-fit: contain; object-position: 50% 100%; image-rendering: pixelated; }
+${X} .pk-fx-top > .pk-ptp-say { min-height: 64px; font-size: 16px; }
+${X} .pk-fx-wallet { display: grid; align-content: end; gap: 4px; min-width: 0; }
+${X} .pk-fx-coin { --px: 1; display: flex; align-items: center; justify-content: flex-end; min-width: 96px; min-height: 30px; padding: 0 6px; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${X} .pk-fx-coin:empty { display: none; }
+
+/* --------------------------- Square tabs ----------------------------- */
+${G} :is(.pk-pt-tabs, .pk-fx .pk-tabs, .pk-fx .pk-fx-chips) { display: flex; flex-wrap: wrap; align-self: flex-start; gap: 0; max-width: 100%; margin: 0; padding: 0; overflow: visible; border: 2px solid #c56a41; background: #f6ac52; }
+${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip) {
+  display: flex; align-items: center; justify-content: center; gap: 4px; flex: 1 0 auto;
+  min-width: 56px; min-height: 40px; margin: 0; padding: 0 12px;
+  border: 0; border-radius: 0; background: #5c6480; box-shadow: inset 0 0 0 1px #ffcd62;
+  color: #fff; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-shadow: 1px 1px 0 #303850; white-space: nowrap; cursor: pointer; touch-action: manipulation;
+}
+${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):is(.is-active, [aria-selected="true"], [aria-pressed="true"]) { background: #fff; box-shadow: inset 0 0 0 3px #e83820; color: #282840; text-shadow: none; }
+${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):disabled { background: #737b94; color: #c8d0dc; text-shadow: none; cursor: default; }
+@media (hover: hover) {
+  ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):hover:not(:disabled, .is-active, [aria-selected="true"], [aria-pressed="true"]) { background: #737b94; color: #fff; }
+}
+
+/* ------------------- Site parts in the window's look ------------------ */
+${X} .pk-modal-body .pk-btn {
+  --f: #d6e6ef; --h: #fff; --d: #94adbd;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; min-width: 0; margin: 0; padding: 4px 12px;
+  border: 2px solid #5a5a6b; border-radius: 2px; background: var(--f); box-shadow: inset 2px 2px 0 var(--h), inset -2px -2px 0 var(--d);
+  color: #283038; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; text-shadow: none; word-break: keep-all; cursor: pointer; opacity: 1; filter: none; touch-action: manipulation;
+}
+${X} .pk-modal-body .pk-btn:is(.pk-btn-primary, [aria-pressed="true"]) { --f: #286c84; --h: #7bb5c6; --d: #184858; color: #fff; text-shadow: 1px 1px 0 #184858; }
+@media (hover: hover) { ${X} .pk-modal-body .pk-btn:hover:not(:disabled) { background: var(--f); filter: brightness(1.07); } }
+${X} .pk-modal-body .pk-btn:active:not(:disabled) { box-shadow: inset 2px 2px 0 var(--d), inset -2px -2px 0 var(--h); transform: none; }
+${X} .pk-modal-body .pk-btn:disabled { --f: #a8b4bc; --h: #bcc6cc; --d: #8c989f; border-color: #586870; color: #303c44; text-shadow: none; cursor: default; opacity: 1; }
+${X} .pk-pill { padding: 2px 6px; border: 1px solid #5a5a6b; border-radius: 2px; background: #e4ecf0; color: #283038; font-size: 12px; font-weight: 700; }
+${X} .pk-input { min-height: 40px; padding: 4px 8px; border: 2px solid #5a5a6b; border-radius: 0; background: #fff; box-shadow: none; color: #283038; font-size: 14px; }
+${X} .pk-input::placeholder { color: #585868; opacity: 1; }
+${X} .pk-dev-check { min-height: 40px; font-size: 13px; }
+${X} .pk-dev-check input { width: 18px; height: 18px; accent-color: #28707c; }
+${X} .pk-item-list { ${FRAME} display: block; padding: 4px; }
+${X} .pk-item-row { min-height: 48px; padding: 4px 8px; border: 0; border-bottom: 2px solid #dee6ea; border-radius: 0; background: none; }
+${X} .pk-item-row:last-child { border-bottom: 0; }
+${X} :is(.pk-hp-track, .pk-bar-track) { height: 12px; padding: 2px 4px; border: 0; border-radius: 0; background: #000; }
+${X} :is(.pk-hp-fill, .pk-bar-fill) { height: 8px; border-radius: 0; background: linear-gradient(#18c520 25%, #62ff62 25% 75%, #18c520 75%); }
+
+/* Amount: − [n] ＋ ＋10 최대 */
+${X} .pk-qty-group { border: 2px solid #5a5a6b; border-radius: 0; background: #fff; }
+${X} .pk-qty-input { border-right: 2px solid #acbdc5; background: #fff; color: #283038; }
+${X} .pk-qty-input:focus { outline: 3px solid #f05800; outline-offset: -3px; }
+${X} .pk-qty-btn { border-right: 2px solid #acbdc5; border-radius: 0; background: #e4ecf0; color: #283038; font-size: 14px; font-weight: 700; }
+${X} .pk-qty-btn:last-child { border-right: 0; }
+${X} .pk-qty-btn:disabled { opacity: 1; color: #8c989f; }
+@media (hover: hover) { ${X} .pk-qty-btn:hover:not(:disabled) { background: #fff; } }
+
+/* ------------------------------- Shop -------------------------------- */
+${X} .pk-shopx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+${X} .pk-shopx-list { ${FRAME} display: block; min-width: 0; max-height: min(42dvh, 296px); padding: 4px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
+${X} .pk-shopx-row {
+  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin: 0; padding: 2px 10px;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+}
+${X} .pk-shopx-row.is-peek::before { content: ""; position: absolute; inset: 0; border: 3px solid #f05800; pointer-events: none; }
+${X} .pk-shopx-row:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #f8d830; }
+@media (hover: hover) { ${X} .pk-shopx-row:not(.is-peek):hover { background: #e4f4f8; } }
+${X} .pk-shopx-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; }
+${X} .pk-shopx-name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
+${X} .pk-shopx-price { flex: none; min-width: 64px; font-size: 14px; font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${X} .pk-shopx-count { flex: none; min-width: 40px; color: #506070; font-size: 14px; font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${X} .pk-shopx-sec { margin: 0; padding: 8px 10px 4px; border-top: 2px solid #dee6ea; color: #506070; font-size: 13px; font-weight: 700; line-height: 1.3; }
+${X} .pk-shopx-sec:first-child { border-top: 0; }
+${X} .pk-shopx-detail { --px: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; min-width: 0; min-height: 104px; padding: 2px 4px; }
+${X} .pk-shopx-detail:empty { display: none; }
+${X} .pk-shopx-pad { display: grid; place-items: center; width: 60px; height: 60px; }
+${X} .pk-shopx-pad .pk-bagx-ico { transform: scale(2); }
+${X} .pk-shopx-about { display: grid; align-content: center; gap: 3px; min-width: 0; }
+${X} .pk-shopx-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; line-height: 1.3; }
+${X} .pk-shopx-meta { color: #506070; font-size: 13px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
+${X} .pk-shopx-text { font-size: 14px; font-weight: 600; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+${X} .pk-shopx-tip { color: #506070; font-size: 13px; font-weight: 600; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+${X} .pk-shopx-pay { display: grid; justify-items: end; gap: 6px; min-width: 0; }
+${X} .pk-shopx-go { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+${X} .pk-shopx-sum { font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${X} .pk-shopx-sum.is-short { color: #b03040; }
+${X} .pk-shopx-go > .pk-pt-btn { min-width: 72px; }
+
+/* Search and filters above a list of TMs */
+${X} .pk-tm-pocket { gap: 8px; }
+${X} .pk-tm-tools { ${FRAME} gap: 4px; padding: 8px; }
+${X} .pk-tm-list { display: block; max-height: min(24dvh, 168px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
+
+/* --------------------- Choosing one of the party ---------------------- */
+${X} .pk-fx-party { min-width: 0; }
+${X} .pk-fx-party .pk-ptx-grid { --u: 2px; }
+${X} .pk-fx-party .pk-ptc.pk-target-card { cursor: pointer; touch-action: manipulation; }
+${X} .pk-fx-party .pk-ptc.pk-target-card:hover { background: none; }
+${X} .pk-fx-party .pk-ptc.pk-target-card:disabled { opacity: 1; background: none; cursor: default; }
+${X} .pk-fx-party .pk-ptc.pk-target-card:disabled > :is(.pk-ptc-plate, .pk-ptc-mon) { filter: grayscale(0.85) brightness(0.72); }
+${X} .pk-fx-party .pk-ptc.pk-target-card.is-active { box-shadow: none; }
+${X} .pk-fx-party .has-hint > :is(.pk-pt-hp-n, .pk-ptc-hp), ${X} .pk-fx-party .is-egg > .pk-ptc-egg { display: none; }
+${X} .pk-fx-hint { right: 14px; bottom: 9px; left: 78px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: right; word-break: keep-all; overflow-wrap: anywhere; }
+
+/* A Pokémon shown on the blue plate of the bag */
+${X} .pk-fx-show { display: grid; justify-items: center; gap: 4px; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#83b4f6 50%, #a4cdff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #fff; text-shadow: 1px 1px 0 #292929; }
+${X} .pk-fx-show img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
+
+/* Moves to pick: one line each, as in a command window */
+${X} .pk-fx-moves { ${FRAME} display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; padding: 4px; }
+${X} .pk-fx-move {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 8px; min-width: 0; min-height: 48px; margin: 0; padding: 4px 8px;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+}
+${X} .pk-fx-move > .pk-pt-type { grid-row: 1 / 3; }
+${X} .pk-fx-move > strong { font-size: 15px; line-height: 1.25; word-break: keep-all; }
+${X} .pk-fx-move > small { grid-column: 2; color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; word-break: keep-all; }
+${X} .pk-fx-move:is(.is-active, .is-confirm)::before { content: ""; position: absolute; inset: 0; border: 3px solid #f05800; pointer-events: none; }
+${X} .pk-fx-move.is-confirm > small { color: #b03040; }
+${X} .pk-fx-move:disabled { color: #737b7b; cursor: default; }
+@media (hover: hover) { ${X} .pk-fx-move:hover:not(:disabled) { background: #e4f4f8; } }
+
+/* Buttons in a row under the content; one wide button */
+${X} .pk-fx-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+${X} .pk-fx-acts > .pk-ptp-end { align-self: center; width: auto; min-width: 112px; padding: 0 10px; }
+${X} .pk-fx-wide { width: 100%; }
+
+@container pk-modal (max-width: 520px) {
+  ${X} .pk-fx-top { grid-template-columns: auto minmax(0, 1fr); }
+  ${X} .pk-fx-top > .pk-ptp-say { --px: 1; min-height: 60px; font-size: 15px; }
+  ${X} .pk-fx-npc { width: 52px; }
+  ${X} .pk-fx-wallet { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+  ${X} .pk-shopx-detail { grid-template-columns: auto minmax(0, 1fr); }
+  ${X} .pk-shopx-pad { align-self: start; width: 44px; height: 44px; }
+  ${X} .pk-shopx-pay { grid-column: 1 / -1; justify-items: stretch; }
+  ${X} .pk-shopx-pay .pk-qty-group { display: flex; }
+  ${X} .pk-shopx-pay .pk-qty-input { flex: 1 1 0; }
+  ${X} .pk-shopx-go { justify-content: space-between; }
+  ${X} .pk-shopx-list { max-height: min(36dvh, 256px); }
+  ${X} .pk-fx-moves { grid-template-columns: minmax(0, 1fr); }
+  ${X} .pk-fx-hint { right: 10px; left: 62px; font-size: 13px; }
+  ${X} .pk-shopx-price { min-width: 56px; }
+}
+@container pk-modal (max-width: 340px) {
+  ${X} .pk-fx-hint { right: 7px; bottom: 6px; left: 44px; font-size: 11px; line-height: 1.15; }
+  ${X} :is(.pk-pt-tab, .pk-tab) { padding: 0 8px; font-size: 13px; }
+  ${X} .pk-fac-floors { align-self: stretch; }
+  ${X} .pk-fac-floors > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0; }
+  /* As wide as the slots of the party screen. */
+  ${X} > .pk-modal-body .pk-fx-party { margin-inline: -8px; }
+  ${X} .pk-shopx-row { gap: 6px; padding: 2px 6px; }
+  ${X} .pk-shopx-count { min-width: 30px; }
+}
+
+/* ---------------------------- Facilities ----------------------------- */
+/* Daycare: two blue plates, the egg, the old man's word */
+${X} .pk-dc-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+${X} .pk-dc-slot { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#83b4f6 50%, #a4cdff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #fff; text-align: center; text-shadow: 1px 1px 0 #292929; }
+${X} .pk-dc-slot.is-empty { background: #5a6278; }
+${X} .pk-dc-slot > strong { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; line-height: 1.3; }
+${X} .pk-dc-slot .pk-pt-gender { text-shadow: none; }
+${X} .pk-dc-sprite { display: grid; place-items: center; width: 80px; height: 80px; }
+${X} .pk-dc-img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
+${X} .pk-dc-line { font-size: 13px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+${X} .pk-dc-slot > .pk-pt-btn { min-width: 96px; margin-top: 4px; }
+${X} :is(.pk-dc-egg, .pk-fac-free) { display: flex; align-items: center; gap: 10px; min-width: 0; }
+${X} :is(.pk-dc-egg-text, .pk-fac-free-text) { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.4; word-break: keep-all; }
+${X} :is(.pk-dc-egg-text, .pk-fac-free-text) > strong { font-size: 15px; }
+${X} :is(.pk-dc-egg-text, .pk-fac-free-text) > span { color: #506070; }
+${X} :is(.pk-dc-egg, .pk-fac-free) > .pk-pt-btn { flex: none; min-width: 80px; }
+${X} .pk-dc-compat.is-none { color: #506070; }
+
+/* Rows with a button at the end (fossils, appliances) */
+${X} .pk-item-row > .pk-pt-btn { flex: none; min-width: 88px; }
+${X} .pk-item-info > strong { font-size: 15px; line-height: 1.3; word-break: keep-all; }
+${X} .pk-item-info > span { line-height: 1.4; word-break: keep-all; }
+
+/* Name rater, Pokédex evaluation */
+${X} .pk-fac-rename { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+${X} .pk-fac-eval { display: grid; gap: 8px; }
+${X} .pk-fac-eval > strong { font-size: 15px; }
+${X} .pk-fac-meter { display: grid; grid-template-columns: 104px minmax(0, 1fr) 72px; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+${X} .pk-fac-meter > span:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Spray: the choice is a command window, the question a talk window */
+${X} .pk-spray-list { width: 100%; }
+${X} .pk-spray-list > .pk-ptp-cmd { white-space: normal; word-break: keep-all; line-height: 1.2; }
+${X} .pk-spray-expire { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-width: 0; }
+${X} .pk-spray-left { justify-content: flex-start; gap: 6px; min-height: 42px; white-space: normal; }
+${X} .pk-spray-yesno { min-width: 120px; }
+
+@container pk-modal (max-width: 520px) {
+  ${X} .pk-fac-rename { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  ${X} .pk-fac-rename > .pk-input { grid-column: 1 / -1; }
+  ${X} .pk-fac-meter { grid-template-columns: 96px minmax(0, 1fr) 64px; font-size: 13px; }
+  ${X} .pk-item-row { flex-wrap: nowrap; gap: 8px; }
+}
+`;

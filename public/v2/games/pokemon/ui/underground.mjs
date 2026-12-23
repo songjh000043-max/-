@@ -11,7 +11,8 @@ import {
   tradeOffer, treasureInfo, visitTrader,
 } from '../engine/underground.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { createModal, createNotice, el, facilityShell, getItem, itemImg, makeImg } from './menus.mjs';
+import { createNotice, el, facilityShell, getItem, itemImg, makeImg } from './menus.mjs';
+import { facModal } from './pt_fac.mjs';
 
 const SHEET_URL = new URL('../assets/ui/underground/sheet.png', import.meta.url).href;
 const SHEET_COLS = 10;
@@ -40,16 +41,16 @@ ${G} .pk-ug-pane { display: flex; flex-direction: column; gap: 10px; min-width: 
 ${G} .pk-ug-pane > *, ${G} .pk-ug-dig > * { flex: none; }
 ${G} .pk-ug-pic { display: block; flex: none; background-image: url("${SHEET_URL}"); background-repeat: no-repeat; image-rendering: pixelated; }
 
-${G} .pk-ug-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; font-size: 13px; }
+${G} .pk-ug-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${G} .pk-ug-slots { display: flex; gap: 5px; }
-${G} .pk-ug-slot { width: 32px; height: 32px; border-radius: 9px; background: var(--sub); border: 1px solid var(--line); display: grid; place-items: center; }
+${G} .pk-ug-slot { width: 32px; height: 32px; border-radius: 0; background: var(--sub); border: 2px solid #314a62; display: grid; place-items: center; }
 ${G} .pk-ug-dig { width: 100%; max-width: max(280px, min(580px, calc((min(88dvh, 780px) - 300px) * 1.3))); margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
-${G} .pk-ug-gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-${G} .pk-ug-bar { flex: 1; height: 8px; border-radius: 99px; background: var(--sub); border: 1px solid var(--line); overflow: hidden; }
+${G} .pk-ug-gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+${G} .pk-ug-bar { flex: 1; height: 8px; border-radius: 0; background: var(--sub); border: 2px solid #314a62; overflow: hidden; }
 ${G} .pk-ug-bar > i { display: block; height: 100%; width: 100%; background: var(--ink); transform-origin: left; transition: transform 120ms ease-out; }
 ${G} .pk-ug-bar.is-danger > i { background: var(--bad); }
 /* Whole-pixel cells: no hairlines between the parts of one picture. */
-${G} .pk-ug-frame { width: 100%; width: round(down, 100%, ${WALL_COLS}px); align-self: center; position: relative; border-radius: 10px; overflow: hidden; background: #43342f; }
+${G} .pk-ug-frame { width: 100%; width: round(down, 100%, ${WALL_COLS}px); align-self: center; position: relative; border-radius: 0; overflow: hidden; background: #43342f; }
 ${G} .pk-ug-wall {
   display: grid; grid-template-columns: repeat(${WALL_COLS}, minmax(0, 1fr)); grid-template-rows: repeat(${WALL_ROWS}, minmax(0, 1fr));
   aspect-ratio: ${WALL_COLS} / ${WALL_ROWS}; width: 100%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
@@ -62,15 +63,15 @@ ${G} .pk-ug-cell.is-cursor::after { content: ''; position: absolute; inset: 0; b
 ${G} .pk-ug-wall:not(:focus-visible) .is-cursor::after { display: none; }
 ${G} .pk-ug-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 ${G} .pk-ug-tool {
-  min-height: 56px; padding: 6px 10px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+  min-height: 56px; padding: 6px 10px; border-radius: 0; border: 2px solid #314a62; background: var(--surface); color: var(--ink);
   display: flex; align-items: center; justify-content: center; gap: 10px; text-align: left; cursor: pointer; touch-action: manipulation;
 }
 ${G} .pk-ug-tool strong { display: block; font-size: 14px; }
-${G} .pk-ug-tool small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
-${G} .pk-ug-tool.is-active { border-color: var(--ink); background: var(--sub); }
+${G} .pk-ug-tool small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+${G} .pk-ug-tool.is-active { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
 ${G} .pk-ug-result { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; background: rgba(20, 16, 14, 0.5); }
 ${G} .pk-ug-result-card {
-  width: min(360px, 100%); max-height: 100%; overflow-y: auto; padding: 12px; border-radius: 14px; background: var(--surface); color: var(--ink);
+  width: min(360px, 100%); max-height: 100%; overflow-y: auto; padding: 12px; border-radius: 0; background: var(--surface); color: var(--ink);
   display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 13px;
 }
 ${G} .pk-ug-result-card > strong { font-size: 15px; }
@@ -80,15 +81,15 @@ ${G} .pk-ug-loot span { display: inline-flex; align-items: center; gap: 5px; }
 
 ${G} .pk-ug-pouch { display: grid; grid-template-columns: repeat(${SPHERE_COLORS.length}, minmax(0, 1fr)); gap: 6px; }
 ${G} .pk-ug-color {
-  min-height: 62px; padding: 6px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  min-height: 62px; padding: 6px 2px; border-radius: 0; border: 2px solid #314a62; background: var(--surface); color: var(--ink);
   display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
-${G} .pk-ug-color small { font-size: 11px; font-weight: 500; color: var(--muted); }
+${G} .pk-ug-color small { font-size: 12px; font-weight: 500; color: var(--muted); }
 ${G} .pk-ug-color.is-active { border-color: var(--ink); background: var(--sub); }
-${G} .pk-ug-box { padding: 10px; border-radius: 12px; background: var(--sub); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+${G} .pk-ug-box { padding: 10px; border-radius: 0; background: var(--sub); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
 ${G} .pk-ug-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 ${G} .pk-ug-chip {
-  min-width: 44px; min-height: 40px; padding: 4px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface);
+  min-width: 44px; min-height: 40px; padding: 4px 10px; border-radius: 0; border: 2px solid #314a62; background: var(--surface);
   color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 ${G} .pk-ug-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
@@ -98,23 +99,23 @@ ${G} .pk-ug-act .pk-btn { min-height: 40px; }
 ${G} .pk-ug-split { display: flex; align-items: center; gap: 10px; }
 ${G} .pk-ug-split input { flex: 1; min-width: 0; height: 40px; accent-color: var(--ink); }
 ${G} .pk-ug-offers { display: flex; flex-direction: column; gap: 6px; }
-${G} .pk-ug-offer { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+${G} .pk-ug-offer { border: 2px solid #314a62; border-radius: 0; background: var(--surface); overflow: hidden; }
 ${G} .pk-ug-offer-row {
   width: 100%; min-height: 54px; padding: 8px 10px; border: 0; border-radius: 0; background: transparent; color: var(--ink); text-align: left;
   display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px;
 }
 ${G} .pk-ug-offer-row:disabled { opacity: 0.5; cursor: default; }
 ${G} .pk-ug-offer-row > strong { flex: 1; min-width: 0; word-break: keep-all; }
-${G} .pk-ug-offer-row > strong small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+${G} .pk-ug-offer-row > strong small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 ${G} .pk-ug-price { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 ${G} .pk-ug-offer .pk-ug-box { border-radius: 0; border-top: 1px solid var(--line); }
 
 ${G} .pk-ug-rank { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 ${G} .pk-ug-rank > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-${G} .pk-ug-rank small { font-size: 11.5px; color: var(--muted); }
+${G} .pk-ug-rank small { font-size: 12px; color: var(--muted); }
 ${G} .pk-ug-room {
   display: grid; grid-template-columns: repeat(${BASE_COLS}, minmax(0, 1fr)); grid-template-rows: repeat(${BASE_ROWS}, minmax(0, 1fr)); width: 100%; max-width: max(260px, min(440px, calc((min(88dvh, 780px) - 370px) * 1.2))); margin: 0 auto;
-  aspect-ratio: ${BASE_COLS} / ${BASE_ROWS}; border-radius: 12px; overflow: hidden; border: 4px solid #5a4336; background: #5a4336;
+  aspect-ratio: ${BASE_COLS} / ${BASE_ROWS}; border-radius: 0; overflow: hidden; border: 4px solid #5a4336; background: #5a4336;
 }
 ${G} .pk-ug-spot {
   position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; display: grid; place-items: center; cursor: pointer;
@@ -129,12 +130,12 @@ ${G} .pk-ug-hint { min-height: 42px; display: flex; align-items: center; justify
 ${G} .pk-ug-hint .pk-btn { min-height: 40px; flex: none; }
 ${G} .pk-ug-store { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 ${G} .pk-ug-item {
-  min-height: 76px; padding: 6px 4px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 600; cursor: pointer; word-break: keep-all;
+  min-height: 76px; padding: 6px 4px; border-radius: 0; border: 2px solid #314a62; background: var(--surface); color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; cursor: pointer; word-break: keep-all;
 }
 ${G} .pk-ug-item img { width: 36px; height: 36px; object-fit: contain; }
 ${G} .pk-ug-item[aria-pressed="true"] { border-color: var(--ink); background: var(--sub); }
-${G} .pk-ug-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 12px; text-align: center; word-break: keep-all; }
+${G} .pk-ug-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 12px; text-align: center; word-break: keep-all; color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${G} .pk-ug-empty .pk-btn { min-height: 44px; min-width: 180px; }
 @container pk-modal (max-width: 380px) {
   ${G} .pk-ug-modal .pk-modal-body { padding: 12px 10px 14px; }
@@ -211,7 +212,7 @@ export function createUndergroundFeature(ctx) {
     });
     shell.panel.classList.add('pk-ug-kit');
     const down = () => el('button', {
-      type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'down' }, text: '지하통로로 내려가기',
+      type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'down' }, text: '지하통로로 내려간다',
       onClick: () => {
         if (received) ctx.renderCurrentView({ instant: true });
         openUnderground();
@@ -220,7 +221,7 @@ export function createUndergroundFeature(ctx) {
     if (got) shell.content.replaceChildren(down());
     else {
       shell.content.replaceChildren(pic('explorer-kit', 72), el('button', {
-        type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'kit' }, text: '탐험세트 받기',
+        type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'kit' }, text: '탐험세트를 받는다',
         onClick: () => {
           if (!claimExplorerKit(ctx.rs())) return;
           received = true;
@@ -253,7 +254,7 @@ export function createUndergroundFeature(ctx) {
 
     const tabBar = el('div', { className: 'pk-tabs', role: 'tablist' });
     const pane = el('div', { className: 'pk-ug-pane' });
-    const { backdrop, panel } = createModal({
+    const { backdrop, panel } = facModal({
       name: 'underground',
       title: '지하통로',
       size: 'pk-modal-md',
@@ -336,7 +337,7 @@ export function createUndergroundFeature(ctx) {
             ]))) : null,
             lost ? el('span', { className: 'pk-muted', text: `보물 ${lost}개는 흙 속에 묻혀 버렸어요.` }) : null,
             el('button', {
-              type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'next' }, text: won ? '다음 벽 파기' : '새 벽 찾기', onClick: newWall,
+              type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'next' }, text: won ? '다음 벽을 판다' : '새 벽을 찾는다', onClick: newWall,
             }),
           ]),
         ]);
@@ -420,7 +421,7 @@ export function createUndergroundFeature(ctx) {
         frame,
         el('div', { className: 'pk-ug-gauge' }, [gaugeText, bar]),
         el('div', { className: 'pk-ug-tools' }, tools),
-        devOn() ? el('button', { type: 'button', className: 'pk-btn', dataset: { pkUg: 'dev-new' }, text: 'DEV · 새 벽 찾기', onClick: newWall }) : null,
+        devOn() ? el('button', { type: 'button', className: 'pk-btn', dataset: { pkUg: 'dev-new' }, text: 'DEV · 새 벽을 찾는다', onClick: newWall }) : null,
       ].filter(Boolean)));
     }
 
@@ -466,15 +467,15 @@ export function createUndergroundFeature(ctx) {
         range.addEventListener('input', sync);
         sync();
         parts.push(el('div', { className: 'pk-ug-split' }, [text, range, el('button', {
-          type: 'button', className: 'pk-btn', style: { minHeight: '40px' }, dataset: { pkUg: 'split' }, text: '나누기',
+          type: 'button', className: 'pk-btn', style: { minHeight: '40px' }, dataset: { pkUg: 'split' }, text: '나눈다',
           onClick: () => done(splitSphere(ctx.rs(), color, picked[0], Number(range.value)), '구슬을 나눴어요.'),
         })]));
       } else {
         const sum = sumOf(color, picked);
         parts.push(el('div', { className: 'pk-ug-act' }, [
-          el('span', { className: 'pk-muted', text: picked.length > 1 ? `고른 구슬의 합 ${sum}` : '하나를 고르면 나누고, 여러 개를 고르면 합쳐요.' }),
+          el('span', { className: 'pk-fx-note', text: picked.length > 1 ? `고른 구슬의 합 ${sum}` : '하나를 고르면 나누고, 여러 개를 고르면 합쳐요.' }),
           picked.length > 1 ? el('button', {
-            type: 'button', className: 'pk-btn', dataset: { pkUg: 'merge' }, text: '합치기',
+            type: 'button', className: 'pk-btn', dataset: { pkUg: 'merge' }, text: '합친다',
             onClick: () => done(mergeSpheres(ctx.rs(), color, picked), `크기 ${sum} 구슬이 됐어요.`),
           }) : null,
         ]));
@@ -499,7 +500,7 @@ export function createUndergroundFeature(ctx) {
         el('div', { className: 'pk-ug-act' }, [
           el('span', { dataset: { pkUg: 'deal-line' }, text: line }),
           el('button', {
-            type: 'button', className: 'pk-btn pk-btn-primary', disabled: short > 0, dataset: { pkUg: 'trade' }, text: '바꾸기',
+            type: 'button', className: 'pk-btn pk-btn-primary', disabled: short > 0, dataset: { pkUg: 'trade' }, text: '바꾼다',
             onClick: () => {
               const res = tradeOffer(db, ctx.rs(), index, deal.picks);
               if (!res.ok) {
@@ -532,7 +533,7 @@ export function createUndergroundFeature(ctx) {
           },
         }, [spherePic(color, 26), SPHERE_NAMES[color].slice(0, 2), el('small', { text: `합 ${sphereTotal(ctx.rs(), color)}` })]))),
         ...[pouchBox()].filter(Boolean),
-        el('div', { className: 'pk-muted pk-small', text: '날이 바뀌거나 벽을 하나 끝내면 새 물건이 들어와요.' }),
+        el('div', { className: 'pk-fx-note', text: '날이 바뀌거나 벽을 하나 끝내면 새 물건이 들어와요.' }),
         el('div', { className: 'pk-ug-offers' }, offers.map((offer, index) => {
           const open = deal?.index === index;
           return el('div', { className: 'pk-ug-offer', dataset: { pkUgOffer: index } }, [
@@ -565,9 +566,9 @@ export function createUndergroundFeature(ctx) {
         pane.replaceChildren(el('div', { className: 'pk-ug-empty' }, [
           pic('boulder', 72),
           el('strong', { text: '나만의 비밀기지를 만들어 보세요' }),
-          el('span', { className: 'pk-muted', text: '드릴로 벽을 뚫고 바위를 치우면 장식을 놓을 수 있어요.' }),
+          el('span', { className: 'pk-fx-note', text: '드릴로 벽을 뚫고 바위를 치우면 장식을 놓을 수 있어요.' }),
           el('button', {
-            type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'base-open' }, text: '기지 만들기',
+            type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'base-open' }, text: '기지를 만든다',
             onClick: () => {
               if (!openBase(ctx.rs())) return;
               save();
@@ -632,7 +633,7 @@ export function createUndergroundFeature(ctx) {
         el('div', { className: 'pk-ug-hint' }, [
           el('span', { text: hint }),
           standing ? el('button', {
-            type: 'button', className: 'pk-btn', dataset: { pkUg: 'take' }, text: '거두기', onClick: () => act(takeDecor(ctx.rs(), held.cell)),
+            type: 'button', className: 'pk-btn', dataset: { pkUg: 'take' }, text: '거둔다', onClick: () => act(takeDecor(ctx.rs(), held.cell)),
           }) : null,
         ]),
         store.length ? el('div', { className: 'pk-ug-store' }, store.map((id) => el('button', {

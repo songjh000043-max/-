@@ -1,17 +1,17 @@
 /** Survival Area: the Battleground café and the advanced move tutor (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
 import * as B from '../engine/battleground.mjs';
-import { withJosa } from '../engine/josa.mjs';
 import { SPHERE_COLORS, SPHERE_NAMES, sphereTotal } from '../engine/underground.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { tutorPanel } from './frontier.mjs';
-import { createModal, createNotice, el, formatMoney, makeImg } from './menus.mjs';
+import { createNotice, el, formatMoney, makeImg } from './menus.mjs';
+import { facModal } from './pt_fac.mjs';
+
 
 const R = '.game-host[data-game="pokemon"]';
 const CSS = `
 ${R} .pk-bg .pk-btn, ${R} .pk-bg .pk-tab, ${R} .pk-bg .pk-fac-chip { min-height: 40px; }
-${R} .pk-bg .pk-close-btn { width: 40px; height: 40px; }
 ${R} .pk-bg .pk-btn { white-space: normal; word-break: keep-all; }
-${R} .pk-bg .pk-modal-body { padding-bottom: 14px; }
+${R} .pk-bg-body > :is(p, .pk-bg-small, .pk-bg-have) { color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${R} .pk-bg-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 ${R} .pk-bg-body p { margin: 0; line-height: 1.5; word-break: keep-all; }
 ${R} .pk-bg-body img { image-rendering: pixelated; }
@@ -21,7 +21,7 @@ ${R} .pk-bg-have > span { white-space: nowrap; }
 ${R} .pk-bg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 8px; }
 ${R} .pk-bg-guest {
   display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px 12px 12px 8px;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-width: 0;
+  border: 2px solid #314a62; border-radius: 0; background: var(--surface); min-width: 0;
 }
 ${R} .pk-bg-guest.is-done { background: var(--sub); }
 ${R} .pk-bg-guest.is-done > img { opacity: .55; }
@@ -32,18 +32,17 @@ ${R} .pk-bg-guest > .pk-btn { grid-column: 1 / -1; margin-left: 4px; }
 ${R} .pk-bg-talk { display: flex; align-items: center; gap: 12px; }
 ${R} .pk-bg-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 ${R} .pk-bg-stamp {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line);
-  border-radius: 14px; background: var(--sub); text-align: center; min-width: 0;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 2px solid #314a62;
+  border-radius: 0; background: var(--sub); text-align: center; min-width: 0;
 }
 ${R} .pk-bg-stamp strong { font-size: 13px; }
 ${R} .pk-bg-stamp:not(.is-on) img { filter: grayscale(1); opacity: .35; }
 ${R} .pk-bg-stamp:not(.is-on) strong { color: var(--muted); font-weight: 500; }
-${R} .pk-bg-stamp.is-on { background: var(--surface); border-color: var(--ink); }
-${R} .pk-bg-stamp small { font-size: 11px; color: var(--muted); }
+${R} .pk-bg-stamp.is-on { background: var(--surface); }
+${R} .pk-bg-stamp small { font-size: 12px; color: var(--muted); }
 ${R} .pk-bg-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-${R} .pk-bg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+${R} .pk-bg-chips { display: flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 2px solid #c56a41; background: #f6ac52; }
 @container pk-modal (max-width: 420px) {
-  ${R} .pk-bg .pk-modal-body { padding: 10px 10px 14px; }
   ${R} .pk-bg-line { min-height: 0; }
 }
 `;
@@ -83,7 +82,7 @@ export function createBattlegroundFeature(ctx) {
   async function openWindow(id, keep = {}) {
     ui = { id, tab: 'today', mon: -1, coin: 'bp', talk: null, ...keep };
     const content = el('div', { className: 'pk-bg-body' });
-    modal = createModal({
+    modal = facModal({
       name: id, title: id === 'battleground' ? '승부처' : '기술가르침 집', subtitle: id === 'battleground' ? '톱 트레이너 카페' : '고급 기술',
       size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content],
     });
@@ -100,7 +99,7 @@ export function createBattlegroundFeature(ctx) {
     } catch {
       if (mine !== modal || !mine.backdrop.isConnected) return;
       content.replaceChildren(el('div', { className: 'pk-empty', text: '정보를 불러오지 못했어요.' }),
-        btn('다시 불러오기', () => openWindow(id, keep), { primary: true }));
+        btn('다시 불러온다', () => openWindow(id, keep), { primary: true }));
       return;
     }
     if (mine === modal && mine.backdrop.isConnected) paint();
@@ -155,12 +154,12 @@ export function createBattlegroundFeature(ctx) {
             el('span', { className: 'pk-bg-line', text: done ? t.win : t.hello }),
             small(`${t.themeKo} · Lv.${Math.min(...levels)}~${Math.max(...levels)} ${levels.length}마리 · 상금 ${formatMoney(B.prizeOf(data, id))}`),
           ]),
-          btn(done ? '오늘 완료' : '승부하기', () => fight(id), {
-            primary: !done, disabled: Boolean(B.challengeBlock(rs, id, { devMode: dev })), data: { bgFight: id }, label: `${t.nameKo} ${done ? '오늘 완료' : '승부하기'}`,
+          btn(done ? '오늘은 이겼어요' : '승부한다', () => fight(id), {
+            primary: !done, disabled: Boolean(B.challengeBlock(rs, id, { devMode: dev })), data: { bgFight: id }, label: `${t.nameKo} ${done ? '오늘은 이겼어요' : '승부한다'}`,
           }),
         ]);
       })),
-      dev ? btn('오늘 손님 새로고침', () => {
+      dev ? btn('오늘 손님을 바꾼다', () => {
         B.rerollGuests(rs);
         ctx.persist();
         set({ talk: null });
@@ -182,7 +181,7 @@ export function createBattlegroundFeature(ctx) {
       el('div', { className: 'pk-bg-board' }, B.TRAINERS.map((t) => {
         const on = defeatedIds.includes(t.id);
         return el('div', { className: `pk-bg-stamp ${on ? 'is-on' : ''}`, dataset: { bgStamp: `${t.id}:${on ? 1 : 0}` } }, [
-          makeImg(t.sprite, '', { size: 56 }), el('strong', { text: t.nameKo }), el('small', { text: on ? '격파' : '아직' }),
+          makeImg(t.sprite, '', { size: 56 }), el('strong', { text: t.nameKo }), el('small', { text: on ? '이겼어요' : '아직이에요' }),
         ]);
       })),
     ];
@@ -209,14 +208,14 @@ export function createBattlegroundFeature(ctx) {
     const lock = B.lockReason(rs, ctx.devOn());
     if (lock) return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: `${lock}.` })];
     const coin = B.COINS[ui.coin];
-    const have = ui.coin === 'bp' ? [`보유 ${rs.frontier.bp} BP`]
-      : ui.coin === 'scale' ? [`보유 하트비늘 ${Number(rs.bag?.['heart-scale'] || 0)}개`]
-        : ['보유', ...SPHERE_COLORS.map((c) => `${SPHERE_NAMES[c]} ${sphereTotal(rs, c)}`)];
+    const have = ui.coin === 'bp' ? [`가진 BP ${rs.frontier.bp}`]
+      : ui.coin === 'scale' ? [`가진 하트비늘 ${Number(rs.bag?.['heart-scale'] || 0)}개`]
+        : ['가진 구슬', ...SPHERE_COLORS.map((c) => `${SPHERE_NAMES[c]} ${sphereTotal(rs, c)}`)];
     const back = () => openWindow('survival_tutor', { mon: ui.mon, coin: ui.coin });
     return [
       el('div', { className: 'pk-bg-chips', role: 'group', 'aria-label': '무엇으로 낼까요' }, Object.entries(B.COINS).map(([id, c]) => el('button', {
         type: 'button', className: `pk-fac-chip ${ui.coin === id ? 'is-on' : ''}`, 'aria-pressed': String(ui.coin === id), dataset: { bgCoin: id },
-        text: `${withJosa(c.nameKo, '으로', '로')} 내기`, onClick: () => set({ coin: id }),
+        text: c.nameKo, onClick: () => set({ coin: id }),
       }))),
       el('div', { className: 'pk-bg-small pk-bg-have', dataset: { bgHave: ui.coin } }, have.map((text) => el('span', { text }))),
       ui.coin === 'sphere' ? small('구슬은 크기를 합쳐서 내요. 딱 맞지 않으면 가장 덜 남게 내고, 거스름은 없어요.') : null,
@@ -231,7 +230,7 @@ export function createBattlegroundFeature(ctx) {
           }
           ctx.persist();
           ctx.updateHeader();
-          notice(res.msg);
+          if (res.msg) notice(res.msg);
           paint();
         },
       }),
