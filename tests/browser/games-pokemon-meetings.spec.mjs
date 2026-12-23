@@ -307,6 +307,16 @@ for (const [label, size] of [['1280', { width: 1280, height: 800 }], ['420', { w
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true);
       if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/meet-${name}-${label}.png` });
     }
+    // No honey tree grows inside the cave, though it is under Route 206.
+    const cave = save('ch05_hearthome_intro', 'ch05_wayward_cave', { stageProgress: { dialogueIdx: 99, trainerIdx: 1, scenes: { 'partner:1': 9 }, wildNeed: 3, wildSteps: 0 } });
+    cave.completedStages = cave.completedStages.filter((x) => x !== 'ch05_wayward_cave');
+    await page.evaluate(async (over) => {
+      const s = window.__pkDebug.getState();
+      s.regions.sinnoh = over;
+      await window.__pkDebug.setState(s);
+    }, cave);
+    await expect(host.getByRole('button', { name: /야생 포켓몬 찾기/ })).toBeVisible();
+    await expect(host).not.toContainText('꿀나무');
     expect(errors).toEqual([]);
   });
 }

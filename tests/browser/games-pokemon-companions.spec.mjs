@@ -118,6 +118,22 @@ test('영원의숲: 모미가 먼저 부탁하고, 출구에서 갈 곳을 말�
   expect(story.getStage(db, 'ch04_eterna_forest').afterDialogues.map((l) => l.text).join()).toContain('배틀타워');
 });
 
+test('부탁하는 사람은 이름을 들은 다음에야 이름을 부르고, 미룬 부탁은 다시 해 온다', () => {
+  for (const id of ['ch04_eterna_forest', 'ch05_wayward_cave', 'pg_victory_road_marley']) {
+    const stage = story.getStage(db, id);
+    const at0 = stage.dialogues.findIndex((l) => l.choices);
+    expect(stage.dialogues.slice(0, at0 + 1).map((l) => l.text).join(), id).not.toContain('{player}');
+    const [yes, later] = stage.dialogues[at0].choices;
+    expect(yes.retry, id).toBeUndefined();
+    expect(yes.reply[0].text, id).toMatch(/이름|성함/);
+    expect(yes.reply[1].text, id).toContain('{player}');
+    expect(later, id).toMatchObject({ retry: true });
+    expect(later.reply[0].text, id).not.toContain('{player}');
+  }
+  const calls = JSON.stringify(story.getStage(db, 'ch04_eterna_forest')).match(/\{player\}[^"]{0,2}/g).filter((c) => !c.startsWith('{player} 씨') && !c.startsWith('{player}!'));
+  expect(calls).toEqual([]);
+});
+
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }], ['small', { width: 320, height: 640 }]]) {
   test(`화면(${label}): 배틀 사이에 모미가 곁에 서서 말하고, 회복한 것이 보인다`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -143,6 +159,13 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
       await window.__pkDebug.setState(save);
     }, rs);
     const host = page.locator('.game-host');
+    // Whoever heals the party is on the screen while the line says so.
+    await page.waitForFunction(() => {
+      const healing = [...document.querySelectorAll('.pk-evt-line')].some((n) => !n.hidden && n.textContent.includes('모미가 포켓몬들을'));
+      const face = document.querySelector('.pk-actor-enemy');
+      if (healing && face.querySelector('img[src*="trainer_cheryl"]') && getComputedStyle(face).visibility === 'visible') window.__seen = (window.__seen || 0) + 1;
+      return window.__seen >= 4;
+    });
     await expect(host).toContainText('정말 든든했어요');
     await expect(host).toContainText('모미가 포켓몬들을 모두 회복시켜 주었다!');
     expect((await region()).party[0].hp).toBeGreaterThan(1);
@@ -151,7 +174,12 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect(host).toContainText('이야기를 읽으면 이어서 싸워요');
     expect(await page.evaluate(() => window.__points())).toBe(1);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/partner-talk-${label}.png` });
-    for (let i = 0; i < 8 && (await region()).stageProgress.afterScene; i += 1) await page.keyboard.press('Enter');
+    // A tap while the save is still being written is used up, so keep going until the talk is over.
+    await expect.poll(async () => {
+      if (!(await region()).stageProgress.afterScene) return true;
+      await page.keyboard.press('Enter');
+      return false;
+    }).toBe(true);
     await expect.poll(() => page.evaluate(() => window.__points())).toBe(0);
     // No points left: the road again, with Cheryl on it.
     await page.evaluate(async () => {
@@ -169,3 +197,50 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test('화면: 나중에 가겠다고 하면 한마디 듣고 같은 부탁을 다시 받고, 함께 가겠다고 해야 이야기가 이어진다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), { isAdmin: false, toast() {}, points: { balance: () => 0, spend: () => false, onChange: () => () => {} } });
+  });
+  const host = page.locator('.game-host');
+  const line = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageProgress.dialogueIdx);
+  for (const [id, asks, waits, hello] of [
+    ['ch04_eterna_forest', '함께 가 주시겠어요', '꼼짝 않고 기다릴게요', '재효 씨라고 하는군요'],
+    ['ch05_wayward_cave', '같이 가 주면 안 돼요', '여기 딱 붙어서', '재효…… 이름이 좋아요'],
+    ['pg_victory_road_marley', '같이 가 줄래', '멀리 가지는 마', '……재효. ……응, 기억했어'],
+  ]) {
+    const at0 = story.getStage(db, id).dialogues.findIndex((l) => l.choices);
+    await page.evaluate(async (over) => {
+      const s = window.__pkDebug.getState();
+      s.currentRegion = 'sinnoh';
+      s.regions.sinnoh = over;
+      await window.__pkDebug.setState(s);
+    }, at(id, { stageProgress: { dialogueIdx: at0 } }));
+    const choice = host.locator('.pk-ctrl-choices .pk-btn-choice');
+    const until = async (text) => {
+      await expect.poll(async () => {
+        if ((await host.innerText()).includes(text)) return true;
+        await page.keyboard.press('Enter');
+        return false;
+      }).toBe(true);
+    };
+    for (let i = 0; i < 2; i += 1) {
+      await expect(choice, id).toHaveCount(2);
+      await expect(host, id).toContainText(asks);
+      await choice.nth(1).click();
+      await expect(host, id).toContainText(waits);
+      expect(await line(), id).toBe(at0);
+      await until(asks);
+    }
+    await choice.nth(0).click();
+    await until(hello);
+    expect(await line(), id).toBe(at0);
+    await expect.poll(async () => { await page.keyboard.press('Enter'); return line(); }).toBeGreaterThan(at0);
+  }
+});

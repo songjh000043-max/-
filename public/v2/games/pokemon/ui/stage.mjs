@@ -851,9 +851,9 @@ export function createStageUI(host, callbacks = {}) {
     placeEvtLine();
     evtLine.classList.toggle('is-passive', passive);
     evtLine.hidden = false;
-    // Not said by whoever stands on the stage: they come back with their own words.
+    // Not said by whoever stands on the stage: they come back with their own words (`stay`: it is their doing).
     // From the next frame on: a screen change that starts right now still fades the old picture out.
-    globalThis.requestAnimationFrame?.(() => { if (evtCurrent) stageEl.classList.add('has-evt'); });
+    globalThis.requestAnimationFrame?.(() => { if (evtCurrent) stageEl.classList.toggle('has-evt', !evtCurrent.stay); });
     if (next.icon) {
       // A TM shows its disc, a picture cut from the sheet (a node); everything else is an image of its own.
       if (typeof next.icon !== 'string') evtItem.replaceChildren(next.icon);
@@ -876,12 +876,12 @@ export function createStageUI(host, callbacks = {}) {
     if (performance.now() >= evtCurrent.armedAt) finishEvt();
     return true;
   }
-  function announce(text, { icon = '' } = {}) {
+  function announce(text, { icon = '', stay = false } = {}) {
     if (!text) return Promise.resolve(false);
     return new Promise((resolve) => {
       // Test hook (`__pkFastAnim`, read when the line is announced): the line shows but lets every
       // tap through and leaves by itself.
-      evtQueue.push({ text: String(text), icon: icon || '', passive: Boolean(globalThis.window?.__pkFastAnim), resolve });
+      evtQueue.push({ text: String(text), icon: icon || '', stay, passive: Boolean(globalThis.window?.__pkFastAnim), resolve });
       pumpEvt();
     });
   }

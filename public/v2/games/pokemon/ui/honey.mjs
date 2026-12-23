@@ -67,7 +67,7 @@ export function createHoneyFeature(ctx) {
   function treesHere(rs) {
     const maps = ctx.world()?.stageToMapId || {};
     const stage = getStage(db, rs.stageId);
-    const mapId = rs.currentFlyId || (stage?.side || stage?.postgame ? '' : maps[rs.stageId]);
+    const mapId = rs.currentFlyId || (stage?.side || stage?.postgame || stage?.bg?.startsWith('bg/cave') ? '' : maps[rs.stageId]);
     return honeyTrees(db).filter((t) => (!rs.currentFlyId && t.stageId === rs.stageId)
       || (mapId && maps[t.stageId] === mapId && !getStage(db, t.stageId)?.side));
   }

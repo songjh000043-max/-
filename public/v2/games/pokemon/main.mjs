@@ -302,7 +302,7 @@ export async function mount(host, api) {
   };
   // Event lines (item found, badge, heal, evolution…) go to the dialogue box; a tap / key moves on.
   // Speed mode plays by itself: there they become short alerts.
-  const announce = (text, { item = '', icon = '' } = {}) => {
+  const announce = (text, { item = '', icon = '', stay = false } = {}) => {
     if (!text || disposed) return;
     if (speedRunning) {
       toast(text);
@@ -311,7 +311,7 @@ export async function mount(host, api) {
     try {
       const disc = item.startsWith('tm-') && db.moves[item.slice(3)];
       const src = icon || (disc ? discIcon(disc.type) : item ? getItemIcon(db.items?.[item] || item) : '');
-      stageUI.announce(String(text), { icon: src || '' });
+      stageUI.announce(String(text), { icon: src || '', stay });
     } catch {
       toast(text);
     }
@@ -837,15 +837,15 @@ export async function mount(host, api) {
     };
   }
 
-  function announceHeal(by) {
-    announce(by ? `${withJosa(by, '이', '가')} 포켓몬들을 모두 회복시켜 주었다!` : '포켓몬들이 모두 건강해졌다!');
+  function announceHeal(by, stay = false) {
+    announce(by ? `${withJosa(by, '이', '가')} 포켓몬들을 모두 회복시켜 주었다!` : '포켓몬들이 모두 건강해졌다!', { stay });
   }
 
   function applyDialogueHeal(line, key, rs) {
     if (!rs.party.length || line?.healParty !== true || healedKeys.has(key)) return;
     healedKeys.add(key);
     healParty(rs);
-    announceHeal(line.healBy);
+    announceHeal(line.healBy, true);
     persist();
   }
 

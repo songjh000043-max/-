@@ -51,7 +51,7 @@ export const FACILITY_IDS = Object.freeze(Object.keys(FACILITIES));
 export const PARTNERS = Object.freeze({
   cheryl: { id: 'cheryl', nameKo: '모미', sprite: 'trainers/trainer_cheryl.png', styleKo: '오래 버티는 높은 내구',
     metStage: 'ch04_eterna_forest', helloKo: '저는 모미예요. 잘 버티는 포켓몬이라면 자신 있어요. 함께해도 될까요?',
-    againKo: '{player}, 오랜만이에요! 영원의숲에서 받은 도움, 이제 제가 갚을게요.' },
+    againKo: '{player} 씨, 오랜만이에요! 영원의숲에서 받은 도움, 이제 제가 갚을게요.' },
   mira: { id: 'mira', nameKo: '미루', sprite: 'trainers/trainer_mira.png', styleKo: '강한 특수공격',
     metStage: 'ch05_wayward_cave', helloKo: '미루는 미루예요! 배틀타워에서 같이 싸울 사람을 찾고 있어요!',
     againKo: '앗, {player}다! 미루, 이제 길도 안 잃고 배틀도 잘해요! 같이 가요!' },
