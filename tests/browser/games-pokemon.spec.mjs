@@ -447,7 +447,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await embedded.getByRole('button', { name: 'PC', exact: true }).click();
   const splitPC = page.locator('#studyGameSlot [data-pk-modal="pc-box"]');
   await expect(splitPC).toBeVisible();
-  await splitPC.locator('[data-pk-pc="party"]').click();
   await splitPC.locator('.pk-pcx-pslot.is-filled').first().click();
   await assertNoBrokenImages(page, 'narrow split PC');
   expect(await splitPC.locator('.pk-modal-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -981,7 +980,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await expect(modal).toContainText(selected);
     await checkScroll(`interact with ${name}`);
     if (name === '가방') {
-      const sprayTab = bagModal.getByRole('button', { name: /배틀·스프레이/ });
+      const sprayTab = bagModal.getByRole('button', { name: /배틀용 도구/ });
       await sprayTab.click();
       await checkScroll('bag spray pocket');
       await expect(bagModal.locator('[data-pk-bag-peek="item:repel"]')).toBeVisible();
@@ -1011,7 +1010,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.setViewportSize({ width: 390, height: 844 });
   await quick('PC').click();
   await expect(pcModal).toContainText('재효의 PC');
-  await pcModal.locator('[data-pk-pc="party"]').click();
   await pcModal.locator('.pk-pcx-pslot:not(.is-empty)').first().click();
   for (const selector of ['.pk-pcx-mark', '.pk-pcx-nav']) {
     const buttons = pcModal.locator(selector);
@@ -1374,8 +1372,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
 
   expect((await region()).boxes.map((box) => box.length)).toEqual(Array(18).fill(30));
   await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(30);
-  await expect(partySlot(0)).toBeHidden();
-  await tool('party').click();
+  await expect(partySlot(0)).toBeVisible();
   await partySlot(0).click();
   await expect(partySlot(0)).toHaveClass(/is-selected/);
   await expect(boxSlot(0)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -1383,7 +1380,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await expect(pc.locator('.pk-evcard, [data-pk-ev], [data-pk-move]')).toHaveCount(0);
   await expect(pc.locator('[data-pk-pc-mode]')).toHaveText(['신오 PC', /^전국 PC/]);
   await expect(pc.locator('.pk-pcx-modes button')).toHaveText(['포켓몬 정리', '지닌 물건 정리']);
-  await expect(pc.locator('.pk-pcx-tools button')).toHaveText(['박스 일람', '다중 선택', '정렬', '검색']);
+  await expect(pc.locator('.pk-pcx-tools button')).toHaveText(['박스 목록', '다중 선택', '정렬', '검색']);
   await snap(page, '08_pc_sinnoh_national_tabs.png');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await snap(page, '03_pc_champions_dark.png', LEGACY_SHOT_DIR);
@@ -1413,7 +1410,6 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await navTo(page, 'game');
   await openPC();
   expect(await moveSlugs()).toEqual(savedMoves);
-  await tool('party').click();
   await tool('boxes').click();
   await expect(pc.locator('.pk-pcx-boxcell')).toHaveCount(18);
   await dragSlot(page, boxSlot(0), boxCell(1));
@@ -1513,7 +1509,6 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
     await debug.setState(save);
   });
   await openPC();
-  await tool('party').click();
   await tool('boxes').click();
   await boxCell(17).click();
   await dragSlot(page, partySlot(0), boxSlot(0));
@@ -1522,7 +1517,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await partySlot(0).click();
   await tool('release').click();
   await expect(pc.getByRole('alertdialog')).toHaveCount(0);
-  await expect(pc).toContainText('최소 1마리');
+  await expect(pc).toContainText('파티에 한 마리는 남아 있어야 해요');
   expect((await region()).party).toHaveLength(1);
 });
 
@@ -2412,7 +2407,6 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
       await expect(S(ready)).toBeVisible();
       await assertReadable(`${label} ${menu}`, scope);
       if (menu === 'pc') {
-        await S('[data-pk-pc="party"]').click();
         await S('.pk-pcx-pslot[data-pk-idx="0"]').click();
         await assertReadable(`${label} pc selected`, scope);
       }

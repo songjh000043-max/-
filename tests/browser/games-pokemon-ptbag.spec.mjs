@@ -104,21 +104,29 @@ test('가방에서 사용한다: 대상 고르기, 취소, Escape 단계 닫기,
   const bag = page.locator('[data-pk-modal="bag"]');
   const picker = bag.locator('.pk-bagx-picker');
   await bag.locator('[data-pk-bag-peek="item:poke-ball"]').click();
-  await expect(bag.getByRole('button', { name: '사용한다' })).toHaveCount(0);
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['건네준다', '그만두다']);
   await expect(bag.locator('.pk-bagx-detail')).toContainText('배틀용');
+  await expect(bag.locator('.pk-bagx-detail button')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(bag.locator('.pk-ptp-menu')).toHaveCount(0);
+  const use = async () => {
+    await bag.locator('[data-pk-bag-peek="item:potion"]').click();
+    await bag.locator('[data-pk-bag-act="use"]').click();
+  };
   await bag.locator('[data-pk-bag-peek="item:potion"]').click();
-  await bag.getByRole('button', { name: '사용한다' }).click();
-  await expect(picker).toContainText('상처약을 누구에게 사용할까요?');
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['사용한다', '건네준다', '그만두다']);
+  await bag.locator('[data-pk-bag-act="use"]').click();
+  await expect(bag.locator('.pk-bagx-detail')).toContainText('상처약을 누구에게 사용할까요?');
   await expect(picker.locator('.pk-target-card')).toHaveCount(3);
   await expect(picker.locator('.pk-target-card').nth(0)).toBeDisabled();
   await expect(picker.locator('.pk-target-card').nth(2)).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(bag).toBeVisible();
-  await bag.getByRole('button', { name: '사용한다' }).click();
-  await bag.getByRole('button', { name: '취소' }).click();
+  await use();
+  await bag.getByRole('button', { name: '돌아가기' }).click();
   await expect(picker).toBeHidden();
-  await bag.getByRole('button', { name: '사용한다' }).click();
+  await use();
   await picker.locator('.pk-target-card').nth(1).click();
   await expect.poll(async () => (await region(page)).bag.potion).toBe(2);
   await expect(bag.locator('[data-pk-bag-peek="item:potion"] .pk-bagx-count')).toHaveText('×2');
@@ -127,13 +135,13 @@ test('가방에서 사용한다: 대상 고르기, 취소, Escape 단계 닫기,
   await expect.poll(async () => (await region(page)).bag.potion).toBe(1);
   // The choice stays open for the next one.
   await expect(picker).toBeVisible();
-  await bag.locator('[data-pk-bag-recent="potion"]').click();
+  await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
-  await bag.locator('[data-pk-bag-act="close"]').click();
+  await bag.getByRole('button', { name: '닫기' }).click();
   await expect(bag).toHaveCount(0);
 });
 
-test('가방에서 지니게 한다: 지니던 도구는 가방으로, 저장 요청', async ({ page }) => {
+test('가방에서 건네준다: 지니던 도구는 가방으로, 저장 요청', async ({ page }) => {
   await open(page);
   await page.evaluate(async () => {
     const { renderBag } = await import('/v2/games/pokemon/ui/menus.mjs');
@@ -146,14 +154,25 @@ test('가방에서 지니게 한다: 지니던 도구는 가방으로, 저장 �
   });
   const bag = page.locator('[data-pk-modal="bag"]');
   await bag.locator('[data-pk-bag-peek="item:leftovers"]').click();
-  await expect(bag.getByRole('button', { name: '사용한다' })).toHaveCount(0);
-  await bag.getByRole('button', { name: '지니게 한다' }).click();
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['건네준다', '그만두다']);
+  await bag.locator('[data-pk-bag-act="give"]').click();
   const cards = bag.locator('.pk-target-card');
-  await expect(cards.nth(0)).toContainText('목탄과 바꾸기');
+  await expect(cards.nth(0)).toContainText('목탄');
   await expect(cards.nth(1)).toContainText('지닌 물건 없음');
   await expect(cards.nth(2)).toBeDisabled();
+  // Someone who holds an item is asked first; 그만두다 and a press outside change nothing.
+  const held = () => page.evaluate(() => [window.rs.party[0].heldItem, window.rs.bag.leftovers || 0, window.saves]);
   await cards.nth(0).click();
-  await expect(bag.locator('.pk-notice')).toContainText('먹다남은음식을 지니게 했어요');
+  await expect(bag.locator('.pk-ptp-menu')).toContainText('이미 목탄을 지니고 있어요. 먹다남은음식으로 바꿀까요?');
+  await bag.locator('[data-pk-swap="no"]').click();
+  await cards.nth(0).click();
+  await bag.locator('.pk-ptp-say').click();
+  await expect(bag.locator('.pk-ptp-menu')).toHaveCount(0);
+  await expect(cards.nth(0)).toBeVisible();
+  expect(await held()).toEqual(['charcoal', 1, 0]);
+  await cards.nth(0).click();
+  await bag.locator('[data-pk-swap="yes"]').click();
+  await expect(bag.locator('.pk-notice')).toContainText('먹다남은음식을 건네줬어요. 목탄은 가방에 넣었어요.');
   await expect(bag.locator('[data-pk-bag-peek="item:charcoal"]')).toHaveClass(/is-peek/);
   await expect(bag.locator('[data-pk-bag-peek="item:leftovers"]')).toHaveCount(0);
   const rs = await page.evaluate(() => window.rs);
@@ -161,17 +180,151 @@ test('가방에서 지니게 한다: 지니던 도구는 가방으로, 저장 �
   expect(await page.evaluate(() => window.saves)).toBe(1);
 });
 
-test('게임 가방에서도 지니게 한다: 버튼이 나오고 저장에 남는다', async ({ page }) => {
+test('게임 가방에서도 건네준다: 메뉴에 나오고 저장에 남는다', async ({ page }) => {
   await open(page);
   await page.locator('[data-menu="bag"]').click();
   const bag = page.locator('[data-pk-modal="bag"]');
   await bag.locator('[data-pk-bag-peek="item:leftovers"]').click();
-  await bag.getByRole('button', { name: '지니게 한다' }).click();
+  await bag.locator('[data-pk-bag-act="give"]').click();
   await bag.locator('.pk-target-card').nth(1).click();
-  await expect(bag.locator('.pk-notice')).toContainText('지니게 했어요');
+  await expect(bag.locator('.pk-notice')).toContainText('건네줬어요');
   await expect.poll(async () => (await region(page)).party[1].heldItem).toBe('leftovers');
   expect((await region(page)).bag.leftovers || 0).toBe(0);
   await expect(bag).toBeVisible();
+});
+
+test('무엇이든 건네준다: 주머니마다 하나씩 지니게 되고, 중요한 도구와 머신에는 그 말이 없다', async ({ page }) => {
+  await open(page);
+  const every = { medicine: 'potion', balls: 'poke-ball', battle: 'x-attack', held: 'leftovers', evolution: 'thunder-stone', berries: 'oran-berry' };
+  await page.evaluate(async (slugs) => {
+    const save = window.__pkDebug.getState();
+    for (const slug of slugs) save.regions.sinnoh.bag[slug] = 2;
+    save.regions.sinnoh.bag['explorer-kit'] = 1;
+    save.regions.sinnoh.party[1].heldItem = null;
+    await window.__pkDebug.setState(save);
+  }, Object.values(every));
+  await page.locator('[data-menu="bag"]').click();
+  const bag = page.locator('[data-pk-modal="bag"]');
+  let before = null;
+  for (const [pocket, slug] of Object.entries(every)) {
+    await bag.locator(`[data-pk-bag-tab="${pocket === 'evolution' ? 'held' : pocket}"]`).click();
+    await bag.locator(`[data-pk-bag-peek="item:${slug}"]`).click();
+    await bag.locator('[data-pk-bag-act="give"]').click();
+    await bag.locator('.pk-target-card').nth(1).click();
+    if (before) await bag.locator('[data-pk-swap="yes"]').click();
+    await expect.poll(async () => (await region(page)).party[1].heldItem, pocket).toBe(slug);
+    const rs = await region(page);
+    expect(rs.bag[slug], pocket).toBe(1);
+    if (before) expect(rs.bag[before], `${before} back in the bag`).toBe(2);
+    before = slug;
+  }
+  await bag.locator('[data-pk-bag-tab="key"]').click();
+  await bag.locator('[data-pk-bag-peek="item:explorer-kit"]').click();
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['사용한다', '그만두다']);
+  await page.keyboard.press('Escape');
+  await bag.locator('[data-pk-bag-tab="hms"]').click();
+  await bag.locator('[data-pk-bag-peek^="hm:"]').first().click();
+  await expect(bag.locator('.pk-ptp-menu')).toHaveCount(0);
+  await bag.locator('[data-pk-bag-tab="tms"]').click();
+  await bag.locator('[data-pk-bag-peek^="tm:"]').first().click();
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['가르친다', '그만두다']);
+  // The rule itself refuses key items and machines too.
+  const refused = await page.evaluate(async () => {
+    const { giveHeldItem } = await import('/v2/games/pokemon/engine/state.mjs');
+    const rs = structuredClone(window.__pkDebug.getState().regions.sinnoh);
+    const { items } = window.__pkDebug.getDb();
+    return ['explorer-kit', 'tm-earthquake'].map((slug) => {
+      rs.bag[slug] = 1;
+      return giveHeldItem(rs, { area: 'party', idx: 1 }, slug, { item: items?.[slug] }).ok;
+    });
+  });
+  expect(refused).toEqual([false, false]);
+});
+
+test('배틀 효과가 없는 도구를 지녀도 배틀이 끝까지 돌아간다', async ({ page }) => {
+  await open(page);
+  const broken = await page.evaluate(async () => {
+    const [{ createBattle, stepBattle }, { isHoldable }, { createMon }] = await Promise.all(['battle', 'state', 'pokemon'].map((n) => import(`/v2/games/pokemon/engine/${n}.mjs`)));
+    const db = window.__pkDebug.getDb();
+    const base = window.__pkDebug.getState().regions.sinnoh;
+    const bad = [];
+    const slugs = Object.values(db.items).filter(isHoldable).map((item) => item.slug);
+    for (const slug of slugs) {
+      try {
+        const rs = structuredClone(base);
+        rs.party = [Object.assign(createMon(db, '445', 50), { heldItem: slug })];
+        const battle = createBattle(db, { kind: 'wild', wildMon: Object.assign(createMon(db, '399', 40), { heldItem: slug }), stageId: rs.stageId, regionState: rs });
+        for (let turn = 0; turn < 4 && !battle.outcome; turn += 1) stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs);
+        const mon = battle.playerSide.team[0];
+        if (!Number.isFinite(mon.hp)) bad.push(`${slug}: hp ${mon.hp}`);
+      } catch (error) {
+        bad.push(`${slug}: ${error.message}`);
+      }
+    }
+    return { n: slugs.length, bad };
+  });
+  expect(broken.bad).toEqual([]);
+  expect(broken.n).toBeGreaterThan(150);
+});
+
+test('메뉴 창: 방향키·Enter·Escape·바깥 누르기로 쓰고, 초점이 줄로 돌아온다', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-menu="bag"]').click();
+  const bag = page.locator('[data-pk-modal="bag"]');
+  const row = bag.locator('[data-pk-bag-peek="item:potion"]');
+  const menu = bag.locator('.pk-ptp-menu');
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await expect(bag.locator('[data-pk-bag-act="use"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(bag.locator('[data-pk-bag-act="give"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  await expect(row).toBeFocused();
+  await row.click();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(bag).toBeVisible();
+  // Outside: the first press only closes. The row itself closes its own menu.
+  await row.click();
+  await bag.locator('.pk-bagx-sprite').click();
+  await expect(menu).toHaveCount(0);
+  await row.click();
+  await row.click();
+  await expect(menu).toHaveCount(0);
+  // It never leaves the window, not even from the last row.
+  await bag.locator('.pk-bagx-row').last().click();
+  const [box, panel] = [await menu.boundingBox(), await bag.locator('.pk-bagx-win').boundingBox()];
+  expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height);
+  expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+});
+
+test('학습장치: 중요한 도구에서 켜고 끄고, 저장에 남는다', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    save.regions.sinnoh.bag['exp-share'] = 1;
+    await window.__pkDebug.setState(save);
+  });
+  await page.locator('[data-menu="bag"]').click();
+  const bag = page.locator('[data-pk-modal="bag"]');
+  const row = bag.locator('[data-pk-bag-peek="item:exp-share"]');
+  await bag.locator('[data-pk-bag-tab="key"]').click();
+  await expect(row).toContainText('켜짐');
+  await row.click();
+  await expect(bag.locator('.pk-bagx-detail')).toContainText('배틀에 나가지 않은 포켓몬도 경험치를 절반 받아요.');
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['끈다', '그만두다']);
+  await bag.locator('[data-pk-bag-act="exp-share"]').click();
+  await expect(row).toContainText('꺼짐');
+  await expect(row).toBeFocused();
+  await expect(bag.locator('.pk-bagx-detail')).toContainText('배틀에 나간 포켓몬만 받는 대신');
+  expect((await region(page)).expShareOff).toBe(true);
+  await row.click();
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['켠다', '그만두다']);
+  await bag.locator('[data-pk-bag-act="exp-share"]').click();
+  await expect(row).toContainText('켜짐');
+  expect((await region(page)).expShareOff).toBe(false);
 });
 
 test('개발자 기술머신 전체 목록: 검색하고 가르칠 상대를 고른다', async ({ page }) => {
@@ -190,7 +343,9 @@ test('개발자 기술머신 전체 목록: 검색하고 가르칠 상대를 고
   await expect(bag.locator('[data-pk-tm]')).toHaveCount(1);
   await expect(bag.locator('[data-pk-tm="splash"]')).toHaveClass(/is-peek/);
   await expect(bag.locator('.pk-bagx-detail')).toContainText('튀어오르기');
-  await bag.getByRole('button', { name: '가르치기' }).click();
+  await bag.locator('[data-pk-tm="splash"]').click();
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['가르친다', '그만두다']);
+  await bag.locator('[data-pk-bag-act="teach"]').click();
   await bag.locator('.pk-target-card').nth(1).click();
   expect(await page.evaluate(() => window.taught)).toEqual(['splash', 1]);
 });

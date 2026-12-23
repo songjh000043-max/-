@@ -1041,14 +1041,18 @@ function addToBag(rs, slug, delta) {
 // The dev bag is always ×999, so held items neither use it up nor add to it.
 const isBagInfinite = (rs, opts) => opts?.devMode === true || rs?.devMode === true;
 
+/** Anything from the bag but key items and machines can be held, whether it does something in battle or not. */
+export const isHoldable = (item) => Boolean(item?.pocket) && item.pocket !== 'key';
+
 const EGG_ITEM_REASON = '알에는 도구를 지니게 할 수 없어요.';
 
-/** Gives a bag item to the Pokémon; the item it was holding goes back to the bag (`returned`). */
+/** Gives a bag item to the Pokémon; the item it was holding goes back to the bag (`returned`). `opts.item` is its data. */
 export function giveHeldItem(rs, loc, itemId, opts) {
   const mon = getMonAt(rs, loc);
   if (!mon) return fail(NO_MON_REASON);
   if (mon.isEgg) return fail(EGG_ITEM_REASON);
-  if (!itemId || typeof itemId !== 'string') return fail('올바르지 않은 도구입니다.');
+  if (!itemId || typeof itemId !== 'string') return fail('올바르지 않은 도구예요.');
+  if (/^(tm|hm)-/.test(itemId) || (opts?.item && !isHoldable(opts.item))) return fail('지닐 수 없는 도구예요.');
   const infinite = isBagInfinite(rs, opts);
   if (!infinite && !(rs.bag?.[itemId] > 0)) return fail('가방에 그 도구가 없어요.');
   const returned = mon.heldItem || null;
