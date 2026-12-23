@@ -1,6 +1,6 @@
 /** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon, evTotal, expShareOn, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -132,6 +132,19 @@ const GIFTS = [
   ['ch06_route_209', 'good-rod', '좋은낚싯대', '낚시꾼'], ['pg_fight_area', 'super-rod', '대단한낚싯대', '낚시꾼'],
   ['ch14_distortion_giratina', 'griseous-orb', '백금옥', ''],
 ];
+
+test('도구 그림: 도구마다 제 그림이 있고, 다른 도구의 그림을 빌려 쓰지 않는다', () => {
+  const art = (path) => new URL('../../public/v2/games/pokemon/assets/' + path, import.meta.url);
+  const owner = {};
+  const wrong = [];
+  for (const [slug, item] of Object.entries(db.items)) {
+    const icon = item.icon || `ui/bag/items/${slug}.png`;
+    if (!existsSync(art(icon))) wrong.push(`${slug}: ${icon} 없음`);
+    if (owner[icon]) wrong.push(`${slug} = ${owner[icon]}`);
+    owner[icon] = slug;
+  }
+  expect(wrong).toEqual([]);
+});
 
 test('이야기에서 받는 도구: 주는 대사가 먼저 나오고, 끝까지 가면 하나씩 들어온다', () => {
   for (const [id, slug, name, who] of GIFTS) {
