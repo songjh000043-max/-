@@ -1,18 +1,14 @@
-import { el, getItemIcon, getPokemonSprite, STATUS_LABELS, TYPE_COLORS, TYPE_LABELS } from './assets.mjs';
+import { el, getItemIcon, TYPE_COLORS, TYPE_LABELS } from './assets.mjs';
 import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
 import { withJosa } from '../engine/story.mjs';
+import { buildBattleBag } from './pt_bag.mjs';
+import { renderPartyPicker } from './pt_party.mjs';
 
 const CAT_LABELS = {
   physical: '물리',
   special: '특수',
   status: '변화',
 };
-
-const BAG_TABS = [
-  { id: 'balls', label: '볼' },
-  { id: 'medicine', label: '회복' },
-  { id: 'battle', label: '배틀' },
-];
 
 let localBagTab = 'balls';
 
@@ -78,12 +74,6 @@ function effectivenessBadge(mult) {
     };
   }
   return null;
-}
-
-function hpColor(pct) {
-  if (pct > 50) return '#34a853';
-  if (pct > 20) return '#f0ad26';
-  return '#df4840';
 }
 
 function resolveBattle(ctx) {
@@ -158,14 +148,6 @@ function normalizeBagItems(ctx) {
     }
   }
   return entries;
-}
-
-function matchesBagTab(item, tabId) {
-  const pocket = String(item.pocket || '').toLowerCase();
-  if (tabId === 'balls') return pocket === 'balls';
-  if (tabId === 'medicine') return (pocket === 'medicine' && !item.mint) || pocket === 'berries';
-  if (tabId === 'battle') return pocket === 'battle';
-  return false;
 }
 
 function buildLowPointsBanner(ctx, isWild) {
@@ -862,167 +844,30 @@ function renderBattleMoves(ctx) {
 }
 
 function renderBattleBag(slot, ctx, isWild) {
-  const activeTab = ctx.bagTab || localBagTab;
-  const allItems = normalizeBagItems(ctx);
-  const filtered = allItems.filter((it) => matchesBagTab(it, activeTab));
-  const disabled = Boolean(ctx.busy);
-
-  const tabBar = el(
-    'div',
-    { class: 'pk-bag-tabs' },
-    BAG_TABS.map((t) =>
-      el('button', {
-        type: 'button',
-        class: `pk-btn pk-btn-sm ${activeTab === t.id ? 'is-active' : ''}`,
-        onClick: () => {
-          localBagTab = t.id;
-          if (typeof ctx.onSetBagTab === 'function') ctx.onSetBagTab(t.id);
-          else renderControls(slot, { ...ctx, bagTab: t.id });
-        },
-      }, [t.label]),
-    ),
-  );
-
-  // The item used last in a battle, one tap away on every tab.
-  const recent = allItems.find((it) => it.slug === ctx.recentItem);
-  const recentBlocked = recent?.pocket === 'balls' && !isWild;
-  const header = el('div', { class: 'pk-subctrl-head' }, [
-    tabBar,
-    recent && !recentBlocked ? el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-sm pk-bag-recent',
-      disabled,
-      title: '최근에 쓴 도구 바로 쓰기',
-      dataset: { pkBagRecent: recent.slug },
-      onClick: () => ctx.onBattleAction?.({ type: 'item', itemSlug: recent.slug, slug: recent.slug }),
-    }, [
-      getItemIcon(recent) ? el('img', { class: 'pk-bag-icon', src: getItemIcon(recent), alt: '' }) : null,
-      el('span', {}, [`최근 ${recent.nameKo} ×${recent.count}`]),
-    ]) : null,
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-sm',
-      onClick: () => ctx.onSetSubView?.('root'),
-    }, ['← 뒤로']),
-  ]);
-
-  if (!filtered.length) {
-    return el('div', { class: 'pk-subctrl' }, [
-      header,
-      el('p', { class: 'pk-ctrl-empty' }, ['이 칸에 사용할 수 있는 도구가 없어요.']),
-    ]);
-  }
-
-  const list = el(
-    'div',
-    { class: 'pk-bag-list' },
-    filtered.map((item) => {
-      const iconUrl = getItemIcon(item);
-      const isBall = activeTab === 'balls';
-      const ballBlocked = isBall && !isWild;
-      return el(
-        'button',
-        {
-          type: 'button',
-          class: 'pk-btn pk-bag-item',
-          disabled: disabled || ballBlocked,
-          title: ballBlocked ? '트레이너의 포켓몬은 잡을 수 없어요' : (item.effectKo || ''),
-          onClick: () => ctx.onBattleAction?.({ type: 'item', itemSlug: item.slug, slug: item.slug }),
-        },
-        [
-          iconUrl
-            ? el('img', { class: 'pk-bag-icon', src: iconUrl, alt: '', loading: 'lazy' })
-            : el('span', { class: 'pk-bag-icon pk-bag-icon-empty' }),
-          el('div', { class: 'pk-bag-info' }, [
-            el('div', { class: 'pk-bag-name-row' }, [
-              el('strong', {}, [item.nameKo || item.slug]),
-              el('span', { class: 'pk-bag-qty' }, [`×${item.count}`]),
-            ]),
-            el('span', { class: 'pk-bag-eff' }, [
-              ballBlocked ? '트레이너 배틀 사용 불가' : (item.effectKo || item.category || ''),
-            ]),
-          ]),
-        ],
-      );
-    }),
-  );
-
-  return el('div', { class: 'pk-subctrl' }, [header, list]);
+  return buildBattleBag({
+    items: normalizeBagItems(ctx),
+    tab: ctx.bagTab || localBagTab,
+    isWild,
+    busy: Boolean(ctx.busy),
+    recentSlug: ctx.recentItem,
+    onTab: (id) => {
+      localBagTab = id;
+      if (typeof ctx.onSetBagTab === 'function') ctx.onSetBagTab(id);
+      else renderControls(slot, { ...ctx, bagTab: id });
+    },
+    onUse: (slug) => ctx.onBattleAction?.({ type: 'item', itemSlug: slug, slug }),
+    onBack: () => ctx.onSetSubView?.('root'),
+  });
 }
 
 function renderBattleParty(ctx) {
-  const party = resolveParty(ctx);
-  const activeIdx = resolveActiveIndex(ctx);
-  const forced = Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch);
-  const disabled = Boolean(ctx.busy);
-
-  const header = el('div', { class: 'pk-subctrl-head' }, [
-    el('strong', { class: 'pk-subctrl-title' }, [
-      forced ? '교체할 포켓몬 선택' : '포켓몬 교체',
-    ]),
-    forced
-      ? el('span', { class: 'pk-cost-hint' }, ['필수 교체'])
-      : el('button', {
-        type: 'button',
-        class: 'pk-btn pk-btn-sm',
-        onClick: () => ctx.onSetSubView?.('root'),
-      }, ['← 뒤로']),
-  ]);
-
-  const grid = el(
-    'div',
-    { class: 'pk-party-grid' },
-    party.slice(0, 6).map((mon, idx) => {
-      const sp = lookupSpecies(ctx.db, mon);
-      const maxHp = Math.max(1, Math.round(Number(mon?.maxHp ?? mon?.stats?.hp ?? 1)));
-      const hp = Math.max(0, Math.min(maxHp, Math.round(Number(mon?.hp ?? maxHp))));
-      const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
-      const fainted = hp <= 0 || Boolean(mon?.fainted) || mon?.status === 'fnt';
-      const status = fainted ? 'fnt' : (mon?.status ? String(mon.status).toLowerCase() : null);
-      const isActive = idx === activeIdx;
-      const boxUrl = sp ? getPokemonSprite(sp, 'box', mon.shiny === true) : '';
-      const name = mon?.nickname || mon?.nameKo || sp?.nameKo || '포켓몬';
-
-      return el(
-        'button',
-        {
-          type: 'button',
-          class: `pk-btn pk-party-btn ${isActive ? 'is-active' : ''} ${fainted ? 'is-fainted' : ''}`,
-          disabled: disabled || isActive || fainted,
-          onClick: () => ctx.onBattleAction?.({ type: 'switch', index: idx }),
-        },
-        [
-          boxUrl
-            ? el('img', { class: 'pk-party-icon', src: boxUrl, alt: '' })
-            : el('span', { class: 'pk-party-icon' }),
-          el('div', { class: 'pk-party-info' }, [
-            el('div', { class: 'pk-party-top' }, [
-              el('span', { class: 'pk-party-name' }, [name]),
-              el('span', { class: 'pk-party-lv' }, [`Lv.${mon?.level ?? mon?.lv ?? 1}`]),
-            ]),
-            el('div', { class: 'pk-hp-track pk-hp-track-sm' }, [
-              el('div', {
-                class: 'pk-hp-fill',
-                style: { width: `${pct.toFixed(1)}%`, backgroundColor: hpColor(pct) },
-              }),
-            ]),
-            el('div', { class: 'pk-party-bottom' }, [
-              el('span', { class: 'pk-party-hp' }, [`${hp}/${maxHp}`]),
-              status
-                ? el('span', { class: `pk-status-chip pk-status-${status === 'tox' ? 'psn' : status}` }, [
-                  STATUS_LABELS[status] || status,
-                ])
-                : isActive
-                  ? el('span', { class: 'pk-active-tag' }, ['출전 중'])
-                  : null,
-            ]),
-          ]),
-        ],
-      );
-    }),
-  );
-
-  return el('div', { class: 'pk-subctrl' }, [header, grid]);
+  return renderPartyPicker(ctx.db, resolveParty(ctx).slice(0, 6), {
+    activeIdx: resolveActiveIndex(ctx),
+    forced: Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch),
+    busy: Boolean(ctx.busy),
+    onPick: (index) => ctx.onBattleAction?.({ type: 'switch', index }),
+    onBack: () => ctx.onSetSubView?.('root'),
+  });
 }
 
 function renderBattleControls(slot, ctx) {

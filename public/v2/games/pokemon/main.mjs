@@ -87,6 +87,7 @@ import { createCloudSync } from './engine/cloud.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
+import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
@@ -2645,16 +2646,36 @@ export async function mount(host, api) {
               toast('배틀 중에는 공중날기를 쓸 수 없어요.');
               return;
             }
+            if (busy) return;
             const res = flyTo(db, rs, locId, devOn() ? getSinnohMapInfo() : null);
-            toast(res.ok ? `${withJosa(res.locationKo, '으로', '로')} 이동했어요!` : res.reason || '이동할 수 없어요.');
-            if (res.ok) {
-              pushDevHistory('공중날기');
-              rs.currentFlyId = res.flyId;
-              closeModal();
-              await persist();
-              renderCurrentView();
-              if (!devOn()) await arriveAt(res.flyId);
+            if (!res.ok) {
+              toast(res.reason || '이동할 수 없어요.');
+              return;
             }
+            pushDevHistory('공중날기');
+            rs.currentFlyId = res.flyId;
+            closeModal();
+            busy = true;
+            try {
+              await persist();
+              if (disposed) return;
+              await stageUI.playFlySequence({
+                ...pickFlyMon(db, rs),
+                destNameKo: withJosa(res.locationKo, '으로', '로'),
+                playerGender: rs.playerGender,
+                fast: save.speedMode === true,
+                onDark: () => {
+                  busy = false;
+                  renderCurrentView();
+                  busy = true;
+                },
+              });
+            } finally {
+              busy = false;
+            }
+            if (disposed || rs !== getRegionState()) return;
+            toast(`${withJosa(res.locationKo, '으로', '로')} 이동했어요!`);
+            if (!devOn()) await arriveAt(res.flyId);
           },
           onClose: closeModal,
         }),
@@ -2666,6 +2687,7 @@ export async function mount(host, api) {
       openModal(
         renderBag(db, rs, {
           recentOpen: menuOpts.recentOpen === true,
+          onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
           onUseItem: async (slug, monIdx, _mon, { recent = false } = {}) => {
             if (slug === 'explorer-kit') {
               closeModal();

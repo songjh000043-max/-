@@ -80,7 +80,8 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await page.locator('.pk-close-btn').first().click();
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-bag-tab="tms"]').click();
-  await tm.click();
+  const teach = page.locator('[data-pk-bag-act="teach"]');
+  await teach.click();
   const targets = page.locator('.pk-target-card');
   await expect(targets.nth(1)).toBeDisabled();
   await expect(targets.first().locator('img')).toHaveAttribute('src', /133_shiny.png/);
@@ -88,13 +89,13 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await targets.first().click();
   await page.getByText('배우지 않기', { exact: true }).click();
   await expect(page.locator('[data-pk-tm="dig"]')).toContainText('×1');
-  await tm.click();
+  await teach.click();
   await targets.first().click();
   await page.locator('.is-pick').first().click();
   const alert = page.locator('[data-pk-modal="bag"] .pk-alert');
   await expect(alert).toContainText('구멍파기');
   await expect(alert).toBeVisible();
-  await expect(tm).toHaveCount(0);
+  await expect(page.locator('[data-pk-tm="dig"]')).toHaveCount(0);
   await shot(page, 'tm-alert');
   await alert.click();
   await expect(alert).toBeHidden();

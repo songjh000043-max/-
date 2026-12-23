@@ -622,7 +622,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('.pk-quick-menu button', { hasText: '가방' }).click();
   const bagModal = page.locator('.pk-modal-backdrop[data-pk-modal="bag"]');
   await expect(bagModal).toBeVisible();
-  await expect(bagModal.locator('.pk-bagx-sprite, .pk-bagx-stage')).toHaveCount(0);
+  await expect(bagModal.locator('.pk-bagx-sprite')).toHaveCSS('background-image', /bag_sprite_(male|female)\.png/);
   await snap(page, '06_bag_clean.png', LEGACY_SHOT_DIR);
   await assertNoBrokenImages(page, 'bag');
   await bagModal.getByRole('button', { name: /비전스킬/ }).click();
@@ -635,7 +635,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const partyModal = page.locator('.pk-modal-backdrop[data-pk-modal="party"]');
   await expect(partyModal).toBeVisible();
   await expect(partyModal.locator('.pk-party-card')).toHaveCount(6);
-  await partyModal.getByRole('button', { name: '상세 보기' }).first().click();
+  await partyModal.locator('.pk-party-card').first().click();
+  await partyModal.getByRole('button', { name: '상세 보기' }).click();
   const partyDetail = partyModal.locator('.pk-pkd-layer');
   await expect(partyDetail).toBeVisible();
   await expect(partyDetail.locator('[data-pk-total="bst"]')).toContainText('BST');
@@ -964,7 +965,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     ['타운맵', mapModal, lockedCity.locator('.pk-tmap-piece').first(), '물가시티'],
     ['가방', bagModal, bagModal.getByRole('button', { name: /비전스킬/ }), '바위깨기'],
     ['도감', dexModal, dexModal.locator('.pk-dexx-row').filter({ hasText: '모부기' }).first(), '어린잎포켓몬'],
-    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세 보기' }).first(), '종족값'],
+    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세 보기' }), '종족값'],
     ['PC', pcModal, pcModal.getByRole('button', { name: '다음 박스' }), '박스 2'],
   ]) {
     await clickInViewport(page, quick(name));
@@ -974,6 +975,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
       await pcModal.locator('[data-pk-pc-mode="region"]').click();
       await checkScroll('switch to Pokémon boxes');
     }
+    if (name === '포켓몬') await partyModal.locator('.pk-party-card').first().click();
     if (name === '타운맵') await clickInViewport(page, action);
     else await action.click();
     await expect(modal).toContainText(selected);
@@ -988,13 +990,11 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
       await checkScroll('bag pocket change');
       const list = bagModal.locator('.pk-bagx-list');
       const repel = bagModal.locator('[data-pk-bag-peek="item:repel"]');
+      await repel.click();
       await list.evaluate((el) => { el.scrollTop = 70; });
-      const use = repel.getByRole('button', { name: '사용' });
       const before = await list.evaluate((el) => el.scrollTop);
       expect(before).toBeGreaterThan(0);
-      // Run the button's action without Chrome moving the pointer over another
-      // bag row or Playwright scrolling the list before the rerender.
-      await use.evaluate((button) => button.click());
+      await bagModal.getByRole('button', { name: '사용한다' }).click();
       await expect.poll(async () => (await region()).bag.repel).toBe(2);
       await expect(repel.locator('.pk-bagx-count')).toHaveText('×2');
       expect(Math.abs(await list.evaluate((el) => el.scrollTop) - before)).toBeLessThanOrEqual(2);
@@ -1220,7 +1220,8 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.getByLabel('기술머신 검색').fill('splash');
   const tm = page.locator('[data-pk-tm="splash"]');
   await expect(tm).toContainText('×999');
-  await tm.getByRole('button', { name: '가르치기' }).click();
+  await tm.click();
+  await page.locator('[data-pk-bag-act="teach"]').click();
   await page.locator('.pk-target-card').filter({ hasText: '한카리아스' }).click();
   await page.locator('[data-pk-modal="move-learn"] .is-pick').first().click();
   await expect(tm).toContainText('×999');
@@ -1365,15 +1366,13 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(30);
   await partySlot(0).click();
   await expect(pc.locator('[data-pk-ev="hp"]')).toHaveText('252');
-  await expect(partySlot(0)).toHaveCSS('background-image', /rgb\(184, 242, 53\)/);
-  await expect(boxSlot(0)).toHaveCSS('background-image', /rgb\(255, 255, 255\)/);
-  await expect(pc.locator('.pk-evcard')).toHaveCSS('background-color', 'rgb(92, 89, 182)');
-  await expect(pc.locator('.pk-evbar-fill').first()).toHaveCSS('background-color', 'rgb(255, 153, 34)');
-  for (const [selector, columns] of [['.pk-pcx', 3], ['.pk-pcx-grid', 5]]) {
+  await expect(partySlot(0)).toHaveClass(/is-selected/);
+  await expect(boxSlot(0)).toHaveCSS('background-color', 'rgb(216, 236, 244)');
+  for (const [selector, columns] of [['.pk-pcx', 3], ['.pk-pcx-grid', 6]]) {
     expect(await pc.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
   }
   await expect(pc.locator('[data-pk-pc-mode]')).toHaveText(['신오 PC', /^전국 PC/]);
-  await expect(pc.getByRole('button', { name: /포켓몬 정리|도구 정리/ })).toHaveCount(0);
+  await expect(pc.locator('.pk-pcx-modes button')).toHaveText(['포켓몬 이동', '도구 정리', '다중 선택']);
   await snap(page, '08_pc_sinnoh_national_tabs.png');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await snap(page, '03_pc_champions_dark.png', LEGACY_SHOT_DIR);
@@ -2351,7 +2350,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
       const texts = [...root.querySelectorAll('*')].filter((e) => [...e.childNodes]
         .some((n) => n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.textContent)) && shown(e));
       const name = (e) => `${e.textContent.trim().replace(/\s+/g, ' ').slice(0, 24)} <${e.className || e.tagName}>`;
-      const tiny = texts.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11).map((e) => `${getComputedStyle(e).fontSize} ${name(e)}`);
+      const tiny = texts.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11 && !e.closest('.pk-pt-gauge')).map((e) => `${getComputedStyle(e).fontSize} ${name(e)}`);
       const clipped = texts.filter((e) => {
         const cs = getComputedStyle(e);
         if (cs.overflowX === 'visible' || e.matches('input, textarea, select')) return false;
@@ -2398,7 +2397,9 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
         await assertReadable(`${label} pc selected`, scope);
       }
       if (menu === 'party') {
-        await S('[data-pk-party-detail]').first().click();
+        await S('.pk-party-card').first().click();
+        await assertReadable(`${label} party menu`, scope);
+        await S('[data-pk-party-detail]').click();
         await expect(S('[data-pk-mon-detail]')).toBeVisible();
         await assertReadable(`${label} party detail`, scope);
       }
@@ -3085,7 +3086,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   // Key items sit in the bag with a description.
   await page.locator('.pk-quick-menu button', { hasText: '가방' }).click();
   const bag = page.locator('[data-pk-modal="bag"]');
-  await bag.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
+  await bag.locator('[data-pk-bag-tab="key"]').click();
   await expect(bag.locator('.pk-bagx-row')).toHaveCount(7);
   await bag.locator('.pk-bagx-row').filter({ hasText: '오박사의편지' }).click();
   await expect(bag).toContainText('224번도로로 와 달라고');

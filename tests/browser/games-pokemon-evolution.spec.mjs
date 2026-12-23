@@ -119,7 +119,8 @@ test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async
     debug.openMenu('bag');
   });
   const choose = async () => {
-    await page.locator('[data-pk-bag-peek="item:rare-candy"] button').click();
+    await page.locator('[data-pk-bag-peek="item:rare-candy"]').click();
+    await page.locator('[data-pk-bag-act="use"]').click();
     await page.locator('.pk-target-card').first().click();
     await expect(page.locator('[data-pk-modal="evolution-choice"]')).toBeVisible();
   };

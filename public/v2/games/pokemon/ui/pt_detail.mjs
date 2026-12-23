@@ -5,12 +5,11 @@ import { getLearnablePastMoves, remindMove, withJosa } from '../engine/story.mjs
 import { statNature } from '../engine/pokemon.mjs';
 import { RIBBONS, ribbonsOf } from '../engine/resort.mjs';
 import {
-  CATEGORY_KO,
   MARK_GLYPHS,
   MARK_KO,
   STAT_FULL_KO,
   STAT_META,
-  attachDrag,
+  assetUrl,
   calcExpProgress,
   clampInt,
   createNotice,
@@ -18,84 +17,78 @@ import {
   el,
   fluidSprite,
   formatNature,
-  genderBadge,
   getAbility,
   getItem,
   getMove,
   getNatureObj,
   getSpecies,
-  getTypeKo,
   heldItemOf,
   holdableBagItems,
-  hpFillClass,
   iconBagPlaceholder,
   isEggMon,
   itemImg,
   lvText,
-  monHp,
   monKey,
   monName,
   monSprite,
   natureArrow,
   natureMark,
   regionNameKo,
-  shinyStar,
-  statIcon,
   statValue,
-  statusPill,
-  typeBadge,
   typeIcon,
 } from './menu_kit.mjs';
+import { ptBall, ptButton, ptCategory, ptExpBar, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
+
+/** One framed card of the summary: coloured title bar, then its content. `part` names it for styles and scrolling. */
+function section(part, title, extra, children) {
+  return el('section', { className: `pk-mdv-card is-${part}`, dataset: { pkPart: part } }, [
+    el('div', { className: 'pk-mdv-bar' }, [el('h3', { text: title }), extra]),
+    children,
+  ]);
+}
+
+const gauge = (cls, pct) => el('span', { className: `pk-ivev-bar ${cls}`, 'aria-hidden': 'true' }, [el('i', { style: { width: `${Math.max(0, Math.min(100, pct))}%` } })]);
 
 /**
- * Full stat table for the detail view, four columns per stat:
- * 종족값 (base) · 실수치 (+ nature arrow) · 개체값 IV 0..31 (mint bar, 31 = gold V) · 노력치 EV 0..252 (orange bar).
+ * The stat card: totals in the title bar, the HP bar, then one row per stat with
+ * 종족값 (base) · 실수치 (with the nature arrow) · 개체값 IV 0..31 (31 = gold) · 노력치 EV 0..252 (252 = orange).
  */
-function ivEvTable(db, mon) {
+function statCard(db, mon) {
   const nature = getNatureObj(db, statNature(mon));
   const base = getSpecies(db, monKey(mon))?.baseStats || {};
-  const ivs = mon?.ivs || {};
-  const evs = mon?.evs || {};
-  let bst = 0;
-  let ivTotal = 0;
-  let evTotal = 0;
-  const bar = (cls, pct) => el('span', { className: `pk-ivev-bar ${cls}` }, [el('span', { style: { width: `${Math.max(0, Math.min(100, pct))}%` } })]);
+  const sum = { bst: 0, iv: 0, ev: 0 };
   const rows = STAT_META.map(([key]) => {
     const b = Math.max(0, Math.floor(Number(base[key]) || 0));
-    const iv = clampInt(ivs[key], IV_MAX);
-    const ev = clampInt(evs[key], EV_STAT_MAX);
-    bst += b;
-    ivTotal += iv;
-    evTotal += ev;
+    const iv = clampInt(mon?.ivs?.[key], IV_MAX);
+    const ev = clampInt(mon?.evs?.[key], EV_STAT_MAX);
+    sum.bst += b;
+    sum.iv += iv;
+    sum.ev += ev;
+    const mark = natureMark(nature, key);
     return el('div', { className: 'pk-ivev-row', dataset: { pkStat: key } }, [
-      el('span', { className: 'pk-ivev-label' }, [statIcon(key), el('span', { text: STAT_FULL_KO[key] })]),
-      el('span', { className: `pk-ivev-base ${b >= 100 ? 'is-high' : b < 50 ? 'is-low' : ''}`, dataset: { pkBase: key }, text: String(b) }),
-      el('span', { className: 'pk-ivev-val' }, [natureArrow(natureMark(nature, key)), el('strong', { dataset: { pkStatVal: key }, text: String(statValue(mon, key)) })]),
+      el('span', { className: `pk-ivev-label ${mark ? `is-${mark}` : ''}` }, [STAT_FULL_KO[key], natureArrow(mark)]),
+      el('span', { className: 'pk-ivev-n', dataset: { pkBase: key }, text: String(b) }),
+      el('strong', { className: 'pk-ivev-n', dataset: { pkStatVal: key }, text: String(statValue(mon, key)) }),
       el('span', { className: 'pk-ivev-cell' }, [
-        el('span', { className: `pk-ivev-num pk-iv-num ${iv === IV_MAX ? 'is-max' : ''}`, dataset: { pkIv: key }, title: iv === IV_MAX ? '최고 (31)' : null, text: String(iv) }),
-        iv === IV_MAX ? el('span', { className: 'pk-iv-v', 'aria-hidden': 'true', text: 'V' }) : null,
-        bar('is-iv', (iv / IV_MAX) * 100),
+        el('span', { className: `pk-ivev-n pk-iv-num ${iv === IV_MAX ? 'is-max' : ''}`, dataset: { pkIv: key }, title: iv === IV_MAX ? '최고 (31)' : null, text: String(iv) }),
+        gauge('is-iv', (iv / IV_MAX) * 100),
       ]),
       el('span', { className: 'pk-ivev-cell' }, [
-        el('span', { className: 'pk-ivev-num pk-ev-num', dataset: { pkEv: key }, text: String(ev) }),
-        bar('is-ev', (ev / EV_STAT_MAX) * 100),
+        el('span', { className: `pk-ivev-n pk-ev-num ${ev === EV_STAT_MAX ? 'is-max' : ''}`, dataset: { pkEv: key }, title: ev === EV_STAT_MAX ? '최고 (252)' : null, text: String(ev) }),
+        gauge('is-ev', (ev / EV_STAT_MAX) * 100),
       ]),
     ]);
   });
-  const head = (main, sub) => el('span', { className: 'pk-ivev-h' }, [main, sub ? el('small', { text: sub }) : null]);
-  return el('div', { className: 'pk-ivev', dataset: { pkIvev: '1' } }, [
-    el('div', { className: 'pk-ivev-row is-head' }, [
-      head('능력치'),
-      head('종족값'),
-      head('실수치'),
-      head('개체값 (IV)', '0~31'),
-      head('노력치 (EV)', '0~252'),
-    ]),
-    ...rows,
-    el('div', { className: 'pk-ivev-total' }, [
-      el('span', { dataset: { pkTotal: 'bst' } }, ['종족값 합계 (BST) ', el('strong', { text: String(bst) })]),
-      el('span', { dataset: { pkTotal: 'iv' } }, ['개체값 합계 ', el('strong', { text: String(ivTotal) }), ` / ${IV_MAX * 6}`]),
-      el('span', { dataset: { pkTotal: 'ev' } }, ['노력치 합계 ', el('strong', { text: String(evTotal) }), ` / ${EV_TOTAL_MAX}`]),
+  const total = (id, label, value, max) => el('span', { dataset: { pkTotal: id } }, [`${label} `, el('strong', { text: String(value) }), max ? ` / ${max}` : null]);
+  return section('stats', '능력', el('div', { className: 'pk-mdv-totals' }, [
+    total('bst', '종족값 합 (BST)', sum.bst),
+    total('iv', '개체값 합', sum.iv, IV_MAX * 6),
+    total('ev', '노력치 합', sum.ev, EV_TOTAL_MAX),
+  ]), [
+    el('div', { className: 'pk-mdv-hp' }, [ptHpBar(mon)]),
+    el('div', { className: 'pk-ivev', dataset: { pkIvev: '1' } }, [
+      el('div', { className: 'pk-ivev-row is-head' }, ['능력치', '종족값', '실수치', '개체값 (IV)', '노력치 (EV)'].map((text) => el('span', { text }))),
+      ...rows,
     ]),
   ]);
 }
@@ -103,9 +96,14 @@ function ivEvTable(db, mon) {
 // Move row → its Pokémon (move drags only ever land on rows of the same Pokémon).
 const moveRowMon = new WeakMap();
 
+/** Short effect text of a move: the part after the type / power / PP summary. */
+const moveEffect = (info) => String(info?.descKo || '').split(' | ')[1] || '';
+const moveNumbers = (info) => `위력 ${info?.power || '-'} · 명중 ${info?.accuracy && info.accuracy !== true ? info.accuracy : '-'}`;
+
 /**
  * The 4 move rows. With `canDrag` every row is a drag source + drop target (`data-pk-drop-area="move"`):
  * a mouse drags the whole row, touch starts on the `⋮⋮` handle so the list still scrolls.
+ * `variant: 'detail'` is the move card of the summary, `'pc'` the short bar of the PC preview.
  */
 export function moveList(db, mon, { canDrag = false, variant = 'pc' } = {}) {
   const raw = Array.isArray(mon?.moves) ? mon.moves : [];
@@ -117,21 +115,27 @@ export function moveList(db, mon, { canDrag = false, variant = 'pc' } = {}) {
     const info = getMove(db, slug);
     const maxPp = Number(entry?.maxPp ?? info?.pp ?? 0);
     const pp = Number(entry?.pp ?? maxPp);
+    const name = el('span', { className: 'pk-mvrow-name', text: info?.nameKo || slug });
+    const grip = drag ? el('span', { className: 'pk-mvrow-grip', title: '끌어서 순서 바꾸기', 'aria-hidden': 'true', dataset: { pkGrip: '1' }, text: '⋮⋮' }) : null;
+    const effect = moveEffect(info);
     const row = el('div', {
       className: `pk-mvrow ${drag ? 'is-drag' : ''}`,
       role: 'listitem',
       title: info?.descKo || null,
       dataset: { pkDropArea: 'move', pkMove: idx, pkMoveSlug: slug, pkDrag: drag ? '1' : null },
-    }, [
-      drag ? el('span', { className: 'pk-mvrow-grip', title: '끌어서 순서 바꾸기', 'aria-hidden': 'true', dataset: { pkGrip: '1' }, text: '⋮⋮' }) : null,
-      typeIcon(db, info?.type),
+    }, variant === 'detail' ? [
+      el('span', { className: 'pk-mvrow-kind' }, [info?.type ? ptType(db, info.type) : null, ptCategory(info?.category)]),
       el('span', { className: 'pk-mvrow-main' }, [
-        el('span', { className: 'pk-mvrow-name', text: info?.nameKo || slug }),
-        variant === 'detail'
-          ? el('span', { className: 'pk-mvrow-meta', text: `${getTypeKo(db, info?.type)} · ${CATEGORY_KO[info?.category] || '-'} · 위력 ${info?.power ?? '-'} · 명중 ${info?.accuracy ?? '-'}` })
-          : null,
+        el('span', { className: 'pk-mvrow-top' }, [name, el('span', { className: 'pk-mvrow-meta', text: moveNumbers(info) })]),
+        effect ? el('span', { className: 'pk-mvrow-desc', text: effect }) : null,
       ]),
-      el('span', { className: 'pk-mvrow-pp' }, [variant === 'detail' ? el('small', { text: 'PP' }) : null, `${pp}/${maxPp}`]),
+      el('span', { className: 'pk-mvrow-pp' }, [el('small', { text: 'PP' }), `${pp}/${maxPp}`]),
+      grip,
+    ] : [
+      grip,
+      typeIcon(db, info?.type),
+      el('span', { className: 'pk-mvrow-main' }, [name]),
+      el('span', { className: 'pk-mvrow-pp' }, [`${pp}/${maxPp}`]),
     ]);
     moveRowMon.set(row, mon);
     list.appendChild(row);
@@ -156,25 +160,60 @@ export function acceptsMoveDrop(data, area) {
   return area.dataset.pkDropArea === 'move' && moveRowMon.get(area) === data.mon && Number(area.dataset.pkMove) !== data.idx;
 }
 
-/** Ribbon badges in the detail view (none = no line). */
-function ribbonFact(rs, mon) {
-  const list = ribbonsOf(rs, mon);
-  if (!list.length) return null;
-  return el('div', { className: 'pk-mdv-fact is-wide', style: { alignItems: 'center' }, dataset: { pkDetail: 'ribbons' } }, [
-    el('span', { text: '리본' }),
-    el('div', { className: 'pk-ribbons' }, list.map((r) => el('span', { className: 'pk-pill', title: r.descKo, dataset: { pkRibbonBadge: r.id } }, [
-      el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-21 * RIBBONS.indexOf(r)}px 0` } }), r.nameKo,
-    ]))),
+/** Slate title bar of the layer: ball, name, gender, level, shiny star, status · section icons · close. */
+function detailHead(db, mon, onClose) {
+  const egg = isEggMon(mon);
+  const icons = egg ? [0] : [0, 2, 4, 6];
+  return el('div', { className: 'pk-mdv-head' }, [
+    ptBall(),
+    el('div', { className: 'pk-mdv-title' }, [
+      el('strong', { className: 'pk-mdv-name', text: egg ? '알' : monName(db, mon) }),
+      egg ? null : ptGender(mon.gender),
+      egg ? null : el('span', { className: 'pk-mdv-lv', text: lvText(mon) }),
+      egg ? null : ptShiny(mon),
+      egg ? null : ptStatus(mon.status),
+    ]),
+    el('span', { className: 'pk-mdv-tabs', 'aria-hidden': 'true' }, icons.map((i) => el('i', {
+      style: { backgroundImage: `url("${assetUrl('ui/summary/tabs.png')}")`, backgroundPosition: `0 ${-32 * i}px` },
+    }))),
+    ptButton('닫기', { dataset: { pkPc: 'detail-close', pkDetail: 'close' }, onClick: onClose }),
+  ]);
+}
+
+/** Striped stage with the front sprite standing on its shadow. */
+function portrait(db, mon) {
+  const big = fluidSprite(monSprite(db, mon, 'front', 96), 'pk-mdv-big');
+  if (big instanceof HTMLImageElement) big.decoding = 'sync';
+  return el('div', { className: 'pk-mdv-stage' }, [big]);
+}
+
+function eggDetail(db, mon, whereKo) {
+  const max = Math.max(1, Number(mon.eggStepsMax) || Number(mon.eggStepsLeft) || 1);
+  const left = Math.max(0, Math.min(max, Number(mon.eggStepsLeft) || 0));
+  const pct = Math.round(((max - left) / max) * 100);
+  return el('div', { className: 'pk-mdv is-egg', dataset: { pkMonDetail: '1', pkEgg: '1' } }, [
+    el('div', { className: 'pk-mdv-card is-look' }, [
+      portrait(db, mon),
+      whereKo ? el('div', { className: 'pk-mdv-no' }, [el('span', { text: whereKo })]) : null,
+    ]),
+    section('egg', '알의 상태', null, el('div', { className: 'pk-mdv-eggbox' }, [
+      el('p', { className: 'pk-mdv-egg-line', dataset: { pkEggLine: '1' }, text: eggHatchLine(mon) }),
+      el('div', { className: 'pk-mdv-steps' }, [
+        el('span', { text: '부화까지 남은 걸음' }),
+        el('strong', { dataset: { pkEggSteps: left }, text: left.toLocaleString('ko-KR') }),
+        el('span', { className: 'pk-mdv-egg-bar', role: 'img', 'aria-label': `부화 진행 ${pct}%` }, [el('i', { style: { width: `${pct}%` } })]),
+      ]),
+      el('p', { text: '배틀하거나 도로를 이동하면 조금씩 부화에 가까워져요.' }),
+    ])),
   ]);
 }
 
 /**
- * 통합 포켓몬 상세 — the one detail view opened by the party modal's `상세보기` and the PC's `상세 보기`.
- * Identity, HP / EXP, nature, ability + description, 6 markings, held item give / take,
- * the 4-column stat table (종족값 · 실수치 · IV · EV) and the draggable move list.
+ * 포켓몬 상세 — everything on one page, no tabs. Left: portrait, number, types, markings, held item, EXP, nature,
+ * friendship, ribbons. Right: stats (종족값 · 실수치 · IV · EV), ability, draggable moves with the move reminder.
  * Edits go straight to `regionState` through `loc` (party / box); `onEdited(msg)` saves and repaints,
  * `onRefuse(reason)` reports a refusal. Bank Pokémon and `canEdit: false` are read only.
- * An egg shows only its art and a hatch hint.
+ * An egg shows only its art and how far it is from hatching.
  */
 export function renderPokemonDetail(db, regionState, mon, {
   loc = null,
@@ -189,35 +228,16 @@ export function renderPokemonDetail(db, regionState, mon, {
   onRefuse,
 } = {}) {
   const rs = regionState;
-  if (isEggMon(mon)) {
-    const max = Math.max(1, Number(mon.eggStepsMax) || Number(mon.eggStepsLeft) || 1);
-    const left = Math.max(0, Number(mon.eggStepsLeft) || 0);
-    const pct = Math.round(((max - left) / max) * 100);
-    return el('div', { className: 'pk-mdv is-egg', dataset: { pkMonDetail: '1', pkEgg: '1' } }, [
-      el('div', { className: 'pk-mdv-egg' }, [
-        el('div', { className: 'pk-mdv-sprite is-egg' }, [fluidSprite(monSprite(db, mon, 'front', 96), 'pk-mdv-big')]),
-        el('strong', { className: 'pk-mdv-name', text: '알' }),
-        whereKo ? el('span', { className: 'pk-xs pk-muted', text: whereKo }) : null,
-        el('p', { className: 'pk-mdv-egg-line', dataset: { pkEggLine: '1' }, text: eggHatchLine(mon) }),
-        el('div', { className: 'pk-mdv-egg-bar', role: 'img', 'aria-label': `부화 진행 ${pct}%` }, [
-          el('span', { style: { width: `${pct}%` } }),
-        ]),
-        el('span', { className: 'pk-xs pk-muted', text: '배틀하거나 도로를 이동하면 조금씩 부화에 가까워져요.' }),
-      ]),
-    ]);
-  }
+  if (isEggMon(mon)) return eggDetail(db, mon, whereKo);
 
   const sp = getSpecies(db, monKey(mon));
   const abilitySlug = mon.ability || sp?.abilities?.[0] || null;
   const ability = getAbility(db, abilitySlug);
   const editable = canEdit && Boolean(loc) && loc.area !== 'bank';
   const refuse = (reason) => onRefuse?.(reason || '지금은 할 수 없어요.');
-  const big = fluidSprite(monSprite(db, mon, 'front', 96), 'pk-mdv-big');
-  if (big instanceof HTMLImageElement) big.decoding = 'sync';
-
   const exp = calcExpProgress(db, mon);
-  const { cur, max, pct } = monHp(mon);
   const happy = Math.max(0, Math.min(255, Number(mon.happiness ?? sp?.baseHappiness ?? 70)));
+  const ribbons = ribbonsOf(rs, mon);
 
   const marks = el('div', { className: 'pk-mdv-marks', role: 'group', 'aria-label': '마킹' }, MARK_GLYPHS.map((g, i) => el('button', {
     type: 'button',
@@ -241,18 +261,17 @@ export function renderPokemonDetail(db, regionState, mon, {
 
   const held = heldItemOf(db, mon);
   const bagItems = editable && giving ? holdableBagItems(db, rs) : [];
-  const heldBox = el('div', { className: 'pk-mdv-held', dataset: { pkDetailHeld: held?.slug || '' } }, [
+  const heldBox = section('held', '지닌 도구', null, el('div', { className: 'pk-mdv-held', dataset: { pkDetailHeld: held?.slug || '' } }, [
     el('div', { className: 'pk-mdv-held-row' }, [
-      held ? itemImg(held, 26) : iconBagPlaceholder(20),
+      el('span', { className: 'pk-mdv-held-icon' }, [held ? itemImg(held, 24) : iconBagPlaceholder(20)]),
       el('div', { className: 'pk-mdv-held-text' }, [
-        el('strong', { text: held ? held.nameKo : '지닌 도구 없음' }),
-        el('span', { className: 'pk-xs pk-muted', text: held?.effectKo || '가방의 지닌 도구·열매를 지니게 할 수 있어요.' }),
+        el('strong', { text: held ? held.nameKo : '없음' }),
+        el('span', { text: held ? held.effectKo || '' : '가방의 지닌 도구·열매를 지니게 할 수 있어요.' }),
       ]),
-      editable && held ? el('button', {
-        type: 'button',
-        className: 'pk-btn pk-btn-sm',
+    ]),
+    editable ? el('div', { className: 'pk-mdv-held-btns' }, [
+      held ? ptButton('빼기', {
         dataset: { pkDetail: 'take-item' },
-        text: '빼기',
         onClick: () => {
           const res = takeHeldItem(rs, loc, { devMode });
           if (!res.ok) {
@@ -262,16 +281,14 @@ export function renderPokemonDetail(db, regionState, mon, {
           onEdited?.(`${withJosa(getItem(db, res.itemId)?.nameKo || res.itemId, '을', '를')} 가방에 넣었어요.`);
         },
       }) : null,
-      editable ? el('button', {
-        type: 'button',
-        className: `pk-btn pk-btn-sm ${giving ? '' : 'pk-btn-primary'}`,
+      ptButton(giving ? '접기' : (held ? '바꾸기' : '주기'), {
+        tone: giving ? '' : 'main',
         'aria-expanded': String(Boolean(giving)),
         dataset: { pkDetail: 'give-item' },
-        text: giving ? '닫기' : (held ? '바꾸기' : '주기'),
         onClick: () => onToggleGiving?.(),
-      }) : null,
-    ]),
-    editable && giving ? el('div', { className: 'pk-mdv-bag' }, bagItems.length
+      }),
+    ]) : null,
+    editable && giving ? el('div', { className: 'pk-mdv-bag pk-pt-scroll' }, bagItems.length
       ? bagItems.map(({ slug, cnt, item }) => el('button', {
         type: 'button',
         className: 'pk-mdv-bagrow',
@@ -286,9 +303,9 @@ export function renderPokemonDetail(db, regionState, mon, {
           onToggleGiving?.(false);
           onEdited?.(`${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
         },
-      }, [itemImg(item, 20), el('span', { text: item.nameKo }), el('span', { className: 'pk-muted', text: `×${cnt}` })]))
-      : [el('div', { className: 'pk-xs pk-muted', style: { padding: '6px' }, text: '가방에 지니게 할 도구가 없어요.' })]) : null,
-  ]);
+      }, [itemImg(item, 24), el('span', { text: item.nameKo }), el('span', { text: `× ${cnt}` })]))
+      : [el('p', { text: '가방에 지니게 할 도구가 없어요.' })]) : null,
+  ]));
 
   // 기술 떠올리기: any level-up move up to now, free, right where the moves are.
   const pastMoves = editable ? getLearnablePastMoves(db, mon) : [];
@@ -304,88 +321,73 @@ export function renderPokemonDetail(db, regionState, mon, {
   };
   const moveChoice = (slug, note, data, onClick) => {
     const info = getMove(db, slug);
-    return el('button', { type: 'button', className: 'pk-fac-move', title: info?.descKo || '', dataset: data, onClick }, [
-      typeIcon(db, info?.type),
-      el('span', { className: 'pk-fac-move-name', text: info?.nameKo || slug }),
-      el('span', { className: 'pk-xs pk-muted', text: note(info) }),
+    return el('button', { type: 'button', className: 'pk-mdv-pick', title: info?.descKo || '', dataset: data, onClick }, [
+      el('span', { className: 'pk-mvrow-kind' }, [info?.type ? ptType(db, info.type) : null, ptCategory(info?.category)]),
+      el('strong', { text: info?.nameKo || slug }),
+      el('span', { text: note(info) }),
     ]);
   };
   const remindBox = editable ? el('div', { className: 'pk-mdv-remind' }, [
-    el('button', {
-      type: 'button',
-      className: 'pk-btn pk-btn-sm',
+    ptButton(reminding ? '떠올리기 접기' : pastMoves.length ? '기술 떠올리기' : '떠올릴 기술 없음', {
+      tone: reminding ? '' : 'mint',
       disabled: !pastMoves.length && !reminding,
       'aria-expanded': String(Boolean(reminding)),
       dataset: { pkDetail: 'remind' },
-      text: reminding ? '닫기' : pastMoves.length ? '기술 떠올리기' : '떠올릴 기술 없음',
       onClick: () => onReminding?.(reminding ? null : {}),
     }),
-    swapping ? el('div', { className: 'pk-row-between pk-xs' }, [
+    swapping ? el('div', { className: 'pk-mdv-forget' }, [
       el('strong', { text: `${swapping.nameKo} 대신 잊을 기술` }),
-      el('button', { type: 'button', className: 'pk-btn pk-btn-sm', text: '다시 고르기', onClick: () => onReminding?.({}) }),
+      ptButton('다시 고르기', { onClick: () => onReminding?.({}) }),
     ]) : null,
-    swapping ? el('div', { className: 'pk-fac-moves' }, mon.moves.map((mv, i) => moveChoice(mv.slug, () => '잊고 배우기', { pkForget: i },
+    swapping ? el('div', { className: 'pk-mdv-picks' }, mon.moves.map((mv, i) => moveChoice(mv.slug, () => '잊고 배우기', { pkForget: i },
       () => remind(swapping.slug, i)))) : null,
-    reminding && !swapping ? el('div', { className: 'pk-fac-moves' }, pastMoves.length
-      ? pastMoves.map((m) => moveChoice(m.slug, (info) => `${m.level ? `Lv.${m.level}` : '진화 기술'} · ${CATEGORY_KO[info?.category] || '-'} · 위력 ${info?.power ?? '-'}`, { pkRemind: m.slug },
+    reminding && !swapping ? el('div', { className: 'pk-mdv-picks' }, pastMoves.length
+      ? pastMoves.map((m) => moveChoice(m.slug, (info) => `${m.level ? `Lv.${m.level}` : '진화 기술'} · 위력 ${info?.power || '-'}`, { pkRemind: m.slug },
         () => ((mon.moves || []).length < 4 ? remind(m.slug, null) : onReminding?.({ slug: m.slug }))))
-      : [el('span', { className: 'pk-xs pk-muted', text: '떠올릴 수 있는 기술을 모두 알고 있어요.' })]) : null,
+      : [el('p', { text: '떠올릴 수 있는 기술을 모두 알고 있어요.' })]) : null,
   ]) : null;
 
   const canDrag = editable && (mon.moves || []).length > 1;
+  const fact = (label, value, props = {}) => el('div', { className: 'pk-mdv-fact', ...props }, [el('span', { text: label }), el('div', {}, value)]);
   return el('div', { className: 'pk-mdv', dataset: { pkMonDetail: '1' } }, [
-    el('div', { className: 'pk-mdv-top' }, [
-      el('div', { className: 'pk-mdv-sprite' }, [big]),
-      el('div', { className: 'pk-mdv-id' }, [
-        el('span', { className: 'pk-xs pk-muted', text: [sp?.dexId ? `전국 No.${String(sp.dexId).padStart(3, '0')}` : '', whereKo].filter(Boolean).join(' · ') }),
-        el('div', { className: 'pk-row', style: { gap: '5px', flexWrap: 'nowrap', minWidth: '0' } }, [
-          el('strong', { className: 'pk-mdv-name' }, [monName(db, mon), shinyStar(mon)]),
-          genderBadge(mon.gender),
-          el('span', { className: 'pk-pill', text: lvText(mon) }),
-          statusPill(mon.status),
+    el('div', { className: 'pk-mdv-col' }, [
+      el('div', { className: 'pk-mdv-card is-look' }, [
+        portrait(db, mon),
+        el('div', { className: 'pk-mdv-no' }, [
+          el('strong', { text: sp?.dexId ? `No.${String(sp.dexId).padStart(3, '0')}` : 'No.---' }),
+          ...(sp?.types || []).map((t) => ptType(db, t)),
+          whereKo ? el('span', { text: whereKo }) : null,
         ]),
-        el('div', { className: 'pk-row', style: { gap: '4px' } }, (sp?.types || []).map((t) => typeBadge(db, t))),
-        el('div', { className: 'pk-mdv-meters' }, [
-          el('div', { className: 'pk-mdv-meter' }, [
-            el('span', { className: 'pk-mdv-meter-k', text: 'HP' }),
-            el('div', { className: 'pk-hp-track' }, [el('div', { className: `pk-hp-fill ${hpFillClass(pct)}`, style: { width: `${pct}%` } })]),
-            el('span', { className: 'pk-mdv-meter-v', text: `${cur}/${max}` }),
-          ]),
-          el('div', { className: 'pk-mdv-meter', dataset: { pkDetail: 'exp' } }, [
-            el('span', { className: 'pk-mdv-meter-k', text: 'EXP' }),
-            el('div', { className: 'pk-bar-track' }, [el('div', { className: 'pk-bar-fill pk-exp-fill', style: { width: `${exp.pct}%` } })]),
-            el('span', { className: 'pk-mdv-meter-v', text: exp.isMax ? 'MAX' : `다음 Lv.까지 ${Math.max(0, exp.need - exp.cur).toLocaleString('ko-KR')}` }),
-          ]),
-        ]),
-      ]),
-    ]),
-    el('div', { className: 'pk-mdv-facts' }, [
-      el('div', { className: 'pk-mdv-fact' }, [el('span', { text: '성격' }), el('strong', { text: formatNature(db, statNature(mon)) }),
-        mon.mint ? el('small', { className: 'pk-muted', text: `민트 효과 · 원래 성격 ${getNatureObj(db, mon.nature)?.name_ko || '-'}` }) : null]),
-      el('div', { className: 'pk-mdv-fact' }, [el('span', { text: '친밀도' }), el('strong', { text: `${happy} / 255` })]),
-      el('div', { className: 'pk-mdv-fact is-wide', dataset: { pkDetail: 'ability' } }, [
-        el('span', { text: '특성' }),
-        el('strong', { text: ability?.nameKo || abilitySlug || '-' }),
-        el('small', { className: 'pk-muted', text: ability?.descKo || '' }),
-      ]),
-      el('div', { className: 'pk-mdv-fact is-wide' }, [
-        el('span', { text: '마킹' }),
         marks,
       ]),
-      ribbonFact(rs, mon),
-      el('div', { className: 'pk-mdv-fact is-wide' }, [
-        el('span', { text: '만난 곳' }),
-        el('strong', { text: `${mon.metLocation || regionNameKo(mon.originRegion || rs?.regionId || 'sinnoh')}${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}` }),
+      el('div', { className: 'pk-mdv-card is-facts' }, [
+        el('div', { className: 'pk-mdv-exp', dataset: { pkDetail: 'exp' } }, [
+          ptExpBar(exp.pct),
+          el('span', { text: exp.isMax ? '최고 레벨이에요' : `다음 레벨까지 ${Math.max(0, exp.need - exp.cur).toLocaleString('ko-KR')}` }),
+        ]),
+        fact('성격', [
+          el('strong', { text: formatNature(db, statNature(mon)) }),
+          mon.mint ? el('small', { text: `민트 효과 · 원래 성격 ${getNatureObj(db, mon.nature)?.name_ko || '-'}` }) : null,
+        ]),
+        fact('친밀도', [el('strong', { text: `${happy} / 255` })]),
+        fact('만난 곳', [el('strong', { text: `${mon.metLocation || regionNameKo(mon.originRegion || rs?.regionId || 'sinnoh')}${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}` })]),
+        ribbons.length ? fact('리본', [el('div', { className: 'pk-ribbons' }, ribbons.map((r) => el('span', { className: 'pk-mdv-ribbon', title: r.descKo, dataset: { pkRibbonBadge: r.id } }, [
+          el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-21 * RIBBONS.indexOf(r)}px 0` } }), r.nameKo,
+        ])))], { dataset: { pkDetail: 'ribbons' } }) : null,
+      ]),
+      heldBox,
+    ]),
+    el('div', { className: 'pk-mdv-col' }, [
+      statCard(db, mon),
+      el('div', { className: 'pk-mdv-card is-ability', dataset: { pkDetail: 'ability', pkPart: 'ability' } }, [
+        el('div', { className: 'pk-mdv-abil' }, [el('span', { text: '특성' }), el('strong', { text: ability?.nameKo || abilitySlug || '-' })]),
+        ability?.descKo ? el('p', { text: ability.descKo }) : null,
+      ]),
+      section('moves', '지닌 기술', canDrag ? el('span', { className: 'pk-mdv-hint', text: '끌어서 순서 바꾸기' }) : null, [
+        moveList(db, mon, { canDrag, variant: 'detail' }),
+        remindBox,
       ]),
     ]),
-    heldBox,
-    ivEvTable(db, mon),
-    el('div', { className: 'pk-row-between pk-xs' }, [
-      el('strong', { text: '기술' }),
-      canDrag ? el('span', { className: 'pk-muted', text: '⋮⋮ 끌어서 순서 바꾸기 · 배틀 기술 순서도 함께 바뀌어요' }) : null,
-    ]),
-    moveList(db, mon, { canDrag, variant: 'detail' }),
-    remindBox,
   ]);
 }
 
@@ -425,7 +427,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
     const keep = oldCard?.scrollTop || 0;
     if (!layer) {
       layer = el('div', {
-        className: 'pk-pcx-confirm pk-pcx-layer pk-pkd-layer',
+        className: 'pk-pcx-layer pk-pkd-layer',
         role: 'dialog',
         'aria-modal': 'true',
         'aria-label': '포켓몬 상세',
@@ -437,17 +439,8 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
       layerNotice = createNotice(layer);
       root.appendChild(layer);
     }
-    const next = el('div', { className: 'pk-pcx-layer-card' }, [
-      el('div', { className: 'pk-row-between' }, [
-        el('strong', { text: '상세 보기' }),
-        el('button', {
-          type: 'button',
-          className: 'pk-btn pk-btn-sm',
-          dataset: { pkPc: 'detail-close', pkDetail: 'close' },
-          text: '닫기',
-          onClick: close,
-        }),
-      ]),
+    const next = el('div', { className: 'pk-pcx-layer-card pk-pt pk-pt-scroll' }, [
+      detailHead(db, mon, close),
       renderPokemonDetail(db, regionState, mon, {
         loc,
         whereKo: whereOf?.(loc) || '',
@@ -476,13 +469,24 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
     next.scrollTop = keep;
   }
 
+  /** Scrolls the card (never the page) until `selector` sits right under the title bar. */
+  function showPart(selector) {
+    const card = layer?.querySelector('.pk-pcx-layer-card');
+    const part = card?.querySelector(selector);
+    if (!part) return;
+    const head = card.querySelector('.pk-mdv-head').getBoundingClientRect();
+    card.scrollTop += part.getBoundingClientRect().top - head.bottom - 8;
+  }
+
   return {
-    open(next, { remind = false } = {}) {
+    /** `remind` opens the move reminder list, `giving` the list of items to hold. */
+    open(next, { remind = false, giving: give = false } = {}) {
       mon = next;
-      giving = false;
+      giving = give;
       reminding = remind ? {} : null;
       paint();
-      if (remind) layer?.querySelector('.pk-mdv-remind')?.scrollIntoView({ block: 'start' });
+      if (remind) showPart('.pk-mdv-remind');
+      else if (give) showPart('[data-pk-part="held"]');
     },
     close,
     paint,

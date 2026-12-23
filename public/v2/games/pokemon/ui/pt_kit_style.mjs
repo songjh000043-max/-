@@ -63,15 +63,15 @@ export const PT_KIT_CSS = String.raw`
   cursor: pointer;
   touch-action: manipulation;
 }
-.game-host[data-game="pokemon"] .pk-pt-btn.is-main { background: linear-gradient(#58b0c8 50%, #3890a8 50%); box-shadow: inset 0 0 0 1px #a8e0f0, 0 2px 0 rgba(8, 20, 28, 0.35); color: #fff; text-shadow: 1px 1px 0 #184858; }
+.game-host[data-game="pokemon"] .pk-pt-btn.is-main { background: linear-gradient(#307c94 50%, #286c84 50%); box-shadow: inset 0 0 0 1px #88c8dc, 0 2px 0 rgba(8, 20, 28, 0.35); color: #fff; text-shadow: 1px 1px 0 #184858; }
 .game-host[data-game="pokemon"] .pk-pt-btn.is-mint { background: linear-gradient(#e0f8d8 50%, #c0e8b8 50%); border-color: #386848; color: #184028; }
-.game-host[data-game="pokemon"] .pk-pt-btn.is-warn { background: linear-gradient(#d05868 50%, #a83848 50%); box-shadow: inset 0 0 0 1px #f0a0a8, 0 2px 0 rgba(8, 20, 28, 0.35); color: #fff; text-shadow: 1px 1px 0 #581820; }
+.game-host[data-game="pokemon"] .pk-pt-btn.is-warn { background: linear-gradient(#c04858 50%, #a83848 50%); box-shadow: inset 0 0 0 1px #f0a0a8, 0 2px 0 rgba(8, 20, 28, 0.35); color: #fff; text-shadow: 1px 1px 0 #581820; }
 .game-host[data-game="pokemon"] .pk-pt-btn.is-quiet { background: #e4ecf0; box-shadow: none; font-weight: 600; }
 @media (hover: hover) {
   .game-host[data-game="pokemon"] .pk-pt-btn:hover:not(:disabled) { filter: brightness(1.07); }
 }
 .game-host[data-game="pokemon"] .pk-pt-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
-.game-host[data-game="pokemon"] .pk-pt-btn:disabled { background: #a8b4bc; border-color: #586870; box-shadow: none; color: #384850; text-shadow: none; cursor: default; }
+.game-host[data-game="pokemon"] .pk-pt-btn:disabled { background: #a8b4bc; border-color: #586870; box-shadow: none; color: #384850; text-shadow: none; cursor: default; opacity: 1; }
 
 /* Message window */
 .game-host[data-game="pokemon"] .pk-pt-msg {

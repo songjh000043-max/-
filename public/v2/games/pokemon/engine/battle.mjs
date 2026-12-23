@@ -2100,6 +2100,7 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
         moveNameKo: move.nameKo,
         value: move.slug,
         charge: true,
+        away: attSide.volatile.semiInvuln,
         text: `${A} ${CHARGE_TEXT[move.slug] || '힘을 모으고 있다!'}`,
       });
       if (move.slug === 'skull-bash') applyStatStage(battle, attSideName, 'def', 1, events, false);

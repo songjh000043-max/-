@@ -900,14 +900,6 @@ export function renameBox(rs, boxIdx, name) {
   return { ok: true, boxIdx, name: clean };
 }
 
-/** Sets a box wallpaper (clamped to 1..6). */
-export function setBoxWallpaper(rs, boxIdx, wallpaperId) {
-  if (!rs || !inRange(boxIdx, PC_BOX_COUNT)) return fail(BAD_BOX_REASON);
-  ensurePC(rs);
-  rs.boxMeta[boxIdx].wallpaper = clampWallpaper(wallpaperId);
-  return { ok: true, boxIdx, wallpaper: rs.boxMeta[boxIdx].wallpaper };
-}
-
 /** Toggles one of the six markings (see MON_MARKINGS for the order). */
 export function toggleMonMarking(rs, loc, markIdx) {
   const mon = getMonAt(rs, loc);
@@ -937,10 +929,13 @@ function addToBag(rs, slug, delta) {
 // The dev bag is always ×999, so held items neither use it up nor add to it.
 const isBagInfinite = (rs, opts) => opts?.devMode === true || rs?.devMode === true;
 
+const EGG_ITEM_REASON = '알에는 도구를 지니게 할 수 없어요.';
+
 /** Gives a bag item to the Pokémon; the item it was holding goes back to the bag (`returned`). */
 export function giveHeldItem(rs, loc, itemId, opts) {
   const mon = getMonAt(rs, loc);
   if (!mon) return fail(NO_MON_REASON);
+  if (mon.isEgg) return fail(EGG_ITEM_REASON);
   if (!itemId || typeof itemId !== 'string') return fail('올바르지 않은 도구입니다.');
   const infinite = isBagInfinite(rs, opts);
   if (!infinite && !(rs.bag?.[itemId] > 0)) return fail('가방에 그 도구가 없어요.');
@@ -971,6 +966,7 @@ export function swapHeldItems(rs, locA, locB) {
   if (!a || !b) return fail(NO_MON_REASON);
   if (a === b) return fail('서로 다른 포켓몬을 선택해 주세요.');
   if (!a.heldItem && !b.heldItem) return fail('바꿀 도구가 없어요.');
+  if ((a.isEgg && b.heldItem) || (b.isEgg && a.heldItem)) return fail(EGG_ITEM_REASON);
   [a.heldItem, b.heldItem] = [b.heldItem || null, a.heldItem || null];
   return { ok: true, monA: a, monB: b };
 }

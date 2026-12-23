@@ -202,9 +202,9 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
   await shot('places-flower');
   await close();
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
-  await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
-  const row = page.locator('[data-pk-bag-peek="item:gracidea"]');
-  await row.getByRole('button', { name: '사용' }).click();
+  await page.locator('[data-pk-bag-tab="key"]').click();
+  await page.locator('[data-pk-bag-peek="item:gracidea"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
   await shot('places-gracidea');
   await page.locator('.pk-target-card', { hasText: '쉐이미' }).click();
   await expect.poll(async () => (await region()).party[1].key).toBe('shaymin-sky');

@@ -26,7 +26,8 @@ test('장막 4F 일반 구매와 가방 직접 사용, 지닌 도구 레벨업',
       rs.party = [mon];
       rs.hour = hour;
       const bag = renderBag(db, rs, { initialTab: 'held', onUseItem: id => used.push(id) });
-      bag.querySelector(`[data-pk-bag-peek="item:${slug}"] button`).click();
+      bag.querySelector(`[data-pk-bag-peek="item:${slug}"]`).click();
+      bag.querySelector('[data-pk-bag-act="use"]').click();
       bag.querySelector('.pk-target-card').click();
       mon.heldItem = slug;
       if (getLevelUpEvolutionCandidates(db, mon, rs).some(ev => ev.item === slug)) held.push(slug);

@@ -11,6 +11,7 @@ import {
 } from './assets.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo, locateOnSinnohMap } from './town_map.mjs';
+import { playFly } from './pt_fly.mjs';
 
 const QUICK_MENUS = [
   { id: 'map', label: '타운맵' },
@@ -79,6 +80,7 @@ const SCENE_CUT_HOLD_MS = 40;
 const SCENE_CUT_OUT_MS = 120;
 const SCENE_CUT_ARM_MS = 260; // ignore the click/key that started the cut
 const VS_IN_MS = 400;
+const AWAY_MS = 360; // a Pokémon leaves the field (`.pk-sprite[data-away]` in style.css)
 const BALL_SHAKE_MS = 420; // one wobble of the thrown ball (`pk-ball-shake` in style.css runs inside it)
 const BALL_SETTLE_MS = 260; // the ball lands, then the first wobble
 const NOTICE_ARM_MS = 220; // an event line ignores the tap/key that triggered it
@@ -938,7 +940,46 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
+  // --- 공중날기 -----------------------------------------------------------------
+  let flight = null;
+  let flightSwapping = false; // the destination is being drawn: its own `cancelAnimations()` leaves the flight alone
+
+  /**
+   * 공중날기: cut-in, take-off, black, landing. `onDark` draws the destination under the black (it always runs once).
+   * `fast` (speed mode) and reduced motion shorten it to a 250ms fade. Resolves false when cancelled.
+   */
+  async function playFlySequence({ mon, species, nameKo, destNameKo, playerGender, fast = false, onDark } = {}) {
+    flight?.cancel();
+    cancelPendingOverlays();
+    if (globalThis.__pkFastAnim) {
+      onDark?.();
+      return true;
+    }
+    // Only the stage reacts (a tap ends the flight early); the menus and controls wait.
+    const waiting = [...root.children].filter((node) => !node.contains(stageEl) && !node.inert);
+    for (const node of waiting) node.inert = true;
+    const run = playFly(stageEl, {
+      mon, species, nameKo, destNameKo, playerGender, short: fast || isFastAnim(),
+      onDark: () => {
+        flightSwapping = true;
+        try {
+          onDark?.();
+        } finally {
+          flightSwapping = false;
+        }
+      },
+    });
+    flight = run;
+    try {
+      return await run.done;
+    } finally {
+      if (flight === run) flight = null;
+      for (const node of waiting) node.inert = false;
+    }
+  }
+
   function cancelAnimations() {
+    if (!flightSwapping) flight?.cancel();
     animToken += 1;
     for (const [id, resolve] of activeTimers) {
       clearTimeout(id);
@@ -1118,7 +1159,7 @@ export function createStageUI(host, callbacks = {}) {
       apply();
       return;
     }
-    if (isFastAnim() || speedOn || !stageEl.isConnected || sceneCutEl.classList.contains('is-on')
+    if (flightSwapping || isFastAnim() || speedOn || !stageEl.isConnected || sceneCutEl.classList.contains('is-on')
       || !canAnimateNode(stageEl)) {
       if (xfHolds.size || xfGhost || textHold) finishTransition();
       apply();
@@ -2022,6 +2063,8 @@ export function createStageUI(host, callbacks = {}) {
     renderHud(playerHud, db, battle.showPlayerTrainer ? null : pMon, 'player', resolvePlayerParty(battle, pMon), true);
     updateWeatherPill(battle);
     applyBattleSprites(db, battle, playerGenderState);
+    setAway('player', battle.playerSide?.volatile?.semiInvuln);
+    setAway('enemy', battle.enemySide?.volatile?.semiInvuln);
   }
 
   function showBattle(db, battle, playerGender = 'male') {
@@ -2039,6 +2082,13 @@ export function createStageUI(host, callbacks = {}) {
       const nextBg = battle?.bg || lastBg || DEFAULT_BG;
       stageTransition(stageLayers(), apply, { withBg: Boolean(battle?.bg) && nextBg !== lastBg });
     } else apply();
+  }
+
+  /** Off the field between the two turns of 공중날기 · 구멍파기 · 다이빙 …: 'sky' | 'ground' | 'water' | 'shadow', null = back. */
+  function setAway(side, where) {
+    const sprite = side === 'player' ? playerSprite : enemySprite;
+    if (where) sprite.dataset.away = where;
+    else delete sprite.dataset.away;
   }
 
   async function triggerLunge(side, token) {
@@ -2200,6 +2250,15 @@ export function createStageUI(host, callbacks = {}) {
       if (kind === 'move' || kind === 'use_move') {
         if (ev.text) await emitText(ev.text, '', { result: false });
         const atkSide = ev.side === 'enemy' ? 'enemy' : 'player';
+        if (ev.away) {
+          setAway(atkSide, ev.away);
+          if (!(await wait(AWAY_MS, token))) return false;
+          continue;
+        }
+        if ((atkSide === 'enemy' ? enemySprite : playerSprite).dataset.away) {
+          setAway(atkSide, null);
+          if (!(await wait(AWAY_MS / 2, token))) return false;
+        }
         if (!(await triggerLunge(atkSide, token))) return false;
         continue;
       }
@@ -2289,6 +2348,7 @@ export function createStageUI(host, callbacks = {}) {
           : null);
         if (mon) {
           const sp = lookupSpecies(db, mon);
+          setAway(targetSide, null);
           // The previous sprite (trainer, fainted or recalled Pokémon) fades out, the new one fades in.
           if (targetSide === 'enemy') {
             stageTransition([enemyActor, enemyShadow], () => {
@@ -2385,6 +2445,7 @@ export function createStageUI(host, callbacks = {}) {
     playBattleEvents,
     playSceneCut,
     playVsBanner,
+    playFlySequence,
     showVsCutIn: playVsBanner,
     cancelAnimations,
     cancelPendingOverlays,

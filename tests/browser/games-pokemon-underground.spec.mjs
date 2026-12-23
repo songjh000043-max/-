@@ -355,8 +355,9 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
   };
   await visit('ch02_oreburgh_mine', { bag: { 'explorer-kit': 1 }, underground: { hasKit: true, activeWall: wall } });
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
-  await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
-  await page.locator('[data-pk-bag-peek="item:explorer-kit"]').getByRole('button', { name: '사용' }).click();
+  await page.locator('[data-pk-bag-tab="key"]').click();
+  await page.locator('[data-pk-bag-peek="item:explorer-kit"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
   const cell = (x, y) => grid.locator(`[data-c="${y * 13 + x}"]`);
   await page.locator('[data-pk-ug-tool="hammer"]').click();
   await cell(10, 6).click();
@@ -421,8 +422,9 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
   const kit = { bag: { 'explorer-kit': 1 }, underground: { hasKit: true } };
   const refuse = async (text) => {
     await page.evaluate(() => window.__pkDebug.openMenu('bag'));
-    await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
-    await page.locator('[data-pk-bag-peek="item:explorer-kit"]').getByRole('button', { name: '사용' }).click();
+    await page.locator('[data-pk-bag-tab="key"]').click();
+    await page.locator('[data-pk-bag-peek="item:explorer-kit"]').click();
+    await page.locator('[data-pk-bag-act="use"]').click();
     await expect(page.locator('body')).toContainText(text);
     await expect(page.locator('[data-pk-modal="underground"]')).toHaveCount(0);
   };
@@ -536,8 +538,9 @@ test('화면: 사파리 중이거나 배틀 중이면 탐험세트를 써도 내
   const kit = { bag: { 'explorer-kit': 1 }, underground: { hasKit: true } };
   const tryKit = async (reason) => {
     await page.evaluate(() => window.__pkDebug.openMenu('bag'));
-    await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
-    await page.locator('[data-pk-bag-peek="item:explorer-kit"]').getByRole('button', { name: '사용' }).click();
+    await page.locator('[data-pk-bag-tab="key"]').click();
+    await page.locator('[data-pk-bag-peek="item:explorer-kit"]').click();
+    await page.locator('[data-pk-bag-act="use"]').click();
     await expect(page.getByText(reason)).toBeVisible();
     await expect(page.locator('[data-pk-modal="underground"]')).toHaveCount(0);
   };
@@ -550,8 +553,9 @@ test('화면: 사파리 중이거나 배틀 중이면 탐험세트를 써도 내
   await tryKit('배틀 중에는 지하통로로');
   await visit(stageId, { ...kit, safari: { active: false } });
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
-  await page.locator('.pk-bagx-tabs').getByText('중요한 도구').click();
-  await page.locator('[data-pk-bag-peek="item:explorer-kit"]').getByRole('button', { name: '사용' }).click();
+  await page.locator('[data-pk-bag-tab="key"]').click();
+  await page.locator('[data-pk-bag-peek="item:explorer-kit"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
   await expect(page.locator('[data-pk-modal="underground"]')).toBeVisible();
   expect(errors).toEqual([]);
 });

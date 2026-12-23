@@ -1,51 +1,83 @@
-// The bag modal and its TM pocket (the department store shows the same TM list).
+// The bag: Platinum bag modal, its TM pocket (the department store shows the same search) and the battle bag.
 
+import { withJosa } from '../engine/josa.mjs';
 import { TM_PRICE, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
+import { giveHeldItem } from '../engine/state.mjs';
 import {
   CATEGORY_KO,
+  assetUrl,
   el,
   scrollChildIntoView,
-  iconBagPlaceholder,
   itemImg,
   getItem,
   getRules,
   getTypeKo,
   typePill,
   monName,
-  monHp,
-  hpFillClass,
   shinyStar,
   lvText,
   monSprite,
+  isEggMon,
   isHmUnlocked,
   getMoney,
   formatMoney,
   getParty,
+  getPlayerGender,
+  heldItemOf,
   isEvolutionItem,
   isTargetedItem,
   isUsableItem,
   getTargetHint,
-  createModal,
+  createNotice,
+  menuFastAnim,
 } from './menu_kit.mjs';
+import { createPtModal, ptButton, ptCategory, ptHpBar, ptMessage, ptStatus, ptType } from './pt_kit.mjs';
 
 // ---------------------------------------------------------------------------
-// 4. Bag (7 pockets + HM no-slot tab)
+// Pockets
 // ---------------------------------------------------------------------------
 
-const BAG_TABS = [
-  ['all', '전체'],
-  ['medicine', '회복'],
-  ['balls', '볼'],
-  ['battle', '배틀·스프레이'],
-  ['held', '지닌 도구·진화'],
-  ['berries', '열매'],
-  ['key', '중요한 도구'],
-  ['tms', '기술머신'],
-  ['hms', '비전스킬(HM)'],
+// id, name, frame of bag_sprite_<gender>.png (its order is the Platinum pocket order: items, medicine, balls,
+// TMs & HMs, berries, mail, battle items, key items). The list order is also the order of pocket_icons.png.
+const POCKETS = [
+  ['all', '전체', 0],
+  ['medicine', '회복', 1],
+  ['balls', '볼', 2],
+  ['battle', '배틀·스프레이', 6],
+  ['held', '지닌 도구·진화', 0],
+  ['berries', '열매', 4],
+  ['key', '중요한 도구', 7],
+  ['tms', '기술머신', 3],
+  ['hms', '비전스킬(HM)', 3],
 ];
 
-/** Shared search for the department store, bag and admin's unlimited practice moves. */
-export function buildTmPocket(db, regionState, { devMode = false, onTeachMove, tmState = {}, onPeek, onBuy }) {
+// Order of tm_discs.png.
+const DISC_TYPES = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying',
+  'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
+
+const ICON_CELL = 26;
+
+function sheetIcon(sheet, index) {
+  return el('span', {
+    className: 'pk-bagx-ico',
+    'aria-hidden': 'true',
+    style: { backgroundImage: `url("${assetUrl(`ui/bag/${sheet}.png`)}")`, backgroundPosition: `${-ICON_CELL * index}px 0` },
+  });
+}
+const pocketIcon = (id) => sheetIcon('pocket_icons', POCKETS.findIndex(([pocket]) => pocket === id));
+const discIcon = (type) => sheetIcon('tm_discs', Math.max(0, DISC_TYPES.indexOf(type)));
+
+const moveFacts = (m) => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`;
+
+// ---------------------------------------------------------------------------
+// TM search
+// ---------------------------------------------------------------------------
+
+/**
+ * Search, filters and list of the TMs. The department store sells them (`onBuy`); the bag draws its own rows
+ * (`machineRow(move)`) and hears about every new list through `onList(moves)`.
+ */
+export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, onBuy, machineRow, onList }) {
   const catalog = devMode ? null : machineCatalog(db);
   const allMoves = Object.values(db.moves)
     .filter(m => devMode || (catalog.has(m.slug) && (onBuy || machineCount(regionState, m.slug) > 0)))
@@ -58,6 +90,7 @@ export function buildTmPocket(db, regionState, { devMode = false, onTeachMove, t
   let pickingMove = null;
 
   if (!allMoves.length) {
+    onList?.([]);
     return el('div', { className: 'pk-empty', text: '보유한 기술머신이 없어요. 장막 백화점 3층에서 구매할 수 있어요.' });
   }
   const countEl = el('span', { className: 'pk-xs pk-muted' });
@@ -117,405 +150,545 @@ export function buildTmPocket(db, regionState, { devMode = false, onTeachMove, t
       || String(m.slug).includes(query);
   }
 
-  function renderList() {
-    const party = getParty(regionState);
-    const shown = allMoves.filter(m => matches(m) && (!compatible.checked ||
-      party.some(mon => !machineBlock(db, regionState, mon, m.slug, devMode))));
-    countEl.textContent = `${shown.length} / ${allMoves.length}종`;
-    listEl.replaceChildren();
-    if (!shown.length) {
-      listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 기술이 없어요.' }));
-      return;
-    }
-    for (const m of shown) {
-      const isOpen = pickingMove === m.slug;
-      const wrap = el('div', { className: 'pk-stack', style: { gap: '6px' } });
-      wrap.appendChild(el('div', {
-        className: 'pk-item-row pk-bagx-row',
-        dataset: { pkTm: m.slug },
-        onMouseEnter: () => onPeek?.(m),
-        onClick: () => onPeek?.(m),
-      }, [
+  /** Store row: the buy panel opens under it. */
+  function storeRow(m, party) {
+    const isOpen = pickingMove === m.slug;
+    return el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
+      el('div', { className: 'pk-item-row', dataset: { pkTm: m.slug } }, [
         m.type ? typePill(db, m.type) : null,
         el('div', { className: 'pk-item-info' }, [
           el('div', { className: 'pk-row', style: { gap: '6px' } }, [
             el('strong', { text: m.nameKo || m.slug }),
-            el('span', { className: 'pk-pill', text: devMode ? '×999' : `×${machineCount(regionState, m.slug)}` }),
+            el('span', { className: 'pk-pill', text: `×${machineCount(regionState, m.slug)}` }),
           ]),
-          el('span', {
-            className: 'pk-xs pk-muted',
-            text: `${CATEGORY_KO[m.category] || '-'} · 위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`,
-          }),
+          el('span', { className: 'pk-xs pk-muted', text: `${CATEGORY_KO[m.category] || '-'} · ${moveFacts(m)}` }),
         ]),
         el('div', { className: 'pk-item-actions' }, [
           el('button', {
             type: 'button',
             className: `pk-btn pk-btn-sm ${isOpen ? '' : 'pk-btn-primary'}`,
-            text: isOpen ? '취소' : onBuy ? '구매 보기' : '가르치기',
+            text: isOpen ? '취소' : '구매 보기',
             onClick: () => {
               pickingMove = isOpen ? null : m.slug;
               renderList();
-              const current = listEl.querySelector('[data-pk-tm="' + m.slug + '"]');
-              if (!isOpen) scrollChildIntoView(listEl.closest('.pk-bagx-list, .pk-modal-body'), current?.parentElement);
+              const current = listEl.querySelector(`[data-pk-tm="${m.slug}"]`);
+              if (!isOpen) scrollChildIntoView(listEl.closest('.pk-modal-body'), current?.parentElement);
             },
           }),
         ]),
-      ]));
-      if (isOpen) {
-        if (onBuy) {
-          const learners = party.filter(mon => !machineBlock(db, regionState, mon, m.slug)).map(mon => monName(db, mon));
-          wrap.appendChild(el('div', { className: 'pk-card-sub pk-stack pk-tm-buy' }, [
-            el('span', { className: 'pk-xs pk-muted', text: m.descKo }),
-            el('span', { className: 'pk-small', text: learners.length ? '배울 수 있는 포켓몬 · ' + learners.join(', ') : '지금 파티에서 새로 배울 포켓몬이 없어요.' }),
-            el('button', { type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkBuyTm: m.slug },
-              text: getMoney(regionState) < TM_PRICE ? `${formatMoney(TM_PRICE)} · 돈 부족` : `1개 구매 · ${formatMoney(TM_PRICE)}`, disabled: getMoney(regionState) < TM_PRICE,
-              onClick: () => {
-                if (onBuy(m)) pickingMove = null;
-                renderList();
-              },
-            }),
-          ]));
-          listEl.appendChild(wrap);
-          continue;
-        }
-        const grid = el('div', { className: 'pk-target-grid', style: { paddingLeft: '8px' } });
-        if (!party.length) {
-          grid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
-        }
-        party.forEach((mon, idx) => {
-          const blocked = machineBlock(db, regionState, mon, m.slug, devMode);
-          grid.appendChild(el('button', {
-            type: 'button',
-            className: 'pk-target-card',
-            disabled: Boolean(blocked),
-            onClick: () => onTeachMove?.(m.slug, idx),
-          }, [
-            monSprite(db, mon, 'box', 36),
-            el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
-              el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
-                el('strong', { style: { fontSize: '12px' } }, [monName(db, mon), shinyStar(mon)]),
-                el('span', { className: 'pk-xs pk-muted', text: lvText(mon) }),
-              ]),
-              el('span', {
-                className: 'pk-xs',
-                style: { color: blocked ? 'var(--muted)' : 'var(--good)' },
-                text: blocked || ((mon.moves || []).length < 4 ? '바로 배우기' : '기술 교체'),
-              }),
-            ]),
-          ]));
-        });
-        wrap.appendChild(grid);
-      }
-      listEl.appendChild(wrap);
-    }
+      ]),
+      isOpen ? buyPanel(m, party) : null,
+    ]);
+  }
+
+  function buyPanel(m, party) {
+    const learners = party.filter((mon) => !machineBlock(db, regionState, mon, m.slug)).map((mon) => monName(db, mon));
+    const poor = getMoney(regionState) < TM_PRICE;
+    return el('div', { className: 'pk-card-sub pk-stack pk-tm-buy' }, [
+      el('span', { className: 'pk-xs pk-muted', text: m.descKo }),
+      el('span', { className: 'pk-small', text: learners.length ? `배울 수 있는 포켓몬 · ${learners.join(', ')}` : '지금 파티에서 새로 배울 포켓몬이 없어요.' }),
+      el('button', {
+        type: 'button',
+        className: 'pk-btn pk-btn-primary',
+        dataset: { pkBuyTm: m.slug },
+        text: poor ? `${formatMoney(TM_PRICE)} · 돈 부족` : `1개 구매 · ${formatMoney(TM_PRICE)}`,
+        disabled: poor,
+        onClick: () => {
+          if (onBuy(m)) pickingMove = null;
+          renderList();
+        },
+      }),
+    ]);
+  }
+
+  function renderList() {
+    const party = getParty(regionState);
+    const shown = allMoves.filter((m) => matches(m) && (!compatible.checked
+      || party.some((mon) => !machineBlock(db, regionState, mon, m.slug, devMode))));
+    countEl.textContent = `${shown.length} / ${allMoves.length}종`;
+    listEl.replaceChildren(...(shown.length
+      ? shown.map((m) => (onBuy ? storeRow(m, party) : machineRow(m)))
+      : [el('div', { className: 'pk-empty', text: '조건에 맞는 기술이 없어요.' })]));
+    onList?.(shown);
   }
 
   searchInput.value = tmState.query || '';
   typeSelect.value = typeFilter;
   catSelect.value = catFilter;
   renderList();
-  return el('div', { className: 'pk-stack', style: { gap: '8px' } }, [
-    el('div', { className: 'pk-dev-filter' }, [searchInput, typeSelect, catSelect]),
-    el('div', { className: 'pk-row-between' }, [
-      el('label', { className: 'pk-dev-check pk-xs' }, [compatible, '파티가 배울 수 있는 기술만']),
-      countEl,
+  return el('div', { className: 'pk-tm-pocket' }, [
+    el('div', { className: 'pk-tm-tools' }, [
+      el('div', { className: 'pk-dev-filter' }, [searchInput, typeSelect, catSelect]),
+      el('div', { className: 'pk-row-between' }, [
+        el('label', { className: 'pk-dev-check pk-xs' }, [compatible, '파티가 배울 수 있는 기술만']),
+        countEl,
+      ]),
     ]),
     listEl,
   ]);
 }
 
-// bag_sprite_<gender>.png is a 64x512 sheet: 8 frames, one per open pocket.
+// ---------------------------------------------------------------------------
+// Bag modal
+// ---------------------------------------------------------------------------
 
-// Session-only: the pocket that was open last.
+const ASK = { use: '누구에게 사용할까요?', give: '누구에게 지니게 할까요?', teach: '누구에게 가르칠까요?' };
+
+// Session-only: the pocket that was open last, and the chosen row of each pocket.
 let bagLastTab = 'all';
+const bagLastRow = {};
 
-export function renderBag(db, regionState, { onUseItem, onClose, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false } = {}) {
-  const tabs = BAG_TABS;
-  const hasTab = (want) => tabs.some(([id]) => id === want);
-  let activeTab = hasTab(initialTab) ? initialTab : hasTab(bagLastTab) ? bagLastTab : 'all';
-  bagLastTab = activeTab;
-  let pickingSlug = null;
+/**
+ * @param {object} options
+ *   onUseItem(slug, partyIdx|null, mon|null, { recent }?)  uses an item
+ *   onTeachMove(moveSlug, partyIdx)                         teaches a TM
+ *   onChange()                                              saves after an item was given to a Pokémon (without it `지니게 한다` is hidden)
+ *   recentOpen                                              opens the target choice of the last used item right away
+ */
+export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false } = {}) {
+  const pocketIndex = (id) => POCKETS.findIndex(([pocket]) => pocket === id);
+  let activeTab = [initialTab, bagLastTab].find((id) => pocketIndex(id) >= 0) || 'all';
+  let rows = []; // { key, node, info() } of the open pocket
+  let picker = null; // { kind: 'use' | 'give' | 'teach', slug, recent }
   let tmPocket = null;
-  let peekKey = null;
 
-  const tabsEl = el('div', { className: 'pk-tabs pk-bagx-tabs' });
-  const contentEl = el('div', { className: 'pk-bagx-list' });
+  const spriteEl = el('div', {
+    className: 'pk-bagx-sprite',
+    'aria-hidden': 'true',
+    style: { backgroundImage: `url("${assetUrl(`ui/bag/bag_sprite_${getPlayerGender(regionState)}.png`)}")` },
+  });
+  const nameEl = el('strong', { className: 'pk-bagx-pocketname', 'aria-live': 'polite' });
+  const tabsEl = el('div', { className: 'pk-bagx-tabs' }, POCKETS.map(([id, label]) => el('button', {
+    type: 'button',
+    dataset: { pkBagTab: id },
+    title: label,
+    'aria-label': label,
+    onClick: () => openPocket(id),
+  }, [pocketIcon(id)])));
+  const contentEl = el('div', { className: 'pk-bagx-list pk-pt-scroll' });
+  const pickerEl = el('div', { className: 'pk-bagx-picker pk-pt-scroll', hidden: true });
   const detailEl = el('div', { className: 'pk-bagx-detail' });
   const recentEl = el('div', { className: 'pk-bagx-recent', hidden: true });
 
-  /** Party cards to use a targeted item on. */
-  function targetCards(item, slug, opts) {
-    const party = getParty(regionState);
-    const grid = el('div', { className: 'pk-target-grid' });
-    if (!party.length) grid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
-    party.forEach((mon, idx) => {
-      const hint = getTargetHint(db, mon, item, regionState);
-      const { cur, max, pct } = monHp(mon);
-      grid.appendChild(el('button', {
-        type: 'button',
-        className: 'pk-target-card',
-        disabled: !hint.ok,
-        onClick: () => onUseItem?.(slug, idx, mon, opts),
-      }, [
-        monSprite(db, mon, 'box', 36),
-        el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
-          el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
-            el('strong', { style: { fontSize: '12px' } }, [monName(db, mon), shinyStar(mon)]),
-            el('span', { className: 'pk-xs pk-muted', text: lvText(mon) }),
-          ]),
-          el('div', { className: 'pk-hp-track', style: { height: '5px' } }, [
-            el('div', { className: `pk-hp-fill ${hpFillClass(pct)}`, style: { width: `${pct}%` } }),
-          ]),
-          el('div', { className: 'pk-row-between pk-xs' }, [
-            el('span', { className: 'pk-muted', text: `${cur}/${max}` }),
-            el('span', { style: { color: hint.ok ? 'var(--good)' : 'var(--muted)' }, text: hint.label }),
-          ]),
-        ]),
-      ]));
-    });
-    return grid;
-  }
+  const chosen = () => rows.find((row) => row.key === bagLastRow[activeTab]?.key) || null;
 
-  /** The last used item, one tap away above the tabs; it stays open while the same item is used again. */
-  function renderRecent(open) {
-    const slug = regionState?.recentItem;
-    const item = slug ? getItem(db, slug) : null;
-    const count = Number(regionState?.bag?.[slug] || 0);
-    recentEl.hidden = !item || count <= 0 || !isUsableItem(db, item) || typeof onUseItem !== 'function';
-    if (recentEl.hidden) return;
-    const targeted = isTargetedItem(db, item);
-    recentEl.replaceChildren(
-      itemImg(item, 30),
-      el('div', { className: 'pk-item-info' }, [
-        el('span', { className: 'pk-xs pk-muted', text: '최근에 쓴 도구' }),
-        el('strong', { className: 'pk-bagx-name', text: `${item.nameKo} ×${count}` }),
-      ]),
-      el('button', {
-        type: 'button',
-        className: `pk-btn pk-btn-sm ${open ? '' : 'pk-btn-primary'}`,
-        dataset: { pkBagRecent: slug },
-        text: open ? '취소' : '바로 쓰기',
-        onClick: () => (targeted ? renderRecent(!open) : onUseItem(slug, null, null, { recent: true })),
-      }),
-      ...(open && targeted ? [targetCards(item, slug, { recent: true })] : []),
-    );
-  }
-
-  function showDetail(d) {
-    detailEl.replaceChildren();
-    if (!d) {
-      detailEl.appendChild(el('span', { className: 'pk-bagx-detail-text pk-muted', text: '도구를 고르면 여기에 설명이 표시돼요.' }));
-      return;
-    }
-    detailEl.appendChild(el('div', { className: 'pk-bagx-detail-icon' }, [d.icon || iconBagPlaceholder(22)]));
-    detailEl.appendChild(el('div', { className: 'pk-bagx-detail-body' }, [
-      el('div', { className: 'pk-row', style: { gap: '6px' } }, [
-        el('strong', { text: d.title }),
-        ...(d.pills || []).map((p) => el('span', { className: 'pk-pill', text: p })),
-      ]),
-      el('span', { className: 'pk-bagx-detail-text', text: d.text || '설명이 없는 도구예요.' }),
-    ]));
-  }
-
-  function markPeek() {
-    for (const row of contentEl.querySelectorAll('[data-pk-bag-peek]')) {
-      row.classList.toggle('is-peek', row.dataset.pkBagPeek === peekKey);
+  function openPocket(id) {
+    if (activeTab === id && !picker) return;
+    picker = null;
+    activeTab = id;
+    contentEl.scrollTop = 0;
+    renderPocket();
+    renderContent();
+    renderPicker();
+    if (!menuFastAnim()) {
+      spriteEl.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 220 });
     }
   }
 
-  function itemDetail(item, count) {
-    const pills = [`×${count}`];
-    if (item.category) pills.push(item.category);
-    if (Number(item.sellPrice) > 0) pills.push(`팔 때 ${formatMoney(item.sellPrice)}`);
-    return { icon: itemImg(item, 40), title: item.nameKo || item.slug, pills, text: item.effectKo || '' };
+  const stepPocket = (by) => openPocket(POCKETS[(pocketIndex(activeTab) + by + POCKETS.length) % POCKETS.length][0]);
+
+  function renderPocket() {
+    bagLastTab = activeTab;
+    const [, label, frame] = POCKETS[pocketIndex(activeTab)];
+    nameEl.textContent = label;
+    spriteEl.style.setProperty('--frame', frame);
+    for (const tab of tabsEl.children) {
+      const on = tab.dataset.pkBagTab === activeTab;
+      tab.className = on ? 'is-active' : '';
+      tab.setAttribute('aria-pressed', String(on));
+    }
   }
 
-  function matchesTab(item) {
+  // --- List -----------------------------------------------------------------
+
+  /** One line of the list: `key` is the row's `data-pk-bag-peek`. */
+  function bagRow(key, { icon, name, tail = [], data = {} }) {
+    return el('button', {
+      type: 'button',
+      className: 'pk-bagx-row',
+      dataset: { pkBagPeek: key, ...data },
+      onClick: () => choose(key),
+    }, [
+      el('span', { className: 'pk-bagx-rowicon' }, [icon]),
+      el('strong', { className: 'pk-bagx-name', text: name }),
+      ...tail,
+    ]);
+  }
+
+  function choose(key) {
+    bagLastRow[activeTab] = { key, idx: rows.findIndex((row) => row.key === key) };
+    for (const row of rows) {
+      const on = row.key === key;
+      row.node.classList.toggle('is-peek', on);
+      if (on) row.node.setAttribute('aria-current', 'true');
+      else row.node.removeAttribute('aria-current');
+    }
+    renderDetail();
+  }
+
+  /** Shows a new list; keeps the chosen row, or the one that took its place. */
+  function setRows(next) {
+    rows = next;
+    const last = bagLastRow[activeTab];
+    const row = chosen() || rows[Math.min(last?.idx || 0, rows.length - 1)];
+    if (row) choose(row.key);
+    else renderDetail();
+  }
+
+  const bagCount = (slug) => Number(regionState?.bag?.[slug] || 0);
+
+  function matchesPocket(item) {
     if (activeTab === 'all') return true;
     if (activeTab === 'held') return item.pocket === 'held' || isEvolutionItem(db, item.slug);
     return item.pocket === activeTab;
   }
 
-  function renderTabs() {
-    tabsEl.replaceChildren();
-    for (const [id, label] of tabs) {
-      tabsEl.appendChild(el('button', {
-        type: 'button',
-        className: `pk-tab ${activeTab === id ? 'is-active' : ''}`,
-        dataset: { pkBagTab: id },
-        text: label,
-        onClick: () => {
-          if (activeTab === id) return;
-          activeTab = id;
-          bagLastTab = id;
-          pickingSlug = null;
-          peekKey = null;
-          renderTabs();
-          renderContent();
-        },
+  const machineRows = new Map();
+  function machineRow(m) {
+    if (!machineRows.has(m.slug)) {
+      machineRows.set(m.slug, bagRow(`tm:${m.slug}`, {
+        icon: discIcon(m.type),
+        name: m.nameKo || m.slug,
+        data: { pkTm: m.slug },
+        tail: [
+          ptType(db, m.type),
+          ptCategory(m.category),
+          el('span', { className: 'pk-bagx-count', text: devMode ? '×999' : `×${machineCount(regionState, m.slug)}` }),
+        ],
       }));
     }
+    return machineRows.get(m.slug);
   }
 
   function renderContent() {
-    contentEl.replaceChildren();
     if (activeTab === 'tms') {
       // Built once so the search box keeps focus and its text while the list filters.
       if (!tmPocket) {
-        tmPocket = buildTmPocket(db, regionState, { devMode, onTeachMove, tmState, onPeek: (m) => {
-          showDetail({
-            icon: m.type ? typePill(db, m.type) : null,
-            title: m.nameKo || m.slug,
-            pills: [CATEGORY_KO[m.category] || '-', `위력 ${m.power || '-'}`, `명중 ${m.accuracy ?? '-'}`, `PP ${m.pp ?? '-'}`],
-            text: m.descKo || '',
-          });
-        } });
+        tmPocket = buildTmPocket(db, regionState, {
+          devMode,
+          tmState,
+          machineRow,
+          onList: (moves) => setRows(moves.map((m) => ({ key: `tm:${m.slug}`, node: machineRow(m), info: () => machineInfo(m) }))),
+        });
+      } else {
+        setRows([...tmPocket.querySelectorAll('[data-pk-tm]')].map((node) => {
+          const m = db.moves[node.dataset.pkTm];
+          return { key: `tm:${m.slug}`, node, info: () => machineInfo(m) };
+        }));
       }
-      contentEl.appendChild(tmPocket);
-      showDetail({ title: '기술머신', pills: [devMode ? 'DEV · ×999' : '1회용'], text: devMode ? '모든 기술을 횟수 제한 없이 가르칠 수 있어요.' : '기술을 배우면 1개를 사용해요. 장막 백화점 3층에서 구매할 수 있어요.' });
+      contentEl.replaceChildren(tmPocket);
       return;
     }
+    let next;
     if (activeTab === 'hms') {
-      const hms = getRules(db).hms || [];
-      const list = el('div', { className: 'pk-item-list' });
-      const hmDetail = (hm) => ({
-        title: `${hm.code} ${hm.nameKo}`,
-        pills: [isHmUnlocked(regionState, hm) ? '해금됨' : `배지 ${hm.unlockBadge} 필요`],
-        text: hm.fieldEffectKo || '',
-      });
-      for (const hm of hms) {
-        const unlocked = isHmUnlocked(regionState, hm);
+      next = (getRules(db).hms || []).map((hm) => {
+        const open = isHmUnlocked(regionState, hm);
+        const state = open ? '해금됨' : `배지 ${hm.unlockBadge} 필요`;
         const key = `hm:${hm.id}`;
-        const peek = () => {
-          peekKey = key;
-          markPeek();
-          showDetail(hmDetail(hm));
+        return {
+          key,
+          node: bagRow(key, {
+            icon: pocketIcon('hms'),
+            name: `${hm.code} ${hm.nameKo}`,
+            tail: [el('span', { className: `pk-bagx-state ${open ? 'is-on' : ''}`, text: state })],
+          }),
+          info: () => ({
+            icon: pocketIcon('hms'),
+            title: `${hm.code} ${hm.nameKo}`,
+            meta: [state],
+            text: hm.fieldEffectKo || '',
+            note: '기술 칸을 쓰지 않고, 배지와 이야기 진행에 따라 저절로 해금돼요.',
+          }),
         };
-        list.appendChild(el('div', {
-          className: 'pk-item-row pk-bagx-row',
-          dataset: { pkBagPeek: key },
-          onMouseEnter: peek,
-          onClick: peek,
-        }, [
-          el('div', {
-            className: 'pk-pill',
-            style: { minWidth: '52px', justifyContent: 'center' },
-            text: hm.code,
-          }),
-          el('div', { className: 'pk-item-info' }, [
-            el('strong', { text: hm.nameKo, style: { fontSize: '14px' } }),
-            el('span', { className: 'pk-xs pk-muted', text: hm.fieldEffectKo }),
-          ]),
-          el('span', {
-            className: `pk-pill ${unlocked ? 'pk-pill-good' : ''}`,
-            text: unlocked ? '해금됨' : `배지 ${hm.unlockBadge} 필요`,
-          }),
-        ]));
-      }
-      contentEl.appendChild(list);
-      showDetail({
-        title: '비전스킬',
-        pills: [],
-        text: '기술 슬롯을 차지하지 않고, 배지·스토리 진행에 따라 필드 비전스킬이 자동으로 해금돼요.',
       });
-      markPeek();
-      return;
+    } else {
+      next = Object.keys(regionState?.bag || {})
+        .map((slug) => ({ slug, item: getItem(db, slug), count: bagCount(slug) }))
+        .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
+        .map(({ slug, item, count }) => ({
+          key: `item:${slug}`,
+          node: bagRow(`item:${slug}`, {
+            icon: itemImg(item, 24),
+            name: item.nameKo || slug,
+            tail: [el('span', { className: 'pk-bagx-count', text: `×${count}` })],
+          }),
+          info: () => itemInfo(item),
+        }));
     }
-
-    const bag = regionState?.bag || {};
-    const entries = Object.entries(bag)
-      .filter(([, count]) => Number(count) > 0)
-      .map(([slug, count]) => ({ slug, count: Number(count), item: getItem(db, slug) }))
-      .filter((e) => e.item && matchesTab(e.item));
-
-    if (!entries.length) {
-      contentEl.appendChild(el('div', { className: 'pk-empty', text: '이 주머니에 보관 중인 도구가 없어요.' }));
-      showDetail(null);
-      return;
-    }
-
-    const list = el('div', { className: 'pk-item-list' });
-    if (!entries.some((e) => `item:${e.slug}` === peekKey)) peekKey = `item:${entries[0].slug}`;
-
-    for (const { slug, count, item } of entries) {
-      const usable = isUsableItem(db, item);
-      const targeted = isTargetedItem(db, item);
-      const isOpen = pickingSlug === slug;
-      const key = `item:${slug}`;
-      const peek = () => {
-        if (peekKey !== key) {
-          peekKey = key;
-          markPeek();
-        }
-        showDetail(itemDetail(item, count));
-      };
-      if (peekKey === key) showDetail(itemDetail(item, count));
-
-      const wrap = el('div', { className: 'pk-stack', style: { gap: '6px' } });
-      wrap.appendChild(el('div', {
-        className: 'pk-item-row pk-bagx-row',
-        dataset: { pkBagPeek: key },
-        onMouseEnter: peek,
-        onClick: peek,
-      }, [
-        itemImg(item, 30),
-        el('div', { className: 'pk-item-info' }, [
-          el('strong', { className: 'pk-bagx-name', text: item.nameKo || slug }),
-          el('span', { className: 'pk-xs pk-muted pk-bagx-cat', text: item.category || '' }),
-        ]),
-        el('span', { className: 'pk-bagx-count', text: `×${count}` }),
-        el('div', { className: 'pk-item-actions' }, [
-          usable && typeof onUseItem === 'function'
-            ? el('button', {
-                type: 'button',
-                className: `pk-btn pk-btn-sm ${isOpen ? '' : 'pk-btn-primary'}`,
-                text: isOpen ? '취소' : '사용',
-                onClick: () => {
-                  if (targeted) {
-                    pickingSlug = isOpen ? null : slug;
-                    peekKey = key;
-                    renderContent();
-                  } else {
-                    onUseItem(slug, null, null);
-                  }
-                },
-              })
-            : el('span', {
-                className: 'pk-pill',
-                text: item.pocket === 'balls' ? '배틀용' : item.pocket === 'held' ? '지닌 도구' : item.pocket === 'key' ? '중요한 도구' : '보관',
-              }),
-        ]),
-      ]));
-
-      if (isOpen && targeted) {
-        const targetGrid = targetCards(item, slug);
-        targetGrid.style.paddingLeft = '8px';
-        wrap.appendChild(targetGrid);
-      }
-      list.appendChild(wrap);
-    }
-    contentEl.appendChild(list);
-    markPeek();
+    contentEl.replaceChildren(...(next.length
+      ? next.map((row) => row.node)
+      : [el('div', { className: 'pk-empty', text: '이 주머니에 보관 중인 도구가 없어요.' })]));
+    setRows(next);
   }
 
-  renderTabs();
-  renderContent();
-  renderRecent(recentOpen);
+  // --- Description bar --------------------------------------------------------
 
-  const { backdrop } = createModal({
+  function itemInfo(item) {
+    const { slug } = item;
+    const meta = [item.category];
+    if (!isUsableItem(db, item) && ['balls', 'battle'].includes(item.pocket)) meta.push('배틀용');
+    if (Number(item.sellPrice) > 0) meta.push(`팔 때 ${formatMoney(item.sellPrice)}`);
+    const acts = [];
+    if (typeof onUseItem === 'function' && isUsableItem(db, item)) {
+      acts.push({ id: 'use', text: '사용한다', run: () => (isTargetedItem(db, item) ? openPicker({ kind: 'use', slug }) : onUseItem(slug, null, null)) });
+    }
+    if (typeof onChange === 'function' && ['held', 'berries'].includes(item.pocket)) {
+      acts.push({ id: 'give', text: '지니게 한다', run: () => openPicker({ kind: 'give', slug }) });
+    }
+    return { icon: itemImg(item, 40), title: item.nameKo || slug, meta, text: item.effectKo || '설명이 없는 도구예요.', acts };
+  }
+
+  function machineInfo(m) {
+    return {
+      icon: discIcon(m.type),
+      title: m.nameKo || m.slug,
+      badges: [ptType(db, m.type), ptCategory(m.category)],
+      meta: [CATEGORY_KO[m.category] || '-', moveFacts(m)],
+      text: String(m.descKo || '').split(' | ')[1] || '', // the first half repeats `meta`
+      note: devMode ? 'DEV · 횟수 제한 없이 가르칠 수 있어요.' : '기술을 배우면 1개를 사용해요.',
+      acts: typeof onTeachMove === 'function' ? [{ id: 'teach', text: '가르치기', run: () => openPicker({ kind: 'teach', slug: m.slug }) }] : [],
+    };
+  }
+
+  function renderDetail() {
+    const info = picker
+      ? (picker.kind === 'teach' ? machineInfo(db.moves[picker.slug]) : itemInfo(getItem(db, picker.slug)))
+      : chosen()?.info() || { icon: pocketIcon(activeTab), title: nameEl.textContent, text: rows.length ? '' : '비어 있어요.' };
+    detailEl.replaceChildren(
+      el('span', { className: 'pk-bagx-pad' }, [info.icon]),
+      el('div', { className: 'pk-bagx-detail-body pk-pt-scroll' }, [
+        el('div', { className: 'pk-bagx-detail-head' }, [el('strong', { text: info.title }), ...(info.badges || [])]),
+        info.meta?.length ? el('span', { className: 'pk-bagx-detail-meta', text: info.meta.filter(Boolean).join(' · ') }) : null,
+        info.text ? el('span', { className: 'pk-bagx-detail-text', text: info.text }) : null,
+        info.note ? el('span', { className: 'pk-bagx-detail-note', text: info.note }) : null,
+      ].filter(Boolean)),
+      el('div', { className: 'pk-bagx-acts' }, picker
+        ? [ptButton('취소', { dataset: { pkBagAct: 'cancel' }, onClick: closePicker })]
+        : [
+          ...(info.acts || []).map((act, i) => ptButton(act.text, { tone: i ? 'mint' : 'main', dataset: { pkBagAct: act.id }, onClick: act.run })),
+          ptButton('닫기', { dataset: { pkBagAct: 'close' }, onClick: () => modal.close() }),
+        ]),
+    );
+  }
+
+  // --- Party choice -----------------------------------------------------------
+
+  function openPicker(next) {
+    picker = next;
+    renderPicker();
+    renderDetail();
+    // The pressed button is gone: the cancel button took its place.
+    detailEl.querySelector('[data-pk-bag-act]')?.focus({ preventScroll: true });
+  }
+
+  function closePicker() {
+    if (!picker) return false;
+    picker = null;
+    renderPicker();
+    renderDetail();
+    return true;
+  }
+
+  function give(slug, idx) {
+    const mon = getParty(regionState)[idx];
+    const res = giveHeldItem(regionState, { area: 'party', idx }, slug, { devMode });
+    if (!res.ok) {
+      notice(res.reason, true);
+      return;
+    }
+    const back = res.returned ? getItem(db, res.returned)?.nameKo || res.returned : '';
+    closePicker();
+    renderContent();
+    renderRecent();
+    notice(`${monName(db, mon)}에게 ${withJosa(getItem(db, slug)?.nameKo || slug, '을', '를')} 지니게 했어요.${back ? ` ${withJosa(back, '은', '는')} 가방에 넣었어요.` : ''}`);
+    onChange();
+  }
+
+  /** What the open choice means for one party member: { ok, label, run }. */
+  function pickFor(mon, idx) {
+    const { kind, slug, recent } = picker;
+    if (kind === 'teach') {
+      const blocked = machineBlock(db, regionState, mon, slug, devMode);
+      return { ok: !blocked, label: blocked || ((mon.moves || []).length < 4 ? '바로 배우기' : '기술 교체'), run: () => onTeachMove(slug, idx) };
+    }
+    if (kind === 'give') {
+      if (isEggMon(mon)) return { ok: false, label: '알은 지닐 수 없어요' };
+      const held = heldItemOf(db, mon);
+      if (held?.slug === slug) return { ok: false, label: '이미 지니고 있어요' };
+      return { ok: true, label: held ? `${withJosa(held.nameKo, '과', '와')} 바꾸기` : '지닌 도구 없음', run: () => give(slug, idx) };
+    }
+    const hint = getTargetHint(db, mon, getItem(db, slug), regionState);
+    // The HP numbers are already on the card's gauge.
+    return { ok: hint.ok, label: hint.label.startsWith('HP ') ? '사용 가능' : hint.label, run: () => onUseItem(slug, idx, mon, recent ? { recent: true } : undefined) };
+  }
+
+  function renderPicker() {
+    pickerEl.hidden = !picker;
+    bagEl.classList.toggle('is-picking', Boolean(picker));
+    contentEl.inert = Boolean(picker);
+    renderRecent();
+    if (!picker) {
+      pickerEl.replaceChildren();
+      return;
+    }
+    const party = getParty(regionState);
+    const name = (picker.kind === 'teach' ? db.moves[picker.slug] : getItem(db, picker.slug))?.nameKo || picker.slug;
+    pickerEl.replaceChildren(
+      ptMessage(`${withJosa(name, '을', '를')} ${ASK[picker.kind]}`),
+      party.length
+        ? el('div', { className: 'pk-target-grid' }, party.map((mon, idx) => {
+          const pick = pickFor(mon, idx);
+          return el('button', { type: 'button', className: 'pk-target-card', disabled: !pick.ok, onClick: pick.run }, [
+            monSprite(db, mon, 'box', 36),
+            el('span', { className: 'pk-bagx-mon' }, [
+              el('span', { className: 'pk-bagx-montop' }, [
+                el('strong', {}, [monName(db, mon), shinyStar(mon)]),
+                isEggMon(mon) ? null : el('span', { text: lvText(mon) }),
+                ptStatus(mon.status),
+              ]),
+              picker.kind === 'use' && !isEggMon(mon) ? ptHpBar(mon) : null,
+              el('span', { className: 'pk-bagx-hint', text: pick.label }),
+            ]),
+          ]);
+        }))
+        : el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }),
+    );
+    pickerEl.scrollTop = 0;
+  }
+
+  /** The last used item, one tap away in every pocket; its choice stays open while the same item is used again. */
+  function renderRecent() {
+    const slug = regionState?.recentItem;
+    const item = slug ? getItem(db, slug) : null;
+    recentEl.hidden = !item || bagCount(slug) <= 0 || !isUsableItem(db, item) || typeof onUseItem !== 'function';
+    if (recentEl.hidden) return;
+    const open = picker?.recent === true;
+    const targeted = isTargetedItem(db, item);
+    recentEl.replaceChildren(
+      itemImg(item, 24),
+      el('span', { className: 'pk-bagx-recent-name' }, [
+        el('small', { text: '최근에 쓴 도구' }),
+        el('strong', { text: `${item.nameKo} ×${bagCount(slug)}` }),
+      ]),
+      ptButton(open ? '취소' : '바로 쓰기', {
+        tone: open ? '' : 'main',
+        dataset: { pkBagRecent: slug },
+        onClick: () => {
+          if (!targeted) onUseItem(slug, null, null, { recent: true });
+          else if (open) closePicker();
+          else openPicker({ kind: 'use', slug, recent: true });
+        },
+      }),
+    );
+  }
+
+  const bagEl = el('div', { className: 'pk-bagx' }, [
+    el('div', { className: 'pk-bagx-side' }, [
+      el('div', { className: 'pk-bagx-scene' }, [
+        el('span', { className: 'pk-bagx-plate', 'aria-hidden': 'true' }, [el('b', { text: 'BAG' }), '가방']),
+        spriteEl,
+      ]),
+      el('div', { className: 'pk-bagx-pocket' }, [
+        el('div', { className: 'pk-bagx-dial' }, [
+          el('button', { type: 'button', 'aria-label': '이전 주머니', text: '◀\uFE0E', onClick: () => stepPocket(-1) }),
+          nameEl,
+          el('button', { type: 'button', 'aria-label': '다음 주머니', text: '▶\uFE0E', onClick: () => stepPocket(1) }),
+        ]),
+        tabsEl,
+        el('span', { className: 'pk-bagx-pocketmark', 'aria-hidden': 'true', text: 'POCKET' }),
+      ]),
+      recentEl,
+    ]),
+    el('div', { className: 'pk-bagx-main' }, [contentEl, pickerEl]),
+    detailEl,
+  ]);
+  const modal = createPtModal({
     name: 'bag',
     title: '가방',
     subtitle: devMode ? 'DEV · 모든 도구 ×999 무한' : '',
     size: 'pk-modal-lg',
+    cls: 'pk-bagx-win',
     onClose,
-    bodyChildren: [
-      el('div', { className: 'pk-bagx' }, [
-        recentEl,
-        tabsEl,
-        el('div', { className: 'pk-bagx-main' }, [contentEl]),
-      ]),
-      detailEl,
-    ],
+    bodyChildren: [bagEl],
   });
-  return backdrop;
+  const notice = createNotice(modal.panel);
+  modal.backdrop.pkEscape = closePicker;
+
+  renderPocket();
+  renderContent();
+  renderRecent();
+  if (recentOpen && !recentEl.hidden && isTargetedItem(db, getItem(db, regionState.recentItem))) {
+    picker = { kind: 'use', slug: regionState.recentItem, recent: true };
+    renderPicker();
+    renderDetail();
+  }
+  return modal.backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// Battle bag
+// ---------------------------------------------------------------------------
+
+const BATTLE_POCKETS = [
+  ['balls', '볼', (item) => item.pocket === 'balls'],
+  ['medicine', '회복', (item) => (item.pocket === 'medicine' && !item.mint) || item.pocket === 'berries'],
+  ['battle', '배틀', (item) => item.pocket === 'battle'],
+];
+
+/** The bag inside the battle controls: one tap on a row uses the item. `items` = item data + `slug`, `count`. */
+export function buildBattleBag({ items, tab, isWild, busy = false, recentSlug, onTab, onUse, onBack }) {
+  const [activeId, , inPocket] = BATTLE_POCKETS.find(([id]) => id === tab) || BATTLE_POCKETS[0];
+  const shown = items.filter(inPocket);
+  const noBalls = !isWild && activeId === 'balls';
+
+  const hint = noBalls ? '트레이너의 포켓몬은 잡을 수 없어요.'
+    : shown.length ? '도구를 누르면 바로 써요.' : '다른 주머니를 골라 주세요.';
+  const descEl = el('p', { className: 'pk-bag-desc', text: hint });
+  const describe = (item) => { descEl.textContent = item?.effectKo && !noBalls ? `${item.nameKo} · ${item.effectKo}` : hint; };
+
+  // The item used last in a battle, one tap away in every pocket.
+  const recent = items.find((item) => item.slug === recentSlug && (isWild || item.pocket !== 'balls'));
+
+  return el('div', { className: 'pk-subctrl pk-pt pk-bagb' }, [
+    el('div', { className: 'pk-bag-head' }, [
+      el('div', { className: 'pk-bag-tabs' }, BATTLE_POCKETS.map(([id, label]) => el('button', {
+        type: 'button',
+        className: id === activeId ? 'is-active' : '',
+        'aria-pressed': String(id === activeId),
+        dataset: { pkBattlePocket: id },
+        onClick: () => onTab(id),
+      }, [pocketIcon(id), el('span', { text: label })]))),
+      recent ? ptButton('', {
+        cls: 'pk-bag-recent',
+        disabled: busy,
+        title: '최근에 쓴 도구 바로 쓰기',
+        'aria-label': `최근 ${recent.nameKo} ×${recent.count}`,
+        dataset: { pkBagRecent: recent.slug },
+        onClick: () => onUse(recent.slug),
+      }, [itemImg(recent, 20), el('span', {}, ['최근 ', el('i', { text: `${recent.nameKo} ` }), `×${recent.count}`])]) : null,
+      ptButton('← 뒤로', { cls: 'pk-bag-back', onClick: onBack }),
+    ]),
+    el('div', { className: 'pk-bag-frame' }, [
+      el('div', { className: 'pk-bag-list pk-pt-scroll' }, shown.length
+        ? shown.map((item) => el('button', {
+          type: 'button',
+          className: 'pk-bag-item',
+          disabled: busy || noBalls,
+          onClick: () => onUse(item.slug),
+          onMouseEnter: () => describe(item),
+          onMouseLeave: () => describe(null),
+          onFocus: () => describe(item),
+          onBlur: () => describe(null),
+        }, [
+          itemImg(item, 24),
+          el('span', { className: 'pk-bag-info' }, [
+            el('strong', { text: item.nameKo || item.slug }),
+            el('span', { className: 'pk-bag-eff', text: noBalls ? '트레이너 배틀 사용 불가' : item.effectKo || item.category || '' }),
+          ]),
+          el('span', { className: 'pk-bag-qty', text: `×${item.count}` }),
+        ]))
+        : [el('p', { className: 'pk-ctrl-empty', text: '이 칸에 사용할 수 있는 도구가 없어요.' })]),
+    ]),
+    descEl,
+  ]);
 }

@@ -104,16 +104,17 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await page.locator('[data-menu="bag"]').click();
     const bag = page.locator('[data-pk-modal="bag"]');
     await expect(bag.locator('[data-pk-bag-recent]')).toHaveCount(0);
-    await bag.locator('[data-pk-bag-peek="item:rare-candy"]').getByRole('button', { name: '사용' }).click();
+    await bag.locator('[data-pk-bag-peek="item:rare-candy"]').click();
+    await bag.getByRole('button', { name: '사용한다' }).click();
     await bag.locator('.pk-target-card').nth(1).click();
     await expect.poll(async () => (await region(page)).bag['rare-candy']).toBe(4);
     await page.waitForTimeout(400);
     for (let i = 0; i < 5 && !(await bag.isVisible()); i += 1) await page.keyboard.press('Escape');
     if (!(await bag.isVisible())) await page.locator('[data-menu="bag"]').click();
     await bag.locator('[data-pk-bag-recent="rare-candy"]').click();
-    await expect(bag.locator('.pk-bagx-recent .pk-target-card')).toHaveCount(2);
+    await expect(bag.locator('.pk-bagx-picker .pk-target-card')).toHaveCount(2);
     await shot(page, `bag-recent-${label}`);
-    await bag.locator('.pk-bagx-recent .pk-target-card').nth(1).click();
+    await bag.locator('.pk-bagx-picker .pk-target-card').nth(1).click();
     await expect.poll(async () => (await region(page)).bag['rare-candy']).toBe(3);
     await page.locator('[data-pk-close]').first().click();
     // PC: a forgotten move comes back for free.
