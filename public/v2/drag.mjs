@@ -4,7 +4,7 @@ export function bindDrag(ctx,main,nav){
  let p=null;
  const nodes=()=>p?[...p.parent.children].filter(n=>n.dataset.itemKind===p.kind):[];
  function rect(n){const r=n.getBoundingClientRect();let dx=0,dy=0;try{let t=getComputedStyle(n).transform;if(t!=='none'){let m=new DOMMatrixReadOnly(t);dx=m.m41;dy=m.m42}}catch{}return{left:r.left-dx,right:r.right-dx,top:r.top-dy,bottom:r.bottom-dy,width:r.width,height:r.height}}
- const destination=()=>{if(!p||p.kind==='card')return null;const n=document.elementFromPoint(p.x,p.y)?.closest('[data-drop-folder]');if(!n)return null;const id=n.dataset.dropFolder||null;if(p.kind==='folder'&&n.matches('[data-item-kind="folder"]')){const r=rect(n);if(p.x<r.left+r.width*.22||p.x>r.right-r.width*.22||p.y<r.top+r.height*.18||p.y>r.bottom-r.height*.18)return null}if(p.kind==='folder'){let f=id;while(f!==null){if(f===p.id)return null;f=ctx.state.folders.find(x=>x.id===f)?.parentId??null}}return{el:n,id}};
+ const destination=()=>{if(!p||p.kind==='card'||p.timer)return null;const n=document.elementFromPoint(p.x,p.y)?.closest('[data-drop-folder]');if(!n)return null;const id=n.dataset.dropFolder||null;if(p.kind==='folder'&&n.matches('[data-item-kind="folder"]')){const r=rect(n);if(p.x<r.left+r.width*.22||p.x>r.right-r.width*.22||p.y<r.top+r.height*.18||p.y>r.bottom-r.height*.18)return null}if(p.kind==='folder'){let f=id;while(f!==null){if(f===p.id)return null;f=ctx.state.folders.find(x=>x.id===f)?.parentId??null}}return{el:n,id}};
  // Holding a dragged deck/folder over '홈으로'/'상위 폴더로' or a path button for a moment moves it there and opens that folder (user 2026-12-15).
  const SPRING=900,springy=el=>el?.matches?.('.folder-back,.crumb button');
  function mark(dest){if(p.dest?.el!==dest?.el){p.dest?.el.classList.remove('drop-target','spring-wait');dest?.el.classList.add('drop-target');p.springAt=springy(dest?.el)?performance.now():0;if(p.springAt)dest.el.classList.add('spring-wait')}p.dest=dest}
@@ -26,7 +26,7 @@ export function bindDrag(ctx,main,nav){
  function cleanup(){const old=p;if(!old)return null;p=null;ctx.dragActive=false;cancelAnimationFrame(old.frame);old.dest?.el.classList.remove('drop-target','spring-wait');old.ghost?.remove();old.ghostHost?.remove();old.source.classList.remove('drag-placeholder');for(const n of old.parent.children)n.getAnimations?.().forEach(a=>a.cancel());try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}return old}
  function abort(){cleanup()}
  function finish(cancel=false){if(!p)return;const old=p,started=p.started,d=started&&!cancel?destination():null,order=nodes().map(n=>n.dataset.itemId),r=p.parent.getBoundingClientRect(),inside=p.x>=r.left-15&&p.x<=r.right+15&&p.y>=r.top-15&&p.y<=r.bottom+15;cleanup();
- if(!started)return;if(cancel||ctx.state!==old.state||!old.source.isConnected){ctx.draw();return}if(d&&d.el!==old.source){ctx.mutate(s=>move(s,old.kind,old.id,d.id)).then(()=>ctx.toast('옮겼어요.')).catch(e=>{ctx.draw();ctx.fail(e)})}else if(inside&&order.join('\0')!==old.order.join('\0'))ctx.mutate(s=>reorder(s,old.kind,order,old.kind==='card'?old.deckId:old.folderId)).catch(e=>{ctx.draw();ctx.fail(e)});else ctx.draw()
+ if(!started)return;if(cancel||ctx.state!==old.state||!old.source.isConnected){ctx.draw();return}if(d&&d.el!==old.source){ctx.mutate(s=>move(s,old.kind,old.id,d.id)).then(()=>ctx.toast('옮겼어요.')).catch(e=>{ctx.draw();ctx.fail(e)})}else if(inside&&old.timer&&order.join('\0')!==old.order.join('\0'))ctx.timerReorder?.(order); /* 타이머 page: the rows are its list — only their order changes */else if(inside&&order.join('\0')!==old.order.join('\0'))ctx.mutate(s=>reorder(s,old.kind,order,old.kind==='card'?old.deckId:old.folderId)).catch(e=>{ctx.draw();ctx.fail(e)});else ctx.draw()
  }
  // Library rows/tiles drag by themselves (2026-12-19, no ⋮⋮ handle). Mouse: move = drag (in a list, a leftward move opens the row's tray).
  // Touch: a quick sideways swipe opens/closes the tray, a vertical move scrolls; hold still for a moment and the tile lifts — then
@@ -54,14 +54,14 @@ export function bindDrag(ctx,main,nav){
  function giveUp(){const old=p;p=null;clearTimeout(old.lift);old.source.classList.remove('hold-press','hold-lift');try{if(main.hasPointerCapture(old.pointer))main.releasePointerCapture(old.pointer)}catch{}}
  main.addEventListener('pointerdown',e=>{if(p||e.button!==0||ctx.locked)return;let h=e.target.closest('[data-drag-kind]');
   if(!h){
-   if(ctx.route!=='home'||ctx.selectMode)return;const tile=e.target.closest('.decktile[data-item-id],.foldertile[data-item-id]');if(!tile)return;
+   const tm=ctx.route==='timer';if(!tm&&(ctx.route!=='home'||ctx.selectMode))return; /* 타이머 page rows are the same rows: swipe / 三 for the menu, drag to put them in order (nothing to select or to drop into) */const tile=e.target.closest('.decktile[data-item-id],.foldertile[data-item-id]');if(!tile)return;
    // phone: an open tray covers the whole row — a finger swipe to the right on it closes it again (a plain tap still presses the button; user 2026-12-19)
-   if(e.pointerType!=='mouse'&&tile.classList.contains('more-open')&&e.target.closest('.row-actions')&&tile.closest('.library-list')){p={kind:tile.dataset.itemKind,id:tile.dataset.itemId,source:tile,parent:tile.parentElement,pointer:e.pointerId,state:ctx.state,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:0,dy:0,started:false,whole:true,touch:true,list:true,fixed:false,lifted:false,trayOnly:true};p.order=nodes().map(n=>n.dataset.itemId);return}
+   if(e.pointerType!=='mouse'&&tile.classList.contains('more-open')&&e.target.closest('.row-actions')&&tile.closest('.library-list')){p={kind:tile.dataset.itemKind,id:tile.dataset.itemId,source:tile,parent:tile.parentElement,pointer:e.pointerId,state:ctx.state,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:0,dy:0,started:false,whole:true,touch:true,list:true,fixed:false,lifted:false,trayOnly:true,timer:tm};p.order=nodes().map(n=>n.dataset.itemId);return}
    if(e.target.closest(FREE))return;
    const touch=e.pointerType!=='mouse',list=!!tile.closest('.library-list'),fixed=!!tile.closest('.shared-section');if(fixed&&!list)return;
    if(!touch)e.preventDefault(); // no text selection while dragging with a mouse
-   const r=tile.getBoundingClientRect();p={kind:tile.dataset.itemKind,id:tile.dataset.itemId,source:tile,parent:tile.parentElement,pointer:e.pointerId,state:ctx.state,folderId:ctx.folderId,deckId:ctx.deckId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,started:false,whole:true,touch,list,fixed,lifted:false};p.order=nodes().map(n=>n.dataset.itemId);
-   if(!fixed){tile.classList.add('hold-press');const mine=p;p.lift=setTimeout(()=>{if(p!==mine||p.started||p.swipe)return;
+   const r=tile.getBoundingClientRect();p={kind:tile.dataset.itemKind,id:tile.dataset.itemId,source:tile,parent:tile.parentElement,pointer:e.pointerId,state:ctx.state,folderId:ctx.folderId,deckId:ctx.deckId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,started:false,whole:true,touch,list,fixed,lifted:false,timer:tm};p.order=nodes().map(n=>n.dataset.itemId);
+   if(!fixed&&(touch||!tm)){tile.classList.add('hold-press');const mine=p;p.lift=setTimeout(()=>{if(p!==mine||p.started||p.swipe)return;
     // a mouse held still until the fill completes selects right away (2026-12-19 사용자 '꾹 누르면 차오르다가 선택'); a finger lifts the row so it can still be dragged, and selects when let go
     if(!touch){giveUp();eatUntil=performance.now()+60000;navigator.vibrate?.(12);getSelection()?.removeAllRanges();ctx.holdSelect?.(tile);return}
     p.lifted=true;tile.classList.add('hold-lift');navigator.vibrate?.(12);getSelection()?.removeAllRanges();if(touch)try{main.setPointerCapture(p.pointer)}catch{}},LIFT)}
@@ -77,7 +77,7 @@ export function bindDrag(ctx,main,nav){
   e.preventDefault();if(!p.started){if(Math.hypot(p.x-p.sx,p.y-p.sy)<5)return;start()}update()});
  main.addEventListener('touchmove',e=>{if(p?.whole&&(p.lifted||p.started||p.swipe)&&e.cancelable)e.preventDefault()},{passive:false}); // a lifted tile or an open swipe keeps the page still
  main.addEventListener('pointerup',e=>{if(p?.pointer!==e.pointerId)return;p.x=e.clientX;p.y=e.clientY;
-  if(p.whole&&!p.started){const old=p;if(old.swipe){endSwipe();eatUntil=performance.now()+150}giveUp();if(!old.swipe&&old.lifted){eatUntil=performance.now()+150;ctx.holdSelect?.(old.source)}return}
+  if(p.whole&&!p.started){const old=p;if(old.swipe){endSwipe();eatUntil=performance.now()+150}giveUp();if(!old.swipe&&old.lifted){eatUntil=performance.now()+150;if(!old.timer)ctx.holdSelect?.(old.source)}return}
   const whole=p.whole;finish();if(whole)eatUntil=performance.now()+150});
  main.addEventListener('pointercancel',e=>{if(p?.pointer!==e.pointerId)return;if(p.whole&&!p.started){if(p.swipe)endSwipe();giveUp();return}finish(true)});
  main.addEventListener('lostpointercapture',e=>{if(p?.pointer!==e.pointerId)return;if(p.whole&&!p.started){if(p.swipe)endSwipe();giveUp();return}finish(true)});
@@ -88,7 +88,7 @@ export function bindDrag(ctx,main,nav){
  // The wheel's target can be a node a redraw already removed (Chrome keeps it until the pointer moves) — then the row is found by position.
  let wheelX=0,wheelW=0,wheelLast=0;let wheelPend=0,wheelPendRow=null,wheelPendAt=0;
  const wheelEnd=()=>{const t=wheelRow;wheelRow=null;if(!t)return;const x=wheelX,open=wheelLast>2?true:wheelLast<-2?false:x<-wheelW/2;t.style.removeProperty('--sx');t.classList.remove('swiping');setRowOpen(t,open&&wheelW>0)};
- main.addEventListener('wheel',e=>{if(ctx.selectMode||ctx.route!=='home'||p)return;let t=wheelRow||(e.target?.isConnected?rowOf(e.target):null)||rowOf(document.elementFromPoint(e.clientX,e.clientY));if(!t||!t.isConnected)return;
+ main.addEventListener('wheel',e=>{if(p||!(ctx.route==='home'&&!ctx.selectMode||ctx.route==='timer'))return;let t=wheelRow||(e.target?.isConnected?rowOf(e.target):null)||rowOf(document.elementFromPoint(e.clientX,e.clientY));if(!t||!t.isConnected)return;
   if(!wheelRow&&Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2)return;e.preventDefault();
   // rows move only on a deliberate swipe the way they can go: a closed row ignores a rightward swipe, an open one a leftward one, and small drift waits (user 2026-12-19 '왼쪽 오른쪽 조금씩 밀려')
   if(!wheelRow){const isOpen=t.classList.contains('more-open');if(wheelPendRow!==t||performance.now()-wheelPendAt>220)wheelPend=0;wheelPendRow=t;wheelPendAt=performance.now();if(isOpen?e.deltaX>0:e.deltaX<0){wheelPend=0;return}wheelPend+=e.deltaX;if(Math.abs(wheelPend)<14)return}
