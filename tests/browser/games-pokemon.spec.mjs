@@ -1888,8 +1888,8 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   ]) {
     await spray.click();
     const option = picker.locator(`[data-pk-spray="${slug}"]`);
-    await expect(option.locator('span')).toHaveText(new RegExp(`^.+ · ${count}명$`));
-    await expect(option.locator('small')).toHaveText(`×${quantity}`);
+    await expect(option.locator('.pk-spray-name')).toHaveText(new RegExp(`^.+ · ${count}명$`));
+    await expect(option.locator('.pk-spray-qty')).toHaveText(`×${quantity}`);
     if (slug === 'max-repel') pickerShot = await capture(page);
     await option.click();
     await expect(page.locator('.pk-header')).toContainText(`${badge} ${count}명`);

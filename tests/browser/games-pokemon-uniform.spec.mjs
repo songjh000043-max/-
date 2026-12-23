@@ -155,7 +155,8 @@ const audit = (page, scope) => page.evaluate((scope) => {
     const painted = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0;
     return painted && Math.min(px, r.width / 2, r.height / 2) > 8;
   }).map(tag);
-  const siteButtons = !isModal ? [] : nodes.filter((n) => n.tagName === 'BUTTON' && n.matches('.pk-btn, .btn, .button') && !n.matches('.pk-pt-btn')).map(tag);
+  // A window of `facModal` (`.pk-fx`) draws every `.pk-btn` as the shared plate.
+  const siteButtons = !isModal ? [] : nodes.filter((n) => n.tagName === 'BUTTON' && n.matches('.pk-btn, .btn, .button') && !n.matches('.pk-pt-btn') && !n.closest('.pk-fx')).map(tag);
   const words = [];
   const say = (text, where) => {
     const odd = text.match(/\(기본\)|불가(?!사의|능)|소모|상한|(?<![A-Za-z])(?:ON|OFF)(?![A-Za-z])/);

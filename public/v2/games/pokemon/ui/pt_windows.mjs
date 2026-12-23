@@ -384,10 +384,10 @@ export function renderSprayPickerModal(db, repels, { onPick, onClose } = {}) {
         onClick: () => onPick?.(r.slug),
       }, [
         itemImg(getItem(db, r.slug), 32),
-        el('strong', { className: 'pk-spray-name', text: `${r.nameKo} (${r.trainers}명)` }),
+        el('strong', { className: 'pk-spray-name', text: `${r.nameKo} · ${r.trainers}명` }),
         el('span', { className: 'pk-spray-qty', text: `×${r.qty}` }),
       ]))),
-      el('p', { className: 'pk-win-note', text: '괄호 안의 수만큼 트레이너를 만날 때까지 야생 포켓몬이 나오지 않아요.' }),
+      el('p', { className: 'pk-win-note', text: '적힌 수만큼 트레이너를 만날 때까지 야생 포켓몬이 나오지 않아요.' }),
     ],
   }).backdrop;
 }
