@@ -278,6 +278,7 @@ export async function mount(host, api) {
   let lastBattleText = '';
   let modalOpen = false;
   let skipCutOnce = false; // "건너뛰기" lands on the next scene without its caption cut
+  let advancing = false; // a line advance is being saved: a second tap must not move on twice
   const pendingPostBattleQueue = [];
   // Story dialogue session state (not persisted)
   const healedKeys = new Set();
@@ -1780,11 +1781,16 @@ export async function mount(host, api) {
     if (disposed) return;
     // A focused button pressed with Enter while a cut is waiting: the press belongs to the cut.
     if (stageUI.dismissOverlay()) return;
-    if (busy) return;
+    if (busy || advancing) return;
     const rs = getRegionState();
     if (rs.currentFlyId) {
       delete rs.currentFlyId;
-      await persist();
+      advancing = true;
+      try {
+        await persist();
+      } finally {
+        advancing = false;
+      }
       renderCurrentView();
       return;
     }
@@ -1816,7 +1822,12 @@ export async function mount(host, api) {
       pushDevHistory(isDialoguePhase(summary.phase) ? '대사' : '다음');
       const res = advanceStage(db, rs, null, { world: world() });
       showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
-      await persist();
+      advancing = true;
+      try {
+        await persist();
+      } finally {
+        advancing = false;
+      }
       if (res.unlocked?.hallOfFame) {
         showHallOfFame(rs);
         return;
@@ -1889,7 +1900,7 @@ export async function mount(host, api) {
   }
 
   async function handleChoice(choiceIdx) {
-    if (busy || disposed) return;
+    if (busy || disposed || advancing) return;
     if (stageUI.dismissOverlay()) return;
     const rs = getRegionState();
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
@@ -1916,7 +1927,12 @@ export async function mount(host, api) {
     pushDevHistory('선택지');
     const res = advanceStage(db, rs, null, { world: world() });
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
-    await persist();
+    advancing = true;
+    try {
+      await persist();
+    } finally {
+      advancing = false;
+    }
     if (res.unlocked?.hallOfFame) {
       showHallOfFame(rs);
       return;
@@ -1925,7 +1941,7 @@ export async function mount(host, api) {
   }
 
   async function handleSkip() {
-    if (busy || disposed) return;
+    if (busy || disposed || advancing) return;
     const rs = getRegionState();
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
     if (!dc || dc.reply || dc.choosing || dc.ask) return;
@@ -1935,7 +1951,12 @@ export async function mount(host, api) {
     if (!res.ok) return;
     if (res.healed) announce('포켓몬들이 모두 건강해졌다!');
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
-    await persist();
+    advancing = true;
+    try {
+      await persist();
+    } finally {
+      advancing = false;
+    }
     if (res.unlocked?.hallOfFame) {
       showHallOfFame(rs);
       return;
@@ -1949,6 +1970,7 @@ export async function mount(host, api) {
   /** Enter / Space / dialogue-box click: finish typing first, otherwise go to the next line. */
   function handleDialogueAdvance() {
     if (disposed || modalOpen) return false;
+    stageUI.clearSelection();
     // An event line (item found, badge…) takes the input first.
     if (stageUI.advanceEvent()) return true;
     // A waiting scene cut / VS cut-in takes the key first (also while a battle is being set up).
@@ -1959,6 +1981,7 @@ export async function mount(host, api) {
       return true;
     }
     if (stageUI.skipReadHold()) return true;
+    if (advancing) return true; // the next line is on its way: this tap is used up
     if (busy || whiteoutMode) return false;
     const rs = getRegionState();
     if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
@@ -3207,12 +3230,35 @@ export async function mount(host, api) {
     })
     : () => {};
 
+  // Keys that scroll a page by default. While the game is on screen they never move the page.
+  const SCROLL_KEYS = new Set([' ', 'Spacebar', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+  /** True when a box between `node` and `limit` can still scroll the way `key` goes (a modal list). */
+  const canScrollInside = (node, limit, key, shift) => {
+    const side = key === 'ArrowLeft' || key === 'ArrowRight';
+    const back = key === 'ArrowUp' || key === 'ArrowLeft' || key === 'PageUp' || key === 'Home' || (shift && (key === ' ' || key === 'Spacebar'));
+    for (let p = node; p && p.nodeType === 1 && limit.contains(p); p = p.parentElement) {
+      const cs = globalThis.getComputedStyle?.(p);
+      if (!cs || !/(auto|scroll)/.test(side ? cs.overflowX : cs.overflowY)) continue;
+      const pos = side ? p.scrollLeft : p.scrollTop;
+      const max = side ? p.scrollWidth - p.clientWidth : p.scrollHeight - p.clientHeight;
+      if (back ? pos > 0 : pos < max - 1) return true;
+    }
+    return false;
+  };
+  // A button focused by a click is not a keyboard target: the next key belongs to the dialogue again
+  // (no focus ring left on it, and Space never presses it a second time).
+  let pointerFocus = false;
+  const onPointerDown = () => { pointerFocus = true; };
+  host.addEventListener('pointerdown', onPointerDown, true);
+
   const onKeyDown = (ev) => {
     if (disposed) return;
+    const key = ev.key || '';
+    if (key === 'Tab') pointerFocus = false;
     const tag = ev.target?.tagName?.toLowerCase() || '';
     const isToggle = tag === 'input' && /^(checkbox|radio)$/.test(ev.target.type);
     if ((tag === 'input' && !isToggle) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
-    if (ev.key === 'Escape' && modalOpen) {
+    if (key === 'Escape' && modalOpen) {
       ev.preventDefault();
       // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
       if (activeModal?.pkEscape?.()) return;
@@ -3224,21 +3270,51 @@ export async function mount(host, api) {
     if (isToggle) return;
     // Any key moves a line on, like a tap: Enter, Space, arrows, letters, digits… Modifier keys alone,
     // browser shortcuts (Ctrl/Cmd/Alt + key), Tab, Escape and function keys are left alone.
-    const key = ev.key || '';
     const isEnterSpace = key === 'Enter' || key === ' ' || key === 'Spacebar';
     const advanceKey = isEnterSpace || /^Arrow(Up|Down|Left|Right)$/.test(key) || Array.from(key).length === 1;
-    if (!advanceKey || ev.isComposing || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-    if (modalOpen || paused) return;
+    const scrollKey = SCROLL_KEYS.has(key);
+    if ((!advanceKey && !scrollKey) || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (paused) return;
     // Only while the game itself is on screen.
     if (!host.isConnected || !host.getClientRects().length || document.visibilityState === 'hidden') return;
     // Embedded next to the study screen: never take keys away from the card shortcuts
     // unless the focus is inside the game.
     if (isEmbedded() && !host.contains(document.activeElement)) return;
-    // A focused button/link handles its own Enter/Space (avoids advancing twice).
-    if (isEnterSpace && (tag === 'button' || tag === 'a')) return;
+    const onControl = tag === 'button' || tag === 'a' || tag === 'summary';
+    if (modalOpen) {
+      // A menu list scrolls by itself; anything else would move the page behind the menu.
+      if (!scrollKey || (isEnterSpace && onControl)) return;
+      if (!activeModal?.contains(ev.target) || !canScrollInside(ev.target, activeModal, key, ev.shiftKey)) ev.preventDefault();
+      return;
+    }
+    let focusedControl = onControl;
+    if (focusedControl && pointerFocus && host.contains(ev.target)) {
+      stageUI.focusDialogue();
+      focusedControl = false;
+    }
+    // A button reached with Tab handles its own Enter/Space (avoids advancing twice).
+    if (isEnterSpace && focusedControl) return;
+    // From here the key is the game's, whether or not a line moves on (typing, busy, held key, cut…).
+    if (scrollKey) ev.preventDefault();
+    if (!advanceKey || ev.repeat) return;
     if (handleDialogueAdvance()) ev.preventDefault();
   };
   document.addEventListener('keydown', onKeyDown);
+
+  // Wheel / touch over an open menu never moves the page behind it; a list inside scrolls by itself.
+  const onMenuScroll = (ev) => {
+    if (!modalOpen || !ev.cancelable || ev.ctrlKey || !activeModal?.contains(ev.target)) return;
+    if (/^(input|textarea|select)$/i.test(ev.target?.tagName || '')) return;
+    for (let p = ev.target; p && p.nodeType === 1 && activeModal.contains(p); p = p.parentElement) {
+      const cs = globalThis.getComputedStyle?.(p);
+      if (!cs) break;
+      if ((/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 1)
+        || (/(auto|scroll)/.test(cs.overflowX) && p.scrollWidth > p.clientWidth + 1)) return;
+    }
+    ev.preventDefault();
+  };
+  host.addEventListener('wheel', onMenuScroll, { passive: false });
+  host.addEventListener('touchmove', onMenuScroll, { passive: false });
 
   if (isLocalHost()) {
     globalThis.__pkDebug = {
@@ -3309,6 +3385,9 @@ export async function mount(host, api) {
       stopSpeedTimer();
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);
+      host.removeEventListener('pointerdown', onPointerDown, true);
+      host.removeEventListener('wheel', onMenuScroll);
+      host.removeEventListener('touchmove', onMenuScroll);
       closeModal();
       stageUI.cancelPendingOverlays();
       stageUI.destroy();

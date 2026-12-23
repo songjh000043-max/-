@@ -58,6 +58,8 @@ const REPEL_SHORT_KO = {
   'max-repel': '골드',
 };
 const FIT_MIN_STAGE_H = 140; // smallest stage height (px) the fit-to-screen rule shrinks to
+const FIT_MIN_STAGE_TALL_H = 120; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
+const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
 const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
 const REMATCH_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
   + '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
@@ -557,6 +559,17 @@ export function createStageUI(host, callbacks = {}) {
   const dialogueMeta = el('div', { class: 'pk-dialogue-meta' }, [dialogueSkipBtn, dialogueProgress]);
   const advanceHint = el('span', { class: 'pk-dialogue-next', 'aria-hidden': 'true' }, ['▼']);
 
+  /** Drops a text selection left inside the game (older browsers ignore `user-select` on a long press). */
+  function clearSelection() {
+    try {
+      const sel = globalThis.getSelection?.();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      const active = document.activeElement;
+      if (active && /^(input|textarea)$/i.test(active.tagName || '')) return;
+      if (root.contains(sel.anchorNode) || root.contains(sel.focusNode)) sel.removeAllRanges();
+    } catch { /* no selection API */ }
+  }
+
   const dialogueBox = el(
     'div',
     {
@@ -568,6 +581,7 @@ export function createStageUI(host, callbacks = {}) {
         ev.currentTarget.focus({ preventScroll: true });
       },
       onClick: () => {
+        clearSelection();
         if (dismissOverlay()) return;
         // The next line is about to appear with the new picture: the tap must not skip it.
         if (textHold?.queued) return;
@@ -634,36 +648,63 @@ export function createStageUI(host, callbacks = {}) {
     }
     return null;
   }
+  // Space the site keeps under the game (page padding). The host is pulled up over all but 10px of
+  // it, so the game can use the whole window and the page ends where the game ends: nothing to scroll.
+  function pageTail() {
+    let tail = 0;
+    for (let p = host?.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      const cs = globalThis.getComputedStyle?.(p);
+      if (!cs) break;
+      tail += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0) + (parseFloat(cs.marginBottom) || 0);
+    }
+    return tail;
+  }
   function syncFit() {
     fitFrame = 0;
     if (!root.isConnected) return;
     const win = globalThis.window;
     const box = scrollBoxOf(root);
-    const rootRect = root.getBoundingClientRect();
     let viewH;
     let top;
     let bottomPad = 10;
     if (box) {
+      if (host?.style.marginBottom) host.style.marginBottom = '';
       const cs = globalThis.getComputedStyle(box);
       viewH = box.clientHeight;
-      top = rootRect.top - box.getBoundingClientRect().top + box.scrollTop;
+      top = root.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
       bottomPad = parseFloat(cs.paddingBottom) || 0;
     } else {
+      const pull = host ? Math.max(0, Math.floor(pageTail() - bottomPad)) : 0;
+      const margin = pull ? `-${pull}px` : '';
+      if (host && host.style.marginBottom !== margin) host.style.marginBottom = margin;
       viewH = win?.visualViewport?.height || win?.innerHeight || 0;
-      top = rootRect.top + (win?.scrollY || 0);
+      top = root.getBoundingClientRect().top + (win?.scrollY || 0);
     }
     if (!viewH) return;
     const covered = siteToast && !siteToast.hidden && win?.innerWidth <= 850
       ? Math.ceil(siteToast.offsetHeight + 20) : 0;
     root.style.paddingBottom = covered ? covered + 'px' : '';
+    // Measured with the style sheet's own reserved height (a cap from the last pass may have lowered it).
+    if (controlsSlot.style.minHeight) controlsSlot.style.minHeight = '';
     const stageH = stageEl.getBoundingClientRect().height;
     const ctrlH = controlsSlot.getBoundingClientRect().height;
     const ctrlMin = parseFloat(globalThis.getComputedStyle(controlsSlot).minHeight) || 0;
-    const rest = root.getBoundingClientRect().height - stageH - ctrlH + Math.max(ctrlMin, Math.min(ctrlH, ctrlMin + 24));
-    const room = Math.floor(viewH - top - rest - bottomPad);
+    // Full height of the buttons, also while the area is capped and scrolls inside.
+    const ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
+    const others = root.getBoundingClientRect().height - stageH - ctrlH;
+    const free = Math.floor(viewH - top - others - bottomPad); // stage + buttons together
     const naturalW = Math.min(480, viewRow.clientWidth || 480);
-    const minH = Math.min(naturalW / 1.6, FIT_MIN_STAGE_H);
-    const capW = room >= naturalW / 1.6 ? 0 : Math.floor(Math.max(minH, room) * 1.6);
+    const naturalH = naturalW / 1.6;
+    let minH = Math.min(naturalH, FIT_MIN_STAGE_H);
+    // The usual panels reserve the same height, so road / battle / story never resize the stage;
+    // a taller one (a town with many places) takes the rest from the stage down to its smallest.
+    const usual = Math.max(ctrlMin, Math.min(ctrlFull, ctrlMin + 24));
+    let room = free - usual;
+    if (ctrlFull > usual) {
+      if (!stageEl.classList.contains('is-battle')) minH = Math.min(naturalH, FIT_MIN_STAGE_TALL_H);
+      room = Math.max(minH, Math.min(room, free - ctrlFull));
+    }
+    const capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
     const cur = root.style.getPropertyValue('--pk-card-max');
     const next = capW ? `${capW}px` : '';
     if (cur !== next) {
@@ -671,6 +712,12 @@ export function createStageUI(host, callbacks = {}) {
       else root.style.removeProperty('--pk-card-max');
     }
     root.classList.toggle('is-fit', Boolean(capW));
+    // Still too tall with the smallest stage: the buttons scroll inside their own area, not the page.
+    const ctrlRoom = Math.floor(free - (capW ? capW / 1.6 : naturalH));
+    const ctrlCap = ctrlFull > ctrlRoom + 1 ? `${Math.max(FIT_MIN_CTRL_H, ctrlRoom)}px` : '';
+    if (controlsSlot.style.maxHeight !== ctrlCap) controlsSlot.style.maxHeight = ctrlCap;
+    if (ctrlCap && parseFloat(ctrlCap) < ctrlMin) controlsSlot.style.minHeight = ctrlCap;
+    controlsSlot.classList.toggle('is-scroll', Boolean(ctrlCap));
     if (evtCurrent) placeEvtLine();
   }
   function queueFit() {
@@ -700,6 +747,8 @@ export function createStageUI(host, callbacks = {}) {
     roadResizeObserver.observe(root.parentElement);
     // The buttons area can change height (road ↔ battle): the stage cap follows on the next frame.
     roadResizeObserver.observe(controlsSlot);
+    // A narrower card can wrap the line onto one more row: fit again with the taller box.
+    roadResizeObserver.observe(dialogueBox);
     if (siteToast) roadResizeObserver.observe(siteToast);
   }
   globalThis.addEventListener?.('resize', queueFit);
@@ -2419,6 +2468,7 @@ export function createStageUI(host, callbacks = {}) {
     globalThis.removeEventListener?.('resize', queueFit);
     roadResizeObserver?.disconnect();
     roadResizeObserver = null;
+    if (host?.style.marginBottom) host.style.marginBottom = '';
     root.remove();
   }
 
@@ -2466,6 +2516,11 @@ export function createStageUI(host, callbacks = {}) {
     placeAlert,
     finishTyping: () => {
       if (!dismissOverlay()) finishTypewriter();
+    },
+    clearSelection,
+    /** Keyboard focus back on the dialogue box (never scrolls, never shows a ring). */
+    focusDialogue: () => {
+      try { dialogueBox.focus({ preventScroll: true }); } catch { /* detached */ }
     },
     destroy,
   };
