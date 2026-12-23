@@ -305,7 +305,7 @@ test('MCQ composer hides the back, keeps explanation and shows small note before
  await row.locator('[data-action="bulk-detail"]').click();await expect(page.locator('#backEditor,[data-media-file="back"]')).toHaveCount(0);await expect(page.locator('#explanation')).toHaveValue('Full explanation');await save(page);
  const title=page.locator('.card-prompt-preview');await expect(title).toHaveText(long);await expect(title).toHaveCSS('text-overflow','ellipsis');await expect(title).toHaveCSS('white-space','nowrap');expect(await title.evaluate(el=>el.scrollWidth>el.clientWidth)).toBeTruthy();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await page.setViewportSize({width:390,height:844});await expect(title).toHaveCSS('white-space','nowrap');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
- const note=page.locator('.question .study-card-note');await expect(note).toHaveText('Small context');await expect(note).toHaveCSS('font-size','11px');expect(await page.evaluate(()=>!!(document.querySelector('.study-card-note').compareDocumentPosition(document.querySelector('.prompt'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();await expect(page.locator('.answer')).toHaveCount(0);
+ const note=page.locator('.question .study-card-note');await expect(note).toHaveText('Small context');await expect(note).toHaveCSS('font-size','12px');expect(await page.evaluate(()=>!!(document.querySelector('.study-card-note').compareDocumentPosition(document.querySelector('.prompt'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();await expect(page.locator('.answer')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await page.locator('[data-action="study-choice"][data-index="5"]').click();await expect(page.locator('.answer')).toContainText('Full explanation');await expect(note).toHaveText('Small context')
 });
 
@@ -1023,6 +1023,18 @@ test('shared drive tab: read-only mirror, study with private records, copy to my
  await page.reload();await navTo(page,'shared');await page.locator('.shared-section .foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
 });
 
+test('study screen lines up: photo choices share one top, the graded dock buttons one width, the top row starts where the card text does',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Lines');await page.locator('[data-action="attach-file"]').click();
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+ await page.locator('#workFile').setInputFiles({name:'r.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Pick B',options:[{text:'A',image:png},{text:'B',image:png}],correctIndex:1}]))});
+ await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
+ const box=q=>page.locator(q).evaluateAll(a=>a.map(e=>{const r=e.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width}}));
+ await expect(page.locator('.choice-photo-grid .choice')).toHaveCount(2);
+ await expect.poll(async()=>{const [a,b]=await box('.choice-photo-grid .choice');return Math.abs(a.y-b.y)}).toBeLessThan(.6);
+ await expect.poll(async()=>Math.abs((await box('.study-heading [data-action="study-exit"]'))[0].x-(await box('.study-card-head .tag'))[0].x)).toBeLessThan(.6);
+ await page.locator('.study-reveal').click();await expect(page.locator('.study-middle .dock-item')).toHaveCount(3);
+ await expect.poll(async()=>{const w=(await box('.study-middle .dock-item>button[data-action^="study-r"]')).map(r=>r.w);return w.length===3?Math.max(...w)-Math.min(...w):99}).toBeLessThan(.6);
+});
 test('MCQ retry button clears the answer for an immediate retry; choice photo zoom opens a viewer',async({page})=>{
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Retry');await page.locator('[data-action="attach-file"]').click();
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
@@ -2344,6 +2356,34 @@ test('search: ▶ 학습 studies only the cards found, or only the ticked ones, 
  await page.locator('.search-head .select-toggle').click();await rows.filter({hasText:'수색 셋'}).locator('.result-open').click();await expect(go).toHaveText('▶ 학습 1장');await go.click();await expect(card).toContainText('수색 셋');
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();await expect(page.locator('.summary-view')).toContainText('검색 결과 학습');
  await page.locator('.summary-view [data-action="study-exit"]').click();await expect(page.locator('.search-head h1')).toBeVisible();await expect(q).toHaveValue('수색');await expect(go).toHaveText('▶ 학습 3장');
+});
+test('every list page has its title in the same place and the same buttons beside it (2026-12-23)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','덱 하나')],cards:[{...plainCard('c1','d','가'),star:true},plainCard('c2','d','나')]});
+ const look=()=>page.evaluate(()=>{const h=document.querySelector('#main h1').getBoundingClientRect(),b=document.querySelector('#main .select-toggle'),c=b&&getComputedStyle(b),r=document.querySelector('.resultrow');return{h:[h.left,Math.round(h.top*10)/10,Math.round(h.height*10)/10],b:b&&[Math.round(b.getBoundingClientRect().height),c.fontSize,c.borderRadius],star:r&&Math.round(r.querySelector('[data-action="star"]').getBoundingClientRect().left),header:Math.round(document.querySelector('header').getBoundingClientRect().height)}});
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await page.setViewportSize({width,height});await navTo(page,'home');await expect(page.locator('.home-heading')).toBeVisible();await page.waitForTimeout(300);const home=await look();
+  const at=async()=>{await page.waitForTimeout(400);const v=await look();expect(v.h).toEqual(home.h);expect(v.header).toBe(home.header);if(v.b)expect(v.b).toEqual(home.b);return v};
+  for(const r of ['shared','trash','settings']){await navTo(page,r);await at()}
+  await navTo(page,'favorites');const fav=await at();await page.locator('#globalSearch').fill('가');await expect(page.locator('.search-results .resultrow')).toHaveCount(1);expect((await at()).star).toBe(fav.star);await page.locator('#clearSearch').click();
+ }
+});
+test('home keeps the same parts in the same place: folder 학습 buttons in list rows, and icons · bar · first button of the boxes in one row (2026-12-23)',async({page})=>{
+ await open(page);await page.setViewportSize({width:1440,height:900});
+ await seedState(page,{folders:[{id:'fa',name:'많은 폴더',parentId:null,color:'none'},{id:'fb',name:'적은 폴더',parentId:null,color:'none'}],
+  decks:[plainDeck('da','A',{folderId:'fa'}),plainDeck('db','B',{folderId:'fb'}),plainDeck('d1','설명 있는 덱',{description:'설명 한 줄'}),plainDeck('d2','설명 없는 덱'),plainDeck('d3','빈 덱')],
+  cards:[...Array.from({length:12},(_,i)=>plainCard('a'+i,'da','문제 '+i)),plainCard('b0','db','하나'),plainCard('x1','d1','가'),plainCard('x2','d2','나')]});
+ await navTo(page,'home');await expect(page.locator('.foldergrid.library-list .foldertile')).toHaveCount(2);
+ /* list rows: ▶ 폴더 전체 학습 12장 and … 1장 begin and end at the same x (the count's digits no longer move the button) */
+ const edges=sel=>page.locator(sel).evaluateAll(a=>a.map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right)]}));
+ const study=await edges('.foldergrid.library-list .foldertile .folder-study'),missed=await edges('.foldergrid.library-list .foldertile .folder-missed');
+ expect(study).toHaveLength(2);expect(study[0]).toEqual(study[1]);expect(missed[0]).toEqual(missed[1]);
+ /* boxes: a description in one box must not push its icons and bar below its neighbours'; an empty deck keeps the AI slot, so ☆ stays in its column */
+ await page.locator('[data-action="layout"][data-value="grid"]').click();await expect(page.locator('.deckgrid:not(.library-list) .decktile')).toHaveCount(3);
+ await page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'&&a.effect?.target?.closest?.('#main')));await page.waitForTimeout(150); /* boxes glide in from the list */
+ const box=await page.locator('.deckgrid .decktile').evaluateAll(a=>a.map(t=>{const r=t.getBoundingClientRect(),y=s=>Math.round(t.querySelector(s).getBoundingClientRect().top-r.top);return{top:Math.round(r.top),height:Math.round(r.height),star:y('[data-action="star"]'),starX:Math.round(t.querySelector('[data-action="star"]').getBoundingClientRect().left-r.left),bar:y('.progress-track,.no-cards'),button:y('.studybuttons>*')}}));
+ for(const k of ['top','height','star','starX','bar','button'])expect([k,...new Set(box.map(b=>b[k]))]).toHaveLength(2);
+ /* and the counts on the box buttons take the widest count's room, so the centred labels (▶ 폴더 전체 학습 …) begin at the same x in every box */
+ const counts=await page.locator('.foldergrid:not(.library-list) .folder-study small').evaluateAll(a=>a.map(e=>Math.round(e.getBoundingClientRect().width)));expect(counts).toHaveLength(2);expect(counts[0]).toBe(counts[1]);
 });
 test('search: Enter in the empty field opens the filters alone; nothing is listed until one is picked (2026-12-23)',async({page})=>{
  await open(page);await seedState(page,{decks:[plainDeck('d','덱 하나'),plainDeck('e','덱 둘')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나'),plainCard('c3','e','다')],ratings:{c1:'missed',c3:'missed'}});
