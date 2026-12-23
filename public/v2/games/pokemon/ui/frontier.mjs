@@ -467,6 +467,8 @@ export function createFrontierFeature(ctx) {
     return node;
   }
 
+  const partnerSay = (rs, p) => `${p.nameKo} 「${(rs.completedStages?.includes(p.metStage) ? p.againKo : p.helloKo).replaceAll('{player}', rs.playerName)}」`;
+
   function entryView(def) {
     const rs = ctx.rs();
     const f = frontier();
@@ -505,6 +507,8 @@ export function createFrontierFeature(ctx) {
           ]),
         ]);
       })) : null,
+      // Someone who once walked with the player greets them as a friend; the others say who they are.
+      duo && ui.partner ? el('p', { dataset: { frPartnerSay: ui.partner }, text: partnerSay(rs, F.PARTNERS[ui.partner]) }) : null,
       factory ? chips('레벨', [[50, 'Lv.50'], [100, 'Lv.100']], ui.level, 'frLevel', (level) => set({ level }))
         : title(pick === 1 ? '함께할 포켓몬 1마리' : `나갈 순서대로 ${duo ? '내 포켓몬 ' : ''}${pick}마리`),
       factory ? null : entryPicker(rs, pick),

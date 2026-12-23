@@ -36,6 +36,8 @@ const at = (rs) => (rs.currentFlyId ? story.flyHubStage(db, w, rs).id : rs.stage
 function walk(rs, goal) {
   const path = [];
   while (rs.stageId !== goal || rs.currentFlyId) {
+    // Mt. Coronet 1F: the way on opens once the words said there are heard.
+    if (at(rs) === 'rt_mt_coronet_1f' && !rs.currentFlyId) while (story.getStageProgressSummary(db, rs).phase === 'dialogue') story.advanceStage(db, rs, null, { world: w });
     const gate = story.getStageGates(db, w, rs, at(rs)).find((g) => g.isStoryNext);
     const ok = gate?.unlocked && path.length < 20 && story.travelThroughGate(db, w, rs, gate.to).ok;
     if (!ok) throw new Error(`${goal}에 못 감: ${path.join(' → ')} 다음 (${at(rs)}) ${gate?.lockReasonKo || ''}`);
@@ -59,6 +61,7 @@ const AREAS = {
   ch14_distortion_cyrus: ['깨어진세계'], ch14_distortion_giratina: ['깨어진세계'], ch15_route_222: ['222'], ch15_sunyshore_gym: ['물가'], ch16_route_223: ['223'],
   ch16_victory_road: ['챔피언로드'], ch17_e4_aaron: ['리그'], ch17_e4_bertha: ['리그'], ch17_e4_flint: ['리그'], ch17_e4_lucian: ['리그'], ch17_champion_cynthia: ['리그'],
   pg_cynthia_rematch: ['리그'], pg_rowan_lab: ['잔모래'], pg_fight_area: ['파이트'], pg_stark_mountain: ['하드마운틴'], pg_survival_rival: ['서바이벌'], bz_route_224: ['224'], bz_route_225: ['225'],
+  ch05_wayward_cave: ['206'], ch14_home_lab: ['잔모래'], pg_home: ['떡잎'], pg_galactic_saturn: ['장막'], pg_victory_road_marley: ['챔피언로드'],
   bz_survival_area: ['서바이벌'], bz_route_226: ['226'], bz_route_227: ['227'], bz_route_228: ['228'], bz_route_229: ['229'], bz_resort_area: ['리조트'], bz_route_230: ['230'],
   pg_uxie: ['선단'], pg_mesprit: ['진실호수'], pg_azelf: ['입지호수'], pg_celestic_elder: ['봉신'], pg_dialga: ['창기둥'], pg_palkia: ['창기둥'], pg_arceus: ['창기둥'],
   pg_snowpoint_temple: ['선단'], pg_regigigas: ['선단'], pg_canalave_sailor: ['운하'], pg_cresselia: ['운하'], pg_canalave_dream: ['운하'], pg_darkrai: ['운하'],
@@ -148,7 +151,7 @@ test('전설 장면은 그 장소의 버튼으로 들어가고, 장면에서도 
   const open = { pokedexSeen: ['480', '481', '482', '483', '484', '487-origin'],
     bag: { 'lunar-wing': 1, 'member-card': 1, 'azure-flute': 1, 'regi-ice-piece': 1, 'regi-steel-piece': 1, 'regi-rock-piece': 1 },
     pokedexCaught: Object.keys(db.pokedex.species).filter((k) => !['493', '487', '487-origin'].includes(k) && !(+k >= 480 && +k <= 492)) };
-  const past = [...upTo('pg_rowan_lab'), 'pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor', 'pg_cresselia'];
+  const past = [...upTo('pg_rowan_lab'), 'pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor', 'pg_cresselia', 'pg_stark_mountain'];
   for (const lead of w.leads.filter((l) => l.from)) {
     const done = past.filter((id) => id !== lead.stageId);
     if (lead.stageId === 'pg_arceus') open.pokedexCaught = Object.keys(db.pokedex.species).filter((k) => k !== '493');
@@ -207,7 +210,10 @@ test('이야기 끝까지: 어디서 끝났든, 어느 마을로 날아갔든 �
   expect(paths.ch08_celestic_town).toEqual(['213번도로', '장막시티', '215번도로', '봉신마을']);
   expect(paths.ch08_celestic_ruins).toEqual(['봉신마을 유적']);
   expect(paths.ch11_route_216_217.slice(-2)).toEqual(['천관산 1층', '216번도로']);
-  expect(paths.ch15_route_222).toEqual(['214번도로', '222번도로']);
+  // Out of the Distortion World on Route 214, home to the lab in Sandgem first, then back east.
+  expect(paths.ch14_home_lab[0]).toBe('214번도로');
+  expect(paths.ch14_home_lab.at(-1)).toBe('마박사 연구소');
+  expect(paths.ch15_route_222.slice(-2)).toEqual(['213번도로', '222번도로']);
   expect(paths.pg_fight_area.slice(-2)).toEqual(['선단시티', '파이트에리어행 배 타기']);
 });
 
@@ -246,12 +252,12 @@ test('예전 저장: 오박사 장면은 연구소로, 지나온 길은 가 본 
   });
   expect(old('pg_fight_area', 3)).toMatchObject({ stageId: 'pg_rowan_lab', stageProgress: { dialogueIdx: 3 } });
   const later = old('pg_fight_area', 7);
-  expect(later).toMatchObject({ stageId: 'pg_fight_area', stageProgress: { dialogueIdx: 2 } });
+  expect(later).toMatchObject({ stageId: 'pg_fight_area', stageProgress: { dialogueIdx: 8 } }); // the third old line, behind the six at the harbour (rev 9)
   expect(later.completedStages).toContain('pg_rowan_lab');
   const done = old('pg_fight_area', 99, [...upTo('ch17_champion_cynthia'), 'pg_fight_area']);
   expect(done.completedStages).toContain('pg_rowan_lab');
   expect(hasNationalDex(done)).toBe(true);
-  expect(normalizeRegionState(done)).toMatchObject({ completedStages: done.completedStages, stageProgress: { dialogueIdx: 99 } });
+  expect(normalizeRegionState(done)).toMatchObject({ completedStages: done.completedStages, stageProgress: { dialogueIdx: 100 } });
   expect(story.isStageVisited(done, 'rt_route_208')).toBe(true);
   // Standing at the old Oreburgh → 204 shortcut's far end with everything behind it: nothing is closed.
   const mid = normalizeRegionState({ ...save('ch02_oreburgh_gym', 'ch03_route_204'), storyRev: 2 });
@@ -310,7 +316,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch03_route_204');
 
     // Mt. Coronet 1F: the crossroads of four roads.
-    await show(save('ch05_route_206_207', 'rt_mt_coronet_1f', { stageProgress: { dialogueIdx: 1 } }));
+    await show(save('ch05_route_206_207', 'rt_mt_coronet_1f', { stageProgress: { dialogueIdx: 7 } }));
     await expect(place).toHaveText('천관산 1층');
     await expect(gate('rt_route_208')).toContainText('다음 목적지');
     await expect(gate('rt_route_211_east')).toBeDisabled();

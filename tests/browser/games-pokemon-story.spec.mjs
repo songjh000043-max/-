@@ -44,7 +44,7 @@ test('이야기 순서: 갤럭시단 장면이 원작 자리에 있고 예전 �
     expect(w.stageToMapId[id], id).toBeTruthy();
     expect(existsSync(new URL(`assets/${stage(id).bg}`, ROOT)), id).toBe(true);
   }
-  expect(db.story.stages).toHaveLength(92 + NEW.length + 2); // + 꽃향기마을, 신수마을 (rev 7)
+  expect(db.story.stages).toHaveLength(92 + NEW.length + 2 + 5); // + 꽃향기마을, 신수마을 (rev 7), + 미혹의동굴 등 다섯 곳 (rev 9)
   const city = stage('ch02_jubilife');
   expect(JSON.stringify(city)).not.toContain('갤럭시단');
   expect(city.trainers).toEqual([]);
@@ -132,7 +132,7 @@ test('예전 저장: 어느 장면에 서 있었든 끝까지 갈 수 있고, �
   const veil = old('ch06_veilstone_gym', { dialogueIdx: 8, trainerIdx: 2, bossDone: true, afterDialogueIdx: 15 });
   expect(veil).toMatchObject({ stageProgress: { afterDialogueIdx: 4 }, stageProgressMemo: { ch06_veilstone_galactic: { trainerIdx: 2, afterDialogueIdx: 2 } } });
   const past = old('ch07_pastoria_gym', { dialogueIdx: 8, trainerIdx: 2, bossDone: true, afterDialogueIdx: 21 });
-  expect(past.stageProgressMemo.ch07_pastoria_galactic).toEqual({ dialogueIdx: 15, trainerIdx: 1, afterDialogueIdx: 2 });
+  expect(past.stageProgressMemo.ch07_pastoria_galactic).toEqual({ dialogueIdx: 100, trainerIdx: 1, afterDialogueIdx: 2 }); // 100 = all heard (rev 9)
   play(past);
   expect(story.travelThroughGate(db, w, past, 'ch07_pastoria_galactic').ok).toBe(true);
   expect(past.stageProgress.afterDialogueIdx).toBe(2);
@@ -146,7 +146,7 @@ test('예전 저장: 어느 장면에 서 있었든 끝까지 갈 수 있고, �
   expect(old('ch12_galactic_cyrus', { dialogueIdx: 29, bossDone: true }).stageProgress.trainerIdx).toBe(3);
   expect(old('ch12_galactic_cyrus', { dialogueIdx: 29 }, { activeBattle: { kind: 'boss', stageId: 'ch12_galactic_cyrus' } }).stageProgress.trainerIdx).toBe(3);
   // Fight Area after the old rival battle.
-  expect(old('pg_fight_area', { dialogueIdx: 12, trainerIdx: 1, rivalDone: true, afterDialogueIdx: 3 }).stageProgress).toMatchObject({ dialogueIdx: 3, trainerIdx: 2, afterDialogueIdx: 8 });
+  expect(old('pg_fight_area', { dialogueIdx: 12, trainerIdx: 1, rivalDone: true, afterDialogueIdx: 3 }).stageProgress).toMatchObject({ dialogueIdx: 100, trainerIdx: 2, afterDialogueIdx: 12 });
   // TMs of the badges already won, once.
   const late = old('ch10_lake_valor');
   expect(late.bag).toMatchObject({ 'tm-stealth-rock': 1, 'tm-flash-cannon': 1 });

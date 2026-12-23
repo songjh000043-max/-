@@ -101,7 +101,12 @@
   "rt_route_211": "ROUTE_211",
   "rt_route_211_east": "ROUTE_211",
   "rt_route_212": "ROUTE_212",
-  "pg_rowan_lab": "SANDGEM_TOWN"
+  "pg_rowan_lab": "SANDGEM_TOWN",
+  "ch05_wayward_cave": "ROUTE_206",
+  "ch14_home_lab": "SANDGEM_TOWN",
+  "pg_home": "TWINLEAF_TOWN",
+  "pg_galactic_saturn": "VEILSTONE_CITY",
+  "pg_victory_road_marley": "VICTORY_ROAD"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -596,17 +601,48 @@
     "unlock": {
      "requireCurrentCleared": true
     },
-    "after": "ch01_home_farewell"
+    "after": "ch01_home_farewell",
+    "until": "ch17_champion_cynthia"
+   },
+   {
+    "to": "pg_home",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "ch17_champion_cynthia",
+    "until": "pg_home"
+   },
+   {
+    "to": "ch01_rowan_intro",
+    "labelKo": "떡잎마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "after": "pg_home"
    }
   ],
   "ch01_sandgem_lab": [
+   {
+    "to": "ch14_home_lab",
+    "labelKo": "마박사 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "ch14_distortion_giratina",
+    "until": "ch14_home_lab"
+   },
    {
     "to": "pg_rowan_lab",
     "labelKo": "마박사 연구소",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
-    "after": "ch17_champion_cynthia",
+    "after": "pg_home",
     "until": "pg_rowan_lab"
    },
    {
@@ -935,6 +971,17 @@
     }
    },
    {
+    "to": "ch05_wayward_cave",
+    "labelKo": "206번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch04_galactic_eterna",
+     "lockReasonKo": "갤럭시단 영원빌딩에 다녀오면 열려요"
+    },
+    "until": "ch05_wayward_cave"
+   },
+   {
     "to": "ch05_route_206_207",
     "labelKo": "206번도로",
     "direction": "south",
@@ -942,7 +989,8 @@
     "unlock": {
      "requireStageCleared": "ch04_galactic_eterna",
      "lockReasonKo": "갤럭시단 영원빌딩에 다녀오면 열려요"
-    }
+    },
+    "after": "ch05_wayward_cave"
    },
    {
     "to": "rt_route_211",
@@ -963,13 +1011,24 @@
   ],
   "ch04_galactic_eterna": [
    {
+    "to": "ch05_wayward_cave",
+    "labelKo": "206번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    },
+    "until": "ch05_wayward_cave"
+   },
+   {
     "to": "ch05_route_206_207",
     "labelKo": "206번도로",
     "direction": "south",
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "after": "ch05_wayward_cave"
    },
    {
     "to": "rt_route_211",
@@ -1011,6 +1070,13 @@
     "unlock": {
      "requireCurrentCleared": true
     }
+   },
+   {
+    "to": "ch05_wayward_cave",
+    "labelKo": "미혹의동굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "ch05_hearthome_intro": [
@@ -1291,8 +1357,14 @@
     "direction": "east",
     "kind": "route",
     "unlock": {
-     "requireStageCleared": "ch14_distortion_giratina",
-     "lockReasonKo": "물가시티의 정전이 풀리면 열려요"
+     "requireStageCleared": [
+      "ch14_distortion_giratina",
+      "ch14_home_lab"
+     ],
+     "lockReasonKo": [
+      "물가시티의 정전이 풀리면 열려요",
+      "잔모래마을 연구소에 다녀오면 열려요"
+     ]
     }
    }
   ],
@@ -1491,8 +1563,14 @@
     "direction": "east",
     "kind": "route",
     "unlock": {
-     "requireStageCleared": "ch14_distortion_giratina",
-     "lockReasonKo": "물가시티의 정전이 풀리면 열려요"
+     "requireStageCleared": [
+      "ch14_distortion_giratina",
+      "ch14_home_lab"
+     ],
+     "lockReasonKo": [
+      "물가시티의 정전이 풀리면 열려요",
+      "잔모래마을 연구소에 다녀오면 열려요"
+     ]
     }
    }
   ],
@@ -1687,7 +1765,8 @@
     "labelKo": "창기둥",
     "direction": "back",
     "kind": "dungeon",
-    "unlock": null
+    "unlock": null,
+    "until": "ch14_distortion_giratina"
    }
   ],
   "ch15_route_222": [
@@ -1771,6 +1850,17 @@
     "kind": "route"
    },
    {
+    "to": "pg_victory_road_marley",
+    "labelKo": "챔피언로드 안쪽",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
+    },
+    "until": "pg_victory_road_marley"
+   },
+   {
     "to": "bz_route_224",
     "labelKo": "224번도로",
     "direction": "east",
@@ -1778,7 +1868,8 @@
     "unlock": {
      "requireStageCleared": "ch17_champion_cynthia",
      "lockReasonKo": "챔피언이 되면 열려요"
-    }
+    },
+    "after": "pg_victory_road_marley"
    }
   ],
   "ch17_e4_aaron": [
@@ -1807,6 +1898,17 @@
     "kind": "route"
    },
    {
+    "to": "pg_victory_road_marley",
+    "labelKo": "챔피언로드 안쪽",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
+    },
+    "until": "pg_victory_road_marley"
+   },
+   {
     "to": "bz_route_224",
     "labelKo": "224번도로",
     "direction": "east",
@@ -1814,7 +1916,8 @@
     "unlock": {
      "requireStageCleared": "ch17_champion_cynthia",
      "lockReasonKo": "챔피언이 되면 열려요"
-    }
+    },
+    "after": "pg_victory_road_marley"
    }
   ],
   "ch17_e4_bertha": [
@@ -1866,6 +1969,17 @@
     "unlock": null
    },
    {
+    "to": "pg_victory_road_marley",
+    "labelKo": "챔피언로드 안쪽",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch17_champion_cynthia",
+     "lockReasonKo": "챔피언이 되면 열려요"
+    },
+    "until": "pg_victory_road_marley"
+   },
+   {
     "to": "bz_route_224",
     "labelKo": "224번도로",
     "direction": "east",
@@ -1873,7 +1987,8 @@
     "unlock": {
      "requireStageCleared": "ch17_champion_cynthia",
      "lockReasonKo": "챔피언이 되면 열려요"
-    }
+    },
+    "after": "pg_victory_road_marley"
    }
   ],
   "pg_fight_area": [
@@ -2296,7 +2411,9 @@
     "labelKo": "208번도로",
     "direction": "east",
     "kind": "route",
-    "unlock": null
+    "unlock": {
+     "requireTalk": true
+    }
    },
    {
     "to": "ch05_route_206_207",
@@ -2449,6 +2566,42 @@
     "labelKo": "잔모래마을",
     "direction": "back",
     "kind": "town",
+    "unlock": null
+   }
+  ],
+  "ch05_wayward_cave": [
+   {
+    "to": "ch05_route_206_207",
+    "labelKo": "206번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "pg_victory_road_marley": [
+   {
+    "to": "bz_route_224",
+    "labelKo": "224번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch16_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "west",
+    "kind": "route",
     "unlock": null
    }
   ]
@@ -3616,6 +3769,44 @@
      "labelKo": "숨은 도구"
     }
    ]
+  },
+  "ch05_wayward_cave": {
+   "field": [
+    {
+     "id": "ch05_wayward_cave_f1",
+     "item": "revive",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "동굴 바닥의 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "ch05_wayward_cave_h1",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    }
+   ]
+  },
+  "pg_victory_road_marley": {
+   "field": [
+    {
+     "id": "pg_victory_road_marley_f1",
+     "item": "full-restore",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "굴 안쪽의 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "pg_victory_road_marley_h1",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    }
+   ]
   }
  },
  "leads": [
@@ -3962,7 +4153,24 @@
      "pg_fight_area"
     ]
    },
-   "hideLocked": true
+   "hideLocked": true,
+   "firstVia": "bz_route_227"
+  },
+  {
+   "stageId": "pg_galactic_saturn",
+   "mapId": "VEILSTONE_CITY",
+   "titleKo": "갤럭시단 본부",
+   "kind": "event",
+   "hintKo": "본부에 남은 사람들이 아직 무언가를 하고 있다.",
+   "lockReasonKo": "",
+   "need": {
+    "stages": [
+     "pg_stark_mountain"
+    ]
+   },
+   "hideLocked": true,
+   "from": "ch06_veilstone_gym",
+   "placeKo": "갤럭시단 본부"
   },
   {
    "stageId": "pg_cynthia_rematch",
@@ -4237,6 +4445,9 @@
   "pg_canalave_dream": "ch09_canalave_gym",
   "pg_oak_letter": "ch01_sandgem_lab",
   "pg_cynthia_rematch": "ch17_e4_aaron",
-  "pg_survival_rival": "bz_survival_area"
+  "pg_survival_rival": "bz_survival_area",
+  "ch14_home_lab": "ch01_sandgem_lab",
+  "pg_home": "ch01_rowan_intro",
+  "pg_galactic_saturn": "ch06_veilstone_gym"
  }
 }

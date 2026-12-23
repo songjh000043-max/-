@@ -49,11 +49,21 @@ export const FACILITY_IDS = Object.freeze(Object.keys(FACILITIES));
 
 /** Partner Tower: who comes along (two Pokémon each, `data.partners[id]` = two sets and one spare). */
 export const PARTNERS = Object.freeze({
-  cheryl: { id: 'cheryl', nameKo: '모미', sprite: 'trainers/trainer_cheryl.png', styleKo: '오래 버티는 높은 내구' },
-  mira: { id: 'mira', nameKo: '미루', sprite: 'trainers/trainer_mira.png', styleKo: '강한 특수공격' },
-  riley: { id: 'riley', nameKo: '현이', sprite: 'trainers/trainer_riley.png', styleKo: '강한 물리공격' },
-  marley: { id: 'marley', nameKo: '미정', sprite: 'trainers/trainer_marley.png', styleKo: '먼저 움직이는 스피드' },
-  buck: { id: 'buck', nameKo: '맥', sprite: 'trainers/trainer_buck.png', styleKo: '바위·강철의 단단한 방어' },
+  cheryl: { id: 'cheryl', nameKo: '모미', sprite: 'trainers/trainer_cheryl.png', styleKo: '오래 버티는 높은 내구',
+    metStage: 'ch04_eterna_forest', helloKo: '저는 모미예요. 잘 버티는 포켓몬이라면 자신 있어요. 함께해도 될까요?',
+    againKo: '{player}, 오랜만이에요! 영원의숲에서 받은 도움, 이제 제가 갚을게요.' },
+  mira: { id: 'mira', nameKo: '미루', sprite: 'trainers/trainer_mira.png', styleKo: '강한 특수공격',
+    metStage: 'ch05_wayward_cave', helloKo: '미루는 미루예요! 배틀타워에서 같이 싸울 사람을 찾고 있어요!',
+    againKo: '앗, {player}다! 미루, 이제 길도 안 잃고 배틀도 잘해요! 같이 가요!' },
+  riley: { id: 'riley', nameKo: '현이', sprite: 'trainers/trainer_riley.png', styleKo: '강한 물리공격',
+    metStage: 'ch09_iron_island', helloKo: '나는 현이라고 하네. 괜찮다면 내 파동을 자네에게 보태지.',
+    againKo: '또 만났군, {player}. 강철섬에서처럼 등을 맡기겠네.' },
+  marley: { id: 'marley', nameKo: '미정', sprite: 'trainers/trainer_marley.png', styleKo: '먼저 움직이는 스피드',
+    metStage: 'pg_victory_road_marley', helloKo: '……미정. ……같이 싸울 사람, 찾고 있어?',
+    againKo: '……{player}. 기다렸어. ……조금만.' },
+  buck: { id: 'buck', nameKo: '맥', sprite: 'trainers/trainer_buck.png', styleKo: '바위·강철의 단단한 방어',
+    metStage: 'pg_stark_mountain', helloKo: '난 맥! 사천왕 대엽의 동생이지만, 난 내 방식대로 강해질 거야!',
+    againKo: '어이, {player}! 하드마운틴 때처럼 뜨겁게 가 보자고!' },
 });
 export const PARTNER_IDS = Object.freeze(Object.keys(PARTNERS));
 export const PARTNER_PICK = 2;

@@ -315,8 +315,10 @@ export function hasNationalDex(rs, devMode = false) {
  * 6 = Giratina leaves the Griseous Orb behind.
  * 7 = Floaroma and Solaceon are towns of their own (they were the far end of Routes 204 and 209), and ways that
  * need a hidden move remember their first crossing (`hmPassed`).
+ * 9 = People are introduced before they matter: many talks grew (`GROWN_TALKS`), and five places joined the story
+ * (Wayward Cave, two homecomings, the inner Victory Road, what is left of Team Galactic).
  */
-export const STORY_REV = 7;
+export const STORY_REV = 9;
 
 export const DEFAULT_RIVAL_NAME = '용식';
 
@@ -414,6 +416,7 @@ function migrateStoryLayout(merged, raw) {
     splitTowns(merged);
     markPassedWays(merged);
   }
+  if (rev < 9) fillStoryGaps(merged);
   // Jubilife's talk grew by the fisherman: a save already walking around the city stays there.
   const city = merged.stageId === 'ch02_jubilife' ? merged.stageProgress : merged.stageProgressMemo.ch02_jubilife;
   if (city?.rewardClaimed) city.dialogueIdx = 100;
@@ -473,6 +476,51 @@ function moveTalkToBattles(merged) {
         else merged.stageProgressMemo[home] = { dialogueIdx: heard };
       }
     }
+  }
+}
+
+/**
+ * Rev 9: talks that grew. `[lines before, [at, added]…]` per list: a save past line `at` moves on by `added`, one that had
+ * heard everything stays done.
+ */
+const GROWN_TALKS = {
+  dialogueIdx: {
+    ch04_eterna_forest: [5], ch04_eterna_gym: [16, [0, 3], [10, 1]], ch05_hearthome_intro: [7, [1, 4], [2, 3]], ch06_solaceon_town: [8],
+    ch07_route_214_213: [3, [2, 1]], ch07_pastoria_rival: [9, [8, 1]], ch07_pastoria_galactic: [15, [14, 3]], ch08_celestic_town: [8, [4, 2]],
+    ch09_iron_island: [6], pg_rowan_lab: [5, [3, 2]], pg_fight_area: [3, [0, 6]], pg_survival_rival: [2, [0, 3]], pg_shaymin: [6, [1, 3]],
+    bz_route_227: [4], rt_mt_coronet_1f: [1],
+  },
+  afterDialogueIdx: {
+    ch04_eterna_forest: [5, [3, 2]], ch04_galactic_eterna: [11, [7, 5]], ch05_route_206_207: [3], ch05_hearthome_intro: [2],
+    ch06_veilstone_galactic: [14, [8, 1]], ch07_pastoria_galactic: [11, [9, -1]], ch09_canalave_gym: [10, [6, 2]], ch09_iron_island: [4],
+    ch11_lake_acuity: [9, [3, 1]], ch14_distortion_giratina: [22], ch15_sunyshore_gym: [19, [8, 1]], pg_fight_area: [13, [0, 3], [4, 1]],
+    pg_shaymin: [2],
+  },
+};
+/** Places that joined the story: `[place, the next one]`. A save that has been to the next one is past it. */
+const JOINED_PLACES = [['ch05_wayward_cave', 'ch05_route_206_207'], ['ch14_home_lab', 'ch15_route_222'], ['pg_home', 'pg_rowan_lab'],
+  ['pg_victory_road_marley', 'bz_route_224']];
+
+function fillStoryGaps(merged) {
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const progressOf = (id) => (merged.stageId === id ? merged.stageProgress : merged.stageProgressMemo[id]);
+  const moved = (idx, [total, ...grown], entered = false) => (idx >= total ? 100
+    : idx + grown.reduce((sum, [at, added]) => sum + (at < idx || (entered && at === idx) ? added : 0), 0));
+  for (const [key, talks] of Object.entries(GROWN_TALKS)) {
+    for (const [id, talk] of Object.entries(talks)) {
+      const prog = progressOf(id);
+      if (!prog) continue;
+      // The building already entered (`visits[].at`) is the line it stands before.
+      const inside = key === 'dialogueIdx' && prog.enteredAt > 0;
+      prog[key] = moved(num(prog[key]), talk, inside);
+      if (inside) prog.enteredAt = moved(num(prog.enteredAt), talk, true);
+    }
+  }
+  const heat = progressOf('pg_stark_mountain')?.scenes;
+  if (heat?.wildBoss) heat.wildBoss = moved(num(heat.wildBoss), [14, [0, 8]]);
+  for (const [place, next] of JOINED_PLACES) {
+    const been = merged.completedStages.includes(next) || progressOf(next);
+    if (been && !merged.completedStages.includes(place)) merged.completedStages.push(place);
   }
 }
 

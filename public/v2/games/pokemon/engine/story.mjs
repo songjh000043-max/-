@@ -1780,6 +1780,12 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       own += 1;
       reasons.push('트레이너를 모두 이기면 열려요');
     }
+    // Someone stands in the way here: hear them out before walking past. From afar the way counts as open.
+    if (u.requireTalk && regionState?.stageId === id && id !== assume && !cleared(id) && !past(gate.to)
+      && (regionState.stageProgress?.dialogueIdx || 0) < (stage?.dialogues?.length || 0)) {
+      own += 1;
+      reasons.push('이곳 이야기를 들으면 열려요');
+    }
     const needs = [].concat(u.requireStageCleared || []);
     const missing = needs.findIndex((need) => !cleared(need) && !past(need));
     // What stands in the way speaks first, whatever else is still missing.
@@ -1861,7 +1867,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
  * `after` / `until`: the gate exists only once / only before that story has passed.
  * `unlock` keys: `requireCurrentCleared` (not for a place the story already passed), `requireStageCleared`
  * (id or ids), `requireBadgeCount`, and `requireClearedUnlessFrom` (ring roads: the side the player came in
- * by stays open), `requireHm` (a hidden move; `hmPath` = the obstacle in `world.hmPaths`). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
+ * by stays open), `requireTalk` (this place's opening lines are heard), `requireHm` (a hidden move; `hmPath` = the obstacle in `world.hmPaths`). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
  * Dev mode opens all. `isStoryNext` marks the exit toward the next story place.
  * Rumoured spots of the place come last (`lead: true`, see `leadGates`).
  */
@@ -2088,7 +2094,9 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
   if (lead?.state !== 'open') return { ok: false, reason: lead?.lockReasonKo || '지금은 갈 수 없어요.' };
   // A place across the sea is reached by ship: the rumour leads to its port, never straight over the water.
-  const port = resolveWorld(db, world).leads.find((l) => l.stageId === stageId).via;
+  const raw = resolveWorld(db, world).leads.find((l) => l.stageId === stageId);
+  // `firstVia`: the first trip starts at the place before it, where the story of the rumour is told.
+  const port = raw.via || (raw.firstVia && ![stageId, raw.firstVia].some((id) => isStageVisited(rs, id)) ? raw.firstVia : null);
   if (port && rs.stageId !== stageId) stageId = port;
   if (rs.stageId === stageId) {
     delete rs.currentFlyId;
