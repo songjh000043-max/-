@@ -1,6 +1,6 @@
 // Sinnoh Town Map (Fly) — DS-style map with city/town marker overlays.
 // Geometry comes from data/sinnoh_map_info.json (measured from assets/maps/fly_map.png, 256x192).
-// Pure DOM (textContent only); styles live in style.css under `.pk-tmap*`.
+// Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
 
 const INFO_URL = new URL('../data/sinnoh_map_info.json', import.meta.url);
 const ASSETS_BASE = new URL('../assets/', import.meta.url);
@@ -143,6 +143,19 @@ const FLY_LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="fal
   + '<rect x="2.3" y="5.3" width="7.4" height="5.2" rx="1.2" fill="currentColor"/>'
   + '</svg>';
 
+/** Small copy of a town marker. */
+function swatch(color) {
+  const node = h('span', `pk-tmap-swatch is-${color}`);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+const headLine = (...parts) => {
+  const bar = h('div', 'pk-win-bar');
+  bar.append(...parts);
+  return bar;
+};
+
 function lockIcon(className = 'pk-tmap-lock-ico') {
   const span = h('span', className);
   span.setAttribute('aria-hidden', 'true');
@@ -185,27 +198,23 @@ export function createTownMapView({
   const root = h('div', `pk-tmap ${locked ? 'is-fly-locked' : 'is-fly-open'}`);
   root.dataset.pkFly = locked ? 'locked' : 'open';
 
-  // Fly status banner above the map: a clear lock notice, or the calm "ready" line.
+  // One line above the map: where 공중날기 comes from, or how to use it.
   const banner = h('div', `pk-tmap-banner ${locked ? 'is-locked' : 'is-open'}`);
   banner.setAttribute('role', 'status');
   banner.dataset.pkFlyBanner = locked ? 'locked' : 'open';
   if (locked) {
-    const text = h('span', 'pk-tmap-banner-text');
-    text.append(h('strong', '', '공중날기 잠김'), h('span', '', '장막시티 갤럭시단 창고에서 받을 수 있어요'));
-    banner.append(lockIcon('pk-tmap-banner-ico'), text);
+    banner.append(lockIcon('pk-tmap-banner-ico'), h('span', '', '공중날기는 장막시티 갤럭시단 창고에서 받을 수 있어요.'));
   } else {
     // 찌르호크, the Pokémon that carries you: the same small icon as in the party.
-    const ico = h('span', 'pk-tmap-banner-ico is-bird');
+    const ico = h('span', 'pk-tmap-banner-ico');
     ico.setAttribute('aria-hidden', 'true');
     const bird = document.createElement('img');
     bird.src = new URL('pokemon/box/398.png', ASSETS_BASE).href;
     bird.alt = '';
     ico.append(bird);
-    const text = h('span', 'pk-tmap-banner-text');
-    text.append(h('strong', '', '공중날기 사용 가능'), h('span', '', devMode
-      ? '미방문 지역과 도로, 호수, 동굴에도 갈 수 있어요'
-      : leads.length ? '?가 있는 장소를 누르면 이야기가 시작돼요' : '방문한 곳을 누르면 바로 날아가요'));
-    banner.append(ico, text);
+    banner.append(ico, h('span', '', devMode
+      ? '아직 안 가 본 곳과 도로, 호수, 동굴에도 날아갈 수 있어요.'
+      : leads.length ? '?가 있는 곳을 누르면 이야기가 시작돼요.' : '가 본 곳을 누르면 바로 날아가요.'));
   }
 
   const frame = h('div', `pk-tmap-frame${locked ? ' is-fly-locked' : ''}`);
@@ -233,22 +242,33 @@ export function createTownMapView({
     // Corner badge on the map itself; the map stays fully visible and browsable.
     const corner = h('div', 'pk-tmap-lockbadge');
     corner.dataset.pkFlyBadge = 'locked';
-    corner.append(lockIcon(), h('span', '', '공중날기 잠김 (열람 전용)'));
+    corner.append(lockIcon(), h('span', '', '공중날기 잠김'));
     frame.appendChild(corner);
   }
 
-  const infoEl = h('div', 'pk-tmap-info');
+  const infoEl = h('div', 'pk-tmap-info pk-win-box');
   infoEl.setAttribute('aria-live', 'polite');
   const openLeads = new Set(leads.filter((l) => l.state === 'open').map((l) => l.mapId));
   const leadRows = new Map();
-  root.append(banner, frame, infoEl);
-  if (leads.length) root.append(renderLeads());
+  const side = h('div', 'pk-tmap-side');
+  side.append(infoEl);
+  if (leads.length) side.append(renderLeads());
+  if (!devMode) side.append(renderLegend());
+  root.append(banner, frame, side);
+
+  function renderLegend() {
+    const box = h('div', 'pk-tmap-legend');
+    for (const [colors, label] of [[['red', 'blue'], '가 본 곳'], [['green'], '명소'], [['locked'], '아직 안 가 본 곳']]) {
+      box.append(...colors.map((c) => swatch(c)), h('span', '', label));
+    }
+    return box;
+  }
 
   /** `신오의 소문`: what can be followed right now first, then what still needs something. */
   function renderLeads() {
-    const box = h('section', 'pk-tmap-leads');
+    const box = h('section', 'pk-tmap-leads pk-win-box');
     box.setAttribute('aria-label', '신오의 소문');
-    box.append(h('strong', 'pk-tmap-leads-title', '신오의 소문'));
+    box.append(headLine(h('h3', '', '신오의 소문')));
     const rank = { open: 0, roaming: 1, locked: 2 };
     for (const lead of [...leads].sort((a, b) => rank[a.state] - rank[b.state])) {
       const row = h('div', `pk-tmap-lead is-${lead.state}`);
@@ -259,7 +279,7 @@ export function createTownMapView({
       text.append(h('span', '', lead.state === 'locked' ? lead.lockReasonKo : lead.hintKo));
       row.append(text);
       if (lead.state === 'locked') row.append(lockIcon());
-      else if (lead.stageId === currentStageId) row.append(h('span', 'pk-xs', '현재 위치'));
+      else if (lead.stageId === currentStageId) row.append(h('span', 'pk-tmap-lead-here', '지금 있는 곳'));
       if (!leadRows.has(lead.mapId)) leadRows.set(lead.mapId, []);
       leadRows.get(lead.mapId).push(row);
       box.append(row);
@@ -298,55 +318,41 @@ export function createTownMapView({
     if (!entry) return;
     const state = stateOf(entry);
 
-    const head = h('div', 'pk-tmap-info-head');
-    if (entry.flyable) {
-      const sw = h('span', `pk-tmap-swatch is-${state === 'locked' ? 'locked' : entry.color || 'red'}`);
-      sw.setAttribute('aria-hidden', 'true');
-      head.appendChild(sw);
-    }
-    head.appendChild(h('strong', 'pk-tmap-name', entry.nameKo));
-    head.appendChild(h('span', 'pk-tmap-kind', entry.flyable ? (COLOR_KO[entry.color] || '도시') : (KIND_KO[entry.kind] || '지형')));
-    const stateLabel = state === 'available' ? '이동 가능'
-      : state === 'current' ? '현재 위치'
-      : state === 'visited' ? '방문함'
-        : state === 'locked' ? '미방문'
-          : '공중날기 불가';
-    head.appendChild(h('span', `pk-tmap-state is-${state}`, stateLabel));
+    infoEl.appendChild(headLine(
+      ...(entry.flyable ? [swatch(state === 'locked' ? 'locked' : entry.color || 'red')] : []),
+      h('h3', 'pk-tmap-name', entry.nameKo),
+      h('span', '', entry.flyable ? (COLOR_KO[entry.color] || '도시') : (KIND_KO[entry.kind] || '지형')),
+    ));
 
-    const text = h('div', 'pk-tmap-info-text');
-    text.appendChild(head);
+    const body = h('div', 'pk-tmap-info-in');
+    body.appendChild(h('strong', `pk-tmap-state is-${state}`, {
+      available: '날아갈 수 있는 곳',
+      current: '지금 있는 곳',
+      visited: '가 본 곳',
+      locked: '아직 안 가 본 곳',
+    }[state] || '걸어서 가는 곳'));
     if (entry.buildings.length) {
       const tags = h('div', 'pk-tmap-tags');
       for (const b of entry.buildings) tags.appendChild(h('span', 'pk-tmap-tag', b));
-      text.appendChild(tags);
+      body.appendChild(tags);
     }
-    text.appendChild(h('p', 'pk-tmap-summary', entry.summaryKo || ''));
-    infoEl.appendChild(text);
+    body.appendChild(h('p', '', entry.summaryKo || ''));
+    infoEl.appendChild(body);
 
-    if (entry.flyable || devMode) {
+    // Nothing to press where you stand, nor where you have never been.
+    if (state === 'visited' || state === 'available') {
       const ok = canFly(entry);
-      // A visited town while Fly is still locked: an unmistakable lock button, not a plain grey one.
-      const flyLocked = locked && state === 'visited';
-      if (locked) {
-        const badge = h('span', 'pk-tmap-state is-fly-locked');
-        badge.dataset.pkFlyState = 'locked';
-        badge.append(lockIcon(), h('span', '', '공중날기 잠김'));
-        head.appendChild(badge);
-      }
-      const btn = h('button', `pk-btn pk-btn-sm pk-tmap-fly${ok ? ' pk-btn-primary' : ''}${flyLocked ? ' is-fly-locked' : ''}`);
+      const btn = h('button', `pk-pt-btn pk-tmap-fly${ok ? ' is-main' : ' is-fly-locked'}`);
       btn.type = 'button';
       btn.disabled = !ok;
-      if (flyLocked) {
-        btn.dataset.pkFlyLocked = '1';
-        btn.setAttribute('aria-label', '공중날기 잠김 — 장막시티 갤럭시단 창고에서 받을 수 있어요');
-        btn.append(lockIcon(), h('span', '', '공중날기 잠김'));
+      if (ok) {
+        btn.textContent = '공중날기';
+        btn.addEventListener('click', () => onFly(destinationId(entry)));
       } else {
-        btn.textContent = state === 'current' ? '지금 있는 곳'
-          : state === 'locked' ? '가 본 뒤에 날아갈 수 있어요'
-            : '공중날기';
+        btn.dataset.pkFlyLocked = '1';
+        btn.append(lockIcon(), h('span', '', '공중날기 잠김'));
       }
-      if (ok) btn.addEventListener('click', () => onFly(destinationId(entry)));
-      infoEl.appendChild(btn);
+      body.appendChild(btn);
     }
   }
 
@@ -369,7 +375,7 @@ export function createTownMapView({
     const zone = h('button', `pk-tmap-zone is-${state}${devMode && !entry.flyable ? ' is-terrain' : ''}${entry.rects.length > 1 ? ' is-multi' : ''}`);
     zone.type = 'button';
     zone.dataset.pkMapZone = entry.id;
-    zone.setAttribute('aria-label', `${entry.nameKo}${state === 'locked' ? ' (미방문)' : ''}`);
+    zone.setAttribute('aria-label', `${entry.nameKo}${state === 'locked' ? ' (아직 안 가 봤어요)' : ''}`);
     if (state === 'locked' && !openLeads.has(entry.id)) zone.setAttribute('aria-disabled', 'true');
     zone.style.left = pct(box[0], image.width);
     zone.style.top = pct(box[1], image.height);
@@ -479,13 +485,13 @@ export function createTownMapView({
   if (infoCache) {
     apply(infoCache);
   } else {
-    infoEl.appendChild(h('p', 'pk-tmap-summary pk-tmap-loading', '지도 정보를 불러오는 중…'));
+    infoEl.appendChild(h('p', 'pk-tmap-info-in', '지도를 펼치고 있어요…'));
     loadSinnohMapInfo().then(
       (info) => {
         if (root.isConnected || !zonesEl.childElementCount) apply(info);
       },
       () => {
-        infoEl.replaceChildren(h('p', 'pk-tmap-summary', '지도 정보를 불러오지 못했어요. 타운맵을 다시 열어 주세요.'));
+        infoEl.replaceChildren(h('p', 'pk-tmap-info-in', '지도를 불러오지 못했어요. 타운맵을 다시 열어 주세요.'));
       },
     );
   }

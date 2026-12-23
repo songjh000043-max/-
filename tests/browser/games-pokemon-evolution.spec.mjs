@@ -88,7 +88,7 @@ test('복수 진화 모달에서 두 번째 후보 선택 또는 취소', async 
       const modal = renderEvolutionChoice(db, { key: '265' }, [{ toKey: '266', nameKo: '266' }, { toKey: '268', nameKo: '268' }],
         (key) => choices.push(key), () => choices.push('cancel'));
       document.body.append(modal);
-      modal.querySelectorAll('.pk-btn')[idx].click();
+      modal.querySelectorAll('.pk-target-card, .pk-pt-round')[idx].click();
       modal.remove();
     }
     return choices;

@@ -434,7 +434,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await page.locator('.pk-cmd-fight').click();
   await page.locator('.pk-moves-grid .pk-move-btn').first().click();
-  await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 부족해요');
+  await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 모자라요');
   expect((await region()).activeBattle).toEqual(savedBattle);
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
@@ -829,9 +829,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const speedModal = page.locator('[data-pk-modal="speed"]');
   const beforeSpeed = await region();
   await speed.click();
-  await expect(speedModal.getByRole('button').filter({ hasText: /앞으로 쌓이는 포인트만|전부 사용|취소/ })).toHaveCount(3);
+  await expect(speedModal.getByRole('button').filter({ hasText: /앞으로 쌓이는 포인트만|전부 사용|그만두다/ })).toHaveCount(3);
   await expect(speedModal.getByRole('button', { name: '앞으로 쌓이는 포인트만' })).toBeVisible();
-  await speedModal.getByRole('button', { name: '취소' }).click();
+  await speedModal.getByRole('button', { name: '그만두다' }).click();
   await expect(speed).not.toBeChecked();
   await speed.click();
   await page.evaluate(() => {
@@ -930,7 +930,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   await tapMapZone(touch, lockedCity);
   await expect(info).toContainText('물가시티');
-  await expect(info).toContainText('미방문');
+  await expect(info).toContainText('아직 안 가 본 곳');
   await assertMobileLayout(page, 'mobile town map');
   await expect(mapModal.locator('.pk-tmap-player-head')).toHaveAttribute('src', /head_(male|female)\.png$/);
   const mobileMapShot = await capture(page);
@@ -1154,7 +1154,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await openMap();
   await expect(map.locator('.pk-tmap-zone.is-available')).toHaveCount(61);
   await expect(map.locator('[aria-disabled="true"]')).toHaveCount(0);
-  await expect(map).toContainText('DEV · 모든 지역');
+  await expect(map).toContainText('모든 지역');
   const flightCheck = await page.evaluate(async () => {
     const { flyTo } = await import('/v2/games/pokemon/engine/story.mjs');
     const { getSinnohMapInfo } = await import('/v2/games/pokemon/ui/town_map.mjs');
@@ -1260,14 +1260,14 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await close.click();
 
   await gear.click();
-  await panel.getByLabel('이동할 스토리').selectOption('ch02_route_203');
+  await panel.getByLabel('이동할 이야기').selectOption('ch02_route_203');
   await panel.getByRole('button', { name: '이동', exact: true }).click();
   await expect.poll(async () => (await region()).stageId).toBe('ch02_route_203');
   await gear.click();
-  await panel.getByRole('button', { name: '← 직전으로' }).click();
+  await panel.getByRole('button', { name: '직전으로 되돌리기' }).click();
   await expect.poll(async () => (await region()).stageId).toBe(original.stageId);
   await expect(panel).toBeVisible();
-  await panel.getByLabel('이동할 스토리').selectOption('ch02_route_203');
+  await panel.getByLabel('이동할 이야기').selectOption('ch02_route_203');
   await panel.getByRole('button', { name: '이동', exact: true }).click();
   await expect.poll(async () => (await region()).stageId).toBe('ch02_route_203');
   const skipScene = page.getByRole('button', { name: '이 장면 건너뛰기' });
@@ -1286,11 +1286,11 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(wild).not.toBeChecked();
   await wild.click();
   await expect(wild).toBeChecked();
-  await expect(header).toContainText('야생 차단 ON');
+  await expect(header).toContainText('야생 차단 중');
   await expect(header).not.toContainText('회 남음');
   await wild.click();
   await expect(wild).not.toBeChecked();
-  await expect(header).not.toContainText(/야생 차단 ON|회 남음/);
+  await expect(header).not.toContainText(/야생 차단 중|회 남음/);
   await close.click();
   await expect(explore).toContainText('야생 포켓몬 찾기');
   expect(Object.values((await region()).bag).every((quantity) => quantity === 999)).toBe(true);
@@ -1332,7 +1332,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
 
   await explore.click();
   await expect(fight).toBeVisible();
-  await page.getByRole('button', { name: 'DEV 배틀 스킵', exact: true }).click();
+  await page.getByRole('button', { name: '배틀 건너뛰기', exact: true }).click();
   await expect.poll(async () => (await region()).activeBattle).toBeNull();
   expect((await region()).battlesWon).toBe(won.battlesWon + 1);
 
@@ -1540,7 +1540,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await tool('boxes').click();
   await boxCell(17).click();
   await dragSlot(page, partySlot(0), boxSlot(0));
-  await expect(pc).toContainText('파티에 최소 1마리는 남아 있어야 합니다.');
+  await expect(pc).toContainText('파티에 한 마리는 남겨 두어야 해요.');
   expect((await region()).boxes[17].filter(Boolean)).toHaveLength(0);
   await partySlot(0).click();
   await tool('release').click();
@@ -1709,7 +1709,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   });
   const back = page.locator('[data-pk-gate="ch02_jubilife"].is-return[data-pk-gate-dir="back"]');
   await expect(back).toBeEnabled();
-  await expect(back).toContainText(/←\s*축복시티/);
+  await expect(back).toContainText(/축복시티\s*돌아가기/);
   const trainers = page.locator('.pk-road-trainers .pk-road-trainer-name');
   await expect(trainers).toHaveText(['지수', '승우']);
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-title')).toHaveText(['반바지꼬마', '반바지꼬마']);
@@ -1871,7 +1871,7 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   await expect(forward).toBeDisabled();
   async function flee() {
     await wild.click();
-    await page.getByRole('button', { name: /도망.*야생 이탈/ }).click();
+    await page.getByRole('button', { name: /도망.*배틀에서 벗어나기/ }).click();
     await expect(wild).toBeVisible();
   }
   await flee();
@@ -1921,7 +1921,7 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   await expect.poll(async () => (await region()).collectedItems.length).toBeGreaterThan(0);
   await wild.click();
   await win();
-  await expect(page.locator('.pk-evt-line')).toContainText('모두 소진했다.');
+  await expect(page.locator('.pk-evt-line')).toContainText('다 썼다.');
 
   await wild.click();
   await win();
@@ -2008,12 +2008,12 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
   }, road);
   const panel = page.locator('.pk-ctrl-road');
   await expect(back).toBeEnabled();
-  await expect(panel.locator('.pk-road-collect')).toHaveText('도구 획득 1/3');
+  await expect(panel.locator('.pk-road-collect')).toHaveText('찾은 도구 1/3');
   await expect(panel.locator('.pk-road-item')).toHaveCount(3);
   await expect(panel.locator('.pk-road-item.is-got .pk-road-item-name')).toHaveText(['몬스터볼']);
   await expect(panel.locator('.pk-road-item.is-missing .pk-road-item-name')).toHaveText(['???', '???']);
   await expect(panel.locator('.pk-road-item.is-missing[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨은 도구');
-  await expect(panel.locator('.pk-road-item .pk-road-item-kind svg')).toHaveCount(3);
+  await expect(panel.locator('.pk-road-item img.pk-road-item-icon')).toHaveCount(2); // the hidden one has only its name tag
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-name')).toHaveText(['용태']);
   await expect(dialogue).toContainText('짧은치마 루미');
   await snap(page, '21_road_202_item_chips_trainer_name.png');
@@ -2535,8 +2535,8 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   // Professor's after-clear lines come first; skip them.
   const skip = page.getByRole('button', { name: '이 장면 건너뛰기' });
   if (await skip.isVisible()) await skip.click();
-  await expect(dialogue).toContainText('202번도로 클리어!');
-  await expect(explore).toContainText('클리어 · 계속 탐험');
+  await expect(dialogue).toContainText('202번도로는 다 지나왔어요');
+  await expect(explore).toContainText('이 길은 다 지나왔어요');
   // Leave and come back: a plain revisit, no "클리어" anywhere on the road screen.
   await go('ch01_sandgem_lab', false);
   await expect(page.locator('.pk-ctrl-town, .pk-dialogue.is-story').first()).toBeVisible();
@@ -2545,7 +2545,7 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   if (await skip.isVisible()) await skip.click(); // the debug state resets the after-clear line index
   await expect(explore).toBeVisible();
   await expect(dialogue).not.toContainText('클리어');
-  await expect(explore).toContainText('자유 탐험');
+  await expect(explore).toContainText('자유롭게 둘러보기');
   await expect(page.locator('.pk-journey')).not.toContainText('클리어');
   await expect(page.locator('.pk-controls-slot')).not.toContainText('클리어');
 });
@@ -2759,6 +2759,16 @@ test('Pokémon transitions: old and new never on screen together, no blank butto
     Object.assign(rs, { stageId: 'ch02_route_203', activeBattle: null, stageProgress: { dialogueIdx: 100, wildWins: 99, wildSteps: 99 } });
     await debug.setState(save);
   });
+  // Item lines from the battle wait for a tap, and nobody stands on the stage while one is up.
+  const evt = page.locator('.pk-evt-line');
+  const clearLines = async () => {
+    for (let i = 0; i < 8 && await evt.isVisible(); i++) {
+      await page.waitForTimeout(300);
+      await evt.click({ timeout: 1000 }).catch(() => {});
+    }
+    await expect(evt).toBeHidden();
+  };
+  await clearLines();
   const back = page.locator('[data-pk-gate="ch02_jubilife"]');
   await expect(back).toBeEnabled();
   await measure('gate → town', 'transition_03_gate_to_town.png', async () => {
@@ -2774,12 +2784,7 @@ test('Pokémon transitions: old and new never on screen together, no blank butto
     Object.assign(save.regions.sinnoh, { stageId: 'ch01_starter_pick', activeBattle: null, stageProgress: { dialogueIdx: 1 } });
     await debug.setState(save);
   });
-  const evt = page.locator('.pk-evt-line');
-  for (let i = 0; i < 8 && await evt.isVisible(); i++) { // item lines from the battle wait for a tap
-    await page.waitForTimeout(300);
-    await evt.click({ timeout: 1000 }).catch(() => {});
-  }
-  await expect(evt).toBeHidden();
+  await clearLines();
   const tag = page.locator('.pk-speaker-tag');
   await expect(tag).toHaveText('용식');
   await page.waitForTimeout(1300); // the minimum reading time of the line

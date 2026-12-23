@@ -58,13 +58,10 @@ const REPEL_SHORT_KO = {
   'max-repel': '골드',
 };
 const FIT_MIN_STAGE_H = 140; // smallest stage height (px) the fit-to-screen rule shrinks to
-const FIT_MIN_STAGE_TALL_H = 120; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
+const FIT_MIN_STAGE_TALL_H = 106; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
+const FIT_NARROW_W = 440; // the talk window has its narrow look up to this stage width (style.css, `pk-view`)
 const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
 const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
-const REMATCH_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-  + '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-  + '<path d="M13.4 2.2v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
-  + '</svg>';
 
 const DEFAULT_BG = 'bg/plain_day.png';
 const DEFAULT_ENEMY_GROUND = 'grounds/grass_enemy_day.png';
@@ -94,16 +91,6 @@ const XF_OVERLAP_AT = 0.55; // …starting when the old one is just past half-wa
 const XF_DECODE_CAP_MS = 400; // never wait longer than this for a sprite to decode
 const TRAINER_SPRITE_SCALE = 0.92; // `.pk-sprite.pk-is-trainer` size in style.css
 
-// 16px Poké Ball for the enemy party tray; the parts are coloured per state in style.css.
-const BALL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-  + '<circle class="pk-ball-bottom" cx="8" cy="8" r="7"/>'
-  + '<path class="pk-ball-top" d="M1 8a7 7 0 0 1 14 0z"/>'
-  + '<path class="pk-ball-shine" d="M3.7 5.9a4.6 4.6 0 0 1 2.9-2.7" fill="none" stroke-width="1.3" stroke-linecap="round"/>'
-  + '<rect class="pk-ball-band" x="1" y="7.1" width="14" height="1.8"/>'
-  + '<circle class="pk-ball-band" cx="8" cy="8" r="2.7"/>'
-  + '<circle class="pk-ball-button" cx="8" cy="8" r="1.5"/>'
-  + '<circle class="pk-ball-rim" cx="8" cy="8" r="7" fill="none" stroke-width="1.2"/>'
-  + '</svg>';
 
 /**
  * Site-style ON/OFF switch (`public/v2/style.css` `.switch-ui` look, game-scoped classes).
@@ -223,17 +210,17 @@ function resolveTrainer(battle) {
   return battle.enemyTrainer || battle.trainer || null;
 }
 
-function hpColor(pct) {
-  if (pct > 50) return '#34a853';
-  if (pct > 20) return '#f0ad26';
-  return '#df4840';
+/** HP gauge of a card: length and the kit's green / yellow / red. */
+function paintHp(fill, pct) {
+  fill.style.width = `${pct > 0 ? Math.max(3, pct).toFixed(1) : 0}%`;
+  fill.className = `pk-hp-fill is-${pct > 50 ? 'high' : pct > 20 ? 'mid' : 'low'}`;
 }
 
 function formatGender(g) {
   if (!g) return { symbol: '', cls: '' };
   const s = String(g).toLowerCase();
-  if (s === 'm' || s === 'male' || s === '♂') return { symbol: '♂', cls: 'pk-gender-m' };
-  if (s === 'f' || s === 'female' || s === '♀') return { symbol: '♀', cls: 'pk-gender-f' };
+  if (s === 'm' || s === 'male' || s === '♂') return { symbol: '♂', cls: 'pk-pt-gender is-m' };
+  if (s === 'f' || s === 'female' || s === '♀') return { symbol: '♀', cls: 'pk-pt-gender is-f' };
   return { symbol: '', cls: '' };
 }
 
@@ -282,9 +269,9 @@ export function createStageUI(host, callbacks = {}) {
   const pointsBtn = el('button', {
     type: 'button',
     class: 'pk-stat-pill pk-points-pill',
-    title: '카드 학습으로 포인트 적립',
+    title: '카드를 학습하면 포인트가 쌓여요',
     onClick: () => onOpenMenu('study'),
-  }, ['★ 0 P']);
+  }, ['0 P']);
   const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
   const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['배지 0/8']);
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
@@ -306,7 +293,7 @@ export function createStageUI(host, callbacks = {}) {
       title: '개발자 도구',
       'aria-label': '개발자 도구',
       onClick: () => onOpenMenu('dev'),
-    }, ['⚙'])
+    }, ['도구'])
     : null;
   const devCtl = devSwitch ? el('span', { class: 'pk-dev-ctl' }, [devSwitch, devGearBtn]) : null;
   const speedSwitch = callbacks.onToggleSpeed
@@ -314,7 +301,7 @@ export function createStageUI(host, callbacks = {}) {
       label: '스피드',
       variant: 'compact',
       dataAttr: 'speed',
-      title: '스피드 — 배틀 과정을 건너뛰고 결과만 봐요',
+      title: '배틀 과정을 건너뛰고 결과만 봐요',
       onChange: (next) => callbacks.onToggleSpeed(next),
     })
     : null;
@@ -382,7 +369,7 @@ export function createStageUI(host, callbacks = {}) {
   // Build HUD helper
   function buildHud(side) {
     const name = el('span', { class: 'pk-hud-name' });
-    const shiny = el('span', { class: 'pk-shiny-star', hidden: true, title: '이로치', 'aria-label': '이로치' }, ['★']);
+    const shiny = el('span', { class: 'pk-pt-shiny pk-hud-shiny', role: 'img', hidden: true, title: '이로치', 'aria-label': '이로치', style: `background-image: url("${assetUrlFn('ui/summary/shiny_and_pokerus_cured_icon.png')}")` });
     const gender = el('span', { class: 'pk-hud-gender' });
     const lv = el('span', { class: 'pk-hud-lv' });
     const topRow = el('div', { class: 'pk-hud-top' }, [
@@ -390,12 +377,14 @@ export function createStageUI(host, callbacks = {}) {
       lv,
     ]);
 
-    const hpFill = el('div', { class: 'pk-hp-fill' });
-    const hpBar = el('div', { class: 'pk-hp-track' }, [hpFill]);
-    const hpLabel = el('span', { class: 'pk-hp-tag' }, ['HP']);
-    const hpRow = el('div', { class: 'pk-hp-row' }, [hpLabel, hpBar]);
+    // The gauge of the kit (ptHpBar), kept as one node so its length can move.
+    const hpFill = el('i', { class: 'pk-hp-fill' });
+    const hpRow = el('span', { class: 'pk-pt-gauge is-hp pk-hud-hp' }, [
+      el('b', {}, ['HP']),
+      el('span', { class: 'pk-pt-gauge-track' }, [hpFill]),
+    ]);
 
-    const statusBadge = el('span', { class: 'pk-status-chip', hidden: true });
+    const statusBadge = el('span', { class: 'pk-pt-status', hidden: true });
     const hpText = el('span', { class: 'pk-hp-text' });
     // Pt-style 6-slot ball tray: hangs under the enemy card (trainer battles only) and sits on top
     // of the player card (every battle).
@@ -441,7 +430,7 @@ export function createStageUI(host, callbacks = {}) {
       ]),
       vsSprite,
     ]),
-    el('span', { class: 'pk-overlay-hint pk-vs-hint' }, ['클릭하여 배틀 시작 ▼']),
+    el('span', { class: 'pk-overlay-hint pk-vs-hint' }, ['눌러서 배틀 시작 ▼']),
   ]);
 
   // Scene transition cover: fade to black; with a caption it stays until the player clicks.
@@ -450,7 +439,7 @@ export function createStageUI(host, callbacks = {}) {
   const sceneCutCaption = el('div', { class: 'pk-scene-cut-caption' }, [sceneCutTitle, sceneCutDesc]);
   const sceneCutEl = el('div', { class: 'pk-scene-cut', hidden: true }, [
     sceneCutCaption,
-    el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['클릭하여 계속 ▼']),
+    el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['눌러서 계속 ▼']),
   ]);
 
   // Town scene: the whole Sinnoh town map, uncropped (a wrapper with the image's exact aspect ratio,
@@ -692,6 +681,7 @@ export function createStageUI(host, callbacks = {}) {
     // Full height of the buttons, also while the area is capped and scrolls inside.
     const ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
     const others = root.getBoundingClientRect().height - stageH - ctrlH;
+    const dialogueH = dialogueBox.offsetHeight;
     const free = Math.floor(viewH - top - others - bottomPad); // stage + buttons together
     const naturalW = Math.min(480, viewRow.clientWidth || 480);
     const naturalH = naturalW / 1.6;
@@ -704,12 +694,21 @@ export function createStageUI(host, callbacks = {}) {
       if (!stageEl.classList.contains('is-battle')) minH = Math.min(naturalH, FIT_MIN_STAGE_TALL_H);
       room = Math.max(minH, Math.min(room, free - ctrlFull));
     }
-    const capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
-    const cur = root.style.getPropertyValue('--pk-card-max');
-    const next = capW ? `${capW}px` : '';
-    if (cur !== next) {
+    let capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
+    const setCap = () => {
+      const next = capW ? `${capW}px` : '';
+      if (root.style.getPropertyValue('--pk-card-max') === next) return;
       if (next) root.style.setProperty('--pk-card-max', next);
       else root.style.removeProperty('--pk-card-max');
+    };
+    setCap();
+    // Past the narrow width the talk window is taller than the one just measured: stay narrow when that no longer fits.
+    if ((capW || naturalW) > FIT_NARROW_W && dialogueBox.offsetHeight > dialogueH) {
+      const grown = dialogueBox.offsetHeight - dialogueH;
+      if ((capW ? capW / 1.6 : naturalH) + grown > Math.max(minH, room)) {
+        capW = FIT_NARROW_W;
+        setCap();
+      }
     }
     root.classList.toggle('is-fit', Boolean(capW));
     // Still too tall with the smallest stage: the buttons scroll inside their own area, not the page.
@@ -749,6 +748,7 @@ export function createStageUI(host, callbacks = {}) {
     roadResizeObserver.observe(controlsSlot);
     // A narrower card can wrap the line onto one more row: fit again with the taller box.
     roadResizeObserver.observe(dialogueBox);
+    roadResizeObserver.observe(guide);
     if (siteToast) roadResizeObserver.observe(siteToast);
   }
   globalThis.addEventListener?.('resize', queueFit);
@@ -825,6 +825,7 @@ export function createStageUI(host, callbacks = {}) {
     const cur = evtCurrent;
     evtCurrent = null;
     evtLine.hidden = true;
+    stageEl.classList.remove('has-evt');
     evtItem.hidden = true;
     evtItem.classList.remove('is-pop');
     cur?.resolve(true);
@@ -839,6 +840,9 @@ export function createStageUI(host, callbacks = {}) {
     placeEvtLine();
     evtLine.classList.toggle('is-passive', passive);
     evtLine.hidden = false;
+    // Not said by whoever stands on the stage: they come back with their own words.
+    // From the next frame on: a screen change that starts right now still fades the old picture out.
+    globalThis.requestAnimationFrame?.(() => { if (evtCurrent) stageEl.classList.add('has-evt'); });
     if (next.icon) {
       evtImg.src = next.icon;
       evtItem.hidden = false;
@@ -1369,11 +1373,11 @@ export function createStageUI(host, callbacks = {}) {
       parts.push(WEATHER_LABELS[String(wRaw).toLowerCase()]);
     }
     if (tRaw && TERRAIN_LABELS[String(tRaw).toLowerCase()]) {
-      const remaining = battle.terrainTurns > 0 ? ' ' + battle.terrainTurns : '';
+      const remaining = battle.terrainTurns > 0 ? ` ${battle.terrainTurns}턴` : '';
       parts.push(TERRAIN_LABELS[String(tRaw).toLowerCase()] + remaining);
     }
     for (const [key, label] of [['trickRoomTurns', '트릭룸'], ['wonderRoomTurns', '원더룸'], ['gravityTurns', '중력'], ['waterSportTurns', '물놀이']]) {
-      if (battle?.[key] > 0) parts.push(label + ' ' + battle[key]);
+      if (battle?.[key] > 0) parts.push(`${label} ${battle[key]}턴`);
     }
     if (!parts.length) {
       weatherPill.hidden = true;
@@ -1388,12 +1392,13 @@ export function createStageUI(host, callbacks = {}) {
     if (!status) {
       chip.hidden = true;
       chip.textContent = '';
-      chip.className = 'pk-status-chip';
+      chip.className = 'pk-pt-status';
+      chip.removeAttribute('data-pk-status');
       return;
     }
     const label = STATUS_LABELS[status] || status;
     chip.textContent = label;
-    chip.className = `pk-status-chip pk-status-${status === 'tox' ? 'psn' : status}`;
+    chip.dataset.pkStatus = status;
     chip.hidden = false;
   }
 
@@ -1433,9 +1438,7 @@ export function createStageUI(host, callbacks = {}) {
       const alive = hp > 0 && !m?.fainted && m?.status !== 'fnt';
       const state = !alive ? 'fnt' : m?.status ? 'status' : 'alive';
       if (alive) aliveCount += 1;
-      const slot = el('span', { class: `pk-ball-slot is-${state}`, dataset: { state } });
-      slot.innerHTML = BALL_SVG;
-      slots.push(slot);
+      slots.push(el('span', { class: `pk-ball-slot is-${state}`, dataset: { state } }));
     }
     container.replaceChildren(...slots);
     container.setAttribute('aria-label', `${labelPrefix} ${aliveCount}/${total}`);
@@ -1461,14 +1464,13 @@ export function createStageUI(host, callbacks = {}) {
     hud.gender.className = `pk-hud-gender ${g.cls}`;
     hud.lv.textContent = `Lv.${lvNum}`;
 
-    hud.hpFill.style.width = `${pct.toFixed(1)}%`;
-    hud.hpFill.style.backgroundColor = hpColor(pct);
+    paintHp(hud.hpFill, pct);
 
     if (side === 'enemy') {
       hud.hpText.textContent = `${Math.ceil(pct)}%`;
       updatePartyDots(hud.partyDots, showDots ? party : []);
     } else {
-      hud.hpText.textContent = `HP ${hp}/${maxHp}`;
+      hud.hpText.textContent = `${hp} / ${maxHp}`;
       updatePartyDots(hud.partyDots, showDots ? party : [], '내 남은 포켓몬');
       if (hud.expFill) {
         const expPct = computeExpPct(db, mon, species);
@@ -1499,7 +1501,7 @@ export function createStageUI(host, callbacks = {}) {
     }
     if (info.points !== undefined) {
       const p = Math.max(0, Math.floor(Number(info.points) || 0));
-      pointsBtn.textContent = `★ ${p.toLocaleString('ko-KR')} P`;
+      pointsBtn.textContent = `${p.toLocaleString('ko-KR')} P`;
       pointsBtn.classList.toggle('is-empty', p < 1);
     }
     if (info.money !== undefined) {
@@ -1523,7 +1525,7 @@ export function createStageUI(host, callbacks = {}) {
       const r = Math.max(0, Math.floor(Number(info.repelRemaining) || 0));
       if (headerDevMode) {
         // Dev mode never counts repels: only the wild-block badge, and only while it is on.
-        repelEl.textContent = info.devNoWild === true ? '야생 차단 ON' : '';
+        repelEl.textContent = info.devNoWild === true ? '야생 차단 중' : '';
         repelEl.hidden = info.devNoWild !== true;
       } else if (r > 0) {
         const kind = REPEL_SHORT_KO[info.repelActiveType] || '스프레이';
@@ -1600,7 +1602,7 @@ export function createStageUI(host, callbacks = {}) {
    * Fade to black, run `swap` under the cover, fade back. Returns a Promise:
    * true = played to the end, false = cancelled on the way.
    * - Without a caption: the quick automatic 280ms cut.
-   * - With a caption (`\n` = title line + description): the cover stays, shows `클릭하여 계속 ▼`
+   * - With a caption (`\n` = title line + description): the cover stays, shows `눌러서 계속 ▼`
    *   and waits for a stage click / `dismissOverlay()`; it resolves as the fade-out starts.
    * `onCancel` runs synchronously when a waiting cut is cancelled after `swap` already ran.
    */
@@ -1893,7 +1895,7 @@ export function createStageUI(host, callbacks = {}) {
 
     stageEl.classList.toggle('has-town-art', Boolean(rel));
     setImgIfChanged(townArt, rel ? assetUrlFn(rel) : '');
-    townArt.alt = rel ? `신오지방 타운맵${nameKo ? ` — 현재 위치 ${nameKo}` : ''}` : '';
+    townArt.alt = rel ? `신오지방 타운맵${nameKo ? ` · 현재 위치 ${nameKo}` : ''}` : '';
     townMap.hidden = !rel;
     if (rel && mapId) {
       const gender = (playerGender || playerGenderState) === 'female' ? 'female' : 'male';
@@ -1914,7 +1916,7 @@ export function createStageUI(host, callbacks = {}) {
     if (townAction) {
       townLayer.setAttribute('role', 'button');
       townLayer.setAttribute('tabindex', '0');
-      townLayer.setAttribute('aria-label', `${nameKo ? `${nameKo} — ` : ''}타운맵 열기`);
+      townLayer.setAttribute('aria-label', `${nameKo ? `${nameKo} · ` : ''}타운맵 열기`);
     } else {
       townLayer.removeAttribute('role');
       townLayer.removeAttribute('tabindex');
@@ -1943,13 +1945,11 @@ export function createStageUI(host, callbacks = {}) {
       const full = title && title !== name ? `${title} ${name}` : name;
       const locked = t.defeated === false || t.rematchable === false || !canRematch;
       const src = t.sprite ? trainerSpriteFn(t.sprite) : '';
-      const icon = el('span', { class: 'pk-road-trainer-re', 'aria-hidden': 'true' });
-      icon.innerHTML = REMATCH_SVG;
       return el('button', {
         type: 'button',
         class: `pk-road-trainer${t.defeated === false ? '' : ' is-defeated'}`,
         disabled: locked,
-        title: locked ? full : `${full} — 재대결`,
+        title: locked ? full : `${full} · 재대결`,
         'aria-label': locked ? full : `${full} 재대결`,
         dataset: { pkTrainerIdx: t.trainerIdx },
         // No focus on tap: a focused chip that is later removed makes iOS Safari jump to the top.
@@ -1963,7 +1963,7 @@ export function createStageUI(host, callbacks = {}) {
           title && title !== name ? el('small', { class: 'pk-road-trainer-title' }, [title]) : null,
           el('span', { class: 'pk-road-trainer-name' }, [name]),
         ]),
-        icon,
+        el('span', { class: 'pk-road-trainer-re', 'aria-hidden': 'true' }),
       ]);
     }) : [];
     if (roadPanel.hidden && !show) return;
@@ -2214,7 +2214,7 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   /**
-   * Special-trainer VS cut-in: slides in (~400ms), then stays with `클릭하여 배틀 시작 ▼` until the
+   * Special-trainer VS cut-in: slides in (~400ms), then stays with `눌러서 배틀 시작 ▼` until the
    * player clicks the stage (or `dismissOverlay()`). Resolves true to go on, false when cancelled.
    */
   async function playVsBanner({ nameKo = '', titleKo = '', sprite = '' } = {}) {
@@ -2308,11 +2308,10 @@ export function createStageUI(host, callbacks = {}) {
         const hud = targetSide === 'player' ? playerHud : enemyHud;
         if (typeof ev.hp === 'number' && typeof ev.maxHp === 'number' && ev.maxHp > 0) {
           const pct = Math.max(0, Math.min(100, (ev.hp / ev.maxHp) * 100));
-          hud.hpFill.style.width = `${pct.toFixed(1)}%`;
-          hud.hpFill.style.backgroundColor = hpColor(pct);
+          paintHp(hud.hpFill, pct);
           hud.hpText.textContent = targetSide === 'enemy'
             ? `${Math.ceil(pct)}%`
-            : `HP ${Math.max(0, Math.round(ev.hp))}/${Math.round(ev.maxHp)}`;
+            : `${Math.max(0, Math.round(ev.hp))} / ${Math.round(ev.maxHp)}`;
         }
         if (!(await triggerHitFlash(targetSide, token))) return false;
         if (ev.text && ev.textAfter) await emitText(ev.text);
@@ -2325,11 +2324,10 @@ export function createStageUI(host, callbacks = {}) {
         const hud = targetSide === 'player' ? playerHud : enemyHud;
         if (typeof ev.hp === 'number' && typeof ev.maxHp === 'number' && ev.maxHp > 0) {
           const pct = Math.max(0, Math.min(100, (ev.hp / ev.maxHp) * 100));
-          hud.hpFill.style.width = `${pct.toFixed(1)}%`;
-          hud.hpFill.style.backgroundColor = hpColor(pct);
+          paintHp(hud.hpFill, pct);
           hud.hpText.textContent = targetSide === 'enemy'
             ? `${Math.ceil(pct)}%`
-            : `HP ${Math.max(0, Math.round(ev.hp))}/${Math.round(ev.maxHp)}`;
+            : `${Math.max(0, Math.round(ev.hp))} / ${Math.round(ev.maxHp)}`;
         }
         if (!(await wait(240, token))) return false;
         continue;
@@ -2366,8 +2364,7 @@ export function createStageUI(host, callbacks = {}) {
         if (ev.text) await emitText(ev.text);
         const sprite = targetSide === 'player' ? playerSprite : enemySprite;
         const hud = targetSide === 'player' ? playerHud : enemyHud;
-        hud.hpFill.style.width = '0%';
-        hud.hpFill.style.backgroundColor = '#df4840';
+        paintHp(hud.hpFill, 0);
         updateStatusChip(hud.statusBadge, 'fnt');
         sprite.classList.add('pk-faint');
         if (!(await wait(340, token))) return false;

@@ -462,7 +462,7 @@ test('스피드 모드: P가 모자라면 그 자리에서 멈춰 평소 배틀 
     for (const t of db.story.stages.find((s) => s.id === 'ch02_route_203').trainers) t.party = Array.from({ length: 4 }, () => ({ key: '113', level: 60 }));
   });
   await roadBattle(page);
-  await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 부족해요');
+  await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 모자라요');
   await expect(page.locator('.pk-cmd-pad')).toBeVisible();
   await expect(result(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.bal)).toBe(0);

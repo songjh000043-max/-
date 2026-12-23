@@ -547,6 +547,6 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
   out.heals = out.centerHeals;
   out.pointsSpent = out.spent;
   out.ok = out.reason !== 'stuck';
-  out.summary = `스피드 완료 · ${out.spent} P 사용 · ${out.wins}승${out.caught ? ` · ${out.caught}마리 포획` : ''} · ${out.locationKo}`;
+  out.summary = `${out.locationKo} · ${out.wins}번 이겼어요${out.caught ? ` · ${out.caught}마리 잡았어요` : ''} · ${out.spent} P 썼어요`;
   return out;
 }

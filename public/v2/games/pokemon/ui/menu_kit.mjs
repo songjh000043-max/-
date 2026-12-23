@@ -15,6 +15,7 @@ import { PT_DETAIL_CSS } from './pt_detail_style.mjs';
 import { PT_DEX_CSS } from './pt_dex_style.mjs';
 import { PT_CARD_CSS } from './pt_card_style.mjs';
 import { PT_HUB_CSS } from './pt_hub_style.mjs';
+import { PT_WINDOWS_CSS } from './pt_windows_style.mjs';
 
 const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
 const STYLE_ID = 'pk-menus-style';
@@ -380,42 +381,7 @@ const MENU_CSS = `
   border-color: var(--brand);
   background: color-mix(in srgb, var(--brand) 9%, var(--surface));
 }
-.game-host[data-game="pokemon"] .pk-starter-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.game-host[data-game="pokemon"] .pk-starter-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 12px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  cursor: pointer;
-  text-align: center;
-  min-width: 0;
-}
-.game-host[data-game="pokemon"] .pk-starter-card:hover { background: var(--sub); }
-.game-host[data-game="pokemon"] .pk-starter-card.is-selected {
-  border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
-}
-.game-host[data-game="pokemon"] .pk-mini-stats {
-  width: 100%;
-  display: grid;
-  gap: 4px;
-  text-align: left;
-}
-.game-host[data-game="pokemon"] .pk-mini-stat-row {
-  display: grid;
-  grid-template-columns: 32px 1fr 26px;
-  gap: 6px;
-  align-items: center;
-  font-size: 11px;
-}
+
 .game-host[data-game="pokemon"] .pk-input {
   width: 100%;
   min-height: 40px;
@@ -554,147 +520,8 @@ const MENU_CSS = `
   align-items: center;
   font-size: 12px;
 }
-.game-host[data-game="pokemon"] .pk-move-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.game-host[data-game="pokemon"] .pk-move-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  text-align: left;
-  min-width: 0;
-}
-.game-host[data-game="pokemon"] .pk-move-card.is-new {
-  border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
-}
-.game-host[data-game="pokemon"] .pk-move-card.is-pick { cursor: pointer; }
-.game-host[data-game="pokemon"] .pk-move-card.is-pick:hover { background: var(--sub); }
-/* Evolution (DS Gen 4 style scene) & HoF */
-.game-host[data-game="pokemon"] .pk-evo-stage {
-  --pk-evo-step: 300ms;
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, #6fbdf0 0%, #9fd8f8 48%, #d9f2fd 100%);
-  flex: none;
-  isolation: isolate;
-}
-html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-evo-stage {
-  filter: brightness(0.9) saturate(0.94);
-}
-.game-host[data-game="pokemon"] .pk-evo-rays {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 190%;
-  aspect-ratio: 1;
-  margin: -95% 0 0 -95%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.42) 0deg 8deg, rgba(255, 255, 255, 0) 8deg 22.5deg);
-  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.75) 26%, transparent 60%);
-  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.75) 26%, transparent 60%);
-  animation: pk-evo-spin 18s linear infinite;
-}
-.game-host[data-game="pokemon"] .pk-evo-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 52%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.5) 22%, rgba(255, 255, 255, 0) 56%);
-}
-.game-host[data-game="pokemon"] .pk-evo-star {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  background: #fff;
-  border-radius: 1px;
-  transform: rotate(45deg);
-  opacity: 0.25;
-  animation: pk-evo-twinkle 1.9s ease-in-out infinite;
-}
-.game-host[data-game="pokemon"] .pk-evo-mon {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  margin: -80px 0 0 -80px;
-  transform: scale(1);
-  transform-origin: 50% 60%;
-  opacity: 1;
-  transition:
-    transform var(--pk-evo-step) ease-in-out,
-    opacity var(--pk-evo-step) ease-in-out,
-    filter 380ms ease;
-  will-change: transform, opacity;
-}
-.game-host[data-game="pokemon"] .pk-evo-stage[data-show="from"] .pk-evo-to,
-.game-host[data-game="pokemon"] .pk-evo-stage[data-show="to"] .pk-evo-from {
-  opacity: 0;
-  transform: scale(0.46);
-}
-.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="glow"] .pk-evo-mon,
-.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="morph"] .pk-evo-mon,
-.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="flash"] .pk-evo-mon {
-  filter: brightness(0) invert(1) drop-shadow(0 0 6px rgba(255, 255, 255, 0.9));
-}
-.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="morph"] .pk-evo-rays,
-.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="flash"] .pk-evo-rays {
-  animation-duration: 5s;
-}
-.game-host[data-game="pokemon"] .pk-evo-flash {
-  position: absolute;
-  inset: 0;
-  background: #fff;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 620ms ease-out;
-}
-.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="flash"] .pk-evo-flash {
-  opacity: 1;
-  transition: opacity 260ms ease-in;
-}
-.game-host[data-game="pokemon"] .pk-evo-stage[data-phase="done"] .pk-evo-mon {
-  transition: none;
-}
-.game-host[data-game="pokemon"] .pk-evo-msg {
-  margin: 0;
-  min-height: calc(1.5em * 2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  word-break: keep-all;
-}
-.game-host[data-game="pokemon"] .pk-evo-action {
-  min-width: 112px;
-}
-@keyframes pk-evo-spin {
-  to { transform: rotate(360deg); }
-}
-@keyframes pk-evo-twinkle {
-  0%, 100% { opacity: 0.2; transform: rotate(45deg) scale(0.7); }
-  50% { opacity: 0.95; transform: rotate(45deg) scale(1.25); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .game-host[data-game="pokemon"] .pk-evo-rays,
-  .game-host[data-game="pokemon"] .pk-evo-star {
-    animation: none;
-  }
-  .game-host[data-game="pokemon"] .pk-evo-mon,
-  .game-host[data-game="pokemon"] .pk-evo-flash {
-    transition: none;
-  }
-}
+
+
 /* Pokémon Center */
 .game-host[data-game="pokemon"] .pk-center-nurse {
   display: flex;
@@ -788,35 +615,14 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-evo-stage {
 @media (prefers-reduced-motion: reduce) {
   .game-host[data-game="pokemon"] .pk-center-party .pk-hp-fill { transition: none; }
 }
-.game-host[data-game="pokemon"] .pk-dev-line.pk-dev-back-line {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-.game-host[data-game="pokemon"] .pk-hof-party {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.game-host[data-game="pokemon"] .pk-hof-mon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 10px 6px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--sub);
-  text-align: center;
-}
+
 @media (max-width: 720px) {
   .game-host[data-game="pokemon"] .pk-modal-backdrop { padding: 8px; align-items: flex-end; }
   .game-host[data-game="pokemon"] .pk-modal { max-height: 92dvh; border-radius: 16px; }
-  .game-host[data-game="pokemon"] .pk-starter-grid { grid-template-columns: 1fr; }
   .game-host[data-game="pokemon"] .pk-gender-row { grid-template-columns: 1fr; }
   .game-host[data-game="pokemon"] .pk-summary-layout { grid-template-columns: 1fr; }
-  .game-host[data-game="pokemon"] .pk-move-grid { grid-template-columns: 1fr; }
   .game-host[data-game="pokemon"] .pk-target-grid { grid-template-columns: 1fr; }
   .game-host[data-game="pokemon"] .pk-stat-row { grid-template-columns: 44px 36px minmax(0, 1fr) 74px; gap: 6px; }
-  .game-host[data-game="pokemon"] .pk-hof-party { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .game-host[data-game="pokemon"] .pk-item-row { flex-wrap: wrap; }
   .game-host[data-game="pokemon"] .pk-item-actions { width: 100%; justify-content: flex-end; }
   .game-host[data-game="pokemon"] .pk-trade-row > .pk-item-info { flex-basis: calc(100% - 60px); }
@@ -840,7 +646,7 @@ export function ensureMenuStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  style.textContent = [MENU_CSS, PT_KIT_CSS, PT_PARTY_CSS, PT_BAG_CSS, PT_PC_CSS, PT_DETAIL_CSS, PT_DEX_CSS, PT_CARD_CSS, PT_HUB_CSS, PT_FLY_CSS].join('\n');
+  style.textContent = [MENU_CSS, PT_KIT_CSS, PT_PARTY_CSS, PT_BAG_CSS, PT_PC_CSS, PT_DETAIL_CSS, PT_DEX_CSS, PT_CARD_CSS, PT_HUB_CSS, PT_FLY_CSS, PT_WINDOWS_CSS].join('\n');
   document.head.appendChild(style);
   // Warm the town map data at game mount so the first map open renders in one frame.
   if (typeof fetch === 'function') loadSinnohMapInfo().catch(() => {});
@@ -1106,10 +912,10 @@ export function hpBar(mon) {
   ]);
 }
 
-/** Golden ★ next to a shiny Pokémon's name (null when not shiny). */
+/** The red shiny star next to a shiny Pokémon's name (null when not shiny). */
 export function shinyStar(mon) {
   if (mon?.shiny !== true) return null;
-  return el('span', { className: 'pk-shiny-star', title: '이로치', 'aria-label': '이로치', text: '★' });
+  return el('span', { className: 'pk-pt-shiny', role: 'img', title: '이로치', 'aria-label': '이로치', style: { backgroundImage: `url("${assetUrl('ui/summary/shiny_and_pokerus_cured_icon.png')}")` } });
 }
 
 /** Eggs (`mon.isEgg`) carry only `speciesKey`: they are always drawn as the egg art, never the species. */

@@ -1,7 +1,8 @@
 // Region hub: the "continue" menu of Platinum. Windows are ui/hub/standard_*.png; styles in pt_hub_style.mjs.
 import { withJosa } from '../engine/story.mjs';
+import { createPtModal, ptButton } from './pt_kit.mjs';
 import {
-  createModal, el, getBadgeCount, getDexSets, getParty, getPlayerName, iconLock, regionNameKo,
+  el, getBadgeCount, getDexSets, getParty, getPlayerName, iconLock, regionNameKo,
 } from './menu_kit.mjs';
 
 const stat = (label, value) => el('span', { className: 'pk-hubx-stat' }, [`${label} `, el('strong', { text: value })]);
@@ -29,7 +30,7 @@ export function renderRegionHub(regions, saveState, {
       el('div', { className: 'pk-hubx-title' }, [
         playable ? null : iconLock(14),
         el('strong', { text: r.nameKo || r.id }),
-        el('span', { text: cleared ? '챔피언 클리어!' : `${r.gen}세대` }),
+        el('span', { text: cleared ? '전당 등록' : `${r.gen}세대` }),
       ]),
       el('div', { className: 'pk-hubx-sub', text: r.subtitle || '' }),
       playable ? el('div', { className: 'pk-region-stats' }, [
@@ -37,11 +38,10 @@ export function renderRegionHub(regions, saveState, {
         stat('배지', `${getBadgeCount(rState)}/${r.totalBadges || 8}`),
         stat('도감', `${getDexSets(rState).caught.size}/210`),
       ]) : null,
-      el('button', {
-        type: 'button',
-        className: 'pk-btn pk-hubx-go',
+      ptButton(playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비 중', {
+        tone: playable ? 'main' : '',
+        cls: 'pk-hubx-go',
         disabled: !playable,
-        text: playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비 중',
         onClick: playable ? () => onSelectRegion?.(r.id) : undefined,
       }),
     ]));
@@ -49,13 +49,12 @@ export function renderRegionHub(regions, saveState, {
 
   const note = el('div', {
     className: 'pk-hubx-note',
-    text: '지방을 클리어한 뒤 다른 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾으면 이전 지방 포켓몬을 꺼내 쓸 수 있어요.',
+    text: '전당에 오르면 다른 지방으로 떠날 수 있어요. 새 지방에서는 처음부터 키우고, 그 지방 챔피언을 이기면 이전 지방의 포켓몬도 꺼내 쓸 수 있어요.',
   });
 
-  const { backdrop } = createModal({
+  const { backdrop } = createPtModal({
     name: 'region-hub',
     title: '지방 선택',
-    subtitle: '포켓몬 모험 허브',
     size: 'pk-modal-md',
     allowClose,
     onClose,
@@ -74,35 +73,15 @@ function buildResetZone(list, saveState, { currentRegionId, onResetRegion, onRes
     : '';
   let busy = false;
 
-  const btn = (text, kind, onClick, cls = '') => el('button', {
-    type: 'button',
-    className: `pk-btn pk-btn-sm ${cls}`.trim(),
-    dataset: { pkReset: kind },
-    text,
-    onClick,
-  });
+  const btn = (text, kind, onClick, props = {}) => ptButton(text, { ...props, dataset: { pkReset: kind }, onClick });
 
   function show(step, target) {
     if (step === 0) {
       zone.replaceChildren(
-        el('span', { className: 'pk-xs pk-muted pk-reset-text', text: '초기화는 게임 진행만 지워요. 카드 학습 기록과 학습 포인트는 그대로예요.' }),
+        el('span', { className: 'pk-reset-text', text: '초기화는 게임 진행만 지워요. 카드 학습 기록과 학습 포인트는 그대로예요.' }),
         el('div', { className: 'pk-reset-actions' }, [
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-sm',
-            dataset: { pkReset: 'region' },
-            disabled: !regionId || typeof onResetRegion !== 'function',
-            text: '현재 지방 초기화',
-            onClick: () => show(1, 'region'),
-          }),
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-sm',
-            dataset: { pkReset: 'all' },
-            disabled: typeof onResetAll !== 'function',
-            text: '전체 초기화',
-            onClick: () => show(1, 'all'),
-          }),
+          btn('현재 지방 초기화', 'region', () => show(1, 'region'), { disabled: !regionId || typeof onResetRegion !== 'function' }),
+          btn('전체 초기화', 'all', () => show(1, 'all'), { disabled: typeof onResetAll !== 'function' }),
         ]),
       );
       return;
@@ -112,25 +91,25 @@ function buildResetZone(list, saveState, { currentRegionId, onResetRegion, onRes
       : '모든 지방의 진행과 전국 PC의 포켓몬';
     if (step === 1) {
       zone.replaceChildren(
-        el('span', { className: 'pk-xs pk-reset-text', text: `${withJosa(what, '을', '를')} 처음 상태로 되돌릴까요?` }),
+        el('span', { className: 'pk-reset-text', text: `${withJosa(what, '을', '를')} 처음 상태로 되돌릴까요?` }),
         el('div', { className: 'pk-reset-actions' }, [
-          btn('취소', 'cancel', () => show(0)),
+          btn('그만두다', 'cancel', () => show(0)),
           btn('계속', 'next', () => show(2, target)),
         ]),
       );
       return;
     }
-    // Step 2 swaps the button order, so a double click on "계속" lands on "취소", never on the reset.
+    // Step 2 swaps the button order, so a double click on "계속" lands on "그만두다", never on the reset.
     zone.replaceChildren(
-      el('span', { className: 'pk-xs pk-reset-text pk-reset-warn', text: `정말 초기화할까요? ${target === 'region' ? regionName : '전체'} 초기화는 되돌릴 수 없어요.` }),
+      el('span', { className: 'pk-reset-text pk-reset-warn', text: `정말 초기화할까요? ${target === 'region' ? regionName : '전체'} 초기화는 되돌릴 수 없어요.` }),
       el('div', { className: 'pk-reset-actions' }, [
         btn('초기화하기', 'confirm', () => {
           if (busy) return;
           busy = true;
           if (target === 'region') onResetRegion?.(regionId);
           else onResetAll?.();
-        }, 'pk-btn-danger'),
-        btn('취소', 'cancel', () => show(0)),
+        }, { tone: 'warn' }),
+        btn('그만두다', 'cancel', () => show(0)),
       ]),
     );
   }

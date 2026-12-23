@@ -434,7 +434,7 @@ export function pickStarter(db, regionState, starterKey, playerName, playerGende
   const key = String(starterKey);
   const slug = STARTER_SLUGS[key];
   if (!slug) {
-    return { ok: false, reason: '올바른 파트너 포켓몬(모부기/불꽃숭이/팽도리)을 선택하세요.' };
+    return { ok: false, reason: '모부기, 불꽃숭이, 팽도리 가운데 한 마리를 골라 주세요.' };
   }
 
   regionState.playerName = String(playerName || regionState.playerName || '트레이너').trim() || '트레이너';
@@ -646,7 +646,7 @@ function makeRepelExpired(db, regionState, slug) {
     remainingInBag,
     messageKo: remainingInBag > 0
       ? '스프레이의 효과가 떨어졌다! 또 쓰시겠습니까?'
-      : `스프레이의 효과가 떨어졌다! ${withJosa(nameKo, '을', '를')} 모두 소진했다.`,
+      : `스프레이의 효과가 떨어졌다! ${withJosa(nameKo, '을', '를')} 다 썼다.`,
     choicesKo: remainingInBag > 0 ? ['예', '아니오'] : [],
   };
 }
@@ -660,7 +660,7 @@ function makeRepelExpired(db, regionState, slug) {
 export function advanceStage(db, regionState, eventType = null, opts = {}) {
   const stage = getStage(db, regionState?.stageId);
   if (!stage) {
-    return { ok: false, reason: '진행할 스테이지가 없습니다.', summary: getStageProgressSummary(db, regionState) };
+    return { ok: false, reason: '더 이어질 이야기가 없어요.', summary: getStageProgressSummary(db, regionState) };
   }
 
   const world = resolveWorld(db, opts?.world);
@@ -727,7 +727,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
       earlyRewards = claimStageRewards(regionState, stage);
     }
   } else if (before.phase === 'starter') {
-    return { ok: false, reason: '파트너 포켓몬을 먼저 선택하세요.', summary: before };
+    return { ok: false, reason: '파트너 포켓몬을 먼저 골라 주세요.', summary: before };
   } else if (before.phase === 'wild') {
     prog.wildWins = (prog.wildWins || 0) + 1;
     prog.wildSteps = (prog.wildSteps || 0) + 1;
@@ -762,7 +762,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     prog.afterDialogueIdx = (prog.afterDialogueIdx || 0) + 1;
     action = 'afterDialogue';
   } else if (before.phase === 'visit') {
-    return { ok: false, reason: '방문할 곳을 선택해 주세요.', summary: before };
+    return { ok: false, reason: '갈 곳을 골라 주세요.', summary: before };
   } else if (before.phase === 'town' || before.phase === 'complete') {
     if (road && isCompleted(regionState, stage.id)) {
       // "Next" on a cleared road = walking through its story gate.
@@ -1065,14 +1065,14 @@ export function getOwnedRepels(db, regionState) {
 export function applyRepel(db, regionState, itemSlug) {
   const trainers = REPEL_TRAINER_COUNTS[itemSlug];
   if (!trainers) {
-    return { ok: false, msg: '벌레회피스프레이 도구가 아니에요.', remaining: regionState?.repelRemaining || 0 };
+    return { ok: false, msg: '스프레이가 아니에요.', remaining: regionState?.repelRemaining || 0 };
   }
   if (regionState?.devMode === true) {
     // Dev mode has no repel steps and uses nothing up: a spray only switches the wild block on.
     regionState.devNoWild = true;
     regionState.repelRemaining = 0;
     regionState.repelActiveType = null;
-    return { ok: true, dev: true, msg: '야생 차단 ON — 야생 포켓몬이 나타나지 않아요. (DEV)', remaining: 0 };
+    return { ok: true, dev: true, msg: '야생 포켓몬 차단을 켰어요. 야생 포켓몬이 나타나지 않아요.', remaining: 0 };
   }
   const nameKo = db?.items?.[itemSlug]?.nameKo || itemSlug;
   // One that is switched off is still half full: it goes on again before a new can is opened.
@@ -1271,7 +1271,7 @@ export async function usePokemonCenter(db, regionState, api, opts = {}) {
   if (opts.devMode === true) {
     // Developer mode never touches the study point wallet.
     healParty(regionState);
-    return { ok: true, free: true, dev: true, cost: 0, msg: '포켓몬이 모두 건강해졌어요! (DEV · 0 P)' };
+    return { ok: true, free: true, dev: true, cost: 0, msg: '포켓몬이 모두 건강해졌어요!' };
   }
 
   let spendOk = false;
@@ -1296,13 +1296,13 @@ export async function usePokemonCenter(db, regionState, api, opts = {}) {
         free: true,
         whiteoutSafety: true,
         cost: 0,
-        msg: '포인트가 부족해 응급 무료 회복을 받았어요! 다음 학습으로 포인트를 모아보세요.',
+        msg: '포인트가 모자라서 이번에는 그냥 회복해 주었어요. 카드 학습으로 포인트를 모아 보세요.',
       };
     }
     return {
       ok: false,
       cost,
-      msg: `포켓몬센터 이용에는 학습 포인트 ${cost} P가 필요해요.`,
+      msg: `포켓몬센터에서 쉬려면 학습 포인트 ${cost} P가 있어야 해요.`,
     };
   }
 
@@ -1312,7 +1312,7 @@ export async function usePokemonCenter(db, regionState, api, opts = {}) {
     ok: true,
     free: false,
     cost,
-    msg: `포켓몬이 모두 건강해졌어요! (${cost}P 사용)`,
+    msg: `포켓몬이 모두 건강해졌어요! ${cost} P를 썼어요.`,
   };
 }
 
@@ -1354,10 +1354,10 @@ export function flyTo(db, regionState, flyId, mapInfo) {
     return { ok: true, flyId, locationKo: entry.nameKo, stage: getTownStageForFly(db, flyId) };
   }
   if (!hasHM(regionState, 'fly')) {
-    return { ok: false, reason: '비전기술 「공중날기」가 필요해요. (장막시티 갤럭시단 창고에서 받을 수 있어요)' };
+    return { ok: false, reason: '공중날기는 장막시티 갤럭시단 창고에서 받을 수 있어요.' };
   }
   if (!regionState?.visitedFlyIds?.includes(flyId)) {
-    return { ok: false, reason: '아직 방문하지 않은 지역이에요.' };
+    return { ok: false, reason: '아직 가 보지 않은 곳이에요.' };
   }
   const stage = getTownStageForFly(db, flyId);
   const flyMeta = (db?.rules?.flyLocations || []).find((f) => f.id === flyId) || null;
@@ -1401,24 +1401,24 @@ export const MART_BONUS = Object.freeze({ buys: 'poke-ball', per: 10, gives: 'pr
 export function buyItem(db, regionState, itemSlug, qty = 1) {
   const count = Math.floor(qty);
   if (!Number.isFinite(count) || count <= 0) {
-    return { ok: false, reason: '구매 수량은 1개 이상이어야 해요.' };
+    return { ok: false, reason: '살 개수를 정해 주세요.' };
   }
   const badgeCount = Array.isArray(regionState?.badges) ? regionState.badges.length : 0;
   const stockEntry = (db?.rules?.martCommon || []).find((e) => e.slug === itemSlug);
   const item = db?.items?.[itemSlug];
   if (!item) {
-    return { ok: false, reason: '존재하지 않는 도구예요.' };
+    return { ok: false, reason: '없는 도구예요.' };
   }
   if (stockEntry && (stockEntry.requiredBadges ?? 0) > badgeCount) {
-    return { ok: false, reason: `배지 ${stockEntry.requiredBadges}개가 필요해요.` };
+    return { ok: false, reason: `배지 ${stockEntry.requiredBadges}개를 모으면 살 수 있어요.` };
   }
   const unitPrice = stockEntry?.price ?? item.buyPrice ?? 0;
   if (unitPrice <= 0) {
-    return { ok: false, reason: '상점에서 판매하지 않는 도구예요.' };
+    return { ok: false, reason: '상점에서 팔지 않는 도구예요.' };
   }
   const total = unitPrice * count;
   if ((regionState.money || 0) < total) {
-    return { ok: false, reason: `돈이 부족해요. (필요: ${total.toLocaleString()}원)` };
+    return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString()}원이 있어야 해요.` };
   }
 
   regionState.money -= total;
@@ -1447,11 +1447,11 @@ export function buyItem(db, regionState, itemSlug, qty = 1) {
 export function sellItem(db, regionState, itemSlug, qty = 1) {
   const count = Math.floor(qty);
   if (!Number.isFinite(count) || count <= 0) {
-    return { ok: false, reason: '판매 수량은 1개 이상이어야 해요.' };
+    return { ok: false, reason: '팔 개수를 정해 주세요.' };
   }
   const item = db?.items?.[itemSlug];
   if (!item) {
-    return { ok: false, reason: '존재하지 않는 도구예요.' };
+    return { ok: false, reason: '없는 도구예요.' };
   }
   if (item.pocket === 'key') {
     return { ok: false, reason: '중요한 도구는 팔 수 없어요.' };
@@ -1461,7 +1461,7 @@ export function sellItem(db, regionState, itemSlug, qty = 1) {
     return { ok: false, reason: '팔 수 없는 도구예요.' };
   }
   if (!consumeBagItem(regionState, itemSlug, count)) {
-    return { ok: false, reason: '가방에 수량이 부족해요.' };
+    return { ok: false, reason: '가방에 그만큼 없어요.' };
   }
   const total = sellPrice * count;
   regionState.money = (regionState.money || 0) + total;
@@ -1477,7 +1477,7 @@ export function sellItem(db, regionState, itemSlug, qty = 1) {
 
 export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   const item = db?.items?.[itemSlug];
-  if (!item) return { ok: false, msg: '존재하지 않는 도구예요.' };
+  if (!item) return { ok: false, msg: '없는 도구예요.' };
   if ((regionState?.bag?.[itemSlug] || 0) <= 0) {
     return { ok: false, msg: `${withJosa(item.nameKo || itemSlug, '이', '가')} 가방에 없어요.` };
   }
@@ -1488,7 +1488,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   }
 
   const mon = regionState?.party?.[targetMonIdx];
-  if (!mon) return { ok: false, msg: '대상 포켓몬을 찾을 수 없어요.' };
+  if (!mon) return { ok: false, msg: '그 포켓몬을 찾을 수 없어요.' };
 
   if (itemSlug === 'gracidea') return useGracidea(db, regionState, mon);
 
@@ -1511,7 +1511,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
     if (mon.level >= 100) {
       const evolutions = getLevelUpEvolutionCandidates(db, mon, regionState);
-      if (!evolutions.length) return { ok: false, msg: '이미 최고 레벨(Lv.100)이에요!' };
+      if (!evolutions.length) return { ok: false, msg: '이미 레벨이 100이에요!' };
       consumeBagItem(regionState, itemSlug, 1);
       return { ok: true, msg: '진화 가능', evolutions, pendingMoves: [] };
     }
@@ -1533,7 +1533,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   // Mints: the stats grow like another nature, the born nature stays on record.
   if (item.mint) {
     if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
-    if (statNature(mon) === item.mint) return { ok: false, msg: '지금은 사용해도 효과가 없어요.' };
+    if (statNature(mon) === item.mint) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
     if (item.mint === mon.nature) delete mon.mint;
     else mon.mint = item.mint;
     applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
@@ -1572,13 +1572,13 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     consumeBagItem(regionState, itemSlug, 1);
     return {
       ok: true,
-      msg: `${mon.nickname}의 기초 포인트가 올랐다! (${stat.toUpperCase()} +${add})`,
+      msg: `${mon.nickname}의 ${{ hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' }[stat]} 노력치가 ${add} 올랐다!`,
     };
   }
 
   // Revive / Max Revive
   if (item.revivePct) {
-    if (mon.hp > 0) return { ok: false, msg: '쓰러진 포켓몬에게만 사용할 수 있어요.' };
+    if (mon.hp > 0) return { ok: false, msg: '쓰러진 포켓몬에게만 쓸 수 있어요.' };
     mon.hp = Math.max(1, Math.floor((mon.maxHp * item.revivePct) / 100));
     mon.status = null;
     mon.sleepTurns = 0;
@@ -1589,12 +1589,12 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
 
   // Potions / Status cures / Berries
   if (item.healHp || item.healPct || item.cures) {
-    if (mon.hp <= 0) return { ok: false, msg: '쓰러진 포켓몬에게는 기력의조각을 사용하세요.' };
+    if (mon.hp <= 0) return { ok: false, msg: '쓰러진 포켓몬에게는 기력의조각을 써 주세요.' };
     const needsHp = Boolean((item.healHp || item.healPct) && mon.hp < mon.maxHp);
     const needsCure = Boolean(
       item.cures && mon.status && (item.cures.includes('all') || item.cures.includes(mon.status))
     );
-    if (!needsHp && !needsCure) return { ok: false, msg: '지금은 사용해도 효과가 없어요.' };
+    if (!needsHp && !needsCure) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
     let msg = '';
     if (needsHp) {
       const amt = item.healPct ? Math.floor((mon.maxHp * item.healPct) / 100) : item.healHp;
@@ -1627,7 +1627,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     return { ok: true, msg: `${mon.nickname}의 기술 PP가 회복되었다!` };
   }
 
-  return { ok: false, msg: '필드에서 사용할 수 없는 도구예요.' };
+  return { ok: false, msg: '지금은 쓸 수 없는 도구예요.' };
 }
 
 export function completeHallOfFame(db, regionState) {
@@ -1900,7 +1900,7 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   if (!gate) return { ok: false, reason: '여기서는 그곳으로 갈 수 없어요.' };
   if (!gate.unlocked) return { ok: false, reason: gate.lockReasonKo || '아직 지나갈 수 없어요.', gate };
   const target = getStage(db, targetStageId);
-  if (!target) return { ok: false, reason: '존재하지 않는 구역이에요.' };
+  if (!target) return { ok: false, reason: '없는 곳이에요.' };
 
   const stage = getStage(db, from);
   let unlocked = emptyUnlocked();
@@ -2060,7 +2060,7 @@ export function isStageVisited(regionState, stageId) {
 export function travelToVisitedStage(db, world, regionState, stageId, devMode = false) {
   const rs = regionState;
   const target = getStage(db, stageId);
-  if (!rs || !target) return { ok: false, reason: '존재하지 않는 구역이에요.' };
+  if (!rs || !target) return { ok: false, reason: '없는 곳이에요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
   if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
   if (devMode !== true && rs.devMode !== true && !isStageVisited(rs, stageId)) {
@@ -2104,7 +2104,7 @@ export function getRematchableTrainers(db, regionState, stageId) {
  */
 export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
   const rs = regionState;
-  if (!rs) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  if (!rs) return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '이미 배틀 중이에요.' };
   if (rs.stageId !== stageId) return { ok: false, reason: '그 트레이너가 있는 곳에서만 재대결할 수 있어요.' };
   const stage = getStage(db, stageId);
@@ -2369,7 +2369,7 @@ export function getStageNextAction(db, regionState) {
         opensBattle: 'wild',
         buttonLabelKo: '야생 포켓몬 찾기',
         subLabelKo: summary.trainersLeft ? `야생 · 트레이너 ${summary.trainersLeft}명 남음` : '야생',
-        messageKo: `${place} — ${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`,
+        messageKo: `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`,
         wildLeft,
         trainersLeft: summary.trainersLeft || 0,
       };
@@ -2383,7 +2383,7 @@ export function getStageNextAction(db, regionState) {
         opensBattle: 'trainer',
         buttonLabelKo: '트레이너와 승부',
         subLabelKo: `${name} · ${idx + 1}/${summary.total || 1}`,
-        messageKo: `${place} — ${withJosa(name, '이', '가')} 승부를 기다리고 있어요!`,
+        messageKo: `${withJosa(name, '이', '가')} 승부를 기다리고 있어요!`,
         trainerIdx: idx,
         trainer: t,
         repelSkip: Boolean(summary.repelSkip),
@@ -2423,11 +2423,11 @@ export function getStageNextAction(db, regionState) {
           action: 'roadHub',
           opensBattle: 'wild',
           buttonLabelKo: '야생 포켓몬 찾기',
-          subLabelKo: '클리어 · 계속 탐험',
-          messageKo: `${withJosa(place, '을', '를')} 클리어했어요! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 다음 장소로 이동해 보세요.`,
+          subLabelKo: '이 길은 다 지나왔어요',
+          messageKo: `${withJosa(place, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨뤄 봐요.`,
         };
       }
-      return { ...base, action: 'complete', buttonLabelKo: '다음 구역 ▶' };
+      return { ...base, action: 'complete', buttonLabelKo: '다음 장소로' };
   }
 }
 
@@ -2446,7 +2446,7 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
     nameKo: npc?.nameKo ? formatStoryText(npc.nameKo, regionState, db) : place,
     text: npc?.text
       ? formatStoryText(npc.text, regionState, db)
-      : `${place} — 이미 지나온 곳이에요. 게이트로 다른 곳에 갈 수 있어요.`,
+      : `이미 지나온 곳이에요. 게이트로 다른 곳에 갈 수 있어요.`,
     bg: stage.bg || '',
     enemyGround: stage.enemyGround || '',
     playerGround: stage.playerGround || '',
@@ -2503,13 +2503,13 @@ export function healAtMom(regionState) {
 /** Buys from a facility counter (herb shop, department store floors, flower shop). Price: override or `buyPrice`. */
 export function buyFacilityItem(db, regionState, itemSlug, qty = 1, priceOverride = null) {
   const count = Math.floor(qty);
-  if (!Number.isFinite(count) || count <= 0) return { ok: false, reason: '구매 수량은 1개 이상이어야 해요.' };
+  if (!Number.isFinite(count) || count <= 0) return { ok: false, reason: '살 개수를 정해 주세요.' };
   const item = db?.items?.[itemSlug];
-  if (!item) return { ok: false, reason: '존재하지 않는 도구예요.' };
+  if (!item) return { ok: false, reason: '없는 도구예요.' };
   const unitPrice = priceOverride != null ? Math.floor(Number(priceOverride)) : (item.buyPrice ?? 0);
-  if (!(unitPrice > 0)) return { ok: false, reason: '판매하지 않는 도구예요.' };
+  if (!(unitPrice > 0)) return { ok: false, reason: '팔지 않는 도구예요.' };
   const total = unitPrice * count;
-  if ((regionState.money || 0) < total) return { ok: false, reason: `돈이 부족해요. (필요: ${total.toLocaleString()}원)` };
+  if ((regionState.money || 0) < total) return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString()}원이 있어야 해요.` };
   regionState.money -= total;
   addBagItem(regionState, itemSlug, count);
   return { ok: true, itemSlug, nameKo: item.nameKo || itemSlug, qty: count, unitPrice, total, money: regionState.money };
@@ -2517,7 +2517,7 @@ export function buyFacilityItem(db, regionState, itemSlug, qty = 1, priceOverrid
 
 /** Floaroma flower shop: one free random berry per day (`flowerClaimedStamp`). */
 export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = Math.random } = {}) {
-  if (!regionState) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  if (!regionState) return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   if (regionState.flowerClaimedStamp === stamp) {
     return { ok: false, reason: '오늘은 이미 열매를 받았어요. 내일 또 와 주세요!' };
   }
@@ -2536,11 +2536,11 @@ export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   const key = FOSSIL_SPECIES[fossilSlug] || (db?.items?.[fossilSlug]?.fossilSpecies != null
     ? String(db.items[fossilSlug].fossilSpecies)
     : null);
-  if (!key || !getSpecies(db, key)) return { ok: false, reason: '복원할 수 없는 화석이에요.' };
+  if (!key || !getSpecies(db, key)) return { ok: false, reason: '되살릴 수 없는 화석이에요.' };
   if (!((rs?.bag?.[fossilSlug] || 0) > 0)) return { ok: false, reason: '그 화석을 가지고 있지 않아요.' };
   const make = typeof makeMon === 'function' ? makeMon : (k, lv, o) => createMon(db, k, lv, o);
   const mon = make(key, FOSSIL_LEVEL, { originRegion: 'sinnoh', metLocation: '무쇠시티', metLevel: FOSSIL_LEVEL });
-  if (!mon) return { ok: false, reason: '화석 복원에 실패했어요.' };
+  if (!mon) return { ok: false, reason: '화석을 되살리지 못했어요.' };
   consumeBagItem(rs, fossilSlug, 1);
   markCaught(rs, mon.key);
   const placed = receiveMon(rs, mon);
@@ -2569,7 +2569,7 @@ export function getLearnablePastMoves(db, mon) {
 export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null) {
   const rs = regionState;
   const mon = getMonAt(rs, loc);
-  if (!mon || mon.isEgg) return { ok: false, reason: '기술을 떠올릴 포켓몬을 선택해 주세요.' };
+  if (!mon || mon.isEgg) return { ok: false, reason: '기술을 떠올릴 포켓몬을 골라 주세요.' };
   if (!getLearnablePastMoves(db, mon).some((m) => m.slug === moveSlug)) {
     return { ok: false, reason: '그 기술은 떠올릴 수 없어요.' };
   }
@@ -2585,9 +2585,9 @@ export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null) {
 /** Canalave move deleter: forgets one move (a Pokémon always keeps at least one). */
 export function deleteMonMove(regionState, loc, moveIdx) {
   const mon = getMonAt(regionState, loc);
-  if (!mon || mon.isEgg) return { ok: false, reason: '포켓몬을 선택해 주세요.' };
+  if (!mon || mon.isEgg) return { ok: false, reason: '포켓몬을 골라 주세요.' };
   const moves = mon.moves || [];
-  if (!Number.isInteger(moveIdx) || moveIdx < 0 || moveIdx >= moves.length) return { ok: false, reason: '올바르지 않은 기술이에요.' };
+  if (!Number.isInteger(moveIdx) || moveIdx < 0 || moveIdx >= moves.length) return { ok: false, reason: '없는 기술이에요.' };
   if (moves.length <= 1) return { ok: false, reason: '기술을 하나도 남기지 않을 수는 없어요.' };
   const [removed] = moves.splice(moveIdx, 1);
   return { ok: true, removed: removed.slug, moves };
@@ -2596,7 +2596,7 @@ export function deleteMonMove(regionState, loc, moveIdx) {
 /** Name rater: new nickname (trimmed, at most 10 characters). */
 export function renameMon(regionState, loc, nickname) {
   const mon = getMonAt(regionState, loc);
-  if (!mon || mon.isEgg) return { ok: false, reason: '이름을 바꿀 포켓몬을 선택해 주세요.' };
+  if (!mon || mon.isEgg) return { ok: false, reason: '이름을 바꿀 포켓몬을 골라 주세요.' };
   const clean = [...String(nickname ?? '').replace(/\s+/g, ' ').trim()].slice(0, NICKNAME_MAX).join('').trim();
   if (!clean) return { ok: false, reason: '새 이름을 입력해 주세요.' };
   const old = mon.nickname;
@@ -2607,7 +2607,7 @@ export function renameMon(regionState, loc, nickname) {
 /** Veilstone massage: friendship up, once per day. */
 export function massageMon(regionState, partyIdx, { stamp = todayStamp() } = {}) {
   const mon = regionState?.party?.[partyIdx];
-  if (!mon || mon.isEgg) return { ok: false, reason: '마사지할 포켓몬을 선택해 주세요.' };
+  if (!mon || mon.isEgg) return { ok: false, reason: '마사지할 포켓몬을 골라 주세요.' };
   if (regionState.massageStamp === stamp) return { ok: false, reason: '오늘은 이미 마사지를 받았어요. 내일 또 오세요!' };
   const before = mon.happiness ?? 70;
   mon.happiness = Math.min(255, before + MASSAGE_HAPPINESS);

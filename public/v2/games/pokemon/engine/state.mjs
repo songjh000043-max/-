@@ -839,7 +839,7 @@ export async function saveState(api, state) {
 
 export function startNewRegion(state, regionId) {
   if (!state || typeof state !== 'object') {
-    throw new Error('유효한 세이브 상태가 필요합니다.');
+    throw new Error('저장된 모험을 읽지 못했어요.');
   }
   if (!state.regions || typeof state.regions !== 'object') {
     state.regions = {};
@@ -856,10 +856,10 @@ export function startNewRegion(state, regionId) {
 export function depositToCrossRegionBank(state, regionId, source = 'party', boxIdx = 0, slotIdx = 0) {
   const region = state?.regions?.[regionId];
   if (!region) {
-    return { ok: false, reason: '존재하지 않는 지방입니다.' };
+    return { ok: false, reason: '없는 지방이에요.' };
   }
   if (region.championCleared !== true) {
-    return { ok: false, reason: '챔피언 클리어 후에만 다른 지방 보관함에 맡길 수 있어요.' };
+    return { ok: false, reason: '챔피언이 되면 다른 지방 보관함에 맡길 수 있어요.' };
   }
   if (!Array.isArray(state.crossRegionBank)) {
     state.crossRegionBank = [];
@@ -869,21 +869,21 @@ export function depositToCrossRegionBank(state, regionId, source = 'party', boxI
   if (source === 'party') {
     const idx = arguments.length === 4 ? boxIdx : slotIdx;
     if (region.party.length <= 1) {
-      return { ok: false, reason: '파티에는 최소 1마리의 포켓몬이 있어야 해요.' };
+      return { ok: false, reason: '파티에 한 마리는 남겨 두어야 해요.' };
     }
     if (idx < 0 || idx >= region.party.length || !region.party[idx]) {
-      return { ok: false, reason: '선택한 파티 슬롯에 포켓몬이 없어요.' };
+      return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
     }
     [mon] = region.party.splice(idx, 1);
   } else if (source === 'box') {
     const box = ensurePC(region)[boxIdx];
     mon = box?.[slotIdx] || null;
     if (!mon) {
-      return { ok: false, reason: '선택한 박스 슬롯에 포켓몬이 없어요.' };
+      return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
     }
     box[slotIdx] = null;
   } else {
-    return { ok: false, reason: '올바르지 않은 보관 위치입니다.' };
+    return { ok: false, reason: '맡길 수 없는 자리예요.' };
   }
 
   mon.originRegion = mon.originRegion || regionId;
@@ -895,13 +895,13 @@ export function depositToCrossRegionBank(state, regionId, source = 'party', boxI
 export function withdrawFromCrossRegionBank(state, regionId, bankIdx) {
   const region = state?.regions?.[regionId];
   if (!region) {
-    return { ok: false, reason: '존재하지 않는 지방입니다.' };
+    return { ok: false, reason: '없는 지방이에요.' };
   }
   if (region.championCleared !== true) {
-    return { ok: false, reason: '챔피언 클리어 후에만 다른 지방 포켓몬을 꺼낼 수 있어요.' };
+    return { ok: false, reason: '챔피언이 되면 다른 지방 포켓몬을 꺼낼 수 있어요.' };
   }
   if (!Array.isArray(state.crossRegionBank) || bankIdx < 0 || bankIdx >= state.crossRegionBank.length) {
-    return { ok: false, reason: '보관함에서 해당 포켓몬을 찾을 수 없어요.' };
+    return { ok: false, reason: '보관함에 그 포켓몬이 없어요.' };
   }
 
   const mon = state.crossRegionBank[bankIdx];
@@ -927,21 +927,21 @@ export function withdrawFromCrossRegionBank(state, regionId, bankIdx) {
 
 export function depositToPC(regionState, partyIdx, boxIdx = 0) {
   if (!regionState || !Array.isArray(regionState.party)) {
-    return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+    return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   }
   if (regionState.party.length <= 1) {
-    return { ok: false, reason: '파티에는 최소 1마리의 포켓몬이 있어야 해요.' };
+    return { ok: false, reason: '파티에 한 마리는 남겨 두어야 해요.' };
   }
   if (partyIdx < 0 || partyIdx >= regionState.party.length || !regionState.party[partyIdx]) {
-    return { ok: false, reason: '선택한 파티 슬롯에 포켓몬이 없어요.' };
+    return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
   }
   const box = ensurePC(regionState)[boxIdx];
   if (!box) {
-    return { ok: false, reason: '존재하지 않는 박스입니다.' };
+    return { ok: false, reason: '없는 박스예요.' };
   }
   const slotIdx = box.findIndex((m) => !m);
   if (slotIdx === -1) {
-    return { ok: false, reason: '선택한 박스가 가득 찼어요.' };
+    return { ok: false, reason: '고른 박스가 가득 찼어요.' };
   }
   const [mon] = regionState.party.splice(partyIdx, 1);
   box[slotIdx] = mon;
@@ -950,15 +950,15 @@ export function depositToPC(regionState, partyIdx, boxIdx = 0) {
 
 export function withdrawFromPC(regionState, boxIdx, slotIdx) {
   if (!regionState || !Array.isArray(regionState.party)) {
-    return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+    return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   }
   if (regionState.party.length >= MAX_PARTY_SIZE) {
-    return { ok: false, reason: '파티가 가득 찼어요. (최대 6마리)' };
+    return { ok: false, reason: '파티에는 여섯 마리까지 데리고 다닐 수 있어요.' };
   }
   const box = ensurePC(regionState)[boxIdx];
   const mon = box?.[slotIdx];
   if (!mon) {
-    return { ok: false, reason: '선택한 박스 슬롯에 포켓몬이 없어요.' };
+    return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
   }
   box[slotIdx] = null;
   regionState.party.push(mon);
@@ -972,10 +972,10 @@ export function withdrawFromPC(regionState, boxIdx, slotIdx) {
 /* Every helper checks first and changes nothing when it returns ok: false. */
 /* ------------------------------------------------------------------ */
 
-const LAST_MON_REASON = '파티에 최소 1마리는 남아 있어야 합니다.';
-const NO_MON_REASON = '선택한 자리에 포켓몬이 없어요.';
-const BAD_SLOT_REASON = '올바르지 않은 자리입니다.';
-const BAD_BOX_REASON = '존재하지 않는 박스입니다.';
+const LAST_MON_REASON = '파티에 한 마리는 남겨 두어야 해요.';
+const NO_MON_REASON = '고른 자리에 포켓몬이 없어요.';
+const BAD_SLOT_REASON = '옮길 수 없는 자리예요.';
+const BAD_BOX_REASON = '없는 박스예요.';
 const fail = (reason, extra) => ({ ok: false, reason, ...extra });
 
 function isValidLoc(loc) {
@@ -1017,7 +1017,7 @@ export function reorderMoves(rs, loc, fromIdx, toIdx) {
   if (!mon) return fail(isValidLoc(loc) ? NO_MON_REASON : BAD_SLOT_REASON);
   const moves = mon.moves;
   if (!Array.isArray(moves) || !inRange(fromIdx, moves.length) || !inRange(toIdx, moves.length)) {
-    return fail('올바르지 않은 기술 순서입니다.');
+    return fail('기술 순서를 바꾸지 못했어요.');
   }
   if (fromIdx !== toIdx) {
     const [moved] = moves.splice(fromIdx, 1);
@@ -1084,7 +1084,7 @@ export function multiMovePC(rs, sources, targetBoxIdx) {
   }
   const result = { moved: moves.length, full, moves };
   if (moves.length > 0) return { ok: true, ...result };
-  return fail(full ? '선택한 박스가 가득 찼어요.' : '옮길 포켓몬이 없어요.', result);
+  return fail(full ? '고른 박스가 가득 찼어요.' : '옮길 포켓몬이 없어요.', result);
 }
 
 /** Renames a box (trimmed, cut to 16 characters). */
@@ -1101,7 +1101,7 @@ export function renameBox(rs, boxIdx, name) {
 export function toggleMonMarking(rs, loc, markIdx) {
   const mon = getMonAt(rs, loc);
   if (!mon) return fail(NO_MON_REASON);
-  if (!inRange(markIdx, MON_MARKINGS.length)) return fail('올바르지 않은 마킹입니다.');
+  if (!inRange(markIdx, MON_MARKINGS.length)) return fail('마킹을 바꾸지 못했어요.');
   mon.markings = normalizeMarkings(mon.markings);
   mon.markings[markIdx] = !mon.markings[markIdx];
   return { ok: true, mon, markings: [...mon.markings] };
@@ -1111,7 +1111,7 @@ export function toggleMonMarking(rs, loc, markIdx) {
 export function setMonMarkings(rs, loc, markings) {
   const mon = getMonAt(rs, loc);
   if (!mon) return fail(NO_MON_REASON);
-  if (!Array.isArray(markings)) return fail('올바르지 않은 마킹입니다.');
+  if (!Array.isArray(markings)) return fail('마킹을 바꾸지 못했어요.');
   mon.markings = normalizeMarkings(markings);
   return { ok: true, mon, markings: [...mon.markings] };
 }
@@ -1136,7 +1136,7 @@ export function giveHeldItem(rs, loc, itemId, opts) {
   const mon = getMonAt(rs, loc);
   if (!mon) return fail(NO_MON_REASON);
   if (mon.isEgg) return fail(EGG_ITEM_REASON);
-  if (!itemId || typeof itemId !== 'string') return fail('올바르지 않은 도구예요.');
+  if (!itemId || typeof itemId !== 'string') return fail('없는 도구예요.');
   if (/^(tm|hm)-/.test(itemId) || (opts?.item && !isHoldable(opts.item))) return fail('지닐 수 없는 도구예요.');
   const infinite = isBagInfinite(rs, opts);
   if (!infinite && !(rs.bag?.[itemId] > 0)) return fail('가방에 그 도구가 없어요.');
@@ -1165,7 +1165,7 @@ export function swapHeldItems(rs, locA, locB) {
   const a = getMonAt(rs, locA);
   const b = getMonAt(rs, locB);
   if (!a || !b) return fail(NO_MON_REASON);
-  if (a === b) return fail('서로 다른 포켓몬을 선택해 주세요.');
+  if (a === b) return fail('서로 다른 포켓몬을 골라 주세요.');
   if (!a.heldItem && !b.heldItem) return fail('바꿀 도구가 없어요.');
   if ((a.isEgg && b.heldItem) || (b.isEgg && a.heldItem)) return fail(EGG_ITEM_REASON);
   [a.heldItem, b.heldItem] = [b.heldItem || null, a.heldItem || null];
@@ -1209,7 +1209,7 @@ export function sortBox(rs, boxIdx, mode, db = null) {
     name: (a, b) => nameOf(a).localeCompare(nameOf(b), 'ko'),
     type: (a, b) => typeOf(a).localeCompare(typeOf(b)),
   }[mode];
-  if (!compare) return fail('올바르지 않은 정렬 기준입니다.');
+  if (!compare) return fail('정렬하지 못했어요.');
   const boxes = ensurePC(rs);
   const mons = boxes[boxIdx].filter(Boolean).sort(
     (a, b) => compare(a, b) || dexNo(db, a) - dexNo(db, b) || (b.level || 0) - (a.level || 0)
@@ -1225,7 +1225,7 @@ export function sortBox(rs, boxIdx, mode, db = null) {
 export function searchPC(rs, db, filter = {}) {
   const matches = [];
   const counts = Array(PC_BOX_COUNT).fill(0);
-  if (!rs) return fail('유효하지 않은 지역 상태입니다.', { matches, counts, total: 0 });
+  if (!rs) return fail('저장된 모험을 읽지 못했어요.', { matches, counts, total: 0 });
   const { query, type, marking, shinyOnly, heldOnly } = filter || {};
   const q = String(query ?? '').trim().toLowerCase();
   const hasMarking = marking != null && marking !== '';
@@ -1299,7 +1299,7 @@ export function refillDevBag(db, regionState) {
  */
 export function enableDevMode(db, state, regionId, makeMon) {
   if (!state || typeof state !== 'object' || typeof makeMon !== 'function') {
-    return { ok: false, reason: '유효한 세이브 상태가 필요합니다.' };
+    return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   }
   const rid = regionId || state.currentRegion || 'sinnoh';
   if (!state.regions || typeof state.regions !== 'object') state.regions = {};
@@ -1377,7 +1377,7 @@ export function devAddMon(regionState, mon, dest = 'party') {
   if (!Array.isArray(regionState.party)) regionState.party = [];
   if (dest === 'party') {
     if (regionState.party.length >= MAX_PARTY_SIZE) {
-      return { ok: false, reason: '파티가 가득 찼어요. (최대 6마리) PC 박스에 추가해 주세요.' };
+      return { ok: false, reason: '파티가 가득 찼어요. PC 박스에 넣어 주세요.' };
     }
     regionState.party.push(mon);
   } else {
@@ -1394,7 +1394,7 @@ export function devAddMon(regionState, mon, dest = 'party') {
 
 /** Resets one region to a fresh start. Other regions and the cross-region bank are kept. */
 export function resetRegionSave(save, regionId) {
-  if (!save || typeof save !== 'object') return { ok: false, reason: '유효한 세이브 상태가 필요합니다.' };
+  if (!save || typeof save !== 'object') return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   const rid = regionId || save.currentRegion || 'sinnoh';
   if (!save.regions || typeof save.regions !== 'object') save.regions = {};
   save.regions[rid] = createEmptyRegionState(rid);
@@ -1415,7 +1415,7 @@ export function resetRegionSave(save, regionId) {
 
 /** Resets every region and the cross-region bank, and leaves developer mode off. */
 export function resetAllGameSave(save) {
-  if (!save || typeof save !== 'object') return { ok: false, reason: '유효한 세이브 상태가 필요합니다.' };
+  if (!save || typeof save !== 'object') return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   const ids = new Set(['sinnoh', ...Object.keys(save.regions && typeof save.regions === 'object' ? save.regions : {})]);
   save.regions = {};
   for (const id of ids) save.regions[id] = createEmptyRegionState(id);

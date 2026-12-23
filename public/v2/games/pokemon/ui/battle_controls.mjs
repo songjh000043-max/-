@@ -169,7 +169,7 @@ function renderDevRow(ctx, { skip = false } = {}) {
       dataset: { pkDev: 'back' },
       title: '직전 진행 상태로 되돌리기',
       onClick: () => ctx.onDevBack(),
-    }, ['← 직전으로']));
+    }, ['직전으로 되돌리기']));
   }
   if (skip && ctx.onDevSkipBattle) {
     btns.push(el('button', {
@@ -178,7 +178,7 @@ function renderDevRow(ctx, { skip = false } = {}) {
       disabled: Boolean(ctx.busy),
       dataset: { pkDev: 'skip-battle' },
       onClick: () => ctx.onDevSkipBattle(),
-    }, ['DEV 배틀 스킵']));
+    }, ['배틀 건너뛰기']));
   }
   if (!btns.length) return null;
   return el('div', { class: 'pk-dev-row' }, btns);
@@ -290,19 +290,10 @@ const FACILITY_META = {
   map: { label: '타운맵', sub: '공중날기' },
 };
 
-const GATE_ARROWS = {
-  north: '↑',
-  up: '↑',
-  south: '↓',
-  down: '↓',
-  west: '←',
-  east: '→',
-  northeast: '↗',
-  northwest: '↖',
-  southeast: '↘',
-  southwest: '↙',
-  forward: '▶',
-  back: '◀',
+/** Quarter turns of the ▶ on a travel button (the pixel cursor of the menus, `.pk-gate-arrow`). */
+const GATE_TURN = {
+  north: -90, up: -90, south: 90, down: 90, west: 180, east: 0, back: 180, forward: 0,
+  northeast: -45, northwest: -135, southeast: 45, southwest: 135,
 };
 
 const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
@@ -369,7 +360,7 @@ function isReturnGate(gate) {
   return gate.direction === 'back' || gate.cleared === true;
 }
 
-/** `이동 게이트`: every gate of this place; a locked one is disabled and says why. */
+/** `이동할 곳`: every gate of this place; a locked one is disabled and says why. */
 function renderGateSection(ctx) {
   const gates = Array.isArray(ctx.gates) ? ctx.gates.filter((g) => g && g.to) : [];
   if (!gates.length) return null;
@@ -378,9 +369,9 @@ function renderGateSection(ctx) {
     const back = isReturnGate(gate);
     const label = gate.labelKo || gate.to;
     // A plain "forward" gate that leads back still points back.
-    const arrow = back && (!gate.direction || gate.direction === 'forward')
-      ? GATE_ARROWS.back
-      : (GATE_ARROWS[gate.direction] || '▶');
+    const turn = back && (!gate.direction || gate.direction === 'forward')
+      ? GATE_TURN.back
+      : (GATE_TURN[gate.direction] || 0);
     let sub = null;
     if (!open) {
       sub = el('small', { class: 'pk-gate-sub' }, [lockMark(), el('span', {}, [gate.lockReasonKo || '아직 갈 수 없어요'])]);
@@ -400,7 +391,7 @@ function renderGateSection(ctx) {
       disabled: !open || Boolean(ctx.busy),
       'aria-label': open
         ? gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}`
-        : `${label} — 잠김: ${gate.lockReasonKo || '아직 갈 수 없어요'}`,
+        : `${label}, 아직 못 가요: ${gate.lockReasonKo || '아직 갈 수 없어요'}`,
       dataset: {
         pkGate: gate.to,
         pkGateState: open ? 'open' : 'locked',
@@ -408,12 +399,12 @@ function renderGateSection(ctx) {
       },
       onClick: () => ctx.onTravelGate?.(gate.to),
     }, [
-      el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true' }, [arrow]),
+      el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true', style: `rotate: ${turn}deg` }),
       el('span', { class: 'pk-gate-text' }, [el('strong', {}, [label]), sub]),
     ]);
   });
-  return el('div', { class: 'pk-gates', role: 'group', 'aria-label': '이동 게이트' }, [
-    el('div', { class: 'pk-ctrl-section-title' }, ['이동 게이트']),
+  return el('div', { class: 'pk-gates', role: 'group', 'aria-label': '이동할 곳' }, [
+    el('div', { class: 'pk-ctrl-section-title' }, ['이동할 곳']),
     el('div', { class: 'pk-gate-grid' }, buttons),
   ]);
 }
@@ -434,7 +425,7 @@ function renderLegacyTownControls(ctx) {
       class: `pk-btn ${center ? '' : 'pk-btn-span-2'}`.trim(),
       disabled: Boolean(ctx.busy),
       onClick: () => (ctx.onOpenMap ? ctx.onOpenMap() : ctx.onOpenMenu?.('map')),
-    }, ['타운맵 / 공중날기']),
+    }, ['타운맵 · 공중날기']),
     renderDevRow(ctx),
   ]);
 }
@@ -501,18 +492,7 @@ function renderLegacyRouteControls(ctx) {
   ]);
 }
 
-// Kind marks of the road item chips (monochrome): a ball lying on the road / a hidden find (magnifier).
-const FIELD_ITEM_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
-  + '<circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/>'
-  + '<path d="M1.4 6h9.2" stroke="currentColor" stroke-width="1.2"/>'
-  + '<circle cx="6" cy="6" r="1.5" fill="var(--pk-card-bg, #fff)" stroke="currentColor" stroke-width="1.1"/>'
-  + '</svg>';
-const HIDDEN_ITEM_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
-  + '<circle cx="5" cy="5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'
-  + '<path d="M7.5 7.5l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
-  + '</svg>';
-
-/** `도구 획득 n/N`: every road item (lying + hidden) picked up so far. */
+/** `찾은 도구 n/N`: every road item (lying + hidden) picked up so far. */
 function collectibleBadge(ctx) {
   const c = ctx.collectibles;
   if (!c || typeof c !== 'object') return null;
@@ -527,12 +507,12 @@ function collectibleBadge(ctx) {
     class: `pk-road-collect${done ? ' is-done' : ''}`,
     title: `일반 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
     dataset: { pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
-  }, [`도구 획득 ${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`]);
+  }, [`찾은 도구 ${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`]);
 }
 
 /**
  * Every item of this road, lying ones first: a picked-up item shows its icon, name and ×N; one still
- * on the road is a faded `???`. A ball mark = lying on the road, a magnifier + `숨은 도구` = hidden find.
+ * on the road is `???` with the ball it lies in; a hidden find says `숨은 도구`.
  */
 function collectedItemChips(ctx) {
   const c = ctx.collectibles;
@@ -548,22 +528,19 @@ function collectedItemChips(ctx) {
     const got = it.collected !== false;
     const name = got ? (it.nameKo || it.slug || '도구') : '???';
     const qty = Math.max(1, Math.floor(Number(it.qty) || 1));
-    const src = got ? getItemIcon(it.icon || it.slug) : '';
-    const kind = el('span', { class: 'pk-road-item-kind', 'aria-hidden': 'true' });
-    kind.innerHTML = it.hidden ? HIDDEN_ITEM_SVG : FIELD_ITEM_SVG;
+    const src = got ? getItemIcon(it.icon || it.slug) : it.hidden ? '' : getItemIcon('poke-ball');
     const kindKo = it.hidden ? '숨은 도구' : '일반 도구';
     return el('span', {
       class: `pk-road-item${it.hidden ? ' is-hidden-item' : ''}${got ? ' is-got' : ' is-missing'}`,
       role: 'listitem',
-      title: got ? `${name} — ${kindKo} · 획득` : `${kindKo} · 아직 못 찾음`,
-      'aria-label': got ? `${name} ${qty}개 — ${kindKo} 획득` : `${kindKo} — 아직 못 찾음`,
+      title: got ? `${name} · ${kindKo}` : `${kindKo} · 아직 못 찾았어요`,
+      'aria-label': got ? `${name} ${qty}개, 찾은 ${kindKo}` : `${kindKo}, 아직 못 찾았어요`,
       dataset: {
         pkRoadItem: got ? (it.slug || '') : null,
         pkRoadItemMissing: got ? null : '1',
         pkRoadItemHidden: it.hidden ? '1' : null,
       },
     }, [
-      kind,
       src
         ? el('img', { class: 'pk-road-item-icon', src, alt: '', decoding: 'async', draggable: 'false' })
         : null,
@@ -599,10 +576,10 @@ function roadMainAction(ctx) {
     opens: 'wild',
     label: '야생 포켓몬 찾기',
     sub: cleared
-      ? (ctx.routeJustCleared ? '클리어 · 계속 탐험' : '자유 탐험')
+      ? (ctx.routeJustCleared ? '이 길은 다 지나왔어요' : '자유롭게 둘러보기')
       : devBlock
-        ? 'DEV 야생 차단'
-        : repelRemaining > 0 ? '스프레이 중' : (na?.subLabelKo || '야생 · 트레이너'),
+        ? '야생 포켓몬 차단 중'
+        : repelRemaining > 0 ? '스프레이를 뿌린 상태' : (na?.subLabelKo || '야생 · 트레이너'),
   };
 }
 
@@ -704,7 +681,7 @@ function renderBattleAsk(ctx) {
 function renderBattleRoot(ctx, isWild) {
   const disabled = Boolean(ctx.busy);
   const lowPoints = Boolean(ctx.lowPointsMsg);
-  const fightHint = ctx.devMode ? '기술 선택 · 0 P' : (lowPoints ? '1 P 필요' : '기술 선택 · 1 P');
+  const fightHint = ctx.devMode ? '기술 선택 · 0 P' : (lowPoints ? '포인트가 모자라요' : '기술 선택 · 1 P');
 
   // Facility battles without a bag (`battle.special.noBag`) and with a retire button (`onForfeit`).
   const noBag = ctx.battle?.special?.noBag === true;
@@ -713,12 +690,12 @@ function renderBattleRoot(ctx, isWild) {
 
   const pad = el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
     commandButton('싸우기', fightHint, 'pk-cmd-fight', { disabled, onClick: () => ctx.onSetSubView?.('moves') }),
-    commandButton('가방', noBag ? '여기서는 쓸 수 없음' : canThrow ? '볼 · 회복 · 배틀' : '회복 · 배틀', 'pk-cmd-bag', {
+    commandButton('가방', noBag ? '여기서는 쓸 수 없어요' : canThrow ? '볼 · 회복 · 배틀' : '회복 · 배틀', 'pk-cmd-bag', {
       disabled: disabled || noBag,
       onClick: () => ctx.onSetSubView?.('bag'),
     }),
     commandButton('포켓몬', '교체 · 상태', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
-    commandButton(forfeit ? '기권' : '도망', forfeit ? '도전 그만두기' : isWild ? '야생 이탈' : '도망칠 수 없음', 'pk-cmd-run', {
+    commandButton(forfeit ? '기권' : '도망', forfeit ? '도전 그만두기' : isWild ? '배틀에서 벗어나기' : '지금은 도망칠 수 없어요', 'pk-cmd-run', {
       disabled: disabled || (!isWild && !forfeit),
       title: forfeit ? '이번 도전을 그만두기' : isWild ? '야생 배틀에서 도망치기' : '트레이너 배틀에서는 도망칠 수 없어요',
       onClick: () => (forfeit ? ctx.onForfeit() : ctx.onBattleAction?.({ type: 'run' })),
@@ -737,12 +714,12 @@ function renderBattleMoves(ctx) {
   const reasons = moves.map(m => live && !ctx.devMode ? moveBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
   const allEmpty = moves.length > 0 && moves.every((m, i) => Number(m.pp) <= 0 || reasons[i]);
   const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
-  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : '1 P 소모', onBack: () => ctx.onSetSubView?.('root') });
+  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : '1 P 사용', onBack: () => ctx.onSetSubView?.('root') });
 
   if (!moves.length || allEmpty) {
     return el('div', { class: 'pk-subctrl pk-pt' }, [
       header,
-      ptButton(reasons.some(Boolean) ? '발버둥 — 쓸 수 있는 기술이 없어요' : '발버둥 — 남은 PP가 없어요', {
+      ptButton(reasons.some(Boolean) ? '발버둥 · 쓸 수 있는 기술이 없어요' : '발버둥 · 남은 PP가 없어요', {
         tone: 'warn',
         disabled,
         onClick: () => ctx.onBattleAction?.({ type: 'move', index: 0, struggle: true }),
@@ -782,7 +759,7 @@ function renderBattleMoves(ctx) {
           ]),
           el('div', { class: 'pk-move-bottom' }, [
             ptCategory(m.category),
-            el('span', { class: 'pk-move-meta' }, [reasons[idx] ? '사용 불가' : `PP ${pp}/${maxPp}`]),
+            el('span', { class: 'pk-move-meta' }, [reasons[idx] ? '지금은 못 써요' : `PP ${pp}/${maxPp}`]),
             eff
               ? el('span', {
                 class: `pk-eff-badge ${eff.cls}`,
@@ -867,7 +844,7 @@ function renderPostgameControls(ctx) {
       class: 'pk-btn pk-btn-primary',
       disabled: Boolean(ctx.busy),
       onClick: () => (ctx.onExplore ? ctx.onExplore() : ctx.onNext?.()),
-    }, ['파이트에리어 / 재도전']),
+    }, ['파이트에리어 · 재도전']),
     el('button', {
       type: 'button',
       class: 'pk-btn',
@@ -880,7 +857,7 @@ function renderPostgameControls(ctx) {
 }
 
 function renderWhiteoutControls(ctx) {
-  const msg = ctx.whiteoutMsg || '5 P 미만이어도 가까운 포켓몬센터에서 안전하게 회복해 줘요.';
+  const msg = ctx.whiteoutMsg || '5 P가 없어도 가까운 포켓몬센터에서 회복해 줘요.';
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-whiteout' }, [
     el('p', { class: 'pk-ctrl-hint' }, [msg]),
     el('button', {

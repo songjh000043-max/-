@@ -94,14 +94,19 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await expect(page.locator('[data-pk-tm="dig"]')).toContainText('×1');
   await teach();
   await targets.first().click();
+  await page.evaluate(() => { window.__pkFastAnim = false; });
   await page.locator('.is-pick').first().click();
-  const alert = page.locator('[data-pk-modal="bag"] .pk-alert');
-  await expect(alert).toContainText('구멍파기');
-  await expect(alert).toBeVisible();
+  // The "1, 2, 3… 짠!" scene tells it, so no alert repeats it in the bag.
+  const scene = page.locator('[data-pk-learn]');
+  await expect(scene).toContainText('잊었다!');
+  await scene.click();
+  await expect(scene).toContainText('구멍파기를 배웠다!');
+  await expect(scene).toHaveClass(/is-ready/);
+  await shot(page, 'tm-scene');
+  await scene.click();
+  await expect(page.locator('[data-pk-modal="bag"]')).toBeVisible();
+  await expect(page.locator('[data-pk-modal="bag"] .pk-alert')).toBeHidden();
   await expect(page.locator('[data-pk-tm="dig"]')).toHaveCount(0);
-  await shot(page, 'tm-alert');
-  await alert.click();
-  await expect(alert).toBeHidden();
   const rs = await page.evaluate(async () => {
     const { loadSave } = await import('../engine/state.mjs');
     return (await loadSave({ store: { key: 'dc-game:pokemon:comfort-test' } })).regions.sinnoh;
