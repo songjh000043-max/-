@@ -48,10 +48,10 @@ function walk(rs, goal) {
 const AREAS = {
   ch01_rowan_intro: ['떡잎'], ch01_home_rest: ['떡잎'], ch01_home_farewell: ['떡잎'], ch01_lake_verity: ['진실호수'], ch01_starter_pick: ['201'], ch01_sandgem_lab: ['잔모래'], ch01_route_202: ['202'],
   ch02_jubilife: ['축복'], ch02_route_203: ['203'], ch02_oreburgh_city: ['무쇠'], ch02_oreburgh_mine: ['탄갱'], ch02_oreburgh_gym: ['무쇠'], ch03_jubilife_galactic: ['축복'],
-  ch03_route_204: ['204', '꽃향기'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205'],
+  ch03_route_204: ['204'], ch03_floaroma_town: ['꽃향기'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205'],
   ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_route_206_207: ['206', '207'],
   rt_mt_coronet_1f: ['천관산1층'], rt_route_208: ['208'], rt_route_211: ['211서'], rt_route_211_east: ['211동'], rt_route_212: ['212'],
-  ch05_hearthome_intro: ['연고'], ch05_hearthome_gym: ['연고'], ch06_route_209: ['209', '신수'], ev_spiritomb: ['209'], ch06_route_210_215: ['210', '215'],
+  ch05_hearthome_intro: ['연고'], ch05_hearthome_gym: ['연고'], ch06_route_209: ['209'], ch06_solaceon_town: ['신수'], ev_spiritomb: ['209'], ch06_route_210_215: ['210', '215'],
   ch06_veilstone_gym: ['장막'], ch06_veilstone_galactic: ['장막'], ch12_galactic_cyrus: ['본부', '장막'], ch12_galactic_hq: ['본부', '장막'], ch07_route_214_213: ['214', '213'],
   ch07_pastoria_rival: ['들판'], ch07_pastoria_gym: ['들판'], ch07_pastoria_galactic: ['들판'], ch08_celestic_town: ['봉신'], side_great_marsh: ['대습초원'], ch08_celestic_ruins: ['봉신'], ch09_route_218_canalave: ['218'],
   ch09_canalave_gym: ['운하'], ch09_canalave_library: ['운하'], ch09_iron_island: ['강철섬'], ch10_lake_valor: ['입지호수'], ch10_lake_verity: ['진실호수'],
@@ -130,7 +130,7 @@ test('이야기 어느 때든 지나온 모든 곳은 걸어서 오갈 수 있�
 
 test('예지호수는 217번도로·선단시티와 이어지고, 이야기 전에는 잠겨 있다', () => {
   const find = (rs, to, id) => story.getStageGates(db, w, rs, id).find((g) => g.to === to);
-  expect(find(save('ch11_route_216_217'), 'ch11_lake_acuity')).toMatchObject({ unlocked: false, lockReasonKo: '선단시티 관장에게 이기면 열려요' });
+  expect(find(save('ch11_route_216_217'), 'ch11_lake_acuity')).toMatchObject({ unlocked: false, lockReasonKo: '가파른 절벽이 길을 막고 있어요. 록클라임을 얻으면 지나갈 수 있어요' });
   const rs = save('ch11_lake_acuity');
   expect(story.getStageGates(db, w, rs).map((g) => g.labelKo)).toEqual(['선단시티', '217번도로']);
   expect(story.travelThroughGate(db, w, rs, 'ch11_route_216_217').ok).toBe(true);
@@ -177,7 +177,7 @@ test('무쇠시티 관장을 이기면 203번도로로 돌아가 축복시티 �
   const rs = save('ch02_oreburgh_gym');
   expect(story.getStageGates(db, w, rs).map((g) => g.labelKo)).toEqual(['203번도로', '무쇠탄갱', '207번도로']);
   expect(story.getStageGates(db, w, rs).at(-1)).toMatchObject({ unlocked: false });
-  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('203번도로 경유 · 축복시티 방면');
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('무쇠시티 서쪽 203번도로를 지나 축복시티로 가세요');
   expect(story.travelThroughGate(db, w, rs, 'ch03_route_204').ok).toBe(false);
   expect(walk(rs, 'ch03_jubilife_galactic')).toEqual(['203번도로', '축복시티', '축복시티 북쪽']);
   expect(walk(save('ch03_jubilife_galactic'), 'ch03_route_204')).toEqual(['204번도로']);
@@ -216,24 +216,24 @@ test('새 도로: 트레이너는 선택이고, 떠났다 와도 이긴 기록�
   expect(roads.map((s) => s.nameKo)).toEqual(['205번도로', '천관산 1층', '208번도로', '211번도로 서쪽', '211번도로 동쪽', '212번도로']);
   const names = db.story.stages.flatMap((s) => (s.trainers || []).map((t) => t.id));
   expect(new Set(names).size).toBe(names.length);
-  const rs = save('ch03_route_204');
+  const rs = save('ch03_floaroma_town');
   story.travelThroughGate(db, w, rs, 'rt_route_205');
   story.advanceStage(db, rs);
   const summary = story.getStageProgressSummary(db, rs);
   expect(summary).toMatchObject({ phase: 'wild', road: true });
-  expect(journeyGuide(db, rs, summary)).toBe('골짜기발전소로 이동하기');
-  expect(story.getStageGates(db, w, rs).filter((g) => g.unlocked).map((g) => g.to)).toEqual(['ch03_valley_windworks', 'ch03_route_204']);
+  expect(journeyGuide(db, rs, summary)).toBe('205번도로 동쪽 골짜기발전소로 가서 간부 마스를 이기고 갇힌 소장을 구하세요');
+  expect(story.getStageGates(db, w, rs).filter((g) => g.unlocked).map((g) => g.to)).toEqual(['ch03_valley_windworks', 'ch03_floaroma_town']);
   rs.stageProgress.trainerIdx = 2;
-  story.travelThroughGate(db, w, rs, 'ch03_route_204');
+  story.travelThroughGate(db, w, rs, 'ch03_floaroma_town');
   story.travelThroughGate(db, w, rs, 'rt_route_205');
   expect(rs.stageProgress).toMatchObject({ trainerIdx: 2, dialogueIdx: 1 });
 });
 
 test('멀리 가야 할 때만 공중날기를 권하고, 리그 도전 중에는 날아가서 빠져나갈 수 없다', () => {
   const rs = save('ch08_celestic_ruins');
-  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('타운맵에서 축복시티로 공중날기');
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('타운맵에서 축복시티로 날아간 뒤 서쪽 218번도로로 가세요');
   rs.hms = [];
-  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('211번도로 경유 · 218번도로 방면');
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('봉신마을 남쪽 210번도로를 지나 218번도로로 가세요');
   const e4 = save('ch17_e4_aaron', 'ch17_e4_bertha');
   e4.currentFlyId = 'JUBILIFE_CITY';
   expect(story.travelThroughGate(db, w, e4, 'ch02_route_203').ok).toBe(false);

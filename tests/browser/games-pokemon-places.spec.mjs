@@ -37,7 +37,7 @@ test('이야기에서 준다던 알 두 개를 실제로 받고, 예전 저장�
 });
 
 test('꽃밭은 바로 자유롭게 야생을 만나고, 대습초원은 사파리로만 잡으며, 둘 다 되돌아온다', () => {
-  for (const [from, side] of [['ch03_route_204', 'side_floaroma_meadow'], ['ch07_pastoria_gym', 'side_great_marsh']]) {
+  for (const [from, side] of [['ch03_floaroma_town', 'side_floaroma_meadow'], ['ch07_pastoria_gym', 'side_great_marsh']]) {
     const rs = start(from);
     expect(gate(rs, side).unlocked).toBe(false);
     rs.completedStages.push(from);
@@ -144,7 +144,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
   };
   const close = () => page.locator('.pk-close-btn').first().click();
 
-  await visit('ch03_route_204');
+  await visit('ch03_floaroma_town');
   await shot('places-204');
   await page.locator('[data-pk-gate="side_floaroma_meadow"]').click();
   await expect.poll(async () => (await region()).stageId).toBe('side_floaroma_meadow');
@@ -154,7 +154,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
     await dialogue.click();
     expect((await region()).completedStages).toContain('side_floaroma_meadow');
   }).toPass({ timeout: 15000 });
-  await expect(page.locator('[data-pk-gate="ch03_route_204"]')).toBeVisible();
+  await expect(page.locator('[data-pk-gate="ch03_floaroma_town"]')).toBeVisible();
   await expect(page.locator('.game-host')).not.toContainText('클리어');
   await shot('places-meadow');
   await visit('side_great_marsh');
@@ -196,7 +196,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
   await close();
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await visit('ch03_valley_windworks', { party: ['399', '492'] });
+  await visit('ch03_floaroma_town', { party: ['399', '492'] });
   await page.locator('[data-pk-facility="flower"]').click();
   await expect.poll(async () => (await region()).bag.gracidea).toBe(1);
   await shot('places-flower');
@@ -237,7 +237,7 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
   }
   expect(rs.championCleared).toBe(true);
   expect(rs.badges.length).toBe(8);
-  expect(visits).toEqual(['체육관','체육관','콘테스트장','체육관','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
+  expect(visits).toEqual(['체육관','꽃밭 어귀','체육관','콘테스트장','체육관','신수유적','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
 });
 
 test('203번도로 다음은 무쇠시티이고, 탄갱에서 관장을 만나야 체육관이 열린다', () => {

@@ -4312,6 +4312,14 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-spray-switch.is-on >
   flex: 1; min-width: 0; font-size: 12px; font-weight: 600; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere;
 }
 
+/* The smallest phones: the sentence gets the whole width (two rows at most); its label stays for screen readers. */
+@container pk-root (max-width: 330px) {
+  .game-host[data-game="pokemon"] .pk-journey-main { position: relative; }
+  .game-host[data-game="pokemon"] .pk-journey-main .pk-progress-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+
 .game-host[data-game="pokemon"] .pk-journey-toggle { flex: none; justify-content: center; min-width: 40px; color: var(--pk-muted); font-size: 11px; font-weight: 600; }
 
 .game-host[data-game="pokemon"] .pk-journey-toggle-text { display: none; }

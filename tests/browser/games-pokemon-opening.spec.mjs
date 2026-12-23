@@ -51,7 +51,7 @@ test('라이벌 이름: 모든 글에서 바꾼 이름이 나오고, 조사가 �
     expect(guestInfo(rs, 'barry').nameKo).toBe(name);
     const duel = at('ch02_route_203', { rivalName: name, stageProgress: { scenes: { rival: 9 } } });
     expect(now(duel)).toMatchObject({ rivalBattle: true, labelKo: name });
-    expect(journeyGuide(db, duel, now(duel))).toBe(name === '민호' ? '민호와 승부하기' : '용식과 승부하기');
+    expect(journeyGuide(db, duel, now(duel))).toBe(`203번도로에서 ${name === '민호' ? '민호와' : '용식과'} 승부하세요`);
     expect(createBattle(db, { ...story.getBossBattle(duel, now(duel)), regionState: duel }).enemyTrainer.nameKo).toBe(name);
   }
 });

@@ -58,7 +58,7 @@ const REPEL_SHORT_KO = {
   'max-repel': '골드',
 };
 const FIT_MIN_STAGE_H = 140; // smallest stage height (px) the fit-to-screen rule shrinks to
-const FIT_MIN_STAGE_TALL_H = 120; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
+const FIT_MIN_STAGE_TALL_H = 112; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable; the guide line may take two rows)
 const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
 const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
 const REMATCH_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
