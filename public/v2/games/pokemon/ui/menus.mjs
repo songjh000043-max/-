@@ -41,7 +41,7 @@ import {
   withdrawFromDaycare,
 } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, gracideaBlock, isGiftClaimed, isRotom } from '../engine/gifts.mjs';
-import { getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../engine/pokemon.mjs';
+import { getLevelUpEvolutionCandidates, getUsableEvoTargets, statNature } from '../engine/pokemon.mjs';
 import { getPokemonSprite, hasShinySprite } from './assets.mjs';
 import { habitatLines } from './habitats.mjs';
 import { TM_PRICE, buyMachine, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
@@ -1501,6 +1501,11 @@ function isUsableItem(db, item) {
 
 function getTargetHint(db, mon, item, regionState) {
   if (isEggMon(mon)) return { ok: false, label: '알에게는 쓸 수 없어요' };
+  if (item.mint) {
+    const name = (slug) => getNatureObj(db, slug)?.name_ko || '노력';
+    const now = statNature(mon);
+    return now === item.mint ? { ok: false, label: '이미 같은 효과' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
+  }
   const { cur, max } = monHp(mon);
   const slug = item.slug;
   if (slug === 'gracidea') {
@@ -2364,7 +2369,7 @@ function buildTmPocket(db, regionState, { devMode = false, onTeachMove, tmState 
 // Session-only: the pocket that was open last.
 let bagLastTab = 'all';
 
-export function renderBag(db, regionState, { onUseItem, onClose, devMode = false, onTeachMove, initialTab, tmState } = {}) {
+export function renderBag(db, regionState, { onUseItem, onClose, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false } = {}) {
   const tabs = BAG_TABS;
   const hasTab = (want) => tabs.some(([id]) => id === want);
   let activeTab = hasTab(initialTab) ? initialTab : hasTab(bagLastTab) ? bagLastTab : 'all';
@@ -2376,6 +2381,65 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
   const tabsEl = el('div', { className: 'pk-tabs pk-bagx-tabs' });
   const contentEl = el('div', { className: 'pk-bagx-list' });
   const detailEl = el('div', { className: 'pk-bagx-detail' });
+  const recentEl = el('div', { className: 'pk-bagx-recent', hidden: true });
+
+  /** Party cards to use a targeted item on. */
+  function targetCards(item, slug, opts) {
+    const party = getParty(regionState);
+    const grid = el('div', { className: 'pk-target-grid' });
+    if (!party.length) grid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
+    party.forEach((mon, idx) => {
+      const hint = getTargetHint(db, mon, item, regionState);
+      const { cur, max, pct } = monHp(mon);
+      grid.appendChild(el('button', {
+        type: 'button',
+        className: 'pk-target-card',
+        disabled: !hint.ok,
+        onClick: () => onUseItem?.(slug, idx, mon, opts),
+      }, [
+        monSprite(db, mon, 'box', 36),
+        el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
+          el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
+            el('strong', { style: { fontSize: '12px' } }, [monName(db, mon), shinyStar(mon)]),
+            el('span', { className: 'pk-xs pk-muted', text: lvText(mon) }),
+          ]),
+          el('div', { className: 'pk-hp-track', style: { height: '5px' } }, [
+            el('div', { className: `pk-hp-fill ${hpFillClass(pct)}`, style: { width: `${pct}%` } }),
+          ]),
+          el('div', { className: 'pk-row-between pk-xs' }, [
+            el('span', { className: 'pk-muted', text: `${cur}/${max}` }),
+            el('span', { style: { color: hint.ok ? 'var(--good)' : 'var(--muted)' }, text: hint.label }),
+          ]),
+        ]),
+      ]));
+    });
+    return grid;
+  }
+
+  /** The last used item, one tap away above the tabs; it stays open while the same item is used again. */
+  function renderRecent(open) {
+    const slug = regionState?.recentItem;
+    const item = slug ? getItem(db, slug) : null;
+    const count = Number(regionState?.bag?.[slug] || 0);
+    recentEl.hidden = !item || count <= 0 || !isUsableItem(db, item) || typeof onUseItem !== 'function';
+    if (recentEl.hidden) return;
+    const targeted = isTargetedItem(db, item);
+    recentEl.replaceChildren(
+      itemImg(item, 30),
+      el('div', { className: 'pk-item-info' }, [
+        el('span', { className: 'pk-xs pk-muted', text: '최근에 쓴 도구' }),
+        el('strong', { className: 'pk-bagx-name', text: `${item.nameKo} ×${count}` }),
+      ]),
+      el('button', {
+        type: 'button',
+        className: `pk-btn pk-btn-sm ${open ? '' : 'pk-btn-primary'}`,
+        dataset: { pkBagRecent: slug },
+        text: open ? '취소' : '바로 쓰기',
+        onClick: () => (targeted ? renderRecent(!open) : onUseItem(slug, null, null, { recent: true })),
+      }),
+      ...(open && targeted ? [targetCards(item, slug, { recent: true })] : []),
+    );
+  }
 
   function showDetail(d) {
     detailEl.replaceChildren();
@@ -2510,7 +2574,6 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
       return;
     }
 
-    const party = getParty(regionState);
     const list = el('div', { className: 'pk-item-list' });
     if (!entries.some((e) => `item:${e.slug}` === peekKey)) peekKey = `item:${entries[0].slug}`;
 
@@ -2565,36 +2628,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
       ]));
 
       if (isOpen && targeted) {
-        const targetGrid = el('div', { className: 'pk-target-grid', style: { paddingLeft: '8px' } });
-        if (!party.length) {
-          targetGrid.appendChild(el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
-        } else {
-          party.forEach((mon, idx) => {
-            const hint = getTargetHint(db, mon, item, regionState);
-            const { cur, max, pct } = monHp(mon);
-            targetGrid.appendChild(el('button', {
-              type: 'button',
-              className: 'pk-target-card',
-              disabled: !hint.ok,
-              onClick: () => onUseItem?.(slug, idx, mon),
-            }, [
-              monSprite(db, mon, 'box', 36),
-              el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
-                el('div', { className: 'pk-row-between', style: { gap: '4px' } }, [
-                  el('strong', { style: { fontSize: '12px' } }, [monName(db, mon), shinyStar(mon)]),
-                  el('span', { className: 'pk-xs pk-muted', text: lvText(mon) }),
-                ]),
-                el('div', { className: 'pk-hp-track', style: { height: '5px' } }, [
-                  el('div', { className: `pk-hp-fill ${hpFillClass(pct)}`, style: { width: `${pct}%` } }),
-                ]),
-                el('div', { className: 'pk-row-between pk-xs' }, [
-                  el('span', { className: 'pk-muted', text: `${cur}/${max}` }),
-                  el('span', { style: { color: hint.ok ? 'var(--good)' : 'var(--muted)' }, text: hint.label }),
-                ]),
-              ]),
-            ]));
-          });
-        }
+        const targetGrid = targetCards(item, slug);
+        targetGrid.style.paddingLeft = '8px';
         wrap.appendChild(targetGrid);
       }
       list.appendChild(wrap);
@@ -2605,6 +2640,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
 
   renderTabs();
   renderContent();
+  renderRecent(recentOpen);
 
   const { backdrop } = createModal({
     name: 'bag',
@@ -2614,6 +2650,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, devMode = false
     onClose,
     bodyChildren: [
       el('div', { className: 'pk-bagx' }, [
+        recentEl,
         tabsEl,
         el('div', { className: 'pk-bagx-main' }, [contentEl]),
       ]),
@@ -2863,7 +2900,7 @@ export function typeBadge(db, type) {
 
 /** Champions-style stat card: icon + name | nature arrow + stat | orange EV bar | EV. */
 function evCard(db, mon) {
-  const nature = getNatureObj(db, mon?.nature);
+  const nature = getNatureObj(db, statNature(mon));
   const evs = mon?.evs || {};
   let total = 0;
   const rows = STAT_META.map(([key]) => {
@@ -2889,7 +2926,7 @@ function evCard(db, mon) {
  * 종족값 (base) · 실수치 (+ nature arrow) · 개체값 IV 0..31 (mint bar, 31 = gold V) · 노력치 EV 0..252 (orange bar).
  */
 function ivEvTable(db, mon) {
-  const nature = getNatureObj(db, mon?.nature);
+  const nature = getNatureObj(db, statNature(mon));
   const base = getSpecies(db, monKey(mon))?.baseStats || {};
   const ivs = mon?.ivs || {};
   const evs = mon?.evs || {};
@@ -3037,6 +3074,8 @@ export function renderPokemonDetail(db, regionState, mon, {
   devMode = false,
   giving = false,
   onToggleGiving,
+  reminding = null,
+  onReminding,
   onEdited,
   onRefuse,
 } = {}) {
@@ -3142,6 +3181,48 @@ export function renderPokemonDetail(db, regionState, mon, {
       : [el('div', { className: 'pk-xs pk-muted', style: { padding: '6px' }, text: '가방에 지니게 할 도구가 없어요.' })]) : null,
   ]);
 
+  // 기술 떠올리기: any level-up move up to now, free, right where the moves are.
+  const pastMoves = editable ? getLearnablePastMoves(db, mon) : [];
+  const swapping = reminding?.slug ? pastMoves.find((m) => m.slug === reminding.slug) : null;
+  const remind = (slug, replaceIdx) => {
+    const res = remindMove(db, rs, loc, slug, replaceIdx, { payWith: 'free' });
+    if (!res.ok) {
+      refuse(res.reason);
+      return;
+    }
+    onReminding?.({});
+    onEdited?.(res.msg);
+  };
+  const moveChoice = (slug, note, data, onClick) => {
+    const info = getMove(db, slug);
+    return el('button', { type: 'button', className: 'pk-fac-move', title: info?.descKo || '', dataset: data, onClick }, [
+      typeIcon(db, info?.type),
+      el('span', { className: 'pk-fac-move-name', text: info?.nameKo || slug }),
+      el('span', { className: 'pk-xs pk-muted', text: note(info) }),
+    ]);
+  };
+  const remindBox = editable ? el('div', { className: 'pk-mdv-remind' }, [
+    el('button', {
+      type: 'button',
+      className: 'pk-btn pk-btn-sm',
+      disabled: !pastMoves.length && !reminding,
+      'aria-expanded': String(Boolean(reminding)),
+      dataset: { pkDetail: 'remind' },
+      text: reminding ? '닫기' : pastMoves.length ? '기술 떠올리기' : '떠올릴 기술 없음',
+      onClick: () => onReminding?.(reminding ? null : {}),
+    }),
+    swapping ? el('div', { className: 'pk-row-between pk-xs' }, [
+      el('strong', { text: `${swapping.nameKo} 대신 잊을 기술` }),
+      el('button', { type: 'button', className: 'pk-btn pk-btn-sm', text: '다시 고르기', onClick: () => onReminding?.({}) }),
+    ]) : null,
+    swapping ? el('div', { className: 'pk-fac-moves' }, mon.moves.map((mv, i) => moveChoice(mv.slug, () => '잊고 배우기', { pkForget: i },
+      () => remind(swapping.slug, i)))) : null,
+    reminding && !swapping ? el('div', { className: 'pk-fac-moves' }, pastMoves.length
+      ? pastMoves.map((m) => moveChoice(m.slug, (info) => `${m.level ? `Lv.${m.level}` : '진화 기술'} · ${CATEGORY_KO[info?.category] || '-'} · 위력 ${info?.power ?? '-'}`, { pkRemind: m.slug },
+        () => ((mon.moves || []).length < 4 ? remind(m.slug, null) : onReminding?.({ slug: m.slug }))))
+      : [el('span', { className: 'pk-xs pk-muted', text: '떠올릴 수 있는 기술을 모두 알고 있어요.' })]) : null,
+  ]) : null;
+
   const canDrag = editable && (mon.moves || []).length > 1;
   return el('div', { className: 'pk-mdv', dataset: { pkMonDetail: '1' } }, [
     el('div', { className: 'pk-mdv-top' }, [
@@ -3170,7 +3251,8 @@ export function renderPokemonDetail(db, regionState, mon, {
       ]),
     ]),
     el('div', { className: 'pk-mdv-facts' }, [
-      el('div', { className: 'pk-mdv-fact' }, [el('span', { text: '성격' }), el('strong', { text: formatNature(db, mon.nature) })]),
+      el('div', { className: 'pk-mdv-fact' }, [el('span', { text: '성격' }), el('strong', { text: formatNature(db, statNature(mon)) }),
+        mon.mint ? el('small', { className: 'pk-muted', text: `민트 효과 · 원래 성격 ${getNatureObj(db, mon.nature)?.name_ko || '-'}` }) : null]),
       el('div', { className: 'pk-mdv-fact' }, [el('span', { text: '친밀도' }), el('strong', { text: `${happy} / 255` })]),
       el('div', { className: 'pk-mdv-fact is-wide', dataset: { pkDetail: 'ability' } }, [
         el('span', { text: '특성' }),
@@ -3194,6 +3276,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       canDrag ? el('span', { className: 'pk-muted', text: '⋮⋮ 끌어서 순서 바꾸기 · 배틀 기술 순서도 함께 바뀌어요' }) : null,
     ]),
     moveList(db, mon, { canDrag, variant: 'detail' }),
+    remindBox,
   ]);
 }
 
@@ -3207,11 +3290,13 @@ function createDetailLayer(db, regionState, root, { locate, whereOf, devMode = f
   let layer = null;
   let layerNotice = null;
   let giving = false;
+  let reminding = null; // null = closed, {} = list open, { slug } = picking the move to forget
 
   function close() {
     const was = Boolean(layer);
     mon = null;
     giving = false;
+    reminding = null;
     const active = document.activeElement;
     if (layer && active && layer.contains(active)) active.blur?.();
     layer?.remove();
@@ -3264,6 +3349,11 @@ function createDetailLayer(db, regionState, root, { locate, whereOf, devMode = f
           giving = typeof want === 'boolean' ? want : !giving;
           paint();
         },
+        reminding,
+        onReminding: (next) => {
+          reminding = next;
+          paint();
+        },
         onEdited: (msg, { repaint = true } = {}) => {
           onChange?.();
           if (msg) layerNotice?.(msg);
@@ -3278,10 +3368,12 @@ function createDetailLayer(db, regionState, root, { locate, whereOf, devMode = f
   }
 
   return {
-    open(next) {
+    open(next, { remind = false } = {}) {
       mon = next;
       giving = false;
+      reminding = remind ? {} : null;
       paint();
+      if (remind) layer?.querySelector('.pk-mdv-remind')?.scrollIntoView({ block: 'start' });
     },
     close,
     paint,
@@ -4145,7 +4237,7 @@ export function renderPCBox(
     },
   });
   const closeDetailLayer = () => detail.close();
-  const openDetailLayer = (mon) => detail.open(mon);
+  const openDetailLayer = (mon, opts) => detail.open(mon, opts);
   const paintDetailLayer = () => detail.paint();
 
   // --- inspector -------------------------------------------------------------
@@ -4190,6 +4282,7 @@ export function renderPCBox(
         givingItem = !givingItem;
         paintDetail();
       }, { cls: givingItem ? 'is-on' : '' }),
+      actionButton('remind', '기술 떠올리기', () => openDetailLayer(mon, { remind: true }), { disabled: !getLearnablePastMoves(db, mon).length }),
       actionButton('release', '놓아주기', () => askRelease([mon]), { cls: 'is-danger' }),
       toBank,
     ];
@@ -4250,7 +4343,7 @@ export function renderPCBox(
     const keepScroll = detailEl.querySelector('.pk-pcx-bag')?.scrollTop || 0;
     const sp = getSpecies(db, monKey(mon));
     const ability = getAbility(db, mon.ability || sp?.abilities?.[0]);
-    const nature = getNatureObj(db, mon.nature);
+    const nature = getNatureObj(db, statNature(mon));
 
     const head = el('div', { className: 'pk-pcx-ihead' }, [
       ballIcon(),
@@ -4787,7 +4880,7 @@ function battleZoneSummary(regionState) {
   ]))) : null;
 }
 
-export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = {}) {
+export function renderTrainerCard(db, regionState, { onClose } = {}) {
   const badges = getRules(db).badges || [];
   const badgeCount = getBadgeCount(regionState);
   const cleared = Boolean(regionState?.championCleared);
@@ -4892,8 +4985,6 @@ export function renderTrainerCard(db, regionState, { onClose, onToggleGuide } = 
     onClose,
     bodyChildren: [
       cardEl,
-      onToggleGuide ? el('button', { type: 'button', className: 'pk-btn',
-        text: regionState.guideHidden ? '스토리 가이드 켜기' : '스토리 가이드 숨기기', onClick: onToggleGuide }) : null,
       el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
         el('strong', { text: '배지 케이스', style: { fontSize: '14px' } }),
         badgeCase,
@@ -4968,6 +5059,9 @@ function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
         return;
       }
       for (const { slug, price, item } of buyEntries) {
+        if (item.mint && !listEl.querySelector('.pk-shop-mints')) {
+          listEl.appendChild(el('div', { className: 'pk-ctrl-section-title pk-shop-mints', text: '이 마을에서 파는 성격 민트' }));
+        }
         const qty = buyQtys.get(slug) || 1;
         const total = price * qty;
         const canAfford = money >= total;
@@ -5798,6 +5892,7 @@ const DEPT_FLOORS = [
   ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
   ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos']],
   ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
+  ['B1F', '성격 민트', null], // every item with `mint`
 ];
 const FOSSILS = [['skull-fossil', '408'], ['armor-fossil', '410']];
 const REMINDER_PRICE = 2000;
@@ -6136,7 +6231,7 @@ export function renderFlowerShopModal(db, regionState, { gracidea = false, onCha
   return shell.backdrop;
 }
 
-/** 장막시티 백화점: 1F–5F floor tabs. */
+/** 장막시티 백화점: 1F–5F and B1F floor tabs. */
 export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}) {
   const rs = regionState;
   let floor = Math.min(deptLastFloor, DEPT_FLOORS.length - 1);
@@ -6169,7 +6264,7 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
     const [f, label, slugs] = DEPT_FLOORS[floor];
     const extras = Object.values(db.items).filter(item =>
       (f === '4F' && item.evoItem) || (f === '3F' && item.numbers?.arceus_type));
-    const stock = [...slugs, ...extras.map(item => item.slug)];
+    const stock = slugs ? [...slugs, ...extras.map(item => item.slug)] : Object.values(db.items).filter(item => item.mint).map(item => item.slug);
     const { listEl } = facilityStockList(db, rs, stock, {
       notice: shell.notice,
       onBought: () => {
@@ -6471,7 +6566,7 @@ export function renderMoveReminderModal(db, regionState, { onChange, onClose } =
         }, [
           typeIcon(db, info?.type),
           el('span', { className: 'pk-fac-move-name', text: m.nameKo }),
-          el('span', { className: 'pk-xs pk-muted', text: `Lv.${m.level} · ${CATEGORY_KO[info?.category] || '-'} · 위력 ${info?.power ?? '-'}` }),
+          el('span', { className: 'pk-xs pk-muted', text: `${m.level ? `Lv.${m.level}` : '진화 기술'} · ${CATEGORY_KO[info?.category] || '-'} · 위력 ${info?.power ?? '-'}` }),
         ]);
       })));
       if (moveSlug && (mon.moves || []).length >= 4) {
@@ -6790,7 +6885,7 @@ export function renderArrivalChoices(leads, { onPick, onClose, title = '어디�
   }).backdrop;
 }
 
-export function renderJourneyLog(db, rs, goal, { onClose, onHide }) {
+export function renderJourneyLog(db, rs, goal, { onClose }) {
   const byId = new Map(db.story.stages.map(s => [s.id, s]));
   const entries = [...new Set(rs.completedStages)].reverse().map(id => byId.get(id)).filter(Boolean);
   const records = entries.map(s => el('li', { className: 'pk-journey-record' }, [
@@ -6808,7 +6903,5 @@ export function renderJourneyLog(db, rs, goal, { onClose, onHide }) {
       entries.length ? el('ol', { className: 'pk-journey-log' }, records)
         : el('p', { className: 'pk-muted', text: '첫 이야기를 마치면 여기에 기록돼요.' }),
     ],
-    footChildren: [el('button', { type: 'button', className: 'pk-btn', text: '가이드 숨기기', onClick: onHide }),
-      el('span', { className: 'pk-xs pk-muted', text: '트레이너 카드에서 다시 켤 수 있어요.' })],
   }).backdrop;
 }

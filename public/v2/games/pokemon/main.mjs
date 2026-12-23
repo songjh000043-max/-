@@ -49,6 +49,7 @@ import {
   getDevFlyLocation,
   formatStoryText,
   getMartStock,
+  getTownMints,
   getMetTrainers,
   getOwnedRepels,
   getRoadCollectibleCounts,
@@ -691,7 +692,8 @@ export async function mount(host, api) {
         devMode: devOn(),
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
-        guide: rs.guideHidden ? '' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
+        guideHidden: rs.guideHidden === true,
+        guide: (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
       });
     });
     for (const f of features) f.onView?.(rs);
@@ -941,6 +943,7 @@ export async function mount(host, api) {
       subView: battleSubView,
       bagTab,
       bag: rs.bag,
+      recentItem: rs.recentBattleItem,
       party: viewBattle?.playerParty || rs.party,
       activeIndex: viewBattle?.playerIndex ?? 0,
       forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
@@ -1039,17 +1042,12 @@ export async function mount(host, api) {
       return;
     }
     if (destination) {
-      stageUI.setRoadTrainers([], { visible: false });
       stageUI.setBackdrop({
         bg: destination.bg,
         enemyGround: destination.enemyGround,
         playerGround: destination.playerGround,
       });
-      stageUI.showSpeaker({
-        nameKo: destination.locationKo,
-        text: `${destination.locationKo}에 도착했어요.`,
-        instant,
-      });
+      showPlace(destination.locationKo, rs.currentFlyId, `${destination.locationKo}에 도착했어요.`);
       renderControlsForCurrent('town');
       return;
     }
@@ -1262,7 +1260,9 @@ export async function mount(host, api) {
 
     // Cleared story stage shown again (gate / fly back): the stage's own revisit speaker, or nobody —
     // never a stand-in character (this used to put Cynthia on Lake Verity instead of Cyrus).
-    stageUI.showSpeaker({ ...getStageRevisitSpeaker(db, rs, stage.id), instant });
+    const revisit = getStageRevisitSpeaker(db, rs, stage.id);
+    if (revisit.sprite) stageUI.showSpeaker({ ...revisit, instant });
+    else showPlace(revisit.nameKo, world().stageToMapId[stage.id], revisit.text);
     const doneGates = getStageGates(db, world(), rs, stage.id, devOn());
     // A finished place with nothing to catch offers its exits, not a wild search that finds nothing.
     if (doneGates.length && (stage.quest || !stage.encounters?.pool?.length)) {
@@ -1336,6 +1336,18 @@ export async function mount(host, api) {
     return visits;
   }
 
+  /** A road, cave or lake with nobody to talk to: the region map with the player on it, like a town. */
+  function showPlace(nameKo, mapId, message) {
+    stageUI.showTownScene({
+      nameKo,
+      mapImage: 'maps/fly_map.png',
+      mapId: mapId || '',
+      playerGender: getRegionState().playerGender || 'male',
+      message,
+      onAction: () => openMenu('map'),
+    });
+  }
+
   function showTown(town, { message = '', stage = null, gates, showNext, nextLabel, onTravelGate = handleTravelGate } = {}) {
     const rs = getRegionState();
     townMessageOnce = '';
@@ -1405,12 +1417,14 @@ export async function mount(host, api) {
         || getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
       text = nextAct.messageKo || `${stage.locationKo || stage.nameKo} — ${withJosa(who, '이', '가')} 승부를 기다리고 있어요!`;
     }
-    stageUI.showSpeaker({
-      sprite: trainer?.sprite || '',
-      nameKo: trainer ? (trainer.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : trainer.nameKo) : stage.locationKo,
-      text,
-      instant,
-    });
+    if (trainer) {
+      stageUI.showSpeaker({
+        sprite: trainer.sprite || '',
+        nameKo: trainer.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : trainer.nameKo,
+        text,
+        instant,
+      });
+    } else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], text);
     const gates = getStageGates(db, world(), rs, stage.id, devOn());
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
     renderControlsForCurrent(mode, {
@@ -2008,7 +2022,8 @@ export async function mount(host, api) {
       return;
     }
     openModal(
-      renderPokemonCenter(db, rs, getMartStock(db, rs), {
+      renderPokemonCenter(db, rs, [...getMartStock(db, rs),
+        ...getTownMints(db, rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId))], {
         tab,
         locationKo: (rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId))?.nameKo
           || stage?.locationKo || stage?.nameKo || '',
@@ -2378,6 +2393,7 @@ export async function mount(host, api) {
         : stepBattle(db, battle, engineAction, feature?.battleState?.(rs) || rs, { devMode: devOn() });
       if (feature) rs.activeBattle = res.outcome ? null : battle;
       const invalid = Boolean(res.events?.[0]?.invalid);
+      if (!invalid && uiAction.type === 'item') rs.recentBattleItem = engineAction.itemSlug;
       const fled = feature ? null : settleRoamerTurn(rs, battle, { invalid });
       if (fled) {
         res.events.push(fled);
@@ -2645,7 +2661,8 @@ export async function mount(host, api) {
     if (menuId === 'bag') {
       openModal(
         renderBag(db, rs, {
-          onUseItem: async (slug, monIdx) => {
+          recentOpen: menuOpts.recentOpen === true,
+          onUseItem: async (slug, monIdx, _mon, { recent = false } = {}) => {
             if (slug === 'explorer-kit') {
               closeModal();
               features.find((f) => f.facilities?.includes('underground'))?.open('underground');
@@ -2654,6 +2671,7 @@ export async function mount(host, api) {
             const res = useFieldItem(db, rs, slug, monIdx ?? 0);
             toast(res.msg);
             if (res.ok) {
+              rs.recentItem = slug;
               await persist();
               updateHeader();
               if (res.pendingMoves?.length && rs.party[monIdx ?? 0]) {
@@ -2664,7 +2682,7 @@ export async function mount(host, api) {
               if (Array.isArray(res.evolutions)) {
                 pendingPostBattleQueue.push({ kind: 'evo', mon: rs.party[monIdx ?? 0], context: evolutionContext(rs) });
               }
-              reopenIfOpen('bag', () => openMenu('bag'));
+              reopenIfOpen('bag', () => openMenu('bag', { recentOpen: recent && monIdx != null }));
               if (pendingPostBattleQueue.length > 0 && modalOpen && activeModal?.dataset?.pkModal === 'bag') {
                 closeModal();
                 processPostBattleQueue(() => openMenu('bag'));
@@ -2757,19 +2775,13 @@ export async function mount(host, api) {
       return;
     }
 
-    const toggleGuide = () => {
-      rs.guideHidden = !rs.guideHidden;
-      closeModal();
-      updateHeader();
-      persist();
-    };
     if (menuId === 'journey') {
       if (!busy) openModal(renderJourneyLog(db, rs, journeyGuide(db, rs, getStageProgressSummary(db, rs)),
-        { onClose: closeModal, onHide: toggleGuide }));
+        { onClose: closeModal }));
       return;
     }
     if (menuId === 'cards') {
-      openModal(renderTrainerCard(db, rs, { onClose: closeModal, onToggleGuide: toggleGuide }));
+      openModal(renderTrainerCard(db, rs, { onClose: closeModal }));
       return;
     }
 
@@ -2951,6 +2963,12 @@ export async function mount(host, api) {
     onToggleSpeed: (next) => { handleToggleSpeed(next); },
     onToggleDev: (next) => { handleDevToggle(next, { reopenPanel: false }); },
     onOpenMenu: (id) => openMenu(id),
+    onToggleGuide: () => {
+      const rs = getRegionState();
+      rs.guideHidden = !rs.guideHidden;
+      updateHeader();
+      persist();
+    },
     onDialogueAdvance: () => { handleDialogueAdvance(); },
   });
 

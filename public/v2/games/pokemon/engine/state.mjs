@@ -234,6 +234,7 @@ function normalizeMonMeta(mon) {
   mon.evs = normalizeEvs(mon.evs);
   if (mon.heldItem === undefined) mon.heldItem = null;
   mon.ribbons = normalizeRibbons(mon.ribbons);
+  if (typeof mon.mint !== 'string' || !mon.mint) delete mon.mint;
   return mon;
 }
 

@@ -194,8 +194,13 @@ export function createTownMapView({
     text.append(h('strong', '', '공중날기 잠김'), h('span', '', '장막시티 관장 자두에게 이기면 열려요'));
     banner.append(lockIcon('pk-tmap-banner-ico'), text);
   } else {
-    const ico = h('span', 'pk-tmap-banner-ico', '✈');
+    // 찌르호크, the Pokémon that carries you: the same small icon as in the party.
+    const ico = h('span', 'pk-tmap-banner-ico is-bird');
     ico.setAttribute('aria-hidden', 'true');
+    const bird = document.createElement('img');
+    bird.src = new URL('pokemon/box/398.png', ASSETS_BASE).href;
+    bird.alt = '';
+    ico.append(bird);
     const text = h('span', 'pk-tmap-banner-text');
     text.append(h('strong', '', '공중날기 사용 가능'), h('span', '', devMode
       ? '미방문 지역과 도로, 호수, 동굴에도 갈 수 있어요'
@@ -338,7 +343,7 @@ export function createTownMapView({
       } else {
         btn.textContent = state === 'current' ? '지금 있는 곳'
           : state === 'locked' ? '가 본 뒤에 날아갈 수 있어요'
-            : '✈ 공중날기';
+            : '공중날기';
       }
       if (ok) btn.addEventListener('click', () => onFly(destinationId(entry)));
       infoEl.appendChild(btn);

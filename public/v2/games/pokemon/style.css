@@ -5641,16 +5641,48 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-gate-btn.is-story-ne
   .game-host[data-game="pokemon"] .pk-modal .pk-dev-filter > :first-child { grid-column: 1 / -1; }
 }
 
-/* The guide is the bar under the menu (it took the old progress bar's place and its layout rules). */
-.game-host[data-game="pokemon"] .pk-journey {
-  width:100%; margin:0; font:inherit; color:var(--pk-ink); text-align:left; cursor:pointer;
+/* The guide is the bar under the menu (it took the old progress bar's place and its layout rules). Its arrow folds it. */
+.game-host[data-game="pokemon"] .pk-journey { width: 100%; margin: 0; padding: 0; gap: 0; }
+.game-host[data-game="pokemon"] .pk-journey[hidden],
+.game-host[data-game="pokemon"] .pk-journey-main[hidden] { display: none; }
+.game-host[data-game="pokemon"] .pk-journey-main,
+.game-host[data-game="pokemon"] .pk-journey-toggle {
+  display: flex; align-items: center; gap: 8px; min-height: 0; padding: 4px 10px; border: 0; background: none;
+  font: inherit; color: var(--pk-ink); text-align: left; cursor: pointer; align-self: stretch;
 }
-.game-host[data-game="pokemon"] .pk-journey[hidden] { display:none; }
+.game-host[data-game="pokemon"] .pk-journey-main { flex: 1; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-journey-goal {
-  flex:1; min-width:0; font-size:12px; font-weight:600; line-height:1.35; word-break:keep-all; overflow-wrap:anywhere;
+  flex: 1; min-width: 0; font-size: 12px; font-weight: 600; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere;
 }
-.game-host[data-game="pokemon"] .pk-journey::after { content:'›'; flex:none; color:var(--pk-muted); }
-.game-host[data-game="pokemon"] .pk-journey:hover { border-color:var(--pk-muted); }
+.game-host[data-game="pokemon"] .pk-journey-toggle { flex: none; justify-content: center; min-width: 40px; color: var(--pk-muted); font-size: 11px; font-weight: 600; }
+.game-host[data-game="pokemon"] .pk-journey-toggle-text { display: none; }
+.game-host[data-game="pokemon"] .pk-journey-arrow {
+  width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateY(2px) rotate(-45deg);
+}
+.game-host[data-game="pokemon"] .pk-journey.is-off { min-height: 20px; }
+.game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-toggle { flex: 1; padding-block: 2px; }
+.game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-toggle-text { display: inline; }
+.game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-arrow { transform: translateY(-2px) rotate(135deg); }
+@media (hover: hover) {
+  .game-host[data-game="pokemon"] .pk-journey-main:hover .pk-journey-goal { text-decoration: underline; text-underline-offset: 2px; }
+  .game-host[data-game="pokemon"] .pk-journey-toggle:hover { color: var(--pk-ink); }
+}
+
+/* Last used item (field bag and battle bag). */
+.game-host[data-game="pokemon"] .pk-bagx-recent {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px 10px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--sub);
+}
+.game-host[data-game="pokemon"] .pk-bagx-recent[hidden] { display: none; }
+.game-host[data-game="pokemon"] .pk-bagx-recent > .pk-target-grid { grid-column: 1 / -1; }
+.game-host[data-game="pokemon"] .pk-bag-recent { display: flex; align-items: center; gap: 5px; min-width: 0; margin-left: auto; }
+.game-host[data-game="pokemon"] .pk-bag-recent .pk-bag-icon { width: 18px; height: 18px; flex: none; }
+.game-host[data-game="pokemon"] .pk-bag-recent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 기술 떠올리기 under the detail view's move list. */
+.game-host[data-game="pokemon"] .pk-mdv-remind { display: grid; gap: 8px; }
+.game-host[data-game="pokemon"] .pk-mdv-remind > .pk-btn { justify-self: start; }
+.game-host[data-game="pokemon"] .pk-tmap-banner-ico.is-bird img { width: 26px; height: 26px; object-fit: contain; image-rendering: pixelated; }
 .game-host[data-game="pokemon"] .pk-journey-log { margin:0; padding:0; list-style:none; }
 .game-host[data-game="pokemon"] .pk-journey-record {
   display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:baseline;

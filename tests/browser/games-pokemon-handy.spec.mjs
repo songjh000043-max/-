@@ -1,0 +1,176 @@
+/** 자잘한 편의: 가이드 접기, 도로 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
+import { test, expect } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+
+const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
+const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
+const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const MINTS = Object.values(db.items).filter((it) => it.mint);
+
+test('성격 민트 21종: 능력만 바뀌고 원래 성격은 남으며, 마을마다 두 종류씩 판다', () => {
+  expect(MINTS).toHaveLength(21);
+  for (const it of MINTS) {
+    expect(db.rules.natures.find((n) => n.slug === it.mint).name_ko + '민트').toBe(it.nameKo);
+    expect(existsSync(new URL(`assets/${it.icon}`, ROOT)), it.icon).toBe(true);
+  }
+  const shops = db.world.towns.filter((t) => t.hasCenter && !t.facilities.includes('dept_store'));
+  for (const t of shops) expect(story.getTownMints(db, t), t.nameKo).toHaveLength(2);
+  expect(new Set(shops.flatMap((t) => t.mints)).size).toBe(21);
+
+  const rs = createEmptyRegionState('sinnoh');
+  const mon = createMon(db, '445', 80, { nature: 'modest', ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } });
+  Object.assign(rs, { party: [mon], bag: { 'jolly-mint': 2, 'modest-mint': 1 } });
+  const before = { ...mon.stats };
+  expect(story.useFieldItem(db, rs, 'jolly-mint', 0).ok).toBe(true);
+  expect(mon).toMatchObject({ nature: 'modest', mint: 'jolly' });
+  expect(mon.stats.spe).toBeGreaterThan(before.spe);
+  expect(mon.stats.spa).toBeLessThan(before.spa);
+  expect(story.useFieldItem(db, rs, 'jolly-mint', 0).ok).toBe(false);
+  expect(rs.bag['jolly-mint']).toBe(1);
+  expect(normalizeRegionState(JSON.parse(JSON.stringify(rs))).party[0].mint).toBe('jolly');
+  expect(story.useFieldItem(db, rs, 'modest-mint', 0).ok).toBe(true);
+  expect(mon.mint).toBeUndefined();
+  expect(mon.stats).toEqual(before);
+});
+
+test('기술 떠올리기: 돈이 들지 않고, 쓴 PP를 다시 채우는 데 쓸 수 없다', () => {
+  const rs = createEmptyRegionState('sinnoh');
+  const mon = createMon(db, '445', 80);
+  Object.assign(rs, { party: [mon], money: 0 });
+  const [past] = story.getLearnablePastMoves(db, mon);
+  mon.moves[0].pp = 0;
+  expect(story.remindMove(db, rs, { area: 'party', idx: 0 }, past.slug, null, { payWith: 'free' }).ok).toBe(false);
+  expect(story.remindMove(db, rs, { area: 'party', idx: 0 }, past.slug, 0, { payWith: 'free' }).ok).toBe(true);
+  expect(mon.moves[0]).toMatchObject({ slug: past.slug, pp: 0 });
+  rs.activeBattle = { outcome: null };
+  const [next] = story.getLearnablePastMoves(db, mon);
+  expect(story.remindMove(db, rs, { area: 'party', idx: 0 }, next.slug, 0, { payWith: 'free' }).reason).toContain('배틀이 끝난 뒤');
+});
+
+async function open(page, patch) {
+  await page.goto('http://127.0.0.1:4173/v2/games/pokemon/data/regions.json');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async (over) => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), {
+      store: { key: 'dc-game:pokemon:handy-test', set() {} }, points: { balance: () => 50, spend: () => true },
+    });
+    const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    const ids = debug.getDb().story.stages.map((s) => s.id);
+    Object.assign(save.regions.sinnoh, {
+      started: true, starterSlug: 'turtwig', starterKey: '387', money: 90000, badges: ['1', '2', '3'], hms: ['fly'],
+      completedStages: ids.slice(0, ids.indexOf(over.stageId) + 1), stageProgress: { dialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, afterDialogueIdx: 100 },
+      visitedFlyIds: ['TWINLEAF_TOWN', 'JUBILIFE_CITY', 'OREBURGH_CITY'],
+      party: [make(debug.getDb(), '445', 60, { shiny: false, nature: 'modest' }), make(debug.getDb(), '398', 50, { shiny: false })], ...over,
+    });
+    await debug.setState(save);
+  }, patch);
+}
+const region = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+const shot = async (page, name) => {
+  if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` });
+};
+
+for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
+  test(`화면(${label}): 가이드 화살표, 도로 타운맵, 최근 도구, 기술 떠올리기, 민트 매장`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, { stageId: 'ch02_route_203', bag: { 'rare-candy': 5, potion: 3, 'jolly-mint': 1 } });
+    // Road = the region map with the player on it.
+    await expect(page.locator('.pk-town-map')).toBeVisible();
+    await expect(page.locator('.pk-town-map')).toHaveAttribute('data-pk-town-map-id', 'ROUTE_203');
+    await expect(page.locator('.pk-town-name')).toHaveText('203번도로');
+    await expect(page.locator('.pk-town-player')).toBeVisible();
+    await expect(page.locator('[data-pk-action="wild"]')).toBeEnabled();
+    await shot(page, `road-map-${label}`);
+    // Guide: off and on with the same arrow, right above the game.
+    const guide = page.locator('.pk-journey');
+    const arrow = page.locator('[data-pk-guide-toggle]');
+    await expect(guide.locator('.pk-journey-goal')).toBeVisible();
+    await arrow.click();
+    await expect(guide.locator('.pk-journey-goal')).toBeHidden();
+    await expect(arrow).toHaveAttribute('aria-expanded', 'false');
+    await shot(page, `guide-off-${label}`);
+    await arrow.click();
+    await expect(guide.locator('.pk-journey-goal')).toBeVisible();
+    // Bag: the last used item again, without looking for it.
+    await page.locator('[data-menu="bag"]').click();
+    const bag = page.locator('[data-pk-modal="bag"]');
+    await expect(bag.locator('[data-pk-bag-recent]')).toHaveCount(0);
+    await bag.locator('[data-pk-bag-peek="item:rare-candy"]').getByRole('button', { name: '사용' }).click();
+    await bag.locator('.pk-target-card').nth(1).click();
+    await expect.poll(async () => (await region(page)).bag['rare-candy']).toBe(4);
+    await page.waitForTimeout(400);
+    for (let i = 0; i < 5 && !(await bag.isVisible()); i += 1) await page.keyboard.press('Escape');
+    if (!(await bag.isVisible())) await page.locator('[data-menu="bag"]').click();
+    await bag.locator('[data-pk-bag-recent="rare-candy"]').click();
+    await expect(bag.locator('.pk-bagx-recent .pk-target-card')).toHaveCount(2);
+    await shot(page, `bag-recent-${label}`);
+    await bag.locator('.pk-bagx-recent .pk-target-card').nth(1).click();
+    await expect.poll(async () => (await region(page)).bag['rare-candy']).toBe(3);
+    await page.locator('[data-pk-close]').first().click();
+    // PC: a forgotten move comes back for free.
+    await page.locator('[data-menu="pc"]').click();
+    const pc = page.locator('[data-pk-modal="pc-box"]');
+    await pc.locator('[data-pk-drop-area="party"]').first().click();
+    await pc.locator('[data-pk-pc="remind"]').click();
+    const first = page.locator('[data-pk-remind]').first();
+    const slug = await first.getAttribute('data-pk-remind');
+    await shot(page, `remind-list-${label}`);
+    await first.click();
+    await page.locator('[data-pk-forget="0"]').click();
+    await expect.poll(async () => (await region(page)).party[0].moves[0].slug).toBe(slug);
+    expect((await region(page)).money).toBe(90000);
+    await shot(page, `remind-done-${label}`);
+  });
+}
+
+test('민트 매장과 공중날기 표시, 배틀 가방의 최근 도구', async ({ page }) => {
+  await open(page, { stageId: 'ch02_jubilife', bag: { potion: 3, 'jolly-mint': 1 }, recentBattleItem: 'potion' });
+  await page.locator('[data-menu="map"]').click();
+  await expect(page.locator('[data-pk-fly-banner="open"] img')).toBeVisible();
+  await expect(page.locator('.pk-tmap')).not.toContainText('✈');
+  await shot(page, 'fly');
+  await page.locator('[data-pk-close]').first().click();
+  await page.locator('[data-pk-facility="center"]').click();
+  const center = page.locator('.pk-modal').last();
+  await center.getByRole('tab', { name: '프렌들리숍' }).click();
+  await expect(center.locator('.pk-shop-mints')).toBeVisible();
+  await expect(center.locator('.pk-item-row', { hasText: '민트' })).toHaveCount(2);
+  await center.locator('.pk-item-row', { hasText: '성급민트' }).scrollIntoViewIfNeeded();
+  await shot(page, 'mint-shop');
+  await center.locator('.pk-item-row', { hasText: '성급민트' }).getByRole('button', { name: /구매/ }).click();
+  await expect.poll(async () => (await region(page)).bag['hasty-mint']).toBe(1);
+  await page.locator('[data-pk-close]').first().click();
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const save = debug.getState();
+    const rs = save.regions.sinnoh;
+    rs.party[0].hp = 20;
+    createBattle(debug.getDb(), { kind: 'wild', wildMon: make(debug.getDb(), '399', 3), stageId: rs.stageId, regionState: rs });
+    await debug.setState(save);
+  });
+  await page.getByRole('button', { name: /^가방/ }).last().click();
+  const recent = page.locator('.pk-bag-recent');
+  await expect(recent).toContainText('상처약 ×3');
+  await shot(page, 'battle-recent');
+  await recent.click();
+  await expect.poll(async () => (await region(page)).bag.potion).toBe(2);
+});
+
+test('장막 백화점 지하 1층에서 민트 21종을 모두 판다', async ({ page }) => {
+  await open(page, { stageId: 'ch06_veilstone_gym' });
+  await page.locator('[data-pk-facility="dept_store"]').click();
+  await page.locator('[data-pk-floor="B1F"]').click();
+  await expect(page.locator('[data-pk-fac-item$="-mint"]')).toHaveCount(21);
+  await shot(page, 'dept-mint');
+});

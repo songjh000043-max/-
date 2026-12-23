@@ -18,6 +18,7 @@ import {
   getUsableEvoTargets,
   healParty,
   learnOrReplaceMove,
+  statNature,
 } from './pokemon.mjs';
 import {
   getMonAt,
@@ -1132,6 +1133,11 @@ export function getMartStock(db, regionState) {
     });
 }
 
+/** Mints of one town's shop (`towns[].mints`): each place sells only a couple of them. */
+export function getTownMints(db, town) {
+  return (town?.mints || []).filter((slug) => db?.items?.[slug]).map((slug) => ({ slug, price: db.items[slug].buyPrice }));
+}
+
 export function buyItem(db, regionState, itemSlug, qty = 1) {
   const count = Math.floor(qty);
   if (!Number.isFinite(count) || count <= 0) {
@@ -1262,6 +1268,17 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
       newLevel: mon.level,
       ...up,
     };
+  }
+
+  // Mints: the stats grow like another nature, the born nature stays on record.
+  if (item.mint) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    if (statNature(mon) === item.mint) return { ok: false, msg: '지금은 사용해도 효과가 없어요.' };
+    if (item.mint === mon.nature) delete mon.mint;
+    else mon.mint = item.mint;
+    applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
+    consumeBagItem(regionState, itemSlug, 1);
+    return { ok: true, msg: `${mon.nickname}의 능력이 ${item.nameKo}의 효과로 달라졌다!` };
   }
 
   // Vitamins (+10 EV)
@@ -2107,7 +2124,7 @@ export function getLearnablePastMoves(db, mon) {
 
 /**
  * Pastoria move reminder: teaches a forgotten level-up move for one Heart Scale, or 2,000 money without one
- * (`opts.payWith`: 'heart-scale' | 'money'). `replaceIdx` is needed when the Pokémon knows four moves.
+ * (`opts.payWith`: 'heart-scale' | 'money' | 'free', the last for the Pokémon's own detail view in the PC / party). `replaceIdx` is needed when the Pokémon knows four moves.
  */
 export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null, opts = {}) {
   const rs = regionState;
@@ -2122,9 +2139,16 @@ export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null, op
   if (payWith === 'money' && (rs.money || 0) < MOVE_REMINDER_PRICE) {
     return { ok: false, reason: `돈이 부족해요. (필요: ${MOVE_REMINDER_PRICE.toLocaleString()}원)` };
   }
-  const res = learnOrReplaceMove(db, mon, moveSlug, (mon.moves || []).length >= 4 ? replaceIdx : null);
+  if (payWith === 'free' && rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };
+  const slotIdx = (mon.moves || []).length >= 4 ? replaceIdx : null;
+  const old = slotIdx == null ? null : mon.moves[slotIdx];
+  const res = learnOrReplaceMove(db, mon, moveSlug, slotIdx);
   if (!res.ok) return res;
-  if (payWith === 'heart-scale') consumeBagItem(rs, 'heart-scale', 1);
+  if (payWith === 'free') {
+    // Swapping moves back and forth must not refill spent PP.
+    const slot = mon.moves.find((m) => m.slug === moveSlug);
+    if (old?.maxPp > 0) slot.pp = Math.floor((slot.maxPp * old.pp) / old.maxPp);
+  } else if (payWith === 'heart-scale') consumeBagItem(rs, 'heart-scale', 1);
   else rs.money -= MOVE_REMINDER_PRICE;
   const nameKo = db.moves[moveSlug]?.nameKo || moveSlug;
   return { ok: true, learned: moveSlug, replaced: res.replaced, paidWith: payWith, msg: `${withJosa(mon.nickname, '은', '는')} ${withJosa(nameKo, '을', '를')} 떠올렸다!` };

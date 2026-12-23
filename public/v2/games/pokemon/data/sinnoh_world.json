@@ -147,6 +147,10 @@
     "center",
     "lab"
    ],
+   "mints": [
+    "serious-mint",
+    "bold-mint"
+   ],
    "stageIds": [
     "ch01_sandgem_lab"
    ]
@@ -160,6 +164,10 @@
    "hasCenter": true,
    "facilities": [
     "center"
+   ],
+   "mints": [
+    "hasty-mint",
+    "lonely-mint"
    ],
    "stageIds": [
     "ch02_jubilife"
@@ -176,6 +184,10 @@
     "center",
     "fossil"
    ],
+   "mints": [
+    "impish-mint",
+    "brave-mint"
+   ],
    "stageIds": [
     "ch02_oreburgh_city",
     "ch02_oreburgh_gym"
@@ -191,6 +203,10 @@
    "facilities": [
     "center",
     "flower"
+   ],
+   "mints": [
+    "calm-mint",
+    "gentle-mint"
    ],
    "stageIds": [
     "ch03_route_204",
@@ -211,6 +227,10 @@
     "rotom_room",
     "underground_man"
    ],
+   "mints": [
+    "careful-mint",
+    "relaxed-mint"
+   ],
    "stageIds": [
     "ch04_eterna_gym",
     "ch04_galactic_eterna"
@@ -228,6 +248,10 @@
     "name_rater",
     "bebe"
    ],
+   "mints": [
+    "timid-mint",
+    "modest-mint"
+   ],
    "stageIds": [
     "ch05_hearthome_intro",
     "ch05_hearthome_gym"
@@ -243,6 +267,10 @@
    "facilities": [
     "center",
     "daycare"
+   ],
+   "mints": [
+    "mild-mint",
+    "lax-mint"
    ],
    "stageIds": [
     "ch06_route_209"
@@ -278,6 +306,10 @@
     "move_reminder",
     "safari"
    ],
+   "mints": [
+    "quiet-mint",
+    "sassy-mint"
+   ],
    "stageIds": [
     "ch07_pastoria_rival",
     "ch07_pastoria_gym"
@@ -292,6 +324,10 @@
    "hasCenter": true,
    "facilities": [
     "center"
+   ],
+   "mints": [
+    "rash-mint",
+    "careful-mint"
    ],
    "stageIds": [
     "ch08_celestic_ruins"
@@ -308,6 +344,10 @@
     "center",
     "move_deleter"
    ],
+   "mints": [
+    "adamant-mint",
+    "impish-mint"
+   ],
    "stageIds": [
     "ch09_canalave_gym",
     "ch09_canalave_library"
@@ -323,6 +363,10 @@
    "facilities": [
     "center"
    ],
+   "mints": [
+    "naive-mint",
+    "modest-mint"
+   ],
    "stageIds": [
     "ch11_snowpoint_gym"
    ]
@@ -337,6 +381,10 @@
    "facilities": [
     "center"
    ],
+   "mints": [
+    "jolly-mint",
+    "timid-mint"
+   ],
    "stageIds": [
     "ch15_sunyshore_gym"
    ]
@@ -350,6 +398,10 @@
    "hasCenter": true,
    "facilities": [
     "center"
+   ],
+   "mints": [
+    "adamant-mint",
+    "jolly-mint"
    ],
    "stageIds": [
     "ch17_e4_aaron",
@@ -370,6 +422,10 @@
     "frontier",
     "center"
    ],
+   "mints": [
+    "naughty-mint",
+    "brave-mint"
+   ],
    "stageIds": [
     "pg_fight_area",
     "pg_cynthia_rematch"
@@ -387,6 +443,10 @@
     "battleground",
     "survival_tutor"
    ],
+   "mints": [
+    "quiet-mint",
+    "relaxed-mint"
+   ],
    "stageIds": [
     "bz_survival_area"
    ]
@@ -403,6 +463,10 @@
     "villa",
     "ribbon_syndicate",
     "resort_pond"
+   ],
+   "mints": [
+    "calm-mint",
+    "bold-mint"
    ],
    "stageIds": [
     "bz_resort_area"

@@ -3226,11 +3226,11 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   await expect(log.locator('li').first()).toContainText('무쇠탄갱');
   await expect(log).not.toContainText(/\d+장/);
   await snap(page, 'guide_log.png');
-  await log.getByText('가이드 숨기기').click();
-  await expect(guide).toBeHidden();
-  await page.locator('[data-menu="cards"]').click();
-  await page.getByText('스토리 가이드 켜기').click();
-  await expect(guide).toBeVisible();
+  await log.locator('[data-pk-close]').click();
+  await page.locator('[data-pk-guide-toggle]').click();
+  await expect(guide.locator('.pk-journey-goal')).toBeHidden();
+  await page.locator('[data-pk-guide-toggle]').click();
+  await expect(guide.locator('.pk-journey-goal')).toBeVisible();
   await gym.click();
   await skip.click();
   const trainer = page.locator('[data-pk-opens="trainer"]');

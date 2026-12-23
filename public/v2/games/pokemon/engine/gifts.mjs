@@ -6,7 +6,7 @@
 
 import { makeGiftEgg } from './daycare.mjs';
 import { withJosa } from './josa.mjs';
-import { calcStats, createMon, learnOrReplaceMove } from './pokemon.mjs';
+import { calcStats, statNature, createMon, learnOrReplaceMove } from './pokemon.mjs';
 import { markCaught, PARTY_CAPACITY, storeMonInPC } from './state.mjs';
 
 const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
@@ -78,7 +78,7 @@ function changeForm(db, rs, mon, toKey) {
   if (!renamed) mon.nickname = to.nameKo;
   const lost = Math.max(0, (mon.maxHp || 0) - (mon.hp || 0));
   const fainted = !(mon.hp > 0);
-  mon.stats = calcStats(to, mon.level, mon.ivs, mon.evs, mon.nature, db.rules);
+  mon.stats = calcStats(to, mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
   mon.maxHp = mon.stats.hp;
   mon.hp = fainted ? 0 : Math.max(1, mon.maxHp - lost);
   markCaught(rs, mon.key);

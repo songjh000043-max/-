@@ -56,6 +56,11 @@ export function getNatureInfo(natureKey, rules) {
   };
 }
 
+/** The nature that shapes the stats: a mint overrides the born one (which breeding still passes on). */
+export function statNature(mon) {
+  return mon?.mint || mon?.nature;
+}
+
 export function calcStats(species, level, ivs = {}, evs = {}, natureKey = 'hardy', rules = null) {
   const lvl = clamp(Math.floor(level || 1), 1, 100);
   const base = species?.baseStats || { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 };
@@ -276,7 +281,7 @@ export function getLevelUpEvolutionCandidates(db, mon, context) {
 export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, context) {
   const species = getSpecies(db, mon.key);
   const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
-  const newStats = calcStats(species, newLevel, mon.ivs, mon.evs, mon.nature, db.rules);
+  const newStats = calcStats(species, newLevel, mon.ivs, mon.evs, statNature(mon), db.rules);
   mon.stats = newStats;
   mon.maxHp = newStats.hp;
   const hpDiff = Math.max(0, newStats.hp - oldMaxHp);
@@ -422,7 +427,7 @@ export function evolveMon(db, mon, toKey, { usedItem } = {}) {
     mon.nickname = newSpecies.nameKo;
   }
 
-  const newStats = calcStats(newSpecies, mon.level, mon.ivs, mon.evs, mon.nature, db.rules);
+  const newStats = calcStats(newSpecies, mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
   mon.stats = newStats;
   mon.maxHp = newStats.hp;
   const hpDiff = Math.max(0, newStats.hp - oldMaxHp);

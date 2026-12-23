@@ -345,9 +345,14 @@ export function createStageUI(host, callbacks = {}) {
 
   // The bar under the menu: what to do next. Opens the story log.
   const goal = el('strong', { class: 'pk-journey-goal' });
-  const guide = el('button', {
-    type: 'button', class: 'pk-progress-bar pk-journey', hidden: true, onClick: () => onOpenMenu('journey'),
+  // Its arrow folds it to a thin line and back, right here above the game.
+  const guideMain = el('button', {
+    type: 'button', class: 'pk-journey-main', onClick: () => onOpenMenu('journey'),
   }, [el('span', { class: 'pk-progress-label' }, ['다음 목표']), goal]);
+  const guideToggle = el('button', {
+    type: 'button', class: 'pk-journey-toggle', dataset: { pkGuideToggle: '1' }, onClick: () => callbacks.onToggleGuide?.(),
+  }, [el('span', { class: 'pk-journey-toggle-text' }, ['가이드']), el('i', { class: 'pk-journey-arrow', 'aria-hidden': 'true' })]);
+  const guide = el('div', { class: 'pk-progress-bar pk-journey', hidden: true }, [guideMain, guideToggle]);
 
   // Battle stage layers
   const bgImg = el('img', { class: 'pk-bg', alt: '', decoding: 'async', draggable: 'false' });
@@ -1388,8 +1393,13 @@ export function createStageUI(host, callbacks = {}) {
 
   function updateHeader(info = {}) {
     if (info.guide !== undefined) {
+      const off = info.guideHidden === true;
       guide.hidden = !info.guide;
+      guide.classList.toggle('is-off', off);
+      guideMain.hidden = off;
       goal.textContent = info.guide;
+      guideToggle.setAttribute('aria-expanded', String(!off));
+      guideToggle.setAttribute('aria-label', off ? '가이드 켜기' : '가이드 끄기');
       queueFit();
     }
     if (info.regionName !== undefined) {

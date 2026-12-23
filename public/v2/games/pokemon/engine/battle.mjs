@@ -3,7 +3,7 @@
  * Zero DOM dependency; state is fully JSON-serializable for IndexedDB saves.
  */
 
-import { arceusLock, calcStats, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
+import { arceusLock, calcStats, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
 import {
   EV_STAT_MAX,
@@ -2792,7 +2792,7 @@ export function applyEvGain(db, mon, yieldMap) {
   const species = getSpecies(db, mon.key);
   if (!species) return gained;
   const oldMax = mon.maxHp ?? mon.stats?.hp ?? 0;
-  const stats = calcStats(species, mon.level, mon.ivs || {}, mon.evs, mon.nature, db?.rules);
+  const stats = calcStats(species, mon.level, mon.ivs || {}, mon.evs, statNature(mon), db?.rules);
   mon.stats = stats;
   mon.maxHp = stats.hp;
   if ((mon.hp ?? 0) <= 0) mon.hp = 0;

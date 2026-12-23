@@ -163,7 +163,7 @@ function normalizeBagItems(ctx) {
 function matchesBagTab(item, tabId) {
   const pocket = String(item.pocket || '').toLowerCase();
   if (tabId === 'balls') return pocket === 'balls';
-  if (tabId === 'medicine') return pocket === 'medicine' || pocket === 'berries';
+  if (tabId === 'medicine') return (pocket === 'medicine' && !item.mint) || pocket === 'berries';
   if (tabId === 'battle') return pocket === 'battle';
   return false;
 }
@@ -883,8 +883,22 @@ function renderBattleBag(slot, ctx, isWild) {
     ),
   );
 
+  // The item used last in a battle, one tap away on every tab.
+  const recent = allItems.find((it) => it.slug === ctx.recentItem);
+  const recentBlocked = recent?.pocket === 'balls' && !isWild;
   const header = el('div', { class: 'pk-subctrl-head' }, [
     tabBar,
+    recent && !recentBlocked ? el('button', {
+      type: 'button',
+      class: 'pk-btn pk-btn-sm pk-bag-recent',
+      disabled,
+      title: '최근에 쓴 도구 바로 쓰기',
+      dataset: { pkBagRecent: recent.slug },
+      onClick: () => ctx.onBattleAction?.({ type: 'item', itemSlug: recent.slug, slug: recent.slug }),
+    }, [
+      getItemIcon(recent) ? el('img', { class: 'pk-bag-icon', src: getItemIcon(recent), alt: '' }) : null,
+      el('span', {}, [`최근 ${recent.nameKo} ×${recent.count}`]),
+    ]) : null,
     el('button', {
       type: 'button',
       class: 'pk-btn pk-btn-sm',
