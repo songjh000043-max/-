@@ -49,7 +49,8 @@ function hpGauge(mon) {
 }
 
 /** Long names shrink to stay in the name window of the slot (about six letters wide). */
-const nameFit = (name) => Math.max(0.62, Math.min(1, 6 / [...name].reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 0.55 : 1), 0)));
+const nameLen = (name) => [...name].reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 0.55 : 1), 0);
+const nameFit = (name) => Math.max(0.62, Math.min(1, 6 / nameLen(name)));
 
 /**
  * One slot of the 2-column party board, laid out on the 128 × 48 grid of the original: round-sided for the lead,
@@ -66,6 +67,9 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   const held = egg ? null : heldItemOf(db, mon);
   const status = egg ? null : ptStatus(fainted ? 'fnt' : mon.status);
   const name = slotName(db, mon);
+  const label = el('strong', { text: name });
+  label.style.setProperty('--fit', String(nameFit(name)));
+  label.style.setProperty('--len', String(nameLen(name)));
   return el(tag, {
     'aria-label': [name, egg ? null : `${lvText(mon)}, HP ${cur} / ${max}`, status?.textContent, out ? '출전 중' : null].filter(Boolean).join(', '),
     ...props,
@@ -78,7 +82,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
       dataset: { pkGrip: grip ? '1' : null },
     }, [ptBall(open), partyIcon(db, mon), held ? ptHoldMark(held.nameKo) : null]),
     el('span', { className: 'pk-ptc-name' }, [
-      el('strong', { text: name, style: { fontSize: `${nameFit(name)}em` } }),
+      label,
       egg ? null : ptGender(mon.gender),
       egg ? null : ptShiny(mon),
     ]),
@@ -90,12 +94,12 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
 }
 
 /** White window with one command per line and the ▶ cursor. `rows`: [text, props]. */
-const commandMenu = (label, rows) => el('div', { className: 'pk-ptp-menu', role: 'group', 'aria-label': label },
+const commandMenu = (label, rows) => el('div', { className: 'pk-ptp-menu pk-pt-win', role: 'group', 'aria-label': label },
   rows.map(([text, props]) => el('button', { type: 'button', className: 'pk-ptp-cmd', text, ...props })));
 
-const sayBox = (text, props = {}) => el('div', { className: 'pk-ptp-say', role: 'status', ...props }, [el('span', { text })]);
+const sayBox = (text, props = {}) => el('div', { className: 'pk-ptp-say pk-pt-talk', role: 'status', ...props }, [el('span', { text })]);
 
-const roundButton = (text, props = {}) => el('button', { type: 'button', ...props, className: `pk-ptp-end ${props.className || ''}`.trim(), text });
+const roundButton = (text, props = {}) => el('button', { type: 'button', ...props, className: `pk-ptp-end pk-pt-round ${props.className || ''}`.trim(), text });
 
 export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, devMode = false, onClose } = {}) {
   const party = getParty(regionState);
@@ -189,7 +193,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   function commands(idx) {
     const mon = party[idx];
     return commandMenu(`${slotName(db, mon)} 메뉴`, [
-      ['강함을 본다', { dataset: { pkPartyDetail: idx }, onClick: () => detail.open(mon) }],
+      ['능력치를 본다', { dataset: { pkPartyDetail: idx }, onClick: () => detail.open(mon) }],
       ['순서바꾸기', { dataset: { pkPartyCmd: 'swap' }, disabled: !canDrag, onClick: () => choose(mon, { swap: true }) }],
       ['지닌 물건', { dataset: { pkPartyCmd: 'item' }, disabled: isEggMon(mon), onClick: () => detail.open(mon, { giving: true }) }],
       ['그만두다', { dataset: { pkPartyCmd: 'cancel' }, onClick: () => choose(null) }],
@@ -280,7 +284,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
 
 /**
  * The switch screen inside the battle controls: the same six slots, short enough for the page to stay on one screen.
- * A slot opens the 교체한다 / 강함을 본다 / 그만두다 window. The Pokémon in battle, fainted ones and eggs answer why they
+ * A slot opens the 교체한다 / 능력치를 본다 / 그만두다 window. The Pokémon in battle, fainted ones and eggs answer why they
  * cannot be sent out; a forced switch has no way back.
  */
 export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, busy = false, onPick, onDetail, onBack } = {}) {
@@ -329,7 +333,7 @@ export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, b
             else onPick?.(picked);
           },
         }],
-        ['강함을 본다', { dataset: { pkBattleCmd: 'detail' }, onClick: () => onDetail?.(mon) }],
+        ['능력치를 본다', { dataset: { pkBattleCmd: 'detail' }, onClick: () => onDetail?.(mon) }],
         ['그만두다', { dataset: { pkBattleCmd: 'cancel' }, onClick: () => { const at = picked; choose(-1); board.children[at]?.focus({ preventScroll: true }); } }],
       ]),
     ] : [
@@ -356,9 +360,9 @@ export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, b
   ]);
 }
 
-/** `강함을 본다` during a battle: the shared detail, read only. */
+/** `능력치를 본다` during a battle: the shared detail, read only. */
 export function renderBattleDetail(db, regionState, mon, { onClose } = {}) {
-  const { backdrop, body } = createPtModal({ name: 'mon-detail', title: '강함을 본다', subtitle: slotName(db, mon), size: 'pk-modal-lg', onClose });
+  const { backdrop, body } = createPtModal({ name: 'mon-detail', title: '능력치를 본다', subtitle: slotName(db, mon), size: 'pk-modal-lg', onClose });
   body.classList.add('pk-pt-scroll');
   body.append(renderPokemonDetail(db, regionState, mon, { canEdit: false }));
   return backdrop;

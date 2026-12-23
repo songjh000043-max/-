@@ -638,7 +638,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(partyModal).toBeVisible();
   await expect(partyModal.locator('.pk-party-card')).toHaveCount(6);
   await partyModal.locator('.pk-party-card').first().click();
-  await partyModal.getByRole('button', { name: '강함을 본다' }).click();
+  await partyModal.getByRole('button', { name: '능력치를 본다' }).click();
   const partyDetail = partyModal.locator('.pk-pkd-layer');
   await expect(partyDetail).toBeVisible();
   await expect(partyDetail.locator('[data-pk-total="bst"]')).toContainText('BST');
@@ -969,7 +969,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     ['타운맵', mapModal, lockedCity.locator('.pk-tmap-piece').first(), '물가시티'],
     ['가방', bagModal, bagModal.getByRole('button', { name: /비전머신/ }), '바위깨기'],
     ['도감', dexModal, dexModal.locator('.pk-dexx-row').filter({ hasText: '모부기' }).first(), '어린잎포켓몬'],
-    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '강함을 본다' }), '종족값'],
+    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '능력치를 본다' }), '종족값'],
     ['PC', pcModal, pcModal.getByRole('button', { name: '다음 박스' }), '박스 2'],
   ]) {
     await clickInViewport(page, quick(name));
@@ -1383,7 +1383,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await tool('party').click();
   await partySlot(0).click();
   await expect(partySlot(0)).toHaveClass(/is-selected/);
-  await expect(boxSlot(0)).toHaveCSS('background-color', 'rgb(189, 205, 214)');
+  await expect(boxSlot(0)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   expect(await pc.locator('.pk-pcx-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(6);
   await expect(pc.locator('.pk-evcard, [data-pk-ev], [data-pk-move]')).toHaveCount(0);
   await expect(pc.locator('[data-pk-pc-mode]')).toHaveText(['신오 PC', /^전국 PC/]);

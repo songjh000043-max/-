@@ -435,7 +435,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     if (typeof onChange === 'function' && ['held', 'berries'].includes(item.pocket)) {
       acts.push({ id: 'give', text: '지니게 한다', run: () => openPicker({ kind: 'give', slug }) });
     }
-    return { icon: itemImg(item, 40), title: item.nameKo || slug, meta, text: item.effectKo || '설명이 없는 도구예요.', acts };
+    return { icon: itemImg(item, 48), title: item.nameKo || slug, meta, text: item.effectKo || '설명이 없는 도구예요.', acts };
   }
 
   function machineInfo(m) {
@@ -585,21 +585,20 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
   const bagEl = el('div', { className: 'pk-bagx' }, [
     el('div', { className: 'pk-bagx-side' }, [
       el('div', { className: 'pk-bagx-scene' }, [
-        el('span', { className: 'pk-bagx-plate', 'aria-hidden': 'true' }, [el('b', { text: 'BAG' }), '가방']),
+        el('span', { className: 'pk-bagx-plate', 'aria-hidden': 'true', text: '가방' }),
         spriteEl,
       ]),
       el('div', { className: 'pk-bagx-pocket' }, [
-        el('div', { className: 'pk-bagx-dial' }, [
-          el('button', { type: 'button', 'aria-label': '이전 주머니', text: '◀\uFE0E', onClick: () => stepPocket(-1) }),
-          nameEl,
-          el('button', { type: 'button', 'aria-label': '다음 주머니', text: '▶\uFE0E', onClick: () => stepPocket(1) }),
-        ]),
         tabsEl,
-        el('span', { className: 'pk-bagx-pocketmark', 'aria-hidden': 'true', text: 'POCKET' }),
+        el('div', { className: 'pk-bagx-dial' }, [
+          el('button', { type: 'button', className: 'is-prev', 'aria-label': '이전 주머니', onClick: () => stepPocket(-1) }),
+          nameEl,
+          el('button', { type: 'button', className: 'is-next', 'aria-label': '다음 주머니', onClick: () => stepPocket(1) }),
+        ]),
+        el('span', { className: 'pk-bagx-pocketmark', 'aria-hidden': 'true', text: '주머니' }),
       ]),
-      recentEl,
     ]),
-    el('div', { className: 'pk-bagx-main' }, [contentEl, pickerEl]),
+    el('div', { className: 'pk-bagx-main' }, [contentEl, pickerEl, recentEl]),
     detailEl,
   ]);
   const modal = createPtModal({

@@ -1,4 +1,4 @@
-// The Pokédex in Platinum colours: steel frame, ruled list, the entry on white cards (styles: pt_dex_style.mjs).
+// The Platinum Pokédex: crimson shell, olive index screen, green entry screen (styles: pt_dex_style.mjs).
 
 import { hasNationalDex } from '../engine/state.mjs';
 import { withJosa } from '../engine/story.mjs';
@@ -23,7 +23,7 @@ import {
   monSprite,
   scrollChildIntoView,
 } from './menu_kit.mjs';
-import { createPtModal, ptBall, ptButton, ptType } from './pt_kit.mjs';
+import { createPtModal, ptButton, ptType } from './pt_kit.mjs';
 
 const GROWTH_KO = {
   slow: '느림',
@@ -104,11 +104,14 @@ const FILTERS = [
 ];
 const dexLabel = (mode) => (mode === 'national' ? '전국 도감' : '신오 도감');
 
-/** White card with a coloured title bar, the same one as on the detail page. */
-const card = (cls, title, right, children) => el('section', { className: `pk-mdv-card ${cls}`.trim(), 'aria-label': title }, [
-  el('div', { className: 'pk-mdv-bar' }, [el('h3', { text: title }), right ? el('span', { className: 'pk-mdv-hint', text: right }) : null]),
-  ...children,
+/** Gold title bar of the entry screen with a blue-framed window under it. */
+const card = (cls, title, right, children) => el('section', { className: `pk-dexx-card ${cls}`.trim(), 'aria-label': title }, [
+  el('div', { className: 'pk-dexx-bar' }, [el('h3', { text: title }), right ? el('span', { text: right }) : null]),
+  el('div', { className: 'pk-dexx-pane' }, [el('div', { className: 'pk-dexx-pane-in' }, children)]),
 ]);
+
+/** Corner cursor of the list: one L-shaped image, mirrored for each corner. */
+const rowCursor = () => el('span', { className: 'pk-dexx-cursor', 'aria-hidden': 'true' }, [0, 1, 2, 3].map(() => el('i', { style: { backgroundImage: `url("${assetUrl('ui/pokedex/cursor.png')}")` } })));
 
 export function renderPokedex(db, regionState, { devMode = false, onClose } = {}) {
   const { seen, caught } = getDexSets(regionState);
@@ -142,6 +145,9 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     },
   });
   const listEl = el('div', { className: 'pk-dexx-list pk-pt-scroll' });
+  // Species window of the index screen: the picked Pokémon (wide screens only).
+  const peekEl = el('div', { className: 'pk-dexx-peek', 'aria-hidden': 'true' });
+  const cursorEl = rowCursor();
   const detailEl = el('div', { className: 'pk-dexx-detail pk-pt-scroll' });
 
   const { backdrop, head } = createPtModal({
@@ -152,8 +158,13 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     cls: 'pk-dexx-win',
     onClose,
     bodyChildren: [
-      el('div', { className: 'pk-pt-tools' }, [modeEl, searchInput, filterEl]),
-      el('div', { className: 'pk-dexx' }, [el('div', { className: 'pk-dexx-frame' }, [listEl]), detailEl]),
+      el('div', { className: 'pk-pt-tools' }, [
+        el('span', { className: 'pk-dexx-leds', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]),
+        modeEl,
+        searchInput,
+        filterEl,
+      ]),
+      el('div', { className: 'pk-dexx' }, [el('div', { className: 'pk-dexx-frame' }, [peekEl, listEl]), detailEl]),
     ],
   });
 
@@ -195,6 +206,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     selectedKey = key;
     shinyView = false;
     paintRow(true);
+    rowByKey.get(key)?.append(cursorEl);
     if (reveal && rowByKey.get(key)) scrollChildIntoView(listEl, rowByKey.get(key));
     renderDetail();
     detailEl.scrollTop = 0;
@@ -231,11 +243,10 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         onClick: () => selectKey(key),
       }, [
         el('span', { className: 'pk-dexx-no', text: numberOf(sp) }),
-        isSeen
-          ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, sp.nameKo, { size: 32, pixel: true })
-          : makeImg('ui/pokedex/unseen_icon.png', '', { size: 22, pixel: true, cls: 'pk-dexx-unseen' }),
-        el('span', { className: 'pk-dexx-row-name', text: isSeen ? sp.nameKo : '???' }),
-        isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '포획함', role: 'img', 'aria-label': '포획함', style: { backgroundImage: `url("${assetUrl('ui/party/member_ball.png')}")` } }) : null,
+        el('span', { className: `pk-dexx-row-name ${isSeen && sp.nameKo.length > 7 ? 'is-long' : ''}`.trim(), text: isSeen ? sp.nameKo : '???' }),
+        isSeen ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 32, pixel: true, cls: 'pk-dexx-icon' }) : null,
+        isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '포획함', role: 'img', 'aria-label': '포획함' }) : null,
+        on ? cursorEl : null,
       ]);
       rowByKey.set(key, row);
       return row;
@@ -246,6 +257,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     const key = selectedKey;
     const sp = getSpecies(db, key);
     if (!sp) {
+      peekEl.replaceChildren();
       detailEl.replaceChildren(el('div', { className: 'pk-dexx-none', text: '도감 항목을 선택하세요.' }));
       return;
     }
@@ -255,31 +267,35 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     const shinyOn = canShiny && shinyView;
     const bs = sp.baseStats || {};
 
-    const portrait = el('div', { className: 'pk-dexx-portrait' }, [
-      el('div', { className: `pk-mdv-stage ${known ? '' : 'is-unseen'}`.trim(), dataset: { pkDexShiny: shinyOn ? '1' : null } }, [
-        shinyOn ? el('span', { className: 'pk-shiny-star pk-dexx-shinymark', 'aria-hidden': 'true', text: '★' }) : null,
-        known
-          ? fluidSprite(monSprite(db, { key, shiny: shinyOn }, 'front', 96), 'pk-dexx-big')
-          : fluidSprite(makeImg('ui/pokedex/unseen_icon.png', '미발견', { size: 64, pixel: true }), 'pk-dexx-unseen'),
-      ]),
+    const picture = (big, unseen) => (known
+      ? fluidSprite(monSprite(db, { key, shiny: shinyOn }, 'front', 160), big)
+      : fluidSprite(makeImg('ui/pokedex/unseen_icon.png', '', { size: 128, pixel: true }), unseen));
+    peekEl.replaceChildren(picture('pk-dexx-peek-mon', 'pk-dexx-unseen'));
+
+    const portrait = el('div', { className: `pk-dexx-portrait ${known ? '' : 'is-unseen'}`.trim(), dataset: { pkDexShiny: shinyOn ? '1' : null } }, [
+      shinyOn ? el('span', { className: 'pk-shiny-star pk-dexx-shinymark', 'aria-hidden': 'true', text: '★' }) : null,
+      picture('pk-dexx-big', 'pk-dexx-unseen'),
     ]);
-    const fact = (label, children) => el('div', { className: 'pk-mdv-fact' }, [el('span', { text: label }), el('div', {}, children)]);
-    const entry = el('section', { className: 'pk-mdv-card pk-dexx-entry', 'aria-label': '도감 항목' }, [
-      el('div', { className: 'pk-mdv-bar' }, [
+    const fact = (label, children) => el('div', { className: 'pk-dexx-fact' }, [el('span', { text: label }), el('div', {}, children)]);
+    const entry = el('section', { className: 'pk-dexx-entry', 'aria-label': '도감 항목' }, [
+      el('div', { className: 'pk-dexx-ribbon' }, [
+        el('span', { className: `pk-dexx-emblem ${isCaught ? 'is-caught' : ''}`.trim(), 'aria-hidden': 'true' }),
         el('h3', {}, [
           el('span', { className: 'pk-dexx-num', text: `${mode === 'sinnoh' && sp.sinnohNo ? '' : '전국 '}No.${numberOf(sp)}` }),
-          el('span', { className: 'pk-dexx-name', text: known ? `${sp.nameKo}${sp.formKo ? ` (${sp.formKo})` : ''}` : '???' }),
+          el('span', { className: 'pk-dexx-name', text: known ? `${sp.nameKo}${sp.formKo && !sp.nameKo.includes('(') ? ` (${sp.formKo})` : ''}` : '???' }),
         ]),
-        el('span', { className: 'pk-dexx-state' }, [isCaught ? ptBall() : null, el('span', { text: isCaught ? '포획' : known ? '발견' : '미발견' })]),
+        el('span', { className: 'pk-dexx-genus' }, isCaught ? [dexClassKo(sp).replace(/포켓몬$/, ''), el('wbr'), '포켓몬'] : ['???']),
+        el('span', { className: 'pk-dexx-state', text: isCaught ? '포획' : known ? '발견' : '미발견' }),
       ]),
       el('div', { className: 'pk-dexx-top' }, [
         portrait,
-        el('div', { className: 'pk-dexx-facts' }, [
-          fact('분류', [el('strong', { text: isCaught ? dexClassKo(sp) : '???' })]),
-          fact('타입', [el('span', { className: 'pk-dexx-types' }, known ? (sp.types || []).map((t) => ptType(db, t)) : [el('strong', { text: '???' })])]),
-          fact('키', [el('strong', { text: isCaught ? `${sp.heightM ?? '-'} m` : '??? m' })]),
-          fact('몸무게', [el('strong', { text: isCaught ? `${sp.weightKg ?? '-'} kg` : '??? kg' })]),
-          fact('영어 이름', [el('strong', { text: known ? sp.nameEn || '-' : '???' })]),
+        el('div', { className: 'pk-dexx-side' }, [
+          el('div', { className: 'pk-dexx-facts' }, [
+            fact('타입', [el('span', { className: 'pk-dexx-types' }, known ? (sp.types || []).map((t) => ptType(db, t)) : [el('strong', { text: '???' })])]),
+            fact('키', [el('strong', { text: isCaught ? `${sp.heightM ?? '-'} m` : '??? m' })]),
+            fact('몸무게', [el('strong', { text: isCaught ? `${sp.weightKg ?? '-'} kg` : '??? kg' })]),
+            fact('영어 이름', [el('strong', { text: known ? sp.nameEn || '-' : '???' })]),
+          ]),
           canShiny ? ptButton(shinyOn ? '★ 이로치 보는 중' : '★ 이로치 보기', {
             tone: shinyOn ? 'main' : '',
             cls: 'pk-dexx-shinybtn',
@@ -292,12 +308,14 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
           }) : null,
         ]),
       ]),
-      el('p', {
-        className: 'pk-dexx-desc',
-        text: isCaught
-          ? (sp.flavorKo || dexSummaryKo(db, sp))
-          : known ? '포획하면 분류·종족값·진화 정보가 도감에 기록돼요.' : '만나면 모습과 타입이 도감에 기록돼요.',
-      }),
+      el('div', { className: 'pk-dexx-pane is-desc' }, [
+        el('p', {
+          className: 'pk-dexx-desc pk-dexx-pane-in',
+          text: isCaught
+            ? (sp.flavorKo || dexSummaryKo(db, sp))
+            : known ? '포획하면 분류·종족값·진화 정보가 도감에 기록돼요.' : '만나면 모습과 타입이 도감에 기록돼요.',
+        }),
+      ]),
     ]);
 
     const total = STAT_META.reduce((sum, [k]) => sum + Number(bs[k] || 0), 0);
@@ -307,7 +325,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         return el('div', { className: 'pk-dexx-stat' }, [
           el('span', { text: label }),
           el('strong', { text: isCaught ? String(val) : '?' }),
-          el('span', { className: 'pk-ivev-bar is-iv' }, [el('i', { style: { width: isCaught ? `${Math.min(100, Math.round((val / 160) * 100))}%` : '0%' } })]),
+          el('span', { className: 'pk-dexx-gauge' }, [el('i', { style: { width: isCaught ? `${Math.min(100, Math.round((val / 160) * 100))}%` : '0%' } })]),
         ]);
       })),
     ]);

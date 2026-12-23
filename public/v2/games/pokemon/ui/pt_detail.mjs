@@ -5,7 +5,6 @@ import { getLearnablePastMoves, remindMove, withJosa } from '../engine/story.mjs
 import { statNature } from '../engine/pokemon.mjs';
 import { RIBBONS, ribbonsOf } from '../engine/resort.mjs';
 import {
-  MARK_GLYPHS,
   MARK_KO,
   STAT_FULL_KO,
   STAT_META,
@@ -39,10 +38,20 @@ import {
 } from './menu_kit.mjs';
 import { ptBall, ptButton, ptCategory, ptExpBar, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 
-/** One framed card of the summary: coloured title bar, then its content. `part` names it for styles and scrolling. */
+// Page icons of the summary screen: cells of tabs.png.
+const PAGE_ICON = { info: 0, egg: 0, memo: 1, stats: 2, moves: 4 };
+const TABS_ART = `url("${assetUrl('ui/summary/tabs.png')}")`;
+const MARKS_ART = `url("${assetUrl('ui/pc/marks.png')}")`;
+
+/** One page of the summary: its icon and title, then its content. `part` names it for styles and scrolling. */
 function section(part, title, extra, children) {
+  const icon = PAGE_ICON[part];
   return el('section', { className: `pk-mdv-card is-${part}`, dataset: { pkPart: part } }, [
-    el('div', { className: 'pk-mdv-bar' }, [el('h3', { text: title }), extra]),
+    el('div', { className: 'pk-mdv-bar' }, [
+      icon === undefined ? null : el('i', { className: 'pk-mdv-page', 'aria-hidden': 'true', style: { backgroundImage: TABS_ART, backgroundPosition: `0 ${-32 * icon}px` } }),
+      el('h3', { text: title }),
+      extra,
+    ]),
     children,
   ]);
 }
@@ -183,7 +192,13 @@ function detailHead(db, mon, onClose) {
   ]);
 }
 
-/** Striped stage with the front sprite standing on its shadow. */
+/** Orange and white name plate of the left side. */
+const plate = (name, facts) => el('div', { className: 'pk-mdv-plate' }, [
+  el('div', {}, [ptBall(), el('strong', { text: name })]),
+  el('div', {}, facts),
+]);
+
+/** Cream portrait window with the front sprite. */
 function portrait(db, mon) {
   const big = fluidSprite(monSprite(db, mon, 'front', 96), 'pk-mdv-big');
   if (big instanceof HTMLImageElement) big.decoding = 'sync';
@@ -195,9 +210,9 @@ function eggDetail(db, mon, whereKo) {
   const left = Math.max(0, Math.min(max, Number(mon.eggStepsLeft) || 0));
   const pct = Math.round(((max - left) / max) * 100);
   return el('div', { className: 'pk-mdv is-egg', dataset: { pkMonDetail: '1', pkEgg: '1' } }, [
-    el('div', { className: 'pk-mdv-card is-look' }, [
-      portrait(db, mon),
-      whereKo ? el('div', { className: 'pk-mdv-no' }, [el('span', { text: whereKo })]) : null,
+    el('div', { className: 'pk-mdv-col' }, [
+      plate('알', [el('span', { text: whereKo || '부화를 기다리는 중' })]),
+      el('div', { className: 'pk-mdv-look' }, [portrait(db, mon)]),
     ]),
     section('egg', '알의 상태', null, el('div', { className: 'pk-mdv-eggbox' }, [
       el('p', { className: 'pk-mdv-egg-line', dataset: { pkEggLine: '1' }, text: eggHatchLine(mon) }),
@@ -242,14 +257,13 @@ export function renderPokemonDetail(db, regionState, mon, {
   const happy = Math.max(0, Math.min(255, Number(mon.happiness ?? sp?.baseHappiness ?? 70)));
   const ribbons = ribbonsOf(rs, mon);
 
-  const marks = el('div', { className: 'pk-mdv-marks', role: 'group', 'aria-label': '마킹' }, MARK_GLYPHS.map((g, i) => el('button', {
+  const marks = el('div', { className: 'pk-mdv-marks', role: 'group', 'aria-label': '마킹' }, MARK_KO.map((ko, i) => el('button', {
     type: 'button',
     className: `pk-mdv-mark ${mon.markings?.[i] === true ? 'is-on' : ''}`,
     disabled: !editable,
     'aria-pressed': String(mon.markings?.[i] === true),
-    'aria-label': `${MARK_KO[i]} 마킹`,
+    'aria-label': `${ko} 마킹`,
     dataset: { pkDetailMark: i },
-    text: g,
     onClick: (e) => {
       const res = toggleMonMarking(rs, loc, i);
       if (!res?.ok) {
@@ -260,7 +274,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       e.currentTarget.setAttribute('aria-pressed', String(res.markings[i]));
       onEdited?.('', { repaint: false });
     },
-  })));
+  }, [el('i', { 'aria-hidden': 'true', style: { maskImage: MARKS_ART, webkitMaskImage: MARKS_ART, maskPosition: `${-24 * i}px 0`, webkitMaskPosition: `${-24 * i}px 0` } })])));
 
   const held = heldItemOf(db, mon);
   const bagItems = editable && giving ? holdableBagItems(db, rs) : [];
@@ -354,20 +368,21 @@ export function renderPokemonDetail(db, regionState, mon, {
   const fact = (label, value, props = {}) => el('div', { className: 'pk-mdv-fact', ...props }, [el('span', { text: label }), el('div', {}, value)]);
   return el('div', { className: 'pk-mdv', dataset: { pkMonDetail: '1' } }, [
     el('div', { className: 'pk-mdv-col' }, [
-      el('div', { className: 'pk-mdv-card is-look' }, [
-        portrait(db, mon),
-        el('div', { className: 'pk-mdv-no' }, [
-          el('strong', { text: sp?.dexId ? `No.${String(sp.dexId).padStart(3, '0')}` : 'No.---' }),
-          ...(sp?.types || []).map((t) => ptType(db, t)),
-          whereKo ? el('span', { text: whereKo }) : null,
-        ]),
-        marks,
+      plate(sp?.nameKo || monName(db, mon), [
+        el('strong', { text: lvText(mon) }),
+        ptGender(mon.gender),
+        whereKo ? el('span', { text: whereKo }) : null,
       ]),
-      el('div', { className: 'pk-mdv-card is-facts' }, [
+      el('div', { className: 'pk-mdv-look' }, [portrait(db, mon), marks]),
+      section('info', '정보', null, [
+        fact('도감번호', [el('strong', { text: sp?.dexId ? `No.${String(sp.dexId).padStart(3, '0')}` : 'No.---' })]),
+        fact('타입', [el('span', { className: 'pk-mdv-types' }, (sp?.types || []).map((t) => ptType(db, t)))]),
         el('div', { className: 'pk-mdv-exp', dataset: { pkDetail: 'exp' } }, [
+          fact('다음 레벨까지', [el('strong', { text: exp.isMax ? '최고 레벨이에요' : Math.max(0, exp.need - exp.cur).toLocaleString('ko-KR') })]),
           ptExpBar(exp.pct),
-          el('span', { text: exp.isMax ? '최고 레벨이에요' : `다음 레벨까지 ${Math.max(0, exp.need - exp.cur).toLocaleString('ko-KR')}` }),
         ]),
+      ]),
+      section('memo', '트레이너 메모', null, [
         fact('성격', [
           el('strong', { text: formatNature(db, statNature(mon)) }),
           mon.mint ? el('small', { text: `민트 효과 · 원래 성격 ${getNatureObj(db, mon.nature)?.name_ko || '-'}` }) : null,
@@ -375,7 +390,7 @@ export function renderPokemonDetail(db, regionState, mon, {
         fact('친밀도', [el('strong', { text: `${happy} / 255` })]),
         fact('만난 곳', [el('strong', { text: `${mon.metLocation || regionNameKo(mon.originRegion || rs?.regionId || 'sinnoh')}${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}` })]),
         ribbons.length ? fact('리본', [el('div', { className: 'pk-ribbons' }, ribbons.map((r) => el('span', { className: 'pk-mdv-ribbon', title: r.descKo, dataset: { pkRibbonBadge: r.id } }, [
-          el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-21 * RIBBONS.indexOf(r)}px 0` } }), r.nameKo,
+          el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-28 * RIBBONS.indexOf(r)}px 0` } }), r.nameKo,
         ])))], { dataset: { pkDetail: 'ribbons' } }) : null,
       ]),
       heldBox,

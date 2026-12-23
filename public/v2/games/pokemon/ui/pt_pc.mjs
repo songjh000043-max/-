@@ -72,7 +72,8 @@ function markArt(i) {
 
 /** PC icons are rebuilt after every move: decode synchronously so a cached sprite never blinks. */
 function pcIcon(db, mon, cls = 'pk-pcx-icon') {
-  const node = fluidSprite(monSprite(db, mon, 'box', 32), cls);
+  // As in the party, the menu icon has one colouring: the star tells a shiny one.
+  const node = fluidSprite(monSprite(db, isEggMon(mon) ? mon : { ...mon, shiny: false }, 'box', 32), cls);
   if (node instanceof HTMLImageElement) node.decoding = 'sync';
   return node;
 }
@@ -305,7 +306,8 @@ export function renderPCBox(
     }
     foundBtn.hidden = !found;
     if (found) {
-      foundBtn.textContent = found.total ? `${found.total}마리 ▸` : '0마리';
+      foundBtn.textContent = `${found.total}마리`;
+      foundBtn.classList.toggle('is-go', found.total > 0);
       foundBtn.title = found.total ? '일치하는 다음 박스로' : '일치하는 포켓몬이 없어요';
       foundBtn.disabled = !found.total;
     }
@@ -510,7 +512,7 @@ export function renderPCBox(
   function heldMark(mon) {
     const held = heldItemOf(db, mon);
     if (!held) return null;
-    return el('span', { className: 'pk-pcx-helddot', title: held.nameKo }, [tool === 'items' ? fluidSprite(itemImg(held, 24), 'pk-pcx-heldart') : ptHoldMark(held.nameKo)]);
+    return el('span', { className: 'pk-pcx-helddot', title: held.nameKo }, [tool === 'items' ? fluidSprite(itemImg(held, 30), 'pk-pcx-heldart') : ptHoldMark(held.nameKo)]);
   }
 
   function tileMarks(mon) {
@@ -630,7 +632,7 @@ export function renderPCBox(
         bankPage = (bankPage + dir + pages) % pages;
         refresh();
       },
-    }, [el('span', { className: 'pk-pcx-arrow', 'aria-hidden': 'true', text: dir < 0 ? '◀' : '▶' }), hits ? el('span', { className: 'pk-pcx-hit', text: String(hits) }) : null]);
+    }, [el('span', { className: 'pk-pcx-arrow', 'aria-hidden': 'true' }), hits ? el('span', { className: 'pk-pcx-hit', text: String(hits) }) : null]);
   }
 
   function nameLabel() {
@@ -713,7 +715,7 @@ export function renderPCBox(
       const color = isEggMon(mon) ? '#f8f0c8' : TYPE_COLORS[getSpecies(db, monKey(mon))?.types?.[0]] || '#8a8d82';
       return [`linear-gradient(${color} 0 0) calc(var(--u) * ${(slot % 6) * 5 + 1}) calc(var(--u) * ${Math.floor(slot / 6) * 5 + 1}) / calc(var(--u) * 4) calc(var(--u) * 4) no-repeat`];
     });
-    return el('span', { className: 'pk-pcx-boxmap', 'aria-hidden': 'true', style: { background: [...dots, '#dee7ef'].join(', ') } });
+    return el('span', { className: 'pk-pcx-boxmap', 'aria-hidden': 'true', style: { background: [...dots, '#94dee7'].join(', ') } });
   }
 
   function paintSub() {
@@ -832,7 +834,7 @@ export function renderPCBox(
 
   function paintCarry() {
     if (lift) carryEl.replaceChildren(pcIcon(db, lift, 'pk-pcx-carrymon'));
-    else if (carry && tool === 'items') carryEl.replaceChildren(fluidSprite(itemImg(getItem(db, carry.slug), 32), 'pk-pcx-carryitem'));
+    else if (carry && tool === 'items') carryEl.replaceChildren(fluidSprite(itemImg(getItem(db, carry.slug), 30), 'pk-pcx-carryitem'));
     else carryEl.replaceChildren();
   }
 
@@ -908,7 +910,7 @@ export function renderPCBox(
       // The preview already has the one `detail` button.
       dataset: { pkPcMenu: id, pkPc: id === 'detail' ? null : id },
     });
-    const summary = item('detail', '강함을 본다', () => {
+    const summary = item('detail', '능력치를 본다', () => {
       closeMenu();
       openDetailLayer(mon);
     });
@@ -1031,7 +1033,7 @@ export function renderPCBox(
             paintItems();
             paintMarks();
           },
-        }, [itemImg(item, 24), el('span', { className: 'pk-pcx-bagname', text: item.nameKo }), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]);
+        }, [itemImg(item, 30), el('span', { className: 'pk-pcx-bagname', text: item.nameKo }), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]);
       })
       : [el('div', { className: 'pk-pcx-bagempty', text: '가방에 지니게 할 도구가 없어요.' })]);
     itemsEl.replaceChildren(
@@ -1204,7 +1206,7 @@ export function renderPCBox(
   const fistOf = (id) => el('span', { className: 'pk-pcx-fist', dataset: { pkPcToolMode: id } });
   const dragItem = (slug, mon) => ({
     data: { kind: 'item', slug, mon },
-    ghost: [el('span', { className: 'pk-pcx-dragitem' }, [itemImg(getItem(db, slug), 36)]), fistOf('items')],
+    ghost: [el('span', { className: 'pk-pcx-dragitem' }, [itemImg(getItem(db, slug), 30)]), fistOf('items')],
   });
 
   let dwell = 0;
@@ -1403,7 +1405,7 @@ export function renderPCBox(
           }
           commit(`${nameOf(mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
         },
-      }, [itemImg(item, 24), el('span', { className: 'pk-pcx-bagname', text: item.nameKo }), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]))
+      }, [itemImg(item, 30), el('span', { className: 'pk-pcx-bagname', text: item.nameKo }), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]))
       : [el('div', { className: 'pk-pcx-bagempty', text: '가방에 지니게 할 도구가 없어요.' })]);
   }
 
@@ -1433,7 +1435,7 @@ export function renderPCBox(
     }, [markArt(i)])));
   }
 
-  /** Left side: name plate, checkered stage, facts, the held item's window and 강함을 본다. */
+  /** Left side: name plate, checkered stage, facts, the held item's window and 능력치를 본다. */
   function paintDetail() {
     const mon = selected;
     const loc = locate(mon);
@@ -1473,10 +1475,10 @@ export function renderPCBox(
         ]),
         fact('특성', [el('span', { title: ability?.descKo || null, text: ability?.nameKo || '-' })]),
         fact('성격', [formatNature(db, statNature(mon))]),
-        markBar(mon, loc),
       ]),
+      egg ? null : el('div', { className: 'pk-pcx-markrow' }, [markBar(mon, loc)]),
       egg ? null : el('div', { className: 'pk-pcx-heldwin' }, [
-        held ? itemImg(held, 24) : null,
+        held ? itemImg(held, 30) : null,
         el('strong', { title: held?.effectKo || null, text: held?.nameKo || '지닌 물건 없음' }),
         held && loc.area !== 'bank' ? el('button', {
           type: 'button',
@@ -1490,7 +1492,7 @@ export function renderPCBox(
         type: 'button',
         className: 'pk-pcx-summary',
         dataset: { pkPc: 'detail' },
-        text: '강함을 본다',
+        text: '능력치를 본다',
         onClick: () => openDetailLayer(mon),
       }),
     ]));

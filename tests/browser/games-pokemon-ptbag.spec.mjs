@@ -50,7 +50,7 @@ const overflow = (page) => page.evaluate(() => {
 const FRAMES = { all: 0, medicine: 1, balls: 2, battle: 6, held: 0, berries: 4, key: 7, tms: 3, hms: 3 };
 const INSIDE = { all: 'item:potion', medicine: 'item:jolly-mint', balls: 'item:poke-ball', battle: 'item:repel', held: 'item:leftovers', berries: 'item:oran-berry', key: 'item:explorer-kit', tms: 'tm:earthquake', hms: 'hm:' };
 
-for (const [gender, width, cell] of [['male', 1280, 128], ['female', 390, 64]]) {
+for (const [gender, width, cell] of [['male', 1280, 192], ['female', 390, 128]]) {
   test(`가방 그림(${gender}, ${width}px): 주머니마다 빨간 표시가 맞는 칸으로 간다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, { playerGender: gender });
