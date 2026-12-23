@@ -86,7 +86,7 @@ function getShinyKeys(regionState) {
   return new Set([...(regionState?.shinySeen || []).map(String), ...owned]);
 }
 
-/** Every bundled species (294, forms included) in National Dex order; the base form comes before its other forms. */
+/** Every bundled species (303, forms included) in National Dex order; the base form comes before its other forms. */
 function getNationalOrder(db) {
   return Object.entries(getSpeciesMap(db))
     .map(([key, sp]) => ({ key, dexId: Number(sp?.dexId) || 9999, base: key === String(sp?.dexId) ? 0 : 1 }))

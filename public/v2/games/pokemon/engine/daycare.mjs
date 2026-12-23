@@ -146,7 +146,10 @@ export function getBaseFormKey(db, key) {
     }
     baseFormCache.set(species, parents);
   }
+  // Forms (Rotom's appliances) hatch as the plain species, and Manaphy lays Phione.
   let cur = String(key);
+  if (!/^\d+$/.test(cur) && species[species[cur]?.dexId]) cur = String(species[cur].dexId);
+  if (cur === '490' && species['489']) return '489';
   for (let guard = 0; guard < 5 && parents.has(cur); guard += 1) cur = parents.get(cur);
   return cur;
 }

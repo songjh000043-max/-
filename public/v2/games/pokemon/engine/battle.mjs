@@ -513,12 +513,76 @@ function checkStatusBerry(battle, sideName, events) {
   });
 }
 
+/** Abilities Trace, Role Play and Entrainment cannot hand on. */
+const UNCOPYABLE = new Set(['trace', 'multitype', 'neutralizing-gas', 'flower-gift', 'forecast', 'imposter']);
+
 /** How strong a move looks to Forewarn: moves without a fixed power count as the originals rate them. */
 function forewarnPower(move) {
   if (move.ohko) return 150;
   if (['counter', 'mirror-coat', 'metal-burst'].includes(move.slug)) return 120;
   if (move.category === 'status') return 1;
   return move.power || 80;
+}
+
+/** Another look in battle (`key` null = its own again) with the types that go with it. The stage swaps the picture on this event. */
+function changeLooks(battle, sideName, key, types, shiny, events, text) {
+  const mon = getActive(battle, sideName);
+  const from = mon.looksKey || mon.key;
+  const fromShiny = mon.looksKey ? mon.looksShiny === true : mon.shiny === true;
+  if (key) Object.assign(mon, { looksKey: key, looksShiny: shiny === true, types: [...types] });
+  else {
+    delete mon.looksKey;
+    delete mon.looksShiny;
+    delete mon.types;
+  }
+  getSide(battle, sideName).volatile.typeOverride = key ? [...types] : null;
+  pushEvent(events, battle, { type: 'form', side: sideName, from, fromShiny, value: key || mon.key, shiny: key ? shiny === true : mon.shiny === true, text });
+}
+
+/**
+ * Transform / Imposter: takes over the opponent's look, types, stats (not HP), stat stages, ability and moves (5 PP each).
+ * What the Pokémon really is waits in `mon.preTransform` and comes back on a switch, a catch or the end of the battle.
+ */
+function transformInto(db, battle, sideName, events) {
+  const side = getSide(battle, sideName);
+  const foeSide = getSide(battle, oppSideName(sideName));
+  const mon = getActive(battle, sideName);
+  const foe = getActive(battle, oppSideName(sideName));
+  if (!(foe?.hp > 0) || foe.isEgg || mon.preTransform || foe.preTransform || foeSide.volatile.substituteHp > 0 || foeSide.volatile.semiInvuln) return false;
+  const types = monTypes(db, battle, oppSideName(sideName));
+  mon.preTransform = {
+    stats: mon.stats,
+    moves: mon.moves.map((slot) => slot.mimicOriginal || slot),
+    ability: mon.originalMoveAbility !== undefined ? mon.originalMoveAbility : mon.suppressedAbility || mon.ability,
+  };
+  delete mon.originalMoveAbility;
+  delete mon.suppressedAbility;
+  mon.stats = { ...clone(foe.stats), hp: mon.stats.hp };
+  mon.moves = foe.moves.map(({ slug, maxPp }) => ({ slug, pp: Math.min(5, maxPp), maxPp: Math.min(5, maxPp) }));
+  mon.ability = foe.ability || foe.suppressedAbility || null;
+  side.stages = { ...foeSide.stages };
+  side.volatile.focusEnergy = foeSide.volatile.focusEnergy;
+  side.volatile.laserFocus = foeSide.volatile.laserFocus;
+  side.volatile.choiceLock = null;
+  const key = foe.looksKey || String(foe.key);
+  changeLooks(battle, sideName, key, types, foe.looksKey ? foe.looksShiny : foe.shiny, events,
+    `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(looksOf(db, key)?.nameKo || foe.nickname, '으로', '로')} 변신했다!`);
+  if (mon.ability !== 'imposter') applySwitchInAbility(db, battle, sideName, events);
+  return true;
+}
+
+const FORECAST_FORMS = Object.freeze({ sun: 'castform-sunny', rain: 'castform-rainy', snow: 'castform-snowy' });
+
+/** Castform follows the weather while Forecast works, and is itself again without either. */
+function syncForecast(db, battle, events) {
+  if (battle.outcome) return;
+  for (const sn of ['player', 'enemy']) {
+    const mon = getActive(battle, sn);
+    if (String(mon?.key) !== '351' || mon.preTransform || !(mon.hp > 0)) continue;
+    const want = (mon.ability === 'forecast' && FORECAST_FORMS[effectiveWeather(battle)]) || null;
+    if (want === (mon.looksKey || null)) continue;
+    changeLooks(battle, sn, want, looksOf(db, want || mon.key)?.types || ['normal'], mon.shiny, events, `${monLabel(mon, sn)}의 모습이 바뀌었다!`);
+  }
 }
 
 function applySwitchInAbility(db, battle, sideName, events) {
@@ -544,13 +608,16 @@ function applySwitchInAbility(db, battle, sideName, events) {
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(monLabel(mon, sideName), '은', '는')} 예지몽으로 ${monLabel(opp, oppName)}의 ${withJosa(seen.nameKo, '을', '를')} 간파했다!` });
       break;
     }
+    case 'imposter':
+      transformInto(db, battle, sideName, events);
+      break;
     case 'frisk':
       if (opp?.hp > 0 && opp.heldItem) {
         pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${monLabel(opp, oppName)}의 ${withJosa(db.items?.[opp.heldItem]?.nameKo || opp.heldItem, '을', '를')} 통찰했다!` });
       }
       break;
     case 'trace':
-      if (opp?.ability && !['trace', 'multitype', 'neutralizing-gas', 'flower-gift'].includes(opp.ability)) {
+      if (opp?.ability && !UNCOPYABLE.has(opp.ability)) {
         mon.originalMoveAbility ??= mon.ability;
         mon.ability = opp.ability;
         applySwitchInAbility(db, battle, sideName, events);
@@ -609,14 +676,15 @@ function syncPlayerTeamToRegion(battle, regionState) {
     if (!target) continue;
     target.hp = clamp(bMon.hp, 0, bMon.maxHp ?? target.maxHp);
     target.maxHp = bMon.maxHp ?? target.maxHp;
-    target.stats = clone(bMon.stats ?? target.stats);
+    const own = bMon.preTransform || bMon; // a transformed Ditto goes home as itself
+    target.stats = clone(own.stats ?? target.stats);
     target.status = bMon.status ?? null;
     target.sleepTurns = bMon.sleepTurns ?? 0;
     target.toxCounter = bMon.toxCounter ?? 0;
     // Items knocked off / swapped in battle come back afterwards (Gen 5+); used berries stay used.
     target.heldItem = bMon.battleOrigItem !== undefined ? bMon.battleOrigItem : (bMon.heldItem ?? null);
-    if (Array.isArray(bMon.moves)) {
-      target.moves = bMon.moves.map((slot) => {
+    if (Array.isArray(own.moves)) {
+      target.moves = own.moves.map((slot) => {
         const { slug, pp, maxPp } = slot.mimicOriginal || slot;
         return { slug, pp, maxPp };
       });
@@ -631,11 +699,16 @@ function pullNewStatsIntoBattleMon(regionState, battle) {
     if (!src) continue;
     bMon.level = src.level;
     bMon.exp = src.exp;
-    bMon.stats = clone(src.stats);
+    if (bMon.preTransform) {
+      bMon.preTransform.stats = clone(src.stats);
+      bMon.preTransform.moves = clone(src.moves);
+      bMon.stats.hp = src.stats?.hp;
+    } else bMon.stats = clone(src.stats);
     if (src.evs) bMon.evs = clone(src.evs);
     bMon.maxHp = src.maxHp;
     bMon.hp = src.hp;
     bMon.happiness = src.happiness;
+    if (bMon.preTransform) continue;
     // Preserve a temporary Mimic slot through an intervening level-up.
     const old = bMon.moves;
     bMon.moves = clone(src.moves).map((slot, i) =>
@@ -696,8 +769,13 @@ function moveEffectiveness(db, battle, defSideName, moveType) {
   return getTypeEffectiveness(moveType, types, db.rules);
 }
 
+/** Species data of what the Pokémon looks like now (a transformed Ditto, Castform in the rain). */
+function looksOf(db, key) {
+  return db?.pokedex?.battleForms?.[key] || getSpecies(db, key);
+}
+
 function weightOf(db, mon) {
-  return getSpecies(db, mon?.key)?.weightKg ?? 30;
+  return looksOf(db, mon?.looksKey || mon?.key)?.weightKg ?? 30;
 }
 
 function positiveStages(stages, keys = ['atk', 'def', 'spa', 'spd', 'spe', 'acc', 'eva']) {
@@ -1374,6 +1452,13 @@ function restoreTemporaryChanges(mon) {
   for (const [i, slot] of mon.moves.entries()) {
     if (slot.mimicOriginal) mon.moves[i] = slot.mimicOriginal;
   }
+  if (mon.preTransform) {
+    Object.assign(mon, mon.preTransform);
+    delete mon.preTransform;
+  }
+  delete mon.looksKey;
+  delete mon.looksShiny;
+  delete mon.types;
 }
 
 function clearAilment(mon, sideName, battle, events) {
@@ -1415,6 +1500,7 @@ function switchInMon(db, battle, sideName, idx, events, text, { ability = true }
   pushEvent(events, battle, { type: 'switch', side: sideName, value: idx, hp: mon.hp, maxHp: mon.maxHp, text });
   syncNeutralizingGas(db, battle, events);
   if (ability) applySwitchInAbility(db, battle, sideName, events);
+  syncForecast(db, battle, events);
   resolveHealingWish(side, sideName, mon, battle, events);
   applyEntryHazards(db, battle, sideName, events);
 }
@@ -1580,7 +1666,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       const target = getActive(battle, recipient);
       const ability = move.slug === 'worry-seed' ? 'insomnia' : recipient === attSideName ? defender.ability : attacker.ability;
       if (!ability || target.ability === ability || target.ability === 'multitype' ||
-          ['multitype', 'trace', 'neutralizing-gas', 'flower-gift'].includes(ability)) return fail();
+          UNCOPYABLE.has(ability)) return fail();
       if (target.originalMoveAbility === undefined) target.originalMoveAbility = target.suppressedAbility || target.ability || null;
       delete target.suppressedAbility;
       target.ability = ability;
@@ -1592,6 +1678,8 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       applySwitchInAbility(db, battle, recipient, events);
       return true;
     }
+    case 'transform':
+      return transformInto(db, battle, attSideName, events) || fail();
     case 'gastro-acid':
       if (vsFoe()) return true;
       if (!(defender.ability || defender.suppressedAbility) || defender.ability === 'multitype') return fail();
@@ -2984,6 +3072,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
   if (battle.outcome) return true;
 
   syncNeutralizingGas(db, battle, events);
+  syncForecast(db, battle, events);
   const pActive = getActive(battle, 'player');
   const eActive = getActive(battle, 'enemy');
 
@@ -3405,6 +3494,7 @@ function statusMoveUseless(db, battle, m) {
   if (vsFoe && pv.substituteHp > 0 && !(m.flags || []).includes('bypasssub') && !(m.flags || []).includes('sound')) return true;
   if (vsFoe && (m.flags || []).includes('powder') && pTypes.includes('grass')) return true;
   switch (m.slug) {
+    case 'transform': return Boolean(enemy.preTransform || player.preTransform || pv.substituteHp > 0 || pv.semiInvuln);
     case 'laser-focus': return eS.volatile.laserFocus > 0;
     case 'gastro-acid': return !player.ability || player.ability === 'multitype';
     case 'toxic-thread': return isStatusImmune(db, player, 'psn', pTypes) && (pS.stages.spe || 0) <= -6;
@@ -3511,6 +3601,7 @@ function scoreEnemyMove(db, battle, entry, tier, ctx) {
   }
 
   if (statusMoveUseless(db, battle, m)) return -100;
+  if (m.slug === 'transform') return 90;
   // Healing
   if (m.heal || m.slug === 'rest' || HEAL_MOVES_WEATHER.has(m.slug) || m.slug === 'swallow' || m.slug === 'wish') {
     if (hpRatio < 0.35) return tier >= 2 ? 130 : 95;
@@ -4241,6 +4332,7 @@ export function createBattle(db, opts = {}) {
   for (const s of order) {
     applySwitchInAbility(db, battle, s, introEvents);
   }
+  syncForecast(db, battle, introEvents);
   battle.introEvents = introEvents;
 
   if (regionState) {

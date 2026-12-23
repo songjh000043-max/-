@@ -1,4 +1,4 @@
-/** Release 406: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종. 데이터·그림·진화·새 특성과 기술의 효과. */
+/** Release 406: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종. 데이터·그림·진화·새 특성과 기술의 효과. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, computeDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -16,13 +16,14 @@ const species = db.pokedex.species;
 
 const NEW = `구구 피죤 피죤투 꼬렛 레트라 깨비참 뚜벅쵸 냄새꼬 라플레시아 디그다 닥트리오 발챙이 슈륙챙이 강챙이 모다피 우츠동 우츠보트 쥬쥬 쥬레곤 셀러 파르셀
   또가스 쏘드라 시드라 별가사리 아쿠스타 루주라 라프라스 미뇽 신뇽 망나뇽 레디바 레디안 페이검 아리아도스 초라기 랜턴 아르코 왕구리 침바루 킹드라 뽀뽀라 비구술 비나방
-  볼비트 네오비트 샤프니아 샤크니아 고래왕자 고래왕 선인왕 밤선인 가재군 가재장군 어둠대신 다크펫 대굴레오 씨레오 씨카이저 시라칸 사랑동이`.split(/\s+/);
+  볼비트 네오비트 샤프니아 샤크니아 고래왕자 고래왕 선인왕 밤선인 가재군 가재장군 어둠대신 다크펫 대굴레오 씨레오 씨카이저 시라칸 사랑동이
+  나옹 페르시온 푸푸린 푸린 푸크린 플러시 마이농 메타몽 캐스퐁`.split(/\s+/);
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
-test('61종 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
-  expect(NEW).toHaveLength(61);
+test('70종 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
+  expect(NEW).toHaveLength(70);
   expect(NEW.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(294);
+  expect(Object.keys(species)).toHaveLength(303);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   const fields = Object.keys(species[25]);
   for (const name of NEW) {
@@ -57,17 +58,20 @@ test('61종 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다'
 test('진화 전부: 원작 레벨과 돌, 통신교환 종은 다른 통신교환 종처럼 도구를 쓴다', () => {
   const LEVEL = `구구 18 피죤|피죤 36 피죤투|꼬렛 20 레트라|깨비참 20 깨비드릴조|뚜벅쵸 21 냄새꼬|디그다 26 닥트리오|발챙이 25 슈륙챙이|모다피 21 우츠동|쥬쥬 34 쥬레곤|또가스 35 또도가스|쏘드라 32 시드라
     |미뇽 30 신뇽|신뇽 55 망나뇽|레디바 18 레디안|페이검 22 아리아도스|초라기 27 랜턴|뽀뽀라 30 루주라|비구술 22 비나방|샤프니아 30 샤크니아|고래왕자 40 고래왕|선인왕 32 밤선인|가재군 30 가재장군
-    |어둠대신 37 다크펫|대굴레오 32 씨레오|씨레오 44 씨카이저`.split('|').map((r) => r.trim().split(' '));
+    |어둠대신 37 다크펫|대굴레오 32 씨레오|씨레오 44 씨카이저|나옹 28 페르시온`.split('|').map((r) => r.trim().split(' '));
   const ITEM = `냄새꼬 leaf-stone 라플레시아|냄새꼬 sun-stone 아르코|슈륙챙이 water-stone 강챙이|슈륙챙이 kings-rock 왕구리|우츠동 leaf-stone 우츠보트|셀러 water-stone 파르셀|시드라 dragon-scale 킹드라
-    |별가사리 water-stone 아쿠스타`.split('|').map((r) => r.trim().split(' '));
+    |별가사리 water-stone 아쿠스타|푸린 moon-stone 푸크린`.split('|').map((r) => r.trim().split(' '));
   let edges = 0;
   for (const name of [...NEW]) edges += new Set(byName[name].evolutions.map((e) => e.toKey)).size;
-  expect(edges).toBe(LEVEL.length + ITEM.length);
+  expect(edges).toBe(LEVEL.length + ITEM.length + 1); // 푸푸린은 친밀도
   const goes = (key, level) => getLevelUpEvolutionCandidates(db, { key, level, moves: [] }, { hour: 12 }).map((x) => x.toKey);
   for (const [from, lv, to] of LEVEL) {
     expect(goes(byName[from].key, +lv), `${from} Lv.${lv}`).toEqual([byName[to].key]);
     expect(goes(byName[from].key, lv - 1), `${from} Lv.${lv - 1}`).toEqual([]);
   }
+  const baby = (happiness) => getLevelUpEvolutionCandidates(db, { key: byName['푸푸린'].key, level: 10, moves: [], happiness }, { hour: 12 }).map((x) => x.toKey);
+  expect([baby(160), baby(159)]).toEqual([[byName['푸린'].key], []]);
+  expect(db.items['moon-stone'].effectKo).toContain('푸린');
   for (const [from, slug, to] of ITEM) {
     const mon = createMon(db, byName[from].key, 40);
     expect(getUsableEvoTargets(db, mon, slug).map((t) => t.toKey), from).toEqual([byName[to].key]);
@@ -92,6 +96,19 @@ test('알: 새 종은 자기 계열의 첫 모습으로 태어나고 네오비�
     return rs.daycare.egg?.speciesKey;
   });
   expect(kinds).toEqual([byName['볼비트'].key, byName['네오비트'].key]);
+});
+
+test('메타몽을 맡기면 무성별도 알을 낳고, 메타몽끼리와 알미발견은 낳지 못한다', () => {
+  const egg = (a, b = '132') => getDaycareCompatibility(db, { daycare: { slots: [a, b].map((key) => ({ mon: createMon(db, key, 30) })) } }).eggSpeciesKey;
+  for (const [from, to] of [['페르시온', '나옹'], ['코일', '코일'], ['푸크린', '푸푸린'], ['마나피', '피오네'], ['피오네', '피오네'], ['캐스퐁', '캐스퐁']]) {
+    expect(egg(byName[from].key), from).toBe(byName[to].key);
+    expect(egg('132', byName[from].key), from).toBe(byName[to].key);
+  }
+  expect(egg('rotom-heat')).toBe('479');
+  expect([egg('132'), egg('174'), egg('493')]).toEqual([null, null, null]);
+  const rs = { party: [], daycare: { slots: [{ mon: createMon(db, '132', 30, { gender: null }) }, { mon: createMon(db, '81', 30) }], egg: null, stepCounter: 0 } };
+  tickDaycareProgress(db, rs, null, 4, { rng: () => 0 });
+  expect(rs.daycare.egg?.speciesKey).toBe('81');
 });
 
 test('시작의방은 새 종을 세지 않아 이미 열린 저장이 그대로 열려 있다', () => {
@@ -280,12 +297,120 @@ test('셸블레이드·고드름떨구기·왕의징표석의 확률, 해수스�
   expect(higher.B.hp).toBe(400);
 });
 
+const GYARADOS = { key: '130', nickname: '갸라도스', ability: 'intimidate', moves: ['waterfall', 'dragon-dance'], stats: { hp: 400, atk: 250, def: 90, spa: 60, spd: 110, spe: 130 } };
+const ditto = (over = {}) => ({ key: '132', nickname: '메타몽', ability: 'limber', moves: ['transform'], ...over });
+
+test('변신: 모습·타입·능력치(HP 빼고)·단계·특성·기술 5번을 따라 하고, 저장되는 포켓몬은 그대로다', () => {
+  const d = duel(ditto(), { ...GYARADOS, shiny: true, moves: ['dragon-dance', 'waterfall'] });
+  d.foe.stages.atk = 2;
+  const res = d.use();
+  const form = res.events.find((e) => e.type === 'form');
+  expect(form).toMatchObject({ side: 'player', from: '132', fromShiny: false, value: '130', shiny: true });
+  expect(form.text).toContain('갸라도스로 변신했다!');
+  expect(d.A).toMatchObject({ key: '132', looksKey: '130', looksShiny: true, types: ['water', 'flying'], ability: 'intimidate', maxHp: 400 });
+  expect(d.A.stats).toEqual({ ...GYARADOS.stats, hp: 400 });
+  expect(d.A.moves).toEqual([{ slug: 'dragon-dance', pp: 5, maxPp: 5 }, { slug: 'waterfall', pp: 5, maxPp: 5 }]);
+  expect(d.me.stages.atk).toBe(2);
+  expect(d.me.volatile.typeOverride).toEqual(['water', 'flying']);
+  expect(d.log.join()).toContain('위협');
+  const own = d.rs.party[0];
+  const saved = () => [own.key, own.stats.atk, own.ability, own.moves.map((m) => m.slug).join(), own.looksKey, own.preTransform];
+  expect(saved()).toEqual(['132', 100, 'limber', 'transform', undefined, undefined]);
+  expect(own.moves[0].pp).toBe(19);
+  d.use(1);
+  expect(d.A.moves[1].pp).toBe(4);
+  expect(d.B.hp).toBeLessThan(400);
+  expect(saved()).toEqual(['132', 100, 'limber', 'transform', undefined, undefined]);
+  Object.assign(d.A, { hp: 400 });
+  d.B.hp = 1;
+  d.use(1);
+  expect(d.battle.outcome).toBe('win');
+  expect(saved()).toEqual(['132', own.stats.atk, 'limber', 'transform', undefined, undefined]);
+  expect(own.stats.atk).toBeLessThan(200);
+});
+
+test('변신은 물러나면 풀리고, 이미 변신했거나 대타출동·숨은 상대에게는 실패한다', () => {
+  const real = Math.random;
+  Math.random = () => 0.5;
+  try {
+    const rs = { party: [fighter(ditto({ uid: 'd' })), fighter({ uid: 'x' })], bag: {} };
+    const battle = createBattle(db, { kind: 'wild', regionState: rs, wildMon: fighter({ uid: 'foe', ...GYARADOS, moves: ['splash'] }) });
+    stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs);
+    const mon = battle.playerSide.team[0];
+    expect(mon.looksKey).toBe('130');
+    stepBattle(db, battle, { type: 'switch', partyIdx: 1 }, rs);
+    expect(battle.playerSide.activeIdx).toBe(1);
+    expect(mon).toMatchObject({ key: '132', ability: 'limber', moves: [{ slug: 'transform', pp: 19 }] });
+    expect(mon.stats.atk).toBe(100);
+    expect([mon.looksKey, mon.types, mon.preTransform]).toEqual([undefined, undefined, undefined]);
+  } finally { Math.random = real; }
+  for (const block of ['substitute', 'dig', 'transformed']) {
+    const d = duel(ditto(), { ...GYARADOS, stats: { ...GYARADOS.stats, spe: 10 } });
+    if (block === 'substitute') d.foe.volatile.substituteHp = 50;
+    if (block === 'dig') d.foe.volatile.semiInvuln = 'dig';
+    if (block === 'transformed') d.B.preTransform = { stats: d.B.stats, moves: d.B.moves, ability: d.B.ability };
+    d.use();
+    expect(d.A.looksKey, block).toBeUndefined();
+  }
+});
+
+test('괴짜: 나오자마자 변신하고, 야생 메타몽도 변신하며, 잡으면 메타몽으로 들어온다', () => {
+  const imposter = duel(ditto({ ability: 'imposter' }), GYARADOS);
+  expect(imposter.battle.introEvents.some((e) => e.type === 'form' && e.value === '130')).toBe(true);
+  expect(imposter.A.ability).toBe('intimidate');
+  const wild = duel({ ...GYARADOS, moves: ['splash'] }, ditto({ status: 'slp' }));
+  wild.B.status = null;
+  wild.use();
+  expect(wild.B.looksKey).toBe('130');
+  wild.rs.bag = { 'master-ball': 1 };
+  wild.act({ type: 'ball', itemSlug: 'master-ball' });
+  expect(wild.battle.outcome, wild.log.join('/')).toBe('caught');
+  const got = wild.rs.party[1];
+  expect([got.key, got.ability, got.moves.map((m) => m.slug).join(), got.stats.atk, got.looksKey, got.preTransform, got.types]).toEqual(['132', 'limber', 'transform', 100, undefined, undefined, undefined]);
+  // 특성을 베끼는 기술은 괴짜와 기분파를 옮기지 못한다.
+  const trace = duel({ ability: 'trace' }, { key: '351', ability: 'forecast' });
+  expect(trace.A.ability).toBe('trace');
+});
+
+test('기분파: 날씨 따라 모습과 타입이 바뀌고, 날씨가 끝나거나 물러나면 돌아온다', () => {
+  for (const [move, form, type] of [['sunny-day', 'castform-sunny', 'fire'], ['rain-dance', 'castform-rainy', 'water'], ['snowscape', 'castform-snowy', 'ice'], ['hail', 'castform-snowy', 'ice']]) {
+    if (!db.moves[move]) continue;
+    const d = duel({ key: '351', nickname: '캐스퐁', ability: 'forecast', moves: [move, 'splash'] }, {});
+    d.use();
+    expect([d.A.looksKey, d.A.types.join(), d.me.volatile.typeOverride.join()], move).toEqual([form, type, type]);
+    expect(existsSync(new URL(`assets/${db.pokedex.battleForms[form].sprites.front}`, ROOT))).toBe(true);
+    for (let i = 0; i < 6; i += 1) d.use(1);
+    expect([d.A.looksKey, d.A.types, d.me.volatile.typeOverride], move).toEqual([undefined, undefined, null]);
+    expect(d.rs.party[0].looksKey).toBeUndefined();
+  }
+  const sand = duel({ key: '351', ability: 'forecast', moves: ['sandstorm'] }, {});
+  sand.use();
+  expect(sand.A.looksKey).toBeUndefined();
+  const lost = duel({ key: '351', ability: 'forecast', moves: ['rain-dance', 'splash'] }, {});
+  lost.use();
+  expect(lost.A.looksKey).toBe('castform-rainy');
+  lost.A.ability = null;
+  lost.use(1);
+  expect(lost.A.looksKey).toBeUndefined();
+});
+
+test('바꿔치기는 도구를 맞바꾸고, 자기장조작은 플러스·마이너스에게 통한다', () => {
+  const d = duel({ key: '53', moves: ['switcheroo'], heldItem: 'leftovers' }, { heldItem: 'kings-rock' });
+  d.use();
+  expect([d.A.heldItem, d.B.heldItem]).toEqual(['kings-rock', 'leftovers']);
+  for (const [ability, up] of [['plus', 1], ['minus', 1], ['none', 0]]) {
+    const m = duel({ ability, moves: ['magnetic-flux'] }, {});
+    m.use();
+    expect([m.me.stages.def, m.me.stages.spd], ability).toEqual([up, up]);
+  }
+});
+
 /* ---- 화면 ---- */
 
 const PORT = process.env.PK_PORT || '4173';
 const SHOTS = process.env.PK_SHOTS_DIR;
 
-test('화면: 앞·뒤·아이콘 61종이 모두 그려지고 전국도감이 금방 열린다', async ({ page }) => {
+test('화면: 앞·뒤·아이콘 70종이 모두 그려지고 전국도감이 금방 열린다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`http://127.0.0.1:${PORT}/v2/games/pokemon/data/regions.json`);
   const keys = NEW.map((n) => byName[n].key);
@@ -320,7 +445,7 @@ test('화면: 앞·뒤·아이콘 61종이 모두 그려지고 전국도감이 �
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(294);
+  expect(out.rows).toBe(303);
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);
