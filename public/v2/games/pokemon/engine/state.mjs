@@ -17,7 +17,7 @@ import { normalizeUnderground } from './underground.mjs';
 import { normalizeFrontier } from './frontier.mjs';
 import { normalizeBattlezone } from './battlezone.mjs';
 import { normalizeBattleground } from './battleground.mjs';
-import { normalizeResort } from './resort.mjs';
+import { normalizeResort, normalizeRibbons } from './resort.mjs';
 
 export const PC_BOX_COUNT = 18;
 export const PC_BOX_CAPACITY = 30;
@@ -233,6 +233,7 @@ function normalizeMonMeta(mon) {
   mon.ivs = normalizeStatBlock(mon.ivs, IV_MAX);
   mon.evs = normalizeEvs(mon.evs);
   if (mon.heldItem === undefined) mon.heldItem = null;
+  mon.ribbons = normalizeRibbons(mon.ribbons);
   return mon;
 }
 

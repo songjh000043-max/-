@@ -2,6 +2,7 @@ import { STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
 import { SAFARI_MAX_LV, SAFARI_MIN_LV, SAFARI_PLACE, SAFARI_RARES, SAFARI_ZONES } from '../engine/safari.mjs';
+import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
 import { HONEY_COMMON, HONEY_MAX_LV, HONEY_MIN_LV, HONEY_RARE, honeyTrees, MUNCHLAX_KEY, MUNCHLAX_TREES } from '../engine/honey.mjs';
 
 function evolutionLine(db, parent, rule) {
@@ -49,6 +50,10 @@ function buildIndex(db) {
     const honeyLv = `(Lv.${HONEY_MIN_LV}~${HONEY_MAX_LV})`;
     for (const [key] of [...HONEY_COMMON, ...HONEY_RARE]) add(key, `달콤한꿀 나무 · 신오 ${trees}곳 ${honeyLv}`);
     add(MUNCHLAX_KEY, `달콤한꿀 나무 · ${trees}곳 중 ${MUNCHLAX_TREES}그루에서만 아주 드물게 ${honeyLv}`);
+  }
+  for (const key of new Set(POND_TABLE.map((p) => p.key))) {
+    const rows = POND_TABLE.filter((p) => p.key === key);
+    add(key, `연못 낚시 · ${RESORT_PLACE} (Lv.${Math.min(...rows.map((p) => p.minLv))}~${Math.max(...rows.map((p) => p.maxLv))})`);
   }
   for (const item of Object.values(db.items || {})) {
     if (item.fossilSpecies) add(item.fossilSpecies, `화석 복원 · 무쇠시티 (${item.nameKo}, Lv.20)`);

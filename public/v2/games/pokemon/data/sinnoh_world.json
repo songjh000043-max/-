@@ -380,8 +380,13 @@
    "subtitleKo": "배틀존의 휴양지",
    "mapId": "RESORT_AREA",
    "mapImage": "maps/fly_map.png",
-   "hasCenter": false,
-   "facilities": [],
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "villa",
+    "ribbon_syndicate",
+    "resort_pond"
+   ],
    "stageIds": []
   }
  ],
