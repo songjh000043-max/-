@@ -214,6 +214,7 @@ const SPEED_STORY_HOLD = Object.freeze({
   need_starter: '파트너 포켓몬을 골라 주세요',
   need_answer: '마박사의 질문에 답해 주세요',
 });
+const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
 const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
@@ -292,12 +293,18 @@ export async function mount(host, api) {
     }
   };
 
+  /** Where the player stands right now: a line about something belongs to the place it happened at. */
+  const placeKey = () => {
+    const rs = getRegionState();
+    return [save.currentRegion, rs.currentFlyId || rs.stageId, rs.currentFlyId ? '' : rs.stageProgress?.enteredAt ?? ''].join('|');
+  };
+
   // Short alerts stay inside the game (top of the stage, or of an open game modal): the site toast
   // sits at the bottom of the screen and covered the buttons on phones.
   const toast = (msg) => {
     if (!msg || disposed) return;
     try {
-      stageUI.notify(String(msg), { container: modalOpen && activeModal?.isConnected ? activeModal : null });
+      stageUI.notify(String(msg), { place: placeKey(), container: modalOpen && activeModal?.isConnected ? activeModal : null });
     } catch {
       if (api?.toast) api.toast(String(msg));
     }
@@ -313,13 +320,32 @@ export async function mount(host, api) {
     try {
       const disc = item.startsWith('tm-') && db.moves[item.slice(3)];
       const src = icon || (disc ? discIcon(disc.type) : item ? getItemIcon(db.items?.[item] || item) : '');
-      stageUI.announce(String(text), { icon: src || '', stay });
+      stageUI.announce(String(text), { icon: src || '', stay, place: placeKey() });
     } catch {
       toast(text);
     }
   };
   /** `○○을 / ○○를 손에 넣었다!` (with `N개를` for more than one). */
-  const gotItemLine = (nameKo, qty = 1, prefix = '') => `${prefix}${qty > 1 ? `${nameKo} ${qty}개를` : withJosa(nameKo, '을', '를')} 손에 넣었다!`;
+  const gotItemLine = (nameKo, qty = 1, prefix = '') => gotLine([qty > 1 ? `${nameKo} ${qty}개` : nameKo], prefix);
+  /** `발전소키와 달콤한꿀 10개를 손에 넣었다!` */
+  const gotLine = (names, prefix = '') => {
+    const last = withJosa(names.at(-1), '을', '를');
+    const rest = names.slice(0, -1).map((n, i, all) => (i === all.length - 1 ? withJosa(n, '과', '와') : `${n},`));
+    return `${prefix}${[...rest, last].join(' ')} 손에 넣었다!`;
+  };
+  /** Everything received at once in one line; a new one starts where two lines of the smallest box are full. */
+  function announceItems(items, prefix = '') {
+    const nameOf = (it) => (it.qty > 1 ? `${it.nameKo} ${it.qty}개` : it.nameKo);
+    const groups = [];
+    for (const it of items) {
+      const group = groups.at(-1);
+      if (group && gotLine([...group, it].map(nameOf), prefix).length <= GOT_LINE_MAX) group.push(it);
+      else groups.push([it]);
+    }
+    for (const group of groups) {
+      announce(gotLine(group.map(nameOf), prefix), { item: (group.find((it) => db.items?.[it.slug]?.icon) || group[0]).slug });
+    }
+  }
 
   const world = () => db.world || null;
   const makeMon = (key, level, opts) => createMon(db, key, level, opts);
@@ -364,9 +390,7 @@ export async function mount(host, api) {
 
   /** Road item pickups returned by advanceStage. */
   function showRoadFinds(adv) {
-    for (const it of adv?.roadItems || []) {
-      announce(gotItemLine(it.nameKo, it.qty, '길가에서 '), { item: it.slug });
-    }
+    announceItems(adv?.roadItems || [], '길가에서 ');
     if (adv?.hiddenItem) {
       const hid = adv.hiddenItem;
       announce(gotItemLine(hid.nameKo, hid.qty, '다우징 반응! 숨은 도구 '), { item: hid.slug });
@@ -870,11 +894,8 @@ export async function mount(host, api) {
     if (!unlocked) return;
     // Items first (handed over in the scene), then the badge and what it opens.
     if (Array.isArray(unlocked.rewards)) {
-      for (const r of unlocked.rewards) {
-        if (!r?.slug) continue;
-        const qty = Math.max(1, Math.floor(Number(r.qty) || 1));
-        announce(gotItemLine(itemNameKo(db, r.slug), qty), { item: r.slug });
-      }
+      announceItems(unlocked.rewards.filter((r) => r?.slug)
+        .map((r) => ({ slug: r.slug, nameKo: itemNameKo(db, r.slug), qty: Math.max(1, Math.floor(Number(r.qty) || 1)) })));
     }
     for (const gift of unlocked.gifts || []) announce(gift.msg);
     if (unlocked.badge) {
@@ -1039,6 +1060,7 @@ export async function mount(host, api) {
   function renderCurrentView({ instant = false } = {}) {
     if (disposed) return;
     const rs = getRegionState();
+    stageUI.dropEventsElsewhere(placeKey());
     updateHeader();
     scheduleSpeedRun(SPEED_RETRY_MS); // points kept while a story was read
 
@@ -1535,6 +1557,7 @@ export async function mount(host, api) {
       return;
     }
     if (enterGym && getStageProgressSummary(db, rs).visit?.gym) enterVisit(db, rs);
+    stageUI.dropEventsElsewhere(placeKey());
     greetAtHome(rs);
     tickDaycare(rs, 1);
     busy = true;
@@ -2852,6 +2875,7 @@ export async function mount(host, api) {
             }
             pushDevHistory('공중날기');
             rs.currentFlyId = res.flyId;
+            stageUI.dropEventsElsewhere(placeKey());
             greetAtHome(rs);
             closeModal();
             busy = true;

@@ -176,6 +176,35 @@ test('적 건물과 유적 안에는 포켓몬센터가 없고, 나가면 그 �
   expect(guide(flown)).toBe('장막시티 갤럭시단 창고로 돌아가 조무래기를 마저 이기세요 · 1/2');
 });
 
+test('이동 문은 신오 지도의 방위를 가리키고, 양쪽 문은 서로 반대 방향이다', () => {
+  const opposite = { north: 'south', east: 'west', northeast: 'southwest', northwest: 'southeast', forward: 'back' };
+  for (const [a, b] of Object.entries(opposite)) opposite[b] = a;
+  const STEP = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0], northeast: [1, -1], northwest: [-1, -1], southeast: [1, 1], southwest: [-1, 1] };
+  const spots = Object.fromEntries([...json('sinnoh_map_info').places, ...json('sinnoh_map_info').terrain].map((p) => [p.id, p.rect]));
+  // How far b's box lies off a's on the town map; 0 where they overlap.
+  const gap = (a, b, i) => Math.max(0, b[i] - (a[i] + a[i + 2])) - Math.max(0, a[i] - (b[i] + b[i + 2]));
+  // Route 208 is drawn below the mountain; its cave mouth is on the west end.
+  const bent = ['MT_CORONET ROUTE_208'];
+  let checked = 0;
+  for (const [id, gates] of Object.entries(w.gates)) {
+    for (const g of gates) {
+      const name = `${id} → ${g.to} ${g.direction}`;
+      const back = (w.gates[g.to] || []).filter((x) => x.to === id);
+      for (const x of back) expect(opposite[g.direction], `${name} / ${x.direction}`).toBe(x.direction);
+      const [from, to] = [w.stageToMapId[id], w.stageToMapId[g.to]];
+      if (from === to || !spots[from] || !spots[to]) continue;
+      // A neighbour on the map has a compass direction; only doors back out of a cave or off a boat do without.
+      if (back.length) expect(Object.keys(STEP), name).toContain(g.direction);
+      if (!STEP[g.direction] || bent.includes([from, to].sort().join(' '))) continue;
+      const [dx, dy] = [gap(spots[from], spots[to], 0), gap(spots[from], spots[to], 1)];
+      const [sx, sy] = STEP[g.direction];
+      expect(sx * dx + sy * dy, `${name} (${dx}, ${dy})`).toBeGreaterThanOrEqual(0);
+      checked += 1;
+    }
+  }
+  expect(checked).toBeGreaterThan(80);
+});
+
 /** A rev 7 save: the two new steps did not exist. */
 const old = (id, stageProgress, extra = {}) => normalizeRegionState({
   ...save(id), storyRev: 7, stageProgress, completedStages: before(id).filter((x) => ![DOOR, MEADOW, ROAD].includes(x)), ...extra,
@@ -434,6 +463,64 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     expect(errors).toEqual([]);
   });
 }
+
+test('화면: 받은 도구는 한 줄로 말하고, 자리를 떠나면 남은 알림은 나오지 않는다', async ({ page }) => {
+  const ui = await open(page, { width: 390, height: 844 });
+  const line = page.locator('.pk-evt-line');
+  const lastWord = async () => {
+    await ui.show(save(MEADOW, MEADOW, { stageProgress: { ...READ, trainerIdx: 2, afterDialogueIdx: 3, scenes: { 'trainer:0': 99 } } }));
+    await page.evaluate(() => { window.__pkFastAnim = false; });
+    // The first tap finishes the line, the second one goes on.
+    await expect(async () => {
+      if (!await line.isVisible()) await page.locator('.pk-dialogue').click();
+      await expect(line).toBeVisible({ timeout: 400 });
+    }).toPass();
+  };
+  await lastWord();
+  await expect(line).toContainText('발전소키와 달콤한꿀 10개를 손에 넣었다!');
+  await ui.shot('n1-items');
+  // Walking out with the line still open.
+  await ui.travel(TOWN);
+  await expect(page.locator('.pk-location, .pk-header-place').first()).toContainText('꽃향기마을');
+  await page.waitForTimeout(500);
+  await expect(line).toBeHidden();
+  await ui.shot('n2-left');
+  for (const id of [ROAD, DOOR, WORKS]) {
+    // The name card of a new place takes the first press.
+    await expect(async () => {
+      if ((await ui.region()).stageId !== id) await ui.gate(id).click({ timeout: 500 });
+      expect((await ui.region()).stageId).toBe(id);
+    }).toPass();
+    await page.waitForTimeout(400);
+    await expect(line).toBeHidden();
+  }
+  // Lines waiting behind another one are gone as well, by Fly too.
+  await ui.show(save('ch05_hearthome_intro', ETERNA, { hms: ['cut', 'fly'], bag: {}, visitedFlyIds: ['JUBILIFE_CITY', 'ETERNA_CITY'] }));
+  await lastWord();
+  await page.evaluate(async () => {
+    const state = window.__pkDebug.getState();
+    state.regions.sinnoh.currentFlyId = 'JUBILIFE_CITY';
+    await window.__pkDebug.setState(state);
+  });
+  await expect(line).toBeHidden();
+  // What an arrival brings is still said there.
+  await ui.show(save('ch04_galactic_eterna', ETERNA));
+  await ui.travel(ROAD);
+  await expect(line).toContainText('나무를 베었다!');
+});
+
+test('화면: 화살표는 다녀온 뒤에도 뒤집히지 않는다', async ({ page }) => {
+  const ui = await open(page, { width: 390, height: 844 });
+  const turn = (id) => ui.gate(id).locator('.pk-gate-arrow').evaluate((n) => n.style.rotate);
+  await ui.show(save('ch10_lake_verity', 'ch01_starter_pick'));
+  await expect(ui.gate('ch01_sandgem_lab')).toHaveClass(/is-return/);
+  expect(await turn('ch01_sandgem_lab')).toBe('0deg');
+  await ui.shot('n3-201');
+  await ui.show(save('ch05_hearthome_intro', ETERNA));
+  expect(await turn('ch04_galactic_eterna')).toBe('0deg');
+  await ui.travel('ch04_galactic_eterna');
+  expect(await turn(ETERNA)).toBe('180deg');
+});
 
 test('화면: 갤럭시단 장소마다 나가는 버튼이 하나의 모양으로 있고, 다녀오면 이어진다', async ({ page }) => {
   test.setTimeout(240000);

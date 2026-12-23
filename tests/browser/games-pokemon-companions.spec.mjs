@@ -282,3 +282,48 @@ test('화면: 나중에 가겠다고 하면 한마디 듣고 같은 부탁을 �
     await expect.poll(async () => { await page.keyboard.press('Enter'); return line(); }).toBeGreaterThan(at0);
   }
 });
+
+test('화면: 모미의 회복과 선물은 그 자리에서만 말하고, 숲을 나서면 따라오지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = false;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), { isAdmin: false, toast() {}, points: { balance: () => 0, spend: () => false, onChange: () => () => {} } });
+  });
+  const show = (rs) => page.evaluate(async (over) => {
+    const s = window.__pkDebug.getState();
+    s.currentRegion = 'sinnoh';
+    s.regions.sinnoh = over;
+    await window.__pkDebug.setState(s);
+  }, rs);
+  const line = page.locator('.pk-evt-line');
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const walk = async (id) => {
+    await expect(async () => {
+      if ((await region()).stageId !== id) await page.locator(`[data-pk-gate="${id}"]`).click({ timeout: 500 });
+      expect((await region()).stageId).toBe(id);
+    }).toPass();
+    await page.waitForTimeout(500);
+    // Only what the new place itself brings (`영원시티가 타운맵에 새로 적혔다!`) may be said there.
+    expect(await line.isVisible() ? await line.innerText() : '').not.toMatch(/모미|회복|평온의방울/);
+  };
+  const FOREST = 'ch04_eterna_forest';
+  const rs = at(FOREST, { stageProgress: { dialogueIdx: 99, trainerIdx: 1, afterScene: 'partner:1', wildNeed: 1 } });
+  rs.party[0].hp = 1;
+  await show(rs);
+  await expect(line).toContainText('모미가 포켓몬들을 모두 회복시켜 주었다!');
+  await walk('rt_route_205');
+  // The parting gift, with its line still open on the way out.
+  const last = story.getStage(db, FOREST).afterDialogues.length - 1;
+  await show(at(FOREST, { stageProgress: { dialogueIdx: 99, trainerIdx: 99, afterDialogueIdx: last } }));
+  await expect(async () => {
+    if (!await line.isVisible()) await page.locator('.pk-dialogue').click({ timeout: 500 });
+    await expect(line).toContainText('평온의방울', { timeout: 400 });
+  }).toPass();
+  expect((await region()).stageId).toBe(FOREST);
+  await walk('ch04_eterna_gym');
+  await expect(line).toContainText('영원시티');
+});
