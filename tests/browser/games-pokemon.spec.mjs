@@ -3256,14 +3256,18 @@ test('Pokémon ferry: Canalave round trip, saved progress, library, arrival even
   // Walking into a place with a rumour never covers it: the rumour is one more button.
   await page.locator('[data-pk-gate="ch01_sandgem_lab"]').click();
   await expect.poll(async () => (await read()).stageId).toBe('ch01_sandgem_lab');
-  await expect(page.locator('[data-pk-gate="pg_phione"]')).toBeEnabled();
+  await expect(page.locator('[data-pk-gate="pg_oak_letter"]')).toBeEnabled();
   await expect(page.locator('[data-pk-modal="arrival"]')).toHaveCount(0);
   await page.locator('[data-pk-gate="ch01_route_202"]').click();
   await expect.poll(async () => (await read()).stageId).toBe('ch01_route_202');
   await page.locator('[data-pk-gate="ch01_sandgem_lab"]').click();
   await page.locator('[data-pk-gate="pg_oak_letter"]').click();
   await expect.poll(async () => (await read()).stageId).toBe('pg_oak_letter');
-  await set({ stageId: 'ch01_route_202', currentFlyId: 'CANALAVE_CITY' });
+  // The warm current (Phione) is out at sea on Route 220.
+  await set({ stageId: 'rt_route_220', hms: ['fly', 'surf'] });
+  await expect(page.locator('[data-pk-gate="pg_phione"]')).toBeEnabled();
+  await expect(page.locator('[data-pk-modal="arrival"]')).toHaveCount(0);
+  await set({ stageId: 'ch01_route_202', hms: ['fly'], currentFlyId: 'CANALAVE_CITY' });
   await outbound.click();
   await expect.poll(async () => (await read()).stageId).toBe('ch09_iron_island');
 });
