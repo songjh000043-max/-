@@ -5,7 +5,7 @@ import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/sta
 import { getDaycareCompatibility } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import { ROTOM_FORMS } from '../../public/v2/games/pokemon/engine/gifts.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { SAFARI_RARES, SAFARI_ZONES } from '../../public/v2/games/pokemon/engine/safari.mjs';
+import { SAFARI_RARES, SAFARI_WATER, SAFARI_ZONES } from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { HONEY_COMMON, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from '../../public/v2/games/pokemon/engine/honey.mjs';
 import { TREASURES } from '../../public/v2/games/pokemon/engine/underground.mjs';
 import { createMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -48,7 +48,7 @@ function seeds(open) {
   }
   const facilities = new Set(db.world.towns.filter((t) => t.stageIds.some((id) => open.has(id))).flatMap((t) => t.facilities));
   for (const g of db.world.gifts) if (g.stageId ? open.has(g.stageId) : facilities.has(g.facility)) add(g.key, `선물 ${g.id}`);
-  if (facilities.has('safari')) for (const key of [...SAFARI_ZONES.flat().map(([k]) => k), ...SAFARI_RARES]) add(key, '사파리');
+  if (facilities.has('safari')) for (const key of [...SAFARI_ZONES.flat().map(([k]) => k), ...Object.values(SAFARI_WATER).flat().map(([k]) => k), ...SAFARI_RARES]) add(key, '사파리');
   if (honeyTrees(db).some((t) => open.has(t.stageId))) {
     for (const key of [...HONEY_COMMON, ...HONEY_RARE].map(([k]) => k).concat(MUNCHLAX_KEY)) add(key, '꿀나무');
   }

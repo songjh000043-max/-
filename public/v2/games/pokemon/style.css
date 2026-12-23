@@ -2547,6 +2547,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* Narrow game window: a second row instead of names cut at the edge */
 .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip { flex-wrap: wrap; overflow: visible; }
 .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-items { display: contents; }
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-meta { flex: 0 1 auto; flex-wrap: wrap; }
 
 .game-host[data-game="pokemon"] .pk-dev-row { grid-column: 1 / -1; display: flex; gap: 6px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-dev-row .pk-btn-dev { flex: 1 1 0; min-height: 40px; padding: 4px 10px; font-size: 13px; }
@@ -2621,6 +2622,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
     /* No height for a second row: the strip scrolls sideways */
     .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
     .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-items { display: flex; }
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-meta { flex: none; flex-wrap: nowrap; }
   }
 }
 
