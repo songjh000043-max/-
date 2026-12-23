@@ -2382,6 +2382,8 @@ test('home keeps the same parts in the same place: folder 학습 buttons in list
  await page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'&&a.effect?.target?.closest?.('#main')));await page.waitForTimeout(150); /* boxes glide in from the list */
  const box=await page.locator('.deckgrid .decktile').evaluateAll(a=>a.map(t=>{const r=t.getBoundingClientRect(),y=s=>Math.round(t.querySelector(s).getBoundingClientRect().top-r.top);return{top:Math.round(r.top),height:Math.round(r.height),star:y('[data-action="star"]'),starX:Math.round(t.querySelector('[data-action="star"]').getBoundingClientRect().left-r.left),bar:y('.progress-track,.no-cards'),button:y('.studybuttons>*')}}));
  for(const k of ['top','height','star','starX','bar','button'])expect([k,...new Set(box.map(b=>b[k]))]).toHaveLength(2);
+ /* and the counts on the box buttons take the widest count's room, so the centred labels (▶ 폴더 전체 학습 …) begin at the same x in every box */
+ const counts=await page.locator('.foldergrid:not(.library-list) .folder-study small').evaluateAll(a=>a.map(e=>Math.round(e.getBoundingClientRect().width)));expect(counts).toHaveLength(2);expect(counts[0]).toBe(counts[1]);
 });
 test('search: Enter in the empty field opens the filters alone; nothing is listed until one is picked (2026-12-23)',async({page})=>{
  await open(page);await seedState(page,{decks:[plainDeck('d','덱 하나'),plainDeck('e','덱 둘')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나'),plainCard('c3','e','다')],ratings:{c1:'missed',c3:'missed'}});

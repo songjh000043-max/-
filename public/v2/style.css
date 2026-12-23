@@ -2931,6 +2931,14 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
  .foldergrid.library-list .folder-buttons .folder-missed small{min-width:calc(var(--fm-n,0)*1ch + min(1em,var(--fm-n,0)*1em))}
  .foldergrid.library-list .folder-buttons .folder-missed small:empty{margin-left:min(3px,var(--fm-n,0)*3px)}
 }
+/* boxes: the count keeps the widest count's room there too, so the centred label begins at the same x in every box of a column (and 오답 복습 without a count stays in line) */
+:is(.foldergrid,.deckgrid):not(.library-list) :is(.folder-study,.folder-missed,.studybuttons>.study-main,.studybuttons>.review-red) small{display:inline-block;text-align:right;font-variant-numeric:tabular-nums}
+.foldergrid:not(.library-list) .foldertile .folder-study small{min-width:calc(var(--fs-n,0)*1ch + 1em)}
+.foldergrid:not(.library-list) .foldertile .folder-missed small{min-width:calc(var(--fm-n,0)*1ch + min(1em,var(--fm-n,0)*1em))}
+.foldergrid:not(.library-list) .foldertile .folder-missed small:empty{margin-left:min(3px,var(--fm-n,0)*3px)}
+.deckgrid:not(.library-list) .studybuttons>.study-main small{min-width:calc(var(--ds-n,0)*1ch + 1em)}
+.deckgrid:not(.library-list) .studybuttons>.review-red small{min-width:calc(var(--dm-n,0)*1ch + min(1em,var(--dm-n,0)*1em))}
+.deckgrid:not(.library-list) .studybuttons>.review-red small:empty{margin-left:calc(min(4px,var(--dm-n,0)*4px) - 4px)}
 /* phones show no counts: ▶ 학습 and ✓ 완료 take the same room, so the bars before them end together */
 @media(max-width:850px){.foldergrid.library-list .foldertile .folder-buttons>.folder-study{min-width:58px}.foldergrid.library-list .folder-buttons .folder-missed small:empty{display:none}}
 /* list rows (computer): the title and counts stay put while the bar + buttons slide; the title gives way with … (user 2026-12-19) */
