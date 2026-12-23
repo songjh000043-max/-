@@ -859,12 +859,16 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(speedModal).toBeHidden();
   await expect(speed).toBeChecked();
   await expect(page.locator('#pointsChip b')).toHaveText('0 P');
-  await expect.poll(async () => (await region()).completedStages).toContain('ch02_route_203');
-  await expect.poll(async () => (await region()).party.length).toBeGreaterThan(beforeSpeed.party.length);
+  // The run goes on after this road, so the lead (HP 1 before it) may well be down again when it is read last.
+  let healed = false;
+  await expect.poll(async () => {
+    const rs = await region();
+    healed ||= rs.party[0].hp > 1;
+    return [healed, rs.completedStages.includes('ch02_route_203'), rs.party.length > beforeSpeed.party.length];
+  }, { intervals: [100] }).toEqual([true, true, true]);
   const afterSpeed = await region();
   expect(afterSpeed.pointsSpent - beforeSpeed.pointsSpent
     - (afterSpeed.playTurns - beforeSpeed.playTurns)).toBeGreaterThanOrEqual(5);
-  expect(afterSpeed.party[0].hp).toBeGreaterThan(1);
   await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
   expect(await page.evaluate(() => window.__pkSpeedModalCheck())).toEqual([]);
 
@@ -887,6 +891,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
 
+  // Lines the speed run left waiting (a lost battle, items) take the first taps.
+  const waiting = page.locator('.pk-evt-line');
+  while (await waiting.isVisible()) await waiting.click();
   const mobileShots = process.env.PK_MOBILE_SHOTS_DIR || '';
   const quick = (name) => page.locator('.pk-quick-menu').getByRole('button', { name, exact: true });
   const close = (modal) => modal.getByRole('button', { name: '닫기', exact: true }).first();
