@@ -3810,3 +3810,86 @@ html,body{overscroll-behavior-y:none}
 .attachment-queue .import-summary{padding:0;white-space:nowrap}
 .fix-steps .ai-step[data-step="1"] .ai-body{flex:1}
 @media(max-width:600px){.fix-item dl{grid-template-columns:minmax(0,1fr);gap:1px;margin-left:27px}.fix-item dd+dt{margin-top:7px}.attachment-queue .resultrow{flex-wrap:wrap}.fix-steps textarea{font-size:16px}.unified-tools>.ai-fix-open{display:none!important}}
+
+/* ── 타이머 (timer.mjs, 2026-12-23 사용자 '덱을 리스트에 올리고 덱마다 몇 분 걸렸는지, 목표 시간이면 한 덱당 몇 분') ── */
+.timer-acts{gap:8px;flex-wrap:nowrap}
+.timer-summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px 26px;margin:12px 0 14px;padding:14px 18px}
+.timer-goal{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.tg-label{display:inline-flex;align-items:center;gap:6px;margin-right:4px;font-size:13px;font-weight:700;color:var(--muted)}
+.tg-label svg{width:16px;height:16px}
+.tg-field{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;color:var(--ink)}
+.tg-field input{width:62px;height:40px;min-height:40px;margin:0;padding:0 10px;text-align:right;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.tg-field input::-webkit-outer-spin-button,.tg-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.timer-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tf-cell{display:grid;align-content:start;gap:2px;min-width:0;padding:1px 16px;border-left:1px solid var(--line)}
+.tf-cell>span{font-size:12px;font-weight:600;color:var(--muted)}
+.tf-cell>strong{font-size:19px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tf-cell>small{font-size:12px;line-height:1.4;color:var(--muted)}
+.tf-cell.over>strong,.tf-cell.over>small{color:var(--bad)}
+.tf-none{font-style:normal;font-weight:500;color:var(--muted)}
+.timer-list{padding:0;overflow:hidden}
+.timer-row{--tr-go:calc(84px + var(--tr-n,3)*7px);display:grid;grid-template-columns:24px minmax(0,1fr) var(--tr-go) 232px 34px 34px;align-items:center;gap:0 12px;min-height:58px;padding:6px 10px 6px 14px;border-top:1px solid var(--line)}
+.timer-row:first-child{border-top:0}
+.tr-no{font-size:12px;font-weight:700;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.tr-name{display:grid;gap:1px;min-width:0}
+.tr-name h3{margin:0;font-size:15px;font-weight:700;line-height:1.35}
+.tr-name small{font-size:12px;line-height:1.35;color:var(--muted)}
+.tr-go{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:30px;min-height:30px;padding:0 10px;border-radius:10px;font-size:12.5px;white-space:nowrap}
+.tr-go small{margin-left:auto;font-size:11px;font-weight:700;opacity:.92;font-variant-numeric:tabular-nums}
+span.tr-go{justify-content:flex-start}
+.tr-time{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tr-bar{flex:1;min-width:30px;height:6px;border-radius:99px;background:var(--sub);overflow:hidden}
+.tr-bar i{display:block;height:100%;border-radius:inherit;background:var(--ink)}
+.tr-time b{min-width:5ch;font-size:15px;font-weight:800;text-align:right}
+.tr-time small{min-width:7.5ch;font-size:12px;font-weight:600;color:var(--muted)}
+.tr-time.over b{color:var(--bad)}
+.tr-time.over .tr-bar i{background:var(--bad)}
+.timer-row .tr-done svg{width:19px;height:19px;stroke-width:2.2}
+.timer-row .tr-done.on svg{width:24px;height:24px;padding:4px;border-radius:50%;background:var(--ink);color:var(--surface)}
+.timer-row.is-done .tr-name h3,.timer-row.is-done .tr-time b{color:var(--muted)}
+.timer-row .tr-remove svg{width:18px;height:18px}
+.timer-list.is-empty{padding:0}
+.timer-empty{display:grid;justify-items:center;gap:14px}
+.timer-empty p{margin:0;line-height:1.65}
+.study-timer{flex:none;display:inline-flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 11px 0 9px!important;border-radius:999px;border:1.5px solid var(--line);background:var(--sub);color:var(--ink);box-shadow:none;font-size:12.5px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.study-timer svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.study-timer small{font-size:11.5px;font-weight:600;color:var(--muted)}
+.study-timer.over b{color:var(--bad)}
+.study-timer.paused{opacity:.55}
+.summary-acts>.timer-next{gap:6px}
+.summary-acts>.timer-next .tn-word{flex:none}
+.summary-acts>.timer-next .tn-name{min-width:0;font-weight:600;opacity:.9}
+#timerPickFind{width:100%;margin:0 0 2px}
+.timer-pick{max-height:52dvh;margin-top:10px}
+.timer-pick [hidden]{display:none!important}
+.tp-folder{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:4px 4px 0 calc(4px + var(--d,0)*18px);font-size:13px;cursor:pointer}
+.tp-folder:first-child{margin-top:0}
+.tp-folder svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.tp-folder small{font-size:12px;font-weight:500;color:var(--muted)}
+.tp-folder input,.tp-deck input{flex:none;margin:0}
+.tp-group{display:grid;gap:6px}
+.tp-deck{margin-left:calc(var(--d,0)*18px)}
+.tp-deck.tp-had{opacity:.6;cursor:default}
+.tp-count{margin:0}
+@media(max-width:850px){
+.timer-summary{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}
+.timer-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0}
+.tf-cell:nth-child(odd){padding-left:0;border-left:0}
+.tg-field input{height:44px;min-height:44px}
+.timer-row{grid-template-columns:22px var(--tr-go) minmax(0,1fr) 44px 44px;grid-template-areas:"no name name done remove" "no go time time time";gap:4px 6px;padding:8px 4px 12px 10px}
+.timer-row>.tr-no{grid-area:no;align-self:start;margin-top:4px}
+.timer-row>.tr-name{grid-area:name}
+.timer-row>.tr-done{grid-area:done}
+.timer-row>.tr-remove{grid-area:remove}
+.timer-row>.tr-go{grid-area:go;height:36px;min-height:36px}
+.timer-row>.tr-time{grid-area:time;padding-right:10px}
+}
+/* a narrow computer window: the goal sits above the figures, and the rows drop the bar so the deck name keeps its room */
+@media(min-width:851px) and (max-width:1180px){
+.timer-summary{grid-template-columns:minmax(0,1fr)}
+.tf-cell:first-child{padding-left:0;border-left:0}
+.timer-row{grid-template-columns:24px minmax(0,1fr) var(--tr-go) 136px 34px 34px}
+.timer-row .tr-bar{display:none}
+}
+/* a phone's top row is short: the time alone, so the deck name keeps its room */
+@media(max-width:600px){.study-timer{gap:0;padding:0 9px!important;font-size:12.5px}.study-timer svg,.study-timer small{display:none}}

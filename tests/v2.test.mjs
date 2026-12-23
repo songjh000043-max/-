@@ -923,3 +923,80 @@ test('PDF 문제지 정답 맨 뒤에: the questions carry no answer, the answer
  const html=printSheetHTML(s,g,{back:true}),at=html.indexOf('정답 · 해설'),q=html.slice(0,at),a=html.slice(at);assert.ok(at>0);for(const x of ['why1','Hidden','Zed','pq-key','pq-a"'])assert.ok(!q.includes(x),x);for(const x of ['Q1','Q2','D2'])assert.ok(q.includes(x),x);
  assert.equal((q.match(/<i style=/g)||[]).length,2);assert.match(q,/<\/i><i style="[^"]*">\?<\/i>/);for(const x of ['②','why1','Hidden','Zed','D1','D2'])assert.ok(a.includes(x),x);
  const plain=printSheetHTML(s,g);assert.ok(plain.indexOf('why1')<plain.indexOf('Q2'));assert.ok(!plain.includes('pq-solo'))});
+
+// ── 타이머 (timer.mjs, 2026-12-23) ── one module for the whole process: every test takes its own account key
+const timerSetup=async key=>{const mem=new Map();globalThis.localStorage={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)};
+ const T=await import('../public/v2/timer.mjs');T.setAccount(key);return{T,mem,saved:(k=key)=>JSON.parse(mem.get('dc-timer:'+k))}};
+test('타이머 plan: average per deck, what is left, and the pace for the decks not finished',async()=>{
+ const {T}=await timerSetup('t-plan'),min=60000,five=(ms=0,done=0)=>Array.from({length:5},(_,i)=>({id:'d'+i,ms,done:i<done}));
+ let p=T.plan(five(10*min,2),90*min);assert.deepEqual(p,{n:5,open:3,done:2,doneMs:20*min,goal:90*min,spent:50*min,avg:18*min,left:40*min,pace:40*min/3});
+ p=T.plan(five(10*min),0);assert.equal(p.avg,0);assert.equal(p.pace,0);assert.equal(p.left,0);assert.equal(p.spent,50*min);
+ p=T.plan(five(10*min,5),90*min);assert.equal(p.open,0);assert.equal(p.pace,0);assert.equal(p.left,40*min);
+ p=T.plan(five(20*min,1),90*min);assert.equal(p.left,-10*min);assert.equal(p.pace,0);
+ p=T.plan([],90*min);assert.equal(p.avg,0);assert.equal(p.pace,0);assert.equal(p.left,90*min);
+});
+test('타이머 clock and span formats',async()=>{
+ const {T}=await timerSetup('t-format');
+ for(const [ms,want] of [[0,'0:00'],[999,'0:00'],[65000,'1:05'],[3599000,'59:59'],[3725000,'1:02:05'],[-5,'0:00'],[NaN,'0:00']])assert.equal(T.clock(ms),want);
+ for(const [ms,want] of [[0,'0초'],[40000,'40초'],[59600,'59초'] /* like the clock, never ahead of the time really spent */,[60000,'1분'],[750000,'12분 30초'],[1500000,'25분'],[3600000,'1시간'],[6120000,'1시간 42분']])assert.equal(T.span(ms),want);
+});
+test('타이머 list: add once, remove and reset with their way back, goal limit, one list per account, broken storage',async()=>{
+ const {T,mem,saved}=await timerSetup('t-store'),ids=()=>T.items().map(x=>x.id);
+ assert.deepEqual(T.items(),[]);assert.equal(T.add(['a','b','b','',null,'c']),3);assert.equal(T.add(['a','c']),0);assert.deepEqual(ids(),['a','b','c']);
+ {const v=saved();v.items[1].ms=5000;mem.set('dc-timer:t-store',JSON.stringify(v));T.setAccount('t-other');T.setAccount('t-store')} // time as it was saved (only the clock adds time)
+ assert.equal(T.entry('b').ms,5000);assert.equal(T.setDone('b',true),true);assert.equal(T.setDone('b',true),false);assert.equal(T.setDone('zzz',true),false);
+ const back=T.remove('b');assert.deepEqual(ids(),['a','c']);assert.equal(T.has('b'),false);assert.deepEqual(saved().items.map(x=>x.id),['a','c']);assert.equal(T.remove('b'),null);
+ back();back();assert.deepEqual(ids(),['a','b','c']);assert.deepEqual(T.entry('b'),{id:'b',ms:5000,done:true});assert.deepEqual(saved().items[1],{id:'b',ms:5000,done:true});
+ assert.equal(T.setGoal(T.GOAL_MAX+60000),true);assert.equal(T.goal(),T.GOAL_MAX);T.setGoal(-1);assert.equal(T.goal(),0);T.setGoal(5400000);assert.equal(T.setGoal(5400000),false);
+ const before=structuredClone(saved());
+ const undo=T.reset(false);assert.deepEqual(saved(),{v:1,goal:5400000,items:['a','b','c'].map(id=>({id,ms:0,done:false}))});undo();assert.deepEqual(saved(),before);assert.deepEqual(T.items(),before.items);
+ const undoAll=T.reset(true);assert.deepEqual(T.items(),[]);assert.equal(T.goal(),5400000);undoAll();assert.deepEqual(saved(),before);
+ // another account: its own list, and the first one is untouched
+ T.setAccount('t-store-2');assert.deepEqual(T.items(),[]);assert.equal(T.goal(),0);T.add(['z']);assert.deepEqual(saved('t-store-2').items.map(x=>x.id),['z']);assert.deepEqual(saved(),before);
+ T.setAccount('t-store');assert.deepEqual(T.items(),before.items);assert.equal(T.goal(),5400000);
+ assert.equal(T.add(['d'],new Set(['a','c','d'])),1);assert.deepEqual(ids(),['a','c','d']);
+ // unreadable or odd data never throws
+ mem.set('dc-timer:t-bad','{oops');T.setAccount('t-bad');assert.deepEqual(T.items(),[]);assert.equal(T.goal(),0);
+ mem.set('dc-timer:t-odd',JSON.stringify({goal:'x',items:[null,{id:3},{id:'a',ms:-4},{id:'a',ms:9},{id:'b',ms:1.6,done:1}]}));T.setAccount('t-odd');
+ assert.equal(T.goal(),0);assert.deepEqual(T.items(),[{id:'a',ms:0,done:false},{id:'b',ms:2,done:true}]);
+});
+test('타이머 beat: the time between two beats goes to the deck that was on screen, cut where the screen changes, capped, and stops when idle',async()=>{
+ const {T,saved}=await timerSetup('t-beat');let now=1000000,cur=null;T.add(['a','b']);T.startClock(()=>cur,{now:()=>now});
+ const pass=dt=>{now+=dt;return T.beat()},see=id=>{cur=id;T.beat()} /* the app beats whenever it draws */,ms=id=>T.entry(id).ms;
+ try{
+  // a run just started gets nothing of the time before it
+  assert.equal(pass(900),null);see('a');assert.equal(ms('a'),0);assert.equal(pass(1000).id,'a');pass(700);assert.equal(ms('a'),1700);
+  pass(T.BEAT_CAP+60000);assert.equal(ms('a'),1700+T.BEAT_CAP); // the computer slept
+  // leaving: the last part of a second is counted at the moment of the change, and saved at once
+  now+=400;see(null);assert.equal(ms('a'),3600);assert.equal(saved().items[0].ms,3600);assert.equal(pass(1000),null);see('not-listed');assert.equal(pass(1000),null);assert.equal(ms('a'),3600);assert.equal(ms('b'),0);
+  // a card of another deck comes up (폴더 학습): the time up to the change is the first deck's
+  see('a');now+=300;see('b');pass(1000);assert.equal(ms('a'),3900);assert.equal(ms('b'),1000);
+  T.touch();now+=T.IDLE_MS;T.beat();assert.equal(ms('b'),1000+T.BEAT_CAP);assert.equal(T.idle(),false); // exactly at the limit still counts
+  assert.equal(pass(1),null);assert.equal(T.idle(),true);assert.equal(pass(1000),null);assert.equal(ms('b'),2500);
+  T.touch();pass(1000);assert.equal(ms('b'),3500);
+  T.flush();assert.deepEqual(saved().items,[{id:'a',ms:3900,done:false},{id:'b',ms:3500,done:false}]);
+  // changing the account writes the unsaved time to the old one first
+  pass(1000);T.setAccount('t-beat-2');assert.equal(saved().items[1].ms,4500);assert.equal(pass(1000),null);
+ }finally{T.startClock(()=>null,{now:()=>performance.now()})}
+});
+// 2026-12-23 review: a window that was studying wrote its old copy of the list back over what another window had changed; 실행 취소 after the account changed wrote into the other account
+test('타이머: another window\'s change is kept, a way back never crosses accounts, and undoing a reset keeps what came after it',async()=>{
+ const {T,mem,saved}=await timerSetup('t-two');let now=5000000;T.add(['a','b']);T.startClock(()=>'a',{now:()=>now});T.beat();
+ try{
+  now+=1000;T.beat();now+=1000;T.beat();assert.equal(T.entry('a').ms,2000); // 2s counted here, not saved yet
+  // the other window: a deck added, the goal set, b ticked
+  {const v=saved();v.goal=3600000;v.items.push({id:'c',ms:0,done:false});v.items[1].done=true;mem.set('dc-timer:t-two',JSON.stringify(v))}
+  T.flush();assert.deepEqual(saved(),{v:1,goal:3600000,items:[{id:'a',ms:2000,done:false},{id:'b',ms:0,done:true},{id:'c',ms:0,done:false}]});
+  assert.deepEqual(T.items().map(x=>x.id),['a','b','c']);assert.equal(T.goal(),3600000);
+  // seconds counted for a deck the other window removed meanwhile are dropped, nothing else changes
+  now+=1000;T.beat();{const v=saved();v.items=v.items.filter(x=>x.id!=='a');mem.set('dc-timer:t-two',JSON.stringify(v))}T.flush();assert.deepEqual(saved().items.map(x=>x.id),['b','c']);
+  // 실행 취소 pressed after the account changed: the other account's list is left alone
+  const back=T.remove('b'),undo=T.reset(false);T.setAccount('t-two-b');T.add(['z']);back();undo();assert.deepEqual(saved('t-two-b').items,[{id:'z',ms:0,done:false}]);
+  T.setAccount('t-two');assert.deepEqual(T.items().map(x=>x.id),['c']);
+  // undoing a reset: the old times come back on top of what was done since — a deck added and seconds studied after it stay
+  {const v=saved();v.items=[{id:'c',ms:60000,done:true},{id:'d',ms:30000,done:false}];mem.set('dc-timer:t-two',JSON.stringify(v));T.setAccount('t-x');T.setAccount('t-two')}
+  const undo2=T.reset(false);T.add(['e']);T.setGoal(7200000);T.startClock(()=>'d',{now:()=>now});T.beat();now+=1000;T.beat();undo2();
+  assert.deepEqual(saved(),{v:1,goal:7200000,items:[{id:'c',ms:60000,done:true},{id:'d',ms:31000,done:false},{id:'e',ms:0,done:false}]});
+  const undo3=T.reset(true);T.add(['f']);undo3();assert.deepEqual(saved().items.map(x=>x.id),['c','d','e','f']); // emptied rows return to their places, the deck added since follows
+ }finally{T.startClock(()=>null,{now:()=>now})}
+});

@@ -53,6 +53,8 @@ const steps={
  search:async p=>{await p.locator('#globalSearch').fill('근');await p.waitForTimeout(900)},
  favorites:async p=>{await nav(p,'favorites')},
  trash:async p=>{await nav(p,'trash')},
+ timer:async p=>{await nav(p,'timer');await p.locator('[data-action="timer-pick"]:visible').first().click();await p.waitForTimeout(400);for(const b of await p.locator('#modalBody [data-pick-folder]').all())await b.check();for(const b of await p.locator('#modalBody [data-pick-deck]').all())await b.check().catch(()=>{});await p.locator('#modalOK').click();await p.waitForTimeout(400);await p.locator('#timerGoalM').fill('90');await p.locator('#timerGoalM').blur();await p.waitForTimeout(300)},
+ 'timer-pick':async p=>{await nav(p,'timer');await p.locator('[data-action="timer-pick"]:visible').first().click();await p.waitForTimeout(500)},
  settings:async p=>{await nav(p,'settings')},
  shared:async p=>{await nav(p,'shared')},
  'deck-edit':async p=>{await openDeck(p)},
