@@ -952,12 +952,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 
 /* Deck tile: one main study button (resumes where you stopped), a small restart icon, wrong-answer review. */
 .decktile .studybuttons{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
-.decktile .studybuttons.has-restart{grid-template-columns:minmax(0,1.5fr) 40px minmax(0,1fr)}
-.decktile .studybuttons .study-restart{padding:0!important;color:var(--sky-ink);background:var(--sky-soft);border-color:color-mix(in srgb,var(--sky) 45%,var(--line));box-shadow:0 0 0 transparent}
-.decktile .studybuttons .study-restart svg{width:17px;height:17px}
 .drag-ghost .studybuttons{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
-.drag-ghost .studybuttons.has-restart{grid-template-columns:minmax(0,1.5fr) 40px minmax(0,1fr)}
-@media(max-width:600px){.library-list .decktile .studybuttons.has-restart{grid-template-columns:minmax(0,1.5fr) 34px minmax(0,1fr)}}
 
 /* Study heading: position doubles as the card-navigator button. */
 .study-jump-open{display:inline-flex;align-items:center;gap:6px;min-height:36px!important;padding:4px 12px 4px 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-weight:800;box-shadow:0 0 0 transparent}
@@ -2766,7 +2761,6 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .library-list .decktile .study-drawer>button{flex:0 0 auto;max-width:none;min-height:32px;height:32px;padding:0 13px;font-size:13px;border-radius:10px;gap:5px;white-space:nowrap}
 .library-list .decktile .study-drawer>button strong{font-weight:800}
 .library-list .decktile .study-drawer>button small{font-size:11px;opacity:.85}
-.library-list .decktile .study-drawer>.study-restart{background:var(--surface);border:1.5px solid var(--line);color:var(--ink)}
 .library-list .decktile>.study-drawer{transform:none!important}
 @media(max-width:600px){.library-list .decktile .study-drawer{gap:5px}.library-list .decktile .study-drawer>button{flex:1 1 auto;min-width:0;padding:0 7px;font-size:12.5px;overflow:hidden}.library-list .decktile .study-drawer>button{text-overflow:ellipsis}.library-list .decktile .study-drawer>.review-red small{display:none}}
 .library-list :is(.decktile,.foldertile) .studybuttons{justify-content:flex-end}
