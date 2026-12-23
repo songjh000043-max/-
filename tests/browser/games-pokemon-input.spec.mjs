@@ -131,17 +131,19 @@ const measure = (page, scope = '') => page.evaluate((scope) => {
   const boxTop = pane ? pane.getBoundingClientRect().top : 0;
   const rr = root.getBoundingClientRect();
   // Site chrome on top of the game: anything fixed/sticky outside the game that overlaps its box.
+  const CLIPS = '.pk-bag-list, .pk-controls-slot.is-scroll, .pk-road-strip, .pk-road-trainers-list';
   const covered = [];
   for (const n of root.querySelectorAll('button, .pk-dialogue, .pk-stage')) {
     if (!vis(n)) continue;
     const r = n.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
-    // Scrolled out of its own area inside the game (the buttons area, a chip strip): not covered.
-    const clip = n.closest('.pk-controls-slot.is-scroll, .pk-road-strip, .pk-road-trainers-list');
-    if (clip && clip !== n) {
-      const c = clip.getBoundingClientRect();
-      if (r.top < c.top - 1 || r.bottom > c.bottom + 1 || r.left < c.left - 1 || r.right > c.right + 1) continue;
+    // Scrolled out of its own area inside the game (the buttons area, the bag, a chip strip): not covered.
+    let cut = false;
+    for (let c = n.parentElement?.closest(CLIPS); c && !cut; c = c.parentElement?.closest(CLIPS)) {
+      const b = c.getBoundingClientRect();
+      cut = r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1;
     }
+    if (cut) continue;
     for (const [x, y] of [[r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2]]) {
       if (x < 0 || x > innerWidth) continue;
       const hit = document.elementFromPoint(x, y);
