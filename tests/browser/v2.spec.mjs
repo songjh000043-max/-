@@ -2345,6 +2345,16 @@ test('search: ▶ 학습 studies only the cards found, or only the ticked ones, 
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();await expect(page.locator('.summary-view')).toContainText('검색 결과 학습');
  await page.locator('.summary-view [data-action="study-exit"]').click();await expect(page.locator('.search-head h1')).toBeVisible();await expect(q).toHaveValue('수색');await expect(go).toHaveText('▶ 학습 3장');
 });
+test('every list page has its title in the same place and the same buttons beside it (2026-12-23)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','덱 하나')],cards:[{...plainCard('c1','d','가'),star:true},plainCard('c2','d','나')]});
+ const look=()=>page.evaluate(()=>{const h=document.querySelector('#main h1').getBoundingClientRect(),b=document.querySelector('#main .select-toggle'),c=b&&getComputedStyle(b),r=document.querySelector('.resultrow');return{h:[h.left,Math.round(h.top*10)/10,Math.round(h.height*10)/10],b:b&&[Math.round(b.getBoundingClientRect().height),c.fontSize,c.borderRadius],star:r&&Math.round(r.querySelector('[data-action="star"]').getBoundingClientRect().left),header:Math.round(document.querySelector('header').getBoundingClientRect().height)}});
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await page.setViewportSize({width,height});await navTo(page,'home');await expect(page.locator('.home-heading')).toBeVisible();await page.waitForTimeout(300);const home=await look();
+  const at=async()=>{await page.waitForTimeout(400);const v=await look();expect(v.h).toEqual(home.h);expect(v.header).toBe(home.header);if(v.b)expect(v.b).toEqual(home.b);return v};
+  for(const r of ['shared','trash','settings']){await navTo(page,r);await at()}
+  await navTo(page,'favorites');const fav=await at();await page.locator('#globalSearch').fill('가');await expect(page.locator('.search-results .resultrow')).toHaveCount(1);expect((await at()).star).toBe(fav.star);await page.locator('#clearSearch').click();
+ }
+});
 test('search: Enter in the empty field opens the filters alone; nothing is listed until one is picked (2026-12-23)',async({page})=>{
  await open(page);await seedState(page,{decks:[plainDeck('d','덱 하나'),plainDeck('e','덱 둘')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나'),plainCard('c3','e','다')],ratings:{c1:'missed',c3:'missed'}});
  const q=page.locator('#globalSearch'),rows=page.locator('.resultrow');await q.click();await q.press('Enter');await expect(page.locator('.search-results')).toHaveText('필터를 고르면 모아 볼 수 있어요');await expect(rows).toHaveCount(0);await expect(page.locator('.search-study')).toHaveCount(0);
