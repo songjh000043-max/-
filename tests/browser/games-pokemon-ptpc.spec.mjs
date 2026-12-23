@@ -109,12 +109,13 @@ test('6×5 박스, 모드마다 다른 머리 색, 벽지 0건, 신오 PC와 전
   const columns = await Promise.all(['.pk-pcx-cardslot', '.pk-pcx-main', '.pk-pcx-party'].map(async (q) => (await pc.locator(q).boundingBox()).x));
   expect(columns).toEqual([...columns].sort((a, b) => a - b));
 
-  const head = panel.locator('.pk-modal-head');
+  // The title bar is the common one; the line under the mode row carries the mode's colour.
+  const row = panel.locator('.pk-pcx-top');
   for (const [id, color] of [['move', 'rgb(216, 80, 64)'], ['items', 'rgb(216, 152, 40)'], ['multi', 'rgb(40, 152, 216)']]) {
     if (id !== 'move') await tool(id).click();
     await expect(panel).toHaveAttribute('data-pk-pc-tool-mode', id);
     await expect(tool(id)).toHaveAttribute('aria-pressed', 'true');
-    await expect(head).toHaveCSS('background-color', color);
+    await expect(row).toHaveCSS('border-bottom-color', color);
     await shot(page, `pc-mode-${id}`);
   }
   // Escape steps back: mode first, then the window.

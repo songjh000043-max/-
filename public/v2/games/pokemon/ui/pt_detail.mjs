@@ -163,20 +163,23 @@ export function acceptsMoveDrop(data, area) {
 /** Slate title bar of the layer: ball, name, gender, level, shiny star, status · section icons · close. */
 function detailHead(db, mon, onClose) {
   const egg = isEggMon(mon);
-  const icons = egg ? [0] : [0, 2, 4, 6];
-  return el('div', { className: 'pk-mdv-head' }, [
-    ptBall(),
-    el('div', { className: 'pk-mdv-title' }, [
-      el('strong', { className: 'pk-mdv-name', text: egg ? '알' : monName(db, mon) }),
+  return el('div', { className: 'pk-modal-head pk-mdv-head' }, [
+    el('div', { className: 'pk-modal-title-wrap' }, [
+      ptBall(),
+      el('h2', { className: 'pk-modal-title', text: egg ? '알' : monName(db, mon) }),
       egg ? null : ptGender(mon.gender),
-      egg ? null : el('span', { className: 'pk-mdv-lv', text: lvText(mon) }),
+      egg ? null : el('span', { className: 'pk-modal-sub pk-mdv-lv', text: lvText(mon) }),
       egg ? null : ptShiny(mon),
       egg ? null : ptStatus(mon.status),
     ]),
-    el('span', { className: 'pk-mdv-tabs', 'aria-hidden': 'true' }, icons.map((i) => el('i', {
-      style: { backgroundImage: `url("${assetUrl('ui/summary/tabs.png')}")`, backgroundPosition: `0 ${-32 * i}px` },
-    }))),
-    ptButton('닫기', { dataset: { pkPc: 'detail-close', pkDetail: 'close' }, onClick: onClose }),
+    el('button', {
+      type: 'button',
+      className: 'pk-close-btn',
+      'aria-label': '닫기',
+      dataset: { pkPc: 'detail-close', pkDetail: 'close' },
+      text: '×',
+      onClick: onClose,
+    }),
   ]);
 }
 

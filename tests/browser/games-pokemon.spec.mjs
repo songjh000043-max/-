@@ -654,7 +654,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(dexModal).toBeVisible();
   await expect(dexModal).toContainText('신오 도감');
   await expect(dexModal.getByRole('button', { name: '전국 도감' })).toHaveCount(0);
-  await expect(dexModal).toContainText('전당 등록 후 전국 도감 해금');
+  await expect(dexModal).toContainText('전국 도감은 전당에 오르면 열려요');
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(210);
   await dexModal.locator('.pk-dexx-row.is-caught').filter({ hasText: '불꽃숭이' }).click();
   await expect(dexModal.locator('.pk-dexx-detail')).toContainText('불꽃숭이');

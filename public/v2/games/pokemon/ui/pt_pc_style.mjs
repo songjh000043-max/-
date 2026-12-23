@@ -1,45 +1,18 @@
 // Styles: 재효의 PC. Injected with the other menu styles by `ensureMenuStyles()`.
 export const PT_PC_CSS = String.raw`
-/* Window: the head and the mode row share the mode's colour. */
+/* Window: only the line under the mode row takes the mode's colour. */
 .game-host[data-game="pokemon"] .pk-modal.pk-pcx-modal {
   --pc-a: #d85040;
-  --pc-b: #b83c30;
   --pc-line: #182c38;
   width: min(1160px, 100%);
   height: min(92dvh, 780px);
   max-height: min(92dvh, 780px);
   font-size: 13px;
 }
-.game-host[data-game="pokemon"] .pk-pcx-modal[data-pk-pc-tool-mode="items"] { --pc-a: #d89828; --pc-b: #b87c18; }
-.game-host[data-game="pokemon"] .pk-pcx-modal[data-pk-pc-tool-mode="multi"] { --pc-a: #2898d8; --pc-b: #187cb8; }
+.game-host[data-game="pokemon"] .pk-pcx-modal[data-pk-pc-tool-mode="items"] { --pc-a: #d89828; }
+.game-host[data-game="pokemon"] .pk-pcx-modal[data-pk-pc-tool-mode="multi"] { --pc-a: #2898d8; }
 .game-host[data-game="pokemon"] .pk-pcx-modal [hidden] { display: none !important; }
-.game-host[data-game="pokemon"] .pk-pcx-modal > .pk-modal-head {
-  padding: 6px 8px 4px 10px;
-  border-bottom: 0;
-  background: var(--pc-a);
-}
-.game-host[data-game="pokemon"] .pk-pcx-modal > .pk-modal-head .pk-modal-title {
-  padding: 3px 14px;
-  border: 2px solid var(--pc-line);
-  border-radius: 6px;
-  background: linear-gradient(#f8f8f0 50%, #e4ecec 50%);
-  color: #283038;
-  font-size: 15px;
-  line-height: 1.4;
-  text-shadow: none;
-}
-.game-host[data-game="pokemon"] .pk-pcx-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: #203440;
-  color: #f0f8f8;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+.game-host[data-game="pokemon"] .pk-pcx-count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .game-host[data-game="pokemon"] .pk-pcx-modal > .pk-modal-body {
   padding: 0;
   gap: 0;
@@ -55,10 +28,9 @@ export const PT_PC_CSS = String.raw`
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px 10px;
-  border-bottom: 2px solid var(--pc-line);
-  background: var(--pc-a);
-  box-shadow: inset 0 -4px 0 var(--pc-b);
+  padding: 8px 8px 7px;
+  border-bottom: 3px solid var(--pc-a);
+  background: #a8c0cc;
 }
 .game-host[data-game="pokemon"] .pk-pcx-modes { display: flex; gap: 4px; min-width: 0; margin-right: auto; }
 .game-host[data-game="pokemon"] .pk-pcx-tabs { display: flex; min-width: 0; }
@@ -708,7 +680,6 @@ export const PT_PC_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pcx-layer { z-index: 3; }
 .game-host[data-game="pokemon"] .pk-pcx-layer-card { width: min(560px, 100%); max-height: 100%; overflow-y: auto; }
 .game-host[data-game="pokemon"] .pk-pcx-modal > .pk-notice {
-  top: 52px;
   border: 2px solid var(--pc-line);
   border-radius: 6px;
   background: #f8f8f8;

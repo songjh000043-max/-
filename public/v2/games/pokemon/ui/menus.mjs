@@ -1,7 +1,6 @@
 // 포켓몬 신오지방 — 오버레이 메뉴 & 모달 UI 모듈
 // Daily Cards TASTE.md 기준: 무채색·둥근 평면 카드, 1px 테두리, 다크모드 옅은 회색, 도트 스프라이트 선명하게.
 
-import { hasNationalDex } from '../engine/state.mjs';
 import {
   buyFacilityItem,
   claimFlowerBerry,
@@ -16,7 +15,6 @@ import {
 } from '../engine/story.mjs';
 import { collectDaycareEgg, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, isGiftClaimed, isRotom } from '../engine/gifts.mjs';
-import { habitatLines } from './habitats.mjs';
 import { TM_PRICE, buyMachine } from '../engine/machines.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
@@ -27,19 +25,15 @@ import {
   TYPE_COLORS,
   STAT_META,
   CATEGORY_KO,
-  assetUrl,
   el,
-  scrollChildIntoView,
   iconLock,
   makeImg,
   trainerImg,
   itemImg,
   getSpeciesMap,
   getSpecies,
-  getSinnohOrder,
   getMove,
   getItem,
-  getAbility,
   getRules,
   getTypeKo,
   typePill,
@@ -111,6 +105,9 @@ export {
 export {
   renderPokemonDetail,
 } from './pt_detail.mjs';
+export {
+  renderPokedex,
+} from './pt_dex.mjs';
 export {
   renderPCBox,
 } from './pt_pc.mjs';
@@ -478,395 +475,6 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
     ],
   });
   return backdrop;
-}
-
-// ---------------------------------------------------------------------------
-// 7. Pokedex (Sinnoh 210 + extra caught forms)
-// ---------------------------------------------------------------------------
-
-const GROWTH_KO = {
-  slow: '느림',
-  medium: '보통',
-  fast: '빠름',
-  'medium-slow': '조금 느림',
-  'slow-then-very-fast': '불규칙',
-  'fast-then-very-slow': '변동',
-};
-
-/** Official category (e.g. 어린잎포켓몬); falls back to the rarity class. */
-function dexClassKo(sp) {
-  if (sp?.genusKo) return sp.genusKo;
-  if (sp?.isMythical) return '환상의 포켓몬';
-  if (sp?.isLegendary) return '전설의 포켓몬';
-  return '일반 포켓몬';
-}
-
-function evolutionHint(db, rule) {
-  const parts = [];
-  if (rule.gender) parts.push(rule.gender === 'female' ? '암컷' : '수컷');
-  if (rule.timeOfDay) parts.push(rule.timeOfDay === 'day' ? '낮(04~20시)' : '밤(20~04시)');
-  if (rule.happiness) parts.push('친밀도 ' + rule.happiness + ' 이상');
-  if (rule.knownMove) parts.push(getMove(db, rule.knownMove).nameKo + ' 습득');
-  if (rule.heldItem) parts.push(getItem(db, rule.heldItem).nameKo + ' 지니기');
-  if (rule.partyKey) parts.push(getSpecies(db, rule.partyKey).nameKo + ' 동행');
-  if (rule.stageId) parts.push(db.story?.stages.find(s => s.id === rule.stageId)?.locationKo);
-  if (rule.trigger === 'use-item') parts.push(getItem(db, rule.item).nameKo + ' 사용');
-  else parts.push(rule.minLevel ? 'Lv.' + rule.minLevel + ' 이상' : '레벨업');
-  return parts.filter(Boolean).join(' · ');
-}
-
-/** Fallback entry for species without an official text, composed only from recorded data (types, abilities, evolution, capture rate). */
-function dexSummaryKo(db, sp) {
-  const types = (sp.types || []).map((t) => getTypeKo(db, t)).join('·');
-  const abilities = (sp.abilities || []).map((slug) => getAbility(db, slug)?.nameKo || slug).join(' / ');
-  const parts = [`${types} 타입 포켓몬.`];
-  if (abilities) parts.push(`특성은 ${abilities}.`);
-  const evos = (sp.evolutions || []).map((ev) => {
-    const to = getSpecies(db, ev.toKey)?.nameKo;
-    if (!to) return null;
-    if (ev.item) return `${withJosa(getItem(db, ev.item)?.nameKo || ev.item, '으로', '로')} ${to}`;
-    if (ev.minLevel) return `Lv.${ev.minLevel}에 ${to}`;
-    if (ev.happiness) return `친밀도가 높으면 ${to}`;
-    return `특수한 조건으로 ${to}`;
-  }).filter(Boolean);
-  parts.push(evos.length ? `${withJosa(evos.join(', '), '으로', '로')} 진화한다.` : '더 진화하지 않는다.');
-  parts.push(`포획률 ${sp.captureRate ?? '-'} · 성장 ${GROWTH_KO[sp.growthRate] || sp.growthRate || '-'}.`);
-  return parts.join(' ');
-}
-
-/** Species met or owned as shiny (`rs.shinySeen` is recorded when a shiny shows up in battle). */
-function getShinyKeys(regionState) {
-  const owned = [
-    ...getParty(regionState),
-    ...(regionState?.boxes || []).flat(),
-    ...(regionState?.activeBattle?.enemySide?.team || []),
-  ].filter((m) => m?.shiny === true).map(monKey);
-  return new Set([...(regionState?.shinySeen || []).map(String), ...owned]);
-}
-
-/** Every bundled species (232, forms included) in National Dex order; the base form comes before its other forms. */
-function getNationalOrder(db) {
-  return Object.entries(getSpeciesMap(db))
-    .map(([key, sp]) => ({ key, dexId: Number(sp?.dexId) || 9999, base: key === String(sp?.dexId) ? 0 : 1 }))
-    .sort((a, b) => a.dexId - b.dexId || a.base - b.base || a.key.localeCompare(b.key))
-    .map((e) => e.key);
-}
-
-// Session-only: the Pokédex opens on the list that was open last.
-const dexMemory = { mode: 'sinnoh' };
-
-export function renderPokedex(db, regionState, { devMode = false, onClose } = {}) {
-  const { seen, caught } = getDexSets(regionState);
-  const shinyKeys = getShinyKeys(regionState);
-  let shinyView = false;
-  const national = hasNationalDex(regionState, devMode);
-  const sinnohOrder = getSinnohOrder(db);
-  const nationalOrder = national ? getNationalOrder(db) : [];
-  let dexMode = national && dexMemory.mode === 'national' ? 'national' : 'sinnoh';
-  const keysFor = (m) => (m === 'national' ? nationalOrder : sinnohOrder);
-  let allKeys = keysFor(dexMode);
-
-  let filter = 'all';
-  let query = '';
-  let selectedKey = allKeys.find((k) => seen.has(k)) || allKeys[0] || null;
-
-  const countFor = (m) => {
-    const keys = keysFor(m);
-    return {
-      seen: keys.filter((k) => seen.has(k)).length,
-      caught: keys.filter((k) => caught.has(k)).length,
-      total: keys.length || (m === 'national' ? 232 : 210),
-    };
-  };
-  const ballUrl = `url("${assetUrl('ui/party/member_ball.png')}")`;
-  const dexLabel = (m) => (m === 'national' ? '전국 도감' : '신오 도감');
-  const subtitleFor = (m) => {
-    const c = countFor(m);
-    return `발견 ${c.seen} / ${c.total} · 포획 ${c.caught} / ${c.total}`;
-  };
-
-  const searchInput = el('input', {
-    type: 'search',
-    className: 'pk-input',
-    placeholder: '이름 또는 번호 검색 (예: 모부기, Garchomp, 1)',
-    'aria-label': '도감 검색',
-    onInput: (e) => {
-      query = e.target.value.trim().toLowerCase();
-      renderList();
-    },
-  });
-
-  const filterBar = el('div', { className: 'pk-tabs' });
-  const listEl = el('div', { className: 'pk-dexx-list' });
-  const detailEl = el('div', { className: 'pk-dexx-detail' });
-  const rowByKey = new Map();
-
-  const FILTERS = [
-    ['all', '전체'],
-    ['seen', '발견'],
-    ['caught', '포획'],
-    ['unseen', '미발견'],
-  ];
-
-  function renderFilters() {
-    filterBar.replaceChildren(...FILTERS.map(([id, label]) =>
-      el('button', {
-        type: 'button',
-        className: `pk-tab ${filter === id ? 'is-active' : ''}`,
-        text: label,
-        onClick: () => {
-          filter = id;
-          renderFilters();
-          renderList();
-        },
-      }),
-    ));
-  }
-
-  function selectKey(key, { reveal = false } = {}) {
-    rowByKey.get(selectedKey)?.classList.remove('is-selected');
-    selectedKey = key;
-    shinyView = false;
-    const row = rowByKey.get(key);
-    row?.classList.add('is-selected');
-    if (reveal && row) scrollChildIntoView(listEl, row);
-    renderDetail();
-  }
-
-  function renderDetail() {
-    detailEl.replaceChildren();
-    const key = selectedKey;
-    const sp = getSpecies(db, key);
-    if (!sp) {
-      detailEl.appendChild(el('div', { className: 'pk-empty', text: '도감 항목을 선택하세요.' }));
-      return;
-    }
-    const isCaught = caught.has(key);
-    const isSeen = seen.has(key);
-    const noText = dexMode === 'sinnoh' && sp.sinnohNo
-      ? `No.${String(sp.sinnohNo).padStart(3, '0')}`
-      : `전국 No.${String(sp.dexId).padStart(3, '0')}`;
-    const known = isSeen || isCaught;
-
-    const canShiny = known && (devMode || shinyKeys.has(String(key)));
-    const shinyOn = canShiny && shinyView;
-    const places = known ? habitatLines(db, regionState, key) : [];
-
-    const stage = el('div', { className: `pk-dexx-stage ${known && !isCaught && !shinyOn ? 'is-seen' : ''}`, dataset: { pkDexShiny: shinyOn ? '1' : null } }, [
-      shinyOn ? el('span', { className: 'pk-shiny-star pk-dexx-shinymark', 'aria-hidden': 'true', text: '★' }) : null,
-      known
-        ? fluidSprite(monSprite(db, { key, shiny: shinyOn }, 'front', 96), 'pk-dexx-big')
-        : fluidSprite(makeImg('ui/pokedex/unseen_icon.png', '미발견', { size: 64, pixel: true }), 'pk-dexx-unseen'),
-    ]);
-
-    const head = el('div', { className: 'pk-dexx-head' }, [
-      el('div', { className: 'pk-row-between', style: { gap: '6px' } }, [
-        el('span', { className: 'pk-dexx-no', text: noText }),
-        el('span', {
-          className: `pk-pill ${isCaught ? 'pk-pill-good' : ''}`,
-        }, [
-          isCaught ? el('span', { className: 'pk-ball-mark pk-px', 'aria-hidden': 'true', style: { backgroundImage: ballUrl } }) : null,
-          el('span', { text: isCaught ? '포획' : known ? '발견' : '미발견' }),
-        ]),
-      ]),
-      el('strong', { className: 'pk-dexx-name', text: known ? `${sp.nameKo}${sp.formKo ? ` (${sp.formKo})` : ''}` : '???' }),
-      el('span', { className: 'pk-xs pk-muted', text: known ? (sp.nameEn || '') : '아직 발견하지 못한 포켓몬이에요.' }),
-      el('div', { className: 'pk-row', style: { gap: '4px' } }, known ? (sp.types || []).map((t) => typePill(db, t)) : []),
-      canShiny
-        ? el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-sm pk-dexx-shinybtn',
-            'aria-pressed': String(shinyOn),
-            dataset: { pkDex: 'shiny' },
-            text: shinyOn ? '★ 이로치 보는 중' : '★ 이로치 보기',
-            onClick: () => {
-              shinyView = !shinyView;
-              renderDetail();
-            },
-          })
-        : null,
-    ]);
-
-    const facts = el('div', { className: 'pk-dexx-facts' }, [
-      ['분류', isCaught ? dexClassKo(sp) : '???'],
-      ['키', isCaught ? `${sp.heightM ?? '-'} m` : '??? m'],
-      ['몸무게', isCaught ? `${sp.weightKg ?? '-'} kg` : '??? kg'],
-    ].map(([k, v]) => el('div', { className: 'pk-dexx-fact' }, [
-      el('span', { className: 'pk-xs pk-muted', text: k }),
-      el('strong', { text: v }),
-    ])));
-
-    const bs = sp.baseStats || {};
-    const bst = STAT_META.reduce((s, [k]) => s + Number(bs[k] || 0), 0);
-    const statsEl = el('div', { className: 'pk-dexx-stats' }, [
-      el('div', { className: 'pk-row-between pk-xs' }, [
-        el('strong', { text: '종족값' }),
-        el('span', { className: 'pk-muted', text: isCaught ? `합계 ${bst}` : '포획하면 공개' }),
-      ]),
-      ...STAT_META.map(([k, label]) => {
-        const val = Number(bs[k] || 0);
-        return el('div', { className: 'pk-dexx-stat' }, [
-          el('span', { className: 'pk-muted', text: label }),
-          el('div', { className: 'pk-bar-track' }, [
-            el('div', {
-              className: 'pk-bar-fill',
-              style: { width: isCaught ? `${Math.min(100, Math.round((val / 160) * 100))}%` : '0%', backgroundColor: 'var(--brand)' },
-            }),
-          ]),
-          el('span', { className: 'pk-dexx-stat-val', text: isCaught ? String(val) : '?' }),
-        ]);
-      }),
-    ]);
-
-    const desc = el('p', {
-      className: 'pk-dexx-desc',
-      text: isCaught
-        ? (sp.flavorKo || dexSummaryKo(db, sp))
-        : known
-          ? '포획하면 분류·종족값·진화 정보가 도감에 기록돼요.'
-          : '만나면 모습과 타입이 도감에 기록돼요.',
-    });
-
-    const routes = new Map();
-    for (const rule of (isCaught ? sp.evolutions || [] : [])) {
-      if (!getSpecies(db, rule.toKey) || rule.trigger === 'trade' || rule.minBeauty) continue;
-      if (!routes.has(rule.toKey)) routes.set(rule.toKey, []);
-      routes.get(rule.toKey).push(evolutionHint(db, rule));
-    }
-    const evoRow = routes.size
-      ? el('div', { className: 'pk-stack', style: { gap: '4px' } }, [...routes].map(([key, hints]) => el('button', {
-          type: 'button', className: 'pk-btn pk-btn-sm', style: { flexWrap: 'wrap', whiteSpace: 'normal' },
-          onClick: () => selectKey(key, { reveal: true }),
-        }, [
-          el('strong', { text: '→ ' + getSpecies(db, key).nameKo }),
-          el('span', { className: 'pk-xs pk-muted', text: hints.join(' 또는 ') }),
-        ])))
-      : null;
-
-    detailEl.append(
-      el('div', { className: 'pk-dexx-top' }, [stage, head]),
-      facts,
-      el('section', { className: 'pk-dexx-habitat', 'aria-label': '출현 지역과 획득 방법' }, [
-        el('strong', { text: '출현 지역 · 획득 방법' }),
-        ...(known ? places : ['발견하면 출현 정보를 볼 수 있어요.']).map(text => el('span', { text })),
-      ]),
-      statsEl,
-      desc,
-    );
-    if (evoRow) detailEl.appendChild(evoRow);
-  }
-
-  function renderList() {
-    listEl.replaceChildren();
-    rowByKey.clear();
-    const filtered = allKeys.filter((key) => {
-      const sp = getSpecies(db, key);
-      if (!sp) return false;
-      const isCaught = caught.has(key);
-      const isSeen = seen.has(key);
-      if (filter === 'seen' && !isSeen) return false;
-      if (filter === 'caught' && !isCaught) return false;
-      if (filter === 'unseen' && isSeen) return false;
-      if (!query) return true;
-      const noStr = dexMode === 'sinnoh' && sp.sinnohNo ? String(sp.sinnohNo) : String(sp.dexId || '');
-      const matchSeen = isSeen && (
-        (sp.nameKo || '').toLowerCase().includes(query) ||
-        (sp.nameEn || '').toLowerCase().includes(query)
-      );
-      return matchSeen || noStr.includes(query) || noStr.padStart(3, '0').includes(query);
-    });
-
-    if (!filtered.length) {
-      listEl.appendChild(el('div', { className: 'pk-empty', text: '조건에 맞는 포켓몬이 없어요.' }));
-      return;
-    }
-
-    for (const key of filtered) {
-      const sp = getSpecies(db, key);
-      const isCaught = caught.has(key);
-      const isSeen = seen.has(key);
-      const noText = String(dexMode === 'sinnoh' && sp.sinnohNo ? sp.sinnohNo : sp.dexId).padStart(3, '0');
-      const row = el('button', {
-        type: 'button',
-        className: `pk-dexx-row ${!isSeen ? 'is-unseen' : isCaught ? 'is-caught' : 'is-seen'} ${selectedKey === key ? 'is-selected' : ''}`,
-        dataset: { pkDexKey: key },
-        onClick: () => selectKey(key),
-      }, [
-        el('span', { className: 'pk-dexx-no', text: noText }),
-        isSeen
-          ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, sp.nameKo, { size: 32, pixel: true })
-          : makeImg('ui/pokedex/unseen_icon.png', '', { size: 24, pixel: true, cls: 'pk-dexx-row-unseen' }),
-        el('span', { className: 'pk-dexx-row-name', text: isSeen ? sp.nameKo : '???' }),
-        isCaught
-          ? el('span', { className: 'pk-ball-mark pk-px', title: '포획함', role: 'img', 'aria-label': '포획함', style: { backgroundImage: ballUrl } })
-          : null,
-      ]);
-      rowByKey.set(key, row);
-      listEl.appendChild(row);
-    }
-  }
-
-  const bannerEl = el('div', { className: 'pk-dexx-banner' });
-
-  function setDexMode(next) {
-    if (dexMode === next) return;
-    dexMode = next;
-    dexMemory.mode = next;
-    allKeys = keysFor(dexMode);
-    if (!allKeys.includes(selectedKey)) selectedKey = allKeys.find((k) => seen.has(k)) || allKeys[0] || null;
-    shinyView = false;
-    paintBanner();
-    renderList();
-    renderDetail();
-    scrollChildIntoView(listEl, rowByKey.get(selectedKey));
-  }
-
-  function paintBanner() {
-    const head = national
-      ? el('div', { className: 'pk-dexx-modes', role: 'group', 'aria-label': '도감 종류' }, ['sinnoh', 'national'].map((m) => el('button', {
-          type: 'button',
-          className: `pk-dexx-mode ${dexMode === m ? 'is-active' : ''}`,
-          'aria-pressed': String(dexMode === m),
-          dataset: { pkDexMode: m },
-          text: dexLabel(m),
-          onClick: () => setDexMode(m),
-        })))
-      : el('strong', { text: '신오 도감' });
-    bannerEl.replaceChildren(
-      makeImg('ui/pokedex/banner.png', '', { size: 20, pixel: true }),
-      head,
-      // The seen / caught counts are in the window subtitle; they are not repeated here.
-      ...(national ? [] : [el('span', { className: 'pk-dexx-lockhint', dataset: { pkDexLock: '1' } }, [iconLock(12), el('span', { text: '전당 등록 후 전국 도감 해금' })])]),
-    );
-    const titleEl = panel?.querySelector('.pk-modal-title');
-    const subEl = panel?.querySelector('.pk-modal-sub');
-    if (titleEl) titleEl.textContent = dexLabel(dexMode);
-    if (subEl) subEl.textContent = subtitleFor(dexMode);
-  }
-
-  let panel = null;
-  renderFilters();
-  renderList();
-  renderDetail();
-
-  const modal = createModal({
-    name: 'pokedex',
-    title: dexLabel(dexMode),
-    subtitle: subtitleFor(dexMode),
-    size: 'pk-modal-lg',
-    onClose,
-    bodyChildren: [
-      el('div', { className: 'pk-dexx-bar' }, [
-        bannerEl,
-        el('div', { className: 'pk-dexx-search' }, [searchInput]),
-        filterBar,
-      ]),
-      el('div', { className: 'pk-dexx' }, [listEl, detailEl]),
-    ],
-  });
-  panel = modal.panel;
-  paintBanner();
-  return modal.backdrop;
 }
 
 // ---------------------------------------------------------------------------

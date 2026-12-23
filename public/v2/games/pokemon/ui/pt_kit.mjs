@@ -5,7 +5,7 @@ import { STATUS_META, assetUrl, createModal, el, getTypeKo, monHp } from './menu
 
 const art = (rel) => `url("${assetUrl(rel)}")`;
 
-/** `createModal` in a Platinum window: slate title bar, square frame. `cls` adds the screen's own class to the panel. */
+/** `createModal` with Platinum colours below the common title bar. `cls` adds the screen's own class to the panel. */
 export function createPtModal({ cls = '', ...options }) {
   const modal = createModal(options);
   modal.panel.classList.add('pk-pt', 'pk-pt-modal', ...cls.split(' ').filter(Boolean));

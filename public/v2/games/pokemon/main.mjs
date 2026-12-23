@@ -43,6 +43,8 @@ import {
   enterVisit,
   resumeGym,
   applyRepel,
+  pauseRepel,
+  resumeRepel,
   buyItem,
   canUsePokemonCenter,
   flyTo,
@@ -955,6 +957,7 @@ export async function mount(host, api) {
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
       repelRemaining: rs.repelRemaining || 0,
+      repelHeld: rs.repelHeld?.left || 0,
       routeCleared: summary.phase === 'complete',
       routeJustCleared: freshRoadClear(rs, summary),
       nextAction: getStageNextAction(db, rs),
@@ -968,7 +971,6 @@ export async function mount(host, api) {
         && (Boolean(viewBattle && !viewBattle.outcome) || DEV_SKIP_PHASES.has(summary.phase)),
       devCanGoBack: devOn() && devHistory.length > 0,
       onDevSkipBattle: handleDevSkipBattle,
-      onDevToggleWild: handleDevToggleWild,
       onDevBack: handleDevBack,
       getEffectiveness: (moveType, targetTypes) => getTypeEffectiveness(moveType, targetTypes, db.rules),
       // Only inside the gym: the street scenes before its door have nothing to walk out of.
@@ -978,7 +980,7 @@ export async function mount(host, api) {
       onNext: handleNext,
       onOpenStarter: openStarterPicker,
       onExplore: handleExplore,
-      onUseRepel: handleQuickRepel,
+      onToggleSpray: handleSpraySwitch,
       onCenter: () => openCenter('heal'),
       onOpenMap: () => openMenu('map'),
       onBattleAction: handleBattleAction,
@@ -1194,21 +1196,13 @@ export async function mount(host, api) {
     if (summary.phase === 'wild' || summary.phase === 'trainer') {
       const nextAct = getStageNextAction(db, rs);
       const trainerName = getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
-      const repelTxt = devOn() && rs.devNoWild && summary.phase === 'wild'
-        ? '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너를 바로 만나요.'
-        : !devOn() && rs.repelRemaining > 0
-        ? (rs.repelRemaining >= 99
-          ? '스프레이가 작동 중이에요! 다음 탐험에서 야생 포켓몬을 피하고 트레이너를 바로 만나요.'
-          : `스프레이가 작동 중이에요! 트레이너 ${rs.repelRemaining}명을 만날 때까지 야생 포켓몬을 피해요.`)
-        : (summary.phase === 'wild'
-          ? `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`
-          : (nextAct.messageKo || `${stage.locationKo || stage.nameKo} — ${withJosa(trainerName, '이', '가')} 승부를 기다리고 있어요!`));
+      const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
+      const text = trainer ? trainerLine(trainer)
+        : `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`;
       stageUI.showSpeaker({
-        sprite: summary.phase === 'trainer'
-          ? (stage.trainers?.[rs.stageProgress?.trainerIdx || 0]?.sprite || '')
-          : '',
-        nameKo: summary.phase === 'trainer' ? (nextAct.trainer?.fullNameKo || trainerName) : stage.locationKo,
-        text: repelTxt,
+        sprite: trainer?.sprite || '',
+        nameKo: trainer ? (nextAct.trainer?.fullNameKo || trainerName) : stage.locationKo,
+        text,
         instant,
       });
       renderControlsForCurrent(stage.postgame ? 'postgame' : 'route');
@@ -1396,16 +1390,18 @@ export async function mount(host, api) {
       }));
   }
 
+  /** What a trainer standing on the stage says: their own challenge line, never a system notice. */
+  function trainerLine(trainer) {
+    return formatStoryText(trainer.intro || '눈이 마주쳤으니 승부다!', getRegionState(), db);
+  }
+
   /** Road / dungeon screen: wild search, spray, collected items, nearby facilities, gates, met trainers. */
   function renderRoadView(stage, summary, rs, instant) {
     const cleared = summary.phase === 'complete';
     const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
-    const nextAct = getStageNextAction(db, rs);
     let text;
-    if (devOn() && rs.devNoWild && !cleared) {
-      text = '야생 차단이 켜져 있어요. 탐험하면 야생 포켓몬 없이 트레이너를 바로 만나요.';
-    } else if (!devOn() && rs.repelRemaining > 0 && !cleared) {
-      text = `스프레이 효과 중! 트레이너 ${rs.repelRemaining}명을 만날 때까지 야생 포켓몬이 나오지 않아요.`;
+    if (trainer) {
+      text = trainerLine(trainer);
     } else if (cleared && freshRoadClear(rs, summary)) {
       text = `${stage.locationKo || stage.nameKo} 클리어! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 다음 장소로 이동해 보세요.`;
     } else if (cleared && stage.weather) {
@@ -1414,12 +1410,8 @@ export async function mount(host, api) {
       text = roadTrainerList(stage.id).length
         ? '야생 포켓몬을 찾거나, 만났던 트레이너와 다시 겨뤄 볼까?'
         : '야생 포켓몬을 더 찾아볼까?';
-    } else if (summary.phase === 'wild') {
-      text = `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     } else {
-      const who = nextAct.trainer?.fullNameKo
-        || getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
-      text = nextAct.messageKo || `${stage.locationKo || stage.nameKo} — ${withJosa(who, '이', '가')} 승부를 기다리고 있어요!`;
+      text = `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
     if (trainer) {
       stageUI.showSpeaker({
@@ -1638,8 +1630,7 @@ export async function mount(host, api) {
       if (yes) {
         const rs = getRegionState();
         const res = applyRepel(db, rs, expired.slug);
-        if (res.ok) announce(res.msg, { item: expired.slug });
-        else toast(res.msg);
+        toast(res.msg);
         if (res.ok) await persist();
       }
       onDone?.();
@@ -1980,23 +1971,26 @@ export async function mount(host, api) {
   async function useRepel(slug) {
     const rs = getRegionState();
     const res = applyRepel(db, rs, slug);
-    if (res.ok) announce(res.msg, { item: slug });
-    else toast(res.msg);
-    if (!res.ok) return;
-    await persist();
-    if (!disposed && !modalOpen && !busy) renderCurrentView();
+    if (res.ok) await persist();
+    if (res.ok && !disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
+    // A short alert, not a dialogue line: the trainer who steps up now speaks for themselves.
+    toast(res.msg);
   }
 
-  /** `스프레이`: two or more kinds in the bag → choose one, a single kind → used right away. */
-  async function handleQuickRepel() {
+  /**
+   * The `스프레이` switch. Off → on goes on with the paused spray, else opens a can (two or more kinds: choose one).
+   * On → off keeps what is left. Dev mode switches the wild block instead.
+   */
+  async function handleSpraySwitch() {
     if (busy || disposed) return;
-    const rs = getRegionState();
     if (devOn()) {
-      await useRepel('repel');
+      await handleDevToggleWild();
       return;
     }
-    if ((rs.repelRemaining || 0) > 0) {
-      toast(`아직 스프레이의 효과가 남아 있어요. (트레이너 ${rs.repelRemaining}명)`);
+    const rs = getRegionState();
+    if (pauseRepel(rs) || resumeRepel(rs)) {
+      await persist();
+      if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
       return;
     }
     const owned = getOwnedRepels(db, rs);

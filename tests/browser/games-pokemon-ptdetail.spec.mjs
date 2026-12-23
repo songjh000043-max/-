@@ -110,14 +110,14 @@ test('1280×800 한눈에: 능력치·IV·EV·특성·기술 4개가 탭 없이 
   await expect(layer.locator('[data-pk-ev="spe"]')).toHaveClass(/is-max/);
   await expect(layer.locator('[data-pk-stat="spe"] .pk-nat')).toHaveText('▲');
   await expect(layer.locator('[data-pk-stat="spa"] .pk-nat')).toHaveText('▼');
-  await expect(layer.locator('.pk-mdv-title')).toHaveText(/한카리아스대장♂Lv\.62/);
+  await expect(layer.locator('.pk-mdv-head .pk-modal-title-wrap')).toHaveText(/한카리아스대장♂Lv\.62/);
   await expect(layer.locator('[data-pk-move="0"] [data-pk-type]')).toHaveText('땅');
   await expect(layer.locator('[data-pk-move="0"] [data-pk-category]')).toHaveAttribute('data-pk-category', 'physical');
   await expect(layer.locator('[data-pk-move="0"]')).toContainText('위력 100 · 명중 100');
   await expect(layer.locator('[data-pk-ribbon-badge="effort"]')).toHaveText('노력 리본');
 
-  // Same colours in both themes.
-  const look = () => layer.evaluate((n) => ['.pk-mdv-head', '.pk-ivev-row:last-child', '.pk-mdv-bar', '.pk-mvrow'].map((s) => {
+  // The page keeps its colours in both themes (the title bar is the common one and follows the theme).
+  const look = () => layer.evaluate((n) => ['.pk-ivev-row:last-child', '.pk-mdv-bar', '.pk-mvrow'].map((s) => {
     const cs = getComputedStyle(n.querySelector(s));
     return [cs.color, cs.backgroundColor, cs.backgroundImage];
   }));
@@ -161,7 +161,7 @@ test('기술을 끌어 순서를 바꾸고, 마킹·지닌 도구·기술 떠올
 test('알 상세: 그림과 부화까지 남은 걸음만 보인다', async ({ page }) => {
   const g = await open(page);
   const layer = await openDetail(page, 5);
-  await expect(layer.locator('.pk-mdv-name')).toHaveText('알');
+  await expect(layer.locator('.pk-mdv-head .pk-modal-title')).toHaveText('알');
   await expect(layer.locator('[data-pk-egg-line]')).not.toBeEmpty();
   await expect(layer.locator('[data-pk-egg-steps]')).toHaveText('900');
   await expect(layer.locator('.pk-mdv-egg-bar')).toHaveAttribute('aria-label', '부화 진행 65%');

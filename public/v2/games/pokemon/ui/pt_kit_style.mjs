@@ -2,8 +2,6 @@
 export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pt {
   --pt-line: #182c38;
-  --pt-head-a: #4c6c80;
-  --pt-head-b: #304858;
   --pt-ink: #283038;
   --pt-soft: #506070;
   --pt-paper: #f8f8f8;
@@ -12,29 +10,9 @@ export const PT_KIT_CSS = String.raw`
 }
 .game-host[data-game="pokemon"] .pk-pt :focus-visible { outline: 2px solid #f8d830; outline-offset: 1px; }
 
-/* Window */
-.game-host[data-game="pokemon"] .pk-modal.pk-pt-modal {
-  background: #284450;
-  border: 2px solid var(--pt-line);
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 2px #88a8b8;
-}
-.game-host[data-game="pokemon"] .pk-pt-modal > .pk-modal-head {
-  margin: 2px 2px 0;
-  padding: 8px 10px 8px 14px;
-  border-bottom: 2px solid var(--pt-line);
-  border-radius: 4px 4px 0 0;
-  background: linear-gradient(var(--pt-head-a) 50%, var(--pt-head-b) 50%);
-}
-.game-host[data-game="pokemon"] .pk-pt-modal > .pk-modal-head .pk-modal-title { color: #fff; font-size: 16px; text-shadow: 1px 1px 0 rgba(8, 20, 28, 0.75); }
-.game-host[data-game="pokemon"] .pk-pt-modal > .pk-modal-head .pk-modal-sub { color: #e0ecf4; text-shadow: 1px 1px 0 rgba(8, 20, 28, 0.6); }
-.game-host[data-game="pokemon"] .pk-pt-modal > .pk-modal-head .pk-close-btn {
-  border: 2px solid var(--pt-line);
-  border-radius: 50%;
-  background: linear-gradient(#f8f8f8 50%, #c8d4dc 50%);
-  color: #283038;
-}
-.game-host[data-game="pokemon"] .pk-pt-modal > .pk-modal-body { margin: 0 2px 2px; border-radius: 0 0 4px 4px; }
+/* Window: the frame and the title bar are the common ones of every menu (.pk-modal, .pk-modal-head);
+   the Platinum look starts below the bar. */
+.game-host[data-game="pokemon"] .pk-pt .pk-modal-head :focus-visible { outline-color: var(--ink); }
 
 /* Pixel scrollbar */
 .game-host[data-game="pokemon"] .pk-pt-scroll { scrollbar-width: thin; scrollbar-color: #587888 #c8d4dc; }

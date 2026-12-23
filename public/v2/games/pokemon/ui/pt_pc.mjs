@@ -199,7 +199,7 @@ export function renderPCBox(
 
   const modesEl = el('div', { className: 'pk-pcx-modes', role: 'group', 'aria-label': 'PC 기능' });
   const tabsEl = el('div', { className: 'pk-pcx-tabs', role: 'group', 'aria-label': 'PC 종류' });
-  const countEl = el('span', { className: 'pk-pcx-count', dataset: { pkPc: 'count' } });
+  const countEl = el('span', { className: 'pk-modal-sub pk-pcx-count', dataset: { pkPc: 'count' } });
   const partyEl = el('div', { className: 'pk-pcx-party pk-pt-scroll' });
   const pillsEl = el('div', { className: 'pk-pcx-pills' });
   const searchEl = el('div', { className: 'pk-pcx-search', hidden: true });

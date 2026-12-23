@@ -10,6 +10,7 @@ import { PT_PARTY_CSS } from './pt_party_style.mjs';
 import { PT_BAG_CSS } from './pt_bag_style.mjs';
 import { PT_PC_CSS } from './pt_pc_style.mjs';
 import { PT_DETAIL_CSS } from './pt_detail_style.mjs';
+import { PT_DEX_CSS } from './pt_dex_style.mjs';
 
 const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
 const STYLE_ID = 'pk-menus-style';
@@ -936,7 +937,7 @@ export function ensureMenuStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  style.textContent = [MENU_CSS, PT_KIT_CSS, PT_PARTY_CSS, PT_BAG_CSS, PT_PC_CSS, PT_DETAIL_CSS, PT_FLY_CSS].join('\n');
+  style.textContent = [MENU_CSS, PT_KIT_CSS, PT_PARTY_CSS, PT_BAG_CSS, PT_PC_CSS, PT_DETAIL_CSS, PT_DEX_CSS, PT_FLY_CSS].join('\n');
   document.head.appendChild(style);
   // Warm the town map data at game mount so the first map open renders in one frame.
   if (typeof fetch === 'function') loadSinnohMapInfo().catch(() => {});

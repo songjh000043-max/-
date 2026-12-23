@@ -900,6 +900,11 @@ export function applyRepel(db, regionState, itemSlug) {
     return { ok: true, dev: true, msg: '야생 차단 ON — 야생 포켓몬이 나타나지 않아요. (DEV)', remaining: 0 };
   }
   const nameKo = db?.items?.[itemSlug]?.nameKo || itemSlug;
+  // One that is switched off is still half full: it goes on again before a new can is opened.
+  if (resumeRepel(regionState)) {
+    const onKo = db?.items?.[regionState.repelActiveType]?.nameKo || '스프레이';
+    return { ok: true, resumed: true, msg: `쓰던 ${withJosa(onKo, '을', '를')} 다시 켰다!`, remaining: regionState.repelRemaining };
+  }
   if ((regionState?.repelRemaining || 0) > 0) {
     return { ok: false, msg: '아직 스프레이의 효과가 남아 있어요.', remaining: regionState.repelRemaining };
   }
@@ -917,6 +922,25 @@ export function applyRepel(db, regionState, itemSlug) {
     remaining: trainers,
     remainingInBag: regionState.bag?.[itemSlug] || 0,
   };
+}
+
+/** Switches the working spray off; the trainers it still covers are kept (`rs.repelHeld`). */
+export function pauseRepel(regionState) {
+  if (!((regionState?.repelRemaining || 0) > 0)) return false;
+  regionState.repelHeld = { slug: regionState.repelActiveType || 'repel', left: regionState.repelRemaining };
+  regionState.repelRemaining = 0;
+  regionState.repelActiveType = null;
+  return true;
+}
+
+/** Switches a paused spray on again; nothing is taken from the bag. */
+export function resumeRepel(regionState) {
+  const held = regionState?.repelHeld;
+  if (!(held?.left > 0) || (regionState.repelRemaining || 0) > 0) return false;
+  regionState.repelRemaining = held.left;
+  regionState.repelActiveType = held.slug;
+  delete regionState.repelHeld;
+  return true;
 }
 
 /**
