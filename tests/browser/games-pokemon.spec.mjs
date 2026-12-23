@@ -332,12 +332,21 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   });
   // A click finishes a line that is still typing and only then goes on, so wait for each line to be done.
   await page.evaluate(() => document.fonts.ready);
-  for (let n = 1; n <= 8; n++) {
-    await expect(dialogue).toContainText(`${n} / 25`);
-    await expect(dialogue).toHaveClass(/is-ready/);
-    if (n === 8) await expect(dialogue).toContainText('세계로 뛰어들어라');
+  for (let n = 1; n <= 13; n++) {
+    await expect(dialogue).toContainText(`${n} / 30`);
+    // Lines 6-10 are the questions and their confirmations: no "tap to go on" mark there.
+    if (n >= 6 && n <= 10) await expect(dialogue).not.toHaveClass(/is-ready/);
+    else await expect(dialogue).toHaveClass(/is-ready/);
+    if (n === 13) await expect(dialogue).toContainText('세계로 뛰어들어라');
     lineCounts.add(await dialogueLines());
-    await dialogue.click();
+    // Rowan's questions: the box itself never moves on, the panel below answers.
+    if (n === 6) await controls.getByRole('button', { name: '여자아이' }).click();
+    else if (n === 7) {
+      await controls.getByLabel('내 이름').fill('재효');
+      await controls.getByRole('button', { name: '결정' }).click();
+    } else if (n === 9) await controls.getByRole('button', { name: '결정' }).click();
+    else if (n === 8 || n === 10) await controls.getByRole('button', { name: '네, 맞아요!' }).click();
+    else await dialogue.click();
     expect((await dialogue.boundingBox()).height).toBeCloseTo(initialHeight, 0);
   }
   await expect(dialogue).toContainText('축복TV 방송');
@@ -377,11 +386,11 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await assertNoBrokenImages(page, 'starter-picker');
 
   // Select Chimchar (불꽃숭이) and start rival 1 battle
-  await starterModal.getByRole('button', { name: /여자 주인공/ }).click();
-  await starterModal.getByLabel('주인공 이름').fill('재효');
   await starterModal.getByRole('button', { name: /불꽃숭이/ }).click();
   await starterModal.getByRole('button', { name: /이 파트너와 모험 시작/ }).click();
   await expect(starterModal).not.toBeVisible();
+  await expect(dialogue).toContainText('팽도리! 너로 정했어');
+  await skip.click();
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await expect(page.locator('.pk-hud-enemy')).toContainText('팽도리');
   await assertNoBrokenImages(page, 'battle-start');
@@ -1251,6 +1260,10 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect.poll(async () => (await region()).stageId).toBe('ch02_route_203');
   const skipScene = page.getByRole('button', { name: '이 장면 건너뛰기' });
   await skipScene.click();
+  // The rival stands at the entrance: he is beaten first.
+  await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
+  await page.locator('[data-pk-dev="skip-battle"]').click();
+  await skipScene.click();
   const explore = page.locator('[data-pk-action="wild"]');
   await expect(explore).toContainText('야생 포켓몬 찾기');
 
@@ -1296,7 +1309,8 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await moves.filter({ hasText: '심판의뭉치' }).click();
   await expect.poll(async () => (await region()).activeBattle).toBeNull();
   const won = await region();
-  expect(won.battlesWon).toBe(original.battlesWon + 1);
+  // The rival at the entrance and this wild one.
+  expect(won.battlesWon).toBe(original.battlesWon + 2);
   expect(won.pointsSpent).toBe(original.pointsSpent);
   expect(won.party.map(({ level, exp }) => ({ level, exp })))
     .toEqual(before.playerSide.team.map(({ level, exp }) => ({ level, exp })));
@@ -1614,12 +1628,11 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
 
   const wave3Dir = SHOT_DIR && path.join(SHOT_DIR, 'wave3');
   await visit('ch01_rowan_intro');
-  const twinleafMap = await assertTownMap('TWINLEAF_TOWN');
-  await snap(page, '03_town_twinleaf_fullmap.png', wave3Dir);
-  await twinleafMap.click();
-  await expect(modal('town-map')).toBeVisible();
-  await modal('town-map').locator('.pk-close-btn').click();
-  await expect(facility('mom')).toContainText('엄마의 집');
+  // Home: Mom stands there herself instead of the region map.
+  await expect(page.locator('.pk-stage img[src*="johanna"]:visible')).toHaveCount(1);
+  await expect(page.locator('.pk-speaker-tag')).toHaveText('엄마');
+  await expect(facility('map')).toBeVisible();
+  await expect(facility('mom')).toContainText('내 집에서 쉬기');
   await expect(facility('center')).toHaveCount(0);
   await facility('mom').click();
   await expect.poll(async () => {
@@ -1638,6 +1651,9 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
 
   const jubilifeMap = await assertTownMap('JUBILIFE_CITY');
   await snap(page, '04_town_jubilife_fullmap.png', wave3Dir);
+  await jubilifeMap.click();
+  await expect(modal('town-map')).toBeVisible();
+  await modal('town-map').locator('.pk-close-btn').click();
   await jubilifeMap.click();
   const townMap = modal('town-map');
   await expect(townMap.locator('.pk-tmap.is-fly-locked[data-pk-fly="locked"]')).toBeVisible();
@@ -1677,7 +1693,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     const save = debug.getState();
     const rs = save.regions.sinnoh;
     rs.stageId = 'ch02_route_203';
-    rs.stageProgress = { dialogueIdx: 4, wildWins: 2, wildSteps: 1, trainerIdx: 2 };
+    rs.stageProgress = { dialogueIdx: 4, rivalDone: true, wildWins: 2, wildSteps: 1, trainerIdx: 2 };
     rs.metTrainers.ch02_route_203 = [0, 1];
     rs.collectedItems.push('ch02_route_203_f1');    rs.collectedHiddenItems.push('ch02_route_203_h1');
     await debug.setState(save);
@@ -1952,7 +1968,7 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
       stageProgress: { dialogueIdx: 1, wildWins: 0, wildSteps: 0, trainerIdx: 0 },
       party: [createMon(debug.getDb(), '390', 12, { moves: ['leer'] })],
     });
-    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_home_rest', 'ch01_sandgem_lab', 'ch01_home_farewell']) {
       if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
     }
     rs.completedStages = rs.completedStages.filter((id) => id !== road);
@@ -2036,7 +2052,7 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
     rs.bag = { 'poke-ball': 5 };
     rs.metTrainers[road] = [];
     rs.collectedItems = (rs.collectedItems || []).filter((id) => !id.startsWith(road));
-    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_home_rest', 'ch01_sandgem_lab', 'ch01_home_farewell']) {
       if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
     }
     rs.completedStages = rs.completedStages.filter((id) => id !== road);
@@ -2342,7 +2358,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
     });
     rs.bag = { 'poke-ball': 5, potion: 3, antidote: 1, 'escape-rope': 1, 'oran-berry': 2 };
     rs.metTrainers[road] = [];
-    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_home_rest', 'ch01_sandgem_lab', 'ch01_home_farewell']) {
       if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
     }
     rs.completedStages = rs.completedStages.filter((id) => id !== road);
@@ -2492,7 +2508,7 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
       stageProgress: { dialogueIdx: 100, wildWins: 2, wildSteps: 2, trainerIdx: 3 },
       party: [createMon(debug.getDb(), '390', 12, { moves: ['ember'] })],
     });
-    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_sandgem_lab']) {
+    for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_home_rest', 'ch01_sandgem_lab', 'ch01_home_farewell']) {
       if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
     }
     rs.completedStages = rs.completedStages.filter((id) => id !== road);
@@ -3248,7 +3264,7 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   await snap(page, 'gym_city.png');
   await guide.click();
   const log = page.locator('[data-pk-modal="journey"]');
-  await expect(log.locator('li')).toHaveCount(9);
+  await expect(log.locator('li')).toHaveCount(11);
   await expect(log.locator('li').first()).toContainText('무쇠탄갱');
   await expect(log).not.toContainText(/\d+장/);
   await snap(page, 'guide_log.png');

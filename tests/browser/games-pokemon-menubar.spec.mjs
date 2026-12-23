@@ -159,7 +159,9 @@ test('도로마다 만나는 트레이너는 저장된 자기 대사를 한다',
     const road = window.__pkDebug.getDb().story.stages.filter((s) => ['route', 'cave', 'dungeon'].includes(s.type) && s.trainers?.length);
     for (const stage of road) {
       for (const [i, tr] of stage.trainers.entries()) {
-        await window.__road(stage.id, { trainerIdx: i, wildSteps: 100 }, { repelRemaining: 1, repelActiveType: 'repel' });
+        // Talks before this trainer (a rival at the entrance, a grunt's scene) are over.
+        const scenes = Object.fromEntries(Object.keys(stage.scenes || {}).map((id) => [id, 99]));
+        await window.__road(stage.id, { trainerIdx: i, wildSteps: 100, rivalDone: Boolean(stage.rivalFirst), scenes }, { repelRemaining: 1, repelActiveType: 'repel' });
         const text = document.querySelector('.pk-dialogue-text')?.textContent;
         // A trainer without lines of its own is reported by id.
         if (!tr.intro) out.push(tr.id);

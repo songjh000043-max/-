@@ -46,7 +46,7 @@ function walk(rs, goal) {
 
 // Platinum's map: which places touch. A stage that covers two roads lists both.
 const AREAS = {
-  ch01_rowan_intro: ['떡잎'], ch01_lake_verity: ['진실호수'], ch01_starter_pick: ['201'], ch01_sandgem_lab: ['잔모래'], ch01_route_202: ['202'],
+  ch01_rowan_intro: ['떡잎'], ch01_home_rest: ['떡잎'], ch01_home_farewell: ['떡잎'], ch01_lake_verity: ['진실호수'], ch01_starter_pick: ['201'], ch01_sandgem_lab: ['잔모래'], ch01_route_202: ['202'],
   ch02_jubilife: ['축복'], ch02_route_203: ['203'], ch02_oreburgh_city: ['무쇠'], ch02_oreburgh_mine: ['탄갱'], ch02_oreburgh_gym: ['무쇠'], ch03_jubilife_galactic: ['축복'],
   ch03_route_204: ['204', '꽃향기'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205'],
   ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_route_206_207: ['206', '207'],

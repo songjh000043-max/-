@@ -122,58 +122,7 @@ const STARTER_FLAVOR = {
 
 export function renderStarterPicker(db, { onPick, onClose } = {}) {
   const starterIds = db?.pokedex?.starters || ['387', '390', '393'];
-  let gender = 'male';
-  let customName = false;
-  let playerName = '광휘';
   let selectedKey = starterIds[0];
-
-  const nameInput = el('input', {
-    type: 'text',
-    className: 'pk-input',
-    maxlength: 12,
-    value: playerName,
-    placeholder: '주인공 이름 (최대 12자)',
-    'aria-label': '주인공 이름',
-    onInput: (e) => {
-      playerName = e.target.value;
-      customName = true;
-    },
-  });
-
-  const maleBtn = el('button', {
-    type: 'button',
-    className: 'pk-gender-btn is-selected',
-    onClick: () => setGender('male'),
-  }, [
-    trainerImg('male_front', '광휘', 64),
-    el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
-      el('strong', { text: '남자 주인공 (광휘)' }),
-      el('span', { className: 'pk-xs pk-muted', text: '신오지방 트레이너' }),
-    ]),
-  ]);
-
-  const femaleBtn = el('button', {
-    type: 'button',
-    className: 'pk-gender-btn',
-    onClick: () => setGender('female'),
-  }, [
-    trainerImg('female_front', '빛나', 64),
-    el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
-      el('strong', { text: '여자 주인공 (빛나)' }),
-      el('span', { className: 'pk-xs pk-muted', text: '신오지방 트레이너' }),
-    ]),
-  ]);
-
-  function setGender(next) {
-    gender = next;
-    maleBtn.classList.toggle('is-selected', gender === 'male');
-    femaleBtn.classList.toggle('is-selected', gender === 'female');
-    if (!customName || playerName.trim() === '' || playerName === '광휘' || playerName === '빛나') {
-      playerName = gender === 'female' ? '빛나' : '광휘';
-      nameInput.value = playerName;
-      customName = false;
-    }
-  }
 
   const starterCards = new Map();
   const starterGrid = el('div', { className: 'pk-starter-grid' });
@@ -221,16 +170,12 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
     type: 'button',
     className: 'pk-btn pk-btn-primary',
     text: '이 파트너와 모험 시작!',
-    onClick: () => {
-      const cleanName = (playerName || '').trim().slice(0, 12) || (gender === 'female' ? '빛나' : '광휘');
-      onPick?.({ starterKey: selectedKey, gender, playerName: cleanName });
-    },
+    onClick: () => onPick?.({ starterKey: selectedKey }),
   });
 
   const { backdrop } = createModal({
     name: 'starter-picker',
     title: '마박사의 가방 · 파트너 선택',
-    subtitle: '신오지방 시작',
     size: 'pk-modal-lg',
     allowClose: Boolean(onClose),
     onClose,
@@ -239,14 +184,9 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
         el('div', { className: 'pk-row', style: { gap: '10px' } }, [
           trainerImg('rowan', '마박사', 52),
           el('div', { className: 'pk-stack', style: { gap: '2px', flex: '1', minWidth: '0' } }, [
-            el('strong', { text: '모험을 떠날 준비를 하자꾸나!' }),
-            el('span', { className: 'pk-xs pk-muted', text: '주인공 모습과 이름을 정하고, 첫 번째 파트너 포켓몬을 골라 보세요.' }),
+            el('strong', { text: '마음이 끌리는 포켓몬을 고르거라!' }),
+            el('span', { className: 'pk-xs pk-muted', text: '함께 여행을 떠날 첫 번째 파트너 포켓몬이에요.' }),
           ]),
-        ]),
-        el('div', { className: 'pk-gender-row' }, [maleBtn, femaleBtn]),
-        el('label', { className: 'pk-stack', style: { gap: '4px' } }, [
-          el('span', { className: 'pk-xs pk-muted', text: '주인공 이름' }),
-          nameInput,
         ]),
       ]),
       starterGrid,

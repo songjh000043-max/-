@@ -21,7 +21,8 @@ const old = (stageId, stageProgress = {}, extra = {}) => normalizeRegionState({
   started: true, storyRev: 3, starterSlug: 'chimchar', stageId, stageProgress, party: party(),
   completedStages: chain.slice(0, chain.indexOf(stageId)).filter((id) => !NEW.includes(id)), ...extra,
 });
-const NEW = ['ch03_jubilife_galactic', 'ch06_veilstone_galactic', 'ch07_pastoria_galactic', 'ch08_celestic_town', 'pg_survival_rival'];
+const HOME = ['ch01_home_rest', 'ch01_home_farewell']; // rev 5
+const NEW = [...HOME, 'ch03_jubilife_galactic', 'ch06_veilstone_galactic', 'ch07_pastoria_galactic', 'ch08_celestic_town', 'pg_survival_rival'];
 const team = (t) => t.party.map((p) => `${p.key}@${p.level}`).join(' ');
 const gate = (rs, to, from) => story.getStageGates(db, w, rs, from).find((g) => g.to === to);
 /** Plays a stage to its end without fighting: every step is a win. */
@@ -30,12 +31,13 @@ const play = (rs) => {
   for (let i = 0; i < 200 && !rs.completedStages.includes(id); i += 1) {
     if (story.getStageProgressSummary(db, rs).phase === 'visit') rs.stageProgress.enteredAt = rs.stageProgress.dialogueIdx;
     delete rs.stageProgress.outsideGym;
+    if (story.answerStoryAsk(db, rs, '').ok) continue;
     story.advanceStage(db, rs, null, { world: w });
   }
 };
 
 test('이야기 순서: 갤럭시단 장면이 원작 자리에 있고 예전 단계 이름은 모두 남아 있다', () => {
-  expect(chain.slice(5, 12)).toEqual(['ch02_jubilife', 'ch02_route_203', 'ch02_oreburgh_city', 'ch02_oreburgh_mine', 'ch02_oreburgh_gym', 'ch03_jubilife_galactic', 'ch03_route_204']);
+  expect(chain.slice(7, 14)).toEqual(['ch02_jubilife', 'ch02_route_203', 'ch02_oreburgh_city', 'ch02_oreburgh_mine', 'ch02_oreburgh_gym', 'ch03_jubilife_galactic', 'ch03_route_204']);
   for (const [a, b] of [['ch06_veilstone_gym', 'ch06_veilstone_galactic'], ['ch07_pastoria_gym', 'ch07_pastoria_galactic'], ['ch07_pastoria_galactic', 'ch08_celestic_town'],
     ['ch08_celestic_town', 'ch08_celestic_ruins'], ['pg_stark_mountain', 'pg_survival_rival'], ['pg_survival_rival', 'pg_cynthia_rematch']]) expect(stage(a).nextStageId, a).toBe(b);
   for (const id of NEW) {
