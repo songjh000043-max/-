@@ -15,6 +15,9 @@ import { normalizeSafari } from './safari.mjs';
 import { normalizeHoney } from './honey.mjs';
 import { normalizeUnderground } from './underground.mjs';
 import { normalizeFrontier } from './frontier.mjs';
+import { normalizeBattlezone } from './battlezone.mjs';
+import { normalizeBattleground } from './battleground.mjs';
+import { normalizeResort } from './resort.mjs';
 
 export const PC_BOX_COUNT = 18;
 export const PC_BOX_CAPACITY = 30;
@@ -346,6 +349,9 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     honeyTrees: normalizeHoney(),
     underground: normalizeUnderground(),
     frontier: normalizeFrontier(),
+    battlezone: normalizeBattlezone(),
+    battleground: normalizeBattleground(),
+    resort: normalizeResort(),
   };
 }
 
@@ -430,6 +436,9 @@ function mergeRegionState(regionId, raw) {
   merged.honeyTrees = normalizeHoney(raw.honeyTrees);
   merged.underground = normalizeUnderground(raw.underground);
   merged.frontier = normalizeFrontier(raw.frontier);
+  merged.battlezone = normalizeBattlezone(raw.battlezone);
+  merged.battleground = normalizeBattleground(raw.battleground);
+  merged.resort = normalizeResort(raw.resort);
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';
   const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];

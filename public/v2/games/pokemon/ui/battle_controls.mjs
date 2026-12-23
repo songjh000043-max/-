@@ -330,6 +330,13 @@ const FACILITY_META = {
   honey_shop: { label: '꿀 가게', sub: '달콤한꿀' },
   underground_man: { label: '지하 아저씨의 집', sub: '지하통로' },
   frontier: { label: '배틀프런티어', sub: '5대 시설' },
+  battleground: { label: '승부처', sub: '톱 트레이너 카페' },
+  survival_tutor: { label: '기술가르침 집', sub: '고급 기술' },
+  meister: { label: '마이스터의 집', sub: '도감 이야기' },
+  ultimate_tutor: { label: '궁극기 전수자의 집', sub: '궁극 기술' },
+  villa: { label: '별장', sub: '가구 · 손님' },
+  ribbon_syndicate: { label: '리본신디케이트', sub: '리본 · 스파' },
+  resort_pond: { label: '연못 낚시', sub: '대단한낚싯대' },
   map: { label: '타운맵', sub: '공중날기' },
 };
 

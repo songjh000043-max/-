@@ -88,6 +88,9 @@ import { createSafariFeature } from './ui/safari.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
 import { createFrontierFeature } from './ui/frontier.mjs';
+import { createBattlezoneFeature } from './ui/battlezone.mjs';
+import { createBattlegroundFeature } from './ui/battleground.mjs';
+import { createResortFeature } from './ui/resort.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
@@ -2966,7 +2969,8 @@ export async function mount(host, api) {
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
   };
-  features.push(createSafariFeature(featureCtx), createHoneyFeature(featureCtx), createUndergroundFeature(featureCtx), createFrontierFeature(featureCtx));
+  for (const create of [createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange
