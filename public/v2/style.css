@@ -1546,7 +1546,8 @@ body[data-route=study] main{overflow-x:clip}
 .deckgrid:not(.library-list) .decktile .tilehead{flex-wrap:wrap;align-items:center;row-gap:0}
 .deckgrid:not(.library-list) .decktile .tilehead .deck-title-group{flex:1 1 calc(100% - 46px);align-items:baseline;flex-wrap:wrap;column-gap:6px;row-gap:0;overflow:visible}
 .deckgrid:not(.library-list) .decktile .tilehead .deck-title-group h3{white-space:normal;overflow:hidden;text-overflow:clip;overflow-wrap:anywhere;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;font-size:16px}
-.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:clamp(28px,calc(100%/11),32px);height:32px;min-height:32px;padding:6px 0;margin-top:2px} /* ☆ + the ten of the 덱 메뉴 on one line */
+.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:clamp(26px,calc((100% - 22px)/12),32px);height:32px;min-height:32px;padding:6px 0;margin-top:2px} /* ☆ + the eleven of the 덱 메뉴 on one line (타이머 joined them, 2026-12-23) — 22px: the gaps between them */
+@media(max-width:850px){.deckgrid:not(.library-list) .decktile .tilehead>.icon:not(.grip){width:clamp(26px,calc(100%/12),32px)}}
 .deckgrid:not(.library-list) .decktile .tilehead>.icon[data-action="star"]{margin-left:auto}
 .deckgrid:not(.library-list) .decktile .tilehead>.grip{align-self:flex-start;margin-top:1px}
 /* 다른 덱에서 가져오기: 내 드라이브 / 공유 드라이브를 별도 칸으로 */
@@ -2377,7 +2378,7 @@ body[data-route=study] main{overflow-x:clip}
 @keyframes dc-leave-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@keyframes dc-leave-out{to{opacity:0;transform:translateY(10px)}}
 @media(max-width:480px){#modal .leave-bar .row{width:100%}#modal .leave-bar .row button{flex:1}}
 /* Menu pages (2026-12-13 렉): the sideways glide must not widen the page (a horizontal scrollbar flashed for 0.3s), and trash rows below the screen skip style/layout until scrolled near (a long trash took ~70ms of layout to open). */
-body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-route=settings],[data-route=search]) #main{overflow-x:clip;overflow-y:visible}
+body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-route=settings],[data-route=search],[data-route=timer]) #main{overflow-x:clip;overflow-y:visible}
 .trash-list>.trash-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
 
 /* covered blank = its answer's width (--aw from study answerEm) so opening it keeps the lines; very long answers stop at the line width (2026-12-15) */
@@ -2970,6 +2971,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
  .library-list .row-actions{grid-area:2/auto/auto/auto;top:0;bottom:auto;width:auto;left:0;padding:0 4px;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px 0}
  .library-list .row-actions.two-lines{grid-template-columns:repeat(5,minmax(0,1fr))}
  .library-list .row-actions.two-lines[style="--n:8"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .library-list .row-actions.two-lines:is([style="--n:11"],[style="--n:12"]){grid-template-columns:repeat(6,minmax(0,1fr))} /* 덱 메뉴에 타이머가 들어와 11개: still two lines */
  .library-list .row-actions>button{width:auto;height:52px;gap:2px;padding:2px 0}
  .library-list .row-actions>button::after{letter-spacing:-.03em}
 }
@@ -3543,7 +3545,7 @@ html.tour-on #tour.as-tip~#toast,html.tour-on:has(#tour.as-tip) #toast{top:auto;
 .settings-page :is([data-action="reset-shortcuts"],[data-action="export"],[data-action="restore-backup"]){min-height:38px;padding:6px 12px;border-radius:12px;font-size:13px}.settings-page .between>[data-action="reset-shortcuts"]{margin-block:-5px}
 .key-panel>summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none;margin:-13px;padding:13px}.key-panel>summary::-webkit-details-marker{display:none}.key-panel>summary::after{content:'';width:7px;height:7px;margin-left:auto;align-self:center;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}.key-panel[open]>summary::after{transform:rotate(-135deg)}.key-panel[open]>summary+p{margin-top:12px}.key-panel>.row:last-child{margin-top:12px}
 @media(max-width:600px){.settings-page .shortcut-settings{grid-template-columns:1fr}}
-.boot-deck-panel select{max-width:360px;margin-top:10px}
+
 /* tutorial guide (2026-12-20 '가이드 빼고 전부 회색, 너무 어둡지 않게 · 어색하면 스르륵 없앴다가 다시'): a light grey veil over everything but the thing to press;
    the guide fades out in place while the screen changes and fades back in on the next target */
 #tour{--tour-dim:rgba(122,122,128,.5)}
@@ -3586,6 +3588,8 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 /* 9–10 tray icons (AI로 고치기 · 시험 모드, 2026-12-23) */
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:9"]){--tw:calc(9*var(--tb) + 14px)}
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:10"]){--tw:calc(10*var(--tb) + 14px)}
+.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:11"]){--tw:calc(11*var(--tb) + 14px)}
+.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:12"]){--tw:calc(12*var(--tb) + 14px)}
 .foldergrid:not(.library-list){grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .foldergrid:not(.library-list) .foldertile>:is(.folder-study,.folder-missed){flex:1 1 40%}
 /* phone summary: when 초기화 후 재학습 is the main (full-width) button, 홈으로 takes the whole next row instead of half of it */
@@ -3812,8 +3816,13 @@ html,body{overscroll-behavior-y:none}
 @media(max-width:600px){.fix-item dl{grid-template-columns:minmax(0,1fr);gap:1px;margin-left:27px}.fix-item dd+dt{margin-top:7px}.attachment-queue .resultrow{flex-wrap:wrap}.fix-steps textarea{font-size:16px}.unified-tools>.ai-fix-open{display:none!important}}
 
 /* ── 타이머 (timer.mjs, 2026-12-23 사용자 '덱을 리스트에 올리고 덱마다 몇 분 걸렸는지, 목표 시간이면 한 덱당 몇 분') ── */
+/* 2차 ('타이머도 홈에서 보이는 거랑 ui나 기능 맞춰야지'): a row is the home page's list row (.deckgrid.library-list .decktile) with the timer's parts put in */
 .timer-acts{gap:8px;flex-wrap:nowrap}
-.timer-summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px 26px;margin:12px 0 14px;padding:14px 18px}
+.timer-acts .timer-pause svg{width:16px;height:16px}
+.timer-acts .timer-pause[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.toolbar.timer-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 12px}
+.timer-toolbar .fav-sort button{min-height:30px;padding-block:4px}
+.timer-summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px 26px;margin:0 0 14px;padding:14px 18px}
 .timer-goal{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .tg-label{display:inline-flex;align-items:center;gap:6px;margin-right:4px;font-size:13px;font-weight:700;color:var(--muted)}
 .tg-label svg{width:16px;height:16px}
@@ -3827,69 +3836,127 @@ html,body{overscroll-behavior-y:none}
 .tf-cell>small{font-size:12px;line-height:1.4;color:var(--muted)}
 .tf-cell.over>strong,.tf-cell.over>small{color:var(--bad)}
 .tf-none{font-style:normal;font-weight:500;color:var(--muted)}
-.timer-list{padding:0;overflow:hidden}
-.timer-row{--tr-go:calc(84px + var(--tr-n,3)*7px);display:grid;grid-template-columns:24px minmax(0,1fr) var(--tr-go) 232px 34px 34px;align-items:center;gap:0 12px;min-height:58px;padding:6px 10px 6px 14px;border-top:1px solid var(--line)}
-.timer-row:first-child{border-top:0}
-.tr-no{font-size:12px;font-weight:700;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
-.tr-name{display:grid;gap:1px;min-width:0}
-.tr-name h3{margin:0;font-size:15px;font-weight:700;line-height:1.35}
-.tr-name small{font-size:12px;line-height:1.35;color:var(--muted)}
-.tr-go{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:30px;min-height:30px;padding:0 10px;border-radius:10px;font-size:12.5px;white-space:nowrap}
-.tr-go small{margin-left:auto;font-size:11px;font-weight:700;opacity:.92;font-variant-numeric:tabular-nums}
-span.tr-go{justify-content:flex-start}
+.timer-list.is-empty{padding:0;overflow:hidden}
+.timer-empty{display:grid;justify-items:center;gap:14px}
+.timer-empty p{margin:0;line-height:1.65}
+/* rows: [n 이름 n/N][걸린 시간 / 평균][진행 바][✓ 三] — the bar and 三 stand where they do on the home page, the time before them */
+.timer-row .tr-no{flex:none;min-width:20px;margin-right:6px;font-size:12px;font-weight:700;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 .tr-time{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tr-bar{flex:1;min-width:30px;height:6px;border-radius:99px;background:var(--sub);overflow:hidden}
 .tr-bar i{display:block;height:100%;border-radius:inherit;background:var(--ink)}
 .tr-time b{min-width:5ch;font-size:15px;font-weight:800;text-align:right}
 .tr-time small{min-width:7.5ch;font-size:12px;font-weight:600;color:var(--muted)}
 .tr-time.over b{color:var(--bad)}
-.tr-time.over .tr-bar i{background:var(--bad)}
 .timer-row .tr-done svg{width:19px;height:19px;stroke-width:2.2}
 .timer-row .tr-done.on svg{width:24px;height:24px;padding:4px;border-radius:50%;background:var(--ink);color:var(--surface)}
-.timer-row.is-done .tr-name h3,.timer-row.is-done .tr-time b{color:var(--muted)}
-.timer-row .tr-remove svg{width:18px;height:18px}
-.timer-list.is-empty{padding:0}
-.timer-empty{display:grid;justify-items:center;gap:14px}
-.timer-empty p{margin:0;line-height:1.65}
-.study-timer{flex:none;display:inline-flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 11px 0 9px!important;border-radius:999px;border:1.5px solid var(--line);background:var(--sub);color:var(--ink);box-shadow:none;font-size:12.5px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
-.study-timer svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.timer-row.is-done .deck-title-group>h3,.timer-row.is-done .tr-time b{color:var(--muted)}
+@media(min-width:851px){
+ .deckgrid.library-list.timer-list .decktile{grid-template-columns:minmax(0,1fr) 118px minmax(120px,.6fr) 70px;grid-template-areas:"intro time progress side"}
+ .timer-list .decktile>.tr-time{grid-area:time}
+}
+/* a narrow computer window: like the home rows the bar goes under the name — and the time stays beside the name */
+@container (max-width:1000px){@media(min-width:851px){
+ .deckgrid.library-list.timer-list .decktile{grid-template-columns:minmax(0,1fr) 118px 70px;grid-template-areas:"intro time side" "progress progress side"}
+}}
+@media(max-width:850px){
+ .timer-summary{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}
+ .timer-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0}
+ .tf-cell:nth-child(odd){padding-left:0;border-left:0}
+ .tg-field input{height:44px;min-height:44px}
+ /* phone: [n 이름 n/N] / [시간 · 진행 바 · ✓ 三] */
+ .deckgrid.library-list.timer-list .decktile{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-areas:"intro intro intro" "time progress side"!important}
+ .timer-list .decktile>.tr-time{grid-area:time;gap:5px}
+ .timer-list .tr-time b{min-width:0;font-size:14px}
+ .timer-list .tr-time small{min-width:0}
+ .timer-acts .timer-pause{padding-inline:10px}
+ /* the name row wraps as one flex line here (tilehead is display:contents): the number stands outside it, so a long name still starts beside it */
+ .timer-list .decktile .deck-intro{padding-left:26px}
+ .timer-row .tr-no{position:absolute;left:0;top:0;min-width:18px;margin:0;line-height:20px;text-align:left}
+ .timer-row .deck-description{margin-left:0}
+}
+@media(min-width:851px) and (max-width:1180px){
+ .timer-summary{grid-template-columns:minmax(0,1fr)}
+ .tf-cell:first-child{padding-left:0;border-left:0}
+}
+/* 기록: how long each deck took, by deck or by day */
+.timer-log{padding:6px 18px 10px}
+.timer-log.is-empty{padding:0}
+.tl-head{gap:10px;padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.tl-total{margin:0;font-size:14px;color:var(--muted)}
+.tl-total b{margin:0 2px;font-size:17px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.tl-clear{min-height:32px;padding:4px 12px;font-size:13px}
+.tl-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,.55fr) 104px;align-items:center;gap:0 16px;min-height:46px;padding:5px 0;border-top:1px solid var(--line)}
+.tl-list>.tl-row:first-child{border-top:0}
+.tl-name{display:grid;gap:1px;min-width:0}
+.tl-name h3{margin:0;font-size:15px;font-weight:700;line-height:1.35}
+.tl-name small{font-size:12px;line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl-row>b{font-size:14px;font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tl-row>.tr-bar{flex:none;min-width:0}
+.tl-day{padding-top:4px}
+.tl-day>h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:14px 0 2px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:14px;font-weight:800}
+.tl-day>h2 b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.tl-day .tl-row{min-height:38px}
+@media(max-width:600px){
+ .timer-log{padding:4px 12px 8px}
+ .tl-row{grid-template-columns:minmax(0,1fr) 56px auto;gap:0 10px}
+ .tl-tools,.tl-tools .fav-sort{width:100%}
+}
+/* 학습 화면: [⏸][0:03 / 5:00] beside the deck name */
+.study-timer{flex:none;display:inline-flex;align-items:stretch;height:34px;border-radius:999px;border:1.5px solid var(--line);background:var(--sub);color:var(--ink);overflow:hidden;font-size:12.5px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.study-timer>button{display:inline-flex;align-items:center;justify-content:center;height:auto;min-height:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit}
+.study-timer .st-pause{width:32px;padding:0 0 0 3px!important;border-right:1.5px solid var(--line)}
+.study-timer .st-pause svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.study-timer .st-open{padding:0 11px 0 9px!important}
+.study-timer>button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .study-timer small{font-size:11.5px;font-weight:600;color:var(--muted)}
 .study-timer.over b{color:var(--bad)}
-.study-timer.paused{opacity:.55}
+.study-timer.waiting .st-time{opacity:.55}
+.study-timer.is-paused{background:var(--surface);border-style:dashed}
+.study-timer.is-paused .st-time{opacity:.5}
+.study-timer.is-paused .st-pause svg{color:var(--ink)}
 .summary-acts>.timer-next{gap:6px}
 .summary-acts>.timer-next .tn-word{flex:none}
 .summary-acts>.timer-next .tn-name{min-width:0;font-weight:600;opacity:.9}
-#timerPickFind{width:100%;margin:0 0 2px}
-.timer-pick{max-height:52dvh;margin-top:10px}
-.timer-pick [hidden]{display:none!important}
-.tp-folder{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:4px 4px 0 calc(4px + var(--d,0)*18px);font-size:13px;cursor:pointer}
-.tp-folder:first-child{margin-top:0}
-.tp-folder svg{width:16px;height:16px;flex:none;color:var(--muted)}
-.tp-folder small{font-size:12px;font-weight:500;color:var(--muted)}
-.tp-folder input,.tp-deck input{flex:none;margin:0}
-.tp-group{display:grid;gap:6px}
-.tp-deck{margin-left:calc(var(--d,0)*18px)}
-.tp-deck.tp-had{opacity:.6;cursor:default}
-.tp-count{margin:0}
-@media(max-width:850px){
-.timer-summary{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}
-.timer-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0}
-.tf-cell:nth-child(odd){padding-left:0;border-left:0}
-.tg-field input{height:44px;min-height:44px}
-.timer-row{grid-template-columns:22px var(--tr-go) minmax(0,1fr) 44px 44px;grid-template-areas:"no name name done remove" "no go time time time";gap:4px 6px;padding:8px 4px 12px 10px}
-.timer-row>.tr-no{grid-area:no;align-self:start;margin-top:4px}
-.timer-row>.tr-name{grid-area:name}
-.timer-row>.tr-done{grid-area:done}
-.timer-row>.tr-remove{grid-area:remove}
-.timer-row>.tr-go{grid-area:go;height:36px;min-height:36px}
-.timer-row>.tr-time{grid-area:time;padding-right:10px}
-}
-/* a narrow computer window: the goal sits above the figures, and the rows drop the bar so the deck name keeps its room */
-@media(min-width:851px) and (max-width:1180px){
-.timer-summary{grid-template-columns:minmax(0,1fr)}
-.tf-cell:first-child{padding-left:0;border-left:0}
-.timer-row{grid-template-columns:24px minmax(0,1fr) var(--tr-go) 136px 34px 34px}
-.timer-row .tr-bar{display:none}
-}
 /* a phone's top row is short: the time alone, so the deck name keeps its room */
-@media(max-width:600px){.study-timer{gap:0;padding:0 9px!important;font-size:12.5px}.study-timer svg,.study-timer small{display:none}}
+@media(max-width:600px){.study-timer{font-size:12.5px}.study-timer small{display:none}.study-timer .st-open{padding:0 9px 0 7px!important}.study-timer .st-pause{width:36px}}
+/* 덱 고르기 창 (deck-pick.mjs): 타이머의 덱 담기 · 설정의 불러오는 동안 학습할 덱 — one line a deck, folders fold */
+.tp-top{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.tp-top>input{flex:1;min-width:0;width:auto;margin:0}
+.tp-top>span{flex:1}
+.tp-all{flex:none;min-height:36px;padding:4px 12px;font-size:13px;white-space:nowrap}
+.deck-pick{grid-template-columns:minmax(0,1fr);gap:0;max-height:54dvh;margin:0;padding:4px;border:1.5px solid var(--line);border-radius:14px}
+.deck-pick [hidden]{display:none!important}
+.deck-pick .tp-group{display:grid;grid-template-columns:minmax(0,1fr)}
+.deck-pick .tp-group[data-folded]{display:none}
+.deck-pick.finding .tp-group[data-folded]{display:grid}
+.deck-pick .tp-folder{display:flex;align-items:center;gap:2px;min-height:38px;margin:0;padding:0 6px 0 calc(var(--d,0)*20px);border-radius:10px;font-size:14px}
+.deck-pick .tp-folder>label{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:38px;margin:0;cursor:pointer}
+.deck-pick .tp-fold{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:9px;background:transparent;box-shadow:none;color:var(--muted)}
+.deck-pick .tp-fold>svg:first-child{width:16px;height:16px;flex:none;transition:transform .16s}
+.deck-pick .tp-fold[aria-expanded=false]>svg:first-child{transform:rotate(-90deg)}
+.deck-pick.finding .tp-fold[aria-expanded=false]>svg:first-child{transform:none}
+.deck-pick .tp-fold-row{flex:1;justify-content:flex-start;gap:8px;width:auto;min-width:0;height:38px;padding:0 6px 0 8px;color:var(--ink);font-size:14px;text-align:left}
+.deck-pick .tp-folder svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.deck-pick .tp-folder strong{min-width:0;font-weight:700}
+.deck-pick .tp-folder small{flex:none;font-size:12px;font-weight:500;color:var(--muted)}
+.deck-pick .tp-folder input,.deck-pick .tp-deck input{flex:none;margin:0}
+.deck-pick .tp-deck{gap:10px;min-height:38px;margin:0;padding:3px 10px 3px calc(10px + var(--d,0)*20px + 32px);border:0;border-radius:10px;background:transparent}
+.deck-pick>.tp-deck,.deck-pick>.tp-none{padding-left:10px}
+.deck-pick .tp-deck:hover,.deck-pick .tp-folder:hover{background:var(--sub)}
+.deck-pick .tp-deck:has(input:checked){background:var(--sub)}
+.deck-pick .tp-deck>span{flex:1;display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
+.deck-pick .tp-deck>span>strong{min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deck-pick .tp-deck>span>span{flex:none;font-size:12px;white-space:nowrap}
+.deck-pick .tp-deck.tp-had{opacity:.6;cursor:default}
+.deck-pick .share-section-label{margin:8px 10px 2px}
+.tp-count{margin:8px 0 0}
+@media(max-width:600px){.deck-pick .tp-folder,.deck-pick .tp-folder>label,.deck-pick .tp-deck,.deck-pick .tp-fold-row{min-height:44px}.deck-pick .tp-fold{width:40px;height:40px}.deck-pick .tp-deck{padding-left:calc(6px + var(--d,0)*14px + 36px)}.deck-pick>.tp-deck,.deck-pick>.tp-none{padding-left:10px}.deck-pick .tp-folder{padding-left:calc(var(--d,0)*14px)}.deck-pick .tp-wide{display:none}}
+/* 설정: 불러오는 동안 학습할 덱 — the chosen deck and the button that opens the window */
+.boot-deck-row{flex-wrap:nowrap;gap:12px;margin-top:10px}
+.boot-deck-now{flex:1;min-width:0;font-size:15px}
+.boot-deck-row>button{flex:none}
+:is(.deck-timer).is-on{color:var(--sky-ink)}
+/* the 三 menu open: the time steps aside (the name and the bar keep their places, as on the home page) */
+.timer-list .decktile>.tr-time{transition:opacity .18s}
+.timer-list .decktile:is(.more-open,.swiping)>.tr-time{transform:none!important;opacity:0;pointer-events:none}
+.timer-row .deck-description{margin-left:26px}
