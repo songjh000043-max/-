@@ -315,7 +315,7 @@ test('메뉴와 손 커서: 여섯 동작, 이동한다로 집어 놓기, 마킹
   await expect(hand).toHaveAttribute('data-pk-hand', 'point');
   const before = await pc.locator('.pk-pcx-grid').boundingBox();
   await box(1).click();
-  await expect(menu.locator('.pk-pcx-menuitem')).toHaveText(['이동한다', '강함을 본다', '파티로 꺼내기', '지닌 물건', '마킹', '놓아준다', '그만두다']);
+  await expect(menu.locator('.pk-pcx-menuitem')).toHaveText(['이동한다', '능력치를 본다', '파티로 꺼내기', '지닌 물건', '마킹', '놓아준다', '그만두다']);
   expect(await pc.locator('.pk-pcx-grid').boundingBox()).toEqual(before);
   await shot(page, 'pc-menu');
   // The same slot closes the menu, 그만두다 and Escape as well.

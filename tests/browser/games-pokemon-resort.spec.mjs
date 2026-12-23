@@ -392,7 +392,7 @@ test('화면: 리본을 달면 상세 보기와 트레이너 카드에 보이고
   await page.evaluate(() => window.__pkDebug.openMenu('party'));
   await page.locator('.pk-ptx-card').first().click();
   const detail = page.locator('.pk-pkd-layer');
-  if (!await detail.count()) await page.getByRole('button', { name: '강함을 본다' }).click();
+  if (!await detail.count()) await page.getByRole('button', { name: '능력치를 본다' }).click();
   await expect(detail.locator('[data-pk-ribbon-badge]')).toHaveText(['챔피언 리본', '고저스리본', '고저스로열리본']);
   await g.shot('detail-1280');
   await page.evaluate(() => window.__pkDebug.openMenu('cards'));

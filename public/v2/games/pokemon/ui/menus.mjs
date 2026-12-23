@@ -16,9 +16,6 @@ import {
 import { collectDaycareEgg, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, isGiftClaimed, isRotom } from '../engine/gifts.mjs';
 import { TM_PRICE, buyMachine } from '../engine/machines.mjs';
-import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
-import { TRAINER_IDS } from '../engine/battleground.mjs';
-import { resortSummary } from '../engine/resort.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView } from './town_map.mjs';
 import {
@@ -49,19 +46,12 @@ import {
   monSprite,
   normalizeMoves,
   toSet,
-  getBadgeCount,
-  hasBadge,
   isHmUnlocked,
-  getDexSets,
-  getWonBattles,
-  getTotalTurns,
-  getPointsSpent,
   getMoney,
   formatMoney,
   getParty,
   getPlayerGender,
   getPlayerName,
-  regionNameKo,
   createModal,
   createNotice,
   typeIcon,
@@ -112,171 +102,19 @@ export {
 export {
   renderPCBox,
 } from './pt_pc.mjs';
-
-// assets/ui/badge_case.png (256x192) 각 음각 홈의 실측 중심 좌표
-const BADGE_SLOTS = [
-  { x: 44, y: 60, w: 42 },
-  { x: 100, y: 60, w: 44 },
-  { x: 156, y: 60, w: 44 },
-  { x: 212, y: 60, w: 42 },
-  { x: 44, y: 116, w: 44 },
-  { x: 100, y: 116, w: 42 },
-  { x: 156, y: 116, w: 42 },
-  { x: 212, y: 116, w: 42 },
-];
+export {
+  printMedal,
+  renderTrainerCard,
+} from './pt_card.mjs';
+export {
+  renderRegionHub,
+} from './pt_hub.mjs';
 
 const STARTER_FLAVOR = {
   '387': '단단한 등껍질과 높은 내구력을 지닌 풀 타입 파트너',
   '390': '민첩한 스피드와 강력한 격투·불꽃 기술의 어태커',
   '393': '강철 타입으로 진화해 탄탄한 상성을 자랑하는 파트너',
 };
-
-// ---------------------------------------------------------------------------
-// 1. Region Hub
-// ---------------------------------------------------------------------------
-
-export function renderRegionHub(regions, saveState, {
-  onSelectRegion,
-  onClose,
-  allowClose = true,
-  currentRegionId = null,
-  onResetRegion,
-  onResetAll,
-} = {}) {
-  const list = Array.isArray(regions) ? regions : (regions?.regions || []);
-  const grid = el('div', { className: 'pk-region-grid' });
-
-  for (const r of list) {
-    const rState = saveState?.regions?.[r.id] || (saveState?.regionId === r.id ? saveState : null);
-    const playable = Boolean(r.playable);
-    const badgeCount = playable ? getBadgeCount(rState) : 0;
-    const dexCaught = playable ? getDexSets(rState).caught.size : 0;
-    const started = Boolean(rState && (getParty(rState).length > 0 || rState.started || rState.currentStageId));
-    const cleared = Boolean(rState?.championCleared);
-
-    const card = el('div', {
-      className: `pk-region-card ${playable ? 'is-active' : 'is-locked'}`,
-    }, [
-      el('div', { className: 'pk-row-between' }, [
-        el('div', { className: 'pk-row', style: { gap: '6px' } }, [
-          !playable ? el('span', { className: 'pk-muted', style: { display: 'inline-flex' } }, iconLock(14)) : null,
-          el('strong', { text: r.nameKo || r.id, style: { fontSize: '15px' } }),
-        ]),
-        el('span', {
-          className: `pk-pill ${cleared ? 'pk-pill-good' : ''}`,
-          text: playable ? (cleared ? '챔피언 클리어!' : `${r.gen}세대`) : '준비 중',
-        }),
-      ]),
-      el('div', { className: 'pk-xs pk-muted', text: r.subtitle || '' }),
-      playable
-        ? el('div', { className: 'pk-region-stats' }, [
-            el('span', null, ['배지 ', el('strong', { text: `${badgeCount}/${r.totalBadges || 8}` })]),
-            el('span', null, ['도감 ', el('strong', { text: `${dexCaught}/210` })]),
-          ])
-        : el('div', { className: 'pk-xs pk-muted', text: `${r.gen}세대 지방 · 업데이트 예정` }),
-      el('button', {
-        type: 'button',
-        className: `pk-btn pk-btn-sm ${playable ? 'pk-btn-primary' : ''}`,
-        style: { marginTop: 'auto', width: '100%' },
-        disabled: !playable,
-        text: playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비 중',
-        onClick: playable ? () => onSelectRegion?.(r.id) : undefined,
-      }),
-    ]);
-    grid.appendChild(card);
-  }
-
-  const note = el('div', {
-    className: 'pk-note',
-    text: '지방을 클리어한 뒤 다른 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾으면 이전 지방 포켓몬을 꺼내 쓸 수 있어요.',
-  });
-
-  const { backdrop } = createModal({
-    name: 'region-hub',
-    title: '지방 선택',
-    subtitle: '포켓몬 모험 허브',
-    size: 'pk-modal-lg',
-    allowClose,
-    onClose,
-    bodyChildren: [note, grid],
-    footChildren: [buildResetZone(list, saveState, { currentRegionId, onResetRegion, onResetAll })],
-  });
-  return backdrop;
-}
-
-/** Hub footer: reset this region / reset everything, each behind a two-step confirmation. */
-function buildResetZone(list, saveState, { currentRegionId, onResetRegion, onResetAll } = {}) {
-  const zone = el('div', { className: 'pk-reset-zone' });
-  const regionId = currentRegionId && saveState?.regions?.[currentRegionId] ? currentRegionId : null;
-  const regionName = regionId
-    ? ((list.find((r) => r.id === regionId) || {}).nameKo || regionNameKo(regionId))
-    : '';
-  let busy = false;
-
-  const btn = (text, kind, onClick, cls = '') => el('button', {
-    type: 'button',
-    className: `pk-btn pk-btn-sm ${cls}`.trim(),
-    dataset: { pkReset: kind },
-    text,
-    onClick,
-  });
-
-  function show(step, target) {
-    if (step === 0) {
-      zone.replaceChildren(
-        el('span', { className: 'pk-xs pk-muted pk-reset-text', text: '초기화는 게임 진행만 지워요. 카드 학습 기록과 학습 포인트는 그대로예요.' }),
-        el('div', { className: 'pk-reset-actions' }, [
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-sm',
-            dataset: { pkReset: 'region' },
-            disabled: !regionId || typeof onResetRegion !== 'function',
-            text: '현재 지방 초기화',
-            onClick: () => show(1, 'region'),
-          }),
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-sm',
-            dataset: { pkReset: 'all' },
-            disabled: typeof onResetAll !== 'function',
-            text: '전체 초기화',
-            onClick: () => show(1, 'all'),
-          }),
-        ]),
-      );
-      return;
-    }
-    const what = target === 'region'
-      ? `${regionName}의 포켓몬·배지·도구·스토리 진행`
-      : '모든 지방의 진행과 전국 PC의 포켓몬';
-    if (step === 1) {
-      zone.replaceChildren(
-        el('span', { className: 'pk-xs pk-reset-text', text: `${withJosa(what, '을', '를')} 처음 상태로 되돌릴까요?` }),
-        el('div', { className: 'pk-reset-actions' }, [
-          btn('취소', 'cancel', () => show(0)),
-          btn('계속', 'next', () => show(2, target)),
-        ]),
-      );
-      return;
-    }
-    // Step 2 swaps the button order, so a double click on "계속" lands on "취소", never on the reset.
-    zone.replaceChildren(
-      el('span', { className: 'pk-xs pk-reset-text pk-reset-warn', text: `정말 초기화할까요? ${target === 'region' ? regionName : '전체'} 초기화는 되돌릴 수 없어요.` }),
-      el('div', { className: 'pk-reset-actions' }, [
-        btn('초기화하기', 'confirm', () => {
-          if (busy) return;
-          busy = true;
-          if (target === 'region') onResetRegion?.(regionId);
-          else onResetAll?.();
-        }, 'pk-btn-danger'),
-        btn('취소', 'cancel', () => show(0)),
-      ]),
-    );
-  }
-
-  show(0);
-  return zone;
-}
 
 // ---------------------------------------------------------------------------
 // 2. Starter Picker
@@ -473,184 +311,6 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
         ]),
       ]),
       view,
-    ],
-  });
-  return backdrop;
-}
-
-// ---------------------------------------------------------------------------
-// 8. Trainer Card (8 Badges on authentic Pt Badge Case + HoF)
-// ---------------------------------------------------------------------------
-
-function cardRank(badgeCount, cleared) {
-  if (cleared) return { cls: 'rank-black', label: '신오 챔피언' };
-  if (badgeCount >= 8) return { cls: 'rank-gold', label: '골드 카드' };
-  if (badgeCount >= 6) return { cls: 'rank-silver', label: '실버 카드' };
-  if (badgeCount >= 3) return { cls: 'rank-bronze', label: '브론즈 카드' };
-  return { cls: 'rank-normal', label: '도전자' };
-}
-
-/** Silver / gold commemorative print (`none` = not yet); styled by ui/frontier.mjs. */
-export function printMedal(print) {
-  const text = PRINT_KO[print] ? `${PRINT_KO[print]}프린트` : '아직 없음';
-  return el('span', { className: `pk-fr-medal is-${print}` }, [el('i', { 'aria-hidden': 'true' }), text]);
-}
-
-/** Battle Frontier commemorative prints (hidden until the Frontier has been open to this player). */
-function frontierPrints(regionState) {
-  const f = regionState?.frontier;
-  if (!f?.prints || !(regionState.championCleared || Object.values(f.best || {}).some(Boolean))) return null;
-  return el('div', { className: 'pk-stack', style: { gap: '6px' }, dataset: { pkPrints: '1' } }, [
-    el('strong', { text: '배틀프런티어 기념프린트', style: { fontSize: '14px' } }),
-    el('div', { className: 'pk-fr-prints' }, FACILITY_IDS.map((id) => {
-      const print = f.prints[id] || 'none';
-      return el('div', { dataset: { pkPrint: `${id}:${print}` } }, [
-        el('span', { className: 'pk-xs pk-muted', text: FACILITIES[id].nameKo }),
-        printMedal(print),
-      ]);
-    })),
-  ]);
-}
-
-/** Other Battle Zone records, one line each: `{ id, label, value, medal? }` (medal = text of a gold medal). */
-function battleZoneRows(regionState) {
-  const rows = [];
-  const stamps = regionState?.battleground?.defeatedIds?.length || 0;
-  if (regionState?.championCleared || stamps) {
-    rows.push({ id: 'battleground', label: '승부처 도장', value: `${stamps}/${TRAINER_IDS.length}`, medal: stamps === TRAINER_IDS.length ? '올클리어 트로피' : '' });
-  }
-  const resort = resortSummary(regionState);
-  if (resort?.villa) rows.push({ id: 'villa', label: '별장 가구', value: `${resort.placed}/${resort.total}` });
-  if (resort) rows.push({ id: 'ribbons', label: '포켓몬 리본', value: `${resort.ribbons}개` });
-  return rows;
-}
-
-function battleZoneSummary(regionState) {
-  const rows = battleZoneRows(regionState);
-  return rows.length ? el('div', { className: 'pk-stack', style: { gap: '6px' }, dataset: { pkZoneSummary: '1' } }, rows.map((r) => el('div', {
-    className: 'pk-row-between pk-card-sub', style: { padding: '8px 12px' }, dataset: { pkZone: `${r.id}:${r.value}` },
-  }, [
-    el('strong', { text: r.label, style: { fontSize: '13px' } }),
-    el('span', { className: 'pk-row', style: { gap: '8px' } }, [
-      r.medal ? el('span', { className: 'pk-fr-medal is-gold' }, [el('i', { 'aria-hidden': 'true' }), r.medal]) : null,
-      el('strong', { text: r.value, style: { fontSize: '13px', fontVariantNumeric: 'tabular-nums' } }),
-    ]),
-  ]))) : null;
-}
-
-export function renderTrainerCard(db, regionState, { onClose } = {}) {
-  const badges = getRules(db).badges || [];
-  const badgeCount = getBadgeCount(regionState);
-  const cleared = Boolean(regionState?.championCleared);
-  const rank = cardRank(badgeCount, cleared);
-  const gender = getPlayerGender(regionState);
-  const name = getPlayerName(regionState);
-  const dexCaught = getDexSets(regionState).caught.size;
-
-  const badgeCaption = el('div', { className: 'pk-xs pk-muted', style: { textAlign: 'center', minHeight: '18px' }, text: '배지를 눌러 관장 정보를 확인하세요.' });
-
-  const badgeCase = el('div', { className: 'pk-badge-case' }, [
-    makeImg('ui/badge_case.png', '신오 배지 케이스', { cls: 'pk-map-img', pixel: true }),
-  ]);
-
-  badges.slice(0, 8).forEach((badge, i) => {
-    const slot = BADGE_SLOTS[i];
-    if (!slot) return;
-    const earned = hasBadge(regionState, badge);
-    badgeCase.appendChild(el('button', {
-      type: 'button',
-      className: `pk-badge-slot-btn ${earned ? 'is-earned' : 'is-missing'}`,
-      style: {
-        left: `${(slot.x / 256) * 100}%`,
-        top: `${(slot.y / 192) * 100}%`,
-        width: `${(slot.w / 256) * 100}%`,
-        height: `${(slot.w / 192) * 100}%`,
-      },
-      'aria-label': badge.nameKo,
-      onClick: () => {
-        badgeCaption.textContent = earned
-          ? `${badge.nameKo} · ${badge.cityKo} 관장 ${badge.leaderNameKo}`
-          : `미획득 배지 · ${badge.cityKo} 관장 ${badge.leaderNameKo} 격파 시 획득`;
-      },
-    }, [makeImg(badge.icon || `ui/badge_${badge.index}.png`, badge.nameKo, { pixel: true })]));
-  });
-
-  const stats = [
-    ['보유 금액', formatMoney(getMoney(regionState))],
-    ['승리 배틀', `${getWonBattles(regionState)}회`],
-    ['총 배틀 턴', `${getTotalTurns(regionState)}턴`],
-    ['사용 학습 포인트', `${getPointsSpent(regionState)} P`],
-    ['도감 포획', `${dexCaught}종`],
-    ['획득 배지', `${badgeCount}/8`],
-  ];
-
-  const cardEl = el('div', { className: `pk-tcard ${rank.cls}` }, [
-    el('div', { className: 'pk-stack', style: { gap: '10px', minWidth: '0' } }, [
-      el('div', { className: 'pk-row-between' }, [
-        el('div', { className: 'pk-stack', style: { gap: '2px' } }, [
-          el('strong', { text: name, style: { fontSize: '20px' } }),
-          el('span', { className: 'pk-xs pk-muted', text: `${regionNameKo(regionState?.regionId || 'sinnoh')} · ${rank.label}` }),
-        ]),
-        el('span', { className: `pk-pill ${cleared ? 'pk-pill-good' : ''}`, text: cleared ? '챔피언' : '도전자' }),
-      ]),
-      el('div', { className: 'pk-tcard-stats' }, stats.map(([label, value]) =>
-        el('div', { className: 'pk-stack', style: { gap: '1px' } }, [
-          el('span', { className: 'pk-xs pk-muted', text: label }),
-          el('strong', { text: value, style: { fontSize: '14px' } }),
-        ]),
-      )),
-    ]),
-    el('div', { style: { display: 'flex', justifyContent: 'center' } }, [
-      trainerImg(gender === 'female' ? 'female_front' : 'male_front', name, 108),
-    ]),
-  ]);
-
-  const rawHof = regionState?.hallOfFame || regionState?.hofHistory || regionState?.hof || [];
-  const hofList = Array.isArray(rawHof) ? rawHof : [];
-  const hofEl = el('div', { className: 'pk-stack', style: { gap: '8px' } }, [
-    el('strong', { text: '전당 등록 기록', style: { fontSize: '14px' } }),
-  ]);
-
-  if (!hofList.length) {
-    hofEl.appendChild(el('div', { className: 'pk-empty', text: '아직 전당 등록 기록이 없어요.' }));
-  } else {
-    hofList.slice().reverse().forEach((entry, idx) => {
-      const partyArr = Array.isArray(entry) ? entry : (entry?.party || []);
-      const rawDate = entry?.clearedAt || entry?.date || '';
-      const formatted = typeof rawDate === 'number'
-        ? new Date(rawDate).toLocaleDateString('ko-KR')
-        : rawDate ? String(rawDate).slice(0, 10) : '';
-      hofEl.appendChild(el('div', { className: 'pk-card-sub pk-stack', style: { gap: '6px' } }, [
-        el('div', { className: 'pk-row-between pk-xs pk-muted' }, [
-          el('strong', { text: `${hofList.length - idx}회차 챔피언`, style: { color: 'var(--ink)' } }),
-          el('span', { text: formatted }),
-        ]),
-        el('div', { className: 'pk-row', style: { gap: '8px' } }, partyArr.map((mon) =>
-          el('div', { className: 'pk-row', style: { gap: '4px' } }, [
-            monSprite(db, mon, 'box', 32),
-            el('span', { className: 'pk-xs', text: `${monName(db, mon)} Lv.${mon.level || 1}` }),
-          ]),
-        )),
-      ]));
-    });
-  }
-
-  const { backdrop } = createModal({
-    name: 'trainer-card',
-    title: '트레이너 카드',
-    subtitle: `배지 ${badgeCount}/8`,
-    size: 'pk-modal-md',
-    onClose,
-    bodyChildren: [
-      cardEl,
-      el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
-        el('strong', { text: '배지 케이스', style: { fontSize: '14px' } }),
-        badgeCase,
-        badgeCaption,
-      ]),
-      frontierPrints(regionState),
-      battleZoneSummary(regionState),
-      hofEl,
     ],
   });
   return backdrop;

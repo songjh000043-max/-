@@ -143,7 +143,7 @@ test('카드를 누르면 커맨드 메뉴: 조사가 맞고, 카드는 움직�
   await expect(say).toHaveText('찌르호크를 어떻게 할까요?');
   expect(await face(cards.nth(1))).toBe('back_picked');
   await expect(cards.nth(1).locator('.pk-pt-ball')).toHaveClass(/is-open/);
-  await expect(modal.locator('.pk-ptp-menu button')).toHaveText(['강함을 본다', '순서바꾸기', '지닌 물건', '그만두다']);
+  await expect(modal.locator('.pk-ptp-menu button')).toHaveText(['능력치를 본다', '순서바꾸기', '지닌 물건', '그만두다']);
   expect(await cards.nth(1).boundingBox()).toEqual(before);
   const menuTop = (await modal.locator('.pk-ptp-menu').boundingBox()).y;
   const last = await cards.nth(5).boundingBox();
@@ -250,7 +250,7 @@ for (const [name, vp] of [['desktop', { width: 1200, height: 900 }], ['short', {
     const before = [await turn(), (await picker.boundingBox()).height];
     for (const [i, why] of [[0, '한카리아스대장은 이미 나와 있어요!'], [2, '초염몽은 싸울 힘이 남아 있지 않아요!'], [5, '알은 싸울 수 없어요!']]) {
       await cards.nth(i).click();
-      await expect(picker.locator('.pk-ptp-menu button')).toHaveText(['교체한다', '강함을 본다', '그만두다']);
+      await expect(picker.locator('.pk-ptp-menu button')).toHaveText(['교체한다', '능력치를 본다', '그만두다']);
       await cmd('switch').click();
       await expect(say).toHaveText(why);
       await cmd('cancel').click();

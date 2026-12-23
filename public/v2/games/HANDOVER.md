@@ -132,6 +132,7 @@
   7. 대용량 PNG를 여러 장 푸시할 때 HTTPS `HTTP 401 curl 56`으로 끊길 수 있으니 위 `http.postBuffer=524288000 -c http.version=HTTP/1.1` 옵션을 붙인다.
   8. 셸 프록시에서 운영 사이트 접근은 403으로 막힐 수 있다. 운영 확인은 사용자 크롬으로 읽기만.
   9. 스테이지를 끼워 넣거나 대사 줄을 다른 스테이지로 옮기면 **예전 세이브의 위치가 어긋난다.** `engine/state.mjs`의 `STORY_REV`를 올리고 `migrateStoryLayout`에 이전 규칙을 추가한다(2026-12-23 무쇠시티 신설이 rev 2, 테스트는 `games-pokemon-places.spec.mjs`).
+  10. pret/pokeplatinum의 **팔레트 없는(회색조) 타일 PNG는 색 번호가 뒤집혀 있다**(`번호 = 15 - 회색값/17`). 그대로 읽으면 `bag_ui_main`이 형광초록이 된다. 트레이너 카드 앞·뒷면 NSCR은 1바이트짜리 아핀 타일맵, 파티 패널은 `menu_panels.NSCR`의 왼쪽 16칸 × 6줄씩(선두·뒤·빈 칸)이다(2026-12-23 `assets/ui/` 재추출).
 
 ## 7. 다음 AI를 위한 이어받기 우선순위 (백로그)
 
