@@ -1,0 +1,663 @@
+// The story and system windows: starter, town map, new move, evolution, Hall of Fame, spray, save choice, guide, DEV.
+// All stand on the slate floor with white boxes under blue head lines (pt_windows_style.mjs, parts from pt_kit.mjs).
+import { withJosa } from '../engine/josa.mjs';
+import { createPkSwitch } from './stage.mjs';
+import { createTownMapView } from './town_map.mjs';
+import {
+  STAT_META, el, getItem, getMove, getParty, getPlayerGender, getPlayerName, getRules, getSpecies, getSpeciesMap,
+  isHmUnlocked, itemImg, lvText, makeImg, monKey, monName, monSprite, normalizeMoves, toSet, trainerImg,
+} from './menu_kit.mjs';
+import { playLearn } from './pt_learn.mjs';
+import { createPtModal, ptButton, ptCategory, ptGauge, ptMenu, ptRound, ptShiny, ptType } from './pt_kit.mjs';
+
+const winModal = ({ cls = '', ...options }) => createPtModal({ ...options, cls: `pk-win ${cls}` });
+
+/** White box with a blue head line. `note` stands on the right of the line. */
+const winBox = (title, children, { note = '', cls = '', dataset } = {}) => el('section', { className: `pk-win-box ${cls}`.trim(), dataset }, [
+  title ? el('div', { className: 'pk-win-bar' }, [el('h3', { text: title }), note ? el('span', { text: note }) : null]) : null,
+  el('div', { className: 'pk-win-in' }, children),
+]);
+
+/** Someone (or something) with a line to say, in the double-bordered window. */
+const winSay = (pic, children) => el('div', { className: 'pk-win-say pk-pt-win' }, [pic, el('div', {}, children)]);
+
+const winRow = (label, value) => el('div', { className: 'pk-win-row' }, [el('span', { text: label }), el('strong', { text: value })]);
+
+// ---------------------------------------------------------------------------
+// Starter
+// ---------------------------------------------------------------------------
+
+const STARTER_FLAVOR = {
+  387: '단단한 등딱지로 든든하게 버텨요.',
+  390: '몸이 가볍고, 진화하면 격투 기술도 잘 써요.',
+  393: '물속이 특기예요. 끝까지 진화하면 강철 타입이 돼요.',
+};
+
+export function renderStarterPicker(db, { onPick, onClose } = {}) {
+  const keys = (db?.pokedex?.starters || ['387', '390', '393']).filter((key) => getSpecies(db, key));
+  let selected = keys[0];
+  const about = el('div');
+
+  const plates = new Map(keys.map((key) => {
+    const sp = getSpecies(db, key);
+    return [key, el('button', {
+      type: 'button',
+      className: 'pk-win-plate pk-win-starter',
+      dataset: { pkStarter: key },
+      onClick: () => { selected = key; paint(); },
+    }, [
+      makeImg(sp.sprites?.front || `pokemon/front/${key}.png`, '', { size: 80, pixel: true }),
+      el('strong', { text: sp.nameKo }),
+      el('span', { className: 'pk-win-types' }, (sp.types || []).map((t) => ptType(db, t))),
+    ])];
+  }));
+
+  function paint() {
+    for (const [key, node] of plates) {
+      node.classList.toggle('pk-pt-cursor', key === selected);
+      node.classList.toggle('is-on', key === selected);
+      node.setAttribute('aria-pressed', String(key === selected));
+    }
+    const sp = getSpecies(db, selected);
+    about.replaceChildren(winBox(sp.nameKo, [
+      el('p', { text: STARTER_FLAVOR[selected] || '' }),
+      el('div', { className: 'pk-win-stats' }, STAT_META.map(([id, label]) => {
+        const value = Number(sp.baseStats?.[id] || 0);
+        return el('div', {}, [el('span', { text: label }), ptGauge(value), el('strong', { text: String(value) })]);
+      })),
+    ]));
+  }
+  paint();
+
+  return winModal({
+    name: 'starter-picker',
+    title: '마박사의 가방',
+    size: 'pk-modal-md',
+    allowClose: Boolean(onClose),
+    onClose,
+    bodyChildren: [
+      winSay(trainerImg('rowan', '마박사', 80), [el('strong', { text: '마음이 끌리는 포켓몬을 고르거라!' })]),
+      el('div', { className: 'pk-win-starters', role: 'group', 'aria-label': '파트너 포켓몬' }, [...plates.values()]),
+      about,
+    ],
+    footChildren: [ptRound('이 파트너와 모험 시작', { onClick: () => onPick?.({ starterKey: selected }) })],
+  }).backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// Town map / Fly
+// ---------------------------------------------------------------------------
+
+export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], currentMapId = null, playerGender = null, devMode = false } = {}) {
+  const flyHm = (getRules(db).hms || []).find((h) => h.id === 'fly');
+  const flyUnlocked = devMode || (flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked));
+  const visited = toSet(regionState?.visitedFlyIds || regionState?.visitedLocations || regionState?.visitedTowns || regionState?.unlockedFly);
+  let currentId = String(regionState?.currentLocation || regionState?.currentFlyId || regionState?.flyId || '');
+  if (!currentId && !devMode) {
+    // Standing in a town hub counts as "here"; routes, gyms and dungeons stay flyable-to-town.
+    const stageId = regionState?.currentStageId || regionState?.stageId;
+    const stage = (db?.story?.stages || []).find((s) => s.id === stageId);
+    if (stage?.type === 'town') currentId = String(stage.flyId || stage.unlockFly || '');
+  }
+  if (currentId) visited.add(currentId);
+
+  const mapId = currentMapId
+    || regionState?.currentFlyId
+    || db?.world?.stageToMapId?.[regionState?.currentStageId || regionState?.stageId]
+    || null;
+  return winModal({
+    name: 'town-map',
+    title: '타운맵 · 공중날기',
+    subtitle: devMode ? '모든 지역' : '',
+    size: 'pk-modal-lg',
+    cls: 'pk-win-map',
+    onClose,
+    bodyChildren: [createTownMapView({
+      visited,
+      currentId,
+      currentMapId: mapId,
+      playerGender: playerGender || getPlayerGender(regionState),
+      flyUnlocked,
+      devMode,
+      onFly,
+      leads,
+      currentStageId: regionState?.currentFlyId ? '' : regionState?.stageId,
+      onLead,
+    })],
+  }).backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// New move
+// ---------------------------------------------------------------------------
+
+const moveFacts = (db, info, pp) => [
+  el('span', { className: 'pk-win-move-top' }, [
+    el('strong', { text: info?.nameKo || '???' }),
+    info?.type ? ptType(db, info.type) : null,
+    ptCategory(info?.category),
+  ]),
+  el('span', { className: 'pk-win-move-num' }, [
+    ['위력', info?.power ?? '-'], ['명중', info?.accuracy ?? '-'], ['PP', pp],
+  ].map(([label, value]) => el('span', {}, [`${label} `, el('b', { text: String(value) })]))),
+  el('span', { className: 'pk-win-move-desc', text: info?.descKo || '' }),
+];
+
+export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip } = {}) {
+  const newMove = getMove(db, newMoveSlug);
+  const name = monName(db, mon);
+  const known = normalizeMoves(db, mon);
+  // The choice stands from the tap on: closing the window during the scene skips only the scene.
+  let picked = false;
+  const pick = async (idx) => {
+    if (picked) return;
+    picked = true;
+    await playLearn(backdrop.querySelector('.pk-modal'), db, mon, { forgot: known[idx].slug, learned: newMoveSlug });
+    onReplace?.(idx);
+  };
+  const { backdrop } = winModal({
+    name: 'move-learn',
+    title: '기술 배우기',
+    subtitle: `${name} · Lv.${mon?.level || 1}`,
+    size: 'pk-modal-md',
+    allowClose: true,
+    onClose: () => (picked ? backdrop.querySelector('.pk-learn')?.remove() : onSkip?.()),
+    bodyChildren: [
+      winSay(monSprite(db, mon, 'box', 64), [
+        el('p', { text: `${withJosa(name, '은', '는')} 새로 ${withJosa(newMove?.nameKo || newMoveSlug, '을', '를')} 배우고 싶어 해요.` }),
+        el('p', { text: '대신 잊을 기술을 골라 주세요.' }),
+      ]),
+      winBox('새로 배울 기술', [el('div', { className: 'pk-move-card is-new pk-win-move' }, moveFacts(db, newMove, newMove?.pp ?? '-'))]),
+      el('div', { className: 'pk-win-grid', role: 'group', 'aria-label': '잊을 기술' }, known.map((m, idx) => el('button', {
+        type: 'button',
+        className: 'pk-win-plate pk-move-card is-pick pk-win-move',
+        'aria-label': `${withJosa(m.info?.nameKo || m.slug, '을', '를')} 잊고 배우기`,
+        onClick: () => pick(idx),
+      }, moveFacts(db, m.info || { nameKo: m.slug }, `${m.pp}/${m.maxPp}`)))),
+    ],
+    footChildren: [ptRound('배우지 않기', { onClick: () => onSkip?.() })],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// Evolution
+// ---------------------------------------------------------------------------
+
+function evoFastAnim() {
+  const win = globalThis.window;
+  if (!win) return true;
+  if (win.__pkFastAnim) return true;
+  try {
+    return Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  } catch {
+    return false;
+  }
+}
+
+// Each entry is how long one silhouette stays up before swapping to the other: the swaps accelerate.
+// An odd number of swaps ends on the evolved form.
+const EVO_PULSE_MS = [460, 400, 340, 290, 240, 200, 165, 135, 110, 95, 85, 80, 80];
+
+/** Several evolutions are ready at once (Eevee): the player picks one or cancels. */
+export function renderEvolutionChoice(db, mon, candidates, onChoose, onCancel) {
+  return winModal({
+    name: 'evolution-choice',
+    title: '진화',
+    subtitle: monName(db, mon),
+    size: 'pk-modal-sm',
+    allowClose: true,
+    onClose: onCancel,
+    bodyChildren: [
+      winSay(monSprite(db, mon, 'box', 64), [el('p', { text: '어떤 모습으로 진화할까요?' })]),
+      el('div', { className: 'pk-win-list' }, candidates.map(({ toKey, nameKo }) => el('button', {
+        type: 'button',
+        className: 'pk-win-plate pk-target-card pk-win-line',
+        'aria-label': nameKo,
+        onClick: () => onChoose(toKey),
+      }, [
+        monSprite(db, { key: toKey, shiny: mon.shiny }, 'box', 32),
+        el('strong', { text: nameKo }),
+        el('span', { className: 'pk-win-types' }, getSpecies(db, toKey).types.map((t) => ptType(db, t))),
+      ]))),
+    ],
+    footChildren: [ptRound('진화 취소', { onClick: onCancel })],
+  }).backdrop;
+}
+
+/**
+ * DS (Gen 4) style evolution scene: sky-blue radial light stage, white glowing silhouettes that
+ * swap faster and faster, a white flash, then the evolved Pokémon.
+ * `onConfirm` applies the evolution (after the scene); `onCancel` stops it while it is still playing.
+ */
+export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {}) {
+  const toName = getSpecies(db, toKey)?.nameKo || String(toKey);
+  const displayName = monName(db, mon);
+
+  const fromImg = monSprite(db, mon, 'front', 160);
+  fromImg.classList.add('pk-evo-mon', 'pk-evo-from');
+  const toImg = monSprite(db, { key: toKey, shiny: mon.shiny }, 'front', 160);
+  toImg.classList.add('pk-evo-mon', 'pk-evo-to');
+
+  const stars = [[12, 22], [27, 70], [40, 14], [63, 80], [76, 24], [88, 62], [52, 90], [8, 52]].map(([x, y], idx) =>
+    el('span', {
+      className: 'pk-evo-star',
+      style: { left: `${x}%`, top: `${y}%`, animationDelay: `${(idx * 0.37).toFixed(2)}s` },
+    }));
+  const stageEl = el('div', { className: 'pk-evo-stage', dataset: { phase: 'intro', show: 'from' } }, [
+    el('div', { className: 'pk-evo-rays' }),
+    ...stars,
+    fromImg,
+    toImg,
+    el('div', { className: 'pk-evo-flash' }),
+  ]);
+  const msgEl = el('p', { role: 'status', text: `어라……? ${displayName}의 상태가……!` });
+
+  let done = false;
+  let settled = false;
+  const timers = new Set();
+  const stop = () => {
+    for (const id of timers) clearTimeout(id);
+    timers.clear();
+  };
+  const later = (ms, fn) => {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      if (settled || !backdrop.isConnected) return;
+      fn();
+    }, ms);
+    timers.add(id);
+  };
+  const cancel = () => {
+    if (settled) return;
+    settled = true;
+    stop();
+    onCancel?.();
+  };
+  const confirm = () => {
+    if (settled) return;
+    settled = true;
+    stop();
+    onConfirm?.();
+  };
+
+  const actionBtn = ptRound('진화 취소', { dataset: { pkEvo: 'cancel' }, onClick: () => (done ? confirm() : cancel()) });
+
+  function finish() {
+    done = true;
+    stageEl.dataset.phase = 'done';
+    stageEl.dataset.show = 'to';
+    msgEl.textContent = `축하합니다! ${withJosa(displayName, '은', '는')} ${withJosa(toName, '으로', '로')} 진화했다!`;
+    actionBtn.textContent = '확인';
+    actionBtn.dataset.pkEvo = 'confirm';
+  }
+
+  function pulse(idx) {
+    if (idx >= EVO_PULSE_MS.length) {
+      stageEl.dataset.phase = 'flash';
+      later(380, finish);
+      return;
+    }
+    const ms = EVO_PULSE_MS[idx];
+    stageEl.style.setProperty('--pk-evo-step', `${ms}ms`);
+    stageEl.dataset.show = stageEl.dataset.show === 'to' ? 'from' : 'to';
+    later(ms, () => pulse(idx + 1));
+  }
+
+  if (evoFastAnim()) {
+    // Reduced motion / fast animation: no pulsing — a short still moment (cancel stays possible), then the result.
+    stageEl.dataset.phase = 'still';
+    later(600, finish);
+  } else {
+    later(750, () => { stageEl.dataset.phase = 'glow'; });
+    later(1200, () => {
+      stageEl.dataset.phase = 'morph';
+      pulse(0);
+    });
+  }
+
+  const { backdrop } = winModal({
+    name: 'evolution',
+    title: '진화',
+    subtitle: displayName,
+    size: 'pk-modal-sm',
+    allowClose: true,
+    // Once the scene has finished the Pokémon has visibly evolved: closing then confirms it.
+    onClose: () => (done ? confirm() : cancel()),
+    bodyChildren: [stageEl, winSay(null, [msgEl])],
+    footChildren: [actionBtn],
+  });
+  return backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// Hall of Fame
+// ---------------------------------------------------------------------------
+
+export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegions } = {}) {
+  const rawHof = regionState?.hallOfFame || regionState?.hofHistory || regionState?.hof || [];
+  const latest = Array.isArray(rawHof) && rawHof.length ? rawHof[rawHof.length - 1] : null;
+  const party = Array.isArray(latest) ? latest : (Array.isArray(latest?.party) && latest.party.length ? latest.party : getParty(regionState));
+  const name = getPlayerName(regionState);
+
+  return winModal({
+    name: 'hall-of-fame',
+    title: '전당 등록',
+    size: 'pk-modal-md',
+    allowClose: Boolean(onContinue),
+    onClose: onContinue,
+    bodyChildren: [
+      winSay(trainerImg(getPlayerGender(regionState) === 'female' ? 'female_front' : 'male_front', name, 80), [
+        el('strong', { text: `축하해요, ${name} 챔피언!` }),
+        el('p', { text: '함께 싸운 포켓몬들과 나란히 전당에 이름을 남겼어요.' }),
+      ]),
+      winBox('신오지방의 챔피언', [el('div', { className: 'pk-win-hof' }, party.map((mon) => el('div', {}, [
+        monSprite(db, mon, 'front', 80),
+        el('strong', {}, [monName(db, mon), ptShiny(mon)]),
+        el('span', { text: lvText(mon) }),
+      ])))]),
+      el('p', { className: 'pk-win-note', text: '전국 PC가 열렸어요. 이제 다른 지방에서 만난 포켓몬도 불러올 수 있어요.' }),
+    ],
+    footChildren: [
+      typeof onOpenRegions === 'function' ? ptButton('지방 선택', { onClick: () => onOpenRegions() }) : null,
+      ptRound('모험 계속하기', { onClick: () => onContinue?.() }),
+    ],
+  }).backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// Spray, save choice, destinations, speed mode
+// ---------------------------------------------------------------------------
+
+/** Spray choice when two or more kinds are in the bag: `repels` = getOwnedRepels(). */
+export function renderSprayPickerModal(db, repels, { onPick, onClose } = {}) {
+  return winModal({
+    name: 'spray-picker',
+    title: '스프레이',
+    size: 'pk-modal-sm',
+    onClose,
+    bodyChildren: [
+      el('div', { className: 'pk-win-list' }, (Array.isArray(repels) ? repels : []).map((r) => el('button', {
+        type: 'button',
+        className: 'pk-win-plate pk-win-line',
+        dataset: { pkSpray: r.slug },
+        onClick: () => onPick?.(r.slug),
+      }, [
+        itemImg(getItem(db, r.slug), 32),
+        el('strong', { className: 'pk-spray-name', text: `${r.nameKo} (${r.trainers}명)` }),
+        el('span', { className: 'pk-spray-qty', text: `×${r.qty}` }),
+      ]))),
+      el('p', { className: 'pk-win-note', text: '괄호 안의 수만큼 트레이너를 만날 때까지 야생 포켓몬이 나오지 않아요.' }),
+    ],
+  }).backdrop;
+}
+
+/** Spray ran out after a road trainer, more of the same kind in the bag: 예 / 아니오. */
+export function renderSprayExpireModal(db, expired, { onYes, onNo } = {}) {
+  const item = getItem(db, expired?.slug);
+  return winModal({
+    name: 'spray-expire',
+    title: '스프레이',
+    size: 'pk-modal-sm',
+    onClose: () => onNo?.(),
+    bodyChildren: [
+      winSay(itemImg(item, 32), [
+        el('p', { dataset: { pkSprayMsg: '1' }, text: expired?.messageKo || '스프레이의 효과가 떨어졌다! 또 쓰시겠습니까?' }),
+        el('small', { dataset: { pkSprayLeft: '1' }, text: `${expired?.nameKo || item?.nameKo || '스프레이'} ×${expired?.remainingInBag ?? 0} 남음` }),
+      ]),
+      ptMenu('스프레이를 또 쓸까요?', [
+        ['예', { dataset: { pkSprayAnswer: 'yes' }, onClick: () => onYes?.() }],
+        ['아니오', { dataset: { pkSprayAnswer: 'no' }, onClick: () => onNo?.() }],
+      ]),
+    ],
+  }).backdrop;
+}
+
+/** Both devices went on separately: pick the progress to keep (closing = decide next time). */
+export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
+  const when = (at) => (at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+  const card = ({ id, titleKo, save, at }) => {
+    const rs = save.regions?.[save.currentRegion || 'sinnoh'] || {};
+    const stage = (db.story?.stages || []).find((s) => s.id === rs.stageId);
+    const top = Math.max(0, ...getParty(rs).map((m) => Number(m.level) || 0));
+    return winBox(titleKo, [
+      winRow('장소', stage?.locationKo || stage?.nameKo || '신오지방'),
+      winRow('배지', `${rs.badges?.length || 0}개`),
+      winRow('도감', `${rs.pokedexCaught?.length || 0}종`),
+      winRow('가장 높은 레벨', `Lv.${top}`),
+      when(at) ? winRow('마지막 모험', when(at)) : null,
+      ptButton('이 진행으로 계속', { tone: 'main', dataset: { pkSavePick: id }, onClick: () => onPick?.(id) }),
+    ], { dataset: { pkSave: id } });
+  };
+  return winModal({
+    name: 'save-choice',
+    title: '이어 할 모험',
+    size: 'pk-modal-md',
+    onClose,
+    bodyChildren: [
+      winSay(null, [
+        el('p', { text: '두 기기에서 모험이 따로 이어졌어요. 어느 쪽으로 계속할까요?' }),
+        el('small', { text: '고르지 않은 쪽은 이 기기에 따로 보관해요.' }),
+      ]),
+      el('div', { className: 'pk-win-grid' }, options.map(card)),
+    ],
+  }).backdrop;
+}
+
+export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 갈까요?', stayLabel = '', onStay = onClose }) {
+  return winModal({
+    name: 'arrival',
+    title,
+    size: 'pk-modal-sm',
+    onClose,
+    bodyChildren: [ptMenu(title, [
+      ...leads.map((lead) => [lead.titleKo, { dataset: { pkDestination: lead.stageId }, onClick: () => onPick(lead.stageId) }]),
+      stayLabel ? [stayLabel, { dataset: { pkDestination: 'stay' }, onClick: onStay }] : null,
+    ])],
+  }).backdrop;
+}
+
+/** Turning speed mode on while there are points: spend them now, or only the coming ones. */
+export function renderSpeedConfirm(points, { onChoose, onClose }) {
+  const n = points.toLocaleString('ko-KR');
+  return winModal({
+    name: 'speed',
+    title: '스피드 모드',
+    size: 'pk-modal-sm',
+    onClose,
+    bodyChildren: [
+      winSay(null, [
+        el('p', { text: '배틀 과정을 건너뛰고 결과만 보여 줘요. 카드 학습으로 쌓이는 포인트로 이야기도 저절로 나아가요.' }),
+        el('p', { text: `지금 있는 ${n} P도 바로 쓸까요?` }),
+      ]),
+      ptMenu('스피드 모드', [
+        [`전부 사용 (${n} P)`, { dataset: { speed: 'all' }, onClick: () => onChoose(true) }],
+        ['앞으로 쌓이는 포인트만', { dataset: { speed: 'future' }, onClick: () => onChoose(false) }],
+        ['그만두다', { dataset: { speed: 'cancel' }, onClick: onClose }],
+      ]),
+    ],
+  }).backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// Story guide
+// ---------------------------------------------------------------------------
+
+export function renderJourneyLog(db, rs, goal, { onClose }) {
+  const byId = new Map(db.story.stages.map((s) => [s.id, s]));
+  const entries = [...new Set(rs.completedStages)].reverse().map((id) => byId.get(id)).filter(Boolean);
+  return winModal({
+    name: 'journey',
+    title: '스토리 가이드',
+    size: 'pk-modal-md',
+    onClose,
+    bodyChildren: [
+      winBox('다음 목표', [el('strong', { className: 'pk-win-goal', text: goal })]),
+      winBox('지나온 이야기', [entries.length
+        ? el('ol', { className: 'pk-win-log' }, entries.map((s) => el('li', {}, [
+          el('strong', { text: s.nameKo }),
+          s.side || s.postgame ? el('span', { text: s.side ? '곁길' : '전당 등록 후' }) : null,
+          s.descKo ? el('p', { text: s.descKo }) : null,
+        ])))
+        : el('p', { text: '첫 이야기를 마치면 여기에 기록돼요.' })], { note: entries.length ? `${entries.length}개` : '' }),
+    ],
+  }).backdrop;
+}
+
+// ---------------------------------------------------------------------------
+// Developer window (admin accounts only — the caller gates rendering)
+// ---------------------------------------------------------------------------
+
+export function renderDevPanel(db, regionState, {
+  devMode = false,
+  canSkipBattle = false,
+  canGoBack = false,
+  backLabel = '',
+  onBack,
+  onToggleDev,
+  onJump,
+  onToggleWild,
+  onSkipBattle,
+  onOpenTMs,
+  onCreateMon,
+  onClose,
+} = {}) {
+  const body = [winBox('개발자 모드', [
+    createPkSwitch({
+      label: '개발자 모드',
+      checked: devMode,
+      dataAttr: 'dev-modal',
+      title: '개발자 모드 켜기·끄기',
+      onChange: (next) => onToggleDev?.(next),
+    }),
+    el('p', {
+      text: devMode
+        ? '끄면 켜기 전 모험으로 그대로 돌아가요.'
+        : '켜도 지금 모험은 따로 보관되어 그대로 남아요.',
+    }),
+    devMode ? el('p', { text: 'Lv.100 이로치 아르세우스 · 0 P · 원킬 · 무적 · PP 무한 · 도구 ×999 · 전 지역 공중날기' }) : null,
+    devMode ? el('div', { className: 'pk-win-dev-line' }, [
+      ptButton('직전으로 되돌리기', {
+        dataset: { pkDev: 'back' },
+        disabled: !canGoBack || typeof onBack !== 'function',
+        onClick: () => onBack?.(),
+      }),
+      el('p', {
+        text: canGoBack
+          ? (backLabel ? `${backLabel} 전으로 돌아가요.` : '바로 전 모습으로 돌아가요.')
+          : '되돌릴 기록이 아직 없어요.',
+      }),
+    ]) : null,
+  ])];
+
+  if (devMode) {
+    // --- Story jump
+    const stages = db?.story?.stages || [];
+    const stageSelect = el('select', {
+      className: 'pk-input pk-dev-select',
+      'aria-label': '이동할 이야기',
+      dataset: { pkDev: 'stage-select' },
+    }, stages.map((st, i) => el('option', {
+      value: st.id,
+      selected: st.id === regionState?.stageId,
+      text: `${String(i + 1).padStart(2, '0')} · ${st.nameKo || st.id}`,
+    })));
+    if (regionState?.stageId) stageSelect.value = regionState.stageId;
+    body.push(winBox('이야기 이동', [el('div', { className: 'pk-win-dev-line is-field' }, [
+      stageSelect,
+      ptButton('이동', { tone: 'main', dataset: { pkDev: 'jump' }, onClick: () => onJump?.(stageSelect.value) }),
+    ])], { note: `${stages.length}개` }));
+
+    // --- Battle tools
+    const wildSwitch = createPkSwitch({
+      label: '야생 포켓몬 차단',
+      checked: regionState?.devNoWild === true,
+      dataAttr: 'dev-spray',
+      title: '켜 두면 야생 포켓몬이 나오지 않아요. 스프레이는 줄지 않아요.',
+      onChange: async () => {
+        wildSwitch.setChecked((await onToggleWild?.()) === true);
+      },
+    });
+    body.push(winBox('배틀', [
+      wildSwitch,
+      el('div', { className: 'pk-win-dev-line is-two' }, [
+        ptButton('배틀 건너뛰기', {
+          dataset: { pkDev: 'skip-battle' },
+          disabled: !canSkipBattle,
+          title: canSkipBattle ? '지금 배틀을 바로 이겨요' : '지금은 건너뛸 배틀이 없어요',
+          onClick: () => onSkipBattle?.(),
+        }),
+        ptButton('기술머신 ×999', { dataset: { pkDev: 'open-tms' }, onClick: () => onOpenTMs?.() }),
+      ]),
+    ]));
+
+    // --- Pokémon generator
+    const speciesList = Object.values(getSpeciesMap(db))
+      .filter((sp) => sp && sp.key != null)
+      .sort((a, b) => (a.dexId || 0) - (b.dexId || 0) || String(a.key).localeCompare(String(b.key)));
+    const speciesSelect = el('select', {
+      className: 'pk-input pk-dev-select',
+      'aria-label': '포켓몬 선택',
+      dataset: { pkDev: 'species-select' },
+    });
+    function fillSpecies(q) {
+      const query = String(q || '').trim().toLowerCase();
+      const num = query.replace(/^(no\.?|#)/, '');
+      const hits = speciesList.filter((sp) => {
+        if (!query) return true;
+        return String(sp.nameKo || '').toLowerCase().includes(query)
+          || String(sp.nameEn || '').toLowerCase().includes(query)
+          || String(sp.slug || '').toLowerCase().includes(query)
+          || (/^\d+$/.test(num) && Number(sp.dexId) === Number(num));
+      });
+      speciesSelect.replaceChildren(...hits.map((sp) => el('option', {
+        value: String(sp.key),
+        text: `No.${String(sp.dexId ?? sp.key).padStart(3, '0')} ${sp.nameKo}${sp.formKo ? ` (${sp.formKo})` : ''} · ${sp.nameEn || sp.slug || ''}`,
+      })));
+      if (!hits.length) speciesSelect.appendChild(el('option', { value: '', text: '맞는 포켓몬이 없어요' }));
+    }
+    fillSpecies('');
+    const searchInput = el('input', {
+      type: 'search',
+      className: 'pk-input',
+      placeholder: '이름·영문·도감 번호',
+      'aria-label': '포켓몬 검색',
+      dataset: { pkDev: 'species-search' },
+      onInput: (e) => fillSpecies(e.target.value),
+    });
+    const levelInput = el('input', {
+      type: 'number',
+      className: 'pk-input',
+      min: '1',
+      max: '100',
+      value: '50',
+      'aria-label': '레벨',
+      dataset: { pkDev: 'level' },
+    });
+    const shinyInput = el('input', { type: 'checkbox', dataset: { pkDev: 'shiny' } });
+    const submit = (dest) => {
+      const key = speciesSelect.value;
+      if (!key) return;
+      const lv = Math.max(1, Math.min(100, Math.floor(Number(levelInput.value) || 50)));
+      levelInput.value = String(lv);
+      onCreateMon?.({ key, level: lv, shiny: shinyInput.checked, dest });
+    };
+    body.push(winBox('포켓몬 만들기', [
+      el('div', { className: 'pk-win-dev-line is-two' }, [searchInput, speciesSelect]),
+      el('div', { className: 'pk-win-dev-line is-gen' }, [
+        el('label', {}, ['Lv.', levelInput]),
+        el('label', {}, [shinyInput, '이로치']),
+        ptButton('파티에 추가', { tone: 'main', dataset: { pkDev: 'add-party' }, onClick: () => submit('party') }),
+        ptButton('PC 박스에 추가', { dataset: { pkDev: 'add-pc' }, onClick: () => submit('pc') }),
+      ]),
+    ]));
+  }
+
+  return winModal({
+    name: 'dev',
+    title: '개발자 도구',
+    size: 'pk-modal-md',
+    onClose,
+    bodyChildren: body,
+  }).backdrop;
+}

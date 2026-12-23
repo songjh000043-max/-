@@ -488,7 +488,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       title: m.nameKo || m.slug,
       badges: [ptType(db, m.type), ptCategory(m.category)],
       meta: [moveFacts(m)],
-      text: String(m.descKo || '').split(' | ')[1] || '', // the first half repeats `meta`
+      text: m.descKo || '',
       note: devMode ? '개발자 모드 · 몇 번이든 가르칠 수 있어요.' : '가르치면 1개가 줄어들어요.',
       acts: typeof onTeachMove === 'function' ? [{ id: 'teach', text: '가르친다', run: () => openPicker({ kind: 'teach', slug: m.slug }) }] : [],
     };

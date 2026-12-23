@@ -3,6 +3,7 @@ import { evaluatePokedex } from '../engine/story.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { resortSummary } from '../engine/resort.mjs';
+import { withJosa } from '../engine/josa.mjs';
 import {
   createModal, el, formatMoney, getBadgeCount, getDexSets, getMoney, getPlayerGender, getPlayerName, getPointsSpent,
   getRules, getTotalTurns, getWonBattles, hasBadge, makeImg, monName, monSprite, regionNameKo,
@@ -28,8 +29,8 @@ function cardStars(db, rs) {
     [Boolean(rs?.championCleared), '전당 등록'],
     [dex.caught >= dex.total, '신오도감 완성'],
     [Object.values(rs?.frontier?.prints || {}).includes('gold'), '배틀프런티어 금프린트'],
-    [(rs?.battleground?.defeatedIds?.length || 0) >= TRAINER_IDS.length, '승부처 도장 모두'],
-    [Boolean(resort?.villa && resort.placed >= resort.total), '별장 가구 모두'],
+    [(rs?.battleground?.defeatedIds?.length || 0) >= TRAINER_IDS.length, '승부처 도장 다 모으기'],
+    [Boolean(resort?.villa && resort.placed >= resort.total), '별장 가구 다 놓기'],
   ];
 }
 
@@ -112,7 +113,7 @@ function hallOfFame(db, regionState) {
 }
 
 function buildBadgeCase(db, regionState) {
-  const caption = el('div', { className: 'pk-tcx-caption', text: '배지를 눌러 관장 정보를 확인하세요.' });
+  const caption = el('div', { className: 'pk-tcx-caption', text: '배지를 누르면 관장을 볼 수 있어요.' });
   const box = el('div', { className: 'pk-badge-case' }, [
     makeImg('ui/badge_case.png', '신오 배지 케이스', { cls: 'pk-tcx-art', pixel: true }),
   ]);
@@ -127,7 +128,7 @@ function buildBadgeCase(db, regionState) {
       onClick: () => {
         caption.textContent = earned
           ? `${badge.nameKo} · ${badge.cityKo} 관장 ${badge.leaderNameKo}`
-          : `미획득 배지 · ${badge.cityKo} 관장 ${badge.leaderNameKo} 격파 시 획득`;
+          : `아직 없는 배지 · ${badge.cityKo} 관장 ${withJosa(badge.leaderNameKo, '을', '를')} 이기면 받아요`;
       },
     }, [makeImg(badge.icon || `ui/badge_${badge.index}.png`, badge.nameKo, { pixel: true })]));
   });
@@ -149,9 +150,9 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
       ['이름', name],
       ['용돈', formatMoney(getMoney(regionState))],
       ['포켓몬 도감', `${getDexSets(regionState).caught.size}종`],
-      ['승리 배틀', `${num(getWonBattles(regionState))}회`],
-      ['총 배틀 턴', `${num(getTotalTurns(regionState))}턴`],
-      ['사용 학습 포인트', `${num(getPointsSpent(regionState))} P`],
+      ['이긴 배틀', `${num(getWonBattles(regionState))}회`],
+      ['배틀한 턴', `${num(getTotalTurns(regionState))}턴`],
+      ['쓴 학습 포인트', `${num(getPointsSpent(regionState))} P`],
     ].map(([label, value], i) => el('div', { className: `pk-tcx-line${i === 1 && value.length > 8 ? ' is-long' : ''}`, dataset: { pkLine: String(i) } }, [
       el('span', { text: label }), el('strong', { text: value }),
     ])),
@@ -162,7 +163,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
     group('', [
       row('모험하는 지방', regionNameKo(regionState?.regionId || 'sinnoh')),
       row('칭호', regionState?.championCleared ? '신오 챔피언' : '도전자'),
-      row('획득 배지', `${badgeCount}/8`),
+      row('모은 배지', `${badgeCount}/8`),
       row('카드의 별', `${starCount}/${stars.length}`),
       next ? row('다음 별', next[1]) : null,
     ]),

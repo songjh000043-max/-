@@ -98,8 +98,7 @@ function statCard(db, mon) {
 // Move row → its Pokémon (move drags only ever land on rows of the same Pokémon).
 const moveRowMon = new WeakMap();
 
-/** Short effect text of a move: the part after the type / power / PP summary. */
-const moveEffect = (info) => String(info?.descKo || '').split(' | ')[1] || '';
+const moveEffect = (info) => info?.descKo || '';
 const moveNumbers = (info) => `위력 ${info?.power || '-'} · 명중 ${info?.accuracy && info.accuracy !== true ? info.accuracy : '-'}`;
 
 /**

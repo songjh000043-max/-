@@ -734,7 +734,7 @@ test('화면: 시설 고르기 → 배틀타워 → 새로고침 → 승리 → 
   const battle = (await g.region()).activeBattle;
   expect([battle.special.facility, battle.noGain, battle.playerSide.team[0].key]).toEqual(['tower', true, '448']);
   await expect(page.locator('.pk-cmd-btn', { hasText: '가방' })).toBeDisabled();
-  await expect(page.locator('.pk-cmd-btn', { hasText: '가방' })).toContainText('여기서는 쓸 수 없음');
+  await expect(page.locator('.pk-cmd-btn', { hasText: '가방' })).toContainText('여기서는 쓸 수 없어요');
   await page.setViewportSize({ width: 390, height: 844 });
   await shot('frontier-battle-390');
   await page.setViewportSize({ width: 1280, height: 800 });

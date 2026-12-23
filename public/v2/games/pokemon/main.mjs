@@ -137,6 +137,7 @@ import {
   renderArrivalChoices,
   renderJourneyLog,
   renderSaveChoiceModal,
+  renderSpeedConfirm,
   renderShop,
   renderSprayExpireModal,
   renderSprayPickerModal,
@@ -167,20 +168,6 @@ function ensureStylesheet() {
     document.head.appendChild(link);
   }
   ensureMenuStyles();
-  ensureSpeedStyles();
-}
-
-function ensureSpeedStyles() {
-  if (document.getElementById('pk-speed-style')) return;
-  const root = '.game-host[data-game="pokemon"]';
-  const style = document.createElement('style');
-  style.id = 'pk-speed-style';
-  style.textContent = `
-${root} .pk-speed-text { margin: 0; line-height: 1.6; word-break: keep-all; }
-${root} .pk-speed-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-${root} .pk-speed-actions .pk-btn { width: 100%; min-height: 44px; }
-`;
-  document.head.appendChild(style);
 }
 
 function loadDB() {
@@ -215,8 +202,8 @@ const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
 const DEV_HISTORY_MAX = 30;
 const SPEED_MAX_TURNS = 200;
 const SPEED_RETRY_MS = 250;
-const SPEED_ON_MSG = '스피드 모드 ON — 이제 배틀 과정을 건너뛰고 결과만 보여 줘요.';
-const LOW_POINTS_MSG = '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+const SPEED_ON_MSG = '스피드 모드를 켰어요. 이제 배틀은 결과만 보여 줘요.';
+const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
 const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
 function isLocalHost() {
@@ -359,7 +346,7 @@ export async function mount(host, api) {
       const nameKo = db.pokedex.species[mon.key]?.nameKo || mon.nickname || '포켓몬';
       announce(`축하합니다! 알이 부화해서 ${withJosa(nameKo, '이', '가')} 태어났다!`);
     }
-    if (res?.eggCreated) announce('키우미집 할아버지: 맡긴 포켓몬이 알을 가지고 있었단다! (신수마을 키우미집)');
+    if (res?.eggCreated) announce('키우미집 할아버지: 맡긴 포켓몬이 알을 가지고 있었단다!');
     return res;
   }
 
@@ -782,7 +769,7 @@ export async function mount(host, api) {
       return {
         sprite: 'trainers/rowan.png',
         nameKo: '마박사',
-        text: stage.descKo || '신오도감과 기본 도구를 챙겼어요. 포켓몬센터·상점·타운맵을 자유롭게 이용하세요.',
+        text: stage.descKo || '신오도감과 도구를 챙겼구나. 포켓몬센터와 상점, 타운맵을 마음껏 쓰거라.',
       };
     }
     if (stage?.id === 'ch02_jubilife') {
@@ -795,7 +782,7 @@ export async function mount(host, api) {
     return {
       sprite: 'trainers/pokemoncenterlady.png',
       nameKo: '간호순',
-      text: `${stage?.locationKo || '마을'}에 오신 것을 환영합니다! 회복과 정비를 마친 뒤 다음 모험을 떠나 보세요.`,
+      text: `${stage?.locationKo || '마을'}에 잘 오셨어요! 푹 쉬고 준비가 되면 다음 모험을 떠나 보세요.`,
     };
   }
 
@@ -879,11 +866,11 @@ export async function mount(host, api) {
       announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
     }
     if (unlocked.hm) {
-      announce(`비전기술 「${unlocked.hm.nameKo}」 해금! 이제 필드에서 쓸 수 있다!`);
+      announce(`비전기술 「${unlocked.hm.nameKo}」 기술을 쓸 수 있게 되었다!`);
     }
     if (unlocked.fly) {
       const fl = (db.rules.flyLocations || []).find((f) => f.id === unlocked.fly);
-      if (fl) announce(`${withJosa(fl.nameKo, '이', '가')} 공중날기 지점에 등록되었다!`);
+      if (fl) announce(`${withJosa(fl.nameKo, '이', '가')} 타운맵에 새로 적혔다!`);
     }
   }
 
@@ -904,8 +891,6 @@ export async function mount(host, api) {
             const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
             if (liveMon) {
               learnOrReplaceMove(db, liveMon, task.moveSlug, slotIdx);
-              const mKo = db.moves[task.moveSlug]?.nameKo || task.moveSlug;
-              announce(`${withJosa(liveMon.nickname || '포켓몬', '은', '는')} 새로 ${withJosa(mKo, '을', '를')} 배웠다!`);
               await persist();
             }
             closeModal();
@@ -939,12 +924,9 @@ export async function mount(host, api) {
             const rs = getRegionState();
             const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
             if (liveMon) {
-              const oldName = liveMon.nickname || db.pokedex.species[liveMon.key]?.nameKo || '포켓몬';
               const evo = evolveMon(db, liveMon, task.toKey);
-              const newName = evo.newNameKo;
               markCaught(rs, evo.newKey);
               pendingPostBattleQueue.unshift(...evo.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: liveMon, moveSlug })));
-              announce(`축하합니다! ${withJosa(oldName, '은', '는')} ${withJosa(newName, '으로', '로')} 진화했다!`);
               await persist();
             }
             closeModal();
@@ -980,7 +962,7 @@ export async function mount(host, api) {
       activeIndex: viewBattle?.playerIndex ?? 0,
       forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
       lowPointsMsg,
-      whiteoutMsg: whiteoutMode ? '포켓몬은 모두 무료로 회복됐어요 (0 P). 이긴 트레이너와 도로 진행도는 그대로예요.' : '',
+      whiteoutMsg: whiteoutMode ? '포켓몬은 모두 건강해졌어요. 이미 이긴 트레이너는 그대로예요.' : '',
       whiteoutLabel: whiteoutHome ? '집으로 돌아가기' : '포켓몬센터로 이동하기',
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
@@ -1044,7 +1026,6 @@ export async function mount(host, api) {
     if (whiteoutMode) {
       stageUI.showSpeaker({
         sprite: rs.playerGender === 'female' ? 'trainers/player_female_front.png' : 'trainers/player_male_front.png',
-        nameKo: rs.playerName || '트레이너',
         text: whiteoutMsg || '눈앞이 깜깜해졌다!',
         instant: true,
       });
@@ -1076,7 +1057,7 @@ export async function mount(host, api) {
       showTown(flyTown, {
         message: townMessageOnce || (devOn()
           ? `${flyTown.nameKo}에 도착했어요.${scenes.length ? ' 길을 떠나거나, 장면을 골라 처음부터 볼 수 있어요.' : ''}`
-          : `${flyTown.nameKo}에 도착했어요. 시설을 이용하거나, 여기서 바로 길을 떠날 수 있어요.`),
+          : `${flyTown.nameKo}에 도착했어요. 마을을 둘러보거나 바로 길을 떠날 수 있어요.`),
         gates,
         onTravelGate: (id) => (exits.some((g) => g.to === id) ? handleTravelGate(id) : handleDevJump(id)),
         showNext: true,
@@ -1194,7 +1175,7 @@ export async function mount(host, api) {
       stageUI.showSpeaker({
         sprite: 'trainers/rowan.png',
         nameKo: '마박사',
-        text: '모부기·불꽃숭이·팽도리 중 함께 여행할 파트너를 선택해 보렴!',
+        text: '모부기, 불꽃숭이, 팽도리 가운데 함께 여행할 파트너를 골라 보거라!',
         instant,
       });
       renderControlsForCurrent('starter');
@@ -1212,8 +1193,8 @@ export async function mount(host, api) {
           ? formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db)
           : showTownNpc(stage).text)
         : rumourHere(rs) || (getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
-          ? `${town.nameKo} — 신오 곳곳에서 소문이 들려온다. 타운맵의 「?」를 살펴보자.`
-          : `${town.nameKo} — 시설을 이용하거나 다른 곳으로 이동할 수 있어요.`);
+          ? `신오 곳곳에서 소문이 들려온다. 타운맵의 「?」를 살펴보자.`
+          : `${town.nameKo}에 있어요. 마을을 둘러보거나 다른 곳으로 떠날 수 있어요.`);
       showTown(town, { message: townMessageOnce || npc, stage });
       return;
     }
@@ -1241,7 +1222,7 @@ export async function mount(host, api) {
       const trainerName = getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
       const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
       const text = trainer ? trainerLine(trainer)
-        : `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`;
+        : `${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`;
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
         nameKo: trainer ? (nextAct.trainer?.fullNameKo || trainerName) : stage.locationKo,
@@ -1263,7 +1244,7 @@ export async function mount(host, api) {
       // The button names the battle it opens: a rival match or this stage's boss fight.
       const bossName = trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || summary.labelKo || '');
       renderControlsForCurrent('story', {
-        nextLabel: summary.rivalBattle ? '라이벌과 승부 ▶' : stage.type === 'gym' ? '관장에게 도전 ▶' : `${withJosa(trainer?.nameKo || '상대', '과', '와')} 승부 ▶`,
+        nextLabel: summary.rivalBattle ? '라이벌과 승부' : stage.type === 'gym' ? '관장에게 도전' : `${withJosa(trainer?.nameKo || '상대', '과', '와')} 승부`,
         nextSub: bossName ? `${bossName} · ${stage.locationKo || stage.nameKo}` : (stage.locationKo || stage.nameKo || ''),
         nextOpens: 'boss',
         // A rival at the entrance of a road leaves the way back open.
@@ -1290,7 +1271,7 @@ export async function mount(host, api) {
         instant,
       });
       renderControlsForCurrent('story', {
-        nextLabel: isLegendSpecies(sp) ? '전설 배틀 시작! ▶' : '배틀 시작! ▶',
+        nextLabel: isLegendSpecies(sp) ? '전설의 포켓몬과 배틀' : '배틀 시작',
         nextSub: wb?.nameKo || sp?.nameKo || '',
         nextOpens: 'wildBoss',
         ...(wb?.untilCaught
@@ -1320,7 +1301,7 @@ export async function mount(host, api) {
       });
       return;
     }
-    renderControlsForCurrent(stage.postgame ? 'postgame' : 'story', { nextLabel: '다음 구역 ▶' });
+    renderControlsForCurrent(stage.postgame ? 'postgame' : 'story', { nextLabel: '다음 장소로' });
   }
 
   /** Town hub: the town's art on the stage, facilities + gates below. */
@@ -1356,7 +1337,7 @@ export async function mount(host, api) {
     const leader = gym.boss.nameKo;
     visits.push({
       label: '체육관', gym: true, done, locked,
-      subtitle: done ? leader + ' · 재대결' : locked ? (gymGate?.lockReasonKo || '마을 이야기 진행 후') : '관장 ' + leader,
+      subtitle: done ? leader + ' · 재대결' : locked ? (gymGate?.lockReasonKo || '마을 이야기를 마치면 열려요') : '관장 ' + leader,
       action: () => {
         if (done) {
           const opponents = [...gym.trainers, gym.boss];
@@ -1465,7 +1446,7 @@ export async function mount(host, api) {
     if (trainer) {
       text = trainerLine(trainer);
     } else if (cleared && freshRoadClear(rs, summary)) {
-      text = `${stage.locationKo || stage.nameKo} 클리어! 야생 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨루거나, 다음 장소로 이동해 보세요.`;
+      text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨뤄 봐요.`;
     } else if (cleared && stage.weather) {
       text = `${stage.locationKo} — ${exploreHintKo(stage)}`;
     } else if (cleared) {
@@ -1473,7 +1454,7 @@ export async function mount(host, api) {
         ? '야생 포켓몬을 찾거나, 만났던 트레이너와 다시 겨뤄 볼까?'
         : '야생 포켓몬을 더 찾아볼까?';
     } else {
-      text = `${stage.locationKo || stage.nameKo} — ${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
+      text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
     if (trainer) {
       stageUI.showSpeaker({
@@ -1537,7 +1518,6 @@ export async function mount(host, api) {
     }
     if (enterGym && getStageProgressSummary(db, rs).visit?.gym) enterVisit(db, rs);
     greetAtHome(rs);
-    showUnlockedToasts(res.unlocked);
     tickDaycare(rs, 1);
     busy = true;
     try {
@@ -1548,10 +1528,12 @@ export async function mount(host, api) {
     }
     if (disposed) return;
     if (res.unlocked?.hallOfFame) {
+      showUnlockedToasts(res.unlocked);
       showHallOfFame(rs);
       return;
     }
     renderCurrentView();
+    showUnlockedToasts(res.unlocked); // after the scene change: the old picture fades out first
   }
 
   /** Rematch from the met-trainer list: the trainer's line first, then the battle. */
@@ -1681,7 +1663,7 @@ export async function mount(host, api) {
     const left = Number(getRegionState().bag?.[found.slug] || 0);
     const expired = { ...found, remainingInBag: left };
     if (!(expired.remainingInBag > 0) || devOn()) {
-      announce(`스프레이의 효과가 떨어졌다! ${withJosa(expired.nameKo, '을', '를')} 모두 소진했다.`);
+      announce(`스프레이의 효과가 떨어졌다! ${withJosa(expired.nameKo, '을', '를')} 다 썼다.`);
       onDone?.();
       return;
     }
@@ -2007,7 +1989,7 @@ export async function mount(host, api) {
       // Cleared road: wild Pokémon keep appearing (EXP, catches, hidden items) — the player stays here.
       const wildMon = rollWildEncounter(db, stage, rs);
       if (!wildMon) {
-        toast(devOn() && rs.devNoWild ? '야생 차단 ON — 야생 포켓몬이 나타나지 않아요.' : '야생 포켓몬이 보이지 않아요.');
+        toast(devOn() && rs.devNoWild ? '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.' : '야생 포켓몬이 보이지 않아요.');
         return;
       }
       await startBattle({
@@ -2026,12 +2008,12 @@ export async function mount(host, api) {
       const wildMon = rollWildEncounter(db, stage, rs);
       if (!wildMon) {
         // Repel skipped wild encounters straight to trainers
-        pushDevHistory('야생 스킵');
+        pushDevHistory('야생 건너뛰기');
         if (!rs.stageProgress) rs.stageProgress = {};
         rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
         toast(devOn() && rs.devNoWild
-          ? '야생 차단 ON — 야생 포켓몬 없이 트레이너를 바로 만나요!'
-          : '스프레이 효과로 야생 포켓몬을 피하고 트레이너를 바로 만나요!');
+          ? '야생 포켓몬 차단을 켜 두어서 트레이너를 바로 만나요!'
+          : '스프레이 덕분에 야생 포켓몬 없이 트레이너를 바로 만나요!');
         await persist();
         const nextSum = getStageProgressSummary(db, rs);
         if (nextSum.phase === 'trainer') {
@@ -2105,7 +2087,7 @@ export async function mount(host, api) {
     }
     const owned = getOwnedRepels(db, rs);
     if (!owned.length) {
-      toast('스프레이가 없어요! 프렌들리숍에서 구매할 수 있어요.');
+      toast('스프레이가 없어요! 프렌들리숍에서 살 수 있어요.');
       return;
     }
     if (owned.length === 1) {
@@ -2313,7 +2295,7 @@ export async function mount(host, api) {
           const wildMon = rollWildEncounter(db, stage, rs);
           if (!wildMon) {
             // Wild block (or a repel) is on: there is no wild battle to win, go straight past them.
-            pushDevHistory('야생 스킵');
+            pushDevHistory('야생 건너뛰기');
             if (!rs.stageProgress) rs.stageProgress = {};
             rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
             await persist();
@@ -2345,7 +2327,7 @@ export async function mount(host, api) {
       stageUI.cancelAnimations();
       lowPointsMsg = '';
       lastBattleText = '';
-      pushDevHistory('배틀 스킵');
+      pushDevHistory('배틀 건너뛰기');
       const feature = featureOf(battle);
       if (feature?.step) {
         busy = false;
@@ -2360,13 +2342,13 @@ export async function mount(host, api) {
         return;
       }
       toast(res.reward?.money > 0
-        ? `DEV 배틀 스킵 — 상금 ${res.reward.money.toLocaleString('ko-KR')}원`
-        : 'DEV 배틀 스킵');
+        ? `배틀을 건너뛰었어요. 상금 ${res.reward.money.toLocaleString('ko-KR')}원을 받았어요.`
+        : '배틀을 건너뛰었어요.');
       await concludeBattleWin(res, rs);
     } catch (err) {
       busy = false;
       console.error('pokemon dev skip error', err);
-      toast('배틀 스킵 중 오류가 발생했어요.');
+      toast('배틀을 건너뛰지 못했어요. 다시 해 봐요.');
       renderCurrentView({ instant: true });
     }
   }
@@ -2398,8 +2380,8 @@ export async function mount(host, api) {
     }
     await persist();
     toast(next
-      ? '개발자 모드 ON — 원래 진행 상태는 따로 보관했어요.'
-      : '개발자 모드 OFF — 켜기 전 진행 상태로 돌아왔어요.');
+      ? '개발자 모드를 켰어요. 원래 모험은 따로 보관했어요.'
+      : '개발자 모드를 껐어요. 켜기 전 모험으로 돌아왔어요.');
     closeModal();
     renderCurrentView({ instant: true });
     if (reopenPanel) openMenu('dev');
@@ -2410,7 +2392,7 @@ export async function mount(host, api) {
     const rs = getRegionState();
     const stage = getStage(db, stageId);
     if (!stage) return;
-    pushDevHistory('스토리 이동');
+    pushDevHistory('이야기 이동');
     resetTransientView();
     devJumpToStage(rs, stageId);
     closeModal();
@@ -2435,7 +2417,7 @@ export async function mount(host, api) {
       return;
     }
     await persist();
-    toast(`${shiny ? '★ ' : ''}${mon.nickname} ${withJosa(`Lv.${mon.level}`, '을', '를')} ${dest === 'pc' ? 'PC 박스' : '파티'}에 추가했어요.`);
+    toast(`${shiny ? '색이 다른 ' : ''}${mon.nickname} ${withJosa(`Lv.${mon.level}`, '을', '를')} ${dest === 'pc' ? 'PC 박스' : '파티'}에 넣었어요.`);
   }
 
   /** Dev mode TM pocket: teach any move at once (4 moves already → pick the one to replace). */
@@ -2459,7 +2441,8 @@ export async function mount(host, api) {
         ? rs.activeBattle.playerSide?.team?.find((m) => m.uid === mon.uid)
         : null;
       if (live) live.moves = clone(mon.moves);
-      toast(`${withJosa(mon.nickname || '포켓몬', '이', '가')} ${withJosa(db.moves[moveSlug]?.nameKo || moveSlug, '을', '를')} 배웠어요!`);
+      // Four moves already: the "1, 2, 3… 짠!" scene has told it.
+      if (slotIdx == null) toast(`${withJosa(mon.nickname || '포켓몬', '은', '는')} 새로 ${withJosa(db.moves[moveSlug]?.nameKo || moveSlug, '을', '를')} 배웠다!`);
       await persist();
       if (live && !busy) renderControlsForCurrent('battle');
       return true;
@@ -2666,7 +2649,7 @@ export async function mount(host, api) {
         whiteoutHome = wo.home;
         whiteoutPlace = wo.hasCenter ? wo.placeKo : '';
         whiteoutMsg = `${wo.paidKo ? `${wo.paidKo} ` : ''}${withJosa(rs.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다! `
-          + (wo.hasCenter ? `…서둘러 ${wo.placeKo} 포켓몬센터로 돌아왔다!` : '…서둘러 집으로 돌아왔다!');
+          + (wo.hasCenter ? `${wo.placeKo} 포켓몬센터로 돌아왔다!` : '집으로 돌아왔다!');
         await persist();
         busy = false;
         renderCurrentView();
@@ -2684,7 +2667,7 @@ export async function mount(host, api) {
     } catch (err) {
       busy = false;
       console.error('pokemon battle error', err);
-      toast('배틀 처리 중 오류가 발생했어요.');
+      toast('배틀에서 문제가 생겼어요. 다시 해 봐요.');
       renderControlsForCurrent('battle');
     }
   }
@@ -2769,7 +2752,7 @@ export async function mount(host, api) {
           devHistory.length = 0;
           resetRegionSave(save, regionId);
           await persist();
-          toast(`${reg.nameKo || '지방'} 진행 상황을 초기화했어요.`);
+          toast(`${reg.nameKo || '지방'} 모험을 처음으로 되돌렸어요.`);
           renderCurrentView({ instant: true });
           openRegionHubModal(Boolean(save.currentRegion));
         },
@@ -2778,7 +2761,7 @@ export async function mount(host, api) {
           devHistory.length = 0;
           resetAllGameSave(save);
           await persist();
-          toast('게임 진행 상황을 모두 초기화했어요. (학습 기록·포인트는 그대로예요)');
+          toast('모든 모험을 처음으로 되돌렸어요. 학습 기록과 포인트는 그대로예요.');
           renderCurrentView({ instant: true });
           openRegionHubModal(Boolean(save.currentRegion));
         },
@@ -2845,7 +2828,7 @@ export async function mount(host, api) {
             if (busy) return;
             const res = flyTo(db, rs, locId, devOn() ? getSinnohMapInfo() : null);
             if (!res.ok) {
-              toast(res.reason || '이동할 수 없어요.');
+              toast(res.reason || '갈 수 없어요.');
               return;
             }
             pushDevHistory('공중날기');
@@ -2959,7 +2942,7 @@ export async function mount(host, api) {
       };
       const bankAction = async (run) => {
         if (devOn()) {
-          return { ok: false, reason: '개발자 모드에서는 전국 PC를 쓸 수 없어요. (원래 세이브 보호)' };
+          return { ok: false, reason: '원래 모험을 지키려고 개발자 모드에서는 전국 PC를 쓸 수 없어요.' };
         }
         const res = run();
         if (res.ok) await changed();
@@ -3039,7 +3022,7 @@ export async function mount(host, api) {
     if (held) {
       // The points stay in the wallet; speed mode goes on with the next ones after the facility.
       pendingSpeedBudget = 0;
-      if (speedIdleReason !== held) toast(`스피드 모드 대기 중 · ${held}`);
+      if (speedIdleReason !== held) toast(`스피드 모드가 기다리고 있어요 · ${held}`);
       speedIdleReason = held;
       return;
     }
@@ -3062,7 +3045,7 @@ export async function mount(host, api) {
       countBattles((result.wins || 0) + (result.reason === 'whiteout' ? 1 : 0));
     } catch (err) {
       console.error('pokemon speed mode error', err);
-      toast('스피드 모드 진행 중 오류가 발생했어요.');
+      toast('스피드 모드에서 문제가 생겨 멈췄어요.');
     }
     try {
       await persist();
@@ -3091,8 +3074,8 @@ export async function mount(host, api) {
     const note = {
       need_starter: ' · 파트너 포켓몬을 골라 주세요',
       need_answer: ' · 마박사의 질문에 답해 주세요',
-      whiteout: ' · 전멸 후 회복',
-      story_complete: ' · 모든 이야기 완료',
+      whiteout: ' · 모두 쓰러져 쉬고 왔어요',
+      story_complete: ' · 이야기를 모두 마쳤어요',
       side_place: ' · 이야기는 게이트 밖에서 이어져요',
       legendary: ' · 여기 포켓몬은 직접 만나 보세요',
     }[res.reason] || '';
@@ -3124,7 +3107,7 @@ export async function mount(host, api) {
     }
     if (!next) {
       await setSpeedMode(false);
-      toast('스피드 모드 OFF');
+      toast('스피드 모드를 껐어요.');
       return;
     }
     const points = api?.points?.balance?.() ?? 0;
@@ -3140,38 +3123,18 @@ export async function mount(host, api) {
   }
 
   function openSpeedConfirm(points) {
-    const n = points.toLocaleString('ko-KR');
-    const node = document.createElement('div');
-    node.className = 'pk-modal-backdrop';
-    node.dataset.pkModal = 'speed';
-    node.innerHTML = `
-      <div class="pk-modal pk-modal-sm" role="dialog" aria-modal="true" aria-label="스피드 모드">
-        <div class="pk-modal-head">
-          <div class="pk-modal-title-wrap"><h2 class="pk-modal-title">스피드 모드</h2></div>
-          <button type="button" class="pk-close-btn" data-pk-close="1" aria-label="닫기">×</button>
-        </div>
-        <div class="pk-modal-body">
-          <p class="pk-speed-text">스피드 모드를 켜면 배틀 과정을 건너뛰고 결과만 봐요. 카드 학습으로 쌓이는 포인트로는 이야기도 저절로 나아가요.</p>
-          <p class="pk-speed-text">지금 모아 둔 학습 포인트 ${n} P도 바로 전부 써서 저절로 진행할까요?</p>
-          <div class="pk-speed-actions">
-            <button type="button" class="pk-btn pk-btn-primary" data-speed="all">전부 사용 (${n} P)</button>
-            <button type="button" class="pk-btn" data-speed="future">앞으로 쌓이는 포인트만</button>
-            <button type="button" class="pk-btn" data-speed="cancel" data-pk-close="1">취소</button>
-          </div>
-        </div>
-      </div>`;
-    const choose = async (useAll) => {
-      closeModal();
-      await setSpeedMode(true);
-      if (useAll) queueSpeedRun(points);
-      else {
-        toast(SPEED_ON_MSG);
-        skipLiveBattle({ tell: true });
-      }
-    };
-    node.querySelector('[data-speed="all"]').addEventListener('click', () => choose(true));
-    node.querySelector('[data-speed="future"]').addEventListener('click', () => choose(false));
-    openModal(node);
+    openModal(renderSpeedConfirm(points, {
+      onClose: closeModal,
+      onChoose: async (useAll) => {
+        closeModal();
+        await setSpeedMode(true);
+        if (useAll) queueSpeedRun(points);
+        else {
+          toast(SPEED_ON_MSG);
+          skipLiveBattle({ tell: true });
+        }
+      },
+    }));
   }
 
   const stageUI = createStageUI(host, {

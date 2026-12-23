@@ -396,7 +396,7 @@ test('배틀 가방: 주머니, 설명줄, 트레이너 배틀에는 볼이 없�
   await bag.locator('[data-pk-battle-pocket="medicine"]').click();
   await expect(bag.locator('.pk-bag-item')).toHaveCount(2);
   await bag.locator('.pk-bag-item', { hasText: '상처약' }).hover();
-  await expect(bag.locator('.pk-bag-desc')).toHaveText('상처약 · HP 20 회복');
+  await expect(bag.locator('.pk-bag-desc')).toHaveText('상처약 · 포켓몬의 HP를 20 회복한다.');
   const panel = await page.locator('.pk-ctrl-battle').boundingBox();
   expect(panel.y + panel.height).toBeLessThanOrEqual(900);
   await expect(bag.locator('.pk-bag-recent')).toContainText('상처약 ×3');

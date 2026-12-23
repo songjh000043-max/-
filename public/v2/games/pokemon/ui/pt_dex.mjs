@@ -24,7 +24,7 @@ import {
   scrollChildIntoView,
 } from './menu_kit.mjs';
 import { createItemDex } from './pt_item_dex.mjs';
-import { createPtModal, ptButton, ptType } from './pt_kit.mjs';
+import { createPtModal, ptButton, ptShiny, ptType } from './pt_kit.mjs';
 
 const GROWTH_KO = {
   slow: '느림',
@@ -267,7 +267,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         el('span', { className: 'pk-dexx-no', text: numberOf(sp) }),
         el('span', { className: `pk-dexx-row-name ${named && sp.nameKo.length > 7 ? 'is-long' : ''}`.trim(), text: named ? sp.nameKo : '???' }),
         isSeen ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 32, pixel: true, cls: 'pk-dexx-icon' }) : null,
-        isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '포획함', role: 'img', 'aria-label': '포획함' }) : null,
+        isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '잡은 포켓몬', role: 'img', 'aria-label': '잡은 포켓몬' }) : null,
         on ? cursorEl : null,
       ]);
       rowByKey.set(key, row);
@@ -280,7 +280,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     const sp = getSpecies(db, key);
     if (!sp) {
       peekEl.replaceChildren();
-      detailEl.replaceChildren(el('div', { className: 'pk-dexx-none', text: '도감 항목을 선택하세요.' }));
+      detailEl.replaceChildren(el('div', { className: 'pk-dexx-none', text: '왼쪽에서 포켓몬을 골라 주세요.' }));
       return;
     }
     const isCaught = caught.has(key);
@@ -298,7 +298,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     peekEl.replaceChildren(picture('pk-dexx-peek-mon'));
 
     const portrait = el('div', { className: `pk-dexx-portrait ${known ? '' : 'is-unseen'}`.trim(), dataset: { pkDexShiny: shinyOn ? '1' : null } }, [
-      shinyOn ? el('span', { className: 'pk-shiny-star pk-dexx-shinymark', 'aria-hidden': 'true', text: '★' }) : null,
+      shinyOn ? el('span', { className: 'pk-dexx-shinymark' }, [ptShiny({ shiny: true })]) : null,
       picture('pk-dexx-big'),
     ]);
     const entry = el('section', { className: 'pk-dexx-entry', 'aria-label': '도감 항목' }, [
@@ -320,7 +320,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
             fact('몸무게', [el('strong', { text: isCaught ? `${sp.weightKg ?? '-'} kg` : '??? kg' })]),
             fact('영어 이름', [el('strong', { text: known ? sp.nameEn || '-' : '???' })]),
           ]),
-          canShiny ? ptButton(shinyOn ? '★ 이로치 보는 중' : '★ 이로치 보기', {
+          canShiny ? ptButton(shinyOn ? '원래 색 보기' : '이로치 보기', {
             tone: shinyOn ? 'main' : '',
             cls: 'pk-dexx-shinybtn',
             'aria-pressed': String(shinyOn),
@@ -337,13 +337,13 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
           className: 'pk-dexx-desc pk-dexx-pane-in',
           text: isCaught
             ? (sp.flavorKo || dexSummaryKo(db, sp))
-            : known ? '포획하면 분류·종족값·진화 정보가 도감에 기록돼요.' : '만나면 모습과 타입이 도감에 기록돼요.',
+            : known ? '포획하면 분류와 종족값, 진화도 기록돼요.' : '만나면 모습과 타입이 기록돼요.',
         }),
       ]),
     ]);
 
     const total = STAT_META.reduce((sum, [k]) => sum + Number(bs[k] || 0), 0);
-    const stats = card('is-stats', '종족값', isCaught ? `합계 ${total}` : '포획하면 공개', [
+    const stats = card('is-stats', '종족값', isCaught ? `합계 ${total}` : '포획하면 보여요', [
       el('div', { className: 'pk-dexx-stats' }, STAT_META.map(([k, label]) => {
         const val = Number(bs[k] || 0);
         return el('div', { className: 'pk-dexx-stat' }, [
@@ -355,7 +355,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     ]);
 
     const places = habitatLines(db, regionState, key);
-    const habitat = card('pk-dexx-habitat', '출현 지역 · 획득 방법', '', [
+    const habitat = card('pk-dexx-habitat', '만날 수 있는 곳', '', [
       el('ul', {}, places.map((text) => el('li', { text }))),
     ]);
 

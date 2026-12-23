@@ -164,8 +164,8 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
 
   for (const id of ['ev_drifloon', 'ev_rotom', 'ev_spiritomb']) {
     await visit(id, { done: false, progress: { dialogueIdx: 100 }, extra: { pokedexCaught: ['399'] } });
-    await expect(page.getByText('배틀 시작! ▶')).toBeVisible();
-    await expect(page.getByText('전설 배틀')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^배틀 시작/ })).toBeVisible();
+    await expect(page.getByText('전설의 포켓몬과 배틀')).toHaveCount(0);
     await shot(`places-${id}`);
   }
 
