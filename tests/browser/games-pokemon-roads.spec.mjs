@@ -53,6 +53,7 @@ const AREAS = {
   ch03_route_204: ['204'], ch03_floaroma_town: ['꽃향기'], ch03_windworks_gate: ['발전소'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205'],
   ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_route_206_207: ['206', '207'],
   rt_mt_coronet_1f: ['천관산1층'], rt_route_208: ['208'], rt_route_211: ['211서'], rt_route_211_east: ['211동'], rt_route_212: ['212'],
+  rt_route_219: ['219'], rt_route_220: ['220'], rt_route_221: ['221'],
   ch05_hearthome_intro: ['연고'], ch05_hearthome_gym: ['연고'], ch06_route_209: ['209'], ch06_solaceon_town: ['신수'], ev_spiritomb: ['209'], ch06_route_210_215: ['210', '215'],
   ch06_veilstone_gym: ['장막'], ch06_veilstone_galactic: ['장막'], ch12_galactic_cyrus: ['본부', '장막'], ch12_galactic_hq: ['본부', '장막'], ch07_route_214_213: ['214', '213'],
   ch07_pastoria_rival: ['들판'], ch07_pastoria_gym: ['들판'], ch07_pastoria_galactic: ['들판'], ch08_celestic_town: ['봉신'], side_great_marsh: ['대습초원'], ch08_celestic_ruins: ['봉신'], ch09_route_218_canalave: ['218'],
@@ -65,13 +66,13 @@ const AREAS = {
   bz_survival_area: ['서바이벌'], bz_route_226: ['226'], bz_route_227: ['227'], bz_route_228: ['228'], bz_route_229: ['229'], bz_resort_area: ['리조트'], bz_route_230: ['230'],
   pg_uxie: ['선단'], pg_mesprit: ['진실호수'], pg_azelf: ['입지호수'], pg_celestic_elder: ['봉신'], pg_dialga: ['창기둥'], pg_palkia: ['창기둥'], pg_arceus: ['창기둥'],
   pg_snowpoint_temple: ['선단'], pg_regigigas: ['선단'], pg_canalave_sailor: ['운하'], pg_cresselia: ['운하'], pg_canalave_dream: ['운하'], pg_darkrai: ['운하'],
-  pg_oak_letter: ['잔모래'], pg_phione: ['잔모래'], pg_shaymin: ['224'], pg_manaphy: ['230'], pg_azure_flute: ['봉신'], pg_giratina: ['귀혼동굴'],
+  pg_oak_letter: ['잔모래'], pg_phione: ['220'], pg_shaymin: ['224'], pg_manaphy: ['230'], pg_azure_flute: ['봉신'], pg_giratina: ['귀혼동굴'],
 };
 const TOUCH = `떡잎-201 201-진실호수 떡잎-진실호수 201-잔모래 잔모래-202 202-축복 축복-203 203-무쇠 무쇠-탄갱 무쇠-207 206-207 206-영원 축복-204 204-꽃향기
   꽃향기-꽃밭 꽃향기-205 205-발전소 205-영원의숲 205-영원 영원의숲-양옥집 영원의숲-영원 영원-211서 211서-천관산1층 천관산1층-211동 211동-봉신 207-천관산1층 천관산1층-208
   208-연고 천관산1층-216 천관산1층-천관산 천관산-창기둥 창기둥-깨어진세계 연고-209 연고-212 212-들판 209-신수 신수-210 210-215 210-봉신 215-장막 장막-214 장막-본부
   214-213 213-들판 들판-대습초원 213-입지호수 214-귀혼동굴 214-깨어진세계 213-222 입지호수-222 222-물가 물가-223 223-챔피언로드 챔피언로드-리그 챔피언로드-224 리그-224 축복-218
-  218-운하 운하-강철섬 216-217 217-선단 217-예지호수 선단-예지호수 선단-파이트 파이트-225 파이트-230 225-서바이벌 서바이벌-226 226-227 226-228 227-하드마운틴 228-229 229-리조트 리조트-230`
+  218-운하 운하-강철섬 216-217 217-선단 217-예지호수 선단-예지호수 선단-파이트 파이트-225 파이트-230 225-서바이벌 서바이벌-226 226-227 226-228 227-하드마운틴 228-229 229-리조트 리조트-230 잔모래-219 219-220 220-221`
   .split(/\s+/).map((p) => p.split('-'));
 const touches = (a, b) => a.some((x) => b.some((y) => x === y || TOUCH.some(([p, q]) => (p === x && q === y) || (p === y && q === x))));
 
@@ -221,7 +222,7 @@ test('이야기 끝까지: 어디서 끝났든, 어느 마을로 날아갔든 �
 
 test('새 도로: 트레이너는 선택이고, 떠났다 와도 이긴 기록이 남는다', () => {
   const roads = db.story.stages.filter((s) => s.passage);
-  expect(roads.map((s) => s.nameKo)).toEqual(['천관산 1층', '208번도로', '211번도로 서쪽', '211번도로 동쪽', '212번도로']);
+  expect(roads.map((s) => s.nameKo)).toEqual(['천관산 1층', '208번도로', '211번도로 서쪽', '211번도로 동쪽', '212번도로', '219번도로', '220번수로', '221번도로']);
   const names = db.story.stages.flatMap((s) => (s.trainers || []).map((t) => t.id));
   expect(new Set(names).size).toBe(names.length);
   const rs = save('ch03_floaroma_town');

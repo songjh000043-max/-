@@ -12,24 +12,61 @@ export const SAFARI_FEE = 500;
 export const SAFARI_SCOPE_FEE = 100;
 export const SAFARI_BALLS = 30;
 export const SAFARI_STEPS = 30;
-export const SAFARI_MIN_LV = 20;
-export const SAFARI_MAX_LV = 30;
-/** Chance that a wild search meets the area's rare Pokémon of the day. */
-export const SAFARI_RARE_RATE = 0.15;
+/** Chance that a search in the grass meets the area's rare Pokémon of the day: it stands in for two 5% Wooper slots. */
+export const SAFARI_RARE_RATE = 0.1;
+const RARE_FROM = '194';
 export const SAFARI_PLACE = '대습초원';
 
-/** `[species key, weight]` of areas 1–6: meadow edge → deep water. */
+/** Platinum's grass tables of areas 1–6: `[species key, %, lowest level, highest level]` (morning, day and night averaged). */
 export const SAFARI_ZONES = Object.freeze([
-  [['194', 25], ['400', 25], ['397', 20], ['163', 20], ['183', 10]],
-  [['194', 25], ['183', 20], ['400', 20], ['397', 15], ['163', 10], ['164', 10]],
-  [['194', 20], ['183', 20], ['54', 20], ['400', 15], ['163', 15], ['195', 10]],
-  [['339', 25], ['194', 20], ['183', 15], ['397', 15], ['400', 15], ['195', 10]],
-  [['195', 20], ['339', 20], ['164', 20], ['54', 20], ['400', 20]],
-  [['195', 25], ['339', 25], ['164', 20], ['397', 15], ['183', 15]],
+  [['194', 40, 28, 30], ['400', 20, 28, 28], ['357', 13.33, 28, 30], ['195', 10, 30, 30], ['164', 6.67, 28, 30], ['193', 5, 30, 31], ['114', 5, 30, 31]],
+  [['194', 40, 28, 30], ['400', 20, 28, 28], ['357', 13.33, 28, 30], ['195', 10, 30, 30], ['164', 6.67, 28, 30], ['193', 5, 30, 31], ['114', 5, 30, 31]],
+  [['194', 30, 27, 29], ['400', 26.67, 27, 28], ['114', 21.67, 27, 30], ['195', 10, 29, 29], ['193', 5, 29, 30], ['164', 3.33, 28, 28], ['163', 3.33, 27, 27]],
+  [['194', 30, 27, 29], ['400', 26.67, 27, 28], ['114', 21.67, 27, 30], ['195', 10, 29, 29], ['193', 5, 29, 30], ['164', 3.33, 28, 28], ['163', 3.33, 27, 27]],
+  [['194', 30, 26, 28], ['400', 26.67, 26, 27], ['193', 21.67, 26, 29], ['195', 10, 28, 28], ['163', 6.67, 26, 27], ['114', 5, 28, 29]],
+  [['194', 30, 26, 28], ['400', 26.67, 26, 27], ['193', 21.67, 26, 29], ['195', 10, 28, 28], ['163', 6.67, 26, 27], ['114', 5, 28, 29]],
+]);
+
+/** Water of the marsh, the same in all six areas; the same rows as `SAFARI_ZONES`. */
+export const SAFARI_WATER = Object.freeze({
+  surf: [['194', 90, 20, 30], ['195', 10, 20, 40]],
+  old: [['129', 100, 3, 15]],
+  good: [['129', 65, 10, 25], ['339', 35, 10, 25]],
+  super: [['130', 60, 30, 55], ['318', 35, 30, 55], ['340', 5, 20, 50]],
+});
+
+/** Ways to look for Pokémon besides the grass, and what each one needs. */
+export const SAFARI_SPOTS = Object.freeze([
+  { id: 'surf', nameKo: '파도타기', hm: 'surf' },
+  { id: 'old', nameKo: '낡은낚싯대', item: 'old-rod' },
+  { id: 'good', nameKo: '좋은낚싯대', item: 'good-rod' },
+  { id: 'super', nameKo: '대단한낚싯대', item: 'super-rod' },
 ]);
 
 /** Yanma, Skorupi, Croagunk, Carnivine, Tropius, Tangela: one per area, dealt anew every day. */
 export const SAFARI_RARES = Object.freeze(['193', '451', '453', '455', '357', '114']);
+
+const landLevels = SAFARI_ZONES.flat().flatMap(([, , lo, hi]) => [lo, hi]);
+export const SAFARI_MIN_LV = Math.min(...landLevels);
+export const SAFARI_MAX_LV = Math.max(...landLevels);
+/** Levels of the two Wooper slots it stands in for, by area. */
+const RARE_LEVELS = [[28, 30], [28, 30], [28, 29], [28, 29], [27, 28], [27, 28]];
+
+/** Where each species lives, for the Pokédex: `[{ key, spot, zones, minLv, maxLv, rare }]` (`spot` '' = grass). */
+export function safariHabitats() {
+  const out = [];
+  const add = (key, spot, zone, minLv, maxLv, rare = false) => {
+    const row = out.find((r) => r.key === key && r.spot === spot && r.rare === rare);
+    if (!row) out.push({ key, spot, zones: [zone], minLv, maxLv, rare });
+    else Object.assign(row, { zones: [...row.zones, zone], minLv: Math.min(row.minLv, minLv), maxLv: Math.max(row.maxLv, maxLv) });
+  };
+  SAFARI_ZONES.forEach((pool, i) => {
+    for (const [key, , lo, hi] of pool) add(key, '', i + 1, lo, hi);
+    for (const { id } of SAFARI_SPOTS) for (const [key, , lo, hi] of SAFARI_WATER[id]) add(key, id, i + 1, lo, hi);
+    for (const key of SAFARI_RARES) add(key, '', i + 1, ...RARE_LEVELS[i], true);
+  });
+  return out;
+}
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const count = (v, max) => clamp(Math.floor(Number(v) || 0), 0, max);
@@ -164,21 +201,32 @@ export function moveSafariZone(rs, zone) {
   return res;
 }
 
-/** One step through the marsh: always meets a wild Pokémon of the area. */
-export function searchSafari(db, rs, { now = Date.now(), rng = Math.random } = {}) {
+/** The water spots the player can use now: Surf learnt, rods in the bag. */
+export const safariSpots = (rs) => SAFARI_SPOTS.filter((s) => rs?.devMode === true
+  || (s.hm ? rs?.hms?.includes(s.hm) : rs?.bag?.[s.item] > 0));
+
+/** One step through the marsh: always meets a wild Pokémon of the area, in the grass or at a water `spot`. */
+export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot = '' } = {}) {
+  if (spot && !safariSpots(rs).some((s) => s.id === spot)) return { ok: false, reason: '지금은 할 수 없어요.' };
   const res = takeStep(rs);
   if (!res.ok) return res;
   syncSafariDay(rs, now);
   const { zone, dailyRareByZone } = rs.safari;
-  let key = '';
-  if (rng() < SAFARI_RARE_RATE) key = dailyRareByZone[zone - 1];
-  else {
-    const pool = SAFARI_ZONES[zone - 1];
+  let row = null;
+  if (!spot && rng() < SAFARI_RARE_RATE) {
+    const lv = RARE_LEVELS[zone - 1][rng() < 0.5 ? 0 : 1];
+    row = [dailyRareByZone[zone - 1], 0, lv, lv];
+  } else {
+    const pool = (spot ? SAFARI_WATER[spot] : SAFARI_ZONES[zone - 1])
+      .filter(([key]) => db.pokedex.species[key])
+      // The rare Pokémon's share is taken from Wooper.
+      .map(([key, rate, ...lv]) => [key, rate - (!spot && key === RARE_FROM ? SAFARI_RARE_RATE * 100 : 0), ...lv]);
     let roll = rng() * pool.reduce((sum, [, w]) => sum + w, 0);
-    key = (pool.find(([, w]) => (roll -= w) < 0) || pool[pool.length - 1])[0];
+    row = pool.find(([, w]) => (roll -= w) < 0) || pool[pool.length - 1];
   }
-  const level = SAFARI_MIN_LV + Math.min(SAFARI_MAX_LV - SAFARI_MIN_LV, Math.floor(rng() * (SAFARI_MAX_LV - SAFARI_MIN_LV + 1)));
-  return { ok: true, mon: createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level }) };
+  const [key, , lo, hi] = row;
+  const level = lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
+  return { ok: true, spot, mon: createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level }) };
 }
 
 /** Second-floor binoculars: three random areas and their rare Pokémon of the day. */
@@ -217,16 +265,17 @@ const emptySide = (team) => ({ team, activeIdx: 0, stages: {}, volatile: {}, scr
  * The trainer stands on the player's side (`showPlayerTrainer`), so a fainted party changes nothing: the stand-in
  * team entry only carries the name for the command prompt.
  */
-export function createSafariBattle(db, rs, mon) {
+export function createSafariBattle(db, rs, mon, spot = '') {
+  const ground = spot ? 'water' : 'mud';
   markSeen(rs, mon.key);
   const battle = {
     kind: 'wild',
     special: { kind: 'safari' },
     noGain: true,
     stageId: null,
-    bg: 'bg/plain_day.png',
-    enemyGround: 'grounds/mud_enemy_day.png',
-    playerGround: 'grounds/mud_player_day.png',
+    bg: spot ? 'bg/water_day.png' : 'bg/plain_day.png',
+    enemyGround: `grounds/${ground}_enemy_day.png`,
+    playerGround: `grounds/${ground}_player_day.png`,
     showPlayerTrainer: true,
     enemyTrainer: null,
     playerSide: emptySide([{ uid: 'safari-trainer', key: null, nickname: rs.playerName || '트레이너', level: 1, hp: 1, maxHp: 1, moves: [] }]),

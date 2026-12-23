@@ -1,7 +1,7 @@
 import { STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
-import { SAFARI_MAX_LV, SAFARI_MIN_LV, SAFARI_PLACE, SAFARI_RARES, SAFARI_ZONES } from '../engine/safari.mjs';
+import { SAFARI_PLACE, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
 import { spotsOf, wildPool } from '../engine/wild.mjs';
 import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
 import { HONEY_COMMON, HONEY_MAX_LV, HONEY_MIN_LV, HONEY_RARE, honeyTrees, MUNCHLAX_KEY, MUNCHLAX_TREES } from '../engine/honey.mjs';
@@ -85,13 +85,11 @@ function buildIndex(db) {
     }
   }
   addWild(db, add);
-  const safariZones = new Map();
-  SAFARI_ZONES.forEach((pool, i) => pool.forEach(([key]) => safariZones.set(key, [...(safariZones.get(key) || []), i + 1])));
-  const safariLv = `(Lv.${SAFARI_MIN_LV}~${SAFARI_MAX_LV})`;
-  for (const [key, zones] of safariZones) {
-    add(key, `사파리 · ${SAFARI_PLACE} ${zones.length === SAFARI_ZONES.length ? '모든 구역' : `${zones.join('·')}구역`} ${safariLv}`);
+  for (const { key, spot, zones, minLv, maxLv, rare } of safariHabitats()) {
+    const where = zones.length === SAFARI_ZONES.length ? '모든 구역' : `${zones.join('·')}구역`;
+    const how = SAFARI_SPOTS.find((x) => x.id === spot)?.nameKo;
+    add(key, `사파리 · ${SAFARI_PLACE} ${rare ? '오늘의 희귀종, 구역은 매일 바뀜' : `${where}${how ? ` ${how}` : ''}`} ${levels(minLv, maxLv)}`);
   }
-  for (const key of SAFARI_RARES) add(key, `사파리 · ${SAFARI_PLACE} 오늘의 희귀종, 구역은 매일 바뀜 ${safariLv}`);
   const trees = honeyTrees(db).length;
   if (trees) {
     const honeyLv = `(Lv.${HONEY_MIN_LV}~${HONEY_MAX_LV})`;
