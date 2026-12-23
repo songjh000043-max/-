@@ -87,6 +87,7 @@ import {
   useFieldItem,
   usePokemonCenter,
   travelToLead,
+  travelToVisitedStage,
   withJosa,
   exploreHintKo,
   isLegendSpecies,
@@ -2874,7 +2875,15 @@ export async function mount(host, api) {
               return;
             }
             pushDevHistory('공중날기');
-            rs.currentFlyId = res.flyId;
+            // Pal Park has no town: the player lands on the road in front of it.
+            const road = !townForFly(res.flyId) && flyHubStage(db, world(), { ...rs, currentFlyId: res.flyId });
+            const landed = road && travelToVisitedStage(db, world(), rs, road.id);
+            if (landed && !landed.ok) {
+              toast(landed.reason);
+              return;
+            }
+            if (!road) rs.currentFlyId = res.flyId;
+            const arrivedKo = withJosa(road ? road.nameKo : res.locationKo, '으로', '로');
             stageUI.dropEventsElsewhere(placeKey());
             greetAtHome(rs);
             closeModal();
@@ -2885,7 +2894,7 @@ export async function mount(host, api) {
               if (disposed) return;
               await stageUI.playFlySequence({
                 ...pickFlyMon(db, rs),
-                destNameKo: withJosa(res.locationKo, '으로', '로'),
+                destNameKo: arrivedKo,
                 playerGender: rs.playerGender,
                 onDark: () => {
                   busy = false;
@@ -2899,7 +2908,7 @@ export async function mount(host, api) {
             }
             if (disposed || rs !== getRegionState()) return;
             if (townHere(rs)?.facilities?.includes('mom')) renderCurrentView();
-            toast(`${withJosa(res.locationKo, '으로', '로')} 이동했어요!`);
+            toast(`${arrivedKo} 이동했어요!`);
           },
           onClose: closeModal,
         }),

@@ -107,7 +107,10 @@
   "pg_home": "TWINLEAF_TOWN",
   "pg_galactic_saturn": "VEILSTONE_CITY",
   "pg_victory_road_marley": "VICTORY_ROAD",
-  "ch03_windworks_gate": "VALLEY_WINDWORKS"
+  "ch03_windworks_gate": "VALLEY_WINDWORKS",
+  "rt_route_219": "ROUTE_219",
+  "rt_route_220": "ROUTE_220",
+  "rt_route_221": "ROUTE_221"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -656,6 +659,16 @@
     "direction": "west",
     "kind": "route",
     "unlock": null
+   },
+   {
+    "to": "rt_route_219",
+    "labelKo": "219번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "route_219_sea"
+    }
    }
   ],
   "ch01_route_202": [
@@ -2030,10 +2043,11 @@
   ],
   "pg_phione": [
    {
-    "to": "ch01_sandgem_lab",
-    "labelKo": "잔모래마을",
+    "to": "rt_route_220",
+    "labelKo": "220번수로",
     "direction": "back",
-    "kind": "town"
+    "kind": "route",
+    "unlock": null
    }
   ],
   "pg_manaphy": [
@@ -2584,6 +2598,47 @@
     "unlock": null,
     "after": "ch03_valley_windworks"
    }
+  ],
+  "rt_route_219": [
+   {
+    "to": "rt_route_220",
+    "labelKo": "220번수로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch01_sandgem_lab",
+    "labelKo": "잔모래마을",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "rt_route_220": [
+   {
+    "to": "rt_route_221",
+    "labelKo": "221번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_219",
+    "labelKo": "219번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "rt_route_221": [
+   {
+    "to": "rt_route_220",
+    "labelKo": "220번수로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   }
   ]
  },
  "hmPaths": {
@@ -2689,6 +2744,12 @@
    "placeKo": "하드마운틴 입구",
    "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
    "passKo": "괴력으로 하드마운틴의 큰 바위를 밀어냈다!"
+  },
+  "route_219_sea": {
+   "hm": "surf",
+   "placeKo": "219번도로",
+   "lockKo": "바다가 길을 막고 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 219번도로의 바다로 나아갔다!"
   }
  },
  "hmUseKo": {
@@ -3794,6 +3855,108 @@
      "labelKo": "숨은 도구"
     }
    ]
+  },
+  "rt_route_219": {
+   "field": [
+    {
+     "id": "rt_route_219_f1",
+     "item": "antidote",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "모래밭의 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_219_h1",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    }
+   ]
+  },
+  "rt_route_220": {
+   "field": [
+    {
+     "id": "rt_route_220_f1",
+     "item": "splash-plate",
+     "qty": 1,
+     "afterTrainerIdx": 0,
+     "labelKo": "작은 섬의 몬스터볼"
+    },
+    {
+     "id": "rt_route_220_f2",
+     "item": "max-repel",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "작은 섬의 몬스터볼"
+    },
+    {
+     "id": "rt_route_220_f3",
+     "item": "carbos",
+     "qty": 1,
+     "afterTrainerIdx": 3,
+     "labelKo": "작은 섬의 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_220_h1",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    }
+   ]
+  },
+  "rt_route_221": {
+   "field": [
+    {
+     "id": "rt_route_221_f1",
+     "item": "protein",
+     "qty": 1,
+     "afterTrainerIdx": 1,
+     "labelKo": "길가의 몬스터볼"
+    },
+    {
+     "id": "rt_route_221_f2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "afterTrainerIdx": 2,
+     "labelKo": "풀숲 속 몬스터볼"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "rt_route_221_h1",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    },
+    {
+     "id": "rt_route_221_h2",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    },
+    {
+     "id": "rt_route_221_h3",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    },
+    {
+     "id": "rt_route_221_h4",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    },
+    {
+     "id": "rt_route_221_h5",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "숨은 도구"
+    }
+   ]
   }
  },
  "leads": [
@@ -4052,9 +4215,8 @@
    "hintKo": "파란 방울이 떼 지어 떠다닌다고 한다.",
    "lockReasonKo": "",
    "need": {},
-   "from": "ch01_sandgem_lab",
-   "placeKo": "220번수로",
-   "place": true
+   "from": "rt_route_220",
+   "placeKo": "따뜻한 물결"
   },
   {
    "stageId": "pg_manaphy",
@@ -4412,7 +4574,7 @@
   {
    "id": "honey_221",
    "nameKo": "221번도로",
-   "stageId": "ch01_sandgem_lab"
+   "stageId": "rt_route_221"
   },
   {
    "id": "honey_222",

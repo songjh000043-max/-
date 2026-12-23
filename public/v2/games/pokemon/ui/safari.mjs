@@ -1,7 +1,7 @@
 /** Great Marsh Safari Game: entrance and binoculars, the six-area screen, and the safari battle commands. */
 import {
   createSafariBattle, enterSafari, leaveSafari, moveSafariZone, rerollSafariRares, SAFARI_BALLS, SAFARI_FEE,
-  SAFARI_PLACE, SAFARI_SCOPE_FEE, SAFARI_STEPS, SAFARI_ZONES, safariOver, safariRunning, safariUnlimited,
+  SAFARI_PLACE, SAFARI_SCOPE_FEE, SAFARI_STEPS, SAFARI_ZONES, safariOver, safariRunning, safariSpots, safariUnlimited,
   searchSafari, stepSafariBattle, syncSafariDay, useSafariScope,
 } from '../engine/safari.mjs';
 import { travelToVisitedStage } from '../engine/story.mjs';
@@ -21,15 +21,17 @@ function ensureStyles() {
   const style = document.createElement('style');
   style.id = 'pk-safari-style';
   style.textContent = `
-${root} .pk-sfr-stat { display: flex; align-items: center; gap: 6px 14px; min-width: 0; font-size: 13px; color: var(--muted); }
+${root} .pk-sfr-stat { display: flex; align-items: center; gap: 6px 14px; min-width: 0; font-size: 13px; color: #e4e8f0; }
 ${root} .pk-sfr-stat > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-${root} .pk-sfr-stat strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+${root} .pk-sfr-stat strong { color: #fff; font-variant-numeric: tabular-nums; }
 ${root} .pk-sfr-stat img { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; }
 ${root} .pk-sfr-caught { margin-left: auto; }
 ${root} .pk-sfr-zones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 ${root} .pk-controls-slot .pk-sfr-zone { display: grid; place-content: center; justify-items: center; min-height: 42px; padding: 4px 2px; font-size: 13px; line-height: 1.2; }
 ${root} .pk-sfr-zone img { width: 32px; height: 24px; object-fit: contain; image-rendering: pixelated; }
 ${root} .pk-sfr-zone.is-active, ${root} .pk-sfr-zone.is-active:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+${root} .pk-sfr-spots { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 6px; }
+${root} .pk-controls-slot .pk-sfr-spots .pk-btn { min-width: 0; min-height: 42px; padding: 4px 6px; font-size: 13px; }
 ${root} .pk-controls-slot .pk-sfr-dev .pk-btn-dev { min-height: 40px; }
 ${root} .pk-controls-slot .pk-sfr-pad .pk-cmd-btn, ${root} .pk-controls-slot .pk-sfr .pk-cmd-btn { min-width: 0; min-height: 44px; }
 ${root} .pk-controls-slot .pk-sfr-pad .pk-cmd-btn { flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
@@ -271,15 +273,15 @@ export function createSafariFeature(ctx) {
     if (result) showResult(result);
   }
 
-  function search() {
+  function search(spot = '') {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
-    const res = searchSafari(db, rs);
+    const res = searchSafari(db, rs, { spot });
     if (!res.ok) {
       ctx.toast(res.reason);
       return;
     }
-    const battle = createSafariBattle(db, rs, res.mon);
+    const battle = createSafariBattle(db, rs, res.mon, spot);
     ctx.startBattle({ kind: 'wild', wildMon: res.mon }, { prebuilt: battle });
     ctx.persist(); // the encounter is settled: reloading the page meets the same Pokémon
   }
@@ -293,6 +295,7 @@ export function createSafariFeature(ctx) {
   function controlsNode(rs) {
     const s = rs.safari;
     const over = Boolean(safariOver(rs));
+    const spots = safariSpots(rs);
     const cmd = (id, label, sub, onClick, cls = '', disabled = false) => el('button', {
       type: 'button', className: `pk-btn pk-cmd-btn ${cls}`, disabled, dataset: { pkSafari: id }, onClick,
     }, [el('strong', { text: label }), el('small', { text: sub })]);
@@ -314,7 +317,10 @@ export function createSafariFeature(ctx) {
           onClick: () => goZone(zone),
         }, [rare ? sprite(rare, 'box') : null, el('span', { text: `${zone}구역` })]);
       })),
-      cmd('search', '야생 찾기', '한 걸음 나아가요', search, 'pk-cmd-fight pk-btn-wide', over),
+      cmd('search', '야생 찾기', '한 걸음 나아가요', () => search(), 'pk-cmd-fight pk-btn-wide', over),
+      spots.length ? el('div', { className: 'pk-sfr-spots', role: 'group', 'aria-label': '물에서 찾기 (한 걸음)' }, spots.map((spot) => el('button', {
+        type: 'button', className: 'pk-btn', disabled: over, dataset: { pkSafariSpot: spot.id }, onClick: () => search(spot.id),
+      }, [spot.nameKo]))) : null,
       el('div', { className: 'pk-ctrl-grid-2' }, [
         cmd('desk', '2층 망원경', '오늘의 희귀종', openDesk),
         cmd('leave', '퇴장', '들판시티로', askLeave),

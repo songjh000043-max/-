@@ -80,11 +80,12 @@ test('사파리: 구역 표와 오늘의 희귀종, 망원경', () => {
     for (let i = 0; i < 500; i += 1) {
       Object.assign(rs.safari, { zone, steps: 30 });
       const { mon } = safari.searchSafari(db, rs, { now: NOW });
-      expect(mon.level).toBeGreaterThanOrEqual(20);
-      expect(mon.level).toBeLessThanOrEqual(30);
+      const [, , lo, hi] = safari.SAFARI_ZONES[zone - 1].find(([k]) => k === mon.key) || [0, 0, 26, 30];
+      expect(mon.level).toBeGreaterThanOrEqual(Math.min(lo, 27));
+      expect(mon.level).toBeLessThanOrEqual(hi);
       met.add(mon.key);
     }
-    expect([...met].sort()).toEqual([...safari.SAFARI_ZONES[zone - 1].map(([k]) => k), day[zone - 1]].sort());
+    expect([...met].sort()).toEqual([...new Set([...safari.SAFARI_ZONES[zone - 1].map(([k]) => k), day[zone - 1]])].sort());
   }
 });
 

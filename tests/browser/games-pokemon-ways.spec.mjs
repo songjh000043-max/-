@@ -49,7 +49,7 @@ function play(rs) {
 const NEEDS = {
   ravaged_path: 'rock-smash', route_205_trees: 'cut', eterna_building: 'cut', old_chateau: 'cut', route_210_fog: 'defog', route_218_sea: 'surf', coronet_west: 'strength',
   coronet_east: 'strength', coronet_north: 'strength', lake_acuity_cliff: 'rock-climb', coronet_climb: 'rock-climb', route_223_sea: 'surf',
-  league_waterfall: 'waterfall', victory_road: 'strength', route_226_sea: 'surf', route_230_sea: 'surf', stark_mountain: 'strength',
+  league_waterfall: 'waterfall', victory_road: 'strength', route_226_sea: 'surf', route_230_sea: 'surf', stark_mountain: 'strength', route_219_sea: 'surf',
 };
 
 test('비전기술 길: 모든 길에 막는 것·필요한 기술·지나는 말이 있고, 기술이 없으면 막히고 얻으면 열린다', () => {
@@ -201,6 +201,7 @@ function allGuides(rivalName) {
   const rows = [];
   const side = { rt_mt_coronet_1f: 'ch05_route_206_207', rt_route_208: 'ch05_route_206_207', rt_route_211: 'ch04_galactic_eterna',
     rt_route_211_east: 'ch08_celestic_ruins', rt_route_212: 'ch07_pastoria_gym', side_great_marsh: 'ch07_pastoria_gym',
+    rt_route_219: 'ch08_celestic_ruins', rt_route_220: 'ch08_celestic_ruins', rt_route_221: 'ch08_celestic_ruins',
     ev_drifloon: 'ch03_valley_windworks', ev_rotom: 'ch04_eterna_forest', ev_spiritomb: 'ch06_route_209' };
   for (const s of db.story.stages) {
     const next = chain.includes(s.id) ? s.id : stage(side[s.id])?.nextStageId || 'pg_cynthia_rematch';
