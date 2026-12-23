@@ -120,7 +120,6 @@
   "ch17_e4_lucian": "league",
   "ch17_champion_cynthia": "league",
   "pg_fight_area": "fight_area",
-  "pg_cynthia_rematch": "league",
   "ch09_canalave_library": "canalave",
   "ch02_oreburgh_city": "oreburgh",
   "bz_survival_area": "survival_area",
@@ -905,6 +904,16 @@
     }
    },
    {
+    "to": "ch06_route_209",
+    "labelKo": "209번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch05_hearthome_gym",
+     "lockReasonKo": "연고시티 관장에게 이기면 열려요"
+    }
+   },
+   {
     "to": "rt_route_208",
     "labelKo": "208번도로",
     "direction": "west",
@@ -1012,8 +1021,10 @@
     "labelKo": "갤럭시단 본부",
     "direction": "forward",
     "kind": "dungeon",
-    "unlock": null,
-    "after": "ch11_lake_acuity",
+    "unlock": {
+     "requireStageCleared": "ch11_lake_acuity",
+     "lockReasonKo": "예지호수에 다녀오면 열려요"
+    },
     "until": "ch12_galactic_cyrus"
    },
    {
@@ -1075,16 +1086,20 @@
     "labelKo": "입지호수",
     "direction": "west",
     "kind": "dungeon",
-    "unlock": null,
-    "after": "ch09_canalave_library"
+    "unlock": {
+     "requireStageCleared": "ch09_canalave_library",
+     "lockReasonKo": "운하시티 도서관에 다녀오면 열려요"
+    }
    },
    {
     "to": "ch15_route_222",
     "labelKo": "222번도로",
     "direction": "east",
     "kind": "route",
-    "unlock": null,
-    "after": "ch14_distortion_giratina"
+    "unlock": {
+     "requireStageCleared": "ch14_distortion_giratina",
+     "lockReasonKo": "물가시티의 정전이 풀리면 열려요"
+    }
    }
   ],
   "ch07_pastoria_rival": [
@@ -1102,6 +1117,26 @@
     "labelKo": "213번도로",
     "direction": "east",
     "kind": "route"
+   },
+   {
+    "to": "rt_route_212",
+    "labelKo": "212번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch07_pastoria_gym",
+     "lockReasonKo": "들판시티 관장에게 이기면 열려요"
+    }
+   },
+   {
+    "to": "side_great_marsh",
+    "labelKo": "대습초원",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch07_pastoria_gym",
+     "lockReasonKo": "들판시티 관장에게 이기면 열려요"
+    }
    }
   ],
   "ch07_pastoria_gym": [
@@ -1195,9 +1230,19 @@
    {
     "to": "ch07_route_214_213",
     "labelKo": "213번도로",
-    "direction": "east",
+    "direction": "south",
     "kind": "route",
     "unlock": null
+   },
+   {
+    "to": "ch15_route_222",
+    "labelKo": "222번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch14_distortion_giratina",
+     "lockReasonKo": "물가시티의 정전이 풀리면 열려요"
+    }
    }
   ],
   "ch10_lake_verity": [
@@ -1217,6 +1262,16 @@
     "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch11_lake_acuity",
+    "labelKo": "예지호수",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "ch11_snowpoint_gym",
+     "lockReasonKo": "선단시티 관장에게 이기면 열려요"
     }
    },
    {
@@ -1250,8 +1305,14 @@
     "direction": "forward",
     "kind": "ferry",
     "unlock": {
-     "requireStageCleared": "pg_rowan_lab",
-     "lockReasonKo": "챔피언이 되면 배를 탈 수 있어요"
+     "requireStageCleared": [
+      "ch17_champion_cynthia",
+      "pg_rowan_lab"
+     ],
+     "lockReasonKo": [
+      "챔피언이 되면 배를 탈 수 있어요",
+      "마박사 연구소에 다녀오면 배를 탈 수 있어요"
+     ]
     }
    }
   ],
@@ -1261,6 +1322,13 @@
     "labelKo": "선단시티",
     "direction": "east",
     "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "ch11_route_216_217",
+    "labelKo": "217번도로",
+    "direction": "south",
+    "kind": "route",
     "unlock": null
    }
   ],
@@ -1382,6 +1450,13 @@
     "labelKo": "213번도로",
     "direction": "west",
     "kind": "route"
+   },
+   {
+    "to": "ch10_lake_valor",
+    "labelKo": "입지호수",
+    "direction": "north",
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "ch15_sunyshore_gym": [
@@ -1452,7 +1527,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": null,
-    "after": "pg_stark_mountain"
+    "after": "pg_fight_area"
    },
    {
     "to": "ch17_e4_bertha",
@@ -1523,6 +1598,13 @@
     "unlock": null
    },
    {
+    "to": "ch16_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
     "to": "bz_route_224",
     "labelKo": "224번도로",
     "direction": "east",
@@ -1570,49 +1652,6 @@
     "kind": "route"
    }
   ],
-  "pg_cynthia_rematch": [
-   {
-    "to": "ch17_e4_aaron",
-    "labelKo": "포켓몬리그",
-    "direction": "back",
-    "kind": "town",
-    "unlock": null
-   }
-  ],
-  "pg_uxie": [
-   {
-    "to": "ch11_snowpoint_gym",
-    "labelKo": "선단시티",
-    "direction": "back",
-    "kind": "town"
-   }
-  ],
-  "pg_mesprit": [
-   {
-    "to": "ch01_starter_pick",
-    "labelKo": "201번도로",
-    "direction": "back",
-    "kind": "route",
-    "unlock": null
-   }
-  ],
-  "pg_azelf": [
-   {
-    "to": "ch07_route_214_213",
-    "labelKo": "213번도로",
-    "direction": "back",
-    "kind": "route",
-    "unlock": null
-   }
-  ],
-  "pg_celestic_elder": [
-   {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
-    "direction": "back",
-    "kind": "town"
-   }
-  ],
   "pg_dialga": [
    {
     "to": "ch13_mt_coronet_climb",
@@ -1647,42 +1686,18 @@
     "kind": "town"
    }
   ],
-  "pg_canalave_sailor": [
-   {
-    "to": "ch09_canalave_gym",
-    "labelKo": "운하시티",
-    "direction": "back",
-    "kind": "town"
-   }
-  ],
   "pg_cresselia": [
    {
     "to": "ch09_canalave_gym",
-    "labelKo": "운하시티",
+    "labelKo": "운하시티로 돌아가기",
     "direction": "back",
-    "kind": "town"
-   }
-  ],
-  "pg_canalave_dream": [
-   {
-    "to": "ch09_canalave_gym",
-    "labelKo": "운하시티",
-    "direction": "back",
-    "kind": "town"
+    "kind": "ferry"
    }
   ],
   "pg_darkrai": [
    {
     "to": "ch09_canalave_gym",
     "labelKo": "운하시티",
-    "direction": "back",
-    "kind": "town"
-   }
-  ],
-  "pg_oak_letter": [
-   {
-    "to": "ch01_sandgem_lab",
-    "labelKo": "잔모래마을",
     "direction": "back",
     "kind": "town"
    }
@@ -1711,14 +1726,6 @@
     "direction": "back",
     "kind": "route",
     "unlock": null
-   }
-  ],
-  "pg_azure_flute": [
-   {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
-    "direction": "back",
-    "kind": "town"
    }
   ],
   "pg_arceus": [
@@ -2034,8 +2041,7 @@
     "unlock": {
      "requireStageCleared": "ch10_lake_verity",
      "lockReasonKo": "진실호수에 다녀오면 열려요"
-    },
-    "after": "ch10_lake_valor"
+    }
    },
    {
     "to": "ch13_mt_coronet_climb",
@@ -3168,7 +3174,9 @@
    "kind": "legend",
    "hintKo": "섬의 동굴에서 희미한 빛이 새어 나온다.",
    "lockReasonKo": "",
-   "need": {}
+   "need": {},
+   "from": "ch11_lake_acuity",
+   "placeKo": "호수 동굴"
   },
   {
    "stageId": "pg_mesprit",
@@ -3178,7 +3186,9 @@
    "hintKo": "누군가 호수 위를 맴도는 것을 보았다고 한다.",
    "lockReasonKo": "",
    "need": {},
-   "roamKo": "엠라이트가 신오의 도로를 떠돌고 있다."
+   "roamKo": "엠라이트가 신오의 도로를 떠돌고 있다.",
+   "from": "ch10_lake_verity",
+   "placeKo": "호수 동굴"
   },
   {
    "stageId": "pg_azelf",
@@ -3187,7 +3197,9 @@
    "kind": "legend",
    "hintKo": "되살아난 호수가 이따금 힘차게 물결친다.",
    "lockReasonKo": "",
-   "need": {}
+   "need": {},
+   "from": "ch10_lake_valor",
+   "placeKo": "호수 동굴"
   },
   {
    "stageId": "pg_celestic_elder",
@@ -3202,7 +3214,9 @@
      "481",
      "482"
     ]
-   }
+   },
+   "from": "ch08_celestic_ruins",
+   "placeKo": "장로의 집"
   },
   {
    "stageId": "pg_dialga",
@@ -3215,7 +3229,9 @@
     "stages": [
      "pg_celestic_elder"
     ]
-   }
+   },
+   "from": "ch13_spear_pillar",
+   "placeKo": "창기둥 (낮)"
   },
   {
    "stageId": "pg_palkia",
@@ -3228,7 +3244,9 @@
     "stages": [
      "pg_celestic_elder"
     ]
-   }
+   },
+   "from": "ch13_spear_pillar",
+   "placeKo": "창기둥 (밤)"
   },
   {
    "stageId": "pg_snowpoint_temple",
@@ -3237,7 +3255,10 @@
    "kind": "event",
    "hintKo": "무청이 닫혀 있던 신전 이야기를 꺼냈다.",
    "lockReasonKo": "",
-   "need": {}
+   "need": {},
+   "from": "ch11_snowpoint_gym",
+   "placeKo": "선단신전",
+   "place": true
   },
   {
    "stageId": "ch11_route_216_217",
@@ -3269,7 +3290,8 @@
    },
    "doneItem": "regi-steel-piece",
    "doneStage": "pg_regigigas",
-   "hideLocked": true
+   "hideLocked": true,
+   "via": "ch09_canalave_gym"
   },
   {
    "stageId": "ch16_victory_road",
@@ -3303,7 +3325,9 @@
      "regi-steel-piece",
      "regi-rock-piece"
     ]
-   }
+   },
+   "from": "pg_snowpoint_temple",
+   "placeKo": "선단신전 최심부"
   },
   {
    "stageId": "pg_canalave_sailor",
@@ -3312,7 +3336,9 @@
    "kind": "event",
    "hintKo": "선원의 집에 며칠째 불이 꺼지지 않는다.",
    "lockReasonKo": "",
-   "need": {}
+   "need": {},
+   "from": "ch09_canalave_gym",
+   "placeKo": "항구"
   },
   {
    "stageId": "pg_cresselia",
@@ -3326,7 +3352,10 @@
      "pg_canalave_sailor"
     ]
    },
-   "roamKo": "크레세리아가 신오의 도로를 떠돌고 있다."
+   "roamKo": "크레세리아가 신오의 도로를 떠돌고 있다.",
+   "from": "ch09_canalave_gym",
+   "placeKo": "만월섬행 배 타기",
+   "gateKind": "ferry"
   },
   {
    "stageId": "pg_canalave_dream",
@@ -3342,7 +3371,9 @@
     "items": [
      "lunar-wing"
     ]
-   }
+   },
+   "from": "ch09_canalave_gym",
+   "placeKo": "선원의 집"
   },
   {
    "stageId": "pg_darkrai",
@@ -3355,7 +3386,9 @@
     "items": [
      "member-card"
     ]
-   }
+   },
+   "from": "ch09_canalave_gym",
+   "placeKo": "신월섬"
   },
   {
    "stageId": "pg_oak_letter",
@@ -3364,7 +3397,9 @@
    "kind": "event",
    "hintKo": "마박사가 맡아 둔 물건이 있다고 한다.",
    "lockReasonKo": "",
-   "need": {}
+   "need": {},
+   "from": "ch01_sandgem_lab",
+   "placeKo": "마박사 연구소"
   },
   {
    "stageId": "pg_shaymin",
@@ -3386,7 +3421,10 @@
    "kind": "legend",
    "hintKo": "파란 방울이 떼 지어 떠다닌다고 한다.",
    "lockReasonKo": "",
-   "need": {}
+   "need": {},
+   "from": "ch01_sandgem_lab",
+   "placeKo": "220번수로",
+   "place": true
   },
   {
    "stageId": "pg_manaphy",
@@ -3395,7 +3433,9 @@
    "kind": "legend",
    "hintKo": "밤마다 바다 밑이 붉게 빛난다고 한다.",
    "lockReasonKo": "",
-   "need": {}
+   "need": {},
+   "from": "bz_route_230",
+   "placeKo": "붉게 빛나는 바다"
   },
   {
    "stageId": "pg_azure_flute",
@@ -3410,7 +3450,9 @@
      "484",
      "487-origin|487"
     ]
-   }
+   },
+   "from": "ch08_celestic_ruins",
+   "placeKo": "벽화 앞"
   },
   {
    "stageId": "pg_arceus",
@@ -3423,7 +3465,9 @@
     "items": [
      "azure-flute"
     ]
-   }
+   },
+   "from": "ch13_spear_pillar",
+   "placeKo": "시작의 방"
   },
   {
    "stageId": "pg_giratina",
@@ -3436,7 +3480,9 @@
    "uncaught": [
     "487-origin",
     "487"
-   ]
+   ],
+   "from": "ch07_route_214_213",
+   "placeKo": "귀혼동굴"
   },
   {
    "stageId": "pg_fight_area",
@@ -3444,8 +3490,13 @@
    "titleKo": "파이트에리어",
    "kind": "story",
    "hintKo": "용식이 배틀존에서 기다리고 있다.",
-   "lockReasonKo": "",
-   "need": {}
+   "lockReasonKo": "마박사 연구소에 다녀오면 열려요",
+   "need": {
+    "stages": [
+     "pg_rowan_lab"
+    ]
+   },
+   "via": "ch11_snowpoint_gym"
   },
   {
    "stageId": "pg_stark_mountain",
@@ -3648,5 +3699,16 @@
    "nameKo": "222번도로",
    "stageId": "ch15_route_222"
   }
- ]
+ ],
+ "sceneOf": {
+  "pg_uxie": "ch11_lake_acuity",
+  "pg_mesprit": "ch10_lake_verity",
+  "pg_azelf": "ch10_lake_valor",
+  "pg_celestic_elder": "ch08_celestic_ruins",
+  "pg_azure_flute": "ch08_celestic_ruins",
+  "pg_canalave_sailor": "ch09_canalave_gym",
+  "pg_canalave_dream": "ch09_canalave_gym",
+  "pg_oak_letter": "ch01_sandgem_lab",
+  "pg_cynthia_rematch": "ch17_e4_aaron"
+ }
 }

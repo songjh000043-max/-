@@ -162,7 +162,12 @@ function findTown(world, townId) {
 
 /** Town of a stage (`world.stageToTownId`), or null for roads / dungeons / scenes. */
 export function getTownForStage(world, stageId) {
-  return findTown(world, world?.stageToTownId?.[stageId]);
+  return findTown(world, world?.stageToTownId?.[placeOf(world, stageId)]);
+}
+
+/** A scene told at a place that has its own stage (`world.sceneOf`) shares that place's exits and town. */
+export function placeOf(world, stageId) {
+  return world?.sceneOf?.[stageId] || stageId;
 }
 
 export function getStage(db, stageId) {
@@ -452,7 +457,7 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
   }
 
   // Past the opening chapter the player walks on through the local exits. Only the League passes them along.
-  if (stage.chapter >= 2 && stage.type !== 'league' && resolveWorld(db, world)?.gates?.[stage.id]?.length) stay = true;
+  if (stage.chapter >= 2 && stage.type !== 'league' && exitsOf(resolveWorld(db, world), stage.id).length) stay = true;
   if (firstClear && stage.id === 'ch09_iron_island') regionState.libraryPending = true;
   if (stage.id === 'ch09_canalave_library') delete regionState.libraryPending;
   let movedTo = null;
@@ -482,7 +487,7 @@ function enterStage(db, world, rs, targetId) {
   rs.stageId = targetId;
   delete rs.currentFlyId;
   // The last town / city with a Pokémon Center the player stood in: whiteouts send the player back there.
-  if (stageHasCenterIn(db, world, targetId)) rs.lastCenterStageId = targetId;
+  if (stageHasCenterIn(db, world, targetId)) rs.lastCenterStageId = placeOf(resolveWorld(db, world), targetId);
   const cleared = isCompleted(rs, targetId);
   let resumed = false;
   if (cleared) {
@@ -1440,9 +1445,16 @@ function makePast(db, rs, assume = null) {
   return (id) => id === assume || isCompleted(rs, id) || (at.has(id) && at.get(id) <= pos);
 }
 
+/** Raw exits of a place (`world.gates`). */
+function exitsOf(w, id) {
+  const list = w?.gates?.[placeOf(w, id)];
+  return Array.isArray(list) ? list : [];
+}
+
 /** `getStageGates` without the story mark. `assume`: a stage taken as finished (looking ahead). */
-function listGates(db, w, regionState, id, dev, assume = null, past = makePast(db, regionState, assume)) {
-  let list = Array.isArray(w?.gates?.[id]) ? w.gates[id] : [];
+function listGates(db, w, regionState, stageId, dev, assume = null, past = makePast(db, regionState, assume)) {
+  const id = placeOf(w, stageId);
+  let list = exitsOf(w, id);
   const library = regionState?.libraryPending
     || (assume === 'ch09_iron_island' && !isCompleted(regionState, assume));
   // The first return continues the story. Later trips land at the pier, including legacy saves.
@@ -1473,7 +1485,9 @@ function listGates(db, w, regionState, id, dev, assume = null, past = makePast(d
       own += 1;
       reasons.push('트레이너를 모두 이기면 열려요');
     }
-    for (const need of [].concat(u.requireStageCleared || [])) {
+    const needs = [].concat(u.requireStageCleared || []);
+    const missing = needs.findIndex((need) => !cleared(need) && !past(need));
+    for (const need of needs) {
       if (need && !cleared(need) && !past(need)) {
         reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need}에 다녀오면 열려요`);
       }
@@ -1492,7 +1506,7 @@ function listGates(db, w, regionState, id, dev, assume = null, past = makePast(d
       kind: gate.kind || 'route',
       unlocked,
       ownLock: !unlocked && own === reasons.length, // finishing this place opens it
-      lockReasonKo: unlocked ? null : (u.lockReasonKo || reasons.join(' · ')),
+      lockReasonKo: unlocked ? null : (Array.isArray(u.lockReasonKo) ? u.lockReasonKo[Math.max(0, missing)] : u.lockReasonKo) || reasons.join(' · '),
       cleared: isCompleted(regionState, gate.to),
     };
   });
@@ -1545,15 +1559,41 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
  * `after` / `until`: the gate exists only once / only before that story has passed.
  * `unlock` keys: `requireCurrentCleared` (not for a place the story already passed), `requireStageCleared`
  * (id or ids), `requireBadgeCount`, and `requireClearedUnlessFrom` (ring roads: the side the player came in
- * by stays open). Dev mode opens all. `isStoryNext` marks the exit toward the next story place.
+ * by stays open). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
+ * Dev mode opens all. `isStoryNext` marks the exit toward the next story place.
+ * Rumoured spots of the place come last (`lead: true`, see `leadGates`).
  */
 export function getStageGates(db, world, regionState, stageId, devMode = false) {
   const w = resolveWorld(db, world);
   const id = stageId || regionState?.stageId;
   const dev = devMode === true || regionState?.devMode === true;
-  const gates = listGates(db, w, regionState, id, dev);
-  const next = isOffStory(db, getStage(db, id)) ? null : nextStoryHop(db, w, regionState, id, dev)?.gate.to;
-  return gates.map((g) => ({ ...g, isStoryNext: g.to === next }));
+  const gates = listGates(db, w, regionState, id, dev).filter((g) => g.to !== id);
+  const place = placeOf(w, id);
+  const next = isOffStory(db, getStage(db, place)) ? null : nextStoryHop(db, w, regionState, place, dev)?.gate.to;
+  return [...gates.map((g) => ({ ...g, isStoryNext: g.to === next })),
+    ...leadGates(db, w, regionState, id, dev).filter((l) => !gates.some((g) => g.labelKo === l.labelKo))];
+}
+
+/**
+ * Legendary / event scenes entered from this very place (`leads[].from`): open, or locked with what is missing.
+ * Before the Champion only a real place (`place: true`) shows, locked. Once finished, such a place can be visited
+ * again; a one-time scene is gone.
+ */
+function leadGates(db, w, rs, stageId, dev) {
+  const id = placeOf(w, stageId);
+  const here = (w?.leads || []).filter((l) => l.from === id && l.stageId !== stageId);
+  if (!rs || !here.length) return [];
+  const states = getLegendLeads(db, w, rs, dev);
+  const champion = rs.championCleared || dev;
+  return here.flatMap((lead) => {
+    const now = states.find((l) => l.stageId === lead.stageId);
+    const gate = { to: lead.stageId, labelKo: lead.placeKo, direction: 'forward', kind: lead.gateKind || 'dungeon',
+      unlocked: true, ownLock: false, lockReasonKo: null, cleared: false, isStoryNext: false, lead: true };
+    if (!champion) return lead.place ? [{ ...gate, unlocked: false, lockReasonKo: '챔피언이 되면 열려요' }] : [];
+    if (now?.state === 'open') return [gate];
+    if (now?.state === 'locked') return [{ ...gate, unlocked: false, lockReasonKo: now.lockReasonKo }];
+    return lead.place && isCompleted(rs, lead.stageId) ? [{ ...gate, lead: false, cleared: true }] : [];
+  });
 }
 
 /** Stage whose exits lead out of the town the player flew to (`currentFlyId`); null = not flown. */
@@ -1562,11 +1602,19 @@ export function flyHubStage(db, world, regionState) {
   const w = resolveWorld(db, world);
   if (!rs?.currentFlyId || !w) return null;
   const town = (Array.isArray(w.towns) ? w.towns : Object.values(w.towns || {})).find((t) => t.mapId === rs.currentFlyId);
-  if (!town) return null;
+  if (!town) return flownRoadStage(db, w, rs.currentFlyId);
   const stages = db.story.stages.filter((s) => w.stageToTownId[s.id] === town.id && w.gates?.[s.id]?.length);
   const done = stages.filter((s) => isCompleted(rs, s.id));
   const streets = (list) => list.filter((s) => s.type === 'town' || s.type === 'gym').at(-1) || list[0];
   return streets(done) || streets(stages.filter((s) => isStageVisited(rs, s.id))) || stages[0] || null;
+}
+
+/** Developer flights also land on roads, lakes and caves: the stage of that spot (one stage may cover two roads). */
+function flownRoadStage(db, w, mapId) {
+  const road = mapId.match(/^ROUTE_(\d{3})$/)?.[1];
+  const spots = db.story.stages.filter((s) => !s.quest && w.gates?.[s.id]?.length
+    && (w.stageToMapId[s.id] === mapId || (road && String(s.locationKo).split(/\D+/).includes(road))));
+  return spots.find((s) => w.stageToMapId[s.id] === mapId) || spots[0] || null;
 }
 
 /** A League challenge is finished or lost, never walked out of by way of Fly. */
@@ -1727,10 +1775,9 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   if (!rs.championCleared && devMode !== true && rs.devMode !== true) return { ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' };
   const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
   if (lead?.state !== 'open') return { ok: false, reason: lead?.lockReasonKo || '지금은 갈 수 없어요.' };
-  if (stageId === 'ch09_iron_island' && rs.stageId !== stageId) {
-    // The steel shard rumour points to a ship, never a direct teleport across the sea.
-    stageId = 'ch09_canalave_gym';
-  }
+  // A place across the sea is reached by ship: the rumour leads to its port, never straight over the water.
+  const port = resolveWorld(db, world).leads.find((l) => l.stageId === stageId).via;
+  if (port && rs.stageId !== stageId) stageId = port;
   if (rs.stageId === stageId) {
     delete rs.currentFlyId;
     return { ok: true, to: stageId, stage: getStage(db, stageId), resumed: true };

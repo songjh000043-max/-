@@ -25,6 +25,7 @@ import {
   getStageGates,
   getStageProgressSummary,
   nextStoryHop,
+  placeOf,
   rollWildEncounter,
   travelThroughGate,
   usePokemonCenter,
@@ -354,7 +355,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const res = tickDaycareProgress(db, rs, makeMon, ticks);
     for (const mon of res.hatched || []) out.hatched.push({ uid: mon.uid, key: mon.key, nameKo: mon.nickname });
   };
-  const walled = (stage) => ((world || db.world)?.gates?.[stage.id] || []).length > 0;
+  const walled = (stage) => ((world || db.world)?.gates?.[placeOf(world || db.world, stage.id)] || []).length > 0;
   /** Finished place: walk through the exit toward the next story place, one neighbour at a time. */
   const leavePlace = (stage) => {
     const gate = getStageGates(db, world, rs, stage.id, dev).find((g) => g.isStoryNext && g.unlocked);

@@ -2916,7 +2916,7 @@ export function renderSprayExpireModal(db, expired, { onYes, onNo } = {}) {
   return backdrop;
 }
 
-export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 향할까요?', stayLabel = '' }) {
+export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 향할까요?', stayLabel = '', onStay = onClose }) {
   return createModal({
     name: 'arrival',
     title,
@@ -2928,7 +2928,7 @@ export function renderArrivalChoices(leads, { onPick, onClose, title = '어디�
         text: lead.titleKo, onClick: () => onPick(lead.stageId),
       })).concat(stayLabel ? [el('button', {
         type: 'button', className: 'pk-btn pk-btn-wide', dataset: { pkDestination: 'stay' },
-        text: stayLabel, onClick: onClose,
+        text: stayLabel, onClick: onStay,
       })] : []))],
   }).backdrop;
 }

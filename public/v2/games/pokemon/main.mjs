@@ -1027,16 +1027,16 @@ export async function mount(host, api) {
     const destination = flyDestination(rs);
     const flyTown = destination ? townForFly(rs.currentFlyId) : null;
     if (destination && flyTown) {
-      const gates = devOn() ? db.story.stages
-        .filter((s) => world().stageToMapId[s.id] === rs.currentFlyId)
-        .map((s) => ({ to: s.id, labelKo: s.nameKo })) : [];
-      // The town's own exits: walking on from here is a real departure. (Dev lists its scenes instead, plus ships.)
+      // The place's own exits: walking on from here is a real departure. Dev adds the scenes of this spot below.
       const hub = !inLeagueChallenge(db, rs) && flyHubStage(db, world(), rs);
-      const exits = hub ? getStageGates(db, world(), rs, hub.id, devOn()).filter((g) => !devOn() || g.kind === 'ferry') : [];
-      gates.push(...exits);
+      const exits = hub ? getStageGates(db, world(), rs, hub.id, devOn()) : [];
+      const scenes = devOn() ? db.story.stages
+        .filter((s) => world().stageToMapId[s.id] === rs.currentFlyId && !exits.some((g) => g.to === s.id))
+        .map((s) => ({ to: s.id, labelKo: s.nameKo, subKo: '장면 처음부터' })) : [];
+      const gates = [...exits, ...scenes];
       showTown(flyTown, {
         message: townMessageOnce || (devOn()
-          ? `${flyTown.nameKo}에 도착했어요.${gates.length ? ' 장소를 선택하면 해당 장면을 처음부터 시작해요.' : ''}`
+          ? `${flyTown.nameKo}에 도착했어요.${scenes.length ? ' 길을 떠나거나, 장면을 골라 처음부터 볼 수 있어요.' : ''}`
           : `${flyTown.nameKo}에 도착했어요. 시설을 이용하거나, 여기서 바로 길을 떠날 수 있어요.`),
         gates,
         onTravelGate: (id) => (exits.some((g) => g.to === id) ? handleTravelGate(id) : handleDevJump(id)),
@@ -1166,9 +1166,9 @@ export async function mount(host, api) {
         ? (stage.townNpc
           ? formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db)
           : showTownNpc(stage, town).text)
-        : getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
+        : rumourHere(rs) || (getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
           ? `${town.nameKo} — 신오 곳곳에서 소문이 들려온다. 타운맵의 「?」를 살펴보자.`
-          : `${town.nameKo} — 시설을 이용하거나 다른 곳으로 이동할 수 있어요.`;
+          : `${town.nameKo} — 시설을 이용하거나 다른 곳으로 이동할 수 있어요.`);
       showTown(town, { message: townMessageOnce || npc, stage });
       return;
     }
@@ -1266,7 +1266,7 @@ export async function mount(host, api) {
     // never a stand-in character (this used to put Cynthia on Lake Verity instead of Cyrus).
     const revisit = getStageRevisitSpeaker(db, rs, stage.id);
     if (revisit.sprite) stageUI.showSpeaker({ ...revisit, instant });
-    else showPlace(revisit.nameKo, world().stageToMapId[stage.id], revisit.text);
+    else showPlace(revisit.nameKo, world().stageToMapId[stage.id], rumourHere(rs) || revisit.text);
     const doneGates = getStageGates(db, world(), rs, stage.id, devOn());
     // A finished place with nothing to catch offers its exits, not a wild search that finds nothing.
     if (doneGates.length && (stage.quest || !stage.encounters?.pool?.length)) {
@@ -1442,11 +1442,18 @@ export async function mount(host, api) {
     stageUI.setRoadTrainers(roadTrainerList(stage.id), { onRematch: handleRematch, visible: true });
   }
 
-  // Only react to actual arrivals. Drawing a saved scene or walking out to heal must not reopen it.
-  async function arriveAt(mapId, fromMap = false) {
+  /** The line of a town with a rumour of its own: names the button below that follows it. */
+  function rumourHere(rs) {
+    const lead = getStageGates(db, world(), rs, rs.stageId, devOn()).find((g) => g.lead && g.unlocked);
+    if (!lead) return '';
+    const spot = lead.kind === 'ferry' ? '항구' : lead.labelKo;
+    return `이곳에도 소문이 들려온다. ${withJosa(`「${spot}」`, '으로', '로')} 가 보자.`;
+  }
+
+  /** `?` pressed on the town map: straight to its scene, or a choice when there are several or the town can be flown to. */
+  async function followRumour(mapId, flyThere) {
     const rs = getRegionState();
-    const leads = getLegendLeads(db, world(), rs, devOn()).filter(l =>
-      l.mapId === mapId && l.state === 'open' && (fromMap || l.kind !== 'road'));
+    const leads = getLegendLeads(db, world(), rs, devOn()).filter(l => l.mapId === mapId && l.state === 'open');
     if (!leads.length) return;
     const enter = async stageId => {
       if (busy || disposed || rs !== getRegionState()) return;
@@ -1458,12 +1465,10 @@ export async function mount(host, api) {
       await persist();
       renderCurrentView();
     };
-    // Picked on the map = go. Passing through on foot or by Fly = an offer the player may decline,
-    // so a rumour never walls off the road or city it sits on.
-    if (fromMap && leads.length === 1) return enter(leads[0].stageId);
-    if (!fromMap && modalOpen) return;
+    if (leads.length === 1 && !flyThere) return enter(leads[0].stageId);
+    const town = townForFly(mapId);
     openModal(renderArrivalChoices(leads, { onPick: enter, onClose: closeModal,
-      ...(fromMap ? {} : { title: '소문이 들려오는 곳이에요', stayLabel: '지금은 지나가기' }) }));
+      ...(flyThere ? { stayLabel: `${withJosa(town.nameKo, '으로', '로')} 공중날기`, onStay: flyThere } : {}) }));
   }
 
   async function handleTravelGate(targetId, enterGym = false) {
@@ -1482,7 +1487,7 @@ export async function mount(host, api) {
     busy = true;
     try {
       await Promise.all([persist(), res.gate.kind === 'ferry' && playFerry(stageUI.stageEl,
-        ['ch09_iron_island', 'pg_fight_area'].includes(res.to), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`)]);
+        ['ch09_iron_island', 'pg_fight_area', 'pg_cresselia'].includes(res.to), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`)]);
     } finally {
       busy = false;
     }
@@ -1492,11 +1497,6 @@ export async function mount(host, api) {
       return;
     }
     renderCurrentView();
-    const to = getStage(db, res.to);
-    if (rs.championCleared && !devOn() && res.gate.kind !== 'ferry' && !getStage(db, res.from)?.quest
-        && !to.postgame && !to.id.startsWith('ch14_') && rs.completedStages.includes(to.id)) {
-      await arriveAt(world().stageToMapId[to.id]);
-    }
   }
 
   /** Rematch from the met-trainer list: the trainer's line first, then the battle. */
@@ -2640,7 +2640,7 @@ export async function mount(host, api) {
           currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
           playerGender: rs.playerGender || 'male',
           leads: getLegendLeads(db, world(), rs, devOn()),
-          onLead: mapId => arriveAt(mapId, true),
+          onLead: followRumour,
           onFly: async (locId) => {
             if (rs.activeBattle && !rs.activeBattle.outcome) {
               toast('배틀 중에는 공중날기를 쓸 수 없어요.');
@@ -2675,7 +2675,6 @@ export async function mount(host, api) {
             }
             if (disposed || rs !== getRegionState()) return;
             toast(`${withJosa(res.locationKo, '으로', '로')} 이동했어요!`);
-            if (!devOn()) await arriveAt(res.flyId);
           },
           onClose: closeModal,
         }),

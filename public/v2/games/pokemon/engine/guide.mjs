@@ -79,7 +79,7 @@ export function journeyGuide(db, rs, summary) {
     }
     return `${stage.locationKo || stage.nameKo}에서 주변 살피기`;
   }
-  if (stage.quest && rs.completedStages.includes(stage.id)) return '돌아간 뒤 타운맵의 소문 확인하기';
+  if (stage.quest && rs.completedStages.includes(stage.id) && !db.world.sceneOf?.[stage.id]) return '돌아간 뒤 타운맵의 소문 확인하기';
   if (!isStoryPast(db, rs, 'pg_fight_area')) {
     return wayOn(db, rs, stage.id) || '타운맵에서 주변 살펴보기';
   }

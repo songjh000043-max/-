@@ -163,7 +163,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @param {(flyId: string) => void} [opts.onFly]
  * @param {Array} [opts.leads]         post-game leads (`getLegendLeads`): `?` marks and the rumour list
  * @param {string} [opts.currentStageId]
- * @param {(mapId: string) => void} [opts.onLead]
+ * @param {(mapId: string, flyThere: (() => void) | null) => void} [opts.onLead]
  * @returns {HTMLElement}
  */
 export function createTownMapView({
@@ -418,7 +418,8 @@ export function createTownMapView({
       clearTap();
       select(entry);
       if (!devMode && openLeads.has(entry.id)) {
-        onLead?.(entry.id);
+        // A town with a rumour can still simply be flown to.
+        onLead?.(entry.id, canFly(entry) ? () => onFly(destinationId(entry)) : null);
         return;
       }
       if (!canFly(entry)) return;

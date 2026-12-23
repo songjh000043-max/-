@@ -416,6 +416,8 @@ function renderGateSection(ctx) {
     let sub = null;
     if (!open) {
       sub = el('small', { class: 'pk-gate-sub' }, [lockMark(), el('span', {}, [gate.lockReasonKo || '아직 갈 수 없어요'])]);
+    } else if (gate.subKo || gate.lead) {
+      sub = el('small', { class: 'pk-gate-sub' }, [gate.subKo || '소문이 있는 곳']);
     } else if (gate.isStoryNext) {
       sub = el('small', { class: 'pk-gate-sub' }, ['다음 목적지']);
     } else if (back && gate.kind !== 'ferry') {

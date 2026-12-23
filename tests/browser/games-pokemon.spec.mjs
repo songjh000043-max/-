@@ -1154,6 +1154,15 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await zone('SNOWPOINT_CITY').click();
   await expect(page.locator('.pk-header')).toContainText('선단시티');
   await expect(page.locator('[data-pk-gate="pg_regigigas"]')).toBeEnabled();
+  // The city's own roads are there too, and so are a road's when flown straight to it.
+  for (const id of ['ch11_lake_acuity', 'ch11_route_216_217']) await expect(page.locator(`[data-pk-gate="${id}"]`)).toBeEnabled();
+  await snap(page, 'dev_snowpoint.png');
+  await openMap();
+  await zone('LAKE_ACUITY').click();
+  await expect(page.locator('[data-pk-gate="ch11_route_216_217"]')).toBeEnabled();
+  await snap(page, 'dev_lake_acuity.png');
+  await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
+  await expect(page.locator('.pk-header')).toContainText('선단시티');
   await openMap();
   await zone('ROUTE_202').click();
   await expect(page.locator('.pk-header')).toContainText('202번도로');
@@ -3032,7 +3041,8 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     await clearLines();
     const fight = page.locator('[data-pk-opens="wildBoss"]');
     await expect(fight).toBeVisible();
-    await expect(page.locator('.pk-gate-btn')).toHaveCount(1); // 온 길로만 돌아간다
+    // 온 길로 돌아가고, 호수의 장면에서는 호수의 길이 모두 보인다.
+    await expect(page.locator('.pk-gate-btn')).toHaveCount(id === 'pg_uxie' || id === 'pg_azelf' ? 2 : 1);
     if (id === 'pg_shaymin') await expect(page.locator('[data-pk-gate="bz_route_224"]')).toBeVisible();
     if (id === 'pg_shaymin') await snap(page, 'legend_shaymin_intro.png');
     await fight.click();
@@ -3180,15 +3190,15 @@ test('Pokémon ferry: Canalave round trip, saved progress, library, arrival even
   await set({ stageId: 'ch01_route_202', stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100 },
     libraryPending: false, completedStages: ['ch09_canalave_gym', 'ch01_route_202', 'ch01_sandgem_lab'],
     championCleared: true, hms: ['fly'], visitedFlyIds: ['CANALAVE_CITY', 'SNOWPOINT_CITY'] });
-  // Walking into a place with a rumour offers it; declining leaves the place usable.
+  // Walking into a place with a rumour never covers it: the rumour is one more button.
   await page.locator('[data-pk-gate="ch01_sandgem_lab"]').click();
-  await page.locator('[data-pk-destination="stay"]').click();
+  await expect.poll(async () => (await read()).stageId).toBe('ch01_sandgem_lab');
+  await expect(page.locator('[data-pk-gate="pg_phione"]')).toBeEnabled();
   await expect(page.locator('[data-pk-modal="arrival"]')).toHaveCount(0);
-  expect((await read()).stageId).toBe('ch01_sandgem_lab');
   await page.locator('[data-pk-gate="ch01_route_202"]').click();
   await expect.poll(async () => (await read()).stageId).toBe('ch01_route_202');
   await page.locator('[data-pk-gate="ch01_sandgem_lab"]').click();
-  await page.locator('[data-pk-destination="pg_oak_letter"]').click();
+  await page.locator('[data-pk-gate="pg_oak_letter"]').click();
   await expect.poll(async () => (await read()).stageId).toBe('pg_oak_letter');
   await set({ stageId: 'ch01_route_202', currentFlyId: 'CANALAVE_CITY' });
   await outbound.click();
