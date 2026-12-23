@@ -115,7 +115,7 @@ test('지도 정보: 스테이지·마을·타운맵 이름과 게이트 이름�
     expect(story.getTownStageForFly(db, mapId).id).toBe(id);
   }
   expect(w.towns.find((t) => t.id === 'survival_area').facilities).toEqual(['center', 'battleground', 'survival_tutor']);
-  expect(w.towns.find((t) => t.id === 'resort_area').facilities[0]).toBe('center');
+  expect(w.towns.find((t) => t.id === 'resort_area').facilities).toEqual(['center', 'villa', 'ribbon_syndicate', 'resort_pond']);
   expect(w.towns.find((t) => t.id === 'fight_area').facilities[0]).toBe('frontier');
   for (const [from, gates] of Object.entries(w.gates)) {
     for (const g of gates.filter((x) => NAMES[x.to] || NAMES[from])) {
