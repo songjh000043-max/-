@@ -5,7 +5,7 @@
  */
 import { createMon } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
-import { storeCaughtMon } from './battle.mjs';
+import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
 import { markCaught, markSeen } from './state.mjs';
 
 export const SAFARI_FEE = 500;
@@ -304,11 +304,12 @@ export function stepSafariBattle(db, rs, battle, action, { rng = Math.random } =
       battle.outcome = 'caught';
       say({
         type: 'caught', side: 'enemy', ballSlug: 'nest-ball', shakes, caught, value: { mon: caughtMon, storedIn },
-        text: `신난다! ${withJosa(mon.nickname, '을', '를')} 잡았다!${storedIn === 'pc' ? ' (PC 박스로 전송됨)' : ''}`,
+        text: `신난다! ${withJosa(mon.nickname, '을', '를')} 잡았다!`,
       });
+      if (storedIn === 'pc') say({ type: 'text', side: 'player', text: boxedLine(mon.nickname) });
       return finish(1);
     }
-    say({ type: 'text', side: 'enemy', text: shakes === 3 ? '아깝다! 조금만 더 하면 잡을 수 있었는데!' : '야생 포켓몬이 볼에서 튀어나왔다!' });
+    say({ type: 'text', side: 'enemy', text: brokeFreeLine(shakes, mon.nickname) });
     if (!endless && rs.safari.balls <= 0) {
       battle.outcome = 'ran';
       say({ type: 'ran', text: '안내방송: 사파리볼을 모두 썼습니다! 사파리 게임을 마칩니다.' });

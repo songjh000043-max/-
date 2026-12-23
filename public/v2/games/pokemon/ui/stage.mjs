@@ -58,6 +58,8 @@ const REPEL_SHORT_KO = {
   'max-repel': '골드',
 };
 const FIT_MIN_STAGE_H = 140; // smallest stage height (px) the fit-to-screen rule shrinks to
+const FIT_MIN_STAGE_TALL_H = 120; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
+const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
 const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
 const REMATCH_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
   + '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
@@ -312,7 +314,7 @@ export function createStageUI(host, callbacks = {}) {
       label: '스피드',
       variant: 'compact',
       dataAttr: 'speed',
-      title: '스피드 모드 — 학습 포인트로 배틀과 이야기를 자동 진행',
+      title: '스피드 — 배틀 과정을 건너뛰고 결과만 봐요',
       onChange: (next) => callbacks.onToggleSpeed(next),
     })
     : null;
@@ -557,6 +559,17 @@ export function createStageUI(host, callbacks = {}) {
   const dialogueMeta = el('div', { class: 'pk-dialogue-meta' }, [dialogueSkipBtn, dialogueProgress]);
   const advanceHint = el('span', { class: 'pk-dialogue-next', 'aria-hidden': 'true' }, ['▼']);
 
+  /** Drops a text selection left inside the game (older browsers ignore `user-select` on a long press). */
+  function clearSelection() {
+    try {
+      const sel = globalThis.getSelection?.();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      const active = document.activeElement;
+      if (active && /^(input|textarea)$/i.test(active.tagName || '')) return;
+      if (root.contains(sel.anchorNode) || root.contains(sel.focusNode)) sel.removeAllRanges();
+    } catch { /* no selection API */ }
+  }
+
   const dialogueBox = el(
     'div',
     {
@@ -568,6 +581,7 @@ export function createStageUI(host, callbacks = {}) {
         ev.currentTarget.focus({ preventScroll: true });
       },
       onClick: () => {
+        clearSelection();
         if (dismissOverlay()) return;
         // The next line is about to appear with the new picture: the tap must not skip it.
         if (textHold?.queued) return;
@@ -634,36 +648,63 @@ export function createStageUI(host, callbacks = {}) {
     }
     return null;
   }
+  // Space the site keeps under the game (page padding). The host is pulled up over all but 10px of
+  // it, so the game can use the whole window and the page ends where the game ends: nothing to scroll.
+  function pageTail() {
+    let tail = 0;
+    for (let p = host?.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      const cs = globalThis.getComputedStyle?.(p);
+      if (!cs) break;
+      tail += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0) + (parseFloat(cs.marginBottom) || 0);
+    }
+    return tail;
+  }
   function syncFit() {
     fitFrame = 0;
     if (!root.isConnected) return;
     const win = globalThis.window;
     const box = scrollBoxOf(root);
-    const rootRect = root.getBoundingClientRect();
     let viewH;
     let top;
     let bottomPad = 10;
     if (box) {
+      if (host?.style.marginBottom) host.style.marginBottom = '';
       const cs = globalThis.getComputedStyle(box);
       viewH = box.clientHeight;
-      top = rootRect.top - box.getBoundingClientRect().top + box.scrollTop;
+      top = root.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
       bottomPad = parseFloat(cs.paddingBottom) || 0;
     } else {
+      const pull = host ? Math.max(0, Math.floor(pageTail() - bottomPad)) : 0;
+      const margin = pull ? `-${pull}px` : '';
+      if (host && host.style.marginBottom !== margin) host.style.marginBottom = margin;
       viewH = win?.visualViewport?.height || win?.innerHeight || 0;
-      top = rootRect.top + (win?.scrollY || 0);
+      top = root.getBoundingClientRect().top + (win?.scrollY || 0);
     }
     if (!viewH) return;
     const covered = siteToast && !siteToast.hidden && win?.innerWidth <= 850
       ? Math.ceil(siteToast.offsetHeight + 20) : 0;
     root.style.paddingBottom = covered ? covered + 'px' : '';
+    // Measured with the style sheet's own reserved height (a cap from the last pass may have lowered it).
+    if (controlsSlot.style.minHeight) controlsSlot.style.minHeight = '';
     const stageH = stageEl.getBoundingClientRect().height;
     const ctrlH = controlsSlot.getBoundingClientRect().height;
     const ctrlMin = parseFloat(globalThis.getComputedStyle(controlsSlot).minHeight) || 0;
-    const rest = root.getBoundingClientRect().height - stageH - ctrlH + Math.max(ctrlMin, Math.min(ctrlH, ctrlMin + 24));
-    const room = Math.floor(viewH - top - rest - bottomPad);
+    // Full height of the buttons, also while the area is capped and scrolls inside.
+    const ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
+    const others = root.getBoundingClientRect().height - stageH - ctrlH;
+    const free = Math.floor(viewH - top - others - bottomPad); // stage + buttons together
     const naturalW = Math.min(480, viewRow.clientWidth || 480);
-    const minH = Math.min(naturalW / 1.6, FIT_MIN_STAGE_H);
-    const capW = room >= naturalW / 1.6 ? 0 : Math.floor(Math.max(minH, room) * 1.6);
+    const naturalH = naturalW / 1.6;
+    let minH = Math.min(naturalH, FIT_MIN_STAGE_H);
+    // The usual panels reserve the same height, so road / battle / story never resize the stage;
+    // a taller one (a town with many places) takes the rest from the stage down to its smallest.
+    const usual = Math.max(ctrlMin, Math.min(ctrlFull, ctrlMin + 24));
+    let room = free - usual;
+    if (ctrlFull > usual) {
+      if (!stageEl.classList.contains('is-battle')) minH = Math.min(naturalH, FIT_MIN_STAGE_TALL_H);
+      room = Math.max(minH, Math.min(room, free - ctrlFull));
+    }
+    const capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
     const cur = root.style.getPropertyValue('--pk-card-max');
     const next = capW ? `${capW}px` : '';
     if (cur !== next) {
@@ -671,6 +712,12 @@ export function createStageUI(host, callbacks = {}) {
       else root.style.removeProperty('--pk-card-max');
     }
     root.classList.toggle('is-fit', Boolean(capW));
+    // Still too tall with the smallest stage: the buttons scroll inside their own area, not the page.
+    const ctrlRoom = Math.floor(free - (capW ? capW / 1.6 : naturalH));
+    const ctrlCap = ctrlFull > ctrlRoom + 1 ? `${Math.max(FIT_MIN_CTRL_H, ctrlRoom)}px` : '';
+    if (controlsSlot.style.maxHeight !== ctrlCap) controlsSlot.style.maxHeight = ctrlCap;
+    if (ctrlCap && parseFloat(ctrlCap) < ctrlMin) controlsSlot.style.minHeight = ctrlCap;
+    controlsSlot.classList.toggle('is-scroll', Boolean(ctrlCap));
     if (evtCurrent) placeEvtLine();
   }
   function queueFit() {
@@ -700,13 +747,14 @@ export function createStageUI(host, callbacks = {}) {
     roadResizeObserver.observe(root.parentElement);
     // The buttons area can change height (road ↔ battle): the stage cap follows on the next frame.
     roadResizeObserver.observe(controlsSlot);
+    // A narrower card can wrap the line onto one more row: fit again with the taller box.
+    roadResizeObserver.observe(dialogueBox);
     if (siteToast) roadResizeObserver.observe(siteToast);
   }
   globalThis.addEventListener?.('resize', queueFit);
   syncRoadLayout();
 
   // Internal animation cancellation state
-  let speedOn = false; // speed mode (updateHeader): no screen-change fades
   let animToken = 0;
   const activeTimers = new Map();
   let lastBg = '';
@@ -946,9 +994,9 @@ export function createStageUI(host, callbacks = {}) {
 
   /**
    * 공중날기: cut-in, take-off, black, landing. `onDark` draws the destination under the black (it always runs once).
-   * `fast` (speed mode) and reduced motion shorten it to a 250ms fade. Resolves false when cancelled.
+   * Reduced motion shortens it to a 250ms fade. Resolves false when cancelled.
    */
-  async function playFlySequence({ mon, species, nameKo, destNameKo, playerGender, fast = false, onDark } = {}) {
+  async function playFlySequence({ mon, species, nameKo, destNameKo, playerGender, onDark } = {}) {
     flight?.cancel();
     cancelPendingOverlays();
     if (globalThis.__pkFastAnim) {
@@ -959,7 +1007,7 @@ export function createStageUI(host, callbacks = {}) {
     const waiting = [...root.children].filter((node) => !node.contains(stageEl) && !node.inert);
     for (const node of waiting) node.inert = true;
     const run = playFly(stageEl, {
-      mon, species, nameKo, destNameKo, playerGender, short: fast || isFastAnim(),
+      mon, species, nameKo, destNameKo, playerGender, short: isFastAnim(),
       onDark: () => {
         flightSwapping = true;
         try {
@@ -1067,7 +1115,7 @@ export function createStageUI(host, callbacks = {}) {
       // A line queued before a later cancel shows at once instead of half-typing.
       const stale = q.opts.token !== animToken;
       setDialogueNow(q.text, { ...q.opts, instant: q.opts.instant || stale }).then(q.resolve);
-      if (fadeIn && !isFastAnim() && !speedOn) {
+      if (fadeIn && !isFastAnim()) {
         for (const n of [speakerTag, dialogueText]) {
           if (canAnimateNode(n)) xfReveals.push(n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, easing: 'ease-out' }));
         }
@@ -1159,7 +1207,7 @@ export function createStageUI(host, callbacks = {}) {
       apply();
       return;
     }
-    if (flightSwapping || isFastAnim() || speedOn || !stageEl.isConnected || sceneCutEl.classList.contains('is-on')
+    if (flightSwapping || isFastAnim() || !stageEl.isConnected || sceneCutEl.classList.contains('is-on')
       || !canAnimateNode(stageEl)) {
       if (xfHolds.size || xfGhost || textHold) finishTransition();
       apply();
@@ -1462,12 +1510,6 @@ export function createStageUI(host, callbacks = {}) {
       const b = Math.max(0, Math.floor(Number(info.badgesCount) || 0));
       badgeEl.textContent = `배지 ${b}/8`;
       badgeEl.hidden = false;
-    }
-    if (info.speedMode !== undefined) {
-      // Speed mode skips the screen-change fades (stage and buttons).
-      speedOn = Boolean(info.speedMode);
-      root.classList.toggle('is-speed', speedOn);
-      if (speedOn) finishTransition();
     }
     if (speedSwitch && info.speedMode !== undefined) {
       speedSwitch.setChecked(Boolean(info.speedMode));
@@ -1933,7 +1975,7 @@ export function createStageUI(host, callbacks = {}) {
       roadPanel.hidden = !show;
     });
     // Back on the road: the met-trainer list eases in with the road picture instead of popping up.
-    if (appearing && !isFastAnim() && !speedOn && typeof roadPanel.animate === 'function') {
+    if (appearing && !isFastAnim() && typeof roadPanel.animate === 'function') {
       roadPanel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, delay: XF_OUT_MS, easing: 'ease-out', fill: 'backwards' });
     }
   }
@@ -2197,10 +2239,9 @@ export function createStageUI(host, callbacks = {}) {
 
   /**
    * Plays engine events in order. A result line (anything but a move-use / send-out / ball-throw line)
-   * is held for reading right before the next line replaces it, and after the last one
-   * (`readHold: false` turns that off, e.g. for speed mode).
+   * is held for reading right before the next line replaces it, and after the last one.
    */
-  async function playBattleEvents(db, battle, events = [], { onText, readHold: holdResults = true } = {}) {
+  async function playBattleEvents(db, battle, events = [], { onText } = {}) {
     const token = ++animToken;
     const list = Array.isArray(events) ? events : [];
     // Every line stays up long enough to read before the next one replaces it. A result line is held
@@ -2222,12 +2263,10 @@ export function createStageUI(host, callbacks = {}) {
       if (ms > 0 && !(await readHold(ms, token))) return false;
       if (typeof onText === 'function') onText(txt);
       const ok = await setDialogue(txt, { speaker, token });
-      if (holdResults) {
-        if (result) pendingHoldMs = readHoldMs(txt);
-        else {
-          leadShownAt = performance.now();
-          leadHoldMs = readHoldMs(txt);
-        }
+      if (result) pendingHoldMs = readHoldMs(txt);
+      else {
+        leadShownAt = performance.now();
+        leadHoldMs = readHoldMs(txt);
       }
       return ok;
     };
@@ -2236,7 +2275,8 @@ export function createStageUI(host, callbacks = {}) {
       if (token !== animToken) return false;
       if (!ev) continue;
 
-      const kind = ev.type || ev.kind || 'text';
+      // A benched Pokémon (item used on it) has no HUD on the field: only its line is shown.
+      const kind = ev.bench ? 'text' : ev.type || ev.kind || 'text';
       const targetSide = ev.target === 'player' || ev.target === 'enemy'
         ? ev.target
         : (ev.side === 'player' || ev.side === 'enemy' ? ev.side : 'enemy');
@@ -2428,6 +2468,7 @@ export function createStageUI(host, callbacks = {}) {
     globalThis.removeEventListener?.('resize', queueFit);
     roadResizeObserver?.disconnect();
     roadResizeObserver = null;
+    if (host?.style.marginBottom) host.style.marginBottom = '';
     root.remove();
   }
 
@@ -2475,6 +2516,11 @@ export function createStageUI(host, callbacks = {}) {
     placeAlert,
     finishTyping: () => {
       if (!dismissOverlay()) finishTypewriter();
+    },
+    clearSelection,
+    /** Keyboard focus back on the dialogue box (never scrolls, never shows a ring). */
+    focusDialogue: () => {
+      try { dialogueBox.focus({ preventScroll: true }); } catch { /* detached */ }
     },
     destroy,
   };

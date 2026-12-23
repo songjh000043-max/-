@@ -817,8 +817,10 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     const debug = window.__pkDebug;
     const save = debug.getState();
     const rs = save.regions.sinnoh;
-    Object.assign(rs.party[0].stats, { atk: 999, spa: 999, spe: 999 });
-    rs.party[0].hp = 1;
+    // Level 100: no level-up recomputes these stats, and the lead stands for the whole run (it goes on after this road).
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { level, exp, stats, maxHp } = createMon(debug.getDb(), rs.party[0].key, 100);
+    Object.assign(rs.party[0], { level, exp, maxHp, hp: 1, stats: { ...stats, atk: 999, spa: 999, spe: 999 } });
     rs.party[0].moves = [{ slug: 'flamethrower', pp: 40, maxPp: 40 }];
     rs.bag['quick-ball'] = 10;
     await debug.setState(save);
@@ -826,8 +828,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const speed = page.locator('input[data-pk-switch="speed"]');
   const speedModal = page.locator('[data-pk-modal="speed"]');
   const beforeSpeed = await region();
-  // The real KO above brought this starter to 510 EVs. Keep that capped fixture
-  // so further EV gains cannot recompute the boosted stats used for this budget test.
   await speed.click();
   await expect(speedModal.getByRole('button').filter({ hasText: /앞으로 쌓이는 포인트만|전부 사용|취소/ })).toHaveCount(3);
   await expect(speedModal.getByRole('button', { name: '앞으로 쌓이는 포인트만' })).toBeVisible();
@@ -893,6 +893,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
 
+  // Lines the speed run left waiting (a lost battle, items) take the first taps.
+  const waiting = page.locator('.pk-evt-line');
+  while (await waiting.isVisible()) await waiting.click();
   const mobileShots = process.env.PK_MOBILE_SHOTS_DIR || '';
   const quick = (name) => page.locator('.pk-quick-menu').getByRole('button', { name, exact: true });
   const close = (modal) => modal.getByRole('button', { name: '닫기', exact: true }).first();
@@ -999,7 +1002,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await expect(modal).toContainText(selected);
     await checkScroll(`interact with ${name}`);
     if (name === '가방') {
-      const sprayTab = bagModal.getByRole('button', { name: /배틀용 도구/ });
+      const sprayTab = bagModal.locator('[data-pk-bag-tab="held"]'); // sprays are general tools
       await sprayTab.click();
       await checkScroll('bag spray pocket');
       await expect(bagModal.locator('[data-pk-bag-peek="item:repel"]')).toBeVisible();
@@ -2203,8 +2206,10 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
     await debug.setState(save);
   });
   const idx0 = (await region()).stageProgress.dialogueIdx;
+  const line0 = await dialogue.textContent();
   await page.keyboard.press('KeyA');
   await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(idx0 + 1);
+  await expect(dialogue).not.toHaveText(line0); // the move is saved first; a key before the next line is up does nothing
   await page.keyboard.press('ArrowDown');
   await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(idx0 + 2);
 
@@ -2452,7 +2457,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
     await expect(S('.pk-dialogue')).toContainText('무엇을 할까?', { timeout: 15000 });
     await assertReadable(`${label} battle`, scope);
     await snap(page, `42_narrow_${label}_battle.png`);
-    const back = S('.pk-controls-slot button').filter({ hasText: /← 뒤로|돌아가기/ });
+    const back = S('.pk-controls-slot button').filter({ hasText: /^뒤로$/ });
     for (const [i, view] of [[0, 'moves'], [1, 'bag'], [2, 'party']]) {
       await S('.pk-cmd-pad .pk-cmd-btn').nth(i).click();
       await expect(back).toBeVisible();

@@ -48,7 +48,7 @@ const overflow = (page) => page.evaluate(() => {
 
 // Pocket → frame of the 8-pocket sheet (items, medicine, balls, TMs, berries, mail, battle items, key items).
 const FRAMES = { all: 0, medicine: 1, balls: 2, battle: 6, held: 0, berries: 4, key: 7, tms: 3, hms: 3 };
-const INSIDE = { all: 'item:potion', medicine: 'item:jolly-mint', balls: 'item:poke-ball', battle: 'item:repel', held: 'item:leftovers', berries: 'item:oran-berry', key: 'item:explorer-kit', tms: 'tm:earthquake', hms: 'hm:' };
+const INSIDE = { all: 'item:potion', medicine: 'item:jolly-mint', balls: 'item:poke-ball', battle: 'item:x-attack', held: 'item:leftovers', berries: 'item:oran-berry', key: 'item:explorer-kit', tms: 'tm:earthquake', hms: 'hm:' };
 
 for (const [gender, width, cell] of [['male', 1280, 192], ['female', 390, 128]]) {
   test(`가방 그림(${gender}, ${width}px): 주머니마다 빨간 표시가 맞는 칸으로 간다`, async ({ page }) => {
@@ -376,7 +376,7 @@ for (const [width, height] of [[390, 844], [320, 640]]) {
   });
 }
 
-test('배틀 가방: 주머니, 설명줄, 트레이너 배틀의 볼, 최근 도구', async ({ page }) => {
+test('배틀 가방: 주머니, 설명줄, 트레이너 배틀에는 볼이 없다, 최근 도구', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });
   await open(page, { recentBattleItem: 'potion' });
   await page.evaluate(async () => {
@@ -390,10 +390,8 @@ test('배틀 가방: 주머니, 설명줄, 트레이너 배틀의 볼, 최근 �
   });
   await page.locator('.pk-cmd-pad').getByRole('button', { name: /가방/ }).click();
   const bag = page.locator('.pk-bagb');
-  await bag.locator('[data-pk-battle-pocket="balls"]').click();
-  await expect(bag.locator('.pk-bag-item')).toBeDisabled();
-  await expect(bag.locator('.pk-bag-item')).toContainText('트레이너 배틀 사용 불가');
-  await expect(bag.locator('.pk-bag-desc')).toHaveText('트레이너의 포켓몬은 잡을 수 없어요.');
+  await expect(bag.locator('[data-pk-battle-pocket]')).toHaveText(['회복', '배틀']);
+  await expect(bag.locator('.pk-bag-item', { hasText: '볼' })).toHaveCount(0);
   await shot(page, 'ptbag-battle-trainer');
   await bag.locator('[data-pk-battle-pocket="medicine"]').click();
   await expect(bag.locator('.pk-bag-item')).toHaveCount(2);
@@ -403,5 +401,7 @@ test('배틀 가방: 주머니, 설명줄, 트레이너 배틀의 볼, 최근 �
   expect(panel.y + panel.height).toBeLessThanOrEqual(900);
   await expect(bag.locator('.pk-bag-recent')).toContainText('상처약 ×3');
   await bag.locator('.pk-bag-recent').click();
+  await expect(bag).toHaveCount(0);
+  await page.locator('[data-pk-battle-party="item"] .pk-ptc').first().click();
   await expect.poll(async () => (await region(page)).bag.potion).toBe(2);
 });

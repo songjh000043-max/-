@@ -50,7 +50,7 @@ import {
   regionNameKo,
   shakeNode,
 } from './menu_kit.mjs';
-import { askHeldSwap, createPtModal, openPtMenu, ptButton, ptGender, ptHoldMark, ptHpBar, ptSay, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
+import { askHeldSwap, createPtModal, monStatus, openPtMenu, ptButton, ptGender, ptHoldMark, ptHpBar, ptSay, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 import { beginMoveDrag, acceptsMoveDrop, createDetailLayer } from './pt_detail.mjs';
 
 // ---------------------------------------------------------------------------
@@ -1300,7 +1300,7 @@ export function renderPCBox(
       el('div', { className: 'pk-pcx-plate' }, [
         el('div', { className: 'pk-pcx-nameline' }, [
           el('strong', { className: 'pk-pcx-monname', text: nameOf(mon) }),
-          ...(egg ? [] : [ptGender(mon.gender), ptShiny(mon), ptStatus(monHp(mon).cur > 0 ? mon.status : 'fnt')]),
+          ...(egg ? [] : [ptGender(mon.gender), ptShiny(mon), ptStatus(monStatus(mon))]),
         ]),
         el('div', { className: 'pk-pcx-lvline' }, [
           el('span', { className: 'pk-pcx-ilv', text: egg ? '' : lvText(mon) }),

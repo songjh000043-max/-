@@ -226,25 +226,32 @@ test('순서 바꾸기: 메뉴는 초록 칸과 다음에 고른 카드를 맞�
 });
 
 for (const [name, vp] of [['desktop', { width: 1200, height: 900 }], ['short', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 844 }], ['small', { width: 320, height: 640 }]]) {
-  test(`배틀 교체창 (${name}): 6칸이 스크롤 없이 한 화면에, 출전 중·기절·알은 내보낼 수 없다`, async ({ page }) => {
+  test(`배틀 교체창 (${name}): 6칸이 스크롤 없이 한 화면에, 싸우는 중·기절·알은 내보낼 수 없다`, async ({ page }) => {
     const g = await open(page, vp);
     await page.locator('[data-pk-action="wild"]').click();
     await page.locator('.pk-cmd-pad').getByRole('button', { name: /포켓몬/ }).click();
     const picker = page.locator('[data-pk-battle-party="free"]');
     const cards = picker.locator('.pk-ptc');
     await expect(cards).toHaveCount(6);
-    await expect(cards.nth(0)).toContainText('출전 중');
+    await expect(cards.nth(0)).not.toContainText('중');
+    await expect(cards.nth(0)).toHaveAttribute('aria-label', /배틀 중/);
+    expect(await face(cards.nth(0))).toBe('lead_picked');
+    expect(await face(cards.nth(1))).toBe('back_normal');
     await expect(cards.nth(5).locator('.pk-ptc-name')).toHaveText('알');
     await expect(cards.nth(5)).not.toContainText('Lv.');
-    const at = await board(cards);
-    expect([at.left, at.right]).toEqual([1, 1]);
-    expect(at.drops.every((d) => Math.abs(d - 8 / 48) < 0.01)).toBe(true);
+    // Three slots in a row where there is room, two on a phone; rows are level and the slots keep a card's shape.
+    const boxes = await cards.evaluateAll((nodes) => nodes.map((n) => { const b = n.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }));
+    const columns = vp.width > 500 ? 3 : 2;
+    expect(boxes.map((b) => Math.round(b[1]))).toEqual(boxes.map((_, i) => Math.round(boxes[i - (i % columns)][1])));
+    expect(new Set(boxes.map((b) => Math.round(b[1]))).size).toBe(6 / columns);
+    for (const b of boxes) expect(b[2] / b[3]).toBeLessThan(4.2);
     const end = await page.evaluate(() => ({ y: scrollY, bottom: Math.max(...[...document.querySelectorAll('.pk-controls-slot button')].map((n) => n.getBoundingClientRect().bottom)), height: innerHeight }));
     expect(end.y).toBe(0);
     expect(end.bottom).toBeLessThanOrEqual(end.height);
     expect(await overflow(page, '.pk-ptb')).toEqual([]);
     await g.shot(`battle-${name}`);
-    const say = picker.locator('.pk-ptp-say');
+    await expect(picker.locator('.pk-ptp-say')).toHaveCount(0);
+    const say = page.locator('.pk-dialogue-text');
     const cmd = (id) => picker.locator(`[data-pk-battle-cmd="${id}"]`);
     const turn = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.activeBattle?.turn);
     const before = [await turn(), (await picker.boundingBox()).height];
@@ -253,9 +260,11 @@ for (const [name, vp] of [['desktop', { width: 1200, height: 900 }], ['short', {
       await expect(picker.locator('.pk-ptp-menu button')).toHaveText(['교체한다', '능력치를 본다', '그만두다']);
       await cmd('switch').click();
       await expect(say).toHaveText(why);
-      await cmd('cancel').click();
+      await expect(picker.locator('.pk-ptp-menu')).toHaveCount(0);
     }
-    await expect(say).toHaveText('포켓몬을 선택해 주세요.');
+    await cards.nth(0).click();
+    await cmd('cancel').click();
+    await expect(say).toHaveText('포켓몬을 골라 주세요.');
     await cards.nth(3).click();
     expect(await overflow(page, '.pk-ptb')).toEqual([]);
     const menu = await picker.locator('.pk-ptp-menu').boundingBox();
@@ -274,14 +283,15 @@ for (const [name, vp] of [['desktop', { width: 1200, height: 900 }], ['short', {
   });
 }
 
-test('기절 뒤 교체는 필수: 돌아가기 버튼이 없다', async ({ page }) => {
+test('기절 뒤 교체는 필수: 뒤로 버튼이 없다', async ({ page }) => {
   const g = await open(page);
   const picked = await page.evaluate(async () => {
     const { renderControls } = await import('/v2/games/pokemon/ui/battle_controls.mjs');
     const slot = document.querySelector('.pk-controls-slot');
     const party = window.__pkDebug.getState().regions.sinnoh.party;
     const actions = [];
-    renderControls(slot, { mode: 'battle', db: window.__pkDebug.getDb(), party, activeIndex: 2, battle: { forcedSwitch: true }, onBattleAction: (a) => actions.push(a) });
+    window.said = [];
+    renderControls(slot, { mode: 'battle', db: window.__pkDebug.getDb(), party, activeIndex: 2, battle: { forcedSwitch: true }, onSay: (t) => window.said.push(t), onBattleAction: (a) => actions.push(a) });
     slot.querySelectorAll('.pk-party-btn')[1].click();
     if (actions.length) throw new Error('one tap must not switch');
     slot.querySelector('[data-pk-battle-cmd="switch"]').click();
@@ -289,9 +299,12 @@ test('기절 뒤 교체는 필수: 돌아가기 버튼이 없다', async ({ page
   });
   expect(picked).toEqual([{ type: 'switch', index: 1 }]);
   const picker = page.locator('[data-pk-battle-party="forced"]');
+  await expect(picker.locator('.pk-ptp-menu')).toHaveCount(0);
+  await picker.locator('.pk-party-btn').nth(2).click();
   await picker.locator('[data-pk-battle-cmd="cancel"]').click();
-  await expect(picker.locator('.pk-ptp-say')).toHaveText('다음에 내보낼 포켓몬을 선택해 주세요.');
-  await expect(picker.getByRole('button', { name: '돌아가기' })).toHaveCount(0);
+  // An empty line = the question again (`다음에 내보낼 포켓몬을 골라 주세요!`).
+  expect(await page.evaluate(() => window.said.at(-1))).toBe('');
+  await expect(picker.getByRole('button', { name: /뒤로|돌아가기/ })).toHaveCount(0);
   expect(g.errors).toEqual([]);
 });
 

@@ -61,6 +61,21 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pt-btn:active:not(:disabled) { box-shadow: inset 2px 2px 0 var(--d), inset -2px -2px 0 var(--h); }
 .game-host[data-game="pokemon"] .pk-pt-btn:disabled { --f: #a8b4bc; --h: #bcc6cc; --d: #8c989f; border-color: #586870; color: #303c44; text-shadow: none; cursor: default; opacity: 1; }
 
+/* Head line of a screen inside the controls: title left, 뒤로 right, the same place everywhere */
+.game-host[data-game="pokemon"] .pk-pt-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; color: #fff; text-shadow: 1px 1px 0 #292929; }
+.game-host[data-game="pokemon"] .pk-pt-head-title { flex: 0 1 auto; min-width: 0; padding-left: 4px; font-size: 17px; line-height: 1.2; word-break: keep-all; }
+.game-host[data-game="pokemon"] .pk-pt-head-note { flex: 0 1 auto; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.game-host[data-game="pokemon"] .pk-pt-btn.pk-pt-back { flex: none; min-width: 64px; margin-left: auto; font-size: 14px; }
+
+/* Switch on the dark boards */
+.game-host[data-game="pokemon"] .pk-pt-switch { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 40px; margin: 0; padding: 0 4px; border: 0; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; text-shadow: 1px 1px 0 #292929; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.game-host[data-game="pokemon"] .pk-pt-switch > i { position: relative; flex: none; width: 36px; height: 20px; box-sizing: border-box; border: 2px solid #292929; background: #8c989f; box-shadow: inset 0 2px 0 #687078; }
+.game-host[data-game="pokemon"] .pk-pt-switch > i::after { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 16px; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; }
+.game-host[data-game="pokemon"] .pk-pt-switch.is-on > i { background: #5acd52; box-shadow: inset 0 2px 0 #389038; }
+.game-host[data-game="pokemon"] .pk-pt-switch.is-on > i::after { left: auto; right: 0; }
+.game-host[data-game="pokemon"] .pk-pt-head > .pk-pt-switch { margin-left: auto; }
+.game-host[data-game="pokemon"] .pk-pt-head > .pk-pt-switch + .pk-pt-back { margin-left: 0; }
+
 /* Message window: the double border of window.png in the same box as before */
 .game-host[data-game="pokemon"] .pk-pt-msg {
   display: flex;

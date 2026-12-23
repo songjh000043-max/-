@@ -36,7 +36,7 @@ import {
   statValue,
   typeIcon,
 } from './menu_kit.mjs';
-import { askHeldSwap, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
+import { askHeldSwap, monStatus, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 
 const MARKS_ART = `url("${assetUrl('ui/pc/marks.png')}")`;
 
@@ -171,7 +171,7 @@ function detailHead(db, mon, onClose) {
       egg ? null : ptGender(mon.gender),
       egg ? null : el('span', { className: 'pk-modal-sub pk-mdv-lv', text: lvText(mon) }),
       egg ? null : ptShiny(mon),
-      egg ? null : ptStatus(mon.status),
+      egg ? null : ptStatus(monStatus(mon)),
     ]),
     el('button', {
       type: 'button',

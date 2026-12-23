@@ -6,6 +6,32 @@ import { STATUS_META, assetUrl, createModal, el, getTypeKo, itemImg, monHp } fro
 
 const art = (rel) => `url("${assetUrl(rel)}")`;
 
+/**
+ * Head line of a screen inside the controls (moves, bag, switch): title on the left, `뒤로` always in the same place
+ * on the right (no `onBack` = no way back). `extra` stands between them.
+ */
+export function ptHead(title, { note = '', extra = null, onBack } = {}) {
+  return el('div', { className: 'pk-pt-head' }, [
+    el('strong', { className: 'pk-pt-head-title', text: title }),
+    note ? el('span', { className: 'pk-pt-head-note', text: note }) : null,
+    extra,
+    onBack ? ptButton('뒤로', { cls: 'pk-pt-back', onClick: onBack }) : null,
+  ]);
+}
+
+/** Labelled on / off switch for the dark boards. */
+export function ptSwitch(label, on, onToggle, { dataset, disabled = false } = {}) {
+  return el('button', {
+    type: 'button',
+    role: 'switch',
+    className: `pk-pt-switch ${on ? 'is-on' : ''}`,
+    'aria-checked': String(on),
+    disabled,
+    dataset,
+    onClick: onToggle,
+  }, [el('span', { text: label }), el('i', { 'aria-hidden': 'true' })]);
+}
+
 /** `createModal` with Platinum colours below the common title bar. `cls` adds the screen's own class to the panel. */
 export function createPtModal({ cls = '', ...options }) {
   const modal = createModal(options);
@@ -152,6 +178,9 @@ export function ptExpBar(pct) {
     el('span', { className: 'pk-pt-gauge-track' }, [el('i', { style: { width: `${Math.max(0, Math.min(100, pct))}%` } })]),
   ]);
 }
+
+/** What the status place of a Pokémon shows: no HP left is 기절, whatever it had before. */
+export const monStatus = (mon) => (mon && !mon.isEgg && (mon.fainted === true || monHp(mon).cur <= 0) ? 'fnt' : mon?.status);
 
 /** Bevelled status badge (독 · 맹독 · 화상 · 마비 · 잠듦 · 얼음 · 기절), null when healthy. */
 export function ptStatus(status) {

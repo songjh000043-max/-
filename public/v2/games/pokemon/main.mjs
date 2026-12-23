@@ -70,7 +70,6 @@ import {
   getTownStageForFly,
   getTrainerDisplayName,
   healAtMom,
-  isRoadStage,
   momLine,
   pickStarter,
   resolveStorySprite,
@@ -92,7 +91,9 @@ import {
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
-import { runSpeedMode } from './engine/speed.mjs';
+import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
+import { finishBattle, runSpeedMode, speedHoldReason } from './engine/speed.mjs';
+import { renderBattleResult } from './ui/battle_result.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
@@ -214,6 +215,8 @@ const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
 const DEV_HISTORY_MAX = 30;
 const SPEED_MAX_TURNS = 200;
 const SPEED_RETRY_MS = 250;
+const SPEED_ON_MSG = '스피드 모드 ON — 이제 배틀 과정을 건너뛰고 결과만 보여 줘요.';
+const LOW_POINTS_MSG = '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
 const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
 function isLocalHost() {
@@ -261,7 +264,8 @@ export async function mount(host, api) {
   let pendingSpeedBudget = 0;
   let speedTimer = null;
   let speedIdleReason = '';
-  let battleSubView = 'root';
+  let battleSubView = 'root'; // root | moves | bag | party | target (who gets `battleItem`)
+  let battleItem = '';
   let bagTab = 'balls';
   let lowPointsMsg = '';
   let whiteoutMode = false;
@@ -274,6 +278,7 @@ export async function mount(host, api) {
   let lastBattleText = '';
   let modalOpen = false;
   let skipCutOnce = false; // "건너뛰기" lands on the next scene without its caption cut
+  let advancing = false; // a line advance is being saved: a second tap must not move on twice
   const pendingPostBattleQueue = [];
   // Story dialogue session state (not persisted)
   const healedKeys = new Set();
@@ -592,7 +597,7 @@ export async function mount(host, api) {
   // Opening / closing a menu fades (a re-render or a swap to the next menu does not).
   let leavingModal = null;
   function quickModalAnim() {
-    if (window.__pkFastAnim || save.speedMode === true) return true;
+    if (window.__pkFastAnim) return true;
     try {
       return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
     } catch {
@@ -726,17 +731,25 @@ export async function mount(host, api) {
   function battlePromptText(b) {
     if (!b || b.outcome) return '';
     if (b.forcedSwitch) return '다음에 내보낼 포켓몬을 골라 주세요!';
+    if (battleSubView === 'party') return '포켓몬을 골라 주세요.';
+    if (b.askSwitch) return askSwitchLine(b);
+    if (battleSubView === 'bag') return '어떤 도구를 쓸까요?';
+    if (battleSubView === 'target') return `${withJosa(db.items[battleItem]?.nameKo || '도구', '을', '를')} 누구에게 쓸까요?`;
     const mon = b.playerSide?.team?.[b.playerSide?.activeIdx ?? 0];
     const name = mon?.nickname || db?.pokedex?.species?.[mon?.key]?.nameKo || '포켓몬';
     return `${withJosa(name, '은', '는')} 무엇을 할까?`;
   }
 
+  /** A line about the choice at hand (why it is refused, what is asked): the dialogue box is the only message window. */
+  function sayInBattle(text) {
+    lastBattleText = text;
+    stageUI.showBattlePrompt(text);
+  }
+
   /** Player's turn starts: the last turn's lines make way for the prompt (also kept for re-renders). */
   function promptBattleTurn(b) {
     const text = battlePromptText(b);
-    if (!text) return;
-    lastBattleText = text;
-    stageUI.showBattlePrompt(text);
+    if (text) sayInBattle(text);
   }
 
   function toViewBattle(b) {
@@ -961,6 +974,8 @@ export async function mount(host, api) {
       bagTab,
       bag: rs.bag,
       recentItem: rs.recentBattleItem,
+      battleItem,
+      onSay: (text) => sayInBattle(text || battlePromptText(rs.activeBattle)),
       party: viewBattle?.playerParty || rs.party,
       activeIndex: viewBattle?.playerIndex ?? 0,
       forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
@@ -999,8 +1014,16 @@ export async function mount(host, api) {
       onBattleAction: handleBattleAction,
       onShowMon: (mon) => openModal(renderBattleDetail(db, rs, mon, { onClose: closeModal })),
       onForfeit: featureOf(rs.activeBattle)?.onForfeit,
+      askSwitchOn: rs.askSwitchOff !== true,
+      onToggleAskSwitch: () => {
+        if (rs.askSwitchOff === true) delete rs.askSwitchOff;
+        else rs.askSwitchOff = true;
+        persist();
+        renderControlsForCurrent('battle');
+      },
       onSetSubView: (sv) => {
         battleSubView = sv;
+        promptBattleTurn(rs.activeBattle);
         renderControlsForCurrent('battle');
       },
       onSetBagTab: (tab) => {
@@ -1135,8 +1158,7 @@ export async function mount(host, api) {
         onSkip: dc.choosing || dc.ask ? null : handleSkip,
         sceneKey: dc.key,
         sceneCut,
-        // Speed mode and scene skips never stop on a click-to-continue cut.
-        skipCut: skipCutOnce || save.speedMode === true,
+        skipCut: skipCutOnce,
       });
       applyDialogueHeal(dc.line, dc.key, rs);
 
@@ -1700,7 +1722,10 @@ export async function mount(host, api) {
       const vs = vsWanted
         ? { nameKo: tr.nameKo, titleKo: tr.titleKo || '', sprite: tr.sprite, ...(vsMeta || {}) }
         : null;
-      if (vs?.nameKo && vs?.sprite && save.speedMode !== true) {
+      const hold = speedHoldReason(db, rs, prebuilt || { ...opts, enemySide: { team: [opts.wildMon] } });
+      if (hold && save.speedMode === true) toast(`스피드 모드여도 ${hold}.`);
+      const skips = () => save.speedMode === true && !hold;
+      if (vs?.nameKo && vs?.sprite && !skips()) {
         // The road's buttons dim while the cut-in waits (they do nothing until the battle starts).
         stageUI.controlsSlot.classList.add('pk-ctrl-wait');
         let go;
@@ -1717,6 +1742,11 @@ export async function mount(host, api) {
         regionState: rs,
         devMode: devOn(),
       });
+      if (skips()) {
+        busy = false;
+        await handleBattleAction({ type: 'skip' });
+        return;
+      }
       const introLine = introText || opts.enemyTrainer?.intro
         || (opts.kind === 'wildBoss'
           ? `${withJosa(opts.wildMon?.nickname || '전설의 포켓몬', '이', '가')} 나타났다!`
@@ -1732,9 +1762,8 @@ export async function mount(host, api) {
       if (battle.introEvents?.length) {
         alive = await stageUI.playBattleEvents(db, vb, battle.introEvents, {
           onText: (t) => { lastBattleText = t; },
-          readHold: save.speedMode !== true,
         });
-      } else if (save.speedMode !== true) {
+      } else {
         // The encounter / challenge line gets its reading time before the command prompt.
         alive = await stageUI.holdForReading(introLine);
       }
@@ -1745,17 +1774,23 @@ export async function mount(host, api) {
     }
     updateHeader();
     renderControlsForCurrent('battle');
+    if (!disposed) skipLiveBattle(); // switched on during the intro lines
   }
 
   async function handleNext() {
     if (disposed) return;
     // A focused button pressed with Enter while a cut is waiting: the press belongs to the cut.
     if (stageUI.dismissOverlay()) return;
-    if (busy) return;
+    if (busy || advancing) return;
     const rs = getRegionState();
     if (rs.currentFlyId) {
       delete rs.currentFlyId;
-      await persist();
+      advancing = true;
+      try {
+        await persist();
+      } finally {
+        advancing = false;
+      }
       renderCurrentView();
       return;
     }
@@ -1787,7 +1822,12 @@ export async function mount(host, api) {
       pushDevHistory(isDialoguePhase(summary.phase) ? '대사' : '다음');
       const res = advanceStage(db, rs, null, { world: world() });
       showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
-      await persist();
+      advancing = true;
+      try {
+        await persist();
+      } finally {
+        advancing = false;
+      }
       if (res.unlocked?.hallOfFame) {
         showHallOfFame(rs);
         return;
@@ -1860,7 +1900,7 @@ export async function mount(host, api) {
   }
 
   async function handleChoice(choiceIdx) {
-    if (busy || disposed) return;
+    if (busy || disposed || advancing) return;
     if (stageUI.dismissOverlay()) return;
     const rs = getRegionState();
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
@@ -1887,7 +1927,12 @@ export async function mount(host, api) {
     pushDevHistory('선택지');
     const res = advanceStage(db, rs, null, { world: world() });
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
-    await persist();
+    advancing = true;
+    try {
+      await persist();
+    } finally {
+      advancing = false;
+    }
     if (res.unlocked?.hallOfFame) {
       showHallOfFame(rs);
       return;
@@ -1896,7 +1941,7 @@ export async function mount(host, api) {
   }
 
   async function handleSkip() {
-    if (busy || disposed) return;
+    if (busy || disposed || advancing) return;
     const rs = getRegionState();
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
     if (!dc || dc.reply || dc.choosing || dc.ask) return;
@@ -1906,7 +1951,12 @@ export async function mount(host, api) {
     if (!res.ok) return;
     if (res.healed) announce('포켓몬들이 모두 건강해졌다!');
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
-    await persist();
+    advancing = true;
+    try {
+      await persist();
+    } finally {
+      advancing = false;
+    }
     if (res.unlocked?.hallOfFame) {
       showHallOfFame(rs);
       return;
@@ -1920,6 +1970,7 @@ export async function mount(host, api) {
   /** Enter / Space / dialogue-box click: finish typing first, otherwise go to the next line. */
   function handleDialogueAdvance() {
     if (disposed || modalOpen) return false;
+    stageUI.clearSelection();
     // An event line (item found, badge…) takes the input first.
     if (stageUI.advanceEvent()) return true;
     // A waiting scene cut / VS cut-in takes the key first (also while a battle is being set up).
@@ -1930,6 +1981,7 @@ export async function mount(host, api) {
       return true;
     }
     if (stageUI.skipReadHold()) return true;
+    if (advancing) return true; // the next line is on its way: this tap is used up
     if (busy || whiteoutMode) return false;
     const rs = getRegionState();
     if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
@@ -2176,7 +2228,7 @@ export async function mount(host, api) {
   }
 
   /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
-  async function concludeBattleWin(res, rs, turns = 1) {
+  async function concludeBattleWin(res, rs, turns = 1, result = null) {
     queueExpFollowUps(res, rs);
     rs.activeBattle = null;
     battleSubView = 'root';
@@ -2190,7 +2242,7 @@ export async function mount(host, api) {
     await persist();
     updateHeader();
     busy = false;
-    processPostBattleQueue(() => {
+    const goOn = () => processPostBattleQueue(() => {
       if (adv.unlocked?.hallOfFame) {
         showHallOfFame(rs);
         return;
@@ -2200,6 +2252,29 @@ export async function mount(host, api) {
         if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
       });
     });
+    if (result) showBattleResult(result, goOn);
+    else goOn();
+  }
+
+  /** Speed mode: the one screen of a skipped battle. The story goes on once it is tapped away. */
+  function showBattleResult(result, onDone) {
+    openModal(renderBattleResult(db, result, {
+      party: getRegionState().party,
+      onClose: () => {
+        closeModal();
+        onDone?.();
+      },
+    }));
+  }
+
+  /** Speed mode with a battle on screen: the rest of it is skipped (unless it has to be fought by hand). */
+  function skipLiveBattle({ tell = false } = {}) {
+    const rs = getRegionState();
+    const battle = rs.activeBattle;
+    if (busy || disposed || save.speedMode !== true || !battle || battle.outcome) return;
+    const hold = speedHoldReason(db, rs, battle);
+    if (!hold) handleBattleAction({ type: 'skip' });
+    else if (tell) toast(`스피드 모드여도 ${hold}.`);
   }
 
   /** Dev mode: wins the battle in progress — or the one waiting on this screen — instantly, for 0 P. */
@@ -2406,6 +2481,22 @@ export async function mount(host, api) {
     );
   }
 
+  /** What the result screen of a skipped battle tells (the whole battle, also when it was joined half-way). */
+  function battleResult(battle, res) {
+    const caught = (res.events || []).find((ev) => ev.type === 'caught')?.value || null;
+    const turns = battle.turn || 1;
+    return {
+      outcome: res.outcome,
+      trainer: battle.enemyTrainer,
+      foe: battle.enemySide.team[battle.enemySide.activeIdx],
+      turns,
+      points: devOn() ? 0 : turns,
+      money: res.outcome === 'win' ? battle.prizeMoney || 0 : 0,
+      gains: battle.expGains || [],
+      caught,
+    };
+  }
+
   async function handleBattleAction(uiAction) {
     if (busy || disposed) return;
     const rs = getRegionState();
@@ -2414,7 +2505,9 @@ export async function mount(host, api) {
 
     // Map battle_controls.mjs action shape -> battle.mjs stepBattle action shape
     let engineAction;
-    if (uiAction.type === 'move') {
+    if (uiAction.type === 'skip') {
+      engineAction = null;
+    } else if (uiAction.type === 'move') {
       engineAction = { type: 'move', moveIdx: uiAction.index ?? uiAction.moveIdx ?? 0 };
     } else if (uiAction.type === 'switch') {
       engineAction = { type: 'switch', partyIdx: uiAction.index ?? uiAction.partyIdx ?? 0 };
@@ -2424,7 +2517,22 @@ export async function mount(host, api) {
       if (def?.pocket === 'balls') {
         engineAction = { type: 'ball', itemSlug: slug };
       } else {
-        engineAction = { type: 'item', itemSlug: slug, partyIdx: uiAction.partyIdx };
+        engineAction = { type: 'item', itemSlug: slug, partyIdx: uiAction.partyIdx, moveIdx: uiAction.moveIdx };
+        if (uiAction.partyIdx == null) {
+          const plan = battleItemPlan(db, battle, slug);
+          if (plan.why) {
+            sayInBattle(plan.why);
+            return;
+          }
+          if (plan.ask) {
+            battleItem = slug;
+            battleSubView = 'target';
+            promptBattleTurn(battle);
+            renderControlsForCurrent('battle');
+            return;
+          }
+          engineAction.partyIdx = plan.partyIdx ?? undefined;
+        }
       }
     } else if (uiAction.type === 'run') {
       engineAction = { type: 'run' };
@@ -2432,24 +2540,33 @@ export async function mount(host, api) {
       engineAction = uiAction;
     }
 
-    const costsPoint = !devOn() && engineAction.type !== 'run' && !battle.forcedSwitch;
+    // Speed mode: no turn is played out. A flight attempt is the player's own and stays one turn.
+    const speedAtStart = save.speedMode === true;
+    const skipping = !engineAction || (speedAtStart && engineAction.type !== 'run' && !speedHoldReason(db, rs, battle));
+    const costsPoint = Boolean(engineAction) && !devOn() && engineAction.type !== 'run' && !battle.forcedSwitch && !battle.askSwitch;
     const bal = api?.points?.balance?.() ?? 0;
     if (costsPoint && bal < 1) {
-      lowPointsMsg = '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+      lowPointsMsg = LOW_POINTS_MSG;
       battleSubView = 'root';
+      promptBattleTurn(battle);
       renderControlsForCurrent('battle');
       return;
     }
 
     busy = true;
     lowPointsMsg = '';
-    renderControlsForCurrent('battle');
+    // The bag, the moves and the party board close at once: the turn plays over the four commands.
+    const chosenFrom = battleSubView;
+    if (engineAction && !skipping) {
+      battleSubView = 'root';
+      renderControlsForCurrent('battle');
+    }
 
     try {
       const feature = featureOf(battle);
-      const res = feature?.step
+      let res = !engineAction ? { battle, events: [], outcome: null, turnCost: 0 } : feature?.step
         ? feature.step(battle, engineAction)
-        : stepBattle(db, battle, engineAction, feature?.battleState?.(rs) || rs, { devMode: devOn() });
+        : stepBattle(db, battle, engineAction, feature?.battleState?.(rs) || rs, { devMode: devOn(), askSwitch: !skipping && rs.askSwitchOff !== true });
       if (feature) rs.activeBattle = res.outcome ? null : battle;
       const invalid = Boolean(res.events?.[0]?.invalid);
       if (!invalid && uiAction.type === 'item') rs.recentBattleItem = engineAction.itemSlug;
@@ -2458,11 +2575,19 @@ export async function mount(host, api) {
         res.events.push(fled);
         res.outcome = 'ran';
       }
+      if (invalid) {
+        // Refused: the choice stays open and the dialogue box says why.
+        battleSubView = battle.forcedSwitch ? 'party' : chosenFrom;
+        busy = false;
+        renderControlsForCurrent('battle');
+        sayInBattle(res.events[0].text);
+        return;
+      }
 
       if (!invalid && res.turnCost > 0) {
         const spent = api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴');
         if (spent === false) {
-          lowPointsMsg = '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+          lowPointsMsg = LOW_POINTS_MSG;
           busy = false;
           renderControlsForCurrent('battle');
           return;
@@ -2471,11 +2596,33 @@ export async function mount(host, api) {
         rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
       }
 
-      const vb = toViewBattle(battle);
-      const played = await stageUI.playBattleEvents(db, vb, res.events || [], {
-        onText: (t) => { lastBattleText = t; },
-        readHold: save.speedMode !== true,
-      });
+      let result = null; // the result screen of a skipped battle
+      let played = true;
+      if (skipping) {
+        let stop = 'done';
+        if (!res.outcome) {
+          speedRunning = true; // the header waits for the final numbers
+          try {
+            const run = finishBattle(db, rs, battle, api, { devMode: devOn() });
+            stop = run.reason;
+            if (run.res) res = run.res;
+          } finally {
+            speedRunning = false;
+          }
+        }
+        if (res.outcome) result = battleResult(battle, res);
+        else {
+          if (stop === 'budget') lowPointsMsg = LOW_POINTS_MSG;
+          else toast('승부가 길어지고 있어요. 여기부터는 직접 이어서 싸워 주세요.');
+          battleSubView = battle.forcedSwitch ? 'party' : 'root';
+          lastBattleText = battlePromptText(battle);
+          stageUI.showBattle(db, toViewBattle(battle), rs.playerGender || 'male');
+        }
+      } else {
+        played = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], {
+          onText: (t) => { lastBattleText = t; },
+        });
+      }
 
       if (res.outcome && res.outcome !== 'ran') countBattles();
       if (feature && res.outcome && (res.outcome !== 'lose' || feature.ownsLoss)) {
@@ -2484,7 +2631,7 @@ export async function mount(host, api) {
       }
 
       if (res.outcome === 'win' || res.outcome === 'caught') {
-        await concludeBattleWin(res, rs, battle.turn || 1);
+        await concludeBattleWin(res, rs, battle.turn || 1, result);
         return;
       }
 
@@ -2497,6 +2644,7 @@ export async function mount(host, api) {
         await persist();
         busy = false;
         renderCurrentView();
+        if (result) showBattleResult(result);
         return;
       }
 
@@ -2522,6 +2670,7 @@ export async function mount(host, api) {
         await persist();
         busy = false;
         renderCurrentView();
+        if (result) showBattleResult(result);
         return;
       }
 
@@ -2531,6 +2680,7 @@ export async function mount(host, api) {
       updateHeader();
       busy = false;
       renderControlsForCurrent('battle');
+      if (!speedAtStart) skipLiveBattle(); // switched on while this turn was playing
     } catch (err) {
       busy = false;
       console.error('pokemon battle error', err);
@@ -2711,7 +2861,6 @@ export async function mount(host, api) {
                 ...pickFlyMon(db, rs),
                 destNameKo: withJosa(res.locationKo, '으로', '로'),
                 playerGender: rs.playerGender,
-                fast: save.speedMode === true,
                 onDark: () => {
                   busy = false;
                   renderCurrentView();
@@ -2953,8 +3102,8 @@ export async function mount(host, api) {
   }
 
   async function setSpeedMode(on) {
-    // Speed mode never waits on a click-to-continue overlay.
-    if (on) stageUI.cancelPendingOverlays();
+    // A VS cut-in is part of the battle: speed mode goes straight past it.
+    if (on && busy && stageUI.hasPendingOverlay()) stageUI.dismissOverlay();
     save.speedMode = on;
     speedIdleReason = '';
     if (!on) {
@@ -2986,7 +3135,8 @@ export async function mount(host, api) {
       return;
     }
     await setSpeedMode(true);
-    toast('스피드 모드 ON — 카드 학습으로 포인트가 쌓이면 바로 자동으로 진행해요.');
+    toast(SPEED_ON_MSG);
+    skipLiveBattle({ tell: true });
   }
 
   function openSpeedConfirm(points) {
@@ -3001,7 +3151,8 @@ export async function mount(host, api) {
           <button type="button" class="pk-close-btn" data-pk-close="1" aria-label="닫기">×</button>
         </div>
         <div class="pk-modal-body">
-          <p class="pk-speed-text">현재 쌓여 있는 학습 포인트 ${n} P가 있어요. 지금 바로 전부 사용해 자동 진행할까요?</p>
+          <p class="pk-speed-text">스피드 모드를 켜면 배틀 과정을 건너뛰고 결과만 봐요. 카드 학습으로 쌓이는 포인트로는 이야기도 저절로 나아가요.</p>
+          <p class="pk-speed-text">지금 모아 둔 학습 포인트 ${n} P도 바로 전부 써서 저절로 진행할까요?</p>
           <div class="pk-speed-actions">
             <button type="button" class="pk-btn pk-btn-primary" data-speed="all">전부 사용 (${n} P)</button>
             <button type="button" class="pk-btn" data-speed="future">앞으로 쌓이는 포인트만</button>
@@ -3013,7 +3164,10 @@ export async function mount(host, api) {
       closeModal();
       await setSpeedMode(true);
       if (useAll) queueSpeedRun(points);
-      else toast('스피드 모드 ON — 앞으로 쌓이는 포인트로 자동으로 진행해요.');
+      else {
+        toast(SPEED_ON_MSG);
+        skipLiveBattle({ tell: true });
+      }
     };
     node.querySelector('[data-speed="all"]').addEventListener('click', () => choose(true));
     node.querySelector('[data-speed="future"]').addEventListener('click', () => choose(false));
@@ -3080,12 +3234,35 @@ export async function mount(host, api) {
     })
     : () => {};
 
+  // Keys that scroll a page by default. While the game is on screen they never move the page.
+  const SCROLL_KEYS = new Set([' ', 'Spacebar', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+  /** True when a box between `node` and `limit` can still scroll the way `key` goes (a modal list). */
+  const canScrollInside = (node, limit, key, shift) => {
+    const side = key === 'ArrowLeft' || key === 'ArrowRight';
+    const back = key === 'ArrowUp' || key === 'ArrowLeft' || key === 'PageUp' || key === 'Home' || (shift && (key === ' ' || key === 'Spacebar'));
+    for (let p = node; p && p.nodeType === 1 && limit.contains(p); p = p.parentElement) {
+      const cs = globalThis.getComputedStyle?.(p);
+      if (!cs || !/(auto|scroll)/.test(side ? cs.overflowX : cs.overflowY)) continue;
+      const pos = side ? p.scrollLeft : p.scrollTop;
+      const max = side ? p.scrollWidth - p.clientWidth : p.scrollHeight - p.clientHeight;
+      if (back ? pos > 0 : pos < max - 1) return true;
+    }
+    return false;
+  };
+  // A button focused by a click is not a keyboard target: the next key belongs to the dialogue again
+  // (no focus ring left on it, and Space never presses it a second time).
+  let pointerFocus = false;
+  const onPointerDown = () => { pointerFocus = true; };
+  host.addEventListener('pointerdown', onPointerDown, true);
+
   const onKeyDown = (ev) => {
     if (disposed) return;
+    const key = ev.key || '';
+    if (key === 'Tab') pointerFocus = false;
     const tag = ev.target?.tagName?.toLowerCase() || '';
     const isToggle = tag === 'input' && /^(checkbox|radio)$/.test(ev.target.type);
     if ((tag === 'input' && !isToggle) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
-    if (ev.key === 'Escape' && modalOpen) {
+    if (key === 'Escape' && modalOpen) {
       ev.preventDefault();
       // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
       if (activeModal?.pkEscape?.()) return;
@@ -3097,21 +3274,51 @@ export async function mount(host, api) {
     if (isToggle) return;
     // Any key moves a line on, like a tap: Enter, Space, arrows, letters, digits… Modifier keys alone,
     // browser shortcuts (Ctrl/Cmd/Alt + key), Tab, Escape and function keys are left alone.
-    const key = ev.key || '';
     const isEnterSpace = key === 'Enter' || key === ' ' || key === 'Spacebar';
     const advanceKey = isEnterSpace || /^Arrow(Up|Down|Left|Right)$/.test(key) || Array.from(key).length === 1;
-    if (!advanceKey || ev.isComposing || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-    if (modalOpen || paused) return;
+    const scrollKey = SCROLL_KEYS.has(key);
+    if ((!advanceKey && !scrollKey) || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (paused) return;
     // Only while the game itself is on screen.
     if (!host.isConnected || !host.getClientRects().length || document.visibilityState === 'hidden') return;
     // Embedded next to the study screen: never take keys away from the card shortcuts
     // unless the focus is inside the game.
     if (isEmbedded() && !host.contains(document.activeElement)) return;
-    // A focused button/link handles its own Enter/Space (avoids advancing twice).
-    if (isEnterSpace && (tag === 'button' || tag === 'a')) return;
+    const onControl = tag === 'button' || tag === 'a' || tag === 'summary';
+    if (modalOpen) {
+      // A menu list scrolls by itself; anything else would move the page behind the menu.
+      if (!scrollKey || (isEnterSpace && onControl)) return;
+      if (!activeModal?.contains(ev.target) || !canScrollInside(ev.target, activeModal, key, ev.shiftKey)) ev.preventDefault();
+      return;
+    }
+    let focusedControl = onControl;
+    if (focusedControl && pointerFocus && host.contains(ev.target)) {
+      stageUI.focusDialogue();
+      focusedControl = false;
+    }
+    // A button reached with Tab handles its own Enter/Space (avoids advancing twice).
+    if (isEnterSpace && focusedControl) return;
+    // From here the key is the game's, whether or not a line moves on (typing, busy, held key, cut…).
+    if (scrollKey) ev.preventDefault();
+    if (!advanceKey || ev.repeat) return;
     if (handleDialogueAdvance()) ev.preventDefault();
   };
   document.addEventListener('keydown', onKeyDown);
+
+  // Wheel / touch over an open menu never moves the page behind it; a list inside scrolls by itself.
+  const onMenuScroll = (ev) => {
+    if (!modalOpen || !ev.cancelable || ev.ctrlKey || !activeModal?.contains(ev.target)) return;
+    if (/^(input|textarea|select)$/i.test(ev.target?.tagName || '')) return;
+    for (let p = ev.target; p && p.nodeType === 1 && activeModal.contains(p); p = p.parentElement) {
+      const cs = globalThis.getComputedStyle?.(p);
+      if (!cs) break;
+      if ((/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 1)
+        || (/(auto|scroll)/.test(cs.overflowX) && p.scrollWidth > p.clientWidth + 1)) return;
+    }
+    ev.preventDefault();
+  };
+  host.addEventListener('wheel', onMenuScroll, { passive: false });
+  host.addEventListener('touchmove', onMenuScroll, { passive: false });
 
   if (isLocalHost()) {
     globalThis.__pkDebug = {
@@ -3182,6 +3389,9 @@ export async function mount(host, api) {
       stopSpeedTimer();
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);
+      host.removeEventListener('pointerdown', onPointerDown, true);
+      host.removeEventListener('wheel', onMenuScroll);
+      host.removeEventListener('touchmove', onMenuScroll);
       closeModal();
       stageUI.cancelPendingOverlays();
       stageUI.destroy();

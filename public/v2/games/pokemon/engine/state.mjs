@@ -669,6 +669,7 @@ function mergeRegionState(regionId, raw) {
       ? cloneData(raw.stageProgressMemo)
       : {},
   };
+  if (raw.askSwitchOff !== true) delete merged.askSwitchOff; // `교체할지 묻기` is on unless switched off
   if (typeof merged.rivalName !== 'string' || !merged.rivalName.trim()) merged.rivalName = DEFAULT_RIVAL_NAME;
   merged.safari = normalizeSafari(raw.safari);
   merged.honeyTrees = normalizeHoney(raw.honeyTrees);
