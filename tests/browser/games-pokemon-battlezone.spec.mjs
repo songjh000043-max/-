@@ -22,7 +22,7 @@ const NAMES = {
   bz_route_224: '224번도로', bz_route_225: '225번도로', bz_route_226: '226번수로', bz_route_227: '227번도로', bz_route_228: '228번도로',
   bz_route_229: '229번도로', bz_route_230: '230번수로', bz_survival_area: '서바이벌에리어', bz_resort_area: '리조트에리어',
 };
-const LEVELS = { 224: [50, 55], 225: [50, 55], 226: [50, 55], 227: [52, 56], 228: [52, 56], 229: [48, 53], 230: [49, 53] };
+const LEVELS = { 224: [49, 52], 225: [47, 50], 226: [47, 50], 227: [51, 54], 228: [49, 52], 229: [47, 50], 230: [47, 50] };
 const mainStages = db.story.stages.filter((s) => !s.id.startsWith('bz_'));
 const upToChampion = mainStages.slice(0, mainStages.findIndex((s) => s.id === CHAMPION) + 1).map((s) => s.id);
 const start = (stageId, extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), {
