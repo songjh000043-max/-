@@ -1,0 +1,386 @@
+/** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon, evTotal, expShareOn, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { buyMachine, machineCatalog, teachMachine } from '../../public/v2/games/pokemon/engine/machines.mjs';
+import { allDexItems, deptStock, itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { amityBlock, amitySpots, walkAmity } from '../../public/v2/games/pokemon/engine/amity.mjs';
+
+const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
+const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const start = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, party: [createMon(db, '399', 20)], ...extra });
+const PRIZES = [['west_hut', 'tm-attract'], ['ruins', 'spooky-plate'], ['east_hut', 'tm-secret-power'], ['steps', 'amulet-coin']];
+
+/* ---------------------------- engine ---------------------------- */
+
+test('학습장치: 켬·끔·받기 전의 경험치', () => {
+  // Two healthy party members, only the first one fought.
+  const gain = (extra, isTrainer = false) => {
+    const party = [createMon(db, '391', 24), createMon(db, '399', 24)];
+    const rs = start({ party, ...extra });
+    const before = party.map((m) => m.exp);
+    grantExpToParty(db, rs, createMon(db, '403', 30), isTrainer, false, [party[0].uid]);
+    return party.map((m, i) => m.exp - before[i]);
+  };
+  const [full, half] = gain({ bag: { 'exp-share': 1 } });
+  expect(full).toBeGreaterThan(10);
+  expect(half).toBe(Math.floor(full / 2));
+  const off = gain({ bag: { 'exp-share': 1 }, expShareOff: true });
+  expect(off[1]).toBe(0);
+  expect(off[0]).toBe(Math.floor(full * 1.2));
+  expect(gain({ bag: {} })).toEqual(off);
+  const trainer = gain({ bag: {} }, true);
+  expect(trainer[1]).toBe(0);
+  expect(Math.abs(trainer[0] - full * 1.8)).toBeLessThan(2);
+});
+
+test('학습장치: 연구소를 지난 옛 저장에는 켜진 채로 들어가고, 끈 설정은 남는다', () => {
+  const old = normalizeRegionState({ started: true, completedStages: ['ch01_sandgem_lab'], party: [createMon(db, '391', 10)], bag: {} });
+  expect(old.bag['exp-share']).toBe(1);
+  expect(expShareOn(old)).toBe(true);
+  const fresh = normalizeRegionState({ started: true, completedStages: [], party: [createMon(db, '391', 5)], bag: {} });
+  expect(fresh.bag['exp-share']).toBeUndefined();
+  expect(expShareOn(fresh)).toBe(false);
+  const off = normalizeRegionState(normalizeRegionState({ ...old, expShareOff: true }));
+  expect(off.expShareOff).toBe(true);
+  expect(off.bag['exp-share']).toBe(1);
+  expect(expShareOn(off)).toBe(false);
+  expect(normalizeRegionState({ ...old, expShareOff: 'x' }).expShareOff).toBeUndefined();
+});
+
+test('순백떡: 노력치를 모두 되돌리고, 이미 0이면 쓰지 않는다', () => {
+  const item = db.items['fresh-start-mochi'];
+  expect(item).toMatchObject({ nameKo: '순백떡', pocket: 'medicine', buyPrice: 300 });
+  expect(deptStock(db, '4F')).toContain('fresh-start-mochi');
+  const mon = createMon(db, '445', 60);
+  const rs = start({ party: [mon], bag: { 'fresh-start-mochi': 2 } });
+  const plain = { ...mon.stats };
+  mon.evs = { hp: 252, atk: 252, def: 0, spa: 0, spd: 4, spe: 0 };
+  Object.assign(rs, normalizeRegionState(rs));
+  const m = rs.party[0];
+  expect(evTotal(m)).toBe(508);
+  const res = story.useFieldItem(db, rs, 'fresh-start-mochi', 0);
+  expect(res.ok).toBe(true);
+  expect(evTotal(m)).toBe(0);
+  expect(m.stats).toEqual(plain);
+  expect(m.hp).toBeGreaterThan(0);
+  expect(m.hp).toBeLessThanOrEqual(m.maxHp);
+  expect(rs.bag['fresh-start-mochi']).toBe(1);
+  expect(story.useFieldItem(db, rs, 'fresh-start-mochi', 0).ok).toBe(false);
+  expect(rs.bag['fresh-start-mochi']).toBe(1);
+});
+
+test('기술머신 여러 개 사기와 비밀의힘 가르치기', () => {
+  const mon = createMon(db, '133', 20);
+  const rs = start({ party: [mon], money: 20000 });
+  expect(machineCatalog(db).has('secret-power')).toBe(true);
+  expect(buyMachine(db, rs, 'dig', 3).ok).toBe(true);
+  expect(rs.bag['tm-dig']).toBe(3);
+  expect(rs.money).toBe(14000);
+  expect(buyMachine(db, rs, 'dig', 8).ok).toBe(false);
+  expect(rs.money).toBe(14000);
+  rs.bag['tm-secret-power'] = 1;
+  mon.moves = mon.moves.slice(0, 1);
+  expect(teachMachine(db, rs, mon, 'secret-power').ok).toBe(true);
+  expect(mon.moves.at(-1).slug).toBe('secret-power');
+});
+
+test('도구 도감: 모든 도구에 구하는 곳이 있거나 미발견이고, 표본 10개는 실제 데이터와 같다', () => {
+  const all = allDexItems(db);
+  expect(new Set(all.map((i) => i.slug)).size).toBe(all.length);
+  for (const slug of Object.keys(db.items)) expect(all.some((i) => i.slug === slug), slug).toBe(true);
+  for (const slug of machineCatalog(db).keys()) expect(all.some((i) => i.slug === `tm-${slug}`), slug).toBe(true);
+  const none = [];
+  for (const item of all) {
+    const lines = itemSources(db, item.slug);
+    if (!lines.length) none.push(item.nameKo);
+    expect(new Set(lines).size, item.slug).toBe(lines.length);
+    for (const line of lines) expect(line, item.slug).not.toMatch(/undefined|null|NaN|\[object|_/);
+  }
+  // Nowhere to be had yet (told to the owner). The Exp. Share leaves the list once the lab hands it out.
+  expect(none.filter((n) => n !== '학습장치').sort()).toEqual([
+    '네스트볼', '행복의알', '울퉁불퉁멧', '백금옥', '금구슬', '자전거', '타운맵', '낡은낚싯대', '좋은낚싯대', '대단한낚싯대', '배틀서처',
+  ].sort());
+
+  const has = (slug, text) => expect(itemSources(db, slug).join('\n'), slug).toContain(text);
+  has('fresh-start-mochi', '4F');
+  has('amulet-coin', '상호교류광장');
+  has('spooky-plate', '상호교류광장');
+  has('tm-attract', '상호교류광장');
+  has('tm-secret-power', '상호교류광장');
+  has('tm-dig', '3F');
+  has('honey', '꿀');
+  has('premier-ball', '10개');
+  // A lying item, a hidden one and a story reward, straight from the data.
+  const placeOf = (id) => db.story.stages.find((s) => s.id === id).locationKo;
+  const roads = Object.entries(db.world.routeItems);
+  const [fieldId, { field }] = roads.find(([, r]) => r.field?.length);
+  has(field[0].item, `${placeOf(fieldId)}에 떨어져 있어요`);
+  const [hiddenId, { hidden }] = roads.find(([, r]) => r.hidden?.length);
+  has(hidden[0].item, `${placeOf(hiddenId)}의 숨은 도구`);
+  has('tm-stealth-rock', '무쇠시티');
+  has('poke-ball', '프렌들리숍');
+});
+
+test('상호교류광장: 정해진 포켓몬만 들어가고, 물건은 한 번씩만 줍는다', () => {
+  const pikachu = createMon(db, '25', 20);
+  const garchomp = createMon(db, '445', 60);
+  const rs = start({ party: [pikachu, garchomp], bag: {} });
+  expect(amityBlock(db, pikachu)).toBe('');
+  expect(amityBlock(db, garchomp)).toContain('들어갈 수 없');
+  expect(walkAmity(db, rs, garchomp, 'steps').ok).toBe(false);
+  expect(rs.bag).toEqual({});
+  expect(amityBlock(db, { ...pikachu, isEgg: true })).toContain('알');
+  for (const key of ['387', '388', '389', '390', '391', '392', '393', '394', '395']) expect(amityBlock(db, createMon(db, key, 20)), key).toBe('');
+  for (const [spot, slug] of PRIZES) {
+    expect(walkAmity(db, rs, pikachu, spot).found).toEqual({ slug, qty: 1 });
+    expect(walkAmity(db, rs, pikachu, spot).found).toBeNull();
+    expect(rs.bag[slug]).toBe(1);
+  }
+  expect(walkAmity(db, rs, pikachu, 'flowers')).toMatchObject({ ok: true, found: null });
+  const saved = normalizeRegionState(JSON.parse(JSON.stringify(rs)));
+  expect(amitySpots(db, saved).some((s) => s.left)).toBe(false);
+});
+
+test('부적금화: 배틀에 나온 포켓몬이 지니면 상금이 두 배', () => {
+  const win = (held) => {
+    const mon = createMon(db, '445', 90);
+    if (held) mon.heldItem = 'amulet-coin';
+    const rs = start({ party: [mon], money: 0 });
+    const trainer = { name: '재성', prizeMult: 4, party: [{ key: '399', level: 5 }] };
+    const battle = createBattle(db, { kind: 'trainer', regionState: rs, enemyTrainer: trainer });
+    battle.playerSide.team[0].moves = [{ slug: 'swift', pp: 20, maxPp: 20 }];
+    for (let i = 0; i < 20 && !battle.outcome; i += 1) stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs);
+    expect(battle.outcome).toBe('win');
+    return rs.money;
+  };
+  expect(win(false)).toBeGreaterThan(0);
+  expect(win(true)).toBe(win(false) * 2);
+});
+
+/* ---------------------------- screens ---------------------------- */
+
+async function boot(page) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('favicon.ico')) errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) errors.push(`${r.status()} ${r.url()}`); });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${test.info().project.use.baseURL || `http://127.0.0.1:${process.env.PK_PORT || '4173'}`}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host" data-game="pokemon"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), {
+      user: { isAdmin: false },
+      store: { key: 'dc-game:pokemon:items-test', set() {} },
+      points: { balance: () => 50, spend: () => true, onChange: () => () => {} },
+    });
+  });
+  const visit = (stageId, extra = {}, party = [['391', 24]]) => page.evaluate(async ([id, more, mons]) => {
+    const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, {
+      started: true, stageId: id, activeBattle: null, bag: {}, money: 5000, giftsClaimed: ['togepi_egg', 'riolu_egg'],
+      completedStages: debug.getDb().story.stages.filter((s) => !s.postgame && s.type !== 'league').map((s) => s.id),
+      stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, wildBossDone: true },
+      party: mons.map(([key, level]) => make(debug.getDb(), key, level, { shiny: false })), ...more,
+    });
+    await debug.setState(save);
+  }, [stageId, extra, party]);
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  /** The four sizes: nothing sideways, nothing cut, 40 px targets; pictures when PK_SHOTS_DIR is set. */
+  const fits = async (name, keep = null, area = '.pk-modal') => {
+    for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      if (keep) await page.locator(keep).first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(80);
+      const bad = await page.evaluate((sel) => {
+        const out = [];
+        const over = document.documentElement.scrollWidth - innerWidth;
+        if (over > 0) out.push(`page +${over}`);
+        for (const n of document.querySelector(sel).querySelectorAll('*')) {
+          const r = n.getBoundingClientRect();
+          if (!r.width || n.closest('[aria-hidden="true"]')) continue;
+          if (r.right > innerWidth + 0.5 || r.left < -0.5) out.push(`${n.className} ${r.left}~${r.right}`);
+          const target = n.matches('[type="checkbox"]') ? n.closest('label').getBoundingClientRect() : r;
+          if (n.matches('button, select, input') && !n.matches('.pk-close-btn') && target.height < 39.5) out.push(`${n.textContent || n.className} h${r.height}`);
+          if (n.matches('button:not(:has(.pk-dexx-cursor))') && n.scrollWidth > n.clientWidth + 1) out.push(`${n.textContent} clipped`);
+        }
+        return out;
+      }, area);
+      expect(bad, `${name} ${width}`).toEqual([]);
+      if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}-${width}.png` });
+    }
+    if (process.env.PK_SHOTS_DIR) {
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}-dark.png` });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+  };
+  return { errors, visit, region, fits };
+}
+const qty = (row, id) => row.locator(`[data-pk-qty="${id}"]`);
+
+test('화면: 상점의 개수 입력 — 사기·팔기·경계값', async ({ page }) => {
+  const { errors, visit, region, fits } = await boot(page);
+  await visit('ch02_jubilife', { money: 5000, bag: { potion: 30 } });
+  await page.evaluate(() => window.__pkDebug.openMenu('shop'));
+  const row = page.locator('[data-pk-shop-item="poke-ball"]').first();
+  const input = qty(row, 'input');
+  const buy = row.locator('[data-pk-shop-buy]');
+  const price = db.rules.martCommon.find((e) => e.slug === 'poke-ball').price;
+  const total = (n) => new RegExp((n * price).toLocaleString('en-US'));
+  await expect(input).toHaveValue('1');
+  await expect(input).toHaveAttribute('inputmode', 'numeric');
+  await expect(qty(row, 'less')).toBeDisabled();
+  // Typed one key at a time: the caret stays in the same box and the total follows.
+  await input.click();
+  await page.keyboard.type('12');
+  await expect(input).toHaveValue('12');
+  await expect(input).toBeFocused();
+  await expect(buy).toContainText(total(12));
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(input).toHaveValue('');
+  await input.blur();
+  await expect(input).toHaveValue('1');
+  const most = Math.floor(5000 / price);
+  for (const [typed, shown] of [['0', '1'], ['abc', '1'], ['1a2', '12'], ['999', String(most)], ['123456', String(most)]]) {
+    await input.fill(typed);
+    await input.blur();
+    await expect(input, typed).toHaveValue(shown);
+    await expect(buy).toContainText(total(Number(shown)));
+  }
+  await expect(qty(row, 'more')).toBeDisabled();
+  await input.fill('1');
+  await input.blur();
+  await qty(row, 'ten').click();
+  await expect(input).toHaveValue('11');
+  await qty(row, 'less').click();
+  await expect(input).toHaveValue('10');
+  await fits('shop-buy');
+  await buy.click();
+  await expect.poll(async () => (await region()).bag['poke-ball']).toBe(10);
+  expect((await region()).bag['premier-ball']).toBe(1);
+  expect((await region()).money).toBe(5000 - 10 * price);
+  await expect(input).toHaveValue('1');
+  await qty(row, 'all').click();
+  await expect(input).toHaveValue(String(most - 10));
+
+  await page.getByRole('tab', { name: /팔기|판매/ }).or(page.getByRole('button', { name: /^(팔기|판매)/ })).first().click();
+  const sell = page.locator('[data-pk-shop-item="potion"]').first();
+  await expect(qty(sell, 'all')).toHaveText('전부');
+  await qty(sell, 'input').fill('5');
+  await sell.locator('[data-pk-shop-sell]').click();
+  await expect.poll(async () => (await region()).bag.potion).toBe(25);
+  await qty(sell, 'input').fill('999');
+  await expect(qty(sell, 'input')).toHaveValue('25');
+  await fits('shop-sell');
+  await qty(sell, 'input').fill('3');
+  await qty(sell, 'all').click();
+  await sell.locator('[data-pk-shop-sell]').click();
+  await expect.poll(async () => (await region()).bag.potion || 0).toBe(0);
+  await expect(sell).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 장막백화점에서 순백떡과 기술머신을 여러 개 산다', async ({ page }) => {
+  const { errors, visit, region, fits } = await boot(page);
+  await visit(db.story.stages.find((s) => db.world.towns.find((t) => t.facilities.includes('dept_store')).stageIds.includes(s.id)).id, { money: 10000 });
+  await page.locator('[data-pk-facility="dept_store"]').click();
+  await page.locator('[data-pk-floor="4F"]').click();
+  const row = page.locator('[data-pk-fac-item="fresh-start-mochi"]');
+  await qty(row, 'input').fill('7');
+  await row.scrollIntoViewIfNeeded();
+  await fits('dept-mochi', '[data-pk-fac-item="fresh-start-mochi"] [data-pk-fac-buy]');
+  await row.locator('[data-pk-fac-buy]').click();
+  await expect.poll(async () => (await region()).bag['fresh-start-mochi']).toBe(7);
+  expect((await region()).money).toBe(7900);
+  await page.locator('[data-pk-floor="3F"]').click();
+  await page.getByRole('button', { name: '기술머신', exact: true }).click();
+  await page.locator('[data-pk-tm="dig"] button').click();
+  const box = page.locator('.pk-tm-buy');
+  await qty(box, 'all').click();
+  await expect(qty(box, 'input')).toHaveValue('3');
+  await fits('dept-tm', '[data-pk-buy-tm]');
+  await page.locator('[data-pk-buy-tm="dig"]').click();
+  await expect.poll(async () => (await region()).bag['tm-dig']).toBe(3);
+  expect((await region()).money).toBe(1900);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 못 만난 포켓몬을 이름으로 찾고, 도구 도감에서 구하는 곳을 본다', async ({ page }) => {
+  const { errors, visit, fits } = await boot(page);
+  await visit('ch02_jubilife', { pokedexSeen: ['399'], pokedexCaught: [] });
+  await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
+  await page.locator('.pk-dexx-win input[type="search"]').fill('럭시오');
+  const row = page.locator('[data-pk-dex-key="404"]');
+  await expect(row).toContainText('럭시오');
+  await row.click();
+  const entry = page.locator('.pk-dexx-entry');
+  await expect(entry).toContainText('럭시오');
+  await expect(entry).toContainText('미발견');
+  await expect(page.locator('.pk-dexx-big')).toHaveClass(/is-shadow/);
+  await expect(page.locator('.pk-dexx-habitat li').first()).toContainText(/야생|진화/);
+  await fits('dex-unseen');
+  await page.locator('.pk-dexx-win input[type="search"]').fill('');
+  await expect(row).toContainText('???');
+
+  await page.locator('[data-pk-dex-kind="item"]').click();
+  await expect(page.locator('.pk-modal-title')).toHaveText('도구 도감');
+  const list = page.locator('[data-pk-item-list]');
+  await expect(list.locator('[data-pk-dex-item]')).toHaveCount(allDexItems(db).length);
+  const search = page.getByLabel('도구 검색');
+  await search.fill('순백의 떡');
+  await expect(list.locator('[data-pk-dex-item]')).toHaveCount(1);
+  await search.fill('부적');
+  await list.locator('[data-pk-dex-item="amulet-coin"]').click();
+  const sources = page.locator('[data-pk-item-sources]');
+  await expect(sources).toContainText('상호교류광장');
+  await fits('dex-item');
+  await search.fill('자전거');
+  await list.locator('[data-pk-dex-item]').first().click();
+  await expect(sources).toHaveText('미발견');
+  await search.fill('');
+  await page.getByLabel('주머니').selectOption('tms');
+  await expect(list.locator('[data-pk-dex-item]')).toHaveCount(machineCatalog(db).size);
+  await list.locator('[data-pk-dex-item="tm-secret-power"]').click();
+  await expect(sources).toContainText('상호교류광장');
+  await fits('dex-tm');
+  await page.locator('[data-pk-dex-kind="mon"]').click();
+  await expect(page.locator('.pk-modal-title')).toContainText('신오');
+  expect(errors).toEqual([]);
+});
+
+test('화면: 상호교류광장에서 네 가지를 한 번씩 줍는다', async ({ page }) => {
+  const { errors, visit, region, fits } = await boot(page);
+  const town = db.world.towns.find((t) => t.facilities.includes('amity_square'));
+  await visit(town.stageIds[0], {}, [['445', 60], ['25', 20]]);
+  await page.locator('[data-pk-facility="amity_square"]').click();
+  const box = page.locator('[data-pk-modal="amity"]');
+  await expect(box.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
+  await expect(box).toContainText('들어갈 수 없어요');
+  await fits('amity-pick');
+  await box.locator('[data-pk-fac-pick="1"]').click();
+  for (const [spot, slug] of PRIZES) {
+    await box.locator(`[data-pk-amity-spot="${spot}"]`).click();
+    await expect.poll(async () => (await region()).bag[slug]).toBe(1);
+    if (spot === 'ruins') await fits('amity-walk');
+  }
+  await box.locator('[data-pk-amity-spot="steps"]').click();
+  await expect(box).not.toContainText('무언가 떨어져 있다');
+  expect((await region()).bag['amulet-coin']).toBe(1);
+  await box.locator('[data-pk-amity="back"]').click();
+  await expect(box.locator('[data-pk-fac-pick="1"]')).toBeEnabled();
+  expect(errors).toEqual([]);
+});

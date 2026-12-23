@@ -3,12 +3,11 @@ import {
   applyHoney, forceHoneyShake, HONEY_PRICE, honeyTimeLeft, honeyTrees, honeyTreeState, refreshHoney,
   takeHoneyMon, tickHoneyTurns,
 } from '../engine/honey.mjs';
-import { buyFacilityItem, getStage, isRoadStage, isStageVisited, travelToVisitedStage } from '../engine/story.mjs';
+import { getStage, isRoadStage, isStageVisited, travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { createModal, createNotice, el, facilityShell, formatMoney, getItem, itemImg } from './menus.mjs';
+import { createModal, createNotice, el, facilityShell, facilityStockList, formatMoney, getItem, itemImg } from './menus.mjs';
 
 const MEADOW = 'side_floaroma_meadow';
-const PACKS = [1, 10];
 const TICK_MS = 5000;
 const SAVE_DELAY_MS = 300;
 
@@ -32,8 +31,7 @@ ${root} .pk-hny-info span { font-size: 12px; line-height: 1.35; color: var(--mut
 ${root} .pk-hny-info span.is-shaking { color: var(--good); font-weight: 700; }
 ${root} .pk-hny-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 ${root} .pk-modal .pk-hny-acts .pk-btn { min-height: 40px; min-width: 56px; }
-${root} .pk-hny-packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-${root} .pk-modal .pk-hny-packs .pk-btn, ${root} .pk-modal .pk-hny-wide { min-height: 44px; }
+${root} .pk-modal .pk-hny-wide { min-height: 44px; }
 ${root} .pk-modal .pk-hny-wide { width: 100%; }
 @container pk-modal (max-width: 520px) {
   ${root} .pk-hny-list { grid-template-columns: minmax(0, 1fr); }
@@ -235,40 +233,16 @@ export function createHoneyFeature(ctx) {
       line: `달콤한꿀이 하나에 ${formatMoney(HONEY_PRICE)}이란다. 나무에 발라 보렴!`,
       onClose: ctx.closeModal,
     });
-    const item = getItem(db, 'honey');
-    const paint = () => {
-      const money = Number(rs.money || 0);
-      shell.content.replaceChildren(
-        el('div', { className: 'pk-item-row' }, [
-          itemImg(item, 34),
-          el('div', { className: 'pk-item-info' }, [
-            el('strong', { text: `${item.nameKo} · 보유 ${Number(rs.bag?.honey || 0)}개` }),
-            el('span', { className: 'pk-xs pk-muted', text: item.effectKo }),
-          ]),
-        ]),
-        el('div', { className: 'pk-hny-packs' }, PACKS.map((n) => {
-          const total = HONEY_PRICE * n;
-          return el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-primary',
-            disabled: money < total,
-            dataset: { pkHoneyBuy: n },
-            text: money < total ? `${n}개 · 돈 부족` : `${n}개 · ${formatMoney(total)}`,
-            onClick: () => {
-              const res = buyFacilityItem(db, rs, 'honey', n, HONEY_PRICE);
-              shell.notice(res.ok ? `${item.nameKo} ${n}개를 샀어요!` : res.reason, !res.ok);
-              if (!res.ok) return;
-              ctx.persist();
-              ctx.updateHeader();
-              shell.syncMoney();
-              paint();
-            },
-          });
-        })),
-        el('button', { type: 'button', className: 'pk-btn pk-hny-wide', dataset: { pkHoney: 'list' }, text: '꿀나무 현황 보기', onClick: openTrees }),
-      );
-    };
-    paint();
+    const { listEl } = facilityStockList(db, rs, ['honey'], {
+      priceOf: () => HONEY_PRICE,
+      notice: shell.notice,
+      onBought: () => {
+        ctx.persist();
+        ctx.updateHeader();
+        shell.syncMoney();
+      },
+    });
+    shell.content.replaceChildren(listEl, el('button', { type: 'button', className: 'pk-btn pk-hny-wide', dataset: { pkHoney: 'list' }, text: '꿀나무 현황 보기', onClick: openTrees }));
     ctx.openModal(shell.backdrop);
   }
 

@@ -1,7 +1,7 @@
 // The bag: Platinum bag modal, its TM pocket (the department store shows the same search) and the battle bag.
 
 import { withJosa } from '../engine/josa.mjs';
-import { TM_PRICE, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
+import { MACHINE_MAX, TM_PRICE, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { giveHeldItem } from '../engine/state.mjs';
 import {
   CATEGORY_KO,
@@ -30,6 +30,7 @@ import {
   getTargetHint,
   createNotice,
   menuFastAnim,
+  qtyPicker,
 } from './menu_kit.mjs';
 import { createPtModal, ptButton, ptCategory, ptHpBar, ptMessage, ptStatus, ptType } from './pt_kit.mjs';
 
@@ -39,7 +40,7 @@ import { createPtModal, ptButton, ptCategory, ptHpBar, ptMessage, ptStatus, ptTy
 
 // id, name, frame of bag_sprite_<gender>.png (its order is the Platinum pocket order: items, medicine, balls,
 // TMs & HMs, berries, mail, battle items, key items). The list order is also the order of pocket_icons.png.
-const POCKETS = [
+export const POCKETS = [
   ['all', '전체', 0],
   ['medicine', '회복', 1],
   ['balls', '볼', 2],
@@ -65,7 +66,7 @@ function sheetIcon(sheet, index) {
   });
 }
 const pocketIcon = (id) => sheetIcon('pocket_icons', POCKETS.findIndex(([pocket]) => pocket === id));
-const discIcon = (type) => sheetIcon('tm_discs', Math.max(0, DISC_TYPES.indexOf(type)));
+export const discIcon = (type) => sheetIcon('tm_discs', Math.max(0, DISC_TYPES.indexOf(type)));
 
 const moveFacts = (m) => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`;
 
@@ -183,21 +184,28 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
 
   function buyPanel(m, party) {
     const learners = party.filter((mon) => !machineBlock(db, regionState, mon, m.slug)).map((mon) => monName(db, mon));
-    const poor = getMoney(regionState) < TM_PRICE;
+    const buyBtn = el('button', {
+      type: 'button',
+      className: 'pk-btn pk-btn-primary',
+      dataset: { pkBuyTm: m.slug },
+      onClick: () => {
+        if (onBuy(m, picker.qty())) pickingMove = null;
+        renderList();
+      },
+    });
+    const picker = qtyPicker({
+      label: `${m.nameKo} 기술머신 개수`,
+      max: () => Math.min(getMoney(regionState) / TM_PRICE, MACHINE_MAX - machineCount(regionState, m.slug)),
+      onChange: (n) => {
+        const poor = getMoney(regionState) < TM_PRICE * n;
+        buyBtn.disabled = poor;
+        buyBtn.textContent = poor ? `${formatMoney(TM_PRICE * n)} · 돈 부족` : `${formatMoney(TM_PRICE * n)} 구매`;
+      },
+    });
     return el('div', { className: 'pk-card-sub pk-stack pk-tm-buy' }, [
       el('span', { className: 'pk-xs pk-muted', text: m.descKo }),
       el('span', { className: 'pk-small', text: learners.length ? `배울 수 있는 포켓몬 · ${learners.join(', ')}` : '지금 파티에서 새로 배울 포켓몬이 없어요.' }),
-      el('button', {
-        type: 'button',
-        className: 'pk-btn pk-btn-primary',
-        dataset: { pkBuyTm: m.slug },
-        text: poor ? `${formatMoney(TM_PRICE)} · 돈 부족` : `1개 구매 · ${formatMoney(TM_PRICE)}`,
-        disabled: poor,
-        onClick: () => {
-          if (onBuy(m)) pickingMove = null;
-          renderList();
-        },
-      }),
+      el('div', { className: 'pk-item-actions' }, [picker.node, buyBtn]),
     ]);
   }
 

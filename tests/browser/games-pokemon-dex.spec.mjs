@@ -132,7 +132,7 @@ test('획득처 안내: 빈 곳이 없고, 적힌 장소가 모두 실제로 있
   const bad = [];
   for (const key of Object.keys(species)) {
     for (const line of habitatLines(db, {}, key)) {
-      if (/획득처 없음|undefined|null/.test(line)) bad.push(`${nameOf(key)}: ${line}`);
+      if (/미발견|undefined|null/.test(line)) bad.push(`${nameOf(key)}: ${line}`);
       const [kind, rest = ''] = line.split(' · ');
       if (['진화', '폼 체인지'].includes(kind) || kind.startsWith('달콤한꿀')) continue;
       if (![...places].some((p) => p && line.includes(p))) bad.push(`${nameOf(key)}: 모르는 장소 — ${kind} · ${rest}`);

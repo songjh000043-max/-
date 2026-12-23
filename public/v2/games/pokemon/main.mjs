@@ -96,6 +96,8 @@ import { createFrontierFeature } from './ui/frontier.mjs';
 import { createBattlezoneFeature } from './ui/battlezone.mjs';
 import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
+import { createAmityFeature } from './ui/amity.mjs';
+import { itemNameKo } from './engine/item_sources.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
@@ -848,7 +850,7 @@ export async function mount(host, api) {
       for (const r of unlocked.rewards) {
         if (!r?.slug) continue;
         const qty = Math.max(1, Math.floor(Number(r.qty) || 1));
-        announce(gotItemLine(db.items[r.slug]?.nameKo || r.slug, qty), { item: r.slug });
+        announce(gotItemLine(itemNameKo(db, r.slug), qty), { item: r.slug });
       }
     }
     for (const gift of unlocked.gifts || []) announce(gift.msg);
@@ -2527,8 +2529,8 @@ export async function mount(host, api) {
           if (res.ok) {
             await persist();
             updateHeader();
-            reopenIfOpen('shop', openShop);
           }
+          return res;
         },
         onSell: async (slug, qty) => {
           const res = sellItem(db, rs, slug, qty);
@@ -2536,8 +2538,8 @@ export async function mount(host, api) {
           if (res.ok) {
             await persist();
             updateHeader();
-            reopenIfOpen('shop', openShop);
           }
+          return res;
         },
         onClose: closeModal,
       }),
@@ -3001,7 +3003,7 @@ export async function mount(host, api) {
     startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
   };
   for (const create of [createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature]) features.push(create(featureCtx));
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange

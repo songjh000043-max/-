@@ -80,7 +80,7 @@ export function nextDexTargets(db, rs, linesOf, n = 3) {
   all.forEach((key, order) => {
     const sp = db.pokedex.species[key];
     if (!sp || caught.has(key)) return;
-    const lines = linesOf(key).filter((line) => !line.includes('획득처 없음'));
+    const lines = linesOf(key).filter((line) => line !== '미발견');
     if (!lines.length) return;
     const wild = lines.find((line) => line.startsWith('야생 · '));
     const rank = (sp.isLegendary || sp.isMythical ? 8 : 0) + (wild ? 0 : 2) + (seen.has(key) ? 0 : 1);

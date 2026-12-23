@@ -15,14 +15,17 @@ export function machineCount(rs, slug) {
   return Number(rs.bag?.['tm-' + slug] || 0);
 }
 
-export function buyMachine(db, rs, slug) {
+export const MACHINE_MAX = 999;
+
+export function buyMachine(db, rs, slug, count = 1) {
   if (!machineCatalog(db).has(slug)) return { ok: false, reason: '판매하지 않는 기술이에요.' };
-  if (!(rs.money >= TM_PRICE)) return { ok: false, reason: '돈이 부족해요.' };
+  if (!Number.isInteger(count) || count < 1) return { ok: false, reason: '구매 수량은 1개 이상이어야 해요.' };
+  if (!(rs.money >= TM_PRICE * count)) return { ok: false, reason: '돈이 부족해요.' };
   const qty = machineCount(rs, slug);
-  if (qty >= 999) return { ok: false, reason: '더 이상 담을 수 없어요.' };
-  rs.money -= TM_PRICE;
+  if (qty + count > MACHINE_MAX) return { ok: false, reason: '더 이상 담을 수 없어요.' };
+  rs.money -= TM_PRICE * count;
   rs.bag ??= {};
-  rs.bag['tm-' + slug] = qty + 1;
+  rs.bag['tm-' + slug] = qty + count;
   return { ok: true };
 }
 

@@ -574,7 +574,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(shopModal).toBeVisible();
   await expect(shopModal).toContainText('프레미어볼');
   const ballRow = shopModal.locator('.pk-item-row').filter({ hasText: '몬스터볼' }).first();
-  await ballRow.locator('.pk-qty-btn', { hasText: '10' }).click();
+  await ballRow.locator('[data-pk-qty="input"]').fill('10');
   await ballRow.locator('button.pk-btn-primary').click();
   await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.bag['poke-ball'])).toBeGreaterThanOrEqual(15);
   const afterBuy = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.bag);

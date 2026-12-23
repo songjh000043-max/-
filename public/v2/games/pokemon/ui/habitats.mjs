@@ -111,5 +111,5 @@ export function habitatLines(db, regionState, key) {
       : regionState?.championCleared && regionState.roamers?.[key] ? '이벤트 완료, 야생에서 출현 중' : '이벤트 후 야생에서 출현';
     result.push(`떠돌이 · ${stage.locationKo} ${status} (Lv.${stage.roamer.level})`);
   }
-  return result.length ? result : ['신오지방에서 확인된 획득처 없음'];
+  return result.length ? result : ['미발견'];
 }

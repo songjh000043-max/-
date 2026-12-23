@@ -126,9 +126,11 @@ export function useGracidea(db, rs, mon, hour = new Date().getHours()) {
   return { ok: true, msg: `쉐이미가 ${withJosa(to.formKo, '으로', '로')} 모습을 바꿨다!` };
 }
 
+export const GRACIDEA = 'gracidea';
+
 /** The flower shop hands over the Gracidea to a trainer who brings Shaymin along. */
 export function claimGracidea(rs) {
-  if (rs?.bag?.gracidea > 0 || !(rs?.party || []).some(isShaymin)) return false;
-  rs.bag = { ...(rs.bag || {}), gracidea: 1 };
+  if (rs?.bag?.[GRACIDEA] > 0 || !(rs?.party || []).some(isShaymin)) return false;
+  rs.bag = { ...(rs.bag || {}), [GRACIDEA]: 1 };
   return true;
 }

@@ -500,8 +500,9 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   const { errors, visit, region, fits } = await boot(page);
   await visit('side_floaroma_meadow');
   await page.locator('[data-pk-facility="honey_shop"]').click();
-  await page.locator('[data-pk-honey-buy="10"]').click();
-  await page.locator('[data-pk-honey-buy="1"]').click();
+  const honeyRow = page.locator('[data-pk-fac-item="honey"]');
+  await honeyRow.locator('[data-pk-qty="input"]').fill('11');
+  await honeyRow.locator('[data-pk-fac-buy="honey"]').click();
   expect(await region()).toMatchObject({ money: 3900, bag: { honey: 11 } });
   await fits('.pk-modal', 'honey-shop');
   await page.locator('[data-pk-honey="list"]').click();

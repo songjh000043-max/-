@@ -402,6 +402,14 @@ function migrateStoryLayout(merged, raw) {
   splitGalacticScenes(merged);
 }
 
+/** Saves whose lab presents came before the Exp. Share was one of them: it is theirs, and switched on. */
+function giveExpShare(merged) {
+  const lab = 'ch01_sandgem_lab';
+  const given = merged.completedStages.includes(lab) || merged.stageProgressMemo[lab]?.rewardClaimed === true
+    || (merged.stageId === lab && merged.stageProgress.rewardClaimed === true);
+  if (given && !(Number(merged.bag['exp-share']) > 0)) merged.bag['exp-share'] = 1;
+}
+
 /** Trainers that joined a stage in rev 4: `[count before, count now, how many of them stand in front]`. */
 const JOINED_TRAINERS = {
   ch03_route_204: [5, 7, 0], ch03_valley_windworks: [2, 3, 1], ch09_iron_island: [5, 6, 0], ch10_lake_valor: [1, 3, 0],
@@ -603,6 +611,8 @@ function mergeRegionState(regionId, raw) {
     oldProgress.afterDialogueIdx = 3;
   }
   migrateStoryLayout(merged, raw);
+  giveExpShare(merged);
+  if (merged.expShareOff !== true) delete merged.expShareOff;
   // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
   if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {
     merged.stageProgress.wildSteps = Math.max(0, Math.floor(Number(raw.stageProgress.wildWins) || 0));

@@ -260,7 +260,8 @@
    "facilities": [
     "center",
     "name_rater",
-    "bebe"
+    "bebe",
+    "amity_square"
    ],
    "mints": [
     "timid-mint",
@@ -3698,6 +3699,79 @@
    "hideLocked": true
   }
  ],
+ "amitySquare": {
+  "nameKo": "상호교류광장",
+  "allowed": [
+   "25",
+   "35",
+   "54",
+   "387",
+   "388",
+   "389",
+   "390",
+   "391",
+   "392",
+   "393",
+   "394",
+   "395",
+   "417",
+   "425",
+   "427",
+   "440"
+  ],
+  "spots": [
+   {
+    "id": "flowers",
+    "nameKo": "입구 꽃길",
+    "x": 12,
+    "lineKo": "꽃향기를 맡으며 신이 났다!"
+   },
+   {
+    "id": "west_hut",
+    "nameKo": "서쪽 오두막",
+    "x": 30,
+    "lineKo": "오두막 둘레를 한 바퀴 돌았다!",
+    "item": {
+     "id": "amity_f1",
+     "item": "tm-attract",
+     "qty": 1
+    }
+   },
+   {
+    "id": "ruins",
+    "nameKo": "가운데 유적",
+    "x": 50,
+    "lineKo": "오래된 돌기둥을 신기하게 올려다본다.",
+    "item": {
+     "id": "amity_f2",
+     "item": "spooky-plate",
+     "qty": 1
+    }
+   },
+   {
+    "id": "east_hut",
+    "nameKo": "동쪽 오두막",
+    "x": 70,
+    "lineKo": "창문에 비친 제 모습을 보고 놀랐다!",
+    "item": {
+     "id": "amity_f3",
+     "item": "tm-secret-power",
+     "qty": 1
+    }
+   },
+   {
+    "id": "steps",
+    "nameKo": "돌계단 위",
+    "x": 88,
+    "lineKo": "광장이 한눈에 보여 뿌듯한 모양이다!",
+    "item": {
+     "id": "amity_f4",
+     "item": "amulet-coin",
+     "qty": 1
+    }
+   }
+  ]
+ },
  "questItems": {
   "ch11_route_216_217": {
    "id": "regi_ice",

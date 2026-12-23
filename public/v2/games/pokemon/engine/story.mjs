@@ -13,11 +13,13 @@ import {
   applyEvoItem,
   applyLevelUpStatsAndMoves,
   createMon,
+  evTotal,
   expForLevel,
   getLevelUpEvolutionCandidates,
   getUsableEvoTargets,
   healParty,
   learnOrReplaceMove,
+  resetEvs,
   statNature,
 } from './pokemon.mjs';
 import {
@@ -1183,6 +1185,9 @@ export function getTownMints(db, town) {
   return (town?.mints || []).filter((slug) => db?.items?.[slug]).map((slug) => ({ slug, price: db.items[slug].buyPrice }));
 }
 
+/** Friendly Shop bonus: one free `gives` for every `per` of `buys`. */
+export const MART_BONUS = Object.freeze({ buys: 'poke-ball', per: 10, gives: 'premier-ball' });
+
 export function buyItem(db, regionState, itemSlug, qty = 1) {
   const count = Math.floor(qty);
   if (!Number.isFinite(count) || count <= 0) {
@@ -1211,10 +1216,10 @@ export function buyItem(db, regionState, itemSlug, qty = 1) {
 
   let bonusQty = 0;
   let bonusItem = null;
-  if (itemSlug === 'poke-ball' && count >= 10) {
-    bonusQty = Math.floor(count / 10);
-    bonusItem = 'premier-ball';
-    addBagItem(regionState, 'premier-ball', bonusQty);
+  if (itemSlug === MART_BONUS.buys && count >= MART_BONUS.per) {
+    bonusQty = Math.floor(count / MART_BONUS.per);
+    bonusItem = MART_BONUS.gives;
+    addBagItem(regionState, bonusItem, bonusQty);
   }
 
   return {
@@ -1324,6 +1329,15 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
     consumeBagItem(regionState, itemSlug, 1);
     return { ok: true, msg: `${mon.nickname}의 능력이 ${item.nameKo}의 효과로 달라졌다!` };
+  }
+
+  // Fresh-Start Mochi
+  if (item.evReset) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    if (!evTotal(mon)) return { ok: false, msg: `${mon.nickname}의 노력치는 이미 모두 0이에요.` };
+    resetEvs(db, mon);
+    consumeBagItem(regionState, itemSlug, 1);
+    return { ok: true, msg: `${mon.nickname}의 노력치가 모두 0으로 돌아갔다!` };
   }
 
   // Vitamins (+10 EV)
@@ -1717,6 +1731,8 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
 const ROAMER_RATE = 0.08;
 const ROAMER_FLEE_RATE = 0.35;
 const QUEST_ITEM_RATE = 0.5;
+/** Found now and then on a road whose hidden items are all taken. */
+export const BONUS_HIDDEN_ITEMS = Object.freeze(['oran-berry', 'heart-scale']);
 
 function startRoamer(db, rs, stage) {
   const { key, level } = stage.roamer;
@@ -1970,7 +1986,7 @@ export function rollHiddenRoadItem(db, world, regionState, stageId, rng = Math.r
     return itemGrant(db, next, { hidden: true, bonus: false });
   }
   if (rng() >= 0.1) return null;
-  const slug = rng() < 0.5 ? 'oran-berry' : 'heart-scale';
+  const slug = BONUS_HIDDEN_ITEMS[rng() < 0.5 ? 0 : 1];
   if (!db?.items?.[slug]) return null;
   addBagItem(rs, slug, 1);
   return { id: null, slug, qty: 1, nameKo: db.items[slug].nameKo || slug, labelKo: '숨은 도구', hidden: true, bonus: true };

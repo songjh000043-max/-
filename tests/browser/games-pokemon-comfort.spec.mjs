@@ -8,7 +8,7 @@ const db = Object.fromEntries(['pokedex', 'moves'].map(name =>
 test('기술머신은 구매와 학습 성공 시에만 돈과 수량을 차감한다', () => {
   const mon = { key: '133', moves: [] };
   const rs = { money: 2000, party: [mon], bag: {} };
-  expect(machineCatalog(db).size).toBe(135);
+  expect(machineCatalog(db).size).toBe(136);
   expect(buyMachine(db, rs, 'splash').ok).toBe(false);
   expect(teachMachine(db, rs, mon, 'dig').ok).toBe(false);
   expect(buyMachine(db, rs, 'dig').ok).toBe(true);
@@ -108,12 +108,13 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   expect(rs.party[0].moves[0].slug).toBe('dig');
 });
 
-test('도감에서 발견한 종에게만 획득처와 발견한 이로치 표시', async ({ page }) => {
+test('도감은 못 만난 종도 획득처를 보여 주고, 이로치는 발견한 종만 표시', async ({ page }) => {
   await game(page);
   await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
   const place = page.locator('.pk-dexx-habitat');
   await page.locator('[data-pk-dex-key="387"]').click();
-  await expect(place).toContainText('발견하면');
+  await expect(place).toContainText('스타팅');
+  await expect(page.locator('[data-pk-dex="shiny"]')).toHaveCount(0);
   await page.locator('[data-pk-dex-key="399"]').click();
   await expect(place).toContainText('202번도로');
   await expect(page.locator('[data-pk-dex="shiny"]')).toHaveCount(0);
