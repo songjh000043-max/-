@@ -2373,6 +2373,12 @@
     "kind": "route"
    },
    {
+    "to": "pg_victory_road_marley",
+    "labelKo": "챔피언로드 안쪽",
+    "direction": "south",
+    "kind": "route"
+   },
+   {
     "to": "ch17_e4_aaron",
     "labelKo": "포켓몬리그",
     "direction": "west",

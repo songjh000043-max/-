@@ -934,7 +934,13 @@ test('화면: 대표 카드 → 파트너 타워 → 새로고침 → 7연승 �
   await fr('mode', 'partner').click();
   await expect(fr('partner')).toHaveCount(5);
   await expect(fr('reason')).toContainText('파트너');
+  // Who walked with the player before greets them as a friend; the others say who they are.
+  const walked = new Set((await g.region()).completedStages);
+  await fr('partner', 'mira').click();
+  await expect(fr('partner-say', 'mira')).toContainText(walked.has('ch05_wayward_cave') ? '길도 안 잃고' : '미루는 미루예요');
   await fr('partner', 'buck').click();
+  await expect(fr('partner-say', 'buck')).toContainText(walked.has('pg_stark_mountain') ? '하드마운틴 때처럼' : '난 맥');
+  await expect(fr('partner-say', 'buck')).not.toContainText('{');
   await fr('pick', 0).click();
   await fr('pick', 1).click();
   await expect(fr('reason')).toHaveCount(0);

@@ -163,7 +163,7 @@ for (const [label, ring] of [['시계 방향', RING], ['반대 방향', [...RING
 test('어느 길로 들어와도 막다른 상태가 없고, 저장을 거쳐도 들어온 쪽을 기억한다', () => {
   for (const [from, gates] of Object.entries(w.gates)) {
     for (const g of gates.filter((x) => NAMES[x.to])) {
-      const rs = normalizeRegionState(start(from, { completedStages: [...upToChampion, 'pg_fight_area', from] }));
+      const rs = normalizeRegionState(start(from, { completedStages: [...upToChampion, 'pg_fight_area', from, ...(g.after ? [g.after] : [])] }));
       expect(story.travelThroughGate(db, w, rs, g.to), `${from}→${g.to}`).toMatchObject({ ok: true });
       const live = normalizeRegionState(JSON.parse(JSON.stringify(rs)));
       const open = story.getStageGates(db, w, live, live.stageId).filter((x) => x.unlocked);
@@ -177,7 +177,7 @@ test('어느 길로 들어와도 막다른 상태가 없고, 저장을 거쳐도
 
 test('챔피언이 되기 전에는 배틀존 도로와 224번도로가 잠기고, 개발자 모드는 전부 연다', () => {
   const before = upToChampion.filter((id) => id !== CHAMPION);
-  for (const [stageId, to] of [['ch16_victory_road', 'bz_route_224'], ['pg_fight_area', 'bz_route_225'], ['pg_fight_area', 'bz_route_230']]) {
+  for (const [stageId, to] of [['ch16_victory_road', 'pg_victory_road_marley'], ['pg_fight_area', 'bz_route_225'], ['pg_fight_area', 'bz_route_230']]) {
     const rs = start(stageId, { championCleared: false, completedStages: [...before] });
     expect(gateTo(rs, to)).toMatchObject({ unlocked: false, lockReasonKo: '챔피언이 되면 열려요' });
     expect(story.getStageGates(db, w, rs, stageId, true).every((g) => g.unlocked)).toBe(true);
@@ -186,6 +186,9 @@ test('챔피언이 되기 전에는 배틀존 도로와 224번도로가 잠기�
   }
   for (const id of ['ch16_victory_road', 'ch17_e4_aaron', CHAMPION]) {
     const rs = start(id);
+    // Route 224 lies behind the inner Victory Road: that comes first, once.
+    expect(story.travelThroughGate(db, w, rs, 'bz_route_224').ok, id).toBe(false);
+    rs.completedStages.push('pg_victory_road_marley');
     expect(story.travelThroughGate(db, w, rs, 'bz_route_224').ok, id).toBe(true);
     expect(story.travelThroughGate(db, w, rs, 'ch16_victory_road').ok).toBe(true);
   }
