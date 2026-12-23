@@ -5,7 +5,9 @@ import {hash,validate} from './model.mjs';
 // The list of pieces (manifest) is ~190 bytes a piece; one document holds ~4700 — a longer list is stored in pieces itself (packManifest).
 // 2026-12-22 (Osmosis 1884장 · 사진 4700개+ → '사진 목록이 너무 깁니다'): the photo list is stored in pieces when it is long (packManifest),
 // so neither the list's size nor 5000 pieces caps the library any more — 20000 pieces, 450MB.
-export const PART_LIMIT=300000,BIG_PART=900000,BIG_AT=1000000,MAX_BYTES=450*1024*1024,MAX_PARTS=20000,MANIFEST_MAX=900000,INDEX_AT=600000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
+// 2026-12-23: 450 → 700MB (snapshots share the live photos, remote.mjs). The project's free 1GiB also holds the shared drive, the snapshots' text
+// and other accounts, so this is about the end without paying. firestore.rules has the same number (734003200).
+export const PART_LIMIT=300000,BIG_PART=900000,BIG_AT=1000000,MAX_BYTES=700*1024*1024,MAX_PARTS=20000,MANIFEST_MAX=900000,INDEX_AT=600000,MAX_WRITE_BYTES=6*1024*1024,MAX_WRITES=450;
 const bytes=x=>new TextEncoder().encode(x).length;
 const sections=['folders','decks','cards','ratings','events','trash','settings'];
 const ASCII=/^[\x00-\x7f]*$/;
@@ -124,4 +126,30 @@ export async function manifestDigest(m){
  if(!m)return null;refsOf(m);
  const content=a=>a.map(r=>[r.hash,r.size]);
  return hash(JSON.stringify([sections.map(k=>content(m.sections[k])),Object.keys(m.media).sort().map(k=>[k,content(m.media[k])])]))
+}
+// The backup file. One string cannot be longer than ~512MB in Chrome, so a big library is written photo by photo (the same text as
+// JSON.stringify(state,null,2)) and read back the same way (2026-12-23, with the 700MB limit).
+export function backupBlob(state){
+ const {media={},...rest}=state,ids=Object.keys(media),text=JSON.stringify({...rest,media:{}},null,2);
+ if(!ids.length)return new Blob([text],{type:'application/json'});
+ const head=text.slice(0,text.lastIndexOf('{}')),out=[head+'{\n'];
+ ids.forEach((k,i)=>out.push(new Blob(['    '+JSON.stringify(k)+': '+JSON.stringify(media[k],null,2).replace(/\n/g,'\n    ')+(i<ids.length-1?',':'')+'\n'])));
+ out.push('  }\n}');return new Blob(out,{type:'application/json'})
+}
+export const BIG_FILE=300*1024*1024;
+export async function readBackup(file,{bigAt=BIG_FILE}={}){
+ if(file.size<bigAt)return JSON.parse(await file.text());
+ // line by line: everything but the photo list is one JSON text, each photo ("    "id": { … }") another
+ const rest=[],media={};let mode='',entry=[],tail=[];
+ const line=l=>{
+  if(!mode){if(/^  "media": \{\s*$/.test(l)){mode='media';rest.push('  "media": {}')}else rest.push(l);return}
+  if(mode==='media'){if(/^  \},?\s*$/.test(l)){rest[rest.length-1]+=l.trim().slice(1);mode='done';return}
+   entry.push(l);if(/^    \},?\s*$/.test(l)||/^    ".*[\]}"0-9a-z],?\s*$/.test(l)&&entry.length===1){Object.assign(media,JSON.parse('{'+entry.join('').trimEnd().replace(/,$/,'')+'}'));entry=[]}return}
+  rest.push(l)};
+ const reader=file.stream().getReader(),dec=new TextDecoder();
+ const feed=t=>{let i=0,j;while((j=t.indexOf('\n',i))>=0){tail.push(t.slice(i,j));line(tail.join(''));tail=[];i=j+1}if(i<t.length)tail.push(t.slice(i))};
+ for(;;){const {done,value}=await reader.read();if(done)break;feed(dec.decode(value,{stream:true}))}
+ feed(dec.decode());if(tail.length)line(tail.join(''));
+ if(mode==='media'||entry.length)throw Error('백업 파일이 중간에 끊겼습니다.');
+ const state=JSON.parse(rest.join('\n'));if(mode)state.media=media;return state
 }
