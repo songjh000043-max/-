@@ -36,6 +36,7 @@ import {
   statValue,
   typeIcon,
 } from './menu_kit.mjs';
+import { playLearn } from './pt_learn.mjs';
 import { askHeldSwap, monStatus, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 
 const MARKS_ART = `url("${assetUrl('ui/pc/marks.png')}")`;
@@ -222,7 +223,7 @@ function eggDetail(db, mon, whereKo) {
  * 포켓몬 상세 — everything on one page, no tabs. Left: portrait, number, types, markings, held item, EXP, nature,
  * friendship, ribbons. Right: stats (종족값 · 실수치 · IV · EV), ability, draggable moves with the move reminder.
  * Edits go straight to `regionState` through `loc` (party / box); `onEdited(msg)` saves and repaints,
- * `onRefuse(reason)` reports a refusal, `onAsk(question)` shows the swap question of `askHeldSwap`. Bank Pokémon and `canEdit: false` are read only.
+ * `onLearned({ forgot, learned })` plays the scene of a recalled move, `onRefuse(reason)` reports a refusal, `onAsk(question)` shows the swap question of `askHeldSwap`. Bank Pokémon and `canEdit: false` are read only.
  * An egg shows only its art and how far it is from hatching.
  */
 export function renderPokemonDetail(db, regionState, mon, {
@@ -233,6 +234,7 @@ export function renderPokemonDetail(db, regionState, mon, {
   giving = false,
   onToggleGiving,
   reminding = null,
+  onLearned,
   onReminding,
   onEdited,
   onRefuse,
@@ -323,21 +325,21 @@ export function renderPokemonDetail(db, regionState, mon, {
       : [el('p', { text: '가방에 건네줄 도구가 없어요.' })]) : null,
   ]));
 
-  // 기술 떠올리기: any level-up move up to now, free, right where the moves are.
+  // 기술 떠올리기: any level-up move up to now for one Heart Scale, right where the moves are.
+  const scales = Number(rs.bag?.['heart-scale'] || 0);
   const pastMoves = editable ? getLearnablePastMoves(db, mon) : [];
   const swapping = reminding?.slug ? pastMoves.find((m) => m.slug === reminding.slug) : null;
   const remind = (slug, replaceIdx) => {
-    const res = remindMove(db, rs, loc, slug, replaceIdx, { payWith: 'free' });
+    const res = remindMove(db, rs, loc, slug, replaceIdx);
     if (!res.ok) {
       refuse(res.reason);
       return;
     }
-    onReminding?.({});
-    onEdited?.(res.msg);
+    onLearned?.({ forgot: res.replaced, learned: res.learned });
   };
-  const moveChoice = (slug, note, data, onClick) => {
+  const moveChoice = (slug, note, data, onClick, disabled = false) => {
     const info = getMove(db, slug);
-    return el('button', { type: 'button', className: 'pk-mdv-pick', title: info?.descKo || '', dataset: data, onClick }, [
+    return el('button', { type: 'button', className: 'pk-mdv-pick', title: info?.descKo || '', disabled, dataset: data, onClick }, [
       el('span', { className: 'pk-mvrow-kind' }, [info?.type ? ptType(db, info.type) : null, ptCategory(info?.category)]),
       el('strong', { text: info?.nameKo || slug }),
       el('span', { text: note(info) }),
@@ -350,6 +352,10 @@ export function renderPokemonDetail(db, regionState, mon, {
       dataset: { pkDetail: 'remind' },
       onClick: () => onReminding?.(reminding ? null : {}),
     }),
+    reminding && !swapping && pastMoves.length ? el('p', { className: 'pk-mdv-scales', dataset: { pkScales: scales } }, [
+      itemImg(getItem(db, 'heart-scale'), 24),
+      scales ? `하트비늘 한 개로 기술 하나를 떠올려요. 지금 ${scales}개 있어요.` : '하트비늘이 있어야 떠올릴 수 있어요. 얻는 곳은 도구 도감에 나와요.',
+    ]) : null,
     swapping ? el('div', { className: 'pk-mdv-forget' }, [
       el('strong', { text: `${withJosa(swapping.nameKo, '을', '를')} 배우려면 무엇을 잊을까요?` }),
       ptButton('다시 고르기', { onClick: () => onReminding?.({}) }),
@@ -358,7 +364,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       () => remind(swapping.slug, i)))) : null,
     reminding && !swapping ? el('div', { className: 'pk-mdv-picks' }, pastMoves.length
       ? pastMoves.map((m) => moveChoice(m.slug, (info) => `${m.level ? `Lv.${m.level}` : '진화 기술'} · 위력 ${info?.power || '-'}`, { pkRemind: m.slug },
-        () => ((mon.moves || []).length < 4 ? remind(m.slug, null) : onReminding?.({ slug: m.slug }))))
+        () => ((mon.moves || []).length < 4 ? remind(m.slug, null) : onReminding?.({ slug: m.slug })), !scales))
       : [el('p', { text: '떠올릴 수 있는 기술을 모두 알고 있어요.' })]) : null,
   ]) : null;
 
@@ -475,6 +481,16 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
         onReminding: (next) => {
           reminding = next;
           paint();
+        },
+        onLearned: (moves) => {
+          reminding = {};
+          onChange?.();
+          const veil = el('div', { className: 'pk-mdv-veil', onClick: () => veil.firstElementChild?.click() });
+          layer.append(veil);
+          playLearn(veil, db, mon, moves).then(() => {
+            veil.remove();
+            paint();
+          });
         },
         onEdited: (msg, { repaint = true } = {}) => {
           onChange?.();

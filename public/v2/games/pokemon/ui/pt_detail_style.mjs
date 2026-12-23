@@ -18,6 +18,9 @@ export const PT_DETAIL_CSS = String.raw`
   padding: 10px;
   background: rgba(12, 24, 32, 0.6);
 }
+/* The scene of a recalled move: a window of its own over the detail */
+.game-host[data-game="pokemon"] .pk-mdv-veil { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(12, 24, 32, 0.6); }
+.game-host[data-game="pokemon"] .pk-mdv-veil > .pk-learn { position: relative; inset: auto; width: min(520px, calc(100% - 20px)); height: min(400px, calc(100% - 20px)); border-radius: 16px; }
 .game-host[data-game="pokemon"] .pk-pkd-layer > .pk-notice { z-index: 6; }
 .game-host[data-game="pokemon"] .pk-pkd-layer.pk-pcx-layer > .pk-pcx-layer-card {
   container-type: inline-size;
@@ -234,6 +237,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
 /* Move reminder */
 .game-host[data-game="pokemon"] .pk-mdv-remind { display: grid; gap: 6px; padding: 8px; border-top: 1px solid var(--line2); }
 .game-host[data-game="pokemon"] .pk-mdv-remind > .pk-pt-btn { justify-self: start; }
+.game-host[data-game="pokemon"] .pk-mdv-scales { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.game-host[data-game="pokemon"] .pk-mdv-scales > img { flex: none; }
 .game-host[data-game="pokemon"] .pk-mdv-forget { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
 .game-host[data-game="pokemon"] .pk-mdv-forget > .pk-pt-btn { flex: none; }
 .game-host[data-game="pokemon"] .pk-mdv-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
@@ -256,11 +261,12 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
   text-align: left;
   touch-action: manipulation;
 }
+.game-host[data-game="pokemon"] .pk-mdv-pick:disabled { cursor: default; opacity: 0.55; }
 .game-host[data-game="pokemon"] .pk-mdv-pick > .pk-mvrow-kind { grid-row: 1 / 3; }
 .game-host[data-game="pokemon"] .pk-mdv-pick > strong { font-size: 14px; }
 .game-host[data-game="pokemon"] .pk-mdv-pick > span:last-child { color: #485058; font-size: 12px; }
 @media (hover: hover) {
-  .game-host[data-game="pokemon"] :is(.pk-mdv-pick, .pk-mdv-bagrow):hover { background: #e4f4f8; }
+  .game-host[data-game="pokemon"] :is(.pk-mdv-pick, .pk-mdv-bagrow):hover:not(:disabled) { background: #e4f4f8; }
   .game-host[data-game="pokemon"] .pk-mdv-mark:not(.is-on, :disabled):hover { background: #fff; color: #485058; }
 }
 

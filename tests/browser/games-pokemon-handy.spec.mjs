@@ -36,18 +36,23 @@ test('성격 민트 21종: 능력만 바뀌고 원래 성격은 남으며, 마�
   expect(mon.stats).toEqual(before);
 });
 
-test('기술 떠올리기: 돈이 들지 않고, 쓴 PP를 다시 채우는 데 쓸 수 없다', () => {
+test('기술 떠올리기: 하트비늘 한 개가 들고, 없거나 배틀 중이면 못 한다', () => {
   const rs = createEmptyRegionState('sinnoh');
   const mon = createMon(db, '445', 80);
-  Object.assign(rs, { party: [mon], money: 0 });
+  const at = { area: 'party', idx: 0 };
+  Object.assign(rs, { party: [mon], money: 90000, bag: {} });
   const [past] = story.getLearnablePastMoves(db, mon);
-  mon.moves[0].pp = 0;
-  expect(story.remindMove(db, rs, { area: 'party', idx: 0 }, past.slug, null, { payWith: 'free' }).ok).toBe(false);
-  expect(story.remindMove(db, rs, { area: 'party', idx: 0 }, past.slug, 0, { payWith: 'free' }).ok).toBe(true);
-  expect(mon.moves[0]).toMatchObject({ slug: past.slug, pp: 0 });
+  const first = mon.moves[0].slug;
+  expect(story.remindMove(db, rs, at, past.slug, 0).reason).toContain('하트비늘이 없어요');
+  expect(mon.moves[0].slug).toBe(first);
+  rs.bag['heart-scale'] = 2;
+  expect(story.remindMove(db, rs, at, past.slug, null).ok).toBe(false);
+  expect(rs.bag['heart-scale']).toBe(2);
+  expect(story.remindMove(db, rs, at, past.slug, 0)).toMatchObject({ ok: true, learned: past.slug, replaced: first });
+  expect([mon.moves[0].slug, rs.bag['heart-scale'], rs.money]).toEqual([past.slug, 1, 90000]);
   rs.activeBattle = { outcome: null };
   const [next] = story.getLearnablePastMoves(db, mon);
-  expect(story.remindMove(db, rs, { area: 'party', idx: 0 }, next.slug, 0, { payWith: 'free' }).reason).toContain('배틀이 끝난 뒤');
+  expect(story.remindMove(db, rs, at, next.slug, 0).reason).toContain('배틀이 끝난 뒤');
 });
 
 async function open(page, patch) {
@@ -82,7 +87,7 @@ const shot = async (page, name) => {
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
   test(`화면(${label}): 가이드 화살표, 도로 타운맵, 최근 도구, 기술 떠올리기, 민트 매장`, async ({ page }) => {
     await page.setViewportSize(size);
-    await open(page, { stageId: 'ch02_route_203', bag: { 'rare-candy': 5, potion: 3, 'jolly-mint': 1 } });
+    await open(page, { stageId: 'ch02_route_203', bag: { 'rare-candy': 5, potion: 3, 'jolly-mint': 1, 'heart-scale': 1 } });
     // Road = the region map with the player on it.
     await expect(page.locator('.pk-town-map')).toBeVisible();
     await expect(page.locator('.pk-town-map')).toHaveAttribute('data-pk-town-map-id', 'ROUTE_203');
@@ -117,7 +122,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await bag.locator('.pk-bagx-picker .pk-target-card').nth(1).click();
     await expect.poll(async () => (await region(page)).bag['rare-candy']).toBe(3);
     await page.locator('[data-pk-close]').first().click();
-    // PC: a forgotten move comes back for free.
+    // PC: a forgotten move comes back for a Heart Scale.
     await page.locator('[data-menu="pc"]').click();
     const pc = page.locator('[data-pk-modal="pc-box"]');
     await pc.locator('[data-pk-drop-area="party"]').first().click();
@@ -129,7 +134,10 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await first.click();
     await page.locator('[data-pk-forget="0"]').click();
     await expect.poll(async () => (await region(page)).party[0].moves[0].slug).toBe(slug);
-    expect((await region(page)).money).toBe(90000);
+    const after = await region(page);
+    expect([after.money, after.bag['heart-scale']]).toEqual([90000, undefined]);
+    await expect(page.locator('[data-pk-learn]')).toHaveCount(0);
+    await expect(page.locator('[data-pk-scales="0"]')).toBeVisible();
     await shot(page, `remind-done-${label}`);
   });
 }

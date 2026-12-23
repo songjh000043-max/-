@@ -2458,7 +2458,6 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
 /* ------------------------------------------------------------------ */
 
 const NICKNAME_MAX = 10;
-const MOVE_REMINDER_PRICE = 2000;
 const MASSAGE_HAPPINESS = 10;
 const FOSSIL_LEVEL = 20;
 const FOSSIL_SPECIES = Object.freeze({ 'skull-fossil': '408', 'armor-fossil': '410' });
@@ -2564,35 +2563,23 @@ export function getLearnablePastMoves(db, mon) {
 }
 
 /**
- * Pastoria move reminder: teaches a forgotten level-up move for one Heart Scale, or 2,000 money without one
- * (`opts.payWith`: 'heart-scale' | 'money' | 'free', the last for the Pokémon's own detail view in the PC / party). `replaceIdx` is needed when the Pokémon knows four moves.
+ * Move reminder: teaches a forgotten level-up move for one Heart Scale, at the 기술 매니아 of Pastoria and from the
+ * Pokémon's own detail view alike. `replaceIdx` is needed when the Pokémon knows four moves.
  */
-export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null, opts = {}) {
+export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null) {
   const rs = regionState;
   const mon = getMonAt(rs, loc);
   if (!mon || mon.isEgg) return { ok: false, reason: '기술을 떠올릴 포켓몬을 선택해 주세요.' };
   if (!getLearnablePastMoves(db, mon).some((m) => m.slug === moveSlug)) {
     return { ok: false, reason: '그 기술은 떠올릴 수 없어요.' };
   }
-  const hasScale = (rs.bag?.['heart-scale'] || 0) > 0;
-  const payWith = opts.payWith || (hasScale ? 'heart-scale' : 'money');
-  if (payWith === 'heart-scale' && !hasScale) return { ok: false, reason: '하트비늘이 없어요.' };
-  if (payWith === 'money' && (rs.money || 0) < MOVE_REMINDER_PRICE) {
-    return { ok: false, reason: `돈이 부족해요. (필요: ${MOVE_REMINDER_PRICE.toLocaleString()}원)` };
-  }
-  if (payWith === 'free' && rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };
-  const slotIdx = (mon.moves || []).length >= 4 ? replaceIdx : null;
-  const old = slotIdx == null ? null : mon.moves[slotIdx];
-  const res = learnOrReplaceMove(db, mon, moveSlug, slotIdx);
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };
+  if (!(rs.bag?.['heart-scale'] > 0)) return { ok: false, reason: '하트비늘이 없어요.' };
+  const res = learnOrReplaceMove(db, mon, moveSlug, (mon.moves || []).length >= 4 ? replaceIdx : null);
   if (!res.ok) return res;
-  if (payWith === 'free') {
-    // Swapping moves back and forth must not refill spent PP.
-    const slot = mon.moves.find((m) => m.slug === moveSlug);
-    if (old?.maxPp > 0) slot.pp = Math.floor((slot.maxPp * old.pp) / old.maxPp);
-  } else if (payWith === 'heart-scale') consumeBagItem(rs, 'heart-scale', 1);
-  else rs.money -= MOVE_REMINDER_PRICE;
+  consumeBagItem(rs, 'heart-scale', 1);
   const nameKo = db.moves[moveSlug]?.nameKo || moveSlug;
-  return { ok: true, learned: moveSlug, replaced: res.replaced, paidWith: payWith, msg: `${withJosa(mon.nickname, '은', '는')} ${withJosa(nameKo, '을', '를')} 떠올렸다!` };
+  return { ok: true, learned: moveSlug, replaced: res.replaced, msg: `${withJosa(mon.nickname, '은', '는')} ${withJosa(nameKo, '을', '를')} 떠올렸다!` };
 }
 
 /** Canalave move deleter: forgets one move (a Pokémon always keeps at least one). */

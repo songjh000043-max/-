@@ -38,7 +38,7 @@ async function open(page, { width = 1280, height = 800, party = 6 } = {}) {
       started: true, starterSlug: 'chimchar', starterKey: '390', money: 90000, badges: ['1', '2', '3'], hms: ['fly'],
       completedStages: ids.slice(0, ids.indexOf('ch02_route_203') + 1), stageId: 'ch02_route_203',
       stageProgress: { dialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, afterDialogueIdx: 100 },
-      visitedFlyIds: ['TWINLEAF_TOWN', 'JUBILIFE_CITY'], party: list.slice(0, size), bag: { potion: 3, charcoal: 1, 'oran-berry': 2 },
+      visitedFlyIds: ['TWINLEAF_TOWN', 'JUBILIFE_CITY'], party: list.slice(0, size), bag: { potion: 3, charcoal: 1, 'oran-berry': 2, 'heart-scale': 1 },
     });
     await debug.setState(save);
   }, party);
@@ -155,6 +155,35 @@ test('기술을 끌어 순서를 바꾸고, 마킹·지닌 도구·기술 떠올
   await pick.click();
   await layer.locator('[data-pk-forget="1"]').click();
   await expect.poll(slugs).toEqual(['dragon-claw', learned, 'earthquake', 'slash']);
+  expect(g.errors).toEqual([]);
+});
+
+test('기술을 떠올리면 "1, 2, 3… 짠!" 장면이 나오고, 하트비늘이 없으면 고를 수 없다', async ({ page }) => {
+  const g = await open(page);
+  const layer = await openDetail(page);
+  await page.evaluate(() => { window.__pkFastAnim = false; });
+  await layer.locator('[data-pk-detail="remind"]').click();
+  await expect(layer.locator('[data-pk-scales="1"]')).toContainText('하트비늘 한 개로');
+  await g.shot('remind-list');
+  const pick = layer.locator('[data-pk-remind]').first();
+  const learned = await pick.locator('strong').textContent();
+  await pick.click();
+  await layer.locator('[data-pk-forget="0"]').click();
+  const scene = page.locator('[data-pk-learn]');
+  const say = scene.locator('.pk-ptp-say');
+  await expect(say).toHaveText(/^1, 2, /);
+  await expect(say).toHaveText(/1, 2, 3… 짠!\s*한카리아스대장은 지진의 사용법을 깨끗이 잊었다!/);
+  await g.shot('learn-forgot');
+  await page.keyboard.press('Enter');
+  await expect(say).toHaveText(new RegExp(`그리고…\\s*한카리아스대장은 새로 ${learned}[을를] 배웠다!`));
+  await g.shot('learn-new');
+  await scene.click();
+  await expect(scene).toHaveCount(0);
+  await expect(layer).toBeVisible();
+  await expect(layer.locator('[data-pk-scales="0"]')).toContainText('하트비늘이 있어야');
+  await expect(layer.locator('[data-pk-remind]').first()).toBeDisabled();
+  await g.shot('remind-none');
+  expect((await g.region()).bag['heart-scale']).toBeUndefined();
   expect(g.errors).toEqual([]);
 });
 
