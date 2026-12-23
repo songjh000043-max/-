@@ -17,7 +17,8 @@ import {
   monSprite,
   shakeNode,
 } from './menu_kit.mjs';
-import { createPtModal, ptBall, ptGender, ptHoldMark, ptMenu, ptRound, ptSay, ptShiny, ptStatus } from './pt_kit.mjs';
+import { battleItemBlock, battleItemMoves } from '../engine/battle.mjs';
+import { createPtModal, monStatus, openPtMenu, ptBall, ptGender, ptHead, ptHoldMark, ptMenu, ptRound, ptSay, ptShiny, ptStatus } from './pt_kit.mjs';
 import { beginMoveDrag, acceptsMoveDrop, createDetailLayer, renderPokemonDetail } from './pt_detail.mjs';
 
 const PARTY_SIZE = 6;
@@ -55,7 +56,7 @@ const nameFit = (name) => Math.max(0.62, Math.min(1, 6 / nameLen(name)));
 /**
  * One slot of the 2-column party board, laid out on the 128 × 48 grid of the original: round-sided for the lead,
  * cut corner for the others, striped when empty. `tag` / `props` make it a button or a drag card; `open` opens the
- * ball and bounces the icon; `out` flags the Pokémon already in battle.
+ * ball and bounces the icon; `out` marks the Pokémon in battle (its plate is the bright one).
  */
 export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = false, out = false, grip = false, props = {} } = {}) {
   const shape = idx === 0 ? 'is-lead' : '';
@@ -63,17 +64,17 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   if (!mon) return el('div', { className: `pk-ptc is-empty ${cls}`, 'aria-label': '빈 칸' }, [plate]);
   const egg = isEggMon(mon);
   const { cur, max } = monHp(mon);
-  const fainted = !egg && (cur <= 0 || mon.status === 'fnt');
+  const fainted = !egg && monStatus(mon) === 'fnt';
   const held = egg ? null : heldItemOf(db, mon);
-  const status = egg ? null : ptStatus(fainted ? 'fnt' : mon.status);
+  const status = egg ? null : ptStatus(monStatus(mon));
   const name = slotName(db, mon);
   const label = el('strong', { text: name });
   label.style.setProperty('--fit', String(nameFit(name)));
   label.style.setProperty('--len', String(nameLen(name)));
   return el(tag, {
-    'aria-label': [name, egg ? null : `${lvText(mon)}, HP ${cur} / ${max}`, status?.textContent, out ? '출전 중' : null].filter(Boolean).join(', '),
+    'aria-label': [name, egg ? null : `${lvText(mon)}, HP ${cur} / ${max}`, status?.textContent, out ? '배틀 중' : null].filter(Boolean).join(', '),
     ...props,
-    className: `pk-ptc ${shape} ${fainted ? 'is-fainted' : ''} ${egg ? 'is-egg' : ''} ${open ? 'is-open' : ''} ${cls}`,
+    className: `pk-ptc ${shape} ${fainted ? 'is-fainted' : ''} ${egg ? 'is-egg' : ''} ${open ? 'is-open' : ''} ${out ? 'is-out' : ''} ${cls}`,
   }, [
     plate,
     el('span', {
@@ -89,7 +90,6 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
     // As in the original, a status badge takes the place of the level.
     status || (egg ? el('span', { className: 'pk-ptc-egg', text: eggHatchLine(mon) }) : el('span', { className: 'pk-ptc-lv', text: lvText(mon) })),
     ...(egg ? [] : hpGauge(mon)),
-    out ? el('span', { className: 'pk-ptc-out', text: '출전 중' }) : null,
   ]);
 }
 
@@ -275,81 +275,104 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
 }
 
 /**
- * The switch screen inside the battle controls: the same six slots, short enough for the page to stay on one screen.
- * A slot opens the 교체한다 / 능력치를 본다 / 그만두다 window. The Pokémon in battle, fainted ones and eggs answer why they
- * cannot be sent out; a forced switch has no way back.
+ * The party board inside the battle controls: the same six slots, short enough for the page to stay on one screen.
+ * Switching: a slot opens the 교체한다 / 능력치를 본다 / 그만두다 window beside it; a forced switch has no way back.
+ * With `item` (its data + `battle`): a tap uses the item on that Pokémon, after a window with its moves when the item
+ * refills only one of them. `extra` = a control in the head line. Every line — refusals too — goes to `onSay` (the dialogue box above; '' = the question again).
  */
-export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, busy = false, onPick, onDetail, onBack } = {}) {
-  let picked = -1;
-  const board = el('div', { className: 'pk-ptx-grid', role: 'group', 'aria-label': '교체할 포켓몬' });
-  const desk = el('div', { className: 'pk-ptb-desk' });
+export function renderPartyPicker(db, party, { battle, item = null, activeIdx = -1, forced = false, busy = false, extra = null, onPick, onDetail, onBack, onSay } = {}) {
+  let menu = null;
+  const say = (text = '') => onSay?.(text);
+  const board = el('div', { className: 'pk-ptx-grid', role: 'group', 'aria-label': item ? '도구를 쓸 포켓몬' : '교체할 포켓몬' });
 
   function whyNot(idx) {
     const mon = party[idx];
     const name = slotName(db, mon);
+    if (item) return battleItemBlock(db, battle, item.slug, idx);
     if (isEggMon(mon)) return '알은 싸울 수 없어요!';
-    if (idx === activeIdx && !forced) return `${withJosa(name, '은', '는')} 이미 나와 있어요!`;
-    if (mon.fainted === true || mon.status === 'fnt' || monHp(mon).cur <= 0) return `${withJosa(name, '은', '는')} 싸울 힘이 남아 있지 않아요!`;
+    if (monStatus(mon) === 'fnt') return `${withJosa(name, '은', '는')} 싸울 힘이 남아 있지 않아요!`;
+    if (idx === activeIdx) return `${withJosa(name, '은', '는')} 이미 나와 있어요!`;
     return '';
   }
 
-  function choose(idx, say = '') {
-    picked = idx;
-    paint(say);
+  function mark(idx) {
+    [...board.children].forEach((node, i) => {
+      node.classList.toggle('is-picked', i === idx);
+      node.classList.toggle('is-open', i === idx);
+      node.querySelector('.pk-pt-ball')?.classList.toggle('is-open', i === idx);
+      if (node.matches('button')) node.setAttribute('aria-expanded', String(i === idx));
+    });
   }
 
-  function paint(say = '') {
-    board.replaceChildren(...Array.from({ length: PARTY_SIZE }, (_, idx) => {
-      const mon = party[idx];
-      if (!mon) return partyCard(db, null, { idx });
-      const on = idx === picked;
-      return partyCard(db, mon, {
-        idx,
-        tag: 'button',
-        out: idx === activeIdx,
-        open: on,
-        cls: `pk-party-btn ${on ? 'is-picked' : ''}`,
-        props: { type: 'button', disabled: busy, 'aria-pressed': String(on), dataset: { pkIdx: idx }, onClick: () => press(idx) },
-      });
-    }));
-    const mon = party[picked];
-    desk.replaceChildren(...(mon ? [
-      ptSay(say || `${withJosa(slotName(db, mon), '을', '를')} 어떻게 할까요?`),
-      ptMenu(`${slotName(db, mon)} 메뉴`, [
-        ['교체한다', {
-          disabled: busy,
-          dataset: { pkBattleCmd: 'switch' },
-          onClick: () => {
-            const reason = whyNot(picked);
-            if (reason) choose(picked, reason);
-            else onPick?.(picked);
-          },
-        }],
-        ['능력치를 본다', { dataset: { pkBattleCmd: 'detail' }, onClick: () => onDetail?.(mon) }],
-        ['그만두다', { dataset: { pkBattleCmd: 'cancel' }, onClick: () => { const at = picked; choose(-1); board.children[at]?.focus({ preventScroll: true }); } }],
-      ]),
-    ] : [
-      ptSay(forced ? '다음에 내보낼 포켓몬을 선택해 주세요.' : '포켓몬을 선택해 주세요.'),
-      forced ? null : ptRound('돌아가기', { onClick: () => onBack?.() }),
-    ]).filter(Boolean));
+  function openMenu(idx, rows) {
+    mark(idx);
+    menu = openPtMenu({
+      host: panel,
+      anchor: board.children[idx],
+      label: `${slotName(db, party[idx])} 메뉴`,
+      rows,
+      onClose: () => {
+        menu = null;
+        mark(-1);
+      },
+    });
   }
 
-  /** The first command takes the focus, so a second Enter (or tap on 교체한다) sends the Pokémon out. */
+  const cancel = ['그만두다', { dataset: { pkBattleCmd: 'cancel' }, onClick: () => say() }];
+
   function press(idx) {
-    if (idx === picked) {
-      choose(-1);
-      board.children[idx]?.focus({ preventScroll: true });
+    const mon = party[idx];
+    const why = whyNot(idx);
+    if (item) {
+      if (why) {
+        say(why);
+        return;
+      }
+      const low = battleItemMoves(item, mon);
+      if (!low.length) {
+        onPick?.(idx);
+        return;
+      }
+      say(`${slotName(db, mon)}의 어느 기술에 쓸까요?`);
+      openMenu(idx, [...low.map((m) => [`${db.moves[mon.moves[m].slug]?.nameKo || '기술'} ${mon.moves[m].pp}/${mon.moves[m].maxPp}`,
+        { dataset: { pkBattleMove: m }, onClick: () => onPick?.(idx, m) }]), cancel]);
       return;
     }
-    choose(idx);
-    desk.querySelector('.pk-ptp-cmd')?.focus({ preventScroll: true });
+    say(`${withJosa(slotName(db, mon), '을', '를')} 어떻게 할까요?`);
+    openMenu(idx, [
+      ['교체한다', { disabled: busy, dataset: { pkBattleCmd: 'switch' }, onClick: () => (why ? say(why) : onPick?.(idx)) }],
+      ['능력치를 본다', { dataset: { pkBattleCmd: 'detail' }, onClick: () => { say(); onDetail?.(mon); } }],
+      cancel,
+    ]);
   }
 
-  paint();
-  return el('div', { className: 'pk-subctrl pk-pt pk-ptb', dataset: { pkBattleParty: forced ? 'forced' : 'free' } }, [
+  board.append(...Array.from({ length: PARTY_SIZE }, (_, idx) => {
+    const mon = party[idx];
+    if (!mon) return partyCard(db, null, { idx });
+    return partyCard(db, mon, {
+      idx,
+      tag: 'button',
+      out: idx === activeIdx,
+      cls: 'pk-party-btn',
+      props: { type: 'button', disabled: busy, 'aria-haspopup': item ? null : 'true', dataset: { pkIdx: idx }, onClick: () => press(idx) },
+    });
+  }));
+
+  const panel = el('div', {
+    className: 'pk-subctrl pk-pt pk-ptb',
+    dataset: { pkBattleParty: item ? 'item' : forced ? 'forced' : 'free' },
+    onKeydown: (ev) => {
+      if (ev.key !== 'Escape' || !menu) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      menu.close();
+      say();
+    },
+  }, [
+    ptHead(item ? item.nameKo : '포켓몬', { extra, onBack: forced ? null : onBack }),
     el('div', { className: 'pk-ptx' }, [board]),
-    desk,
   ]);
+  return panel;
 }
 
 /** `능력치를 본다` during a battle: the shared detail, read only. */

@@ -757,7 +757,7 @@ export function createFrontierFeature(ctx) {
     const { trainer, brain } = run.next;
     try {
       ctx.closeModal();
-      if (brain && rs.speedMode !== true) {
+      if (brain) {
         const slot = ctx.stageUI.controlsSlot;
         slot.classList.add('pk-ctrl-wait');
         let go;

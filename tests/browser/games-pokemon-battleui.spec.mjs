@@ -1,0 +1,503 @@
+/** 배틀 화면과 스피드 모드: 배틀 가방, 대상 고르기, 파티판, 볼 문구, 교체할지 묻기, 결과만 보는 배틀. */
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import * as engine from '../../public/v2/games/pokemon/engine/battle.mjs';
+import * as speed from '../../public/v2/games/pokemon/engine/speed.mjs';
+
+const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
+const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const ROAD = 'ch02_route_203';
+const mon = (key, level, more = {}, opts = {}) => Object.assign(createMon(db, key, level, { shiny: false, ...opts }), more);
+const TRAINER = { titleKo: '반바지꼬마', nameKo: '용태', prizeMult: 4, party: [{ key: '399', level: 5 }, { key: '396', level: 6 }] };
+const region = (party, extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, stageId: ROAD, money: 1000, party, ...extra });
+const wild = (rs, over = {}) => engine.createBattle(db, { kind: 'wild', wildMon: mon('399', 5), catchable: true, stageId: ROAD, regionState: rs, ...over });
+const trainer = (rs, over = {}) => engine.createBattle(db, { kind: 'trainer', enemyTrainer: structuredClone(TRAINER), stageId: ROAD, regionState: rs, ...over });
+
+/** Same dice for two runs: the engine only uses Math.random. */
+function seeded(seed, run) {
+  const real = Math.random;
+  let a = seed;
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try { return run(); } finally { Math.random = real; }
+}
+
+/* ------------------------------ 규칙 ------------------------------ */
+
+test('배틀 가방 목록: 있으면 반드시 쓸 수 있고, 쓸 수 있는데 빠진 도구도 없다', () => {
+  const listedWild = [];
+  for (const [slug, def] of Object.entries(db.items)) {
+    for (const kind of ['wild', 'trainer']) {
+      // Somebody hurt, ailing, out of PP and fainted: every item that works in a battle finds a taker.
+      const works = [null, 'psn', 'tox', 'brn', 'par', 'slp', 'frz'].some((status) => [0, 1].some((partyIdx) => {
+        const hurt = mon('392', 40, { status, hp: 20 });
+        hurt.moves[0].pp = 0;
+        const rs = region([hurt, mon('398', 40, { hp: 0 })], { bag: { [slug]: 1 } });
+        const battle = (kind === 'wild' ? wild : trainer)(rs);
+        const res = engine.stepBattle(db, battle, { type: def.pocket === 'balls' ? 'ball' : 'item', itemSlug: slug, partyIdx }, rs);
+        return !res.events[0]?.invalid;
+      }));
+      const listed = engine.isBattleItem({ catchable: kind === 'wild', canRun: kind === 'wild' }, def);
+      expect(listed, `${kind} ${slug}`).toBe(works);
+      if (listed && kind === 'wild') listedWild.push(slug);
+    }
+  }
+  const kindOf = (kind) => listedWild.filter((slug) => engine.battleItemKind(db.items[slug]) === kind);
+  expect(kindOf('ball')).toHaveLength(14);
+  expect([...kindOf('boost'), ...kindOf('side'), ...kindOf('flee')].sort()).toEqual(
+    ['dire-hit', 'guard-spec', 'poke-doll', 'x-accuracy', 'x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed']);
+  for (const slug of ['repel', 'super-repel', 'max-repel', 'escape-rope']) {
+    expect(listedWild).not.toContain(slug);
+    expect(db.items[slug].pocket).toBe('held');
+  }
+  for (const slug of ['rare-candy', 'hp-up', 'jolly-mint']) expect(listedWild).not.toContain(slug);
+});
+
+test('볼 문구에는 흔들린 횟수나 괄호가 없고, 실패한 말은 횟수마다 다르다', () => {
+  const lines = new Set();
+  for (let seed = 1; seed < 160; seed += 1) {
+    seeded(seed, () => {
+      const rs = region([mon('392', 40)], { bag: { 'poke-ball': 1 } });
+      const battle = wild(rs, { wildMon: mon('130', 40) });
+      const { events } = engine.stepBattle(db, battle, { type: 'ball', itemSlug: 'poke-ball' }, rs);
+      const ball = events.find((e) => e.type === 'ball');
+      expect(ball.text).toBe('몬스터볼을 던졌다!');
+      if (!ball.caught) lines.add(events[events.indexOf(ball) + 1].text);
+      for (const e of events) expect(e.text || '', e.text).not.toMatch(/[()（）]|흔들림|\d번/);
+    });
+  }
+  expect(lines.size).toBeGreaterThanOrEqual(3);
+  expect(new Set([0, 1, 2, 3].map((n) => engine.brokeFreeLine(n, '우파'))).size).toBe(4);
+});
+
+test('회복 도구는 언제나 대상을 고르고, 못 쓰는 포켓몬은 이유를 말한다', () => {
+  const rs = region([mon('392', 40, { hp: 20 }), mon('398', 40), mon('448', 40, { hp: 0 }), mon('447', 1, { isEgg: true })],
+    { bag: { potion: 3, ether: 2, 'x-attack': 1, 'max-revive': 1, antidote: 1 } });
+  const battle = wild(rs);
+  battle.playerSide.team[0].moves[0].pp = 0;
+  battle.playerSide.team[0].moves[1].pp = 0;
+  // Even with a single taker nothing is used by itself.
+  expect(engine.battleItemPlan(db, battle, 'potion')).toEqual({ ask: true });
+  expect(engine.battleItemPlan(db, battle, 'max-revive')).toEqual({ ask: true });
+  expect(engine.battleItemPlan(db, battle, 'x-attack')).toEqual({ partyIdx: null });
+  expect(engine.battleItemPlan(db, battle, 'antidote').why).toBeTruthy();
+  const why = (slug) => [0, 1, 2, 3].map((idx) => engine.battleItemBlock(db, battle, slug, idx));
+  expect(why('potion')).toEqual(['', '찌르호크의 체력은 이미 가득해요.', '루카리오는 기절해 있어서 쓸 수 없어요.', '알에게는 쓸 수 없어요.']);
+  expect(why('max-revive')).toEqual(['초염몽은 쓰러지지 않았어요.', '찌르호크는 쓰러지지 않았어요.', '', '알에게는 쓸 수 없어요.']);
+  // Refused: nothing is spent. Used: only the chosen Pokémon and the chosen move change.
+  expect(engine.stepBattle(db, battle, { type: 'item', itemSlug: 'potion', partyIdx: 1 }, rs)).toMatchObject({ turnCost: 0, events: [{ invalid: true }] });
+  expect(rs.bag.potion).toBe(3);
+  engine.stepBattle(db, battle, { type: 'item', itemSlug: 'ether', partyIdx: 0, moveIdx: 1 }, rs);
+  expect(battle.playerSide.team[0].moves.slice(0, 2).map((m) => m.pp > 0)).toEqual([false, true]);
+  engine.stepBattle(db, battle, { type: 'item', itemSlug: 'max-revive', partyIdx: 2 }, rs);
+  expect(battle.playerSide.team[2].hp).toBeGreaterThan(0);
+  expect(battle.playerSide.activeIdx).toBe(0);
+});
+
+/** Our move always wins this turn. */
+const knockOut = (battle, rs, opts = { askSwitch: true }) => {
+  const foe = battle.enemySide.team[battle.enemySide.activeIdx];
+  Object.assign(foe, { hp: 1, ability: null, heldItem: null });
+  foe.stats.spe = 1;
+  battle.playerSide.team[battle.playerSide.activeIdx].moves[0] = { slug: 'swift', pp: 20, maxPp: 20 };
+  return engine.stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs, opts);
+};
+const duo = (more = {}) => [mon('392', 40), mon('398', 40, more)];
+
+test('교체할지 묻기: 상대가 낼 포켓몬을 말하고, 교체는 공짜이며 상대가 먼저 때리지 않는다', () => {
+  const rs = region(duo({ ability: 'intimidate' }));
+  const battle = trainer(rs);
+  const res = knockOut(battle, rs);
+  expect(res.turnCost).toBe(1);
+  expect(battle.askSwitch).toEqual({ next: 1 });
+  expect(battle.turn).toBe(2);
+  expect(engine.askSwitchLine(battle)).toBe('반바지꼬마 용태는 찌르꼬를 내보내려 하고 있다. 포켓몬을 교체하시겠습니까?');
+  expect(res.events.some((e) => e.type === 'switch' && e.side === 'enemy')).toBe(false);
+  // Kept in the save; nothing else can be done first.
+  expect(normalizeRegionState(structuredClone(rs)).activeBattle.askSwitch).toEqual({ next: 1 });
+  expect(engine.stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs)).toMatchObject({ turnCost: 0, events: [{ invalid: true }] });
+  expect(engine.stepBattle(db, battle, { type: 'switch', partyIdx: 0 }, rs).events[0].invalid).toBe(true);
+  expect(battle.askSwitch).toEqual({ next: 1 });
+
+  const swap = engine.stepBattle(db, battle, { type: 'switch', partyIdx: 1 }, rs);
+  expect(swap).toMatchObject({ turnCost: 0, outcome: null });
+  expect(swap.events.filter((e) => e.type === 'switch').map((e) => [e.side, e.value])).toEqual([['player', 1], ['enemy', 1]]);
+  expect(swap.events.some((e) => e.type === 'move' || e.type === 'damage')).toBe(false);
+  expect([battle.askSwitch, battle.playerSide.activeIdx, battle.enemySide.activeIdx, battle.turn]).toEqual([null, 1, 1, 2]);
+  expect(battle.enemySide.stages.atk).toBe(-1); // 위협 meets the newcomer, not the fallen one
+  // EXP: whoever has been on the field takes the full share, the newcomer as well.
+  expect(battle.participants).toEqual(rs.party.map((m) => m.uid));
+  const win = knockOut(battle, rs);
+  expect(win.outcome).toBe('win');
+  const last = battle.expGains.slice(-2);
+  expect(last.map((g) => g.uid)).toEqual(rs.party.map((m) => m.uid));
+  expect(last[0].expGained).toBe(last[1].expGained);
+});
+
+test('교체할지 묻기: 그대로 싸우면 같은 포켓몬이 나오고, 묻지 않는 배틀은 바로 이어진다', () => {
+  let rs = region(duo());
+  let battle = trainer(rs);
+  knockOut(battle, rs);
+  const stay = engine.stepBattle(db, battle, { type: 'stay' }, rs);
+  expect(stay).toMatchObject({ turnCost: 0 });
+  expect([battle.askSwitch, battle.playerSide.activeIdx, battle.enemySide.activeIdx]).toEqual([null, 0, 1]);
+
+  const quiet = (setup, opts) => {
+    rs = region(setup.party || duo());
+    battle = trainer(rs, setup.battle);
+    setup.tweak?.(battle);
+    const { events } = knockOut(battle, rs, opts);
+    return !battle.askSwitch && events.some((e) => e.type === 'switch' && e.side === 'enemy');
+  };
+  expect(quiet({}, {}), 'switched off or speed mode').toBe(true);
+  expect(quiet({ party: duo({ hp: 0 }) }), 'nobody to switch to').toBe(true);
+  expect(quiet({ party: duo({ isEgg: true }) }), 'only an egg').toBe(true);
+  expect(quiet({ battle: { special: { kind: 'frontier' } } }), 'facility').toBe(true);
+  // Both fall in one turn: straight to the forced switch.
+  expect(quiet({ tweak: (b) => { Object.assign(b.playerSide.team[0], { hp: 1, status: 'psn' }); } })).toBe(true);
+  expect(battle.forcedSwitch).toBe(true);
+});
+
+test('스피드 모드의 결과는 직접 싸운 것과 같고, P가 떨어지면 그 턴에서 멈춘다', () => {
+  const fight = (seed, how) => seeded(seed, () => {
+    const rs = region([mon('392', 9), mon('398', 8)], { bag: { potion: 2 } });
+    const battle = trainer(rs);
+    const wallet = { p: 60 };
+    const api = { points: { balance: () => wallet.p, spend: (n) => { wallet.p -= n; return true; } } };
+    how(battle, rs, wallet, api);
+    return { outcome: battle.outcome, turn: battle.turn, p: wallet.p, money: rs.money, spent: rs.pointsSpent || 0, party: rs.party.map((m) => [m.level, m.exp, m.hp]) };
+  });
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const byHand = fight(seed, (battle, rs, wallet) => {
+      while (!battle.outcome) {
+        const res = engine.stepBattle(db, battle, speed.chooseSmartPlayerAction(db, battle, rs), rs, { devMode: false });
+        wallet.p -= res.turnCost;
+        rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
+      }
+    });
+    const skipped = fight(seed, (battle, rs, wallet, api) => { expect(speed.finishBattle(db, rs, battle, api).reason).toBe('done'); });
+    expect(skipped, `seed ${seed}`).toEqual(byHand);
+    expect(skipped.spent).toBe(60 - skipped.p);
+    expect(skipped.spent).toBeGreaterThan(0);
+  }
+  const rs = region([mon('392', 5), mon('398', 5)]);
+  const battle = trainer(rs);
+  for (const foe of battle.enemySide.team) Object.assign(foe, { hp: 900, maxHp: 900 });
+  for (const own of battle.playerSide.team) Object.assign(own, { hp: 900, maxHp: 900 });
+  let p = 2;
+  const api = { points: { balance: () => p, spend: (n) => { p -= n; return true; } } };
+  expect(speed.finishBattle(db, rs, battle, api).reason).toBe('budget');
+  expect([p, battle.outcome, battle.turn]).toEqual([0, null, 3]);
+});
+
+test('스피드 모드여도 직접 싸우는 배틀: 시설, 잡아야 하는 전설, 떠돌이', () => {
+  const rs = region([mon('392', 40)]);
+  expect(speed.speedHoldReason(db, rs, trainer(rs))).toBe('');
+  expect(speed.speedHoldReason(db, rs, wild(rs))).toBe('');
+  expect(speed.speedHoldReason(db, rs, trainer(rs, { special: { kind: 'frontier' } }))).not.toBe('');
+  const legend = db.story.stages.find((s) => s.wildBoss?.untilCaught);
+  expect(speed.speedHoldReason(db, rs, wild(rs, { kind: 'wildBoss', stageId: legend.id }))).not.toBe('');
+  const roamer = wild(rs, { wildMon: mon('481', 50) });
+  rs.roamers = { 481: { uid: roamer.enemySide.team[0].uid } };
+  expect(speed.speedHoldReason(db, rs, roamer)).not.toBe('');
+});
+
+/* ------------------------------ 화면 ------------------------------ */
+
+/** The game on a page, on Route 203, in a battle (`wild` | `trainer` | null) set up by `more`. */
+async function open(page, kind, more = {}) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(more.size || { width: 1280, height: 800 });
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async ([kind, more, trainerData]) => {
+    window.__pkFastAnim = more.fast !== false;
+    window.bal = more.bal ?? 50;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), {
+      store: { key: 'dc-game:pokemon:battleui-test', set() {} }, points: { balance: () => window.bal, spend: (n) => { window.bal -= n; return true; } },
+    });
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const debug = window.__pkDebug;
+    const db = debug.getDb();
+    const save = debug.getState();
+    const make = (key, level, extra = {}) => Object.assign(createMon(db, key, level, { shiny: false }), extra);
+    const ids = db.story.stages.map((s) => s.id);
+    save.currentRegion = 'sinnoh';
+    save.speedMode = more.speed === true;
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, {
+      started: true, starterSlug: 'chimchar', starterKey: '390', money: 5000, badges: ['1'], stageId: 'ch02_route_203',
+      completedStages: ids.slice(0, ids.indexOf('ch02_route_203')), stageProgress: { dialogueIdx: 100, trainerIdx: 0, wildWins: 3, wildSteps: 9 },
+      party: [make('392', 40, { hp: 60 }), make('398', 40, { hp: 30, status: 'par' }), make('448', 40, { hp: 0, status: 'psn' }), make('350', 40), make('447', 1, { isEgg: true })],
+      bag: { potion: 3, ether: 2, 'max-revive': 1, 'poke-ball': 5, 'x-attack': 1, 'poke-doll': 1, repel: 2, 'rare-candy': 1, antidote: 1 }, ...more.rs,
+    });
+    if (kind) {
+      const stage = db.story.stages.find((s) => s.id === rs.stageId);
+      const base = { regionState: rs, stageId: rs.stageId, bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround };
+      const battle = kind === 'wild'
+        ? createBattle(db, { ...base, kind: 'wild', wildMon: make('399', 5), catchable: true })
+        : createBattle(db, { ...base, kind: 'trainer', enemyTrainer: trainerData });
+      const own = battle.playerSide.team[0];
+      own.moves = ['swift', 'flamethrower', 'close-combat', 'slash'].map((slug) => ({ slug, pp: 10, maxPp: 10 }));
+      if (more.lowPp) own.moves[1].pp = 3;
+      for (const foe of battle.enemySide.team) { foe.stats.spe = 1; foe.ability = null; if (more.weak) foe.hp = 1; }
+    }
+    await debug.setState(save);
+  }, [kind, more, TRAINER]);
+  return errors;
+}
+const live = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+const say = (page) => page.locator('.pk-dialogue-text');
+const command = (page, name) => page.locator('.pk-cmd-pad').getByRole('button', { name }).click();
+const back = (page) => page.locator('.pk-ctrl-battle .pk-pt-back');
+const pocket = (page, id) => page.locator(`[data-pk-battle-pocket="${id}"]`).click();
+const item = (page, name) => page.locator('.pk-bagb .pk-bag-item', { hasText: name });
+const slots = (page) => page.locator('.pk-ptb .pk-ptc');
+const result = (page) => page.locator('[data-pk-modal="battle-result"]');
+
+for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
+  test(`배틀 하위 화면 ${width}px: 같은 머리줄, 넘침 없음, 40px 버튼`, async ({ page }) => {
+    const errors = await open(page, 'wild', { size: { width, height }, lowPp: true });
+    const check = async (label) => {
+      expect(await page.evaluate(() => {
+        const bad = document.documentElement.scrollWidth > innerWidth ? ['sideways'] : [];
+        const panel = document.querySelector('.pk-ctrl-battle').getBoundingClientRect();
+        if (panel.bottom > innerHeight + 1) bad.push(`below ${panel.bottom}`);
+        for (const n of document.querySelectorAll('.pk-ctrl-battle *')) {
+          const b = n.getBoundingClientRect();
+          if (!b.width) continue;
+          if (b.left < panel.left - 1 || b.right > panel.right + 1) bad.push(`out ${n.className}`);
+          if (n.matches('button') && b.height < 39.5) bad.push(`small ${n.className}`);
+        }
+        return bad;
+      }), label).toEqual([]);
+    };
+    await check('root');
+    const heads = [];
+    for (const [name, title] of [[/싸우기/, '싸우기'], [/가방/, '가방'], [/포켓몬/, '포켓몬']]) {
+      await command(page, name);
+      await check(title);
+      await expect(page.locator('.pk-pt-head-title')).toHaveText(title);
+      await expect(back(page)).toHaveText('뒤로');
+      heads.push(await page.evaluate(() => ['.pk-pt-head-title', '.pk-pt-back'].map((s) => {
+        const b = document.querySelector(s).getBoundingClientRect();
+        return s === '.pk-pt-back' ? [b.right, b.top, b.width, b.height].map(Math.round) : [Math.round(b.left)];
+      })));
+      await back(page).click();
+      await expect(page.locator('.pk-cmd-pad')).toBeVisible();
+    }
+    expect(heads[1]).toEqual(heads[0]);
+    expect(heads[2]).toEqual(heads[0]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('배틀 가방: 쓸 수 있는 것만 있고, 도구를 누르면 바로 닫힌 뒤 결과가 나온다', async ({ page }) => {
+  await open(page, 'wild', { fast: false });
+  await command(page, /가방/);
+  await expect(page.locator('.pk-bagb .pk-bag-item')).toHaveText([/몬스터볼/]);
+  await pocket(page, 'battle');
+  expect((await page.locator('.pk-bagb .pk-bag-item strong').allTextContents()).sort()).toEqual(['삐삐인형', '플러스파워']);
+  // The bag is gone while the turn is still playing (real speed here).
+  const open_ = await page.evaluate(() => {
+    [...document.querySelectorAll('.pk-bagb .pk-bag-item')].find((n) => n.textContent.includes('플러스파워')).click();
+    return [Boolean(document.querySelector('.pk-bagb')), Boolean(document.querySelector('.pk-cmd-pad')), document.querySelector('.pk-cmd-bag').disabled];
+  });
+  expect(open_).toEqual([false, true, true]);
+  await expect.poll(async () => (await live(page)).activeBattle.playerSide.stages.atk).toBeGreaterThan(0);
+  await expect(page.locator('.pk-cmd-bag')).toBeEnabled({ timeout: 20000 });
+  await expect(page.locator('.pk-bagb')).toHaveCount(0);
+});
+
+test('회복 도구: 대상을 고르고, 이유를 말하며, 뒤로는 가방으로, PP는 기술까지 고른다', async ({ page }) => {
+  const errors = await open(page, 'wild', { lowPp: true });
+  await command(page, /가방/);
+  await pocket(page, 'medicine');
+  // Nobody can take it: the bag stays and the dialogue box says so.
+  await item(page, '해독제').click();
+  await expect(say(page)).toContainText('효과가 없어요');
+  await expect(page.locator('.pk-bagb')).toBeVisible();
+
+  await item(page, '상처약').click();
+  await expect(page.locator('.pk-bagb')).toHaveCount(0);
+  await expect(page.locator('[data-pk-battle-party="item"]')).toBeVisible();
+  await expect(say(page)).toHaveText('상처약을 누구에게 쓸까요?');
+  await slots(page).nth(2).click();
+  await expect(say(page)).toHaveText('루카리오는 기절해 있어서 쓸 수 없어요.');
+  await slots(page).nth(3).click();
+  await expect(say(page)).toHaveText('밀로틱의 체력은 이미 가득해요.');
+  await slots(page).nth(4).click();
+  await expect(say(page)).toHaveText('알에게는 쓸 수 없어요.');
+  expect((await live(page)).bag.potion).toBe(3);
+  await back(page).click();
+  await expect(page.locator('.pk-bagb')).toBeVisible();
+  await expect(page.locator('[data-pk-battle-pocket="medicine"]')).toHaveAttribute('aria-pressed', 'true');
+
+  // The one on the bench is healed, not the one in battle.
+  await item(page, '상처약').click();
+  await slots(page).nth(1).click();
+  await expect(page.locator('.pk-cmd-bag')).toBeEnabled();
+  let rs = await live(page);
+  expect([rs.bag.potion, rs.party[1].hp, rs.activeBattle.playerSide.activeIdx]).toEqual([2, 50, 0]);
+
+  await command(page, /가방/);
+  await item(page, 'PP에이드').click();
+  await slots(page).nth(0).click();
+  await expect(say(page)).toHaveText('초염몽의 어느 기술에 쓸까요?');
+  await expect(page.locator('.pk-ptb .pk-ptp-menu button').first()).toHaveText('화염방사 3/10');
+  await page.locator('[data-pk-battle-move="1"]').click();
+  await expect(page.locator('.pk-cmd-bag')).toBeEnabled();
+  rs = await live(page);
+  expect([rs.party[0].moves[1].pp, rs.bag.ether]).toEqual([10, 1]);
+  expect(errors).toEqual([]);
+});
+
+test('HP가 0이면 다른 상태였어도 기절로 보인다: 교체판, 파티 창, 능력치', async ({ page }) => {
+  await open(page, 'wild');
+  await command(page, /포켓몬/);
+  const down = slots(page).nth(2);
+  await expect(down.locator('.pk-pt-status')).toHaveText('기절');
+  await expect(down).not.toContainText('Lv.');
+  await expect(down).toHaveClass(/is-fainted/);
+  await page.locator('[data-menu="party"]').click();
+  const card = page.locator('[data-pk-modal="party"] .pk-ptc').nth(2);
+  await expect(card.locator('.pk-pt-status')).toHaveText('기절');
+  await card.click();
+  await page.locator('[data-pk-party-detail]').click();
+  await expect(page.locator('.pk-mdv-head .pk-pt-status').first()).toHaveText('기절');
+});
+
+test('교체할지 묻기 화면: 질문, 뒤로, 새로고침, 교체, 스위치', async ({ page }) => {
+  const errors = await open(page, 'trainer', { weak: true });
+  await command(page, /싸우기/);
+  await page.locator('.pk-move-btn').first().click();
+  const ask = page.locator('[data-pk-battle-ask]');
+  const question = '반바지꼬마 용태는 찌르꼬를 내보내려 하고 있다. 포켓몬을 교체하시겠습니까?';
+  await expect(ask).toBeVisible();
+  await expect(say(page)).toHaveText(question);
+  await expect(ask.locator('.pk-cmd-btn')).toHaveText(['포켓몬을 교체한다', '그대로 싸운다']);
+  await ask.getByRole('button', { name: '포켓몬을 교체한다' }).click();
+  await expect(page.locator('[data-pk-battle-party="free"]')).toBeVisible();
+  await back(page).click();
+  await expect(say(page)).toHaveText(question);
+  // Loaded again from the save.
+  await page.evaluate(async () => { const d = window.__pkDebug; await d.setState(structuredClone(d.getState())); });
+  await expect(ask).toBeVisible();
+  await expect(say(page)).toHaveText(question);
+  const toggle = ask.getByRole('switch', { name: '교체할지 묻기' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect((await live(page)).askSwitchOff).toBe(true);
+  await ask.getByRole('button', { name: '포켓몬을 교체한다' }).click();
+  const inParty = page.locator('.pk-ptb').getByRole('switch', { name: '교체할지 묻기' });
+  await expect(inParty).toHaveAttribute('aria-checked', 'false');
+  await inParty.click();
+  await expect(inParty).toHaveAttribute('aria-checked', 'true');
+  expect((await live(page)).askSwitchOff).toBeUndefined();
+  const points = await page.evaluate(() => window.bal);
+  await slots(page).nth(3).click();
+  await page.locator('[data-pk-battle-cmd="switch"]').click();
+  await expect(say(page)).toHaveText('밀로틱은 무엇을 할까?');
+  const { activeBattle } = await live(page);
+  expect([activeBattle.playerSide.activeIdx, activeBattle.enemySide.activeIdx, activeBattle.playerSide.team[3].hp]).toEqual([3, 1, activeBattle.playerSide.team[3].maxHp]);
+  expect(await page.evaluate(() => window.bal)).toBe(points);
+  expect(errors).toEqual([]);
+});
+
+test('교체할지 묻기를 끄면 상대가 바로 다음 포켓몬을 내보낸다', async ({ page }) => {
+  await open(page, 'trainer', { weak: true, rs: { askSwitchOff: true } });
+  await command(page, /싸우기/);
+  await page.locator('.pk-move-btn').first().click();
+  await expect.poll(async () => (await live(page)).activeBattle?.enemySide.activeIdx).toBe(1);
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await expect(page.locator('[data-pk-battle-ask]')).toHaveCount(0);
+});
+
+const roadBattle = (page) => page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+
+test('스피드 모드: 트레이너 배틀이 결과 한 장으로 끝나고, 한 번 누르면 길로 돌아온다', async ({ page }) => {
+  const errors = await open(page, null, { speed: true });
+  const before = await live(page);
+  const shown = page.evaluate(() => new Promise((done) => {
+    const seen = new Set();
+    const watch = new MutationObserver(() => {
+      for (const s of ['.pk-vs', '.pk-vs-overlay', '.pk-cmd-pad']) if (document.querySelector(s)) seen.add(s);
+      if (document.querySelector('[data-pk-modal="battle-result"]')) { watch.disconnect(); done([...seen]); }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+  }));
+  await roadBattle(page);
+  expect(await shown).toEqual([]);
+  const box = result(page);
+  await expect(box.locator('[data-pk-outcome="win"]')).toContainText('승리!');
+  const after = await live(page);
+  const spent = 50 - await page.evaluate(() => window.bal);
+  expect(spent).toBeGreaterThan(0);
+  await expect(box.locator('[data-pk-result="points"]')).toContainText(`${spent} P`);
+  await expect(box.locator('[data-pk-result="money"]')).toContainText(`${(after.money - before.money).toLocaleString('ko-KR')}원`);
+  // The fainted one and the egg get nothing.
+  await expect(box.locator('[data-pk-result-exp]')).toHaveCount(3);
+  expect(after.stageProgress.trainerIdx).toBe(1);
+  await box.locator('.pk-btr-top').click();
+  await expect(box).toHaveCount(0);
+  await expect(page.locator('[data-pk-action="wild"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('스피드 모드: P가 모자라면 그 자리에서 멈춰 평소 배틀 화면과 안내를 보여 준다', async ({ page }) => {
+  await open(page, null, { speed: true, bal: 1, rs: { stageProgress: { dialogueIdx: 100, trainerIdx: 1, wildWins: 3, wildSteps: 9 } } });
+  await page.evaluate(() => {
+    const db = window.__pkDebug.getDb();
+    for (const t of db.story.stages.find((s) => s.id === 'ch02_route_203').trainers) t.party = Array.from({ length: 4 }, () => ({ key: '113', level: 60 }));
+  });
+  await roadBattle(page);
+  await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 부족해요');
+  await expect(page.locator('.pk-cmd-pad')).toBeVisible();
+  await expect(result(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.bal)).toBe(0);
+  expect((await live(page)).activeBattle.turn).toBe(2);
+});
+
+test('스피드 모드: 싸우던 중에 켜면 남은 부분을 건너뛰고, 끄면 평소처럼 싸운다', async ({ page }) => {
+  await open(page, 'trainer', { weak: true });
+  await command(page, /싸우기/);
+  await page.locator('.pk-move-btn').first().click();
+  await expect(page.locator('[data-pk-battle-ask]')).toBeVisible();
+  const toggle = page.locator('.pk-header-toggles .pk-switch-input').first();
+  await toggle.click();
+  await page.getByRole('button', { name: '앞으로 쌓이는 포인트만' }).click();
+  await expect(result(page).locator('[data-pk-outcome="win"]')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(result(page)).toHaveCount(0);
+  await toggle.click();
+  expect(await page.evaluate(() => window.__pkDebug.getState().speedMode)).toBe(false);
+  await roadBattle(page);
+  await expect(page.locator('.pk-cmd-pad')).toBeVisible({ timeout: 15000 });
+  await expect(result(page)).toHaveCount(0);
+});
+
+test('스피드 모드: 시설 배틀은 평소대로 싸우고 이유를 한 줄로 알려 준다', async ({ page }) => {
+  await open(page, 'trainer');
+  await page.evaluate(async () => {
+    const d = window.__pkDebug;
+    const save = d.getState();
+    save.regions.sinnoh.activeBattle.special = { kind: 'test' };
+    await d.setState(save);
+  });
+  await page.locator('.pk-header-toggles .pk-switch-input').first().click();
+  await page.getByRole('button', { name: '앞으로 쌓이는 포인트만' }).click();
+  await expect(page.locator('.pk-alert, #toast, .pk-notice').filter({ hasText: '직접 싸워 주세요' }).first()).toBeAttached();
+  await expect(page.locator('.pk-cmd-pad')).toBeVisible();
+  await expect(result(page)).toHaveCount(0);
+});

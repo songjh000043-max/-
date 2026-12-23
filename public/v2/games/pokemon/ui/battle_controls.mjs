@@ -1,14 +1,9 @@
-import { el, getItemIcon, TYPE_COLORS, TYPE_LABELS } from './assets.mjs';
+import { el, getItemIcon } from './assets.mjs';
 import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { buildBattleBag } from './pt_bag.mjs';
 import { renderPartyPicker } from './pt_party.mjs';
-
-const CAT_LABELS = {
-  physical: '물리',
-  special: '특수',
-  status: '변화',
-};
+import { ptButton, ptCategory, ptHead, ptSwitch, ptType } from './pt_kit.mjs';
 
 let localBagTab = 'balls';
 
@@ -151,32 +146,13 @@ function normalizeBagItems(ctx) {
 }
 
 function buildLowPointsBanner(ctx, isWild) {
-  const msg = ctx.lowPointsMsg || '학습 포인트가 부족해요 (1 P 필요) — 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
-  const actions = [
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-sm',
-      onClick: () => ctx.onOpenMenu?.('party'),
-    }, ['상태 확인']),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-sm pk-btn-primary',
-      onClick: () => ctx.onOpenMenu?.('study'),
-    }, ['카드 학습']),
-  ];
-  if (isWild) {
-    actions.push(
-      el('button', {
-        type: 'button',
-        class: 'pk-btn pk-btn-sm',
-        disabled: Boolean(ctx.busy),
-        onClick: () => ctx.onBattleAction?.({ type: 'run' }),
-      }, ['도망']),
-    );
-  }
-  return el('div', { class: 'pk-low-points-banner', role: 'status' }, [
-    el('p', { class: 'pk-low-points-text' }, [msg]),
-    el('div', { class: 'pk-low-points-actions' }, actions),
+  return el('div', { class: 'pk-low-points-banner pk-pt', role: 'status' }, [
+    el('p', { class: 'pk-low-points-text' }, [ctx.lowPointsMsg]),
+    el('div', { class: 'pk-low-points-actions' }, [
+      ptButton('상태 확인', { onClick: () => ctx.onOpenMenu?.('party') }),
+      ptButton('카드 학습', { tone: 'main', onClick: () => ctx.onOpenMenu?.('study') }),
+      isWild ? ptButton('도망', { disabled: Boolean(ctx.busy), onClick: () => ctx.onBattleAction?.({ type: 'run' }) }) : null,
+    ]),
   ]);
 }
 
@@ -701,6 +677,28 @@ function renderRouteControls(ctx) {
   ]);
 }
 
+/** One of the four commands (also the shape of the facility pads: `.pk-cmd-pad > .pk-cmd-btn`). */
+function commandButton(title, sub, cls, props) {
+  return el('button', { type: 'button', class: `pk-cmd-btn ${cls}`, ...props }, [
+    el('strong', {}, [title]),
+    sub ? el('small', {}, [sub]) : null,
+  ]);
+}
+
+const askSwitchToggle = (ctx) => ptSwitch('교체할지 묻기', ctx.askSwitchOn !== false, () => ctx.onToggleAskSwitch?.(), { dataset: { pkAskSwitch: '1' } });
+
+/** The trainer is about to send out the next Pokémon: switch first, or fight on (the question stands in the dialogue box). */
+function renderBattleAsk(ctx) {
+  const disabled = Boolean(ctx.busy);
+  return el('div', { class: 'pk-subctrl pk-pt', dataset: { pkBattleAsk: '1' } }, [
+    el('div', { class: 'pk-ctrl-grid-2 pk-ask-pad' }, [
+      commandButton('포켓몬을 교체한다', '', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
+      commandButton('그대로 싸운다', '', 'pk-cmd-fight', { disabled, onClick: () => ctx.onBattleAction?.({ type: 'stay' }) }),
+    ]),
+    askSwitchToggle(ctx),
+  ]);
+}
+
 function renderBattleRoot(ctx, isWild) {
   const disabled = Boolean(ctx.busy);
   const lowPoints = Boolean(ctx.lowPointsMsg);
@@ -709,45 +707,20 @@ function renderBattleRoot(ctx, isWild) {
   // Facility battles without a bag (`battle.special.noBag`) and with a retire button (`onForfeit`).
   const noBag = ctx.battle?.special?.noBag === true;
   const forfeit = noBag && typeof ctx.onForfeit === 'function';
+  const canThrow = ctx.battle?.catchable === true;
 
   const pad = el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-cmd-btn pk-cmd-fight',
-      disabled,
-      onClick: () => ctx.onSetSubView?.('moves'),
-    }, [
-      el('strong', {}, ['싸우기']),
-      el('small', {}, [fightHint]),
-    ]),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-cmd-btn',
+    commandButton('싸우기', fightHint, 'pk-cmd-fight', { disabled, onClick: () => ctx.onSetSubView?.('moves') }),
+    commandButton('가방', noBag ? '여기서는 쓸 수 없음' : canThrow ? '볼 · 회복 · 배틀' : '회복 · 배틀', 'pk-cmd-bag', {
       disabled: disabled || noBag,
       onClick: () => ctx.onSetSubView?.('bag'),
-    }, [
-      el('strong', {}, ['가방']),
-      el('small', {}, [noBag ? '여기서는 쓸 수 없음' : '볼 · 회복']),
-    ]),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-cmd-btn',
-      disabled,
-      onClick: () => ctx.onSetSubView?.('party'),
-    }, [
-      el('strong', {}, ['포켓몬']),
-      el('small', {}, ['교체 · 상태']),
-    ]),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-cmd-btn',
+    }),
+    commandButton('포켓몬', '교체 · 상태', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
+    commandButton(forfeit ? '기권' : '도망', forfeit ? '도전 그만두기' : isWild ? '야생 이탈' : '도망칠 수 없음', 'pk-cmd-run', {
       disabled: disabled || (!isWild && !forfeit),
       title: forfeit ? '이번 도전을 그만두기' : isWild ? '야생 배틀에서 도망치기' : '트레이너 배틀에서는 도망칠 수 없어요',
       onClick: () => (forfeit ? ctx.onForfeit() : ctx.onBattleAction?.({ type: 'run' })),
-    }, [
-      el('strong', {}, [forfeit ? '기권' : '도망']),
-      el('small', {}, [forfeit ? '도전 그만두기' : isWild ? '야생 이탈' : '도망칠 수 없음']),
-    ]),
+    }),
   ]);
   const devRow = renderDevRow(ctx, { skip: true });
   return devRow ? el('div', { class: 'pk-dev-stack' }, [pad, devRow]) : pad;
@@ -756,35 +729,22 @@ function renderBattleRoot(ctx, isWild) {
 function renderBattleMoves(ctx) {
   const pMon = resolvePlayerMon(ctx);
   const enemyTypes = resolveEnemyTypes(ctx);
-  const typesKo = ctx.db?.rules?.typesKo || TYPE_LABELS;
   const rawMoves = Array.isArray(pMon?.moves) ? pMon.moves : [];
   const moves = rawMoves.map((m) => lookupMove(ctx.db, m)).filter(Boolean);
   const live = ctx.battle?.playerSide && ctx.battle?.enemySide;
   const reasons = moves.map(m => live && !ctx.devMode ? moveBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
   const allEmpty = moves.length > 0 && moves.every((m, i) => Number(m.pp) <= 0 || reasons[i]);
   const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
-
-  const header = el('div', { class: 'pk-subctrl-head' }, [
-    el('div', { class: 'pk-subctrl-title' }, [
-      el('strong', {}, ['기술 선택']),
-      el('span', { class: 'pk-cost-hint' }, [ctx.devMode ? 'DEV · 0 P · 원킬' : '1 P 소모']),
-    ]),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-sm',
-      onClick: () => ctx.onSetSubView?.('root'),
-    }, ['← 뒤로']),
-  ]);
+  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : '1 P 소모', onBack: () => ctx.onSetSubView?.('root') });
 
   if (!moves.length || allEmpty) {
-    return el('div', { class: 'pk-subctrl' }, [
+    return el('div', { class: 'pk-subctrl pk-pt' }, [
       header,
-      el('button', {
-        type: 'button',
-        class: 'pk-btn pk-btn-primary pk-btn-wide',
+      ptButton(reasons.some(Boolean) ? '발버둥 — 쓸 수 있는 기술이 없어요' : '발버둥 — 남은 PP가 없어요', {
+        tone: 'warn',
         disabled,
         onClick: () => ctx.onBattleAction?.({ type: 'move', index: 0, struggle: true }),
-      }, [reasons.some(Boolean) ? '발버둥 (사용 가능한 기술 없음)' : '발버둥 (남은 PP 없음)']),
+      }),
     ]);
   }
 
@@ -795,9 +755,6 @@ function renderBattleMoves(ctx) {
       const pp = Math.max(0, Number(m.pp ?? 0));
       const maxPp = Math.max(1, Number(m.maxPp ?? m.pp ?? 1));
       const typeKey = (live ? resolveMoveType(ctx.battle, m, ctx.db) : m.type) || 'normal';
-      const typeColor = TYPE_COLORS[typeKey] || TYPE_COLORS.normal;
-      const typeKo = typesKo[typeKey] || TYPE_LABELS[typeKey] || typeKey;
-      const catKo = CAT_LABELS[m.category] || '';
       const isDamaging = m.category !== 'status' && Number(m.power || 0) > 0;
       const mult = live && isDamaging ? estimateMoveDamage(ctx.db, ctx.battle, 'player', m).eff
         : typeof m.effectiveness === 'number'
@@ -811,7 +768,7 @@ function renderBattleMoves(ctx) {
         'button',
         {
           type: 'button',
-          class: 'pk-btn pk-move-btn',
+          class: 'pk-move-btn',
           disabled: disabled || pp <= 0 || Boolean(reasons[idx]),
           title: reasons[idx] || '',
           onClick: () => ctx.onBattleAction?.({ type: 'move', index: idx, moveSlug: m.slug }),
@@ -819,10 +776,11 @@ function renderBattleMoves(ctx) {
         [
           el('div', { class: 'pk-move-top' }, [
             el('span', { class: 'pk-move-name' }, [m.nameKo || m.slug || '기술']),
-            el('span', { class: 'pk-type-chip', style: { backgroundColor: typeColor } }, [typeKo]),
+            ptType(ctx.db, typeKey),
           ]),
           el('div', { class: 'pk-move-bottom' }, [
-            el('span', { class: 'pk-move-meta' }, [reasons[idx] ? '사용 불가' : `${catKo} · PP ${pp}/${maxPp}`]),
+            ptCategory(m.category),
+            el('span', { class: 'pk-move-meta' }, [reasons[idx] ? '사용 불가' : `PP ${pp}/${maxPp}`]),
             eff
               ? el('span', {
                 class: `pk-eff-badge ${eff.cls}`,
@@ -840,14 +798,14 @@ function renderBattleMoves(ctx) {
     }),
   );
 
-  return el('div', { class: 'pk-subctrl' }, [header, grid]);
+  return el('div', { class: 'pk-subctrl pk-pt' }, [header, grid]);
 }
 
-function renderBattleBag(slot, ctx, isWild) {
+function renderBattleBag(slot, ctx) {
   return buildBattleBag({
+    battle: ctx.battle,
     items: normalizeBagItems(ctx),
     tab: ctx.bagTab || localBagTab,
-    isWild,
     busy: Boolean(ctx.busy),
     recentSlug: ctx.recentItem,
     onTab: (id) => {
@@ -860,14 +818,22 @@ function renderBattleBag(slot, ctx, isWild) {
   });
 }
 
-function renderBattleParty(ctx) {
+/** The party board: whom to send out, or (`target`) who gets the chosen item. */
+function renderBattleParty(ctx, { target = false } = {}) {
+  const item = target ? ctx.db.items[ctx.battleItem] : null;
   return renderPartyPicker(ctx.db, resolveParty(ctx).slice(0, 6), {
+    battle: ctx.battle,
+    item,
     activeIdx: resolveActiveIndex(ctx),
     forced: Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch),
     busy: Boolean(ctx.busy),
-    onPick: (index) => ctx.onBattleAction?.({ type: 'switch', index }),
+    extra: item || ctx.battle?.special || !ctx.onToggleAskSwitch ? null : askSwitchToggle(ctx),
+    onPick: (index, moveIdx) => ctx.onBattleAction?.(item
+      ? { type: 'item', itemSlug: item.slug, partyIdx: index, moveIdx }
+      : { type: 'switch', index }),
     onDetail: ctx.onShowMon,
-    onBack: () => ctx.onSetSubView?.('root'),
+    onSay: ctx.onSay,
+    onBack: () => ctx.onSetSubView?.(item ? 'bag' : 'root'),
   });
 }
 
@@ -883,8 +849,10 @@ function renderBattleControls(slot, ctx) {
 
   if (ctx.battleNode) panel.appendChild(ctx.battleNode);
   else if (subView === 'moves') panel.appendChild(renderBattleMoves(ctx));
-  else if (subView === 'bag') panel.appendChild(renderBattleBag(slot, ctx, isWild));
+  else if (subView === 'bag') panel.appendChild(renderBattleBag(slot, ctx));
+  else if (subView === 'target' && ctx.db?.items?.[ctx.battleItem]) panel.appendChild(renderBattleParty(ctx, { target: true }));
   else if (subView === 'party') panel.appendChild(renderBattleParty(ctx));
+  else if (ctx.battle?.askSwitch) panel.appendChild(renderBattleAsk(ctx));
   else panel.appendChild(renderBattleRoot(ctx, isWild));
 
   return panel;
@@ -967,7 +935,7 @@ export function renderControls(slot, ctx = {}) {
   // filled, and eases in over the old one's place; a re-render of the same panel (busy → ready,
   // points changed) just swaps without any fade.
   const forced = mode === 'battle' && Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch);
-  const key = mode === 'battle' ? `battle:${forced ? 'party' : (ctx.subView || 'root')}` : String(mode);
+  const key = mode === 'battle' ? `battle:${forced ? 'party' : (ctx.battle?.askSwitch && ctx.subView === 'root' ? 'ask' : ctx.subView || 'root')}` : String(mode);
   const prevKey = slot.dataset.pkCtl || '';
   slot.dataset.pkCtl = key;
   const fade = Boolean(node) && prevKey !== '' && prevKey !== key && slot.childElementCount > 0 && !quickControls(slot);
@@ -987,11 +955,10 @@ export function renderControls(slot, ctx = {}) {
   }
 }
 
-/** Test hook / reduced motion / speed mode: panels swap without the fade. */
+/** Test hook / reduced motion: panels swap without the fade. */
 function quickControls(slot) {
   const win = slot.ownerDocument?.defaultView;
   if (!win || win.__pkFastAnim) return true;
-  if (slot.closest?.('.pk-root')?.classList.contains('is-speed')) return true;
   try {
     return Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   } catch {

@@ -1,5 +1,6 @@
 // The bag: Platinum bag modal, its TM pocket (the department store shows the same search) and the battle bag.
 
+import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { TM_PRICE, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { giveHeldItem } from '../engine/state.mjs';
@@ -31,7 +32,7 @@ import {
   createNotice,
   menuFastAnim,
 } from './menu_kit.mjs';
-import { createPtModal, ptButton, ptCategory, ptHpBar, ptMessage, ptStatus, ptType } from './pt_kit.mjs';
+import { createPtModal, monStatus, ptButton, ptCategory, ptHead, ptHpBar, ptMessage, ptStatus, ptType } from './pt_kit.mjs';
 
 // ---------------------------------------------------------------------------
 // Pockets
@@ -544,7 +545,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
               el('span', { className: 'pk-bagx-montop' }, [
                 el('strong', {}, [monName(db, mon), shinyStar(mon)]),
                 isEggMon(mon) ? null : el('span', { text: lvText(mon) }),
-                ptStatus(mon.status),
+                ptStatus(monStatus(mon)),
               ]),
               picker.kind === 'use' && !isEggMon(mon) ? ptHpBar(mon) : null,
               el('span', { className: 'pk-bagx-hint', text: pick.label }),
@@ -629,50 +630,47 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
 // ---------------------------------------------------------------------------
 
 const BATTLE_POCKETS = [
-  ['balls', '볼', (item) => item.pocket === 'balls'],
-  ['medicine', '회복', (item) => (item.pocket === 'medicine' && !item.mint) || item.pocket === 'berries'],
-  ['battle', '배틀', (item) => item.pocket === 'battle'],
+  ['balls', '볼', ['ball']],
+  ['medicine', '회복', ['heal', 'revive', 'pp']],
+  ['battle', '배틀', ['boost', 'side', 'flee']],
 ];
 
-/** The bag inside the battle controls: one tap on a row uses the item. `items` = item data + `slug`, `count`. */
-export function buildBattleBag({ items, tab, isWild, busy = false, recentSlug, onTab, onUse, onBack }) {
-  const [activeId, , inPocket] = BATTLE_POCKETS.find(([id]) => id === tab) || BATTLE_POCKETS[0];
-  const shown = items.filter(inPocket);
-  const noBalls = !isWild && activeId === 'balls';
+/**
+ * The bag inside the battle controls. It lists only what works against this opponent (`isBattleItem`), so a trainer
+ * battle has no ball pocket. One tap on a row uses the item (medicine: on a Pokémon chosen next). `items` = item data + `slug`, `count`.
+ */
+export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, onTab, onUse, onBack }) {
+  const usable = items.filter((item) => isBattleItem(battle, item));
+  const pockets = BATTLE_POCKETS.filter(([id]) => id !== 'balls' || battle?.catchable === true);
+  const [activeId, , kinds] = pockets.find(([id]) => id === tab) || pockets[0];
+  const shown = usable.filter((item) => kinds.includes(battleItemKind(item)));
 
-  const hint = noBalls ? '트레이너의 포켓몬은 잡을 수 없어요.'
-    : shown.length ? '도구를 누르면 바로 써요.' : '다른 주머니를 골라 주세요.';
+  const hint = !shown.length ? '다른 주머니를 골라 주세요.'
+    : activeId === 'medicine' ? '도구를 누르고, 쓸 포켓몬을 골라 주세요.' : '도구를 누르면 바로 써요.';
   const descEl = el('p', { className: 'pk-bag-desc', text: hint });
-  const describe = (item) => { descEl.textContent = item?.effectKo && !noBalls ? `${item.nameKo} · ${item.effectKo}` : hint; };
+  const describe = (item) => { descEl.textContent = item?.effectKo ? `${item.nameKo} · ${item.effectKo}` : hint; };
 
   // The item used last in a battle, one tap away in every pocket.
-  const recent = items.find((item) => item.slug === recentSlug && (isWild || item.pocket !== 'balls'));
+  const recent = usable.find((item) => item.slug === recentSlug);
 
   return el('div', { className: 'pk-subctrl pk-pt pk-bagb' }, [
-    el('div', { className: 'pk-bag-head' }, [
-      el('div', { className: 'pk-bag-tabs' }, BATTLE_POCKETS.map(([id, label]) => el('button', {
+    ptHead('가방', {
+      onBack,
+      extra: el('div', { className: 'pk-bag-tabs' }, pockets.map(([id, label]) => el('button', {
         type: 'button',
         className: id === activeId ? 'is-active' : '',
         'aria-pressed': String(id === activeId),
         dataset: { pkBattlePocket: id },
         onClick: () => onTab(id),
       }, [pocketIcon(id), el('span', { text: label })]))),
-      recent ? ptButton('', {
-        cls: 'pk-bag-recent',
-        disabled: busy,
-        title: '최근에 쓴 도구 바로 쓰기',
-        'aria-label': `최근 ${recent.nameKo} ×${recent.count}`,
-        dataset: { pkBagRecent: recent.slug },
-        onClick: () => onUse(recent.slug),
-      }, [itemImg(recent, 20), el('span', {}, ['최근 ', el('i', { text: `${recent.nameKo} ` }), `×${recent.count}`])]) : null,
-      ptButton('← 뒤로', { cls: 'pk-bag-back', onClick: onBack }),
-    ]),
+    }),
     el('div', { className: 'pk-bag-frame' }, [
       el('div', { className: 'pk-bag-list pk-pt-scroll' }, shown.length
         ? shown.map((item) => el('button', {
           type: 'button',
           className: 'pk-bag-item',
-          disabled: busy || noBalls,
+          disabled: busy,
+          dataset: { pkBattleItem: item.slug },
           onClick: () => onUse(item.slug),
           onMouseEnter: () => describe(item),
           onMouseLeave: () => describe(null),
@@ -682,12 +680,22 @@ export function buildBattleBag({ items, tab, isWild, busy = false, recentSlug, o
           itemImg(item, 24),
           el('span', { className: 'pk-bag-info' }, [
             el('strong', { text: item.nameKo || item.slug }),
-            el('span', { className: 'pk-bag-eff', text: noBalls ? '트레이너 배틀 사용 불가' : item.effectKo || item.category || '' }),
+            el('span', { className: 'pk-bag-eff', text: item.effectKo || item.category || '' }),
           ]),
           el('span', { className: 'pk-bag-qty', text: `×${item.count}` }),
         ]))
         : [el('p', { className: 'pk-ctrl-empty', text: '이 칸에 사용할 수 있는 도구가 없어요.' })]),
     ]),
-    descEl,
+    el('div', { className: 'pk-bag-foot' }, [
+      descEl,
+      recent ? ptButton('', {
+        cls: 'pk-bag-recent',
+        disabled: busy,
+        title: '최근에 쓴 도구 바로 쓰기',
+        'aria-label': `최근 ${recent.nameKo} ×${recent.count}`,
+        dataset: { pkBagRecent: recent.slug },
+        onClick: () => onUse(recent.slug),
+      }, [itemImg(recent, 20), el('span', {}, ['최근 ', el('i', { text: `${recent.nameKo} ` }), `×${recent.count}`])]) : null,
+    ]),
   ]);
 }

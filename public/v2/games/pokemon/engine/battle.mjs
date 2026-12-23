@@ -1362,7 +1362,7 @@ function resolveHealingWish(side, sideName, mon, battle, events) {
     text: dance ? '초승달춤으로 체력과 PP가 모두 회복됐다!' : '치유소원으로 체력이 모두 회복됐다!' });
 }
 
-function switchInMon(db, battle, sideName, idx, events, text) {
+function switchInMon(db, battle, sideName, idx, events, text, { ability = true } = {}) {
   const side = getSide(battle, sideName);
   const outgoing = getActive(battle, sideName);
   if (outgoing) delete outgoing.unburden;
@@ -1379,7 +1379,7 @@ function switchInMon(db, battle, sideName, idx, events, text) {
   if (sideName === 'player') addParticipant(battle, mon.uid);
   pushEvent(events, battle, { type: 'switch', side: sideName, value: idx, hp: mon.hp, maxHp: mon.maxHp, text });
   syncNeutralizingGas(db, battle, events);
-  applySwitchInAbility(db, battle, sideName, events);
+  if (ability) applySwitchInAbility(db, battle, sideName, events);
   resolveHealingWish(side, sideName, mon, battle, events);
   applyEntryHazards(db, battle, sideName, events);
 }
@@ -2218,10 +2218,10 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
       }
       if (move.slug === 'reflect') {
         attSide.screens.reflect = 5;
-        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${sideKo(attSideName)}의 물리 방어가 강해졌다! (리플렉터)` });
+        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${sideKo(attSideName)}의 물리 방어가 리플렉터로 강해졌다!` });
       } else if (move.slug === 'light-screen') {
         attSide.screens.lightScreen = 5;
-        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${sideKo(attSideName)}의 특수 방어가 강해졌다! (빛의장막)` });
+        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${sideKo(attSideName)}의 특수 방어가 빛의장막으로 강해졌다!` });
       } else if (move.slug === 'aurora-veil') {
         attSide.screens.auroraVeil = 5;
         pushEvent(events, battle, { type: 'text', side: attSideName, text: `오로라베일이 펼쳐졌다!` });
@@ -2625,7 +2625,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
           value: actual,
           hp: attacker.hp,
           maxHp: attacker.maxHp,
-          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 체력을 ${actual} 흡수했다!`,
+          text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 체력을 흡수했다!`,
         });
       }
     }
@@ -2658,7 +2658,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       const loDmg = Math.max(1, Math.floor(attacker.maxHp / 10));
       dealDamageWithSurvival(battle, attSideName, loDmg, events, {
         ignoreSash: true,
-        text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 생명의구슬의 반동으로 체력을 ${loDmg} 잃었다!`,
+        text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 생명의구슬의 반동으로 체력을 잃었다!`,
       });
     }
 
@@ -2853,7 +2853,7 @@ function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
   for (const g of expRes.gains) {
     battle.expGains.push(g);
     let txt = `${withJosa(g.nameKo, '은', '는')} 경험치 ${withJosa(String(g.expGained), '을', '를')} 얻었다!`;
-    if (g.leveledUp) txt += ` (Lv.${g.oldLevel} → Lv.${g.newLevel})`;
+    if (g.leveledUp) txt += ` 레벨이 ${withJosa(String(g.newLevel), '으로', '로')} 올랐다!`;
     // The on-field mon's EXP bar fills along with its line (wrapping once per level gained).
     const onField = getActive(battle, 'player')?.uid === g.uid;
     pushEvent(events, battle, onField ? {
@@ -2890,6 +2890,25 @@ function computePrizeMoney(battle, regionState) {
   return prize;
 }
 
+/** The trainer's next Pokémon takes the place of the fainted one. */
+function sendNextEnemy(db, battle, idx, events) {
+  const next = battle.enemySide.team[idx];
+  switchInMon(db, battle, 'enemy', idx, events, `${withJosa(trainerLabel(battle.enemyTrainer), '은', '는')} ${withJosa(next.nickname, '을', '를')} 내보냈다!`);
+}
+
+/** Asked only in an ordinary trainer battle, with our Pokémon still standing and another one able to take its place. */
+function canAskSwitch(battle) {
+  const { team, activeIdx } = battle.playerSide;
+  return (battle.kind === 'trainer' || battle.kind === 'boss') && !battle.special && !battle.noGain
+    && team[activeIdx]?.hp > 0 && findNextHealthyIndex(team, activeIdx) !== -1;
+}
+
+/** The question while `battle.askSwitch` (`{ next }` = index of the Pokémon about to come out) is open. */
+export function askSwitchLine(battle) {
+  const next = battle.enemySide.team[battle.askSwitch.next];
+  return `${withJosa(trainerLabel(battle.enemyTrainer), '은', '는')} ${withJosa(next.nickname, '을', '를')} 내보내려 하고 있다. 포켓몬을 교체하시겠습니까?`;
+}
+
 function checkFaintsAndOutcome(db, battle, regionState, events) {
   if (battle.outcome) return true;
 
@@ -2897,7 +2916,8 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
   const pActive = getActive(battle, 'player');
   const eActive = getActive(battle, 'enemy');
 
-  if (eActive && eActive.hp <= 0) {
+  // While the switch question is open the fainted opponent stays on the field; it was already counted.
+  if (eActive && eActive.hp <= 0 && !battle.askSwitch) {
     pushEvent(events, battle, {
       type: 'faint',
       side: 'enemy',
@@ -2908,10 +2928,11 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
     awardEnemyFaintExp(db, battle, eActive, regionState, events);
 
     const nextE = findNextHealthyIndex(battle.enemySide.team, battle.enemySide.activeIdx);
-    if (nextE !== -1) {
-      const nextMon = battle.enemySide.team[nextE];
-      switchInMon(db, battle, 'enemy', nextE, events, `${withJosa(trainerLabel(battle.enemyTrainer), '은', '는')} ${withJosa(nextMon.nickname, '을', '를')} 내보냈다!`);
-      if (nextMon.hp <= 0) return checkFaintsAndOutcome(db, battle, regionState, events);
+    if (nextE !== -1 && battle.turnState?.ask && canAskSwitch(battle)) {
+      battle.askSwitch = { next: nextE };
+    } else if (nextE !== -1) {
+      sendNextEnemy(db, battle, nextE, events);
+      if (battle.enemySide.team[nextE].hp <= 0) return checkFaintsAndOutcome(db, battle, regionState, events);
     } else {
       battle.outcome = 'win';
       battle.prizeMoney = computePrizeMoney(battle, regionState);
@@ -2934,6 +2955,12 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
   }
 
   if (pActive && pActive.hp <= 0) {
+    // Ours fell in the same turn: no question, both sides replace.
+    if (battle.askSwitch) {
+      const { next } = battle.askSwitch;
+      battle.askSwitch = null;
+      sendNextEnemy(db, battle, next, events);
+    }
     pushEvent(events, battle, {
       type: 'faint',
       side: 'player',
@@ -2947,7 +2974,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
       pushEvent(events, battle, {
         type: 'text',
         side: 'player',
-        text: '다음에 내보낼 포켓몬을 선택하세요!',
+        text: '다음에 내보낼 포켓몬을 골라 주세요!',
       });
     } else {
       battle.outcome = 'lose';
@@ -3615,13 +3642,22 @@ export function storeCaughtMon(regionState, caughtMon) {
   return 'pc';
 }
 
+/** What is said when the ball opens again: the closer it was, the more it hurts. The shakes themselves are only shown. */
+export const brokeFreeLine = (shakes, name) => [
+  `${withJosa(name, '이', '가')} 볼을 곧바로 뿌리치고 나왔다!`,
+  `앗, ${withJosa(name, '이', '가')} 금세 볼에서 빠져나왔다!`,
+  `잡히는가 싶더니 ${withJosa(name, '이', '가')} 볼에서 튀어나왔다!`,
+][shakes] || `아깝다! ${withJosa(name, '을', '를')} 거의 다 잡았는데!`;
+
+export const boxedLine = (name) => `지닌 포켓몬이 가득해서 ${withJosa(name, '을', '를')} PC 박스로 보냈다.`;
+
 function tryCatchBall(db, battle, itemSlug, regionState, events) {
   const item = db?.items?.[itemSlug];
   if (!item || item.pocket !== 'balls') {
-    return { invalid: true, msg: '사용할 수 없는 볼입니다.' };
+    return { invalid: true, msg: '던질 수 있는 볼이 아니에요.' };
   }
   if (!battle.catchable) {
-    return { invalid: true, msg: '트레이너의 포켓몬은 잡을 수 없어요!' };
+    return { invalid: true, msg: battle.enemyTrainer ? '트레이너의 포켓몬은 잡을 수 없어요!' : '이 포켓몬은 잡을 수 없어요!' };
   }
   const target = getActive(battle, 'enemy');
   if (String(target.key) === '493') {
@@ -3689,7 +3725,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
     ballSlug: itemSlug,
     shakes,
     caught,
-    text: `${withJosa(item.nameKo || itemSlug, '을', '를')} 던졌다! (${shakes}번 흔들림)`,
+    text: `${withJosa(item.nameKo || itemSlug, '을', '를')} 던졌다!`,
   });
 
   if (caught) {
@@ -3712,50 +3748,139 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
       shakes,
       caught: true,
       value: { mon: caughtMon, storedIn },
-      text: `신난다! ${withJosa(caughtMon.nickname, '을', '를')} 잡았다!${storedIn === 'pc' ? ' (PC 박스로 전송됨)' : ''}`,
+      text: `신난다! ${withJosa(caughtMon.nickname, '을', '를')} 잡았다!`,
     });
+    if (storedIn === 'pc') pushEvent(events, battle, { type: 'text', side: 'player', text: boxedLine(caughtMon.nickname) });
   } else {
     pushEvent(events, battle, {
       type: 'text',
       side: 'enemy',
-      text: shakes === 3 ? '아깝다! 조금만 더 하면 잡을 수 있었는데!' : '야생 포켓몬이 볼에서 튀어나왔다!',
+      text: brokeFreeLine(shakes, target.nickname),
     });
   }
 
   return { invalid: false, caught, shakes };
 }
 
-function useBattleItem(db, battle, itemSlug, partyIdx, regionState, events) {
-  const item = db?.items?.[itemSlug];
-  if (!item) return { invalid: true, msg: '알 수 없는 도구입니다.' };
-  if (battle.special?.noBag) return { invalid: true, msg: '이 시설에서는 가방을 쓸 수 없어요.' };
-  const qty = regionState?.bag?.[itemSlug] || 0;
-  if (qty <= 0) return { invalid: true, msg: `${withJosa(item.nameKo || itemSlug, '이', '가')} 부족해요.` };
+/**
+ * What an item does in a battle: 'ball' | 'flee' (wild only) | 'boost' (the Pokémon in battle) | 'side' (our whole side)
+ * | 'revive' | 'heal' | 'pp' (one party member). null = only of use outside a battle (Repels, vitamins, mints…).
+ */
+export function battleItemKind(item) {
+  if (!item) return null;
+  if (item.pocket === 'balls') return 'ball';
+  if (item.numbers?.wild_flee_guaranteed) return 'flee';
+  if (item.statBoost || item.critBoost) return 'boost';
+  if (item.mist) return 'side';
+  if (item.revivePct) return 'revive';
+  if (item.healHp || item.healPct || item.cures) return 'heal';
+  if (item.ppRestore) return 'pp';
+  return null;
+}
 
-  if (item.flee) {
-    if (!battle.canRun) return { invalid: true, msg: '트레이너 배틀에서는 도망칠 수 없어요!' };
-    regionState.bag[itemSlug] = qty - 1;
-    if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
+/** The battle bag lists exactly these: nothing that can never work against this opponent. */
+export function isBattleItem(battle, item) {
+  const kind = battleItemKind(item);
+  if (kind === 'ball') return battle?.catchable === true;
+  if (kind === 'flee') return battle?.canRun === true;
+  return kind !== null;
+}
+
+/** Items used on one party member of the player's choice. */
+export const isTargetedBattleItem = (item) => ['revive', 'heal', 'pp'].includes(battleItemKind(item));
+
+const curesStatus = (item, status) => Boolean(status && item.cures && (item.cures.includes('all') || item.cures.includes(status)));
+
+/** Why `itemSlug` cannot be used on party slot `partyIdx` right now ('' = it can). */
+export function battleItemBlock(db, battle, itemSlug, partyIdx = null) {
+  const item = db?.items?.[itemSlug];
+  const kind = battleItemKind(item);
+  if (battle.special?.noBag) return '이 시설에서는 가방을 쓸 수 없어요.';
+  if (!kind) return `${withJosa(item?.nameKo || '그 도구', '은', '는')} 배틀에서 쓸 수 없어요.`;
+  if (kind === 'ball') return '';
+  if (kind === 'flee') return battle.canRun ? '' : '트레이너와의 배틀에서는 도망칠 수 없어요!';
+  if (kind === 'side') return battle.playerSide.screens?.mist > 0 ? '이미 이펙트가드가 지켜 주고 있어요.' : '';
+  const active = battle.playerSide.activeIdx;
+  const idx = partyIdx ?? active;
+  const mon = battle.playerSide.team[idx];
+  if (!mon) return '누구에게 쓸지 골라 주세요.';
+  if (mon.isEgg === true) return '알에게는 쓸 수 없어요.';
+  const name = mon.nickname;
+  const down = !(mon.hp > 0);
+  if (kind === 'boost') {
+    if (idx !== active || down) return '지금 싸우고 있는 포켓몬에게만 쓸 수 있어요.';
+    const stages = battle.playerSide.stages;
+    const full = item.critBoost ? (stages.crit || 0) >= 3 : Object.keys(item.statBoost).every((stat) => (stages[stat] || 0) >= 6);
+    return full ? `${name}의 능력은 더 오르지 않아요.` : '';
+  }
+  if (kind === 'revive') return down ? '' : `${withJosa(name, '은', '는')} 쓰러지지 않았어요.`;
+  if (down) return `${withJosa(name, '은', '는')} 기절해 있어서 쓸 수 없어요.`;
+  if (kind === 'heal') {
+    const hurt = Boolean((item.healHp || item.healPct) && mon.hp < mon.maxHp);
+    const dizzy = idx === active && Boolean(item.cures?.includes('all')) && battle.playerSide.volatile?.confusion > 0;
+    if (hurt || dizzy || curesStatus(item, mon.status)) return '';
+    return item.healHp || item.healPct ? `${name}의 체력은 이미 가득해요.` : `${name}에게 써도 효과가 없어요.`;
+  }
+  return mon.moves.some((m) => m.pp < m.maxPp) ? '' : `${name}의 PP는 이미 가득해요.`;
+}
+
+/** Moves an ether-like item could refill on this Pokémon (indices), when one of them has to be chosen. */
+export function battleItemMoves(item, mon) {
+  if (battleItemKind(item) !== 'pp' || item.allMoves) return [];
+  return mon.moves.map((m, i) => (m.pp < m.maxPp ? i : -1)).filter((i) => i >= 0);
+}
+
+const NOBODY_LINE = {
+  revive: '기절한 포켓몬이 없어요.',
+  pp: 'PP가 줄어든 포켓몬이 없어요.',
+};
+
+/**
+ * What a tap on a battle item leads to: `{ why }` = nothing (say it), `{ partyIdx }` = use it now (null = no target),
+ * `{ ask: true }` = the player picks who (and which move) gets it.
+ */
+export function battleItemPlan(db, battle, itemSlug) {
+  const item = db?.items?.[itemSlug];
+  if (!isTargetedBattleItem(item) || battle.special?.noBag) {
+    const why = battleItemBlock(db, battle, itemSlug);
+    return why ? { why } : { partyIdx: null };
+  }
+  const kind = battleItemKind(item);
+  const team = battle.playerSide.team;
+  const takers = team.map((_, idx) => idx).filter((idx) => !battleItemBlock(db, battle, itemSlug, idx));
+  if (!takers.length) {
+    return { why: NOBODY_LINE[kind] || (item.healHp || item.healPct ? '체력을 회복할 포켓몬이 없어요.' : `지금은 ${withJosa(item.nameKo, '을', '를')} 써도 효과가 없어요.`) };
+  }
+  return { ask: true };
+}
+
+function useBattleItem(db, battle, action, regionState, events) {
+  const { itemSlug } = action;
+  const item = db?.items?.[itemSlug];
+  if (!item) return { invalid: true, msg: '없는 도구예요.' };
+  const kind = battleItemKind(item);
+  const targetIdx = action.partyIdx ?? battle.playerSide.activeIdx;
+  const why = battleItemBlock(db, battle, itemSlug, targetIdx);
+  if (why) return { invalid: true, msg: why };
+  const qty = regionState?.bag?.[itemSlug] || 0;
+  if (qty <= 0) return { invalid: true, msg: `가방에 ${withJosa(item.nameKo || itemSlug, '이', '가')} 없어요.` };
+  regionState.bag[itemSlug] = qty - 1;
+  if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
+
+  if (kind === 'flee') {
     battle.outcome = 'ran';
     pushEvent(events, battle, {
       type: 'ran',
-      text: `${withJosa(item.nameKo, '을', '를')} 사용해 무사히 도망쳤다!`,
+      text: `${withJosa(item.nameKo, '으로', '로')} 눈길을 끌고 무사히 도망쳤다!`,
     });
     return { invalid: false, fled: true };
   }
 
-  const targetIdx = partyIdx != null ? partyIdx : battle.playerSide.activeIdx;
   const mon = battle.playerSide.team[targetIdx];
-  if (!mon) return { invalid: true, msg: '대상 포켓몬을 찾을 수 없어요.' };
-  if (mon.isEgg === true) return { invalid: true, msg: '알에게는 사용할 수 없어요.' };
-  const sideTag = targetIdx === battle.playerSide.activeIdx ? 'player' : undefined;
+  // `bench`: the HUD on the field belongs to someone else.
+  const where = targetIdx === battle.playerSide.activeIdx ? { side: 'player' } : { side: 'player', bench: true };
 
   if (item.statBoost) {
-    if (targetIdx !== battle.playerSide.activeIdx || mon.hp <= 0) {
-      return { invalid: true, msg: '전투 중인 포켓몬에게만 사용할 수 있어요.' };
-    }
-    regionState.bag[itemSlug] = qty - 1;
-    if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
     for (const [stat, delta] of Object.entries(item.statBoost)) {
       applyStatStage(battle, 'player', stat, delta, events, false);
     }
@@ -3763,23 +3888,16 @@ function useBattleItem(db, battle, itemSlug, partyIdx, regionState, events) {
   }
 
   if (item.critBoost) {
-    if (targetIdx !== battle.playerSide.activeIdx || mon.hp <= 0) {
-      return { invalid: true, msg: '전투 중인 포켓몬에게만 사용할 수 있어요.' };
-    }
-    regionState.bag[itemSlug] = qty - 1;
-    if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
     battle.playerSide.stages.crit = clamp((battle.playerSide.stages.crit || 0) + item.critBoost, 0, 3);
     pushEvent(events, battle, {
       type: 'stat',
       side: 'player',
-      text: `${mon.nickname}의 급소율이 크게 올랐다!`,
+      text: `${withJosa(mon.nickname, '은', '는')} 급소를 노리기 쉬워졌다!`,
     });
     return { invalid: false };
   }
 
-  if (item.mist) {
-    regionState.bag[itemSlug] = qty - 1;
-    if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
+  if (kind === 'side') {
     battle.playerSide.screens.mist = 5;
     pushEvent(events, battle, {
       type: 'text',
@@ -3789,76 +3907,65 @@ function useBattleItem(db, battle, itemSlug, partyIdx, regionState, events) {
     return { invalid: false };
   }
 
-  if (item.revivePct) {
-    if (mon.hp > 0) return { invalid: true, msg: '쓰러진 포켓몬에게만 사용할 수 있어요.' };
-    regionState.bag[itemSlug] = qty - 1;
-    if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
+  if (kind === 'revive') {
     mon.hp = Math.max(1, Math.floor((mon.maxHp * item.revivePct) / 100));
     mon.status = null;
     mon.sleepTurns = 0;
     mon.toxCounter = 0;
     pushEvent(events, battle, {
       type: 'heal',
-      side: sideTag,
+      ...where,
       value: mon.hp,
       hp: mon.hp,
       maxHp: mon.maxHp,
-      text: `${withJosa(item.nameKo, '을', '를')} 사용해 ${withJosa(mon.nickname, '이', '가')} 기운을 차렸다!`,
+      text: `${withJosa(item.nameKo, '으로', '로')} ${withJosa(mon.nickname, '이', '가')} 기운을 차렸다!`,
     });
     return { invalid: false };
   }
 
-  if (item.healHp || item.healPct || item.cures) {
-    if (mon.hp <= 0) return { invalid: true, msg: '쓰러진 포켓몬에게는 기력의조각을 사용하세요.' };
-    const needsHp = Boolean((item.healHp || item.healPct) && mon.hp < mon.maxHp);
-    const needsCure = Boolean(
-      item.cures && mon.status && (item.cures.includes('all') || item.cures.includes(mon.status))
-    );
-    if (!needsHp && !needsCure) {
-      return { invalid: true, msg: '지금은 사용해도 효과가 없어요.' };
-    }
-    regionState.bag[itemSlug] = qty - 1;
-    if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
-    let msg = `${withJosa(item.nameKo, '을', '를')} 사용했다!`;
-    if (needsHp) {
+  if (kind === 'heal') {
+    if ((item.healHp || item.healPct) && mon.hp < mon.maxHp) {
       const healAmt = item.healPct ? Math.floor((mon.maxHp * item.healPct) / 100) : item.healHp;
       const actual = Math.min(mon.maxHp - mon.hp, healAmt);
       mon.hp += actual;
-      msg = `${mon.nickname}의 체력이 ${actual} 회복되었다!`;
-      pushEvent(events, battle, { type: 'heal', side: sideTag, value: actual, hp: mon.hp, maxHp: mon.maxHp, text: msg });
+      pushEvent(events, battle, {
+        type: 'heal', ...where, value: actual, hp: mon.hp, maxHp: mon.maxHp,
+        text: `${withJosa(item.nameKo, '으로', '로')} ${mon.nickname}의 체력이 회복되었다!`,
+      });
     }
-    if (needsCure) {
+    if (curesStatus(item, mon.status)) {
       const prev = STATUS_KO[mon.status] || mon.status;
       mon.status = null;
       mon.sleepTurns = 0;
       mon.toxCounter = 0;
       pushEvent(events, battle, {
         type: 'status',
-        side: sideTag,
+        ...where,
         value: null,
         hp: mon.hp,
         maxHp: mon.maxHp,
         text: `${mon.nickname}의 ${prev} 상태가 회복되었다!`,
       });
     }
+    if (!where.bench && item.cures?.includes('all') && battle.playerSide.volatile.confusion > 0) {
+      battle.playerSide.volatile.confusion = 0;
+      pushEvent(events, battle, { type: 'text', side: 'player', text: `${mon.nickname}의 혼란이 풀렸다!` });
+    }
     return { invalid: false };
   }
 
-  if (item.ppRestore) {
-    const targets = item.allMoves ? mon.moves : [mon.moves.find((m) => m.pp < m.maxPp)].filter(Boolean);
-    if (targets.length === 0 || targets.every((m) => m.pp >= m.maxPp)) {
-      return { invalid: true, msg: 'PP가 이미 가득해요.' };
-    }
-    regionState.bag[itemSlug] = qty - 1;
-    if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
-    for (const slot of targets) {
-      slot.pp = Math.min(slot.maxPp, slot.pp + item.ppRestore);
-    }
-    pushEvent(events, battle, { type: 'text', side: sideTag, text: `${mon.nickname}의 기술 PP가 회복되었다!` });
-    return { invalid: false };
-  }
-
-  return { invalid: true, msg: '배틀 중에는 사용할 수 없는 도구예요.' };
+  // PP: every move, or the chosen one (`moveIdx`; the emptiest when nothing was chosen).
+  const low = mon.moves.filter((m) => m.pp < m.maxPp);
+  const picked = mon.moves[action.moveIdx];
+  const one = low.includes(picked) ? picked : low.reduce((a, b) => (b.pp / b.maxPp < a.pp / a.maxPp ? b : a));
+  for (const slot of item.allMoves ? low : [one]) slot.pp = Math.min(slot.maxPp, slot.pp + item.ppRestore);
+  pushEvent(events, battle, {
+    type: 'text',
+    side: 'player',
+    text: item.allMoves ? `${mon.nickname}의 모든 기술의 PP가 회복되었다!`
+      : `${mon.nickname}의 ${getMoveData(db, one.slug)?.nameKo || '기술'} PP가 회복되었다!`,
+  });
+  return { invalid: false };
 }
 
 function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
@@ -4076,7 +4183,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     pushEvent(events, battle || { log: [] }, {
       type: 'text',
       invalid: true,
-      text: '이미 종료된 배틀입니다.',
+      text: '이미 끝난 배틀이에요.',
     });
     return { battle, events, outcome: battle?.outcome ?? null, turnCost: 0 };
   }
@@ -4086,18 +4193,40 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
   }
   normalizeSideState(battle.playerSide);
   normalizeSideState(battle.enemySide);
-  battle.turnState = freshTurnState();
+  battle.turnState = { ...freshTurnState(), ask: opts.askSwitch === true };
+
+  // The trainer waits with the next Pokémon: `switch` or `stay` (turnCost = 0, nobody attacks)
+  if (battle.askSwitch) {
+    const idx = action.partyIdx;
+    const nextMon = action.type === 'switch' ? battle.playerSide.team[idx] : null;
+    if (action.type !== 'stay' && (action.type !== 'switch' || !canBattle(nextMon) || idx === battle.playerSide.activeIdx)) {
+      pushEvent(events, battle, { type: 'text', invalid: true, text: action.type !== 'switch' ? '교체할지 먼저 골라 주세요.'
+        : nextMon?.isEgg ? '알은 싸울 수 없어요!' : '싸울 수 있는 다른 포켓몬을 골라 주세요.' });
+      return finalizeResult(db, battle, events, null, 0, regionState);
+    }
+    const { next } = battle.askSwitch;
+    battle.askSwitch = null;
+    if (nextMon) {
+      const prevMon = getActive(battle, 'player');
+      switchInMon(db, battle, 'player', idx, events, `${prevMon.nickname}, 돌아와! 가랏! ${nextMon.nickname}!`, { ability: false });
+    }
+    sendNextEnemy(db, battle, next, events);
+    // Our newcomer's ability meets the new opponent, not the one that fell.
+    if (nextMon) applySwitchInAbility(db, battle, 'player', events);
+    checkFaintsAndOutcome(db, battle, regionState, events);
+    return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
+  }
 
   // Forced switch after faint (turnCost = 0, enemy does not act)
   if (battle.forcedSwitch) {
     if (action.type !== 'switch') {
-      pushEvent(events, battle, { type: 'text', invalid: true, text: '쓰러진 포켓몬을 대신할 포켓몬을 선택하세요.' });
+      pushEvent(events, battle, { type: 'text', invalid: true, text: '쓰러진 포켓몬 대신 싸울 포켓몬을 골라 주세요.' });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const idx = action.partyIdx;
     const nextMon = battle.playerSide.team[idx];
     if (!canBattle(nextMon) || idx === battle.playerSide.activeIdx) {
-      pushEvent(events, battle, { type: 'text', invalid: true, text: nextMon?.isEgg ? '알은 싸울 수 없어요!' : '전투할 수 있는 다른 포켓몬을 선택하세요.' });
+      pushEvent(events, battle, { type: 'text', invalid: true, text: nextMon?.isEgg ? '알은 싸울 수 없어요!' : '싸울 수 있는 다른 포켓몬을 골라 주세요.' });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     battle.forcedSwitch = false;
@@ -4113,7 +4242,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     if (getActive(battle, 'player').ability !== 'run-away' && !canEscapeOrSwitch(db, battle, 'player')) {
-      pushEvent(events, battle, { type: 'text', invalid: true, text: '도망칠 수 없다! (묶여 있거나 검은눈빛에 걸려 있어요)' });
+      pushEvent(events, battle, { type: 'text', invalid: true, text: `${withJosa(getActive(battle, 'player').nickname, '은', '는')} 붙잡혀 있어서 도망칠 수 없다!` });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const pSpe = calcEffectiveSpeed(battle, 'player');
@@ -4134,11 +4263,11 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     const idx = action.partyIdx;
     const nextMon = battle.playerSide.team[idx];
     if (!canBattle(nextMon) || idx === battle.playerSide.activeIdx) {
-      pushEvent(events, battle, { type: 'text', invalid: true, text: nextMon?.isEgg ? '알은 싸울 수 없어요!' : '교체할 수 있는 다른 포켓몬을 선택하세요.' });
+      pushEvent(events, battle, { type: 'text', invalid: true, text: nextMon?.isEgg ? '알은 싸울 수 없어요!' : '싸울 수 있는 다른 포켓몬을 골라 주세요.' });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     if (!canEscapeOrSwitch(db, battle, 'player')) {
-      pushEvent(events, battle, { type: 'text', invalid: true, text: '지금은 교체할 수 없다! (묶여 있거나 검은눈빛에 걸려 있어요)' });
+      pushEvent(events, battle, { type: 'text', invalid: true, text: `${withJosa(getActive(battle, 'player').nickname, '은', '는')} 붙잡혀 있어서 교체할 수 없다!` });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const prevMon = getActive(battle, 'player');
@@ -4182,7 +4311,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
 
   // Use battle item (turnCost = 1)
   if (action.type === 'item') {
-    const itemRes = useBattleItem(db, battle, action.itemSlug, action.partyIdx, regionState, events);
+    const itemRes = useBattleItem(db, battle, action, regionState, events);
     if (itemRes.invalid) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: itemRes.msg });
       return finalizeResult(db, battle, events, null, 0, regionState);
@@ -4218,7 +4347,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       const idx = action.moveIdx;
       const slot = pActive.moves[idx];
       if (!slot || slot.pp <= 0) {
-        pushEvent(events, battle, { type: 'text', invalid: true, text: '사용할 수 있는 기술을 선택하세요.' });
+        pushEvent(events, battle, { type: 'text', invalid: true, text: '쓸 수 있는 기술을 골라 주세요.' });
         return finalizeResult(db, battle, events, null, 0, regionState);
       }
       const blockedWhy = moveBlockReason(db, battle, 'player', slot.slug);
@@ -4280,7 +4409,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     const secondActive = getActive(battle, second);
     runSide(first);
     const endedAfterFirst = checkFaintsAndOutcome(db, battle, regionState, events);
-    if (!endedAfterFirst && !battle.forcedSwitch) {
+    if (!endedAfterFirst && !battle.forcedSwitch && !battle.askSwitch) {
       if (secondActive?.hp > 0 && getActive(battle, second) === secondActive) {
         runSide(second);
         checkFaintsAndOutcome(db, battle, regionState, events);
@@ -4310,6 +4439,7 @@ export function devWinBattle(db, battle, regionState) {
   }
   battle.devMode = true;
   battle.forcedSwitch = false;
+  battle.askSwitch = null;
   for (const mon of battle.enemySide.team) {
     if (!mon || mon.hp <= 0) continue;
     mon.hp = 0;

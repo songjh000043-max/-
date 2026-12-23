@@ -167,6 +167,8 @@ test('민트 매장과 공중날기 표시, 배틀 가방의 최근 도구', asy
   await expect(recent).toContainText('상처약 ×3');
   await shot(page, 'battle-recent');
   await recent.click();
+  // Healing items always ask who gets them.
+  await page.locator('[data-pk-battle-party="item"] .pk-ptc').first().click();
   await expect.poll(async () => (await region(page)).bag.potion).toBe(2);
 });
 

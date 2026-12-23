@@ -981,7 +981,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await expect(modal).toContainText(selected);
     await checkScroll(`interact with ${name}`);
     if (name === '가방') {
-      const sprayTab = bagModal.getByRole('button', { name: /배틀·스프레이/ });
+      const sprayTab = bagModal.locator('[data-pk-bag-tab="held"]'); // sprays are general tools
       await sprayTab.click();
       await checkScroll('bag spray pocket');
       await expect(bagModal.locator('[data-pk-bag-peek="item:repel"]')).toBeVisible();
@@ -2430,7 +2430,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
     await expect(S('.pk-dialogue')).toContainText('무엇을 할까?', { timeout: 15000 });
     await assertReadable(`${label} battle`, scope);
     await snap(page, `42_narrow_${label}_battle.png`);
-    const back = S('.pk-controls-slot button').filter({ hasText: /← 뒤로|돌아가기/ });
+    const back = S('.pk-controls-slot button').filter({ hasText: /^뒤로$/ });
     for (const [i, view] of [[0, 'moves'], [1, 'bag'], [2, 'party']]) {
       await S('.pk-cmd-pad .pk-cmd-btn').nth(i).click();
       await expect(back).toBeVisible();

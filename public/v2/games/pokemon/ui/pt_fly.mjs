@@ -21,7 +21,7 @@ const ready = (img) => (img?.src ? img.decode().catch(() => {}) : Promise.resolv
 
 /**
  * Plays over `stageEl`. `onDark()` runs once, under full black, and must put the destination on the stage.
- * `short` = a plain 250ms fade (reduced motion, speed mode). A tap on the stage jumps to the landing's end.
+ * `short` = a plain 250ms fade (reduced motion). A tap on the stage jumps to the landing's end.
  * Returns `{ done, cancel }`: `done` resolves true at the end and false when cancelled; `onDark` has run either way.
  */
 export function playFly(stageEl, { mon, species, nameKo = '', destNameKo = '', playerGender = 'male', short = false, onDark } = {}) {

@@ -110,17 +110,25 @@ test('공중날기는 주인공이 서 있던 자리에서 뜨고 도착한 곳�
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test('동작 줄이기와 스피드 모드에서는 짧은 암전 하나로 도착한다', async ({ page }) => {
-  for (const speed of [false, true]) {
-    await page.emulateMedia({ reducedMotion: speed ? 'no-preference' : 'reduce' });
-    await open(page, { speed });
-    await flyTo(page, 'JUBILIFE_CITY');
-    const log = await landed(page);
-    expect(phases(log)).toEqual(['fade']);
-    expect(log.every((f) => f.mode === 'short')).toBe(true);
-    expect(log.at(-1).at - log[0].at).toBeLessThan(600);
-    await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-town-name')).toHaveText('축복시티');
-  }
+test('동작 줄이기에서는 짧은 암전 하나로 도착한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await flyTo(page, 'JUBILIFE_CITY');
+  const log = await landed(page);
+  expect(phases(log)).toEqual(['fade']);
+  expect(log.every((f) => f.mode === 'short')).toBe(true);
+  expect(log.at(-1).at - log[0].at).toBeLessThan(600);
+  await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-town-name')).toHaveText('축복시티');
+});
+
+test('스피드 모드는 배틀만 건너뛴다: 공중날기는 평소 연출 그대로', async ({ page }) => {
+  await open(page, { speed: true });
+  await flyTo(page, 'JUBILIFE_CITY');
+  const log = await landed(page);
+  expect(phases(log)).toEqual(['cut', 'rise', 'dark', 'land']);
+  expect(log.every((f) => f.mode === 'full')).toBe(true);
+  expect(log.at(-1).at - log[0].at).toBeGreaterThan(2000);
+  await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-town-name')).toHaveText('축복시티');
 });
 
 test('공중날기 도중 화면을 누르면 바로 도착하고, 취소돼도 도착지에 있다', async ({ page }) => {

@@ -36,7 +36,7 @@ import {
   statValue,
   typeIcon,
 } from './menu_kit.mjs';
-import { ptBall, ptButton, ptCategory, ptExpBar, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
+import { ptBall, ptButton, ptCategory, ptExpBar, ptGender, ptHpBar, ptShiny, monStatus, ptStatus, ptType } from './pt_kit.mjs';
 
 // Page icons of the summary screen: cells of tabs.png.
 const PAGE_ICON = { info: 0, egg: 0, memo: 1, stats: 2, moves: 4 };
@@ -179,7 +179,7 @@ function detailHead(db, mon, onClose) {
       egg ? null : ptGender(mon.gender),
       egg ? null : el('span', { className: 'pk-modal-sub pk-mdv-lv', text: lvText(mon) }),
       egg ? null : ptShiny(mon),
-      egg ? null : ptStatus(mon.status),
+      egg ? null : ptStatus(monStatus(mon)),
     ]),
     el('button', {
       type: 'button',

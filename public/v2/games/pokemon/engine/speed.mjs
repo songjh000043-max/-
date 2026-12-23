@@ -104,6 +104,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   const active = side.team[side.activeIdx];
   const enemy = battle.enemySide.team[battle.enemySide.activeIdx];
 
+  if (battle.askSwitch) return { type: 'stay' }; // asked before speed mode took over
   if (battle.forcedSwitch) {
     return { type: 'switch', partyIdx: pickForcedSwitch(db, side.team, side.activeIdx, enemy) };
   }
@@ -298,6 +299,58 @@ function nextBattleOptions(db, rs, summary) {
   };
 }
 
+/** One automatic action of the player's side. Changes the battle; the caller pays `res.turnCost`. */
+function playTurn(db, rs, battle, dev) {
+  // Dev mode wins in one hit and keeps its party as it is, so it never catches or shops.
+  const catchAction = dev ? null : chooseCatchAction(db, battle, rs);
+  const action = catchAction || chooseSmartPlayerAction(db, battle, rs);
+  if (action.type === 'item') battle.speedHealTurn = battle.turn;
+  else if (action.type === 'ball') battle.speedThrows = (battle.speedThrows || 0) + 1;
+  else if (catchAction) battle.speedWeakenTurns = (battle.speedWeakenTurns || 0) + 1;
+  return stepBattle(db, battle, action, rs, { devMode: dev });
+}
+
+/** Pays one step of a battle; false when the wallet refused. */
+function payTurn(rs, api, cost) {
+  if (!(cost > 0)) return true;
+  if (api?.points?.spend?.(cost, '포켓몬 배틀 턴') === false) return false;
+  rs.playTurns = (rs.playTurns || 0) + cost;
+  rs.pointsSpent = (rs.pointsSpent || 0) + cost;
+  return true;
+}
+
+/**
+ * Speed mode for a battle the player opened: fights `battle` (from wherever it is) to its end at once, with the
+ * rules and the price of a battle fought by hand. EXP follow-ups, story progress and whiteout stay with the caller.
+ * Returns `{ reason, res }`: 'done' | 'budget' (no points for the next turn) | 'max_turns' | 'stuck', and the last step.
+ */
+export function finishBattle(db, rs, battle, api, { devMode = false, maxTurns = 200 } = {}) {
+  let res = null;
+  for (let turns = 0; !battle.outcome;) {
+    const forced = battle.forcedSwitch || Boolean(battle.askSwitch); // a free step
+    if (!forced) {
+      if (!devMode && !(Number(api?.points?.balance?.()) >= 1)) return { reason: 'budget', res };
+      if (turns >= maxTurns) return { reason: 'max_turns', res };
+      turns += 1;
+    }
+    const step = playTurn(db, rs, battle, devMode);
+    if (step.events?.[0]?.invalid) return { reason: 'stuck', res };
+    res = step;
+    if (!payTurn(rs, api, step.turnCost)) return { reason: 'budget', res };
+  }
+  return { reason: 'done', res };
+}
+
+/** Why a battle must be fought by hand although speed mode is on ('' = it may be skipped). */
+export function speedHoldReason(db, rs, battle) {
+  if (battle.special) return '이 승부는 직접 싸워 주세요';
+  if (battle.kind === 'wildBoss' && getStage(db, battle.stageId)?.wildBoss?.untilCaught) return '여기 포켓몬은 직접 만나 보세요';
+  const foe = battle.enemySide?.team?.[0];
+  if (battle.kind === 'wild' && foe && rs?.roamers?.[foe.key]?.uid === foe.uid) return '떠돌아다니는 포켓몬은 직접 만나 보세요';
+  if (!battle.enemyTrainer && foe?.shiny === true) return '이로치 포켓몬은 직접 만나 보세요';
+  return '';
+}
+
 /** Same healing a player would get by reading the line (and the reply to the first non-retry choice). */
 function applyLineHeal(rs, summary) {
   const { stage, phase, current } = summary;
@@ -396,30 +449,20 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     if (here.phase === 'wildBoss' && here.stage.wildBoss.untilCaught) { out.reason = 'legendary'; break; }
 
     if (battle) {
-      const forced = battle.forcedSwitch;
+      const forced = battle.forcedSwitch || Boolean(battle.askSwitch); // a free step
       if (!forced) {
         if (pointsLeft() < 1) { out.reason = 'budget'; break; }
         if (out.turns >= maxTurns) { out.reason = 'max_turns'; break; }
       }
-      // Dev mode wins in one hit and keeps its party as it is, so it never catches or shops.
-      const catchAction = dev ? null : chooseCatchAction(db, battle, rs);
-      const action = catchAction || chooseSmartPlayerAction(db, battle, rs);
-      if (action.type === 'item') battle.speedHealTurn = battle.turn;
-      else if (action.type === 'ball') battle.speedThrows = (battle.speedThrows || 0) + 1;
-      else if (catchAction) battle.speedWeakenTurns = (battle.speedWeakenTurns || 0) + 1;
-      const res = stepBattle(db, battle, action, rs, { devMode: dev });
+      const res = playTurn(db, rs, battle, dev);
       if (res.events?.[0]?.invalid) break;
       out.progressed = true;
       if (!forced) {
         out.turns += 1;
         tickDaycare(1);
       }
-      if (res.turnCost > 0) {
-        if (api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴') === false) { out.reason = 'budget'; break; }
-        out.spent += res.turnCost;
-        rs.playTurns = (rs.playTurns || 0) + res.turnCost;
-        rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
-      }
+      if (!payTurn(rs, api, res.turnCost)) { out.reason = 'budget'; break; }
+      out.spent += res.turnCost || 0;
       if (res.outcome === 'win' || res.outcome === 'caught') {
         out.wins += 1;
         if (res.outcome === 'caught') out.caught += 1;

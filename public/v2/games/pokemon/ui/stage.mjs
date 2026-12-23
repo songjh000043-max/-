@@ -312,7 +312,7 @@ export function createStageUI(host, callbacks = {}) {
       label: '스피드',
       variant: 'compact',
       dataAttr: 'speed',
-      title: '스피드 모드 — 학습 포인트로 배틀과 이야기를 자동 진행',
+      title: '스피드 — 배틀 과정을 건너뛰고 결과만 봐요',
       onChange: (next) => callbacks.onToggleSpeed(next),
     })
     : null;
@@ -706,7 +706,6 @@ export function createStageUI(host, callbacks = {}) {
   syncRoadLayout();
 
   // Internal animation cancellation state
-  let speedOn = false; // speed mode (updateHeader): no screen-change fades
   let animToken = 0;
   const activeTimers = new Map();
   let lastBg = '';
@@ -946,9 +945,9 @@ export function createStageUI(host, callbacks = {}) {
 
   /**
    * 공중날기: cut-in, take-off, black, landing. `onDark` draws the destination under the black (it always runs once).
-   * `fast` (speed mode) and reduced motion shorten it to a 250ms fade. Resolves false when cancelled.
+   * Reduced motion shortens it to a 250ms fade. Resolves false when cancelled.
    */
-  async function playFlySequence({ mon, species, nameKo, destNameKo, playerGender, fast = false, onDark } = {}) {
+  async function playFlySequence({ mon, species, nameKo, destNameKo, playerGender, onDark } = {}) {
     flight?.cancel();
     cancelPendingOverlays();
     if (globalThis.__pkFastAnim) {
@@ -959,7 +958,7 @@ export function createStageUI(host, callbacks = {}) {
     const waiting = [...root.children].filter((node) => !node.contains(stageEl) && !node.inert);
     for (const node of waiting) node.inert = true;
     const run = playFly(stageEl, {
-      mon, species, nameKo, destNameKo, playerGender, short: fast || isFastAnim(),
+      mon, species, nameKo, destNameKo, playerGender, short: isFastAnim(),
       onDark: () => {
         flightSwapping = true;
         try {
@@ -1067,7 +1066,7 @@ export function createStageUI(host, callbacks = {}) {
       // A line queued before a later cancel shows at once instead of half-typing.
       const stale = q.opts.token !== animToken;
       setDialogueNow(q.text, { ...q.opts, instant: q.opts.instant || stale }).then(q.resolve);
-      if (fadeIn && !isFastAnim() && !speedOn) {
+      if (fadeIn && !isFastAnim()) {
         for (const n of [speakerTag, dialogueText]) {
           if (canAnimateNode(n)) xfReveals.push(n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, easing: 'ease-out' }));
         }
@@ -1159,7 +1158,7 @@ export function createStageUI(host, callbacks = {}) {
       apply();
       return;
     }
-    if (flightSwapping || isFastAnim() || speedOn || !stageEl.isConnected || sceneCutEl.classList.contains('is-on')
+    if (flightSwapping || isFastAnim() || !stageEl.isConnected || sceneCutEl.classList.contains('is-on')
       || !canAnimateNode(stageEl)) {
       if (xfHolds.size || xfGhost || textHold) finishTransition();
       apply();
@@ -1462,12 +1461,6 @@ export function createStageUI(host, callbacks = {}) {
       const b = Math.max(0, Math.floor(Number(info.badgesCount) || 0));
       badgeEl.textContent = `배지 ${b}/8`;
       badgeEl.hidden = false;
-    }
-    if (info.speedMode !== undefined) {
-      // Speed mode skips the screen-change fades (stage and buttons).
-      speedOn = Boolean(info.speedMode);
-      root.classList.toggle('is-speed', speedOn);
-      if (speedOn) finishTransition();
     }
     if (speedSwitch && info.speedMode !== undefined) {
       speedSwitch.setChecked(Boolean(info.speedMode));
@@ -1933,7 +1926,7 @@ export function createStageUI(host, callbacks = {}) {
       roadPanel.hidden = !show;
     });
     // Back on the road: the met-trainer list eases in with the road picture instead of popping up.
-    if (appearing && !isFastAnim() && !speedOn && typeof roadPanel.animate === 'function') {
+    if (appearing && !isFastAnim() && typeof roadPanel.animate === 'function') {
       roadPanel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, delay: XF_OUT_MS, easing: 'ease-out', fill: 'backwards' });
     }
   }
@@ -2197,10 +2190,9 @@ export function createStageUI(host, callbacks = {}) {
 
   /**
    * Plays engine events in order. A result line (anything but a move-use / send-out / ball-throw line)
-   * is held for reading right before the next line replaces it, and after the last one
-   * (`readHold: false` turns that off, e.g. for speed mode).
+   * is held for reading right before the next line replaces it, and after the last one.
    */
-  async function playBattleEvents(db, battle, events = [], { onText, readHold: holdResults = true } = {}) {
+  async function playBattleEvents(db, battle, events = [], { onText } = {}) {
     const token = ++animToken;
     const list = Array.isArray(events) ? events : [];
     // Every line stays up long enough to read before the next one replaces it. A result line is held
@@ -2222,12 +2214,10 @@ export function createStageUI(host, callbacks = {}) {
       if (ms > 0 && !(await readHold(ms, token))) return false;
       if (typeof onText === 'function') onText(txt);
       const ok = await setDialogue(txt, { speaker, token });
-      if (holdResults) {
-        if (result) pendingHoldMs = readHoldMs(txt);
-        else {
-          leadShownAt = performance.now();
-          leadHoldMs = readHoldMs(txt);
-        }
+      if (result) pendingHoldMs = readHoldMs(txt);
+      else {
+        leadShownAt = performance.now();
+        leadHoldMs = readHoldMs(txt);
       }
       return ok;
     };
@@ -2236,7 +2226,8 @@ export function createStageUI(host, callbacks = {}) {
       if (token !== animToken) return false;
       if (!ev) continue;
 
-      const kind = ev.type || ev.kind || 'text';
+      // A benched Pokémon (item used on it) has no HUD on the field: only its line is shown.
+      const kind = ev.bench ? 'text' : ev.type || ev.kind || 'text';
       const targetSide = ev.target === 'player' || ev.target === 'enemy'
         ? ev.target
         : (ev.side === 'player' || ev.side === 'enemy' ? ev.side : 'enemy');

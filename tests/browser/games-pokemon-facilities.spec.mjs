@@ -132,7 +132,8 @@ test('사파리 배틀: 먹이·진흙·볼·도망가기, 포획 저장, 마지
   expect(rs.party[1]).toMatchObject({ key: '194', uid: b.enemySide.team[0].uid });
   while (rs.party.length < 6) rs.party.push(createMon(db, '399', 5));
   res = safari.stepSafariBattle(db, rs, open(), { type: 'ball' }, { rng: () => 0 });
-  expect(res.events[1].text).toContain('PC 박스');
+  // 보낸 곳은 잡은 문장 다음 줄에서 따로 말한다.
+  expect(res.events.at(-1).text).toContain('PC 박스');
   expect(rs.boxes.flat().filter(Boolean)).toHaveLength(1);
   expect(rs.pokedexCaught).toContain('194');
   expect(rs.safari).toMatchObject({ balls: 27, caughtKeys: ['194', '194'] });
