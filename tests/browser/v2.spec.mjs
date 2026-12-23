@@ -305,7 +305,7 @@ test('MCQ composer hides the back, keeps explanation and shows small note before
  await row.locator('[data-action="bulk-detail"]').click();await expect(page.locator('#backEditor,[data-media-file="back"]')).toHaveCount(0);await expect(page.locator('#explanation')).toHaveValue('Full explanation');await save(page);
  const title=page.locator('.card-prompt-preview');await expect(title).toHaveText(long);await expect(title).toHaveCSS('text-overflow','ellipsis');await expect(title).toHaveCSS('white-space','nowrap');expect(await title.evaluate(el=>el.scrollWidth>el.clientWidth)).toBeTruthy();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await page.setViewportSize({width:390,height:844});await expect(title).toHaveCSS('white-space','nowrap');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
- const note=page.locator('.question .study-card-note');await expect(note).toHaveText('Small context');await expect(note).toHaveCSS('font-size','11px');expect(await page.evaluate(()=>!!(document.querySelector('.study-card-note').compareDocumentPosition(document.querySelector('.prompt'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();await expect(page.locator('.answer')).toHaveCount(0);
+ const note=page.locator('.question .study-card-note');await expect(note).toHaveText('Small context');await expect(note).toHaveCSS('font-size','12px');expect(await page.evaluate(()=>!!(document.querySelector('.study-card-note').compareDocumentPosition(document.querySelector('.prompt'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();await expect(page.locator('.answer')).toHaveCount(0);
  await page.locator('[data-action="study-choice"][data-index="1"]').click();await page.locator('[data-action="study-choice"][data-index="5"]').click();await expect(page.locator('.answer')).toContainText('Full explanation');await expect(note).toHaveText('Small context')
 });
 
@@ -1023,6 +1023,18 @@ test('shared drive tab: read-only mirror, study with private records, copy to my
  await page.reload();await navTo(page,'shared');await page.locator('.shared-section .foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
 });
 
+test('study screen lines up: photo choices share one top, the graded dock buttons one width, the top row starts where the card text does',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Lines');await page.locator('[data-action="attach-file"]').click();
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+ await page.locator('#workFile').setInputFiles({name:'r.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{type:'mcq',front:'Pick B',options:[{text:'A',image:png},{text:'B',image:png}],correctIndex:1}]))});
+ await finishDeck(page,{manual:true});await page.locator('[data-action="study"][data-mode="continue"]').click();
+ const box=q=>page.locator(q).evaluateAll(a=>a.map(e=>{const r=e.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width}}));
+ await expect(page.locator('.choice-photo-grid .choice')).toHaveCount(2);
+ await expect.poll(async()=>{const [a,b]=await box('.choice-photo-grid .choice');return Math.abs(a.y-b.y)}).toBeLessThan(.6);
+ await expect.poll(async()=>Math.abs((await box('.study-heading [data-action="study-exit"]'))[0].x-(await box('.study-card-head .tag'))[0].x)).toBeLessThan(.6);
+ await page.locator('.study-reveal').click();await expect(page.locator('.study-middle .dock-item')).toHaveCount(3);
+ await expect.poll(async()=>{const w=(await box('.study-middle .dock-item>button[data-action^="study-r"]')).map(r=>r.w);return w.length===3?Math.max(...w)-Math.min(...w):99}).toBeLessThan(.6);
+});
 test('MCQ retry button clears the answer for an immediate retry; choice photo zoom opens a viewer',async({page})=>{
  await page.setViewportSize({width:1280,height:850});await open(page);await make(page,'deck','Retry');await page.locator('[data-action="attach-file"]').click();
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
