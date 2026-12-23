@@ -293,8 +293,19 @@ test('폰: 가방 도구 줄은 옆으로 밀면 넘어가고 도구가 집히�
     new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList?.contains('pk-drag-ghost')) window.__ghosts += 1; })))
       .observe(document.body, { childList: true, subtree: true });
   });
-  await cdp.send('Input.synthesizeScrollGesture', { x, y, xDistance: -160, yDistance: 0, gestureSourceType: 'touch' });
-  await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(80);
+  await page.evaluate(() => {
+    window.__touch = [];
+    for (const type of ['pointerdown', 'pointermove', 'pointercancel', 'pointerup']) {
+      document.addEventListener(type, (e) => window.__touch.push(`${type}@${Math.round(e.timeStamp)}:${Math.round(e.clientX)}`), true);
+    }
+  });
+  // Real touch points: the browser itself decides that this is a scroll (it then sends `pointercancel`).
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - i * 16, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const seen = await page.evaluate(() => window.__touch.join(' '));
+  expect(seen).toContain('pointercancel');
+  await expect.poll(() => strip.evaluate((el) => el.scrollLeft), { message: seen }).toBeGreaterThan(80);
   expect(await page.evaluate(() => window.__ghosts)).toBe(0);
   await context.close();
 });
