@@ -574,7 +574,7 @@ function roadMainAction(ctx) {
   return {
     opens: 'wild',
     label: '야생 포켓몬 찾기',
-    sub: cleared
+    sub: ctx.searchSpotKo && !devBlock && !(repelRemaining > 0) ? ctx.searchSpotKo : cleared
       ? (ctx.routeJustCleared ? '이 길은 다 지나왔어요' : '자유롭게 둘러보기')
       : devBlock
         ? '야생 포켓몬 차단 중'
@@ -615,7 +615,7 @@ function searchButton(ctx) {
     dataset: { pkAction: 'search' },
     onClick: () => ctx.onSearch?.(),
   }, [el('strong', {}, ['야생 포켓몬 찾기']), el('small', {}, [ctx.searchBlocked
-    ? (ctx.devMode ? '야생 포켓몬 차단 중' : '스프레이를 뿌린 상태') : '승부는 나중에 해도 돼요'])]);
+    ? (ctx.devMode ? '야생 포켓몬 차단 중' : '스프레이를 뿌린 상태') : ctx.searchSpotKo || '승부는 나중에 해도 돼요'])]);
 }
 
 /** Road / dungeon hub: wild search (always on), spray, collected items, nearby facilities, gates. */

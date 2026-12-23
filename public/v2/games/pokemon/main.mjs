@@ -96,7 +96,7 @@ import {
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
-import { wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
+import { chosenSpot, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
 import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
@@ -1013,6 +1013,7 @@ export async function mount(host, api) {
       noWild: Boolean(stage) && !wildPool(stage).length,
       noSpray: !isRoadStage(stage),
       canSearch: canSearchWild(rs, summary),
+      searchSpotKo: (stage && chosenSpot(db, stage, rs)?.nameKo) || '',
       searchBlocked: Boolean(stage) && wildBlocked(rs, stage),
       repelRemaining: rs.repelRemaining || 0,
       repelHeld: rs.repelHeld?.left || 0,

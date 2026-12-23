@@ -1,6 +1,6 @@
 /** Where to look for wild Pokémon: the spots of a road (`찾을 곳`), and the water and ruins of a town. */
 import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
-import { chosenSpot, drawWild, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
+import { drawWild, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
 
 const ANYWHERE = 'all';
@@ -15,14 +15,8 @@ export function createWildFeature(ctx) {
     return town?.encounters ? { ...town, locationKo: town.nameKo } : null;
   }
 
-  /** `찾을 곳 · 험한 샛길`: only where there is a choice. */
-  function roadButton(rs, stage) {
-    const spots = wildSpots(db, stage, rs);
-    if (spots.length < 2) return [];
-    const walk = walkable(spots);
-    const now = chosenSpot(db, stage, rs)?.nameKo || (walk.length === 1 ? walk[0].nameKo : '모든 곳');
-    return [{ id: 'wild_spot', label: `찾을 곳 · ${now}`, sub: '' }];
-  }
+  /** Only where there is a choice; the spot chosen stands on the search button itself. */
+  const roadButton = (rs, stage) => (wildSpots(db, stage, rs).length > 1 ? [{ id: 'wild_spot', label: '찾을 곳', sub: '' }] : []);
 
   function townButtons(rs, town) {
     const spots = wildSpots(db, town, rs).filter((s) => s.open);

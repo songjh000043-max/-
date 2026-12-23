@@ -204,7 +204,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
       expect(b.enemySide.team[0].key).toBe('129');
       expect(b.bg).toContain('water');
     });
-    await expect(ui.button('wild_spot')).toContainText('낡은낚싯대');
+    await expect(ui.button('search')).toContainText('낡은낚싯대');
+    await expect(ui.button('wild_spot')).toHaveText('찾을 곳');
 
     await ui.button('repel').click().catch(() => {});
     await ui.show(save(ROAD, ROAD, { repelRemaining: 2 }));
