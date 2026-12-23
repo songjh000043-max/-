@@ -151,7 +151,7 @@ const goalHTML=g=>{const h=Math.floor(g/3600000),m=Math.round(g%3600000/60000),f
  return '<div class="timer-goal"><span class="tg-label">'+icon('clock')+'목표 시간</span>'+f('timerGoalH',h,24,'시간')+f('timerGoalM',m,1440,'분')+'</div>'};
 // A row is the home page's list row of the deck (library-ui deckRows — the same name, bar, 학습 drawer with every way to study, and 三 menu) with the timer's
 // parts put in: its number, the time it took / 한 덱당 평균, ✓ where ☆ stands, and in the menu 타이머에서 빼기 in place of the things that arrange the library.
-const KEEP=/data-action="(open-deck|deck-ai-fix|deck-random|deck-exam|deck-export|reset)"/;
+const KEEP=/data-action="(open-deck|deck-ai-fix|deck-export)"/; // 랜덤 · 시험 모드 · 초기화 are in the row's drawer (library-ui studyOpts)
 const timeCell=(x,p,all)=>{const over=!!p.avg&&x.ms>p.avg; // the numbers alone: the row already has the deck's own bar
 
  return '<div class="tr-time'+(over?' over':'')+'" title="이 덱을 본 시간'+(p.avg?' / 한 덱당 평균':'')+(over?' · '+span(x.ms-p.avg)+' 넘겼어요':'')+(all>x.ms+999?' · 기록 전체 '+span(all):'')+'"><b>'+clock(x.ms)+'</b>'+(p.avg?'<small>/ '+clock(p.avg)+'</small>':'')+'</div>'};

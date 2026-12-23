@@ -125,6 +125,7 @@ async function seedCards(page, targetCards) {
 async function studyCards(page, targetCards) {
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   for (let i = 0; i < targetCards; i++) {
     await page.locator('[data-action="study-submit"]').click();
     await page.locator('[data-action="study-rate"][data-rating="known"]').click();
@@ -428,6 +429,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect((await region()).activeBattle).toEqual(savedBattle);
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   const embedded = page.locator('#studyGameSlot .pk-root');
   await expect(embedded).toBeVisible();
   const gameRoot = await embedded.elementHandle();
@@ -860,6 +862,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const spentBeforeStudy = (await region()).pointsSpent;
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   await page.locator('[data-action="study-submit"]').click();
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
@@ -870,6 +873,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   // Earn the point for the mobile battle turn with speed mode off.
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   await page.locator('[data-action="study-submit"]').click();
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
@@ -1040,6 +1044,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
 
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   await page.locator('[data-action="study-submit"]').click();
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
@@ -2184,6 +2189,7 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
   // Study split pane: the game beside the card also fits without scrolling its pane.
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   await expect(page.locator('#studyGameSlot .pk-root')).toBeVisible();
   await setRoad();
   await expect(page.locator('#studyGameSlot .pk-ctrl-road')).toBeVisible();
@@ -2437,6 +2443,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
   await page.setViewportSize({ width: 1440, height: 820 });
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   await expect(page.locator('#studyGameSlot .pk-root')).toBeVisible();
   const sep = page.getByRole('separator', { name: '게임창 크기 조절' });
   const b = await sep.boundingBox();

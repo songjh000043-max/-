@@ -20,6 +20,7 @@ const ACTION = {
   'study-restart': '처음부터 다시',
   'study-deck-continue': '아직 학습하지 않은 카드부터 이어서',
   'tile-more': '덱 메뉴 — 편집·복사·내보내기·삭제 등',
+  'study|restart': '처음부터 학습 — 첫 카드부터 모든 카드를 다시 (학습 기록은 그대로)',
   'tile-more|folder': '폴더 메뉴 — 이름·색상·복사·삭제 등',
   'study-folder-continue': '폴더에서 아직 학습하지 않은 카드부터 이어서',
   'study-folder-missed': '폴더 안 모든 덱의 오답 카드만 다시',
