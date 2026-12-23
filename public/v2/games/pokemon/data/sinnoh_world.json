@@ -601,7 +601,21 @@
       "spot": "super"
      },
      {
+      "key": "341",
+      "minLv": 30,
+      "maxLv": 40,
+      "rate": 30,
+      "spot": "super"
+     },
+     {
       "key": "119",
+      "minLv": 40,
+      "maxLv": 55,
+      "rate": 5,
+      "spot": "super"
+     },
+     {
+      "key": "342",
       "minLv": 40,
       "maxLv": 55,
       "rate": 5,
@@ -692,6 +706,13 @@
       "minLv": 30,
       "maxLv": 55,
       "rate": 35,
+      "spot": "super"
+     },
+     {
+      "key": "120",
+      "minLv": 20,
+      "maxLv": 50,
+      "rate": 5,
       "spot": "super"
      }
     ]
@@ -796,6 +817,13 @@
       "maxLv": 55,
       "rate": 35,
       "spot": "super"
+     },
+     {
+      "key": "120",
+      "minLv": 20,
+      "maxLv": 50,
+      "rate": 5,
+      "spot": "super"
      }
     ]
    }
@@ -878,6 +906,13 @@
       "minLv": 30,
       "maxLv": 55,
       "rate": 35,
+      "spot": "super"
+     },
+     {
+      "key": "370",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 5,
       "spot": "super"
      }
     ]

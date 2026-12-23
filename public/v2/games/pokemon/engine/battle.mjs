@@ -146,6 +146,7 @@ function createEmptyVolatile() {
     encoreMove: null,
     disable: 0,
     disableMove: null,
+    laserFocus: 0,
     torment: false,
     charging: null,
     semiInvuln: null,
@@ -360,7 +361,11 @@ function applyStatus(db, battle, sideName, status, events, sourceText = null, op
   return true;
 }
 
+/** The move data says `accuracy` / `evasion`; the stages are kept as `acc` / `eva`. */
+const stageKey = (stat) => ({ accuracy: 'acc', evasion: 'eva' })[stat] || stat;
+
 function applyStatStage(battle, sideName, stat, delta, events, isEnemyAction = false) {
+  stat = stageKey(stat);
   const side = getSide(battle, sideName);
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0 || !delta) return false;
@@ -370,8 +375,8 @@ function applyStatStage(battle, sideName, stat, delta, events, isEnemyAction = f
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 능력은 흰안개 덕분에 떨어지지 않았다!` });
       return false;
     }
-    if ((stat === 'atk' && mon.ability === 'hyper-cutter') || (stat === 'acc' && mon.ability === 'keen-eye')) {
-      pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 ${mon.ability === 'keen-eye' ? '날카로운눈으로' : '괴력집게로'} 능력이 떨어지지 않았다!` });
+    if ((stat === 'atk' && mon.ability === 'hyper-cutter') || (stat === 'acc' && (mon.ability === 'keen-eye' || mon.ability === 'illuminate'))) {
+      pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 ${{ 'keen-eye': '날카로운눈으로', illuminate: '발광으로' }[mon.ability] || '괴력집게로'} 능력이 떨어지지 않았다!` });
       return false;
     }
     if (mon.ability === 'clear-body' || mon.ability === 'white-smoke') {
@@ -508,6 +513,14 @@ function checkStatusBerry(battle, sideName, events) {
   });
 }
 
+/** How strong a move looks to Forewarn: moves without a fixed power count as the originals rate them. */
+function forewarnPower(move) {
+  if (move.ohko) return 150;
+  if (['counter', 'mirror-coat', 'metal-burst'].includes(move.slug)) return 120;
+  if (move.category === 'status') return 1;
+  return move.power || 80;
+}
+
 function applySwitchInAbility(db, battle, sideName, events) {
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0 || !mon.ability) return;
@@ -520,6 +533,21 @@ function applySwitchInAbility(db, battle, sideName, events) {
         const m = getMoveData(db, slot.slug);
         return m?.ohko || (m && m.category !== 'status' && moveEffectiveness(db, battle, sideName, m.type) > 1);
       })) pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(monLabel(mon, sideName), '이', '가')} 위험을 감지했다!` });
+      break;
+    case 'forewarn': {
+      // Names the strongest move the opponent knows; one of them when several are equally strong.
+      const known = (opp?.hp > 0 ? opp.moves : []).map((slot) => getMoveData(db, slot.slug)).filter(Boolean);
+      if (!known.length) break;
+      const top = Math.max(...known.map(forewarnPower));
+      const best = known.filter((m) => forewarnPower(m) === top);
+      const seen = best[Math.floor(Math.random() * best.length)];
+      pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(monLabel(mon, sideName), '은', '는')} 예지몽으로 ${monLabel(opp, oppName)}의 ${withJosa(seen.nameKo, '을', '를')} 간파했다!` });
+      break;
+    }
+    case 'frisk':
+      if (opp?.hp > 0 && opp.heldItem) {
+        pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${monLabel(opp, oppName)}의 ${withJosa(db.items?.[opp.heldItem]?.nameKo || opp.heldItem, '을', '를')} 통찰했다!` });
+      }
       break;
     case 'trace':
       if (opp?.ability && !['trace', 'multitype', 'neutralizing-gas', 'flower-gift'].includes(opp.ability)) {
@@ -801,7 +829,7 @@ function fixedMoveDamage(battle, attSideName, move) {
 
 function rollCrit(move, attacker, attackerSide, defender) {
   if (attacker.ability !== 'mold-breaker' && (defender.ability === 'battle-armor' || defender.ability === 'shell-armor')) return false;
-  if (move.alwaysCrit) return true;
+  if (move.alwaysCrit || attackerSide.volatile.laserFocus > 0) return true;
   let stage = Math.max(0, (move.critRatio ?? 1) - 1);
   if (attacker.ability === 'super-luck') stage++;
   stage += attackerSide.stages.crit || 0;
@@ -1131,11 +1159,14 @@ function checkAccuracy(battle, attSideName, move) {
     if (defender.ability === 'tangled-feet' && defSide.volatile.confusion > 0) acc *= 0.5;
   }
   if (attacker.ability === 'compound-eyes') acc *= 1.3;
-  const eva = attacker.ability === 'unaware' ? 0 : attacker.ability === 'keen-eye' || defSide.volatile.foresight ? Math.min(0, defSide.stages.eva || 0) : defSide.stages.eva || 0;
+  const eva = attacker.ability === 'unaware' ? 0 : ['keen-eye', 'illuminate'].includes(attacker.ability) || defSide.volatile.foresight ? Math.min(0, defSide.stages.eva || 0) : defSide.stages.eva || 0;
   const stageDiff = clamp((attacker.ability !== 'mold-breaker' && defender.ability === 'unaware' ? 0 : attSide.stages.acc || 0) - eva, -6, 6);
   acc *= accStageMult(stageDiff, null);
   return Math.random() * 100 < acc;
 }
+
+/** Stat raises of the user carried by a damaging move's extra effect (Flame Charge, Rapid Spin …). */
+const secondarySelfBoosts = (sec) => sec.self?.boosts || sec.self_boosts || null;
 
 function applySecondaryEffect(db, battle, attSideName, defSideName, sec, events) {
   const defender = getActive(battle, defSideName);
@@ -1164,8 +1195,8 @@ function applySecondaryEffect(db, battle, attSideName, defSideName, sec, events)
       applyStatStage(battle, defSideName, stat, delta, events, true);
     }
   }
-  if (sec.self?.boosts) {
-    for (const [stat, delta] of Object.entries(sec.self.boosts)) {
+  if (secondarySelfBoosts(sec)) {
+    for (const [stat, delta] of Object.entries(secondarySelfBoosts(sec))) {
       applyStatStage(battle, attSideName, stat, delta, events, false);
     }
   }
@@ -1206,6 +1237,8 @@ const DOUBLES_ONLY_MOVES = new Set([
   'quash', 'aromatic-mist', 'spotlight', 'crafty-shield', 'mat-block', 'coaching', 'decorate',
 ]);
 const PHAZE_MOVES = new Set(['roar', 'whirlwind']);
+
+const PROTECT_VOLATILES = new Set(['protect', 'spikyshield']);
 
 function interruptMove(side) {
   const v = side.volatile;
@@ -1266,6 +1299,8 @@ function canEscapeOrSwitch(db, battle, sideName) {
   if (monTypes(db, battle, sideName).includes('ghost')) return true;
   if (activeItem(mon) === 'shed-shell') return true;
   if (getActive(battle, oppSideName(sideName))?.ability === 'magnet-pull' && monTypes(db, battle, sideName).includes('steel')) return false;
+  const foe = getActive(battle, oppSideName(sideName));
+  if (foe?.hp > 0 && foe.ability === 'arena-trap' && isGrounded(db, battle, sideName)) return false;
   return !(side.volatile.cantEscape || (side.volatile.bound || 0) > 0);
 }
 
@@ -1555,6 +1590,25 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       }
       syncNeutralizingGas(db, battle, events);
       applySwitchInAbility(db, battle, recipient, events);
+      return true;
+    }
+    case 'gastro-acid':
+      if (vsFoe()) return true;
+      if (!(defender.ability || defender.suppressedAbility) || defender.ability === 'multitype') return fail();
+      if (defender.originalMoveAbility === undefined) defender.originalMoveAbility = defender.suppressedAbility || defender.ability;
+      delete defender.suppressedAbility;
+      defender.ability = null;
+      announce(`${monLabel(defender, defSideName)}의 특성이 효과를 잃었다!`);
+      syncNeutralizingGas(db, battle, events);
+      return true;
+    case 'laser-focus':
+      attSide.volatile.laserFocus = 2; // this turn and the next
+      return announce(`${A} 정신을 집중했다!`);
+    case 'toxic-thread': {
+      if (vsFoe()) return true;
+      // Both halves count on their own: a Steel type is still slowed down, a slowed one still poisoned.
+      if (!defender.status) applyStatus(db, battle, defSideName, 'psn', events, null, { fromOpponent: true });
+      applyStatStage(battle, defSideName, 'spe', -1, events, true);
       return true;
     }
     case 'splash':
@@ -2154,10 +2208,11 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
   }
 
   // Protect / Detect
-  if (move.volatileStatus === 'protect' && move.target === 'self') {
+  if (PROTECT_VOLATILES.has(move.volatileStatus) && move.target === 'self') {
     const chance = Math.pow(1 / 3, attSide.volatile.protectStreak || 0);
     if (Math.random() < chance) {
       attSide.volatile.protect = true;
+      attSide.volatile.spikyShield = move.volatileStatus === 'spikyshield';
       attSide.volatile.protectStreak = (attSide.volatile.protectStreak || 0) + 1;
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 방어 자세를 취했다!` });
     } else {
@@ -2178,8 +2233,17 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
     pushEvent(events, battle, { type: 'text', side: defSideName, text: '효과가 없는 것 같다…' });
     return;
   }
+  if (targetsOpponent && flags.includes('powder') && monTypes(db, battle, defSideName).includes('grass')) {
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: '효과가 없는 것 같다…' });
+    return;
+  }
   if (targetsOpponent && defSide.volatile.protect) {
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 공격을 막아냈다!` });
+    if (defSide.volatile.spikyShield && flags.includes('contact')) {
+      dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(attacker.maxHp / 8)), events, {
+        ignoreSash: true, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 가시에 찔려 상처를 입었다!`,
+      });
+    }
     if (SELF_KO_MOVES.has(move.slug)) selfKnockOut(battle, attSideName, events);
     return;
   }
@@ -2561,6 +2625,11 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
           text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 울퉁불퉁멧으로 피해를 입었다!`,
         });
       }
+      if (defender.ability === 'rough-skin' && attacker.hp > 0) {
+        dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(attacker.maxHp / 8)), events, {
+          ignoreSash: true, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 까칠한피부에 상처를 입었다!`,
+        });
+      }
       if (defender.ability === 'aftermath' && defender.hp <= 0 && attacker.ability !== 'damp') {
         dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(attacker.maxHp / 4)), events, {
           ignoreSash: true, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 유폭으로 피해를 입었다!`,
@@ -2672,27 +2741,29 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     // Secondaries (blocked by a Substitute)
     if (defender.hp > 0 && !hitSub && Array.isArray(move.secondaries)) {
       for (const sec of move.secondaries) {
-        if (sec.self?.boosts && !sec.status && !sec.volatileStatus && !sec.boosts) {
-          if (Math.random() * 100 < (sec.chance ?? 100)) {
-            for (const [stat, delta] of Object.entries(sec.self.boosts)) applyStatStage(battle, attSideName, stat, delta, events, false);
+        const raise = secondarySelfBoosts(sec);
+        if (raise && !sec.status && !sec.volatileStatus && !sec.boosts) {
+          if (attacker.hp > 0 && Math.random() * 100 < (sec.chance ?? 100) * (attacker.ability === 'serene-grace' ? 2 : 1)) {
+            for (const [stat, delta] of Object.entries(raise)) applyStatStage(battle, attSideName, stat, delta, events, false);
           }
           continue;
         }
         applySecondaryEffect(db, battle, attSideName, defSideName, sec, events);
       }
-    } else if (defender.hp <= 0 && Array.isArray(move.secondaries)) {
-      // Self stat raises still happen when the target faints (e.g. Power-Up Punch).
+    } else if ((defender.hp <= 0 || hitSub) && attacker.hp > 0 && Array.isArray(move.secondaries)) {
+      // Self stat raises still happen when the target faints or a Substitute took the hit (e.g. Power-Up Punch).
       for (const sec of move.secondaries) {
-        if (sec.self?.boosts && Math.random() * 100 < (sec.chance ?? 100)) {
-          for (const [stat, delta] of Object.entries(sec.self.boosts)) applyStatStage(battle, attSideName, stat, delta, events, false);
+        const raise = secondarySelfBoosts(sec);
+        if (raise && Math.random() * 100 < (sec.chance ?? 100) * (attacker.ability === 'serene-grace' ? 2 : 1)) {
+          for (const [stat, delta] of Object.entries(raise)) applyStatStage(battle, attSideName, stat, delta, events, false);
         }
       }
     }
-    // Razor Fang 10% flinch
+    // Razor Fang / King's Rock 10% flinch
     if (
       defender.hp > 0 &&
       !hitSub &&
-      (activeItem(attacker) === 'razor-fang' || attacker.ability === 'stench') &&
+      (['razor-fang', 'kings-rock'].includes(activeItem(attacker)) || attacker.ability === 'stench') &&
       !['shield-dust', 'inner-focus'].includes(defender.ability) &&
       !(move.secondaries || []).some((s) => s.volatileStatus === 'flinch') &&
       Math.random() < 0.1 &&
@@ -2997,6 +3068,8 @@ function runEndOfTurn(db, battle, events) {
   // Reset single-turn volatiles
   battle.playerSide.volatile.protect = false;
   battle.enemySide.volatile.protect = false;
+  battle.playerSide.volatile.spikyShield = false;
+  battle.enemySide.volatile.spikyShield = false;
   battle.playerSide.volatile.flinch = false;
   battle.enemySide.volatile.flinch = false;
   battle.playerSide.volatile.endure = false;
@@ -3177,6 +3250,7 @@ function runEndOfTurn(db, battle, events) {
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 멸망 카운트가 ${withJosa(String(v.perish), '이', '가')} 되었다!` });
       if (v.perish === 0) selfKnockOut(battle, sideName, events);
     }
+    if (v.laserFocus > 0) v.laserFocus -= 1;
     if (v.taunt > 0) {
       v.taunt -= 1;
       if (v.taunt === 0 && mon.hp > 0) pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 도발 효과가 풀렸다!` });
@@ -3329,7 +3403,11 @@ function statusMoveUseless(db, battle, m) {
   const vsFoe = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly'].includes(m.target);
   if (DOUBLES_ONLY_MOVES.has(m.slug) || m.slug === 'splash' || m.slug === 'celebrate') return true;
   if (vsFoe && pv.substituteHp > 0 && !(m.flags || []).includes('bypasssub') && !(m.flags || []).includes('sound')) return true;
+  if (vsFoe && (m.flags || []).includes('powder') && pTypes.includes('grass')) return true;
   switch (m.slug) {
+    case 'laser-focus': return eS.volatile.laserFocus > 0;
+    case 'gastro-acid': return !player.ability || player.ability === 'multitype';
+    case 'toxic-thread': return isStatusImmune(db, player, 'psn', pTypes) && (pS.stages.spe || 0) <= -6;
     case 'gravity': return battle.gravityTurns > 0;
     case 'water-sport': return battle.waterSportTurns > 0 || !pTypes.includes('fire');
     case 'foresight': return pv.foresight || !(pTypes.includes('ghost') || (pS.stages.eva || 0) > 0);
@@ -3391,10 +3469,10 @@ function statusMoveUseless(db, battle, m) {
   if (m.slug === 'rest') return enemy.hp >= enemy.maxHp;
   if (m.heal || HEAL_MOVES_WEATHER.has(m.slug)) return enemy.hp >= enemy.maxHp;
   const self = m.selfBoosts || (m.boosts && m.target === 'self' ? m.boosts : null);
-  if (self) return Object.entries(self).every(([k, d]) => (d > 0 ? (eS.stages[k] || 0) >= 6 : false));
+  if (self) return Object.entries(self).every(([k, d]) => (d > 0 ? (eS.stages[stageKey(k)] || 0) >= 6 : false));
   if (m.boosts) {
     if (player.ability === 'clear-body' || player.ability === 'white-smoke' || pS.screens.mist > 0) return true;
-    return Object.entries(m.boosts).every(([k, d]) => (d < 0 ? (pS.stages[k] || 0) <= -6 : (pS.stages[k] || 0) >= 6));
+    return Object.entries(m.boosts).every(([k, d]) => (d < 0 ? (pS.stages[stageKey(k)] || 0) <= -6 : (pS.stages[stageKey(k)] || 0) >= 6));
   }
   return false;
 }
@@ -3446,13 +3524,13 @@ function scoreEnemyMove(db, battle, entry, tier, ctx) {
   else if (m.slug === 'haze' || m.slug === 'roar' || m.slug === 'whirlwind') v = positiveStages(battle.playerSide.stages) >= 2 ? 80 : (battle.kind === 'wild' ? -40 : 10);
   else if (m.volatileStatus === 'leechseed') v = 55;
   else if (['stealth-rock', 'spikes', 'toxic-spikes', 'sticky-web'].includes(m.slug)) v = battle.playerSide.team.filter(canBattle).length > 1 ? 45 : 5;
-  else if (m.volatileStatus === 'protect') v = eS.volatile.lastMove === m.slug ? -40 : 15;
+  else if (PROTECT_VOLATILES.has(m.volatileStatus)) v = eS.volatile.lastMove === m.slug ? -40 : 15;
   else if (m.selfBoosts || (m.boosts && m.target === 'self')) {
     const b = m.selfBoosts || m.boosts;
-    const maxStage = Math.max(...Object.keys(b).map((k) => eS.stages[k] || 0));
+    const maxStage = Math.max(...Object.keys(b).map((k) => eS.stages[stageKey(k)] || 0));
     v = hpRatio > 0.6 ? 48 - 18 * Math.max(0, maxStage) : 5;
   } else if (m.boosts) {
-    const minStage = Math.min(...Object.keys(m.boosts).map((k) => battle.playerSide.stages[k] || 0));
+    const minStage = Math.min(...Object.keys(m.boosts).map((k) => battle.playerSide.stages[stageKey(k)] || 0));
     v = 35 + 12 * Math.min(0, minStage);
   } else if (SCREEN_MOVES.has(m.slug)) v = hpRatio > 0.6 ? 50 : 10;
   else if (m.slug === 'perish-song' || m.slug === 'destiny-bond') v = hpRatio < 0.3 ? 40 : 5;
