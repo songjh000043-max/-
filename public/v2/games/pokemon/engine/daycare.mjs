@@ -196,6 +196,13 @@ export function getDaycareCompatibility(db, rs) {
   return result(level, getBaseFormKey(db, mother.key));
 }
 
+/** Illumise lays an egg of its own kind or of Volbeat, half and half. */
+const EITHER_EGG = Object.freeze({ 314: ['313', '314'] });
+function layWhich(db, key, rng) {
+  const kinds = (EITHER_EGG[key] || []).filter((k) => speciesOf(db, k));
+  return kinds.length ? kinds[randInt(rng, kinds.length)] : key;
+}
+
 /** Egg hatch length in ticks, from the base form's base EXP (bigger / rarer → longer). */
 function eggStepsFor(db, key) {
   const sp = speciesOf(db, key);
@@ -351,7 +358,7 @@ export function tickDaycareProgress(db, rs, makeMon, ticks = 1, opts = {}) {
     while (daycare.stepCounter >= DAYCARE_EGG_INTERVAL && !daycare.egg) {
       daycare.stepCounter -= DAYCARE_EGG_INTERVAL;
       if (rng() < compat.chance) {
-        daycare.egg = makeEgg(db, rs, compat.eggSpeciesKey, rng);
+        daycare.egg = makeEgg(db, rs, layWhich(db, compat.eggSpeciesKey, rng), rng);
         out.eggCreated = true;
         out.egg = daycare.egg;
       }

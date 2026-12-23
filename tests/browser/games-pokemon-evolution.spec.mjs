@@ -11,7 +11,7 @@ const targets = (mon, context) => getLevelUpEvolutionCandidates(db, mon, context
 
 test('모든 레벨업 진화에 조건과 도착 종이 있고 조건 충족 시 진화 가능', () => {
   const species = Object.values(db.pokedex.species);
-  expect(species).toHaveLength(233);
+  expect(species).toHaveLength(294);
   for (const sp of species) {
     for (const rule of sp.evolutions) {
       expect(db.pokedex.species[rule.toKey]).toBeDefined();

@@ -543,13 +543,17 @@ export function applyEvoItem(db, mon, itemSlug, targetKey, context) {
   return { ...res, usedItem: itemSlug };
 }
 
-/** Count registered species, not sightings or alternate forms (including Giratina). */
+/**
+ * Count registered species, not sightings or alternate forms (including Giratina). The species that joined the
+ * game later (`pokedex.arceusExempt`) never count, so an Origin opened before them stays open.
+ */
 export function arceusLock(db, rs) {
   const species = db.pokedex.species;
-  const required = new Set(Object.values(species).map(s => Number(s.dexId)).filter(id => id > 0 && id !== 493));
+  const exempt = new Set((db.pokedex.arceusExempt || []).map(String));
+  const required = new Set(Object.values(species).filter(s => !exempt.has(String(s.key))).map(s => Number(s.dexId)).filter(id => id > 0 && id !== 493));
   const total = required.size;
   for (const key of rs.pokedexCaught || []) required.delete(Number(species[key]?.dexId));
   return required.size || !total
-    ? `다른 모든 포켓몬을 잡으면 열려요 (${total - required.size}/${total}종)`
+    ? `${exempt.size ? `나중에 더해진 ${exempt.size}종을 뺀 ` : ''}다른 모든 포켓몬을 잡으면 열려요 (${total - required.size}/${total}종)`
     : '';
 }

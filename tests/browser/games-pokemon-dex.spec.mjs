@@ -1,4 +1,4 @@
-/** Part 5: 신오 210종 · 전국 233종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
+/** Part 5: 신오 210종 · 전국 294종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -118,10 +118,10 @@ function collectAll() {
   return { got, problems, open };
 }
 
-test('신오도감 210종·전국도감 233종을 모두 스스로 얻을 수 있다', () => {
+test('신오도감 210종·전국도감 294종을 모두 스스로 얻을 수 있다', () => {
   const { got, problems } = collectAll();
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
-  expect(Object.keys(species)).toHaveLength(233);
+  expect(Object.keys(species)).toHaveLength(294);
   expect(db.pokedex.sinnohOrder.filter((k) => !got.has(String(k))).map(nameOf), '얻을 수 없는 신오도감 종').toEqual([]);
   expect(Object.keys(species).filter((k) => !got.has(k)).map(nameOf), '얻을 수 없는 전국도감 종').toEqual([]);
   expect(Object.fromEntries(problems), '조건을 채울 수 없는 진화').toEqual({});
