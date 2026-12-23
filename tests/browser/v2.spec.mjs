@@ -2426,3 +2426,67 @@ test('PDF 문제지: 정답 맨 뒤에 prints the questions alone and every answ
  await page.evaluate(()=>dispatchEvent(new Event('afterprint')));await openExport();await expect(seg.nth(0)).toHaveAttribute('aria-pressed','true');await page.locator('[data-export="pdf"]').click();await expect.poll(()=>page.evaluate(()=>window.__printed)).toBe(2);
  await expect(pages).toHaveCount(1);await expect(page.locator('#printArea .pq').first().locator('.pq-a')).toContainText('Back one');
 });
+// 타이머 (2026-12-23 사용자 '학습하고 싶은 덱을 리스트에 올리고 덱마다 몇 분 걸렸는지, 목표 시간이면 한 덱당 평균 몇 분'): timer.mjs
+const timerLib={folders:[{id:'f1',name:'생리학',parentId:null,color:'none'}],decks:[plainDeck('t1','심장',{folderId:'f1'}),plainDeck('t2','호흡',{folderId:'f1'}),plainDeck('t3','미생물')],
+ cards:[plainCard('a1','t1','가'),plainCard('a2','t1','나'),plainCard('b1','t2','다'),plainCard('c1','t3','라')]};
+const timerSaved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('dc-timer:v2:guest')||'null'));
+test('타이머: decks go on the list from the folder tree, a goal gives the average per deck, and ✓ · ✕ · 초기화 each have a way back',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,timerLib);
+ await navTo(page,'favorites');const fav=await page.locator('#main h1').boundingBox();await navTo(page,'timer');const h1=page.locator('#main h1');await expect(h1).toHaveText('타이머');
+ const at=await h1.boundingBox();expect([at.x,at.y,at.height]).toEqual([fav.x,fav.y,fav.height]); // the page title sits where every other page has it
+ await expect(page.locator('.timer-row')).toHaveCount(0);await page.locator('.timer-empty [data-action="timer-pick"]').click();
+ const pick=page.locator('#modalBody'),ok=page.locator('#modalOK');await expect(ok).toBeDisabled();
+ await pick.locator('[data-pick-folder="f1"]').check();await expect(pick.locator('[data-pick-deck]:checked')).toHaveCount(2);await pick.locator('[data-pick-deck="t3"]').check();await expect(pick.locator('.tp-count')).toHaveText('덱 3개를 담아요');
+ await ok.click();const rows=page.locator('.timer-row'),cell=n=>page.locator('.tf-cell').nth(n);await expect(rows.locator('h3')).toHaveText(['심장','호흡','미생물']);await expect(cell(1)).toContainText('–'); // no goal yet
+ await expect(rows.nth(0).locator('.tr-time')).toHaveText('0:00');await expect(rows.nth(0).locator('.tr-go')).toHaveText('▶ 학습2장');
+ // the word on the ▶ button starts at the same x in every row and the count ends at the same x (like the folder rows on the home page)
+ {const at=await rows.evaluateAll(rs=>rs.map(r=>[r.querySelector('.tr-go strong').getBoundingClientRect().left,r.querySelector('.tr-go small').getBoundingClientRect().right].map(Math.round)));expect(new Set(at.map(String)).size).toBe(1)}
+ // 90 typed into 분 is 1시간 30분: 90분 ÷ 3 = 30분 a deck
+ await page.locator('#timerGoalM').fill('90');await expect(cell(1)).toContainText('30분');await expect(rows.locator('.tr-time small')).toHaveText(['/ 30:00','/ 30:00','/ 30:00']);await expect(cell(3)).toContainText('남은 덱 3개 · 한 덱당 30분');
+ await page.locator('#timerGoalM').blur();await expect(page.locator('#timerGoalH')).toHaveValue('1');await expect(page.locator('#timerGoalM')).toHaveValue('30');
+ // ✓: a finished deck leaves the pace of the rest
+ await rows.nth(0).locator('[data-action="timer-done"]').click();await expect(page.locator('.timer-row.is-done')).toHaveCount(1);await expect(cell(0)).toContainText('1개 끝냄');await expect(cell(3)).toContainText('남은 덱 2개 · 한 덱당 45분');
+ // ✕ and its 실행 취소: the row returns to its place
+ await rows.nth(1).locator('[data-action="timer-remove"]').click();await expect(rows.locator('h3')).toHaveText(['심장','미생물']);await expect(cell(1)).toContainText('45분');
+ await page.locator('#toast button').click();await expect(rows.locator('h3')).toHaveText(['심장','호흡','미생물']);
+ // 초기화 keeps the list and the goal; 실행 취소 puts the ✓ back
+ await page.locator('[data-action="timer-reset"]').click();await ok.click();await expect(page.locator('.timer-row.is-done')).toHaveCount(0);await expect(rows).toHaveCount(3);await expect(cell(1)).toContainText('30분');
+ await page.locator('#toast button').click();await expect(page.locator('.timer-row.is-done')).toHaveCount(1);
+ // already on the list: ticked and fixed in the window, nothing new to add
+ await page.locator('.timer-acts [data-action="timer-pick"]').click();await expect(pick.locator('[data-pick-deck]:disabled:checked')).toHaveCount(3);await expect(ok).toBeDisabled();await page.locator('.modal-close').click();
+ // the list is this device's: still there after a reload
+ await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');await navTo(page,'timer');await expect(rows.locator('h3')).toHaveText(['심장','호흡','미생물']);await expect(page.locator('#timerGoalH')).toHaveValue('1');await expect(page.locator('.timer-row.is-done')).toHaveCount(1);
+ // a phone: two lines a row, nothing wider than the screen
+ await page.setViewportSize({width:390,height:844});await expect(rows.first()).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+ const box=async s=>rows.nth(0).locator(s).boundingBox(),go=await box('.tr-go'),time=await box('.tr-time'),name=await box('.tr-name');expect(go.y).toBeGreaterThan(name.y+name.height-1);expect(Math.abs((go.y+go.height/2)-(time.y+time.height/2))).toBeLessThan(2);expect(time.x).toBeGreaterThan(go.x+go.width);
+ expect(errors).toEqual([]);
+});
+test('타이머: a listed deck\'s time runs on the study screen, a run from the list comes back to it and offers the next deck, and the time shown beside the deck name opens the list without ending the card',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,timerLib);
+ await page.evaluate(()=>localStorage.setItem('dc-timer:v2:guest',JSON.stringify({v:1,goal:1800000,items:[{id:'t1',ms:0,done:false},{id:'t2',ms:0,done:false},{id:'t3',ms:0,done:false}]})));await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');
+ await navTo(page,'timer');const rows=page.locator('.timer-row'),chip=page.locator('.study-timer'),rate=async()=>{await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').first().click()};
+ await rows.nth(0).locator('[data-action="timer-study"]').click();await expect(page.locator('.active-study')).toBeVisible();
+ await expect(chip).toHaveText(/^0:0\d \/ 10:00$/);await expect(chip).toHaveAttribute('data-timer-id','t1');await expect(chip).toHaveText(/^0:0[1-9] \/ 10:00$/,{timeout:6000}); // it ticks by itself
+ const back=await page.locator('.study-heading [data-action="study-exit"]').boundingBox(),cb=await chip.boundingBox();expect(cb.height).toBe(34);expect(Math.abs((cb.y+cb.height/2)-(back.y+back.height/2))).toBeLessThan(2); // on the top row's centre line, like the 모드 tag
+ await rate();await rate();const end=page.locator('.summary-view');await expect(end).toContainText('타이머 · 이 덱');await expect(end).toContainText('한 덱당 10분');
+ const next=end.locator('[data-action="timer-next"]');await expect(next).toContainText('다음 덱');await expect(next).toContainText('호흡');await expect(next).toHaveClass(/primary/);await expect(end.locator('[data-action="study-exit"]')).toHaveText('타이머로 돌아가기');
+ // 다음 덱: straight into the next one, whose own time now runs; 돌아가기 leads back to the list
+ await next.click();await expect(page.locator('.study-deck-name')).toHaveText('호흡');await expect(chip).toHaveAttribute('data-timer-id','t2');await expect(chip).toHaveText(/^0:0[1-9] /,{timeout:6000});
+ await page.locator('.study-heading [data-action="study-exit"]').click();await expect(page.locator('#main h1')).toHaveText('타이머');
+ await expect(rows.nth(0)).toHaveClass(/is-done/);await expect(rows.nth(1)).not.toHaveClass(/is-done/);await expect(rows.nth(0).locator('.tr-go')).toHaveText('↺ 처음부터');
+ const saved=await timerSaved(page);expect(saved.items[0].ms).toBeGreaterThan(900);expect(saved.items[0].done).toBe(true);expect(saved.items[1].ms).toBeGreaterThan(900);expect(saved.items[2].ms).toBe(0); // saved the moment the study screen is left, the last part of a second included
+ // nothing runs on the list page itself
+ await page.waitForTimeout(1300);expect((await timerSaved(page)).items[1].ms).toBe(saved.items[1].ms);
+ // studied from 홈: the time still runs (the deck is on the list); pressing it opens the list, 홈 brings the card back
+ await navTo(page,'home');await page.locator('.decktile[data-item-id="t3"] [data-action="study"]').first().evaluate(e=>e.click());await expect(page.locator('.active-study')).toBeVisible();await expect(chip).toHaveAttribute('data-timer-id','t3');
+ await chip.click();await expect(page.locator('#main h1')).toHaveText('타이머');await navTo(page,'home');await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-deck-name')).toHaveText('미생물');
+ await rate();await expect(page.locator('.summary-view [data-action="study-exit"]')).toHaveText('홈으로 돌아가기');await expect(page.locator('.summary-view [data-action="timer-next"]')).toHaveCount(0); // a run from 홈 ends at 홈, as before
+ await expect(page.locator('.summary-view')).toContainText('타이머 · 이 덱');
+ // a deck that is not on the list shows no time
+ await page.evaluate(()=>{const k='dc-timer:v2:guest',v=JSON.parse(localStorage.getItem(k));v.items=v.items.filter(x=>x.id!=='t3');localStorage.setItem(k,JSON.stringify(v))});await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');
+ await page.locator('.decktile[data-item-id="t3"] [data-action="study"]').first().evaluate(e=>e.click());await expect(page.locator('.active-study')).toBeVisible();await expect(chip).toHaveCount(0);
+ // a phone's top row: the time alone, and the deck name keeps room
+ await page.locator('.study-heading [data-action="study-exit"]').click();await page.setViewportSize({width:390,height:844});await navTo(page,'timer');await rows.nth(0).locator('[data-action="timer-study"]').click();await expect(page.locator('.active-study')).toBeVisible();
+ await expect(chip).toBeVisible();await expect(chip.locator('small')).toBeHidden();expect((await chip.boundingBox()).width).toBeLessThan(64);expect((await page.locator('.study-title').boundingBox()).width).toBeGreaterThan(120);
+ expect(errors).toEqual([]);
+});
