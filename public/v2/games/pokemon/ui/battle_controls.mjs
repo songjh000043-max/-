@@ -353,7 +353,7 @@ function facilityButton(ctx, id, { compact = false } = {}) {
 
 /**
  * A way back: an open gate that is not the story's next stop and leads to a place already been to
- * (or is marked `direction: 'back'`). Drawn with a return arrow and its own open style.
+ * (or is marked `direction: 'back'`). Drawn with its own open style; the arrow keeps its direction.
  */
 function isReturnGate(gate) {
   if (!gate || gate.unlocked === false || gate.isStoryNext) return false;
@@ -368,10 +368,8 @@ function renderGateSection(ctx) {
     const open = gate.unlocked !== false;
     const back = isReturnGate(gate);
     const label = gate.labelKo || gate.to;
-    // A plain "forward" gate that leads back still points back.
-    const turn = back && (!gate.direction || gate.direction === 'forward')
-      ? GATE_TURN.back
-      : (GATE_TURN[gate.direction] || 0);
+    // The arrow says where the place lies, visited or not: only a way out of a building points back.
+    const turn = GATE_TURN[gate.direction] || 0;
     let sub = null;
     if (!open) {
       sub = el('small', { class: 'pk-gate-sub' }, [lockMark(), el('span', {}, [gate.lockReasonKo || '아직 갈 수 없어요'])]);

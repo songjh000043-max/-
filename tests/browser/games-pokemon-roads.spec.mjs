@@ -237,7 +237,7 @@ test('멀리 가야 할 때만 공중날기를 권하고, 리그 도전 중에�
   rs.hms = [];
   expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('봉신마을을 지나 218번도로로 가서 바다를 건너 운하시티로 가세요');
   expect(story.travelThroughGate(db, w, rs, 'ch08_celestic_town').ok).toBe(true);
-  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('봉신마을 남쪽 210번도로를 지나 218번도로로 가세요');
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('봉신마을 동남쪽 210번도로를 지나 218번도로로 가세요');
   const e4 = save('ch17_e4_aaron', 'ch17_e4_bertha');
   e4.currentFlyId = 'JUBILIFE_CITY';
   expect(story.travelThroughGate(db, w, e4, 'ch02_route_203').ok).toBe(false);

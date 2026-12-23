@@ -871,14 +871,22 @@ export function createStageUI(host, callbacks = {}) {
     if (performance.now() >= evtCurrent.armedAt) finishEvt();
     return true;
   }
-  function announce(text, { icon = '' } = {}) {
+  function announce(text, { icon = '', place = '' } = {}) {
     if (!text) return Promise.resolve(false);
     return new Promise((resolve) => {
       // Test hook (`__pkFastAnim`, read when the line is announced): the line shows but lets every
       // tap through and leaves by itself.
-      evtQueue.push({ text: String(text), icon: icon || '', passive: Boolean(globalThis.window?.__pkFastAnim), resolve });
+      evtQueue.push({ text: String(text), icon: icon || '', place, passive: Boolean(globalThis.window?.__pkFastAnim), resolve });
       pumpEvt();
     });
+  }
+  /** The player is at `place` now: lines and alerts of anywhere else are gone for good. */
+  function dropEventsElsewhere(place) {
+    const gone = evtQueue.filter((it) => it.place !== place);
+    evtQueue.splice(0, evtQueue.length, ...evtQueue.filter((it) => it.place === place));
+    if (evtCurrent && evtCurrent.place !== place) finishEvt();
+    for (const it of gone) it.resolve(false);
+    if (alertPlace !== place) hideAlert();
   }
   function clearEvents() {
     const waiting = evtQueue.splice(0);
@@ -895,6 +903,7 @@ export function createStageUI(host, callbacks = {}) {
   }, true);
 
   let alertTimer = null;
+  let alertPlace = '';
   function hideAlert() {
     if (alertTimer) clearTimeout(alertTimer);
     alertTimer = null;
@@ -906,8 +915,9 @@ export function createStageUI(host, callbacks = {}) {
     if (alertEl.parentNode !== parent) parent.appendChild(alertEl);
     alertEl.classList.toggle('is-in-modal', parent !== viewportCard);
   }
-  function notify(text, { container = null } = {}) {
+  function notify(text, { container = null, place = '' } = {}) {
     if (!text) return;
+    alertPlace = place;
     placeAlert(container);
     alertEl.textContent = String(text);
     alertEl.hidden = false;
@@ -2516,6 +2526,7 @@ export function createStageUI(host, callbacks = {}) {
     skipReadHold,
     /** Event line in the dialogue box (+ `icon` in the middle of the stage); resolves when tapped away. */
     announce,
+    dropEventsElsewhere,
     /** True while an event line waits; `advanceEvent()` moves it on (true = the input belonged to it). */
     hasEvent: () => Boolean(evtCurrent),
     advanceEvent: advanceEvt,
