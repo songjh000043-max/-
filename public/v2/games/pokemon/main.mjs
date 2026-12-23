@@ -42,6 +42,7 @@ import {
   answerStoryAsk,
   arriveHome,
   enterVisit,
+  getWalkingPartner,
   resumeGym,
   applyRepel,
   pauseRepel,
@@ -92,7 +93,7 @@ import { tickDaycareProgress } from './engine/daycare.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
-import { finishBattle, runSpeedMode, speedHoldReason } from './engine/speed.mjs';
+import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
 import { renderBattleResult } from './ui/battle_result.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
@@ -107,6 +108,7 @@ import { createAmityFeature } from './ui/amity.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
+import { discIcon } from './ui/pt_bag.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
@@ -203,6 +205,13 @@ const DEV_HISTORY_MAX = 30;
 const SPEED_MAX_TURNS = 200;
 const SPEED_RETRY_MS = 250;
 const SPEED_ON_MSG = '스피드 모드를 켰어요. 이제 배틀은 결과만 보여 줘요.';
+/** Why speed mode stopped in front of the story: it goes on with the points it kept once the player did this. */
+const SPEED_STORY_HOLD = Object.freeze({
+  story: '이야기를 읽으면 이어서 싸워요',
+  visit: '갈 곳을 고르면 이어서 싸워요',
+  need_starter: '파트너 포켓몬을 골라 주세요',
+  need_answer: '마박사의 질문에 답해 주세요',
+});
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
 const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
@@ -300,7 +309,8 @@ export async function mount(host, api) {
       return;
     }
     try {
-      const src = icon || (item ? getItemIcon(db.items?.[item] || item) : '');
+      const disc = item.startsWith('tm-') && db.moves[item.slice(3)];
+      const src = icon || (disc ? discIcon(disc.type) : item ? getItemIcon(db.items?.[item] || item) : '');
       stageUI.announce(String(text), { icon: src || '' });
     } catch {
       toast(text);
@@ -827,11 +837,15 @@ export async function mount(host, api) {
     };
   }
 
+  function announceHeal(by) {
+    announce(by ? `${withJosa(by, '이', '가')} 포켓몬들을 모두 회복시켜 주었다!` : '포켓몬들이 모두 건강해졌다!');
+  }
+
   function applyDialogueHeal(line, key, rs) {
     if (!rs.party.length || line?.healParty !== true || healedKeys.has(key)) return;
     healedKeys.add(key);
     healParty(rs);
-    announce('포켓몬들이 모두 건강해졌다!');
+    announceHeal(line.healBy);
     persist();
   }
 
@@ -1023,6 +1037,7 @@ export async function mount(host, api) {
     if (disposed) return;
     const rs = getRegionState();
     updateHeader();
+    scheduleSpeedRun(SPEED_RETRY_MS); // points kept while a story was read
 
     if (whiteoutMode) {
       stageUI.showSpeaker({
@@ -1443,6 +1458,7 @@ export async function mount(host, api) {
   function renderRoadView(stage, summary, rs, instant) {
     const cleared = summary.phase === 'complete';
     const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
+    const partner = getWalkingPartner(stage, rs);
     let text;
     if (trainer) {
       text = trainerLine(trainer);
@@ -1464,7 +1480,8 @@ export async function mount(host, api) {
         text,
         instant,
       });
-    } else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], text);
+    } else if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
+    else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], text);
     const gates = getStageGates(db, world(), rs, stage.id, devOn());
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
     renderControlsForCurrent(mode, {
@@ -1933,7 +1950,7 @@ export async function mount(host, api) {
     pushDevHistory('건너뛰기');
     const res = skipCurrentDialogues(db, rs);
     if (!res.ok) return;
-    if (res.healed) announce('포켓몬들이 모두 건강해졌다!');
+    if (res.healed) announceHeal(res.healBy);
     showUnlockedToasts(res.unlocked || { rewards: res.earlyRewards });
     advancing = true;
     try {
@@ -3028,6 +3045,13 @@ export async function mount(host, api) {
       speedIdleReason = held;
       return;
     }
+    const story = SPEED_STORY_HOLD[storyHoldReason(db, getRegionState())];
+    if (story) {
+      // The points wait with the player; the next screen after the story starts the run again.
+      if (speedIdleReason !== story) toast(`스피드 모드가 기다리고 있어요 · ${story}`);
+      speedIdleReason = story;
+      return;
+    }
     const budget = pendingSpeedBudget;
     pendingSpeedBudget = 0;
     speedRunning = true;
@@ -3045,6 +3069,7 @@ export async function mount(host, api) {
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
       });
       countBattles((result.wins || 0) + (result.reason === 'whiteout' ? 1 : 0));
+      if (SPEED_STORY_HOLD[result.reason]) pendingSpeedBudget += budget - (devOn() ? result.turns : result.spent);
     } catch (err) {
       console.error('pokemon speed mode error', err);
       toast('스피드 모드에서 문제가 생겨 멈췄어요.');
@@ -3071,11 +3096,10 @@ export async function mount(host, api) {
 
   function showSpeedResult(res) {
     // Waiting at the same spot (starter choice, end of story): say it once, not after every card.
-    if (!res.progressed && speedIdleReason === res.reason) return;
-    speedIdleReason = res.progressed ? '' : res.reason;
-    const note = {
-      need_starter: ' · 파트너 포켓몬을 골라 주세요',
-      need_answer: ' · 마박사의 질문에 답해 주세요',
+    const story = SPEED_STORY_HOLD[res.reason] || '';
+    if (!res.progressed && speedIdleReason === (story || res.reason)) return;
+    speedIdleReason = story || (res.progressed ? '' : res.reason);
+    const note = story ? ` · ${story}` : {
       whiteout: ' · 모두 쓰러져 쉬고 왔어요',
       story_complete: ' · 이야기를 모두 마쳤어요',
       side_place: ' · 이야기는 게이트 밖에서 이어져요',

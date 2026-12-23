@@ -17,7 +17,6 @@ import {
 } from './pokemon.mjs';
 import {
   advanceStage,
-  enterVisit,
   buyItem,
   canUsePokemonCenter,
   getBossBattle,
@@ -350,12 +349,15 @@ export function speedHoldReason(db, rs, battle) {
   return '';
 }
 
-/** Same healing a player would get by reading the line (and the reply to the first non-retry choice). */
-function applyLineHeal(rs, summary) {
-  const line = summary.lines?.[summary.current];
-  const choice = line?.choices?.find((c) => c?.retry !== true);
-  const replies = choice?.reply == null ? [] : [].concat(choice.reply);
-  if (rs.party?.length && [line, ...replies].some((l) => l?.healParty === true)) healParty(rs);
+/**
+ * What the story asks of the player right now ('' = nothing). Speed mode shortens battles only: lines, questions,
+ * places to visit and the starter are always the player's own.
+ */
+export function storyHoldReason(db, rs) {
+  if (rs.activeBattle && !rs.activeBattle.outcome) return '';
+  const { phase, lines, current } = getStageProgressSummary(db, rs);
+  if (phase === 'dialogue' || phase === 'afterDialogue') return lines[current].ask ? 'need_answer' : 'story';
+  return phase === 'visit' ? 'visit' : phase === 'starter' ? 'need_starter' : '';
 }
 
 /**
@@ -364,7 +366,7 @@ function applyLineHeal(rs, summary) {
  *
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
- * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story_complete' | 'no_party' | 'legendary' | 'stuck'
+ * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story' | 'visit' | 'story_complete' | 'no_party' | 'legendary' | 'stuck'
  * A cleared place is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
@@ -439,7 +441,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     return true;
   };
 
-  // Free steps (dialogue, towns) are finite; the cap only protects against broken data.
+  // Free steps (towns, gates) are finite; the cap only protects against broken data.
   for (let guard = maxTurns * 4 + 4000; guard > 0; guard -= 1) {
     const battle = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
     // A legendary that must be caught is left to the player: speed mode would only knock it out again and again.
@@ -501,17 +503,8 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
       if (inTown && !dev) out.bought += buySupplies(db, rs);
     }
 
-    if (phase === 'starter') { out.reason = 'need_starter'; break; }
-    if (phase === 'dialogue' || phase === 'afterDialogue') {
-      if (summary.lines[summary.current].ask) { out.reason = 'need_answer'; break; }
-      applyLineHeal(rs, summary);
-      advance();
-      continue;
-    }
-    if (phase === 'visit') {
-      if (!enterVisit(db, rs)) break;
-      continue;
-    }
+    const hold = storyHoldReason(db, rs);
+    if (hold) { out.reason = hold; break; }
     if (phase === 'town') {
       advance();
       continue;

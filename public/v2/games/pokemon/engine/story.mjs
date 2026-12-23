@@ -255,13 +255,32 @@ export function resumeGym(db, rs, id) {
  * Lines told around a battle (`stage.scenes`), read with the same controls as `dialogues`:
  * `rival` / `boss` / `wildBoss` / `trainer:<idx>` come right before that battle, `rivalWon` / `rivalLost` right after
  * it (`stageProgress.afterScene`), and `names` asks a player who never told a name before the starter is picked.
- * How far each one was read is kept in `stageProgress.scenes`.
+ * `partner:<idx>` is the talk of a walking partner. How far each one was read is kept in `stageProgress.scenes`.
  */
 function scenePhase(stage, prog, id) {
-  const lines = stage.scenes?.[id];
+  const lines = id.startsWith('partner:') ? partnerTalk(stage, Number(id.slice(8))) : stage.scenes?.[id];
   const current = prog.scenes?.[id] || 0;
   if (!lines || current >= lines.length) return null;
   return { phase: 'dialogue', scene: id, lines, labelKo: stage.nameKo, current, total: lines.length };
+}
+
+/**
+ * Someone who walks part of a stage with the player: `partner: { nameKo, sprite, fromTrainer, toTrainer, lines }`.
+ * They are there for the battles `fromTrainer`..`toTrainer`. `lines[k]` (one or more texts) is what they say on the way
+ * to battle `fromTrainer + k`: every battle won is followed by the next talk (scene `partner:<idx>`), which heals the party.
+ */
+function partnerTalk(stage, trainerIdx) {
+  const p = stage.partner;
+  if (!p || trainerIdx < p.fromTrainer || trainerIdx > p.toTrainer) return null;
+  const { nameKo, sprite } = p;
+  return [].concat(p.lines[trainerIdx - p.fromTrainer] || []).map((text, i) => (
+    i === 0 && trainerIdx > p.fromTrainer ? { nameKo, sprite, text, healParty: true, healBy: nameKo } : { nameKo, sprite, text }));
+}
+
+/** Who stands beside the player between two battles, with their last words (null = nobody). */
+export function getWalkingPartner(stage, regionState) {
+  if (!stage?.partner || isCompleted(regionState, stage.id)) return null;
+  return partnerTalk(stage, ensureStageProgress(regionState).trainerIdx || 0)?.at(-1) || null;
 }
 
 function setSceneLine(prog, id, idx) {
@@ -738,6 +757,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     const idx = prog.trainerIdx || 0;
     prog.trainerIdx = idx + 1;
     prog.wildSteps = 0;
+    if (idx >= stage.partner?.fromTrainer && partnerTalk(stage, idx + 1)?.length) prog.afterScene = `partner:${idx + 1}`;
     if (road) prog.wildNeed = rollWildNeed(stage, idx + 1, rng);
     recordMetTrainer(regionState, stage.id, idx);
     action = 'trainer';
@@ -913,8 +933,12 @@ export function skipCurrentDialogues(db, regionState) {
   }
 
   let healed = false;
+  let healBy = '';
   for (let i = start; i < stop; i += 1) {
-    if (list[i]?.healParty === true) healed = true;
+    if (list[i]?.healParty === true) {
+      healed = true;
+      healBy = list[i].healBy || healBy;
+    }
   }
   healed = healed && Boolean(regionState.party?.length);
   if (healed) healParty(regionState);
@@ -929,6 +953,7 @@ export function skipCurrentDialogues(db, regionState) {
       action: before.phase,
       skippedCount,
       healed,
+      healBy,
       stoppedAtChoice,
       stageCompleted: false,
       unlocked: null,
@@ -945,6 +970,7 @@ export function skipCurrentDialogues(db, regionState) {
     ...res,
     skippedCount,
     healed,
+    healBy,
     stoppedAtChoice: false,
     unlocked: res.unlocked || null,
     earlyRewards: res.earlyRewards || [],

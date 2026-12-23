@@ -855,7 +855,12 @@ export function createStageUI(host, callbacks = {}) {
     // From the next frame on: a screen change that starts right now still fades the old picture out.
     globalThis.requestAnimationFrame?.(() => { if (evtCurrent) stageEl.classList.add('has-evt'); });
     if (next.icon) {
-      evtImg.src = next.icon;
+      // A TM shows its disc, a picture cut from the sheet (a node); everything else is an image of its own.
+      if (typeof next.icon !== 'string') evtItem.replaceChildren(next.icon);
+      else {
+        evtImg.src = next.icon;
+        evtItem.replaceChildren(evtImg);
+      }
       evtItem.hidden = false;
       evtItem.classList.remove('is-pop');
       void evtItem.offsetWidth;

@@ -837,14 +837,18 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await speedModal.getByRole('button', { name: '그만두다' }).click();
   await expect(speed).not.toBeChecked();
   await speed.click();
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    const { getStageProgressSummary } = await import('/v2/games/pokemon/engine/story.mjs');
+    // A scene the player is about to read may open with its cut; nothing may stand between the battles.
+    const telling = () => Boolean(getStageProgressSummary(window.__pkDebug.getDb(), window.__pkDebug.getState().regions.sinnoh).lines);
     const random = Math.random;
     Math.random = () => 0.4;
     window.__pkFastAnim = false;
     const interruptions = [];
     const observer = new MutationObserver((records) => {
       for (const { addedNodes, target, attributeName } of records) {
-        if (attributeName === 'hidden' && target.matches('.pk-scene-cut, .pk-vs-banner') && !target.hidden) {
+        if (attributeName === 'hidden' && target.matches('.pk-scene-cut, .pk-vs-banner') && !target.hidden
+          && !(target.matches('.pk-scene-cut') && telling())) {
           interruptions.push(target.className);
         }
         for (const node of addedNodes) {
@@ -867,7 +871,18 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await speedModal.getByRole('button', { name: /전부 사용/ }).click();
   await expect(speedModal).toBeHidden();
   await expect(speed).toBeChecked();
-  await expect(page.locator('#pointsChip b')).toHaveText('0 P');
+  // Every scene waits for the player, with the points kept; read on and speed mode goes on by itself.
+  await expect(page.locator('.game-host')).toContainText('이야기를 읽으면 이어서 싸워요');
+  await expect(page.locator('#pointsChip b')).not.toHaveText('0 P');
+  await expect.poll(async () => {
+    const answer = page.locator('.pk-ctrl-choices button').or(page.getByRole('button', { name: /^체육관 관장/ })).first();
+    if (await answer.isVisible()) {
+      await page.waitForTimeout(450); // taps in quick succession are held back on a fresh panel
+      await answer.click({ timeout: 1000 }).catch(() => {});
+    }
+    if (await page.locator('#pointsChip b').textContent() !== '0 P') await page.keyboard.press('Enter');
+    return page.locator('#pointsChip b').textContent();
+  }, { timeout: 40000, intervals: [150] }).toBe('0 P');
   await expect.poll(async () => (await region()).completedStages).toContain('ch02_route_203');
   await expect.poll(async () => (await region()).party.length).toBeGreaterThan(beforeSpeed.party.length);
   const afterSpeed = await region();
@@ -875,7 +890,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     - (afterSpeed.playTurns - beforeSpeed.playTurns)).toBeGreaterThanOrEqual(5);
   expect(afterSpeed.party[0].hp).toBeGreaterThan(1);
   await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
-  expect(await page.evaluate(() => window.__pkSpeedModalCheck())).toEqual([]);
+  // The rival's battle opens from the scene the player read: it reports back like any battle opened by hand.
+  expect((await page.evaluate(() => window.__pkSpeedModalCheck())).filter((name) => name !== 'battle-result')).toEqual([]);
 
   const spentBeforeStudy = (await region()).pointsSpent;
   await navTo(page, 'home');

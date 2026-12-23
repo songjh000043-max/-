@@ -50,9 +50,9 @@ export const FACILITY_IDS = Object.freeze(Object.keys(FACILITIES));
 /** Partner Tower: who comes along (two Pokémon each, `data.partners[id]` = two sets and one spare). */
 export const PARTNERS = Object.freeze({
   cheryl: { id: 'cheryl', nameKo: '모미', sprite: 'trainers/trainer_cheryl.png', styleKo: '오래 버티는 높은 내구' },
-  mira: { id: 'mira', nameKo: '미라', sprite: 'trainers/trainer_mira.png', styleKo: '강한 특수공격' },
+  mira: { id: 'mira', nameKo: '미루', sprite: 'trainers/trainer_mira.png', styleKo: '강한 특수공격' },
   riley: { id: 'riley', nameKo: '현이', sprite: 'trainers/trainer_riley.png', styleKo: '강한 물리공격' },
-  marley: { id: 'marley', nameKo: '마리', sprite: 'trainers/trainer_marley.png', styleKo: '먼저 움직이는 스피드' },
+  marley: { id: 'marley', nameKo: '미정', sprite: 'trainers/trainer_marley.png', styleKo: '먼저 움직이는 스피드' },
   buck: { id: 'buck', nameKo: '맥', sprite: 'trainers/trainer_buck.png', styleKo: '바위·강철의 단단한 방어' },
 });
 export const PARTNER_IDS = Object.freeze(Object.keys(PARTNERS));
