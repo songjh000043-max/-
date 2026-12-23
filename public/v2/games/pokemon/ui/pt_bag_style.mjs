@@ -371,4 +371,6 @@ export const PT_BAG_CSS = String.raw`
 @media (max-height: 700px) {
   .game-host[data-game="pokemon"] .pk-bag-list { height: calc(var(--row) * 2 + 8px); }
 }
+/* is-short: on this screen three rows would push the battle too small (stage.mjs syncFit). */
+.game-host[data-game="pokemon"] .pk-root.is-short .pk-bag-list { height: calc(var(--row) * 2 + 8px); }
 `;

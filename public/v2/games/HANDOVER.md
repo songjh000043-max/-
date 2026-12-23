@@ -69,7 +69,7 @@
     - `battle_controls.mjs`: `story`/`starter`/`town`/`route`/`battle`(`root`/`moves` 실시간 상성 배지/`bag`/`party`)/`postgame`/`whiteout` + `0 P` 대기 배너.
     - `menus.mjs`: `<style id="pk-menus-style">` 스코프 주입, 12종 모달(`region-hub`, `starter-picker`, `town-map`, `bag` 7탭+비전스킬 8종, `party`+4탭 상세, `pc-box`+잠금/해제 `전국 은행`, `pokedex` 210, `trainer-card`+`badge_case.png` 실측 홈 좌표 8배지, `shop`, `move-learn`, `evolution`, `hall-of-fame`).
     - Pt 화면: `menus.mjs`는 옛 이름 그대로 내보내는 문이고, 그리는 곳은 `pt_party`·`pt_bag`·`pt_pc`·`pt_detail`·`pt_fly`(각각 `*_style.mjs`와 한 쌍, `ensureMenuStyles()`가 한 번에 넣음). 함께 쓰는 부품은 `pt_kit.mjs`(창·버튼·HP/EXP 게이지·타입·상태·물리/특수/변화 표시), DOM·드래그·모달 도우미는 `menu_kit.mjs`. 색은 라이트·다크 공통 고정값이라 `--ink` 같은 사이트 변수를 쓰지 않는다. 배틀 교체창·배틀 가방도 같은 모듈의 콤팩트판을 `battle_controls.mjs`가 부른다. PC 벽지는 없다(`boxMeta[].wallpaper` 저장 칸만 옛 세이브 호환용).
-    - 창·버튼은 새로 만들지 않고 `pt_kit.mjs` 것을 쓴다: 누르면 뜨는 명령 창은 `ptMenu`/`openPtMenu`, 말하는 창 `ptSay`, 큰 버튼 `ptRound`, 하위 화면 머리줄 `ptHead`, 스위치 `ptSwitch`, 게이지 `ptGauge`/`ptHpBar`, 포켓몬 고르기는 `pt_party.mjs`의 `partyCard`.
+    - 창·버튼은 새로 만들지 않고 `pt_kit.mjs` 것을 쓴다: 누르면 뜨는 명령 창은 `ptMenu`/`openPtMenu`, 말하는 창 `ptSay`, 큰 버튼 `ptRound`, 하위 화면 머리줄 `ptHead`, 스위치 `ptSwitch`, 게이지 `ptGauge`/`ptHpBar`, 포켓몬 고르기는 `pt_party.mjs`의 `partyCard`. 시설·상점 창은 `pt_fac.mjs`의 `facModal`·`facCounter`·`shopPane`, 진화·기술 배우기·스타팅·타운맵·전당 창은 `pt_windows.mjs`. 모든 창의 모양은 `games-pokemon-uniform.spec.mjs`가 검사한다.
     - 배틀 가방이 보여 주는 도구는 `battle.mjs`의 `battleItemKind`/`isBattleItem` 하나가 정한다. 상대가 다음 포켓몬을 낼 때 묻는 상태는 `battle.askSwitch`, 끄면 `rs.askSwitchOff`.
     - 도구 도감(`pt_item_dex.mjs`)의 구하는 곳은 `engine/item_sources.mjs`가 데이터(상점·`rewardItems`·도로 도구·숨은 도구·교환소)에서 모은다. 새 도구를 넣으면 여기서 `미발견`이 아닌지 확인한다. 상호교류광장은 `engine/amity.mjs`·`ui/amity.mjs`.
     - 키·스크롤: 게임이 보이는 동안 스크롤 키는 페이지를 밀지 않고, `stage.mjs`의 `syncFit`이 무대와 버튼 칸을 창 높이에 맞춘다(`games-pokemon-input.spec.mjs`).
@@ -84,9 +84,13 @@
 - 라이벌·조수 이름은 `{rival}`·`{assistant}`·`{player}`로 쓴다(뒤에 붙는 조사는 받침에 맞춰진다). 데이터에 `용식`을 박지 않는다.
 - 스테이지가 주는 중요한 도구를 나중에 더할 때는 `state.mjs`의 `KEY_GIFTS`에도 넣어 옛 저장이 받게 한다.
 
+- 스토리 가이드(`engine/guide.mjs`)는 스테이지의 `goalKo`(그곳에서 이루려는 것), `winKo`(이기면 어떻게 되는지)에 장소·남은 수·다음 장소를 붙여 만든다. 새 스테이지에는 `goalKo`를 꼭 넣는다. 좁은 화면에서 두 줄까지 보인다.
+- 기술을 잊거나 배우는 장면은 `pt_learn.mjs`의 `playLearn` 하나를 쓴다. 떠올리기(`story.remindMove`)는 어디서나 하트비늘 한 개. 진화 문장은 진화 창 안에서만 말한다.
+
 ### 이동 게이트 규칙 (2026-12-23)
 - `sinnoh_world.json` `gates`는 **지도에서 맞닿은 곳끼리만** 잇는다(`games-pokemon-roads.spec.mjs`의 이웃 표가 검사). 다음 이야기가 멀면 `story.nextStoryHop`이 첫 게이트를 골라 `다음 목적지`·가이드·스피드 모드가 함께 쓴다 — `nextStageId`는 이야기 순서일 뿐 이동이 아니다.
 - 게이트 필드 `after`/`until`(그 이야기가 지난 뒤/전까지만 보임), `unlock.*`. 지나가는 도로는 `passage:true`(트레이너는 선택, 게이트는 늘 열림): `rt_route_205·208·211·211_east·212`, `rt_mt_coronet_1f`.
+- 비전기술로 막힌 길(16곳)은 `unlock.requireHm` + `unlock.hmPath`로 쓴다. 막는 말(`lockKo`)과 처음 지날 때 한 번 나오는 말(`passKo`)은 `sinnoh_world.json` `hmPaths`에 있고, 지난 길은 `rs.hmPassed`에 남는다. 이미 그 너머에 가 본 저장은 조건 없이 지나간다(`canPassHm`). 테스트는 `games-pokemon-ways.spec.mjs`.
 - 공중날기로 간 마을에서는 `flyHubStage`의 게이트로 걸어 나간다(두고 온 곳의 진행은 보존, 리그 도전 중에는 불가).
 
 ## 4. 로컬 참고 자료 & 스크립트 위치 (재효 님 맥 전용, git 미포함)
@@ -142,7 +146,7 @@
   6. 사천왕 Lucian 이름은 `포켓몬스터 Pt 완전 정리.pdf`에 `오곤`으로 적혀 있으나, 현재 한국 공식 표기 **`오엽`**을 사용한다.
   7. 대용량 PNG를 여러 장 푸시할 때 HTTPS `HTTP 401 curl 56`으로 끊길 수 있으니 위 `http.postBuffer=524288000 -c http.version=HTTP/1.1` 옵션을 붙인다.
   8. 셸 프록시에서 운영 사이트 접근은 403으로 막힐 수 있다. 운영 확인은 사용자 크롬으로 읽기만.
-  9. 스테이지를 끼워 넣거나 대사 줄을 다른 스테이지로 옮기면 **예전 세이브의 위치가 어긋난다.** `engine/state.mjs`의 `STORY_REV`를 올리고 `migrateStoryLayout`에 이전 규칙을 추가한다(무쇠시티 신설 rev 2, 이야기 장면·내 집 rev 5, 백금옥 rev 6, 테스트는 `games-pokemon-places.spec.mjs`).
+  9. 스테이지를 끼워 넣거나 대사 줄을 다른 스테이지로 옮기면 **예전 세이브의 위치가 어긋난다.** `engine/state.mjs`의 `STORY_REV`를 올리고 `migrateStoryLayout`에 이전 규칙을 추가한다(무쇠시티 신설 rev 2, 이야기 장면·내 집 rev 5, 백금옥 rev 6, 꽃향기마을·신수마을 신설과 `hmPassed` rev 7, 테스트는 `games-pokemon-places.spec.mjs`).
   10. pret/pokeplatinum의 **팔레트 없는(회색조) 타일 PNG는 색 번호가 뒤집혀 있다**(`번호 = 15 - 회색값/17`). 그대로 읽으면 `bag_ui_main`이 형광초록이 된다. 트레이너 카드 앞·뒷면 NSCR은 1바이트짜리 아핀 타일맵, 파티 패널은 `menu_panels.NSCR`의 왼쪽 16칸 × 6줄씩(선두·뒤·빈 칸)이다(2026-12-23 `assets/ui/` 재추출).
 
 ## 7. 다음 AI를 위한 이어받기 우선순위 (백로그)

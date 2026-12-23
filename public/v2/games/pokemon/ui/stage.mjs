@@ -60,6 +60,7 @@ const REPEL_SHORT_KO = {
 const FIT_MIN_STAGE_H = 140; // smallest stage height (px) the fit-to-screen rule shrinks to
 const FIT_MIN_STAGE_TALL_H = 106; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
 const FIT_NARROW_W = 440; // the talk window has its narrow look up to this stage width (style.css, `pk-view`)
+const FIT_BATTLE_STAGE_H = 170; // below this the HP windows cover the Pokémon of a battle
 const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
 const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
 
@@ -670,22 +671,32 @@ export function createStageUI(host, callbacks = {}) {
       top = root.getBoundingClientRect().top + (win?.scrollY || 0);
     }
     if (!viewH) return;
+    const bagList = controlsSlot.querySelector('.pk-bag-list');
+    const bagAt = bagList?.scrollTop || 0;
+    root.classList.remove('is-short');
     const covered = siteToast && !siteToast.hidden && win?.innerWidth <= 850
       ? Math.ceil(siteToast.offsetHeight + 20) : 0;
     root.style.paddingBottom = covered ? covered + 'px' : '';
     // Measured with the style sheet's own reserved height (a cap from the last pass may have lowered it).
     if (controlsSlot.style.minHeight) controlsSlot.style.minHeight = '';
     const stageH = stageEl.getBoundingClientRect().height;
-    const ctrlH = controlsSlot.getBoundingClientRect().height;
+    let ctrlH = controlsSlot.getBoundingClientRect().height;
     const ctrlMin = parseFloat(globalThis.getComputedStyle(controlsSlot).minHeight) || 0;
     // Full height of the buttons, also while the area is capped and scrolls inside.
-    const ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
+    let ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
     const others = root.getBoundingClientRect().height - stageH - ctrlH;
     const dialogueH = dialogueBox.offsetHeight;
     const free = Math.floor(viewH - top - others - bottomPad); // stage + buttons together
     const naturalW = Math.min(480, viewRow.clientWidth || 480);
     const naturalH = naturalW / 1.6;
     let minH = Math.min(naturalH, FIT_MIN_STAGE_H);
+    // The bag of a battle gives up a row before the two HP windows start to cover the Pokémon.
+    if (stageEl.classList.contains('is-battle') && free - ctrlFull < Math.min(naturalH, FIT_BATTLE_STAGE_H)) {
+      root.classList.add('is-short');
+      ctrlH = controlsSlot.getBoundingClientRect().height;
+      ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
+    }
+    if (bagAt) bagList.scrollTop = bagAt; // the taller list of the measuring pass may have moved it
     // The usual panels reserve the same height, so road / battle / story never resize the stage;
     // a taller one (a town with many places) takes the rest from the stage down to its smallest.
     const usual = Math.max(ctrlMin, Math.min(ctrlFull, ctrlMin + 24));
