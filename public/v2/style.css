@@ -3588,6 +3588,8 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 /* 9–10 tray icons (AI로 고치기 · 시험 모드, 2026-12-23) */
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:9"]){--tw:calc(9*var(--tb) + 14px)}
 .library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:10"]){--tw:calc(10*var(--tb) + 14px)}
+.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:11"]){--tw:calc(11*var(--tb) + 14px)}
+.library-list :is(.decktile,.foldertile):has(>.row-actions[style="--n:12"]){--tw:calc(12*var(--tb) + 14px)}
 .foldergrid:not(.library-list){grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .foldergrid:not(.library-list) .foldertile>:is(.folder-study,.folder-missed){flex:1 1 40%}
 /* phone summary: when 초기화 후 재학습 is the main (full-width) button, 홈으로 takes the whole next row instead of half of it */

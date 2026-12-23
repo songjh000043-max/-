@@ -595,19 +595,20 @@ export function mergePoints(a,b){if(!(a&&typeof a==='object')&&!(b&&typeof b==='
 //  · a time is one number per device, and only that device raises it → the larger one wins (ms of a row, log of a day)
 //  · a row's times belong to a round r (초기화 starts a new one): the later round wins whole, the same round goes device by device
 //  · 담기/빼기 (on,t), ✓ (done,dt), 목표 시간 (goal) and the order of the rows: whichever was set last. log.e: 기록 지우기 starts a new book.
-export const TIMER_LOG_DAYS=400,TIMER_ITEM_MAX=300;
-const tInt=n=>{n=Math.floor(Number(n));return n>0&&Number.isFinite(n)?n:0},tObj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:null;
+export const TIMER_LOG_DAYS=400,TIMER_ITEM_MAX=300,TIMER_OFF_MAX=1000,TIMER_DAY_DECKS=400;
+const tInt=n=>{n=Math.floor(Number(n));return n>0?Math.min(n,8.64e15):0} /* 8.64e15: the last ms a Date can hold — a time can always be followed by a later one */,tObj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:null;
 const tSlots=v=>{const out={};for(const [k,n] of Object.entries(tObj(v)||{}))if(k&&k.length<=40&&tInt(n))out[k]=tInt(n);return out};
 const tMax=(a,b)=>{const out={...a};for(const [k,n] of Object.entries(b))if(n>(out[k]||0))out[k]=n;return out};
 export const timerDay=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
-// A clean copy (null when there is nothing to keep). Days older than TIMER_LOG_DAYS and the oldest rows past TIMER_ITEM_MAX are left out — every device leaves out the same ones.
+// A clean copy (null when there is nothing to keep). Left out, the same ones on every device: days older than TIMER_LOG_DAYS or after tomorrow, a day's decks past TIMER_DAY_DECKS,
+// rows on the list past TIMER_ITEM_MAX, and — counted apart, so a full list never pushes them out (2026-12-23 review: cleared rows came back) — taken-off rows past TIMER_OFF_MAX.
 export function timerDoc(v,now=Date.now()){v=tObj(v);if(!v)return null;const out={v:1,goal:[0,0],order:[0,[]],items:{},log:{e:0,d:{}}};
  if(Array.isArray(v.goal))out.goal=[Math.min(tInt(v.goal[0]),86400000),tInt(v.goal[1])];
  if(Array.isArray(v.order)&&Array.isArray(v.order[1]))out.order=[tInt(v.order[0]),[...new Set(v.order[1].filter(x=>typeof x==='string'&&x))].slice(0,TIMER_ITEM_MAX)];
  const rows=[];for(const [id,x] of Object.entries(tObj(v.items)||{})){if(!id||!tObj(x))continue;rows.push([id,{on:!!x.on,t:tInt(x.t),done:!!x.done,dt:tInt(x.dt),r:tInt(x.r),ms:tSlots(x.ms)}])}
- rows.sort((a,b)=>(b[1].on-a[1].on)||b[1].t-a[1].t||(a[0]<b[0]?-1:1));for(const [id,x] of rows.slice(0,TIMER_ITEM_MAX))out.items[id]=x;
- const lg=tObj(v.log),first=timerDay(now-TIMER_LOG_DAYS*86400000);out.log.e=tInt(lg?.e);
- for(const [day,decks] of Object.entries(tObj(lg?.d)||{})){if(!/^\d{4}-\d\d-\d\d$/.test(day)||day<first||!tObj(decks))continue;const o={};for(const [id,sl] of Object.entries(decks)){const c=tSlots(sl);if(id&&Object.keys(c).length)o[id]=c}if(Object.keys(o).length)out.log.d[day]=o}
+ rows.sort((a,b)=>b[1].t-a[1].t||(a[0]<b[0]?-1:1));for(const [id,x] of [...rows.filter(r=>r[1].on).slice(0,TIMER_ITEM_MAX),...rows.filter(r=>!r[1].on).slice(0,TIMER_OFF_MAX)])out.items[id]=x;
+ const lg=tObj(v.log),first=timerDay(now-TIMER_LOG_DAYS*86400000),lastDay=timerDay(now+2*86400000);out.log.e=tInt(lg?.e);
+ for(const [day,decks] of Object.entries(tObj(lg?.d)||{})){if(!/^\d{4}-\d\d-\d\d$/.test(day)||day<first||day>lastDay||!tObj(decks))continue;const o={};for(const id of Object.keys(decks).sort().slice(0,TIMER_DAY_DECKS)){const c=tSlots(decks[id]);if(id&&Object.keys(c).length)o[id]=c}if(Object.keys(o).length)out.log.d[day]=o}
  const empty=!out.goal[1]&&!out.order[0]&&!rows.length&&!out.log.e&&!Object.keys(out.log.d).length;return empty?null:out}
 const tLater=(a,b)=>a[0]!==b[0]?(a[0]>b[0]?a:b):JSON.stringify(a)>=JSON.stringify(b)?a:b; // [t,…] pairs: the later one, and the same one on every device when the times are equal
 export function mergeTimer(a,b,now=Date.now()){const A=timerDoc(a,now),B=timerDoc(b,now);if(!A||!B)return A||B;

@@ -54,6 +54,8 @@ const steps={
  favorites:async p=>{await nav(p,'favorites')},
  trash:async p=>{await nav(p,'trash')},
  timer:async p=>{await nav(p,'timer');await p.locator('[data-action="timer-pick"]:visible').first().click();await p.waitForTimeout(400);for(const b of await p.locator('#modalBody [data-pick-folder]').all())await b.check();for(const b of await p.locator('#modalBody [data-pick-deck]').all())await b.check().catch(()=>{});await p.locator('#modalOK').click();await p.waitForTimeout(400);await p.locator('#timerGoalM').fill('90');await p.locator('#timerGoalM').blur();await p.waitForTimeout(300)},
+ 'timer-log':async p=>{await nav(p,'timer');await p.locator('[data-action="timer-view"][data-value="log"]').click();await p.waitForTimeout(400)},
+ 'boot-pick':async p=>{await nav(p,'settings');await p.locator('#bootDeckPick').click();await p.waitForTimeout(500)},
  'timer-pick':async p=>{await nav(p,'timer');await p.locator('[data-action="timer-pick"]:visible').first().click();await p.waitForTimeout(500)},
  settings:async p=>{await nav(p,'settings')},
  shared:async p=>{await nav(p,'shared')},

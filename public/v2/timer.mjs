@@ -19,11 +19,12 @@ const sum=o=>{let n=0;for(const k in o)n+=o[k];return n};
 const after=prev=>Math.max(wall(),(prev||0)+1); // the time of a change: later than the one it replaces, whatever this device's clock says
 const got=k=>{if(mem.has(k))return mem.get(k);try{return localStorage.getItem(k)}catch{return null}};
 const put=text=>{try{localStorage.setItem(K(),text);mem.delete(K())}catch{mem.set(K(),text)}};
-// 387's list ('dc-timer:<key>' = {goal,items:[{id,ms,done}]}, this device only) is carried over once; its times go down as today's
+// 387's list ('dc-timer:<key>' = {goal,items:[{id,ms,done}]}, this device only) is carried over once; its times go down as today's. Every stamp is the oldest there is (1):
+// two devices each carrying over their own list then add up device by device, and anything really changed since wins (2026-12-23 review: the device upgraded later wiped the other's times).
 function fromOld(){let v=null;try{v=JSON.parse(got('dc-timer:'+key)||'null')}catch{}if(!v||typeof v!=='object'||!Array.isArray(v.items))return null;
- const t=wall(),d=blank(),day=M.timerDay(t),ids=[],g=Math.min(num(v.goal),GOAL_MAX);if(g)d.goal=[g,t];
+ const t=1,d=blank(),day=M.timerDay(wall()),ids=[],g=Math.min(num(v.goal),GOAL_MAX);if(g)d.goal=[g,t];
  for(const x of v.items){const id=x&&typeof x.id==='string'?x.id:'';if(!id||d.items[id])continue;const ms=num(x.ms);ids.push(id);d.items[id]={on:true,t,done:!!x.done,dt:t,r:t,ms:ms?{[me()]:ms}:{}};if(ms)((d.log.d[day]??={})[id]??={})[me()]=ms}
- if(ids.length)d.order=[t,ids];return M.timerDoc(d,t)}
+ if(ids.length)d.order=[t,ids];return M.timerDoc(d,wall())}
 function read(){const raw=got(K());let v=null;try{v=JSON.parse(raw||'null')}catch{}if(raw==null){const old=fromOld();if(old){put(JSON.stringify(old));return old}}return M.timerDoc(v,wall())||blank()}
 // seconds go to this device's number of the row (if the deck is on the list) and of the day
 function count(doc,day,id,d){const m=me(),x=doc.items[id];if(x?.on)x.ms[m]=(x.ms[m]||0)+d;const o=(doc.log.d[day]??={})[id]??={};o[m]=(o[m]||0)+d}
@@ -51,23 +52,28 @@ export const items=()=>{const d=load();return listIds(d).map(id=>view(id,d.items
 export const goal=()=>load().goal[0];
 export const entry=id=>{const x=load().items[id];return x?.on?view(id,x):null};
 export const has=id=>!!load().items[id]?.on;
-// alive: the decks that exist now, the 휴지통 included — a row whose deck is gone for good leaves the list when new ones are added
+// alive: the decks that exist now, the 휴지통 included — a row whose deck is gone for good leaves the list when new ones are added.
+// A deck this device has never had on the list joins round 1, the round another device that added it meanwhile is in too (its seconds are kept);
+// one that was taken off and is put back starts a new round, from nothing.
 export function add(ids,alive=null){let n=0;commit(w=>{if(alive)for(const [id,x] of Object.entries(w.items))if(x.on&&!alive.has(id)){x.on=false;x.t=after(x.t)}
- const list=listIds(w);for(const id of ids){const x=w.items[id];if(typeof id!=='string'||!id||x?.on||list.length>=ITEM_MAX)continue;const t=after(Math.max(x?.t||0,x?.r||0,x?.dt||0));w.items[id]={on:true,t,done:false,dt:t,r:t,ms:{}};list.push(id);n++}
+ const list=listIds(w);for(const id of ids){const x=w.items[id];if(typeof id!=='string'||!id||x?.on||list.length>=ITEM_MAX)continue;const t=after(Math.max(x?.t||0,x?.r||0,x?.dt||0));w.items[id]=x?{on:true,t,done:false,dt:t,r:t,ms:{}}:{on:true,t,done:false,dt:1,r:1,ms:{}};list.push(id);n++}
  if(n)w.order=[after(w.order[0]),list]});return n}
 // → the way back (실행 취소): the same row, with its time, at the place it was. Nothing if the account changed meanwhile.
-export function remove(id){const k=key;let ok=false;commit(w=>{const x=w.items[id];if(x?.on){x.on=false;x.t=after(x.t);ok=true}});if(!ok)return null;
- return()=>{if(key!==k)return;commit(w=>{const x=w.items[id];if(x&&!x.on){x.on=true;x.t=after(x.t)}})}}
+// putBack: rows that return to the list go in after the row that stood before them (before = the list as it was), so a list changed since - a deck added, rows moved - keeps its own order around them
+function putBack(w,before,ids){if(!ids.length)return;const list=listIds(w).filter(id=>!ids.includes(id));for(const id of before){if(!ids.includes(id))continue;let at=0;for(let i=before.indexOf(id)-1;i>=0;i--){const j=list.indexOf(before[i]);if(j>=0){at=j+1;break}}list.splice(at,0,id)}w.order=[after(w.order[0]),list]}
+export function remove(id){const k=key;let ok=false,before=[];commit(w=>{const x=w.items[id];if(x?.on){before=listIds(w);x.on=false;x.t=after(x.t);ok=true}});if(!ok)return null;
+ return()=>{if(key!==k)return;commit(w=>{const x=w.items[id];if(x&&!x.on){x.on=true;x.t=after(x.t);putBack(w,before,[id])}})}}
 export function setGoal(v){const g=Math.min(num(v),GOAL_MAX);if(goal()===g)return false;commit(w=>{w.goal=[g,after(w.goal[1])]});return true}
 export function setDone(id,on){const x=entry(id);if(!x||x.done===!!on)return false;commit(w=>{const y=w.items[id];if(y){y.done=!!on;y.dt=after(y.dt)}});return true}
 // 줄 순서 바꾸기: ids = the rows as they now stand on the page (a row the page did not have keeps its place after them)
 export function reorder(ids){const now=items().map(x=>x.id),want=[...new Set(ids)].filter(id=>now.includes(id)),next=[...want,...now.filter(id=>!want.includes(id))];if(next.join('\n')===now.join('\n'))return false;commit(w=>{w.order=[after(w.order[0]),next]});return true}
 // 초기화: every time and ✓ back to nothing (the list, the goal and the 기록 stay) — or the list as well. → the way back: the old times and ✓ are put back
-// under whatever was done since (seconds studied after the reset stay on top), rows that were taken off return to their places.
+// under whatever was done since (seconds studied after the reset stay on top), rows that were taken off return to their places. The times put back are the
+// ones this device knew: seconds another device counted and had not sent yet when 초기화 was pressed are not in them (the 기록 keeps those).
 export function reset(all=false){const k=key;let was=[];commit(w=>{was=listIds(w).map(id=>({id,ms:{...w.items[id].ms},done:w.items[id].done}));
   for(const {id} of was){const x=w.items[id];if(all){x.on=false;x.t=after(x.t)}else{x.r=after(x.r);x.ms={};x.done=false;x.dt=after(x.dt)}}});
- return()=>{if(key!==k)return;commit(w=>{const m=me();for(const o of was){const x=w.items[o.id];if(!x)continue;if(all){if(!x.on){x.on=true;x.t=after(x.t)}continue}
-   const since=sum(x.ms);x.r=after(x.r);x.ms={...o.ms};if(since)x.ms[m]=(x.ms[m]||0)+since;if(o.done&&!x.done){x.done=true;x.dt=after(x.dt)}}})}}
+ return()=>{if(key!==k)return;commit(w=>{const m=me(),back=[];for(const o of was){const x=w.items[o.id];if(!x)continue;if(all){if(!x.on){x.on=true;x.t=after(x.t);back.push(o.id)}continue}
+   const since=sum(x.ms);x.r=after(x.r);x.ms={...o.ms};if(since)x.ms[m]=(x.ms[m]||0)+since;if(o.done&&!x.done){x.done=true;x.dt=after(x.dt)}}putBack(w,was.map(o=>o.id),back)})}}
 
 // 목표 시간 ÷ 덱 수 = 한 덱당 평균. What is left of the goal ÷ the decks not finished yet = the pace from here on.
 export function plan(list,g=goal()){const n=list.length,spent=list.reduce((a,x)=>a+x.ms,0),fin=list.filter(x=>x.done),open=n-fin.length,left=g?g-spent:0;
@@ -97,7 +103,7 @@ export function pause(on=!paused){beat();paused=!!on;last=touched=tNow();flush()
 export function startClock(current,{now=null,date=null}={}){src=current;onDeck=null;if(now)tNow=now;if(date)wall=date;last=touched=savedAt=tNow();if(beating||now||typeof setInterval!=='function'||typeof addEventListener!=='function')return;
  beating=setInterval(beat,1000);for(const t of ['pointerdown','keydown','wheel'])addEventListener(t,touch,{capture:true,passive:true});
  addEventListener('pagehide',()=>{beat(true);flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden){beat(true);flush()}else last=tNow()});
- addEventListener('storage',e=>{if(e.key!==K())return;if(pending.size)commit();else cache=null})} // another window changed the list: this one goes on from there
+ addEventListener('storage',e=>{if(e.key!==K())return;if(pending.size)commit();else{cache=null;rev++}})} // another window changed the list: this one goes on from there
 
 // ── study screen ──
 const deckOfCard=(ctx,s)=>ctx.state.cards.find(c=>c.id===s?.ids?.[s.i])?.deckId||null;

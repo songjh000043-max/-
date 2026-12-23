@@ -17,10 +17,11 @@ export function pickBody(ctx,{multi=true,had=new Set(),hadNote='이미 담았어
   for(const d of s.decks.filter(x=>(x.folderId??null)===parent&&!!x.shared===shared&&ok(x)))out.push(deckRow(d,depth))};
  walk(null,false,0);if(s.decks.some(d=>d.shared&&ok(d))){out.push('<p class="share-section-label">공유 드라이브</p>');walk(null,true,0)}
  if(!total)return '';
- return (total>8||folders?'<div class="tp-top">'+(total>8?'<input type="search" id="deckPickFind" placeholder="덱 이름으로 찾기" aria-label="덱 이름으로 찾기" autocomplete="off">':'<span></span>')+(folders?'<button type="button" class="tp-all" data-fold-all></button>':'')+'</div>':'')
-  +'<div class="linked-decks timer-pick deck-pick">'+(!multi&&none?'<label class="linked-deck-option tp-deck tp-none"><input type="radio" name="deckPick" data-pick-deck=""'+(value?'':' checked')+'><span><strong>'+esc(none)+'</strong></span></label>':'')+out.join('')+'</div>'+(multi?'<p class="small muted tp-count" aria-live="polite"></p>':'')}
-// ok: the window's 확인 button — in multi it waits until a deck is ticked
-export function bindPick(body,ok=null){const list=body.querySelector('.deck-pick');if(!list)return;const multi=!!list.querySelector('input[type=checkbox]'),count=body.querySelector('.tp-count'),all=body.querySelector('[data-fold-all]'),find=body.querySelector('#deckPickFind');
+ return '<div class="deck-pick-box">'+(total>8||folders?'<div class="tp-top">'+(total>8?'<input type="search" id="deckPickFind" placeholder="덱 이름으로 찾기" aria-label="덱 이름으로 찾기" autocomplete="off">':'<span></span>')+(folders?'<button type="button" class="tp-all" data-fold-all></button>':'')+'</div>':'')
+  +'<div class="linked-decks timer-pick deck-pick">'+(!multi&&none?'<label class="linked-deck-option tp-deck tp-none"><input type="radio" name="deckPick" data-pick-deck=""'+(value?'':' checked')+'><span><strong>'+esc(none)+'</strong></span></label>':'')+out.join('')+'</div>'+(multi?'<p class="small muted tp-count" aria-live="polite"></p>':'')+'</div>'}
+// ok: the window's 확인 button — in multi it waits until a deck is ticked. The listeners go on .deck-pick-box, which is made anew with each window: #modalBody itself is
+// reused by every window, and listeners left on it kept switching 확인 off in the windows opened afterwards (2026-12-23 review; 387's 덱 담기 did that).
+export function bindPick(root,ok=null){const body=root.querySelector('.deck-pick-box'),list=body?.querySelector('.deck-pick');if(!list)return;if(ok)ok.disabled=false;const multi=!!list.querySelector('input[type=checkbox]'),count=body.querySelector('.tp-count'),all=body.querySelector('[data-fold-all]'),find=body.querySelector('#deckPickFind');
  const boxes=()=>[...list.querySelectorAll('[data-pick-deck]:not(:disabled)')],groups=()=>[...list.querySelectorAll('.tp-group')],group=id=>list.querySelector('.tp-group[data-folder="'+CSS.escape(id)+'"]');
  const inside=id=>[...(group(id)?.querySelectorAll('[data-pick-deck]:not(:disabled)')||[])].filter(x=>!x.closest('[hidden]'));
  const paintFold=()=>{for(const b of list.querySelectorAll('[data-fold]'))b.setAttribute('aria-expanded',String(!group(b.dataset.fold)?.hasAttribute('data-folded')));
