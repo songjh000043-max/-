@@ -64,17 +64,17 @@ const shot = async (page, name) => {
 
 test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습, 모바일 알림 및 저장', async ({ page }) => {
   await game(page);
-  const tm = page.locator('[data-pk-tm="dig"] button');
+  const tm = page.locator('[data-pk-tm="dig"]'); // the row itself is pressed; the buy button is in the window below
   await page.locator('[data-pk-facility="dept_store"]').click();
   await page.locator('[data-pk-floor="3F"]').click();
-  await page.getByRole('button', { name: '기술머신', exact: true }).click();
+  await page.getByRole('tab', { name: '기술머신', exact: true }).click();
   await page.getByLabel('기술머신 검색').fill('구멍파기');
   await tm.click();
-  await expect(page.locator('.pk-tm-buy')).toContainText('이브이');
+  await expect(page.locator('.pk-shopx-detail:visible')).toContainText('이브이');
   await shot(page, 'tm-store');
   await page.locator('[data-pk-buy-tm="dig"]').click();
   const note = page.locator('.pk-notice.is-on');
-  await expect(note).toContainText('가방');
+  await expect(note).toContainText('구멍파기 기술머신 1개를 샀어요.');
   await note.click();
   await expect(note).toBeHidden();
   await page.locator('.pk-close-btn').first().click();

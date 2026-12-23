@@ -51,7 +51,7 @@ export function createAmityFeature(ctx) {
         facilityPartyPicker(db, rs, {
           check: (m) => {
             const reason = amityBlock(db, m);
-            return { ok: !reason, label: reason || '함께 산책하기' };
+            return { ok: !reason, label: reason ? (reason.includes('기절') ? reason : '못 들어가요') : '산책한다' };
           },
           onPick: (idx) => {
             mon = rs.party[idx];
@@ -62,7 +62,7 @@ export function createAmityFeature(ctx) {
             paintWalk();
           },
         }),
-        el('p', { className: 'pk-fac-note pk-xs pk-muted', style: { margin: '0' }, dataset: { pkAmity: 'rule' }, text: `들어갈 수 있는 포켓몬 · ${names.join(', ')}` }),
+        el('p', { className: 'pk-fac-note pk-fx-note', style: { margin: '0' }, dataset: { pkAmity: 'rule' }, text: `들어갈 수 있는 포켓몬 · ${names.join(', ')}` }),
       );
     }
 

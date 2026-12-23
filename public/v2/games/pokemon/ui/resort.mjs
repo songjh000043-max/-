@@ -9,7 +9,9 @@ import {
 } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { keepScroll } from './battle_controls.mjs';
-import { createModal, createNotice, el, facilityPartyPicker, formatMoney, makeImg, monName, monSprite } from './menus.mjs';
+import { createNotice, el, facilityPartyPicker, formatMoney, makeImg, monName, monSprite } from './menus.mjs';
+import { facCounter, facModal, ptCoin } from './pt_fac.mjs';
+import { ptButton } from './pt_kit.mjs';
 
 const ART = new URL('../assets/ui/resort/', import.meta.url).href;
 const STYLE_ID = 'pk-resort-style';
@@ -51,57 +53,47 @@ const FLOAT = [214, 104];
 const SPA = { w: 240, h: 128 };
 
 const CSS = `
-${G} .pk-rs .pk-btn, ${G} .pk-rs .pk-tab { min-height: 40px; }
-${G} .pk-rs .pk-close-btn { width: 40px; height: 40px; }
-${G} .pk-rs-money { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+${G} .pk-rs-purse { display: flex; justify-content: flex-end; }
+${G} .pk-rs-body > .pk-rs-small, ${G} .pk-rs-line, ${G} .pk-rs-lock ul { color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${G} .pk-rs-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: none; }
 ${G} .pk-rs-body p { margin: 0; font-size: 13px; line-height: 1.5; word-break: keep-all; }
-${G} .pk-rs-scene { display: block; width: 100%; height: auto; border-radius: 12px; image-rendering: pixelated; background: var(--sub); }
-${G} .pk-rs-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; margin: 0; font-size: 13px; font-weight: 700; }
-${G} .pk-rs-title span { font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+${G} .pk-rs-scene { display: block; width: 100%; height: auto; border-radius: 0; image-rendering: pixelated; background: var(--sub); }
+${G} .pk-rs-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; margin: 0; font-size: 14px; font-weight: 700; color: #fff; text-shadow: 1px 1px 0 #292929; }
+${G} .pk-rs-title span { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 ${G} .pk-rs-small { font-size: 12px; color: var(--muted); line-height: 1.45; word-break: keep-all; }
 ${G} .pk-rs-stack { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
 ${G} .pk-rs-villa { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: none; }
 ${G} .pk-rs-left { display: contents; }
 /* The room stays in sight while the list scrolls under it (the offset undoes the padding of the modal body). */
-${G} .pk-rs-room { position: sticky; top: -14px; z-index: 2; margin: -14px -16px 0; padding: 14px 16px 6px; background: var(--surface); }
+${G} .pk-rs-room { position: sticky; top: -8px; z-index: 2; margin: -8px -8px 0; padding: 8px 8px 6px; background: #414152; }
 ${G} .pk-rs-room > canvas { width: min(100%, calc(44dvh * ${ROOM.w / ROOM.h})); margin: 0 auto; }
 ${G} .pk-rs-row {
   display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 60px; padding: 6px 8px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0;
+  border: 2px solid #314a62; border-radius: 0; background: var(--surface); min-width: 0;
 }
 ${G} .pk-rs-row > canvas, ${G} .pk-rs-row > img, ${G} .pk-rs-row > .pk-ribbon { justify-self: center; image-rendering: pixelated; }
-${G} .pk-rs-row > .pk-btn { min-width: 92px; padding-inline: 8px; font-variant-numeric: tabular-nums; }
+${G} .pk-rs-row > .pk-pt-btn { min-width: 92px; min-height: 40px; padding-inline: 8px; font-variant-numeric: tabular-nums; }
 ${G} .pk-rs-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-${G} .pk-rs-text > strong { font-size: 13.5px; word-break: keep-all; }
+${G} .pk-rs-text > strong { font-size: 14px; word-break: keep-all; }
 ${G} .pk-rs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 6px; }
 ${G} .pk-rs-guest { grid-template-columns: 56px minmax(0, 1fr); background: var(--sub); color: var(--ink); font: inherit; text-align: left; cursor: pointer; width: 100%; }
 ${G} .pk-rs-guest > .pk-rs-text > span:last-child { font-size: 13px; line-height: 1.45; word-break: keep-all; min-height: 2.9em; }
-${G} .pk-rs-guest strong small { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 5px; }
+${G} .pk-rs-guest strong small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 5px; }
 ${G} .pk-rs-lock { display: flex; flex-direction: column; gap: 8px; }
 ${G} .pk-rs-lock ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; word-break: keep-all; }
-${G} .pk-rs-party .pk-target-card { min-height: 54px; }
-${G} .pk-rs-party .pk-target-card:disabled .pk-xs { color: var(--muted) !important; }
 ${G} .pk-rs-pond { width: min(100%, calc(52dvh * ${POND.w / POND.h})); margin: 0 auto; }
 ${G} .pk-rs-spa { width: min(100%, calc(40dvh * ${SPA.w / SPA.h})); margin: 0 auto; }
 ${G} .pk-rs-line { min-height: 3em; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 600; text-wrap: balance; }
 ${G} .pk-rs-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-${G} .pk-rs-acts > .pk-btn { flex: 1 1 150px; max-width: 280px; min-height: 46px; }
-@container pk-modal (max-width: 600px) {
-  ${G} .pk-rs.pk-modal .pk-fac-npc { flex-wrap: nowrap; }
-  ${G} .pk-rs.pk-modal .pk-fac-npc-text { flex: 1 1 0; }
-  ${G} .pk-rs.pk-modal .pk-rs-party .pk-target-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  ${G} .pk-rs-party .pk-target-card { padding: 6px 8px; }
-  ${G} .pk-rs-party .pk-row-between > .pk-muted { display: none; }
-}
+${G} .pk-rs-acts > .pk-pt-btn { flex: 1 1 150px; max-width: 280px; min-height: 46px; }
 @container pk-modal (max-width: 400px) {
   ${G} .pk-rs .pk-modal-sub { display: none; }
 }
 @container pk-modal (min-width: 760px) {
   ${G} .pk-rs-villa { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   ${G} .pk-rs-left { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-self: stretch; }
-  ${G} .pk-rs-room { margin: -14px 0 0; padding: 14px 0 6px; }
+  ${G} .pk-rs-room { margin: -8px 0 0; padding: 8px 0 6px; }
   ${G} .pk-rs-room > canvas { width: 100%; }
 }
 `;
@@ -129,8 +121,8 @@ function canvas({ w, h }, cls, label) {
   return { node, g };
 }
 
-const button = (label, onClick, { primary = false, disabled = false, data, aria } = {}) => el('button', {
-  type: 'button', className: `pk-btn ${primary ? 'pk-btn-primary' : ''}`.trim(), disabled, dataset: data, 'aria-label': aria, onClick, text: label,
+const button = (label, onClick, { primary = false, disabled = false, data, aria } = {}) => ptButton(label, {
+  tone: primary ? 'main' : '', disabled, dataset: data, 'aria-label': aria, onClick,
 });
 const title = (text, side) => el('h3', { className: 'pk-rs-title' }, [text, side ? el('span', { text: side }) : null]);
 
@@ -169,13 +161,12 @@ export function createResortFeature(ctx) {
 
   function shell(name, heading, size, { money = true } = {}) {
     ensureStyle();
-    const { backdrop, panel, body } = createModal({ name, title: heading, subtitle: RESORT_PLACE, size, onClose: ctx.closeModal });
+    const { backdrop, panel, body } = facModal({ name, title: heading, subtitle: RESORT_PLACE, size, onClose: ctx.closeModal });
     panel.classList.add('pk-rs');
-    const purse = money ? el('span', { className: 'pk-pill pk-rs-money' }) : null;
-    if (purse) panel.querySelector('.pk-close-btn').before(purse);
-    const sync = () => { if (purse) purse.textContent = formatMoney(ctx.rs().money || 0); };
+    const purse = money ? ptCoin('', { className: 'pk-rs-money' }) : null;
+    const sync = () => purse?.set(formatMoney(ctx.rs().money || 0));
     sync();
-    return { backdrop, panel, body, sync, notice: createNotice(panel) };
+    return { backdrop, panel, body, sync, purse, notice: createNotice(panel) };
   }
 
   const poor = (price) => !dev() && Number(ctx.rs().money || 0) < price;
@@ -208,7 +199,7 @@ export function createResortFeature(ctx) {
     const room = canvas(ROOM, 'pk-rs-scene', '별장 방');
     const guestsBox = el('div', { className: 'pk-rs-stack', dataset: { pkResort: 'guests' } });
     const shopBox = el('div', { className: 'pk-rs-stack' });
-    ui.body.append(el('div', { className: 'pk-rs-villa' }, [
+    ui.body.append(el('div', { className: 'pk-rs-purse' }, [ui.purse.node]), el('div', { className: 'pk-rs-villa' }, [
       el('div', { className: 'pk-rs-left' }, [el('div', { className: 'pk-rs-room' }, [room.node]), guestsBox]),
       shopBox,
     ]));
@@ -294,16 +285,16 @@ export function createResortFeature(ctx) {
         pieceIcon(item.id),
         el('span', { className: 'pk-rs-text' }, [
           el('strong', { text: item.nameKo }),
-          el('span', { className: 'pk-rs-small', text: placed ? '방에 놓여 있어요' : owned ? '보관 중' : formatMoney(item.price) }),
+          el('span', { className: 'pk-rs-small', text: placed ? '방에 놓여 있어요' : owned ? '넣어 뒀어요' : formatMoney(item.price) }),
         ]),
         owned
-          ? button(placed ? '빼기' : '놓기', () => {
+          ? button(placed ? '뺀다' : '놓는다', () => {
             const res = toggleFurniture(rs, item.id);
             if (!res.ok) return;
             save();
             change(item.id, res.placed);
-          }, { data: { pkFurnitureToggle: item.id }, aria: `${item.nameKo} ${placed ? '빼기' : '놓기'}` })
-          : button(short ? '돈 부족' : '사기', () => {
+          }, { data: { pkFurnitureToggle: item.id }, aria: `${item.nameKo} ${placed ? '뺀다' : '놓는다'}` })
+          : button(short ? '돈이 모자라요' : '산다', () => {
             const res = buyFurniture(rs, item.id, { dev: dev() });
             if (!res.ok) {
               ui.notice(res.reason, true);
@@ -313,7 +304,7 @@ export function createResortFeature(ctx) {
             ui.sync();
             ui.notice(`${withJosa(item.nameKo, '을', '를')} 방에 놓았어요!`);
             change(item.id, true);
-          }, { primary: !short, disabled: short, data: { pkFurnitureBuy: item.id }, aria: `${item.nameKo} ${formatMoney(item.price)}에 사기` }),
+          }, { primary: !short, disabled: short, data: { pkFurnitureBuy: item.id }, aria: `${item.nameKo} ${formatMoney(item.price)}에 산다` }),
       ]);
     }
 
@@ -327,7 +318,7 @@ export function createResortFeature(ctx) {
         title('오늘의 손님', next && guests.length ? `가구 ${next}개부터 ${guests.length + 1}명` : ''),
         ...(guests.length ? guests.map(guestRow)
           : [el('div', { className: 'pk-note', dataset: { pkResort: 'no-guest' }, text: '방이 비어 있어요. 가구를 하나라도 놓으면 손님이 찾아와요.' })]),
-        dev() && guests.length ? button('오늘 손님 새로고침', () => {
+        dev() && guests.length ? button('오늘 손님을 바꾼다', () => {
           rerollGuests(rs);
           said.clear();
           save();
@@ -370,20 +361,16 @@ export function createResortFeature(ctx) {
       champion ? el('ul', {}, [
         el('li', { text: '챔피언 리본: 함께 전당에 등록한 포켓몬' }),
         el('li', { text: '노력 리본: 노력치 합계 510을 채운 포켓몬' }),
-        el('li', { text: '기념프린트: 배틀프런티어 브레인에게 승리' }),
+        el('li', { text: '기념프린트: 배틀프런티어 브레인을 이긴 증표' }),
       ]) : null,
     ]));
     ctx.openModal(backdrop);
   }
 
-  function npcCard(sprite, name, line) {
-    const lineEl = el('strong', { className: 'pk-fac-line', text: line });
-    const card = el('div', { className: 'pk-card-sub pk-fac-npc' }, [
-      makeImg(sprite, '', { size: 56, cls: 'pk-fac-npc-img' }),
-      el('div', { className: 'pk-fac-npc-text' }, [el('span', { className: 'pk-xs pk-muted', text: name }), lineEl]),
-    ]);
-    card.say = (t) => { lineEl.textContent = t; };
-    return card;
+  function npcCard(sprite, name, line, coins = []) {
+    const counter = facCounter({ sprite, name, line, coins });
+    counter.node.say = counter.say;
+    return counter.node;
   }
 
   function openSyndicate() {
@@ -399,7 +386,7 @@ export function createResortFeature(ctx) {
     let floor = 'shop';
     let pick = (rs.party || []).findIndex((m) => m && !m.isEgg);
     let bathing = false;
-    const shopNpc = npcCard('trainers/lady.png', '리본 숍 점원', '어서 오세요. 소중한 포켓몬에게 어울리는 리본을 골라 드릴게요.');
+    const shopNpc = npcCard('trainers/lady.png', '리본 숍 점원', '어서 오세요. 소중한 포켓몬에게 어울리는 리본을 골라 드릴게요.', [ui.purse]);
     const spaNpc = npcCard('trainers/pokemoncenterlady.png', '스파 매니저', '따뜻한 물에서 푹 쉬고 가세요. 누가 먼저 들어올까요?');
     const bath = canvas(SPA, 'pk-rs-scene pk-rs-spa', '스파 욕조');
     bath.node.dataset.pkResort = 'bath';
@@ -421,7 +408,7 @@ export function createResortFeature(ctx) {
         shopNpc,
         el('div', { className: 'pk-rs-party' }, [facilityPartyPicker(db, rs, {
           selected: pick,
-          check: (m) => (m.isEgg ? { ok: false, label: '알' } : { ok: true, label: `리본 ${ribbonsOf(rs, m).length}개` }),
+          check: (m) => (m.isEgg ? { ok: false, label: '알이에요' } : { ok: true, label: `리본 ${ribbonsOf(rs, m).length}개` }),
           onPick: (i) => {
             pick = i;
             paint();
@@ -433,7 +420,7 @@ export function createResortFeature(ctx) {
           return el('div', { className: 'pk-rs-row', dataset: { pkRibbon: r.id } }, [
             ribbonPic(r.id),
             el('span', { className: 'pk-rs-text' }, [el('strong', { text: r.nameKo }), el('span', { className: 'pk-rs-small', text: `${formatMoney(r.price)} · ${r.descKo}` })]),
-            button(has ? '달았어요' : short ? '돈 부족' : '사기', () => {
+            button(has ? '달았어요' : short ? '돈이 모자라요' : '산다', () => {
               const res = buyRibbon(rs, pick, r.id, { dev: dev() });
               if (!res.ok) {
                 ui.notice(res.reason, true);
@@ -444,7 +431,7 @@ export function createResortFeature(ctx) {
               shopNpc.say('어머, 정말 잘 어울려요! 눈을 뗄 수가 없네요.');
               ui.notice(`${monName(db, res.mon)}에게 ${withJosa(r.nameKo, '을', '를')} 달아 주었어요!`);
               paint();
-            }, { primary: !has && !short, disabled: !mon || has || short, data: { pkRibbonBuy: r.id }, aria: `${r.nameKo} ${formatMoney(r.price)}에 사기` }),
+            }, { primary: !has && !short, disabled: !mon || has || short, data: { pkRibbonBuy: r.id }, aria: `${r.nameKo} ${formatMoney(r.price)}에 산다` }),
           ]);
         })),
       ];
@@ -533,7 +520,7 @@ export function createResortFeature(ctx) {
           ? `한 마리의 친밀도가 ${SPA_FRIENDSHIP} 올라요. 하루에 한 번 쓸 수 있어요.`
           : `다음 스파는 내일, 또는 배틀 ${spa.left}번을 더 치르면 열려요.` }),
         el('div', { className: 'pk-rs-party' }, [facilityPartyPicker(db, rs, {
-          check: (m) => (m.isEgg ? { ok: false, label: '알' }
+          check: (m) => (m.isEgg ? { ok: false, label: '알이에요' }
             : { ok: spa.ready && !bathing && Number(m.happiness ?? 70) < 255, label: `친밀도 ${Math.min(255, Number(m.happiness ?? 70))}` }),
           onPick: bathe,
         })]),
@@ -653,7 +640,7 @@ export function createResortFeature(ctx) {
 
     function paint() {
       acts.replaceChildren(...[
-        button(casting ? '낚는 중…' : rs.resort.hooked ? '낚아 올리기' : '낚싯대 던지기', () => cast(), { primary: true, disabled: casting, data: { pkResort: 'cast' } }),
+        button(casting ? '낚는 중…' : rs.resort.hooked ? '낚아 올린다' : '낚싯대를 던진다', () => cast(), { primary: true, disabled: casting, data: { pkResort: 'cast' } }),
         dev() ? button('Lv.100 잉어킹 테스트', () => cast(true), { disabled: casting, data: { pkResort: 'cast-100' } }) : null,
       ].filter(Boolean));
     }

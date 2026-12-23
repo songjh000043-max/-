@@ -2,22 +2,19 @@
 
 import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { MACHINE_MAX, TM_PRICE, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
+import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
 import {
   CATEGORY_KO,
   assetUrl,
   el,
-  scrollChildIntoView,
   itemImg,
   getItem,
   getRules,
   getTypeKo,
-  typePill,
   monName,
   isEggMon,
   isHmUnlocked,
-  getMoney,
   formatMoney,
   getParty,
   getPlayerGender,
@@ -28,10 +25,10 @@ import {
   getTargetHint,
   createNotice,
   menuFastAnim,
-  qtyPicker,
 } from './menu_kit.mjs';
 import { askHeldSwap, createPtModal, openPtMenu, ptButton, ptCategory, ptHead, ptRound, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
+
 
 // ---------------------------------------------------------------------------
 // Pockets
@@ -74,13 +71,13 @@ const moveFacts = (m) => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'
 // ---------------------------------------------------------------------------
 
 /**
- * Search, filters and list of the TMs. The department store sells them (`onBuy`); the bag draws its own rows
- * (`machineRow(move)`) and hears about every new list through `onList(moves)`.
+ * Search, filters and list of the TMs: every one for sale in the department store (`store`), the owned ones in the
+ * bag. The caller draws the rows (`machineRow(move)`) and hears about every new list through `onList(moves)`.
  */
-export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, onBuy, machineRow, onList }) {
+export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, store = false, machineRow, onList }) {
   const catalog = devMode ? null : machineCatalog(db);
   const allMoves = Object.values(db.moves)
-    .filter(m => devMode || (catalog.has(m.slug) && (onBuy || machineCount(regionState, m.slug) > 0)))
+    .filter(m => devMode || (catalog.has(m.slug) && (store || machineCount(regionState, m.slug) > 0)))
     .sort((a, b) => String(a.nameKo || a.slug).localeCompare(String(b.nameKo || b.slug), 'ko'));
   const types = [...new Set(allMoves.map((m) => m.type).filter(Boolean))];
   // `tmState` lives in the caller so search/filters survive the modal being rebuilt after teaching.
@@ -150,71 +147,13 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
       || String(m.slug).includes(query);
   }
 
-  /** Store row: the buy panel opens under it. */
-  function storeRow(m, party) {
-    const isOpen = pickingMove === m.slug;
-    return el('div', { className: 'pk-stack', style: { gap: '6px' } }, [
-      el('div', { className: 'pk-item-row', dataset: { pkTm: m.slug } }, [
-        m.type ? typePill(db, m.type) : null,
-        el('div', { className: 'pk-item-info' }, [
-          el('div', { className: 'pk-row', style: { gap: '6px' } }, [
-            el('strong', { text: m.nameKo || m.slug }),
-            el('span', { className: 'pk-pill', text: `×${machineCount(regionState, m.slug)}` }),
-          ]),
-          el('span', { className: 'pk-xs pk-muted', text: `${CATEGORY_KO[m.category] || '-'} · ${moveFacts(m)}` }),
-        ]),
-        el('div', { className: 'pk-item-actions' }, [
-          el('button', {
-            type: 'button',
-            className: `pk-btn pk-btn-sm ${isOpen ? '' : 'pk-btn-primary'}`,
-            text: isOpen ? '취소' : '구매 보기',
-            onClick: () => {
-              pickingMove = isOpen ? null : m.slug;
-              renderList();
-              const current = listEl.querySelector(`[data-pk-tm="${m.slug}"]`);
-              if (!isOpen) scrollChildIntoView(listEl.closest('.pk-modal-body'), current?.parentElement);
-            },
-          }),
-        ]),
-      ]),
-      isOpen ? buyPanel(m, party) : null,
-    ]);
-  }
-
-  function buyPanel(m, party) {
-    const learners = party.filter((mon) => !machineBlock(db, regionState, mon, m.slug)).map((mon) => monName(db, mon));
-    const buyBtn = el('button', {
-      type: 'button',
-      className: 'pk-btn pk-btn-primary',
-      dataset: { pkBuyTm: m.slug },
-      onClick: () => {
-        if (onBuy(m, picker.qty())) pickingMove = null;
-        renderList();
-      },
-    });
-    const picker = qtyPicker({
-      label: `${m.nameKo} 기술머신 개수`,
-      max: () => Math.min(getMoney(regionState) / TM_PRICE, MACHINE_MAX - machineCount(regionState, m.slug)),
-      onChange: (n) => {
-        const poor = getMoney(regionState) < TM_PRICE * n;
-        buyBtn.disabled = poor;
-        buyBtn.textContent = poor ? `${formatMoney(TM_PRICE * n)} · 돈 부족` : `${formatMoney(TM_PRICE * n)} 구매`;
-      },
-    });
-    return el('div', { className: 'pk-card-sub pk-stack pk-tm-buy' }, [
-      el('span', { className: 'pk-xs pk-muted', text: m.descKo }),
-      el('span', { className: 'pk-small', text: learners.length ? `배울 수 있는 포켓몬 · ${learners.join(', ')}` : '지금 파티에서 새로 배울 포켓몬이 없어요.' }),
-      el('div', { className: 'pk-item-actions' }, [picker.node, buyBtn]),
-    ]);
-  }
-
   function renderList() {
     const party = getParty(regionState);
     const shown = allMoves.filter((m) => matches(m) && (!compatible.checked
       || party.some((mon) => !machineBlock(db, regionState, mon, m.slug, devMode))));
     countEl.textContent = `${shown.length} / ${allMoves.length}종`;
     listEl.replaceChildren(...(shown.length
-      ? shown.map((m) => (onBuy ? storeRow(m, party) : machineRow(m)))
+      ? shown.map((m) => machineRow(m))
       : [el('div', { className: 'pk-empty', text: '조건에 맞는 기술이 없어요.' })]));
     onList?.(shown);
   }

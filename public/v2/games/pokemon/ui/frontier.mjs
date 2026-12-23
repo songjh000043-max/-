@@ -2,45 +2,47 @@
 import * as F from '../engine/frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { keepScroll } from './battle_controls.mjs';
-import {
-  createModal, createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, itemImg, makeImg,
-  monName, monSprite, printMedal, renderMoveLearnModal, shinyStar, typePill,
-} from './menus.mjs';
+import { createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, makeImg, monName, monSprite, printMedal, renderMoveLearnModal, shinyStar, typePill } from './menus.mjs';
+import { facModal, ptCoin, shopItemRow, shopPane } from './pt_fac.mjs';
+import { playLearn } from './pt_learn.mjs';
 import { TYPE_COLORS, STATUS_LABELS } from './assets.mjs';
+
 
 const TABS = [['run', '도전'], ['records', '기록'], ['shop', 'BP 교환소'], ['tutor', '기술가르침']];
 const R = '.game-host[data-game="pokemon"]';
 
 const CSS = `
 ${R} .pk-fr .pk-btn, ${R} .pk-fr .pk-tab { min-height: 40px; }
-${R} .pk-fr .pk-close-btn { width: 40px; height: 40px; }
 ${R} .pk-fr .pk-btn { white-space: normal; word-break: keep-all; }
 ${R} .pk-fr-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 ${R} .pk-fr-body p { margin: 0; line-height: 1.5; word-break: keep-all; }
-${R} .pk-fr-body > .pk-tabs { min-width: 0; scrollbar-width: none; }
-${R} .pk-fr-bp { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+${R} .pk-fr-head { display: flex; flex-wrap: wrap-reverse; align-items: flex-start; justify-content: space-between; gap: 6px 8px; min-width: 0; }
+${R} .pk-fr-head > .pk-tabs { min-width: 0; max-width: 100%; }
+${R} .pk-fr-bp { flex: none; min-width: 72px; min-height: 44px; margin-left: auto; }
+${R} .pk-fr-body > :is(p, .pk-fr-small, .pk-fr-title, .pk-fr-bar, .pk-fr-step), ${R} .pk-fr-body > .pk-fr-bar .pk-fr-small, ${R} .pk-fr-acts > p { color: #fff; text-shadow: 1px 1px 0 #292929; }
+${R} .pk-fr-body > .pk-fr-step .pk-btn { text-shadow: none; }
 ${R} .pk-fr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; }
 ${R} .pk-fr-card {
   display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px 8px 8px;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; min-width: 0;
+  border: 2px solid #314a62; border-radius: 0; background: var(--surface); color: var(--ink); font: inherit; text-align: left; min-width: 0;
 }
 ${R} button.pk-fr-card { cursor: pointer; }
 ${R} button.pk-fr-card:hover:not(:disabled) { background: var(--sub); }
 ${R} button.pk-fr-card:disabled { opacity: .55; cursor: not-allowed; }
-${R} .pk-fr-card.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+${R} .pk-fr-card.is-on { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
 ${R} .pk-fr-card img { image-rendering: pixelated; }
 ${R} .pk-fr-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-${R} .pk-fr-text > strong { font-size: 13.5px; overflow-wrap: anywhere; }
+${R} .pk-fr-text > strong { font-size: 14px; overflow-wrap: anywhere; }
 ${R} .pk-fr-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 ${R} .pk-fr-small { font-size: 12px; color: var(--muted); line-height: 1.45; word-break: keep-all; }
 ${R} .pk-fr-no {
   display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface);
-  font-size: 11px; font-weight: 700; flex: none;
+  font-size: 12px; font-weight: 700; flex: none;
 }
 ${R} .pk-fr-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 ${R} .pk-fr-dots { display: flex; gap: 4px; }
-${R} .pk-fr-dots i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
-${R} .pk-fr-dots i.is-on { background: var(--ink); }
+${R} .pk-fr-dots i { width: 14px; height: 8px; border: 2px solid #292929; background: #6a7362; }
+${R} .pk-fr-dots i.is-on { background: #62ff62; }
 ${R} .pk-fr-foe { display: flex; align-items: center; gap: 12px; }
 ${R} .pk-fr-foe .pk-fr-text { flex: 1 1 auto; }
 ${R} .pk-fr-foe-team { display: flex; flex: none; }
@@ -53,9 +55,9 @@ ${R} .pk-fr-title { font-size: 13px; font-weight: 700; }
 ${R} .pk-fr-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 420px; width: 100%; margin: 0 auto; }
 ${R} .pk-fr-cell {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; padding: 4px 2px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; min-width: 0;
+  border: 2px solid #314a62; border-radius: 0; background: var(--surface); text-align: center; min-width: 0;
 }
-${R} .pk-fr-cell small { font-size: 11px; color: var(--muted); }
+${R} .pk-fr-cell small { font-size: 12px; color: var(--muted); }
 ${R} .pk-fr-cell strong { font-size: 13px; line-height: 1.2; word-break: keep-all; }
 ${R} .pk-fr-cell.is-foe { background: var(--sub); }
 ${R} .pk-fr-cell.is-on { background: var(--ink); border-color: var(--ink); color: var(--surface); }
@@ -63,31 +65,30 @@ ${R} .pk-fr-cell.is-on small { color: inherit; opacity: .8; }
 ${R} .pk-fr-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; }
 ${R} .pk-fr-type {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+  border: 2px solid #314a62; border-radius: 0; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
 }
-${R} .pk-fr-type.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+${R} .pk-fr-type.is-on { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
 ${R} .pk-fr-type:disabled { opacity: .45; cursor: not-allowed; }
-${R} .pk-fr-type small { font-size: 11px; color: var(--muted); }
+${R} .pk-fr-type small { font-size: 12px; color: var(--muted); }
 ${R} .pk-fr-step { display: flex; align-items: center; justify-content: center; gap: 12px; }
 ${R} .pk-fr-step strong { min-width: 118px; text-align: center; font-variant-numeric: tabular-nums; }
 ${R} .pk-fr-step .pk-btn { width: 44px; font-size: 18px; }
 ${R} .pk-fr-rows { display: flex; flex-direction: column; gap: 6px; }
 ${R} .pk-fr-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px 6px 12px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0;
+  border: 2px solid #314a62; border-radius: 0; background: var(--surface); min-width: 0;
 }
 ${R} .pk-fr-row.has-icon { grid-template-columns: 34px minmax(0, 1fr) auto; }
 ${R} .pk-fr-row > .pk-btn { min-width: 72px; }
-${R} .pk-fr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-${R} .pk-fr-chips .pk-fac-chip { min-height: 40px; }
+${R} .pk-fr-chips { display: flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; border: 2px solid #c56a41; background: #f6ac52; }
 ${R} .pk-fr-medal { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; white-space: nowrap; }
-${R} .pk-fr-medal i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); background: var(--sub); flex: none; }
+${R} .pk-fr-medal i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #314a62; background: var(--sub); flex: none; }
 ${R} .pk-fr-medal.is-silver i { background: #b9bec6; border-color: #969ca6; box-shadow: inset 0 0 0 2px #d9dde3; }
 ${R} .pk-fr-medal.is-gold i { background: #d3a83c; border-color: #a9822a; box-shadow: inset 0 0 0 2px #ecca72; }
 ${R} .pk-fr-medal.is-none { color: var(--muted); font-weight: 500; }
 ${R} .pk-fr-prints { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
-${R} .pk-fr-prints > div { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--sub); }
-${R} .pk-fr-big { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px; text-align: center; border-radius: 14px; background: var(--sub); }
+${R} .pk-fr-prints > div { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 2px solid #314a62; border-radius: 0; background: var(--sub); }
+${R} .pk-fr-big { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px; text-align: center; border-radius: 0; background: var(--sub); }
 ${R} .pk-fr-big > strong { font-size: 19px; }
 ${R} .pk-fr-card.is-main { grid-column: 1 / -1; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 12px 14px 12px 10px; background: var(--sub); }
 ${R} .pk-fr-card.is-main .pk-fr-text { gap: 6px; }
@@ -95,19 +96,17 @@ ${R} .pk-fr-card.is-main .pk-fr-line > strong { font-size: 16px; }
 ${R} .pk-fr-card.is-main .pk-fr-line > .pk-pill { background: var(--surface); }
 ${R} .pk-fr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; }
 ${R} .pk-fr-stats > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-${R} .pk-fr-stats strong { font-size: 13.5px; font-variant-numeric: tabular-nums; min-height: 20px; }
+${R} .pk-fr-stats strong { font-size: 14px; font-variant-numeric: tabular-nums; min-height: 20px; }
 ${R} .pk-fr-stats.is-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-${R} .pk-fr-hall { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--sub); }
+${R} .pk-fr-hall { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 2px solid #314a62; border-radius: 0; background: var(--sub); }
 ${R} .pk-fr-used { display: inline-flex; align-items: center; gap: 4px; }
 ${R} .pk-fr-by { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; text-align: center; }
 ${R} .pk-fr-by > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 ${R} .pk-fr-by img { image-rendering: pixelated; }
 /* Long lists scroll under the main buttons. */
-${R} .pk-fr-acts.is-stuck { position: sticky; bottom: -14px; z-index: 2; margin-bottom: -14px; padding: 8px 0 14px; background: var(--surface); }
+${R} .pk-fr-acts.is-stuck { position: sticky; bottom: -14px; z-index: 2; margin-bottom: -14px; padding: 8px 0 14px; background: #414152; }
 @container pk-modal (max-width: 420px) {
-  ${R} .pk-fr .pk-modal-body { padding: 10px 10px 14px; }
-  ${R} .pk-fr .pk-modal-body .pk-tabs { gap: 4px; }
-  ${R} .pk-fr .pk-tab { padding-inline: 9px; }
+  ${R} .pk-fr .pk-tab { min-width: 0; padding-inline: 8px; }
   ${R} .pk-fr-card.is-main { grid-template-columns: 56px minmax(0, 1fr); }
   ${R} .pk-fr-card.is-main .pk-fr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -146,16 +145,13 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
     selected,
     check: (m) => {
       const n = F.tutorMoves(db, data, m).length;
-      return { ok: n > 0, label: m.isEgg ? '알' : n ? `배울 수 있는 기술 ${n}개` : '배울 수 있는 기술 없음' };
+      return { ok: n > 0, label: m.isEgg ? '알' : n ? `기술 ${n}개` : '없어요' };
     },
     onPick,
   });
   if (!mon) return [el('p', { className: 'pk-fr-small', text: intro }), picker];
-  const teach = (offer, slot) => {
-    const res = F.teachTutor(db, data, rs, selected, offer.slug, slot, coin);
-    if (res.ok) res.msg = `${withJosa(monName(db, mon), '은', '는')} ${withJosa(offer.nameKo, '을', '를')} 배웠어요!`;
-    return res;
-  };
+  // The learn scene tells what happened: no notice on top of it.
+  const teach = (offer, slot) => F.teachTutor(db, data, rs, selected, offer.slug, slot, coin);
   return [picker, title(`${withJosa(monName(db, mon), '이', '가')} 배울 수 있는 기술`),
     el('div', { className: 'pk-fr-rows' }, F.tutorMoves(db, data, mon).map((offer) => {
       const info = getMove(db, offer.slug);
@@ -167,7 +163,12 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
           left > 0 ? el('span', { className: 'pk-fr-small', dataset: { frShort: left }, text: `${left} 모자라요` }) : null,
         ]),
         btn(labelKo(offer), () => {
-          if (mon.moves.length < 4) return onTaught(teach(offer, null));
+          if (mon.moves.length < 4) {
+            const host = picker.closest('.pk-modal');
+            const res = teach(offer, null);
+            onTaught(res);
+            return res.ok ? playLearn(host, db, mon, { learned: offer.slug }) : null;
+          }
           return ctx.openModal(renderMoveLearnModal(db, mon, offer.slug, {
             onReplace: (slot) => {
               const res = teach(offer, slot);
@@ -215,11 +216,10 @@ export function createFrontierFeature(ctx) {
     ui = { ...freshUi(tab), ...keep };
     painted = '';
     const content = el('div', { className: 'pk-fr-body' });
-    modal = createModal({ name: 'frontier', title: '배틀프런티어', size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content] });
+    modal = facModal({ name: 'frontier', title: '배틀프런티어', size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content] });
     modal.panel.classList.add('pk-fr');
     modal.content = content;
-    modal.bp = el('span', { className: 'pk-pill pk-fr-bp' });
-    modal.panel.querySelector('.pk-close-btn').before(modal.bp);
+    modal.bp = ptCoin('', { className: 'pk-fr-bp' }).node;
     notice = createNotice(modal.panel);
     const mine = modal;
     if (!data) content.replaceChildren(el('div', { className: 'pk-empty', text: '불러오는 중이에요…' }));
@@ -231,7 +231,7 @@ export function createFrontierFeature(ctx) {
     } catch {
       if (mine !== modal || !open()) return;
       content.replaceChildren(el('div', { className: 'pk-empty', text: '배틀프런티어를 불러오지 못했어요.' }),
-        el('div', { className: 'pk-fr-acts' }, [btn('다시 불러오기', () => openHub(tab, keep), { primary: true })]));
+        el('div', { className: 'pk-fr-acts' }, [btn('다시 불러온다', () => openHub(tab, keep), { primary: true })]));
       return;
     }
     if (mine === modal && open()) paint();
@@ -273,10 +273,10 @@ export function createFrontierFeature(ctx) {
   function head() {
     modal.bp.textContent = `${frontier().bp} BP`;
     modal.bp.dataset.frBp = frontier().bp;
-    return [el('div', { className: 'pk-tabs', role: 'tablist' }, TABS.map(([id, label]) => el('button', {
+    return [el('div', { className: 'pk-fr-head' }, [el('div', { className: 'pk-tabs', role: 'tablist' }, TABS.map(([id, label]) => el('button', {
       type: 'button', className: `pk-tab ${ui.tab === id ? 'is-active' : ''}`, role: 'tab', 'aria-selected': String(ui.tab === id),
       dataset: { frTab: id }, text: label, onClick: () => { ui = freshUi(id); paint(); },
-    })))];
+    }))), modal.bp])];
   }
 
   function tabView() {
@@ -334,7 +334,7 @@ export function createFrontierFeature(ctx) {
         small('혼자서도, 파트너와 둘이서도 끝없이 이어지는 승부'),
         el('span', { className: 'pk-fr-stats' }, [
           stat('현재 연승', `${f.streaks.tower}연승`), stat('최고 기록', `${f.best.tower}연승`),
-          stat('기념프린트', printMedal(f.prints.tower)), stat('보유 BP', `${f.bp} BP`),
+          stat('기념프린트', printMedal(f.prints.tower)), stat('가진 BP', `${f.bp} BP`),
         ]),
       ]),
     ]);
@@ -381,22 +381,32 @@ export function createFrontierFeature(ctx) {
   }
 
   function shopView() {
-    const f = frontier();
     const rs = ctx.rs();
-    return [el('div', { className: 'pk-fr-rows' }, F.BP_SHOP.map(([slug, price]) => {
-      const item = getItem(db, slug);
-      const have = Number(rs.bag?.[slug] || 0);
-      return el('div', { className: 'pk-fr-row has-icon' }, [
-        itemImg(item, 32),
-        el('span', { className: 'pk-fr-text' }, [
-          el('strong', { text: `${item.nameKo}${have ? ` (보유 ${have})` : ''}` }), small(item.effectKo || ''),
-        ]),
-        btn(`${price} BP`, () => {
-          const res = F.buyWithBp(db, rs, slug);
-          act(res.ok ? { ...res, msg: `${withJosa(res.nameKo, '을', '를')} 받았어요!` } : res);
-        }, { disabled: f.bp < price, data: { frBuy: slug }, label: `${item.nameKo} ${price} BP로 교환` }),
-      ]);
-    }))];
+    const pane = shopPane({
+      label: 'BP로 바꿀 물건',
+      price: (n) => `${n} BP`,
+      single: true,
+      verb: '바꾼다',
+      short: 'BP가 모자라요',
+      onTrade: (entry, qty, total, done) => {
+        const res = F.buyWithBp(db, rs, entry.key);
+        done(false);
+        if (!res.ok) {
+          notice(res.reason || '지금은 바꿀 수 없어요.', true);
+          return;
+        }
+        save();
+        ctx.updateHeader();
+        modal.bp.textContent = `${frontier().bp} BP`;
+        modal.bp.dataset.frBp = frontier().bp;
+        notice(`${withJosa(res.nameKo, '을', '를')} 받았어요!`);
+        pane.sync();
+      },
+    });
+    pane.set(F.BP_SHOP.map(([slug, price]) => shopItemRow(rs, getItem(db, slug), {
+      unit: price, max: () => (frontier().bp >= price ? 1 : 0), data: { frItemRow: slug }, btnData: { frBuy: slug },
+    })));
+    return [pane.node];
   }
 
   function tutorView() {
@@ -438,6 +448,25 @@ export function createFrontierFeature(ctx) {
     return set({ picks: max === 1 ? [i] : ui.picks.length >= max ? ui.picks : [...ui.picks, i] });
   };
 
+  /** Own party for an entry: the slots of the party screen, numbered in the order they were pressed. */
+  function entryPicker(rs, pick) {
+    const node = facilityPartyPicker(db, rs, {
+      label: '참가할 포켓몬',
+      check: (mon, i) => (mon.isEgg ? { ok: false, label: '알은 못 나가요' }
+        : { ok: true, label: ui.picks.includes(i) ? (pick > 1 ? `${ui.picks.indexOf(i) + 1}번째` : '나간다') : '' }),
+      onPick: (i) => toggle(i, pick),
+    });
+    node.querySelectorAll('[data-pk-fac-pick]').forEach((card) => {
+      const i = Number(card.dataset.pkFacPick);
+      const on = ui.picks.includes(i);
+      card.dataset.frPick = i;
+      card.classList.toggle('is-on', on);
+      card.classList.toggle('is-picked', on);
+      card.setAttribute('aria-pressed', String(on));
+    });
+    return node;
+  }
+
   function entryView(def) {
     const rs = ctx.rs();
     const f = frontier();
@@ -457,7 +486,7 @@ export function createFrontierFeature(ctx) {
     return [
       el('div', { className: 'pk-fr-bar' }, [
         el('strong', { text: def.nameKo, style: { fontSize: '16px' } }),
-        btn('← 시설 고르기', () => set({ facility: null })),
+        btn('뒤로', () => set({ facility: null }), { data: { frBack: '1' } }),
       ]),
       def.id === 'tower' ? chips('도전 방식', [['single', '싱글'], ['partner', '파트너']], duo ? 'partner' : 'single', 'frMode',
         (id) => set({ partner: id === 'partner' ? '' : null, picks: [] })) : null,
@@ -478,14 +507,10 @@ export function createFrontierFeature(ctx) {
       })) : null,
       factory ? chips('레벨', [[50, 'Lv.50'], [100, 'Lv.100']], ui.level, 'frLevel', (level) => set({ level }))
         : title(pick === 1 ? '함께할 포켓몬 1마리' : `나갈 순서대로 ${duo ? '내 포켓몬 ' : ''}${pick}마리`),
-      factory ? null : el('div', { className: 'pk-fr-list' }, rs.party.map((mon, i) => (mon.isEgg
-        ? el('div', { className: 'pk-fr-card' }, [monSprite(db, mon, 'box', 40), small('알은 참가할 수 없어요.')])
-        : monCard(mon, {
-          order: pick > 1 ? ui.picks.indexOf(i) + 1 : 0, on: ui.picks.includes(i), moves: false, dataset: { frPick: i }, onClick: () => toggle(i, pick),
-        })))),
+      factory ? null : entryPicker(rs, pick),
       el('div', { className: 'pk-fr-acts is-stuck' }, [
         why(res.ok ? '' : res.reason),
-        btn(streak ? `${streak}연승에서 이어서 도전` : '도전 시작', () => {
+        btn(streak ? `${streak}연승에서 이어서 도전한다` : '도전한다', () => {
           act(F.startRun(db, data, rs, { facility: def.id, picks: ui.picks, level: ui.level, partner: duo ? ui.partner : null, devMode: ctx.devOn() }), { picks: [] });
         }, { primary: true, disabled: !res.ok, data: { frStart: '1' } }),
       ]),
@@ -513,7 +538,7 @@ export function createFrontierFeature(ctx) {
       el('div', { className: 'pk-fr-acts is-stuck' }, [
         why(reason),
         main,
-        btn(ui.giveUp ? '정말 기권할까요? 연승이 끝나요' : '기권', () => {
+        btn(ui.giveUp ? '정말 기권할까요? 연승이 끝나요' : '기권한다', () => {
           if (!ui.giveUp) return set({ giveUp: true });
           F.forfeitRun(ctx.rs());
           save();
@@ -533,7 +558,7 @@ export function createFrontierFeature(ctx) {
       el('div', { className: 'pk-fr-list' }, run.rentals.map((mon, i) => monCard(mon, {
         order: ui.picks.indexOf(i) + 1, on: ui.picks.includes(i), dataset: { frRental: i }, onClick: () => toggle(i, 3),
       }))),
-      ...footer(run, btn(`이 팀으로 시작 (${ui.picks.length}/3)`, () => act(F.rentTeam(db, ctx.rs(), ui.picks), { picks: [] }),
+      ...footer(run, btn(`이 팀으로 시작한다 (${ui.picks.length}/3)`, () => act(F.rentTeam(db, ctx.rs(), ui.picks), { picks: [] }),
         { primary: true, disabled: ui.picks.length !== 3 || Boolean(dup), data: { frRent: '1' } }), dup),
     ];
   }
@@ -563,7 +588,7 @@ export function createFrontierFeature(ctx) {
         btn('+', () => set({ rank: sel.open[at + 1] }), { disabled: at >= sel.open.length - 1, label: '높은 랭크' }),
       ]) : null,
       sel && sel.open.length > 1 ? el('p', { className: 'pk-fr-small', style: { textAlign: 'center' }, text: '이미 이긴 랭크는 건너뛰거나 다시 도전할 수 있어요. 한 연승에서 같은 랭크는 한 번만 세요.' }) : null,
-      ...footer(run, btn(sel ? `${getTypeKo(db, ui.type)} 타입에 도전` : '타입을 골라 주세요', () => {
+      ...footer(run, btn(sel ? `${getTypeKo(db, ui.type)} 타입에 도전한다` : '타입을 골라 주세요', () => {
         if (act(F.chooseHall(db, data, rs, ui.type, rank))) fight();
       }, { primary: true, disabled: !sel, data: { frGo: '1' } })),
     ];
@@ -622,7 +647,7 @@ export function createFrontierFeature(ctx) {
       };
       step(1);
     };
-    const stopBtn = btn('정지', stop, { primary: true, data: { frStop: '1' } });
+    const stopBtn = btn('멈춘다', stop, { primary: true, data: { frStop: '1' } });
     return [foeCard(run, { team: true }), el('div', { className: 'pk-fr-board', 'aria-label': '룰렛' }, nodes), ...footer(run, stopBtn)];
   }
 
@@ -645,7 +670,7 @@ export function createFrontierFeature(ctx) {
         order: run.team.length > 1 ? i + 1 : 0, hp: castle, moves: !castle, dataset: { frMine: i },
         onClick: run.team.length > 1 ? () => { if (i && F.leadWith(ctx.rs(), i)) { save(); set({}); } } : null,
       }))),
-      ...footer(run, btn(pass ? '다음 배틀로' : '배틀 시작', () => {
+      ...footer(run, btn(pass ? '다음 배틀로 간다' : '배틀을 시작한다', () => {
         if (pass) act(F.passBattle(ctx.rs()));
         else fight();
       }, { primary: true, data: { frGo: '1' } })),
@@ -710,8 +735,8 @@ export function createFrontierFeature(ctx) {
       el('div', { className: 'pk-fr-list' }, run.team.map((m, i) => monCard(m, { on: ui.mine === i, dataset: { frGive: i }, onClick: () => set({ mine: ui.mine === i ? null : i }) }))),
       el('div', { className: 'pk-fr-acts is-stuck' }, [
         why(reason),
-        btn('교환하기', () => act(F.swapRental(db, ctx.rs(), ui.mine, ui.theirs), done), { primary: true, disabled: !ready, data: { frSwap: '1' } }),
-        btn('지금 팀 유지', () => act(F.swapRental(db, ctx.rs()), done), { data: { frKeep: '1' } }),
+        btn('교환한다', () => act(F.swapRental(db, ctx.rs(), ui.mine, ui.theirs), done), { primary: true, disabled: !ready, data: { frSwap: '1' } }),
+        btn('지금 팀으로 간다', () => act(F.swapRental(db, ctx.rs()), done), { data: { frKeep: '1' } }),
       ]),
     ];
   }
@@ -730,8 +755,8 @@ export function createFrontierFeature(ctx) {
     return [
       el('div', { className: 'pk-fr-big', dataset: { frReward: run.reward?.bp || 0 } }, [el('strong', { text: `${run.streak}연승!` }), ...rewardLines(run)]),
       el('div', { className: 'pk-fr-acts' }, [
-        btn('다음 라운드', () => { F.nextRound(ctx.rs()); save(); set({ picks: [] }); }, { primary: true, data: { frNext: '1' } }),
-        btn('마치기', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
+        btn('다음 라운드로 간다', () => { F.nextRound(ctx.rs()); save(); set({ picks: [] }); }, { primary: true, data: { frNext: '1' } }),
+        btn('마친다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
       ]),
       el('p', { className: 'pk-fr-small', text: `마쳐도 연승은 그대로예요. 다음에 ${def.nameKo}에서 이어서 도전할 수 있어요.` }),
     ];
@@ -741,8 +766,8 @@ export function createFrontierFeature(ctx) {
     return [
       el('div', { className: 'pk-fr-big' }, [el('strong', { text: `${run.streak}연승에서 끝났어요` }), small(`최고 기록 ${run.partner ? frontier().towerStats.partnerBest : frontier().best[run.facility]}연승`)]),
       el('div', { className: 'pk-fr-acts' }, [
-        btn('다시 도전', () => { F.leaveRun(ctx.rs()); save(); set({ facility: def.id, picks: [], level: run.level, partner: run.partner || null }); }, { primary: true, data: { frRetry: '1' } }),
-        btn('다른 시설 보기', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
+        btn('다시 도전한다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: def.id, picks: [], level: run.level, partner: run.partner || null }); }, { primary: true, data: { frRetry: '1' } }),
+        btn('다른 시설을 본다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
       ]),
     ];
   }
@@ -786,14 +811,14 @@ export function createFrontierFeature(ctx) {
   function onForfeit() {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
-    const { backdrop } = createModal({
+    const { backdrop } = facModal({
       name: 'frontier-forfeit', title: '기권할까요?', size: 'pk-modal-sm', onClose: ctx.closeModal,
       bodyChildren: [
         el('div', { className: 'pk-fr-body' }, [
           el('p', { text: `지금 그만두면 ${frontier().run?.streak || 0}연승이 여기서 끝나요. 쉬었다 하려면 그냥 나가도 배틀이 저장돼요.` }),
           el('div', { className: 'pk-fr-acts' }, [
-            btn('계속 싸우기', ctx.closeModal, { primary: true }),
-            btn('기권하기', () => {
+            btn('계속 싸운다', ctx.closeModal, { primary: true }),
+            btn('기권한다', () => {
               if (ctx.isBusy() || !rs.activeBattle) return;
               F.forfeitRun(rs);
               rs.activeBattle = null;

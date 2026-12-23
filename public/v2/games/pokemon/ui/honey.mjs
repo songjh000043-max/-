@@ -5,7 +5,9 @@ import {
 } from '../engine/honey.mjs';
 import { getStage, isRoadStage, isStageVisited, travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { createModal, createNotice, el, facilityShell, facilityStockList, formatMoney, getItem, itemImg } from './menus.mjs';
+import { createNotice, el, facilityShell, facilityStockList, formatMoney, getItem, itemImg } from './menus.mjs';
+import { facModal } from './pt_fac.mjs';
+import { ptButton } from './pt_kit.mjs';
 
 const MEADOW = 'side_floaroma_meadow';
 const TICK_MS = 5000;
@@ -18,21 +20,18 @@ function ensureStyles() {
   style.id = 'pk-honey-style';
   style.textContent = `
 ${root} .pk-hny { display: grid; gap: 8px; min-width: 0; }
-${root} .pk-hny-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; font-size: 13px; }
+${root} .pk-hny-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; padding: 0 4px; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${root} .pk-hny-bar img { width: 26px; height: 26px; object-fit: contain; }
-${root} .pk-hny-bar .pk-muted { margin-left: auto; font-size: 12px; }
-${root} .pk-hny-title { margin: 6px 2px 0; font-size: 12px; font-weight: 700; color: var(--muted); }
-${root} .pk-hny-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-${root} .pk-hny-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 54px; padding: 6px 8px 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-${root} .pk-hny-row.is-here { grid-column: 1 / -1; background: var(--sub); }
+${root} .pk-hny-bar .pk-fx-note { margin-left: auto; font-size: 13px; font-weight: 600; }
+${root} .pk-hny-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; padding: 4px; border: 2px solid #314a62; background: #fff; box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; --ink: #283038; --muted: #506070; --good: #186838; color: #283038; }
+${root} .pk-hny-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 52px; padding: 4px 8px; border-bottom: 2px solid #dee6ea; }
+${root} .pk-hny-row.is-here { grid-column: 1 / -1; }
 ${root} .pk-hny-info { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-${root} .pk-hny-info strong { font-size: 13.5px; line-height: 1.3; word-break: keep-all; }
+${root} .pk-hny-info strong { font-size: 14px; line-height: 1.3; word-break: keep-all; }
 ${root} .pk-hny-info span { font-size: 12px; line-height: 1.35; color: var(--muted); word-break: keep-all; font-variant-numeric: tabular-nums; }
 ${root} .pk-hny-info span.is-shaking { color: var(--good); font-weight: 700; }
 ${root} .pk-hny-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-${root} .pk-modal .pk-hny-acts .pk-btn { min-height: 40px; min-width: 56px; }
-${root} .pk-modal .pk-hny-wide { min-height: 44px; }
-${root} .pk-modal .pk-hny-wide { width: 100%; }
+${root} .pk-modal .pk-hny-acts .pk-btn { min-width: 64px; }
 @container pk-modal (max-width: 520px) {
   ${root} .pk-hny-list { grid-template-columns: minmax(0, 1fr); }
 }
@@ -136,7 +135,7 @@ export function createHoneyFeature(ctx) {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
     const list = el('div', { className: 'pk-hny' });
-    const { backdrop, panel } = createModal({
+    const { backdrop, panel } = facModal({
       name: 'honey-trees',
       title: '꿀나무',
       subtitle: `신오지방 ${honeyTrees(db).length}곳`,
@@ -159,15 +158,15 @@ export function createHoneyFeature(ctx) {
       const acts = [];
       const waiting = state.status !== 'shaking';
       if (ctx.devOn() && waiting && (here || state.status === 'coated')) {
-        acts.push(btn('force', '즉시 흔들기', () => {
+        acts.push(btn('force', '바로 흔든다', () => {
           forceHoneyShake(db, rs, tree.id);
           ctx.persist();
           paint();
         }));
       }
-      if (here && !waiting) acts.push(btn('meet', '흔들리는 나무 살피기', () => meet(tree), { primary: true }));
+      if (here && !waiting) acts.push(btn('meet', '살펴본다', () => meet(tree), { primary: true }));
       else if (here && state.status !== 'coated') {
-        acts.push(btn('apply', honey ? '꿀 바르기' : '꿀이 없어요', () => {
+        acts.push(btn('apply', honey ? '꿀을 바른다' : '꿀이 없어요', () => {
           const res = applyHoney(db, rs, tree.id);
           if (res.ok) ctx.persist();
           notice(res.ok ? '나무에 달콤한꿀을 발랐어요! 시간이 지나면 포켓몬이 모여들 거예요.' : res.reason, !res.ok);
@@ -175,7 +174,7 @@ export function createHoneyFeature(ctx) {
         }, { primary: true, disabled: !honey }));
       } else if (!here) {
         const open = ctx.devOn() || isStageVisited(rs, tree.stageId);
-        acts.push(btn('go', open ? '이동' : '잠김', () => travel(tree), { disabled: !open }));
+        acts.push(btn('go', open ? '간다' : '아직 못 가요', () => travel(tree), { disabled: !open }));
       }
       return el('div', { className: `pk-hny-row ${here ? 'is-here' : ''}`, dataset: { pkHoneyTree: tree.id, pkHoneyState: state.status } }, [
         el('div', { className: 'pk-hny-info' }, [
@@ -198,11 +197,11 @@ export function createHoneyFeature(ctx) {
         el('div', { className: 'pk-hny-bar' }, [
           itemImg(getItem(db, 'honey'), 26),
           el('strong', { text: `달콤한꿀 ${honey}개` }),
-          el('span', { className: 'pk-muted', text: honey || shaking ? (shaking ? `흔들리는 나무 ${shaking}곳` : '') : '꽃향기의 꽃밭에서 살 수 있어요' }),
+          el('span', { className: 'pk-fx-note', text: honey || shaking ? (shaking ? `흔들리는 나무 ${shaking}곳` : '') : '꽃향기의 꽃밭에서 살 수 있어요' }),
         ]),
-        here.length ? el('h3', { className: 'pk-hny-title', text: '이곳의 나무' }) : null,
+        here.length ? el('h3', { className: 'pk-fx-title', text: '이곳의 나무' }) : null,
         here.length ? el('div', { className: 'pk-hny-list' }, here.map((t) => row(t, true))) : null,
-        el('h3', { className: 'pk-hny-title', text: '다른 곳의 나무' }),
+        el('h3', { className: 'pk-fx-title', text: '다른 곳의 나무' }),
         el('div', { className: 'pk-hny-list' }, rest.map((t) => row(t, false))),
       ].filter(Boolean));
     }
@@ -242,7 +241,7 @@ export function createHoneyFeature(ctx) {
         shell.syncMoney();
       },
     });
-    shell.content.replaceChildren(listEl, el('button', { type: 'button', className: 'pk-btn pk-hny-wide', dataset: { pkHoney: 'list' }, text: '꿀나무 현황 보기', onClick: openTrees }));
+    shell.content.replaceChildren(listEl, ptButton('꿀나무를 본다', { cls: 'pk-fx-wide', dataset: { pkHoney: 'list' }, onClick: openTrees }));
     ctx.openModal(shell.backdrop);
   }
 

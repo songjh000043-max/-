@@ -328,7 +328,7 @@ test('화면: 별장을 받고 가구를 사서 놓고 빼면 방이 바로 바�
   await g.shot('villa-empty-1280');
   await expect(page.locator('[data-pk-furniture]')).toHaveCount(20);
   await expect(page.locator('[data-pk-furniture-buy="piano"]')).toBeDisabled();
-  await expect(page.locator('[data-pk-furniture-buy="piano"]')).toHaveText('돈 부족');
+  await expect(page.locator('[data-pk-furniture-buy="piano"]')).toHaveText('돈이 모자라요');
   const bare = await area(page, 8, 190, 62, 42);
   await page.locator('[data-pk-furniture-buy="sofa"]').click();
   await expect(page.locator('[data-pk-furniture="sofa"]')).toHaveAttribute('data-pk-state', 'placed');
@@ -375,8 +375,8 @@ test('화면: 리본을 달면 상세 보기와 트레이너 카드에 보이고
   await page.locator('[data-pk-ribbon-buy="gorgeous-royal"]').click();
   await expect(page.locator('[data-pk-ribbon="royal"]')).toContainText('100,000원');
   await page.locator('[data-pk-fac-pick="1"]').click();
-  await expect(page.locator('[data-pk-ribbon-buy="gorgeous"]')).toHaveText('사기');
-  await expect(page.locator('[data-pk-ribbon-buy="gorgeous-royal"]')).toHaveText('돈 부족');
+  await expect(page.locator('[data-pk-ribbon-buy="gorgeous"]')).toHaveText('산다');
+  await expect(page.locator('[data-pk-ribbon-buy="gorgeous-royal"]')).toHaveText('돈이 모자라요');
   await g.shot('ribbons-1280');
   expect((await g.region()).party[0].ribbons).toEqual(['gorgeous', 'gorgeous-royal']);
 
@@ -455,7 +455,7 @@ test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓
     await window.__pkDebug.setState(save);
   });
   await g.facility('resort_pond');
-  await expect(page.locator('[data-pk-resort="cast"]')).toHaveText('낚아 올리기');
+  await expect(page.locator('[data-pk-resort="cast"]')).toHaveText('낚아 올린다');
   await expect(page.locator('[data-pk-resort="cast-100"]')).toHaveCount(0);
   await page.locator('[data-pk-resort="cast"]').click();
   await expect.poll(async () => Boolean((await g.region()).activeBattle)).toBe(true);

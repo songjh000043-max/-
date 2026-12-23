@@ -575,23 +575,25 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await setStage(town, 100, { afterDialogueIdx: 100, trainerIdx: 100, bossDone: true });
     await expect(centerButton).toBeVisible();
     await centerButton.click();
-    await expect(center.getByRole('tab', { name: '회복 (5 P)' })).toBeVisible();
-    await expect(center.getByText('간호순', { exact: true })).toBeVisible();
+    await expect(center.getByRole('tab', { name: '회복 5 P' })).toBeVisible();
+    await expect(center.getByAltText('간호순')).toBeVisible(); // the nurse is her sprite beside the talk window now
     if (town === 'ch01_sandgem_lab') await page.keyboard.press('Escape');
   }
-  await center.getByRole('button', { name: '포켓몬을 쉬게 하기 · 5 P' }).click();
+  await center.getByRole('button', { name: '포켓몬을 쉬게 한다 · 5 P' }).click();
   await expect(page.locator('#pointsChip b')).toHaveText('31 P');
   const restored = (await region()).party[0];
   expect(restored.hp).toBe(restored.maxHp);
 
   // Open Shop & buy 10 Poke Balls -> Premier Ball bonus!
-  await center.getByRole('tab', { name: '프렌들리숍' }).click();
+  await center.getByRole('tab', { name: '사기' }).click();
   const shopModal = center;
   await expect(shopModal).toBeVisible();
-  await expect(shopModal).toContainText('프레미어볼');
-  const ballRow = shopModal.locator('.pk-item-row').filter({ hasText: '몬스터볼' }).first();
+  // A row is chosen first; its text, the amount and the one buy button are in the window below the list.
+  await shopModal.locator('[data-pk-shop-item="poke-ball"]:visible').click();
+  const ballRow = shopModal.locator('.pk-shopx-detail:visible');
+  await expect(ballRow).toContainText('프레미어볼');
   await ballRow.locator('[data-pk-qty="input"]').fill('10');
-  await ballRow.locator('button.pk-btn-primary').click();
+  await ballRow.getByRole('button', { name: '산다' }).click();
   await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.bag['poke-ball'])).toBeGreaterThanOrEqual(15);
   const afterBuy = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.bag);
   expect(afterBuy['premier-ball']).toBe(1);
@@ -1885,8 +1887,8 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   ]) {
     await spray.click();
     const option = picker.locator(`[data-pk-spray="${slug}"]`);
-    await expect(option.locator('.pk-spray-name')).toHaveText(new RegExp(`^.+ \\(${count}명\\)$`));
-    await expect(option.locator('.pk-spray-qty')).toHaveText(`×${quantity}`);
+    await expect(option.locator('span')).toHaveText(new RegExp(`^.+ · ${count}명$`));
+    await expect(option.locator('small')).toHaveText(`×${quantity}`);
     if (slug === 'max-repel') pickerShot = await capture(page);
     await option.click();
     await expect(page.locator('.pk-header')).toContainText(`${badge} ${count}명`);

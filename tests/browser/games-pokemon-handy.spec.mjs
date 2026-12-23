@@ -143,12 +143,12 @@ test('민트 매장과 공중날기 표시, 배틀 가방의 최근 도구', asy
   await page.locator('[data-pk-close]').first().click();
   await page.locator('[data-pk-facility="center"]').click();
   const center = page.locator('.pk-modal').last();
-  await center.getByRole('tab', { name: '프렌들리숍' }).click();
+  await center.getByRole('tab', { name: '사기' }).click();
   await expect(center.locator('.pk-shop-mints')).toBeVisible();
-  await expect(center.locator('.pk-item-row', { hasText: '민트' })).toHaveCount(2);
-  await center.locator('.pk-item-row', { hasText: '성급민트' }).scrollIntoViewIfNeeded();
+  await expect(center.locator('[data-pk-shop-item$="-mint"]:visible')).toHaveCount(2);
+  await center.locator('[data-pk-shop-item="hasty-mint"]:visible').click();
   await shot(page, 'mint-shop');
-  await center.locator('.pk-item-row', { hasText: '성급민트' }).getByRole('button', { name: /구매/ }).click();
+  await center.locator('.pk-shopx-detail:visible').getByRole('button', { name: '산다' }).click();
   await expect.poll(async () => (await region(page)).bag['hasty-mint']).toBe(1);
   await page.locator('[data-pk-close]').first().click();
   await page.evaluate(async () => {

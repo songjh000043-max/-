@@ -4,9 +4,10 @@ import {
 } from '../engine/battlezone.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { getLegendLeads, getStage, travelToLead } from '../engine/story.mjs';
-import { getTrainerSprite } from './assets.mjs';
 import { habitatLines } from './habitats.mjs';
 import { el, facilityPartyPicker, facilityShell, itemImg, monName, monSprite, renderMoveLearnModal } from './menus.mjs';
+import { ptButton } from './pt_kit.mjs';
+import { playLearn } from './pt_learn.mjs';
 
 const HOUSES = {
   bz_route_226: { id: 'meister', label: '마이스터의 집', sub: '도감 이야기' },
@@ -20,22 +21,22 @@ function ensureStyles() {
   const style = document.createElement('style');
   style.id = 'pk-battlezone-style';
   style.textContent = `
-${root} .pk-controls-slot .pk-gate-btn .pk-gate-sub { font-size: 11px; }
+${root} .pk-controls-slot .pk-gate-btn .pk-gate-sub { font-size: 12px; }
 ${root} .pk-controls-slot .pk-facility-grid .pk-facility-btn.is-feature { grid-column: 1 / -1; min-height: 56px; padding: 8px 14px; }
 ${root} .pk-facility-btn.is-feature strong { font-size: 15px; }
 ${root} .pk-facility-btn.is-feature small { font-size: 12px; color: inherit; opacity: .8; }
 ${root} .pk-road-strip .pk-facility-chip:is([data-pk-facility="meister"], [data-pk-facility="ultimate_tutor"], [data-pk-facility="white_stone"]) { min-height: 40px; padding: 4px 14px; font-size: 13px; }
 ${root} .pk-bz-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 ${root} .pk-bz-title { font-size: 13px; font-weight: 700; }
-${root} .pk-bz-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+${root} .pk-bz-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border: 2px solid #314a62; border-radius: 0; background: var(--surface); }
 ${root} .pk-bz-row > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 ${root} .pk-bz-row strong { font-size: 13px; }
 ${root} .pk-bz-row span { font-size: 12px; line-height: 1.4; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
-${root} .pk-bz-swap { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 12px; border-radius: 14px; background: var(--sub); text-align: center; }
+${root} .pk-bz-swap { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 12px; border-radius: 0; background: var(--sub); text-align: center; }
 ${root} .pk-bz-swap > div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font-size: 13px; }
 ${root} .pk-bz-swap span { font-size: 12px; color: var(--muted); }
 ${root} .pk-bz-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-${root} .pk-bz-actions .pk-btn, ${root} .pk-bz-block > .pk-btn { min-height: 44px; }
+${root} .pk-bz-swap { border: 2px solid #314a62; background: #fff; }
 ${root} .pk-bz-sand { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; background: rgba(214, 172, 100, .14); }
 ${root} .pk-bz-sand i { position: absolute; inset: 0 0 0 -256px; opacity: .75; background: var(--pk-bz-grain) 0 0 / 256px 128px; image-rendering: pixelated; will-change: transform; animation: pk-bz-sand 1.5s linear infinite; }
 ${root} .pk-bz-sand i + i { opacity: .45; background-position: 90px 60px; animation-duration: 2.6s; }
@@ -77,12 +78,7 @@ export function createBattlezoneFeature(ctx) {
 
   /** A facility modal with its own resident on the card. */
   function house(rs, opts, [sprite, nameKo]) {
-    const shell = facilityShell(rs, { size: 'pk-modal-md', onClose: ctx.closeModal, ...opts });
-    const img = shell.panel.querySelector('.pk-fac-npc-img');
-    if (sprite) Object.assign(img, { src: getTrainerSprite(sprite), alt: nameKo });
-    else img.remove();
-    shell.panel.querySelector('.pk-fac-npc-text > span').textContent = nameKo;
-    shell.panel.querySelector('.pk-fac-money').remove(); // nothing here costs money
+    const shell = facilityShell(rs, { size: 'pk-modal-md', money: false, onClose: ctx.closeModal, ...opts, who: [sprite, nameKo] });
     return shell;
   }
 
@@ -102,14 +98,14 @@ export function createBattlezoneFeature(ctx) {
     function paint() {
       const targets = nextDexTargets(db, rs, (key) => habitatLines(db, rs, key));
       const parts = [el('section', { className: 'pk-bz-block' }, [
-        el('span', { className: 'pk-bz-title', text: '다음에 노려 볼 포켓몬' }),
+        el('span', { className: 'pk-bz-title pk-fx-title', text: '다음에 찾아볼 포켓몬' }),
         ...(targets.length ? targets.map((t) => el('div', { className: 'pk-bz-row', dataset: { pkBzTarget: t.key } }, [
           monSprite(db, { key: t.key, level: 1 }, 'box', 40),
           el('div', {}, [el('strong', { text: t.nameKo }), el('span', { text: t.line })]),
         ])) : [el('div', { className: 'pk-bz-row' }, [el('div', {}, [el('strong', { text: '도감을 모두 채웠군! 정말 훌륭하네.' })])])]),
       ])];
 
-      const trade = el('section', { className: 'pk-bz-block' }, [el('span', { className: 'pk-bz-title', text: '포켓몬 교환' })]);
+      const trade = el('section', { className: 'pk-bz-block' }, [el('span', { className: 'pk-bz-title pk-fx-title', text: '포켓몬 교환' })]);
       const mon = rs.party[pick];
       const wants = MEISTER_TRADE.take.map((key) => db.pokedex.species[key].nameKo).join(' · ');
       if (rs.battlezone.meisterTrade) {
@@ -121,18 +117,18 @@ export function createBattlezoneFeature(ctx) {
         const side = (m, name) => el('div', {}, [monSprite(db, m, 'box', 48), el('strong', { text: name }), el('span', { text: `Lv.${mon.level}` })]);
         trade.append(
           el('div', { className: 'pk-bz-swap', dataset: { pkBz: 'confirm' } }, [
-            side(mon, monName(db, mon)), el('strong', { text: '↔' }),
+            side(mon, monName(db, mon)), el('strong', { text: '▶' }),
             side({ key: MEISTER_TRADE.give, level: mon.level }, `${MEISTER_TRADE.nickname} (잉어킹)`),
           ]),
-          el('span', { className: 'pk-xs pk-muted', text: '교환은 한 번뿐이고, 보낸 포켓몬은 돌아오지 않아요.' }),
+          el('span', { className: 'pk-fx-note', text: '교환은 한 번뿐이고, 보낸 포켓몬은 돌아오지 않아요.' }),
           el('div', { className: 'pk-bz-actions' }, [
-            el('button', { type: 'button', className: 'pk-btn', dataset: { pkBz: 'cancel' }, text: '그만두기', onClick: () => { pick = -1; paint(); } }),
-            el('button', { type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkBz: 'trade' }, text: '교환하기', onClick: doTrade }),
+            ptButton('그만두다', { tone: 'quiet', dataset: { pkBz: 'cancel' }, onClick: () => { pick = -1; paint(); } }),
+            ptButton('교환한다', { tone: 'main', dataset: { pkBz: 'trade' }, onClick: doTrade }),
           ]),
         );
       } else {
         trade.append(
-          el('span', { className: 'pk-xs pk-muted', text: `${wants} 중 한 마리를 특별한 잉어킹과 바꿔 줘요. (한 번만)` }),
+          el('span', { className: 'pk-fx-note', text: `${wants} 중 한 마리를 특별한 잉어킹과 한 번만 바꿔 줘요.` }),
           facilityPartyPicker(db, rs, {
             check: (m, idx) => checkMeisterTrade(rs, idx),
             onPick: (idx) => { pick = idx; paint(); },
@@ -187,16 +183,18 @@ export function createBattlezoneFeature(ctx) {
         return;
       }
       ctx.persist();
-      openTutor(res.msg);
+      // Four moves: the forget window has played the scene already.
+      const scene = replaceIdx == null ? playLearn(shell.panel, db, mon, { learned: res.move }) : null;
+      Promise.resolve(scene).then(() => { if (replaceIdx != null || shell.backdrop.isConnected) openTutor('궁극의 기술이다. 소중히 쓰거라.'); });
     };
 
     const able = rs.party.some((m) => checkUltimate(db, m).ok);
     shell.content.append(
-      el('span', { className: 'pk-xs pk-muted', text: '위력 150의 강력한 기술이지만, 쓴 다음 턴에는 움직일 수 없어요.' }),
+      el('span', { className: 'pk-fx-note', text: '위력이 150인 강한 기술이지만, 쓴 다음 턴에는 움직일 수 없어요.' }),
       facilityPartyPicker(db, rs, { check: (m) => checkUltimate(db, m), onPick: (idx) => teach(idx) }),
     );
     if (!able) {
-      shell.content.append(el('span', { className: 'pk-xs pk-muted', dataset: { pkBz: 'tutor-hint' }, text: '토대부기·초염몽·엠페르트를 파티에 넣어 오면 배울 수 있어요.' }));
+      shell.content.append(el('span', { className: 'pk-fx-note', dataset: { pkBz: 'tutor-hint' }, text: '토대부기·초염몽·엠페르트를 파티에 넣어 오면 배울 수 있어요.' }));
     }
     ctx.openModal(shell.backdrop);
   }
@@ -206,7 +204,7 @@ export function createBattlezoneFeature(ctx) {
     const lead = getLegendLeads(db, ctx.world(), rs, ctx.devOn()).find((l) => l.stageId === 'pg_shaymin');
     const open = lead?.state === 'open';
     const line = open ? '하얀 바위가 은은하게 빛난다. 이름을 적을 수 있을 것 같다.'
-      : lead ? '아무것도 적혀 있지 않은 하얀 바위가다.'
+      : lead ? '아무것도 적혀 있지 않은 하얀 바위다.'
         : '하얀 바위 둘레에 작은 꽃이 피어 있다. 꽃의 낙원이 떠오른다.';
     const shell = house(rs, { name: 'white-stone', title: '하얀 바위', subtitle: '224번도로', line, size: 'pk-modal-sm' }, ['', '하얀 바위']);
     if (open) {
@@ -214,9 +212,7 @@ export function createBattlezoneFeature(ctx) {
       shell.content.append(el('div', { className: 'pk-bz-block' }, [
         letter && rs.bag?.['oaks-letter'] > 0
           ? el('div', { className: 'pk-bz-row' }, [itemImg(letter, 32), el('div', {}, [el('strong', { text: letter.nameKo }), el('span', { text: '편지에 적힌 곳이 바로 여기예요.' })])]) : null,
-        el('button', {
-          type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkBz: 'stone-go' }, text: '이름 적어 보기',
-          onClick: async () => {
+        ptButton('이름을 적는다', { tone: 'main', dataset: { pkBz: 'stone-go' }, onClick: async () => {
             if (ctx.isBusy()) return;
             const res = travelToLead(db, ctx.world(), rs, 'pg_shaymin', ctx.devOn());
             if (!res.ok) {
@@ -226,11 +222,10 @@ export function createBattlezoneFeature(ctx) {
             ctx.closeModal();
             await ctx.persist();
             ctx.renderCurrentView();
-          },
-        }),
+        } }),
       ].filter(Boolean)));
     } else if (lead) {
-      shell.content.append(el('span', { className: 'pk-small pk-muted', dataset: { pkBz: 'stone-lock' }, text: lead.lockReasonKo }));
+      shell.content.append(el('span', { className: 'pk-fx-note', dataset: { pkBz: 'stone-lock' }, text: lead.lockReasonKo }));
     }
     ctx.openModal(shell.backdrop);
   }

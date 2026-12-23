@@ -6,7 +6,9 @@ import {
 } from '../engine/safari.mjs';
 import { travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { createModal, el, facilityShell, formatMoney, getSpecies, makeImg } from './menus.mjs';
+import { el, facilityShell, formatMoney, getSpecies, makeImg } from './menus.mjs';
+import { facAsk, facTell } from './pt_fac.mjs';
+import { ptButton } from './pt_kit.mjs';
 
 const MARSH_STAGE = 'side_great_marsh';
 const TOWN_STAGE = 'ch07_pastoria_gym';
@@ -31,16 +33,15 @@ ${root} .pk-sfr-zone.is-active, ${root} .pk-sfr-zone.is-active:hover:not(:disabl
 ${root} .pk-controls-slot .pk-sfr-dev .pk-btn-dev { min-height: 40px; }
 ${root} .pk-controls-slot .pk-sfr-pad .pk-cmd-btn, ${root} .pk-controls-slot .pk-sfr .pk-cmd-btn { min-width: 0; min-height: 44px; }
 ${root} .pk-controls-slot .pk-sfr-pad .pk-cmd-btn { flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-${root} .pk-sfr-rule { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
 ${root} .pk-sfr-scope { display: grid; gap: 10px; }
 ${root} .pk-sfr-scope-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 ${root} .pk-sfr-scope-head > div { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-${root} .pk-sfr-scope-head strong { font-size: 13.5px; }
-${root} .pk-sfr-scope-head span { font-size: 12px; line-height: 1.45; color: var(--muted); word-break: keep-all; }
+${root} .pk-sfr-scope-head strong { font-size: 15px; }
+${root} .pk-sfr-scope-head span { font-size: 13px; line-height: 1.45; color: var(--muted); word-break: keep-all; }
 ${root} .pk-modal .pk-sfr-scope-head .pk-btn { flex: none; min-height: 40px; }
 ${root} .pk-sfr-rares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-${root} .pk-sfr-rare { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 116px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; }
-${root} .pk-sfr-rare small { font-size: 11px; color: var(--muted); }
+${root} .pk-sfr-rare { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 116px; padding: 8px 4px; border: 2px solid #acbdc5; background: #fff; text-align: center; }
+${root} .pk-sfr-rare small { font-size: 12px; color: var(--muted); }
 ${root} .pk-sfr-rare strong { font-size: 13px; }
 ${root} .pk-sfr-rare img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
 ${root} .pk-sfr-rare .pk-sfr-unknown { display: grid; place-items: center; width: 64px; height: 64px; font-size: 24px; color: var(--muted); }
@@ -48,9 +49,8 @@ ${root} .pk-sfr-rare.is-new { animation: pk-sfr-in 220ms ease-out backwards; }
 @keyframes pk-sfr-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { ${root} .pk-sfr-rare.is-new { animation: none; } }
 ${root} .pk-modal .pk-sfr-actions { display: grid; gap: 8px; }
-${root} .pk-modal .pk-sfr-actions .pk-btn { width: 100%; min-height: 44px; }
 ${root} .pk-sfr-list { display: flex; flex-wrap: wrap; gap: 6px; }
-${root} .pk-sfr-list > span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12px; }
+${root} .pk-sfr-list > span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border: 2px solid #314a62; background: #fff; color: #283038; font-size: 13px; font-weight: 700; }
 ${root} .pk-sfr-list img { width: 32px; height: 28px; object-fit: contain; image-rendering: pixelated; }
 `;
   document.head.appendChild(style);
@@ -85,7 +85,7 @@ export function createSafariFeature(ctx) {
           className: 'pk-btn',
           disabled: poor,
           dataset: { pkSafari: 'scope' },
-          text: poor ? '돈 부족' : fee ? `${formatMoney(fee)}` : '무료',
+          text: poor ? '돈이 모자라요' : fee ? `${formatMoney(fee)}에 본다` : '본다',
           'aria-label': `망원경 보기${fee ? ` ${formatMoney(fee)}` : ''}`,
           onClick: () => {
             const res = useSafariScope(rs);
@@ -148,16 +148,15 @@ export function createSafariFeature(ctx) {
       const free = ctx.devOn();
       const poor = !free && (rs.money || 0) < SAFARI_FEE;
       shell.content.replaceChildren(...[
-        inside ? null : el('p', { className: 'pk-sfr-rule', text: `사파리볼 ${SAFARI_BALLS}개로 ${SAFARI_STEPS}걸음 동안 포켓몬을 잡아요. 내 포켓몬은 싸우지 않고, 남은 볼은 나올 때 반납해요.` }),
+        inside ? null : el('p', { className: 'pk-fx-note pk-sfr-rule', text: `사파리볼 ${SAFARI_BALLS}개로 ${SAFARI_STEPS}걸음 동안 포켓몬을 잡아요. 내 포켓몬은 싸우지 않고, 남은 볼은 나올 때 반납해요.` }),
         scopeSection(shell, paint, fresh),
         inside ? null : el('div', { className: 'pk-sfr-actions' }, [
           free ? unlimitedButton(() => paint()) : null,
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-primary',
+          ptButton(poor ? `입장료 ${formatMoney(SAFARI_FEE)} · 돈이 모자라요` : free ? '그냥 들어간다' : `${withJosa(formatMoney(SAFARI_FEE), '을', '를')} 내고 들어간다`, {
+            tone: 'main',
+            cls: 'pk-fx-wide',
             disabled: poor,
             dataset: { pkSafari: 'enter' },
-            text: poor ? `입장료 ${formatMoney(SAFARI_FEE)} · 돈 부족` : free ? '무료로 입장하기' : `${formatMoney(SAFARI_FEE)} 내고 입장하기`,
             onClick: enter,
           }),
         ]),
@@ -175,7 +174,7 @@ export function createSafariFeature(ctx) {
       className: `pk-btn pk-btn-dev ${on ? 'is-on' : ''}`,
       'aria-pressed': String(on),
       dataset: { pkSafari: 'unlimited' },
-      text: on ? '볼·걸음 무제한 ON' : '볼·걸음 무제한 OFF',
+      text: on ? '볼·걸음 무제한 켜짐' : '볼·걸음 무제한 꺼짐',
       onClick: () => {
         if (ctx.isBusy()) return;
         rs.safari.unlimited = !on;
@@ -201,7 +200,7 @@ export function createSafariFeature(ctx) {
   /* ---------------- end of the game ---------------- */
 
   function caughtList(keys) {
-    if (!keys.length) return el('p', { className: 'pk-sfr-rule', text: '이번에는 잡은 포켓몬이 없어요.' });
+    if (!keys.length) return el('p', { className: 'pk-fx-note', text: '이번에는 잡은 포켓몬이 없어요.' });
     const counts = new Map();
     for (const key of keys) counts.set(key, (counts.get(key) || 0) + 1);
     return el('div', { className: 'pk-sfr-list' }, [...counts].map(([key, n]) => el('span', {}, [
@@ -218,18 +217,13 @@ export function createSafariFeature(ctx) {
   }
 
   function showResult(res) {
-    const { backdrop, close } = createModal({
+    const { backdrop } = facTell({
       name: 'safari-end',
-      title: '사파리 게임 종료',
-      size: 'pk-modal-sm',
+      title: '사파리 게임',
+      say: `${res.reason === 'balls' ? '사파리볼을 모두 썼어요.' : `${SAFARI_STEPS}걸음을 모두 걸었어요.`} 들판시티로 돌아왔어요.${res.ballsLeft ? ` 남은 사파리볼 ${res.ballsLeft}개는 반납했어요.` : ''}`,
+      extra: [caughtList(res.caughtKeys)],
+      okData: { pkSafari: 'ok' },
       onClose: ctx.closeModal,
-      bodyChildren: [el('div', { className: 'pk-stack', style: { gap: '12px' } }, [
-        el('p', { className: 'pk-sfr-rule', text: `${res.reason === 'balls' ? '사파리볼을 모두 썼어요.' : `${SAFARI_STEPS}걸음을 모두 걸었어요.`} 들판시티로 돌아왔어요.${res.ballsLeft ? ` 남은 사파리볼 ${res.ballsLeft}개는 반납했어요.` : ''}` }),
-        caughtList(res.caughtKeys),
-        el('div', { className: 'pk-sfr-actions' }, [
-          el('button', { type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkSafari: 'ok' }, text: '확인', onClick: () => close() }),
-        ]),
-      ])],
     });
     ctx.openModal(backdrop);
   }
@@ -237,31 +231,25 @@ export function createSafariFeature(ctx) {
   function askLeave() {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
-    const { backdrop, close } = createModal({
+    const { backdrop, close } = facAsk({
       name: 'safari-leave',
-      title: '사파리 게임을 그만둘까요?',
-      size: 'pk-modal-sm',
+      title: '사파리 게임',
+      say: '사파리 게임을 그만두고 들판시티로 돌아갈까요? 남은 사파리볼은 반납하고, 입장료는 돌려받지 못해요.',
+      extra: [caughtList(rs.safari.caughtKeys)],
+      rows: [
+        ['그만둔다', {
+          dataset: { pkSafari: 'leave-yes' },
+          onClick: () => {
+            if (ctx.isBusy()) return;
+            finish('leave');
+            ctx.persist();
+            ctx.closeModal();
+            ctx.renderCurrentView();
+          },
+        }],
+        ['계속한다', { dataset: { pkSafari: 'leave-no' }, onClick: () => close() }],
+      ],
       onClose: ctx.closeModal,
-      bodyChildren: [el('div', { className: 'pk-stack', style: { gap: '12px' } }, [
-        el('p', { className: 'pk-sfr-rule', text: '들판시티로 돌아가요. 남은 사파리볼은 반납하고 입장료는 돌려받을 수 없어요.' }),
-        caughtList(rs.safari.caughtKeys),
-        el('div', { className: 'pk-sfr-actions' }, [
-          el('button', {
-            type: 'button',
-            className: 'pk-btn pk-btn-primary',
-            dataset: { pkSafari: 'leave-yes' },
-            text: '퇴장하기',
-            onClick: () => {
-              if (ctx.isBusy()) return;
-              finish('leave');
-              ctx.persist();
-              ctx.closeModal();
-              ctx.renderCurrentView();
-            },
-          }),
-          el('button', { type: 'button', className: 'pk-btn', text: '계속하기', onClick: () => close() }),
-        ]),
-      ])],
     });
     ctx.openModal(backdrop);
   }

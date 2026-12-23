@@ -14,7 +14,10 @@ test('장막 4F 일반 구매와 가방 직접 사용, 지닌 도구 레벨업',
     store.querySelector('[data-pk-floor="4F"]').click();
     const required = new Set(Object.values(db.pokedex.species)
       .flatMap(sp => sp.evolutions || []).flatMap(ev => [ev.item, ev.heldItem]).filter(Boolean));
-    for (const slug of required) store.querySelector(`[data-pk-fac-buy="${slug}"]`).click();
+    for (const slug of required) {
+      store.querySelector(`[data-pk-fac-item="${slug}"]`).click(); // choose the row, then the one buy button
+      store.querySelector(`[data-pk-fac-buy="${slug}"]`).click();
+    }
     const used = [];
     const held = [];
     for (const [slug, key, hour] of [

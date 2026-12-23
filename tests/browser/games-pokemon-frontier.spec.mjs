@@ -889,9 +889,11 @@ test('화면: 브레인 등장 → 은프린트·BP → 트레이너 카드, 교
   await fr('tab', 'shop').click();
   await shot('frontier-shop-1280');
   await checkLayout(page, 'shop');
+  await fr('item-row', 'toxic-orb').click(); // a row is chosen, then the one button of the window below
   await fr('buy', 'toxic-orb').click();
   await expect(fr('bp', 9)).toBeVisible();
   expect((await g.region()).bag['toxic-orb']).toBe(1);
+  await fr('item-row', 'life-orb').click();
   await expect(fr('buy', 'life-orb')).toBeDisabled();
   await fr('tab', 'tutor').click();
   await page.locator('[data-pk-fac-pick]').first().click();
