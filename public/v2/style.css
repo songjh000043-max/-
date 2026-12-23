@@ -790,8 +790,8 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .inline-compose>.row.between:first-child>.compose-modes{margin-right:auto}
 @media(max-width:600px){.inline-compose>.row.between:first-child>*{flex:1 1 40%}.inline-compose>.row.between:first-child>.compose-modes{flex-basis:100%;flex-wrap:nowrap}.compose-modes button,.compose-end button{flex:1}}
 .compose-end{margin-left:auto}
-.inline-compose>.row.between:first-child button,.inline-compose [data-action=bulk-add],.bulk-card [data-action=bulk-detail],.shelf-head>button,.shelf-footer>button,.editor-actions button,.editarea [data-action=clear-cloze],.attachment-queue .resultrow>button:not(.icon){padding:6px 12px;border-radius:12px;font-size:13px}
-@media(min-width:851px){.inline-compose>.row.between:first-child button,.inline-compose [data-action=bulk-add],.bulk-card [data-action=bulk-detail],.shelf-head>button,.shelf-footer>button,.editor-actions button,.editarea [data-action=clear-cloze],.attachment-queue .resultrow>button:not(.icon){min-height:38px}}
+.inline-compose>.row.between:first-child button,.inline-compose [data-action=bulk-add],.bulk-card [data-action=bulk-detail],.shelf-head>button,.shelf-footer>button,.editor-actions button,.editarea [data-action=clear-cloze],.annotation-panel button,.attachment-queue .resultrow>button:not(.icon){padding:6px 12px;border-radius:12px;font-size:13px}
+@media(min-width:851px){.inline-compose>.row.between:first-child button,.inline-compose [data-action=bulk-add],.bulk-card [data-action=bulk-detail],.shelf-head>button,.shelf-footer>button,.editor-actions button,.editarea [data-action=clear-cloze],.annotation-panel button,.attachment-queue .resultrow>button:not(.icon){min-height:38px}.annotation-panel>.row:not(.between)>button{min-height:40px} /* beside the 40px fields of the same row */}
 /* one-line fields and selects that sit together are one height */
 :where(.work-name,.work-meta,.bulk-card,.editarea,.shelf-panel,#modalBody) :is(input:not([type=checkbox],[type=radio],[type=color],[type=file]),select){height:40px;padding-block:6px}
 @media(max-width:850px){:where(.work-name,.work-meta,.bulk-card,.editarea,.shelf-panel,#modalBody) :is(input:not([type=checkbox],[type=radio],[type=color],[type=file]),select){height:44px}}
@@ -1025,6 +1025,15 @@ input[data-select],input[data-trash-check],input[data-draft-check],input[data-pd
 /* tiles in one row are equally tall: the spare height goes under the title, never into the buttons */
 .deckgrid:not(.library-list) .decktile{grid-template-rows:1fr auto auto}
 .deckgrid:not(.library-list) .deck-intro{align-content:start}
+/* boxes side by side share their three rows (subgrid): the name on top and the icon row at the bottom of the top cell, the bar and the first buttons at one
+   height in every box of the row. Before, a description or a second row of buttons in one box put its icons and bar 22–40px away from its neighbours'
+   (2026-12-23 '통일성 안 맞는 것들 전면 수정'). A grid where some description takes two lines (.desc-two, app markClampedDescriptions) keeps two lines for all. */
+@supports (grid-template-rows:subgrid){
+.deckgrid:not(.library-list)>.decktile{grid-row:span 3;grid-template-rows:subgrid;row-gap:7px}
+.deckgrid:not(.library-list)>.decktile>.deck-intro{align-content:space-between}
+.deckgrid:not(.library-list)>.decktile>.studybuttons{align-self:start}
+.deckgrid:not(.library-list).desc-two .deck-description:not(.description-input){min-height:3.1em}
+}
 @media(min-width:851px){.library-list .decktile{grid-template-columns:minmax(160px,1fr) minmax(180px,1.4fr) minmax(150px,.5fr)}}
 @media(max-width:850px){.active-study>.study-options.has-multi .inline-switch:first-child{grid-column:1/-1}.study-options .inline-switch span:first-child{white-space:normal;line-height:1.2}}
 /* Graded photo MCQ: picture folds above the choices so choices and explanation sit side by side. */
@@ -2028,7 +2037,8 @@ body[data-route=study] main{overflow-x:clip}
 .foldertile .folder-missed{flex:none;min-height:34px;padding:5px 12px;border-radius:999px;font-size:13px;white-space:nowrap;box-shadow:0 0 0 transparent}
 .foldertile .folder-missed:disabled{opacity:.65;box-shadow:none}
 .foldergrid.library-list .foldertile>.folder-missed{margin-left:-2px}
-@media(max-width:600px){.foldertile .folder-missed{padding:4px 10px;font-size:12px}.foldertile .folder-study small,.foldertile .folder-missed small{display:none}}
+@media(max-width:600px){.foldertile .folder-missed{padding:4px 10px;font-size:12px}.foldergrid.library-list .foldertile .folder-study small,.foldergrid.library-list .foldertile .folder-missed small{display:none}} /* only the narrow list row drops the counts; a box has room and shows them like a deck box does */
+@media(max-width:350px){.foldergrid:not(.library-list) .foldertile .fs-long{display:none}}
 /* hold ‹ › to run through cards (2026-12-12): no callout/selection while holding on touch screens */
 .study-arrow .nav-arrow{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* Phone photo choices (2026-12-12, iPhone screenshot: photos spilled out of their boxes and over the next row).
@@ -3442,8 +3452,8 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 .question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q):not(:has(~ .img-answer-row)),.question.study-type-image.no-photo .study-question-body>.img-answer-row{margin-bottom:auto}
 #tour.track .tour-ring,#tour.track .tour-hole{transition:none!important} /* dragging (the 해설 bar): the ring sits exactly on it, no easing wobble */
 /* 검색 화면 (2026-12-20): 제목 줄 [검색 결과 · n개 ……… 선택], 필터는 왼쪽부터 같은 크기 알약, 카드 줄은 사진 미리보기 + 문제 / 정답 / 덱 · 유형 */
-:is(.search-head,.page-head,[data-route=drafts] main>.row.between){padding-top:2px}[data-route=settings] main>h1{margin-top:2px}
-:is(.search-head,.page-head,[data-route=drafts] main>.row.between)>h1,[data-route=settings] main>h1{line-height:1.35} /* every page title sits where 홈 does; the buttons beside it are the 홈 toolbar's and never push it down */
+:is(.search-head,.page-head,.game-head,[data-route=drafts] main>.row.between){padding-top:2px}[data-route=settings] main>h1{margin-top:2px}
+:is(.search-head,.page-head,.game-head,[data-route=drafts] main>.row.between)>h1,[data-route=settings] main>h1{line-height:1.35} /* every page title sits where 홈 does; the buttons beside it are the 홈 toolbar's and never push it down */
 :is(.search-head,.page-head,[data-route=drafts] main>.row.between) button{min-height:38px;margin-block:-4px;padding:6px 12px;border-radius:12px;font-size:13px}
 .search-head{display:flex;align-items:baseline;gap:10px}.search-head h1{flex:none}.search-head .search-count{color:var(--muted);font-weight:600;font-size:14px;white-space:nowrap}.search-head>button{margin-left:auto;align-self:center}.search-head>.search-study{white-space:nowrap}.search-head>.search-study+button{margin-left:0}
 @media(max-width:380px){.search-count:has(+.search-study){display:none}}

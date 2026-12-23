@@ -2367,6 +2367,22 @@ test('every list page has its title in the same place and the same buttons besid
   await navTo(page,'favorites');const fav=await at();await page.locator('#globalSearch').fill('가');await expect(page.locator('.search-results .resultrow')).toHaveCount(1);expect((await at()).star).toBe(fav.star);await page.locator('#clearSearch').click();
  }
 });
+test('home keeps the same parts in the same place: folder 학습 buttons in list rows, and icons · bar · first button of the boxes in one row (2026-12-23)',async({page})=>{
+ await open(page);await page.setViewportSize({width:1440,height:900});
+ await seedState(page,{folders:[{id:'fa',name:'많은 폴더',parentId:null,color:'none'},{id:'fb',name:'적은 폴더',parentId:null,color:'none'}],
+  decks:[plainDeck('da','A',{folderId:'fa'}),plainDeck('db','B',{folderId:'fb'}),plainDeck('d1','설명 있는 덱',{description:'설명 한 줄'}),plainDeck('d2','설명 없는 덱'),plainDeck('d3','빈 덱')],
+  cards:[...Array.from({length:12},(_,i)=>plainCard('a'+i,'da','문제 '+i)),plainCard('b0','db','하나'),plainCard('x1','d1','가'),plainCard('x2','d2','나')]});
+ await navTo(page,'home');await expect(page.locator('.foldergrid.library-list .foldertile')).toHaveCount(2);
+ /* list rows: ▶ 폴더 전체 학습 12장 and … 1장 begin and end at the same x (the count's digits no longer move the button) */
+ const edges=sel=>page.locator(sel).evaluateAll(a=>a.map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right)]}));
+ const study=await edges('.foldergrid.library-list .foldertile .folder-study'),missed=await edges('.foldergrid.library-list .foldertile .folder-missed');
+ expect(study).toHaveLength(2);expect(study[0]).toEqual(study[1]);expect(missed[0]).toEqual(missed[1]);
+ /* boxes: a description in one box must not push its icons and bar below its neighbours'; an empty deck keeps the AI slot, so ☆ stays in its column */
+ await page.locator('[data-action="layout"][data-value="grid"]').click();await expect(page.locator('.deckgrid:not(.library-list) .decktile')).toHaveCount(3);
+ await page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'&&a.effect?.target?.closest?.('#main')));await page.waitForTimeout(150); /* boxes glide in from the list */
+ const box=await page.locator('.deckgrid .decktile').evaluateAll(a=>a.map(t=>{const r=t.getBoundingClientRect(),y=s=>Math.round(t.querySelector(s).getBoundingClientRect().top-r.top);return{top:Math.round(r.top),height:Math.round(r.height),star:y('[data-action="star"]'),starX:Math.round(t.querySelector('[data-action="star"]').getBoundingClientRect().left-r.left),bar:y('.progress-track,.no-cards'),button:y('.studybuttons>*')}}));
+ for(const k of ['top','height','star','starX','bar','button'])expect([k,...new Set(box.map(b=>b[k]))]).toHaveLength(2);
+});
 test('search: Enter in the empty field opens the filters alone; nothing is listed until one is picked (2026-12-23)',async({page})=>{
  await open(page);await seedState(page,{decks:[plainDeck('d','덱 하나'),plainDeck('e','덱 둘')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나'),plainCard('c3','e','다')],ratings:{c1:'missed',c3:'missed'}});
  const q=page.locator('#globalSearch'),rows=page.locator('.resultrow');await q.click();await q.press('Enter');await expect(page.locator('.search-results')).toHaveText('필터를 고르면 모아 볼 수 있어요');await expect(rows).toHaveCount(0);await expect(page.locator('.search-study')).toHaveCount(0);
