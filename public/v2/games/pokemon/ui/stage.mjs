@@ -1324,7 +1324,7 @@ export function createStageUI(host, callbacks = {}) {
       const remaining = battle.terrainTurns > 0 ? ' ' + battle.terrainTurns : '';
       parts.push(TERRAIN_LABELS[String(tRaw).toLowerCase()] + remaining);
     }
-    for (const [key, label] of [['trickRoomTurns', '트릭룸'], ['wonderRoomTurns', '원더룸'], ['gravityTurns', '중력']]) {
+    for (const [key, label] of [['trickRoomTurns', '트릭룸'], ['wonderRoomTurns', '원더룸'], ['gravityTurns', '중력'], ['waterSportTurns', '물놀이']]) {
       if (battle?.[key] > 0) parts.push(label + ' ' + battle[key]);
     }
     if (!parts.length) {

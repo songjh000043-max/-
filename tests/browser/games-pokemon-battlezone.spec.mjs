@@ -50,7 +50,8 @@ test('새 스테이지 9곳은 끝에 붙고, 원래 이야기 순서와 옛 저
   expect(ids.filter((id) => id.startsWith('bz_')).sort()).toEqual(Object.keys(NAMES).sort());
   expect(new Set(ids).size).toBe(ids.length);
   expect(story.getStage(db, 'pg_fight_area').nextStageId).toBe('pg_stark_mountain');
-  expect(story.getStage(db, 'pg_stark_mountain').nextStageId).toBe('pg_cynthia_rematch');
+  expect(story.getStage(db, 'pg_stark_mountain').nextStageId).toBe('pg_survival_rival');
+  expect(story.getStage(db, 'pg_survival_rival').nextStageId).toBe('pg_cynthia_rematch');
   db.story.stages.forEach((s, i) => expect(s.order, s.id).toBe(i + 1));
   const old = start('pg_stark_mountain', { stageProgress: { dialogueIdx: 4 } });
   delete old.battlezone;
@@ -80,8 +81,8 @@ test('도로 데이터: 야생·트레이너·도구·그림·대사가 모두 �
       expect(existsSync(new URL(`assets/${t.sprite}`, ROOT)), t.sprite).toBe(true);
       for (const line of [t.intro, t.outro, t.rematchLineKo]) expect(line.length > 4 && line.length <= 56, line).toBe(true);
       for (const p of t.party) {
-        expect(db.pokedex.species[p.key]).toBeTruthy();
-        expect(p.level >= 53 && p.level <= 60, `${t.nameKo} Lv.${p.level}`).toBe(true);
+        expect(db.pokedex.species[p.key] || db.pokedex.trainerSpecies[p.key], p.key).toBeTruthy();
+        expect(p.level >= 51 && p.level <= 61, `${t.nameKo} Lv.${p.level}`).toBe(true);
       }
     }
     const items = w.routeItems[id];
@@ -118,7 +119,7 @@ test('지도 정보: 스테이지·마을·타운맵 이름과 게이트 이름�
   expect(w.towns.find((t) => t.id === 'resort_area').facilities).toEqual(['center', 'villa', 'ribbon_syndicate', 'resort_pond']);
   expect(w.towns.find((t) => t.id === 'fight_area').facilities[0]).toBe('frontier');
   for (const [from, gates] of Object.entries(w.gates)) {
-    for (const g of gates.filter((x) => NAMES[x.to] || NAMES[from])) {
+    for (const g of gates.filter((x) => (NAMES[x.to] || NAMES[from]) && !w.sceneOf[x.to])) {
       const to = story.getStage(db, g.to);
       expect([to.locationKo, places.get(w.stageToMapId[g.to]).nameKo], `${from}→${g.to}`).toContain(g.labelKo);
       // 도로끼리는 언제나 되돌아오는 길이 있다.

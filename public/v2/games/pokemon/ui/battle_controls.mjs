@@ -547,14 +547,14 @@ function collectibleBadge(ctx) {
   const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
   return el('span', {
     class: `pk-road-collect${done ? ' is-done' : ''}`,
-    title: `일반 도구 ${fieldDone}/${fieldTotal} · 숨김 도구 ${hiddenDone}/${hiddenTotal}`,
+    title: `일반 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
     dataset: { pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
   }, [`도구 획득 ${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`]);
 }
 
 /**
  * Every item of this road, lying ones first: a picked-up item shows its icon, name and ×N; one still
- * on the road is a faded `???`. A ball mark = lying on the road, a magnifier + `숨김` = hidden find.
+ * on the road is a faded `???`. A ball mark = lying on the road, a magnifier + `숨은 도구` = hidden find.
  */
 function collectedItemChips(ctx) {
   const c = ctx.collectibles;
@@ -573,7 +573,7 @@ function collectedItemChips(ctx) {
     const src = got ? getItemIcon(it.icon || it.slug) : '';
     const kind = el('span', { class: 'pk-road-item-kind', 'aria-hidden': 'true' });
     kind.innerHTML = it.hidden ? HIDDEN_ITEM_SVG : FIELD_ITEM_SVG;
-    const kindKo = it.hidden ? '숨김 도구' : '일반 도구';
+    const kindKo = it.hidden ? '숨은 도구' : '일반 도구';
     return el('span', {
       class: `pk-road-item${it.hidden ? ' is-hidden-item' : ''}${got ? ' is-got' : ' is-missing'}`,
       role: 'listitem',
@@ -591,7 +591,7 @@ function collectedItemChips(ctx) {
         : null,
       el('span', { class: 'pk-road-item-name' }, [name]),
       got ? el('span', { class: 'pk-road-item-qty' }, [`×${qty}`]) : null,
-      it.hidden ? el('span', { class: 'pk-road-item-tag' }, ['숨김']) : null,
+      it.hidden ? el('span', { class: 'pk-road-item-tag' }, ['숨은 도구']) : null,
     ]);
   }));
 }
@@ -866,6 +866,7 @@ function renderBattleParty(ctx) {
     forced: Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch),
     busy: Boolean(ctx.busy),
     onPick: (index) => ctx.onBattleAction?.({ type: 'switch', index }),
+    onDetail: ctx.onShowMon,
     onBack: () => ctx.onSetSubView?.('root'),
   });
 }

@@ -11,14 +11,14 @@ import {
   heldItemOf,
   isEggMon,
   lvText,
-  markBadge,
+  menuFastAnim,
   monHp,
   monName,
   monSprite,
   shakeNode,
 } from './menu_kit.mjs';
-import { createPtModal, ptBall, ptButton, ptGender, ptHoldMark, ptHpBar, ptMessage, ptShiny, ptStatus } from './pt_kit.mjs';
-import { beginMoveDrag, acceptsMoveDrop, createDetailLayer } from './pt_detail.mjs';
+import { createPtModal, ptBall, ptGender, ptHoldMark, ptShiny, ptStatus } from './pt_kit.mjs';
+import { beginMoveDrag, acceptsMoveDrop, createDetailLayer, renderPokemonDetail } from './pt_detail.mjs';
 
 const PARTY_SIZE = 6;
 
@@ -27,7 +27,8 @@ const slotName = (db, mon) => (isEggMon(mon) ? '알' : monName(db, mon));
 
 // Cards are rebuilt after each change: decode synchronously so the cached sprites never blink.
 function partyIcon(db, mon) {
-  const node = monSprite(db, mon, 'box', 48);
+  // The menu icon has one colouring in the original too: the star tells a shiny one.
+  const node = monSprite(db, isEggMon(mon) ? mon : { ...mon, shiny: false }, 'box', 32);
   if (node instanceof HTMLImageElement) {
     node.decoding = 'sync';
     node.alt = '';
@@ -35,18 +36,30 @@ function partyIcon(db, mon) {
   return fluidSprite(node, 'pk-ptc-icon');
 }
 
-const plate = () => el('span', { className: 'pk-ptc-plate', 'aria-hidden': 'true' }, [el('i')]);
+/** The HP frame of the original with its two-tone gauge, and `cur / max` below it. */
+function hpGauge(mon) {
+  const { cur, max, pct } = monHp(mon);
+  const tone = pct > 50 ? 'high' : pct > 20 ? 'mid' : 'low';
+  return [
+    el('span', { className: 'pk-ptc-hp', role: 'img', 'aria-label': `HP ${cur} / ${max}`, dataset: { pkHpTone: tone } }, [
+      el('i', { style: { width: `${cur > 0 ? Math.max(2, pct) : 0}%` } }),
+    ]),
+    el('span', { className: 'pk-pt-hp-n', text: `${cur} / ${max}` }),
+  ];
+}
+
+/** Long names shrink to stay in the name window of the slot (about six letters wide). */
+const nameFit = (name) => Math.max(0.62, Math.min(1, 6 / [...name].reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 0.55 : 1), 0)));
 
 /**
- * One slot of the 2-column party board: round-sided for the lead, cut corner for the others, sunken when empty.
- * `tag` / `props` make it a button or a drag card; `open` opens the ball and bounces the icon; `out` flags the
- * Pokémon already in battle. A narrow board draws the short version by itself.
+ * One slot of the 2-column party board, laid out on the 128 × 48 grid of the original: round-sided for the lead,
+ * cut corner for the others, striped when empty. `tag` / `props` make it a button or a drag card; `open` opens the
+ * ball and bounces the icon; `out` flags the Pokémon already in battle.
  */
 export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = false, out = false, grip = false, props = {} } = {}) {
   const shape = idx === 0 ? 'is-lead' : '';
-  if (!mon) {
-    return el('div', { className: `pk-ptc is-empty ${shape} ${cls}`, 'aria-label': '빈 칸' }, [plate()]);
-  }
+  const plate = el('span', { className: 'pk-ptc-plate', 'aria-hidden': 'true' });
+  if (!mon) return el('div', { className: `pk-ptc is-empty ${cls}`, 'aria-label': '빈 칸' }, [plate]);
   const egg = isEggMon(mon);
   const { cur, max } = monHp(mon);
   const fainted = !egg && (cur <= 0 || mon.status === 'fnt');
@@ -58,27 +71,33 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
     ...props,
     className: `pk-ptc ${shape} ${fainted ? 'is-fainted' : ''} ${egg ? 'is-egg' : ''} ${open ? 'is-open' : ''} ${cls}`,
   }, [
-    plate(),
+    plate,
     el('span', {
       className: 'pk-ptc-mon',
       title: grip ? '끌어서 순서 바꾸기' : null,
       dataset: { pkGrip: grip ? '1' : null },
     }, [ptBall(open), partyIcon(db, mon), held ? ptHoldMark(held.nameKo) : null]),
     el('span', { className: 'pk-ptc-name' }, [
-      el('strong', { text: name }),
+      el('strong', { text: name, style: { fontSize: `${nameFit(name)}em` } }),
       egg ? null : ptGender(mon.gender),
       egg ? null : ptShiny(mon),
-      egg ? null : markBadge(mon),
     ]),
-    status,
-    egg ? el('span', { className: 'pk-ptc-egg', text: eggHatchLine(mon) }) : el('span', { className: 'pk-ptc-lv', text: lvText(mon) }),
-    egg ? null : ptHpBar(mon),
-    held ? el('span', { className: 'pk-ptc-item', text: held.nameKo }) : null,
+    // As in the original, a status badge takes the place of the level.
+    status || (egg ? el('span', { className: 'pk-ptc-egg', text: eggHatchLine(mon) }) : el('span', { className: 'pk-ptc-lv', text: lvText(mon) })),
+    ...(egg ? [] : hpGauge(mon)),
     out ? el('span', { className: 'pk-ptc-out', text: '출전 중' }) : null,
   ]);
 }
 
-export function renderParty(db, regionState, { onSelectLead, onReorder, onReorderMoves, onDepositPC, onChange, devMode = false, onClose } = {}) {
+/** White window with one command per line and the ▶ cursor. `rows`: [text, props]. */
+const commandMenu = (label, rows) => el('div', { className: 'pk-ptp-menu', role: 'group', 'aria-label': label },
+  rows.map(([text, props]) => el('button', { type: 'button', className: 'pk-ptp-cmd', text, ...props })));
+
+const sayBox = (text, props = {}) => el('div', { className: 'pk-ptp-say', role: 'status', ...props }, [el('span', { text })]);
+
+const roundButton = (text, props = {}) => el('button', { type: 'button', ...props, className: `pk-ptp-end ${props.className || ''}`.trim(), text });
+
+export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, devMode = false, onClose } = {}) {
   const party = getParty(regionState);
   const canDrag = party.length > 1 && typeof onReorder === 'function';
   let picked = null; // the Pokémon whose command menu is open
@@ -89,12 +108,12 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
 
   const { backdrop, panel: modalPanel, body: modalBody, close } = createPtModal({
     name: 'party',
-    title: '포켓몬 파티',
+    title: '포켓몬',
     subtitle: `${party.length} / ${PARTY_SIZE}`,
     size: 'pk-modal-lg',
     cls: 'pk-ptp',
     onClose,
-    bodyChildren: [board],
+    bodyChildren: [el('div', { className: 'pk-ptx' }, [board])],
     footChildren: [desk],
   });
   modalBody.classList.add('pk-pt-scroll');
@@ -105,6 +124,17 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
     picked = mon;
     swapping = Boolean(mon) && swap;
     paint();
+  }
+
+  /** The traded slots come back in from their own side of the screen, as in the original. */
+  function slideIn(...slots) {
+    if (menuFastAnim()) return;
+    for (const idx of slots) {
+      board.children[idx]?.animate?.(
+        [{ transform: `translateX(${idx % 2 ? 104 : -104}%)` }, { transform: 'none' }],
+        { duration: 220, easing: 'steps(11, end)' },
+      );
+    }
   }
 
   /** Trades two slots and saves; false when refused. */
@@ -121,7 +151,10 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
 
   function pressCard(idx) {
     const mon = party[idx];
-    if (swapping && mon !== picked) trade(party.indexOf(picked), idx);
+    if (swapping && mon !== picked) {
+      const from = party.indexOf(picked);
+      if (trade(from, idx)) slideIn(from, idx);
+    }
     else choose(mon === picked ? null : mon);
   }
 
@@ -155,40 +188,27 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
 
   function commands(idx) {
     const mon = party[idx];
-    const egg = isEggMon(mon);
-    const row = (text, props) => el('button', { type: 'button', className: 'pk-ptp-cmd', text, ...props });
-    return el('div', { className: 'pk-ptp-menu', role: 'group', 'aria-label': `${slotName(db, mon)} 메뉴` }, [
-      row('상세 보기', { dataset: { pkPartyDetail: idx }, onClick: () => detail.open(mon) }),
-      row('선두로', {
-        dataset: { pkPartyCmd: 'lead' },
-        disabled: idx === 0 || egg || typeof onSelectLead !== 'function',
-        onClick: () => onSelectLead?.(idx),
-      }),
-      row('순서 바꾸기', { dataset: { pkPartyCmd: 'swap' }, disabled: !canDrag, onClick: () => choose(mon, { swap: true }) }),
-      row('도구', { dataset: { pkPartyCmd: 'item' }, disabled: egg, onClick: () => detail.open(mon, { giving: true }) }),
-      row('PC로 보내기', {
-        dataset: { pkPartyCmd: 'deposit' },
-        disabled: party.length <= 1 || typeof onDepositPC !== 'function',
-        onClick: () => onDepositPC?.(idx),
-      }),
-      row('취소', { dataset: { pkPartyCmd: 'cancel' }, onClick: () => choose(null) }),
+    return commandMenu(`${slotName(db, mon)} 메뉴`, [
+      ['강함을 본다', { dataset: { pkPartyDetail: idx }, onClick: () => detail.open(mon) }],
+      ['순서바꾸기', { dataset: { pkPartyCmd: 'swap' }, disabled: !canDrag, onClick: () => choose(mon, { swap: true }) }],
+      ['지닌 물건', { dataset: { pkPartyCmd: 'item' }, disabled: isEggMon(mon), onClick: () => detail.open(mon, { giving: true }) }],
+      ['그만두다', { dataset: { pkPartyCmd: 'cancel' }, onClick: () => choose(null) }],
     ]);
   }
 
   function paintDesk() {
-    const say = (text) => ptMessage(text, { className: 'pk-ptp-say', role: 'status' });
     if (!picked) {
       desk.replaceChildren(
-        say(party.length ? '포켓몬을 선택하세요.' : '파티에 포켓몬이 없어요.'),
-        ptButton('닫기', { tone: 'main', cls: 'pk-ptp-end', onClick: close }),
+        sayBox(party.length ? '포켓몬을 선택해 주세요.' : '파티에 포켓몬이 없어요.'),
+        roundButton('돌아가기', { onClick: close }),
       );
     } else if (swapping) {
       desk.replaceChildren(
-        say(`${withJosa(slotName(db, picked), '과', '와')} 자리를 바꿀 포켓몬을 고르세요.`),
-        ptButton('취소', { tone: 'main', cls: 'pk-ptp-end', dataset: { pkPartyCmd: 'swap-cancel' }, onClick: () => choose(picked) }),
+        sayBox('어디로 바꿀까요?'),
+        roundButton('돌아가기', { dataset: { pkPartyCmd: 'swap-cancel' }, onClick: () => choose(picked) }),
       );
     } else {
-      desk.replaceChildren(say(`${withJosa(slotName(db, picked), '을', '를')} 어떻게 할까요?`), commands(party.indexOf(picked)));
+      desk.replaceChildren(sayBox(`${withJosa(slotName(db, picked), '을', '를')} 어떻게 할까요?`), commands(party.indexOf(picked)));
     }
   }
 
@@ -260,26 +280,86 @@ export function renderParty(db, regionState, { onSelectLead, onReorder, onReorde
 
 /**
  * The switch screen inside the battle controls: the same six slots, short enough for the page to stay on one screen.
- * The Pokémon in battle, fainted ones and eggs cannot be chosen; a forced switch has no way back.
+ * A slot opens the 교체한다 / 강함을 본다 / 그만두다 window. The Pokémon in battle, fainted ones and eggs answer why they
+ * cannot be sent out; a forced switch has no way back.
  */
-export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, busy = false, onPick, onBack } = {}) {
-  return el('div', { className: 'pk-subctrl pk-pt pk-ptb', dataset: { pkBattleParty: forced ? 'forced' : 'free' } }, [
-    el('div', { className: 'pk-ptb-head' }, [
-      ptMessage(forced ? '다음에 내보낼 포켓몬을 선택하세요.' : '포켓몬을 선택하세요.'),
-      forced ? null : ptButton('← 뒤로', { onClick: () => onBack?.() }),
-    ]),
-    el('div', { className: 'pk-ptx-grid', role: 'group', 'aria-label': '교체할 포켓몬' }, Array.from({ length: PARTY_SIZE }, (_, idx) => {
+export function renderPartyPicker(db, party, { activeIdx = -1, forced = false, busy = false, onPick, onDetail, onBack } = {}) {
+  let picked = -1;
+  const board = el('div', { className: 'pk-ptx-grid', role: 'group', 'aria-label': '교체할 포켓몬' });
+  const desk = el('div', { className: 'pk-ptb-desk' });
+
+  function whyNot(idx) {
+    const mon = party[idx];
+    const name = slotName(db, mon);
+    if (isEggMon(mon)) return '알은 싸울 수 없어요!';
+    if (idx === activeIdx && !forced) return `${withJosa(name, '은', '는')} 이미 나와 있어요!`;
+    if (mon.fainted === true || mon.status === 'fnt' || monHp(mon).cur <= 0) return `${withJosa(name, '은', '는')} 싸울 힘이 남아 있지 않아요!`;
+    return '';
+  }
+
+  function choose(idx, say = '') {
+    picked = idx;
+    paint(say);
+  }
+
+  function paint(say = '') {
+    board.replaceChildren(...Array.from({ length: PARTY_SIZE }, (_, idx) => {
       const mon = party[idx];
       if (!mon) return partyCard(db, null, { idx });
-      const out = idx === activeIdx;
-      const barred = out || isEggMon(mon) || mon.fainted === true || mon.status === 'fnt' || monHp(mon).cur <= 0;
+      const on = idx === picked;
       return partyCard(db, mon, {
         idx,
         tag: 'button',
-        out,
-        cls: 'pk-party-btn',
-        props: { type: 'button', disabled: busy || barred, dataset: { pkIdx: idx }, onClick: () => onPick?.(idx) },
+        out: idx === activeIdx,
+        open: on,
+        cls: `pk-party-btn ${on ? 'is-picked' : ''}`,
+        props: { type: 'button', disabled: busy, 'aria-pressed': String(on), dataset: { pkIdx: idx }, onClick: () => press(idx) },
       });
-    })),
+    }));
+    const mon = party[picked];
+    desk.replaceChildren(...(mon ? [
+      sayBox(say || `${withJosa(slotName(db, mon), '을', '를')} 어떻게 할까요?`),
+      commandMenu(`${slotName(db, mon)} 메뉴`, [
+        ['교체한다', {
+          disabled: busy,
+          dataset: { pkBattleCmd: 'switch' },
+          onClick: () => {
+            const reason = whyNot(picked);
+            if (reason) choose(picked, reason);
+            else onPick?.(picked);
+          },
+        }],
+        ['강함을 본다', { dataset: { pkBattleCmd: 'detail' }, onClick: () => onDetail?.(mon) }],
+        ['그만두다', { dataset: { pkBattleCmd: 'cancel' }, onClick: () => { const at = picked; choose(-1); board.children[at]?.focus({ preventScroll: true }); } }],
+      ]),
+    ] : [
+      sayBox(forced ? '다음에 내보낼 포켓몬을 선택해 주세요.' : '포켓몬을 선택해 주세요.'),
+      forced ? null : roundButton('돌아가기', { onClick: () => onBack?.() }),
+    ]).filter(Boolean));
+  }
+
+  /** The first command takes the focus, so a second Enter (or tap on 교체한다) sends the Pokémon out. */
+  function press(idx) {
+    if (idx === picked) {
+      choose(-1);
+      board.children[idx]?.focus({ preventScroll: true });
+      return;
+    }
+    choose(idx);
+    desk.querySelector('.pk-ptp-cmd')?.focus({ preventScroll: true });
+  }
+
+  paint();
+  return el('div', { className: 'pk-subctrl pk-pt pk-ptb', dataset: { pkBattleParty: forced ? 'forced' : 'free' } }, [
+    el('div', { className: 'pk-ptx' }, [board]),
+    desk,
   ]);
+}
+
+/** `강함을 본다` during a battle: the shared detail, read only. */
+export function renderBattleDetail(db, regionState, mon, { onClose } = {}) {
+  const { backdrop, body } = createPtModal({ name: 'mon-detail', title: '강함을 본다', subtitle: slotName(db, mon), size: 'pk-modal-lg', onClose });
+  body.classList.add('pk-pt-scroll');
+  body.append(renderPokemonDetail(db, regionState, mon, { canEdit: false }));
+  return backdrop;
 }

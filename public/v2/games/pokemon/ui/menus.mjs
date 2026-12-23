@@ -100,6 +100,7 @@ export {
   renderBag,
 } from './pt_bag.mjs';
 export {
+  renderBattleDetail,
   renderParty,
 } from './pt_party.mjs';
 export {
@@ -250,7 +251,7 @@ function buildResetZone(list, saveState, { currentRegionId, onResetRegion, onRes
       : '모든 지방의 진행과 전국 PC의 포켓몬';
     if (step === 1) {
       zone.replaceChildren(
-        el('span', { className: 'pk-xs pk-reset-text', text: `${what}을 처음 상태로 되돌릴까요?` }),
+        el('span', { className: 'pk-xs pk-reset-text', text: `${withJosa(what, '을', '를')} 처음 상태로 되돌릴까요?` }),
         el('div', { className: 'pk-reset-actions' }, [
           btn('취소', 'cancel', () => show(0)),
           btn('계속', 'next', () => show(2, target)),
@@ -951,13 +952,13 @@ export function renderPokemonCenter(db, regionState, stock, {
       nurseLine.textContent = '오래 기다리셨습니다! 맡겨 주신 포켓몬이 모두 건강해졌어요.';
       nurseSub.textContent = '또 이용해 주세요!';
     } else if (result && result.ok === false) {
-      nurseLine.textContent = result.msg || `회복에는 학습 포인트 ${costLabel}가 필요해요.`;
+      nurseLine.textContent = result.msg || `회복에는 학습 포인트 ${withJosa(costLabel, '이', '가')} 필요해요.`;
       nurseSub.textContent = '카드 학습으로 포인트를 모은 뒤 다시 들러 주세요.';
     } else {
       nurseLine.textContent = '안녕하세요! 포켓몬센터입니다. 포켓몬을 쉬게 해 드릴까요?';
       nurseSub.textContent = devMode
         ? '개발자 모드에서는 포인트가 들지 않아요.'
-        : `회복 한 번에 학습 포인트 ${costLabel}가 들어요.`;
+        : `회복 한 번에 학습 포인트 ${withJosa(costLabel, '이', '가')} 들어요.`;
     }
   }
 

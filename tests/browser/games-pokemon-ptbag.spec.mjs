@@ -93,7 +93,7 @@ for (const [gender, width, cell] of [['male', 1280, 128], ['female', 390, 64]]) 
     await bag.getByRole('button', { name: '다음 주머니' }).click();
     await expect(bag.locator('.pk-bagx-pocketname')).toHaveText('전체');
     await bag.getByRole('button', { name: '이전 주머니' }).click();
-    await expect(bag.locator('.pk-bagx-pocketname')).toHaveText('비전스킬(HM)');
+    await expect(bag.locator('.pk-bagx-pocketname')).toHaveText('비전머신');
     await shot(page, `ptbag-${gender}`);
   });
 }
@@ -150,7 +150,7 @@ test('가방에서 지니게 한다: 지니던 도구는 가방으로, 저장 �
   await bag.getByRole('button', { name: '지니게 한다' }).click();
   const cards = bag.locator('.pk-target-card');
   await expect(cards.nth(0)).toContainText('목탄과 바꾸기');
-  await expect(cards.nth(1)).toContainText('지닌 도구 없음');
+  await expect(cards.nth(1)).toContainText('지닌 물건 없음');
   await expect(cards.nth(2)).toBeDisabled();
   await cards.nth(0).click();
   await expect(bag.locator('.pk-notice')).toContainText('먹다남은음식을 지니게 했어요');

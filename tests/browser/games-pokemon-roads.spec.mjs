@@ -47,18 +47,18 @@ function walk(rs, goal) {
 // Platinum's map: which places touch. A stage that covers two roads lists both.
 const AREAS = {
   ch01_rowan_intro: ['떡잎'], ch01_lake_verity: ['진실호수'], ch01_starter_pick: ['201'], ch01_sandgem_lab: ['잔모래'], ch01_route_202: ['202'],
-  ch02_jubilife: ['축복'], ch02_route_203: ['203'], ch02_oreburgh_city: ['무쇠'], ch02_oreburgh_mine: ['탄갱'], ch02_oreburgh_gym: ['무쇠'],
+  ch02_jubilife: ['축복'], ch02_route_203: ['203'], ch02_oreburgh_city: ['무쇠'], ch02_oreburgh_mine: ['탄갱'], ch02_oreburgh_gym: ['무쇠'], ch03_jubilife_galactic: ['축복'],
   ch03_route_204: ['204', '꽃향기'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205'],
   ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_route_206_207: ['206', '207'],
   rt_mt_coronet_1f: ['천관산1층'], rt_route_208: ['208'], rt_route_211: ['211서'], rt_route_211_east: ['211동'], rt_route_212: ['212'],
   ch05_hearthome_intro: ['연고'], ch05_hearthome_gym: ['연고'], ch06_route_209: ['209', '신수'], ev_spiritomb: ['209'], ch06_route_210_215: ['210', '215'],
-  ch06_veilstone_gym: ['장막'], ch12_galactic_cyrus: ['본부', '장막'], ch12_galactic_hq: ['본부', '장막'], ch07_route_214_213: ['214', '213'],
-  ch07_pastoria_rival: ['들판'], ch07_pastoria_gym: ['들판'], side_great_marsh: ['대습초원'], ch08_celestic_ruins: ['봉신'], ch09_route_218_canalave: ['218'],
+  ch06_veilstone_gym: ['장막'], ch06_veilstone_galactic: ['장막'], ch12_galactic_cyrus: ['본부', '장막'], ch12_galactic_hq: ['본부', '장막'], ch07_route_214_213: ['214', '213'],
+  ch07_pastoria_rival: ['들판'], ch07_pastoria_gym: ['들판'], ch07_pastoria_galactic: ['들판'], ch08_celestic_town: ['봉신'], side_great_marsh: ['대습초원'], ch08_celestic_ruins: ['봉신'], ch09_route_218_canalave: ['218'],
   ch09_canalave_gym: ['운하'], ch09_canalave_library: ['운하'], ch09_iron_island: ['강철섬'], ch10_lake_valor: ['입지호수'], ch10_lake_verity: ['진실호수'],
   ch11_route_216_217: ['216', '217'], ch11_snowpoint_gym: ['선단'], ch11_lake_acuity: ['예지호수'], ch13_mt_coronet_climb: ['천관산'], ch13_spear_pillar: ['창기둥'],
   ch14_distortion_cyrus: ['깨어진세계'], ch14_distortion_giratina: ['깨어진세계'], ch15_route_222: ['222'], ch15_sunyshore_gym: ['물가'], ch16_route_223: ['223'],
   ch16_victory_road: ['챔피언로드'], ch17_e4_aaron: ['리그'], ch17_e4_bertha: ['리그'], ch17_e4_flint: ['리그'], ch17_e4_lucian: ['리그'], ch17_champion_cynthia: ['리그'],
-  pg_cynthia_rematch: ['리그'], pg_rowan_lab: ['잔모래'], pg_fight_area: ['파이트'], pg_stark_mountain: ['하드마운틴'], bz_route_224: ['224'], bz_route_225: ['225'],
+  pg_cynthia_rematch: ['리그'], pg_rowan_lab: ['잔모래'], pg_fight_area: ['파이트'], pg_stark_mountain: ['하드마운틴'], pg_survival_rival: ['서바이벌'], bz_route_224: ['224'], bz_route_225: ['225'],
   bz_survival_area: ['서바이벌'], bz_route_226: ['226'], bz_route_227: ['227'], bz_route_228: ['228'], bz_route_229: ['229'], bz_resort_area: ['리조트'], bz_route_230: ['230'],
   pg_uxie: ['선단'], pg_mesprit: ['진실호수'], pg_azelf: ['입지호수'], pg_celestic_elder: ['봉신'], pg_dialga: ['창기둥'], pg_palkia: ['창기둥'], pg_arceus: ['창기둥'],
   pg_snowpoint_temple: ['선단'], pg_regigigas: ['선단'], pg_canalave_sailor: ['운하'], pg_cresselia: ['운하'], pg_canalave_dream: ['운하'], pg_darkrai: ['운하'],
@@ -173,13 +173,14 @@ test('전설 장면은 그 장소의 버튼으로 들어가고, 장면에서도 
   expect(story.travelToLead(db, w, sea, 'pg_fight_area')).toMatchObject({ ok: true, to: 'ch11_snowpoint_gym' });
 });
 
-test('무쇠시티 관장을 이기면 203번도로와 축복시티를 거쳐야 204번도로로 간다', () => {
+test('무쇠시티 관장을 이기면 203번도로로 돌아가 축복시티 북쪽의 갤럭시단을 먼저 만난다', () => {
   const rs = save('ch02_oreburgh_gym');
   expect(story.getStageGates(db, w, rs).map((g) => g.labelKo)).toEqual(['203번도로', '무쇠탄갱', '207번도로']);
   expect(story.getStageGates(db, w, rs).at(-1)).toMatchObject({ unlocked: false });
-  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('203번도로 경유 · 204번도로 방면');
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('203번도로 경유 · 축복시티 방면');
   expect(story.travelThroughGate(db, w, rs, 'ch03_route_204').ok).toBe(false);
-  expect(walk(rs, 'ch03_route_204')).toEqual(['203번도로', '축복시티', '204번도로']);
+  expect(walk(rs, 'ch03_jubilife_galactic')).toEqual(['203번도로', '축복시티', '축복시티 북쪽']);
+  expect(walk(save('ch03_jubilife_galactic'), 'ch03_route_204')).toEqual(['204번도로']);
 });
 
 test('이야기 끝까지: 어디서 끝났든, 어느 마을로 날아갔든 표시된 게이트만 따라가면 다음 장소에 닿는다', () => {
@@ -203,7 +204,8 @@ test('이야기 끝까지: 어디서 끝났든, 어느 마을로 날아갔든 �
   });
   expect(paths.ch03_valley_windworks).toEqual(['205번도로', '골짜기발전소']);
   expect(paths.ch05_hearthome_intro).toEqual(['천관산 1층', '208번도로', '연고시티']);
-  expect(paths.ch08_celestic_ruins).toEqual(['213번도로', '장막시티', '215번도로', '봉신마을']);
+  expect(paths.ch08_celestic_town).toEqual(['213번도로', '장막시티', '215번도로', '봉신마을']);
+  expect(paths.ch08_celestic_ruins).toEqual(['봉신마을 유적']);
   expect(paths.ch11_route_216_217.slice(-2)).toEqual(['천관산 1층', '216번도로']);
   expect(paths.ch15_route_222).toEqual(['214번도로', '222번도로']);
   expect(paths.pg_fight_area.slice(-2)).toEqual(['선단시티', '파이트에리어행 배 타기']);
@@ -260,12 +262,12 @@ test('스피드 모드도 한 동네씩 걸어서 다음 이야기로 간다', a
   const rs = save('ch02_oreburgh_gym');
   const res = await runSpeedMode(db, rs, { points: { balance: () => 0, spend: () => false } }, { devMode: false, world: w });
   expect(res.gatesUsed).toBeGreaterThanOrEqual(3);
-  expect(rs.visitedLocations).toEqual(expect.arrayContaining(['ROUTE_203', 'JUBILIFE_CITY', 'ROUTE_204']));
-  expect(rs.stageId).toBe('ch03_route_204');
+  expect(rs.visitedLocations).toEqual(expect.arrayContaining(['ROUTE_203', 'JUBILIFE_CITY']));
+  expect(rs.stageId).toBe('ch03_jubilife_galactic');
 });
 
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
-  test(`화면(${label}): 무쇠시티에서 204번도로까지 걸어가고, 날아간 마을에서도 길을 떠난다`, async ({ page }) => {
+  test(`화면(${label}): 무쇠시티에서 축복시티를 거쳐 204번도로까지 걸어가고, 날아간 마을에서도 길을 떠난다`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
     await page.addStyleTag({ url: '/v2/style.css' });
@@ -298,7 +300,12 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect(place).toHaveText('203번도로');
     await gate('ch02_jubilife').click();
     await expect(place).toHaveText('축복시티');
-    await expect(gate('ch03_route_204')).toContainText('다음 목적지');
+    await expect(gate('ch03_route_204')).toHaveCount(0);
+    await expect(gate('ch03_jubilife_galactic')).toContainText('다음 목적지');
+    await shot('roads-jubilife');
+    await gate('ch03_jubilife_galactic').click();
+    await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch03_jubilife_galactic');
+    await show(save('ch03_jubilife_galactic'));
     await gate('ch03_route_204').click();
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch03_route_204');
 

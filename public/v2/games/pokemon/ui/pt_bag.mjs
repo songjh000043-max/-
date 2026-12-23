@@ -44,11 +44,11 @@ const POCKETS = [
   ['medicine', '회복', 1],
   ['balls', '볼', 2],
   ['battle', '배틀·스프레이', 6],
-  ['held', '지닌 도구·진화', 0],
+  ['held', '지닌 물건·진화', 0],
   ['berries', '열매', 4],
   ['key', '중요한 도구', 7],
   ['tms', '기술머신', 3],
-  ['hms', '비전스킬(HM)', 3],
+  ['hms', '비전머신', 3],
 ];
 
 // Order of tm_discs.png.
@@ -515,7 +515,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       if (isEggMon(mon)) return { ok: false, label: '알은 지닐 수 없어요' };
       const held = heldItemOf(db, mon);
       if (held?.slug === slug) return { ok: false, label: '이미 지니고 있어요' };
-      return { ok: true, label: held ? `${withJosa(held.nameKo, '과', '와')} 바꾸기` : '지닌 도구 없음', run: () => give(slug, idx) };
+      return { ok: true, label: held ? `${withJosa(held.nameKo, '과', '와')} 바꾸기` : '지닌 물건 없음', run: () => give(slug, idx) };
     }
     const hint = getTargetHint(db, mon, getItem(db, slug), regionState);
     // The HP numbers are already on the card's gauge.

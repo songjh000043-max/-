@@ -159,7 +159,12 @@ test('나는 포켓몬: 공중날기를 아는 포켓몬, 비행 타입, 찌르�
 
 test('배틀 기술 공중날기: 날아오르면 무대에서 사라지고 다음 턴에 내려와 공격한다', async ({ page }) => {
   await open(page, { moves: ['fly'] });
-  await page.evaluate(() => { window.__pkFastAnim = true; });
+  await page.evaluate(() => {
+    window.__pkFastAnim = true;
+    // Only Bidoof: a wild Abra teleports away and ends the battle after the first turn.
+    const { encounters } = window.__pkDebug.getDb().story.stages.find((x) => x.id === 'ch02_route_203');
+    encounters.pool = [{ key: '399', minLv: 5, maxLv: 5, rate: 100 }];
+  });
   await page.locator('[data-pk-action="wild"]').click();
   await page.locator('.pk-cmd-pad').getByRole('button', { name: /싸우기/ }).click();
   await page.locator('.pk-move-btn', { hasText: '공중날기' }).click();

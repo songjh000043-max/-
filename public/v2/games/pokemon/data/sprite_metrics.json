@@ -434,7 +434,58 @@
   "trainers/trainer_riley.png": 0.0,
   "trainers/veteran.png": 0.0125,
   "trainers/worker.png": 0.0125,
-  "trainers/youngster.png": 0.0
+  "trainers/youngster.png": 0.0,
+  "pokemon/front/18.png": 0.0875,
+  "pokemon/front/20.png": 0.1875,
+  "pokemon/front/24.png": 0.0875,
+  "pokemon/front/28.png": 0.1625,
+  "pokemon/front/38.png": 0.1125,
+  "pokemon/front/51.png": 0.2375,
+  "pokemon/front/53.png": 0.1625,
+  "pokemon/front/57.png": 0.175,
+  "pokemon/front/61.png": 0.225,
+  "pokemon/front/79.png": 0.25,
+  "pokemon/front/80.png": 0.15,
+  "pokemon/front/83.png": 0.2,
+  "pokemon/front/96.png": 0.175,
+  "pokemon/front/98.png": 0.275,
+  "pokemon/front/99.png": 0.125,
+  "pokemon/front/105.png": 0.2375,
+  "pokemon/front/106.png": 0.1,
+  "pokemon/front/121.png": 0.1875,
+  "pokemon/front/128.png": 0.15,
+  "pokemon/front/131.png": 0.1375,
+  "pokemon/front/147.png": 0.225,
+  "pokemon/front/148.png": 0.125,
+  "pokemon/front/149.png": 0.075,
+  "pokemon/front/178.png": 0.1625,
+  "pokemon/front/188.png": 0.3,
+  "pokemon/front/210.png": 0.1625,
+  "pokemon/front/236.png": 0.175,
+  "pokemon/front/264.png": 0.125,
+  "pokemon/front/271.png": 0.2375,
+  "pokemon/front/274.png": 0.2,
+  "pokemon/front/275.png": 0.125,
+  "pokemon/front/276.png": 0.3,
+  "pokemon/front/283.png": 0.25,
+  "pokemon/front/286.png": 0.1125,
+  "pokemon/front/305.png": 0.225,
+  "pokemon/front/310.png": 0.1,
+  "pokemon/front/318.png": 0.1875,
+  "pokemon/front/319.png": 0.0625,
+  "pokemon/front/320.png": 0.2625,
+  "pokemon/front/327.png": 0.1875,
+  "pokemon/front/328.png": 0.2875,
+  "pokemon/front/329.png": 0.2,
+  "pokemon/front/336.png": 0.1,
+  "pokemon/front/341.png": 0.225,
+  "pokemon/front/352.png": 0.1875,
+  "pokemon/front/354.png": 0.175,
+  "pokemon/front/363.png": 0.275,
+  "pokemon/front/370.png": 0.2875,
+  "pokemon/front/371.png": 0.2125,
+  "pokemon/front/372.png": 0.225,
+  "pokemon/front/373.png": 0.0625
  },
  "pose": {
   "pokemon/front/108.png": {
@@ -1840,6 +1891,312 @@
    "floatLift": 0.025,
    "shadow": "small",
    "shadowX": 0.0375
+  },
+  "pokemon/front/18.png": {
+   "addlY": -2,
+   "floatLift": -0.025,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/20.png": {
+   "addlY": 1,
+   "floatLift": 0.0125,
+   "shadow": "medium",
+   "shadowX": 0.0375
+  },
+  "pokemon/front/24.png": {
+   "addlY": -1,
+   "floatLift": -0.0125,
+   "shadow": "large",
+   "shadowX": 0.0
+  },
+  "pokemon/front/28.png": {
+   "addlY": -1,
+   "floatLift": -0.0125,
+   "shadow": "medium",
+   "shadowX": 0.0125
+  },
+  "pokemon/front/38.png": {
+   "addlY": -1,
+   "floatLift": -0.0125,
+   "shadow": "medium",
+   "shadowX": 0.05
+  },
+  "pokemon/front/51.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "none",
+   "shadowX": 0.0
+  },
+  "pokemon/front/53.png": {
+   "addlY": -4,
+   "floatLift": -0.05,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/57.png": {
+   "addlY": 4,
+   "floatLift": 0.05,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/61.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/79.png": {
+   "addlY": -2,
+   "floatLift": -0.025,
+   "shadow": "large",
+   "shadowX": 0.0
+  },
+  "pokemon/front/80.png": {
+   "addlY": -2,
+   "floatLift": -0.025,
+   "shadow": "large",
+   "shadowX": 0.025
+  },
+  "pokemon/front/83.png": {
+   "addlY": -1,
+   "floatLift": -0.0125,
+   "shadow": "small",
+   "shadowX": 0.0125
+  },
+  "pokemon/front/96.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "medium",
+   "shadowX": 0.0625
+  },
+  "pokemon/front/98.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/99.png": {
+   "addlY": -2,
+   "floatLift": -0.025,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/105.png": {
+   "addlY": 2,
+   "floatLift": 0.025,
+   "shadow": "small",
+   "shadowX": 0.1
+  },
+  "pokemon/front/106.png": {
+   "addlY": 1,
+   "floatLift": 0.0125,
+   "shadow": "small",
+   "shadowX": -0.0125
+  },
+  "pokemon/front/121.png": {
+   "addlY": 7,
+   "floatLift": 0.0875,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/128.png": {
+   "addlY": -3,
+   "floatLift": -0.0375,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/131.png": {
+   "addlY": -1,
+   "floatLift": -0.0125,
+   "shadow": "large",
+   "shadowX": 0.025
+  },
+  "pokemon/front/147.png": {
+   "addlY": 2,
+   "floatLift": 0.025,
+   "shadow": "small",
+   "shadowX": 0.0375
+  },
+  "pokemon/front/148.png": {
+   "addlY": -5,
+   "floatLift": -0.0625,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/149.png": {
+   "addlY": 9,
+   "floatLift": 0.1125,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/178.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "medium",
+   "shadowX": -0.0125
+  },
+  "pokemon/front/188.png": {
+   "addlY": 14,
+   "floatLift": 0.175,
+   "shadow": "small",
+   "shadowX": 0.0125
+  },
+  "pokemon/front/210.png": {
+   "addlY": 1,
+   "floatLift": 0.0125,
+   "shadow": "small",
+   "shadowX": -0.025
+  },
+  "pokemon/front/236.png": {
+   "addlY": 1,
+   "floatLift": 0.0125,
+   "shadow": "small",
+   "shadowX": 0.0125
+  },
+  "pokemon/front/264.png": {
+   "addlY": -3,
+   "floatLift": -0.0375,
+   "shadow": "medium",
+   "shadowX": 0.0875
+  },
+  "pokemon/front/271.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/274.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "small",
+   "shadowX": -0.025
+  },
+  "pokemon/front/275.png": {
+   "addlY": -4,
+   "floatLift": -0.05,
+   "shadow": "large",
+   "shadowX": 0.0
+  },
+  "pokemon/front/276.png": {
+   "addlY": 16,
+   "floatLift": 0.2,
+   "shadow": "small",
+   "shadowX": -0.075
+  },
+  "pokemon/front/283.png": {
+   "addlY": -6,
+   "floatLift": -0.075,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/286.png": {
+   "addlY": -1,
+   "floatLift": -0.0125,
+   "shadow": "small",
+   "shadowX": -0.025
+  },
+  "pokemon/front/305.png": {
+   "addlY": -3,
+   "floatLift": -0.0375,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/310.png": {
+   "addlY": -2,
+   "floatLift": -0.025,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/318.png": {
+   "addlY": 5,
+   "floatLift": 0.0625,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/319.png": {
+   "addlY": 7,
+   "floatLift": 0.0875,
+   "shadow": "medium",
+   "shadowX": -0.0375
+  },
+  "pokemon/front/320.png": {
+   "addlY": 1,
+   "floatLift": 0.0125,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/327.png": {
+   "addlY": 2,
+   "floatLift": 0.025,
+   "shadow": "small",
+   "shadowX": -0.0625
+  },
+  "pokemon/front/328.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "medium",
+   "shadowX": 0.0
+  },
+  "pokemon/front/329.png": {
+   "addlY": 16,
+   "floatLift": 0.2,
+   "shadow": "small",
+   "shadowX": 0.0375
+  },
+  "pokemon/front/336.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "large",
+   "shadowX": 0.0
+  },
+  "pokemon/front/341.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "medium",
+   "shadowX": 0.025
+  },
+  "pokemon/front/352.png": {
+   "addlY": 2,
+   "floatLift": 0.025,
+   "shadow": "small",
+   "shadowX": 0.0375
+  },
+  "pokemon/front/354.png": {
+   "addlY": 5,
+   "floatLift": 0.0625,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/363.png": {
+   "addlY": 0,
+   "floatLift": 0.0,
+   "shadow": "small",
+   "shadowX": 0.0
+  },
+  "pokemon/front/370.png": {
+   "addlY": 10,
+   "floatLift": 0.125,
+   "shadow": "small",
+   "shadowX": 0.0125
+  },
+  "pokemon/front/371.png": {
+   "addlY": 1,
+   "floatLift": 0.0125,
+   "shadow": "small",
+   "shadowX": 0.075
+  },
+  "pokemon/front/372.png": {
+   "addlY": 8,
+   "floatLift": 0.1,
+   "shadow": "small",
+   "shadowX": 0.05
+  },
+  "pokemon/front/373.png": {
+   "addlY": -4,
+   "floatLift": -0.05,
+   "shadow": "large",
+   "shadowX": 0.0
   }
  }
 }

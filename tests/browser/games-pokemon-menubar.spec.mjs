@@ -142,7 +142,7 @@ test('개발자 모드: 스프레이 스위치가 야생 차단을 켜고 끄며
   const cans = (await g.region()).bag.repel;
   await spray.click();
   await expect(spray).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('.pk-dialogue-text')).toHaveText('이 바다는 내 앞마당이라네!');
+  await expect(page.locator('.pk-dialogue-text')).toHaveText(await page.evaluate(() => window.__pkDebug.getDb().story.stages.find((x) => x.id === 'bz_route_230').trainers[0].intro));
   await expect(page.locator('.pk-stage')).not.toContainText('야생 차단이 켜져');
   expect((await g.region()).devNoWild).toBe(true);
   expect((await g.region()).bag.repel).toBe(cans);
@@ -161,7 +161,9 @@ test('도로마다 만나는 트레이너는 저장된 자기 대사를 한다',
       for (const [i, tr] of stage.trainers.entries()) {
         await window.__road(stage.id, { trainerIdx: i, wildSteps: 100 }, { repelRemaining: 1, repelActiveType: 'repel' });
         const text = document.querySelector('.pk-dialogue-text')?.textContent;
-        if (text !== tr.intro) out.push([stage.id, tr.nameKo, text]);
+        // A trainer without lines of its own is reported by id.
+        if (!tr.intro) out.push(tr.id);
+        else if (text !== tr.intro) out.push([stage.id, tr.nameKo, text]);
       }
     }
     return [road.length > 10, out];

@@ -3822,6 +3822,20 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-spray-switch.is-on >
   max-width: none;
 }
 
+/* Narrow game window: the chips wrap onto a second row, so no label is cut at the edge. */
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-items {
+  display: contents;
+}
+
+.game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip .pk-road-item {
+  max-width: 100%;
+}
+
 .game-host[data-game="pokemon"] .pk-road-strip .pk-facility-chip {
   min-height: 26px;
   padding: 2px 10px;
@@ -4179,6 +4193,14 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-spray-switch.is-on >
     .game-host[data-game="pokemon"] .pk-ctrl-dialogue-gates { gap: 5px; padding: 7px; }
     .game-host[data-game="pokemon"] .pk-ctrl-road .pk-cmd-btn { min-height: 46px; padding-block: 5px; }
     .game-host[data-game="pokemon"] .pk-road-strip .pk-facility-chip { min-height: 24px; }
+    /* No height for a second chip row here: the strip stays one line and scrolls sideways, and a
+       hidden find is told by its magnifier alone (the label stays for screen readers). */
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip .pk-road-item-tag {
+      position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-items { display: flex; }
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip .pk-road-item { max-width: none; }
     .game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-btn { min-height: 40px; padding-block: 4px; }
     .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-btn { min-height: 34px; padding-block: 4px; }
     .game-host[data-game="pokemon"] .pk-dialogue-meta { top: 8px; }

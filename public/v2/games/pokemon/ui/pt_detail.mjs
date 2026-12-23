@@ -264,12 +264,12 @@ export function renderPokemonDetail(db, regionState, mon, {
 
   const held = heldItemOf(db, mon);
   const bagItems = editable && giving ? holdableBagItems(db, rs) : [];
-  const heldBox = section('held', '지닌 도구', null, el('div', { className: 'pk-mdv-held', dataset: { pkDetailHeld: held?.slug || '' } }, [
+  const heldBox = section('held', '지닌 물건', null, el('div', { className: 'pk-mdv-held', dataset: { pkDetailHeld: held?.slug || '' } }, [
     el('div', { className: 'pk-mdv-held-row' }, [
       el('span', { className: 'pk-mdv-held-icon' }, [held ? itemImg(held, 24) : iconBagPlaceholder(20)]),
       el('div', { className: 'pk-mdv-held-text' }, [
         el('strong', { text: held ? held.nameKo : '없음' }),
-        el('span', { text: held ? held.effectKo || '' : '가방의 지닌 도구·열매를 지니게 할 수 있어요.' }),
+        el('span', { text: held ? held.effectKo || '' : '가방의 지닌 물건·열매를 지니게 할 수 있어요.' }),
       ]),
     ]),
     editable ? el('div', { className: 'pk-mdv-held-btns' }, [

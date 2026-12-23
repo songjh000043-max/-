@@ -28,7 +28,7 @@ function clamp(val, min, max) {
 
 function getSpecies(db, key) {
   const speciesMap = db?.pokedex?.species || db?.pokedex || {};
-  return speciesMap[String(key)] || null;
+  return speciesMap[String(key)] || db?.pokedex?.trainerSpecies?.[String(key)] || null;
 }
 
 function normalizeGenderReq(req) {

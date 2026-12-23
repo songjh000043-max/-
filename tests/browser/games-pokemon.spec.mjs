@@ -447,6 +447,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await embedded.getByRole('button', { name: 'PC', exact: true }).click();
   const splitPC = page.locator('#studyGameSlot [data-pk-modal="pc-box"]');
   await expect(splitPC).toBeVisible();
+  await splitPC.locator('[data-pk-pc="party"]').click();
   await splitPC.locator('.pk-pcx-pslot.is-filled').first().click();
   await assertNoBrokenImages(page, 'narrow split PC');
   expect(await splitPC.locator('.pk-modal-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -511,10 +512,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await dialogue.click();
   }
   await dialogue.click();
-  await expect(dialogue).toContainText('마침 잘 왔구나');
+  await expect(dialogue).toContainText('상처약 5개와 몬스터볼 10개까지');
   await expect(dialogue).not.toContainText('포켓치');
-  // The items are stage rewards, granted after the battle and closing dialogue.
-  await setStage('ch02_jubilife', 25, { trainerIdx: 1, bossDone: true, rivalDone: true });
+  // The items are stage rewards, granted after the closing line. No Team Galactic on this first visit.
   await skip.click();
   expect((await region()).bag.potion - (beforeQuiz.potion || 0)).toBe(5);
   expect((await region()).bag['poke-ball'] - (beforeQuiz['poke-ball'] || 0)).toBe(10);
@@ -625,7 +625,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(bagModal.locator('.pk-bagx-sprite')).toHaveCSS('background-image', /bag_sprite_(male|female)\.png/);
   await snap(page, '06_bag_clean.png', LEGACY_SHOT_DIR);
   await assertNoBrokenImages(page, 'bag');
-  await bagModal.getByRole('button', { name: /비전스킬/ }).click();
+  await bagModal.getByRole('button', { name: /비전머신/ }).click();
   await expect(bagModal).toContainText('바위깨기');
   await expect(bagModal).toContainText('공중날기');
   await page.keyboard.press('Escape');
@@ -636,7 +636,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(partyModal).toBeVisible();
   await expect(partyModal.locator('.pk-party-card')).toHaveCount(6);
   await partyModal.locator('.pk-party-card').first().click();
-  await partyModal.getByRole('button', { name: '상세 보기' }).click();
+  await partyModal.getByRole('button', { name: '강함을 본다' }).click();
   const partyDetail = partyModal.locator('.pk-pkd-layer');
   await expect(partyDetail).toBeVisible();
   await expect(partyDetail.locator('[data-pk-total="bst"]')).toContainText('BST');
@@ -963,9 +963,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
 
   for (const [name, modal, action, selected] of [
     ['타운맵', mapModal, lockedCity.locator('.pk-tmap-piece').first(), '물가시티'],
-    ['가방', bagModal, bagModal.getByRole('button', { name: /비전스킬/ }), '바위깨기'],
+    ['가방', bagModal, bagModal.getByRole('button', { name: /비전머신/ }), '바위깨기'],
     ['도감', dexModal, dexModal.locator('.pk-dexx-row').filter({ hasText: '모부기' }).first(), '어린잎포켓몬'],
-    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '상세 보기' }), '종족값'],
+    ['포켓몬', partyModal, partyModal.getByRole('button', { name: '강함을 본다' }), '종족값'],
     ['PC', pcModal, pcModal.getByRole('button', { name: '다음 박스' }), '박스 2'],
   ]) {
     await clickInViewport(page, quick(name));
@@ -1011,6 +1011,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.setViewportSize({ width: 390, height: 844 });
   await quick('PC').click();
   await expect(pcModal).toContainText('재효의 PC');
+  await pcModal.locator('[data-pk-pc="party"]').click();
   await pcModal.locator('.pk-pcx-pslot:not(.is-empty)').first().click();
   for (const selector of ['.pk-pcx-mark', '.pk-pcx-nav']) {
     const buttons = pcModal.locator(selector);
@@ -1373,15 +1374,16 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
 
   expect((await region()).boxes.map((box) => box.length)).toEqual(Array(18).fill(30));
   await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(30);
+  await expect(partySlot(0)).toBeHidden();
+  await tool('party').click();
   await partySlot(0).click();
-  await expect(pc.locator('[data-pk-ev="hp"]')).toHaveText('252');
   await expect(partySlot(0)).toHaveClass(/is-selected/);
-  await expect(boxSlot(0)).toHaveCSS('background-color', 'rgb(216, 236, 244)');
-  for (const [selector, columns] of [['.pk-pcx', 3], ['.pk-pcx-grid', 6]]) {
-    expect(await pc.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
-  }
+  await expect(boxSlot(0)).toHaveCSS('background-color', 'rgb(189, 205, 214)');
+  expect(await pc.locator('.pk-pcx-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(6);
+  await expect(pc.locator('.pk-evcard, [data-pk-ev], [data-pk-move]')).toHaveCount(0);
   await expect(pc.locator('[data-pk-pc-mode]')).toHaveText(['신오 PC', /^전국 PC/]);
-  await expect(pc.locator('.pk-pcx-modes button')).toHaveText(['포켓몬 이동', '도구 정리', '다중 선택']);
+  await expect(pc.locator('.pk-pcx-modes button')).toHaveText(['포켓몬 정리', '지닌 물건 정리']);
+  await expect(pc.locator('.pk-pcx-tools button')).toHaveText(['박스 일람', '다중 선택', '정렬', '검색']);
   await snap(page, '08_pc_sinnoh_national_tabs.png');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await snap(page, '03_pc_champions_dark.png', LEGACY_SHOT_DIR);
@@ -1389,11 +1391,11 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
 
   const moveSlugs = () => region().then(rs => rs.party[0].moves.map(move => move.slug));
   const originalMoves = await moveSlugs();
-  const moveRows = pc.locator('[data-pk-move]');
-  await dragSlot(page, moveRows.nth(0), moveRows.nth(1));
-  await expect.poll(moveSlugs).toEqual([originalMoves[1], originalMoves[0], ...originalMoves.slice(2)]);
   await tool('detail').click();
   const detail = pc.locator('.pk-pcx-layer');
+  const moveRows = detail.locator('[data-pk-move]');
+  await dragSlot(page, moveRows.nth(0), moveRows.nth(1));
+  await expect.poll(moveSlugs).toEqual([originalMoves[1], originalMoves[0], ...originalMoves.slice(2)]);
   await expect(detail).toContainText('개체값 (IV)');
   await expect(detail).toContainText('노력치 (EV)');
   await expect(detail.locator('[data-pk-iv="hp"]')).toHaveText('31');
@@ -1411,6 +1413,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await navTo(page, 'game');
   await openPC();
   expect(await moveSlugs()).toEqual(savedMoves);
+  await tool('party').click();
   await tool('boxes').click();
   await expect(pc.locator('.pk-pcx-boxcell')).toHaveCount(18);
   await dragSlot(page, boxSlot(0), boxCell(1));
@@ -1428,7 +1431,9 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await dragSlot(page, partySlot(1), partySlot(0));
   await expect.poll(async () => (await region()).party.map(({ key }) => key)).toEqual(['393', '390']);
 
+  await tool('boxes').click();
   await boxSlot(0).click();
+  await page.keyboard.press('Escape');
   const marks = pc.locator('.pk-pcx-mark');
   await expect(marks).toHaveCount(6);
   for (let i = 0; i < 6; i++) {
@@ -1437,6 +1442,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
     await marks.nth(i).click();
     await expect(marks.nth(i)).toHaveAttribute('aria-pressed', 'false');
   }
+  await boxSlot(0).click();
   await tool('give-item').click();
   await pc.locator('[data-pk-pc-give="oran-berry"]').click();
   await expect.poll(async () => (await region()).boxes[1][0]?.heldItem).toBe('oran-berry');
@@ -1482,6 +1488,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await pc.locator('[data-pk-pc-sort="dex"]').click();
   await expect(pc).toContainText('도감순');
   await expect.poll(async () => (await region()).boxes[2].filter(Boolean).map(({ level }) => level)).toEqual([3, 2]);
+  await tool('multi').click();
   await boxSlot(0).click();
   await tool('release').click();
   const release = pc.getByRole('alertdialog');
@@ -1506,6 +1513,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
     await debug.setState(save);
   });
   await openPC();
+  await tool('party').click();
   await tool('boxes').click();
   await boxCell(17).click();
   await dragSlot(page, partySlot(0), boxSlot(0));
@@ -1633,7 +1641,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await jubilifeMap.click();
   const townMap = modal('town-map');
   await expect(townMap.locator('.pk-tmap.is-fly-locked[data-pk-fly="locked"]')).toBeVisible();
-  await expect(townMap.locator('[data-pk-fly-banner="locked"]')).toContainText('장막시티 관장 자두에게 이기면 열려요');
+  await expect(townMap.locator('[data-pk-fly-banner="locked"]')).toContainText('장막시티 갤럭시단 창고에서 받을 수 있어요');
   await expect(townMap.locator('.pk-tmap-frame.is-fly-locked .pk-tmap-lockbadge')).toContainText('공중날기 잠김');
   await townMap.getByRole('button', { name: '떡잎마을', exact: true }).click();
   const fly = townMap.locator('.pk-tmap-fly.is-fly-locked[data-pk-fly-locked="1"]');
@@ -1691,7 +1699,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     await expect(chip.locator('.pk-road-item-name')).toHaveText(name);
     await expect(chip.locator('.pk-road-item-qty')).toHaveText(qty);
   }
-  await expect(road.locator('[data-pk-road-item-hidden="1"].is-got .pk-road-item-tag')).toHaveText('숨김');
+  await expect(road.locator('[data-pk-road-item-hidden="1"].is-got .pk-road-item-tag')).toHaveText('숨은 도구');
   const before = await region();
   await back.click();
   await expect(page.locator('.pk-ctrl-town')).toBeVisible();
@@ -1921,13 +1929,15 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
   const road = 'ch01_route_202';
 
   // Every trainer has a job title + personal name; no `A / B / C` suffixes remain and names never repeat in one place.
+  // Team Galactic's grunts have no names of their own, as in Platinum.
   const names = await page.evaluate(() => window.__pkDebug.getDb().story.stages.map((stage) => ({
     id: stage.id,
     names: (stage.trainers || []).map((t) => (t.titleKo ? `${t.titleKo} ${t.nameKo}` : t.nameKo)),
   })));
   for (const { id, names: list } of names) {
     for (const n of list) expect(n, id).not.toMatch(/ [ABC]$|[♂♀]/);
-    expect(new Set(list).size, id).toBe(list.length);
+    const named = list.filter((n) => n !== '갤럭시단 조무래기');
+    expect(new Set(named).size, id).toBe(named.length);
   }
   expect(names.find((s) => s.id === road).names).toEqual(['반바지꼬마 용태', '짧은치마 루미', '반바지꼬마 승해']);
 
@@ -1977,7 +1987,7 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
   await expect(panel.locator('.pk-road-item')).toHaveCount(3);
   await expect(panel.locator('.pk-road-item.is-got .pk-road-item-name')).toHaveText(['몬스터볼']);
   await expect(panel.locator('.pk-road-item.is-missing .pk-road-item-name')).toHaveText(['???', '???']);
-  await expect(panel.locator('.pk-road-item.is-missing[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨김');
+  await expect(panel.locator('.pk-road-item.is-missing[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨은 도구');
   await expect(panel.locator('.pk-road-item .pk-road-item-kind svg')).toHaveCount(3);
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-name')).toHaveText(['용태']);
   await expect(dialogue).toContainText('짧은치마 루미');
@@ -2402,6 +2412,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
       await expect(S(ready)).toBeVisible();
       await assertReadable(`${label} ${menu}`, scope);
       if (menu === 'pc') {
+        await S('[data-pk-pc="party"]').click();
         await S('.pk-pcx-pslot[data-pk-idx="0"]').click();
         await assertReadable(`${label} pc selected`, scope);
       }
@@ -2419,7 +2430,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
     await expect(S('.pk-dialogue')).toContainText('무엇을 할까?', { timeout: 15000 });
     await assertReadable(`${label} battle`, scope);
     await snap(page, `42_narrow_${label}_battle.png`);
-    const back = S('.pk-controls-slot button').filter({ hasText: '← 뒤로' });
+    const back = S('.pk-controls-slot button').filter({ hasText: /← 뒤로|돌아가기/ });
     for (const [i, view] of [[0, 'moves'], [1, 'bag'], [2, 'party']]) {
       await S('.pk-cmd-pad .pk-cmd-btn').nth(i).click();
       await expect(back).toBeVisible();

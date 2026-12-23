@@ -176,7 +176,7 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
             },
             onSkip: reopen,
           }));
-        }, { disabled: left > 0, data: { frTeach: offer.slug }, label: `${offer.nameKo} ${labelKo(offer)}로 배우기` }),
+        }, { disabled: left > 0, data: { frTeach: offer.slug }, label: `${offer.nameKo} ${withJosa(labelKo(offer), '으로', '로')} 배우기` }),
       ]);
     }))];
 }
@@ -426,7 +426,7 @@ export function createFrontierFeature(ctx) {
         ]),
         hp ? hpBar(mon) : null,
         moves ? small(mon.moves.map((m) => getMove(db, m.slug || m)?.nameKo || m.slug).join(' · ')) : null,
-        item ? small(held ? `지닌 도구 ${held}` : '지닌 도구 없음') : null,
+        item ? small(held ? `지닌 물건 ${held}` : '지닌 물건 없음') : null,
         note ? small(note) : null,
       ]),
     ]);

@@ -120,8 +120,10 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     // PC: a forgotten move comes back for free.
     await page.locator('[data-menu="pc"]').click();
     const pc = page.locator('[data-pk-modal="pc-box"]');
+    await pc.locator('[data-pk-pc="party"]').click();
     await pc.locator('[data-pk-drop-area="party"]').first().click();
-    await pc.locator('[data-pk-pc="remind"]').click();
+    await pc.locator('[data-pk-pc-menu="detail"]').click();
+    await pc.locator('[data-pk-detail="remind"]').click();
     const first = page.locator('[data-pk-remind]').first();
     const slug = await first.getAttribute('data-pk-remind');
     await shot(page, `remind-list-${label}`);

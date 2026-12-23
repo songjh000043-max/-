@@ -147,7 +147,9 @@ test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', ()
   const bad = [];
   const need = (ok, what) => { if (!ok) bad.push(what); };
   const png = (rel) => existsSync(new URL(`assets/${rel}`, ROOT));
-  for (const [key, sp] of Object.entries(species)) {
+  const all = { ...db.pokedex.trainerSpecies, ...species };
+  for (const [key, sp] of Object.entries(all)) {
+    expect(Boolean(species[key] && db.pokedex.trainerSpecies[key]), key).toBe(false);
     for (const side of ['front', 'back', 'box']) need(png(sp.sprites[side]), `그림 ${sp.sprites[side]}`);
     for (const a of sp.abilities) need(db.abilities[a], `특성 ${a} (${key})`);
     for (const m of [...sp.levelUpMoves.map(([, slug]) => slug), ...(sp.tmMoves || [])]) need(db.moves[m], `기술 ${m} (${key})`);
@@ -170,7 +172,7 @@ test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', ()
       if (typeof v === 'string' && /^(sprite|bg|enemyGround|playerGround|mapImage)$/.test(k) && v && !v.includes('{')) need(png(v), `${at} ${v}`);
       if (/^(stageId|nextStageId|requireStageCleared|from|via)$/.test(k)) [v].flat().forEach((id) => need(!id || stages.has(id), `${at} ${id}`));
       if (k === 'sceneOf') Object.entries(v).flat().forEach((id) => need(stages.has(id), `${at} ${id}`));
-      if (k === 'key' && /pool|party|wildBoss|roamer|gifts/.test(path)) need(species[v], `${at} ${v}`);
+      if (k === 'key' && /pool|party|wildBoss|roamer|gifts/.test(path)) need((/party/.test(path) ? all : species)[v], `${at} ${v}`);
       if (k === 'heldItem' || (k === 'item' && /routeItems|questItems/.test(path)) || k === 'requireItem') need(!v || db.items[v], `${at} ${v}`);
       if (k === 'moves' && Array.isArray(v)) v.forEach((m) => need(typeof m !== 'string' || db.moves[m], `${at} ${m}`));
       walk(v, at);

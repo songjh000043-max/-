@@ -1,8 +1,6 @@
 // 재효의 PC: party, 18 boxes and the cross-region bank.
 
 import {
-  EV_STAT_MAX,
-  EV_TOTAL_MAX,
   PARTY_CAPACITY,
   PC_BOX_CAPACITY,
   PC_BOX_COUNT,
@@ -20,17 +18,14 @@ import {
   takeHeldItem,
   toggleMonMarking,
 } from '../engine/state.mjs';
-import { getLearnablePastMoves, withJosa } from '../engine/story.mjs';
+import { withJosa } from '../engine/story.mjs';
 import { statNature } from '../engine/pokemon.mjs';
 import {
   MARK_GLYPHS,
   MARK_KO,
-  STAT_FULL_KO,
-  STAT_META,
   TYPE_COLORS,
   assetUrl,
   attachDrag,
-  clampInt,
   createNotice,
   eggHatchLine,
   el,
@@ -39,7 +34,6 @@ import {
   getAbility,
   getBank,
   getItem,
-  getNatureObj,
   getParty,
   getSpecies,
   getTypeKo,
@@ -49,50 +43,23 @@ import {
   isEggMon,
   itemImg,
   lvText,
+  menuFastAnim,
   monHp,
   monKey,
   monName,
   monSprite,
-  natureArrow,
-  natureMark,
   regionNameKo,
   shakeNode,
-  statIcon,
-  statValue,
-  svgEl,
 } from './menu_kit.mjs';
-import { createPtModal, ptBall, ptButton, ptGender, ptHpBar, ptMessage, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
-import { moveList, beginMoveDrag, acceptsMoveDrop, createDetailLayer } from './pt_detail.mjs';
+import { createPtModal, ptBall, ptButton, ptGender, ptHoldMark, ptHpBar, ptMessage, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
+import { beginMoveDrag, acceptsMoveDrop, createDetailLayer } from './pt_detail.mjs';
 
 // ---------------------------------------------------------------------------
 // 6. PC Box + Cross-Region Bank
 // ---------------------------------------------------------------------------
 
-const evTotal = (mon) => STAT_META.reduce((n, [key]) => n + clampInt(mon?.evs?.[key], EV_STAT_MAX), 0);
-
-/** Stat plate: icon + name | nature arrow + stat | EV bar | EV. */
-function evCard(db, mon) {
-  const nature = getNatureObj(db, statNature(mon));
-  return el('div', { className: 'pk-evcard' }, [
-    el('div', { className: 'pk-evcard-head' }, [
-      el('span', { text: '능력치' }),
-      el('span', { text: '노력치' }),
-    ]),
-    ...STAT_META.map(([key]) => {
-      const ev = clampInt(mon?.evs?.[key], EV_STAT_MAX);
-      return el('div', { className: 'pk-evrow', dataset: { pkStat: key } }, [
-        el('span', { className: 'pk-evrow-label' }, [statIcon(key), el('span', { text: STAT_FULL_KO[key] })]),
-        el('span', { className: 'pk-evrow-val' }, [natureArrow(natureMark(nature, key)), el('strong', { text: String(statValue(mon, key)) })]),
-        el('span', { className: 'pk-evbar', role: 'img', 'aria-label': `노력치 ${ev} / ${EV_STAT_MAX}` }, [
-          el('span', { className: 'pk-evbar-fill', style: { width: `${(ev / EV_STAT_MAX) * 100}%` } }),
-        ]),
-        el('span', { className: 'pk-evrow-ev', dataset: { pkEv: key }, text: String(ev) }),
-      ]);
-    }),
-  ]);
-}
-
 const MARKS_ART = `url("${assetUrl('ui/pc/marks.png')}")`;
+const SEAT_ART = `url("${assetUrl('ui/pc/party_seat.png')}")`;
 
 /** One of the six pixel markings; its colour comes from `background-color`. */
 function markArt(i) {
@@ -118,11 +85,10 @@ function pcModes(regionId) {
     ['bank', '전국 PC'],
   ];
 }
-// What a tap or a drag does. The window head takes the mode's colour (`data-pk-pc-tool-mode`).
+// The two headers. `multi` (다중 선택) is a state of 포켓몬 정리, switched from the bottom bar.
 const PC_TOOLS = [
-  ['move', '포켓몬 이동'],
-  ['items', '도구 정리'],
-  ['multi', '다중 선택'],
+  ['move', '포켓몬 정리'],
+  ['items', '지닌 물건 정리'],
 ];
 const PC_SORTS = [
   ['dex', '도감순'],
@@ -133,11 +99,12 @@ const PC_SORTS = [
 // Session-only UI memory (not save data): the PC opens again where it was left.
 const pcMemory = { mode: 'region', boxIdx: 0, sort: '' };
 
-const iconBox = (size = 16) => svgEl(['M4 8l8-4 8 4v8l-8 4-8-4z', 'M4 8l8 4 8-4', 'M12 12v8'], size);
+// Dragging over 지닌 포켓몬 this long pulls the drawer out.
+const DRAWER_DWELL_MS = 220;
 
 /**
- * 재효의 PC: selected Pokémon | 18 boxes of 6 × 5 | party, on one screen.
- * Every change is applied to `regionState` right here and `onChange()` then saves it.
+ * 재효의 PC, laid out as in Platinum: the chosen Pokémon on the left, the open box on the right, and the party in a
+ * drawer that 지닌 포켓몬 pulls out. Every change is applied to `regionState` right here and `onChange()` then saves it.
  * `onDepositBank` / `onWithdrawBank` do the save themselves and resolve to `{ ok, reason }`.
  */
 export function renderPCBox(
@@ -155,12 +122,16 @@ export function renderPCBox(
   let boxIdx = pcMemory.boxIdx;
   let bankPage = 0;
   let selected = null; // the Pokémon object itself, so a move or sort never loses the selection
-  let tool = 'move'; // one of PC_TOOLS
-  let carry = null; // 도구 정리: the item picked up by a tap, { slug, mon } (mon: null = from the bag)
+  let tool = 'move'; // 'move' | 'items' | 'multi'
+  let lift = null; // 이동한다: the Pokémon in the fist, put down by the next tap
+  let handLoc = null; // slot under the glove; null = on the selection
+  let drawer = false; // 지닌 포켓몬 is pulled out
+  let menu = null; // { mon, page: 'root' | 'item' | 'mark' }
+  let menuShutFor = null; // the Pokémon whose menu this very press has just closed
+  let carry = null; // 지닌 물건 정리: the item picked up by a tap, { slug, mon } (mon: null = from the bag)
   const picked = new Set(); // Pokémon objects, may span several boxes
   let subPanel = null; // 'boxes' | 'sort'
   let filterOpen = false;
-  let givingItem = false;
   let renaming = false;
   let confirmClose = null;
   const filter = { query: '', type: '', marking: '', shinyOnly: false, heldOnly: false };
@@ -191,6 +162,13 @@ export function renderPCBox(
   }
 
   const monAt = (loc) => (loc?.area === 'bank' ? getBank(saveState)[loc.idx] || null : getMonAt(rs, loc));
+  const ableToFight = (mon) => Boolean(mon) && !isEggMon(mon) && monHp(mon).cur > 0;
+  /** True when the party would be left without anyone who can battle (`joins` come in at the same time). */
+  const strandsParty = (leaves, joins = []) => {
+    const party = getParty(rs);
+    return party.some(ableToFight) && ![...party.filter((m) => !leaves.includes(m)), ...joins].some(ableToFight);
+  };
+  const STRAND_REASON = '싸울 수 있는 포켓몬이 파티에 한 마리는 있어야 해요.';
   const nameOf = (mon) => (isEggMon(mon) ? '알' : monName(db, mon));
   const itemName = (slug) => getItem(db, slug)?.nameKo || slug;
   const whereOf = (loc) => (loc.area === 'party' ? `파티 ${loc.idx + 1}번` : loc.area === 'bank' ? '전국 PC' : boxName(loc.boxIdx));
@@ -199,37 +177,35 @@ export function renderPCBox(
 
   const modesEl = el('div', { className: 'pk-pcx-modes', role: 'group', 'aria-label': 'PC 기능' });
   const tabsEl = el('div', { className: 'pk-pcx-tabs', role: 'group', 'aria-label': 'PC 종류' });
-  const countEl = el('span', { className: 'pk-modal-sub pk-pcx-count', dataset: { pkPc: 'count' } });
-  const partyEl = el('div', { className: 'pk-pcx-party pk-pt-scroll' });
-  const pillsEl = el('div', { className: 'pk-pcx-pills' });
-  const searchEl = el('div', { className: 'pk-pcx-search', hidden: true });
+  const countEl = el('span', { className: 'pk-pcx-count', dataset: { pkPc: 'count' } });
+  // These three lie over the mode bar, so nothing below ever moves.
+  const holdEl = el('div', { className: 'pk-pcx-over pk-pcx-hold' });
+  const searchEl = el('div', { className: 'pk-pcx-over pk-pcx-search' });
+  const multiEl = el('div', { className: 'pk-pcx-over pk-pcx-multi' });
+  const topEl = el('div', { className: 'pk-pcx-top' }, [modesEl, tabsEl, countEl, multiEl, searchEl, holdEl]);
   const navEl = el('div', { className: 'pk-pcx-navbar' });
-  const subEl = el('div', { className: 'pk-pcx-subwrap' });
   const gridEl = el('div', { className: 'pk-pcx-grid' });
-  const boxEl = el('div', { className: 'pk-pcx-box' }, [gridEl]);
-  const multiEl = el('div', { className: 'pk-pcx-multi' });
+  const lockEl = el('div', { className: 'pk-pcx-lock' });
+  const boxEl = el('div', { className: 'pk-pcx-box' }, [gridEl, lockEl]);
+  const partyEl = el('div', { className: 'pk-pcx-party', role: 'group', 'aria-label': '지닌 포켓몬' });
+  const barEl = el('div', { className: 'pk-pcx-bar' });
+  const subEl = el('div', { className: 'pk-pcx-subwrap' });
   const itemsEl = el('div', { className: 'pk-pcx-items', role: 'group', 'aria-label': '가방 도구', dataset: { pkDropArea: 'bag' } });
   const detailEl = el('div', { className: 'pk-pcx-cardslot pk-pt-scroll' });
-  const lockEl = el('div', { className: 'pk-pcx-lock' });
+  const carryEl = el('span', { className: 'pk-pcx-carry' });
+  const handEl = el('div', { className: 'pk-pcx-hand', 'aria-hidden': 'true', hidden: true, dataset: { pkHand: 'point' } }, [carryEl]);
+  const menuEl = el('div', { className: 'pk-pcx-menu', role: 'menu', hidden: true });
+  const sortEl = el('div', { className: 'pk-pcx-menu pk-pcx-sortmenu', role: 'menu', 'aria-label': '정렬', hidden: true });
+  const wrapEl = el('div', { className: 'pk-pcx' }, [detailEl, itemsEl, topEl, navEl, boxEl, partyEl, barEl, subEl, handEl, sortEl, menuEl]);
 
-  const { backdrop, panel, body, head } = createPtModal({
+  const { backdrop, panel, body, close: closePC } = createPtModal({
     cls: 'pk-pcx-modal',
     name: 'pc-box',
     title: '재효의 PC',
     size: 'pk-modal-lg',
     onClose,
-    bodyChildren: [
-      el('div', { className: 'pk-pcx-top' }, [modesEl, tabsEl, pillsEl]),
-      lockEl,
-      el('div', { className: 'pk-pcx' }, [
-        itemsEl,
-        partyEl,
-        el('div', { className: 'pk-pcx-main' }, [searchEl, navEl, subEl, boxEl, multiEl]),
-        detailEl,
-      ]),
-    ],
+    bodyChildren: [wrapEl],
   });
-  head.querySelector('.pk-modal-title-wrap').append(countEl);
   const panelNotice = createNotice(panel);
   // While the detail layer is open its own notice speaks (the panel's sits under the layer).
   const notice = (text, bad = false) => (detail?.isOpen ? detail.notice(text, bad) : panelNotice(text, bad));
@@ -269,7 +245,7 @@ export function renderPCBox(
   const searchInput = el('input', {
     type: 'search',
     className: 'pk-input',
-    placeholder: '이름·도감 번호로 18박스 검색',
+    placeholder: '이름·도감 번호',
     'aria-label': 'PC 포켓몬 검색',
     dataset: { pkPc: 'search' },
     onInput: (e) => {
@@ -279,7 +255,7 @@ export function renderPCBox(
   });
   const filterSelect = (key, label, options) => el('select', {
     className: 'pk-input',
-    'aria-label': label,
+    'aria-label': `${label} 고르기`,
     dataset: { pkPcFilter: key },
     onChange: (e) => {
       filter[key] = e.target.value;
@@ -298,8 +274,8 @@ export function renderPCBox(
       applyFilter();
     },
   });
-  const typeSelect = filterSelect('type', '모든 타입', Object.keys(TYPE_COLORS).map((t) => [t, getTypeKo(db, t)]));
-  const markSelect = filterSelect('marking', '모든 마킹', MARK_GLYPHS.map((g, i) => [String(i), `${g} ${MARK_KO[i]}`]));
+  const typeSelect = filterSelect('type', '타입', Object.keys(TYPE_COLORS).map((t) => [t, getTypeKo(db, t)]));
+  const markSelect = filterSelect('marking', '마킹', MARK_GLYPHS.map((g, i) => [String(i), `${g} ${MARK_KO[i]}`]));
   const toggles = [filterToggle('shinyOnly', '이로치'), filterToggle('heldOnly', '도구 지님')];
   searchEl.append(
     el('div', { className: 'pk-pcx-searchline' }, [searchInput, foundBtn]),
@@ -337,7 +313,7 @@ export function renderPCBox(
 
   function applyFilter() {
     updateFound();
-    paintPills();
+    paintBar();
     paintNav();
     paintMarks();
     if (subPanel === 'boxes') paintSub();
@@ -357,7 +333,9 @@ export function renderPCBox(
     mode = next;
     pcMemory.mode = next;
     subPanel = null;
+    filterOpen = false;
     renaming = false;
+    handLoc = null;
     resetTool();
     const loc = locate(selected);
     if (!loc || (loc.area === 'bank') !== (mode === 'bank')) selected = null;
@@ -367,30 +345,75 @@ export function renderPCBox(
   function resetTool() {
     tool = 'move';
     carry = null;
-    givingItem = false;
+    lift = null;
     picked.clear();
   }
 
-  /** Pressing the active mode again goes back to 포켓몬 이동. */
+  /** Pressing the active mode again goes back to 포켓몬 정리. */
   function setTool(next) {
     if (mode === 'bank' && next !== 'move') return;
     const to = tool === next ? 'move' : next;
     resetTool();
     tool = to;
+    if (to === 'multi') filterOpen = false;
     refresh();
+    if (drawer) showDrawer();
   }
+
+  /** No room for a docked drawer: it shares its place with 박스 일람. */
+  const isTight = () => panel.clientWidth < 780;
 
   function toggleSub(name) {
     subPanel = subPanel === name ? null : name;
-    paintPills();
-    paintNav();
+    if (subPanel === 'boxes' && drawer && isTight()) setDrawer(false);
+    paintBar();
     paintSub();
+    paintSort();
+  }
+
+  /** Pulls the party drawer out or pushes it back. The box is not rebuilt, so a running drag goes on. */
+  function setDrawer(open) {
+    if (drawer === open) return;
+    drawer = open;
+    if (open && subPanel === 'boxes' && isTight()) {
+      subPanel = null;
+      paintSub();
+    }
+    partyEl.hidden = !open;
+    if (open && !menuFastAnim()) {
+      partyEl.animate?.([{ transform: 'translateY(28px)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 150, easing: 'ease-out' });
+    }
+    if (!open && handLoc?.area === 'party') handLoc = null;
+    paintBar();
+    showDrawer();
+    placeHand();
+  }
+
+  /** Low windows: moves up just enough to have the whole drawer and the whole box on screen together. */
+  function showDrawer() {
+    if (!drawer) {
+      body.scrollTop = 0;
+      return;
+    }
+    const view = body.getBoundingClientRect();
+    const hidden = Math.ceil(partyEl.getBoundingClientRect().bottom - view.bottom);
+    const room = Math.floor(boxEl.getBoundingClientRect().top - view.top) - 3;
+    if (hidden > 0 && room > 0) body.scrollTop += Math.min(hidden, room);
+  }
+
+  function toggleSearch() {
+    filterOpen = !filterOpen;
+    paintBar();
+    paintOver();
+    if (filterOpen) searchInput.focus({ preventScroll: true });
   }
 
   // --- painting --------------------------------------------------------------
 
   function refresh() {
+    closeMenu();
     if (selected && !locate(selected)) selected = null;
+    if (lift && !locate(lift)) lift = null;
     for (const mon of picked) if (!locate(mon)) picked.delete(mon);
     if (carry && (carry.mon ? !locate(carry.mon) || carry.mon.heldItem !== carry.slug : !(rs.bag?.[carry.slug] > 0))) carry = null;
     if (!selected) {
@@ -401,12 +424,14 @@ export function renderPCBox(
     paintTabs();
     paintLock();
     paintParty();
-    paintPills();
+    paintBar();
     paintNav();
     paintSub();
+    paintSort();
     paintGrid();
-    paintMarks();
     paintMulti();
+    paintOver();
+    paintMarks();
     paintItems();
     paintDetail();
     paintDetailLayer();
@@ -415,16 +440,22 @@ export function renderPCBox(
   function paintTabs() {
     const isBank = mode === 'bank';
     panel.dataset.pkPcToolMode = tool;
-    modesEl.replaceChildren(...PC_TOOLS.map(([id, label]) => el('button', {
-      type: 'button',
-      className: `pk-pcx-mode ${tool === id ? 'is-on' : ''}`,
-      'aria-pressed': String(tool === id),
-      disabled: isBank && id !== 'move',
-      title: isBank && id !== 'move' ? '전국 PC에서는 쓸 수 없어요' : null,
-      dataset: { pkPc: id },
-      text: label,
-      onClick: () => setTool(id),
-    })));
+    panel.dataset.pkPcView = mode;
+    modesEl.replaceChildren(...PC_TOOLS.map(([id, label]) => {
+      const on = (tool === 'items') === (id === 'items');
+      return el('button', {
+        type: 'button',
+        className: `pk-pcx-mode ${on ? 'is-on' : ''}`,
+        'aria-pressed': String(on),
+        disabled: isBank && id !== 'move',
+        title: isBank && id !== 'move' ? '전국 PC에서는 쓸 수 없어요' : null,
+        dataset: { pkPc: id },
+        text: label,
+        onClick: () => {
+          if (tool !== id) setTool(id);
+        },
+      });
+    }));
     tabsEl.replaceChildren(...PC_MODES.map(([id, label]) => el('button', {
       type: 'button',
       'aria-pressed': String(mode === id),
@@ -433,9 +464,8 @@ export function renderPCBox(
       onClick: () => setMode(id),
     }, [label, id === 'bank' && !bankUnlocked ? iconLock(12) : null])));
     countEl.replaceChildren(
-      iconBox(15),
       el('strong', { text: isBank ? String(getBank(saveState).length) : String(boxTotal()) }),
-      el('span', { text: isBank ? '마리' : `/ ${PC_BOX_COUNT * PC_BOX_CAPACITY}` }),
+      el('span', { text: isBank ? '마리' : `\u00a0/ ${PC_BOX_COUNT * PC_BOX_CAPACITY}` }),
     );
     countEl.title = isBank ? '전국 PC 보관 수' : '18박스 보관 수';
   }
@@ -463,6 +493,7 @@ export function renderPCBox(
     return el('button', {
       type: 'button',
       className: `${className} ${mon ? 'is-filled' : 'is-empty'} ${draggable ? 'is-drag' : ''} ${mon && !held ? 'is-bare' : ''}`,
+      title: mon ? `${nameOf(mon)}${isEggMon(mon) ? '' : ` ${lvText(mon)}`}` : null,
       'aria-label': mon ? `${nameOf(mon)}${isEggMon(mon) ? '' : ` ${lvText(mon)}`}${held ? `, ${held.nameKo}` : ''}` : '빈 슬롯',
       dataset: {
         pkDropArea: loc.area,
@@ -471,15 +502,15 @@ export function renderPCBox(
         pkSlot: loc.slotIdx,
         pkDrag: draggable ? '1' : null,
       },
-      onClick: (e) => tapSlot(loc, e.currentTarget),
+      onClick: (e) => tapSlot(loc, e.currentTarget, e.detail === 0),
     }, children);
   }
 
-  /** Held item of a slot: the yellow square, or the item itself while items are being sorted. */
+  /** Held item of a slot: the small party-menu mark, or the item itself while held items are being sorted. */
   function heldMark(mon) {
     const held = heldItemOf(db, mon);
     if (!held) return null;
-    return el('span', { className: 'pk-pcx-helddot', title: held.nameKo }, tool === 'items' ? [fluidSprite(itemImg(held, 24), 'pk-pcx-heldart')] : []);
+    return el('span', { className: 'pk-pcx-helddot', title: held.nameKo }, [tool === 'items' ? fluidSprite(itemImg(held, 24), 'pk-pcx-heldart') : ptHoldMark(held.nameKo)]);
   }
 
   function tileMarks(mon) {
@@ -487,74 +518,97 @@ export function renderPCBox(
     return on.length ? el('span', { className: 'pk-pcx-markdot' }, on.map(markArt)) : null;
   }
 
+  /** The drawer: six places in 2 × 3, the right column half a step lower. */
   function paintParty() {
     const party = getParty(rs);
+    partyEl.hidden = !drawer;
     partyEl.replaceChildren(
-      el('div', { className: 'pk-pcx-party-head' }, [
-        el('strong', { text: '지닌 포켓몬' }),
-        el('span', { text: `${party.length} / ${PARTY_CAPACITY}` }),
-      ]),
       el('div', { className: 'pk-pcx-party-slots' }, Array.from({ length: PARTY_CAPACITY }, (_, idx) => {
         const mon = party[idx] || null;
         const egg = isEggMon(mon);
-        return slotButton({ area: 'party', idx }, mon, 'pk-pcx-pslot', mon ? [
-          el('span', { className: 'pk-pcx-picon' }, [pcIcon(db, mon), egg ? null : ptShiny(mon), heldMark(mon)]),
-          el('span', { className: 'pk-pcx-pname', text: nameOf(mon) }),
-          egg ? null : el('span', { className: 'pk-pcx-plv' }, [lvText(mon), ptGender(mon.gender)]),
-          tool === 'items'
-            ? el('span', { className: 'pk-pcx-pitem', text: heldItemOf(db, mon)?.nameKo || '도구 없음' })
-            : egg ? null : ptHpBar(mon, { nums: false }),
-        ] : []);
+        return slotButton({ area: 'party', idx }, mon, 'pk-pcx-pslot', [
+          el('span', { className: 'pk-pcx-picon', style: { backgroundImage: SEAT_ART } }, mon ? [pcIcon(db, mon), egg ? null : ptShiny(mon), heldMark(mon)] : []),
+          mon ? el('span', { className: 'pk-pcx-ptext' }, [
+            el('span', { className: 'pk-pcx-pname', text: nameOf(mon) }),
+            tool === 'items'
+              ? el('span', { className: 'pk-pcx-pitem', text: heldItemOf(db, mon)?.nameKo || '도구 없음' })
+              : egg ? null : el('span', { className: 'pk-pcx-plv' }, [lvText(mon), ptGender(mon.gender)]),
+            egg || tool === 'items' ? null : ptHpBar(mon, { nums: false }),
+          ]) : null,
+        ]);
       })),
+      el('button', {
+        type: 'button',
+        className: 'pk-pcx-exit',
+        dataset: { pkPc: 'party-close' },
+        text: '그만두다',
+        onClick: () => setDrawer(false),
+      }),
     );
   }
 
-  function paintPills() {
+  /** A slanted key of the bottom bar. `end`: 'l' | 'm' | 'r' decides which sides slant. */
+  function barKey(id, end, label, onClick, { cls = '', ...props } = {}) {
+    return el('button', {
+      type: 'button',
+      className: `pk-pcx-key is-${end} ${cls}`,
+      onClick,
+      ...props,
+      dataset: { pkPc: id, ...props.dataset },
+    }, label);
+  }
+
+  function paintBar() {
     const isBank = mode === 'bank';
-    pillsEl.hidden = isBank;
-    searchEl.hidden = isBank || !filterOpen;
-    if (isBank) return;
-    const on = hasFilter();
-    pillsEl.replaceChildren(
-      el('div', { className: 'pk-pcx-pillwrap' }, [
-        el('button', {
-          type: 'button',
-          className: `pk-pcx-pill ${subPanel === 'sort' ? 'is-open' : ''}`,
-          'aria-expanded': String(subPanel === 'sort'),
-          'aria-haspopup': 'true',
-          dataset: { pkPc: 'sort' },
-          onClick: () => toggleSub('sort'),
-        }, ['정렬', el('span', { 'aria-hidden': 'true', text: '▾' })]),
-        subPanel === 'sort' ? el('div', { className: 'pk-pcx-sortmenu', role: 'menu' }, PC_SORTS.map(([id, label]) => el('button', {
-          type: 'button',
-          role: 'menuitem',
-          className: id === pcMemory.sort ? 'is-on' : '',
-          dataset: { pkPcSort: id },
-          text: label,
-          onClick: () => {
-            const res = sortBox(rs, boxIdx, id, db);
-            if (!res.ok) {
-              refuse(res.reason);
-              return;
-            }
-            subPanel = null;
-            pcMemory.sort = id;
-            commit(`${boxName(boxIdx)} — ${withJosa(label, '으로', '로')} 정렬했어요.`);
-          },
-        }))) : null,
+    const on = !isBank && hasFilter();
+    const focused = barEl.contains(document.activeElement) ? document.activeElement.dataset.pkPc : '';
+    barEl.replaceChildren(
+      barKey('party', 'l', [ptBall(drawer), '지닌 포켓몬', el('span', { className: 'pk-pcx-partyn', text: `(${getParty(rs).length}/${PARTY_CAPACITY})` })], () => setDrawer(!drawer), {
+        cls: `is-party ${drawer ? 'is-on' : ''}`,
+        'aria-expanded': String(drawer),
+        dataset: { pkDropArea: 'partybtn' },
+      }),
+      el('div', { className: 'pk-pcx-tools' }, [
+        barKey('boxes', 'm', '박스 일람', () => toggleSub('boxes'), { cls: subPanel === 'boxes' ? 'is-on' : '', disabled: isBank, 'aria-pressed': String(subPanel === 'boxes') }),
+        barKey('multi', 'm', '다중 선택', () => setTool('multi'), { cls: tool === 'multi' ? 'is-on' : '', disabled: isBank, 'aria-pressed': String(tool === 'multi') }),
+        barKey('sort', 'm', '정렬', () => toggleSub('sort'), { cls: subPanel === 'sort' ? 'is-on' : '', disabled: isBank, 'aria-expanded': String(subPanel === 'sort'), 'aria-haspopup': 'menu' }),
+        barKey('filter', 'm', ['검색', on ? el('b', { text: String(found?.total ?? 0) }) : null], toggleSearch, { cls: filterOpen ? 'is-on' : '', disabled: isBank, 'aria-expanded': String(filterOpen) }),
       ]),
-      el('button', {
-        type: 'button',
-        className: `pk-pcx-pill ${on ? 'is-on' : ''} ${filterOpen ? 'is-open' : ''}`,
-        'aria-expanded': String(filterOpen),
-        dataset: { pkPc: 'filter' },
-        onClick: () => {
-          filterOpen = !filterOpen;
-          paintPills();
-          if (filterOpen) searchInput.focus({ preventScroll: true });
-        },
-      }, ['필터', on ? el('b', { text: String(found?.total ?? 0) }) : null]),
+      barKey('close', 'r', '닫기', closePC, { cls: 'is-close' }),
     );
+    if (focused) barEl.querySelector(`[data-pk-pc="${focused}"]`)?.focus({ preventScroll: true });
+  }
+
+  function paintSort() {
+    sortEl.hidden = subPanel !== 'sort' || mode === 'bank';
+    if (sortEl.hidden) {
+      sortEl.replaceChildren();
+      return;
+    }
+    sortEl.replaceChildren(...PC_SORTS.map(([id, label]) => menuItem(label, () => {
+      const res = sortBox(rs, boxIdx, id, db);
+      if (!res.ok) {
+        refuse(res.reason);
+        return;
+      }
+      subPanel = null;
+      pcMemory.sort = id;
+      commit(`${boxName(boxIdx)} — ${withJosa(label, '으로', '로')} 정렬했어요.`);
+    }, { cls: id === pcMemory.sort ? 'is-on' : '', dataset: { pkPcSort: id } })));
+    placeFloat(sortEl, barEl.querySelector('[data-pk-pc="sort"]'), true);
+  }
+
+  /** What lies over the mode bar: the lifted Pokémon, the search, or the multi-select tools. */
+  function paintOver() {
+    holdEl.hidden = !lift;
+    searchEl.hidden = Boolean(lift) || !filterOpen || mode === 'bank';
+    multiEl.hidden = Boolean(lift) || tool !== 'multi' || !searchEl.hidden;
+    // The covered mode bar must not be reachable with the keyboard.
+    for (const part of [modesEl, tabsEl]) part.inert = !(holdEl.hidden && searchEl.hidden && multiEl.hidden);
+    holdEl.replaceChildren(...(lift ? [
+      ptMessage(`${withJosa(nameOf(lift), '을', '를')} 어디로 옮길까요?`, { dataset: { pkPc: 'hold-msg' } }),
+      ptButton('그만두다', { dataset: { pkPc: 'hold-cancel' }, onClick: () => setLift(null) }),
+    ] : []));
   }
 
   function navButton(dir) {
@@ -576,7 +630,7 @@ export function renderPCBox(
         bankPage = (bankPage + dir + pages) % pages;
         refresh();
       },
-    }, [dir < 0 ? '◀' : '▶', hits ? el('span', { className: 'pk-pcx-hit', text: String(hits) }) : null]);
+    }, [el('span', { className: 'pk-pcx-arrow', 'aria-hidden': 'true', text: dir < 0 ? '◀' : '▶' }), hits ? el('span', { className: 'pk-pcx-hit', text: String(hits) }) : null]);
   }
 
   function nameLabel() {
@@ -640,24 +694,16 @@ export function renderPCBox(
   }
 
   function paintNav() {
-    const isBank = mode === 'bank';
-    const plate = isBank
-      ? el('div', { className: 'pk-pcx-title' }, [nameLabel()])
-      : el('div', { className: 'pk-pcx-title', dataset: { pkDropArea: 'nav', pkBox: boxIdx } }, [
-        nameLabel(),
-        el('span', { className: 'pk-pcx-boxn', text: `${usedIn(boxIdx)}/${PC_BOX_CAPACITY}` }),
-      ]);
-    navEl.replaceChildren(...[
+    navEl.replaceChildren(
       navButton(-1),
-      plate,
+      mode === 'bank'
+        ? el('div', { className: 'pk-pcx-title' }, [nameLabel()])
+        : el('div', { className: 'pk-pcx-title', dataset: { pkDropArea: 'nav', pkBox: boxIdx } }, [
+          nameLabel(),
+          el('span', { className: 'pk-pcx-boxn', text: `${usedIn(boxIdx)}/${PC_BOX_CAPACITY}` }),
+        ]),
       navButton(1),
-      isBank ? null : ptButton('박스 일람', {
-        cls: `pk-pcx-tool ${subPanel === 'boxes' ? 'is-on' : ''}`,
-        'aria-pressed': String(subPanel === 'boxes'),
-        dataset: { pkPc: 'boxes' },
-        onClick: () => toggleSub('boxes'),
-      }),
-    ].filter(Boolean));
+    );
   }
 
   /** Miniature of a box: one dot per Pokémon in its type colour (an egg stays cream). */
@@ -665,9 +711,9 @@ export function renderPCBox(
     const dots = boxes()[i].flatMap((mon, slot) => {
       if (!mon) return [];
       const color = isEggMon(mon) ? '#f8f0c8' : TYPE_COLORS[getSpecies(db, monKey(mon))?.types?.[0]] || '#8a8d82';
-      return [`linear-gradient(${color} 0 0) ${(slot % 6) * 5 + 1}px ${Math.floor(slot / 6) * 5 + 1}px / 4px 4px no-repeat`];
+      return [`linear-gradient(${color} 0 0) calc(var(--u) * ${(slot % 6) * 5 + 1}) calc(var(--u) * ${Math.floor(slot / 6) * 5 + 1}) / calc(var(--u) * 4) calc(var(--u) * 4) no-repeat`];
     });
-    return el('span', { className: 'pk-pcx-boxmap', 'aria-hidden': 'true', style: { background: [...dots, '#d8ecf4'].join(', ') } });
+    return el('span', { className: 'pk-pcx-boxmap', 'aria-hidden': 'true', style: { background: [...dots, '#dee7ef'].join(', ') } });
   }
 
   function paintSub() {
@@ -676,7 +722,7 @@ export function renderPCBox(
       subEl.replaceChildren();
       return;
     }
-    subEl.replaceChildren(el('div', { className: 'pk-pcx-boxes', role: 'group', 'aria-label': '박스 일람' }, boxes().map((_, i) => {
+    subEl.replaceChildren(el('div', { className: 'pk-pcx-boxtag', text: boxName(boxIdx) }), el('div', { className: 'pk-pcx-boxes', role: 'group', 'aria-label': '박스 일람' }, boxes().map((_, i) => {
       const used = usedIn(i);
       const hits = found?.counts[i] || 0;
       return el('button', {
@@ -705,7 +751,6 @@ export function renderPCBox(
         isEggMon(mon) ? null : ptShiny(mon),
         tileMarks(mon),
         heldMark(mon),
-        isEggMon(mon) ? null : el('span', { className: 'pk-pcx-lv', text: `${mon.level || 1}` }),
       ] : []);
     }));
   }
@@ -716,16 +761,29 @@ export function renderPCBox(
     for (const node of backdrop.querySelectorAll('.pk-pcx-slot, .pk-pcx-pslot')) {
       const mon = monAt(locOf(node));
       node.classList.toggle('is-selected', Boolean(mon) && tool !== 'multi' && mon === selected);
+      node.classList.toggle('is-lifted', Boolean(mon) && mon === lift);
       node.classList.toggle('is-picked', Boolean(mon) && (picked.has(mon) || carry?.mon === mon));
       if (!node.classList.contains('pk-pcx-slot')) continue;
       node.classList.toggle('is-match', Boolean(hits && mon && hits.has(mon)));
       node.classList.toggle('is-miss', Boolean(hits && mon && !hits.has(mon)));
     }
+    paintCarry();
+    placeHand();
   }
 
-  function tapSlot(loc, node) {
+  function tapSlot(loc, node, byKey = false) {
     const mon = monAt(loc);
-    if (!mon) return;
+    handLoc = loc;
+    if (lift) {
+      // Put down where it came from, on an empty place, or in exchange for who is there.
+      if (mon === lift) setLift(null);
+      else if (loc.area !== 'bank') moveMon(locate(lift), loc, node);
+      return;
+    }
+    if (!mon) {
+      placeHand();
+      return;
+    }
     selected = mon;
     if (tool === 'items') {
       if (carry && carry.mon !== mon) {
@@ -734,15 +792,196 @@ export function renderPCBox(
       }
       carry = !carry && mon.heldItem ? { slug: mon.heldItem, mon } : null;
       paintItems();
-    } else if (tool === 'multi' && loc.area === 'box') {
-      if (picked.has(mon)) picked.delete(mon);
-      else picked.add(mon);
-      paintMulti();
+    } else if (tool === 'multi') {
+      if (loc.area === 'box') {
+        if (picked.has(mon)) picked.delete(mon);
+        else picked.add(mon);
+        paintMulti();
+      }
+    } else if (menuShutFor !== mon) {
+      menu = { mon, page: 'root' };
     }
-    givingItem = false;
     paintMarks();
     paintDetail();
+    paintMenu(byKey);
   }
+
+  // --- glove -----------------------------------------------------------------
+
+  function slotNode(loc) {
+    if (!loc) return null;
+    if (loc.area === 'party') return drawer ? partyEl.querySelector(`[data-pk-idx="${loc.idx}"]`) : null;
+    if (loc.area === 'bank') return gridEl.querySelector(`[data-pk-idx="${loc.idx}"]`);
+    return mode !== 'bank' && loc.boxIdx === boxIdx ? gridEl.querySelector(`[data-pk-slot="${loc.slotIdx}"]`) : null;
+  }
+
+  /** Puts the glove on the hovered slot, else on the selection. It never takes part in the layout. */
+  function placeHand() {
+    // Turning the page keeps the glove on the same place of the new box.
+    if (handLoc?.area === 'box') handLoc = { ...handLoc, boxIdx };
+    const node = slotNode(handLoc) || slotNode(locate(lift || selected)) || (lift ? gridEl.firstElementChild : null);
+    handEl.hidden = !node;
+    if (!node) return;
+    const held = lift || (carry && tool === 'items' ? carry : null);
+    handEl.dataset.pkHand = held ? 'fist' : 'point';
+    const box = wrapEl.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    handEl.style.left = `${Math.round(r.left - box.left + r.width / 2)}px`;
+    handEl.style.top = `${Math.round(r.top - box.top + r.height * 0.36)}px`;
+  }
+
+  function paintCarry() {
+    if (lift) carryEl.replaceChildren(pcIcon(db, lift, 'pk-pcx-carrymon'));
+    else if (carry && tool === 'items') carryEl.replaceChildren(fluidSprite(itemImg(getItem(db, carry.slug), 32), 'pk-pcx-carryitem'));
+    else carryEl.replaceChildren();
+  }
+
+  function setLift(mon) {
+    lift = mon;
+    menu = null;
+    paintMenu();
+    paintOver();
+    paintMarks();
+  }
+
+  const hoverSlot = (ev) => {
+    const node = ev.target.closest?.('.pk-pcx-slot, .pk-pcx-pslot');
+    if (!node || menu) return;
+    handLoc = locOf(node);
+    placeHand();
+  };
+  for (const area of [gridEl, partyEl]) {
+    area.addEventListener('pointerover', hoverSlot);
+    area.addEventListener('focusin', hoverSlot);
+    area.addEventListener('pointerleave', (ev) => {
+      if (menu || lift || ev.pointerType === 'touch') return;
+      handLoc = null;
+      placeHand();
+    });
+  }
+  new ResizeObserver(() => {
+    placeHand();
+    if (menu) placeFloat(menuEl, slotNode(locate(menu.mon)));
+    if (!sortEl.hidden) placeFloat(sortEl, barEl.querySelector('[data-pk-pc="sort"]'), true);
+  }).observe(wrapEl);
+
+  // --- menu of a Pokémon ------------------------------------------------------
+
+  function menuItem(label, onClick, { cls = '', ...props } = {}) {
+    return el('button', { type: 'button', role: 'menuitem', className: `pk-pcx-menuitem ${cls}`, text: label, onClick, ...props });
+  }
+
+  /** Beside `anchor` (or above it), inside the part of the window that is on screen. */
+  function placeFloat(node, anchor, above = false) {
+    const box = wrapEl.getBoundingClientRect();
+    const view = body.getBoundingClientRect();
+    if (!box.width) return;
+    const a = (anchor || boxEl).getBoundingClientRect();
+    const min = { x: Math.max(box.left, view.left) + 3, y: Math.max(box.top, view.top) + 3 };
+    const max = { x: Math.min(box.right, view.right) - 3, y: Math.min(box.bottom, view.bottom) - 3 };
+    node.style.maxHeight = `${Math.floor(max.y - min.y)}px`;
+    const w = node.offsetWidth;
+    const h = node.offsetHeight;
+    let x = above ? a.left : a.right + 2;
+    if (!above && x + w > max.x) x = a.left - w - 2 >= min.x ? a.left - w - 2 : max.x - w;
+    const y = above ? a.top - h - 4 : a.top + a.height / 4;
+    node.style.left = `${Math.round(Math.max(min.x, Math.min(x, max.x - w)) - box.left)}px`;
+    node.style.top = `${Math.round(Math.max(min.y, Math.min(y, max.y - h)) - box.top)}px`;
+  }
+
+  function closeMenu() {
+    if (!menu) return;
+    menu = null;
+    paintMenu();
+  }
+
+  function setMenuPage(page) {
+    menu.page = page;
+    paintMenu(true);
+  }
+
+  function rootMenu(mon, loc) {
+    const egg = isEggMon(mon);
+    const full = getParty(rs).length >= PARTY_CAPACITY;
+    const item = (id, label, run, props = {}) => menuItem(label, run, {
+      ...props,
+      // The preview already has the one `detail` button.
+      dataset: { pkPcMenu: id, pkPc: id === 'detail' ? null : id },
+    });
+    const summary = item('detail', '강함을 본다', () => {
+      closeMenu();
+      openDetailLayer(mon);
+    });
+    const cancel = item('cancel', '그만두다', closeMenu);
+    if (loc.area === 'bank') {
+      return [item('bank-withdraw', bankUnlocked ? '꺼내기' : '챔피언 클리어 후 꺼내기', () => withdrawBank(loc.idx), { disabled: !bankUnlocked }), summary, cancel];
+    }
+    const toBank = bankUnlocked && !egg ? item('bank-deposit', '전국 PC에 보관', () => depositBank(mon)) : null;
+    if (mode === 'bank') return [toBank, summary, cancel];
+    return [
+      item('lift', '이동한다', () => setLift(mon)),
+      summary,
+      loc.area === 'box'
+        ? item('withdraw', full ? '파티가 가득 참' : '파티로 꺼내기', () => moveMon(loc, { area: 'party', idx: getParty(rs).length }), { disabled: full })
+        : item('deposit', '박스로 보내기', () => moveToBox(loc, boxIdx, slotNode(loc))),
+      toBank,
+      egg ? null : item('give-item', '지닌 물건', () => setMenuPage('item')),
+      egg ? null : item('mark', '마킹', () => setMenuPage('mark')),
+      egg ? null : item('release', '놓아준다', () => {
+        closeMenu();
+        askRelease([mon]);
+      }),
+      cancel,
+    ];
+  }
+
+  function paintMenu(focus = false) {
+    const mon = menu?.mon;
+    const loc = locate(mon);
+    if (!loc) menu = null;
+    menuEl.hidden = !menu;
+    if (!menu) {
+      menuEl.replaceChildren();
+      return;
+    }
+    const back = () => menuItem('그만두다', () => setMenuPage('root'), { dataset: { pkPcMenu: 'back' } });
+    const pages = {
+      root: () => rootMenu(mon, loc),
+      item: () => [
+        el('strong', { className: 'pk-pcx-menuhead', text: heldItemOf(db, mon)?.nameKo || '지닌 물건 없음' }),
+        mon.heldItem ? menuItem('가방에 넣는다', () => takeItem(loc), { dataset: { pkPcMenu: 'take' } }) : null,
+        giveList(mon, loc),
+        back(),
+      ],
+      mark: () => [markBar(mon, loc), back()],
+    };
+    menuEl.dataset.pkPage = menu.page;
+    menuEl.setAttribute('aria-label', nameOf(mon));
+    menuEl.replaceChildren(...pages[menu.page]().filter(Boolean));
+    placeFloat(menuEl, slotNode(loc));
+    if (focus) menuEl.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  }
+
+  // ▲▼ walk through an open menu.
+  for (const list of [menuEl, sortEl]) {
+    list.addEventListener('keydown', (ev) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+      if (!step) return;
+      const items = [...list.querySelectorAll('button:not(:disabled)')];
+      items[(items.indexOf(document.activeElement) + step + items.length) % items.length]?.focus();
+      ev.preventDefault();
+      ev.stopPropagation();
+    });
+  }
+  // A press anywhere else closes what is open; the same slot does not open it again.
+  backdrop.addEventListener('pointerdown', (ev) => {
+    menuShutFor = null;
+    if (menu && !menuEl.contains(ev.target)) {
+      menuShutFor = menu.mon;
+      closeMenu();
+    }
+    if (subPanel === 'sort' && !ev.target.closest('.pk-pcx-sortmenu, [data-pk-pc="sort"]')) toggleSub('sort');
+  }, true);
 
   // --- item mode -------------------------------------------------------------
 
@@ -815,8 +1054,7 @@ export function renderPCBox(
   const multiSelect = el('select', { className: 'pk-input', 'aria-label': '옮길 박스', dataset: { pkPc: 'multi-target' } });
 
   function paintMulti() {
-    multiEl.hidden = tool !== 'multi';
-    if (multiEl.hidden) {
+    if (tool !== 'multi') {
       multiEl.replaceChildren();
       return;
     }
@@ -871,10 +1109,15 @@ export function renderPCBox(
   // --- moving ----------------------------------------------------------------
 
   function moveMon(from, to, node) {
+    const goes = getMonAt(rs, from);
+    const comes = getMonAt(rs, to);
+    if (from.area !== to.area && (from.area !== 'party' || comes || getParty(rs).length > 1)
+      && (from.area === 'party' ? strandsParty([goes], [comes]) : comes && strandsParty([comes], [goes]))) return refuse(STRAND_REASON, node);
     const res = moveOrSwapSlot(rs, from, to);
     if (!res.ok) return refuse(res.reason, node);
     if (res.action === 'none') return false;
     selected = res.mon;
+    lift = null;
     let msg = '';
     if (res.action === 'swap') msg = `${nameOf(res.mon)} ↔ ${nameOf(res.other)}`;
     else if (from.area !== res.to.area) {
@@ -917,6 +1160,25 @@ export function renderPCBox(
     refresh();
   }
 
+  const withdrawBank = (idx, node) => bankAction(() => onWithdrawBank?.(idx), '전국 PC에서 꺼냈어요!', node);
+  function depositBank(mon, node) {
+    const loc = locate(mon);
+    if (loc?.area === 'party' && getParty(rs).length > 1 && strandsParty([mon])) return refuse(STRAND_REASON, node);
+    bankAction(() => onDepositBank?.(loc.area === 'party' ? loc.idx : { source: 'box', boxIdx: loc.boxIdx, slotIdx: loc.slotIdx, mon }), '전국 PC에 보관했어요!', node);
+    return true;
+  }
+
+  /** Drops on the 지닌 포켓몬 key join the end of the party. */
+  function moveToParty(from, node) {
+    if (from.area === 'party') return false;
+    if (getParty(rs).length >= PARTY_CAPACITY) return refuse('파티가 가득 찼어요. 서랍에서 바꿀 포켓몬 위에 놓아 주세요.', node);
+    if (from.area === 'bank') {
+      withdrawBank(from.idx, node);
+      return true;
+    }
+    return moveMon(from, { area: 'party', idx: getParty(rs).length }, node);
+  }
+
   // The bag list scrolls along one axis by touch: a swipe along it scrolls, any other move or a short hold picks the item up.
   const HOLD_MS = 250;
   let swipe = null;
@@ -939,16 +1201,26 @@ export function renderPCBox(
       ? list.scrollWidth > list.clientWidth && swipe.dy < swipe.dx / 2
       : list.scrollHeight > list.clientHeight && swipe.dx < swipe.dy / 2;
   }
+  const fistOf = (id) => el('span', { className: 'pk-pcx-fist', dataset: { pkPcToolMode: id } });
   const dragItem = (slug, mon) => ({
     data: { kind: 'item', slug, mon },
-    ghost: [el('span', { className: 'pk-pcx-dragitem' }, [itemImg(getItem(db, slug), 36)])],
+    ghost: [el('span', { className: 'pk-pcx-dragitem' }, [itemImg(getItem(db, slug), 36)]), fistOf('items')],
   });
 
+  let dwell = 0;
+  /** The window scrolls under a drag only while some place to drop on is still out of sight. */
+  function pcScroller() {
+    const view = body.getBoundingClientRect();
+    const last = (drawer ? partyEl : barEl.firstElementChild).getBoundingClientRect();
+    return boxEl.getBoundingClientRect().top >= view.top && last.bottom <= view.bottom + 1 ? null : body;
+  }
+
   const dnd = attachDrag(backdrop, {
-    scroller: () => detail.card() || body,
+    scroller: () => detail.card() || pcScroller(),
     begin(node) {
       const moveDrag = beginMoveDrag(db, node);
       if (moveDrag !== undefined) return moveDrag;
+      if (lift) setLift(null);
       if (node.dataset.pkPcItem) return scrollsBag(node) ? null : dragItem(node.dataset.pkPcItem, null);
       const loc = locOf(node);
       const mon = monAt(loc);
@@ -957,12 +1229,22 @@ export function renderPCBox(
       const group = tool === 'multi' && picked.has(mon) && picked.size > 1;
       return {
         data: { loc, mon, kind: group ? 'group' : 'mon' },
-        ghost: [pcIcon(db, mon, 'pk-drag-sprite'), group ? el('span', { className: 'pk-drag-n', text: String(picked.size) }) : null],
+        ghost: [pcIcon(db, mon, 'pk-drag-sprite'), fistOf(tool), group ? el('span', { className: 'pk-drag-n', text: String(picked.size) }) : null],
       };
     },
     accepts(data, area) {
       const kind = area.dataset.pkDropArea;
       if (data.kind === 'move') return acceptsMoveDrop(data, area);
+      clearTimeout(dwell);
+      if (kind === 'partybtn') {
+        if (data.kind === 'group') return false;
+        if (!drawer) {
+          dwell = setTimeout(() => {
+            if (backdrop.classList.contains('is-dnd') && area.matches('.is-drop, .is-nodrop')) setDrawer(true);
+          }, DRAWER_DWELL_MS);
+        }
+        return data.kind === 'item' || (data.loc.area !== 'party' && getParty(rs).length < PARTY_CAPACITY);
+      }
       if (data.kind === 'item') {
         if (kind === 'bag') return Boolean(data.mon);
         const target = kind === 'party' || kind === 'box' ? monAt(locOf(area)) : null;
@@ -997,6 +1279,7 @@ export function renderPCBox(
         const target = Number(area.dataset.pkBox);
         return data.kind === 'group' ? movePicked(target, node) : moveToBox(from, target, node);
       }
+      if (kind === 'partybtn' && data.kind !== 'group') return moveToParty(from, node);
       if (data.kind === 'group') {
         if (kind !== 'box') return refuse('여러 마리는 박스로만 옮길 수 있어요.', node);
         return movePicked(Number(area.dataset.pkBox), node);
@@ -1004,8 +1287,8 @@ export function renderPCBox(
       const to = locOf(area);
       if (from.area === 'bank' || to.area === 'bank') {
         if (from.area === to.area) return false;
-        if (from.area === 'bank') bankAction(() => onWithdrawBank?.(from.idx), '전국 PC에서 꺼냈어요!', node);
-        else bankAction(() => onDepositBank?.(from.idx), '전국 PC에 보관했어요!', node);
+        if (from.area !== 'bank') return depositBank(data.mon, node);
+        withdrawBank(from.idx, node);
         return true;
       }
       return moveMon(from, to, node);
@@ -1019,6 +1302,10 @@ export function renderPCBox(
     if (!list.length) return;
     if (list.some((m) => locate(m).area === 'party') && getParty(rs).length <= 1) {
       refuse('파티에 최소 1마리는 남아 있어야 합니다.', partyEl);
+      return;
+    }
+    if (getParty(rs).length > 1 && strandsParty(list)) {
+      refuse(STRAND_REASON, partyEl);
       return;
     }
     const who = list.length === 1 ? `${nameOf(list[0])}${isEggMon(list[0]) ? '' : ` ${lvText(list[0])}`}` : `${list.length}마리`;
@@ -1093,55 +1380,14 @@ export function renderPCBox(
 
   // --- inspector -------------------------------------------------------------
 
-  function actionButton(id, text, onClick, { tone = '', disabled = false, pressed = null } = {}) {
-    return ptButton(text, { tone, cls: 'pk-pcx-act', disabled, 'aria-expanded': pressed === null ? null : String(pressed), dataset: { pkPc: id }, onClick });
+  function takeItem(loc) {
+    const res = takeHeldItem(rs, loc, { devMode });
+    if (res.ok) commit(`${withJosa(itemName(res.itemId), '을', '를')} 가방에 넣었어요.`);
+    else refuse(res.reason);
   }
 
-  function detailActions(mon, loc) {
-    const party = getParty(rs);
-    const detail = actionButton('detail', '상세 보기', () => openDetailLayer(mon));
-    if (loc.area === 'bank') {
-      return [detail, actionButton('bank-withdraw', bankUnlocked ? '꺼내기' : '챔피언 클리어 후 꺼내기',
-        () => bankAction(() => onWithdrawBank?.(loc.idx), '전국 PC에서 꺼냈어요!'),
-        { tone: 'main', disabled: !bankUnlocked })];
-    }
-    const toBank = bankUnlocked && !isEggMon(mon)
-      ? actionButton('bank-deposit', '전국 PC에 보관', () => bankAction(
-        () => onDepositBank?.(loc.area === 'party' ? loc.idx : { source: 'box', boxIdx: loc.boxIdx, slotIdx: loc.slotIdx, mon }),
-        '전국 PC에 보관했어요!',
-      ))
-      : null;
-    if (mode === 'bank') return [detail, toBank];
-    if (isEggMon(mon)) {
-      return [
-        detail,
-        loc.area === 'box'
-          ? actionButton('withdraw', party.length < PARTY_CAPACITY ? '파티로 꺼내기' : '파티가 가득 참',
-            () => moveMon(loc, { area: 'party', idx: party.length }),
-            { tone: 'main', disabled: party.length >= PARTY_CAPACITY })
-          : actionButton('deposit', '박스로 보내기', () => moveToBox(loc, boxIdx), { tone: 'main' }),
-      ];
-    }
-    return [
-      detail,
-      loc.area === 'box'
-        ? actionButton('withdraw', party.length < PARTY_CAPACITY ? '파티로 꺼내기' : '파티가 가득 참',
-          () => moveMon(loc, { area: 'party', idx: party.length }),
-          { tone: 'main', disabled: party.length >= PARTY_CAPACITY })
-        : actionButton('deposit', '박스로 보내기', () => moveToBox(loc, boxIdx), { tone: 'main' }),
-      actionButton('give-item', givingItem ? '도구 닫기' : '도구', () => {
-        givingItem = !givingItem;
-        paintDetail();
-      }, { pressed: givingItem }),
-      actionButton('remind', '기술 떠올리기', () => openDetailLayer(mon, { remind: true }), { disabled: !getLearnablePastMoves(db, mon).length }),
-      actionButton('release', '놓아주기', () => askRelease([mon]), { tone: 'warn' }),
-      toBank,
-    ];
-  }
-
-  /** `도구`: the bag's holdable items for the selected Pokémon. */
-  function giveSection(mon, loc) {
-    if (!givingItem || loc.area === 'bank' || tool === 'items') return null;
+  /** The bag's holdable items for one Pokémon. */
+  function giveList(mon, loc) {
     const entries = holdableBagItems(db, rs);
     return el('div', { className: 'pk-pcx-bag pk-pt-scroll' }, entries.length
       ? entries.map(({ slug, cnt, item }) => el('button', {
@@ -1155,7 +1401,6 @@ export function renderPCBox(
             refuse(res.reason);
             return;
           }
-          givingItem = false;
           commit(`${nameOf(mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 했어요.`);
         },
       }, [itemImg(item, 24), el('span', { className: 'pk-pcx-bagname', text: item.nameKo }), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]))
@@ -1178,6 +1423,7 @@ export function renderPCBox(
         e.currentTarget.classList.toggle('is-on', res.markings[i]);
         e.currentTarget.setAttribute('aria-pressed', String(res.markings[i]));
         onChange?.();
+        if (menu) paintDetail();
         if (loc.area === 'box' && loc.boxIdx === boxIdx && mode !== 'bank') {
           paintGrid();
           paintMarks();
@@ -1187,91 +1433,86 @@ export function renderPCBox(
     }, [markArt(i)])));
   }
 
-  /** Held item line of the preview, with `빼기` where the save may be changed. */
-  function heldFact(mon, loc) {
-    const held = heldItemOf(db, mon);
-    return [
-      held ? itemImg(held, 20) : null,
-      el('span', { title: held?.effectKo || null, text: held?.nameKo || '없음' }),
-      held && loc.area !== 'bank' ? el('button', {
-        type: 'button',
-        className: 'pk-pcx-take',
-        dataset: { pkPc: 'take-item' },
-        text: '빼기',
-        onClick: () => {
-          const res = takeHeldItem(rs, loc, { devMode });
-          if (res.ok) commit(`${withJosa(itemName(res.itemId), '을', '를')} 가방에 넣었어요.`);
-          else refuse(res.reason);
-        },
-      }) : null,
-    ];
-  }
-
+  /** Left side: name plate, checkered stage, facts, the held item's window and 강함을 본다. */
   function paintDetail() {
     const mon = selected;
     const loc = locate(mon);
     if (!mon || !loc) {
-      detailEl.replaceChildren(el('div', { className: 'pk-pcx-card' }, [
-        el('div', { className: 'pk-pcx-card-empty', text: '포켓몬을 선택하면 정보가 표시돼요.' }),
+      detailEl.replaceChildren(el('div', { className: 'pk-pcx-card is-none' }, [
+        el('div', { className: 'pk-pcx-plate' }),
+        el('div', { className: 'pk-pcx-stage' }),
+        el('div', { className: 'pk-pcx-slate' }, [el('p', { className: 'pk-pcx-eggline', text: '포켓몬을 선택하면 정보가 표시돼요.' })]),
       ]));
       return;
     }
-    const keepScroll = detailEl.querySelector('.pk-pcx-bag')?.scrollTop || 0;
     const egg = isEggMon(mon);
     const sp = getSpecies(db, monKey(mon));
     const ability = getAbility(db, mon.ability || sp?.abilities?.[0]);
+    const held = heldItemOf(db, mon);
     const fact = (label, children) => el('div', { className: 'pk-pcx-fact' }, [el('span', { text: label }), el('strong', {}, children)]);
-    const actions = detailActions(mon, loc).filter(Boolean);
 
     detailEl.replaceChildren(el('div', { className: `pk-pcx-card ${egg ? 'is-egg' : ''}`, dataset: { pkPcDetail: loc.area, pkEgg: egg ? '1' : null } }, [
       el('div', { className: 'pk-pcx-plate' }, [
-        el('div', { className: 'pk-pcx-plate-line' }, [
+        el('div', { className: 'pk-pcx-nameline' }, [
           ptBall(true),
           el('strong', { className: 'pk-pcx-monname', text: nameOf(mon) }),
           ...(egg ? [] : [ptGender(mon.gender), ptShiny(mon), ptStatus(monHp(mon).cur > 0 ? mon.status : 'fnt')]),
         ]),
-        el('div', { className: 'pk-pcx-plate-line' }, [
-          egg ? null : el('span', { className: 'pk-pcx-ilv', text: lvText(mon) }),
-          !egg && mon.nickname && sp?.nameKo && sp.nameKo !== mon.nickname ? el('span', { className: 'pk-pcx-species', text: sp.nameKo }) : null,
+        el('div', { className: 'pk-pcx-lvline' }, [
+          el('span', { className: 'pk-pcx-ilv', text: egg ? '' : lvText(mon) }),
           el('span', { className: 'pk-pcx-iwhere', text: whereOf(loc) }),
         ]),
       ]),
-      el('div', { className: 'pk-pcx-stage' }, [
-        fluidSprite(monSprite(db, mon, 'front', 80), 'pk-pcx-front'),
-        egg ? null : el('div', { className: 'pk-pcx-itypes' }, (sp?.types || []).map((t) => ptType(db, t))),
-      ]),
+      el('div', { className: 'pk-pcx-stage' }, [fluidSprite(monSprite(db, mon, 'front', 96), 'pk-pcx-front')]),
       el('div', { className: 'pk-pcx-slate' }, egg ? [
-        el('span', { className: 'pk-pcx-eggline', text: eggHatchLine(mon) }),
+        el('p', { className: 'pk-pcx-eggline', text: eggHatchLine(mon) }),
       ] : [
-        markBar(mon, loc),
-        fact('성격', [formatNature(db, statNature(mon))]),
+        el('div', { className: 'pk-pcx-fact is-kind' }, [
+          el('span', { className: 'pk-pcx-species', text: sp?.nameKo || nameOf(mon) }),
+          el('span', { className: 'pk-pcx-itypes' }, (sp?.types || []).map((t) => ptType(db, t))),
+        ]),
         fact('특성', [el('span', { title: ability?.descKo || null, text: ability?.nameKo || '-' })]),
-        fact('지닌 도구', heldFact(mon, loc)),
-        fact('노력치', [`EV ${evTotal(mon)}/${EV_TOTAL_MAX}`]),
+        fact('성격', [formatNature(db, statNature(mon))]),
+        markBar(mon, loc),
       ]),
-      actions.length ? el('div', { className: 'pk-pcx-actions' }, actions) : null,
-      ...(egg ? [] : [
-        giveSection(mon, loc),
-        evCard(db, mon),
-        moveList(db, mon, { canDrag: loc.area !== 'bank', variant: 'pc' }),
+      egg ? null : el('div', { className: 'pk-pcx-heldwin' }, [
+        held ? itemImg(held, 24) : null,
+        el('strong', { title: held?.effectKo || null, text: held?.nameKo || '지닌 물건 없음' }),
+        held && loc.area !== 'bank' ? el('button', {
+          type: 'button',
+          className: 'pk-pcx-take',
+          dataset: { pkPc: 'take-item' },
+          text: '빼기',
+          onClick: () => takeItem(loc),
+        }) : null,
       ]),
+      el('button', {
+        type: 'button',
+        className: 'pk-pcx-summary',
+        dataset: { pkPc: 'detail' },
+        text: '강함을 본다',
+        onClick: () => openDetailLayer(mon),
+      }),
     ]));
-    const bagList = detailEl.querySelector('.pk-pcx-bag');
-    if (bagList) bagList.scrollTop = keepScroll;
   }
 
   refresh();
 
-  // Escape steps back one layer at a time (drag → confirmation → detail → open list → picked-up item → mode) before closing.
+  // Escape steps back one layer at a time (drag → confirmation → detail → menu → lifted Pokémon → open list → search → picked-up item → mode → drawer) before closing.
   backdrop.pkEscape = () => {
     if (dnd.cancel()) return true;
     if (confirmClose) confirmClose();
     else if (detail.isOpen) closeDetailLayer();
+    else if (menu?.page === 'root') closeMenu();
+    else if (menu) setMenuPage('root');
+    else if (lift) setLift(null);
     else if (subPanel) toggleSub(subPanel);
+    else if (filterOpen) toggleSearch();
     else if (carry) {
       carry = null;
       refresh();
     } else if (tool !== 'move') setTool('move');
+    else if (drawer) setDrawer(false);
     else return false;
     return true;
   };

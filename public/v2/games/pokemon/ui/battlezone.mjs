@@ -158,7 +158,7 @@ export function createBattlezoneFeature(ctx) {
     paint();
     ctx.openModal(shell.backdrop);
     if (gift.length) {
-      shell.notice(gift.map((g) => `${db.items[g.slug].nameKo} ${g.qty}개`).join(', ') + '를 받았다!');
+      shell.notice(`${withJosa(gift.map((g) => `${db.items[g.slug].nameKo} ${g.qty}개`).join(', '), '을', '를')} 받았다!`);
       ctx.persist();
     }
   }

@@ -8,7 +8,7 @@ const db = Object.fromEntries(['pokedex', 'moves'].map(name =>
 test('기술머신은 구매와 학습 성공 시에만 돈과 수량을 차감한다', () => {
   const mon = { key: '133', moves: [] };
   const rs = { money: 2000, party: [mon], bag: {} };
-  expect(machineCatalog(db).size).toBe(128);
+  expect(machineCatalog(db).size).toBe(135);
   expect(buyMachine(db, rs, 'splash').ok).toBe(false);
   expect(teachMachine(db, rs, mon, 'dig').ok).toBe(false);
   expect(buyMachine(db, rs, 'dig').ok).toBe(true);

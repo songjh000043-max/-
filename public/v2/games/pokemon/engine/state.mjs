@@ -308,8 +308,10 @@ export function hasNationalDex(rs, devMode = false) {
 /**
  * Story layout revision of a save. 2 = Oreburgh City is its own stop before the mine.
  * 3 = roads 205, 208, 211, 212 and Mt. Coronet 1F are places of their own; Oak waits in Rowan's lab.
+ * 4 = Team Galactic's scenes in Jubilife, Veilstone, Pastoria and Celestic Town are stages of their own, the
+ * rival waits in the Survival Area, more grunts fight, and Gym Leaders hand out their TM.
  */
-export const STORY_REV = 3;
+export const STORY_REV = 4;
 
 export function createEmptyRegionState(regionId = 'sinnoh') {
   const isSinnoh = regionId === 'sinnoh';
@@ -387,13 +389,123 @@ function migrateStoryLayout(merged, raw) {
   merged.storyRev = STORY_REV;
   if (merged.stageId == null) return;
   if (rev < 2) splitOreburgh(merged);
-  splitOakScene(merged);
-  // Roads this save already travelled, back when they were skipped: known places from the start.
-  for (const [road, after] of Object.entries({
-    rt_route_205: 'ch03_valley_windworks', rt_mt_coronet_1f: 'ch05_route_206_207', rt_route_208: 'ch05_hearthome_intro',
-    rt_route_212: 'ch07_pastoria_gym', rt_route_211_east: 'ch08_celestic_ruins',
-  })) {
-    if (merged.completedStages.includes(after)) merged.stageProgressMemo[road] ??= createEmptyStageProgress();
+  if (rev < 3) {
+    splitOakScene(merged);
+    // Roads this save already travelled, back when they were skipped: known places from the start.
+    for (const [road, after] of Object.entries({
+      rt_route_205: 'ch03_valley_windworks', rt_mt_coronet_1f: 'ch05_route_206_207', rt_route_208: 'ch05_hearthome_intro',
+      rt_route_212: 'ch07_pastoria_gym', rt_route_211_east: 'ch08_celestic_ruins',
+    })) {
+      if (merged.completedStages.includes(after)) merged.stageProgressMemo[road] ??= createEmptyStageProgress();
+    }
+  }
+  splitGalacticScenes(merged);
+}
+
+/** Trainers that joined a stage in rev 4: `[count before, count now, how many of them stand in front]`. */
+const JOINED_TRAINERS = {
+  ch03_route_204: [5, 7, 0], ch03_valley_windworks: [2, 3, 1], ch09_iron_island: [5, 6, 0], ch10_lake_valor: [1, 3, 0],
+  ch10_lake_verity: [1, 4, 0], ch12_galactic_cyrus: [0, 3, 3], ch12_galactic_hq: [0, 2, 2], ch13_spear_pillar: [1, 3, 2],
+  pg_stark_mountain: [6, 7, 0],
+};
+
+/** The TM each Gym Leader hands out (rev 4). */
+const GYM_TMS = {
+  ch02_oreburgh_gym: 'stealth-rock', ch04_eterna_gym: 'grass-knot', ch05_hearthome_gym: 'shadow-claw', ch06_veilstone_gym: 'drain-punch',
+  ch07_pastoria_gym: 'brine', ch09_canalave_gym: 'flash-cannon', ch11_snowpoint_gym: 'avalanche', ch15_sunyshore_gym: 'charge-beam',
+};
+
+/** Rev 4. A scene the save already went through never comes back; one it stands in goes on from the same line. */
+function splitGalacticScenes(merged) {
+  const memo = merged.stageProgressMemo;
+  const done = (id) => merged.completedStages.includes(id);
+  const finish = (id) => { if (!done(id)) merged.completedStages.push(id); };
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const progressOf = (id) => (merged.stageId === id ? merged.stageProgress : memo[id]);
+  const fight = merged.activeBattle && !merged.activeBattle.outcome && !merged.activeBattle.rematch
+    && (merged.activeBattle.stageId ?? merged.stageId) === merged.stageId ? merged.activeBattle.kind : null;
+  const fighting = (id, ...kinds) => merged.stageId === id && kinds.includes(fight);
+
+  // Jubilife: the first visit ends with the quiz; the grunts come back once the Coal Badge is won.
+  const [city, north] = ['ch02_jubilife', 'ch03_jubilife_galactic'];
+  const walkedOn = merged.stageId === 'ch03_route_204' || memo.ch03_route_204 || done('ch03_route_204');
+  if (walkedOn) finish(north);
+  const first = progressOf(city);
+  if (first && !done(city) && num(first.dialogueIdx) > 16) {
+    if (fighting(city, 'trainer')) merged.activeBattle = null;
+    Object.assign(first, { dialogueIdx: 16, trainerIdx: 0, afterDialogueIdx: 0 });
+  }
+  const met = merged.metTrainers[city];
+  delete merged.metTrainers[city];
+  if (met && done(north)) merged.metTrainers[north] = [0];
+
+  // Veilstone and Pastoria: the second half of the gym's ending.
+  for (const [gym, next, gymLines, introLines, skipped, trainers] of [
+    ['ch06_veilstone_gym', 'ch06_veilstone_galactic', 5, 7, 1, 2],
+    ['ch07_pastoria_gym', 'ch07_pastoria_galactic', 4, 15, 0, 1],
+  ]) {
+    if (done(gym)) { finish(next); continue; }
+    const prog = progressOf(gym);
+    const line = num(prog?.afterDialogueIdx) - gymLines;
+    if (line < 0 || !prog) continue;
+    // The leader's last line is read once more: that is what hands out the badge.
+    prog.afterDialogueIdx = gymLines - 1;
+    if (line > 0) {
+      memo[next] = line < introLines + skipped ? { dialogueIdx: Math.min(line, introLines) }
+        : { dialogueIdx: introLines, trainerIdx: trainers, afterDialogueIdx: line - introLines - skipped };
+    }
+  }
+
+  // Celestic Town: the grunt at the ruins comes before the ruins themselves.
+  const [ruins, town] = ['ch08_celestic_ruins', 'ch08_celestic_town'];
+  const ruinsProg = progressOf(ruins);
+  if (done(ruins)) finish(town);
+  else if (ruinsProg) {
+    const line = num(ruinsProg.dialogueIdx);
+    if (line >= 10) {
+      finish(town);
+      if (fighting(ruins, 'trainer')) merged.activeBattle = null;
+      Object.assign(ruinsProg, { dialogueIdx: line - 10, trainerIdx: 0 });
+      if (ruinsProg.enteredAt === 11) ruinsProg.enteredAt = 1;
+    } else {
+      const moved = { ...createEmptyStageProgress(), dialogueIdx: Math.min(line, 8) };
+      if (ruinsProg.enteredAt === 6) moved.enteredAt = 6;
+      if (merged.stageId === ruins) {
+        merged.stageId = town;
+        merged.stageProgress = moved;
+      } else {
+        memo[town] = moved;
+        delete memo[ruins];
+      }
+    }
+  }
+  delete merged.metTrainers[ruins];
+
+  // Fight Area: Volkner and Flint first, Palmer afterwards; the rival's own battle is in the Survival Area.
+  const area = 'pg_fight_area';
+  delete merged.metTrainers[area];
+  const areaProg = progressOf(area);
+  if (areaProg && !done(area)) {
+    const line = num(areaProg.afterDialogueIdx);
+    if (areaProg.rivalDone || line > 0) Object.assign(areaProg, { trainerIdx: 2, afterDialogueIdx: 7 + Math.max(0, line - 2) });
+    else areaProg.trainerIdx = fighting(area, 'trainer', 'rival', 'boss') ? 1 : 0;
+    areaProg.dialogueIdx = Math.min(num(areaProg.dialogueIdx), 3);
+    areaProg.rivalDone = false;
+  }
+  if (done('pg_cynthia_rematch')) finish('pg_survival_rival');
+
+  for (const [id, [before, now, front]] of Object.entries(JOINED_TRAINERS)) {
+    if (merged.metTrainers[id]) merged.metTrainers[id] = merged.metTrainers[id].map((idx) => idx + front);
+    const prog = progressOf(id);
+    if (!prog) continue;
+    const idx = num(prog.trainerIdx);
+    const beaten = before > 0 && idx >= before;
+    if (beaten || done(id) || prog.bossDone || num(prog.afterDialogueIdx) > 0 || fighting(id, 'boss', 'wildBoss')) prog.trainerIdx = Math.max(now, idx);
+    else if (idx > 0 || fighting(id, 'trainer')) prog.trainerIdx = idx + front;
+  }
+
+  for (const [gym, move] of Object.entries(GYM_TMS)) {
+    if (done(gym)) merged.bag[`tm-${move}`] = num(merged.bag[`tm-${move}`]) + 1;
   }
 }
 

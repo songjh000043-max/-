@@ -11,6 +11,7 @@
   "ch02_oreburgh_city": "OREBURGH_CITY",
   "ch02_oreburgh_mine": "OREBURGH_MINE",
   "ch02_oreburgh_gym": "OREBURGH_CITY",
+  "ch03_jubilife_galactic": "JUBILIFE_CITY",
   "ch03_route_204": "ROUTE_204",
   "ch03_valley_windworks": "VALLEY_WINDWORKS",
   "ch04_eterna_forest": "ETERNA_FOREST",
@@ -22,9 +23,12 @@
   "ch06_route_209": "ROUTE_209",
   "ch06_route_210_215": "ROUTE_210",
   "ch06_veilstone_gym": "VEILSTONE_CITY",
+  "ch06_veilstone_galactic": "VEILSTONE_CITY",
   "ch07_route_214_213": "ROUTE_214",
   "ch07_pastoria_rival": "PASTORIA_CITY",
   "ch07_pastoria_gym": "PASTORIA_CITY",
+  "ch07_pastoria_galactic": "PASTORIA_CITY",
+  "ch08_celestic_town": "CELESTIC_TOWN",
   "ch08_celestic_ruins": "CELESTIC_TOWN",
   "ch09_route_218_canalave": "ROUTE_218",
   "ch09_canalave_gym": "CANALAVE_CITY",
@@ -51,6 +55,7 @@
   "ch17_champion_cynthia": "POKEMON_LEAGUE",
   "pg_fight_area": "FIGHT_AREA",
   "pg_stark_mountain": "STARK_MOUNTAIN",
+  "pg_survival_rival": "SURVIVAL_AREA",
   "pg_cynthia_rematch": "POKEMON_LEAGUE",
   "pg_uxie": "LAKE_ACUITY",
   "pg_mesprit": "LAKE_VERITY",
@@ -99,6 +104,7 @@
   "ch01_sandgem_lab": "sandgem",
   "ch02_jubilife": "jubilife",
   "ch02_oreburgh_gym": "oreburgh",
+  "ch03_jubilife_galactic": "jubilife",
   "ch03_route_204": "floaroma",
   "ch03_valley_windworks": "floaroma",
   "ch04_eterna_gym": "eterna",
@@ -107,9 +113,12 @@
   "ch05_hearthome_gym": "hearthome",
   "ch06_route_209": "solaceon",
   "ch06_veilstone_gym": "veilstone",
+  "ch06_veilstone_galactic": "veilstone",
   "ch12_galactic_hq": "veilstone",
   "ch07_pastoria_rival": "pastoria",
   "ch07_pastoria_gym": "pastoria",
+  "ch07_pastoria_galactic": "pastoria",
+  "ch08_celestic_town": "celestic",
   "ch08_celestic_ruins": "celestic",
   "ch09_canalave_gym": "canalave",
   "ch11_snowpoint_gym": "snowpoint",
@@ -174,7 +183,8 @@
     "lonely-mint"
    ],
    "stageIds": [
-    "ch02_jubilife"
+    "ch02_jubilife",
+    "ch03_jubilife_galactic"
    ]
   },
   {
@@ -295,7 +305,8 @@
    ],
    "stageIds": [
     "ch06_veilstone_gym",
-    "ch12_galactic_hq"
+    "ch12_galactic_hq",
+    "ch06_veilstone_galactic"
    ]
   },
   {
@@ -316,7 +327,8 @@
    ],
    "stageIds": [
     "ch07_pastoria_rival",
-    "ch07_pastoria_gym"
+    "ch07_pastoria_gym",
+    "ch07_pastoria_galactic"
    ]
   },
   {
@@ -334,6 +346,7 @@
     "careful-mint"
    ],
    "stageIds": [
+    "ch08_celestic_town",
     "ch08_celestic_ruins"
    ]
   },
@@ -617,7 +630,25 @@
     "unlock": {
      "requireBadgeCount": 1,
      "lockReasonKo": "배지 1개를 모으면 열려요"
-    }
+    },
+    "until": "ch02_oreburgh_gym"
+   },
+   {
+    "to": "ch03_jubilife_galactic",
+    "labelKo": "축복시티 북쪽",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null,
+    "after": "ch02_oreburgh_gym",
+    "until": "ch03_jubilife_galactic"
+   },
+   {
+    "to": "ch03_route_204",
+    "labelKo": "204번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null,
+    "after": "ch03_jubilife_galactic"
    },
    {
     "to": "ch09_route_218_canalave",
@@ -730,6 +761,24 @@
      "requireStageCleared": "ch05_route_206_207",
      "lockReasonKo": "206번도로 쪽에서 내려오면 열려요"
     }
+   }
+  ],
+  "ch03_jubilife_galactic": [
+   {
+    "to": "ch03_route_204",
+    "labelKo": "204번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch02_jubilife",
+    "labelKo": "축복시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
    }
   ],
   "ch03_route_204": [
@@ -1005,14 +1054,26 @@
     "unlock": null
    },
    {
+    "to": "ch08_celestic_town",
+    "labelKo": "봉신마을",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "ch07_pastoria_galactic",
+     "lockReasonKo": "난천에게 비전신약을 받으면 열려요"
+    },
+    "until": "ch08_celestic_town"
+   },
+   {
     "to": "ch08_celestic_ruins",
     "labelKo": "봉신마을",
     "direction": "north",
     "kind": "town",
     "unlock": {
-     "requireStageCleared": "ch07_pastoria_gym",
-     "lockReasonKo": "들판시티 관장에게 이기면 열려요"
-    }
+     "requireStageCleared": "ch07_pastoria_galactic",
+     "lockReasonKo": "난천에게 비전신약을 받으면 열려요"
+    },
+    "after": "ch08_celestic_town"
    }
   ],
   "ch06_veilstone_gym": [
@@ -1043,13 +1104,52 @@
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "until": "ch06_veilstone_gym"
+   },
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "214번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch06_veilstone_galactic",
+     "lockReasonKo": "갤럭시단 창고에 다녀오면 열려요"
+    },
+    "after": "ch06_veilstone_gym"
+   },
+   {
+    "to": "ch06_veilstone_galactic",
+    "labelKo": "갤럭시단 창고",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null,
+    "after": "ch06_veilstone_gym",
+    "until": "ch06_veilstone_galactic"
    },
    {
     "to": "ch06_route_210_215",
     "labelKo": "215번도로",
     "direction": "west",
     "kind": "route",
+    "unlock": null
+   }
+  ],
+  "ch06_veilstone_galactic": [
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "214번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch06_veilstone_gym",
+    "labelKo": "장막시티",
+    "direction": "back",
+    "kind": "town",
     "unlock": null
    }
   ],
@@ -1141,6 +1241,15 @@
   ],
   "ch07_pastoria_gym": [
    {
+    "to": "ch07_pastoria_galactic",
+    "labelKo": "대습초원 앞",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null,
+    "after": "ch07_pastoria_gym",
+    "until": "ch07_pastoria_galactic"
+   },
+   {
     "to": "ch07_route_214_213",
     "labelKo": "213번도로",
     "direction": "east",
@@ -1163,6 +1272,50 @@
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
+    }
+   }
+  ],
+  "ch07_pastoria_galactic": [
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "213번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch07_pastoria_gym",
+    "labelKo": "들판시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "ch08_celestic_town": [
+   {
+    "to": "ch08_celestic_ruins",
+    "labelKo": "봉신마을 유적",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch06_route_210_215",
+    "labelKo": "210번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_211_east",
+    "labelKo": "211번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch08_celestic_ruins",
+     "lockReasonKo": "봉신마을 유적을 둘러보면 열려요"
     }
    }
   ],
@@ -1836,6 +1989,15 @@
     "labelKo": "225번도로",
     "direction": "south",
     "kind": "route"
+   },
+   {
+    "to": "pg_survival_rival",
+    "labelKo": "용식과의 승부",
+    "direction": "forward",
+    "kind": "town",
+    "unlock": null,
+    "after": "pg_stark_mountain",
+    "until": "pg_survival_rival"
    }
   ],
   "bz_route_226": [
@@ -2117,11 +2279,20 @@
   ],
   "rt_route_211_east": [
    {
+    "to": "ch08_celestic_town",
+    "labelKo": "봉신마을",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null,
+    "until": "ch08_celestic_town"
+   },
+   {
     "to": "ch08_celestic_ruins",
     "labelKo": "봉신마을",
     "direction": "east",
     "kind": "town",
-    "unlock": null
+    "unlock": null,
+    "after": "ch08_celestic_town"
    },
    {
     "to": "rt_mt_coronet_1f",
@@ -2164,7 +2335,7 @@
      "id": "ch01_route_202_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2190,7 +2361,7 @@
      "id": "ch02_route_203_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2216,7 +2387,7 @@
      "id": "ch02_oreburgh_mine_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     },
     {
      "id": "ch02_oreburgh_mine_h2",
@@ -2248,7 +2419,7 @@
      "id": "ch03_route_204_h1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2274,7 +2445,7 @@
      "id": "ch03_valley_windworks_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2300,7 +2471,7 @@
      "id": "ch04_eterna_forest_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2326,7 +2497,7 @@
      "id": "ch04_galactic_eterna_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2352,7 +2523,7 @@
      "id": "ch05_route_206_207_h1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2378,7 +2549,7 @@
      "id": "ch06_route_209_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2404,7 +2575,7 @@
      "id": "ch06_route_210_215_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2430,7 +2601,7 @@
      "id": "ch07_route_214_213_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2456,7 +2627,7 @@
      "id": "ch07_pastoria_rival_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2482,7 +2653,7 @@
      "id": "ch08_celestic_ruins_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2508,7 +2679,7 @@
      "id": "ch09_route_218_canalave_h1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2534,7 +2705,7 @@
      "id": "ch09_iron_island_h1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     },
     {
      "id": "ch09_iron_island_h2",
@@ -2566,7 +2737,7 @@
      "id": "ch10_lake_valor_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2592,7 +2763,7 @@
      "id": "ch10_lake_verity_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2618,7 +2789,7 @@
      "id": "ch11_route_216_217_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2644,7 +2815,7 @@
      "id": "ch12_galactic_cyrus_h1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2670,7 +2841,7 @@
      "id": "ch12_galactic_hq_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2696,7 +2867,7 @@
      "id": "ch13_mt_coronet_climb_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2722,7 +2893,7 @@
      "id": "ch13_spear_pillar_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2748,7 +2919,7 @@
      "id": "ch14_distortion_cyrus_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2774,7 +2945,7 @@
      "id": "ch14_distortion_giratina_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2800,7 +2971,7 @@
      "id": "ch15_route_222_h1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2826,7 +2997,7 @@
      "id": "ch16_route_223_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2852,7 +3023,7 @@
      "id": "ch16_victory_road_h1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2878,7 +3049,7 @@
      "id": "bz_route_225_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2904,7 +3075,7 @@
      "id": "bz_route_226_h1",
      "item": "pearl",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2930,7 +3101,7 @@
      "id": "bz_route_227_h1",
      "item": "rare-bone",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2956,7 +3127,7 @@
      "id": "bz_route_228_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -2982,7 +3153,7 @@
      "id": "bz_route_229_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3008,7 +3179,7 @@
      "id": "bz_route_230_h1",
      "item": "pearl",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3034,7 +3205,7 @@
      "id": "bz_route_224_h1",
      "item": "heart-scale",
      "qty": 2,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3060,7 +3231,7 @@
      "id": "rt_route_205_h1",
      "item": "stardust",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3071,7 +3242,7 @@
      "id": "rt_mt_coronet_1f_h1",
      "item": "stardust",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3097,7 +3268,7 @@
      "id": "rt_route_208_h1",
      "item": "star-piece",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3116,7 +3287,7 @@
      "id": "rt_route_211_h1",
      "item": "calcium",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3135,7 +3306,7 @@
      "id": "rt_route_211_east_h1",
      "item": "dusk-stone",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   },
@@ -3161,7 +3332,7 @@
      "id": "rt_route_212_h1",
      "item": "heart-scale",
      "qty": 1,
-     "labelKo": "숨겨진 아이템"
+     "labelKo": "숨은 도구"
     }
    ]
   }
@@ -3709,6 +3880,7 @@
   "pg_canalave_sailor": "ch09_canalave_gym",
   "pg_canalave_dream": "ch09_canalave_gym",
   "pg_oak_letter": "ch01_sandgem_lab",
-  "pg_cynthia_rematch": "ch17_e4_aaron"
+  "pg_cynthia_rematch": "ch17_e4_aaron",
+  "pg_survival_rival": "bz_survival_area"
  }
 }

@@ -6,7 +6,6 @@
 import {
   createEmptyRegionState,
   depositToCrossRegionBank,
-  depositToPC,
   devAddMon,
   devJumpToStage,
   disableDevMode,
@@ -119,6 +118,7 @@ import {
   renderMoveLearnModal,
   renderMoveReminderModal,
   renderNameRaterModal,
+  renderBattleDetail,
   renderParty,
   renderPCBox,
   renderPokedex,
@@ -185,7 +185,10 @@ function loadDB() {
         return [key, await res.json()];
       }),
     );
-    return Object.fromEntries(entries);
+    const db = Object.fromEntries(entries);
+    // Species only trainers use: found by key, never listed (dex counts, eggs, habitats walk `species` itself).
+    Object.setPrototypeOf(db.pokedex.species, db.pokedex.trainerSpecies || Object.prototype);
+    return db;
   })().catch((err) => {
     cachedDbPromise = null;
     throw err;
@@ -297,7 +300,7 @@ export async function mount(host, api) {
       toast(text);
     }
   };
-  /** `○○을(를) 손에 넣었다!` (with `N개를` for more than one). */
+  /** `○○을 / ○○를 손에 넣었다!` (with `N개를` for more than one). */
   const gotItemLine = (nameKo, qty = 1, prefix = '') => `${prefix}${qty > 1 ? `${nameKo} ${qty}개를` : withJosa(nameKo, '을', '를')} 손에 넣었다!`;
 
   const world = () => db.world || null;
@@ -348,7 +351,7 @@ export async function mount(host, api) {
     }
     if (adv?.hiddenItem) {
       const hid = adv.hiddenItem;
-      announce(gotItemLine(hid.nameKo, hid.qty, '다우징 반응! 숨겨진 '), { item: hid.slug });
+      announce(gotItemLine(hid.nameKo, hid.qty, '다우징 반응! 숨은 도구 '), { item: hid.slug });
     }
   }
 
@@ -854,7 +857,7 @@ export async function mount(host, api) {
       announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
     }
     if (unlocked.hm) {
-      announce(`비전스킬 「${unlocked.hm.nameKo}」 해금! 이제 필드에서 쓸 수 있다!`);
+      announce(`비전기술 「${unlocked.hm.nameKo}」 해금! 이제 필드에서 쓸 수 있다!`);
     }
     if (unlocked.fly) {
       const fl = (db.rules.flyLocations || []).find((f) => f.id === unlocked.fly);
@@ -984,6 +987,7 @@ export async function mount(host, api) {
       onCenter: () => openCenter('heal'),
       onOpenMap: () => openMenu('map'),
       onBattleAction: handleBattleAction,
+      onShowMon: (mon) => openModal(renderBattleDetail(db, rs, mon, { onClose: closeModal })),
       onForfeit: featureOf(rs.activeBattle)?.onForfeit,
       onSetSubView: (sv) => {
         battleSubView = sv;
@@ -1216,7 +1220,7 @@ export async function mount(host, api) {
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
         nameKo: trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || stage.nameKo),
-        text: trainer?.intro || `${stage.nameKo} 승부가 준비되었습니다!`,
+        text: trainer?.intro || `${stage.nameKo} 승부가 시작된다!`,
         instant,
       });
       // The button names the battle it opens: a rival match or this stage's boss fight.
@@ -1242,7 +1246,7 @@ export async function mount(host, api) {
       stageUI.showSpeaker({
         sprite: sp?.sprites?.front || '',
         nameKo: '',
-        text: wb?.intro || `${withJosa(wb?.nameKo || '전설의 포켓몬', '이', '가')} 모습을 드러냈습니다!`,
+        text: wb?.intro || `${withJosa(wb?.nameKo || '전설의 포켓몬', '이', '가')} 모습을 드러냈다!`,
         instant,
       });
       renderControlsForCurrent('story', {
@@ -1680,7 +1684,7 @@ export async function mount(host, api) {
         || (opts.kind === 'wildBoss'
           ? `${withJosa(opts.wildMon?.nickname || '전설의 포켓몬', '이', '가')} 나타났다!`
           : opts.kind === 'wild'
-            ? `야생 ${withJosa(opts.wildMon?.nickname || '포켓몬', '이', '가')} 나타났다!`
+            ? `앗! 야생 ${withJosa(opts.wildMon?.nickname || '포켓몬', '이', '가')} 나타났다!`
             : `${withJosa(trainerLabel(opts.enemyTrainer, '트레이너'), '이', '가')} 승부를 걸어왔다!`);
       lastBattleText = introLine;
       const vb = toViewBattle(battle);
@@ -2721,15 +2725,6 @@ export async function mount(host, api) {
     if (menuId === 'party') {
       openModal(
         renderParty(db, rs, {
-          onSelectLead: async (idx) => {
-            if (idx <= 0 || idx >= rs.party.length) return;
-            const oldLead = rs.party[0]?.uid;
-            const [picked] = rs.party.splice(idx, 1);
-            rs.party.unshift(picked);
-            await afterRosterChange(rs, oldLead);
-            toast(`${withJosa(picked.nickname || '포켓몬', '이', '가')} 선두가 되었어요!`);
-            reopenIfOpen('party', () => openMenu('party'));
-          },
           onReorder: (from, to) => {
             const oldLead = rs.party[0]?.uid;
             const res = reorderParty(rs, from, to);
@@ -2740,16 +2735,6 @@ export async function mount(host, api) {
             const res = reorderMoves(rs, { area: 'party', idx }, from, to);
             if (res.ok) afterRosterChange(rs, rs.party[0]?.uid);
             return res;
-          },
-          onDepositPC: async (idx) => {
-            const oldLead = rs.party[0]?.uid;
-            const freeBox = rs.boxes.findIndex((box) => box.some((m) => !m));
-            const res = depositToPC(rs, idx, Math.max(0, freeBox));
-            toast(res.ok ? '박스로 보냈어요.' : res.reason);
-            if (res.ok) {
-              await afterRosterChange(rs, oldLead);
-              reopenIfOpen('party', () => openMenu('party'));
-            }
           },
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
           devMode: devOn(),

@@ -820,8 +820,19 @@ export function formatStoryText(text, regionState, db) {
   const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
   const rivalStarter = getSpecies(db, RIVAL_STARTER_KEY[starterKey])?.nameKo || '파트너';
   const values = { player, assistant, starter, rivalStarter, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
-  return str.replace(/\{(player|assistant|starter|rivalStarter|assistantSprite)\}/g, (_, key) => values[key]);
+  // A particle written right after a name (`{player}는`, `{player}잖아`) follows that name's 받침.
+  return str.replace(STORY_NAME_RE, (_, key, tail = '') => {
+    const pair = STORY_NAME_JOSA[tail];
+    return pair ? withJosa(values[key], pair[0], pair[1]) : values[key] + tail;
+  });
 }
+
+const STORY_NAME_JOSA = Object.freeze({
+  이: ['이', '가'], 가: ['이', '가'], 은: ['은', '는'], 는: ['은', '는'], 을: ['을', '를'], 를: ['을', '를'],
+  과: ['과', '와'], 와: ['과', '와'], 이랑: ['이랑', '랑'], 랑: ['이랑', '랑'],
+  잖아: ['이잖아', '잖아'], 구나: ['이구나', '구나'], 로군: ['이로군', '로군'],
+});
+const STORY_NAME_RE = /\{(player|assistant|starter|rivalStarter|assistantSprite)\}((?:이랑|[이가은는을를과와랑])(?![가-힣])|잖아|구나|로군)?/g;
 
 export function resolveStorySprite(sprite, regionState) {
   if (sprite === '{assistantSprite}') {
@@ -1131,7 +1142,7 @@ export function flyTo(db, regionState, flyId, mapInfo) {
     return { ok: true, flyId, locationKo: entry.nameKo, stage: getTownStageForFly(db, flyId) };
   }
   if (!hasHM(regionState, 'fly')) {
-    return { ok: false, reason: '비전스킬 「공중날기」가 필요해요. (장막시티 관장에게 이기면 열려요)' };
+    return { ok: false, reason: '비전기술 「공중날기」가 필요해요. (장막시티 갤럭시단 창고에서 받을 수 있어요)' };
   }
   if (!regionState?.visitedFlyIds?.includes(flyId)) {
     return { ok: false, reason: '아직 방문하지 않은 지역이에요.' };
@@ -1962,7 +1973,7 @@ export function rollHiddenRoadItem(db, world, regionState, stageId, rng = Math.r
   const slug = rng() < 0.5 ? 'oran-berry' : 'heart-scale';
   if (!db?.items?.[slug]) return null;
   addBagItem(rs, slug, 1);
-  return { id: null, slug, qty: 1, nameKo: db.items[slug].nameKo || slug, labelKo: '숨겨진 아이템', hidden: true, bonus: true };
+  return { id: null, slug, qty: 1, nameKo: db.items[slug].nameKo || slug, labelKo: '숨은 도구', hidden: true, bonus: true };
 }
 
 /**

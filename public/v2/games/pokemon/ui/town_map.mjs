@@ -191,7 +191,7 @@ export function createTownMapView({
   banner.dataset.pkFlyBanner = locked ? 'locked' : 'open';
   if (locked) {
     const text = h('span', 'pk-tmap-banner-text');
-    text.append(h('strong', '', '공중날기 잠김'), h('span', '', '장막시티 관장 자두에게 이기면 열려요'));
+    text.append(h('strong', '', '공중날기 잠김'), h('span', '', '장막시티 갤럭시단 창고에서 받을 수 있어요'));
     banner.append(lockIcon('pk-tmap-banner-ico'), text);
   } else {
     // 찌르호크, the Pokémon that carries you: the same small icon as in the party.
@@ -338,7 +338,7 @@ export function createTownMapView({
       btn.disabled = !ok;
       if (flyLocked) {
         btn.dataset.pkFlyLocked = '1';
-        btn.setAttribute('aria-label', '공중날기 잠김 — 장막시티 관장 자두에게 이기면 열려요');
+        btn.setAttribute('aria-label', '공중날기 잠김 — 장막시티 갤럭시단 창고에서 받을 수 있어요');
         btn.append(lockIcon(), h('span', '', '공중날기 잠김'));
       } else {
         btn.textContent = state === 'current' ? '지금 있는 곳'
