@@ -13,6 +13,9 @@ import {deviceId} from './points.mjs';
 export const IDLE_MS=300000,BEAT_CAP=1500,GOAL_MAX=24*3600000,ITEM_MAX=M.TIMER_ITEM_MAX;
 let key='v2:guest',cache=null,savedAt=0,last=0,touched=0,beating=0,src=null,paused=false,rev=0,stamped='',tNow=()=>performance.now(),wall=()=>Date.now();
 const pending=new Map(),mem=new Map(); // pending: 'day|deck id' → ms counted in this window since its last save · mem: the copy when the browser refuses to store it
+// 일시정지 is this device's own, per account, and stays on through a reload or another window (user 2026-12-23 '일시정지 새로고침해도 유지되게') — 'dc-timer-paused:<key>' is there only while it is on
+const PK=()=>'dc-timer-paused:'+key,wasPaused=()=>{try{return localStorage.getItem(PK())==='1'}catch{return false}},keepPaused=()=>{try{if(paused)localStorage.setItem(PK(),'1');else localStorage.removeItem(PK())}catch{}};
+paused=wasPaused();
 const K=()=>'dc-timer2:'+key,num=n=>Math.max(0,Math.round(Number(n)||0)),me=()=>deviceId().slice(0,7);
 const blank=()=>({v:1,goal:[0,0],order:[0,[]],items:{},log:{e:0,d:{}}});
 const sum=o=>{let n=0;for(const k in o)n+=o[k];return n};
@@ -34,7 +37,7 @@ function load(){if(!cache){cache=read();for(const [k,d] of pending){const i=k.in
 // puts this window's unsaved seconds on top, then the change (2026-12-23 review: a window that was studying wrote its old copy back over the other's change).
 function commit(fn){cache=null;const w=load();fn?.(w);cache=M.timerDoc(w,wall())||blank();put(JSON.stringify(cache));pending.clear();savedAt=tNow();rev++;return cache}
 export function flush(){if(pending.size)commit()}
-export function setAccount(k){flush();k=k||'v2:guest';if(k===key)return;key=k;cache=null;pending.clear();paused=false;stamped=''}
+export function setAccount(k){flush();k=k||'v2:guest';if(k===key)return;key=k;cache=null;pending.clear();paused=wasPaused();stamped=''}
 
 // ── between devices ──
 const text=d=>JSON.stringify(M.timerDoc(d,wall()));
@@ -98,29 +101,37 @@ export function beat(force=false){const t=tNow(),dt=Math.min(Math.max(0,t-last),
 export function touch(){touched=tNow()}
 // 일시정지: nothing is counted until it is taken off again (this window only — a new visit starts running). The seconds up to the press are kept.
 export const isPaused=()=>paused;
-export function pause(on=!paused){beat();paused=!!on;last=touched=tNow();flush();paintTag();return paused}
+export function pause(on=!paused){beat();paused=!!on;keepPaused();last=touched=tNow();flush();paintTag();return paused}
 // current(): the id of the deck being studied right now, or null. test: {now} replaces the clock (no interval, no listeners), {date} the calendar.
 export function startClock(current,{now=null,date=null}={}){src=current;onDeck=null;if(now)tNow=now;if(date)wall=date;last=touched=savedAt=tNow();if(beating||now||typeof setInterval!=='function'||typeof addEventListener!=='function')return;
  beating=setInterval(beat,1000);for(const t of ['pointerdown','keydown','wheel'])addEventListener(t,touch,{capture:true,passive:true});
  addEventListener('pagehide',()=>{beat(true);flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden){beat(true);flush()}else last=tNow()});
- addEventListener('storage',e=>{if(e.key!==K())return;if(pending.size)commit();else{cache=null;rev++}})} // another window changed the list: this one goes on from there
+ addEventListener('storage',e=>{if(e.key===PK()){beat();paused=wasPaused();last=touched=tNow();paintTag();return}if(e.key!==K())return;if(pending.size)commit();else{cache=null;rev++}})} // another window changed the list: this one goes on from there
 
 // ── study screen ──
 const deckOfCard=(ctx,s)=>ctx.state.cards.find(c=>c.id===s?.ids?.[s.i])?.deckId||null;
 // The deck whose time runs now: the card on the study screen belongs to it. Nothing while the run is finished, in the tutorial's practice library, or off the study screen.
 export function studying(ctx){const s=ctx.session;if(ctx.route!=='study'||!s||s.complete||ctx.sandbox)return null;return s.deckId||deckOfCard(ctx,s)}
-const tagText=(x,avg)=>'<b>'+clock(x.ms)+'</b>'+(avg?'<small> / '+clock(avg)+'</small>':'');
+// what is left, counting down: 5:00 → 4:59 … 0:00, then past it +0:01 (the second is shown until it is used up, so a fresh 5분 reads 5:00)
+export const down=v=>v>0?clock(Math.ceil(v/1000)*1000):v<=-1000?'+'+clock(-v):'0:00';
+// With a 목표 시간 the study screen counts down (user 2026-12-23 '실시간으로 줄어드는 시간이 … 학습 하는 중간에도 보이도록'): 이 덱 = what is left of this deck's share
+// (한 덱당 평균 − its time), 전체 = what is left of the whole goal. Without a goal there is nothing to count down from: the deck's time so far, counting up.
+const tagParts=(x,p)=>p.avg?[['st-deck',p.avg-x.ms,'이 덱 '],['st-all',p.left,'전체 ']]:[['st-deck',null,'']];
+const tagText=(x,p)=>tagParts(x,p).map(([c,v,l])=>'<span class="'+c+(v!==null&&v<=-1000?' over':'')+'">'+(l?'<i>'+l+'</i>':'')+'<b>'+(v===null?clock(x.ms):down(v))+'</b></span>').join('');
+let tagCtx=null;
 const pauseTip=()=>paused?'타이머 멈춤 · 눌러서 다시 재기':'타이머 일시정지';
-// Beside the deck name while a listed deck is studied: [⏸][its time so far / 한 덱당 평균]. ⏸ stops and starts the timer; the time opens the 타이머 page (the card only waits).
-export function timerTag(ctx,s=ctx.session){if(!s||s.complete||ctx.sandbox)return '';const id=s.deckId||deckOfCard(ctx,s),x=id?entry(id):null;if(!x)return '';const p=plan(live(ctx));
- return '<span class="study-timer'+(p.avg&&x.ms>p.avg?' over':'')+(paused?' is-paused':'')+'" data-timer-id="'+esc(id)+'"><button type="button" class="st-pause" data-action="timer-pause" aria-pressed="'+paused+'" title="'+pauseTip()+'" aria-label="'+pauseTip()+'">'+icon(paused?'play':'pause')+'</button>'
-  +'<button type="button" class="st-open" data-action="timer-open" title="타이머 — 이 덱을 본 시간'+(p.avg?' / 한 덱당 평균':'')+' · 누르면 타이머로" aria-label="타이머 '+span(x.ms)+(p.avg?', 한 덱당 평균 '+span(p.avg):'')+'"><span class="st-time" data-avg="'+Math.round(p.avg)+'">'+tagText(x,p.avg)+'</span></button></span>'}
+// Beside the deck name while a listed deck is studied: [⏸][이 덱 4:32 · 전체 44:32] (no goal: its time so far). ⏸ stops and starts the timer; the time opens the 타이머 page (the card only waits).
+export function timerTag(ctx,s=ctx.session){if(!s||s.complete||ctx.sandbox)return '';const id=s.deckId||deckOfCard(ctx,s),x=id?entry(id):null;if(!x)return '';tagCtx=ctx;const p=plan(live(ctx));
+ return '<span class="study-timer'+(p.avg?' has-goal':'')+(paused?' is-paused':'')+'" data-timer-id="'+esc(id)+'"><button type="button" class="st-pause" data-action="timer-pause" aria-pressed="'+paused+'" title="'+pauseTip()+'" aria-label="'+pauseTip()+'">'+icon(paused?'play':'pause')+'</button>'
+  +'<button type="button" class="st-open" data-action="timer-open" title="'+(p.avg?'타이머 — 이 덱에 남은 시간 (한 덱당 평균 '+span(p.avg)+' 중) · 목표 시간 전체에서 남은 시간':'타이머 — 이 덱을 본 시간')+' · 누르면 타이머로" aria-label="타이머'+(p.avg?', 이 덱에 남은 시간과 전체 남은 시간':', 이 덱을 본 시간')+'"><span class="st-time">'+tagText(x,p)+'</span></button></span>'}
 // the parts of the pages that follow the clock, without drawing anything again: the study screen's time, and the 일시정지 buttons wherever they are
 function paintTag(){if(typeof document==='undefined')return;
  for(const b of document.querySelectorAll('[data-action="timer-pause"]')){if(b.getAttribute('aria-pressed')===String(paused))continue;b.setAttribute('aria-pressed',String(paused));
   if(b.classList.contains('st-pause')){b.innerHTML=icon(paused?'play':'pause');b.title=pauseTip();b.setAttribute('aria-label',pauseTip())}else b.innerHTML=pauseLabel()}
- const el=document.querySelector('.study-timer');if(!el)return;const x=entry(el.dataset.timerId),t=el.querySelector('.st-time');if(!x||!t)return;
- const avg=Number(t.dataset.avg)||0,b=t.querySelector('b'),now=clock(x.ms);if(b&&b.textContent!==now)b.textContent=now;el.classList.toggle('over',!!avg&&x.ms>avg);el.classList.toggle('is-paused',paused);el.classList.toggle('waiting',!paused&&!running())}
+ const el=document.querySelector('.study-timer');if(!el||!tagCtx)return;const x=entry(el.dataset.timerId),t=el.querySelector('.st-time');if(!x||!t)return;
+ const parts=tagParts(x,plan(live(tagCtx)));if(t.children.length!==parts.length){t.innerHTML=tagText(x,plan(live(tagCtx)));el.classList.toggle('has-goal',parts.length>1)} /* a goal put in or taken away meanwhile (another window) */
+ else parts.forEach(([c,v],i)=>{const s=t.children[i],b=s.querySelector('b'),now=v===null?clock(x.ms):down(v);if(b.textContent!==now)b.textContent=now;s.classList.toggle('over',v!==null&&v<=-1000)});
+ el.classList.toggle('is-paused',paused);el.classList.toggle('waiting',!paused&&!running())}
 // 학습 끝 화면: the deck's line, and the next deck of the list that is not finished yet (after this one, then from the top)
 export function timerResult(ctx,deckId){const x=deckId?entry(deckId):null;if(!x)return null;const list=live(ctx),p=plan(list),i=list.findIndex(y=>y.id===deckId),rest=[...list.slice(i+1),...list.slice(0,Math.max(i,0))],next=rest.find(y=>!y.done&&counts(ctx.state,y.id).total);
  return{text:span(x.ms)+(p.avg?' / 한 덱당 '+span(p.avg):''),over:!!p.avg&&x.ms>p.avg,next:next?next.deck:null}}
@@ -134,7 +145,7 @@ export function live(ctx){const by=new Map(ctx.state.decks.map(d=>[d.id,d]));ret
 const cell=(name,v,sub='',cls='')=>'<div class="tf-cell'+(cls?' '+cls:'')+'"><span>'+name+'</span><strong>'+v+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
 export function figures(p){const none='<i class="tf-none">–</i>';
  const over=p.left<0?'목표보다 '+span(-p.left)+(p.open?' 넘겼어요':' 더 봤어요'):'',
-  left=!p.goal?cell('남은 시간',none,'목표 시간을 넣으면 보여요'):!p.n?cell('남은 시간',span(p.goal)):cell('남은 시간',p.left>0?span(p.left):'0분',[p.open?'':'모든 덱을 끝냈어요',over,p.open?'남은 덱 '+p.open+'개'+(p.pace?' · 한 덱당 '+span(p.pace):''):''].filter(Boolean).join(' · '),over?'over':'');
+  left=!p.goal?cell('남은 시간',none,'목표 시간을 넣으면 보여요'):!p.n?cell('남은 시간',down(p.goal)):cell('남은 시간',p.left>0?down(p.left):'0:00',[p.open?'':'모든 덱을 끝냈어요',over,p.open?'남은 덱 '+p.open+'개'+(p.pace?' · 한 덱당 '+span(p.pace):''):''].filter(Boolean).join(' · '),over?'over':'');
  return cell('담은 덱',p.n+'개',p.n?p.done+'개 끝냄':'')+cell('한 덱당 평균',p.avg?span(p.avg):none,p.avg?'목표 시간 ÷ 덱 '+p.n+'개':p.goal?'덱을 담으면 보여요':'','tf-main')+cell('지금까지',span(p.spent),p.done?'끝낸 덱 평균 '+span(p.doneMs/p.done):'')+left}
 const goalHTML=g=>{const h=Math.floor(g/3600000),m=Math.round(g%3600000/60000),f=(id,v,max,unit)=>'<label class="tg-field"><input id="'+id+'" type="number" inputmode="numeric" min="0" max="'+max+'" step="1" placeholder="0" value="'+(v||'')+'" aria-label="목표 시간 — '+unit+'"><span>'+unit+'</span></label>';
  return '<div class="timer-goal"><span class="tg-label">'+icon('clock')+'목표 시간</span>'+f('timerGoalH',h,24,'시간')+f('timerGoalM',m,1440,'분')+'</div>'};
