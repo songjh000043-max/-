@@ -16,6 +16,7 @@
   "ch03_jubilife_galactic": "JUBILIFE_CITY",
   "ch03_route_204": "ROUTE_204",
   "ch03_floaroma_town": "FLOAROMA_TOWN",
+  "ch03_windworks_gate": "VALLEY_WINDWORKS",
   "ch03_valley_windworks": "VALLEY_WINDWORKS",
   "ch04_eterna_forest": "ETERNA_FOREST",
   "ch04_eterna_gym": "ETERNA_CITY",
@@ -111,18 +112,15 @@
   "ch03_jubilife_galactic": "jubilife",
   "ch03_floaroma_town": "floaroma",
   "ch04_eterna_gym": "eterna",
-  "ch04_galactic_eterna": "eterna",
   "ch05_hearthome_intro": "hearthome",
   "ch05_hearthome_gym": "hearthome",
   "ch06_solaceon_town": "solaceon",
   "ch06_veilstone_gym": "veilstone",
   "ch06_veilstone_galactic": "veilstone",
-  "ch12_galactic_hq": "veilstone",
   "ch07_pastoria_rival": "pastoria",
   "ch07_pastoria_gym": "pastoria",
   "ch07_pastoria_galactic": "pastoria",
   "ch08_celestic_town": "celestic",
-  "ch08_celestic_ruins": "celestic",
   "ch09_canalave_gym": "canalave",
   "ch11_snowpoint_gym": "snowpoint",
   "ch15_sunyshore_gym": "sunyshore",
@@ -248,8 +246,7 @@
     "relaxed-mint"
    ],
    "stageIds": [
-    "ch04_eterna_gym",
-    "ch04_galactic_eterna"
+    "ch04_eterna_gym"
    ]
   },
   {
@@ -308,7 +305,6 @@
    ],
    "stageIds": [
     "ch06_veilstone_gym",
-    "ch12_galactic_hq",
     "ch06_veilstone_galactic"
    ]
   },
@@ -349,8 +345,7 @@
     "careful-mint"
    ],
    "stageIds": [
-    "ch08_celestic_town",
-    "ch08_celestic_ruins"
+    "ch08_celestic_town"
    ]
   },
   {
@@ -853,8 +848,7 @@
     "direction": "east",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "꽃밭의 갤럭시단을 쫓아내면 열려요"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -870,12 +864,22 @@
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "lockReasonKo": "꽃밭의 갤럭시단을 쫓아내면 열려요"
+     "requireStageCleared": "ch03_windworks_gate",
+     "lockReasonKo": "꿀을 따는 동안 꽃밭이 닫혀 있어요. 골짜기발전소 앞에 다녀오면 열려요"
     }
    }
   ],
-  "ch03_valley_windworks": [
+  "ch03_windworks_gate": [
+   {
+    "to": "ch03_valley_windworks",
+    "labelKo": "골짜기발전소",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "side_floaroma_meadow",
+     "lockReasonKo": "문이 잠겨 있어요. 꽃향기의 꽃밭에서 발전소키를 얻으면 들어갈 수 있어요"
+    }
+   },
    {
     "to": "rt_route_205",
     "labelKo": "205번도로",
@@ -885,12 +889,20 @@
    },
    {
     "to": "ev_drifloon",
-    "labelKo": "골짜기발전소 앞",
-    "direction": "forward",
+    "labelKo": "풍차 앞",
+    "direction": "north",
     "kind": "dungeon",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
+    "unlock": null,
+    "after": "ch03_valley_windworks"
+   }
+  ],
+  "ch03_valley_windworks": [
+   {
+    "to": "ch03_windworks_gate",
+    "labelKo": "골짜기발전소 앞",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
    }
   ],
   "ch04_eterna_forest": [
@@ -959,30 +971,24 @@
     "direction": "west",
     "kind": "route",
     "unlock": null
+   },
+   {
+    "to": "rt_route_205",
+    "labelKo": "205번도로",
+    "direction": "southwest",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_205_trees"
+    }
    }
   ],
   "ch04_galactic_eterna": [
    {
-    "to": "ch05_route_206_207",
-    "labelKo": "206번도로",
-    "direction": "south",
-    "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
-    "to": "rt_route_211",
-    "labelKo": "211번도로",
-    "direction": "east",
-    "kind": "route",
-    "unlock": null
-   },
-   {
-    "to": "ch04_eterna_forest",
-    "labelKo": "영원의숲",
-    "direction": "west",
-    "kind": "route",
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "back",
+    "kind": "town",
     "unlock": null
    }
   ],
@@ -1153,21 +1159,7 @@
      "lockReasonKo": "고라파덕 무리가 길을 막고 있어요. 비전신약을 얻으면 지나갈 수 있어요",
      "requireHm": "defog",
      "hmPath": "route_210_fog"
-    },
-    "until": "ch08_celestic_town"
-   },
-   {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
-    "direction": "north",
-    "kind": "town",
-    "unlock": {
-     "requireStageCleared": "ch07_pastoria_galactic",
-     "lockReasonKo": "고라파덕 무리가 길을 막고 있어요. 비전신약을 얻으면 지나갈 수 있어요",
-     "requireHm": "defog",
-     "hmPath": "route_210_fog"
-    },
-    "after": "ch08_celestic_town"
+    }
    }
   ],
   "ch06_veilstone_gym": [
@@ -1390,7 +1382,7 @@
     "to": "ch08_celestic_ruins",
     "labelKo": "봉신마을 유적",
     "direction": "forward",
-    "kind": "town",
+    "kind": "dungeon",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -1415,27 +1407,18 @@
   ],
   "ch08_celestic_ruins": [
    {
-    "to": "ch06_route_210_215",
-    "labelKo": "210번도로",
-    "direction": "south",
-    "kind": "route",
+    "to": "ch08_celestic_town",
+    "labelKo": "봉신마을",
+    "direction": "back",
+    "kind": "town",
     "unlock": null
-   },
-   {
-    "to": "rt_route_211_east",
-    "labelKo": "211번도로",
-    "direction": "west",
-    "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
    }
   ],
   "ch09_route_218_canalave": [
    {
     "to": "ch09_canalave_gym",
     "labelKo": "운하시티",
-    "direction": "forward",
+    "direction": "west",
     "kind": "town",
     "unlock": {
      "requireCurrentCleared": true
@@ -1606,17 +1589,10 @@
   ],
   "ch12_galactic_hq": [
    {
-    "to": "ch07_route_214_213",
-    "labelKo": "214번도로",
-    "direction": "south",
-    "kind": "route",
-    "unlock": null
-   },
-   {
-    "to": "ch06_route_210_215",
-    "labelKo": "215번도로",
-    "direction": "west",
-    "kind": "route",
+    "to": "ch06_veilstone_gym",
+    "labelKo": "장막시티",
+    "direction": "back",
+    "kind": "town",
     "unlock": null
    }
   ],
@@ -1680,7 +1656,8 @@
     "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
-    }
+    },
+    "after": "ch14_distortion_giratina"
    },
    {
     "to": "ch13_spear_pillar",
@@ -2013,14 +1990,15 @@
    {
     "to": "ch03_floaroma_town",
     "labelKo": "꽃향기마을",
-    "direction": "back",
-    "kind": "town"
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
    }
   ],
   "ev_drifloon": [
    {
-    "to": "ch03_valley_windworks",
-    "labelKo": "골짜기발전소",
+    "to": "ch03_windworks_gate",
+    "labelKo": "골짜기발전소 앞",
     "direction": "back",
     "kind": "dungeon"
    }
@@ -2266,20 +2244,36 @@
   ],
   "rt_route_205": [
    {
-    "to": "ch03_valley_windworks",
-    "labelKo": "골짜기발전소",
-    "direction": "east",
-    "kind": "dungeon",
-    "unlock": null
-   },
-   {
     "to": "ch04_eterna_forest",
     "labelKo": "영원의숲",
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireStageCleared": "ch03_valley_windworks",
-     "lockReasonKo": "골짜기발전소에 다녀오면 열려요"
+     "requireStageCleared": [
+      "ch03_valley_windworks",
+      "rt_route_205"
+     ],
+     "lockReasonKo": [
+      "갤럭시단이 다리를 막고 있어요. 골짜기발전소의 갤럭시단을 쫓아내면 건널 수 있어요",
+      "길목에서 트레이너들이 기다리고 있어요. 모두 이기면 지나갈 수 있어요"
+     ]
+    }
+   },
+   {
+    "to": "ch03_windworks_gate",
+    "labelKo": "골짜기발전소 앞",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "northeast",
+    "kind": "town",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_205_trees"
     }
    },
    {
@@ -2421,16 +2415,7 @@
     "labelKo": "봉신마을",
     "direction": "east",
     "kind": "town",
-    "unlock": null,
-    "until": "ch08_celestic_town"
-   },
-   {
-    "to": "ch08_celestic_ruins",
-    "labelKo": "봉신마을",
-    "direction": "east",
-    "kind": "town",
-    "unlock": null,
-    "after": "ch08_celestic_town"
+    "unlock": null
    },
    {
     "to": "rt_mt_coronet_1f",
@@ -2459,6 +2444,13 @@
    "placeKo": "204번도로 험한 샛길",
    "lockKo": "바위가 길을 막고 있어요. 바위깨기를 얻으면 지나갈 수 있어요",
    "passKo": "바위깨기로 길을 막은 바위를 부쉈다!"
+  },
+  "route_205_trees": {
+   "hm": "cut",
+   "strict": true,
+   "placeKo": "205번도로 북쪽",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 영원의숲을 거치지 않고 지나갈 수 있어요",
+   "passKo": "풀베기로 205번도로와 영원시티 사이의 나무를 베었다!"
   },
   "eterna_building": {
    "hm": "cut",
@@ -3667,7 +3659,7 @@
      "482"
     ]
    },
-   "from": "ch08_celestic_ruins",
+   "from": "ch08_celestic_town",
    "placeKo": "장로의 집"
   },
   {
@@ -4132,12 +4124,12 @@
   {
    "id": "honey_windworks",
    "nameKo": "골짜기발전소",
-   "stageId": "ch03_valley_windworks"
+   "stageId": "ch03_windworks_gate"
   },
   {
    "id": "honey_ironworks",
    "nameKo": "타타라제철소",
-   "stageId": "ch03_valley_windworks"
+   "stageId": "ch03_windworks_gate"
   },
   {
    "id": "honey_meadow",
@@ -4231,7 +4223,7 @@
   "pg_uxie": "ch11_lake_acuity",
   "pg_mesprit": "ch10_lake_verity",
   "pg_azelf": "ch10_lake_valor",
-  "pg_celestic_elder": "ch08_celestic_ruins",
+  "pg_celestic_elder": "ch08_celestic_town",
   "pg_azure_flute": "ch08_celestic_ruins",
   "pg_canalave_sailor": "ch09_canalave_gym",
   "pg_canalave_dream": "ch09_canalave_gym",

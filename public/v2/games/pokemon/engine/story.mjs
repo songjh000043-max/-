@@ -1686,8 +1686,13 @@ function storyChain(db) {
 function storyPos(db, rs, assume = null) {
   const { ids, at } = storyChain(db);
   let pos = -1;
-  for (const id of rs?.completedStages || []) pos = Math.max(pos, at.get(id) ?? -1);
-  pos = Math.max(pos, at.get(assume) ?? -1);
+  // A road walked before its own part of the story (`storyAfter`) does not carry the story past what is still open.
+  const early = (id) => {
+    const need = getStage(db, id)?.storyAfter;
+    return Boolean(need) && need !== assume && !isCompleted(rs, need);
+  };
+  for (const id of [...(rs?.completedStages || []), assume]) if (id && at.has(id) && !early(id)) pos = Math.max(pos, at.get(id));
+  while (isCompleted(rs, ids[pos + 1])) pos += 1;
   // Older saves read the library scene as the end of Iron Island.
   if (ids[pos + 1] === LIBRARY && assume !== 'ch09_iron_island' && !rs.libraryPending) pos += 1;
   return pos;
@@ -1705,11 +1710,22 @@ function makePast(db, rs, assume = null) {
 }
 
 /**
- * May the player take a way that needs a hidden move? Also yes for whoever has been over there already, or whose
+ * A road that never holds the player now: a `passage`, or a story road before its part (`storyAfter`) opens or
+ * after the story went on without it.
+ */
+export function isWayThrough(db, rs, stage) {
+  if (!stage?.storyAfter) return Boolean(stage?.passage);
+  const past = makePast(db, rs);
+  return !past(stage.storyAfter) || past(stage.id);
+}
+
+/**
+ * May the player take a way that needs a hidden move? `strict` ways (there is another way round) really need it. Else also yes for whoever has been over there already, or whose
  * story left the place that teaches it behind (older saves are never shut in). `assume` as in `makePast`.
  */
-function canPassHm(db, rs, hm, to, past, assume) {
-  if (hasHM(rs, hm) || past(to) || isStageVisited(rs, to)) return true;
+function canPassHm(db, rs, hm, to, past, assume, strict) {
+  if (strict || hasHM(rs, hm)) return hasHM(rs, hm);
+  if (past(to) || isStageVisited(rs, to)) return true;
   const teacher = db.rules?.hms?.find((h) => h.id === hm)?.unlockStageId;
   return Boolean(teacher) && (past(teacher) || teacher === assume || isStageCleared(db, rs, teacher));
 }
@@ -1757,13 +1773,15 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
     const needs = [].concat(u.requireStageCleared || []);
     const missing = needs.findIndex((need) => !cleared(need) && !past(need));
     // What stands in the way speaks first, whatever else is still missing.
-    const wall = u.requireHm && !canPassHm(db, regionState, u.requireHm, gate.to, past, assume) ? w.hmPaths?.[u.hmPath] : null;
+    const way = w.hmPaths?.[u.hmPath];
+    const wall = u.requireHm && !canPassHm(db, regionState, u.requireHm, gate.to, past, assume, way?.strict) ? way : null;
     if (wall) {
       if (stage?.unlockHm === u.requireHm) own += 1;
       reasons.push(wall.lockKo);
     }
     for (const need of needs) {
       if (need && !cleared(need) && !past(need)) {
+        if (need === id) own += 1;
         reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need}에 다녀오면 열려요`);
       }
     }
@@ -1784,6 +1802,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       hmPath: u.hmPath || null,
       lockReasonKo: unlocked ? null : wall?.lockKo || (Array.isArray(u.lockReasonKo) ? u.lockReasonKo[Math.max(0, missing)] : u.lockReasonKo) || reasons.join(' · '),
       cleared: isCompleted(regionState, gate.to),
+      visited: isStageVisited(regionState, gate.to),
     };
   });
 }
@@ -1821,8 +1840,9 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
       }
       seen.add(g.to);
       // Scenes further along the story are not a way through.
-      if (at.has(g.to) && !past(g.to) && g.to !== rs.stageId) continue;
-      if (getStage(db, g.to)?.side) continue;
+      const spot = getStage(db, g.to);
+      if (at.has(g.to) && !past(g.to) && g.to !== rs.stageId && !spot?.storyAfter) continue;
+      if (spot?.side) continue;
       queue.push({ id: g.to, gate: first, steps: steps + 1 });
     }
   }
@@ -1845,8 +1865,11 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
   const dev = devMode === true || regionState?.devMode === true;
   const gates = listGates(db, w, regionState, id, dev).filter((g) => g.to !== id);
   const place = placeOf(w, id);
-  const next = isOffStory(db, getStage(db, place)) ? null : nextStoryHop(db, w, regionState, place, dev)?.gate.to;
-  return [...gates.map((g) => ({ ...g, isStoryNext: g.to === next })),
+  const here = getStage(db, place);
+  const next = isOffStory(db, here) ? null : nextStoryHop(db, w, regionState, place, dev)?.gate.to;
+  // Something is left to do here: walking out to a place already known is a way back, not the way on.
+  const busyHere = regionState?.stageId === id && !isStageCleared(db, regionState, id) && !isWayThrough(db, regionState, here);
+  return [...gates.map((g) => ({ ...g, isStoryNext: g.to === next && !(busyHere && g.unlocked && g.visited) })),
     ...leadGates(db, w, regionState, id, dev).filter((l) => !gates.some((g) => g.labelKo === l.labelKo))];
 }
 
@@ -1870,6 +1893,17 @@ function leadGates(db, w, rs, stageId, dev) {
     if (now?.state === 'locked') return [{ ...gate, unlocked: false, lockReasonKo: now.lockReasonKo }];
     return lead.place && isCompleted(rs, lead.stageId) ? [{ ...gate, lead: false, cleared: true }] : [];
   });
+}
+
+/**
+ * The ways out of a story place the player may leave between two battles or lines, like off any road: what was won
+ * and heard is kept for the way back. Gyms have a door of their own, the League lets nobody out.
+ */
+export function getWaysOut(db, world, regionState, devMode = false) {
+  const stage = getStage(db, regionState?.stageId);
+  const fights = isRoadStage(stage) || stage?.trainers?.length || stage?.boss || stage?.starterRival || stage?.wildBoss;
+  if (!fights || ['gym', 'league', 'starter'].includes(stage.type)) return [];
+  return getStageGates(db, world, regionState, stage.id, devMode).filter((g) => g.unlocked);
 }
 
 /** Stage whose exits lead out of the town the player flew to (`currentFlyId`); null = not flown. */
@@ -2111,7 +2145,7 @@ export function travelToVisitedStage(db, world, regionState, stageId, devMode = 
 /* Trainer rematches                                                   */
 /* ------------------------------------------------------------------ */
 
-/** Trainers of `stageId` that can be fought again: met and already beaten. */
+/** Trainers of `stageId` that can be fought again: met and already beaten (`noRematch`: they ran away). */
 export function getRematchableTrainers(db, regionState, stageId) {
   const stage = getStage(db, stageId);
   const met = regionState?.metTrainers?.[stageId] || [];
@@ -2119,7 +2153,7 @@ export function getRematchableTrainers(db, regionState, stageId) {
     ? Infinity
     : regionState?.stageId === stageId ? (regionState.stageProgress?.trainerIdx || 0) : 0;
   return met
-    .filter((idx) => idx < beatenUpTo && stage?.trainers?.[idx])
+    .filter((idx) => idx < beatenUpTo && stage?.trainers?.[idx] && !stage.trainers[idx].noRematch)
     .map((idx) => ({ trainerIdx: idx, trainer: stage.trainers[idx], lineKo: stage.trainers[idx].rematchLineKo || '' }));
 }
 

@@ -3,7 +3,7 @@ import {
   applyHoney, forceHoneyShake, HONEY_PRICE, honeyTimeLeft, honeyTrees, honeyTreeState, refreshHoney,
   takeHoneyMon, tickHoneyTurns,
 } from '../engine/honey.mjs';
-import { getStage, isRoadStage, isStageVisited, travelToVisitedStage } from '../engine/story.mjs';
+import { flyHubStage, getStage, isRoadStage, isStageVisited, travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { createNotice, el, facilityShell, facilityStockList, formatMoney, getItem, itemImg } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
@@ -63,13 +63,11 @@ export function createHoneyFeature(ctx) {
     if (refreshHoney(db, rs)) saveSoon();
   }
 
-  /** Trees at the place on screen: this stage's, or any story stage of the same town / road. */
+  /** Trees at the place on screen: this stage's, or any story stage that goes by the same place name. */
   function treesHere(rs) {
-    const maps = ctx.world()?.stageToMapId || {};
-    const stage = getStage(db, rs.stageId);
-    const mapId = rs.currentFlyId || (stage?.side || stage?.postgame ? '' : maps[rs.stageId]);
-    return honeyTrees(db).filter((t) => (!rs.currentFlyId && t.stageId === rs.stageId)
-      || (mapId && maps[t.stageId] === mapId && !getStage(db, t.stageId)?.side));
+    const stage = rs.currentFlyId ? flyHubStage(db, ctx.world(), rs) : getStage(db, rs.stageId);
+    return honeyTrees(db).filter((t) => t.stageId === stage?.id
+      || (stage?.locationKo && getStage(db, t.stageId)?.locationKo === stage.locationKo));
   }
 
   function summaryKo(rs, trees) {
@@ -252,7 +250,7 @@ export function createHoneyFeature(ctx) {
     quick(rs) {
       const out = [];
       const stage = getStage(db, rs.stageId);
-      if (!rs.currentFlyId && rs.stageId === MEADOW) out.push({ id: 'honey_shop', label: '꿀 가게', sub: `달콤한꿀 · ${formatMoney(HONEY_PRICE)}` });
+      if (!rs.currentFlyId && rs.stageId === MEADOW && rs.completedStages.includes(MEADOW)) out.push({ id: 'honey_shop', label: '꿀 가게', sub: `달콤한꿀 · ${formatMoney(HONEY_PRICE)}` });
       const trees = treesHere(rs);
       if (trees.length) {
         sync(rs);

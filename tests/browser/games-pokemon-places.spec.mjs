@@ -36,15 +36,16 @@ test('이야기에서 준다던 알 두 개를 실제로 받고, 예전 저장�
   expect(old.party).toHaveLength(3);
 });
 
-test('꽃밭은 바로 자유롭게 야생을 만나고, 대습초원은 사파리로만 잡으며, 둘 다 되돌아온다', () => {
+test('꽃밭은 갤럭시단을 쫓아낸 뒤 자유롭게 야생을 만나고, 대습초원은 사파리로만 잡으며, 둘 다 되돌아온다', () => {
   for (const [from, side] of [['ch03_floaroma_town', 'side_floaroma_meadow'], ['ch07_pastoria_gym', 'side_great_marsh']]) {
     const rs = start(from);
     expect(gate(rs, side).unlocked).toBe(false);
-    rs.completedStages.push(from);
+    const road = side === 'side_floaroma_meadow';
+    rs.completedStages.push(from, ...(road ? ['ch03_windworks_gate'] : []));
     expect(story.travelThroughGate(db, w, rs, side).ok).toBe(true);
     const stage = story.getStage(db, side);
-    for (const line of stage.dialogues) { expect(line.text).toBeTruthy(); story.advanceStage(db, rs); }
-    const road = side === 'side_floaroma_meadow';
+    const lines = [...stage.dialogues, ...(road ? [...stage.scenes['trainer:0'], ...stage.trainers.map((t) => ({ text: t.intro })), ...stage.afterDialogues] : [])];
+    for (const line of lines) { expect(line.text).toBeTruthy(); story.advanceStage(db, rs); }
     expect(story.getStageProgressSummary(db, rs)).toMatchObject({ phase: 'complete', road });
     expect(rs).toMatchObject({ stageId: side });
     expect(rs.completedStages).toContain(side);
@@ -224,7 +225,7 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
       visits.push(s.visit.label);
       expect(story.advanceStage(db, rs).ok).toBe(false);
       expect(story.enterVisit(db, rs)).toBe(true);
-    } else if (s.phase === 'town' || s.phase === 'complete' || (s.stage.passage && s.phase !== 'dialogue')) {
+    } else if (s.phase === 'town' || s.phase === 'complete' || (story.isWayThrough(db, rs, s.stage) && s.phase !== 'dialogue')) {
       // On foot, one neighbouring place at a time.
       const go = story.travelThroughGate(db, w, rs, story.getStageGates(db, w, rs).find(g => g.isStoryNext)?.to);
       expect(go.ok, id + ' ' + go.reason).toBe(true);
@@ -237,7 +238,7 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
   }
   expect(rs.championCleared).toBe(true);
   expect(rs.badges.length).toBe(8);
-  expect(visits).toEqual(['체육관','꽃밭 어귀','체육관','콘테스트장','체육관','신수유적','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
+  expect(visits).toEqual(['체육관','체육관','콘테스트장','체육관','신수유적','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
 });
 
 test('203번도로 다음은 무쇠시티이고, 탄갱에서 관장을 만나야 체육관이 열린다', () => {
