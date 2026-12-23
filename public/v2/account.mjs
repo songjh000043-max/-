@@ -5,6 +5,7 @@ export const quotaHit=e=>/quota|resource-exhausted/i.test(String(e?.code)+' '+St
 export const QUOTA_STATUS='오늘 무료 사용량을 다 써서 클라우드 저장이 멈췄어요 · 오후 5시쯤 자동으로 다시 저장돼요 · 기기 자료 보존';
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
+import {backupBlob} from './storage.mjs';
 import {$,esc} from './library-ui.mjs';
 const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
@@ -222,8 +223,8 @@ export async function initAccount(ctx,hooks){
  // Manual directions are explicit; never infer a destructive direction from a click.
  const summary=s=>s?'덱 '+s.decks.length+'개 · 카드 '+s.cards.length+'장 · 평가 '+Object.values(s.ratings||{}).filter(x=>x==='known'||x==='missed').length+'장':'저장된 자료 없음';
  function backupDownload(state,name){
-  const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'})),link=document.createElement('a');
-  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+  const url=URL.createObjectURL(backupBlob(state)),link=document.createElement('a');
+  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
  }
  function markConflict(a){
   if(!isActive(a))return;if(!a.conflict)a.prompted=false;a.conflict=true;status('동기화 충돌 · 이 기기 자료 보존');queueConflictPrompt(a)

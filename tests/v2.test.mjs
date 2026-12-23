@@ -1114,3 +1114,69 @@ test('타이머 between devices: a save carries the list, a load brings the othe
  // an account with nothing on this device: the list comes from the library
  T.setAccount('t-sync-new');assert.deepEqual(ids(),[]);assert.equal(T.absorb(third),true);assert.deepEqual(ids(),['b','a','d']);assert.equal(ms('a'),1000);
 });
+
+// 2026-12-23 ('용량 471.1MB / 450.0MB' → 700MB): snapshots share the live photos
+function pruneBed(){
+ const {docs,api}=fake();api.writeBatch=()=>{const ops=[];return{delete:k=>ops.push(k),commit:async()=>ops.forEach(k=>docs.delete(k))}};
+ const own=Object.getOwnPropertyDescriptor(globalThis,'localStorage');Object.defineProperty(globalThis,'localStorage',{value:undefined,configurable:true,writable:true}); // newer Node has one: no marks shared between tests, no timer
+ const real=globalThis.fetch,lists=[];globalThis.fetch=async(url,o)=>{const {collectionId}=JSON.parse(o.body).structuredQuery.from[0],pre='users/u/v2/manifest/'+collectionId+'/';lists.push(collectionId);
+  return{ok:true,json:async()=>[...docs.keys()].filter(x=>x.startsWith(pre)&&!x.slice(pre.length).includes('/')).map(x=>{const d=docs.get(x),f={};for(const k of ['revision','savedAt','size'])if(d[k]!=null)f[k]={integerValue:String(d[k])};if(d.hash)f.hash={stringValue:d.hash};return{document:{name:'projects/p/databases/(default)/documents/'+x,fields:f}}})}};
+ const make=()=>makeRemote(api,{app:{options:{projectId:'p'}}},'u',{token:async()=>'t'}),under=n=>[...docs.keys()].filter(k=>k.startsWith('users/u/v2/manifest/'+n+'/'));
+ return{docs,api,make,under,lists,done:()=>{globalThis.fetch=real;delete globalThis.localStorage;if(own)Object.defineProperty(globalThis,'localStorage',own)}}
+}
+const photo=async(s,n,card=0)=>{const d='data:image/png;base64,'+Buffer.from('photo '+n).toString('base64')+'A'.repeat(n%3?40:700000),k=await M.hash(d);s.media[k]={data:d};s.cards[card].frontMedia=[...(s.cards[card].frontMedia||[]),k];return k};
+test('a snapshot keeps no second copy of a photo; a photo taken out stays readable in it until the snapshot is gone (2026-12-23)',async()=>{
+ const t=pruneBed();try{const remote=t.make();let s=await M.migrateLegacy(old),base=await remote.read();
+  const ids=[];for(let i=0;i<6;i++)ids.push(await photo(s,i));base=await remote.write(s,base);await remote.snapshots();const first=structuredClone(s);
+  assert.ok(t.under('historyChunks').length<=7,'text only: '+t.under('historyChunks').length);assert.deepEqual((await remote.readHistory(1)).state,first);
+  s=structuredClone(s);s.cards[0].frontMedia=s.cards[0].frontMedia.filter(k=>k!==ids[0]);delete s.media[ids[0]];s.cards.push({...structuredClone(s.cards[1]),id:'x0'});base=await remote.write(s,base);await remote.snapshots();
+  assert.deepEqual((await remote.read()).state,s);assert.deepEqual((await remote.readHistory(1)).state,first,'the photo is still there for the old snapshot');
+  await remote.pruneHistory({force:true});assert.deepEqual((await remote.readHistory(1)).state,first,'and after a clean-up');
+  for(let i=1;i<14;i++){s=structuredClone(s);s.cards.push({...structuredClone(s.cards[1]),id:'x'+i});base=await remote.write(s,base);await remote.snapshots()}
+  const r=await remote.pruneHistory({force:true});assert.ok(r.unused>0,JSON.stringify(r));assert.ok(!t.under('chunks').some(k=>k.includes('m_'+ids[0])),'no snapshot names it any more: deleted');
+  assert.deepEqual((await remote.read()).state,s);for(const h of await listRevs(t))assert.equal(Object.keys((await remote.readHistory(h)).state.media).length,Object.keys(s.media).length);
+ }finally{t.done()}
+});
+const listRevs=async t=>t.under('history').map(k=>Number(k.split('/').pop()));
+test('old snapshots with their own photo copies are pointed at the live pieces: every one opens the same, the copies are gone (2026-12-23)',async()=>{
+ const t=pruneBed();try{const remote=t.make();let s=await M.migrateLegacy(old),base=await remote.read();const {stageRefs,reuseRefs}=await import('../public/v2/storage.mjs');
+  const ids=[];for(let i=0;i<8;i++)ids.push(await photo(s,i));const was={};let prior=null;
+  for(let i=0;i<5;i++){ // as the app before 402 left it: a whole copy in the archive, only changed pieces added
+   s=structuredClone(s);s.cards.push({...structuredClone(s.cards[1]),id:'x'+i});if(i===3){delete s.media[ids[0]];s.cards[0].frontMedia=s.cards[0].frontMedia.filter(k=>k!==ids[0])}
+   base=await remote.write(s,base);await remote.snapshots();const rev=base.revision,e=await encode(s),next=await stageRefs(prior,reuseRefs(prior,e),rev);
+   for(const [k,p] of Object.entries(next.parts))if(!t.docs.has('users/u/v2/manifest/historyChunks/'+k))t.docs.set('users/u/v2/manifest/historyChunks/'+k,{payload:p.payload,hash:p.hash,size:p.size});
+   const doc=t.docs.get('users/u/v2/manifest/history/'+rev);doc.manifest=next.manifest;prior=next.manifest;was[rev]=structuredClone(s)}
+  for(const k of t.under('chunks'))if(k.includes('m_'+ids[0]))t.docs.delete(k); // the old app deleted a removed photo's live pieces at once
+  const bytes=()=>t.under('historyChunks').reduce((n,k)=>n+t.docs.get(k).size,0),before=bytes();
+  const lost=t.under('chunks').find(k=>k.includes('m_'+ids[3])),kept=t.docs.get(lost);t.docs.delete(lost); // a live piece missing on the server: that photo's copy must not go
+  await remote.pruneHistory({force:true});t.docs.set(lost,kept);
+  assert.ok(before-bytes()>900000,bytes()+' of '+before); // one of the three big photos has its copy deleted, two must stay
+  for(const rev of Object.keys(was))assert.deepEqual((await remote.readHistory(Number(rev))).state,was[rev],'snapshot '+rev);
+  assert.ok(t.under('historyChunks').filter(k=>t.docs.get(k).size>200000).length>=1,'the only copy of the removed photo, and of the one the server missed, stay');
+  t.docs.delete(lost);assert.equal(Object.keys((await remote.readHistory(1)).state.media).length,Object.keys(was[1].media).length);t.docs.set(lost,kept);
+  await remote.pruneHistory({force:true});for(const rev of Object.keys(was))assert.deepEqual((await remote.readHistory(Number(rev))).state,was[rev]);assert.deepEqual((await remote.read()).state,s);
+ }finally{t.done()}
+});
+test('clean-up while another device saves: a photo put back meanwhile is not deleted (2026-12-23)',async()=>{
+ const t=pruneBed();try{const a=t.make();let s=await M.migrateLegacy(old),base=await a.read();const k=await photo(s,1);base=await a.write(s,base);await a.snapshots();
+  const without=structuredClone(s);without.cards[0].frontMedia=without.cards[0].frontMedia.filter(x=>x!==k);delete without.media[k];base=await a.write(without,base);await a.snapshots();
+  t.docs.delete('users/u/v2/manifest/history/1');base=await a.write((()=>{const x=structuredClone(without);x.cards.push({...structuredClone(x.cards[1]),id:'n'});return x})(),base);await a.snapshots();for(const h of t.under('history'))if(!h.endsWith('/'+base.revision))t.docs.delete(h);
+  const run=t.api.runTransaction;let hit=false;t.api.runTransaction=async(f,fn)=>{if(!hit){hit=true;t.api.runTransaction=run;const back=structuredClone((await a.read()).state);back.media[k]=s.media[k];back.cards[0].frontMedia=[...(back.cards[0].frontMedia||[]),k];await t.make().write(back,base)}return run(f,fn)};
+  await a.pruneHistory({force:true});assert.ok(hit);assert.ok((await a.read()).state.media[k],'still there');
+ }finally{t.done()}
+});
+test('past the old limit the second copies go before the upload, and 700MB is the new end (2026-12-23)',async()=>{
+ const {MAX_BYTES:cap}=await import('../public/v2/storage.mjs');const {readFileSync}=await import('node:fs');assert.equal(cap,700*1024*1024);assert.equal(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8').split(String(cap)).length-1,2);
+ const t=pruneBed();try{const remote=makeRemote(t.api,{app:{options:{projectId:'p'}}},'u',{token:async()=>'t',roomAt:500000}),s=await M.migrateLegacy(old);let base=await remote.write(s,await remote.read());await remote.snapshots();
+  const order=[],run=t.api.runTransaction;t.api.runTransaction=(f,fn)=>{order.push(t.lists.length);return run(f,fn)};
+  const big=structuredClone(s);await photo(big,0);base=await remote.write(big,base);assert.ok(order[0]>=3,'the clean-up looked at the server before the first upload');assert.deepEqual((await remote.read()).state,big);
+  const small=t.lists.length,less=structuredClone(s);await remote.snapshots();base=await remote.write(less,base);assert.equal(t.lists.length,small,'a small library does not');
+ }finally{t.done()}
+});
+test('a backup is the same file as before, written and read photo by photo (one string cannot pass ~512MB) (2026-12-23)',async()=>{
+ const {backupBlob,readBackup}=await import('../public/v2/storage.mjs');const s=await M.migrateLegacy(old);for(let i=0;i<5;i++)await photo(s,i);s.cards[0].front='줄\n  "media": {\n    }\n  } 끝';s.cards[1].back='{}';
+ const text=JSON.stringify(s,null,2),b=backupBlob(s);const got=JSON.parse(await b.text());assert.deepEqual(got,s);assert.deepEqual(await readBackup(b,{bigAt:1}),s);assert.deepEqual(await readBackup(new Blob([text]),{bigAt:1}),s);assert.deepEqual(await readBackup(b),s);
+ const none={...s,media:{}};assert.equal(await backupBlob(none).text(),JSON.stringify({...(({media,...r})=>r)(none),media:{}},null,2));assert.deepEqual(await readBackup(backupBlob(none),{bigAt:1}),none);
+ const early={media:s.media,...(({media,...r})=>r)(s)};assert.deepEqual(await readBackup(new Blob([JSON.stringify(early,null,2)]),{bigAt:1}),s);
+ await assert.rejects(()=>readBackup(b.slice(0,b.size-900),{bigAt:1}));
+});

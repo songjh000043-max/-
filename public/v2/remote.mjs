@@ -1,6 +1,11 @@
 
 import {migrateLegacy,hash} from './model.mjs';
 import {encode,decode,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,seedMedia,packManifest,unpackManifest,indexKeys,contentDigits} from './storage.mjs';
+// 2026-12-23 (471/450MB '용량 늘릴 방법'): the free project holds 1GiB and a snapshot kept a second copy of every photo, so half of it was spent
+// twice. Now a snapshot stores only its text; its photo list points at the live pieces. So a photo taken out of the library is not deleted by the
+// save any more: pruneHistory deletes a live piece once neither the live list nor a kept snapshot names it. Snapshots made before are pointed at
+// the live pieces the first time pruneHistory runs, and their copies deleted.
+const TWICE_OK=450*1024*1024,TWICE_MORE=70*1024*1024; // live + the old second copy fit the project up to about here (450, at most 520MB)
 const conflict=()=>new Error('SYNC_CONFLICT');
 /* Explicitly invoked by v2 only. Legacy cloud document remains unchanged. */
 // Saved snapshots ('이전 기록', user 2026-12-19): a snapshot is made only when cards were added or deleted, plus the first save of
@@ -20,7 +25,7 @@ export function keepRevisions(versions,head,now=Date.now()){
  for(const v of mine)if(v.revision<=head&&Number.isFinite(v.savedAt)&&now-v.savedAt<=KEEP_DAYS*864e5&&!seen.has(dayOf(v.savedAt))){seen.add(dayOf(v.savedAt));keep.add(v.revision)}
  return keep
 }
-export function makeRemote(api,fs,uid,{token=null}={}){
+export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK}={}){
  const legacy=api.doc(fs,'users',uid,'private','study'),manifestRef=api.doc(fs,'users',uid,'v2','manifest'),part=k=>api.doc(fs,'users',uid,'v2','manifest','chunks',k);
  const get=ref=>api.getDocFromServer(ref);
  // a long photo list is stored in pieces (storage.mjs packManifest, 2026-12-22): live ones beside the data, a snapshot's beside its archive
@@ -28,11 +33,14 @@ export function makeRemote(api,fs,uid,{token=null}={}){
  const liveKey=async(i,h)=>'mediaindex_'+await contentDigits(i,h),archiveKey=rev=>async(i,h)=>'b_'+revisionPrefix(rev)+await contentDigits(i,h);
  const historyRef=rev=>api.doc(fs,'users',uid,'v2','manifest','history',String(rev)),historyPart=k=>api.doc(fs,'users',uid,'v2','manifest','historyChunks',k);
  const historyData=(rev,manifest,state,savedAt)=>({schema:2,revision:rev,manifest,savedAt,decks:state.decks.length,cards:state.cards.length});
- // Archive chunks live in a separate namespace: old clients can clean live chunks without destroying history.
- async function prepareHistory(encoded,prior,rev,base){
-  const next=await stageRefs(prior,reuseRefs(prior,encoded),rev),delta=planWrites(prior,next);
+ // Archive chunks live in a separate namespace. Only the text (cards, ratings …) is copied there; photos are the live pieces (liveMedia = the
+ // published list's own refs). A list without its photos, for the pieces to copy:
+ const textOnly=m=>{if(!m)return m;const totalBytes=Object.values(m.sections).flat().reduce((n,r)=>n+r.size,0);return{schema:2,sections:m.sections,media:{},totalBytes}};
+ async function prepareHistory(encoded,prior,rev,liveMedia){
+  const mine={manifest:textOnly(encoded.manifest),parts:encoded.parts},was=textOnly(prior);
+  const next=await stageRefs(was,reuseRefs(was,mine),rev),delta=planWrites(was,next);
   for(const batch of batchParts(delta.changed))await api.runTransaction(fs,async tx=>{for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})}); // keys carry rev: no other save touches them
-  return next.manifest
+  const manifest={...next.manifest,media:structuredClone(liveMedia),totalBytes:encoded.manifest.totalBytes};refsOf(manifest);return manifest
  }
  // The newest snapshot's archive list: a new snapshot stores only the pieces that changed since it. (Before 2026-12-19 every save
  // was a snapshot and the base revision was archived first; an old account's head still has one.)
@@ -60,7 +68,9 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   if(!Number.isSafeInteger(revision)||revision<1)throw Error('저장 버전 오류');
   const doc=await get(historyRef(revision));if(!doc.exists())throw Error('저장 이력을 찾을 수 없습니다.');
   const data=doc.data();if(data.revision!==revision)throw Error('저장 버전 오류');
-  const state=await decode(await unpackManifest(data.manifest,fromArchive),fromArchive,{local:await localParts(local),onProgress});
+  // photos: the live piece, or this snapshot's own copy (made before 2026-12-23). A key names its content in both places, and decode checks the hash.
+  const manifest=await unpackManifest(data.manifest,fromArchive),photo=new Set(Object.values(manifest.media||{}).flat().map(r=>r.key));
+  const state=await decode(manifest,async k=>photo.has(k)?await fromLive(k)??await fromArchive(k):fromArchive(k),{local:await localParts(local),onProgress});
   return{revision,state}
  }
  async function read({local,onProgress}={}){
@@ -85,33 +95,25 @@ export function makeRemote(api,fs,uid,{token=null}={}){
   return current
  }
  const put=(tx,r)=>tx.set(part(r.key),{payload:r.payload,hash:r.hash,size:r.size});
- async function cleanup(rev,manifest,removed,scan){
+ const photoKeys=m=>new Set(Object.values(m?.media||{}).flat().map(r=>r.key));
+ async function cleanup(rev,manifest,removed){
   const keep=new Set(refsOf(manifest).map(r=>r.key));
   async function remove(keys){
    for(let i=0;i<keys.length;i+=200)await api.runTransaction(fs,async tx=>{const cur=await tx.get(manifestRef);if(!cur.exists()||cur.data().revision!==rev)throw conflict();for(const k of keys.slice(i,i+200))if(!keep.has(k))tx.delete(part(k))})
   }
   await remove(removed);
-  // Only inspect generations that can no longer be published. Future in-flight uploads are untouched.
-  if(scan&&api.getDocsFromServer&&api.collection&&api.documentId&&api.query){
-   const coll=api.collection(fs,'users',uid,'v2','manifest','chunks'),field=api.documentId(),bound='b_'+revisionPrefix(rev)+'9'.repeat(78);
-   let last=null;
-   for(let page=0;page<32;page++){
-    const constraints=[api.where(field,'>=','b_'),api.where(field,'<=',bound),api.orderBy(field),api.limit(32)];if(last)constraints.push(api.startAfter(last));
-    const result=await api.getDocsFromServer(api.query(coll,...constraints));if(!result.docs.length)break;
-    const keys=result.docs.map(d=>d.id).filter(k=>/^b_\d{94}$/.test(k)&&!keep.has(k));await remove(keys);
-    last=result.docs.at(-1).id;if(result.docs.length<32)break
-   }
-  }
  }
  async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{}}={}){
   if(base.kind==='v2')seedMedia(state,base.manifest); // files the server already has are not cut and hashed again (seconds on a phone)
   const encoded=await encode(state),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   await onPrepared({digest,revision:rev});
+  await makeRoom(encoded.manifest.totalBytes,base,onProgress);
   const now=Date.now(),key=await cardsKey(state),prev=base.kind==='v2'?base.manifest:null,snap=wantSnapshot(prev,key,now);
   // 2026-12-19 (phone stuck at '클라우드 저장 중'): the snapshot copy used to be uploaded BEFORE the save itself, with no progress —
   // on a phone that could be many MB first. Now the save is published first and the snapshot follows in the background.
   const history=null;
   let next=reuseRefs(base.manifest,encoded),delta=planWrites(base.manifest,next);
+  const photos=photoKeys(base.manifest),dropped=d=>d.removed.filter(k=>!photos.has(k)); // a photo's pieces may still belong to a snapshot: pruneHistory decides
   Object.assign(next.manifest,snap?{cardsKey:key,snapRev:rev,snapAt:now}:{cardsKey:prev.cardsKey,snapRev:prev.snapRev,snapAt:prev.snapAt});
   next.manifest.savedAt=now; // '이전 기록' lists the latest save (the head) with its time, snapshots or not (2026-12-19)
   let list=null,oldIndex=[];
@@ -126,7 +128,7 @@ export function makeRemote(api,fs,uid,{token=null}={}){
    await api.runTransaction(fs,async tx=>{
     await check(tx);
     for(const r of delta.changed)put(tx,r);
-    for(const k of delta.removed)tx.delete(part(k));
+    for(const k of dropped(delta))tx.delete(part(k));
     publish(tx);if(history)tx.set(historyRef(rev),history)
    });
   }else{
@@ -140,10 +142,10 @@ export function makeRemote(api,fs,uid,{token=null}={}){
    // Only this small transaction publishes the new snapshot. Every old chunk is still intact.
    await api.runTransaction(fs,async tx=>{await check(tx);publish(tx);if(history)tx.set(historyRef(rev),history)});
    // Publication is already durable; cleanup failure must never turn it into an apparent failed upload.
-   try{await cleanup(rev,next.manifest,delta.removed,true)}catch(e){console.warn('Deferred chunk cleanup',e.message)}
+   try{await cleanup(rev,next.manifest,dropped(delta))}catch(e){console.warn('Deferred chunk cleanup',e.message)}
   }
   await dropIndex();
-  if(snap){const prior=base;snapJob=snapJob.catch(()=>{}).then(async()=>{const archive=await prepareHistory(encoded,await priorArchive(prior),rev,prior),packed=await packManifest(archive,archiveKey(rev));for(const batch of batchParts(packed.parts))await api.runTransaction(fs,async tx=>{for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});await api.runTransaction(fs,async tx=>{tx.set(historyRef(rev),historyData(rev,packed.stored,state,now))})}).catch(e=>console.warn('snapshot',e.message))}
+  if(snap){const prior=base,liveMedia=next.manifest.media;snapJob=snapJob.catch(()=>{}).then(async()=>{const archive=await prepareHistory(encoded,await priorArchive(prior),rev,liveMedia),packed=await packManifest(archive,archiveKey(rev));for(const batch of batchParts(packed.parts))await api.runTransaction(fs,async tx=>{for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});await api.runTransaction(fs,async tx=>{tx.set(historyRef(rev),historyData(rev,packed.stored,state,now))})}).catch(e=>console.warn('snapshot',e.message))}
   if(token&&typeof localStorage!=='undefined')setTimeout(()=>snapJob.then(()=>pruneHistory()).catch(e=>console.warn('history prune',e.message)),8000);
   return{kind:'v2',revision:rev,manifest:next.manifest,state}
  }
@@ -158,35 +160,70 @@ export function makeRemote(api,fs,uid,{token=null}={}){
  // Pruning old snapshots: names and two small fields are listed through the REST API with a field mask (the SDK would download every
  // payload), the kept snapshots' manifests say which archive pieces are still needed, and only the rest is deleted — snapshots first,
  // then pieces. At most MAX_DELETES writes a run (free plan: 20k writes a day), the rest the next time. Never pieces newer than head.
- const PRUNE_EVERY=20*3600e3,MAX_DELETES=6000,pruneKey='dc-prune:'+uid;let pruning=false;
+ const PRUNE_EVERY=20*3600e3,LIVE_EVERY=3*864e5,MAX_DELETES=6000,pruneKey='dc-prune2:'+uid,liveKeyT='dc-prune-live:'+uid,onceKey='dc-photos-once:'+uid;let pruning=null;
+ const note=(k,v)=>{try{if(v===undefined)return Number(localStorage.getItem(k))||0;localStorage.setItem(k,String(v))}catch{}return 0};
+ // A library past the old 450MB limit: the snapshots' own photo copies go first, so the project never holds both.
+ async function makeRoom(total,base,onProgress){
+  if(total<=roomAt||base.kind!=='v2'||!token||note(onceKey))return;
+  try{await pruneHistory({force:true,onProgress})}catch(e){console.warn('make room',e.message)}
+  if(!note(onceKey)&&total>roomAt+TWICE_MORE)throw Error('이전 기록의 사진 사본을 아직 다 정리하지 못했어요. 잠시 뒤 다시 저장해요.')
+ }
  async function listMasked(collectionId,fields){
   const project=fs?.app?.options?.projectId,t=await token();if(!project||!t)throw Error('no project');
   const r=await fetch('https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents/users/'+uid+'/v2/manifest:runQuery',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId}],select:{fields:fields.map(fieldPath=>({fieldPath}))}}})});
   if(!r.ok)throw Error('list '+collectionId+' '+r.status);
   const num=v=>v?.integerValue!==undefined?Number(v.integerValue):v?.doubleValue!==undefined?Number(v.doubleValue):null;
-  return (await r.json()).filter(x=>x.document).map(x=>({id:x.document.name.split('/').pop(),revision:num(x.document.fields?.revision),savedAt:num(x.document.fields?.savedAt)}))
+  return (await r.json()).filter(x=>x.document).map(x=>({id:x.document.name.split('/').pop(),revision:num(x.document.fields?.revision),savedAt:num(x.document.fields?.savedAt),hash:x.document.fields?.hash?.stringValue,size:num(x.document.fields?.size)}))
  }
- async function pruneHistory({force=false}={}){
+ function pruneHistory(o={}){if(pruning)return pruning;pruning=pruneNow(o).finally(()=>{pruning=null});return pruning}
+ async function pruneNow({force=false,onProgress=()=>{}}={}){
   await snapJob; // this device's snapshot still on its way counts as written
-  if(!token||pruning||typeof fetch!=='function'||!api.writeBatch)return null;
-  let last=0;try{last=Number(localStorage.getItem(pruneKey))||0}catch{}
-  if(!force&&Date.now()-last<PRUNE_EVERY)return null;
-  pruning=true;try{localStorage.setItem(pruneKey,String(Date.now()))}catch{}
-  try{
-   const top=await get(manifestRef);if(!top.exists())return null;const headRev=top.data().revision;
-   const versions=(await listMasked('history',['revision','savedAt'])).filter(v=>String(v.revision)===v.id),keep=keepRevisions(versions,headRev);
-   const needed=new Set();
-   for(const rev of keep){const d=await get(historyRef(rev));if(!d.exists())continue;const hm=d.data().manifest;for(const k of indexKeys(hm))needed.add(k);for(const r of refsOf(await unpackManifest(hm,fromArchive)))needed.add(r.key)} // a list piece that cannot be read stops the run: nothing is deleted
-   const dropDocs=versions.filter(v=>!keep.has(v.revision)&&v.revision<=headRev).map(v=>historyRef(v.revision));
-   const pieces=dropDocs.length>=MAX_DELETES?[]:(await listMasked('historyChunks',['size'])).map(c=>c.id).filter(id=>/^b_\d{94}$/.test(id)&&Number(id.slice(2,18))<=headRev&&!needed.has(id)).map(historyPart);
-   const all=[...dropDocs,...pieces].slice(0,MAX_DELETES);
-   // A snapshot carries its whole manifest (hundreds of indexed map fields), so a batch of them can be 'Transaction too big' (450 failed,
-   // later 20 failed once snapshots held ~470 photos). Start small and halve on that error; pieces have one indexed number each.
-   const nDocs=Math.min(dropDocs.length,all.length);
-   for(let [i,to,step] of [[0,nDocs,8],[nDocs,all.length,200]])while(i<to){const part=all.slice(i,Math.min(to,i+step)),b=api.writeBatch(fs);for(const ref of part)b.delete(ref);
-    try{await b.commit();i+=part.length}catch(e){if(step>1&&/too big|too large|INVALID_ARGUMENT/i.test(String(e.message)+e.code)){step=Math.max(1,step>>1);continue}throw e}}
-   return{kept:keep.size,snapshots:Math.min(dropDocs.length,all.length),pieces:Math.max(0,all.length-dropDocs.length)}
-  }finally{pruning=false}
+  if(!token||typeof fetch!=='function'||!api.writeBatch)return null;
+  if(!force&&Date.now()-note(pruneKey)<PRUNE_EVERY)return null;
+  note(pruneKey,Date.now());
+  const top=await get(manifestRef);if(!top.exists())return null;const headRev=top.data().revision;
+  const live=await unpackManifest(top.data().manifest,fromLive);
+  const versions=(await listMasked('history',['revision','savedAt'])).filter(v=>String(v.revision)===v.id),keep=keepRevisions(versions,headRev);
+  // The live pieces really on the server (~5000 small reads): needed while old copies remain, then every few days for pieces nobody names.
+  const lookLive=force||!note(onceKey)||Date.now()-note(liveKeyT)>LIVE_EVERY,there=lookLive?new Map((await listMasked('chunks',['hash','size'])).map(c=>[c.id,c])):null;
+  // a big save gives the live piece and the snapshot's copy the same name, so the two places are counted apart: needed (live), archived (copies)
+  const needed=new Set(),archived=new Set(),onLive=r=>{const p=there?.get(r.key);return !!p&&p.hash===r.hash&&p.size===r.size};let step=0;const steps=keep.size+1;
+  for(const rev of keep){
+   onProgress({done:step++,total:steps});
+   const d=await get(historyRef(rev));if(!d.exists())continue;let hm=d.data().manifest;const full=await unpackManifest(hm,fromArchive);refsOf(full); // a list piece that cannot be read stops the run: nothing is deleted
+   if(there){
+    // its own copy of a photo → the live one, only where the server really has every piece of it with the same hash and size
+    let moved=0;for(const [id,refs] of Object.entries(full.media)){const now=live.media[id];if(refs.every(onLive)||now?.length!==refs.length)continue;
+     if(refs.every((r,i)=>now[i].hash===r.hash&&now[i].size===r.size&&onLive(now[i]))){full.media[id]=now.map(r=>({...r}));moved++}}
+    if(moved){refsOf(full);const packed=await packManifest(full,archiveKey(rev));
+     for(const batch of batchParts(packed.parts))await api.runTransaction(fs,async tx=>{for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
+     await api.runTransaction(fs,async tx=>{const cur=await tx.get(historyRef(rev));if(cur.exists())tx.set(historyRef(rev),{...cur.data(),manifest:packed.stored})});hm=packed.stored}
+   }
+   for(const k of indexKeys(hm))archived.add(k);for(const r of Object.values(full.sections).flat())archived.add(r.key);
+   for(const refs of Object.values(full.media)){const whole=refs.every(onLive);for(const r of refs){needed.add(r.key);if(!whole)archived.add(r.key)}}
+  }
+  onProgress({done:steps,total:steps});
+  const dropDocs=versions.filter(v=>!keep.has(v.revision)&&v.revision<=headRev).map(v=>historyRef(v.revision));
+  const pieces=dropDocs.length>=MAX_DELETES?[]:(await listMasked('historyChunks',['size'])).map(c=>c.id).filter(id=>/^b_\d{94}$/.test(id)&&Number(id.slice(2,18))<=headRev&&!archived.has(id)).map(historyPart);
+  const all=[...dropDocs,...pieces].slice(0,MAX_DELETES);
+  // A snapshot carries its whole manifest (hundreds of indexed map fields), so a batch of them can be 'Transaction too big' (450 failed,
+  // later 20 failed once snapshots held ~470 photos). Start small and halve on that error; pieces have one indexed number each.
+  const nDocs=Math.min(dropDocs.length,all.length);
+  for(let [i,to,step] of [[0,nDocs,8],[nDocs,all.length,200]])while(i<to){const part=all.slice(i,Math.min(to,i+step)),b=api.writeBatch(fs);for(const ref of part)b.delete(ref);
+   try{await b.commit();i+=part.length}catch(e){if(step>1&&/too big|too large|INVALID_ARGUMENT/i.test(String(e.message)+e.code)){step=Math.max(1,step>>1);continue}throw e}}
+  const finished=dropDocs.length+pieces.length<=all.length;let unused=0;
+  // Live pieces nobody names: photos taken out of the library whose snapshots are gone, leftovers of uploads never published. Not while the newest
+  // snapshot is still being written on another device, and never pieces newer than the head read above.
+  if(finished&&there&&(!Number.isSafeInteger(live.snapRev)||versions.some(v=>v.revision===live.snapRev))){
+   for(const r of refsOf(live))needed.add(r.key);for(const k of indexKeys(top.data().manifest))needed.add(k);
+   const loose=[...there.keys()].filter(k=>(/^m_[a-f0-9]{64}_\d+$/.test(k)||/^b_\d{94}$/.test(k)&&Number(k.slice(2,18))<=headRev)&&!needed.has(k)).slice(0,MAX_DELETES-all.length);
+   // Another save may have been published meanwhile: each batch is checked against the list as it is at that moment.
+   let seen=null,named=null;const namedBy=async stored=>{const id=Array.isArray(stored.mediaIndex)?indexKeys(stored).join():null;if(id===null||id!==seen){const m=await unpackManifest(stored,fromLive);named=photoKeys(m);seen=id}const keys=new Set(named);for(const r of Object.values(stored.sections).flat())keys.add(r.key);return keys};
+   for(let i=0;i<loose.length;i+=200)await api.runTransaction(fs,async tx=>{const cur=await tx.get(manifestRef);if(!cur.exists())return;const keys=await namedBy(cur.data().manifest);let n=0;for(const k of loose.slice(i,i+200))if(!keys.has(k)){tx.delete(part(k));n++}unused+=n});
+   note(liveKeyT,Date.now())
+  }
+  if(finished&&there)note(onceKey,1);
+  return{kept:keep.size,snapshots:nDocs,pieces:Math.max(0,all.length-dropDocs.length),unused}
  }
  async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
  // Live: the other device's save shows up here within a second or two (2026-12-19 '컴퓨터에서 하다가 폰을 열면 반영이 너무 오래 걸려').

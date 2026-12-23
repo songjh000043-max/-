@@ -9,6 +9,7 @@ import {bindTableTools} from './table-text.mjs';
 import {bindDragSelect} from './drag-select.mjs';
 import {bindShelf,shelfAction,shelfInput,shelfChange,historySnapshot,pushHistory,initShelf,stageTransfer} from './shelf.mjs';
 import {initAccount} from './account.mjs';
+import {backupBlob,readBackup} from './storage.mjs';
 import {printDecks} from './print-export.mjs';
 import {AI_FORMAT_PROMPT,AI_ASK,AI_GUIDE} from './ai-format.mjs';
 import {FIX_CHUNK,fixCards,fixText,answerCards,reviewHTML,fixGuideHTML,partRange} from './ai-fix.mjs';
@@ -24,7 +25,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=402;
+export const RELEASE=403;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 // The home list's own tiles. 최근 학습 shows one of them a second time (data-recent, library-ui.mjs recentStudy): that row is left out of the order, the
@@ -549,8 +550,8 @@ async function bulkMove(list){if(!list.length)return toast('자료를 선택하�
  toast((cards?'카드 '+moved.length+'장을 ':moved.length+'개를 ')+name+' 옮겼어요.',()=>mutate(s=>{for(const x of moved){const y=item(s,x.kind,x.id),f=field[x.kind];if(!y||(y[f]??null)!==dest||x.from!==null&&!(cards?s.decks:s.folders).some(p=>p.id===x.from))continue;if(cards)y[f]=x.from;else{M.move(s,x.kind,x.id,x.from);if(y.name===x.now)y.name=M.uniqueName(s,x.kind,x.name,x.from,x.id)}}}))
 }
 async function bulkColor(list){list=list.filter(x=>x.kind!=='card');if(!list.length)return toast('폴더 또는 덱을 선택하세요.');const c=await ask('색상 변경',paletteHTML(M.NO_COLOR),{ok:'변경',onOpen:bindPalette,readValues:()=>pickedColor($('#pickColor'))});if(c)await mutate(s=>list.forEach(x=>item(s,x.kind,x.id).color=M.color(c,M.DEFAULT_DECK_COLOR)))}
-function exportBackup(){const blob=new Blob([JSON.stringify(ctx.state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='daily-cards-v2-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
-async function restoreBackup(file){let next;try{next=await M.migrateLegacy(JSON.parse(await file.text()))}catch(e){console.warn('restore backup',e);return toast('백업 파일을 읽을 수 없어요. 파일이 깨졌거나 백업 파일이 아니에요.')}
+function exportBackup(){const blob=backupBlob(ctx.state),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='daily-cards-v2-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+async function restoreBackup(file){let next;try{next=await M.migrateLegacy(await readBackup(file))}catch(e){console.warn('restore backup',e);return toast('백업 파일을 읽을 수 없어요. 파일이 깨졌거나 백업 파일이 아니에요.')}
  // the user's own decks and cards (the 공유 드라이브 copies come back by themselves)
  const count=s=>{const own=new Set(s.decks.filter(d=>!d.shared).map(d=>d.id));return{decks:own.size,cards:s.cards.filter(c=>own.has(c.deckId)).length}},say=n=>'<b>덱 '+n.decks+'개 · 카드 '+n.cards+'장</b>',now=count(ctx.state),then=count(next),empty=!then.cards&&now.cards>0,save=$('#modalDiscard');
  // the middle button saves the current library without closing the window
@@ -608,7 +609,7 @@ function guide(){const b=bindings(ctx.state.settings),kb=a=>esc(keyLabel(b[a])),
   L('불러오는 동안 학습','접속할 때 최신 기록을 받는 동안, 그리고 <b>클라우드에 저장 · 이전 기록 불러오기 · 자동 동기화</b>로 화면이 잠긴 동안에도 덱을 풀 수 있어요. <b>설정</b>의 <b>덱 고르기</b>로 덱을 정해 두면 접속하자마자 그 덱이 먼저 떠요. 끝나면 푼 기록이 그대로 합쳐져요. 푸는 도중 연결이 끊기면 학습은 그대로 두고 위에 <b>다시 시도 · 이 기기 기록으로</b>를 물어요(가만히 두면 잠시 뒤 다시 받아요). 도중에 페이지가 새로 열려도 푼 기록과 위치는 이 기기에 남아 있다가 다음에 이어지거나 최신 기록에 합쳐져요.'),
   L('클라우드에 저장','지금 바로 저장. <b>이전 기록 불러오기</b>로 예전 저장본으로 되돌려요(최근 10개 + 지난 3일 하루 1개).'),
   L('백업','설정의 <b>백업 내보내기</b>로 모든 자료를 파일 하나로 받아 둬요. <b>백업 복원</b>은 지금 자료와 백업 파일을 비교해 보여 준 뒤에 바꿔요.'),
-  L('용량','계정 하나에 450MB. 새 사진은 긴 변 2000px로 줄여 저장.')]]];
+  L('용량','계정 하나에 700MB. 새 사진은 긴 변 2000px로 줄여 저장.')]]];
  return ask('Daily Cards 사용설명서','<div class="guide g2"><div class="g-hero"><div><b>직접 해 보는 게 제일 빨라요</b><span>포켓몬 카드로 5분 — 내 자료와 기록은 그대로예요.</span></div><button type="button" class="primary" data-g-tour>▶ 튜토리얼</button></div><nav class="g-toc">'+S.map(([id,t])=>'<button type="button" data-g-go="'+id+'">'+t+'</button>').join('')+'</nav>'+S.map(([id,t,items])=>'<section class="g-sec" id="g-'+id+'"><h3>'+t+'</h3><ul class="g-list">'+items.join('')+'</ul></section>').join('')+'</div>',{ok:'닫기',info:true,onOpen:()=>{const b=$('#modalBody'),g=b.querySelector('.g2'),toc=b.querySelector('.g-toc'),head=dialog.querySelector('.modal-heading'),behavior=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
   // the contents row stays right under the window's title row, and a chapter stops right under both
   const fit=()=>{const h=head.offsetHeight;g.style.setProperty('--g-top',h-parseFloat(getComputedStyle(dialog).paddingTop)+'px');g.style.setProperty('--g-stop',h+toc.offsetHeight+8+'px')};fit();
