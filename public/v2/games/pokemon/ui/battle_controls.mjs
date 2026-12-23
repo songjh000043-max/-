@@ -352,12 +352,12 @@ function facilityButton(ctx, id, { compact = false } = {}) {
 }
 
 /**
- * A way back: an open gate that is not the story's next stop and leads to a place already cleared
+ * A way back: an open gate that is not the story's next stop and leads to a place already been to
  * (or is marked `direction: 'back'`). Drawn with a return arrow and its own open style.
  */
 function isReturnGate(gate) {
   if (!gate || gate.unlocked === false || gate.isStoryNext) return false;
-  return gate.direction === 'back' || gate.cleared === true;
+  return gate.direction === 'back' || gate.cleared === true || gate.visited === true;
 }
 
 /** `이동할 곳`: every gate of this place; a locked one is disabled and says why. */
@@ -470,7 +470,7 @@ function renderLegacyRouteControls(ctx) {
   const cleared = Boolean(ctx.routeCleared || ctx.canAdvance);
 
   return el('div', { class: 'pk-ctrl-panel' }, [
-    el('div', { class: 'pk-ctrl-grid-2' }, [
+    el('div', { class: `pk-ctrl-grid-2${ctx.noWild && !ctx.onLeaveGym ? ' is-single' : ''}` }, [
       el('button', {
         type: 'button',
         class: `pk-btn pk-cta-stack ${cleared ? '' : 'pk-btn-primary'}`,
@@ -478,7 +478,7 @@ function renderLegacyRouteControls(ctx) {
         dataset: { pkAction: 'wild', pkOpens: main.opens },
         onClick: () => ctx.onExplore?.(),
       }, [el('strong', {}, [main.label]), main.sub ? el('small', {}, [main.sub]) : null]),
-      ctx.onLeaveGym ? gymExit(ctx) : spraySwitch(ctx),
+      ctx.onLeaveGym ? gymExit(ctx) : ctx.noWild ? null : spraySwitch(ctx),
     ]),
     cleared
       ? el('button', {
@@ -614,11 +614,13 @@ function renderRouteControls(ctx) {
   const gates = Array.isArray(ctx.gates) ? ctx.gates : [];
   const main = roadMainAction(ctx);
   const facilities = listFacilities(ctx);
+  // A battle in the middle of town: its Pokémon Center is a few steps away.
+  if (ctx.noWild && ctx.canCenter && !facilities.includes('center')) facilities.unshift('center');
   const badge = collectibleBadge(ctx);
   const chips = collectedItemChips(ctx);
 
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-road' }, [
-    el('div', { class: 'pk-ctrl-grid-2' }, [
+    el('div', { class: `pk-ctrl-grid-2${ctx.noWild && !ctx.onLeaveGym ? ' is-single' : ''}` }, [
       el('button', {
         type: 'button',
         class: `pk-btn pk-cmd-btn ${cleared ? '' : 'pk-cmd-fight'}`.trim(),
@@ -629,7 +631,7 @@ function renderRouteControls(ctx) {
       }, [el('strong', {}, [main.label]), el('small', {}, main.subParts
         ? main.subParts.map((t) => (t.trim() ? el('span', { class: 'pk-nobr' }, [t]) : t))
         : [main.sub])]),
-      spraySwitch(ctx),
+      ctx.noWild ? null : spraySwitch(ctx),
     ]),
     // One line under the commands (scrolls sideways when long): progress badge, nearby facilities, items.
     badge || facilities.length || chips

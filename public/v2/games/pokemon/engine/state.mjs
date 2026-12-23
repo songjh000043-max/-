@@ -315,6 +315,8 @@ export function hasNationalDex(rs, devMode = false) {
  * 6 = Giratina leaves the Griseous Orb behind.
  * 7 = Floaroma and Solaceon are towns of their own (they were the far end of Routes 204 and 209), and ways that
  * need a hidden move remember their first crossing (`hmPassed`).
+ * 8 = Floaroma is a town without battles: its two grunts fight in the meadow, the first grunt of the Valley Windworks
+ * in front of its door, and Route 205 is a road of the story. No Pokémon Center inside enemy buildings and ruins.
  * 9 = People are introduced before they matter: many talks grew (`GROWN_TALKS`), and five places joined the story
  * (Wayward Cave, two homecomings, the inner Victory Road, what is left of Team Galactic).
  */
@@ -415,6 +417,10 @@ function migrateStoryLayout(merged, raw) {
   if (rev < 7) {
     splitTowns(merged);
     markPassedWays(merged);
+  }
+  if (rev < 8) {
+    splitFloaroma(merged);
+    leaveIndoorCenters(merged);
   }
   if (rev < 9) fillStoryGaps(merged);
   // Jubilife's talk grew by the fisherman: a save already walking around the city stays there.
@@ -576,6 +582,84 @@ function splitTowns(merged) {
   if (merged.lastCenterStageId === r209) merged.lastCenterStageId = solaceon;
 }
 
+/**
+ * Rev 8: Floaroma (3 lines, 2 grunts, 6 lines) → the town, the meadow and the talk with the girl; the Windworks lost
+ * its first grunt to the new stage before the door; Route 205 stands between the Windworks and Eterna Forest.
+ * Whatever a save went through counts as done, also where the new order puts something before it.
+ */
+function splitFloaroma(merged) {
+  const [town, door, meadow, works, road, forest] = ['ch03_floaroma_town', 'ch03_windworks_gate', 'side_floaroma_meadow',
+    'ch03_valley_windworks', 'rt_route_205', 'ch04_eterna_forest'];
+  const DONE = { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, rewardClaimed: true };
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const memo = merged.stageProgressMemo;
+  const live = (id) => merged.stageId === id;
+  const done = (id) => merged.completedStages.includes(id);
+  const progressOf = (id) => (live(id) ? merged.stageProgress : memo[id]);
+  const been = (id) => done(id) || Boolean(progressOf(id));
+  const finish = (...ids) => {
+    for (const id of ids) {
+      if (!done(id)) merged.completedStages.push(id);
+      if (live(id)) merged.stageProgress = { ...createEmptyStageProgress(), ...DONE };
+      else delete memo[id];
+    }
+  };
+  const fight = merged.activeBattle && !merged.activeBattle.outcome && !merged.activeBattle.rematch ? merged.activeBattle : null;
+
+  const metGrunts = merged.metTrainers[town];
+  delete merged.metTrainers[town];
+  if (metGrunts) merged.metTrainers[meadow] = metGrunts;
+  const metWorks = merged.metTrainers[works] || [];
+  if (metWorks.includes(0)) merged.metTrainers[door] = [0];
+  if (metWorks.length) merged.metTrainers[works] = metWorks.filter((i) => i > 0).map((i) => i - 1);
+
+  // 1. Floaroma Town: the old stage ends with the key in hand.
+  const p = progressOf(town);
+  if (done(town) || been(works) || done(forest)) {
+    finish(town, door, meadow);
+  } else if (p) {
+    const said = num(p.afterDialogueIdx);
+    const inMeadow = p.enteredAt != null || num(p.trainerIdx) > 0;
+    if (!inMeadow) p.dialogueIdx = Math.min(num(p.dialogueIdx), 2); // the girl's lines are new
+    else if (said >= 3) {
+      finish(town, door, meadow); // the honey was given; the girl was talking
+      merged.bag.honey = num(merged.bag.honey) + 10;
+    } else {
+      // Among the grunts: the same line, trainer or battle, in the meadow.
+      const here = { dialogueIdx: 100, trainerIdx: num(p.trainerIdx), scenes: { ...p.scenes }, afterDialogueIdx: said };
+      const wasLive = live(town);
+      if (wasLive) {
+        merged.stageId = meadow;
+        merged.stageProgress = { ...createEmptyStageProgress(), ...here };
+        if (fight?.stageId === town) fight.stageId = meadow;
+      } else memo[meadow] = here;
+      finish(town, door);
+    }
+  }
+  if (done(town) && !merged.visitedFlyIds.includes('FLOAROMA_TOWN')) merged.visitedFlyIds.push('FLOAROMA_TOWN');
+
+  // 2. The Windworks: the grunt at the door was the first of three.
+  const pw = !done(works) && progressOf(works);
+  if (pw) {
+    if (live(works) && fight?.kind === 'trainer' && !num(pw.trainerIdx)) merged.activeBattle = null;
+    pw.trainerIdx = Math.max(0, num(pw.trainerIdx) - 1);
+  }
+
+  // 3. Route 205: never a wall for whoever is in the forest or past it; the trainers stay where they are.
+  const pr = progressOf(road);
+  if (!done(road) && !done(forest) && been(forest)) finish(road);
+  else if (pr && (num(pr.dialogueIdx) > 0 || done(works))) pr.dialogueIdx = 100;
+  else if (!pr && !done(road) && done(works)) memo[road] = { dialogueIdx: 100 }; // the bridge is free: nobody to talk about it
+}
+
+/** Rev 8: these places have no Pokémon Center any more; the town around them has. */
+function leaveIndoorCenters(merged) {
+  const town = {
+    ch04_galactic_eterna: 'ch04_eterna_gym', ch08_celestic_ruins: 'ch08_celestic_town', ch12_galactic_hq: 'ch06_veilstone_gym',
+  }[merged.lastCenterStageId];
+  if (town) merged.lastCenterStageId = town;
+}
+
 /** Ways that need a hidden move (`world.hmPaths`) and the places that prove a save went through. */
 const HM_WAYS = {
   ravaged_path: ['ch03_route_204'], eterna_building: ['ch04_galactic_eterna'], old_chateau: ['ev_rotom'],
@@ -596,7 +680,7 @@ function markPassedWays(merged) {
 /** Key items a stage hands out (its `rewardItems`). A save that cleared the stage before they were there gets them too. */
 const KEY_GIFTS = {
   'exp-share': 'ch01_sandgem_lab', 'town-map': 'ch02_jubilife', 'old-rod': 'ch02_jubilife', bicycle: 'ch04_galactic_eterna',
-  'vs-seeker': 'ch05_route_206_207', 'good-rod': 'ch06_route_209', 'super-rod': 'pg_fight_area',
+  'works-key': 'side_floaroma_meadow', 'vs-seeker': 'ch05_route_206_207', 'good-rod': 'ch06_route_209', 'super-rod': 'pg_fight_area',
 };
 
 function giveKeyItems(merged) {

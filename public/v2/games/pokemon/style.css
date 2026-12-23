@@ -847,6 +847,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
   gap: 7px;
 }
 
+.game-host[data-game="pokemon"] .pk-ctrl-grid-2.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* Flat rounded buttons inside controls */
 
 .game-host[data-game="pokemon"] .pk-btn {

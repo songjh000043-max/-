@@ -43,6 +43,7 @@ import {
   arriveHome,
   enterVisit,
   getWalkingPartner,
+  landHere,
   resumeGym,
   applyRepel,
   pauseRepel,
@@ -62,6 +63,7 @@ import {
   getStage,
   getLegendLeads,
   getStageGates,
+  getWaysOut,
   getStageNextAction,
   getStageProgressSummary,
   flyHubStage,
@@ -981,6 +983,7 @@ export async function mount(host, api) {
       whiteoutLabel: whiteoutHome ? '집으로 돌아가기' : '포켓몬센터로 이동하기',
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
+      noWild: Boolean(stage) && !stage.encounters?.pool?.length,
       repelRemaining: rs.repelRemaining || 0,
       repelHeld: rs.repelHeld?.left || 0,
       routeCleared: summary.phase === 'complete',
@@ -1111,11 +1114,9 @@ export async function mount(host, api) {
     if (isDialoguePhase(summary.phase)) {
       // The backdrop is swapped by showSpeaker (under the scene-cut cover when the place changes).
       const dc = getDialogueContext(rs, summary);
-      // A road's story lines never trap the player: its open gates (back to the last town / road) stay
+      // The story lines of a road or a battle place never trap the player: its open gates (back to the last town / road) stay
       // under the text, and walking away keeps the dialogue index for the next visit.
-      const roadGates = summary.road && stage.type !== 'starter'
-        ? getStageGates(db, world(), rs, stage.id, devOn()).filter((g) => g.unlocked !== false)
-        : [];
+      const roadGates = getWaysOut(db, world(), rs, devOn());
       const gateCtx = roadGates.length ? { gates: roadGates, onTravelGate: handleTravelGate } : {};
       const progressText = `${dc.idx + 1} / ${dc.list.length}`;
       const sceneCut = typeof dc.line?.sceneCut === 'string' ? formatStoryText(dc.line.sceneCut, rs, db) : '';
@@ -1245,7 +1246,8 @@ export async function mount(host, api) {
         text,
         instant,
       });
-      renderControlsForCurrent(stage.postgame ? 'postgame' : 'route');
+      const ways = getWaysOut(db, world(), rs, devOn());
+      renderControlsForCurrent(stage.postgame && !ways.length ? 'postgame' : 'route', ways.length ? { gates: ways, onTravelGate: handleTravelGate } : {});
       return;
     }
 
@@ -1263,9 +1265,8 @@ export async function mount(host, api) {
         nextLabel: summary.rivalBattle ? '라이벌과 승부' : stage.type === 'gym' ? '관장에게 도전' : `${withJosa(trainer?.nameKo || '상대', '과', '와')} 승부`,
         nextSub: bossName ? `${bossName} · ${stage.locationKo || stage.nameKo}` : (stage.locationKo || stage.nameKo || ''),
         nextOpens: 'boss',
-        // A rival at the entrance of a road leaves the way back open.
-        ...(stage.rivalFirst && summary.rivalBattle
-          ? { gates: getStageGates(db, world(), rs, stage.id, devOn()).filter((g) => g.unlocked !== false), onTravelGate: handleTravelGate } : {}),
+        gates: getWaysOut(db, world(), rs, devOn()),
+        onTravelGate: handleTravelGate,
       });
       return;
     }
@@ -1290,9 +1291,8 @@ export async function mount(host, api) {
         nextLabel: isLegendSpecies(sp) ? '전설의 포켓몬과 배틀' : '배틀 시작',
         nextSub: wb?.nameKo || sp?.nameKo || '',
         nextOpens: 'wildBoss',
-        ...(wb?.untilCaught
-          ? { gates: getStageGates(db, world(), rs, stage.id, devOn()), onTravelGate: handleTravelGate }
-          : {}),
+        gates: wb?.untilCaught ? getStageGates(db, world(), rs, stage.id, devOn()) : getWaysOut(db, world(), rs, devOn()),
+        onTravelGate: handleTravelGate,
       });
       return;
     }
@@ -1785,7 +1785,7 @@ export async function mount(host, api) {
     if (busy || advancing) return;
     const rs = getRegionState();
     if (rs.currentFlyId) {
-      delete rs.currentFlyId;
+      landHere(db, rs);
       advancing = true;
       try {
         await persist();

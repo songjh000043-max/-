@@ -101,6 +101,7 @@ test('미혹의동굴: 목소리를 전해 듣고, 206번도로로 가면 미루
   const told = stage('ch04_galactic_eterna').afterDialogues.map((l) => l.text).join(' ');
   expect(told).toMatch(/사이클링로드 아래에 「미혹의동굴」.*아이 목소리/);
   const rs = save('ch04_galactic_eterna');
+  expect(go(rs, 'ch04_eterna_gym').ok).toBe(true);
   expect(gates(rs).filter((g) => g.labelKo === '206번도로').map((g) => g.to)).toEqual(['ch05_wayward_cave']);
   expect(guide(rs)).toContain('길 잃은 아이를 출구까지');
   expect(go(rs, 'ch05_wayward_cave').ok).toBe(true);

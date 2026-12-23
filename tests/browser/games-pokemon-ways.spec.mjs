@@ -47,7 +47,7 @@ function play(rs) {
 
 // Platinum: which way needs which move (obstacles on the maps; see the table in the work report).
 const NEEDS = {
-  ravaged_path: 'rock-smash', eterna_building: 'cut', old_chateau: 'cut', route_210_fog: 'defog', route_218_sea: 'surf', coronet_west: 'strength',
+  ravaged_path: 'rock-smash', route_205_trees: 'cut', eterna_building: 'cut', old_chateau: 'cut', route_210_fog: 'defog', route_218_sea: 'surf', coronet_west: 'strength',
   coronet_east: 'strength', coronet_north: 'strength', lake_acuity_cliff: 'rock-climb', coronet_climb: 'rock-climb', route_223_sea: 'surf',
   league_waterfall: 'waterfall', victory_road: 'strength', route_226_sea: 'surf', route_230_sea: 'surf', stark_mountain: 'strength',
 };
@@ -118,7 +118,7 @@ test('예전 저장: 어느 장면에 있든 그때 가진 비전기술로 다�
 
 test('꽃향기마을·신수마을은 도로와 다른 마을이고, 시설·공중날기·이야기를 가진다', () => {
   for (const [road, town, next, map, fly, fac] of [
-    ['ch03_route_204', 'ch03_floaroma_town', 'ch03_valley_windworks', 'FLOAROMA_TOWN', 'FLOAROMA_TOWN', 'flower'],
+    ['ch03_route_204', 'ch03_floaroma_town', 'ch03_windworks_gate', 'FLOAROMA_TOWN', 'FLOAROMA_TOWN', 'flower'],
     ['ch06_route_209', 'ch06_solaceon_town', 'ch06_route_210_215', 'SOLACEON_TOWN', 'SOLACEON_TOWN', 'daycare']]) {
     expect([stage(road).nextStageId, stage(town).nextStageId, w.stageToMapId[town], stage(town).unlockFly]).toEqual([town, next, map, fly]);
     expect(stage(road).nameKo).not.toMatch(/마을|~/);
@@ -132,8 +132,11 @@ test('꽃향기마을·신수마을은 도로와 다른 마을이고, 시설·�
     expect(rs.completedStages).toContain(road);
     expect(story.travelThroughGate(db, w, rs, town).ok).toBe(true);
     for (let i = 0; i < 9 && now(rs).phase === 'dialogue'; i += 1) story.advanceStage(db, rs);
-    expect(now(rs).phase).toBe('visit');
-    play(rs);
+    if (town === 'ch03_floaroma_town') {
+      expect(now(rs).phase).toBe('town');
+      expect(story.travelThroughGate(db, w, rs, 'rt_route_205').ok).toBe(true);
+    } else expect(now(rs).phase).toBe('visit');
+    if (rs.stageId === town) play(rs);
     expect(rs.completedStages).toContain(town);
     expect(rs.visitedFlyIds).toContain(fly);
   }
@@ -141,29 +144,30 @@ test('꽃향기마을·신수마을은 도로와 다른 마을이고, 시설·�
   expect(names).toEqual([]);
 });
 
-test('예전 저장(204번도로): 도로에 있으면 도로, 갤럭시단부터는 마을에서 이어진다', () => {
+test('예전 저장(204번도로): 도로에 있으면 도로, 갤럭시단부터는 꽃밭에서 이어진다', () => {
   const on = (stageProgress, extra) => rev6({ stageId: 'ch03_route_204', stageProgress, ...extra });
   expect(on({ dialogueIdx: 9, trainerIdx: 3 })).toMatchObject({ stageId: 'ch03_route_204', stageProgress: { trainerIdx: 3 } });
   expect(on({ dialogueIdx: 9, trainerIdx: 5 })).toMatchObject({ stageId: 'ch03_route_204', stageProgress: { trainerIdx: 5, afterDialogueIdx: 0 } });
   const second = on({ dialogueIdx: 9, trainerIdx: 6 }, { metTrainers: { ch03_route_204: [0, 4, 5] } });
-  expect(second).toMatchObject({ stageId: 'ch03_floaroma_town', stageProgress: { trainerIdx: 1 }, metTrainers: { ch03_route_204: [0, 4], ch03_floaroma_town: [0] } });
+  expect(second).toMatchObject({ stageId: 'side_floaroma_meadow', stageProgress: { trainerIdx: 1 }, metTrainers: { ch03_route_204: [0, 4], side_floaroma_meadow: [0] } });
   expect(second.completedStages).toContain('ch03_route_204');
   expect(now(second).phase).toBe('trainer');
   const scene = on({ dialogueIdx: 9, trainerIdx: 5, scenes: { 'trainer:5': 1 } });
-  expect(scene).toMatchObject({ stageId: 'ch03_floaroma_town', stageProgress: { trainerIdx: 0, scenes: { 'trainer:0': 1 } } });
+  expect(scene).toMatchObject({ stageId: 'side_floaroma_meadow', stageProgress: { trainerIdx: 0, scenes: { 'trainer:0': 1 } } });
   const fight = on({ dialogueIdx: 9, trainerIdx: 5 }, { activeBattle: { kind: 'trainer', stageId: 'ch03_route_204' } });
-  expect(fight).toMatchObject({ stageId: 'ch03_floaroma_town', activeBattle: null });
+  expect(fight).toMatchObject({ stageId: 'side_floaroma_meadow', activeBattle: null });
   const after = on({ dialogueIdx: 9, trainerIdx: 7, afterDialogueIdx: 2 });
-  expect(after).toMatchObject({ stageId: 'ch03_floaroma_town', stageProgress: { trainerIdx: 2, afterDialogueIdx: 2 } });
+  expect(after).toMatchObject({ stageId: 'side_floaroma_meadow', stageProgress: { trainerIdx: 2, afterDialogueIdx: 2 } });
   for (const rs of [second, scene, fight, after]) {
     play(rs);
     expect(rs.completedStages).toContain('ch03_floaroma_town');
-    expect(gate(rs, 'rt_route_205').unlocked).toBe(true);
+    expect(rs.completedStages).toContain('side_floaroma_meadow');
+    expect(gate(rs, 'rt_route_205', 'ch03_floaroma_town').unlocked).toBe(true);
     expect(normalizeRegionState(JSON.parse(JSON.stringify(rs)))).toMatchObject({ stageId: rs.stageId, stageProgress: rs.stageProgress });
   }
   // Left half-way by a visit elsewhere, and long past it.
   const memo = rev6({ stageId: 'ch02_jubilife', stageProgress: { ...HUB }, stageProgressMemo: { ch03_route_204: { dialogueIdx: 9, trainerIdx: 6 } } });
-  expect(memo.stageProgressMemo).toMatchObject({ ch03_floaroma_town: { trainerIdx: 1 } });
+  expect(memo.stageProgressMemo).toMatchObject({ side_floaroma_meadow: { trainerIdx: 1 } });
   expect(memo.stageProgressMemo.ch03_route_204).toBeUndefined();
   const far = rev6({ stageId: 'ch03_route_204', completedStages: before('ch06_route_209').filter((x) => x !== 'ch03_floaroma_town'), stageProgress: { ...HUB }, lastCenterStageId: 'ch03_valley_windworks' });
   expect(far).toMatchObject({ stageId: 'ch03_route_204', lastCenterStageId: 'ch03_floaroma_town' });
@@ -195,8 +199,8 @@ test('예전 저장(209번도로): 신수유적 앞·안·뒤 어디서든 이�
 /** Every sentence the guide can say, in every stage and phase: `[stage, phase, text]`. */
 function allGuides(rivalName) {
   const rows = [];
-  const side = { rt_route_205: 'ch03_floaroma_town', rt_mt_coronet_1f: 'ch05_route_206_207', rt_route_208: 'ch05_route_206_207', rt_route_211: 'ch04_galactic_eterna',
-    rt_route_211_east: 'ch08_celestic_ruins', rt_route_212: 'ch07_pastoria_gym', side_floaroma_meadow: 'ch03_floaroma_town', side_great_marsh: 'ch07_pastoria_gym',
+  const side = { rt_mt_coronet_1f: 'ch05_route_206_207', rt_route_208: 'ch05_route_206_207', rt_route_211: 'ch04_galactic_eterna',
+    rt_route_211_east: 'ch08_celestic_ruins', rt_route_212: 'ch07_pastoria_gym', side_great_marsh: 'ch07_pastoria_gym',
     ev_drifloon: 'ch03_valley_windworks', ev_rotom: 'ch04_eterna_forest', ev_spiritomb: 'ch06_route_209' };
   for (const s of db.story.stages) {
     const next = chain.includes(s.id) ? s.id : stage(side[s.id])?.nextStageId || 'pg_cynthia_rematch';
@@ -255,7 +259,7 @@ test('안내 문장: 어디에서 무엇을 해서 어디로 가는지 말한다
   expect(guide(save('ch09_iron_island'))).toBe('운하시티에서 강철섬행 배를 타세요');
   expect(guide(save('ch08_celestic_town'))).toBe('타운맵에서 신수마을로 날아간 뒤 210번도로를 지나 봉신마을로 가세요');
   const away = save('ch03_route_204', 'ch03_route_204', { stageProgress: { dialogueIdx: 99, trainerIdx: 3 }, currentFlyId: 'TWINLEAF_TOWN', visitedFlyIds: ['TWINLEAF_TOWN'] });
-  expect(guide(away)).toBe('원래 있던 204번도로로 돌아가 이야기를 이어 가세요');
+  expect(guide(away)).toBe('204번도로로 돌아가 트레이너를 마저 이기세요 · 3/5');
 });
 
 test('화면: 막힌 204번도로는 이유를 말하고, 처음 지날 때 한 번만 바위를 부순다', async ({ page }) => {

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
@@ -132,6 +133,43 @@ test('부탁하는 사람은 이름을 들은 다음에야 이름을 부르고, 
   }
   const calls = JSON.stringify(story.getStage(db, 'ch04_eterna_forest')).match(/\{player\}[^"]{0,2}/g).filter((c) => !c.startsWith('{player} 씨') && !c.startsWith('{player}!'));
   expect(calls).toEqual([]);
+});
+
+test('동행: 배틀 사이에 나갔다 돌아오면 한마디 하고 다시 함께 걷고, 안내는 늘 그 사람을 말한다', () => {
+  for (const stage of walking) {
+    const { nameKo, fromTrainer, backKo } = stage.partner;
+    const guide = (rs) => journeyGuide(db, rs, now(rs));
+    const rs = at(stage.id, { championCleared: chain.indexOf(stage.id) < 0 || stage.postgame });
+    read(rs);
+    while ((rs.stageProgress.trainerIdx || 0) <= fromTrainer) { if (now(rs).lines) read(rs); else win(rs); }
+    expect(guide(rs), `${stage.id} 대사`).toContain(nameKo);
+    // Left in the middle of the talk: it goes on where it stopped, nothing is said on top.
+    const out = () => story.getStageGates(db, w, rs, stage.id).find((g) => g.unlocked && !g.lead) || null;
+    const leave = () => {
+      const gate = out();
+      if (gate) expect(story.travelThroughGate(db, w, rs, gate.to).ok, stage.id).toBe(true);
+      else Object.assign(rs, { stageProgressMemo: { ...rs.stageProgressMemo, [stage.id]: rs.stageProgress }, stageId: 'ch02_jubilife', stageProgress: { dialogueIdx: 100 } });
+    };
+    const back = () => expect(story.travelToVisitedStage(db, w, rs, stage.id), stage.id).toMatchObject({ ok: true, resumed: true });
+    const settle = () => { if (now(rs).lines) read(rs); };
+    leave(); settle(); back();
+    expect(now(rs).scene, stage.id).toBe(`partner:${fromTrainer + 1}`);
+    read(rs);
+    expect(guide(rs), `${stage.id} 길`).toContain(nameKo);
+    for (let i = 0; i < 2; i += 1) {
+      const idx = rs.stageProgress.trainerIdx;
+      leave(); settle(); back();
+      expect(now(rs), stage.id).toMatchObject({ phase: 'dialogue', scene: 'partner:back', current: 0, total: 1 });
+      expect(read(rs).map((l) => [l.nameKo, l.text]), stage.id).toEqual([[nameKo, backKo]]);
+      expect(rs.stageProgress.trainerIdx).toBe(idx);
+      expect(story.getWalkingPartner(stage, rs)?.nameKo).toBe(nameKo);
+      expect(['wild', 'trainer']).toContain(now(rs).phase);
+    }
+    // Flown off and walked back in.
+    rs.currentFlyId = 'JUBILIFE_CITY';
+    story.landHere(db, rs);
+    expect(now(rs).scene, stage.id).toBe('partner:back');
+  }
 });
 
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }], ['small', { width: 320, height: 640 }]]) {
