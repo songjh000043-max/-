@@ -866,7 +866,8 @@ export async function mount(host, api) {
       announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
     }
     if (unlocked.hm) {
-      announce(`비전기술 「${unlocked.hm.nameKo}」 기술을 쓸 수 있게 되었다!`);
+      const hm = unlocked.hm.nameKo;
+      announce(`비전기술 「${hm}」${withJosa(hm, '을', '를').slice(hm.length)} 쓸 수 있게 되었다!`);
     }
     if (unlocked.fly) {
       const fl = (db.rules.flyLocations || []).find((f) => f.id === unlocked.fly);

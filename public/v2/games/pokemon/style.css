@@ -2627,7 +2627,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 @media (hover: hover) {
   .game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-btn, .pk-cmd-btn, .pk-move-btn):hover:not(:disabled) { background: var(--f); filter: brightness(1.06); }
 }
-.game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-btn, .pk-cmd-btn, .pk-move-btn):disabled { --f: #a8b4bc; --h: #bcc6cc; --d: #8c989f; color: #303c44; text-shadow: none; cursor: default; }
+.game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-btn, .pk-cmd-btn, .pk-move-btn):disabled { --f: #a8b4bc; --h: #bcc6cc; --d: #8c989f; color: #303c44; text-shadow: none; opacity: 1; cursor: default; }
 
 /* A plate with a name and a line under it: commands, places, ways out */
 .game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-cmd-btn, .pk-cta-stack, .pk-facility-btn) { display: grid; justify-items: center; align-content: center; gap: 1px; text-align: center; }

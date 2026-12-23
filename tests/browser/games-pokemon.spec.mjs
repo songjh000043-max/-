@@ -494,6 +494,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(page.locator('#pointsChip b')).toHaveText('36 P');
   const evolution = page.locator('[data-pk-modal="evolution"]');
   const evoStage = evolution.locator('.pk-evo-stage');
+  await expect(evolution).toBeVisible({ timeout: 20_000 }); // after the whole turn, at its real pace
   await expect(page.locator('.pk-enemy-shadow')).toBeHidden();
   await expect(evoStage).toHaveCSS('background-image', /rgb\(111, 189, 240\)/);
   await expect(evoStage).toHaveAttribute('data-phase', /glow|morph/);
