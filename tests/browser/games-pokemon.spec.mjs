@@ -2651,6 +2651,9 @@ test('Pokémon transitions: old and new never on screen together, no blank butto
     await debug.setState(save);
   }, { road, progress, cleared });
   async function measure(label, fname, action, { buttons = true, ghost = true } = {}) {
+    // The starting picture was just put there without a transition: let it finish loading first.
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('.pk-stage img[src]'))
+      .every((img) => img.complete && img.naturalWidth > 0));
     await page.evaluate(() => { window.__pkFastAnim = false; });
     await page.evaluate(installFrameLog);
     await filmStrip(page, fname, async () => {
@@ -2689,7 +2692,8 @@ test('Pokémon transitions: old and new never on screen together, no blank butto
   await measure('battle end → road', 'transition_02_battle_to_road.png', async () => {
     await fight.click();
     await page.locator('.pk-move-btn').first().click();
-    await expect(page.locator('.pk-stage.is-story')).toBeVisible({ timeout: 20000 });
+    // The next trainer is waiting (portrait) or the road is quiet (region map), by the roll of the road.
+    await expect(page.locator('.pk-stage.is-story, .pk-stage.is-town')).toBeVisible({ timeout: 20000 });
     const skip = page.getByRole('button', { name: '이 장면 건너뛰기' });
     if (await skip.isVisible()) await skip.click();
     await expect(page.locator('.pk-controls-slot [data-pk-gate]').first()).toBeVisible({ timeout: 20000 });
