@@ -47,6 +47,7 @@ import { habitatLines } from './habitats.mjs';
 import { TM_PRICE, buyMachine, machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
+import { RIBBONS, resortSummary, ribbonsOf } from '../engine/resort.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView, loadSinnohMapInfo } from './town_map.mjs';
 
@@ -1024,6 +1025,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-evo-stage {
   .game-host[data-game="pokemon"] .pk-center-wallet { flex-direction: row; width: 100%; justify-content: flex-end; }
   .game-host[data-game="pokemon"] .pk-center-heal-btn { align-self: stretch; min-width: 0; }
 }
+.game-host[data-game="pokemon"] .pk-ribbon {
+  display: inline-block; flex: none; width: 21px; height: 24px; background: url("${ASSETS_BASE}ui/resort/ribbons.png") 0 0 / 105px 24px no-repeat;
+}
+.game-host[data-game="pokemon"] .pk-ribbons { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 `;
 
 export function ensureMenuStyles() {
@@ -3005,6 +3010,18 @@ function ballIcon() {
   });
 }
 
+/** Ribbon badges in the detail view (none = no line). */
+function ribbonFact(rs, mon) {
+  const list = ribbonsOf(rs, mon);
+  if (!list.length) return null;
+  return el('div', { className: 'pk-mdv-fact is-wide', style: { alignItems: 'center' }, dataset: { pkDetail: 'ribbons' } }, [
+    el('span', { text: '리본' }),
+    el('div', { className: 'pk-ribbons' }, list.map((r) => el('span', { className: 'pk-pill', title: r.descKo, dataset: { pkRibbonBadge: r.id } }, [
+      el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-21 * RIBBONS.indexOf(r)}px 0` } }), r.nameKo,
+    ]))),
+  ]);
+}
+
 /**
  * 통합 포켓몬 상세 — the one detail view opened by the party modal's `상세보기` and the PC's `상세 보기`.
  * Identity, HP / EXP, nature, ability + description, 6 markings, held item give / take,
@@ -3164,6 +3181,7 @@ export function renderPokemonDetail(db, regionState, mon, {
         el('span', { text: '마킹' }),
         marks,
       ]),
+      ribbonFact(rs, mon),
       el('div', { className: 'pk-mdv-fact is-wide' }, [
         el('span', { text: '만난 곳' }),
         el('strong', { text: `${mon.metLocation || regionNameKo(mon.originRegion || rs?.regionId || 'sinnoh')}${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}` }),
@@ -4750,6 +4768,9 @@ function battleZoneRows(regionState) {
   if (regionState?.championCleared || stamps) {
     rows.push({ id: 'battleground', label: '승부처 도장', value: `${stamps}/${TRAINER_IDS.length}`, medal: stamps === TRAINER_IDS.length ? '올클리어 트로피' : '' });
   }
+  const resort = resortSummary(regionState);
+  if (resort?.villa) rows.push({ id: 'villa', label: '별장 가구', value: `${resort.placed}/${resort.total}` });
+  if (resort) rows.push({ id: 'ribbons', label: '포켓몬 리본', value: `${resort.ribbons}개` });
   return rows;
 }
 

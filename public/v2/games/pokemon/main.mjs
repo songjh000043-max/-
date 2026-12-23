@@ -410,12 +410,14 @@ export async function mount(host, api) {
    *   resumeView(outcome, battle)  after the EXP / evolution modals; return true if it drew the screen
    *   tick(rs, turns)   play turns / earned study points went by
    *   onView(rs)        after every redraw of the header (each view, battle turn): keep an own layer on the stage in step
+   *   battleEnd(rs, n)  n battles were fought to the end (won, lost or caught; running away does not count)
    *   blocksSpeed(rs)   reason text while speed mode must not run
    *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
   const features = [];
   const featureOf = (battle) => (battle?.special ? features.find((f) => f.kind === battle.special.kind) : null) || null;
   const viewOwner = () => features.find((f) => f.ownsView?.(getRegionState())) || null;
+  const countBattles = (n = 1) => { for (const f of features) f.battleEnd?.(getRegionState(), n); };
   const tickFeatures = (turns) => {
     const n = Math.max(0, Math.floor(Number(turns) || 0));
     if (n > 0) for (const f of features) f.tick?.(getRegionState(), n);
@@ -2203,6 +2205,7 @@ export async function mount(host, api) {
         return;
       }
       const res = devWinBattle(db, battle, feature?.battleState?.(rs) || rs);
+      countBattles();
       if (feature) {
         await concludeFeatureBattle(feature, { ...res, outcome: 'win' }, rs, battle);
         return;
@@ -2399,6 +2402,7 @@ export async function mount(host, api) {
         readHold: save.speedMode !== true,
       });
 
+      if (res.outcome && res.outcome !== 'ran') countBattles();
       if (feature && res.outcome && (res.outcome !== 'lose' || feature.ownsLoss)) {
         await concludeFeatureBattle(feature, res, rs, battle);
         return;
@@ -2834,6 +2838,7 @@ export async function mount(host, api) {
         world: world(),
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
       });
+      countBattles((result.wins || 0) + (result.reason === 'whiteout' ? 1 : 0));
     } catch (err) {
       console.error('pokemon speed mode error', err);
       toast('스피드 모드 진행 중 오류가 발생했어요.');

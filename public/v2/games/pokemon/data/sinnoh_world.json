@@ -399,7 +399,10 @@
    "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "villa",
+    "ribbon_syndicate",
+    "resort_pond"
    ],
    "stageIds": [
     "bz_resort_area"
