@@ -239,7 +239,7 @@ async function open(page, kind, more = {}) {
       started: true, starterSlug: 'chimchar', starterKey: '390', money: 5000, badges: ['1'], stageId: 'ch02_route_203',
       completedStages: ids.slice(0, ids.indexOf('ch02_route_203')), stageProgress: { dialogueIdx: 100, trainerIdx: 0, wildWins: 3, wildSteps: 9, rivalDone: true, scenes: { rival: 99, rivalWon: 99 } },
       party: [make('392', 40, { hp: 60 }), make('398', 40, { hp: 30, status: 'par' }), make('448', 40, { hp: 0, status: 'psn' }), make('350', 40), make('447', 1, { isEgg: true })],
-      bag: { potion: 3, ether: 2, 'max-revive': 1, 'poke-ball': 5, 'x-attack': 1, 'poke-doll': 1, repel: 2, 'rare-candy': 1, antidote: 1 }, ...more.rs,
+      bag: { potion: 3, ether: 2, 'max-revive': 1, 'poke-ball': 5, 'x-attack': 1, 'poke-doll': 1, repel: 2, 'rare-candy': 1, antidote: 1, 'exp-share': 1 }, ...more.rs,
     });
     if (kind) {
       const stage = db.story.stages.find((s) => s.id === rs.stageId);

@@ -811,8 +811,10 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     const debug = window.__pkDebug;
     const save = debug.getState();
     const rs = save.regions.sinnoh;
-    Object.assign(rs.party[0].stats, { atk: 999, spa: 999, spe: 999 });
-    rs.party[0].hp = 1;
+    // Level 100: no level-up recomputes these stats, and the lead stands for the whole run (it goes on after this road).
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { level, exp, stats, maxHp } = createMon(debug.getDb(), rs.party[0].key, 100);
+    Object.assign(rs.party[0], { level, exp, maxHp, hp: 1, stats: { ...stats, atk: 999, spa: 999, spe: 999 } });
     rs.party[0].moves = [{ slug: 'flamethrower', pp: 40, maxPp: 40 }];
     rs.bag['quick-ball'] = 10;
     await debug.setState(save);
@@ -820,8 +822,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const speed = page.locator('input[data-pk-switch="speed"]');
   const speedModal = page.locator('[data-pk-modal="speed"]');
   const beforeSpeed = await region();
-  // The real KO above brought this starter to 510 EVs. Keep that capped fixture
-  // so further EV gains cannot recompute the boosted stats used for this budget test.
   await speed.click();
   await expect(speedModal.getByRole('button').filter({ hasText: /앞으로 쌓이는 포인트만|전부 사용|취소/ })).toHaveCount(3);
   await expect(speedModal.getByRole('button', { name: '앞으로 쌓이는 포인트만' })).toBeVisible();
@@ -859,16 +859,12 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(speedModal).toBeHidden();
   await expect(speed).toBeChecked();
   await expect(page.locator('#pointsChip b')).toHaveText('0 P');
-  // The run goes on after this road, so the lead (HP 1 before it) may well be down again when it is read last.
-  let healed = false;
-  await expect.poll(async () => {
-    const rs = await region();
-    healed ||= rs.party[0].hp > 1;
-    return [healed, rs.completedStages.includes('ch02_route_203'), rs.party.length > beforeSpeed.party.length];
-  }, { intervals: [100] }).toEqual([true, true, true]);
+  await expect.poll(async () => (await region()).completedStages).toContain('ch02_route_203');
+  await expect.poll(async () => (await region()).party.length).toBeGreaterThan(beforeSpeed.party.length);
   const afterSpeed = await region();
   expect(afterSpeed.pointsSpent - beforeSpeed.pointsSpent
     - (afterSpeed.playTurns - beforeSpeed.playTurns)).toBeGreaterThanOrEqual(5);
+  expect(afterSpeed.party[0].hp).toBeGreaterThan(1);
   await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
   expect(await page.evaluate(() => window.__pkSpeedModalCheck())).toEqual([]);
 
@@ -2204,8 +2200,10 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
     await debug.setState(save);
   });
   const idx0 = (await region()).stageProgress.dialogueIdx;
+  const line0 = await dialogue.textContent();
   await page.keyboard.press('KeyA');
   await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(idx0 + 1);
+  await expect(dialogue).not.toHaveText(line0); // the move is saved first; a key before the next line is up does nothing
   await page.keyboard.press('ArrowDown');
   await expect.poll(async () => (await region()).stageProgress.dialogueIdx).toBe(idx0 + 2);
 

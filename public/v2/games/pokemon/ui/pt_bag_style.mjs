@@ -301,7 +301,7 @@ export const PT_BAG_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-bag-recent i { font-style: normal; }
 .game-host[data-game="pokemon"] .pk-bag-frame { padding: 6px; border: 2px solid #949494; background: linear-gradient(#8be662 52%, #5acd52 52%); }
 .game-host[data-game="pokemon"] .pk-bag-list {
-  --row: 44px;
+  --row: 42px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: var(--row);

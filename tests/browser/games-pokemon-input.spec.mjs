@@ -68,6 +68,7 @@ async function openGame(page, points = 6) {
 async function startStudy(page) {
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
+  await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
 }
 
 /** Puts the save on one of the screens under test. */
@@ -272,7 +273,7 @@ test('게임 화면은 어떤 창 크기에서도 세로 스크롤 없이 들어
   await page.setViewportSize({ width: 1280, height: 800 });
   await startBattle(page);
   await all('battle');
-  const back = page.locator('.pk-controls-slot button').filter({ hasText: /← 뒤로|돌아가기/ });
+  const back = page.locator('.pk-controls-slot button').filter({ hasText: /^뒤로$|돌아가기/ });
   for (const [i, view] of [[0, 'moves'], [1, 'bag'], [2, 'party']]) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await settle(page);
