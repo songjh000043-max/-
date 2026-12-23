@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { drawWild } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import * as safari from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -105,8 +106,7 @@ test('야생: 풀숲과 물의 표가 원작과 같고, 어느 표에서든 뽑�
     for (const spot of ['', 'surf', 'old', 'good', 'super']) {
       const rows = pool.filter((e) => (e.spot || '') === spot && db.pokedex.species[e.key]);
       if (!rows.length) continue;
-      const only = { ...stage(id), encounters: { pool: rows } };
-      const met = new Set(Array.from({ length: 1500 }, () => story.rollWildEncounter(db, only, null, { roamers: false }).key));
+      const met = new Set(Array.from({ length: 1500 }, () => drawWild(db, stage(id), { devMode: true }, { spotId: spot || 'main' }).mon.key));
       expect([...met].sort(), `${id} ${spot}`).toEqual(rows.map((e) => e.key).sort());
     }
   }
