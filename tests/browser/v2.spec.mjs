@@ -2771,6 +2771,10 @@ test('새로고침·튕김 뒤에는 학습하던 카드로 돌아온다: 이어
  await begin('p','restart');await page.locator('.cs-cell').nth(2).evaluate(e=>e.click());await expect(q).toContainText('문제 3');await reload();await expect(q).toContainText('문제 3');await expect(pos).toHaveText('3 / 4');
  // left on purpose: 홈 stays 홈
  await leave();await reload();await expect(page.locator('#main h1')).toHaveText('홈');await page.waitForTimeout(400);await expect(page.locator('.active-study')).toHaveCount(0);
+ // the menu's 홈 saves the place first: a reload while it is still saving does not bring the study back either
+ await begin('p','restart');await expect(q).toContainText('문제 1');await page.waitForTimeout(500);
+ expect(await page.evaluate(async()=>{const was=!!sessionStorage.getItem('dc-in-study');document.querySelector('[data-nav="home"]').click();for(let i=0;i<20;i++)await null;const r={was,still:!!document.querySelector('.active-study'),noted:!!sessionStorage.getItem('dc-in-study')};location.reload();return r})).toEqual({was:true,still:true,noted:false});
+ await expect(page.locator('#main h1')).toHaveText('홈');await page.waitForTimeout(400);await expect(page.locator('.active-study')).toHaveCount(0);
  // 오답 복습 stays the missed cards alone
  await begin('p','missed');await page.locator('.cs-cell').nth(1).evaluate(e=>e.click());await expect(q).toContainText('문제 4');await reload();await expect(q).toContainText('문제 4');await expect(pos).toHaveText('2 / 2');await leave();
  // 시험: the place and the answer already given

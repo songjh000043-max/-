@@ -937,7 +937,7 @@ async function navigateMenu(r){
   if(from==='home'&&r==='home'){setSidebar(false);if(curDrive()!==want){homeSpots[curDrive()]={folder:ctx.folderId,y:drawerY??window.scrollY};spot();route('home');return}if(ctx.folderId){ctx.folderId=null;route('home')}else window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return}
   // 설정·휴지통·즐겨찾기·임시 저장 only pause the card; anywhere else ends a folder / 즐겨찾기 session, whose answers are not saved
   if((from==='study'||session&&ctx.suspendedStudy===session)&&!['settings','trash','favorites','drafts','timer'].includes(r)&&!(want==='mine'&&from!=='study')&&!await leaveExam(ctx))return;
-  if(from==='study')await pauseStudy(ctx);
+  if(from==='study'){forgetStudy();await pauseStudy(ctx)}
   if(!await leaveWorkshop()||key!==accountKey||ctx.locked)return;
   // Saving the deck on the way out lands on home first; keep going to the page that was picked.
   if(ctx.route!==from&&!(workRoutes.includes(from)&&ctx.route==='home'))return;
@@ -1106,7 +1106,7 @@ function draftRows(){const list=newDrafts();if(!list.length)return '';const when
  const row=x=>'<div class="draft-line"><button type="button" role="menuitem" data-action="draft-resume" data-id="'+esc(x.id)+'">'+icon('draft')+'<span><b><i>'+esc(x.name?'‘'+x.name+'’':'쓰던 덱')+'</i> 이어서 · 카드 '+x.count+'장</b>'+(list.length>1&&x.at?'<small>'+when(x.at)+'</small>':'')+'</span></button><button type="button" class="draft-drop" data-action="draft-drop" data-id="'+esc(x.id)+'" title="버리기" aria-label="'+esc(x.name||'쓰던 덱')+' 버리기">'+icon('close')+'</button></div>';
  return '<div class="draft-lines">'+row(list[0])+(list.length>1?'<button type="button" class="draft-others" data-action="draft-others" aria-expanded="false">외 '+(list.length-1)+'개</button><div class="draft-more" hidden>'+list.slice(1).map(row).join('')+'</div>':'')+'</div>'}
 async function resumeDraft(id){if(creatingDirect||ctx.work?.workshop.id===id)return;if(ctx.locked){toast('불러오는 중이에요 · 잠시 뒤 다시 눌러 주세요',()=>resumeDraft(id),'이어서');return}
- creatingDirect=true;try{setSidebar(false);if(ctx.route==='study'){if(!await leaveExam(ctx))return;await pauseStudy(ctx)}if(!await leaveWorkshop()||!newDrafts().some(x=>x.id===id))return;await openWorkshop(null,ctx.drafts.find(x=>x.id===id))}finally{creatingDirect=false}}
+ creatingDirect=true;try{setSidebar(false);if(ctx.route==='study'){if(!await leaveExam(ctx))return;forgetStudy();await pauseStudy(ctx)}if(!await leaveWorkshop()||!newDrafts().some(x=>x.id===id))return;await openWorkshop(null,ctx.drafts.find(x=>x.id===id))}finally{creatingDirect=false}}
 async function dropDraft(id){const x=newDrafts().find(v=>v.id===id),key=accountKey;if(!x)return;closeDeckMenu();
  if(await ask((x.name?'‘'+x.name+'’':'쓰던 덱')+' 버리기','<p>저장하지 않은 새 덱'+(x.count?'과 카드 '+x.count+'장':'')+'이 이 기기에서 사라져요. 되돌릴 수 없어요.</p>',{ok:'버리기',danger:true})!==true||accountKey!==key)return;
  const prior=ctx.drafts;ctx.drafts=prior.filter(d=>d.id!==id);try{await persistDrafts()}catch(err){if(accountKey===key)ctx.drafts=prior;throw err}toast('쓰던 덱을 버렸어요.')}
@@ -1116,6 +1116,8 @@ async function dropDraft(id){const x=newDrafts().find(v=>v.id===id),key=accountK
 const IN_STUDY='dc-in-study';let inStudy='',backUsed=false,backStop=false;
 function noteStudy(){if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy||!backUsed&&ctx.route!=='study')return;const s=ctx.route==='study'?ctx.session:null,on=s&&!s.complete&&(s.deckId||s.folderId)?JSON.stringify({key:accountKey,deck:s.deckId||'',folder:s.folderId||'',mode:s.mode||'continue',back:s.returnRoute||'',card:s.ids[s.i]||''}):'';
  if(on===inStudy)return;inStudy=on;try{on?sessionStorage.setItem(IN_STUDY,JSON.stringify({...JSON.parse(on),t:Date.now()})):sessionStorage.removeItem(IN_STUDY)}catch{}}
+// Leaving is decided before the place is saved and 홈 drawn: a reload in between must not bring the study back
+function forgetStudy(){if(!inStudy)return;inStudy='';try{sessionStorage.removeItem(IN_STUDY)}catch{}}
 for(const n of ['pointerdown','keydown'])addEventListener(n,()=>{if(ctx.ready&&!ctx.locked)backStop=true},{capture:true,passive:true}); // already doing something else on 홈: leave them be
 async function backToStudy(){if(backUsed||!ctx.ready||ctx.locked)return;let o=null;try{o=JSON.parse(sessionStorage.getItem(IN_STUDY))}catch{}if(o&&o.key!==accountKey)return; /* the account is not in yet: wait for it */backUsed=true;try{if(!inStudy)sessionStorage.removeItem(IN_STUDY)}catch{}
  if(!o||backStop||o.key!==accountKey||Date.now()-o.t>6*3600e3||ctx.route!=='home'||ctx.session||ctx.sandbox||dialog.open||document.querySelector('#tour'))return;
@@ -1132,7 +1134,7 @@ ctx.unsavedDeck=id=>ctx.drafts.some(d=>{if(d.kind!=='deck'||!d.existing||d.deckI
 async function createDirect(kind){
  if(ctx.locked||creatingDirect||!['folder','deck'].includes(kind))return;
  creatingDirect=true;
- try{setSidebar(false);if(ctx.route==='study'){if(!await leaveExam(ctx))return;await pauseStudy(ctx)}if(await leaveWorkshop())await createOrEdit(kind)}finally{creatingDirect=false}
+ try{setSidebar(false);if(ctx.route==='study'){if(!await leaveExam(ctx))return;forgetStudy();await pauseStudy(ctx)}if(await leaveWorkshop())await createOrEdit(kind)}finally{creatingDirect=false}
 }
 
 function chooseCardMethod(){let selected=null;const options=[['single','edit','mint','직접 작성','텍스트와 사진으로 카드 한 장씩 작성'],['bulk','table','blue','일괄 작성','여러 장의 새 카드를 한꺼번에 추가'],['pdf','pdf','rose','PDF 가져오기','문족·강의안을 카드로 변환'],['data','json','violet','파일 가져오기','JSON · CSV · TSV']];
@@ -1143,7 +1145,7 @@ function syncSearchBox(){const x=$('#globalSearch'),w=ctx.work,here=w&&ctx.route
 function filterWork(w,q){w.query=q;$('#clearSearch').hidden=!q;const list=main.querySelector('.work-target>[data-group=card]');if(!list)return;
  if(w.selectMode){ctx.noFlip=true;w.draw()}else{const found=workMatches(w),ids=new Set(found.map(c=>c.id));w.visible=found.map(c=>({kind:'card',id:c.id}));for(const r of list.querySelectorAll('[data-item-kind=card]'))r.hidden=!ids.has(r.dataset.itemId);list.classList.toggle('filtered',!!M.normalizeText(q));const none=list.querySelector('.work-nomatch'),count=main.querySelector('.work-card-heading h2 span');if(none)none.hidden=!!found.length;if(count)count.textContent=workCount(w,found.length)}
  const zone=main.querySelector('.work-target'),tools=main.querySelector('.unified-tools'),gap=zone.getBoundingClientRect().top-tools.getBoundingClientRect().bottom;zone.scrollTop=0;if(gap<0)scrollBy(0,gap)} // scrolled down the list: the first hit comes up under the tools
-let searchPending=false;const onSearch=async(e,open=false)=>{if(searchPending)return;const value=e.target.value;if(ctx.work&&ctx.route==='deck'){filterWork(ctx.work,value);return}try{if(ctx.work){searchPending=true;const kept=searchBack;searchBack=null;if(!await leaveWorkshop()){searchBack=kept;e.target.value=ctx.query;return}e.target.value=value}if(ctx.route==='study'){searchPending=true;if(!await leaveExam(ctx)){e.target.value=ctx.query;return}cancelAuto();await pauseStudy(ctx)}else if(ctx.session&&ctx.suspendedStudy===ctx.session){searchPending=true;if(!await leaveExam(ctx)){e.target.value=ctx.query;return}}searchBack=null;ctx.query=value;$('#clearSearch').hidden=!ctx.query&&!open;ctx.suspendedStudy=null;ctx.route=ctx.query||open?'search':'home';ctx.selectMode=false;ctx.selected.clear();draw();if(open)window.scrollTo(0,0)}catch(err){fail(err)}finally{searchPending=false}};
+let searchPending=false;const onSearch=async(e,open=false)=>{if(searchPending)return;const value=e.target.value;if(ctx.work&&ctx.route==='deck'){filterWork(ctx.work,value);return}try{if(ctx.work){searchPending=true;const kept=searchBack;searchBack=null;if(!await leaveWorkshop()){searchBack=kept;e.target.value=ctx.query;return}e.target.value=value}if(ctx.route==='study'){searchPending=true;if(!await leaveExam(ctx)){e.target.value=ctx.query;return}cancelAuto();forgetStudy();await pauseStudy(ctx)}else if(ctx.session&&ctx.suspendedStudy===ctx.session){searchPending=true;if(!await leaveExam(ctx)){e.target.value=ctx.query;return}}searchBack=null;ctx.query=value;$('#clearSearch').hidden=!ctx.query&&!open;ctx.suspendedStudy=null;ctx.route=ctx.query||open?'search':'home';ctx.selectMode=false;ctx.selected.clear();draw();if(open)window.scrollTo(0,0)}catch(err){fail(err)}finally{searchPending=false}};
 $('#globalSearch').oninput=e=>onSearch(e);
 // Enter in the empty field (2026-12-23): the search page with only its filters — e.g. every 오답 of every deck
 $('#globalSearch').enterKeyHint='search';$('#globalSearch').onkeydown=e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.target.value.trim()||ctx.route==='search')return;e.preventDefault();if(matchMedia('(hover:none)').matches)e.target.blur();onSearch(e,true)};
