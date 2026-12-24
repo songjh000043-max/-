@@ -297,7 +297,6 @@ body,header,aside,.panel,.decktile,.foldertile,.study-dock,.shelf-panel,dialog{t
 .decktile .compact-progress .progress-fresh{background:#74837d}
 html[data-theme=dark] .decktile .compact-progress .progress-fresh{background:#596963}
 .decktile .progress-percent{display:block;color:white;font-size:10px;font-weight:700;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #0005}
-@container (max-width:25px){.decktile .progress-percent{visibility:hidden}}
 .decktile .studybuttons{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .decktile .studybuttons button{display:flex;align-items:center;justify-content:center;flex-direction:row;gap:4px;min-height:34px;padding:6px 3px;font-size:11px;line-height:1.2;white-space:nowrap;overflow-wrap:normal}
 .decktile .studybuttons button strong{min-width:0;font-weight:650}
@@ -577,7 +576,6 @@ html.by-tab .choice[aria-pressed=true]:is(.right,.wrong):focus-visible{outline:2
 .active-study>.study-top>.compact-progress{height:20px;min-height:20px;margin:0;border-radius:999px;flex:none}
 .active-study>.study-top>.compact-progress>span{display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
 .active-study .progress-percent{color:#fff;font-size:11px;font-weight:800;white-space:nowrap;line-height:1;text-shadow:0 1px 2px #0005}
-@container (max-width:25px){.active-study .progress-percent{visibility:hidden}}
 .study-question-body{display:grid;align-content:start;gap:inherit;min-width:0}
 .study-star-control{display:inline-flex;align-items:center;gap:0}
 .study-key{display:inline-block;vertical-align:middle;margin-left:6px;font-size:10px;line-height:1.2;padding:2px 5px;white-space:nowrap;border-radius:6px}
@@ -2659,11 +2657,16 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
 .foldertile .compact-progress>span{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
 .foldertile .compact-progress .progress-known{background:var(--known)}.foldertile .compact-progress .progress-missed{background:var(--missed)}.foldertile .compact-progress .progress-fresh{background:var(--fresh)}
 .foldertile .progress-percent{display:block;color:white;font-size:10px;font-weight:800;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #0005}
-@container (max-width:25px){.foldertile .progress-percent{visibility:hidden}}
 @media(max-width:850px){.library-list .foldertile .progress-percent{font-size:10px}}
 /* numbers inside the bar take the colour that reads on their own segment, light and dark theme alike */
 .compact-progress .progress-known .progress-percent{color:var(--surface);text-shadow:none}
-.compact-progress .progress-fresh .progress-percent{color:color-mix(in srgb,var(--ink) 72%,var(--fresh));text-shadow:none}
+.compact-progress .progress-fresh .progress-percent,.pct-out{color:color-mix(in srgb,var(--ink) 72%,var(--fresh));text-shadow:none}
+/* a number needs ~7px of air on each side (2026-12-24 user: '20% 너무 빡빡해보여'): under 38px the part goes without it, and 암기 완료 is written on the grey part instead.
+   --k = known ÷ fresh, so k × 100cqw (the grey part's width) is the width of the dark part */
+@container (max-width:38px){.compact-progress .progress-percent,.pct-out{visibility:hidden}}
+.pct-out{font-size:10px;font-style:normal;font-weight:800;line-height:1;white-space:nowrap;overflow:hidden;max-width:clamp(0px,calc((38px - var(--k)*100cqw)*999),60px)}
+.compact-progress>.progress-fresh{justify-content:flex-start!important}.compact-progress>.progress-fresh>*{padding-left:8px}
+@media(max-width:850px){.library-list :is(.decktile,.foldertile) .compact-progress.compact-progress{height:16px}}
 
 /* boot progress 0–100 % (2026-12-19) */
 .boot-bar{width:min(260px,72vw);height:10px;border-radius:999px;background:var(--sub,#eef2f6);overflow:hidden;margin-top:6px;box-shadow:inset 0 0 0 1px var(--line,#dbe3ea)}

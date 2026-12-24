@@ -410,7 +410,7 @@ test('phone list layout is shorter than grid, with thin progress and accessible 
  await page.locator('[data-action="layout"][data-value="grid"]').click();await expect(page.locator('[data-action="layout"][data-value="grid"]')).toHaveClass(/selected/);await expect(count).toBeVisible();
  let gridHeight=0;await expect.poll(async()=>{const box=await tile.boundingBox();gridHeight=box?.height||0;return gridHeight}).toBeGreaterThan(0);
  await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.deckgrid')).toHaveClass(/library-list/);await expect(count).toBeHidden();await page.waitForTimeout(450);let listHeight=0;await expect.poll(async()=>{listHeight=(await tile.boundingBox())?.height||0;return listHeight}).toBeGreaterThan(0);await tile.locator('.compact-progress').click();await expect(tile).toHaveClass(/study-open/);await expect(count).toBeVisible(); // list rows keep ▶ 학습 · 오답 복습 in a drawer under the row (tap the row, 2026-12-19); the not-yet-studied count stays beside ▶ 학습
-await expect(bar).toHaveCSS('height','12px');await expect(tile.locator('.deck-title-group .deck-total')).toBeVisible();await expect(tile.locator('.deck-total')).toHaveText('0 / 1');await expect(tile.locator('.study-main')).toHaveAttribute('aria-label',/1장/);
+await expect(bar).toHaveCSS('height','16px');await expect(tile.locator('.deck-title-group .deck-total')).toBeVisible();await expect(tile.locator('.deck-total')).toHaveText('0 / 1');await expect(tile.locator('.study-main')).toHaveAttribute('aria-label',/1장/);
  expect(listHeight).toBeLessThan(gridHeight-5);
  await page.setViewportSize({width:320,height:568});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await go(tile.locator('[data-action="study"][data-mode="continue"]'));await expect(page.locator('.prompt')).toContainText('Question')
@@ -424,7 +424,7 @@ test('monochrome design (2026-12-20) uses quiet rounded controls and keeps mobil
  await expect(page.locator('#newDeck')).toHaveCSS('border-radius','12px');
  await make(page,'deck','Playful deck');await expect(page.locator('.work-meta')).toHaveCSS('border-radius','16px');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  await expect(page.locator('.decktile')).toHaveCSS('border-radius','20px');
- await page.setViewportSize({width:390,height:844});await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.decktile .compact-progress')).toHaveCSS('height','12px');await page.locator('.decktile .compact-progress').first().click();await expect(page.locator('.decktile.study-open .study-drawer .study-main small').first()).toBeVisible(); /* list rows: the study buttons sit in a drawer under the tapped row (2026-12-19) */
+ await page.setViewportSize({width:390,height:844});await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.decktile .compact-progress')).toHaveCSS('height','16px');await page.locator('.decktile .compact-progress').first().click();await expect(page.locator('.decktile.study-open .study-drawer .study-main small').first()).toBeVisible(); /* list rows: the study buttons sit in a drawer under the tapped row (2026-12-19) */
  await page.locator('#theme').click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await expect(page.locator('header')).toHaveCSS('background-color','rgb(26, 26, 28)');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await go(page.locator('[data-action="study"][data-mode="continue"]'));await expect(page.locator('.prompt')).toContainText('Question')
 });
@@ -448,7 +448,7 @@ test('phone list drag preserves title spacing, compact children and row geometry
  const handle=first.locator('.progress-track');
  const r=await first.boundingBox(),h=await handle.boundingBox();const sourceAreas=await first.evaluate(el=>getComputedStyle(el).gridTemplateAreas);
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(h.x+h.width/2+12,h.y+h.height/2+24,{steps:5});
- const ghost=page.locator('.drag-ghost');await expect(ghost).toBeVisible();await expect(ghost.locator('.deck-title-group h3')).toHaveText('First mobile deck');await expect(ghost.locator('.deck-total')).toHaveText('0 / 1');await expect(ghost.locator('.studybuttons small').first()).toBeHidden();await expect(ghost.locator('.compact-progress')).toHaveCSS('height','12px');await expect(ghost).toHaveCSS('grid-template-areas',sourceAreas);
+ const ghost=page.locator('.drag-ghost');await expect(ghost).toBeVisible();await expect(ghost.locator('.deck-title-group h3')).toHaveText('First mobile deck');await expect(ghost.locator('.deck-total')).toHaveText('0 / 1');await expect(ghost.locator('.studybuttons small').first()).toBeHidden();await expect(ghost.locator('.compact-progress')).toHaveCSS('height','16px');await expect(ghost).toHaveCSS('grid-template-areas',sourceAreas);
  const g=await ghost.boundingBox();expect(Math.abs(g.width-r.width)).toBeLessThan(2);expect(Math.abs(g.height-r.height)).toBeLessThan(2);expect(g.x).toBeGreaterThanOrEqual(-1);expect(g.x+g.width).toBeLessThanOrEqual(391);
  const z=await last.boundingBox();await page.mouse.move(z.x+z.width/2,Math.min(z.y+z.height*.75,820),{steps:15});await page.mouse.up();await expect(page.locator('.drag-layout,.drag-ghost')).toHaveCount(0);
 });
@@ -864,6 +864,34 @@ test('memorized advances almost immediately',async({page})=>{
  await open(page);await make(page,'deck','Fast memorized');await addBasic(page,'Q1','A1');await addBasic(page,'Q2','A2');await finishDeck(page);
  await go(page.locator('[data-action="study"][data-mode="continue"]'));await expect(page.locator('.prompt')).toHaveText('Q1');await page.locator('[data-action="study-submit"]').click();
  const t=Date.now();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toHaveText('Q2',{timeout:2000});expect(Date.now()-t).toBeLessThan(600);
+});
+test('phone: a number in a progress bar has air around it — in a narrow part it moves onto the grey part (2026-12-24)',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:1200,height:900},hasTouch:true}),page=await context.newPage();await open(page);
+ const folders=[],decks=[],cards=[],ratings={};for(const [id,known,missed] of [['p20',20,4],['p0',0,0],['p60',60,30],['p5',5,90]]){folders.push({id:'f'+id,name:id,parentId:null,color:'none'});decks.push({...plainDeck(id,'덱 '+id),folderId:'f'+id});for(let i=0;i<100;i++){const c=id+'-'+i;cards.push(plainCard(c,id,'Q'+i));if(i<known)ratings[c]='known';else if(i<known+missed)ratings[c]='missed'}}
+ await seedState(page,{folders,decks,cards,ratings});await page.setViewportSize({width:390,height:844});
+ const shown=id=>page.locator(FOLDER+'[data-item-id="f'+id+'"] .compact-progress').evaluate(bar=>[...bar.querySelectorAll('b,i')].filter(e=>getComputedStyle(e).visibility==='visible'&&e.getBoundingClientRect().width>1).map(e=>{const r=document.createRange();r.selectNodeContents(e);const t=r.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return [e.textContent,e.parentElement.className.replace('progress-',''),Math.min(t.left-p.left,p.right-t.right)>=6]}));
+ await expect.poll(()=>shown('p20')).toEqual([['20%','fresh',true]]);expect(await shown('p0')).toEqual([['0%','fresh',true]]);expect(await shown('p60')).toEqual([['60%','known',true],['30%','missed',true]]);expect(await shown('p5')).toEqual([['90%','missed',true]]);
+ await context.close();
+});
+test('phone: a second tap on the card that is sliding out changes nothing — the next card comes in (2026-12-24)',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:1200,height:900},hasTouch:true}),page=await context.newPage();await open(page);
+ const mc=i=>({...plainCard('m'+i,'m','문제'+i),type:'mcq',options:['가','나','다','라','마'],correctIndices:[0,1,2],correctIndex:0});
+ await seedState(page,{decks:[plainDeck('m','복수 정답',{studySettings:{random:false,shuffleChoices:false,gradingMode:'individual'}})],cards:[mc(1),mc(2),mc(3)]});
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);await page.locator(DECK+'[data-item-id="m"] .compact-progress').click();await go(page.locator(DECK+'[data-item-id="m"] .study-what[data-mode="continue"]'));
+ const Q='.active-study>.study-stage:not(.swipe-peek-stage)>.question';
+ for(const [i,wait] of [[1,0],[2,150]]){await expect(page.locator(Q+' .prompt')).toHaveText('문제'+i);await page.waitForTimeout(500);
+  await page.evaluate(async([q,wait])=>{const tap=k=>document.querySelector(q+' [data-action="study-choice"][data-index="'+k+'"]')?.click(),rest=ms=>new Promise(r=>setTimeout(r,ms));tap(0);await rest(120);tap(1);await rest(120);tap(2);if(wait)await rest(wait);tap(0)},[Q,wait]);
+  await expect(page.locator(Q+' .prompt')).toHaveText('문제'+(i+1));await page.waitForTimeout(500);const b=await page.locator(Q).boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(391)}
+ await context.close();
+});
+test('phone: the 해설 box opens below the head row, so its first line shows (2026-12-24)',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:1200,height:900},hasTouch:true}),page=await context.newPage();await open(page);
+ const png='data:image/svg+xml;base64,'+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#999"/></svg>').toString('base64');
+ await seedState(page,{decks:[plainDeck('x','해설 덱',{studySettings:{random:false}})],cards:[{...plainCard('x1','x',''),type:'image',back:'Middle collateral artery',note:'P1 40쪽 Q20',frontMedia:['ph'],explanation:'| 항목 | 내용 |\n|---|---|\n'+Array.from({length:12},(_,i)=>'| 줄'+i+' | 조금 길게 적은 설명이 두 줄로 넘어가도록 써 둔 글이에요 |').join('\n')}],media:{ph:{data:png}}});
+ await page.setViewportSize({width:360,height:640});await page.waitForTimeout(300);await page.locator(DECK+'[data-item-id="x"] .compact-progress').click();await go(page.locator(DECK+'[data-item-id="x"] .study-what[data-mode="continue"]'));
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question');await page.locator('.study-dock [data-action="study-submit"]').click();await page.waitForTimeout(500);await q.locator('.exp-drop>summary').click();await page.waitForTimeout(400);
+ const box=await q.locator('.exp-drop-body').boundingBox(),head=await q.locator('.study-card-head').boundingBox();expect(box.y).toBeGreaterThanOrEqual(head.y+head.height);expect(await q.locator('.exp-drop-body').evaluate(e=>e.scrollTop)).toBe(0);await expect(q.locator('.exp-drop-body th').first()).toBeInViewport();
+ await context.close();
 });
 test('phone: 해설의 넓은 표는 옆으로 밀어 끝까지 보이고, 그동안 카드는 넘어가지 않는다 (2026-12-24)',async({browser})=>{
  const context=await browser.newContext({viewport:{width:1200,height:900},hasTouch:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);
