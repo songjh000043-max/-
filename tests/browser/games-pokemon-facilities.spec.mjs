@@ -303,7 +303,7 @@ async function boot(page, { admin = false } = {}) {
   page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('favicon.ico')) errors.push(m.text()); });
   page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) errors.push(`${r.status()} ${r.url()}`); });
   await page.setViewportSize({ width: 1280, height: 860 });
-  await page.goto((test.info().project.use.baseURL || 'http://127.0.0.1:4173') + '/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async (isAdmin) => {
     window.__pkFastAnim = true;
