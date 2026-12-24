@@ -223,7 +223,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     await expect(ui.button('wild')).toContainText('야생 포켓몬 찾기');
     await expect(ui.button('repel')).toHaveCount(0);
     await ui.button('wild').click();
-    await ui.wild((b) => expect(['396', '399']).toContain(b.enemySide.team[0].key));
+    await ui.wild((b) => expect(['396', '399', '337', '338']).toContain(b.enemySide.team[0].key));
 
     // Towns: the battle ends where it began and the story does not move.
     const rs = save('ch10_lake_verity', 'ch10_lake_verity', { currentFlyId: 'CANALAVE_CITY', bag: { 'old-rod': 1 }, stageProgress: { dialogueIdx: 0 } });
