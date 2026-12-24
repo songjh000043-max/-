@@ -65,10 +65,8 @@ export function createPeopleFeature(ctx) {
   const icon = (slug, size = 40) => (slug.startsWith('tm-') ? discIcon(db.moves[slug.slice(3)].type) : itemImg(getItem(db, slug), size));
   const qtyKo = ({ slug, qty }) => `${itemNameKo(db, slug)}${qty > 1 ? ` ${qty}개` : ''}`;
   /** The plate of what was just handed over; read out by itself, so no message window covers the speech. */
-  const itemRow = (items) => el('div', { className: 'pk-ppl-got pk-pt-win', role: 'status', dataset: { pkPeople: 'items' } }, [
-    el('div', { className: 'pk-ppl-row' }, items.map(({ slug }) => icon(slug))),
-    el('strong', { text: `${withJosa(items.map(qtyKo).join(', '), '을', '를')} 받았다!` }),
-  ]);
+  const gotPlate = (dataset, pictures, text) => el('div', { className: 'pk-ppl-got pk-pt-win', role: 'status', dataset }, [el('div', { className: 'pk-ppl-row' }, pictures), el('strong', { text })]);
+  const itemRow = (items) => gotPlate({ pkPeople: 'items' }, items.map(({ slug }) => icon(slug)), `${withJosa(items.map(qtyKo).join(', '), '을', '를')} 받았다!`);
   const monBox = (mon, name, sub) => el('div', {}, [monSprite(db, mon, 'front', 80), el('strong', { text: name }), sub ? el('small', { text: sub }) : null]);
   const note = (text) => el('p', { className: 'pk-fac-note pk-fx-note', style: { margin: '0' }, text });
 
@@ -137,9 +135,8 @@ export function createPeopleFeature(ctx) {
               const res = tradeWith(db, rs, p, pick);
               if (!res.ok) { w.notice(res.reason, true); return; }
               w.say(p.afterKo);
-              w.show(el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: 'traded' } }, [monBox(res.mon, res.mon.nickname, `Lv.${res.mon.level}`)]),
+              w.show(gotPlate({ pkPeople: 'traded' }, [monBox(res.mon, res.mon.nickname, `Lv.${res.mon.level}`)], `${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`),
                 note(`교환한 포켓몬은 경험치를 1.5배로 받아요. ${withJosa(itemNameKo(db, res.mon.heldItem), '을', '를')} 지니고 왔어요.`));
-              w.notice(`${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`);
               ctx.persist();
             } }),
           ]));
@@ -247,11 +244,10 @@ export function createPeopleFeature(ctx) {
   KINDS.daily = KINDS.gift;
 
   function showRibbon(w, mon, ribbon) {
-    w.show(el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: 'ribbon', pkRibbon: ribbon.id } }, [
+    w.show(gotPlate({ pkPeople: 'ribbon', pkRibbon: ribbon.id }, [
       monBox(mon, monName(db, mon)),
       el('div', {}, [el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-48 * RIBBONS.findIndex((r) => r.id === ribbon.id)}px 0` } }), el('strong', { text: ribbon.nameKo })]),
-    ]));
-    w.notice(`${withJosa(monName(db, mon), '은', '는')} ${withJosa(ribbon.nameKo, '을', '를')} 받았다!`);
+    ], `${withJosa(monName(db, mon), '은', '는')} ${withJosa(ribbon.nameKo, '을', '를')} 받았다!`));
     ctx.persist();
   }
 
