@@ -109,7 +109,7 @@ export function lookAround(db, world, rs, placeId) {
 
 /**
  * Item status of a place: `{ fieldDone, fieldTotal, hiddenDone, hiddenTotal }` plus
- * - `items`: every item `[{ id, slug, nameKo, displayNameKo, labelKo, qty, hidden, collected, order, icon, afterTrainerIdx, lockKo }]`
+ * - `items`: every item `[{ id, slug, nameKo, displayNameKo, labelKo, qty, hidden, collected, order, icon, tmType, afterTrainerIdx, lockKo }]`
  *   (lying ones first; `order` = when it was picked up, -1 = not yet; `displayNameKo` is `'???'` for a hidden item not found yet; `lockKo` = the HM still missing),
  * - `collected`: only the picked-up entries of `items`,
  * - `missing`: `{ field, hidden, total, open }` counts still to find (`open`: within reach now), `allDone`.
@@ -134,6 +134,7 @@ export function countFinds(world, rs, placeId, db = null) {
       collected,
       order,
       icon: db?.items?.[entry.item]?.icon || `items/${entry.item}.png`,
+      tmType: entry.item.startsWith('tm-') ? db?.moves?.[entry.item.slice(3)]?.type || 'normal' : '',
       afterTrainerIdx: isHidden ? null : (entry.afterTrainerIdx ?? 0),
       lockKo: collected ? '' : lockKo(db, rs, entry),
     };

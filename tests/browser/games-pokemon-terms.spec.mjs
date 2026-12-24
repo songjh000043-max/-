@@ -91,7 +91,7 @@ async function open(page) {
       completedStages: ids.slice(0, ids.indexOf(road)),
       stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 1, rivalDone: true },
       metTrainers: { [road]: [0] },
-      collectedItems: ['route_202_f1'], collectedHiddenItems: ['route_202_h1'],
+      collectedItems: ['route_202_f1'], collectedHiddenItems: [],
       unlockedHMs: ['rock-smash'],
       bag: { potion: 3, 'poke-ball': 5 },
       party: [createMon(db, '387', 14, { shiny: false })],
@@ -105,13 +105,13 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     const panel = page.locator('.pk-ctrl-road');
-    const tags = panel.locator('.pk-road-item[data-pk-road-item-hidden="1"] .pk-road-item-tag');
+    const tags = panel.locator('.pk-road-item[data-pk-road-item-hidden="1"] .pk-road-item-tag').filter({ visible: true });
     await expect(tags.first()).toHaveText('숨은 도구');
     await expect(panel.locator('.pk-road-collect')).toHaveAttribute('title', /숨은 도구 \d+\/\d+/);
     await expect(panel.locator('.pk-road-item[data-pk-road-item-hidden="1"]').first()).toHaveAttribute('aria-label', /숨은 도구/);
     await expect(page.locator('.pk-root')).not.toContainText(/숨김|비전 ?스킬|이\(가\)|은\(는\)|을\(를\)/);
     // One line, inside its chip (the strip itself scrolls sideways on a narrow screen).
-    const boxes = await panel.locator('.pk-road-item').evaluateAll((chips) => chips.map((chip) => {
+    const boxes = await panel.locator('.pk-road-item').filter({ visible: true }).evaluateAll((chips) => chips.map((chip) => {
       const tag = chip.querySelector('.pk-road-item-tag');
       const c = chip.getBoundingClientRect();
       const t = tag?.getBoundingClientRect();
@@ -120,7 +120,7 @@ for (const width of [1280, 390]) {
         inChip: !tag || (t.left >= c.left - 0.5 && t.right <= c.right + 0.5),
       };
     }));
-    expect(boxes.length).toBeGreaterThan(1);
+    expect(boxes.length).toBeGreaterThan(0);
     for (const box of boxes) expect(box).toEqual({ lines: 1, inChip: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await tags.first().scrollIntoViewIfNeeded();

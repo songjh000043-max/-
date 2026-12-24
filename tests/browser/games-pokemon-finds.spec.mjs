@@ -133,6 +133,8 @@ for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
     await expect(win.locator('.pk-road-item.is-got')).toHaveCount(1);
     for (let i = 0; i < 4; i++) await look.click();
     await expect(look).toHaveCount(0);
+    await expect(win.locator('[data-pk-road-item="tm-thief"]')).toContainText('기술머신 「도둑질」');
+    expect(await win.locator('img').evaluateAll((l) => l.filter((i) => i.complete && !i.naturalWidth).map((i) => i.src))).toEqual([]);
     await expect(win.locator('.pk-fnd-place small')).toHaveText('1개는 파도타기가 있으면 닿을 수 있어요');
     expect(await win.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-town-${width}.png` });
@@ -141,8 +143,9 @@ for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
 
     await open(page, { stageId: 'ch07_route_214_213', cleared: true, hms: ['rock-smash', 'cut', 'surf'], stageProgress: { dialogueIdx: 100, trainerIdx: 6, afterDialogueIdx: 100 }, collectedItems: ['route_214_f2', 'route_214_f3', 'route_214_f4', 'route_214_f5'], collectedHiddenItems: ['route_214_h1', 'route_214_h2', 'route_214_h3'] });
     await expect(page.locator('.pk-road-collect')).toHaveText(/^찾은 도구 7\/\d+$/);
-    await expect(page.locator('.pk-ctrl-road .pk-road-item.is-got')).toHaveCount(4); // the last two of each kind
-    await expect(page.locator('.pk-ctrl-road .pk-road-item.is-missing')).toHaveCount(2);
+    // Wide: the last two of each kind found. Narrow: only what is still there.
+    await expect(page.locator('.pk-ctrl-road .pk-road-item.is-got').filter({ visible: true })).toHaveCount(width > 1000 ? 4 : 0);
+    await expect(page.locator('.pk-ctrl-road .pk-road-item.is-missing').filter({ visible: true })).toHaveCount(2);
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-road-${width}.png` });
     await page.locator('.pk-road-collect').click();

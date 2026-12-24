@@ -1,7 +1,7 @@
 import { el, getItemIcon } from './assets.mjs';
 import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
 import { withJosa } from '../engine/story.mjs';
-import { buildBattleBag } from './pt_bag.mjs';
+import { buildBattleBag, discIcon } from './pt_bag.mjs';
 import { renderPartyPicker } from './pt_party.mjs';
 import { renderAskControls } from './pt_intro.mjs';
 import { ptButton, ptCategory, ptHead, ptSwitch, ptType } from './pt_kit.mjs';
@@ -534,7 +534,7 @@ export function itemChips(c, { label = '이 도로의 도구', recent = 0 } = {}
       'aria-label': got ? `${name} ${qty}개, 찾은 ${kindKo}${where}` : `${kindKo} ${qty}개, 아직 못 찾았어요`,
       dataset: { pkRoadItem: got ? (it.slug || '') : null, pkRoadItemMissing: got ? null : qty, pkRoadItemHidden: it.hidden ? '1' : null },
     }, [
-      src ? el('img', { class: 'pk-road-item-icon', src, alt: '', decoding: 'async', draggable: 'false' }) : null,
+      got && it.tmType ? discIcon(it.tmType) : src ? el('img', { class: 'pk-road-item-icon', src, alt: '', decoding: 'async', draggable: 'false' }) : null,
       el('span', { class: 'pk-road-item-name' }, [name]),
       got || qty > 1 ? el('span', { class: 'pk-road-item-qty' }, [`×${qty}`]) : null,
       it.hidden ? el('span', { class: 'pk-road-item-tag' }, ['숨은 도구']) : null,

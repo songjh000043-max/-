@@ -86,7 +86,7 @@ export function createFindsFeature(ctx) {
       } else if (c.missing.open) shell.say(got ? '더 있을지도 모른다. 조금 더 살펴볼까?' : '여기저기 둘러보면 무언가 떨어져 있을 것 같다!');
       else shell.say(c.allDone ? '이곳의 도구는 모두 찾았다!' : '지금 갈 수 있는 곳은 모두 살펴보았다.');
       body.replaceChildren(...[
-        got && el('div', { className: 'pk-fnd-got', role: 'status', dataset: { pkFound: got.slug } }, [
+        got && el('div', { className: 'pk-fnd-got pk-pt-win', role: 'status', dataset: { pkFound: got.slug } }, [
           icon(got.slug),
           el('strong', { text: `${got.hidden ? '숨겨진 ' : ''}${withJosa(`${got.nameKo}${got.qty > 1 ? ` ${got.qty}개` : ''}`, '을', '를')} 찾았다!` }),
         ]),
