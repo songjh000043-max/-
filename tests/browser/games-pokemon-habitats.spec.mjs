@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('신오 획득처 423종과 계정별 떠돌이 상태', async ({ page }) => {
+test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) => {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   const result = await page.evaluate(async () => {
     const root = '/v2/games/pokemon/';
@@ -17,7 +17,7 @@ test('신오 획득처 423종과 계정별 떠돌이 상태', async ({ page }) =
     return { dex, active, caught };
   });
   const { dex, active, caught } = result;
-  expect(Object.keys(dex)).toHaveLength(423);
+  expect(Object.keys(dex)).toHaveLength(454);
   for (const rows of Object.values(dex)) {
     expect(rows.length).toBeGreaterThan(0);
     expect(new Set(rows).size).toBe(rows.length);
@@ -30,6 +30,9 @@ test('신오 획득처 423종과 계정별 떠돌이 상태', async ({ page }) =
   for (const [key, fossil] of [[138, '조개화석'], [140, '껍질화석'], [142, '비밀의호박'], [345, '뿌리화석'], [347, '발톱화석']]) {
     expect(dex[key][0]).toBe(`화석 복원 · 무쇠시티 (${fossil}, Lv.20)`);
   }
+  expect(dex[58].slice(0, 2)).toEqual(['야생 · 201번도로 (Lv.2)', '야생 · 202번도로 (Lv.2)']);
+  expect(dex[24]).toContain('사파리 · 대습초원 모든 구역 (Lv.28~30)');
+  for (const [key, line] of [[12, '진화 · 단데기 (Lv.10 이상)'], [205, '진화 · 피콘 (Lv.31 이상)'], [59, '진화 · 가디 (불꽃의돌 사용)']]) expect(dex[key].filter((row) => !row.startsWith('알'))).toEqual([line]);
   expect(dex[443][0]).toBe('야생 · 미혹의동굴 (Lv.17~20)');
   expect(dex[443].join('\n')).toContain('한바이트 암컷');
   expect(dex[444]).toContain('진화 · 딥상어동 (Lv.24 이상)');

@@ -57,7 +57,7 @@ test('도구 자료: 그림·이름·설명이 있고, 지닌 도구와 기술 �
     holders += 1;
     for (const slug of Object.values(sp.heldItems)) expect(Boolean(db.items[slug]), `${sp.nameKo} ${slug}`).toBe(true);
   }
-  expect(holders).toBe(186); // 도롱마담은 도롱이마다
+  expect(holders).toBe(199); // 도롱마담은 도롱이마다
   for (const slug of [...db.rules.pickup.common, ...db.rules.pickup.rare]) {
     expect(Boolean(db.items[slug] || (slug.startsWith('tm-') && machineCatalog(db).has(slug.slice(3)))), slug).toBe(true);
   }

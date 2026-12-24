@@ -43,7 +43,18 @@ test.afterEach(() => setClockHour(null));
 test('시간대: 밤에만 나오는 종은 밤에만, 원작 확률로 나온다', () => {
   const road = stage('ch03_route_204');
   const rs = save(road.id, { nationalDex: false, completedStages: ['ch03_route_204'] });
-  const at = (hour) => { setClockHour(hour); return shares(() => drawWild(db, road, rs, { spotId: 'main' }).mon.key); };
+  // The five species of the GBA cartridges come on top; without them the shares are the original's.
+  const guests = new Set(road.encounters.pool.filter((e) => e.guest).map((e) => e.key));
+  expect(guests.size).toBe(5);
+  const at = (hour) => {
+    setClockHour(hour);
+    const got = Object.entries(shares(() => drawWild(db, road, rs, { spotId: 'main' }).mon.key));
+    const usual = got.filter(([key]) => !guests.has(key));
+    const all = usual.reduce((n, [, share]) => n + share, 0);
+    expect(all).toBeGreaterThan(66);
+    expect(all).toBeLessThan(77);
+    return Object.fromEntries(usual.map(([key, share]) => [key, (share * 100) / all]));
+  };
   const [morning, day, night] = [at(6), at(17), at(18)];
   expect([morning[41], day[41]]).toEqual([undefined, undefined]);
   expect(night[41]).toBeGreaterThan(7);

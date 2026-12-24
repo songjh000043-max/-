@@ -820,6 +820,12 @@ function applySwitchInAbility(db, battle, sideName, events) {
         }
       }
       break;
+    case 'wind-rider':
+      if (getSide(battle, sideName).screens.tailwind > 0) {
+        sayAbility(db, battle, sideName, events);
+        applyStatStage(battle, sideName, 'atk', 1, events);
+      }
+      break;
     case 'drizzle':
       setWeather(battle, 'rain', weatherTurnsBy(mon, 'rain'), events, `${monLabel(mon, sideName)}의 잔비`);
       break;
@@ -1248,6 +1254,7 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   if (attacker.ability === 'analytic' && battle.turnState?.moved?.[defSideName]) effectivePower = Math.floor(effectivePower * 1.3);
   if (attacker.ability === 'sand-force' && effectiveWeather(battle) === 'sand' && ['rock', 'ground', 'steel'].includes(moveType)) effectivePower = Math.floor(effectivePower * 1.3);
   if (attacker.ability === 'flare-boost' && attacker.status === 'brn' && !isPhysical) effectivePower = Math.floor(effectivePower * 1.5);
+  if (attacker.ability === 'toxic-boost' && ['psn', 'tox'].includes(attacker.status) && isPhysical) effectivePower = Math.floor(effectivePower * 1.5);
   if (attacker.ability === 'iron-fist' && move.flags?.includes('punch')) effectivePower = Math.floor(effectivePower * 1.2);
   if (attacker.ability === 'reckless' && (move.recoil || CRASH_MOVES.has(move.slug)) && move.slug !== 'struggle') effectivePower = Math.floor(effectivePower * 1.2);
   if (attacker.ability === 'normalize' && moveType === 'normal' && move.slug !== 'struggle') effectivePower = Math.floor(effectivePower * 1.2);
@@ -1362,6 +1369,9 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   return { damage: Math.max(1, dmg), eff, crit, blocked: false, berry };
 }
 
+/** Wind Rider: wind moves lift it instead of hitting it. */
+const rides = (ability, move) => ability === 'wind-rider' && Boolean(move.flags?.includes('wind'));
+
 function checkDefensiveAbilityImmunity(db, battle, defSideName, move, events) {
   const defender = getActive(battle, defSideName);
   if (!defender || !move.type) return false;
@@ -1370,7 +1380,7 @@ function checkDefensiveAbilityImmunity(db, battle, defSideName, move, events) {
   const boost = move.type === 'electric' && defender.ability === 'motor-drive' ? 'spe'
     : (move.type === 'electric' && defender.ability === 'lightning-rod') ||
       (move.type === 'water' && defender.ability === 'storm-drain') ? 'spa'
-      : move.type === 'grass' && defender.ability === 'sap-sipper' ? 'atk' : null;
+      : (move.type === 'grass' && defender.ability === 'sap-sipper') || rides(defender.ability, move) ? 'atk' : null;
   if (boost) {
     // At the top already: the move does nothing at all.
     if ((getSide(battle, defSideName).stages[boost] || 0) >= 6) pushEvent(events, battle, { type: 'text', side: defSideName, text: '효과가 없는 것 같다…' });
@@ -2909,7 +2919,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
 
   // Status category moves
   if (move.category === 'status') {
-    if (targetsOpponent && move.type === 'grass' && defender.ability === 'sap-sipper' && !ignoresAbility(attacker)
+    if (targetsOpponent && ((move.type === 'grass' && defender.ability === 'sap-sipper') || rides(defender.ability, move)) && !ignoresAbility(attacker)
       && checkDefensiveAbilityImmunity(db, battle, defSideName, { ...move, category: 'special' }, events)) return;
     if (runSpecialStatusMove(db, battle, attSideName, move, events)) return;
     // Weather moves
@@ -2944,6 +2954,10 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
       } else if (move.slug === 'tailwind') {
         attSide.screens.tailwind = 4;
         pushEvent(events, battle, { type: 'text', side: attSideName, text: `순풍이 불어오기 시작했다!` });
+        if (attacker.ability === 'wind-rider') {
+          sayAbility(db, battle, attSideName, events);
+          applyStatStage(battle, attSideName, 'atk', 1, events);
+        }
       }
       return;
     }
@@ -4328,7 +4342,8 @@ function abilityBlocksMove(target, move, grounded) {
     (t === 'fire' && target.ability === 'flash-fire') ||
     (t === 'water' && (target.ability === 'water-absorb' || target.ability === 'dry-skin' || target.ability === 'storm-drain')) ||
     (t === 'electric' && (target.ability === 'volt-absorb' || target.ability === 'motor-drive' || target.ability === 'lightning-rod')) ||
-    (t === 'grass' && target.ability === 'sap-sipper')
+    (t === 'grass' && target.ability === 'sap-sipper') ||
+    rides(target.ability, move)
   );
 }
 
@@ -4380,7 +4395,7 @@ function statusMoveUseless(db, battle, m) {
   const shield = ignoresAbility(enemy) ? null : player.ability;
   if (vsFoe && (m.flags || []).includes('powder') && (pTypes.includes('grass') || shield === 'overcoat')) return true;
   if (shield === 'magic-bounce' && (m.flags || []).includes('reflectable')) return true;
-  if (vsFoe && shield === 'sap-sipper' && m.type === 'grass') return true;
+  if (vsFoe && ((shield === 'sap-sipper' && m.type === 'grass') || rides(shield, m))) return true;
   if (vsFoe && enemy.ability === 'prankster' && pTypes.includes('dark')) return true;
   switch (m.slug) {
     case 'transform': return Boolean(enemy.preTransform || player.preTransform || pv.substituteHp > 0 || pv.semiInvuln);
@@ -5301,8 +5316,8 @@ export function createBattle(db, opts = {}) {
   return battle;
 }
 
-/** Item part of the turn order inside one priority: 1 = first (Quick Claw, Custap Berry), -1 = last (Lagging Tail). */
-function itemHaste(battle, sideName, events) {
+/** Who goes first inside one priority, before Speed: 1 = first (Quick Claw, Custap Berry), -0.5 = last (Stall), -1 = after even that (Lagging Tail). */
+function turnHaste(battle, sideName, events) {
   const mon = getActive(battle, sideName);
   const item = activeItem(mon);
   if (LAST_ITEMS.has(item)) return -1;
@@ -5311,7 +5326,8 @@ function itemHaste(battle, sideName, events) {
     pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(monLabel(mon, sideName), '은', '는')} 애슈열매로 재빨리 움직였다!` });
     return 1;
   }
-  return item === 'quick-claw' && Math.random() < 0.2 ? 1 : 0;
+  if (item === 'quick-claw' && Math.random() < 0.2) return 1;
+  return mon?.ability === 'stall' ? -0.5 : 0;
 }
 
 export function stepBattle(db, battle, action, regionState, opts = {}) {
@@ -5553,8 +5569,8 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     } else if (pPrio !== ePrio) {
       first = pPrio > ePrio ? 'player' : 'enemy';
     } else {
-      const pHaste = itemHaste(battle, 'player', events);
-      const eHaste = itemHaste(battle, 'enemy', events);
+      const pHaste = turnHaste(battle, 'player', events);
+      const eHaste = turnHaste(battle, 'enemy', events);
       if (pHaste !== eHaste) {
         first = pHaste > eHaste ? 'player' : 'enemy';
         const mon = getActive(battle, first);
