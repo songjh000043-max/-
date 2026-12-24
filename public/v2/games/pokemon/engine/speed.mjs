@@ -50,6 +50,9 @@ const MIN_CATCH_CHANCE = 0.05;
 const SUPPLY_MIN_MONEY = 1500;
 const SUPPLY_QTY = 3;
 const SELF_KO_MOVES = new Set(['explosion', 'self-destruct', 'memento', 'misty-explosion']);
+// No power in the data because the weights or the target's HP decide it: a middling one for the matchup.
+const VARIABLE_POWER = new Set(['heat-crash', 'hard-press']);
+const PIVOT_MOVES = new Set(['u-turn', 'volt-switch', 'flip-turn']);
 const ABILITY_IMMUNITY = {
   levitate: 'ground',
   'flash-fire': 'fire',
@@ -66,6 +69,7 @@ const isFighter = (mon) => Boolean(mon) && mon.isEgg !== true;
 
 /** Expected power of a damaging move (average hits for multi-hit moves). 0 for status / fixed-damage moves. */
 function movePower(move) {
+  if (VARIABLE_POWER.has(move?.slug)) return 60;
   if (!move || move.category === 'status' || !(move.power > 0)) return 0;
   const mh = move.multihit;
   if (typeof mh === 'number') return move.power * mh;
@@ -102,6 +106,16 @@ function pickForcedSwitch(db, team, activeIdx, enemy) {
   return best ? best.idx : -1;
 }
 
+/** How much the price of a move takes off its worth when it does not finish the foe. */
+function costOfMove(battle, side, active, move, fit) {
+  if (move.slug === 'misty-explosion') return 0.2;
+  if (move.slug === 'steel-beam') return active.hp * 2 <= active.maxHp ? 0.2 : 0.6;
+  if (move.slug === 'meteor-beam' || (move.slug === 'solar-blade' && battle.weather !== 'sun')) return active.heldItem === 'power-herb' ? 1 : 0.6;
+  // Nobody fit to come in: going back would only bring out a weak one.
+  if (PIVOT_MOVES.has(move.slug)) return side.team.some((mon, idx) => idx !== side.activeIdx && isFighter(mon) && mon.hp > 0) && !side.team.some(fit) ? 0.4 : 1;
+  return 1;
+}
+
 /** Picks the next `stepBattle` action for the player's side. Never mutates the battle. */
 export function chooseSmartPlayerAction(db, battle, regionState) {
   const side = battle.playerSide;
@@ -109,6 +123,11 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   const enemy = battle.enemySide.team[battle.enemySide.activeIdx];
 
   if (battle.askSwitch) return { type: 'stay' }; // asked before speed mode took over
+  // After U-turn & co. the one that went back is still fine: no weakling takes its place while a fit one waits.
+  const fit = (mon, idx) => idx !== side.activeIdx && isFighter(mon) && hpRatio(mon) > LOW_HP_RATIO && mon.level >= active.level * 0.7;
+  if (battle.forcedSwitch && battle.pivot && side.team.some(fit)) {
+    return { type: 'switch', partyIdx: pickForcedSwitch(db, side.team.map((mon, idx) => (fit(mon, idx) ? mon : null)), side.activeIdx, enemy) };
+  }
   if (battle.forcedSwitch) {
     return { type: 'switch', partyIdx: pickForcedSwitch(db, side.team, side.activeIdx, enemy) };
   }
@@ -144,9 +163,9 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
     if (moveBlockReason(db, battle, 'player', slot.slug)) return; // Taunt / Disable / Torment
     if (any < 0) any = idx;
     const move = db.moves?.[slot.slug];
-    const score = move && move.category !== 'status'
-      ? estimateMoveDamage(db, battle, 'player', move).damage * (typeof move.accuracy === 'number' ? move.accuracy / 100 : 1)
-      : 0;
+    const dealt = move && move.category !== 'status' ? estimateMoveDamage(db, battle, 'player', move).damage : 0;
+    const score = dealt * (typeof move?.accuracy === 'number' ? move.accuracy / 100 : 1)
+      * (dealt < enemy.hp ? costOfMove(battle, side, active, move, fit) : 1);
     if (score > 0 && (!attack || score > attack.score)) attack = { idx, score };
     if (db.moves?.[slot.slug]?.category === 'status' && (!status || slot.pp > status.pp)) status = { idx, pp: slot.pp };
   });
