@@ -25,7 +25,6 @@ ${root} .pk-controls-slot .pk-gate-btn .pk-gate-sub { font-size: 12px; }
 ${root} .pk-controls-slot .pk-facility-grid .pk-facility-btn.is-feature { grid-column: 1 / -1; min-height: 56px; padding: 8px 14px; }
 ${root} .pk-facility-btn.is-feature strong { font-size: 15px; }
 ${root} .pk-facility-btn.is-feature small { font-size: 12px; color: inherit; opacity: .8; }
-${root} .pk-road-strip .pk-facility-chip:is([data-pk-facility="meister"], [data-pk-facility="ultimate_tutor"], [data-pk-facility="white_stone"]) { min-height: 40px; padding: 4px 14px; font-size: 13px; }
 ${root} .pk-bz-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 ${root} .pk-bz-title { font-size: 13px; font-weight: 700; }
 ${root} .pk-bz-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border: 2px solid #314a62; border-radius: 0; background: var(--surface); }
