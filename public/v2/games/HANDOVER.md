@@ -114,6 +114,8 @@
 - 배우는 기술(413): `tmMoves`는 원본의 전체 목록(예전엔 앞 20개에서 잘려 있었다), 카탈로그는 Pt + 9세대 기술머신. 다시 만들 때는 `.claude/tools/pk/r412/tm_full.cjs`. `eggMoves`는 원작 유전기술이고 `inheritedMoves`(daycare)가 부모에게서 이어 준다(`egg_moves.cjs`).
 - 교체하는 기술(414): 유턴·볼트체인지·퀵턴·배턴터치·막말내뱉기·순간이동(트레이너전)은 플레이어도 다음 포켓몬을 고른다. `battle.pivot`(`{ foe, turnState, pass }`)이 끊긴 턴을 갖고 있다가 `switch` 뒤에 이어 간다(`goBack`, 넘기는 것은 `passOn`). 따라가때리기는 `chase`가 떠나기 전에 먼저 때리고, 그 턴은 `turnState.chased`로 끝난다.
 - 기술 고유 효과(414): 9세대 규칙으로 채웠고 검사는 `games-pokemon-svmoves`. 고양이돈받기의 동전은 `battle.payDay`→이긴 뒤 `battle.coins`(결과 화면 돈에 더함), 잠재파워 타입은 `hiddenPowerType`(개체값). 효과를 더하면 `moves.json`의 `descKo`도 같이 고친다.
+- Pt 기술 전부(415): `moves.json` 624개 = Pt 467개 전부 + 뒤 세대 157개. 다시 만들 때는 `.claude/tools/pk/r412/pt_moves.cjs`, 기술머신은 `tm_full.cjs`(원작 100개 + 우리 종들의 최신작 기술머신 = 297), 트레이너 팀 대조는 `teams_cmp.py`. 다른 기술을 부르는 기술은 `CALLING`, 도구를 막는 것은 `mon.embargo`·`battle.magicRoomTurns`(둘 다 `activeItem`이 본다). 검사 `games-pokemon-ptmoves`.
+- 트레이너의 도구(415): `trainer.healItems`는 원작 목록 그대로다. 배틀용 도구는 나온 첫 턴, 상태 회복약은 상태 이상일 때, 상처약은 HP가 적을 때 쓴다(`useEnemyItem`).
 - 무대 크기(414): 단추 묶음이 바뀌면 그 프레임에 `stageUI.fitNow()`로 맞춘다(`renderControlsForCurrent` 끝). 관찰자가 다음 프레임에 맞추면 한 번 넘쳤다가 줄어든다.
 - 대습초원의 오늘의 희귀종(`engine/safari.mjs`)은 전국도감 앞뒤로 표가 다르다(`SAFARI_RARES`, `SAFARI_RARES_NATIONAL` = 원작 망원경 표 32칸, 우파·누오는 뺌). 파라스·아라리·캥카·버섯꼬·꼴깍몬·켈리몬은 뒤쪽 표에만 있다.
 - 넣지 않은 것: 더블슬롯(GBA 카트리지).
