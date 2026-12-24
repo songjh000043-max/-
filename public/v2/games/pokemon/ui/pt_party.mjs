@@ -84,7 +84,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
     }, [ptBall(open), partyIcon(db, mon), held ? ptHoldMark(held) : null]),
     el('span', { className: 'pk-ptc-name' }, [
       label,
-      egg ? null : ptGender(mon.gender),
+      egg ? null : ptGender(mon),
       egg ? null : ptShiny(mon),
     ]),
     // As in the original, a status badge takes the place of the level.

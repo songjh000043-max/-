@@ -168,7 +168,7 @@ function detailHead(db, mon, onClose) {
   return el('div', { className: 'pk-modal-head pk-mdv-head' }, [
     el('div', { className: 'pk-modal-title-wrap' }, [
       el('h2', { className: 'pk-modal-title', text: egg ? '알' : monName(db, mon) }),
-      egg ? null : ptGender(mon.gender),
+      egg ? null : ptGender(mon),
       egg ? null : el('span', { className: 'pk-modal-sub pk-mdv-lv', text: lvText(mon) }),
       egg ? null : ptShiny(mon),
       egg ? null : ptStatus(monStatus(mon)),
@@ -373,7 +373,7 @@ export function renderPokemonDetail(db, regionState, mon, {
     el('div', { className: 'pk-mdv-col' }, [
       plate(sp?.nameKo || monName(db, mon), [
         el('strong', { text: lvText(mon) }),
-        ptGender(mon.gender),
+        ptGender(mon),
         whereKo ? el('span', { text: whereKo }) : null,
       ]),
       el('div', { className: 'pk-mdv-look' }, [portrait(db, mon), marks]),

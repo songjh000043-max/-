@@ -13,6 +13,7 @@ import { timedScene } from '../engine/clock.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo, locateOnSinnohMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
+import { shownGender } from './pt_kit.mjs';
 
 const QUICK_MENUS = [
   { id: 'map', label: '타운맵' },
@@ -1489,7 +1490,7 @@ export function createStageUI(host, callbacks = {}) {
     const { hp, maxHp, pct } = normalizeHp(mon);
     const status = getEffectiveStatus(mon, hp);
     const displayName = mon.nickname || mon.nameKo || species?.nameKo || '포켓몬';
-    const g = formatGender(mon.gender);
+    const g = formatGender(shownGender(mon));
     const lvNum = mon.level ?? mon.lv ?? 1;
 
     hud.card.hidden = false;

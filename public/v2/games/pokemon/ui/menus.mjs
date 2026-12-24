@@ -444,7 +444,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
     const { mon, levelsGained, fee } = slot;
     return el('div', { className: 'pk-dc-slot', dataset: { pkDcSlot: slotIdx } }, [
       el('div', { className: 'pk-dc-sprite' }, [fluidSprite(monSprite(db, mon, 'front', 80), 'pk-dc-img')]),
-      el('strong', {}, [monName(db, mon), ' ', ptGender(mon.gender), ptShiny(mon)]),
+      el('strong', {}, [monName(db, mon), ' ', ptGender(mon), ptShiny(mon)]),
       el('span', { className: 'pk-dc-line', text: `${lvText(mon)}${levelsGained ? ` · ${levelsGained}레벨 올랐어요` : ''}` }),
       el('span', { className: 'pk-dc-line', dataset: { pkDcFee: slotIdx }, text: `찾는 값 ${formatMoney(fee)}` }),
       ptButton('찾는다', {

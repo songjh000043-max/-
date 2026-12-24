@@ -6,6 +6,8 @@ import { getDaycareCompatibility, tickDaycareProgress } from '../../public/v2/ga
 import { arceusLock, createMon, evolutionNote, evolveMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { chooseSmartPlayerAction, settleExpGains } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { tutorMoves } from '../../public/v2/games/pokemon/engine/frontier.mjs';
+import { shownGender } from '../../public/v2/games/pokemon/ui/pt_kit.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -729,6 +731,21 @@ test('소란피기·미래예지·추억의선물·벌레먹음·트림', () => 
   belch.A.ateBerry = true;
   belch.use(0);
   expect(belch.B.hp).toBeLessThan(400);
+});
+
+test('기술 사범에게 새 종도 원작에서 배우는 기술을 배운다', () => {
+  const data = load('frontier');
+  const taught = (nameKo) => tutorMoves(db, data, { ...createMon(db, Object.keys(species).find((k) => species[k].nameKo === nameKo), 50), moves: [] }).map((m) => m.slug);
+  expect(taught('두두')).toContain('knock-off');
+  expect(taught('메탕구')).toEqual(expect.arrayContaining(['iron-head', 'zen-headbutt', 'icy-wind']));
+  expect(taught('메타몽')).toEqual([]);
+});
+
+test('니드런은 이름에 성별 표시가 있어서 옆에 한 번 더 쓰지 않는다', () => {
+  expect(shownGender({ key: '29', nickname: '니드런♀', gender: 'f' })).toBe('');
+  expect(shownGender({ key: '32', gender: 'm' })).toBe('');
+  expect(shownGender({ key: '32', nickname: '콩이', gender: 'm' })).toBe('m');
+  expect(shownGender({ key: '30', nickname: '니드리나', gender: 'f' })).toBe('f');
 });
 
 test('화면: 토중몬이 사탕으로 진화하면 창이 닫힌 뒤 껍질몬 알림이 뜨고 파티에 남는다', async ({ page }) => {

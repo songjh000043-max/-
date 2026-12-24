@@ -189,8 +189,11 @@ export function ptStatus(status) {
   return el('span', { className: 'pk-pt-status', dataset: { pkStatus: key }, text: STATUS_META[key].label });
 }
 
-export function ptGender(gender) {
-  const g = String(gender || '').toLowerCase()[0];
+/** The gender to show beside the name; Nidoran♀ and Nidoran♂ carry it in the name already. */
+export const shownGender = (mon) => (/^(29|32)$/.test(mon?.key) && !/[^♀♂]$/.test(mon.nickname || '') ? '' : mon?.gender || '');
+
+export function ptGender(mon) {
+  const g = String(shownGender(mon)).toLowerCase()[0];
   if (g !== 'm' && g !== 'f') return null;
   return el('span', { className: `pk-pt-gender is-${g}`, 'aria-label': g === 'm' ? '수컷' : '암컷', text: g === 'm' ? '♂' : '♀' });
 }

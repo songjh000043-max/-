@@ -197,7 +197,9 @@ const state = (page) => page.evaluate(() => window.__pkDebug.getState().regions.
 test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 다시 흔들린다', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await mountGame(page, save('ch03_route_204'));
+  const rs = save('ch03_route_204');
+  rs.party[0].moves = [{ slug: 'crunch', pp: 15, maxPp: 15 }];
+  await mountGame(page, rs);
   await page.locator('[data-pk-facility="radar"]').click();
   const box = page.locator('[data-pk-modal="radar"]');
   await expect(box.locator('[data-pk-patch]')).toHaveCount(4);

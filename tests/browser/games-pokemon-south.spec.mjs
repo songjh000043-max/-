@@ -96,7 +96,9 @@ test('원작 트레이너 열다섯 명, 이야기의 다음 목적지가 아닌
 
 test('야생: 풀숲과 물의 표가 원작과 같고, 어느 표에서든 뽑힌다', () => {
   const table = (id, spot) => Object.fromEntries(stage(id).encounters.pool.filter((e) => (e.spot || '') === spot).map((e) => [e.key, [e.rate, e.minLv, e.maxLv]]));
-  expect(table(R221, '')).toEqual({ 419: [28.33, 28, 31], 203: [25, 28, 30], 315: [21.67, 28, 30], 185: [25, 29, 31] });
+  expect(table(R221, '')).toEqual({ 419: [[25, 25, 35], 28, 31], 203: [25, 28, 30], 315: [[25, 25, 15], 28, 30], 185: [25, 29, 31] });
+  // Before the National Pokédex, so no mass outbreak joins in.
+  const diver = { hms: ['surf'], bag: { 'old-rod': 1, 'good-rod': 1, 'super-rod': 1 } };
   for (const id of [R219, R220, R221]) {
     // No grass on 219 and 220: the sea is their main table.
     expect(table(id, id === R221 ? 'surf' : '')).toEqual({ 72: [60, 20, 30], 278: [30, 20, 30], 73: [9, 20, 40], 279: [1, 20, 40] });
@@ -107,7 +109,7 @@ test('야생: 풀숲과 물의 표가 원작과 같고, 어느 표에서든 뽑�
     for (const spot of ['', 'surf', 'old', 'good', 'super']) {
       const rows = pool.filter((e) => (e.spot || '') === spot && db.pokedex.species[e.key]);
       if (!rows.length) continue;
-      const met = new Set(Array.from({ length: 1500 }, () => drawWild(db, stage(id), { devMode: true }, { spotId: spot || 'main' }).mon.key));
+      const met = new Set(Array.from({ length: 1500 }, () => drawWild(db, stage(id), diver, { spotId: spot || 'main' }).mon.key));
       expect([...met].sort(), `${id} ${spot}`).toEqual(rows.map((e) => e.key).sort());
     }
   }
