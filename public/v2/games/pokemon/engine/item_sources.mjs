@@ -6,6 +6,7 @@ import { berryFieldLines } from './berries.mjs';
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
 import { BP_SHOP } from './frontier.mjs';
 import { BONUS_HIDDEN_ITEMS } from './finds.mjs';
+import { gameCornerLines } from './game_corner.mjs';
 import { GRACIDEA } from './gifts.mjs';
 import { HONEY_COMMON, HONEY_PRICE, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from './honey.mjs';
 import { withJosa } from './josa.mjs';
@@ -13,7 +14,7 @@ import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
 import { SAFARI_PLACE, safariHabitats } from './safari.mjs';
-import { FREE_BERRIES, getStage, MART_BONUS } from './story.mjs';
+import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES, slugOf } from './underground.mjs';
 import { wildPool } from './wild.mjs';
 
@@ -28,7 +29,7 @@ export const DEPT_FLOORS = Object.freeze([
   ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
   ['2F', '배틀 · 회복', ['x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed', 'x-accuracy', 'dire-hit', 'guard-spec', 'max-potion', 'full-restore', 'max-revive', 'ether', 'max-ether', 'elixir']],
   ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
-  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi']],
+  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi', 'ability-capsule']],
   ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
   ['B1F', '명물 · 민트 · 포핀', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
 ]);
@@ -164,11 +165,13 @@ function buildIndex(db) {
     for (const slug of flowerStock(db)) add(slug, `${townOf('flower')} 플라워숍 · ${won(db.items[slug].buyPrice)}`);
     for (const slug of FREE_BERRIES) add(slug, `${townOf('flower')} 플라워숍의 오늘의 무료 열매`);
   }
+  if (townOf('game_corner')) for (const [slug, line] of gameCornerLines()) add(slug, line);
   add('honey', `꽃향기의 꽃밭 꿀 가게 · ${won(HONEY_PRICE)}`);
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
   addPickup(db, add);
   addWildHeld(db, add);
   for (const [slug, bp] of BP_SHOP) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
+  add(LEAGUE_PRIZE, '챔피언이 된 뒤 포켓몬리그에 다시 도전해서 이기면 줘요');
 
   for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
   for (const slug of new Set(TRADE_ROWS.flatMap((row) => row.map(slugOf)))) add(slug, '지하통로 교역상 · 구슬과 교환');

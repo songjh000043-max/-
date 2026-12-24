@@ -308,8 +308,8 @@ for (const [w, h] of [[1280, 800], [390, 800]]) {
       const st = structuredClone(d.getState());
       const rs = st.regions.sinnoh;
       const { stages } = d.getDb().story;
-      // Everything a road can have: berries, people, the radar, the underground, every HM.
-      Object.assign(rs, { completedStages: stages.map((s) => s.id), hms: d.getDb().rules.hms.map((x) => x.id), nationalDex: true, bag: { 'poke-radar': 1, 'explorer-kit': 1 } });
+      // Everything a road can have: berries, people, the radar, the Vs. Seeker, the underground, every HM.
+      Object.assign(rs, { completedStages: stages.map((s) => s.id), hms: d.getDb().rules.hms.map((x) => x.id), nationalDex: true, bag: { 'poke-radar': 1, 'explorer-kit': 1, 'vs-seeker': 1 } });
       const out = [];
       for (const s of stages) {
         Object.assign(rs, { stageId: s.id, stageProgress: { ...HUB } });

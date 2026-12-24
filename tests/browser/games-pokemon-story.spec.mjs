@@ -98,6 +98,21 @@ test('게이트: 갤럭시단을 물리쳐야 다음 길이 열리고, 끝난 �
   expect(gate(free, 'ch03_route_204')).toMatchObject({ unlocked: true });
   expect(gate(at('ch06_veilstone_gym', 'ch06_veilstone_gym'), 'ch07_route_214_213')).toMatchObject({ unlocked: false, lockReasonKo: '갤럭시단 창고에 다녀오면 열려요' });
   expect(gate(at('ch06_veilstone_galactic', 'ch06_veilstone_gym'), 'ch07_route_214_213')).toMatchObject({ unlocked: true });
+  expect(gate(at('ch07_pastoria_rival', 'ch07_pastoria_rival'), 'ch07_pastoria_gym')).toMatchObject({ unlocked: true, isStoryNext: true });
+  // Finished in the streets: the screen is the town's own, so its real exits stand there, not a door into the same town.
+  for (const [id, town, exits] of [['ch03_jubilife_galactic', 'ch02_jubilife', ['ch03_route_204', 'ch02_route_203', 'ch01_route_202', 'ch09_route_218_canalave']],
+    ['ch06_veilstone_galactic', 'ch06_veilstone_gym', ['ch07_route_214_213', 'ch12_galactic_cyrus', 'ch06_route_210_215']],
+    ['ch07_pastoria_galactic', 'ch07_pastoria_gym', ['ch07_route_214_213', 'rt_route_212', 'side_great_marsh']]]) {
+    const done = at(id, id);
+    expect(story.getStageGates(db, w, done).map((g) => g.to), id).toEqual(exits);
+    const last = story.getStageGates(db, w, done).filter((g) => g.unlocked).at(-1);
+    expect(story.travelThroughGate(db, w, done, last.to).ok, id).toBe(true);
+    expect(done.stageId).toBe(last.to);
+    const busy = at(id, id);
+    busy.completedStages = busy.completedStages.filter((x) => x !== id);
+    busy.stageProgress = { dialogueIdx: 0, trainerIdx: 0 };
+    expect(gate(busy, town), id).toMatchObject({ unlocked: true });
+  }
   expect(gate(at('ch07_pastoria_gym', 'ch06_route_210_215'), 'ch08_celestic_town')).toMatchObject({ unlocked: false });
   expect(gate(at('pg_stark_mountain', 'bz_survival_area'), 'pg_survival_rival')).toMatchObject({ unlocked: true });
 });

@@ -270,6 +270,7 @@ const FACILITY_META = {
   name_rater: { label: '작명가', sub: '이름 바꾸기' },
   daycare: { label: '포켓몬 키우미집', sub: '맡기기' },
   dept_store: { label: '장막 백화점', sub: '쇼핑' },
+  game_corner: { label: '게임코너', sub: '찌리리공 뒤집기' },
   massage: { label: '마사지', sub: '친밀도' },
   move_reminder: { label: '기술 매니아', sub: '기술 떠올리기' },
   move_deleter: { label: '기술 잊기', sub: '기술 지우기' },
@@ -626,7 +627,7 @@ function searchButton(ctx) {
     ? (ctx.devMode ? '야생 포켓몬 차단 중' : '스프레이를 뿌린 상태') : ctx.searchSpotKo || '승부는 나중에 해도 돼요'])]);
 }
 
-/** `트레이너 더 만나기`: those who stand here beside the story's own. All met: whoever has no place on screen is asked again. */
+/** `트레이너 더 만나기`: those who stand here beside the story's own. */
 function moreTrainersButton(ctx, extraClass = '') {
   const more = ctx.moreTrainers;
   if (!more) return null;
@@ -636,7 +637,7 @@ function moreTrainersButton(ctx, extraClass = '') {
     disabled: Boolean(ctx.busy),
     dataset: { pkAction: 'more-trainers', pkMore: more.left },
     onClick: () => ctx.onMoreTrainers?.(),
-  }, [more.left ? `트레이너 더 만나기 · ${more.left}명` : '트레이너와 재대결']);
+  }, [`트레이너 더 만나기 · ${more.left}명`]);
 }
 
 /** Road / dungeon hub: wild search (always on), spray, collected items, nearby facilities, gates. */

@@ -609,11 +609,11 @@ export function createStageUI(host, callbacks = {}) {
   // Short in-game alert (not enough points, a locked way…) on top of the stage: never over the buttons.
   const alertEl = el('div', { class: 'pk-alert', hidden: true, role: 'status', 'aria-live': 'polite' });
   const viewportCard = el('div', { class: 'pk-viewport-card' }, [stageEl, dialogueBox, evtLine, alertEl]);
-  // Trainers already met on this road: a side panel on wide hosts, a scrolling chip row otherwise.
+  // Trainers of this road who want another battle: a side panel on wide hosts, a scrolling chip row otherwise.
   // (A plain div: the site styles every <aside> as its own sidebar.)
   const roadListEl = el('div', { class: 'pk-road-trainers-list' });
-  const roadPanel = el('div', { class: 'pk-road-trainers', hidden: true, role: 'group', 'aria-label': '만났던 트레이너' }, [
-    el('strong', { class: 'pk-road-trainers-title' }, ['만났던 트레이너']),
+  const roadPanel = el('div', { class: 'pk-road-trainers', hidden: true, role: 'group', 'aria-label': '다시 겨루고 싶어 하는 트레이너' }, [
+    el('strong', { class: 'pk-road-trainers-title' }, ['다시 겨루자!']),
     roadListEl,
   ]);
   const viewRow = el('div', { class: 'pk-view-row' }, [viewportCard, roadPanel]);
@@ -1975,7 +1975,7 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   /**
-   * Met-trainer list of the current road. `trainers`: [{ trainerIdx (or trainerId: met by choice), nameKo, titleKo, sprite, defeated }].
+   * Trainers of the current road who want another battle. `trainers`: [{ trainerIdx (or trainerId: met by choice), nameKo, titleKo, sprite, defeated }].
    * Shown only while `visible` and the list is not empty; a click calls `onRematch(trainerIdx)`.
    * A battle or a town scene hides it by itself; call it again when the road screen returns
    * (after `showSpeaker`), and with `visible: false` for plain story lines.
@@ -2008,7 +2008,7 @@ export function createStageUI(host, callbacks = {}) {
           title && title !== name ? el('small', { class: 'pk-road-trainer-title' }, [title]) : null,
           el('span', { class: 'pk-road-trainer-name' }, [name]),
         ]),
-        el('span', { class: 'pk-road-trainer-re', 'aria-hidden': 'true' }),
+        el('span', { class: 'pk-road-trainer-re', 'aria-hidden': 'true' }, ['!!']),
       ]);
     }) : [];
     if (roadPanel.hidden && !show) return;
@@ -2019,7 +2019,7 @@ export function createStageUI(host, callbacks = {}) {
       roadListEl.replaceChildren(...nodes);
       roadPanel.hidden = !show;
     });
-    // Back on the road: the met-trainer list eases in with the road picture instead of popping up.
+    // Back on the road: the list eases in with the road picture instead of popping up.
     if (appearing && !isFastAnim() && typeof roadPanel.animate === 'function') {
       roadPanel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: XF_IN_MS, delay: XF_OUT_MS, easing: 'ease-out', fill: 'backwards' });
     }

@@ -7,9 +7,11 @@
  *        Remoraid) · `julia` (a ribbon for every weekday) · `footstep` (what a Pokémon thinks, a ribbon for a true friend)
  *        `bond` (how the first Pokémon feels)
  * `after` = only there once that stage is over; `own` = a key item that may already have come from the story
+ *        `hand` (guess the hand that holds the coin) · `coins` (coins for the Game Corner, once)
  */
 import { dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
+import { addCoins, canAddCoins } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
 import { giveRibbon } from './resort.mjs';
@@ -78,6 +80,8 @@ export function personState(rs, p, stamp = peopleStamp()) {
     if (p.kind === 'trade') return fit(rs).some((m) => String(m.key) === p.want) ? 'new' : 'wait';
     return needMet(rs, p) ? 'new' : 'wait';
   }
+  if (p.kind === 'hand') return s.done.includes(p.id) ? 'done' : 'new';
+  if (p.kind === 'coins') return !s.done.includes(p.id) && canAddCoins(rs, p.coins) ? 'new' : 'done';
   if (p.kind === 'shop') return 'shop';
   if (p.kind === 'bond') return 'talk';
   if (p.kind === 'daily') return today ? 'done' : needMet(rs, p) ? 'new' : 'wait';
@@ -105,6 +109,26 @@ export function meetGiver(rs, p, { stamp = peopleStamp(), rng = Math.random } = 
   if (p.kind === 'daily') s.daily[p.id] = stamp;
   else s.done.push(p.id);
   return { ok: true, items, lineKo: p.lineKo };
+}
+
+/** The clown of Veilstone: whichever hand is named, the coin is in it half of the time; the winner gets the prize. */
+export function guessHand(rs, p, { rng = Math.random } = {}) {
+  const s = stateOf(rs);
+  if (s.done.includes(p.id)) return { ok: false, won: false, items: [] };
+  if (rng() < 0.5) return { ok: true, won: false, items: [] };
+  s.done.push(p.id);
+  return { ok: true, won: true, items: give(rs, p.items) };
+}
+
+/** Coins from a player of the Game Corner: once, with a Coin Case that has room for all of them. */
+export function takeCoins(rs, p) {
+  const s = stateOf(rs);
+  if (s.done.includes(p.id)) return { ok: false, lineKo: p.afterKo };
+  if (!(rs?.bag?.['coin-case'] > 0)) return { ok: false, lineKo: p.waitKo };
+  if (!canAddCoins(rs, p.coins)) return { ok: false, lineKo: p.afterKo };
+  s.done.push(p.id);
+  addCoins(rs, p.coins);
+  return { ok: true, lineKo: p.lineKo };
 }
 
 const SHARDS = Object.freeze(['red-shard', 'blue-shard', 'yellow-shard', 'green-shard']);
@@ -309,6 +333,7 @@ export function peopleItemLines(db) {
     const where = p.placeKo.startsWith(at) ? p.placeKo : `${at} ${p.placeKo}`;
     const who = `${where}의 ${p.nameKo}`;
     if (p.kind === 'gift' || p.kind === 'shards') for (const { slug, qty } of p.items) out.push([slug, `${withJosa(who, '이', '가')} 줘요${many(qty)}`]);
+    if (p.kind === 'hand') for (const { slug } of p.items) out.push([slug, `${withJosa(who, '이', '가')} 동전을 쥔 손을 맞히면 줘요`]);
     if (p.kind === 'shop') for (const slug of p.stock) out.push([slug, `${where} · ${db.items[slug].buyPrice.toLocaleString('ko-KR')}원`]);
     if (p.kind === 'daily') for (const slug of p.pool) out.push([slug, `${withJosa(who, '이', '가')} 매일 하나 골라 줘요${many(p.qty)}`]);
     if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요`]);

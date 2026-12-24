@@ -1,8 +1,9 @@
 /** The people of a town or road (`world.people`): choose whom to talk to, one window for each (engine/people.mjs). */
 import {
-  checkTrade, drawLottery, giveJuliaRibbon, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
-  personState, placeNameOf, readFootstep, sizeRecord, tradeShards, tradeWith, trainerNo,
+  checkTrade, drawLottery, giveJuliaRibbon, guessHand, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
+  personState, placeNameOf, readFootstep, sizeRecord, takeCoins, tradeShards, tradeWith, trainerNo,
 } from '../engine/people.mjs';
+import { coinsOf } from '../engine/game_corner.mjs';
 import { bondStep } from '../engine/poffin.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -100,6 +101,30 @@ export function createPeopleFeature(ctx) {
       const app = p.appKo ? ripeBoard(db, rs) : null;
       if (res.ok) w.show(res.items.length ? itemRow(res.items) : gotPlate({ pkPeople: 'app' }, null, `${withJosa(p.appKo, '을', '를')} 받았다!`), app);
       else if (app) w.show(app);
+      return { ...w, saves: res.ok };
+    },
+
+    hand(rs, p) {
+      const done = personState(rs, p) === 'done';
+      const w = window_(rs, p, done ? p.afterKo : p.lineKo);
+      const ask = () => w.show(el('div', { className: 'pk-ppl-act' }, ['오른손', '왼손'].map((hand, i) => ptButton(hand, {
+        tone: 'main', dataset: { pkPeople: i ? 'left' : 'right' }, onClick: () => {
+          const res = guessHand(rs, p);
+          if (!res.ok) return;
+          w.say(res.won ? p.wonKo : p.lostKo.replace('{hand}', i ? '오른손' : '왼손'));
+          if (!res.won) return;
+          w.show(itemRow(res.items));
+          ctx.persist();
+        },
+      }))));
+      if (!done) ask();
+      return w;
+    },
+
+    coins(rs, p) {
+      const res = takeCoins(rs, p);
+      const w = window_(rs, p, res.lineKo);
+      if (res.ok) w.show(gotPlate({ pkPeople: 'coins' }, null, `코인 ${p.coins}개를 받았다! 가진 코인 ${coinsOf(rs).toLocaleString('ko-KR')}개`));
       return { ...w, saves: res.ok };
     },
 

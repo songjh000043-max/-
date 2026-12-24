@@ -1,5 +1,6 @@
 // Trainer card: front art, badge case and the record side of the card. Styles in pt_card_style.mjs.
 import { evaluatePokedex } from '../engine/story.mjs';
+import { coinsOf, hasCoinCase } from '../engine/game_corner.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { trainerNo } from '../engine/people.mjs';
@@ -160,6 +161,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
       row('모은 배지', `${badgeCount}/8`),
       row('카드의 별', `${starCount}/${stars.length}`),
       next ? row('다음 별', next[1]) : null,
+      hasCoinCase(regionState) ? row('게임코너 코인', `${num(coinsOf(regionState))}개`, { pkCoins: '1' }) : null,
     ]),
     frontierPrints(regionState),
     battleZoneSummary(regionState),

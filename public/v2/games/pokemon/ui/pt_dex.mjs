@@ -68,6 +68,7 @@ function dexSummaryKo(db, sp) {
   const abilities = (sp.abilities || []).map((slug) => getAbility(db, slug)?.nameKo || slug).join(' / ');
   const parts = [`${types} 타입 포켓몬.`];
   if (abilities) parts.push(`특성은 ${abilities}.`);
+  if (sp.hiddenAbility) parts.push(`숨겨진 특성은 ${getAbility(db, sp.hiddenAbility)?.nameKo || sp.hiddenAbility}.`);
   const evos = (sp.evolutions || []).map((ev) => {
     const to = getSpecies(db, ev.toKey)?.nameKo;
     if (!to) return null;
