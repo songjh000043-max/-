@@ -415,7 +415,7 @@ test('내 집: 도착하면 엄마가 회복시키고, 머무는 동안 또 쉬�
   // A wild loss on Route 201 before any Pokémon Center.
   await ui.gate('ch01_starter_pick').click();
   await page.locator('[data-pk-action="wild"]').click();
-  await expect(page.locator('.pk-hud-enemy')).toContainText(/찌르꼬|비버니/);
+  await expect(page.locator('.pk-hud-enemy')).toContainText(/찌르꼬|비버니|귀뚤뚜기/);
   await ui.finish(false);
   await expect(page.locator('.pk-ctrl-whiteout')).toBeVisible();
   await expect(ui.box).not.toContainText('건넸다');
