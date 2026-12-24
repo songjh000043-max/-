@@ -6,7 +6,7 @@ import {
   RADAR_CHARGE_MS, RADAR_SIZE, dropRadarElsewhere, enterPatch, hasRadar, radarSpot, radarSpots, settleRadar, shakePatches, startRadar,
 } from '../engine/radar.mjs';
 import { wildBattleOpts } from '../engine/wild.mjs';
-import { assetUrl, el, getPlayerGender, menuFastAnim } from './menu_kit.mjs';
+import { assetUrl, el, getPlayerGender, makeImg, menuFastAnim } from './menu_kit.mjs';
 import { createPtModal, ptButton, ptSay } from './pt_kit.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
 
@@ -44,8 +44,8 @@ ${R} .pk-radar-patch.is-${name} { background-position-x: calc(var(--s) * ${-stil
 }
 
 const CSS = `
-${R} .pk-radar { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
-${R} .pk-radar-field { --s: 2; position: relative; overflow: hidden; width: calc(var(--s) * ${RADAR_SIZE * TILE}px); height: calc(var(--s) * ${RADAR_SIZE * TILE}px); border: 2px solid #292929; box-sizing: content-box; image-rendering: pixelated; }
+${R} .pk-radar { --s: 2; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
+${R} .pk-radar-field { position: relative; overflow: hidden; width: calc(var(--s) * ${RADAR_SIZE * TILE}px); height: calc(var(--s) * ${RADAR_SIZE * TILE}px); border: 2px solid #292929; box-sizing: content-box; image-rendering: pixelated; }
 ${R} .pk-radar-grass { position: absolute; inset: 0; background: url("${assetUrl('ui/radar/grass.png')}") calc(var(--s) * var(--look) * ${-TILE}px) 0 / calc(var(--s) * ${TILE * 4}px) auto; }
 ${R} .pk-radar-row { position: absolute; left: 0; display: flex; }
 ${R} .pk-radar-tile, ${R} .pk-radar-patch, ${R} .pk-radar-feet { width: calc(var(--s) * ${TILE}px); height: calc(var(--s) * ${TILE}px); background: url("${assetUrl('ui/radar/grass.png')}") calc(var(--s) * var(--look) * ${-TILE}px) 0 / calc(var(--s) * ${TILE * 4}px) auto; image-rendering: pixelated; }
@@ -58,7 +58,17 @@ ${R} .pk-radar-hero.is-female { background-image: url("${assetUrl('ui/radar/walk
 ${R} .pk-radar-feet { position: absolute; left: calc(var(--s) * 8px); top: calc(var(--s) * 14px); clip-path: inset(62% 0 0 0); }
 ${R} .pk-radar.is-off .pk-radar-patch { pointer-events: none; }
 ${R} .pk-radar .pk-ptp-say { width: 100%; box-sizing: border-box; min-height: 68px; font-size: 15px; line-height: 1.45; word-break: keep-all; }
-${R} .pk-radar-foot { display: grid; gap: 4px; width: 100%; }
+${R} .pk-radar-chain { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: calc(var(--s) * ${RADAR_SIZE * TILE}px + 4px); height: 34px; padding: 0 10px; border: 2px solid #292929; background: #414152; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; }
+${R} .pk-radar-chain img { flex: none; width: 32px; height: 32px; margin: -6px 0 0 -4px; object-fit: contain; image-rendering: pixelated; }
+${R} .pk-radar-chain span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+${R} .pk-radar-chain b { flex: none; color: #f8d030; font-size: 16px; }
+${R} .pk-radar-chain.is-lost { background: #a03848; }
+${R} .pk-radar-chain.is-lost img { filter: grayscale(1); }
+${R} .pk-radar-chain.is-lost b { color: #fff; }
+${R} .pk-stage > .pk-radar-tag.is-lost { background: #a03848; }
+${R} .pk-weather-pill:not([hidden]) ~ .pk-radar-tag { top: 38px; }
+@media (max-height: 680px) { ${R} .pk-radar { gap: 6px; } }
+@media (max-height: 600px) { ${R} .pk-radar { --s: 1.5; } }
 ${R} .pk-radar-again { position: relative; overflow: hidden; width: 100%; }
 ${R} .pk-radar-again i { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: #f8d030; transform: scaleX(0); transform-origin: 0 50%; }
 ${R} .pk-radar-again.is-charging i { animation: pk-radar-charge ${RADAR_CHARGE_MS}ms linear forwards; }
@@ -70,10 +80,14 @@ ${shakeCss()}
 export function createRadarFeature(ctx) {
   const { db } = ctx;
   let chargedAt = 0;
-  let lost = null;
+  let lost = null; // the chain the last battle ended, for the radar window
+  let lostAway = null; // the same after a loss: told at the Pokémon Center
   let timer = null;
 
   const nameKo = (key) => db.pokedex.species[key]?.nameKo || '포켓몬';
+
+  /** Where no radar window can show it: another place, or the Pokémon Center after a loss. */
+  const tellLost = ({ key, count }) => { if (count > 1) ctx.toast(`${nameKo(key)} 연쇄가 ${count}마리에서 끊어졌어요.`); };
 
   function placeHere(rs) {
     if (!hasRadar(rs) || rs.currentFlyId) return null;
@@ -81,17 +95,30 @@ export function createRadarFeature(ctx) {
     return stage && (isRoadStage(stage) || isStageCleared(db, rs, stage.id)) && radarSpots(db, stage, rs).length ? stage : null;
   }
 
+  const ensureStyle = () => { if (!document.getElementById(STYLE_ID)) document.head.append(el('style', { id: STYLE_ID, text: CSS })); };
+
   function lineKo(r) {
-    const shiny = r.patches.some((p) => p.shiny);
-    if (!r.count) return '풀숲 네 곳이 흔들렸다! 세게 흔들리는 풀숲에는 보기 드문 포켓몬이 숨어 있기도 하다.';
-    return `${withJosa(nameKo(r.key), '을', '를')} ${r.count}마리 이어서 만났다! ${shiny ? '풀숲 하나가 반짝이고 있다!'
-      : `${r.hard ? '세게' : '살짝'} 흔들리는 먼 풀숲일수록 다시 만나기 쉽다.`}`;
+    if (r.whyKo) return `${r.whyKo} 연쇄가 끊어졌다. 풀숲도 조용해졌다……`;
+    if (!r.count) return '풀숲 네 곳이 흔들렸다! 눌러서 들어가 보자. 세게 흔들리는 곳에는 드문 포켓몬도 있다.';
+    if (r.patches.some((p) => p.shiny)) return '풀숲 하나가 반짝이고 있다! 저기에는 틀림없이 특별한 포켓몬이 있다!';
+    return `같은 포켓몬을 또 만나면 연쇄가 늘어난다! ${r.hard ? '세게' : '살짝'} 흔들리는 먼 풀숲일수록 만나기 쉽다.`;
   }
 
-  function show(stage, spot) {
+  /** What the chain is now, or where it ended (`whyKo`). */
+  function chainBar(r) {
+    const name = nameKo(r.key);
+    return el('div', { className: `pk-radar-chain ${r.whyKo ? 'is-lost' : ''}`.trim(), dataset: { pkChain: r.whyKo ? 'lost' : String(r.count) } }, [
+      r.count ? makeImg(db.pokedex.species[r.key]?.sprites?.box, '') : null,
+      el('span', { text: r.whyKo ? `${name} 연쇄 끊어짐` : r.count ? `${name} 연쇄 중` : '연쇄' }),
+      el('b', { text: `${r.count}마리` }),
+    ]);
+  }
+
+  /** `ended`: the chain that was just lost, `{ key, count, whyKo }`. The grass is still until the next search. */
+  function show(stage, spot, ended = null) {
     const rs = ctx.rs();
-    if (!document.getElementById(STYLE_ID)) document.head.append(el('style', { id: STYLE_ID, text: CSS }));
-    if (startRadar(rs, stage, spot)) {
+    ensureStyle();
+    if (!ended && startRadar(rs, stage, spot)) {
       chargedAt = Date.now() + RADAR_CHARGE_MS;
       ctx.persist();
     }
@@ -107,11 +134,13 @@ export function createRadarFeature(ctx) {
       return row;
     });
     const again = ptButton('', { tone: 'main', cls: 'pk-radar-again', dataset: { pkRadar: 'again' }, onClick: search }, [el('span', { text: '' }), el('i', { 'aria-hidden': 'true' })]);
-    const box = el('div', { className: 'pk-radar' }, [field, say]);
+    const chain = el('div');
+    const box = el('div', { className: 'pk-radar' }, [chain, field, say]);
 
     function paint() {
-      const r = rs.radar;
+      const r = rs.radar || { ...ended, patches: [] };
       box.classList.remove('is-off');
+      chain.replaceChildren(chainBar(r));
       say.firstChild.textContent = lineKo(r);
       hero.style.setProperty('--f', 4);
       at(hero, MID, MID);
@@ -144,7 +173,7 @@ export function createRadarFeature(ctx) {
     function search() {
       if (chargedAt > Date.now()) return;
       chargedAt = Date.now() + RADAR_CHARGE_MS;
-      shakePatches(rs);
+      if (!startRadar(rs, stage, spot)) shakePatches(rs);
       ctx.persist();
       paint();
       charge();
@@ -164,7 +193,11 @@ export function createRadarFeature(ctx) {
       const found = enterPatch(db, stage, rs, ring);
       ctx.closeModal();
       if (!found) return;
-      ctx.startBattle({ ...wildBattleOpts(found), special: { kind: 'radar', broke: found.broke } });
+      const met = `앗! 야생 ${withJosa(found.mon.nickname, '이', '가')}`;
+      ctx.startBattle({ ...wildBattleOpts(found), special: { kind: 'radar', broke: found.broke, chain: found.count } }, {
+        introText: found.broke ? `${met} 나타났다! ${nameKo(rs.radar.key)} 연쇄는 ${found.broke}마리에서 끊어졌다……`
+          : found.count > 1 ? `${met} 또 나타났다! 연쇄 ${found.count}마리째!` : '',
+      });
     }
 
     /** Tile by tile, along the longer way first. */
@@ -236,20 +269,47 @@ export function createRadarFeature(ctx) {
       const stage = placeHere(rs);
       if (!stage) return [];
       const n = rs.radar?.stageId === stage.id ? rs.radar.count : 0;
-      return [{ id: 'radar', label: n > 1 ? `포켓트레 · ${n}마리째` : '포켓트레', sub: '흔들리는 풀숲 찾기' }];
+      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}` : '포켓트레', sub: '흔들리는 풀숲 찾기' }];
     },
-    onView: dropRadarElsewhere,
+    /** Every redraw: a chain left behind is over, and a radar battle carries the length of its chain. */
+    onView(rs) {
+      const left = dropRadarElsewhere(rs);
+      if (left) {
+        tellLost(left);
+        ctx.persist();
+      }
+      if (lostAway && !rs.activeBattle) {
+        tellLost(lostAway);
+        lostAway = null;
+      }
+      const layer = ctx.stageUI.stageEl.querySelector(':scope > .pk-radar-tag');
+      const { kind, broke, chain } = (!rs.activeBattle?.outcome && rs.activeBattle?.special) || {};
+      if (kind !== 'radar' || !(chain > 0)) {
+        layer?.remove();
+        return;
+      }
+      ensureStyle();
+      const tag = layer || el('div', { className: 'pk-weather-pill pk-radar-tag' });
+      tag.classList.toggle('is-lost', broke > 0);
+      tag.textContent = broke > 0 ? '연쇄 끊어짐' : `연쇄 ${chain}`;
+      if (!layer) ctx.stageUI.stageEl.appendChild(tag);
+    },
     afterBattle(outcome, battle) {
       const rs = ctx.rs();
-      const { key, count } = rs.radar || {};
-      const goesOn = settleRadar(rs, outcome, battle.special.broke);
-      lost = !goesOn && count > 1 && outcome !== 'lose' ? `${nameKo(key)} ${count}마리에서 연쇄가 끊어졌어요.` : null;
+      const r = rs.radar;
+      if (settleRadar(rs, outcome, battle.special.broke) || !r?.count) return;
+      if (outcome === 'lose') lostAway = r;
+      else lost = { ...r, whyKo: battle.special.broke ? '다른 포켓몬이 나와서' : '포켓몬을 놓쳐서' };
     },
     resumeView() {
-      ctx.renderCurrentView();
-      if (ctx.rs().radar) open();
-      else if (lost) ctx.toast(lost);
+      const ended = lost;
       lost = null;
+      ctx.renderCurrentView();
+      const rs = ctx.rs();
+      const stage = placeHere(rs);
+      const spot = ended && stage?.id === ended.stageId && radarSpots(db, stage, rs).find((s) => s.id === ended.spot);
+      if (spot) show(stage, spot, ended);
+      else if (rs.radar) open();
       return true;
     },
   };

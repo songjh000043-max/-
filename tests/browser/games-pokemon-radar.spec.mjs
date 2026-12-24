@@ -204,6 +204,7 @@ test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 �
   const box = page.locator('[data-pk-modal="radar"]');
   await expect(box.locator('[data-pk-patch]')).toHaveCount(4);
   await expect(box.locator('[data-pk-radar="again"]')).toBeDisabled();
+  await expect(box.locator('[data-pk-chain]')).toHaveText('연쇄0마리');
   const fits = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(fits).toBeLessThanOrEqual(0);
   await box.locator('[data-pk-patch="0"]').click();
@@ -215,10 +216,65 @@ test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 �
     await page.waitForTimeout(400);
   }
   await expect(box.locator('[data-pk-patch]')).toHaveCount(4, { timeout: 15000 });
-  await expect(box).toContainText('1마리 이어서 만났다');
+  await expect(box.locator('[data-pk-chain]')).toHaveText(`${db.pokedex.species[key].nameKo} 연쇄 중1마리`);
   expect((await state(page)).radar).toMatchObject({ key, count: 1, stageId: 'ch03_route_204' });
   await box.locator('[data-pk-close]').click();
   await expect(page.locator('[data-pk-facility="radar"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('화면: 연쇄가 몇 마리인지, 언제 왜 끊어졌는지 보인다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const patches = (go) => [0, 1, 2, 3].map((i) => ({ x: i, y: 4 - (i % 2), hard: false, go, shiny: false }));
+  const chain = (go, key = '396') => save('ch03_route_204', { radar: { stageId: 'ch03_route_204', spot: 'main', key, level: 6, count: 12, hard: false, patches: patches(go) } });
+  const box = page.locator('[data-pk-modal="radar"]');
+  const tag = page.locator('.pk-radar-tag');
+  const button = page.locator('[data-pk-facility="radar"]');
+  const run = () => page.locator('.pk-controls-slot button', { hasText: '도망' }).first().click();
+  const enter = async (rs) => {
+    await mountGame(page, rs);
+    await expect(button).toContainText('연쇄 12');
+    await button.click();
+    await expect(box.locator('[data-pk-chain="12"]')).toBeVisible();
+    await box.locator('[data-pk-patch="0"]').click();
+  };
+  // Goes on: the 13th, on the stage as long as the battle lasts. Fleeing ends it.
+  await enter(chain(true));
+  await expect(tag).toHaveText('연쇄 13');
+  await run();
+  await expect(box.locator('[data-pk-chain="lost"]')).toHaveText('찌르꼬 연쇄 끊어짐13마리');
+  await expect(box).toContainText('포켓몬을 놓쳐서 연쇄가 끊어졌다');
+  await expect(tag).toHaveCount(0);
+  await expect(box.locator('[data-pk-patch]')).toHaveCount(0);
+  expect((await state(page)).radar).toBeUndefined();
+  // The next search starts from nothing.
+  await box.locator('[data-pk-radar="again"]').click();
+  await expect(box.locator('[data-pk-patch]')).toHaveCount(4);
+  await expect(box.locator('[data-pk-chain="0"]')).toBeVisible();
+  // Another species: told at once, and again after the battle.
+  await enter(chain(false, '143'));
+  await expect(tag).toHaveText('연쇄 끊어짐');
+  await run();
+  await expect(box.locator('[data-pk-chain="lost"]')).toHaveText('잠만보 연쇄 끊어짐12마리');
+  await expect(box).toContainText('다른 포켓몬이 나와서 연쇄가 끊어졌다');
+  await box.locator('[data-pk-close]').click();
+  await expect(button).toHaveText(/^포켓트레(?!.*연쇄)/);
+  // Left behind in another place.
+  await mountGame(page, { ...chain(true), stageId: 'ch02_route_203' });
+  await expect(page.locator('.pk-alert')).toHaveText('찌르꼬 연쇄가 12마리에서 끊어졌어요.');
+  expect((await state(page)).radar).toBeUndefined();
+  // Lost with the last Pokémon: told at the Pokémon Center.
+  const weak = chain(true, '68');
+  weak.party = [{ ...createMon(db, '129', 1), hp: 1 }];
+  weak.radar.level = 100;
+  await enter(weak);
+  for (let i = 0; i < 12 && (await state(page)).activeBattle; i += 1) {
+    await page.locator('[data-pk-cmd="fight"], .pk-cmd-fight').first().click({ timeout: 3000 }).catch(() => {});
+    await page.locator('.pk-move-btn, [data-pk-move]').first().click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator('.pk-alert')).toHaveText('괴력몬 연쇄가 13마리에서 끊어졌어요.', { timeout: 15000 });
   expect(errors).toEqual([]);
 });
 

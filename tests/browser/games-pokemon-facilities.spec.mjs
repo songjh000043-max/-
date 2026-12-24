@@ -60,6 +60,13 @@ test('사파리: 구역 표와 오늘의 희귀종, 망원경', () => {
   expect([...day].sort()).toEqual([...safari.SAFARI_RARES].sort());
   const deals = new Set(Array.from({ length: 28 }, (_, i) => safari.safariDailyRares(`2026-02-${i + 1}`).join()));
   expect(deals.size).toBeGreaterThan(20);
+  // 전국도감을 받으면 그날 바로 다른 목록이 된다: 여섯 구역에 서로 다른 종, 원작의 14종이 모두 나온다.
+  const later = Array.from({ length: 365 }, (_, i) => safari.safariDailyRares(`day ${i}`, true));
+  expect(later.every((d) => d.length === 6 && new Set(d).size === 6)).toBe(true);
+  const days = (key) => later.filter((d) => d.includes(key)).length;
+  expect(new Set(later.flat())).toEqual(new Set(safari.SAFARI_RARES_NATIONAL.map(([key]) => key)));
+  expect(days('46')).toBeGreaterThan(90);
+  expect(days('451')).toBeGreaterThan(days('46'));
 
   const rs = start('ch07_pastoria_gym', { money: 250 });
   const seen = safari.useSafariScope(rs, { now: NOW });
@@ -73,6 +80,10 @@ test('사파리: 구역 표와 오늘의 희귀종, 망원경', () => {
   expect(safari.syncSafariDay(rs, NOW + 24 * HOUR)).toBe(true);
   expect(rs.safari).toMatchObject({ dailySeed: '2026-12-24', scopeUses: 0, scopeZones: [] });
   expect(safari.syncSafariDay(rs, NOW + 24 * HOUR)).toBe(false);
+  const champion = { ...rs, nationalDex: true, safari: { ...rs.safari } };
+  expect(safari.syncSafariDay(champion, NOW + 24 * HOUR)).toBe(true);
+  expect(normalizeRegionState(JSON.parse(JSON.stringify(champion))).safari.dailyRareByZone).toEqual(champion.safari.dailyRareByZone);
+  expect(safari.syncSafariDay(champion, NOW + 24 * HOUR)).toBe(false);
 
   rs.money = 500;
   safari.enterSafari(rs, { now: NOW });
