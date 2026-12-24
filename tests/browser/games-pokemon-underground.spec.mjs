@@ -608,10 +608,12 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
   live.base.grid = live.base.grid.map((v, i) => ({ 1: null, 2: 'shelf', 3: 'globe', 7: 'table', 8: 'doll-25', 9: 'plant', 13: 'mat', 15: 'doll-143', 16: 'tv', 20: 'trophy-gold', 22: 'bigplant', 27: 'crystal' })[i] ?? (i === 1 ? null : v));
   live.base.inventory = { chair: 1, lamp: 2, drum: 1, cushion: 1, 'doll-133': 1, 'trophy-bronze': 1 };
   live.totalFinds = 60;
+  // Every kind of outline side by side: a turned bone and fossil, spheres, a stone and two rocks, with a few cells still covered.
   live.activeWall = {
-    depth: Array.from({ length: 130 }, (_, c) => { const [x, y] = [c % 13, Math.floor(c / 13)]; return x > 0 && x < 8 && y > 1 && y < 8 ? ((x * y) % 7 === 3 ? 1 : 0) : (x + y * 2) % 6 + 1; }),
-    crack: 38, state: 'digging', rocks: [{ id: 'rock-t', x: 1, y: 6, rot: 0 }],
-    items: [{ id: 'armor-fossil', x: 1, y: 2, rot: 0, found: false }, { id: 'rare-bone', x: 5, y: 2, rot: 1, found: false }, { id: 'green-l', x: 5, y: 5, rot: 0, size: 18, found: false }],
+    depth: Array.from({ length: 130 }, (_, c) => { const [x, y] = [c % 13, Math.floor(c / 13)]; return x < 12 && y < 9 ? ((x * y) % 7 === 3 ? 1 : 0) : (x + y * 2) % 6 + 1; }),
+    crack: 38, state: 'digging', rocks: [{ id: 'rock-t', x: 10, y: 0, rot: 1 }, { id: 'rock-z', x: 7, y: 8, rot: 0 }],
+    items: [{ id: 'armor-fossil', x: 0, y: 0, rot: 0, found: false }, { id: 'rare-bone', x: 1, y: 5, rot: 1, found: false },
+      { id: 'root-fossil', x: 5, y: 0, rot: 2, found: false }, { id: 'green-l', x: 9, y: 5, rot: 0, size: 18, found: false }],
   };
   await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1, 'old-amber': 2, 'light-clay': 1, 'draco-plate': 1 }, underground: live });
   const fits = async (label) => {
@@ -634,6 +636,7 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
     await page.evaluate((on) => { document.documentElement.dataset.theme = on ? 'dark' : 'light'; }, dark);
     const name = `${width}${dark ? '-dark' : ''}`;
     await page.locator('[data-pk-facility="underground"]').click();
+    await expect(page.locator('.pk-ug-cell .pk-ug-pic')).not.toHaveCount(0);
     await fits(`dig ${name}`);
     await shot(`wall-${name}`);
     await tab('trade');
@@ -679,5 +682,57 @@ test('화면: 사파리 중이거나 배틀 중이면 탐험세트를 써도 내
   await page.locator('[data-pk-bag-peek="item:explorer-kit"]').click();
   await page.locator('[data-pk-bag-act="use"]').click();
   await expect(page.locator('[data-pk-modal="underground"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('화면: 화석 복원소에 화석 일곱 가지가 나오고, 되살린 프테라가 도감에 담긴다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { errors, visit, region, shot } = await boot(page, 'dc-game:pokemon:ug-fossil');
+  await visit('ch02_oreburgh_gym', { nationalDex: true, bag: { 'old-amber': 1, 'root-fossil': 2 } });
+  const open = () => page.locator('[data-pk-facility="fossil"]').click();
+  const modal = page.locator('[data-pk-modal="fossil"]');
+  const button = (slug) => modal.locator(`[data-pk-fossil-restore="${slug}"]`);
+  for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await open();
+    await expect(modal.locator('[data-pk-fossil]')).toHaveCount(7);
+    await expect(modal.locator('[data-pk-fossil="old-amber"]')).toContainText('프테라로 되살아나요');
+    await expect(button('old-amber')).toBeEnabled();
+    await expect(button('helix-fossil')).toBeDisabled();
+    const bad = await modal.evaluate((root) => {
+      const out = [];
+      if (document.documentElement.scrollWidth > innerWidth) out.push('page');
+      for (const row of root.querySelectorAll('[data-pk-fossil]')) {
+        if (row.scrollWidth > row.clientWidth + 1) out.push(`wide ${row.dataset.pkFossil}`);
+        for (const img of row.querySelectorAll('img')) if (!img.complete || !img.naturalWidth) out.push(img.src);
+        const box = row.querySelector('button').getBoundingClientRect();
+        if (box.height < 39.5 || box.right > innerWidth || box.left < 0) out.push(`button ${row.dataset.pkFossil}`);
+      }
+      return out;
+    });
+    expect(bad, `${width}`).toEqual([]);
+    await modal.locator('[data-pk-fossil="claw-fossil"]').scrollIntoViewIfNeeded();
+    await shot(`fossil-${width}`);
+    if (width !== 320) await page.locator('.pk-close-btn').click();
+  }
+  await button('old-amber').click();
+  await expect.poll(async () => (await region()).party.length).toBe(2);
+  expect((await region()).party[1]).toMatchObject({ key: '142', level: 20 });
+  expect((await region()).bag).toEqual({ 'root-fossil': 2 });
+  expect((await region()).pokedexCaught).toContain('142');
+  await expect(button('old-amber')).toBeDisabled();
+  await expect(modal.getByText('프테라 Lv.20')).toBeInViewport();
+  await shot('fossil-done-320');
+  await page.locator('.pk-close-btn').click();
+  if (process.env.PK_SHOTS_DIR) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
+      await page.locator('[data-pk-dex-mode="national"]').click();
+      await page.locator('[data-pk-dex-key="142"]').click();
+      await shot(`dex-${width}`);
+      await page.locator('.pk-close-btn').first().click();
+    }
+  }
   expect(errors).toEqual([]);
 });

@@ -717,6 +717,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
             shell.notice(res.destination === 'box' ? `${res.msg} 지닌 포켓몬이 가득 차서 PC로 보냈어요.` : res.msg);
             onChange?.();
             paint();
+            shell.content.firstElementChild.scrollIntoView({ block: 'nearest' }); // the revived one is above the list
           },
         }),
       ]);
