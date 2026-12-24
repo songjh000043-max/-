@@ -118,6 +118,7 @@ import { createWildFeature, noWildKo } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { createFindsFeature } from './ui/finds.mjs';
+import { createGameCornerFeature } from './ui/game_corner.mjs';
 import { createPeopleFeature } from './ui/people.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
@@ -3325,7 +3326,7 @@ export async function mount(host, api) {
   trainers = createTrainersFeature(featureCtx);
   features.push(trainers);
   for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature]) features.push(create(featureCtx));
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature, createGameCornerFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange

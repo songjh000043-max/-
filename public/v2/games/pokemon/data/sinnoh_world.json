@@ -842,6 +842,7 @@
    "facilities": [
     "center",
     "dept_store",
+    "game_corner",
     "massage",
     "porygon_house"
    ],
@@ -9901,6 +9902,48 @@
     "gooey-mulch"
    ],
    "lineKo": "저기… 비료 필요하지 않으세요? 좋은 흙에 포켓몬의… 그, 그거를 섞어서 만들었어요. 심기 전에 빈 흙에 뿌리면 돼요."
+  },
+  {
+   "id": "veilstone_clown",
+   "at": "veilstone",
+   "placeKo": "남동쪽 집",
+   "nameKo": "광대",
+   "sprite": "trainers/clown.png",
+   "kind": "hand",
+   "items": [
+    {
+     "slug": "coin-case",
+     "qty": 1
+    }
+   ],
+   "lineKo": "거기 너! 이 동전을 잘 보라고. 빙글빙글, 휙! 자, 동전은 어느 손에 있을까?",
+   "wonKo": "브라보! 정답이야! 멋지게 맞힌 너에게 코인케이스를 선물하지!",
+   "lostKo": "땡! 동전은 {hand}에 있었지. 자, 한 번 더 골라 봐!",
+   "afterKo": "얼굴은 웃고 있어도 마음은 눈물에 젖어 있는 것이 광대란다. 그 케이스는 바로 옆 게임코너에서 써 봐!"
+  },
+  {
+   "id": "corner_lucky_man",
+   "at": "veilstone",
+   "placeKo": "게임코너",
+   "nameKo": "운 좋은 아저씨",
+   "sprite": "trainers/pokefan_male.png",
+   "kind": "coins",
+   "coins": 20,
+   "lineKo": "오늘은 뒤집는 카드마다 척척 맞는구나! 기분이다, 이 코인을 나눠 주마!",
+   "waitKo": "얘야, 여기서 놀려면 코인케이스가 있어야 한단다. 옆집에 사는 광대가 하나 갖고 있던데?",
+   "afterKo": "찌리리공이 하나도 없는 줄부터 뒤집어 보렴. 거기는 무엇이 나와도 안전하단다!"
+  },
+  {
+   "id": "corner_happy_man",
+   "at": "veilstone",
+   "placeKo": "게임코너",
+   "nameKo": "신난 아저씨",
+   "sprite": "trainers/collector.png",
+   "kind": "coins",
+   "coins": 50,
+   "lineKo": "이얏호! 또 클리어야! 이 기쁨을 혼자 누릴 수는 없지. 자, 너도 받아!",
+   "waitKo": "이얏호! 이 짜릿함이라니! 너도 코인케이스만 있으면 이 재미를 알 텐데!",
+   "afterKo": "숫자에서 찌리리공 수를 더해 5가 되는 줄에는 1과 찌리리공뿐이야. 그런 줄은 뒤집을 필요가 없지!"
   }
  ],
  "berryFields": [

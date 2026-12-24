@@ -1,5 +1,6 @@
 // The bag: Platinum bag modal, its TM pocket (the department store shows the same search) and the battle bag.
 
+import { COIN_CASE, coinsOf } from '../engine/game_corner.mjs';
 import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
@@ -421,6 +422,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     }
     let text = item.effectKo || '설명이 없는 도구예요.';
     if (slug === 'vs-seeker') text = seekerTextKo(regionState);
+    if (slug === COIN_CASE) meta.push(`코인 ${coinsOf(regionState).toLocaleString('ko-KR')}개`);
     if (slug === EXP_SHARE) {
       meta.length = 0; // the row tells 켜짐 / 꺼짐
       text = expShareOn() ? '배틀에 나가지 않은 포켓몬도 경험치를 절반 받아요.' : '배틀에 나간 포켓몬만 받는 대신, 경험치를 조금 더 많이 받아요.';

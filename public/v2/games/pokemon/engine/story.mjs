@@ -2014,14 +2014,29 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
   const w = resolveWorld(db, world);
   const id = stageId || regionState?.stageId;
   const dev = devMode === true || regionState?.devMode === true;
-  const gates = listGates(db, w, regionState, id, dev).filter((g) => g.to !== id);
   const place = placeOf(w, id);
   const here = getStage(db, place);
+  const gates = townExits(db, w, regionState, place, listGates(db, w, regionState, id, dev).filter((g) => g.to !== id), dev);
   const next = isOffStory(db, here) ? null : nextStoryHop(db, w, regionState, place, dev)?.gate.to;
   // Something is left to do here: walking out to a place already known is a way back, not the way on.
   const busyHere = regionState?.stageId === id && !isStageCleared(db, regionState, id) && !isWayThrough(db, regionState, here);
   return [...gates.map((g) => ({ ...g, isStoryNext: g.to === next && !(busyHere && g.unlocked && g.visited) })),
     ...leadGates(db, w, regionState, id, dev).filter((l) => !gates.some((g) => g.labelKo === l.labelKo))];
+}
+
+/**
+ * A scene in the streets of a town is over: its screen is the town's own, so the way back into the same town
+ * gives way to the town's other exits.
+ */
+function townExits(db, w, rs, place, gates, dev) {
+  const here = getStage(db, place);
+  const inTown = (id) => w.stageToTownId[id] === w.stageToTownId[place];
+  // Named after the town itself: `들판시티 체육관` is a place of its own.
+  const back = rs && here?.type === 'galactic' && w?.stageToTownId?.[place] && isStageCleared(db, rs, place)
+    ? gates.find((g) => inTown(g.to) && g.labelKo === here.locationKo) : null;
+  if (!back) return gates;
+  const own = listGates(db, w, rs, back.to, dev).filter((g) => !inTown(g.to) && !gates.some((x) => x.to === g.to));
+  return [...gates.filter((g) => g !== back), ...own];
 }
 
 /**

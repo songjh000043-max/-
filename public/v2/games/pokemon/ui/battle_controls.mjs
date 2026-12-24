@@ -270,6 +270,7 @@ const FACILITY_META = {
   name_rater: { label: '작명가', sub: '이름 바꾸기' },
   daycare: { label: '포켓몬 키우미집', sub: '맡기기' },
   dept_store: { label: '장막 백화점', sub: '쇼핑' },
+  game_corner: { label: '게임코너', sub: '찌리리공 뒤집기' },
   massage: { label: '마사지', sub: '친밀도' },
   move_reminder: { label: '기술 매니아', sub: '기술 떠올리기' },
   move_deleter: { label: '기술 잊기', sub: '기술 지우기' },

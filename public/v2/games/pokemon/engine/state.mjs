@@ -18,6 +18,7 @@ import { normalizeLooksSeen } from './looks.mjs';
 import { normalizeUnderground } from './underground.mjs';
 import { normalizeFrontier } from './frontier.mjs';
 import { normalizeBattlezone } from './battlezone.mjs';
+import { normalizeGameCorner } from './game_corner.mjs';
 import { normalizePeople } from './people.mjs';
 import { normalizeBattleground } from './battleground.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
@@ -385,6 +386,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     battleground: normalizeBattleground(),
     resort: normalizeResort(),
     people: normalizePeople(),
+    gameCorner: normalizeGameCorner(),
     trainerWins: {},
     looksSeen: {},
     leagueRun: null,
@@ -909,6 +911,7 @@ function mergeRegionState(regionId, raw) {
   merged.battleground = normalizeBattleground(raw.battleground);
   merged.resort = normalizeResort(raw.resort);
   merged.people = normalizePeople(raw.people);
+  merged.gameCorner = normalizeGameCorner(raw.gameCorner);
   merged.trainerWins = normalizeTrainerWins(raw.trainerWins);
   merged.looksSeen = normalizeLooksSeen(raw.looksSeen);
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun);
