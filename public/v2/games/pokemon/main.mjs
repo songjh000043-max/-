@@ -79,6 +79,7 @@ import {
   findWild,
   isRoadStage,
   wildBlocked,
+  settleBattleWin,
   settleLoss,
   settleRoamerTurn,
   sellItem,
@@ -101,6 +102,7 @@ import { POKE_RADAR } from './engine/radar.mjs';
 import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './engine/gifts.mjs';
 import { dayPart, setClockHour } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
+import { meetOptions } from './engine/trainers.mjs';
 import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
 import { renderBattleResult } from './ui/battle_result.mjs';
 import { createStageUI } from './ui/stage.mjs';
@@ -112,6 +114,7 @@ import { createFrontierFeature } from './ui/frontier.mjs';
 import { createBattlezoneFeature } from './ui/battlezone.mjs';
 import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
+import { createTrainersFeature } from './ui/trainers.mjs';
 import { createWildFeature, noWildKo } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
@@ -167,6 +170,7 @@ const DATA_FILES = [
   ['regions', 'regions.json'],
   ['story', 'sinnoh_story.json'],
   ['world', 'sinnoh_world.json'],
+  ['rematches', 'rematches.json'],
 ];
 
 let cachedDbPromise = null;
@@ -475,6 +479,7 @@ export async function mount(host, api) {
    *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
   const features = [];
+  let trainers = null; // the feature of chosen trainers, rematches and the League
   const featureOf = (battle) => (battle?.special ? features.find((f) => f.kind === battle.special.kind) : null) || null;
   const viewOwner = () => features.find((f) => f.ownsView?.(getRegionState())) || null;
   const countBattles = (n = 1) => { for (const f of features) f.battleEnd?.(getRegionState(), n); };
@@ -1030,6 +1035,8 @@ export async function mount(host, api) {
       nextAction: getStageNextAction(db, rs),
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
       devMode: devOn(),
+      moreTrainers: ['town', 'route', 'postgame'].includes(mode) || (mode === 'story' && !busy) ? trainers.more(rs) : null,
+      onMoreTrainers: trainers.meetNext,
       extraFacilities: ['town', 'route', 'postgame'].includes(mode) ? features.flatMap((f) => f.quick?.(rs) || []) : [],
       battleNode: viewBattle && !viewBattle.outcome
         ? featureOf(rs.activeBattle)?.battleControls?.(rs.activeBattle, { busy, act: handleBattleAction }) || null : null,
@@ -1407,16 +1414,20 @@ export async function mount(host, api) {
       subtitle: done ? leader + ' · 재대결' : locked ? (gymGate?.lockReasonKo || '마을 이야기를 마치면 열려요') : '관장 ' + leader,
       action: () => {
         if (done) {
-          const opponents = [...gym.trainers, gym.boss];
-          openModal(renderArrivalChoices(opponents.map((tr, i) => ({
-            stageId: String(i), titleKo: (tr === gym.boss ? '관장 ' : '트레이너 ') + tr.nameKo,
-          })), { title: gym.locationKo + ' 체육관 · 재대결', onClose: closeModal, onPick: index => {
+          const extra = trainers.gym(rs, gym.id);
+          const opponents = [...gym.trainers, ...extra.beaten.map((f) => f.trainer), gym.boss];
+          openModal(renderArrivalChoices([
+            ...(extra.waiting.length ? [{ stageId: 'more', titleKo: `트레이너 더 만나기 · ${extra.waiting.length}명` }] : []),
+            ...opponents.map((tr, i) => ({
+              stageId: String(i), titleKo: (tr === gym.boss ? '관장 ' : '트레이너 ') + tr.nameKo,
+            })),
+          ], { title: gym.locationKo + ' 체육관 · 재대결', onClose: closeModal, onPick: index => {
             if (busy || disposed || rs.activeBattle) return;
             const tr = opponents[index];
             closeModal();
+            if (!tr) return faceTrainer(extra.waiting[0]);
             if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return toast('싸울 수 있는 포켓몬이 없어요.');
-            startBattle({ kind: tr === gym.boss ? 'boss' : 'trainer', enemyTrainer: tr, rematch: true,
-              bg: gym.bg, enemyGround: gym.enemyGround, playerGround: gym.playerGround, stageId: rs.stageId });
+            startBattle(meetOptions(db, rs, tr, gym, { again: true }));
           } }));
         } else if (visit?.gym) go(() => enterVisit(db, rs));
         else if (flyResume) go(() => resumeGym(db, rs, gym.id));
@@ -1497,7 +1508,9 @@ export async function mount(host, api) {
         sprite: t.sprite,
         defeated: true,
         rematchable: true,
-      }));
+      })).concat(trainers.met(getRegionState()).map((t) => ({
+        trainerId: t.id, nameKo: t.nameKo, titleKo: t.titleKo, sprite: t.sprite, defeated: true, rematchable: true,
+      })));
   }
 
   /** What a trainer standing on the stage says: their own challenge line, never a system notice. */
@@ -1607,29 +1620,38 @@ export async function mount(host, api) {
     if (res.hmPass) announce(res.hmPass.textKo);
   }
 
-  /** Rematch from the met-trainer list: the trainer's line first, then the battle. */
-  async function handleRematch(trainerIdx) {
+  /** Rematch from the met-trainer list: an index of the road's own trainers, or the id of one met by choice. */
+  function handleRematch(ref) {
+    const rs = getRegionState();
+    const stage = getStage(db, rs.stageId);
+    const trainer = stage?.trainers?.[ref];
+    const found = trainer ? { trainer, trainerIdx: ref } : trainers.find(rs, ref);
+    return found && faceTrainer(found, { again: true });
+  }
+
+  /** A trainer steps up because the player asked for it: their line first, then the battle. */
+  async function faceTrainer({ trainer: tr, place, trainerIdx = null }, { again = false } = {}) {
     if (busy || disposed || modalOpen) return;
     if (stageUI.dismissOverlay()) return;
     const rs = getRegionState();
-    const stage = getStage(db, rs.stageId);
-    const tr = stage?.trainers?.[trainerIdx];
-    if (!tr) return;
     if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
       toast('싸울 수 있는 포켓몬이 없어요.');
       return;
     }
+    const line = (again && tr.rematchLineKo) || tr.intro || '한 번 더 승부다!';
+    const meeting = trainerIdx == null ? meetOptions(db, rs, tr, place, { again }) : null;
     busy = true;
     stageUI.setRoadTrainers([], { visible: false });
-    stageUI.showSpeaker({
-      sprite: tr.sprite || '',
-      nameKo: tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo,
-      text: tr.rematchLineKo || tr.intro || '한 번 더 승부다!',
-    });
+    if (meeting) stageUI.setBackdrop(meeting);
+    stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo, text: line });
     renderControlsForCurrent('story', { busy: true, nextLabel: '승부 준비 중…' });
     if (save.speedMode !== true) await new Promise((resolve) => { setTimeout(resolve, 1100); });
     busy = false;
     if (disposed) return;
+    if (meeting) {
+      await startBattle(meeting, null, null, line);
+      return;
+    }
     const res = startTrainerRematch(db, rs, rs.stageId, trainerIdx);
     if (!res.ok) {
       toast(res.reason || '지금은 재대결할 수 없어요.');
@@ -1795,6 +1817,7 @@ export async function mount(host, api) {
         regionState: rs,
         devMode: devOn(),
       });
+      if (opts.meet) battle.meet = opts.meet;
       if (skips()) {
         busy = false;
         await handleBattleAction({ type: 'skip' });
@@ -2299,7 +2322,7 @@ export async function mount(host, api) {
     rs.activeBattle = null;
     battleSubView = 'root';
     pushDevHistory('배틀');
-    const adv = advanceStage(db, rs, null, { world: world() });
+    const adv = settleBattleWin(db, rs, res.battle, { world: world() });
     showUnlockedToasts(adv.unlocked);
     if (adv.wildBossRetry) announce('쓰러졌던 포켓몬이 다시 몸을 일으켰다! 마음을 가다듬고 다시 도전하자.');
     showRoadFinds(adv);
@@ -2975,6 +2998,10 @@ export async function mount(host, api) {
           recentOpen: menuOpts.recentOpen === true,
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
           onUseItem: async (slug, monIdx, _mon, { recent = false } = {}) => {
+            if (rs.leagueRun && ['explorer-kit', POKE_RADAR].includes(slug)) {
+              toast('포켓몬리그 도전 중에는 쓸 수 없어요.');
+              return;
+            }
             if (slug === 'explorer-kit') {
               closeModal();
               features.find((f) => f.facilities?.includes('underground'))?.open('underground');
@@ -2982,6 +3009,11 @@ export async function mount(host, api) {
             }
             if (slug === 'town-map') {
               openMenu('map');
+              return;
+            }
+            if (slug === 'vs-seeker') {
+              closeModal();
+              trainers.openRematches();
               return;
             }
             if (slug === POKE_RADAR) {
@@ -3273,6 +3305,7 @@ export async function mount(host, api) {
     api,
     world,
     rs: getRegionState,
+    townHere,
     devOn,
     isBusy: () => busy || disposed,
     persist,
@@ -3292,8 +3325,12 @@ export async function mount(host, api) {
     /** A wild battle at the spot chosen in `stageProgress.spot`. */
     findWild: () => persist().then(() => handleExplore({ search: true })),
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
+    /** `{ trainer, place, trainerIdx? }` steps up: a word, then the battle. `again` = a rematch. */
+    faceTrainer,
     startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
   };
+  trainers = createTrainersFeature(featureCtx);
+  features.push(trainers);
   for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
     createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature]) features.push(create(featureCtx));
 

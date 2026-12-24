@@ -18,6 +18,7 @@ import { normalizeFrontier } from './frontier.mjs';
 import { normalizeBattlezone } from './battlezone.mjs';
 import { normalizeBattleground } from './battleground.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
+import { normalizeLeagueRun, normalizeTrainerWins } from './trainers.mjs';
 
 export const PC_BOX_COUNT = 18;
 export const PC_BOX_CAPACITY = 30;
@@ -372,6 +373,8 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     battlezone: normalizeBattlezone(),
     battleground: normalizeBattleground(),
     resort: normalizeResort(),
+    trainerWins: {},
+    leagueRun: null,
   };
 }
 
@@ -888,6 +891,8 @@ function mergeRegionState(regionId, raw) {
   merged.battlezone = normalizeBattlezone(raw.battlezone);
   merged.battleground = normalizeBattleground(raw.battleground);
   merged.resort = normalizeResort(raw.resort);
+  merged.trainerWins = normalizeTrainerWins(raw.trainerWins);
+  merged.leagueRun = normalizeLeagueRun(raw.leagueRun);
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';
   const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];
@@ -1571,6 +1576,7 @@ export function disableDevMode(state) {
 export function devJumpToStage(regionState, stageId) {
   if (!regionState || !stageId) return false;
   regionState.activeBattle = null;
+  regionState.leagueRun = null;
   delete regionState.currentFlyId;
   regionState.stageId = stageId;
   regionState.stageProgress = createEmptyStageProgress();

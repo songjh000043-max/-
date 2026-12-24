@@ -225,6 +225,7 @@ function renderStoryControls(ctx) {
       ? [el('strong', {}, [ctx.nextLabel || '다음 ▶']), el('small', {}, [ctx.nextSub])]
       : [ctx.nextLabel || '다음 ▶']),
     ctx.canSearch ? searchButton(ctx) : null,
+    moreTrainersButton(ctx),
     ctx.onLeaveGym ? gymExit(ctx) : centerButton(ctx),
     renderGateSection(ctx),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
@@ -458,6 +459,7 @@ function renderTownControls(ctx) {
       legacyCenter,
       facilityButton(ctx, 'map'),
     ]),
+    moreTrainersButton(ctx),
     renderGateSection(ctx),
     renderDevRow(ctx),
   ]);
@@ -479,6 +481,7 @@ function renderLegacyRouteControls(ctx) {
       }, [el('strong', {}, [main.label]), main.sub ? el('small', {}, [main.sub]) : null]),
       ctx.onLeaveGym ? gymExit(ctx) : ctx.noWild ? null : spraySwitch(ctx),
     ]),
+    moreTrainersButton(ctx),
     cleared
       ? el('button', {
         type: 'button',
@@ -618,6 +621,19 @@ function searchButton(ctx) {
     ? (ctx.devMode ? '야생 포켓몬 차단 중' : '스프레이를 뿌린 상태') : ctx.searchSpotKo || '승부는 나중에 해도 돼요'])]);
 }
 
+/** `트레이너 더 만나기`: those who stand here beside the story's own. All met: whoever has no place on screen is asked again. */
+function moreTrainersButton(ctx) {
+  const more = ctx.moreTrainers;
+  if (!more) return null;
+  return el('button', {
+    type: 'button',
+    class: 'pk-btn pk-more-trainers',
+    disabled: Boolean(ctx.busy),
+    dataset: { pkAction: 'more-trainers', pkMore: more.left },
+    onClick: () => ctx.onMoreTrainers?.(),
+  }, [more.left ? `트레이너 더 만나기 · ${more.left}명` : '트레이너와 재대결']);
+}
+
 /** Road / dungeon hub: wild search (always on), spray, collected items, nearby facilities, gates. */
 function renderRouteControls(ctx) {
   if (!Array.isArray(ctx.gates) && !ctx.collectibles && !ctx.town) return renderLegacyRouteControls(ctx);
@@ -647,6 +663,7 @@ function renderRouteControls(ctx) {
       search ? searchButton(ctx) : null,
       spray,
     ]),
+    moreTrainersButton(ctx),
     // One line under the commands (scrolls sideways when long): progress badge, nearby facilities, items.
     badge || facilities.length || chips
       ? el('div', { class: 'pk-road-strip' }, [
@@ -868,6 +885,7 @@ function renderPostgameControls(ctx) {
       onClick: () => ctx.onNext?.(),
     }, ['다음 단계 ▶']),
     centerButton(ctx, 'pk-btn-span-2'),
+    moreTrainersButton(ctx),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
   ]);
 }

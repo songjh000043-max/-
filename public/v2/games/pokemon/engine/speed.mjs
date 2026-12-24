@@ -17,7 +17,6 @@ import {
   learnOrReplaceMove,
 } from './pokemon.mjs';
 import {
-  advanceStage,
   buyItem,
   canUsePokemonCenter,
   findWild,
@@ -28,6 +27,7 @@ import {
   getStageProgressSummary,
   nextStoryHop,
   placeOf,
+  settleBattleWin,
   settleLoss,
   travelThroughGate,
   usePokemonCenter,
@@ -426,9 +426,9 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     return true;
   };
 
-  const advance = () => {
+  const advance = (won = null) => {
     const doneBefore = rs.completedStages.length;
-    const res = advanceStage(db, rs, null, { world });
+    const res = settleBattleWin(db, rs, won, { world });
     if (res.unlocked?.badge) out.badges.push(res.unlocked.badge.nameKo || res.unlocked.badge.id);
     if (res.unlocked?.hallOfFame) out.hallOfFame = true;
     for (const gift of res.unlocked?.gifts || []) out.gifts.push(gift.msg);
@@ -473,7 +473,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         out.wins += 1;
         if (res.outcome === 'caught') out.caught += 1;
         settleExpGains(db, rs, res.battle.expGains, out);
-        advance();
+        advance(res.battle);
         if (out.evolutionChoices?.length) { out.reason = 'evolution'; break; }
       } else if (res.outcome === 'lose') {
         // Whiteout: free heal at the last visited Pokémon Center (0 P), the road keeps its progress.

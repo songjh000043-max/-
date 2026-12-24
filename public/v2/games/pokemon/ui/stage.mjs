@@ -1972,7 +1972,7 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   /**
-   * Met-trainer list of the current road. `trainers`: [{ trainerIdx, nameKo, titleKo, sprite, defeated }].
+   * Met-trainer list of the current road. `trainers`: [{ trainerIdx (or trainerId: met by choice), nameKo, titleKo, sprite, defeated }].
    * Shown only while `visible` and the list is not empty; a click calls `onRematch(trainerIdx)`.
    * A battle or a town scene hides it by itself; call it again when the road screen returns
    * (after `showSpeaker`), and with `visible: false` for plain story lines.
@@ -1993,10 +1993,10 @@ export function createStageUI(host, callbacks = {}) {
         disabled: locked,
         title: locked ? full : `${full} · 재대결`,
         'aria-label': locked ? full : `${full} 재대결`,
-        dataset: { pkTrainerIdx: t.trainerIdx },
+        dataset: { pkTrainerIdx: t.trainerIdx ?? t.trainerId },
         // No focus on tap: a focused chip that is later removed makes iOS Safari jump to the top.
         onMousedown: (ev) => ev.preventDefault(),
-        onClick: () => onRematch(t.trainerIdx),
+        onClick: () => onRematch(t.trainerIdx ?? t.trainerId),
       }, [
         src
           ? el('img', { class: 'pk-road-trainer-sprite', src, alt: '', decoding: 'async', draggable: 'false' })

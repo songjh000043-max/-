@@ -7,6 +7,7 @@ import {
   flyHubStage, getLegendLeads, getStageGates, getStageRival, getTownForStage, getWalkingPartner, formatStoryText, hasHM, isRoadStage, isStoryPast, isWayThrough, nextStoryHop,
 } from './story.mjs';
 import { withJosa } from './josa.mjs';
+import { waitingTrainers } from './trainers.mjs';
 
 const WAY = { north: '북쪽', south: '남쪽', east: '동쪽', west: '서쪽', southeast: '동남쪽', southwest: '서남쪽', northwest: '서북쪽', northeast: '동북쪽' };
 const LONG = 46;
@@ -182,6 +183,7 @@ function battleAim(db, rs, summary) {
   const who = b.enemyTrainer?.nameKo || '';
   const trainers = stage.trainers || [];
   const idx = rs.stageProgress?.trainerIdx || 0;
+  if (b.meet?.first) return `${withJosa(who, '과', '와')} 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
   if (b.rematch) return `${withJosa(who, '과', '와')} 다시 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
   if (b.kind === 'wildBoss') {
     const mon = bareKo(stage.wildBoss?.nameKo || '포켓몬');
@@ -260,7 +262,16 @@ function rumourAim(db, rs) {
   return '';
 }
 
+/** The next aim; on a road whose own trainers are behind the player also how many others stand there. */
 export function journeyGuide(db, rs, summary) {
+  const line = nextAim(db, rs, summary);
+  const { stage, phase, road } = summary;
+  if (!line || phase !== 'complete' || !road || rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return line;
+  const more = waitingTrainers(db, rs, { stage }).length;
+  return more ? `${line} · 이 길에 아직 만나지 않은 트레이너가 ${more}명 있어요` : line;
+}
+
+function nextAim(db, rs, summary) {
   const { stage, phase, visit } = summary;
   if (!stage) return '';
   const place = placeKo(stage);

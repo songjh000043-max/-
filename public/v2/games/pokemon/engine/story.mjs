@@ -33,6 +33,7 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
+import { LEAGUE_ROOMS, recordTrainerWin, rematchTeam } from './trainers.mjs';
 import { chosenSpot, drawWild, wildPool } from './wild.mjs';
 
 export { REPEL_TRAINER_COUNTS };
@@ -1175,6 +1176,7 @@ export function canUsePokemonCenter(dbOrStage, regionState, world) {
   const db = dbOrStage;
   const w = resolveWorld(db, world);
   const flyId = regionState?.currentFlyId;
+  if (regionState?.leagueRun) return false;
   if (flyId) {
     // Standing in a Fly destination rather than on the story stage.
     const stageId = Object.keys(w?.stageToMapId || {}).find((id) => w.stageToMapId[id] === flyId && getTownForStage(w, id));
@@ -1294,11 +1296,33 @@ export function settleLoss(db, regionState, battle, world = null) {
     return { ok: true, goesOn: true, paid: 0, paidKo: '' };
   }
   const paid = getLossMoney(rs, battle);
+  if (battle?.meet) rs.leagueRun = null;
   // Back on the road the rival challenges the player again, words and all.
   if (stage?.rivalFirst && battle?.kind === 'boss' && rs.stageProgress.scenes) delete rs.stageProgress.scenes.rival;
   if (paid) rs.money -= paid;
   const paidKo = paid ? `${trainerFullName(battle.enemyTrainer)}에게 ${paid.toLocaleString('ko-KR')}원을 건넸다…` : '';
   return { ...whiteoutToCenter(db, rs, world), goesOn: false, paid, paidKo };
+}
+
+/**
+ * Settles a won battle. A chosen trainer, a rematch or a League room taken on again (`battle.meet`) is written down and the
+ * story stands still; the last League room is one more entry in the Hall of Fame. Everything else is `advanceStage`.
+ */
+export function settleBattleWin(db, regionState, battle, opts = {}) {
+  const rs = regionState;
+  const { meet } = battle || {};
+  if (!meet) return advanceStage(db, rs, null, opts);
+  if (rs.stageProgress) delete rs.stageProgress.lastBattle;
+  const res = { ok: true, action: 'rematch', rematch: true, trainerIdx: battle.trainerIdx ?? null, stageCompleted: false };
+  if (Number.isInteger(meet.league)) {
+    res.action = 'league';
+    if (meet.league + 1 < LEAGUE_ROOMS.length) rs.leagueRun = { step: meet.league + 1 };
+    else {
+      rs.leagueRun = null;
+      res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs) };
+    }
+  } else recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
+  return { ...res, summary: getStageProgressSummary(db, rs) };
 }
 
 export async function usePokemonCenter(db, regionState, api, opts = {}) {
@@ -1384,6 +1408,7 @@ const SAFARI_HOLD = '사파리 게임 중이에요. 먼저 대습초원에서 �
 
 export function flyTo(db, regionState, flyId, mapInfo) {
   if (safariRunning(regionState)) return { ok: false, reason: SAFARI_HOLD };
+  if (regionState?.leagueRun) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
   if (regionState?.devMode === true && mapInfo) {
     const entry = getDevFlyLocation(mapInfo, flyId);
     if (!entry) return { ok: false, reason: '지도에 없는 장소예요.' };
@@ -1971,6 +1996,7 @@ function flownRoadStage(db, w, mapId) {
 
 /** A League challenge is finished or lost, never walked out of by way of Fly. */
 export function inLeagueChallenge(db, regionState) {
+  if (regionState?.leagueRun) return true;
   return getStage(db, regionState?.stageId)?.type === 'league' && !isCompleted(regionState, regionState.stageId);
 }
 
@@ -1987,7 +2013,7 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   // Flown somewhere: the walk starts at that town, and the scene left behind keeps its progress.
   const hub = flyHubStage(db, world, rs);
   const flown = Boolean(hub) && hub.id !== rs.stageId;
-  if (rs.currentFlyId && inLeagueChallenge(db, rs)) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
+  if ((rs.currentFlyId && inLeagueChallenge(db, rs)) || rs.leagueRun) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
   const from = flown ? hub.id : rs.stageId;
   const gate = getStageGates(db, world, rs, from, devMode).find((g) => g.to === targetStageId);
   if (!gate) return { ok: false, reason: '여기서는 그곳으로 갈 수 없어요.' };
@@ -2134,6 +2160,7 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   if (!rs) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
   if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
+  if (rs.leagueRun) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
   if (!rs.championCleared && devMode !== true && rs.devMode !== true) return { ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' };
   const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
   if (lead?.state !== 'open') return { ok: false, reason: lead?.lockReasonKo || '지금은 갈 수 없어요.' };
@@ -2203,6 +2230,7 @@ export function getRematchableTrainers(db, regionState, stageId) {
 
 /**
  * Starts a rematch with a met & beaten trainer of the current stage: `{ ok, trainer, introLine, battle }`.
+ * With the Vs. Seeker they bring the team of its level (`rematchTeam`).
  * EXP, EVs and prize money are paid as usual; the story does not move (advanceStage returns `rematch`).
  */
 export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
@@ -2220,9 +2248,10 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
   if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
     return { ok: false, reason: '싸울 수 있는 포켓몬이 없어요.' };
   }
+  const { trainer: foe, tier } = rematchTeam(db, rs, trainer);
   const battle = createBattle(db, {
     kind: 'trainer',
-    enemyTrainer: trainer,
+    enemyTrainer: foe,
     regionState: rs,
     bg: stage.bg,
     enemyGround: stage.enemyGround,
@@ -2232,6 +2261,7 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
     rematch: true,
     devMode: rs.devMode === true,
   });
+  battle.meet = { id: trainer.id, tier };
   return { ok: true, trainer, trainerIdx: idx, introLine: trainer.rematchLineKo || trainer.intro || '', battle };
 }
 
