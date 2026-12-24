@@ -211,7 +211,7 @@ test('배틀서처: 원작 다섯 단계와 조건, 단계에 맞는 팀', () =>
   const steps = [[], ['ch08_celestic_town'], ['ch08_celestic_town', 'ch13_spear_pillar']];
   const rs = (n, over = {}) => save('ch03_route_204', { completedStages: ['ch03_route_204', ...(steps[Math.min(n, 3) - 1] || []), ...(n > 4 ? ['pg_stark_mountain'] : [])], championCleared: n > 3, bag: n ? { 'vs-seeker': 1 } : {}, ...over });
   for (let n = 0; n <= 5; n += 1) expect(T.seekerLevel(rs(n)), String(n)).toBe(n);
-  expect(T.seekerTextKo(rs(2))).toContain('지금 2단계 · 창기둥에서 갤럭시단을 막으면 3단계');
+  expect(T.seekerTextKo(rs(2))).toContain('지금 2단계 · 창기둥을 지나면 3단계');
   expect(T.seekerTextKo(rs(5))).toMatch(/지금 5단계$/);
 
   const lady = db.story.stages.flatMap((s) => [...(s.trainers || []), ...(s.extraTrainers || [])]).find((t) => t.id === 'aroma_lady_elizabeth');
@@ -386,7 +386,7 @@ test('화면: 가방의 배틀서처가 다시 겨룰 사람을 보여 주고, �
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-modal="bag"] [aria-label*="중요한 도구"]').first().click();
   await page.locator('[data-pk-modal="bag"]').getByText('배틀서처').first().click();
-  await expect(page.locator('[data-pk-modal="bag"]')).toContainText('지금 1단계 · 봉신마을에 도착하면 2단계');
+  await expect(page.locator('[data-pk-modal="bag"]')).toContainText('지금 1단계 · 봉신마을에 가면 2단계');
   await page.getByRole('button', { name: '사용한다' }).last().click();
   const list = page.locator('[data-pk-modal="arrival"]');
   await expect(list).toContainText('누구와 다시 겨룰까요?');

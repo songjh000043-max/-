@@ -123,7 +123,7 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
   has('poke-ball', '프렌들리숍');
   for (const [slug, place] of [['bicycle', '영원시티'], ['town-map', '축복시티'], ['vs-seeker', '207번도로'], ['old-rod', '축복시티'],
     ['good-rod', '209번도로'], ['super-rod', '파이트에리어'], ['griseous-orb', '깨어진세계'], ['nest-ball', '배지 2개부터'],
-    ['nugget', '강철섬'], ['lucky-egg', '럭키'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
+    ['nugget', '무쇠의 유적'], ['lucky-egg', '럭키'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
 });
 
 /** Stage → what it hands out, the line that tells it, and who says it. */
@@ -456,8 +456,8 @@ test('화면: 가방의 모험 도구 설명을 읽고, 타운맵을 바로 연�
   await page.locator('[data-pk-bag-tab="key"]').click();
   for (const slug of tools) {
     await page.locator('[data-pk-modal="bag"]').getByRole('button', { name: new RegExp(`^${db.items[slug].nameKo}`) }).first().click();
-    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(db.items[slug].effectKo);
-    await expect(page.locator('[data-pk-bag-act="use"]')).toHaveCount(slug === 'town-map' ? 1 : 0);
+    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(slug === 'vs-seeker' ? '이긴 트레이너와 다시 겨뤄요. 지금 3단계 · 전당등록하면 4단계' : db.items[slug].effectKo);
+    await expect(page.locator('[data-pk-bag-act="use"]')).toHaveCount(['town-map', 'vs-seeker'].includes(slug) ? 1 : 0);
   }
   const map = page.locator('[data-pk-modal="bag"]').getByRole('button', { name: /^타운맵/ });
   for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {

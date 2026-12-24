@@ -63,7 +63,7 @@ test('이야기 순서: 마을 → 발전소 앞 → 꽃밭 → 발전소 → 20
   play(early);
   expect(early.completedStages).toContain(ROAD);
   expect(gate(early, FOREST).unlocked).toBe(false);
-  expect(guide(early)).toBe('205번도로 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요');
+  expect(guide(early)).toBe('205번도로 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요 · 이 길에 아직 만나지 않은 트레이너가 6명 있어요');
   for (const run of [rs, early]) {
     go(run, DOOR);
     expect(gate(run, ROAD)).toMatchObject({ unlocked: true, isStoryNext: false });

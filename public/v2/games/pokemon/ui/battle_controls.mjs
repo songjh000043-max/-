@@ -458,8 +458,8 @@ function renderTownControls(ctx) {
       ...facilities.map((id) => facilityButton(ctx, id)),
       legacyCenter,
       facilityButton(ctx, 'map'),
+      moreTrainersButton(ctx, 'pk-facility-btn'), // in the grid: a row of its own would shrink the picture
     ]),
-    moreTrainersButton(ctx),
     renderGateSection(ctx),
     renderDevRow(ctx),
   ]);
@@ -620,12 +620,12 @@ function searchButton(ctx) {
 }
 
 /** `트레이너 더 만나기`: those who stand here beside the story's own. All met: whoever has no place on screen is asked again. */
-function moreTrainersButton(ctx) {
+function moreTrainersButton(ctx, extraClass = '') {
   const more = ctx.moreTrainers;
   if (!more) return null;
   return el('button', {
     type: 'button',
-    class: 'pk-btn pk-more-trainers',
+    class: `pk-btn pk-more-trainers ${extraClass}`.trim(),
     disabled: Boolean(ctx.busy),
     dataset: { pkAction: 'more-trainers', pkMore: more.left },
     onClick: () => ctx.onMoreTrainers?.(),
@@ -642,7 +642,8 @@ function renderRouteControls(ctx) {
   // A battle in the middle of town: its Pokémon Center is a few steps away.
   if (ctx.noWild && ctx.canCenter && !facilities.includes('center')) facilities.unshift('center');
   const badge = collectibleBadge(ctx);
-  const chips = itemChips(ctx.collectibles, { recent: 2 });
+  // Three buttons fill the line: the items stay in the list their count opens.
+  const chips = facilities.length > 2 ? null : itemChips(ctx.collectibles, { recent: 2 });
   const search = ctx.canSearch && main.opens === 'trainer';
   const spray = ctx.noWild || ctx.noSpray ? null : spraySwitch(ctx);
 
