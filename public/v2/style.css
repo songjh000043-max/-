@@ -3569,6 +3569,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .deckgrid:not(.library-list) .deck-intro>.tilehead>.deck-title-group{flex:1 0 100%}
 /* boot screen: the % bar sits under the title, the 'study while waiting' box after it (the bar used to land below the box) */
 .boot-state>.boot-study{order:9}
+.boot-help{display:grid;gap:8px;justify-items:center;margin-top:4px}.boot-help p{margin:0}.boot-help button{min-height:42px;padding:0 18px;border-radius:999px;font-weight:800}
 .library-list .decktile .study-drawer{flex-wrap:wrap;align-items:center}
 .decktile .studybuttons{container-type:inline-size}
 .decktile .studybuttons>.deck-add{grid-column:1/-1}

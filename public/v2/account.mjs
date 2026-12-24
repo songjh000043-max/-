@@ -44,6 +44,8 @@ export function historyChoices(remote,entries=[]){
 export function historyRows(entries){return entries.map(x=>'<label class="history-version"><input type="radio" name="historyVersion" value="'+(x.latest?'latest':x.revision)+'" '+(x.latest?'checked':'')+'><span><strong>'+esc(x.savedAt?new Date(x.savedAt).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'저장 시각 미상')+(x.latest?' <small class="history-latest">최신 저장본</small>':'')+'</strong><span class="small muted">버전 '+x.revision+' · 덱 '+x.decks+'개 · 카드 '+x.cards+'장</span></span></label>').join('')}
 /* Hosting preview URLs never open the production account or migrate cloud data. */
 export async function initAccount(ctx,hooks){
+ // a working copy whose photos are shared, not copied (2026-12-24: a 471MB library copied whole here was one of the iPhone reload loops)
+ const copyLib=s=>ctx.cloneState?ctx.cloneState(s):structuredClone(s);
  const label=$('#syncStatus'),login=$('#login'),pushButton=$('#syncPush'),pullButton=$('#syncPull');
  // Sidebar: 클라우드에 저장 (push now) / 이전 기록 불러오기 (pick a saved version) — the latest server copy is fetched automatically while the app loads.
  const SVG=d=>'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
@@ -109,7 +111,7 @@ export async function initAccount(ctx,hooks){
    if(!live(a))throw Error('계정이 변경되었습니다.');step('다른 기기 기록과 합치는 중',65);
    let base;try{base=(await a.remote.readBase(local.base,{local:local.state,onProgress:loading(a,'다른 기기 기록과 합치는 중',65,82)}))?.state??null}catch(e){console.warn('merge base',e);throw Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
    const merged=M.normalizeLibrary(M.mergeStates(base,local.state,remote.state));M.validate(merged);
-   await ctx.store(a.key+':merge-backup',{device:structuredClone(local),server:{kind:remote.kind,revision:remote.revision,state:remote.state},createdAt:Date.now()});
+   await ctx.store(a.key+':merge-backup',{device:{...local},server:{kind:remote.kind,revision:remote.revision,state:remote.state},createdAt:Date.now()});
    step('합친 기록 클라우드에 저장 중',85);
    try{const result=await a.remote.write(merged,baseOnly(remote),{onProgress:loading(a,'합친 기록 클라우드에 저장 중',85,99)});step('합친 기록 클라우드에 저장 중',100);return{state:merged,result}}catch(e){if(e.message!=='SYNC_CONFLICT')throw e}
   }
@@ -148,7 +150,7 @@ export async function initAccount(ctx,hooks){
     if(decision==='deferred'&&!quiet){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}
     status('서버 자료 불러오는 중');
     step('서버 자료 불러오는 중',3);const remote=await a.remote.read({local:a.record?.state,onProgress:loading(a,'서버 자료 불러오는 중',3,99)});if(!remote.state)throw Error('서버 자료 없음');
-    await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}const apply=canApply(),adopt=!apply&&ctx.canAdoptRemote?.();if(!apply&&!adopt){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(structuredClone(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;if(adopt&&hooks.adoptState)hooks.adoptState(next.state);else hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
+    await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}const apply=canApply(),adopt=!apply&&ctx.canAdoptRemote?.();if(!apply&&!adopt){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(copyLib(remote.state)),base:baseOnly(remote),version:v+1,dirty:needs};await saveRecord(a,next);a.record=next;if(adopt&&hooks.adoptState)hooks.adoptState(next.state);else hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
    }
   }catch(e){if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else if(quotaHit(e))quotaWait(a);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
  }
@@ -194,7 +196,7 @@ export async function initAccount(ctx,hooks){
     const head=await Promise.race([remote.head(),late(10000)]);if(g!==generation)return r;
     if(head.kind===r.base.kind&&head.revision===r.base.revision){step('클라우드 최신 기록 확인 중',100);return r}
     if(!r.dirty){step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'});const rs=await quiet(job('read',()=>remote.read({local:r.state,onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)})));if(g!==generation)return r;
-     if(!rs?.state)throw Error('서버 자료 없음');step('클라우드 최신 기록 받는 중',100);return keep({state:M.normalizeLibrary(structuredClone(rs.state)),base:baseOnly(rs),version:r.version+1,dirty:false})}
+     if(!rs?.state)throw Error('서버 자료 없음');step('클라우드 최신 기록 받는 중',100);return keep({state:M.normalizeLibrary(copyLib(rs.state)),base:baseOnly(rs),version:r.version+1,dirty:false})}
     if(r.base?.kind!=='v2')return r; // very old account format: the regular sync handles it
     const m=await quiet(job('merge',()=>mergeUp(a,r)));if(g!==generation)return r;step('합친 기록 클라우드에 저장 중',100);
     return keep({state:m.state,base:baseOnly(m.result),version:r.version+1,dirty:false})
@@ -212,7 +214,7 @@ export async function initAccount(ctx,hooks){
      const c=await bootChoice(why(e));if(g!==generation)return;if(c==='retry'){tries=-1;continue}break}
    }
    if(g!==generation)return;
-   if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(structuredClone(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
+   if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(copyLib(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
    hooks.lock(false);await run(a);if(isActive(a))hooks.sharedReady?.()
@@ -261,9 +263,9 @@ export async function initAccount(ctx,hooks){
   const past=await a.remote.readHistory(revision,{local:a.record?.state});if(!isActive(a))return;
   if(!await ctx.ask('이전 자료로 복원할까요?','<p>버전 '+revision+'의 덱과 학습 기록을 복원합니다. 현재 서버 저장본은 이력에 남고, 복원한 자료가 새 서버 저장본이 됩니다.</p><p class="small muted">현재 기기 자료도 교체되며, 교체 전 별도 백업됩니다.</p>',{ok:'복원',cancel:'취소'})){status(r.dirty?'기기 자료 유지 · 서버 저장 대기':'현재 자료 유지');return}
   if(!isActive(a))return;
-  await ctx.store(a.key+':direction-backup:'+Date.now(),{direction:'history',device:structuredClone(r),server:structuredClone(remote),createdAt:Date.now()});
+  await ctx.store(a.key+':direction-backup:'+Date.now(),{direction:'history',device:{...r},server:{...remote},createdAt:Date.now()});
   if(!isActive(a))return;
-  const state=M.normalizeLibrary(structuredClone(past.state));status('이전 자료 복원 중');
+  const state=M.normalizeLibrary(copyLib(past.state));status('이전 자료 복원 중');
   const result=await a.remote.write(state,baseOnly(remote));if(!isActive(a))return;
   const next={state,base:baseOnly(result),version:r.version+1,dirty:false};await saveRecord(a,next);if(!isActive(a))return;
   a.record=next;a.conflict=false;a.prompted=false;hooks.replaceRemote(state);status('복원 완료')
@@ -302,13 +304,13 @@ export async function initAccount(ctx,hooks){
    if(!isActive(a))return;
    // Keep complete snapshots before any explicit replacement; a failed backup aborts it.
    const backupKey=a.key+':direction-backup:'+Date.now();
-   await ctx.store(backupKey,{direction,device:structuredClone(r),server:structuredClone(remote),createdAt:Date.now()});
+   await ctx.store(backupKey,{direction,device:{...r},server:{...remote},createdAt:Date.now()});
    if(!isActive(a))return;
    if(pull){
     controls(true,'pull');status('서버 → 이 기기 · 자료 불러오는 중');
     const latest=await a.remote.head();if(!isActive(a))return;
     if(latest.kind!==remote.kind||latest.revision!==remote.revision)throw Error('SYNC_CONFLICT');
-    const state=M.normalizeLibrary(structuredClone(remote.state)),next={state,base:baseOnly(remote),version:r.version+1,dirty:false};
+    const state=M.normalizeLibrary(copyLib(remote.state)),next={state,base:baseOnly(remote),version:r.version+1,dirty:false};
     await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;hooks.replaceRemote(state);
     status('불러오기 완료')
    }else{
