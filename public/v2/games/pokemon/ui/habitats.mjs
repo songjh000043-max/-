@@ -154,7 +154,7 @@ function addFamilyLines(db, parents, add) {
   const species = db.pokedex.species;
   for (const key of parents) {
     for (const rule of species[key].evolutions || []) {
-      if (rule.trigger === 'trade' || rule.minBeauty || !species[rule.toKey]) continue;
+      if (rule.trigger === 'trade' || !species[rule.toKey]) continue;
       add(rule.toKey, evolutionLine(db, species[key], rule));
       parents.add(String(rule.toKey));
       // Wormadam keeps the cloak Burmy wore.

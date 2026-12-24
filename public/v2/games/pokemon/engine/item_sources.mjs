@@ -31,7 +31,7 @@ export const DEPT_FLOORS = Object.freeze([
   ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
   ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi', 'ability-capsule']],
   ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
-  ['B1F', '명물 · 성격 민트', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
+  ['B1F', '명물 · 민트 · 포핀', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
 ]);
 export const TM_FLOOR = '3F';
 const DEPT_EXTRA = {

@@ -415,7 +415,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     if (Number(item.sellPrice) > 0) meta.push(`팔 때 ${formatMoney(item.sellPrice)}`);
     const acts = [];
     if (typeof onUseItem === 'function' && canUse(item)) {
-      acts.push({ id: 'use', text: slug === 'town-map' ? '타운맵을 본다' : '사용한다', run: () => (isTargetedItem(db, item) ? openPicker({ kind: 'use', slug }) : onUseItem(slug, null, null)) });
+      acts.push({ id: 'use', text: { 'town-map': '타운맵을 본다', 'poffin-case': '열어 본다' }[slug] || '사용한다', run: () => (isTargetedItem(db, item) ? openPicker({ kind: 'use', slug }) : onUseItem(slug, null, null)) });
     }
     if (typeof onChange === 'function' && isHoldable(item)) {
       acts.push({ id: 'give', text: '건네준다', run: () => openPicker({ kind: 'give', slug }) });

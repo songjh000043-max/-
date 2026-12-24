@@ -580,7 +580,7 @@
   {
    "id": "hearthome",
    "nameKo": "연고시티",
-   "subtitleKo": "콘테스트의 중심 도시",
+   "subtitleKo": "사람과 포켓몬이 만나는 도시",
    "mapId": "HEARTHOME_CITY",
    "mapImage": "maps/fly_map.png",
    "hasCenter": true,
@@ -588,7 +588,8 @@
     "center",
     "name_rater",
     "bebe",
-    "amity_square"
+    "amity_square",
+    "poffin_house"
    ],
    "mints": [
     "timid-mint",
@@ -9314,6 +9315,33 @@
    "qty": 1,
    "lineKo": "사람들은 나를 열매 박사라고 부른단다. 열매가 얼마나 훌륭한지 알리고 싶어서 날마다 하나씩 나눠 주지. 자, 받으렴!",
    "afterKo": "열매는 포켓몬에게 지니게 하면 스스로 먹기도 한단다. 내일 또 오너라."
+  },
+  {
+   "id": "fan_chairman",
+   "at": "hearthome",
+   "after": "ch05_hearthome_intro",
+   "own": "poffin-case",
+   "placeKo": "포켓몬 애호가 클럽",
+   "nameKo": "애호가 클럽 회장",
+   "sprite": "trainers/gentleman.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "poffin-case",
+     "qty": 1
+    }
+   ],
+   "lineKo": "내가 이 클럽의 회장일세! 포켓몬을 아끼는 자네에게 포핀케이스를 주지. 포핀하우스에서 구운 포핀을 담아 먹여 보게나.",
+   "afterKo": "성격마다 좋아하는 맛이 다르다네. 떫은 포핀을 자주 먹은 포켓몬은 몰라보게 예뻐진다는 이야기도 있지."
+  },
+  {
+   "id": "fan_beauty",
+   "at": "hearthome",
+   "after": "ch05_hearthome_intro",
+   "placeKo": "포켓몬 애호가 클럽",
+   "nameKo": "포켓몬을 좋아하는 아가씨",
+   "sprite": "trainers/beauty.png",
+   "kind": "bond"
   },
   {
    "id": "hearthome_shell",
