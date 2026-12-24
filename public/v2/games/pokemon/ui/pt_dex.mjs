@@ -1,5 +1,6 @@
 // The Platinum Pokédex: crimson shell, olive index screen, green entry screen (styles: pt_dex_style.mjs).
 
+import { evolutionNote } from '../engine/pokemon.mjs';
 import { hasNationalDex } from '../engine/state.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { habitatLines } from './habitats.mjs';
@@ -47,6 +48,7 @@ function evolutionHint(db, rule) {
   const parts = [];
   if (rule.gender) parts.push(rule.gender === 'female' ? '암컷' : '수컷');
   if (rule.timeOfDay) parts.push(rule.timeOfDay === 'day' ? '낮(04~20시)' : '밤(20~04시)');
+  parts.push(evolutionNote(rule));
   if (rule.happiness) parts.push('친밀도 ' + rule.happiness + ' 이상');
   if (rule.knownMove) parts.push(getMove(db, rule.knownMove).nameKo + ' 습득');
   if (rule.heldItem) parts.push(getItem(db, rule.heldItem).nameKo + ' 지니기');
@@ -86,7 +88,7 @@ function getShinyKeys(regionState) {
   return new Set([...(regionState?.shinySeen || []).map(String), ...owned]);
 }
 
-/** Every bundled species (303, forms included) in National Dex order; the base form comes before its other forms. */
+/** Every bundled species (396, forms included) in National Dex order; the base form comes before its other forms. */
 function getNationalOrder(db) {
   return Object.entries(getSpeciesMap(db))
     .map(([key, sp]) => ({ key, dexId: Number(sp?.dexId) || 9999, base: key === String(sp?.dexId) ? 0 : 1 }))

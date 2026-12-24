@@ -4,7 +4,7 @@
  * Study points are spent only through `api.points` (turns) and usePokemonCenter (heals).
  */
 
-import { computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
+import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
 import {
   createMon,
@@ -119,7 +119,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
 
   // 2. Switch out of a bad matchup when someone clearly better is available.
   const cur = matchup(db, active, enemy);
-  const trapped = Boolean(side.volatile?.cantEscape || side.volatile?.bound > 0);
+  const trapped = !canEscapeOrSwitch(db, battle, 'player');
   if (!trapped && (cur.incoming > 1 || cur.offense <= 0.5)) {
     let best = null;
     side.team.forEach((mon, idx) => {
@@ -257,9 +257,10 @@ export function settleExpGains(db, rs, gains, out) {
     }
     if (!candidates.length) continue;
     const [{ toKey }] = candidates;
-    const evo = evolveMon(db, mon, toKey);
+    const evo = evolveMon(db, mon, toKey, { regionState: rs });
     if (!evo.ok) continue;
     markCaught(rs, evo.newKey);
+    if (evo.shed) markCaught(rs, evo.shed.key);
     out.evolved.push({ uid: mon.uid, from: evo.oldNameKo, to: evo.newNameKo });
     for (const slug of evo.pendingMoves || []) autoLearnMove(db, mon, slug, out.learned);
   }

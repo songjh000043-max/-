@@ -1,5 +1,6 @@
 import { STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
+import { evolutionNote } from '../engine/pokemon.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
 import { SAFARI_PLACE, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
 import { spotsOf, wildPool } from '../engine/wild.mjs';
@@ -11,6 +12,7 @@ function evolutionLine(db, parent, rule) {
   const conditions = [
     rule.gender && (rule.gender === 'female' ? '암컷' : '수컷'),
     rule.timeOfDay && (rule.timeOfDay === 'day' ? '낮' : '밤'),
+    evolutionNote(rule),
     rule.happiness && `친밀도 ${rule.happiness} 이상`,
     rule.knownMove && `${db.moves[rule.knownMove].nameKo} 습득`,
     rule.partyKey && `${db.pokedex.species[rule.partyKey].nameKo} 동행`,

@@ -739,7 +739,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.getByRole('button', { name: '도감', exact: true }).click();
   await expect(dexModal.getByRole('button', { name: '신오 도감' })).toBeVisible();
   await dexModal.getByRole('button', { name: '전국 도감' }).click();
-  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(303);
+  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(396);
   const dexIds = (await dexModal.locator('.pk-dexx-no').allTextContents()).map(Number);
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
   await snap(page, '08_pokedex_national_unlocked.png', LEGACY_SHOT_DIR);
@@ -1240,7 +1240,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   const dex = page.locator('[data-pk-modal="pokedex"]');
   await expect(dex.getByRole('button', { name: '신오 도감' })).toBeVisible();
   await dex.getByRole('button', { name: '전국 도감' }).click();
-  await expect(dex.locator('.pk-dexx-row')).toHaveCount(303);
+  await expect(dex.locator('.pk-dexx-row')).toHaveCount(396);
   await page.keyboard.press('Escape');
   await page.locator('.pk-quick-menu').getByRole('button', { name: '포켓몬', exact: true }).click();
   await expect(page.locator('[data-pk-modal="party"] .pk-party-card:not(.is-empty)')).toHaveCount(1);

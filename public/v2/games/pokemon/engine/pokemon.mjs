@@ -240,6 +240,38 @@ function matchesTime(evo, hour) {
   return !evo.timeOfDay || evo.timeOfDay === (hour >= 4 && hour < 20 ? 'day' : 'night');
 }
 
+/** Tyrogue: which of its Attack and Defense is higher ('>', '<' or '='). */
+const atkAgainstDef = (mon) => (mon.stats?.atk > mon.stats?.def ? '>' : mon.stats?.atk < mon.stats?.def ? '<' : '=');
+
+/** Words for the evolution conditions only one family has ('' for every other rule). */
+export function evolutionNote(rule) {
+  if (rule.trigger === 'shed') return '아이스크로 진화할 때 파티 빈자리와 몬스터볼이 있으면';
+  return { '>': '공격이 방어보다 높으면', '<': '방어가 공격보다 높으면', '=': '공격과 방어가 같으면' }[rule.atkDef] || '';
+}
+
+/**
+ * Nincada leaves its shell behind: with a free party place and a Poké Ball in the bag, Shedinja comes along in that ball.
+ * It takes over everything Nincada was (nature, IVs, EVs, level, moves) but not the held item or the ailment.
+ */
+function shedShell(db, rs, before) {
+  const rule = getSpecies(db, before.key)?.evolutions?.find((e) => e.trigger === 'shed');
+  const shell = rule && getSpecies(db, rule.toKey);
+  if (!shell || !Array.isArray(rs?.party) || rs.party.length >= 6 || !(rs.bag?.['poke-ball'] > 0)) return null;
+  rs.bag['poke-ball'] -= 1;
+  if (!rs.bag['poke-ball']) delete rs.bag['poke-ball'];
+  const mon = createMon(db, shell.key, before.level, {
+    ivs: before.ivs, evs: before.evs, nature: before.nature, exp: before.exp, shiny: before.shiny, happiness: before.happiness,
+    moves: before.moves, originRegion: before.originRegion, metLocation: before.metLocation, metLevel: before.metLevel,
+  });
+  if (before.mint) {
+    mon.mint = before.mint;
+    mon.stats = calcStats(shell, mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
+  }
+  if (before.otId) mon.otId = before.otId;
+  rs.party.push(mon);
+  return mon;
+}
+
 export function getLevelUpEvolutionCandidates(db, mon, context) {
   if (mon?.isEgg || mon?.heldItem === 'everstone') return [];
   const { stageId, party, hour } = evolutionContext(context);
@@ -251,6 +283,7 @@ export function getLevelUpEvolutionCandidates(db, mon, context) {
     const target = getSpecies(db, evo.toKey);
     if (!target) continue;
     if (evo.minLevel != null && mon.level < evo.minLevel) continue;
+    if (evo.atkDef && evo.atkDef !== atkAgainstDef(mon)) continue;
     if (evo.happiness != null && (mon.happiness ?? 0) < evo.happiness) continue;
     if (!matchesTime(evo, hour)) continue;
     if (evo.stageId && evo.stageId !== stageId) continue;
@@ -412,13 +445,15 @@ export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
   return { ok: false, reason: '교체할 기술 슬롯을 선택하세요.' };
 }
 
-export function evolveMon(db, mon, toKey, { usedItem } = {}) {
+/** `regionState` (party and bag) lets Nincada's shell join; it comes back as `shed`. */
+export function evolveMon(db, mon, toKey, { usedItem, regionState } = {}) {
   const oldSpecies = getSpecies(db, mon?.key);
   const newSpecies = getSpecies(db, toKey);
   if (!oldSpecies || !newSpecies) {
     return { ok: false, reason: '진화할 포켓몬 데이터를 찾을 수 없어요.' };
   }
 
+  const before = { ...mon, moves: (mon.moves || []).map((slot) => ({ ...slot })) };
   const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
   const rule = oldSpecies.evolutions?.find((e) => e.trigger === 'level-up' && String(e.toKey) === String(toKey));
   const required = rule?.heldItem ?? rule?.item;
@@ -459,9 +494,11 @@ export function evolveMon(db, mon, toKey, { usedItem } = {}) {
     }
   }
 
+  const shed = rule && regionState ? shedShell(db, regionState, before) : null;
   return {
     ok: true,
     mon,
+    shed,
     oldKey: String(oldSpecies.key),
     newKey: String(newSpecies.key),
     oldNameKo: oldSpecies.nameKo,

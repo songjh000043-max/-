@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('신오 획득처 303종과 계정별 떠돌이 상태', async ({ page }) => {
+test('신오 획득처 396종과 계정별 떠돌이 상태', async ({ page }) => {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   const result = await page.evaluate(async () => {
     const root = '/v2/games/pokemon/';
@@ -17,7 +17,7 @@ test('신오 획득처 303종과 계정별 떠돌이 상태', async ({ page }) =
     return { dex, active, caught };
   });
   const { dex, active, caught } = result;
-  expect(Object.keys(dex)).toHaveLength(303);
+  expect(Object.keys(dex)).toHaveLength(396);
   for (const rows of Object.values(dex)) {
     expect(rows.length).toBeGreaterThan(0);
     expect(new Set(rows).size).toBe(rows.length);

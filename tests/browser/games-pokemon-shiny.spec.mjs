@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('이로치 303종의 앞뒤 도트 경로와 배치가 일반 폼과 일치한다', async ({ page }) => {
+test('이로치 396종의 앞뒤 도트 경로와 배치가 일반 폼과 일치한다', async ({ page }) => {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/pokedex.json`);
   const result = await page.evaluate(async () => {
     const { getPokemonSprite, hasShinySprite, assetUrl } = await import('../ui/assets.mjs');
@@ -38,5 +38,5 @@ test('이로치 303종의 앞뒤 도트 경로와 배치가 일반 폼과 일치
     const unknown = { key: 'unknown', dexId: 487, sprites: { front: 'fallback.png' } };
     return [dex.length, errors, hasShinySprite(unknown), getPokemonSprite(unknown, 'front', true) === assetUrl('fallback.png')];
   });
-  expect(result).toEqual([303, [], false, true]);
+  expect(result).toEqual([396, [], false, true]);
 });
