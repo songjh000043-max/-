@@ -5,6 +5,7 @@ import { withJosa } from '../engine/josa.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { PP_UPS_MAX } from '../engine/pokemon.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
+import { seekerTextKo } from '../engine/trainers.mjs';
 import {
   CATEGORY_KO,
   assetUrl,
@@ -402,19 +403,23 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     chosen()?.node.focus({ preventScroll: true });
   }
 
+  /** The Vs. Seeker lists who can be fought again here. */
+  const canUse = (item) => item?.slug === 'vs-seeker' || isUsableItem(db, item);
+
   function itemInfo(item) {
     const { slug } = item;
     const meta = [item.category];
-    if (!isUsableItem(db, item) && ['balls', 'battle'].includes(item.pocket)) meta.push('배틀용');
+    if (!canUse(item) && ['balls', 'battle'].includes(item.pocket)) meta.push('배틀용');
     if (Number(item.sellPrice) > 0) meta.push(`팔 때 ${formatMoney(item.sellPrice)}`);
     const acts = [];
-    if (typeof onUseItem === 'function' && isUsableItem(db, item)) {
+    if (typeof onUseItem === 'function' && canUse(item)) {
       acts.push({ id: 'use', text: slug === 'town-map' ? '타운맵을 본다' : '사용한다', run: () => (isTargetedItem(db, item) ? openPicker({ kind: 'use', slug }) : onUseItem(slug, null, null)) });
     }
     if (typeof onChange === 'function' && isHoldable(item)) {
       acts.push({ id: 'give', text: '건네준다', run: () => openPicker({ kind: 'give', slug }) });
     }
     let text = item.effectKo || '설명이 없는 도구예요.';
+    if (slug === 'vs-seeker') text = seekerTextKo(regionState);
     if (slug === EXP_SHARE) {
       meta.length = 0; // the row tells 켜짐 / 꺼짐
       text = expShareOn() ? '배틀에 나가지 않은 포켓몬도 경험치를 절반 받아요.' : '배틀에 나간 포켓몬만 받는 대신, 경험치를 조금 더 많이 받아요.';
@@ -577,7 +582,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
   function renderRecent() {
     const slug = regionState?.recentItem;
     const item = slug ? getItem(db, slug) : null;
-    recentEl.hidden = Boolean(picker) || !item || bagCount(slug) <= 0 || !isUsableItem(db, item) || typeof onUseItem !== 'function';
+    recentEl.hidden = Boolean(picker) || !item || bagCount(slug) <= 0 || !canUse(item) || typeof onUseItem !== 'function';
     if (recentEl.hidden) return;
     const targeted = isTargetedItem(db, item);
     recentEl.replaceChildren(
