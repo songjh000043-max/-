@@ -297,6 +297,7 @@ test('학습 화면 옆 게임창(320·420·600px)에서도 게임창 안이 스
   for (const width of [320, 420, 600]) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate((w) => localStorage.setItem('dc2-study-game-width', String(w)), width);
+    await navTo(page, 'home'); // a page opened again in the middle of a study goes back to its card
     await page.reload();
     await expect(page.locator('#main h1')).toHaveText('홈');
     await startStudy(page);
