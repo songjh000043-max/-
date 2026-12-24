@@ -891,6 +891,30 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
  assert.match(F.fixText({name:'D',ask:'x',cards:[]}),/id 말고 문제의 앞부분/);
 });
 
+test('AI로 고치기: a card is deleted only by its exact id, several decks share one answer, parts keep their cards after a deletion (2026-12-24)',async()=>{
+ const F=await import('../public/v2/ai-fix.mjs');
+ const s=M.empty(),f=M.createFolder(s,'내과'),a=M.createDeck(s,'심장'),b=M.createDeck(s,'폐'),c=M.createDeck(s,'심장',f.id);const uid=n=>'abcdef0'+n+'-1111-4222-8333-444444444444',card=(id,d,front)=>({id,deckId:d.id,type:'basic',front,back:'답',frontMedia:[],backMedia:[]});
+ s.cards.push(card(uid(1),a,'A1'),card(uid(1).replace('-1111','-2222'),b,'B1'),card(uid(2),a,'A2'),card(uid(3),c,'C1'));
+ const run=list=>{const r=M.parseImportJSON(JSON.stringify(list),{known:M.deckCardFinder(s,a.id)});return M.matchImport(s,a.id,r.cards,r.written)};
+ assert.deepEqual(run([{id:'abcdef02',delete:true},{id:'abcdef01',explanation:'e'}]).map(p=>[p.status,p.cardId]),[['delete',uid(2)],['edit',uid(1)]]);
+ assert.deepEqual(run([{front:'A1',back:'답',delete:true},{id:'zz',delete:true}]).map(p=>p.status),['gone','gone']); // the question alone, or an unknown id, deletes nothing (and adds nothing)
+ assert.deepEqual(run([{id:'abcdef01',explanation:'e'},{id:'abcdef01',delete:true}]).map(p=>p.status),['gone','delete']);assert.equal(run([{id:'abcdef01',delete:false,explanation:'e'}])[0].status,'edit');assert.ok(!('delete' in run([{id:'abcdef01',delete:false,explanation:'e'}])[0].card));
+ // names: the two 심장 decks are told apart by their folder; the short id both decks have is sent whole
+ const ids=[a.id,b.id,c.id],scope=new Set(ids);assert.deepEqual([...F.deckLabels(s,ids).values()],['심장','폐','내과 › 심장']);assert.deepEqual(F.fixCards(s,[uid(1),uid(2)],scope).map(x=>x.id),[uid(1),'abcdef02']);
+ const text=F.fixText({ask:'x',decks:[{deck:'심장',cards:[{id:'1'}]},{deck:'폐',cards:[{id:'2'}]}]});assert.match(text,/덱 2개 \("심장", "폐"\)에 든 카드 2장/);assert.match(text,/"deck"에 넣을 덱 이름/);assert.deepEqual(JSON.parse(text.slice(text.indexOf('[카드]')+4)).map(d=>d.deck+d.cards.length),['심장1','폐1']);assert.ok(!F.fixText({name:'D',ask:'x',cards:[]}).includes('"deck"'));assert.ok(F.fixText({name:'D',ask:'x',cards:[]}).includes('"delete":true'));
+ const {groups,missing}=F.splitByDeck(s,ids,[{id:'abcdef03',back:'z'},{id:uid(1),delete:true},{id:'abcdef01',back:'?'},{deck:'폐',front:'새',back:'1'},{front:'C1',back:'고침'},{deck:'내과›심장',front:'새2',back:'2'}]);
+ assert.equal(missing,1);assert.deepEqual([...groups].map(([id,l])=>[F.deckLabels(s,ids).get(id),l.map(x=>x.front||x.id)]),[['심장',[uid(1)]],['폐',['새']],['내과 › 심장',[uid(3),'C1','새2']]]);
+ assert.deepEqual(F.answerCards('[{"deck":"폐","cards":[{"id":"1"},{"id":"2","deck":"심장"}]}]').cards.map(x=>x.deck),['폐','심장']);
+ // parts: three cards of the first part are deleted, one card is added — the second part still holds the cards it was going to send
+ const all=Array.from({length:120},(_,i)=>'c'+i);let p=F.fixParts(all);assert.deepEqual(p.map(x=>x.ids.length),[50,50,20]);p[0].done=true;const next=F.fixParts([...all.slice(3),'new'],p);assert.equal(next[1].ids[0],'c50');assert.deepEqual(F.partNames(next),['1–47번','48–97번','98–118번']);assert.deepEqual(F.fixParts(all,F.fixParts(all)).map(x=>x.ids.length),[50,50,20]);
+ for(const x of next)x.done=true;assert.deepEqual(F.fixParts([...next.flatMap(x=>x.ids),'later'],next).map(x=>x.ids.length+(x.done?'v':'')),['47v','50v','21v','1']);
+ // 바뀌는 내용: deletions first with a heading; with several decks everything sits under its deck's name
+ const it=(k,no,d='a')=>({before:k==='new'?null:{id:'x'+no,type:'basic',front:'Q'+no,back:'A'+no},after:{type:'basic',front:'Q'+no,back:'A'+no,explanation:'e'},no,error:'',deckId:d,...(k==='del'?{remove:true}:{})}),list=[it('new',0),it('edit',1),it('del',2,'b'),it('del',3)];
+ const heads=h=>[...h.matchAll(/<li class="fix-group[^>]*>(.*?)<\/li>/g)].map(m=>m[1].replace(/<[^>]+>/g,'')),order=h=>[...h.matchAll(/data-fix="(\d)"/g)].map(m=>m[1]).join('');
+ let html=F.reviewHTML(list);assert.deepEqual(heads(html),['지우는 카드 2장','고치는 카드 1장','새로 추가되는 카드 1장']);assert.equal(order(html),'2310');assert.match(html,/삭제 #2/);assert.match(html,/휴지통에서 되살릴/);
+ html=F.reviewHTML(list,{decks:new Map([['b','폐'],['a','심장']])});assert.deepEqual(heads(html),['폐 삭제 1','심장 삭제 1 · 수정 1 · 추가 1']);assert.equal(order(html),'2310');
+});
+
 test('search colour filter: names, only colours in use, hidden when there are none',()=>{const o=(...c)=>colorFilterOptions({folders:[],decks:c.map(color=>({color}))});
  assert.deepEqual(o('none','none'),[]);assert.deepEqual(o('#526D9A','none','#FFCA47').map(x=>x[1]),['색상 없음','노랑','남색']);assert.deepEqual(o('#123456').map(x=>x[1]),['직접 고른 색']);assert.deepEqual(o('#123456','#654321').map(x=>x[1]),['직접 고른 색 1','직접 고른 색 2']);assert.equal(M.PALETTE.every(c=>!/직접/.test(o(c)[0][1])),true)});
 

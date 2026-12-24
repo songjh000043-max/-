@@ -373,21 +373,26 @@ function mergeImport(s,t,c,fields){
 // Re-importing into a deck (2026-12-20 '해설 등을 일괄 수정'): a JSON card is the deck's existing card when (a) its id is one of
 // this deck's card ids, or else (b) its type and question text are exactly those of one card — and that text appears once in the deck
 // and once in the file (an empty question never matches by text). Only the deck the file goes into is searched. Nothing is deleted.
-// Returns one entry per JSON card: {status:'new'|'edit'|'same', card, cardId?}; an edit's card is the existing card with just the
+// Returns one entry per JSON card: {status:'new'|'edit'|'same'|'delete'|'gone', card, cardId?} (gone: nothing to do — a deletion whose card is not here); an edit's card is the existing card with just the
 // written fields replaced (ids, star, links, origin stay).
 // A long card id (uuid) is given to an AI by its first 8 letters when that is unique in the deck: less to copy, fewer copying mistakes (2026-12-22).
 const SHORT_ID=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
-export function shortIds(s,deckId){const deck=s.cards.filter(c=>c.deckId===deckId),n=new Map();for(const c of deck){const k=c.id.slice(0,8);n.set(k,(n.get(k)||0)+1)}
+// deckId: one deck, or a Set of decks sent together (the short ids are then unique over all of them).
+const inDecks=(s,deckId)=>s.cards.filter(deckId instanceof Set?c=>deckId.has(c.deckId):c=>c.deckId===deckId);
+export function shortIds(s,deckId){const deck=inDecks(s,deckId),n=new Map();for(const c of deck){const k=c.id.slice(0,8);n.set(k,(n.get(k)||0)+1)}
  return new Map(deck.map(c=>[c.id,SHORT_ID.test(c.id)&&n.get(c.id.slice(0,8))===1?c.id.slice(0,8):c.id]))}
-export function deckCardFinder(s,deckId){const by=new Map();for(const [id,short] of shortIds(s,deckId))by.set(short,id);const cards=new Map(s.cards.filter(c=>c.deckId===deckId).map(c=>[c.id,c]));
+export function deckCardFinder(s,deckId){const by=new Map();for(const [id,short] of shortIds(s,deckId))by.set(short,id);const cards=new Map(inDecks(s,deckId).map(c=>[c.id,c]));
  return id=>{if(typeof id!=='string'&&typeof id!=='number')return null;const k=String(id).trim();return cards.get(k)||cards.get(by.get(k))||null}}
 export function matchImport(s,deckId,cards,written=[]){
- const deck=s.cards.filter(c=>c.deckId===deckId),find=deckCardFinder(s,deckId),hit=cards.map(()=>null),used=new Set();
- cards.forEach((c,i)=>{const t=find(c?.id);if(t&&!used.has(t.id)){used.add(t.id);hit[i]=t}});
+ const deck=s.cards.filter(c=>c.deckId===deckId),find=deckCardFinder(s,deckId),hit=cards.map(()=>null),used=new Set(),dead=new Set(),kill=c=>c?.delete===true;
+ // {id, delete:true} (2026-12-24): only an exact id takes a card out of the deck — never the question text; a deletion wins over an edit of the same card
+ cards.forEach((c,i)=>{if(!kill(c))return;const t=find(c.id);if(t&&!used.has(t.id)){used.add(t.id);dead.add(t.id);hit[i]=t}});
+ cards.forEach((c,i)=>{if(kill(c))return;const t=find(c?.id);if(t&&!used.has(t.id)){used.add(t.id);hit[i]=t}});
  const key=c=>c.type+'\u0000'+importFront(c.front),tally=list=>{const m=new Map();for(const c of list)if(importFront(c.front))m.set(key(c),(m.get(key(c))||0)+1);return m};
- const freeDeck=deck.filter(c=>!used.has(c.id)),inDeck=tally(freeDeck),inFile=tally(cards.filter((_,i)=>!hit[i]));
- cards.forEach((c,i)=>{if(hit[i]||!importFront(c.front))return;const k=key(c);if(inDeck.get(k)===1&&inFile.get(k)===1)hit[i]=freeDeck.find(x=>importFront(x.front)&&key(x)===k)});
- return cards.map((c,i)=>{const t=hit[i];if(!t){const card={...c};delete card.id;return {status:'new',card,...(c?.id!=null&&c.id!==''?{unknownId:true}:{})}}
+ const freeDeck=deck.filter(c=>!used.has(c.id)),inDeck=tally(freeDeck),inFile=tally(cards.filter((c,i)=>!hit[i]&&!kill(c)));
+ cards.forEach((c,i)=>{if(hit[i]||kill(c)||!importFront(c.front))return;const k=key(c);if(inDeck.get(k)===1&&inFile.get(k)===1)hit[i]=freeDeck.find(x=>importFront(x.front)&&key(x)===k)});
+ return cards.map((c,i)=>{const t=hit[i];if(kill(c))return t?{status:'delete',cardId:t.id,card:t}:{status:'gone',card:c,...(find(c.id)?{}:{unknownId:true})};if(!t&&dead.has(find(c?.id)?.id))return {status:'gone',card:c};
+  if(!t){const card={...c};delete card.id;return {status:'new',card,...(c?.id!=null&&c.id!==''?{unknownId:true}:{})}}
   const card=mergeImport(s,t,c,written[i]||[]);return {status:Object.keys(cardContentPatch(t,card)).length?'edit':'same',cardId:t.id,card}})
 }
 // JSON export in the same shape the importer reads (photos as data URLs, no study records), so a file can be re-imported or edited.
@@ -426,7 +431,7 @@ export function parseImportJSON(text,{known=null}={}){
  const unresolved=[];
  const cards=list.map((x,n)=>{
   const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 해요.');
-  const c={...x};for(const k of IMPORT_ALIASES)delete c[k];
+  const c={...x},kill=['delete','deleted','remove'].some(k=>x[k]===true||x[k]==='true');for(const k of [...IMPORT_ALIASES,'delete','deleted','remove'])delete c[k];if(kill)c.delete=true;
   const mcq=isMCQ(x),sil=/^(silhouette|shadow|실루엣|그림자)$/i.test(String(x.type||'').trim().replace(/[\s_-]+/g,''))||x.silhouette===true||x.silhouette==='true';c.type=sil?'image':typeOf(x)||(mcq?'mcq':'basic');delete c.silhouette; /* 실루엣 in a file = a 주관식 photo card (2026-12-21) */if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
   c.front=importText(x.front??x.question??x.prompt??x.problem,where,'front');
   c.note=importText(x.note??x.description,where,'note');
@@ -452,7 +457,7 @@ export function parseImportJSON(text,{known=null}={}){
    idx=[...new Set(idx)];
    // an empty choice is left out; the answer, notes and photos move with the choices that stay
    {const keep=c.options.map((t,i)=>String(t).trim()?i:-1).filter(i=>i>=0);if(keep.length<c.options.length){idx=idx.map(i=>keep.indexOf(i));for(const k of ['options','optionMedia','optionNotes'])if(c[k])c[k]=keep.map(i=>c[k][i]);if(!c.optionNotes?.some(Boolean))delete c.optionNotes}}
-   if(!idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=c.options.length)){idx=[];unresolved.push(n+1)}
+   if(!idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=c.options.length)){idx=[];if(!kill)unresolved.push(n+1)}
    c.correctIndices=idx;c.correctIndex=idx[0]??0;
    // For multiple choice, back holds an optional explanation; never copy the answer token into it.
    c.back=importText(x.back,where,'back');if(!c.explanation&&!x.back&&typeof x.answer==='string'&&idx.length&&x.answer.length>40)c.explanation=x.answer

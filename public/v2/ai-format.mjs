@@ -1,6 +1,6 @@
 // The card-file format for AI tools: copied from the deck editor ('AI용 형식 복사') so ChatGPT/Claude etc. write a JSON file this site imports.
 // Plain facts only (user 2026-12-16 '드라이하게'). KEEP IN STEP with model.mjs parseImportJSON and the card types: when a card field or type changes, update this text.
-export const AI_FORMAT_VERSION='2026-12-20';
+export const AI_FORMAT_VERSION='2026-12-24';
 export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 
 출력: JSON 배열 하나. [ {카드}, {카드}, … ]  (또는 { "cards": [ … ] })
@@ -38,7 +38,7 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 - 카드에 id가 있으면 그대로 둔다 (id로 카드를 찾는다).
 - id가 없으면 front를 글자 하나도 바꾸지 않는다 (front로 카드를 찾는다).
 - id가 없는데 문제 글(front) 자체를 바꿔야 하면, 사용자에게 "덱을 내보내서 그 JSON 파일을 붙여 달라"고 말한다.
-- 카드 삭제는 파일로 할 수 없다. 지울 카드는 사용자에게 말로 알려 준다.
+- 카드 삭제: {"id":"그 카드의 id","delete":true}. 사용자가 지워 달라고 한 카드만 쓴다. id가 없으면 지울 수 없으니 사용자에게 말로 알려 준다.
 
 예시
 [

@@ -123,7 +123,7 @@ export const downloadJSON=(obj,name)=>saveFile(JSON.stringify(obj,null,2),name,'
 // 선택 바 (2026-12-15 사용자): 전체 선택 · 복사 · 복제 · 이동 · 덱 만들기 · (새 폴더로 묶기) · 공유(JSON·PDF·텍스트) · 삭제 — 색상·별표는 없앰
 // Selection bar = the same icon buttons as the row tray (2026-12-19 user '덱 항목 옆 메뉴랑 통일'); only group/make-deck/publish keep words. Names show on hover (title).
 // On a phone the bar shows each name under its icon (data-tray, like the 덱 메뉴), so every action has a short one here.
-const SIB_NAMES={'select-all':'전체 선택','clip-copy':'복사','bulk-copy':'복제','bulk-move':'이동','home-group-folder':'새 폴더','home-combine-deck':'새 덱','favorite-deck':'새 덱','share-publish':'올리기','share-selected':'내보내기','bulk-delete':'삭제','work-top':'맨 위로','work-bottom':'맨 아래로','bulk-star':'즐겨찾기','ai-fix-selected':'AI로 고치기','trash-select-all':'전체 선택','trash-restore-selected':'복구','trash-purge-selected':'영구 삭제'};
+const SIB_NAMES={'select-all':'전체 선택','clip-copy':'복사','bulk-copy':'복제','bulk-move':'이동','home-group-folder':'새 폴더','home-combine-deck':'새 덱','favorite-deck':'새 덱','share-publish':'올리기','share-selected':'내보내기','bulk-delete':'삭제','work-top':'맨 위로','work-bottom':'맨 아래로','bulk-star':'즐겨찾기','ai-fix-selected':'AI 수정','trash-select-all':'전체 선택','trash-restore-selected':'복구','trash-purge-selected':'영구 삭제'};
 export function sib(name,label,action,off=false,cls='',extra=''){return '<button type="button" class="icon sel-ib'+(cls?' '+cls:'')+'"'+(name==='close'?' data-end':name==='checkAll'?' data-head':'')+(SIB_NAMES[action]?' data-tray="'+SIB_NAMES[action]+'"':'')+' data-tip="'+esc(label)+'" aria-label="'+esc(label)+'" data-action="'+action+'"'+extra+(off?' disabled':'')+'>'+icon(name)+'</button>'}
 // 선택 button (user 2026-12-22 '덱 항목도 덱 수정의 선택처럼'): one look everywhere — icon + 선택, outlined while selecting, the same words on or off
 export const selectButton=(ctx,off=false)=>'<button type="button" class="with-icon select-toggle" data-action="select-mode" aria-expanded="'+!!ctx.selectMode+'"'+(off?' disabled':'')+'>'+icon('checklist')+'<span>선택</span></button>';
@@ -135,7 +135,7 @@ export function selectionBar(ctx){if(!ctx.selectMode)return '';const n=ctx.selec
  +(home?sib('deckPlus','선택한 자료로 새 덱 만들기','home-combine-deck',!M.selectedLibraryCardIds(ctx.state,ctx.visible.filter(x=>ctx.selected.has(x.kind+':'+x.id))).length):'')
  +(ctx.route==='favorites'?sib('deckPlus','선택한 카드로 새 덱 만들기','favorite-deck',!ctx.state.cards.some(c=>c.star&&ctx.selected.has('card:'+c.id)),'',' data-mode="selected"'):'')
  +(home&&ctx.drive!=='shared'&&ctx.sharedDrive?.isAdmin?sib('drive','공유 드라이브에 올리기','share-publish',![...ctx.selected].some(k=>k.startsWith('deck:')||k.startsWith('folder:')),'share-publish'):'')
- +sib('download','내보내기 · 공유 (PDF · JSON · 텍스트)','share-selected',!n)+sib('trash','삭제','bulk-delete',!n,'sel-del')+'<span class="sel-sep"></span>'+sib('close','선택 닫기','select-mode')+'</div></div>'}
+ +sib('sparkle','AI로 고치기 (고른 덱 한꺼번에)','ai-fix-selected',!n||!mine&&!ctx.sharedDrive?.isAdmin)+sib('download','내보내기 · 공유 (PDF · JSON · 텍스트)','share-selected',!n)+sib('trash','삭제','bulk-delete',!n,'sel-del')+'<span class="sel-sep"></span>'+sib('close','선택 닫기','select-mode')+'</div></div>'}
 export function libraryStats(s,folderId,shared=false){
  const scope=folderId==null?null:M.descendants(s,folderId),decks=s.decks.filter(d=>(scope?scope.has(d.folderId):!!d.shared===shared)),ids=new Set(decks.map(d=>d.id));
  const cards=s.cards.filter(c=>ids.has(c.deckId)),rated=cards.filter(c=>['known','missed'].includes(s.ratings[c.id])).length;
