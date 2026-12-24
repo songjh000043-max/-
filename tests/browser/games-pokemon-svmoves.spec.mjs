@@ -455,3 +455,47 @@ test('스피드 모드: 퀵턴 뒤에는 약한 포켓몬 대신 싸울 만한 �
   g.p.team.push(make('387', ['razor-leaf'], 5));
   expect(chooseSmartPlayerAction(db, g.b, g.rs)).toEqual({ type: 'move', moveIdx: 1 });
 });
+
+test('화면: 배턴터치 뒤에 파티가 열리고, 다시 들어와도 고르던 자리이며, 고르면 턴이 이어진다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const root = '/v2/games/pokemon/';
+    const { mount } = await import(`${root}main.mjs`);
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:pivot-test', set() {} }, points: { balance: () => 5000, spend: () => true } });
+    const [{ createMon: make }, { createBattle: start }] = await Promise.all([import(`${root}engine/pokemon.mjs`), import(`${root}engine/battle.mjs`)]);
+    const debug = window.__pkDebug;
+    const data = debug.getDb();
+    const save = debug.getState();
+    const mon = (key, level, moves) => make(data, key, level, { shiny: false, moves });
+    const rs = save.regions.sinnoh;
+    Object.assign(save, { currentRegion: 'sinnoh', speedMode: false });
+    Object.assign(rs, { started: true, starterKey: '390', starterSlug: 'chimchar', stageId: 'ch02_route_203', stageProgress: { dialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true },
+      party: [mon('133', 60, ['baton-pass', 'tackle']), mon('392', 60, ['tackle']), mon('398', 60, ['tackle'])] });
+    rs.activeBattle = start(data, { kind: 'wild', stageId: rs.stageId, wildMon: mon('143', 20, ['splash']), regionState: rs });
+    rs.activeBattle.playerSide.stages.atk = 2;
+    await debug.setState(save);
+  });
+  const battle = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.activeBattle);
+  await page.locator('.pk-cmd-fight, [data-pk-cmd="fight"]').first().click();
+  await page.locator('.pk-controls-slot button', { hasText: '배턴터치' }).click();
+  await expect.poll(async () => (await battle()).forcedSwitch).toBe(true);
+  const cards = page.locator('.pk-controls-slot button.pk-ptc');
+  await expect(cards).toHaveCount(3);
+  await expect(page.locator('.pk-dialogue-text')).toHaveText('다음에 내보낼 포켓몬을 골라 주세요!');
+  if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/baton-pass-390.png` });
+  await page.evaluate(() => window.__pkDebug.setState(JSON.parse(JSON.stringify(window.__pkDebug.getState()))));
+  await expect(cards).toHaveCount(3);
+  await cards.nth(2).click();
+  await page.locator('[data-pk-battle-cmd="switch"]').click();
+  await expect.poll(async () => page.locator('.pk-hud').last().textContent()).toContain('찌르호크');
+  await expect.poll(async () => (await battle()).turn).toBe(2);
+  expect(await battle()).toMatchObject({ forcedSwitch: false, pivot: null, playerSide: { activeIdx: 2, stages: { atk: 2 } } });
+  await expect(page.locator('.pk-controls-slot .pk-ptc')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
