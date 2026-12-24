@@ -458,8 +458,8 @@ function renderTownControls(ctx) {
       ...facilities.map((id) => facilityButton(ctx, id)),
       legacyCenter,
       facilityButton(ctx, 'map'),
+      moreTrainersButton(ctx, 'pk-facility-btn'), // in the grid: a row of its own would shrink the picture
     ]),
-    moreTrainersButton(ctx),
     renderGateSection(ctx),
     renderDevRow(ctx),
   ]);
@@ -620,12 +620,12 @@ function searchButton(ctx) {
 }
 
 /** `트레이너 더 만나기`: those who stand here beside the story's own. All met: whoever has no place on screen is asked again. */
-function moreTrainersButton(ctx) {
+function moreTrainersButton(ctx, extraClass = '') {
   const more = ctx.moreTrainers;
   if (!more) return null;
   return el('button', {
     type: 'button',
-    class: 'pk-btn pk-more-trainers',
+    class: `pk-btn pk-more-trainers ${extraClass}`.trim(),
     disabled: Boolean(ctx.busy),
     dataset: { pkAction: 'more-trainers', pkMore: more.left },
     onClick: () => ctx.onMoreTrainers?.(),
