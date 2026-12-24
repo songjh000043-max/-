@@ -1,7 +1,7 @@
 // Shared kit of the menu modules (menus.mjs, pt_*.mjs): styles, DOM + icon helpers, modal shell, drag & drop, stat helpers.
 
 import { gracideaBlock } from '../engine/gifts.mjs';
-import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, PP_UPS_MAX, statNature } from '../engine/pokemon.mjs';
+import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, isHiddenAbility, nextAbility, PP_UPS_MAX, statNature } from '../engine/pokemon.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { isHoldable } from '../engine/state.mjs';
@@ -1008,7 +1008,7 @@ export function isUsableItem(db, item) {
   if (item.pocket === 'medicine' || (item.pocket === 'berries' && berryWorks(item)) || item.flute) return true;
   if (isEvolutionItem(db, item.slug)) return true;
   if (item.slug === 'repel' || item.slug === 'super-repel' || item.slug === 'max-repel') return true;
-  if (item.slug === 'escape-rope' || item.slug === 'explorer-kit' || item.slug === 'town-map' || item.slug === 'poke-radar') return true;
+  if (item.slug === 'escape-rope' || item.slug === 'explorer-kit' || item.slug === 'town-map' || item.slug === 'poke-radar' || item.slug === 'poffin-case') return true;
   return false;
 }
 
@@ -1094,6 +1094,12 @@ export function getTargetHint(db, mon, item, regionState) {
     const name = (slug) => getNatureObj(db, slug)?.name_ko || '노력';
     const now = statNature(mon);
     return now === item.mint ? { ok: false, label: '이미 같은 성격이에요' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
+  }
+  if (item.ability) {
+    const name = (slug) => getAbility(db, slug)?.nameKo || slug;
+    const next = nextAbility(db, mon, item.ability);
+    if (next) return { ok: true, label: `${name(mon.ability)} → ${name(next)}` };
+    return { ok: false, label: item.ability === 'swap' && isHiddenAbility(db, mon) ? '숨겨진 특성은 바꿀 수 없어요' : '바꿀 특성이 없어요' };
   }
   if (item.ppUp) {
     const open = normalizeMoves(db, mon).some((m, i) => (mon.moves[i].ppUps || 0) < PP_UPS_MAX && m.info?.pp >= 5);

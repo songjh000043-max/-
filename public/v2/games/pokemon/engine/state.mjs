@@ -18,10 +18,12 @@ import { normalizeLooksSeen } from './looks.mjs';
 import { normalizeUnderground } from './underground.mjs';
 import { normalizeFrontier } from './frontier.mjs';
 import { normalizeBattlezone } from './battlezone.mjs';
+import { normalizeGameCorner } from './game_corner.mjs';
 import { normalizePeople } from './people.mjs';
+import { normalizePoffins } from './poffin.mjs';
 import { normalizeBattleground } from './battleground.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
-import { normalizeLeagueRun, normalizeTrainerWins } from './trainers.mjs';
+import { normalizeLeagueRun, normalizeSeeker, normalizeTrainerWins } from './trainers.mjs';
 
 export const PC_BOX_COUNT = 18;
 export const PC_BOX_CAPACITY = 30;
@@ -244,6 +246,12 @@ function normalizeMonMeta(mon) {
   if (typeof mon.look !== 'string' || !mon.look) delete mon.look;
   if (typeof mon.nickname === 'string') mon.nickname = mon.nickname.replace(FORM_NAME, '$1');
   if (typeof mon.mint !== 'string' || !mon.mint) delete mon.mint;
+  for (const key of ['sheen', 'beauty']) { // raised by Poffins (engine/poffin.mjs)
+    const n = Math.max(0, Math.min(255, Math.floor(Number(mon[key])) || 0));
+    if (n) mon[key] = n;
+    else delete mon[key];
+  }
+  if (mon.hiddenSlot !== true) delete mon.hiddenSlot;
   if (mon.ot !== undefined && !(isObject(mon.ot) && mon.ot.name)) delete mon.ot;
   return mon;
 }
@@ -384,9 +392,13 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     battleground: normalizeBattleground(),
     resort: normalizeResort(),
     people: normalizePeople(),
+    poffins: normalizePoffins(),
+    gameCorner: normalizeGameCorner(),
     trainerWins: {},
     looksSeen: {},
     leagueRun: null,
+    // Who answered the Vs. Seeker here (engine/trainers.mjs)
+    seeker: null,
   };
 }
 
@@ -906,9 +918,12 @@ function mergeRegionState(regionId, raw) {
   merged.battleground = normalizeBattleground(raw.battleground);
   merged.resort = normalizeResort(raw.resort);
   merged.people = normalizePeople(raw.people);
+  merged.poffins = normalizePoffins(raw.poffins);
+  merged.gameCorner = normalizeGameCorner(raw.gameCorner);
   merged.trainerWins = normalizeTrainerWins(raw.trainerWins);
   merged.looksSeen = normalizeLooksSeen(raw.looksSeen);
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun);
+  merged.seeker = normalizeSeeker(raw.seeker);
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';
   const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];

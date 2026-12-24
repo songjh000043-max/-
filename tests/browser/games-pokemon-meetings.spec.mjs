@@ -62,7 +62,7 @@ const FIRST = {
   마박사: ['ch01_rowan_intro', /내 이름은 마박사/], '{assistant}': ['ch01_starter_pick', /마박사님! .*가방/], 핸섬: ['ch02_jubilife', /국제경찰/],
   강석: ['ch02_oreburgh_mine', /관장/], 마스: ['ch03_valley_windworks', /갤럭시단 .*간부/], 플루토: ['ch03_valley_windworks', /나 플루토/], 모미: ['ch04_eterna_forest', /저는 모미/],
   유채: ['ch04_eterna_forest', /영원시티 체육관 관장/], 난천: ['ch04_eterna_gym', /나는 난천/], 쥬피터: ['ch04_galactic_eterna', /나 쥬피터/], 미루: ['ch05_wayward_cave', /길을 잃/],
-  '심사위원 민채': ['ch05_hearthome_intro', /심사위원 민채/], 멜리사: ['ch05_hearthome_intro', /체육관 관장 멜리사/], 맥실러: ['ch06_route_210_215', /들판체육관의 맥실러/], 자두: ['ch06_veilstone_gym', /관장 자두/],
+  '클럽 회원 민채': ['ch05_hearthome_intro', /클럽 회원 민채/], 멜리사: ['ch05_hearthome_intro', /체육관 관장 멜리사/], 맥실러: ['ch06_route_210_215', /들판체육관의 맥실러/], 자두: ['ch06_veilstone_gym', /관장 자두/],
   '봉신마을 장로': ['ch08_celestic_town', /봉신마을 장로/], 동관: ['ch09_canalave_gym', /내 아들 강석/], 현이: ['ch09_iron_island', /나는 현이/], 새턴: ['ch10_lake_valor', /간부 「새턴」/],
   무청: ['ch11_snowpoint_gym', /무청/], 대엽: ['ch15_sunyshore_gym', /사천왕 중 한 명/], 전진: ['ch15_sunyshore_gym', /관장/], 규리: ['ch15_sunyshore_gym', /제 이름은 규리/],
   충호: ['ch17_e4_aaron', /사천왕 첫 번째, 충호/], 들국화: ['ch17_e4_bertha', /나는 들국화/], 오엽: ['ch17_e4_lucian', /사천왕, 오엽/], 오박사: ['pg_rowan_lab', /오박사라네/],

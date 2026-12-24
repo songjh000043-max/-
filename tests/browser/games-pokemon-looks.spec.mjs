@@ -132,7 +132,8 @@ test('체리꼬: 쾌청이면 포지폼, 날씨가 걷히면 네거폼으로 돌
 });
 
 test('기라티나: 백금옥을 지니면 오리진폼, 빼면 어나더폼. 깨어진세계를 나오면 저절로 돌아온다', () => {
-  const g = mon('487', { nickname: '기라티나' }, 50);
+  // A fixed nature and IVs: with a Defense-raising one even the Origin Forme has more Defense than Attack.
+  const g = Object.assign(createMon(db, '487', 50, { nature: 'hardy', ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } }), { nickname: '기라티나' });
   const rs = save({ party: [g, mon('25')], bag: { 'griseous-orb': 1, leftovers: 1 } });
   const loc = { area: 'party', idx: 0 };
   const hold = (slug) => (slug ? giveHeldItem(rs, loc, slug, { item: db.items[slug] }) : takeHeldItem(rs, loc)).ok && settleOrbForm(db, rs, g);

@@ -279,6 +279,7 @@ const atkAgainstDef = (mon) => (mon.stats?.atk > mon.stats?.def ? '>' : mon.stat
 /** Words for the evolution conditions only one family has ('' for every other rule). */
 export function evolutionNote(rule) {
   if (rule.trigger === 'shed') return '아이스크로 진화할 때 파티 빈자리와 몬스터볼이 있으면';
+  if (rule.minBeauty) return '포핀을 먹여 아주 예뻐지면';
   return { '>': '공격이 방어보다 높으면', '<': '방어가 공격보다 높으면', '=': '공격과 방어가 같으면' }[rule.atkDef] || '';
 }
 
@@ -480,6 +481,35 @@ export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
   return { ok: false, reason: '교체할 기술 슬롯을 선택하세요.' };
 }
 
+/* ---------------- abilities ---------------- */
+
+/** Its ability is the hidden one of its species (`hiddenAbility`). Nobody is met or born wild with it: only an Ability Patch or a parent gives it. */
+export const isHiddenAbility = (db, mon) => {
+  const sp = getSpecies(db, mon?.key);
+  return Boolean(mon?.hiddenSlot || (sp?.hiddenAbility && mon.ability === sp.hiddenAbility));
+};
+
+/** `mon` becomes another species or form: it keeps the slot of its ability. `hiddenSlot` = hidden, but this species has none to show for it (Silcoon, Pupitar). */
+export function carryAbility(mon, from, to) {
+  const own = Array.isArray(to?.abilities) ? to.abilities : [];
+  if (!own.length) return;
+  const hidden = mon.hiddenSlot || (from?.hiddenAbility && mon.ability === from.hiddenAbility);
+  const slot = Math.max(0, (from?.abilities || []).indexOf(mon.ability));
+  delete mon.hiddenSlot;
+  if (hidden && to.hiddenAbility) mon.ability = to.hiddenAbility;
+  else mon.ability = own[Math.min(slot, own.length - 1)] || own[0];
+  if (hidden && !to.hiddenAbility) mon.hiddenSlot = true;
+}
+
+/** What an Ability Capsule (`swap`) or an Ability Patch (`patch`) would make of `mon`'s ability, or null. The Patch also takes a hidden ability back. */
+export function nextAbility(db, mon, kind) {
+  const sp = getSpecies(db, mon?.key);
+  if (!sp || mon.isEgg) return null;
+  const hidden = isHiddenAbility(db, mon);
+  if (kind === 'patch') return sp.hiddenAbility ? (hidden ? sp.abilities[0] : sp.hiddenAbility) : null;
+  return hidden || sp.abilities.length < 2 ? null : sp.abilities.find((slug) => slug !== mon.ability);
+}
+
 /** `regionState` (party and bag) lets Nincada's shell join; it comes back as `shed`. */
 export function evolveMon(db, mon, toKey, { usedItem, regionState } = {}) {
   const oldSpecies = getSpecies(db, mon?.key);
@@ -493,11 +523,7 @@ export function evolveMon(db, mon, toKey, { usedItem, regionState } = {}) {
   const rule = oldSpecies.evolutions?.find((e) => e.trigger === 'level-up' && lookTarget(db, mon, e.toKey) === String(newSpecies.key));
   const required = rule?.heldItem ?? rule?.item;
   if (!usedItem && required && required === mon.heldItem) mon.heldItem = null;
-  const oldSlotIdx = Math.max(0, (oldSpecies.abilities || []).indexOf(mon.ability));
-  const newAbilities = Array.isArray(newSpecies.abilities) ? newSpecies.abilities : [];
-  if (newAbilities.length > 0) {
-    mon.ability = newAbilities[Math.min(oldSlotIdx, newAbilities.length - 1)] || newAbilities[0];
-  }
+  carryAbility(mon, oldSpecies, newSpecies);
 
   const hadDefaultName = !mon.nickname || mon.nickname === oldSpecies.nameKo;
   mon.key = String(newSpecies.key);

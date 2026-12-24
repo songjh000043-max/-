@@ -56,7 +56,6 @@ import {
   getBossBattle,
   getMartStock,
   getTownMints,
-  getMetTrainers,
   getOwnedRepels,
   getStage,
   getLegendLeads,
@@ -119,7 +118,9 @@ import { createWildFeature, noWildKo } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { createFindsFeature } from './ui/finds.mjs';
+import { createGameCornerFeature } from './ui/game_corner.mjs';
 import { createPeopleFeature } from './ui/people.mjs';
+import { createPoffinFeature } from './ui/poffin.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
@@ -1502,22 +1503,10 @@ export async function mount(host, api) {
     momSays = !rs.currentFlyId && getStageProgressSummary(db, rs).lines ? '' : arriveHome(db, world(), rs, townHere(rs));
   }
 
-  /** Met & beaten trainers of this road, for the rematch list. */
-  function roadTrainerList(stageId) {
-    // Names come from the current story data (`반바지꼬마 용태`), so same-class trainers stay apart.
-    return getMetTrainers(db, getRegionState(), stageId)
-      .filter((t) => t.rematchable)
-      .map((t) => ({
-        trainerIdx: t.trainerIdx,
-        nameKo: t.nameKo,
-        titleKo: t.titleKo,
-        sprite: t.sprite,
-        defeated: true,
-        rematchable: true,
-      })).concat(trainers.met(getRegionState()).map((t) => ({
-        trainerId: t.id, nameKo: t.nameKo, titleKo: t.titleKo, sprite: t.sprite, defeated: true, rematchable: true,
-      })));
-  }
+  /** Trainers of this road who want another battle (Vs. Seeker), for the row beside the stage. */
+  const roadTrainerList = () => trainers.ready(getRegionState()).map(({ trainer: t, trainerIdx }) => ({
+    ...(trainerIdx == null ? { trainerId: t.id } : { trainerIdx }), nameKo: t.nameKo, titleKo: t.titleKo, sprite: t.sprite, defeated: true, rematchable: true,
+  }));
 
   /** What a trainer standing on the stage says: their own challenge line, never a system notice. */
   function trainerLine(trainer) {
@@ -1533,12 +1522,12 @@ export async function mount(host, api) {
     if (trainer) {
       text = trainerLine(trainer);
     } else if (cleared && freshRoadClear(rs, summary)) {
-      text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨뤄 봐요.`;
+      text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾아보거나 다음 길로 가 봐요.`;
     } else if (cleared && stage.weather) {
       text = `${stage.locationKo} — ${exploreHintKo(stage)}`;
     } else if (cleared) {
-      text = roadTrainerList(stage.id).length
-        ? '야생 포켓몬을 찾거나, 만났던 트레이너와 다시 겨뤄 볼까?'
+      text = roadTrainerList().length
+        ? '다시 겨루고 싶어 하는 트레이너가 기다리고 있다!'
         : '야생 포켓몬을 더 찾아볼까?';
     } else {
       text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
@@ -1562,7 +1551,7 @@ export async function mount(host, api) {
       onTravelGate: handleTravelGate,
       onOpenFacility: handleOpenFacility,
     });
-    stageUI.setRoadTrainers(roadTrainerList(stage.id), { onRematch: handleRematch, visible: true });
+    stageUI.setRoadTrainers(roadTrainerList(), { onRematch: handleRematch, visible: true });
   }
 
   /** The line of a town with a rumour of its own: names the button below that follows it. */
@@ -3019,7 +3008,12 @@ export async function mount(host, api) {
             }
             if (slug === 'vs-seeker') {
               closeModal();
-              trainers.openRematches();
+              trainers.openSeeker();
+              return;
+            }
+            if (slug === 'poffin-case') {
+              closeModal();
+              features.find((f) => f.kind === 'poffin').open('poffin_case');
               return;
             }
             if (slug === POKE_RADAR) {
@@ -3313,6 +3307,7 @@ export async function mount(host, api) {
     rs: getRegionState,
     townHere,
     devOn,
+    speedOn: () => save.speedMode === true,
     isBusy: () => busy || disposed,
     persist,
     toast,
@@ -3338,7 +3333,7 @@ export async function mount(host, api) {
   trainers = createTrainersFeature(featureCtx);
   features.push(trainers);
   for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature]) features.push(create(featureCtx));
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature, createGameCornerFeature, createPoffinFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange

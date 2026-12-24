@@ -8,7 +8,7 @@ import { DAYTIME_KO, hourNow, isNight } from './clock.mjs';
 import { makeGiftEgg } from './daycare.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
-import { calcStats, statNature, createMon, learnOrReplaceMove } from './pokemon.mjs';
+import { calcStats, carryAbility, createMon, learnOrReplaceMove, statNature } from './pokemon.mjs';
 import { PARTY_CAPACITY, storeMonInPC } from './state.mjs';
 
 const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
@@ -73,10 +73,9 @@ export const isShaymin = (mon) => Boolean(mon) && !mon.isEgg && ['492', 'shaymin
 function changeForm(db, rs, mon, toKey) {
   const from = speciesOf(db, mon.key);
   const to = speciesOf(db, toKey);
-  const slot = Math.max(0, (from.abilities || []).indexOf(mon.ability));
   const renamed = mon.nickname && mon.nickname !== from.nameKo;
   mon.key = String(toKey);
-  mon.ability = to.abilities[Math.min(slot, to.abilities.length - 1)];
+  carryAbility(mon, from, to);
   if (!renamed) mon.nickname = to.nameKo;
   const lost = Math.max(0, (mon.maxHp || 0) - (mon.hp || 0));
   const fainted = !(mon.hp > 0);

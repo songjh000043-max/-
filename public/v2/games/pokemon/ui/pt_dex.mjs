@@ -68,6 +68,7 @@ function dexSummaryKo(db, sp) {
   const abilities = (sp.abilities || []).map((slug) => getAbility(db, slug)?.nameKo || slug).join(' / ');
   const parts = [`${types} 타입 포켓몬.`];
   if (abilities) parts.push(`특성은 ${abilities}.`);
+  if (sp.hiddenAbility) parts.push(`숨겨진 특성은 ${getAbility(db, sp.hiddenAbility)?.nameKo || sp.hiddenAbility}.`);
   const evos = (sp.evolutions || []).map((ev) => {
     const to = getSpecies(db, ev.toKey)?.nameKo;
     if (!to) return null;
@@ -402,7 +403,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
 
     const routes = new Map();
     for (const rule of (isCaught ? sp.evolutions || [] : [])) {
-      if (!getSpecies(db, rule.toKey) || rule.trigger === 'trade' || rule.minBeauty) continue;
+      if (!getSpecies(db, rule.toKey) || rule.trigger === 'trade') continue;
       if (!routes.has(rule.toKey)) routes.set(rule.toKey, []);
       routes.get(rule.toKey).push(evolutionHint(db, rule));
     }

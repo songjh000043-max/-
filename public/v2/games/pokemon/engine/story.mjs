@@ -21,6 +21,7 @@ import {
   getUsableEvoTargets,
   healParty,
   learnOrReplaceMove,
+  nextAbility,
   raiseMaxPp,
   resetEvs,
   statNature,
@@ -1345,6 +1346,9 @@ export function settleLoss(db, regionState, battle, world = null) {
   return { ...whiteoutToCenter(db, rs, world), goesOn: false, paid, paidKo };
 }
 
+/** What the Champion gives to whoever takes the League on again and wins. */
+export const LEAGUE_PRIZE = 'ability-patch';
+
 /**
  * Settles a won battle. A chosen trainer, a rematch or a League room taken on again (`battle.meet`) is written down and the
  * story stands still; the last League room is one more entry in the Hall of Fame. Everything else is `advanceStage`.
@@ -1360,7 +1364,8 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
     if (meet.league + 1 < LEAGUE_ROOMS.length) rs.leagueRun = { step: meet.league + 1 };
     else {
       rs.leagueRun = null;
-      res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs) };
+      addBagItem(rs, LEAGUE_PRIZE, 1);
+      res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }] };
     }
   } else recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
   return { ...res, summary: getStageProgressSummary(db, rs) };
@@ -1643,6 +1648,17 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, moveId
     applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
     consumeBagItem(regionState, itemSlug, 1);
     return { ok: true, msg: `${mon.nickname}의 능력이 ${item.nameKo}의 효과로 달라졌다!` };
+  }
+
+  // Ability Capsule / Ability Patch
+  if (item.ability) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    const ability = nextAbility(db, mon, item.ability);
+    if (!ability) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
+    mon.ability = ability;
+    delete mon.hiddenSlot;
+    consumeBagItem(regionState, itemSlug, 1);
+    return { ok: true, msg: `${mon.nickname}의 특성이 ${withJosa(db.abilities?.[ability]?.nameKo || ability, '으로', '로')} 바뀌었다!` };
   }
 
   // Fresh-Start Mochi
@@ -1998,14 +2014,29 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
   const w = resolveWorld(db, world);
   const id = stageId || regionState?.stageId;
   const dev = devMode === true || regionState?.devMode === true;
-  const gates = listGates(db, w, regionState, id, dev).filter((g) => g.to !== id);
   const place = placeOf(w, id);
   const here = getStage(db, place);
+  const gates = townExits(db, w, regionState, place, listGates(db, w, regionState, id, dev).filter((g) => g.to !== id), dev);
   const next = isOffStory(db, here) ? null : nextStoryHop(db, w, regionState, place, dev)?.gate.to;
   // Something is left to do here: walking out to a place already known is a way back, not the way on.
   const busyHere = regionState?.stageId === id && !isStageCleared(db, regionState, id) && !isWayThrough(db, regionState, here);
   return [...gates.map((g) => ({ ...g, isStoryNext: g.to === next && !(busyHere && g.unlocked && g.visited) })),
     ...leadGates(db, w, regionState, id, dev).filter((l) => !gates.some((g) => g.labelKo === l.labelKo))];
+}
+
+/**
+ * A scene in the streets of a town is over: its screen is the town's own, so the way back into the same town
+ * gives way to the town's other exits.
+ */
+function townExits(db, w, rs, place, gates, dev) {
+  const here = getStage(db, place);
+  const inTown = (id) => w.stageToTownId[id] === w.stageToTownId[place];
+  // Named after the town itself: `들판시티 체육관` is a place of its own.
+  const back = rs && here?.type === 'galactic' && w?.stageToTownId?.[place] && isStageCleared(db, rs, place)
+    ? gates.find((g) => inTown(g.to) && g.labelKo === here.locationKo) : null;
+  if (!back) return gates;
+  const own = listGates(db, w, rs, back.to, dev).filter((g) => !inTown(g.to) && !gates.some((x) => x.to === g.to));
+  return [...gates.filter((g) => g !== back), ...own];
 }
 
 /**
