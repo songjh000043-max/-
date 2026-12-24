@@ -37,7 +37,7 @@ test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 �
   expect(Object.keys(species)).toHaveLength(423);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   // Only some species hold something in the wild or have a Platinum tutor move.
-  const OWN = ['heldItems', 'ptTutor'];
+  const OWN = ['heldItems', 'ptTutor', 'eggMoves'];
   const columns = (sp) => Object.keys(sp).filter((k) => !OWN.includes(k));
   const fields = columns(species[25]);
   for (const name of ADDED) {

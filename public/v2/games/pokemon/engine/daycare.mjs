@@ -224,8 +224,22 @@ function randomNature(db, rng) {
 const parentOfKind = (parents) => (parents.some(isDitto) ? parents.find((p) => !isDitto(p)) : parents.find((p) => p.gender === 'f'));
 
 /**
+ * Moves the baby is born with on top of its own: level-up moves both parents know, then its egg moves
+ * (`species.eggMoves`, Platinum's lists) one of them knows, and Volt Tackle when a parent holds the Light Ball.
+ */
+export function inheritedMoves(db, parents, eggSpeciesKey) {
+  const baby = speciesOf(db, eggSpeciesKey);
+  const [a, b] = parents.map((p) => new Set((p?.moves || []).map((m) => m.slug)));
+  if (!baby || !a || !b) return [];
+  const both = baby.levelUpMoves.filter(([level, slug]) => level > 1 && a.has(slug) && b.has(slug)).map(([, slug]) => slug);
+  const own = (baby.eggMoves || []).filter((slug) => a.has(slug) || b.has(slug));
+  const volt = String(eggSpeciesKey) === '172' && parents.some((p) => p.heldItem === 'light-ball') ? ['volt-tackle'] : [];
+  return [...new Set([...both, ...own, ...volt])].filter((slug) => db.moves?.[slug]);
+}
+
+/**
  * Builds the egg (Gen 9): three stats inherit one parent's IV — five with a Destiny Knot — and a Power item always
- * passes its own stat. An Everstone holder's nature goes on for sure. Light Ball: the baby knows Volt Tackle.
+ * passes its own stat. An Everstone holder's nature goes on for sure.
  */
 function makeEgg(db, rs, eggSpeciesKey, rng) {
   const parents = rs.daycare.slots.filter((s) => s?.mon).map((s) => s.mon);
@@ -270,7 +284,7 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     moves: [],
     // The one that decides the species hands on its look (Burmy's cloak, Shellos' sea).
     ...(parentOfKind(parents)?.look ? { look: parentOfKind(parents).look } : {}),
-    ...(holds('light-ball') && String(eggSpeciesKey) === '172' ? { eggMove: 'volt-tackle' } : {}),
+    eggMoves: inheritedMoves(db, parents, eggSpeciesKey),
     originRegion: 'sinnoh',
     metLocation: '키우미집',
     metLevel: 1,
@@ -341,7 +355,12 @@ function hatchEgg(db, rs, egg, makeMon) {
     happiness: 120,
   });
   if (!mon) return null;
-  if (egg.eggMove && db?.moves?.[egg.eggMove]) learnOrReplaceMove(db, mon, egg.eggMove, mon.moves.length < 4 ? null : 0);
+  // `eggMove`: eggs laid before every egg move was handed on. With four moves the first one makes room.
+  for (const slug of [...(egg.eggMoves || []), egg.eggMove]) {
+    if (!db?.moves?.[slug] || mon.moves.some((m) => m.slug === slug)) continue;
+    if (mon.moves.length >= 4) mon.moves.shift();
+    learnOrReplaceMove(db, mon, slug, null);
+  }
   mon.hatched = true;
   if (egg.look) mon.look = egg.look;
   catchMon(db, rs, mon);
@@ -401,9 +420,10 @@ export function tickDaycareProgress(db, rs, makeMon, ticks = 1, opts = {}) {
   return out;
 }
 
-/** Day Care status for the UI: slots with fee / levels gained, egg waiting, compatibility line. */
+/** Day Care status for the UI: slots with fee / levels gained, egg waiting, compatibility line, moves the baby would be handed (`handedOn`). */
 export function getDaycareStatus(db, rs) {
   const daycare = rs?.daycare || createEmptyDaycare();
+  const compatibility = getDaycareCompatibility(db, rs);
   return {
     slots: (daycare.slots || [null, null]).map((slot) => (slot?.mon
       ? {
@@ -414,6 +434,7 @@ export function getDaycareStatus(db, rs) {
       }
       : null)),
     hasEgg: Boolean(daycare.egg),
-    compatibility: getDaycareCompatibility(db, rs),
+    compatibility,
+    handedOn: compatibility.compatible ? inheritedMoves(db, daycare.slots.map((slot) => slot.mon), compatibility.eggSpeciesKey) : [],
   };
 }

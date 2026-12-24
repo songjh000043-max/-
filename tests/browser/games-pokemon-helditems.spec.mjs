@@ -7,7 +7,7 @@ import { createBattle, rollPickup, stepBattle } from '../../public/v2/games/poke
 import * as B from '../../public/v2/games/pokemon/engine/battleground.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
-import { collectDaycareEgg } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import { collectDaycareEgg, getDaycareStatus, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -305,7 +305,37 @@ test('알 유전: 변함없는돌은 성격을 늘, 빨간실은 개체값 다�
   const power = eggs(parent('399', 'F', 'power-anklet', 'hardy', 31), parent('399', 'M', null, 'hardy', 0));
   expect(power.every((e) => e.ivs.spe === 31)).toBe(true);
   const volt = eggs(parent('25', 'F', 'light-ball', 'hardy', 1), parent('25', 'M', null, 'hardy', 1), '172');
-  expect(volt.every((e) => e.eggMove === 'volt-tackle')).toBe(true);
+  expect(volt.every((e) => e.eggMoves.includes('volt-tackle'))).toBe(true);
+});
+
+test('유전기술: 부모 한쪽이 아는 알 기술과 둘 다 아는 레벨업 기술을 새끼가 알고 태어나고, 키우미집이 미리 알려 준다', () => {
+  const know = (key, gender, moves) => ({ ...createMon(db, key, 50, {}), gender, moves: moves.map((slug) => ({ slug, pp: 5, maxPp: 5 })) });
+  // 한카리아스(엄마)와 보만다(아빠): 역린은 아빠가, 메탈클로는 엄마가 안다. 깨물어부수기는 새끼의 알 기술이 아니다.
+  const rs = { ...createEmptyRegionState('sinnoh'), party: [] };
+  const lay = (a, b) => {
+    rs.daycare = { slots: [{ mon: a, depositedLevel: 50 }, { mon: b, depositedLevel: 50 }], egg: null, stepCounter: 0 };
+    const { compatibility, handedOn } = getDaycareStatus(db, rs);
+    rs.daycare.egg = { speciesKey: compatibility.eggSpeciesKey };
+    rs.party = [];
+    const { egg } = collectDaycareEgg(db, rs);
+    egg.eggStepsLeft = 1;
+    rs.daycare.slots = [null, null];
+    const [baby] = tickDaycareProgress(db, rs, null, 1).hatched;
+    return { handedOn, baby, moves: baby.moves.map((m) => m.slug) };
+  };
+  const first = lay(know('445', 'f', ['metal-claw', 'slash', 'dig', 'surf']), know('373', 'm', ['outrage', 'crunch', 'slash', 'fly']));
+  expect(first.baby.key).toBe('443');
+  expect(first.handedOn.sort()).toEqual(['metal-claw', 'outrage', 'slash']);
+  expect(first.moves).toEqual(expect.arrayContaining(['metal-claw', 'outrage', 'slash']));
+  expect(first.moves.length).toBeLessThanOrEqual(4);
+  expect(first.baby.moves.every((m) => m.pp > 0 && m.maxPp === db.moves[m.slug].pp)).toBe(true);
+  // 메타몽과 있어도 이어진다. 아는 것이 없으면 아무것도 안 이어진다.
+  expect(lay(know('445', 'm', ['outrage']), know('132', null, ['transform'])).moves).toContain('outrage');
+  expect(lay(know('445', 'f', ['surf']), know('445', 'm', ['fly'])).handedOn).toEqual([]);
+  // 적힌 기술은 모두 이 게임에 있는 기술이다.
+  const lists = Object.values(db.pokedex.species).filter((s) => s.eggMoves);
+  expect(lists.length).toBeGreaterThan(170);
+  for (const s of lists) for (const slug of s.eggMoves) expect(db.moves[slug], `${s.nameKo} ${slug}`).toBeTruthy();
 });
 
 /* ---------------------------- tutors ---------------------------- */

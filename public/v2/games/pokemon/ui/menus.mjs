@@ -495,6 +495,9 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
       ? compat.messageKo || ''
       : status.slots.some(Boolean) ? '한 마리만으로는 심심해하는 것 같구나.' : '아직 아무도 맡기지 않았단다.',
     { className: `pk-dc-compat ${compat.pair ? '' : 'is-none'}`, dataset: { pkDc: 'compat', pkDcLevel: compat.level } }));
+    if (status.handedOn.length) {
+      parts.push(el('p', { className: 'pk-fx-note', dataset: { pkDc: 'handed-on' }, text: `새끼에게 이어질 기술 · ${status.handedOn.map((slug) => db.moves[slug].nameKo).join(', ')}` }));
+    }
     if (picking && free && !devMode) {
       parts.push(facilityPartyPicker(db, rs, {
         check: (mon) => (isEggMon(mon) ? { ok: false, label: '못 맡겨요' } : { ok: true, label: '맡긴다' }),
