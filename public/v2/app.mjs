@@ -12,6 +12,7 @@ import {initAccount} from './account.mjs';
 import {backupBlob,readBackup} from './storage.mjs';
 import {printDecks} from './print-export.mjs';
 import {AI_FORMAT_PROMPT,AI_ASK,AI_GUIDE} from './ai-format.mjs';
+import {initBack} from './back.mjs';
 import {fixCards,fixText,answerCards,answerJSON,reviewHTML,fixGuideHTML,deckLabels,splitByDeck,fixParts,partNames} from './ai-fix.mjs';
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
@@ -466,7 +467,7 @@ function draw(){
  syncSplit();timer.beat();if(ctx.route==='study'&&timer.noteEnd(ctx))syncTimer(); /* 타이머: the time is cut where the card / deck / page changes, and a deck studied to its end gets its ✓ */let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='timer')html=timer.timerView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='game')html=gameView();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=searchStudyText(studyView(ctx));else html=library(ctx);const oldProgress=ctx.route==='study'&&main.querySelector('.active-study')?Object.fromEntries([...main.querySelectorAll('.progress-track span')].map(el=>[el.className,el.style.width])):null;const SCROLLERS=['.work-target','.shelf-tree','.photo-mcq-options','.study-question-body','.question.has-side-answer>.answer','.active-study>.study-stage>.question'],cardKey=ctx.route==='study'&&ctx.session?ctx.session.ids[ctx.session.i]:'';const keptScroll=SCROLLERS.map(sel=>[sel,main.querySelector(sel)?.scrollTop||0]),keptStudy=main.dataset.studyCard||'',keptFit=main.querySelector('.active-study>.study-stage>.question')?.style.cssText||'';{const pane=ctx.gameSplit.shown&&main.querySelector(':scope>.study-game-pane'),bar=pane&&main.querySelector(':scope>.study-game-resizer');if(bar){for(const n of [...main.childNodes])if(n!==pane&&n!==bar)n.remove();bar.insertAdjacentHTML('beforebegin',html)} /* the game beside the card stays in the page untouched: only the card side is drawn again (no blink, no pause/resume per card) */else main.innerHTML=html+(ctx.gameSplit.shown?paneView():ctx.gameSplit.able?paneTab():'')}if(ctx.bootStudy&&bootNode){bootNode.hidden=true;main.append(bootNode)} /* the account still writes its progress into the boot box: it stays in the page, hidden */main.dataset.studyCard=cardKey;
  // same card redrawn (e.g. picking one of several answers): keep the fitted text/photo sizes from the start, so no frame is drawn at the default size before fitText runs (that showed as a stutter)
  if(cardKey&&cardKey===keptStudy&&keptFit){const nq=main.querySelector('.active-study>.study-stage>.question');if(nq)nq.style.cssText=keptFit}for(const [sel,top] of keptScroll){if(!top)continue;if(!sel.startsWith('.work')&&!sel.startsWith('.shelf')&&(!cardKey||cardKey!==keptStudy))continue;const el=main.querySelector(sel);if(el)el.scrollTop=top}animateSelectionChange();bindWorkshopSticky();bindStickyTools();bindMoreResults();markClampedDescriptions();mountAv(ctx);ctx.fitOpenRows?.();if(ctx.moreOpen){const t=ctx.moreOpen==='tools'?main.querySelector('.unified-tools.more-open'):main.querySelector('.more-open[data-item-id="'+CSS.escape(ctx.moreOpen)+'"]');if(t)tileMenu(t)}if(ctx.route==='study'){applySilhouettes(main,main.dataset.studyCard||'');bindMobileStudy();bindStudyPanel(ctx);bindStudySwipe(ctx);bindFlashTap(ctx);bindDockDrag(ctx);bindCardHead();warmGlyphs(ctx);bindArrowHold(ctx);if(oldProgress&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of main.querySelectorAll('.progress-track span')){const from=oldProgress[el.className]||'0%',to=el.style.width;if(from!==to)el.animate?.([{width:from},{width:to}],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'})}}if(ctx.route==='deck'&&ctx.work){bindWorkPalette();bindAttachDrop(ctx.work)}if(ctx.route==='game'||ctx.gameSplit.shown)showGame().catch(fail);else hideGame();animateView(selectionRects,itemRects,selectBefore)
- }finally{rendering=false;const t=$('#toast');if(!t.hidden)placeToast(t)}
+ }finally{rendering=false;touchBack();const t=$('#toast');if(!t.hidden)placeToast(t)}
 }
 function item(s,k,id){return (k==='folder'?s.folders:k==='deck'?s.decks:s.cards).find(x=>x.id===id)}
 function selected(){return [...ctx.selected].map(key=>{const p=key.indexOf(':');return{kind:key.slice(0,p),id:key.slice(p+1)}}).filter(x=>item(ctx.state,x.kind,x.id))}
@@ -1124,6 +1125,23 @@ async function backToStudy(){if(backUsed||!ctx.ready||ctx.locked)return;let o=nu
  const deck=o.deck&&item(ctx.state,'deck',o.deck);if(!deck&&!(o.folder&&item(ctx.state,'folder',o.folder)))return;
  ctx.folderId=(deck?deck.folderId:o.folder)||null;ctx.resumeAt=o.card||null;const mode=o.mode==='missed'?'missed':'continue';try{await openStudy(()=>deck?startDeckStudy(ctx,o.deck,mode):startFolderStudy(ctx,o.folder,mode))}finally{ctx.resumeAt=null}
  if(ctx.session&&o.back==='timer')ctx.session.returnRoute='timer'}
+// 뒤로 가기 of the browser or phone (back.mjs, 2026-12-25). How deep the screen is, and what one step back is: always the button on the screen that does it,
+// so its own questions (저장 안 된 변경, 채점 안 한 답) are asked as usual; a refused step leaves everything as it was.
+const POPUPS='.image-viewer:not([data-closing]),.mcq-pick:not(.closing),.deck-menu:not(.closing),.tile-pop,.color-pop',BACK_BUTTONS=['study-exit','editor-back','bulk-back','pdf-back-review','pdf-exit','home'];
+const folderDepth=()=>{let n=0;for(let id=ctx.folderId;id&&n<50;n++)id=ctx.state.folders.find(f=>f.id===id)?.parentId;return n};
+const touchBack=initBack({ready:()=>ctx.ready&&!ctx.sandbox,
+ depth:()=>folderDepth()+(curDrive()==='shared'?1:0)+(ctx.route==='home'?0:ctx.route==='deck'||ctx.route==='search'?1:2)+(searchBack?1:0)+(ctx.suspendedStudy?1:0)+(ctx.selectMode||ctx.work?.selectMode?1:0)+(ctx.work?.inlineBulk?1:0)+(dialog.open?1:0)+($('#sidebar').classList.contains('open')?1:0)+(document.querySelector(POPUPS)?1:0),
+ async step(){
+  if(document.querySelector(POPUPS)){(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return}
+  if(dialog.open){if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();return}
+  if($('#sidebar').classList.contains('open')){setSidebar(false);return}
+  if(ctx.locked)return;
+  const sel=(ctx.selectMode||ctx.work?.selectMode)&&main.querySelector('.selectionbar [data-action="select-mode"]');if(sel){sel.click();return}
+  if(ctx.route==='search'){$('#clearSearch').click();return}
+  if(ctx.route==='home'){if(ctx.folderId)openFolder(ctx.state.folders.find(f=>f.id===ctx.folderId)?.parentId||null);else await navigateMenu('home');return}
+  for(const a of BACK_BUTTONS){const b=main.querySelector('[data-action="'+a+'"]:not(:disabled)');if(b){b.click();return}}
+  await navigateMenu('home')
+ }});
 // The page was opened again (a phone does it by itself after a visit to another app): say once per draft that it is still here.
 const DRAFT_TOLD='dc-draft-told';
 function tellNewDraft(){if(!ctx.ready||ctx.route!=='home')return;const list=newDrafts();if(!list.length)return;let told=[];try{told=JSON.parse(sessionStorage.getItem(DRAFT_TOLD))||[]}catch{}if(told.includes(list[0].id))return;

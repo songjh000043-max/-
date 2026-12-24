@@ -2829,3 +2829,24 @@ test('전체 점검: AI로 만들기 — one card without an answer opens the ed
  await expect(page.locator('.bulk-card')).toHaveCount(3);await expect(page.locator('#toast')).toContainText('3번 카드');const last=page.locator('.bulk-card').nth(2);await expect(last.locator('[data-field="front"]').first()).toBeFocused();await expect(last).toBeInViewport();
  await last.locator('[data-cr-correct]').first().click();await page.locator('[data-action="bulk-save"]').click();await expect(page.locator('.cardrow')).toHaveCount(3);await expect(page.locator('#workName')).toHaveValue('소흡 3/4주차');
 });
+
+test('뒤로 가기: the browser\'s back is one step inside the site — window, selection, study, folder, 홈 — and only 홈 leaves it (2026-12-25)',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url.replace(/v2\/.*$/,'v2/manifest.webmanifest'));await open(page);
+ await seedState(page,{folders:[{id:'f',name:'해부',parentId:null},{id:'g',name:'상지',parentId:'f'}],decks:[{...plainDeck('d','팔'),folderId:'g'}],cards:[1,2,3].map(i=>({...plainCard('c'+i,'d','문제 '+i),back:'답 '+i})),settings:{sort:'manual',layout:'list',theme:'system',gradingIndividual:true}});
+ const begin=async()=>{const r=page.locator(DECK);await r.locator('.deck-total').click();await expect(r).toHaveClass(/study-open/);await go(r.locator('.study-what[data-mode="continue"]'))};const back=()=>page.evaluate(()=>history.back()),depth=()=>page.evaluate(()=>history.state?.dcBack||0),h1=page.locator('#main h1').first(),study=page.locator('.active-study'),openF=async n=>{await page.locator('.foldertile:not([data-recent]) .folder-open').filter({hasText:n}).click()};
+ await expect.poll(depth).toBe(0);
+ await openF('해부');await openF('상지');await expect(page.locator(DECK)).toHaveCount(1);await begin();await expect(study).toBeVisible();
+ // a window first, then the card, then folder by folder
+ await page.locator('.active-study [data-action="study-help"], .active-study [data-action="study-share"]').first().evaluate(e=>e.click());await page.waitForTimeout(300);const win=await page.locator('#modal').isVisible();if(win){await back();await expect(page.locator('#modal')).not.toBeVisible();await expect(study).toBeVisible()}
+ await back();await expect(study).toHaveCount(0);await expect(page.locator(DECK)).toHaveCount(1);await page.waitForTimeout(700);
+ await page.locator('[data-action="select-mode"]').first().click();await expect(page.locator('.selectionbar')).toBeVisible();await back();await expect(page.locator('.selectionbar')).toHaveCount(0);await expect(page.locator(DECK)).toHaveCount(1);await page.waitForTimeout(700);
+ await back();await expect(page.locator('.foldertile').filter({hasText:'상지'})).toBeVisible();await back();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);
+ // 설정 opened from a card: back to that card
+ await openF('해부');await openF('상지');await begin();await expect(study).toBeVisible();await navTo(page,'settings');await expect(h1).toHaveText('설정');await back();await expect(study).toBeVisible();
+ // the site's own way home leaves nothing to press back through: the next back leaves the site
+ await page.locator('.active-study [data-action="study-exit"]').first().click();await page.locator('#brand').click();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);
+ // unsaved work asks as usual, and staying keeps the page
+ await openF('해부');await openF('상지');await page.locator(DECK+' [data-action="open-deck"]').click();await expect(page.locator('#workName')).toBeVisible();await page.locator('#workName').fill('팔 2');await back();await expect(page.locator('#modal')).toBeVisible();await back();await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('#workName')).toHaveValue('팔 2');
+ expect(errors).toEqual([]);
+ await page.reload();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);await back();await expect.poll(()=>page.url()).toContain('manifest.webmanifest');
+});
