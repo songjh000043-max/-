@@ -2596,7 +2596,7 @@ export async function mount(host, api) {
       foe: battle.enemySide.team[battle.enemySide.activeIdx],
       turns,
       points: devOn() ? 0 : turns,
-      money: res.outcome === 'win' ? battle.prizeMoney || 0 : 0,
+      money: res.outcome === 'win' ? (battle.prizeMoney || 0) + (battle.coins || 0) : 0,
       gains: battle.expGains || [],
       caught,
     };

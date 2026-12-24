@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { computeDamage, createBattle, estimateMoveDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { computeDamage, createBattle, estimateMoveDamage, hiddenPowerType, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
@@ -254,6 +254,137 @@ test('배턴터치·막말내뱉기·순간이동: 플레이어도 내보낼 포
   foe.e.stages.def = 3;
   foe.move();
   expect([foe.e.activeIdx, foe.e.stages.def]).toEqual([1, 3]);
+});
+
+test('마지막일침·불태우기·고양이돈받기·성스러운칼·트라이어택·잠재파워의 고유 효과', () => {
+  // Fell Stinger: only the blow that fells raises Attack.
+  const sting = fight(['fell-stinger'], ['splash'], { trainer: true, foes: [make('390', ['splash'])] });
+  sting.move();
+  expect(sting.p.stages.atk).toBe(0);
+  sting.d.hp = 1;
+  sting.move();
+  expect(sting.p.stages.atk).toBe(3);
+  // Incinerate: a berry is gone before it can be eaten, anything else stays.
+  for (const [item, ability, left] of [['sitrus-berry', null, null], ['leftovers', null, 'leftovers'], ['sitrus-berry', 'sticky-hold', 'sitrus-berry']]) {
+    const f = fight(['incinerate']);
+    Object.assign(f.d, { heldItem: item, ability });
+    const { said } = f.move();
+    expect([f.d.heldItem, said.includes('불타 버렸다')], `${item} ${ability}`).toEqual([left, left === null]);
+  }
+  // Pay Day: 5 × level for every use, picked up after a win, doubled by the Amulet Coin.
+  for (const [item, money] of [[null, 500], ['amulet-coin', 1000]]) {
+    const f = fight(['pay-day']);
+    Object.assign(f.rs, { money: 100, playerName: '빛나' });
+    f.a.heldItem = item;
+    expect(f.move().said).toContain('동전이 여기저기 흩어졌다!');
+    expect(f.rs.money).toBe(100);
+    f.d.hp = 1;
+    expect(f.move().said).toContain(`빛나는 흩어진 동전 ${money.toLocaleString()}원을 주웠다!`);
+    expect([f.b.outcome, f.rs.money, f.b.prizeMoney]).toEqual(['win', 100 + money, 0]);
+  }
+  // Sacred Sword goes through raised Defense and evasion.
+  const sword = fight(['sacred-sword', 'brick-break']);
+  const plain = sword.dmg('sacred-sword');
+  const other = sword.dmg('brick-break');
+  Object.assign(sword.e.stages, { def: 6, eva: 6 });
+  expect(sword.dmg('sacred-sword')).toBe(plain);
+  expect(sword.dmg('brick-break')).toBeLessThan(other / 3);
+  roll(0.9);
+  sword.move();
+  expect(sword.d.hp).toBeLessThan(sword.d.maxHp);
+  // Tri Attack: 20 % for one of three.
+  const seen = new Set();
+  let hits = 0;
+  Math.random = realRandom;
+  for (let i = 0; i < 600; i++) {
+    const f = fight(['tri-attack']);
+    f.d.stats.spd = 999;
+    f.move();
+    if (f.d.status) { hits += 1; seen.add(f.d.status); }
+  }
+  expect([...seen].sort()).toEqual(['brn', 'frz', 'par']);
+  expect(hits).toBeGreaterThan(70);
+  expect(hits).toBeLessThan(175);
+  // Hidden Power: the type comes from the IVs, Normalize does not touch it.
+  const ivs = (list) => Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k, i) => [k, list[i]]));
+  for (const [list, type] of [[[31, 31, 31, 31, 31, 31], 'dark'], [[31, 0, 31, 31, 31, 31], 'dragon'], [[31, 0, 30, 31, 31, 31], 'ice'], [[31, 31, 31, 30, 31, 31], 'electric'], [[0, 0, 0, 0, 0, 0], 'fighting']]) {
+    const f = fight(['hidden-power'], ['splash'], { key: '201' });
+    Object.assign(f.a, { ivs: ivs(list), ability: 'normalize' });
+    expect([hiddenPowerType(f.a), resolveMoveType(f.b, db.moves['hidden-power'], db)], list.join()).toEqual([type, type]);
+  }
+});
+
+test('숨은 상대에게 두 배, 프리즈드라이와 물타입, 맑은 날의 번개, 독타입의 맹독', () => {
+  // Gust in the sky, Earthquake underground and Surf under water hit twice as hard; Thunder and Sky Uppercut only reach.
+  for (const [slug, place, times] of [['gust', 'sky', 2], ['twister', 'sky', 2], ['earthquake', 'ground', 2], ['magnitude', 'ground', 2], ['surf', 'water', 2], ['whirlpool', 'water', 2], ['thunder', 'sky', 1], ['earthquake', 'water', 1]]) {
+    const f = fight([slug]);
+    Object.assign(f.d.stats, { def: 20, spd: 20 });
+    const before = f.dmg(slug);
+    f.e.volatile.semiInvuln = place;
+    expect(Math.abs(f.dmg(slug) / before - times), `${slug} ${place}`).toBeLessThan(0.08);
+  }
+  // Freeze-Dry: Water counts as a weakness, together with the other type.
+  const eff = (slug, foeKey) => { const f = fight([slug], ['splash'], { foeKey }); return computeDamage(db, f.b, 'player', db.moves[slug], { fixedRandom: 1 }).eff; };
+  expect(['129', '130', '143', '395'].map((k) => eff('freeze-dry', k))).toEqual([2, 4, 1, 1]);
+  expect(['129', '130'].map((k) => eff('ice-beam', k))).toEqual([0.5, 1]);
+  // Thunder: 70 % as a rule, always in the rain, 50 % in the sun.
+  const lands = (weather, at) => {
+    const f = fight(['thunder']);
+    Object.assign(f.b, { weather, weatherTurns: 5 });
+    roll(at);
+    f.move();
+    return f.d.hp < f.d.maxHp;
+  };
+  expect([lands(null, 0.69), lands('sun', 0.55), lands('sun', 0.49), lands('rain', 0.99)]).toEqual([true, false, true, true]);
+  // Toxic from a Poison type finds its target anywhere.
+  const tox = (key, place = null) => {
+    const f = fight(['toxic'], ['splash'], { key });
+    f.e.volatile.semiInvuln = place;
+    roll(0.99);
+    f.move();
+    return f.d.status;
+  };
+  expect([tox('133'), tox('453'), tox('453', 'ground'), tox('133', 'ground')]).toEqual([null, 'tox', 'tox', null]);
+});
+
+test('따라가때리기: 떠나는 포켓몬을 떠나기 전에 두 배로 때리고, 그걸로 그 턴이 끝난다', () => {
+  // The player calls its Pokémon back.
+  const back = fight(['splash'], ['pursuit'], { bench: true, trainer: true });
+  const stay = fight(['splash'], ['pursuit'], { bench: true, trainer: true });
+  stay.move();
+  const res = back.act({ type: 'switch', partyIdx: 1 });
+  twice(back.a.maxHp - back.a.hp, stay.a.maxHp - stay.a.hp);
+  const [fresh] = back.p.team.slice(1);
+  expect([back.p.activeIdx, fresh.hp, back.b.turn, back.b.forcedSwitch]).toEqual([1, fresh.maxHp, 2, false]);
+  expect(res.events.findIndex((e) => e.text?.includes('따라가때리기'))).toBeLessThan(res.events.findIndex((e) => e.type === 'switch'));
+  // Evasion does not help the one that leaves; falling on the way out asks for a new choice.
+  const fall = fight(['splash'], ['pursuit'], { bench: true, trainer: true });
+  fall.p.stages.eva = 6;
+  fall.a.hp = 1;
+  roll(0.99);
+  fall.act({ type: 'switch', partyIdx: 1 });
+  expect([fall.a.hp, fall.p.activeIdx, fall.b.forcedSwitch]).toEqual([0, 0, true]);
+  fall.act({ type: 'switch', partyIdx: 1 });
+  expect([fall.p.activeIdx, fall.p.team[1].hp, fall.b.forcedSwitch]).toEqual([1, fall.p.team[1].maxHp, false]);
+  roll(0.5);
+  // The same on U-turn, both ways, unless the chaser has already moved.
+  const turn = fight(['u-turn'], ['pursuit'], { bench: true, trainer: true });
+  turn.move();
+  expect([turn.b.forcedSwitch, turn.b.pivot.foe]).toEqual([true, null]);
+  twice(turn.a.maxHp - turn.a.hp, stay.a.maxHp - stay.a.hp);
+  turn.act({ type: 'switch', partyIdx: 1 });
+  expect([turn.p.activeIdx, turn.p.team[1].hp, turn.b.turn]).toEqual([1, turn.p.team[1].maxHp, 2]);
+  const foe = fight(['pursuit'], ['u-turn'], { trainer: true, slow: true, foes: [make('390', ['splash'])] });
+  foe.move();
+  expect([foe.e.activeIdx, foe.d.hp < foe.d.maxHp, foe.e.team[1].hp]).toEqual([1, true, foe.e.team[1].maxHp]);
+  const late = fight(['u-turn'], ['pursuit'], { bench: true, trainer: true, slow: true });
+  late.move();
+  twice(turn.a.maxHp - turn.a.hp, late.a.maxHp - late.a.hp);
+  // A foe with other plans still acts after the change.
+  const calm = fight(['splash'], ['tackle', 'pursuit'], { bench: true, trainer: true });
+  calm.d.moves[1].pp = 0;
+  calm.act({ type: 'switch', partyIdx: 1 });
+  expect([calm.a.hp, calm.p.team[1].hp < calm.p.team[1].maxHp]).toEqual([calm.a.maxHp, true]);
 });
 
 test('폴터가이스트는 상대가 도구를 지녔을 때만, 기선제압은 상대가 선제 공격기를 고른 턴에만 통한다', () => {
