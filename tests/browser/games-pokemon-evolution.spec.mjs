@@ -11,7 +11,7 @@ const targets = (mon, context) => getLevelUpEvolutionCandidates(db, mon, context
 
 test('모든 레벨업 진화에 조건과 도착 종이 있고 조건 충족 시 진화 가능', () => {
   const species = Object.values(db.pokedex.species);
-  expect(species).toHaveLength(303);
+  expect(species).toHaveLength(396);
   for (const sp of species) {
     for (const rule of sp.evolutions) {
       expect(db.pokedex.species[rule.toKey]).toBeDefined();
@@ -21,6 +21,7 @@ test('모든 레벨업 진화에 조건과 도착 종이 있고 조건 충족 �
       const mon = {
         key: sp.key, level: rule.minLevel || 10, happiness: rule.happiness, beauty: rule.minBeauty,
         gender: rule.gender?.[0], heldItem: rule.heldItem, moves: [{ slug: rule.knownMove }],
+        stats: { atk: { '>': 2, '<': 0 }[rule.atkDef] ?? 1, def: 1 },
       };
       const ctx = { stageId: rule.stageId, party: [{ key: rule.partyKey }], hour: rule.timeOfDay === 'night' ? 18 : 6 };
       expect(targets(mon, ctx)).toContain(rule.toKey);

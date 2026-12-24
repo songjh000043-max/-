@@ -1,4 +1,4 @@
-/** Part 5: 신오 210종 · 전국 303종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
+/** Part 5: 신오 210종 · 전국 396종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -8,7 +8,7 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { SAFARI_RARES, SAFARI_WATER, SAFARI_ZONES } from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { HONEY_COMMON, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from '../../public/v2/games/pokemon/engine/honey.mjs';
 import { TREASURES } from '../../public/v2/games/pokemon/engine/underground.mjs';
-import { createMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { createMon, evolveMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -78,6 +78,11 @@ function evolveProblem(key, rule, got, open) {
   if (rule.gender && (sp.genderRate < 0 || sp.genderRate === (rule.gender === 'female' ? 0 : 8))) return `성별 ${rule.gender}`;
   const mon = createMon(db, key, Math.max(rule.minLevel || 1, 50));
   mon.happiness = 255;
+  if (rule.atkDef) Object.assign(mon.stats, { atk: { '>': 60, '<': 40, '=': 50 }[rule.atkDef], def: 50 });
+  if (rule.trigger === 'shed') {
+    const res = evolveMon(db, mon, sp.evolutions.find((e) => e.trigger === 'level-up').toKey, { regionState: { party: [mon], bag: { 'poke-ball': 1 } } });
+    return res.shed?.key === String(rule.toKey) ? '' : '껍질이 남지 않음';
+  }
   if (rule.gender) mon.gender = rule.gender === 'female' ? 'f' : 'm';
   if (rule.knownMove) mon.moves[0] = { slug: rule.knownMove, pp: 5, maxPp: 5 };
   const ctx = { stageId: rule.stageId, party: rule.partyKey ? [mon, createMon(db, rule.partyKey, 20)] : [mon], hour: rule.timeOfDay === 'night' ? 23 : 12 };
@@ -121,10 +126,10 @@ function collectAll() {
   return { got, problems, open };
 }
 
-test('신오도감 210종·전국도감 303종을 모두 스스로 얻을 수 있다', () => {
+test('신오도감 210종·전국도감 396종을 모두 스스로 얻을 수 있다', () => {
   const { got, problems } = collectAll();
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
-  expect(Object.keys(species)).toHaveLength(303);
+  expect(Object.keys(species)).toHaveLength(396);
   expect(db.pokedex.sinnohOrder.filter((k) => !got.has(String(k))).map(nameOf), '얻을 수 없는 신오도감 종').toEqual([]);
   expect(Object.keys(species).filter((k) => !got.has(k)).map(nameOf), '얻을 수 없는 전국도감 종').toEqual([]);
   expect(Object.fromEntries(problems), '조건을 채울 수 없는 진화').toEqual({});

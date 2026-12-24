@@ -1,10 +1,11 @@
-/** Release 406: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종. 데이터·그림·진화·새 특성과 기술의 효과. */
+/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종. 데이터·그림·진화·새 특성과 기술의 효과. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, computeDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { getDaycareCompatibility, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
-import { arceusLock, createMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { arceusLock, createMon, evolutionNote, evolveMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { chooseSmartPlayerAction, settleExpGains } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -18,15 +19,19 @@ const NEW = `구구 피죤 피죤투 꼬렛 레트라 깨비참 뚜벅쵸 냄새
   또가스 쏘드라 시드라 별가사리 아쿠스타 루주라 라프라스 미뇽 신뇽 망나뇽 레디바 레디안 페이검 아리아도스 초라기 랜턴 아르코 왕구리 침바루 킹드라 뽀뽀라 비구술 비나방
   볼비트 네오비트 샤프니아 샤크니아 고래왕자 고래왕 선인왕 밤선인 가재군 가재장군 어둠대신 다크펫 대굴레오 씨레오 씨카이저 시라칸 사랑동이
   나옹 페르시온 푸푸린 푸린 푸크린 플러시 마이농 메타몽 캐스퐁`.split(/\s+/);
+const RADAR = `
+  니드런♀ 니드리나 니드퀸 니드런♂ 니드리노 니드킹 콘팡 도나리 망키 성원숭 야돈 야도란 파오리 두두 두트리오 질퍽이 슬리프 슬리퍼 크랩 킹크랩 찌리리공 붐볼 탕구리 텅구리 시라소몬 홍수몬 쁘사이저 켄타로스 꼬리선 다꼬리 네이티 네이티오 메리프 보송송 전룡 통통코
+  두코 솜솜코 해너츠 해루미 야도킹 마자용 노고치 블루 그랑블루 코산호 딜리버드 코코리 코리갑 노라키 루브도 배루키 카포에라 밀탱크 애버라스 데기라스 마기라스 포챠나 지그제구리 직구리 테일로 스왈로 게을로 발바로 게을킹 토중몬 아이스크 껍질몬 소곤룡 노공룡 폭음룡
+  마크탕 하리뭉 에나비 델케티 가보리 갱도라 보스로라 썬더라이 썬더볼트 코터스 피그점프 피그킹 얼루기 오뚝군 점토도리 마자 아공이 쉘곤 보만다 메탕 메탕구 메타그로스`.trim().split(/\s+/);
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
-test('70종 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
-  expect(NEW).toHaveLength(70);
-  expect(NEW.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(303);
+test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
+  expect([NEW.length, RADAR.length]).toEqual([70, 93]);
+  expect([...NEW, ...RADAR].filter((n) => !byName[n])).toEqual([]);
+  expect(Object.keys(species)).toHaveLength(396);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   const fields = Object.keys(species[25]);
-  for (const name of NEW) {
+  for (const name of [...NEW, ...RADAR]) {
     const sp = byName[name];
     expect(Object.keys(sp), name).toEqual(fields);
     expect(db.pokedex.trainerSpecies[sp.key], name).toBeUndefined();
@@ -113,7 +118,7 @@ test('메타몽을 맡기면 무성별도 알을 낳고, 메타몽끼리와 알�
 
 test('시작의방은 새 종을 세지 않아 이미 열린 저장이 그대로 열려 있다', () => {
   const later = new Set(db.pokedex.arceusExempt);
-  expect(new Set(NEW.map((n) => byName[n].key))).toEqual(later);
+  expect(new Set([...NEW, ...RADAR].map((n) => byName[n].key))).toEqual(later);
   const before = Object.keys(species).filter((k) => !later.has(k) && k !== '493');
   expect(arceusLock(db, { pokedexCaught: before })).toBe('');
   expect(arceusLock(db, { pokedexCaught: [...later] })).toContain('(0/225종)');
@@ -445,9 +450,316 @@ test('화면: 앞·뒤·아이콘 70종이 모두 그려지고 전국도감이 �
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(303);
+  expect(out.rows).toBe(396);
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/dex_kingdra.png` });
+});
+
+/* ---- Release 407: 대량발생·포켓트레 93종 ---- */
+
+test('407 진화 전부: 레벨과 돌, 야도킹은 왕의징표석, 포챠나와 질퍽이는 있던 종으로', () => {
+  const LEVEL = `니드런♀ 16 니드리나|니드런♂ 16 니드리노|콘팡 31 도나리|망키 28 성원숭|야돈 37 야도란|두두 31 두트리오|질퍽이 38 질뻐기|슬리프 26 슬리퍼|크랩 28 킹크랩|찌리리공 30 붐볼|탕구리 28 텅구리
+    |꼬리선 15 다꼬리|네이티 25 네이티오|메리프 15 보송송|보송송 30 전룡|통통코 18 두코|두코 27 솜솜코|블루 23 그랑블루|코코리 25 코리갑|애버라스 30 데기라스|데기라스 55 마기라스|포챠나 18 그라에나
+    |지그제구리 20 직구리|테일로 22 스왈로|게을로 18 발바로|발바로 36 게을킹|토중몬 20 아이스크|소곤룡 20 노공룡|노공룡 40 폭음룡|마크탕 24 하리뭉|가보리 32 갱도라|갱도라 42 보스로라|썬더라이 26 썬더볼트
+    |피그점프 32 피그킹|오뚝군 36 점토도리|마자 15 마자용|아공이 30 쉘곤|쉘곤 50 보만다|메탕 20 메탕구|메탕구 45 메타그로스`.split('|').map((r) => r.trim().split(' '));
+  const ITEM = `니드리나 moon-stone 니드퀸|니드리노 moon-stone 니드킹|에나비 moon-stone 델케티|해너츠 sun-stone 해루미|야돈 kings-rock 야도킹`.split('|').map((r) => r.split(' '));
+  let edges = 0;
+  for (const name of RADAR) edges += new Set(byName[name].evolutions.map((e) => e.toKey)).size;
+  expect(edges).toBe(LEVEL.length + ITEM.length + 4); // 배루키 셋과 껍질몬
+  const goes = (key, level) => getLevelUpEvolutionCandidates(db, { key, level, moves: [] }, { hour: 12 }).map((x) => x.toKey);
+  for (const [from, lv, to] of LEVEL) {
+    expect(goes(byName[from].key, +lv), `${from} Lv.${lv}`).toEqual([byName[to].key]);
+    expect(goes(byName[from].key, lv - 1), `${from} Lv.${lv - 1}`).toEqual([]);
+  }
+  for (const [from, slug, to] of ITEM) {
+    const mon = createMon(db, byName[from].key, 40);
+    const rs = { party: [mon], bag: { [slug]: 1 }, hour: 12, pokedexSeen: [], pokedexCaught: [] };
+    expect(useFieldItem(db, rs, slug).ok, `${from} ${slug}`).toBe(true);
+    expect(mon.key, from).toBe(byName[to].key);
+    expect(db.items[slug].effectKo, slug).toContain(from);
+  }
+});
+
+test('배루키: 공격과 방어를 견주어 세 갈래, 도감에도 조건이 적힌다', () => {
+  const at = (atk, def, level = 20) => getLevelUpEvolutionCandidates(db, { key: '236', level, moves: [], stats: { atk, def } }, { hour: 12 }).map((x) => x.nameKo);
+  expect([at(30, 20), at(20, 30), at(25, 25), at(30, 20, 19)]).toEqual([['시라소몬'], ['홍수몬'], ['카포에라'], []]);
+  expect(byName['배루키'].evolutions.map(evolutionNote)).toEqual(['공격이 방어보다 높으면', '방어가 공격보다 높으면', '공격과 방어가 같으면']);
+  expect(evolutionNote(byName['구구'].evolutions[0])).toBe('');
+});
+
+test('토중몬: 빈자리와 몬스터볼이 있으면 껍질몬이 따라오고 볼 하나를 쓴다', () => {
+  const evolve = (over = {}, extra = 0) => {
+    const mon = createMon(db, '290', 20, { nature: 'adamant', shiny: true, heldItem: 'leftovers', nickname: '굼실이', evs: { hp: 8, atk: 100 } });
+    const rs = { party: [mon, ...Array.from({ length: extra }, () => createMon(db, '399', 5))], bag: { 'poke-ball': 2 }, ...over };
+    return { rs, mon, res: evolveMon(db, mon, '291', { regionState: rs }) };
+  };
+  const { rs, mon, res } = evolve();
+  expect([mon.key, rs.party.length, rs.bag['poke-ball']]).toEqual(['291', 2, 1]);
+  const shell = rs.party[1];
+  expect(res.shed).toBe(shell);
+  expect(shell).toMatchObject({ key: '292', nickname: '껍질몬', level: 20, hp: 1, maxHp: 1, ability: 'wonder-guard', gender: 'genderless', nature: 'adamant', shiny: true, heldItem: null, ivs: mon.ivs, evs: mon.evs });
+  expect(shell.uid).not.toBe(mon.uid);
+  expect(shell.moves.map((m) => m.slug)).toEqual(createMon(db, '290', 20).moves.map((m) => m.slug));
+  expect(shell.moves[0]).not.toBe(mon.moves[0]);
+  expect(evolve({ bag: { 'poke-ball': 1 } }).rs.bag).toEqual({});
+  expect(evolve({ bag: { 'great-ball': 3 } }).rs.party).toHaveLength(1);
+  expect(evolve({}, 5).rs).toMatchObject({ bag: { 'poke-ball': 2 }, party: { length: 6 } });
+  for (const lv of [1, 50, 100]) expect(createMon(db, '292', lv, { evs: { hp: 252 } }).maxHp).toBe(1);
+  // 스피드 모드도 같은 규칙.
+  const quick = { party: [createMon(db, '290', 20, { uid: 'n' })], bag: { 'poke-ball': 1 }, pokedexSeen: [], pokedexCaught: [] };
+  settleExpGains(db, quick, [{ uid: 'n', leveledUp: true }], { evolved: [], learned: [] });
+  expect([quick.party.map((m) => m.key), quick.pokedexCaught.sort()]).toEqual([['291', '292'], ['291', '292']]);
+});
+
+test('407 알: 무사태평향로 없이도 마자가 나오고 니드런♀는 두 종을 낳는다', () => {
+  const egg = (a, b = '132') => getDaycareCompatibility(db, { daycare: { slots: [a, b].map((key) => ({ mon: createMon(db, key, 30) })) } }).eggSpeciesKey;
+  for (const [from, to] of [['마자용', '마자'], ['아이스크', '토중몬'], ['껍질몬', '토중몬'], ['야도킹', '야돈'], ['카포에라', '배루키'], ['시라소몬', '배루키'], ['그라에나', '포챠나'], ['질뻐기', '질퍽이'], ['메타그로스', '메탕'], ['니드킹', '니드런♂'], ['켄타로스', '켄타로스']]) {
+    expect(egg(byName[from].key), from).toBe(byName[to].key);
+  }
+  expect([egg('360'), egg('236'), egg('31')]).toEqual([null, null, null]);
+  const lay = (roll) => {
+    const rs = { party: [], daycare: { slots: [{ mon: createMon(db, '29', 30) }, { mon: createMon(db, '32', 30) }], egg: null, stepCounter: 0 } };
+    let first = true;
+    tickDaycareProgress(db, rs, null, 4, { rng: () => { if (first) { first = false; return 0; } return roll; } });
+    return rs.daycare.egg?.speciesKey;
+  };
+  expect([lay(0.1), lay(0.9)]).toEqual(['29', '32']);
+});
+
+test('스케치: 상대가 마지막으로 쓴 기술이 스케치 자리에 남고 배틀 뒤에도 그대로다', () => {
+  const d = duel({ key: '235', nickname: '루브도', moves: ['sketch', 'tackle'], stats: { hp: 400, atk: 100, def: 100, spa: 100, spd: 100, spe: 10 } }, { moves: ['flamethrower'] });
+  d.use(0);
+  const got = { slug: 'flamethrower', pp: db.moves.flamethrower.pp, maxPp: db.moves.flamethrower.pp };
+  expect(d.log.join()).toContain('화염방사를 스케치했다!');
+  expect(d.rs.party[0].moves).toEqual([got, { slug: 'tackle', pp: 20, maxPp: 20 }]);
+  d.use(0);
+  expect(d.B.hp).toBeLessThan(400);
+  d.B.hp = 1;
+  d.use(1);
+  expect(d.battle.outcome).toBe('win');
+  expect(d.rs.party[0].moves.map((m) => m.slug)).toEqual(['flamethrower', 'tackle']);
+  // 아직 아무것도 안 썼거나, 이미 아는 기술, 스케치·발버둥은 베끼지 못한다.
+  const fails = (last, moves = ['sketch', 'tackle']) => {
+    const e = duel({ moves }, {});
+    e.foe.volatile.lastMove = last;
+    e.use(0);
+    return [e.log.join().includes('실패했다'), e.rs.party[0].moves[0].slug];
+  };
+  for (const last of [null, 'tackle', 'sketch', 'struggle']) expect(fails(last), String(last)).toEqual([true, 'sketch']);
+  // 야생 루브도도 배틀에서 익힌 채로 잡힌다.
+  const wild = duel({ moves: ['growl'] }, { key: '235', nickname: '루브도', moves: ['sketch'] });
+  wild.use();
+  expect(wild.B.moves[0].slug).toBe('growl');
+});
+
+test('불가사의부적: 효과가 굉장한 공격만 맞고, 틀깨기·발버둥·날씨는 통한다', () => {
+  const shell = { key: '292', nickname: '껍질몬', ability: 'wonder-guard', hp: 1, maxHp: 1, stats: { hp: 1, atk: 90, def: 45, spa: 30, spd: 30, spe: 40 } };
+  const down = (moves, over = {}, foe = {}) => { const d = duel({ moves, ...over }, { ...shell, ...foe }); d.use(); return d.B.hp === 0; };
+  for (const [slug, hit] of [['water-gun', false], ['earthquake', false], ['seismic-toss', false], ['guillotine', false], ['ember', true], ['rock-throw', true], ['shadow-ball', true], ['bite', true]]) {
+    expect(down([slug]), slug).toBe(hit);
+  }
+  expect(down(['water-gun'], { ability: 'mold-breaker' })).toBe(true);
+  expect(down(['toxic', 'water-gun'])).toBe(true); // 맹독은 능력과 상관없이 듣는다
+  const sand = duel({ moves: ['sandstorm'] }, shell);
+  sand.use();
+  expect(sand.B.hp).toBe(0);
+  // 스피드 모드는 통하지 않는 기술을 고르지 않는다.
+  const quick = duel({ moves: ['earthquake', 'ember'] }, shell);
+  expect(chooseSmartPlayerAction(db, quick.battle, quick.rs)).toEqual({ type: 'move', moveIdx: 1 });
+});
+
+test('그림자밟기: 도망도 교체도 못 하고, 고스트·도주·서로 그림자밟기면 빠져나간다', () => {
+  const run = (me) => { const d = duel(me, { ability: 'shadow-tag' }); d.act({ type: 'run' }); return d.battle.outcome || 'stay'; };
+  expect([run({}), run({ key: '16' }), run({ key: '92' }), run({ ability: 'run-away' }), run({ ability: 'shadow-tag' })]).toEqual(['stay', 'stay', 'ran', 'ran', 'ran']);
+  const rs = { party: [fighter({ uid: 'a', moves: ['splash'] }), fighter({ uid: 'b', key: '6', moves: ['ember'] })], bag: {} };
+  const battle = createBattle(db, { kind: 'wild', regionState: rs, wildMon: fighter({ uid: 'w', key: '43', ability: 'shadow-tag' }) });
+  expect(stepBattle(db, battle, { type: 'switch', partyIdx: 1 }, rs).events[0].invalid).toBe(true);
+  expect(chooseSmartPlayerAction(db, battle, rs).type).toBe('move');
+});
+
+test('게으름: 한 턴 움직이면 다음 턴은 쉰다', () => {
+  const d = duel({ key: '289', nickname: '게을킹', ability: 'truant', moves: ['tackle'] }, {});
+  const turns = [];
+  for (let i = 0; i < 4; i += 1) { d.log.length = 0; d.use(0, 0.9); turns.push(d.log.join().includes('게으름을 피우고 있다')); }
+  expect(turns).toEqual([false, true, false, true]);
+  const seed = duel({ moves: ['worry-seed'] }, { ability: 'truant' });
+  seed.use();
+  expect(seed.B.ability).toBe('truant');
+});
+
+test('배짱·노말스킨·철주먹·이판사판·분노의경혈·하얀연기·가뭄', () => {
+  const dmg = (me, foe, slug) => { const d = duel({ moves: [slug], ...me }, foe); return computeDamage(db, d.battle, 'player', db.moves[slug], { fixedRandom: 1 }).damage; };
+  const ghost = { key: '92' };
+  expect([dmg({}, ghost, 'tackle'), dmg({ ability: 'scrappy' }, ghost, 'tackle') > 0, dmg({ ability: 'scrappy' }, ghost, 'low-kick') > 0]).toEqual([0, true, true]);
+  const cat = duel({ key: '300', ability: 'normalize', moves: ['ember'] }, { key: '43' });
+  cat.use();
+  expect(cat.log.join()).not.toContain('굉장');
+  expect(cat.me.volatile.lastMoveType).toBe('normal');
+  const normal = duel({ ability: 'normalize', moves: ['shadow-ball'] }, {});
+  normal.use();
+  expect(normal.B.hp).toBeLessThan(400); // 노말타입에게도 통한다
+  const up = (ability, slug) => dmg({ ability }, {}, slug) / dmg({}, {}, slug);
+  expect(up('iron-fist', 'mach-punch')).toBeGreaterThan(1.1);
+  expect(up('iron-fist', 'tackle')).toBe(1);
+  expect(up('reckless', 'double-edge')).toBeGreaterThan(1.1);
+  expect(up('reckless', 'high-jump-kick')).toBeGreaterThan(1.1);
+  expect(up('reckless', 'tackle')).toBe(1);
+  const angry = duel({ moves: ['storm-throw'] }, { ability: 'anger-point' });
+  angry.use();
+  expect(angry.foe.stages.atk).toBe(6);
+  expect(angry.log.join()).toContain('분노의경혈');
+  const smoke = duel({ moves: ['growl'] }, { ability: 'white-smoke' });
+  smoke.use();
+  expect([smoke.foe.stages.atk, smoke.log.join().includes('하얀연기로')]).toEqual([0, true]);
+  expect(duel({}, { ability: 'drought' }).battle.weather).toBe('sun');
+  const brave = duel({ ability: 'intimidate' }, { ability: 'scrappy' });
+  expect(brave.foe.stages.atk).toBe(0);
+});
+
+test('마자용: 카운터·미러코트·길동무·신비의부적', () => {
+  const wob = (slug, foeMove, over = {}) => { const d = duel({ key: '202', moves: [slug], ability: 'shadow-tag' }, { moves: [foeMove], ...over }); d.use(); return d; };
+  const c = wob('counter', 'tackle');
+  expect(400 - c.B.hp).toBe(2 * (400 - c.A.hp));
+  expect(wob('counter', 'water-gun').B.hp).toBe(400);
+  const m = wob('mirror-coat', 'water-gun');
+  expect(400 - m.B.hp).toBe(2 * (400 - m.A.hp));
+  const bond = duel({ key: '202', hp: 1, moves: ['destiny-bond'] }, { moves: ['tackle'] });
+  bond.use();
+  expect([bond.A.hp, bond.B.hp]).toEqual([0, 0]);
+  expect(wob('safeguard', 'thunder-wave').A.status).toBeNull();
+});
+
+test('힘껏펀치는 먼저 맞으면 못 쓰고, 트리플킥은 점점 세지고, 분노의주먹은 맞은 만큼 세진다', () => {
+  const punch = duel({ moves: ['focus-punch'] }, { moves: ['tackle'] });
+  punch.use();
+  expect([punch.B.hp, punch.log.some((t) => t.includes('정신을 집중하고')), punch.log.some((t) => t.includes('집중이 흐트러져'))]).toEqual([400, true, true]);
+  const calm = duel({ moves: ['focus-punch'] }, {});
+  calm.use();
+  expect(calm.B.hp).toBeLessThan(400);
+  const kick = duel({ moves: ['triple-kick'] }, {});
+  const hits = kick.act({ type: 'move', moveIdx: 0 }).events.filter((e) => e.type === 'damage').map((e) => e.value);
+  expect(hits).toHaveLength(3);
+  expect(hits[0] < hits[1] && hits[1] < hits[2]).toBe(true);
+  const fist = duel({ moves: ['rage-fist'] }, { key: '25', moves: ['tackle'] });
+  const at = () => computeDamage(db, fist.battle, 'player', db.moves['rage-fist'], { fixedRandom: 1 }).damage;
+  const cool = at();
+  fist.use();
+  expect(at()).toBeGreaterThan(cool * 1.8);
+  expect(duel({ moves: ['bonemerang'] }, {}).act({ type: 'move', moveIdx: 0 }).events.filter((e) => e.type === 'damage')).toHaveLength(2);
+});
+
+test('프레젠트·우유마시기·사이코시프트·원념·파워셰어·가드셰어·마음의눈', () => {
+  const gift = duel({ moves: ['present'] }, { hp: 200 });
+  gift.use(0, 0.85);
+  expect(gift.B.hp).toBe(300);
+  const by = [0.1, 0.5, 0.75].map((roll) => { const d = duel({ moves: ['present'] }, {}); d.use(0, roll); return 400 - d.B.hp; });
+  expect(by[0] > 0 && by[0] < by[1] && by[1] < by[2]).toBe(true);
+  const milk = duel({ hp: 100, moves: ['milk-drink'] }, {});
+  milk.use();
+  expect(milk.A.hp).toBe(300);
+  const shift = duel({ status: 'brn', moves: ['psycho-shift'] }, {});
+  shift.use();
+  expect([shift.A.status, shift.B.status]).toEqual([null, 'brn']);
+  const grudge = duel({ hp: 1, moves: ['grudge'] }, { moves: ['tackle'] });
+  grudge.use();
+  expect([grudge.A.hp, grudge.B.moves[0].pp]).toEqual([0, 0]);
+  const split = duel({ moves: ['power-split', 'guard-split', 'tackle'] }, { stats: { hp: 400, atk: 300, def: 20, spa: 100, spd: 100, spe: 100 } });
+  split.use(0);
+  expect([split.me.volatile.split.atk, split.foe.volatile.split.atk]).toEqual([200, 200]);
+  split.use(1);
+  expect(split.foe.volatile.split.def).toBe(60);
+  split.B.hp = 1;
+  split.use(2);
+  expect(split.rs.party[0].stats.atk).toBe(split.A.stats.atk);
+  expect(split.rs.party[0].stats.atk).toBeLessThan(150);
+  const eye = duel({ moves: ['mind-reader', 'tackle'] }, {});
+  eye.foe.stages.eva = 6;
+  eye.use(0);
+  eye.use(1, 0.95);
+  expect(eye.B.hp).toBeLessThan(400);
+});
+
+test('방어를 뚫는 하이퍼드릴, 벽을 부수는 레이징불, 실패 뒤의 분함의발구르기, 구르기와 연속자르기', () => {
+  const guard = (slug) => { const d = duel({ moves: [slug] }, { moves: ['protect'] }); d.foe.volatile.protect = true; d.use(0, 0.1); return d.B.hp < 400; };
+  expect([guard('hyper-drill'), guard('tackle')]).toEqual([true, false]);
+  for (const slug of ['raging-bull', 'brick-break']) {
+    const d = duel({ moves: [slug] }, {});
+    Object.assign(d.foe.screens, { reflect: 5, lightScreen: 5 });
+    d.use();
+    expect([d.foe.screens.reflect, d.foe.screens.lightScreen], slug).toEqual([0, 0]);
+  }
+  const lost = (d) => { const before = d.B.hp; d.use(1); return before - d.B.hp; };
+  const good = duel({ moves: ['splash', 'stomping-tantrum'] }, {});
+  const plain = lost(good);
+  const bad = duel({ moves: ['splash', 'stomping-tantrum'] }, {});
+  bad.use(0); // 튀어오르기는 아무 일도 일어나지 않는다
+  expect(lost(bad)).toBeGreaterThan(plain * 1.8);
+  for (const [slug, turns] of [['rollout', 5], ['fury-cutter', 3]]) {
+    const d = duel({ moves: [slug] }, { hp: 4000, maxHp: 4000 });
+    const each = [];
+    for (let i = 0; i < turns; i += 1) { const was = d.B.hp; d.use(0, 0.5); each.push(was - d.B.hp); }
+    expect(each.every((v, i) => !i || v > each[i - 1] * 1.7), `${slug} ${each}`).toBe(true);
+    if (slug === 'rollout') expect([d.A.moves[0].pp, d.me.volatile.lockedMove]).toEqual([19, null]);
+  }
+});
+
+test('소란피기·미래예지·추억의선물·벌레먹음·트림', () => {
+  const noisy = duel({ moves: ['uproar'] }, { status: 'slp', sleepTurns: 5, hp: 4000, maxHp: 4000 });
+  noisy.use(0, 0.9);
+  expect([noisy.B.status, noisy.me.volatile.lockedMove]).toEqual([null, 'uproar']);
+  noisy.use(0, 0.9);
+  noisy.use(0, 0.9);
+  expect([noisy.me.volatile.lockedMove, noisy.me.volatile.confusion]).toEqual([null, 0]);
+  const seer = duel({ key: '178', moves: ['future-sight', 'splash'] }, {});
+  seer.use(0);
+  seer.use(1);
+  expect(seer.B.hp).toBe(400);
+  seer.use(1);
+  expect(seer.B.hp).toBeLessThan(400);
+  const gone = duel({ moves: ['memento'] }, {});
+  gone.use();
+  expect([gone.A.hp, gone.foe.stages.atk, gone.foe.stages.spa]).toEqual([0, -2, -2]);
+  const bug = duel({ hp: 100, moves: ['bug-bite'] }, { heldItem: 'sitrus-berry' });
+  bug.use();
+  expect([bug.B.heldItem, bug.A.hp]).toEqual([null, 200]);
+  const belch = duel({ moves: ['belch', 'tackle'] }, {});
+  expect(belch.act({ type: 'move', moveIdx: 0 }).events[0].text).toContain('나무열매를 먹지 않아서');
+  belch.A.ateBerry = true;
+  belch.use(0);
+  expect(belch.B.hp).toBeLessThan(400);
+});
+
+test('화면: 토중몬이 사탕으로 진화하면 창이 닫힌 뒤 껍질몬 알림이 뜨고 파티에 남는다', async ({ page }) => {
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:shed', set() {} }, points: { balance: () => 500, spend: () => true } });
+    const d = window.__pkDebug;
+    const { createEmptySave } = await import('/v2/games/pokemon/engine/state.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const s = createEmptySave();
+    s.currentRegion = 'sinnoh';
+    Object.assign(s.regions.sinnoh, { started: true, playerName: '가나다', starterKey: '387', stageId: 'ch01_route_202', stageProgress: { dialogueIdx: 100, trainerIdx: 100 },
+      completedStages: d.getDb().story.stages.slice(0, 20).map((x) => x.id), party: [createMon(d.getDb(), '290', 19)], bag: { 'rare-candy': 1, 'poke-ball': 2 } });
+    await d.setState(s);
+    d.openMenu('bag');
+  });
+  await page.locator('[data-pk-bag-peek="item:rare-candy"]').first().click();
+  await page.getByText('사용한다').click();
+  await page.getByText('토중몬').last().click();
+  await expect(page.getByText('축하합니다! 토중몬은 아이스크로 진화했다!')).toBeVisible();
+  await expect(page.getByText('몬스터볼 안에')).toHaveCount(0);
+  await page.getByRole('button', { name: '확인' }).click();
+  await expect(page.getByText('몬스터볼 안에 껍질몬이 들어 있었다!').first()).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/shed.png` });
+  const state = await page.evaluate(() => {
+    const rs = window.__pkDebug.getState().regions.sinnoh;
+    return [rs.party.map((m) => [m.key, m.maxHp > 1]), rs.bag['poke-ball'], rs.pokedexCaught.filter((k) => ['291', '292'].includes(k)).sort()];
+  });
+  expect(state).toEqual([[['291', true], ['292', false]], 1, ['291', '292']]);
 });

@@ -970,13 +970,17 @@ export async function mount(host, api) {
           onConfirm: async () => {
             const rs = getRegionState();
             const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
+            let shed = null;
             if (liveMon) {
-              const evo = evolveMon(db, liveMon, task.toKey);
+              const evo = evolveMon(db, liveMon, task.toKey, { regionState: rs });
               markCaught(rs, evo.newKey);
+              shed = evo.shed;
+              if (shed) markCaught(rs, shed.key);
               pendingPostBattleQueue.unshift(...evo.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: liveMon, moveSlug })));
               await persist();
             }
             closeModal();
+            if (shed) announce(`몬스터볼 안에 ${withJosa(shed.nickname, '이', '가')} 들어 있었다!`);
             processPostBattleQueue(onDone);
           },
           onCancel: () => {
