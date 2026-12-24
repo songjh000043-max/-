@@ -12,6 +12,7 @@ const MAX_PARTY_SIZE = 6;
 
 /** Platinum PC: 18 boxes of 30 fixed slots (`mon | null`). */
 import { normalizeSafari } from './safari.mjs';
+import { normalizeBerries } from './berries.mjs';
 import { normalizeHoney } from './honey.mjs';
 import { normalizeUnderground } from './underground.mjs';
 import { normalizeFrontier } from './frontier.mjs';
@@ -370,6 +371,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     storyRev: STORY_REV,
     safari: normalizeSafari(),
     honeyTrees: normalizeHoney(),
+    berries: normalizeBerries(),
     underground: normalizeUnderground(),
     frontier: normalizeFrontier(),
     battlezone: normalizeBattlezone(),
@@ -889,6 +891,7 @@ function mergeRegionState(regionId, raw) {
   if (typeof merged.rivalName !== 'string' || !merged.rivalName.trim()) merged.rivalName = DEFAULT_RIVAL_NAME;
   merged.safari = normalizeSafari(raw.safari);
   merged.honeyTrees = normalizeHoney(raw.honeyTrees);
+  merged.berries = normalizeBerries(raw.berries);
   merged.underground = normalizeUnderground(raw.underground);
   merged.frontier = normalizeFrontier(raw.frontier);
   merged.battlezone = normalizeBattlezone(raw.battlezone);

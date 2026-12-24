@@ -7,14 +7,15 @@ import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { RIBBONS } from '../engine/resort.mjs';
-import { el, facilityPartyPicker, facilityShell, getItem, getSpecies, itemImg, monName, monSprite } from './menus.mjs';
+import { ripeBoard } from './berries.mjs';
+import { el, facilityPartyPicker, facilityShell, facilityStockList, getItem, getSpecies, itemImg, monName, monSprite } from './menus.mjs';
 import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
 import { ptButton } from './pt_kit.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
 
 const ID = 'people';
-const STATE_KO = { new: '새\u00a0이야기', wait: '부탁', done: '' };
+const STATE_KO = { new: '새\u00a0이야기', wait: '부탁', done: '', shop: '상점' };
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 const JULIA_KO = [
   '오늘은 일요일이네! 웃음이 절로 나는 이야기를 들려주지 않을래?', '오늘은 월요일! 새로운 한 주를 시작하게 정신이 번쩍 드는 이야기 없을까?',
@@ -65,14 +66,14 @@ export function createPeopleFeature(ctx) {
   const icon = (slug, size = 40) => (slug.startsWith('tm-') ? discIcon(db.moves[slug.slice(3)].type) : itemImg(getItem(db, slug), size));
   const qtyKo = ({ slug, qty }) => `${itemNameKo(db, slug)}${qty > 1 ? ` ${qty}개` : ''}`;
   /** The plate of what was just handed over; read out by itself, so no message window covers the speech. */
-  const gotPlate = (dataset, pictures, text) => el('div', { className: 'pk-ppl-got pk-pt-win', role: 'status', dataset }, [el('div', { className: 'pk-ppl-row' }, pictures), el('strong', { text })]);
+  const gotPlate = (dataset, pictures, text) => el('div', { className: 'pk-ppl-got pk-pt-win', role: 'status', dataset }, [pictures && el('div', { className: 'pk-ppl-row' }, pictures), el('strong', { text })]);
   const itemRow = (items) => gotPlate({ pkPeople: 'items' }, items.map(({ slug }) => icon(slug)), `${withJosa(items.map(qtyKo).join(', '), '을', '를')} 받았다!`);
   const monBox = (mon, name, sub) => el('div', {}, [monSprite(db, mon, 'front', 80), el('strong', { text: name }), sub ? el('small', { text: sub }) : null]);
   const note = (text) => el('p', { className: 'pk-fac-note pk-fx-note', style: { margin: '0' }, text });
 
-  function window_(rs, p, line) {
+  function window_(rs, p, line, { money = false } = {}) {
     const shell = facilityShell(rs, {
-      name: ID, title: p.placeKo, subtitle: p.placeKo.startsWith(placeNameOf(db, p)) ? '' : placeNameOf(db, p), who: [p.sprite, p.nameKo], line, money: false, onClose: leave,
+      name: ID, title: p.placeKo, subtitle: p.placeKo.startsWith(placeNameOf(db, p)) ? '' : placeNameOf(db, p), who: [p.sprite, p.nameKo], line, money, onClose: leave,
     });
     shell.panel.dataset.pkPerson = p.id;
     const body = el('div', { className: 'pk-ppl' });
@@ -89,8 +90,23 @@ export function createPeopleFeature(ctx) {
     gift(rs, p) {
       const res = meetGiver(rs, p);
       const w = window_(rs, p, res.lineKo);
-      if (res.ok) w.show(itemRow(res.items));
+      const app = p.appKo ? ripeBoard(db, rs) : null;
+      if (res.ok) w.show(res.items.length ? itemRow(res.items) : gotPlate({ pkPeople: 'app' }, null, `${withJosa(p.appKo, '을', '를')} 받았다!`), app);
+      else if (app) w.show(app);
       return { ...w, saves: res.ok };
+    },
+
+    shop(rs, p) {
+      const w = window_(rs, p, p.lineKo, { money: true });
+      w.show(facilityStockList(db, rs, p.stock, {
+        notice: w.notice,
+        onBought: () => {
+          w.syncMoney();
+          ctx.persist();
+          ctx.updateHeader();
+        },
+      }).listEl);
+      return w;
     },
 
     shards(rs, p) {

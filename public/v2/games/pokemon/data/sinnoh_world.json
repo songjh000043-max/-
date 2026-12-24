@@ -9796,6 +9796,843 @@
     "expert-belt",
     "focus-sash"
    ]
+  },
+  {
+   "id": "flower_sprayduck",
+   "at": "floaroma",
+   "placeKo": "플라워숍",
+   "nameKo": "꽃집 아가씨",
+   "sprite": "trainers/lass.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "sprayduck",
+     "qty": 1
+    }
+   ],
+   "lineKo": "열매를 심어 볼 생각이야? 그럼 이 고라파덕물뿌리개를 가져가. 물을 듬뿍 주면 열매가 많이 열리거든!",
+   "afterKo": "심은 다음에도, 자라는 동안에도 흙이 마르면 물을 줘. 바싹 마른 채로 두면 열매가 적게 열려."
+  },
+  {
+   "id": "berry_searcher",
+   "at": "rt_route_208",
+   "placeKo": "열매 할아버지의 집",
+   "nameKo": "손녀",
+   "sprite": "trainers/twins.png",
+   "kind": "gift",
+   "items": [],
+   "appKo": "나무열매서처",
+   "lineKo": "열매를 어디에 심었는지 자꾸 잊어버리지 않아? 나도 그래! 우리 닮았네. 이걸 줄게, 다 익은 열매가 어디 있는지 알려 줘!",
+   "afterKo": "물을 아주 많이 마시는 열매도 있대. 그런 건 자주 들여다봐야 해!"
+  },
+  {
+   "id": "mulch_shop",
+   "at": "rt_route_208",
+   "placeKo": "열매 할아버지의 집",
+   "nameKo": "비료를 만드는 브리더",
+   "sprite": "trainers/breeder_female.png",
+   "kind": "shop",
+   "stock": [
+    "growth-mulch",
+    "damp-mulch",
+    "stable-mulch",
+    "gooey-mulch"
+   ],
+   "lineKo": "저기… 비료 필요하지 않으세요? 좋은 흙에 포켓몬의… 그, 그거를 섞어서 만들었어요. 심기 전에 빈 흙에 뿌리면 돼요."
+  }
+ ],
+ "berryFields": [
+  {
+   "at": "floaroma",
+   "placeKo": "꽃향기마을",
+   "soils": [
+    [
+     0,
+     "oran-berry",
+     1
+    ],
+    [
+     1,
+     "cheri-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_205",
+   "placeKo": "205번도로 남쪽",
+   "soils": [
+    [
+     2,
+     "chesto-berry",
+     1
+    ],
+    [
+     3,
+     "pecha-berry",
+     1
+    ],
+    [
+     4,
+     "oran-berry",
+     1
+    ],
+    [
+     5,
+     "pecha-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_205",
+   "placeKo": "205번도로 북쪽",
+   "soils": [
+    [
+     14,
+     "cheri-berry",
+     1
+    ],
+    [
+     15,
+     "pecha-berry",
+     1
+    ],
+    [
+     16,
+     "oran-berry",
+     1
+    ],
+    [
+     17,
+     "oran-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_205",
+   "placeKo": "골풀무제철소 앞",
+   "hm": [
+    "surf"
+   ],
+   "soils": [
+    [
+     10,
+     "sitrus-berry",
+     1
+    ],
+    [
+     11,
+     "wepear-berry",
+     2
+    ],
+    [
+     12,
+     "wepear-berry",
+     2
+    ],
+    [
+     13,
+     "kelpsy-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch04_eterna_forest",
+   "placeKo": "영원의숲 바깥",
+   "hm": [
+    "cut"
+   ],
+   "soils": [
+    [
+     6,
+     "razz-berry",
+     2
+    ],
+    [
+     7,
+     "bluk-berry",
+     2
+    ],
+    [
+     8,
+     "cheri-berry",
+     1
+    ],
+    [
+     9,
+     "oran-berry",
+     2
+    ]
+   ]
+  },
+  {
+   "at": "ch05_route_206_207",
+   "placeKo": "206번도로",
+   "soils": [
+    [
+     18,
+     "rawst-berry",
+     1
+    ],
+    [
+     19,
+     "rawst-berry",
+     1
+    ],
+    [
+     20,
+     "razz-berry",
+     1
+    ],
+    [
+     21,
+     "razz-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch05_route_206_207",
+   "placeKo": "207번도로",
+   "soils": [
+    [
+     23,
+     "oran-berry",
+     1
+    ],
+    [
+     22,
+     "cheri-berry",
+     1
+    ],
+    [
+     25,
+     "bluk-berry",
+     1
+    ],
+    [
+     24,
+     "oran-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_208",
+   "placeKo": "208번도로",
+   "soils": [
+    [
+     26,
+     "nanab-berry",
+     2
+    ],
+    [
+     27,
+     "razz-berry",
+     2
+    ],
+    [
+     28,
+     "bluk-berry",
+     2
+    ],
+    [
+     29,
+     "pinap-berry",
+     2
+    ]
+   ]
+  },
+  {
+   "at": "ch06_route_209",
+   "placeKo": "209번도로",
+   "soils": [
+    [
+     30,
+     "leppa-berry",
+     1
+    ],
+    [
+     31,
+     "chesto-berry",
+     1
+    ],
+    [
+     32,
+     "razz-berry",
+     1
+    ],
+    [
+     33,
+     "razz-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "solaceon",
+   "placeKo": "신수마을",
+   "soils": [
+    [
+     34,
+     "persim-berry",
+     1
+    ],
+    [
+     35,
+     "nanab-berry",
+     1
+    ],
+    [
+     36,
+     "nanab-berry",
+     1
+    ],
+    [
+     37,
+     "figy-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch06_route_210_215",
+   "placeKo": "210번도로 남쪽",
+   "soils": [
+    [
+     38,
+     "aspear-berry",
+     1
+    ],
+    [
+     39,
+     "aspear-berry",
+     1
+    ],
+    [
+     40,
+     "razz-berry",
+     1
+    ],
+    [
+     41,
+     "pinap-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch06_route_210_215",
+   "placeKo": "215번도로",
+   "soils": [
+    [
+     70,
+     "pecha-berry",
+     2
+    ],
+    [
+     71,
+     "bluk-berry",
+     2
+    ],
+    [
+     72,
+     "wiki-berry",
+     1
+    ],
+    [
+     73,
+     "mago-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch06_route_210_215",
+   "placeKo": "210번도로 북쪽",
+   "hm": [
+    "defog",
+    "surf"
+   ],
+   "soils": [
+    [
+     42,
+     "sitrus-berry",
+     1
+    ],
+    [
+     43,
+     "chesto-berry",
+     1
+    ],
+    [
+     44,
+     "wiki-berry",
+     1
+    ],
+    [
+     45,
+     "aguav-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_211_east",
+   "placeKo": "211번도로 동쪽",
+   "hm": [
+    "surf"
+   ],
+   "soils": [
+    [
+     46,
+     "pecha-berry",
+     1
+    ],
+    [
+     47,
+     "aspear-berry",
+     1
+    ],
+    [
+     48,
+     "iapapa-berry",
+     1
+    ],
+    [
+     49,
+     "grepa-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_212",
+   "placeKo": "212번도로 북쪽",
+   "soils": [
+    [
+     51,
+     "aspear-berry",
+     1
+    ],
+    [
+     50,
+     "sitrus-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_212",
+   "placeKo": "212번도로 북쪽",
+   "hm": [
+    "surf"
+   ],
+   "soils": [
+    [
+     53,
+     "lum-berry",
+     1
+    ],
+    [
+     52,
+     "tamato-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_212",
+   "placeKo": "212번도로 남쪽",
+   "soils": [
+    [
+     54,
+     "pecha-berry",
+     1
+    ],
+    [
+     55,
+     "pinap-berry",
+     1
+    ],
+    [
+     56,
+     "pinap-berry",
+     1
+    ],
+    [
+     57,
+     "pinap-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "pastoria",
+   "placeKo": "들판시티",
+   "soils": [
+    [
+     58,
+     "persim-berry",
+     1
+    ],
+    [
+     60,
+     "nanab-berry",
+     1
+    ],
+    [
+     61,
+     "nanab-berry",
+     1
+    ],
+    [
+     59,
+     "persim-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch07_route_214_213",
+   "placeKo": "214번도로",
+   "soils": [
+    [
+     66,
+     "cheri-berry",
+     1
+    ],
+    [
+     67,
+     "sitrus-berry",
+     1
+    ],
+    [
+     68,
+     "chesto-berry",
+     1
+    ],
+    [
+     69,
+     "pomeg-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch07_route_214_213",
+   "placeKo": "213번도로",
+   "soils": [
+    [
+     62,
+     "aguav-berry",
+     1
+    ],
+    [
+     64,
+     "rawst-berry",
+     1
+    ],
+    [
+     65,
+     "rawst-berry",
+     1
+    ],
+    [
+     63,
+     "iapapa-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch09_route_218_canalave",
+   "placeKo": "218번도로",
+   "soils": [
+    [
+     74,
+     "rawst-berry",
+     1
+    ],
+    [
+     75,
+     "persim-berry",
+     1
+    ],
+    [
+     76,
+     "figy-berry",
+     1
+    ],
+    [
+     77,
+     "pinap-berry",
+     2
+    ]
+   ]
+  },
+  {
+   "at": "rt_route_221",
+   "placeKo": "221번도로",
+   "soils": [
+    [
+     78,
+     "leppa-berry",
+     1
+    ],
+    [
+     79,
+     "pecha-berry",
+     1
+    ],
+    [
+     80,
+     "mago-berry",
+     1
+    ],
+    [
+     81,
+     "hondew-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "ch15_route_222",
+   "placeKo": "222번도로",
+   "soils": [
+    [
+     82,
+     "wiki-berry",
+     2
+    ],
+    [
+     83,
+     "mago-berry",
+     2
+    ],
+    [
+     84,
+     "aguav-berry",
+     2
+    ],
+    [
+     85,
+     "qualot-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "bz_route_224",
+   "placeKo": "224번도로",
+   "soils": [
+    [
+     86,
+     "sitrus-berry",
+     2
+    ],
+    [
+     87,
+     "bluk-berry",
+     3
+    ],
+    [
+     88,
+     "nanab-berry",
+     3
+    ],
+    [
+     89,
+     "wepear-berry",
+     3
+    ]
+   ]
+  },
+  {
+   "at": "fight_area",
+   "placeKo": "파이트에리어",
+   "soils": [
+    [
+     90,
+     "pomeg-berry",
+     1
+    ],
+    [
+     91,
+     "pomeg-berry",
+     1
+    ],
+    [
+     92,
+     "hondew-berry",
+     2
+    ],
+    [
+     93,
+     "hondew-berry",
+     2
+    ]
+   ]
+  },
+  {
+   "at": "bz_route_225",
+   "placeKo": "225번도로",
+   "soils": [
+    [
+     97,
+     "tamato-berry",
+     1
+    ],
+    [
+     95,
+     "kelpsy-berry",
+     1
+    ],
+    [
+     94,
+     "kelpsy-berry",
+     1
+    ],
+    [
+     96,
+     "tamato-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "bz_route_226",
+   "placeKo": "226번수로",
+   "soils": [
+    [
+     98,
+     "qualot-berry",
+     1
+    ],
+    [
+     100,
+     "pomeg-berry",
+     1
+    ],
+    [
+     101,
+     "pomeg-berry",
+     1
+    ],
+    [
+     99,
+     "qualot-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "bz_route_228",
+   "placeKo": "228번도로",
+   "soils": [
+    [
+     102,
+     "hondew-berry",
+     1
+    ],
+    [
+     104,
+     "tamato-berry",
+     1
+    ],
+    [
+     105,
+     "tamato-berry",
+     1
+    ],
+    [
+     103,
+     "hondew-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "bz_route_229",
+   "placeKo": "229번도로",
+   "soils": [
+    [
+     106,
+     "grepa-berry",
+     1
+    ],
+    [
+     107,
+     "grepa-berry",
+     1
+    ],
+    [
+     108,
+     "qualot-berry",
+     1
+    ],
+    [
+     109,
+     "qualot-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "resort_area",
+   "placeKo": "리조트에리어",
+   "soils": [
+    [
+     111,
+     "leppa-berry",
+     1
+    ],
+    [
+     112,
+     "qualot-berry",
+     2
+    ],
+    [
+     113,
+     "grepa-berry",
+     2
+    ],
+    [
+     110,
+     "lum-berry",
+     1
+    ]
+   ]
+  },
+  {
+   "at": "bz_route_230",
+   "placeKo": "230번수로",
+   "soils": [
+    [
+     114,
+     "kelpsy-berry",
+     2
+    ],
+    [
+     115,
+     "kelpsy-berry",
+     2
+    ],
+    [
+     116,
+     "grepa-berry",
+     1
+    ],
+    [
+     117,
+     "grepa-berry",
+     1
+    ]
+   ]
   }
  ]
 }

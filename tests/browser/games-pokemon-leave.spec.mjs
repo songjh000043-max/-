@@ -544,6 +544,9 @@ test('화면: 갤럭시단 장소마다 나가는 버튼이 하나의 모양으�
       const inTown = ['ch03_jubilife_galactic', 'ch06_veilstone_galactic', 'ch07_pastoria_galactic', 'ch07_pastoria_rival', 'ch08_celestic_town'].includes(id);
       await expect(page.locator('.pk-controls-slot button', { hasText: '포켓몬센터' }), name).toHaveCount(inTown ? 1 : 0);
       expect(await page.evaluate(() => [...document.querySelectorAll('.pk-controls-slot button')].filter((b) => {
+        // At 320 the line of the road slides sideways (Route 218 has four buttons there): each is brought into view first.
+        const strip = b.closest('.pk-road-strip');
+        if (strip) strip.scrollLeft += b.getBoundingClientRect().right - strip.getBoundingClientRect().right;
         const box = b.getBoundingClientRect();
         return box.left < 0 || box.right > innerWidth || box.height < 40 || b.scrollWidth > b.clientWidth;
       }).map((b) => b.textContent)), name).toEqual([]);
