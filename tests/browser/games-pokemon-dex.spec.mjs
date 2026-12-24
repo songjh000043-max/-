@@ -7,7 +7,6 @@ import { ROTOM_FORMS } from '../../public/v2/games/pokemon/engine/gifts.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { SAFARI_RARES, SAFARI_RARES_NATIONAL, SAFARI_WATER, SAFARI_ZONES } from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { HONEY_COMMON, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from '../../public/v2/games/pokemon/engine/honey.mjs';
-import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { TREASURES } from '../../public/v2/games/pokemon/engine/underground.mjs';
 import { createMon, evolveMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
@@ -157,7 +156,6 @@ test('획득처 안내: 빈 곳이 없고, 적힌 장소가 모두 실제로 있
 
 test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', () => {
   const bad = [];
-  const machines = machineCatalog(db);
   const need = (ok, what) => { if (!ok) bad.push(what); };
   const png = (rel) => existsSync(new URL(`assets/${rel}`, ROOT));
   const all = { ...db.pokedex.trainerSpecies, ...species };
@@ -186,11 +184,7 @@ test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', ()
       if (/^(stageId|nextStageId|requireStageCleared|from|via)$/.test(k)) [v].flat().forEach((id) => need(!id || stages.has(id), `${at} ${id}`));
       if (k === 'sceneOf') Object.entries(v).flat().forEach((id) => need(stages.has(id), `${at} ${id}`));
       if (k === 'key' && /pool|party|wildBoss|roamer|gifts/.test(path)) need((/party/.test(path) ? all : species)[v], `${at} ${v}`);
-<<<<<<< HEAD
-      if (k === 'heldItem' || (k === 'item' && /routeItems|questItems/.test(path)) || k === 'requireItem') need(!v || db.items[v] || (v.startsWith('tm-') && machines.has(v.slice(3))), `${at} ${v}`);
-=======
       if (k === 'heldItem' || (k === 'item' && /routeItems|questItems/.test(path)) || k === 'requireItem') need(!v || (/^tm-/.test(v) ? db.moves[v.slice(3)] : db.items[v]), `${at} ${v}`);
->>>>>>> work/game
       if (k === 'moves' && Array.isArray(v)) v.forEach((m) => need(typeof m !== 'string' || db.moves[m], `${at} ${m}`));
       walk(v, at);
     }
