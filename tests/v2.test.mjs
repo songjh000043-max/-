@@ -387,7 +387,9 @@ test('JSON import normalizes answer numbers, letters, aliases, fences and reject
  assert.equal(one('[{"front":"Q","answer":5}]').back,'5');
  assert.equal(one('{"cards":[{"front":"Q","back":"A","note":"n"}]}').note,'n');
  assert.throws(()=>M.parseImportJSON('[{"front":"Q","image":"q1.png","back":"x"}]'),/1번 카드: 사진·음원·동영상 "q1.png"/);
- assert.throws(()=>M.parseImportJSON('[{"front":"Q",}]'),/JSON 형식 오류/);
+ assert.throws(()=>M.parseImportJSON('[{"front":"Q" "back":"A"}]'),/JSON 형식 오류/);
+ // small faults of AI answers are put right: a comma after the last item, a real line break inside a text (2026-12-24)
+ assert.deepEqual(M.parseImportJSON('[{"front":"줄\n바꿈, ]","back":"A\\"",},]').cards.map(c=>[c.front,c.back]),[['줄\n바꿈, ]','A"']]);
  assert.throws(()=>M.parseImportJSON('[]'),/카드가 없어요/);
  assert.throws(()=>M.parseImportJSON('[{"front":{"x":1},"back":"a"}]'),/front 값은 글자/);
 });
@@ -879,7 +881,7 @@ test('AI로 고치기: an answer with only the id and the changed fields updates
  assert.deepEqual(A('네 {{빈칸}} 고쳤어요\n```json\n[{"id":"1","a":"}\\"{"}]\n```\n나머지\n```json\n[{"id":"2"}]\n```'),[['1','2'],false,0]);
  assert.deepEqual(A('[{"id":"1"},{"id":"2","explanation":"끊긴'),[['1'],true,0]);
  assert.deepEqual(A('{"format":"x","cards":[{"id":"1"},{"id":"2"}]}'),[['1','2'],false,0]);assert.deepEqual(A('{"cards":[{"id":"1"},{"id":'),[['1'],true,0]);
- assert.deepEqual(A('[{"id":"1",},{"id":"2"}]'),[['2'],false,1]);assert.deepEqual(A('고칠 게 없어요'),[[],false,0]);
+ assert.deepEqual(A('[{"id":"1",},{"id":"2"}]'),[['1','2'],false,0]);assert.deepEqual(A('[{"id":"1" "a":2},{"id":"2"}]'),[['2'],false,1]);assert.deepEqual(A('고칠 게 없어요'),[[],false,0]);
  assert.deepEqual(F.wordDiff('장내 암모니아 흡수','장내 암모니아 흡수를 줄인다').at(-1)[0],'+');assert.equal(F.wordDiff('완전히 다른 글 하나 둘 셋','새로 쓴 문장 입니다 넷 다섯'),null);
  // 바뀌는 내용 (2026-12-23): fixes in card order whatever order the AI used, new cards after them under a heading and unmarked, tables as tables, the question under a titled card
  const B=(no,note,ex)=>({before:{id:'c'+no,type:'basic',front:'문제'+no,back:'답',note},after:{id:'c'+no,type:'basic',front:'문제'+no,back:'답',note,explanation:ex},no,error:''});
@@ -1203,4 +1205,13 @@ test('a backup is the same file as before, written and read photo by photo (one 
  const none={...s,media:{}};assert.equal(await backupBlob(none).text(),JSON.stringify({...(({media,...r})=>r)(none),media:{}},null,2));assert.deepEqual(await readBackup(backupBlob(none),{bigAt:1}),none);
  const early={media:s.media,...(({media,...r})=>r)(s)};assert.deepEqual(await readBackup(new Blob([JSON.stringify(early,null,2)]),{bigAt:1}),s);
  await assert.rejects(()=>readBackup(b.slice(0,b.size-900),{bigAt:1}));
+});
+test('AI로 만들기: the whole reply is read — several blocks, a cut-off answer, words in brackets around it (2026-12-24)',async()=>{const F=await import('../public/v2/ai-fix.mjs');
+ const A='{"type":"text","front":"a","back":"1"}',B='{"type":"text","front":"b","back":"2"}',f='```',go=t=>{const r=F.answerJSON(t),o=r.json&&JSON.parse(r.json);return [o?.decks?o.decks.map(d=>d.name+':'+d.cards.length):o?.map?.(c=>c.front)??null,r.note]};
+ assert.deepEqual(go('네\n'+f+'json\n['+A+']\n'+f+'\n그리고\n'+f+'json\n['+B+']\n'+f),[['a','b'],'']);
+ assert.deepEqual(go('[심전도] 카드예요 ['+A+'] [1]'),[['a'],'']);
+ const cut=go(f+'json\n['+A+',{"type":"text","fro');assert.deepEqual(cut[0],['a']);assert.match(cut[1],/끊겨서/);
+ assert.deepEqual(go('{"decks":[{"name":"x","cards":['+A+']},{"name":"y","cards":['+B+']}]}')[0],['x:1','y:1']);
+ assert.deepEqual(go(f+'json\n{"deck":"x","cards":['+A+']}\n'+f+'\n'+f+'json\n{"deck":"y","cards":['+B+']}\n'+f)[0],['x:1','y:1']);
+ assert.deepEqual(go('안녕하세요')[0],null)
 });
