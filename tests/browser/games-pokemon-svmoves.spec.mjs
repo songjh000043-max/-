@@ -1,0 +1,457 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { computeDamage, createBattle, estimateMoveDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+
+// The 35 Scarlet / Violet machine moves that came in last. Engine only, no page.
+const db = Object.fromEntries(['moves', 'rules', 'pokedex', 'items', 'abilities'].map((name) =>
+  [name, JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)))]));
+const ADDED = `trailblaze pounce chilling-water psychic-fangs ice-spinner pollen-puff psychic-terrain fire-pledge water-pledge
+  grass-pledge steel-beam scald heat-crash solar-blade grassy-glide burning-jealousy flip-turn poltergeist lash-out scale-shot
+  misty-explosion temper-flare supercell-slam electroweb triple-axel coaching scorching-sands expanding-force meteor-beam
+  breaking-swipe hard-press dragon-cheer alluring-voice psychic-noise upper-hand`.split(/\s+/);
+
+const realRandom = Math.random;
+const roll = (v) => { Math.random = typeof v === 'function' ? v : () => v; };
+test.beforeEach(() => roll(0.5));
+test.afterEach(() => { Math.random = realRandom; });
+
+const make = (key, moves, level = 50) => createMon(db, key, level, { moves, ability: null, shiny: false });
+/** Player (Eevee, fast) against a foe (Snorlax, slow) with the moves given. `bench` / `foes` add team members. */
+function fight(moves, foe = ['splash'], { key = '133', foeKey = '143', bench = false, trainer = false, foes = [], slow = false } = {}) {
+  const rs = { party: [make(key, moves), ...(bench ? [make('390', ['tackle', 'quick-attack'])] : [])], bag: {} };
+  const enemies = [make(foeKey, foe), ...foes];
+  const b = createBattle(db, trainer
+    ? { kind: 'trainer', enemyTrainer: { id: 't', nameKo: '용태', team: [] }, regionState: rs }
+    : { kind: 'wild', wildMon: enemies[0], regionState: rs });
+  if (trainer) b.enemySide.team = enemies;
+  const p = b.playerSide, e = b.enemySide;
+  const a = p.team[0], d = e.team[0];
+  [a, d].forEach((m) => { m.ability = null; m.heldItem = null; });
+  a.stats.spe = slow ? 50 : 200;
+  d.stats.spe = slow ? 200 : 50;
+  const act = (action) => {
+    const res = stepBattle(db, b, action, rs);
+    res.said = res.events.map((x) => x.text).filter(Boolean).join('\n');
+    return res;
+  };
+  return { b, a, d, p, e, rs, act, move: (moveIdx = 0) => act({ type: 'move', moveIdx }),
+    dmg: (slug, opts = {}) => computeDamage(db, b, 'player', db.moves[slug], { fixedRandom: 1, ...opts }).damage,
+    est: (slug, side = 'player') => estimateMoveDamage(db, b, side, db.moves[slug]).damage };
+}
+const twice = (big, small) => expect(big / small).toBeCloseTo(2, 0);
+const boosted = (big, small, by) => expect(Math.abs(big / small - by)).toBeLessThan(0.08);
+
+test('35종 모두 다른 기술과 같은 칸을 갖고, 기술머신으로 배우는 종이 있다', () => {
+  const keys = Object.keys(db.moves.tackle);
+  const catalog = machineCatalog(db);
+  expect(ADDED).toHaveLength(35);
+  for (const slug of ADDED) {
+    const m = db.moves[slug];
+    expect(Object.keys(m), slug).toEqual(keys);
+    expect(m.slug).toBe(slug);
+    expect(m.nameKo, slug).toMatch(/[가-힣]/);
+    expect(m.descKo, slug).toMatch(/다\.$/);
+    expect(db.rules.typesKo[m.type], slug).toBeTruthy();
+    expect(m.pp, slug).toBeGreaterThan(0);
+    expect(['physical', 'special', 'status']).toContain(m.category);
+    if (!['psychic-terrain', 'coaching', 'dragon-cheer', 'heat-crash', 'hard-press'].includes(slug)) expect(m.power, slug).toBeGreaterThan(0);
+    expect(catalog.has(slug), slug).toBe(true);
+    expect(Object.values(db.pokedex.species).some((s) => s.tmMoves.includes(slug)), slug).toBe(true);
+  }
+});
+
+test('35종 모두 배틀에서 이름을 부르고, 아무 일도 없는 기술이 없다', () => {
+  for (const slug of ADDED) {
+    const f = fight([slug], ['splash'], { bench: true });
+    f.d.heldItem = 'nugget';
+    const res = f.move();
+    if (!db.moves[slug].flags.includes('charge')) expect(res.said, slug).toContain(`${db.moves[slug].nameKo}!`);
+    expect(res.said, slug).not.toContain('undefined');
+    if (db.moves[slug].flags.includes('charge')) f.move();
+    const useless = ['coaching', 'dragon-cheer', 'upper-hand', 'psychic-terrain', 'poltergeist'].includes(slug);
+    if (!useless) expect(f.d.hp, slug).toBeLessThan(f.d.maxHp);
+  }
+});
+
+test('능력 변화: 개척하기·달려들기·찬물끼얹기·일렉트릭네트·와이드브레이커', () => {
+  const stages = (slug, side, stat) => { const f = fight([slug]); f.move(); return f[side].stages[stat]; };
+  expect(stages('trailblaze', 'p', 'spe')).toBe(1);
+  expect(stages('pounce', 'e', 'spe')).toBe(-1);
+  expect(stages('chilling-water', 'e', 'atk')).toBe(-1);
+  expect(stages('electroweb', 'e', 'spe')).toBe(-1);
+  expect(stages('breaking-swipe', 'e', 'atk')).toBe(-1);
+});
+
+test('사이코팽은 벽을 부수고, 아이스스피너는 필드를 없앤다', () => {
+  const f = fight(['psychic-fangs']);
+  Object.assign(f.e.screens, { reflect: 5, lightScreen: 5, auroraVeil: 5 });
+  f.move();
+  expect(f.e.screens).toMatchObject({ reflect: 0, lightScreen: 0, auroraVeil: 0 });
+  const g = fight(['psychic-terrain', 'ice-spinner']);
+  g.move();
+  expect(g.b.terrain).toBe('psychic');
+  expect(g.move(1).events.some((x) => x.type === 'terrain' && x.terrain === null)).toBe(true);
+  expect(g.b.terrain).toBeNull();
+  // A miss leaves the terrain alone.
+  const h = fight(['psychic-terrain', 'ice-spinner']);
+  h.move(); h.e.stages.eva = 6; roll(0.99); h.move(1);
+  expect(h.b.terrain).toBe('psychic');
+});
+
+test('사이코필드: 5턴, 에스퍼 1.3배, 땅에 있는 포켓몬만 선제기를 막는다', () => {
+  const f = fight(['psychic-terrain', 'growl', 'quick-attack'], ['quick-attack']);
+  const before = f.dmg('psychic');
+  expect(f.move().said).toContain('사이코필드가 펼쳐졌다');
+  boosted(f.dmg('psychic'), before, 1.3);
+  const hp = f.a.hp;
+  const blocked = f.move(2);
+  expect(blocked.said.match(/사이코필드가 지켜/g)).toHaveLength(2);
+  expect([f.a.hp, f.d.hp]).toEqual([hp, f.d.maxHp]);
+  expect(f.est('quick-attack')).toBe(0);
+  expect(f.move().said).toContain('실패했다');
+  for (let i = 0; i < 2; i++) f.move(1);
+  expect(f.b.terrain).toBeNull();
+  // A Flying foe is not covered, and a user in the air gets no boost.
+  const g = fight(['psychic-terrain', 'quick-attack'], ['splash'], { foeKey: '398' });
+  g.move(); g.move(1);
+  expect(g.d.hp).toBeLessThan(g.d.maxHp);
+  const h = fight(['psychic-terrain'], ['splash'], { key: '398' });
+  const air = h.dmg('expanding-force'); h.move();
+  expect(h.dmg('expanding-force')).toBe(air);
+});
+
+test('필드로 세지는 기술: 와이드포스·미스트버스트 1.5배, 그래스슬라이더는 먼저 나온다', () => {
+  const f = fight(['psychic-terrain']);
+  const wide = f.dmg('expanding-force'), mist = f.dmg('misty-explosion');
+  f.move();
+  boosted(f.dmg('expanding-force'), wide, 1.95); // 1.3 × 1.5
+  f.b.terrain = 'misty';
+  boosted(f.dmg('misty-explosion'), mist, 1.5);
+  const g = fight(['grassy-glide', 'grassy-terrain'], ['tackle'], { slow: true });
+  for (const m of [g.a, g.d]) m.maxHp = m.hp = 9999;
+  const first = (res) => res.events.find((x) => x.type === 'move').side;
+  expect(first(g.move())).toBe('enemy');
+  g.move(1);
+  expect(first(g.move())).toBe('player');
+  g.b.terrain = 'psychic';
+  expect(first(g.move())).toBe('enemy');
+});
+
+test('미스트버스트는 맞든 막히든 자신이 쓰러지고, 습기 앞에서는 쓸 수 없다', () => {
+  for (const foe of ['splash', 'protect']) {
+    const f = fight(['misty-explosion'], [foe], { bench: true, slow: true });
+    f.move();
+    expect(f.a.hp).toBe(0);
+    expect(f.b.forcedSwitch).toBe(true);
+  }
+  const g = fight(['misty-explosion']);
+  g.d.ability = 'damp';
+  expect(g.move().said).toContain('습기');
+  expect(g.a.hp).toBe(g.a.maxHp);
+});
+
+test('솔라블레이드·메테오빔: 한 턴 모으고, 쾌청·파워풀허브면 바로 쏜다', () => {
+  const f = fight(['solar-blade']);
+  f.move();
+  expect(f.d.hp).toBe(f.d.maxHp);
+  const plain = f.dmg('solar-blade');
+  f.move();
+  expect(f.d.hp).toBeLessThan(f.d.maxHp);
+  f.b.weather = 'rain';
+  twice(plain, f.dmg('solar-blade'));
+  const s = fight(['solar-blade']);
+  s.b.weather = 'sun'; s.b.weatherTurns = 5; s.move();
+  expect(s.d.hp).toBeLessThan(s.d.maxHp);
+  const m = fight(['meteor-beam']);
+  m.move();
+  expect([m.p.stages.spa, m.d.hp]).toEqual([1, m.d.maxHp]);
+  m.move();
+  expect(m.p.stages.spa).toBe(1);
+  expect(m.d.hp).toBeLessThan(m.d.maxHp);
+  const h = fight(['meteor-beam']);
+  h.a.heldItem = 'power-herb'; h.move();
+  expect([h.p.stages.spa, h.a.heldItem]).toEqual([1, null]);
+  expect(h.d.hp).toBeLessThan(h.d.maxHp);
+});
+
+test('퀵턴: 때린 뒤 내보낼 포켓몬을 고르고, 남은 턴은 새 포켓몬이 이어받는다', () => {
+  const f = fight(['flip-turn'], ['tackle'], { bench: true });
+  const res = f.move();
+  expect([res.turnCost, f.b.forcedSwitch, f.b.turn]).toEqual([1, true, 1]);
+  expect(f.a.hp).toBe(f.a.maxHp);
+  expect(f.act({ type: 'move', moveIdx: 0 }).events[0]).toMatchObject({ invalid: true, text: '교체할 포켓몬을 골라 주세요.' });
+  // The break survives a save.
+  f.b.pivot = JSON.parse(JSON.stringify(f.b.pivot));
+  const pp = f.d.moves[0].pp;
+  const next = f.act({ type: 'switch', partyIdx: 1 });
+  expect([next.turnCost, f.p.activeIdx, f.b.forcedSwitch, f.b.turn]).toEqual([0, 1, false, 2]);
+  expect(f.d.moves[0].pp).toBe(pp - 1);
+  expect(f.p.team[1].hp).toBeLessThan(f.p.team[1].maxHp);
+  expect(f.a.hp).toBe(f.a.maxHp);
+  // Second in the turn: the foe has moved already and does not move again.
+  const s = fight(['flip-turn'], ['tackle'], { bench: true, slow: true });
+  s.move();
+  expect(s.a.hp).toBeLessThan(s.a.maxHp);
+  s.act({ type: 'switch', partyIdx: 1 });
+  expect(s.p.team[1].hp).toBe(s.p.team[1].maxHp);
+  expect(s.b.turn).toBe(2);
+  // Nobody to change with, or no hit: the turn simply goes on.
+  const alone = fight(['flip-turn']);
+  alone.move();
+  expect([alone.b.forcedSwitch, alone.b.turn]).toEqual([false, 2]);
+  const guarded = fight(['flip-turn'], ['protect'], { bench: true, slow: true });
+  guarded.move();
+  expect(guarded.b.forcedSwitch).toBe(false);
+});
+
+test('퀵턴: 상대를 쓰러뜨리면 다음 상대가 나온 뒤에 고르고, 상대 트레이너도 교체한다', () => {
+  const f = fight(['flip-turn'], ['tackle'], { bench: true, trainer: true, foes: [make('390', ['tackle'])] });
+  f.d.hp = 1;
+  stepBattle(db, f.b, { type: 'move', moveIdx: 0 }, f.rs, { askSwitch: true });
+  expect([f.e.activeIdx, f.b.forcedSwitch, Boolean(f.b.askSwitch), f.b.pivot.foe]).toEqual([1, true, false, null]);
+  f.act({ type: 'switch', partyIdx: 1 });
+  expect(f.p.team[1].hp).toBe(f.p.team[1].maxHp);
+  const g = fight(['splash'], ['flip-turn'], { trainer: true, foes: [make('390', ['tackle'])] });
+  g.move();
+  expect(g.e.activeIdx).toBe(1);
+  expect(g.b.forcedSwitch).toBe(false);
+});
+
+test('배턴터치·막말내뱉기·순간이동: 플레이어도 내보낼 포켓몬을 고르고, 배턴터치는 능력 변화를 넘긴다', () => {
+  const pass = fight(['baton-pass'], ['splash'], { bench: true });
+  Object.assign(pass.p.stages, { atk: 2, spe: -1 });
+  Object.assign(pass.p.volatile, { substituteHp: 30, focusEnergy: true, taunt: 0, encore: 2 });
+  pass.move();
+  expect([pass.b.forcedSwitch, pass.b.turn]).toEqual([true, 1]);
+  // A save in between keeps what is handed on.
+  pass.b.pivot = JSON.parse(JSON.stringify(pass.b.pivot));
+  const { events } = pass.act({ type: 'switch', partyIdx: 1 });
+  expect(events.some((e) => e.text === '능력 변화가 그대로 이어졌다!')).toBe(true);
+  expect([pass.p.activeIdx, pass.p.stages.atk, pass.p.stages.spe, pass.p.volatile.substituteHp, pass.p.volatile.focusEnergy, pass.p.volatile.encore, pass.b.turn]).toEqual([1, 2, -1, 30, true, 0, 2]);
+  const shot = fight(['parting-shot'], ['splash'], { bench: true });
+  shot.p.stages.atk = 1;
+  shot.move();
+  expect([shot.e.stages.atk, shot.e.stages.spa, shot.b.forcedSwitch]).toEqual([-1, -1, true]);
+  shot.act({ type: 'switch', partyIdx: 1 });
+  expect([shot.p.activeIdx, shot.p.stages.atk]).toEqual([1, 0]);
+  // Teleport comes last: the foe has already hit the one that leaves.
+  const tele = fight(['teleport'], ['tackle'], { bench: true, trainer: true, foes: [make('390', ['tackle'])] });
+  tele.move();
+  expect([tele.b.forcedSwitch, tele.a.hp < tele.a.maxHp, tele.b.pivot.foe]).toEqual([true, true, null]);
+  tele.act({ type: 'switch', partyIdx: 1 });
+  expect(tele.p.team[1].hp).toBe(tele.p.team[1].maxHp);
+  // Nobody to change with: it fails and the turn goes on.
+  for (const slug of ['baton-pass', 'teleport']) {
+    const alone = fight([slug], ['splash'], { trainer: true });
+    expect(alone.move().said, slug).toContain('실패했다');
+    expect([alone.b.forcedSwitch, alone.b.turn], slug).toEqual([false, 2]);
+  }
+  // A trainer’s Baton Pass still hands its changes on.
+  const foe = fight(['splash'], ['baton-pass'], { trainer: true, foes: [make('390', ['tackle'])] });
+  foe.e.stages.def = 3;
+  foe.move();
+  expect([foe.e.activeIdx, foe.e.stages.def]).toEqual([1, 3]);
+});
+
+test('폴터가이스트는 상대가 도구를 지녔을 때만, 기선제압은 상대가 선제 공격기를 고른 턴에만 통한다', () => {
+  const f = fight(['poltergeist'], ['splash'], { foeKey: '390' });
+  expect(f.move().said).toContain('실패했다');
+  expect(f.est('poltergeist')).toBe(0);
+  f.d.heldItem = 'nugget';
+  expect(f.est('poltergeist')).toBeGreaterThan(0);
+  expect(f.move().said).toContain('떠올라');
+  expect(f.d.hp).toBeLessThan(f.d.maxHp);
+  const hand = (foe, opts) => { const g = fight(['upper-hand'], foe, opts); g.move(); return g; };
+  const hit = hand(['quick-attack']);
+  expect(hit.d.hp).toBeLessThan(hit.d.maxHp);
+  expect(hit.a.hp).toBe(hit.a.maxHp); // flinched
+  for (const foe of ['tackle', 'splash', 'protect', 'baby-doll-eyes']) expect(hand([foe]).d.hp, foe).toBe(hit.d.maxHp);
+  const late = hand(['fake-out'], { slow: true });
+  expect(late.d.hp).toBe(late.d.maxHp);
+  expect(fight(['upper-hand'], ['tackle']).est('upper-hand')).toBe(0);
+});
+
+test('분풀이·질투의불꽃·매혹의보이스는 이 턴의 능력 변화만 본다', () => {
+  const lash = (foe) => { const f = fight(['lash-out'], [foe], { slow: true }); f.move(); return f.d.maxHp - f.d.hp; };
+  twice(lash('tail-whip'), lash('splash'));
+  const f = fight(['splash', 'lash-out'], ['tail-whip'], { slow: true });
+  f.move(); f.d.moves[0].slug = 'splash';
+  const hp = f.d.hp; f.move(1);
+  expect(hp - f.d.hp).toBe(lash('splash'));
+  for (const [slug, seen] of [['burning-jealousy', (g) => g.d.status === 'brn'], ['alluring-voice', (g) => g.e.volatile.confusion > 0]]) {
+    const raised = fight([slug], ['harden'], { slow: true }); raised.move();
+    expect(seen(raised), slug).toBe(true);
+    const still = fight([slug], ['splash'], { slow: true }); still.e.stages.def = 2; still.move();
+    expect(seen(still), slug).toBe(false);
+    const before = fight([slug], ['harden']); before.move(); // the foe raises it only afterwards
+    expect(seen(before), slug).toBe(false);
+  }
+});
+
+test('열불내기는 앞 턴 기술이 실패했거나 움직이지 못했으면 두 배', () => {
+  const f = fight(['temper-flare', 'poltergeist', 'growl'], ['splash'], { foeKey: '390' });
+  const base = f.dmg('temper-flare');
+  f.move(1);
+  twice(f.dmg('temper-flare'), base);
+  f.e.stages.atk = 0; f.move(2);
+  expect(f.dmg('temper-flare')).toBe(base);
+  f.a.status = 'slp'; f.a.sleepTurns = 3; f.move(2);
+  expect(f.p.volatile.lastFailed).toBe(true);
+});
+
+test('썬더다이브는 빗나가거나 막히면 HP 절반, 철제광선은 결과와 상관없이 HP 절반을 잃는다', () => {
+  const lost = (slug, foe, opts = {}, tune = () => {}) => {
+    const f = fight([slug], [foe], { slow: true, ...opts });
+    f.a.maxHp = f.a.hp = 121; tune(f); f.move();
+    return 121 - f.a.hp;
+  };
+  const miss = (f) => { f.e.stages.eva = 6; roll(0.9); };
+  expect(lost('supercell-slam', 'splash')).toBe(0);
+  expect(lost('supercell-slam', 'splash', {}, miss)).toBe(60);
+  expect(lost('supercell-slam', 'protect')).toBe(60);
+  expect(lost('supercell-slam', 'splash', { foeKey: '443' })).toBe(60); // Ground type
+  expect(lost('high-jump-kick', 'splash', {}, miss)).toBe(60);
+  expect(lost('steel-beam', 'splash')).toBe(61);
+  expect(lost('steel-beam', 'protect')).toBe(61);
+  expect(lost('steel-beam', 'splash', {}, miss)).toBe(61);
+  expect(lost('steel-beam', 'splash', {}, (f) => { f.a.ability = 'magic-guard'; })).toBe(0);
+});
+
+test('트리플악셀은 20·40·60으로 매번 명중을 재고, 스케일샷은 끝난 뒤 한 번만 능력이 바뀐다', () => {
+  const f = fight(['triple-axel'], ['splash'], { foeKey: '398' });
+  f.a.stats.atk = 900;
+  const at = (kick) => computeDamage(db, f.b, 'player', { ...db.moves['triple-axel'], kick }, { fixedRandom: 1 }).damage;
+  twice(at(2), at(1)); boosted(at(3), at(1), 3);
+  f.d.maxHp = f.d.hp = 9999;
+  expect(f.move().said).toContain('3번 맞았다');
+  // 0.95 misses at 90%: the first hit lands, the second does not.
+  const g = fight(['triple-axel']); g.d.maxHp = g.d.hp = 9999;
+  roll(() => (g.d.hp < 9999 ? 0.95 : 0.5));
+  g.move();
+  roll(0.5);
+  expect(9999 - g.d.hp).toBeGreaterThan(0);
+  expect(9999 - g.d.hp).toBeLessThan(at(3));
+  const s = fight(['scale-shot']); s.d.maxHp = s.d.hp = 9999;
+  expect(s.move().said).toContain('3번 맞았다');
+  expect([s.p.stages.spe, s.p.stages.def]).toEqual([1, -1]);
+  const k = fight(['scale-shot']); k.a.ability = 'skill-link'; k.d.maxHp = k.d.hp = 9999;
+  expect(k.move().said).toContain('5번 맞았다');
+});
+
+test('하드프레스는 상대의 남은 HP, 히트스탬프는 무게 차이로 위력이 정해진다', () => {
+  const f = fight(['hard-press']);
+  const power = (slug, want) => expect(f.dmg(slug), `${slug} ${want}`)
+    .toBe(computeDamage(db, f.b, 'player', { ...db.moves[slug], slug: 'tackle', power: want }, { fixedRandom: 1 }).damage);
+  power('hard-press', 100);
+  f.d.maxHp = 200; f.d.hp = 100; power('hard-press', 50);
+  f.d.hp = 1; power('hard-press', 1);
+  power('heat-crash', 40);
+  f.a.key = '143'; f.d.key = '133'; power('heat-crash', 120);
+});
+
+test('열탕·열사의대지는 화상을 입히고, 얼음은 녹이되 그때는 화상이 없다', () => {
+  for (const slug of ['scald', 'scorching-sands']) {
+    const f = fight([slug]); roll(0.2); f.move(); roll(0.5);
+    expect(f.d.status, slug).toBe('brn');
+    const g = fight([slug]); g.d.status = 'frz'; roll(0.2); const res = g.move(); roll(0.5);
+    expect(g.d.status, slug).toBeNull();
+    expect(res.said).toContain('얼음이 녹았다');
+    const u = fight([slug]); u.a.status = 'frz'; u.move();
+    expect(u.a.status, slug).toBeNull();
+    expect(u.d.hp).toBeLessThan(u.d.maxHp);
+  }
+});
+
+test('사이코노이즈: 이 턴과 다음 턴에 회복 기술·흡수·먹다남은음식·열매가 모두 막힌다', () => {
+  const f = fight(['psychic-noise', 'splash'], ['recover', 'splash']);
+  f.d.heldItem = 'leftovers'; f.d.hp = 60;
+  const res = f.move();
+  const hp = f.d.hp;
+  expect(res.said).toContain('회복을 할 수 없게');
+  expect(res.said).toContain('쓸 수 없다');
+  expect(hp).toBeLessThan(60);
+  f.move(1);
+  expect(f.d.hp).toBe(hp);
+  expect(f.e.volatile.healBlock).toBe(0);
+  f.move(1);
+  expect(f.d.hp).toBeGreaterThan(hp);
+  const g = fight(['splash'], ['tackle']);
+  g.p.volatile.healBlock = 2; g.a.heldItem = 'sitrus-berry'; g.a.maxHp = 600; g.a.hp = 300; g.move();
+  expect(g.a.heldItem).toBe('sitrus-berry');
+  g.move(); g.move();
+  expect(g.a.heldItem).toBeNull();
+  // Leech Seed still takes HP, but gives none back.
+  const l = fight(['splash']); l.e.volatile.leechSeed = true; l.p.volatile.healBlock = 2; l.a.hp = 40; l.move();
+  expect(l.a.hp).toBe(40);
+  expect(l.d.hp).toBeLessThan(l.d.maxHp);
+});
+
+test('1:1 배틀: 코칭·드래곤옐은 실패하고, 맹세 셋은 위력 80, 꽃가루경단은 상대를 공격한다', () => {
+  for (const slug of ['coaching', 'dragon-cheer']) {
+    const f = fight([slug]);
+    expect(f.move().said, slug).toContain('실패했다');
+    expect(f.p.stages).toMatchObject({ atk: 0, def: 0, crit: 0 });
+  }
+  for (const slug of ['fire-pledge', 'water-pledge', 'grass-pledge']) expect(db.moves[slug]).toMatchObject({ power: 80, category: 'special' });
+  const f = fight(['pollen-puff']); f.d.hp -= 1; const hp = f.d.hp; f.move();
+  expect(f.d.hp).toBeLessThan(hp);
+});
+
+test('작아지기를 쓴 상대에게 히트스탬프·썬더다이브는 반드시 맞고 두 배', () => {
+  for (const slug of ['heat-crash', 'supercell-slam']) {
+    const f = fight([slug], ['minimize'], { slow: true });
+    const base = f.dmg(slug);
+    roll(0.99); f.move(); roll(0.5);
+    expect(f.d.hp, slug).toBeLessThan(f.d.maxHp);
+    twice(f.dmg(slug), base);
+  }
+});
+
+test('상대 AI: 안 통하는 기술 대신 다른 기술을 고른다', () => {
+  const picks = (moves, tune = () => {}) => {
+    const f = fight(['splash'], moves, { trainer: true, foes: [make('390', ['tackle'])] });
+    tune(f);
+    return f.move().events.find((x) => x.type === 'move' && x.side === 'enemy').value;
+  };
+  for (const slug of ['poltergeist', 'upper-hand', 'coaching', 'dragon-cheer']) expect(picks([slug, 'tackle']), slug).toBe('tackle');
+  expect(picks(['quick-attack', 'tackle'], (f) => { f.b.terrain = 'psychic'; f.b.terrainTurns = 5; f.a.hp = 1; })).toBe('tackle');
+  expect(picks(['psychic-terrain', 'tackle'], (f) => { f.b.terrain = 'psychic'; f.b.terrainTurns = 5; })).toBe('tackle');
+  expect(picks(['steel-beam', 'iron-head'], (f) => { f.d.hp = 40; f.a.maxHp = f.a.hp = 9999; })).toBe('iron-head');
+});
+
+test('스피드 모드와 상대가 35종만 써도 배틀이 끝까지 간다', () => {
+  let seed = 7;
+  roll(() => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; });
+  const attacks = ADDED.filter((s) => db.moves[s].category !== 'status');
+  const odd = [];
+  for (const slug of ADDED) {
+    for (let i = 0; i < 4; i++) {
+      const extra = () => [slug, attacks[Math.floor(Math.random() * attacks.length)], 'tackle'];
+      const f = fight(extra(), extra(), { bench: true, trainer: true, foes: [make('390', extra()), make('448', extra())] });
+      f.p.team[1].moves = make('390', extra()).moves;
+      let steps = 0;
+      while (!f.b.outcome && steps < 150) {
+        const res = f.act(chooseSmartPlayerAction(db, f.b, f.rs));
+        steps += 1;
+        if (res.events[0]?.invalid || /undefined|NaN|null/.test(res.said)) { odd.push([slug, res.said]); break; }
+        for (const m of [...f.p.team, ...f.e.team]) if (!(m.hp >= 0 && m.hp <= m.maxHp)) odd.push([slug, 'hp', m.hp]);
+      }
+      if (!f.b.outcome && !odd.length) odd.push([slug, 'never ends']);
+      expect(f.b.pivot ?? null).toBeNull();
+    }
+  }
+  expect(odd).toEqual([]);
+});
+
+test('스피드 모드: 퀵턴 뒤에는 약한 포켓몬 대신 싸울 만한 포켓몬을 내보낸다', () => {
+  const f = fight(['flip-turn'], ['splash'], { bench: true });
+  f.p.team.push(make('387', ['razor-leaf'], 5));
+  f.move();
+  expect(chooseSmartPlayerAction(db, f.b, f.rs)).toEqual({ type: 'switch', partyIdx: 1 });
+  const g = fight(['flip-turn', 'tackle']);
+  g.p.team.push(make('387', ['razor-leaf'], 5));
+  expect(chooseSmartPlayerAction(db, g.b, g.rs)).toEqual({ type: 'move', moveIdx: 1 });
+});
