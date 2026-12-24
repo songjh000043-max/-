@@ -5,9 +5,8 @@
  * kinds: `gift` (once; `appKo` = a gadget instead of items) · `shop` (sells `stock`) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards)
  *        `press` (bring the wanted species) · `level` (bring the level of the day) · `lottery` · `size` (a bigger
  *        Remoraid) · `julia` (a ribbon for every weekday) · `footstep` (what a Pokémon thinks, a ribbon for a true friend)
- *        `bond` (how the first Pokémon feels)
+ *        `bond` (how the first Pokémon feels) · `hand` (guess the hand that holds the coin) · `coins` (coins for the Game Corner, once)
  * `after` = only there once that stage is over; `own` = a key item that may already have come from the story
- *        `hand` (guess the hand that holds the coin) · `coins` (coins for the Game Corner, once)
  */
 import { dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
