@@ -47,10 +47,11 @@ function give(rs, items) {
 
 const hasHm = (rs, hm) => Array.isArray(rs?.hms) && rs.hms.includes(hm);
 
-/** Is what this person waits for here? (`need`: a hidden move, a species, a pair of both genders, a fond lead Pokémon) */
+/** Is what this person waits for here? (`need`: a hidden move, a lost thing that is handed back, a species, a pair of both genders, a fond lead Pokémon) */
 export function needMet(rs, { need = null } = {}) {
   if (!need) return true;
   if (need.hm && !hasHm(rs, need.hm)) return false;
+  if (need.item && !(rs?.bag?.[need.item] > 0)) return false;
   if (need.party && !fit(rs).some((m) => String(m.key) === need.party)) return false;
   if (need.pair && !['m', 'f'].every((g) => fit(rs).some((m) => String(m.key) === need.pair && m.gender === g))) return false;
   return !(need.happiness && !((lead(rs)?.happiness ?? 0) >= need.happiness));
@@ -93,6 +94,7 @@ export function meetGiver(rs, p, { stamp = peopleStamp(), rng = Math.random } = 
   const had = p.kind === 'daily' ? s.daily[p.id] === stamp : s.done.includes(p.id);
   if (had) return { ok: false, items: [], lineKo: p.afterKo };
   if (!needMet(rs, p)) return { ok: false, items: [], lineKo: p.waitKo };
+  if (p.need?.item) delete rs.bag[p.need.item];
   const items = give(rs, p.kind === 'daily' ? [{ slug: pick(p.pool, rng), qty: p.qty }] : p.items);
   if (p.kind === 'daily') s.daily[p.id] = stamp;
   else s.done.push(p.id);

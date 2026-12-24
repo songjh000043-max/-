@@ -1,11 +1,12 @@
 /**
  * Items lying on the ground and hidden ones (`world.routeItems`, read off Platinum's own maps). Pure, no DOM.
  *
- * `routeItems[placeId] = { field: [{ id, item, qty, labelKo, afterTrainerIdx?, hm? }], hidden: [{ id, item, qty, labelKo, hm? }], from? }`
+ * `routeItems[placeId] = { field: [{ id, item, qty, labelKo, afterTrainerIdx?, hm? }], hidden: [{ id, item, qty, labelKo, hm?, for? }], from? }`
  *   placeId          a stage, or a town (its id in `world.towns`)
  *   labelKo          the part of the place it lies in
  *   hm               HMs it takes to get there
  *   afterTrainerIdx  road: found on the way past that trainer
+ *   for              somebody's lost thing (`world.people` id): nothing left to find once that person has been helped
  *   from             places that are over once the story has passed them: what was left there turns up here
  *
  * A road hands them out as it is walked: lying items after its trainers, hidden ones after wild wins. In a town the
@@ -20,13 +21,15 @@ const QUEST_ITEM_RATE = 0.5;
 /** Chance after a wild win to find a hidden item, by how many are still there. */
 const hiddenRate = (left) => Math.min(0.6, 0.25 + 0.05 * left);
 
+/** Lost by somebody who has it back already (an older save got the reward without it). */
+const isReturned = (rs, e) => Boolean(e.for && rs?.people?.done?.includes(e.for) && !rs.collectedHiddenItems?.includes(e.id));
 const isOver = (rs, stageId) => Boolean(rs?.completedStages?.includes(stageId));
 
 /** What lies here, with what was left in places the story has passed (`left: true`). */
 function findsOf(world, rs, placeId) {
   const read = (id, over) => {
     const entry = world?.routeItems?.[id];
-    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item).map((e) => (over ? { ...e, over: true } : e));
+    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !isReturned(rs, e)).map((e) => (over ? { ...e, over: true } : e));
     return { field: list('field'), hidden: list('hidden') };
   };
   const all = [read(placeId, false), ...(world?.routeItems?.[placeId]?.from || []).filter((id) => isOver(rs, id)).map((id) => read(id, true))];
