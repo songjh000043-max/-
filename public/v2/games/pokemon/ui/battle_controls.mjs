@@ -575,7 +575,7 @@ function roadMainAction(ctx) {
     opens: 'wild',
     label: '야생 포켓몬 찾기',
     sub: ctx.searchSpotKo && !devBlock && !(repelRemaining > 0) ? ctx.searchSpotKo : cleared
-      ? (ctx.routeJustCleared ? '이 길은 다 지나왔어요' : '자유롭게 둘러보기')
+      ? (ctx.routeJustCleared ? '이 길은 다 지나왔어요' : `지금은 ${ctx.dayKo || '낮'}`)
       : devBlock
         ? '야생 포켓몬 차단 중'
         : repelRemaining > 0 ? '스프레이를 뿌린 상태' : (na?.subLabelKo || '야생 · 트레이너'),

@@ -5,6 +5,7 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { drawWild, spotsOf, wildIntroKo, wildPool, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
@@ -29,11 +30,17 @@ function save(next, id = next, extra = {}) {
   });
 }
 const keysOf = (place, spot) => [...new Set(wildPool(place).filter((e) => (e.spot || 'main') === spot && !e.championOnly).map((e) => e.key))].sort();
-const met = (place, rs, spotId, n = 3000) => {
+/** Everything met there over the day: morning, noon and night. */
+const met = (place, rs, spotId, n = 1500, hours = [8, 12, 22]) => {
   const out = new Set();
-  for (let i = 0; i < n; i += 1) out.add(drawWild(db, place, rs, { spotId }).mon.key);
+  for (const hour of hours) {
+    setClockHour(hour);
+    for (let i = 0; i < n; i += 1) out.add(drawWild(db, place, rs, { spotId }).mon.key);
+  }
   return [...out].sort();
 };
+
+test.afterEach(() => setClockHour(null));
 
 test('출현표: 모든 도로에 걸어서 만나는 야생이 있고, 줄마다 종·레벨·확률·장소가 맞다', () => {
   for (const s of db.story.stages.filter((x) => story.isRoadStage(x))) {
@@ -45,7 +52,7 @@ test('출현표: 모든 도로에 걸어서 만나는 야생이 있고, 줄마�
     const spots = spotsOf(place);
     for (const e of wildPool(place)) {
       expect(db.pokedex.species[e.key], `${place.id} ${e.key}`).toBeTruthy();
-      expect(e.minLv > 0 && e.maxLv >= e.minLv && e.maxLv <= 100 && e.rate > 0, `${place.id} ${JSON.stringify(e)}`).toBe(true);
+      expect(e.minLv > 0 && e.maxLv >= e.minLv && e.maxLv <= 100 && [e.rate].flat().every((x) => x >= 0) && [e.rate].flat().some((x) => x > 0), `${place.id} ${JSON.stringify(e)}`).toBe(true);
       expect(spots.map((s) => s.id)).toContain(e.spot || 'main');
     }
     for (const s of spots) {

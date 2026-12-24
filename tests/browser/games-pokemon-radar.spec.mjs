@@ -1,0 +1,236 @@
+/** Mass outbreaks, the Poké Radar and the time of day of wild Pokémon, by Platinum's own tables and rules. */
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { drawPatch, drawWild, partsOf, swarmToday, wildPool, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
+import {
+  enterPatch, radarShinyOdds, radarSpot, radarSpots, settleRadar, shakePatches, startRadar,
+} from '../../public/v2/games/pokemon/engine/radar.mjs';
+import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { speedHoldReason } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
+
+const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
+const db = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const stage = (id) => story.getStage(db, id);
+const LAB = 'pg_rowan_lab';
+const DAY = 86400000;
+const NOON = new Date(2026, 11, 24, 12).getTime();
+const HUB = { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100, wildSteps: 100, bossDone: true, rivalDone: true, wildBossDone: true, rewardClaimed: true };
+
+/** A champion with the National Pokédex and the radar, standing in the cleared place `id`. */
+function save(id, extra = {}) {
+  return Object.assign(createEmptyRegionState('sinnoh'), {
+    started: true, starterSlug: 'turtwig', starterKey: '387', party: [createMon(db, '387', 100)], playerName: '빛나',
+    completedStages: [...db.story.stages.filter((s) => !s.postgame).map((s) => s.id), LAB, id], stageId: id, stageProgress: { ...HUB },
+    hms: db.rules.hms.map((h) => h.id), badges: db.rules.badges.map((b) => b.id), championCleared: true, nationalDex: true, bag: { 'poke-radar': 1 }, ...extra,
+  });
+}
+const outbreaks = db.story.stages.filter((s) => s.encounters?.swarm);
+/** `n` draws as `{ key: share in % }`. */
+function shares(draw, n = 6000) {
+  const out = {};
+  for (let i = 0; i < n; i += 1) { const k = draw(); out[k] = (out[k] || 0) + 100 / n; }
+  return out;
+}
+/** Always the first / the last side of every roll. */
+const low = () => 0;
+
+test.afterEach(() => setClockHour(null));
+
+test('시간대: 밤에만 나오는 종은 밤에만, 원작 확률로 나온다', () => {
+  const road = stage('ch03_route_204');
+  const rs = save(road.id, { nationalDex: false, completedStages: ['ch03_route_204'] });
+  const at = (hour) => { setClockHour(hour); return shares(() => drawWild(db, road, rs, { spotId: 'main' }).mon.key); };
+  const [morning, day, night] = [at(6), at(17), at(18)];
+  expect([morning[41], day[41]]).toEqual([undefined, undefined]);
+  expect(night[41]).toBeGreaterThan(7);
+  expect(night[41]).toBeLessThan(13);
+  expect(day[401]).toBeUndefined();
+  expect(morning[401]).toBeGreaterThan(7);
+  expect(night[265]).toBeUndefined();
+  expect(day[406]).toBeGreaterThan(21);
+  expect(at(5)[41]).toBeGreaterThan(7);
+  expect(partsOf({ rate: [0, 0, 10] })).toEqual([2]);
+  expect(partsOf({ rate: 10 })).toBeNull();
+});
+
+test('대량발생: 원작 22곳이 날마다 하나씩, 전국도감을 받은 뒤부터', () => {
+  expect(outbreaks.reduce((n, s) => n + 1, 0)).toBe(21); // 206번도로와 207번도로는 한 곳에 있다
+  const rs = save('ch03_route_204');
+  expect(swarmToday(db, { ...rs, nationalDex: false, completedStages: [] }, NOON)).toBeNull();
+  const seen = Array.from({ length: 80 }, (_, i) => swarmToday(db, rs, NOON + i * DAY).stage.id);
+  expect(new Set(seen).size).toBe(outbreaks.length);
+  // The same all day long, another place the next day of the same round.
+  expect(swarmToday(db, rs, NOON + 11 * 3600000).stage.id).toBe(seen[0]);
+  expect(seen.filter((id, i) => id === seen[i + 1]).length).toBeLessThan(4);
+  for (const s of outbreaks) {
+    const { key, spot, pool } = s.encounters.swarm;
+    expect(db.pokedex.species[key], s.id).toBeTruthy();
+    expect(pool.filter((r) => r.rate > 0).reduce((n, r) => n + r.rate, 0), s.id).toBeGreaterThanOrEqual(20);
+    expect(wildSpots(db, s, save(s.id)).map((x) => x.id), s.id).toContain(spot);
+  }
+});
+
+test('대량발생하는 곳에서는 그 포켓몬이 열에 넷, 다른 날에는 나오지 않는다', () => {
+  const road = stage('ch02_route_203');
+  const rs = save(road.id);
+  const real = Date.now;
+  try {
+    const day = Array.from({ length: 80 }, (_, i) => NOON + i * DAY).find((t) => swarmToday(db, rs, t).stage.id === road.id);
+    Date.now = () => day;
+    setClockHour(12);
+    const during = shares(() => drawWild(db, road, rs, { spotId: 'main' }).mon.key);
+    expect(during[104]).toBeGreaterThan(35);
+    expect(during[104]).toBeLessThan(45);
+    expect(wildSpots(db, road, rs).find((s) => s.id === 'main').todayKo).toBe('탕구리 대량발생');
+    Date.now = () => day + DAY;
+    expect(shares(() => drawWild(db, road, rs, { spotId: 'main' }).mon.key)[104]).toBeUndefined();
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('포켓트레: 세게 흔들리는 풀숲에만 숨은 종이 있고, 동굴과 물에서는 쓸 수 없다', () => {
+  setClockHour(12);
+  const road = stage('ch01_starter_pick');
+  const rs = save(road.id);
+  const hard = shares(() => drawPatch(db, road, rs, 'main', true).key);
+  const soft = shares(() => drawPatch(db, road, rs, 'main', false).key);
+  expect(hard[29] + hard[32]).toBeGreaterThan(18);
+  expect(hard[29] + hard[32]).toBeLessThan(26);
+  expect([soft[29], soft[32]]).toEqual([undefined, undefined]);
+  for (const id of ['ch02_oreburgh_mine', 'rt_mt_coronet_1f', 'ch16_route_223', 'ev_rotom']) expect(radarSpots(db, stage(id), save(id)), id).toEqual([]);
+  // Two roads in one place: the chosen one, else the player is asked.
+  const two = save('ch05_route_206_207');
+  expect(radarSpot(db, stage('ch05_route_206_207'), two)).toBeNull();
+  two.stageProgress.spot = 'r207';
+  expect(radarSpot(db, stage('ch05_route_206_207'), two).id).toBe('r207');
+  for (const s of db.story.stages) for (const pool of Object.values(s.encounters?.radar || {})) for (const r of pool) expect(db.pokedex.species[r.key], `${s.id} ${r.key}`).toBeTruthy();
+});
+
+test('포켓트레 연쇄: 풀숲은 고리마다 하나, 같은 포켓몬이 이어지고 다른 포켓몬·도망·다른 곳에서 끊긴다', () => {
+  setClockHour(12);
+  const road = stage('ch03_route_204');
+  const rs = save(road.id);
+  const spot = radarSpot(db, road, rs);
+  expect(startRadar(rs, road, spot)).toBe(true);
+  for (let i = 0; i < 300; i += 1) {
+    const patches = shakePatches(rs);
+    expect(patches.map((p) => 4 - Math.max(Math.abs(p.x - 4), Math.abs(p.y - 4)))).toEqual([0, 1, 2, 3]);
+    expect(patches.some((p) => p.x === 4 && p.y === 3)).toBe(false);
+  }
+  const first = enterPatch(db, road, rs, 0);
+  expect([rs.radar.count, rs.radar.key, first.broke]).toEqual([1, first.mon.key, 0]);
+  // Farther rings hold the chain better, a catch better still.
+  const holds = (caught) => {
+    const go = [0, 0, 0, 0];
+    for (let i = 0; i < 4000; i += 1) shakePatches(rs, { caught }).forEach((p, r) => { go[r] += p.go / 40; });
+    return go;
+  };
+  holds(false).forEach((n, r) => expect(Math.abs(n - [88, 68, 48, 28][r])).toBeLessThan(4));
+  holds(true).forEach((n, r) => expect(Math.abs(n - [98, 78, 58, 38][r])).toBeLessThan(4));
+  // A patch that holds: the very same species and level.
+  rs.radar.patches = [{ x: 0, y: 0, hard: true, go: true, shiny: true }];
+  const next = enterPatch(db, road, rs, 0);
+  expect([next.mon.key, next.mon.level, next.mon.shiny, rs.radar.count]).toEqual([first.mon.key, first.mon.level, true, 2]);
+  expect(settleRadar(rs, 'caught')).toBe(true);
+  expect(rs.radar.patches).toHaveLength(4);
+  // The chain waits in the save, and is lost by running away.
+  expect(normalizeRegionState(JSON.parse(JSON.stringify(rs)), 'sinnoh').radar).toEqual(rs.radar);
+  expect(settleRadar(rs, 'ran')).toBe(false);
+  expect(rs.radar).toBeUndefined();
+  // Another species ends it after its battle.
+  startRadar(rs, road, spot);
+  Object.assign(rs.radar, { key: '143', level: 5, count: 7, patches: [{ x: 0, y: 0, hard: false, go: false, shiny: false }] });
+  const other = enterPatch(db, road, rs, 0);
+  expect([other.broke, other.mon.key === '143', settleRadar(rs, 'win', other.broke), rs.radar]).toEqual([7, false, false, undefined]);
+  // Never the same tile for a chain in another place.
+  startRadar(rs, road, spot);
+  rs.radar.count = 3;
+  expect(startRadar(rs, stage('ch02_route_203'), { id: 'main' })).toBe(true);
+  expect(rs.radar.count).toBe(0);
+});
+
+test('이로치 풀숲은 연쇄가 길수록 잘 나와 40마리에서 200분의 1이 된다', () => {
+  expect([1, 20, 40, 100].map(radarShinyOdds)).toEqual([8000, 4200, 200, 200]);
+  const rs = { radar: { count: 40, hard: true, patches: [] } };
+  expect(shakePatches(rs, { rng: low }).every((p) => p.shiny)).toBe(true);
+  rs.radar.count = 0;
+  expect(shakePatches(rs, { rng: low }).some((p) => p.shiny)).toBe(false);
+});
+
+test('도감 서식지에 시간대·대량발생·포켓트레가 적힌다', () => {
+  expect(habitatLines(db, null, '163')).toContain('야생 · 영원의숲 (Lv.12, 밤에만)');
+  expect(habitatLines(db, null, '104').some((l) => l.startsWith('대량발생 · 203번도로, 전국도감을 받은 뒤'))).toBe(true);
+  expect(habitatLines(db, null, '29').some((l) => l.startsWith('포켓트레 · 201번도로의 세게 흔들리는 풀숲'))).toBe(true);
+  expect(Object.keys(db.pokedex.species).filter((k) => habitatLines(db, null, k)[0] === '미발견')).toEqual([]);
+});
+
+test('전국도감을 받은 예전 저장에도 포켓트레가 들어온다', () => {
+  const old = save('ch03_route_204', { bag: {} });
+  expect(normalizeRegionState(JSON.parse(JSON.stringify(old)), 'sinnoh').bag['poke-radar']).toBe(1);
+  const young = save('ch03_route_204', { bag: {}, nationalDex: false, completedStages: ['ch03_route_204'] });
+  expect(normalizeRegionState(JSON.parse(JSON.stringify(young)), 'sinnoh').bag['poke-radar']).toBeUndefined();
+  expect(speedHoldReason(db, old, { special: { kind: 'radar' }, enemySide: { team: [{ key: '396' }] } })).toBe('');
+  expect(speedHoldReason(db, old, { special: { kind: 'radar' }, enemySide: { team: [{ key: '396', shiny: true }] } })).not.toBe('');
+});
+
+async function mountGame(page, rs, points = 500) {
+  await page.goto('/v2/games/pokemon/data/regions.json');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async ([regionState, bal]) => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:radar', set() {} }, points: { balance: () => bal, spend: () => true } });
+    const { createEmptySave } = await import('/v2/games/pokemon/engine/state.mjs');
+    const s = createEmptySave();
+    s.currentRegion = 'sinnoh';
+    Object.assign(s.regions.sinnoh, regionState);
+    await window.__pkDebug.setState(s);
+  }, [rs, points]);
+}
+const state = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+
+test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 다시 흔들린다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await mountGame(page, save('ch03_route_204'));
+  await page.locator('[data-pk-facility="radar"]').click();
+  const box = page.locator('[data-pk-modal="radar"]');
+  await expect(box.locator('[data-pk-patch]')).toHaveCount(4);
+  await expect(box.locator('[data-pk-radar="again"]')).toBeDisabled();
+  const fits = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(fits).toBeLessThanOrEqual(0);
+  await box.locator('[data-pk-patch="0"]').click();
+  await expect.poll(async () => (await state(page)).activeBattle?.special?.kind).toBe('radar');
+  const key = (await state(page)).radar.key;
+  for (let i = 0; i < 6 && (await state(page)).activeBattle; i += 1) {
+    await page.locator('[data-pk-cmd="fight"], .pk-cmd-fight').first().click({ timeout: 5000 }).catch(() => {});
+    await page.locator('.pk-move-btn, [data-pk-move]').first().click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
+  }
+  await expect(box.locator('[data-pk-patch]')).toHaveCount(4, { timeout: 15000 });
+  await expect(box).toContainText('1마리 이어서 만났다');
+  expect((await state(page)).radar).toMatchObject({ key, count: 1, stageId: 'ch03_route_204' });
+  await box.locator('[data-pk-close]').click();
+  await expect(page.locator('[data-pk-facility="radar"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('화면: 잔모래마을에서 오늘의 대량발생을 듣고, 타운맵과 그 길에도 나온다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 12));
+  const rs = save('ch01_sandgem_lab');
+  const today = swarmToday(db, rs, NOON);
+  const name = db.pokedex.species[today.key].nameKo;
+  await mountGame(page, rs);
+  await page.locator('[data-pk-facility="wild_swarm"]').click();
+  await expect(page.locator('[data-pk-modal="swarm"]')).toContainText(today.placeKo);
+  await expect(page.locator('[data-pk-modal="swarm"]')).toContainText(name);
+  await page.locator('[data-pk-modal="swarm"] [data-pk-close]').click();
+  await mountGame(page, save(today.stage.id));
+  await expect(page.locator('.pk-ctrl-road')).toContainText(`${name} 대량발생!`);
+});

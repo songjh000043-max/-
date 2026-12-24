@@ -96,7 +96,9 @@ import {
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
-import { chosenSpot, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
+import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
+import { POKE_RADAR } from './engine/radar.mjs';
+import { dayPart } from './engine/clock.mjs';
 import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
 import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
@@ -111,6 +113,7 @@ import { createBattlezoneFeature } from './ui/battlezone.mjs';
 import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
 import { createWildFeature, noWildKo } from './ui/wild.mjs';
+import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
@@ -1013,7 +1016,8 @@ export async function mount(host, api) {
       noWild: Boolean(stage) && !wildPool(stage).length,
       noSpray: !isRoadStage(stage),
       canSearch: canSearchWild(rs, summary),
-      searchSpotKo: (stage && chosenSpot(db, stage, rs)?.nameKo) || '',
+      searchSpotKo: searchNoteKo(rs, stage),
+      dayKo: dayPart().nameKo,
       searchBlocked: Boolean(stage) && wildBlocked(rs, stage),
       repelRemaining: rs.repelRemaining || 0,
       repelHeld: rs.repelHeld?.left || 0,
@@ -2031,6 +2035,26 @@ export async function mount(host, api) {
     return true;
   }
 
+  /** Under `야생 포켓몬 찾기`: the outbreak here, else the time of day at the spot chosen. */
+  function searchNoteKo(rs, stage) {
+    if (!stage || !wildPool(stage).length) return '';
+    const spot = chosenSpot(db, stage, rs);
+    const swarm = swarmToday(db, rs);
+    if (swarm?.stage.id === stage.id && (!spot || spot.id === swarm.spot)) return `${db.pokedex.species[swarm.key].nameKo} 대량발생!`;
+    return spot ? `${dayPart().nameKo} · ${spot.nameKo}` : '';
+  }
+
+  /** Today's mass outbreak for the rumours of the town map. */
+  function swarmNews(rs) {
+    const at = swarmToday(db, rs);
+    return at && {
+      key: at.key,
+      mapId: world().stageToMapId?.[at.stage.id] || '',
+      here: !rs.currentFlyId && rs.stageId === at.stage.id,
+      textKo: `${at.placeKo}에 ${withJosa(db.pokedex.species[at.key].nameKo, '이', '가')} 잔뜩 나타났다고 한다.`,
+    };
+  }
+
   /** The rest of the way can wait: wild Pokémon are also met while a trainer, a rival or a boss stands ahead. */
   function canSearchWild(rs, { stage, phase }) {
     if (!wildPool(stage).length || rs.currentFlyId) return false;
@@ -2238,7 +2262,7 @@ export async function mount(host, api) {
   }
 
   /** End of a facility battle: the feature takes the result, the story never hears of it. */
-  async function concludeFeatureBattle(feature, res, rs, battle) {
+  async function concludeFeatureBattle(feature, res, rs, battle, result = null) {
     queueExpFollowUps(res, rs);
     rs.activeBattle = null;
     battleSubView = 'root';
@@ -2248,9 +2272,11 @@ export async function mount(host, api) {
     await persist();
     updateHeader();
     busy = false;
-    processPostBattleQueue(() => {
+    const goOn = () => processPostBattleQueue(() => {
       if (!feature.resumeView?.(res.outcome, battle)) renderCurrentView();
     });
+    if (result) showBattleResult(result, goOn);
+    else goOn();
   }
 
   /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
@@ -2653,7 +2679,7 @@ export async function mount(host, api) {
 
       if (res.outcome && res.outcome !== 'ran') countBattles();
       if (feature && res.outcome && (res.outcome !== 'lose' || feature.ownsLoss)) {
-        await concludeFeatureBattle(feature, res, rs, battle);
+        await concludeFeatureBattle(feature, res, rs, battle, result);
         return;
       }
 
@@ -2863,6 +2889,7 @@ export async function mount(host, api) {
           currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
           playerGender: rs.playerGender || 'male',
           leads: getLegendLeads(db, world(), rs, devOn()),
+          swarm: swarmNews(rs),
           onLead: followRumour,
           onFly: async (locId) => {
             if (rs.activeBattle && !rs.activeBattle.outcome) {
@@ -2930,6 +2957,11 @@ export async function mount(host, api) {
             }
             if (slug === 'town-map') {
               openMenu('map');
+              return;
+            }
+            if (slug === POKE_RADAR) {
+              closeModal();
+              features.find((f) => f.kind === 'radar').open();
               return;
             }
             const res = useFieldItem(db, rs, slug, monIdx ?? 0);
@@ -3237,7 +3269,7 @@ export async function mount(host, api) {
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
   };
-  for (const create of [createWildFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
+  for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
     createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;

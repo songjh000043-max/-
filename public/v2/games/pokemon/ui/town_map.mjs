@@ -188,6 +188,7 @@ export function createTownMapView({
   devMode = false,
   onFly,
   leads = [],
+  swarm = null,
   currentStageId = '',
   onLead,
 } = {}) {
@@ -252,7 +253,7 @@ export function createTownMapView({
   const leadRows = new Map();
   const side = h('div', 'pk-tmap-side');
   side.append(infoEl);
-  if (leads.length) side.append(renderLeads());
+  if (leads.length || swarm) side.append(renderLeads());
   if (!devMode) side.append(renderLegend());
   root.append(banner, frame, side);
 
@@ -269,6 +270,16 @@ export function createTownMapView({
     const box = h('section', 'pk-tmap-leads pk-win-box');
     box.setAttribute('aria-label', '신오의 소문');
     box.append(headLine(h('h3', '', '신오의 소문')));
+    if (swarm) {
+      const row = h('div', 'pk-tmap-lead');
+      row.dataset.pkSwarm = swarm.key;
+      const text = h('div', 'pk-tmap-lead-text');
+      text.append(h('strong', '', '오늘의 대량발생'), h('span', '', swarm.textKo));
+      row.append(text);
+      if (swarm.here) row.append(h('span', 'pk-tmap-lead-here', '지금 있는 곳'));
+      leadRows.set(swarm.mapId, [row]);
+      box.append(row);
+    }
     const rank = { open: 0, roaming: 1, locked: 2 };
     for (const lead of [...leads].sort((a, b) => rank[a.state] - rank[b.state])) {
       const row = h('div', `pk-tmap-lead is-${lead.state}`);
@@ -398,6 +409,14 @@ export function createTownMapView({
       zone.setAttribute('aria-label', `${entry.nameKo} · 소문이 있는 곳`);
       const mark = h('span', 'pk-tmap-mark', '?');
       if (devMode) mark.style.pointerEvents = 'none';
+      mark.setAttribute('aria-hidden', 'true');
+      zone.appendChild(mark);
+    }
+
+    if (swarm?.mapId === entry.id && !openLeads.has(entry.id)) {
+      zone.setAttribute('aria-label', `${entry.nameKo} · 대량발생`);
+      const mark = h('span', 'pk-tmap-mark is-swarm', '!');
+      mark.style.pointerEvents = 'none';
       mark.setAttribute('aria-hidden', 'true');
       zone.appendChild(mark);
     }

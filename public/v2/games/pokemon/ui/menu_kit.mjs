@@ -1004,7 +1004,7 @@ export function isUsableItem(db, item) {
   if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
   if (isEvolutionItem(db, item.slug)) return true;
   if (item.slug === 'repel' || item.slug === 'super-repel' || item.slug === 'max-repel') return true;
-  if (item.slug === 'escape-rope' || item.slug === 'explorer-kit' || item.slug === 'town-map') return true;
+  if (item.slug === 'escape-rope' || item.slug === 'explorer-kit' || item.slug === 'town-map' || item.slug === 'poke-radar') return true;
   return false;
 }
 

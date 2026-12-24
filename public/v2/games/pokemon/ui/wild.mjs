@@ -1,6 +1,8 @@
 /** Where to look for wild Pokémon: the spots of a road (`찾을 곳`), and the water and ruins of a town. */
-import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
-import { drawWild, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
+import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
+import { drawWild, swarmToday, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { el, facilityShell, getSpecies, makeImg } from './menus.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
 
 const ANYWHERE = 'all';
@@ -51,9 +53,35 @@ export function createWildFeature(ctx) {
     ctx.startBattle({ ...wildBattleOpts(found), special: { kind: 'wild' } }, { introText: wildIntroKo(found) });
   }
 
+  /** Sandgem Town: the assistant's little sister knows where the outbreak is. */
+  const SISTER_TOWN = 'sandgem';
+  const isSisterTown = (rs) => (rs.currentFlyId ? ctx.world().towns.find((t) => t.mapId === rs.currentFlyId) : getTownForStage(ctx.world(), rs.stageId))?.id === SISTER_TOWN;
+
+  function openSwarm() {
+    const rs = ctx.rs();
+    const at = swarmToday(db, rs);
+    if (!at) return;
+    const sp = getSpecies(db, at.key);
+    const shell = facilityShell(rs, {
+      name: 'swarm',
+      title: '대량발생 소식',
+      who: ['trainers/lass.png', formatStoryText('{assistant}의 여동생', rs, db)],
+      line: `오늘은 ${at.placeKo}에 ${withJosa(sp.nameKo, '이', '가')} 아주 많이 나타났대! 내일이면 다른 곳으로 가 버릴 거야.`,
+      size: 'pk-modal-sm',
+      money: false,
+      onClose: ctx.closeModal,
+    });
+    shell.content.append(el('div', { className: 'pk-win-say pk-pt-win', dataset: { pkSwarm: at.key } }, [
+      makeImg(sp.sprites?.front || `pokemon/front/${at.key}.png`, '', { size: 80, pixel: true }),
+      el('div', {}, [el('strong', { text: sp.nameKo }), el('small', { text: at.placeKo })]),
+    ]));
+    ctx.openModal(shell.backdrop);
+  }
+
   return {
     kind: 'wild',
     quick(rs) {
+      if (isSisterTown(rs) && swarmToday(db, rs)) return [{ id: 'wild_swarm', label: '대량발생 소식', sub: formatStoryText('{assistant}의 여동생', rs, db) }];
       const town = townHere(rs);
       if (town) return townButtons(rs, town);
       const stage = rs.currentFlyId ? null : getStage(db, rs.stageId);
@@ -62,6 +90,10 @@ export function createWildFeature(ctx) {
     opens: (id) => id.startsWith('wild_'),
     open(id) {
       if (ctx.isBusy()) return;
+      if (id === 'wild_swarm') {
+        openSwarm();
+        return;
+      }
       const rs = ctx.rs();
       const town = townHere(rs);
       if (town) {

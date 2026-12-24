@@ -88,7 +88,7 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
 // Town map / Fly
 // ---------------------------------------------------------------------------
 
-export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], currentMapId = null, playerGender = null, devMode = false } = {}) {
+export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], swarm = null, currentMapId = null, playerGender = null, devMode = false } = {}) {
   const flyHm = (getRules(db).hms || []).find((h) => h.id === 'fly');
   const flyUnlocked = devMode || (flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked));
   const visited = toSet(regionState?.visitedFlyIds || regionState?.visitedLocations || regionState?.visitedTowns || regionState?.unlockedFly);
@@ -121,6 +121,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
       devMode,
       onFly,
       leads,
+      swarm,
       currentStageId: regionState?.currentFlyId ? '' : regionState?.stageId,
       onLead,
     })],

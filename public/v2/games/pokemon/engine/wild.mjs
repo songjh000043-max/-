@@ -1,13 +1,17 @@
 /**
  * Wild Pokémon of a place: its grass or cave, the spots beside it, the water (surfing and the three rods).
  * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm? }],
- * pool: [{ key, minLv, maxLv, rate, spot?, championOnly?, daily? }] }` on a stage or a town. An entry without `spot` lives in
- * the place itself; of the `daily` ones a single species is there each day. `targetWins` makes the place a road (wild Pokémon step in between its trainers); without it they are
- * only met by looking for them. Pure ES module, no DOM.
+ * pool: [{ key, minLv, maxLv, rate, spot?, championOnly?, daily? }], swarm?: { key, spot, pool }, radar?: { [spot]: pool } }`
+ * on a stage or a town. `rate` is one number, or `[morning, day, night]`. An entry without `spot` lives in the place itself;
+ * of the `daily` ones a single species is there each day. `swarm.pool` and `radar[spot]` are what a mass outbreak and a
+ * shaking patch of the Poké Radar change: new rows, and rows with a minus rate for what they push out. `targetWins` makes
+ * the place a road (wild Pokémon step in between its trainers); without it they are only met by looking for them.
+ * Pure ES module, no DOM.
  */
+import { dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { createMon } from './pokemon.mjs';
-import { markSeen } from './state.mjs';
+import { hasNationalDex, markSeen } from './state.mjs';
 
 const WATER = { bg: 'bg/water_day.png', enemyGround: 'grounds/water_enemy_day.png', playerGround: 'grounds/water_player_day.png' };
 /** Water spots are the same everywhere, so the data only names them in `entry.spot`. */
@@ -20,21 +24,74 @@ const WATER_SPOTS = Object.freeze({
 export const MAIN_SPOT = 'main';
 
 export const wildPool = (place) => (Array.isArray(place?.encounters?.pool) ? place.encounters.pool : []);
-const spotOf = (entry) => entry.spot || MAIN_SPOT;
+export const spotOf = (entry) => entry.spot || MAIN_SPOT;
+/** `rate` at one time of day (0 morning, 1 day, 2 night). */
+const rateAt = (rate, part) => (Array.isArray(rate) ? rate[part] : rate ?? 1);
+/** The times of day an entry can be met, as indices; null = always. */
+export const partsOf = ({ rate }) => (Array.isArray(rate) && rate.some((r) => !r) ? rate.flatMap((r, i) => (r > 0 ? [i] : [])) : null);
 
-/** Entries that can turn up in this save (species in the game, post-game ones after the Hall of Fame). */
+/** `pool` with the rows of `swap` added: same species = rates added up, minus rows take away. */
+function blend(pool, swap) {
+  const out = pool.map((e) => ({ ...e }));
+  for (const row of swap) {
+    const at = out.find((e) => e.key === row.key && !e.daily && !e.championOnly);
+    if (!at) out.push({ ...row });
+    else {
+      at.rate += row.rate;
+      if (row.rate > 0) Object.assign(at, { minLv: Math.min(at.minLv, row.minLv), maxLv: Math.max(at.maxLv, row.maxLv) });
+    }
+  }
+  return out.filter((e) => e.rate > 0.001);
+}
+
+/** Entries that can turn up in this save at this hour (species in the game, post-game ones after the Hall of Fame). */
 function entriesNow(db, place, rs, now = Date.now()) {
-  const list = wildPool(place).filter((e) => (e.rate ?? 1) > 0 && (!e.championOnly || rs?.championCleared)
-    && (!db?.pokedex || db.pokedex.species[e.key]));
+  const part = dayPartIndex();
+  const inGame = (e) => !db?.pokedex || db.pokedex.species[e.key];
+  const list = wildPool(place).map((e) => ({ ...e, rate: rateAt(e.rate, part) }))
+    .filter((e) => e.rate > 0 && (!e.championOnly || rs?.championCleared) && inGame(e));
   const today = dailyOf(list, now);
-  return list.filter((e) => !e.daily || e === today);
+  const live = list.filter((e) => !e.daily || e === today);
+  const swarm = swarmAt(db, place, rs, now);
+  if (!swarm) return live;
+  const there = (e) => spotOf(e) === swarm.spot;
+  const spot = swarm.spot === MAIN_SPOT ? undefined : swarm.spot;
+  return [...live.filter((e) => !there(e)), ...blend(live.filter(there), swarm.pool).map((e) => ({ ...e, spot }))];
+}
+
+const dayNumber = (now) => Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
+
+/**
+ * Today's mass outbreak: `{ stage, key, spot, placeKo }`, one of the 22 places of Platinum, dealt anew at local midnight.
+ * Null before the National Pokédex.
+ */
+export function swarmToday(db, rs, now = Date.now()) {
+  if (!hasNationalDex(rs, rs?.devMode === true)) return null;
+  const places = (db?.story?.stages || []).filter((s) => s.encounters?.swarm && db.pokedex.species[s.encounters.swarm.key]);
+  if (!places.length) return null;
+  const day = dayNumber(now);
+  // Every place once in a round, in another order each round.
+  const round = Math.floor(day / places.length);
+  let h = 2166136261 ^ round;
+  const order = places.map((s) => {
+    for (const ch of s.id) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+    return [h ^ (h >>> 13), s];
+  }).sort((x, y) => x[0] - y[0]);
+  const stage = order[day % places.length][1];
+  const { key, spot } = stage.encounters.swarm;
+  const placeKo = (spot !== MAIN_SPOT && stage.encounters.spots?.find((s) => s.id === spot)?.nameKo) || stage.locationKo;
+  return { stage, key, spot, placeKo };
+}
+
+/** The outbreak at this very place today: `{ key, spot, pool }`. */
+function swarmAt(db, place, rs, now) {
+  return place?.encounters?.swarm && swarmToday(db, rs, now)?.stage.id === place.id ? place.encounters.swarm : null;
 }
 
 /** The entry of the day; the next one takes its place at local midnight. */
 function dailyOf(list, now) {
   const daily = list.filter((e) => e.daily);
-  const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
-  return daily[day % daily.length] || null;
+  return daily[dayNumber(now) % daily.length] || null;
 }
 
 /** Every spot of a place by its data: `{ id, nameKo, kind: 'walk' | 'surf' | 'rod', bg, enemyGround, playerGround }`. */
@@ -54,12 +111,15 @@ export function spotsOf(place) {
 
 /** The spots of a place for this save: `open`, else why not. Rods not owned yet are left out. */
 export function wildSpots(db, place, rs) {
-  const live = new Set(entriesNow(db, place, rs).map(spotOf));
+  const list = entriesNow(db, place, rs);
+  const live = new Set(list.map(spotOf));
   return spotsOf(place).filter((s) => live.has(s.id) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
     const open = !s.hm || rs?.devMode === true || Boolean(rs?.hms?.includes(s.hm));
     const hmKo = db?.rules?.hms?.find((h) => h.id === s.hm)?.nameKo;
-    const today = entriesNow(db, place, rs).find((e) => e.daily && spotOf(e) === s.id);
-    return { ...s, open, todayKo: today ? `오늘은 ${db.pokedex.species[today.key].nameKo}` : '', lockKo: open ? '' : `${withJosa(hmKo && hmKo !== s.nameKo ? hmKo : '비전기술', '을', '를')} 얻으면 열려요` };
+    const today = list.find((e) => e.daily && spotOf(e) === s.id);
+    const swarm = swarmAt(db, place, rs, Date.now());
+    const ko = (e) => db.pokedex.species[e.key].nameKo;
+    return { ...s, open, todayKo: swarm?.spot === s.id ? `${ko(swarm)} 대량발생` : today ? `오늘은 ${ko(today)}` : '', lockKo: open ? '' : `${withJosa(hmKo && hmKo !== s.nameKo ? hmKo : '비전기술', '을', '를')} 얻으면 열려요` };
   });
 }
 
@@ -86,17 +146,34 @@ export function drawWild(db, place, rs, { spotId = null, rng = Math.random } = {
   const spots = wildSpots(db, place, rs).filter((s) => s.open && (spotId ? s.id === spotId : s.kind === 'walk'));
   if (!spots.length) return null;
   const spot = pickBy(spots, () => 1, rng);
-  const entry = pickBy(entriesNow(db, place, rs).filter((e) => spotOf(e) === spot.id), (e) => e.rate ?? 1, rng);
+  const { key, level } = drawEntry(entriesNow(db, place, rs).filter((e) => spotOf(e) === spot.id), rng);
+  return { mon: wildMon(db, place, rs, spot, key, level), spot };
+}
+
+/** A species and its level out of `pool`, by the rates. */
+function drawEntry(pool, rng) {
+  const entry = pickBy(pool, (e) => e.rate, rng);
   const lo = entry.minLv ?? 2;
   const hi = entry.maxLv ?? lo;
-  const level = lo + Math.floor(rng() * (hi - lo + 1));
-  const mon = createMon(db, entry.key, level, {
+  return { key: entry.key, level: lo + Math.floor(rng() * (hi - lo + 1)) };
+}
+
+/** Same for a shaking patch: a `hard` one also hides what only the Poké Radar finds. */
+export function drawPatch(db, place, rs, spotId, hard, rng = Math.random) {
+  const pool = entriesNow(db, place, rs).filter((e) => spotOf(e) === spotId);
+  const swap = (hard && place.encounters.radar?.[spotId]) || [];
+  return drawEntry(blend(pool, swap.filter((e) => db.pokedex.species[e.key])), rng);
+}
+
+export function wildMon(db, place, rs, spot, key, level, opts = {}) {
+  const mon = createMon(db, key, level, {
     originRegion: 'sinnoh',
     metLocation: (spot.kind === 'walk' && spot.nameKo) || place.locationKo || place.nameKo || '야생',
     metLevel: level,
+    ...opts,
   });
   if (rs) markSeen(rs, mon.key);
-  return { mon, spot };
+  return mon;
 }
 
 /** `createBattle` options of a wild Pokémon found at `spot`. */

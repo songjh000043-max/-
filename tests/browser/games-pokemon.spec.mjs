@@ -2564,7 +2564,7 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   if (await skip.isVisible()) await skip.click(); // the debug state resets the after-clear line index
   await expect(explore).toBeVisible();
   await expect(dialogue).not.toContainText('클리어');
-  await expect(explore).toContainText('자유롭게 둘러보기');
+  await expect(explore).toContainText(/지금은 (아침|낮|밤)/);
   await expect(page.locator('.pk-journey')).not.toContainText('클리어');
   await expect(page.locator('.pk-controls-slot')).not.toContainText('클리어');
 });

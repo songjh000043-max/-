@@ -681,6 +681,7 @@ function markPassedWays(merged) {
 const KEY_GIFTS = {
   'exp-share': 'ch01_sandgem_lab', 'town-map': 'ch02_jubilife', 'old-rod': 'ch02_jubilife', bicycle: 'ch04_galactic_eterna',
   'works-key': 'side_floaroma_meadow', 'vs-seeker': 'ch05_route_206_207', 'good-rod': 'ch06_route_209', 'super-rod': 'pg_fight_area',
+  'poke-radar': 'pg_rowan_lab',
 };
 
 function giveKeyItems(merged) {

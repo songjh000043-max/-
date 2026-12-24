@@ -2,7 +2,8 @@ import { STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
 import { SAFARI_PLACE, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
-import { spotsOf, wildPool } from '../engine/wild.mjs';
+import { MAIN_SPOT, partsOf, spotOf, spotsOf, wildPool } from '../engine/wild.mjs';
+import { DAY_PARTS } from '../engine/clock.mjs';
 import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
 import { HONEY_COMMON, HONEY_MAX_LV, HONEY_MIN_LV, HONEY_RARE, honeyTrees, MUNCHLAX_KEY, MUNCHLAX_TREES } from '../engine/honey.mjs';
 
@@ -21,11 +22,19 @@ function evolutionLine(db, parent, rule) {
   return `진화 · ${parent.nameKo} (${conditions.filter(Boolean).join(' · ')})`;
 }
 
-const levels = (lo, hi) => `(Lv.${lo}${hi === lo ? '' : `~${hi}`})`;
+const levels = (lo, hi, parts = null) => `(Lv.${lo}${hi === lo ? '' : `~${hi}`}${whenKo(parts)})`;
 const WATER_NAMED = 3;
-const widen = (map, id, row, lo, hi) => {
-  const at = map.get(id) || { ...row, lo, hi };
-  map.set(id, { ...at, lo: Math.min(at.lo, lo), hi: Math.max(at.hi, hi) });
+const widen = (map, id, row, lo, hi, parts = null) => {
+  const at = map.get(id) || { ...row, lo, hi, parts };
+  map.set(id, { ...at, lo: Math.min(at.lo, lo), hi: Math.max(at.hi, hi), parts: joinParts(at.parts, parts) });
+};
+
+/** `아침·밤에` for what is not there all day; `parts` = indices of `DAY_PARTS`, null = always. */
+const whenKo = (parts) => (parts ? `, ${parts.map((i) => DAY_PARTS[i].nameKo).join('·')}에만` : '');
+const joinParts = (a, b) => {
+  if (!a || !b) return null;
+  const all = [...new Set([...a, ...b])].sort();
+  return all.length === DAY_PARTS.length ? null : all;
 };
 
 /** Wild Pokémon of every road, cave and waterside: a line for each spot on foot, and one for each way over the water. */
@@ -38,14 +47,15 @@ function addWild(db, add) {
     for (const spot of spotsOf(place)) {
       const rows = new Map();
       for (const e of wildPool(place).filter((x) => (x.spot || 'main') === spot.id)) {
-        widen(rows, `${e.key}|${e.championOnly ? 1 : ''}`, { key: e.key, late: e.championOnly, daily: e.daily }, e.minLv ?? 2, e.maxLv ?? e.minLv ?? 2);
+        widen(rows, `${e.key}|${e.championOnly ? 1 : ''}`, { key: e.key, late: e.championOnly, daily: e.daily }, e.minLv ?? 2, e.maxLv ?? e.minLv ?? 2, partsOf(e));
       }
       if (spot.kind === 'walk') {
         const nameKo = /번도로/.test(spot.nameKo) || spot.nameKo.startsWith(placeKo) || !placeKo ? spot.nameKo : `${placeKo} ${spot.nameKo}`;
         // Two roads of the same name (the two ends of Route 211) share one line.
         for (const r of rows.values()) {
-          widen(walks, `${r.key}|${r.late ? 1 : ''}|${nameKo}`, { key: r.key, textKo: `${r.late ? '챔피언 이후 ' : ''}야생 · ${nameKo}${r.daily ? ' 날마다 바뀜' : ''}` }, r.lo, r.hi);
+          widen(walks, `${r.key}|${r.late ? 1 : ''}|${nameKo}`, { key: r.key, textKo: `${r.late ? '챔피언 이후 ' : ''}야생 · ${nameKo}${r.daily ? ' 날마다 바뀜' : ''}` }, r.lo, r.hi, r.parts);
         }
+        addSpecial(place, spot, nameKo, add);
         continue;
       }
       const way = water.get(spot.id) || { nameKo: spot.nameKo, all: new Set(), keys: new Map() };
@@ -58,7 +68,7 @@ function addWild(db, add) {
       }
     }
   }
-  for (const { key, textKo, lo, hi } of walks.values()) add(key, `${textKo} ${levels(lo, hi)}`);
+  for (const { key, textKo, lo, hi, parts } of walks.values()) add(key, `${textKo} ${levels(lo, hi, parts)}`);
   for (const { nameKo, all, keys } of water.values()) {
     for (const [key, at] of keys) {
       const names = [...at.in];
@@ -67,6 +77,16 @@ function addWild(db, add) {
       add(key, `${nameKo} · ${where} ${levels(at.lo, at.hi)}`);
     }
   }
+}
+
+/** What only a mass outbreak or the Poké Radar brings to a spot. */
+function addSpecial(place, spot, nameKo, add) {
+  const { swarm, radar } = place.encounters;
+  const usual = new Set(wildPool(place).filter((e) => spotOf(e) === spot.id).map((e) => e.key));
+  if ((swarm?.spot || MAIN_SPOT) === spot.id) {
+    for (const r of swarm?.pool || []) if (r.rate > 0) add(r.key, `대량발생 · ${nameKo}, 전국도감을 받은 뒤 ${levels(r.minLv, r.maxLv)}`);
+  }
+  for (const r of radar?.[spot.id] || []) if (r.rate > 0 && !usual.has(r.key)) add(r.key, `포켓트레 · ${nameKo}의 세게 흔들리는 풀숲 ${levels(r.minLv, r.maxLv)}`);
 }
 
 // Only index game data. Roaming progress belongs to the current save.
