@@ -111,6 +111,7 @@
 - 모습(`engine/looks.mjs`, 413): 수치가 같은 모습(암수 그림, 도롱충이 도롱이, 깝질무·트리토돈 바다, 안농 글자, 아르세우스 플레이트)은 `mon.look`과 `pokedex.looks`, 수치가 다른 모습(도롱마담 `413-sandy`·`413-trash`, 로토무, 기라티나 오리진)은 따로 선 종이다. 전국 도감은 번호마다 한 줄이고 다른 모습은 `모습` 칸(`dexLooks`·`seenLooks`)에 모인다. 도롱이는 싸운 바닥으로 바뀌고(`changeCloaks`), 기라티나는 백금옥으로 바뀐다(`settleOrbForm`: 지닌 도구가 바뀔 때, 배틀 끝, 깨어진세계를 나올 때).
 - 열매 밭(`engine/berries.mjs`·`ui/berries.mjs`·`world.berryFields`, 413): 원작 31곳 118그루. 실제 시각으로 자라고 저장은 처음과 다른 흙만 한다. 물뿌리개는 꽃향기마을 꽃집, 비료는 208번도로.
 - 지하통로(`engine/underground.mjs`, 413): 원작 보물 전부와 화석 7종, 구슬 교역. 화석은 무쇠시티 탄갱박물관에서 되살린다(전국도감 뒤에 나오는 화석이 따로 있다).
+- 배우는 기술(413): `tmMoves`는 원본의 전체 목록(예전엔 앞 20개에서 잘려 있었다), 카탈로그는 Pt + 9세대 기술머신. 다시 만들 때는 `.claude/tools/pk/r412/tm_full.cjs`. `eggMoves`는 원작 유전기술이고 `inheritedMoves`(daycare)가 부모에게서 이어 준다(`egg_moves.cjs`).
 - 대습초원의 오늘의 희귀종(`engine/safari.mjs`)은 전국도감 앞뒤로 표가 다르다(`SAFARI_RARES`, `SAFARI_RARES_NATIONAL` = 원작 망원경 표 32칸, 우파·누오는 뺌). 파라스·아라리·캥카·버섯꼬·꼴깍몬·켈리몬은 뒤쪽 표에만 있다.
 - 넣지 않은 것: 더블슬롯(GBA 카트리지).
 
