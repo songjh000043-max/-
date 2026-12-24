@@ -21,6 +21,7 @@ import {
   getUsableEvoTargets,
   healParty,
   learnOrReplaceMove,
+  nextAbility,
   raiseMaxPp,
   resetEvs,
   statNature,
@@ -1345,6 +1346,9 @@ export function settleLoss(db, regionState, battle, world = null) {
   return { ...whiteoutToCenter(db, rs, world), goesOn: false, paid, paidKo };
 }
 
+/** What the Champion gives to whoever takes the League on again and wins. */
+export const LEAGUE_PRIZE = 'ability-patch';
+
 /**
  * Settles a won battle. A chosen trainer, a rematch or a League room taken on again (`battle.meet`) is written down and the
  * story stands still; the last League room is one more entry in the Hall of Fame. Everything else is `advanceStage`.
@@ -1360,7 +1364,8 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
     if (meet.league + 1 < LEAGUE_ROOMS.length) rs.leagueRun = { step: meet.league + 1 };
     else {
       rs.leagueRun = null;
-      res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs) };
+      addBagItem(rs, LEAGUE_PRIZE, 1);
+      res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }] };
     }
   } else recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
   return { ...res, summary: getStageProgressSummary(db, rs) };
@@ -1643,6 +1648,17 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, moveId
     applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
     consumeBagItem(regionState, itemSlug, 1);
     return { ok: true, msg: `${mon.nickname}의 능력이 ${item.nameKo}의 효과로 달라졌다!` };
+  }
+
+  // Ability Capsule / Ability Patch
+  if (item.ability) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    const ability = nextAbility(db, mon, item.ability);
+    if (!ability) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
+    mon.ability = ability;
+    delete mon.hiddenSlot;
+    consumeBagItem(regionState, itemSlug, 1);
+    return { ok: true, msg: `${mon.nickname}의 특성이 ${withJosa(db.abilities?.[ability]?.nameKo || ability, '으로', '로')} 바뀌었다!` };
   }
 
   // Fresh-Start Mochi

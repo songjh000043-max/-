@@ -382,6 +382,38 @@ test('화면: 장막백화점에서 순백떡과 기술머신을 여러 개 산�
   expect(errors).toEqual([]);
 });
 
+test('화면: 특성패치는 누가 어떤 특성이 되는지 보여 주고, 상세 보기에 숨겨진 특성으로 나온다', async ({ page }) => {
+  const { errors, visit, region, fits } = await boot(page);
+  await visit('ch02_jubilife', { bag: { 'ability-patch': 1, 'ability-capsule': 1 } }, [['25', 24], ['92', 24], ['399', 24]]);
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  const bag = page.locator('[data-pk-modal="bag"]');
+  const pick = async (slug) => {
+    await bag.locator(`[data-pk-bag-peek="item:${slug}"]`).click();
+    await bag.getByRole('button', { name: '사용한다' }).click();
+  };
+  const cards = bag.locator('.pk-target-card');
+  await pick('ability-capsule');
+  await expect(cards.nth(0)).toContainText('바꿀 특성이 없어요');
+  await expect(cards.nth(2)).toContainText(/단순 → 천진|천진 → 단순/);
+  await fits('ability-capsule');
+  await page.keyboard.press('Escape');
+  if (!(await bag.isVisible())) await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await pick('ability-patch');
+  await expect(cards.nth(0)).toContainText('정전기 → 피뢰침');
+  await expect(cards.nth(1)).toContainText('바꿀 특성이 없어요');
+  await fits('ability-patch');
+  await cards.nth(0).click();
+  await expect.poll(async () => (await region()).party[0].ability).toBe('lightning-rod');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (let i = 0; i < 3 && await page.locator('.pk-modal').first().isVisible(); i += 1) await page.keyboard.press('Escape');
+  await page.locator('[data-menu="party"]').click();
+  await page.locator('[data-pk-modal="party"] .pk-party-card').first().click();
+  await page.locator('[data-pk-party-detail]').click();
+  await expect(page.locator('.pk-pkd-layer [data-pk-detail="ability"]')).toContainText('숨겨진 특성피뢰침');
+  await fits('ability-detail', null, '.pk-pkd-layer');
+  expect(errors).toEqual([]);
+});
+
 test('화면: 못 만난 포켓몬을 이름으로 찾고, 도구 도감에서 구하는 곳을 본다', async ({ page }) => {
   const { errors, visit, fits } = await boot(page);
   await visit('ch02_jubilife', { pokedexSeen: ['399'], pokedexCaught: [] });

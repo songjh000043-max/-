@@ -961,7 +961,7 @@ export const BP_SHOP = Object.freeze([
   ['power-weight', 16], ['power-bracer', 16], ['power-belt', 16], ['power-lens', 16], ['power-band', 16], ['power-anklet', 16],
   ['toxic-orb', 16], ['flame-orb', 16], ['focus-sash', 32], ['leftovers', 40], ['life-orb', 48],
   ['white-herb', 32], ['power-herb', 32], ['bright-powder', 48], ['focus-band', 48], ['scope-lens', 48], ['muscle-band', 48], ['razor-claw', 48], ['razor-fang', 48],
-  ['choice-band', 48], ['choice-specs', 48], ['choice-scarf', 48], ['rocky-helmet', 48], ['rare-candy', 48],
+  ['choice-band', 48], ['choice-specs', 48], ['choice-scarf', 48], ['rocky-helmet', 48], ['rare-candy', 48], ['ability-patch', 64],
 ]);
 
 export function buyWithBp(db, rs, slug) {

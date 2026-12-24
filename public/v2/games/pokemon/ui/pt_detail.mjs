@@ -4,7 +4,7 @@ import { EV_STAT_MAX, EV_TOTAL_MAX, IV_MAX, giveHeldItem, takeHeldItem, toggleMo
 import { settleOrbForm } from '../engine/gifts.mjs';
 import { UNOWN, lookKo } from '../engine/looks.mjs';
 import { getLearnablePastMoves, remindMove, withJosa } from '../engine/story.mjs';
-import { statNature } from '../engine/pokemon.mjs';
+import { isHiddenAbility, statNature } from '../engine/pokemon.mjs';
 import { RIBBONS, ribbonsOf } from '../engine/resort.mjs';
 import {
   MARK_KO,
@@ -406,7 +406,7 @@ export function renderPokemonDetail(db, regionState, mon, {
     el('div', { className: 'pk-mdv-col' }, [
       statCard(db, mon),
       el('div', { className: 'pk-mdv-card is-ability', dataset: { pkDetail: 'ability', pkPart: 'ability' } }, [
-        el('div', { className: 'pk-mdv-abil' }, [el('span', { text: '특성' }), el('strong', { text: ability?.nameKo || abilitySlug || '-' })]),
+        el('div', { className: 'pk-mdv-abil' }, [el('span', { text: isHiddenAbility(db, mon) ? '숨겨진 특성' : '특성' }), el('strong', { text: ability?.nameKo || abilitySlug || '-' })]),
         ability?.descKo ? el('p', { text: ability.descKo }) : null,
       ]),
       section('moves', '배운 기술', canDrag ? el('span', { className: 'pk-mdv-hint', text: '끌어서 순서 바꾸기' }) : null, [

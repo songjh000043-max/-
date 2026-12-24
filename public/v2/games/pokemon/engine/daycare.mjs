@@ -6,7 +6,7 @@
  * Developer mode never uses the Day Care: deposits / withdrawals are refused and ticks do nothing.
  */
 
-import { applyLevelUpStatsAndMoves, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
+import { applyLevelUpStatsAndMoves, createMon, expForLevel, isHiddenAbility, learnOrReplaceMove } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
 import { createEmptyDaycare, PARTY_CAPACITY, STAT_KEYS, storeMonInPC } from './state.mjs';
@@ -223,6 +223,20 @@ function randomNature(db, rng) {
 /** The parent the baby's species comes from: the mother, or the one beside a Ditto. */
 const parentOfKind = (parents) => (parents.some(isDitto) ? parents.find((p) => !isDitto(p)) : parents.find((p) => p.gender === 'f'));
 
+/** Chance that the baby gets the ability slot of that parent: hidden, or one of the usual two. */
+const HIDDEN_PASS = 0.6;
+const SLOT_PASS = 0.8;
+
+/** `'hidden'`, 0 or 1 = the slot handed on by the parent that decides the species, null = left to chance (one of the usual ones). */
+function inheritedSlot(db, parents, rng) {
+  const parent = parentOfKind(parents);
+  if (!parent) return null;
+  if (isHiddenAbility(db, parent)) return rng() < HIDDEN_PASS ? 'hidden' : null;
+  const own = speciesOf(db, parent.key)?.abilities || [];
+  const slot = own.indexOf(parent.ability);
+  return own.length < 2 || slot < 0 ? null : rng() < SLOT_PASS ? slot : 1 - slot;
+}
+
 /**
  * Moves the baby is born with on top of its own: level-up moves both parents know, then its egg moves
  * (`species.eggMoves`, Platinum's lists) one of them knows, and Volt Tackle when a parent holds the Light Ball.
@@ -261,6 +275,7 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
   const nature = everstone.length
     ? everstone[randInt(rng, everstone.length)].nature
     : randomNature(db, rng);
+  const abilitySlot = inheritedSlot(db, parents, rng);
   const steps = eggStepsFor(db, eggSpeciesKey);
   return {
     uid: makeEggUid(),
@@ -285,6 +300,7 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     // The one that decides the species hands on its look (Burmy's cloak, Shellos' sea).
     ...(parentOfKind(parents)?.look ? { look: parentOfKind(parents).look } : {}),
     eggMoves: inheritedMoves(db, parents, eggSpeciesKey),
+    ...(abilitySlot == null ? {} : { abilitySlot }),
     originRegion: 'sinnoh',
     metLocation: '키우미집',
     metLevel: 1,
@@ -355,6 +371,11 @@ function hatchEgg(db, rs, egg, makeMon) {
     happiness: 120,
   });
   if (!mon) return null;
+  const sp = speciesOf(db, key);
+  if (egg.abilitySlot === 'hidden') {
+    if (sp?.hiddenAbility) mon.ability = sp.hiddenAbility;
+    else mon.hiddenSlot = true;
+  } else if (sp?.abilities?.[egg.abilitySlot]) mon.ability = sp.abilities[egg.abilitySlot];
   // `eggMove`: eggs laid before every egg move was handed on. With four moves the first one makes room.
   for (const slug of [...(egg.eggMoves || []), egg.eggMove]) {
     if (!db?.moves?.[slug] || mon.moves.some((m) => m.slug === slug)) continue;

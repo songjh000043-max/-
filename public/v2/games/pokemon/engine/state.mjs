@@ -244,6 +244,7 @@ function normalizeMonMeta(mon) {
   if (typeof mon.look !== 'string' || !mon.look) delete mon.look;
   if (typeof mon.nickname === 'string') mon.nickname = mon.nickname.replace(FORM_NAME, '$1');
   if (typeof mon.mint !== 'string' || !mon.mint) delete mon.mint;
+  if (mon.hiddenSlot !== true) delete mon.hiddenSlot;
   if (mon.ot !== undefined && !(isObject(mon.ot) && mon.ot.name)) delete mon.ot;
   return mon;
 }
