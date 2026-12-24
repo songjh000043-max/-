@@ -146,6 +146,7 @@ test('대습초원: 구역마다 뽑히는 종·비율·레벨이 원작 표와 
   expect(safari.SAFARI_ZONES.map(asTable)).toEqual([Z12, Z12, Z34, Z34, Z56, Z56]);
   expect(Object.fromEntries(Object.entries(safari.SAFARI_WATER).map(([k, rows]) => [k, asTable(rows)]))).toEqual(WATER);
   expect([...safari.SAFARI_RARES].sort()).toEqual(['114', '193', '357', '451', '453', '455']); // the lookout list without Wooper and Quagsire
+  expect(Object.fromEntries(safari.SAFARI_RARES_NATIONAL)).toEqual({ 46: 2, 102: 2, 114: 1, 115: 2, 193: 1, 285: 2, 316: 2, 352: 2, 357: 1, 451: 5, 452: 2, 453: 4, 454: 1, 455: 3 }); // after the National Pokédex, Quagsire's 2 left out
   const rs = save('ch07_pastoria_galactic', 'ch07_pastoria_gym', { money: 5000 });
   safari.enterSafari(rs);
   rs.safari.dailyRareByZone = ['451', '453', '455', '451', '453', '455'];
@@ -194,6 +195,8 @@ test('대습초원 서식지 줄: 종마다 장소·구역·레벨이 한 줄씩
   ]);
   expect(rows.filter((r) => r.when)).toHaveLength(3);
   expect(rows.find((r) => r.key === '455')).toMatchObject({ rare: true, zones: [1, 2, 3, 4, 5, 6], minLv: 27, maxLv: 30 });
+  expect(rows.find((r) => r.key === '455').national).toBeUndefined();
+  expect(rows.find((r) => r.key === '46')).toMatchObject({ rare: true, national: true, zones: [1, 2, 3, 4, 5, 6] });
   expect(rows.find((r) => r.key === '339')).toMatchObject({ spot: 'good', minLv: 10, maxLv: 25 });
 });
 

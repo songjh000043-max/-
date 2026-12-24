@@ -1,4 +1,4 @@
-/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종. 데이터·그림·진화·새 특성과 기술의 효과. */
+/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종, 전국도감 뒤 대습초원의 10종. 데이터·그림·진화·새 특성과 기술의 효과. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, computeDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -25,15 +25,17 @@ const RADAR = `
   니드런♀ 니드리나 니드퀸 니드런♂ 니드리노 니드킹 콘팡 도나리 망키 성원숭 야돈 야도란 파오리 두두 두트리오 질퍽이 슬리프 슬리퍼 크랩 킹크랩 찌리리공 붐볼 탕구리 텅구리 시라소몬 홍수몬 쁘사이저 켄타로스 꼬리선 다꼬리 네이티 네이티오 메리프 보송송 전룡 통통코
   두코 솜솜코 해너츠 해루미 야도킹 마자용 노고치 블루 그랑블루 코산호 딜리버드 코코리 코리갑 노라키 루브도 배루키 카포에라 밀탱크 애버라스 데기라스 마기라스 포챠나 지그제구리 직구리 테일로 스왈로 게을로 발바로 게을킹 토중몬 아이스크 껍질몬 소곤룡 노공룡 폭음룡
   마크탕 하리뭉 에나비 델케티 가보리 갱도라 보스로라 썬더라이 썬더볼트 코터스 피그점프 피그킹 얼루기 오뚝군 점토도리 마자 아공이 쉘곤 보만다 메탕 메탕구 메타그로스`.trim().split(/\s+/);
+const MARSH = '파라스 파라섹트 아라리 나시 캥카 버섯꼬 버섯모 꼴깍몬 꿀꺽몬 켈리몬'.split(' ');
+const ADDED = [...NEW, ...RADAR, ...MARSH];
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
 test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
   expect([NEW.length, RADAR.length]).toEqual([70, 93]);
-  expect([...NEW, ...RADAR].filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(396);
+  expect(ADDED.filter((n) => !byName[n])).toEqual([]);
+  expect(Object.keys(species)).toHaveLength(406);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   const fields = Object.keys(species[25]);
-  for (const name of [...NEW, ...RADAR]) {
+  for (const name of ADDED) {
     const sp = byName[name];
     expect(Object.keys(sp), name).toEqual(fields);
     expect(db.pokedex.trainerSpecies[sp.key], name).toBeUndefined();
@@ -89,6 +91,16 @@ test('진화 전부: 원작 레벨과 돌, 통신교환 종은 다른 통신교�
   }
 });
 
+test('대습초원의 새 종: 파라섹트·버섯모·꿀꺽몬은 레벨로, 나시는 리프의돌로 진화하고 챔피언로드의 무길이 파라섹트를 데리고 있다', () => {
+  for (const [from, lv, to] of [['파라스', 24, '파라섹트'], ['버섯꼬', 23, '버섯모'], ['꼴깍몬', 26, '꿀꺽몬']]) {
+    const goes = (level) => getLevelUpEvolutionCandidates(db, { key: byName[from].key, level, moves: [] }, { hour: 12 }).map((x) => x.toKey);
+    expect([goes(lv - 1), goes(lv)], from).toEqual([[], [byName[to].key]]);
+  }
+  expect(getUsableEvoTargets(db, createMon(db, byName['아라리'].key, 30), 'leaf-stone').map((t) => t.toKey)).toEqual([byName['나시'].key]);
+  const party = db.story.stages.find((s) => s.id === 'pg_victory_road_marley').trainers.find((t) => t.id === 'veteran_terrell').party;
+  expect(party.map((m) => [species[m.key].nameKo, m.level])).toEqual([['파라섹트', 53], ['코뿌리', 54], ['마그마', 55]]);
+});
+
 test('알: 새 종은 자기 계열의 첫 모습으로 태어나고 네오비트는 두 종을 반반 낳는다', () => {
   const pair = (mother, father = mother) => ({ slots: [{ mon: createMon(db, mother, 30, { gender: 'f' }) }, { mon: createMon(db, father, 30, { gender: 'm' }) }], egg: null, stepCounter: 0 });
   for (const [from, egg] of [['피죤투', '구구'], ['아르코', '뚜벅쵸'], ['왕구리', '발챙이'], ['킹드라', '쏘드라'], ['망나뇽', '미뇽'], ['씨카이저', '대굴레오'], ['깨비드릴조', '깨비참'], ['또도가스', '또가스'], ['시라칸', '시라칸']]) {
@@ -120,7 +132,7 @@ test('메타몽을 맡기면 무성별도 알을 낳고, 메타몽끼리와 알�
 
 test('시작의방은 새 종을 세지 않아 이미 열린 저장이 그대로 열려 있다', () => {
   const later = new Set(db.pokedex.arceusExempt);
-  expect(new Set([...NEW, ...RADAR].map((n) => byName[n].key))).toEqual(later);
+  expect(new Set(ADDED.map((n) => byName[n].key))).toEqual(later);
   const before = Object.keys(species).filter((k) => !later.has(k) && k !== '493');
   expect(arceusLock(db, { pokedexCaught: before })).toBe('');
   expect(arceusLock(db, { pokedexCaught: [...later] })).toContain('(0/225종)');
@@ -208,6 +220,28 @@ test('조가비갑옷은 급소를 막고, 스킬링크는 다섯 번, 까칠한
   expect(rough.A.hp).toBe(400);
   rough.use(0);
   expect(rough.A.hp).toBe(350);
+});
+
+test('포자는 닿은 상대를 잠듦·마비·독으로, 포이즌힐은 독으로 회복, 변색은 맞은 기술의 타입으로', () => {
+  const touched = (roll, me = {}) => { const d = duel({ moves: ['tackle', 'water-gun'], ...me }, { ability: 'effect-spore' }); d.use(me.far ? 1 : 0, roll); return d.A.status; };
+  expect([touched(0.05), touched(0.15), touched(0.25), touched(0.35)]).toEqual(['slp', 'par', 'psn', null]);
+  expect([touched(0.15, { key: '43' }), touched(0.15, { far: true })]).toEqual([null, null]);
+  for (const status of ['psn', 'tox']) {
+    const d = duel({ ability: 'poison-heal', status, hp: 200 }, {});
+    d.use();
+    expect([d.A.hp, d.A.status], status).toEqual([250, status]);
+    expect(d.log.join()).toContain('포이즌힐로 체력을 회복했다!');
+  }
+  const d = duel({ moves: ['water-gun', 'thunder-shock', 'growl'] }, { ability: 'color-change' });
+  d.use(2);
+  expect(d.foe.volatile.typeOverride).toBeNull();
+  d.use(0);
+  expect(d.foe.volatile.typeOverride).toEqual(['water']);
+  expect(d.log.join()).toContain('변색으로 물 타입이 되었다!');
+  d.log.length = 0;
+  d.use(1);
+  expect(d.log.join()).toContain('효과가 굉장했다!');
+  expect(d.foe.volatile.typeOverride).toEqual(['electric']);
 });
 
 test('예민해지기: 다음 턴의 공격만 급소에 맞는다', () => {
@@ -417,10 +451,10 @@ test('바꿔치기는 도구를 맞바꾸고, 자기장조작은 플러스·마�
 const PORT = process.env.PK_PORT || '4173';
 const SHOTS = process.env.PK_SHOTS_DIR;
 
-test('화면: 앞·뒤·아이콘 70종이 모두 그려지고 전국도감이 금방 열린다', async ({ page }) => {
+test('화면: 새 종의 앞·뒤·아이콘이 모두 그려지고 전국도감이 금방 열린다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`http://127.0.0.1:${PORT}/v2/games/pokemon/data/regions.json`);
-  const keys = NEW.map((n) => byName[n].key);
+  const keys = ADDED.map((n) => byName[n].key);
   const out = await page.evaluate(async (list) => {
     const root = '/v2/games/pokemon/';
     const [{ getPokemonSprite }, dexUi, { createEmptyRegionState }, { ensureMenuStyles }] = await Promise.all([
@@ -452,7 +486,7 @@ test('화면: 앞·뒤·아이콘 70종이 모두 그려지고 전국도감이 �
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(396);
+  expect(out.rows).toBe(406);
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);
