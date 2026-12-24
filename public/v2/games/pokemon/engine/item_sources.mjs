@@ -6,6 +6,7 @@ import { berryFieldLines } from './berries.mjs';
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
 import { BP_SHOP } from './frontier.mjs';
 import { BONUS_HIDDEN_ITEMS } from './finds.mjs';
+import { gameCornerLines } from './game_corner.mjs';
 import { GRACIDEA } from './gifts.mjs';
 import { HONEY_COMMON, HONEY_PRICE, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from './honey.mjs';
 import { withJosa } from './josa.mjs';
@@ -164,6 +165,7 @@ function buildIndex(db) {
     for (const slug of flowerStock(db)) add(slug, `${townOf('flower')} 플라워숍 · ${won(db.items[slug].buyPrice)}`);
     for (const slug of FREE_BERRIES) add(slug, `${townOf('flower')} 플라워숍의 오늘의 무료 열매`);
   }
+  if (townOf('game_corner')) for (const [slug, line] of gameCornerLines()) add(slug, line);
   add('honey', `꽃향기의 꽃밭 꿀 가게 · ${won(HONEY_PRICE)}`);
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
   addPickup(db, add);
