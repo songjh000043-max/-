@@ -143,9 +143,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
 
     await open(page, { stageId: 'ch07_route_214_213', cleared: true, hms: ['rock-smash', 'cut', 'surf'], stageProgress: { dialogueIdx: 100, trainerIdx: 6, afterDialogueIdx: 100 }, collectedItems: ['route_214_f2', 'route_214_f3', 'route_214_f4', 'route_214_f5'], collectedHiddenItems: ['route_214_h1', 'route_214_h2', 'route_214_h3'] });
     await expect(page.locator('.pk-road-collect')).toHaveText(/^찾은 도구 7\/\d+$/);
-    // Wide: the last two of each kind found. Narrow: only what is still there.
-    await expect(page.locator('.pk-ctrl-road .pk-road-item.is-got').filter({ visible: true })).toHaveCount(width > 1000 ? 4 : 0);
-    await expect(page.locator('.pk-ctrl-road .pk-road-item.is-missing').filter({ visible: true })).toHaveCount(2);
+    await expect(page.locator('.pk-ctrl-road .pk-road-item')).toHaveCount(0); // three buttons fill the line
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-road-${width}.png` });
     await page.locator('.pk-road-collect').click();

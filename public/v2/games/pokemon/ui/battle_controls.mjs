@@ -642,7 +642,8 @@ function renderRouteControls(ctx) {
   // A battle in the middle of town: its Pokémon Center is a few steps away.
   if (ctx.noWild && ctx.canCenter && !facilities.includes('center')) facilities.unshift('center');
   const badge = collectibleBadge(ctx);
-  const chips = itemChips(ctx.collectibles, { recent: 2 });
+  // Three buttons fill the line: the items stay in the list their count opens.
+  const chips = facilities.length > 2 ? null : itemChips(ctx.collectibles, { recent: 2 });
   const search = ctx.canSearch && main.opens === 'trainer';
   const spray = ctx.noWild || ctx.noSpray ? null : spraySwitch(ctx);
 
