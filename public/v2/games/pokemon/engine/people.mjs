@@ -2,7 +2,7 @@
  * People of Sinnoh (`world.people`): the ones in the houses and on the roads who hand something over, swap a
  * Pokémon or have a small job every day. Pure, no DOM. What was received is kept in `rs.people`.
  *
- * kinds: `gift` (once) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards)
+ * kinds: `gift` (once; `appKo` = a gadget instead of items) · `shop` (sells `stock`) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards)
  *        `press` (bring the wanted species) · `level` (bring the level of the day) · `lottery` · `size` (a bigger
  *        Remoraid) · `julia` (a ribbon for every weekday) · `footstep` (what a Pokémon thinks, a ribbon for a true friend)
  */
@@ -72,6 +72,7 @@ export function personState(rs, p, stamp = peopleStamp()) {
     if (p.kind === 'trade') return fit(rs).some((m) => String(m.key) === p.want) ? 'new' : 'wait';
     return needMet(rs, p) ? 'new' : 'wait';
   }
+  if (p.kind === 'shop') return 'shop';
   if (p.kind === 'daily') return today ? 'done' : needMet(rs, p) ? 'new' : 'wait';
   if (p.kind === 'lottery') return today ? 'done' : 'new';
   if (p.kind === 'shards') return !s.done.includes(p.id) || rs?.bag?.['star-piece'] > 0 ? 'new' : 'wait';
@@ -300,6 +301,7 @@ export function peopleItemLines(db) {
     const where = p.placeKo.startsWith(at) ? p.placeKo : `${at} ${p.placeKo}`;
     const who = `${where}의 ${p.nameKo}`;
     if (p.kind === 'gift' || p.kind === 'shards') for (const { slug, qty } of p.items) out.push([slug, `${withJosa(who, '이', '가')} 줘요${many(qty)}`]);
+    if (p.kind === 'shop') for (const slug of p.stock) out.push([slug, `${where} · ${db.items[slug].buyPrice.toLocaleString('ko-KR')}원`]);
     if (p.kind === 'daily') for (const slug of p.pool) out.push([slug, `${withJosa(who, '이', '가')} 매일 하나 골라 줘요${many(p.qty)}`]);
     if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요`]);
     if (p.kind === 'level') for (const slug of p.rewards) out.push([slug, `${who}에게 그날 말한 레벨의 포켓몬을 보여 주면 차례대로 줘요`]);
