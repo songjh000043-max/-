@@ -1,0 +1,532 @@
+/** 지닌 도구와 열매: 배틀 효과, 야생이 지닌 도구, 픽업, PP 업·비드로·노력치 열매, 알 유전, 조각 기술가르침, 윌마. */
+import { test, expect } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon, giveWildItem, healParty, learnOrReplaceMove } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { createBattle, rollPickup, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import * as B from '../../public/v2/games/pokemon/engine/battleground.mjs';
+import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+import { collectDaycareEgg } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+
+const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
+const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, GAME)));
+const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const data = json('battleground');
+const ROAD = 'ch02_route_203';
+const mon = (key, level, more = {}) => Object.assign(createMon(db, key, level, { shiny: false, nature: 'hardy', ability: 'pressure' }), more);
+const region = (party, extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, stageId: ROAD, money: 1000, party, ...extra });
+const move = (slug, pp = 40) => ({ slug, pp, maxPp: pp });
+
+/** Every roll gives `value`: 0.5 = no crit, no side effect, the middle damage. */
+function dice(value, run) {
+  const real = Math.random;
+  Math.random = () => value;
+  try { return run(); } finally { Math.random = real; }
+}
+/** One turn, ours first. `me` / `foe` are laid over plain Lv.50 snorlaxes. */
+function turn({ me = {}, foe = {}, use = 'splash', reply = 'splash', roll = 0.5, before = null, kind = 'wild' }) {
+  return dice(roll, () => {
+    const mine = mon(me.key || '143', me.level || 50, { moves: [move(use)], ...me });
+    const theirs = mon(foe.key || '143', foe.level || 50, { moves: [move(reply)], ...foe });
+    const rs = region([mine]);
+    const battle = createBattle(db, kind === 'wild'
+      ? { kind: 'wild', wildMon: theirs, catchable: true, canRun: true, stageId: ROAD, regionState: rs }
+      : { kind: 'trainer', enemyTrainer: { titleKo: '반바지꼬마', nameKo: '용태', prizeMult: 1, party: [{ key: '143', level: 50 }] }, stageId: ROAD, regionState: rs });
+    const [a, b] = [battle.playerSide.team[0], battle.enemySide.team[0]];
+    if (kind !== 'wild') Object.assign(b, { ability: 'pressure', moves: [move(reply)], heldItem: null, ...foe });
+    if (!me.stats) a.stats.spe = 500;
+    before?.(battle, a, b);
+    const res = stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs);
+    return { rs, battle, a, b, lost: b.maxHp - b.hp, hurt: a.maxHp - a.hp, text: res.events.map((e) => e.text || '').join('\n'), events: res.events };
+  });
+}
+
+/* ---------------------------- data ---------------------------- */
+
+test('도구 자료: 그림·이름·설명이 있고, 지닌 도구와 기술 이름이 모두 실제로 있다', () => {
+  expect(Object.keys(db.items)).toHaveLength(313);
+  for (const [slug, item] of Object.entries(db.items)) {
+    expect(Boolean(item.nameKo && item.effectKo && item.pocket && item.category), slug).toBe(true);
+    if (item.icon) expect(existsSync(new URL(`assets/${item.icon}`, GAME)), slug).toBe(true);
+  }
+  let holders = 0;
+  for (const sp of Object.values(db.pokedex.species)) {
+    if (!sp.heldItems) continue;
+    holders += 1;
+    for (const slug of Object.values(sp.heldItems)) expect(Boolean(db.items[slug]), `${sp.nameKo} ${slug}`).toBe(true);
+  }
+  expect(holders).toBe(182);
+  for (const slug of [...db.rules.pickup.common, ...db.rules.pickup.rare]) {
+    expect(Boolean(db.items[slug] || (slug.startsWith('tm-') && machineCatalog(db).has(slug.slice(3)))), slug).toBe(true);
+  }
+});
+
+/* ---------------------------- wild ---------------------------- */
+
+test('야생이 지닌 도구: 절반은 흔한 것, 스무 번에 한 번은 귀한 것, 복안이 앞에 서면 60과 20', () => {
+  const odds = (key, party = []) => {
+    const n = {};
+    for (let i = 0; i < 100; i += 1) {
+      const m = giveWildItem(db, mon(key, 20), { party }, () => i / 100);
+      n[m.heldItem || 'none'] = (n[m.heldItem || 'none'] || 0) + 1;
+    }
+    return n;
+  };
+  const both = Object.values(db.pokedex.species).find((s) => s.heldItems?.common && s.heldItems.rare && s.heldItems.common !== s.heldItems.rare);
+  const { common, rare } = both.heldItems;
+  expect(odds(both.key)).toEqual({ none: 45, [common]: 50, [rare]: 5 });
+  const eyes = mon('193', 30, { ability: 'compound-eyes' });
+  expect(odds(both.key, [eyes])).toEqual({ none: 20, [common]: 60, [rare]: 20 });
+  expect(odds(both.key, [{ isEgg: true }, eyes])).toEqual({ none: 20, [common]: 60, [rare]: 20 });
+  expect(odds('446')).toEqual({ leftovers: 100 });
+  expect(odds('403')).toEqual({ none: 100 });
+  expect(giveWildItem(db, mon('446', 20, { heldItem: 'oran-berry' }), {}, () => 0).heldItem).toBe('oran-berry');
+});
+
+test('야생이 지닌 도구는 잡으면 그대로 따라오고, 도둑질로 얻으면 남는다', () => {
+  dice(0, () => {
+    const rs = region([mon('143', 50)], { bag: { 'master-ball': 1 } });
+    const battle = createBattle(db, { kind: 'wild', wildMon: mon('446', 10, { heldItem: 'leftovers' }), catchable: true, stageId: ROAD, regionState: rs });
+    stepBattle(db, battle, { type: 'ball', itemSlug: 'master-ball' }, rs);
+    expect(battle.outcome).toBe('caught');
+    expect(rs.party[1]).toMatchObject({ key: '446', heldItem: 'leftovers' });
+  });
+  const stolen = turn({ use: 'thief', foe: { heldItem: 'leftovers', hp: 1 } });
+  expect(stolen.battle.outcome).toBe('win');
+  expect(stolen.rs.party[0].heldItem).toBe('leftovers');
+  // Already holding something: Thief takes nothing.
+  const full = turn({ use: 'thief', me: { heldItem: 'black-belt' }, foe: { heldItem: 'leftovers', hp: 1 } });
+  expect([full.rs.party[0].heldItem, full.rs.bag.leftovers]).toEqual(['black-belt', undefined]);
+  // A trainer's item goes back when the battle is over.
+  const fair = turn({ kind: 'trainer', use: 'thief', foe: { heldItem: 'leftovers', hp: 1 } });
+  expect(fair.battle.outcome).toBe('win');
+  expect(fair.rs.party[0].heldItem || null).toBeNull();
+});
+
+/* ---------------------------- battle ---------------------------- */
+
+test('위력을 올리는 도구: 힘의머리띠·박식안경·전용 도구·메트로놈', () => {
+  const base = (use, item, me = {}, foe = {}) => turn({ use, me: { ...me, heldItem: item }, foe: { ...foe, maxHp: 9999, hp: 9999 } }).lost;
+  const ratio = (use, item, me, foe) => base(use, item, me, foe) / base(use, null, me, foe);
+  expect(ratio('body-slam', 'muscle-band')).toBeCloseTo(1.1, 1);
+  expect(ratio('body-slam', 'wise-glasses')).toBe(1);
+  expect(ratio('surf', 'wise-glasses')).toBeCloseTo(1.1, 1);
+  expect(ratio('thunderbolt', 'light-ball', { key: '25', level: 100 })).toBeCloseTo(2, 1);
+  expect(ratio('thunderbolt', 'light-ball', { key: '26' })).toBe(1);
+  expect(ratio('earthquake', 'thick-club', { key: '105' })).toBeCloseTo(2, 1);
+  const beat = turn({ use: 'body-slam', me: { heldItem: 'metronome' }, foe: { maxHp: 9999, hp: 9999 } });
+  const first = beat.lost;
+  dice(0.5, () => stepBattle(db, beat.battle, { type: 'move', moveIdx: 0 }, beat.rs));
+  expect((beat.b.maxHp - beat.b.hp - first) / first).toBeCloseTo(1.2, 1);
+});
+
+test('타입 반감 열매는 그 타입의 효과가 굉장한 공격을 한 번 반으로 줄이고 없어진다', () => {
+  const hit = (heldItem) => turn({ use: 'close-combat', foe: { heldItem, maxHp: 9999, hp: 9999 } });
+  const plain = hit(null);
+  const eaten = hit('chople-berry');
+  expect(eaten.lost / plain.lost).toBeCloseTo(0.5, 1);
+  expect(eaten.b.heldItem || null).toBeNull();
+  expect(hit('occa-berry').lost).toBe(plain.lost);
+  expect(hit('occa-berry').b.heldItem).toBe('occa-berry');
+  // Not super effective: only Chilan (normal) works anyway.
+  const slam = (heldItem) => turn({ use: 'body-slam', foe: { heldItem, maxHp: 9999, hp: 9999 } }).lost;
+  expect(slam('chilan-berry') / slam(null)).toBeCloseTo(0.5, 1);
+});
+
+test('위기 때 먹는 열매: 1/4에서 능력이 오르고, 먹보는 절반에서 먹는다', () => {
+  const at = (heldItem, share, ability = 'pressure') => {
+    const t = turn({ me: { heldItem, ability }, before: (_, a) => { a.hp = Math.floor(a.maxHp * share); } });
+    return { up: t.battle.playerSide.stages, left: t.a.heldItem || null, hp: t.a.hp / t.a.maxHp };
+  };
+  for (const [slug, stat] of [['liechi-berry', 'atk'], ['ganlon-berry', 'def'], ['salac-berry', 'spe'], ['petaya-berry', 'spa'], ['apicot-berry', 'spd']]) {
+    expect(at(slug, 0.24), slug).toMatchObject({ up: { [stat]: 1 }, left: null });
+    expect(at(slug, 0.4), slug).toMatchObject({ up: { [stat]: 0 }, left: slug });
+    expect(at(slug, 0.4, 'gluttony'), slug).toMatchObject({ up: { [stat]: 1 }, left: null });
+  }
+  // A third of the HP back.
+  expect(at('figy-berry', 0.24).hp).toBeCloseTo(0.24 + 1 / 3, 1);
+});
+
+test('싫어하는 맛의 열매를 먹으면 혼란에 빠진다', () => {
+  const eat = (nature) => turn({ me: { heldItem: 'figy-berry', nature }, before: (_, a) => { a.hp = Math.floor(a.maxHp / 5); } });
+  expect(eat('modest').text).toContain('싫어하는 맛');
+  expect(eat('modest').battle.playerSide.volatile.confusion).toBeGreaterThan(0);
+  expect(eat('adamant').text).not.toContain('싫어하는 맛');
+});
+
+test('허브·머리띠·끈: 떨어진 능력, 도발, 헤롱헤롱, 버티기, 도망', () => {
+  const herb = turn({ me: { heldItem: 'white-herb' }, reply: 'growl' });
+  expect([herb.battle.playerSide.stages.atk, herb.a.heldItem || null]).toEqual([0, null]);
+  const mind = turn({ me: { heldItem: 'mental-herb' }, use: 'tackle', reply: 'taunt' });
+  expect([mind.battle.playerSide.volatile.taunt || 0, mind.a.heldItem || null]).toEqual([0, null]);
+  const knot = turn({ me: { heldItem: 'destiny-knot', gender: 'M' }, foe: { gender: 'F' }, reply: 'attract' });
+  expect([Boolean(knot.battle.playerSide.volatile.attract), Boolean(knot.battle.enemySide.volatile.attract)]).toEqual([true, true]);
+  const power = turn({ me: { heldItem: 'power-herb' }, use: 'solar-beam', foe: { maxHp: 9999, hp: 9999 } });
+  expect(power.lost).toBeGreaterThan(0);
+  expect(power.a.heldItem || null).toBeNull();
+  const band = (roll) => turn({ me: { heldItem: 'focus-band', hp: 20 }, reply: 'close-combat', foe: { level: 100 }, roll }).a.hp;
+  expect(band(0.05)).toBe(1);
+  expect(band(0.5)).toBe(0);
+  dice(0.99, () => {
+    const rs = region([mon('143', 5, { heldItem: 'smoke-ball' })]);
+    const battle = createBattle(db, { kind: 'wild', wildMon: mon('445', 90), catchable: true, canRun: true, stageId: ROAD, regionState: rs });
+    battle.playerSide.team[0].stats.spe = 1;
+    stepBattle(db, battle, { type: 'run' }, rs);
+    expect(battle.outcome).toBe('ran');
+  });
+});
+
+test('날씨 바위는 8턴, 빛의점토도 8턴, 큰뿌리는 1.3배로 빨아들인다', () => {
+  // The turn it is set in already counts once.
+  const sky = (heldItem) => turn({ use: 'rain-dance', me: { heldItem } }).battle.weatherTurns;
+  expect(sky('damp-rock') - sky(null)).toBe(3);
+  expect(sky('heat-rock')).toBe(sky(null));
+  const wall = (heldItem) => turn({ use: 'reflect', me: { heldItem } }).battle.playerSide.screens.reflect;
+  expect(wall('light-clay') - wall(null)).toBe(3);
+  const drink = (heldItem) => turn({ use: 'giga-drain', me: { heldItem }, foe: { maxHp: 9999, hp: 9999 }, before: (_, a) => { a.hp = 1; } }).a.hp - 1;
+  expect(drink('big-root') / drink(null)).toBeCloseTo(1.3, 1);
+});
+
+test('검은진흙·끈적끈적바늘·검은철구', () => {
+  const end = (heldItem, key = '143') => { const t = turn({ me: { heldItem, key }, before: (_, a) => { a.hp = Math.floor(a.maxHp / 2); } }); return (t.a.hp - Math.floor(t.a.maxHp / 2)) / t.a.maxHp; };
+  expect(end('black-sludge')).toBeCloseTo(-1 / 8, 1);
+  expect(end('black-sludge', '89')).toBeCloseTo(1 / 16, 1);
+  expect(end('sticky-barb')).toBeCloseTo(-1 / 8, 1);
+  const ground = (heldItem) => turn({ use: 'earthquake', foe: { key: '227', heldItem, maxHp: 9999, hp: 9999 } }).lost;
+  expect(ground(null)).toBe(0);
+  expect(ground('iron-ball')).toBeGreaterThan(0);
+});
+
+test('내던지기의 위력은 던진 도구를 따른다', () => {
+  const fling = (heldItem) => turn({ use: 'fling', me: { heldItem }, foe: { maxHp: 9999, hp: 9999 } });
+  expect(db.items['iron-ball'].numbers.fling_power).toBe(130);
+  expect(fling('iron-ball').lost / fling('leftovers').lost).toBeGreaterThan(9);
+  expect(fling('flame-orb').b.status).toBe('brn');
+  expect(fling('kings-rock').a.heldItem || null).toBeNull();
+});
+
+test('스킬스왑은 특성을 서로 바꾼다', () => {
+  const t = turn({ use: 'skill-swap', me: { ability: 'levitate' }, foe: { ability: 'intimidate' } });
+  expect([t.a.ability, t.b.ability]).toEqual(['intimidate', 'levitate']);
+});
+
+/* ---------------------------- after the battle ---------------------------- */
+
+test('픽업: 10레벨마다 한 칸씩 좋아지는 표에서 열 번에 한 번, 빈손일 때만 줍는다', () => {
+  const table = db.rules.pickup;
+  const all = (lv) => Array.from({ length: 100 }, (_, i) => rollPickup(table, lv, i));
+  const count = (lv, slug) => all(lv).filter((s) => s === slug).length;
+  expect(count(1, 'potion')).toBe(30);
+  expect(count(1, 'antidote')).toBe(10);
+  expect(all(100)).not.toContain('potion');
+  for (const lv of [1, 10, 11, 55, 100]) expect(all(lv).every((s) => typeof s === 'string'), lv).toBe(true);
+  const win = (me, roll) => turn({ use: 'thunderbolt', me: { ability: 'pickup', ...me }, foe: { hp: 1, level: 3 }, roll });
+  const found = win({}, 0.05);
+  expect(found.battle.outcome).toBe('win');
+  expect(found.rs.party[0].heldItem).toBe(rollPickup(table, 50, 5));
+  expect(win({}, 0.5).rs.party[0].heldItem || null).toBeNull();
+  expect(win({ heldItem: 'black-belt' }, 0.05).rs.party[0].heldItem).toBe('black-belt');
+  expect(win({ ability: 'pressure' }, 0.05).rs.party[0].heldItem || null).toBeNull();
+});
+
+/* ---------------------------- bag ---------------------------- */
+
+test('PP 업·PP 맥스: 기술마다 세 번까지, 저장·배틀·회복 뒤에도 남는다', () => {
+  const m = mon('143', 50, { moves: [move('body-slam', 15), move('rest', 5)] });
+  const rs = region([m], { bag: { 'pp-up': 5, 'pp-max': 2 } });
+  for (const max of [18, 21, 24]) {
+    expect(story.useFieldItem(db, rs, 'pp-up', 0, 0).ok).toBe(true);
+    expect(m.moves[0].maxPp).toBe(max);
+  }
+  expect(story.useFieldItem(db, rs, 'pp-up', 0, 0).ok).toBe(false);
+  expect(story.useFieldItem(db, rs, 'pp-up', 0).ok).toBe(false);
+  expect(rs.bag['pp-up']).toBe(2);
+  expect(story.useFieldItem(db, rs, 'pp-max', 0, 1).ok).toBe(true);
+  expect(m.moves[1]).toMatchObject({ pp: 8, maxPp: 8, ppUps: 3 });
+  const kept = normalizeRegionState(JSON.parse(JSON.stringify(rs))).party[0];
+  expect(kept.moves[0]).toMatchObject({ maxPp: 24, ppUps: 3 });
+  dice(0.5, () => {
+    const battle = createBattle(db, { kind: 'wild', wildMon: mon('143', 50, { moves: [move('splash')] }), catchable: true, stageId: ROAD, regionState: rs });
+    stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs);
+  });
+  expect(rs.party[0].moves[0]).toMatchObject({ maxPp: 24, ppUps: 3 });
+  expect(rs.party[0].moves[0].pp).toBeLessThan(24);
+  healParty(rs);
+  expect(rs.party[0].moves[0].pp).toBe(24);
+  // A new move starts from its own PP.
+  learnOrReplaceMove(db, rs.party[0], 'surf', 0);
+  expect(rs.party[0].moves[0]).toMatchObject({ slug: 'surf', maxPp: db.moves.surf.pp });
+  expect(rs.party[0].moves[0].ppUps || 0).toBe(0);
+});
+
+test('노력치를 낮추는 열매: 10 줄고 더 친해진다', () => {
+  for (const [slug, stat] of [['pomeg-berry', 'hp'], ['kelpsy-berry', 'atk'], ['qualot-berry', 'def'], ['hondew-berry', 'spa'], ['grepa-berry', 'spd'], ['tamato-berry', 'spe']]) {
+    const m = mon('143', 50, { happiness: 70 });
+    m.evs[stat] = 14;
+    const rs = region([m], { bag: { [slug]: 4 } });
+    story.useFieldItem(db, rs, slug, 0);
+    expect([m.evs[stat], m.happiness], slug).toEqual([4, 80]);
+    story.useFieldItem(db, rs, slug, 0);
+    expect([m.evs[stat], m.happiness], slug).toEqual([0, 90]);
+    m.happiness = 255;
+    expect(story.useFieldItem(db, rs, slug, 0).ok, slug).toBe(false);
+    expect(rs.bag[slug]).toBe(2);
+  }
+});
+
+test('비드로: 그 길에서 만날 야생의 수가 줄거나 늘고, 없어지지 않는다', () => {
+  const rs = region([mon('143', 50)], { bag: { 'white-flute': 1, 'black-flute': 1 }, stageProgress: { dialogueIdx: 99, trainerIdx: 0, wildSteps: 0, wildNeed: 4 } });
+  expect(story.useFieldItem(db, rs, 'black-flute')).toMatchObject({ ok: true });
+  expect(rs.stageProgress.wildNeed).toBe(2);
+  expect(story.useFieldItem(db, rs, 'black-flute').ok).toBe(false);
+  expect(story.useFieldItem(db, rs, 'white-flute').ok).toBe(true);
+  expect(rs.stageProgress.wildNeed).toBe(6);
+  expect(rs.bag).toMatchObject({ 'white-flute': 1, 'black-flute': 1 });
+});
+
+/* ---------------------------- eggs ---------------------------- */
+
+test('알 유전: 변함없는돌은 성격을 늘, 빨간실은 개체값 다섯, 파워류는 그 능력을 물려준다', () => {
+  const parent = (key, gender, heldItem, nature, iv) => mon(key, 40, { gender, heldItem, nature, ivs: { hp: iv, atk: iv, def: iv, spa: iv, spd: iv, spe: iv } });
+  const eggs = (a, b, baby = '399') => Array.from({ length: 40 }, () => {
+    const rs = region([mon('143', 50)]);
+    rs.daycare = { slots: [{ mon: a, startLevel: 40 }, { mon: b, startLevel: 40 }], egg: { speciesKey: baby } };
+    return collectDaycareEgg(db, rs).egg;
+  });
+  const pair = (x, y) => eggs(parent('399', 'F', x, 'adamant', 31), parent('399', 'M', y, 'timid', 31));
+  expect(pair('everstone', null).every((e) => e.nature === 'adamant')).toBe(true);
+  const nature = new Set(pair('everstone', 'everstone').map((e) => e.nature));
+  expect([...nature].sort()).toEqual(['adamant', 'timid']);
+  const passed = (e) => Object.values(e.ivs).filter((n) => n === 31).length;
+  expect(Math.min(...pair('destiny-knot', null).map(passed))).toBeGreaterThanOrEqual(5);
+  expect(Math.min(...pair(null, null).map(passed))).toBeGreaterThanOrEqual(3);
+  const power = eggs(parent('399', 'F', 'power-anklet', 'hardy', 31), parent('399', 'M', null, 'hardy', 0));
+  expect(power.every((e) => e.ivs.spe === 31)).toBe(true);
+  const volt = eggs(parent('25', 'F', 'light-ball', 'hardy', 1), parent('25', 'M', null, 'hardy', 1), '172');
+  expect(volt.every((e) => e.eggMove === 'volt-tackle')).toBe(true);
+});
+
+/* ---------------------------- tutors ---------------------------- */
+
+test('조각 기술가르침: 세 곳의 목록과 값, 배우면 조각이 줄어든다', () => {
+  const places = ['route_212', 'survival_area', 'snowpoint_city'];
+  expect(places.map((p) => Object.keys(data.shardTutors[p]).length)).toEqual([12, 16, 8]);
+  for (const p of places) {
+    for (const [slug, price] of Object.entries(data.shardTutors[p])) {
+      expect(Boolean(db.moves[slug]), slug).toBe(true);
+      expect(Object.values(price).reduce((a, b) => a + b, 0), slug).toBe(8);
+      expect(Object.values(db.pokedex.species).some((s) => s.ptTutor?.includes(slug)), slug).toBe(true);
+    }
+  }
+  expect(data.shardTutors.route_212['icy-wind']).toEqual({ blue: 6, green: 2 });
+  expect(B.shardTable(db, data, 'route_212').tutor['icy-wind']).toBeTruthy();
+  // The café tutor's own moves can be paid in shards too, and keep their three other prices.
+  const cafe = B.shardTable(db, data, 'survival_area').tutor;
+  for (const [slug, offer] of Object.entries(data.tutor)) {
+    expect(Boolean(cafe[slug]), slug).toBe(true);
+    expect(offer).toMatchObject({ bp: expect.any(Number), scales: expect.any(Number), sphere: expect.any(Array) });
+  }
+});
+
+test('윌마: 최고로 친한 드래곤타입만 용성군을 배운다', () => {
+  const dragon = mon('445', 60, { happiness: 255, moves: [move('splash')] });
+  expect(B.checkWilma(db, dragon).ok).toBe(true);
+  expect(B.checkWilma(db, mon('445', 60, { happiness: 254 })).label).toContain('덜 친해요');
+  expect(B.checkWilma(db, mon('143', 60, { happiness: 255 })).label).toContain('드래곤타입');
+  expect(B.teachWilma(db, dragon).ok).toBe(true);
+  expect(dragon.moves.some((m) => m.slug === 'draco-meteor')).toBe(true);
+  expect(B.checkWilma(db, dragon).ok).toBe(false);
+  const meteor = turn({ use: 'draco-meteor', me: { key: '445' }, foe: { maxHp: 9999, hp: 9999 } });
+  expect(meteor.battle.playerSide.stages.spa).toBe(-2);
+});
+
+test('더한 기술머신은 사고 가르칠 수 있다', () => {
+  const cat = machineCatalog(db);
+  for (const slug of ['focus-punch', 'focus-blast', 'poison-jab', 'dragon-pulse', 'stone-edge', 'calm-mind', 'skill-swap', 'recycle', 'gyro-ball', 'dark-pulse', 'overheat', 'trick-room', 'explosion', 'rock-polish', 'snowscape', 'dragon-claw']) {
+    expect(cat.has(slug), slug).toBe(true);
+    expect(Object.values(db.pokedex.species).some((s) => s.tmMoves?.includes(slug)), slug).toBe(true);
+  }
+});
+
+test('도구 도감: 야생이 지닌 도구와 픽업이 얻는 곳에 나온다', () => {
+  const lines = (slug) => itemSources(db, slug).join('\n');
+  expect(lines('tiny-mushroom')).toContain('야생 파라스가 자주 지니고 있어요');
+  expect(lines('light-ball')).toContain('야생 피카츄가 가끔 지니고 있어요');
+  expect(lines('white-herb')).toContain('픽업');
+  expect(lines('figy-berry')).toContain('B1F');
+});
+
+/* ---------------------------- screens ---------------------------- */
+
+async function boot(page) {
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('favicon.ico')) errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) errors.push(`${r.status()} ${r.url()}`); });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${test.info().project.use.baseURL || `http://127.0.0.1:${process.env.PK_PORT || '4173'}`}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host" data-game="pokemon"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), {
+      user: { isAdmin: false },
+      store: { key: 'dc-game:pokemon:helditems-test', set() {} },
+      points: { balance: () => 50, spend: () => true, onChange: () => () => {} },
+    });
+  });
+  const visit = (stageId, extra = {}, party = [['391', 24]]) => page.evaluate(async ([id, more, mons]) => {
+    const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, {
+      started: true, stageId: id, activeBattle: null, bag: {}, money: 5000, giftsClaimed: ['togepi_egg', 'riolu_egg'],
+      completedStages: debug.getDb().story.stages.filter((s) => !s.postgame && s.type !== 'league').map((s) => s.id),
+      stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, wildBossDone: true },
+      party: mons.map(([key, level]) => make(debug.getDb(), key, level, { shiny: false })), ...more,
+    });
+    await debug.setState(save);
+  }, [stageId, extra, party]);
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  /** The four sizes: nothing sideways, nothing cut, 40 px targets; pictures when PK_SHOTS_DIR is set. */
+  const fits = async (name, keep = null, area = '.pk-modal') => {
+    for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      if (keep) await page.locator(keep).first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(80);
+      const bad = await page.evaluate((sel) => {
+        const out = [];
+        const over = document.documentElement.scrollWidth - innerWidth;
+        if (over > 0) out.push(`page +${over}`);
+        for (const n of document.querySelector(sel).querySelectorAll('*')) {
+          const r = n.getBoundingClientRect();
+          if (!r.width || n.closest('[aria-hidden="true"]')) continue;
+          if (r.right > innerWidth + 0.5 || r.left < -0.5) out.push(`${n.className} ${r.left}~${r.right}`);
+          const target = n.matches('[type="checkbox"]') ? n.closest('label').getBoundingClientRect() : r;
+          if (n.matches('button, select, input') && !n.matches('.pk-close-btn') && target.height < 39.5) out.push(`${n.textContent || n.className} h${r.height}`);
+          if (n.matches('button:not(:has(.pk-dexx-cursor))') && n.scrollWidth > n.clientWidth + 1) out.push(`${n.textContent} clipped`);
+        }
+        return out;
+      }, area);
+      expect(bad, `${name} ${width}`).toEqual([]);
+      if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}-${width}.png` });
+    }
+    if (process.env.PK_SHOTS_DIR) {
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}-dark.png` });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+  };
+  return { errors, visit, region, fits };
+}
+
+test('화면: PP 업은 기술을 골라 쓰고, 다 올린 기술은 고를 수 없다', async ({ page }) => {
+  const { errors, visit, region: now, fits } = await boot(page);
+  await visit(ROAD, { bag: { 'pp-up': 4, 'pomeg-berry': 3, 'cheri-berry': 2, 'white-flute': 1, 'razz-berry': 1 } }, [['445', 60], ['143', 40]]);
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  const bag = page.locator('.pk-modal');
+  const pick = async (tab, slug) => {
+    await bag.locator(`[data-pk-bag-tab="${tab}"]`).click();
+    await bag.locator(`[data-pk-bag-peek="item:${slug}"]`).click();
+  };
+  await pick('medicine', 'pp-up');
+  await fits('bag-ppup');
+  await bag.locator('[data-pk-bag-act="use"]').click();
+  await bag.locator('.pk-ptc').first().click();
+  await expect(bag.locator('[data-pk-pp-up="0"]')).toBeVisible();
+  await fits('bag-ppup-moves');
+  const before = (await now()).party[0].moves[0].maxPp;
+  await bag.locator('[data-pk-pp-up="0"]').click();
+  await expect.poll(async () => (await now()).party[0].moves[0].ppUps).toBe(1);
+  expect((await now()).party[0].moves[0].maxPp).toBeGreaterThan(before);
+  for (const n of [2, 3]) {
+    if (!(await bag.locator('.pk-ptc').first().isVisible())) {
+      await pick('medicine', 'pp-up');
+      await bag.locator('[data-pk-bag-act="use"]').click();
+    }
+    await bag.locator('.pk-ptc').first().click();
+    await bag.locator('[data-pk-pp-up="0"]').click();
+    await expect.poll(async () => (await now()).party[0].moves[0].ppUps).toBe(n);
+  }
+  if (!(await bag.locator('.pk-ptc').first().isVisible())) {
+    await pick('medicine', 'pp-up');
+    await bag.locator('[data-pk-bag-act="use"]').click();
+  }
+  await bag.locator('.pk-ptc').first().click();
+  await expect(bag.locator('[data-pk-pp-up="0"]')).toBeDisabled();
+  await expect(bag.locator('[data-pk-pp-up="1"]')).toBeEnabled();
+  expect((await now()).bag['pp-up']).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 노력치 열매와 재료 열매, 비드로는 가방에서 쓸 수 있는 만큼만 보인다', async ({ page }) => {
+  const { errors, visit, region: now, fits } = await boot(page);
+  await visit(ROAD, { bag: { 'pomeg-berry': 3, 'razz-berry': 1, 'occa-berry': 2, 'white-flute': 1 }, stageProgress: { dialogueIdx: 99, trainerIdx: 0, wildSteps: 0, wildNeed: 4 } }, [['445', 60], ['143', 40]]);
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  const bag = page.locator('.pk-modal');
+  await bag.locator('[data-pk-bag-tab="berries"]').click();
+  await fits('bag-berries');
+  await bag.locator('[data-pk-bag-peek="item:razz-berry"]').click();
+  await expect(bag.locator('[data-pk-bag-act="give"]')).toBeVisible();
+  await expect(bag.locator('[data-pk-bag-act="use"]')).toHaveCount(0);
+  await bag.locator('[data-pk-bag-act="cancel"]').click();
+  await bag.locator('[data-pk-bag-peek="item:pomeg-berry"]').click();
+  await bag.locator('[data-pk-bag-act="use"]').click();
+  await fits('bag-pomeg');
+  await bag.locator('.pk-ptc').first().click();
+  await expect.poll(async () => (await now()).bag['pomeg-berry']).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', async ({ page }) => {
+  const { errors, visit, region: now, fits } = await boot(page);
+  const shards = { 'red-shard': 9, 'blue-shard': 9, 'yellow-shard': 9, 'green-shard': 9 };
+  await visit('rt_route_212', { bag: shards }, [['448', 50], ['445', 60]]);
+  await page.locator('[data-pk-facility="shard_tutor_212"], [data-pk-quick="shard_tutor_212"]').first().click();
+  const modal = page.locator('.pk-modal');
+  await expect(modal.locator('[data-bg-have="shard"]')).toContainText('빨강 9');
+  await fits('tutor-212');
+  await page.keyboard.press('Escape');
+  await visit('ch06_route_210_215', { bag: {} }, [['445', 60], ['143', 60]]);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    save.regions.sinnoh.party[0].happiness = 255;
+    await window.__pkDebug.setState(save);
+  });
+  await page.locator('[data-pk-facility="wilma"], [data-pk-quick="wilma"]').first().click();
+  await expect(modal).toContainText('윌마 할머니');
+  await expect(modal).toContainText('드래곤타입이 아니에요');
+  await fits('wilma');
+  expect((await now()).party[0].moves.some((m) => m.slug === 'draco-meteor')).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 도감의 그 종과 도구 도감에 야생이 지닌 도구가 나온다', async ({ page }) => {
+  const { errors, visit, fits } = await boot(page);
+  await visit('ch02_jubilife', { pokedexSeen: ['25', '446'], pokedexCaught: ['25'] });
+  await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
+  const search = page.locator('.pk-dexx-win input[type="search"]');
+  await search.fill('피카츄');
+  await page.locator('[data-pk-dex-key="25"]').click();
+  await expect(page.locator('[data-pk-dex-hold="oran-berry"]')).toContainText('자주 지니고 있어요');
+  await expect(page.locator('[data-pk-dex-hold="light-ball"]')).toContainText('가끔 지니고 있어요');
+  await fits('dex-hold', '[data-pk-dex-hold="light-ball"]');
+  // Not caught yet: nothing told.
+  await search.fill('먹고자');
+  await page.locator('[data-pk-dex-key="446"]').click();
+  await expect(page.locator('[data-pk-dex-hold]')).toHaveCount(0);
+  await page.locator('[data-pk-dex-kind="item"]').click();
+  await page.getByLabel('도구 검색').fill('전기구슬');
+  await page.locator('[data-pk-dex-item="light-ball"]').click();
+  await expect(page.locator('[data-pk-item-sources]')).toContainText('야생 피카츄');
+  await fits('itemdex-hold');
+  expect(errors).toEqual([]);
+});

@@ -140,12 +140,42 @@ function buildMoveSlot(db, slug) {
   };
 }
 
+export const PP_UPS_MAX = 3;
+
+/** PP Up on one move slot: a fifth of the move's own PP each, three times at most. Returns what was added to the maximum. */
+export function raiseMaxPp(db, slot, ups = 1) {
+  const base = db?.moves?.[slot?.slug]?.pp ?? 0;
+  const had = slot?.ppUps || 0;
+  const now = Math.min(PP_UPS_MAX, had + ups);
+  const add = Math.floor(base / 5) * (now - had);
+  if (!(add > 0)) return 0;
+  slot.ppUps = now;
+  slot.maxPp += add;
+  slot.pp += add;
+  return add;
+}
+
+/** Items wild Pokémon carry: half of them the common one, one in twenty the rare one (Compound Eyes in front: 60 / 20). */
+export function giveWildItem(db, mon, rs, rng = Math.random) {
+  const held = getSpecies(db, mon?.key)?.heldItems;
+  if (!held || mon.heldItem) return mon;
+  const { common, rare } = held;
+  if (common && common === rare) mon.heldItem = common;
+  else {
+    const eyes = rs?.party?.find((m) => m && !m.isEgg)?.ability === 'compound-eyes';
+    const roll = rng() * 100;
+    const [none, usual] = eyes ? [20, 80] : [45, 95];
+    mon.heldItem = (roll < none ? null : roll < usual ? common : rare) || null;
+  }
+  return mon;
+}
+
 function pickInitialMoves(db, species, level, customMoves) {
   if (Array.isArray(customMoves) && customMoves.length > 0) {
     return customMoves.slice(0, 4).map((m) => {
       if (typeof m === 'string') return buildMoveSlot(db, m);
       const maxPp = m.maxPp ?? db?.moves?.[m.slug]?.pp ?? 35;
-      return { slug: m.slug, pp: m.pp ?? maxPp, maxPp };
+      return { slug: m.slug, pp: m.pp ?? maxPp, maxPp, ...(m.ppUps ? { ppUps: m.ppUps } : {}) };
     });
   }
   const learnset = (species?.levelUpMoves || [])

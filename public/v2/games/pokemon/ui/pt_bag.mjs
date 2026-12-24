@@ -3,6 +3,7 @@
 import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
+import { PP_UPS_MAX } from '../engine/pokemon.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
 import {
   CATEGORY_KO,
@@ -10,6 +11,7 @@ import {
   el,
   itemImg,
   getItem,
+  getMove,
   getRules,
   getTypeKo,
   monName,
@@ -188,7 +190,7 @@ const bagLastRow = {};
 
 /**
  * @param {object} options
- *   onUseItem(slug, partyIdx|null, mon|null, { recent }?)  uses an item
+ *   onUseItem(slug, partyIdx|null, mon|null, { recent, moveIdx }?)  uses an item (`moveIdx`: the move for a PP Up)
  *   onTeachMove(moveSlug, partyIdx)                         teaches a TM
  *   onChange()                                              saves after an item was given to a Pokémon (without it `건네준다` is hidden)
  *   recentOpen                                              opens the target choice of the last used item right away
@@ -518,7 +520,23 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
         },
       };
     }
-    const hint = getTargetHint(db, mon, getItem(db, slug), regionState);
+    const item = getItem(db, slug);
+    const hint = getTargetHint(db, mon, item, regionState);
+    // PP Up: which of its moves.
+    if (item.ppUp) {
+      return { ok: hint.ok, label: hint.label, run: (ev) => {
+        menu = openPtMenu({
+          host: modal.panel,
+          anchor: ev.currentTarget,
+          label: `${withJosa(item.nameKo, '을', '를')} 쓸 기술`,
+          rows: [...mon.moves.map((m, moveIdx) => [`${getMove(db, m.slug)?.nameKo || m.slug} ${m.maxPp}${(m.ppUps || 0) < PP_UPS_MAX ? '' : ' (최대)'}`, {
+            disabled: (m.ppUps || 0) >= PP_UPS_MAX || (getMove(db, m.slug)?.pp || 0) < 5,
+            dataset: { pkPpUp: moveIdx },
+            onClick: () => onUseItem(slug, idx, mon, { recent: Boolean(recent), moveIdx }),
+          }]), ['그만두다', { dataset: { pkPpUp: 'cancel' } }]],
+        });
+      } };
+    }
     // The HP numbers are already on the card.
     return { ok: hint.ok, label: hint.label.startsWith('HP ') ? '' : hint.label, run: () => onUseItem(slug, idx, mon, recent ? { recent: true } : undefined) };
   }

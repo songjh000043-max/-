@@ -4,7 +4,7 @@
  * It sits in an import cycle with state.mjs, so state / battle imports are used inside functions only.
  */
 import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
-import { createMon } from './pokemon.mjs';
+import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
 import { markCaught, markSeen } from './state.mjs';
@@ -240,7 +240,7 @@ export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot
   }
   const [key, , lo, hi] = row;
   const level = lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
-  return { ok: true, spot, mon: createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level }) };
+  return { ok: true, spot, mon: giveWildItem(db, createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level }), rs) };
 }
 
 /** Second-floor binoculars: three random areas and their rare Pokémon of the day. */

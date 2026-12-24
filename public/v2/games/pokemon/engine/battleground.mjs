@@ -3,7 +3,7 @@
  * Pure functions, no DOM; state lives in `rs.battleground`. `data` = data/battleground.json (teams, tutor table).
  */
 import { markSeen } from './state.mjs';
-import { healParty } from './pokemon.mjs';
+import { healParty, learnOrReplaceMove } from './pokemon.mjs';
 import { PAY_BP, buildSetMon } from './frontier.mjs';
 import { safariDateStamp } from './safari.mjs';
 import { SPHERE_NAMES, paySpheres, sphereTotal } from './underground.mjs';
@@ -142,7 +142,65 @@ export function finishBattle(rs, battle, outcome, now = Date.now()) {
 /* Advanced move tutor                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Three ways to pay (see `PAY_BP` in frontier.mjs); `labelKo(offer)` = the price on the button. */
+/** Colour shards: `offer.shards` = `{ red?, blue?, yellow?, green? }`. */
+export const SHARD_COLORS = Object.freeze(['red', 'blue', 'yellow', 'green']);
+export const SHARD_NAMES = Object.freeze({ red: '빨강', blue: '파랑', yellow: '노랑', green: '초록' });
+const shardRows = (offer) => SHARD_COLORS.map((c) => [c, offer.shards?.[c] || 0]).filter(([, n]) => n);
+export const shardCount = (rs, color) => Number(rs.bag?.[`${color}-shard`] || 0);
+export const PAY_SHARD = Object.freeze({
+  nameKo: '조각', shortKo: '조각이 부족해요.', labelKo: (o) => shardRows(o).map(([c, n]) => `${SHARD_NAMES[c]} ${n}`).join(' · '),
+  price: (o) => shardRows(o).reduce((sum, [, n]) => sum + n, 0),
+  // Counted as "price minus what is missing", so colours never stand in for each other.
+  have: (rs, o) => shardRows(o).reduce((sum, [c, n]) => sum + Math.min(n, shardCount(rs, c)), 0),
+  pay: (rs, o) => {
+    for (const [c, n] of shardRows(o)) {
+      const left = shardCount(rs, c) - n;
+      if (left > 0) rs.bag[`${c}-shard`] = left;
+      else delete rs.bag[`${c}-shard`];
+    }
+  },
+});
+
+/** Platinum's shard tutors: `[stage, town name]`; their moves and prices are in `data.shardTutors`. */
+export const SHARD_HOUSES = Object.freeze({
+  shard_tutor_212: { place: 'route_212', stageId: 'rt_route_212', placeKo: '212번도로' },
+  shard_tutor_snowpoint: { place: 'snowpoint_city', townId: 'snowpoint', placeKo: '선단시티' },
+});
+const SPHERE_SHARD = { red: 'red', blue: 'blue', green: 'green', diamond: 'yellow', pearl: 'yellow' };
+
+/**
+ * The tutor table of a shard house in the form `tutorMoves` reads. The Survival Area's own moves can be paid
+ * with eight shards of one colour as well; where Platinum has a price, that one counts.
+ */
+export function shardTable(db, data, place) {
+  const tutor = {};
+  const species = Object.values(db.pokedex.species);
+  if (place === 'survival_area') {
+    for (const [slug, t] of Object.entries(data.tutor)) tutor[slug] = { shards: { [SPHERE_SHARD[t.sphere[0]]]: 8 }, also: t.also };
+  }
+  for (const [slug, shards] of Object.entries(data.shardTutors[place])) {
+    const taught = species.filter((sp) => sp.ptTutor?.includes(slug)).map((sp) => String(sp.key));
+    tutor[slug] = { shards, also: [...taught, ...(tutor[slug]?.also || [])] };
+  }
+  return { tutor };
+}
+
+/** Grandma Wilma on Route 210: Draco Meteor for a Dragon type that trusts its trainer completely. */
+export const WILMA_MOVE = 'draco-meteor';
+export function checkWilma(db, mon) {
+  if (!mon || mon.isEgg) return { ok: false, label: '알이에요' };
+  if (!db.pokedex.species[mon.key]?.types.includes('dragon')) return { ok: false, label: '드래곤타입이 아니에요' };
+  if (mon.moves.some((m) => m.slug === WILMA_MOVE)) return { ok: false, label: '이미 배웠어요' };
+  return (mon.happiness ?? 70) >= 255 ? { ok: true, label: db.moves[WILMA_MOVE].nameKo } : { ok: false, label: '아직 덜 친해요' };
+}
+
+export function teachWilma(db, mon, slot = null) {
+  const check = checkWilma(db, mon);
+  if (!check.ok) return { ok: false, reason: check.label };
+  return learnOrReplaceMove(db, mon, WILMA_MOVE, slot);
+}
+
+/** Four ways to pay (see `PAY_BP` in frontier.mjs); `labelKo(offer)` = the price on the button. */
 export const COINS = Object.freeze({
   // Looked up when used: this module and frontier.mjs load in a circle through state.mjs.
   bp: {
@@ -161,4 +219,5 @@ export const COINS = Object.freeze({
       if (rs.bag['heart-scale'] <= 0) delete rs.bag['heart-scale'];
     },
   },
+  shard: PAY_SHARD,
 });
