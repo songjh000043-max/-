@@ -47,6 +47,12 @@ export const SAFARI_SPOTS = Object.freeze([
 
 /** Yanma, Skorupi, Croagunk, Carnivine, Tropius, Tangela: one per area, dealt anew every day. */
 export const SAFARI_RARES = Object.freeze(['193', '451', '453', '455', '357', '114']);
+/** The list that takes over with the National Pokédex, `[species key, how often Platinum's own list has it]` (Quagsire, always here, left out). */
+export const SAFARI_RARES_NATIONAL = Object.freeze([
+  ['451', 5], ['453', 4], ['455', 3], ['46', 2], ['102', 2], ['115', 2], ['285', 2], ['316', 2], ['352', 2], ['452', 2],
+  ['114', 1], ['193', 1], ['357', 1], ['454', 1],
+]);
+const ALL_RARES = Object.freeze([...new Set([...SAFARI_RARES, ...SAFARI_RARES_NATIONAL.map(([key]) => key)])]);
 
 /** Levels of the two Wooper slots it stands in for, by area. */
 const RARE_LEVELS = [[28, 30], [28, 30], [28, 29], [28, 29], [27, 28], [27, 28]];
@@ -56,8 +62,8 @@ const rateAt = (rate, part) => (Array.isArray(rate) ? rate[part] : rate);
 const partsOf = (rate) => DAY_PARTS.map((_, i) => i).filter((i) => rateAt(rate, i) > 0);
 
 /**
- * Where each species lives, for the Pokédex: `[{ key, spot, zones, minLv, maxLv, rare, when? }]` (`spot` '' = grass,
- * `when` = the `DAY_PARTS` indexes it comes out in, left out when that is always).
+ * Where each species lives, for the Pokédex: `[{ key, spot, zones, minLv, maxLv, rare, when?, national? }]` (`spot` '' = grass,
+ * `when` = the `DAY_PARTS` indexes it comes out in, left out when that is always; `national` = only with the National Pokédex).
  */
 export function safariHabitats() {
   const out = [];
@@ -69,9 +75,9 @@ export function safariHabitats() {
   SAFARI_ZONES.forEach((pool, i) => {
     for (const [key, rate, lo, hi] of pool) add(key, '', i + 1, lo, hi, false, partsOf(rate));
     for (const { id } of SAFARI_SPOTS) for (const [key, , lo, hi] of SAFARI_WATER[id]) add(key, id, i + 1, lo, hi);
-    for (const key of SAFARI_RARES) add(key, '', i + 1, ...RARE_LEVELS[i], true);
+    for (const key of ALL_RARES) add(key, '', i + 1, ...RARE_LEVELS[i], true);
   });
-  return out;
+  return out.map((r) => (r.rare && !SAFARI_RARES.includes(r.key) ? { ...r, national: true } : r));
 }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -89,7 +95,7 @@ export function normalizeSafari(raw) {
     balls: active ? balls : 0,
     steps: active ? count(r.steps, SAFARI_STEPS) : 0,
     dailySeed: typeof r.dailySeed === 'string' ? r.dailySeed : '',
-    dailyRareByZone: rares.length === SAFARI_ZONES.length && rares.every((k) => SAFARI_RARES.includes(k)) ? rares : [],
+    dailyRareByZone: rares.length === SAFARI_ZONES.length && rares.every((k) => ALL_RARES.includes(k)) ? rares : [],
     scopeUses: count(r.scopeUses, 9999),
     /** Areas whose rare Pokémon was seen through the binoculars today. */
     scopeZones: [...new Set((Array.isArray(r.scopeZones) ? r.scopeZones : []).filter((z) => Number.isInteger(z) && z >= 1 && z <= SAFARI_ZONES.length))],
@@ -111,8 +117,8 @@ export function safariDateStamp(now = Date.now()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Shuffled rare list; the same `seed` text always deals the same areas. */
-export function safariDailyRares(seed) {
+/** Shuffled rare list, a different one in each area; the same `seed` text always deals the same areas. */
+export function safariDailyRares(seed, national = false) {
   let h = 2166136261;
   for (const ch of String(seed)) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
   const next = () => {
@@ -121,21 +127,21 @@ export function safariDailyRares(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const out = [...SAFARI_RARES];
+  const out = national ? SAFARI_RARES_NATIONAL.flatMap(([key, n]) => Array(n).fill(key)) : [...SAFARI_RARES];
   for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(next() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
-  return out;
+  return [...new Set(out)].slice(0, SAFARI_ZONES.length);
 }
 
-/** Deals today's rare Pokémon when the date changed. True when something changed. */
+/** Deals today's rare Pokémon when the date changed or the National Pokédex came. True when something changed. */
 export function syncSafariDay(rs, now = Date.now()) {
   const s = safariOf(rs);
-  const today = safariDateStamp(now);
+  const today = `${safariDateStamp(now)}${rs.nationalDex ? '+' : ''}`;
   if (s.dailySeed === today && s.dailyRareByZone.length === SAFARI_ZONES.length) return false;
   s.dailySeed = today;
-  s.dailyRareByZone = safariDailyRares(today);
+  s.dailyRareByZone = safariDailyRares(today, Boolean(rs.nationalDex));
   s.scopeUses = 0;
   s.scopeZones = [];
   return true;
@@ -147,7 +153,7 @@ export function rerollSafariRares(rs, { now = Date.now(), rng = Math.random } = 
   const s = safariOf(rs);
   const before = s.dailyRareByZone.join();
   for (let i = 0; i < 20 && s.dailyRareByZone.join() === before; i += 1) {
-    s.dailyRareByZone = safariDailyRares(`${s.dailySeed}|${rng()}`);
+    s.dailyRareByZone = safariDailyRares(`${s.dailySeed}|${rng()}`, Boolean(rs.nationalDex));
   }
   s.scopeZones = [];
 }

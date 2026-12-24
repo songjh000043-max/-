@@ -112,12 +112,10 @@ export function settleRadar(rs, outcome, broke = 0, rng = Math.random) {
   return true;
 }
 
-/** The chain is lost with the place it was made in. */
+/** The chain is lost with the place it was made in: returns what was lost, null = nothing. */
 export function dropRadarElsewhere(rs) {
-  if (rs?.radar && (rs.currentFlyId || rs.stageId !== rs.radar.stageId)) delete rs.radar;
-}
-
-export function normalizeRadar(raw) {
-  if (!raw || typeof raw !== 'object' || typeof raw.stageId !== 'string' || !Array.isArray(raw.patches)) return undefined;
-  return raw;
+  const r = rs?.radar;
+  if (!r || (!rs.currentFlyId && rs.stageId === r.stageId)) return null;
+  delete rs.radar;
+  return r;
 }

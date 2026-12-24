@@ -86,6 +86,7 @@ const STATUS_ABILITY_CONTACT = {
   static: { status: 'par', chance: 30, text: '정전기' },
   'flame-body': { status: 'brn', chance: 30, text: '불꽃몸' },
   'poison-point': { status: 'psn', chance: 30, text: '독가시' },
+  'effect-spore': { status: (roll) => (roll < 11 ? 'slp' : roll < 21 ? 'par' : 'psn'), chance: 30, text: '포자', powder: true },
 };
 
 const HEAL_MOVES_WEATHER = new Set(['synthesis', 'morning-sun', 'moonlight']);
@@ -1223,7 +1224,9 @@ function dealDamageWithSurvival(battle, sideName, rawDamage, events, extraEvt = 
     survivedMsg = `${withJosa(monLabel(mon, sideName), '은', '는')} 공격을 버텨냈다!`;
   }
 
-  mon.hp = Math.max(0, mon.hp - dmg);
+  // What is really lost: recoil and drained HP are counted from it, never from the damage beyond the last HP.
+  dmg = Math.min(dmg, mon.hp);
+  mon.hp -= dmg;
   pushEvent(events, battle, {
     type: 'damage',
     side: sideName,
@@ -2791,6 +2794,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   let totalDamage = 0;
   let hitsLanded = 0;
   let hitEffText = '';
+  let typeHit = '';
   let hitSub = false;
 
   for (let h = 0; h < hits; h++) {
@@ -2897,10 +2901,12 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
         pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 헤롱헤롱해졌다!` });
       }
       const contactAb = STATUS_ABILITY_CONTACT[defender.ability];
-      if (contactAb && attacker.hp > 0 && Math.random() * 100 < contactAb.chance) {
-        applyStatus(db, battle, attSideName, contactAb.status, events, contactAb.text);
+      const roll = contactAb ? Math.random() * 100 : 100;
+      if (contactAb && attacker.hp > 0 && roll < contactAb.chance && !(contactAb.powder && monTypes(db, battle, attSideName).includes('grass'))) {
+        applyStatus(db, battle, attSideName, typeof contactAb.status === 'function' ? contactAb.status(roll) : contactAb.status, events, contactAb.text);
       }
     }
+    if (dealt > 0 && move.slug !== 'struggle') typeHit = resolveMoveType(battle, move, db, attSideName);
 
     // Fire move thaws frozen defender
     if (move.type === 'fire' && defender.status === 'frz' && defender.hp > 0) {
@@ -2912,6 +2918,11 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   if (hitsLanded > 0) attSide.volatile.hitsMade = (attSide.volatile.hitsMade || 0) + 1;
   if (hits > 1 && hitsLanded > 0) {
     pushEvent(events, battle, { type: 'text', side: defSideName, text: [hitEffText, `${hitsLanded}번 맞았다!`].filter(Boolean).join(' ') });
+  }
+  // Color Change: the Pokémon takes the type of the move that hit it.
+  if (typeHit && defender.ability === 'color-change' && defender.hp > 0 && monTypes(db, battle, defSideName).join() !== typeHit) {
+    defSide.volatile.typeOverride = [typeHit];
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 변색으로 ${db.rules.typesKo[typeHit]} 타입이 되었다!` });
   }
 
   // Destiny Bond: the attacker goes down with the target.
@@ -3481,6 +3492,10 @@ function runEndOfTurn(db, battle, events) {
           ignoreSash: true,
           text: `${withJosa(monLabel(mon, sideName), '은', '는')} 화상 피해를 입었다!`,
         });
+      } else if (['psn', 'tox'].includes(mon.status) && mon.ability === 'poison-heal') {
+        const heal = side.volatile.healBlock > 0 ? 0 : Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / 8)));
+        mon.hp += heal;
+        if (heal) pushEvent(events, battle, { type: 'heal', side: sideName, value: heal, hp: mon.hp, maxHp: mon.maxHp, text: `${withJosa(monLabel(mon, sideName), '은', '는')} 포이즌힐로 체력을 회복했다!` });
       } else if (mon.status === 'psn') {
         const chip = Math.max(1, Math.floor(mon.maxHp / 8));
         dealDamageWithSurvival(battle, sideName, chip, events, {
