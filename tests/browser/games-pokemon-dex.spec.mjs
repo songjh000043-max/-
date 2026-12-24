@@ -39,7 +39,9 @@ function seeds(open) {
   Object.keys(story.STARTER_SLUGS).forEach((k) => add(k, '스타팅'));
   for (const id of open) {
     const s = stages.get(id);
-    for (const e of s.encounters?.pool || []) if (e.rate > 0) add(e.key, `야생 ${id}`);
+    for (const e of s.encounters?.pool || []) if ([e.rate].flat().some((r) => r > 0)) add(e.key, `야생 ${id}`);
+    for (const w of s.encounters?.swarms || []) add(w.key, `대량발생 ${id}`);
+    for (const e of Object.values(s.encounters?.radar || {}).flat()) if (e.rate > 0) add(e.key, `포켓트레 ${id}`);
     if (s.wildBoss?.catchable) add(s.wildBoss.key, `보스 ${id}`);
     if (s.roamer) add(s.roamer.key, `떠돌이 ${id}`);
   }

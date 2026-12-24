@@ -2622,7 +2622,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
     /* No height for a second row: the strip scrolls sideways */
     .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
     .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-items { display: flex; }
-    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-meta { flex: none; flex-wrap: nowrap; }
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-strip > .pk-road-meta { flex: none; flex-wrap: nowrap; gap: 6px; }
+    /* Buttons first, so none of them is cut at the edge */
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-road-collect { order: 1; margin-left: 4px; }
+    .game-host[data-game="pokemon"] .pk-root:not(.is-wide) .pk-controls-slot .pk-facility-chip { padding-inline: 8px; }
   }
 }
 

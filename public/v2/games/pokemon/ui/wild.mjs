@@ -71,6 +71,7 @@ export function createWildFeature(ctx) {
       money: false,
       onClose: ctx.closeModal,
     });
+    shell.panel.classList.add('pk-win');
     shell.content.append(el('div', { className: 'pk-win-say pk-pt-win', dataset: { pkSwarm: at.key } }, [
       makeImg(sp.sprites?.front || `pokemon/front/${at.key}.png`, '', { size: 80, pixel: true }),
       el('div', {}, [el('strong', { text: sp.nameKo }), el('small', { text: at.placeKo })]),
