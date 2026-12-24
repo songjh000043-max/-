@@ -112,6 +112,13 @@
 - 열매 밭(`engine/berries.mjs`·`ui/berries.mjs`·`world.berryFields`, 413): 원작 31곳 118그루. 실제 시각으로 자라고 저장은 처음과 다른 흙만 한다. 물뿌리개는 꽃향기마을 꽃집, 비료는 208번도로.
 - 지하통로(`engine/underground.mjs`, 413): 원작 보물 전부와 화석 7종, 구슬 교역. 화석은 무쇠시티 탄갱박물관에서 되살린다(전국도감 뒤에 나오는 화석이 따로 있다).
 - 배우는 기술(413): `tmMoves`는 원본의 전체 목록(예전엔 앞 20개에서 잘려 있었다), 카탈로그는 Pt + 9세대 기술머신. 다시 만들 때는 `.claude/tools/pk/r412/tm_full.cjs`. `eggMoves`는 원작 유전기술이고 `inheritedMoves`(daycare)가 부모에게서 이어 준다(`egg_moves.cjs`).
+- 교체하는 기술(414): 유턴·볼트체인지·퀵턴·배턴터치·막말내뱉기·순간이동(트레이너전)은 플레이어도 다음 포켓몬을 고른다. `battle.pivot`(`{ foe, turnState, pass }`)이 끊긴 턴을 갖고 있다가 `switch` 뒤에 이어 간다(`goBack`, 넘기는 것은 `passOn`). 따라가때리기는 `chase`가 떠나기 전에 먼저 때리고, 그 턴은 `turnState.chased`로 끝난다.
+- 기술 고유 효과(414): 9세대 규칙으로 채웠고 검사는 `games-pokemon-svmoves`. 고양이돈받기의 동전은 `battle.payDay`→이긴 뒤 `battle.coins`(결과 화면 돈에 더함), 잠재파워 타입은 `hiddenPowerType`(개체값). 효과를 더하면 `moves.json`의 `descKo`도 같이 고친다.
+- Pt 기술 전부(415): `moves.json` 624개 = Pt 467개 전부 + 뒤 세대 157개. 다시 만들 때는 `.claude/tools/pk/r412/pt_moves.cjs`, 기술머신은 `tm_full.cjs`(원작 100개 + 우리 종들의 최신작 기술머신 = 297), 트레이너 팀 대조는 `teams_cmp.py`. 다른 기술을 부르는 기술은 `CALLING`, 도구를 막는 것은 `mon.embargo`·`battle.magicRoomTurns`(둘 다 `activeItem`이 본다). 검사 `games-pokemon-ptmoves`.
+- 트레이너의 도구(415): `trainer.healItems`는 원작 목록 그대로다. 배틀용 도구는 나온 첫 턴, 상태 회복약은 상태 이상일 때, 상처약은 HP가 적을 때 쓴다(`useEnemyItem`).
+- 무대 크기(414): 단추 묶음이 바뀌면 그 프레임에 `stageUI.fitNow()`로 맞춘다(`renderControlsForCurrent` 끝). 관찰자가 다음 프레임에 맞추면 한 번 넘쳤다가 줄어든다.
+- 길의 단추 줄(416): 단추는 이름/상태 두 줄(`chipText`, 이름표에 ` · `를 넣으면 뒤쪽이 아래 줄)이고, 넘치면 다음 줄로 넘어간다. 옆으로 숨으면 안 된다(전에는 컴퓨터 폭에서 16곳의 `열매 밭`·`만난 사람`이 화면 밖에 있었다). 모든 길을 도는 검사가 `people`에 있다. 320×640처럼 낮고 좁은 창만 옆으로 민다.
+- 잃어버린 물건(415): 주민의 `need.item`은 돌려주면 가방에서 빠지고, 숨은 도구의 `for: '<주민 id>'`는 그 주민을 이미 도운 세이브에 나오지 않는다(룸키 → 하양비드로).
 - 대습초원의 오늘의 희귀종(`engine/safari.mjs`)은 전국도감 앞뒤로 표가 다르다(`SAFARI_RARES`, `SAFARI_RARES_NATIONAL` = 원작 망원경 표 32칸, 우파·누오는 뺌). 파라스·아라리·캥카·버섯꼬·꼴깍몬·켈리몬은 뒤쪽 표에만 있다.
 - 넣지 않은 것: 더블슬롯(GBA 카트리지).
 

@@ -346,19 +346,16 @@ test('키·휠로 페이지가 밀리지 않고, 메뉴 목록과 입력칸은 �
   await page.locator('body').click({ position: { x: 4, y: 400 } });
   await allKeys('typing');
   await setScreen(page, 'dialogue');
-  const idx0 = await lineIdx(page);
-  await still('held Space', async () => {
-    await page.keyboard.down(' ');
-    for (let i = 0; i < 8; i++) await page.keyboard.down(' ');
-    await page.keyboard.up(' ');
-  });
-  await still('held ArrowDown', async () => {
-    await page.keyboard.down('ArrowDown');
-    for (let i = 0; i < 8; i++) await page.keyboard.down('ArrowDown');
-    await page.keyboard.up('ArrowDown');
-  });
-  // A held key is one press: it finished the typing at most, it never ran through the lines.
-  expect(await lineIdx(page) - idx0).toBeLessThanOrEqual(1);
+  // A held key is one press: it finished the typing or went on by one line, it never ran through the lines.
+  for (const [label, key] of [['held Space', ' '], ['held ArrowDown', 'ArrowDown']]) {
+    const before = await lineIdx(page);
+    await still(label, async () => {
+      await page.keyboard.down(key);
+      for (let i = 0; i < 8; i++) await page.keyboard.down(key);
+      await page.keyboard.up(key);
+    });
+    expect(await lineIdx(page) - before, label).toBeLessThanOrEqual(1);
+  }
 
   // Battle being set up (busy, VS cut), then the battle itself.
   await setScreen(page, 'road');

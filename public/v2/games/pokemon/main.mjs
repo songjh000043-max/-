@@ -1085,6 +1085,8 @@ export async function mount(host, api) {
       onWhiteoutRecover: handleWhiteoutRecover,
       ...extra,
     });
+    // The stage makes room for the new buttons in this very frame, or the page jumps for one.
+    stageUI.fitNow();
   }
 
   /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. */
@@ -2594,7 +2596,7 @@ export async function mount(host, api) {
       foe: battle.enemySide.team[battle.enemySide.activeIdx],
       turns,
       points: devOn() ? 0 : turns,
-      money: res.outcome === 'win' ? battle.prizeMoney || 0 : 0,
+      money: res.outcome === 'win' ? (battle.prizeMoney || 0) + (battle.coins || 0) : 0,
       gains: battle.expGains || [],
       caught,
     };

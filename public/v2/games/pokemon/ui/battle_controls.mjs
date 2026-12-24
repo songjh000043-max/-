@@ -339,6 +339,11 @@ function openFacility(ctx, id) {
   else if (id === 'map') (ctx.onOpenMap ? ctx.onOpenMap() : ctx.onOpenMenu?.('map'));
 }
 
+/** A button of the road's line: the name with how it stands below it, so that all of them fit (read out as one line). */
+function chipText(name, state = '', join = ' · ') {
+  return state ? [el('span', {}, [name]), el('span', { class: 'pk-chip-join' }, [join]), el('small', {}, [state])] : [name];
+}
+
 function facilityButton(ctx, id, { compact = false } = {}) {
   const meta = ctx.extraFacilities?.find((f) => f.id === id) || FACILITY_META[id];
   return el('button', {
@@ -349,7 +354,7 @@ function facilityButton(ctx, id, { compact = false } = {}) {
     dataset: { pkFacility: id, pkAction: id === 'center' ? 'center' : null },
     onClick: () => openFacility(ctx, id),
   }, compact
-    ? [meta.label]
+    ? chipText(...meta.label.split(' · '))
     : [el('strong', {}, [meta.label]), el('small', {}, [meta.sub])]);
 }
 
@@ -513,7 +518,7 @@ function collectibleBadge(ctx) {
     onClick: () => openFacility(ctx, 'finds'),
     title: `일반 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
     dataset: { pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
-  }, [`찾은 도구 ${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`]);
+  }, chipText('찾은 도구', `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`, ' '));
 }
 
 /**
@@ -664,7 +669,7 @@ function renderRouteControls(ctx) {
       spray,
     ]),
     moreTrainersButton(ctx),
-    // One line under the commands (scrolls sideways when long): progress badge, nearby facilities, items.
+    // Under the commands: progress badge, nearby facilities (a second row when there are many), items.
     badge || facilities.length || chips
       ? el('div', { class: 'pk-road-strip' }, [
         badge || facilities.length

@@ -6,6 +6,7 @@ import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/ga
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { ribbonsOf } from '../../public/v2/games/pokemon/engine/resort.mjs';
+import { countFinds, rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import * as P from '../../public/v2/games/pokemon/engine/people.mjs';
 
@@ -71,6 +72,27 @@ test('한 번 주는 사람은 한 번만, 조건이 있는 사람은 조건을 
   expect(P.peopleAt(db, rs, 'rt_route_205')).toEqual([]);
   rs.hms.push('surf');
   expect(P.peopleAt(db, rs, 'rt_route_205').map((p) => p.id)).toEqual(['fuego']);
+});
+
+test('입지호수 앞: 213번도로에 떨어진 룸키를 찾아 돌려주면 하양비드로를 준다', () => {
+  const road = 'ch07_route_214_213';
+  const beauty = person('valor_flute');
+  const rs = save([mon('387')], { hms: ['surf', 'rock-climb'] });
+  expect(P.personState(rs, beauty)).toBe('wait');
+  expect(P.meetGiver(rs, beauty)).toMatchObject({ ok: false, items: [], lineKo: beauty.waitKo });
+  const found = [];
+  for (let f = rollHiddenFind(db, db.world, rs, road, () => 0); f && !f.bonus; f = rollHiddenFind(db, db.world, rs, road, () => 0)) found.push(f);
+  expect(found.filter((f) => f.slug === 'suite-key')).toMatchObject([{ nameKo: '룸키', labelKo: '213번도로', hidden: true }]);
+  expect(P.personState(rs, beauty)).toBe('new');
+  expect(P.meetGiver(rs, beauty)).toMatchObject({ ok: true, items: [{ slug: 'white-flute', qty: 1 }] });
+  // The key went back to its owner; the list of finds still knows it was found.
+  expect(rs.bag).not.toHaveProperty('suite-key');
+  expect(rs.bag['white-flute']).toBe(1);
+  expect(countFinds(db.world, rs, road, db).items.find((i) => i.slug === 'suite-key').collected).toBe(true);
+  expect(P.meetGiver(rs, beauty)).toMatchObject({ ok: false, lineKo: beauty.afterKo });
+  // A save that already had the flute has no key left to look for.
+  const old = save([mon('387')], { people: { done: ['valor_flute'] } });
+  expect(countFinds(db.world, old, road, db).items.some((i) => i.slug === 'suite-key')).toBe(false);
 });
 
 test('매일 주는 사람은 날마다 원작 열매 가운데 하나를 준다', () => {
@@ -251,7 +273,7 @@ for (const [w, h] of [[1280, 800], [390, 800]]) {
 test('길에서는 만난 사람이 한 줄 버튼으로 나오고, 발자국 박사가 리본을 달아 준다', async ({ page }) => {
   const g = await open(page, 'ch07_route_214_213', [['387', 30, { happiness: 255 }]], {}, { width: 390, height: 800 });
   const button = page.locator('[data-pk-facility="people"]');
-  await expect(button).toContainText('길에서 만난 사람 · 새 이야기');
+  await expect(button).toContainText('만난 사람 · 새 이야기');
   await button.click();
   await page.locator('[data-pk-destination="footstep"]').click();
   await page.locator('[data-pk-fac-pick="0"]').click();
@@ -276,3 +298,34 @@ test('매일의 부탁과 복권은 창을 닫았다 열어도 그대로이고, 
   expect((await g.rs()).people.daily.lottery).toBeTruthy();
   expect(g.errors).toEqual([]);
 });
+
+for (const [w, h] of [[1280, 800], [390, 800]]) {
+  test(`길의 단추는 아무리 많아도 옆으로 숨지 않는다 (${w})`, async ({ page }) => {
+    test.setTimeout(120000);
+    const g = await open(page, 'ch07_route_214_213', [['387', 30]], {}, { width: w, height: h });
+    const seen = await page.evaluate(async (HUB) => {
+      const d = window.__pkDebug;
+      const st = structuredClone(d.getState());
+      const rs = st.regions.sinnoh;
+      const { stages } = d.getDb().story;
+      // Everything a road can have: berries, people, the radar, the underground, every HM.
+      Object.assign(rs, { completedStages: stages.map((s) => s.id), hms: d.getDb().rules.hms.map((x) => x.id), nationalDex: true, bag: { 'poke-radar': 1, 'explorer-kit': 1 } });
+      const out = [];
+      for (const s of stages) {
+        Object.assign(rs, { stageId: s.id, stageProgress: { ...HUB } });
+        await d.setState(structuredClone(st));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const strip = document.querySelector('.pk-road-strip');
+        if (!strip) continue;
+        const box = strip.getBoundingClientRect();
+        const buttons = [...strip.querySelectorAll('button')].map((b) => [b.textContent, b.getBoundingClientRect()]);
+        out.push({ id: s.id, n: buttons.length, hidden: buttons.filter(([, r]) => r.left < box.left - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.height < 40).map(([t]) => t), fits: document.documentElement.scrollHeight <= innerHeight });
+      }
+      return out;
+    }, HUB);
+    expect(seen.length).toBeGreaterThan(30);
+    expect(Math.max(...seen.map((s) => s.n))).toBeGreaterThanOrEqual(7);
+    expect(seen.filter((s) => s.hidden.length || !s.fits)).toEqual([]);
+    expect(g.errors).toEqual([]);
+  });
+}

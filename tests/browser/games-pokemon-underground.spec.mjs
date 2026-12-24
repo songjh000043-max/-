@@ -699,6 +699,8 @@ test('화면: 화석 복원소에 화석 일곱 가지가 나오고, 되살린 �
     await expect(modal.locator('[data-pk-fossil="old-amber"]')).toContainText('프테라로 되살아나요');
     await expect(button('old-amber')).toBeEnabled();
     await expect(button('helix-fossil')).toBeDisabled();
+    // The small pictures arrive a moment after the list does.
+    await expect.poll(() => modal.locator('[data-pk-fossil] img').evaluateAll((all) => all.filter((img) => !img.naturalWidth).map((img) => img.src))).toEqual([]);
     const bad = await modal.evaluate((root) => {
       const out = [];
       if (document.documentElement.scrollWidth > innerWidth) out.push('page');

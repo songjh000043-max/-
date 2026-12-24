@@ -6145,6 +6145,13 @@
      "labelKo": "213번도로"
     },
     {
+     "id": "route_213_h11",
+     "item": "suite-key",
+     "qty": 1,
+     "labelKo": "213번도로",
+     "for": "valor_flute"
+    },
+    {
      "id": "route_213_h12",
      "item": "pearl",
      "qty": 1,
@@ -9444,9 +9451,9 @@
   {
    "id": "valor_flute",
    "at": "ch07_route_214_213",
-   "placeKo": "입지호수 근처 동쪽 집",
-   "nameKo": "여행을 좋아하는 아저씨",
-   "sprite": "trainers/gentleman.png",
+   "placeKo": "입지호수 앞",
+   "nameKo": "열쇠를 찾는 아가씨",
+   "sprite": "trainers/beauty.png",
    "kind": "gift",
    "items": [
     {
@@ -9454,8 +9461,12 @@
      "qty": 1
     }
    ],
-   "lineKo": "호연지방을 여행하다가 유리로 만든 피리를 얻었단다. 너에게 어울릴 것 같구나.",
-   "afterKo": "하양비드로를 불면 야생 포켓몬이 더 자주 나타난단다."
+   "lineKo": "어머, 그건 내 방 열쇠잖아! 정말 고마워! 잠깐 들어와. 답례로 여행지에서 산 유리 피리를 줄게.",
+   "afterKo": "그 하양비드로를 불면 야생 포켓몬이 소리에 이끌려 더 자주 나타난대.",
+   "need": {
+    "item": "suite-key"
+   },
+   "waitKo": "어떡하지, 호텔 방 열쇠를 잃어버렸어! 213번도로 바닷가를 걸을 때까지는 분명히 있었는데…"
   },
   {
    "id": "footstep",

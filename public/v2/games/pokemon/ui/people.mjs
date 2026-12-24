@@ -286,7 +286,7 @@ export function createPeopleFeature(ctx) {
       const fresh = people.filter((p) => personState(rs, p) === 'new').length;
       const sub = fresh ? `새 이야기 ${fresh}` : '이야기하기';
       // A road's quick buttons have one line: what is new stands in the label.
-      return [{ id: ID, label: here.town ? '주민 만나기' : `길에서 만난 사람${fresh ? ` · ${sub}` : ''}`, sub }];
+      return [{ id: ID, label: here.town ? '주민 만나기' : `만난 사람${fresh ? ` · ${sub}` : ''}`, sub }];
     },
     open() {
       if (ctx.isBusy()) return;
