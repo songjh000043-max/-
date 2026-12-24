@@ -3,6 +3,8 @@
  * Zero DOM dependency.
  */
 
+import { hourNow, isNight } from './clock.mjs';
+
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const HARDY_NATURE = {
   id: 1,
@@ -231,13 +233,13 @@ export function createMon(db, key, level, opts = {}) {
   };
 }
 
-// Sinnoh morning starts at 04:00 and counts as day for evolution.
-export function evolutionContext({ stageId, party, hour = new Date().getHours() } = {}) {
+// The morning counts as day for evolution.
+export function evolutionContext({ stageId, party, hour = hourNow() } = {}) {
   return { stageId, party, hour };
 }
 
 function matchesTime(evo, hour) {
-  return !evo.timeOfDay || evo.timeOfDay === (hour >= 4 && hour < 20 ? 'day' : 'night');
+  return !evo.timeOfDay || evo.timeOfDay === (isNight(hour) ? 'night' : 'day');
 }
 
 export function getLevelUpEvolutionCandidates(db, mon, context) {

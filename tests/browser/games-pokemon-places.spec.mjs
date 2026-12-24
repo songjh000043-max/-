@@ -101,7 +101,7 @@ test('로토무 폼은 전용 기술 하나만 지니고, 쉐이미는 낮에만
   rs.party.push(shaymin);
   expect(gifts.claimGracidea(rs)).toBe(true);
   expect(gifts.claimGracidea(rs)).toBe(false);
-  expect(gifts.useGracidea(db, rs, shaymin, 22).ok).toBe(false);
+  expect([5, 18].map((h) => gifts.useGracidea(db, rs, shaymin, h))).toEqual(Array(2).fill({ ok: false, msg: '낮(06~18시)에만 쓸 수 있어요' }));
   expect(gifts.useGracidea(db, rs, shaymin, 10).ok).toBe(true);
   expect(shaymin).toMatchObject({ key: 'shaymin-sky', ability: 'serene-grace' });
   expect(rs.pokedexCaught).toContain('shaymin-sky');

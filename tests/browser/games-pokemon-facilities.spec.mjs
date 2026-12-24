@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createEmptyRegionState, disableDevMode, enableDevMode, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import * as safari from '../../public/v2/games/pokemon/engine/safari.mjs';
 import * as honey from '../../public/v2/games/pokemon/engine/honey.mjs';
 
@@ -77,7 +78,8 @@ test('사파리: 구역 표와 오늘의 희귀종, 망원경', () => {
   safari.enterSafari(rs, { now: NOW });
   for (let zone = 1; zone <= 6; zone += 1) {
     const met = new Set();
-    for (let i = 0; i < 500; i += 1) {
+    for (let i = 0; i < 1000; i += 1) {
+      setClockHour(i % 2 ? 12 : 22); // both halves of the day
       Object.assign(rs.safari, { zone, steps: 30 });
       const { mon } = safari.searchSafari(db, rs, { now: NOW });
       const [, , lo, hi] = safari.SAFARI_ZONES[zone - 1].find(([k]) => k === mon.key) || [0, 0, 26, 30];
@@ -87,6 +89,7 @@ test('사파리: 구역 표와 오늘의 희귀종, 망원경', () => {
     }
     expect([...met].sort()).toEqual([...new Set([...safari.SAFARI_ZONES[zone - 1].map(([k]) => k), day[zone - 1]])].sort());
   }
+  setClockHour(null);
 });
 
 test('사파리 배틀: 먹이·진흙·볼·도망가기, 포획 저장, 마지막 볼', () => {

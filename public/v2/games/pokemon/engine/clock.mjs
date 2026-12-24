@@ -22,3 +22,29 @@ export const isNight = (hour = hourNow()) => hour >= 18 || hour < 6;
 /** Index in `DAY_PARTS`: 0 morning, 1 day, 2 night. */
 export const dayPartIndex = (hour = hourNow()) => (isNight(hour) ? 2 : hour < 10 ? 0 : 1);
 export const dayPart = (hour = hourNow()) => DAY_PARTS[dayPartIndex(hour)];
+
+/** 17:00–18:00: the sky turns red as in Platinum. Only the pictures change; the wild Pokémon are still the day's. */
+const DUSK_HOUR = 17;
+const TIMED_BG = /^(bg\/(?:plain|city|forest|mountain|snow|water|desert))_(day|evening|night)\.png$/;
+const TIMED_GROUND = /^(grounds\/(?:grass|ice|mud|path|path_puddles|rocky|sand|snow|water)_(?:enemy|player))_(?:day|evening|night)\.png$/;
+
+const skyOf = (hour) => (isNight(hour) ? 'night' : hour === DUSK_HOUR ? 'evening' : 'day');
+
+/** The picture of `hour` for an outdoor `…_day.png`. A scene written as evening / night, a cave or a room stays as it is. */
+export function timedArt(rel, hour = hourNow()) {
+  const [, name, sky] = TIMED_BG.exec(rel || '') || [];
+  if (sky === 'day') return `${name}_${skyOf(hour)}.png`;
+  return TIMED_GROUND.test(rel || '') ? rel.replace(/_day\.png$/, `_${skyOf(hour)}.png`) : rel;
+}
+
+/** Backdrop and pads together: the pads take the light of the backdrop (no night pad in a lit cave, no day pad in a night scene). */
+export function timedScene({ bg, enemyGround, playerGround }, hour = hourNow()) {
+  const shown = timedArt(bg, hour);
+  const sky = TIMED_BG.exec(shown || '')?.[2] || 'day';
+  const pad = (rel) => (rel || '').replace(TIMED_GROUND, `$1_${sky}.png`);
+  return { bg: shown, enemyGround: pad(enemyGround), playerGround: pad(playerGround) };
+}
+
+/** Dusk Ball ×3: caves, the Distortion World, a night scene, and anywhere outdoors in a battle that began at night. */
+export const isDarkBattle = (battle) => /cave|distortion|_night/.test(battle?.bg || '')
+  || (battle?.night === true && TIMED_BG.test(battle.bg || ''));

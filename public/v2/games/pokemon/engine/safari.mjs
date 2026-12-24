@@ -3,6 +3,7 @@
  * Pure ES module, no DOM. Chance and time come in as `rng` / `now`.
  * It sits in an import cycle with state.mjs, so state / battle imports are used inside functions only.
  */
+import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
 import { createMon } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
@@ -17,14 +18,15 @@ export const SAFARI_RARE_RATE = 0.1;
 const RARE_FROM = '194';
 export const SAFARI_PLACE = '대습초원';
 
-/** Platinum's grass tables of areas 1–6: `[species key, %, lowest level, highest level]` (morning, day and night averaged). */
+/** Platinum's grass tables of areas 1–6: `[species key, %, lowest level, highest level]` 
+ * `%` is one number, or `[morning, day, night]` where the hour matters (engine/clock.mjs). */
 export const SAFARI_ZONES = Object.freeze([
-  [['194', 40, 28, 30], ['400', 20, 28, 28], ['357', 13.33, 28, 30], ['195', 10, 30, 30], ['164', 6.67, 28, 30], ['193', 5, 30, 31], ['114', 5, 30, 31]],
-  [['194', 40, 28, 30], ['400', 20, 28, 28], ['357', 13.33, 28, 30], ['195', 10, 30, 30], ['164', 6.67, 28, 30], ['193', 5, 30, 31], ['114', 5, 30, 31]],
-  [['194', 30, 27, 29], ['400', 26.67, 27, 28], ['114', 21.67, 27, 30], ['195', 10, 29, 29], ['193', 5, 29, 30], ['164', 3.33, 28, 28], ['163', 3.33, 27, 27]],
-  [['194', 30, 27, 29], ['400', 26.67, 27, 28], ['114', 21.67, 27, 30], ['195', 10, 29, 29], ['193', 5, 29, 30], ['164', 3.33, 28, 28], ['163', 3.33, 27, 27]],
-  [['194', 30, 26, 28], ['400', 26.67, 26, 27], ['193', 21.67, 26, 29], ['195', 10, 28, 28], ['163', 6.67, 26, 27], ['114', 5, 28, 29]],
-  [['194', 30, 26, 28], ['400', 26.67, 26, 27], ['193', 21.67, 26, 29], ['195', 10, 28, 28], ['163', 6.67, 26, 27], ['114', 5, 28, 29]],
+  [['194', 40, 28, 30], ['400', 20, 28, 28], ['357', [20, 20, 0], 28, 30], ['195', 10, 30, 30], ['193', 5, 30, 31], ['114', 5, 30, 31], ['164', [0, 0, 20], 28, 30]],
+  [['194', 40, 28, 30], ['400', 20, 28, 28], ['357', [20, 20, 0], 28, 30], ['195', 10, 30, 30], ['193', 5, 30, 31], ['114', 5, 30, 31], ['164', [0, 0, 20], 28, 30]],
+  [['194', 30, 27, 29], ['400', [30, 30, 20], 27, 28], ['114', [25, 25, 15], 27, 30], ['195', 10, 29, 29], ['193', 5, 29, 30], ['164', [0, 0, 10], 28, 28], ['163', [0, 0, 10], 27, 27]],
+  [['194', 30, 27, 29], ['400', [30, 30, 20], 27, 28], ['114', [25, 25, 15], 27, 30], ['195', 10, 29, 29], ['193', 5, 29, 30], ['164', [0, 0, 10], 28, 28], ['163', [0, 0, 10], 27, 27]],
+  [['194', 30, 26, 28], ['400', [30, 30, 20], 26, 27], ['193', [25, 25, 15], 26, 29], ['195', 10, 28, 28], ['114', 5, 28, 29], ['163', [0, 0, 20], 26, 27]],
+  [['194', 30, 26, 28], ['400', [30, 30, 20], 26, 27], ['193', [25, 25, 15], 26, 29], ['195', 10, 28, 28], ['114', 5, 28, 29], ['163', [0, 0, 20], 26, 27]],
 ]);
 
 /** Water of the marsh, the same in all six areas; the same rows as `SAFARI_ZONES`. */
@@ -49,16 +51,23 @@ export const SAFARI_RARES = Object.freeze(['193', '451', '453', '455', '357', '1
 /** Levels of the two Wooper slots it stands in for, by area. */
 const RARE_LEVELS = [[28, 30], [28, 30], [28, 29], [28, 29], [27, 28], [27, 28]];
 
-/** Where each species lives, for the Pokédex: `[{ key, spot, zones, minLv, maxLv, rare }]` (`spot` '' = grass). */
+const rateAt = (rate, part) => (Array.isArray(rate) ? rate[part] : rate);
+/** Parts of the day (`DAY_PARTS` indexes) with a chance above 0. */
+const partsOf = (rate) => DAY_PARTS.map((_, i) => i).filter((i) => rateAt(rate, i) > 0);
+
+/**
+ * Where each species lives, for the Pokédex: `[{ key, spot, zones, minLv, maxLv, rare, when? }]` (`spot` '' = grass,
+ * `when` = the `DAY_PARTS` indexes it comes out in, left out when that is always).
+ */
 export function safariHabitats() {
   const out = [];
-  const add = (key, spot, zone, minLv, maxLv, rare = false) => {
-    const row = out.find((r) => r.key === key && r.spot === spot && r.rare === rare);
-    if (!row) out.push({ key, spot, zones: [zone], minLv, maxLv, rare });
+  const add = (key, spot, zone, minLv, maxLv, rare = false, when = partsOf(1)) => {
+    const row = out.find((r) => r.key === key && r.spot === spot && r.rare === rare && String(r.when || partsOf(1)) === String(when));
+    if (!row) out.push({ key, spot, zones: [zone], minLv, maxLv, rare, ...(when.length < DAY_PARTS.length && { when }) });
     else Object.assign(row, { zones: [...row.zones, zone], minLv: Math.min(row.minLv, minLv), maxLv: Math.max(row.maxLv, maxLv) });
   };
   SAFARI_ZONES.forEach((pool, i) => {
-    for (const [key, , lo, hi] of pool) add(key, '', i + 1, lo, hi);
+    for (const [key, rate, lo, hi] of pool) add(key, '', i + 1, lo, hi, false, partsOf(rate));
     for (const { id } of SAFARI_SPOTS) for (const [key, , lo, hi] of SAFARI_WATER[id]) add(key, id, i + 1, lo, hi);
     for (const key of SAFARI_RARES) add(key, '', i + 1, ...RARE_LEVELS[i], true);
   });
@@ -214,10 +223,12 @@ export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot
     const lv = RARE_LEVELS[zone - 1][rng() < 0.5 ? 0 : 1];
     row = [dailyRareByZone[zone - 1], 0, lv, lv];
   } else {
+    const part = dayPartIndex();
     const pool = (spot ? SAFARI_WATER[spot] : SAFARI_ZONES[zone - 1])
       .filter(([key]) => db.pokedex.species[key])
       // The rare Pokémon's share is taken from Wooper.
-      .map(([key, rate, ...lv]) => [key, rate - (!spot && key === RARE_FROM ? SAFARI_RARE_RATE * 100 : 0), ...lv]);
+      .map(([key, rate, ...lv]) => [key, rateAt(rate, part) - (!spot && key === RARE_FROM ? SAFARI_RARE_RATE * 100 : 0), ...lv])
+      .filter(([, w]) => w > 0);
     let roll = rng() * pool.reduce((sum, [, w]) => sum + w, 0);
     row = pool.find(([, w]) => (roll -= w) < 0) || pool[pool.length - 1];
   }
@@ -270,9 +281,11 @@ export function createSafariBattle(db, rs, mon, spot = '') {
     special: { kind: 'safari' },
     noGain: true,
     stageId: null,
-    bg: spot ? 'bg/water_day.png' : 'bg/plain_day.png',
-    enemyGround: `grounds/${ground}_enemy_day.png`,
-    playerGround: `grounds/${ground}_player_day.png`,
+    ...timedScene({
+      bg: spot ? 'bg/water_day.png' : 'bg/plain_day.png',
+      enemyGround: `grounds/${ground}_enemy_day.png`,
+      playerGround: `grounds/${ground}_player_day.png`,
+    }),
     showPlayerTrainer: true,
     enemyTrainer: null,
     playerSide: emptySide([{ uid: 'safari-trainer', key: null, nickname: rs.playerName || '트레이너', level: 1, hp: 1, maxHp: 1, moves: [] }]),

@@ -105,10 +105,10 @@ function buildIndex(db) {
     }
   }
   addWild(db, add);
-  for (const { key, spot, zones, minLv, maxLv, rare } of safariHabitats()) {
+  for (const { key, spot, zones, minLv, maxLv, rare, when } of safariHabitats()) {
     const where = zones.length === SAFARI_ZONES.length ? '모든 구역' : `${zones.join('·')}구역`;
     const how = SAFARI_SPOTS.find((x) => x.id === spot)?.nameKo;
-    add(key, `사파리 · ${SAFARI_PLACE} ${rare ? '오늘의 희귀종, 구역은 매일 바뀜' : `${where}${how ? ` ${how}` : ''}`} ${levels(minLv, maxLv)}`);
+    add(key, `사파리 · ${SAFARI_PLACE} ${rare ? '오늘의 희귀종, 구역은 매일 바뀜' : `${where}${how ? ` ${how}` : ''}`} ${levels(minLv, maxLv, when)}`);
   }
   const trees = honeyTrees(db).length;
   if (trees) {

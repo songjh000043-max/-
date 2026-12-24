@@ -1,5 +1,6 @@
 // The Platinum Pokédex: crimson shell, olive index screen, green entry screen (styles: pt_dex_style.mjs).
 
+import { DAYTIME_KO, NIGHT_KO } from '../engine/clock.mjs';
 import { hasNationalDex } from '../engine/state.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { habitatLines } from './habitats.mjs';
@@ -46,7 +47,7 @@ function dexClassKo(sp) {
 function evolutionHint(db, rule) {
   const parts = [];
   if (rule.gender) parts.push(rule.gender === 'female' ? '암컷' : '수컷');
-  if (rule.timeOfDay) parts.push(rule.timeOfDay === 'day' ? '낮(04~20시)' : '밤(20~04시)');
+  if (rule.timeOfDay) parts.push(rule.timeOfDay === 'day' ? `낮(${DAYTIME_KO})` : `밤(${NIGHT_KO})`);
   if (rule.happiness) parts.push('친밀도 ' + rule.happiness + ' 이상');
   if (rule.knownMove) parts.push(getMove(db, rule.knownMove).nameKo + ' 습득');
   if (rule.heldItem) parts.push(getItem(db, rule.heldItem).nameKo + ' 지니기');

@@ -22,7 +22,7 @@ test('모든 레벨업 진화에 조건과 도착 종이 있고 조건 충족 �
         key: sp.key, level: rule.minLevel || 10, happiness: rule.happiness, beauty: rule.minBeauty,
         gender: rule.gender?.[0], heldItem: rule.heldItem, moves: [{ slug: rule.knownMove }],
       };
-      const ctx = { stageId: rule.stageId, party: [{ key: rule.partyKey }], hour: rule.timeOfDay === 'night' ? 20 : 4 };
+      const ctx = { stageId: rule.stageId, party: [{ key: rule.partyKey }], hour: rule.timeOfDay === 'night' ? 18 : 6 };
       expect(targets(mon, ctx)).toContain(rule.toKey);
       expect(targets({ key: sp.key, level: 1 }, { hour: 12 })).not.toContain(rule.toKey);
     }
@@ -31,14 +31,14 @@ test('모든 레벨업 진화에 조건과 도착 종이 있고 조건 충족 �
 
 test('친밀도, 현지 시각 경계, 장소, 알 제외 동료, 성별 및 도구 시간', () => {
   const eevee = { key: '133', happiness: 160 };
-  expect([3, 4, 19, 20].map((hour) => targets(eevee, { hour }))).toEqual([['197'], ['196'], ['196'], ['197']]);
-  expect(targets({ ...eevee, happiness: 159 }, { hour: 4 })).toEqual([]);
-  expect(targets(eevee, { hour: 4, stageId: 'ch04_eterna_forest' })).toEqual(['196', '470']);
+  expect([5, 6, 17, 18].map((hour) => targets(eevee, { hour }))).toEqual([['197'], ['196'], ['196'], ['197']]);
+  expect(targets({ ...eevee, happiness: 159 }, { hour: 6 })).toEqual([]);
+  expect(targets(eevee, { hour: 6, stageId: 'ch04_eterna_forest' })).toEqual(['196', '470']);
   expect(targets({ key: '133' }, { stageId: 'ch11_route_216_217' })).toEqual(['471']);
   expect(targets({ key: '82' }, { stageId: 'ch13_mt_coronet_climb' })).toEqual(['462']);
   expect(targets({ key: '458' }, { party: [{ key: '223', isEgg: true }] })).toEqual([]);
   expect(getUsableEvoTargets(db, { key: '281', gender: 'f' }, 'dawn-stone')).toEqual([]);
-  expect(getUsableEvoTargets(db, { key: '207' }, 'razor-fang', { hour: 19 })).toEqual([]);
+  expect(getUsableEvoTargets(db, { key: '207' }, 'razor-fang', { hour: 17 })).toEqual([]);
 });
 
 test('사탕과 스피드 진화, 도구 소비 및 중복 경험치 처리', () => {

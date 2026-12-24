@@ -98,8 +98,8 @@ import { tickDaycareProgress } from './engine/daycare.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
 import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
-import { dayPart } from './engine/clock.mjs';
-import { claimGracidea, claimStageGifts, getFacilityGift } from './engine/gifts.mjs';
+import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './engine/gifts.mjs';
+import { dayPart, setClockHour } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
 import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
 import { renderBattleResult } from './ui/battle_result.mjs';
@@ -1072,6 +1072,15 @@ export async function mount(host, api) {
     });
   }
 
+  /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. */
+  function syncNight(rs) {
+    if (rs.activeBattle && !rs.activeBattle.outcome) return;
+    const lines = endSkyForme(db, rs);
+    if (!lines.length) return;
+    for (const line of lines) announce(line);
+    persist();
+  }
+
   function renderCurrentView({ instant = false } = {}) {
     if (disposed) return;
     const rs = getRegionState();
@@ -1098,6 +1107,7 @@ export async function mount(host, api) {
       return;
     }
 
+    syncNight(rs);
     if (viewOwner()?.renderView({ instant })) return;
 
     const destination = flyDestination(rs);
@@ -2434,6 +2444,14 @@ export async function mount(host, api) {
     return rs.devNoWild;
   }
 
+  /** Dev mode: stay at an hour of the day, `null` = the real clock. Never saved. */
+  function handleDevHour(hour) {
+    if (!devOn() || disposed) return;
+    setClockHour(hour);
+    if (!busy && !(getRegionState().activeBattle && !getRegionState().activeBattle.outcome)) renderCurrentView({ instant: true });
+    openMenu('dev');
+  }
+
   async function handleDevToggle(next, { reopenPanel = true } = {}) {
     if (!isAdmin || disposed) return;
     if (Boolean(next) === devOn()) {
@@ -2446,6 +2464,7 @@ export async function mount(host, api) {
     if (next) {
       enableDevMode(db, save, rid, (key, level, opts) => createMon(db, key, level, opts));
     } else {
+      setClockHour(null);
       disableDevMode(save);
     }
     await persist();
@@ -2841,6 +2860,7 @@ export async function mount(host, api) {
   }
 
   function openMenu(menuId, menuOpts = {}) {
+    if (save.currentRegion) syncNight(getRegionState());
     if (menuId === 'dev') {
       if (!isAdmin) return;
       const rsDev = getRegionState();
@@ -2856,6 +2876,7 @@ export async function mount(host, api) {
           onToggleDev: handleDevToggle,
           onJump: handleDevJump,
           onToggleWild: handleDevToggleWild,
+          onSetHour: handleDevHour,
           onSkipBattle: () => {
             closeModal();
             handleDevSkipBattle();
@@ -3440,6 +3461,7 @@ export async function mount(host, api) {
     },
     unmount() {
       disposed = true;
+      setClockHour(null);
       cloud.close();
       clearInterval(cloudTimer);
       document.removeEventListener('visibilitychange', onVisibility);

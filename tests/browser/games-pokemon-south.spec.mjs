@@ -6,6 +6,7 @@ import { drawWild } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import * as safari from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -132,10 +133,10 @@ test('피오네 소문은 220번수로 위의 장면이고, 지도에서도 같�
 
 /* ------------------------------------------------------------------ */
 
-// Platinum: `[%, lowest level, highest level]`, the % the mean of morning, day and night.
-const Z12 = { 194: [40, 28, 30], 400: [20, 28, 28], 357: [13.33, 28, 30], 195: [10, 30, 30], 193: [5, 30, 31], 114: [5, 30, 31], 164: [6.67, 28, 30] };
-const Z34 = { 194: [30, 27, 29], 400: [26.67, 27, 28], 114: [21.67, 27, 30], 195: [10, 29, 29], 193: [5, 29, 30], 164: [3.33, 28, 28], 163: [3.33, 27, 27] };
-const Z56 = { 194: [30, 26, 28], 400: [26.67, 26, 27], 193: [21.67, 26, 29], 195: [10, 28, 28], 114: [5, 28, 29], 163: [6.67, 26, 27] };
+// Platinum: `[%, lowest level, highest level]`; `[morning, day, night]` where the hour matters.
+const Z12 = { 194: [40, 28, 30], 400: [20, 28, 28], 357: [[20, 20, 0], 28, 30], 195: [10, 30, 30], 193: [5, 30, 31], 114: [5, 30, 31], 164: [[0, 0, 20], 28, 30] };
+const Z34 = { 194: [30, 27, 29], 400: [[30, 30, 20], 27, 28], 114: [[25, 25, 15], 27, 30], 195: [10, 29, 29], 193: [5, 29, 30], 164: [[0, 0, 10], 28, 28], 163: [[0, 0, 10], 27, 27] };
+const Z56 = { 194: [30, 26, 28], 400: [[30, 30, 20], 26, 27], 193: [[25, 25, 15], 26, 29], 195: [10, 28, 28], 114: [5, 28, 29], 163: [[0, 0, 20], 26, 27] };
 const WATER = { surf: { 194: [90, 20, 30], 195: [10, 20, 40] }, old: { 129: [100, 3, 15] }, good: { 129: [65, 10, 25], 339: [35, 10, 25] }, super: { 130: [60, 30, 55], 318: [35, 30, 55], 340: [5, 20, 50] } };
 const asTable = (rows) => Object.fromEntries(rows.map(([key, ...r]) => [key, r]));
 
@@ -157,7 +158,9 @@ test('대습초원: 구역마다 뽑히는 종·비율·레벨이 원작 표와 
     }
     return met;
   };
-  [Z12, Z12, Z34, Z34, Z56, Z56].forEach((table, i) => {
+  for (const [part, hour] of [6, 12, 0].entries()) [Z12, Z12, Z34, Z34, Z56, Z56].forEach((zone, i) => {
+    setClockHour(hour);
+    const table = Object.fromEntries(Object.entries(zone).map(([k, [r, ...lv]]) => [k, [Array.isArray(r) ? r[part] : r, ...lv]]).filter(([, [r]]) => r > 0));
     const rare = rs.safari.dailyRareByZone[i];
     const want = { ...table, 194: [table[194][0] - 10, ...table[194].slice(1)], [rare]: [10, i < 2 ? 28 : i < 4 ? 28 : 27, i < 2 ? 30 : i < 4 ? 29 : 28] };
     const met = draw(i + 1, '');
@@ -167,6 +170,7 @@ test('대습초원: 구역마다 뽑히는 종·비율·레벨이 원작 표와 
       expect([met[key].lo, met[key].hi], `${i + 1}구역 ${key}`).toEqual([lo, hi]);
     }
   });
+  setClockHour(null);
   // Water: nothing without the move or the rod.
   Object.assign(rs, { hms: [], bag: {} });
   expect(safari.safariSpots(rs)).toEqual([]);
@@ -181,6 +185,12 @@ test('대습초원 서식지 줄: 종마다 장소·구역·레벨이 한 줄씩
   const rows = safari.safariHabitats();
   expect(rows.find((r) => r.key === '194' && !r.spot)).toEqual({ key: '194', spot: '', zones: [1, 2, 3, 4, 5, 6], minLv: 26, maxLv: 30, rare: false });
   expect(rows.find((r) => r.key === '357' && !r.rare)).toMatchObject({ zones: [1, 2], minLv: 28, maxLv: 30 });
+  expect(rows.find((r) => r.key === '357' && !r.rare).when).toEqual([0, 1]);
+  expect(rows.filter((r) => ['163', '164'].includes(r.key))).toEqual([
+    { key: '164', spot: '', zones: [1, 2, 3, 4], minLv: 28, maxLv: 30, rare: false, when: [2] },
+    { key: '163', spot: '', zones: [3, 4, 5, 6], minLv: 26, maxLv: 27, rare: false, when: [2] },
+  ]);
+  expect(rows.filter((r) => r.when)).toHaveLength(3);
   expect(rows.find((r) => r.key === '455')).toMatchObject({ rare: true, zones: [1, 2, 3, 4, 5, 6], minLv: 27, maxLv: 30 });
   expect(rows.find((r) => r.key === '339')).toMatchObject({ spot: 'good', minLv: 10, maxLv: 25 });
 });
@@ -240,6 +250,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
 
 test('화면: 대습초원에서 가진 낚싯대로 물 포켓몬을 만난다', async ({ page }) => {
   await page.setViewportSize({ width: 420, height: 800 });
+  await page.clock.setFixedTime(new Date('2026-12-23T12:00:00'));
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   const rs = save('ch07_pastoria_galactic', 'ch07_pastoria_gym', { bag: { 'old-rod': 1, 'good-rod': 1 }, safari: { active: true, stageId: 'ch07_pastoria_gym', zone: 2, balls: 30, steps: 30, caughtKeys: [], unlimited: true } });

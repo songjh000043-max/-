@@ -1,5 +1,6 @@
 // The story and system windows: starter, town map, new move, evolution, Hall of Fame, spray, save choice, guide, DEV.
 // All stand on the slate floor with white boxes under blue head lines (pt_windows_style.mjs, parts from pt_kit.mjs).
+import { clockHour, dayPart, hourNow } from '../engine/clock.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView } from './town_map.mjs';
@@ -519,6 +520,7 @@ export function renderDevPanel(db, regionState, {
   onToggleDev,
   onJump,
   onToggleWild,
+  onSetHour,
   onSkipBattle,
   onOpenTMs,
   onCreateMon,
@@ -569,6 +571,15 @@ export function renderDevPanel(db, regionState, {
       stageSelect,
       ptButton('이동', { tone: 'main', dataset: { pkDev: 'jump' }, onClick: () => onJump?.(stageSelect.value) }),
     ])], { note: `${stages.length}개` }));
+
+    // --- Time of day
+    body.push(winBox('시간', [el('div', { className: 'pk-win-dev-line is-four' }, [[null, '실제 시각'], [8, '아침'], [12, '낮'], [21, '밤']]
+      .map(([hour, label]) => ptButton(label, {
+        tone: clockHour() === hour ? 'main' : '',
+        dataset: { pkDevHour: hour ?? 'real' },
+        'aria-pressed': String(clockHour() === hour),
+        onClick: () => onSetHour?.(hour),
+      })))], { note: `지금 ${hourNow()}시 · ${dayPart().nameKo}` }));
 
     // --- Battle tools
     const wildSwitch = createPkSwitch({
