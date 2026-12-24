@@ -6,6 +6,7 @@ import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/ga
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { ribbonsOf } from '../../public/v2/games/pokemon/engine/resort.mjs';
+import { countFinds, rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import * as P from '../../public/v2/games/pokemon/engine/people.mjs';
 
@@ -71,6 +72,27 @@ test('한 번 주는 사람은 한 번만, 조건이 있는 사람은 조건을 
   expect(P.peopleAt(db, rs, 'rt_route_205')).toEqual([]);
   rs.hms.push('surf');
   expect(P.peopleAt(db, rs, 'rt_route_205').map((p) => p.id)).toEqual(['fuego']);
+});
+
+test('입지호수 앞: 213번도로에 떨어진 룸키를 찾아 돌려주면 하양비드로를 준다', () => {
+  const road = 'ch07_route_214_213';
+  const beauty = person('valor_flute');
+  const rs = save([mon('387')], { hms: ['surf', 'rock-climb'] });
+  expect(P.personState(rs, beauty)).toBe('wait');
+  expect(P.meetGiver(rs, beauty)).toMatchObject({ ok: false, items: [], lineKo: beauty.waitKo });
+  const found = [];
+  for (let f = rollHiddenFind(db, db.world, rs, road, () => 0); f && !f.bonus; f = rollHiddenFind(db, db.world, rs, road, () => 0)) found.push(f);
+  expect(found.filter((f) => f.slug === 'suite-key')).toMatchObject([{ nameKo: '룸키', labelKo: '213번도로', hidden: true }]);
+  expect(P.personState(rs, beauty)).toBe('new');
+  expect(P.meetGiver(rs, beauty)).toMatchObject({ ok: true, items: [{ slug: 'white-flute', qty: 1 }] });
+  // The key went back to its owner; the list of finds still knows it was found.
+  expect(rs.bag).not.toHaveProperty('suite-key');
+  expect(rs.bag['white-flute']).toBe(1);
+  expect(countFinds(db.world, rs, road, db).items.find((i) => i.slug === 'suite-key').collected).toBe(true);
+  expect(P.meetGiver(rs, beauty)).toMatchObject({ ok: false, lineKo: beauty.afterKo });
+  // A save that already had the flute has no key left to look for.
+  const old = save([mon('387')], { people: { done: ['valor_flute'] } });
+  expect(countFinds(db.world, old, road, db).items.some((i) => i.slug === 'suite-key')).toBe(false);
 });
 
 test('매일 주는 사람은 날마다 원작 열매 가운데 하나를 준다', () => {
