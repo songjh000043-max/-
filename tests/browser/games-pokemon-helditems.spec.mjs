@@ -437,12 +437,23 @@ test('화면: PP 업은 기술을 골라 쓰고, 다 올린 기술은 고를 수
     await bag.locator(`[data-pk-bag-tab="${tab}"]`).click();
     await bag.locator(`[data-pk-bag-peek="item:${slug}"]`).click();
   };
-  await pick('medicine', 'pp-up');
+  await bag.locator('[data-pk-bag-tab="medicine"]').click();
   await fits('bag-ppup');
+  await pick('medicine', 'pp-up');
   await bag.locator('[data-pk-bag-act="use"]').click();
-  await bag.locator('.pk-ptc').first().click();
-  await expect(bag.locator('[data-pk-pp-up="0"]')).toBeVisible();
-  await fits('bag-ppup-moves');
+  // A menu is placed for the size it opens in: open it again at every width.
+  for (const width of [420, 390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await bag.locator('.pk-ptc').first().click();
+    const rows = bag.locator('[data-pk-pp-up]');
+    await expect(rows).toHaveCount(5);
+    for (const row of await rows.all()) {
+      const box = await row.boundingBox();
+      expect(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 800 && box.height >= 39.5, `${width} ${JSON.stringify(box)}`).toBe(true);
+    }
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/bag-ppup-moves-${width}.png` });
+    if (width !== 1280) await bag.locator('[data-pk-pp-up="cancel"]').click();
+  }
   const before = (await now()).party[0].moves[0].maxPp;
   await bag.locator('[data-pk-pp-up="0"]').click();
   await expect.poll(async () => (await now()).party[0].moves[0].ppUps).toBe(1);
@@ -494,18 +505,33 @@ test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', 
   const modal = page.locator('.pk-modal');
   await expect(modal.locator('[data-bg-have="shard"]')).toContainText('빨강 9');
   await fits('tutor-212');
-  await page.keyboard.press('Escape');
-  await visit('ch06_route_210_215', { bag: {} }, [['445', 60], ['143', 60]]);
+  await modal.locator('.pk-ptc').first().click();
+  await expect(modal).toContainText('냉동펀치');
+  await fits('tutor-212-moves');
+  await visit('ch11_snowpoint_gym', { bag: shards }, [['448', 50], ['445', 60]]);
+  await page.locator('[data-pk-facility="shard_tutor_snowpoint"]').first().click();
+  await expect(modal).toContainText('선단시티');
+  await modal.locator('.pk-ptc').first().click();
+  await fits('tutor-snowpoint');
+  await visit('pg_survival_rival', { bag: shards, championCleared: true, currentFlyId: 'SURVIVAL_AREA' }, [['448', 50], ['445', 60]]);
+  await page.locator('[data-pk-facility="survival_tutor"]').first().click();
+  await modal.locator('[data-bg-coin="shard"]').click();
+  await modal.locator('.pk-ptc').first().click();
+  await expect(modal.locator('[data-bg-have="shard"]')).toContainText('초록 9');
+  await fits('tutor-survival');
+  await visit('ch06_route_210_215', { bag: {}, currentFlyId: null }, [['445', 60], ['143', 60]]);
   await page.evaluate(async () => {
     const save = window.__pkDebug.getState();
     save.regions.sinnoh.party[0].happiness = 255;
     await window.__pkDebug.setState(save);
   });
   await page.locator('[data-pk-facility="wilma"], [data-pk-quick="wilma"]').first().click();
-  await expect(modal).toContainText('윌마 할머니');
+  await expect(modal).toContainText('윌마의 집');
   await expect(modal).toContainText('드래곤타입이 아니에요');
   await fits('wilma');
-  expect((await now()).party[0].moves.some((m) => m.slug === 'draco-meteor')).toBe(false);
+  await modal.locator('.pk-ptc').first().click();
+  await page.locator('[data-pk-modal]').last().getByRole('button').filter({ hasText: '물기' }).first().click();
+  await expect.poll(async () => (await now()).party[0].moves.some((m) => m.slug === 'draco-meteor')).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -528,5 +554,17 @@ test('화면: 도감의 그 종과 도구 도감에 야생이 지닌 도구가 �
   await page.locator('[data-pk-dex-item="light-ball"]').click();
   await expect(page.locator('[data-pk-item-sources]')).toContainText('야생 피카츄');
   await fits('itemdex-hold');
+  expect(errors).toEqual([]);
+});
+
+test('화면: 백화점 지하 1층에서 맛 열매를 판다', async ({ page }) => {
+  const { errors, visit, region: now, fits } = await boot(page);
+  await visit(db.story.stages.find((st) => db.world.towns.find((t) => t.facilities.includes('dept_store')).stageIds.includes(st.id)).id, { money: 10000 });
+  await page.locator('[data-pk-facility="dept_store"]').click();
+  await page.locator('[data-pk-floor="B1F"]').click();
+  await page.locator('[data-pk-fac-item="figy-berry"]').click();
+  await fits('dept-b1f', '[data-pk-fac-buy="figy-berry"]');
+  await page.locator('.pk-shopx-detail:visible [data-pk-fac-buy]').click();
+  await expect.poll(async () => (await now()).bag['figy-berry']).toBe(1);
   expect(errors).toEqual([]);
 });
