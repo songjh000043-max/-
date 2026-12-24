@@ -22,7 +22,7 @@ import { normalizeGameCorner } from './game_corner.mjs';
 import { normalizePeople } from './people.mjs';
 import { normalizeBattleground } from './battleground.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
-import { normalizeLeagueRun, normalizeTrainerWins } from './trainers.mjs';
+import { normalizeLeagueRun, normalizeSeeker, normalizeTrainerWins } from './trainers.mjs';
 
 export const PC_BOX_COUNT = 18;
 export const PC_BOX_CAPACITY = 30;
@@ -245,6 +245,7 @@ function normalizeMonMeta(mon) {
   if (typeof mon.look !== 'string' || !mon.look) delete mon.look;
   if (typeof mon.nickname === 'string') mon.nickname = mon.nickname.replace(FORM_NAME, '$1');
   if (typeof mon.mint !== 'string' || !mon.mint) delete mon.mint;
+  if (mon.hiddenSlot !== true) delete mon.hiddenSlot;
   if (mon.ot !== undefined && !(isObject(mon.ot) && mon.ot.name)) delete mon.ot;
   return mon;
 }
@@ -389,6 +390,8 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     trainerWins: {},
     looksSeen: {},
     leagueRun: null,
+    // Who answered the Vs. Seeker here (engine/trainers.mjs)
+    seeker: null,
   };
 }
 
@@ -912,6 +915,7 @@ function mergeRegionState(regionId, raw) {
   merged.trainerWins = normalizeTrainerWins(raw.trainerWins);
   merged.looksSeen = normalizeLooksSeen(raw.looksSeen);
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun);
+  merged.seeker = normalizeSeeker(raw.seeker);
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';
   const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];

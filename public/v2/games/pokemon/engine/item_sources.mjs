@@ -14,7 +14,7 @@ import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
 import { SAFARI_PLACE, safariHabitats } from './safari.mjs';
-import { FREE_BERRIES, getStage, MART_BONUS } from './story.mjs';
+import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES, slugOf } from './underground.mjs';
 import { wildPool } from './wild.mjs';
 
@@ -29,7 +29,7 @@ export const DEPT_FLOORS = Object.freeze([
   ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
   ['2F', '배틀 · 회복', ['x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed', 'x-accuracy', 'dire-hit', 'guard-spec', 'max-potion', 'full-restore', 'max-revive', 'ether', 'max-ether', 'elixir']],
   ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
-  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi']],
+  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi', 'ability-capsule']],
   ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
   ['B1F', '명물 · 성격 민트', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
 ]);
@@ -171,6 +171,7 @@ function buildIndex(db) {
   addPickup(db, add);
   addWildHeld(db, add);
   for (const [slug, bp] of BP_SHOP) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
+  add(LEAGUE_PRIZE, '챔피언이 된 뒤 포켓몬리그에 다시 도전해서 이기면 줘요');
 
   for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
   for (const slug of new Set(TRADE_ROWS.flatMap((row) => row.map(slugOf)))) add(slug, '지하통로 교역상 · 구슬과 교환');

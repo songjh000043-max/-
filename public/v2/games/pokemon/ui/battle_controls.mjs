@@ -626,7 +626,7 @@ function searchButton(ctx) {
     ? (ctx.devMode ? '야생 포켓몬 차단 중' : '스프레이를 뿌린 상태') : ctx.searchSpotKo || '승부는 나중에 해도 돼요'])]);
 }
 
-/** `트레이너 더 만나기`: those who stand here beside the story's own. All met: whoever has no place on screen is asked again. */
+/** `트레이너 더 만나기`: those who stand here beside the story's own. */
 function moreTrainersButton(ctx, extraClass = '') {
   const more = ctx.moreTrainers;
   if (!more) return null;
@@ -636,7 +636,7 @@ function moreTrainersButton(ctx, extraClass = '') {
     disabled: Boolean(ctx.busy),
     dataset: { pkAction: 'more-trainers', pkMore: more.left },
     onClick: () => ctx.onMoreTrainers?.(),
-  }, [more.left ? `트레이너 더 만나기 · ${more.left}명` : '트레이너와 재대결']);
+  }, [`트레이너 더 만나기 · ${more.left}명`]);
 }
 
 /** Road / dungeon hub: wild search (always on), spray, collected items, nearby facilities, gates. */
