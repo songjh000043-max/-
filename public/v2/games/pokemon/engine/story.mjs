@@ -5,6 +5,7 @@
  */
 
 import { createBattle } from './battle.mjs';
+import { collectTrainerFinds, pickUpPassed, rollHiddenFind } from './finds.mjs';
 import { claimStageGifts, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
 import { safariRunning } from './safari.mjs';
@@ -752,6 +753,12 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   let action = eventType || before.phase;
   let earlyRewards = [];
   const extras = {};
+  /** After a wild win on a road: what was passed without the HM for it, then maybe something hidden. */
+  const lookForItems = () => {
+    if (!road || !world || last?.outcome === 'caught') return;
+    extras.roadItems = pickUpPassed(db, world, regionState, stage.id, prog.trainerIdx || 0);
+    extras.hiddenItem = rollHiddenFind(db, world, regionState, stage.id, rng);
+  };
 
   if (last?.rematch) {
     return {
@@ -783,7 +790,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   if (wildResult && before.phase !== 'wild') {
     // A wild battle outside the wild phase (cleared road, repel walk…): it only counts as a step.
     prog.wildSteps = (prog.wildSteps || 0) + 1;
-    if (road && last?.outcome !== 'caught' && world) extras.hiddenItem = rollHiddenRoadItem(db, world, regionState, stage.id, rng);
+    lookForItems();
     return { ok: true, action: 'wild', stayed: true, stageCompleted: false, ...extras, summary: getStageProgressSummary(db, regionState) };
   }
 
@@ -809,7 +816,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     prog.wildSteps = (prog.wildSteps || 0) + 1;
     if (road && !Number.isFinite(prog.wildNeed)) prog.wildNeed = wildNeedFor(db, regionState, stage, prog.trainerIdx || 0, rng);
     action = 'wild';
-    if (road && last?.outcome !== 'caught' && world) extras.hiddenItem = rollHiddenRoadItem(db, world, regionState, stage.id, rng);
+    lookForItems();
   } else if (before.phase === 'trainer') {
     const idx = prog.trainerIdx || 0;
     prog.trainerIdx = idx + 1;
@@ -821,8 +828,8 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     if (road) {
       const expired = tickRepelAfterTrainer(db, regionState);
       if (expired) extras.repelExpired = expired;
-      if (world) extras.roadItems = collectRoadTrainerItems(db, world, regionState, stage.id, idx);
     }
+    if (world) extras.roadItems = collectTrainerFinds(db, world, regionState, stage.id, idx);
   } else if (before.phase === 'boss') {
     if (before.rivalBattle || eventType === 'rival') {
       prog.rivalDone = true;
@@ -898,6 +905,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   }
   // Automatically finalize once all objectives of the stage are complete (roads stay put).
   if (after.phase === 'complete' && !isCompleted(regionState, stage.id)) {
+    if (!road && world) (extras.roadItems ??= []).push(...collectTrainerFinds(db, world, regionState, stage.id, Infinity));
     const fin = finalizeStage(db, regionState, stage, { stay: road, world });
     if (earlyRewards.length > 0 && fin.unlocked.rewards.length === 0) {
       fin.unlocked.rewards = earlyRewards;
@@ -2125,9 +2133,6 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
 
 const ROAMER_RATE = 0.08;
 const ROAMER_FLEE_RATE = 0.35;
-const QUEST_ITEM_RATE = 0.5;
-/** Found now and then on a road whose hidden items are all taken. */
-export const BONUS_HIDDEN_ITEMS = Object.freeze(['oran-berry', 'heart-scale']);
 
 /** Pokémon a stage sets free on the roads: `roamer` (one) or `roamers` (the legendary birds). */
 export const roamersOf = (stage) => stage?.roamers || (stage?.roamer ? [stage.roamer] : []);
@@ -2325,128 +2330,6 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
   });
   battle.meet = { id: trainer.id, tier };
   return { ok: true, trainer, trainerIdx: idx, introLine: trainer.rematchLineKo || trainer.intro || '', battle };
-}
-
-/* ------------------------------------------------------------------ */
-/* Road items (sinnoh_world.json `routeItems`)                         */
-/* ------------------------------------------------------------------ */
-
-function roadItemsOf(world, stageId) {
-  const entry = world?.routeItems?.[stageId];
-  return {
-    field: Array.isArray(entry?.field) ? entry.field : [],
-    hidden: Array.isArray(entry?.hidden) ? entry.hidden : [],
-  };
-}
-
-function itemGrant(db, entry, extra = {}) {
-  return {
-    id: entry.id,
-    slug: entry.item,
-    qty: entry.qty || 1,
-    nameKo: db?.items?.[entry.item]?.nameKo || entry.item,
-    labelKo: entry.labelKo || '',
-    ...extra,
-  };
-}
-
-/** Gives every not-yet-picked field item of the road unlocked by beating trainer `trainerIdx` (and earlier). */
-export function collectRoadTrainerItems(db, world, regionState, stageId, trainerIdx) {
-  const rs = regionState;
-  const w = resolveWorld(db, world);
-  if (!rs) return [];
-  if (!Array.isArray(rs.collectedItems)) rs.collectedItems = [];
-  const granted = [];
-  for (const entry of roadItemsOf(w, stageId).field) {
-    if (!entry?.id || !entry.item || rs.collectedItems.includes(entry.id)) continue;
-    if ((entry.afterTrainerIdx ?? 0) > trainerIdx) continue;
-    addBagItem(rs, entry.item, entry.qty || 1);
-    rs.collectedItems.push(entry.id);
-    granted.push(itemGrant(db, entry));
-  }
-  return granted;
-}
-
-/**
- * After a road wild win: ~30% to find the next hidden item; once all are found, ~10% for a bonus
- * Oran Berry or Heart Scale. Returns the grant or null.
- */
-export function rollHiddenRoadItem(db, world, regionState, stageId, rng = Math.random) {
-  const rs = regionState;
-  const w = resolveWorld(db, world);
-  if (!rs) return null;
-  if (!Array.isArray(rs.collectedHiddenItems)) rs.collectedHiddenItems = [];
-  const quest = w?.questItems?.[stageId];
-  if (quest && isCompleted(rs, quest.afterStage) && !isCompleted(rs, quest.untilStage) && !rs.bag?.[quest.item]) {
-    if (rng() >= QUEST_ITEM_RATE) return null;
-    addBagItem(rs, quest.item, 1);
-    return itemGrant(db, quest, { hidden: true, bonus: false });
-  }
-  const { hidden } = roadItemsOf(w, stageId);
-  const next = hidden.find((e) => e?.id && e.item && !rs.collectedHiddenItems.includes(e.id));
-  if (next) {
-    if (rng() >= 0.3) return null;
-    addBagItem(rs, next.item, next.qty || 1);
-    rs.collectedHiddenItems.push(next.id);
-    return itemGrant(db, next, { hidden: true, bonus: false });
-  }
-  if (rng() >= 0.1) return null;
-  const slug = BONUS_HIDDEN_ITEMS[rng() < 0.5 ? 0 : 1];
-  if (!db?.items?.[slug]) return null;
-  addBagItem(rs, slug, 1);
-  return { id: null, slug, qty: 1, nameKo: db.items[slug].nameKo || slug, labelKo: '숨은 도구', hidden: true, bonus: true };
-}
-
-/**
- * Road item status: `{ fieldDone, fieldTotal, hiddenDone, hiddenTotal }` (unchanged counts) plus
- * - `items`: every placed item of the road `[{ id, slug, nameKo, displayNameKo, labelKo, qty, hidden, collected,
- *   icon, afterTrainerIdx }]` (field items first; `displayNameKo` is `'???'` for a hidden item not found yet),
- * - `collected`: only the picked-up entries of `items`,
- * - `missing`: `{ field, hidden, total }` counts still to find, `allDone`.
- * `db` (optional, 4th arg) resolves `nameKo` / `icon` from `items.json`; without it the slug is used.
- */
-export function getRoadCollectibleCounts(world, regionState, stageId, db = null) {
-  const { field, hidden } = roadItemsOf(world, stageId);
-  const got = new Set(regionState?.collectedItems || []);
-  const gotHidden = new Set(regionState?.collectedHiddenItems || []);
-  const describe = (entry, isHidden) => {
-    const meta = db?.items?.[entry.item] || null;
-    const collected = isHidden ? gotHidden.has(entry.id) : got.has(entry.id);
-    const nameKo = meta?.nameKo || entry.item;
-    return {
-      id: entry.id,
-      slug: entry.item,
-      nameKo,
-      displayNameKo: isHidden && !collected ? '???' : nameKo,
-      labelKo: entry.labelKo || '',
-      qty: entry.qty || 1,
-      hidden: isHidden,
-      collected,
-      icon: meta?.icon || (entry.item ? `items/${entry.item}.png` : ''),
-      afterTrainerIdx: isHidden ? null : (entry.afterTrainerIdx ?? 0),
-    };
-  };
-  const items = [
-    ...field.filter((e) => e?.id && e.item).map((e) => describe(e, false)),
-    ...hidden.filter((e) => e?.id && e.item).map((e) => describe(e, true)),
-  ];
-  const fieldDone = field.filter((e) => got.has(e.id)).length;
-  const hiddenDone = hidden.filter((e) => gotHidden.has(e.id)).length;
-  const missing = {
-    field: field.length - fieldDone,
-    hidden: hidden.length - hiddenDone,
-    total: field.length - fieldDone + hidden.length - hiddenDone,
-  };
-  return {
-    fieldDone,
-    fieldTotal: field.length,
-    hiddenDone,
-    hiddenTotal: hidden.length,
-    items,
-    collected: items.filter((i) => i.collected),
-    missing,
-    allDone: missing.total === 0,
-  };
 }
 
 /* ------------------------------------------------------------------ */

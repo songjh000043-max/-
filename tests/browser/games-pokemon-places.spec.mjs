@@ -4,6 +4,7 @@ import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../p
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import * as gifts from '../../public/v2/games/pokemon/engine/gifts.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
@@ -62,7 +63,7 @@ test('쐐기돌을 주워야 돌탑이 열리고, 잡으면 쐐기돌이 사라�
   const rs = start('ch06_route_209', { completedStages: ['ch06_route_209'] });
   expect(gate(rs, 'ev_spiritomb')).toMatchObject({ unlocked: false });
   expect(gate(rs, 'ev_spiritomb').lockReasonKo).toContain('쐐기돌');
-  expect(story.rollHiddenRoadItem(db, w, rs, 'ch06_route_210_215', () => 0)).toMatchObject({ slug: 'odd-keystone' });
+  expect(rollHiddenFind(db, w, rs, 'ch06_route_210_215', () => 0)).toMatchObject({ slug: 'odd-keystone' });
   expect(story.travelThroughGate(db, w, rs, 'ev_spiritomb').ok).toBe(true);
   const stage = story.getStage(db, 'ev_spiritomb');
   stage.dialogues.forEach(() => story.advanceStage(db, rs));

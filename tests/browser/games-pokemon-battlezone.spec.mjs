@@ -7,6 +7,7 @@ import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/b
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { countFinds } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import * as bz from '../../public/v2/games/pokemon/engine/battlezone.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 
@@ -89,7 +90,7 @@ test('도로 데이터: 야생·트레이너·도구·그림·대사가 모두 �
     const items = w.routeItems[id];
     expect(items.field.length).toBeGreaterThan(1);
     expect(items.hidden.length).toBeGreaterThan(0);
-    for (const it of [...items.field, ...items.hidden]) expect(db.items[it.item], it.item).toBeTruthy();
+    for (const it of [...items.field, ...items.hidden]) expect(db.items[it.item] || db.moves[it.item.slice(3)], it.item).toBeTruthy();
   }
   for (const id of Object.keys(NAMES)) {
     const s = story.getStage(db, id);
@@ -151,7 +152,7 @@ for (const [label, ring] of [['시계 방향', RING], ['반대 방향', [...RING
         expect(story.travelThroughGate(db, w, rs, id).ok).toBe(true);
         settle(rs);
         expect(rs.completedStages).toContain(id);
-        expect(story.getRoadCollectibleCounts(w, rs, id, db)).toMatchObject({ fieldDone: 2, fieldTotal: 2 });
+        expect(countFinds(w, rs, id, db).missing.field).toBe(0);
         expect(story.getRematchableTrainers(db, rs, id)).toHaveLength(4);
       }
       expect(gateTo(rs, next).unlocked, `${id}→${next}`).toBe(true);

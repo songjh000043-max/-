@@ -85,13 +85,13 @@ async function open(page) {
     const save = debug.getState();
     save.currentRegion = 'sinnoh';
     const ids = db.story.stages.map((s) => s.id);
-    const road = 'ch02_route_203';
+    const road = 'ch01_route_202';
     Object.assign(save.regions.sinnoh, {
       started: true, starterSlug: 'turtwig', starterKey: '387', money: 9000, badges: ['1'], stageId: road,
       completedStages: ids.slice(0, ids.indexOf(road)),
       stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 1, rivalDone: true },
       metTrainers: { [road]: [0] },
-      collectedItems: [`${road}_f1`], collectedHiddenItems: [`${road}_h1`],
+      collectedItems: ['route_202_f1'], collectedHiddenItems: ['route_202_h1'],
       unlockedHMs: ['rock-smash'],
       bag: { potion: 3, 'poke-ball': 5 },
       party: [createMon(db, '387', 14, { shiny: false })],

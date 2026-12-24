@@ -14,8 +14,9 @@
 import { withJosa } from './josa.mjs';
 
 /** Bonus finds once every hidden item of a road is picked up (Mr. Goods style leftovers). */
-export const BONUS_HIDDEN_ITEMS = ['oran-berry', 'heart-scale'];
+export const BONUS_HIDDEN_ITEMS = Object.freeze(['oran-berry', 'heart-scale']);
 const BONUS_RATE = 0.1;
+const QUEST_ITEM_RATE = 0.5;
 /** Chance after a wild win to find a hidden item, by how many are still there. */
 const hiddenRate = (left) => Math.min(0.6, 0.25 + 0.05 * left);
 
@@ -74,10 +75,17 @@ export function pickUpPassed(db, world, rs, stageId, beaten = 0) {
   return next ? [pickUp(db, rs, next)] : [];
 }
 
-/** After a road wild win: maybe the next hidden item; once all in reach are found, rarely a bonus. Returns the grant or null. */
+/** After a road wild win: a hidden item the story needs (`world.questItems`), else maybe the next one; once all in reach are found, rarely a bonus. Returns the grant or null. */
 export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
   if (!rs) return null;
   ready(rs);
+  const quest = world?.questItems?.[stageId];
+  if (quest && isOver(rs, quest.afterStage) && !isOver(rs, quest.untilStage) && !rs.bag?.[quest.item]) {
+    if (rng() >= QUEST_ITEM_RATE) return null;
+    rs.bag ??= {};
+    rs.bag[quest.item] = 1;
+    return { id: quest.id, slug: quest.item, qty: 1, nameKo: nameOf(db, quest.item), labelKo: '숨은 도구', hidden: true, bonus: false };
+  }
   const left = findsOf(world, rs, stageId).hidden.filter((e) => !rs.collectedHiddenItems.includes(e.id) && !missingHm(rs, e));
   if (left.length) return rng() < hiddenRate(left.length) ? pickUp(db, rs, left[0], true) : null;
   if (rng() >= BONUS_RATE) return null;
@@ -101,18 +109,19 @@ export function lookAround(db, world, rs, placeId) {
 
 /**
  * Item status of a place: `{ fieldDone, fieldTotal, hiddenDone, hiddenTotal }` plus
- * - `items`: every item `[{ id, slug, nameKo, displayNameKo, labelKo, qty, hidden, collected, icon, afterTrainerIdx, lockKo }]`
- *   (lying ones first; `displayNameKo` is `'???'` for a hidden item not found yet; `lockKo` = the HM still missing),
+ * - `items`: every item `[{ id, slug, nameKo, displayNameKo, labelKo, qty, hidden, collected, order, icon, afterTrainerIdx, lockKo }]`
+ *   (lying ones first; `order` = when it was picked up, -1 = not yet; `displayNameKo` is `'???'` for a hidden item not found yet; `lockKo` = the HM still missing),
  * - `collected`: only the picked-up entries of `items`,
  * - `missing`: `{ field, hidden, total, open }` counts still to find (`open`: within reach now), `allDone`.
  * `db` (optional) resolves `nameKo` / `icon` / `lockKo`; without it the slug is used.
  */
 export function countFinds(world, rs, placeId, db = null) {
   const { field, hidden } = findsOf(world, rs, placeId);
-  const got = new Set(rs?.collectedItems || []);
-  const gotHidden = new Set(rs?.collectedHiddenItems || []);
+  const got = new Map((rs?.collectedItems || []).map((id, i) => [id, i]));
+  const gotHidden = new Map((rs?.collectedHiddenItems || []).map((id, i) => [id, i]));
   const describe = (entry, isHidden) => {
-    const collected = (isHidden ? gotHidden : got).has(entry.id);
+    const order = (isHidden ? gotHidden : got).get(entry.id) ?? -1;
+    const collected = order >= 0;
     const nameKo = nameOf(db, entry.item);
     return {
       id: entry.id,
@@ -123,6 +132,7 @@ export function countFinds(world, rs, placeId, db = null) {
       qty: entry.qty || 1,
       hidden: isHidden,
       collected,
+      order,
       icon: db?.items?.[entry.item]?.icon || `items/${entry.item}.png`,
       afterTrainerIdx: isHidden ? null : (entry.afterTrainerIdx ?? 0),
       lockKo: collected ? '' : lockKo(db, rs, entry),

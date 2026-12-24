@@ -68,10 +68,10 @@ test('잔모래마을에서 파도타기로 219번도로 → 220번수로 → 22
   expect(story.flyHubStage(db, w, { ...rs, currentFlyId: 'ROUTE_221' }).id).toBe(R221);
   go(rs, R219);
   go(rs, TOWN);
-  // Every item of the three roads is Platinum's (TM81 and the Pure Incense do not exist in this game).
+  // Every item of the three roads is Platinum's.
   const lying = (kind) => Object.fromEntries([R219, R220, R221].map((id) => [id, w.routeItems[id][kind].map((e) => e.item)]));
-  expect(lying('field')).toEqual({ [R219]: ['antidote'], [R220]: ['splash-plate', 'max-repel', 'carbos'], [R221]: ['protein', 'ultra-ball'] });
-  expect(lying('hidden')).toEqual({ [R219]: ['zinc'], [R220]: ['big-pearl'], [R221]: ['hyper-potion', 'big-mushroom', 'ultra-ball', 'carbos', 'max-revive'] });
+  expect(lying('field')).toEqual({ [R219]: ['antidote'], [R220]: ['carbos', 'splash-plate', 'max-repel'], [R221]: ['protein', 'tm-x-scissor', 'ultra-ball', 'pure-incense'] });
+  expect(lying('hidden')).toEqual({ [R219]: ['zinc'], [R220]: ['big-pearl', 'zinc'], [R221]: ['hyper-potion', 'big-mushroom', 'ultra-ball', 'carbos', 'max-revive'] });
   for (const id of [R219, R220, R221]) for (const e of w.routeItems[id].field) expect(rs.collectedItems, e.id).toContain(e.id);
 });
 

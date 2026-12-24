@@ -1723,7 +1723,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     rs.stageId = 'ch02_route_203';
     rs.stageProgress = { dialogueIdx: 4, rivalDone: true, wildWins: 2, wildSteps: 1, trainerIdx: 2 };
     rs.metTrainers.ch02_route_203 = [0, 1];
-    rs.collectedItems.push('ch02_route_203_f1');    rs.collectedHiddenItems.push('ch02_route_203_h1');
+    rs.collectedItems.push('route_203_f1');
     await debug.setState(save);
   });
   const back = page.locator('[data-pk-gate="ch02_jubilife"].is-return[data-pk-gate-dir="back"]');
@@ -1737,13 +1737,12 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await expect(trainerButton).toContainText('트레이너와 승부');
   await expect(road.locator('[data-pk-action="search"]')).toContainText('야생 포켓몬 찾기');
   await expect(page.locator('.pk-root')).not.toContainText(/이\(가\)|은\(는\)|을\(를\)/);
-  for (const [id, name, qty] of [['repel', '벌레회피스프레이', '×2'], ['star-piece', '별의조각', '×1']]) {
+  for (const [id, name, qty] of [['repel', '벌레회피스프레이', '×1']]) {
     const chip = road.locator(`[data-pk-road-item="${id}"]`);
     await expect(chip.locator('img.pk-road-item-icon')).toBeVisible();
     await expect(chip.locator('.pk-road-item-name')).toHaveText(name);
     await expect(chip.locator('.pk-road-item-qty')).toHaveText(qty);
   }
-  await expect(road.locator('[data-pk-road-item-hidden="1"].is-got .pk-road-item-tag')).toHaveText('숨은 도구');
   const before = await region();
   await back.click();
   await expect(page.locator('.pk-ctrl-town')).toBeVisible();
@@ -2021,18 +2020,17 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
     const rs = save.regions.sinnoh;
     rs.stageProgress = { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 1 };
     rs.metTrainers[road] = [0];
-    rs.collectedItems = rs.collectedItems.filter((id) => !id.startsWith(road));
-    rs.collectedItems.push(`${road}_f1`);
+    rs.collectedItems = ['route_202_f1'];
     await debug.setState(save);
   }, road);
   const panel = page.locator('.pk-ctrl-road');
   await expect(back).toBeEnabled();
-  await expect(panel.locator('.pk-road-collect')).toHaveText('찾은 도구 1/3');
-  await expect(panel.locator('.pk-road-item')).toHaveCount(3);
-  await expect(panel.locator('.pk-road-item.is-got .pk-road-item-name')).toHaveText(['몬스터볼']);
-  await expect(panel.locator('.pk-road-item.is-missing .pk-road-item-name')).toHaveText(['???', '???']);
+  await expect(panel.locator('.pk-road-collect')).toHaveText('찾은 도구 1/2');
+  await expect(panel.locator('.pk-road-item')).toHaveCount(2);
+  await expect(panel.locator('.pk-road-item.is-got .pk-road-item-name')).toHaveText(['상처약']);
+  await expect(panel.locator('.pk-road-item.is-missing .pk-road-item-name')).toHaveText(['???']);
   await expect(panel.locator('.pk-road-item.is-missing[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨은 도구');
-  await expect(panel.locator('.pk-road-item img.pk-road-item-icon')).toHaveCount(2); // the hidden one has only its name tag
+  await expect(panel.locator('.pk-road-item img.pk-road-item-icon')).toHaveCount(1); // the hidden one has only its name tag
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-name')).toHaveText(['용태']);
   await expect(dialogue).toContainText('짧은치마 루미');
   await snap(page, '21_road_202_item_chips_trainer_name.png');
@@ -2041,7 +2039,7 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
     .map((chip) => chip.getBoundingClientRect().right - el.getBoundingClientRect().right));
   // The item strip scrolls sideways inside the panel; the panel itself never overflows.
   expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  expect(overflow.length).toBe(3);
+  expect(overflow.length).toBe(2);
   await snap(page, '22_road_202_items_320.png', SHOT_DIR, { fullPage: true });
   await page.setViewportSize({ width: 1200, height: 900 });
 
@@ -2079,7 +2077,7 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
     });
     rs.bag = { 'poke-ball': 5 };
     rs.metTrainers[road] = [];
-    rs.collectedItems = (rs.collectedItems || []).filter((id) => !id.startsWith(road));
+    rs.collectedItems = [];
     for (const id of ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_home_rest', 'ch01_sandgem_lab', 'ch01_home_farewell']) {
       if (!rs.completedStages.includes(id)) rs.completedStages.push(id);
     }
@@ -2198,7 +2196,7 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
   await page.waitForTimeout(250);
   await page.keyboard.press('KeyX');
   await expect(evt).toBeHidden();
-  expect((await region()).collectedItems.some((id) => id.startsWith(road))).toBe(true);
+  expect((await region()).collectedItems).toEqual(['route_202_f1']);
 
   // Keyboard skips a battle line's reading hold.
   await setRoad(60, ['ember', 'leer']);
@@ -2885,6 +2883,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   // Story engine: the whole hunt on a detached save, in an order the player picks.
   const flow = await page.evaluate(async () => {
     const S = await import('/v2/games/pokemon/engine/story.mjs');
+    const F = await import('/v2/games/pokemon/engine/finds.mjs');
     const { createEmptyRegionState } = await import('/v2/games/pokemon/engine/state.mjs').then((m) => ({
       createEmptyRegionState: () => m.normalizeRegionState({}),
     }));
@@ -2955,7 +2954,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
         if (rs.stageId !== 'ch09_canalave_gym') throw new Error('missing ferry');
         S.travelThroughGate(db, w, rs, id);
       }
-      const found = S.rollHiddenRoadItem(db, w, rs, id, () => 0.1);
+      const found = F.rollHiddenFind(db, w, rs, id, () => 0.1);
       out.temple.push(go.ok && found?.slug, lead(id));
     }
     out.temple.push(hunt('pg_regigigas'), rs.bag['regi-ice-piece'] || 0);

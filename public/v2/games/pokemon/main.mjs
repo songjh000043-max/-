@@ -59,7 +59,6 @@ import {
   getTownMints,
   getMetTrainers,
   getOwnedRepels,
-  getRoadCollectibleCounts,
   getStage,
   getLegendLeads,
   getStageGates,
@@ -99,6 +98,7 @@ import { tickDaycareProgress } from './engine/daycare.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
 import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
+import { countFinds } from './engine/finds.mjs';
 import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './engine/gifts.mjs';
 import { dayPart, setClockHour } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
@@ -118,6 +118,7 @@ import { createTrainersFeature } from './ui/trainers.mjs';
 import { createWildFeature, noWildKo } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
+import { createFindsFeature } from './ui/finds.mjs';
 import { createPeopleFeature } from './ui/people.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
@@ -403,7 +404,8 @@ export async function mount(host, api) {
 
   /** Road item pickups returned by advanceStage. */
   function showRoadFinds(adv) {
-    announceItems(adv?.roadItems || [], '길가에서 ');
+    const items = adv?.roadItems || [];
+    for (const where of new Set(items.map((it) => it.labelKo))) announceItems(items.filter((it) => it.labelKo === where), where ? `${where}에서 ` : '');
     if (adv?.hiddenItem) {
       const hid = adv.hiddenItem;
       announce(gotItemLine(hid.nameKo, hid.qty, '다우징 반응! 숨은 도구 '), { item: hid.slug });
@@ -1551,7 +1553,7 @@ export async function mount(host, api) {
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
     renderControlsForCurrent(mode, {
       gates,
-      collectibles: getRoadCollectibleCounts(world(), rs, stage.id, db),
+      collectibles: countFinds(world(), rs, stage.id, db),
       town: getTownForStage(world(), stage.id),
       routeCleared: cleared,
       onTravelGate: handleTravelGate,
@@ -3333,7 +3335,7 @@ export async function mount(host, api) {
   trainers = createTrainersFeature(featureCtx);
   features.push(trainers);
   for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createPeopleFeature]) features.push(create(featureCtx));
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createFindsFeature, createPeopleFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange

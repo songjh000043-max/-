@@ -12,11 +12,9 @@ import { amityBlock, amitySpots, walkAmity } from '../../public/v2/games/pokemon
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const start = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, party: [createMon(db, '399', 20)], ...extra });
-/** Platinum hands these out on the ground or through people; each name leaves this list when its place goes in. */
-const AWAITING = `포인트맥스 숲의양갱 검정비드로 하양비드로 빨강조각 파랑조각 노랑조각 초록조각 유석열매 시마열매 파비열매 로매열매 또뽀열매 토망열매 라즈열매 블리열매 나나열매 서배열매 파인열매 수숙열매 고스티열매
-  라부탐열매 노멜열매 메호키열매 자야열매 슈박열매 두리열매 루베열매 오카열매 치리열매 용아열매 캄라열매 야타비열매 규살열매 랑사열매 스타열매 미클열매 애슈열매 의문열매 자보열매 애터열매 멘탈허브
-  교정깁스 순결의부적 순결의향로 행운의향로 빨간실 포커스렌즈 박식안경 빛의점토 축축한바위 뜨거운바위 보송보송바위 차가운바위 큰뿌리 검은철구 만복향로 무사태평향로 바닷물향로 잔물결향로 괴상한향로 암석향로
-  꽃향로 마음의물방울`.split(/\s+/);
+/** Never lying about in Platinum either: event berries (Frontier opponents hold them), a Game Corner prize, an event orb, and stones only the Underground has. */
+const AWAITING = `치리열매 용아열매 캄라열매 야타비열매 규살열매 랑사열매 스타열매 미클열매 애슈열매 의문열매 자보열매 애터열매 포커스렌즈 마음의물방울
+  축축한바위 뜨거운바위 보송보송바위 차가운바위`.split(/\s+/);
 const PRIZES = [['west_hut', 'tm-attract'], ['ruins', 'spooky-plate'], ['east_hut', 'tm-secret-power'], ['steps', 'amulet-coin']];
 
 /* ---------------------------- engine ---------------------------- */
@@ -117,17 +115,16 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
   has('honey', '꿀');
   has('premier-ball', '10개');
   // A lying item, a hidden one and a story reward, straight from the data.
-  const placeOf = (id) => db.story.stages.find((s) => s.id === id).locationKo;
-  const roads = Object.entries(db.world.routeItems);
-  const [fieldId, { field }] = roads.find(([, r]) => r.field?.length);
-  has(field[0].item, `${placeOf(fieldId)}에 떨어져 있어요`);
-  const [hiddenId, { hidden }] = roads.find(([, r]) => r.hidden?.length);
-  has(hidden[0].item, `${placeOf(hiddenId)}의 숨은 도구`);
+  const roads = Object.values(db.world.routeItems);
+  const lying = roads.find((r) => r.field.length).field[0];
+  has(lying.item, `${lying.labelKo}에 떨어져 있어요`);
+  const secret = roads.find((r) => r.hidden.length).hidden[0];
+  has(secret.item, `${secret.labelKo}의 숨은 도구`);
   has('tm-stealth-rock', '무쇠시티');
   has('poke-ball', '프렌들리숍');
   for (const [slug, place] of [['bicycle', '영원시티'], ['town-map', '축복시티'], ['vs-seeker', '207번도로'], ['old-rod', '축복시티'],
     ['good-rod', '209번도로'], ['super-rod', '파이트에리어'], ['griseous-orb', '깨어진세계'], ['nest-ball', '배지 2개부터'],
-    ['nugget', '강철섬'], ['lucky-egg', '209번도로'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
+    ['nugget', '강철섬'], ['lucky-egg', '럭키'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
 });
 
 /** Stage → what it hands out, the line that tells it, and who says it. */

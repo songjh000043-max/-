@@ -494,7 +494,7 @@ function renderLegacyRouteControls(ctx) {
   ]);
 }
 
-/** `찾은 도구 n/N`: every road item (lying + hidden) picked up so far. */
+/** `찾은 도구 n/N`: every item of the road (lying + hidden) picked up so far; opens the whole list. */
 function collectibleBadge(ctx) {
   const c = ctx.collectibles;
   if (!c || typeof c !== 'object') return null;
@@ -505,52 +505,50 @@ function collectibleBadge(ctx) {
   const fieldDone = Math.min(fieldTotal, n(c.fieldDone));
   const hiddenDone = Math.min(hiddenTotal, n(c.hiddenDone));
   const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
-  return el('span', {
-    class: `pk-road-collect${done ? ' is-done' : ''}`,
+  return el('button', {
+    type: 'button',
+    class: `pk-btn pk-btn-sm pk-facility-chip pk-road-collect${done ? ' is-done' : ''}`,
+    disabled: Boolean(ctx.busy),
+    onClick: () => openFacility(ctx, 'finds'),
     title: `일반 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
     dataset: { pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
   }, [`찾은 도구 ${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`]);
 }
 
 /**
- * Every item of this road, lying ones first: a picked-up item shows its icon, name and ×N; one still
- * on the road is `???` with the ball it lies in; a hidden find says `숨은 도구`.
+ * The items of a place (`countFinds`): what is still there first — one chip for the lying ones (`???` with the ball they lie in),
+ * one for the hidden ones — then the items picked up with icon, name and ×N (`recent`: only the last few of each kind).
  */
-function collectedItemChips(ctx) {
-  const c = ctx.collectibles;
-  const all = Array.isArray(c?.items) ? c.items.filter(Boolean) : null;
-  const list = all || (Array.isArray(c?.collected) ? c.collected.filter(Boolean).map((it) => ({ ...it, collected: true })) : []);
-  if (!list.length) return null;
-  return el('div', {
-    class: 'pk-road-items',
-    role: 'list',
-    'aria-label': '이 도로의 도구',
-    dataset: { pkRoadItems: list.filter((it) => it.collected).length },
-  }, list.map((it) => {
-    const got = it.collected !== false;
-    const name = got ? (it.nameKo || it.slug || '도구') : '???';
-    const qty = Math.max(1, Math.floor(Number(it.qty) || 1));
-    const src = got ? getItemIcon(it.icon || it.slug) : it.hidden ? '' : getItemIcon('poke-ball');
+export function itemChips(c, { label = '이 도로의 도구', recent = 0 } = {}) {
+  const all = (c?.items || []).filter(Boolean);
+  if (!all.length) return null;
+  const chip = (it, got, qty) => {
+    const name = got ? it.nameKo || it.slug || '도구' : '???';
     const kindKo = it.hidden ? '숨은 도구' : '일반 도구';
+    const src = got ? getItemIcon(it.icon || it.slug) : it.hidden ? '' : getItemIcon('poke-ball');
+    const where = got && it.labelKo ? ` · ${it.labelKo}` : '';
     return el('span', {
       class: `pk-road-item${it.hidden ? ' is-hidden-item' : ''}${got ? ' is-got' : ' is-missing'}`,
       role: 'listitem',
-      title: got ? `${name} · ${kindKo}` : `${kindKo} · 아직 못 찾았어요`,
-      'aria-label': got ? `${name} ${qty}개, 찾은 ${kindKo}` : `${kindKo}, 아직 못 찾았어요`,
-      dataset: {
-        pkRoadItem: got ? (it.slug || '') : null,
-        pkRoadItemMissing: got ? null : '1',
-        pkRoadItemHidden: it.hidden ? '1' : null,
-      },
+      title: got ? `${name} · ${kindKo}${where}` : `${kindKo} ${qty}개 · 아직 못 찾았어요`,
+      'aria-label': got ? `${name} ${qty}개, 찾은 ${kindKo}${where}` : `${kindKo} ${qty}개, 아직 못 찾았어요`,
+      dataset: { pkRoadItem: got ? (it.slug || '') : null, pkRoadItemMissing: got ? null : qty, pkRoadItemHidden: it.hidden ? '1' : null },
     }, [
-      src
-        ? el('img', { class: 'pk-road-item-icon', src, alt: '', decoding: 'async', draggable: 'false' })
-        : null,
+      src ? el('img', { class: 'pk-road-item-icon', src, alt: '', decoding: 'async', draggable: 'false' }) : null,
       el('span', { class: 'pk-road-item-name' }, [name]),
-      got ? el('span', { class: 'pk-road-item-qty' }, [`×${qty}`]) : null,
+      got || qty > 1 ? el('span', { class: 'pk-road-item-qty' }, [`×${qty}`]) : null,
       it.hidden ? el('span', { class: 'pk-road-item-tag' }, ['숨은 도구']) : null,
     ]);
-  }));
+  };
+  const left = (hidden) => {
+    const list = all.filter((it) => !it.collected && Boolean(it.hidden) === hidden);
+    return list.length ? chip(list[0], false, list.length) : null;
+  };
+  const done = all.filter((it) => it.collected);
+  const lately = (hidden) => done.filter((it) => Boolean(it.hidden) === hidden).sort((a, b) => a.order - b.order).slice(-recent);
+  const got = recent ? [...lately(false), ...lately(true)] : done;
+  return el('div', { class: 'pk-road-items', role: 'list', 'aria-label': label, dataset: { pkRoadItems: done.length } },
+    [left(false), left(true), ...got.map((it) => chip(it, true, Math.max(1, Math.floor(Number(it.qty) || 1))))]);
 }
 
 /**
@@ -644,7 +642,7 @@ function renderRouteControls(ctx) {
   // A battle in the middle of town: its Pokémon Center is a few steps away.
   if (ctx.noWild && ctx.canCenter && !facilities.includes('center')) facilities.unshift('center');
   const badge = collectibleBadge(ctx);
-  const chips = collectedItemChips(ctx);
+  const chips = itemChips(ctx.collectibles, { recent: 2 });
   const search = ctx.canSearch && main.opens === 'trainer';
   const spray = ctx.noWild || ctx.noSpray ? null : spraySwitch(ctx);
 

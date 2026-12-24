@@ -4,6 +4,7 @@
  */
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
 import { BP_SHOP } from './frontier.mjs';
+import { BONUS_HIDDEN_ITEMS } from './finds.mjs';
 import { GRACIDEA } from './gifts.mjs';
 import { HONEY_COMMON, HONEY_PRICE, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from './honey.mjs';
 import { withJosa } from './josa.mjs';
@@ -11,7 +12,7 @@ import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
 import { SAFARI_PLACE, safariHabitats } from './safari.mjs';
-import { BONUS_HIDDEN_ITEMS, FREE_BERRIES, getStage, MART_BONUS } from './story.mjs';
+import { FREE_BERRIES, getStage, MART_BONUS } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES } from './underground.mjs';
 import { wildPool } from './wild.mjs';
 
@@ -182,9 +183,11 @@ function buildIndex(db) {
     const wild = [...(stage.encounters?.pool || []), stage.wildBoss].filter((e) => e?.heldItem);
     for (const e of wild) add(e.heldItem, `야생 ${withJosa(db.pokedex.species[e.key]?.nameKo || e.nameKo, '이', '가')} 지니고 있어요 · ${placeOf(stage.id)}`);
   }
-  for (const [id, { field = [], hidden = [] }] of Object.entries(w.routeItems || {})) {
-    for (const e of field) add(e.item, `${placeOf(id)}에 떨어져 있어요${many(e.qty)}`);
-    for (const e of hidden) add(e.item, `${placeOf(id)}의 숨은 도구${many(e.qty)}`);
+  const hmKo = (id) => db.rules?.hms?.find((h) => h.id === id)?.nameKo || id;
+  for (const { field = [], hidden = [] } of Object.values(w.routeItems || {})) {
+    const how = (e) => many(e.qty) + (e.hm ? ` · ${withJosa(e.hm.map(hmKo).join('·'), '이', '가')} 있어야 닿아요` : '');
+    for (const e of field) add(e.item, `${e.labelKo}에 떨어져 있어요${how(e)}`);
+    for (const e of hidden) add(e.item, `${e.labelKo}의 숨은 도구${how(e)}`);
   }
   for (const [id, q] of Object.entries(w.questItems || {})) add(q.item, `${placeOf(id)}의 숨은 도구 · ${placeOf(q.afterStage)}에 다녀온 뒤`);
   for (const s of w.amitySquare?.spots || []) if (s.item) add(s.item.item, `${townOf('amity_square')} ${w.amitySquare.nameKo}에 떨어져 있어요`);
