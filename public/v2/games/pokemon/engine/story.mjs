@@ -6,8 +6,9 @@
 
 import { createBattle } from './battle.mjs';
 import { collectTrainerFinds, pickUpPassed, rollHiddenFind } from './finds.mjs';
-import { claimStageGifts, useGracidea } from './gifts.mjs';
+import { claimStageGifts, leaveDistortion, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
+import { catchMon } from './looks.mjs';
 import { safariRunning } from './safari.mjs';
 import {
   arceusLock,
@@ -615,6 +616,7 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
     }
     for (const r of stage.consumeItems || []) consumeBagItem(regionState, r.slug, r.qty);
     for (const roamer of roamersOf(stage)) startRoamer(db, regionState, roamer);
+    if (stage.id === 'ch14_distortion_giratina') leaveDistortion(db, regionState);
   }
 
   // A revisited Hall of Fame stage must not record the team twice.
@@ -1599,7 +1601,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, moveId
     const evoRes = applyEvoItem(db, mon, itemSlug, null, regionState);
     if (!evoRes.ok) return { ok: false, msg: evoRes.reason };
     consumeBagItem(regionState, itemSlug, 1);
-    markCaught(regionState, evoRes.newKey);
+    catchMon(db, regionState, mon);
     return {
       ok: true,
       msg: `${withJosa(evoRes.oldNameKo, '이', '가')} ${withJosa(evoRes.newNameKo, '으로', '로')} 진화했다!`,
@@ -2623,7 +2625,7 @@ export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   const mon = make(key, FOSSIL_LEVEL, { originRegion: 'sinnoh', metLocation: '무쇠시티', metLevel: FOSSIL_LEVEL });
   if (!mon) return { ok: false, reason: '화석을 되살리지 못했어요.' };
   consumeBagItem(rs, fossilSlug, 1);
-  markCaught(rs, mon.key);
+  catchMon(db, rs, mon);
   const placed = receiveMon(rs, mon);
   const nameKo = getSpecies(db, key)?.nameKo || mon.nickname;
   return { ok: true, mon, ...placed, msg: `화석이 ${withJosa(nameKo, '으로', '로')} 되살아났다!` };

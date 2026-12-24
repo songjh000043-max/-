@@ -1,6 +1,8 @@
 // The one-screen Pokémon detail shared by the party modal and the PC, with its stat table and move list.
 
 import { EV_STAT_MAX, EV_TOTAL_MAX, IV_MAX, giveHeldItem, takeHeldItem, toggleMonMarking } from '../engine/state.mjs';
+import { settleOrbForm } from '../engine/gifts.mjs';
+import { UNOWN, lookKo } from '../engine/looks.mjs';
 import { getLearnablePastMoves, remindMove, withJosa } from '../engine/story.mjs';
 import { statNature } from '../engine/pokemon.mjs';
 import { RIBBONS, ribbonsOf } from '../engine/resort.mjs';
@@ -281,7 +283,8 @@ export function renderPokemonDetail(db, regionState, mon, {
         return;
       }
       onToggleGiving?.(false);
-      onEdited?.(`${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 건네줬어요.${held ? ` ${withJosa(held.nameKo, '은', '는')} 가방에 넣었어요.` : ''}`);
+      const turned = settleOrbForm(db, rs, mon);
+      onEdited?.(`${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 건네줬어요.${held ? ` ${withJosa(held.nameKo, '은', '는')} 가방에 넣었어요.` : ''}${turned && ` ${turned}`}`);
     };
     if (held && held.slug !== slug) onAsk?.({ anchor, who: monName(db, mon), held: held.nameKo, item: item.nameKo, onYes: run });
     else run();
@@ -304,7 +307,8 @@ export function renderPokemonDetail(db, regionState, mon, {
             refuse(res.reason);
             return;
           }
-          onEdited?.(`${withJosa(getItem(db, res.itemId)?.nameKo || res.itemId, '을', '를')} 가방에 넣었어요.`);
+          const turned = settleOrbForm(db, rs, mon);
+          onEdited?.(`${withJosa(getItem(db, res.itemId)?.nameKo || res.itemId, '을', '를')} 가방에 넣었어요.${turned && ` ${turned}`}`);
         },
       }) : null,
       ptButton(giving ? '접기' : (held ? '바꾸기' : '건네준다'), {
@@ -367,6 +371,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       : [el('p', { text: '떠올릴 수 있는 기술을 모두 알고 있어요.' })]) : null,
   ]) : null;
 
+  const look = isEggMon(mon) ? '' : { [UNOWN]: `글자 ${lookKo(db, mon)}` }[monKey(mon)] || lookKo(db, mon);
   const canDrag = editable && (mon.moves || []).length > 1;
   const fact = (label, value, props = {}) => el('div', { className: 'pk-mdv-fact', ...props }, [el('span', { text: label }), el('div', {}, value)]);
   return el('div', { className: 'pk-mdv pk-pt-slate', dataset: { pkMonDetail: '1' } }, [
@@ -378,7 +383,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       ]),
       el('div', { className: 'pk-mdv-look' }, [portrait(db, mon), marks]),
       section('info', '정보', null, [
-        fact('도감번호', [el('strong', { text: sp?.dexId ? `No.${String(sp.dexId).padStart(3, '0')}` : 'No.---' })]),
+        fact('도감번호', [el('strong', { text: sp?.dexId ? `No.${String(sp.dexId).padStart(3, '0')}` : 'No.---' }), look ? el('small', { dataset: { pkDetail: 'look' }, text: look }) : null]),
         fact('타입', [el('span', { className: 'pk-mdv-types' }, (sp?.types || []).map((t) => ptType(db, t)))]),
         el('div', { className: 'pk-mdv-exp', dataset: { pkDetail: 'exp' } }, [
           fact('다음 레벨까지', [el('strong', { text: exp.isMax ? '최고 레벨이에요' : Math.max(0, exp.need - exp.cur).toLocaleString('ko-KR') })]),

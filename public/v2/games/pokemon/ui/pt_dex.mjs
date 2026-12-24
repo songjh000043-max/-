@@ -2,6 +2,7 @@
 
 import { DAYTIME_KO, NIGHT_KO } from '../engine/clock.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
+import { UNOWN, dexLooks, lookHow, seenLooks } from '../engine/looks.mjs';
 import { hasNationalDex } from '../engine/state.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { habitatLines } from './habitats.mjs';
@@ -25,6 +26,7 @@ import {
   monSprite,
   scrollChildIntoView,
 } from './menu_kit.mjs';
+import { getPokemonSprite, withLook } from './assets.mjs';
 import { createItemDex } from './pt_item_dex.mjs';
 import { createPtModal, ptButton, ptShiny, ptType } from './pt_kit.mjs';
 
@@ -89,12 +91,9 @@ function getShinyKeys(regionState) {
   return new Set([...(regionState?.shinySeen || []).map(String), ...owned]);
 }
 
-/** Every bundled species (396, forms included) in National Dex order; the base form comes before its other forms. */
+/** Every species in National Dex order. Its forms stand in its own entry (`모습`). */
 function getNationalOrder(db) {
-  return Object.entries(getSpeciesMap(db))
-    .map(([key, sp]) => ({ key, dexId: Number(sp?.dexId) || 9999, base: key === String(sp?.dexId) ? 0 : 1 }))
-    .sort((a, b) => a.dexId - b.dexId || a.base - b.base || a.key.localeCompare(b.key))
-    .map((e) => e.key);
+  return Object.entries(getSpeciesMap(db)).filter(([key, sp]) => key === String(sp?.dexId)).map(([key]) => key).sort((a, b) => a - b);
 }
 
 // Session-only: the Pokédex opens on the side and the list that were open last.
@@ -126,6 +125,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const order = { sinnoh: getSinnohOrder(db), national: national ? getNationalOrder(db) : [] };
   let mode = national && dexMemory.mode === 'national' ? 'national' : 'sinnoh';
   let shinyView = false;
+  let lookView = null; // id of the look picked in `모습`; null = the first one met
   let filter = 'all';
   let query = '';
   const firstKey = () => order[mode].find((k) => seen.has(k)) || order[mode][0] || null;
@@ -215,6 +215,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     dexMemory.mode = next;
     if (!order[mode].includes(selectedKey)) selectedKey = firstKey();
     shinyView = false;
+    lookView = null;
     renderTools();
     renderList();
     renderDetail();
@@ -229,6 +230,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     paintRow(false);
     selectedKey = key;
     shinyView = false;
+    lookView = null;
     paintRow(true);
     rowByKey.get(key)?.append(cursorEl);
     if (reveal && rowByKey.get(key)) scrollChildIntoView(listEl, rowByKey.get(key));
@@ -278,23 +280,30 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     }));
   }
 
+  const lookImg = (l, shiny, size) => makeImg(getPokemonSprite(withLook(db, l.species, l.look), 'front', shiny), l.ko, { size, pixel: true });
+
   function renderDetail() {
     const key = selectedKey;
-    const sp = getSpecies(db, key);
-    if (!sp) {
+    const entrySp = getSpecies(db, key);
+    if (!entrySp) {
       peekEl.replaceChildren();
       detailEl.replaceChildren(el('div', { className: 'pk-dexx-none', text: '왼쪽에서 포켓몬을 골라 주세요.' }));
       return;
     }
     const isCaught = caught.has(key);
     const known = isCaught || seen.has(key);
+    const looks = known ? dexLooks(db, key) : [];
+    const met = new Set(devMode ? looks.map((l) => l.id) : looks.length ? seenLooks(db, regionState, key) : []);
+    const at = looks.find((l) => l.id === lookView) || looks.find((l) => met.has(l.id)) || looks[0] || null;
+    // A form with numbers of its own brings its types, size and stats; a weather form only its picture and types.
+    const sp = at ? { ...entrySp, ...at.species } : entrySp;
     const canShiny = known && (devMode || shinyKeys.has(String(key)));
     const shinyOn = canShiny && shinyView;
     const bs = sp.baseStats || {};
 
     // Not met yet: only the shadow of the Pokémon.
     const picture = (cls) => {
-      const img = fluidSprite(monSprite(db, { key, shiny: shinyOn }, 'front', 160), cls);
+      const img = fluidSprite(at ? lookImg(at, shinyOn, 160) : monSprite(db, { key, shiny: shinyOn }, 'front', 160), cls);
       img.classList.toggle('is-shadow', !known);
       return img;
     };
@@ -309,7 +318,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         el('span', { className: `pk-dexx-emblem ${isCaught ? 'is-caught' : ''}`.trim(), 'aria-hidden': 'true' }),
         el('h3', {}, [
           el('span', { className: 'pk-dexx-num', text: `${mode === 'sinnoh' && sp.sinnohNo ? '' : '전국 '}No.${numberOf(sp)}` }),
-          el('span', { className: 'pk-dexx-name', text: `${sp.nameKo}${sp.formKo && !sp.nameKo.includes('(') ? ` (${sp.formKo})` : ''}` }),
+          el('span', { className: 'pk-dexx-name', text: entrySp.nameKo }),
         ]),
         el('span', { className: 'pk-dexx-genus' }, isCaught ? [dexClassKo(sp).replace(/포켓몬$/, ''), el('wbr'), '포켓몬'] : ['???']),
         el('span', { className: 'pk-dexx-state', text: isCaught ? '포획' : known ? '발견' : '미발견' }),
@@ -345,6 +354,27 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       ]),
     ]);
 
+    // Unown's letters say it all; every other look shows its picture.
+    const letters = key === UNOWN;
+    const looksCard = looks.length ? card('is-looks', '모습', `${met.size} / ${looks.length}`, [
+      el('div', { className: `pk-dexx-looks ${letters ? 'is-letters' : ''}`.trim() }, looks.map((l) => {
+        const on = l === at;
+        return ptButton(letters ? (met.has(l.id) ? l.ko : '·') : '', {
+          tone: on ? 'main' : '',
+          cls: 'pk-dexx-look',
+          disabled: !met.has(l.id),
+          'aria-pressed': String(on),
+          'aria-label': met.has(l.id) ? l.ko : '아직 못 본 모습',
+          dataset: { pkDexLook: l.id || 'plain' },
+          onClick: () => {
+            lookView = l.id;
+            renderDetail();
+          },
+        }, letters ? null : [met.has(l.id) ? lookImg(l, shinyOn, 40) : null, el('span', { text: met.has(l.id) ? l.ko : '???' })]);
+      })),
+      lookHow(db, key) ? el('p', { className: 'pk-dexx-how', text: lookHow(db, key) }) : null,
+    ]) : null;
+
     const total = STAT_META.reduce((sum, [k]) => sum + Number(bs[k] || 0), 0);
     const stats = card('is-stats', '종족값', isCaught ? `합계 ${total}` : '포획하면 보여요', [
       el('div', { className: 'pk-dexx-stats' }, STAT_META.map(([k, label]) => {
@@ -357,7 +387,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       })),
     ]);
 
-    const places = habitatLines(db, regionState, key);
+    const places = habitatLines(db, regionState, getSpecies(db, at?.id) ? at.id : key);
     const habitat = card('pk-dexx-habitat', '만날 수 있는 곳', '', [
       el('ul', {}, places.map((text) => el('li', { text }))),
     ]);
@@ -387,7 +417,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       ]))),
     ]) : null;
 
-    detailEl.replaceChildren(...[entry, habitat, holds, stats, evolution].filter(Boolean));
+    detailEl.replaceChildren(...[entry, looksCard, habitat, holds, stats, evolution].filter(Boolean));
   }
 
   renderTools();

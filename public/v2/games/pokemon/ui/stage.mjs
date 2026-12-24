@@ -4,12 +4,14 @@ import {
   getBallIcon as ballIconFn,
   getEnemyBaseMeta,
   getPokemonSprite,
+  withLook,
   getSpriteBottomTrim,
   getSpritePose,
   getTrainerSprite as trainerSpriteFn,
   STATUS_LABELS,
 } from './assets.mjs';
 import { timedScene } from '../engine/clock.mjs';
+import { lookOf } from '../engine/looks.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo, locateOnSinnohMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
@@ -169,7 +171,7 @@ function lookupSpecies(db, mon) {
 /** What a Pokémon looks like in battle now: `{ species, shiny }` (Transform, Castform's weather forms), else itself. */
 function battleLooks(db, mon, key = mon?.looksKey, shiny = mon?.looksShiny) {
   const looks = key && key !== String(mon?.key) ? db?.pokedex?.battleForms?.[key] || getSpeciesMap(db)[key] : null;
-  return looks ? { species: looks, shiny: shiny === true } : { species: lookupSpecies(db, mon), shiny: mon?.shiny === true };
+  return looks ? { species: withLook(db, looks, mon.looksLook), shiny: shiny === true } : { species: withLook(db, lookupSpecies(db, mon), lookOf(db, mon)), shiny: mon?.shiny === true };
 }
 
 function resolveBattleMon(battle, side) {

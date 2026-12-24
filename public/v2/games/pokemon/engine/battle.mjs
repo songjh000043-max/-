@@ -6,11 +6,11 @@
 import { arceusLock, calcStats, getNatureInfo, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
 import { isDarkBattle, isNight, timedScene } from './clock.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
+import { wearOrbs } from './gifts.mjs';
+import { catchMon, changeCloaks, lookOf, noteLook, seeMon } from './looks.mjs';
 import {
   EV_STAT_MAX,
   EV_TOTAL_MAX,
-  markCaught,
-  markSeen,
   normalizeEvs,
   PARTY_CAPACITY,
   recordMetTrainer,
@@ -654,10 +654,14 @@ function changeLooks(battle, sideName, key, types, shiny, events, text) {
   const mon = getActive(battle, sideName);
   const from = mon.looksKey || mon.key;
   const fromShiny = mon.looksKey ? mon.looksShiny === true : mon.shiny === true;
-  if (key) Object.assign(mon, { looksKey: key, looksShiny: shiny === true, types: [...types] });
+  if (key) {
+    Object.assign(mon, { looksKey: key, looksShiny: shiny === true, types: [...types] });
+    (battle.looksMet ??= []).push(key);
+  }
   else {
     delete mon.looksKey;
     delete mon.looksShiny;
+    delete mon.looksLook;
     delete mon.types;
   }
   getSide(battle, sideName).volatile.typeOverride = key ? [...types] : null;
@@ -692,19 +696,25 @@ function transformInto(db, battle, sideName, events) {
   const key = foe.looksKey || String(foe.key);
   changeLooks(battle, sideName, key, types, foe.looksKey ? foe.looksShiny : foe.shiny, events,
     `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(looksOf(db, key)?.nameKo || foe.nickname, '으로', '로')} 변신했다!`);
+  mon.looksLook = foe.looksKey ? foe.looksLook : lookOf(db, foe);
   if (mon.ability !== 'imposter') applySwitchInAbility(db, battle, sideName, events);
   return true;
 }
 
-const FORECAST_FORMS = Object.freeze({ sun: 'castform-sunny', rain: 'castform-rainy', snow: 'castform-snowy' });
+/** Species whose look follows the weather while their ability works, and is itself again without either. */
+const WEATHER_FORMS = Object.freeze({
+  351: { ability: 'forecast', sun: 'castform-sunny', rain: 'castform-rainy', snow: 'castform-snowy' },
+  421: { ability: 'flower-gift', sun: 'cherrim-sunny' },
+});
 
-/** Castform follows the weather while Forecast works, and is itself again without either. */
+/** Castform and Cherrim. */
 function syncForecast(db, battle, events) {
   if (battle.outcome) return;
   for (const sn of ['player', 'enemy']) {
     const mon = getActive(battle, sn);
-    if (String(mon?.key) !== '351' || mon.preTransform || !(mon.hp > 0)) continue;
-    const want = (mon.ability === 'forecast' && FORECAST_FORMS[effectiveWeather(battle)]) || null;
+    const forms = WEATHER_FORMS[mon?.key];
+    if (!forms || mon.preTransform || !(mon.hp > 0)) continue;
+    const want = (mon.ability === forms.ability && forms[effectiveWeather(battle)]) || null;
     if (want === (mon.looksKey || null)) continue;
     changeLooks(battle, sn, want, looksOf(db, want || mon.key)?.types || ['normal'], mon.shiny, events, `${monLabel(mon, sn)}의 모습이 바뀌었다!`);
   }
@@ -1652,6 +1662,7 @@ function restoreTemporaryChanges(mon) {
   }
   delete mon.looksKey;
   delete mon.looksShiny;
+  delete mon.looksLook;
   delete mon.types;
 }
 
@@ -4366,7 +4377,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
     if (itemSlug === 'heal-ball' || item.healOnCatch) healMon(caughtMon);
     if (itemSlug === 'luxury-ball') caughtMon.happiness = Math.min(255, (caughtMon.happiness ?? 70) + 15);
     const storedIn = storeCaughtMon(regionState, caughtMon);
-    markCaught(regionState, caughtMon.key);
+    catchMon(db, regionState, caughtMon);
     awardEnemyFaintExp(db, battle, target, regionState, events);
     battle.outcome = 'caught';
     if (regionState) regionState.battlesWon = (regionState.battlesWon || 0) + 1;
@@ -4646,8 +4657,11 @@ function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
             text: `${withJosa(mon.nickname, '이', '가')} ${withJosa(db.items[found].nameKo, '을', '를')} 주워 왔다!` });
         }
       }
+      for (const key of battle.looksMet || []) if (db.pokedex.battleForms?.[key]) noteLook(db, regionState, db.pokedex.battleForms[key].dexId, key);
+      changeCloaks(regionState.party, battle.participants, battle.enemyGround);
       stampStageResult(db, battle, regionState, outcome);
       regionState.activeBattle = null;
+      wearOrbs(db, regionState);
     } else {
       regionState.activeBattle = battle;
     }
@@ -4743,12 +4757,13 @@ export function createBattle(db, opts = {}) {
         }
         if (custom.length > 0) m.moves = custom;
       }
-      if (regionState) markSeen(regionState, m.key);
+      if (p.look) m.look = p.look;
+      if (regionState) seeMon(db, regionState, m);
       return m;
     });
   } else if (wildMon) {
     const m = clone(wildMon);
-    if (regionState) markSeen(regionState, m.key);
+    if (regionState) seeMon(db, regionState, m);
     enemyTeam = [m];
   } else {
     throw new Error('상대 포켓몬 정보가 없습니다.');

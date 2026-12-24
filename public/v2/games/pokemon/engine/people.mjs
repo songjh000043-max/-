@@ -8,9 +8,9 @@
  */
 import { dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
+import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
 import { giveRibbon } from './resort.mjs';
-import { markCaught } from './state.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const text = (v) => (typeof v === 'string' ? v : '');
@@ -140,7 +140,7 @@ export function tradeWith(db, rs, p, idx) {
   if (gave.heldItem) give(rs, [{ slug: gave.heldItem, qty: 1 }]);
   rs.party[idx] = mon;
   s.done.push(p.id);
-  markCaught(rs, mon.key);
+  catchMon(db, rs, mon);
   return { ok: true, gave, mon };
 }
 

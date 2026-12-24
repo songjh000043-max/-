@@ -218,7 +218,7 @@ export function renderEvolutionChoice(db, mon, candidates, onChoose, onCancel) {
         'aria-label': nameKo,
         onClick: () => onChoose(toKey),
       }, [
-        monSprite(db, { key: toKey, shiny: mon.shiny }, 'box', 32),
+        monSprite(db, { ...mon, key: toKey }, 'box', 32),
         el('strong', { text: nameKo }),
         el('span', { className: 'pk-win-types' }, getSpecies(db, toKey).types.map((t) => ptType(db, t))),
       ]))),
@@ -238,7 +238,7 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {
 
   const fromImg = monSprite(db, mon, 'front', 160);
   fromImg.classList.add('pk-evo-mon', 'pk-evo-from');
-  const toImg = monSprite(db, { key: toKey, shiny: mon.shiny }, 'front', 160);
+  const toImg = monSprite(db, { ...mon, key: toKey }, 'front', 160);
   toImg.classList.add('pk-evo-mon', 'pk-evo-to');
 
   const stars = [[12, 22], [27, 70], [40, 14], [63, 80], [76, 24], [88, 62], [52, 90], [8, 52]].map(([x, y], idx) =>
@@ -425,7 +425,7 @@ export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
     return winBox(titleKo, [
       winRow('장소', stage?.locationKo || stage?.nameKo || '신오지방'),
       winRow('배지', `${rs.badges?.length || 0}개`),
-      winRow('도감', `${rs.pokedexCaught?.length || 0}종`),
+      winRow('도감', `${(rs.pokedexCaught || []).filter((k) => getSpecies(db, k)?.dexId === Number(k)).length}종`),
       winRow('가장 높은 레벨', `Lv.${top}`),
       when(at) ? winRow('마지막 모험', when(at)) : null,
       ptButton('이 진행으로 계속', { tone: 'main', dataset: { pkSavePick: id }, onClick: () => onPick?.(id) }),

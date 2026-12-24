@@ -709,13 +709,58 @@
       "minLv": 20,
       "maxLv": 30,
       "rate": 100,
-      "spot": "ruins"
+      "spot": "ruins",
+      "looks": [
+       "",
+       "b",
+       "c",
+       "g",
+       "h",
+       "j",
+       "k",
+       "l",
+       "m",
+       "o",
+       "p",
+       "q",
+       "s",
+       "t",
+       "u",
+       "v",
+       "w",
+       "x",
+       "y",
+       "z"
+      ]
+     },
+     {
+      "key": "201",
+      "minLv": 20,
+      "maxLv": 30,
+      "rate": 100,
+      "spot": "ruins_deep",
+      "looks": [
+       "f",
+       "r",
+       "i",
+       "e",
+       "n",
+       "d"
+      ]
      }
     ],
     "spots": [
      {
       "id": "ruins",
-      "nameKo": "신수유적",
+      "nameKo": "신수유적 막다른 방",
+      "kind": "walk",
+      "bg": "bg/cave_2_day.png",
+      "enemyGround": "grounds/cave_enemy_all.png",
+      "playerGround": "grounds/cave_player_all.png"
+     },
+     {
+      "id": "ruins_deep",
+      "nameKo": "신수유적 안쪽 방",
       "kind": "walk",
       "bg": "bg/cave_2_day.png",
       "enemyGround": "grounds/cave_enemy_all.png",
@@ -872,7 +917,10 @@
       "minLv": 20,
       "maxLv": 30,
       "rate": 30,
-      "spot": "surf"
+      "spot": "surf",
+      "looks": [
+       "east"
+      ]
      },
      {
       "key": "73",
@@ -893,7 +941,10 @@
       "minLv": 20,
       "maxLv": 40,
       "rate": 1,
-      "spot": "surf"
+      "spot": "surf",
+      "looks": [
+       "east"
+      ]
      },
      {
       "key": "129",

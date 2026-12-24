@@ -7,8 +7,9 @@
 import { DAYTIME_KO, hourNow, isNight } from './clock.mjs';
 import { makeGiftEgg } from './daycare.mjs';
 import { withJosa } from './josa.mjs';
+import { catchMon } from './looks.mjs';
 import { calcStats, statNature, createMon, learnOrReplaceMove } from './pokemon.mjs';
-import { markCaught, PARTY_CAPACITY, storeMonInPC } from './state.mjs';
+import { PARTY_CAPACITY, storeMonInPC } from './state.mjs';
 
 const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
 
@@ -31,7 +32,7 @@ export function claimGift(db, rs, gift) {
   const toBox = rs.party.length >= PARTY_CAPACITY;
   if (toBox) storeMonInPC(rs, mon);
   else rs.party.push(mon);
-  if (!gift.egg) markCaught(rs, mon.key);
+  if (!gift.egg) catchMon(db, rs, mon);
   rs.giftsClaimed = [...(rs.giftsClaimed || []), gift.id];
   const name = gift.egg ? '포켓몬의 알' : speciesOf(db, gift.key).nameKo;
   return {
@@ -82,7 +83,7 @@ function changeForm(db, rs, mon, toKey) {
   mon.stats = calcStats(to, mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
   mon.maxHp = mon.stats.hp;
   mon.hp = fainted ? 0 : Math.max(1, mon.maxHp - lost);
-  markCaught(rs, mon.key);
+  catchMon(db, rs, mon);
   return to;
 }
 
@@ -134,6 +135,31 @@ export function endSkyForme(db, rs, hour = hourNow()) {
     return `밤이 되어 ${name} ${withJosa(changeForm(db, rs, mon, '492').formKo || '랜드폼', '으로', '로')} 돌아갔다!`;
   });
 }
+
+export const GRISEOUS_ORB = 'griseous-orb';
+const GIRATINA = '487';
+const ORIGIN = '487-origin';
+
+/**
+ * Giratina holding the Griseous Orb stands in its Origin Forme, without it in its Altered Forme.
+ * Called when what `mon` holds changes. Returns the line to show, '' when nothing changed.
+ * The party of a battle in progress is left alone (`wearOrbs` looks again when it ends).
+ */
+export function settleOrbForm(db, rs, mon) {
+  if (!mon || mon.isEgg || ![GIRATINA, ORIGIN].includes(String(mon.key))) return '';
+  const toKey = mon.heldItem === GRISEOUS_ORB ? ORIGIN : GIRATINA;
+  if (toKey === String(mon.key)) return '';
+  if (rs?.activeBattle && !rs.activeBattle.outcome && rs.party?.includes(mon)) return '';
+  const own = mon.nickname && mon.nickname !== speciesOf(db, mon.key).nameKo;
+  const name = withJosa(own ? mon.nickname : speciesOf(db, toKey).nameKo, '이', '가');
+  return `${name} ${withJosa(changeForm(db, rs, mon, toKey).formKo, '으로', '로')} 모습을 바꿨다!`;
+}
+
+/** After a battle: an orb handed over while it went on works now. */
+export const wearOrbs = (db, rs) => (rs?.party || []).filter((mon) => mon?.heldItem === GRISEOUS_ORB).forEach((mon) => settleOrbForm(db, rs, mon));
+
+/** Out of the Distortion World the Origin Forme does not last by itself. */
+export const leaveDistortion = (db, rs) => [...(rs?.party || []), ...(rs?.boxes || []).flat()].filter((mon) => String(mon?.key) === ORIGIN).forEach((mon) => settleOrbForm(db, rs, mon));
 
 export const GRACIDEA = 'gracidea';
 

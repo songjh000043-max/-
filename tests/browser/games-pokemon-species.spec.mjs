@@ -33,7 +33,7 @@ const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo,
 test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
   expect([NEW.length, RADAR.length]).toEqual([70, 93]);
   expect(ADDED.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(412);
+  expect(Object.keys(species)).toHaveLength(414);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   // Only some species hold something in the wild or have a Platinum tutor move.
   const OWN = ['heldItems', 'ptTutor'];
@@ -496,7 +496,7 @@ test('화면: 새 종의 앞·뒤·아이콘이 모두 그려지고 전국도감
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(412);
+  expect(out.rows).toBe(405) // 다른 모습은 한 줄 안의 '모습' 칸에 모인다;
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);

@@ -1,7 +1,7 @@
 /**
  * Wild Pokémon of a place: its grass or cave, the spots beside it, the water (surfing and the three rods).
- * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm? }],
- * pool: [{ key, minLv, maxLv, rate, spot?, championOnly?, daily? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
+ * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, letters? }],
+ * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
  * on a stage or a town. `rate` is one number, or `[morning, day, night]`. An entry without `spot` lives in the place itself;
  * of the `daily` ones a single species is there each day. `swarms[].pool` and `radar[spot]` are what a mass outbreak and a
  * shaking patch of the Poké Radar change: new rows, and rows with a minus rate for what they push out. `targetWins` makes
@@ -10,8 +10,9 @@
  */
 import { dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
+import { LETTERS, giveWildLook, lettersMet, seeMon } from './looks.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
-import { hasNationalDex, markSeen } from './state.mjs';
+import { hasNationalDex } from './state.mjs';
 
 const WATER = { bg: 'bg/water_day.png', enemyGround: 'grounds/water_enemy_day.png', playerGround: 'grounds/water_player_day.png' };
 /** Water spots are the same everywhere, so the data only names them in `entry.spot`. */
@@ -115,12 +116,14 @@ export function wildSpots(db, place, rs) {
   const list = entriesNow(db, place, rs);
   const live = new Set(list.map(spotOf));
   return spotsOf(place).filter((s) => live.has(s.id) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
-    const open = !s.hm || rs?.devMode === true || Boolean(rs?.hms?.includes(s.hm));
+    // The last room of the Maniac Tunnel: the digger gets there once all 26 letters of Unown were met.
+    const met = s.letters ? lettersMet(db, rs) : 0;
+    const open = rs?.devMode === true || ((!s.hm || Boolean(rs?.hms?.includes(s.hm))) && (!s.letters || met >= s.letters));
     const hmKo = db?.rules?.hms?.find((h) => h.id === s.hm)?.nameKo;
     const today = list.find((e) => e.daily && spotOf(e) === s.id);
     const swarm = swarmAt(db, place, rs, Date.now());
     const ko = (e) => db.pokedex.species[e.key].nameKo;
-    return { ...s, open, todayKo: swarm?.spot === s.id ? `${ko(swarm)} 대량발생` : today ? `오늘은 ${ko(today)}` : '', lockKo: open ? '' : `${withJosa(hmKo && hmKo !== s.nameKo ? hmKo : '비전기술', '을', '를')} 얻으면 열려요` };
+    return { ...s, open, todayKo: swarm?.spot === s.id ? `${ko(swarm)} 대량발생` : today ? `오늘은 ${ko(today)}` : '', lockKo: open ? '' : s.letters ? `안농의 글자를 모두 만나면 이어져요 (${met}/${LETTERS})` : `${withJosa(hmKo && hmKo !== s.nameKo ? hmKo : '비전기술', '을', '를')} 얻으면 열려요` };
   });
 }
 
@@ -174,7 +177,8 @@ export function wildMon(db, place, rs, spot, key, level, opts = {}) {
     ...opts,
   });
   giveWildItem(db, mon, rs);
-  if (rs) markSeen(rs, mon.key);
+  giveWildLook(mon, wildPool(place).find((e) => e.key === mon.key && e.looks && spotOf(e) === spot.id));
+  if (rs) seeMon(db, rs, mon);
   return mon;
 }
 

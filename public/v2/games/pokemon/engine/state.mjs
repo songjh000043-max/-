@@ -13,6 +13,7 @@ const MAX_PARTY_SIZE = 6;
 /** Platinum PC: 18 boxes of 30 fixed slots (`mon | null`). */
 import { normalizeSafari } from './safari.mjs';
 import { normalizeHoney } from './honey.mjs';
+import { normalizeLooksSeen } from './looks.mjs';
 import { normalizeUnderground } from './underground.mjs';
 import { normalizeFrontier } from './frontier.mjs';
 import { normalizeBattlezone } from './battlezone.mjs';
@@ -228,6 +229,9 @@ export function normalizeEvs(raw) {
   return evs;
 }
 
+/** Names that carried the form before it was shown on its own: `깝질무(서쪽바다)` is 깝질무. */
+const FORM_NAME = /^(안농|도롱충이|도롱마담|체리꼬|깝질무|트리토돈|기라티나|쉐이미|로토무)\((?:A|초목도롱|네거폼|서쪽바다|어나더폼|오리진|스카이폼|[가-힣]+로토무)\)$/;
+
 /** Fills in the optional per-Pokémon fields; nickname, metLocation and everything else stay untouched. */
 function normalizeMonMeta(mon) {
   if (!isObject(mon)) return mon;
@@ -236,6 +240,8 @@ function normalizeMonMeta(mon) {
   mon.evs = normalizeEvs(mon.evs);
   if (mon.heldItem === undefined) mon.heldItem = null;
   mon.ribbons = normalizeRibbons(mon.ribbons);
+  if (typeof mon.look !== 'string' || !mon.look) delete mon.look;
+  if (typeof mon.nickname === 'string') mon.nickname = mon.nickname.replace(FORM_NAME, '$1');
   if (typeof mon.mint !== 'string' || !mon.mint) delete mon.mint;
   if (mon.ot !== undefined && !(isObject(mon.ot) && mon.ot.name)) delete mon.ot;
   return mon;
@@ -377,6 +383,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     resort: normalizeResort(),
     people: normalizePeople(),
     trainerWins: {},
+    looksSeen: {},
     leagueRun: null,
   };
 }
@@ -432,7 +439,8 @@ function migrateStoryLayout(merged, raw) {
   // Jubilife's talk grew by the fisherman: a save already walking around the city stays there.
   const city = merged.stageId === 'ch02_jubilife' ? merged.stageProgress : merged.stageProgressMemo.ch02_jubilife;
   if (city?.rewardClaimed) city.dialogueIdx = 100;
-  if (merged.completedStages.includes('ch14_distortion_giratina') && !(Number(merged.bag['griseous-orb']) > 0)) merged.bag['griseous-orb'] = 1;
+  const holdsOrb = [...(merged.party || []), ...(merged.boxes || []).flat()].some((mon) => mon?.heldItem === 'griseous-orb');
+  if (merged.completedStages.includes('ch14_distortion_giratina') && !holdsOrb && !(Number(merged.bag['griseous-orb']) > 0)) merged.bag['griseous-orb'] = 1;
 }
 
 /** Lines left in `dialogues` where the rest is now told right before the battle (rev 5). */
@@ -896,6 +904,7 @@ function mergeRegionState(regionId, raw) {
   merged.resort = normalizeResort(raw.resort);
   merged.people = normalizePeople(raw.people);
   merged.trainerWins = normalizeTrainerWins(raw.trainerWins);
+  merged.looksSeen = normalizeLooksSeen(raw.looksSeen);
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun);
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';

@@ -2,6 +2,7 @@ import { roamersOf, STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
+import { dexLooks, lookTarget } from '../engine/looks.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { placeNameOf } from '../engine/people.mjs';
 import { SAFARI_PLACE, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
@@ -156,6 +157,13 @@ function addFamilyLines(db, parents, add) {
       if (rule.trigger === 'trade' || rule.minBeauty || !species[rule.toKey]) continue;
       add(rule.toKey, evolutionLine(db, species[key], rule));
       parents.add(String(rule.toKey));
+      // Wormadam keeps the cloak Burmy wore.
+      for (const { look, ko } of dexLooks(db, key)) {
+        const toKey = lookTarget(db, { look }, rule.toKey);
+        if (toKey === String(rule.toKey)) continue;
+        add(toKey, evolutionLine(db, { nameKo: `${ko} ${species[key].nameKo}` }, rule));
+        parents.add(toKey);
+      }
     }
   }
   const males = [...parents].filter(key => species[key].genderRate >= 0 && species[key].genderRate < 8);

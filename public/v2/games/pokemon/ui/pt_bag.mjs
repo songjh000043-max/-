@@ -2,6 +2,7 @@
 
 import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { settleOrbForm } from '../engine/gifts.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { PP_UPS_MAX } from '../engine/pokemon.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
@@ -488,10 +489,11 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       return;
     }
     const back = res.returned ? getItem(db, res.returned)?.nameKo || res.returned : '';
+    const turned = settleOrbForm(db, regionState, mon);
     closePicker();
     renderContent();
     renderRecent();
-    notice(`${monName(db, mon)}에게 ${withJosa(getItem(db, slug)?.nameKo || slug, '을', '를')} 건네줬어요.${back ? ` ${withJosa(back, '은', '는')} 가방에 넣었어요.` : ''}`);
+    notice(`${monName(db, mon)}에게 ${withJosa(getItem(db, slug)?.nameKo || slug, '을', '를')} 건네줬어요.${back ? ` ${withJosa(back, '은', '는')} 가방에 넣었어요.` : ''}${turned && ` ${turned}`}`);
     onChange();
   }
 

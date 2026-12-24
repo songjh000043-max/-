@@ -4,6 +4,7 @@
  */
 
 import { hourNow, isNight } from './clock.mjs';
+import { lookTarget } from './looks.mjs';
 
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const HARDY_NATURE = {
@@ -312,7 +313,8 @@ export function getLevelUpEvolutionCandidates(db, mon, context) {
   const out = [];
   for (const evo of species.evolutions) {
     if (evo.trigger !== 'level-up') continue;
-    const target = getSpecies(db, evo.toKey);
+    const toKey = lookTarget(db, mon, evo.toKey);
+    const target = getSpecies(db, toKey);
     if (!target) continue;
     if (evo.minLevel != null && mon.level < evo.minLevel) continue;
     if (evo.atkDef && evo.atkDef !== atkAgainstDef(mon)) continue;
@@ -329,7 +331,7 @@ export function getLevelUpEvolutionCandidates(db, mon, context) {
     }
     if (evo.knownMove != null && !(mon.moves || []).some((m) => m.slug === evo.knownMove)) continue;
     out.push({
-      toKey: String(evo.toKey),
+      toKey,
       nameKo: target.nameKo,
       trigger: evo.trigger,
       minLevel: evo.minLevel ?? null,
@@ -481,14 +483,14 @@ export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
 /** `regionState` (party and bag) lets Nincada's shell join; it comes back as `shed`. */
 export function evolveMon(db, mon, toKey, { usedItem, regionState } = {}) {
   const oldSpecies = getSpecies(db, mon?.key);
-  const newSpecies = getSpecies(db, toKey);
+  const newSpecies = getSpecies(db, lookTarget(db, mon, toKey));
   if (!oldSpecies || !newSpecies) {
     return { ok: false, reason: '진화할 포켓몬 데이터를 찾을 수 없어요.' };
   }
 
   const before = { ...mon, moves: (mon.moves || []).map((slot) => ({ ...slot })) };
   const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
-  const rule = oldSpecies.evolutions?.find((e) => e.trigger === 'level-up' && String(e.toKey) === String(toKey));
+  const rule = oldSpecies.evolutions?.find((e) => e.trigger === 'level-up' && lookTarget(db, mon, e.toKey) === String(newSpecies.key));
   const required = rule?.heldItem ?? rule?.item;
   if (!usedItem && required && required === mon.heldItem) mon.heldItem = null;
   const oldSlotIdx = Math.max(0, (oldSpecies.abilities || []).indexOf(mon.ability));

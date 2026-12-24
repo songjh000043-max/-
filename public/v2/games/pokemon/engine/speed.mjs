@@ -7,6 +7,7 @@
 import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
 import { isDarkBattle } from './clock.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
+import { catchMon } from './looks.mjs';
 import {
   createMon,
   evolveMon,
@@ -33,7 +34,7 @@ import {
   usePokemonCenter,
   whiteoutToCenter,
 } from './story.mjs';
-import { markCaught, markSeen, PARTY_CAPACITY } from './state.mjs';
+import { markSeen, PARTY_CAPACITY } from './state.mjs';
 import { wildBattleOpts } from './wild.mjs';
 
 const POTION_ORDER = ['full-restore', 'max-potion', 'hyper-potion', 'super-potion', 'potion'];
@@ -260,8 +261,8 @@ export function settleExpGains(db, rs, gains, out) {
     const [{ toKey }] = candidates;
     const evo = evolveMon(db, mon, toKey, { regionState: rs });
     if (!evo.ok) continue;
-    markCaught(rs, evo.newKey);
-    if (evo.shed) markCaught(rs, evo.shed.key);
+    catchMon(db, rs, mon);
+    if (evo.shed) catchMon(db, rs, evo.shed);
     out.evolved.push({ uid: mon.uid, from: evo.oldNameKo, to: evo.newNameKo });
     for (const slug of evo.pendingMoves || []) autoLearnMove(db, mon, slug, out.learned);
   }
