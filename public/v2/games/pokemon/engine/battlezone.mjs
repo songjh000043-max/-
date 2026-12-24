@@ -1,8 +1,8 @@
 /** Battle Zone roads: the Meister's house (Route 226) and the ultimate-move house (Route 228). Pure functions, no DOM; state lives in `rs.battlezone`. */
 
 import { withJosa } from './josa.mjs';
+import { catchMon } from './looks.mjs';
 import { createMon, learnOrReplaceMove } from './pokemon.mjs';
-import { markCaught } from './state.mjs';
 
 /** Handed over once, on the first visit to the Meister. */
 export const MEISTER_GIFT = Object.freeze([{ slug: 'rare-candy', qty: 3 }, { slug: 'luxury-ball', qty: 5 }]);
@@ -64,7 +64,7 @@ export function tradeWithMeister(db, rs, idx) {
   }
   rs.party[idx] = mon;
   rs.battlezone.meisterTrade = true;
-  markCaught(rs, mon.key);
+  catchMon(db, rs, mon);
   return { ok: true, gave, mon };
 }
 

@@ -6,8 +6,8 @@
 import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
+import { catchMon, seeMon } from './looks.mjs';
 import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
-import { markCaught, markSeen } from './state.mjs';
 
 export const SAFARI_FEE = 500;
 export const SAFARI_SCOPE_FEE = 100;
@@ -281,7 +281,7 @@ const emptySide = (team) => ({ team, activeIdx: 0, stages: {}, volatile: {}, scr
  */
 export function createSafariBattle(db, rs, mon, spot = '') {
   const ground = spot ? 'water' : 'mud';
-  markSeen(rs, mon.key);
+  seeMon(db, rs, mon);
   const battle = {
     kind: 'wild',
     special: { kind: 'safari' },
@@ -363,7 +363,7 @@ export function stepSafariBattle(db, rs, battle, action, { rng = Math.random } =
     if (caught) {
       const caughtMon = JSON.parse(JSON.stringify(mon));
       const storedIn = storeCaughtMon(rs, caughtMon);
-      markCaught(rs, caughtMon.key);
+      catchMon(db, rs, caughtMon);
       rs.safari.caughtKeys.push(caughtMon.key);
       rs.battlesWon = (rs.battlesWon || 0) + 1;
       battle.outcome = 'caught';

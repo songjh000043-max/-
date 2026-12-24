@@ -3,8 +3,9 @@
 import { gracideaBlock } from '../engine/gifts.mjs';
 import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, PP_UPS_MAX, statNature } from '../engine/pokemon.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { lookOf } from '../engine/looks.mjs';
 import { isHoldable } from '../engine/state.mjs';
-import { getPokemonSprite, hasShinySprite } from './assets.mjs';
+import { getPokemonSprite, hasShinySprite, withLook } from './assets.mjs';
 import { loadSinnohMapInfo } from './town_map.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
 import { PT_KIT_CSS } from './pt_kit_style.mjs';
@@ -834,7 +835,7 @@ export function monSprite(db, mon, variant = 'box', size = 40) {
   if (isEggMon(mon)) {
     return makeImg(variant === 'front' ? 'eggs/egg_front.png' : 'eggs/egg_icon.png', '알', { size, pixel: true });
   }
-  const sp = getSpecies(db, monKey(mon));
+  const sp = withLook(db, getSpecies(db, monKey(mon)), lookOf(db, mon));
   if (mon?.shiny === true && hasShinySprite(sp)) {
     // Bundled shiny art exists only as the battle sprite; it scales down cleanly for box-size slots.
     return makeImg(getPokemonSprite(sp, 'front', true), monName(db, mon), {

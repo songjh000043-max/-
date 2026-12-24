@@ -8,7 +8,8 @@
 
 import { applyLevelUpStatsAndMoves, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
-import { createEmptyDaycare, markCaught, PARTY_CAPACITY, STAT_KEYS, storeMonInPC } from './state.mjs';
+import { catchMon } from './looks.mjs';
+import { createEmptyDaycare, PARTY_CAPACITY, STAT_KEYS, storeMonInPC } from './state.mjs';
 
 export const DAYCARE_BASE_FEE = 100;
 export const DAYCARE_FEE_PER_LEVEL = 100;
@@ -219,6 +220,9 @@ function randomNature(db, rng) {
   return natures[randInt(rng, natures.length)].slug || 'hardy';
 }
 
+/** The parent the baby's species comes from: the mother, or the one beside a Ditto. */
+const parentOfKind = (parents) => (parents.some(isDitto) ? parents.find((p) => !isDitto(p)) : parents.find((p) => p.gender === 'f'));
+
 /**
  * Builds the egg (Gen 9): three stats inherit one parent's IV — five with a Destiny Knot — and a Power item always
  * passes its own stat. An Everstone holder's nature goes on for sure. Light Ball: the baby knows Volt Tackle.
@@ -264,6 +268,8 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     status: null,
     heldItem: null,
     moves: [],
+    // The one that decides the species hands on its look (Burmy's cloak, Shellos' sea).
+    ...(parentOfKind(parents)?.look ? { look: parentOfKind(parents).look } : {}),
     ...(holds('light-ball') && String(eggSpeciesKey) === '172' ? { eggMove: 'volt-tackle' } : {}),
     originRegion: 'sinnoh',
     metLocation: '키우미집',
@@ -337,7 +343,8 @@ function hatchEgg(db, rs, egg, makeMon) {
   if (!mon) return null;
   if (egg.eggMove && db?.moves?.[egg.eggMove]) learnOrReplaceMove(db, mon, egg.eggMove, mon.moves.length < 4 ? null : 0);
   mon.hatched = true;
-  markCaught(rs, mon.key);
+  if (egg.look) mon.look = egg.look;
+  catchMon(db, rs, mon);
   return mon;
 }
 

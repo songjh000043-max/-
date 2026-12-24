@@ -1,7 +1,8 @@
 // 공중날기 (HM02 Fly) on the stage: cut-in → the bird lifts the player away → black → landing.
 
 import { assetUrl, el, getSpecies, isEggMon, monKey, monName } from './menu_kit.mjs';
-import { getPokemonSprite } from './assets.mjs';
+import { lookOf } from '../engine/looks.mjs';
+import { getPokemonSprite, withLook } from './assets.mjs';
 
 export const FLY_MS = Object.freeze({ cut: 800, rise: 650, dark: 120, land: 750, fade: 125 });
 const FALLBACK_KEY = '398'; // 찌르호크, Sinnoh's own flyer
@@ -13,7 +14,7 @@ export function pickFlyMon(db, rs) {
   const mon = able.find((m) => (m.moves || []).some((mv) => (typeof mv === 'string' ? mv : mv?.slug) === 'fly'))
     || able.find((m) => getSpecies(db, monKey(m))?.types?.includes('flying'))
     || { speciesKey: FALLBACK_KEY, key: FALLBACK_KEY };
-  const species = getSpecies(db, monKey(mon));
+  const species = withLook(db, getSpecies(db, monKey(mon)), lookOf(db, mon));
   return { mon, species, nameKo: monName(db, mon) };
 }
 

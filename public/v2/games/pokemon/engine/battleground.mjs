@@ -2,7 +2,7 @@
  * Survival Area: the Battleground café (13 top trainers, four a day) and the advanced move tutor's payments.
  * Pure functions, no DOM; state lives in `rs.battleground`. `data` = data/battleground.json (teams, tutor table).
  */
-import { markSeen } from './state.mjs';
+import { seeMon } from './looks.mjs';
 import { healParty, learnOrReplaceMove } from './pokemon.mjs';
 import { PAY_BP, buildSetMon } from './frontier.mjs';
 import { safariDateStamp } from './safari.mjs';
@@ -115,7 +115,7 @@ export function challengeBlock(rs, id, { devMode = false } = {}) {
 export function battleOptions(db, data, rs, id, rng = Math.random) {
   const { nameKo, titleKo, sprite, prizeMult, intro } = trainerOf(id);
   const enemyTeam = data.teams[id].map((s) => buildSetMon(db, s, s.level, 25, rng, 0.6));
-  for (const mon of enemyTeam) markSeen(rs, mon.key);
+  for (const mon of enemyTeam) seeMon(db, rs, mon);
   return {
     kind: 'boss', ...PLACE, stageId: null, enemyTeam,
     enemyTrainer: { id: `battleground_${id}`, nameKo, titleKo, sprite, prizeMult, intro, role: 'leader', isBoss: true, party: [] },

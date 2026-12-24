@@ -18,6 +18,7 @@ import {
   takeHeldItem,
   toggleMonMarking,
 } from '../engine/state.mjs';
+import { settleOrbForm } from '../engine/gifts.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { statNature } from '../engine/pokemon.mjs';
 import {
@@ -857,6 +858,12 @@ export function renderPCBox(
 
   // --- item mode -------------------------------------------------------------
 
+  /** Giratina turns with its orb: ` 기라티나가 … 모습을 바꿨다!`, '' for the others. */
+  function turn(mon) {
+    const line = settleOrbForm(db, rs, mon);
+    return line && ` ${line}`;
+  }
+
   /** Moves an item: bag → Pokémon, Pokémon → bag (`to.area === 'bag'`), or between two Pokémon (exchanged when both hold one). */
   function placeItem({ slug, mon: from }, to, node) {
     const name = itemName(slug);
@@ -864,7 +871,7 @@ export function renderPCBox(
       const res = from ? takeHeldItem(rs, locate(from), { devMode }) : { ok: false };
       if (!res.ok) return refuse(res.reason, node);
       carry = null;
-      commit(`${withJosa(name, '을', '를')} 가방에 넣었어요.`);
+      commit(`${withJosa(name, '을', '를')} 가방에 넣었어요.${turn(from)}`);
       return true;
     }
     const target = monAt(to);
@@ -875,8 +882,9 @@ export function renderPCBox(
     if (!res.ok) return refuse(res.reason, node);
     carry = null;
     selected = target;
-    if (from) commit(had ? `${nameOf(from)}의 ${withJosa(name, '과', '와')} ${nameOf(target)}의 ${withJosa(itemName(had), '을', '를')} 맞바꿨어요.` : `${withJosa(name, '을', '를')} ${nameOf(target)}에게 옮겼어요.`);
-    else commit(`${nameOf(target)}에게 ${withJosa(name, '을', '를')} 건네줬어요.${had ? ` ${withJosa(itemName(had), '은', '는')} 가방에 넣었어요.` : ''}`);
+    const turned = (from ? turn(from) : '') + turn(target);
+    if (from) commit((had ? `${nameOf(from)}의 ${withJosa(name, '과', '와')} ${nameOf(target)}의 ${withJosa(itemName(had), '을', '를')} 맞바꿨어요.` : `${withJosa(name, '을', '를')} ${nameOf(target)}에게 옮겼어요.`) + turned);
+    else commit(`${nameOf(target)}에게 ${withJosa(name, '을', '를')} 건네줬어요.${had ? ` ${withJosa(itemName(had), '은', '는')} 가방에 넣었어요.` : ''}${turned}`);
     return true;
   }
 
@@ -1242,7 +1250,7 @@ export function renderPCBox(
 
   function takeItem(loc) {
     const res = takeHeldItem(rs, loc, { devMode });
-    if (res.ok) commit(`${withJosa(itemName(res.itemId), '을', '를')} 가방에 넣었어요.`);
+    if (res.ok) commit(`${withJosa(itemName(res.itemId), '을', '를')} 가방에 넣었어요.${turn(res.mon)}`);
     else refuse(res.reason);
   }
 

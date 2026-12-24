@@ -1,0 +1,269 @@
+/** 모습: 암수 그림, 도롱충이의 도롱이, 깝질무의 바다, 안농의 글자, 아르세우스의 플레이트, 체리꼬의 포지폼, 도감의 '모습' 칸. */
+import { test, expect } from '@playwright/test';
+import { existsSync, readFileSync, mkdirSync } from 'node:fs';
+import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { collectDaycareEgg, getBaseFormKey, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import { leaveDistortion, settleOrbForm } from '../../public/v2/games/pokemon/engine/gifts.mjs';
+import * as L from '../../public/v2/games/pokemon/engine/looks.mjs';
+import { createMon, evolveMon, getLevelUpEvolutionCandidates } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { createEmptyRegionState, giveHeldItem, normalizeRegionState, takeHeldItem } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { drawWild, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
+import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
+
+const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
+const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
+const db = Object.fromEntries(['pokedex', 'moves', 'items', 'abilities', 'rules', 'world', 'story', 'sprite_metrics'].map((k) => [k, json({ world: 'sinnoh_world', story: 'sinnoh_story' }[k] || k)]));
+const { species, looks } = db.pokedex;
+const save = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { bag: {}, party: [createMon(db, '387', 30)] }, extra);
+const stage = (id) => db.story.stages.find((s) => s.id === id);
+const town = (id) => db.world.towns.find((t) => t.id === id);
+const mon = (key, extra = {}, level = 20) => Object.assign(createMon(db, key, level), extra);
+
+test('그림: 모습마다 있는 그림이 이로치까지 실제로 있고, 바닥 여백도 적혀 있다', () => {
+  const png = (rel) => existsSync(new URL(`assets/pokemon/${rel}.png`, ROOT));
+  expect(Object.keys(looks).length).toBeGreaterThan(80);
+  for (const [key, own] of Object.entries(looks)) {
+    expect(species[key], key).toBeTruthy();
+    for (const [look, sides] of Object.entries(own)) {
+      const file = `${key}_${look}`;
+      for (const [letter, side] of [['f', 'front'], ['b', 'back']]) {
+        if (sides.includes(letter)) for (const rel of [`${side}/${file}`, `${side}/${file}_shiny`]) expect(png(rel), rel).toBe(true);
+      }
+      if (sides.includes('x')) expect(png(`box/${file}`), file).toBe(true);
+      if (sides.includes('f')) {
+        expect(db.sprite_metrics.bottomTrim[`pokemon/front/${file}.png`], file).toBeGreaterThanOrEqual(0);
+        expect(db.sprite_metrics.pose[`pokemon/front/${file}.png`], file).toEqual(db.sprite_metrics.pose[`pokemon/front/${key}.png`]);
+      }
+    }
+  }
+  for (const f of ['wormadam_sandy', 'wormadam_trash', 'cherrim_sunny']) for (const rel of [`front/${f}`, `front/${f}_shiny`, `back/${f}`, `back/${f}_shiny`]) expect(png(rel), rel).toBe(true);
+});
+
+test('모습 정하기: 암수·플레이트는 그 포켓몬에서, 나머지는 태어난 모습에서', () => {
+  expect(L.lookOf(db, mon('25', { gender: 'f' }))).toBe('female');
+  expect(L.lookOf(db, mon('25', { gender: 'm' }))).toBe('');
+  expect(L.lookOf(db, mon('387', { gender: 'f', look: 'east' }))).toBe('');
+  expect(L.lookOf(db, mon('422', { look: 'east' }))).toBe('east');
+  expect(L.lookOf(db, mon('201', { look: 'f' }))).toBe('f');
+  expect(L.lookOf(db, mon('493', { heldItem: 'flame-plate' }))).toBe('fire');
+  expect(L.lookOf(db, mon('493'))).toBe('');
+  expect([mon('422'), mon('201', { look: 'que' }), mon('412', { look: 'trash' }), mon('rotom-heat'), mon('25'), mon('387')].map((m) => L.lookKo(db, m)))
+    .toEqual(['서쪽바다', '?', '슈레도롱', '히트로토무', '', '']);
+});
+
+test('깝질무·트리토돈: 214번도로 남쪽 바다와 들판시티·212·224번도로는 동쪽바다, 나머지는 서쪽바다', () => {
+  const seas = {};
+  for (const place of [...db.story.stages, ...db.world.towns]) for (const e of place.encounters?.pool || []) if (['422', '423'].includes(e.key)) (seas[(e.looks || ['']).join()] ??= new Set()).add(place.id);
+  expect([...seas.east].sort()).toEqual(['bz_route_224', 'ch07_route_214_213', 'pastoria', 'rt_route_212']);
+  expect([...seas['']].sort()).toEqual(['canalave', 'ch03_windworks_gate', 'ch09_route_218_canalave', 'rt_route_205']);
+  const rs = save({ hms: ['surf'] });
+  let met = null;
+  for (let i = 0; i < 400 && met?.key !== '422'; i += 1) met = drawWild(db, stage('rt_route_212'), rs, { spotId: 'south' }).mon;
+  expect(met).toMatchObject({ key: '422', look: 'east', nickname: '깝질무' });
+});
+
+test('안농: 막다른 방 20글자, 안쪽 방 FRIEND, 글자 26개를 다 만나야 매니아 터널 끝 방의 !와 ?', () => {
+  const rs = save();
+  const route = stage('ch07_route_214_213');
+  const room = () => wildSpots(db, route, rs).find((s) => s.id === 'maniac_room');
+  expect(room()).toMatchObject({ open: false, lockKo: '안농의 글자를 모두 만나면 이어져요 (0/26)' });
+  expect(drawWild(db, route, rs, { spotId: 'maniac_room' })).toBe(null);
+  const got = { ruins: new Set(), ruins_deep: new Set() };
+  for (let i = 0; i < 1500; i += 1) {
+    const { mon: m, spot } = drawWild(db, town('solaceon'), rs);
+    got[spot.id].add(L.lookKo(db, m));
+  }
+  expect([...got.ruins].sort().join('')).toBe('ABCGHJKLMOPQSTUVWXYZ');
+  expect([...got.ruins_deep].sort().join('')).toBe('DEFINR');
+  expect(L.lettersMet(db, rs)).toBe(26);
+  expect(room().open).toBe(true);
+  const last = new Set(Array.from({ length: 60 }, () => L.lookKo(db, drawWild(db, route, rs, { spotId: 'maniac_room' }).mon)));
+  expect([...last].sort().join('')).toBe('!?');
+  // 걸어서 아무 데나 찾을 때 잠긴 방이 섞이지 않는다.
+  const fresh = save();
+  for (let i = 0; i < 200; i += 1) expect(drawWild(db, route, fresh).spot.id).not.toBe('maniac_room');
+});
+
+test('도롱충이: 배틀에 나가면 싸운 곳에 맞춰 도롱이를 갈아입고, 도롱마담은 그 도롱이의 타입이 된다', () => {
+  for (const [ground, look] of [['grass_enemy_day', ''], ['snow_enemy_night', ''], ['path_puddles_enemy_day', ''], ['mud_enemy_day', ''], ['path_enemy_evening', 'sandy'], ['cave_enemy_all', 'sandy'],
+    ['sand_enemy_day', 'sandy'], ['rocky_enemy_day', 'sandy'], ['indoors_enemy_all', 'trash'], ['league_aaron_enemy_all', 'trash'], ['battle_tower_enemy_all', 'trash']]) expect(L.cloakOf(`grounds/${ground}.png`), ground).toBe(look);
+  const burmy = mon('412', { gender: 'f' }, 50);
+  const home = mon('412', { gender: 'f' }, 50);
+  const rs = save({ party: [burmy, home] });
+  const battle = createBattle(db, { kind: 'wild', regionState: rs, wildMon: mon('74', {}, 2), enemyGround: 'grounds/cave_enemy_all.png' });
+  stepBattle(db, battle, { type: 'run' }, rs);
+  expect(battle.outcome).toBe('ran');
+  expect(rs.party.map((m) => m.look)).toEqual(['sandy', undefined]);
+  const [to] = getLevelUpEvolutionCandidates(db, rs.party[0], {});
+  expect(to).toMatchObject({ toKey: '413-sandy', nameKo: '도롱마담' });
+  expect(evolveMon(db, rs.party[0], to.toKey)).toMatchObject({ ok: true, newKey: '413-sandy' });
+  expect(species['413-sandy'].types).toEqual(['bug', 'ground']);
+  expect(species['413-trash'].types).toEqual(['bug', 'steel']);
+  expect(getLevelUpEvolutionCandidates(db, home, {})[0].toKey).toBe('413');
+  expect(getBaseFormKey(db, '413-sandy')).toBe('412');
+});
+
+test('알: 어미의 도롱이와 바다가 새끼에게 이어진다', () => {
+  for (const [mother, father, key, look] of [[mon('413-trash', { gender: 'f', look: 'trash' }), mon('414', { gender: 'm' }), '412', 'trash'],
+    [mon('423', { gender: 'f', look: 'east' }), mon('422', { gender: 'm' }), '422', 'east'], [mon('422', { gender: 'm', look: 'east' }), mon('132'), '422', 'east'], [mon('422', { gender: 'f' }), mon('422', { gender: 'm', look: 'east' }), '422', undefined]]) {
+    const rs = save();
+    rs.daycare.slots = [{ mon: mother, depositedLevel: 20 }, { mon: father, depositedLevel: 20 }];
+    tickDaycareProgress(db, rs, null, 4, { rng: () => 0 });
+    const { egg } = collectDaycareEgg(db, rs);
+    expect(egg).toMatchObject({ speciesKey: key });
+    expect(egg.look).toBe(look);
+    egg.eggStepsLeft = 1;
+    rs.daycare.slots = [null, null];
+    tickDaycareProgress(db, rs, null, 1);
+    const born = rs.party.at(-1);
+    expect(born.isEgg).toBeFalsy();
+    expect(born.look).toBe(look);
+  }
+});
+
+test('체리꼬: 쾌청이면 포지폼, 날씨가 걷히면 네거폼으로 돌아온다', () => {
+  const rs = save({ party: [mon('421', { ability: 'flower-gift', moves: [{ slug: 'sunny-day', pp: 5, maxPp: 5 }] }, 60)] });
+  const battle = createBattle(db, { kind: 'wild', regionState: rs, wildMon: mon('129', { moves: [{ slug: 'splash', pp: 40, maxPp: 40 }] }, 5) });
+  const { events } = stepBattle(db, battle, { type: 'move', index: 0, moveIdx: 0, slug: 'sunny-day' }, rs);
+  expect(events.find((e) => e.type === 'form')).toMatchObject({ side: 'player', value: 'cherrim-sunny' });
+  expect(battle.playerSide.team[0].looksKey).toBe('cherrim-sunny');
+  stepBattle(db, battle, { type: 'run' }, rs);
+  expect(rs.looksSeen['421']).toContain('cherrim-sunny');
+});
+
+test('기라티나: 백금옥을 지니면 오리진폼, 빼면 어나더폼. 깨어진세계를 나오면 저절로 돌아온다', () => {
+  const g = mon('487', { nickname: '기라티나' }, 50);
+  const rs = save({ party: [g, mon('25')], bag: { 'griseous-orb': 1, leftovers: 1 } });
+  const loc = { area: 'party', idx: 0 };
+  const hold = (slug) => (slug ? giveHeldItem(rs, loc, slug, { item: db.items[slug] }) : takeHeldItem(rs, loc)).ok && settleOrbForm(db, rs, g);
+  expect(hold('griseous-orb')).toBe('기라티나가 오리진폼으로 모습을 바꿨다!');
+  expect([g.key, g.ability, g.stats.atk > g.stats.def]).toEqual(['487-origin', 'levitate', true]);
+  expect(hold('leftovers')).toBe('기라티나가 어나더폼으로 모습을 바꿨다!');
+  expect([g.key, rs.bag['griseous-orb']]).toEqual(['487', 1]);
+  expect(hold(null)).toBe('');
+  // 배틀 중에 건넨 백금옥은 배틀이 끝나면 듣는다.
+  const battle = createBattle(db, { kind: 'wild', stageId: rs.stageId, wildMon: mon('396', {}, 2), regionState: rs });
+  rs.activeBattle = battle;
+  expect(hold('griseous-orb')).toBe('');
+  battle.playerSide.team[0].heldItem = 'griseous-orb';
+  for (let i = 0; i < 5 && !battle.outcome; i++) stepBattle(db, battle, { type: 'run' }, rs);
+  expect([battle.outcome, g.key, g.maxHp]).toEqual(['ran', '487-origin', g.stats.hp]);
+  // 깨어진세계에서 잡은 기라티나: 상자에 있어도 돌아온다. 백금옥을 지닌 쪽은 그대로.
+  const caught = mon('487-origin');
+  rs.boxes[2][4] = caught;
+  leaveDistortion(db, rs);
+  expect([caught.key, g.key]).toEqual(['487', '487-origin']);
+  // 지니고 있는 백금옥이 가방에 하나 더 생기지 않는다.
+  rs.completedStages = ['ch14_distortion_giratina'];
+  expect(normalizeRegionState(JSON.parse(JSON.stringify(rs))).bag['griseous-orb']).toBeUndefined();
+});
+
+test('원작에서 다른 모습을 데리고 나오는 트레이너 셋과, 도감이 알려 주는 모습별 얻는 곳', () => {
+  const extra = (id) => db.story.stages.flatMap((s) => s.extraTrainers || []).find((t) => t.id === id);
+  const shown = (t) => createBattle(db, { kind: 'trainer', stageId: 'ch02_route_203', enemyTrainer: t, regionState: save() }).enemySide.team.map((m) => L.lookKo(db, m));
+  expect(shown(extra('bug_catcher_donald'))).toEqual(['모래땅도롱', '슈레도롱']);
+  expect(shown(extra('beauty_devon'))).toEqual(['초목도롱', '모래땅도롱', '슈레도롱']);
+  expect(shown(extra('tuber_jared'))).toEqual(['동쪽바다', '동쪽바다', '서쪽바다']);
+  for (const again of json('rematches').trainers.tuber_jared.filter(Boolean)) expect(shown({ ...extra('tuber_jared'), party: again.party })).toEqual(['동쪽바다', '동쪽바다', '서쪽바다']);
+  expect(habitatLines(db, {}, '413-trash')).toEqual(['진화 · 슈레도롱 도롱충이 (암컷 · Lv.20 이상)']);
+  for (const key of ['201', '412', '413', '422', '423', '351', '421', '479', '487', '492']) expect(L.lookHow(db, key), key).not.toBe('');
+});
+
+test('저장: 괄호가 붙은 옛 이름은 원래 이름으로, 별명은 그대로, 망가진 모습은 버린다', () => {
+  const party = [['422', '깝질무(서쪽바다)'], ['rotom-frost', '로토무(프로스트로토무)'], ['487', '기라티나(어나더폼)'], ['422', '바다(친구)']].map(([key, nickname]) => mon(key, { nickname }));
+  party[3].look = 7;
+  const rs = normalizeRegionState({ party, looksSeen: { 201: ['', 'b', 'b', 5], x: 'y' }, pokedexSeen: ['422'] });
+  expect(rs.party.map((m) => m.nickname)).toEqual(['깝질무', '로토무', '기라티나', '바다(친구)']);
+  expect(rs.party[3].look).toBeUndefined();
+  expect(rs.looksSeen).toEqual({ 201: ['', 'b'] });
+  // 모습을 적기 전에 만난 종은 기본 모습을 본 것으로 친다.
+  expect(L.seenLooks(db, rs, '422')).toEqual(['']);
+  L.seeMon(db, rs, mon('422', { look: 'east' }));
+  expect(L.seenLooks(db, rs, '422')).toEqual(['', 'east']);
+  const none = save();
+  L.catchMon(db, none, mon('413-trash'));
+  expect(none.pokedexCaught).toEqual(expect.arrayContaining(['413', '413-trash']));
+  expect(L.seenLooks(db, none, '413')).toEqual(['413-trash']);
+});
+
+/* ------------------------------------------------------------------ */
+const base = `http://127.0.0.1:${process.env.PK_PORT || '4173'}`;
+const SHOTS = process.env.PK_SHOTS_DIR || '';
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const snap = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/looks-${name}.png` }); };
+
+async function open(page, extra) {
+  await page.goto(`${base}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async (extra) => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:looks', set() {} }, points: { balance: () => 500, spend: () => true } });
+    const d = window.__pkDebug;
+    const s = d.getState();
+    const ids = d.getDb().story.stages.map((x) => x.id);
+    s.currentRegion = 'sinnoh';
+    const { party, ...rest } = extra;
+    Object.assign(s.regions.sinnoh, {
+      started: true, playerName: '가나다', starterKey: '387', starterSlug: 'turtwig', completedStages: ids.slice(0, ids.indexOf('ch02_jubilife') + 1), stageId: 'ch02_jubilife',
+      stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100 }, bag: {}, party: party.map(([key, level, more]) => Object.assign(createMon(d.getDb(), key, level, { shiny: false }), more)),
+    }, rest);
+    await d.setState(s);
+  }, extra);
+}
+const src = (loc) => loc.evaluate((img) => img.src.replace(/^.*\/assets\//, '').replace(/\?.*$/, ''));
+
+test('화면: 도감의 모습 칸 — 본 모습만 고를 수 있고, 도롱마담은 타입과 종족값이 따라 바뀐다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, { party: [['25', 20, { gender: 'f' }]], pokedexSeen: ['25', '412', '413', '422', '201', '413-trash'], pokedexCaught: ['413', '413-trash'],
+    looksSeen: { 412: ['', 'sandy'], 413: ['', '413-trash'], 422: ['east'], 201: ['', 'b', 'c', 'z', 'exc'] } });
+  await page.locator('.pk-quick-btn[data-menu="pokedex"]').click();
+  const pick = async (key) => { await page.locator(`[data-pk-dex-key="${key}"]`).click(); };
+  const big = page.locator('.pk-dexx-portrait .pk-dexx-big');
+  await pick('412');
+  await expect(page.locator('.pk-dexx-look')).toHaveCount(3);
+  await expect(page.locator('.pk-dexx-look:disabled')).toHaveCount(1);
+  await page.locator('[data-pk-dex-look="sandy"]').click();
+  expect(await src(big)).toBe('pokemon/front/412_sandy.png');
+  await snap(page, 'dex-burmy');
+  await pick('413');
+  await expect(page.locator('.pk-dexx-stats')).toContainText('59');
+  await page.locator('[data-pk-dex-look="413-trash"]').click();
+  await expect(page.locator('.pk-dexx-facts')).toContainText('강철');
+  await snap(page, 'dex-wormadam');
+  await pick('422');
+  expect(await src(big)).toBe('pokemon/front/422_east.png');
+  await pick('201');
+  await expect(page.locator('.pk-dexx-look')).toHaveCount(28);
+  await expect(page.locator('.pk-dexx-look:not(:disabled)')).toHaveText(['A', 'B', 'C', 'Z', '!']);
+  await snap(page, 'dex-unown');
+  await page.setViewportSize({ width: 390, height: 780 });
+  await snap(page, 'dex-unown-390');
+  const over = await page.evaluate(() => document.querySelector('.pk-dexx-detail').scrollWidth - document.querySelector('.pk-dexx-detail').clientWidth);
+  expect(over).toBeLessThanOrEqual(0);
+});
+
+test('화면: 배틀·파티·상세에 그 모습의 그림이 나온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, { party: [['25', 40, { gender: 'f' }], ['422', 20, { look: 'east' }], ['201', 25, { look: 'que' }], ['413-sandy', 30, {}], ['493', 80, { heldItem: 'flame-plate' }], ['398', 40, { gender: 'f', shiny: true }]] });
+  await page.evaluate(async () => {
+    const d = window.__pkDebug;
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const s = d.getState();
+    const rs = s.regions.sinnoh;
+    rs.activeBattle = createBattle(d.getDb(), { kind: 'wild', regionState: rs, wildMon: Object.assign(createMon(d.getDb(), '423', 30, { shiny: true }), { look: 'east' }) });
+    await d.setState(s);
+  });
+  await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('.pk-stage img')].map((i) => i.src).filter((s) => /pokemon\/(front|back)/.test(s)).map((s) => s.replace(/^.*\/pokemon\/(front|back)/, '$1').replace(/\?.*$/, '')));
+  await expect.poll(shown).toEqual(expect.arrayContaining(['front/423_east_shiny.png', 'back/25_female.png']));
+  await snap(page, 'battle');
+  await page.evaluate(async () => { const s = window.__pkDebug.getState(); s.regions.sinnoh.activeBattle = null; await window.__pkDebug.setState(s); });
+  await page.locator('.pk-quick-btn[data-menu="party"]').click();
+  const icons = () => page.evaluate(() => [...document.querySelectorAll('.pk-modal img')].map((i) => i.src).filter((s) => /pokemon\/box/.test(s)).map((s) => s.replace(/^.*\/box\//, '').replace(/\?.*$/, '')));
+  await expect.poll(icons).toEqual(expect.arrayContaining(['422_east.png', '201_que.png', 'wormadam_sandy.png']));
+  await snap(page, 'party');
+});

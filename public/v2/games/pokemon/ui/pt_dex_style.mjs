@@ -354,6 +354,10 @@ export const PT_DEX_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-dexx-gauge { height: 12px; padding: 2px; background: #4a5a83; clip-path: ${steps([1])}; }
 .game-host[data-game="pokemon"] .pk-dexx-gauge > i { display: block; height: 100%; background: linear-gradient(#f6e6ac 2px, #f6c55a 2px 6px, #eeb46a 6px); }
 
+.game-host[data-game="pokemon"] .pk-dexx-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; padding: 6px; }
+.game-host[data-game="pokemon"] .pk-dexx-looks.is-letters { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); }
+.game-host[data-game="pokemon"] .pk-dexx-how { margin: 0; padding: 0 10px 7px; font-size: 13px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
+.game-host[data-game="pokemon"] .pk-dexx-win .pk-pt-btn.pk-dexx-look { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 40px; padding: 4px; font-size: 13px; word-break: keep-all; }
 .game-host[data-game="pokemon"] .pk-dexx-evos { display: grid; gap: 6px; padding: 6px; }
 .game-host[data-game="pokemon"] .pk-dexx-win .pk-pt-btn.pk-dexx-evo { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 2px 10px; padding: 9px 14px; text-align: left; white-space: normal; word-break: keep-all; }
 .game-host[data-game="pokemon"] .pk-dexx-evo > strong { font-size: 14px; }

@@ -11,7 +11,6 @@ import {
   disableDevMode,
   enableDevMode,
   loadSave,
-  markCaught,
   normalizeSave,
   readSaveNote,
   refillDevBag,
@@ -122,6 +121,7 @@ import { createAmityFeature } from './ui/amity.mjs';
 import { createFindsFeature } from './ui/finds.mjs';
 import { createPeopleFeature } from './ui/people.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
+import { catchMon } from './engine/looks.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { discIcon } from './ui/pt_bag.mjs';
@@ -982,9 +982,9 @@ export async function mount(host, api) {
             let shed = null;
             if (liveMon) {
               const evo = evolveMon(db, liveMon, task.toKey, { regionState: rs });
-              markCaught(rs, evo.newKey);
+              catchMon(db, rs, liveMon);
               shed = evo.shed;
-              if (shed) markCaught(rs, shed.key);
+              if (shed) catchMon(db, rs, shed);
               pendingPostBattleQueue.unshift(...evo.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: liveMon, moveSlug })));
               await persist();
             }

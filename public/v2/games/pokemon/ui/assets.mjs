@@ -79,7 +79,7 @@ export function assetUrl(rel) {
 
 // Bundled front/back pairs. Form filenames use underscores instead of dex key hyphens.
 const SHINY_SPRITE_KEYS = new Set(`
-  castform_rainy castform_snowy castform_sunny rotom_fan rotom_frost rotom_heat rotom_mow rotom_wash shaymin_sky
+  castform_rainy castform_snowy castform_sunny cherrim_sunny wormadam_sandy wormadam_trash rotom_fan rotom_frost rotom_heat rotom_mow rotom_wash shaymin_sky
   16 17 18 19 20 21 22 25 26 29 30 31 32 33 34 35 36 39
   40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57
   60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77
@@ -106,19 +106,42 @@ const SHINY_SPRITE_KEYS = new Set(`
 `.trim().split(/\s+/));
 
 function shinySpriteKey(species) {
-  return String(species?.key ?? species?.dexId).replaceAll('-', '_');
+  return String(species?.key ?? species?.dexId).replace(/^413-/, 'wormadam_').replaceAll('-', '_');
 }
 
 export function hasShinySprite(species) {
   return SHINY_SPRITE_KEYS.has(shinySpriteKey(species));
 }
 
+const looked = new WeakMap();
+
+/** `species` with the pictures of one of its looks (`engine/looks.mjs`): only those the look has of its own change. */
+export function withLook(db, species, look) {
+  const own = look && db?.pokedex?.looks?.[species?.key]?.[look];
+  if (!own) return species;
+  let made = looked.get(species);
+  if (!made) {
+    made = {};
+    looked.set(species, made);
+  }
+  if (!made[look]) {
+    const key = `${shinySpriteKey(species)}_${look}`;
+    const sides = [['front', 'f'], ['back', 'b'], ['box', 'x']].filter(([, letter]) => own.includes(letter)).map(([side]) => side);
+    made[look] = {
+      ...species,
+      sprites: { ...species.sprites, ...Object.fromEntries(sides.map((side) => [side, `pokemon/${side}/${key}.png`])) },
+      shinyKeys: Object.fromEntries(sides.map((side) => [side, key])),
+    };
+  }
+  return made[look];
+}
+
 export function getPokemonSprite(species, side = 'front', shiny = false) {
   if (!species) return '';
   const validSide = side === 'back' || side === 'box' ? side : 'front';
   if (shiny === true && hasShinySprite(species)) {
-    const key = shinySpriteKey(species);
-    return assetUrl(`pokemon/${validSide === 'back' ? 'back' : 'front'}/${key}_shiny.png`);
+    const shinySide = validSide === 'back' ? 'back' : 'front';
+    return assetUrl(`pokemon/${shinySide}/${species.shinyKeys?.[shinySide] || shinySpriteKey(species)}_shiny.png`);
   }
   const local = species.sprites?.[validSide];
   if (local) return assetUrl(local);
