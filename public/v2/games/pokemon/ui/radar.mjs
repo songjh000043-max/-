@@ -44,7 +44,7 @@ ${R} .pk-radar-patch.is-${name} { background-position-x: calc(var(--s) * ${-stil
 }
 
 const CSS = `
-${R} .pk-radar { display: grid; justify-items: center; gap: 10px; }
+${R} .pk-radar { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
 ${R} .pk-radar-field { --s: 2; position: relative; overflow: hidden; width: calc(var(--s) * ${RADAR_SIZE * TILE}px); height: calc(var(--s) * ${RADAR_SIZE * TILE}px); border: 2px solid #292929; box-sizing: content-box; image-rendering: pixelated; }
 ${R} .pk-radar-grass { position: absolute; inset: 0; background: url("${assetUrl('ui/radar/grass.png')}") calc(var(--s) * var(--look) * ${-TILE}px) 0 / calc(var(--s) * ${TILE * 4}px) auto; }
 ${R} .pk-radar-row { position: absolute; left: 0; display: flex; }

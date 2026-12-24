@@ -98,12 +98,14 @@
 - 공중날기로 간 마을에서는 `flyHubStage`의 게이트로 걸어 나간다(두고 온 곳의 진행은 보존, 리그 도전 중에는 불가).
 
 ### 야생 포켓몬 규칙 (2026-12-24)
-- 표는 원작 Pt 그대로(아침·낮·밤의 평균 확률). 손으로 고치지 말고 `.claude/tools/pk/wild.py <워크트리>`로 다시 만든다(원작 야생에 없어 남긴 줄은 `wild_keep.json`).
-- 모양: `encounters: { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm? }], pool: [{ key, minLv, maxLv, rate, spot?, championOnly?, daily? }] }`. 스테이지와 `sinnoh_world.json`의 `towns[]` 모두 같다. `spot`이 없으면 그 길의 본 풀숲(동굴), 물은 `surf`·`old`·`good`·`super`(적기만 하면 `engine/wild.mjs`가 이름·배경·조건을 붙인다). `daily`는 그 가운데 하루 한 종.
+- 표는 원작 Pt 그대로. 손으로 고치지 말고 `.claude/tools/pk/wild.py <워크트리>`로 다시 만든다(원작 야생에 없어 남긴 줄은 `wild_keep.json`).
+- 모양: `encounters: { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm? }], pool: [{ key, minLv, maxLv, rate, spot?, championOnly?, daily? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`. 스테이지와 `sinnoh_world.json`의 `towns[]` 모두 같다. `spot`이 없으면 그 길의 본 풀숲(동굴), 물은 `surf`·`old`·`good`·`super`(적기만 하면 `engine/wild.mjs`가 이름·배경·조건을 붙인다). `daily`는 그 가운데 하루 한 종. `rate`는 숫자 하나(언제나 같음) 또는 `[아침, 낮, 밤]`.
 - `targetWins`가 있어야 도로(트레이너 사이에 야생이 끼어듦)이고, 없으면 `야생 포켓몬 찾기`로만 만난다(호수·발전소 앞·귀혼동굴).
 - 트레이너·라이벌·전설이 기다려도 찾을 수 있다(`canSearchWild`). 들어서자마자 싸우는 라이벌(`rivalFirst`)과 갤럭시단이 있는 호수는 이긴 뒤부터.
 - 마을 물가·신수유적의 배틀은 `special: { kind: 'wild' }`, `stageId: null`이라 이야기를 움직이지 않는다.
-- 넣지 않은 것: 대량발생, 포켓트레, 더블슬롯, 시간대에 따른 차이.
+- 대량발생: 원작 22곳(한 스테이지에 둘일 수 있어 배열). 전국도감을 받은 뒤 하루 한 곳, 자정에 바뀐다(`swarmToday`). `swarms[].pool`은 더하는 줄과 빼는 줄(`rate`가 음수)이고 그 자리의 40%를 차지한다. 알려 주는 곳은 잔모래마을 `대량발생 소식`, 타운맵 `신오의 소문`과 `!`, 그 길의 찾기 버튼.
+- 포켓트레(`engine/radar.mjs`·`ui/radar.mjs`): 마박사가 `pg_rowan_lab`에서 준다(예전 저장은 `KEY_GIFTS`). 9×9 풀숲의 네 고리에서 하나씩 흔들리고, 연쇄가 이어질 확률은 바깥부터 88·68·48·28%(잡으면 +10), 세게 흔들리는 곳은 `radar[spot]` 표, 이로치는 `1/(8200-200×연쇄)`(40연쇄에서 1/200). 원작의 50걸음 충전은 4초로 바꿨다. 다른 종·도망·다른 곳으로 가면 끊긴다. 배틀은 `special: { kind: 'radar' }`, `stageId: null`.
+- 넣지 않은 것: 더블슬롯(GBA 카트리지).
 
 ## 4. 로컬 참고 자료 & 스크립트 위치 (재효 님 맥 전용, git 미포함)
 

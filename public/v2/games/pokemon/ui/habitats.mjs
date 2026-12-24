@@ -81,10 +81,10 @@ function addWild(db, add) {
 
 /** What only a mass outbreak or the Poké Radar brings to a spot. */
 function addSpecial(place, spot, nameKo, add) {
-  const { swarm, radar } = place.encounters;
+  const { swarms = [], radar } = place.encounters;
   const usual = new Set(wildPool(place).filter((e) => spotOf(e) === spot.id).map((e) => e.key));
-  if ((swarm?.spot || MAIN_SPOT) === spot.id) {
-    for (const r of swarm?.pool || []) if (r.rate > 0) add(r.key, `대량발생 · ${nameKo}, 전국도감을 받은 뒤 ${levels(r.minLv, r.maxLv)}`);
+  for (const swarm of swarms) {
+    if (swarm.spot === spot.id) for (const r of swarm.pool) if (r.rate > 0) add(r.key, `대량발생 · ${nameKo}, 전국도감을 받은 뒤 ${levels(r.minLv, r.maxLv)}`);
   }
   for (const r of radar?.[spot.id] || []) if (r.rate > 0 && !usual.has(r.key)) add(r.key, `포켓트레 · ${nameKo}의 세게 흔들리는 풀숲 ${levels(r.minLv, r.maxLv)}`);
 }

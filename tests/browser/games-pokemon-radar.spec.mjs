@@ -28,7 +28,7 @@ function save(id, extra = {}) {
     hms: db.rules.hms.map((h) => h.id), badges: db.rules.badges.map((b) => b.id), championCleared: true, nationalDex: true, bag: { 'poke-radar': 1 }, ...extra,
   });
 }
-const outbreaks = db.story.stages.filter((s) => s.encounters?.swarm);
+const outbreaks = db.story.stages.flatMap((s) => (s.encounters?.swarms || []).map((swarm) => ({ s, ...swarm })));
 /** `n` draws as `{ key: share in % }`. */
 function shares(draw, n = 6000) {
   const out = {};
@@ -58,16 +58,15 @@ test('시간대: 밤에만 나오는 종은 밤에만, 원작 확률로 나온�
 });
 
 test('대량발생: 원작 22곳이 날마다 하나씩, 전국도감을 받은 뒤부터', () => {
-  expect(outbreaks.reduce((n, s) => n + 1, 0)).toBe(21); // 206번도로와 207번도로는 한 곳에 있다
+  expect(outbreaks.length).toBe(22);
   const rs = save('ch03_route_204');
   expect(swarmToday(db, { ...rs, nationalDex: false, completedStages: [] }, NOON)).toBeNull();
-  const seen = Array.from({ length: 80 }, (_, i) => swarmToday(db, rs, NOON + i * DAY).stage.id);
+  const seen = Array.from({ length: 80 }, (_, i) => swarmToday(db, rs, NOON + i * DAY).placeKo);
   expect(new Set(seen).size).toBe(outbreaks.length);
   // The same all day long, another place the next day of the same round.
-  expect(swarmToday(db, rs, NOON + 11 * 3600000).stage.id).toBe(seen[0]);
+  expect(swarmToday(db, rs, NOON + 11 * 3600000).placeKo).toBe(seen[0]);
   expect(seen.filter((id, i) => id === seen[i + 1]).length).toBeLessThan(4);
-  for (const s of outbreaks) {
-    const { key, spot, pool } = s.encounters.swarm;
+  for (const { s, key, spot, pool } of outbreaks) {
     expect(db.pokedex.species[key], s.id).toBeTruthy();
     expect(pool.filter((r) => r.rate > 0).reduce((n, r) => n + r.rate, 0), s.id).toBeGreaterThanOrEqual(20);
     expect(wildSpots(db, s, save(s.id)).map((x) => x.id), s.id).toContain(spot);
