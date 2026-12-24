@@ -1,0 +1,326 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { battleItemBlock, computeDamage, createBattle, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+
+// The moves Platinum has that later games dropped, with the five machine moves of our species' own latest games. Engine only, no page.
+const read = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
+const db = Object.fromEntries(['moves', 'rules', 'pokedex', 'items', 'abilities'].map((name) => [name, read(name)]));
+const ADDED = `double-slap comet-punch razor-wind jump-kick rolling-kick twineedle sonic-boom dragon-rage rage mirror-move egg-bomb bone-club clamp skull-bash
+  spike-cannon constrict barrage bubble dizzy-punch psywave hyper-fang sharpen spider-web nightmare aeroblast return frustration sacred-fire smelling-salts nature-power
+  assist refresh snatch camouflage luster-purge mist-ball mud-sport ice-ball needle-arm odor-sleuth doom-desire psycho-boost miracle-eye wake-up-slap natural-gift embargo
+  trump-card heal-block lucky-chant me-first punishment rock-climb captivate brutal-swing magic-room speed-swap tail-slap darkest-lariat`.split(/\s+/);
+const realRandom = Math.random;
+const roll = (v) => { Math.random = typeof v === 'function' ? v : () => v; };
+test.beforeEach(() => roll(0.5));
+test.afterEach(() => { Math.random = realRandom; });
+
+const make = (key, moves, level = 50) => createMon(db, key, level, { moves, ability: null, shiny: false });
+/** Player (Eevee, fast) against a foe (Snorlax, slow). `slow` turns the order around. */
+function fight(moves, foe = ['splash'], { key = '133', foeKey = '143', bench = false, trainer = false, foes = [], slow = false, carries = [] } = {}) {
+  const rs = { party: [make(key, moves), ...(bench ? [make('390', ['tackle', 'quick-attack'])] : [])], bag: {} };
+  const enemies = [make(foeKey, foe), ...foes];
+  const b = createBattle(db, trainer
+    ? { kind: 'trainer', enemyTrainer: { id: 't', nameKo: '용태', party: [], healItems: carries }, regionState: rs }
+    : { kind: 'wild', wildMon: enemies[0], regionState: rs });
+  if (trainer) b.enemySide.team = enemies;
+  const p = b.playerSide, e = b.enemySide;
+  const a = p.team[0], d = e.team[0];
+  for (const m of [a, d]) Object.assign(m, { ability: null, heldItem: null });
+  a.stats.spe = slow ? 50 : 200;
+  d.stats.spe = slow ? 200 : 50;
+  const act = (action) => {
+    const res = stepBattle(db, b, action, rs);
+    res.said = res.events.map((x) => x.text).filter(Boolean).join('\n');
+    return res;
+  };
+  return { b, a, d, p, e, rs, act, move: (moveIdx = 0) => act({ type: 'move', moveIdx }),
+    dmg: (slug, side = 'player') => computeDamage(db, b, side, db.moves[slug], { fixedRandom: 1 }).damage };
+}
+const lost = (m) => m.maxHp - m.hp;
+const ratio = (x, y, by) => expect(Math.abs(x / y / by - 1), `${x} / ${y}`).toBeLessThan(0.07);
+
+test('Pt의 기술 467개가 모두 있고, 새 58개는 다른 기술과 같은 칸을 갖는다', () => {
+  expect(ADDED).toHaveLength(58);
+  expect(Object.keys(db.moves)).toHaveLength(624);
+  const keys = Object.keys(db.moves.tackle);
+  for (const slug of ADDED) {
+    const m = db.moves[slug];
+    expect(Object.keys(m), slug).toEqual(keys);
+    expect(m.nameKo, slug).toMatch(/[가-힣]/);
+    expect(m.descKo, slug).toMatch(/다\.$/);
+    expect(m.descKo, slug).not.toContain('사용할 수 없는');
+    expect(db.rules.typesKo[m.type], slug).toBeTruthy();
+  }
+});
+
+test('원작 기술머신 92개와 비전머신 8개를 모두 살 수 있고, 유전기술도 빠짐이 없다', () => {
+  const PT_MACHINES = `focus-punch dragon-claw water-pulse calm-mind roar toxic hail bulk-up bullet-seed hidden-power sunny-day taunt ice-beam blizzard hyper-beam light-screen protect
+    rain-dance giga-drain safeguard frustration solar-beam iron-tail thunderbolt thunder earthquake return dig psychic shadow-ball brick-break double-team reflect shock-wave
+    flamethrower sludge-bomb sandstorm fire-blast rock-tomb aerial-ace torment facade secret-power rest attract thief steel-wing skill-swap snatch overheat roost focus-blast
+    energy-ball false-swipe brine fling charge-beam endure dragon-pulse drain-punch will-o-wisp silver-wind embargo explosion shadow-claw payback recycle giga-impact rock-polish
+    flash stone-edge avalanche thunder-wave gyro-ball swords-dance stealth-rock psych-up captivate dark-pulse rock-slide x-scissor sleep-talk natural-gift poison-jab dream-eater
+    grass-knot swagger pluck u-turn substitute flash-cannon trick-room cut fly surf strength defog rock-smash waterfall rock-climb`.split(/\s+/);
+  expect(new Set(PT_MACHINES).size).toBe(100);
+  const catalog = machineCatalog(db);
+  expect(PT_MACHINES.filter((slug) => !catalog.has(slug))).toEqual([]);
+  const { species } = db.pokedex;
+  expect(species['241'].eggMoves).toContain('dizzy-punch');
+  expect(species['453'].eggMoves).toContain('smelling-salts');
+  for (const s of Object.values(species)) for (const slug of [...(s.tmMoves || []), ...(s.eggMoves || [])]) expect(db.moves[slug], `${s.key} ${slug}`).toBeTruthy();
+});
+
+test('58개 모두 배틀에서 이름을 부르고, 공격기는 데미지를 준다', () => {
+  for (const slug of ADDED) {
+    const f = fight([slug], ['splash'], { bench: true });
+    f.a.heldItem = 'oran-berry';
+    const said = f.move().said + (db.moves[slug].flags.includes('charge') || slug === 'doom-desire' ? f.move().said + f.move().said : '');
+    expect(said, slug).toContain(db.moves[slug].nameKo);
+    expect(said, slug).not.toMatch(/undefined|null|NaN/);
+    if (db.moves[slug].category !== 'status') expect(f.d.hp, slug).toBeLessThan(f.d.maxHp);
+  }
+});
+
+test('데미지가 정해진 기술과 위력이 바뀌는 기술', () => {
+  for (const [slug, hp] of [['sonic-boom', 20], ['dragon-rage', 40]]) { const f = fight([slug]); f.move(); expect(lost(f.d), slug).toBe(hp); }
+  // Psywave: half to one and a half times the level.
+  const wave = (at) => { const f = fight(['psywave']); roll(at); const n = f.dmg('psywave'); roll(0.5); return n; };
+  expect([wave(0), wave(0.5), wave(0.999)]).toEqual([25, 50, 74]);
+  // Return and Frustration follow the friendship; a trainer's Pokémon always has the right one.
+  const f = fight(['return'], ['frustration']);
+  f.a.happiness = 255;
+  const best = f.dmg('return');
+  f.a.happiness = 0;
+  expect(best / f.dmg('return')).toBeGreaterThan(8); // 102 against 1 (every hit does two points more)
+  expect(f.dmg('frustration')).toBe(best);
+  Object.assign(f.d, { happiness: 255 });
+  expect(f.dmg('frustration', 'enemy')).toBeGreaterThan(40);
+  // Trump Card: 40 with PP to spare, 200 with the last one.
+  const last = fight(['trump-card']);
+  const slot = last.a.moves[0];
+  Object.assign(last.d.stats, { def: 20, spd: 20 });
+  slot.pp = 5;
+  const full = last.dmg('trump-card');
+  slot.pp = 0;
+  ratio(last.dmg('trump-card'), full, 5);
+  // Punishment: 60, 20 more for every raise, 200 at most.
+  const pun = fight(['punishment']);
+  pun.d.stats.def = 20;
+  const plain = pun.dmg('punishment');
+  Object.assign(pun.e.stages, { spa: 3, spe: 1 });
+  ratio(pun.dmg('punishment'), plain, 140 / 60);
+  Object.assign(pun.e.stages, { spa: 6, spe: 6, atk: 6 });
+  ratio(pun.dmg('punishment'), plain, 200 / 60);
+  // Ailments that double the blow and end with it.
+  for (const [slug, status] of [['smelling-salts', 'par'], ['wake-up-slap', 'slp']]) {
+    const g = fight([slug]);
+    const one = g.dmg(slug);
+    Object.assign(g.d, { status, sleepTurns: 3 });
+    ratio(g.dmg(slug), one, 2);
+    g.move();
+    expect(g.d.status, slug).toBeNull();
+  }
+  const lariat = fight(['darkest-lariat']);
+  const open = lariat.dmg('darkest-lariat');
+  lariat.e.stages.def = 6;
+  expect(lariat.dmg('darkest-lariat')).toBe(open);
+});
+
+test('자연의은혜: 열매마다 타입과 위력이 다르고, 열매는 배틀에서 사라진다', () => {
+  const f = fight(['natural-gift']);
+  expect(f.move().said).toContain('실패했다');
+  f.a.heldItem = 'sitrus-berry';
+  const { natural_gift_type: type } = db.items['sitrus-berry'].numbers;
+  expect(resolveMoveType(f.b, db.moves['natural-gift'], db)).toBe(type);
+  f.move();
+  expect([f.d.hp < f.d.maxHp, f.a.heldItem]).toEqual([true, null]);
+});
+
+test('분노는 맞을 때마다 공격이 오르고, 더블니들은 두 번 다 독을 노린다', () => {
+  const f = fight(['rage', 'splash'], ['tackle']);
+  f.move();
+  f.move();
+  expect(f.p.stages.atk).toBe(2);
+  f.move(1);
+  expect(f.p.stages.atk).toBe(2);
+  let poisoned = 0;
+  Math.random = realRandom;
+  for (let i = 0; i < 500; i++) { const g = fight(['twineedle']); g.move(); poisoned += g.d.status === 'psn'; }
+  expect(poisoned / 500).toBeGreaterThan(0.26);
+  expect(poisoned / 500).toBeLessThan(0.46);
+});
+
+test('다른 기술을 부르는 기술: 따라하기·조수·자연의힘·선취', () => {
+  const mirror = fight(['mirror-move'], ['tackle'], { slow: true });
+  expect(mirror.move().said).toContain('몸통박치기!');
+  expect(lost(mirror.d)).toBeGreaterThan(0);
+  expect(fight(['mirror-move'], ['tackle']).move().said).toContain('실패했다');
+  const help = fight(['assist'], ['splash'], { bench: true });
+  expect(help.move().said).toMatch(/(몸통박치기|전광석화)!/);
+  expect(fight(['assist']).move().said).toContain('실패했다');
+  for (const [terrain, slug] of [[null, 'tri-attack'], ['electric', 'thunderbolt'], ['grassy', 'energy-ball'], ['misty', 'moonblast'], ['psychic', 'psychic']]) {
+    const f = fight(['nature-power']);
+    Object.assign(f.b, { terrain, terrainTurns: 5 });
+    expect(f.move().said, slug).toContain(`${db.moves[slug].nameKo}!`);
+  }
+  // Me First: the foe's own attack, half again as strong, and only before the foe has moved.
+  const first = fight(['me-first'], ['tackle']);
+  first.move();
+  ratio(lost(first.d), fight(['tackle']).dmg('tackle') * 0.925, 1.5);
+  expect(fight(['me-first'], ['tackle'], { slow: true }).move().said).toContain('실패했다');
+  expect(fight(['me-first'], ['splash']).move().said).toContain('실패했다');
+});
+
+test('가로채기: 상대의 회복·강화 기술을 대신 쓴다', () => {
+  const f = fight(['snatch'], ['swords-dance'], { slow: true });
+  const { said } = f.move();
+  expect(said).toContain('가로챘다');
+  expect([f.p.stages.atk, f.e.stages.atk]).toEqual([2, 0]);
+  const heal = fight(['snatch'], ['recover']);
+  heal.a.hp = 10;
+  heal.d.hp = 10;
+  heal.move();
+  expect([heal.a.hp > 10, heal.d.hp]).toEqual([true, 10]);
+});
+
+test('도구를 못 쓰게 하는 기술: 금제와 매직룸', () => {
+  const f = fight(['embargo', 'splash'], ['splash']);
+  Object.assign(f.d, { heldItem: 'leftovers', hp: 50 });
+  f.move();
+  for (let i = 0; i < 3; i++) f.move(1);
+  expect(f.d.hp).toBe(50);
+  expect(f.move(1).said).toContain('다시 도구를 쓸 수 있게');
+  f.move(1);
+  expect(f.d.hp).toBeGreaterThan(50);
+  // Nor can its trainer help it.
+  const mine = fight(['splash'], ['embargo']);
+  mine.move();
+  mine.a.hp = 5;
+  mine.rs.bag.potion = 1;
+  expect(battleItemBlock(db, mine.b, 'potion', 0)).toContain('금제');
+  const room = fight(['magic-room', 'splash'], ['splash'], { bench: true });
+  Object.assign(room.d, { heldItem: 'leftovers', hp: 50 });
+  Object.assign(room.p.team[1], { heldItem: 'leftovers', hp: 20 });
+  room.move();
+  room.act({ type: 'switch', partyIdx: 1 });
+  expect([room.d.hp, room.p.team[1].hp]).toEqual([50, 20]);
+  room.act({ type: 'switch', partyIdx: 0 });
+  room.move(1);
+  room.move(1);
+  expect(room.d.hp).toBe(50);
+  room.move(1);
+  expect([room.d.hp > 50, room.d.magicRoom, room.p.team[1].magicRoom]).toEqual([true, undefined, undefined]);
+});
+
+test('상태를 거는 기술: 회복봉인·악몽·주술·리프레시·보호색·흙놀이·미라클아이·스피드스왑·유혹', () => {
+  const block = fight(['heal-block'], ['recover']);
+  block.d.hp = 40;
+  block.move();
+  expect(block.d.hp).toBe(40);
+  const dream = fight(['nightmare', 'splash'], ['splash']);
+  expect(dream.move().said).toContain('실패했다');
+  Object.assign(dream.d, { status: 'slp', sleepTurns: 9 });
+  dream.move();
+  expect(lost(dream.d)).toBe(Math.floor(dream.d.maxHp / 4));
+  dream.d.status = null;
+  const { hp } = dream.d;
+  dream.move(1);
+  expect(dream.d.hp).toBe(hp);
+  // Lucky Chant: not even Frost Breath, which always lands a critical hit.
+  const luck = fight(['lucky-chant', 'splash'], ['frost-breath']);
+  const crit = (res) => res.said.includes('급소에 맞았다');
+  luck.move();
+  expect(crit(luck.move(1))).toBe(false);
+  expect(crit(fight(['splash'], ['frost-breath']).move())).toBe(true);
+  for (const [status, left] of [['brn', null], ['par', null], ['frz', 'frz']]) {
+    const f = fight(['refresh']);
+    roll(0.9);
+    f.a.status = status;
+    f.move();
+    expect(f.a.status, status).toBe(left);
+  }
+  roll(0.5);
+  const coat = fight(['camouflage']);
+  Object.assign(coat.b, { terrain: 'grassy', terrainTurns: 5 });
+  expect(coat.move().said).toContain('풀 타입이 되었다');
+  expect(coat.p.volatile.typeOverride).toEqual(['grass']);
+  const mud = fight(['mud-sport', 'thunderbolt']);
+  mud.d.stats.spd = 20;
+  const bolt = mud.dmg('thunderbolt');
+  mud.move();
+  ratio(mud.dmg('thunderbolt'), bolt, 1 / 3);
+  const eye = fight(['miracle-eye', 'psychic'], ['splash'], { foeKey: '197' });
+  expect(eye.dmg('psychic')).toBe(0);
+  eye.move();
+  expect(eye.dmg('psychic')).toBeGreaterThan(0);
+  const swap = fight(['speed-swap', 'splash'], ['splash']);
+  swap.move();
+  expect([swap.p.volatile.split.spe, swap.e.volatile.split.spe]).toEqual([50, 200]);
+  expect(swap.move(1).events.find((e) => e.type === 'move').side).toBe('enemy');
+  const charm = (a, d) => { const f = fight(['captivate']); f.a.gender = a; f.d.gender = d; f.move(); return f.e.stages.spa; };
+  expect([charm('female', 'male'), charm('male', 'male'), charm('genderless', 'male')]).toEqual([-2, 0, 0]);
+});
+
+test('파멸의소원은 두 턴 뒤에 강철타입으로 떨어진다', () => {
+  const f = fight(['doom-desire', 'splash']);
+  f.move();
+  f.move(1);
+  expect(f.d.hp).toBe(f.d.maxHp);
+  expect(f.move(1).said).toContain('파멸의소원의 공격을 받았다');
+  expect(f.d.hp).toBeLessThan(f.d.maxHp);
+});
+
+test('트레이너의 도구: 배틀용 도구는 나오자마자, 상태를 고치는 약은 상태 이상일 때, 상처약은 위험할 때 쓴다', () => {
+  const x = fight(['splash'], ['tackle'], { trainer: true, carries: ['x-defense', 'potion'] });
+  expect(x.move().said).toContain('디펜드업');
+  expect([x.e.stages.def, x.b.enemyHealItems]).toEqual([2, ['potion']]);
+  const { hp } = x.a;
+  x.move();
+  expect(x.a.hp).toBeLessThan(hp);
+  x.d.hp = 5;
+  expect(x.move().said).toContain('상처약');
+  expect(x.d.hp).toBe(25);
+  const cure = fight(['splash'], ['tackle'], { trainer: true, carries: ['full-heal', 'super-potion'] });
+  cure.move();
+  expect(cure.b.enemyHealItems).toHaveLength(2);
+  cure.d.status = 'psn';
+  cure.move();
+  expect([cure.d.status, cure.b.enemyHealItems]).toEqual([null, ['super-potion']]);
+  // Under Embargo nothing helps.
+  const banned = fight(['embargo'], ['tackle'], { trainer: true, carries: ['potion'] });
+  banned.move();
+  banned.d.hp = 5;
+  banned.move();
+  expect(banned.d.hp).toBe(5);
+});
+
+test('트레이너가 원작 기술을 그대로 쓴다: 자료에 없어 기본 기술로 싸우던 22마리', () => {
+  const teams = [];
+  const walk = (o) => { if (o && typeof o === 'object') { if (Array.isArray(o.party) && o.id) teams.push(o); Object.values(o).forEach(walk); } };
+  walk(read('sinnoh_story'));
+  const moves = (id, key) => teams.find((t) => t.id === id && t.party.some((p) => p.key === key)).party.filter((p) => p.key === key).map((p) => p.moves);
+  expect(moves('picnicker_karina', '393')).toContainEqual(['bubble', 'peck']);
+  expect(moves('ace_trainer_olivia', '427')).toContainEqual(['dizzy-punch', 'quick-attack', 'jump-kick', 'shadow-ball']);
+  expect(moves('psychic_kendra', '94')).toContainEqual(['shadow-ball', 'dark-pulse', 'frustration', 'sludge-bomb']);
+  for (const t of teams) for (const p of t.party) for (const slug of p.moves || []) expect(db.moves[slug], `${t.id} ${slug}`).toBeTruthy();
+});
+
+test('상대와 우리가 새 기술만 써도 배틀이 끝까지 간다', () => {
+  Math.random = realRandom;
+  const odd = [];
+  for (let i = 0; i < ADDED.length; i += 2) {
+    const four = [0, 1, 2].map((k) => ADDED[(i + k * 7) % ADDED.length]);
+    const f = fight([...four, 'tackle'], [...four.reverse(), 'tackle'], { bench: true, trainer: true, foes: [make('390', ['tackle'])] });
+    let n = 0;
+    while (!f.b.outcome && n++ < 150) {
+      const res = f.b.forcedSwitch
+        ? f.act({ type: 'switch', partyIdx: f.p.team.findIndex((m, k) => m.hp > 0 && k !== f.p.activeIdx) })
+        : f.move(n % 4);
+      if (/undefined|NaN/.test(res.said)) odd.push([four, res.said]);
+      if (res.events.some((e) => e.invalid)) f.act({ type: 'move', moveIdx: f.a.moves.findIndex((m) => m.pp > 0) });
+    }
+    for (const m of [...f.p.team, ...f.e.team]) if (!(m.hp >= 0 && m.hp <= m.maxHp)) odd.push([four, m.hp]);
+  }
+  expect(odd).toEqual([]);
+});

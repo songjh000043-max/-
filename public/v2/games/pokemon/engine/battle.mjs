@@ -988,10 +988,6 @@ function resolveMovePower(db, battle, attSideName, move) {
     case 'crush-grip':
       p = Math.max(1, Math.floor((120 * defender.hp) / Math.max(1, defender.maxHp)));
       break;
-    case 'return':
-    case 'frustration':
-      p = 102;
-      break;
     case 'magnitude':
       p = [10, 30, 50, 70, 90, 110, 150][Math.min(6, Math.floor(Math.random() * 7))];
       break;
@@ -1040,9 +1036,6 @@ function resolveMovePower(db, battle, attSideName, move) {
     case 'stored-power':
     case 'power-trip':
       p = 20 + 20 * positiveStages(attSide.stages);
-      break;
-    case 'punishment':
-      p = Math.min(200, 60 + 20 * positiveStages(getSide(battle, defSideName).stages));
       break;
     case 'fling':
       p = attacker.heldItem ? db.items?.[attacker.heldItem]?.numbers?.fling_power ?? 30 : 0;
@@ -1832,7 +1825,7 @@ function dragOut(db, battle, sideName, events) {
 const ROOM_EFFECTS = { trickRoomTurns: '트릭룸', wonderRoomTurns: '원더룸', gravityTurns: '중력', waterSportTurns: '물놀이', mudSportTurns: '흙놀이', magicRoomTurns: '매직룸' };
 const TERRAIN_NAMES = { electric: '일렉트릭필드', grassy: '그래스필드', misty: '미스트필드', psychic: '사이코필드' };
 
-const opposites = (a, b) => [a.gender, b.gender].sort().join() === 'female,male';
+const opposites = (a, b) => Boolean(a.gender && b.gender) && a.gender !== b.gender && ![a.gender, b.gender].includes('genderless');
 
 /** Everyone of both teams carries the mark, so a newcomer's item is off as well. */
 function syncMagicRoom(battle) {
