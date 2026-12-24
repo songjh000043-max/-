@@ -44,6 +44,29 @@ service cloud.firestore {
      && request.resource.data.payload is string && request.resource.data.payload.size() < 850000
      && request.resource.data.revision is int && request.resource.data.revision > 0;
   }
+  // 게임 진행 (2026-12-25): one save per game, apart from the study data. Every save counts one up, so it can only replace the version it was based on.
+  match /users/{uid}/games/{game} {
+   function gameValid() {
+    return game.matches('[a-z0-9-]{1,40}')
+      && request.resource.data.keys().hasOnly(['revision','savedAt','chunks','hash'])
+      && request.resource.data.revision is int && request.resource.data.savedAt is int
+      && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 10
+      && request.resource.data.hash is string && request.resource.data.hash.matches('[a-f0-9]{64}');
+   }
+   allow get: if owner(uid);
+   allow create: if owner(uid) && gameValid() && request.resource.data.revision == 1;
+   allow update: if owner(uid) && gameValid() && request.resource.data.revision == resource.data.revision + 1;
+   match /chunks/{chunk} {
+    allow get: if owner(uid);
+    allow create, update: if owner(uid) && chunk.matches('[0-9]')
+      && request.resource.data.keys().hasOnly(['payload'])
+      && request.resource.data.payload is string && request.resource.data.payload.size() <= 900000
+      // only together with a save of this game
+      && getAfter(/databases/$(database)/documents/users/$(uid)/games/$(game)).data.revision
+         == (exists(/databases/$(database)/documents/users/$(uid)/games/$(game)) ? get(/databases/$(database)/documents/users/$(uid)/games/$(game)).data.revision + 1 : 1);
+    allow delete: if owner(uid);
+   }
+  }
   match /users/{uid}/v2/manifest {
    allow get: if owner(uid);
    allow create: if owner(uid) && manifestValid() && request.resource.data.revision == 1;

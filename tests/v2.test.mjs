@@ -1215,3 +1215,25 @@ test('AI로 만들기: the whole reply is read — several blocks, a cut-off ans
  assert.deepEqual(go(f+'json\n{"deck":"x","cards":['+A+']}\n'+f+'\n'+f+'json\n{"deck":"y","cards":['+B+']}\n'+f)[0],['x:1','y:1']);
  assert.deepEqual(go('안녕하세요')[0],null)
 });
+test('게임 진행 공유: one save per account and game, only over the version it was based on, long ones in pieces (2026-12-25)',async()=>{
+ const {makeGameCloud,cutText,CHUNK_BYTES,MAX_CHUNKS}=await import('../public/v2/game-cloud.mjs');
+ const {docs,api}=fake(),pc=makeGameCloud(api,null,'u','pokemon'),phone=makeGameCloud(api,null,'u','pokemon');
+ assert.equal(await pc.load(),null);
+ assert.deepEqual(await pc.save('{"a":1}',null),{ok:true,rev:1});const first=await phone.load();assert.equal(first.data,'{"a":1}');assert.equal(first.rev,1);assert.ok(Number.isFinite(first.savedAt));
+ // the phone saves on top of 1; the computer, still at 1, is told so and changes nothing
+ assert.deepEqual(await phone.save('{"a":2}',1),{ok:true,rev:2});const before=structuredClone([...docs]);
+ assert.deepEqual(await pc.save('{"a":3}',1),{ok:false,conflict:true});assert.deepEqual(await pc.save('{"a":3}',null),{ok:false,conflict:true});assert.deepEqual([...docs],before);
+ // a long save: pieces under the document limit, whole again on the other side; a shorter one leaves no piece behind
+ const long=JSON.stringify({t:'가나다🙂'.repeat(200000)});assert.deepEqual(await pc.save(long,2),{ok:true,rev:3});assert.equal((await phone.load()).data,long);
+ const pieces=()=>[...docs.keys()].filter(k=>k.startsWith('users/u/games/pokemon/chunks/'));assert.ok(pieces().length>1);
+ for(const k of pieces())assert.ok(Buffer.byteLength(docs.get(k).payload)<=CHUNK_BYTES);
+ await phone.save('짧음',3);assert.equal(pieces().length,1);assert.equal((await pc.load()).data,'짧음');
+ // another game and another account are apart; nothing of the study data is touched
+ assert.equal(await makeGameCloud(api,null,'u','other').load(),null);assert.equal(await makeGameCloud(api,null,'v','pokemon').load(),null);assert.ok([...docs.keys()].every(k=>k.startsWith('users/u/games/pokemon')));
+ // damaged or half data is an error, never progress; too big is refused before anything is written
+ docs.get('users/u/games/pokemon/chunks/0').payload='다름';await assert.rejects(()=>pc.load(),/damaged/);
+ await assert.rejects(()=>pc.save('a'.repeat(CHUNK_BYTES*MAX_CHUNKS+1),4),/too big/);assert.throws(()=>makeGameCloud(api,null,'u','../x'));
+ // a request that never answers ends as an error
+ await assert.rejects(()=>makeGameCloud({...api,runTransaction:()=>new Promise(()=>{})},null,'u','pokemon',{wait:20}).load(),/no answer/);
+ assert.deepEqual(cutText(''),['']);assert.equal(cutText('가나다',4).join(''),'가나다');assert.deepEqual(cutText('가나다',4),['가','나','다']);
+});

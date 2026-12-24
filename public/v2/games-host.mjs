@@ -10,6 +10,7 @@ export async function loadGames(){try{const m=await import(new URL('./index.mjs'
 export const games=()=>GAMES;
 export function _setGames(l){stopGame();GAMES=l||[]} // 테스트용 (운영 호스트에선 app이 내보내지 않음)
 export function _setGameUser(u){stopGame();userOverride=u||null} // 테스트용 (위와 같음)
+let cloudOverride=null;export function _setGameCloud(c){stopGame();cloudOverride=c||null} // 테스트용
 function resolveUser(){return userOverride?{email:String(userOverride.email||''),isAdmin:Boolean(userOverride.isAdmin)}:hooks.user?.()||{email:'',isAdmin:false}}
 export const gameMode=()=>{try{return GAMES.length>0&&localStorage.getItem(MODE)==='1'}catch{return false}};
 export function setGameMode(on){try{localStorage.setItem(MODE,on?'1':'0')}catch{}if(!on)stopGame()}
@@ -17,7 +18,7 @@ export function setGameAccount(k){if(k===account)return;account=k||'v2:guest';st
 const picked=()=>{let id='';try{id=localStorage.getItem(PICK)||''}catch{}return GAMES.find(g=>g.id===id)||GAMES[0]||null};
 export function pickGame(id){try{localStorage.setItem(PICK,id)}catch{}if(live&&live.id!==id)stopGame()}
 function store(id){const k='dc-game:'+id+':'+account;return{get(){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},set(v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}},key:k}}
-function api(g){return{version:API_VERSION,game:g.id,user:resolveUser(),points:{balance:P.balance,spend:(n,why)=>P.spend(n,g.id+(why?': '+why:'')),onChange:P.onChange},store:store(g.id),toast:m=>hooks.toast?.(String(m)),theme:()=>document.documentElement.dataset.theme==='dark'?'dark':'light',isEmbedded:()=>Boolean(node?.closest?.('#studyGameSlot'))}}
+function api(g){return{version:API_VERSION,game:g.id,user:resolveUser(),points:{balance:P.balance,spend:(n,why)=>P.spend(n,g.id+(why?': '+why:'')),onChange:P.onChange},store:store(g.id),cloud:cloudOverride||hooks.cloud?.(g.id)||null,toast:m=>hooks.toast?.(String(m)),theme:()=>document.documentElement.dataset.theme==='dark'?'dark':'light',isEmbedded:()=>Boolean(node?.closest?.('#studyGameSlot'))}}
 export function stopGame(){const l=live;live=null;paused=false;try{l?.handle?.unmount?.()}catch(e){console.warn(e)}node?.remove();node=null}
 // 게임이 안 보이는 화면으로 나갈 때. 이미 쉬고 있으면 아무것도 안 한다
 export function hideGame(){if(!live||paused)return;paused=true;try{live?.handle?.pause?.()}catch(e){console.warn(e)}node?.remove()}
