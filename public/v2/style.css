@@ -915,7 +915,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .text-table tbody tr:last-child td{border-bottom:0}
 .text-table th{background:var(--sub);font-weight:800}
 .text-table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--sub) 45%,transparent)}
-.text-table td:first-child{font-weight:700}
+.text-table td.tc0{font-weight:700}
 .answer .text-table-wrap{background:color-mix(in srgb,var(--surface) 70%,transparent)}
 
 /* Explanation field label row with the "표" button. */
@@ -2290,6 +2290,12 @@ body[data-route=study] main{overflow-x:clip}
  .active-study>.study-stage>.question{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch}
  .active-study .question .explanation-table,.active-study .question table{font-size:12.5px}
  .active-study .question table th,.active-study .question table td{padding:5px 8px}
+ /* columns may get narrow enough for the whole table to fit the screen; a table with still more columns moves sideways under the finger (2026-12-24, study.mjs sideScroller) */
+ .active-study .question .text-table{font-size:12px}
+ .active-study .question .text-table :is(th,td){padding:5px 4px;min-width:3em}
+ .active-study .question .text-table .tc0{padding-left:7px}
+ .active-study .question .exp-drop-body:has(.text-table){padding:10px 8px}
+ .active-study .question .text-table-wrap{touch-action:pan-x pan-y}
 }
 .active-study .question.flash-tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* phone 학습 완료: fills the screen, content centred (2026-12-13) */

@@ -865,6 +865,27 @@ test('memorized advances almost immediately',async({page})=>{
  await go(page.locator('[data-action="study"][data-mode="continue"]'));await expect(page.locator('.prompt')).toHaveText('Q1');await page.locator('[data-action="study-submit"]').click();
  const t=Date.now();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.prompt')).toHaveText('Q2',{timeout:2000});expect(Date.now()-t).toBeLessThan(600);
 });
+test('phone: 해설의 넓은 표는 옆으로 밀어 끝까지 보이고, 그동안 카드는 넘어가지 않는다 (2026-12-24)',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:1200,height:900},hasTouch:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);
+ const wide='| 항목 | 내용 |\n|---|---|\n| 영어 이름 | Hisuian Voltorb |\n| 발음 | hih-SOO-ee-un VOLT-orb (히수이언 볼토브) |\n| 어원 | Hisuian(히스이 지방의 — 옛 홋카이도가 모델, 일본어) + volt(볼트, 전압 단위) + orb(구슬) |\n| 특성 | 방음 | 소리 기술을 받지 않는다 |\n| ^ | 정전기 | 접촉 공격을 받으면 30% 확률로 상대를 마비시킨다 |\n| ^ | 유폭* | 접촉 공격으로 기절하면 상대에게 최대 HP의 1/4 피해 |\n| 종족값 | HP | 공격 | 방어 | 특수공격 | 특수방어 | 스피드 |\n| ^ | 40 | 30 | 50 | 55 | 55 | 100 |';
+ const many='| 구분 | '+Array.from({length:14},(_,i)=>'항목'+(i+1)).join(' | ')+' |\n|'+'---|'.repeat(15)+'\n| 값 | '+Array.from({length:14},(_,i)=>'수치'+(i+1)).join(' | ')+' |';
+ await seedState(page,{decks:[plainDeck('w','표 덱',{studySettings:{random:false}})],cards:[{...plainCard('w1','w','이 포켓몬은?'),back:'Hisuian Voltorb',type:'image',explanation:wide},{...plainCard('w2','w','둘째'),back:'Electrode',type:'image',explanation:many},{...plainCard('w3','w','셋째'),back:'끝',type:'image'}]});
+ await page.locator(DECK+'[data-item-id="w"] .deck-total').click();await go(page.locator('[data-action="study"][data-mode="continue"]').first());await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);
+ const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),pos=()=>page.evaluate(()=>document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage) .img-answer')?.textContent||''),cdp=await context.newCDPSession(page);
+ const swipe=async(loc,dx)=>{const b=await loc.boundingBox(),y=b.y+Math.min(b.height/2,60),x=195-dx/2;await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=12;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/12,y}]});await page.waitForTimeout(16)}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(700)};
+ const reveal=async()=>{await page.locator('.active-study [data-action="study-submit"],.active-study [data-action="study-reveal"]').first().click();await q.locator('.exp-drop>summary').click();await expect(q.locator('.text-table-wrap')).toBeVisible();await page.waitForTimeout(400)};
+ // an ordinary wide table (six stat columns) fits the phone: nothing is cut off
+ await reveal();const wrap=q.locator('.text-table-wrap');expect(await wrap.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+ // on a table that fits, a sideways swipe still turns the card
+ await swipe(wrap,-200);await expect.poll(pos).not.toBe('Hisuian Voltorb');
+ // a table that cannot fit: the finger moves the table to its end, the card stays
+ await reveal();expect(await wrap.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeGreaterThan(100);
+ await swipe(wrap,-260);expect(await wrap.evaluate(e=>e.scrollLeft)).toBeGreaterThan(100);expect(await pos()).toBe('Electrode');
+ for(let i=0;i<5;i++)await swipe(wrap,-260);expect(await wrap.evaluate(e=>e.scrollWidth-e.clientWidth-e.scrollLeft)).toBeLessThanOrEqual(1);expect(await pos()).toBe('Electrode');
+ // beside the table the card still turns
+ await swipe(q.locator('.img-answer'),-220);await expect(q.locator('.img-answer')).toHaveCount(0);
+ expect(errors).toEqual([]);await context.close();
+});
 test('explanation tables render in study, convert pasted spreadsheet cells and insert from the button',async({page})=>{
  await open(page);await make(page,'deck','Tables');await startEditor(page);await page.locator('#cardType').selectOption('mcq');await page.locator('#frontEditor').fill('치핵 위치?');await page.locator('#choices').fill('내치핵\n외치핵');await page.locator('#correctChoice').fill('1');
  const ex=page.locator('#explanation');await ex.click();
