@@ -29,7 +29,7 @@ export function makeGameCloud(api,fs,uid,game,{wait=WAIT}={}){
    if(typeof data!=='string')throw TypeError('game cloud: data must be text');
    const parts=cutText(data);if(parts.length>MAX_CHUNKS)throw RangeError('game cloud: too big');
    const sum=await hash(data),base=baseRev??0;
-   return run(async tx=>{
+   try{return await run(async tx=>{
     const d=await tx.get(top),was=d.exists()?d.data():{revision:0,chunks:0};
     if(was.revision!==base)return{ok:false,conflict:true};
     const rev=base+1;
@@ -37,7 +37,11 @@ export function makeGameCloud(api,fs,uid,game,{wait=WAIT}={}){
     for(let i=parts.length;i<was.chunks;i++)tx.delete(chunk(i));
     tx.set(top,{revision:rev,savedAt:Date.now(),chunks:parts.length,hash:sum});
     return{ok:true,rev}
-   })
+   })}catch(e){
+    // two devices at the same moment: the rules may refuse the later one before the transaction sees that it lost
+    if(e?.code!=='permission-denied')throw e;
+    const now=await run(async tx=>{const d=await tx.get(top);return d.exists()?d.data().revision:0});if(now===base)throw e;return{ok:false,conflict:true}
+   }
   }
  }
 }

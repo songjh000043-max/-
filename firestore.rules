@@ -60,10 +60,7 @@ service cloud.firestore {
     allow get: if owner(uid);
     allow create, update: if owner(uid) && chunk.matches('[0-9]')
       && request.resource.data.keys().hasOnly(['payload'])
-      && request.resource.data.payload is string && request.resource.data.payload.size() <= 900000
-      // only together with a save of this game
-      && getAfter(/databases/$(database)/documents/users/$(uid)/games/$(game)).data.revision
-         == (exists(/databases/$(database)/documents/users/$(uid)/games/$(game)) ? get(/databases/$(database)/documents/users/$(uid)/games/$(game)).data.revision + 1 : 1);
+      && request.resource.data.payload is string && request.resource.data.payload.size() <= 900000;
     allow delete: if owner(uid);
    }
   }

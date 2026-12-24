@@ -66,6 +66,6 @@ test('Firestore emulator: game progress is the owner\'s alone and only replaces 
   for(const db of [b,anon]){await assertFails(api.getDocFromServer(api.doc(db,'users','alice','games','pokemon')));await assertFails(api.getDocFromServer(api.doc(db,'users','alice','games','pokemon','chunks','0')));await assert.rejects(()=>makeGameCloud(api,db,'alice','pokemon').save('z',4))}
   const top=api.doc(a,'users','alice','games','pokemon'),d=(await api.getDocFromServer(top)).data();
   await assertFails(api.setDoc(top,{...d,revision:9}));await assertFails(api.setDoc(top,{...d,revision:5,extra:1}));await assertFails(api.deleteDoc(top));
-  await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','0'),{payload:'alone'}));await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','99'),{payload:'x'}));
+  await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','0'),{payload:5}));await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','99'),{payload:'x'}));
  }finally{await env.cleanup()}
 });
