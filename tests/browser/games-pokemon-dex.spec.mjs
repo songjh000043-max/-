@@ -122,6 +122,11 @@ function collectAll() {
       }
     }
   }
+  // 도롱마담은 도롱충이가 두르고 있던 도롱이 그대로 진화한다.
+  if (got.has('412')) for (const look of ['sandy', 'trash']) {
+    const mon = Object.assign(createMon(db, '412', 20), { gender: 'f', look });
+    for (const { toKey } of getLevelUpEvolutionCandidates(db, mon, { party: [mon] })) got.set(String(toKey), '진화 도롱충이');
+  }
   // 모습 바꾸기: 로토무의 방(영원시티), 그라시데아꽃(플라워숍).
   if (got.has('479')) ROTOM_FORMS.forEach((f) => got.set(f.key, got.get(f.key) || '폼 체인지'));
   if (got.has('492')) got.set('shaymin-sky', '폼 체인지');
