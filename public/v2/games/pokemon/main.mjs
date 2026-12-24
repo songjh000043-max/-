@@ -109,6 +109,7 @@ import { createStageUI } from './ui/stage.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
+import { createBerriesFeature } from './ui/berries.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
 import { createFrontierFeature } from './ui/frontier.mjs';
 import { createBattlezoneFeature } from './ui/battlezone.mjs';
@@ -3335,7 +3336,7 @@ export async function mount(host, api) {
   trainers = createTrainersFeature(featureCtx);
   features.push(trainers);
   for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createFindsFeature, createPeopleFeature]) features.push(create(featureCtx));
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange

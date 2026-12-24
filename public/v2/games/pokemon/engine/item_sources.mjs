@@ -2,6 +2,7 @@
  * Where every item comes from, read off the very data and constants that hand the items out: shop stock,
  * road items, stage rewards, facilities. Pure, no DOM. Nothing found = no lines (the Pokédex writes 미발견).
  */
+import { berryFieldLines } from './berries.mjs';
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
 import { BP_SHOP } from './frontier.mjs';
 import { BONUS_HIDDEN_ITEMS } from './finds.mjs';
@@ -189,6 +190,7 @@ function buildIndex(db) {
     for (const e of field) add(e.item, `${e.labelKo}에 떨어져 있어요${how(e)}`);
     for (const e of hidden) add(e.item, `${e.labelKo}의 숨은 도구${how(e)}`);
   }
+  for (const [slug, line] of berryFieldLines(db)) add(slug, line);
   for (const [id, q] of Object.entries(w.questItems || {})) add(q.item, `${placeOf(id)}의 숨은 도구 · ${placeOf(q.afterStage)}에 다녀온 뒤`);
   for (const s of w.amitySquare?.spots || []) if (s.item) add(s.item.item, `${townOf('amity_square')} ${w.amitySquare.nameKo}에 떨어져 있어요`);
 
