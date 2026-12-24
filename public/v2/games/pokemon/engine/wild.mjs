@@ -10,7 +10,7 @@
  */
 import { dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
-import { createMon } from './pokemon.mjs';
+import { createMon, giveWildItem } from './pokemon.mjs';
 import { hasNationalDex, markSeen } from './state.mjs';
 
 const WATER = { bg: 'bg/water_day.png', enemyGround: 'grounds/water_enemy_day.png', playerGround: 'grounds/water_player_day.png' };
@@ -173,6 +173,7 @@ export function wildMon(db, place, rs, spot, key, level, opts = {}) {
     metLevel: level,
     ...opts,
   });
+  giveWildItem(db, mon, rs);
   if (rs) markSeen(rs, mon.key);
   return mon;
 }

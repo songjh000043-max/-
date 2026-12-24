@@ -19,6 +19,7 @@ import {
   getUsableEvoTargets,
   healParty,
   learnOrReplaceMove,
+  raiseMaxPp,
   resetEvs,
   statNature,
 } from './pokemon.mjs';
@@ -45,6 +46,7 @@ export const STARTER_SLUGS = Object.freeze({
 
 const MAX_SINGLE_EV = 252;
 const MAX_TOTAL_EV = 510;
+const EV_KO = Object.freeze({ hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' });
 
 /* ------------------------------------------------------------------ */
 /* Korean particles (조사)                                              */
@@ -189,6 +191,35 @@ export function wildStepsBeforeTrainer(stage, k) {
 export function rollWildNeed(stage, k, rng = Math.random) {
   const base = wildStepsBeforeTrainer(stage, k);
   return Math.floor(rng() * (2 * base + 1));
+}
+
+/** Black / White Flute played on this road, Cleanse Tag / Pure Incense on the first Pokémon: fewer or more wild Pokémon. */
+function wildNeedFor(db, rs, stage, k, rng) {
+  const need = rollWildNeed(stage, k, rng);
+  const lead = rs.party?.find((m) => m && !m.isEgg);
+  const mult = (db?.items?.[lead?.heldItem]?.calmWild ? 2 / 3 : 1) * (FLUTE_MULT[rs.stageProgress?.flute] || 1);
+  return mult === 1 ? need : Math.floor(need * mult + Math.random());
+}
+
+const FLUTE_MULT = Object.freeze({ calm: 0.5, lure: 1.5 });
+
+/** Plays a flute on the road the player is on. It works until they leave; the other flute takes its place. */
+export function playFlute(db, rs, itemSlug) {
+  const item = db.items[itemSlug];
+  const kind = item?.flute;
+  const stage = getStage(db, rs?.stageId);
+  if (!FLUTE_MULT[kind]) return { ok: false, msg: '비드로가 아니에요.' };
+  if (!stage || getStageProgressSummary(db, rs).phase === 'town' || !(wildStepsBeforeTrainer(stage, rs.stageProgress?.trainerIdx || 0) > 0)) {
+    return { ok: false, msg: '여기서는 불어도 달라지는 것이 없어요.' };
+  }
+  const prog = rs.stageProgress;
+  const now = prog.flute || null;
+  if (now === kind) return { ok: false, msg: `${item.nameKo} 소리가 아직 퍼지고 있어요.` };
+  const done = prog.wildSteps || 0;
+  const left = Math.max(0, (Number.isFinite(prog.wildNeed) ? prog.wildNeed : wildStepsBeforeTrainer(stage, prog.trainerIdx || 0)) - done);
+  prog.wildNeed = done + Math.round((left * FLUTE_MULT[kind]) / (FLUTE_MULT[now] || 1));
+  prog.flute = kind;
+  return { ok: true, msg: `${withJosa(item.nameKo, '을', '를')} 불었다! 이곳의 야생 포켓몬이 ${kind === 'calm' ? '덜' : '더 자주'} 나온다!` };
 }
 
 /** Repel (non-dev) or the dev wild block: road exploring goes straight to the next unbeaten trainer. */
@@ -775,7 +806,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   } else if (before.phase === 'wild') {
     prog.wildWins = (prog.wildWins || 0) + 1;
     prog.wildSteps = (prog.wildSteps || 0) + 1;
-    if (road && !Number.isFinite(prog.wildNeed)) prog.wildNeed = rollWildNeed(stage, prog.trainerIdx || 0, rng);
+    if (road && !Number.isFinite(prog.wildNeed)) prog.wildNeed = wildNeedFor(db, regionState, stage, prog.trainerIdx || 0, rng);
     action = 'wild';
     if (road && last?.outcome !== 'caught' && world) extras.hiddenItem = rollHiddenRoadItem(db, world, regionState, stage.id, rng);
   } else if (before.phase === 'trainer') {
@@ -783,7 +814,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     prog.trainerIdx = idx + 1;
     prog.wildSteps = 0;
     if (idx >= stage.partner?.fromTrainer && partnerTalk(stage, idx + 1)?.length) prog.afterScene = `partner:${idx + 1}`;
-    if (road) prog.wildNeed = rollWildNeed(stage, idx + 1, rng);
+    if (road) prog.wildNeed = wildNeedFor(db, regionState, stage, idx + 1, rng);
     recordMetTrainer(regionState, stage.id, idx);
     action = 'trainer';
     if (road) {
@@ -1511,7 +1542,8 @@ export function sellItem(db, regionState, itemSlug, qty = 1) {
   };
 }
 
-export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
+/** `moveIdx`: the move a PP Up is for. */
+export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, moveIdx = null) {
   const item = db?.items?.[itemSlug];
   if (!item) return { ok: false, msg: '없는 도구예요.' };
   if ((regionState?.bag?.[itemSlug] || 0) <= 0) {
@@ -1522,6 +1554,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
   if (REPEL_TRAINER_COUNTS[itemSlug]) {
     return applyRepel(db, regionState, itemSlug);
   }
+  if (item.flute) return playFlute(db, regionState, itemSlug);
 
   const mon = regionState?.party?.[targetMonIdx];
   if (!mon) return { ok: false, msg: '그 포켓몬을 찾을 수 없어요.' };
@@ -1608,8 +1641,33 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0) {
     consumeBagItem(regionState, itemSlug, 1);
     return {
       ok: true,
-      msg: `${mon.nickname}의 ${{ hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' }[stat]} 노력치가 ${add} 올랐다!`,
+      msg: `${mon.nickname}의 ${EV_KO[stat]} 노력치가 ${add} 올랐다!`,
     };
+  }
+
+  // PP Up / PP Max
+  if (item.ppUp) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    const slot = mon.moves?.[moveIdx];
+    if (!slot) return { ok: false, msg: '어느 기술에 쓸지 골라 주세요.' };
+    if (!raiseMaxPp(db, slot, item.ppUp)) return { ok: false, msg: '이 기술의 PP는 더 올릴 수 없어요.' };
+    consumeBagItem(regionState, itemSlug, 1);
+    return { ok: true, msg: `${mon.nickname}의 ${db.moves[slot.slug].nameKo} 최대 PP가 ${withJosa(String(slot.maxPp), '이', '가')} 되었다!` };
+  }
+
+  // Berries that lower EVs and make the Pokémon friendlier
+  if (item.evLower) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    const stat = item.evLower;
+    const had = mon.evs?.[stat] || 0;
+    const happy = mon.happiness ?? 70;
+    if (!had && happy >= 255) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
+    if (had) mon.evs[stat] = Math.max(0, had - 10);
+    mon.happiness = Math.min(255, happy + (happy < 100 ? 10 : happy < 200 ? 5 : 1));
+    applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
+    consumeBagItem(regionState, itemSlug, 1);
+    const lost = had ? `${EV_KO[stat]} 노력치가 ${had - mon.evs[stat]} 줄었다!` : '';
+    return { ok: true, msg: `${withJosa(mon.nickname, '은', '는')} ${happy < 255 ? `더 친해졌다!${lost ? ` ${lost}` : ''}` : lost}` };
   }
 
   // Revive / Max Revive
@@ -2618,13 +2676,16 @@ export function buyFacilityItem(db, regionState, itemSlug, qty = 1, priceOverrid
   return { ok: true, itemSlug, nameKo: item.nameKo || itemSlug, qty: count, unitPrice, total, money: regionState.money };
 }
 
+/** Berries of the flower shop: the day's present and its shelf. */
+export const FREE_BERRIES = Object.freeze(['cheri-berry', 'chesto-berry', 'pecha-berry', 'rawst-berry', 'aspear-berry', 'leppa-berry', 'oran-berry', 'lum-berry', 'sitrus-berry']);
+
 /** Floaroma flower shop: one free random berry per day (`flowerClaimedStamp`). */
 export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = Math.random } = {}) {
   if (!regionState) return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   if (regionState.flowerClaimedStamp === stamp) {
     return { ok: false, reason: '오늘은 이미 열매를 받았어요. 내일 또 와 주세요!' };
   }
-  const berries = Object.keys(db?.items || {}).filter((slug) => db.items[slug]?.pocket === 'berries');
+  const berries = FREE_BERRIES.filter((slug) => db?.items?.[slug]);
   if (!berries.length) return { ok: false, reason: '오늘은 나눠 줄 열매가 없어요.' };
   const slug = berries[Math.min(berries.length - 1, Math.floor(rng() * berries.length))];
   addBagItem(regionState, slug, 1);

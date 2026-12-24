@@ -3,7 +3,7 @@
  * Pure ES module, no DOM. Chance and time come in as `rng` / `now`; everything lives in `rs.resort`
  * (bought ribbons in `mon.ribbons`). It sits in an import cycle with state.mjs: use its values inside functions only.
  */
-import { createMon } from './pokemon.mjs';
+import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { safariDateStamp } from './safari.mjs';
 import { DEFAULT_RIVAL_NAME, EV_TOTAL_MAX, STAT_KEYS } from './state.mjs';
@@ -369,7 +369,7 @@ export function castLine(db, rs, { rng = Math.random, legend = false } = {}) {
   const r = resortOf(rs);
   if (r.hooked && !legend) return r.hooked;
   const roll = legend ? { key: '129', level: 100 } : rollPond(rng);
-  r.hooked = createMon(db, roll.key, roll.level, { metLocation: RESORT_PLACE, metLevel: roll.level });
+  r.hooked = giveWildItem(db, createMon(db, roll.key, roll.level, { metLocation: RESORT_PLACE, metLevel: roll.level }), rs);
   return r.hooked;
 }
 

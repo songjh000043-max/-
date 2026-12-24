@@ -2,7 +2,7 @@
  * Honey trees (Platinum): slather honey on one of 21 trees, wait six hours (or 12 battle / study turns),
  * and a wild Pokémon shakes it for a day. Pure ES module, no DOM; chance and time come in as `rng` / `now`.
  */
-import { createMon } from './pokemon.mjs';
+import { createMon, giveWildItem } from './pokemon.mjs';
 
 export const HONEY_PRICE = 100;
 export const HONEY_TURNS = 12;
@@ -163,6 +163,7 @@ export function takeHoneyMon(db, rs, id, { now = Date.now(), rng = Math.random }
   const mon = createMon(db, tree.pendingSpecies, tree.pendingLevel, {
     originRegion: 'sinnoh', metLocation: def.nameKo, metLevel: tree.pendingLevel,
   });
+  giveWildItem(db, mon, rs);
   honeyOf(rs).trees[id] = { ...normalizeTree(), lastShaking: true };
   return mon;
 }

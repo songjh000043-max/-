@@ -362,6 +362,14 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       el('ul', {}, places.map((text) => el('li', { text }))),
     ]);
 
+    const held = Object.entries(sp.heldItems || {});
+    const same = held.length === 2 && held[0][1] === held[1][1];
+    const holds = isCaught && held.length ? card('pk-dexx-habitat is-holds', '야생에서 지닌 도구', '', [
+      el('ul', {}, (same ? [['always', held[0][1]]] : held).map(([often, slug]) => el('li', { dataset: { pkDexHold: slug } }, [
+        `${getItem(db, slug)?.nameKo || slug} · ${{ always: '늘 지니고 있어요', common: '자주 지니고 있어요', rare: '가끔 지니고 있어요' }[often]}`,
+      ]))),
+    ]) : null;
+
     const routes = new Map();
     for (const rule of (isCaught ? sp.evolutions || [] : [])) {
       if (!getSpecies(db, rule.toKey) || rule.trigger === 'trade' || rule.minBeauty) continue;
@@ -379,7 +387,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       ]))),
     ]) : null;
 
-    detailEl.replaceChildren(...[entry, habitat, stats, evolution].filter(Boolean));
+    detailEl.replaceChildren(...[entry, habitat, holds, stats, evolution].filter(Boolean));
   }
 
   renderTools();

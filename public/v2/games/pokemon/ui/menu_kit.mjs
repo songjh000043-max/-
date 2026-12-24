@@ -1,7 +1,7 @@
 // Shared kit of the menu modules (menus.mjs, pt_*.mjs): styles, DOM + icon helpers, modal shell, drag & drop, stat helpers.
 
 import { gracideaBlock } from '../engine/gifts.mjs';
-import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, statNature } from '../engine/pokemon.mjs';
+import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, PP_UPS_MAX, statNature } from '../engine/pokemon.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { isHoldable } from '../engine/state.mjs';
 import { getPokemonSprite, hasShinySprite } from './assets.mjs';
@@ -990,10 +990,13 @@ export function isEvolutionItem(db, slug) {
   return species.some((sp) => (sp.evolutions || []).some((ev) => ev.trigger === 'use-item' && ev.item === slug));
 }
 
+/** Berries that only work while they are held (or are only ingredients) have nothing to do from the bag. */
+const berryWorks = (item) => Boolean(item.healHp || item.healPct || item.ppRestore || item.evLower || item.cures?.some((c) => c !== 'confusion'));
+
 export function isTargetedItem(db, item) {
   if (!item) return false;
   if (item.slug === 'gracidea') return true;
-  if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
+  if (item.pocket === 'medicine' || (item.pocket === 'berries' && berryWorks(item))) return true;
   if (isEvolutionItem(db, item.slug)) return true;
   return false;
 }
@@ -1001,7 +1004,7 @@ export function isTargetedItem(db, item) {
 export function isUsableItem(db, item) {
   if (!item) return false;
   if (item.slug === 'gracidea') return true;
-  if (item.pocket === 'medicine' || item.pocket === 'berries') return true;
+  if (item.pocket === 'medicine' || (item.pocket === 'berries' && berryWorks(item)) || item.flute) return true;
   if (isEvolutionItem(db, item.slug)) return true;
   if (item.slug === 'repel' || item.slug === 'super-repel' || item.slug === 'max-repel') return true;
   if (item.slug === 'escape-rope' || item.slug === 'explorer-kit' || item.slug === 'town-map' || item.slug === 'poke-radar') return true;
@@ -1090,6 +1093,15 @@ export function getTargetHint(db, mon, item, regionState) {
     const name = (slug) => getNatureObj(db, slug)?.name_ko || '노력';
     const now = statNature(mon);
     return now === item.mint ? { ok: false, label: '이미 같은 성격이에요' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
+  }
+  if (item.ppUp) {
+    const open = normalizeMoves(db, mon).some((m, i) => (mon.moves[i].ppUps || 0) < PP_UPS_MAX && m.info?.pp >= 5);
+    return open ? { ok: true, label: '기술을 골라요' } : { ok: false, label: '더 올릴 수 없어요' };
+  }
+  if (item.evLower) {
+    const had = mon.evs?.[item.evLower] || 0;
+    if (had) return { ok: true, label: `노력치 ${had} → ${Math.max(0, had - 10)}` };
+    return (mon.happiness ?? 70) < 255 ? { ok: true, label: '더 친해져요' } : { ok: false, label: '효과가 없어요' };
   }
   const { cur, max } = monHp(mon);
   const slug = item.slug;

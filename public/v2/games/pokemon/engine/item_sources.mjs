@@ -5,12 +5,14 @@
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
 import { BP_SHOP } from './frontier.mjs';
 import { GRACIDEA } from './gifts.mjs';
-import { HONEY_PRICE } from './honey.mjs';
+import { HONEY_COMMON, HONEY_PRICE, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from './honey.mjs';
 import { withJosa } from './josa.mjs';
 import { machineCatalog, TM_PRICE } from './machines.mjs';
-import { GUESTS, RESORT_PLACE } from './resort.mjs';
-import { BONUS_HIDDEN_ITEMS, getStage, MART_BONUS } from './story.mjs';
+import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
+import { SAFARI_PLACE, safariHabitats } from './safari.mjs';
+import { BONUS_HIDDEN_ITEMS, FREE_BERRIES, getStage, MART_BONUS } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES } from './underground.mjs';
+import { wildPool } from './wild.mjs';
 
 /* ------------------------------------------------------------------ */
 /* Shop stock (the shops sell from these same lists)                   */
@@ -25,7 +27,7 @@ export const DEPT_FLOORS = Object.freeze([
   ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
   ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi']],
   ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
-  ['B1F', '성격 민트', []],
+  ['B1F', '명물 · 성격 민트', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
 ]);
 export const TM_FLOOR = '3F';
 const DEPT_EXTRA = {
@@ -40,8 +42,7 @@ export function deptStock(db, floor) {
   return [...new Set([...slugs, ...extra])];
 }
 
-export const flowerStock = (db) => Object.values(db?.items || {})
-  .filter((item) => item.pocket === 'berries' && Number(item.buyPrice) > 0).map((item) => item.slug);
+export const flowerStock = (db) => FREE_BERRIES.filter((slug) => Number(db?.items?.[slug]?.buyPrice) > 0);
 
 /* ------------------------------------------------------------------ */
 /* Names and the full list                                             */
@@ -79,6 +80,61 @@ function stageLine(stage, clear) {
   return `${place}에서 이야기를 진행하면 받아요${later}`;
 }
 
+/** Where each species is met in the wild, by place name. */
+function wildPlaces(db) {
+  const at = new Map();
+  const put = (key, place) => {
+    if (!at.has(String(key))) at.set(String(key), new Set());
+    at.get(String(key)).add(place);
+  };
+  for (const p of [...(db.story?.stages || []), ...Object.values(db.world?.towns || {})]) {
+    const { swarms = [], radar = {} } = p.encounters || {};
+    const rows = [...wildPool(p), ...swarms.flatMap((s) => s.pool), ...Object.values(radar).flat()];
+    for (const e of rows) if (!(e.rate <= 0)) put(e.key, p.locationKo || p.nameKo);
+  }
+  for (const { key } of safariHabitats()) put(key, SAFARI_PLACE);
+  for (const { key } of POND_TABLE) put(key, `${RESORT_PLACE} 연못`);
+  if (honeyTrees(db).length) for (const key of [...HONEY_COMMON.map(([k]) => k), ...HONEY_RARE.map(([k]) => k), MUNCHLAX_KEY]) put(key, '달콤한꿀을 바른 나무');
+  return at;
+}
+
+const few = (names, max, unit) => (names.length > max ? `${names.slice(0, max).join('·')} 등 ${names.length}${unit}` : names.join('·'));
+const OFTEN = { always: '늘', common: '자주', rare: '가끔' };
+
+/** Items wild Pokémon hold: one line for each item and how often, with a few of the species and places. */
+function addWildHeld(db, add) {
+  const at = wildPlaces(db);
+  const rows = new Map();
+  for (const sp of Object.values(db.pokedex.species)) {
+    const places = at.get(String(sp.key));
+    if (!sp.heldItems || !places) continue;
+    const { common, rare } = sp.heldItems;
+    for (const [slug, often] of common === rare ? [[common, 'always']] : [[common, 'common'], [rare, 'rare']]) {
+      if (!slug) continue;
+      const id = `${slug}|${often}`;
+      if (!rows.has(id)) rows.set(id, { slug, often, names: [], places: new Set() });
+      rows.get(id).names.push(sp.nameKo);
+      for (const p of places) rows.get(id).places.add(p);
+    }
+  }
+  for (const { slug, often, names, places } of rows.values()) {
+    add(slug, `야생 ${withJosa(few(names, 2, '종'), '이', '가')} ${OFTEN[often]} 지니고 있어요 · ${few([...places], 3, '곳')}`);
+  }
+}
+
+/** Pickup: the levels at which an item of `rules.pickup` can turn up. */
+function addPickup(db, add) {
+  const table = db.rules?.pickup;
+  if (!table) return;
+  const line = (slug, i, reach) => {
+    const lo = Math.max(0, i - reach) * 10 + 1;
+    const hi = Math.min(9, i) * 10 + 10;
+    if (lo <= 100) add(slug, `픽업 특성의 포켓몬이 배틀 뒤에 가끔 주워 와요 · Lv.${lo}~${hi}`);
+  };
+  table.common.forEach((slug, i) => line(slug, i, table.below.length - 1));
+  table.rare.forEach((slug, i) => line(slug, i, 1));
+}
+
 function buildIndex(db) {
   const lines = new Map();
   const add = (slug, line) => {
@@ -103,10 +159,12 @@ function buildIndex(db) {
   if (townOf('herb')) for (const slug of HERB_STOCK) add(slug, `${townOf('herb')} 한방약 상점 · ${won(db.items[slug].buyPrice)}`);
   if (townOf('flower')) {
     for (const slug of flowerStock(db)) add(slug, `${townOf('flower')} 플라워숍 · ${won(db.items[slug].buyPrice)}`);
-    for (const item of Object.values(db.items)) if (item.pocket === 'berries') add(item.slug, `${townOf('flower')} 플라워숍의 오늘의 무료 열매`);
+    for (const slug of FREE_BERRIES) add(slug, `${townOf('flower')} 플라워숍의 오늘의 무료 열매`);
   }
   add('honey', `꽃향기의 꽃밭 꿀 가게 · ${won(HONEY_PRICE)}`);
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
+  addPickup(db, add);
+  addWildHeld(db, add);
   for (const [slug, bp] of BP_SHOP) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
 
   for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');

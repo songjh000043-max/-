@@ -1,10 +1,13 @@
-/** Survival Area: the Battleground café and the advanced move tutor (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
+/** Survival Area: the Battleground café and the advanced move tutor; the two other shard tutors and Grandma Wilma's house (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
 import * as B from '../engine/battleground.mjs';
 import { SPHERE_COLORS, SPHERE_NAMES, sphereTotal } from '../engine/underground.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { tutorPanel } from './frontier.mjs';
-import { createNotice, el, formatMoney, makeImg } from './menus.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { getTownForStage } from '../engine/story.mjs';
+import { createNotice, el, facilityPartyPicker, facilityShell, formatMoney, makeImg, monName, renderMoveLearnModal } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
+import { playLearn } from './pt_learn.mjs';
 
 
 const R = '.game-host[data-game="pokemon"]';
@@ -80,10 +83,11 @@ export function createBattlegroundFeature(ctx) {
 
   /** `id` = facility id; the window opens at once and fills in when its data is there. */
   async function openWindow(id, keep = {}) {
-    ui = { id, tab: 'today', mon: -1, coin: 'bp', talk: null, ...keep };
+    const house = B.SHARD_HOUSES[id];
+    ui = { id, tab: 'today', mon: -1, coin: house ? 'shard' : 'bp', talk: null, ...keep };
     const content = el('div', { className: 'pk-bg-body' });
     modal = facModal({
-      name: id, title: id === 'battleground' ? '승부처' : '기술가르침 집', subtitle: id === 'battleground' ? '톱 트레이너 카페' : '고급 기술',
+      name: id, title: id === 'battleground' ? '승부처' : '기술가르침 집', subtitle: id === 'battleground' ? '톱 트레이너 카페' : house ? `${house.placeKo} · 조각과 교환` : '고급 기술',
       size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content],
     });
     modal.panel.classList.add('pk-bg', 'pk-fr');
@@ -205,23 +209,27 @@ export function createBattlegroundFeature(ctx) {
 
   function tutorView() {
     const rs = ctx.rs();
-    const lock = B.lockReason(rs, ctx.devOn());
+    const house = B.SHARD_HOUSES[ui.id];
+    const lock = house ? '' : B.lockReason(rs, ctx.devOn());
     if (lock) return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: `${lock}.` })];
     const coin = B.COINS[ui.coin];
+    const table = ui.coin === 'shard' ? B.shardTable(db, data, house?.place || 'survival_area') : data;
     const have = ui.coin === 'bp' ? [`가진 BP ${rs.frontier.bp}`]
       : ui.coin === 'scale' ? [`가진 하트비늘 ${Number(rs.bag?.['heart-scale'] || 0)}개`]
-        : ['가진 구슬', ...SPHERE_COLORS.map((c) => `${SPHERE_NAMES[c]} ${sphereTotal(rs, c)}`)];
-    const back = () => openWindow('survival_tutor', { mon: ui.mon, coin: ui.coin });
+        : ui.coin === 'shard' ? ['가진 조각', ...B.SHARD_COLORS.map((c) => `${B.SHARD_NAMES[c]} ${B.shardCount(rs, c)}`)]
+          : ['가진 구슬', ...SPHERE_COLORS.map((c) => `${SPHERE_NAMES[c]} ${sphereTotal(rs, c)}`)];
+    const back = () => openWindow(ui.id, { mon: ui.mon, coin: ui.coin });
     return [
-      el('div', { className: 'pk-bg-chips', role: 'group', 'aria-label': '무엇으로 낼까요' }, Object.entries(B.COINS).map(([id, c]) => el('button', {
+      house ? null : el('div', { className: 'pk-bg-chips', role: 'group', 'aria-label': '무엇으로 낼까요' }, Object.entries(B.COINS).map(([id, c]) => el('button', {
         type: 'button', className: `pk-fac-chip ${ui.coin === id ? 'is-on' : ''}`, 'aria-pressed': String(ui.coin === id), dataset: { bgCoin: id },
         text: c.nameKo, onClick: () => set({ coin: id }),
       }))),
       el('div', { className: 'pk-bg-small pk-bg-have', dataset: { bgHave: ui.coin } }, have.map((text) => el('span', { text }))),
       ui.coin === 'sphere' ? small('구슬은 크기를 합쳐서 내요. 딱 맞지 않으면 가장 덜 남게 내고, 거스름은 없어요.') : null,
-      ...tutorPanel(ctx, data, {
+      ...tutorPanel(ctx, table, {
         selected: ui.mon, coin, labelKo: coin.labelKo,
-        intro: '배틀프런티어에서는 가르치지 않는 고급 기술이에요. 배울 포켓몬을 골라 주세요.',
+        intro: house ? '색깔 조각을 가져오면 특별한 기술을 가르쳐 줘요. 배울 포켓몬을 골라 주세요.'
+          : '배틀프런티어에서는 가르치지 않는 고급 기술이에요. 배울 포켓몬을 골라 주세요.',
         onPick: (i) => set({ mon: i }), reopen: back,
         onTaught: (res) => {
           if (!res.ok) {
@@ -237,11 +245,58 @@ export function createBattlegroundFeature(ctx) {
     ];
   }
 
+  /* ---------------- Grandma Wilma ---------------- */
+
+  function openWilma(line = '드래곤타입 최고의 기술, 용성군! 너와 깊이 마음이 통한 드래곤이 있다면 가르쳐 주마.') {
+    const rs = ctx.rs();
+    const shell = facilityShell(rs, {
+      name: 'wilma', title: '윌마의 집', subtitle: '210번도로', money: false, onClose: ctx.closeModal, line, who: ['', '윌마 할머니'],
+    });
+    const teach = (idx, slot = null) => {
+      const mon = ctx.rs().party[idx];
+      const check = B.checkWilma(db, mon);
+      if (check.ok && slot == null && mon.moves.length >= 4) {
+        ctx.openModal(renderMoveLearnModal(db, mon, B.WILMA_MOVE, {
+          onReplace: (at) => teach(idx, at),
+          onSkip: () => openWilma('그래, 마음이 정해지면 다시 오거라.'),
+        }));
+        return;
+      }
+      const res = B.teachWilma(db, mon, slot);
+      if (!res.ok) {
+        shell.notice(res.reason, true);
+        return;
+      }
+      ctx.persist();
+      const scene = slot == null ? playLearn(shell.panel, db, mon, { learned: B.WILMA_MOVE }) : null;
+      Promise.resolve(scene).then(() => {
+        if (slot != null || shell.backdrop.isConnected) openWilma(`${withJosa(monName(db, mon), '이', '가')} 용성군을 익혔구나. 하늘을 울리는 기술이니 아껴 쓰거라.`);
+      });
+    };
+    shell.content.append(
+      small('친밀도가 최고인 드래곤타입 포켓몬만 배울 수 있어요. 값은 받지 않아요.'),
+      facilityPartyPicker(db, rs, { check: (m) => B.checkWilma(db, m), onPick: (idx) => teach(idx) }),
+    );
+    ctx.openModal(shell.backdrop);
+  }
+
+  const ROAD_HOUSES = {
+    rt_route_212: { id: 'shard_tutor_212', label: '기술가르침 집', sub: '조각과 교환' },
+    ch06_route_210_215: { id: 'wilma', label: '윌마의 집', sub: '용성군' },
+  };
+  const TOWN_HOUSES = { snowpoint: { id: 'shard_tutor_snowpoint', label: '기술가르침 집', sub: '조각과 교환' } };
+
   return {
     kind: B.BATTLEGROUND_KIND,
-    facilities: ['battleground', 'survival_tutor'],
+    facilities: ['battleground', 'survival_tutor', 'shard_tutor_212', 'shard_tutor_snowpoint', 'wilma'],
     ownsLoss: true,
-    open: (id) => { openWindow(id); },
+    quick(rs) {
+      const w = ctx.world();
+      const town = rs.currentFlyId ? Object.values(w.towns).find((t) => t.mapId === rs.currentFlyId) : getTownForStage(w, rs.stageId);
+      const house = TOWN_HOUSES[town?.id] || (rs.currentFlyId ? null : ROAD_HOUSES[rs.stageId]);
+      return house ? [house] : [];
+    },
+    open: (id) => { if (id === 'wilma') openWilma(); else openWindow(id); },
     afterBattle: (outcome, battle) => {
       const rested = !B.canFight(ctx.rs());
       const { first, trophy } = B.finishBattle(ctx.rs(), battle, outcome);

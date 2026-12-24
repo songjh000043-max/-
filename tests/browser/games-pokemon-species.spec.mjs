@@ -34,10 +34,13 @@ test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 �
   expect(ADDED.filter((n) => !byName[n])).toEqual([]);
   expect(Object.keys(species)).toHaveLength(406);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
-  const fields = Object.keys(species[25]);
+  // Only some species hold something in the wild or have a Platinum tutor move.
+  const OWN = ['heldItems', 'ptTutor'];
+  const columns = (sp) => Object.keys(sp).filter((k) => !OWN.includes(k));
+  const fields = columns(species[25]);
   for (const name of ADDED) {
     const sp = byName[name];
-    expect(Object.keys(sp), name).toEqual(fields);
+    expect(columns(sp), name).toEqual(fields);
     expect(db.pokedex.trainerSpecies[sp.key], name).toBeUndefined();
     expect(sp.sinnohNo, name).toBeNull();
     for (const stat of ['hp', 'atk', 'def', 'spa', 'spd', 'spe']) expect(sp.baseStats[stat], name).toBeGreaterThan(0);

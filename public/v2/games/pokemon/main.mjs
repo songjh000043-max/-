@@ -2974,7 +2974,7 @@ export async function mount(host, api) {
         renderBag(db, rs, {
           recentOpen: menuOpts.recentOpen === true,
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
-          onUseItem: async (slug, monIdx, _mon, { recent = false } = {}) => {
+          onUseItem: async (slug, monIdx, _mon, { recent = false, moveIdx = null } = {}) => {
             if (slug === 'explorer-kit') {
               closeModal();
               features.find((f) => f.facilities?.includes('underground'))?.open('underground');
@@ -2989,7 +2989,7 @@ export async function mount(host, api) {
               features.find((f) => f.kind === 'radar').open();
               return;
             }
-            const res = useFieldItem(db, rs, slug, monIdx ?? 0);
+            const res = useFieldItem(db, rs, slug, monIdx ?? 0, moveIdx);
             toast(res.msg);
             if (res.ok) {
               rs.recentItem = slug;

@@ -6,7 +6,7 @@
  * Developer mode never uses the Day Care: deposits / withdrawals are refused and ticks do nothing.
  */
 
-import { applyLevelUpStatsAndMoves, createMon, expForLevel } from './pokemon.mjs';
+import { applyLevelUpStatsAndMoves, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { createEmptyDaycare, markCaught, PARTY_CAPACITY, STAT_KEYS, storeMonInPC } from './state.mjs';
 
@@ -219,22 +219,28 @@ function randomNature(db, rng) {
   return natures[randInt(rng, natures.length)].slug || 'hardy';
 }
 
-/** Builds the egg: 3 random stats inherit one parent's IV, Everstone passes the nature on 50% of the time. */
+/**
+ * Builds the egg (Gen 9): three stats inherit one parent's IV — five with a Destiny Knot — and a Power item always
+ * passes its own stat. An Everstone holder's nature goes on for sure. Light Ball: the baby knows Volt Tackle.
+ */
 function makeEgg(db, rs, eggSpeciesKey, rng) {
   const parents = rs.daycare.slots.filter((s) => s?.mon).map((s) => s.mon);
   const ivs = {};
   for (const k of STAT_KEYS) ivs[k] = randInt(rng, 32);
   const pool = [...STAT_KEYS];
   const inherited = [];
-  for (let i = 0; i < 3 && pool.length; i += 1) {
-    const stat = pool.splice(randInt(rng, pool.length), 1)[0];
-    const parent = parents[randInt(rng, parents.length)];
+  const holds = (slug) => parents.some((p) => p.heldItem === slug);
+  const powers = parents.map((p) => ({ parent: p, stat: db?.items?.[p.heldItem]?.numbers?.ev_bonus ? db.items[p.heldItem].numbers.ev_stat : null })).filter((x) => x.stat);
+  const forced = powers.length > 1 && powers[0].stat === powers[1].stat ? [powers[randInt(rng, 2)]] : powers;
+  for (let i = 0; i < (holds('destiny-knot') ? 5 : 3) && pool.length; i += 1) {
+    const stat = forced[i] ? pool.splice(pool.indexOf(forced[i].stat), 1)[0] : pool.splice(randInt(rng, pool.length), 1)[0];
+    const parent = forced[i] ? forced[i].parent : parents[randInt(rng, parents.length)];
     const iv = Math.floor(Number(parent?.ivs?.[stat]));
     if (Number.isFinite(iv)) ivs[stat] = Math.min(31, Math.max(0, iv));
     inherited.push(stat);
   }
   const everstone = parents.filter((p) => p.heldItem === 'everstone' && p.nature);
-  const nature = everstone.length && rng() < 0.5
+  const nature = everstone.length
     ? everstone[randInt(rng, everstone.length)].nature
     : randomNature(db, rng);
   const steps = eggStepsFor(db, eggSpeciesKey);
@@ -258,6 +264,7 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     status: null,
     heldItem: null,
     moves: [],
+    ...(holds('light-ball') && String(eggSpeciesKey) === '172' ? { eggMove: 'volt-tackle' } : {}),
     originRegion: 'sinnoh',
     metLocation: '키우미집',
     metLevel: 1,
@@ -328,6 +335,7 @@ function hatchEgg(db, rs, egg, makeMon) {
     happiness: 120,
   });
   if (!mon) return null;
+  if (egg.eggMove && db?.moves?.[egg.eggMove]) learnOrReplaceMove(db, mon, egg.eggMove, mon.moves.length < 4 ? null : 0);
   mon.hatched = true;
   markCaught(rs, mon.key);
   return mon;
