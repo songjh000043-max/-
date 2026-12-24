@@ -100,7 +100,7 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
 async function warmFirst(ctx){const c=current(ctx);if(!c||typeof Image!=='function')return;const jobs=[];
  for(const ref of [...(c.frontMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean)){const u=mediaUrl(ctx.state,ref);if(!u||warmed.has(u))continue;const im=new Image();im.decoding='async';im.src=u;warmed.set(u,im);if(im.decode)jobs.push(im.decode().catch(()=>{}))}
  while(warmed.size>24)warmed.delete(warmed.keys().next().value);if(jobs.length)await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))])}
-async function openStudy(ctx){const s=ctx.session;await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
+async function openStudy(ctx){const s=ctx.session;if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
 const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x&&typeof x==='object'?x.id:x)}; // ids or card objects (the card-object callers fell back to plain shuffles)
@@ -1067,7 +1067,7 @@ export async function studyAction(ctx,d,b,e){
   case'study-edit':await quickEdit(ctx,s,storedCard(ctx)||c);if(ctx.session===s&&ctx.route==='study')ctx.draw();return true;
   case'study-delete':{
    // Confirm first; the card goes to the trash and the toast still offers an immediate undo.
-   if(!await ctx.confirm('카드를 삭제할까요?','이 카드를 휴지통으로 옮겨요. 휴지통에서 다시 복구할 수 있어요.','삭제')||ctx.session!==s||current(ctx)?.id!==c.id)return true;
+   if(!await ctx.confirm('카드를 삭제할까요?','이 카드를 휴지통으로 옮겨요. 휴지통에서 다시 복구할 수 있어요.','휴지통으로')||ctx.session!==s||current(ctx)?.id!==c.id)return true;
    const pos=s.i,cid=c.id;let entry=null;
    // Copies of this card in other decks (or its original): ask, like edits do, whether to delete them too.
    const delPlan=linkedDeletePlan(ctx.state,[cid],c.deckId,[],{includeShared:!!ctx.sharedDrive?.isAdmin}),delDecks=delPlan.length?await ctx.chooseLinkedDecks(delPlan,c.deckId,deckFor(ctx)?.name,{mode:'delete'}):[];if(delDecks===null||ctx.session!==s||current(ctx)?.id!==cid)return true;

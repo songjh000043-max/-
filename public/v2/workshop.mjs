@@ -118,7 +118,7 @@ function workSelectionBar(ctx){const n=ctx.selected.size;return '<div class="row
 // a card without question text: a photo card, or one that really has no question (saved before 2026-12-23)
 const noText=c=>c.frontMedia?.length||c.optionMedia?.some(l=>l?.length)?'사진 카드':'문제 없음';
 // 저장 단추 (2026-12-23): greyed '저장됨' until something changed, so it says whether there is anything to save
-export function commitState(w){const d=w.workshop,ok=!!String(d.name||'').trim()&&(d.existing||w.state.cards.length>0),changed=!d.existing||workshopChanged(w);return{off:!ok||!changed,label:!d.existing?'덱 만들기':changed?'변경사항 저장':'저장됨'}}
+export function commitState(w){const d=w.workshop,ok=d.existing||w.state.cards.length>0, /* no name yet: the button still works and takes you to the name box (2026-12-24) */changed=!d.existing||workshopChanged(w);return{off:!ok||!changed,label:!d.existing?'덱 만들기':changed?'변경사항 저장':'저장됨'}}
 // the folded deck info in one line: where it lives · how it grades · its colour
 export function workInfo(w){const deck=w.state.decks[0],f=w.state.folders.find(x=>x.id===deck.folderId),none=deck.color===M.NO_COLOR;
  return '<span class="work-info-where">'+esc(f?f.name:deck.shared?'공유 드라이브':'홈')+'</span><span>· '+(deckPrefs(w.state,deck).gradingMode==='batch'?'시험 모드':'학습 모드')+' · '+(none?'색 없음':'색')+'</span>'+(none?'':'<i class="work-dot" style="background:'+esc(M.color(deck.color,M.DEFAULT_DECK_COLOR))+'"></i>')}

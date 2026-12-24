@@ -16,10 +16,10 @@ const covered=(s,c)=>'<div class="pq-imgs">'+(c.frontMedia||[]).map((r,i)=>{cons
  return '<div class="pq-occ">'+im+on.map((m,k)=>'<i style="left:'+pc(m.x)+';top:'+pc(m.y)+';width:'+pc(m.w)+';height:'+pc(m.h)+(m.shape==='ellipse'?';border-radius:50%':'')+'">'+(k===(c.targetMask??0)?'?':'')+'</i>').join('')+'</div>'}).join('')+'</div>';
 // part: '' = the row with the answer beside the question · 'q' = the question alone · 'a' = the answer alone (정답 맨 뒤에)
 function item(s,c,no,part=''){
- let q='',a='';const exp=String(c.explanation||'').trim(),note=String(cardInfo(c)||'').trim(),labs=String(c.labs||'').trim();
+ let q='',a='',put=false;const exp=String(c.explanation||'').trim(),note=String(cardInfo(c)||'').trim(),labs=String(c.labs||'').trim();
  if(c.type==='mcq'){
   const opts=Array.isArray(c.options)?c.options:[],right=new Set(answerIndices(c)),notes=optionNotesFor(c,opts.length)||[],om=Array.isArray(c.optionMedia)?c.optionMedia:[];
-  q='<div class="pq-stem">'+text(c.front)+'</div>'+gallery(s,c.frontMedia)+'<ol class="pq-opts">'+opts.map((o,i)=>'<li><span class="pq-mark">'+circled(i)+'</span><span>'+text(o)+imgs(s,om[i],'pq-opt-img')+'</span></li>').join('')+'</ol>';
+  put=true;q='<div class="pq-stem">'+text(c.front)+'</div>'+gallery(s,c.frontMedia)+(labs?'<div class="pq-labs">'+text(labs)+'</div>':'')+'<ol class="pq-opts">'+opts.map((o,i)=>'<li><span class="pq-mark">'+circled(i)+'</span><span>'+text(o)+imgs(s,om[i],'pq-opt-img')+'</span></li>').join('')+'</ol>';
   a='<div class="pq-key">'+[...right].sort((x,y)=>x-y).map(i=>circled(i)).join(' ')+'</div><div class="pq-key-text">'+[...right].sort((x,y)=>x-y).map(i=>text(opts[i])).join(' · ')+'</div>'
    +(notes.some(Boolean)?'<ul class="pq-onotes">'+notes.map((n,i)=>n?'<li><b>'+circled(i)+'</b> '+text(n)+'</li>':'').join('')+'</ul>':'')
    +(String(c.back||'').trim()&&String(c.back).trim()!==exp?'<div class="pq-exp">'+explanationHtml(c.back)+'</div>':'');
@@ -34,7 +34,7 @@ function item(s,c,no,part=''){
   const acc=(Array.isArray(c.accepted)?c.accepted:[]).filter(x=>String(x).trim());
   a='<div class="pq-key-text strong">'+text(c.back)+'</div>'+imgs(s,c.backMedia,'pq-img small')+(acc.length?'<div class="pq-accepted">인정: '+acc.map(text).join(', ')+'</div>':'');
  }
- if(labs)q+='<div class="pq-labs">'+text(labs)+'</div>';
+ if(labs&&!put)q+='<div class="pq-labs">'+text(labs)+'</div>';
  if(note)q='<div class="pq-title">'+text(note)+'</div>'+q; // 카드 제목·출처 first, above the question (user 2026-12-18)
  if(exp)a+='<div class="pq-exp">'+explanationHtml(exp)+'</div>';
  if(part==='a')return '<section class="pq pq-solo pq-ans"><b class="pq-no">'+no+'.</b><div class="pq-a">'+a+'</div></section>';

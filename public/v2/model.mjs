@@ -415,9 +415,13 @@ export function exportFile(groups){const meta={format:'daily-cards',version:1,ex
 // so an answer like {id, optionNotes} is read as the multiple-choice card it is (2026-12-22).
 function fillKnown(x,known){const t=x&&typeof x==='object'&&!Array.isArray(x)?known?.(x.id):null;if(!t)return x;const y={...x};if(!String(y.type||'').trim())y.type=t.type;
  if(t.type==='mcq'&&/^mcq$/i.test(String(y.type).trim())){if(['options','choices'].every(k=>y[k]==null))y.options=[...arr(t.options)];if(['correctIndices','correctIndex','answerIndex','correctAnswer','correct','answers','answer'].every(k=>y[k]==null))y.correctIndices=answerIndices(t)}return y}
+// Small faults AI answers have: a real line break or tab inside a text, a comma after the last item (2026-12-24).
+export function mendJSON(t){let out='',str=false;for(let i=0;i<t.length;i++){const ch=t[i];if(str){if(ch==='\\'){out+=ch+(t[++i]??'');continue}if(ch==='"')str=false;out+=ch==='\n'?'\\n':ch==='\t'?'\\t':ch==='\r'?'':ch;continue}
+ if(ch==='"')str=true;else if(ch===','&&/^\s*[\]}]/.test(t.slice(i+1,i+200)))continue;out+=ch}return out}
+export function parseJSON(t){try{return JSON.parse(t)}catch(e){try{return JSON.parse(mendJSON(t))}catch{throw e}}}
 export function parseImportJSON(text,{known=null}={}){
  const body=stripCodeFence(text);let obj;
- try{obj=JSON.parse(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
+ try{obj=parseJSON(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
  const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:Array.isArray(obj?.decks)&&obj.decks.every(d=>Array.isArray(d?.cards))?obj.decks.flatMap(d=>d.cards):obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
  if(!list)throw Error('카드 배열이 필요해요. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
  if(!list.length)throw Error('가져올 카드가 없어요.');

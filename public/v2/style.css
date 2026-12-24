@@ -2716,6 +2716,7 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
  .active-study .question.study-type-image>.study-question-body:has(>:is(.zoom-frame,.qa-photos)):has(>:is(.prompt,.sq-q,.img-answer-row)):not(:has(>.zoom-frame~.zoom-frame)){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(0,1fr);column-gap:16px}
  .active-study .question.study-type-image>.study-question-body>.study-card-head{grid-column:1/-1;grid-row:1}
  .active-study .question.study-type-image>.study-question-body>:is(.zoom-frame,.qa-photos){grid-column:1;grid-row:2/-1;height:0;min-height:100%} /* (its own picture must not stretch the rows beside it) */
+ .active-study .question.study-type-image>.study-question-body:not(:has(>:is(.prompt,.sq-q,.img-answer-row)))>.zoom-frame{height:auto;min-height:0} /* photo alone (before the answer): only the room under the head row — it ran 18px past the card (2026-12-24) */
  .active-study .question.study-type-image>.study-question-body>:is(.prompt,.sq-q){grid-column:2;grid-row:3;align-self:end}
  .active-study .question.study-type-image>.study-question-body>.img-answer-row{grid-column:2;grid-row:4}
  .active-study .question.study-type-image>.study-question-body>#studyAnswer{grid-column:2;grid-row:5}
@@ -3823,7 +3824,6 @@ html,body{overscroll-behavior-y:none}
  /* the name row wraps as one flex line here (tilehead is display:contents): the number stands outside it, so a long name still starts beside it */
  .timer-list .decktile .deck-intro{padding-left:26px}
  .timer-row .tr-no{position:absolute;left:0;top:0;min-width:18px;margin:0;line-height:20px;text-align:left}
- .timer-row .deck-description{margin-left:0}
 }
 @media(min-width:851px) and (max-width:1180px){
  .timer-summary{grid-template-columns:minmax(0,1fr)}
@@ -3918,7 +3918,6 @@ html,body{overscroll-behavior-y:none}
 /* the 三 menu open: the time steps aside (the name and the bar keep their places, as on the home page) */
 .timer-list .decktile>.tr-time{transition:opacity .18s}
 .timer-list .decktile:is(.more-open,.swiping)>.tr-time{transform:none!important;opacity:0;pointer-events:none}
-.timer-row .deck-description{margin-left:26px}
 
 /* 학습 시작 두 단계 (2026-12-23 사용자 '이어서 학습, 처음부터 학습 이거를 같은 느낌의 버튼으로 병렬로 두고, 누르는 순간 오른쪽에 슬라이드되면서 세개의 버튼'):
    [▶ 이어서 학습 · ↺ 처음부터 학습 · 오답 복습] — 누른 칸만 검게 남고 그 오른쪽으로 [기본 모드 | 객관식 모드 ▾ | 주관식 모드]가 나온다 (app.mjs setStep이 너비를 재서 움직임).
@@ -3959,3 +3958,32 @@ html,body{overscroll-behavior-y:none}
 .deckgrid:not(.library-list) .decktile .studybuttons .study-go .study-how .study-mode{height:31px;min-height:31px}
 .decktile .studybuttons>.study-go .study-what{flex:1 1 0px;padding:0 6px}.decktile .studybuttons>.study-go.is-stepped .study-what.is-picked{flex:0 0 auto;padding:0 11px}.decktile .studybuttons>.study-go.is-stepped .study-what.is-picked small{display:none}.decktile .studybuttons>.study-go .sm-long{display:none}.decktile .studybuttons>.study-go.is-stepped .study-how{flex:1 1 0px}.decktile .studybuttons>.study-go .study-how-in{flex:1 1 auto;min-width:0}.decktile .studybuttons>.study-go .study-mode{flex:1 1 0px;padding:0 4px}
 @media(max-width:850px){.decktile .study-go button,.study-drawer>.study-opts>button{height:40px;min-height:40px}.decktile .study-go .study-how .study-mode{height:37px;min-height:37px}.deckgrid:not(.library-list) .decktile .studybuttons .study-go button{height:40px;min-height:40px}.deckgrid:not(.library-list) .decktile .studybuttons .study-go .study-how .study-mode{height:37px;min-height:37px}}
+
+/* 전체 점검 (2026-12-24) */
+.drag-ghost.drag-into{opacity:0!important} /* over a folder: .drag-chip says what goes where */
+.drag-chip{position:fixed;left:0;top:0;z-index:1200;display:flex;align-items:center;max-width:min(420px,calc(100vw - 16px));padding:8px 13px;border-radius:12px;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.3;pointer-events:none;box-shadow:0 6px 18px #0003}
+.drag-chip b{min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drag-chip b+b{flex:none;max-width:55%}.drag-chip b+b::before{content:'→';margin:0 7px;font-weight:500;opacity:.7}
+html:not(.by-tab) .deck-inline-edit:focus-visible{outline:none} /* the name was typed over and Enter pressed: no ring left behind */
+.trash-origin-note{align-self:center;font-size:12px;color:var(--muted)}
+.trash-origin-pos.is-near{margin-left:-4px}
+@media(max-width:850px){
+ .deckgrid:not(.library-list) .deck-intro>.deck-description{flex-basis:calc(100% - 4px)} /* ☆ never slips in beside it */
+ .home-heading+.sticky-tools>.selectionbar{margin-top:12px}
+ .deckgrid.library-list.timer-list .decktile .deck-description:not(:empty)::before{content:none}
+ .deckgrid.library-list.timer-list .decktile .deck-description:not(:empty){margin-left:0!important}
+}
+@media(min-width:851px){.deckgrid.library-list.timer-list .timer-row .deck-description:not(:empty){margin-left:28px!important}} /* under the name, not under the number */
+@media(max-width:600px){
+ .deck-pick .tp-deck{padding-top:7px;padding-bottom:7px}
+ .deck-pick .tp-deck>span{flex-direction:column;align-items:stretch;gap:2px}
+ .deck-pick .tp-deck>span>strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+}
+@media(max-width:850px){.workshop .card-line .card-title-preview{max-width:78%}.workshop .card-line .card-title-preview:last-child{max-width:100%}}
+.shelf-card.picked,.cardrow.picked{background:var(--sub);border-color:color-mix(in srgb,var(--ink) 45%,var(--line))}
+.pdf-now{flex-wrap:nowrap;gap:12px}.pdf-now>p{margin:0;min-width:0;overflow-wrap:anywhere}
+.pdf-other{flex:none;display:inline-flex;align-items:center;height:38px;margin:0;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.pdf-other:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.pdf-other input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media(max-width:600px){.pdf-other{height:44px}}
+@media(max-width:480px){#modal:has(.fix-body) .modal-actions:has(.modal-cancel:not([hidden])){grid-template-columns:minmax(64px,1fr) auto}#modal:has(.fix-body) .modal-actions #modalOK{min-width:172px;white-space:nowrap!important}} /* the counts stay on one line */

@@ -66,9 +66,10 @@ export function buildTourState(real){
 }
 
 // ── words for keys / buttons ────────────────────────────────────────────────────────────────────
-const NAMES={reveal:'정답 보기',next:'다음(›)',previous:'이전(‹)',known:'암기 완료',missed:'다시 보기',explain:'해설',star:'즐겨찾기 ☆'};
+const NAMES={reveal:'정답 보기',next:'다음 ›',previous:'이전 ‹',known:'암기 완료',missed:'다시 보기',explain:'해설',star:'즐겨찾기 ☆'};
 function keyOf(ctx,a){const b=bindings(ctx.state.settings);return b[a]?keyLabel(b[a]):''}
 function fill(ctx,html){ // {reveal} → <kbd>W</kbd> on a computer, the button's name on a phone
+ if(touch())html=html.replace(/\{(known|missed)\} — <b>[^<]*<\/b>(를 눌러요)?/g,'{$1}를 눌러요').replace(/\{(next|previous)\}(를|로)/g,(_,a,j)=>'{'+a+'}'+(j==='를'?'을':'으로')); // the button already says its name
  return html.replace(/\{(reveal|next|previous|known|missed|explain|star)\}/g,(_,a)=>touch()?'<b class="tour-btn">'+NAMES[a]+'</b>':'<kbd class="tour-key">'+esc(keyOf(ctx,a))+'</kbd>')
 }
 

@@ -55,12 +55,18 @@ export function answerCards(text){
   let depth=0,str=false,j=i;for(;j<to;j++){const ch=t[j];if(str){if(ch==='\\')j++;else if(ch==='"')str=false}else if(ch==='"')str=true;else if(ch==='{')depth++;else if(ch==='}'&&!--depth)break}
   const card=/^\{\s*"/.test(t.slice(i,i+40)),list=!inner&&/^\{[^[{]{0,400}"(?:cards|decks)"\s*:\s*\[/.exec(t.slice(i,i+500));
   if(j>=to){if(list){cut=true;scan(i+list[0].length,to,true);return}if(card){cut=true;return}i++;continue}
-  if(card){let o=null;try{o=JSON.parse(t.slice(i,j+1))}catch{broken++}
+  if(card){let o=null;try{o=M.parseJSON(t.slice(i,j+1))}catch{broken++}
    const named=d=>{const n=d?.deck??d?.name;return (d?.cards||[]).map(c=>typeof n==='string'&&c&&typeof c==='object'&&c.deck==null?{...c,deck:n}:c)};
    if(o){if(Array.isArray(o.cards))cards.push(...named(o));else if(Array.isArray(o.decks))cards.push(...o.decks.flatMap(named));else cards.push(o)}}
   i=j+1}};
  scan(0,t.length,false);return {cards:cards.filter(c=>c&&typeof c==='object'&&!Array.isArray(c)),cut,broken}
 }
+// AI로 카드 만들기 (2026-12-24): the whole reply → one JSON text for the card reader. A reply that is one clean block goes through as it is; anything else
+// (several blocks, words with brackets around it, cut off) is put together from its complete cards. note: what the user should know about the rest.
+export function answerJSON(text){const body=M.stripCodeFence(text);if((String(text).match(/```/g)||[]).length<=2)try{const o=M.parseJSON(body);if(o&&typeof o==='object')return{json:JSON.stringify(o),note:''}}catch{}
+ const {cards,cut,broken}=answerCards(text);if(!cards.length)return{json:null,note:'',cut:cut||broken>0};
+ const by=new Map();for(const {deck,...c} of cards){const k=typeof deck==='string'?deck.trim():'';if(!by.has(k))by.set(k,[]);by.get(k).push(c)}
+ return{json:JSON.stringify(by.size>1?{decks:[...by].map(([name,list])=>({...(name?{name}:{}),cards:list}))}:[...by.values()][0]),note:[cut?'답이 중간에 끊겨서 그 앞의 카드까지만 넣었어요. AI에게 “계속”이라고 하면 나머지를 받을 수 있어요.':'',broken?'글이 깨진 카드 '+broken+'장은 뺐어요.':''].filter(Boolean).join(' ')}}
 /* ---------- what changes ---------- */
 const joinList=a=>(a||[]).map(x=>String(x).trim()).filter(Boolean).join(', ');
 const optionLines=c=>{const ok=new Set(M.answerIndices(c)),notes=c.optionNotes||[];return (c.options||[]).map((o,i)=>(ok.has(i)?'✓ ':'')+(i+1)+'. '+o+(String(notes[i]||'').trim()?' — '+String(notes[i]).trim():'')).join('\n')};
