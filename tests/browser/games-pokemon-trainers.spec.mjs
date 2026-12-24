@@ -24,7 +24,7 @@ const stage = (id) => story.getStage(db, id);
 const places = [...db.story.stages, ...db.world.towns].filter((p) => p.extraTrainers);
 const extras = places.flatMap((p) => p.extraTrainers.map((t) => ({ t, p })));
 const extra = (id) => extras.find(({ t }) => t.id === id).t;
-const teamOf = (t) => t.party.map((p) => `${p.key}@${p.level}`).join(' ');
+const teamOf = (t) => t.party.map((p) => `${p.key.replace(/^413-.+/, '413')}@${p.level}`).join(' '); // 도롱마담의 도롱이는 looks 검사가 본다
 const HUB = { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100, wildSteps: 100, bossDone: true, rivalDone: true, wildBossDone: true, rewardClaimed: true };
 const chain = [];
 for (let s = db.story.stages[0]; s; s = stage(s.nextStageId)) chain.push(s.id);
@@ -104,7 +104,7 @@ test('선택 승부 상대: 배틀을 시작할 수 있고, 도구·기술·그�
     for (const slug of [...(t.healItems || []), ...t.party.map((m) => m.heldItem).filter(Boolean)]) expect(db.items[slug], `${at} ${slug}`).toBeTruthy();
     for (const m of t.party.flatMap((x) => x.moves || [])) expect(db.moves[m], `${at} ${m}`).toBeTruthy();
     const battle = createBattle(db, { kind: 'trainer', regionState: { party: [createMon(db, '387', 50)] }, enemyTrainer: t });
-    expect(battle.enemySide.team.map((m) => `${m.key}@${m.level}`).join(' '), at).toBe(teamOf(t));
+    expect(teamOf({ party: battle.enemySide.team }), at).toBe(teamOf(t));
   }
   expect(seen.size).toBe(237);
   expect(lines.filter((x) => !x)).toEqual([]);

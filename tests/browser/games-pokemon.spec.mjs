@@ -173,7 +173,7 @@ async function assertNoBrokenImages(page, label) {
 }
 
 async function assertEnemyFeet(page, key, minGap = 0) {
-  const sprite = page.locator(`.pk-sprite-enemy[src$="/${key}.png"]`);
+  const sprite = page.locator(`.pk-sprite-enemy:is([src$="/${key}.png"], [src$="/${key}_female.png"])`);
   await expect(sprite).toBeVisible();
   const offsets = await sprite.evaluate(async (img) => {
     function opaqueBounds(image) {
