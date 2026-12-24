@@ -1,0 +1,298 @@
+/** The people of a town or road (`world.people`): choose whom to talk to, one window for each (engine/people.mjs). */
+import {
+  checkTrade, drawLottery, giveJuliaRibbon, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
+  personState, placeNameOf, readFootstep, sizeRecord, tradeShards, tradeWith, trainerNo,
+} from '../engine/people.mjs';
+import { itemNameKo } from '../engine/item_sources.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
+import { RIBBONS } from '../engine/resort.mjs';
+import { el, facilityPartyPicker, facilityShell, getItem, getSpecies, itemImg, monName, monSprite } from './menus.mjs';
+import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
+import { discIcon } from './pt_bag.mjs';
+import { ptButton } from './pt_kit.mjs';
+import { renderArrivalChoices } from './pt_windows.mjs';
+
+const ID = 'people';
+const STATE_KO = { new: '새\u00a0이야기', wait: '부탁', done: '' };
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
+const JULIA_KO = [
+  '오늘은 일요일이네! 웃음이 절로 나는 이야기를 들려주지 않을래?', '오늘은 월요일! 새로운 한 주를 시작하게 정신이 번쩍 드는 이야기 없을까?',
+  '오늘은 화요일이야. 남편과 처음 만난 날도 화요일이었지. 가슴이 철렁하는 이야기를 듣고 싶어!', '오늘은 수요일… 비라도 올 것 같아. 조금 쓸쓸한 이야기를 들려줄래?',
+  '오늘은 목요일이지? 나도 참, 자꾸 깜빡한다니까. 엉뚱한 실수를 한 이야기 없니?', '오늘은 금요일! 일주일 피로가 싹 풀리는 이야기가 있으면 좋겠어.',
+  '오늘은 토요일이네. 잠이 솔솔 오는 느긋한 이야기를 들려줘.',
+];
+/** What Dr. Footstep reads out, from a stranger (0) to the best of friends (4). */
+const BOND_KO = [
+  '「나하고는 놀아 주지 않는 거야? 조금 심심한데…」', '「아직은 잘 모르겠어. 그래도 같이 걷는 건 싫지 않아.」', '「여기저기 함께 다니니까 즐거워! 처음 보는 것도 많고!」',
+  '「우리는 꽤 잘 맞는 것 같아. 내 마음을 잘 알아주거든.」', '「함께라면 어디든 갈 수 있어. 세상에서 가장 좋은 친구야!」',
+];
+
+function ensureStyle() {
+  if (document.getElementById('pk-people-style')) return;
+  const R = '.game-host[data-game="pokemon"]';
+  const style = document.createElement('style');
+  style.id = 'pk-people-style';
+  style.textContent = `
+${R} .pk-ppl { display: grid; gap: 8px; min-width: 0; }
+${R} .pk-ppl-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 10px 14px; min-width: 0; }
+${R} .pk-ppl-row > div { display: grid; justify-items: center; gap: 2px; text-align: center; min-width: 0; }
+${R} .pk-ppl-got { display: grid; justify-items: center; padding: 6px 14px 10px; text-align: center; }
+${R} .pk-ppl-row small { font-size: 13px; }
+${R} .pk-ppl-row img, ${R} .pk-ppl-row canvas { image-rendering: pixelated; }
+${R} .pk-ppl-no { font-size: 28px; font-weight: 800; letter-spacing: 8px; padding-left: 8px; }
+${R} .pk-ppl-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+${R} .pk-ppl .pk-ribbon { width: 48px; height: 48px; background-size: ${48 * RIBBONS.length}px 48px; image-rendering: pixelated; }
+`;
+  document.head.append(style);
+}
+
+export function createPeopleFeature(ctx) {
+  const { db } = ctx;
+
+  /** Id of the place on screen in `world.people` (`at`): the town, else the road stood on. */
+  function placeHere(rs) {
+    const town = rs.currentFlyId ? ctx.world().towns.find((t) => t.mapId === rs.currentFlyId) : getTownForStage(ctx.world(), rs.stageId);
+    if (town) return { id: town.id, nameKo: town.nameKo, town: true };
+    const stage = getStage(db, rs.stageId);
+    if (!stage || !(isRoadStage(stage) || isStageCleared(db, rs, stage.id))) return null;
+    return { id: stage.id, nameKo: stage.locationKo || stage.nameKo, town: false };
+  }
+
+  /** What is new on the button may have changed in here. */
+  const leave = () => { ctx.closeModal(); ctx.renderCurrentView({ instant: true }); };
+
+  const icon = (slug, size = 40) => (slug.startsWith('tm-') ? discIcon(db.moves[slug.slice(3)].type) : itemImg(getItem(db, slug), size));
+  const qtyKo = ({ slug, qty }) => `${itemNameKo(db, slug)}${qty > 1 ? ` ${qty}개` : ''}`;
+  /** The plate of what was just handed over; read out by itself, so no message window covers the speech. */
+  const itemRow = (items) => el('div', { className: 'pk-ppl-got pk-pt-win', role: 'status', dataset: { pkPeople: 'items' } }, [
+    el('div', { className: 'pk-ppl-row' }, items.map(({ slug }) => icon(slug))),
+    el('strong', { text: `${withJosa(items.map(qtyKo).join(', '), '을', '를')} 받았다!` }),
+  ]);
+  const monBox = (mon, name, sub) => el('div', {}, [monSprite(db, mon, 'front', 80), el('strong', { text: name }), sub ? el('small', { text: sub }) : null]);
+  const note = (text) => el('p', { className: 'pk-fac-note pk-fx-note', style: { margin: '0' }, text });
+
+  function window_(rs, p, line) {
+    const shell = facilityShell(rs, {
+      name: ID, title: p.placeKo, subtitle: p.placeKo.startsWith(placeNameOf(db, p)) ? '' : placeNameOf(db, p), who: [p.sprite, p.nameKo], line, money: false, onClose: leave,
+    });
+    shell.panel.dataset.pkPerson = p.id;
+    const body = el('div', { className: 'pk-ppl' });
+    shell.content.append(body);
+    return {
+      ...shell,
+      show: (...nodes) => body.replaceChildren(...nodes.filter(Boolean)),
+    };
+  }
+
+  /* ------------------------------------------------------------------ one window for each kind */
+
+  const KINDS = {
+    gift(rs, p) {
+      const res = meetGiver(rs, p);
+      const w = window_(rs, p, res.lineKo);
+      if (res.ok) w.show(itemRow(res.items));
+      return { ...w, saves: res.ok };
+    },
+
+    shards(rs, p) {
+      const res = meetGiver(rs, p);
+      const w = window_(rs, p, res.ok ? p.lineKo : p.askKo);
+      const paint = (got = null) => {
+        const have = Number(rs.bag?.['star-piece']) || 0;
+        const swap = (n) => () => {
+          const out = tradeShards(rs, n);
+          if (!out.ok) return;
+          w.say(p.askKo);
+          paint(out.items);
+          ctx.persist();
+        };
+        w.show(got ? itemRow(got) : null, note(`별의조각 1개 ▶ 빨강·파랑·노랑·초록조각 1개씩 (가진 별의조각 ${have}개)`), el('div', { className: 'pk-ppl-act' }, [
+          ptButton('1개 바꾼다', { tone: 'main', disabled: !have, dataset: { pkPeople: 'shard' }, onClick: swap(1) }),
+          have > 1 ? ptButton(`${have}개 모두 바꾼다`, { dataset: { pkPeople: 'shard-all' }, onClick: swap(have) }) : null,
+        ]));
+      };
+      paint(res.ok ? res.items : null);
+      return { ...w, saves: res.ok };
+    },
+
+    trade(rs, p) {
+      const done = personState(rs, p) === 'done';
+      const w = window_(rs, p, done ? p.afterKo : p.lineKo);
+      const want = getSpecies(db, p.want).nameKo;
+      const mine = getSpecies(db, p.give.key).nameKo;
+      const paint = (pick = -1) => {
+        const mon = rs.party[pick];
+        const pair = (a, b) => el('div', { className: 'pk-ppl-row pk-pt-win' }, [a, el('strong', { 'aria-hidden': 'true', text: '▶' }), b]);
+        if (!mon) {
+          w.show(pair(monBox({ key: p.want, level: 1 }, want, '보낼 포켓몬'), monBox({ key: p.give.key, level: 1 }, mine, '받을 포켓몬')),
+            facilityPartyPicker(db, rs, { check: (m, idx) => checkTrade(db, rs, p, idx), onPick: paint }));
+          return;
+        }
+        w.show(pair(monBox(mon, monName(db, mon), `Lv.${mon.level}`), monBox({ key: p.give.key, level: mon.level }, `${p.give.nickname} (${mine})`, `Lv.${mon.level}`)),
+          note('교환은 한 번뿐이고, 보낸 포켓몬은 돌아오지 않아요.'),
+          el('div', { className: 'pk-ppl-act' }, [
+            ptButton('그만두다', { tone: 'quiet', dataset: { pkPeople: 'cancel' }, onClick: () => paint() }),
+            ptButton('교환한다', { tone: 'main', dataset: { pkPeople: 'trade' }, onClick: () => {
+              const res = tradeWith(db, rs, p, pick);
+              if (!res.ok) { w.notice(res.reason, true); return; }
+              w.say(p.afterKo);
+              w.show(el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: 'traded' } }, [monBox(res.mon, res.mon.nickname, `Lv.${res.mon.level}`)]),
+                note(`교환한 포켓몬은 경험치를 1.5배로 받아요. ${withJosa(itemNameKo(db, res.mon.heldItem), '을', '를')} 지니고 왔어요.`));
+              w.notice(`${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`);
+              ctx.persist();
+            } }),
+          ]));
+      };
+      if (!done) paint();
+      return w;
+    },
+
+    press(rs, p) {
+      const res = meetPress(db, rs);
+      const name = res.key ? getSpecies(db, res.key).nameKo : '';
+      const w = window_(rs, p, {
+        asked: `마침 잘 왔어요! 기사에 쓸 사진이 필요해요. 오늘 안에 ${withJosa(name, '을', '를')} 데려와 줄래요?`,
+        wait: `아직이군요. 오늘 안에 ${withJosa(name, '을', '를')} 데려와 주세요. 기다리고 있을게요!`,
+        paid: `그래요, 바로 ${name}! 고마워요, 멋진 기사가 되겠어요! 약속한 사례예요.`,
+        done: '덕분에 좋은 기사를 썼어요! 내일도 부탁할게요.',
+      }[res.state]);
+      if (res.key) w.show(el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: 'wanted', pkKey: res.key } }, [monBox({ key: res.key, level: 1 }, name, res.state === 'paid' ? '고마워요!' : '오늘 찾는 포켓몬')]),
+        res.items.length ? itemRow(res.items) : null);
+      return { ...w, saves: true };
+    },
+
+    level(rs, p) {
+      const res = meetLevelMan(rs, p);
+      const w = window_(rs, p, {
+        wait: `오늘은 레벨 ${res.level}의 포켓몬이 보고 싶구나! 딱 그 레벨이어야 한단다. 데려오면 좋은 것을 주마.`,
+        paid: `오오, 레벨 ${withJosa(`${res.level}`, '이', '가')} 틀림없구나! 훌륭하다! 약속대로 이걸 주마.`,
+        done: '오늘은 아주 만족스러웠단다. 내일은 다른 레벨이 보고 싶어질 게야!',
+      }[res.state]);
+      if (res.state === 'paid') w.show(el('div', { className: 'pk-ppl-row pk-pt-win' }, [monBox(res.mon, monName(db, res.mon), `Lv.${res.mon.level}`)]), itemRow(res.items));
+      return { ...w, saves: true };
+    },
+
+    lottery(rs, p) {
+      const res = drawLottery(rs, trainerNo(getPlayerName(rs), getPlayerGender(rs)));
+      const w = window_(rs, p, {
+        won: `축하합니다! ${res.inBox ? 'PC에 있는' : '함께 있는'} ${monName(db, res.mon || {})}의 번호와 끝 ${res.digits}자리가 맞았어요!`,
+        lost: '아쉽지만 맞는 번호가 없었어요. 내일 또 도전해 주세요!',
+        done: '복권은 하루에 한 번뿐이에요. 내일 또 도전해 주세요!',
+      }[res.state]);
+      w.show(el('div', { className: 'pk-ppl-row pk-pt-win' }, [el('div', {}, [el('small', { text: '오늘의 당첨 번호' }), el('strong', { className: 'pk-ppl-no', dataset: { pkPeople: 'lottery' }, text: res.number })])]),
+        res.items.length ? itemRow(res.items) : note(`끝자리부터 맞은 수 · ${LOTTERY_PRIZES.slice(1).map((slug, i) => `${i + 1}자리 ${itemNameKo(db, slug)}`).join(' / ')}`));
+      return { ...w, saves: true };
+    },
+
+    size(rs, p) {
+      const cm = (mm) => `${(mm / 10).toFixed(1)}cm`;
+      const w = window_(rs, p, '어젯밤 아주 커다란 총어를 보는 꿈을 꿨어! 꿈에서 본 것보다 큰 총어를 보여 주지 않을래?');
+      const paint = (last = null) => w.show(
+        last ? el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: `size-${last.state}` } }, [monBox(last.mon, monName(db, last.mon), cm(last.mm))]) : null,
+        last?.items.length ? itemRow(last.items) : null,
+        note(`지금까지 가장 큰 총어 · ${cm(sizeRecord(rs))}`),
+        facilityPartyPicker(db, rs, {
+          check: (m) => (!m.isEgg && String(m.key) === p.key ? { ok: true, label: '보여 준다' } : { ok: false, label: m.isEgg ? '알이에요' : '총어가 아니에요' }),
+          onPick: (idx) => {
+            const res = measure(rs, p, idx);
+            if (!res.ok) { w.notice(res.reason, true); return; }
+            w.say({ bigger: `${cm(res.mm)}! 꿈에서 본 것보다 커! 정말 굉장해! 고마움의 표시야!`, same: `${cm(res.mm)}… 가장 큰 총어와 똑같네! 아깝다!`, smaller: `${cm(res.mm)}… 흐음, 전에 본 총어가 더 컸어.` }[res.state]);
+            paint(res);
+            if (res.items.length) ctx.persist();
+          },
+        }),
+      );
+      paint();
+      return w;
+    },
+
+    julia(rs, p) {
+      const today = new Date();
+      const done = personState(rs, p, peopleStamp(today)) === 'done';
+      const w = window_(rs, p, done ? '오늘 이야기 정말 재미있었어! 내일도 들려줄 거지?' : `남편은 먼바다에 나간 뱃사람이라 하루가 참 길어. ${JULIA_KO[today.getDay()]}`);
+      const paint = () => w.show(note(`${WEEKDAY[today.getDay()]}요일의 이야기를 함께 들려줄 포켓몬을 골라 주세요.`), facilityPartyPicker(db, rs, {
+        check: (m) => (m.isEgg ? { ok: false, label: '알이에요' } : { ok: true, label: '이야기한다' }),
+        onPick: (idx) => {
+          const res = giveJuliaRibbon(rs, p, idx, { now: today });
+          if (!res.ok) { w.notice(res.reason, true); return; }
+          w.say('정말 멋진 이야기야! 고마워. 이걸 그 포켓몬에게 달아 줘!');
+          showRibbon(w, res.mon, res.ribbon);
+        },
+      }));
+      if (!done) paint();
+      return w;
+    },
+
+    footstep(rs, p) {
+      const w = window_(rs, p, '나는 발자국을 보면 포켓몬의 마음을 알 수 있다네! 어디, 자네 포켓몬을 한 마리 걷게 해 보게.');
+      const paint = () => w.show(facilityPartyPicker(db, rs, {
+        check: (m) => (m.isEgg ? { ok: false, label: '알이에요' } : { ok: true, label: '걷게 한다' }),
+        onPick: (idx) => {
+          const res = readFootstep(rs, idx);
+          if (!res.ok) { w.notice(res.reason, true); return; }
+          const name = monName(db, res.mon);
+          w.say(res.ribbon ? `${name}의 발자국에서 깊은 믿음이 느껴지는군! 이런 발자국은 처음 보네. 이 리본을 달아 주게!` : `흠흠… ${withJosa(name, '은', '는')} 이렇게 말하고 있다네.`);
+          if (res.ribbon) showRibbon(w, res.mon, res.ribbon);
+          else {
+            w.show(el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: `bond-${res.bond}` } }, [monBox(res.mon, name), el('strong', { text: BOND_KO[res.bond] })]),
+              el('div', { className: 'pk-ppl-act' }, [ptButton('다른 포켓몬', { dataset: { pkPeople: 'again' }, onClick: paint })]));
+          }
+        },
+      }));
+      paint();
+      return w;
+    },
+  };
+  KINDS.daily = KINDS.gift;
+
+  function showRibbon(w, mon, ribbon) {
+    w.show(el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: 'ribbon', pkRibbon: ribbon.id } }, [
+      monBox(mon, monName(db, mon)),
+      el('div', {}, [el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-48 * RIBBONS.findIndex((r) => r.id === ribbon.id)}px 0` } }), el('strong', { text: ribbon.nameKo })]),
+    ]));
+    w.notice(`${withJosa(monName(db, mon), '은', '는')} ${withJosa(ribbon.nameKo, '을', '를')} 받았다!`);
+    ctx.persist();
+  }
+
+  /* ------------------------------------------------------------------ choosing whom */
+
+  function talk(p) {
+    ensureStyle();
+    const w = KINDS[p.kind](ctx.rs(), p);
+    ctx.openModal(w.backdrop);
+    if (w.saves) ctx.persist();
+  }
+
+  return {
+    kind: ID,
+    facilities: [ID],
+    quick(rs) {
+      const here = placeHere(rs);
+      const people = here ? peopleAt(db, rs, here.id) : [];
+      if (!people.length || !(rs.party || []).length) return [];
+      const fresh = people.filter((p) => personState(rs, p) === 'new').length;
+      const sub = fresh ? `새 이야기 ${fresh}` : '이야기하기';
+      // A road's quick buttons have one line: what is new stands in the label.
+      return [{ id: ID, label: here.town ? '주민 만나기' : `길에서 만난 사람${fresh ? ` · ${sub}` : ''}`, sub }];
+    },
+    open() {
+      if (ctx.isBusy()) return;
+      const rs = ctx.rs();
+      const here = placeHere(rs);
+      const people = here ? peopleAt(db, rs, here.id) : [];
+      if (people.length < 2) {
+        if (people.length) talk(people[0]);
+        return;
+      }
+      ctx.openModal(renderArrivalChoices(people.map((p) => ({ stageId: p.id, titleKo: `${p.placeKo} · ${p.nameKo}`, noteKo: STATE_KO[personState(rs, p)] })), {
+        title: '누구를 만날까요?',
+        onClose: ctx.closeModal,
+        onPick: (id) => {
+          ctx.closeModal();
+          talk(people.find((p) => p.id === id));
+        },
+      }));
+    },
+  };
+}

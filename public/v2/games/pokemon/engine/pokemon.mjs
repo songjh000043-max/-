@@ -383,8 +383,9 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
     // Whole percents, rounded down once at the end (1.2 × 1.5 as decimals would lose a point).
     const sharePct = !isParticipant ? 50 : sharing ? 100 : 120;
     const eggPct = mon.heldItem === 'lucky-egg' ? 150 : 100;
+    const tradePct = mon.ot ? (mon.ot.foreign ? 170 : 150) : 100; // a traded Pokémon grows faster
 
-    const expGained = mon.level >= 100 ? 0 : Math.max(1, Math.floor((rawBase * sharePct * kindPct * eggPct) / 1e6));
+    const expGained = mon.level >= 100 ? 0 : Math.max(1, Math.floor((rawBase * sharePct * kindPct * eggPct * tradePct) / 1e8));
     const oldLevel = mon.level;
     const oldExp = mon.exp ?? 0;
     const maxExp = expForLevel(species.growthRate, 100, db.rules);

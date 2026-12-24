@@ -2,6 +2,7 @@
 import { evaluatePokedex } from '../engine/story.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
+import { trainerNo } from '../engine/people.mjs';
 import { resortSummary } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import {
@@ -32,13 +33,6 @@ function cardStars(db, rs) {
     [(rs?.battleground?.defeatedIds?.length || 0) >= TRAINER_IDS.length, '승부처 도장 다 모으기'],
     [Boolean(resort?.villa && resort.placed >= resort.total), '별장 가구 다 놓기'],
   ];
-}
-
-/** The save has no trainer ID, so a fixed five-digit one comes from the name and gender. */
-function trainerNo(name, gender) {
-  let h = 7;
-  for (const ch of `${name}|${gender}`) h = (h * 31 + ch.codePointAt(0)) % 65536;
-  return String(h).padStart(5, '0');
 }
 
 /** Silver / gold commemorative print (`none` = not yet); styled by ui/frontier.mjs. */

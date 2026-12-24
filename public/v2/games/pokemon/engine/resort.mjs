@@ -84,13 +84,21 @@ export const GUESTS = Object.freeze([
 const GUEST_BY_ID = new Map(GUESTS.map((g) => [g.id, g]));
 const LUCAS = Object.freeze({ nameKo: '광휘', sprite: 'trainers/lucas_pt.png' });
 
-/** Every ribbon a Pokémon can show. Only the ones with a price are ever stored (`mon.ribbons`). */
+/** Every ribbon a Pokémon can show, in the order of `ui/resort/ribbons.png`. The first two are worked out, the others stored (`mon.ribbons`). */
 export const RIBBONS = Object.freeze([
   { id: 'champion', nameKo: '챔피언 리본', descKo: '함께 포켓몬리그를 제패한 증표' },
   { id: 'effort', nameKo: '노력 리본', descKo: '더는 오르지 않을 만큼 노력한 증표' },
   { id: 'gorgeous', nameKo: '고저스리본', descKo: '화려하고 사치스러운 리본', price: 10000 },
   { id: 'royal', nameKo: '로열리본', descKo: '왕족의 기품이 감도는 리본', price: 100000 },
   { id: 'gorgeous-royal', nameKo: '고저스로열리본', descKo: '세상에서 가장 사치스러운 리본', price: 999999 },
+  { id: 'alert', nameKo: '상쾌리본', descKo: '월요일, 정신이 번쩍 드는 이야기의 추억' },
+  { id: 'shock', nameKo: '두근리본', descKo: '화요일, 가슴이 철렁하는 이야기의 추억' },
+  { id: 'downcast', nameKo: '시무룩리본', descKo: '수요일, 조금 쓸쓸한 이야기의 추억' },
+  { id: 'careless', nameKo: '깜빡리본', descKo: '목요일, 깜빡 실수한 이야기의 추억' },
+  { id: 'relax', nameKo: '개운리본', descKo: '금요일, 피로가 풀리는 이야기의 추억' },
+  { id: 'snooze', nameKo: '쿨쿨리본', descKo: '토요일, 잠이 솔솔 오는 이야기의 추억' },
+  { id: 'smile', nameKo: '방긋리본', descKo: '일요일, 웃음이 나는 이야기의 추억' },
+  { id: 'footprint', nameKo: '발자국리본', descKo: '트레이너와 마음이 통하는 발자국의 증표' },
 ].map(Object.freeze));
 export const RIBBON_SHOP = Object.freeze(RIBBONS.filter((r) => r.price));
 
@@ -293,7 +301,7 @@ const evTotal = (mon) => STAT_KEYS.reduce((sum, k) => sum + (Number(mon?.evs?.[k
 const inHall = (rs, uid) => Boolean(uid) && (Array.isArray(rs?.hallOfFame) ? rs.hallOfFame : [])
   .some((entry) => (Array.isArray(entry) ? entry : entry?.party || []).some((m) => m?.uid === uid));
 
-/** Ribbons of a Pokémon in `RIBBONS` order: earned ones are worked out, bought ones are read. */
+/** Ribbons of a Pokémon in `RIBBONS` order: earned ones are worked out, bought and given ones are read. */
 export function ribbonsOf(rs, mon) {
   if (!mon || mon.isEgg) return [];
   const own = Array.isArray(mon.ribbons) ? mon.ribbons : [];
@@ -310,6 +318,16 @@ export function syndicateEntry(rs, dev = false) {
   const count = ribbons + prints;
   const lock = resortLock(rs, dev);
   return { ok: dev || (!lock && count >= 1), count, ribbons, prints, reason: lock || (count || dev ? '' : '리본이 하나도 없어요.') };
+}
+
+/** Puts an unsold ribbon on a party Pokémon: `{ ok, mon, ribbon }`. */
+export function giveRibbon(rs, partyIdx, id) {
+  const ribbon = RIBBONS.find((r) => r.id === id);
+  const mon = rs?.party?.[partyIdx];
+  if (!ribbon || !mon || mon.isEgg) return no('리본을 달아 줄 포켓몬을 골라 주세요.');
+  if (normalizeRibbons(mon.ribbons).includes(id)) return no('이미 달고 있는 리본이에요.');
+  mon.ribbons = [...normalizeRibbons(mon.ribbons), id];
+  return { ok: true, mon, ribbon };
 }
 
 export function buyRibbon(rs, partyIdx, id, { dev = false } = {}) {

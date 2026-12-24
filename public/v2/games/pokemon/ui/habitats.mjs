@@ -2,6 +2,8 @@ import { roamersOf, STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
+import { withJosa } from '../engine/josa.mjs';
+import { placeNameOf } from '../engine/people.mjs';
 import { SAFARI_PLACE, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
 import { MAIN_SPOT, partsOf, spotOf, spotsOf, wildPool } from '../engine/wild.mjs';
 import { DAY_PARTS } from '../engine/clock.mjs';
@@ -128,6 +130,9 @@ function buildIndex(db) {
 
   for (const gift of db.world?.gifts || []) {
     add(gift.key, `선물 · ${gift.placeKo} ${gift.giverKo} (${gift.egg ? '알' : `Lv.${gift.level}`})`);
+  }
+  for (const p of db.world?.people || []) {
+    if (p.kind === 'trade') add(p.give.key, `교환 · ${placeNameOf(db, p)} ${withJosa(p.nameKo, '이', '가')} ${withJosa(species[p.want].nameKo, '과', '와')} 바꿔 줘요`);
   }
   for (const form of ROTOM_FORMS) {
     if (form.move) add(form.key, `폼 체인지 · 영원시티 로토무의 방 (${form.appliance})`);

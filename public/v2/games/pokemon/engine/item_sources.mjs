@@ -8,6 +8,7 @@ import { GRACIDEA } from './gifts.mjs';
 import { HONEY_PRICE } from './honey.mjs';
 import { withJosa } from './josa.mjs';
 import { machineCatalog, TM_PRICE } from './machines.mjs';
+import { peopleItemLines } from './people.mjs';
 import { GUESTS, RESORT_PLACE } from './resort.mjs';
 import { BONUS_HIDDEN_ITEMS, getStage, MART_BONUS } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES } from './underground.mjs';
@@ -134,6 +135,7 @@ function buildIndex(db) {
   add(EXPLORER_KIT, `${townOf('underground_man')} 지하 아저씨가 줘요`);
   for (const { slug, qty } of MEISTER_GIFT) add(slug, `${placeOf('bz_route_226')} 마이스터의 집에 처음 찾아가면 줘요${many(qty)}`);
   add(MEISTER_TRADE.heldItem, `마이스터와 교환한 ${withJosa(db.pokedex.species[MEISTER_TRADE.give]?.nameKo, '이', '가')} 지니고 있어요`);
+  for (const [slug, line] of peopleItemLines(db)) add(slug, line);
   for (const g of GUESTS) {
     if (Array.isArray(g.gift)) add(g.gift[0], `${RESORT_PLACE} 별장에 놀러 온 ${g.id === 'partner' ? g.roleKo : g.nameKo}의 선물${many(g.gift[1])}`);
   }

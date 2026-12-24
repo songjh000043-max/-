@@ -57,6 +57,7 @@ export function tradeWithMeister(db, rs, idx) {
     heldItem: db.items?.[MEISTER_TRADE.heldItem] ? MEISTER_TRADE.heldItem : null,
     metLocation: '226번수로 마이스터의 집',
   });
+  mon.ot = { name: '마이스터', no: '53277', foreign: true }; // from a far country: 1.7 times the experience
   if (gave.heldItem) {
     if (!rs.bag) rs.bag = {};
     rs.bag[gave.heldItem] = (rs.bag[gave.heldItem] || 0) + 1;

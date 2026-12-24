@@ -349,7 +349,7 @@ export function createResortFeature(ctx) {
 
   function ribbonPic(id, k = 1) {
     const at = RIBBONS.findIndex((r) => r.id === id);
-    return el('span', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-28 * at * k}px 0`, width: `${28 * k}px`, height: `${32 * k}px`, backgroundSize: `${28 * RIBBONS.length * k}px ${32 * k}px` } });
+    return el('span', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-32 * at * k}px 0`, width: `${32 * k}px`, height: `${32 * k}px`, backgroundSize: `${32 * RIBBONS.length * k}px ${32 * k}px` } });
   }
 
   function closedSyndicate(entry) {

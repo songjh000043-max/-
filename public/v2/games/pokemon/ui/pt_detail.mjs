@@ -391,9 +391,9 @@ export function renderPokemonDetail(db, regionState, mon, {
           mon.mint ? el('small', { text: `민트 효과 · 원래 성격 ${getNatureObj(db, mon.nature)?.name_ko || '-'}` }) : null,
         ]),
         fact('친밀도', [el('strong', { text: `${happy} / 255` })]),
-        fact('만난 곳', [el('strong', { text: `${mon.metLocation || regionNameKo(mon.originRegion || rs?.regionId || 'sinnoh')}${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}` })]),
-        ribbons.length ? fact('리본', [el('div', { className: 'pk-ribbons' }, ribbons.map((r) => el('span', { className: 'pk-mdv-ribbon', title: r.descKo, dataset: { pkRibbonBadge: r.id } }, [
-          el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-28 * RIBBONS.indexOf(r)}px 0` } }), r.nameKo,
+        fact('만난 곳', [el('strong', { text: `${mon.metLocation || regionNameKo(mon.originRegion || rs?.regionId || 'sinnoh')}${mon.metLevel ? ` (Lv.${mon.metLevel})` : ''}` }), mon.ot ? el('small', { dataset: { pkDetail: 'ot' }, text: `어버이 ${mon.ot.name}` }) : null]),
+        ribbons.length ? fact('리본', [el('div', { className: 'pk-ribbons' }, ribbons.map((r) => el('span', { className: 'pk-mdv-ribbon', title: `${r.nameKo} · ${r.descKo}`, 'aria-label': r.nameKo, dataset: { pkRibbonBadge: r.id } }, [
+          el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-32 * RIBBONS.indexOf(r)}px 0` } }), ribbons.length > 3 ? null : r.nameKo,
         ])))], { dataset: { pkDetail: 'ribbons' } }) : null,
       ]),
       heldBox,

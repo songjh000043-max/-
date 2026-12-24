@@ -528,7 +528,7 @@ const MENU_CSS = `
   .game-host[data-game="pokemon"] .pk-item-actions { width: 100%; justify-content: flex-end; }
 }
 .game-host[data-game="pokemon"] .pk-ribbon {
-  display: inline-block; flex: none; width: 21px; height: 24px; background: url("${ASSETS_BASE}ui/resort/ribbons.png") 0 0 / 105px 24px no-repeat;
+  display: inline-block; flex: none; width: 24px; height: 24px; background: url("${ASSETS_BASE}ui/resort/ribbons.png") 0 0 / 312px 24px no-repeat;
 }
 .game-host[data-game="pokemon"] .pk-ribbons { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 `;

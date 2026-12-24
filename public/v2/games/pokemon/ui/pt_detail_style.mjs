@@ -134,7 +134,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
 .game-host[data-game="pokemon"] .pk-mdv-types { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .game-host[data-game="pokemon"] .pk-mdv-exp > .pk-pt-gauge { margin: 5px 8px 7px; }
 .game-host[data-game="pokemon"] .pk-mdv-ribbon { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
-.game-host[data-game="pokemon"] .pk-mdv-ribbon > .pk-ribbon { width: 28px; height: 32px; background-size: 140px 32px; image-rendering: pixelated; }
+.game-host[data-game="pokemon"] .pk-mdv-ribbon > .pk-ribbon { width: 32px; height: 32px; background-size: 416px 32px; image-rendering: pixelated; }
 
 /* Held item */
 .game-host[data-game="pokemon"] .pk-mdv-held { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 8px; }
