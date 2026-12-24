@@ -1,5 +1,6 @@
 /** Amity Square north of Hearthome: pick a cute Pokémon, walk it past the five spots (engine/amity.mjs). */
 import { amityBlock, amitySpots, walkAmity } from '../engine/amity.mjs';
+import { timedArt } from '../engine/clock.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { assetUrl, el, facilityPartyPicker, facilityShell, getItem, getSpecies, itemImg, monSprite } from './menus.mjs';
@@ -15,7 +16,7 @@ function ensureStyle() {
   style.id = 'pk-amity-style';
   style.textContent = `
 ${R} .pk-amity { display: grid; gap: 8px; min-width: 0; }
-${R} .pk-amity-field { position: relative; height: 192px; overflow: hidden; border: 4px solid #283038; background: url("${assetUrl('bg/plain_day.png')}") 50% 50% / cover; image-rendering: pixelated; }
+${R} .pk-amity-field { position: relative; height: 192px; overflow: hidden; border: 4px solid #283038; background: 50% 50% / cover; image-rendering: pixelated; }
 ${R} .pk-amity-spot { position: absolute; bottom: 14px; width: 40px; height: 40px; margin-left: -20px; display: grid; place-items: end center; }
 ${R} .pk-amity-spot::before { content: ""; position: absolute; inset: auto 0 0; height: 8px; background: #5a9c3a; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); }
 ${R} .pk-amity-spot > img { position: relative; width: 24px; height: 24px; }
@@ -69,7 +70,7 @@ export function createAmityFeature(ctx) {
     function paintWalk() {
       const spots = amitySpots(db, rs);
       const sprite = el('div', { className: 'pk-amity-mon', style: { left: `${spots.find((s) => s.id === at).x}%` } }, [monSprite(db, mon, 'front', 96)]);
-      const field = el('div', { className: 'pk-amity-field', 'aria-hidden': 'true' }, [
+      const field = el('div', { className: 'pk-amity-field', 'aria-hidden': 'true', style: { backgroundImage: `url("${assetUrl(timedArt('bg/plain_day.png'))}")` } }, [
         ...spots.map((s) => el('span', { className: 'pk-amity-spot', style: { left: `${s.x}%` } }, [s.left ? itemImg(getItem(db, 'poke-ball'), 24) : null])),
         sprite,
         found ? el('span', { className: 'pk-amity-found' }, [found.slug.startsWith('tm-') ? discIcon(db.moves[found.slug.slice(3)].type) : itemImg(getItem(db, found.slug), 40)]) : null,

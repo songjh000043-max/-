@@ -9,6 +9,7 @@ import {
   getTrainerSprite as trainerSpriteFn,
   STATUS_LABELS,
 } from './assets.mjs';
+import { timedScene } from '../engine/clock.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo, locateOnSinnohMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
@@ -1573,6 +1574,13 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
+  /** Backdrop and pads in the light of the hour (a battle keeps the ones it began with: `setBackdrop`). */
+  const sceneNow = ({ bg, enemyGround, playerGround } = {}) => timedScene({
+    bg: bg || DEFAULT_BG,
+    enemyGround: enemyGround || DEFAULT_ENEMY_GROUND,
+    playerGround: playerGround || DEFAULT_PLAYER_GROUND,
+  });
+
   /** Backdrop + pads; a change on screen cross-fades (old backdrop away once the new one is decoded). */
   function setBackdrop(opts = {}) {
     const nextBg = opts.bg || DEFAULT_BG;
@@ -1739,7 +1747,10 @@ export function createStageUI(host, callbacks = {}) {
   } = {}) {
     // `cancelAnimations()` runs right before the DOM changes: a fade-out snapshot taken after it
     // would show a fainted / caught Pokémon again (it clears those classes).
-    const nextBg = bg || lastBg || DEFAULT_BG;
+    const scene = sceneNow({
+      bg: bg || lastBg, enemyGround: enemyGround || lastEnemyGround, playerGround: playerGround || lastPlayerGround,
+    });
+    const nextBg = scene.bg;
     const caption = typeof sceneCut === 'string' ? sceneCut.trim() : '';
     const isNewLine = Boolean(sceneKey) && sceneKey !== lastSceneKey;
     const bgChanged = Boolean(sceneKey) && Boolean(lastSceneKey) && Boolean(lastBg) && nextBg !== lastBg;
@@ -1773,11 +1784,7 @@ export function createStageUI(host, callbacks = {}) {
       playerActor.hidden = true;
 
       if (bg || enemyGround || playerGround) {
-        setBackdrop({
-          bg: nextBg,
-          enemyGround: enemyGround || lastEnemyGround || DEFAULT_ENEMY_GROUND,
-          playerGround: playerGround || lastPlayerGround || DEFAULT_PLAYER_GROUND,
-        });
+        setBackdrop(scene);
       }
 
       enemyActor.hidden = !spriteStr;
@@ -1939,7 +1946,7 @@ export function createStageUI(host, callbacks = {}) {
       townHere.hidden = true;
       townPlayer.hidden = true;
     }
-    if (!rel && !lastBg) setBackdrop({});
+    if (!rel && !lastBg) setBackdrop(sceneNow());
 
     townName.textContent = nameKo || '';
     townSub.textContent = subtitleKo || '';
@@ -2548,7 +2555,7 @@ export function createStageUI(host, callbacks = {}) {
     stageEl,
     controlsSlot,
     updateHeader,
-    setBackdrop,
+    setBackdrop: (opts) => setBackdrop(sceneNow(opts)),
     showSpeaker,
     showTownScene,
     setRoadTrainers,

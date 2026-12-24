@@ -232,7 +232,9 @@ export function getSpritePose(relPathOrUrl) {
 /** Geometry of an enemy pad PNG: `{ w, h, centerYRatio, opaqueTopRatio, opaqueBottomRatio, empty? }`. */
 export function getEnemyBaseMeta(relPathOrUrl) {
   const key = normalizeAssetRel(relPathOrUrl);
-  const meta = spriteMetrics?._meta?.enemyBase?.[key];
+  // The evening and night pads are the day pad in another light.
+  const table = spriteMetrics?._meta?.enemyBase;
+  const meta = table?.[key] || table?.[key.replace(/_(evening|night)\.png$/, '_day.png')];
   return meta ? { ...DEFAULT_ENEMY_BASE_META, ...meta } : { ...DEFAULT_ENEMY_BASE_META };
 }
 

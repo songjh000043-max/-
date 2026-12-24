@@ -5,6 +5,7 @@
  */
 
 import { computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
+import { isDarkBattle } from './clock.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
 import {
   createMon,
@@ -156,7 +157,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
 function catchChance(db, battle, target, slug) {
   let bonus = db.items?.[slug]?.ballBonus ?? 1;
   if (slug === 'quick-ball') bonus = battle.turn === 1 ? 5 : 1;
-  if (slug === 'dusk-ball') bonus = /cave|distortion|night/i.test(battle.bg || '') ? 3 : 1;
+  if (slug === 'dusk-ball') bonus = isDarkBattle(battle) ? 3 : 1;
   const status = ['slp', 'frz'].includes(target.status) ? 2.5 : target.status ? 1.5 : 1;
   const rate = speciesOf(db, target)?.captureRate ?? 45;
   const a = (1 - (2 * hpRatio(target)) / 3) * rate * bonus * status;

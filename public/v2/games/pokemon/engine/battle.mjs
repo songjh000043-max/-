@@ -4,6 +4,7 @@
  */
 
 import { arceusLock, calcStats, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
+import { isDarkBattle, isNight, timedScene } from './clock.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
 import {
   EV_STAT_MAX,
@@ -3857,7 +3858,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
       case 'great-ball': ballBonus = 1.5; break;
       case 'ultra-ball': ballBonus = 2.0; break;
       case 'quick-ball': ballBonus = battle.turn === 1 ? 5.0 : 1.0; break;
-      case 'dusk-ball': ballBonus = battle.bg && /cave|distortion|night/i.test(battle.bg) ? 3.0 : 1.0; break;
+      case 'dusk-ball': ballBonus = isDarkBattle(battle) ? 3.0 : 1.0; break;
       case 'net-ball': ballBonus = targetTypes.some((t) => t === 'water' || t === 'bug') ? 3.5 : 1.0; break;
       case 'dive-ball': ballBonus = /water/i.test(`${battle.bg} ${battle.enemyGround}`) ? 3.5 : 1.0; break;
       case 'nest-ball': ballBonus = target.level < 30 ? Math.max(1, (41 - target.level) / 10) : 1.0; break;
@@ -4273,9 +4274,9 @@ export function createBattle(db, opts = {}) {
   const battle = {
     kind,
     stageId,
-    bg,
-    enemyGround,
-    playerGround,
+    // Fixed at the start: the light does not change in the middle of a battle.
+    ...timedScene({ bg, enemyGround, playerGround }),
+    night: isNight(),
     enemyTrainer: enemyTrainer ? clone(enemyTrainer) : null,
     playerSide: createSideState(playerTeam, pActiveIdx),
     enemySide: createSideState(enemyTeam, 0),

@@ -4,6 +4,7 @@
  * Received ids are kept in `rs.giftsClaimed`.
  */
 
+import { DAYTIME_KO, hourNow, isNight } from './clock.mjs';
 import { makeGiftEgg } from './daycare.mjs';
 import { withJosa } from './josa.mjs';
 import { calcStats, statNature, createMon, learnOrReplaceMove } from './pokemon.mjs';
@@ -108,22 +109,30 @@ export function changeRotomForm(db, rs, mon, toKey, replaceIdx = null) {
   return { ok: true, mon, msg: form.move ? `로토무가 ${withJosa(form.appliance, '으로', '로')} 들어가 ${withJosa(to.formKo, '이', '가')} 되었다!` : '로토무가 원래 모습으로 돌아왔다!' };
 }
 
-const isDaytime = (hour) => hour >= 4 && hour < 20;
-
 /** Why the Gracidea cannot be used on `mon` right now ('' = it can). Sky Forme always turns back. */
-export function gracideaBlock(mon, hour = new Date().getHours()) {
+export function gracideaBlock(mon, hour = hourNow()) {
   if (!isShaymin(mon)) return '사용 불가';
   if (!(mon.hp > 0)) return '기절함';
   if (mon.key === 'shaymin-sky') return '';
   if (mon.status === 'frz') return '얼어 있어요';
-  return isDaytime(hour) ? '' : '낮(04~20시)에만 쓸 수 있어요';
+  return isNight(hour) ? `낮(${DAYTIME_KO})에만 쓸 수 있어요` : '';
 }
 
-export function useGracidea(db, rs, mon, hour = new Date().getHours()) {
+export function useGracidea(db, rs, mon, hour = hourNow()) {
   const reason = gracideaBlock(mon, hour);
   if (reason) return { ok: false, msg: reason === '사용 불가' ? '써도 효과가 없어요.' : reason };
   const to = changeForm(db, rs, mon, mon.key === 'shaymin-sky' ? '492' : 'shaymin-sky');
   return { ok: true, msg: `쉐이미가 ${withJosa(to.formKo, '으로', '로')} 모습을 바꿨다!` };
+}
+
+/** Night: every Sky Forme Shaymin of the party turns back. Returns one line for each. */
+export function endSkyForme(db, rs, hour = hourNow()) {
+  if (!isNight(hour)) return [];
+  return (rs?.party || []).filter((mon) => isShaymin(mon) && mon.key === 'shaymin-sky').map((mon) => {
+    const own = mon.nickname && mon.nickname !== speciesOf(db, mon.key).nameKo;
+    const name = withJosa(own ? mon.nickname : speciesOf(db, '492').nameKo, '이', '가');
+    return `밤이 되어 ${name} ${withJosa(changeForm(db, rs, mon, '492').formKo || '랜드폼', '으로', '로')} 돌아갔다!`;
+  });
 }
 
 export const GRACIDEA = 'gracidea';
