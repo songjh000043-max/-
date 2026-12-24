@@ -93,10 +93,10 @@ export function beatenTrainers(db, rs, where, now = Date.now()) {
 /** What raises the Vs. Seeker: getting it, Celestic Town, Spear Pillar, the Hall of Fame, Charon behind bars. */
 const SEEKER_STEPS = Object.freeze([
   { whenKo: '배틀서처를 받으면', ok: (rs) => rs?.bag?.['vs-seeker'] > 0 },
-  { whenKo: '봉신마을에 도착하면', ok: (rs) => done(rs, 'ch08_celestic_town') || rs?.stageId === 'ch08_celestic_town' },
-  { whenKo: '창기둥에서 갤럭시단을 막으면', ok: (rs) => done(rs, 'ch13_spear_pillar') },
-  { whenKo: '전당등록을 하면', ok: (rs) => rs?.championCleared === true },
-  { whenKo: '하드마운틴 사건을 끝내면', ok: (rs) => done(rs, 'pg_stark_mountain') },
+  { whenKo: '봉신마을에 가면', ok: (rs) => done(rs, 'ch08_celestic_town') || rs?.stageId === 'ch08_celestic_town' },
+  { whenKo: '창기둥을 지나면', ok: (rs) => done(rs, 'ch13_spear_pillar') },
+  { whenKo: '전당등록하면', ok: (rs) => rs?.championCleared === true },
+  { whenKo: '하드마운틴을 지키면', ok: (rs) => done(rs, 'pg_stark_mountain') },
 ]);
 
 /** 0 = no Vs. Seeker yet, 1–5 = how strong the teams of a rematch can get. */
@@ -109,7 +109,7 @@ export function seekerLevel(rs) {
 export function seekerTextKo(rs) {
   const level = seekerLevel(rs);
   const next = SEEKER_STEPS[level];
-  return `이곳에서 이긴 트레이너와 다시 겨뤄요. 지금 ${level}단계${next ? ` · ${next.whenKo} ${level + 1}단계` : ''}`;
+  return `이긴 트레이너와 다시 겨뤄요. 지금 ${level}단계${next ? ` · ${next.whenKo} ${level + 1}단계` : ''}`;
 }
 
 /**

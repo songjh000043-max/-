@@ -204,7 +204,7 @@ test('이야기 안내와 스피드 모드는 새 도로로 끌려가지 않는�
   for (const id of ['pg_fight_area', ...Object.keys(NAMES)]) {
     const rs = start(id, { completedStages: [...upToChampion, 'pg_fight_area', id], stageProgress: done });
     const guide = journeyGuide(db, rs, story.getStageProgressSummary(db, rs));
-    expect(guide, id).toMatch(/^타운맵의 \? 표시를 눌러 .+ 가서 소문을 확인하세요$/);
+    expect(guide, id).toMatch(/^타운맵의 \? 표시를 눌러 .+ 가서 소문을 확인하세요( · 이 길에 아직 만나지 않은 트레이너가 [1-9]\d*명 있어요)?$/);
     for (const name of Object.values(NAMES)) expect(guide).not.toContain(name);
     expect(story.getLegendLeads(db, w, rs).some((l) => NAMES[l.stageId])).toBe(false);
   }
