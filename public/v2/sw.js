@@ -3,6 +3,10 @@ self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addA
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('dc2-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
  const app=u.origin===location.origin&&u.pathname.startsWith('/v2/'),firebase=u.origin==='https://www.gstatic.com'&&u.pathname.startsWith('/firebasejs/11.10.0/'),config=u.origin===location.origin&&u.pathname==='/__/firebase/init.json';if(!app&&!firebase&&!config)return;
- if(r.mode==='navigate'||config||(app&&/\.(?:mjs|css)$/.test(u.pathname)&&!u.pathname.includes('/vendor/'))){e.respondWith(fetch(r).then(x=>{if(x.ok){const cp=x.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return x}).catch(()=>caches.match(r,{ignoreSearch:/\.(?:mjs|css)$/.test(u.pathname)}).then(x=>x||(app?caches.match('./index.html'):Response.error()))));return}
+ if(r.mode==='navigate'||config||(app&&/\.(?:mjs|css)$/.test(u.pathname)&&!u.pathname.includes('/vendor/'))){
+  // The newest from the network; a phone on a stuck connection (no answer, no error) used to wait for ever — after 8 s the copy on the device is used (2026-12-24)
+  const kept=()=>caches.match(r,{ignoreSearch:/\.(?:mjs|css)$/.test(u.pathname)}),net=fetch(r).then(x=>{if(x.ok){const cp=x.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return x});
+  const slow=new Promise(ok=>setTimeout(()=>kept().then(x=>x&&ok(x)).catch(()=>{}),8000));
+  e.respondWith(Promise.race([net.catch(()=>kept().then(x=>x||(app?caches.match('./index.html'):Response.error()))),slow]));return}
  e.respondWith(caches.match(r).then(x=>x||fetch(r).then(y=>{if(y.ok){const cp=y.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return y})))
 });

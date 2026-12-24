@@ -2143,6 +2143,28 @@ test('불러오는 동안 학습: answers survive a reload in the middle of the 
  await expect.poll(async()=>{const r=await idb(K);return JSON.stringify([r?.ratings?.b1,r?.ratings?.b3])}).toBe(JSON.stringify(['known','missed']));
  await expect.poll(()=>idb(K+':boot-pending')).toBe(null);
 });
+test('불러오는 동안 학습: the offer comes from the text of this device\'s copy alone; the picked deck\'s photos follow, and a photo not read yet never reaches the saved library (2026-12-24)',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);const K='v2:account:sim',px='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',hex=n=>String(n).padStart(64,'0');
+ const deck=(id,name)=>({id,name,folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false}}),card=(id,deckId,q,p)=>({id,deckId,type:'text',front:q,back:'답 '+q,frontMedia:[hex(p)],backMedia:[]});
+ const local={schema:2,folders:[],decks:[deck('bd','기다림 덱'),deck('other','다른 덱')],cards:[card('b1','bd','하나',1),card('b2','bd','둘',2),card('o1','other','기타',3)],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'},__mediaKeys:[hex(1),hex(2),hex(3)]};
+ // the device's copy as it is stored: the text in one entry, each photo in its own; the sign-in never answers on this page (the preview host has none)
+ await page.evaluate(([s,k,px,keys])=>new Promise((ok,no)=>{localStorage.setItem('dc-last-account',k);localStorage.setItem('dc-boot-deck','bd');const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const t=r.result.transaction('data','readwrite'),os=t.objectStore('data');os.put({state:s,base:{kind:'v2',revision:1,manifest:null},dirty:false,version:1},k);for(const m of keys)os.put({data:px},'m:'+m);t.oncomplete=ok;t.onabort=no}}),[local,K,px,local.__mediaKeys]);
+ await page.evaluate(k=>window.__dcBootSim.early(k),K);
+ await page.locator('.boot-state [data-boot-study="bd"]').click();await expect(page.locator('.active-study')).toContainText('하나');
+ await expect.poll(()=>page.locator('.active-study img[src^="data:image/png"]').count()).toBeGreaterThan(0);
+ await page.keyboard.press('KeyW');await page.keyboard.press('KeyR');await expect(page.locator('.active-study')).toContainText('둘');
+ const full=structuredClone(local);delete full.__mediaKeys;for(const m of [1,2,3])full.media[hex(m)]={data:px};
+ await page.evaluate(([s,k])=>window.__dcBootSim.finish(s,k),[full,K]);await expect(page.locator('.active-study')).toContainText('둘');
+ const saved=()=>page.evaluate(k=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const os=r.result.transaction('data').objectStore('data'),g=os.get(k),all=os.getAll(IDBKeyRange.bound('m:','m;'));all.onsuccess=()=>ok({b1:g.result?.ratings?.b1,photos:g.result?.__mediaKeys?.length,whole:all.result.length===3&&all.result.every(x=>typeof x.data==='string'&&!x.cold)})}}),K);
+ await expect.poll(saved).toEqual({b1:'known',photos:3,whole:true});
+});
+test('접속: a loading screen where nothing moves says so after 12 s, with 다시 연결하기 (2026-12-24)',async({page})=>{
+ await page.clock.install();await open(page);
+ await page.evaluate(()=>window.__dcBootSim.start({decks:null}));await expect(page.locator('.boot-state')).toBeVisible();await expect(page.locator('.boot-help')).toHaveCount(0);
+ await page.evaluate(()=>window.__dcBootSim.watch());await page.clock.runFor(9000);await expect(page.locator('.boot-help')).toHaveCount(0);
+ await page.clock.runFor(6000);await expect(page.locator('.boot-help button')).toHaveText('다시 연결하기');
+ await page.evaluate(()=>window.__dcBootSim.progress(12));await page.clock.runFor(1500);await expect(page.locator('.boot-help')).toHaveCount(0); // it moved again
+});
 test('불러오는 동안 학습: a download that hits a wall while studying asks on top of the card — the study is not thrown back to the loading screen (2026-12-21)',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);
  const local={schema:2,folders:[],decks:[{id:'bd',name:'기다림 덱',folderId:null,color:'none',description:''}],cards:[{id:'b1',deckId:'bd',type:'text',front:'하나',back:'1',frontMedia:[],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{}};
