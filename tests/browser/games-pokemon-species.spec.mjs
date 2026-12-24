@@ -1,4 +1,4 @@
-/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종, 전국도감 뒤 대습초원의 10종, 떠도는 새와 레지 6종. 데이터·그림·진화·새 특성과 기술의 효과. */
+/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종, 전국도감 뒤 대습초원의 10종, 떠도는 새와 레지 6종, 화석에서 되살리는 9종. 데이터·그림·진화·새 특성과 기술의 효과. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, computeDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -27,13 +27,14 @@ const RADAR = `
   마크탕 하리뭉 에나비 델케티 가보리 갱도라 보스로라 썬더라이 썬더볼트 코터스 피그점프 피그킹 얼루기 오뚝군 점토도리 마자 아공이 쉘곤 보만다 메탕 메탕구 메타그로스`.trim().split(/\s+/);
 const MARSH = '파라스 파라섹트 아라리 나시 캥카 버섯꼬 버섯모 꼴깍몬 꿀꺽몬 켈리몬'.split(' ');
 const LEGENDS = '프리져 썬더 파이어 레지락 레지아이스 레지스틸'.split(' ');
-const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS];
+const FOSSIL = '암나이트 암스타 투구 투구푸스 프테라 릴링 릴리요 아노딥스 아말도'.split(' ');
+const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL];
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
 test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
   expect([NEW.length, RADAR.length]).toEqual([70, 93]);
   expect(ADDED.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(414);
+  expect(Object.keys(species)).toHaveLength(423);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   // Only some species hold something in the wild or have a Platinum tutor move.
   const OWN = ['heldItems', 'ptTutor'];
@@ -496,7 +497,7 @@ test('화면: 새 종의 앞·뒤·아이콘이 모두 그려지고 전국도감
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(405) // 다른 모습은 한 줄 안의 '모습' 칸에 모인다;
+  expect(out.rows).toBe(414); // 다른 모습은 한 줄 안의 '모습' 칸에 모인다
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
-import { restoreFossil, getStageGates } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { FOSSIL_SPECIES, restoreFossil, getStageGates } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import * as ug from '../../public/v2/games/pokemon/engine/underground.mjs';
 
@@ -20,18 +20,21 @@ const wallOf = (items, { rocks = [], depth = 1, crack = 0 } = {}) => ({
 });
 const at = (x, y) => y * ug.WALL_COLS + x;
 
+/** Players of each weight column: an odd and an even trainer number, before and after the National Dex. */
+const [ODD, EVEN] = [0, 1].map((column) => ['빛나', '지우'].find((playerName) => ug.wallColumn({ playerName }) === column));
+
 test('벽: 2~4개 보물이 겹치지 않게 묻히고, 가중치대로 나오며, 도구가 모두 있다', () => {
   for (const id of Object.keys(ug.TREASURES)) if (!ug.TREASURES[id].sphere) expect(db.items[id], id).toBeTruthy();
   expect(Object.keys(ug.TREASURES).filter((id) => id.endsWith('-plate'))).toHaveLength(17);
   const rng = seeded(20261223);
-  const rs = fresh();
+  const players = [ODD, EVEN].map((playerName) => fresh({ playerName, nationalDex: true }));
   const seen = {};
   const counts = {};
   const rocks = {};
   const N = 3000;
   let total = 0;
   for (let i = 0; i < N; i += 1) {
-    const wall = ug.createWall(db, rs, { rng });
+    const wall = ug.createWall(db, players[i % 2], { rng });
     counts[wall.items.length] = (counts[wall.items.length] || 0) + 1;
     rocks[wall.rocks.length] = (rocks[wall.rocks.length] || 0) + 1;
     const cells = [...wall.items, ...wall.rocks].flatMap((p) => ug.pieceCells(p).map((q) => q.c));
@@ -49,11 +52,65 @@ test('벽: 2~4개 보물이 겹치지 않게 묻히고, 가중치대로 나오�
   expect(Object.keys(seen).sort()).toEqual(Object.keys(ug.TREASURES).sort());
   const share = (f) => Object.keys(seen).filter(f).reduce((n, id) => n + seen[id], 0) / total;
   const spheres = share((id) => ug.TREASURES[id].sphere);
-  expect(spheres).toBeGreaterThan(0.38);
-  expect(spheres).toBeLessThan(0.56);
+  // 원작 표: 전국도감 뒤에는 보물 열에 여섯이 구슬이다.
+  expect(spheres).toBeGreaterThan(0.55);
+  expect(spheres).toBeLessThan(0.7);
   expect(seen['heart-scale']).toBeGreaterThan(seen['skull-fossil'] * 2);
   expect(share((id) => id.endsWith('-fossil'))).toBeGreaterThan(0.02);
   expect(share((id) => ug.TREASURES[id].rare)).toBeLessThan(0.15);
+});
+
+test('원작 표: 트레이너 번호의 홀짝과 전국도감에 따라 나오는 보물이 다르고, 놓이는 방향도 정해져 있다', () => {
+  expect([ODD, EVEN].every(Boolean)).toBe(true);
+  expect(ug.wallColumn({ playerName: ODD, nationalDex: true })).toBe(2);
+  expect(ug.wallColumn({ playerName: EVEN, nationalDex: true })).toBe(3);
+  // Platinum: [홀수, 짝수, 홀수+전국도감, 짝수+전국도감]
+  const weights = {
+    'red-s': [167, 194, 110, 164], 'blue-s': [194, 167, 150, 124], 'green-l': [75, 75, 53, 53], 'heart-scale': [33, 33, 30, 30],
+    'skull-fossil': [25, 0, 12, 0], 'armor-fossil': [0, 25, 0, 12], 'helix-fossil': [0, 0, 12, 4], 'dome-fossil': [0, 0, 1, 13],
+    'claw-fossil': [0, 0, 12, 4], 'root-fossil': [0, 0, 4, 12], 'old-amber': [0, 0, 5, 5], 'odd-keystone': [0, 0, 2, 2],
+    'fire-stone': [4, 1, 30, 5], 'water-stone': [1, 4, 5, 30], 'icy-rock': [2, 1, 11, 5], 'damp-rock': [1, 2, 5, 11], 'flame-plate': [1, 1, 1, 1],
+  };
+  for (const [id, w] of Object.entries(weights)) expect(ug.TREASURES[id].w, id).toEqual(w);
+  const rng = seeded(412);
+  const N = 2500;
+  [[ODD, false], [EVEN, false], [ODD, true], [EVEN, true]].forEach(([playerName, nationalDex], column) => {
+    const rs = fresh({ playerName, nationalDex });
+    const seen = {};
+    const rocks = new Set();
+    for (let i = 0; i < N; i += 1) {
+      const wall = ug.createWall(db, rs, { rng });
+      for (const p of wall.items) {
+        seen[p.id] = (seen[p.id] || 0) + 1;
+        expect(ug.TREASURES[p.id].rots, p.id).toContain(p.rot);
+      }
+      for (const p of wall.rocks) {
+        rocks.add(p.id);
+        expect(ug.HARD_ROCKS[p.id].rots, p.id).toContain(p.rot);
+      }
+    }
+    for (const [id, t] of Object.entries(ug.TREASURES)) if (!t.w[column]) expect(seen[id], `${id} ${column}`).toBeUndefined();
+    // 많이 나오는 구슬은 표의 비율을 따른다.
+    const ratio = seen['red-s'] / seen['blue-s'];
+    const want = ug.TREASURES['red-s'].w[column] / ug.TREASURES['blue-s'].w[column];
+    expect(Math.abs(ratio / want - 1), `${column}`).toBeLessThan(0.2);
+    expect([...rocks].sort()).toEqual(Object.keys(ug.HARD_ROCKS).sort());
+  });
+});
+
+test('조각 모양: 벽 안에 들어가고, 돌려도 칸 수가 같으며, 단단한 바위는 원작의 일곱 모양이다', () => {
+  expect(Object.keys(ug.HARD_ROCKS)).toHaveLength(7);
+  for (const [id, t] of [...Object.entries(ug.TREASURES), ...Object.entries(ug.HARD_ROCKS)]) {
+    const n = t.mask.join('').replaceAll('0', '').length;
+    expect(new Set(t.mask.map((r) => r.length)).size, id).toBe(1);
+    expect(t.mask.length <= 6 && t.mask[0].length <= 6, id).toBe(true);
+    for (const rot of t.rots) expect(ug.pieceCells({ id, x: 0, y: 0, rot }), `${id} ${rot}`).toHaveLength(n);
+  }
+  const cells = (id, rot) => ug.pieceCells({ id, x: 0, y: 0, rot }).map((q) => q.c).sort((a, b) => a - b);
+  expect(cells('rock-t', 0)).toEqual([at(0, 0), at(1, 0), at(2, 0), at(1, 1)]);
+  expect(cells('rock-z', 0)).toEqual([at(0, 0), at(1, 0), at(1, 1), at(2, 1)]);
+  expect(cells('rock-s', 0)).toEqual([at(1, 0), at(2, 0), at(0, 1), at(1, 1)]);
+  expect(cells('rock-line', 1)).toEqual([at(0, 0), at(0, 1), at(0, 2), at(0, 3)]);
 });
 
 test('곡괭이·해머: 파이는 깊이와 균열이 규칙대로고, 단단한 바위는 부서지지 않는다', () => {
@@ -138,9 +195,11 @@ test('쐐기돌은 하나만: 이미 있거나 화강돌을 잡았으면 묻히�
     for (let i = 0; i < n; i += 1) k += ug.createWall(db, rs, { rng }).items.filter((p) => p.id === 'odd-keystone').length;
     return k;
   };
-  expect(stones(fresh())).toBeGreaterThan(5);
-  expect(stones(fresh({ bag: { 'odd-keystone': 1 } }))).toBe(0);
-  expect(stones(fresh({ pokedexCaught: ['442'] }))).toBe(0);
+  expect(stones(fresh({ nationalDex: true }))).toBeGreaterThan(5);
+  // 원작처럼 전국도감 전의 벽에는 없다(210번도로에서 줍는다).
+  expect(stones(fresh())).toBe(0);
+  expect(stones(fresh({ nationalDex: true, bag: { 'odd-keystone': 1 } }))).toBe(0);
+  expect(stones(fresh({ nationalDex: true, pokedexCaught: ['442'] }))).toBe(0);
   const rs = fresh({ stageId: 'ch06_route_209', completedStages: ['ch06_route_209'] });
   rs.underground.activeWall = wallOf([{ id: 'odd-keystone', x: 0, y: 0 }]);
   for (const [x, y] of [[1, 1], [2, 2], [1, 2], [2, 1], [0, 0], [3, 0], [0, 3], [3, 3]]) ug.hitWall(db, rs, at(x, y), 'hammer');
@@ -155,10 +214,13 @@ test('쐐기돌은 하나만: 이미 있거나 화강돌을 잡았으면 묻히�
 });
 
 test('지하에서 캔 화석이 무쇠시티에서 되살아난다', () => {
-  for (const [slug, name, key] of [['skull-fossil', '두개의화석', '408'], ['armor-fossil', '방패의화석', '410']]) {
+  const FOSSILS = [['skull-fossil', '두개의화석', '408'], ['armor-fossil', '방패의화석', '410'], ['helix-fossil', '조개화석', '138'], ['dome-fossil', '껍질화석', '140'],
+    ['old-amber', '비밀의호박', '142'], ['root-fossil', '뿌리화석', '345'], ['claw-fossil', '발톱화석', '347']];
+  expect(Object.keys(FOSSIL_SPECIES).sort()).toEqual(FOSSILS.map(([slug]) => slug).sort());
+  for (const [slug, name, key] of FOSSILS) {
     const rs = fresh();
     rs.underground.activeWall = wallOf([{ id: slug, x: 4, y: 3 }]);
-    const res = [[5, 4], [6, 5], [5, 5], [6, 4], [4, 3], [7, 3], [4, 6], [7, 6]].map(([x, y]) => ug.hitWall(db, rs, at(x, y), 'hammer')).find((r) => r.found?.length);
+    const res = ug.pieceCells(rs.underground.activeWall.items[0]).map((q) => ug.hitWall(db, rs, q.c, 'pickaxe')).find((r) => r.found?.length);
     expect(res.found[0].nameKo).toBe(name);
     expect(rs.bag[slug]).toBe(1);
     expect(restoreFossil(db, rs, slug)).toMatchObject({ ok: true, mon: { key, level: 20 } });
@@ -208,6 +270,39 @@ test('구슬: 합치기·나누기·지불 추천, 교역상은 날짜와 방문
   expect(second.fresh).toBe(true);
   expect(second.offers.some((o) => o.sold)).toBe(false);
   expect(ug.visitTrader(db, rs, day + 86400e3).fresh).toBe(true);
+});
+
+test('교역상: 보물은 원작 값에 나오고 같은 값에 사 주며, 다른 지방의 화석은 전국도감 뒤에만 나온다', () => {
+  const late = ['helix-fossil', 'dome-fossil', 'claw-fossil', 'root-fossil', 'old-amber'];
+  const shelf = (isLate) => new Set(Array.from({ length: 400 }, (_, v) => ug.traderOffers(db, '2026-12-23', v, isLate)).flat().map((o) => o.id));
+  const [before, after] = [shelf(false), shelf(true)];
+  for (const id of late) expect([before.has(id), after.has(id)], id).toEqual([false, true]);
+  // 색과 크기 범위: 원작의 보물 상인.
+  const PRICE = {
+    'skull-fossil': ['green', 30, 50], 'armor-fossil': ['blue', 30, 50], 'old-amber': ['diamond', 30, 50], 'fire-stone': ['red', 25, 35], 'heart-scale': ['red', 5, 10],
+    'green-shard': ['green', 20, 25], 'max-revive': ['pearl', 40, 50], 'smooth-rock': ['diamond', 35, 40], 'draco-plate': ['red', 70, 80],
+  };
+  for (const [slug, [color, least, most]] of Object.entries(PRICE)) {
+    for (let d = 10; d < 30; d += 1) {
+      const price = ug.treasurePrice(slug, `2026-12-${d}`);
+      expect(price.color, slug).toBe(color);
+      expect(price.size >= least && price.size < most, `${slug} ${price.size}`).toBe(true);
+    }
+  }
+  const rs = fresh({ bag: { 'skull-fossil': 2, 'odd-keystone': 1, potion: 3 } });
+  const u = rs.underground;
+  const day = new Date(2026, 11, 23, 12).getTime();
+  ug.visitTrader(db, rs, day);
+  const [deal, ...rest] = ug.sellableTreasures(db, rs);
+  expect(rest).toEqual([]);
+  expect(deal).toMatchObject({ slug: 'skull-fossil', qty: 2, color: 'green', size: ug.treasurePrice('skull-fossil', '2026-12-23').size });
+  expect(ug.sellTreasure(db, rs, 'skull-fossil').ok).toBe(true);
+  expect(ug.sellTreasure(db, rs, 'skull-fossil').ok).toBe(true);
+  expect(ug.sellTreasure(db, rs, 'skull-fossil').ok).toBe(false);
+  expect(ug.sellTreasure(db, rs, 'odd-keystone').ok).toBe(false);
+  expect(u.spheres.green).toEqual([deal.size, deal.size]);
+  expect(rs.bag).toEqual({ 'odd-keystone': 1, potion: 3 });
+  expect(u.tradesCount).toBe(0);
 });
 
 test('비밀기지: 바위 12개, 장식 배치·이동·회수, 깃발 승급', () => {
@@ -270,6 +365,17 @@ test('정규화: 옛 저장·깨진 값도 안전하고, 언제나 분리된 새
     { ...good, items: [{ id: 'nope', x: 0, y: 0, rot: 0 }] }, { ...good, items: [{ ...good.items[0], x: 12 }] },
     { ...good, items: [good.items[0], good.items[0]] }, { ...good, items: [{ ...good.items[0], rot: 7 }] },
   ]) expect(ug.normalizeUnderground({ activeWall: broken }).activeWall).toBeNull();
+  // 모양이 바뀌어 벽 밖으로 나가거나 겹치거나, 없어진 바위가 있는 옛 벽은 버리고 새 벽을 만든다.
+  for (const stale of [
+    { ...good, items: [{ id: 'rare-bone', x: 0, y: 7, rot: 0, found: false }] },
+    { ...good, items: [{ id: 'dome-fossil', x: 0, y: 0, rot: 0, found: false }, { id: 'revive', x: 4, y: 1, rot: 0, found: false }] },
+    { ...good, rocks: [{ id: 'rock-l', x: 6, y: 6, rot: 0 }] },
+  ]) {
+    const saved = fresh({ underground: { ...ug.normalizeUnderground(), hasKit: true, activeWall: stale } });
+    const loaded = normalizeRegionState(JSON.parse(JSON.stringify(saved)));
+    expect(loaded.underground).toMatchObject({ hasKit: true, activeWall: null });
+    expect(ug.currentWall(db, loaded, { rng: seeded(3) }).state).toBe('digging');
+  }
   const old = createEmptyRegionState('sinnoh');
   delete old.underground;
   expect(normalizeRegionState(old).underground).toEqual(plain);
@@ -441,7 +547,7 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
   await page.setViewportSize({ width: 1280, height: 800 });
   const { errors, visit, region, shot } = await boot(page, 'dc-game:pokemon:ug-base');
   const spheres = { red: [28, 14, 9, 6, 3], blue: [21, 17, 5, 2], green: [30, 12, 8, 1], diamond: [16, 9, 4], pearl: [22, 7, 5] };
-  await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1 }, underground: { hasKit: true, spheres, totalFinds: 20 } });
+  await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1, revive: 1, 'old-amber': 2 }, underground: { hasKit: true, spheres, totalFinds: 20 } });
   await page.locator('[data-pk-facility="underground"]').click();
   const tab = (id) => page.locator(`[data-pk-ug-tab="${id}"]`).click();
   await tab('trade');
@@ -472,6 +578,17 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
   await expect.poll(async () => (await region()).underground.tradesCount).toBe(1);
   expect(total((await region()).underground.spheres[offers[index].color])).toBeLessThanOrEqual(total(before.underground.spheres[offers[index].color]) - offers[index].need);
 
+  // 거꾸로 보물을 건네면 정해진 색의 구슬 하나를 받는다.
+  const sell = page.locator('[data-pk-ug-sell="revive"]');
+  await expect(page.locator('[data-pk-ug-sell="old-amber"]')).toContainText('비밀의호박');
+  await sell.locator('.pk-ug-offer-row').click();
+  const pearls = (await region()).underground.spheres.pearl.length;
+  await shot('sell-1280');
+  await page.locator('[data-pk-ug="sell"]').click();
+  await expect(sell).toHaveCount(0);
+  await expect.poll(async () => (await region()).underground.spheres.pearl.length).toBe(pearls + 1);
+  expect((await region()).bag.revive).toBeUndefined();
+
   await tab('base');
   await page.locator('[data-pk-ug="base-open"]').click();
   const spot = (n) => page.locator(`[data-pk-ug-spot="${n}"]`);
@@ -491,12 +608,14 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
   live.base.grid = live.base.grid.map((v, i) => ({ 1: null, 2: 'shelf', 3: 'globe', 7: 'table', 8: 'doll-25', 9: 'plant', 13: 'mat', 15: 'doll-143', 16: 'tv', 20: 'trophy-gold', 22: 'bigplant', 27: 'crystal' })[i] ?? (i === 1 ? null : v));
   live.base.inventory = { chair: 1, lamp: 2, drum: 1, cushion: 1, 'doll-133': 1, 'trophy-bronze': 1 };
   live.totalFinds = 60;
+  // Every kind of outline side by side: a turned bone and fossil, spheres, a stone and two rocks, with a few cells still covered.
   live.activeWall = {
-    depth: Array.from({ length: 130 }, (_, c) => { const [x, y] = [c % 13, Math.floor(c / 13)]; return x > 0 && x < 8 && y > 1 && y < 8 ? ((x * y) % 7 === 3 ? 1 : 0) : (x + y * 2) % 6 + 1; }),
-    crack: 38, state: 'digging', rocks: [{ id: 'rock-t', x: 1, y: 6, rot: 0 }],
-    items: [{ id: 'armor-fossil', x: 1, y: 2, rot: 0, found: false }, { id: 'rare-bone', x: 5, y: 2, rot: 1, found: false }, { id: 'green-l', x: 5, y: 5, rot: 0, size: 18, found: false }],
+    depth: Array.from({ length: 130 }, (_, c) => { const [x, y] = [c % 13, Math.floor(c / 13)]; return x < 12 && y < 9 ? ((x * y) % 7 === 3 ? 1 : 0) : (x + y * 2) % 6 + 1; }),
+    crack: 38, state: 'digging', rocks: [{ id: 'rock-t', x: 10, y: 0, rot: 1 }, { id: 'rock-z', x: 7, y: 8, rot: 0 }],
+    items: [{ id: 'armor-fossil', x: 0, y: 0, rot: 0, found: false }, { id: 'rare-bone', x: 1, y: 5, rot: 1, found: false },
+      { id: 'root-fossil', x: 5, y: 0, rot: 2, found: false }, { id: 'green-l', x: 9, y: 5, rot: 0, size: 18, found: false }],
   };
-  await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1 }, underground: live });
+  await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1, 'old-amber': 2, 'light-clay': 1, 'draco-plate': 1 }, underground: live });
   const fits = async (label) => {
     const bad = await page.evaluate(() => {
       const modal = document.querySelector('[data-pk-modal] .pk-modal');
@@ -517,6 +636,7 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
     await page.evaluate((on) => { document.documentElement.dataset.theme = on ? 'dark' : 'light'; }, dark);
     const name = `${width}${dark ? '-dark' : ''}`;
     await page.locator('[data-pk-facility="underground"]').click();
+    await expect(page.locator('.pk-ug-cell .pk-ug-pic')).not.toHaveCount(0);
     await fits(`dig ${name}`);
     await shot(`wall-${name}`);
     await tab('trade');
@@ -525,6 +645,10 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
     await page.locator('[data-pk-ug-offer]:not(:has(:disabled)) .pk-ug-offer-row').first().click();
     await fits(`trade ${name}`);
     await shot(`shop-${name}`);
+    await page.locator('[data-pk-ug-sell="draco-plate"] .pk-ug-offer-row').click();
+    await page.locator('[data-pk-ug="sell"]').scrollIntoViewIfNeeded();
+    await fits(`sell ${name}`);
+    await shot(`sell-${name}`);
     await tab('base');
     await page.locator('[data-pk-ug-decor="lamp"]').click();
     await fits(`base ${name}`);
@@ -558,5 +682,57 @@ test('화면: 사파리 중이거나 배틀 중이면 탐험세트를 써도 내
   await page.locator('[data-pk-bag-peek="item:explorer-kit"]').click();
   await page.locator('[data-pk-bag-act="use"]').click();
   await expect(page.locator('[data-pk-modal="underground"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('화면: 화석 복원소에 화석 일곱 가지가 나오고, 되살린 프테라가 도감에 담긴다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { errors, visit, region, shot } = await boot(page, 'dc-game:pokemon:ug-fossil');
+  await visit('ch02_oreburgh_gym', { nationalDex: true, bag: { 'old-amber': 1, 'root-fossil': 2 } });
+  const open = () => page.locator('[data-pk-facility="fossil"]').click();
+  const modal = page.locator('[data-pk-modal="fossil"]');
+  const button = (slug) => modal.locator(`[data-pk-fossil-restore="${slug}"]`);
+  for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await open();
+    await expect(modal.locator('[data-pk-fossil]')).toHaveCount(7);
+    await expect(modal.locator('[data-pk-fossil="old-amber"]')).toContainText('프테라로 되살아나요');
+    await expect(button('old-amber')).toBeEnabled();
+    await expect(button('helix-fossil')).toBeDisabled();
+    const bad = await modal.evaluate((root) => {
+      const out = [];
+      if (document.documentElement.scrollWidth > innerWidth) out.push('page');
+      for (const row of root.querySelectorAll('[data-pk-fossil]')) {
+        if (row.scrollWidth > row.clientWidth + 1) out.push(`wide ${row.dataset.pkFossil}`);
+        for (const img of row.querySelectorAll('img')) if (!img.complete || !img.naturalWidth) out.push(img.src);
+        const box = row.querySelector('button').getBoundingClientRect();
+        if (box.height < 39.5 || box.right > innerWidth || box.left < 0) out.push(`button ${row.dataset.pkFossil}`);
+      }
+      return out;
+    });
+    expect(bad, `${width}`).toEqual([]);
+    await modal.locator('[data-pk-fossil="claw-fossil"]').scrollIntoViewIfNeeded();
+    await shot(`fossil-${width}`);
+    if (width !== 320) await page.locator('.pk-close-btn').click();
+  }
+  await button('old-amber').click();
+  await expect.poll(async () => (await region()).party.length).toBe(2);
+  expect((await region()).party[1]).toMatchObject({ key: '142', level: 20 });
+  expect((await region()).bag).toEqual({ 'root-fossil': 2 });
+  expect((await region()).pokedexCaught).toContain('142');
+  await expect(button('old-amber')).toBeDisabled();
+  await expect(modal.getByText('프테라 Lv.20')).toBeInViewport();
+  await shot('fossil-done-320');
+  await page.locator('.pk-close-btn').click();
+  if (process.env.PK_SHOTS_DIR) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
+      await page.locator('[data-pk-dex-mode="national"]').click();
+      await page.locator('[data-pk-dex-key="142"]').click();
+      await shot(`dex-${width}`);
+      await page.locator('.pk-close-btn').first().click();
+    }
+  }
   expect(errors).toEqual([]);
 });

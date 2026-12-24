@@ -14,7 +14,7 @@ import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
 import { SAFARI_PLACE, safariHabitats } from './safari.mjs';
 import { FREE_BERRIES, getStage, MART_BONUS } from './story.mjs';
-import { EXPLORER_KIT, TRADE_ROWS, TREASURES } from './underground.mjs';
+import { EXPLORER_KIT, TRADE_ROWS, TREASURES, slugOf } from './underground.mjs';
 import { wildPool } from './wild.mjs';
 
 /* ------------------------------------------------------------------ */
@@ -171,7 +171,7 @@ function buildIndex(db) {
   for (const [slug, bp] of BP_SHOP) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
 
   for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
-  for (const [slug] of TRADE_ROWS.flat()) add(slug, '지하통로 교역상 · 구슬과 교환');
+  for (const slug of new Set(TRADE_ROWS.flatMap((row) => row.map(slugOf)))) add(slug, '지하통로 교역상 · 구슬과 교환');
   for (const slug of BONUS_HIDDEN_ITEMS) add(slug, '숨은 도구를 다 찾은 도로에서 야생 포켓몬을 이기면 가끔');
 
   for (const stage of db.story?.stages || []) {

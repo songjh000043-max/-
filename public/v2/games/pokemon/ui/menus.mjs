@@ -11,6 +11,7 @@ import {
   massageMon,
   remindMove,
   renameMon,
+  FOSSIL_SPECIES,
   restoreFossil,
   withJosa,
 } from '../engine/story.mjs';
@@ -334,7 +335,6 @@ const FACILITY_NPC = {
   rotom: ['', ''],
 };
 
-const FOSSILS = [['skull-fossil', '408'], ['armor-fossil', '410']];
 let deptLastFloor = 0;
 
 function todayKey() {
@@ -691,7 +691,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
   });
   let revived = null;
   function paint() {
-    const rows = FOSSILS.map(([slug, key]) => {
+    const rows = Object.entries(FOSSIL_SPECIES).map(([slug, key]) => {
       const item = getItem(db, slug);
       const sp = getSpecies(db, key);
       const have = Number(rs?.bag?.[slug] || 0);
@@ -717,6 +717,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
             shell.notice(res.destination === 'box' ? `${res.msg} 지닌 포켓몬이 가득 차서 PC로 보냈어요.` : res.msg);
             onChange?.();
             paint();
+            shell.content.firstElementChild.scrollIntoView({ block: 'nearest' }); // the revived one is above the list
           },
         }),
       ]);

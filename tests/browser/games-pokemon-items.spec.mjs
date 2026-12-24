@@ -13,8 +13,7 @@ const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/po
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const start = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, party: [createMon(db, '399', 20)], ...extra });
 /** Never lying about in Platinum either: event berries (Frontier opponents hold them), a Game Corner prize, an event orb, and stones only the Underground has. */
-const AWAITING = `치리열매 용아열매 캄라열매 야타비열매 규살열매 랑사열매 스타열매 미클열매 애슈열매 의문열매 자보열매 애터열매 포커스렌즈 마음의물방울
-  축축한바위 뜨거운바위 보송보송바위 차가운바위`.split(/\s+/);
+const AWAITING = `치리열매 용아열매 캄라열매 야타비열매 규살열매 랑사열매 스타열매 미클열매 애슈열매 의문열매 자보열매 애터열매 포커스렌즈 마음의물방울`.split(/\s+/);
 const PRIZES = [['west_hut', 'tm-attract'], ['ruins', 'spooky-plate'], ['east_hut', 'tm-secret-power'], ['steps', 'amulet-coin']];
 
 /* ---------------------------- engine ---------------------------- */
