@@ -2558,6 +2558,7 @@ export function createStageUI(host, callbacks = {}) {
     root,
     stageEl,
     controlsSlot,
+    fitNow: syncFit,
     updateHeader,
     setBackdrop: (opts) => setBackdrop(sceneNow(opts)),
     showSpeaker,

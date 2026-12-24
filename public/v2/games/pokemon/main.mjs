@@ -1085,6 +1085,8 @@ export async function mount(host, api) {
       onWhiteoutRecover: handleWhiteoutRecover,
       ...extra,
     });
+    // The stage makes room for the new buttons in this very frame, or the page jumps for one.
+    stageUI.fitNow();
   }
 
   /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. */
