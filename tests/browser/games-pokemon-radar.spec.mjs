@@ -178,7 +178,7 @@ test('전국도감을 받은 예전 저장에도 포켓트레가 들어온다', 
 });
 
 async function mountGame(page, rs, points = 500) {
-  await page.goto('/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async ([regionState, bal]) => {
     window.__pkFastAnim = true;

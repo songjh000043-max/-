@@ -287,7 +287,7 @@ async function boot(page, key, { admin = false } = {}) {
   // The bare JSON page this starts from has no icon; the browser asks for one on its own.
   page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(`${m.text()} ${m.location().url}`); });
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await page.goto((test.info().project.use.baseURL || 'http://127.0.0.1:4173') + '/v2/games/pokemon/data/regions.json');
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async ([storeKey, isAdmin]) => {
     window.__pkFastAnim = true;
