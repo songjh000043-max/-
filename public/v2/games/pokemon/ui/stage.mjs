@@ -731,7 +731,8 @@ export function createStageUI(host, callbacks = {}) {
     }
     root.classList.toggle('is-fit', Boolean(capW));
     // Still too tall with the smallest stage: the buttons scroll inside their own area, not the page.
-    const ctrlRoom = Math.floor(free - (capW ? capW / 1.6 : naturalH));
+    // (A narrower card may have broken the line above them once more.)
+    const ctrlRoom = Math.floor(free - (capW ? capW / 1.6 : naturalH) - Math.max(0, dialogueBox.offsetHeight - dialogueH));
     const ctrlCap = ctrlFull > ctrlRoom + 1 ? `${Math.max(FIT_MIN_CTRL_H, ctrlRoom)}px` : '';
     if (controlsSlot.style.maxHeight !== ctrlCap) controlsSlot.style.maxHeight = ctrlCap;
     if (ctrlCap && parseFloat(ctrlCap) < ctrlMin) controlsSlot.style.minHeight = ctrlCap;

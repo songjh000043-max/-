@@ -3605,11 +3605,11 @@ function runEndOfTurn(db, battle, events) {
       pushEvent(events, battle, { type: 'status', side: sideName, value: null, hp: mon.hp, maxHp: mon.maxHp,
         text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${ab === 'hydration' ? '촉촉바디로' : '탈피로'} 상태 이상이 나았다!` });
     }
-    if ((ab === 'ice-body' && effectiveWeather(battle) === 'snow') || (ab === 'dry-skin' && effectiveWeather(battle) === 'rain')) {
-      const heal = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / (ab === 'ice-body' ? 16 : 8))));
+    if ((ab === 'ice-body' && effectiveWeather(battle) === 'snow') || (['dry-skin', 'rain-dish'].includes(ab) && effectiveWeather(battle) === 'rain')) {
+      const heal = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / (ab === 'dry-skin' ? 8 : 16))));
       mon.hp += heal;
       if (heal) pushEvent(events, battle, { type: 'heal', side: sideName, value: heal, hp: mon.hp, maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${ab === 'ice-body' ? '아이스바디로' : '건조피부로'} 체력을 회복했다!` });
+        text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${{ 'ice-body': '아이스바디로', 'rain-dish': '젖은접시로' }[ab] || '건조피부로'} 체력을 회복했다!` });
     }
     const chipText = [
       effectiveWeather(battle) === 'sun' && ['solar-power', 'dry-skin'].includes(ab)
