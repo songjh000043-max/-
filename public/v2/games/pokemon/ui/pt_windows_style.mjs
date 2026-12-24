@@ -99,7 +99,8 @@ ${R} .pk-win-dev-line { display: grid; grid-template-columns: auto minmax(0, 1fr
 ${R} .pk-win-dev-line.is-field { grid-template-columns: minmax(0, 1fr) auto; }
 ${R} .pk-win-dev-line.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 ${R} .pk-win-dev-line.is-gen { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr); }
-${R} .pk-win-dev-line.is-four { grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); }
+${R} .pk-win-dev-line.is-four { grid-template-columns: repeat(4, auto); }
+${R} .pk-win-dev-line.is-four > .pk-pt-btn { padding-inline: 6px; white-space: nowrap; }
 ${R} .pk-win-dev-line > label { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; white-space: nowrap; }
 ${R} .pk-win-dev-line input[type="number"] { width: 72px; }
 ${R} .pk-win-dev-line input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: #286c84; }

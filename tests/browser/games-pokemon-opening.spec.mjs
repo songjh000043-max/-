@@ -460,7 +460,11 @@ test('질문 화면은 네 크기에서 넘치지 않고 누르기 충분히 크
     const check = async () => {
       await expect(page.locator('.pk-intro button:visible').first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}`).toBeLessThanOrEqual(0);
-      for (const box of await page.locator('.pk-intro button:visible, .pk-intro input:visible').evaluateAll((list) => list.map((n) => n.getBoundingClientRect().toJSON()))) {
+      // Found and measured in one step: the window may be redrawn between two calls to the page.
+      const boxes = await page.evaluate(() => [...document.querySelectorAll('.pk-intro button, .pk-intro input')]
+        .filter((n) => n.checkVisibility({ visibilityProperty: true })).map((n) => n.getBoundingClientRect().toJSON()));
+      expect(boxes.length).toBeGreaterThan(0);
+      for (const box of boxes) {
         expect(box.height, `${width}`).toBeGreaterThanOrEqual(40);
         expect(box.left, `${width}`).toBeGreaterThanOrEqual(0);
         expect(box.right, `${width}`).toBeLessThanOrEqual(width);
