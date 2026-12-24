@@ -98,7 +98,8 @@
 - 공중날기로 간 마을에서는 `flyHubStage`의 게이트로 걸어 나간다(두고 온 곳의 진행은 보존, 리그 도전 중에는 불가).
 
 ### 야생 포켓몬 규칙 (2026-12-24)
-- 표는 원작 Pt 그대로. 손으로 고치지 말고 `.claude/tools/pk/wild.py <워크트리>`로 다시 만든다(원작 야생에 없어 남긴 줄은 `wild_keep.json`).
+- 표는 원작 Pt 그대로. 손으로 고치지 말고 `.claude/tools/pk/wild.py <워크트리>`로 다시 만든다(원작 야생에 없어 남긴 줄은 `wild_keep.json`). **`wild.py` 뒤에는 `r412/looks2.cjs`(안농 글자·동쪽 바다)와 `r422/dual.py`(GBA 카트리지 24종)를 차례로 돌려야** 나중에 더한 줄이 살아남는다. 줄만 더할 때는 `dual.py`처럼 따로 넣는다.
+- GBA 카트리지 종(422): 원작이 풀숲 4% 칸 둘(8·9번)을 바꾸던 24종을, 카트리지가 없으니 다섯 소프트 것을 모두 덧붙였다(그래서 `rate` 합이 100을 넘는다). 처음부터 나온다. 버터플·독침붕·나인테일·윈디·쏘콘·로파파·다탱구는 진화로만. 종을 더하는 도구는 `r422/add31.cjs`(칸 전부), 그 뒤 `egg_moves`·`tm_full`·`looks`·`species/tut.mjs`.
 - 모양: `encounters: { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm? }], pool: [{ key, minLv, maxLv, rate, spot?, championOnly?, daily? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`. 스테이지와 `sinnoh_world.json`의 `towns[]` 모두 같다. `spot`이 없으면 그 길의 본 풀숲(동굴), 물은 `surf`·`old`·`good`·`super`(적기만 하면 `engine/wild.mjs`가 이름·배경·조건을 붙인다). `daily`는 그 가운데 하루 한 종. `rate`는 숫자 하나(언제나 같음) 또는 `[아침, 낮, 밤]`.
 - `targetWins`가 있어야 도로(트레이너 사이에 야생이 끼어듦)이고, 없으면 `야생 포켓몬 찾기`로만 만난다(호수·발전소 앞·귀혼동굴).
 - 트레이너·라이벌·전설이 기다려도 찾을 수 있다(`canSearchWild`). 들어서자마자 싸우는 라이벌(`rivalFirst`)과 갤럭시단이 있는 호수는 이긴 뒤부터.
@@ -124,7 +125,7 @@
 - 게임코너(418, `engine/game_corner.mjs`·`ui/game_corner.mjs`, 장막시티 시설 `game_corner`): 원작 슬롯 대신 하트골드·소울실버의 찌리리공 뒤집기(판 80가지·레벨은 원작 C 함수를 컴파일해 대조함). 저장 `rs.gameCorner = { coins, history, round, tm64 }`이고 판의 결과와 코인은 뒤집은 카드에서 계산한다. 뒤집는 즉시 저장하므로 닫았다 열어도 되돌릴 수 없다. 코인은 돈·학습 포인트와 바꾸지 않는다. 코인케이스는 주민 `veilstone_clown`(종류 `hand`), 코인 20·50개는 종류 `coins`. 기술머신 「대폭발」은 Lv.5 이상 첫 클리어(원작은 슬롯 보너스 10연속). 검사 `games-pokemon-voltorb`.
 - 배틀서처(418, `useSeeker`·`ui/seeker.mjs`): 이긴 트레이너마다 50%로 `!!`, 그 사람과만 다시 겨룬다(체육관 재대결 목록은 그대로). `rs.seeker = { place, ready }`는 이기면 그 id가 빠지고, 다른 곳으로 가면 버린다(`onView`). 원작의 100걸음 충전은 8초(`SEEKER_CHARGE_MS`)로 바꿨다. 체육관·포켓몬리그에서는 못 쓴다. 길의 단추(`vs-seeker`)와 가방이 같은 창을 연다.
 - 숨겨진 특성(418): `pokedex.species[].hiddenAbility`(없으면 `null`), `mon.hiddenSlot`. 야생·선물은 늘 보통 특성이고 특성패치로만 바뀐다. 진화·폼은 `carryAbility`, 알은 `engine/daycare.mjs`(60%)가 이어 준다. 특성캡슐은 장막백화점 4층, 특성패치는 배틀프런티어 64BP와 챔피언 뒤 포켓몬리그 재도전 보상(`LEAGUE_PRIZE`).
-- 넣지 않은 것: 더블슬롯(GBA 카트리지), 더블배틀·포켓치 앱·볼 캡슐·음원(2026-12-24 사용자 보류).
+- 넣지 않은 것: 원작 신오에서 못 만나는 48종(관동·성도·호연 스타팅, 다른 지방 전설 등. 그 지방을 만들 때), 더블배틀·포켓치 앱·볼 캡슐·음원(2026-12-24 사용자 보류).
 
 ### 밤낮 규칙 (2026-12-24)
 - 시각은 `engine/clock.mjs` 하나만 쓴다(기기 시계, 아침 06~10 · 낮 10~18 · 밤 18~06). `new Date().getHours()`를 직접 쓰지 않는다.

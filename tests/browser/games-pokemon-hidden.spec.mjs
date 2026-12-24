@@ -59,7 +59,7 @@ function times(slug, { mine = 'run-away', foe = 'run-away', prepare = () => {} }
 
 test('종마다 9세대의 숨겨진 특성이 있고, 야생·선물·트레이너의 포켓몬은 갖고 나오지 않는다', () => {
   const hidden = Object.keys(species).filter((k) => species[k].hiddenAbility);
-  expect(hidden).toHaveLength(384);
+  expect(hidden).toHaveLength(411);
   for (const k of hidden) {
     const { hiddenAbility, abilities, nameKo } = species[k];
     expect(abilities, nameKo).not.toContain(hiddenAbility);

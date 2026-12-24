@@ -63,11 +63,11 @@ test('출현표: 모든 도로에 걸어서 만나는 야생이 있고, 줄마�
 });
 
 test('204번도로와 영원의숲은 원작 표 그대로이고, 샛길·물·낚싯대까지 모두 만난다', () => {
-  expect(keysOf(stage(ROAD), 'main')).toEqual(['265', '396', '399', '401', '403', '406', '41']);
+  expect(keysOf(stage(ROAD), 'main')).toEqual(['10', '13', '204', '265', '270', '273', '396', '399', '401', '403', '406', '41']);
   expect(keysOf(stage(ROAD), 'path')).toEqual(['41', '54']);
   expect(keysOf(stage(ROAD), 'surf')).toEqual(['41', '42', '54', '55']);
   expect(keysOf(stage(ROAD), 'super')).toEqual(['119', '130', '340']);
-  for (const key of ['406', '427', '399', '265', '401', '266', '268', '92', '163', '267', '269']) expect(keysOf(stage(FOREST), 'main')).toContain(key);
+  for (const key of ['406', '427', '399', '265', '401', '266', '268', '92', '163', '267', '269', '10', '11', '13', '14', '204', '273']) expect(keysOf(stage(FOREST), 'main')).toContain(key);
   const rs = save(ROAD, ROAD, { hms: ['surf'], bag: { ...RODS } });
   for (const spot of ['main', 'path', 'surf', 'old', 'good', 'super']) expect(met(stage(ROAD), rs, spot), spot).toEqual(keysOf(stage(ROAD), spot));
   // Without a choice: anywhere on foot, never the water.
@@ -223,7 +223,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     await expect(ui.button('wild')).toContainText('야생 포켓몬 찾기');
     await expect(ui.button('repel')).toHaveCount(0);
     await ui.button('wild').click();
-    await ui.wild((b) => expect(['396', '399']).toContain(b.enemySide.team[0].key));
+    await ui.wild((b) => expect(['396', '399', '337', '338']).toContain(b.enemySide.team[0].key));
 
     // Towns: the battle ends where it began and the story does not move.
     const rs = save('ch10_lake_verity', 'ch10_lake_verity', { currentFlyId: 'CANALAVE_CITY', bag: { 'old-rod': 1 }, stageProgress: { dialogueIdx: 0 } });

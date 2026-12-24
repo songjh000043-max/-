@@ -1,11 +1,12 @@
 /**
  * Wild Pokémon of a place: its grass or cave, the spots beside it, the water (surfing and the three rods).
  * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, letters? }],
- * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
+ * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily?, guest? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
  * on a stage or a town. `rate` is one number, or `[morning, day, night]`. An entry without `spot` lives in the place itself;
  * of the `daily` ones a single species is there each day. `swarms[].pool` and `radar[spot]` are what a mass outbreak and a
  * shaking patch of the Poké Radar change: new rows, and rows with a minus rate for what they push out. `targetWins` makes
  * the place a road (wild Pokémon step in between its trainers); without it they are only met by looking for them.
+ * `guest` = came with a GBA cartridge in the DS: on top of the original 100%, and never at the cost of an outbreak or a patch.
  * Pure ES module, no DOM.
  */
 import { dayPartIndex } from './clock.mjs';
@@ -31,18 +32,25 @@ const rateAt = (rate, part) => (Array.isArray(rate) ? rate[part] : rate ?? 1);
 /** The times of day an entry can be met, as indices; null = always. */
 export const partsOf = ({ rate }) => (Array.isArray(rate) && rate.some((r) => !r) ? rate.flatMap((r, i) => (r > 0 ? [i] : [])) : null);
 
-/** `pool` with the rows of `swap` added: same species = rates added up, minus rows take away. */
+/**
+ * `pool` with the rows of `swap` added: same species = rates added up, minus rows take away.
+ * New rows keep the share they have without the `guest` species (an outbreak stays at 40%).
+ */
 function blend(pool, swap) {
-  const out = pool.map((e) => ({ ...e }));
+  const own = (e, key) => e.key === key && !e.daily && !e.championOnly;
+  const cut = (e) => swap.reduce((sum, row) => (row.rate < 0 && own(e, row.key) ? sum + row.rate : sum), e.rate);
+  const out = pool.map((e) => ({ ...e, rate: cut(e) })).filter((e) => e.rate > 0.001);
+  const sum = (list) => list.reduce((n, e) => n + e.rate, 0);
+  const usual = sum(out.filter((e) => !e.guest));
+  const grow = usual > 0 ? sum(out) / usual : 1;
   for (const row of swap) {
-    const at = out.find((e) => e.key === row.key && !e.daily && !e.championOnly);
-    if (!at) out.push({ ...row });
-    else {
-      at.rate += row.rate;
-      if (row.rate > 0) Object.assign(at, { minLv: Math.min(at.minLv, row.minLv), maxLv: Math.max(at.maxLv, row.maxLv) });
-    }
+    if (row.rate <= 0) continue;
+    const rate = row.rate * grow;
+    const at = out.find((e) => own(e, row.key));
+    if (!at) out.push({ ...row, rate });
+    else Object.assign(at, { rate: at.rate + rate, minLv: Math.min(at.minLv, row.minLv), maxLv: Math.max(at.maxLv, row.maxLv) });
   }
-  return out.filter((e) => e.rate > 0.001);
+  return out;
 }
 
 /** Entries that can turn up in this save at this hour (species in the game, post-game ones after the Hall of Fame). */

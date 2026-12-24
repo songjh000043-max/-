@@ -143,7 +143,9 @@ const WATER = { surf: { 194: [90, 20, 30], 195: [10, 20, 40] }, old: { 129: [100
 const asTable = (rows) => Object.fromEntries(rows.map(([key, ...r]) => [key, r]));
 
 test('대습초원: 구역마다 뽑히는 종·비율·레벨이 원작 표와 같고, 희귀종은 우파 자리 10%를 대신한다', () => {
-  expect(safari.SAFARI_ZONES.map(asTable)).toEqual([Z12, Z12, Z34, Z34, Z56, Z56]);
+  // Arbok: the original's FireRed cartridge, on top of the table.
+  const arbok = (lv) => ({ 24: [8, lv, lv] });
+  expect(safari.SAFARI_ZONES.map(asTable)).toEqual([[Z12, 30], [Z12, 30], [Z34, 29], [Z34, 29], [Z56, 28], [Z56, 28]].map(([z, lv]) => ({ ...z, ...arbok(lv) })));
   expect(Object.fromEntries(Object.entries(safari.SAFARI_WATER).map(([k, rows]) => [k, asTable(rows)]))).toEqual(WATER);
   expect([...safari.SAFARI_RARES].sort()).toEqual(['114', '193', '357', '451', '453', '455']); // the lookout list without Wooper and Quagsire
   expect(Object.fromEntries(safari.SAFARI_RARES_NATIONAL)).toEqual({ 46: 2, 102: 2, 114: 1, 115: 2, 193: 1, 285: 2, 316: 2, 352: 2, 357: 1, 451: 5, 452: 2, 453: 4, 454: 1, 455: 3 }); // after the National Pokédex, Quagsire's 2 left out
@@ -165,7 +167,9 @@ test('대습초원: 구역마다 뽑히는 종·비율·레벨이 원작 표와 
     setClockHour(hour);
     const table = Object.fromEntries(Object.entries(zone).map(([k, [r, ...lv]]) => [k, [Array.isArray(r) ? r[part] : r, ...lv]]).filter(([, [r]]) => r > 0));
     const rare = rs.safari.dailyRareByZone[i];
-    const want = { ...table, 194: [table[194][0] - 10, ...table[194].slice(1)], [rare]: [10, i < 2 ? 28 : i < 4 ? 28 : 27, i < 2 ? 30 : i < 4 ? 29 : 28] };
+    // The day's rare one keeps its 10%; Arbok shares the other 90% with the usual ones (90 + 8).
+    const usual = { ...table, 194: [table[194][0] - 10, ...table[194].slice(1)], ...arbok([30, 30, 29, 29, 28, 28][i]) };
+    const want = { ...Object.fromEntries(Object.entries(usual).map(([k, [r, ...lv]]) => [k, [(r * 90) / 98, ...lv]])), [rare]: [10, i < 2 ? 28 : i < 4 ? 28 : 27, i < 2 ? 30 : i < 4 ? 29 : 28] };
     const met = draw(i + 1, '');
     expect(Object.keys(met).sort(), `${i + 1}구역`).toEqual(Object.keys(want).sort());
     for (const [key, [rate, lo, hi]] of Object.entries(want)) {
