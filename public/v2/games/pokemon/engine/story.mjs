@@ -581,7 +581,7 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
       unlocked.rewards.push({ slug: r.slug, qty: r.qty });
     }
     for (const r of stage.consumeItems || []) consumeBagItem(regionState, r.slug, r.qty);
-    if (stage.roamer) startRoamer(db, regionState, stage);
+    for (const roamer of roamersOf(stage)) startRoamer(db, regionState, roamer);
   }
 
   // A revisited Hall of Fame stage must not record the team twice.
@@ -2045,8 +2045,10 @@ const QUEST_ITEM_RATE = 0.5;
 /** Found now and then on a road whose hidden items are all taken. */
 export const BONUS_HIDDEN_ITEMS = Object.freeze(['oran-berry', 'heart-scale']);
 
-function startRoamer(db, rs, stage) {
-  const { key, level } = stage.roamer;
+/** Pokémon a stage sets free on the roads: `roamer` (one) or `roamers` (the legendary birds). */
+export const roamersOf = (stage) => stage?.roamers || (stage?.roamer ? [stage.roamer] : []);
+
+function startRoamer(db, rs, { key, level }) {
   if (!rs.roamers || typeof rs.roamers !== 'object') rs.roamers = {};
   if (rs.roamers[key] || isCaught(rs, key)) return;
   rs.roamers[key] = createMon(db, key, level, {
@@ -2110,7 +2112,7 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
       ? rs.bag?.[lead.doneItem] > 0 || isCompleted(rs, lead.doneStage)
       : isCompleted(rs, stage.id) && !(stage.wildBoss?.untilCaught && !isCaught(rs, stage.wildBoss.key));
     if (finished) {
-      if (stage.roamer && !isCaught(rs, stage.roamer.key)) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
+      if (roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
       continue;
     }
     const lock = stage.id === 'pg_arceus' && arceusLock(db, rs);
@@ -2121,9 +2123,11 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
     const need = lead.need || {};
     const ready = (need.stages || []).every((id) => isCompleted(rs, id))
       && (need.seen || []).every(seen)
-      && (need.items || []).every((slug) => rs.bag?.[slug] > 0);
+      && (need.items || []).every((slug) => rs.bag?.[slug] > 0)
+      && (need.party || []).every((key) => rs.party?.some((m) => m && !m.isEgg && String(m.key) === key));
     if (ready || dev) out.push({ ...base, state: 'open' });
-    else if (!lead.hideLocked) out.push({ ...base, state: 'locked', lockReasonKo: lead.lockReasonKo });
+    // `hideLocked`: true = only shown once open; a stage id = shown (locked) after that stage.
+    else if (!lead.hideLocked || (lead.hideLocked !== true && isCompleted(rs, lead.hideLocked))) out.push({ ...base, state: 'locked', lockReasonKo: lead.lockReasonKo });
   }
   return out;
 }

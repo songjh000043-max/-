@@ -1,4 +1,4 @@
-import { STARTER_SLUGS } from '../engine/story.mjs';
+import { roamersOf, STARTER_SLUGS } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
@@ -173,10 +173,11 @@ export function habitatLines(db, regionState, key) {
   if (!indexes.has(db)) indexes.set(db, buildIndex(db));
   const result = [...indexes.get(db).get(key)];
   for (const stage of db.story.stages) {
-    if (stage.roamer?.key !== key) continue;
+    const roamer = roamersOf(stage).find((r) => r.key === key);
+    if (!roamer) continue;
     const status = regionState?.pokedexCaught?.includes(key) ? '포획 완료'
       : regionState?.championCleared && regionState.roamers?.[key] ? '이벤트 완료, 야생에서 출현 중' : '이벤트 후 야생에서 출현';
-    result.push(`떠돌이 · ${stage.locationKo} ${status} (Lv.${stage.roamer.level})`);
+    result.push(`떠돌이 · ${stage.locationKo} ${status} (Lv.${roamer.level})`);
   }
   return result.length ? result : ['미발견'];
 }

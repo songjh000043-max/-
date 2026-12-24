@@ -1,4 +1,4 @@
-/** Part 5: 신오 210종 · 전국 406종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
+/** Part 5: 신오 210종 · 전국 412종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -43,7 +43,7 @@ function seeds(open) {
     for (const w of s.encounters?.swarms || []) add(w.key, `대량발생 ${id}`);
     for (const e of Object.values(s.encounters?.radar || {}).flat()) if (e.rate > 0) add(e.key, `포켓트레 ${id}`);
     if (s.wildBoss?.catchable) add(s.wildBoss.key, `보스 ${id}`);
-    if (s.roamer) add(s.roamer.key, `떠돌이 ${id}`);
+    for (const r of story.roamersOf(s)) add(r.key, `떠돌이 ${id}`);
   }
   for (const t of db.world.towns.filter((x) => x.stageIds.some((id) => open.has(id)))) {
     for (const e of t.encounters?.pool || []) add(e.key, `야생 ${t.id}`);
@@ -128,10 +128,10 @@ function collectAll() {
   return { got, problems, open };
 }
 
-test('신오도감 210종·전국도감 406종을 모두 스스로 얻을 수 있다', () => {
+test('신오도감 210종·전국도감 412종을 모두 스스로 얻을 수 있다', () => {
   const { got, problems } = collectAll();
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
-  expect(Object.keys(species)).toHaveLength(406);
+  expect(Object.keys(species)).toHaveLength(412);
   expect(db.pokedex.sinnohOrder.filter((k) => !got.has(String(k))).map(nameOf), '얻을 수 없는 신오도감 종').toEqual([]);
   expect(Object.keys(species).filter((k) => !got.has(k)).map(nameOf), '얻을 수 없는 전국도감 종').toEqual([]);
   expect(Object.fromEntries(problems), '조건을 채울 수 없는 진화').toEqual({});

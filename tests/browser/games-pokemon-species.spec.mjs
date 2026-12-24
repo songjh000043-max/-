@@ -1,4 +1,4 @@
-/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종, 전국도감 뒤 대습초원의 10종. 데이터·그림·진화·새 특성과 기술의 효과. */
+/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종, 전국도감 뒤 대습초원의 10종, 떠도는 새와 레지 6종. 데이터·그림·진화·새 특성과 기술의 효과. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, computeDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -26,13 +26,14 @@ const RADAR = `
   두코 솜솜코 해너츠 해루미 야도킹 마자용 노고치 블루 그랑블루 코산호 딜리버드 코코리 코리갑 노라키 루브도 배루키 카포에라 밀탱크 애버라스 데기라스 마기라스 포챠나 지그제구리 직구리 테일로 스왈로 게을로 발바로 게을킹 토중몬 아이스크 껍질몬 소곤룡 노공룡 폭음룡
   마크탕 하리뭉 에나비 델케티 가보리 갱도라 보스로라 썬더라이 썬더볼트 코터스 피그점프 피그킹 얼루기 오뚝군 점토도리 마자 아공이 쉘곤 보만다 메탕 메탕구 메타그로스`.trim().split(/\s+/);
 const MARSH = '파라스 파라섹트 아라리 나시 캥카 버섯꼬 버섯모 꼴깍몬 꿀꺽몬 켈리몬'.split(' ');
-const ADDED = [...NEW, ...RADAR, ...MARSH];
+const LEGENDS = '프리져 썬더 파이어 레지락 레지아이스 레지스틸'.split(' ');
+const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS];
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
 test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
   expect([NEW.length, RADAR.length]).toEqual([70, 93]);
   expect(ADDED.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(406);
+  expect(Object.keys(species)).toHaveLength(412);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   const fields = Object.keys(species[25]);
   for (const name of ADDED) {
@@ -492,7 +493,7 @@ test('화면: 새 종의 앞·뒤·아이콘이 모두 그려지고 전국도감
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(406);
+  expect(out.rows).toBe(412);
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);
