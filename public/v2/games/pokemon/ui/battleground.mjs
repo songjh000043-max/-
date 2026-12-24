@@ -14,7 +14,7 @@ const R = '.game-host[data-game="pokemon"]';
 const CSS = `
 ${R} .pk-bg .pk-btn, ${R} .pk-bg .pk-tab, ${R} .pk-bg .pk-fac-chip { min-height: 40px; }
 ${R} .pk-bg .pk-btn { white-space: normal; word-break: keep-all; }
-${R} .pk-bg-body > :is(p, .pk-bg-small, .pk-bg-have) { color: #fff; text-shadow: 1px 1px 0 #292929; }
+${R} .pk-bg-body > :is(p, .pk-bg-small, .pk-bg-have, .pk-fr-title) { color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${R} .pk-bg-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 ${R} .pk-bg-body p { margin: 0; line-height: 1.5; word-break: keep-all; }
 ${R} .pk-bg-body img { image-rendering: pixelated; }
@@ -274,7 +274,7 @@ export function createBattlegroundFeature(ctx) {
       });
     };
     shell.content.append(
-      small('친밀도가 최고인 드래곤타입 포켓몬만 배울 수 있어요. 값은 받지 않아요.'),
+      el('p', { className: 'pk-fx-note', text: '친밀도가 최고인 드래곤타입 포켓몬만 배울 수 있어요. 값은 받지 않아요.' }),
       facilityPartyPicker(db, rs, { check: (m) => B.checkWilma(db, m), onPick: (idx) => teach(idx) }),
     );
     ctx.openModal(shell.backdrop);
