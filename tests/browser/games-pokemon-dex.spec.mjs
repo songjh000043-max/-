@@ -184,7 +184,7 @@ test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', ()
       if (/^(stageId|nextStageId|requireStageCleared|from|via)$/.test(k)) [v].flat().forEach((id) => need(!id || stages.has(id), `${at} ${id}`));
       if (k === 'sceneOf') Object.entries(v).flat().forEach((id) => need(stages.has(id), `${at} ${id}`));
       if (k === 'key' && /pool|party|wildBoss|roamer|gifts/.test(path)) need((/party/.test(path) ? all : species)[v], `${at} ${v}`);
-      if (k === 'heldItem' || (k === 'item' && /routeItems|questItems/.test(path)) || k === 'requireItem') need(!v || db.items[v], `${at} ${v}`);
+      if (k === 'heldItem' || (k === 'item' && /routeItems|questItems/.test(path)) || k === 'requireItem') need(!v || (/^tm-/.test(v) ? db.moves[v.slice(3)] : db.items[v]), `${at} ${v}`);
       if (k === 'moves' && Array.isArray(v)) v.forEach((m) => need(typeof m !== 'string' || db.moves[m], `${at} ${m}`));
       walk(v, at);
     }

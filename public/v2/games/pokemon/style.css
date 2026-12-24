@@ -2528,13 +2528,22 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-gate-lock svg { display: block; width: 100%; height: 100%; }
 @container pk-ctrl (min-width: 400px) {
   .game-host[data-game="pokemon"] .pk-ctrl-town .pk-facility-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* A town with many places: name and note on one line, so a second row does not shrink the picture. */
+  .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-grid.is-many .pk-facility-btn { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; min-height: 36px; padding: 3px 8px; }
+}
+/* On a phone, from five on: three short plates a row, the names say enough. */
+@container pk-ctrl (max-width: 399.98px) {
+  .game-host[data-game="pokemon"] .pk-ctrl-town .pk-facility-grid.is-many:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-grid.is-many:has(> :nth-child(5)) .pk-facility-btn { min-height: 44px; padding: 3px 4px; }
+  .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-grid.is-many:has(> :nth-child(5)) .pk-facility-btn strong { font-size: 13px; }
+  .game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-grid.is-many:has(> :nth-child(5)) .pk-facility-btn small { display: none; }
 }
 
 /* One line on the slate: how many items were found here, places by the road, the items themselves */
 .game-host[data-game="pokemon"] .pk-road-strip { display: flex; align-items: center; gap: 6px 12px; min-width: 0; padding: 0 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .game-host[data-game="pokemon"] .pk-road-strip::-webkit-scrollbar { display: none; }
 .game-host[data-game="pokemon"] :is(.pk-road-meta, .pk-road-items) { display: flex; flex: none; align-items: center; gap: 6px 12px; min-width: 0; }
-.game-host[data-game="pokemon"] .pk-road-collect { flex: none; white-space: nowrap; }
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-facility-chip.pk-road-collect { flex: none; min-height: 34px; white-space: nowrap; }
 .game-host[data-game="pokemon"] .pk-road-collect.is-done { color: #1f6b2c; }
 .game-host[data-game="pokemon"] .pk-road-item { display: inline-flex; flex: none; align-items: center; gap: 4px; min-width: 0; max-width: 100%; min-height: 24px; font-size: 13px; font-weight: 600; line-height: 1.4; }
 .game-host[data-game="pokemon"] .pk-road-item.is-missing { color: #c8d4dc; }

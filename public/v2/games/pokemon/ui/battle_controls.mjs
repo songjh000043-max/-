@@ -449,7 +449,8 @@ function renderTownControls(ctx) {
         onClick: () => ctx.onNext?.(),
       }, [ctx.nextLabel || '다음 스토리 ▶'])
       : null,
-    el('div', { class: 'pk-facility-grid' }, [
+    // More than one row of them (the map is always there)
+    el('div', { class: `pk-facility-grid${(ctx.visits?.length || 0) + facilities.length + (legacyCenter ? 1 : 0) + (ctx.moreTrainers ? 1 : 0) > 2 ? ' is-many' : ''}` }, [
       ...(ctx.visits || []).map(v => el('button', {
         type: 'button', class: 'pk-btn pk-facility-btn' + (v.locked ? ' is-locked' : v.done ? '' : ' pk-btn-primary'),
         disabled: Boolean(ctx.busy || v.locked), dataset: { pkFacility: v.gym ? 'gym' : 'visit' },
