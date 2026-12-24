@@ -3,8 +3,12 @@ import { withJosa } from '../engine/josa.mjs';
 import { getMetTrainers, getStage, getStageProgressSummary, getTownForStage } from '../engine/story.mjs';
 import * as T from '../engine/trainers.mjs';
 import { renderArrivalChoices } from './menus.mjs';
+import { openSeekerWindow } from './seeker.mjs';
 
 const LEAGUE_BUTTON = 'league_again';
+const SEEKER = 'vs-seeker';
+/** Buildings where the Vs. Seeker does not work. */
+const NO_SEEKER = ['gym', 'league'];
 
 export function createTrainersFeature(ctx) {
   const { db } = ctx;
@@ -36,29 +40,61 @@ export function createTrainersFeature(ctx) {
     return [...own, ...beaten(rs, at)];
   }
 
-  /** The list of the Vs. Seeker (also of a place without its trainers on screen). */
-  function openRematches() {
+  /** The story's own trainers further down a road that is not behind the player yet. */
+  function ahead(rs, at) {
+    return at?.chips && !rs.completedStages.includes(at.stage.id) ? (at.stage.trainers || []).slice(rs.stageProgress?.trainerIdx || 0) : [];
+  }
+
+  const topLv = (trainer) => `Lv.${Math.max(...trainer.party.map((p) => p.level))}`;
+  /** Those among the beaten who answered with `!!`. */
+  const readyHere = (rs) => {
+    const ids = T.seekerReady(rs);
+    return ids.length ? rematches(rs).filter(({ trainer }) => ids.includes(trainer.id)) : [];
+  };
+
+  /** Everyone around for the window of the Vs. Seeker: `!!`, then `!`, then those who do not feel like it. */
+  function around(rs) {
+    const at = where(rs);
+    const face = ({ trainer }, over) => ({ key: trainer.id, titleKo: trainer.titleKo, nameKo: trainer.nameKo, sprite: trainer.sprite, noteKo: '', ...over });
+    const go = (found, opts) => () => {
+      ctx.closeModal();
+      ctx.faceTrainer(found, opts);
+    };
+    const ids = T.seekerReady(rs);
+    const known = rematches(rs);
+    return [
+      ...known.filter((f) => ids.includes(f.trainer.id)).map((f) => face(f, { kind: 'ready', noteKo: topLv(T.rematchTeam(db, rs, f.trainer).trainer), onPick: go(f, { again: true }) })),
+      ...waiting(rs, at).map((f) => face(f, { kind: 'new', noteKo: '첫 승부', onPick: go(f) })),
+      ...ahead(rs, at).map((trainer) => face({ trainer }, { kind: 'new', noteKo: '길 앞쪽' })),
+      ...known.filter((f) => !ids.includes(f.trainer.id)).map((f) => face(f, { kind: 'calm' })),
+    ];
+  }
+
+  function openSeeker() {
     const rs = ctx.rs();
+    if (ctx.isBusy()) return;
     if (rs.activeBattle && !rs.activeBattle.outcome) return ctx.toast('배틀 중에는 쓸 수 없어요.');
-    const list = rematches(rs);
-    if (!list.length) return ctx.toast('이곳에는 다시 겨룰 수 있는 트레이너가 없어요.');
-    ctx.openModal(renderArrivalChoices(list.map(({ trainer }, i) => {
-      const { party } = T.rematchTeam(db, rs, trainer).trainer;
-      return { stageId: String(i), titleKo: [trainer.jobKo || trainer.titleKo, trainer.nameKo].filter(Boolean).join(' '), noteKo: `Lv.${Math.max(...party.map((p) => p.level))}` };
-    }), {
-      title: '누구와 다시 겨룰까요?',
-      onClose: ctx.closeModal,
-      onPick: (i) => {
-        ctx.closeModal();
-        ctx.faceTrainer(list[i], { again: true });
+    const stage = rs.currentFlyId ? null : getStage(db, rs.stageId);
+    if (rs.leagueRun || (NO_SEEKER.includes(stage?.type) && !where(rs)?.town)) return ctx.toast('여기에서는 배틀서처를 쓸 수 없어요.');
+    T.dropSeekerElsewhere(rs);
+    openSeekerWindow({
+      rs,
+      placeKo: where(rs)?.town?.nameKo || stage?.locationKo || stage?.nameKo || '',
+      look: () => around(rs),
+      seek: () => {
+        T.useSeeker(rs, rematches(rs).map(({ trainer }) => trainer));
+        ctx.persist();
+        ctx.renderCurrentView({ instant: true });
       },
-    }));
+      found: T.seekerReady(rs).length > 0,
+      openModal: ctx.openModal,
+      closeModal: ctx.closeModal,
+    });
   }
 
   function meetNext() {
     const next = waiting(ctx.rs())[0];
     if (next) ctx.faceTrainer(next);
-    else openRematches();
   }
 
   function startLeague() {
@@ -82,12 +118,18 @@ export function createTrainersFeature(ctx) {
 
   return {
     kind: 'league',
-    facilities: [LEAGUE_BUTTON],
-    open: startLeague,
+    facilities: [LEAGUE_BUTTON, SEEKER],
+    open: (id) => (id === SEEKER ? openSeeker() : startLeague()),
     quick(rs) {
-      return !rs.leagueRun && where(rs)?.town?.id === 'league' && T.canStartLeague(rs)
+      const at = where(rs);
+      const out = !rs.leagueRun && at?.town?.id === 'league' && T.canStartLeague(rs)
         ? [{ id: LEAGUE_BUTTON, label: '포켓몬리그 다시 도전', sub: '사천왕 넷과 챔피언' }] : [];
+      if (!at || !T.hasSeeker(rs) || !(rematches(rs).length || waiting(rs, at).length || ahead(rs, at).length)) return out;
+      const n = readyHere(rs).length;
+      return [...out, { id: SEEKER, label: n ? `배틀서처 · ${n}명 !!` : '배틀서처', sub: '다시 겨룰 트레이너 찾기' }];
     },
+    /** Every redraw: nobody keeps waiting on a road left behind. */
+    onView: T.dropSeekerElsewhere,
     ownsView: (rs) => Boolean(T.leagueRoom(db, rs)),
     renderView({ instant }) {
       const room = T.leagueRoom(db, ctx.rs());
@@ -112,16 +154,15 @@ export function createTrainersFeature(ctx) {
     },
     blocksSpeed: (rs) => (rs.leagueRun ? '포켓몬리그 도전은 직접 마쳐 주세요' : ''),
 
-    /** The button of the road / town on screen: how many are still to be met; `again` where no row of met trainers shows them. */
+    /** The button of the road / town on screen: how many are still to be met. */
     more(rs) {
-      const at = where(rs);
-      const left = waiting(rs, at).length;
-      return left || (at && !at.chips && beaten(rs, at).length) ? { left } : null;
+      const left = waiting(rs).length;
+      return left ? { left } : null;
     },
-    /** Beaten ones for the row of met trainers. */
-    met: (rs) => beaten(rs).map(({ trainer }) => trainer),
+    /** Those who answered the Vs. Seeker with `!!`, for the row beside the road. */
+    ready: readyHere,
     meetNext,
-    openRematches,
+    openSeeker,
     /** A chosen trainer of this place by id. */
     find: (rs, id) => rematches(rs).find(({ trainer }) => trainer.id === id) || null,
     /** A finished gym: whoever has not been met in it, and those who have. */

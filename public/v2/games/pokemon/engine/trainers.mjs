@@ -39,6 +39,7 @@ export const isBeaten = (rs, trainer) => rs?.trainerWins?.[trainer?.id] != null;
 export function recordTrainerWin(rs, trainer, tier = 0) {
   if (!rs.trainerWins || typeof rs.trainerWins !== 'object') rs.trainerWins = {};
   for (const id of [trainer?.id, ...(trainer?.withIds || [])]) if (id) rs.trainerWins[id] = Math.max(rs.trainerWins[id] ?? 0, tier);
+  if (rs.seeker) rs.seeker.ready = rs.seeker.ready.filter((id) => id !== trainer?.id);
 }
 
 /* ---------------- who is here ---------------- */
@@ -105,11 +106,38 @@ export function seekerLevel(rs) {
   return miss < 0 ? SEEKER_STEPS.length : miss;
 }
 
+/** The battery is full again after this long (100 steps in Platinum). */
+export const SEEKER_CHARGE_MS = 8000;
+/** How often a beaten trainer feels like another battle. */
+const SEEKER_CHANCE = 0.5;
+
+/** `seeker`: who answered the last signal with `!!`, `{ place, ready: [id] }`. Null = nobody asked. */
+export function normalizeSeeker(raw) {
+  if (typeof raw?.place !== 'string' || !Array.isArray(raw.ready)) return null;
+  return { place: raw.place, ready: raw.ready.filter((id) => typeof id === 'string' && id) };
+}
+
+export const hasSeeker = (rs) => Number(rs?.bag?.['vs-seeker']) > 0;
+const seekerPlace = (rs) => String(rs?.currentFlyId || rs?.stageId || '');
+
+/** Sends the signal out: each of the `beaten` wants another battle, or not. The answers before it are forgotten. */
+export function useSeeker(rs, beaten, rng = Math.random) {
+  rs.seeker = { place: seekerPlace(rs), ready: beaten.filter(() => rng() < SEEKER_CHANCE).map((t) => t.id) };
+  return rs.seeker.ready;
+}
+
+/** Ids of those here who wait for another battle. Whoever is left behind calms down (`dropSeekerElsewhere`). */
+export const seekerReady = (rs) => (rs?.seeker?.place === seekerPlace(rs) ? rs.seeker.ready : []);
+
+export function dropSeekerElsewhere(rs) {
+  if (rs.seeker && rs.seeker.place !== seekerPlace(rs)) rs.seeker = null;
+}
+
 /** What the bag says about the Vs. Seeker. */
 export function seekerTextKo(rs) {
   const level = seekerLevel(rs);
   const next = SEEKER_STEPS[level];
-  return `이긴 트레이너와 다시 겨뤄요. 지금 ${level}단계${next ? ` · ${next.whenKo} ${level + 1}단계` : ''}`;
+  return `이긴 트레이너 중에 다시 겨루고 싶어 하는 사람을 찾아요. 지금 ${level}단계${next ? ` · ${next.whenKo} ${level + 1}단계` : ''}`;
 }
 
 /**

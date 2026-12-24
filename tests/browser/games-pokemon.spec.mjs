@@ -1723,6 +1723,8 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     rs.stageId = 'ch02_route_203';
     rs.stageProgress = { dialogueIdx: 4, rivalDone: true, wildWins: 2, wildSteps: 1, trainerIdx: 2 };
     rs.metTrainers.ch02_route_203 = [0, 1];
+    // Both answered the Vs. Seeker.
+    rs.seeker = { place: 'ch02_route_203', ready: debug.getDb().story.stages.find((s) => s.id === 'ch02_route_203').trainers.slice(0, 2).map((t) => t.id) };
     rs.collectedItems.push('route_203_f1');
     await debug.setState(save);
   });
@@ -1946,7 +1948,16 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   await page.getByRole('button', { name: '이 장면 건너뛰기' }).click();
   await expect(forward).toBeEnabled();
   expect((await region()).stageId).toBe(road);
-  await expect(page.getByRole('group', { name: '만났던 트레이너' })).toBeVisible();
+  // The Vs. Seeker is what makes beaten trainers want another battle.
+  const askers = page.getByRole('group', { name: '다시 겨루고 싶어 하는 트레이너' });
+  await expect(askers).toBeHidden();
+  await page.evaluate(async (road) => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.regions.sinnoh.seeker = { place: road, ready: [debug.getDb().story.stages.find((s) => s.id === road).trainers[0].id] };
+    await debug.setState(save);
+  }, road);
+  await expect(askers).toBeVisible();
   await snap(page, '03_road_gates_met_trainers.png');
   await wild.click();
   await win();
@@ -2020,6 +2031,7 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
     const rs = save.regions.sinnoh;
     rs.stageProgress = { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 1 };
     rs.metTrainers[road] = [0];
+    rs.seeker = { place: road, ready: [debug.getDb().story.stages.find((s) => s.id === road).trainers[0].id] };
     rs.collectedItems = ['route_202_f1'];
     await debug.setState(save);
   }, road);

@@ -488,7 +488,7 @@ test('화면: 가방의 모험 도구 설명을 읽고, 타운맵을 바로 연�
   await page.locator('[data-pk-bag-tab="key"]').click();
   for (const slug of tools) {
     await page.locator('[data-pk-modal="bag"]').getByRole('button', { name: new RegExp(`^${db.items[slug].nameKo}`) }).first().click();
-    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(slug === 'vs-seeker' ? '이긴 트레이너와 다시 겨뤄요. 지금 3단계 · 전당등록하면 4단계' : db.items[slug].effectKo);
+    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(slug === 'vs-seeker' ? '이긴 트레이너 중에 다시 겨루고 싶어 하는 사람을 찾아요. 지금 3단계 · 전당등록하면 4단계' : db.items[slug].effectKo);
     await expect(page.locator('[data-pk-bag-act="use"]')).toHaveCount(['town-map', 'vs-seeker'].includes(slug) ? 1 : 0);
   }
   const map = page.locator('[data-pk-modal="bag"]').getByRole('button', { name: /^타운맵/ });

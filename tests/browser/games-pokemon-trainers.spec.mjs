@@ -242,6 +242,37 @@ test('배틀서처: 원작 다섯 단계와 조건, 단계에 맞는 팀', () =>
   }
 });
 
+test('배틀서처: 이긴 사람이 절반 확률로 다시 겨루려 하고, 이기거나 그곳을 떠나면 가라앉는다', () => {
+  const id = 'ch03_route_204';
+  const people = stage(id).trainers;
+  const rs = save(id);
+  expect([rs.seeker, T.seekerReady(rs)]).toEqual([null, []]);
+  const rolls = [0.1, 0.5, 0.49, 0.9];
+  expect(T.useSeeker(rs, people.slice(0, 4), () => rolls.shift())).toEqual(people.slice(0, 4).filter((_, i) => i % 2 === 0).map((t) => t.id));
+  let hits = 0;
+  for (let i = 0; i < 2000; i += 1) hits += T.useSeeker(rs, [people[0]]).length;
+  expect(hits / 2000).toBeGreaterThan(0.44);
+  expect(hits / 2000).toBeLessThan(0.56);
+
+  // Asked again: only the new answers count. Whoever is beaten has had enough.
+  T.useSeeker(rs, people.slice(0, 2), () => 0);
+  const { battle } = story.startTrainerRematch(db, rs, id, 0);
+  rs.activeBattle = null;
+  story.settleBattleWin(db, rs, battle, { world: db.world });
+  expect(T.seekerReady(rs)).toEqual([people[1].id]);
+
+  // Kept in the save; gone once another place is on screen.
+  const loaded = normalizeRegionState(structuredClone(rs));
+  T.dropSeekerElsewhere(loaded);
+  expect(T.seekerReady(loaded)).toEqual([people[1].id]);
+  loaded.stageId = 'ch03_ravaged_path';
+  expect(T.seekerReady(loaded)).toEqual([]);
+  T.dropSeekerElsewhere(loaded);
+  expect(loaded.seeker).toBeNull();
+  for (const bad of [undefined, 3, {}, { place: id }, { place: 1, ready: [] }]) expect(normalizeRegionState({ ...rs, seeker: bad }).seeker).toBeNull();
+  expect(normalizeRegionState({ ...rs, seeker: { place: id, ready: [1, 'a', ''] } }).seeker).toEqual({ place: id, ready: ['a'] });
+});
+
 test('이야기 트레이너와의 재대결도 배틀서처 팀으로 겨루고, 이긴 단계가 남는다', () => {
   const at = db.story.stages.find((s) => s.trainers?.some((t) => db.rematches.trainers[t.id]?.[0]));
   const idx = at.trainers.findIndex((t) => db.rematches.trainers[t.id]?.[0]);
@@ -315,11 +346,11 @@ test('스피드 모드: 선택 승부를 이어 싸워도 이야기 순번은 �
 
 /* ---------------- on screen ---------------- */
 
-async function mountGame(page, rs, { speed = false, hour = 12 } = {}) {
+async function mountGame(page, rs, { speed = false, hour = 12, fastAnim = true } = {}) {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
-  await page.evaluate(async ([regionState, fast, at]) => {
-    window.__pkFastAnim = true;
+  await page.evaluate(async ([regionState, fast, at, skip]) => {
+    window.__pkFastAnim = skip;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { setClockHour: stay } = await import('/v2/games/pokemon/engine/clock.mjs');
     stay(at);
@@ -331,10 +362,14 @@ async function mountGame(page, rs, { speed = false, hour = 12 } = {}) {
     if (fast) s.speedMode = true;
     Object.assign(s.regions.sinnoh, regionState);
     await window.__pkDebug.setState(s);
-  }, [rs, speed, hour]);
+  }, [rs, speed, hour, fastAnim]);
 }
 const state = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
 const more = (page) => page.locator('[data-pk-action="more-trainers"]');
+const seekButton = (page) => page.locator('[data-pk-facility="vs-seeker"]');
+const seekWindow = (page) => page.locator('[data-pk-modal="seeker"]');
+/** What the Vs. Seeker's dice say from now on. */
+const roll = (page, n) => page.evaluate((v) => { Math.random = () => v; }, n);
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 /** Closes the result screen of a skipped battle. */
 async function closeResult(page) {
@@ -342,7 +377,7 @@ async function closeResult(page) {
   await page.locator('[data-pk-modal] button:visible').last().click();
 }
 
-test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 위쪽 줄에 나와 다시 겨룬다 (320폭)', async ({ page }) => {
+test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배틀서처로 다시 겨룬다 (320폭)', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.setViewportSize({ width: 320, height: 640 });
@@ -362,8 +397,18 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 위�
   expect(won.trainerWins).toEqual({ cyclist_megan: 0 });
   expect(won.stageProgress.trainerIdx).toBe(0);
   await expect(page.locator('[data-pk-action="wild"]')).toContainText('트레이너 1/6');
+  // Nobody asks for another battle by themselves.
+  await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(0);
+  await roll(page, 0.2);
+  await seekButton(page).click();
+  await expect(seekWindow(page).locator('[data-pk-mark="ready"]')).toHaveCount(1);
+  await expect(seekWindow(page).locator('[data-pk-mark="new"]:enabled')).toHaveCount(8);
+  await expect(seekWindow(page).locator('[data-pk-mark="new"]:disabled')).toHaveCount(6); // the story's own, further down the road
+  await seekWindow(page).locator('[data-pk-close], .pk-modal-close').first().click();
   await page.locator('[data-pk-trainer-idx="cyclist_megan"]').click();
   await closeResult(page);
+  await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(0);
+  expect((await state(page)).seeker.ready).toEqual([]);
   await expect(more(page)).toHaveText('트레이너 더 만나기 · 8명');
   expect(errors).toEqual([]);
 });
@@ -381,20 +426,111 @@ test('화면: 말을 하고 배틀이 시작되고, 새로고침해도 같은 �
   expect(again.trainerWins).toEqual({});
 });
 
-test('화면: 가방의 배틀서처가 다시 겨룰 사람을 보여 주고, 단계도 알려 준다', async ({ page }) => {
+test('화면: 가방의 배틀서처로 다시 겨룰 사람을 찾고, 단계도 알려 준다', async ({ page }) => {
   await mountGame(page, save('ch03_route_204', { trainerWins: { twins_liv_and_liz: 0 } }), { speed: true });
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-modal="bag"] [aria-label*="중요한 도구"]').first().click();
   await page.locator('[data-pk-modal="bag"]').getByText('배틀서처').first().click();
   await expect(page.locator('[data-pk-modal="bag"]')).toContainText('지금 1단계 · 봉신마을에 가면 2단계');
+  await roll(page, 0.2);
   await page.getByRole('button', { name: '사용한다' }).last().click();
-  const list = page.locator('[data-pk-modal="arrival"]');
-  await expect(list).toContainText('누구와 다시 겨룰까요?');
-  await expect(list.locator('[data-pk-destination]')).toHaveCount(stage('ch03_route_204').trainers.length + 1);
-  await list.getByText('쌍둥이 사라&사리').click();
+  await expect(seekWindow(page).locator('[data-pk-mark="ready"]')).toHaveCount(stage('ch03_route_204').trainers.length + 1);
+  await seekWindow(page).getByText('사라&사리').click();
   await closeResult(page);
   expect((await state(page)).stageId).toBe('ch03_route_204');
+  expect((await state(page)).seeker.ready).not.toContain('twins_liv_and_liz');
 });
+
+test('화면: 배틀서처를 들면 표시가 하나씩 뜨고, 충전이 끝나야 다시 쓴다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await mountGame(page, save('ch03_route_204'), { fastAnim: false });
+  await roll(page, 0.9);
+  await seekButton(page).click();
+  const box = seekWindow(page);
+  const again = box.locator('[data-pk-seeker="again"]');
+  await expect(box).toContainText('신호가 퍼져 나간다');
+  await expect(box.locator('.is-waiting').first()).toBeVisible();
+  await expect(again).toBeDisabled();
+  await expect(box.locator('.is-waiting')).toHaveCount(0, { timeout: 8000 });
+  await expect(box.locator('[data-pk-mark="calm"]:disabled')).toHaveCount(stage('ch03_route_204').trainers.length);
+  await expect(box.locator('[data-pk-mark="new"]:enabled')).not.toHaveCount(0);
+  await expect(box).toContainText('아직 겨루지 않은 트레이너가 반응했다!');
+  await roll(page, 0.1);
+  await expect(again).toBeEnabled({ timeout: 10000 });
+  await expect(again).toHaveText('배틀서처를 쓴다');
+  await again.click();
+  await expect(box.locator('.pk-seek-row.is-ready .pk-seek-mark').first()).toBeVisible({ timeout: 8000 });
+  await expect(box).toContainText('다시 겨루고 싶어 한다!');
+  // Closed and opened: the same answers, without another signal.
+  await box.locator('[data-pk-close], .pk-modal-close').first().click();
+  await expect(seekButton(page)).toContainText(`${stage('ch03_route_204').trainers.length}명 !!`);
+  await roll(page, 0.9);
+  await seekButton(page).click();
+  await expect(box.locator('[data-pk-mark="ready"]')).toHaveCount(stage('ch03_route_204').trainers.length);
+  await expect(again).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('화면: 아무도 마음이 없거나 겨룰 사람이 없으면 알려 주고, 체육관에서는 못 쓴다', async ({ page }) => {
+  const everyone = Object.fromEntries(extras.flatMap(({ t }) => [t.id, ...(t.withIds || [])]).map((id) => [id, 0]));
+  const useFromBag = async () => {
+    await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+    await page.locator('[data-pk-modal="bag"] [aria-label*="중요한 도구"]').first().click();
+    await page.locator('[data-pk-modal="bag"]').getByText('배틀서처').first().click();
+    await page.getByRole('button', { name: '사용한다' }).last().click();
+  };
+  await mountGame(page, save('ch03_route_204', { trainerWins: everyone }));
+  await roll(page, 0.9);
+  await seekButton(page).click();
+  await expect(seekWindow(page)).toContainText('지금은 아무도 싸울 마음이 없는 것 같다');
+  await expect(seekWindow(page).locator('.pk-seek-row:enabled')).toHaveCount(0);
+
+  // A town without trainers: no button, and the bag says to try elsewhere without using the battery up.
+  await mountGame(page, save('ch01_sandgem_lab'));
+  await expect(page.locator('.pk-ctrl-town')).toBeVisible();
+  await expect(seekButton(page)).toHaveCount(0);
+  await useFromBag();
+  await expect(seekWindow(page)).toContainText('다른 곳에서 써 보자');
+  await expect(seekWindow(page).locator('[data-pk-seeker="again"]')).toBeEnabled();
+
+  const gym = 'ch07_pastoria_gym';
+  await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {} }));
+  await expect(seekButton(page)).toHaveCount(0);
+  await useFromBag();
+  await expect(page.locator('.game-host')).toContainText('여기에서는 배틀서처를 쓸 수 없어요');
+  await expect(seekWindow(page)).toHaveCount(0);
+});
+
+for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
+  test(`화면: 배틀서처 창과 길의 단추가 폭에 맞는다 (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const id = 'ch05_route_206_207';
+    await mountGame(page, save(id, { trainerWins: { cyclist_megan: 0 } }));
+    const shot = (name) => (process.env.PK_SHOTS_DIR ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/seeker-${name}-${width}.png` }) : null);
+    let n = 0;
+    await page.evaluate(() => { let i = 0; Math.random = () => ((i += 1) % 2 ? 0.2 : 0.8); });
+    await seekButton(page).click();
+    const rows = seekWindow(page).locator('.pk-seek-row');
+    await expect(rows.first()).toBeVisible();
+    n = await seekWindow(page).locator('[data-pk-mark="ready"]').count();
+    expect(n).toBeGreaterThan(0);
+    for (const row of await rows.all()) {
+      const over = await row.evaluate((el) => [el.scrollWidth - el.clientWidth, el.getBoundingClientRect().height]);
+      expect(over[0]).toBeLessThanOrEqual(0);
+      expect(over[1]).toBeGreaterThanOrEqual(40);
+    }
+    expect(await wide(page)).toBeLessThanOrEqual(0);
+    await shot('window');
+    await seekWindow(page).locator('[data-pk-close], .pk-modal-close').first().click();
+    await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(n);
+    const button = await seekButton(page).boundingBox();
+    expect(button.height).toBeGreaterThanOrEqual(40);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+    expect(await wide(page)).toBeLessThanOrEqual(0);
+    await shot('road');
+  });
+}
 
 test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
