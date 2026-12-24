@@ -49,6 +49,8 @@ import { buildTmPocket, discIcon } from './pt_bag.mjs';
 import { facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptGauge, ptGender, ptMessage, ptShiny, ptType } from './pt_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
+import { CASE_FROM_KO, poffinShop } from './poffin_kit.mjs';
+import { hasCase } from '../engine/poffin.mjs';
 import { partyCard } from './pt_party.mjs';
 
 // Every screen keeps being imported from here, whichever module draws it.
@@ -671,6 +673,15 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
         paneEl.replaceChildren(sections.node, note, id === 'tm' ? machines : listEl);
       };
       const sections = ptTabs('매장', [['items', '타입 강화 도구'], ['tm', '기술머신']], 'items', show, { data: 'pkDeptPart' });
+      show('items');
+    }
+    if (f === 'B1F') {
+      const show = (id) => {
+        const poffin = id === 'poffin';
+        shell.say(!poffin ? `${f} ${label} 매장입니다.` : hasCase(rs) ? '산 포핀은 바로 포핀케이스에 담아 드려요.' : CASE_FROM_KO);
+        paneEl.replaceChildren(sections.node, poffin ? poffinShop(rs, { notice: shell.notice, onBought: bought }) : listEl);
+      };
+      const sections = ptTabs('매장', [['items', '명물 · 민트'], ['poffin', '포핀']], 'items', show, { data: 'pkDeptPart' });
       show('items');
     }
     shell.say(`${f} ${label} 매장입니다.`);

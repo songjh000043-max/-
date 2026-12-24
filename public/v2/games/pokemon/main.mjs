@@ -120,6 +120,7 @@ import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { createFindsFeature } from './ui/finds.mjs';
 import { createPeopleFeature } from './ui/people.mjs';
+import { createPoffinFeature } from './ui/poffin.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
@@ -3022,6 +3023,11 @@ export async function mount(host, api) {
               trainers.openRematches();
               return;
             }
+            if (slug === 'poffin-case') {
+              closeModal();
+              features.find((f) => f.kind === 'poffin').open('poffin_case');
+              return;
+            }
             if (slug === POKE_RADAR) {
               closeModal();
               features.find((f) => f.kind === 'radar').open();
@@ -3313,6 +3319,7 @@ export async function mount(host, api) {
     rs: getRegionState,
     townHere,
     devOn,
+    speedOn: () => save.speedMode === true,
     isBusy: () => busy || disposed,
     persist,
     toast,
@@ -3338,7 +3345,7 @@ export async function mount(host, api) {
   trainers = createTrainersFeature(featureCtx);
   features.push(trainers);
   for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature]) features.push(create(featureCtx));
+    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature, createPoffinFeature]) features.push(create(featureCtx));
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange

@@ -279,6 +279,7 @@ const atkAgainstDef = (mon) => (mon.stats?.atk > mon.stats?.def ? '>' : mon.stat
 /** Words for the evolution conditions only one family has ('' for every other rule). */
 export function evolutionNote(rule) {
   if (rule.trigger === 'shed') return '아이스크로 진화할 때 파티 빈자리와 몬스터볼이 있으면';
+  if (rule.minBeauty) return '포핀을 먹여 아주 예뻐지면';
   return { '>': '공격이 방어보다 높으면', '<': '방어가 공격보다 높으면', '=': '공격과 방어가 같으면' }[rule.atkDef] || '';
 }
 

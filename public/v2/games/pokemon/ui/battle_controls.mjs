@@ -275,6 +275,7 @@ const FACILITY_META = {
   move_deleter: { label: '기술 잊기', sub: '기술 지우기' },
   amity_square: { label: '상호교류광장', sub: '포켓몬과 산책' },
   bebe: { label: '비비의 집', sub: '이야기하기' },
+  poffin_house: { label: '포핀하우스', sub: '포핀 굽기' },
   porygon_house: { label: '연구원의 집', sub: '이야기하기' },
   rotom_room: { label: '로토무의 방', sub: '폼 체인지' },
   shop: { label: '프렌들리숍', sub: '상점' },

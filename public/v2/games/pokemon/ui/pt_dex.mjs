@@ -402,7 +402,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
 
     const routes = new Map();
     for (const rule of (isCaught ? sp.evolutions || [] : [])) {
-      if (!getSpecies(db, rule.toKey) || rule.trigger === 'trade' || rule.minBeauty) continue;
+      if (!getSpecies(db, rule.toKey) || rule.trigger === 'trade') continue;
       if (!routes.has(rule.toKey)) routes.set(rule.toKey, []);
       routes.get(rule.toKey).push(evolutionHint(db, rule));
     }

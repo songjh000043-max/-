@@ -3,6 +3,7 @@ import {
   checkTrade, drawLottery, giveJuliaRibbon, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
   personState, placeNameOf, readFootstep, sizeRecord, tradeShards, tradeWith, trainerNo,
 } from '../engine/people.mjs';
+import { bondStep } from '../engine/poffin.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
@@ -15,7 +16,7 @@ import { ptButton } from './pt_kit.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
 
 const ID = 'people';
-const STATE_KO = { new: '새\u00a0이야기', wait: '부탁', done: '', shop: '상점' };
+const STATE_KO = { new: '새\u00a0이야기', wait: '부탁', done: '', shop: '상점', talk: '' };
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 const JULIA_KO = [
   '오늘은 일요일이네! 웃음이 절로 나는 이야기를 들려주지 않을래?', '오늘은 월요일! 새로운 한 주를 시작하게 정신이 번쩍 드는 이야기 없을까?',
@@ -27,6 +28,12 @@ const JULIA_KO = [
 const BOND_KO = [
   '「나하고는 놀아 주지 않는 거야? 조금 심심한데…」', '「아직은 잘 모르겠어. 그래도 같이 걷는 건 싫지 않아.」', '「여기저기 함께 다니니까 즐거워! 처음 보는 것도 많고!」',
   '「우리는 꽤 잘 맞는 것 같아. 내 마음을 잘 알아주거든.」', '「함께라면 어디든 갈 수 있어. 세상에서 가장 좋은 친구야!」',
+];
+
+/** The Beauty of the Fan Club about the first Pokémon, by `bondStep`. */
+const FOND_KO = [
+  '이런, 너한테 마음을 꼭 닫고 있어. 천천히 다가가 봐.', '너를 조금 어려워하는 것 같아.', '아직은 좋지도 싫지도 않은가 봐.', '이제 너한테 마음을 열기 시작했네!',
+  '너와 꽤 친하구나! 보기 좋아.', '너를 무척 좋아해! 정말 잘 돌봐 줬구나.', '너를 세상에서 제일 좋아해! 더 친해질 수 없을 만큼!',
 ];
 
 function ensureStyle() {
@@ -256,6 +263,14 @@ export function createPeopleFeature(ctx) {
       paint();
       return w;
     },
+  };
+  KINDS.bond = (rs, p) => {
+    const mon = rs.party.find((m) => m && !m.isEgg);
+    const name = mon ? monName(db, mon) : '';
+    const step = bondStep(mon);
+    const w = window_(rs, p, mon ? `어머, 맨 앞에 있는 ${name}! 어디 보자… ${FOND_KO[step]}` : '포켓몬과 함께 다시 와 줘!');
+    if (mon) w.show(el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: `fond-${step}` } }, [monBox(mon, name, `Lv.${mon.level}`)]));
+    return w;
   };
   KINDS.daily = KINDS.gift;
 
