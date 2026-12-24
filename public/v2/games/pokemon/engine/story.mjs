@@ -2538,7 +2538,9 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
 const NICKNAME_MAX = 10;
 const MASSAGE_HAPPINESS = 10;
 const FOSSIL_LEVEL = 20;
-const FOSSIL_SPECIES = Object.freeze({ 'skull-fossil': '408', 'armor-fossil': '410' });
+export const FOSSIL_SPECIES = Object.freeze({
+  'skull-fossil': '408', 'armor-fossil': '410', 'helix-fossil': '138', 'dome-fossil': '140', 'old-amber': '142', 'root-fossil': '345', 'claw-fossil': '347',
+});
 
 function todayStamp() {
   const d = new Date();
@@ -2611,7 +2613,7 @@ export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = 
   return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${withJosa(nameKo, '을', '를')} 받았다!` };
 }
 
-/** Oreburgh Mining Museum: revives a fossil (`skull-fossil` → 408, `armor-fossil` → 410) at Lv.20. */
+/** Oreburgh Mining Museum: revives a fossil (see `FOSSIL_SPECIES`) at Lv.20. */
 export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   const rs = regionState;
   const key = FOSSIL_SPECIES[fossilSlug] || (db?.items?.[fossilSlug]?.fossilSpecies != null

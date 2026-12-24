@@ -3,6 +3,7 @@
  * Pure ES module: no DOM. Randomness comes in as `rng`, the clock as `now`.
  * Everything lives in `rs.underground` (plus the bag); `normalizeUnderground` is its only shape.
  */
+import { trainerNo } from './people.mjs';
 
 /* ------------------------------------------------------------------ */
 /* Tables                                                              */
@@ -33,46 +34,74 @@ export const SPHERE_LIMIT = 40;
 
 const box = (w, h) => Array.from({ length: h }, () => '1'.repeat(w));
 
-/** Buried things: `mask` = the cells the picture covers (before turning), `w` = weight, `rare` = helped by the base flag. */
+/** Turns a piece may lie in: most things in the wall have one way up, some two or four. */
+const ONE = Object.freeze([0]);
+const TWO = Object.freeze([0, 1]);
+const FOUR = Object.freeze([0, 1, 2, 3]);
+
+/**
+ * Buried things of Platinum: `mask` = the cells the picture covers (before turning), `rots` = the ways it can lie,
+ * `w` = weights `[odd, even, odd + National Dex, even + National Dex]` by the trainer number, `rare` = helped by the
+ * base flag. Shiny / Dusk / Dawn Stones and the Pixie Plate are extras of this game.
+ */
 export const TREASURES = Object.freeze({
-  'red-s': { sphere: 'red', mask: box(2, 2), w: 8 },
-  'red-l': { sphere: 'red', mask: box(3, 3), w: 3.5 },
-  'blue-s': { sphere: 'blue', mask: box(2, 2), w: 8 },
-  'blue-l': { sphere: 'blue', mask: box(3, 3), w: 3.5 },
-  'green-s': { sphere: 'green', mask: box(2, 2), w: 8 },
-  'green-l': { sphere: 'green', mask: box(3, 3), w: 3.5 },
-  'diamond-s': { sphere: 'diamond', mask: box(2, 2), w: 4 },
-  'diamond-l': { sphere: 'diamond', mask: box(3, 3), w: 1.8 },
-  'pearl-s': { sphere: 'pearl', mask: box(2, 2), w: 4 },
-  'pearl-l': { sphere: 'pearl', mask: box(3, 3), w: 1.8 },
-  'heart-scale': { mask: ['10', '11'], w: 10 },
-  'fire-stone': { mask: box(3, 3), w: 3 },
-  'water-stone': { mask: ['111', '111', '110'], w: 3 },
-  'thunder-stone': { mask: box(3, 3), w: 3 },
-  'leaf-stone': { mask: box(3, 3), w: 3 },
-  'moon-stone': { mask: ['011', '111', '111'], w: 2.5 },
-  'sun-stone': { mask: box(3, 3), w: 2.5 },
-  'shiny-stone': { mask: box(3, 3), w: 1.6 },
-  'dusk-stone': { mask: box(3, 3), w: 1.6 },
-  'dawn-stone': { mask: box(3, 3), w: 1.6 },
-  revive: { mask: box(2, 3), w: 7 },
-  'max-revive': { mask: ['010', '111', '111'], w: 2.5 },
-  'star-piece': { mask: box(3, 3), w: 4 },
-  'rare-bone': { mask: ['011', '111', '110'], w: 4 },
-  'skull-fossil': { mask: box(4, 4), w: 1.8, rare: true },
-  'armor-fossil': { mask: box(4, 4), w: 1.8, rare: true },
-  'odd-keystone': { mask: box(4, 4), w: 0.8, rare: true },
+  'diamond-s': { sphere: 'diamond', mask: box(2, 2), rots: ONE, w: [30, 22, 27, 20] },
+  'pearl-s': { sphere: 'pearl', mask: box(2, 2), rots: ONE, w: [22, 30, 20, 27] },
+  'red-s': { sphere: 'red', mask: box(2, 2), rots: ONE, w: [167, 194, 110, 164] },
+  'blue-s': { sphere: 'blue', mask: box(2, 2), rots: ONE, w: [194, 167, 150, 124] },
+  'green-s': { sphere: 'green', mask: box(2, 2), rots: ONE, w: [150, 150, 107, 107] },
+  'diamond-l': { sphere: 'diamond', mask: box(3, 3), rots: ONE, w: [15, 13, 13, 10] },
+  'pearl-l': { sphere: 'pearl', mask: box(3, 3), rots: ONE, w: [13, 15, 10, 13] },
+  'red-l': { sphere: 'red', mask: box(3, 3), rots: ONE, w: [83, 96, 61, 75] },
+  'blue-l': { sphere: 'blue', mask: box(3, 3), rots: ONE, w: [96, 83, 75, 61] },
+  'green-l': { sphere: 'green', mask: box(3, 3), rots: ONE, w: [75, 75, 53, 53] },
+  'odd-keystone': { mask: box(4, 4), rots: ONE, w: [0, 0, 2, 2], rare: true },
+  'sun-stone': { mask: ['010', '111', '111'], rots: ONE, w: [4, 1, 15, 3] },
+  'star-piece': { mask: ['010', '111', '010'], rots: ONE, w: [2, 2, 10, 10] },
+  'moon-stone': { mask: ['0111', '1110'], rots: TWO, w: [2, 4, 3, 15] },
+  'hard-stone': { mask: box(2, 2), rots: ONE, w: [4, 4, 20, 20] },
+  'thunder-stone': { mask: ['011', '111', '110'], rots: ONE, w: [4, 1, 30, 5] },
+  everstone: { mask: box(4, 2), rots: ONE, w: [4, 4, 20, 20] },
+  'fire-stone': { mask: box(3, 3), rots: ONE, w: [4, 1, 30, 5] },
+  'water-stone': { mask: ['111', '111', '110'], rots: ONE, w: [1, 4, 5, 30] },
+  'leaf-stone': { mask: ['010', '111', '111', '010'], rots: TWO, w: [2, 4, 5, 30] },
+  'helix-fossil': { mask: ['0111', '1111', '1111', '1110'], rots: FOUR, w: [0, 0, 12, 4], rare: true },
+  'dome-fossil': { mask: ['11111', '11111', '11111', '01110'], rots: ONE, w: [0, 0, 1, 13], rare: true },
+  'claw-fossil': { mask: ['0011', '0111', '0111', '1110', '1100'], rots: FOUR, w: [0, 0, 12, 4], rare: true },
+  'root-fossil': { mask: ['11110', '11111', '11011', '00011', '00110'], rots: FOUR, w: [0, 0, 4, 12], rare: true },
+  'old-amber': { mask: ['0111', '1111', '1111', '1110'], rots: TWO, w: [0, 0, 5, 5], rare: true },
+  'rare-bone': { mask: ['111', '010', '010', '010', '010', '111'], rots: TWO, w: [2, 2, 10, 10] },
+  revive: { mask: ['010', '111', '010'], rots: ONE, w: [8, 8, 10, 10] },
+  'max-revive': { mask: box(3, 3), rots: ONE, w: [1, 1, 2, 2] },
+  'red-shard': { mask: ['111', '110', '111'], rots: ONE, w: [13, 13, 17, 17] },
+  'blue-shard': { mask: ['111', '111', '110'], rots: ONE, w: [13, 13, 17, 17] },
+  'yellow-shard': { mask: ['1010', '1110', '1111'], rots: ONE, w: [13, 13, 17, 17] },
+  'green-shard': { mask: ['1111', '1111', '1101'], rots: ONE, w: [13, 13, 17, 17] },
+  'heart-scale': { mask: ['10', '11'], rots: ONE, w: [33, 33, 30, 30] },
+  'armor-fossil': { mask: ['01110', '01110', '11111', '01110'], rots: ONE, w: [0, 25, 0, 12], rare: true },
+  'skull-fossil': { mask: ['1111', '1111', '1111', '0110'], rots: ONE, w: [25, 0, 12, 0], rare: true },
+  'light-clay': { mask: ['1010', '1111', '1111', '0101'], rots: ONE, w: [1, 1, 5, 2] },
+  'iron-ball': { mask: box(3, 3), rots: ONE, w: [1, 1, 2, 5] },
+  'icy-rock': { mask: ['0110', '1111', '1111', '1001'], rots: ONE, w: [2, 1, 11, 5] },
+  'smooth-rock': { mask: ['0010', '1110', '0111', '0100'], rots: ONE, w: [1, 2, 5, 11] },
+  'heat-rock': { mask: ['1010', '1111', '1111'], rots: ONE, w: [2, 1, 11, 5] },
+  'damp-rock': { mask: ['111', '111', '101'], rots: ONE, w: [1, 2, 5, 11] },
+  'shiny-stone': { mask: box(3, 3), rots: ONE, w: [16, 16, 16, 16] },
+  'dusk-stone': { mask: box(3, 3), rots: ONE, w: [16, 16, 16, 16] },
+  'dawn-stone': { mask: box(3, 3), rots: ONE, w: [16, 16, 16, 16] },
   ...Object.fromEntries(['flame', 'splash', 'zap', 'meadow', 'icicle', 'fist', 'toxic', 'earth', 'sky', 'mind',
-    'insect', 'stone', 'spooky', 'draco', 'dread', 'iron', 'pixie'].map((t) => [`${t}-plate`, { mask: box(3, 4), w: 0.3, rare: true }])),
+    'insect', 'stone', 'spooky', 'draco', 'dread', 'iron', 'pixie'].map((t) => [`${t}-plate`, { mask: box(4, 3), rots: ONE, w: [1, 1, 1, 1], rare: true }])),
 });
 
-/** Steel-hard rocks: in the way, never break. */
+/** Steel-hard rocks: in the way, never break. `w` = how many of Platinum's fourteen rock pictures have the shape. */
 export const HARD_ROCKS = Object.freeze({
-  'rock-sq': { mask: box(2, 2) },
-  'rock-32': { mask: box(3, 2) },
-  'rock-31': { mask: box(3, 1) },
-  'rock-l': { mask: ['10', '11'] },
-  'rock-t': { mask: ['111', '010'] },
+  'rock-line': { mask: box(4, 1), rots: TWO, w: 2 },
+  'rock-sq': { mask: box(2, 2), rots: ONE, w: 1 },
+  'rock-t': { mask: ['111', '010'], rots: FOUR, w: 4 },
+  'rock-z': { mask: ['110', '011'], rots: TWO, w: 2 },
+  'rock-s': { mask: ['011', '110'], rots: TWO, w: 2 },
+  'rock-big': { mask: box(3, 3), rots: ONE, w: 1 },
+  'rock-rect': { mask: box(4, 2), rots: TWO, w: 2 },
 });
 
 /**
@@ -121,14 +150,55 @@ export const DECOR = Object.freeze({
   'trophy-platinum': { nameKo: '플래티넘트로피' },
 });
 
-/** Trader goods by shelf row: `[slug, sphere total]`. Two decorations from DECOR follow them. */
+/**
+ * What a treasure is worth in spheres: `[colour, least, most]`, the table of Platinum's treasure dealers. They take
+ * treasures and pay with one sphere; here the shelf sells some of them for the same price. The keystone stays out.
+ */
+export const TREASURE_PRICES = Object.freeze(Object.fromEntries([
+  [['oval-stone'], ['pearl', 15, 20]],
+  [['sun-stone', 'hard-stone', 'fire-stone'], ['red', 25, 35]],
+  [['star-piece'], ['pearl', 35, 45]],
+  [['moon-stone', 'everstone', 'rare-bone'], ['pearl', 25, 35]],
+  [['thunder-stone'], ['diamond', 25, 35]],
+  [['water-stone'], ['blue', 25, 35]],
+  [['leaf-stone'], ['green', 25, 35]],
+  [['helix-fossil', 'claw-fossil', 'armor-fossil'], ['blue', 30, 50]],
+  [['dome-fossil', 'root-fossil', 'skull-fossil'], ['green', 30, 50]],
+  [['old-amber'], ['diamond', 30, 50]],
+  [['revive'], ['pearl', 5, 10]],
+  [['max-revive', 'light-clay'], ['pearl', 40, 50]],
+  [['red-shard'], ['red', 20, 25]],
+  [['blue-shard'], ['blue', 20, 25]],
+  [['yellow-shard'], ['diamond', 20, 25]],
+  [['green-shard'], ['green', 20, 25]],
+  [['heart-scale'], ['red', 5, 10]],
+  [['iron-ball'], ['diamond', 40, 50]],
+  [['icy-rock'], ['pearl', 35, 40]],
+  [['smooth-rock'], ['diamond', 35, 40]],
+  [['heat-rock'], ['red', 40, 50]],
+  [['damp-rock'], ['blue', 40, 50]],
+  [['flame-plate', 'draco-plate', 'dread-plate'], ['red', 70, 80]],
+  [['splash-plate', 'icicle-plate', 'sky-plate'], ['blue', 70, 80]],
+  [['zap-plate', 'fist-plate', 'stone-plate', 'iron-plate'], ['diamond', 70, 80]],
+  [['meadow-plate', 'earth-plate', 'insect-plate'], ['green', 70, 80]],
+  [['toxic-plate', 'mind-plate', 'spooky-plate'], ['pearl', 70, 80]],
+].flatMap(([slugs, price]) => slugs.map((slug) => [slug, Object.freeze(price)]))));
+
+/** Fossils of the other regions: only after the National Dex, in the wall and on the shelf. */
+const LATE_FOSSILS = Object.freeze(['helix-fossil', 'dome-fossil', 'claw-fossil', 'root-fossil', 'old-amber']);
+
+/** Trader goods by shelf row: a treasure (see `TREASURE_PRICES`) or `[slug, sphere total]`. Two decorations from DECOR follow them. */
 export const TRADE_ROWS = Object.freeze([
-  [['skull-fossil', 32], ['armor-fossil', 32]],
-  [['fire-stone', 20], ['water-stone', 20], ['thunder-stone', 20], ['leaf-stone', 20]],
-  [['moon-stone', 22], ['sun-stone', 22], ['shiny-stone', 26], ['dusk-stone', 26], ['dawn-stone', 26]],
-  [['heart-scale', 10], ['heart-scale', 12]],
-  [['quick-claw', 26], ['soothe-bell', 22], ['shell-bell', 34], ['expert-belt', 42], ['focus-sash', 46], ['metal-coat', 30], ['leftovers', 60]],
+  ['skull-fossil', 'armor-fossil', ...LATE_FOSSILS],
+  ['fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'red-shard', 'blue-shard', 'yellow-shard', 'green-shard'],
+  ['moon-stone', 'sun-stone', ['shiny-stone', 26], ['dusk-stone', 26], ['dawn-stone', 26], 'hard-stone', 'everstone'],
+  ['heart-scale'],
+  [['quick-claw', 26], ['soothe-bell', 22], ['shell-bell', 34], ['expert-belt', 42], ['focus-sash', 46], ['metal-coat', 30], ['leftovers', 60],
+    'light-clay', 'iron-ball', 'icy-rock', 'smooth-rock', 'heat-rock', 'damp-rock'],
 ]);
+
+/** The item of a shelf entry. */
+export const slugOf = (entry) => (Array.isArray(entry) ? entry[0] : entry);
 
 const BAG_MAX = 999;
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -413,16 +483,25 @@ function keystoneAllowed(rs) {
     && !(rs?.completedStages || []).includes('ev_spiritomb');
 }
 
+/** Which of the four weights counts for this player: an odd or even trainer number, before or after the National Dex. */
+export function wallColumn(rs) {
+  // The number on the trainer card.
+  const girl = ['f', 'female'].includes(String(rs?.playerGender || '').toLowerCase());
+  const even = Number(trainerNo(rs?.playerName || (girl ? '빛나' : '광휘'), girl ? 'female' : 'male')) % 2 === 0;
+  return (rs?.nationalDex ? 2 : 0) + (even ? 1 : 0);
+}
+
+function pickWeighted(list, weight, rng) {
+  let left = rng() * list.reduce((n, e) => n + weight(e), 0);
+  const last = list.findLast((e) => weight(e) > 0);
+  return list.find((e) => { left -= weight(e); return left < 0; }) || last;
+}
+
 function rollTreasure(db, rs, rank, taken, rng) {
+  const column = wallColumn(rs);
   const pool = Object.entries(TREASURES).filter(([id, t]) => (t.sphere || db?.items?.[id])
     && (t.sphere || !taken.has(id)) && (id !== 'odd-keystone' || keystoneAllowed(rs)));
-  const weight = ([, t]) => t.w * (t.rare ? rank.rare : 1);
-  let left = rng() * pool.reduce((n, e) => n + weight(e), 0);
-  for (const entry of pool) {
-    left -= weight(entry);
-    if (left < 0) return entry[0];
-  }
-  return pool[pool.length - 1][0];
+  return pickWeighted(pool, ([, t]) => t.w[column] * (t.rare ? rank.rare : 1), rng)[0];
 }
 
 /** Puts a piece on free cells: random spots first, then any spot that fits. null = no room. */
@@ -431,14 +510,15 @@ function placePiece(id, used, rng) {
     const cells = pieceCells(p);
     return cells.length > 0 && !cells.some((q) => used.has(q.c));
   };
-  const spot = () => ({ id, x: Math.floor(rng() * WALL_COLS), y: Math.floor(rng() * WALL_ROWS), rot: Math.min(3, Math.floor(rng() * 4)) });
+  const { rots } = TREASURES[id] || HARD_ROCKS[id];
+  const spot = () => ({ id, x: Math.floor(rng() * WALL_COLS), y: Math.floor(rng() * WALL_ROWS), rot: pick(rots, rng) });
   let piece = null;
   for (let i = 0; i < 60 && !piece; i += 1) {
     const p = spot();
     if (fits(p)) piece = p;
   }
-  for (let i = 0; i < WALL_CELLS * 4 && !piece; i += 1) {
-    const p = { id, x: i % WALL_COLS, y: Math.floor(i / WALL_COLS) % WALL_ROWS, rot: Math.floor(i / WALL_CELLS) };
+  for (let i = 0; i < WALL_CELLS * rots.length && !piece; i += 1) {
+    const p = { id, x: i % WALL_COLS, y: Math.floor(i / WALL_COLS) % WALL_ROWS, rot: rots[Math.floor(i / WALL_CELLS)] };
     if (fits(p)) piece = p;
   }
   if (piece) for (const q of pieceCells(piece)) used.add(q.c);
@@ -480,7 +560,7 @@ export function createWall(db, rs, { rng = Math.random } = {}) {
     if (TREASURES[p.id].sphere) item.size = p.id.endsWith('-l') ? 10 + Math.floor(rng() * 21) : 1 + Math.floor(rng() * 9);
     return item;
   });
-  const rocks = Array.from({ length: Math.min(2, Math.floor(rng() * 3)) }, () => placePiece(pick(Object.keys(HARD_ROCKS), rng), used, rng))
+  const rocks = Array.from({ length: Math.min(2, Math.floor(rng() * 3)) }, () => placePiece(pickWeighted(Object.entries(HARD_ROCKS), ([, t]) => t.w, rng)[0], used, rng))
     .filter(Boolean);
   u.activeWall = { depth: rollDepth(rng), items, rocks, crack: 0, state: 'digging' };
   return u.activeWall;
@@ -490,7 +570,7 @@ export function createWall(db, rs, { rng = Math.random } = {}) {
 export function currentWall(db, rs, opts) {
   const wall = stateOf(rs).activeWall;
   if (!wall) return createWall(db, rs, opts);
-  // The keystone turned up elsewhere meanwhile: one nobody has seen yet becomes a fossil of the same shape.
+  // The keystone turned up elsewhere meanwhile: one nobody has seen yet becomes a fossil that fits the same spot.
   const stone = wall.state === 'digging' && wall.items.find((p) => p.id === 'odd-keystone' && !p.found);
   if (stone && !keystoneAllowed(rs) && !wall.items.some((p) => p.id === 'skull-fossil')
     && pieceCells(stone).every((q) => wall.depth[q.c] > 0)) stone.id = 'skull-fossil';
@@ -578,16 +658,28 @@ function seeded(text) {
   };
 }
 
-/** The goods of one day and visit: `[{ kind: 'item' | 'decor', id, color, need }]`. */
-export function traderOffers(db, stamp, visits) {
+/** Today's worth of a treasure, `{ color, size }`, or null for anything else. */
+export function treasurePrice(slug, stamp) {
+  if (!has(TREASURE_PRICES, slug)) return null;
+  const [color, least, most] = TREASURE_PRICES[slug];
+  return { color, size: least + Math.floor(seeded(`${stamp}:${slug}`)() * (most - least)) };
+}
+
+/** The goods of one day and visit: `[{ kind: 'item' | 'decor', id, color, need }]`. `late` = after the National Dex. */
+export function traderOffers(db, stamp, visits, late = false) {
   const rng = seeded(`${stamp}#${visits}`);
   const offer = (kind, id, price) => {
     const color = pick(SPHERE_COLORS, rng);
     const scale = (color === 'diamond' || color === 'pearl' ? 0.7 : 1) * (0.85 + rng() * 0.3);
     return { kind, id, color, need: Math.max(1, Math.min(SPHERE_MAX, Math.round(price * scale))) };
   };
-  const rows = TRADE_ROWS.map((row) => row.filter(([slug]) => db?.items?.[slug])).filter((row) => row.length)
-    .map((row) => offer('item', ...pick(row, rng)));
+  const rows = TRADE_ROWS.map((row) => row.filter((e) => db?.items?.[slugOf(e)] && (late || !LATE_FOSSILS.includes(e))))
+    .filter((row) => row.length).map((row) => {
+      const entry = pick(row, rng);
+      if (Array.isArray(entry)) return offer('item', ...entry);
+      const { color, size } = treasurePrice(entry, stamp);
+      return { kind: 'item', id: entry, color, need: size };
+    });
   const goods = Object.keys(DECOR).filter((id) => DECOR[id].price);
   for (let i = 0; i < 2; i += 1) {
     const [id] = goods.splice(Math.floor(rng() * goods.length), 1);
@@ -603,13 +695,13 @@ export function visitTrader(db, rs, now = Date.now()) {
   const walls = wallsFinished(u);
   const fresh = u.shelf.visits === 0 || u.shelf.stamp !== stamp || u.shelf.walls !== walls;
   if (fresh) u.shelf = { stamp, walls, visits: u.shelf.visits + 1, sold: [] };
-  return { fresh, offers: traderOffers(db, stamp, u.shelf.visits).map((o, i) => ({ ...o, sold: u.shelf.sold.includes(i) })) };
+  return { fresh, offers: traderOffers(db, stamp, u.shelf.visits, rs.nationalDex === true).map((o, i) => ({ ...o, sold: u.shelf.sold.includes(i) })) };
 }
 
 /** Pays offer `index` of the present shelf with the picked spheres of its colour. No change is given. */
 export function tradeOffer(db, rs, index, picks) {
   const u = stateOf(rs);
-  const offer = u.shelf.stamp ? traderOffers(db, u.shelf.stamp, u.shelf.visits)[index] : null;
+  const offer = u.shelf.stamp ? traderOffers(db, u.shelf.stamp, u.shelf.visits, rs.nationalDex === true)[index] : null;
   if (!offer) return { ok: false, reason: '지금은 바꿀 수 없는 물건이에요.' };
   if (u.shelf.sold.includes(index)) return { ok: false, reason: '이미 바꾼 물건이에요.' };
   const list = u.spheres[offer.color];
@@ -622,6 +714,23 @@ export function tradeOffer(db, rs, index, picks) {
   u.shelf.sold.push(index);
   u.tradesCount += 1;
   return { ok: true, offer, paid: sum, nameKo: offerName(db, offer), rankUp: syncRank(u) };
+}
+
+/** Treasures in the bag the trader takes today: `[{ slug, nameKo, qty, color, size }]`. */
+export function sellableTreasures(db, rs) {
+  const { stamp } = stateOf(rs).shelf;
+  return Object.keys(TREASURE_PRICES).filter((slug) => db?.items?.[slug] && count(rs?.bag?.[slug]))
+    .map((slug) => ({ slug, nameKo: db.items[slug].nameKo, qty: count(rs.bag[slug]), ...treasurePrice(slug, stamp) }));
+}
+
+/** Gives one treasure away for one sphere. It is no trade for the flag. */
+export function sellTreasure(db, rs, slug) {
+  const deal = sellableTreasures(db, rs).find((t) => t.slug === slug);
+  if (!deal) return { ok: false, reason: '그 보물이 가방에 없어요.' };
+  if (rs.bag[slug] > 1) rs.bag[slug] -= 1;
+  else delete rs.bag[slug];
+  addSphere(rs, deal.color, deal.size);
+  return { ok: true, ...deal };
 }
 
 export const offerName = (db, offer) => (offer.kind === 'decor' ? DECOR[offer.id].nameKo : db?.items?.[offer.id]?.nameKo || offer.id);

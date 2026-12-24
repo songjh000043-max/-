@@ -1,4 +1,4 @@
-/** Part 5: 신오 210종 · 전국 412종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
+/** Part 5: 신오 210종 · 전국 421종을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -7,6 +7,7 @@ import { ROTOM_FORMS } from '../../public/v2/games/pokemon/engine/gifts.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { SAFARI_RARES, SAFARI_RARES_NATIONAL, SAFARI_WATER, SAFARI_ZONES } from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { HONEY_COMMON, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from '../../public/v2/games/pokemon/engine/honey.mjs';
+import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { TREASURES } from '../../public/v2/games/pokemon/engine/underground.mjs';
 import { createMon, evolveMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
@@ -128,10 +129,10 @@ function collectAll() {
   return { got, problems, open };
 }
 
-test('신오도감 210종·전국도감 412종을 모두 스스로 얻을 수 있다', () => {
+test('신오도감 210종·전국도감 421종을 모두 스스로 얻을 수 있다', () => {
   const { got, problems } = collectAll();
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
-  expect(Object.keys(species)).toHaveLength(412);
+  expect(Object.keys(species)).toHaveLength(421);
   expect(db.pokedex.sinnohOrder.filter((k) => !got.has(String(k))).map(nameOf), '얻을 수 없는 신오도감 종').toEqual([]);
   expect(Object.keys(species).filter((k) => !got.has(k)).map(nameOf), '얻을 수 없는 전국도감 종').toEqual([]);
   expect(Object.fromEntries(problems), '조건을 채울 수 없는 진화').toEqual({});
@@ -156,6 +157,7 @@ test('획득처 안내: 빈 곳이 없고, 적힌 장소가 모두 실제로 있
 
 test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', () => {
   const bad = [];
+  const machines = machineCatalog(db);
   const need = (ok, what) => { if (!ok) bad.push(what); };
   const png = (rel) => existsSync(new URL(`assets/${rel}`, ROOT));
   const all = { ...db.pokedex.trainerSpecies, ...species };
@@ -184,7 +186,7 @@ test('깨진 참조 0건: 종·기술·도구·특성·스테이지·그림', ()
       if (/^(stageId|nextStageId|requireStageCleared|from|via)$/.test(k)) [v].flat().forEach((id) => need(!id || stages.has(id), `${at} ${id}`));
       if (k === 'sceneOf') Object.entries(v).flat().forEach((id) => need(stages.has(id), `${at} ${id}`));
       if (k === 'key' && /pool|party|wildBoss|roamer|gifts/.test(path)) need((/party/.test(path) ? all : species)[v], `${at} ${v}`);
-      if (k === 'heldItem' || (k === 'item' && /routeItems|questItems/.test(path)) || k === 'requireItem') need(!v || db.items[v], `${at} ${v}`);
+      if (k === 'heldItem' || (k === 'item' && /routeItems|questItems/.test(path)) || k === 'requireItem') need(!v || db.items[v] || (v.startsWith('tm-') && machines.has(v.slice(3))), `${at} ${v}`);
       if (k === 'moves' && Array.isArray(v)) v.forEach((m) => need(typeof m !== 'string' || db.moves[m], `${at} ${m}`));
       walk(v, at);
     }

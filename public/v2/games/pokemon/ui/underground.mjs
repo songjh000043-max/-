@@ -5,9 +5,9 @@
  */
 import { getStageProgressSummary } from '../engine/story.mjs';
 import {
-  BASE_CELLS, BASE_COLS, BASE_ROWS, CRACK_MAX, DECOR, DIG_TOOLS, SPHERE_COLORS, SPHERE_NAMES, WALL_CELLS, WALL_COLS, WALL_ROWS,
+  BASE_CELLS, BASE_COLS, BASE_ROWS, CRACK_MAX, DECOR, DIG_TOOLS, SPHERE_COLORS, SPHERE_NAMES, TREASURES, WALL_CELLS, WALL_COLS, WALL_ROWS,
   baseInfo, claimExplorerKit, clearBoulder, currentWall, exposedPiece, hasExplorerKit, hitWall, isBoulder, mergeSpheres,
-  moveDecor, nextWall, offerName, openBase, placeDecor, rankInfo, sphereTotal, splitSphere, suggestPayment, takeDecor,
+  moveDecor, nextWall, offerName, openBase, placeDecor, rankInfo, sellTreasure, sellableTreasures, sphereTotal, splitSphere, suggestPayment, takeDecor,
   tradeOffer, treasureInfo, visitTrader,
 } from '../engine/underground.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -16,18 +16,20 @@ import { facModal } from './pt_fac.mjs';
 
 const SHEET_URL = new URL('../assets/ui/underground/sheet.png', import.meta.url).href;
 const SHEET_COLS = 10;
-const SHEET_ROWS = 7;
-/** Pictures of the sheet in order; each owns a 4 × 4-cell slot (a treasure cell = a quarter of it). */
-const SHEET = ['skull-fossil', 'armor-fossil', 'heart-scale', 'fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone',
-  'moon-stone', 'sun-stone', 'shiny-stone', 'dusk-stone', 'dawn-stone', 'odd-keystone', 'revive', 'max-revive', 'star-piece',
-  'rare-bone', 'flame-plate', 'splash-plate', 'zap-plate', 'meadow-plate', 'icicle-plate', 'fist-plate', 'toxic-plate',
-  'earth-plate', 'sky-plate', 'mind-plate', 'insect-plate', 'stone-plate', 'spooky-plate', 'draco-plate', 'dread-plate',
-  'iron-plate', 'pixie-plate', 'explorer-kit', 'red-s', 'red-l', 'blue-s', 'blue-l', 'green-s', 'green-l', 'diamond-s',
-  'diamond-l', 'pearl-s', 'pearl-l', 'rock-sq', 'rock-32', 'rock-31', 'rock-l', 'rock-t', 'table', 'chair', 'plant',
-  'bigplant', 'shelf', 'lamp', 'globe', 'tv', 'mat', 'crystal', 'drum', 'cushion', 'trophy-bronze', 'trophy-silver',
-  'trophy-gold', 'trophy-platinum', 'boulder', 'pickaxe', 'hammer', 'tiles'];
-/** Size in cells of pictures that do not fill their slot, for small icons. */
-const ICON_CELLS = { 'heart-scale': 2, 'skull-fossil': 4, 'armor-fossil': 4, 'odd-keystone': 4 };
+const SHEET_ROWS = 9;
+/** Cells along a slot: a buried thing's cell is 16 px, the rest of the pictures fill their 96 px. */
+const SLOT = 6;
+/** Pictures of the sheet in order. */
+const SHEET = ['skull-fossil', 'armor-fossil', 'helix-fossil', 'dome-fossil', 'claw-fossil', 'root-fossil', 'old-amber',
+  'odd-keystone', 'rare-bone', 'heart-scale', 'fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'moon-stone',
+  'sun-stone', 'hard-stone', 'everstone', 'revive', 'max-revive', 'star-piece', 'red-shard', 'blue-shard', 'yellow-shard',
+  'green-shard', 'light-clay', 'iron-ball', 'icy-rock', 'smooth-rock', 'heat-rock', 'damp-rock', 'red-s', 'red-l',
+  'blue-s', 'blue-l', 'green-s', 'green-l', 'diamond-s', 'diamond-l', 'pearl-s', 'pearl-l', 'rock-line', 'rock-sq',
+  'rock-t', 'rock-z', 'rock-s', 'rock-big', 'rock-rect', 'flame-plate', 'splash-plate', 'zap-plate', 'meadow-plate',
+  'icicle-plate', 'fist-plate', 'toxic-plate', 'earth-plate', 'sky-plate', 'mind-plate', 'insect-plate', 'stone-plate',
+  'spooky-plate', 'draco-plate', 'dread-plate', 'iron-plate', 'pixie-plate', 'shiny-stone', 'dusk-stone', 'dawn-stone',
+  'explorer-kit', 'table', 'chair', 'plant', 'bigplant', 'shelf', 'lamp', 'globe', 'tv', 'mat', 'crystal', 'drum',
+  'cushion', 'trophy-bronze', 'trophy-silver', 'trophy-gold', 'trophy-platinum', 'boulder', 'pickaxe', 'hammer', 'tiles'];
 
 const SAVE_DELAY = 350;
 const STYLE_ID = 'pk-underground-style';
@@ -151,25 +153,24 @@ function ensureStyle() {
 
 const still = () => Boolean(globalThis.__pkFastAnim || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
-/** Shows cells `x, y … + span` (in quarter-slots) of a sheet picture on `node`. */
+/** Shows cells `x, y … + span` (six to a slot) of a sheet picture on `node`. */
 function setPic(node, id, x = 0, y = 0, span = 1) {
   const i = SHEET.indexOf(id);
-  const cols = (SHEET_COLS * 4) / span;
-  const rows = (SHEET_ROWS * 4) / span;
-  const px = ((i % SHEET_COLS) * 4 + x) / span;
-  const py = (Math.floor(i / SHEET_COLS) * 4 + y) / span;
+  const cols = (SHEET_COLS * SLOT) / span;
+  const rows = (SHEET_ROWS * SLOT) / span;
+  const px = ((i % SHEET_COLS) * SLOT + x) / span;
+  const py = (Math.floor(i / SHEET_COLS) * SLOT + y) / span;
   node.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
   node.style.backgroundPosition = `${(px / (cols - 1)) * 100}% ${(py / (rows - 1)) * 100}%`;
   return node;
 }
 
-function pic(id, size, span = 4) {
+function pic(id, size, span = SLOT) {
   return setPic(el('span', { className: 'pk-ug-pic', 'aria-hidden': 'true', style: size ? { width: `${size}px`, height: `${size}px` } : {} }), id, 0, 0, span);
 }
 
-const iconSpan = (id) => ICON_CELLS[id] || (id.endsWith('-plate') ? 4 : id.endsWith('-s') ? 2 : 3);
 const spherePic = (color, size) => pic(`${color}-s`, size, 2);
-const thingPic = (db, id, size) => (SHEET.includes(id) ? pic(id, size, iconSpan(id)) : itemImg(getItem(db, id), size));
+const thingPic = (db, id, size) => (TREASURES[id]?.sphere ? pic(id, size, TREASURES[id].mask.length) : itemImg(getItem(db, id), size));
 const decorPic = (id, size) => (DECOR[id].mon
   ? makeImg(`pokemon/box/${DECOR[id].mon}.png`, '', { size, pixel: true })
   : pic(id, size));
@@ -283,7 +284,7 @@ export function createUndergroundFeature(ctx) {
         const node = cells[c];
         const depth = wall.depth[c];
         node.dataset.d = String(depth);
-        setPic(node, 'tiles', depth % 4, Math.floor(depth / 4));
+        setPic(node, 'tiles', depth % SLOT, Math.floor(depth / SLOT));
         const piece = exposedPiece(wall, c);
         node.classList.toggle('is-found', Boolean(piece?.found));
         if (!piece || node.firstChild) return;
@@ -430,6 +431,7 @@ export function createUndergroundFeature(ctx) {
     let pouch = null; // colour whose spheres are laid out
     let picked = [];
     let deal = null; // { index, picks }
+    let giving = ''; // treasure laid on the counter
 
     const sizesOf = (color) => ctx.rs().underground.spheres[color];
     const toggled = (list, i) => (list.includes(i) ? list.filter((v) => v !== i) : [...list, i]);
@@ -519,6 +521,51 @@ export function createUndergroundFeature(ctx) {
       ]);
     }
 
+    /** The other way round: a treasure from the bag for one sphere. */
+    function sellBox() {
+      const goods = sellableTreasures(db, ctx.rs());
+      if (!goods.length) return [el('div', { className: 'pk-fx-note', text: '벽에서 캔 보물을 가져오면 구슬로도 바꿔 줘요.' })];
+      return [
+        el('div', { className: 'pk-fx-note', text: '보물을 구슬로 바꿔 줘요. 값은 날마다 조금씩 달라져요.' }),
+        el('div', { className: 'pk-ug-offers' }, goods.map((t) => {
+          const open = giving === t.slug;
+          return el('div', { className: 'pk-ug-offer', dataset: { pkUgSell: t.slug } }, [
+            el('button', {
+              type: 'button', className: 'pk-ug-offer-row', 'aria-expanded': String(open),
+              onClick: () => {
+                giving = open ? '' : t.slug;
+                paintTrade();
+              },
+            }, [
+              thingPic(db, t.slug, 34),
+              el('strong', {}, [t.nameKo, el('small', { text: `가진 수 ${t.qty}` })]),
+              el('span', { className: 'pk-ug-price' }, [spherePic(t.color, 20), `${SPHERE_NAMES[t.color].slice(0, 2)} ${t.size}`]),
+            ]),
+            open ? el('div', { className: 'pk-ug-box' }, [el('div', { className: 'pk-ug-act' }, [
+              el('span', { text: `하나를 주면 크기 ${t.size} ${withJosa(SPHERE_NAMES[t.color], '을', '를')} 받아요.` }),
+              el('button', {
+                type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'sell' }, text: '건넨다',
+                onClick: () => {
+                  const res = sellTreasure(db, ctx.rs(), t.slug);
+                  if (!res.ok) {
+                    notice(res.reason, true);
+                    return;
+                  }
+                  if (t.qty < 2) giving = '';
+                  deal = null;
+                  picked = [];
+                  save();
+                  ctx.updateHeader();
+                  notice(`${withJosa(t.nameKo, '을', '를')} 건네고 크기 ${t.size} ${withJosa(SPHERE_NAMES[t.color], '을', '를')} 받았어요.`);
+                  paintTrade();
+                },
+              }),
+            ])]) : null,
+          ]);
+        })),
+      ];
+    }
+
     function paintTrade() {
       const { offers, fresh } = visitTrader(db, ctx.rs());
       if (fresh) save();
@@ -552,6 +599,7 @@ export function createUndergroundFeature(ctx) {
             open && !offer.sold ? dealBox(offer, index) : null,
           ]);
         })),
+        ...sellBox(),
       );
     }
 
