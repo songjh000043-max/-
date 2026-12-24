@@ -1224,7 +1224,9 @@ function dealDamageWithSurvival(battle, sideName, rawDamage, events, extraEvt = 
     survivedMsg = `${withJosa(monLabel(mon, sideName), '은', '는')} 공격을 버텨냈다!`;
   }
 
-  mon.hp = Math.max(0, mon.hp - dmg);
+  // What is really lost: recoil and drained HP are counted from it, never from the damage beyond the last HP.
+  dmg = Math.min(dmg, mon.hp);
+  mon.hp -= dmg;
   pushEvent(events, battle, {
     type: 'damage',
     side: sideName,

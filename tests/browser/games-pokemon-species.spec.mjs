@@ -244,6 +244,12 @@ test('포자는 닿은 상대를 잠듦·마비·독으로, 포이즌힐은 독�
   expect(d.foe.volatile.typeOverride).toEqual(['electric']);
 });
 
+test('반동과 흡수는 실제로 줄어든 HP만큼만: 체력 10인 상대를 쓰러뜨리면 3만 다치고 5만 회복한다', () => {
+  const after = (slug, hp) => { const d = duel({ moves: [slug], hp: 100 }, { hp }); d.use(); return [d.A.hp, d.B.hp]; };
+  expect(after('double-edge', 10)).toEqual([97, 0]);
+  expect(after('giga-drain', 10)).toEqual([105, 0]);
+});
+
 test('예민해지기: 다음 턴의 공격만 급소에 맞는다', () => {
   const d = duel({ moves: ['laser-focus', 'tackle'] }, {});
   d.use(0, 0.9);
