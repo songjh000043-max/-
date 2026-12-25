@@ -1266,3 +1266,65 @@ test('게임 진행 공유: one save per account and game, only over the version
  await assert.rejects(()=>makeGameCloud({...api,runTransaction:()=>new Promise(()=>{})},null,'u','pokemon',{wait:20}).load(),/no answer/);
  assert.deepEqual(cutText(''),['']);assert.equal(cutText('가나다',4).join(''),'가나다');assert.deepEqual(cutText('가나다',4),['가','나','다']);
 });
+
+// ── 사진은 필요할 때만 받기 (2026-12-25) ──────────────────────────────────────────────────────────────
+// a device: its own store (records with cold photos + 'm:' entries), its own photos.mjs, the same server
+async function device(api,{disk=new Map()}={}){const {makePhotos}=await import('../public/v2/photos.mjs'),photos=makePhotos({budget:5e6});let reads=0;
+ photos.attachDisk({read:async ks=>new Map(ks.filter(k=>disk.has(k)).map(k=>[k,disk.get(k)])),write:async(k,v)=>{disk.set(k,v)}});
+ const counted={...api,getDocFromServer:async k=>{if(/chunks\/(m_|b_)/.test(k))reads++;return api.getDocFromServer(k)}},remote=makeRemote(counted,null,'u',{photos});
+ // what a reload does to a library: its new photos are on the device, the library itself holds only that they exist
+ const keep=s=>{for(const [k,v] of Object.entries(s.media))if(typeof v.data==='string')disk.set(k,v);return{...structuredClone({...s,media:{}}),media:Object.fromEntries(Object.keys(s.media).map(k=>[k,{cold:true}]))}};
+ return{photos,remote,disk,keep,get reads(){return reads}}}
+const shot=n=>'data:image/png;base64,'+(n+'A').repeat(4000);
+test('photos on demand: the text comes first, a photo when it is asked for, then from the device (2026-12-25)',async()=>{
+ const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x')),k2=await M.attachMedia(s,shot('y'));s.cards[0].frontMedia=[k1];s.cards[1].frontMedia=[k2];
+ await A.remote.write(s,await A.remote.read());
+ const B=await device(api),got=await B.remote.read();assert.deepEqual(got.state.media[k1],{cold:true});assert.equal(got.state.cards.length,s.cards.length);assert.equal(B.reads,0);
+ assert.equal((await B.photos.load([k1])).get(k1).data,shot('x'));assert.ok(B.reads>0);assert.ok(B.disk.has(k1)&&!B.disk.has(k2));
+ const n=B.reads;await B.photos.load([k1]);B.photos.forget();assert.equal(B.reads,n);
+ // no list knows it and it is not here: said, never an empty photo
+ await assert.rejects(()=>B.photos.load([k2]),e=>e.missing?.length===1&&/사진 1장/.test(e.message));assert.equal((await B.photos.load([k1,k2],{strict:false})).size,1)
+});
+test('photos on demand: a save with photos that are not in memory writes none of them and drops none (2026-12-25)',async()=>{
+ const {api,docs}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x'));s.cards[0].frontMedia=[k1];await A.remote.write(s,await A.remote.read());
+ const chunk=k=>[...docs.keys()].filter(x=>x.includes('/v2/manifest/chunks/m_'+k)),before=chunk(k1).map(x=>[x,docs.get(x).hash]);
+ const B=await device(api);let base=await B.remote.read();const n=structuredClone(base.state);n.cards[0].front='고친 문제';const k2=await M.attachMedia(n,shot('new'));n.cards[1].frontMedia=[k2];
+ base=await B.remote.write(n,base);assert.deepEqual(chunk(k1).map(x=>[x,docs.get(x).hash]),before);assert.ok(chunk(k2).length);assert.ok(!B.disk.has(k1),'nothing was downloaded for a save');
+ const full=await makeRemote(api,null,'u').read();assert.equal(full.state.media[k1].data,shot('x'));assert.equal(full.state.media[k2].data,shot('new'));assert.equal(full.state.cards[0].front,'고친 문제');
+ assert.equal(base.manifest.totalBytes,full.manifest.totalBytes)
+});
+test('photos on demand: a photo added offline is uploaded after the page was opened again; one found nowhere stops the save (2026-12-25)',async()=>{
+ const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),base=await A.remote.write(s,await A.remote.read());
+ const n=structuredClone(s),k=await M.attachMedia(n,shot('off'));n.cards[0].frontMedia=[k];const reloaded=A.keep(n);assert.deepEqual(reloaded.media[k],{cold:true});
+ const A2=await device(api,{disk:A.disk});A2.remote.know(base.manifest);await A2.remote.write(reloaded,base);
+ assert.equal((await makeRemote(api,null,'u').read()).state.media[k].data,shot('off'));
+ const lost=A.keep(n);lost.media['0'.repeat(64)]={cold:true};lost.cards[1].frontMedia=['0'.repeat(64)];const C=await device(api),cur=await C.remote.read();
+ await assert.rejects(()=>C.remote.write(lost,cur),/사진 1장/);assert.equal((await C.remote.read()).revision,cur.revision)
+});
+test('photos on demand: two devices merged keep every photo, also one the server list no longer names (2026-12-25)',async()=>{
+ const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x'));s.cards[0].frontMedia=[k1];await A.remote.write(s,await A.remote.read());
+ const B=await device(api),b0=await B.remote.read(),mine=structuredClone(b0.state);mine.cards[0].front='B가 고침'; // B edits the card (its photo was never received there)
+ const a0=await A.remote.read(),theirs=structuredClone(a0.state);theirs.cards[0].frontMedia=[];delete theirs.media[k1];const kA=await M.attachMedia(theirs,shot('a'));theirs.cards[1].frontMedia=[kA];await A.remote.write(theirs,a0); // A takes the photo off
+ const now=await B.remote.read({local:mine});assert.ok(!now.manifest.media[k1]);const merged=M.normalizeLibrary(M.mergeStates(b0.state,mine,now.state));merged.cards.find(c=>c.id===s.cards[0].id).frontMedia=[k1];merged.media[k1]??={cold:true};
+ await B.remote.write(merged,now);const full=(await makeRemote(api,null,'u').read()).state;assert.equal(full.media[k1].data,shot('x'));assert.equal(full.media[kA].data,shot('a'))
+});
+test('photos on demand: 이전 기록 brings the photos the newest save no longer has (2026-12-25)',async()=>{
+ const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x')),k2=await M.attachMedia(s,shot('y'));s.cards[0].frontMedia=[k1];s.cards[1].frontMedia=[k2];let base=await A.remote.write(s,await A.remote.read());await A.remote.snapshots();
+ const less=structuredClone(s);less.cards=less.cards.filter(c=>c.id!==s.cards[0].id);delete less.ratings[s.cards[0].id];less.events=[];delete less.media[k1];base=await A.remote.write(less,base);await A.remote.snapshots();
+ const B=await device(api),now=await B.remote.read(),past=await B.remote.readHistory(1,{local:now.state});assert.equal(past.state.media[k1].data,shot('x'));assert.deepEqual(past.state.media[k2],{cold:true});
+ await B.remote.write(M.normalizeLibrary(past.state),now);const full=(await makeRemote(api,null,'u').read()).state;assert.equal(full.media[k1].data,shot('x'));assert.equal(full.media[k2].data,shot('y'))
+});
+test('photos on demand: exports and the backup hold every photo, or fail — never without one (2026-12-25)',async()=>{
+ const {backupFile,backupBlob}=await import('../public/v2/storage.mjs'),{api}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x'));s.cards[0].frontMedia=[k1];await A.remote.write(s,await A.remote.read());
+ const B=await device(api),st=(await B.remote.read()).state,id=s.cards[0].id;assert.throws(()=>M.exportCards(st,[id]),/사진/);assert.throws(()=>backupBlob(st),/사진/);assert.equal(M.exportCards(st,[id],{},{photos:false})[0].frontMedia,undefined);
+ const full=await B.photos.fill(st,[k1]);assert.deepEqual(M.exportCards(full,[id])[0].frontMedia,[shot('x')]);assert.deepEqual(st.media[k1],{cold:true});
+ assert.deepEqual(JSON.parse(await (await backupFile(st,B.photos.load)).text()),s);
+ // the same file imported back: the card counts as unchanged although its photo is not in memory
+ const cards=M.exportCards(full,[id]),r=M.parseImportJSON(JSON.stringify(cards),{known:M.deckCardFinder(st,s.cards[0].deckId)}),values=await M.knownPhotos(st,r.cards);assert.deepEqual(M.matchImport(st,s.cards[0].deckId,values,r.written).map(p=>p.status),['same'])
+});
+test('photos on demand: memory stays within its budget and the pieces of a list that moved are found again (2026-12-25)',async()=>{
+ const {makePhotos}=await import('../public/v2/photos.mjs'),p=makePhotos({budget:100});for(let i=0;i<9;i++)p.put('k'+i,{data:'x'.repeat(30)});assert.ok(p.used<=100);assert.ok(p.has('k8')&&!p.has('k0'));
+ let list=0;p.source('mine',{a:['old']},async(k,refs)=>{if(refs[0]==='old')throw Error('SYNC_PART_MISSING_OR_CHANGED');return{data:'A'}},async()=>{list++;return{a:['new'],b:['new']}});
+ const r=await p.load(['a','b']);assert.equal(r.get('a').data,'A');assert.equal(r.get('b').data,'A');assert.equal(list,1);
+ p.source('mine',{b:['new']},async(k,refs)=>({data:refs[0]}));assert.equal(p.listed('mine','a'),false);assert.equal((await p.load(['a'],{keep:false})).get('a').data,'A') // still in memory
+});

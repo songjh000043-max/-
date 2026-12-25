@@ -1,4 +1,5 @@
 
+import {photos,isCold} from './photos.mjs';
 import * as M from './model.mjs';
 import {explanationHtml} from './table-text.mjs';
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -16,9 +17,16 @@ export function grip(k,x){return ib('grip','드래그 이동','grip','data-drag-
 export function folderArt(c){return '<svg class="folder-art" viewBox="0 0 40 34" aria-hidden="true"><path fill="'+esc(M.colorCss(c,M.DEFAULT_FOLDER_COLOR,'#C3CCD7'))+'" d="M3 4a3 3 0 0 1 3-3h9l5 5h14a3 3 0 0 1 3 3v19H3z"/><path fill="#fff" opacity=".52" d="M7 7h26v15H7z"/><path fill="'+esc(M.colorCss(c,M.DEFAULT_FOLDER_COLOR,'#C3CCD7'))+'" d="M3 11h34a2 2 0 0 1 2 2l-2 16a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4L1 13a2 2 0 0 1 2-2z"/><path d="M4 12h32" stroke="#fff" opacity=".5" stroke-width="1.5"/><circle cx="16" cy="22" r="1.1" fill="#000" opacity=".45"/><circle cx="24" cy="22" r="1.1" fill="#000" opacity=".45"/><path d="M18 25q2 2 4 0" fill="none" stroke="#000" opacity=".45" stroke-linecap="round"/></svg>'}
 const AV_EXT=/\.(?:(mp3|m4a|aac|wav|ogg|oga|opus|flac)|(mp4|m4v|webm|mov|ogv))(?:[?#].*)?$/i;
 // 'audio' | 'video' for a sound/video ref (data URL or https link by extension), '' otherwise. Pictures keep going through mediaUrl, which never returns sound/video.
-export function avKind(s,ref){const v=s.media?.[ref]?.data||ref;if(typeof v!=='string')return '';const m=v.match(/^data:(audio|video)\//i);if(m)return m[1].toLowerCase();const e=/^https?:\/\//i.test(v)&&v.match(AV_EXT);return e?(e[1]?'audio':'video'):''}
-export function avUrl(s,ref){const v=s.media?.[ref]?.data||ref;return avKind(s,ref)?v:''}
-export function mediaUrl(s,ref){const v=s.media[ref]?.data||ref;return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)&&!avKind(s,ref)?v:''}
+// the data behind a ref: in the library, or brought into memory (photos.mjs); null = stored but not here yet, a link is its own
+function dataOf(s,ref){const e=s.media?.[ref];return e?typeof e.data==='string'?e.data:photos.get(ref)||null:ref}
+// Stands in for a photo that is on its way (2026-12-25): a quiet box, replaced the moment the photo is there (app.mjs photos.hear). The mark names the photo.
+const waitBox=t=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200"><rect width="320" height="200" rx="12" fill="#888" fill-opacity=".14"/><text x="160" y="105" text-anchor="middle" font-family="-apple-system,Pretendard,sans-serif" font-size="14" fill="#888">'+t+'</text></svg>'),WAIT=waitBox('사진 받는 중'),MISS=waitBox('인터넷에 연결되면 받아요');
+export const waitUrl=(ref,miss=false)=>(miss?MISS:WAIT)+'#cold-'+ref,isWaiting=u=>typeof u==='string'&&u.includes('#cold-');
+// refs brought into memory before something that needs them (at most limit ms; strict: fails when one cannot be had)
+export async function photosReady(s,refs,{limit=0,strict=false}={}){const cold=[...new Set(refs)].filter(r=>isCold(s.media?.[r])&&!photos.has(r));if(!cold.length)return;const job=photos.load(cold,{strict});if(!limit)return void await job;await Promise.race([job.catch(()=>{}),new Promise(r=>setTimeout(r,limit))])}
+export function avKind(s,ref){const v=dataOf(s,ref);if(typeof v!=='string')return '';const m=v.match(/^data:(audio|video)\//i);if(m)return m[1].toLowerCase();const e=/^https?:\/\//i.test(v)&&v.match(AV_EXT);return e?(e[1]?'audio':'video'):''}
+export function avUrl(s,ref){const v=dataOf(s,ref);return avKind(s,ref)?v:''}
+export function mediaUrl(s,ref){const v=dataOf(s,ref);if(v===null){photos.want(ref);return waitUrl(ref,photos.isMissing(ref))}return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)&&!avKind(s,ref)?v:''}
 export function avChip(kind,cls=''){return '<span class="av-chip '+cls+'" title="'+(kind==='video'?'동영상':'음원')+'" aria-label="'+(kind==='video'?'동영상':'음원')+'">'+(kind==='video'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l11-2v12"/><circle cx="6.5" cy="17" r="2.5"/><circle cx="17.5" cy="15" r="2.5"/></svg>')+'</span>'}
 export function mediaImg(s,ref,cls=''){const u=mediaUrl(s,ref);if(!u){const k=avKind(s,ref);return k?avChip(k,cls):''}return '<img class="'+cls+'" src="'+esc(u)+'" alt="카드 이미지" loading="lazy">'}
 export function counts(s,did){let a=s.cards.filter(c=>c.deckId===did),known=a.filter(c=>s.ratings[c.id]==='known').length,missed=a.filter(c=>s.ratings[c.id]==='missed').length;const seenOnly=a.filter(c=>s.ratings[c.id]==='seen').length;return{total:a.length,known,missed,seenOnly,seen:known+missed+seenOnly,fresh:a.length-known-missed,pct:a.length?Math.round(known/a.length*100):0}}

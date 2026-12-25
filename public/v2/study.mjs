@@ -7,8 +7,9 @@ import {studyCard,choiceCountOf} from './model.mjs';
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck,sameAnswer} from './model.mjs';
 import {validateCard,readImage,readMedia} from './editor.mjs';
 import {explanationHtml,tableFieldHead,textForAI,hasTable} from './table-text.mjs';
-import {spreadShuffle,cardInfo,trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile,folderDecks} from './model.mjs';
-import {$,esc,ib,icon,star,mediaImg,mediaUrl,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON,openRun} from './library-ui.mjs';
+import {spreadShuffle,cardInfo,trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile,cardRefs,putMedia,folderDecks} from './model.mjs';
+import {photos,isCold} from './photos.mjs';
+import {$,esc,ib,icon,star,mediaImg,mediaUrl,isWaiting,photosReady,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON,openRun} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {clozeFieldHTML,needBlank} from './cloze-edit.mjs';
 import {growChoices,leavesRow} from './choice-rows.mjs';
@@ -97,10 +98,20 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
 // 기다리며 학습 keep everything in memory — cheap, and their panels read the saved session right away — so those still save first.
 // The first card's own photos are read before the screen opens (at most 120ms, usually a few): the card then knows their sizes on its very first frame —
 // on a phone the question under a wide photo sat low for one frame and jumped up 180px (2026-12-23). Later cards were already read ahead (warmNeighbours).
-async function warmFirst(ctx){const c=current(ctx);if(!c||typeof Image!=='function')return;const jobs=[];
- for(const ref of [...(c.frontMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean)){const u=mediaUrl(ctx.state,ref);if(!u||warmed.has(u))continue;const im=new Image();im.decoding='async';im.src=u;warmed.set(u,im);if(im.decode)jobs.push(im.decode().catch(()=>{}))}
+async function warmFirst(ctx){const c=current(ctx);if(!c||typeof Image!=='function')return;await photosReady(ctx.state,comingRefs(ctx,8),{limit:400});const jobs=[];
+ for(const ref of [...(c.frontMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean)){const u=mediaUrl(ctx.state,ref);if(!u||isWaiting(u)||warmed.has(u))continue;const im=new Image();im.decoding='async';im.src=u;warmed.set(u,im);if(im.decode)jobs.push(im.decode().catch(()=>{}))}
  while(warmed.size>24)warmed.delete(warmed.keys().next().value);if(jobs.length)await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))])}
-async function openStudy(ctx){const s=ctx.session;if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
+// 사진은 필요할 때만 (2026-12-25, photos.mjs): the photos of the cards about to come — this one, the next n in the order 다음 goes, the last two.
+function comingRefs(ctx,n){const s=ctx.session,by=new Map(ctx.state.cards.map(c=>[c.id,c])),out=[];if(!s?.ids?.length)return out;const add=j=>{const c=by.get(s.ids[j]);if(c)out.push(...cardRefs(c).filter(r=>isCold(ctx.state.media?.[r])))};
+ let j=Math.min(s.i,s.ids.length-1);for(let k=0;k<=n&&j<s.ids.length;k++){add(j);j=nextIndex(ctx,{...s,i:j})}add(s.i-1);add(s.i-2);return out}
+// The deck that was opened: its photos come onto this device behind the study (so it can be studied without internet afterwards), and as many as fit are
+// kept in memory in the order they will be seen, so ‹ › and jumps show them at once. One deck at a time; it goes on after the study is left.
+let deckJob=0;
+async function deckPhotos(ctx){const s=ctx.session,me=++deckJob,st=ctx.state;if(!s?.ids?.length)return;const by=new Map(st.cards.map(c=>[c.id,c])),refs=[...new Set([...s.ids.slice(s.i),...s.ids.slice(0,s.i)].flatMap(id=>by.has(id)?cardRefs(by.get(id)):[]))].filter(r=>isCold(st.media?.[r]));if(!refs.length)return;
+ await Promise.all([photos.ready,new Promise(r=>setTimeout(r,700))]);const here=refs.filter(r=>photos.onDisk.has(r)&&!photos.has(r));
+ for(let i=0;i<here.length&&me===deckJob&&ctx.session===s&&photos.room>.4;i+=16){await photos.load(here.slice(i,i+16),{strict:false});await new Promise(r=>setTimeout(r,30))}
+ if(me===deckJob)await photos.download(refs,{go:()=>me===deckJob})}
+async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>console.warn('deck photos',e));if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
 export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
 const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x&&typeof x==='object'?x.id:x)}; // ids or card objects (the card-object callers fell back to plain shuffles)
@@ -586,7 +597,7 @@ async function quickEdit(ctx,s,c){
  const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
  const changed=['type','front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
- await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('그사이 카드가 바뀌었어요. 다시 고쳐 주세요.');for(const [k,data] of Object.entries(fresh))state.media[k]??={data};state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
+ await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('그사이 카드가 바뀌었어요. 다시 고쳐 주세요.');for(const [k,data] of Object.entries(fresh))putMedia(state,k,data);state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
  // the choices belong to the card as it is being studied (객관식으로 builds them for a 주관식 card): made from the stored card they came out empty
  if(changed&&ctx.session===s){const v=current(ctx);s.choices=v?.type==='mcq'?choiceOrder(v,effectivePrefs(ctx).shuffleChoices):[];capture(s)}
  ctx.toast('카드를 고쳤어요.')
@@ -612,14 +623,14 @@ async function shareCard(ctx,c){if(!c)return;const shared=!!ctx.state.decks.find
  const body='<div class="share-options">'+opt('img-copy','image','사진으로 복사','PDF 문제지와 같은 양식(문제 | 정답·해설) 사진을 클립보드에')+opt('img-file','download','사진으로 저장','같은 양식의 PNG 사진 파일로 내려받기')+opt('ai','copy','문제·정답·해설 복사','AI 채팅에 바로 붙여넣기 좋은 글 형식 (표는 마크다운 표로)')+(shared?'<p class="small muted">공유 드라이브 카드는 JSON으로 내보낼 수 없어요.</p>':opt('json-copy','code','JSON 복사','이 카드 1장을 가져오기 형식(JSON)으로 클립보드에')+opt('json-file','download','JSON 파일로 저장','사진 포함 · 다른 덱에 다시 가져올 수 있어요'))+'</div>';
  const got=await ctx.ask('카드 공유 · 내보내기',body,{info:true,onOpen:()=>{for(const b of document.querySelectorAll('#modalBody [data-share]'))b.addEventListener('click',()=>{pick=b.dataset.share;
    // the clipboard write has to start inside the tap itself (Safari), so the picture is handed over as a promise right here
-   if(pick==='img-copy'){const blob=cardImageBlob(ctx.state,c,{title:deckName});let done;try{done=navigator.clipboard.write([new ClipboardItem({'image/png':blob})])}catch(e){done=Promise.reject(e)}pick={copy:done,blob}}
+   if(pick==='img-copy'){const blob=photos.fill(ctx.state,cardRefs(c)).then(st=>cardImageBlob(st,c,{title:deckName}));let done;try{done=navigator.clipboard.write([new ClipboardItem({'image/png':blob})])}catch(e){done=Promise.reject(e)}pick={copy:done,blob}}
    document.getElementById('modal').close('ok')})},readValues:()=>pick});
  if(!got)return;const name=ctx.state.decks.find(d=>d.id===c.deckId)?.name||'카드';
  if(got?.copy){try{await got.copy;ctx.toast('카드를 사진으로 복사했어요.')}catch(e){console.warn(e);try{saveBlob(await got.blob,name);ctx.toast('사진 복사가 안 돼서 파일로 저장했어요.')}catch(err){ctx.toast('사진을 만들지 못했어요. ('+(err?.name||err?.message||'오류')+')')}}return}
- if(got==='img-file'){try{saveBlob(await cardImageBlob(ctx.state,c,{title:deckName}),name);ctx.toast('사진으로 저장했어요.')}catch(e){console.warn(e);ctx.toast('사진을 만들지 못했어요. ('+(e?.name||e?.message||'오류')+')')}return}
+ if(got==='img-file'){try{saveBlob(await cardImageBlob(await photos.fill(ctx.state,cardRefs(c)),c,{title:deckName}),name);ctx.toast('사진으로 저장했어요.')}catch(e){console.warn(e);ctx.toast(e?.missing?e.message:'사진을 만들지 못했어요. ('+(e?.name||e?.message||'오류')+')')}return}
  if(got==='ai'){ctx.toast(await copyText(cardForAI(ctx.state,c))?'문제·정답·해설을 복사했어요.':'복사하지 못했어요.')}
- else if(got==='json-copy'){ctx.toast(await copyText(JSON.stringify(exportFile([{name,cards:exportCards(ctx.state,[c.id])}]),null,2))?'JSON을 복사했어요.':'복사하지 못했어요.')}
- else if(got==='json-file'){downloadJSON(exportFile([{name,cards:exportCards(ctx.state,[c.id])}]),name+' 카드');ctx.toast('JSON 파일로 저장했어요.')}}
+ else if(got==='json-copy'){ctx.toast(await copyText(JSON.stringify(exportFile([{name,cards:exportCards(await photos.fill(ctx.state,cardRefs(c)),[c.id])}]),null,2))?'JSON을 복사했어요.':'복사하지 못했어요.')}
+ else if(got==='json-file'){downloadJSON(exportFile([{name,cards:exportCards(await photos.fill(ctx.state,cardRefs(c)),[c.id])}]),name+' 카드');ctx.toast('JSON 파일로 저장했어요.')}}
 // Reveal / grading animation (FLIP): the question shrinks into place, choices slide to their new column, the answer and explanation ease in.
 const motionOK=()=>typeof matchMedia==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Cloze: a blank that opens (or closes) grows/shrinks to its new width instead of snapping, so the lines around it flow instead of jumping.
@@ -1448,8 +1459,9 @@ export function bindCardHead(){placeOpts();keepTyping();noCardScroll();sideTop()
 // Photos of the cards around the current one are fetched and decoded ahead (while nothing else is happening), so the next card's
 // photo is ready the moment it is drawn: no decode pause, no photo popping in after the text was sized (2026-12-13).
 const warmed=new Map();
-function cardUrls(state,c){if(!c)return [];const refs=[...(c.frontMedia||[]),...(c.backMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean);return refs.map(r=>mediaUrl(state,r)).filter(Boolean)}
-export function warmNeighbours(ctx){const s=ctx.session;if(!s||s.complete)return;const at=[nextIndex(ctx,s),s.i-1,s.i,nextIndex(ctx,{...s,i:Math.min(s.ids.length-1,nextIndex(ctx,s))})];
+function cardUrls(state,c){if(!c)return [];const refs=[...(c.frontMedia||[]),...(c.backMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean);return refs.map(r=>mediaUrl(state,r)).filter(u=>u&&!isWaiting(u))}
+export function warmNeighbours(ctx){const s=ctx.session;if(!s||s.complete)return;const coming=comingRefs(ctx,10).filter(r=>!photos.has(r));if(coming.length)photos.load(coming,{strict:false}).then(()=>{if(ctx.session===s)warmNear(ctx)},()=>{});warmNear(ctx)}
+function warmNear(ctx){const s=ctx.session;if(!s||s.complete)return;const at=[nextIndex(ctx,s),s.i-1,s.i,nextIndex(ctx,{...s,i:Math.min(s.ids.length-1,nextIndex(ctx,s))})];
  for(const j of at){const c=j>=0&&j<s.ids.length?ctx.state.cards.find(x=>x.id===s.ids[j]):null;for(const u of cardUrls(ctx.state,c)){if(warmed.has(u)){const v=warmed.get(u);warmed.delete(u);warmed.set(u,v);continue}const im=new Image();im.decoding='async';im.src=u;im.decode?.().catch(()=>{});warmed.set(u,im);while(warmed.size>24)warmed.delete(warmed.keys().next().value)}}}
 // The neighbouring card rendered with the real study view on a copy of the session (nothing in the real session changes, except that an MCQ's
 // shuffled order is decided now and kept, so the card opens with the same choice order the stand-in showed).

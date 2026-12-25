@@ -5,7 +5,7 @@ import {answerIndices,optionNotesFor,cardInfo} from './model.mjs';
 import {explanationHtml,hasTable} from './table-text.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
-const mediaUrl=(s,ref)=>{const v=s.media?.[ref]?.data||ref;return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)?v:''};
+const mediaUrl=(s,ref)=>{if(s.media?.[ref]&&typeof s.media[ref].data!=='string')throw Error('사진을 아직 받지 않았어요. 잠시 뒤 다시 해 주세요.');const v=s.media?.[ref]?.data||ref;return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)?v:''};
 const imgs=(s,refs,cls='pq-img')=>(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).map(u=>'<img class="'+cls+'" src="'+esc(u)+'" alt="">').join('');
 // the question's photos in an even grid (user 2026-12-21 '사진들이 정렬이 안 되고'): one photo stands alone, several sit in equal cells, centred
 const gallery=(s,refs)=>{const n=(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).length;return n?'<div class="pq-imgs'+(n>1?' multi':'')+'" style="--pq-cols:'+(n>1?2:1)+'">'+imgs(s,refs)+'</div>':''};
