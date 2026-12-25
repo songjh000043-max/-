@@ -3003,7 +3003,7 @@ test('nothing lies over the photo while the question is read: the hidden explana
 test('box tiles keep every tool on one line, and pages keep one width whether they scroll or not',async({page})=>{
  await page.setViewportSize({width:1280,height:800});await open(page);await seedState(page,{settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'덱',folderId:null,color:'none',description:'설명이 있는 덱'},{id:'d2',name:'둘째',folderId:null,color:'none'}],cards:['d1','d2'].map((d,i)=>({id:'c'+i,deckId:d,type:'text',front:'q',back:'a',frontMedia:[],backMedia:[]}))});
  for(const t of await page.locator('.decktile:not([data-recent])').all())expect(await t.evaluate(e=>new Set([...e.querySelectorAll('.deck-intro .icon:not(.grip)')].filter(b=>b.offsetWidth).map(b=>Math.round(b.getBoundingClientRect().top))).size)).toBe(1);
- expect(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarGutter)).toBe('stable')
+ const strip=()=>page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarGutter);expect(await strip()).toBe('stable');await go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"][data-id="d2"]'));await expect(page.locator('.active-study')).toBeVisible();expect(await strip()).toBe('auto') // a study (and a game) fills the window
 });
 test('the finished screen does not call a card studied before 미학습',async({page})=>{
  await open(page);await seedState(page,{settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'덱',folderId:null,color:'none'}],cards:[0,1,2].map(i=>({id:'c'+i,deckId:'d1',type:'text',front:'q'+i,back:'a',frontMedia:[],backMedia:[]})),ratings:{c0:'known'}});
