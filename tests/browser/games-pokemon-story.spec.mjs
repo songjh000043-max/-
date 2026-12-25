@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { STORY_REV, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { arceusLock, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 
@@ -44,7 +44,7 @@ test('이야기 순서: 갤럭시단 장면이 원작 자리에 있고 예전 �
     expect(w.stageToMapId[id], id).toBeTruthy();
     expect(existsSync(new URL(`assets/${stage(id).bg}`, ROOT)), id).toBe(true);
   }
-  expect(db.story.stages).toHaveLength(92 + NEW.length + 3 + 5 + 3 + 4 + 1); // 오박사의 숙소와 레지 유적 세 곳 + 219·220·221번도로 + 꽃향기마을, 신수마을 (rev 7), 골짜기발전소 앞 (rev 8), 미혹의동굴 등 다섯 곳 (rev 9), 사이클링로드 (rev 10)
+  expect(db.story.stages).toHaveLength(88 + NEW.length + 3 + 5 + 3 + 4 + 1); // 219·220·221번도로 + 꽃향기마을, 신수마을 (rev 7), 골짜기발전소 앞 (rev 8), 미혹의동굴 등 다섯 곳 (rev 9), 사이클링로드 (rev 10)
   const city = stage('ch02_jubilife');
   expect(JSON.stringify(city)).not.toContain('갤럭시단');
   expect(city.trainers).toEqual([]);
@@ -207,4 +207,72 @@ test('예전 저장: 어느 장면에 서 있었든 끝까지 갈 수 있고, �
       }
     }
   }
+});
+
+test('다른 지방으로 떠난 전설: 없어진 장소의 저장도 안전하게 이어지고, 이미 잡은 포켓몬은 남는다', () => {
+  const GONE = ['pg_oak_eterna', 'pg_regirock', 'pg_regice', 'pg_registeel'];
+  const LEGENDS = ['144', '145', '146', '377', '378', '379'];
+  for (const id of GONE) {
+    expect(stage(id), id).toBeNull();
+    expect(JSON.stringify(w), id).not.toContain(id);
+  }
+  const boxed = [createMon(db, '377', 40), createMon(db, '146', 60)];
+  const before = (stageId, extra = {}) => normalizeRegionState(JSON.parse(JSON.stringify({
+    started: true, storyRev: STORY_REV, starterSlug: 'chimchar', stageId, stageProgress: { dialogueIdx: 4, wildBossDone: false },
+    party: [...party(), createMon(db, '144', 60)], boxes: [[...boxed, ...Array(28).fill(null)]], pokedexCaught: ['144', '146', '377', '392'], pokedexSeen: ['144', '145', '146', '377', '392'],
+    roamers: { 144: { level: 60 }, 145: { level: 60 }, 146: { level: 60 }, 481: { level: 50 } },
+    completedStages: [...upTo('pg_rowan_lab'), 'pg_oak_eterna', 'pg_regirock'], stageProgressMemo: { pg_regice: { dialogueIdx: 2 } }, metTrainers: { pg_registeel: [0] }, ...extra,
+  })));
+  for (const id of GONE) {
+    const rs = before(id, { lastCenterStageId: id, dowsing: id });
+    const home = id === 'pg_oak_eterna' ? 'ch04_eterna_gym' : 'pg_snowpoint_temple';
+    expect(rs.stageId, id).toBe(home);
+    expect(rs.lastCenterStageId, id).toBe(home);
+    expect(rs.dowsing, id).toBeNull();
+    expect(rs.activeBattle ?? null, id).toBeNull();
+    expect(Object.keys(rs.roamers), id).toEqual(['481']);
+    expect(rs.completedStages.filter((x) => GONE.includes(x)), id).toEqual([]);
+    expect([rs.stageProgressMemo.pg_regice, rs.metTrainers.pg_registeel], id).toEqual([undefined, undefined]);
+    // What was caught stays, in the party, in the box and in the Pokédex.
+    expect(rs.party.map((m) => m.key), id).toEqual(['392', '144']);
+    expect(rs.boxes[0].slice(0, 2).map((m) => [m.key, m.level, m.uid]), id).toEqual(boxed.map((m) => [m.key, m.level, m.uid]));
+    expect(rs.pokedexCaught, id).toEqual(expect.arrayContaining(['144', '146', '377']));
+    // The player can walk on, and a second load changes nothing more.
+    const again = normalizeRegionState(JSON.parse(JSON.stringify(rs)));
+    expect([again.stageId, again.stageProgress, again.roamers], id).toEqual([rs.stageId, rs.stageProgress, rs.roamers]);
+    play(rs);
+    expect(rs.completedStages, id).toContain(home);
+    const out = story.getStageGates(db, w, rs).find((g) => g.unlocked);
+    expect(story.travelThroughGate(db, w, rs, out.to).ok, id).toBe(true);
+  }
+  // A battle against one of them is over; any other battle goes on, from the place the player woke up in.
+  const fight = (key, stageId) => {
+    const rs = { started: true, storyRev: STORY_REV, stageId, party: party(), completedStages: upTo('pg_rowan_lab') };
+    createBattle(db, { kind: 'wild', wildMon: createMon(db, key, 40), catchable: true, stageId, regionState: rs });
+    return normalizeRegionState(JSON.parse(JSON.stringify(rs))).activeBattle;
+  };
+  for (const key of LEGENDS) expect(fight(key, 'ch02_route_203'), key).toBeNull();
+  expect(fight('399', 'ch02_route_203')?.stageId).toBe('ch02_route_203');
+  expect(fight('399', 'pg_regirock')?.stageId).toBe('pg_snowpoint_temple');
+});
+
+test('레지기가스와 시작의 방은 다른 지방 전설 6종 없이 열린다', () => {
+  const LEGENDS = Object.keys(db.pokedex.otherRegionKo);
+  expect(LEGENDS).toEqual(['144', '145', '146', '377', '378', '379']);
+  const pieces = ['regi-ice-piece', 'regi-steel-piece', 'regi-rock-piece'];
+  const at = (stageId, bag, extra = {}) => normalizeRegionState({ started: true, storyRev: STORY_REV, stageId, party: party(), bag, championCleared: true,
+    completedStages: [...new Set([...upTo('pg_cynthia_rematch'), 'pg_snowpoint_temple'])], stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true }, ...extra });
+  const three = Object.fromEntries(pieces.map((slug) => [slug, 1]));
+  for (const slug of pieces) expect(gate(at('pg_snowpoint_temple', { ...three, [slug]: 0 }), 'pg_regigigas'), slug).toMatchObject({ unlocked: false, lockReasonKo: '거인의 조각 3개를 모으면 열려요' });
+  const temple = at('pg_snowpoint_temple', three);
+  expect(temple.pokedexCaught.filter((k) => LEGENDS.includes(k))).toEqual([]);
+  expect(gate(temple, 'pg_regigigas')).toMatchObject({ unlocked: true });
+  expect(story.travelThroughGate(db, w, temple, 'pg_regigigas').ok).toBe(true);
+
+  const caught = Object.keys(db.pokedex.species).filter((k) => k !== '493' && !LEGENDS.includes(k));
+  expect(arceusLock(db, { pokedexCaught: caught })).toBe('');
+  expect(arceusLock(db, { pokedexCaught: caught.filter((k) => k !== '387') })).toContain('224/225');
+  const pillar = at('ch13_spear_pillar', { 'azure-flute': 1 }, { pokedexCaught: caught });
+  expect(gate(pillar, 'pg_arceus')).toMatchObject({ unlocked: true });
+  expect(story.travelThroughGate(db, w, pillar, 'pg_arceus').ok).toBe(true);
 });

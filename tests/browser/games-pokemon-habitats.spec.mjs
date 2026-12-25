@@ -46,8 +46,8 @@ test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) =
   expect(dex[194]).toContain('사파리 · 대습초원 모든 구역 (Lv.26~30)');
   expect(dex[214]).toContain('달콤한꿀 나무 · 신오 21곳 (Lv.5~15)');
   expect(dex[446]).toContain('달콤한꿀 나무 · 21곳 중 4그루에서만 아주 드물게 (Lv.5~15)');
-  for (const key of [144, 145, 146]) expect(dex[key][0]).toContain('떠돌이 · 영원시티');
-  expect(dex[377][0]).toContain('바위산의 유적');
+  for (const key of [144, 145, 146]) expect(dex[key]).toEqual(['관동지방에서 만날 수 있다']);
+  for (const key of [377, 378, 379]) expect(dex[key]).toEqual(['호연지방에서 만날 수 있다']);
   expect(active[0]).toContain('출현 중');
   expect(caught[0]).toContain('포획 완료');
   expect(dex[481][0]).toContain('진실호수 이벤트 후');

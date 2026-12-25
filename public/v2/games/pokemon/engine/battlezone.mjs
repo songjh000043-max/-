@@ -81,6 +81,7 @@ export function nextDexTargets(db, rs, linesOf, n = 3) {
   all.forEach((key, order) => {
     const sp = db.pokedex.species[key];
     if (!sp || caught.has(key)) return;
+    if (db.pokedex.otherRegionKo?.[key]) return; // lives in another region
     const lines = linesOf(key).filter((line) => line !== '미발견');
     if (!lines.length) return;
     const wild = lines.find((line) => line.startsWith('야생 · '));

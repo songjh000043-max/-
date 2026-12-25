@@ -52,7 +52,7 @@
     - **스피드 모드 = 배틀 과정 생략**(빨리 감기가 아님): 배틀은 결과 한 장(`ui/battle_result.mjs`)으로 끝나고, 대사·장면 전환·공중날기는 평소 속도. P가 모자라면 그 자리에서 멈춘다. 시설·전설(`untilCaught`)·떠돌이·이로치는 직접 싸운다.
     - 트레이너에게 지면 `최고 레벨 × 배지별 배율`만큼 돈을 낸다(가진 만큼만, 야생은 0).
     - 스프레이는 걸음 수 대신 **야생 스킵(트레이너 직행)**: 트레이너 `repel` 1명, `super-repel` 2명, `max-repel` 3명(`REPEL_TRAINER_COUNTS`).
-  - **지방 허브 & 교차 지방 규칙**: 신오지방 플레이 가능, 나머지 8개 지방(관동·성도·호연·하나·칼로스·알로라·가라르·팔데아)은 회색 비활성 `준비중`. 타 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾어 `championCleared === true`가 되어야 PC `전국 은행`(`crossRegionBank`)에서 다른 지방 포켓몬을 꺼내 쓸 수 있다.
+  - **지방 허브 & 교차 지방 규칙**: 신오지방 플레이 가능, 나머지 8개 지방(관동·성도·호연·하나·칼로스·알로라·가라르·팔데아)은 회색 비활성 `준비중`. 타 지방으로 떠나면 처음부터 다시 키우며, 해당 지방 챔피언을 꺾어 `championCleared === true`가 되어야 PC `전국 PC`(`crossRegionBank`)에서 다른 지방 포켓몬을 꺼내 쓸 수 있다.
 
 ## 3. 코드·데이터 구조 맵
 
@@ -67,17 +67,17 @@
     - `assets.mjs`: `new URL('../assets/', import.meta.url)` 기반 경로 해석 + `sdGen5` fallback, 18타입 색/한글, 상태이상 한글, 안전한 `el()` DOM 헬퍼(`innerHTML` 미사용).
     - `stage.mjs`: 상단 헤더, 7개 퀵 메뉴, 경로 진행 바, DS `16:10` 픽셀 배틀 무대(배경·바닥·화자 모드·날씨/필드 칩·HUD·6볼 도트·EXP 바·볼 투척/흔들림/포획 FX·VS 컷인), 타이프라이터 대화창, 취소 가능한 `playBattleEvents`.
     - `battle_controls.mjs`: `story`/`starter`/`town`/`route`/`battle`(`root`/`moves` 실시간 상성 배지/`bag`/`party`)/`postgame`/`whiteout` + `0 P` 대기 배너.
-    - `menus.mjs`: `<style id="pk-menus-style">` 스코프 주입, 12종 모달(`region-hub`, `starter-picker`, `town-map`, `bag` 7탭+비전스킬 8종, `party`+4탭 상세, `pc-box`+잠금/해제 `전국 은행`, `pokedex` 210, `trainer-card`+`badge_case.png` 실측 홈 좌표 8배지, `shop`, `move-learn`, `evolution`, `hall-of-fame`).
+    - `menus.mjs`: `<style id="pk-menus-style">` 스코프 주입, 12종 모달(`region-hub`, `starter-picker`, `town-map`, `bag` 7탭+비전스킬 8종, `party`+4탭 상세, `pc-box`+잠금/해제 `전국 PC`, `pokedex` 210, `trainer-card`+`badge_case.png` 실측 홈 좌표 8배지, `shop`, `move-learn`, `evolution`, `hall-of-fame`).
     - Pt 화면: `menus.mjs`는 옛 이름 그대로 내보내는 문이고, 그리는 곳은 `pt_party`·`pt_bag`·`pt_pc`·`pt_detail`·`pt_fly`(각각 `*_style.mjs`와 한 쌍, `ensureMenuStyles()`가 한 번에 넣음). 함께 쓰는 부품은 `pt_kit.mjs`(창·버튼·HP/EXP 게이지·타입·상태·물리/특수/변화 표시), DOM·드래그·모달 도우미는 `menu_kit.mjs`. 색은 라이트·다크 공통 고정값이라 `--ink` 같은 사이트 변수를 쓰지 않는다. 배틀 교체창·배틀 가방도 같은 모듈의 콤팩트판을 `battle_controls.mjs`가 부른다. PC 벽지는 없다(`boxMeta[].wallpaper` 저장 칸만 옛 세이브 호환용).
     - 창·버튼은 새로 만들지 않고 `pt_kit.mjs` 것을 쓴다: 누르면 뜨는 명령 창은 `ptMenu`/`openPtMenu`, 말하는 창 `ptSay`, 큰 버튼 `ptRound`, 하위 화면 머리줄 `ptHead`, 스위치 `ptSwitch`, 게이지 `ptGauge`/`ptHpBar`, 포켓몬 고르기는 `pt_party.mjs`의 `partyCard`. 시설·상점 창은 `pt_fac.mjs`의 `facModal`·`facCounter`·`shopPane`, 진화·기술 배우기·스타팅·타운맵·전당 창은 `pt_windows.mjs`. 모든 창의 모양은 `games-pokemon-uniform.spec.mjs`가 검사한다.
     - 배틀 가방이 보여 주는 도구는 `battle.mjs`의 `battleItemKind`/`isBattleItem` 하나가 정한다. 상대가 다음 포켓몬을 낼 때 묻는 상태는 `battle.askSwitch`, 끄면 `rs.askSwitchOff`.
     - 도구 도감(`pt_item_dex.mjs`)의 구하는 곳은 `engine/item_sources.mjs`가 데이터(상점·`rewardItems`·도로 도구·숨은 도구·교환소)에서 모은다. 새 도구를 넣으면 여기서 `미발견`이 아닌지 확인한다. 상호교류광장은 `engine/amity.mjs`·`ui/amity.mjs`.
-    - 키·스크롤: 게임이 보이는 동안 스크롤 키는 페이지를 밀지 않고, `stage.mjs`의 `syncFit`이 무대와 버튼 칸을 창 높이에 맞춘다(`games-pokemon-input.spec.mjs`).
+    - 키·스크롤: 게임이 보이는 동안 스크롤 키는 페이지를 밀지 않고, `stage.mjs`의 `syncFit`이 무대와 버튼 칸을 창 높이에 맞춘다(`games-pokemon-input.spec.mjs`). 메뉴 안 스크롤을 가두는 `overscroll-behavior: contain`은 창(`.pk-modal`·`.pk-modal-body`)과 층(`.pk-pcx-layer-card`)에만 준다. `*`나 `overflow: hidden` 카드에 주면 그 위에서 휠·스와이프가 먹지 않는다.
     - 공중날기: `main.mjs` `onFly` → `stageUI.playFlySequence` → `pt_fly.mjs` `playFly`(컷인 800 · 이륙 650 · 암전 120 · 착지 750ms, 동작 줄이기는 250ms 암전). 도착 화면은 암전 중 `onDark`에서 한 번만 바뀐다. 배틀의 공중날기·구멍파기 등은 `volatile.semiInvuln` 동안 스프라이트 `data-away`.
   - `style.css`: 모든 규칙이 `.game-host[data-game="pokemon"]` 및 `html[data-theme="dark"]` 하위로 엄격 스코핑. 데스크톱 `1280×800` 한 화면 수납, 모바일 `390×844` 가로 오버플로우 없음, `prefers-reduced-motion` 대응.
-  - `data/` (`0.66 MB`): `pokedex.json`(232종·신오도감 210), `moves.json`(457기술), `abilities.json`(99특성), `items.json`(119도구), `rules.json`, `regions.json`, `sinnoh_story.json`(17장 48스테이지).
-  - `assets/` (`2.26 MB`): `bg/`(19), `grounds/`(38), `pokemon/{front,back,box}/`(232×3), `trainers/`(48, Showdown `rowan`/`johanna`/`pokemoncenterlady`/`clerk` 포함), `items/`(119), `maps/`(`town_map.png`, `fly_map.png`, `fly_locations.json`), `ui/`(`badge_case.png`, 투명 크롭 `badge_1..8.png`, `ball_throws/*.png`, `status_icons.png`).
-- `tests/browser/games-pokemon.spec.mjs`: 포켓몬 전체 핵심 루프·포인트 연동·7개 메뉴·전국 은행 잠금/해제·모바일 오버플로우·pause/resume/unmount E2E 테스트.
+  - `data/` (약 2.5 MB): `pokedex.json`(454종·신오도감 210), `moves.json`(624기술), `abilities.json`(160특성), `items.json`(333도구), `rules.json`, `regions.json`, `sinnoh_story.json`(111스테이지), `sinnoh_world.json`(마을·게이트·야생), `sinnoh_map_info.json`, `frontier.json`, `battleground.json`, `rematches.json`, `sprite_metrics.json`.
+  - `assets/` (약 17 MB): `bg/`(43), `grounds/`(82), `pokemon/{front,back,box}/`, `eggs/`, `trainers/`(120), `items/`(331, 도구 그림은 모두 여기), `maps/`(`town_map.png`, `fly_map.png`), `ui/`(화면별 폴더와 `badge_case.png`·`badge_1..8.png`·`ball_throws/`). 상태이상 표시는 그림이 아니라 `pt_kit.mjs` `ptStatus`가 그린다.
+- `tests/browser/games-pokemon.spec.mjs`: 포켓몬 전체 핵심 루프·포인트 연동·7개 메뉴·전국 PC 잠금/해제·모바일 오버플로우·pause/resume/unmount E2E 테스트.
 
 ### 이야기 장면 규칙 (2026-12-23)
 - 배틀 앞뒤 대사는 `stage.scenes`에 둔다: `names`(이름 묻기) / `rival`·`rivalWon`·`rivalLost` / `boss` / `wildBoss` / `trainer:<순번>`(그 트레이너 바로 앞). 진행은 `stageProgress.scenes`, 요약의 `phase`는 `dialogue` 그대로다. 말없이 배틀이 시작되거나, 승부를 건 사람 말고 다른 사람과 먼저 싸우는 순서를 만들지 않는다.
@@ -137,7 +137,7 @@
 - 숨겨진 특성(418): `pokedex.species[].hiddenAbility`(없으면 `null`), `mon.hiddenSlot`. 야생·선물은 늘 보통 특성이고 특성패치로만 바뀐다. 진화·폼은 `carryAbility`, 알은 `engine/daycare.mjs`(60%)가 이어 준다. 특성캡슐은 장막백화점 4층, 특성패치는 배틀프런티어 64BP와 챔피언 뒤 포켓몬리그 재도전 보상(`LEAGUE_PRIZE`).
 - 포켓러스(424, `engine/pokerus.mjs`): 원작 Pt 코드 규칙 그대로. 배틀이 끝날 때마다 3/65536(`POKERUS_ODDS`)로 파티 한 마리가 걸리고, 1/3로 바로 옆 포켓몬(알 포함)에게 옮고, 자정마다 파티에서만 하루씩 준다(`rs.pokerusDay`, `syncNight`와 배틀 끝에서 센다). `mon.pokerus` = 종류×16 + 남은 날, 나은 뒤에도 노력치 두 배(교정깁스·파워 도구 덤까지, 영양제는 아님). 시설 승부·개발자 모드에서는 걸리지도 옮지도 않는다. 간호순은 한 번만 말한다(`rs.pokerusTold`).
 - 병뚜껑(424): 은색(고른 능력 하나, 20,000원)·금색(모든 능력, 60,000원). 장막 백화점 4층에서 챔피언이 된 뒤부터(`item.afterChampion` → `onSale(item, rs)`), 어느 레벨에서나 가방에서 바로 쓴다. `mon.ivs`는 태어난 그대로 두고 `mon.hyper`에 특훈한 능력을 적는다. **능력치를 셈하는 곳은 `mon.ivs`가 아니라 `statIvs(mon)`**, 알에게는 태어난 개체값이 이어진다.
-- 부적(424, `engine/charms.mjs`): 213번도로 호텔그랜드레이크의 게임 디렉터(`people`의 `kind: 'dex'`)가 신오도감 210종을 만나면 둥근부적, 환상을 뺀 전국 440종을 만나면 빛나는부적을 준다. 오박사(`pg_rowan_lab`)·마박사 평가·스토리 가이드가 호텔로 보낸다. 부적은 `rs.bag`에 있어 **그 지방에서만** 듣는다. 새 야생·알을 만드는 곳은 `createMon`에 `shinyRolls: shinyRolls(rs)`를 넘긴다(고정 전설·선물·떠돌이·포켓트레의 반짝이는 풀숲은 제외). 다음 지방을 만들면 그 지방의 도감과 사람을 따로 둔다.
+- 부적(424, `engine/charms.mjs`): 213번도로 호텔그랜드레이크의 게임 디렉터(`people`의 `kind: 'dex'`)가 신오도감 210종을 만나면 둥근부적, 환상·타 지방 6종을 뺀 전국 434종을 만나면 빛나는부적을 준다. 오박사(`pg_rowan_lab`)·마박사 평가·스토리 가이드가 호텔로 보낸다. 부적은 `rs.bag`에 있어 **그 지방에서만** 듣는다. 새 야생·알을 만드는 곳은 `createMon`에 `shinyRolls: shinyRolls(rs)`를 넘긴다(고정 전설·선물·떠돌이·포켓트레의 반짝이는 풀숲은 제외). 다음 지방을 만들면 그 지방의 도감과 사람을 따로 둔다.
 - 넣지 않은 것: 원작 신오에서 못 만나는 48종(관동·성도·호연 스타팅, 다른 지방 전설 등. 그 지방을 만들 때), 더블배틀·포켓치 앱·볼 캡슐·음원(2026-12-24 사용자 보류).
 
 ### 밤낮 규칙 (2026-12-24)

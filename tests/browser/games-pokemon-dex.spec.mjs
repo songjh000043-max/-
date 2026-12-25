@@ -1,4 +1,4 @@
-/** Part 5: 신오 210종 · 전국 454종(다른 모습 9종 포함)을 이 게임 안에서 스스로 모두 모을 수 있는지(획득처 표시와 별개로) 다시 센다. */
+/** Part 5: 신오 210종 · 전국 454종(다른 모습 9종 포함)을 이 게임 안에서 스스로 모을 수 있는지(다른 지방 전설 6종은 빼고)(획득처 표시와 별개로) 다시 센다. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -133,12 +133,12 @@ function collectAll() {
   return { got, problems, open };
 }
 
-test('신오도감 210종·전국도감 454종을 모두 스스로 얻을 수 있다', () => {
+test('신오도감 210종과, 다른 지방 전설 6종을 뺀 전국도감 454종을 스스로 얻을 수 있다', () => {
   const { got, problems } = collectAll();
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   expect(Object.keys(species)).toHaveLength(454);
   expect(db.pokedex.sinnohOrder.filter((k) => !got.has(String(k))).map(nameOf), '얻을 수 없는 신오도감 종').toEqual([]);
-  expect(Object.keys(species).filter((k) => !got.has(k)).map(nameOf), '얻을 수 없는 전국도감 종').toEqual([]);
+  expect(Object.keys(species).filter((k) => !got.has(k)).map(nameOf), '얻을 수 없는 전국도감 종').toEqual(['프리져', '썬더', '파이어', '레지락', '레지아이스', '레지스틸']);
   expect(Object.fromEntries(problems), '조건을 채울 수 없는 진화').toEqual({});
 });
 
@@ -147,6 +147,7 @@ test('획득처 안내: 빈 곳이 없고, 적힌 장소가 모두 실제로 있
     ...db.story.stages.flatMap((s) => s.encounters?.spots || []).map((s) => s.nameKo), '할 수 있는 모든 곳']);
   const bad = [];
   for (const key of Object.keys(species)) {
+    if (db.pokedex.otherRegionKo[key]) continue; // 신오에는 장소가 없다
     for (const line of habitatLines(db, {}, key)) {
       if (/미발견|undefined|null/.test(line)) bad.push(`${nameOf(key)}: ${line}`);
       const [kind, rest = ''] = line.split(' · ');

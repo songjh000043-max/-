@@ -67,7 +67,6 @@ const AREAS = {
   pg_uxie: ['선단'], pg_mesprit: ['진실호수'], pg_azelf: ['입지호수'], pg_celestic_elder: ['봉신'], pg_dialga: ['창기둥'], pg_palkia: ['창기둥'], pg_arceus: ['창기둥'],
   pg_snowpoint_temple: ['선단'], pg_regigigas: ['선단'], pg_canalave_sailor: ['운하'], pg_cresselia: ['운하'], pg_canalave_dream: ['운하'], pg_darkrai: ['운하'],
   pg_oak_letter: ['잔모래'], pg_phione: ['220'], pg_shaymin: ['224'], pg_manaphy: ['230'], pg_azure_flute: ['봉신'], pg_giratina: ['귀혼동굴'],
-  pg_oak_eterna: ['영원'], pg_regirock: ['228'], pg_regice: ['217'], pg_registeel: ['강철섬'],
 };
 const TOUCH = `떡잎-201 201-진실호수 떡잎-진실호수 201-잔모래 잔모래-202 202-축복 축복-203 203-무쇠 무쇠-탄갱 무쇠-207 206-207 206-사이클링로드 사이클링로드-영원 축복-204 204-꽃향기
   꽃향기-꽃밭 꽃향기-205 205-발전소 205-영원의숲 205-영원 영원의숲-양옥집 영원의숲-영원 영원-211서 211서-천관산1층 천관산1층-211동 211동-봉신 207-천관산1층 천관산1층-208
@@ -159,7 +158,6 @@ test('전설 장면은 그 장소의 버튼으로 들어가고, 장면에서도 
     if (lead.stageId === 'pg_arceus') open.pokedexCaught = Object.keys(db.pokedex.species).filter((k) => k !== '493');
     const rs = save('pg_rowan_lab', lead.from, { ...structuredClone(open), completedStages: done, stageProgress: { ...HUB } });
     if (['pg_giratina', 'pg_arceus'].includes(lead.stageId)) rs.pokedexCaught = open.pokedexCaught.filter((k) => lead.stageId === 'pg_arceus' || !k.startsWith('487'));
-    for (const key of lead.need?.party || []) rs.party.push(createMon(db, key, 70)); // 레지기가스를 데려가야 열리는 유적
     const gate = story.getStageGates(db, w, rs).find((g) => g.to === lead.stageId);
     expect(gate, lead.stageId).toMatchObject({ unlocked: true, lead: true, labelKo: lead.placeKo });
     const before = story.getStageGates(db, w, rs).filter((g) => !g.lead).map((g) => g.to);
