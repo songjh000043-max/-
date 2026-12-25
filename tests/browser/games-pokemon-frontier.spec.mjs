@@ -422,8 +422,8 @@ test('스테이지: 17개 타입, 이기면 랭크가 오르고 같은 랭크는
 test('BP 교환소와 기술가르침: 값만큼 빠지고 배울 수 있는 기술만 가르친다', () => {
   const rs = region({ bag: {} });
   expect(F.buyWithBp(db, rs, 'power-weight').ok).toBe(false);
-  rs.frontier.bp = 1000;
-  let left = 1000;
+  rs.frontier.bp = 2000;
+  let left = 2000;
   for (const [slug, price] of F.BP_SHOP) { expect(F.buyWithBp(db, rs, slug).ok, slug).toBe(true); left -= price; expect([rs.frontier.bp, rs.bag[slug]]).toEqual([left, 1]); }
   expect(F.BP_SHOP.map(([s]) => s)).toEqual(expect.arrayContaining(['power-anklet', 'toxic-orb', 'flame-orb', 'focus-sash', 'life-orb', 'choice-band', 'choice-specs', 'choice-scarf', 'leftovers', 'rare-candy']));
   expect(F.buyWithBp(db, rs, 'potion').ok).toBe(false);

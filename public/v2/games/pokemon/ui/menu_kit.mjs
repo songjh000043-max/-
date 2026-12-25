@@ -670,12 +670,8 @@ export function trainerImg(key, alt, size = 72) {
   return makeImg(path, alt, { size, pixel: true, fallbackRel: fallback });
 }
 
-// Items whose own picture lies in ui/bag/items (their data has no `icon`).
-const ITEM_ART = new Set(['bicycle', 'town-map', 'old-rod', 'good-rod', 'super-rod', 'vs-seeker', 'oaks-letter', 'lunar-wing',
-  'member-card', 'azure-flute', 'linking-cord', 'regi-ice-piece', 'regi-steel-piece', 'regi-rock-piece']);
-
 export function itemImg(item, size = 32) {
-  const icon = item?.icon || (ITEM_ART.has(item?.slug) ? `ui/bag/items/${item.slug}.png` : '');
+  const icon = item?.icon || '';
   if (!icon) {
     return el('span', {
       className: 'pk-item-icon pk-muted',

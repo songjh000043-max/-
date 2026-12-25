@@ -293,6 +293,39 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
   .game-host[data-game="pokemon"] .pk-mdv { grid-template-columns: 328px minmax(0, 1fr); align-items: start; column-gap: 0; }
   .game-host[data-game="pokemon"] .pk-mdv > .pk-mdv-col + .pk-mdv-col { padding-left: 0; }
 }
+/* Low windows: the same page with flatter lines, so that it still stands there whole */
+@media (max-height: 779px) {
+  @container pk-detail (min-width: 860px) {
+    .game-host[data-game="pokemon"] .pk-mdv-head { padding-block: 5px; }
+    .game-host[data-game="pokemon"] .pk-mdv { padding: 6px 0; }
+    .game-host[data-game="pokemon"] .pk-mdv-col { gap: 5px; }
+    .game-host[data-game="pokemon"] .pk-mdv-bar { min-height: 26px; }
+    .game-host[data-game="pokemon"] .pk-mdv-plate { height: 62px; }
+    .game-host[data-game="pokemon"] .pk-mdv-fact > div { min-height: 24px; padding-block: 1px; }
+    .game-host[data-game="pokemon"] .pk-mdv-held { padding-block: 4px; }
+    .game-host[data-game="pokemon"] .pk-mdv-hp { padding-block: 4px; }
+    .game-host[data-game="pokemon"] .pk-ivev-row { min-height: 25px; }
+    .game-host[data-game="pokemon"] .pk-ivev-row.is-head { min-height: 22px; }
+    .game-host[data-game="pokemon"] .is-ability > p { padding-block: 4px; }
+    .game-host[data-game="pokemon"] .pk-mdv-remind { padding-block: 5px; }
+  }
+}
+/* Lower still: the memo moves beside the stats and the ability becomes one line, over the full width of the moves */
+@media (max-height: 699px) {
+  @container pk-detail (min-width: 1040px) {
+    .game-host[data-game="pokemon"] .pk-mdv { position: relative; }
+    .game-host[data-game="pokemon"] .pk-mdv-card.is-memo { position: absolute; top: 6px; left: 328px; width: 254px; max-height: 214px; overflow-y: auto; }
+    .game-host[data-game="pokemon"] .is-memo > .pk-mdv-fact { grid-template-columns: 74px minmax(0, 1fr); }
+    .game-host[data-game="pokemon"] .pk-mdv-card.is-stats { margin-left: 260px; }
+    .game-host[data-game="pokemon"] .pk-ivev-row { min-height: 23px; }
+    .game-host[data-game="pokemon"] .pk-mdv-card.is-ability { display: flex; }
+    .game-host[data-game="pokemon"] .is-ability > .pk-mdv-abil { flex: none; }
+    .game-host[data-game="pokemon"] .is-ability > p { flex: 1 1 0; align-self: center; border-top: 0; }
+    .game-host[data-game="pokemon"] .pk-mvlist.is-detail > .pk-mvrow { min-height: 44px; }
+    .game-host[data-game="pokemon"] .pk-mvlist.is-detail .pk-mvrow-main { padding-block: 2px; }
+    .game-host[data-game="pokemon"] .pk-mdv-remind { padding-block: 3px; }
+  }
+}
 @container pk-detail (min-width: 561px) {
   .game-host[data-game="pokemon"] .pk-mdv.is-egg { grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
 }

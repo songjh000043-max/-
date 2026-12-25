@@ -19,8 +19,6 @@ async function openPlace(page, id) {
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const start = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, party: [createMon(db, '399', 20)], ...extra });
-/** Never lying about in Platinum either: event berries (Frontier opponents hold them), an event orb, and stones only the Underground has. */
-const AWAITING = `치리열매 용아열매 캄라열매 야타비열매 규살열매 랑사열매 스타열매 미클열매 애슈열매 의문열매 자보열매 애터열매 마음의물방울`.split(/\s+/);
 const PRIZES = [['west_hut', 'tm-attract'], ['ruins', 'spooky-plate'], ['east_hut', 'tm-secret-power'], ['steps', 'amulet-coin']];
 
 /* ---------------------------- engine ---------------------------- */
@@ -109,7 +107,7 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
     expect(new Set(lines).size, item.slug).toBe(lines.length);
     for (const line of lines) expect(line, item.slug).not.toMatch(/undefined|null|NaN|\[object|_/);
   }
-  expect(none.sort()).toEqual([...AWAITING].sort());
+  expect(none).toEqual([]);
 
   const has = (slug, text) => expect(itemSources(db, slug).join('\n'), slug).toContain(text);
   has('fresh-start-mochi', '4F');
@@ -144,11 +142,13 @@ const GIFTS = [
 
 test('도구 그림: 도구마다 제 그림이 있고, 다른 도구의 그림을 빌려 쓰지 않는다', () => {
   const art = (path) => new URL('../../public/v2/games/pokemon/assets/' + path, import.meta.url);
+  const isPng = (path) => existsSync(art(path)) && readFileSync(art(path)).subarray(0, 8).equals(Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
   const owner = {};
   const wrong = [];
-  for (const [slug, item] of Object.entries(db.items)) {
-    const icon = item.icon || `ui/bag/items/${slug}.png`;
-    if (!existsSync(art(icon))) wrong.push(`${slug}: ${icon} 없음`);
+  expect(Object.keys(db.items)).toHaveLength(333);
+  for (const [slug, { icon }] of Object.entries(db.items)) {
+    if (!icon) { wrong.push(`${slug}: icon 비어 있음`); continue; }
+    if (!isPng(icon)) wrong.push(`${slug}: ${icon} 없음`);
     if (owner[icon]) wrong.push(`${slug} = ${owner[icon]}`);
     owner[icon] = slug;
   }

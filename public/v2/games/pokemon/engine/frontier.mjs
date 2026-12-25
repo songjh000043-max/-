@@ -962,6 +962,9 @@ export const BP_SHOP = Object.freeze([
   ['toxic-orb', 16], ['flame-orb', 16], ['focus-sash', 32], ['leftovers', 40], ['life-orb', 48],
   ['white-herb', 32], ['power-herb', 32], ['bright-powder', 48], ['focus-band', 48], ['scope-lens', 48], ['muscle-band', 48], ['razor-claw', 48], ['razor-fang', 48],
   ['choice-band', 48], ['choice-specs', 48], ['choice-scarf', 48], ['rocky-helmet', 48], ['rare-candy', 48], ['ability-patch', 64],
+  ['liechi-berry', 16], ['ganlon-berry', 16], ['salac-berry', 16], ['petaya-berry', 16], ['apicot-berry', 16],
+  ['micle-berry', 24], ['custap-berry', 24], ['enigma-berry', 24], ['jaboca-berry', 24], ['rowap-berry', 24],
+  ['lansat-berry', 32], ['starf-berry', 32], ['soul-dew', 48],
 ]);
 
 export function buyWithBp(db, rs, slug) {

@@ -502,7 +502,7 @@ export function createGameCornerFeature(ctx) {
       body.append(tabs.node, pane);
       backdrop.pkEscape = () => Boolean(game?.escape());
       ctx.openModal(backdrop);
-      game.focus();
+      game.focus({ preventScroll: true });
       if (late) {
         notice(`맡아 두었던 ${withJosa(itemNameKo(db, 'tm-explosion'), '을', '를')} 받았어요.`);
         ctx.persist();

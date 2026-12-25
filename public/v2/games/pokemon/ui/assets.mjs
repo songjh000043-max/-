@@ -322,3 +322,20 @@ export function el(tag, attrs = {}, children = []) {
   appendChildSafe(node, children);
   return node;
 }
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** The small padlock of a closed way, a gym and the town map. It fills the box around it and takes the text colour. */
+export function createLockSvg(className = '') {
+  const shape = (tag, attrs) => {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  };
+  const svg = shape('svg', { viewBox: '0 0 12 12', 'aria-hidden': 'true', focusable: 'false' });
+  if (className) svg.setAttribute('class', className);
+  svg.append(
+    shape('path', { d: 'M3.6 5.4V3.9a2.4 2.4 0 0 1 4.8 0v1.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.3' }),
+    shape('rect', { x: '2.3', y: '5.3', width: '7.4', height: '5.2', rx: '1.2', fill: 'currentColor' }),
+  );
+  return svg;
+}
