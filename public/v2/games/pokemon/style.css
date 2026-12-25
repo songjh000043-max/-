@@ -2641,7 +2641,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* Rows share the height, each only as tall as a plate still looks like one (`--row-max` × its lines). */
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel:not(.pk-ctrl-battle, .pk-ctrl-dialogue) { --row-max: 136px; display: flex; flex-direction: column; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel:not(.pk-ctrl-battle, .pk-ctrl-dialogue) > * { flex: 1 0 auto; max-height: var(--row-max); }
-.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel > :is(.pk-hub-row:is([data-pk-cols="5"], [data-pk-cols="6"]), .pk-gates:has(> :nth-child(4)), .pk-sfr-zones, .pk-sfr-spots) { --row-max: 278px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-hub-row[data-pk-cols="4"] { --cols: 2; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel > :is(.pk-hub-row:is([data-pk-cols="4"], [data-pk-cols="5"], [data-pk-cols="6"]), .pk-gates:has(> :nth-child(4)), .pk-sfr-zones, .pk-sfr-spots) { --row-max: 278px; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel > .pk-gates:has(> :nth-child(7)) { --row-max: 420px; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel > :is(.pk-dev-row, .pk-ctrl-hint, .pk-sfr-stat) { flex: none; max-height: none; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-dialogue { grid-template-rows: minmax(64px, 1fr); }

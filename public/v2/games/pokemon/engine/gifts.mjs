@@ -39,7 +39,7 @@ export function claimGift(db, rs, gift) {
     ok: true,
     mon,
     destination: toBox ? 'box' : 'party',
-    msg: `${gift.giverKo}에게서 ${withJosa(name, '을', '를')} 받았다!${toBox ? ' (파티가 가득 차 PC로 보냈어요)' : ''}`,
+    msg: `${gift.giverKo}에게서 ${withJosa(name, '을', '를')} 받았다!${toBox ? ' 지닌 포켓몬이 가득 차서 PC로 보냈어요.' : ''}`,
   };
 }
 

@@ -669,6 +669,6 @@ export function arceusLock(db, rs) {
   const total = required.size;
   for (const key of rs.pokedexCaught || []) required.delete(Number(species[key]?.dexId));
   return required.size || !total
-    ? `${exempt.size ? `새로 더해진 ${exempt.size}종은 빼고, ` : ''}나머지 포켓몬을 모두 잡으면 열려요 (${total - required.size}/${total}종)`
+    ? `신오에 원래 살던 포켓몬을 모두 잡으면 열려요 (${total - required.size}/${total}종)`
     : '';
 }

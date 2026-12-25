@@ -3305,7 +3305,7 @@ export async function mount(host, api) {
     }[res.reason] || '';
     if (res.paidKo) announce(res.paidKo);
     for (const msg of res.gifts || []) announce(msg);
-    toast(`${res.summary}${res.hallOfFame ? ' · 전당 등록!' : ''}${note}`);
+    toast(`${res.summary}${res.hallOfFame ? (getRegionState()?.hallOfFame?.length > 1 ? ' · 전당 등록!' : ' · 신오지방 클리어!') : ''}${note}`);
   }
 
   async function setSpeedMode(on) {

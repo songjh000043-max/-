@@ -61,7 +61,7 @@ function cafe(rs) {
 }
 
 export function lockReason(rs, devMode = false) {
-  return devMode || rs?.championCleared ? '' : '챔피언을 이기고 전당에 등록하면 열려요';
+  return devMode || rs?.championCleared ? '' : '챔피언을 이기면 열려요';
 }
 
 /** Four different trainers; the same `seed` text always seats the same ones. */

@@ -204,7 +204,7 @@ export function streakKey(facility, level = LEVEL_CAP, partner = null) {
 }
 
 export function lockReason(rs, devMode = false) {
-  return devMode || rs?.championCleared ? '' : '챔피언을 이기고 전당에 등록하면 열려요';
+  return devMode || rs?.championCleared ? '' : '챔피언을 이기면 열려요';
 }
 
 /** Rank 1–10 with what is still missing for the next one (`next` = null at the top). */
