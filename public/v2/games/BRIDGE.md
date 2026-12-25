@@ -34,6 +34,9 @@ export function mount(host, api) {   // async 가능
 | `api.points.onChange(cb)` | 포인트가 바뀔 때 `cb(balance)`. 해제 함수를 돌려줌 — unmount에서 부를 것 |
 | `api.store.get()` / `.set(v)` | 이 게임·이 계정의 작은 JSON 한 덩어리(localStorage). 큰 데이터는 자기 IndexedDB(`dc-game-<id>`) |
 | `api.store.key` | 그 저장 키 문자열(`dc-game:<id>:<계정>`) |
+| `api.cloud` | 기기끼리 공유하는 이 게임·이 계정의 저장(2026-12-25). 로그인 안 했거나 쓸 수 없으면 `null` |
+| `await api.cloud.load()` | `{rev, savedAt, data}`(`data`는 저장한 문자열 그대로), 저장한 적 없으면 `null`. 오프라인·오류·30초 무응답은 throw |
+| `await api.cloud.save(data, baseRev)` | `{ok:true, rev}`. 서버의 rev가 `baseRev`(처음이면 `null`)와 다르면 아무것도 안 바꾸고 `{ok:false, conflict:true}`. 비교와 쓰기는 한 트랜잭션. 약 8MB까지. 무료 쓰기 한도를 학습 저장과 같이 쓰므로 몇 분에 한 번·스테이지 끝·나갈 때만 |
 | `api.toast(msg)` | 사이트 아래 알림 |
 | `api.theme()` | `'light'` \| `'dark'` |
 | `api.isEmbedded()` | 지금 학습 화면 옆 게임창(`#studyGameSlot`) 안이면 `true`, 게임 화면이면 `false`. **부를 때마다의 값** — 저장해 두지 말 것 |
@@ -42,8 +45,9 @@ export function mount(host, api) {   // async 가능
 학습 모드: 카드를 평가(다시 보기/암기 완료)할 때 1점. 시험 모드: 채점 때 맞은 카드 2점·틀린 카드 1점. 한 번의 학습에서 카드마다 한 번. 포인트는 학습 자료와 함께 저장돼(`settings.points`) 로그인하면 기기끼리 합쳐진다(2026-12-23 문구 갱신).
 
 ## 아직 없는 것 (필요하면 요청)
-카드 풀이 신호(정답/오답 이벤트), 게임 데이터 계정 동기화(`api.cloud` — 요청 접수, 사용자 허가 대기), 오프라인용 게임 파일 미리 받기. (포인트는 이미 계정 동기화됨)
+카드 풀이 신호(정답/오답 이벤트), 오프라인용 게임 파일 미리 받기. (포인트는 이미 계정 동기화됨)
 
 ## 테스트
 운영 호스트가 아니면 `window.__dcSetGames([{id,name,entry}])`로 게임 목록을 바꿔 볼 수 있다(entry는 절대 URL·data: URL도 됨). 예시는 `tests/browser/v2.spec.mjs`의 '학습 포인트: …' 테스트.
+운영 호스트가 아니면 `window.__dcSetGameCloud({load,save})`로 `api.cloud`를 가짜로 바꿔 볼 수 있다(`null`이면 원래대로). 저장 코드는 `public/v2/game-cloud.mjs`, 서버 칸은 `users/<uid>/games/<id>`.
 운영 호스트가 아니면 `window.__dcSetGameUser({email,isAdmin})`로 `api.user`를 바꿔 볼 수 있다(`null`이면 원래대로, 게임은 다시 mount).

@@ -949,7 +949,7 @@ test('이어서 학습 goes to the first unchecked card, 처음부터 학습 sta
  await open(page);await make(page,'deck','Navigator');for(const [f,b] of [['Alpha 질환','Lactulose'],['Beta 질환','PPH'],['Gamma 질환','LIS'],['Delta 질환','ERCP']])await addBasic(page,f,b);await finishDeck(page,{manual:true});
  const tile=page.locator('.decktile:not([data-recent])');const what=mode=>tile.locator('.study-what[data-mode="'+mode+'"]');expect(await tile.locator('.studybuttons .study-what').evaluateAll(e=>e.map(x=>x.dataset.mode))).toEqual(['continue','restart','missed']);await expect(what('missed')).toBeDisabled();await expect(tile.locator('.study-how')).toBeHidden();
  // the first press only picks what to study: the other two fold away and the ways slide out beside it; the same button folds them back
- await what('continue').click();await expect(what('continue')).toHaveAttribute('aria-expanded','true');await expect(what('restart')).toBeHidden();await expect(what('missed')).toBeHidden();await expect(tile.locator('.study-how .study-mode')).toHaveText(['기본 모드','객관식 모드▾']);await expect(tile.locator('.study-mode[data-as=""]')).toBeVisible();await expect(page.locator('.active-study')).toHaveCount(0);
+ await what('continue').click();await expect(what('continue')).toHaveAttribute('aria-expanded','true');await expect(what('restart')).toBeHidden();await expect(what('missed')).toBeHidden();await expect(tile.locator('.study-how .study-mode')).toHaveText(['원본 모드','객관식 모드▾']);await expect(tile.locator('.study-mode[data-as=""]')).toBeVisible();await expect(page.locator('.active-study')).toHaveCount(0);
  await what('continue').click();await expect(what('continue')).toHaveAttribute('aria-expanded','false');await expect(what('restart')).toBeVisible();await expect(tile.locator('.study-how')).toBeHidden();
  await go(what('continue'));await expect(page.locator('.prompt')).toHaveText('Alpha 질환');
  await page.locator('[data-action="study-jump-open"]').click();await expect(page.locator('.jump-panel')).toBeVisible();await expect(page.locator('.jump-item')).toHaveCount(4);await expect(page.locator('.jump-item.current')).toContainText('Alpha');
@@ -1703,7 +1703,7 @@ test('학습 모드: the deck is studied as 객관식 (4 · 5 · 15 · typed cho
  // three what buttons, the ways folded behind them, the same in the list drawer and in box view (2026-12-23)
  const sg=tile.locator('.study-go');for(const v of ['list','grid']){await page.locator('[data-action="layout"][data-value="'+v+'"]').click();await expect(page.locator('.deckgrid.library-list')).toHaveCount(v==='list'?1:0);await expect(sg).toHaveCount(1);await expect(sg).toHaveAttribute('data-step','');
   expect(await sg.locator('.study-what').evaluateAll(l=>l.map(b=>b.dataset.mode+':'+b.dataset.action+':'+b.dataset.as+':'+b.disabled+':'+b.getAttribute('aria-expanded')))).toEqual(['continue:study::false:false','restart:study::false:false','missed:study::true:false']);
-  expect(await sg.locator('.study-mode').evaluateAll(l=>l.map(b=>b.dataset.action+':'+(b.dataset.as??'')))).toEqual(['study-as:','study-mcq-pick:','study-as:text','study-as:silhouette']);await expect(sg.locator('.study-mode')).toHaveText(['기본 모드','객관식 모드▾','주관식 모드','실루엣 모드']);await expect(sg.locator('.study-how')).toBeHidden();
+  expect(await sg.locator('.study-mode').evaluateAll(l=>l.map(b=>b.dataset.action+':'+(b.dataset.as??'')))).toEqual(['study-as:','study-mcq-pick:','study-as:text','study-as:silhouette']);await expect(sg.locator('.study-mode')).toHaveText(['원본 모드','객관식 모드▾','주관식 모드','실루엣 모드']);await expect(sg.locator('.study-how')).toBeHidden();
   await expect(page.locator((v==='grid'?'.studybuttons':'.study-drawer')+'>.study-go')).toHaveCount(1);
   if(v==='grid')await expect.poll(()=>sg.locator('.study-what').evaluateAll(l=>new Set(l.map(b=>Math.round(b.getBoundingClientRect().y))).size)).toBe(1)} /* box view: the three share one line */
  await page.locator('[data-action="layout"][data-value="list"]').click();await expect(page.locator('.deckgrid.library-list')).toHaveCount(1);
@@ -1717,7 +1717,7 @@ test('학습 모드: the deck is studied as 객관식 (4 · 5 · 15 · typed cho
  await leave();await start('text');await expect(tag).toHaveText(/^주관식 모드/);await expect(ch).toHaveCount(0);await expect(q).toHaveClass(/study-type-image/);
  await page.locator('[data-action="study-submit"]').click();await expect(q.locator('.img-answer')).toHaveText('간');
  expect(await page.evaluate(()=>window.__dcState?.().cards.map(c=>c.type).join(',')??'')).toMatch(/^(|text,mcq,text,text,image)$/); /* the stored cards never changed */
- // the tag only says the form: pressing it changes nothing. 기본 모드 from the list = as made
+ // the tag only says the form: pressing it changes nothing. 원본 모드 from the list = as made
  expect(await tag.evaluate(e=>e.tagName+e.querySelectorAll('button,[data-action]').length)).toBe('SPAN0');await tag.click();await expect(tag).toHaveText(/^주관식 모드/);await expect(ch).toHaveCount(0);
  await leave();await start('');await expect(q).toContainText('해독 기관?');await expect(tag).toHaveCount(0);await expect(ch).toHaveCount(3);
  // another choice count, picked or typed, is another start — on the same card
@@ -1737,7 +1737,7 @@ test('실루엣으로 맞히기: the question photo is a shadow until the answer
   {id:'s1',deckId:'a',type:'image',front:'',back:'원',frontMedia:['m1']},{id:'s2',deckId:'a',type:'image',front:'',back:'흰 원',frontMedia:['m2']},{id:'o1',deckId:'b',type:'image',silhouette:true,front:'',back:'옛 실루엣',frontMedia:['m1']}],ratings:{},events:[],trash:[],media:{m1:{data:clearPng},m2:{data:whitePng}},settings:{}};
  await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  const start=async(id,as)=>{const sg=page.locator(DECK+'[data-item-id="'+id+'"] .study-go');await sg.locator('.study-what[data-mode="continue"]').evaluate(b=>b.click());await expect(sg).toHaveAttribute('data-step','continue');await sg.locator('.study-how [data-as="'+as+'"]').evaluate(b=>b.click())};
- await navTo(page,'home');await start('a','silhouette'); /* 기본 모드 studies the cards as made */
+ await navTo(page,'home');await start('a','silhouette'); /* 원본 모드 studies the cards as made */
  const q=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),img=q.locator('.zoom-frame img').first();
  await expect(q).toHaveClass(/silhouette/);await expect(q).toHaveClass(/sil-shadow/);await expect(q.locator('.study-card-head .tag')).toHaveText('실루엣');
  await expect(img).toHaveAttribute('data-sil','alpha');expect(await img.evaluate(i=>getComputedStyle(i).filter)).toBe('brightness(0)');
@@ -2266,13 +2266,15 @@ test('학습 포인트: 1 per studied card, 시험 모드 2 for a right card · 
  await expect(pts).toHaveText('5 P'); // 2 (right) + 1 (wrong)
  expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dc-points:')).length)).toBe(1);
  // a game: only with 게임 모드 on; it gets the points api and its own store
- const game="data:text/javascript,"+encodeURIComponent("export function mount(host,api){host.innerHTML='<button id=\"gSpend\">spend</button><span id=\"gBal\"></span>';const show=()=>host.querySelector('#gBal').textContent=api.points.balance()+'/'+api.version+'/'+JSON.stringify(api.store.get());show();const off=api.points.onChange(show);host.querySelector('#gSpend').onclick=()=>{const ok=api.points.spend(3,'test');api.store.set({ok});show()};window.__gMounts=(window.__gMounts||0)+1;window.__gUser=api.user;return{unmount(){off();window.__gUn=1}}}");
+ const game="data:text/javascript,"+encodeURIComponent("export function mount(host,api){host.innerHTML='<button id=\"gSpend\">spend</button><span id=\"gBal\"></span>';const show=()=>host.querySelector('#gBal').textContent=api.points.balance()+'/'+api.version+'/'+JSON.stringify(api.store.get());show();const off=api.points.onChange(show);host.querySelector('#gSpend').onclick=()=>{const ok=api.points.spend(3,'test');api.store.set({ok});show()};window.__gMounts=(window.__gMounts||0)+1;window.__gUser=api.user;window.__gCloud=api.cloud;return{unmount(){off();window.__gUn=1}}}");
  await page.evaluate(g=>window.__dcSetGames([{id:'t',name:'Test game',entry:g}]),game);
  await navTo(page,'settings');await expect(page.locator('[data-nav="game"]')).toHaveCount(0);await page.locator('#gameModeSwitch').check();await expect(page.locator('[data-nav="game"]')).toBeVisible();
  await navTo(page,'game');await expect(page.locator('.game-host #gBal')).toHaveText('5/2/null');await page.locator('#gSpend').click();await expect(page.locator('#gBal')).toHaveText('2/2/{"ok":true}');await expect(pts).toHaveText('2 P');await expect(page.locator('.game-page .points-pill')).toHaveText('2 P');
  await page.locator('#gSpend').click();await expect(page.locator('#gBal')).toHaveText('2/2/{"ok":false}'); // not enough: nothing spent
  await navTo(page,'home');await navTo(page,'game');await expect(page.locator('#gBal')).toHaveText('2/2/{"ok":false}');expect(await page.evaluate(()=>window.__gMounts)).toBe(1); // coming back does not mount again
  expect(await page.evaluate(()=>window.__gUser.isAdmin)).toBe(false);await page.evaluate(()=>window.__dcSetGameUser({email:'songjh000043@gmail.com',isAdmin:true}));await expect.poll(()=>page.evaluate(()=>window.__gUser)).toEqual({email:'songjh000043@gmail.com',isAdmin:true});
+ // 진행 공유 (2026-12-25): nothing to share while signed out; with an account the game gets load and save
+ expect(await page.evaluate(()=>window.__gCloud)).toBe(null);await page.evaluate(()=>window.__dcSetGameCloud({load:async()=>({rev:4,data:'x'}),save:async()=>({ok:true,rev:5})}));await expect.poll(()=>page.evaluate(async()=>(await window.__gCloud?.load())?.rev)).toBe(4);await page.evaluate(()=>window.__dcSetGameCloud(null));await expect.poll(()=>page.evaluate(()=>window.__gCloud)).toBe(null);
  await navTo(page,'settings');await page.locator('#gameModeSwitch').uncheck();await expect(page.locator('[data-nav="game"]')).toHaveCount(0);expect(await page.evaluate(()=>window.__gUn)).toBe(1);
 });
 
@@ -2391,7 +2393,7 @@ test('keyboard focus: Esc gives it back to the 三, the card list and the tutori
 test('trash: restoring in any ticking order puts a card back in its deck, purged rows leave the selection, a lost folder is said',async({page})=>{
  await open(page);const c1=plainCard('c1','d','카드 하나'),d=plainDeck('d','덱 하나',{folderId:'gone'}),entry=(id,o)=>({id,deletedAt:Date.now(),selection:[],folders:[],decks:[],cards:[],ratings:{},events:[],...o});
  const trash=[entry('t2',{decks:[{item:d,index:0}]}),entry('t1',{cards:[{item:c1,index:0,after:'',pos:1}]}),entry('t0',{decks:[{item:plainDeck('x','버릴 덱'),index:0}]}),entry('t3',{decks:[{item:plainDeck('y','떠돌이',{folderId:'gone'}),index:0}]})];
- await seedState(page,{decks:[plainDeck('k','남은 덱')],trash});await navTo(page,'trash');const box=id=>page.locator('[data-trash-check="'+id+'"]');await expect(page.locator('.trash-bar button:disabled')).toHaveCount(3);
+ await seedState(page,{decks:[plainDeck('k','남은 덱')],trash});await navTo(page,'trash');const box=id=>page.locator('[data-trash-check="'+id+'"]');await page.locator('#main .select-toggle').click();await expect(page.locator('.trash-bar button:disabled')).toHaveCount(2);
  await page.locator('[data-action="restore"][data-id="t3"]').click();await expect(page.locator('#toast')).toContainText('원래 폴더가 없어 홈에 복구했어요');
  await box('t0').check();await box('t1').check();await box('t2').check();await page.locator('[data-action="purge"][data-id="t0"]').click();await page.locator('#modalOK').click();await expect(page.locator('.trash-bar strong')).toHaveText('2개 선택');
  await page.locator('[data-action="trash-restore-selected"]').click();await expect(page.locator('#main .empty')).toBeVisible();await navTo(page,'home');await expect(page.locator('.decktile h3').filter({hasText:'복구된 카드'})).toHaveCount(0);await expect(page.locator('.decktile').filter({hasText:'덱 하나'})).toContainText('0 / 1');
@@ -2729,7 +2731,7 @@ test('학습 시작은 두 단계: 이어서 · 처음부터 · 오답 중 하�
  // the second step slides out of the pressed button
  const stepped=async w=>{await expect(sg).toHaveClass(/is-stepped/);await expect(sg).toHaveAttribute('data-step',w);await settled();await expect(what(w)).toHaveClass(/is-picked/);await expect(what(w)).toHaveAttribute('aria-expanded','true');for(const o of ['continue','restart','missed'])if(o!==w)await expect(what(o)).toBeHidden();await expect(how).toBeVisible();
   expect(await what(w).evaluate(e=>e.nextElementSibling.className)).toBe('study-how');expect(await m.locator('.study-mode').evaluateAll(l=>l.map(b=>b.dataset.mode))).toEqual([w,w,w])};
- await what('restart').click();await stepped('restart');await expect(m.locator('.study-mode')).toHaveText(['기본 모드','객관식 모드▾','주관식 모드']);await expect(mode('')).toHaveAttribute('aria-current','true');await expect(m.locator('.study-mode[aria-current]')).toHaveCount(1);await expect(page.locator('.active-study')).toHaveCount(0);
+ await what('restart').click();await stepped('restart');await expect(m.locator('.study-mode')).toHaveText(['원본 모드','객관식 모드▾','주관식 모드']);await expect(mode('')).toHaveAttribute('aria-current','true');await expect(m.locator('.study-mode[aria-current]')).toHaveCount(1);await expect(page.locator('.active-study')).toHaveCount(0);
  // three ways back: the button again, Esc, a press outside the deck
  await what('restart').click();await folded();
  await what('missed').click();await stepped('missed');await what('missed').focus();await page.keyboard.press('Escape');await folded();await expect(what('missed')).toBeFocused();await expect(m).toHaveClass(/study-open/);
@@ -2826,4 +2828,84 @@ test('전체 점검: AI로 만들기 — one card without an answer opens the ed
  await page.locator('#aiPaste').fill(JSON.stringify([{type:'text',front:'하나',back:'가'},{type:'text',front:'둘',back:'나'},{type:'mcq',front:'정답 없는 문제',options:['가','나']}]));await page.locator('[data-action="ai-paste-go"]').click();
  await expect(page.locator('.bulk-card')).toHaveCount(3);await expect(page.locator('#toast')).toContainText('3번 카드');const last=page.locator('.bulk-card').nth(2);await expect(last.locator('[data-field="front"]').first()).toBeFocused();await expect(last).toBeInViewport();
  await last.locator('[data-cr-correct]').first().click();await page.locator('[data-action="bulk-save"]').click();await expect(page.locator('.cardrow')).toHaveCount(3);await expect(page.locator('#workName')).toHaveValue('소흡 3/4주차');
+});
+
+test('뒤로 가기: the browser\'s back is one step inside the site — window, selection, study, folder, 홈 — and only 홈 leaves it (2026-12-25)',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url.replace(/v2\/.*$/,'v2/manifest.webmanifest'));await open(page);
+ await seedState(page,{folders:[{id:'f',name:'해부',parentId:null},{id:'g',name:'상지',parentId:'f'}],decks:[{...plainDeck('d','팔'),folderId:'g'}],cards:[1,2,3].map(i=>({...plainCard('c'+i,'d','문제 '+i),back:'답 '+i})),settings:{sort:'manual',layout:'list',theme:'system',gradingIndividual:true}});
+ const begin=async()=>{const r=page.locator(DECK);await r.locator('.deck-total').click();await expect(r).toHaveClass(/study-open/);await go(r.locator('.study-what[data-mode="continue"]'))};const back=()=>page.evaluate(()=>history.back()),depth=()=>page.evaluate(()=>history.state?.dcBack||0),h1=page.locator('#main h1').first(),study=page.locator('.active-study'),openF=async n=>{await page.locator('.foldertile:not([data-recent]) .folder-open').filter({hasText:n}).click()};
+ await expect.poll(depth).toBe(0);
+ await openF('해부');await openF('상지');await expect(page.locator(DECK)).toHaveCount(1);await begin();await expect(study).toBeVisible();
+ // a window first, then the card, then folder by folder
+ await page.locator('.active-study [data-action="study-help"], .active-study [data-action="study-share"]').first().evaluate(e=>e.click());await page.waitForTimeout(300);const win=await page.locator('#modal').isVisible();if(win){await back();await expect(page.locator('#modal')).not.toBeVisible();await expect(study).toBeVisible()}
+ await back();await expect(study).toHaveCount(0);await expect(page.locator(DECK)).toHaveCount(1);await page.waitForTimeout(700);
+ await page.locator('[data-action="select-mode"]').first().click();await expect(page.locator('.selectionbar')).toBeVisible();await back();await expect(page.locator('.selectionbar')).toHaveCount(0);await expect(page.locator(DECK)).toHaveCount(1);await page.waitForTimeout(700);
+ await back();await expect(page.locator('.foldertile').filter({hasText:'상지'})).toBeVisible();await back();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);
+ // 설정 opened from a card: back to that card
+ await openF('해부');await openF('상지');await begin();await expect(study).toBeVisible();await navTo(page,'settings');await expect(h1).toHaveText('설정');await back();await expect(study).toBeVisible();
+ // the site's own way home leaves nothing to press back through: the next back leaves the site
+ await page.locator('.active-study [data-action="study-exit"]').first().click();await page.locator('#brand').click();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);
+ // unsaved work asks as usual, and staying keeps the page
+ await openF('해부');await openF('상지');await page.locator(DECK+' [data-action="open-deck"]').evaluate(e=>e.click());await expect(page.locator('#workName')).toBeVisible();await page.locator('#workName').fill('팔 2');await back();await expect(page.locator('#modal')).toBeVisible();await back();await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('#workName')).toHaveValue('팔 2');
+ expect(errors).toEqual([]);
+ await page.reload();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);await back();await expect.poll(()=>page.url()).toContain('manifest.webmanifest');
+});
+test('AI로 고치기: a card moves between the decks sent together — shown from → to, an unknown deck is reported, the record stays, one 실행 취소 brings it all back (2026-12-25)',async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);
+ const C=(id,d,front,x={})=>({...plainCard(id,d,front),back:front+' 답',...x}),run=(ids,i)=>({ids,i,mode:'continue',complete:false,visited:ids.slice(0,i+1),results:{},attempts:{},savedAt:1});
+ await seedState(page,{decks:[plainDeck('a','심장'),plainDeck('b','폐'),plainDeck('c','신장')],cards:[C('a1','a','A1'),C('a2','a','A2',{star:true}),C('a3','a','A3'),C('a4','a','A4'),C('b1','b','B1'),C('b2','b','B2'),C('c1','c','C1')],ratings:{a2:'known',a4:'missed'},settings:{sort:'manual',layout:'list',theme:'system',sessions:{a:run(['a1','a2','a3','a4'],2),b:run(['b1','b2'],0)}}});
+ const saved=()=>savedState(page),ids=(st,d)=>st.cards.filter(c=>c.deckId===d).map(c=>c.id).join(),toast=page.locator('#toast'),ok=page.locator('#modalOK'),was=await saved();
+ await page.locator('[data-action="select-mode"]').first().click();for(const id of ['a','b'])await page.locator(DECK+'[data-item-id="'+id+'"] input[data-select]').check();await page.locator('.selectionbar [data-action="ai-fix-selected"]').click();
+ await expect(page.locator('.ai-step[data-step="1"] small')).toContainText('옮겨');await page.locator('#fixAsk').fill('폐 카드는 폐 덱으로 옮겨 줘');await page.locator('#fixCopy').click();await expect(page.locator('.ai-step[data-step="3"]')).toHaveClass(/now/);expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('"moveTo"');
+ // b2 is only listed with another deck's name: that is not a move
+ await page.locator('#fixAnswer').fill(JSON.stringify([{id:'a2',moveTo:'폐',back:'새 답'},{id:'a1',moveTo:'신장'},{id:'a3',explanation:'해설',moveTo:'없는 덱'},{id:'a4',moveTo:'폐'},{id:'b1',moveTo:'심장'},{id:'b2',deck:'심장',explanation:'폐 해설'}]));await page.locator('#fixPaste').click();
+ await expect(page.locator('.fix-group')).toHaveText(['심장 이동 3 · 수정 1','폐 이동 1 · 수정 1']);await expect(page.locator('.fix-item .fix-no')).toHaveText(['이동 #1','이동·수정 #2','이동 #4','#3','이동 #1','#2']);await expect(page.locator('.fix-move')).toHaveText(['심장 → 폐','심장 → 폐','폐 → 심장']);
+ await expect(page.locator('.fix-error')).toHaveText([/신장.*같이 보낸 덱이 아니에요/,/없는 덱.*같이 보낸 덱이 아니에요/]);await expect(page.locator('.fix-item input').nth(0)).toBeDisabled();await expect(page.locator('.fix-item input').nth(3)).toBeChecked();
+ await expect(page.locator('#fixCount')).toHaveText('고칠 카드 2장 · 옮길 카드 3장');await expect(ok).toHaveText('2장 고치고 3장 이동');await page.locator('.fix-item input').nth(4).uncheck();await expect(ok).toHaveText('2장 고치고 2장 이동');
+ await ok.click();await expect(toast).toContainText('카드 2장을 고치고 2장을 옮겼어요.');await expect.poll(async()=>ids(await saved(),'b')).toBe('b1,b2,a2,a4');let st=await saved();const by=id=>st.cards.find(c=>c.id===id);
+ expect(ids(st,'a')).toBe('a1,a3');expect(ids(st,'c')).toBe('c1');expect(by('a2').back).toBe('새 답');expect(by('a2').star).toBe(true);expect(by('a3').explanation).toBe('해설');expect(by('b2').explanation).toBe('폐 해설');expect(st.ratings).toEqual(was.ratings);expect(st.trash.length).toBe(0);
+ expect([st.settings.sessions.a.ids,st.settings.sessions.a.i,st.settings.sessions.b.ids]).toEqual([['a1','a3'],1,['b1','b2','a2','a4']]);
+ await toast.locator('button').click();await expect.poll(async()=>ids(await saved(),'a')).toBe('a1,a2,a3,a4');st=await saved();expect(ids(st,'b')).toBe('b1,b2');expect(st.cards.map(c=>[c.id,c.deckId,c.back,c.explanation||'',!!c.star])).toEqual(was.cards.map(c=>[c.id,c.deckId,c.back,c.explanation||'',!!c.star]));expect(st.ratings).toEqual(was.ratings);expect(st.settings.sessions).toEqual(was.settings.sessions);
+ expect(errors).toEqual([]);
+});
+test('휴지통: only the list until 선택, then the same selecting as 홈 — the row ticks, the bar works, × or another page ends it (2026-12-25)',async({page})=>{
+ await open(page);const day=864e5,entry=(id,name,ago=0)=>({id,deletedAt:Date.now()-ago*day,selection:[],folders:[],decks:[{item:plainDeck('d'+id,name),index:0}],cards:[{item:plainCard('c'+id,'d'+id,name+' 문제'),index:0,after:'',pos:1}],ratings:{},events:[]});
+ await seedState(page,{decks:[plainDeck('k','남은 덱')],trash:[entry('a','가 덱'),entry('b','나 덱'),entry('c','다 덱',1)]});await navTo(page,'trash');
+ const toggle=page.locator('.page-head .select-toggle'),rows=page.locator('.trash-row'),boxes=page.locator('input[data-trash-check]'),bar=page.locator('.trash-bar'),n=bar.locator('strong');
+ await expect(rows).toHaveCount(3);await expect(boxes).toHaveCount(0);await expect(bar).toHaveCount(0);await expect(toggle).toHaveText('선택');await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await page.locator('.trash-body').first().click();await expect(page.locator('.trash-detail')).toContainText('가 덱 문제');
+ // selecting folds the opened contents; a press on a row ticks it and opens nothing
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(boxes).toHaveCount(3);await expect(page.locator('.trash-detail')).toHaveCount(0);await expect(n).toHaveText('0개 선택');
+ await page.locator('.trash-body').first().click();await expect(boxes.first()).toBeChecked();await expect(n).toHaveText('1개 선택');await expect(page.locator('.trash-detail')).toHaveCount(0);await boxes.first().click();await expect(n).toHaveText('0개 선택');
+ await bar.locator('[data-action="select-mode"]').click();await expect(bar).toHaveCount(0);await expect(boxes).toHaveCount(0);await expect(toggle).toHaveAttribute('aria-expanded','false');
+ // another page ends it
+ await toggle.click();await rows.first().locator('.trash-kind').click();await expect(n).toHaveText('1개 선택');await navTo(page,'favorites');await navTo(page,'trash');await expect(boxes).toHaveCount(0);await expect(bar).toHaveCount(0);
+ // as on 홈: after the bar's work the mode stays with nothing picked; an empty 휴지통 has no 선택
+ await toggle.click();await rows.first().locator('.trash-body').click();await page.locator('[data-action="trash-restore-selected"]').click();await expect(rows).toHaveCount(2);await expect(n).toHaveText('0개 선택');
+ await page.setViewportSize({width:390,height:844});const head=await page.locator('.page-head').evaluate(h=>({tops:[...h.children].map(c=>{const r=c.getBoundingClientRect();return Math.round(r.top+r.height/2)}),right:Math.max(...[...h.children].map(c=>c.getBoundingClientRect().right)),wide:document.documentElement.scrollWidth}));
+ expect(Math.max(...head.tops)-Math.min(...head.tops)).toBeLessThan(6);expect(head.right).toBeLessThanOrEqual(390);expect(head.wide).toBeLessThanOrEqual(390);
+ await page.locator('[data-action="trash-select-all"]').click();await expect(n).toHaveText('2개 선택');await page.locator('[data-action="trash-purge-selected"]').click();await page.locator('#modalOK').click();
+ await expect(page.locator('#main .empty')).toBeVisible();await expect(toggle).toHaveCount(0);await expect(bar).toHaveCount(0);await expect(page.locator('[data-action="empty-trash"]')).toBeDisabled();
+});
+test('카드 편집: text pasted from a page or document keeps only its bold, italic, lines, lists and tables; text copied in the editor keeps its colours (2026-12-25)',async({page})=>{
+ await open(page);await make(page,'deck','붙여넣기 덱');await startEditor(page);const front=page.locator('#frontEditor'),back=page.locator('#backEditor');
+ const paste=(html,text='')=>page.evaluate(([html,text])=>{const d=new DataTransfer();d.setData('text/html',html);d.setData('text/plain',text);document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))},[html,text]);
+ const put=async(html,text)=>{await front.evaluate(e=>{e.innerHTML=''});await front.focus();await paste(html,text);return (await front.innerHTML()).replace(/&nbsp;/g,' ')};
+ // Google Docs: a <b> that is not bold around everything, the weight in CSS
+ expect(await put('<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p style="line-height:1.38"><span style="font-size:18pt;font-family:Arial;color:#ff0000;background-color:#ffff00;font-weight:700">굵게</span><span style="font-size:11pt;font-weight:400;color:#000"> 보통 </span><span style="font-style:italic;font-weight:400">기울임</span></p><br><p><span style="font-weight:400;text-decoration:underline">밑줄</span><span style="font-size:0.6em;vertical-align:super">2</span></p></b>'))
+  .toBe('<div><b>굵게</b> 보통 <i>기울임</i></div><div><br></div><div><u>밑줄</u><sup>2</sup></div>');
+ // a web page: headings, links, marks, scripts; the line ends of the source are only spaces
+ expect(await put('<html><body>\n<!--StartFragment--><style>p{color:red}</style><p style="color:red">H<sub>2</sub>O 는\n <mark>물</mark>이고 <a href="https://x.test" style="text-decoration:underline">링크</a></p>\n<ul><li>하나<ul><li>안쪽</li></ul></li><li><p>둘</p></li></ul><img src="x" onerror="window.__bad=1"><!--EndFragment-->\n</body></html>'))
+  .toBe('<div>H<sub>2</sub>O 는 물이고 링크</div><ul><li>하나<ul><li>안쪽</li></ul></li><li>둘</li></ul>');expect(await page.evaluate(()=>window.__bad)).toBeUndefined();
+ // Word: a list written as paragraphs
+ expect(await put("<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>1.<span>&nbsp;&nbsp; </span></span><b>첫째<o:p></o:p></b></p><p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>2.</span>둘째</p>")).toBe('<ol><li><b>첫째</b></li><li>둘째</li></ol>');
+ // inside a line it stays in the line, braces untouched; a table becomes the site's own table
+ expect(await put('<span style="color:#00f;font-size:30px">답은 {{크론병}}</span>')).toBe('답은 {{크론병}}');
+ await put('<table style="color:red"><tr><th>구분</th><th>값</th></tr><tr><td><p>K</p></td><td>5.9</td></tr></table>');expect((await front.innerText()).trim().split('\n').filter(Boolean)).toEqual(['| 구분 | 값 |','|---|---|','| K | 5.9 |']);
+ expect(await put('','그냥 글')).toBe('그냥 글');
+ // the editor's own text, copied and cut: colours and sizes come along
+ await front.evaluate(e=>{e.innerHTML=''});await front.focus();await page.evaluate(()=>{document.execCommand('insertHTML',false,'앞 <span style="color: rgb(200, 0, 0); font-size: 20px;">빨강 글</span> 뒤')});
+ const take=type=>page.evaluate(type=>{const span=document.querySelector('#frontEditor span'),d=new DataTransfer(),r=document.createRange();r.selectNodeContents(span);getSelection().removeAllRanges();getSelection().addRange(r);span.dispatchEvent(new ClipboardEvent(type,{clipboardData:d,bubbles:true,cancelable:true}));window.__clip=d;return d.getData('text/plain')},type),drop=()=>page.evaluate(()=>document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:window.__clip,bubbles:true,cancelable:true})));
+ for(const type of ['copy','cut']){expect(await take(type)).toBe('빨강 글');await expect(front).toHaveText(type==='copy'?'앞 빨강 글 뒤':/^앞\s+뒤$/);await back.fill('');await back.focus();await drop();await expect(back).toHaveText('빨강 글');expect(await back.locator('[style]').first().evaluate(e=>[getComputedStyle(e).color,getComputedStyle(e).fontSize])).toEqual(['rgb(200, 0, 0)','20px'])}
+ await save(page);await expect(page.locator('.cardrow')).toHaveCount(1);
 });

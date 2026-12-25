@@ -51,3 +51,21 @@ test('Firestore emulator: shared drive is readable by signed-in users and writab
   await assertFails(api.setDoc(api.doc(user,'shared','drive'),{...manifest,revision:2}));await assertSucceeds(api.setDoc(api.doc(admin,'shared','drive'),{...manifest,revision:2}));
  }finally{await env.cleanup()}
 });
+
+test('Firestore emulator: game progress is the owner\'s alone and only replaces the version it was based on',async()=>{
+ const env=await initializeTestEnvironment({projectId:'demo-daily-cards-games',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ try{
+  const {makeGameCloud}=await import('../public/v2/game-cloud.mjs');
+  const a=env.authenticatedContext('alice').firestore(),b=env.authenticatedContext('bob').firestore(),anon=env.unauthenticatedContext().firestore();
+  const mine=makeGameCloud(api,a,'alice','pokemon'),second=makeGameCloud(api,env.authenticatedContext('alice').firestore(),'alice','pokemon');
+  assert.equal(await mine.load(),null);assert.deepEqual(await mine.save('{"a":1}',null),{ok:true,rev:1});assert.equal((await second.load()).data,'{"a":1}');
+  const long=JSON.stringify({t:'가나다'.repeat(600000)});assert.deepEqual(await second.save(long,1),{ok:true,rev:2});assert.equal((await mine.load()).data,long);
+  assert.deepEqual(await mine.save('x',1),{ok:false,conflict:true});assert.deepEqual(await mine.save('short',2),{ok:true,rev:3});assert.equal((await second.load()).data,'short');
+  // two devices at the same moment: one wins, the other is told
+  const both=await Promise.all([mine.save('one',3),second.save('two',3)]);assert.equal(both.filter(r=>r.ok).length,1);assert.equal(both.filter(r=>r.conflict).length,1);
+  for(const db of [b,anon]){await assertFails(api.getDocFromServer(api.doc(db,'users','alice','games','pokemon')));await assertFails(api.getDocFromServer(api.doc(db,'users','alice','games','pokemon','chunks','0')));await assert.rejects(()=>makeGameCloud(api,db,'alice','pokemon').save('z',4))}
+  const top=api.doc(a,'users','alice','games','pokemon'),d=(await api.getDocFromServer(top)).data();
+  await assertFails(api.setDoc(top,{...d,revision:9}));await assertFails(api.setDoc(top,{...d,revision:5,extra:1}));await assertFails(api.deleteDoc(top));
+  await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','0'),{payload:5}));await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','99'),{payload:'x'}));
+ }finally{await env.cleanup()}
+});

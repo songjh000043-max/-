@@ -902,10 +902,10 @@ test('AI로 고치기: a card is deleted only by its exact id, several decks sha
  assert.deepEqual(run([{front:'A1',back:'답',delete:true},{id:'zz',delete:true}]).map(p=>p.status),['gone','gone']); // the question alone, or an unknown id, deletes nothing (and adds nothing)
  assert.deepEqual(run([{id:'abcdef01',explanation:'e'},{id:'abcdef01',delete:true}]).map(p=>p.status),['gone','delete']);assert.equal(run([{id:'abcdef01',delete:false,explanation:'e'}])[0].status,'edit');assert.ok(!('delete' in run([{id:'abcdef01',delete:false,explanation:'e'}])[0].card));
  // names: the two 심장 decks are told apart by their folder; the short id both decks have is sent whole
- const ids=[a.id,b.id,c.id],scope=new Set(ids);assert.deepEqual([...F.deckLabels(s,ids).values()],['심장','폐','내과 › 심장']);assert.deepEqual(F.fixCards(s,[uid(1),uid(2)],scope).map(x=>x.id),[uid(1),'abcdef02']);
+ const ids=[a.id,b.id,c.id],scope=new Set(ids);assert.deepEqual([...F.deckLabels(s,ids).values()],['홈 › 심장','폐','내과 › 심장']);assert.deepEqual(F.fixCards(s,[uid(1),uid(2)],scope).map(x=>x.id),[uid(1),'abcdef02']);
  const text=F.fixText({ask:'x',decks:[{deck:'심장',cards:[{id:'1'}]},{deck:'폐',cards:[{id:'2'}]}]});assert.match(text,/덱 2개 \("심장", "폐"\)에 든 카드 2장/);assert.match(text,/"deck"에 넣을 덱 이름/);assert.deepEqual(JSON.parse(text.slice(text.indexOf('[카드]')+4)).map(d=>d.deck+d.cards.length),['심장1','폐1']);assert.ok(!F.fixText({name:'D',ask:'x',cards:[]}).includes('"deck"'));assert.ok(F.fixText({name:'D',ask:'x',cards:[]}).includes('"delete":true'));
  const {groups,missing}=F.splitByDeck(s,ids,[{id:'abcdef03',back:'z'},{id:uid(1),delete:true},{id:'abcdef01',back:'?'},{deck:'폐',front:'새',back:'1'},{front:'C1',back:'고침'},{deck:'내과›심장',front:'새2',back:'2'}]);
- assert.equal(missing,1);assert.deepEqual([...groups].map(([id,l])=>[F.deckLabels(s,ids).get(id),l.map(x=>x.front||x.id)]),[['심장',[uid(1)]],['폐',['새']],['내과 › 심장',[uid(3),'C1','새2']]]);
+ assert.equal(missing,1);assert.deepEqual([...groups].map(([id,l])=>[F.deckLabels(s,ids).get(id),l.map(x=>x.front||x.id)]),[['홈 › 심장',[uid(1)]],['폐',['새']],['내과 › 심장',[uid(3),'C1','새2']]]);
  assert.deepEqual(F.answerCards('[{"deck":"폐","cards":[{"id":"1"},{"id":"2","deck":"심장"}]}]').cards.map(x=>x.deck),['폐','심장']);
  // parts: three cards of the first part are deleted, one card is added — the second part still holds the cards it was going to send
  const all=Array.from({length:120},(_,i)=>'c'+i);let p=F.fixParts(all);assert.deepEqual(p.map(x=>x.ids.length),[50,50,20]);p[0].done=true;const next=F.fixParts([...all.slice(3),'new'],p);assert.equal(next[1].ids[0],'c50');assert.deepEqual(F.partNames(next),['1–47번','48–97번','98–118번']);assert.deepEqual(F.fixParts(all,F.fixParts(all)).map(x=>x.ids.length),[50,50,20]);
@@ -915,6 +915,35 @@ test('AI로 고치기: a card is deleted only by its exact id, several decks sha
  const heads=h=>[...h.matchAll(/<li class="fix-group[^>]*>(.*?)<\/li>/g)].map(m=>m[1].replace(/<[^>]+>/g,'')),order=h=>[...h.matchAll(/data-fix="(\d)"/g)].map(m=>m[1]).join('');
  let html=F.reviewHTML(list);assert.deepEqual(heads(html),['지우는 카드 2장','고치는 카드 1장','새로 추가되는 카드 1장']);assert.equal(order(html),'2310');assert.match(html,/삭제 #2/);assert.match(html,/휴지통에서 되살릴/);
  html=F.reviewHTML(list,{decks:new Map([['b','폐'],['a','심장']])});assert.deepEqual(heads(html),['폐 삭제 1','심장 삭제 1 · 수정 1 · 추가 1']);assert.equal(order(html),'2310');
+});
+
+test('AI로 고치기: only "moveTo" on an exact id moves a card, only between the decks sent together; it goes to the end and comes back to its place (2026-12-25)',async()=>{
+ const F=await import('../public/v2/ai-fix.mjs');
+ const s=M.empty(),f=M.createFolder(s,'내과'),a=M.createDeck(s,'심장'),b=M.createDeck(s,'폐'),c=M.createDeck(s,'심장',f.id),out=M.createDeck(s,'신장'),sh=M.createDeck(s,'공유'),card=(id,d,front)=>({id,deckId:d.id,type:'basic',front,back:'답',frontMedia:[],backMedia:[]});sh.shared=true;
+ s.cards.push(card('a1',a,'A1'),card('a2',a,'A2'),card('b1',b,'B1'),card('a3',a,'A3'),card('c1',c,'C1'),card('o1',out,'O1'),card('s1',sh,'S1'));
+ const ids=[a.id,b.id,c.id,sh.id],run=list=>{const r=F.splitByDeck(s,ids,list);return {rows:[...r.groups.values()].flat(),moves:Object.fromEntries([...r.moves].map(([id,m])=>[id,m.error||s.decks.find(d=>d.id===m.to).name+(m.to===c.id?'(내과)':'')])),missing:r.missing,unmoved:r.unmoved}};
+ // what is harmless today stays harmless: another deck's name on the card, or the card listed under another deck
+ assert.deepEqual(run([{id:'a1',deck:'폐',back:'x'}]).moves,{});assert.deepEqual(run(F.answerCards('[{"deck":"폐","moveTo":"폐","cards":[{"id":"a1","back":"x"}]}]').cards).moves,{});
+ // moved, moved and edited, already there, nothing written
+ let r=run([{id:'a1',moveTo:'폐'},{id:'a2',moveTo:' 폐 ',back:'새 답'},{id:'b1',moveTo:'폐'},{id:'c1',moveTo:'',back:'y'}]);assert.deepEqual(r.moves,{a1:'폐',a2:'폐'});assert.deepEqual(r.rows,[{id:'a2',back:'새 답'},{id:'c1',back:'y'}]);
+ // the bare name of two decks means neither; their full names do
+ r=run([{id:'b1',moveTo:'심장'},{id:'a1',moveTo:'내과›심장'},{id:'c1',moveTo:'홈 › 심장'}]);assert.match(r.moves.b1,/여러 개/);assert.deepEqual([r.moves.a1,r.moves.c1],['심장(내과)','심장']);
+ // a deck that was not sent, the shared drive, two different targets for one card; the edits next to them stay
+ r=run([{id:'a1',moveTo:'신장',back:'z'},{id:'a2',moveTo:'공유'},{id:'s1',moveTo:'폐'},{id:'a3',moveTo:'폐'},{id:'a3',moveTo:'내과 › 심장'}]);assert.match(r.moves.a1,/신장.*같이 보낸 덱이 아니/);assert.match(r.moves.a2,/공유 드라이브/);assert.match(r.moves.s1,/공유 드라이브/);assert.match(r.moves.a3,/두 곳/);assert.deepEqual(r.rows,[{id:'a1',back:'z'}]);
+ // no exact id: never moved by its question; a really new card may name its deck this way
+ r=run([{front:'A1',moveTo:'폐'},{moveTo:'폐',explanation:'e'},{id:'o1',moveTo:'폐'},{front:'새',back:'1',moveTo:'폐'}]);assert.deepEqual([r.moves,r.unmoved,r.missing],[{},2,1]);assert.deepEqual([...F.splitByDeck(s,ids,[{front:'새',back:'1',moveTo:'폐'}]).groups.keys()],[b.id]);
+ // the instructions: with several decks only
+ const two=F.fixText({ask:'x',moves:['심장','폐'],decks:[{deck:'심장',cards:[{id:'1'}]}]});assert.match(two,/"moveTo":"폐"/);assert.match(two,/옮겨 갈 수 있는 덱은 "심장", "폐"뿐/);assert.ok(!F.fixText({name:'D',ask:'x',cards:[]}).includes('moveTo'));
+ // applied: the end of the other deck, record and star kept, the study places follow; undo gives the exact order and places back
+ s.cards[1].star=true;s.ratings.a2='known';s.settings.sessions={[a.id]:{ids:['a1','a2','a3'],i:2,complete:false,visited:['a1','a2'],attempts:{a2:{x:1}},results:{a2:'known'}},[b.id]:{ids:['b1'],i:0,complete:false}};
+ const was=structuredClone(s),order=d=>s.cards.filter(x=>x.deckId===d.id).map(x=>x.id).join(),go=F.cardMoves(s,new Map([['a3',b.id],['a2',b.id],['c1',a.id]]));go.apply(s);M.validate(s);
+ assert.deepEqual([order(a),order(b),order(c)],['a1,c1','b1,a2,a3','']);assert.equal(s.ratings.a2,'known');assert.equal(s.cards.find(x=>x.id==='a2').star,true);
+ assert.deepEqual([s.settings.sessions[a.id].ids,s.settings.sessions[a.id].i,s.settings.sessions[a.id].attempts,s.settings.sessions[b.id].ids],[['a1'],1,{},['b1','a2','a3']]);
+ const back=new Map(was.cards.map(x=>[x.id,x]));s.cards=s.cards.map(x=>structuredClone(back.get(x.id)));go.undo(s);assert.deepEqual(s,was);
+ // 바뀌는 내용: after the deletions, before the edits, from → to; one that cannot be done is named and has no tick, its edit next to it has
+ const it=(id,no,x={})=>({before:card(id,a,'Q'+no),after:{...card(id,a,'Q'+no),...(x.edit?{explanation:'e'}:{})},no,error:'',deckId:a.id,...x}),html=F.reviewHTML([it('1',1,{edit:1}),it('2',2,{move:{to:b.id,only:true}}),it('3',3,{edit:1,move:{to:b.id}}),it('4',4,{remove:true}),it('5',5,{error:'없음',move:{error:'없음',only:true}}),it('6',6,{edit:1,move:{error:'없음'}})],{decks:new Map([[a.id,'심장'],[b.id,'폐']])});
+ assert.deepEqual([...html.matchAll(/data-kind="(\w+)" (\w+)>.*?class="fix-no">(.*?)</g)].map(m=>m.slice(1).join(' ')),['del checked 삭제 #4','move checked 이동 #2','move checked 이동·수정 #3','move disabled 이동 #5','edit checked #1','edit checked #6']);
+ assert.equal(html.split('심장 → <ins>폐</ins>').length,3);assert.equal(html.split('옮길 수 없어요 · 없음').length,3);assert.ok(!html.includes('넣을 수 없어요'));assert.match(html,/삭제 1 · 이동 3 · 수정 2/);
 });
 
 test('search colour filter: names, only colours in use, hidden when there are none',()=>{const o=(...c)=>colorFilterOptions({folders:[],decks:c.map(color=>({color}))});
@@ -1214,4 +1243,26 @@ test('AI로 만들기: the whole reply is read — several blocks, a cut-off ans
  assert.deepEqual(go('{"decks":[{"name":"x","cards":['+A+']},{"name":"y","cards":['+B+']}]}')[0],['x:1','y:1']);
  assert.deepEqual(go(f+'json\n{"deck":"x","cards":['+A+']}\n'+f+'\n'+f+'json\n{"deck":"y","cards":['+B+']}\n'+f)[0],['x:1','y:1']);
  assert.deepEqual(go('안녕하세요')[0],null)
+});
+test('게임 진행 공유: one save per account and game, only over the version it was based on, long ones in pieces (2026-12-25)',async()=>{
+ const {makeGameCloud,cutText,CHUNK_BYTES,MAX_CHUNKS}=await import('../public/v2/game-cloud.mjs');
+ const {docs,api}=fake(),pc=makeGameCloud(api,null,'u','pokemon'),phone=makeGameCloud(api,null,'u','pokemon');
+ assert.equal(await pc.load(),null);
+ assert.deepEqual(await pc.save('{"a":1}',null),{ok:true,rev:1});const first=await phone.load();assert.equal(first.data,'{"a":1}');assert.equal(first.rev,1);assert.ok(Number.isFinite(first.savedAt));
+ // the phone saves on top of 1; the computer, still at 1, is told so and changes nothing
+ assert.deepEqual(await phone.save('{"a":2}',1),{ok:true,rev:2});const before=structuredClone([...docs]);
+ assert.deepEqual(await pc.save('{"a":3}',1),{ok:false,conflict:true});assert.deepEqual(await pc.save('{"a":3}',null),{ok:false,conflict:true});assert.deepEqual([...docs],before);
+ // a long save: pieces under the document limit, whole again on the other side; a shorter one leaves no piece behind
+ const long=JSON.stringify({t:'가나다🙂'.repeat(200000)});assert.deepEqual(await pc.save(long,2),{ok:true,rev:3});assert.equal((await phone.load()).data,long);
+ const pieces=()=>[...docs.keys()].filter(k=>k.startsWith('users/u/games/pokemon/chunks/'));assert.ok(pieces().length>1);
+ for(const k of pieces())assert.ok(Buffer.byteLength(docs.get(k).payload)<=CHUNK_BYTES);
+ await phone.save('짧음',3);assert.equal(pieces().length,1);assert.equal((await pc.load()).data,'짧음');
+ // another game and another account are apart; nothing of the study data is touched
+ assert.equal(await makeGameCloud(api,null,'u','other').load(),null);assert.equal(await makeGameCloud(api,null,'v','pokemon').load(),null);assert.ok([...docs.keys()].every(k=>k.startsWith('users/u/games/pokemon')));
+ // damaged or half data is an error, never progress; too big is refused before anything is written
+ docs.get('users/u/games/pokemon/chunks/0').payload='다름';await assert.rejects(()=>pc.load(),/damaged/);
+ await assert.rejects(()=>pc.save('a'.repeat(CHUNK_BYTES*MAX_CHUNKS+1),4),/too big/);assert.throws(()=>makeGameCloud(api,null,'u','../x'));
+ // a request that never answers ends as an error
+ await assert.rejects(()=>makeGameCloud({...api,runTransaction:()=>new Promise(()=>{})},null,'u','pokemon',{wait:20}).load(),/no answer/);
+ assert.deepEqual(cutText(''),['']);assert.equal(cutText('가나다',4).join(''),'가나다');assert.deepEqual(cutText('가나다',4),['가','나','다']);
 });
