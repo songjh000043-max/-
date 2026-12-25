@@ -77,6 +77,12 @@ function pcIcon(db, mon, cls = 'pk-pcx-icon') {
   return node;
 }
 
+/** A long item name breaks before its last word (벌레회피 / 스프레이), not in the middle of it. */
+const breakable = (name) => {
+  const [, head, tail] = String(name).match(/^(.{2,}?)(스프레이|플레이트|치료제|갈고리손톱|민트)$/) || [];
+  return head ? [head, el('wbr'), tail] : [name];
+};
+
 /** Region tabs: `<지방> PC` (this region's 18 boxes) and `전국 PC` (cross-region bank). */
 function pcModes(regionId) {
   const short = regionNameKo(regionId || 'sinnoh').replace(/지방$/, '');
@@ -433,8 +439,14 @@ export function renderPCBox(
 
   function paintLock() {
     const locked = mode === 'bank' && !bankUnlocked;
-    lockEl.hidden = !locked;
-    lockEl.replaceChildren(...(locked ? [
+    const bare = mode === 'bank' && bankUnlocked && !getBank(saveState).length;
+    lockEl.hidden = !locked && !bare;
+    lockEl.replaceChildren(...(bare ? [
+      el('div', {}, [
+        el('strong', { text: '전국 PC가 비어 있어요' }),
+        el('span', { text: '포켓몬을 누르고 「전국 PC에 맡긴다」를 고르면 여기로 와요. 다른 지방에서도 꺼낼 수 있어요.' }),
+      ]),
+    ] : locked ? [
       iconLock(18),
       el('div', {}, [
         el('strong', { text: devMode ? '개발자 모드에서는 전국 PC가 잠겨요' : '전국 PC는 아직 잠겨 있어요' }),
@@ -570,6 +582,7 @@ export function renderPCBox(
     return ptButton('', {
       cls: 'pk-pcx-nav',
       'aria-label': dir < 0 ? '이전 박스' : '다음 박스',
+      disabled: isBank && getBank(saveState).length <= 30,
       title: isBank ? null : `${boxName(to)} (끌어다 놓으면 이 박스로 옮겨요)`,
       dataset: isBank ? {} : { pkDropArea: 'nav', pkBox: to },
       onClick: () => {
@@ -912,7 +925,7 @@ export function renderPCBox(
             paintItems();
             paintMarks();
           },
-        }, [itemImg(item, 30), el('span', { className: 'pk-pcx-bagname', text: item.nameKo }), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]);
+        }, [itemImg(item, 30), el('span', { className: 'pk-pcx-bagname' }, breakable(item.nameKo)), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]);
       })
       : [el('div', { className: 'pk-pcx-bagempty', text: '가방에 건네줄 도구가 없어요.' })]);
     itemsEl.replaceChildren(
@@ -946,7 +959,7 @@ export function renderPCBox(
     const allHere = here.length > 0 && here.every((m) => picked.has(m));
     const none = picked.size === 0;
     multiEl.replaceChildren(
-      el('strong', { className: 'pk-pcx-multi-n', text: `${picked.size}마리 골랐어요` }),
+      el('strong', { className: 'pk-pcx-multi-n', text: none ? '포켓몬을 골라 주세요' : `${picked.size}마리 골랐어요` }),
       ptButton(allHere ? '모두 빼기' : '모두 고르기', {
         disabled: !here.length,
         dataset: { pkPc: 'multi-all' },
@@ -1198,7 +1211,7 @@ export function renderPCBox(
     const finalStep = () => show(
       '정말로 놓아줄까요?',
       '한 번 놓아준 포켓몬은 다시 돌아오지 않아요.',
-      // Swapped order: a double click on the first step lands on "그만두기".
+      // Swapped order: a double click on the first step lands on "그만두다".
       [
         btn('release-confirm', '놓아주기', 'warn', () => {
           let done = 0;
@@ -1218,11 +1231,11 @@ export function renderPCBox(
           closeDetailLayer();
           commit(`${withJosa(who, '을', '를')} 놓아줬어요. 바이바이!${hasItems ? ' 지닌 물건은 가방에 넣었어요.' : ''}`);
         }),
-        btn('release-cancel', '그만두기', '', close),
+        btn('release-cancel', '그만두다', '', close),
       ],
     );
-    show(`${withJosa(who, '을', '를')} 놓아줄까요?`, hasItems ? '지닌 물건은 가방으로 돌아와요.' : '놓아주면 PC를 떠나요.', [
-      btn('release-cancel', '그만두기', '', close),
+    show(`${withJosa(who, '을', '를')} 놓아줄까요?`, hasItems ? '지닌 물건은 가방으로 돌아와요.' : '놓아준 포켓몬은 야생으로 돌아가요.', [
+      btn('release-cancel', '그만두다', '', close),
       btn('release-next', '계속', '', finalStep),
     ]);
     panel.appendChild(layer);

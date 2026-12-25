@@ -3,7 +3,7 @@
 
 import { allDexItems, itemSources } from '../engine/item_sources.mjs';
 import { machineCount } from '../engine/machines.mjs';
-import { CATEGORY_KO, el, fluidSprite, formatMoney, isHmUnlocked, getRules, itemImg, itemMatches, scrollChildIntoView } from './menu_kit.mjs';
+import { CATEGORY_KO, categoryKo, el, fluidSprite, formatMoney, isHmUnlocked, getRules, itemImg, itemMatches, scrollChildIntoView } from './menu_kit.mjs';
 import { POCKETS, discIcon } from './pt_bag.mjs';
 import { ptType } from './pt_kit.mjs';
 
@@ -39,6 +39,8 @@ export function createItemDex(db, regionState, { card, fact, cursor }) {
     onInput: () => {
       query = search.value;
       renderList();
+      // The only one found opens by itself.
+      if (query.trim() && rowBySlug.size === 1 && !rowBySlug.has(memory.slug)) select([...rowBySlug.keys()][0]);
     },
   });
   const pocket = el('select', {
@@ -103,7 +105,7 @@ export function createItemDex(db, regionState, { card, fact, cursor }) {
       fact('분류', strong('비전기술')),
       fact('상태', strong(isHmUnlocked(regionState, getRules(db).hms.find((hm) => `hm-${hm.id}` === item.slug)) ? '쓸 수 있어요' : '아직 쓸 수 없어요')),
     ] : [
-      fact('분류', strong(item.category || pocketKo(item.pocket))),
+      fact('분류', strong(categoryKo(item) || pocketKo(item.pocket))),
       fact('사는 값', strong(sources.some((line) => line.endsWith('원')) ? price(item.buyPrice) : '-')),
       fact('파는 값', strong(item.pocket === 'key' ? '-' : price(item.sellPrice))),
       fact('가방', strong(`${owned(item)}개`)),

@@ -350,15 +350,15 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
     onClose: onContinue,
     bodyChildren: [
       winSay(trainerImg(getPlayerGender(regionState) === 'female' ? 'female_front' : 'male_front', name, 80), [
-        el('strong', { text: `축하해요, ${name} 챔피언!` }),
-        el('p', { text: '함께 싸운 포켓몬들과 나란히 전당에 이름을 남겼어요.' }),
+        el('strong', { className: 'pk-win-clear', text: '신오지방 클리어!' }),
+        el('p', { text: `축하해요, ${name} 챔피언! 함께 싸운 포켓몬들과 나란히 전당에 이름을 남겼어요.` }),
       ]),
       winBox('신오지방의 챔피언', [el('div', { className: 'pk-win-hof' }, party.map((mon) => el('div', {}, [
         monSprite(db, mon, 'front', 80),
         el('strong', {}, [monName(db, mon), ptShiny(mon)]),
-        el('span', { text: lvText(mon) }),
+        mon?.isEgg ? null : el('span', { text: lvText(mon) }),
       ])))]),
-      el('p', { className: 'pk-win-note', text: '전국 PC가 열렸어요. 이제 다른 지방에서 만난 포켓몬도 불러올 수 있어요.' }),
+      el('p', { className: 'pk-win-note', text: '이제 PC에서 전국 PC를 쓸 수 있어요. 거기에 맡긴 포켓몬은 다른 지방에서도 만날 수 있어요.' }),
     ],
     footChildren: [
       typeof onOpenRegions === 'function' ? ptButton('지방 선택', { onClick: () => onOpenRegions() }) : null,
@@ -495,11 +495,11 @@ export function renderJourneyLog(db, rs, goal, { onClose }) {
     size: 'pk-modal-md',
     onClose,
     bodyChildren: [
-      winBox('다음 목표', [el('strong', { className: 'pk-win-goal', text: goal })]),
+      winBox('다음 목표', [el('strong', { className: 'pk-win-goal', text: goal || '모든 이야기를 마쳤어요. 소문을 따라가거나 도감을 채워 보세요.' })]),
       winBox('지나온 이야기', [entries.length
         ? el('ol', { className: 'pk-win-log' }, entries.map((s) => el('li', {}, [
           el('strong', { text: s.nameKo }),
-          s.side || s.postgame ? el('span', { text: s.side ? '곁길' : '전당 등록 후' }) : null,
+          s.side || s.postgame ? el('span', { text: s.side ? '곁길' : '클리어 후' }) : null,
           s.descKo ? el('p', { text: s.descKo }) : null,
         ])))
         : el('p', { text: '첫 이야기를 마치면 여기에 기록돼요.' })], { note: entries.length ? `${entries.length}개` : '' }),
@@ -566,7 +566,7 @@ export function renderDevPanel(db, regionState, {
       selected: st.id === regionState?.stageId,
       text: `${String(i + 1).padStart(2, '0')} · ${st.nameKo || st.id}`,
     })));
-    if (regionState?.stageId) stageSelect.value = regionState.stageId;
+    if (stages.some((st) => st.id === regionState?.stageId)) stageSelect.value = regionState.stageId;
     body.push(winBox('이야기 이동', [el('div', { className: 'pk-win-dev-line is-field' }, [
       stageSelect,
       ptButton('이동', { tone: 'main', dataset: { pkDev: 'jump' }, onClick: () => onJump?.(stageSelect.value) }),

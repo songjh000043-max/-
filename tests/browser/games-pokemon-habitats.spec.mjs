@@ -24,8 +24,8 @@ test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) =
     expect(rows.join('')).not.toMatch(/undefined|null|[\r\n]/);
   }
   expect(dex[399]).toContain('야생 · 202번도로 (Lv.2~4)');
-  expect(dex[387][0]).toContain('스타팅 · 201번도로');
-  expect(dex['487-origin'][0]).toContain('야생 보스 · 깨어진세계');
+  expect(dex[387][0]).toContain('첫 파트너 · 201번도로');
+  expect(dex['487-origin'][0]).toContain('이벤트 · 깨어진세계');
   expect(dex[408][0]).toContain('두개의화석');
   for (const [key, fossil] of [[138, '조개화석'], [140, '껍질화석'], [142, '비밀의호박'], [345, '뿌리화석'], [347, '발톱화석']]) {
     expect(dex[key][0]).toBe(`화석 복원 · 무쇠시티 (${fossil}, Lv.20)`);
