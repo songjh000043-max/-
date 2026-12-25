@@ -278,7 +278,8 @@ export function renderPokemonCenter(db, regionState, stock, {
         ? '모두 건강해요'
         : `포켓몬을 쉬게 한다 · ${costLabel}`;
     if (tab !== 'heal') return;
-    if (result?.ok) counter.say('오래 기다리셨습니다! 맡겨 주신 포켓몬이 모두 건강해졌어요.');
+    if (result?.pokerus) counter.say('어머, 포켓러스에 걸린 포켓몬이 있네요! 해로운 건 아니니 걱정하지 마세요. 배틀에서 노력치를 두 배로 받아 훨씬 잘 자란답니다.');
+    else if (result?.ok) counter.say('오래 기다리셨습니다! 맡겨 주신 포켓몬이 모두 건강해졌어요.');
     else if (result && result.ok === false) counter.say(result.msg || `회복하려면 학습 포인트 ${withJosa(costLabel, '이', '가')} 있어야 해요.`);
     else counter.say(devMode ? '안녕하세요! 포켓몬센터입니다. 지금은 포인트 없이 쉬게 해 드려요.' : '안녕하세요! 포켓몬센터입니다. 포켓몬을 쉬게 해 드릴까요?');
   }
@@ -661,7 +662,7 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
 
   function paint() {
     const [f, label] = DEPT_FLOORS[floor];
-    const { listEl } = facilityStockList(db, rs, deptStock(db, f), { notice: shell.notice, onBought: bought });
+    const { listEl } = facilityStockList(db, rs, deptStock(db, f, rs), { notice: shell.notice, onBought: bought });
     paneEl.replaceChildren(listEl);
     if (f === TM_FLOOR) {
       const note = el('p', { className: 'pk-fac-note pk-fx-note' });

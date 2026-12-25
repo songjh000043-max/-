@@ -18,6 +18,9 @@ export function setClockHour(hour) {
 export const clockHour = () => forced;
 export const hourNow = () => forced ?? new Date().getHours();
 
+/** Whole days, turning at local midnight. */
+export const dayNumber = (now = Date.now()) => Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
+
 export const isNight = (hour = hourNow()) => hour >= 18 || hour < 6;
 /** Index in `DAY_PARTS`: 0 morning, 1 day, 2 night. */
 export const dayPartIndex = (hour = hourNow()) => (isNight(hour) ? 2 : hour < 10 ? 0 : 1);

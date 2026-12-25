@@ -7,6 +7,7 @@ import { hourNow, isNight } from './clock.mjs';
 import { lookTarget } from './looks.mjs';
 
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+const IV_MAX = 31;
 const HARDY_NATURE = {
   id: 1,
   slug: 'hardy',
@@ -63,6 +64,15 @@ export function getNatureInfo(natureKey, rules) {
 export function statNature(mon) {
   return mon?.mint || mon?.nature;
 }
+
+/**
+ * The IVs that shape the stats: a stat trained with a Bottle Cap (`mon.hyper`) counts as a perfect one.
+ * `mon.ivs` stay as born, and breeding passes those on.
+ */
+export const statIvs = (mon) => (mon?.hyper?.length ? { ...mon.ivs, ...Object.fromEntries(mon.hyper.map((s) => [s, IV_MAX])) } : mon?.ivs);
+
+/** Stats a Bottle Cap can still do something for. */
+export const trainableStats = (mon) => (mon && !mon.isEgg ? STAT_KEYS.filter((s) => (mon.ivs?.[s] ?? 0) < IV_MAX && !mon.hyper?.includes(s)) : []);
 
 export function calcStats(species, level, ivs = {}, evs = {}, natureKey = 'hardy', rules = null) {
   const lvl = clamp(Math.floor(level || 1), 1, 100);
@@ -232,7 +242,7 @@ export function createMon(db, key, level, opts = {}) {
       : null;
 
   const gender = opts.gender ?? rollGender(species);
-  const shiny = opts.shiny != null ? Boolean(opts.shiny) : Math.random() < 1 / 4096;
+  const shiny = opts.shiny != null ? Boolean(opts.shiny) : Math.random() < (opts.shinyRolls || 1) / 4096;
   const stats = calcStats(species, lvl, ivs, evs, nature, rules);
   const moves = pickInitialMoves(db, species, lvl, opts.moves);
   const exp = opts.exp != null ? opts.exp : expForLevel(species.growthRate, lvl, rules);
@@ -297,10 +307,10 @@ function shedShell(db, rs, before) {
     ivs: before.ivs, evs: before.evs, nature: before.nature, exp: before.exp, shiny: before.shiny, happiness: before.happiness,
     moves: before.moves, originRegion: before.originRegion, metLocation: before.metLocation, metLevel: before.metLevel,
   });
-  if (before.mint) {
-    mon.mint = before.mint;
-    mon.stats = calcStats(shell, mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
-  }
+  if (before.mint) mon.mint = before.mint;
+  if (before.hyper) mon.hyper = [...before.hyper];
+  if (before.pokerus) mon.pokerus = before.pokerus;
+  mon.stats = calcStats(shell, mon.level, statIvs(mon), mon.evs, statNature(mon), db.rules);
   if (before.otId) mon.otId = before.otId;
   rs.party.push(mon);
   return mon;
@@ -349,7 +359,7 @@ export function getLevelUpEvolutionCandidates(db, mon, context) {
 export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, context) {
   const species = getSpecies(db, mon.key);
   const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
-  const newStats = calcStats(species, newLevel, mon.ivs, mon.evs, statNature(mon), db.rules);
+  const newStats = calcStats(species, newLevel, statIvs(mon), mon.evs, statNature(mon), db.rules);
   mon.stats = newStats;
   mon.maxHp = newStats.hp;
   const hpDiff = Math.max(0, newStats.hp - oldMaxHp);
@@ -531,7 +541,7 @@ export function evolveMon(db, mon, toKey, { usedItem, regionState } = {}) {
     mon.nickname = newSpecies.nameKo;
   }
 
-  const newStats = calcStats(newSpecies, mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
+  const newStats = calcStats(newSpecies, mon.level, statIvs(mon), mon.evs, statNature(mon), db.rules);
   mon.stats = newStats;
   mon.maxHp = newStats.hp;
   const hpDiff = Math.max(0, newStats.hp - oldMaxHp);
@@ -575,7 +585,7 @@ export const evTotal = (mon) => STAT_KEYS.reduce((sum, s) => sum + (Number(mon?.
 export function resetEvs(db, mon) {
   const oldMax = mon.maxHp ?? mon.stats?.hp ?? 1;
   mon.evs = Object.fromEntries(STAT_KEYS.map((s) => [s, 0]));
-  mon.stats = calcStats(getSpecies(db, mon.key), mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
+  mon.stats = calcStats(getSpecies(db, mon.key), mon.level, statIvs(mon), mon.evs, statNature(mon), db.rules);
   mon.maxHp = mon.stats.hp;
   mon.hp = mon.hp > 0 ? clamp(Math.round((mon.hp * mon.maxHp) / oldMax), 1, mon.maxHp) : 0;
   return mon;

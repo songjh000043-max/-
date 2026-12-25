@@ -3,6 +3,7 @@
  * Pure ES module, no DOM. Chance and time come in as `rng` / `now`.
  * It sits in an import cycle with state.mjs, so state / battle imports are used inside functions only.
  */
+import { shinyRolls } from './charms.mjs';
 import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
@@ -241,7 +242,7 @@ export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot
   }
   const [key, , lo, hi] = row;
   const level = lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
-  return { ok: true, spot, mon: giveWildItem(db, createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level }), rs) };
+  return { ok: true, spot, mon: giveWildItem(db, createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level, shinyRolls: shinyRolls(rs) }), rs) };
 }
 
 /** Second-floor binoculars: three random areas and their rare Pokémon of the day. */

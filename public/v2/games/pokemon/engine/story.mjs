@@ -5,6 +5,7 @@
  */
 
 import { createBattle } from './battle.mjs';
+import { hasCharm, OVAL_CHARM } from './charms.mjs';
 import { collectTrainerFinds, pickUpPassed, rollHiddenFind } from './finds.mjs';
 import { claimStageGifts, leaveDistortion, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
@@ -25,6 +26,7 @@ import {
   raiseMaxPp,
   resetEvs,
   statNature,
+  trainableStats,
 } from './pokemon.mjs';
 import {
   DEFAULT_RIVAL_NAME,
@@ -1502,6 +1504,9 @@ export function getTownMints(db, town) {
   return (town?.mints || []).filter((slug) => db?.items?.[slug]).map((slug) => ({ slug, price: db.items[slug].buyPrice }));
 }
 
+/** Some goods (`item.afterChampion`) are only sold to a Champion. */
+export const onSale = (item, regionState) => !item?.afterChampion || regionState?.championCleared === true;
+
 /** Friendly Shop bonus: one free `gives` for every `per` of `buys`. */
 export const MART_BONUS = Object.freeze({ buys: 'poke-ball', per: 10, gives: 'premier-ball' });
 
@@ -1519,6 +1524,7 @@ export function buyItem(db, regionState, itemSlug, qty = 1) {
   if (stockEntry && (stockEntry.requiredBadges ?? 0) > badgeCount) {
     return { ok: false, reason: `배지 ${stockEntry.requiredBadges}개를 모으면 살 수 있어요.` };
   }
+  if (!onSale(item, regionState)) return { ok: false, reason: '챔피언이 되면 살 수 있어요.' };
   const unitPrice = stockEntry?.price ?? item.buyPrice ?? 0;
   if (unitPrice <= 0) {
     return { ok: false, reason: '상점에서 팔지 않는 도구예요.' };
@@ -1582,8 +1588,8 @@ export function sellItem(db, regionState, itemSlug, qty = 1) {
   };
 }
 
-/** `moveIdx`: the move a PP Up is for. */
-export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, moveIdx = null) {
+/** `part`: the move (index) a PP Up is for, the stat a Bottle Cap is for. */
+export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part = null) {
   const item = db?.items?.[itemSlug];
   if (!item) return { ok: false, msg: '없는 도구예요.' };
   if ((regionState?.bag?.[itemSlug] || 0) <= 0) {
@@ -1650,6 +1656,19 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, moveId
     return { ok: true, msg: `${mon.nickname}의 능력이 ${item.nameKo}의 효과로 달라졌다!` };
   }
 
+  // Bottle Caps: one stat of the player's choice, or all of them, grows as if its IV were perfect. At any level.
+  if (item.bottleCap) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
+    const open = trainableStats(mon);
+    if (!open.length) return { ok: false, msg: `${mon.nickname}의 개체값은 이미 모두 최고예요.` };
+    const stats = item.bottleCap === 'all' ? open : open.filter((s) => s === part);
+    if (!stats.length) return { ok: false, msg: '어느 능력을 특훈할지 골라 주세요.' };
+    mon.hyper = Object.keys(EV_KO).filter((s) => mon.hyper?.includes(s) || stats.includes(s));
+    applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
+    consumeBagItem(regionState, itemSlug, 1);
+    return { ok: true, msg: `대단한 특훈으로 ${mon.nickname}의 ${withJosa(item.bottleCap === 'all' ? '모든 능력' : EV_KO[part], '이', '가')} 최고로 자라게 되었다!` };
+  }
+
   // Ability Capsule / Ability Patch
   if (item.ability) {
     if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
@@ -1699,7 +1718,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, moveId
   // PP Up / PP Max
   if (item.ppUp) {
     if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
-    const slot = mon.moves?.[moveIdx];
+    const slot = mon.moves?.[part];
     if (!slot) return { ok: false, msg: '어느 기술에 쓸지 골라 주세요.' };
     if (!raiseMaxPp(db, slot, item.ppUp)) return { ok: false, msg: '이 기술의 PP는 더 올릴 수 없어요.' };
     consumeBagItem(regionState, itemSlug, 1);
@@ -2619,6 +2638,7 @@ export function buyFacilityItem(db, regionState, itemSlug, qty = 1, priceOverrid
   if (!Number.isFinite(count) || count <= 0) return { ok: false, reason: '살 개수를 정해 주세요.' };
   const item = db?.items?.[itemSlug];
   if (!item) return { ok: false, reason: '없는 도구예요.' };
+  if (!onSale(item, regionState)) return { ok: false, reason: '챔피언이 되면 살 수 있어요.' };
   const unitPrice = priceOverride != null ? Math.floor(Number(priceOverride)) : (item.buyPrice ?? 0);
   if (!(unitPrice > 0)) return { ok: false, reason: '팔지 않는 도구예요.' };
   const total = unitPrice * count;
@@ -2731,6 +2751,7 @@ export function massageMon(regionState, partyIdx, { stamp = todayStamp() } = {})
   return { ok: true, mon, gained: mon.happiness - before, happiness: mon.happiness, msg: `${withJosa(mon.nickname, '은', '는')} 기분이 좋아 보인다!` };
 }
 
+const DEX_TO_HOTEL = '신오도감 완성이다! 정말 대단하구나. 213번도로 호텔그랜드레이크에 묵는 게임 디렉터에게도 꼭 보여 주게!';
 const DEX_COMMENTS = [
   [210, '신오도감 완성이다! 정말 대단하구나. 자네는 내 자랑스러운 조수일세!'],
   [150, '대단해! 신오지방 포켓몬을 거의 다 만났군. 조금만 더 힘내게!'],
@@ -2740,13 +2761,14 @@ const DEX_COMMENTS = [
   [0, '포켓몬을 만나면 도감에 기록된다네. 어서 모험을 떠나게!'],
 ];
 
-/** Professor Rowan's Pokédex evaluation (Sinnoh dex seen / caught). */
+/** Professor Rowan's Pokédex evaluation (Sinnoh dex seen / caught). A full one is to be shown to the guest of the Hotel Grand Lake. */
 export function evaluatePokedex(db, regionState) {
   const order = (db?.pokedex?.sinnohOrder || []).map(String);
   const inDex = (k) => order.length === 0 || order.includes(String(k));
   const seen = new Set((regionState?.pokedexSeen || []).map(String).filter(inDex)).size;
   const caught = new Set((regionState?.pokedexCaught || []).map(String).filter(inDex)).size;
   const total = order.length || 210;
-  const commentKo = DEX_COMMENTS.find(([min]) => seen >= min)?.[1] || DEX_COMMENTS[DEX_COMMENTS.length - 1][1];
-  return { ok: true, seen, caught, total, complete: seen >= total, speakerKo: '마박사', commentKo };
+  const complete = seen >= total;
+  const commentKo = complete && !hasCharm(regionState, OVAL_CHARM) ? DEX_TO_HOTEL : DEX_COMMENTS.find(([min]) => seen >= min)?.[1] || DEX_COMMENTS[DEX_COMMENTS.length - 1][1];
+  return { ok: true, seen, caught, total, complete, speakerKo: '마박사', commentKo };
 }

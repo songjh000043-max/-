@@ -39,7 +39,7 @@ import {
   typeIcon,
 } from './menu_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
-import { askHeldSwap, monStatus, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
+import { askHeldSwap, monStatus, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptPokerus, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 
 const MARKS_ART = `url("${assetUrl('ui/pc/marks.png')}")`;
 
@@ -57,6 +57,7 @@ function section(part, title, extra, children) {
 /**
  * The stat card: totals in the title bar, the HP bar, then one row per stat with
  * 종족값 (base) · 실수치 (with the nature arrow) · 개체값 IV 0..31 (31 = gold) · 노력치 EV 0..252 (252 = orange).
+ * A stat trained with a Bottle Cap counts as 31: 특훈 stands in place of its full bar, the number it was born with in the tip.
  */
 function statCard(db, mon) {
   const nature = getNatureObj(db, statNature(mon));
@@ -64,7 +65,9 @@ function statCard(db, mon) {
   const sum = { bst: 0, iv: 0, ev: 0 };
   const rows = STAT_META.map(([key]) => {
     const b = Math.max(0, Math.floor(Number(base[key]) || 0));
-    const iv = clampInt(mon?.ivs?.[key], IV_MAX);
+    const born = clampInt(mon?.ivs?.[key], IV_MAX);
+    const trained = Boolean(mon?.hyper?.includes(key));
+    const iv = trained ? IV_MAX : born;
     const ev = clampInt(mon?.evs?.[key], EV_STAT_MAX);
     sum.bst += b;
     sum.iv += iv;
@@ -75,8 +78,8 @@ function statCard(db, mon) {
       el('span', { className: 'pk-ivev-n', dataset: { pkBase: key }, text: String(b) }),
       el('strong', { className: 'pk-ivev-n', dataset: { pkStatVal: key }, text: String(statValue(mon, key)) }),
       el('span', { className: 'pk-ivev-cell' }, [
-        el('span', { className: `pk-ivev-n pk-iv-num ${iv === IV_MAX ? 'is-max' : ''}`, dataset: { pkIv: key }, title: iv === IV_MAX ? '최고 (31)' : null, text: String(iv) }),
-        ptGauge((iv / IV_MAX) * 100, 'iv'),
+        el('span', { className: `pk-ivev-n pk-iv-num ${iv === IV_MAX ? 'is-max' : ''}`, dataset: { pkIv: key }, title: trained ? `대단한 특훈을 했어요 (태어날 때 ${born})` : iv === IV_MAX ? '최고 (31)' : null , text: String(iv) }),
+        trained ? el('span', { className: 'pk-iv-hyper', dataset: { pkHyper: key }, text: '특훈' }) : ptGauge((iv / IV_MAX) * 100, 'iv'),
       ]),
       el('span', { className: 'pk-ivev-cell' }, [
         el('span', { className: `pk-ivev-n pk-ev-num ${ev === EV_STAT_MAX ? 'is-max' : ''}`, dataset: { pkEv: key }, title: ev === EV_STAT_MAX ? '최고 (252)' : null, text: String(ev) }),
@@ -174,6 +177,7 @@ function detailHead(db, mon, onClose) {
       egg ? null : el('span', { className: 'pk-modal-sub pk-mdv-lv', text: lvText(mon) }),
       egg ? null : ptShiny(mon),
       egg ? null : ptStatus(monStatus(mon)),
+      egg ? null : ptPokerus(mon),
     ]),
     el('button', {
       type: 'button',

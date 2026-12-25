@@ -2,6 +2,7 @@
 // Their colours are the game's own and stay the same in the light and the dark theme.
 
 import { withJosa } from '../engine/josa.mjs';
+import { isContagious, isOverPokerus } from '../engine/pokerus.mjs';
 import { STATUS_META, assetUrl, createModal, el, getTypeKo, itemImg, monHp } from './menu_kit.mjs';
 
 const art = (rel) => `url("${assetUrl(rel)}")`;
@@ -206,6 +207,23 @@ export function ptShiny(mon) {
     role: 'img',
     title: '이로치',
     'aria-label': '이로치',
+    style: { backgroundImage: art('ui/summary/shiny_and_pokerus_cured_icon.png') },
+  });
+}
+
+/** Pokérus on the summary screen: the badge of the status place while it spreads (a real ailment goes first), a small face once it is over. */
+export function ptPokerus(mon) {
+  if (isContagious(mon) && !ptStatus(monStatus(mon))) {
+    const badge = ptStatus('pkrs');
+    badge.title = '배틀에서 노력치를 두 배로 받아요. 옆의 포켓몬에게 옮기도 해요.';
+    return badge;
+  }
+  if (!isOverPokerus(mon)) return null;
+  return el('span', {
+    className: 'pk-pt-shiny is-pokerus',
+    role: 'img',
+    title: '포켓러스가 나은 포켓몬 · 배틀에서 노력치를 두 배로 받아요.',
+    'aria-label': '포켓러스가 나은 포켓몬',
     style: { backgroundImage: art('ui/summary/shiny_and_pokerus_cured_icon.png') },
   });
 }

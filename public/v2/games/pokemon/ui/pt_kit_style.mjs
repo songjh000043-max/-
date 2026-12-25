@@ -226,6 +226,7 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pt-status[data-pk-status="slp"] { --t: #687078; }
 .game-host[data-game="pokemon"] .pk-pt-status[data-pk-status="frz"] { --t: #3888b0; }
 .game-host[data-game="pokemon"] .pk-pt-status[data-pk-status="fnt"] { --t: #b03040; }
+.game-host[data-game="pokemon"] .pk-pt-status[data-pk-status="pkrs"] { --t: #687058; }
 .game-host[data-game="pokemon"] .pk-pt-type[data-pk-type="normal"] { --t: #888868; }
 .game-host[data-game="pokemon"] .pk-pt-type[data-pk-type="fire"] { --t: #d86020; }
 .game-host[data-game="pokemon"] .pk-pt-type[data-pk-type="water"] { --t: #4878d8; }
@@ -252,6 +253,7 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pt-shiny,
 .game-host[data-game="pokemon"] .pk-pt-ball { display: inline-block; flex: none; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; }
 .game-host[data-game="pokemon"] .pk-pt-shiny { width: 16px; height: 16px; background-size: 16px 32px; }
+.game-host[data-game="pokemon"] .pk-pt-shiny.is-pokerus { background-position: 0 100%; }
 .game-host[data-game="pokemon"] .pk-pt-ball { width: 32px; height: 32px; background-size: 32px 64px; }
 .game-host[data-game="pokemon"] .pk-pt-ball.is-open { background-position: 0 -32px; }
 .game-host[data-game="pokemon"] .pk-pt-hold { position: relative; display: inline-block; flex: none; width: 16px; height: 16px; }

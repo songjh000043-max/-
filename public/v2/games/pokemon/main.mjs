@@ -93,6 +93,7 @@ import {
   isLegendSpecies,
 } from './engine/story.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
+import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
 import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
@@ -1090,9 +1091,10 @@ export async function mount(host, api) {
     stageUI.fitNow();
   }
 
-  /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. */
+  /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. Pokérus counts its days. */
   function syncNight(rs) {
     if (rs.activeBattle && !rs.activeBattle.outcome) return;
+    passPokerusDays(rs);
     const lines = endSkyForme(db, rs);
     if (!lines.length) return;
     for (const line of lines) announce(line);
@@ -2225,6 +2227,7 @@ export async function mount(host, api) {
           const res = await usePokemonCenter(db, rs, api, { devMode: devOn() });
           toast(res.msg);
           if (res.ok) {
+            res.pokerus = nurseFindsPokerus(rs);
             await persist();
             updateHeader();
           }
@@ -2992,7 +2995,7 @@ export async function mount(host, api) {
         renderBag(db, rs, {
           recentOpen: menuOpts.recentOpen === true,
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
-          onUseItem: async (slug, monIdx, _mon, { recent = false, moveIdx = null } = {}) => {
+          onUseItem: async (slug, monIdx, _mon, { recent = false, moveIdx = null, stat = null } = {}) => {
             if (rs.leagueRun && ['explorer-kit', POKE_RADAR].includes(slug)) {
               toast('포켓몬리그 도전 중에는 쓸 수 없어요.');
               return;
@@ -3021,7 +3024,7 @@ export async function mount(host, api) {
               features.find((f) => f.kind === 'radar').open();
               return;
             }
-            const res = useFieldItem(db, rs, slug, monIdx ?? 0, moveIdx);
+            const res = useFieldItem(db, rs, slug, monIdx ?? 0, moveIdx ?? stat);
             toast(res.msg);
             if (res.ok) {
               rs.recentItem = slug;

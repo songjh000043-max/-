@@ -7,6 +7,7 @@ import {
   flyHubStage, getLegendLeads, getStageGates, getStageRival, getTownForStage, getWalkingPartner, formatStoryText, hasHM, isRoadStage, isStoryPast, isWayThrough, nextStoryHop,
 } from './story.mjs';
 import { withJosa } from './josa.mjs';
+import { peopleStamp, personState } from './people.mjs';
 import { waitingTrainers } from './trainers.mjs';
 
 const WAY = { north: '북쪽', south: '남쪽', east: '동쪽', west: '서쪽', southeast: '동남쪽', southwest: '서남쪽', northwest: '서북쪽', northeast: '동북쪽' };
@@ -262,6 +263,13 @@ function rumourAim(db, rs) {
   return '';
 }
 
+/** A Pokédex that is full enough for the game director at the Hotel Grand Lake: his present is waiting. */
+function dexAim(db, rs) {
+  const p = db.world?.people?.find((x) => x.kind === 'dex');
+  if (!p || personState(rs, p, peopleStamp(), db) !== 'new') return '';
+  return `${to(p.placeKo)} 가서 ${p.nameKo}에게 도감을 보여 주세요`;
+}
+
 /** The next aim; on a road whose own trainers are behind the player also how many others stand there. */
 export function journeyGuide(db, rs, summary) {
   const line = nextAim(db, rs, summary);
@@ -310,7 +318,7 @@ function nextAim(db, rs, summary) {
     const outKo = out?.labelKo.replace(/로 돌아가기$/, '');
     return `${outKo && outKo !== place ? `${to(outKo)} 돌아가 ` : ''}타운맵에서 다음 소문을 확인하세요`;
   }
-  const rumour = rumourAim(db, rs);
+  const rumour = dexAim(db, rs) || rumourAim(db, rs);
   if (rumour) return rumour;
   const way = wayOn(db, rs, stage);
   if (way) return way;
