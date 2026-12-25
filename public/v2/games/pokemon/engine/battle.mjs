@@ -47,12 +47,10 @@ const STRUGGLE_MOVE = {
   flags: ['contact', 'protect'],
 };
 
-const WEATHER_KO = {
-  sun: '쾌청',
-  rain: '비',
-  sand: '모래바람',
-  snow: '설경',
-};
+/** What the sky does when a weather starts, when it was there from the start, and when it ends. */
+const WEATHER_ON_KO = { sun: '햇살이 강해졌다!', rain: '비가 내리기 시작했다!', sand: '모래바람이 불기 시작했다!', snow: '눈이 내리기 시작했다!' };
+const WEATHER_HERE_KO = { sun: '햇살이 강하게 내리쬐고 있다!', rain: '비가 세차게 내리고 있다!', sand: '모래바람이 거세게 불고 있다!', snow: '눈이 펑펑 내리고 있다!' };
+const WEATHER_OFF_KO = { sun: '강하던 햇살이 약해졌다!', rain: '비가 그쳤다!', sand: '모래바람이 가라앉았다!', snow: '눈이 그쳤다!' };
 
 const STAT_KO = {
   atk: '공격',
@@ -65,15 +63,23 @@ const STAT_KO = {
   crit: '급소율',
 };
 
+/** `이미 … 상태다!` */
 const STATUS_KO = {
   par: '마비',
   brn: '화상',
   psn: '독',
   tox: '맹독',
-  slp: '잠듦',
-  frz: '얼음',
+  slp: '잠든',
+  frz: '얼어붙은',
 };
+/** Falling ill, and getting well by a Berry: the Pokémon's name comes first (`꼬부기는 정전기로 마비되었다!`). */
+const STATUS_ON_KO = { par: '마비되었다!', brn: '화상을 입었다!', psn: '독에 걸렸다!', tox: '맹독에 걸렸다!', slp: '잠들어 버렸다!', frz: '얼어붙었다!' };
+const STATUS_CURE_KO = { par: '마비를 풀었다!', brn: '화상을 치료했다!', psn: '독을 치료했다!', tox: '맹독을 치료했다!', slp: '잠에서 깨어났다!', frz: '얼음을 녹였다!' };
+/** Getting well by the trainer's medicine. */
+const curedLine = (name, status) => (status === 'slp' ? `${withJosa(name, '은', '는')} 잠에서 깨어났다!`
+  : `${name}의 ${{ par: '마비가 풀렸다!', brn: '화상이 나았다!', psn: '독이 사라졌다!', tox: '맹독이 사라졌다!', frz: '얼음이 녹았다!' }[status] || '상태 이상이 나았다!'}`);
 
+const CURE_BERRY_KO = { 'cheri-berry': '버치열매', 'pecha-berry': '복슝열매', 'chesto-berry': '유루열매', 'rawst-berry': '복분열매', 'aspear-berry': '배리열매', 'lum-berry': '리샘열매' };
 const BERRY_CURE_MAP = {
   'cheri-berry': ['par'],
   'pecha-berry': ['psn', 'tox'],
@@ -382,14 +388,13 @@ function applyStatus(db, battle, sideName, status, events, sourceText = null, op
   } else if (status === 'tox') {
     mon.toxCounter = 1;
   }
-  const sKo = STATUS_KO[status] || status;
   pushEvent(events, battle, {
     type: 'status',
     side: sideName,
     value: status,
     hp: mon.hp,
     maxHp: mon.maxHp,
-    text: sourceText ? `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(sourceText, '으로', '로')} ${sKo} 상태가 되었다!` : `${withJosa(monLabel(mon, sideName), '은', '는')} ${sKo} 상태가 되었다!`,
+    text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${sourceText ? `${withJosa(sourceText, '으로', '로')} ` : ''}${STATUS_ON_KO[status] || '상태 이상에 걸렸다!'}`,
   });
   if (opts.fromOpponent && !opts.reflected && mon.ability === 'synchronize' && ['par', 'brn', 'psn', 'tox'].includes(status)) {
     applyStatus(db, battle, oppSideName(sideName), status, events, null, { fromOpponent: true, reflected: true });
@@ -411,7 +416,7 @@ function applyStatStage(battle, sideName, stat, delta, events, isEnemyAction = f
 
   if (delta < 0 && isEnemyAction) {
     if (side.screens.mist > 0 && foe?.ability !== 'infiltrator') {
-      pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 능력은 흰안개 덕분에 떨어지지 않았다!` });
+      pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 능력은 보호받고 있어서 떨어지지 않았다!` });
       return false;
     }
     if ((stat === 'atk' && mon.ability === 'hyper-cutter') || (stat === 'acc' && (mon.ability === 'keen-eye' || mon.ability === 'illuminate'))) {
@@ -472,11 +477,10 @@ function setWeather(battle, weatherKey, turns, events, reason = '') {
   if (battle.weather === norm) return;
   battle.weather = norm;
   battle.weatherTurns = turns;
-  const wKo = WEATHER_KO[norm] || norm;
   pushEvent(events, battle, {
     type: 'weather',
     value: norm,
-    text: reason ? `${reason} 덕분에 날씨가 ${withJosa(wKo, '으로', '로')} 바뀌었다!` : `날씨가 ${withJosa(wKo, '으로', '로')} 바뀌었다!`,
+    text: reason ? `${reason}! ${WEATHER_ON_KO[norm]}` : WEATHER_ON_KO[norm],
   });
 }
 
@@ -484,11 +488,10 @@ function setWeather(battle, weatherKey, turns, events, reason = '') {
 function startBaseWeather(battle, events, again = false) {
   battle.weather = battle.baseWeather;
   battle.weatherTurns = 0;
-  const ko = WEATHER_KO[battle.weather] || battle.weather;
   pushEvent(events, battle, {
     type: 'weather',
     value: battle.weather,
-    text: again ? `다시 ${withJosa(ko, '이', '가')} 불기 시작했다!` : `${withJosa(ko, '이', '가')} 거세게 불고 있다!`,
+    text: again ? `다시 ${WEATHER_ON_KO[battle.weather] || ''}` : WEATHER_HERE_KO[battle.weather] || '',
   });
 }
 
@@ -672,8 +675,8 @@ function checkStatusBerry(battle, sideName, events) {
   if (!mon || mon.hp <= 0 || !mon.status) return;
   const cures = BERRY_CURE_MAP[edibleItem(battle, sideName)];
   if (!cures || !cures.includes(mon.status)) return;
-  const itemKo = activeItem(mon) === 'lum-berry' ? '리샘열매' : '열매';
-  const prevKo = STATUS_KO[mon.status] || mon.status;
+  const itemKo = CURE_BERRY_KO[activeItem(mon)] || '나무열매';
+  const cured = STATUS_CURE_KO[mon.status] || '상태 이상을 치료했다!';
   mon.status = null;
   mon.sleepTurns = 0;
   mon.toxCounter = 0;
@@ -684,7 +687,7 @@ function checkStatusBerry(battle, sideName, events) {
     value: null,
     hp: mon.hp,
     maxHp: mon.maxHp,
-    text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(itemKo, '으로', '로')} ${prevKo} 상태를 회복했다!`,
+    text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(itemKo, '으로', '로')} ${cured}`,
   });
 }
 
@@ -1710,9 +1713,9 @@ export function moveBlockReason(db, battle, sideName, slug) {
   if ((v.throatChop || 0) > 0 && move.flags?.includes('sound')) return `목이 아파서 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!`;
   if (battle.gravityTurns > 0 && move.flags?.includes('gravity')) return '중력 때문에 쓸 수 없다!';
   if (move.category === 'status' && (v.taunt || 0) > 0) return `도발당한 상태라 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!`;
-  if ((v.disable || 0) > 0 && v.disableMove === slug) return `${withJosa(move.nameKo, '은', '는')} 사슬묶기로 쓸 수 없다!`;
+  if ((v.disable || 0) > 0 && v.disableMove === slug) return `사슬묶기 때문에 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!`;
   if (v.torment && v.lastMove === slug && slug !== 'struggle') return `트집 때문에 ${withJosa(move.nameKo, '을', '를')} 연속으로 쓸 수 없다!`;
-  if ((move.flags || []).includes('heal') && (v.healBlock || 0) > 0) return `${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!`;
+  if ((move.flags || []).includes('heal') && (v.healBlock || 0) > 0) return `회복이 막혀서 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!`;
   return null;
 }
 
@@ -1890,6 +1893,16 @@ function dragOut(db, battle, sideName, events) {
   switchInMon(db, battle, sideName, idx, events, `${withJosa(monLabel(next, sideName), '이', '가')} 끌려 나왔다!`);
   return true;
 }
+
+/** What a side's walls and winds say when they run out. */
+const SCREEN_OFF_KO = {
+  reflect: (who) => `${who}의 리플렉터가 사라졌다!`,
+  lightScreen: (who) => `${who}의 빛의장막이 사라졌다!`,
+  auroraVeil: (who) => `${who}의 오로라베일이 사라졌다!`,
+  mist: (who) => `${who}의 능력을 지켜 주던 힘이 사라졌다!`, // Mist and Guard Spec. share it
+  tailwind: (who) => `${who}에게 불던 순풍이 멎었다!`,
+  safeguard: (who) => `${withJosa(who, '을', '를')} 감싸던 신비의 베일이 사라졌다!`,
+};
 
 /**
  * Status-category moves with their own rule (Taunt, Encore, Disable, Yawn, Curse, hazards, Haze, Roar …).
@@ -2069,7 +2082,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       if (!choices.length) return fail();
       const type = choices[Math.floor(Math.random() * choices.length)];
       attSide.volatile.typeOverride = [type];
-      return announce(`${A} ${db.rules.typesKo[type]}타입으로 변했다!`);
+      return announce(`${A} ${db.rules.typesKo[type]}타입이 되었다!`);
     }
     case 'worry-seed':
     case 'entrainment':
@@ -2234,7 +2247,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       for (const m of attSide.team) {
         if (m && m.hp > 0 && m.status) { m.status = null; m.sleepTurns = 0; m.toxCounter = 0; }
       }
-      pushEvent(events, battle, { type: 'status', side: attSideName, value: null, text: `${sideKo(attSideName)} 포켓몬들의 상태이상이 나았다!` });
+      pushEvent(events, battle, { type: 'status', side: attSideName, value: null, text: `${sideKo(attSideName)} 포켓몬들의 상태 이상이 나았다!` });
       return true;
     }
     case 'water-sport':
@@ -2287,7 +2300,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       const type = TERRAIN_TYPE[battle.terrain] || 'normal';
       if (multitype(attacker) || monTypes(db, battle, attSideName).join() === type) return fail();
       attSide.volatile.typeOverride = [type];
-      return announce(`${A} ${db.rules.typesKo[type]} 타입이 되었다!`);
+      return announce(`${A} ${db.rules.typesKo[type]}타입이 되었다!`);
     }
     case 'speed-swap': {
       const mine = attSide.volatile.split?.spe ?? attacker.stats.spe;
@@ -2371,7 +2384,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
     case 'stockpile': {
       if ((attSide.volatile.stockpile || 0) >= 3) return fail();
       attSide.volatile.stockpile = (attSide.volatile.stockpile || 0) + 1;
-      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} ${attSide.volatile.stockpile}개 비축했다!` });
+      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 힘을 비축했다! 모은 힘은 ${attSide.volatile.stockpile}개!` });
       applyStatStage(battle, attSideName, 'def', 1, events, false);
       applyStatStage(battle, attSideName, 'spd', 1, events, false);
       return true;
@@ -2431,7 +2444,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       const cur = monTypes(db, battle, defSideName);
       if (cur.length === 1 && cur[0] === t) return fail();
       defSide.volatile.typeOverride = [t];
-      pushEvent(events, battle, { type: 'text', side: defSideName, text: `${D} ${t === 'water' ? '물' : '에스퍼'} 타입이 되었다!` });
+      pushEvent(events, battle, { type: 'text', side: defSideName, text: `${D} ${t === 'water' ? '물' : '에스퍼'}타입이 되었다!` });
       return true;
     }
     case 'reflect-type': {
@@ -2444,7 +2457,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       const t = getMoveData(db, attacker.moves?.[0]?.slug)?.type;
       if (!t || monTypes(db, battle, attSideName).includes(t)) return fail();
       attSide.volatile.typeOverride = [t];
-      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 타입이 바뀌었다!` });
+      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} ${db.rules.typesKo[t]}타입이 되었다!` });
       return true;
     }
     case 'spite': {
@@ -2820,7 +2833,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     if (db.rules.typesKo[type] && monTypes(db, battle, attSideName).join() !== type) {
       attSide.volatile.protean = true;
       attSide.volatile.typeOverride = [type];
-      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 변환자재로 ${db.rules.typesKo[type]} 타입이 되었다!` });
+      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 변환자재로 ${db.rules.typesKo[type]}타입이 되었다!` });
     }
   }
 
@@ -2949,13 +2962,13 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
         pushEvent(events, battle, { type: 'text', side: attSideName, text: `${sideKo(attSideName)}의 특수 방어가 빛의장막으로 강해졌다!` });
       } else if (move.slug === 'aurora-veil') {
         attSide.screens.auroraVeil = wallTurns;
-        pushEvent(events, battle, { type: 'text', side: attSideName, text: `오로라베일이 펼쳐졌다!` });
+        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(sideKo(attSideName), '은', '는')} 오로라베일에 감싸였다!` });
       } else if (move.slug === 'mist') {
         attSide.screens.mist = 5;
-        pushEvent(events, battle, { type: 'text', side: attSideName, text: `흰안개에 감싸였다!` });
+        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(sideKo(attSideName), '은', '는')} 흰안개에 감싸였다!` });
       } else if (move.slug === 'tailwind') {
         attSide.screens.tailwind = 4;
-        pushEvent(events, battle, { type: 'text', side: attSideName, text: `순풍이 불어오기 시작했다!` });
+        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${sideKo(attSideName)}에게 순풍이 불기 시작했다!` });
         if (attacker.ability === 'wind-rider') {
           sayAbility(db, battle, attSideName, events);
           applyStatStage(battle, attSideName, 'atk', 1, events);
@@ -3101,7 +3114,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
         return;
       }
       if (defender.status) {
-        pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 이미 ${STATUS_KO[defender.status] || '상태이상'} 상태다!` });
+        pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 이미 ${STATUS_KO[defender.status] || '상태 이상'} 상태다!` });
         return;
       }
       const applied = applyStatus(db, battle, defSideName, move.status, events, null, { fromOpponent: true });
@@ -3442,7 +3455,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   // Color Change: the Pokémon takes the type of the move that hit it.
   if (typeHit && !sheer && defender.ability === 'color-change' && defender.hp > 0 && monTypes(db, battle, defSideName).join() !== typeHit) {
     defSide.volatile.typeOverride = [typeHit];
-    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 변색으로 ${db.rules.typesKo[typeHit]} 타입이 되었다!` });
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 변색으로 ${db.rules.typesKo[typeHit]}타입이 되었다!` });
   }
 
   // Pickpocket: whoever touches it loses its item to it.
@@ -3618,7 +3631,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       if (move.volatileStatus === 'partiallytrapped' && !(defSide.volatile.bound > 0) && !isDevPlayer(battle, defSideName)) {
         defSide.volatile.bound = activeItem(attacker) === 'grip-claw' ? 7 : 4 + Math.floor(Math.random() * 2);
         defSide.volatile.boundKo = move.nameKo;
-        pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${move.nameKo}에 갇혔다!` });
+        pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${move.nameKo}에 ${move.flags?.includes('contact') ? '붙잡혔다' : '갇혔다'}!` });
       }
       if (move.slug === 'smack-down' || move.slug === 'thousand-arrows') {
         const wasUp = !isGrounded(db, battle, defSideName) || defSide.volatile.semiInvuln === 'sky';
@@ -4072,9 +4085,9 @@ function runEndOfTurn(db, battle, events) {
     // The place's own weather (Route 228's sandstorm) never runs out.
     if (battle.weather !== battle.baseWeather) battle.weatherTurns = Math.max(0, (battle.weatherTurns || 1) - 1);
     if (battle.weather !== battle.baseWeather && battle.weatherTurns === 0) {
-      const oldW = WEATHER_KO[battle.weather] || battle.weather;
+      const gone = WEATHER_OFF_KO[battle.weather] || '';
       battle.weather = null;
-      pushEvent(events, battle, { type: 'weather', value: null, text: `${withJosa(oldW, '이', '가')} 그쳤다.` });
+      pushEvent(events, battle, { type: 'weather', value: null, text: gone });
       if (battle.baseWeather) startBaseWeather(battle, events, true);
     }
   }
@@ -4258,7 +4271,7 @@ function runEndOfTurn(db, battle, events) {
       const gain = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / 16)));
       mon.hp += gain;
       pushEvent(events, battle, { type: 'heal', side: sn, value: gain, hp: mon.hp, maxHp: mon.maxHp,
-        text: '그래스필드로 체력을 회복했다!' });
+        text: `${withJosa(monLabel(mon, sn), '은', '는')} 그래스필드에서 체력을 회복했다!` });
     }
   }
   for (const sn of ['player', 'enemy']) {
@@ -4329,7 +4342,7 @@ function runEndOfTurn(db, battle, events) {
     for (const k of ['reflect', 'lightScreen', 'auroraVeil', 'mist', 'tailwind', 'safeguard']) {
       if (s[k] > 0) {
         s[k] -= 1;
-        if (s[k] === 0 && k === 'safeguard') pushEvent(events, battle, { type: 'text', side: sideName, text: `${withJosa(sideKo(sideName), '을', '를')} 감싸던 신비의 베일이 사라졌다!` });
+        if (s[k] === 0) pushEvent(events, battle, { type: 'text', side: sideName, text: SCREEN_OFF_KO[k](sideKo(sideName)) });
       }
     }
   }
@@ -4744,7 +4757,7 @@ function useEnemyItem(db, battle, itemSlug, events) {
     hp: enemy.hp,
     maxHp: enemy.maxHp,
     text: cured
-      ? `${monLabel(enemy, 'enemy')}의 체력과 상태이상이 회복되었다!`
+      ? `${monLabel(enemy, 'enemy')}의 체력과 상태 이상이 회복되었다!`
       : `${monLabel(enemy, 'enemy')}의 체력이 회복되었다!`,
   });
 }
@@ -5077,7 +5090,7 @@ function useBattleItem(db, battle, action, regionState, events) {
       });
     }
     if (curesStatus(item, mon.status)) {
-      const prev = STATUS_KO[mon.status] || mon.status;
+      const prev = mon.status;
       mon.status = null;
       mon.sleepTurns = 0;
       mon.toxCounter = 0;
@@ -5087,7 +5100,7 @@ function useBattleItem(db, battle, action, regionState, events) {
         value: null,
         hp: mon.hp,
         maxHp: mon.maxHp,
-        text: `${mon.nickname}의 ${prev} 상태가 회복되었다!`,
+        text: curedLine(mon.nickname, prev),
       });
     }
     if (!where.bench && (item.cures?.includes('all') || item.cures?.includes('confusion')) && battle.playerSide.volatile.confusion > 0) {

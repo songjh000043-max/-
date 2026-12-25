@@ -290,7 +290,7 @@ test('포자는 닿은 상대를 잠듦·마비·독으로, 포이즌힐은 독�
   expect(d.foe.volatile.typeOverride).toBeNull();
   d.use(0);
   expect(d.foe.volatile.typeOverride).toEqual(['water']);
-  expect(d.log.join()).toContain('변색으로 물 타입이 되었다!');
+  expect(d.log.join()).toContain('변색으로 물타입이 되었다!');
   d.log.length = 0;
   d.use(1);
   expect(d.log.join()).toContain('효과가 굉장했다!');
