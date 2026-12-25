@@ -11,7 +11,7 @@
  * counts as done (a save that came past before the place was there) waits like an `extraTrainers` entry.
  */
 import { hourNow } from './clock.mjs';
-import { configOf, regionOf } from './region.mjs';
+import { configOf, hasHM, regionOf, regionRule } from './region.mjs';
 
 /** Tables of the restaurant near Lake Valor: five pairs a day. */
 const SEATS = Object.freeze({ restaurant: 5 });
@@ -50,7 +50,7 @@ export function recordTrainerWin(rs, trainer, tier = 0) {
 export function isAround(rs, trainer, now = Date.now(), db = null) {
   const dev = rs?.devMode === true;
   const { hours, days, after, seeker } = trainer;
-  if (!dev && [trainer.hm || []].flat().some((hm) => !rs?.hms?.includes(hm))) return false;
+  if (!dev && [trainer.hm || []].flat().some((hm) => !hasHM(rs, hm, db))) return false;
   if (hours) {
     const [from, to] = hours;
     const h = hourNow();
@@ -192,8 +192,11 @@ export const LEAGUE_ROOMS = Object.freeze([...leagueRooms()]);
 
 /** The League opens again for a Champion with nothing left to settle in it. */
 export const canStartLeague = (rs, db = null) => rs?.championCleared === true && leagueRooms(db).every((id) => done(rs, id));
-/** Stronger teams once `config.leagueStrongerAfter` is over. */
-export const isLeagueStronger = (rs, db = null) => done(rs, configOf(db).leagueStrongerAfter);
+/** Stronger teams once `config.leagueStrongerAfter` is over: a stage, or a rule of the region (`regionRule`). */
+export function isLeagueStronger(rs, db = null) {
+  const { leagueStrongerAfter: after } = configOf(db);
+  return done(rs, after) || regionRule(db, rs, after);
+}
 
 /** The room the player stands in: `{ stage, trainer, step, last }`. */
 export function leagueRoom(db, rs) {

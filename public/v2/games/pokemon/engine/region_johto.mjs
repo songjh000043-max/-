@@ -1,0 +1,102 @@
+/**
+ * What only this region needs from the engine: its own corner of the save (`rs.johto`), the choice of the feather, the phone
+ * numbers of the Gym Leaders, the roads the two beasts run on and the rules its data asks for by name. region.mjs hands these
+ * out by the id of the region; nothing here runs for another one. A leaf: no imports, no DOM.
+ */
+
+const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))] : []);
+
+/** The two Pokémon of the covers: `cover` = the one whose feather was chosen, met first. */
+export const COVERS = Object.freeze(['250', '249']);
+
+/** Always a new, detached object; safe with missing or broken values. */
+export function normalizeJohto(raw) {
+  const src = isObject(raw) ? raw : {};
+  return {
+    cover: COVERS.includes(String(src.cover)) ? String(src.cover) : null,
+    gear: { map: src.gear?.map === true, radio: src.gear?.radio === true },
+    suicuneSeen: strings(src.suicuneSeen),
+  };
+}
+
+const stateOf = (rs) => {
+  rs.johto = normalizeJohto(rs.johto);
+  return rs.johto;
+};
+
+/** What a story choice may write (`choices[].set.path`), once and for all. */
+const choices = Object.freeze({
+  'johto.cover': (rs, value) => {
+    const state = stateOf(rs);
+    if (state.cover || !COVERS.includes(String(value))) return false;
+    state.cover = String(value);
+    return true;
+  },
+});
+
+/** `stage.onClear: 'name:argument'`. */
+const onClear = Object.freeze({
+  /** A Gym Leader hands over the phone number (the id of the badge). */
+  phoneNumber: (db, rs, badgeId) => {
+    if (!db?.rules?.badges?.some((b) => b.id === badgeId)) return;
+    rs.rematch = { stamps: {}, wins: {}, ...(isObject(rs.rematch) ? rs.rematch : {}) };
+    rs.rematch.phones = strings([...strings(rs.rematch.phones), badgeId]);
+  },
+  /** A move for the field is taught for good (`fieldMove:headbutt`). It is no hidden move, so `rs.hms` never lists it. */
+  fieldMove: (db, rs, moveId) => {
+    if (db?.moves?.[moveId]) rs.fieldMoves = strings([...strings(rs.fieldMoves), moveId]);
+  },
+  /** Suicune was seen here, in the order of the sightings. */
+  suicuneSeen: (db, rs, _, stage) => {
+    const state = stateOf(rs);
+    state.suicuneSeen = strings([...state.suicuneSeen, stage.id]);
+  },
+});
+
+/** All eight Gym Leaders beaten once more (`rs.rematch.wins`, by the id of the leader). */
+export function johtoLeadersCleared(db, rs) {
+  const leaders = (db?.rules?.badges || []).map((b) => b.leaderId);
+  return leaders.length > 0 && leaders.every((id) => Number(rs?.rematch?.wins?.[id]) > 0);
+}
+
+/**
+ * Every event of the Pokéathlon above its basic record (`rs.pokeathlon.records[event]`, best first or not).
+ * False as long as the region has no events (`db.pokeathlon.events = [{ id, base, trophy }]`): a lower number is the better one where `trophy < base`.
+ */
+export function athlonRecords(db, rs) {
+  const events = db?.pokeathlon?.events;
+  if (!Array.isArray(events) || !events.length) return false;
+  return events.every(({ id, base, trophy }) => {
+    const own = [rs?.pokeathlon?.records?.[id]].flat().filter(Number.isFinite);
+    return own.some((n) => (trophy < base ? n < base : n > base));
+  });
+}
+
+/** Conditions the data names (`config.leagueStrongerAfter`, `config.cardStars[].rule`). */
+const rules = Object.freeze({ johtoLeadersCleared, rematchAll: johtoLeadersCleared, athlonRecords });
+
+/** Pictures for `assetOf` that `config.assets` does not list. */
+const assets = Object.freeze({
+  headMale: 'ui/johto/head_male.png',
+  headFemale: 'ui/johto/head_female.png',
+  roam243: 'ui/johto/roam_raikou.png',
+  roam244: 'ui/johto/roam_entei.png',
+});
+
+/**
+ * Roaming Pokémon that are somewhere (engine/roam.mjs): the roads and their neighbours, by number. `sameMapRate` = met this often on
+ * the same road, `jumpRate` = off to any road, `fleeRate` = away at the end of a turn. `config.roam` may change any of it.
+ */
+const roam = Object.freeze({
+  sameMapRate: 0.5,
+  jumpRate: 0.0625,
+  fleeRate: 0.35,
+  fleeKo: '도망쳐 버렸다!',
+  roamMaps: Object.freeze({
+    29: [30, 46], 30: [29, 31], 31: [30, 32, 36], 32: [31, 33, 36], 33: [32, 34], 34: [33, 35], 35: [34, 36], 36: [31, 32, 37],
+    37: [36, 38, 42], 38: [37, 39, 42], 39: [38], 42: [37, 38, 43, 44], 43: [42, 44], 44: [42, 43, 46], 45: [44, 46], 46: [29, 45],
+  }),
+});
+
+export default Object.freeze({ choices, onClear, rules, assets, roam });

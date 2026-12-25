@@ -3,7 +3,7 @@
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
 import { createMon, learnOrReplaceMove } from './pokemon.mjs';
-import { dexOrderOf } from './region.mjs';
+import { dexOrderOf, otherHomeKo } from './region.mjs';
 
 /** Handed over once, on the first visit to the Meister. */
 export const MEISTER_GIFT = Object.freeze([{ slug: 'rare-candy', qty: 3 }, { slug: 'luxury-ball', qty: 5 }]);
@@ -82,7 +82,7 @@ export function nextDexTargets(db, rs, linesOf, n = 3) {
   all.forEach((key, order) => {
     const sp = db.pokedex.species[key];
     if (!sp || caught.has(key)) return;
-    if (db.pokedex.otherRegionKo?.[key]) return; // lives in another region
+    if (otherHomeKo(db, key)) return; // lives in another region
     const lines = linesOf(key).filter((line) => line !== '미발견');
     if (!lines.length) return;
     const wild = lines.find((line) => line.startsWith('야생 · '));

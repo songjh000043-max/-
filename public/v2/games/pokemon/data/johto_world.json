@@ -115,7 +115,6 @@
   "jh02_violet_city": "violet",
   "jh02_violet_gym": "violet",
   "jh02_togepi_egg": "violet",
-  "jh03_route_32": "route32_center",
   "jh03_azalea_town": "azalea",
   "jh03_azalea_gym": "azalea",
   "jh03_azalea_rival": "azalea",
@@ -151,15 +150,2395 @@
   "jpg_gs_ball": "azalea",
   "jpg_silver_league": "league"
  },
- "towns": [],
- "gates": {},
- "hmPaths": {},
- "hmUseKo": {},
+ "towns": [
+  {
+   "id": "new_bark",
+   "nameKo": "연두마을",
+   "subtitleKo": "새로운 바람이 불어오는 마을",
+   "mapId": "NEW_BARK_TOWN",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": false,
+   "facilities": [
+    "mom",
+    "lab"
+   ],
+   "stageIds": [
+    "jh01_home_intro",
+    "jh01_elm_lab",
+    "jh01_lab_theft",
+    "jh10_master_ball",
+    "jpg_home",
+    "jpg_oak_silver"
+   ]
+  },
+  {
+   "id": "cherrygrove",
+   "nameKo": "무궁시티",
+   "subtitleKo": "바다 내음과 꽃향기의 도시",
+   "mapId": "CHERRYGROVE_CITY",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "jh01_cherrygrove",
+    "jh01_cherrygrove_rival"
+   ]
+  },
+  {
+   "id": "violet",
+   "nameKo": "도라지시티",
+   "subtitleKo": "옛 정취가 남은 도시",
+   "mapId": "VIOLET_CITY",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "primo"
+   ],
+   "stageIds": [
+    "jh02_violet_city",
+    "jh02_violet_gym",
+    "jh02_togepi_egg"
+   ]
+  },
+  {
+   "id": "azalea",
+   "nameKo": "고동마을",
+   "subtitleKo": "사람과 야돈이 함께 사는 마을",
+   "mapId": "AZALEA_TOWN",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "kurt",
+    "charcoal"
+   ],
+   "stageIds": [
+    "jh03_azalea_town",
+    "jh03_azalea_gym",
+    "jh03_azalea_rival",
+    "jpg_gs_ball"
+   ]
+  },
+  {
+   "id": "goldenrod",
+   "nameKo": "금빛시티",
+   "subtitleKo": "성도에서 가장 번화한 도시",
+   "mapId": "GOLDENROD_CITY",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "dept_store",
+    "game_corner",
+    "radio_tower",
+    "flower",
+    "bike",
+    "bill",
+    "dojo",
+    "massage"
+   ],
+   "stageIds": [
+    "jh04_goldenrod_city",
+    "jh04_goldenrod_gym",
+    "jh04_flower_shop",
+    "jpg_dojo"
+   ]
+  },
+  {
+   "id": "ecruteak",
+   "nameKo": "인주시티",
+   "subtitleKo": "전통이 살아 숨 쉬는 도시",
+   "mapId": "ECRUTEAK_CITY",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "dance",
+    "dowsing"
+   ],
+   "stageIds": [
+    "jh05_ecruteak_city",
+    "jh05_ecruteak_gym",
+    "jh10_kimono_girls"
+   ]
+  },
+  {
+   "id": "olivine",
+   "nameKo": "담청시티",
+   "subtitleKo": "바닷바람이 부는 항구 도시",
+   "mapId": "OLIVINE_CITY",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "fishing_guru"
+   ],
+   "stageIds": [
+    "jh06_olivine_city",
+    "jh06_olivine_gym"
+   ]
+  },
+  {
+   "id": "cianwood",
+   "nameKo": "진청시티",
+   "subtitleKo": "바다 건너 외딴 도시",
+   "mapId": "CIANWOOD_CITY",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "pharmacy",
+    "shuckle"
+   ],
+   "stageIds": [
+    "jh06_cianwood_city",
+    "jh06_cianwood_gym",
+    "jh06_eusine"
+   ]
+  },
+  {
+   "id": "mahogany",
+   "nameKo": "황토마을",
+   "subtitleKo": "닌자의 고향이라 불리는 마을",
+   "mapId": "MAHOGANY_TOWN",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "souvenir"
+   ],
+   "stageIds": [
+    "jh07_mahogany_town",
+    "jh07_mahogany_gym"
+   ]
+  },
+  {
+   "id": "blackthorn",
+   "nameKo": "검은먹시티",
+   "subtitleKo": "산에 둘러싸인 조용한 도시",
+   "mapId": "BLACKTHORN_CITY",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "move_tutor"
+   ],
+   "stageIds": [
+    "jh09_blackthorn_city",
+    "jh09_blackthorn_gym"
+   ]
+  },
+  {
+   "id": "route32_center",
+   "nameKo": "32번도로 길목",
+   "subtitleKo": "연결동굴로 가는 길목의 쉼터",
+   "mapId": "ROUTE_32",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "jh03_route_32"
+   ],
+   "roadStageId": "jh03_route_32"
+  },
+  {
+   "id": "safari_gate",
+   "nameKo": "사파리존 게이트",
+   "subtitleKo": "사파리존으로 들어가는 관문",
+   "mapId": "SAFARI_ZONE_GATE",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "safari"
+   ],
+   "stageIds": [
+    "jrt_safari_gate"
+   ]
+  },
+  {
+   "id": "frontier",
+   "nameKo": "배틀프런티어",
+   "subtitleKo": "강한 트레이너가 모이는 곳",
+   "mapId": "BATTLE_FRONTIER",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "frontier",
+    "bp_exchange"
+   ],
+   "stageIds": [
+    "jpg_battle_frontier"
+   ]
+  },
+  {
+   "id": "mt_silver",
+   "nameKo": "은빛산 기슭",
+   "subtitleKo": "은빛산으로 오르기 전의 쉼터",
+   "mapId": "MT_SILVER",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "jpg_mt_silver"
+   ]
+  },
+  {
+   "id": "league",
+   "nameKo": "석영고원",
+   "subtitleKo": "포켓몬리그가 열리는 곳",
+   "mapId": "INDIGO_PLATEAU",
+   "mapImage": "maps/johto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "jh11_indigo_plateau",
+    "jh12_e4_will",
+    "jh12_e4_koga",
+    "jh12_e4_bruno",
+    "jh12_e4_karen",
+    "jh12_champion_lance",
+    "jpg_league_rematch",
+    "jpg_silver_league"
+   ]
+  }
+ ],
+ "gates": {
+  "jh01_home_intro": [
+   {
+    "to": "jh01_route_29",
+    "labelKo": "29번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh01_elm_lab",
+     "lockReasonKo": "공박사의 연구소에 들르면 열려요"
+    }
+   },
+   {
+    "to": "jh11_route_27",
+    "labelKo": "27번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh10_cover_legend",
+     "lockReasonKo": "전설의 포켓몬을 만나고 오면 열려요",
+     "requireHm": "surf",
+     "hmPath": "new_bark_sea"
+    }
+   },
+   {
+    "to": "jh01_elm_lab",
+    "labelKo": "공박사 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh01_home_intro",
+    "until": "jh01_elm_lab"
+   },
+   {
+    "to": "jh01_lab_theft",
+    "labelKo": "공박사 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh01_cherrygrove_rival",
+    "until": "jh01_lab_theft"
+   },
+   {
+    "to": "jh10_master_ball",
+    "labelKo": "공박사 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh09_dragons_den",
+    "until": "jh10_master_ball"
+   },
+   {
+    "to": "jpg_home",
+    "labelKo": "우리 집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh12_champion_lance",
+    "until": "jpg_home"
+   },
+   {
+    "to": "jpg_oak_silver",
+    "labelKo": "공박사 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_league_rematch",
+    "until": "jpg_oak_silver"
+   }
+  ],
+  "jh01_elm_lab": [
+   {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh01_route_29": [
+   {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh01_cherrygrove",
+    "labelKo": "무궁시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_route_46",
+    "labelKo": "46번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh01_catch_lesson",
+     "lockReasonKo": "포켓몬 잡는 법을 배우면 열려요"
+    }
+   },
+   {
+    "to": "jh01_catch_lesson",
+    "labelKo": "29번도로 풀숲",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh01_lab_theft",
+    "until": "jh01_catch_lesson"
+   }
+  ],
+  "jh01_cherrygrove": [
+   {
+    "to": "jh01_route_29",
+    "labelKo": "29번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh02_route_30",
+    "labelKo": "30번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh01_cherrygrove_rival",
+    "labelKo": "무궁시티 출구",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh01_mr_pokemon",
+    "until": "jh01_cherrygrove_rival"
+   }
+  ],
+  "jh01_mr_pokemon": [
+   {
+    "to": "jh02_route_30",
+    "labelKo": "30번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh01_cherrygrove_rival": [
+   {
+    "to": "jh01_cherrygrove",
+    "labelKo": "무궁시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh01_lab_theft": [
+   {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh01_catch_lesson": [
+   {
+    "to": "jh01_route_29",
+    "labelKo": "29번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh02_route_30": [
+   {
+    "to": "jh01_cherrygrove",
+    "labelKo": "무궁시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh02_route_31",
+    "labelKo": "31번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "jh01_mr_pokemon",
+    "labelKo": "포켓몬 할아버지의 집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh01_cherrygrove",
+    "until": "jh01_mr_pokemon"
+   }
+  ],
+  "jh02_route_31": [
+   {
+    "to": "jh02_route_30",
+    "labelKo": "30번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh02_violet_city",
+    "labelKo": "도라지시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "jrt_dark_cave_west",
+    "labelKo": "어둠의 동굴",
+    "direction": "east",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "jh02_violet_city": [
+   {
+    "to": "jh02_route_31",
+    "labelKo": "31번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh02_sprout_tower",
+    "labelKo": "모다피의 탑",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh03_route_32",
+    "labelKo": "32번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh02_togepi_egg",
+     "lockReasonKo": "포켓몬센터 옆 조수를 만나면 열려요"
+    }
+   },
+   {
+    "to": "jh05_route_36",
+    "labelKo": "36번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh05_route_36",
+     "lockReasonKo": "길을 막은 나무를 비키게 하면 열려요"
+    }
+   },
+   {
+    "to": "jh02_violet_gym",
+    "labelKo": "도라지시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh02_sprout_tower",
+    "until": "jh02_violet_gym"
+   },
+   {
+    "to": "jh02_togepi_egg",
+    "labelKo": "포켓몬센터 앞",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh02_violet_gym",
+    "until": "jh02_togepi_egg"
+   }
+  ],
+  "jh02_sprout_tower": [
+   {
+    "to": "jh02_violet_city",
+    "labelKo": "도라지시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "jh02_violet_gym": [
+   {
+    "to": "jh02_violet_city",
+    "labelKo": "도라지시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh02_togepi_egg": [
+   {
+    "to": "jh02_violet_city",
+    "labelKo": "도라지시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh03_route_32": [
+   {
+    "to": "jh02_violet_city",
+    "labelKo": "도라지시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_ruins_of_alph",
+    "labelKo": "알프의 유적",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh03_union_cave",
+    "labelKo": "연결동굴",
+    "direction": "south",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh03_union_cave": [
+   {
+    "to": "jrt_ruins_of_alph",
+    "labelKo": "알프의 유적",
+    "direction": "north",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "ruins_water"
+    }
+   },
+   {
+    "to": "jh03_route_32",
+    "labelKo": "32번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh03_route_33",
+    "labelKo": "33번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh03_route_33": [
+   {
+    "to": "jh03_union_cave",
+    "labelKo": "연결동굴",
+    "direction": "north",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh03_azalea_town",
+    "labelKo": "고동마을",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh03_azalea_town": [
+   {
+    "to": "jh03_route_33",
+    "labelKo": "33번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh03_slowpoke_well",
+    "labelKo": "야돈우물",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh04_ilex_forest",
+    "labelKo": "너도밤나무숲",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "jh03_azalea_rival",
+     "lockReasonKo": "고동마을의 볼일을 마치면 열려요"
+    }
+   },
+   {
+    "to": "jh03_azalea_gym",
+    "labelKo": "고동마을 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh03_slowpoke_well",
+    "until": "jh03_azalea_gym"
+   },
+   {
+    "to": "jh03_azalea_rival",
+    "labelKo": "너도밤나무숲 입구",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh03_azalea_gym",
+    "until": "jh03_azalea_rival"
+   },
+   {
+    "to": "jpg_gs_ball",
+    "labelKo": "강집의 집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_second_legend",
+    "until": "jpg_gs_ball"
+   }
+  ],
+  "jh03_slowpoke_well": [
+   {
+    "to": "jh03_azalea_town",
+    "labelKo": "고동마을",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "jh03_azalea_gym": [
+   {
+    "to": "jh03_azalea_town",
+    "labelKo": "고동마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh03_azalea_rival": [
+   {
+    "to": "jh03_azalea_town",
+    "labelKo": "고동마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh04_ilex_forest": [
+   {
+    "to": "jh03_azalea_town",
+    "labelKo": "고동마을",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh04_route_34",
+    "labelKo": "34번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireHm": "cut",
+     "hmPath": "ilex_tree"
+    }
+   },
+   {
+    "to": "jpg_celebi",
+    "labelKo": "숲의 사당",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_gs_ball",
+    "until": "jpg_celebi"
+   }
+  ],
+  "jh04_route_34": [
+   {
+    "to": "jh04_ilex_forest",
+    "labelKo": "너도밤나무숲",
+    "direction": "south",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh04_goldenrod_city",
+    "labelKo": "금빛시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh04_goldenrod_city": [
+   {
+    "to": "jh04_route_34",
+    "labelKo": "34번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_goldenrod_tunnel",
+    "labelKo": "금빛지하통로",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh08_radio_tower",
+    "labelKo": "라디오타워",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh05_route_35",
+    "labelKo": "35번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh04_flower_shop",
+     "lockReasonKo": "금빛시티 꽃집에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "jh04_goldenrod_gym",
+    "labelKo": "금빛시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh04_goldenrod_city",
+    "until": "jh04_goldenrod_gym"
+   },
+   {
+    "to": "jh04_flower_shop",
+    "labelKo": "꽃집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh04_goldenrod_gym",
+    "until": "jh04_flower_shop"
+   },
+   {
+    "to": "jpg_dojo",
+    "labelKo": "격투도장",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_home",
+    "until": "jpg_dojo"
+   }
+  ],
+  "jh04_goldenrod_gym": [
+   {
+    "to": "jh04_goldenrod_city",
+    "labelKo": "금빛시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh04_flower_shop": [
+   {
+    "to": "jh04_goldenrod_city",
+    "labelKo": "금빛시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh05_route_35": [
+   {
+    "to": "jh04_goldenrod_city",
+    "labelKo": "금빛시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh05_national_park",
+    "labelKo": "자연공원",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "jrt_pokeathlon",
+    "labelKo": "포켓슬론돔",
+    "direction": "northwest",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "jh05_route_36",
+    "labelKo": "36번도로",
+    "direction": "northeast",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireHm": "cut",
+     "hmPath": "route_35_tree",
+     "requireItem": "squirt-bottle"
+    }
+   }
+  ],
+  "jh05_national_park": [
+   {
+    "to": "jh05_route_35",
+    "labelKo": "35번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_pokeathlon",
+    "labelKo": "포켓슬론돔",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh05_route_36",
+    "labelKo": "36번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireItem": "squirt-bottle"
+    }
+   }
+  ],
+  "jh05_route_36": [
+   {
+    "to": "jh02_violet_city",
+    "labelKo": "도라지시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_ruins_of_alph",
+    "labelKo": "알프의 유적",
+    "direction": "south",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh05_route_35",
+    "labelKo": "35번도로",
+    "direction": "southwest",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_35_tree"
+    }
+   },
+   {
+    "to": "jh05_national_park",
+    "labelKo": "자연공원",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh05_route_37",
+    "labelKo": "37번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh05_route_37": [
+   {
+    "to": "jh05_route_36",
+    "labelKo": "36번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh05_ecruteak_city": [
+   {
+    "to": "jh05_route_37",
+    "labelKo": "37번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh05_burned_tower",
+    "labelKo": "불탄탑",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "jh05_ecruteak_city",
+     "lockReasonKo": "무도장에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "jrt_bell_tower",
+    "labelKo": "방울탑",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "jh08_radio_tower_top",
+     "lockReasonKo": "라디오타워 사건을 해결하면 열려요"
+    }
+   },
+   {
+    "to": "jh06_route_38",
+    "labelKo": "38번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh05_ecruteak_gym",
+     "lockReasonKo": "인주시티 체육관에서 이기면 열려요"
+    }
+   },
+   {
+    "to": "jh07_route_42",
+    "labelKo": "42번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh05_ecruteak_gym",
+     "lockReasonKo": "인주시티 체육관에서 이기면 열려요"
+    }
+   },
+   {
+    "to": "jh05_ecruteak_gym",
+    "labelKo": "인주시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh05_burned_tower",
+    "until": "jh05_ecruteak_gym"
+   },
+   {
+    "to": "jh10_kimono_girls",
+    "labelKo": "무도장",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh10_master_ball",
+    "until": "jh10_kimono_girls"
+   }
+  ],
+  "jh05_burned_tower": [
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jpg_suicune",
+    "labelKo": "불탄탑 지하",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_suicune_lake",
+    "until": "jpg_suicune"
+   }
+  ],
+  "jh05_ecruteak_gym": [
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh06_route_38": [
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh06_route_39",
+    "labelKo": "39번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh06_route_39": [
+   {
+    "to": "jh06_route_38",
+    "labelKo": "38번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh06_olivine_city",
+    "labelKo": "담청시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh06_olivine_city": [
+   {
+    "to": "jh06_route_39",
+    "labelKo": "39번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh06_lighthouse",
+    "labelKo": "담청등대",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh06_route_40",
+    "labelKo": "40번수로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh06_lighthouse",
+     "lockReasonKo": "담청등대 꼭대기에 다녀오면 열려요",
+     "requireHm": "surf",
+     "hmPath": "olivine_sea"
+    }
+   },
+   {
+    "to": "jh06_olivine_gym",
+    "labelKo": "담청시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh06_lighthouse_cure",
+    "until": "jh06_olivine_gym"
+   }
+  ],
+  "jh06_lighthouse": [
+   {
+    "to": "jh06_olivine_city",
+    "labelKo": "담청시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh06_lighthouse_cure",
+    "labelKo": "등대 꼭대기",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh06_eusine",
+    "until": "jh06_lighthouse_cure"
+   }
+  ],
+  "jh06_route_40": [
+   {
+    "to": "jh06_olivine_city",
+    "labelKo": "담청시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jpg_battle_frontier",
+    "labelKo": "배틀프런티어",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "jpg_home",
+     "lockReasonKo": "포켓몬리그 챔피언이 되어 집에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "jh06_route_41",
+    "labelKo": "41번수로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh06_route_41": [
+   {
+    "to": "jh06_route_40",
+    "labelKo": "40번수로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_whirl_islands",
+    "labelKo": "소용돌이섬",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "whirlpool",
+     "hmPath": "whirl_islands"
+    }
+   },
+   {
+    "to": "jh06_cianwood_city",
+    "labelKo": "진청시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh06_cianwood_city": [
+   {
+    "to": "jh06_route_41",
+    "labelKo": "41번수로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_route_47",
+    "labelKo": "47번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh06_olivine_gym",
+     "lockReasonKo": "담청시티 체육관에서 이기면 열려요"
+    }
+   },
+   {
+    "to": "jh06_cianwood_gym",
+    "labelKo": "진청시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh06_cianwood_city",
+    "until": "jh06_cianwood_gym"
+   },
+   {
+    "to": "jh06_eusine",
+    "labelKo": "진청시티 바닷가",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh06_cianwood_gym",
+    "until": "jh06_eusine"
+   }
+  ],
+  "jh06_cianwood_gym": [
+   {
+    "to": "jh06_cianwood_city",
+    "labelKo": "진청시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh06_eusine": [
+   {
+    "to": "jh06_cianwood_city",
+    "labelKo": "진청시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh06_lighthouse_cure": [
+   {
+    "to": "jh06_lighthouse",
+    "labelKo": "담청등대",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh06_olivine_gym": [
+   {
+    "to": "jh06_olivine_city",
+    "labelKo": "담청시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh07_route_42": [
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_mt_mortar",
+    "labelKo": "절구산",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh07_mahogany_town",
+    "labelKo": "황토마을",
+    "direction": "east",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireStageCleared": "jh06_olivine_gym",
+     "lockReasonKo": "담청시티 체육관에서 이기면 열려요",
+     "requireHm": "surf",
+     "hmPath": "route_42_lake"
+    }
+   }
+  ],
+  "jh07_mahogany_town": [
+   {
+    "to": "jh07_route_42",
+    "labelKo": "42번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "route_42_lake"
+    }
+   },
+   {
+    "to": "jh07_route_43",
+    "labelKo": "43번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh07_rocket_hideout",
+    "labelKo": "로켓단아지트",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "jh07_lake_of_rage",
+     "lockReasonKo": "분노의 호수에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "jh09_route_44",
+    "labelKo": "44번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh08_radio_tower_top",
+     "lockReasonKo": "라디오타워 사건을 해결하면 열려요"
+    }
+   },
+   {
+    "to": "jh07_mahogany_gym",
+    "labelKo": "황토마을 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh07_rocket_hideout",
+    "until": "jh07_mahogany_gym"
+   }
+  ],
+  "jh07_route_43": [
+   {
+    "to": "jh07_mahogany_town",
+    "labelKo": "황토마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh07_lake_of_rage",
+    "labelKo": "분노의 호수",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh07_lake_of_rage": [
+   {
+    "to": "jh07_route_43",
+    "labelKo": "43번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jpg_suicune_lake",
+    "labelKo": "호수 북쪽",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_suicune_47",
+    "until": "jpg_suicune_lake"
+   }
+  ],
+  "jh07_rocket_hideout": [
+   {
+    "to": "jh07_mahogany_town",
+    "labelKo": "황토마을",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "jh07_mahogany_gym": [
+   {
+    "to": "jh07_mahogany_town",
+    "labelKo": "황토마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh08_radio_tower": [
+   {
+    "to": "jh04_goldenrod_city",
+    "labelKo": "금빛시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh08_radio_tower_top",
+    "labelKo": "라디오타워 꼭대기",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh08_underground",
+    "until": "jh08_radio_tower_top"
+   },
+   {
+    "to": "jpg_second_feather",
+    "labelKo": "라디오타워 국장실",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_home",
+    "until": "jpg_second_feather"
+   }
+  ],
+  "jh08_underground": [
+   {
+    "to": "jrt_goldenrod_tunnel",
+    "labelKo": "금빛지하통로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh08_radio_tower_top": [
+   {
+    "to": "jh08_radio_tower",
+    "labelKo": "라디오타워",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh09_route_44": [
+   {
+    "to": "jh07_mahogany_town",
+    "labelKo": "황토마을",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh09_ice_path",
+    "labelKo": "얼음샛길",
+    "direction": "east",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh09_ice_path": [
+   {
+    "to": "jh09_route_44",
+    "labelKo": "44번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh09_blackthorn_city",
+    "labelKo": "검은먹시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireHm": "strength",
+     "hmPath": "ice_path_boulders"
+    }
+   }
+  ],
+  "jh09_blackthorn_city": [
+   {
+    "to": "jh09_ice_path",
+    "labelKo": "얼음샛길",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh09_dragons_den",
+    "labelKo": "용의 굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "jh09_blackthorn_gym",
+     "lockReasonKo": "이향에게 이기면 열려요",
+     "requireHm": "surf",
+     "hmPath": "dragons_den_water"
+    }
+   },
+   {
+    "to": "jrt_route_45",
+    "labelKo": "45번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh09_dragons_den",
+     "lockReasonKo": "용의 굴에서 배지를 받으면 열려요"
+    }
+   },
+   {
+    "to": "jh09_blackthorn_gym",
+    "labelKo": "검은먹시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh09_blackthorn_city",
+    "until": "jh09_blackthorn_gym"
+   }
+  ],
+  "jh09_blackthorn_gym": [
+   {
+    "to": "jh09_blackthorn_city",
+    "labelKo": "검은먹시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh09_dragons_den": [
+   {
+    "to": "jh09_blackthorn_city",
+    "labelKo": "검은먹시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jpg_dragons_den_tag",
+    "labelKo": "용의 굴 사당",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_dojo",
+    "until": "jpg_dragons_den_tag"
+   }
+  ],
+  "jh10_master_ball": [
+   {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh10_kimono_girls": [
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jh10_cover_legend": [
+   {
+    "to": "jrt_bell_tower",
+    "labelKo": "방울탑",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null,
+    "when": {
+     "path": "johto.cover",
+     "not": "249"
+    }
+   },
+   {
+    "to": "jrt_whirl_islands",
+    "labelKo": "소용돌이섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null,
+    "when": {
+     "path": "johto.cover",
+     "equals": "249"
+    }
+   }
+  ],
+  "jh11_route_27": [
+   {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_tohjo_falls",
+    "labelKo": "동성폭포",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh11_route_26",
+    "labelKo": "26번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireHm": "waterfall",
+     "hmPath": "tohjo_waterfall"
+    }
+   }
+  ],
+  "jh11_route_26": [
+   {
+    "to": "jh11_route_27",
+    "labelKo": "27번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "waterfall",
+     "hmPath": "tohjo_waterfall"
+    }
+   },
+   {
+    "to": "jh11_reception_gate",
+    "labelKo": "포켓몬리그 접수 게이트",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh11_reception_gate": [
+   {
+    "to": "jh11_route_26",
+    "labelKo": "26번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh11_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "north",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireBadgeCount": 8
+    }
+   },
+   {
+    "to": "jpg_route_28",
+    "labelKo": "28번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jpg_oak_silver",
+     "lockReasonKo": "오박사의 허락을 받으면 열려요"
+    }
+   }
+  ],
+  "jh11_victory_road": [
+   {
+    "to": "jh11_reception_gate",
+    "labelKo": "포켓몬리그 접수 게이트",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh11_indigo_plateau",
+    "labelKo": "석영고원",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "jh11_indigo_plateau": [
+   {
+    "to": "jh11_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "south",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh12_e4_will",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh11_indigo_plateau",
+    "until": "jh12_e4_will"
+   },
+   {
+    "to": "jpg_league_rematch",
+    "labelKo": "포켓몬리그 재도전",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_dojo",
+    "until": "jpg_league_rematch"
+   },
+   {
+    "to": "jpg_silver_league",
+    "labelKo": "포켓몬리그 로비",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_dragons_den_tag",
+    "until": "jpg_silver_league"
+   }
+  ],
+  "jh12_e4_will": [
+   {
+    "to": "jh11_indigo_plateau",
+    "labelKo": "석영고원",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_home": [
+   {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_dojo": [
+   {
+    "to": "jh04_goldenrod_city",
+    "labelKo": "금빛시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_league_rematch": [
+   {
+    "to": "jh11_indigo_plateau",
+    "labelKo": "석영고원",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_oak_silver": [
+   {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_route_28": [
+   {
+    "to": "jh11_reception_gate",
+    "labelKo": "포켓몬리그 접수 게이트",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jpg_mt_silver",
+    "labelKo": "은빛산 기슭",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "jpg_mt_silver": [
+   {
+    "to": "jpg_route_28",
+    "labelKo": "28번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jpg_mt_silver_cave",
+    "labelKo": "은빛산동굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "rock-climb",
+     "hmPath": "mt_silver_cliff"
+    }
+   }
+  ],
+  "jpg_mt_silver_cave": [
+   {
+    "to": "jpg_mt_silver",
+    "labelKo": "은빛산 기슭",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jpg_red",
+    "labelKo": "은빛산 정상",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_mt_silver_cave",
+    "until": "jpg_red"
+   }
+  ],
+  "jpg_red": [
+   {
+    "to": "jpg_mt_silver_cave",
+    "labelKo": "은빛산동굴",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jrt_ruins_of_alph": [
+   {
+    "to": "jh03_route_32",
+    "labelKo": "32번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh05_route_36",
+    "labelKo": "36번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "jh05_route_36",
+     "lockReasonKo": "길을 막은 나무를 비키게 하면 열려요"
+    }
+   },
+   {
+    "to": "jh03_union_cave",
+    "labelKo": "연결동굴",
+    "direction": "south",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "ruins_water"
+    }
+   }
+  ],
+  "jrt_goldenrod_tunnel": [
+   {
+    "to": "jh04_goldenrod_city",
+    "labelKo": "금빛시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh08_underground",
+    "labelKo": "지하통로 안쪽",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh08_radio_tower",
+    "until": "jh08_underground"
+   }
+  ],
+  "jrt_pokeathlon": [
+   {
+    "to": "jh05_route_35",
+    "labelKo": "35번도로",
+    "direction": "southeast",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh05_national_park",
+    "labelKo": "자연공원",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "jrt_mt_mortar": [
+   {
+    "to": "jh07_route_42",
+    "labelKo": "42번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "jrt_dark_cave_west": [
+   {
+    "to": "jh02_route_31",
+    "labelKo": "31번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_route_46",
+    "labelKo": "46번도로",
+    "direction": "southeast",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_dark_cave_east",
+    "labelKo": "어둠의 동굴",
+    "direction": "northeast",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "dark_cave_water"
+    }
+   }
+  ],
+  "jrt_dark_cave_east": [
+   {
+    "to": "jrt_dark_cave_west",
+    "labelKo": "어둠의 동굴",
+    "direction": "southwest",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "dark_cave_water"
+    }
+   },
+   {
+    "to": "jrt_route_45",
+    "labelKo": "45번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "jrt_route_45": [
+   {
+    "to": "jrt_dark_cave_east",
+    "labelKo": "어둠의 동굴",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "jh09_blackthorn_city",
+    "labelKo": "검은먹시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_route_46",
+    "labelKo": "46번도로",
+    "direction": "southwest",
+    "kind": "route",
+    "unlock": null,
+    "oneWay": true
+   }
+  ],
+  "jrt_route_46": [
+   {
+    "to": "jh01_route_29",
+    "labelKo": "29번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_dark_cave_west",
+    "labelKo": "어둠의 동굴",
+    "direction": "northwest",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "jrt_bell_tower": [
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jh10_cover_legend",
+    "labelKo": "방울탑 꼭대기",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh10_kimono_girls",
+    "until": "jh10_cover_legend",
+    "when": {
+     "path": "johto.cover",
+     "not": "249"
+    }
+   },
+   {
+    "to": "jpg_second_legend",
+    "labelKo": "방울탑 꼭대기",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_second_feather",
+    "until": "jpg_second_legend",
+    "when": {
+     "path": "johto.cover",
+     "equals": "249"
+    }
+   }
+  ],
+  "jrt_whirl_islands": [
+   {
+    "to": "jh06_route_41",
+    "labelKo": "41번수로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jh10_cover_legend",
+    "labelKo": "소용돌이섬 깊은 곳",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh10_kimono_girls",
+    "until": "jh10_cover_legend",
+    "when": {
+     "path": "johto.cover",
+     "equals": "249"
+    }
+   },
+   {
+    "to": "jpg_second_legend",
+    "labelKo": "소용돌이섬 깊은 곳",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_second_feather",
+    "until": "jpg_second_legend",
+    "when": {
+     "path": "johto.cover",
+     "not": "249"
+    }
+   }
+  ],
+  "jrt_route_47": [
+   {
+    "to": "jh06_cianwood_city",
+    "labelKo": "진청시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_route_48",
+    "labelKo": "48번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jpg_suicune_47",
+    "labelKo": "절벽 끝",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_home",
+    "until": "jpg_suicune_47"
+   }
+  ],
+  "jrt_route_48": [
+   {
+    "to": "jrt_route_47",
+    "labelKo": "47번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jrt_safari_gate",
+    "labelKo": "사파리존 게이트",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "jrt_safari_gate": [
+   {
+    "to": "jrt_route_48",
+    "labelKo": "48번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "jrt_tohjo_falls": [
+   {
+    "to": "jh11_route_27",
+    "labelKo": "27번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "jpg_giovanni",
+    "labelKo": "폭포 뒤 숨은 방",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jpg_celebi",
+    "until": "jpg_giovanni"
+   }
+  ],
+  "jpg_battle_frontier": [
+   {
+    "to": "jh06_route_40",
+    "labelKo": "40번수로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "jpg_suicune_47": [
+   {
+    "to": "jrt_route_47",
+    "labelKo": "47번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_suicune_lake": [
+   {
+    "to": "jh07_lake_of_rage",
+    "labelKo": "분노의 호수",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_suicune": [
+   {
+    "to": "jh05_burned_tower",
+    "labelKo": "불탄탑",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_second_feather": [
+   {
+    "to": "jh08_radio_tower",
+    "labelKo": "라디오타워",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_second_legend": [
+   {
+    "to": "jrt_whirl_islands",
+    "labelKo": "소용돌이섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null,
+    "when": {
+     "path": "johto.cover",
+     "not": "249"
+    }
+   },
+   {
+    "to": "jrt_bell_tower",
+    "labelKo": "방울탑",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null,
+    "when": {
+     "path": "johto.cover",
+     "equals": "249"
+    }
+   }
+  ],
+  "jpg_gs_ball": [
+   {
+    "to": "jh03_azalea_town",
+    "labelKo": "고동마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_celebi": [
+   {
+    "to": "jh04_ilex_forest",
+    "labelKo": "너도밤나무숲",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_giovanni": [
+   {
+    "to": "jrt_tohjo_falls",
+    "labelKo": "동성폭포",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_dragons_den_tag": [
+   {
+    "to": "jh09_dragons_den",
+    "labelKo": "용의 굴",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "jpg_silver_league": [
+   {
+    "to": "jh11_indigo_plateau",
+    "labelKo": "석영고원",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ]
+ },
+ "hmPaths": {
+  "new_bark_sea": {
+   "hm": "surf",
+   "placeKo": "연두마을 동쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "dark_cave_water": {
+   "hm": "surf",
+   "placeKo": "어둠의 동굴 안쪽 물가",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "ruins_water": {
+   "hm": "surf",
+   "placeKo": "연결동굴에서 알프의 유적으로 가는 물길",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "ilex_tree": {
+   "hm": "cut",
+   "placeKo": "너도밤나무숲 사당 앞",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "route_35_tree": {
+   "hm": "cut",
+   "placeKo": "35번도로 북쪽 샛길",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "olivine_sea": {
+   "hm": "surf",
+   "placeKo": "담청시티 서쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "whirl_islands": {
+   "hm": "whirlpool",
+   "placeKo": "41번수로 소용돌이섬 앞",
+   "lockKo": "소용돌이가 막고 있어요. 바다회오리를 얻으면 지나갈 수 있어요",
+   "passKo": "바다회오리로 소용돌이를 넘었다!"
+  },
+  "route_42_lake": {
+   "hm": "surf",
+   "placeKo": "42번도로 호수",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "ice_path_boulders": {
+   "hm": "strength",
+   "placeKo": "얼음샛길 바위",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 큰 바위를 밀어냈다!"
+  },
+  "dragons_den_water": {
+   "hm": "surf",
+   "placeKo": "용의 굴 지하 호수",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "tohjo_waterfall": {
+   "hm": "waterfall",
+   "placeKo": "27번도로 동성폭포",
+   "lockKo": "폭포가 막고 있어요. 폭포오르기를 얻으면 오를 수 있어요",
+   "passKo": "폭포오르기로 폭포를 올랐다!"
+  },
+  "mt_silver_cliff": {
+   "hm": "rock-climb",
+   "placeKo": "은빛산동굴 절벽",
+   "lockKo": "절벽이 막고 있어요. 록클라임을 얻으면 오를 수 있어요",
+   "passKo": "록클라임으로 절벽을 올랐다!"
+  }
+ },
+ "hmUseKo": {
+  "rock-smash": "불탄탑의 바위를 부술",
+  "cut": "너도밤나무숲의 나무를 벨",
+  "strength": "얼음샛길의 바위를 밀어낼",
+  "surf": "담청시티 서쪽 바다를 건널",
+  "whirlpool": "소용돌이섬 앞 소용돌이를 넘을",
+  "waterfall": "동성폭포를 오를",
+  "rock-climb": "은빛산동굴의 절벽을 오를"
+ },
  "routeItems": {},
  "leads": [],
  "questItems": {},
  "gifts": [],
- "sceneOf": {},
+ "sceneOf": {
+  "jh01_elm_lab": "jh01_home_intro",
+  "jh01_mr_pokemon": "jh02_route_30",
+  "jh01_cherrygrove_rival": "jh01_cherrygrove",
+  "jh01_lab_theft": "jh01_home_intro",
+  "jh01_catch_lesson": "jh01_route_29",
+  "jh02_violet_gym": "jh02_violet_city",
+  "jh02_togepi_egg": "jh02_violet_city",
+  "jh03_azalea_gym": "jh03_azalea_town",
+  "jh03_azalea_rival": "jh03_azalea_town",
+  "jh04_goldenrod_gym": "jh04_goldenrod_city",
+  "jh04_flower_shop": "jh04_goldenrod_city",
+  "jh05_ecruteak_gym": "jh05_ecruteak_city",
+  "jh06_cianwood_gym": "jh06_cianwood_city",
+  "jh06_eusine": "jh06_cianwood_city",
+  "jh06_lighthouse_cure": "jh06_lighthouse",
+  "jh06_olivine_gym": "jh06_olivine_city",
+  "jh07_mahogany_gym": "jh07_mahogany_town",
+  "jh08_underground": "jrt_goldenrod_tunnel",
+  "jh08_radio_tower_top": "jh08_radio_tower",
+  "jh09_blackthorn_gym": "jh09_blackthorn_city",
+  "jh10_master_ball": "jh01_home_intro",
+  "jh10_kimono_girls": "jh05_ecruteak_city",
+  "jh10_cover_legend": "jrt_bell_tower",
+  "jh12_e4_will": "jh11_indigo_plateau",
+  "jh12_e4_koga": "jh11_indigo_plateau",
+  "jh12_e4_bruno": "jh11_indigo_plateau",
+  "jh12_e4_karen": "jh11_indigo_plateau",
+  "jh12_champion_lance": "jh11_indigo_plateau",
+  "jpg_home": "jh01_home_intro",
+  "jpg_dojo": "jh04_goldenrod_city",
+  "jpg_league_rematch": "jh11_indigo_plateau",
+  "jpg_oak_silver": "jh01_home_intro",
+  "jpg_red": "jpg_mt_silver_cave",
+  "jpg_suicune_47": "jrt_route_47",
+  "jpg_suicune_lake": "jh07_lake_of_rage",
+  "jpg_suicune": "jh05_burned_tower",
+  "jpg_second_feather": "jh08_radio_tower",
+  "jpg_second_legend": "jrt_whirl_islands",
+  "jpg_gs_ball": "jh03_azalea_town",
+  "jpg_celebi": "jh04_ilex_forest",
+  "jpg_giovanni": "jrt_tohjo_falls",
+  "jpg_dragons_den_tag": "jh09_dragons_den",
+  "jpg_silver_league": "jh11_indigo_plateau"
+ },
  "people": [],
  "berryFields": [],
  "apricornTrees": {},

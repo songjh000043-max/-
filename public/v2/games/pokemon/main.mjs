@@ -82,6 +82,8 @@ import {
   wildBlocked,
   settleBattleWin,
   settleLoss,
+  makeWildBoss,
+  settleChoice,
   settleRoamerTurn,
   sellItem,
   skipCurrentDialogues,
@@ -1984,11 +1986,7 @@ export async function mount(host, api) {
     if (summary.phase === 'wildBoss') {
       const wb = stage.wildBoss;
       if (!wb || leadLock(db, world(), rs, stage.id)) return;
-      const mon = createMon(db, wb.key, wb.level, {
-        originRegion: db.region.id,
-        metLocation: stage.locationKo || stage.nameKo,
-        metLevel: wb.level,
-      });
+      const mon = makeWildBoss(db, stage);
       if (!rs.pokedexSeen.includes(wb.key)) rs.pokedexSeen.push(wb.key);
       await startBattle({
         kind: 'wildBoss',
@@ -2039,6 +2037,7 @@ export async function mount(host, api) {
       renderCurrentView();
       return;
     }
+    settleChoice(db, rs, choice);
     const rawReply = typeof choice === 'object' ? choice.reply : null;
     const lines = (Array.isArray(rawReply) ? rawReply : rawReply != null ? [rawReply] : [])
       .filter((l) => (typeof l === 'string' ? l : l?.text));
@@ -2486,11 +2485,7 @@ export async function mount(host, api) {
           if (opts) battle = createBattle(db, { ...base, ...opts });
         } else if (summary.phase === 'wildBoss' && stage.wildBoss) {
           const wb = stage.wildBoss;
-          const mon = createMon(db, wb.key, wb.level, {
-            originRegion: db.region.id,
-            metLocation: stage.locationKo || stage.nameKo,
-            metLevel: wb.level,
-          });
+          const mon = makeWildBoss(db, stage);
           battle = createBattle(db, { ...base, kind: 'wildBoss', wildMon: mon, catchable: Boolean(wb.catchable) });
         }
         if (!battle) {
