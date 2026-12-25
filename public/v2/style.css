@@ -2857,6 +2857,13 @@ html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱�
  .active-study .study-type-image .img-answer-row>.img-row-side:not(.end){display:none}
  .active-study .study-type-image .img-answer-main{justify-content:flex-start;text-align:left}
  .active-study .study-type-image .img-answer{text-align:left;font-size:clamp(20px,calc(var(--study-fit-font,20px)*1.45),34px)}
+ /* 사진 없는 주관식 (user 2026-12-25 '가운데에 두기'): the question is centred, so its answer is too — the whole width under 정답, with 해설 at the end of that line */
+ .active-study .study-type-image.no-photo .img-answer-row,.active-study .study-type-image.no-photo .img-answer-row:has(.exp-drop){grid-template-columns:minmax(0,1fr)}
+ .active-study .study-type-image.no-photo .img-answer-row>:is(.img-answer-main,.img-row-side.end){grid-area:1/1}
+ .active-study .study-type-image.no-photo .img-answer-main{justify-content:center;text-align:center}
+ .active-study .study-type-image.no-photo .img-answer{flex:1 0 100%;text-align:center;text-wrap:balance}
+ .active-study .study-type-image.no-photo .img-row-side.end{align-self:start;justify-self:end}
+ .active-study .study-type-image.no-photo .img-answer-row:has(.exp-drop) .img-answer-main{padding-top:6px;row-gap:12px}
 }
 /* 폰에서는 단축키 표시가 필요 없음 (user 2026-12-19) */
 @media (hover:none),(max-width:850px){.active-study .study-key,.active-study .exp-key,.active-study .key-bind{display:none!important}}
