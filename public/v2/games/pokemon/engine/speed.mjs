@@ -22,6 +22,7 @@ import {
   canUsePokemonCenter,
   findWild,
   getBossBattle,
+  trainerScene,
   getMartStock,
   getStage,
   getStageGates,
@@ -301,7 +302,8 @@ function nextBattleOptions(db, rs, summary) {
     return found && wildBattleOpts(found, stage.id);
   }
   if (phase === 'trainer') {
-    return { ...base, kind: 'trainer', enemyTrainer: stage.trainers[rs.stageProgress.trainerIdx || 0] };
+    const enemyTrainer = stage.trainers[rs.stageProgress.trainerIdx || 0];
+    return { ...base, ...trainerScene(stage, enemyTrainer), kind: 'trainer', enemyTrainer };
   }
   if (phase === 'boss') {
     return getBossBattle(rs, summary);

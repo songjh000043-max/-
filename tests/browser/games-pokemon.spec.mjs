@@ -1327,7 +1327,10 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.evaluate(async () => {
     const debug = window.__pkDebug;
     const save = debug.getState();
-    const enemy = save.regions.sinnoh.activeBattle.enemySide.team[0];
+    const { team } = save.regions.sinnoh.activeBattle.enemySide;
+    // Whoever turned up (a wild Pokémon or a trainer of the road) has one Pokémon: the battle ends with one move.
+    team.length = 1;
+    const enemy = team[0];
     enemy.stats.spe = 1000;
     enemy.moves = [{ slug: 'nuzzle', pp: 20, maxPp: 20 }];
     await debug.setState(save);

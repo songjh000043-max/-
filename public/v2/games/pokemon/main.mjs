@@ -54,6 +54,7 @@ import {
   formatStoryText,
   getAskDefault,
   getBossBattle,
+  trainerScene,
   getMartStock,
   getTownMints,
   getOwnedRepels,
@@ -2169,13 +2170,12 @@ export async function mount(host, api) {
     rs.stageProgress.faced = idx;
     // On a road nobody stood there before; in a gym the trainer is on the stage already.
     const road = onRoad(stage);
-    if (road && !(await stepUp(tr, trainerLine(tr)))) return;
+    const scene = trainerScene(stage, tr);
+    if (road && !(await stepUp(tr, trainerLine(tr), scene))) return;
     await startBattle({
       kind: 'trainer',
       enemyTrainer: tr,
-      bg: stage.bg,
-      enemyGround: stage.enemyGround,
-      playerGround: stage.playerGround,
+      ...scene,
       stageId: stage.id,
     }, null, null, road ? challengeKo(tr) : '');
   }
@@ -2482,7 +2482,7 @@ export async function mount(host, api) {
           battle = createBattle(db, { ...base, ...wildBattleOpts(found, stage.id) });
         } else if (summary.phase === 'trainer') {
           const tr = stage.trainers?.[rs.stageProgress?.trainerIdx || 0];
-          if (tr) battle = createBattle(db, { ...base, kind: 'trainer', enemyTrainer: tr });
+          if (tr) battle = createBattle(db, { ...base, ...trainerScene(stage, tr), kind: 'trainer', enemyTrainer: tr });
         } else if (summary.phase === 'boss') {
           const opts = getBossBattle(rs, summary);
           if (opts) battle = createBattle(db, { ...base, ...opts });

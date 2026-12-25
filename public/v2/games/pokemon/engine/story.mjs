@@ -409,6 +409,12 @@ function isFirstRivalBattle(stage) {
   return stage?.type === 'starter';
 }
 
+/** Where a trainer of this stage stands: their own spot (a sailor's islet on a water route) or the stage's scene. */
+export const trainerScene = (stage, trainer) => {
+  const { bg, enemyGround, playerGround } = trainer?.bg ? trainer : stage;
+  return { bg, enemyGround, playerGround };
+};
+
 /** `createBattle` options of the rival / boss battle waiting on this stage. */
 export function getBossBattle(regionState, summary) {
   const { stage, rivalBattle } = summary;
@@ -2415,9 +2421,7 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
     kind: 'trainer',
     enemyTrainer: foe,
     regionState: rs,
-    bg: stage.bg,
-    enemyGround: stage.enemyGround,
-    playerGround: stage.playerGround,
+    ...trainerScene(stage, trainer),
     stageId,
     trainerIdx: idx,
     rematch: true,
