@@ -1,4 +1,4 @@
-/** 성도 그림: 새 PNG 291장, `sprite_metrics.json`의 새 줄, 타운맵 자료 60곳, `ui/assets.mjs`가 만드는 주소. 도감·도구 자료 없이 파일만 본다. */
+/** 성도 그림: 새 PNG 287장, `sprite_metrics.json`의 새 줄, 타운맵 자료 60곳, `ui/assets.mjs`가 만드는 주소. 마지막에 도감·도구 자료와 맞춰 본다. */
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -8,6 +8,8 @@ const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT
 const words = (text) => text.trim().split(/\s+/);
 
 const SPECIES = words('1 2 3 4 5 6 7 8 9 150 151 152 153 154 155 156 157 158 159 160 243 244 245 249 250 251');
+/** Were only trainers' species before; their plain pictures are older, the shiny ones came with this region. */
+const RAISED = words('328 329 330');
 const FRONTS = [...SPECIES, '3_female', '154_female'];
 const TRAINERS = words(`player_male_front player_female_front player_male_back player_female_back lance_back rival_silver silver_disguise_passerby
   leader_falkner leader_bugsy leader_whitney leader_morty leader_chuck leader_jasmine leader_pryce leader_clair
@@ -18,7 +20,7 @@ const TRAINERS = words(`player_male_front player_female_front player_male_back p
 const APRICORNS = words('red blue yellow green pink white black');
 const BALLS = words('level lure moon friend love fast heavy sport');
 const ITEMS = [...APRICORNS.map((c) => `${c}-apricorn`), ...BALLS.map((b) => `${b}-ball`), ...words(`safari-ball gs-ball silver-wing rainbow-wing clear-bell tidal-bell
-  squirt-bottle secret-potion red-scale rage-candy-bar mystery-egg apricorn-box berry-pots unown-report card-key basement-key blue-card slowpoke-tail berry-juice
+  squirt-bottle secret-potion red-scale rage-candy-bar mystery-egg apricorn-box unown-report card-key basement-key slowpoke-tail berry-juice
   data-card-01 sacred-ash`)];
 const LEAGUE = words('will koga bruno karen lance');
 const BADGES = [[80, 74], [74, 75], [83, 77], [81, 71], [78, 66], [78, 78], [91, 91], [82, 82]];
@@ -26,9 +28,10 @@ const BADGES = [[80, 74], [74, 75], [83, 77], [81, 71], [78, 66], [78, 78], [91,
 /** Every new picture with its size. */
 const PICTURES = new Map([
   ...FRONTS.flatMap((k) => ['front', 'back'].flatMap((side) => [k, `${k}_shiny`].map((f) => [`pokemon/${side}/${f}.png`, [80, 80]]))),
+  ...RAISED.flatMap((k) => ['front', 'back'].map((side) => [`pokemon/${side}/${k}_shiny.png`, [80, 80]])),
   ...SPECIES.map((k) => [`pokemon/box/${k}.png`, [32, 32]]),
   ...TRAINERS.map((k) => [`trainers/johto/${k}.png`, [80, 80]]),
-  ...BADGES.flatMap((size, i) => [[`ui/johto/badge_${i + 1}.png`, size], [`ui/johto/badge_ds_${i + 1}.png`, [32, 32]]]),
+  ...BADGES.map((size, i) => [`ui/johto/badge_${i + 1}.png`, size]),
   ...words('head_male head_female roam_raikou roam_entei').map((k) => [`ui/johto/${k}.png`, [16, 16]]),
   ['maps/johto_fly_map.png', [240, 160]],
   ...ITEMS.map((k) => [`items/${k}.png`, [32, 32]]),
@@ -43,8 +46,8 @@ const PICTURES = new Map([
 const info = json('johto_map_info');
 const metrics = json('sprite_metrics');
 
-test('새 그림 291장: 모두 있고, 끝까지 온전한 PNG이며 정한 크기다', () => {
-  expect(PICTURES.size).toBe(291);
+test('새 그림 287장: 모두 있고, 끝까지 온전한 PNG이며 정한 크기다', () => {
+  expect(PICTURES.size).toBe(287);
   const wrong = [];
   for (const [rel, [w, h]] of PICTURES) {
     let raw;
@@ -117,7 +120,7 @@ test('타운맵 자료: 신오와 같은 꼴, 60곳(공중날기 15 + 나머지 
   expect(at('DARK_CAVE').rects).toEqual([[136, 80, 8, 8], [152, 96, 8, 8], [160, 64, 8, 8]]);
 });
 
-test('화면: 그림 주소가 모두 맞고, 291장이 오류 없이 풀린다', async ({ page }) => {
+test('화면: 그림 주소가 모두 맞고, 287장이 오류 없이 풀린다', async ({ page }) => {
   const failed = [];
   page.on('response', (r) => { if (r.status() >= 400) failed.push(r.url()); });
   page.on('pageerror', (e) => failed.push(e.message));
@@ -179,6 +182,40 @@ test('화면: 그림 주소가 모두 맞고, 291장이 오류 없이 풀린다'
   expect(got.pose[0]).toEqual({ bottomTrim: 0.25, addlY: 26, floatLift: 0.325, shadow: 'small', shadowX: 0 });
   expect(got.pose[1]).toMatchObject({ bottomTrim: 0.0375, shadow: 'none' });
   expect(got.pad).toBe(0.5234);
+  expect(failed).toEqual([]);
+});
+
+test('자료와 그림: 새 종 26·승격 3의 앞·뒤·이로치·상자, 새 도구 33개의 아이콘이 모두 있고 화면에서 열린다', async ({ page }) => {
+  expect(json('regions').find((r) => r.id === 'johto').playable).toBe(false);
+  const { species } = json('pokedex');
+  const items = json('items');
+  const mons = [...SPECIES, ...RAISED];
+  const tools = Object.keys(items).filter((k) => items[k].regionKo === '성도지방' || k === 'safari-ball'); // The Safari Ball belongs to no one region.
+  expect([mons.length, tools.length]).toEqual([29, 33]);
+  expect(mons.filter((k) => !species[k])).toEqual([]);
+  expect(tools.filter((k) => !ITEMS.includes(k))).toEqual([]);
+  const failed = [];
+  page.on('response', (r) => { if (r.status() >= 400) failed.push(r.url()); });
+  page.on('pageerror', (e) => failed.push(e.message));
+  await page.goto(`${BASE}data/regions.json`);
+  // The game's own records through the game's own addresses: a key missing from SHINY_SPRITE_KEYS would give the plain picture.
+  const got = await page.evaluate(async ({ base, records, icons }) => {
+    const A = await import(`${base}ui/assets.mjs`);
+    const size = async (url) => {
+      const img = new Image();
+      img.src = url;
+      try { await img.decode(); } catch { return `${url} 안 열림`; }
+      return [url.split('/assets/')[1], img.naturalWidth, img.naturalHeight].join(' ');
+    };
+    return {
+      noShiny: records.filter((sp) => !A.hasShinySprite(sp)).map((sp) => sp.key),
+      mons: await Promise.all(records.flatMap((sp) => [['front'], ['back'], ['front', true], ['back', true], ['box']].map((how) => size(A.getPokemonSprite(sp, ...how))))),
+      items: await Promise.all(icons.map((item) => size(A.getItemIcon(item)))),
+    };
+  }, { base: BASE, records: mons.map((k) => species[k]), icons: tools.map((k) => items[k]) });
+  expect(got.noShiny).toEqual([]);
+  expect(got.mons).toEqual(mons.flatMap((k) => [`front/${k}.png 80 80`, `back/${k}.png 80 80`, `front/${k}_shiny.png 80 80`, `back/${k}_shiny.png 80 80`, `box/${k}.png 32 32`].map((x) => `pokemon/${x}`)));
+  expect(got.items).toEqual(tools.map((k) => `items/${k}.png 32 32`));
   expect(failed).toEqual([]);
 });
 
