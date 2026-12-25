@@ -408,6 +408,7 @@ test('화면: 대습초원 — 입장·망원경·구역·배틀·새로고침·
   await act(page, 'enter').click();
   await expect(page.locator('.pk-header')).toContainText('대습초원 1구역');
   await expect(page.locator('.pk-journey')).toContainText('남은 걸음 30');
+  await expect(page.locator('.pk-dialogue-text')).toContainText('사파리볼 30개를 받았어요!'); // in the text box: a notice would cover the first Pokémon met
   expect(await region()).toMatchObject({ money: 4400, stageId: 'ch07_pastoria_gym', safari: { active: true, balls: 30, steps: 30 } });
   await page.locator('[data-pk-safari-zone="4"]').click();
   await expect(page.locator('.pk-header')).toContainText('대습초원 4구역');
@@ -618,5 +619,44 @@ test('화면: 시설 창은 한 가지 모양 — 네모 탭, 가방 줄을 고�
   await detail.locator('[data-pk-shop-sell]').click();
   await expect.poll(async () => (await region()).bag.potion || 0).toBe(0);
   await expect(box.locator('[data-pk-shop-item="potion"]:visible')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 폰의 시설 창 — 사람이 잘리지 않고, 줄을 바꿔도 사는 단추가 제자리, 알림은 제목 칸을 통째로 덮는다', async ({ page }) => {
+  const { errors, visit } = await boot(page);
+  const town = db.world.towns.find((t) => t.facilities.includes('dept_store'));
+  for (const [width, height] of [[390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await visit(db.story.stages.find((s) => town.stageIds.includes(s.id)).id, { money: 10000 });
+    await openPlace(page, 'dept_store');
+    const panel = page.locator('.pk-modal.pk-fx');
+    // The whole figure: every opaque pixel of the 80 px picture lies inside the window, and nothing cuts it off.
+    expect(await panel.locator('.pk-fx-npc').evaluate(async (box) => {
+      const img = box.querySelector('img');
+      await img.decode();
+      const pic = img.getBoundingClientRect(), body = box.closest('.pk-modal-body').getBoundingClientRect();
+      return { size: pic.width, clip: getComputedStyle(box).overflow, above: pic.top < body.top - 0.5 };
+    }), `person ${width}`).toEqual({ size: 80, clip: 'visible', above: false });
+
+    for (const floor of ['1F', '3F']) {
+      await page.locator(`[data-pk-floor="${floor}"]`).click();
+      const rows = panel.locator('.pk-shopx-row');
+      await expect(rows.nth(3)).toBeVisible();
+      await expect.poll(() => rows.evaluateAll((list) => {
+        const room = new Set(list.map((n) => { n.click(); return n.closest('.pk-shopx').querySelector('.pk-shopx-detail').offsetHeight; }));
+        return room.size;
+      }), { message: `button moves: ${floor} ${width}` }).toBe(1);
+    }
+
+    await page.locator('[data-pk-floor="1F"]').click();
+    await panel.locator('.pk-shopx-row').first().click();
+    await panel.locator('[data-pk-fac-buy]').click();
+    await expect(panel.locator('.pk-notice')).toHaveClass(/is-on/);
+    expect(await panel.evaluate((n) => {
+      const of = (s) => n.querySelector(s).getBoundingClientRect();
+      const note = of('.pk-notice'), title = of('.pk-modal-title'), sub = of('.pk-modal-sub'), close = of('.pk-close-btn'), body = of('.pk-modal-body');
+      return [note.top <= title.top && note.bottom >= sub.bottom && note.left <= title.left, sub.top >= title.bottom - 1, note.right <= close.left, note.bottom <= body.top + 0.5];
+    }), `notice ${width}`).toEqual([true, true, true, true]);
+  }
   expect(errors).toEqual([]);
 });

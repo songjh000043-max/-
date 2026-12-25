@@ -6,11 +6,12 @@ import { countFinds, DOWSER, dowsingAt, dropDowsingElsewhere, hasDowser, inReach
 import { withJosa } from '../engine/josa.mjs';
 import { payPoints } from '../engine/points.mjs';
 import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
+import { assetUrl } from './assets.mjs';
 import { itemChips } from './battle_controls.mjs';
 import { el, facilityShell, getItem, itemImg } from './menus.mjs';
 import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
-import { ptCoin } from './pt_fac.mjs';
+import { facGot, ptCoin } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
 
 const ID = 'finds';
@@ -22,8 +23,6 @@ function ensureStyle() {
   style.id = 'pk-finds-style';
   style.textContent = `
 ${R} .pk-fnd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-${R} .pk-fnd-got { display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; min-height: 68px; padding: 2px 14px; word-break: keep-all; }
-${R} .pk-fnd-got > :not(strong) { flex: none; image-rendering: pixelated; }
 ${R} .pk-fnd-act { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 ${R} .pk-fnd-act > * { min-height: 56px; }
 ${R} .pk-fnd-look { display: grid; align-content: center; justify-items: center; gap: 1px; }
@@ -41,6 +40,8 @@ ${R} .pk-fnd-place > strong { font-size: 14px; }
 ${R} .pk-fnd-place > small { font-size: 13px; color: #58606a; }
 ${R} .pk-fnd .pk-road-items { flex-wrap: wrap; gap: 2px 14px; }
 ${R} .pk-fnd .pk-road-item.is-missing { color: #58606a; }
+${R} .pk-fnd .pk-road-item-tag { font-size: 12px; }
+${R} .pk-fnd .pk-road-item.is-hidden-item.is-missing::before { content: ""; flex: none; width: 20px; height: 20px; background: url("${assetUrl('items/dowsing-machine.png')}") 50% 50% / contain no-repeat; image-rendering: pixelated; filter: grayscale(1); }
 @media (max-width: 480px) { ${R} .pk-fnd-act:has(.pk-fnd-dowser) { grid-template-columns: minmax(0, 1fr); } }
 `;
   document.head.append(style);
@@ -141,7 +142,7 @@ export function createFindsFeature(ctx) {
       ctx.updateHeader();
     }
 
-    const gotEl = el('div', { className: 'pk-fnd-got pk-pt-win', role: 'status' });
+    const gotEl = facGot([], '', { className: 'pk-fnd-got' });
     const listEl = el('div', { className: 'pk-fnd' });
     const costEl = el('small', { text: costKo('look') });
     const lookEl = ptButton('', { tone: 'main', cls: 'pk-fnd-look', dataset: { pkFinds: 'look' }, onClick: () => {

@@ -497,7 +497,8 @@ test('코인케이스가 없으면 어디서 받는지 알려 주고, 광대에�
   await page.evaluate(() => { Math.random = window.__random; });
   await page.keyboard.press('Escape');
   await meet('corner_happy_man');
-  await expect(page.locator('[data-pk-people="coins"]')).toHaveText('코인 50개를 받았다! 가진 코인 50개');
+  await expect(page.locator('[data-pk-people="coins"]')).toHaveText('코인 50개를 받았다!');
+  await expect(page.locator('.pk-modal')).toContainText('가진 코인 50개');
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-bag-tab="key"]').click();

@@ -84,9 +84,6 @@ ${G} .pk-rs-guest strong small { font-size: 12px; font-weight: 500; color: var(-
 ${G} .pk-rs-lock { display: flex; flex-direction: column; gap: 8px; }
 ${G} .pk-rs-lock ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; word-break: keep-all; }
 ${G} .pk-rs-spa { width: min(100%, calc(40dvh * ${SPA.w / SPA.h})); margin: 0 auto; }
-@container pk-modal (max-width: 400px) {
-  ${G} .pk-rs .pk-modal-sub { display: none; }
-}
 @container pk-modal (min-width: 760px) {
   ${G} .pk-rs-villa { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   ${G} .pk-rs-left { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-self: stretch; }
@@ -325,7 +322,7 @@ export function createResortFeature(ctx) {
         }, { data: { pkResort: 'reroll' } }) : null,
       ]);
       fill(shopBox, [
-        title('가구', `${placed}개 놓음 · ${rs.resort.furnitureOwned.length}/${FURNITURE.length}`),
+        title('가구', `놓은 가구 ${placed}개 · 모은 가구 ${rs.resort.furnitureOwned.length}/${FURNITURE.length}`),
         el('div', { className: 'pk-rs-list' }, FURNITURE.map(pieceRow)),
       ]);
       room.node.setAttribute('aria-label', `별장 방. ${placed ? `놓인 가구: ${FURNITURE.filter((f) => rs.resort.furniturePlaced.includes(f.id)).map((f) => f.nameKo).join(', ')}` : '가구가 없어요'}`);

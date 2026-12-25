@@ -43,6 +43,15 @@ ${R} .pk-fr-bar { display: flex; align-items: center; justify-content: space-bet
 ${R} .pk-fr-dots { display: flex; gap: 4px; }
 ${R} .pk-fr-dots i { width: 14px; height: 8px; border: 2px solid #292929; background: #6a7362; }
 ${R} .pk-fr-dots i.is-on { background: #62ff62; }
+${R} .pk-fr-partners { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+${R} .pk-fr-partner {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px 6px;
+  border: 2px solid #314a62; border-radius: 0; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+${R} .pk-fr-partner img { image-rendering: pixelated; }
+${R} .pk-fr-partner:hover { background: var(--sub); }
+${R} .pk-fr-partner.is-on { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
+${R} .pk-fr-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 6px; }
 ${R} .pk-fr-foe { display: flex; align-items: center; gap: 12px; }
 ${R} .pk-fr-foe .pk-fr-text { flex: 1 1 auto; }
 ${R} .pk-fr-foe-team { display: flex; flex: none; }
@@ -51,6 +60,7 @@ ${R} .pk-fr .pk-modal-body { padding-bottom: 14px; }
 ${R} .pk-fr-acts > .pk-btn { flex: 1 1 84px; }
 ${R} .pk-fr-acts > p { flex: 1 0 100%; }
 ${R} .pk-fr-acts > .pk-btn-primary { flex: 2 1 150px; min-height: 46px; }
+${R} .pk-fr-acts.is-even > .pk-btn { flex: 1 1 0; min-width: 0; min-height: 46px; padding-inline: 8px; }
 ${R} .pk-fr-title { font-size: 13px; font-weight: 700; }
 ${R} .pk-fr-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 420px; width: 100%; margin: 0 auto; }
 ${R} .pk-fr-cell {
@@ -104,7 +114,7 @@ ${R} .pk-fr-by { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))
 ${R} .pk-fr-by > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 ${R} .pk-fr-by img { image-rendering: pixelated; }
 /* Long lists scroll under the main buttons. */
-${R} .pk-fr-acts.is-stuck { position: sticky; bottom: -14px; z-index: 2; margin-bottom: -14px; padding: 8px 0 14px; background: #414152; }
+${R} .pk-fr-acts.is-stuck { position: sticky; bottom: -14px; z-index: 5; margin: 0 -8px -14px; padding: 8px 8px 14px; background: #414152; }
 @container pk-modal (max-width: 420px) {
   ${R} .pk-fr .pk-tab { min-width: 0; padding-inline: 8px; }
   ${R} .pk-fr-card.is-main { grid-template-columns: 56px minmax(0, 1fr); }
@@ -134,10 +144,11 @@ const chips = (label, list, on, key, onPick) => el('div', { className: 'pk-fr-ch
 
 /**
  * Move tutor screen shared by the Frontier plaza (BP) and the Survival Area (BP / spheres / Heart Scales).
- * `coin` as F.PAY_BP; `labelKo(offer)` = the price on the button. `onTaught(res)` gets every answer of the engine,
+ * `coin` as F.PAY_BP; `labelKo(offer)` = the price on the button, `shortKo(offer, left)` = how much of the coin is missing.
+ * `onTaught(res)` gets every answer of the engine,
  * `reopen()` puts the tutor window back after the "forget a move" window.
  */
-export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o) => `${o.bp} BP`, intro, onPick, onTaught, reopen }) {
+export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o) => `${o.bp} BP`, shortKo = (o, left) => `${left} BP`, intro, onPick, onTaught, reopen }) {
   const { db } = ctx;
   const rs = ctx.rs();
   const mon = rs.party[selected];
@@ -145,7 +156,7 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
     selected,
     check: (m) => {
       const n = F.tutorMoves(db, data, m).length;
-      return { ok: n > 0, label: m.isEgg ? '알' : n ? `기술 ${n}개` : '없어요' };
+      return { ok: n > 0, label: m.isEgg ? '알' : n ? `기술 ${n}개` : '배울 게 없어요' };
     },
     onPick,
   });
@@ -160,7 +171,7 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
         el('span', { className: 'pk-fr-text' }, [
           el('span', { className: 'pk-fr-line' }, [el('strong', { text: offer.nameKo }), typePill(db, info.type)]),
           small(`위력 ${info.power ?? '-'} · 명중 ${info.accuracy ?? '-'} · PP ${info.pp}`),
-          left > 0 ? el('span', { className: 'pk-fr-small', dataset: { frShort: left }, text: `${left} 모자라요` }) : null,
+          left > 0 ? el('span', { className: 'pk-fr-small', dataset: { frShort: left }, text: `${shortKo(offer, left)} 모자라요` }) : null,
         ]),
         btn(labelKo(offer), () => {
           if (mon.moves.length < 4) {
@@ -346,10 +357,10 @@ export function createFrontierFeature(ctx) {
     const t = f.towerStats;
     const { rank, wins, next } = F.towerRank(f);
     const top = F.mostUsed(f);
-    const left = next ? [next.winsLeft ? `승리 ${next.winsLeft}번` : '', next.bestLeft ? `${next.best}연승 기록` : ''].filter(Boolean).join(' · ') : '';
+    const left = next ? [next.winsLeft ? `승리 ${next.winsLeft}번` : '', next.bestLeft ? `${next.best}연승 달성` : ''].filter(Boolean).join(', ') : '';
     return el('div', { className: 'pk-fr-hall', dataset: { frHall: rank } }, [
       el('div', { className: 'pk-fr-bar' }, [el('strong', { text: '배틀타워 명예의전당' }), el('span', { className: 'pk-pill', text: `랭크 ${rank}` })]),
-      el('p', { className: 'pk-fr-small', dataset: { frNextRank: '1' }, text: next ? `랭크 ${next.rank}까지 남은 것: ${left}` : '가장 높은 랭크예요!' }),
+      el('p', { className: 'pk-fr-small', dataset: { frNextRank: '1' }, text: next ? `랭크 ${next.rank}까지 남은 것 · ${left}` : '가장 높은 랭크예요!' }),
       el('div', { className: 'pk-fr-stats is-board' }, [
         stat('싱글 최고', `${t.singleBest}연승`), stat('파트너 최고', `${t.partnerBest}연승`), stat('누적 승리', `${wins}승`),
         stat('종수 격파', `${t.brainWins}회`),
@@ -477,11 +488,12 @@ export function createFrontierFeature(ctx) {
     const duo = def.id === 'tower' && ui.partner != null;
     const pick = duo ? F.PARTNER_PICK : def.pick;
     const streak = f.streaks[F.streakKey(def.id, ui.level, duo)];
-    const res = factory ? { ok: true } : duo && !ui.partner ? { ok: false, reason: '함께할 파트너를 골라 주세요.' }
+    const few = !factory && !ctx.devOn() && rs.party.filter((m) => !m.isEgg).length < pick;
+    const res = factory ? { ok: true } : few ? { ok: false, reason: `파티에 포켓몬이 ${pick}마리 있어야 도전할 수 있어요.` } : duo && !ui.partner ? { ok: false, reason: '함께할 파트너를 골라 주세요.' }
       : F.checkEntry(db, rs, def.id, ui.picks, ctx.devOn(), duo ? ui.partner : null);
     const info = [
       `${def.round}연승마다 BP를 받아요.`,
-      duo ? '내 포켓몬 2마리와 파트너의 2마리가 한 팀이 되어 상대 4마리와 차례로 싸워요. 파트너의 포켓몬도 직접 지시해요.' : '',
+      duo ? '내 포켓몬 2마리와 파트너의 2마리가 한 팀이에요. 파트너의 포켓몬에게도 직접 지시해요.' : '',
       factory ? '렌탈 포켓몬 6마리 중 3마리를 골라 싸워요. 이길 때마다 상대 포켓몬과 바꿀 수 있어요.'
         : `Lv.50이 넘는 포켓몬은 배틀 동안 Lv.50이 돼요. ${def.id === 'castle' ? '배틀이 끝나도 회복되지 않아요.' : '배틀이 끝나면 모두 회복돼요.'}`,
     ].filter(Boolean);
@@ -494,21 +506,15 @@ export function createFrontierFeature(ctx) {
         (id) => set({ partner: id === 'partner' ? '' : null, picks: [] })) : null,
       el('p', { className: 'pk-fr-small', text: info.join(' ') }),
       duo ? title('함께할 파트너') : null,
-      duo ? el('div', { className: 'pk-fr-list' }, F.PARTNER_IDS.map((id) => {
-        const p = F.PARTNERS[id];
-        return el('button', {
-          type: 'button', className: `pk-fr-card ${ui.partner === id ? 'is-on' : ''}`, 'aria-pressed': String(ui.partner === id), dataset: { frPartner: id },
-          onClick: () => set({ partner: id }),
-        }, [
-          makeImg(p.sprite, '', { size: 56 }),
-          el('span', { className: 'pk-fr-text' }, [
-            el('strong', { text: p.nameKo }), small(p.styleKo),
-            small(data.partners[id].slice(0, 2).map((m) => getSpecies(db, m.key).nameKo).join(' · ')),
-          ]),
-        ]);
-      })) : null,
+      duo ? el('div', { className: 'pk-fr-partners', role: 'group', 'aria-label': '함께할 파트너' }, F.PARTNER_IDS.map((id) => el('button', {
+        type: 'button', className: `pk-fr-partner ${ui.partner === id ? 'is-on' : ''}`, 'aria-pressed': String(ui.partner === id), dataset: { frPartner: id },
+        onClick: () => set({ partner: id }),
+      }, [makeImg(F.PARTNERS[id].sprite, '', { size: 48 }), F.PARTNERS[id].nameKo]))) : null,
       // Someone who once walked with the player greets them as a friend; the others say who they are.
-      duo && ui.partner ? el('p', { dataset: { frPartnerSay: ui.partner }, text: partnerSay(rs, F.PARTNERS[ui.partner]) }) : null,
+      duo && ui.partner ? el('div', { className: 'pk-note pk-fr-text' }, [
+        el('span', { dataset: { frPartnerSay: ui.partner }, text: partnerSay(rs, F.PARTNERS[ui.partner]) }),
+        small(`${F.PARTNERS[ui.partner].styleKo} · ${data.partners[ui.partner].slice(0, 2).map((m) => getSpecies(db, m.key).nameKo).join(', ')}`),
+      ]) : null,
       factory ? chips('레벨', [[50, 'Lv.50'], [100, 'Lv.100']], ui.level, 'frLevel', (level) => set({ level }))
         : title(pick === 1 ? '함께할 포켓몬 1마리' : `나갈 순서대로 ${duo ? '내 포켓몬 ' : ''}${pick}마리`),
       factory ? null : entryPicker(rs, pick),
@@ -537,20 +543,22 @@ export function createFrontierFeature(ctx) {
   /** Closing the window keeps the run; giving up needs a second tap. */
   function footer(run, main, reason = '') {
     const jump = ctx.devOn() && run.phase !== 'swap' ? btn('DEV 브레인 직전 연승으로', () => act(F.jumpBeforeBrain(ctx.rs())), { data: { frJump: '1' } }) : null;
-    return [
-      el('p', { className: 'pk-fr-small', text: '창을 닫아도 지금 상태 그대로 저장돼요. 다음에 이어서 할 수 있어요.' }),
-      el('div', { className: 'pk-fr-acts is-stuck' }, [
-        why(reason),
-        main,
-        btn(ui.giveUp ? '정말 기권할까요? 연승이 끝나요' : '기권한다', () => {
-          if (!ui.giveUp) return set({ giveUp: true });
+    const keep = el('p', { className: 'pk-fr-small', text: '창을 닫아도 지금 상태 그대로 저장돼요. 다음에 이어서 할 수 있어요.' });
+    // The second tap has to land on the other button, so a double tap never ends a run.
+    if (ui.giveUp) {
+      return [keep, el('div', { className: 'pk-fr-acts is-stuck is-even' }, [
+        el('p', { className: 'pk-fr-small', role: 'status', text: `정말 기권할까요? ${run.streak ? `${run.streak}연승이` : '이번 도전이'} 여기서 끝나요.` }),
+        btn('기권한다', () => {
           F.forfeitRun(ctx.rs());
           save();
           return set({});
-        }, { cls: ui.giveUp ? 'pk-btn-danger' : '', data: { frGiveup: '1' } }),
-        jump,
-      ]),
-    ];
+        }, { cls: 'pk-btn-danger', data: { frGiveup: '1' } }),
+        btn('계속한다', () => set({}), { data: { frStay: '1' } }),
+      ])];
+    }
+    return [keep, el('div', { className: 'pk-fr-acts is-stuck' }, [
+      why(reason), main, btn('기권한다', () => set({ giveUp: true }), { data: { frGiveup: '1' } }), jump,
+    ])];
   }
 
   function rentView(run) {
@@ -701,12 +709,12 @@ export function createFrontierFeature(ctx) {
       el('div', { className: 'pk-fr-bar' }, [
         el('div', { className: 'pk-fr-chips', role: 'group', 'aria-label': '캐슬 서비스' }, Object.entries(F.CASTLE_GROUPS).map(([g, ko]) => el('button', {
           type: 'button', className: `pk-fac-chip ${ui.group === g ? 'is-on' : ''}`, 'aria-pressed': String(ui.group === g), dataset: { frGroup: g },
-          text: `${ko} ${ranks[g]}`, onClick: () => set({ group: g, service: null, item: null }),
+          text: ko, onClick: () => set({ group: g, service: null, item: null }),
         }))),
         el('strong', { dataset: { frCp: cp }, text: `${cp} CP${run.lastCp ? ` (+${run.lastCp})` : ''}` }),
       ]),
       el('div', { className: 'pk-fr-rows' }, [
-        ...rows,
+        el('div', { className: 'pk-fr-services' }, rows),
         s && s.group === ui.group ? el('div', { className: 'pk-card-sub pk-fr-body' }, [
           s.items ? title('빌릴 도구') : null,
           s.items ? el('div', { className: 'pk-fr-chips' }, s.items.map((slug) => el('button', {
@@ -719,10 +727,13 @@ export function createFrontierFeature(ctx) {
             return btn(why ? `${monName(db, m)} · ${why}` : monName(db, m), () => use(ui.service, { monIdx: i, item: ui.item }), { disabled: Boolean(why), data: { frTarget: i } });
           })),
         ]) : null,
-        cost ? el('div', { className: 'pk-fr-row' }, [
-          el('span', { className: 'pk-fr-text' }, [el('strong', { text: `${F.CASTLE_GROUPS[ui.group]} 랭크 ${ranks[ui.group]} → ${ranks[ui.group] + 1}` }), small('더 좋은 서비스가 열려요.')]),
-          btn(`${cost} CP`, () => act(F.castleRankUp(rs, ui.group)), { disabled: cp < cost, data: { frRank: ui.group }, label: `랭크 올리기 ${cost} CP` }),
-        ]) : null,
+        el('div', { className: 'pk-fr-row' }, [
+          el('span', { className: 'pk-fr-text' }, [
+            el('strong', { text: `${F.CASTLE_GROUPS[ui.group]} 랭크 ${ranks[ui.group]}` }),
+            small(cost ? '랭크를 올리면 더 좋은 서비스가 열려요.' : '가장 높은 랭크예요.'),
+          ]),
+          cost ? btn(`올린다 ${cost} CP`, () => act(F.castleRankUp(rs, ui.group)), { disabled: cp < cost, data: { frRank: ui.group }, label: `랭크 올리기 ${cost} CP` }) : null,
+        ]),
       ]),
     ]);
   }
@@ -768,8 +779,8 @@ export function createFrontierFeature(ctx) {
 
   function overView(run, def) {
     return [
-      el('div', { className: 'pk-fr-big' }, [el('strong', { text: `${run.streak}연승에서 끝났어요` }), small(`최고 기록 ${run.partner ? frontier().towerStats.partnerBest : frontier().best[run.facility]}연승`)]),
-      el('div', { className: 'pk-fr-acts' }, [
+      el('div', { className: 'pk-fr-big' }, [el('strong', { text: run.streak ? `${run.streak}연승에서 끝났어요` : '이번 도전은 여기까지예요' }), small(`최고 기록 ${run.partner ? frontier().towerStats.partnerBest : frontier().best[run.facility]}연승`)]),
+      el('div', { className: 'pk-fr-acts is-even' }, [
         btn('다시 도전한다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: def.id, picks: [], level: run.level, partner: run.partner || null }); }, { primary: true, data: { frRetry: '1' } }),
         btn('다른 시설을 본다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
       ]),
@@ -820,7 +831,7 @@ export function createFrontierFeature(ctx) {
       bodyChildren: [
         el('div', { className: 'pk-fr-body' }, [
           el('p', { text: `지금 그만두면 ${frontier().run?.streak || 0}연승이 여기서 끝나요. 쉬었다 하려면 그냥 나가도 배틀이 저장돼요.` }),
-          el('div', { className: 'pk-fr-acts' }, [
+          el('div', { className: 'pk-fr-acts is-even' }, [
             btn('계속 싸운다', ctx.closeModal, { primary: true }),
             btn('기권한다', () => {
               if (ctx.isBusy() || !rs.activeBattle) return;

@@ -104,7 +104,7 @@ ${R} .pk-vf-how .pk-vf-line { width: 42px; height: 48px; }
   ${R} .pk-vf-foot { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px; }
   ${R} .pk-vf-foot.is-wide { grid-template-columns: minmax(0, 1fr); }
 }
-@container pk-modal (max-width: 520px) { ${R} .pk-shopx-list.pk-shopx-list { max-height: clamp(128px, calc(100dvh - 512px), 256px); } }
+@container pk-modal (max-width: 520px) { ${R} .pk-shopx-list.pk-shopx-list { max-height: clamp(108px, calc(100dvh - 532px), 256px); } }
 @container pk-modal (max-width: 350px) {
   ${R} { --g: 2px; --pad: 4px 0; }
   .game-host[data-game="pokemon"] .pk-corner > .pk-modal-body { gap: 5px; padding: 4px; }
@@ -222,11 +222,11 @@ export function createGameCornerFeature(ctx) {
       marks.hidden = asking || done;
       acts.replaceChildren(...(asking ? [
         ptButton('계속한다', { dataset: { pkVf: 'stay' }, onClick: () => stay() }),
-        ptButton('그만둔다', { tone: 'main', dataset: { pkVf: 'leave' }, onClick: () => leaveRound() }),
+        ptButton('그만두다', { tone: 'main', dataset: { pkVf: 'leave' }, onClick: () => leaveRound() }),
       ] : done ? [
         ptButton('한 판 더', { tone: 'main', dataset: { pkVf: 'again' }, disabled: Boolean(show), onClick: () => deal() }),
-        ptButton('그만두기', { dataset: { pkVf: 'quit' }, onClick: () => ctx.closeModal() }),
-      ] : [ptButton('그만두기', { dataset: { pkVf: 'quit' }, onClick: () => ask() })]));
+        ptButton('나간다', { dataset: { pkVf: 'quit' }, onClick: () => ctx.closeModal() }),
+      ] : [ptButton('그만두다', { dataset: { pkVf: 'quit' }, onClick: () => ask() })]));
     }
 
     function paintInfo() {
@@ -334,7 +334,7 @@ export function createGameCornerFeature(ctx) {
       ctx.persist();
       paintCard(i, { face: false });
       if (res.outcome === OUTCOME.NONE) {
-        tell(!before ? `코인 ${num(res.payout)}개를 찾았어요!` : `×${res.value}! 이번 판 코인이 ${num(res.payout)}개가 됐어요.`);
+        tell(!before ? `코인 ${num(res.payout)}개를 찾았어요!` : res.value > 1 ? `×${res.value}! 이번 판 코인이 ${num(res.payout)}개가 됐어요.` : `×1! 이번 판 코인은 그대로 ${num(res.payout)}개예요.`);
         paintInfo();
       } else pot.value.textContent = num(res.payout);
       const turned = turn(i, res.value);
@@ -467,7 +467,7 @@ export function createGameCornerFeature(ctx) {
       row(facePic(FACE[0]), '찌리리공을 뒤집으면 이번 판 코인이 0개가 되고 판이 끝나요.'),
       row(lineCell(0, [7, 1]), '줄 끝의 수는 위가 그 줄에 적힌 수의 합, 아래가 숨은 찌리리공의 수예요.'),
       row(facePic(FACE[3]), '2와 3을 모두 찾으면 클리어! 코인을 받고 다음 판의 레벨이 올라가요.'),
-      row(facePic(BACK), '위험하면 그만두기를 눌러요. 그때까지 모은 코인을 받아요. 하던 판은 창을 닫아도 남아 있어요.'),
+      row(facePic(BACK), '위험해 보이면 그만둬요. 그때까지 모은 코인을 받아요. 하던 판은 창을 닫아도 남아 있어요.'),
       row(el('span', { className: 'pk-vf-card' }, [facePic(BACK), ...MARK_KO.map((_, m) => markPic(m))]), '메모를 켜고 카드를 누르면 숨은 것을 짐작해 적어 둘 수 있어요. 방향키와 Enter로도 해요.'),
     ]);
   }
@@ -482,8 +482,8 @@ export function createGameCornerFeature(ctx) {
       if (!hasCoinCase(rs)) {
         ctx.openModal(facTell({
           name: ID, title: '게임코너', onClose: ctx.closeModal,
-          say: '코인케이스가 있어야 놀 수 있어요. 바로 옆 남동쪽 집의 광대가 코인케이스를 갖고 있대요.',
-          extra: [el('p', { className: 'pk-fac-note pk-fx-note', text: '장막시티의 주민 만나기에서 광대를 만날 수 있어요.' })],
+          say: '코인케이스가 있어야 놀 수 있어요. 남동쪽 집의 광대가 코인케이스를 나눠 준대요!',
+          extra: [el('p', { className: 'pk-fac-note pk-fx-note', text: '광대는 장막시티의 주민 만나기에서 만날 수 있어요.' })],
         }).backdrop);
         return;
       }

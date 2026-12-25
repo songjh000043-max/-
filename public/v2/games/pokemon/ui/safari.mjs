@@ -7,7 +7,9 @@ import {
 import { travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { createFishing, shoreScene } from './fishing.mjs';
+import { assetUrl } from './assets.mjs';
 import { el, facilityShell, formatMoney, getSpecies, makeImg } from './menus.mjs';
+import { getPlayerGender } from './menu_kit.mjs';
 import { facAsk, facTell } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
 
@@ -25,7 +27,7 @@ function ensureStyles() {
 ${root} .pk-sfr-stat { display: flex; align-items: center; gap: 6px 14px; min-width: 0; font-size: 13px; color: #e4e8f0; }
 ${root} .pk-sfr-stat > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 ${root} .pk-sfr-stat strong { color: #fff; font-variant-numeric: tabular-nums; }
-${root} .pk-sfr-stat img { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; }
+${root} .pk-sfr-ball { width: 16px; height: 16px; background: url("${assetUrl('ui/ball_throws/safari_ball.png')}") 0 0 / 32px auto no-repeat; image-rendering: pixelated; }
 ${root} .pk-sfr-caught { margin-left: auto; }
 ${root} .pk-sfr-zones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 ${root} .pk-controls-slot .pk-sfr-zone { display: grid; place-content: center; justify-items: center; min-height: 42px; padding: 4px 2px; font-size: 13px; line-height: 1.2; }
@@ -198,7 +200,6 @@ export function createSafariFeature(ctx) {
     ctx.persist();
     ctx.closeModal();
     ctx.renderCurrentView();
-    ctx.toast(`사파리볼 ${SAFARI_BALLS}개를 받았어요!`);
   }
 
   /* ---------------- end of the game ---------------- */
@@ -241,7 +242,7 @@ export function createSafariFeature(ctx) {
       say: '사파리 게임을 그만두고 들판시티로 돌아갈까요? 남은 사파리볼은 반납하고, 입장료는 돌려받지 못해요.',
       extra: [caughtList(rs.safari.caughtKeys)],
       rows: [
-        ['그만둔다', {
+        ['그만두다', {
           dataset: { pkSafari: 'leave-yes' },
           onClick: () => {
             if (ctx.isBusy()) return;
@@ -301,9 +302,11 @@ export function createSafariFeature(ctx) {
   }
 
   function zoneText(rs) {
-    const { zone, scopeZones, dailyRareByZone } = rs.safari;
-    if (scopeZones.includes(zone)) return `망원경으로 본 ${withJosa(nameOf(dailyRareByZone[zone - 1]), '이', '가')} 이 구역 어딘가에 있어요!`;
-    return '발이 푹푹 빠지는 늪이에요. 어떤 포켓몬이 숨어 있을까요?';
+    const { zone, scopeZones, dailyRareByZone, steps, balls } = rs.safari;
+    // Said here and not in a notice: that one would lie over the first Pokémon met.
+    const given = steps === SAFARI_STEPS && balls === SAFARI_BALLS ? `사파리볼 ${SAFARI_BALLS}개를 받았어요!` : '';
+    if (scopeZones.includes(zone)) return `${given} 망원경으로 본 ${withJosa(nameOf(dailyRareByZone[zone - 1]), '이', '가')} 이 구역 어딘가에 있어요!`.trim();
+    return `${given || '발이 푹푹 빠지는 늪이에요.'} 어떤 포켓몬이 숨어 있을까요?`;
   }
 
   function controlsNode(rs) {
@@ -319,8 +322,8 @@ export function createSafariFeature(ctx) {
     }, [el('strong', { text: label }), el('small', { text: sub })]);
     return el('div', { className: 'pk-ctrl-panel pk-sfr' }, [
       el('div', { className: 'pk-sfr-stat' }, [
-        el('span', { dataset: { pkSafariBalls: s.balls } }, [makeImg('items/nest-ball.png', ''), '사파리볼 ', el('strong', { text: ballsText(rs) })]),
-        el('span', { dataset: { pkSafariSteps: s.steps } }, ['걸음 ', el('strong', { text: stepsText(rs) })]),
+        el('span', { dataset: { pkSafariBalls: s.balls } }, [el('i', { className: 'pk-sfr-ball', 'aria-hidden': 'true' }), '사파리볼 ', el('strong', { text: ballsText(rs) })]),
+        el('span', { dataset: { pkSafariSteps: s.steps } }, ['남은 걸음 ', el('strong', { text: stepsText(rs) })]),
         s.caughtKeys.length ? el('span', { className: 'pk-sfr-caught' }, ['잡은 포켓몬 ', el('strong', { text: `${s.caughtKeys.length}` })]) : null,
       ]),
       el('div', { className: 'pk-sfr-zones', role: 'group', 'aria-label': '구역 이동 (한 걸음)' }, ZONES.map((zone) => {
@@ -357,14 +360,14 @@ export function createSafariFeature(ctx) {
     locationKo: (rs) => (safariRunning(rs) ? `${SAFARI_PLACE} ${rs.safari.zone}구역` : ''),
     guideKo: (rs) => {
       if (!safariRunning(rs)) return '';
-      return rs.activeBattle ? `${SAFARI_PLACE}에서 사파리볼을 던져 포켓몬을 잡으세요 · 남은 볼 ${ballsText(rs)}` : `${SAFARI_PLACE}에서 풀숲을 다니며 포켓몬을 찾으세요 · 남은 걸음 ${stepsText(rs)}`;
+      return rs.activeBattle ? `사파리볼을 던져 포켓몬을 잡으세요 · 남은 볼 ${ballsText(rs)}` : `풀숲을 다니며 포켓몬을 찾으세요 · 남은 걸음 ${stepsText(rs)}`;
     },
     renderView({ instant = false } = {}) {
       const rs = ctx.rs();
       if (syncSafariDay(rs)) ctx.persist();
       ctx.stageUI.setRoadTrainers([], { visible: false });
       ctx.stageUI.setBackdrop(SCENE);
-      ctx.stageUI.showSpeaker({ nameKo: `${SAFARI_PLACE} ${rs.safari.zone}구역`, text: zoneText(rs), instant });
+      ctx.stageUI.showSpeaker({ sprite: `trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, nameKo: `${SAFARI_PLACE} ${rs.safari.zone}구역`, text: zoneText(rs), instant });
       ctx.renderControls('custom', { node: controlsNode(rs) });
       return true;
     },
@@ -377,8 +380,8 @@ export function createSafariFeature(ctx) {
       }, [el('strong', { text: label }), el('small', { text: sub })]);
       return el('div', { className: 'pk-ctrl-grid-2 pk-cmd-pad pk-sfr-pad' }, [
         cmd('ball', '사파리볼', `남은 볼 ${ballsText(rs)}${cost}`, 'pk-cmd-fight'),
-        cmd('mud', '진흙 던지기', '잡기 쉬움·잘 도망'),
-        cmd('bait', '먹이 주기', '덜 도망·잡기 어려움'),
+        cmd('mud', '진흙 던지기', '잡기 쉬움 · 도망도 쉬움'),
+        cmd('bait', '먹이 주기', '잡기 어려움 · 덜 도망감'),
         cmd('run', '도망가기', '구역으로 돌아가기'),
       ]);
     },

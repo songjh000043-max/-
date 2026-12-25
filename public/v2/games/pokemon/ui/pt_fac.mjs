@@ -10,6 +10,30 @@ export function facModal({ cls = '', ...options }) {
   return createPtModal({ cls: `pk-fx ${cls}`.trim(), ...options });
 }
 
+/**
+ * Whom to talk to, one line for each: the face, the name and where that person is, and at the end what is waiting there.
+ * `rows` = `{ id, sprite, nameKo, placeKo, noteKo, fresh }` (`fresh`: something new can be had); `onPick(id)`. Returns the backdrop.
+ */
+export function facPeople(rows, { title, onPick, onClose }) {
+  return facModal({
+    cls: 'pk-fx-people',
+    name: 'arrival',
+    title,
+    size: 'pk-modal-sm',
+    onClose,
+    bodyChildren: [el('div', { className: 'pk-fx-whos', role: 'group', 'aria-label': title }, rows.map((p) => el('button', {
+      type: 'button', className: 'pk-fx-who', dataset: { pkDestination: p.id }, onClick: () => onPick(p.id),
+    }, [
+      makeImg(p.sprite, '', { size: 40, pixel: true }),
+      el('span', {}, [el('strong', { text: p.nameKo }), el('small', { text: p.placeKo })]),
+      p.noteKo ? el('em', { className: p.fresh ? 'is-new' : '', text: p.noteKo }) : null,
+    ])))],
+  }).backdrop;
+}
+
+/** The plate of what was just handed over: its pictures and one line beside them. It is read out by itself. */
+export const facGot = (pictures, text, props = {}) => el('div', { role: 'status', ...props, className: `pk-fx-got pk-pt-win ${props.className || ''}`.trim() }, [...pictures.filter(Boolean), el('strong', { text })]);
+
 /** Small white window with one figure in it: money, points, BP. Returns `{ node, set(text) }`. */
 export function ptCoin(text = '', props = {}) {
   const node = el('span', { ...props, className: `pk-fx-coin pk-pt-win ${props.className || ''}`.trim(), text });
@@ -89,6 +113,9 @@ export function facPartyPicker(db, rs, { check, selected = -1, onPick, label = '
   }))]);
 }
 
+/** Most room kept for a description. On a short phone three lines: more would hide the button of every row for the sake of a few. */
+const aboutMax = () => (window.innerHeight < 700 ? 104 : 152);
+
 /**
  * The list of a shop and the window below it. A row is `{ key, icon(size), name, unit, count(), max(), meta?(),
  * text, tip, badges?, sec?, data, btnData, gone?() }`: `unit` is the price of one, `count()` how many the player
@@ -103,6 +130,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
   let rows = [];
   let current = null;
   let picker = null;
+  let fitted = null; // what the room was measured for: the rows and the width
 
   function row(entry) {
     if (entry.node) return entry.node;
@@ -137,6 +165,26 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     paintDetail();
   }
 
+  const aboutOf = (entry, meta) => el('div', { className: 'pk-shopx-about' }, [
+    el('div', { className: 'pk-shopx-head' }, [el('strong', { text: entry.name }), ...(entry.badges?.() || [])]),
+    meta,
+    entry.text ? el('span', { className: 'pk-shopx-text', text: entry.text }) : null,
+    entry.tip ? el('span', { className: 'pk-shopx-tip', text: entry.tip }) : null,
+  ]);
+
+  /** Keeps the room of the longest description, so the button stays where it is whichever row is chosen. */
+  function fit() {
+    const width = detailEl.querySelector('.pk-shopx-about')?.clientWidth;
+    if (!width || (fitted?.rows === rows && fitted.width === width)) return;
+    fitted = { rows, width };
+    const ruler = el('div', { className: 'pk-shopx-ruler', 'aria-hidden': 'true', style: { width: `${width}px` } }, rows.map((entry) => aboutOf(entry, el('span', { className: 'pk-shopx-meta', text: metaKo(entry) }))));
+    detailEl.append(ruler);
+    const room = Math.max(0, ...[...ruler.children].map((n) => n.offsetHeight));
+    ruler.remove();
+    detailEl.style.setProperty('--about', `${Math.min(room, aboutMax())}px`);
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(detailEl);
+
   function paintDetail() {
     picker = null;
     const entry = current;
@@ -162,28 +210,23 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
         const ok = entry.max() >= n;
         btn.disabled = !enabled || !ok;
         sum.classList.toggle('is-short', !ok);
-        sum.textContent = !ok && !sell ? `${price(entry.unit * n)} · ${short}` : single ? price(entry.unit) : `${sell ? '받는 돈' : '합계'} ${price(entry.unit * n)}`;
+        sum.textContent = !ok && !sell ? (n > 1 ? `${price(entry.unit * n)} · ${short}` : short) : single ? price(entry.unit) : `${sell ? '받는 돈' : '합계'} ${price(entry.unit * n)}`;
       },
     });
     picker = mine;
     entry.metaEl = meta;
     detailEl.replaceChildren(
       el('span', { className: 'pk-shopx-pad' }, [entry.icon(48)]),
-      el('div', { className: 'pk-shopx-about' }, [
-        el('div', { className: 'pk-shopx-head' }, [el('strong', { text: entry.name }), ...(entry.badges?.() || [])]),
-        meta,
-        entry.text ? el('span', { className: 'pk-shopx-text', text: entry.text }) : null,
-        entry.tip ? el('span', { className: 'pk-shopx-tip', text: entry.tip }) : null,
-      ]),
+      aboutOf(entry, meta),
       el('div', { className: 'pk-shopx-pay' }, [single ? null : mine.node, el('div', { className: 'pk-shopx-go' }, [sum, btn])]),
     );
     paintMeta(entry);
   }
 
+  const metaKo = (entry) => [`${sell ? '파는 값' : '값'} ${price(entry.unit)}`, `가진 수 ${entry.count()}`, entry.meta?.()].filter(Boolean).join(' · ');
+
   function paintMeta(entry) {
-    if (!entry.metaEl) return;
-    const n = entry.count();
-    entry.metaEl.textContent = [`${sell ? '파는 값' : '값'} ${price(entry.unit)}`, `가진 수 ${n}`, entry.meta?.()].filter(Boolean).join(' · ');
+    if (entry.metaEl) entry.metaEl.textContent = metaKo(entry);
   }
 
   /** Takes over rows drawn by someone else (a searched list): keeps the chosen one when it is still listed. */
@@ -192,6 +235,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     const keep = rows.find((r) => r === current) || rows[0] || null;
     current = undefined;
     select(keep);
+    fit();
   }
 
   function set(next) {

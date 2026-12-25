@@ -29,6 +29,7 @@ const LINES = Object.freeze({
 
 const CSS = `
 ${G} .pk-fish { display: flex; flex-direction: column; gap: 8px; min-width: 0; outline: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+${G} .pk-fx .pk-fish:focus-visible { outline: 0; }
 ${G} .pk-fish-view { position: relative; align-self: center; width: min(100%, calc(46dvh * var(--ratio))); }
 ${G} .pk-fish-scene { display: block; width: 100%; height: auto; border-radius: 0; image-rendering: pixelated; background: #56aee0; }
 ${G} .pk-fish-rod { position: absolute; left: 6px; top: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border: 2px solid #314a62; background: #fff; color: #283038; font-size: 13px; font-weight: 700; }
@@ -299,7 +300,7 @@ export function createFishing(ctx) {
       buttons(
         act('again', '다시 던진다', () => cast(), { tone: 'main' }),
         rods.length > 1 ? act('rods', '다른 낚싯대', ask) : null,
-        act('stop', '그만둔다', ctx.closeModal),
+        act('stop', '그만두다', ctx.closeModal),
       );
     }
 

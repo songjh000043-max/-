@@ -1,6 +1,6 @@
 /** Where to look for wild Pokémon: the spots of a road (`장소 고르기`), the water and ruins of a town, and `낚시` wherever a rod catches something. */
 import { formatStoryText, getStage, getStageProgressSummary, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
-import { drawWild, isRodSpot, rodSpots, swarmToday, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
+import { chosenSpot, drawWild, isRodSpot, rodSpots, swarmToday, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { createFishing, shoreScene } from './fishing.mjs';
 import { el, facilityShell, getSpecies, makeImg } from './menus.mjs';
@@ -46,7 +46,7 @@ export function createWildFeature(ctx) {
   }
 
   function choose(title, spots, onPick) {
-    ctx.openModal(renderArrivalChoices(spots.map((s) => ({ stageId: s.id, titleKo: s.nameKo, lockKo: s.lockKo, noteKo: s.todayKo })), {
+    ctx.openModal(renderArrivalChoices(spots.map((s) => ({ stageId: s.id, titleKo: s.nameKo, lockKo: s.lockKo, noteKo: [s.nowKo, s.todayKo].filter(Boolean).join(' · ') })), {
       title,
       onClose: ctx.closeModal,
       onPick: (id) => {
@@ -145,7 +145,8 @@ export function createWildFeature(ctx) {
       }
       const spots = drySpots(rs, stage);
       const all = walkable(spots).length > 1 ? [{ id: ANYWHERE, nameKo: '걸어서 가는 모든 곳' }] : [];
-      choose('어디에서 찾을까요?', [...all, ...spots], (spotId) => {
+      const now = chosenSpot(db, stage, rs)?.id ?? (all[0] || walkable(spots)[0])?.id;
+      choose('어디에서 찾을까요?', [...all, ...spots].map((s) => (s.id === now ? { ...s, nowKo: '지금 찾는 곳' } : s)), (spotId) => {
         if (spotId === ANYWHERE) delete rs.stageProgress.spot;
         else rs.stageProgress.spot = spotId;
         ctx.findWild();

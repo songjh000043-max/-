@@ -13,11 +13,11 @@ import { ripeBoard } from './berries.mjs';
 import { el, facilityPartyPicker, facilityShell, facilityStockList, getItem, getSpecies, itemImg, monName, monSprite } from './menus.mjs';
 import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
+import { facGot, facPeople } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
-import { renderArrivalChoices } from './pt_windows.mjs';
 
 const ID = 'people';
-const STATE_KO = { new: '새\u00a0이야기', wait: '부탁', done: '', shop: '상점', talk: '' };
+const STATE_KO = { new: '새 이야기', wait: '부탁', done: '', shop: '상점', talk: '' };
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 const JULIA_KO = [
   '오늘은 일요일이네! 웃음이 절로 나는 이야기를 들려주지 않을래?', '오늘은 월요일! 새로운 한 주를 시작하게 정신이 번쩍 드는 이야기 없을까?',
@@ -46,12 +46,20 @@ function ensureStyle() {
 ${R} .pk-ppl { display: grid; gap: 8px; min-width: 0; }
 ${R} .pk-ppl-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 10px 14px; min-width: 0; }
 ${R} .pk-ppl-row > div { display: grid; justify-items: center; gap: 2px; text-align: center; min-width: 0; }
-${R} .pk-ppl-got { display: grid; justify-items: center; padding: 6px 14px 10px; text-align: center; }
+${R} .pk-ppl-got:has(> .pk-ppl-row) { display: grid; justify-items: center; gap: 2px; padding-bottom: 8px; }
+${R} .pk-ppl-got > .pk-ppl-row { padding: 4px 0; }
 ${R} .pk-ppl-row small { font-size: 13px; }
 ${R} .pk-ppl-row img, ${R} .pk-ppl-row canvas { image-rendering: pixelated; }
-${R} .pk-ppl-no { font-size: 28px; font-weight: 800; letter-spacing: 8px; padding-left: 8px; }
+${R} .pk-ppl-no { font-size: 28px; font-weight: 800; line-height: 1.25; letter-spacing: 8px; padding-left: 8px; font-variant-numeric: tabular-nums; }
+${R} .pk-ppl-no.is-mine { color: #506070; }
 ${R} .pk-ppl-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+${R} .pk-ppl-act > .pk-pt-btn { min-width: 112px; }
 ${R} .pk-ppl .pk-ribbon { width: 48px; height: 48px; background-size: ${48 * RIBBONS.length}px 48px; image-rendering: pixelated; }
+/* A trade on the smallest phone stands there without scrolling */
+@container pk-modal (max-width: 350px) {
+  ${R} .pk-ppl-row { gap: 4px 10px; padding: 4px 8px; }
+  ${R} .pk-ppl-row > div > :is(img, canvas) { width: 64px !important; height: 64px !important; }
+}
 `;
   document.head.append(style);
 }
@@ -76,14 +84,18 @@ export function createPeopleFeature(ctx) {
   const icon = (slug, size = 40) => (slug.startsWith('tm-') ? discIcon(db.moves[slug.slice(3)].type) : itemImg(getItem(db, slug), size));
   const qtyKo = ({ slug, qty }) => `${itemNameKo(db, slug)}${qty > 1 ? ` ${qty}개` : ''}`;
   /** The plate of what was just handed over; read out by itself, so no message window covers the speech. */
-  const gotPlate = (dataset, pictures, text) => el('div', { className: 'pk-ppl-got pk-pt-win', role: 'status', dataset }, [pictures && el('div', { className: 'pk-ppl-row' }, pictures), el('strong', { text })]);
+  const gotPlate = (dataset, pictures, text) => facGot(pictures, text, { className: 'pk-ppl-got', dataset });
+  /** With whole Pokémon on it: they stand above the line. */
+  const monPlate = (dataset, boxes, text) => gotPlate(dataset, [el('div', { className: 'pk-ppl-row' }, boxes)], text);
   const itemRow = (items) => gotPlate({ pkPeople: 'items' }, items.map(({ slug }) => icon(slug)), `${withJosa(items.map(qtyKo).join(', '), '을', '를')} 받았다!`);
   const monBox = (mon, name, sub) => el('div', {}, [monSprite(db, mon, 'front', 80), el('strong', { text: name }), sub ? el('small', { text: sub }) : null]);
   const note = (text) => el('p', { className: 'pk-fac-note pk-fx-note', style: { margin: '0' }, text });
 
+  /** The window is named after the person in it; beside the name stands where they are. */
   function window_(rs, p, line, { money = false } = {}) {
+    const near = placeNameOf(db, p);
     const shell = facilityShell(rs, {
-      name: ID, title: p.placeKo, subtitle: p.placeKo.startsWith(placeNameOf(db, p)) ? '' : placeNameOf(db, p), who: [p.sprite, p.nameKo], line, money, onClose: leave,
+      name: ID, title: p.nameKo, subtitle: p.placeKo.startsWith(near) ? p.placeKo : `${near} ${p.placeKo}`, who: [p.sprite, p.nameKo], line, money, onClose: leave,
     });
     shell.panel.dataset.pkPerson = p.id;
     const body = el('div', { className: 'pk-ppl' });
@@ -101,7 +113,7 @@ export function createPeopleFeature(ctx) {
       const res = meetGiver(rs, p);
       const w = window_(rs, p, res.lineKo);
       const app = p.appKo ? ripeBoard(db, rs) : null;
-      if (res.ok) w.show(res.items.length ? itemRow(res.items) : gotPlate({ pkPeople: 'app' }, null, `${withJosa(p.appKo, '을', '를')} 받았다!`), app);
+      if (res.ok) w.show(res.items.length ? itemRow(res.items) : gotPlate({ pkPeople: 'app' }, [], `${withJosa(p.appKo, '을', '를')} 받았다!`), app);
       else if (app) w.show(app);
       return { ...w, saves: res.ok };
     },
@@ -137,7 +149,7 @@ export function createPeopleFeature(ctx) {
     coins(rs, p) {
       const res = takeCoins(rs, p);
       const w = window_(rs, p, res.lineKo);
-      if (res.ok) w.show(gotPlate({ pkPeople: 'coins' }, null, `코인 ${p.coins}개를 받았다! 가진 코인 ${coinsOf(rs).toLocaleString('ko-KR')}개`));
+      if (res.ok) w.show(gotPlate({ pkPeople: 'coins' }, [itemImg(getItem(db, 'coin-case'), 40)], `코인 ${p.coins}개를 받았다!`), note(`가진 코인 ${coinsOf(rs).toLocaleString('ko-KR')}개`));
       return { ...w, saves: res.ok };
     },
 
@@ -196,7 +208,7 @@ export function createPeopleFeature(ctx) {
               const res = tradeWith(db, rs, p, pick);
               if (!res.ok) { w.notice(res.reason, true); return; }
               w.say(p.afterKo);
-              w.show(gotPlate({ pkPeople: 'traded' }, [monBox(res.mon, res.mon.nickname, `Lv.${res.mon.level}`)], `${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`),
+              w.show(monPlate({ pkPeople: 'traded' }, [monBox(res.mon, res.mon.nickname, `Lv.${res.mon.level}`)], `${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`),
                 note(`교환한 포켓몬은 경험치를 1.5배로 받아요. ${withJosa(itemNameKo(db, res.mon.heldItem), '을', '를')} 지니고 왔어요.`));
               ctx.persist();
             } }),
@@ -232,14 +244,18 @@ export function createPeopleFeature(ctx) {
     },
 
     lottery(rs, p) {
-      const res = drawLottery(rs, trainerNo(getPlayerName(rs), getPlayerGender(rs)));
+      const mine = trainerNo(getPlayerName(rs), getPlayerGender(rs));
+      const res = drawLottery(rs, mine);
+      const theirs = res.state === 'won' ? res.mon?.ot?.no : null;
       const w = window_(rs, p, {
         won: `축하합니다! ${res.inBox ? 'PC에 있는' : '함께 있는'} ${monName(db, res.mon || {})}의 번호와 끝 ${res.digits}자리가 맞았어요!`,
         lost: '아쉽지만 맞는 번호가 없었어요. 내일 또 도전해 주세요!',
         done: '복권은 하루에 한 번뿐이에요. 내일 또 도전해 주세요!',
       }[res.state]);
-      w.show(el('div', { className: 'pk-ppl-row pk-pt-win' }, [el('div', {}, [el('small', { text: '오늘의 당첨 번호' }), el('strong', { className: 'pk-ppl-no', dataset: { pkPeople: 'lottery' }, text: res.number })])]),
-        res.items.length ? itemRow(res.items) : note(`끝자리부터 맞은 수 · ${LOTTERY_PRIZES.slice(1).map((slug, i) => `${i + 1}자리 ${itemNameKo(db, slug)}`).join(' / ')}`));
+      w.show(el('div', { className: 'pk-ppl-row pk-pt-win' }, [el('div', {}, [el('small', { text: '오늘의 당첨 번호' }), el('strong', { className: 'pk-ppl-no', dataset: { pkPeople: 'lottery' }, text: res.number })]),
+        // A Pokémon from a trade carries the number of whoever caught it.
+        el('div', {}, [el('small', { text: theirs ? `${monName(db, res.mon)}의 번호` : '내 트레이너 번호' }), el('strong', { className: 'pk-ppl-no is-mine', dataset: { pkPeople: 'mine' }, text: String(theirs || mine).padStart(5, '0') })])]),
+        res.items.length ? itemRow(res.items) : note(`끝자리부터 맞은 수 · ${LOTTERY_PRIZES.slice(1).map((slug, i) => `${i + 1}자리\u00a0${itemNameKo(db, slug)}`).join('\u00a0/ ')}`));
       return { ...w, saves: true };
     },
 
@@ -313,7 +329,7 @@ export function createPeopleFeature(ctx) {
   KINDS.daily = KINDS.gift;
 
   function showRibbon(w, mon, ribbon) {
-    w.show(gotPlate({ pkPeople: 'ribbon', pkRibbon: ribbon.id }, [
+    w.show(monPlate({ pkPeople: 'ribbon', pkRibbon: ribbon.id }, [
       monBox(mon, monName(db, mon)),
       el('div', {}, [el('i', { className: 'pk-ribbon', 'aria-hidden': 'true', style: { backgroundPosition: `${-48 * RIBBONS.findIndex((r) => r.id === ribbon.id)}px 0` } }), el('strong', { text: ribbon.nameKo })]),
     ], `${withJosa(monName(db, mon), '은', '는')} ${withJosa(ribbon.nameKo, '을', '를')} 받았다!`));
@@ -345,7 +361,10 @@ export function createPeopleFeature(ctx) {
       const here = placeHere(rs);
       const people = here ? peopleAt(db, rs, here.id) : [];
       if (!people.length) return;
-      ctx.openModal(renderArrivalChoices(people.map((p) => ({ stageId: p.id, titleKo: `${p.placeKo} · ${p.nameKo}`, noteKo: STATE_KO[stateNow(rs, p)] })), {
+      ctx.openModal(facPeople(people.map((p) => {
+        const state = stateNow(rs, p);
+        return { id: p.id, sprite: p.sprite, nameKo: p.nameKo, placeKo: p.placeKo, noteKo: STATE_KO[state], fresh: state === 'new' };
+      }), {
         title: '누구를 만날까요?',
         onClose: ctx.closeModal,
         onPick: (id) => {
