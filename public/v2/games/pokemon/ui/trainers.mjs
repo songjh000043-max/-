@@ -103,7 +103,7 @@ export function createTrainersFeature(ctx) {
     if (!rs.party.some((m) => !m.isEgg && m.hp > 0)) return ctx.toast('싸울 수 있는 포켓몬이 없어요.');
     ctx.openModal(renderArrivalChoices([{ stageId: 'league', titleKo: '도전한다', noteKo: '사천왕 넷과 챔피언' }], {
       title: '포켓몬리그 다시 도전',
-      stayLabel: '그만둔다',
+      stayLabel: '그만두다',
       onClose: ctx.closeModal,
       onPick: async () => {
         ctx.closeModal();

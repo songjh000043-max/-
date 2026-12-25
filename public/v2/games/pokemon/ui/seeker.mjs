@@ -18,6 +18,7 @@ ${R} .pk-seek-hero.is-female i { background-image: url("${assetUrl('ui/seeker/fe
 ${R} .pk-seek .pk-ptp-say { box-sizing: border-box; width: 100%; min-height: 68px; font-size: 15px; line-height: 1.45; word-break: keep-all; }
 ${R} .pk-seek-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 6px; }
 ${R} .pk-seek-row { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 8px; box-sizing: border-box; min-height: 52px; margin: 0; padding: 4px 10px 4px 6px; border: 2px solid #292929; border-radius: 2px; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; font-size: 14px; line-height: 1.25; text-align: left; cursor: pointer; }
+@container pk-modal (max-width: 480px) { ${R} .pk-modal:has(.pk-seek) .pk-modal-title-wrap { flex-direction: column; align-items: flex-start; gap: 1px; } }
 ${R} .pk-seek-row:disabled { background: #a8b4bc; box-shadow: inset 2px 2px 0 #bcc6cc, inset -2px -2px 0 #8c989f; opacity: 1; cursor: default; }
 ${R} .pk-seek-row:focus-visible { outline: 2px solid #f8d830; outline-offset: -1px; }
 @media (hover: hover) { ${R} .pk-seek-row:hover:not(:disabled) { filter: brightness(1.06); } }

@@ -371,7 +371,7 @@ test('윌마: 최고로 친한 드래곤타입만 용성군을 배운다', () =>
   const dragon = mon('445', 60, { happiness: 255, moves: [move('splash')] });
   expect(B.checkWilma(db, dragon).ok).toBe(true);
   expect(B.checkWilma(db, mon('445', 60, { happiness: 254 })).label).toContain('덜 친해요');
-  expect(B.checkWilma(db, mon('143', 60, { happiness: 255 })).label).toContain('드래곤타입');
+  expect(B.checkWilma(db, mon('143', 60, { happiness: 255 })).label).toBe('드래곤만 배워요');
   expect(B.teachWilma(db, dragon).ok).toBe(true);
   expect(dragon.moves.some((m) => m.slug === 'draco-meteor')).toBe(true);
   expect(B.checkWilma(db, dragon).ok).toBe(false);
@@ -564,7 +564,7 @@ test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', 
   });
   await openPlace(page, 'wilma');
   await expect(modal).toContainText('윌마의 집');
-  await expect(modal).toContainText('드래곤타입이 아니에요');
+  await expect(modal).toContainText('드래곤만 배워요');
   await fits('wilma');
   await modal.locator('.pk-ptc').first().click();
   await page.locator('[data-pk-modal]').last().getByRole('button').filter({ hasText: '물기' }).first().click();

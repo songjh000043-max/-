@@ -51,7 +51,7 @@ ${R} .pk-bry-pick > button:is(:hover, :focus-visible) { border-color: #f05800; }
 ${R} .pk-bry-pick .pk-item-icon { grid-row: span 2; }
 ${R} .pk-bry-pick strong { font-size: 13px; white-space: nowrap; }
 ${R} .pk-bry-pick small { font-size: 12px; color: #506070; }
-${R} .pk-bry-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 3px 14px; padding: 6px 8px; }
+${R} .pk-bry-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 3px 16px; padding: 6px 8px; }
 ${R} .pk-bry-board > strong, ${R} .pk-bry-board > .is-none { grid-column: 1 / -1; }
 ${R} .pk-bry-board > span { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; line-height: 1.4; }
 @container pk-modal (min-width: 480px) { ${R} .pk-bry:not(.is-tall) { --k: 3; } }
@@ -84,7 +84,7 @@ export function ripeBoard(db, rs) {
   const rows = ripeFields(db, rs);
   return el('div', { className: 'pk-bry-board pk-pt-win', dataset: { pkBerries: 'board' } }, [
     el('strong', { text: '익은 열매가 달린 나무' }),
-    ...(rows.length ? rows.map((r) => el('span', {}, [el('span', { text: r.placeKo }), el('b', { text: r.ripe })])) : [el('span', { className: 'is-none', text: '다녀온 밭에는 아직 익은 열매가 없어요.' })]),
+    ...(rows.length ? rows.map((r) => el('span', {}, [el('span', { text: r.placeKo }), el('b', { text: `${r.ripe}그루` })])) : [el('span', { className: 'is-none', text: '다녀온 밭에는 아직 익은 열매가 없어요.' })]),
   ]);
 }
 
@@ -253,7 +253,7 @@ export function createBerriesFeature(ctx) {
       const soils = fields.flatMap((f) => f.soils);
       const c = countSoils(db, fields);
       const nos = (ok) => soils.filter(ok).map((s) => s.no);
-      // `모두 ^심기`: what stands before the ^ goes where the window is narrow.
+      // `모두 ^심는다`: what stands before the ^ goes where the window is narrow.
       const act = (id, label, count, onClick, tone = '') => (count ? ptButton('', { tone, dataset: { pkBerries: id }, onClick }, el('span', {}, label.split('^').map((t, i, all) => (i < all.length - 1 ? el('span', { className: 'pk-bry-more', text: t }) : t)))) : null);
       shown = signature(fields);
       shell.say(text || lineKo(c));
@@ -266,10 +266,10 @@ export function createBerriesFeature(ctx) {
           f.soils.length ? el('div', { className: 'pk-bry-row' }, f.soils.map(soilButton)) : null,
         ].filter(Boolean)))),
         el('div', { className: 'pk-bry-acts' }, [
-          act('pick', '모두 따기', c.ripe, () => pick(nos(canHarvest)), 'main'),
-          act('water', '모두 물 주기', bag(SPRAYDUCK) && nos(canWater).length, () => pour(nos(canWater))),
-          act('plant', '모두 ^심기', c.empty && berries().length, () => openBerries(nos(canPlant))),
-          act('mulch', '비료', nos(canMulch).length && mulches().length, (ev) => openMenu(ev.currentTarget, '비료 고르기', mulchRows(nos(canMulch)), { above: true })),
+          act('pick', '모두 딴다', c.ripe, () => pick(nos(canHarvest)), 'main'),
+          act('water', '모두 ^물을 준다', bag(SPRAYDUCK) && nos(canWater).length, () => pour(nos(canWater))),
+          act('plant', '모두 ^심는다', c.empty && berries().length, () => openBerries(nos(canPlant))),
+          act('mulch', '비료를 뿌린다', nos(canMulch).length && mulches().length, (ev) => openMenu(ev.currentTarget, '비료 고르기', mulchRows(nos(canMulch)), { above: true })),
           act('board', '나무열매^서처', board, () => body.replaceChildren(board, el('div', { className: 'pk-bry-acts' }, [ptButton('밭을 본다', { dataset: { pkBerries: 'back' }, onClick: () => paint() })]))),
           act('ripen', '바로 키운다', ctx.devOn() && c.next != null, () => { ripenSoils(db, rs, nos((s) => !canHarvest(s))); done(); }, 'quiet'),
         ].filter(Boolean)),

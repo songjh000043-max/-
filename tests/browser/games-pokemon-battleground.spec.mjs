@@ -233,7 +233,7 @@ async function checkLayout(page, name) {
     await page.waitForTimeout(40);
     const bad = await page.evaluate(() => {
       const out = [];
-      const root = document.querySelector('.pk-bg');
+      const root = document.querySelector('.pk-bgw');
       if (document.documentElement.scrollWidth > innerWidth) out.push(`page ${document.documentElement.scrollWidth}`);
       const box = root.getBoundingClientRect();
       if (box.left < 0 || box.right > innerWidth + 0.5) out.push('panel');
@@ -291,6 +291,8 @@ test('화면: 서바이벌에리어 → 승부처 → 새로고침 → 승리 �
   await g.open('battleground');
   await expect(bg('guest')).toHaveCount(4);
   await shot('bg-today-1280');
+  // The window is as tall as what is in it (its class once was that of the stage picture, which fills everything).
+  expect(await page.evaluate(() => document.querySelector('.pk-bgw').getBoundingClientRect().bottom - document.querySelector('.pk-bg-body').getBoundingClientRect().bottom)).toBeLessThan(24);
   await checkLayout(page, 'bg-today');
   const [first, second] = (await g.region()).battleground.lineupIds;
   await bg('fight', first).click();
@@ -410,7 +412,7 @@ test('화면: 기술가르침 집 — 내는 것을 골라 배우고, 모자라�
   await g.open('survival_tutor');
   await page.locator('[data-pk-fac-pick="0"]').click();
   await expect(teach('iron-tail')).toBeDisabled();
-  await expect(page.locator('.pk-fr-row', { has: teach('iron-tail') })).toContainText('3 모자라요');
+  await expect(page.locator('.pk-fr-row', { has: teach('iron-tail') })).toContainText('3 BP 모자라요');
   await expect(teach('stealth-rock')).toBeEnabled();
   await shot('bg-tutor-1280');
   await checkLayout(page, 'bg-tutor-bp');

@@ -103,7 +103,7 @@ const SEEKER_STEPS = Object.freeze([
   { whenKo: '배틀서처를 받으면', ok: (rs) => rs?.bag?.['vs-seeker'] > 0 },
   { whenKo: '봉신마을에 가면', ok: (rs) => done(rs, 'ch08_celestic_town') || rs?.stageId === 'ch08_celestic_town' },
   { whenKo: '창기둥을 지나면', ok: (rs) => done(rs, 'ch13_spear_pillar') },
-  { whenKo: '전당등록하면', ok: (rs) => rs?.championCleared === true },
+  { whenKo: '챔피언을 이기면', ok: (rs) => rs?.championCleared === true },
   { whenKo: '하드마운틴을 지키면', ok: (rs) => done(rs, 'pg_stark_mountain') },
 ]);
 

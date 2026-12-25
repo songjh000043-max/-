@@ -19,7 +19,8 @@ ${X} > :is(.pk-modal-body, .pk-modal-foot) {
 }
 ${X} > .pk-modal-body { gap: 8px; padding: 8px; scrollbar-width: thin; scrollbar-color: #7b8394 #414152; }
 ${X} > .pk-modal-foot { padding: 0 8px 8px; border: 0; }
-${X} .pk-close-btn { width: 40px; height: 40px; }
+${X} .pk-modal-title { flex: 0 0 auto; max-width: 100%; }
+${X} .pk-modal-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 ${X} > .pk-modal-body > :is(p, span, strong, h3, small):not([class]) { color: #fff; }
 ${X} :is(.pk-fx-paper, .pk-card, .pk-card-sub, .pk-note) { ${FRAME} padding: 10px 12px; }
 ${X} .pk-note { font-size: 13px; }
@@ -36,12 +37,32 @@ ${X} ${PAPER} .pk-empty { color: #506070; }
 
 /* The person behind the counter: sprite, talk window, what the player has */
 ${X} .pk-fx-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 6px; min-width: 0; }
-${X} .pk-fx-npc { position: relative; flex: none; width: 60px; height: 72px; overflow: hidden; }
+${X} .pk-fx-npc { position: relative; flex: none; width: 64px; height: 80px; }
 ${X} .pk-fx-npc > img { position: absolute; left: 50%; bottom: 0; width: 80px; height: 80px; max-width: none; margin-left: -40px; object-fit: contain; object-position: 50% 100%; image-rendering: pixelated; }
 ${X} .pk-fx-top > .pk-ptp-say { min-height: 64px; font-size: 16px; }
 ${X} .pk-fx-wallet { display: grid; align-content: end; gap: 4px; min-width: 0; }
 ${X} .pk-fx-coin { --px: 1; display: flex; align-items: center; justify-content: flex-end; min-width: 96px; min-height: 30px; padding: 0 6px; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
 ${X} .pk-fx-coin:empty { display: none; }
+
+/* What was handed over: pictures and the line beside them */
+${X} .pk-fx-got { --px: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; box-sizing: border-box; min-height: 64px; padding: 4px 14px; text-align: center; word-break: keep-all; }
+${X} .pk-fx-got > :not(strong) { flex: none; image-rendering: pixelated; }
+${X} .pk-fx-got > strong { min-width: 0; font-size: 15px; line-height: 1.35; }
+
+/* Whom to talk to */
+${X} .pk-fx-whos { ${FRAME} display: block; min-width: 0; padding: 4px; }
+${X} .pk-fx-who {
+  position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin: 0; padding: 6px 12px 6px 10px;
+  border: 0; border-bottom: 2px solid #dee6ea; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+}
+${X} .pk-fx-who:last-child { border-bottom: 0; }
+${X} .pk-fx-who > span { display: grid; gap: 1px; min-width: 0; }
+${X} .pk-fx-who strong { font-size: 16px; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
+${X} .pk-fx-who small { color: #506070; font-size: 13px; font-weight: 600; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+${X} .pk-fx-who em { padding: 3px 7px; border: 2px solid #5a5a6b; background: #e4ecf0; color: #283038; font-size: 12px; font-style: normal; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+${X} .pk-fx-who em.is-new { border-color: #902010; background: #d83020; color: #fff; }
+${X} .pk-fx-who:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #f05800; }
+@media (hover: hover) { ${X} .pk-fx-who:hover { background: #e4f4f8; } }
 
 /* --------------------------- Square tabs ----------------------------- */
 ${G} :is(.pk-pt-tabs, .pk-fx .pk-tabs, .pk-fx .pk-fx-chips) { display: flex; flex-wrap: wrap; align-self: flex-start; gap: 0; max-width: 100%; margin: 0; padding: 0; overflow: visible; border: 2px solid #c56a41; background: #f6ac52; }
@@ -67,6 +88,7 @@ ${X} .pk-modal-body .pk-btn {
   color: #283038; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; text-shadow: none; word-break: keep-all; cursor: pointer; opacity: 1; filter: none; touch-action: manipulation;
 }
 ${X} .pk-modal-body .pk-btn:is(.pk-btn-primary, [aria-pressed="true"]) { --f: #286c84; --h: #7bb5c6; --d: #184858; color: #fff; text-shadow: 1px 1px 0 #184858; }
+${X} .pk-modal-body .pk-btn.pk-btn-danger { --f: #b04050; --h: #e7a5a5; --d: #702030; color: #fff; text-shadow: 1px 1px 0 #581820; }
 @media (hover: hover) { ${X} .pk-modal-body .pk-btn:hover:not(:disabled) { background: var(--f); filter: brightness(1.07); } }
 ${X} .pk-modal-body .pk-btn:active:not(:disabled) { box-shadow: inset 2px 2px 0 var(--d), inset -2px -2px 0 var(--h); transform: none; }
 ${X} .pk-modal-body .pk-btn:disabled { --f: #a8b4bc; --h: #bcc6cc; --d: #8c989f; border-color: #586870; color: #303c44; text-shadow: none; cursor: default; opacity: 1; }
@@ -78,6 +100,7 @@ ${X} .pk-dev-check input { width: 18px; height: 18px; accent-color: #28707c; }
 ${X} .pk-item-list { ${FRAME} display: block; padding: 4px; }
 ${X} .pk-item-row { min-height: 48px; padding: 4px 8px; border: 0; border-bottom: 2px solid #dee6ea; border-radius: 0; background: none; }
 ${X} .pk-item-row:last-child { border-bottom: 0; }
+${X} .pk-hp-track + .pk-xs { font-size: 12px; }
 ${X} :is(.pk-hp-track, .pk-bar-track) { height: 12px; padding: 2px 4px; border: 0; border-radius: 0; background: #000; }
 ${X} :is(.pk-hp-fill, .pk-bar-fill) { height: 8px; border-radius: 0; background: linear-gradient(#18c520 25%, #62ff62 25% 75%, #18c520 75%); }
 
@@ -110,7 +133,9 @@ ${X} .pk-shopx-detail { --px: 1; display: grid; grid-template-columns: auto minm
 ${X} .pk-shopx-detail:empty { display: none; }
 ${X} .pk-shopx-pad { display: grid; place-items: center; width: 60px; height: 60px; }
 ${X} .pk-shopx-pad .pk-bagx-ico { transform: scale(2); }
-${X} .pk-shopx-about { display: grid; align-content: center; gap: 3px; min-width: 0; }
+${X} .pk-shopx-about { display: grid; align-content: center; gap: 3px; min-width: 0; min-height: var(--about, 0); }
+${X} .pk-shopx-ruler { position: absolute; visibility: hidden; }
+${X} .pk-shopx-ruler > .pk-shopx-about { min-height: 0; }
 ${X} .pk-shopx-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; line-height: 1.3; }
 ${X} .pk-shopx-meta { color: #506070; font-size: 13px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
 ${X} .pk-shopx-text { font-size: 14px; font-weight: 600; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
@@ -138,7 +163,7 @@ ${X} .pk-fx-party .has-hint > :is(.pk-pt-hp-n, .pk-ptc-hp), ${X} .pk-fx-party .i
 ${X} .pk-fx-hint { right: 14px; bottom: 9px; left: 78px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: right; word-break: keep-all; overflow-wrap: anywhere; }
 
 /* A Pokémon shown on the blue plate of the bag */
-${X} .pk-fx-show { display: grid; justify-items: center; gap: 4px; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#83b4f6 50%, #a4cdff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #fff; text-shadow: 1px 1px 0 #292929; }
+${X} .pk-fx-show { display: grid; justify-items: center; gap: 4px; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#a4cdff 50%, #c5e0ff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #283038; }
 ${X} .pk-fx-show img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
 
 /* Moves to pick: one line each, as in a command window */
@@ -162,10 +187,11 @@ ${X} .pk-fx-wide { width: 100%; }
 @container pk-modal (max-width: 520px) {
   ${X} .pk-fx-top { grid-template-columns: auto minmax(0, 1fr); }
   ${X} .pk-fx-top > .pk-ptp-say { --px: 1; min-height: 60px; font-size: 15px; }
-  ${X} .pk-fx-npc { width: 52px; }
+  ${X} .pk-fx-npc { width: 56px; }
   ${X} .pk-fx-wallet { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
   ${X} .pk-shopx-detail { grid-template-columns: auto minmax(0, 1fr); }
   ${X} .pk-shopx-pad { align-self: start; width: 44px; height: 44px; }
+  ${X} .pk-shopx-about { align-content: start; }
   ${X} .pk-shopx-pay { grid-column: 1 / -1; justify-items: stretch; }
   ${X} .pk-shopx-pay .pk-qty-group { display: flex; }
   ${X} .pk-shopx-pay .pk-qty-input { flex: 1 1 0; }
@@ -175,8 +201,17 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} .pk-fx-hint { right: 10px; left: 62px; font-size: 13px; }
   ${X} .pk-shopx-price { min-width: 56px; }
 }
+/* A phone has no room beside the title: the message lies on the title bar, never on the words under it. */
+@container pk-modal (max-width: 600px) {
+  ${X} > .pk-notice { top: 7px; left: 8px; right: 62px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: auto; min-height: 50px; max-width: none; margin: 0; padding: 4px 12px; font-size: 13px; line-height: 1.35; text-align: center; word-break: keep-all; }
+}
+/* The place goes under the title, where it is read to its end; the bar stays as tall as its close button. */
+@container pk-modal (max-width: 480px) {
+  ${X} .pk-modal-title-wrap { flex-direction: column; align-items: flex-start; gap: 1px; }
+  ${X} :is(.pk-modal-title, .pk-modal-sub) { flex: none; max-width: 100%; line-height: 1.3; }
+}
 @container pk-modal (max-width: 340px) {
-  ${X} .pk-fx-hint { right: 7px; bottom: 6px; left: 44px; font-size: 11px; line-height: 1.15; }
+  ${X} .pk-fx-hint { right: 7px; bottom: 5px; left: 44px; font-size: 12px; line-height: 1.1; letter-spacing: -0.4px; }
   ${X} :is(.pk-pt-tab, .pk-tab) { padding: 0 8px; font-size: 13px; }
   ${X} .pk-fac-floors { align-self: stretch; }
   ${X} .pk-fac-floors > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0; }
@@ -189,8 +224,9 @@ ${X} .pk-fx-wide { width: 100%; }
 /* ---------------------------- Facilities ----------------------------- */
 /* Daycare: two blue plates, the egg, the old man's word */
 ${X} .pk-dc-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-${X} .pk-dc-slot { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#83b4f6 50%, #a4cdff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #fff; text-align: center; text-shadow: 1px 1px 0 #292929; }
-${X} .pk-dc-slot.is-empty { background: #5a6278; }
+${X} .pk-dc-slot { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#a4cdff 50%, #c5e0ff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #283038; text-align: center; }
+${X} .pk-dc-slot.is-empty { align-content: center; background: #5a6278; color: #fff; text-shadow: 1px 1px 0 #292929; }
+${X} .pk-dc-slot.is-empty > .pk-dc-sprite { display: none; }
 ${X} .pk-dc-slot > strong { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; line-height: 1.3; }
 ${X} .pk-dc-slot .pk-pt-gender { text-shadow: none; }
 ${X} .pk-dc-sprite { display: grid; place-items: center; width: 80px; height: 80px; }
@@ -225,5 +261,10 @@ ${X} .pk-spray-yesno { min-width: 120px; }
 @container pk-modal (max-width: 520px) {
   ${X} .pk-fac-meter { grid-template-columns: 96px minmax(0, 1fr) 64px; font-size: 13px; }
   ${X} .pk-item-row { flex-wrap: nowrap; gap: 8px; }
+}
+@container pk-modal (max-width: 340px) {
+  ${X} .pk-item-row { gap: 5px; padding-inline: 5px; }
+  ${X} .pk-item-row > .pk-pt-btn { min-width: 68px; padding-inline: 6px; }
+  ${X} .pk-item-row > img:not(:first-child) { width: 32px; height: 32px; }
 }
 `;

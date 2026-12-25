@@ -220,6 +220,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
 
     await ui.button('wild_spot').click();
     await expect(page.locator('[data-pk-destination="old"]')).toHaveCount(0); // rods have their own button
+    await expect(page.locator('[data-pk-destination]', { hasText: '지금 찾는 곳' })).toHaveCount(1);
     await ui.shot('wild-spots');
     await ui.pick('surf');
     await ui.wild((b) => {

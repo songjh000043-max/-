@@ -157,6 +157,9 @@ export function playFerry(stageEl, outbound, label) {
   canvas.style.cssText = 'position:absolute;inset:0;z-index:50;width:100%;height:100%;image-rendering:pixelated;touch-action:manipulation;cursor:pointer';
   if (!outbound) canvas.style.transform = 'scaleX(-1)';
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The buttons of the harbour do nothing on the way: they wait as they do before a battle.
+  const controls = stageEl.closest('.game-host')?.querySelector('.pk-controls-slot');
+  controls?.classList.add('pk-ctrl-wait');
   return new Promise(resolve => {
     let frame, timer, done = false;
     const observer = new MutationObserver(() => {
@@ -173,8 +176,16 @@ export function playFerry(stageEl, outbound, label) {
       window.removeEventListener('pagehide', finish);
       canvas.removeEventListener('click', finish);
       canvas.removeEventListener('animationcancel', finish);
-      canvas.remove();
+      controls?.classList.remove('pk-ctrl-wait');
       resolve();
+      // The next place is drawn under the sea, which fades away.
+      const fade = canvas.isConnected && !still && !document.hidden && canvas.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+      if (!fade) canvas.remove();
+      else {
+        canvas.style.pointerEvents = 'none';
+        fade.onfinish = () => canvas.remove();
+        fade.oncancel = fade.onfinish;
+      }
     }
     const start = performance.now();
     function draw(now) {
