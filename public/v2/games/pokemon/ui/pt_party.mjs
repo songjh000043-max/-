@@ -378,7 +378,7 @@ export function renderPartyPicker(db, party, { battle, item = null, activeIdx = 
 
 /** `능력치를 본다` during a battle: the shared detail, read only. */
 export function renderBattleDetail(db, regionState, mon, { onClose } = {}) {
-  const { backdrop, body } = createPtModal({ name: 'mon-detail', title: '능력치를 본다', subtitle: slotName(db, mon), size: 'pk-modal-lg', onClose });
+  const { backdrop, body } = createPtModal({ name: 'mon-detail', title: slotName(db, mon), subtitle: isEggMon(mon) ? '' : lvText(mon), size: 'pk-modal-lg', onClose });
   body.classList.add('pk-pt-scroll');
   body.append(renderPokemonDetail(db, regionState, mon, { canEdit: false }));
   return backdrop;

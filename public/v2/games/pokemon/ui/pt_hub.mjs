@@ -30,13 +30,13 @@ export function renderRegionHub(regions, saveState, {
       el('div', { className: 'pk-hubx-title' }, [
         playable ? null : iconLock(14),
         el('strong', { text: r.nameKo || r.id }),
-        el('span', { text: cleared ? '전당 등록' : `${r.gen}세대` }),
+        el('span', { text: cleared ? '클리어' : `${r.gen}세대` }),
       ]),
       el('div', { className: 'pk-hubx-sub', text: r.subtitle || '' }),
       playable ? el('div', { className: 'pk-region-stats' }, [
         started ? stat('주인공', getPlayerName(rState)) : null,
         stat('배지', `${getBadgeCount(rState)}/${r.totalBadges || 8}`),
-        stat('도감', `${getDexSets(rState).caught.size}/210`),
+        stat('도감', `${getDexSets(rState).caught.size}종`),
       ]) : null,
       ptButton(playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비 중', {
         tone: playable ? 'main' : '',
@@ -49,7 +49,7 @@ export function renderRegionHub(regions, saveState, {
 
   const note = el('div', {
     className: 'pk-hubx-note',
-    text: '전당에 오르면 다른 지방으로 떠날 수 있어요. 새 지방에서는 처음부터 키우고, 그 지방 챔피언을 이기면 이전 지방의 포켓몬도 꺼내 쓸 수 있어요.',
+    text: '지방의 챔피언을 이기면 그 지방은 클리어예요. 새 지방에서는 처음부터 키우고, 그 지방도 클리어하면 전국 PC에 맡긴 포켓몬을 꺼내 쓸 수 있어요.',
   });
 
   const { backdrop } = createPtModal({

@@ -104,9 +104,9 @@ function buildIndex(db) {
   for (const stage of db.story.stages) {
     const place = stage.locationKo || stage.nameKo;
     const boss = stage.wildBoss;
-    if (boss) add(boss.key, `${stage.side ? '이벤트' : '야생 보스'} · ${place} (Lv.${boss.level})`);
+    if (boss) add(boss.key, `이벤트 · ${place} (Lv.${boss.level})`);
     if (stage.type === 'starter') {
-      for (const key of Object.keys(STARTER_SLUGS)) add(key, `스타팅 · ${place}에서 선택 (Lv.5)`);
+      for (const key of Object.keys(STARTER_SLUGS)) add(key, `첫 파트너 · ${place}, 마박사의 가방 (Lv.5)`);
     }
   }
   addWild(db, add);

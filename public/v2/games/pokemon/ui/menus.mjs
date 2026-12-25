@@ -181,11 +181,31 @@ function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
   return { node, coin, show };
 }
 
+/** Windows with tabs keep the height of the tallest pane seen so far, so the tabs stay under the finger. */
+function keepTallest(node) {
+  let tallest = 0;
+  let width = 0;
+  new ResizeObserver(() => {
+    const body = node.closest('.pk-modal-body');
+    if (!body) return;
+    if (node.offsetWidth !== width) {
+      width = node.offsetWidth;
+      tallest = 0;
+      node.style.minHeight = '';
+    }
+    // A pane that scrolls sets no measure: the shorter ones would only gain empty floor to scroll over.
+    if (node.offsetHeight <= tallest || body.scrollHeight > body.clientHeight + 1) return;
+    tallest = node.offsetHeight;
+    node.style.minHeight = `${tallest}px`;
+  }).observe(node);
+  return node;
+}
+
 const SHOP_TABS = [['buy', '사기'], ['sell', '팔기']];
 
 export function renderShop(db, regionState, stock, { onBuy, onSell, onClose } = {}) {
   const shop = buildShopPanel(db, regionState, stock, { onBuy, onSell });
-  const counter = facCounter({ sprite: 'trainers/clerk.png', name: '점원', line: '어서 오세요! 무엇을 찾으세요?', coins: [shop.coin] });
+  const counter = facCounter({ sprite: 'trainers/reporter.png', name: '점원', line: '어서 오세요! 무엇을 찾으세요?', coins: [shop.coin] });
   const tabs = ptTabs('사기와 팔기', SHOP_TABS, 'buy', (id) => {
     counter.say(id === 'sell' ? '무엇을 파시겠어요?' : '어서 오세요! 무엇을 찾으세요?');
     shop.show(id);
@@ -232,7 +252,7 @@ export function renderPokemonCenter(db, regionState, stock, {
   const points = ptCoin('', { dataset: { pkCenterPoints: '1' } });
   const counter = facCounter({ sprite: 'trainers/pokemoncenterlady.png', name: '간호순', coins: [points, shop.coin] });
   counter.line.classList.add('pk-center-line');
-  const paneEl = el('div', { className: 'pk-center-pane' });
+  const paneEl = keepTallest(el('div', { className: 'pk-center-pane' }));
 
   // --- Heal tab: the slots of the party screen, redrawn after the rest
   const party = getParty(regionState);
@@ -312,10 +332,10 @@ export function renderPokemonCenter(db, regionState, stock, {
 // ---------------------------------------------------------------------------
 
 const FACILITY_NPC = {
-  daycare: ['trainers/hiker.png', '키우미집 할아버지'],
-  herb: ['trainers/clerk.png', '한방약 가게 주인'],
-  flower: ['trainers/lass.png', '꽃집 아가씨'],
-  dept: ['trainers/clerk.png', '백화점 점원'],
+  daycare: ['trainers/gentleman.png', '키우미집 할아버지'],
+  herb: ['trainers/socialite.png', '한방약 가게 주인'],
+  flower: ['trainers/aroma_lady.png', '꽃집 아가씨'],
+  dept: ['trainers/reporter.png', '백화점 점원'],
   fossil: ['trainers/scientist.png', '화석 연구원'],
   lab: ['trainers/rowan.png', '마박사'],
   massage: ['trainers/picnicker.png', '마사지 아가씨'],
@@ -341,7 +361,7 @@ function todayKey() {
  * Returns `{ backdrop, panel, body, content, notice, say(text), syncMoney() }`.
  */
 export function facilityShell(rs, { name, title, subtitle = '', npc, line = '', size = 'pk-modal-md', money = true, coins = [], who, onClose }) {
-  const [sprite, npcName] = who || FACILITY_NPC[npc] || ['trainers/clerk.png', ''];
+  const [sprite, npcName] = who || FACILITY_NPC[npc] || ['trainers/reporter.png', ''];
   const coin = ptCoin('', { className: 'pk-fac-money' });
   const counter = facCounter({ sprite, name: npcName, line, coins: [...coins, ...(money ? [coin] : [])] });
   const content = el('div', { className: 'pk-fac-content' });
@@ -401,7 +421,7 @@ function showMon(db, mon, text) {
 /** 신수마을 키우미집: 2 slots, compatibility, egg pickup. */
 export function renderDaycareModal(db, regionState, { devMode = false, onChange, onClose } = {}) {
   const rs = regionState;
-  let picking = false;
+  let picking = -1; // the empty place whose Pokémon is being chosen
   const shell = facilityShell(rs, {
     name: 'daycare',
     title: '포켓몬 키우미집',
@@ -422,13 +442,13 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
       return el('div', { className: 'pk-dc-slot is-empty', dataset: { pkDcSlot: slotIdx } }, [
         el('div', { className: 'pk-dc-sprite', 'aria-hidden': 'true' }),
         el('strong', { text: '빈 자리' }),
-        ptButton(picking ? '그만두다' : '맡긴다', {
-          tone: picking ? '' : 'main',
+        ptButton(picking === slotIdx ? '그만두다' : '맡긴다', {
+          tone: picking === slotIdx ? '' : 'main',
           disabled: devMode,
           dataset: { pkDc: 'deposit' },
           onClick: () => {
-            picking = !picking;
-            shell.say(picking ? '어느 포켓몬을 맡기겠느냐?' : '어서 오너라! 포켓몬을 맡아서 키워 주마.');
+            picking = picking === slotIdx ? -1 : slotIdx;
+            shell.say(picking >= 0 ? '어느 포켓몬을 맡기겠느냐?' : '어서 오너라! 포켓몬을 맡아서 키워 주마.');
             paint();
           },
         }),
@@ -439,14 +459,17 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
       el('div', { className: 'pk-dc-sprite' }, [fluidSprite(monSprite(db, mon, 'front', 80), 'pk-dc-img')]),
       el('strong', {}, [monName(db, mon), ' ', ptGender(mon), ptShiny(mon)]),
       el('span', { className: 'pk-dc-line', text: `${lvText(mon)}${levelsGained ? ` · ${levelsGained}레벨 올랐어요` : ''}` }),
-      el('span', { className: 'pk-dc-line', dataset: { pkDcFee: slotIdx }, text: `찾는 값 ${formatMoney(fee)}` }),
+      el('span', { className: 'pk-dc-line', dataset: { pkDcFee: slotIdx }, text: `찾는 값 ${formatMoney(fee)}${!devMode && getMoney(rs) < fee ? ' · 돈이 모자라요' : ''}` }),
       ptButton('찾는다', {
         disabled: devMode || getMoney(rs) < fee,
         dataset: { pkDc: 'withdraw' },
         onClick: () => {
           const res = withdrawFromDaycare(db, rs, slotIdx, { devMode });
           if (!res.ok) changed(res.reason, true);
-          else changed(res.msg);
+          else {
+            shell.say('건강하게 잘 자랐지? 언제든 또 맡기러 오너라!');
+            changed(res.msg);
+          }
         },
       }),
     ]);
@@ -456,7 +479,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
     const status = getDaycareStatus(db, rs);
     const compat = status.compatibility;
     const free = status.slots.some((s) => !s);
-    if (!free) picking = false;
+    if (!free) picking = -1;
     const parts = [];
     if (devMode) {
       parts.push(el('p', { className: 'pk-fx-note pk-fac-lock', dataset: { pkDc: 'dev-lock' }, text: '개발자 모드에서는 키우미집을 쓸 수 없어요. 원래 세이브를 지키기 위해서예요.' }));
@@ -491,16 +514,16 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
     if (status.handedOn.length) {
       parts.push(el('p', { className: 'pk-fx-note', dataset: { pkDc: 'handed-on' }, text: `새끼에게 이어질 기술 · ${status.handedOn.map((slug) => db.moves[slug].nameKo).join(', ')}` }));
     }
-    if (picking && free && !devMode) {
+    if (picking >= 0 && free && !devMode) {
       parts.push(facilityPartyPicker(db, rs, {
         check: (mon) => (isEggMon(mon) ? { ok: false, label: '못 맡겨요' } : { ok: true, label: '맡긴다' }),
         onPick: (idx) => {
           const res = depositToDaycare(db, rs, idx, { devMode });
           if (!res.ok) changed(res.reason, true);
           else {
-            picking = false;
-            shell.say('잘 맡아 두마. 가끔 보러 오너라!');
-            changed(res.msg);
+            picking = -1;
+            shell.say(`${withJosa(monName(db, res.mon), '을', '를')} 잘 맡아 두마. 가끔 보러 오너라!`);
+            changed();
           }
         },
       }));
@@ -544,7 +567,7 @@ export function renderFlowerShopModal(db, regionState, { gracidea = false, onCha
     npc: 'flower',
     line: gracidea
       ? '어머, 쉐이미잖아요! 이 그라시데아꽃을 드릴게요. 낮에 쉐이미에게 써 보세요!'
-      : '어서 오세요! 오늘의 열매를 하나 드릴게요.',
+      : rs.flowerClaimedStamp === todayKey() ? '어서 오세요! 천천히 둘러보세요.' : '어서 오세요! 오늘의 열매를 하나 드릴게요.',
     onClose,
   });
   const stock = facilityStockList(db, rs, flowerStock(db), {
@@ -572,8 +595,7 @@ export function renderFlowerShopModal(db, regionState, { gracidea = false, onCha
             shell.notice(res.reason, true);
             return;
           }
-          shell.say(res.msg);
-          shell.notice(`${withJosa(res.nameKo, '을', '를')} 받았다!`);
+          shell.say(`오늘의 선물이에요! ${withJosa(res.nameKo, '을', '를')} 받았다!`);
           onChange?.();
           paintFree();
           stock.paint();
@@ -603,7 +625,7 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
     onChange?.();
     shell.syncMoney();
   };
-  const paneEl = el('div', { className: 'pk-fac-floor' });
+  const paneEl = keepTallest(el('div', { className: 'pk-fac-floor' }));
   const tabs = ptTabs('층', DEPT_FLOORS.map(([f, label]) => [f, f, { 'aria-label': `${f} ${label}` }]), DEPT_FLOORS[floor][0], (f) => {
     floor = DEPT_FLOORS.findIndex(([id]) => id === f);
     deptLastFloor = floor;
@@ -690,7 +712,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
     title: '화석 복원소',
     subtitle: '무쇠시티 탄갱박물관',
     npc: 'fossil',
-    line: '화석을 가져오면 옛날 포켓몬으로 되살려 주지!',
+    line: '화석을 가져오면 옛날 포켓몬으로 되살려 주지! 레벨은 모두 20이야.',
     money: false,
     onClose,
   });
@@ -703,8 +725,8 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
       return el('div', { className: 'pk-item-row', dataset: { pkFossil: slug } }, [
         itemImg(item, 30),
         el('div', { className: 'pk-item-info' }, [
-          el('strong', { text: item?.nameKo || slug }),
-          el('span', { className: 'pk-small pk-muted', text: have ? `가진 수 ${have} · Lv.20 ${withJosa(sp?.nameKo || key, '으로', '로')} 되살아나요` : `${withJosa(sp?.nameKo || key, '이', '가')} 되는 화석이에요. 아직 없어요.` }),
+          el('strong', { text: `${item?.nameKo || slug}${have ? ` ×${have}` : ''}` }),
+          el('span', { className: 'pk-small pk-muted', text: have ? `${withJosa(sp?.nameKo || key, '으로', '로')} 되살아나요` : `${withJosa(sp?.nameKo || key, '이', '가')} 되는 화석이에요. 아직 없어요.` }),
         ]),
         makeImg(sp?.sprites?.box || `pokemon/box/${key}.png`, sp?.nameKo || '', { size: 40, pixel: true }),
         ptButton('되살린다', {
@@ -718,8 +740,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
               return;
             }
             revived = res.mon;
-            shell.say(res.msg);
-            shell.notice(res.destination === 'box' ? `${res.msg} 지닌 포켓몬이 가득 차서 PC로 보냈어요.` : res.msg);
+            shell.say(res.destination === 'box' ? `${res.msg} 지닌 포켓몬이 가득 차서 PC로 보냈어요.` : res.msg);
             onChange?.();
             paint();
             shell.content.firstElementChild.scrollIntoView({ block: 'nearest' }); // the revived one is above the list
@@ -764,8 +785,7 @@ export function renderGiftModal(db, regionState, gift, { onChange, onClose } = {
           return;
         }
         shell.say(gift.thanksKo);
-        shell.notice(res.msg);
-        shell.content.replaceChildren(showMon(db, res.mon, `${sp.nameKo} Lv.${gift.level}`));
+        shell.content.replaceChildren(showMon(db, res.mon, `${sp.nameKo} Lv.${gift.level}`), ptMessage(res.msg));
         onChange?.();
       },
     }),
@@ -810,7 +830,6 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
     if (!res.ok) shell.notice(res.reason, true);
     else {
       shell.say(res.msg);
-      shell.notice(res.msg);
       onChange?.();
     }
     paint();
@@ -819,7 +838,7 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
     const mon = getParty(rs)[pick];
     const parts = [facilityPartyPicker(db, rs, {
       selected: pick,
-      check: (m) => (isRotom(m) ? { ok: true, label: getSpecies(db, m.key).formKo } : { ok: false, label: isEggMon(m) ? '알' : '못 들어가요' }),
+      check: (m) => (isRotom(m) ? { ok: true, label: getSpecies(db, m.key).formKo } : { ok: false, label: '못 들어가요' }),
       onPick: (idx) => { pick = idx; waiting = null; shell.say(idle()); paint(); },
     })];
     if (isRotom(mon) && waiting) {
@@ -903,14 +922,13 @@ export function renderMassageModal(db, regionState, { onChange, onClose } = {}) 
     if (done) shell.say('오늘은 여기까지예요. 내일 또 오세요!');
     shell.content.replaceChildren(
       facilityPartyPicker(db, rs, {
-        check: (mon) => (isEggMon(mon) ? { ok: false, label: '알' } : { ok: !done, label: `친밀도 ${Math.min(255, Number(mon.happiness ?? 70))}` }),
+        check: (mon) => (isEggMon(mon) ? { ok: false, label: '못 받아요' } : { ok: !done, label: `친밀도 ${Math.min(255, Number(mon.happiness ?? 70))}` }),
         onPick: (idx) => {
           const res = massageMon(rs, idx);
           if (!res.ok) {
             shell.notice(res.reason, true);
             return;
           }
-          shell.notice(res.msg);
           onChange?.();
           paint();
           shell.say(res.msg);

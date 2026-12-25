@@ -678,9 +678,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('.pk-quick-menu button', { hasText: '도감' }).click();
   const dexModal = page.locator('.pk-modal-backdrop[data-pk-modal="pokedex"]');
   await expect(dexModal).toBeVisible();
-  await expect(dexModal).toContainText('신오 도감');
-  await expect(dexModal.getByRole('button', { name: '전국 도감' })).toHaveCount(0);
-  await expect(dexModal).toContainText('전국 도감은 전당에 오르면 열려요');
+  await expect(dexModal).toContainText('신오도감');
+  await expect(dexModal.getByRole('button', { name: '전국도감' })).toHaveCount(0);
+  await expect(dexModal).toContainText('전국도감은 챔피언이 된 뒤 연구소에서 받아요');
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(210);
   await dexModal.locator('.pk-dexx-row.is-caught').filter({ hasText: '불꽃숭이' }).click();
   await expect(dexModal.locator('.pk-dexx-detail')).toContainText('불꽃숭이');
@@ -744,8 +744,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   });
   await expect.poll(async () => (await region()).completedStages).toContain('pg_fight_area');
   await page.getByRole('button', { name: '도감', exact: true }).click();
-  await expect(dexModal.getByRole('button', { name: '신오 도감' })).toBeVisible();
-  await dexModal.getByRole('button', { name: '전국 도감' }).click();
+  await expect(dexModal.getByRole('button', { name: '신오도감' })).toBeVisible();
+  await dexModal.getByRole('button', { name: '전국도감' }).click();
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(445);
   const dexIds = (await dexModal.locator('.pk-dexx-no').allTextContents()).map(Number);
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
@@ -1245,8 +1245,8 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '도감', exact: true }).click();
   const dex = page.locator('[data-pk-modal="pokedex"]');
-  await expect(dex.getByRole('button', { name: '신오 도감' })).toBeVisible();
-  await dex.getByRole('button', { name: '전국 도감' }).click();
+  await expect(dex.getByRole('button', { name: '신오도감' })).toBeVisible();
+  await dex.getByRole('button', { name: '전국도감' }).click();
   await expect(dex.locator('.pk-dexx-row')).toHaveCount(445);
   await page.keyboard.press('Escape');
   await page.locator('.pk-quick-menu').getByRole('button', { name: '포켓몬', exact: true }).click();

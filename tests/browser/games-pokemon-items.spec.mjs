@@ -437,7 +437,10 @@ test('화면: 못 만난 포켓몬을 이름으로 찾고, 도구 도감에서 �
   await expect(page.locator('.pk-dexx-habitat li').first()).toContainText(/야생|진화/);
   await fits('dex-unseen');
   await page.locator('.pk-dexx-win input[type="search"]').fill('');
-  await expect(row).toContainText('???');
+  // The row that was looked at says the same name as its entry and stays in view; the others keep their secret.
+  await expect(row).toContainText('럭시오');
+  await expect(row).toBeInViewport();
+  await expect(page.locator('[data-pk-dex-key="405"]')).toContainText('???');
 
   await page.locator('[data-pk-dex-kind="item"]').click();
   await expect(page.locator('.pk-modal-title')).toHaveText('도구 도감');

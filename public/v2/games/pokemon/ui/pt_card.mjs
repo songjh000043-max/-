@@ -28,7 +28,7 @@ function cardStars(db, rs) {
   const dex = evaluatePokedex(db, rs);
   const resort = resortSummary(rs);
   return [
-    [Boolean(rs?.championCleared), '전당 등록'],
+    [Boolean(rs?.championCleared), '신오지방 클리어'],
     [dex.caught >= dex.total, '신오도감 완성'],
     [Object.values(rs?.frontier?.prints || {}).includes('gold'), '배틀프런티어 금프린트'],
     [(rs?.battleground?.defeatedIds?.length || 0) >= TRAINER_IDS.length, '승부처 도장 다 모으기'],

@@ -350,7 +350,7 @@ export function renderPokemonDetail(db, regionState, mon, {
           onEdited?.(`${withJosa(getItem(db, res.itemId)?.nameKo || res.itemId, '을', '를')} 가방에 넣었어요.${turned && ` ${turned}`}`);
         },
       }) : null,
-      ptButton(giving ? '접기' : (held ? '바꾸기' : '건네준다'), {
+      ptButton(giving ? '접기' : (held ? '바꾸기' : '건네주기'), {
         'aria-expanded': String(Boolean(giving)),
         dataset: { pkDetail: 'give-item' },
         onClick: () => onToggleGiving?.(),

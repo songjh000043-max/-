@@ -10,6 +10,7 @@ import { giveHeldItem, isHoldable } from '../engine/state.mjs';
 import { seekerTextKo } from '../engine/trainers.mjs';
 import {
   CATEGORY_KO,
+  categoryKo,
   assetUrl,
   el,
   itemImg,
@@ -54,6 +55,18 @@ export const POCKETS = [
   ['tms', '기술머신', 3],
   ['hms', '비전머신', 3],
 ];
+
+/** What an empty pocket is for. */
+const POCKET_HINT = {
+  all: '길에서 줍거나 가게에서 산 도구가 여기에 모여요.',
+  medicine: '상처약처럼 포켓몬을 낫게 하는 도구가 들어가요.',
+  balls: '포켓몬을 잡는 볼이 들어가요.',
+  battle: '배틀 중에 능력을 올리는 도구가 들어가요.',
+  held: '포켓몬에게 지니게 하거나 진화에 쓰는 도구가 들어가요.',
+  berries: '열매가 들어가요. 포켓몬에게 지니게 할 수도 있어요.',
+  key: '모험하며 받은 중요한 도구가 들어가요.',
+  tms: '포켓몬에게 기술을 가르치는 기술머신이 들어가요.',
+};
 
 // Order of tm_discs.png.
 const DISC_TYPES = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying',
@@ -356,7 +369,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     }
     let next;
     if (activeTab === 'hms') {
-      next = (getRules(db).hms || []).map((hm) => {
+      next = [...(getRules(db).hms || [])].sort((a, b) => String(a.code).localeCompare(String(b.code))).map((hm) => {
         const open = isHmUnlocked(regionState, hm);
         const state = open ? '쓸 수 있어요' : `배지 ${hm.unlockBadge}개를 모으면 열려요`;
         const key = `hm:${hm.id}`;
@@ -370,9 +383,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
           info: () => ({
             icon: pocketIcon('hms'),
             title: `${hm.code} ${hm.nameKo}`,
-            meta: [state],
             text: hm.fieldEffectKo || '',
-            note: '기술 칸을 쓰지 않아요. 배지를 모으고 이야기를 진행하면 저절로 열려요.',
+            note: open ? '가르치지 않아도 쓸 수 있어서 기술 칸을 차지하지 않아요.' : '이야기를 진행하면 저절로 받아요. 포켓몬에게 가르치지 않아도 돼요.',
           }),
         };
       });
@@ -387,7 +399,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
             name: item.nameKo || slug,
             tail: [slug === EXP_SHARE
               ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
-              : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
+              : item.pocket === 'key' && count === 1 ? null
+                : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
           }),
           info: () => itemInfo(item),
         }));
@@ -412,7 +425,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
 
   function itemInfo(item) {
     const { slug } = item;
-    const meta = [item.category];
+    const meta = [categoryKo(item)];
     if (!canUse(item) && ['balls', 'battle'].includes(item.pocket)) meta.push('배틀용');
     if (Number(item.sellPrice) > 0) meta.push(`팔 때 ${formatMoney(item.sellPrice)}`);
     const acts = [];
@@ -455,7 +468,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       );
       return;
     }
-    const info = chosen()?.info() || { icon: pocketIcon(activeTab), title: nameEl.textContent, text: rows.length ? '' : '비어 있어요.' };
+    const info = chosen()?.info() || { icon: pocketIcon(activeTab), title: nameEl.textContent,
+      text: activeTab === 'tms' && tmPocket?.querySelector('[data-pk-tm-search]') ? '찾는 말이나 타입, 분류를 바꿔 보세요.' : POCKET_HINT[activeTab] || '' };
     detailEl.replaceChildren(el('div', { className: 'pk-bagx-about pk-pt-win' }, [
       el('span', { className: 'pk-bagx-pad' }, [info.icon]),
       el('div', { className: 'pk-bagx-detail-body pk-pt-scroll' }, [
@@ -540,11 +554,12 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
           host: modal.panel,
           anchor: ev.currentTarget,
           label: `${withJosa(item.nameKo, '을', '를')} 쓸 기술`,
-          rows: [...mon.moves.map((m, moveIdx) => [`${getMove(db, m.slug)?.nameKo || m.slug} ${m.maxPp}${(m.ppUps || 0) < PP_UPS_MAX ? '' : ' (최대)'}`, {
+          say: '어느 기술의 PP를 늘릴까요?',
+          rows: [...mon.moves.map((m, moveIdx) => [getMove(db, m.slug)?.nameKo || m.slug, {
             disabled: (m.ppUps || 0) >= PP_UPS_MAX || (getMove(db, m.slug)?.pp || 0) < 5,
             dataset: { pkPpUp: moveIdx },
             onClick: () => onUseItem(slug, idx, mon, { recent: Boolean(recent), moveIdx }),
-          }]), ['그만두다', { dataset: { pkPpUp: 'cancel' } }]],
+          }, { tail: `PP ${m.maxPp}${(m.ppUps || 0) < PP_UPS_MAX ? '' : ' · 최대'}` }]), ['그만두다', { dataset: { pkPpUp: 'cancel' } }]],
         });
       } };
     }
@@ -556,11 +571,12 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
           host: modal.panel,
           anchor: ev.currentTarget,
           label: '특훈할 능력',
-          rows: [...STAT_META.map(([stat]) => [`${STAT_FULL_KO[stat]} ${mon.hyper?.includes(stat) ? '(특훈)' : mon.ivs?.[stat] ?? 0}`, {
+          say: '어느 능력을 특훈할까요?',
+          rows: [...STAT_META.map(([stat]) => [STAT_FULL_KO[stat], {
             disabled: !open.includes(stat),
             dataset: { pkCap: stat },
             onClick: () => onUseItem(slug, idx, mon, { recent: Boolean(recent), stat }),
-          }]), ['그만두다', { dataset: { pkCap: 'cancel' } }]],
+          }, { tail: mon.hyper?.includes(stat) ? '특훈 마침' : `개체값 ${mon.ivs?.[stat] ?? 0}` }]), ['그만두다', { dataset: { pkCap: 'cancel' } }]],
         });
       } };
     }
