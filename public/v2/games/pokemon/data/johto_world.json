@@ -5275,9 +5275,330 @@
    ]
   }
  },
- "leads": [],
+ "leads": [
+  {
+   "stageId": "jh05_burned_tower",
+   "mapId": "BURNED_TOWER",
+   "titleKo": "불탄탑",
+   "kind": "legend",
+   "hintKo": "지하에서 깨어난 두 포켓몬이 성도의 도로를 달리고 있다고 한다.",
+   "lockReasonKo": "",
+   "need": {},
+   "from": "jh05_ecruteak_city",
+   "placeKo": "불탄탑 지하",
+   "early": true,
+   "roamKo": "라이코와 앤테이가 성도의 도로를 떠돌고 있다."
+  },
+  {
+   "stageId": "jh10_cover_legend",
+   "mapId": "BELL_TOWER",
+   "titleKo": "방울 소리가 울린 곳",
+   "kind": "legend",
+   "hintKo": "전설의 포켓몬이 같은 자리로 돌아왔다고 한다.",
+   "lockReasonKo": "챔피언 목호를 이기면 열려요",
+   "need": {
+    "stages": [
+     "jh12_champion_lance"
+    ]
+   },
+   "from": "jrt_bell_tower",
+   "placeKo": "전설의 포켓몬을 만난 곳"
+  },
+  {
+   "stageId": "jpg_suicune_47",
+   "mapId": "ROUTE_47",
+   "titleKo": "47번도로",
+   "kind": "event",
+   "hintKo": "절벽 아래 물 위를 누군가 빠르게 달려갔다고 한다.",
+   "lockReasonKo": "집에 다녀오면 열려요",
+   "need": {
+    "stages": [
+     "jpg_home"
+    ]
+   },
+   "from": "jrt_route_47",
+   "placeKo": "바다가 보이는 절벽"
+  },
+  {
+   "stageId": "jpg_suicune_lake",
+   "mapId": "LAKE_OF_RAGE",
+   "titleKo": "분노의 호수",
+   "kind": "event",
+   "hintKo": "호수 북쪽 물가에서 푸른 그림자를 보았다고 한다.",
+   "lockReasonKo": "47번도로에서 수호를 만나면 열려요",
+   "need": {
+    "stages": [
+     "jpg_suicune_47"
+    ]
+   },
+   "from": "jh07_lake_of_rage",
+   "placeKo": "호수 북쪽 물가"
+  },
+  {
+   "stageId": "jpg_suicune",
+   "mapId": "BURNED_TOWER",
+   "titleKo": "불탄탑",
+   "kind": "legend",
+   "hintKo": "스이쿤이 처음 깨어난 자리로 돌아왔다고 한다.",
+   "lockReasonKo": "분노의 호수에서 수호를 만나면 열려요",
+   "need": {
+    "stages": [
+     "jpg_suicune_lake"
+    ]
+   },
+   "from": "jh05_burned_tower",
+   "placeKo": "불탄탑 지하"
+  },
+  {
+   "stageId": "jpg_second_feather",
+   "mapId": "RADIO_TOWER",
+   "titleKo": "라디오타워",
+   "kind": "event",
+   "hintKo": "국장이 남은 날개 하나를 간직하고 있다고 한다.",
+   "lockReasonKo": "집에 다녀오면 열려요",
+   "need": {
+    "stages": [
+     "jpg_home"
+    ]
+   },
+   "from": "jh08_radio_tower",
+   "placeKo": "국장실"
+  },
+  {
+   "stageId": "jpg_second_legend",
+   "mapId": "WHIRL_ISLANDS",
+   "titleKo": "남은 날개가 이끄는 곳",
+   "kind": "legend",
+   "hintKo": "남은 날개가 이따금 반짝이며 어딘가를 가리킨다.",
+   "lockReasonKo": "라디오타워에서 남은 날개를 받으면 열려요",
+   "need": {
+    "stages": [
+     "jpg_second_feather"
+    ]
+   },
+   "from": "jrt_whirl_islands",
+   "placeKo": "또 하나의 전설이 있는 곳"
+  },
+  {
+   "stageId": "jpg_gs_ball",
+   "mapId": "AZALEA_TOWN",
+   "titleKo": "고동마을",
+   "kind": "event",
+   "hintKo": "공박사가 처음 보는 볼을 포켓몬센터에 맡겼다고 한다.",
+   "lockReasonKo": "남은 날개의 전설을 만나면 열려요",
+   "need": {
+    "stages": [
+     "jpg_second_legend"
+    ]
+   },
+   "from": "jh03_azalea_town",
+   "placeKo": "강집의 집"
+  },
+  {
+   "stageId": "jpg_celebi",
+   "mapId": "ILEX_FOREST",
+   "titleKo": "너도밤나무숲",
+   "kind": "legend",
+   "hintKo": "숲의 사당 둘레가 요즘 술렁인다고 한다.",
+   "lockReasonKo": "강집에게 GS볼을 돌려받으면 열려요",
+   "need": {
+    "stages": [
+     "jpg_gs_ball"
+    ]
+   },
+   "from": "jh04_ilex_forest",
+   "placeKo": "숲의 사당"
+  },
+  {
+   "stageId": "jpg_giovanni",
+   "mapId": "TOHJO_FALLS",
+   "titleKo": "동성폭포",
+   "kind": "event",
+   "hintKo": "폭포 안쪽 방에서 오래된 라디오 소리가 들린다고 한다.",
+   "lockReasonKo": "숲의 사당에서 세레비를 만나면 열려요",
+   "need": {
+    "stages": [
+     "jpg_celebi"
+    ]
+   },
+   "from": "jrt_tohjo_falls",
+   "placeKo": "폭포 안쪽 방"
+  },
+  {
+   "stageId": "jpg_dragons_den_tag",
+   "mapId": "DRAGONS_DEN",
+   "titleKo": "용의 굴",
+   "kind": "event",
+   "hintKo": "빨간 머리 소년이 용의 굴에서 혼자 수행하고 있다고 한다.",
+   "lockReasonKo": "격투도장에서 관장 여덟 명을 이기면 열려요",
+   "need": {
+    "stages": [
+     "jpg_dojo"
+    ]
+   },
+   "from": "jh09_dragons_den",
+   "placeKo": "용의 굴 사당 앞"
+  },
+  {
+   "stageId": "jpg_silver_league",
+   "mapId": "INDIGO_PLATEAU",
+   "titleKo": "석영고원",
+   "kind": "event",
+   "hintKo": "더 강해진 소년이 포켓몬리그 로비에서 누군가를 기다린다고 한다.",
+   "lockReasonKo": "용의 굴에서 한 팀으로 싸우면 열려요",
+   "need": {
+    "stages": [
+     "jpg_dragons_den_tag"
+    ]
+   },
+   "from": "jh11_indigo_plateau",
+   "placeKo": "포켓몬리그 로비"
+  }
+ ],
  "questItems": {},
- "gifts": [],
+ "gifts": [
+  {
+   "id": "togepi_egg",
+   "key": "175",
+   "placeKo": "도라지시티",
+   "giverKo": "공박사의 조수",
+   "stageId": "jh02_togepi_egg",
+   "egg": true
+  },
+  {
+   "id": "eevee",
+   "key": "133",
+   "placeKo": "금빛시티",
+   "giverKo": "이수재",
+   "facility": "bill",
+   "level": 5,
+   "after": "jh05_ecruteak_city",
+   "titleKo": "이수재의 집",
+   "offerKo": "맞아 부탁이 있어 이브이를 맡아주렴",
+   "adapted": true,
+   "thanksKo": "놀랍게도 이브이는 말이야 7가지 모습으로 진화할 가능성이 있다고 공박사님이 말했단다!",
+   "source": "ko:26348·ko:26351"
+  },
+  {
+   "id": "shuckle",
+   "key": "213",
+   "placeKo": "진청시티",
+   "giverKo": "포켓몬 마니아",
+   "facility": "shuckle",
+   "level": 20,
+   "heldItem": "berry-juice",
+   "titleKo": "포켓몬 마니아의 집",
+   "offerKo": "너 강해보인다 잠시 포켓몬을 맡아줘!",
+   "thanksKo": "자 자 부탁해! 소중히 해줘",
+   "source": "ko:26202·ko:26203"
+  },
+  {
+   "id": "tentacool",
+   "key": "72",
+   "placeKo": "진청시티",
+   "giverKo": "포켓몬센터의 남성",
+   "facility": "tentacool",
+   "level": 15,
+   "titleKo": "진청시티 포켓몬센터",
+   "offerKo": "좋-아! 내 왕눈해를 줄게!",
+   "thanksKo": "좀 많이 잡아 버려서 말이야 놓아주려고 한 녀석이니까 사양하지 마!",
+   "source": "ko:26196"
+  },
+  {
+   "id": "tyrogue",
+   "key": "236",
+   "placeKo": "절구산",
+   "giverKo": "태권도 대왕",
+   "stageId": "jrt_mt_mortar",
+   "level": 10
+  },
+  {
+   "id": "dratini",
+   "key": "147",
+   "placeKo": "용의 굴",
+   "giverKo": "장로",
+   "stageId": "jh09_dragons_den",
+   "level": 15
+  },
+  {
+   "id": "mareep_egg",
+   "key": "179",
+   "placeKo": "도라지시티",
+   "giverKo": "큰형님",
+   "facility": "primo",
+   "egg": true,
+   "titleKo": "큰형님의 집",
+   "offerKo": "이 알을 줄 테니 소중히 키우렴!",
+   "thanksKo": "계속해서 가르침TV의 형님을 잘 부탁해-!",
+   "source": "ko:25976"
+  },
+  {
+   "id": "wooper_egg",
+   "key": "194",
+   "placeKo": "도라지시티",
+   "giverKo": "큰형님",
+   "facility": "primo",
+   "egg": true,
+   "titleKo": "큰형님의 집",
+   "offerKo": "이 알을 줄 테니 소중히 키우렴!",
+   "thanksKo": "계속해서 가르침TV의 형님을 잘 부탁해-!",
+   "source": "ko:25976"
+  },
+  {
+   "id": "slugma_egg",
+   "key": "218",
+   "placeKo": "도라지시티",
+   "giverKo": "큰형님",
+   "facility": "primo",
+   "egg": true,
+   "titleKo": "큰형님의 집",
+   "offerKo": "이 알을 줄 테니 소중히 키우렴!",
+   "thanksKo": "계속해서 가르침TV의 형님을 잘 부탁해-!",
+   "source": "ko:25976"
+  },
+  {
+   "id": "kanto_bulbasaur",
+   "key": "1",
+   "placeKo": "연두마을",
+   "giverKo": "오박사",
+   "redWins": "each",
+   "offerKo": "그렇군! 식물 포켓몬 이상해씨로 하겠느냐?",
+   "source": "ko:24406·ko:24407",
+   "facility": "oak_starter",
+   "level": 5,
+   "after": "jpg_red",
+   "titleKo": "공박사 연구소의 오박사",
+   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!"
+  },
+  {
+   "id": "kanto_charmander",
+   "key": "4",
+   "placeKo": "연두마을",
+   "giverKo": "오박사",
+   "redWins": "each",
+   "offerKo": "오! 불꽃의 포켓몬 파이리로 하겠느냐?",
+   "source": "ko:24404·ko:24407",
+   "facility": "oak_starter",
+   "level": 5,
+   "after": "jpg_red",
+   "titleKo": "공박사 연구소의 오박사",
+   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!"
+  },
+  {
+   "id": "kanto_squirtle",
+   "key": "7",
+   "placeKo": "연두마을",
+   "giverKo": "오박사",
+   "redWins": "each",
+   "offerKo": "흠 물의 포켓몬 꼬부기로 정하겠느냐?",
+   "source": "ko:24405·ko:24407",
+   "facility": "oak_starter",
+   "level": 5,
+   "after": "jpg_red",
+   "titleKo": "공박사 연구소의 오박사",
+   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!"
+  }
+ ],
  "sceneOf": {
   "jh01_elm_lab": "jh01_home_intro",
   "jh01_mr_pokemon": "jh02_route_30",
@@ -5323,7 +5644,504 @@
   "jpg_dragons_den_tag": "jh09_dragons_den",
   "jpg_silver_league": "jh11_indigo_plateau"
  },
- "people": [],
+ "people": [
+  {
+   "id": "sibling_monica",
+   "at": "jh06_route_40",
+   "placeKo": "40번수로 모래사장",
+   "nameKo": "월희",
+   "sprite": "trainers/johto/lass.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "sharp-beak",
+     "qty": 1
+    }
+   ],
+   "lineKo": "저는 월요일의 월희입니다 당신과 알게 된 증표로 자 여기요!",
+   "afterKo": "그것은 비행타입의 공격력을 올리는 도구입니다 당신의 새포켓몬에게 지니게 하면 좋아요!",
+   "after": "jh06_route_40",
+   "source": "ko:36571·36572"
+  },
+  {
+   "id": "sibling_tuscany",
+   "at": "jh01_route_29",
+   "placeKo": "29번도로 게이트 앞",
+   "nameKo": "화홍",
+   "sprite": "trainers/johto/beauty.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "twisted-spoon",
+     "qty": 1
+    }
+   ],
+   "lineKo": "저는 화요일의 화홍이라 합니다 인사 대신 이것을 받아주세요 휘어진스푼입니다",
+   "afterKo": "그것은 에스퍼타입의 기술을 강하게 만들어 주는 도구입니다 틀림없이 도움이 될 것으로 생각해요",
+   "after": "jh02_violet_gym",
+   "source": "ko:36575·36576"
+  },
+  {
+   "id": "sibling_wesley",
+   "at": "jh07_lake_of_rage",
+   "placeKo": "분노의 호숫가",
+   "nameKo": "수방",
+   "sprite": "trainers/veteran.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "black-belt",
+     "qty": 1
+    }
+   ],
+   "lineKo": "나는 수요일의 수방! 모처럼 만났으니까 이걸 받아줘!",
+   "afterKo": "그 검은띠는 격투타입 기술의 위력을 높여주는 도구야!",
+   "after": "jh07_lake_of_rage",
+   "source": "ko:36579·36580"
+  },
+  {
+   "id": "sibling_arthur",
+   "at": "jh05_route_36",
+   "placeKo": "36번도로 갈림길",
+   "nameKo": "목인",
+   "sprite": "trainers/johto/youngster.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "hard-stone",
+     "qty": 1
+    }
+   ],
+   "lineKo": "넌 누구냐? 나는 목요일의 목인이다 자 이걸 줄게!",
+   "afterKo": "바위타입의 기술을 쓰는 포켓몬에게 지니게 해봐 바위타입 기술의 공격력이 올라갈 테니까",
+   "after": "jh05_route_36",
+   "source": "ko:36583·36584"
+  },
+  {
+   "id": "sibling_frieda",
+   "at": "jh03_route_32",
+   "placeKo": "32번도로 길가",
+   "nameKo": "금순",
+   "sprite": "trainers/picnicker.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "poison-barb",
+     "qty": 1
+    }
+   ],
+   "lineKo": "야호-! 난 금요일의 금순! 잘 부탁해-! 자 독바늘! 네게 줄게!",
+   "afterKo": "독타입의 기술을 배운 포켓몬에게 지니게 해봐!",
+   "after": "jh03_route_32",
+   "source": "ko:36587·36588"
+  },
+  {
+   "id": "sibling_santos",
+   "at": "blackthorn",
+   "placeKo": "검은먹시티 남서쪽",
+   "nameKo": "토영",
+   "sprite": "trainers/camper.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "soft-sand",
+     "qty": 1
+    }
+   ],
+   "lineKo": "... ... ... 난 토요일의 토영... 이걸 줄게...",
+   "afterKo": "... ... ... 부드러운모래... 땅타입 기술이 강해진다 네가 놀랄 정도로...",
+   "after": "jh09_blackthorn_city",
+   "source": "ko:36591·36592"
+  },
+  {
+   "id": "sibling_sunny",
+   "at": "jh05_route_37",
+   "placeKo": "37번도로 규토리나무 옆",
+   "nameKo": "일식",
+   "sprite": "trainers/johto/bug_catcher.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "magnet",
+     "qty": 1
+    }
+   ],
+   "lineKo": "난 말이지- 일요일의 일식이야! 너랑 만나면 이걸 건네주라는 말을 들었어!",
+   "afterKo": "전기타입 기술을 배운 포켓몬에게 지니게 하면 기술의 위력이 강해진다나 봐!",
+   "after": "jh05_route_37",
+   "source": "ko:36595·36596"
+  },
+  {
+   "id": "cherrygrove_water",
+   "at": "cherrygrove",
+   "placeKo": "무궁시티 물가",
+   "nameKo": "낚시하는 남성",
+   "sprite": "trainers/fisherman.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "mystic-water",
+     "qty": 1
+    }
+   ],
+   "lineKo": "신비의물방울이라고 하는 것 같은데 나는 포켓몬을 잡기만 하니까 괜찮으면 네가 가지고 가렴",
+   "afterKo": "그건 그렇고 낚시를 계속해볼까",
+   "source": "ko:25862·ko:25863"
+  },
+  {
+   "id": "route31_rest",
+   "at": "jh02_route_31",
+   "placeKo": "31번도로 어둠의 동굴 앞",
+   "nameKo": "졸린 남성",
+   "sprite": "trainers/worker.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-rest",
+     "qty": 1
+    }
+   ],
+   "lineKo": "그래! 친절한 너에게 답례를 해야겠군",
+   "afterKo": "Good Sleep 즉 편안히 잠들어서 체력을 회복하는 기술이야!",
+   "after": "jh05_route_35",
+   "source": "ko:20849·ko:20850"
+  },
+  {
+   "id": "route32_seed",
+   "at": "jh03_route_32",
+   "placeKo": "32번도로 북쪽",
+   "nameKo": "중년 남성",
+   "sprite": "trainers/pokefan_male.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "miracle-seed",
+     "qty": 1
+    }
+   ],
+   "lineKo": "좋아! 도라지시티에 온 기념이다 이것을 가지고 가거라",
+   "afterKo": "포켓몬에게 지니게 하면 풀타입 기술의 위력이 올라가는 물건이다!",
+   "after": "jh02_violet_gym",
+   "source": "ko:20877·ko:20877"
+  },
+  {
+   "id": "route32_roar",
+   "at": "jh03_route_32",
+   "placeKo": "32번도로 남쪽 풀숲",
+   "nameKo": "울부짖는 남성",
+   "sprite": "trainers/roughneck.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-roar",
+     "qty": 1
+    }
+   ],
+   "lineKo": "우오오옷! 소리치면 모두 도망가는데 너는 와 주었다아아앗 감동했다아아앗! 이것을 가지고 가거라아아앗!",
+   "afterKo": "우오오오옷! 내용물은 울부짖기! 울부짖으면 포켓몬도 도망친단다",
+   "source": "ko:20882·ko:20884"
+  },
+  {
+   "id": "route32_lure",
+   "at": "route32_center",
+   "placeKo": "32번도로 포켓몬센터",
+   "nameKo": "규토리를 좋아하는 아저씨",
+   "sprite": "trainers/pokefan_male.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "lure-ball",
+     "qty": 2
+    }
+   ],
+   "lineKo": "아저씨가 규토리의 매력을 확실히 알려주지 좋-아 먼저 이것부터 받아라",
+   "afterKo": "강집이라는 사람이 있어서 규토리로 특수한 볼을 만들어 주지",
+   "source": "ko:20904·ko:20905"
+  },
+  {
+   "id": "azalea_charcoal",
+   "at": "azalea",
+   "placeKo": "고동마을 숯 굽는 집",
+   "nameKo": "숯 굽는 집 제자",
+   "sprite": "trainers/johto/youngster.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "charcoal",
+     "qty": 1
+    }
+   ],
+   "lineKo": "이거 내가 만든 숯이야 포켓몬에게 지니게 하면 불꽃타입 기술의 위력이 올라가!",
+   "afterKo": "야돈도 돌아왔고 파오리도 찾았어 너 꽤 멋있구나!",
+   "after": "jh04_ilex_forest",
+   "source": "ko:26108·ko:26110"
+  },
+  {
+   "id": "well_kings_rock",
+   "at": "jh03_slowpoke_well",
+   "placeKo": "야돈우물 안쪽",
+   "nameKo": "야돈을 지켜보는 연구원",
+   "sprite": "trainers/johto/scientist.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "kings-rock",
+     "qty": 1
+    }
+   ],
+   "lineKo": "그렇지 너에게도 왕의징표석을 나눠줄게!",
+   "afterKo": "관찰하고 나서 알게 되었는데 왕의징표석을 가지고 있는 야돈은 어째서인지 셀러에게 잘 물려",
+   "waitKo": "물 건너편에 누군가 있다. 파도타기로 건너가면 만날 수 있을 것 같다.",
+   "need": {
+    "hm": "surf"
+   },
+   "source": "ko:5214·ko:5214"
+  },
+  {
+   "id": "route34_taunt",
+   "at": "jh04_route_34",
+   "placeKo": "34번도로 풀숲 안쪽",
+   "nameKo": "풀숲의 여성",
+   "sprite": "trainers/johto/beauty.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-taunt",
+     "qty": 1
+    }
+   ],
+   "lineKo": "그럼 다양한 포켓몬과 싸우기도 하는 거지? 가끔은 이런 기술머신도 사용해 보면 어떨까?",
+   "afterKo": "내용물은 도발 도발에 걸린 포켓몬은 잠시 동안 데미지를 주는 기술만 사용할 수 있게 된다...",
+   "source": "ko:20997·ko:20999"
+  },
+  {
+   "id": "goldenrod_coin_case",
+   "at": "goldenrod",
+   "placeKo": "금빛시티 게임코너",
+   "nameKo": "미스터 게임",
+   "sprite": "trainers/clown.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "coin-case",
+     "qty": 1
+    }
+   ],
+   "lineKo": "좋아! 너에게 이 코인케이스를 주마!",
+   "afterKo": "너의 플레이로 나를 두근두근 가슴 뛰게 해줘!",
+   "source": "ko:26700·ko:26701"
+  },
+  {
+   "id": "radio_sunny_day",
+   "at": "goldenrod",
+   "placeKo": "라디오타워 3층",
+   "nameKo": "라디오타워 직원",
+   "sprite": "trainers/reporter.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-sunny-day",
+     "qty": 1
+    }
+   ],
+   "lineKo": "고마워 꼬마 영웅님! 이건 내 감사의 선물이야!",
+   "afterKo": "내용물은 쾌청이야 한번 쓰면 당분간은 불꽃타입의 위력이 올라가",
+   "after": "jh08_radio_tower_top",
+   "source": "ko:4966·ko:4968"
+  },
+  {
+   "id": "radio_powder",
+   "at": "goldenrod",
+   "placeKo": "라디오타워 4층",
+   "nameKo": "호두",
+   "sprite": "trainers/reporter.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "bright-powder",
+     "qty": 1
+    }
+   ],
+   "lineKo": "나를 구해준 트레이너지요-? 자 이거! 내 마음을 드릴게요!",
+   "afterKo": "그것은 포켓몬에게 지니게 하면 상대의 공격을 피할 수 있는 확률이 높아져요!",
+   "after": "jh08_radio_tower_top",
+   "source": "ko:4983·ko:4985"
+  },
+  {
+   "id": "route43_sludge",
+   "at": "jh07_route_43",
+   "placeKo": "43번도로 게이트",
+   "nameKo": "게이트 접수원",
+   "sprite": "trainers/clerk.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-sludge-bomb",
+     "qty": 1
+    }
+   ],
+   "lineKo": "카운터 아래에 이런 것이 떨어져 있었는데 왠지 기분 나쁘니까 당신에게 줄게요",
+   "afterKo": "데미지를 주는 것뿐만 아니라 가끔 상대를 독 상태로 만들 때도 있습니다 그렇죠? 기분 나쁘죠?",
+   "after": "jh07_rocket_hideout",
+   "source": "ko:21266·ko:21268"
+  },
+  {
+   "id": "lake_hidden_power",
+   "at": "jh07_lake_of_rage",
+   "placeKo": "분노의 호수 북쪽 집",
+   "nameKo": "명상하는 남성",
+   "sprite": "trainers/johto/sage.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-hidden-power",
+     "qty": 1
+    }
+   ],
+   "lineKo": "그 힘 너의 포켓몬에게도 나누어 주지 이것을 가지고 가라",
+   "afterKo": "...알겠나 그것은 잠재파워! 포켓몬의 힘을 끌어내 공격하는 기술!",
+   "after": "jh07_lake_of_rage",
+   "source": "ko:27049·ko:27051"
+  },
+  {
+   "id": "trade_onix",
+   "at": "violet",
+   "placeKo": "도라지시티 남쪽 민가",
+   "nameKo": "수빈",
+   "sprite": "trainers/johto/youngster.png",
+   "kind": "trade",
+   "want": "69",
+   "give": {
+    "key": "95",
+    "nickname": "덜덜이",
+    "ivs": {
+     "hp": 25,
+     "atk": 20,
+     "def": 25,
+     "spa": 15,
+     "spd": 15,
+     "spe": 15
+    },
+    "nature": "hasty",
+    "gender": "m",
+    "abilitySlot": 1,
+    "heldItem": "persim-berry",
+    "ot": {
+     "name": "수빈",
+     "no": "48926"
+    }
+   },
+   "lineKo": "나 포켓몬 모으고 있어! 너 모다피를 가지고 있니? 내 롱스톤과 교환할래?",
+   "afterKo": "야아! 나랑 바꾼 롱스톤 잘 지내?",
+   "source": "ko:26034·ko:26038"
+  },
+  {
+   "id": "trade_machop",
+   "at": "goldenrod",
+   "placeKo": "금빛 백화점 5층",
+   "nameKo": "청수",
+   "sprite": "trainers/worker.png",
+   "kind": "trade",
+   "want": "96",
+   "give": {
+    "key": "66",
+    "nickname": "근육",
+    "ivs": {
+     "hp": 15,
+     "atk": 25,
+     "def": 20,
+     "spa": 15,
+     "spd": 15,
+     "spe": 20
+    },
+    "nature": "lonely",
+    "gender": "m",
+    "abilitySlot": 0,
+    "heldItem": "macho-brace",
+    "ot": {
+     "name": "청수",
+     "no": "37460"
+    }
+   },
+   "lineKo": "나 포켓몬 모으고 있어 너 슬리프 가지고 있어? 내 알통몬하고 교환할래?",
+   "afterKo": "야아! 나랑 바꾼 알통몬 잘 지내?",
+   "source": "ko:26466·ko:26470"
+  },
+  {
+   "id": "trade_voltorb",
+   "at": "olivine",
+   "placeKo": "담청시티 북쪽 민가",
+   "nameKo": "진",
+   "sprite": "trainers/fisherman.png",
+   "kind": "trade",
+   "want": "98",
+   "give": {
+    "key": "100",
+    "nickname": "찌릭",
+    "ivs": {
+     "hp": 15,
+     "atk": 20,
+     "def": 15,
+     "spa": 25,
+     "spd": 15,
+     "spe": 25
+    },
+    "nature": "hardy",
+    "gender": null,
+    "abilitySlot": 1,
+    "heldItem": "cheri-berry",
+    "ot": {
+     "name": "진",
+     "no": "29189"
+    }
+   },
+   "lineKo": "이봐 너... 찾고 있는 포켓몬이 있는데 혹시 크랩을 가지고 있으면 내 찌리리공하고 교환하지 않겠니?",
+   "afterKo": "오오! 너한테 받은 크랩은 정말 건강하단다!",
+   "source": "ko:26771·ko:26775"
+  },
+  {
+   "id": "trade_dodrio",
+   "at": "blackthorn",
+   "placeKo": "검은먹시티 동쪽 민가",
+   "nameKo": "미사",
+   "sprite": "trainers/johto/lass.png",
+   "kind": "trade",
+   "want": "148",
+   "wantGender": "f",
+   "give": {
+    "key": "85",
+    "nickname": "동동이",
+    "ivs": {
+     "hp": 20,
+     "atk": 20,
+     "def": 20,
+     "spa": 15,
+     "spd": 15,
+     "spe": 15
+    },
+    "nature": "impish",
+    "gender": "f",
+    "abilitySlot": 0,
+    "heldItem": "smoke-ball",
+    "ot": {
+     "name": "미사",
+     "no": "00283"
+    }
+   },
+   "lineKo": "신뇽은 귀여워! 하지만 나 가지고 있지 않아... 너 신뇽♀ 가지고 있니? 내 두트리오랑 교환하자!",
+   "afterKo": "교환했던 두트리오는 잘 지내? 신뇽은 너무 귀여워!",
+   "source": "ko:27121·ko:27125"
+  },
+  {
+   "id": "dept_lottery",
+   "at": "goldenrod",
+   "placeKo": "금빛 백화점 5층",
+   "nameKo": "복권 안내원",
+   "sprite": "trainers/reporter.png",
+   "kind": "lottery",
+   "source": "authored_system"
+  }
+ ],
  "berryFields": [],
  "apricornTrees": {
   "violet": [
@@ -5509,7 +6327,9 @@
    "flyLockKo": "공중날기는 진청시티에서 받을 수 있어요.",
    "rumourTitleKo": "성도의 소문",
    "rumourHintKo": "성도 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.",
-   "roamPlaceKo": "성도 도로"
+   "roamPlaceKo": "성도 도로",
+   "starterAskKo": "치코리타, 브케인, 리아코 가운데 함께 여행할 파트너를 골라 보렴!",
+   "starterGuideKo": "공박사의 연구소에서 첫 파트너를 고르세요"
   },
   "assets": {
    "map": "maps/johto_fly_map.png",
@@ -5605,9 +6425,42 @@
    "150",
    "151"
   ],
-  "dexCompleteKo": "",
-  "dexRating": [],
-  "leftInTown": {},
+  "dexCompleteKo": "성도도감 완성이다! 정말 대단하구나! 너에게 도감을 맡긴 오박사님도 기뻐하실 거다!",
+  "dexRating": [
+   {
+    "seen": 251,
+    "textKo": "성도도감이 빈틈없이 채워졌구나! 정말 굉장하다! 내 연구도 네 덕분에 크게 나아가겠구나!"
+   },
+   {
+    "seen": 200,
+    "textKo": "굉장하다! 성도의 포켓몬을 거의 다 만났구나. 물속과 동굴 깊은 곳도 찾아보거라!"
+   },
+   {
+    "seen": 150,
+    "textKo": "도감이 아주 두꺼워졌구나! 나무를 흔들거나 낚시를 하면 새 포켓몬을 만날지도 모른다."
+   },
+   {
+    "seen": 100,
+    "textKo": "벌써 백 종이 넘었구나! 시간을 바꿔서 같은 길을 다시 걸어 보는 것도 좋단다."
+   },
+   {
+    "seen": 50,
+    "textKo": "좋아, 순조롭구나! 풀숲마다 사는 포켓몬이 다르니 여러 길을 걸어 보거라."
+   },
+   {
+    "seen": 10,
+    "textKo": "이제 막 시작했구나! 새로운 포켓몬을 만나면 도감에 하나씩 기록된단다."
+   },
+   {
+    "seen": 0,
+    "textKo": "포켓몬을 만나면 도감에 기록된단다. 천천히 여행을 즐기거라!"
+   }
+  ],
+  "leftInTown": {
+   "olivine": [
+    "jh06_olivine_city"
+   ]
+  },
   "seekerSteps": [
    {
     "whenKo": "배지 3개를 모으면",
@@ -5627,8 +6480,49 @@
    }
   ],
   "leagueStrongerAfter": "johtoLeadersCleared",
-  "freeStages": [],
-  "onClear": {},
+  "freeStages": [
+   "jrt_ruins_of_alph",
+   "jrt_goldenrod_tunnel",
+   "jrt_pokeathlon",
+   "jrt_mt_mortar",
+   "jrt_dark_cave_west",
+   "jrt_dark_cave_east",
+   "jrt_route_45",
+   "jrt_route_46",
+   "jrt_bell_tower",
+   "jrt_whirl_islands",
+   "jrt_route_47",
+   "jrt_route_48",
+   "jrt_safari_gate",
+   "jrt_tohjo_falls",
+   "jpg_battle_frontier",
+   "jpg_suicune_47",
+   "jpg_suicune_lake",
+   "jpg_suicune",
+   "jpg_second_feather",
+   "jpg_second_legend",
+   "jpg_gs_ball",
+   "jpg_celebi",
+   "jpg_giovanni",
+   "jpg_dragons_den_tag",
+   "jpg_silver_league"
+  ],
+  "onClear": {
+   "jh02_violet_gym": "phoneNumber:zephyr",
+   "jh03_azalea_gym": "phoneNumber:hive",
+   "jh04_goldenrod_gym": "phoneNumber:plain",
+   "jh05_ecruteak_gym": "phoneNumber:fog",
+   "jh06_cianwood_gym": "phoneNumber:storm",
+   "jh06_olivine_gym": "phoneNumber:mineral",
+   "jh07_mahogany_gym": "phoneNumber:glacier",
+   "jh09_blackthorn_gym": "phoneNumber:rising",
+   "jh04_ilex_forest": "fieldMove:headbutt",
+   "jh05_burned_tower": "suicuneSeen",
+   "jh06_eusine": "suicuneSeen",
+   "jh07_route_42": "suicuneSeen",
+   "jpg_suicune_47": "suicuneSeen",
+   "jpg_suicune_lake": "suicuneSeen"
+  },
   "departmentStore": {
    "placeKo": "금빛 백화점"
   },
@@ -5636,7 +6530,8 @@
    "placeKo": "사파리존"
   },
   "gameCorner": {
-   "cityKo": "금빛시티"
+   "cityKo": "금빛시티",
+   "caseHintKo": "코인케이스는 금빛시티의 주민 만나기에서 미스터 게임에게 받을 수 있어요."
   },
   "lookPlaces": {
    "201": "알프의 유적 석판을 맞춘 만큼 만나는 글자가 늘어요."
