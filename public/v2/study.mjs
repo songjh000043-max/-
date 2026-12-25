@@ -67,11 +67,11 @@ function cardStrip(ctx,s){const n=s.ids.length;return '<div class="card-strip'+(
  return '<button type="button" role="listitem" class="cs-cell cs-'+st+(i===s.i?' current':'')+'" data-action="study-strip" data-index="'+i+'" title="'+label+'" aria-label="'+label+'"'+(i===s.i?' aria-current="true"':'')+'><span>'+(i+1)+'</span></button>'}).join('')+'</div>'}
 function tick(s){if(s.clock){s.elapsedMs+=(Date.now()-s.clock);s.clock=Date.now()}}
 const pendingSeen=new Set();
-// Saves can wait (later ms, then an idle moment) so the heavy write — the whole library, photos included, into IndexedDB (~0.15s with
+// Saves can wait (later ms, then a moment when nothing moves — app calm) so the heavy write — the whole library, photos included, into IndexedDB (~0.15s with
 // 54MB) — does not land on the card slide (user 2026-12-18 '암기 완료·다시 보기 누르고 넘어갈 때 렉'). Hiding the app flushes them at once,
 // and an older save never puts back an older study position over a newer one (saveSeq).
 const laterWaits=new Set();let saveSeq=0,savedSeq=0;
-function waitLater(ms){return new Promise(r=>{let t=0,idle=0;const done=()=>{clearTimeout(t);if(idle&&typeof cancelIdleCallback==='function')cancelIdleCallback(idle);laterWaits.delete(done);r()};laterWaits.add(done);t=setTimeout(()=>{if(typeof requestIdleCallback==='function')idle=requestIdleCallback(done,{timeout:1200});else done()},ms)})}
+function waitLater(ms,ctx){return new Promise(r=>{let t=0;const done=()=>{clearTimeout(t);laterWaits.delete(done);r()};laterWaits.add(done);t=setTimeout(()=>{if(ctx?.calm)ctx.calm().then(done);else done()},ms)})}
 if(typeof document!=='undefined'){const flush=()=>{for(const f of [...laterWaits])f()};document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});addEventListener('pagehide',flush)}
 const running=new Set();
 // A new session reads the saved record: run any save still waiting and let them all finish first.
@@ -84,8 +84,8 @@ function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s)
 const unsaved=[],rateSeq=new Map(); // rateSeq: saves can wait different times — an older answer never lands over a newer one on the same card
 async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);if(rating&&c&&['known','missed'].includes(rating))award(ctx,s,c.id,1);capture(s);tick(s);
- const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen],again=unsaved.splice(0).filter(u=>u.s===s),rate=(state,u)=>{if(!state.cards.some(x=>x.id===u.id))return;state.ratings[u.id]=u.rating;const e=state.events.find(x=>x.attemptId===u.aid);if(e)e.rating=u.rating;else state.events.push({id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0||again.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
- const seq=++saveSeq;if(later)await waitLater(later); // let the next screen / card paint and slide in before the heavy write
+ const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen],again=unsaved.splice(0).filter(u=>u.s===s),rate=(state,u)=>{if(!state.cards.some(x=>x.id===u.id))return;state.ratings[u.id]=u.rating;const k=state.events.findIndex(x=>x.attemptId===u.aid);if(k>=0)state.events[k]={...state.events[k],rating:u.rating};else state.events.push({id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0||again.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
+ const seq=++saveSeq;if(later)await waitLater(later,ctx); // let the next screen / card paint and slide in before the heavy write
  const now=Date.now();
  if(changed)try{await ctx.mutate(state=>{
   for(const u of again)rate(state,u); // first, so a newer answer on the same card below wins
@@ -905,6 +905,8 @@ function playReveal(f,revealed,ms){if(typeof document.getAnimations!=='function'
  const before=new Set(document.getAnimations());playRevealNow(f,revealed,ms);const held=document.getAnimations().filter(a=>!before.has(a)&&a.playState!=='finished'),q=document.querySelector('.active-study>.study-stage>.question.flipping');if(q)Promise.allSettled(held.map(a=>a.finished)).then(()=>q.classList.remove('flipping'));if(!held.length)return;
  for(const a of held){try{a.pause()}catch{}}let done=false;const go=()=>{if(done)return;done=true;for(const a of held){try{if(a.playState==='paused')a.play()}catch{}}};
  requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,150)}
+// when (0–1 of its duration) the reveal's curve cubic-bezier(.22,.75,.25,1) has covered the share p of the way
+function easeTime(p){if(!(p>0))return 0;let lo=0,hi=1;for(let i=0;i<20;i++){const u=(lo+hi)/2,v=1-u;if(3*v*v*u*.75+3*v*u*u+u*u*u<p)lo=u;else hi=u}const u=lo,v=1-u;return 3*v*v*u*.22+3*v*u*u*.25+u*u*u}
 function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;for(const el of document.querySelectorAll('.active-study [data-pin]')){el.dataset.pin='0';el.style.transform='';el.classList.remove('stuck')}const ease='cubic-bezier(.22,.75,.25,1)',D=f.type==='basic'?540:460;
  // 사진 구조 맞히기 (user 2026-12-18): the photo fills the card before the answer; revealing shrinks it smoothly (FLIP from its old box) and the
  // answer rises into the freed space below; 다시 풀기 plays it backwards (the photo grows back).
@@ -927,7 +929,12 @@ function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.acti
   const wipe=(r,p)=>{if(!n||!p)return null;const [from,to]=[f.imgC,n],sm=revealed?to:from,side=p.x>=sm.x+sm.w-2,low=!side&&p.y>=sm.y+sm.h-2;if(!side&&!low)return null;const end=z=>side?z.x+z.w:z.y+z.h,cut=z=>end(z)+(side?p.x:p.y)-end(sm)-(side?r.x:r.y);return[from,to].map(z=>({clipPath:side?'inset(0 0 0 '+cut(z)+'px)':'inset('+cut(z)+'px 0 0 0)'}))};
   if(revealed&&bk){const r=bk.getBoundingClientRect(),w=wipe({x:r.left,y:r.top},imgContent(bk.querySelector('img')));if(w)go(bk,w,{duration:D2});go(bk,[{opacity:0},{opacity:1}],{duration:260,delay:60,easing:'ease-out',fill:'backwards'})} // together with the answer line
   if(!revealed)for(const o of f.backPics||[]){const g=new Image();g.src=o.src;g.className='reveal-ghost';g.alt='';g.setAttribute('aria-hidden','true');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',maxWidth:'none',maxHeight:'none',margin:'0',zIndex:'4',pointerEvents:'none'});document.body.append(g);const w=wipe(o,o);if(w)g.animate(w,{duration:D2,easing:ease,fill:'forwards'});const a=g.animate([{opacity:1},{opacity:0}],{duration:160,easing:'ease-out',fill:'forwards'});a.finished.then(()=>g.remove(),()=>g.remove())}
-  if(revealed&&row)for(const el of row.children){go(el,[{transform:'translate('+by.dx+'px,'+(long?0:Math.max(by.dy,10))+'px)'},{transform:'none'}],{duration:D2});go(el,[{opacity:0},{opacity:1}],{duration:260,delay:60,easing:'ease-out',fill:'backwards'})}
+  // The answer rises with the block above it, but never from under the card's bottom edge: there its letters were cut and seemed to grow for 0.2s (19px → 36px high,
+  // user 2026-12-26 '애니 중간에 답 글씨 크기가 바뀌는 거 같은데'). It waits at the edge, whole and still unseen, and shows once the block above has made room.
+  if(revealed&&row){const dy=long?0:Math.max(by.dy,10),floor=Math.min(...[q,b].filter(e=>e&&getComputedStyle(e).overflowY!=='visible').map(e=>e.getBoundingClientRect().top+e.clientTop+e.clientHeight)),
+    room=Math.max(0,Math.min(dy,floor-row.getBoundingClientRect().bottom)),stop=dy>0?1-room/dy:0,at=(k,y)=>({transform:'translate('+by.dx*k+'px,'+y+'px)'}),
+    delay=Math.max(60,Math.min(190,D2*easeTime(dy>0?1-(room+8)/dy:0)));
+   for(const el of row.children){go(el,[{offset:0,...at(1,room)},...(stop>0&&stop<1?[{offset:stop,...at(1-stop,room)}]:[]),{offset:1,transform:'none'}],{duration:D2});go(el,[{opacity:0},{opacity:1}],{duration:240,delay,easing:'ease-out',fill:'backwards'})}}
   if(!revealed&&f.imgRow?.box){const o=f.imgRow.box,g=f.imgRow.node;g.setAttribute('aria-hidden','true');g.inert=true;g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'5',pointerEvents:'none',boxSizing:'border-box'});document.body.append(g);
    const a=g.animate([{opacity:1,transform:'none'},{opacity:0,offset:.45},{opacity:0,transform:'translate('+(-by.dx)+'px,'+Math.max(-by.dy,10)+'px)'}],{duration:D2,easing:ease,fill:'forwards'});a.finished.then(()=>g.remove(),()=>g.remove())}
   if(run.length)stillCard(q,run,tall);
@@ -1362,7 +1369,7 @@ function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!
 let holdFlush=0,sliding=false,waitingActions=0,busyWith='';const idleWaiters=[],waitingTaps=new Set(),MOVES=['study-next','study-skip','study-prev','study-rate'];
 const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
 let holdSince=0;
-function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince||t-holdSince>9000)holdSince=t; /* never put off longer than 4s: at a steady pace (an exam answered card after card, typing) nothing was ever written, and a reload lost it all (2026-12-25) */holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study'){holdSince=0;return}if(s2.busy){saveSoon(ctx);return}holdSince=0;persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},Math.max(120,Math.min(1400,holdSince+4000-t)))} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
+function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince||t-holdSince>9000)holdSince=t; /* never put off longer than 4s: at a steady pace (an exam answered card after card, typing) nothing was ever written, and a reload lost it all (2026-12-25) */holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study'){holdSince=0;return}if(s2.busy){saveSoon(ctx);return}holdSince=0;persist(ctx,{draw:false,later:1}).catch(err=>ctx.fail?.(err))},Math.max(120,Math.min(1400,holdSince+4000-t)))} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
 // Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.
 let slideChain=Promise.resolve(),slidePending=0;
 function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.resolve(true); // at most the running slide + one more: when the taps stop, the cards stop right there (user 2026-12-13 '누른 만큼 전부 다 갚지 말고')

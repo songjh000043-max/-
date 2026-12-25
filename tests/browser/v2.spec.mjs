@@ -488,7 +488,7 @@ test('editing one deck title, then another: the first is saved and closed (2026-
  await open(page);const state={schema:2,folders:[],decks:[{id:'a',name:'Alpha',folderId:null,color:'none',description:''},{id:'b',name:'Beta',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'a',type:'basic',front:'Q',back:'A'},{id:'c2',deckId:'b',type:'basic',front:'Q',back:'A'}],ratings:{},events:[],trash:[],media:{},settings:{layout:'grid'}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home');
  const title=n=>page.locator('.decktile').filter({hasText:n}).locator('[data-deck-field="name"]');
- await title('Alpha').click();await expect(page.locator('.deck-inline-input')).toHaveCount(1);await page.keyboard.press('End');await page.keyboard.type(' one');
+ await title('Alpha').click();await expect(page.locator('.deck-inline-input')).toHaveCount(1);await page.keyboard.press('ArrowRight'); /* (End does not move the caret on a Mac) */await page.keyboard.type(' one');
  await title('Beta').click();await expect(page.locator('.deck-inline-input')).toHaveCount(1);await expect(page.locator('.deck-inline-input')).toHaveText('Beta');
  await expect(page.locator('.decktile h3').filter({hasText:'Alpha one'})).toHaveCount(1);await page.keyboard.press('Escape');await expect(page.locator('.deck-inline-input')).toHaveCount(0);
 });
@@ -3032,12 +3032,25 @@ test('뒤로 가기 closes the card list before it leaves the study',async({page
  await page.goBack();await expect(page.locator('#jumpSearch')).toHaveCount(0);await expect(page.locator('.active-study')).toBeVisible();await page.waitForTimeout(800);await page.goBack();await expect(page.locator('.active-study')).toHaveCount(0)
 });
 /* 정답·해설 글씨 크기 통일 (user 2026-12-26 '답 글씨 크기가 작아졌다 커졌다 왔다갔다') */
-for(const [w,h] of [[1710,890],[390,760]])test('주관식 정답: one text size whatever the length, the photo or the explanation ('+w+')',async({page})=>{
+for(const [w,h] of [[1710,890],[390,760]])test('주관식 정답: one text size whatever the photo or the explanation, as long as it fits one line ('+w+')',async({page})=>{
  await page.setViewportSize({width:1200,height:890});await open(page);
  const px='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',k=await page.evaluate(async d=>(await import('./model.mjs')).hash(d),px),L='이 구조물은 앞쪽에서 뒤쪽으로 지나간다. ';
- const cards=[{back:'간'},{back:'Flexor carpi radialis'},{back:'위팔두갈래근의 긴갈래와 짧은갈래가 만나는 곳에서 시작하는 널힘줄'},{front:L.repeat(8),back:'위팔근',explanation:'짧은 해설'},{type:'image',front:'',back:'버터플',frontMedia:[k],explanation:L.repeat(60)},{type:'image',front:'이름은?',back:'Flexor carpi radialis',frontMedia:[k]}].map((c,i)=>({id:'c'+i,deckId:'d1',type:'text',front:'문제?',frontMedia:[],backMedia:[],...c}));
+ const cards=[{back:'간'},{back:'Flexor carpi radialis'},{back:'위팔두갈래근의 긴갈래'},{front:L.repeat(8),back:'위팔근',explanation:'짧은 해설'},{type:'image',front:'',back:'버터플',frontMedia:[k],explanation:L.repeat(60)},{type:'image',front:'이름은?',back:'Flexor carpi radialis',frontMedia:[k]}].map((c,i)=>({id:'c'+i,deckId:'d1',type:'text',front:'문제?',frontMedia:[],backMedia:[],...c}));
  await seedState(page,{media:{[k]:{data:px}},settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'답 덱',folderId:null,color:'none'}],cards});await page.setViewportSize({width:w,height:h});
  await go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]'));const R='.active-study>.study-stage:not(.swipe-peek-stage)>.question ',ans=[],exp=[];
  for(const c of cards){await page.locator('[data-action="study-submit"]').first().click();await expect(page.locator(R+'.img-answer')).toHaveText(c.back);ans.push(await page.locator(R+'.img-answer').evaluate(e=>getComputedStyle(e).fontSize));if(c.explanation&&w>850)exp.push(await page.locator(R+'.sx-panel .explanation-text').evaluate(e=>getComputedStyle(e).fontSize));await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();if(c!==cards.at(-1))await expect(page.locator(R+'.img-answer')).toHaveCount(0)}
  expect(new Set(ans).size,ans.join()).toBe(1);expect(new Set(exp).size,exp.join()).toBeLessThanOrEqual(1)
+});
+/* 두 줄이 되는 답은 한 줄에 들어갈 만큼만 줄이고, 아주 긴 답은 28px(폰 19px)에서 멈춘다 (user 2026-12-26). 공개 전에 정해지고, 나오는 동안 카드 끝에 잘리지 않는다. */
+for(const [w,h,floor] of [[1710,890,28],[390,760,19]])test('주관식 정답: shrinks to one line, stops at a floor, and is whole from the first frame it shows ('+w+')',async({page})=>{
+ await page.setViewportSize({width:1200,height:890});await open(page);
+ const px='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',k=await page.evaluate(async d=>(await import('./model.mjs')).hash(d),px),wide=w>850;
+ const cards=[{back:'방광',lines:1},{back:wide?'Cochlear branch of vestibulocochlear nerve':'Extensor carpi radialis br',lines:1,small:1},{back:'Lateral cutaneous branch of the anterior ramus of the intercostal nerve that supplies the skin of the axilla',floor:1}].map((c,i)=>({c,card:{id:'c'+i,deckId:'d1',type:'image',front:'이 구조물의 이름은?',back:c.back,frontMedia:[k],backMedia:[],explanation:'해설이 있는 카드. '.repeat(20)}}));
+ await seedState(page,{media:{[k]:{data:px}},settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'답 덱',folderId:null,color:'none'}],cards:cards.map(x=>x.card)});await page.setViewportSize({width:w,height:h});
+ await go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]'));await page.waitForTimeout(400);
+ for(const {c} of cards){const o=await page.evaluate(async()=>{const Q='.active-study>.study-stage:not(.swipe-peek-stage)>.question',sizes=new Set();let cut=0;document.querySelector('[data-action="study-submit"]').click();const t0=performance.now();
+   await new Promise(ok=>{const f=()=>{const q=document.querySelector(Q),e=q?.querySelector('.img-answer');if(e){sizes.add(getComputedStyle(e).fontSize);if(+getComputedStyle(e.closest('.img-answer-main')).opacity>.02){const b=e.getBoundingClientRect().bottom;for(const x of [q,q.querySelector('.study-question-body')])if(getComputedStyle(x).overflowY!=='visible')cut=Math.max(cut,b-x.getBoundingClientRect().bottom)}}performance.now()-t0<900?requestAnimationFrame(f):ok()};f()});
+   const e=document.querySelector(Q+' .img-answer'),g=document.createRange();g.selectNodeContents(e);return{sizes:[...sizes],cut:Math.round(cut),lines:new Set([...g.getClientRects()].map(r=>Math.round(r.top/6))).size}});
+  expect(o.sizes,c.back).toHaveLength(1);expect(o.cut,c.back).toBeLessThanOrEqual(1);const n=parseFloat(o.sizes[0]);if(c.lines)expect(o.lines,c.back+' '+n).toBe(1);if(c.small){expect(n).toBeLessThan(wide?40:24);expect(n).toBeGreaterThanOrEqual(floor)}if(c.floor)expect(n).toBeLessThanOrEqual(floor);
+  await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();if(c!==cards.at(-1).c)await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question .img-answer')).toHaveCount(0)}
 });

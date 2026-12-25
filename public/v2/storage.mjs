@@ -13,8 +13,16 @@ const sections=['folders','decks','cards','ratings','events','trash','settings']
 const ASCII=/^[\x00-\x7f]*$/;
 function splitUtf8(s,limit=PART_LIMIT){
  if(ASCII.test(s)){const result=[];for(let i=0;i<s.length;i+=limit)result.push(s.slice(i,i+limit));return result.length?result:['']} // photos are base64 (one byte a character): the same cut points, without walking 54MB a character at a time
- const result=[];let start=0,n=0,i=0;for(const ch of s){const cp=ch.codePointAt(0),len=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;if(n+len>limit){result.push(s.slice(start,i));start=i;n=0}n+=len;i+=ch.length}result.push(s.slice(start));return result
+ const result=[],enc=new TextEncoder(),room=new Uint8Array(limit);let at=0;while(at<s.length){const {read}=enc.encodeInto(s.slice(at,at+limit),room);if(!read)break;result.push(s.slice(at,at+read));at+=read}return result.length?result:[''] // as many whole characters as fit in limit bytes: the browser counts (walking 18MB a character at a time held the page ~70ms)
 }
+// The list text of a big library is made a slice at a time with a breath between (2026-12-26 '계속 중간에 툭툭 끊기는': each cloud save held the page 100–170ms in one go,
+// in the middle of whatever was moving). The text is exactly JSON.stringify(value) — same pieces, same hashes. A hidden page does not breathe: its timers run once a second.
+const breather=()=>{let lap=performance.now();return async()=>{if(performance.now()-lap<6||typeof document!=='undefined'&&document.hidden)return;await new Promise(r=>setTimeout(r,0));lap=performance.now()}};
+// → the pieces splitUtf8(JSON.stringify(value)) gives, cut while the text is still coming in, so the whole of it is never put together or walked at once.
+async function jsonPieces(value,breathe){if(!Array.isArray(value)||value.length<=60)return cut(JSON.stringify(value),false);const enc=new TextEncoder(),room=new Uint8Array(PART_LIMIT),out=[];let text='[';
+ for(let i=0;i<value.length;i+=60){text+=(i?',':'')+JSON.stringify(value.slice(i,i+60)).slice(1,-1);if(i+60>=value.length)text+=']';await breathe();
+  while(text.length>PART_LIMIT){const {read}=enc.encodeInto(text.slice(0,PART_LIMIT),room);out.push(text.slice(0,read));text=text.slice(read);await breathe()}} // over the limit in letters is over it in bytes: this piece is full whatever follows
+ return[...out,...splitUtf8(text)]}
 // A saved photo never changes (its key is the hash of its data), so its pieces are worked out once per session and reused: encoding the
 // whole library (54MB of photos) on every cloud save held the page for ~1s — the hitch while flipping cards (user 2026-12-18 '연타하다 턱 걸려').
 // The piece text itself is only rebuilt when a write actually needs it (new photos). Same pieces, same hashes, same manifest as before.
@@ -25,20 +33,18 @@ function lazyPart(v,i,r){const p={hash:r.hash,size:r.size};Object.defineProperty
 // is written. Not in the list (added while offline, then the page was opened again): its data is brought by load and packed like a new one. Never left out.
 const heldPart=r=>{const p={hash:r.hash,size:r.size};Object.defineProperty(p,'payload',{enumerable:true,configurable:true,get(){throw Error('SYNC_PART_MISSING_OR_CHANGED')}});return p};
 export async function encode(s,{base=null,load=null,onProgress=null}={}){
- validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0};
- async function pack(prefix,value){const raw=JSON.stringify(value),chunks=cut(raw,prefix.startsWith('m_')),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
+ validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0},breathe=breather();await breathe();
+ async function pack(prefix,value){const chunks=prefix.startsWith('m_')?cut(JSON.stringify(value),true):await jsonPieces(value,breathe),refs=[];for(const [i,payload] of chunks.entries()){await breathe();const key=prefix+'_'+i,utf8=new TextEncoder().encode(payload),digest=await hash(utf8),size=utf8.length;parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
  for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
  // photos the list does not name yet, 24 at a time (a deck copied from the 공유 드라이브 can bring hundreds)
  const lack=Object.keys(s.media).sort().filter(k=>!isLink(k)&&typeof s.media[k]?.data!=='string'&&!base?.media?.[k]?.length);let held=new Map();
- let lap=performance.now();
- for(const k of Object.keys(s.media).sort()){if(isLink(k))continue; /* an internet address has nothing to store */if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');let v=s.media[k];const m=mediaMemo.get(k);
+ for(const k of Object.keys(s.media).sort()){await breathe(); /* let taps through between photos */if(isLink(k))continue; /* an internet address has nothing to store */if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');let v=s.media[k];const m=mediaMemo.get(k);
   if(v&&typeof v==='object'&&typeof v.data!=='string'){const known=base?.media?.[k];
    if(Array.isArray(known)&&known.length){manifest.media[k]=known.map((r,i)=>{const key='m_'+k+'_'+i;parts[key]=heldPart(r);manifest.totalBytes+=r.size;return{key,hash:r.hash,size:r.size}});continue}
    if(!held.has(k)&&load){const part=lack.slice(lack.indexOf(k)).slice(0,24);held=await load(part);onProgress?.({photos:true,done:lack.indexOf(k)+part.length,total:lack.length})}v=held.get(k);if(typeof v?.data!=='string')throw Error('사진 1장을 찾지 못해 저장을 멈췄어요. 인터넷에 연결한 뒤 다시 저장해요.');
    manifest.media[k]=await pack('m_'+k,{data:v.data});continue}
   if(m&&m.value===v||m&&isPlain(v)&&m.data===v.data){manifest.media[k]=m.refs.map((r,i)=>{parts[r.key]=lazyPart(v,i,r);manifest.totalBytes+=r.size;return{...r}});continue}
-  manifest.media[k]=await pack('m_'+k,v);if(isPlain(v))mediaMemo.set(k,{value:v,data:v.data,refs:manifest.media[k].map(r=>({...r}))});
-  if(performance.now()-lap>24){await new Promise(r=>setTimeout(r,0));lap=performance.now()}} // let taps through between photos
+  manifest.media[k]=await pack('m_'+k,v);if(isPlain(v))mediaMemo.set(k,{value:v,data:v.data,refs:manifest.media[k].map(r=>({...r}))})}
  // 2026-12-18: the part cap was 512 (app-only, not in firestore.rules) and a library of 472 photos hit it at 54MB of 64MB.
  // A photo costs ~240 bytes of manifest, so the 500KB manifest check is the real ceiling (~2000 photos); the message says which limit.
  const nParts=Object.keys(parts).length,mb=n=>(n/1048576).toFixed(1)+'MB';
