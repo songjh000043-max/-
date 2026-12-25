@@ -4003,8 +4003,8 @@ html:not(.by-tab) .deck-inline-edit:focus-visible{outline:none} /* the name was 
 @media(max-width:480px){#modal:has(.fix-body) .modal-actions:has(.modal-cancel:not([hidden])){grid-template-columns:minmax(64px,1fr) auto}#modal:has(.fix-body) .modal-actions #modalOK{min-width:172px;white-space:nowrap!important}} /* the counts stay on one line */
 @media(min-width:851px){.active-study .question .text-table-wrap.is-tight .text-table{font-size:.86em}.active-study .question .text-table-wrap.is-tight :is(th,td){min-width:3em;padding:5px 6px}}
 /* scroll bars that are always shown (macOS 설정, Windows): a long page and a short one keep the same width, so nothing slides sideways between them (2026-12-25) */
-html{scrollbar-gutter:stable}
-html:has(main .active-study){scrollbar-gutter:auto}
+/* only the pages of the list kind: a study and a game fill the window to its edge */
+@media(min-width:851px){html:has(>body>#shell):not(:has(>body:is([data-route=study],[data-route=game]))){scrollbar-gutter:stable}}
 /* box tiles: ☆ and the eleven tools stay on one line (시험·타이머 made them twelve, and 휴지통 fell to a line of its own) (2026-12-25) */
 @media(min-width:851px){
  .deckgrid:not(.library-list) .deck-intro>.tilehead>.icon:not(.grip){width:auto;min-width:0;flex:0 1 calc((100% - 2px)/12);max-width:30px}
