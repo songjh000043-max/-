@@ -1359,6 +1359,7 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 /* 해설 글자 미리 그리기 (study warmGlyphs): same type as the explanation panel, drawn invisibly inside the card for a moment */
 .active-study .sx-warm{position:absolute;left:0;top:0;width:40%;height:100%;overflow:hidden;pointer-events:none;font-size:17px;line-height:1.6;z-index:0}
 .active-study .sx-warm .text-table{font-size:.95em}
+.active-study .sx-warm .text-table-wrap{overflow:hidden!important} /* a scroll bar is not text: it stayed visible, lying across the photo (user 2026-12-25) */
 .active-study .sx-warm,.active-study .sx-warm *{color:rgb(128 128 128/.004)!important;background:none!important;border-color:transparent!important;box-shadow:none!important}
 .fit-measuring,.fit-measuring *{transform:none!important;translate:none!important;scale:none!important}
 /* never squeeze revealed flashcard parts (squeezed children hide overflow from fitText) */
@@ -1987,7 +1988,7 @@ body[data-route=study] main{overflow-x:clip}
 /* tables in the sheet are plain squares: no app card frame (rounded border) around them, never wider than the column (user 2026-12-18) */
 #printArea .text-table-wrap{border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;padding:0!important;margin:3px 0!important;overflow:visible!important;width:100%!important;max-width:100%!important}
 #printArea table.text-table{border-collapse:collapse!important;border:0!important;border-radius:0!important;width:100%!important;max-width:100%!important;table-layout:auto;margin:0!important;font-size:8pt;box-shadow:none!important}
-#printArea .text-table th,#printArea .text-table td{border:1px solid #bbb!important;border-radius:0!important;padding:2px 4px!important;background:none!important;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:keep-all;white-space:normal!important}
+#printArea .text-table th,#printArea .text-table td{min-width:0!important;border:1px solid #bbb!important;border-radius:0!important;padding:2px 4px!important;background:none!important;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:keep-all;white-space:normal!important}
 #printArea .text-table th{background:#eef0f3!important;font-weight:700}
 #printArea .pq-title{font-size:8.5pt;font-weight:700;color:#555;margin-bottom:2px}
 #printArea .pq-muted{color:#777}
@@ -4000,3 +4001,23 @@ html:not(.by-tab) .deck-inline-edit:focus-visible{outline:none} /* the name was 
 .pdf-other input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 @media(max-width:600px){.pdf-other{height:44px}}
 @media(max-width:480px){#modal:has(.fix-body) .modal-actions:has(.modal-cancel:not([hidden])){grid-template-columns:minmax(64px,1fr) auto}#modal:has(.fix-body) .modal-actions #modalOK{min-width:172px;white-space:nowrap!important}} /* the counts stay on one line */
+@media(min-width:851px){.active-study .question .text-table-wrap.is-tight .text-table{font-size:.86em}.active-study .question .text-table-wrap.is-tight :is(th,td){min-width:3em;padding:5px 6px}}
+/* scroll bars that are always shown (macOS 설정, Windows): a long page and a short one keep the same width, so nothing slides sideways between them (2026-12-25) */
+html{scrollbar-gutter:stable}
+html:has(main .active-study){scrollbar-gutter:auto}
+/* box tiles: ☆ and the eleven tools stay on one line (시험·타이머 made them twelve, and 휴지통 fell to a line of its own) (2026-12-25) */
+@media(min-width:851px){
+ .deckgrid:not(.library-list) .deck-intro>.tilehead>.icon:not(.grip){width:auto;min-width:0;flex:0 1 calc((100% - 2px)/12);max-width:30px}
+ .deckgrid:not(.library-list) .deck-intro>.deck-description{flex-basis:calc(100% - 4px)}
+}
+html{background:var(--bg)}
+html:has(dialog[open]){background:color-mix(in srgb,var(--bg) 70%,#000)} /* the kept strip dims with the page */
+html:has(#tour .tour-glass:not([hidden])){background:color-mix(in srgb,var(--bg) 66%,#5c5c62)}html[data-theme=dark]:has(#tour .tour-glass:not([hidden])){background:color-mix(in srgb,var(--bg) 50%,#0a0a0c)}
+/* phone: the 🔍 over a small photo covered half of it — a smaller badge in the corner, the finger's area as before (2026-12-25) */
+@media(max-width:850px){.active-study .photo-mcq .stem-zoom{top:3px;right:3px;width:22px;height:22px;border-radius:7px;box-shadow:none}.active-study .photo-mcq .stem-zoom svg{width:13px;height:13px}.active-study .photo-mcq .stem-zoom::after{content:'';position:absolute;inset:-3px -3px -12px -12px}}
+#printArea .text-table .tc0{min-width:2.4em!important}#printArea .text-table:not(:has(tr>:nth-child(6))) :is(th,td){min-width:3.4em!important} /* on paper a table never runs past the edge: every column is there (2026-12-25) */
+#printArea .pq-marked svg{position:absolute;inset:0;width:100%;height:100%}
+#printArea .pq-imgs.multi .pq-marked .pq-img{width:auto;height:auto;max-width:100%;max-height:var(--pq-ih,50mm)}
+#printArea .pq-marked .pq-img.small{max-height:34mm}
+@media(max-width:345px){.library-toolbar .row{gap:4px}.library-toolbar .sort-tools button{padding-inline:5px}.library-toolbar .select-toggle{min-width:36px}.library-toolbar .select-toggle>span{display:none}}
+@media(max-width:345px){.active-study .study-dock .study-middle.is-rated :is(.rate-missed,.rate-known){padding-inline:2px}.active-study .study-dock .study-middle.is-rated :is(.rate-missed,.rate-known) .rate-mark{display:none}}

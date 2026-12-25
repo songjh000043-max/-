@@ -1,7 +1,7 @@
 
 import {createHash} from 'node:crypto';
 import {test,expect} from '@playwright/test';
-const url='http://127.0.0.1:4173/v2/';
+const url=process.env.PW_URL||'http://127.0.0.1:4173/v2/';
 // the rows of the home list itself: 최근 학습 above it shows the last studied deck or folder a second time (data-recent, 2026-12-23)
 const DECK='.decktile:not([data-recent])',FOLDER='.foldertile:not([data-recent])';
 async function open(page){await page.goto(url);await expect(page.locator('#main h1')).toHaveText('홈');await expect(page.locator('#syncStatus')).toContainText('기기 내 저장')}
@@ -2991,4 +2991,43 @@ test('사진은 필요할 때만: a picture given by its internet address shows 
  await put();await page.reload();await expect(page.locator('.decktile')).toHaveCount(1);await go(page.locator('.decktile [data-action="study"][data-mode="continue"]'));await expect(page.locator('.active-study .question .study-question-body img').first()).toHaveAttribute('src',url);
  await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();
  await expect.poll(()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>ok([g.result.ratings.c0,g.result.__mediaKeys||[]])}}))).toEqual(['known',[]])
+});
+test('nothing lies over the photo while the question is read: the hidden explanation table shows no scroll bar, and a wide table fits its column',async({page})=>{
+ await page.setViewportSize({width:1710,height:890});await open(page);const head=['이름','타입','특성','숨겨진 특성','진화','분류','키','몸무게','도감 번호','경험치 유형'],table='| '+head.join(' | ')+' |\n|'+'---|'.repeat(head.length)+'\n| '+head.map(()=>'벌레 비행').join(' | ')+' |';
+ const px='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',k=await page.evaluate(async d=>(await import('./model.mjs')).hash(d),px);
+ await seedState(page,{media:{[k]:{data:px}},settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'사진 덱',folderId:null,color:'none'}],cards:[{id:'c0',deckId:'d1',type:'image',front:'',back:'버터플',frontMedia:[k],backMedia:[],explanation:table}]});
+ await go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]'));
+ const warm=page.locator('.sx-warm .text-table-wrap');await expect(warm).toBeAttached();expect(await warm.evaluate(e=>({x:getComputedStyle(e).overflowX,wide:e.scrollWidth>e.clientWidth}))).toEqual({x:'hidden',wide:true});
+ await page.locator('[data-action="study-submit"]').click();const shown=page.locator('.sx-panel .text-table-wrap');await expect(shown).toHaveClass(/is-tight/);expect(await shown.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1)
+});
+test('box tiles keep every tool on one line, and pages keep one width whether they scroll or not',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);await seedState(page,{settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'덱',folderId:null,color:'none',description:'설명이 있는 덱'},{id:'d2',name:'둘째',folderId:null,color:'none'}],cards:['d1','d2'].map((d,i)=>({id:'c'+i,deckId:d,type:'text',front:'q',back:'a',frontMedia:[],backMedia:[]}))});
+ for(const t of await page.locator('.decktile:not([data-recent])').all())expect(await t.evaluate(e=>new Set([...e.querySelectorAll('.deck-intro .icon:not(.grip)')].filter(b=>b.offsetWidth).map(b=>Math.round(b.getBoundingClientRect().top))).size)).toBe(1);
+ expect(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarGutter)).toBe('stable')
+});
+test('the finished screen does not call a card studied before 미학습',async({page})=>{
+ await open(page);await seedState(page,{settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'덱',folderId:null,color:'none'}],cards:[0,1,2].map(i=>({id:'c'+i,deckId:'d1',type:'text',front:'q'+i,back:'a',frontMedia:[],backMedia:[]})),ratings:{c0:'known'}});
+ await go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]'));for(const r of ['known','missed']){await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="'+r+'"]').click()}
+ await expect(page.locator('.summary-stats')).toHaveText('전체3장암기 완료2장오답1장미학습0장')
+});
+const quizState=(ratings={},grading='batch',n=6)=>({settings:{sort:'manual',layout:'grid',theme:'system',gradingIndividual:1},decks:[{id:'d1',name:'덱',folderId:null,color:'none',studySettings:{gradingMode:grading,random:false}}],cards:Array.from({length:n},(_,i)=>({id:'c'+i,deckId:'d1',type:'text',front:'문제 '+i,back:'답 '+i,frontMedia:[],backMedia:[]})),ratings});
+const runDeck=(page,mode)=>go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="'+mode+'"]'));
+test('시험 모드: answers written at a steady pace are still there after a reload, and deleting the last question does not hand the exam in',async({page})=>{
+ await open(page);await seedState(page,quizState());await runDeck(page,'continue');
+ for(let i=0;i<4;i++){await expect(page.locator('.active-study .question')).toContainText('문제 '+i);await page.locator('#studyAnswer').fill('내 답 '+i);await page.waitForTimeout(1200);if(i<3)await page.locator('.study-batch-next').click()}
+ await page.waitForTimeout(1600);await page.reload();await expect(page.locator('.active-study .question')).toContainText('문제 3');await expect(page.locator('#studyAnswer')).toHaveValue('내 답 3');
+ for(let i=2;i>=0;i--){await page.locator('[data-action="study-prev"]').first().click();await expect(page.locator('#studyAnswer')).toHaveValue('내 답 '+i)}
+ await page.locator('.study-jump-open').click();await page.locator('[data-action="study-jump"][data-index="5"]').click();await expect(page.locator('.active-study .question')).toContainText('문제 5');await page.locator('#studyAnswer').fill('끝');
+ await act(page,'study-delete');await page.locator('#modalOK').click();await expect(page.locator('.active-study .question')).toContainText('문제 4');await expect(page.locator('.batch-head')).toHaveCount(0);
+ await page.locator('#toast button').click();await expect(page.locator('.active-study .question')).toContainText('문제 5');await expect(page.locator('#studyAnswer')).toHaveValue('끝')
+});
+test('오답 복습 goes on as it was after a reload, and ▶ after it keeps the deck\'s order',async({page})=>{
+ await open(page);await seedState(page,quizState({c1:'missed',c2:'missed',c4:'missed'},'individual'));await runDeck(page,'missed');
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.study-jump-open')).toContainText('2 / 3');await page.waitForTimeout(1200);
+ await page.reload();await expect(page.locator('.study-jump-open')).toContainText('2 / 3');await expect(page.locator('.active-study .question')).toContainText('문제 2');
+ await page.locator('[data-action="study-exit"]').click();await runDeck(page,'continue');await expect(page.locator('.active-study .question')).toContainText('문제 0');await expect(page.locator('.study-jump-open')).toContainText('1 / 6')
+});
+test('뒤로 가기 closes the card list before it leaves the study',async({page})=>{
+ await open(page);await seedState(page,quizState({},'individual'));await runDeck(page,'continue');await page.locator('.study-jump-open').click();await expect(page.locator('#jumpSearch')).toBeVisible();await page.waitForTimeout(700);
+ await page.goBack();await expect(page.locator('#jumpSearch')).toHaveCount(0);await expect(page.locator('.active-study')).toBeVisible();await page.waitForTimeout(800);await page.goBack();await expect(page.locator('.active-study')).toHaveCount(0)
 });

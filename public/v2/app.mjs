@@ -1146,11 +1146,12 @@ async function backToStudy(){if(backUsed||!ctx.ready||ctx.locked)return;let o=nu
 const POPUPS='.image-viewer:not([data-closing]),.mcq-pick:not(.closing),.deck-menu:not(.closing),.tile-pop,.color-pop',BACK_BUTTONS=['study-exit','editor-back','bulk-back','pdf-back-review','pdf-exit','home'];
 const folderDepth=()=>{let n=0;for(let id=ctx.folderId;id&&n<50;n++)id=ctx.state.folders.find(f=>f.id===id)?.parentId;return n};
 const touchBack=initBack({ready:()=>ctx.ready&&!ctx.sandbox,
- depth:()=>folderDepth()+(curDrive()==='shared'?1:0)+(ctx.route==='home'?0:ctx.route==='deck'||ctx.route==='search'?1:2)+(searchBack?1:0)+(ctx.suspendedStudy?1:0)+(ctx.selectMode||ctx.work?.selectMode?1:0)+(ctx.work?.inlineBulk?1:0)+(dialog.open?1:0)+($('#sidebar').classList.contains('open')?1:0)+(document.querySelector(POPUPS)?1:0),
+ depth:()=>folderDepth()+(curDrive()==='shared'?1:0)+(ctx.route==='home'?0:ctx.route==='deck'||ctx.route==='search'?1:2)+(searchBack?1:0)+(ctx.suspendedStudy?1:0)+(ctx.selectMode||ctx.work?.selectMode?1:0)+(ctx.work?.inlineBulk?1:0)+(dialog.open?1:0)+($('#sidebar').classList.contains('open')?1:0)+(document.querySelector(POPUPS)?1:0)+(ctx.route==='study'&&ctx.session?.jumpOpen?1:0),
  async step(){
   if(document.querySelector(POPUPS)){(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return}
   if(dialog.open){if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();return}
   if($('#sidebar').classList.contains('open')){setSidebar(false);return}
+  if(ctx.route==='study'&&ctx.session?.jumpOpen){await studyAction(ctx,{action:'study-jump-close'});return} // the card list closes first
   if(ctx.locked)return;
   const sel=(ctx.selectMode||ctx.work?.selectMode)&&main.querySelector('.selectionbar [data-action="select-mode"]');if(sel){sel.click();return}
   if(ctx.route==='search'){$('#clearSearch').click();return}

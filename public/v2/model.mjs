@@ -414,6 +414,7 @@ export function exportCards(s,cardIds,extraMedia=null,{photos=true}={}){
   if((c.accepted||[]).length)o.accepted=[...c.accepted];if(c.source)o.source=clone(c.source);
   const fm=imgs(c.frontMedia),bm=imgs(c.backMedia);if(fm.length)o.frontMedia=fm;if(bm.length)o.backMedia=bm;
   if(c.type==='occlusion'){if(c.masks)o.masks=clone(c.masks);if(c.annotations)o.annotations=clone(c.annotations);const om=imgs(c.originalMedia);if(om.length)o.originalMedia=om}
+  if(!extraMedia&&c.type!=='occlusion'&&c.annotations?.length)o.annotations=clone(c.annotations); // arrows, boxes and words drawn on the photo: '화살표가 가리키는 것은?' came back without its arrow (2026-12-25)
   // formatting, and which mask this card asks (without it every card is split into all its masks again). The AI copy (ai-fix passes extraMedia) stays plain text.
   if(!extraMedia){for(const k of ['frontHtml','backHtml']){const [v]=groupValue(c,[k]);if(v)o[k]=v}if(c.type==='occlusion'){o.targetMask=c.targetMask??0;if(c.maskImageIndex)o.maskImageIndex=c.maskImageIndex}}
   return o})}

@@ -5,10 +5,13 @@ import {answerIndices,optionNotesFor,cardInfo} from './model.mjs';
 import {explanationHtml,hasTable} from './table-text.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
+// What was drawn on a photo (표시·자르기): the same picture while studying and on paper; the arrow has the head it has in the editor (2026-12-25)
+export const marksSvg=marks=>!marks?.length?'':'<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">'+marks.map(a=>{const col=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#D34B4B',x=Number(a.x)*1000,y=Number(a.y)*1000,w=Number(a.w)*1000,h=Number(a.h)*1000;if(![x,y,w,h].every(Number.isFinite))return '';if(a.type==='rect')return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='ellipse')return '<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+Math.abs(w/2)+'" ry="'+Math.abs(h/2)+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='text')return '<text x="'+x+'" y="'+y+'" fill="'+col+'" font-size="35" font-weight="bold">'+esc(a.text)+'</text>';const id='mark-tip-'+col.slice(1);return '<defs><marker id="'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="'+col+'"/></marker></defs><path d="M'+x+' '+y+'L'+(x+w)+' '+(y+h)+'" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke" marker-end="url(#'+id+')"/>'}).join('')+'</svg>';
+const marksOn=(c,side,i)=>(c?.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i);
 const mediaUrl=(s,ref)=>{if(s.media?.[ref]&&typeof s.media[ref].data!=='string')throw Error('사진을 아직 받지 않았어요. 잠시 뒤 다시 해 주세요.');const v=s.media?.[ref]?.data||ref;return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)?v:''};
-const imgs=(s,refs,cls='pq-img')=>(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).map(u=>'<img class="'+cls+'" src="'+esc(u)+'" alt="">').join('');
+const imgs=(s,refs,cls='pq-img',c=null,side='front')=>(Array.isArray(refs)?refs:[]).map((r,i)=>[mediaUrl(s,r),marksOn(c,side,i)]).filter(x=>x[0]).map(([u,marks])=>{const im='<img class="'+cls+'" src="'+esc(u)+'" alt="">';return marks.length?'<div class="pq-occ pq-marked">'+im+marksSvg(marks)+'</div>':im}).join('');
 // the question's photos in an even grid (user 2026-12-21 '사진들이 정렬이 안 되고'): one photo stands alone, several sit in equal cells, centred
-const gallery=(s,refs)=>{const n=(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).length;return n?'<div class="pq-imgs'+(n>1?' multi':'')+'" style="--pq-cols:'+(n>1?2:1)+'">'+imgs(s,refs)+'</div>':''};
+const gallery=(s,refs,c=null)=>{const n=(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).length;return n?'<div class="pq-imgs'+(n>1?' multi':'')+'" style="--pq-cols:'+(n>1?2:1)+'">'+imgs(s,refs,'pq-img',c)+'</div>':''};
 const text=t=>hasTable(t)?explanationHtml(String(t).trim()):esc(String(t??'').trim()).replace(/\n/g,'<br>');
 const clozeParts=front=>{const blanks=[];let n=0;const q=esc(String(front||'')).replace(/\{\{([^{}]*)\}\}/g,(_,a)=>{blanks.push(a);n++;return '<span class="pq-blank"><i>'+n+'</i></span>'}).replace(/\n/g,'<br>');return {q,blanks}};
 // 사진 가리기 on a sheet without the answer beside it: the covers are drawn over the photo ('?' = the one asked)
@@ -19,20 +22,20 @@ function item(s,c,no,part=''){
  let q='',a='',put=false;const exp=String(c.explanation||'').trim(),note=String(cardInfo(c)||'').trim(),labs=String(c.labs||'').trim();
  if(c.type==='mcq'){
   const opts=Array.isArray(c.options)?c.options:[],right=new Set(answerIndices(c)),notes=optionNotesFor(c,opts.length)||[],om=Array.isArray(c.optionMedia)?c.optionMedia:[];
-  put=true;q='<div class="pq-stem">'+text(c.front)+'</div>'+gallery(s,c.frontMedia)+(labs?'<div class="pq-labs">'+text(labs)+'</div>':'')+'<ol class="pq-opts">'+opts.map((o,i)=>'<li><span class="pq-mark">'+circled(i)+'</span><span>'+text(o)+imgs(s,om[i],'pq-opt-img')+'</span></li>').join('')+'</ol>';
+  put=true;q='<div class="pq-stem">'+text(c.front)+'</div>'+gallery(s,c.frontMedia,c)+(labs?'<div class="pq-labs">'+text(labs)+'</div>':'')+'<ol class="pq-opts">'+opts.map((o,i)=>'<li><span class="pq-mark">'+circled(i)+'</span><span>'+text(o)+imgs(s,om[i],'pq-opt-img')+'</span></li>').join('')+'</ol>';
   a='<div class="pq-key">'+[...right].sort((x,y)=>x-y).map(i=>circled(i)).join(' ')+'</div><div class="pq-key-text">'+[...right].sort((x,y)=>x-y).map(i=>text(opts[i])).join(' · ')+'</div>'
    +(notes.some(Boolean)?'<ul class="pq-onotes">'+notes.map((n,i)=>n?'<li><b>'+circled(i)+'</b> '+text(n)+'</li>':'').join('')+'</ul>':'')
    +(String(c.back||'').trim()&&String(c.back).trim()!==exp?'<div class="pq-exp">'+explanationHtml(c.back)+'</div>':'');
  }else if(c.type==='cloze'){
-  const {q:stem,blanks}=clozeParts(c.front);q='<div class="pq-stem">'+stem+'</div>'+gallery(s,c.frontMedia);
+  const {q:stem,blanks}=clozeParts(c.front);q='<div class="pq-stem">'+stem+'</div>'+gallery(s,c.frontMedia,c);
   a='<ol class="pq-blanks">'+blanks.map((b,i)=>'<li><i>'+(i+1)+'</i>'+text(b)+'</li>').join('')+'</ol>'+(String(c.back||'').trim()?'<div class="pq-key-text">'+text(c.back)+'</div>':'');
  }else if(c.type==='occlusion'){
   q='<div class="pq-stem">'+(text(c.front)||'사진 가리기 카드')+'</div>'+(part==='q'&&c.frontMedia?.length&&c.masks?.length?covered(s,c):gallery(s,c.originalMedia?.length?c.originalMedia:c.frontMedia));
   a='<div class="pq-key-text">'+(text(c.back)||'<span class="pq-muted">사진에서 가린 부분이 정답</span>')+'</div>'+(part==='a'?imgs(s,c.originalMedia?.length?c.originalMedia:c.frontMedia,'pq-img small'):'');
  }else{
-  q='<div class="pq-stem">'+text(c.front)+'</div>'+gallery(s,c.frontMedia);
+  q='<div class="pq-stem">'+text(c.front)+'</div>'+gallery(s,c.frontMedia,c);
   const acc=(Array.isArray(c.accepted)?c.accepted:[]).filter(x=>String(x).trim());
-  a='<div class="pq-key-text strong">'+text(c.back)+'</div>'+imgs(s,c.backMedia,'pq-img small')+(acc.length?'<div class="pq-accepted">인정: '+acc.map(text).join(', ')+'</div>':'');
+  a='<div class="pq-key-text strong">'+text(c.back)+'</div>'+imgs(s,c.backMedia,'pq-img small',c,'back')+(acc.length?'<div class="pq-accepted">인정: '+acc.map(text).join(', ')+'</div>':'');
  }
  if(labs&&!put)q+='<div class="pq-labs">'+text(labs)+'</div>';
  if(note)q='<div class="pq-title">'+text(note)+'</div>'+q; // 카드 제목·출처 first, above the question (user 2026-12-18)

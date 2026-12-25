@@ -1383,3 +1383,10 @@ test('fast read: a device that is up to date asks for one small thing; one that 
  B.know(first.manifest);assert.deepEqual(await B.read({local:s,since}),{kind:'v2',revision:1,same:true});assert.equal(calls.length,1);assert.ok(!calls[0].mask.fieldPaths.includes('manifest.media'));
  const n=structuredClone(s);n.ratings[s.cards[0].id]='missed';await A.write(n,first);calls.length=0;let ahead=0;const got=await B.read({local:s,since,onAhead:()=>ahead++});assert.equal(ahead,1);assert.deepEqual(got.state,(await A.read()).state);assert.ok(calls.flatMap(c=>c.documents).length<=4,'the list, and the pieces that changed')
 });
+
+test('marks drawn on a photo travel with the JSON file and onto paper, not into the AI copy (2026-12-25)',async()=>{
+ const M=await import('../public/v2/model.mjs'),{printSheetHTML}=await import('../public/v2/print-export.mjs'),px='data:image/png;base64,iVBORw0KGgo=',arrow={side:'front',imageIndex:0,type:'arrow',x:.1,y:.1,w:.4,h:.4,color:'#D34B4B'};
+ const s={cards:[{id:'c1',deckId:'d',type:'mcq',front:'화살표가 가리키는 것은?',back:'',options:['가','나'],correctIndices:[0],frontMedia:['k'],backMedia:[],annotations:[arrow]}],media:{k:{data:px}}};
+ assert.deepEqual(M.exportCards(s,['c1'])[0].annotations,[arrow]);assert.equal(M.exportCards(s,['c1'],{},{photos:false})[0].annotations,undefined);
+ const html=printSheetHTML(s,[{name:'덱',cards:s.cards}]);assert.match(html,/pq-marked"><img[^>]+><svg/);assert.match(html,/marker-end="url\(#mark-tip-D34B4B\)"/)
+});

@@ -11,11 +11,12 @@ import {spreadShuffle,cardInfo,trashItems,restore,hash,normalizeText,linkedDelet
 import {photos,isCold} from './photos.mjs';
 import {$,esc,ib,icon,star,mediaImg,mediaUrl,isWaiting,photosReady,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON,openRun} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
+import {marksSvg} from './print-export.mjs';
 import {clozeFieldHTML,needBlank} from './cloze-edit.mjs';
 import {growChoices,leavesRow} from './choice-rows.mjs';
 import {prefs,deckPrefs as prefsOfDeck,autoAdvanceFor,inlineAutoSwitches} from './workshop.mjs';
 let autoTimer=0;
-const backTo=ctx=>ctx.route==='favorites'?'favorites':ctx.route==='timer'||ctx.route==='study'&&ctx.session?.returnRoute==='timer'?'timer':'home'; // where 돌아가기 leads: a 즐겨찾기 / 타이머 run goes back to its own page (also a run continued from a 타이머 run's end screen)
+const backTo=ctx=>ctx.route==='favorites'||ctx.route==='study'&&ctx.session?.returnRoute==='favorites'&&!ctx.session.deckId?'favorites':ctx.route==='timer'||ctx.route==='study'&&ctx.session?.returnRoute==='timer'?'timer':'home'; // where 돌아가기 leads: a 즐겨찾기 / 타이머 run goes back to its own page (also a run continued from a 타이머 run's end screen)
 export function cancelAuto(){clearTimeout(autoTimer);autoTimer=0}
 const deckFor=(ctx,s=ctx.session)=>ctx.state.decks.find(d=>d.id===s?.deckId);
 // Deck name (big) and its description (small) above the study card (user 2026-12-12); a favourites session is titled 즐겨찾기.
@@ -77,8 +78,8 @@ const running=new Set();
 export async function settleSaves(){for(const f of [...laterWaits])f();await Promise.allSettled([...running])}
 function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
 // 학습 포인트 (2026-12-20): 카드를 평가하면 1점, 시험 모드는 맞으면 2점·틀리면 1점 — 한 번의 학습에서 카드마다 한 번만. 튜토리얼 연습은 제외.
-const pointed=new WeakMap();
-function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(g.has(cid))return;g.add(cid);g.pts=(g.pts||0)+n;earnPoints(n,'study')}
+const pointed=new WeakMap(),deckRun=new Map(); // deckRun: the deck's run under way — left and taken up again it is still the same run (2026-12-25)
+function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(s.deckId)deckRun.set(s.deckId,g);if(g.has(cid))return;g.add(cid);g.pts=(g.pts||0)+n;earnPoints(n,'study')}
 // 암기 완료/다시 보기 whose save failed after the card had already moved on (keep): written again with this session's next save — the screen said 암기 완료 while the record stayed 봤음 for good.
 const unsaved=[],rateSeq=new Map(); // rateSeq: saves can wait different times — an older answer never lands over a newer one on the same card
 async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
@@ -120,16 +121,18 @@ export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
  // ↺ 처음부터 with a run still under way (every card checked, so ▶ goes back to it): starting over would drop it — ask once
  if(mode==='restart'&&run){const pick=await ctx.ask(run.given?'풀던 시험이 있어요':'풀던 학습이 있어요','<p>'+run.total+'장 중 '+run.at+'번째까지 왔어요. '+(run.given?'새로 시작하면 쓴 답이 지워져요.':'새로 시작하면 첫 카드부터 다시 봐요. 학습 기록은 그대로예요.')+'</p>',{ok:'이어서',discard:'새로 시작'});if(!pick)return;if(pick===true)mode='continue'}
  // 오답 복습 takes the deck's place in 이어서 학습: an exam left in the middle would lose the answers written but not graded yet — ask once (2026-12-23)
- if(mode==='missed'&&saved&&!saved.complete&&!saved.batchGraded&&prefs(ctx.state,deck).gradingMode==='batch'){const n=Object.entries(saved.attempts||{}).filter(([id,a])=>valid.has(id)&&a&&!a.submitted&&(a.selectedIndices?.length||String(a.answer||'').trim()||(a.blanks||[]).some(v=>String(v||'').trim()))).length;
-  if(n){const pick=await ctx.ask('풀던 시험이 있어요','<p>쓴 답 '+n+'개가 아직 채점되지 않았어요. 오답 복습을 시작하면 그 답이 지워져요.</p>',{ok:'시험 이어서',discard:'오답 복습'});if(!pick)return;if(pick===true)mode='continue'}}
- if(mode==='continue'&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
-  cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(run||cards.every(c=>['known','missed'].includes(ctx.state.ratings[c.id])))s.mode='restart';else if(!s.mode||s.mode==='restart')s.mode='continue'; /* a 처음부터 run resumes like 이어서 학습: at the first unchecked card — with none left, at the place it was left, every card in turn */s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
+ // The page was opened again in the middle of 오답 복습 (app backToStudy): the same run goes on as it was left — it used to begin anew with what was still wrong (2026-12-25)
+ let again=mode==='missed'&&!!ctx.resumeAt&&saved?.mode==='missed'&&!saved.complete&&!saved.batchGraded;
+ if(mode==='missed'&&!again&&saved&&!saved.complete&&!saved.batchGraded&&prefs(ctx.state,deck).gradingMode==='batch'){const n=Object.entries(saved.attempts||{}).filter(([id,a])=>valid.has(id)&&a&&!a.submitted&&(a.selectedIndices?.length||String(a.answer||'').trim()||(a.blanks||[]).some(v=>String(v||'').trim()))).length;
+  if(n){const pick=await ctx.ask('풀던 시험이 있어요','<p>쓴 답 '+n+'개가 아직 채점되지 않았어요. 오답 복습을 시작하면 그 답이 지워져요.</p>',{ok:'시험 이어서',discard:'오답 복습'});if(!pick)return;if(pick===true){if(saved.mode==='missed')again=true;else mode='continue'}}}
+ if((mode==='continue'||again)&&saved&&!saved.complete&&saved.ids?.slice(saved.i).some(x=>valid.has(x))){
+  cancelAuto();const s=structuredClone(saved),previous=s.ids[s.i];if(again);else if(run||cards.every(c=>['known','missed'].includes(ctx.state.ratings[c.id])))s.mode='restart';else if(!s.mode||['restart','missed'].includes(s.mode))s.mode='continue'; /* a 처음부터 run resumes like 이어서 학습: at the first unchecked card — with none left, at the place it was left, every card in turn */s.ids=s.ids.filter(x=>valid.has(x));s.i=s.ids.includes(previous)?s.ids.indexOf(previous):Math.min(saved.ids.slice(0,saved.i).filter(x=>valid.has(x)).length,s.ids.length-1);
   // The deck's 랜덤 setting changed since this session began: re-order the cards not studied yet (those already seen keep their places).
   {const want=!!prefs(ctx.state,deck).random;if(!!s.random!==want){const head=s.ids.slice(0,s.i),rest=s.ids.slice(s.i);if(want){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:head}))}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...head,...rest];s.random=want}
   // sessions shuffled the old way (plain shuffle, before 2026-12-18): the cards after the current one are spread once
-  else if(want&&!s.spread&&s.ids.length-s.i>2){const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);s.ids=[...head,...spreadShuffle(rest,deckPos(ctx),{after:head})]}if(s.random)s.spread=1}s.visited=new Set(s.visited||[]);s.attempts??={};if(!run)learnedFirst(ctx,s,cards);
+  else if(want&&!s.spread&&s.ids.length-s.i>2){const head=s.ids.slice(0,s.i+1),rest=s.ids.slice(s.i+1);s.ids=[...head,...spreadShuffle(rest,deckPos(ctx),{after:head})]}if(s.random)s.spread=1}s.visited=new Set(s.visited||[]);s.attempts??={};if(!run&&!again)learnedFirst(ctx,s,cards);
   // 랜덤 was switched while this card was on screen and it was never answered: it doesn't get to stay first — reorder from here
-  if(s.randomToggleCard){const tid=s.randomToggleCard;delete s.randomToggleCard;if(s.ids[s.i]===tid&&!['known','missed'].includes(ctx.state.ratings[tid])&&!s.results?.[tid]){const rest=s.ids.slice(s.i);if(s.random){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:s.ids.slice(0,s.i)}));if(rest.length>1&&rest[0]===tid){const j=1+Math.floor(Math.random()*(rest.length-1));[rest[0],rest[j]]=[rest[j],rest[0]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...s.ids.slice(0,s.i),...rest];delete s.attempts[tid]}}s.clock=Date.now();s.busy=false;s.returnRoute=backTo(ctx)==='timer'?'timer':'home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await openStudy(ctx);return
+  if(s.randomToggleCard){const tid=s.randomToggleCard;delete s.randomToggleCard;if(s.ids[s.i]===tid&&!['known','missed'].includes(ctx.state.ratings[tid])&&!s.results?.[tid]){const rest=s.ids.slice(s.i);if(s.random){rest.splice(0,rest.length,...spreadShuffle(rest,deckPos(ctx),{after:s.ids.slice(0,s.i)}));if(rest.length>1&&rest[0]===tid){const j=1+Math.floor(Math.random()*(rest.length-1));[rest[0],rest[j]]=[rest[j],rest[0]]}}else{const pos=new Map(cards.map((c,k)=>[c.id,k]));rest.sort((a,b)=>(pos.get(a)??0)-(pos.get(b)??0))}s.ids=[...s.ids.slice(0,s.i),...rest];delete s.attempts[tid]}}if(deckRun.has(deckId))pointed.set(s,deckRun.get(deckId));s.clock=Date.now();s.busy=false;s.returnRoute=backTo(ctx)==='timer'?'timer':'home';ctx.session=s;ctx.folderId=deck.folderId;prepare(ctx);await openStudy(ctx);return
  }
  // '학습' resumes an unfinished session. With none, every card — those already checked (다시 보기/암기 완료) pulled to the front
  // in deck order, the rest after them (shuffled if 랜덤) — starting at the first unchecked card. Card order in the deck is untouched.
@@ -165,7 +168,7 @@ function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(c
  // always the first card not yet checked (user 2026-12-11), even if the last visit had jumped further ahead
  s.i=startAt(s.ids);s.furthest=s.i}
 export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){await settleSaves();
- if(!cards.length)return ctx.toast('학습할 카드가 없어요.');cancelAuto();const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))ids=spreadShuffle(ids,deckPos(ctx));
+ if(!cards.length)return ctx.toast('학습할 카드가 없어요.');cancelAuto();deckRun.delete(deckId);const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))ids=spreadShuffle(ids,deckPos(ctx));
  ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),spread:1,returnRoute:backTo(ctx),...(folderId?{folderId}:{}),elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
  prepare(ctx);await openStudy(ctx)
 }
@@ -193,7 +196,7 @@ function media(ctx,c,side='front',occlude=false,zoom=false){
  if(zoom)return refs.map((ref,i)=>{const one=media(ctx,{...c,[side+'Media']:[ref],annotations:(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i).map(a=>({...a,imageIndex:0}))},side,occlude);return one&&mediaUrl(ctx.state,ref)?'<div class="zoom-frame">'+one+'</div>':one}).join('');
  return refs.map((ref,i)=>{const url=mediaUrl(ctx.state,ref);if(!url)return '';const marks=(c.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i),masks=occlude&&i===(c.maskImageIndex||0)?c.masks||[]:[];
  if(!marks.length&&!masks.length)return mediaImg(ctx.state,ref);
- return '<div class="imagewrap"><img src="'+esc(url)+'" alt="카드 이미지"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">'+marks.map(a=>{const col=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#D34B4B',x=Number(a.x)*1000,y=Number(a.y)*1000,w=Number(a.w)*1000,h=Number(a.h)*1000;if(![x,y,w,h].every(Number.isFinite))return '';if(a.type==='rect')return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='ellipse')return '<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+Math.abs(w/2)+'" ry="'+Math.abs(h/2)+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='text')return '<text x="'+x+'" y="'+y+'" fill="'+col+'" font-size="35" font-weight="bold">'+esc(a.text)+'</text>';return '<path d="M'+x+' '+y+'L'+(x+w)+' '+(y+h)+'" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/><circle cx="'+(x+w)+'" cy="'+(y+h)+'" r="9" fill="'+col+'"/>'}).join('')+'</svg>'+masks.map((m,k)=>{const x=Math.max(0,Math.min(1,Number(m.x)||0)),y=Math.max(0,Math.min(1,Number(m.y)||0)),w=Math.max(0,Math.min(1-x,Number(m.w)||0)),h=Math.max(0,Math.min(1-y,Number(m.h)||0)),target=k===c.targetMask,shown=s.submitted&&target;return '<div class="mask '+(target?'target ':'')+(shown?'show':'')+'" style="left:'+x*100+'%;top:'+y*100+'%;width:'+w*100+'%;height:'+h*100+'%;border-radius:'+(m.shape==='ellipse'?'50%':'2px')+'"></div>'}).join('')+'</div>'}).join('')
+ return '<div class="imagewrap"><img src="'+esc(url)+'" alt="카드 이미지">'+marksSvg(marks)+masks.map((m,k)=>{const x=Math.max(0,Math.min(1,Number(m.x)||0)),y=Math.max(0,Math.min(1,Number(m.y)||0)),w=Math.max(0,Math.min(1-x,Number(m.w)||0)),h=Math.max(0,Math.min(1-y,Number(m.h)||0)),target=k===c.targetMask,shown=s.submitted&&target;return '<div class="mask '+(target?'target ':'')+(shown?'show':'')+'" style="left:'+x*100+'%;top:'+y*100+'%;width:'+w*100+'%;height:'+h*100+'%;border-radius:'+(m.shape==='ellipse'?'50%':'2px')+'"></div>'}).join('')+'</div>'}).join('')
 }
 // a covered blank is as wide as its answer (bold), so opening it does not reflow the sentence (user 2026-12-15: '20%인데 줄이 바뀌어')
 // Every covered blank has the same width (user 2026-12-15 '빈칸 길이로 정답이 유추돼'): the answer is not in the covered button at all; opening animates to the answer's width.
@@ -386,7 +389,9 @@ const gameToggle=ctx=>ctx.gameSplit?.able?'<button type="button" class="study-ga
 function summaryView(ctx,s){const st=ctx.state,exam=s.batchReview?.length?s.batchReview.filter(x=>st.cards.some(y=>y.id===x)):null /* an exam counts what its 정오표 counts */,all=exam||s.ids,r=all.map(id=>s.results[id]).filter(Boolean),wrong=r.filter(v=>v==='missed').length,m=s.ids.filter(id=>s.results[id]==='missed').length,k=r.length-wrong,skipped=all.length-r.length,total=exam?all.length:r.length,pct=total?Math.round(k/total*100):0;
  const deck=deckFor(ctx),fo=!deck&&s.folderId?st.folders.find(f=>f.id===s.folderId):null,scope=deck?st.cards.filter(x=>x.deckId===deck.id):fo?folderCards(st,fo.id):null,isOpen=id=>!['known','missed'].includes(st.ratings[id]),live=new Set(st.cards.map(x=>x.id)),
   left=scope?scope.filter(x=>isOpen(x.id)).length:0,miss=scope?scope.filter(x=>st.ratings[x.id]==='missed').length:m,unseen=s.ids.some(id=>live.has(id)&&!s.results[id]&&isOpen(id)),done=!exam&&!unseen,after=deck?counts(st,deck.id).pct:null,pts=pointed.get(s)?.pts||0;
- const stats=exam?[['문제',all.length+'개'],['정답',k+'개','blue'],['오답',wrong+'개',wrong?'red':''],['미응답',skipped+'개']]:[['전체',all.length+'장'],['암기 완료',k+'장','blue'],['오답',wrong+'장',wrong?'red':''],['미학습',skipped+'장']];
+ // a card passed over because it was studied before is not 미학습: the four counts say where the cards stand now, the ring how this round went (2026-12-25)
+ const stand=id=>s.results[id]||(isOpen(id)?'':st.ratings[id]),now=v=>all.filter(id=>stand(id)===v).length;
+ const stats=exam?[['문제',all.length+'개'],['정답',k+'개','blue'],['오답',wrong+'개',wrong?'red':''],['미응답',skipped+'개']]:[['전체',all.length+'장'],['암기 완료',now('known')+'장','blue'],['오답',now('missed')+'장',now('missed')?'red':''],['미학습',all.length-now('known')-now('missed')+'장']];
  const line=(name,v)=>'<div class="row between"><span class="muted">'+name+'</span><strong>'+v+'</strong></div>',btn=(action,label,title='',cls='',extra='')=>'<button type="button" class="'+cls+'" data-action="'+action+'"'+extra+(title?' title="'+esc(title)+'"':'')+'>'+label+'</button>',row=(cls,list)=>list.length?'<div class="summary-acts '+cls+'">'+list.join('')+'</div>':'';
  const tm=deck?timerResult(ctx,deck.id):null,nextDeck=s.returnRoute==='timer'?tm?.next:null; // 타이머에서 온 학습: the list's next deck is one press away
  const main=left?'left':nextDeck?'next':miss?'miss':'home',go=[],copy=[],end=[],deckId=deck?' data-id="'+esc(deck.id)+'"':'';
@@ -395,7 +400,7 @@ function summaryView(ctx,s){const st=ctx.state,exam=s.batchReview?.length?s.batc
  if(miss){const cls=main==='miss'?'primary':'review-red';go.push(deck?btn('study-deck-missed','오답 복습 · '+miss+'장','이 덱에서 다시 보기(오답)로 표시된 카드 전체',cls):fo?btn('study-folder-missed','폴더 오답 복습 · '+miss+'장','폴더 안 모든 덱의 오답 카드',cls):btn('study-retry','이번 오답 복습 · '+miss+'장','',cls))}
  if(m)copy.push(btn('study-copy-missed',icon('copy')+'<span>오답 '+m+'장 복사</span>','이번 오답의 문제·정답·해설을 복사'));
  if(deck&&miss)copy.push(btn('missed-to-deck',icon('deckPlus')+'<span>오답으로 새 덱</span>','이 덱의 오답 '+miss+'장을 복사해 새 덱으로','',deckId),btn('missed-to-json',icon('json')+'<span>오답 JSON 복사</span>','이 덱의 오답 '+miss+'장을 JSON으로 복사','',deckId));
- end.push(deck?btn('study-reset-restart',icon('reset')+'<span>학습 기록 초기화하고 처음부터</span>','이 덱의 학습 기록을 지우고 첫 카드부터 다시'):btn('study-restart','↺ 처음부터 학습','첫 카드부터 다시 봐요 (학습 기록은 그대로)'),btn('study-exit',s.returnRoute==='timer'?'타이머로 돌아가기':'홈으로 돌아가기','',main==='home'?'primary':''));
+ end.push(deck?btn('study-reset-restart',icon('reset')+'<span>학습 기록 초기화하고 처음부터</span>','이 덱의 학습 기록을 지우고 첫 카드부터 다시'):btn('study-restart','↺ 처음부터 학습','첫 카드부터 다시 봐요 (학습 기록은 그대로)'),btn('study-exit',({timer:'타이머로 돌아가기',favorites:'즐겨찾기로 돌아가기'})[s.returnRoute]||'홈으로 돌아가기','',main==='home'?'primary':''));
  return '<div class="panel study summary-view stack"><div class="summary-title"><span class="summary-check'+(done?'':' plain')+'">✓</span><h1>'+(exam?'시험 끝':done?'학습 완료!':'여기까지 학습했어요')+'</h1><p class="muted">'+esc(deck?.name||(fo?fo.name+' · 폴더 전체 학습':s.folderId?'폴더 전체 학습':'즐겨찾기 학습'))+'</p></div><div class="summary-ring" style="--correct:'+pct+'%;--wrong:'+(total?100-Math.round((total-wrong)/total*100):0)+'%"><div><strong>'+pct+'%</strong><small>'+(exam?'정답률':'이번 학습 정답률')+'</small></div></div><div class="summary-stats">'+stats.map(([name,v,cls])=>'<div><span>'+name+'</span><strong'+(cls?' class="'+cls+'"':'')+'>'+v+'</strong></div>').join('')+'</div>'+(exam?'<div class="batch-again-row"><button type="button" class="batch-again" data-action="study-batch-review" title="문제마다 내 답과 정답을 다시 봐요">정오표 다시 보기</button></div>':'')+line('이번 학습 시간',timeLabel(s.elapsedMs))+(tm?line('타이머 · 이 덱',tm.text):'')+(pts?line('받은 포인트','+'+pts+' P'):'')+(deck?line('전체 덱 암기율',s.before+'% → '+after+'%'):'')+row('go',go)+row('copies',copy)+row('end',end)+'</div>'}
 // Several photos in one question: all of them in view at once, each with its own zoom button on its corner (2026-12-23).
 function stemPhoto(ctx,c,photo){const zoom=k=>'<button type="button" class="stem-zoom" data-action="study-zoom-stem"'+(k==null?'':' data-index="'+k+'"')+' aria-label="문제 사진'+(k==null?'':' '+(k+1))+' 크게 보기" title="문제 사진 크게 보기">'+icon('search')+'</button>',refs=c.frontMedia||[],each=refs.length>1?refs.map((ref,i)=>media(ctx,{...c,frontMedia:[ref],annotations:(c.annotations||[]).filter(a=>(a.side||'front')==='front'&&(a.imageIndex||0)===i).map(a=>({...a,imageIndex:0}))},'front')).filter(Boolean):[];
@@ -596,7 +601,7 @@ async function quickEdit(ctx,s,c){
  if(ctx.session!==s||ctx.route!=='study')return;
  const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
  const changed=['type','front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
- if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
+ if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',blanks:[],selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
  await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('그사이 카드가 바뀌었어요. 다시 고쳐 주세요.');for(const [k,data] of Object.entries(fresh))putMedia(state,k,data);state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
  // the choices belong to the card as it is being studied (객관식으로 builds them for a 주관식 card): made from the stored card they came out empty
  if(changed&&ctx.session===s){const v=current(ctx);s.choices=v?.type==='mcq'?choiceOrder(v,effectivePrefs(ctx).shuffleChoices):[];capture(s)}
@@ -997,7 +1002,7 @@ export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  // 자동 이동: the second click of a double click lands on a choice of the card that has only just come in under the pointer — it must not answer a card nobody has read.
  // Only a pointer on a choice within 0.3s of an automatic move: a choice tapped right after pressing 다음 still counts (2026-12-22), keys are aimed, and 정답 보기 right after 암기 완료 is how cards are flipped through.
- if(e&&a==='study-choice'&&arrived?.auto&&arrived.s===s&&arrived.i===s.i&&performance.now()-arrived.t<300)return true;
+ if(e&&!e.key&&a==='study-choice'&&arrived?.auto&&arrived.s===s&&arrived.i===s.i&&performance.now()-arrived.t<300)return true;
  // phone: the card is on its way out (a slide takes ~0.36s). A second tap on it un-answered it, so the move had nothing to move on from and the card stayed off screen — a blank page (2026-12-24).
  // Taps on the leaving card do nothing; 정답 보기 is meant for the card coming in, so it waits for it.
  if(sliding||slidePending){
@@ -1083,12 +1088,13 @@ export async function studyAction(ctx,d,b,e){
    // Copies of this card in other decks (or its original): ask, like edits do, whether to delete them too.
    const delPlan=linkedDeletePlan(ctx.state,[cid],c.deckId,[],{includeShared:!!ctx.sharedDrive?.isAdmin}),delDecks=delPlan.length?await ctx.chooseLinkedDecks(delPlan,c.deckId,deckFor(ctx)?.name,{mode:'delete'}):[];if(delDecks===null||ctx.session!==s||current(ctx)?.id!==cid)return true;
    await ctx.mutate(state=>{entry=trashItems(state,[{kind:'card',id:cid},...linkedDeleteIds(state,delPlan,delDecks).map(id=>({kind:'card',id}))])},{render:false});
-   s.ids.splice(pos,1);delete s.results[cid];delete s.attempts[cid];s.visited.delete(cid);prepare(ctx);
+   if(s.ids[s.i]===cid)capture(s);const exam=!!batchOf(ctx.state,c)&&!s.batchGraded,had={result:s.results[cid],attempt:s.attempts[cid]};
+   s.ids.splice(pos,1);delete s.results[cid];delete s.attempts[cid];s.visited.delete(cid);if(exam&&s.ids.length&&s.i>=s.ids.length)s.i=s.ids.length-1; /* deleting the last question is not handing the exam in */prepare(ctx);
    ctx.toast('카드를 휴지통으로 옮겼어요.',async()=>{
     const here=ctx.session===s&&ctx.route==='study'&&!s.busy&&!s.ids.includes(cid);
     await ctx.mutate(state=>{restore(state,entry.id)},{render:!here});
     if(!here||ctx.session!==s)return;
-    cancelAuto();capture(s);const at=Math.min(pos,s.ids.length);s.ids.splice(at,0,cid);s.i=at;prepare(ctx);if(!s.clock)s.clock=Date.now();
+    cancelAuto();capture(s);const at=Math.min(pos,s.ids.length);s.ids.splice(at,0,cid);s.i=at;if(had.result)s.results[cid]=had.result;if(had.attempt)s.attempts[cid]=had.attempt;if(exam&&!s.batchReview?.length)s.batchGraded=false;prepare(ctx);if(!s.clock)s.clock=Date.now();
     await persist(ctx);window.scrollTo(0,0)
    });
    break
@@ -1144,6 +1150,7 @@ export async function studyAction(ctx,d,b,e){
 
 export function examInput(ctx,x){const s=ctx.session;if(!s)return false;if(x.dataset?.card&&x.dataset.card!==s.ids[s.i])return true; // Enter moves on first and the box it left fires `change` late: that text is not the next card's answer
  if(x.id==='studyAnswer')s.answer=x.value;else if(x.classList?.contains('cloze-input')){(s.blanks||(s.blanks=[]))[Number(x.dataset.blank)]=x.value}else return false;
+ if(s.deckId&&!ctx.sandbox)saveSoon(ctx); // what is being typed is kept too
  const c=current(ctx),b=document.querySelector('.study-batch-next');if(c&&b&&batchOf(ctx.state,c)){arrived=null;const on=examGiven(c,s),end=!!examEnd(ctx,s);b.classList.toggle('primary',on||end);const l=b.querySelector('.study-button-label');if(l)l.textContent=end?'채점하기':on?'다음 카드 →':'건너뛰기 →'}return true}
 export async function studyChange(ctx,x){
  const s=ctx.session;if(s&&(x.id==='studyAnswer'||x.classList?.contains('cloze-input'))){examInput(ctx,x);return true}
@@ -1354,7 +1361,8 @@ function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!
  holdMoved=true;const slide=ctx.swipeTo&&innerWidth<=850&&motionOK()?ctx.swipeTo(dir,b.dataset.action,{dur:Math.max(150,interval-50),hold:true}):null;(slide?slide.then(ok=>ok?null:studyAction(ctx,{...b.dataset,hold:'1'},b)):studyAction(ctx,{...b.dataset,hold:'1'},b)).catch(err=>ctx.fail?.(err));return 'moved'} // a run saves once at the end, not on every card (each save copies and writes the whole library — that was the lag)
 let holdFlush=0,sliding=false,waitingActions=0,busyWith='';const idleWaiters=[],waitingTaps=new Set(),MOVES=['study-next','study-skip','study-prev','study-rate'];
 const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
-function saveSoon(ctx){clearTimeout(holdFlush);holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study')return;if(s2.busy){saveSoon(ctx);return}persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},1400)} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
+let holdSince=0;
+function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince||t-holdSince>9000)holdSince=t; /* never put off longer than 4s: at a steady pace (an exam answered card after card, typing) nothing was ever written, and a reload lost it all (2026-12-25) */holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study'){holdSince=0;return}if(s2.busy){saveSoon(ctx);return}holdSince=0;persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},Math.max(120,Math.min(1400,holdSince+4000-t)))} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
 // Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.
 let slideChain=Promise.resolve(),slidePending=0;
 function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.resolve(true); // at most the running slide + one more: when the taps stop, the cards stop right there (user 2026-12-13 '누른 만큼 전부 다 갚지 말고')
@@ -1411,7 +1419,7 @@ if(typeof document!=='undefined'){
   const cs=getComputedStyle(box),r0=box.getBoundingClientRect(),left=r0.left+parseFloat(cs.borderLeftWidth||0)+(box===q?parseFloat(cs.paddingLeft):0),right=r0.right-parseFloat(cs.borderRightWidth||0)-(box===q?parseFloat(cs.paddingRight):0),w=right-left;
   let v=null,raf=0;bar.setPointerCapture?.(e.pointerId);bar.classList.add('dragging');document.documentElement.classList.add('sx-dragging');
   const move=ev=>{if(!moved&&Math.abs(ev.clientX-x0)<4)return;moved=true;if(document.documentElement.classList.contains('sx-folded')){document.documentElement.classList.remove('sx-folded');try{localStorage.setItem('dc-side-fold','0')}catch{}}v=Math.max(.22,Math.min(.68,(right-ev.clientX)/w));if(!raf)raf=requestAnimationFrame(()=>{raf=0;document.documentElement.style.setProperty('--sxr',v.toFixed(4));sideTop();q._fitText?.()})};
-  const up=()=>{bar.removeEventListener('pointermove',move);if(!moved&&onFold&&!bar._upDone){bar._upDone=1;setTimeout(()=>{bar._upDone=0},50);sideFold()}bar.classList.remove('dragging');document.documentElement.classList.remove('sx-dragging');if(v!=null){try{localStorage.setItem(SX_KEY,v.toFixed(4))}catch{}}};
+  const up=()=>{bar.removeEventListener('pointermove',move);if(!moved&&onFold&&!bar._upDone){bar._upDone=1;setTimeout(()=>{bar._upDone=0},50);sideFold()}bar.classList.remove('dragging');document.documentElement.classList.remove('sx-dragging');if(v!=null){fitTables(q);try{localStorage.setItem(SX_KEY,v.toFixed(4))}catch{}}};
   bar.addEventListener('pointermove',move);bar.addEventListener('pointerup',up,{once:true});bar.addEventListener('pointercancel',up,{once:true});bar.addEventListener('lostpointercapture',up,{once:true})},true);
 }
 // Folding / unfolding (F, the chevron): the explanation keeps its open-width layout and is wiped from its left edge as its column closes
@@ -1419,7 +1427,9 @@ if(typeof document!=='undefined'){
 const SIDE_PARTS=':scope.has-side-answer>.answer,:scope.side-exp>.study-question-body>.sx-panel';
 const innerW=el=>{const cs=getComputedStyle(el);return el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)};
 // The explanation is written at 17px; only one that would not fit its column goes back to the smaller size (2026-12-23).
-const sizeSide=parts=>{for(const el of parts){el.classList.remove('exp-small');if(el.clientHeight&&el.scrollHeight>el.clientHeight+1)el.classList.add('exp-small')}};
+// A table a little wider than its column is set tighter instead of getting a scroll bar of its own (2026-12-25).
+const fitTables=root=>{for(const w of root?.querySelectorAll?.('.text-table-wrap')||[]){if(w.closest('.sx-warm'))continue;w.classList.remove('is-tight');if(!w.clientWidth||w.scrollWidth<=w.clientWidth+1)continue;w.classList.add('is-tight');if(w.scrollWidth>w.clientWidth+1)w.classList.remove('is-tight')/* far too wide: it scrolls either way, so it stays easy to read */}};
+const sizeSide=parts=>{for(const el of parts){el.classList.remove('exp-small');fitTables(el);if(el.clientHeight&&el.scrollHeight>el.clientHeight+1)el.classList.add('exp-small')}};
 function freezeSide(q,ms=480){if(!q)return;const h=document.documentElement,parts=[...q.querySelectorAll(SIDE_PARTS)],p=q.querySelector('.study-question-body>:is(.prompt,.sq-q)');if(!parts.length)return;let ws;
  if(h.classList.contains('sx-folded')){h.style.transition='none';parts.forEach(e=>e.style.transition='none');h.classList.remove('sx-folded');sizeSide(parts);ws=parts.map(innerW);h.classList.add('sx-folded');void getComputedStyle(h).getPropertyValue('--sxe');void q.offsetWidth;h.style.transition='';parts.forEach(e=>e.style.transition='')}
  else ws=parts.map(innerW);
@@ -1451,7 +1461,7 @@ let warmT=0;
 export function warmGlyphs(ctx){clearTimeout(warmT);const s=ctx.session,c=current(ctx);if(!s||s.complete||s.submitted||!c||!String(c.explanation||'').trim())return;
  warmT=setTimeout(()=>{const q=document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)>.question');if(!q||q.querySelector(':scope>.sx-warm')||ctx.session!==s||s.submitted||current(ctx)?.id!==c.id)return;
   const w=document.createElement('div');w.className='sx-warm';w.setAttribute('aria-hidden','true');w.inert=true;w.innerHTML='<div class="explanation-text">'+explanationHtml(c.explanation)+'</div>';q.append(w);setTimeout(()=>w.remove(),1200)},300)}
-export function bindCardHead(){placeOpts();keepTyping();noCardScroll();sideTop();if(sideWide()&&!document.documentElement.classList.contains('sx-folded'))sizeSide(document.querySelectorAll('.active-study>.study-stage:not(.swipe-peek-stage)>.question.has-side-answer>.answer,.active-study>.study-stage:not(.swipe-peek-stage)>.question.side-exp>.study-question-body>.sx-panel'));
+export function bindCardHead(){placeOpts();keepTyping();noCardScroll();sideTop();fitTables(document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)>.question'));if(sideWide()&&!document.documentElement.classList.contains('sx-folded'))sizeSide(document.querySelectorAll('.active-study>.study-stage:not(.swipe-peek-stage)>.question.has-side-answer>.answer,.active-study>.study-stage:not(.swipe-peek-stage)>.question.side-exp>.study-question-body>.sx-panel'));
  { /* the top bar ends where the card squares end (the position button sits to their right) — user 2026-12-12 */ const st=document.querySelector('.active-study'),pos=st?.querySelector('.strip-row>.study-jump-open');if(st){if(pos)st.style.setProperty('--pos-w',(pos.getBoundingClientRect().width+parseFloat(getComputedStyle(pos.parentElement).columnGap||8))+'px');else st.style.removeProperty('--pos-w')}}
  if(!pinBound){pinBound=true;addEventListener('scroll',queuePin,{capture:true,passive:true});addEventListener('resize',queuePin,{passive:true})}
  queuePin();let n=0;const follow=()=>{pinTick();if(++n<45)requestAnimationFrame(follow)};requestAnimationFrame(follow); // keep pinned through reveal/grading animations
