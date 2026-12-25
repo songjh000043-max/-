@@ -2081,6 +2081,33 @@ test('card files dropped on the home screen become decks named after the files (
  await page.locator('.foldertile').filter({hasText:'Drop F'}).locator('[data-action="open-folder"]').first().click();await expect(page.locator('.folder-back')).toBeVisible();
  await drop([{name:'안쪽.json',text:JSON.stringify({cards:[{front:'Q',back:'A'}]})}]);await expect(page.locator('.decktile').filter({hasText:'안쪽'})).toHaveCount(1);
 });
+const dropFiles=(page,files)=>page.evaluate(files=>{const dt=new DataTransfer();for(const f of files)dt.items.add(new File([typeof f.cards==='string'?f.cards:JSON.stringify(f.cards)],f.name,{type:'application/json'}));const t=document.querySelector('#main');for(const type of ['dragenter','dragover','drop'])t.dispatchEvent(new DragEvent(type,{dataTransfer:dt,bubbles:true,cancelable:true}))},files);
+test('a revised file dropped anywhere on the home changes its own deck after the before/after window, new files next to it become decks, one undo (2026-12-25)',async({page})=>{
+ await open(page);await dropFiles(page,[{name:'상지 v10.json',cards:[1,2,3,4].map(n=>({front:'Q'+n,back:'A'+n}))}]);await expect(page.locator('.decktile').filter({hasText:'상지 v10'})).toHaveCount(1);
+ const up=(await savedState(page)).cards,id=n=>up.find(c=>c.front==='Q'+n).id;
+ await page.locator('#newFolder').click();await page.locator('#modal input').first().fill('다른 폴더');await page.locator('#modalOK').click();await page.locator('.foldertile [data-action="open-folder"]').first().click();await expect(page.locator('.folder-back')).toBeVisible();
+ // the deck is outside this folder and the file has another name: the ids find it
+ const fixed={name:'상지 수정용 v13.json',cards:[{id:id(1).slice(0,8),delete:true},{id:id(2),type:'basic',front:'Q2',back:'고친 답'},{front:'Q5',back:'A5'}]};
+ await dropFiles(page,[{name:'하지 v13.json',cards:[{front:'L1',back:'x'},{front:'L2',back:'y'}]},fixed]);
+ await expect(page.locator('#modalTitle')).toHaveText('바뀌는 내용');await expect(page.locator('.fix-deck')).toHaveText(/상지 v10\s*삭제 1 · 수정 1 · 추가 1/);await expect(page.locator('.fix-note')).toContainText('"하지 v13" 덱을 만들었어요');await expect(page.locator('#modalDiscard')).toBeHidden();
+ await page.locator('#modalOK').click();await expect(page.locator('#toast')).toContainText('1장을 고치고');await expect(page.locator('.decktile').filter({hasText:'하지 v13'})).toHaveCount(1);
+ const deck=async()=>{const s=await savedState(page);return [s.decks.length,s.cards.filter(c=>c.deckId===up[0].deckId).map(c=>c.front+c.back).join()]};
+ await expect.poll(deck).toEqual([2,'Q2고친 답,Q3A3,Q4A4,Q5A5']);await page.locator('#toast button').click();await expect.poll(deck).toEqual([2,'Q1A1,Q2A2,Q3A3,Q4A4']);
+ // cancelled: nothing changes. A file with only changes for cards that are not here makes no deck
+ await dropFiles(page,[fixed]);await page.locator('.modal-close').click();await expect(page.locator('#toast')).toContainText('수정은 적용하지 않았어요');expect(await deck()).toEqual([2,'Q1A1,Q2A2,Q3A3,Q4A4']);
+ await dropFiles(page,[{name:'남의 것.json',cards:[{id:'nope',delete:true},{id:'nope2',type:'basic',front:'a',back:'b'}]}]);await expect(page.locator('#toast')).toContainText('서재에 없어요');expect((await deck())[0]).toBe(2);
+ // the deck's own export, unchanged: nothing to do, and a copy is one press away; changed: the window offers the same
+ const own=[1,2,3,4].map(n=>({id:id(n),type:'basic',front:'Q'+n,back:'A'+n}));await dropFiles(page,[{name:'사본.json',cards:own}]);await expect(page.locator('#toast')).toContainText('‘상지 v10’에서 바뀐 카드가 없어요');await page.locator('#toast button').click();await expect.poll(async()=>(await deck())[0]).toBe(3);await expect(page.locator('.decktile').filter({hasText:'사본'})).toHaveCount(1);
+ own[0].back='다름';await dropFiles(page,[{name:'사본 2.json',cards:own}]);await expect(page.locator('.fix-item')).toHaveCount(1);await page.locator('#modalDiscard').click();await expect.poll(async()=>(await deck())[0]).toBe(4);expect((await deck())[1]).toBe('Q1A1,Q2A2,Q3A3,Q4A4');
+});
+test('a revised file chosen in 새 덱 → AI로 만들기 goes to its deck too; with an unsaved edit the file joins that edit (2026-12-25)',async({page})=>{
+ await open(page);await dropFiles(page,[{name:'Base.json',cards:[{front:'Q1',back:'A1'},{front:'Q2',back:'A2'}]}]);await expect(page.locator('.decktile').filter({hasText:'Base'})).toHaveCount(1);const cards=(await savedState(page)).cards,fix=[{id:cards[0].id,type:'basic',front:'Q1',back:'새 답'}];
+ await page.locator('#newDeck').click();await page.locator('[data-action="deck-attach"]').click();await page.locator('#deckFile').setInputFiles({name:'fix.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fix))});
+ await expect(page.locator('#modalTitle')).toHaveText('바뀌는 내용');await expect(page.locator('.fix-deck')).toContainText('Base');await page.locator('#modalOK').click();await expect.poll(async()=>(await savedState(page)).cards.map(c=>c.back).join()).toBe('새 답,A2');
+ await page.locator('.decktile:not([data-recent]) [data-action="open-deck"]').first().click();await page.locator('#workName').fill('Base 2');await page.waitForTimeout(500);await page.reload();await page.locator('[data-nav="home"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();await expect(page.locator('.decktile:not([data-recent])')).toHaveCount(1);
+ await dropFiles(page,[{name:'fix2.json',cards:[{...fix[0],back:'또 새 답'}]}]);await expect(page.locator('#modalTitle')).toHaveText('바뀌는 내용');await expect(page.locator('.fix-note')).toContainText('‘변경사항 저장’을 눌러야');await page.locator('#modalOK').click();await expect(page.locator('#workName')).toHaveValue('Base 2');await expect(page.locator('#toast')).toContainText('수정 1장');
+ expect((await savedState(page)).cards.map(c=>c.back).join()).toBe('새 답,A2');await page.locator('[data-action="work-commit"]').click();await expect.poll(async()=>{const s=await savedState(page);return [s.decks.map(d=>d.name).join(),s.cards.map(c=>c.back).join()]}).toEqual(['Base 2','또 새 답,A2']);
+});
 test('둘러보기 (? button): a practice library in memory — keys it does not teach are held back, the real library and its record are untouched, 건너뛰기 ends it',async({page})=>{
  await open(page);
  await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify([{front:'Real Q',back:'Real A'}])],'내 진짜 덱.json',{type:'application/json'}));const t=document.querySelector('#main');for(const type of ['dragenter','dragover','drop'])t.dispatchEvent(new DragEvent(type,{dataTransfer:dt,bubbles:true,cancelable:true}))});

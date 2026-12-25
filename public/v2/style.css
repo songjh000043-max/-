@@ -2584,8 +2584,9 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .active-study .study-type-image.study-fit .study-question-body .zoom-frame img{width:100%;height:auto;max-width:100%;max-height:var(--fit-img-h,60vh);object-fit:contain}
 
 /* a card file dragged over the home/folder screen: the list shows it will become a deck (2026-12-19) */
-html.file-drop main#main{outline:3px dashed var(--brand);outline-offset:-10px;border-radius:18px;background:color-mix(in srgb,var(--brand) 6%,transparent)}
-html.file-drop main#main::after{content:'놓으면 파일 이름으로 새 덱을 만들어요';position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;padding:10px 16px;border-radius:999px;background:var(--brand);color:#fff;font-weight:800;font-size:14px;box-shadow:var(--shadow);pointer-events:none}
+html.file-drop #toast{visibility:hidden} /* the hint sits in the same place */
+html.file-drop main#main{min-height:calc(100dvh - var(--header-h,69px));outline:3px dashed var(--brand);outline-offset:-10px;border-radius:18px;background:color-mix(in srgb,var(--brand) 6%,transparent)}
+html.file-drop main#main::after{content:'놓으면 새 덱이 돼요 · 수정본은 원래 덱에 들어가요';position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;padding:10px 16px;border-radius:999px;background:var(--brand);color:#fff;font-weight:800;font-size:14px;box-shadow:var(--shadow);pointer-events:none}
 /* a question video beside the stem and choices, like a photo (2026-12-19) */
 .video-mcq>.photo-mcq-media{align-content:center}
 .video-mcq .av-slot.av-video{width:100%;max-width:100%;margin:0;max-height:calc(100cqh - 4px)}

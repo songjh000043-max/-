@@ -14,7 +14,7 @@ import {photos,isCold} from './photos.mjs';
 import {printDecks} from './print-export.mjs';
 import {AI_FORMAT_PROMPT,AI_ASK,AI_GUIDE} from './ai-format.mjs';
 import {initBack} from './back.mjs';
-import {fixCards,fixText,answerCards,answerJSON,reviewHTML,fixGuideHTML,deckLabels,splitByDeck,cardMoves,fixParts,partNames} from './ai-fix.mjs';
+import {fixCards,fixText,answerCards,answerJSON,reviewHTML,fixGuideHTML,deckLabels,splitByDeck,cardMoves,fixParts,partNames,fileGroups,updateTarget,onlyChanges} from './ai-fix.mjs';
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {initTour} from './tutorial.mjs';
@@ -614,10 +614,10 @@ function guide(){const b=bindings(ctx.state.settings),kb=a=>esc(keyLabel(b[a])),
  const list=K(kb('reveal'),'정답 보기 · 다시 풀기')+K(kb('known'),'암기 완료')+K(kb('missed'),'다시 보기')+K(kb('previous'),'이전')+K(kb('next'),'다음')+K(kb('explain'),'해설 접기')+K(kb('star'),'즐겨찾기')+K('1~9','선지 고르기')+'<small>설정에서 바꾸거나, 학습 화면의 키를 눌러 그 자리에서 바꿔요. ‹ ›나 '+kb('previous')+'·'+kb('next')+'를 꾹 누르면 빠르게 넘어가요.</small>',KEYS='<li class="g-keys">'+(touch?'<details><summary><b>단축키</b><span>키보드를 쓸 때</span></summary><div>'+list+'</div></details>':list)+'</li>';
  const S=[['make','카드 만들기',[
   L('AI로 만들기','<b>새 덱 → AI로 만들기</b>: ① 형식 복사 → ② ChatGPT·Claude에 강의안과 함께 붙여넣기 → ③ AI가 준 JSON 코드를 붙여넣으면 바로 새 덱. 코드가 여러 칸이거나 중간에 끊겨도 온전한 카드는 모두 들어가요. 정답이 빠진 카드가 있으면 그 카드가 열려요.'),
-  L('파일로','PDF·JSON·CSV는 같은 창 아래 칸에. JSON·CSV는 <b>홈 화면에 끌어다 놓아도</b> 돼요. 덱 이름은 파일 이름.'),
+  L('파일로','PDF·JSON·CSV는 같은 창 아래 칸에. JSON·CSV는 <b>홈 화면에 끌어다 놓아도</b> 돼요. 덱 이름은 파일 이름. 이미 있는 덱의 <b>수정본</b>이면 새로 만들지 않고 그 덱을 고쳐요.'),
   L('AI로 고치기','덱의 <b>내보내기</b>나 덱 편집에 있어요(컴퓨터에선 덱 줄의 ✦ 아이콘으로도). 부탁을 적고 <b>복사</b>하면 카드 내용과 부탁이 같이 복사돼요. <b>바로 열기</b>로 ChatGPT·Claude·Gemini를 열어 붙여넣고, AI 답을 통째로 가져오면 <b>바뀌는 내용</b>을 먼저 보여 줘요. 고칠 카드와 새로 추가되는 카드를 따로 세고, 표는 표 모양으로 보여 주며, 체크한 카드만 바뀌어요. 학습 기록은 그대로. 50장이 넘는 덱은 50장씩 나눠 보내고, 끝낸 묶음엔 ✓가 붙어요. 몇 장만 고치려면 덱 편집에서 <b>선택</b>한 뒤 누르세요.'),
   L('AI로 지우기·옮기기 · 여러 덱 한꺼번에','부탁에 <b>지워 달라</b>고 쓰면 지울 카드도 골라 줘요. 지우는 카드는 따로 모아 먼저 보여 주고, 확인하면 휴지통으로 가요. 여러 덱을 한 번에 고치려면 홈에서 <b>선택</b>으로 덱이나 폴더를 고르고 ✦를 누르세요. 같이 보낸 덱 사이에서는 카드를 <b>옮겨 달라</b>고 해도 돼요 — 어느 덱에서 어느 덱으로 가는지 먼저 보여 주고, 학습 기록은 그대로예요. 바뀌는 내용은 덱별로 나뉘고, <b>실행 취소</b> 한 번이면 전부 돌아와요.'),
-  L('JSON 파일로 고치기','덱 편집에서 JSON을 다시 올려도 돼요. 이미 있는 카드는 새로 생기지 않고 <b>고쳐져요</b>(내보낸 파일의 id로, 없으면 똑같은 문제 글로 찾아요). 파일에 없는 카드는 안 지워져요.'),
+  L('JSON 파일로 고치기','고친 JSON을 <b>홈 화면에 끌어다 놓으면</b> 파일 속 카드 id로 원래 덱을 찾아, 바뀌는 내용을 먼저 보여 주고 고쳐요. 새 파일과 섞어서 한꺼번에 놓아도 돼요. 덱 편집에서 올려도 돼요. 이미 있는 카드는 새로 생기지 않고 <b>고쳐져요</b>(내보낸 파일의 id로, 없으면 똑같은 문제 글로 찾아요). 파일에 없는 카드는 안 지워져요.'),
   L('직접 쓰기','덱 편집의 <b>카드 직접 작성</b>·<b>다른 덱에서 가져오기</b>. 직접 작성에서 <b>Ctrl/⌘+Enter</b>는 다음 카드(같은 유형으로 이어서). 사진은 Ctrl/⌘+V로 붙여넣고, 사진에 표시하거나 자르려면 카드 수정(연필)의 <b>표시·자르기</b>.'),
   L('덱 편집','설명·저장 위치·색상·학습 설정은 덱 이름 옆(폰은 아래) <b>한 줄 요약</b>을 누르면 펼쳐져요. 위 검색창은 <b>이 덱에서 카드 찾기</b>가 되고, 저장할 것이 없으면 단추가 <b>저장됨</b>으로 바뀌어요.'),
   L('쓰다가 나갔다면','저장 안 한 새 덱은 <b>새 덱</b> 메뉴 맨 위에서 이어서 써요. 있던 덱은 이름 옆에 <b>저장 안 됨</b>이 보이고, 덱 편집을 열면 이어져요.'),
@@ -932,7 +932,7 @@ async function deckFromFile(){if(ctx.locked)return;let busy=false;
  const take=files=>go(async()=>{const pdf=files.find(f=>/\.pdf$/i.test(f.name)),cards=files.filter(f=>CARD_FILE.test(f.name));
   if(pdf){dialog.close();await createDirect('deck');if(ctx.work)await attachWorkFiles(ctx.work,[pdf]);return}
   if(!cards.length){toast('PDF·JSON·CSV·TSV 파일을 골라 주세요.');return false}return makeDecksFromFiles(cards)});
- await ask('AI로 카드 만들기','<p class="ai-intro">강의안을 AI에게 주면 카드를 대신 써 줘요. 아래 순서대로 하면 돼요.</p>'+aiSteps({named:true})+'<p class="share-section-label file-label">이미 파일이 있다면</p><label class="attach-drop" for="deckFile">'+icon('paperclip')+'<span>파일을 선택하거나 이곳에 끌어다 놓으세요<small>PDF · JSON · CSV · TSV · 덱 이름은 파일 이름으로 자동</small></span><input id="deckFile" type="file" multiple accept=".pdf,.json,.csv,.tsv,application/pdf" aria-label="카드 파일 선택"></label>',{info:true,onOpen:()=>{const body=$('#modalBody'),zone=body.querySelector('.attach-drop');body.classList.add('deck-file-body');
+ await ask('AI로 카드 만들기','<p class="ai-intro">강의안을 AI에게 주면 카드를 대신 써 줘요. 아래 순서대로 하면 돼요.</p>'+aiSteps({named:true})+'<p class="share-section-label file-label">이미 파일이 있다면</p><label class="attach-drop" for="deckFile">'+icon('paperclip')+'<span>파일을 선택하거나 이곳에 끌어다 놓으세요<small>PDF · JSON · CSV · TSV · 새 덱은 파일 이름으로, 수정본은 원래 덱에</small></span><input id="deckFile" type="file" multiple accept=".pdf,.json,.csv,.tsv,application/pdf" aria-label="카드 파일 선택"></label>',{info:true,onOpen:()=>{const body=$('#modalBody'),zone=body.querySelector('.attach-drop');body.classList.add('deck-file-body');
   body.querySelector('#deckFile').onchange=e=>{const f=[...e.target.files];if(f.length)take(f)};
   zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const f=[...e.dataTransfer.files];if(f.length)take(f)};
   const paste=text=>{const r=aiJSON(text);if(!r)return;const deckName=body.querySelector('#aiDeckName').value.trim()||'AI 카드';go(()=>makeDecksFromFiles([Object.assign(new File([r.json],deckName.replace(/[\\/]/g,' ')+'.json',{type:'application/json'}),{deckName})],r.note))};
@@ -1436,8 +1436,8 @@ async function applyImport(w){const d=w.workshop,entry=d.attachments?.find(x=>x.
 // inside the deck editor they go into the draft like any other edit. Nothing changes until the before/after window is confirmed.
 // 3장 고치고 1장 추가하고 2장 삭제: the last one ends the sentence
 const fixCounts=(list,n)=>list.filter((_,i)=>n[i]).length?list.map((x,i)=>[n[i],...x]).filter(x=>x[0]).map(([k,mid,end],i,a)=>k+(i<a.length-1?mid:end)).join(' '):'';
-async function reviewRows(state,rows,{ok='고치기',cancel='뒤로',note='',decks=null,moves=null}={}){const items=reviewItems(state,rows);for(const x of items){const m=moves?.get(x.after);if(m){x.move=m;if(m.only)x.error=m.error||''}}
- return ask('바뀌는 내용',reviewHTML(items,{note,decks}),{ok,cancel,onOpen:()=>{const body=$('#modalBody'),boxes=[...body.querySelectorAll('[data-fix]:not(:disabled)')],all=body.querySelector('#fixAll');body.classList.add('fix-body');dialog.scrollTop=0; /* the guide before it may have been scrolled down */
+async function reviewRows(state,rows,{ok='고치기',cancel='뒤로',note='',decks=null,moves=null,discard=null}={}){const items=reviewItems(state,rows);for(const x of items){const m=moves?.get(x.after);if(m){x.move=m;if(m.only)x.error=m.error||''}}
+ return ask('바뀌는 내용',reviewHTML(items,{note,decks}),{ok,cancel,discard,onOpen:()=>{const body=$('#modalBody'),boxes=[...body.querySelectorAll('[data-fix]:not(:disabled)')],all=body.querySelector('#fixAll');body.classList.add('fix-body');dialog.scrollTop=0; /* the guide before it may have been scrolled down */
   const kinds=list=>['edit','new','move','del'].map(k=>list.filter(b=>b.dataset.kind===k).length),total=kinds(boxes);
   const sync=()=>{const picked=boxes.filter(b=>b.checked),on=picked.length;body.querySelector('#fixCount').textContent=on===boxes.length?['고칠 카드 ','새 카드 ','옮길 카드 ','지울 카드 '].map((t,i)=>total[i]?t+total[i]+'장':'').filter(Boolean).join(' · '):boxes.length+'장 중 '+on+'장 고름';const now=kinds(picked);$('#modalOK').textContent=now.filter(Boolean).length>2?['수정 ','추가 ','이동 ','삭제 '].map((t,i)=>now[i]?t+now[i]:'').filter(Boolean).join(' · ')+' 적용':fixCounts([['장 고치고','장 '+ok],['장 추가하고','장 추가'],['장 옮기고','장 이동'],['장 지우고','장 삭제']],now)||ok; /* three or more in words is two lines on a phone */$('#modalOK').disabled=!on;all.checked=on===boxes.length&&on>0;all.indeterminate=on>0&&on<boxes.length;for(const b of boxes)b.closest('.fix-item').classList.toggle('off',!b.checked)};
   all.onchange=()=>{for(const b of boxes)b.checked=all.checked;sync()};body.querySelector('.fix-list').onchange=sync;sync()},
@@ -1447,12 +1447,15 @@ const fixedText=(rows,moves=null)=>{const x=rows.filter(r=>r.remove).length,m=ro
 async function readFixAnswer(state,deckIds,text){const many=deckIds.length>1;
  if(/\[답하는 방법\]/.test(text)&&/\[카드\]/.test(text)){toast('AI에게 보낼 글이 그대로 들어왔어요. AI가 준 답을 복사해 주세요.');return null}
  const r=answerCards(text);if(!r.cards.length){toast(r.cut||r.broken?'AI 답의 JSON이 깨져 있어요. AI에게 “JSON만 다시 줘”라고 해 보세요.':'고친 카드가 든 답이 아니에요. AI가 되물었다면 채팅에서 대답한 뒤, 카드가 담긴 답을 통째로 복사해 오세요.');return null}
- const {groups,missing,moves:want=new Map(),unmoved=0}=many?splitByDeck(state,deckIds,r.cards):{groups:new Map([[deckIds[0],r.cards.map(({deck,...c})=>c)]]),missing:0},rows=[],moves=new Map();let gone=missing;
+ const {rows,moves,gone,unmoved}=await fixRows(state,deckIds,r.cards);
+ if(!rows.length){toast(unmoved?'옮길 카드가 어느 것인지 알 수 없어요. AI에게 “옮길 카드의 id도 적어 줘”라고 해 보세요.':gone===r.cards.length?(many?'고른 덱':'이 덱')+'의 카드가 아니에요. 다른 덱의 답인지 확인해 주세요.':'바뀐 카드가 없어요.');return null}
+ return {rows,moves,note:[r.cut?'AI 답이 중간에 끊겨 끝까지 온 카드만 읽었어요. AI에게 “계속”이라고 하고 나머지도 넣어 주세요.':'',r.broken?'형식이 깨진 카드 '+r.broken+'장은 읽지 못했어요.':'',gone?(many?'고른 덱':'이 덱')+'에 없는 카드 '+gone+'장은 뺐어요.':'',unmoved?'어느 카드인지 확실하지 않은 '+unmoved+'장은 옮기지 않아요.':''].filter(Boolean).join(' ')}}
+// Cards of an answer or a file → the rows to save, deck by deck (many: they may belong to, or move between, several decks)
+async function fixRows(state,deckIds,cards,many=deckIds.length>1){const {groups,missing,moves:want=new Map(),unmoved=0}=many?splitByDeck(state,deckIds,cards):{groups:new Map([[deckIds[0],cards.map(({deck,...c})=>c)]]),missing:0},rows=[],moves=new Map();let gone=missing;
  for(const [deckId,cards] of groups){const h={state,deckId,bulk:null};await importData(h,JSON.stringify(cards),{show:false,fix:true});rows.push(...h.bulk.rows);gone+=h.bulk.importSummary.missing||0}
  // moves (row → {to} or {error}): on the card's own row when the answer also edits it, else on a row of its own. A deletion wins, as over an edit.
  for(const [id,m] of want){const row=rows.find(x=>x.cardId===id);if(row){if(!row.remove)moves.set(row,m);continue}const c=structuredClone(state.cards.find(x=>x.id===id)),alone={...c,cardId:id};rows.push(alone);moves.set(alone,{...m,only:true})}
- if(!rows.length){toast(unmoved?'옮길 카드가 어느 것인지 알 수 없어요. AI에게 “옮길 카드의 id도 적어 줘”라고 해 보세요.':gone===r.cards.length?(many?'고른 덱':'이 덱')+'의 카드가 아니에요. 다른 덱의 답인지 확인해 주세요.':'바뀐 카드가 없어요.');return null}
- return {rows,moves,note:[r.cut?'AI 답이 중간에 끊겨 끝까지 온 카드만 읽었어요. AI에게 “계속”이라고 하고 나머지도 넣어 주세요.':'',r.broken?'형식이 깨진 카드 '+r.broken+'장은 읽지 못했어요.':'',gone?(many?'고른 덱':'이 덱')+'에 없는 카드 '+gone+'장은 뺐어요.':'',unmoved?'어느 카드인지 확실하지 않은 '+unmoved+'장은 옮기지 않아요.':''].filter(Boolean).join(' ')}}
+ return {rows,moves,gone,unmoved}}
 async function fixGuide({state,decks,name,ids,mem,note}){const labels=decks.length>1?deckLabels(state,decks):null,done=mem.parts.flatMap((p,i)=>p.done?[i]:[]);let result=null,busy=false,back=()=>{},blur=()=>{};const photos=state.cards.some(c=>ids.includes(c.id)&&M.cardRefs(c).length);
  await ask('AI로 카드 고치기',fixGuideHTML({name,count:ids.length,photos,...mem,done,names:partNames(mem.parts),decks:labels&&[...labels.values()],note}),{info:true,onOpen:()=>{const body=$('#modalBody'),q=s=>body.querySelector(s),askBox=q('#fixAsk'),box=q('#fixAnswer'),step=k=>q('.ai-step[data-step="'+k+'"]'),pasteBtn=q('#fixPaste');body.classList.add('fix-body');
   const label=()=>{pasteBtn.querySelector('span').textContent=box.value.trim()?'바뀌는 내용 보기':'붙여넣기';pasteBtn.querySelector('svg').style.display=box.value.trim()?'none':''};
@@ -1527,8 +1530,40 @@ document.addEventListener('dragover',e=>{if(fileDrag(e)&&fileDropOn()){e.prevent
 document.addEventListener('drop',async e=>{if(!fileDrag(e))return;fileDragDepth=0;document.documentElement.classList.remove('file-drop');if(!fileDropOn())return;e.preventDefault();
  const files=[...e.dataTransfer.files].filter(f=>CARD_FILE.test(f.name));if(!files.length){toast('홈에는 JSON·CSV·TSV 파일만 놓을 수 있어요. PDF는 새 덱 → AI로 만들기에서 올려 주세요.');return}
  try{await makeDecksFromFiles(files)}catch(err){fail(err)}});
-async function makeDecksFromFiles(files,extra=''){const folder=ctx.folderId&&!ctx.state.folders.find(f=>f.id===ctx.folderId)?.shared?ctx.folderId:null;pendingActions++;
- try{const made=await importDeckFiles(ctx,files,folder);if(!made.length)return false;ctx.selectMode=false;if(ctx.route!=='home')route('home');else draw();const notice=M.importNotice(made.map(d=>d.rows));toast((made.length===1?'"'+made[0].name+'" 덱을 만들었어요 · 카드 '+made[0].cards+'장':'덱 '+made.length+'개를 만들었어요 · 카드 '+made.reduce((n,d)=>n+d.cards,0)+'장')+(notice&&' · '+notice)+(extra&&'. '+extra))}
+// 수정본은 수정으로 (user 2026-12-25): a file whose card ids are in the library changes those cards, in whatever folder their deck is — after the usual
+// before/after window; every other file becomes a new deck as before. One drop can hold both.
+async function sortCardFiles(files){const fresh=[],fixes=[],lost=[];
+ const part=(f,g)=>Object.assign(new File([JSON.stringify(g.cards)],'덱.json',{type:'application/json'}),{deckName:g.name||f.name.replace(/\.(json|txt)$/i,'')});
+ for(const f of files){const raw=await M.readText(f);if(!/"(?:id|delete|deleted|remove)"\s*:/.test(raw)||!M.looksLikeJSON(raw,f.name)){fresh.push(f);continue}
+  let groups=[],r=null;try{groups=fileGroups(M.parseJSON(M.stripCodeFence(raw)))}catch{r=answerCards(raw);groups=[{name:'',cards:r.cards}]}
+  const seen=groups.map(g=>({...g,to:updateTarget(ctx.state,g.cards,canFix)}));
+  if(r&&!seen[0].to||!seen.some(g=>g.to||onlyChanges(g.cards))){fresh.push(f);continue} /* a broken file is refused with its reason, as before */
+  const news=seen.filter(g=>!g.to&&!onlyChanges(g.cards)&&g.cards.length);if(seen.some(g=>!g.to&&onlyChanges(g.cards)))lost.push(f.name);
+  for(const g of news)fresh.push(part(f,g));
+  for(const g of seen)if(g.to)fixes.push({file:f,deckFile:()=>seen.length===1?f:part(f,g),only:seen.length===1,cut:!!r?.cut,broken:r?.broken||0,name:g.name,...g.to})}
+ return {fresh,fixes,lost}}
+async function fileFixes(fixes){const st=ctx.state,by=new Map(),moves=new Map(),decks=new Set(),n={gone:0,unmoved:0,twice:0},alone=[];
+ for(const x of fixes){const names=new Set(x.cards.map(c=>String(c.moveTo??'').split('›').at(-1).trim()).filter(Boolean)),ids=[...new Set([...x.decks,...st.decks.filter(d=>names.has(d.name.trim())).map(d=>d.id)])];let r;
+  try{r=await fixRows(st,ids,ids.length>1&&x.name?x.cards.map(c=>c.deck==null?{...c,deck:x.name}:c):x.cards,ids.length>1||names.size>0)}catch(e){throw Error(x.file.name+': '+e.message)}
+  n.gone+=x.missing+r.gone;n.unmoved+=r.unmoved;for(const row of r.rows){const k=row.cardId||row;if(by.has(k))n.twice++;by.set(k,row);if(r.moves.has(row))moves.set(row,r.moves.get(row));decks.add(row.deckId);const to=r.moves.get(row)?.to;if(to)decks.add(to)}}
+ const rows=[...by.values()],labels=deckLabels(st,[...decks]);
+ return {rows,moves,labels,note:[fixes.some(x=>x.cut)?'파일이 중간에 끊겨 있어 끝까지 온 카드만 읽었어요.':'',n.gone?'서재에 없는 카드 '+n.gone+'장은 뺐어요.':'',n.unmoved?'어느 카드인지 확실하지 않은 '+n.unmoved+'장은 옮기지 않아요.':'',n.twice?'두 파일에 같이 든 카드 '+n.twice+'장은 뒤 파일대로 고쳐요.':'',fixes.some(x=>x.broken)?'형식이 깨진 카드 '+fixes.reduce((a,x)=>a+x.broken,0)+'장은 읽지 못했어요.':''].filter(Boolean)}}
+async function makeDecksFromFiles(files,extra=''){pendingActions++;
+ try{const {fresh,fixes,lost}=await sortCardFiles(files),lostNote=lost.length?'‘'+lost.join('’, ‘')+'’에서 고칠 카드는 서재에 없어요.':'';
+  if(!fixes.length){if(!lost.length)return await newDecksFromFiles(fresh,extra);if(!fresh.length)throw Error(lostNote+' 지운 덱이거나 다른 계정의 덱일 수 있어요.');return await newDecksFromFiles(fresh,[lostNote,extra].filter(Boolean).join(' '))}
+  // a deck with an unsaved edit: that edit is opened and the file goes into it; next to other files it is left out, and said so
+  const open=[...new Set(fixes.flatMap(x=>x.decks))].filter(id=>keptDraft(id)),name=id=>item(ctx.state,'deck',id)?.name||'덱';
+  if(open.length&&!fresh.length&&fixes.length===1&&fixes[0].decks.length===1&&fixes[0].only){await closeDialog();await openWorkshop(open[0]);if(ctx.work)await attachWorkFiles(ctx.work,[fixes[0].file]);return true}
+  const ready=fixes.filter(x=>!x.decks.some(id=>open.includes(id))),r=await fileFixes(ready),held=open.length?'저장하지 않은 편집이 남은 덱('+open.map(id=>'‘'+name(id)+'’').join(', ')+')의 수정본은 뺐어요. 덱 편집에서 저장한 뒤 다시 넣어 주세요.':'';
+  const made=fresh.length?await newDecksFromFiles(fresh,extra,true):'',said=[made&&made+'.',lostNote,held].filter(Boolean),can=ready.length&&ready.every(x=>x.whole),asNew=()=>newDecksFromFiles(ready.map(x=>x.deckFile()));
+  if(!r.rows.length){toast([...said,ready.length?'‘'+[...new Set(ready.flatMap(x=>x.decks))].map(name).join('’, ‘')+'’에서 바뀐 카드가 없어요.':'',...r.note].filter(Boolean).join(' '),can?asNew:undefined,'새 덱으로 넣기');return true}
+  await closeDialog();const keep=await reviewRows(ctx.state,r.rows,{cancel:'취소',decks:r.labels,moves:r.moves,note:[...said,...r.note].join(' '),discard:can?'새 덱으로 넣기':null});
+  if(keep==='discard'){await asNew();return true}
+  if(!keep||!await fixInLibrary(r.rows.filter((_,i)=>keep.has(i)),()=>'',r.moves))toast([made&&made+'.','수정은 적용하지 않았어요.'].filter(Boolean).join(' '));return true}finally{pendingActions--}}
+// the window that is open closes, and its own ending has run before the next one opens in the same place
+const closeDialog=()=>dialog.open?new Promise(ok=>{dialog.addEventListener('close',ok,{once:true});dialog.close()}):null;
+async function newDecksFromFiles(files,extra='',quiet=false){const folder=ctx.folderId&&!ctx.state.folders.find(f=>f.id===ctx.folderId)?.shared?ctx.folderId:null;pendingActions++;
+ try{const made=await importDeckFiles(ctx,files,folder);if(!made.length)return false;ctx.selectMode=false;if(ctx.route!=='home')route('home');else draw();const notice=M.importNotice(made.map(d=>d.rows)),text=((made.length===1?'"'+made[0].name+'" 덱을 만들었어요 · 카드 '+made[0].cards+'장':'덱 '+made.length+'개를 만들었어요 · 카드 '+made.reduce((n,d)=>n+d.cards,0)+'장')+(notice&&' · '+notice)+(extra&&'. '+extra));if(quiet)return text;toast(text);return true}
  // one card is not finished (e.g. no answer picked): the deck opens in the editor at that card instead of refusing the whole file (2026-12-24)
- catch(err){if(!err.fixable)throw err;if(dialog.open)dialog.close();await createDirect('deck');if(!ctx.work)throw err;const w=ctx.work,f=files[0];if(!String(w.workshop.name||'').trim())w.workshop.name=(f.deckName||f.name.replace(/\.(json|csv|tsv)$/i,'')).trim();await attachWorkFiles(w,files)}finally{pendingActions--}}
+ catch(err){if(!err.fixable||quiet)throw err;if(dialog.open)dialog.close();await createDirect('deck');if(!ctx.work)throw err;const w=ctx.work,f=files[0];if(!String(w.workshop.name||'').trim())w.workshop.name=(f.deckName||f.name.replace(/\.(json|csv|tsv)$/i,'')).trim();await attachWorkFiles(w,files)}finally{pendingActions--}}
 function bindAttachDrop(w){const zone=main.querySelector('.attach-drop');if(!zone)return;zone.ondragover=e=>{e.preventDefault();zone.classList.add('drop-target')};zone.ondragleave=()=>zone.classList.remove('drop-target');zone.ondrop=e=>{e.preventDefault();zone.classList.remove('drop-target');const files=[...e.dataTransfer.files];if(files.length)attachWorkFiles(w,files).catch(fail)}}

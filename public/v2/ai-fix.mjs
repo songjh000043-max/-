@@ -89,6 +89,21 @@ export function answerJSON(text){const body=M.stripCodeFence(text);if((String(te
  const {cards,cut,broken}=answerCards(text);if(!cards.length)return{json:null,note:'',cut:cut||broken>0};
  const by=new Map();for(const {deck,...c} of cards){const k=typeof deck==='string'?deck.trim():'';if(!by.has(k))by.set(k,[]);by.get(k).push(c)}
  return{json:JSON.stringify(by.size>1?{decks:[...by].map(([name,list])=>({...(name?{name}:{}),cards:list}))}:[...by.values()][0]),note:[cut?'답이 중간에 끊겨서 그 앞의 카드까지만 넣었어요. AI에게 “계속”이라고 하면 나머지를 받을 수 있어요.':'',broken?'글이 깨진 카드 '+broken+'장은 뺐어요.':''].filter(Boolean).join(' ')}}
+// Card files dropped on the home (user 2026-12-25 '수정본은 수정으로, 새로 들어가는 것들은 새로'): which decks a list of cards belongs to, told only by the card
+// ids an exported file carries — never by the deck's name or a question, so a file without ids is always new. Ids become the full ones.
+// null = none of its cards is here. can(deckId): decks that may be edited. whole = every card could also stand in a new deck.
+const wrote=(x,...k)=>k.some(n=>x[n]!=null&&x[n]!==''&&!(Array.isArray(x[n])&&!x[n].length)),dropped=x=>['delete','deleted','remove'].some(k=>x[k]===true||x[k]==='true'),
+ wholeCard=x=>!dropped(x)&&('type' in x&&'front' in x&&('back' in x||'options' in x)||wrote(x,'front','question','prompt','problem','frontMedia','frontImage','image','images')&&(wrote(x,'back','answer','options','choices','optionMedia','optionImages')||x.type==='cloze'));
+export function fileGroups(o){const name=d=>String(d?.deck??d?.name??'').trim();return Array.isArray(o)?[{name:'',cards:o}]:Array.isArray(o?.cards)?[{name:name(o),cards:o.cards}]:Array.isArray(o?.decks)&&o.decks.every(d=>Array.isArray(d?.cards))?o.decks.map(d=>({name:name(d),cards:d.cards})):o&&typeof o==='object'&&o.id!=null?[{name:'',cards:[o]}]:[]}
+export function updateTarget(state,cards,can=()=>true){const full=new Map(),short=new Map(),has=x=>x&&typeof x==='object'&&x.id!=null&&x.id!=='',ok=new Set(state.decks.filter(d=>can(d.id)).map(d=>d.id));
+ for(const c of state.cards){if(!ok.has(c.deckId))continue;full.set(c.id,c);if(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(c.id)){const k=c.id.slice(0,8);short.set(k,[...(short.get(k)||[]),c])}}
+ const found=cards.map(x=>{if(!has(x))return [];const k=String(x.id).trim();return full.has(k)?[full.get(k)]:short.get(k)||[]}),votes=new Map();for(const l of found)if(l.length===1)votes.set(l[0].deckId,(votes.get(l[0].deckId)||0)+1);
+ // the same 8 letters in two decks: the deck most of the file belongs to; still two = not told
+ const hits=found.map(l=>{if(l.length<2)return l[0]||null;const best=Math.max(...l.map(c=>votes.get(c.deckId)||0)),top=l.filter(c=>(votes.get(c.deckId)||0)===best);return best&&top.length===1?top[0]:null}),decks=[...new Set(hits.filter(Boolean).map(c=>c.deckId))].sort((a,b)=>(votes.get(b)||0)-(votes.get(a)||0));
+ if(!decks.length)return null;let missing=0;const out=[];cards.forEach((x,i)=>{if(hits[i])out.push({...x,id:hits[i].id});else if(!has(x))out.push(x);else if(wholeCard(x)){const {id,...rest}=x;out.push(rest)}else missing++}); /* a whole card whose id is gone comes in as a new card; a lone change or deletion of it has nothing to act on */
+ return {decks,cards:out,missing,whole:cards.every(x=>x&&typeof x==='object'&&wholeCard(x))}}
+// changes or deletions of cards that are nowhere here: such a file must not become a deck of its own
+export const onlyChanges=cards=>{const l=cards.filter(x=>x&&typeof x==='object');return l.some(dropped)||l.length>0&&l.every(x=>x.id!=null&&x.id!==''&&!wholeCard(x))};
 /* ---------- what changes ---------- */
 const joinList=a=>(a||[]).map(x=>String(x).trim()).filter(Boolean).join(', ');
 const optionLines=c=>{const ok=new Set(M.answerIndices(c)),notes=c.optionNotes||[];return (c.options||[]).map((o,i)=>(ok.has(i)?'✓ ':'')+(i+1)+'. '+o+(String(notes[i]||'').trim()?' — '+String(notes[i]).trim():'')).join('\n')};

@@ -917,6 +917,22 @@ test('AI로 고치기: a card is deleted only by its exact id, several decks sha
  html=F.reviewHTML(list,{decks:new Map([['b','폐'],['a','심장']])});assert.deepEqual(heads(html),['폐 삭제 1','심장 삭제 1 · 수정 1 · 추가 1']);assert.equal(order(html),'2310');
 });
 
+test('card files on the home: card ids alone tell a revised deck from a new one (2026-12-25)',async()=>{
+ const F=await import('../public/v2/ai-fix.mjs');
+ const s=M.empty(),a=M.createDeck(s,'심장'),b=M.createDeck(s,'폐'),sh=M.createDeck(s,'공유');sh.shared=true;const uid=(n,m='1111')=>'abcdef0'+n+'-'+m+'-4222-8333-444444444444',card=(id,d,front)=>({id,deckId:d.id,type:'basic',front,back:'답',frontMedia:[],backMedia:[]});
+ s.cards.push(card(uid(1),a,'A1'),card(uid(2),a,'A2'),card(uid(3),b,'B1'),card(uid(1,'2222'),b,'B2'),card(uid(9),sh,'S1'));const can=id=>!M.isSharedDeck(s,id),to=l=>F.updateTarget(s,l,can);
+ // no ids, unknown ids, or only a shared deck's: not a revision — not even with the same question or deck name
+ assert.equal(to([{front:'A1',back:'답'}]),null);assert.equal(to([{id:'zz',type:'basic',front:'A1',back:'x'}]),null);assert.equal(to([{id:uid(9),type:'basic',front:'S1',back:'x'}]),null);
+ // short ids; the same 8 letters in two decks go to the deck the rest of the file belongs to, and to neither when nothing tells them apart
+ let r=to([{id:'abcdef02',delete:true},{id:'abcdef01',explanation:'e'},{type:'basic',front:'new',back:'n'}]);assert.deepEqual([r.decks,r.cards.map(c=>c.id),r.missing,r.whole],[[a.id],[uid(2),uid(1),undefined],0,false]);
+ assert.equal(to([{id:'abcdef01',explanation:'e'}]),null);assert.deepEqual(to([{id:uid(1,'2222'),explanation:'e'},{id:uid(1),explanation:'e'}]).decks.sort(),[a.id,b.id].sort());
+ // a whole card whose id is gone comes in as new; a lone change or deletion of it is counted
+ r=to([{id:'abcdef02',type:'basic',front:'A2',back:'z'},{id:'gone1',type:'mcq',options:['x','y'],correctIndices:[0],frontMedia:['https://e.com/a.png']},{id:'gone2',explanation:'e'},{id:'gone3',delete:true}]);assert.deepEqual([r.cards.length,r.cards[1].id,r.missing],[2,undefined,2]);
+ assert.equal(to([{id:uid(1),type:'basic',front:'A1',back:'답'},{id:uid(2),type:'basic',front:'A2',back:''}]).whole,true);
+ assert.equal(F.onlyChanges([{id:'x',type:'basic',front:'q',back:''},{id:'y',type:'basic',front:'q',back:'a'}]),false);assert.equal(F.onlyChanges([{id:'x',explanation:'e'}]),true);assert.equal(F.onlyChanges([{id:'x',type:'basic',front:'q',back:'a'},{id:'y',delete:true}]),true);assert.equal(F.onlyChanges([{front:'q',back:'a'}]),false);
+ assert.deepEqual(F.fileGroups({deck:'심장',cards:[1]}),[{name:'심장',cards:[1]}]);assert.deepEqual(F.fileGroups({decks:[{name:'a',cards:[]},{name:'b',cards:[2]}]}).map(g=>g.name),['a','b']);
+});
+
 test('AI로 고치기: only "moveTo" on an exact id moves a card, only between the decks sent together; it goes to the end and comes back to its place (2026-12-25)',async()=>{
  const F=await import('../public/v2/ai-fix.mjs');
  const s=M.empty(),f=M.createFolder(s,'내과'),a=M.createDeck(s,'심장'),b=M.createDeck(s,'폐'),c=M.createDeck(s,'심장',f.id),out=M.createDeck(s,'신장'),sh=M.createDeck(s,'공유'),card=(id,d,front)=>({id,deckId:d.id,type:'basic',front,back:'답',frontMedia:[],backMedia:[]});sh.shared=true;
