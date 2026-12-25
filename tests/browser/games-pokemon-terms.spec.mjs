@@ -29,12 +29,14 @@ function hits(re, { skip = () => false, strip = (text) => text } = {}) {
 // Comments may quote the bracket forms; strings on screen may not.
 const noComments = (text, name) => (/\.json$/.test(name) ? text : text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''));
 
-test('용어: 숨김·비전스킬·오곤이 어느 파일에도 없다', () => {
+test('용어: 숨김·비전스킬·오곤·강함을 본다·전국 은행이 어느 파일에도 없다', () => {
   expect(FILES.length).toBeGreaterThan(40);
   expect(FILES.some((f) => f.name === 'data/sinnoh_story.json') && FILES.some((f) => f.name === 'data/sinnoh_world.json')).toBe(true);
   expect(hits(/숨김/g)).toEqual([]);
   expect(hits(/비전 ?스킬/g)).toEqual([]);
   expect(hits(/오곤/g)).toEqual([]);
+  expect(hits(/강함을 본다/g)).toEqual([]); // 능력치 보기
+  expect(hits(/전국 은행/g)).toEqual([]); // 전국 PC
 });
 
 test('조사: 자리표시가 그대로 남은 글과 받침을 무시하고 붙인 조사가 없다', () => {

@@ -1,7 +1,7 @@
 /** Parts of the Poffin windows that the department store shares: the picture, the words, the list with its detail, the counter. */
 import { buyPoffin, caseRoom, FLAVOR_KO, hasCase, POFFIN_KO, POFFIN_PRICE, poffinLevel, poffinNameKo, samePoffin, STORE_POFFINS } from '../engine/poffin.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { assetUrl, el, getMoney } from './menu_kit.mjs';
+import { assetUrl, el, getMoney, scrollChildIntoView } from './menu_kit.mjs';
 import { shopPane } from './pt_fac.mjs';
 
 export const CASE_FROM_KO = '포핀케이스는 연고시티 포켓몬 애호가 클럽의 회장이 줘요.';
@@ -86,13 +86,20 @@ export function choicePane(label, rows, { at = 0 } = {}) {
       const next = nodes[i + ({ ArrowDown: 1, ArrowUp: -1 }[ev.key] || 0)];
       if (!next || next === nodes[i]) return;
       ev.preventDefault();
-      next.focus();
+      reach(next);
     },
   }, [el('span', { className: 'pk-shopx-ico' }, [row.icon(30)]), el('span', { className: 'pk-shopx-name', text: row.name }),
     el('span', { className: 'pk-pof-lv', text: row.side }), el('span', { className: 'pk-shopx-count', text: `×${row.count}` })]));
+  const listEl = el('div', { className: 'pk-shopx-list pk-pt-scroll', role: 'listbox', 'aria-label': label }, nodes);
+  /** Only the list moves to the row, never the window or the page. */
+  const reach = (row) => {
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    scrollChildIntoView(listEl, row);
+  };
   const first = Math.min(at, rows.length - 1);
   select(first);
-  return { node: el('div', { className: 'pk-shopx' }, [el('div', { className: 'pk-shopx-list pk-pt-scroll', role: 'listbox', 'aria-label': label }, nodes), detailEl]), focus: () => nodes[first]?.focus({ preventScroll: true }) };
+  return { node: el('div', { className: 'pk-shopx' }, [listEl, detailEl]), focus: () => reach(nodes[first]) };
 }
 
 /** Veilstone Department Store B1F: the ten Poffins, straight into the case. */

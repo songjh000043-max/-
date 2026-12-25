@@ -335,3 +335,163 @@ test('상대와 우리가 새 기술만 써도 배틀이 끝까지 간다', () =
   }
   expect(odd).toEqual([]);
 });
+
+/* ------------------- Bide · Lucky Chant · Feint · price of a turn ------------------- */
+
+test('참기: 두 턴을 참고 셋째 턴에 받은 데미지의 두 배를 돌려주며, 우리와 상대가 같다', () => {
+  // The foe is faster, yet Bide goes first (+1). Sonic Boom takes exactly 20 each time.
+  const f = fight(['bide', 'tackle'], ['sonic-boom'], { slow: true });
+  const pp = f.a.moves[0].pp;
+  const one = f.move();
+  expect(one.said).toContain('꾹 참고 있다!');
+  expect(one.said.indexOf('참기')).toBeLessThan(one.said.indexOf('소닉붐'));
+  expect(f.p.volatile.bide).toEqual({ turns: 2, damage: 20 });
+  // Whatever button is pressed, it keeps holding out.
+  const two = f.move(1);
+  expect(two.said).toContain('꾹 참고 있다!');
+  expect(two.said).not.toContain('몸통박치기');
+  expect([f.p.volatile.bide, lost(f.d)]).toEqual([{ turns: 1, damage: 40 }, 0]);
+  const three = f.move(1);
+  expect(three.said).toContain('참기가 풀렸다!');
+  expect([lost(f.d), f.p.volatile.bide, pp - f.a.moves[0].pp]).toEqual([80, null, 1]);
+  // The fourth turn is free again.
+  expect(f.move(1).said).toContain('몸통박치기');
+
+  const foe = fight(['sonic-boom'], ['bide'], { trainer: true });
+  foe.move(); foe.move();
+  expect([foe.e.volatile.bide, lost(foe.a)]).toEqual([{ turns: 1, damage: 40 }, 0]);
+  expect(foe.move().said).toContain('참기가 풀렸다!');
+  expect([lost(foe.a), foe.e.volatile.bide]).toEqual([80, null]);
+});
+
+test('참기: 고스트·타입 상성·회피는 무시하고, 방어에는 막힌다', () => {
+  for (const [foeKey, who] of [['94', '고스트'], ['208', '강철·땅'], ['292', '불가사의부적']]) {
+    const f = fight(['bide'], ['sonic-boom'], { foeKey });
+    if (foeKey === '292') f.d.ability = 'wonder-guard';
+    f.move(); f.move();
+    const said = f.move().said;
+    expect(said, who).not.toMatch(/효과가/);
+    expect(lost(f.d), who).toBe(Math.min(80, f.d.maxHp));
+  }
+  // Six stages of evasion and the worst roll: Tackle misses, Bide does not.
+  const dodge = fight(['bide', 'tackle'], ['sonic-boom']);
+  dodge.e.stages.eva = 6;
+  roll(0.99);
+  dodge.move(1);
+  expect(lost(dodge.d)).toBe(0);
+  roll(0.5); // Sonic Boom itself has to hit
+  dodge.move(); dodge.move();
+  roll(0.99);
+  dodge.move();
+  expect(lost(dodge.d)).toBe(80);
+  roll(0.5);
+
+  const wall = fight(['bide'], ['sonic-boom', 'protect']);
+  const only = (slug) => wall.d.moves.forEach((m) => { m.pp = m.slug === slug ? 10 : 0; });
+  only('sonic-boom');
+  wall.move(); wall.move();
+  only('protect');
+  expect(wall.move().said).toContain('공격을 막아냈다!');
+  expect([lost(wall.d), wall.p.volatile.bide]).toEqual([0, null]);
+});
+
+test('참기: 화상·날씨의 데미지는 세지 않고, 받은 공격이 없으면 실패한다', () => {
+  const f = fight(['bide'], ['splash'], { foeKey: '208' }); // the sandstorm does not hurt Steelix
+  f.a.status = 'brn';
+  Object.assign(f.b, { weather: 'sand', weatherTurns: 5 });
+  f.move(); f.move();
+  expect(lost(f.a)).toBeGreaterThan(0);
+  expect(f.p.volatile.bide).toEqual({ turns: 1, damage: 0 });
+  const said = f.move().said;
+  expect(said).toContain('참기가 풀렸다!');
+  expect(said).toContain('하지만 실패했다!');
+  expect([lost(f.d), f.p.volatile.bide]).toEqual([0, null]);
+});
+
+test('참기: 잠들거나 얼거나 교체하거나 쓰러지면 끝난다', () => {
+  const asleep = fight(['bide'], ['spore']);
+  asleep.move();
+  expect([asleep.a.status, asleep.p.volatile.bide]).toEqual(['slp', null]);
+
+  const frozen = fight(['bide'], ['ice-beam']);
+  roll(0);
+  frozen.move();
+  roll(0.5);
+  expect([frozen.a.status, frozen.p.volatile.bide]).toEqual(['frz', null]);
+
+  const away = fight(['bide'], ['sonic-boom'], { bench: true });
+  away.move();
+  expect(away.p.volatile.bide.damage).toBe(20);
+  away.act({ type: 'switch', partyIdx: 1 });
+  expect(away.p.volatile.bide).toBeNull();
+  away.act({ type: 'switch', partyIdx: 0 });
+  away.move();
+  expect(away.p.volatile.bide).toEqual({ turns: 2, damage: 20 }); // from the start again
+
+  const down = fight(['bide'], ['sonic-boom'], { bench: true });
+  down.a.hp = 10;
+  down.move();
+  expect([down.a.hp, down.b.forcedSwitch]).toEqual([0, true]);
+  down.act({ type: 'switch', partyIdx: 1 });
+  expect(down.p.volatile.bide).toBeNull();
+  expect(down.move().said).toContain('몸통박치기');
+});
+
+test('주술: 다섯 턴이 지나면 풀리고, 그때 알려 준다', () => {
+  for (const [side, f] of [['p', fight(['lucky-chant', 'splash'])], ['e', fight(['splash', 'splash'], ['lucky-chant'])]]) {
+    const over = '주술의 효과가 사라졌다!';
+    const left = [];
+    for (let turn = 1; turn <= 5; turn += 1) {
+      const { said } = f.move(turn === 1 ? 0 : 1);
+      if (side === 'e') f.d.moves[0] = { slug: 'splash', pp: 40, maxPp: 40 };
+      left.push(f[side].screens.luckyChant);
+      expect(said.includes(over), `${side} ${turn}턴`).toBe(turn === 5);
+    }
+    expect(left).toEqual([4, 3, 2, 1, 0]);
+    expect(f.move(1).said).not.toContain(over);
+  }
+});
+
+test('페인트: 방어를 뚫고 데미지를 주며 방어를 푼다', () => {
+  const f = fight(['feint', 'quick-attack'], ['protect']);
+  const { said } = f.move();
+  expect(said).toContain('방어를 깨뜨렸다!');
+  expect(said).not.toContain('막아냈다');
+  expect(lost(f.d)).toBeGreaterThan(0);
+  expect(f.e.volatile.protect).toBe(false);
+  // Any other move is stopped, and without a guard there is nothing to break.
+  const other = fight(['quick-attack'], ['protect']);
+  expect(other.move().said).toContain('막아냈다');
+  expect(lost(other.d)).toBe(0);
+  const open = fight(['feint']);
+  expect(open.move().said).not.toContain('깨뜨렸다');
+  expect(lost(open.d)).toBeGreaterThan(0);
+});
+
+test('턴 값: rules.json의 battleTurn을 따르고, 도망·쓰러진 뒤 교체·DEV는 0이다', () => {
+  const costs = db.rules.pointCosts;
+  const { battleTurn } = costs;
+  expect(battleTurn).toBe(1);
+  const paid = () => {
+    const bag = fight(['tackle'], ['splash'], { bench: true });
+    Object.assign(bag.rs.bag, { potion: 1, 'poke-ball': 1 });
+    bag.a.hp -= 30;
+    roll(0.99); // the ball does not hold
+    const out = [bag.move(), bag.act({ type: 'item', itemSlug: 'potion', targetIdx: 0 }), bag.act({ type: 'ball', itemSlug: 'poke-ball' }), bag.act({ type: 'switch', partyIdx: 1 })];
+    roll(0.5);
+    for (const res of out) expect(res.events.some((e) => e.invalid), res.said).toBe(false);
+    return out.map((res) => res.turnCost);
+  };
+  expect(paid()).toEqual([1, 1, 1, 1]);
+  try {
+    costs.battleTurn = 2;
+    expect(paid()).toEqual([2, 2, 2, 2]);
+    expect(fight(['tackle']).act({ type: 'run' }).turnCost).toBe(0);
+    const down = fight(['splash'], ['sonic-boom'], { bench: true });
+    down.a.hp = 1;
+    expect(down.move().turnCost).toBe(2);
+    expect(down.act({ type: 'switch', partyIdx: 1 }).turnCost).toBe(0);
+    const dev = fight(['tackle']);
+    expect(stepBattle(db, dev.b, { type: 'move', moveIdx: 0 }, dev.rs, { devMode: true }).turnCost).toBe(0);
+  } finally { costs.battleTurn = battleTurn; }
+});

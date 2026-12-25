@@ -3,7 +3,7 @@
  * the size it has in a battle. Names only; what stands behind a button shows at once under the mouse (`tip`), and what
  * belongs together opens out of one button (`마을 시설`, `야외 활동`).
  */
-import { el } from './assets.mjs';
+import { createLockSvg, el } from './assets.mjs';
 import { openPtMenu } from './pt_kit.mjs';
 
 let menu = null;
@@ -61,15 +61,9 @@ export function resetHub() {
 
 /* ------------------------------------------------------------------ buttons */
 
-const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
-  + '<path d="M3.6 5.4V3.9a2.4 2.4 0 0 1 4.8 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/>'
-  + '<rect x="2.3" y="5.3" width="7.4" height="5.2" rx="1.2" fill="currentColor"/>'
-  + '</svg>';
 /** The small padlock of a closed way or gym. */
 export function lockMark() {
-  const lock = el('span', { class: 'pk-gate-lock', 'aria-hidden': 'true' });
-  lock.innerHTML = LOCK_SVG;
-  return lock;
+  return el('span', { class: 'pk-gate-lock', 'aria-hidden': 'true' }, [createLockSvg()]);
 }
 
 /** A long name on a narrow plate breaks where it is made of two words (`사이클링 | 로드`), never inside one. */

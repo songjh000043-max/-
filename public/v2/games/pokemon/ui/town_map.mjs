@@ -2,6 +2,9 @@
 // Geometry comes from data/sinnoh_map_info.json (measured from assets/maps/fly_map.png, 256x192).
 // Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
 
+import { createLockSvg } from './assets.mjs';
+import { scrollChildIntoView } from './menu_kit.mjs';
+
 const INFO_URL = new URL('../data/sinnoh_map_info.json', import.meta.url);
 const ASSETS_BASE = new URL('../assets/', import.meta.url);
 
@@ -138,11 +141,6 @@ export function locateOnSinnohMap(info, id) {
   };
 }
 
-const FLY_LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
-  + '<path d="M3.6 5.4V3.9a2.4 2.4 0 0 1 4.8 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/>'
-  + '<rect x="2.3" y="5.3" width="7.4" height="5.2" rx="1.2" fill="currentColor"/>'
-  + '</svg>';
-
 /** Small copy of a town marker. */
 function swatch(color) {
   const node = h('span', `pk-tmap-swatch is-${color}`);
@@ -159,7 +157,7 @@ const headLine = (...parts) => {
 function lockIcon(className = 'pk-tmap-lock-ico') {
   const span = h('span', className);
   span.setAttribute('aria-hidden', 'true');
-  span.innerHTML = FLY_LOCK_SVG; // static markup, no user text
+  span.append(createLockSvg());
   return span;
 }
 
@@ -281,7 +279,7 @@ export function createTownMapView({
       const entry = [...zoneByEntry.keys()].find((e) => e.id === mapId);
       if (!entry) return;
       select(entry);
-      frame.scrollIntoView({ block: 'nearest' });
+      scrollChildIntoView(root.closest('.pk-modal-body'), frame);
     });
     if (!leadRows.has(mapId)) leadRows.set(mapId, []);
     leadRows.get(mapId).push(row);

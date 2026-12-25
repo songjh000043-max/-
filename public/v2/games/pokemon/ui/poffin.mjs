@@ -78,7 +78,7 @@ export function createPoffinFeature(ctx) {
         };
       }), { at: Math.max(0, berries.findIndex((i) => i.slug === slug)) });
       shell.show(pane.node, el('p', { className: 'pk-fx-note', text: `포핀케이스 ${poffinCount(rs)} / ${CASE_MAX} · 맡기면 점원이 대신 구워 줘요. 직접 빨리 구우면 레벨이 더 높아요.` }));
-      pane.focus();
+      pane.focus({ preventScroll: true });
     }
 
     function serve(slug, run, byClerk = false) {
@@ -249,7 +249,7 @@ export function createPoffinFeature(ctx) {
         ],
       })), { at: poffin ? Math.max(0, rows.findIndex((r) => samePoffin(r.poffin, poffin))) : 0 });
       shell.show(pane.node, el('p', { className: 'pk-fx-note', text: `포핀 ${count} / ${CASE_MAX}` }));
-      pane.focus();
+      pane.focus({ preventScroll: true });
     }
 
     function trash({ poffin, count }) {

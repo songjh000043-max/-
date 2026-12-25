@@ -1213,13 +1213,12 @@ export function resumeRepel(regionState) {
 }
 
 /**
- * Pokémon Centers exist only in towns/cities and at the Pokémon League (incl. the Fight Area hub).
+ * Pokémon Centers exist only in towns/cities and at the Pokémon League (incl. the Fight Area).
  * Routes, caves, gyms and story scenes have none — whiteout recovery is the only exception.
  */
 function stageHasCenter(stage) {
   if (!stage) return false;
   if (stage.type === 'town' || stage.type === 'league') return true;
-  if (stage.hub === true && stage.flyId) return true;
   return /league|fight_area/i.test(String(stage.id || ''));
 }
 

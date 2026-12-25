@@ -37,6 +37,7 @@ import {
   createModal,
   createNotice,
   fluidSprite,
+  scrollChildIntoView,
 } from './menu_kit.mjs';
 import { DEPT_FLOORS, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
 import { buildTmPocket, discIcon } from './pt_bag.mjs';
@@ -746,7 +747,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
             shell.say(res.destination === 'box' ? `${res.msg} 지닌 포켓몬이 가득 차서 PC로 보냈어요.` : res.msg);
             onChange?.();
             paint();
-            shell.content.firstElementChild.scrollIntoView({ block: 'nearest' }); // the revived one is above the list
+            scrollChildIntoView(shell.content.closest('.pk-modal-body'), shell.content.firstElementChild); // the revived one is above the list
           },
         }),
       ]);
