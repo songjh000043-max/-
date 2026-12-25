@@ -1,7 +1,7 @@
 /** The people of a town or road (`world.people`): choose whom to talk to, one window for each (engine/people.mjs). */
 import {
   checkTrade, drawLottery, giveJuliaRibbon, guessHand, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
-  personState, placeNameOf, readFootstep, sizeRecord, takeCoins, tradeShards, tradeWith, trainerNo,
+  personState, placeNameOf, readFootstep, showDex, sizeRecord, takeCoins, tradeShards, tradeWith, trainerNo,
 } from '../engine/people.mjs';
 import { coinsOf } from '../engine/game_corner.mjs';
 import { bondStep } from '../engine/poffin.mjs';
@@ -68,6 +68,8 @@ export function createPeopleFeature(ctx) {
     return { id: stage.id, nameKo: stage.locationKo || stage.nameKo, town: false };
   }
 
+  const stateNow = (rs, p) => personState(rs, p, peopleStamp(), db);
+
   /** What is new on the button may have changed in here. */
   const leave = () => { ctx.closeModal(); ctx.renderCurrentView({ instant: true }); };
 
@@ -102,6 +104,17 @@ export function createPeopleFeature(ctx) {
       if (res.ok) w.show(res.items.length ? itemRow(res.items) : gotPlate({ pkPeople: 'app' }, null, `${withJosa(p.appKo, '을', '를')} 받았다!`), app);
       else if (app) w.show(app);
       return { ...w, saves: res.ok };
+    },
+
+    dex(rs, p) {
+      const res = showDex(db, rs, p);
+      const w = window_(rs, p, res.lineKo);
+      const { step } = res;
+      w.show(res.items.length ? itemRow(res.items) : null, step && el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: `dex-${step.dex}` } }, [
+        el('div', {}, [el('small', { text: step.dex === 'sinnoh' ? '신오도감에서 만난 포켓몬' : '전국도감에서 만난 포켓몬' }), el('strong', { text: `${step.seen} / ${step.total}` })]),
+      ]), step?.dex === 'national' ? note('환상의 포켓몬은 세지 않아요.') : null,
+      res.items.length ? note('부적은 가방에 넣어 두기만 하면 돼요. 신오지방에서만 효과가 있어요.') : null);
+      return { ...w, saves: res.items.length > 0 };
     },
 
     hand(rs, p) {
@@ -323,7 +336,7 @@ export function createPeopleFeature(ctx) {
       const here = placeHere(rs);
       const people = here ? peopleAt(db, rs, here.id) : [];
       if (!people.length || !(rs.party || []).length) return [];
-      const fresh = people.filter((p) => personState(rs, p) === 'new').length;
+      const fresh = people.filter((p) => stateNow(rs, p) === 'new').length;
       const sub = fresh ? `새 이야기 ${fresh}` : '이야기하기';
       // A road's quick buttons have one line: what is new stands in the label.
       return [{ id: ID, label: here.town ? '주민 만나기' : `만난 사람${fresh ? ` · ${sub}` : ''}`, sub }];
@@ -337,7 +350,7 @@ export function createPeopleFeature(ctx) {
         if (people.length) talk(people[0]);
         return;
       }
-      ctx.openModal(renderArrivalChoices(people.map((p) => ({ stageId: p.id, titleKo: `${p.placeKo} · ${p.nameKo}`, noteKo: STATE_KO[personState(rs, p)] })), {
+      ctx.openModal(renderArrivalChoices(people.map((p) => ({ stageId: p.id, titleKo: `${p.placeKo} · ${p.nameKo}`, noteKo: STATE_KO[stateNow(rs, p)] })), {
         title: '누구를 만날까요?',
         onClose: ctx.closeModal,
         onPick: (id) => {

@@ -3,7 +3,7 @@
  * Pure functions, no DOM. Everything lives in `rs.frontier`; battles run on copies (`run.arena`), so the
  * real party, items, HP and PP are never touched. `data` = data/frontier.json (sets, brains, tutor table).
  */
-import { calcStats, statNature, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
+import { calcStats, statIvs, statNature, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
 import { createBattle, isStatusImmune } from './battle.mjs';
 import { withJosa } from './josa.mjs';
 
@@ -245,7 +245,7 @@ export function setMonLevel(db, mon, level) {
   const share = mon.maxHp > 0 ? mon.hp / mon.maxHp : 1;
   mon.level = Math.max(1, Math.min(100, Math.floor(level)));
   mon.exp = expForLevel(sp?.growthRate, mon.level, db.rules);
-  mon.stats = calcStats(sp, mon.level, mon.ivs, mon.evs, statNature(mon), db.rules);
+  mon.stats = calcStats(sp, mon.level, statIvs(mon), mon.evs, statNature(mon), db.rules);
   mon.maxHp = mon.stats.hp;
   mon.hp = mon.hp > 0 ? Math.max(1, Math.min(mon.maxHp, Math.round(mon.maxHp * share))) : 0;
   return mon;

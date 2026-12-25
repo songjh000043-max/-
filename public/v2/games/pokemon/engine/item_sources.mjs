@@ -14,7 +14,7 @@ import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
 import { SAFARI_PLACE, safariHabitats } from './safari.mjs';
-import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS } from './story.mjs';
+import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS, onSale } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES, slugOf } from './underground.mjs';
 import { wildPool } from './wild.mjs';
 
@@ -29,7 +29,7 @@ export const DEPT_FLOORS = Object.freeze([
   ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
   ['2F', '배틀 · 회복', ['x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed', 'x-accuracy', 'dire-hit', 'guard-spec', 'max-potion', 'full-restore', 'max-revive', 'ether', 'max-ether', 'elixir']],
   ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
-  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi', 'ability-capsule']],
+  ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi', 'ability-capsule', 'bottle-cap', 'gold-bottle-cap']],
   ['5F', '음료 자판기', ['fresh-water', 'soda-pop', 'lemonade']],
   ['B1F', '명물 · 민트 · 포핀', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
 ]);
@@ -40,10 +40,11 @@ const DEPT_EXTRA = {
   B1F: (item) => item.mint,
 };
 
-export function deptStock(db, floor) {
+/** `rs`: only what is sold to this player now; without it the whole shelf. */
+export function deptStock(db, floor, rs = null) {
   const slugs = DEPT_FLOORS.find(([f]) => f === floor)?.[2] || [];
   const extra = DEPT_EXTRA[floor] ? Object.values(db.items).filter(DEPT_EXTRA[floor]).map((item) => item.slug) : [];
-  return [...new Set([...slugs, ...extra])];
+  return [...new Set([...slugs, ...extra])].filter((slug) => !rs || onSale(db.items[slug], rs));
 }
 
 export const flowerStock = (db) => FREE_BERRIES.filter((slug) => Number(db?.items?.[slug]?.buyPrice) > 0);
@@ -157,7 +158,7 @@ function buildIndex(db) {
   add(MART_BONUS.gives, `프렌들리숍에서 ${withJosa(db.items[MART_BONUS.buys]?.nameKo, '을', '를')} ${MART_BONUS.per}개 살 때마다 1개를 덤으로 줘요`);
   for (const town of towns) for (const slug of town.mints || []) add(slug, `${town.nameKo} 프렌들리숍 · ${won(db.items[slug].buyPrice)}`);
   if (townOf('dept_store')) {
-    for (const [f] of DEPT_FLOORS) for (const slug of deptStock(db, f)) add(slug, `장막 백화점 ${f} · ${won(db.items[slug].buyPrice)}`);
+    for (const [f] of DEPT_FLOORS) for (const slug of deptStock(db, f)) add(slug, ['장막 백화점 ' + f, db.items[slug].afterChampion ? '챔피언이 된 뒤부터' : '', won(db.items[slug].buyPrice)].filter(Boolean).join(' · '));
     for (const slug of machineCatalog(db)) add(`tm-${slug}`, `장막 백화점 ${TM_FLOOR} · ${won(TM_PRICE)}`);
   }
   if (townOf('herb')) for (const slug of HERB_STOCK) add(slug, `${townOf('herb')} 한방약 상점 · ${won(db.items[slug].buyPrice)}`);

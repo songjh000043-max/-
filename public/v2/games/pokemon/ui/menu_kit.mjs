@@ -1,7 +1,7 @@
 // Shared kit of the menu modules (menus.mjs, pt_*.mjs): styles, DOM + icon helpers, modal shell, drag & drop, stat helpers.
 
 import { gracideaBlock } from '../engine/gifts.mjs';
-import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, isHiddenAbility, nextAbility, PP_UPS_MAX, statNature } from '../engine/pokemon.mjs';
+import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, isHiddenAbility, nextAbility, PP_UPS_MAX, statNature, trainableStats } from '../engine/pokemon.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { isHoldable } from '../engine/state.mjs';
@@ -69,6 +69,7 @@ export const STATUS_META = {
   slp: { label: '잠듦', color: '#757d84' },
   frz: { label: '얼음', color: '#5da5ad' },
   fnt: { label: '기절', color: '#ab4747' },
+  pkrs: { label: '포켓러스', color: '#687058' },
 };
 
 export const CATEGORY_KO = {
@@ -1094,6 +1095,11 @@ export function getTargetHint(db, mon, item, regionState) {
     const name = (slug) => getNatureObj(db, slug)?.name_ko || '노력';
     const now = statNature(mon);
     return now === item.mint ? { ok: false, label: '이미 같은 성격이에요' } : { ok: true, label: `${name(now)} → ${name(item.mint)}` };
+  }
+  if (item.bottleCap) {
+    const n = trainableStats(mon).length;
+    if (!n) return { ok: false, label: '개체값이 모두 최고예요' };
+    return { ok: true, label: item.bottleCap === 'all' ? `${n}가지 능력을 특훈해요` : '능력을 골라요' };
   }
   if (item.ability) {
     const name = (slug) => getAbility(db, slug)?.nameKo || slug;

@@ -21,6 +21,7 @@ import { normalizeBattlezone } from './battlezone.mjs';
 import { normalizeGameCorner } from './game_corner.mjs';
 import { normalizePeople } from './people.mjs';
 import { normalizePoffins } from './poffin.mjs';
+import { normalizePokerus } from './pokerus.mjs';
 import { normalizeBattleground } from './battleground.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
 import { normalizeLeagueRun, normalizeSeeker, normalizeTrainerWins } from './trainers.mjs';
@@ -251,6 +252,12 @@ function normalizeMonMeta(mon) {
     if (n) mon[key] = n;
     else delete mon[key];
   }
+  const hyper = STAT_KEYS.filter((k) => Array.isArray(mon.hyper) && mon.hyper.includes(k)); // Bottle Caps
+  if (hyper.length) mon.hyper = hyper;
+  else delete mon.hyper;
+  const pokerus = normalizePokerus(mon.pokerus);
+  if (pokerus) mon.pokerus = pokerus;
+  else delete mon.pokerus;
   if (mon.hiddenSlot !== true) delete mon.hiddenSlot;
   if (mon.ot !== undefined && !(isObject(mon.ot) && mon.ot.name)) delete mon.ot;
   return mon;

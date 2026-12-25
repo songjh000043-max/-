@@ -3,10 +3,11 @@
  * Zero DOM dependency; state is fully JSON-serializable for IndexedDB saves.
  */
 
-import { arceusLock, calcStats, getNatureInfo, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
+import { arceusLock, calcStats, getNatureInfo, statIvs, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
 import { isDarkBattle, isNight, timedScene } from './clock.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
 import { wearOrbs } from './gifts.mjs';
+import { catchPokerus, hasPokerus, passPokerusDays, spreadPokerus } from './pokerus.mjs';
 import { catchMon, changeCloaks, lookOf, noteLook, seeMon } from './looks.mjs';
 import {
   EV_STAT_MAX,
@@ -3779,7 +3780,7 @@ export function applyEvGain(db, mon, yieldMap) {
   const species = getSpecies(db, mon.key);
   if (!species) return gained;
   const oldMax = mon.maxHp ?? mon.stats?.hp ?? 0;
-  const stats = calcStats(species, mon.level, mon.ivs || {}, mon.evs, statNature(mon), db?.rules);
+  const stats = calcStats(species, mon.level, statIvs(mon) || {}, mon.evs, statNature(mon), db?.rules);
   mon.stats = stats;
   mon.maxHp = stats.hp;
   if ((mon.hp ?? 0) <= 0) mon.hp = 0;
@@ -3803,6 +3804,7 @@ function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
     const power = POWER_ITEMS.has(mon.heldItem) ? db.items?.[mon.heldItem]?.numbers : null;
     if (mon.heldItem === 'macho-brace') for (const k of Object.keys(base)) base[k] *= 2;
     const own = power?.ev_stat ? { ...yieldMap, [power.ev_stat]: (yieldMap[power.ev_stat] || 0) + (power.ev_bonus || 8) } : base;
+    if (hasPokerus(mon)) for (const k of Object.keys(own)) own[k] *= 2;
     const gained = applyEvGain(db, mon, own);
     if (Object.keys(gained).length) {
       if (!Array.isArray(battle.evGains)) battle.evGains = [];
@@ -5133,6 +5135,11 @@ function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
           pushEvent(events, battle, { type: 'text', side: 'player',
             text: `${withJosa(mon.nickname, '이', '가')} ${withJosa(db.items[found].nameKo, '을', '를')} 주워 왔다!` });
         }
+      }
+      if (!battle.devMode && !battle.noGain) {
+        passPokerusDays(regionState);
+        catchPokerus(regionState);
+        spreadPokerus(regionState);
       }
       for (const key of battle.looksMet || []) if (db.pokedex.battleForms?.[key]) noteLook(db, regionState, db.pokedex.battleForms[key].dexId, key);
       changeCloaks(regionState.party, battle.participants, battle.enemyGround);

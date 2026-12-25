@@ -5,7 +5,7 @@ import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
-import { PP_UPS_MAX } from '../engine/pokemon.mjs';
+import { PP_UPS_MAX, trainableStats } from '../engine/pokemon.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
 import { seekerTextKo } from '../engine/trainers.mjs';
 import {
@@ -30,6 +30,8 @@ import {
   getTargetHint,
   createNotice,
   menuFastAnim,
+  STAT_FULL_KO,
+  STAT_META,
 } from './menu_kit.mjs';
 import { askHeldSwap, createPtModal, openPtMenu, ptButton, ptCategory, ptHead, ptRound, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
@@ -193,7 +195,7 @@ const bagLastRow = {};
 
 /**
  * @param {object} options
- *   onUseItem(slug, partyIdx|null, mon|null, { recent, moveIdx }?)  uses an item (`moveIdx`: the move for a PP Up)
+ *   onUseItem(slug, partyIdx|null, mon|null, { recent, moveIdx, stat }?)  uses an item (`moveIdx`: the move for a PP Up, `stat`: the one for a Bottle Cap)
  *   onTeachMove(moveSlug, partyIdx)                         teaches a TM
  *   onChange()                                              saves after an item was given to a Pokémon (without it `건네준다` is hidden)
  *   recentOpen                                              opens the target choice of the last used item right away
@@ -543,6 +545,22 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
             dataset: { pkPpUp: moveIdx },
             onClick: () => onUseItem(slug, idx, mon, { recent: Boolean(recent), moveIdx }),
           }]), ['그만두다', { dataset: { pkPpUp: 'cancel' } }]],
+        });
+      } };
+    }
+    // Bottle Cap: which stat.
+    if (item.bottleCap === 1) {
+      return { ok: hint.ok, label: hint.label, run: (ev) => {
+        const open = trainableStats(mon);
+        menu = openPtMenu({
+          host: modal.panel,
+          anchor: ev.currentTarget,
+          label: '특훈할 능력',
+          rows: [...STAT_META.map(([stat]) => [`${STAT_FULL_KO[stat]} ${mon.hyper?.includes(stat) ? '(특훈)' : mon.ivs?.[stat] ?? 0}`, {
+            disabled: !open.includes(stat),
+            dataset: { pkCap: stat },
+            onClick: () => onUseItem(slug, idx, mon, { recent: Boolean(recent), stat }),
+          }]), ['그만두다', { dataset: { pkCap: 'cancel' } }]],
         });
       } };
     }

@@ -195,6 +195,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
 .game-host[data-game="pokemon"] .pk-ivev-cell { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-ivev-n.is-max { padding: 0 3px; font-weight: 800; }
 .game-host[data-game="pokemon"] .pk-iv-num.is-max { background: #a4ecd8; }
+.game-host[data-game="pokemon"] .pk-iv-hyper { justify-self: start; padding: 0 5px; background: #ffe28a; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); color: #403008; font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; }
 .game-host[data-game="pokemon"] .pk-ev-num.is-max { background: #ffd88b; }
 
 /* Ability */

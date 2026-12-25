@@ -9,7 +9,8 @@
  * `guest` = came with a GBA cartridge in the DS: on top of the original 100%, and never at the cost of an outbreak or a patch.
  * Pure ES module, no DOM.
  */
-import { dayPartIndex } from './clock.mjs';
+import { shinyRolls } from './charms.mjs';
+import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { LETTERS, giveWildLook, lettersMet, seeMon } from './looks.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
@@ -67,8 +68,6 @@ function entriesNow(db, place, rs, now = Date.now()) {
   const spot = swarm.spot === MAIN_SPOT ? undefined : swarm.spot;
   return [...live.filter((e) => !there(e)), ...blend(live.filter(there), swarm.pool).map((e) => ({ ...e, spot }))];
 }
-
-const dayNumber = (now) => Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
 
 /**
  * Today's mass outbreak: `{ stage, swarm, key, spot, placeKo }`, one of the 22 places of Platinum, dealt anew at local midnight.
@@ -182,6 +181,7 @@ export function wildMon(db, place, rs, spot, key, level, opts = {}) {
     originRegion: 'sinnoh',
     metLocation: (spot.kind === 'walk' && spot.nameKo) || place.locationKo || place.nameKo || '야생',
     metLevel: level,
+    shinyRolls: shinyRolls(rs),
     ...opts,
   });
   giveWildItem(db, mon, rs);

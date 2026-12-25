@@ -6,6 +6,7 @@
  * Developer mode never uses the Day Care: deposits / withdrawals are refused and ticks do nothing.
  */
 
+import { hasCharm, OVAL_CHARM, shinyRolls } from './charms.mjs';
 import { applyLevelUpStatsAndMoves, createMon, expForLevel, isHiddenAbility, learnOrReplaceMove } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
@@ -29,6 +30,8 @@ export const DAYCARE_COMPAT_MESSAGES = Object.freeze({
   0: '따로따로 놀고 있는 것 같다.',
 });
 const COMPAT_CHANCE = Object.freeze({ 3: 0.7, 2: 0.5, 1: 0.2, 0: 0 });
+/** With the Oval Charm of this region in the bag. */
+const CHARMED_CHANCE = Object.freeze({ 3: 0.88, 2: 0.8, 1: 0.4, 0: 0 });
 
 const isDev = (rs, opts) => opts?.devMode === true || rs?.devMode === true;
 const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
@@ -178,7 +181,7 @@ export function getDaycareCompatibility(db, rs) {
     pair: true,
     compatible: level > 0,
     level,
-    chance: COMPAT_CHANCE[level],
+    chance: (hasCharm(rs, OVAL_CHARM) ? CHARMED_CHANCE : COMPAT_CHANCE)[level],
     messageKo: DAYCARE_COMPAT_MESSAGES[level],
     eggSpeciesKey: level > 0 ? eggSpeciesKey : null,
   });
@@ -368,6 +371,7 @@ function hatchEgg(db, rs, egg, makeMon) {
     originRegion: egg.originRegion || 'sinnoh',
     metLocation: egg.hatchedKo || '키우미집에서 부화',
     metLevel: 1,
+    shinyRolls: shinyRolls(rs),
     happiness: 120,
   });
   if (!mon) return null;
@@ -384,6 +388,7 @@ function hatchEgg(db, rs, egg, makeMon) {
   }
   mon.hatched = true;
   if (egg.look) mon.look = egg.look;
+  if (egg.pokerus) mon.pokerus = egg.pokerus;
   catchMon(db, rs, mon);
   return mon;
 }
