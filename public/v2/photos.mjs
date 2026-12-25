@@ -30,7 +30,7 @@ export function makePhotos({budget=PHONE?90e6:260e6,lanes=6}={}){
   if(strict&&out.size<all){const n=all-out.size,e=Error(typeof navigator!=='undefined'&&navigator.onLine===false?'사진 '+n+'장을 아직 받지 않았어요. 인터넷에 연결한 뒤 다시 해 주세요.':/quota|resource-exhausted/i.test(String(err?.code)+err?.message)?'오늘 무료 사용량을 다 써서 사진 '+n+'장을 받지 못했어요. 오후 5시쯤부터 다시 돼요.':'사진 '+n+'장을 받지 못했어요. 잠시 뒤 다시 해 주세요.');e.cause=err;e.code=err?.code||(err?.message==='offline'?'unavailable':undefined); /* a dropped line is tried again by the sync itself (account.mjs) */e.missing=[...new Set(keys)].filter(k=>!out.has(k));throw e}
   return out}
  // onto this device only (a deck that was opened): nothing is held in memory
- async function download(keys,{go=()=>true,onProgress=null}={}){const need=[...new Set(keys)].filter(k=>!onDisk.has(k));let at=0,got=0,row=0;
+ async function download(keys,{go=()=>true,onProgress=null}={}){await disk?.ready;const need=[...new Set(keys)].filter(k=>!onDisk.has(k));let at=0,got=0,row=0;
   await Promise.all(Array.from({length:Math.min(lanes,need.length)},async()=>{while(at<need.length&&row<STOP&&go()){const k=need[at++];try{await save(k,touch(k)||await one(k));if(disk&&!onDisk.has(k))throw Error('not kept');got++;row=0}catch{row++}onProgress?.({done:got,total:need.length})}}));return{got,lost:need.length-got}}
  // the same library with the real data of these photos in it (all of them without refs): for what is written out — JSON, PDF, the backup
  async function fill(state,refs=null,o={}){const cold=(refs?[...new Set(refs)]:Object.keys(state.media||{})).filter(k=>isCold(state.media?.[k]));if(!cold.length)return state;
@@ -39,6 +39,6 @@ export function makePhotos({budget=PHONE?90e6:260e6,lanes=6}={}){
  function want(k){if(Date.now()-(failed.get(k)||0)<8000)return false;wanted.add(k);waiting.add(k);if(!flush)flush=setTimeout(async()=>{flush=0;const keys=[...wanted];wanted.clear();const got=await load(keys,{strict:false}).catch(()=>new Map()); /* each one is told as it arrives (take) */for(const k of keys)if(waiting.has(k)){const v=got.get(k)||null;if(!v&&!failed.has(k))failed.set(k,Date.now());tell(k,v)}},0);return true}
  function retry(){const keys=[...failed.keys()];failed.clear();keys.forEach(want)}
  return{get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,isMissing:k=>failed.has(k),
-  forget(){sources.clear()} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get used(){return used},get room(){return 1-used/budget}}
+  forget(){sources.clear()} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},get ready(){return Promise.resolve(disk?.ready)}, /* it is known which photos this device has */onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get used(){return used},get room(){return 1-used/budget}}
 }
 export const photos=makePhotos();

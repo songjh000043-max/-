@@ -108,7 +108,7 @@ function comingRefs(ctx,n){const s=ctx.session,by=new Map(ctx.state.cards.map(c=
 // kept in memory in the order they will be seen, so ‹ › and jumps show them at once. One deck at a time; it goes on after the study is left.
 let deckJob=0;
 async function deckPhotos(ctx){const s=ctx.session,me=++deckJob,st=ctx.state;if(!s?.ids?.length)return;const by=new Map(st.cards.map(c=>[c.id,c])),refs=[...new Set([...s.ids.slice(s.i),...s.ids.slice(0,s.i)].flatMap(id=>by.has(id)?cardRefs(by.get(id)):[]))].filter(r=>isCold(st.media?.[r]));if(!refs.length)return;
- await new Promise(r=>setTimeout(r,700));const here=refs.filter(r=>photos.onDisk.has(r)&&!photos.has(r));
+ await Promise.all([photos.ready,new Promise(r=>setTimeout(r,700))]);const here=refs.filter(r=>photos.onDisk.has(r)&&!photos.has(r));
  for(let i=0;i<here.length&&me===deckJob&&ctx.session===s&&photos.room>.4;i+=16){await photos.load(here.slice(i,i+16),{strict:false});await new Promise(r=>setTimeout(r,30))}
  if(me===deckJob)await photos.download(refs,{go:()=>me===deckJob})}
 async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>console.warn('deck photos',e));if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
@@ -627,7 +627,7 @@ async function shareCard(ctx,c){if(!c)return;const shared=!!ctx.state.decks.find
    document.getElementById('modal').close('ok')})},readValues:()=>pick});
  if(!got)return;const name=ctx.state.decks.find(d=>d.id===c.deckId)?.name||'카드';
  if(got?.copy){try{await got.copy;ctx.toast('카드를 사진으로 복사했어요.')}catch(e){console.warn(e);try{saveBlob(await got.blob,name);ctx.toast('사진 복사가 안 돼서 파일로 저장했어요.')}catch(err){ctx.toast('사진을 만들지 못했어요. ('+(err?.name||err?.message||'오류')+')')}}return}
- if(got==='img-file'){try{saveBlob(await cardImageBlob(await photos.fill(ctx.state,cardRefs(c)),c,{title:deckName}),name);ctx.toast('사진으로 저장했어요.')}catch(e){console.warn(e);ctx.toast('사진을 만들지 못했어요. ('+(e?.name||e?.message||'오류')+')')}return}
+ if(got==='img-file'){try{saveBlob(await cardImageBlob(await photos.fill(ctx.state,cardRefs(c)),c,{title:deckName}),name);ctx.toast('사진으로 저장했어요.')}catch(e){console.warn(e);ctx.toast(e?.missing?e.message:'사진을 만들지 못했어요. ('+(e?.name||e?.message||'오류')+')')}return}
  if(got==='ai'){ctx.toast(await copyText(cardForAI(ctx.state,c))?'문제·정답·해설을 복사했어요.':'복사하지 못했어요.')}
  else if(got==='json-copy'){ctx.toast(await copyText(JSON.stringify(exportFile([{name,cards:exportCards(await photos.fill(ctx.state,cardRefs(c)),[c.id])}]),null,2))?'JSON을 복사했어요.':'복사하지 못했어요.')}
  else if(got==='json-file'){downloadJSON(exportFile([{name,cards:exportCards(await photos.fill(ctx.state,cardRefs(c)),[c.id])}]),name+' 카드');ctx.toast('JSON 파일로 저장했어요.')}}
