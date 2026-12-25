@@ -113,7 +113,7 @@ test('선택 승부 상대: 배틀을 시작할 수 있고, 도구·기술·그�
     const battle = createBattle(db, { kind: 'trainer', regionState: { party: [createMon(db, '387', 50)] }, enemyTrainer: t });
     expect(teamOf({ party: battle.enemySide.team }), at).toBe(teamOf(t));
   }
-  expect(seen.size).toBe(237);
+  expect(seen.size).toBe(232);
   expect(lines.filter((x) => !x)).toEqual([]);
   expect(lines.filter((x, i) => lines.indexOf(x) !== i)).toEqual([]);
   const told = new Set(db.story.stages.flatMap((s) => (s.trainers || []).flatMap((t) => [t.intro, t.outro, t.rematchLineKo])));
@@ -174,20 +174,20 @@ test('이겨도 이야기는 그대로: id로 남고, 다시 겨룰 수 있고, 
   const count = (state) => T.waitingTrainers(db, state, { stage: stage(id) }).length;
   const was = JSON.stringify([rs.stageProgress, rs.completedStages, rs.metTrainers]);
   const now = story.getStageProgressSummary(db, rs);
-  expect(journeyGuide(db, rs, now)).toContain('트레이너 2/6');
+  expect(journeyGuide(db, rs, now)).toContain('트레이너 2/3');
   expect(journeyGuide(db, rs, now)).not.toContain('아직 만나지 않은');
   const [first] = T.waitingTrainers(db, rs, { stage: stage(id) });
-  expect(count(rs)).toBe(9);
+  expect(count(rs)).toBe(4);
   const res = win(rs, T.meetOptions(db, rs, first.trainer, first.place));
   expect(res).toMatchObject({ ok: true, rematch: true, stageCompleted: false });
   expect(rs.trainerWins).toEqual({ [first.trainer.id]: 0 });
   expect(JSON.stringify([rs.stageProgress, rs.completedStages, rs.metTrainers])).toBe(was);
   expect(rs.repelRemaining).toBe(1); // the spray lasts for so many trainers, whoever they are
-  expect(count(rs)).toBe(8);
+  expect(count(rs)).toBe(3);
   expect(ids(T.beatenTrainers(db, rs, { stage: stage(id) }))).toEqual([first.trainer.id]);
 
   const cleared = normalizeRegionState({ ...save(id), trainerWins: rs.trainerWins });
-  expect(journeyGuide(db, cleared, story.getStageProgressSummary(db, cleared))).toContain('이 길에 아직 만나지 않은 트레이너가 8명 있어요');
+  expect(journeyGuide(db, cleared, story.getStageProgressSummary(db, cleared))).toContain('이 길에 아직 만나지 않은 트레이너가 3명 있어요');
   for (const { t } of extras) T.recordTrainerWin(cleared, t);
   expect(journeyGuide(db, cleared, story.getStageProgressSummary(db, cleared))).not.toContain('만나지 않은');
   // A pair is two people of the original.
@@ -339,16 +339,16 @@ test('포켓몬리그 다시 도전: 다섯 번 연속, 하드마운틴 뒤에�
 test('스피드 모드: 선택 승부를 이어 싸워도 이야기 순번은 그대로다', async () => {
   const id = 'ch05_route_206_207';
   const rs = save(id, { completedStages: before(id), stageProgress: { dialogueIdx: 100, trainerIdx: 2, wildSteps: 0, wildNeed: 3 }, metTrainers: { [id]: [0, 1] } });
-  const t = extra('cyclist_megan');
+  const t = extra('hiker_theodore');
   const opts = T.meetOptions(db, rs, t, stage(id));
   const battle = createBattle(db, { ...opts, regionState: rs });
   battle.meet = opts.meet;
   let points = 1;
-  for (let i = 0; i < 20 && rs.trainerWins.cyclist_megan == null; i += 1) {
+  for (let i = 0; i < 20 && rs.trainerWins.hiker_theodore == null; i += 1) {
     points = 1;
     await runSpeedMode(db, rs, { points: { balance: () => points, spend: (n) => { points -= n; return true; } } }, { budget: 1, world: db.world });
   }
-  expect(rs.trainerWins).toEqual({ cyclist_megan: 0 });
+  expect(rs.trainerWins).toEqual({ hiker_theodore: 0 });
   expect(rs.stageProgress.trainerIdx).toBe(2);
 });
 
@@ -397,7 +397,7 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   const rs = save(id, { completedStages: before(id), stageProgress: { dialogueIdx: 100, trainerIdx: 0, wildSteps: 0, wildNeed: 0 }, metTrainers: {} });
   await mountGame(page, rs, { speed: true });
   await expect(more(page)).toHaveCount(0); // one button for everybody on the road
-  await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 15명 남음$/);
+  await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 7명 남음$/);
   const box = await adventure(page).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(40);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
@@ -412,23 +412,23 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   await dice(page, 0.9, 0.1, 0.5);
   await adventure(page).click();
   await closeResult(page);
-  await expect(adventure(page)).toContainText('트레이너 14명 남음');
+  await expect(adventure(page)).toContainText('트레이너 6명 남음');
   const won = await state(page);
-  expect(won.trainerWins).toEqual({ cyclist_megan: 0 });
+  expect(won.trainerWins).toEqual({ hiker_theodore: 0 });
   expect(won.stageProgress.trainerIdx).toBe(0);
   // Nobody asks for another battle by themselves.
   await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(0);
   await roll(page, 0.2);
   await openPlace(page, 'vs-seeker');
   await expect(seekWindow(page).locator('[data-pk-mark="ready"]')).toHaveCount(1);
-  await expect(seekWindow(page).locator('[data-pk-mark="new"]:enabled')).toHaveCount(8);
-  await expect(seekWindow(page).locator('[data-pk-mark="new"]:disabled')).toHaveCount(6); // the story's own, further down the road
+  await expect(seekWindow(page).locator('[data-pk-mark="new"]:enabled')).toHaveCount(3);
+  await expect(seekWindow(page).locator('[data-pk-mark="new"]:disabled')).toHaveCount(3); // the story's own, further down the road
   await seekWindow(page).locator('[data-pk-close], .pk-modal-close').first().click();
-  await page.locator('[data-pk-trainer-idx="cyclist_megan"]').click();
+  await page.locator('[data-pk-trainer-idx="hiker_theodore"]').click();
   await closeResult(page);
   await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(0);
   expect((await state(page)).seeker.ready).toEqual([]);
-  await expect(adventure(page)).toContainText('트레이너 14명 남음');
+  await expect(adventure(page)).toContainText('트레이너 6명 남음');
   expect(errors).toEqual([]);
 });
 
@@ -526,7 +526,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
   test(`화면: 배틀서처 창과 길의 단추가 폭에 맞는다 (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const id = 'ch05_route_206_207';
-    await mountGame(page, save(id, { trainerWins: { cyclist_megan: 0 } }));
+    await mountGame(page, save(id, { trainerWins: { hiker_theodore: 0 } }));
     const shot = (name) => (process.env.PK_SHOTS_DIR ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/seeker-${name}-${width}.png` }) : null);
     let n = 0;
     await page.evaluate(() => { let i = 0; Math.random = () => ((i += 1) % 2 ? 0.2 : 0.8); });

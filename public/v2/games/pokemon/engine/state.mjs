@@ -344,8 +344,9 @@ export function hasNationalDex(rs, devMode = false) {
  * in front of its door, and Route 205 is a road of the story. No Pokémon Center inside enemy buildings and ruins.
  * 9 = People are introduced before they matter: many talks grew (`GROWN_TALKS`), and five places joined the story
  * (Wayward Cave, two homecomings, the inner Victory Road, what is left of Team Galactic).
+ * 10 = The Cycling Road is a place of its own with all eight cyclists; Routes 206 and 207 are the ground below it.
  */
-export const STORY_REV = 9;
+export const STORY_REV = 10;
 
 export const DEFAULT_RIVAL_NAME = '용식';
 
@@ -406,6 +407,8 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     leagueRun: null,
     // Who answered the Vs. Seeker here (engine/trainers.mjs)
     seeker: null,
+    // The place where the Dowsing Machine is switched on (engine/finds.mjs)
+    dowsing: null,
   };
 }
 
@@ -457,6 +460,7 @@ function migrateStoryLayout(merged, raw) {
     leaveIndoorCenters(merged);
   }
   if (rev < 9) fillStoryGaps(merged);
+  if (rev < 10) splitCyclingRoad(merged);
   // Jubilife's talk grew by the fisherman: a save already walking around the city stays there.
   const city = merged.stageId === 'ch02_jubilife' ? merged.stageProgress : merged.stageProgressMemo.ch02_jubilife;
   if (city?.rewardClaimed) city.dialogueIdx = 100;
@@ -687,6 +691,71 @@ function splitFloaroma(merged) {
   else if (!pr && !done(road) && done(works)) memo[road] = { dialogueIdx: 100 }; // the bridge is free: nobody to talk about it
 }
 
+/** The cyclists in the order they are met riding down, and the first three trainers Routes 206 and 207 used to have. */
+const CYCLISTS = ['cyclist_axel', 'cyclist_megan', 'cyclist_james', 'cyclist_nicole', 'cyclist_john', 'cyclist_ryan', 'cyclist_rachel', 'cyclist_kayla'];
+const OLD_206 = ['cyclist_john', 'cyclist_axel', 'cyclist_ryan'];
+
+/**
+ * Rev 10: three cyclists of `ch05_route_206_207` and the five met there by choice stand on `ch05_cycling_road`. Who had all three behind
+ * them (or was in the cave below) is past the road, and whoever is left on it can still be met by choice; anybody else rides on
+ * from the first cyclist not beaten yet. Beaten ones are remembered by id (`trainersStay`), so nobody pays twice.
+ */
+function splitCyclingRoad(merged) {
+  const [road, ground, cave] = ['ch05_cycling_road', 'ch05_route_206_207', 'ch05_wayward_cave'];
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const memo = merged.stageProgressMemo;
+  const done = (id) => merged.completedStages.includes(id);
+  const live = merged.stageId === ground;
+  const prog = live ? merged.stageProgress : memo[ground];
+  const beaten = done(ground) ? OLD_206.length : num(prog?.trainerIdx);
+  const past = beaten >= OLD_206.length || (!prog && (done(cave) || merged.stageId === cave || Boolean(memo[cave])));
+
+  for (const id of OLD_206.slice(0, beaten)) merged.trainerWins[id] ??= 0;
+  const met = merged.metTrainers[ground] || [];
+  delete merged.metTrainers[ground];
+  const below = met.filter((i) => i >= OLD_206.length).map((i) => i - OLD_206.length);
+  if (below.length) merged.metTrainers[ground] = below;
+  const onRoad = CYCLISTS.flatMap((id, i) => (merged.trainerWins[id] != null || met.some((k) => OLD_206[k] === id) ? [i] : []));
+  if (onRoad.length) merged.metTrainers[road] = onRoad;
+
+  const next = CYCLISTS.findIndex((id) => merged.trainerWins[id] == null);
+  if (past) {
+    if (!done(road)) merged.completedStages.push(road);
+    if (prog) Object.assign(prog, { dialogueIdx: 100, trainerIdx: Math.max(0, beaten - OLD_206.length, num(prog.trainerIdx) - OLD_206.length) });
+  } else if (prog) {
+    const here = { dialogueIdx: num(prog.dialogueIdx), trainerIdx: next };
+    if (live) {
+      merged.stageId = road;
+      merged.stageProgress = { ...createEmptyStageProgress(), ...here };
+    } else {
+      delete memo[ground];
+      memo[road] = here;
+    }
+  }
+
+  // A battle going on there: against the same person, counted in the same way.
+  const fight = live && !merged.activeBattle?.outcome && (merged.activeBattle?.stageId ?? ground) === ground ? merged.activeBattle : null;
+  if (!fight) return;
+  if (!past) fight.stageId = road;
+  if (fight.kind !== 'trainer') return;
+  const who = CYCLISTS.indexOf(fight.meet?.id || fight.enemyTrainer?.id || OLD_206[fight.trainerIdx]);
+  if (who < 0) {
+    if (Number.isInteger(fight.trainerIdx)) fight.trainerIdx = Math.max(0, fight.trainerIdx - OLD_206.length);
+    return;
+  }
+  if (!merged.metTrainers[road]?.includes(who)) merged.metTrainers[road] = [...(merged.metTrainers[road] || []), who].sort((a, b) => a - b);
+  if (past) {
+    fight.trainerIdx = null;
+    return;
+  }
+  fight.trainerIdx = who;
+  if (merged.trainerWins[CYCLISTS[who]] != null) return; // a rematch stays one
+  if (who === next) {
+    delete fight.meet;
+    delete fight.rematch;
+  } else Object.assign(fight, { rematch: true, meet: { id: CYCLISTS[who], tier: 0, first: true } });
+}
+
 /** Rev 8: these places have no Pokémon Center any more; the town around them has. */
 function leaveIndoorCenters(merged) {
   const town = {
@@ -716,7 +785,7 @@ function markPassedWays(merged) {
 const KEY_GIFTS = {
   'exp-share': 'ch01_sandgem_lab', 'town-map': 'ch02_jubilife', 'old-rod': 'ch02_jubilife', bicycle: 'ch04_galactic_eterna',
   'works-key': 'side_floaroma_meadow', 'vs-seeker': 'ch05_route_206_207', 'good-rod': 'ch06_route_209', 'super-rod': 'pg_fight_area',
-  'poke-radar': 'pg_rowan_lab',
+  'poke-radar': 'pg_rowan_lab', 'dowsing-machine': 'ch05_route_206_207',
 };
 
 function giveKeyItems(merged) {
@@ -931,6 +1000,7 @@ function mergeRegionState(regionId, raw) {
   merged.looksSeen = normalizeLooksSeen(raw.looksSeen);
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun);
   merged.seeker = normalizeSeeker(raw.seeker);
+  merged.dowsing = typeof raw.dowsing === 'string' && raw.dowsing ? raw.dowsing : null;
   // Before the ferry, the library occupied lines 4 onward of Iron Island's ending.
   const island = 'ch09_iron_island';
   const oldProgress = merged.stageId === island ? merged.stageProgress : merged.stageProgressMemo[island];

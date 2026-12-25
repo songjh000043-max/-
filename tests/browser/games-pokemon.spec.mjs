@@ -875,7 +875,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(page.locator('.game-host')).toContainText('이야기를 읽으면 이어서 싸워요');
   await expect(page.locator('#pointsChip b')).not.toHaveText('0 P');
   await expect.poll(async () => {
-    const answer = page.locator('.pk-ctrl-choices button').or(page.getByRole('button', { name: /^체육관 관장/ })).first();
+    const answer = page.locator('.pk-ctrl-choices button').or(page.getByRole('button', { name: /^체육관$/ })).first();
     if (await answer.isVisible()) {
       await page.waitForTimeout(450); // taps in quick succession are held back on a fresh panel
       await answer.click({ timeout: 1000 }).catch(() => {});
@@ -1659,7 +1659,6 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   // Home: Mom stands there herself instead of the region map.
   await expect(page.locator('.pk-stage img[src*="johanna"]:visible')).toHaveCount(1);
   await expect(page.locator('.pk-speaker-tag')).toHaveText('엄마');
-  await expect(facility('map')).toBeVisible();
   await expect(facility('mom')).toContainText('내 집에서 쉬기');
   await expect(facility('center')).toHaveCount(0);
   await facility('mom').click();
@@ -1946,6 +1945,7 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
     const debug = window.__pkDebug;
     const save = debug.getState();
     save.regions.sinnoh.seeker = { place: road, ready: [debug.getDb().story.stages.find((s) => s.id === road).trainers[0].id] };
+    save.regions.sinnoh.dowsing = road; // hidden items turn up only while the machine is on
     await debug.setState(save);
   }, road);
   await expect(askers).toBeVisible();
@@ -2547,7 +2547,6 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   const skip = page.getByRole('button', { name: '이 장면 건너뛰기' });
   if (await skip.isVisible()) await skip.click();
   await expect(dialogue).toContainText('202번도로는 다 지나왔어요');
-  await expect(explore).toContainText('이 길은 다 지나왔어요');
   // Leave and come back: a plain revisit, no "클리어" anywhere on the road screen.
   await go('ch01_sandgem_lab', false);
   await expect(page.locator('.pk-ctrl-town, .pk-dialogue.is-story').first()).toBeVisible();
@@ -2556,7 +2555,7 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   if (await skip.isVisible()) await skip.click(); // the debug state resets the after-clear line index
   await expect(explore).toBeVisible();
   await expect(dialogue).not.toContainText('클리어');
-  await expect(explore).toContainText(/지금은 (아침|낮|밤)/);
+  await expect(explore).toHaveAttribute('data-pk-tip', /지금은 (아침|낮|밤)/);
   await expect(page.locator('.pk-journey')).not.toContainText('클리어');
   await expect(page.locator('.pk-controls-slot')).not.toContainText('클리어');
 });

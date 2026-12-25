@@ -20,7 +20,8 @@
   "ch04_eterna_forest": "ETERNA_FOREST",
   "ch04_eterna_gym": "ETERNA_CITY",
   "ch04_galactic_eterna": "ETERNA_CITY",
-  "ch05_route_206_207": "ROUTE_206",
+  "ch05_cycling_road": "ROUTE_206",
+  "ch05_route_206_207": "ROUTE_207",
   "ch05_hearthome_intro": "HEARTHOME_CITY",
   "ch05_hearthome_gym": "HEARTHOME_CITY",
   "ch06_route_209": "ROUTE_209",
@@ -2030,7 +2031,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch05_route_206_207",
-     "lockReasonKo": "진흙 비탈이 길을 막고 있어요. 자전거를 얻어 206번도로에서 내려오면 지나갈 수 있어요"
+     "lockReasonKo": "진흙 비탈이 길을 막고 있어요. 자전거를 얻어 사이클링로드로 내려오면 지나갈 수 있어요"
     }
    }
   ],
@@ -2065,7 +2066,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch05_route_206_207",
-     "lockReasonKo": "진흙 비탈이 길을 막고 있어요. 자전거를 얻어 206번도로에서 내려오면 지나갈 수 있어요"
+     "lockReasonKo": "진흙 비탈이 길을 막고 있어요. 자전거를 얻어 사이클링로드로 내려오면 지나갈 수 있어요"
     }
    }
   ],
@@ -2186,26 +2187,14 @@
     }
    },
    {
-    "to": "ch05_wayward_cave",
-    "labelKo": "206번도로",
+    "to": "ch05_cycling_road",
+    "labelKo": "사이클링로드",
     "direction": "south",
     "kind": "route",
     "unlock": {
      "requireStageCleared": "ch04_galactic_eterna",
      "lockReasonKo": "갤럭시단 영원빌딩에 다녀오면 열려요"
-    },
-    "until": "ch05_wayward_cave"
-   },
-   {
-    "to": "ch05_route_206_207",
-    "labelKo": "206번도로",
-    "direction": "south",
-    "kind": "route",
-    "unlock": {
-     "requireStageCleared": "ch04_galactic_eterna",
-     "lockReasonKo": "갤럭시단 영원빌딩에 다녀오면 열려요"
-    },
-    "after": "ch05_wayward_cave"
+    }
    },
    {
     "to": "rt_route_211",
@@ -2243,12 +2232,12 @@
     "unlock": null
    }
   ],
-  "ch05_route_206_207": [
+  "ch05_cycling_road": [
    {
-    "to": "rt_mt_coronet_1f",
-    "labelKo": "천관산 1층",
-    "direction": "east",
-    "kind": "dungeon",
+    "to": "ch05_route_206_207",
+    "labelKo": "206번도로",
+    "direction": "south",
+    "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
@@ -2258,6 +2247,25 @@
     "labelKo": "영원시티",
     "direction": "north",
     "kind": "town",
+    "unlock": null
+   }
+  ],
+  "ch05_route_206_207": [
+   {
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
+    "direction": "east",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireStageCleared": "ch05_wayward_cave"
+    }
+   },
+   {
+    "to": "ch05_cycling_road",
+    "labelKo": "사이클링로드",
+    "direction": "north",
+    "kind": "route",
     "unlock": null
    },
    {
@@ -2272,7 +2280,7 @@
    {
     "to": "ch05_wayward_cave",
     "labelKo": "미혹의동굴",
-    "direction": "forward",
+    "direction": "north",
     "kind": "dungeon",
     "unlock": null
    }
@@ -3757,17 +3765,8 @@
    {
     "to": "ch05_route_206_207",
     "labelKo": "206번도로",
-    "direction": "back",
+    "direction": "south",
     "kind": "route",
-    "unlock": {
-     "requireCurrentCleared": true
-    }
-   },
-   {
-    "to": "ch04_eterna_gym",
-    "labelKo": "영원시티",
-    "direction": "north",
-    "kind": "town",
     "unlock": null
    }
   ],
@@ -5203,6 +5202,18 @@
     }
    ]
   },
+  "ch05_cycling_road": {
+   "field": [
+    {
+     "id": "route_206_f3",
+     "item": "burn-heal",
+     "qty": 1,
+     "labelKo": "사이클링로드",
+     "afterTrainerIdx": 4
+    }
+   ],
+   "hidden": []
+  },
   "ch05_route_206_207": {
    "field": [
     {
@@ -5220,39 +5231,32 @@
      "afterTrainerIdx": 0
     },
     {
-     "id": "route_206_f3",
-     "item": "burn-heal",
-     "qty": 1,
-     "labelKo": "206번도로",
-     "afterTrainerIdx": 1
-    },
-    {
      "id": "route_206_f4",
      "item": "super-repel",
      "qty": 1,
      "labelKo": "206번도로",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_207_f1",
      "item": "poke-ball",
      "qty": 1,
      "labelKo": "207번도로",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 1
     },
     {
      "id": "route_207_f2",
      "item": "revive",
      "qty": 1,
      "labelKo": "207번도로",
-     "afterTrainerIdx": 3
+     "afterTrainerIdx": 1
     },
     {
      "id": "route_207_f4",
      "item": "super-potion",
      "qty": 1,
      "labelKo": "207번도로",
-     "afterTrainerIdx": 4
+     "afterTrainerIdx": 2
     },
     {
      "id": "route_207_f3",
@@ -5263,7 +5267,7 @@
       "strength",
       "rock-climb"
      ],
-     "afterTrainerIdx": 4
+     "afterTrainerIdx": 2
     },
     {
      "id": "route_207_f5",
@@ -5274,7 +5278,7 @@
       "strength",
       "rock-climb"
      ],
-     "afterTrainerIdx": 5
+     "afterTrainerIdx": 2
     }
    ],
    "hidden": [

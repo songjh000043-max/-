@@ -98,7 +98,7 @@ import { createCloudSync } from './engine/cloud.mjs';
 import { payPoints } from './engine/points.mjs';
 import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
-import { countFinds } from './engine/finds.mjs';
+import { countFinds, dowsingAt } from './engine/finds.mjs';
 import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './engine/gifts.mjs';
 import { dayPart, setClockHour } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
@@ -410,7 +410,7 @@ export async function mount(host, api) {
     for (const where of new Set(items.map((it) => it.labelKo))) announceItems(items.filter((it) => it.labelKo === where), where ? `${where}에서 ` : '');
     if (adv?.hiddenItem) {
       const hid = adv.hiddenItem;
-      announce(gotItemLine(hid.nameKo, hid.qty, '다우징 반응! 숨은 도구 '), { item: hid.slug });
+      announce(gotItemLine(hid.nameKo, hid.qty, hid.quest ? '숨은 도구 ' : '다우징 반응! 숨은 도구 '), { item: hid.slug });
     }
   }
 
@@ -1547,6 +1547,7 @@ export async function mount(host, api) {
     renderControlsForCurrent(mode, {
       gates,
       collectibles: countFinds(world(), rs, stage.id, db),
+      dowsing: dowsingAt(world(), rs, stage.id),
       town: getTownForStage(world(), stage.id),
       routeCleared: cleared,
       onTravelGate: handleTravelGate,

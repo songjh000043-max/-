@@ -290,7 +290,6 @@ const FACILITY_META = {
   villa: { label: '별장', sub: '가구 · 손님' },
   ribbon_syndicate: { label: '리본신디케이트', sub: '리본 · 스파' },
   resort_pond: { label: '연못 낚시', sub: '낚시' },
-  map: { label: '타운맵', sub: '공중날기' },
 };
 
 /** Quarter turns of the ▶ on a travel button (the pixel cursor of the menus, `.pk-gate-arrow`). */
@@ -325,7 +324,6 @@ function openFacility(ctx, id) {
     return;
   }
   if (id === 'center' || id === 'shop') ctx.onCenter?.();
-  else if (id === 'map') (ctx.onOpenMap ? ctx.onOpenMap() : ctx.onOpenMenu?.('map'));
 }
 
 /** What is done outside, in this order. It opens out of `야외 활동`; everything else a feature adds is a house: `마을 시설`. */
@@ -496,8 +494,8 @@ function findsEntry(ctx) {
   const hiddenDone = Math.min(hiddenTotal, n(c.hiddenDone));
   const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
   return {
-    id: 'finds', label: '도구 찾기', note: `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`,
-    tip: `떨어진 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
+    id: 'finds', label: '도구 찾기', note: `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}${ctx.dowsing ? ' · 탐지 중' : ''}`,
+    tip: `떨어진 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}${ctx.dowsing ? ' · 다우징머신이 켜져 있어요' : ''}`,
     cls: `pk-road-collect${done ? ' is-done' : ''}`,
     data: { pkFacility: 'finds', pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
     onClick: () => openFacility(ctx, 'finds'),
@@ -566,7 +564,7 @@ function adventureAction(ctx) {
     label: '모험하기',
     note: ctx.searchSpotKo && !wildOff ? ctx.searchSpotKo : who,
     tip: ctx.noWild ? '트레이너를 만나요' : wildOff ? '스프레이를 뿌려서 트레이너만 만나요'
-      : left ? `야생 포켓몬이나 트레이너를 만나요 · ${who}` : '야생 포켓몬을 만나요',
+      : [left ? '야생 포켓몬이나 트레이너를 만나요' : '야생 포켓몬을 만나요', ctx.dayKo ? `지금은 ${ctx.dayKo}` : ''].filter(Boolean).join(' · '),
   };
 }
 

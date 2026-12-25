@@ -118,7 +118,7 @@ test('본편 배틀 사이 어디서든 걸어 나갔다가 돌아오면 다음 
   expect(GALACTIC).toHaveLength(15);
   for (const s of FIGHTS) {
     // The side the player came in by has been seen.
-    const from = w.gates[s.id].map((g) => g.to).filter((id) => !chain.includes(id) || id === ROAD);
+    const from = w.gates[s.id].map((g) => g.to).filter((id) => !chain.includes(id) || stage(id).storyAfter);
     const rs = save(s.id, s.id, { stageProgressMemo: Object.fromEntries(from.map((id) => [id, { ...READ }])) });
     const seen = [];
     until(rs, (m) => {

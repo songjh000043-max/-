@@ -77,7 +77,7 @@ test('한 번 주는 사람은 한 번만, 조건이 있는 사람은 조건을 
 test('입지호수 앞: 213번도로에 떨어진 룸키를 찾아 돌려주면 하양비드로를 준다', () => {
   const road = 'ch07_route_214_213';
   const beauty = person('valor_flute');
-  const rs = save([mon('387')], { hms: ['surf', 'rock-climb'] });
+  const rs = save([mon('387')], { hms: ['surf', 'rock-climb'], stageId: road, dowsing: road });
   expect(P.personState(rs, beauty)).toBe('wait');
   expect(P.meetGiver(rs, beauty)).toMatchObject({ ok: false, items: [], lineKo: beauty.waitKo });
   const found = [];

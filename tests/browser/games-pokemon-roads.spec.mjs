@@ -51,7 +51,7 @@ const AREAS = {
   ch01_rowan_intro: ['떡잎'], ch01_home_rest: ['떡잎'], ch01_home_farewell: ['떡잎'], ch01_lake_verity: ['진실호수'], ch01_starter_pick: ['201'], ch01_sandgem_lab: ['잔모래'], ch01_route_202: ['202'],
   ch02_jubilife: ['축복'], ch02_route_203: ['203'], ch02_oreburgh_city: ['무쇠'], ch02_oreburgh_mine: ['탄갱'], ch02_oreburgh_gym: ['무쇠'], ch03_jubilife_galactic: ['축복'],
   ch03_route_204: ['204'], ch03_floaroma_town: ['꽃향기'], ch03_windworks_gate: ['발전소'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205'],
-  ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_route_206_207: ['206', '207'],
+  ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_cycling_road: ['사이클링로드'], ch05_route_206_207: ['206', '207'],
   rt_mt_coronet_1f: ['천관산1층'], rt_route_208: ['208'], rt_route_211: ['211서'], rt_route_211_east: ['211동'], rt_route_212: ['212'],
   rt_route_219: ['219'], rt_route_220: ['220'], rt_route_221: ['221'],
   ch05_hearthome_intro: ['연고'], ch05_hearthome_gym: ['연고'], ch06_route_209: ['209'], ch06_solaceon_town: ['신수'], ev_spiritomb: ['209'], ch06_route_210_215: ['210', '215'],
@@ -69,7 +69,7 @@ const AREAS = {
   pg_oak_letter: ['잔모래'], pg_phione: ['220'], pg_shaymin: ['224'], pg_manaphy: ['230'], pg_azure_flute: ['봉신'], pg_giratina: ['귀혼동굴'],
   pg_oak_eterna: ['영원'], pg_regirock: ['228'], pg_regice: ['217'], pg_registeel: ['강철섬'],
 };
-const TOUCH = `떡잎-201 201-진실호수 떡잎-진실호수 201-잔모래 잔모래-202 202-축복 축복-203 203-무쇠 무쇠-탄갱 무쇠-207 206-207 206-영원 축복-204 204-꽃향기
+const TOUCH = `떡잎-201 201-진실호수 떡잎-진실호수 201-잔모래 잔모래-202 202-축복 축복-203 203-무쇠 무쇠-탄갱 무쇠-207 206-207 206-사이클링로드 사이클링로드-영원 축복-204 204-꽃향기
   꽃향기-꽃밭 꽃향기-205 205-발전소 205-영원의숲 205-영원 영원의숲-양옥집 영원의숲-영원 영원-211서 211서-천관산1층 천관산1층-211동 211동-봉신 207-천관산1층 천관산1층-208
   208-연고 천관산1층-216 천관산1층-천관산 천관산-창기둥 창기둥-깨어진세계 연고-209 연고-212 212-들판 209-신수 신수-210 210-215 210-봉신 215-장막 장막-214 장막-본부
   214-213 213-들판 들판-대습초원 213-입지호수 214-귀혼동굴 214-깨어진세계 213-222 입지호수-222 222-물가 물가-223 223-챔피언로드 챔피언로드-리그 챔피언로드-224 리그-224 축복-218
