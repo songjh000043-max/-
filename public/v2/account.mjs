@@ -77,8 +77,8 @@ export async function initAccount(ctx,hooks){
   // getAuth() makes a phone (only a phone) wait for Google's sign-in window page — another site's scripts and an iframe — before it says who is signed in, every time
   // the site is opened: seconds, or up to a minute on a bad line. It is asked for only when someone signs in (signInTools). The sign-in is kept in the same place as before.
   auth=a.initializeAuth(firebase,{persistence:[a.browserLocalPersistence]});fs=f.getFirestore(firebase);
-  const quick=makeReader({project:config.projectId,token:force=>auth.currentUser?.getIdToken(force)}),shape=v=>({exists:()=>v!==null,data:()=>v});let proven=false;
-  const ask=async(ref,mask,slow)=>{try{const v=await quick.get(ref.path,mask);proven=true;return shape(v)}catch(e){if(quotaHit(e)||e.code==='unavailable'&&(proven||e.message==='offline'))throw e;console.warn('quick read → SDK',e.message);return slow()}};
+  const quick=makeReader({project:config.projectId,token:force=>auth.currentUser?.getIdToken(force)}),shape=v=>({exists:()=>v!==null,data:()=>v});const WORKS='dc-fast-read';let proven=false;try{proven=!!localStorage.getItem(WORKS)}catch{} // it has worked on this device before: when it fails now it is the line, not the way of asking
+  const ask=async(ref,mask,slow)=>{try{const v=await quick.get(ref.path,mask);if(!proven){proven=true;try{localStorage.setItem(WORKS,'1')}catch{}}return shape(v)}catch(e){if(quotaHit(e)||e.code==='unavailable'&&(proven||e.message==='offline'))throw e;console.warn('quick read → SDK',e.message);return slow()}};
   api={...f,getDocFromServer:ref=>ask(ref,null,()=>f.getDocFromServer(ref)),getFields:(ref,mask)=>ask(ref,mask,()=>f.getDocFromServer(ref))}
  }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;hooks.bootError('계정 연결을 확인할 수 없습니다. 네트워크를 확인한 뒤 다시 연결하세요.');console.warn(e);return}
  let generation=0,active=null,timer=0,focusTimer=0;
@@ -183,7 +183,7 @@ export async function initAccount(ctx,hooks){
    photos.forget();let record=await ctx.read(key);if(record?.base?.manifest)remote.know(record.base.manifest); // where its photos are, from the last save this device took (photos.mjs)
    const oldLocal=await ctx.read('account:'+user.uid),hadLocal=!!record;
    if(!record){
-    const source=await remote.read();if(g!==generation)return;
+    let source=null;for(let n=0;!source;n++)try{source=await remote.read({onProgress:(live=>o=>{if(live())step('클라우드 최신 기록 받는 중',5+94*o.done/(o.total||1),{boot:'이 기기에서 처음이라 전체 기록을 받아오고 있어요.'})})(()=>g===generation)})}catch(e){if(g!==generation)return;if(n>=3||!transient(e)||!navigator.onLine)throw e;step('다시 연결하는 중',2);await new Promise(r=>setTimeout(r,1000))}if(g!==generation)return;
     if(source.original!==null&&source.original!==undefined)await ctx.store('v2:legacy-original:'+user.uid,{payload:source.original,revision:source.revision});
     if(oldLocal)await ctx.store('v2:legacy-local-backup:'+user.uid,oldLocal);
     let initial=source.state||M.empty();
@@ -222,7 +222,7 @@ export async function initAccount(ctx,hooks){
     const m=await quiet(job('merge',()=>mergeDown(a,r,{since,to:99})));if(g!==generation)return r;step('다른 기기 기록과 합치는 중',100);
     return m.same?r:keep({state:m.state,base:baseOnly(m.remote),version:r.version+1,dirty:true})
    }
-   const why=e=>{const t=String(e?.message||e?.code||e||'');return t==='offline'?'인터넷 연결이 없어요.':t==='timeout'?'연결이 너무 느려 응답이 끊겼어요.':quotaHit(e)?'오늘 무료 사용량을 다 썼어요(오후 5시쯤 초기화).':t==='SYNC_CONFLICT'||t==='MERGE_UNAVAILABLE'?'두 기기의 기록을 자동으로 합치지 못했어요.':'오류: '+t};
+   const why=e=>{const t=String(e?.message||e?.code||e||'');return t==='offline'?'인터넷 연결이 없어요.':t==='timeout'?'연결이 너무 느려 응답이 끊겼어요.':/^network|failed to fetch|load failed/i.test(t)?'인터넷이 잠깐 끊긴 것 같아요. 연결되면 저절로 이어서 받아요.':quotaHit(e)?'오늘 무료 사용량을 다 썼어요(오후 5시쯤 초기화).':t==='SYNC_CONFLICT'||t==='MERGE_UNAVAILABLE'?'두 기기의 기록을 자동으로 합치지 못했어요.':'오류: '+t};
    // The question answers itself when it can: the page is looked at again, the internet is back, or 12 s passed (a refused or broken save is not asked again and again)
    const bootChoice=(reason,again)=>new Promise(res=>{const box=document.querySelector('#main .boot-state');if(!box){res('local');return}
     box.querySelector('.boot-choice')?.remove();box.insertAdjacentHTML('beforeend','<div class="boot-choice"><p class="boot-err">최신 기록을 받지 못했어요 · '+esc(reason)+'</p><div class="boot-actions"><button type="button" class="primary" data-boot="retry">다시 시도</button><button type="button" data-boot="local">이 기기 기록으로 열기</button></div><p class="small muted">이 기기 기록으로 열어도 연결되면 자동으로 최신 기록을 받아요.</p></div>');
@@ -232,7 +232,7 @@ export async function initAccount(ctx,hooks){
    for(let tries=0;;tries++){
     try{record=await bootSync(record);break}
     catch(e){if(g!==generation)return;console.warn('boot sync',e);
-     if(tries<2&&navigator.onLine&&!quotaHit(e)){step('다시 연결하는 중',2,{boot:'연결이 끊겨 다시 받아오고 있어요.'});await new Promise(r=>setTimeout(r,500));if(g!==generation)return;continue}
+     if(tries<(e?.code==='unavailable'?0:2)&&navigator.onLine&&!quotaHit(e)){step('다시 연결하는 중',2,{boot:'연결이 끊겨 다시 받아오고 있어요.'});await new Promise(r=>setTimeout(r,500));if(g!==generation)return;continue}
      const c=await bootChoice(why(e),transient(e)||/^(offline|timeout)$/.test(e?.message||''));if(g!==generation)return;if(c==='retry'){tries=-1;continue}break}
    }
    if(g!==generation)return;

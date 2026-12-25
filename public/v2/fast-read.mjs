@@ -9,7 +9,7 @@ const value=v=>{if(!v||typeof v!=='object')return null;
  if('mapValue' in v)return fields(v.mapValue.fields);if('arrayValue' in v)return(v.arrayValue.values||[]).map(value);if('timestampValue' in v)return v.timestampValue;return null};
 export const fields=f=>{const o={};for(const k in f||{})Object.defineProperty(o,k,{value:value(f[k]),enumerable:true,writable:true,configurable:true});return o};
 const fail=(message,code)=>Object.assign(Error(message),{code}),pause=ms=>new Promise(r=>setTimeout(r,ms));
-export function makeReader({project,token,host='https://firestore.googleapis.com',request=(...a)=>fetch(...a),page=typeof document==='undefined'?null:document,net=typeof navigator==='undefined'?null:navigator,win=typeof window==='undefined'?null:window,lanes=6,group=8,stall=9000,tries=5,waits=[250,700,1500,3000]}={}){
+export function makeReader({project,token,host='https://firestore.googleapis.com',request=(...a)=>fetch(...a),page=typeof document==='undefined'?null:document,net=typeof navigator==='undefined'?null:navigator,win=typeof window==='undefined'?null:window,lanes=6,group=8,stall=8000,tries=4,waits=[250,700,1500]}={}){
  const root='projects/'+project+'/databases/(default)/documents/',url=host+'/v1/projects/'+project+'/databases/(default)/documents:batchGet';
  const queue=[],flying=new Set();let soon=0,busy=0,hiddenAt=0;
  // the same document asked for twice at the same moment is one read
