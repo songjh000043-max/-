@@ -50,6 +50,8 @@ ${R} [data-pk-line="5"] { --y: 144; width: calc(var(--u) * 228); }
 ${R} [data-pk-line="6"] { --y: 160; width: calc(var(--u) * 228); }
 ${R} .pk-tcx-hero { position: absolute; left: calc(var(--u) * 182); top: calc(var(--u) * 55); width: calc(var(--u) * 36); height: calc(var(--u) * 66); }
 ${R} .pk-tcx-hero.is-female { left: calc(var(--u) * 186); width: calc(var(--u) * 28); }
+/* The battle picture (80×80), for a region without a picture of its own for the card: on the same feet */
+${R} .pk-tcx-hero.is-battle { left: calc(var(--u) * 160); top: calc(var(--u) * 42); width: calc(var(--u) * 80); height: calc(var(--u) * 80); }
 
 /* Badge case */
 ${R} .pk-badge-case { position: relative; width: calc(var(--u) * 256); height: calc(var(--u) * 192); }
@@ -117,7 +119,8 @@ ${R} .pk-tcx-hof-party > div { display: flex; align-items: center; gap: 4px; min
 ${R} .pk-tcx-hof-party img { flex: none; }
 ${R} .pk-tcx-hof-party span { min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
 
-@media (max-width: 559px) {
+/* By the window it is in: the pane beside a study card is narrow in a wide browser */
+@container pk-modal (max-width: 529px) {
   ${R} .pk-tcx { --u: 1px; font-size: 11px; }
   ${R} .pk-tcx-line { letter-spacing: -0.2px; }
   ${R} .pk-tcx-line.is-long span { display: none; }

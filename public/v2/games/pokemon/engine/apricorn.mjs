@@ -183,8 +183,8 @@ export function craftBlock(rs, color, qty, db = null) {
   const n = Math.floor(Number(qty) || 0);
   if (!kind || n < 1) return '규토리를 골라 주세요.';
   if (!kurtOpen(db, rs)) return '강집은 지금 볼을 만들 겨를이 없어요.';
-  if (apricornState(rs).box[color] < n) return `${nameOfColor(db, color)}가 모자라요.`;
-  return (rs.bag?.[kind.ball] || 0) + n > BAG_MAX && rs.devMode !== true ? `${db?.items?.[kind.ball]?.nameKo || '볼'}은 ${BAG_MAX}개까지만 가질 수 있어요.` : '';
+  if (apricornState(rs).box[color] < n) return `${withJosa(nameOfColor(db, color), '이', '가')} 모자라요.`;
+  return (rs.bag?.[kind.ball] || 0) + n > BAG_MAX && rs.devMode !== true ? `${withJosa(db?.items?.[kind.ball]?.nameKo || '볼', '은', '는')} ${BAG_MAX}개까지만 가질 수 있어요.` : '';
 }
 
 /** `qty` apricorns become as many balls, at once and for no money. Points are the caller's: `craftBlock`, pay, then this. */
@@ -281,7 +281,7 @@ export function addToBlender(db, rs, color) {
   const b = s.blender;
   if (!b) return { ok: false, reason: '규셰이커가 없어요.' };
   if (b.colors.length >= JUICE_MAX) return { ok: false, reason: '규토리는 더 이상 들어갈 수 없어요.' };
-  if (!(s.box[color] > 0)) return { ok: false, reason: `${nameOfColor(db, color)}가 없어요.` };
+  if (!(s.box[color] > 0)) return { ok: false, reason: `${withJosa(nameOfColor(db, color), '이', '가')} 없어요.` };
   s.box[color] -= 1;
   b.colors.push(color);
   Object.assign(b, { turnsLeft: JUICE_TURNS, extraTurns: 0, servings: 0 });

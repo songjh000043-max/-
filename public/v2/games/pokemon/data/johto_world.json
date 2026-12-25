@@ -325,7 +325,7 @@
    "hasCenter": true,
    "facilities": [
     "center",
-    "move_tutor"
+    "move_tutor","move_deleter"
    ],
    "stageIds": [
     "jh09_blackthorn_city",

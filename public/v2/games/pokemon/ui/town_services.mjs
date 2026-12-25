@@ -1,6 +1,6 @@
 /** The houses and shops of the region's facilities file (engine/town_services.mjs): one counter each, all in the windows the other facilities use. */
 import {
-  bargainBought, bargainPrice, buyAt, buyBargain, cornerPrizes, cutHair, facilitiesOf, fillLine, finishQuiz, floorStock, friendLead, friendLine,
+  bargainBought, bargainPrice, buyAt, buyBargain, cornerPrizes, cutHair, facilitiesOf, fillLine, finishQuiz, floorStock, forgetBlock, forgetMove, friendLead, friendLine,
   giveItem, hairDone, heldOf, houseGift, houseLines, loadFacilities, nameBlock, quizDone, takePrize,
 } from '../engine/town_services.mjs';
 import { coinsOf, hasCoinCase, prizesOf } from '../engine/game_corner.mjs';
@@ -479,7 +479,65 @@ export function createTownServicesFeature(ctx) {
     shell.open();
   }
 
-  const KINDS = { talk: openTalk, radio: openTalk, shop: openShop, name: openNames, friend: openFriend, remind: openRemind };
+  /** The move deleter: one Pokémon, one of its moves, and asked once more before it is gone. */
+  function openForget(house) {
+    const rs = ctx.rs();
+    const shell = counter({ name: 'town-house', title: house.title, who: house.who, money: false });
+    shell.panel.dataset.pkHouse = house.id;
+    const back = (label, onClick) => el('div', { className: 'pk-fx-acts' }, [ptButton(label, { dataset: { pkService: 'back' }, onClick })]);
+    const party = () => shell.show(facilityPartyPicker(db, rs, {
+      check: (mon) => ({ ok: !forgetBlock(mon), label: forgetBlock(mon) || `기술 ${mon.moves.length}개` }),
+      onPick: moves,
+    }));
+    const askParty = () => { shell.say(house.say.ask); party(); };
+    function moves(idx) {
+      shell.say(house.say.move);
+      const pane = shopPane({
+        label: '잊을 기술', single: true, verb: '잊게 한다', price: () => '',
+        onTrade: (entry, _qty, _total, done) => { done(true); sure(idx, entry.key); },
+      });
+      pane.set(rs.party[idx].moves.map(({ slug }) => {
+        const move = db.moves[slug];
+        return {
+          key: slug, icon: () => discIcon(move.type), name: move.nameKo, unit: 0, count: () => 0, max: () => 1,
+          badges: () => [ptType(db, move.type), ptCategory(move.category)],
+          meta: () => `위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}`,
+          text: String(move.descKo || '').split(' | ')[1] || '', data: { pkForgetMove: slug }, btnData: { pkForgetGo: slug },
+        };
+      }));
+      shell.show(pane.node, back('돌아간다', askParty));
+    }
+    function sure(idx, slug) {
+      const mon = rs.party[idx];
+      const move = db.moves[slug].nameKo;
+      shell.say(fill(house.say.sure, { move }));
+      shell.show(
+        el('div', { className: 'pk-svc-mon' }, [monSprite(db, mon, 'front', 80), el('strong', { text: `${monName(db, mon)} · ${move}` })]),
+        ptMenu('대답', [
+          ['예', {
+            dataset: { pkForget: 'yes' },
+            onClick: async () => {
+              const res = forgetMove(rs, idx, slug);
+              if (!res.ok) {
+                shell.notice(res.reason, true);
+                return;
+              }
+              saved(); // kept before it is told
+              await playLearn(shell.panel, db, mon, { forgot: slug });
+              if (!shell.backdrop.isConnected) return;
+              shell.say(fill(house.say.done, { move }));
+              party();
+            },
+          }],
+          ['아니오', { dataset: { pkForget: 'no' }, onClick: () => { shell.say(house.say.no); party(); } }],
+        ]),
+      );
+    }
+    shell.show(talk(shell, [...houseLines(data(), rs, house), house.say.ask], party));
+    shell.open();
+  }
+
+  const KINDS = { talk: openTalk, radio: openTalk, shop: openShop, name: openNames, friend: openFriend, remind: openRemind, forget: openForget };
 
   return {
     kind: 'townServices',

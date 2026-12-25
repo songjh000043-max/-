@@ -8,7 +8,7 @@ import { countFinds, inReach } from '../../public/v2/games/pokemon/engine/finds.
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { regionOf, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { dailyBoss, dailyBossOptions, recordDailyWin, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
+import { canStartLeague, dailyBoss, dailyBossOptions, leagueOptions, leagueRoom, recordDailyWin, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import { gameData, openGame, patchState, readState } from './games-kit.mjs';
 
@@ -45,6 +45,27 @@ function step(rs, cover, log) {
       story.settleChoice(db, rs, on.find((c) => c.set?.value === cover) || on.find((c) => !c.set));
     }
     return story.advanceStage(db, rs, null, { world });
+  }
+  if (summary.waiting && stage.id === 'jpg_league_rematch') {
+    // Neither the lines nor four rooms of five are enough: the whole League with its stronger teams.
+    const { league } = db.rematches;
+    expect([story.advanceStage(db, rs, null, { world }).ok, canStartLeague(rs, db), log.mons]).toEqual([false, true, undefined]);
+    log.mons = [];
+    rs.leagueRun = { step: 0 };
+    while (rs.leagueRun) {
+      expect(rs.completedStages, `${rs.leagueRun.step}`).not.toContain(stage.id);
+      const room = leagueRoom(db, rs);
+      expect([room.trainer.party, room.trainer.healItems], room.trainer.id).toEqual([league[room.trainer.id].party, league[room.trainer.id].healItems]);
+      const battle = createBattle(db, { regionState: rs, ...leagueOptions(room) });
+      battle.meet = leagueOptions(room).meet;
+      log.mons.push([room.trainer.id, battle.enemySide.team.length]);
+      devWinBattle(db, battle, rs);
+      rs.activeBattle = null;
+      expect(story.settleBattleWin(db, rs, battle, { world }).ok, room.trainer.id).toBe(true);
+    }
+    expect(log.mons).toEqual(Object.keys(league).map((id) => [id, 6]));
+    expect([rs.stageId, rs.completedStages.at(-1), story.nextStoryHop(db, world, rs).goal.id]).toEqual([stage.id, stage.id, 'jpg_oak_silver']);
+    return { ok: true };
   }
   if (summary.waiting) {
     // The dojo: reading its lines is not enough, all eight leaders have to be beaten there.
@@ -112,7 +133,7 @@ for (const [starter, nameKo] of [['152', '치코리타'], ['155', '브케인'], 
       const early = (list) => (cover === '249' ? list : list.filter((id) => id !== 'jh02_route_30'));
       expect(walked.length).toBe(chain.length);
       expect(early(walked)).toEqual(early(chain));
-      expect([rs.starterKey, rs.johto.cover, rs.badges.length, rs.hms.length, rs.championCleared, rs.hallOfFame.length]).toEqual([starter, cover, 8, 8, true, 1]);
+      expect([rs.starterKey, rs.johto.cover, rs.badges.length, rs.hms.length, rs.championCleared, rs.hallOfFame.length]).toEqual([starter, cover, 8, 8, true, 2]);
       expect([rs.fieldMoves, Object.keys(rs.roamers).sort(), rs.johto.suicuneSeen.length]).toEqual([['headbutt'], ['243', '244'], 3]);
       expect(rs.rematch.phones.length).toBe(8);
       expect(log.partner).toBeGreaterThan(0);

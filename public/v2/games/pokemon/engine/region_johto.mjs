@@ -67,6 +67,9 @@ export function johtoLeadersCleared(db, rs) {
   return leaders.length > 0 && leaders.every((id) => Number(rs?.rematch?.wins?.[id]) > 0);
 }
 
+/** Lance beaten with his stronger team, so the four before him in the same challenge too (`onLeagueWin`). */
+export const johtoLeagueCleared = (_, rs) => Number(rs?.rematch?.wins?.champion_lance) > 0;
+
 /**
  * Every event of the Pokéathlon above its basic record (`rs.pokeathlon.records[event]`, best first or not).
  * False as long as the region has no events (`db.pokeathlon.events = [{ id, base, trophy }]`): a lower number is the better one where `trophy < base`.
@@ -80,13 +83,21 @@ export function athlonRecords(db, rs) {
   });
 }
 
-/** Conditions the data names (`config.leagueStrongerAfter`, `config.cardStars[].rule`). */
-const rules = Object.freeze({ johtoLeadersCleared, rematchAll: johtoLeadersCleared, athlonRecords });
+/** Conditions the data names (`config.leagueStrongerAfter`, `config.cardStars[].rule`, `stage.clearRule`). */
+const rules = Object.freeze({ johtoLeadersCleared, johtoLeagueCleared, rematchAll: johtoLeadersCleared, athlonRecords });
 
 /** Pictures for `assetOf` that `config.assets` does not list. */
 const assets = Object.freeze({
   headMale: 'ui/johto/head_male.png',
   headFemale: 'ui/johto/head_female.png',
+  frontMale: 'trainers/johto/player_male_front.png',
+  frontFemale: 'trainers/johto/player_female_front.png',
+  backMale: 'trainers/johto/player_male_back.png',
+  backFemale: 'trainers/johto/player_female_back.png',
+  cardMale: 'trainers/johto/player_male_front.png',
+  cardFemale: 'trainers/johto/player_female_front.png',
+  partnerMale: 'trainers/johto/player_female_front.png',
+  partnerFemale: 'trainers/johto/player_male_front.png',
   roam243: 'ui/johto/roam_raikou.png',
   roam244: 'ui/johto/roam_entei.png',
 });
@@ -117,7 +128,14 @@ export function normalizeRematch(raw) {
   };
 }
 
+/** The League taken on again is won. Only the stronger teams are written down: they are what the way to Mt. Silver asks for. */
+function onLeagueWin(rs, { champion, stronger }) {
+  if (!stronger) return;
+  const old = normalizeRematch(rs.rematch);
+  rs.rematch = { ...old, wins: { ...old.wins, [champion]: (old.wins[champion] || 0) + 1 } };
+}
+
 /** How often Red was beaten: once in the story, then whenever he was met again. */
 const redWins = (rs) => (rs?.completedStages?.includes('jpg_red') ? 1 : 0) + (Number(rs?.rematch?.wins?.trainer_red) || 0);
 
-export default Object.freeze({ choices, onClear, rules, assets, roam, redWins });
+export default Object.freeze({ choices, onClear, rules, assets, roam, redWins, onLeagueWin });

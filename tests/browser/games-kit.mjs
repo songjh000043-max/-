@@ -128,6 +128,21 @@ export async function openJohto(page, { key = 'dc-game:pokemon:johto-kit', isAdm
   return { errors, asked, at, region, reopen };
 }
 
+/** The game in the pane beside a study card, `width` pixels of a wide window (0 = the whole page again). */
+export const setPane = (page, width) => page.evaluate((w) => {
+  const host = document.querySelector('.game-host');
+  let pane = document.querySelector('.study-game-pane, .was-pane');
+  if (!pane) {
+    if (!w) return;
+    pane = document.createElement('div');
+    host.before(pane);
+    pane.append(host);
+  }
+  pane.className = w ? 'study-game-pane' : 'was-pane';
+  pane.style.cssText = w ? `position:fixed;top:84px;right:20px;width:${w}px;height:800px;animation:none` : '';
+  host.style.height = w ? '100%' : '';
+}, width);
+
 /** Pictures on screen that did not load. */
 export const brokenImages = (page) => page.evaluate(async () => {
   const all = [...document.querySelectorAll('.game-host img')].filter((i) => i.getAttribute('src'));

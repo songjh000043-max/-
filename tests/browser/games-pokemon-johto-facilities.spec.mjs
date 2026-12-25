@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import {
-  bargainBought, bargainPrice, buyBargain, cornerPrizes, cutHair, fillLine, floorStock, friendLine, gateOpen, houseGift, houseLines, takePrize,
+  bargainBought, bargainPrice, buyBargain, cornerPrizes, cutHair, fillLine, floorStock, forgetBlock, forgetMove, friendLine, gateOpen, houseGift, houseLines, takePrize,
 } from '../../public/v2/games/pokemon/engine/town_services.mjs';
 import { withJosa } from '../../public/v2/games/pokemon/engine/josa.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
@@ -175,10 +175,10 @@ async function hearOut(page) {
   while (await next.count()) await next.click();
 }
 
-test('열두 시설 전수: 맡은 아홉 곳에 버튼이 하나씩 있고 창이 열린다. 넘긴 세 곳에는 겹치는 버튼이 없다', async ({ page }) => {
+test('열두 시설 전수: 맡은 곳마다 버튼이 하나씩 있고 창이 열린다. 넘긴 세 곳에는 겹치는 버튼이 없다', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const own = ['charcoal', 'radio_tower', 'bike', 'name_rater', 'friend_check', 'dance', 'dowsing', 'fishing_guru', 'pharmacy', 'souvenir', 'move_tutor'];
+  const own = ['charcoal', 'radio_tower', 'bike', 'name_rater', 'friend_check', 'dance', 'dowsing', 'fishing_guru', 'pharmacy', 'souvenir', 'move_tutor', 'move_deleter'];
   await openJohto(page, atTown('azalea'));
   for (const town of [...new Set(data.houses.map((h) => h.town)), 'blackthorn', 'frontier']) {
     await patchState(page, (save, rs) => { save.regions.johto = rs; }, atTown(town, { bag: { bicycle: 1, 'good-rod': 1 } }));
@@ -233,6 +233,53 @@ test('검은먹시티 기술마니아: 하트비늘 한 장에 기술 하나, �
   await expect.poll(() => mon(0)).toEqual([before[0], second, before[2], before[3]]);
   expect((await region(page)).bag['heart-scale']).toBeUndefined();
   await expect(page.locator('[data-pk-house="move_tutor"]')).toBeVisible();
+});
+
+test('깜빡아저씨: 비전기술도 잊고, 마지막 한 기술과 알은 건드리지 않는다', () => {
+  const rs = saveAt('jh09_blackthorn_city', { party: [['157', 40], ['152', 5, { isEgg: true }]] });
+  const [mon] = rs.party;
+  mon.moves = ['cut', 'surf', 'tackle'].map((slug) => ({ slug, pp: 5, maxPp: 5 }));
+  expect(forgetMove(rs, 0, 'ember')).toMatchObject({ ok: false });
+  expect(forgetMove(Object.assign(rs, { activeBattle: { outcome: null } }), 0, 'cut').ok).toBe(false);
+  rs.activeBattle = null;
+  expect([forgetMove(rs, 0, 'cut').ok, forgetMove(rs, 0, 'surf').ok]).toEqual([true, true]);
+  expect(mon.moves).toEqual([{ slug: 'tackle', pp: 5, maxPp: 5 }]);
+  expect([forgetBlock(mon), forgetMove(rs, 0, 'tackle').ok, mon.moves.length]).toEqual(['기술이 하나뿐이에요', false, 1]);
+  rs.party[1].isEgg = true;
+  expect([forgetBlock(rs.party[1]), forgetMove(rs, 1, 'tackle').ok]).toEqual(['알이에요', false]);
+});
+
+test('검은먹시티 깜빡아저씨: 고르고 한 번 더 답해야 잊는다. 기술이 하나면 고를 수 없다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openJohto(page, atTown('blackthorn', { party: [['157', 40], ['152', 30]] }));
+  await patchState(page, (save) => {
+    const { party } = save.regions.johto;
+    party[0].moves = ['surf', 'tackle'].map((slug) => ({ slug, pp: 5, maxPp: 5 }));
+    party[1].moves = party[1].moves.slice(0, 1);
+  });
+  const known = async () => (await region(page)).party.map((m) => m.moves.map((x) => x.slug));
+  const [, one] = await known();
+  await openPlace(page, 'move_deleter');
+  const win = page.locator('[data-pk-house="move_deleter"]');
+  await hearOut(page);
+  await expect(win.locator('[data-pk-fac-pick="1"]')).toBeDisabled();
+  await expect(win).toContainText('기술이 하나뿐이에요');
+  const ask = async () => {
+    await win.locator('[data-pk-fac-pick="0"]').click();
+    await win.locator('[data-pk-forget-move="surf"]').click();
+    await expectNoOverflow(page);
+    await win.locator('[data-pk-forget-go="surf"]').click();
+    await expect(win).toContainText('파도타기를 잊어도 괜찮은 거지?');
+    await expectNoOverflow(page);
+  };
+  await ask();
+  await win.locator('[data-pk-forget="no"]').click();
+  expect(await known()).toEqual([['surf', 'tackle'], one]);
+  await ask();
+  await win.locator('[data-pk-forget="yes"]').click();
+  await expect(win).toContainText('파도타기를 잊어버렸네!');
+  expect(await known()).toEqual([['tackle'], one]);
+  await expect(win.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
 });
 
 test('금빛시티: 백화점·지하통로·경품·퀴즈·이름 감정사', async ({ page }) => {

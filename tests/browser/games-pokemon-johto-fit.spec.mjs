@@ -1,9 +1,9 @@
 /** Johto's screens and facilities at every size: nothing past the edge of the page or of its window. */
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { openJohto, openPlace, patchState } from './games-kit.mjs';
+import { openJohto, openPlace, patchState, setPane } from './games-kit.mjs';
 
-const SIZES = [[1280, 800, 'light'], [1280, 800, 'dark'], [1180, 600, 'light'], [420, 800, 'light'], [390, 844, 'light'], [320, 640, 'light']];
+const SIZES = [[1280, 800, 'light'], [1280, 800, 'dark'], [1180, 600, 'light'], [420, 800, 'light'], [390, 844, 'light'], [320, 640, 'light'], [1440, 900, 'light', 420], [1440, 900, 'light', 320]];
 const SHOTS = process.env.PK_SHOTS_DIR || '';
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -14,7 +14,8 @@ const faults = (page) => page.evaluate(() => {
   if (root.scrollWidth > root.clientWidth) out.push(`page +${root.scrollWidth - root.clientWidth}`);
   const top = [...document.querySelectorAll('.game-host .pk-modal-backdrop .pk-modal')].at(-1) || document.querySelector('.game-host');
   const box = top.getBoundingClientRect();
-  if (box.left < -1 || box.right > root.clientWidth + 1) out.push(`window ${Math.round(box.left)}~${Math.round(box.right)}`);
+  const room = document.querySelector('.game-host').getBoundingClientRect();
+  if (box.left < room.left - 1 || box.right > room.right + 1) out.push(`window ${Math.round(box.left)}~${Math.round(box.right)}`);
   for (const body of [top, ...top.querySelectorAll('.pk-modal-body')]) if (body.scrollWidth > body.clientWidth + 1) out.push(`${body.className} scrolls +${body.scrollWidth - body.clientWidth}`);
   const scrolls = (n) => { for (let p = n.parentElement; p && p !== top; p = p.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return true; return false; };
   for (const n of top.querySelectorAll('button, input, p, strong, small, h3, table')) {
@@ -25,14 +26,16 @@ const faults = (page) => page.evaluate(() => {
 });
 async function fits(page, name) {
   const bad = [];
-  for (const [width, height, theme] of SIZES) {
+  for (const [width, height, theme, pane = 0] of SIZES) {
     await page.setViewportSize({ width, height });
+    await setPane(page, pane);
     await page.evaluate((t) => new Promise((done) => { document.documentElement.dataset.theme = t; requestAnimationFrame(() => requestAnimationFrame(done)); }), theme);
     const found = await faults(page);
-    if (found.length) bad.push(`${name} ${width}×${height} ${theme}: ${found.join(' / ')}`);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/fit-${name}-${width}x${height}-${theme}.png` });
+    if (found.length) bad.push(`${name} ${pane ? `옆창 ${pane}` : `${width}×${height}`} ${theme}: ${found.join(' / ')}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/fit-${name}-${width}x${height}-${theme}${pane || ''}.png` });
   }
-  expect(bad).toEqual([]);
+  await setPane(page, 0);
+  expect.soft(bad).toEqual([]);
   await page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });
 }
 const shut = async (page) => { while (await page.locator('.pk-modal-backdrop [data-pk-close]').count()) await page.locator('.pk-modal-backdrop [data-pk-close]').last().click(); };
@@ -162,6 +165,14 @@ test('도장·프런티어·아지트 함정과 생활 시설', async ({ page })
   await page.locator('[data-pk-fac-pick="0"]').click();
   await expect(page.locator('[data-pk-remind-go]')).toBeEnabled();
   await fits(page, 'move_tutor-moves');
+  await shut(page);
+  await openPlace(page, 'move_deleter');
+  await page.locator('[data-pk-service="next"]').click();
+  await page.locator('[data-pk-service="next"]').click();
+  await page.locator('[data-pk-fac-pick="0"]').click();
+  await fits(page, 'move_deleter-moves');
+  await page.locator('[data-pk-forget-go]').click();
+  await fits(page, 'move_deleter-sure');
   await at('jpg_battle_frontier', { frontier: { bp: 300 } });
   for (const id of ['frontier', 'bp_exchange', 'move_tutor']) {
     await look(page, id);

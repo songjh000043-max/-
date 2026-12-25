@@ -48,6 +48,7 @@ ${X} .pk-alph-word { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0 0 10
 ${X} .pk-alph-word > span { display: inline-flex; flex-wrap: wrap; }
 ${X} .pk-alph-word img { width: 26px; height: 32px; object-fit: contain; image-rendering: pixelated; }
 ${X} .pk-alph-turn { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-@media (max-width: 380px) { ${X} { --cell: 42px; } ${X} .pk-alph-wall { padding: 6px; } }
-@media (min-width: 700px) and (min-height: 800px) { ${X} { --cell: 64px; } }
+/* By the window, not the browser: the pane beside a study card is narrow in a wide one */
+@container pk-modal (max-width: 372px) { ${X} :is(.pk-alph-stack, .pk-alph-ghost) { --cell: 42px; } ${X} .pk-alph-wall { padding: 6px; } }
+@media (min-height: 800px) { @container pk-modal (min-width: 480px) { ${X} :is(.pk-alph-stack, .pk-alph-ghost) { --cell: 64px; } } }
 `;

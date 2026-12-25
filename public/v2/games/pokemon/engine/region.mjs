@@ -88,6 +88,20 @@ export const ownOf = (db) => ownById(regionOf(db).id);
 /** A picture of the region (`config.assets`), a path below `assets/`. Null = the region has none. */
 export const assetOf = (db, key) => configOf(db).assets?.[key] ?? ownOf(db).assets?.[key] ?? null;
 
+/** The player drawn: `front`, `back`, `head` (on the map), `card`, and `partner` = the childhood friend, the one who was not picked. */
+const PLAYER_ART = Object.freeze({
+  frontMale: 'trainers/player_male_front.png', frontFemale: 'trainers/player_female_front.png',
+  backMale: 'trainers/player_male_back.png', backFemale: 'trainers/player_female_back.png',
+  headMale: 'ui/map/head_male.png', headFemale: 'ui/map/head_female.png',
+  cardMale: 'ui/trainer_card/lucas.png', cardFemale: 'ui/trainer_card/dawn.png',
+  partnerMale: 'trainers/dawn_pt.png', partnerFemale: 'trainers/lucas_pt.png',
+});
+/** The region's own hero where it has one (`assetOf`). `gender` = the player's. */
+export function playerArt(db, gender, kind = 'front') {
+  const key = `${kind}${gender === 'female' ? 'Female' : 'Male'}`;
+  return assetOf(db, key) ?? PLAYER_ART[key];
+}
+
 /** Where roaming Pokémon run (`config.roam` on top of the region's own), null = they are simply met now and then. */
 export function roamOf(db) {
   const { roam } = ownOf(db);

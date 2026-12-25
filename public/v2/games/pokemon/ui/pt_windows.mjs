@@ -2,7 +2,7 @@
 // All stand on the slate floor with white boxes under blue head lines (pt_windows_style.mjs, parts from pt_kit.mjs).
 import { clockHour, dayPart, hourNow } from '../engine/clock.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { professorKo, regionIdOf, regionOf, textOf } from '../engine/region.mjs';
+import { playerArt, professorKo, regionIdOf, regionOf, textOf } from '../engine/region.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView } from './town_map.mjs';
 import {
@@ -351,7 +351,7 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
     allowClose: Boolean(onContinue),
     onClose: onContinue,
     bodyChildren: [
-      winSay(trainerImg(getPlayerGender(regionState) === 'female' ? 'female_front' : 'male_front', name, 80), [
+      winSay(trainerImg(playerArt(db, getPlayerGender(regionState)), name, 80), [
         el('strong', { className: 'pk-win-clear', text: `${textOf(db, 'clearKo')}!` }),
         el('p', { text: `축하해요, ${name} 챔피언! 함께 싸운 포켓몬들과 나란히 전당에 이름을 남겼어요.` }),
       ]),

@@ -4,7 +4,7 @@ import { coinsOf, hasCoinCase } from '../engine/game_corner.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { trainerNo } from '../engine/people.mjs';
-import { assetOf, configOf, hasFeature, regionOf, regionRule, regionShortKo, textOf } from '../engine/region.mjs';
+import { assetOf, configOf, hasFeature, playerArt, regionOf, regionRule, regionShortKo, textOf } from '../engine/region.mjs';
 import { resortSummary } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import {
@@ -99,7 +99,7 @@ function hallOfFame(db, regionState) {
           el('strong', { text: `${list.length - idx}회차 챔피언` }),
           el('span', { text: date }),
         ]),
-        el('div', { className: 'pk-tcx-hof-party' }, party.map((mon) => el('div', null, [
+        el('div', { className: 'pk-tcx-hof-party' }, party.filter((mon) => mon?.key || mon?.speciesKey).map((mon) => el('div', null, [
           monSprite(db, mon, 'box', 32),
           el('span', { text: `${monName(db, mon)} Lv.${mon.level || 1}` }),
         ]))),
@@ -142,6 +142,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
   const gender = getPlayerGender(regionState);
   const name = getPlayerName(regionState);
 
+  const hero = assetOf(db, `card_${gender}`) ?? playerArt(db, gender, 'card');
   const front = el('div', { className: 'pk-tcard' }, [
     makeImg(`ui/trainer_card/front_${starCount}.png`, `트레이너 카드, 별 ${starCount}개`, { cls: 'pk-tcx-art', pixel: true }),
     ...[
@@ -155,7 +156,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
     ].map(([label, value], i) => el('div', { className: `pk-tcx-line${i === 1 && value.length > 8 ? ' is-long' : ''}`, dataset: { pkLine: String(i) } }, [
       el('span', { text: label }), el('strong', { text: value }),
     ])),
-    makeImg(assetOf(db, `card_${gender}`) || `ui/trainer_card/${gender === 'female' ? 'dawn' : 'lucas'}.png`, name, { cls: `pk-tcx-hero is-${gender}`, pixel: true }),
+    makeImg(hero, name, { cls: `pk-tcx-hero is-${gender} ${hero.startsWith('trainers/') ? 'is-battle' : ''}`.trim(), pixel: true }),
   ]);
 
   const back = el('div', { className: 'pk-tcx-back' }, [

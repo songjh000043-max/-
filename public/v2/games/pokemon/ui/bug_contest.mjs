@@ -7,6 +7,7 @@ import { estimateMoveDamage, moveBlockReason } from '../engine/battle.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { payPoints } from '../engine/points.mjs';
+import { playerArt } from '../engine/region.mjs';
 import { fillLine, gateOpen } from '../engine/town_services.mjs';
 import { el, facilityShell, getItem, getSpecies, itemImg, makeImg, monName, monSprite } from './menus.mjs';
 import { getPlayerGender, getPlayerName, lvText } from './menu_kit.mjs';
@@ -310,7 +311,7 @@ export function createBugContestFeature(ctx) {
     }
     const [who, text] = walkText(cfg, rs, run);
     ctx.stageUI.showSpeaker({
-      sprite: who?.sprite || `trainers/johto/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`,
+      sprite: who?.sprite || playerArt(db, getPlayerGender(rs)),
       nameKo: who ? `${who.titleKo} ${who.nameKo}` : cfg?.placeKo || '', text, instant,
     });
     ctx.renderControls('custom', { node: walkNode(cfg, run) });

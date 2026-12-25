@@ -93,6 +93,25 @@ test('자료: 성도 파일은 성도에 들어갈 때 하나씩만 읽고, 신�
   expect(errors).toEqual([]);
 });
 
+test('주인공: 성도에서는 심향·금선, 소꿉친구는 고르지 않은 쪽이고 신오의 그림은 그대로다', async ({ page }) => {
+  const { errors, at } = await openJohto(page);
+  const hero = async (gender, id) => {
+    await at(id === 'johto' ? GOLDENROD : 'ch02_jubilife', { playerGender: gender }, id);
+    const head = await page.locator('.pk-town-player-head').getAttribute('src');
+    await page.evaluate(() => window.__pkDebug.openMenu('cards'));
+    const card = await page.locator('.pk-tcx-hero').getAttribute('src');
+    const partner = await page.evaluate(async (g) => (await import('/v2/games/pokemon/engine/story.mjs')).resolveStorySprite('{assistantSprite}', { playerGender: g }), gender);
+    expect(await brokenImages(page)).toEqual([]);
+    await page.locator('[data-pk-close]').click();
+    return [head, card, partner].map((x) => x.split('/assets/').at(-1).split('?')[0]);
+  };
+  expect(await hero('female', 'johto')).toEqual(['ui/johto/head_female.png', 'trainers/johto/player_female_front.png', 'trainers/johto/player_male_front.png']);
+  expect(await hero('male', 'johto')).toEqual(['ui/johto/head_male.png', 'trainers/johto/player_male_front.png', 'trainers/johto/player_female_front.png']);
+  expect(await hero('female', 'sinnoh')).toEqual(['ui/map/head_female.png', 'ui/trainer_card/dawn.png', 'trainers/lucas_pt.png']);
+  expect(await hero('male', 'sinnoh')).toEqual(['ui/map/head_male.png', 'ui/trainer_card/lucas.png', 'trainers/dawn_pt.png']);
+  expect(errors).toEqual([]);
+});
+
 /* ------------------------------------------------------------------ any day */
 
 const WEEK = Array.from({ length: 7 }, (_, i) => new Date(2026, 11, 21 + i, 12).getTime());

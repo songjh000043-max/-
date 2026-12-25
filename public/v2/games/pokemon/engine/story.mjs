@@ -40,8 +40,8 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
-import { isBeaten, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
-import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
+import { isBeaten, isLeagueStronger, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, playerArt, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
 import { shakeAny } from './headbutt.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
 import { chosenSpot, drawWild, wildPool, wildSpots } from './wild.mjs';
@@ -1241,10 +1241,10 @@ const STORY_NAME_RE = new RegExp('\\{(player|assistant|starter|rivalStarter|riva
 
 export function resolveStorySprite(sprite, regionState) {
   if (sprite === '{playerSprite}') {
-    return isFemalePlayer(regionState) ? 'trainers/player_female_front.png' : 'trainers/player_male_front.png';
+    return playerArt(null, isFemalePlayer(regionState) ? 'female' : 'male');
   }
   if (sprite === '{assistantSprite}') {
-    return isFemalePlayer(regionState) ? 'trainers/lucas_pt.png' : 'trainers/dawn_pt.png';
+    return playerArt(null, isFemalePlayer(regionState) ? 'female' : 'male', 'partner');
   }
   return sprite;
 }
@@ -1523,7 +1523,9 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
     else {
       rs.leagueRun = null;
       addBagItem(rs, LEAGUE_PRIZE, 1);
-      res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }] };
+      ownOf(db).onLeagueWin?.(rs, { champion: battle.enemyTrainer.id, stronger: isLeagueStronger(rs, db) });
+      const settled = settleRuleStages(db, rs, opts.world) || emptyUnlocked(); // a stage that waited for this win
+      res.unlocked = { ...settled, hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }, ...settled.rewards] };
     }
   } else if (meet.daily) {
     recordDailyWin(rs, meet.daily);
@@ -1974,7 +1976,7 @@ export function completeHallOfFame(db, regionState) {
     playerName: regionState.playerName || '트레이너',
     badges: Array.isArray(regionState.badges) ? regionState.badges.length : 0,
     battlesWon: regionState.battlesWon || 0,
-    party: (regionState.party || []).map((m) => ({
+    party: (regionState.party || []).filter((m) => !m.isEgg).map((m) => ({ // an Egg fought in no battle and has no species to show yet
       uid: m.uid,
       key: m.key,
       nickname: m.nickname,

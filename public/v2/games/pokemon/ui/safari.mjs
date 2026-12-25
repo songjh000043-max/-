@@ -9,6 +9,7 @@ import {
   safariPlace, safariRunning, safariScores, safariSpots, safariTask, safariUnlimited, searchSafari, setSafariArea, stepSafariBattle, syncSafariDay,
   tickSafariQuest, useSafariScope,
 } from '../engine/safari.mjs';
+import { playerArt } from '../engine/region.mjs';
 import { travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { createFishing, shoreScene } from './fishing.mjs';
@@ -382,7 +383,7 @@ export function createSafariFeature(ctx) {
       if (syncSafariDay(rs)) ctx.persist();
       ctx.stageUI.setRoadTrainers([], { visible: false });
       ctx.stageUI.setBackdrop(SCENE);
-      ctx.stageUI.showSpeaker({ sprite: `trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, nameKo: `${safariPlace(db)} ${rs.safari.zone}구역`, text: zoneText(rs), instant });
+      ctx.stageUI.showSpeaker({ sprite: playerArt(db, getPlayerGender(rs)), nameKo: `${safariPlace(db)} ${rs.safari.zone}구역`, text: zoneText(rs), instant });
       ctx.renderControls('custom', { node: controlsNode(rs) });
       return true;
     },
@@ -741,7 +742,7 @@ function areaScreens({ ctx, enter, search, goZone, askLeave, cmd, waterButtons, 
       drawnWithout = !here;
       ctx.stageUI.setRoadTrainers([], { visible: false });
       ctx.stageUI.setBackdrop({ bg: 'bg/plain_day.png', enemyGround: `grounds/${here?.ground || 'grass'}_enemy_day.png`, playerGround: `grounds/${here?.ground || 'grass'}_player_day.png` });
-      ctx.stageUI.showSpeaker({ sprite: `trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, nameKo: hereKo(rs), text: here ? sayHere(rs) : '사파리존을 준비하고 있어요…', instant });
+      ctx.stageUI.showSpeaker({ sprite: playerArt(db, getPlayerGender(rs)), nameKo: hereKo(rs), text: here ? sayHere(rs) : '사파리존을 준비하고 있어요…', instant });
       ctx.renderControls('custom', { node: here ? controls(rs) : el('div', { className: 'pk-ctrl-panel pk-sfr' }, [el('div', { className: 'pk-ctrl-grid-2' }, [
         cmd('retry', '다시 불러오기', '사파리존 자료', () => read().then(() => { if (!ctx.isBusy()) ctx.renderCurrentView({ instant: true }); }, () => ctx.toast(NO_DATA_KO))),
         cmd('leave', '퇴장', homeKo(), askLeave),

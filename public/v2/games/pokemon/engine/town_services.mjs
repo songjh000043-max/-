@@ -180,5 +180,20 @@ export const friendLine = (house, mon) => house.steps.find((s) => Number(mon.hap
 /** Why the name rater leaves this name alone ('' = it may be changed). */
 export const nameBlock = (mon) => (!mon || mon.isEgg ? '알이에요' : mon.ot ? '받은 포켓몬' : '');
 
+/** Why nothing can be forgotten here ('' = it can): the last move always stays. */
+export const forgetBlock = (mon) => (!mon || mon.isEgg ? '알이에요' : (mon.moves || []).length < 2 ? '기술이 하나뿐이에요' : '');
+
+/** The move deleter: one move is gone for good, one of a hidden machine too. */
+export function forgetMove(rs, partyIdx, moveSlug) {
+  const mon = rs.party?.[partyIdx];
+  const reason = forgetBlock(mon);
+  if (reason) return { ok: false, reason: `${reason}.` };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };
+  const at = mon.moves.findIndex((m) => m.slug === moveSlug);
+  if (at < 0) return { ok: false, reason: '모르는 기술이에요.' };
+  mon.moves.splice(at, 1);
+  return { ok: true, mon, forgot: moveSlug };
+}
+
 /** Fills `{key}` and `{key|은|는}` of a line. `josa` = withJosa. */
 export const fillLine = (text, values, josa) => text.replace(/\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g, (_, key, a, b) => (a === undefined ? values[key] : josa(values[key], a, b)));

@@ -4,6 +4,7 @@ import {
   soilState, spreadMulch, SPRAYDUCK, STAGE, visitFields, water,
 } from '../engine/berries.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { playerArt } from '../engine/region.mjs';
 import { getStage, getTownForStage } from '../engine/story.mjs';
 import { assetUrl } from './assets.mjs';
 import { el, facilityShell, getItem, itemImg } from './menus.mjs';
@@ -153,7 +154,7 @@ export function createBerriesFeature(ctx) {
       name: ID,
       title: '열매 밭',
       subtitle: here.nameKo,
-      who: [`trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, getPlayerName(rs)],
+      who: [playerArt(db, getPlayerGender(rs)), getPlayerName(rs)],
       money: false,
       onClose: () => {
         clearInterval(timer);

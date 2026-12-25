@@ -6,6 +6,7 @@ import {
 } from '../engine/apricorn.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { payPoints } from '../engine/points.mjs';
+import { playerArt } from '../engine/region.mjs';
 import { isRoadStage, getStage } from '../engine/story.mjs';
 import { ensureApricornStyle, treeArt } from './apricorn_style.mjs';
 import { el, facilityPartyPicker, facilityShell, formatMoney, getItem, itemImg, monName } from './menus.mjs';
@@ -28,7 +29,7 @@ export function createApricornFeature(ctx) {
   const nameKo = (color) => item(color)?.nameKo || '규토리';
   const cost = () => (ctx.devOn() ? 0 : db.rules?.pointCosts?.look ?? 0);
   const costKo = () => (cost() ? ` · ${cost()} P` : '');
-  const me = (rs) => [`trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, getPlayerName(rs)];
+  const me = (rs) => [playerArt(db, getPlayerGender(rs)), getPlayerName(rs)];
   let paying = false;
   let saveTimer = 0;
 
