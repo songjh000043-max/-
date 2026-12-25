@@ -13,7 +13,7 @@ import { withJosa } from './josa.mjs';
 import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
-import { configOf, hasFeature } from './region.mjs';
+import { configOf, hasFeature, regionOf } from './region.mjs';
 import { safariHabitats, safariPlace } from './safari.mjs';
 import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS, onSale } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES, slugOf } from './underground.mjs';
@@ -169,6 +169,7 @@ function buildIndex(db) {
     for (const slug of flowerStock(db)) add(slug, `${townOf('flower')} 플라워숍 · ${won(db.items[slug].buyPrice)}`);
     for (const slug of FREE_BERRIES) add(slug, `${townOf('flower')} 플라워숍의 오늘의 무료 열매`);
   }
+  if (hasFeature(db, 'safari')) add('safari-ball', `${safariPlace(db)}에 들어가면 받아서 그 안에서만 써요`);
   if (townOf('game_corner')) for (const [slug, line] of gameCornerLines()) add(slug, line);
   if (hasFeature(db, 'honey')) add('honey', `꽃향기의 꽃밭 꿀 가게 · ${won(HONEY_PRICE)}`);
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
@@ -218,8 +219,13 @@ function buildIndex(db) {
 
 const indexes = new WeakMap();
 
-/** Every way to get `slug`, one line each; an empty list = nowhere yet. */
+/**
+ * Every way to get `slug`, one line each; an empty list = nowhere yet. What only another region hands out
+ * (`regionKo` of the item) names that region; in the region itself a missing source stays missing.
+ */
 export function itemSources(db, slug) {
   if (!indexes.has(db)) indexes.set(db, buildIndex(db));
-  return [...(indexes.get(db).get(slug) || [])];
+  const lines = [...(indexes.get(db).get(slug) || [])];
+  const home = db.items?.[slug]?.regionKo;
+  return !lines.length && home && home !== regionOf(db).nameKo ? [`${home}에서 얻을 수 있어요`] : lines;
 }

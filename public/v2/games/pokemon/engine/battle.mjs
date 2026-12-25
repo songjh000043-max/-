@@ -4845,6 +4845,44 @@ export const brokeFreeLine = (shakes, name) => [
 
 export const boxedLine = (name) => `지닌 포켓몬이 가득해서 ${withJosa(name, '을', '를')} PC 박스로 보냈다.`;
 
+const moonLines = new WeakMap();
+/** Does a Moon Stone evolve anyone of this family, before or after it? (Moon Ball) */
+function inMoonStoneLine(db, key) {
+  const { species } = db.pokedex;
+  if (!moonLines.has(species)) {
+    const line = new Set(Object.values(species).filter((sp) => sp.evolutions?.some((e) => e.item === 'moon-stone')).map((sp) => String(sp.key)));
+    for (let size = 0; size !== line.size;) {
+      size = line.size;
+      for (const sp of Object.values(species)) for (const e of sp.evolutions || []) {
+        if (line.has(String(sp.key))) line.add(String(e.toKey));
+        else if (line.has(String(e.toKey))) line.add(String(sp.key));
+      }
+    }
+    moonLines.set(species, line);
+  }
+  return moonLines.get(species).has(String(key));
+}
+
+/** Kurt's Apricorn Balls, Gen 9 values: `{ bonus, flat }`; `flat` is added to the capture rate (Heavy Ball). Null = another ball. */
+function apricornBall(db, battle, slug, target, species) {
+  const me = getActive(battle, 'player');
+  switch (slug) {
+    case 'level-ball': return { bonus: me.level >= target.level * 4 ? 8 : me.level >= target.level * 2 ? 4 : me.level > target.level ? 2 : 1 };
+    case 'lure-ball': return { bonus: battle.spotKind === 'rod' ? 4 : 1 };
+    case 'moon-ball': return { bonus: inMoonStoneLine(db, target.key) ? 4 : 1 };
+    case 'love-ball': {
+      const pair = [me.gender, target.gender].sort().join('');
+      return { bonus: pair === 'fm' && getSpecies(db, me.key)?.dexId === species?.dexId ? 8 : 1 };
+    }
+    case 'fast-ball': return { bonus: species?.baseStats.spe >= 100 ? 4 : 1 };
+    case 'heavy-ball': {
+      const kg = species?.weightKg ?? 100;
+      return { bonus: 1, flat: kg < 100 ? -20 : kg < 200 ? 0 : kg < 300 ? 20 : 30 };
+    }
+    default: return null;
+  }
+}
+
 function tryCatchBall(db, battle, itemSlug, regionState, events) {
   const item = db?.items?.[itemSlug];
   if (!item || item.pocket !== 'balls') {
@@ -4890,12 +4928,15 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
       case 'timer-ball': ballBonus = Math.min(4.0, 1 + Math.max(0, battle.turn - 1) * (1229 / 4096)); break;
       default: ballBonus = item.ballBonus ?? 1.0; break;
     }
+    const apricorn = apricornBall(db, battle, itemSlug, target, species);
+    if (apricorn) ballBonus = apricorn.bonus;
 
     let statusBonus = 1.0;
     if (target.status === 'slp' || target.status === 'frz') statusBonus = 2.5;
     else if (target.status === 'par' || target.status === 'brn' || target.status === 'psn' || target.status === 'tox') statusBonus = 1.5;
 
-    const captureRate = species?.captureRate ?? 45;
+    const baseRate = species?.captureRate ?? 45;
+    const captureRate = apricorn?.flat ? clamp(baseRate + apricorn.flat, 1, 255) : baseRate;
     const maxHp = Math.max(1, target.maxHp);
     const curHp = clamp(target.hp, 1, maxHp);
     const a = (((3 * maxHp - 2 * curHp) * captureRate * ballBonus) / (3 * maxHp)) * statusBonus;
@@ -4933,6 +4974,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
     delete caughtMon.timesHit;
     if (itemSlug === 'heal-ball' || item.healOnCatch) healMon(caughtMon);
     if (itemSlug === 'luxury-ball') caughtMon.happiness = Math.min(255, (caughtMon.happiness ?? 70) + 15);
+    if (item.numbers?.friendshipOnCatch) caughtMon.happiness = item.numbers.friendshipOnCatch; // Friend Ball
     const storedIn = storeCaughtMon(regionState, caughtMon);
     catchMon(db, regionState, caughtMon);
     pushEvent(events, battle, {
@@ -5368,6 +5410,8 @@ export function createBattle(db, opts = {}) {
     }
   }
   if (opts.rematch === true) battle.rematch = true;
+  // How a wild Pokémon was met: 'rod' | 'surf' | 'walk' (`kind` of its spot). A Lure Ball asks for the rod.
+  if (opts.spotKind) battle.spotKind = opts.spotKind;
   // Facility battles (`special: { kind }`): main.mjs hands their outcome to that feature, not to the story.
   if (opts.special) battle.special = { ...opts.special };
   // `noGain`: no EXP, EVs, prize money or honey (rental / level-capped facility battles).

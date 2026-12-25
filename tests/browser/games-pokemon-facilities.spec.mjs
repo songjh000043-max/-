@@ -534,6 +534,8 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   await expect(page.locator('[data-pk-honey-tree]')).toHaveCount(21);
   await page.locator('[data-pk-honey-tree="honey_209"] [data-pk-honey="go"]').click();
   expect((await region()).stageId).toBe('ch06_route_209');
+  // The board is drawn after the save is written: a menu opened on the old one would be closed by the new one.
+  await expect(page.getByRole('button', { name: '209번도로 · 타운맵 열기' })).toBeVisible();
   /** What the button of the trees says, wherever it stands. */
   const says = async (text) => {
     await expect(page.locator('[data-pk-facility="honey_trees"], [data-pk-hub-holds~="honey_trees"]')).toBeVisible();

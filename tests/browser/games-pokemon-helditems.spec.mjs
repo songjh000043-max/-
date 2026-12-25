@@ -53,7 +53,7 @@ function turn({ me = {}, foe = {}, use = 'splash', reply = 'splash', roll = 0.5,
 /* ---------------------------- data ---------------------------- */
 
 test('도구 자료: 그림·이름·설명이 있고, 지닌 도구와 기술 이름이 모두 실제로 있다', () => {
-  expect(Object.keys(db.items)).toHaveLength(333);
+  expect(Object.keys(db.items)).toHaveLength(366); // 333 + 성도 Wave 1의 33개
   for (const [slug, item] of Object.entries(db.items)) {
     expect(Boolean(item.nameKo && item.effectKo && item.pocket && item.category), slug).toBe(true);
     if (item.icon) expect(existsSync(new URL(`assets/${item.icon}`, GAME)), slug).toBe(true);
@@ -64,7 +64,7 @@ test('도구 자료: 그림·이름·설명이 있고, 지닌 도구와 기술 �
     holders += 1;
     for (const slug of Object.values(sp.heldItems)) expect(Boolean(db.items[slug]), `${sp.nameKo} ${slug}`).toBe(true);
   }
-  expect(holders).toBe(199); // 도롱마담은 도롱이마다
+  expect(holders).toBe(202); // 199(도롱마담은 도롱이마다) + 성도 Wave 1의 뮤·칠색조·톱치
   for (const slug of [...db.rules.pickup.common, ...db.rules.pickup.rare]) {
     expect(Boolean(db.items[slug] || (slug.startsWith('tm-') && machineCatalog(db).has(slug.slice(3)))), slug).toBe(true);
   }

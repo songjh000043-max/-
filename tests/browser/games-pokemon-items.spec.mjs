@@ -145,7 +145,7 @@ test('도구 그림: 도구마다 제 그림이 있고, 다른 도구의 그림�
   const isPng = (path) => existsSync(art(path)) && readFileSync(art(path)).subarray(0, 8).equals(Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
   const owner = {};
   const wrong = [];
-  expect(Object.keys(db.items)).toHaveLength(333);
+  expect(Object.keys(db.items)).toHaveLength(366); // 333 + 성도 Wave 1의 33개(새 도구 31, 사파리볼, 나무열매쥬스)
   for (const [slug, { icon }] of Object.entries(db.items)) {
     if (!icon) { wrong.push(`${slug}: icon 비어 있음`); continue; }
     if (!isPng(icon)) wrong.push(`${slug}: ${icon} 없음`);

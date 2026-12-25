@@ -51,7 +51,7 @@ test('배틀 가방 목록: 있으면 반드시 쓸 수 있고, 쓸 수 있는�
     }
   }
   const kindOf = (kind) => listedWild.filter((slug) => engine.battleItemKind(db.items[slug]) === kind);
-  expect(kindOf('ball')).toHaveLength(14);
+  expect(kindOf('ball')).toHaveLength(23); // 14 + 성도 Wave 1의 9개(규토리볼 7, 콤페볼, 사파리볼)
   expect([...kindOf('boost'), ...kindOf('side'), ...kindOf('flee')].sort()).toEqual(
     ['dire-hit', 'guard-spec', 'poke-doll', 'x-accuracy', 'x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed']);
   for (const slug of ['repel', 'super-repel', 'max-repel', 'escape-rope']) {
