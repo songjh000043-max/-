@@ -1292,7 +1292,7 @@ export async function mount(host, api) {
       return;
     }
 
-    if (summary.road && (summary.phase === 'wild' || summary.phase === 'trainer' || summary.phase === 'complete')) {
+    if (onRoad(stage) && (summary.phase === 'wild' || summary.phase === 'trainer' || summary.phase === 'complete')) {
       renderRoadView(stage, summary, rs, instant);
       return;
     }
@@ -1524,12 +1524,17 @@ export async function mount(host, api) {
     return formatStoryText(trainer.intro || '눈이 마주쳤으니 승부다!', getRegionState(), db);
   }
 
+  /** A place walked with `모험하기`: the roads, and the Cycling Road, which has trainers but no wild Pokémon. */
+  const onRoad = (stage) => isRoadStage(stage) || stage?.trainersStay === true;
+
   /** Road / dungeon screen: wild search, spray, collected items, nearby facilities, gates, met trainers. */
   function renderRoadView(stage, summary, rs, instant) {
     const cleared = summary.phase === 'complete';
     const partner = getWalkingPartner(stage, rs);
     let text;
-    if (cleared && freshRoadClear(rs, summary)) {
+    if (!summary.road) {
+      text = cleared ? stage.revisitNpc?.text || '' : '내리막길을 따라 달려 보세요. 사이클링 트레이너가 차례로 나타나요.';
+    } else if (cleared && freshRoadClear(rs, summary)) {
       text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾아보거나 다음 길로 가 봐요.`;
     } else if (cleared && stage.weather) {
       text = `${stage.locationKo} — ${exploreHintKo(stage)}`;
@@ -2107,7 +2112,7 @@ export async function mount(host, api) {
     if (!tr) return;
     rs.stageProgress.faced = idx;
     // On a road nobody stood there before; in a gym the trainer is on the stage already.
-    const road = isRoadStage(stage);
+    const road = onRoad(stage);
     if (road && !(await stepUp(tr, trainerLine(tr)))) return;
     await startBattle({
       kind: 'trainer',
@@ -2142,8 +2147,8 @@ export async function mount(host, api) {
     const next = nextMeeting({
       phase: search ? 'complete' : phase,
       faced: phase === 'trainer' && rs.stageProgress?.faced === (rs.stageProgress?.trainerIdx || 0),
-      extras: summary.road || search ? trainers.waiting(rs) : [],
-      hasWild: summary.road || search ? wildPool(stage).length > 0 : phase !== 'trainer',
+      extras: onRoad(stage) || search ? trainers.waiting(rs) : [],
+      hasWild: onRoad(stage) || search ? wildPool(stage).length > 0 : phase !== 'trainer',
       wildOff: wildBlocked(rs, stage),
     });
     if (next.kind === 'extra') {

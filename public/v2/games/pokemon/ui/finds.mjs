@@ -56,7 +56,8 @@ export function createFindsFeature(ctx) {
     const stage = getStage(db, rs.stageId);
     if (!stage) return null;
     const road = isRoadStage(stage);
-    return road || isStageCleared(db, rs, stage.id) ? { id: stage.id, nameKo: stage.locationKo || stage.nameKo, road } : null;
+    // Nothing is picked up by walking the Cycling Road (`trainersStay`): looking around works from the start.
+    return road || stage.trainersStay || isStageCleared(db, rs, stage.id) ? { id: stage.id, nameKo: stage.locationKo || stage.nameKo, road } : null;
   }
 
   const count = (rs, here) => countFinds(ctx.world(), rs, here.id, db);

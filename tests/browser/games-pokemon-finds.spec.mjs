@@ -8,6 +8,13 @@ import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.m
 import { advanceStage, travelThroughGate } from '../../public/v2/games/pokemon/engine/story.mjs';
 import * as F from '../../public/v2/games/pokemon/engine/finds.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'abilities', 'rules', 'world', 'story'].map((k) => [k, json({ world: 'sinnoh_world', story: 'sinnoh_story' }[k] || k)]));
@@ -188,7 +195,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
     const shot = (name) => (process.env.PK_SHOTS_DIR ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-${name}-${width}.png` }) : null);
     const lying = w.routeItems.eterna.field.length; // Cut is known, so the one behind the tree too
     await open(page, { ...ETERNA, bag: { 'dowsing-machine': 1 } });
-    await page.locator('[data-pk-facility="finds"]').click();
+    await openPlace(page, 'finds');
     await expect(rows).toHaveCount(0);
     await expect(look).toContainText('1 P');
     await expect(dowser).toContainText('3 P');
@@ -248,7 +255,7 @@ test('포인트: 모자라면 아무 일도 없고, 두 번 눌러도 한 번만
   await page.setViewportSize({ width: 390, height: 844 });
   const { win, look, dowser, rows } = parts(page);
   await open(page, { ...ETERNA, bag: { 'dowsing-machine': 1 } }, 1);
-  await page.locator('[data-pk-facility="finds"]').click();
+  await openPlace(page, 'finds');
   await dowser.click();
   await expect(win).toContainText('포인트');
   await expect(dowser).toHaveAttribute('aria-checked', 'false');
@@ -264,7 +271,7 @@ test('포인트: 모자라면 아무 일도 없고, 두 번 눌러도 한 번만
   expect((await region(page)).collectedItems).toHaveLength(1);
 
   await open(page, { ...ETERNA, devMode: true }, 0, true);
-  await page.locator('[data-pk-facility="finds"]').click();
+  await openPlace(page, 'finds');
   await expect(look).toContainText('무료');
   await dowser.click();
   await expect(dowser).toHaveAttribute('aria-checked', 'true');
@@ -277,7 +284,7 @@ test('다우징머신이 없으면 누구에게 받는지 말하고, 숨은 도�
   await page.setViewportSize({ width: 390, height: 844 });
   const { win, look, dowser } = parts(page);
   await open(page, { ...ETERNA, bag: {}, stageId: 'ch04_eterna_gym', hms: [] });
-  await page.locator('[data-pk-facility="finds"]').click();
+  await openPlace(page, 'finds');
   await expect(dowser).toBeDisabled();
   await expect(dowser).toContainText(/207번도로에서 .+에게 받으면 숨은 도구를 찾을 수 있어요/);
   expect(await dowser.evaluate((b) => { const [box, note] = [b, b.querySelector('small')].map((x) => x.getBoundingClientRect()); return note.right < box.right && note.bottom < box.bottom; })).toBe(true);

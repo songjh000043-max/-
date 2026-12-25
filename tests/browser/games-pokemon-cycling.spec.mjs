@@ -264,9 +264,16 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     const fits = async () => expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
     await mountGame(page, save(ROAD, { stageProgress: { dialogueIdx: 100, trainerIdx: 2 }, trainerWins: { cyclist_axel: 0, cyclist_megan: 0 }, metTrainers: { [ROAD]: [0, 1] } }));
     const host = page.locator('.game-host');
-    await expect(host).toContainText('3/8');
+    await expect(host).toContainText('2/8');
     await expect(host).toContainText('사이클링로드');
-    await expect(page.locator('[data-pk-action="wild"]')).toContainText('트레이너 3/8'); // the main button: nobody but the cyclists
+    await expect(page.locator('[data-pk-action="wild"]')).toHaveText(/^모험하기\s*트레이너 6명 남음$/);
+    await expect(page.locator('[data-pk-action="repel"]')).toHaveCount(0);
+    await expect(page.locator(`[data-pk-gate="${GROUND}"]`)).toBeDisabled(); // seen, but closed until all eight are beaten
+    await expect(page.locator(`[data-pk-gate="${GROUND}"]`)).toHaveAccessibleName(/트레이너를 모두 이기/);
+    await page.locator('[data-pk-facility="finds"]').click();
+    await page.locator('[data-pk-finds="look"]').click();
+    await expect(page.locator('[data-pk-found]')).toContainText('화상치료제');
+    await page.keyboard.press('Escape');
     await expect(host).not.toContainText('야생');
     await fits();
     await shot('ride');
