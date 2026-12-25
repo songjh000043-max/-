@@ -18,7 +18,9 @@ export async function hash(value){const bytes=typeof value==='string'?new TextEn
 // Pictures, and since 2026-12-16 also sound and video files (user '문제 동영상이랑 음원'): all live in s.media as {data:dataURL} under the same refs.
 export const MEDIA_DATA=/^data:(?:image\/(?:png|jpeg|gif|webp)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+)(?:;[a-z0-9-]+=[^;,]+)*;base64,/i;
 export const isDataMedia=v=>typeof v==='string'&&/^data:(?:image|audio|video)\//i.test(v);
-export async function attachMedia(s,data){if(typeof data!=='string'||!MEDIA_DATA.test(data))throw Error('지원하지 않는 사진·음원·동영상 형식');const key=await hash(data);s.media[key]??={data};return key}
+export async function attachMedia(s,data){if(typeof data!=='string'||!MEDIA_DATA.test(data))throw Error('지원하지 않는 사진·음원·동영상 형식');const key=await hash(data);putMedia(s,key,data);return key}
+// a photo taken into a library: its data stays with the library until it is stored (a {cold:true} entry — photos.mjs — gets it too)
+export function putMedia(s,key,data){if(typeof s.media[key]?.data!=='string')s.media[key]={data}}
 // optionMedia: optional photos per MCQ choice, aligned with options ([[ref…],[]…]).
 // optionNotes: optional short explanation per MCQ choice, aligned with options (['…','',…]); shown under each choice once answered.
 export function optionNotesFor(c,n){const src=Array.isArray(c?.optionNotes)?c.optionNotes:[];const out=Array.from({length:n??arr(c?.options).length},(_,i)=>String(src[i]??'').trim());return out.some(Boolean)?out:null}
@@ -370,6 +372,10 @@ function mergeImport(s,t,c,fields){
  if(has.has('answer')){m.correctIndices=[...arr(c.correctIndices)];m.correctIndex=c.correctIndex}
  return m
 }
+// A file's photo that this library already has but not in memory (photos.mjs) is matched by its hash, so an unchanged card still counts as unchanged.
+export async function knownPhotos(s,cards){const cold=k=>s.media?.[k]&&typeof s.media[k].data!=='string';if(!Object.keys(s.media||{}).some(cold))return cards;
+ const one=async v=>{if(!isDataMedia(v))return v;const k=await hash(v);return cold(k)?k:v},list=l=>Promise.all(arr(l).map(one));
+ return Promise.all(cards.map(async c=>{const n={...c};for(const k of ['frontMedia','backMedia','originalMedia'])if(Array.isArray(c[k]))n[k]=await list(c[k]);if(Array.isArray(c.optionMedia))n.optionMedia=await Promise.all(c.optionMedia.map(list));return n}))}
 // Re-importing into a deck (2026-12-20 '해설 등을 일괄 수정'): a JSON card is the deck's existing card when (a) its id is one of
 // this deck's card ids, or else (b) its type and question text are exactly those of one card — and that text appears once in the deck
 // and once in the file (an empty question never matches by text). Only the deck the file goes into is searched. Nothing is deleted.
@@ -397,8 +403,9 @@ export function matchImport(s,deckId,cards,written=[]){
 }
 // JSON export in the same shape the importer reads (photos as data URLs, no study records), so a file can be re-imported or edited.
 // Each card carries its id (2026-12-20): importing the file back into the same deck updates those cards instead of adding copies.
-export function exportCards(s,cardIds,extraMedia=null){
- const set=new Set(cardIds),look=ref=>/^https?:\/\//i.test(ref)?ref:(s.media?.[ref]?.data||extraMedia?.[ref]?.data||null),imgs=a=>(a||[]).map(look).filter(Boolean);
+// photos: false = the text only (AI로 고치기). A photo that is not in memory (photos.mjs) must be brought first: it is never left out silently.
+export function exportCards(s,cardIds,extraMedia=null,{photos=true}={}){
+ const set=new Set(cardIds),look=ref=>{if(/^https?:\/\//i.test(ref))return ref;const d=s.media?.[ref]?.data||extraMedia?.[ref]?.data;if(!d&&photos&&(s.media?.[ref]||extraMedia?.[ref]))throw Error('사진을 아직 받지 않았어요. 잠시 뒤 다시 해 주세요.');return d||null},imgs=a=>(a||[]).map(look).filter(Boolean);
  return s.cards.filter(c=>set.has(c.id)).map(c=>{const o={id:c.id,type:c.type,front:c.front||''};
   if(c.type==='mcq'){o.options=[...(c.options||[])];o.correctIndices=answerIndices(c);if((c.optionMedia||[]).some(l=>l?.length))o.optionMedia=(c.options||[]).map((_,i)=>imgs(c.optionMedia?.[i]));{const on=optionNotesFor(c);if(on)o.optionNotes=on}if(String(c.back||'').trim())o.back=c.back}
   else o.back=c.back||'';

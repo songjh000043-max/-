@@ -2909,3 +2909,51 @@ test('카드 편집: text pasted from a page or document keeps only its bold, it
  for(const type of ['copy','cut']){expect(await take(type)).toBe('빨강 글');await expect(front).toHaveText(type==='copy'?'앞 빨강 글 뒤':/^앞\s+뒤$/);await back.fill('');await back.focus();await drop();await expect(back).toHaveText('빨강 글');expect(await back.locator('[style]').first().evaluate(e=>[getComputedStyle(e).color,getComputedStyle(e).fontSize])).toEqual(['rgb(200, 0, 0)','20px'])}
  await save(page);await expect(page.locator('.cardrow')).toHaveCount(1);
 });
+// ── 사진은 필요할 때만 (2026-12-25): a library as another device saved it — the text is here, the photos are only on the server (window.__dcPhotos.source plays it)
+async function farLibrary(page,{n=4,delay=0,av=false}={}){return page.evaluate(async({n,delay,av})=>{
+ const shot=i=>{const c=document.createElement('canvas');c.width=300;c.height=200;const g=c.getContext('2d');g.fillStyle='hsl('+i*70+' 60% 60%)';g.fillRect(0,0,300,200);return c.toDataURL('image/png')},hash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const data=[];for(let i=0;i<n;i++)data.push(av&&i===1?'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4':shot(i+1));const keys=await Promise.all(data.map(hash));window.__asked=[];window.__net=true;window.__keys=keys;
+ const by=Object.fromEntries(keys.map((k,i)=>[k,data[i]]));window.__dcPhotos.source('mine',Object.fromEntries(keys.map(k=>[k,[k]])),async k=>{window.__asked.push(keys.indexOf(k));await new Promise(r=>setTimeout(r,delay));if(!window.__net)throw Error('offline');return{data:by[k]}});
+ const deck=(id,name)=>({id,name,folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false}}),card=(i,d)=>({id:'c'+i,deckId:d,type:'text',front:'문제 '+i,back:'답 '+i,frontMedia:[keys[i]],backMedia:[]});
+ const st={schema:2,folders:[],decks:[deck('d1','먼 덱'),deck('d2','다른 덱')],cards:keys.map((_,i)=>card(i,i<n-1?'d1':'d2')),ratings:{},events:[],trash:[],media:Object.fromEntries(keys.map(k=>[k,{cold:true}])),settings:{layout:'grid',autoCorrectQuiz:false}};
+ window.__dcBootSim.start({decks:null},'v2:sim');await window.__dcBootSim.finish(st,'v2:sim');return keys},{n,delay,av})}
+const onDevice=page=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const q=r.result.transaction('data').objectStore('data').getAllKeys(IDBKeyRange.bound('m:','m;'));q.onsuccess=()=>ok(q.result.map(k=>window.__keys?window.__keys.indexOf(k.slice(2)):k).sort())}}));
+test('사진은 필요할 때만: the study opens at once with the text, its photos follow; only the opened deck is received (2026-12-25)',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);await farLibrary(page,{n:5,delay:900});await expect(page.locator('#main h1')).toHaveText('홈');expect(await page.evaluate(()=>window.__asked)).toEqual([]);
+ const t0=Date.now();await go(page.locator('.decktile').filter({hasText:'먼 덱'}).locator('[data-action="study"][data-mode="continue"]'));await expect(page.locator('.active-study')).toContainText('문제 0');
+ const img=page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question .study-question-body img');await expect(img).toHaveAttribute('src',/^data:image\/svg.*#cold-/);expect(Date.now()-t0).toBeLessThan(3000);
+ await expect(img).toHaveAttribute('src',/^data:image\/png/);await expect.poll(()=>img.evaluate(i=>i.complete&&i.naturalWidth)).toBe(300);
+ // the photo has its size and the card fits the screen again
+ await expect.poll(()=>page.evaluate(()=>{const q=document.querySelector('.active-study .question');return q.scrollHeight-q.clientHeight})).toBeLessThanOrEqual(2);
+ await expect.poll(()=>onDevice(page)).toEqual([0,1,2,3]);expect(await page.evaluate(()=>window.__asked.includes(4))).toBe(false);
+ // the next cards are ready: their photo is there with the card
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();await expect(page.locator('.active-study')).toContainText('문제 1');await expect(img).toHaveAttribute('src',/^data:image\/png/);
+ // the study record is kept, the library names every photo
+ const saved=()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:sim');g.onsuccess=()=>ok([g.result.ratings.c0,g.result.__mediaKeys.length,Object.keys(g.result.media).length])}}));await expect.poll(saved).toEqual(['known',5,0]);
+});
+test('사진은 필요할 때만: without internet the received deck shows its photos, another says it waits for the internet and gets them when it is back (2026-12-25)',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await open(page);await farLibrary(page,{n:4});const study=t=>go(page.locator('.decktile').filter({hasText:t}).locator('[data-action="study"][data-mode="continue"]')),img=page.locator('.active-study .question .study-question-body img').first();
+ await study('먼 덱');await expect.poll(()=>onDevice(page)).toEqual([0,1,2]);await page.evaluate(()=>{window.__net=false});
+ await navTo(page,'home');await study('다른 덱');await expect(page.locator('.active-study')).toContainText('문제 3');await expect(img).toHaveAttribute('src',/%EC%9D%B8%ED%84%B0%EB%84%B7.*#cold-/);
+ await page.evaluate(()=>{window.__net=true;window.dispatchEvent(new Event('online'))});await expect(img).toHaveAttribute('src',/^data:image\/png/);
+ // what needs the real photo fails with words, never leaves one out
+ await navTo(page,'settings');await expect(page.locator('[data-photo-count]')).toContainText('4장을 모두');
+});
+test('사진은 필요할 때만: 설정 › 모두 받기, the backup and JSON hold every photo (2026-12-25)',async({page})=>{
+ await open(page);const keys=await farLibrary(page,{n:4,delay:30});await navTo(page,'settings');const count=page.locator('[data-photo-count]');await expect(count).toHaveText('사진 4장 중 0장을 이 기기에 받았어요. 나머지는 그 덱을 열 때 받아요.');
+ let[dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export"]').click()]);const b=JSON.parse((await import('node:fs')).readFileSync(await dl.path(),'utf8'));expect(Object.keys(b.media).sort()).toEqual([...keys].sort());expect(Object.values(b.media).every(v=>/^data:image\/png/.test(v.data)&&!v.cold)).toBe(true);
+ await page.evaluate(()=>{window.__net=false;for(const k of window.__keys)window.__dcPhotos.onDisk.delete(k)});
+ await page.reload();await open(page);await farLibrary(page,{n:4,delay:30});await navTo(page,'settings');await expect(count).toContainText('4장을 모두');
+});
+test('사진은 필요할 때만: 모두 받기 and a sound that arrives late (2026-12-25)',async({page})=>{
+ await open(page);await farLibrary(page,{n:4,delay:500,av:true});await navTo(page,'settings');await page.locator('[data-action="photos-all"]').click();await expect(page.locator('[data-action="photos-all"]')).toHaveText('받는 중…');await expect(page.locator('[data-photo-count]')).toContainText('4장을 모두');await expect(page.locator('[data-action="photos-all"]')).toHaveCount(0);
+ await navTo(page,'home');await go(page.locator('.decktile').filter({hasText:'먼 덱'}).locator('[data-action="study"][data-mode="continue"]'));await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();
+ await expect(page.locator('.active-study')).toContainText('문제 1');await expect(page.locator('.active-study audio')).toHaveCount(1);await expect(page.locator('.active-study img[src*="#cold-"]')).toHaveCount(0);
+});
+test('사진은 필요할 때만: 덱 편집 — cropping a photo that is still on the server works on the real photo (2026-12-25)',async({page})=>{
+ await open(page);const keys=await farLibrary(page,{n:3,delay:200});await page.locator('.decktile').filter({hasText:'먼 덱'}).locator('[data-action="open-deck"]').first().click();
+ await expect(page.locator('.cardrow .thumb').first()).toHaveAttribute('src',/^data:image\/png/);
+ // as if memory had let it go meanwhile: 표시·자르기 › 회전 turns the real 300×200 photo, not the box that stands in for it
+ await page.locator('.cardrow').nth(1).locator('[data-action="edit-card"]').click();await page.locator('[data-quick-annotate="front"]').click();const img=page.locator('.annotation-panel img');await expect(img).toHaveAttribute('src',/^data:image\/png/);
+ await page.locator('[data-action="rotate-image"]').click();await expect.poll(()=>img.evaluate(i=>[i.naturalWidth,i.naturalHeight])).toEqual([200,300]);
+});

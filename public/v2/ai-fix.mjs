@@ -26,7 +26,7 @@ const RULES=(many,moves)=>`[답하는 방법]
 - cloze: front 안에서 가릴 말을 {{정답}}으로 감싼다.
 - photos: 카드에 붙은 사진 안내일 뿐이야. 사진은 앱에 그대로 있으니 답에 쓰지 마.`;
 // A card as the AI sees it: no photo data (too big to paste; a field that is not in the answer stays as it is) and a short id.
-export function fixCards(state,ids,scope=null){const list=M.exportCards(state,ids,{}),byId=new Map(state.cards.map(c=>[c.id,c])),short=M.shortIds(state,scope||byId.get(list[0]?.id)?.deckId);
+export function fixCards(state,ids,scope=null){const list=M.exportCards(state,ids,{},{photos:false}),byId=new Map(state.cards.map(c=>[c.id,c])),short=M.shortIds(state,scope||byId.get(list[0]?.id)?.deckId);
  return list.map(o=>{const c=byId.get(o.id),n={front:(c.frontMedia||[]).length,back:(c.backMedia||[]).length,options:(c.optionMedia||[]).filter(l=>l?.length).length},out={...o,id:short.get(o.id)};
   for(const k of ['frontMedia','backMedia','optionMedia','originalMedia','masks','annotations','source'])delete out[k];
   const p=[n.front?'문제 '+n.front+'개':'',n.back?'정답 '+n.back+'개':'',n.options?'선지 '+n.options+'개':''].filter(Boolean).join(', ');if(p)out.photos=p;return out})}

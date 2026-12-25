@@ -48,7 +48,7 @@ export function applySilhouettes(root,key=null){
  if(key!==null&&kept.key===key)fresh.forEach((img,i)=>{const old=kept.imgs[i];if(!old||old===img||old.isConnected||!old.complete||!old.dataset.sil||old.dataset.silSrc!==(img.dataset.silSrc||img.getAttribute('src')))return;
   for(const a of [...old.attributes])if(!['src','data-sil','data-sil-src'].includes(a.name))old.removeAttribute(a.name);for(const a of [...img.attributes])if(a.name!=='src')old.setAttribute(a.name,a.value);img.replaceWith(old)});
  const imgs=[...root.querySelectorAll('.question.silhouette .zoom-frame img,img.sil-thumb')];
- for(const img of imgs){const src=img.dataset.silSrc||img.getAttribute('src');if(!src)continue;img.dataset.silSrc=src;const r=done.get(src);if(r)put(img,r);else prepare(src).then(x=>{if(img.isConnected)put(img,x)})}
+ for(const img of imgs){const src=img.dataset.silSrc||img.getAttribute('src');if(!src||src.includes('#cold-'))continue; /* the photo is still on its way (photos.mjs) */img.dataset.silSrc=src;const r=done.get(src);if(r)put(img,r);else prepare(src).then(x=>{if(img.isConnected)put(img,x)})}
  if(key===null)return;
  kept={key,imgs:[...root.querySelectorAll('.active-study>.study-stage:not(.swipe-peek-stage)>.question.silhouette .zoom-frame img')]};
  const q=root.querySelector('.active-study .question.silhouette:not(.swipe-peek-stage .question)');

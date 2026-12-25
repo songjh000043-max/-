@@ -6,7 +6,8 @@ export const QUOTA_STATUS='오늘 무료 사용량을 다 써서 클라우드 �
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
 import {makeGameCloud} from './game-cloud.mjs';
-import {backupBlob} from './storage.mjs';
+import {backupFile} from './storage.mjs';
+import {photos} from './photos.mjs';
 import {$,esc} from './library-ui.mjs';
 const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
@@ -131,7 +132,7 @@ export async function initAccount(ctx,hooks){
     if(!result&&!ahead)status('클라우드 저장 중');
     if(!result&&ahead){const m=await merging(a,r);merged=m.state;result=m.result}
     if(!result)try{result=await a.remote.write(r.state,r.base,{
-      onProgress:({done,total})=>{if(isActive(a))status(done===total?'클라우드 저장 마무리 중':'클라우드 저장 중 · '+(done+1)+'/'+total+' 묶음')},
+      onProgress:({done,total,photos:p})=>{if(isActive(a))status(p?'클라우드 저장 준비 중 · 사진 '+done+' / '+total:done===total?'클라우드 저장 마무리 중':'클라우드 저장 중 · '+(done+1)+'/'+total+' 묶음')},
       onPrepared:async p=>{await enqueue(a,async()=>{if(!isActive(a))throw Error('계정이 변경되었습니다.');const latest=a.record,next={...latest,pending:{...p,version:v}};await saveRecord(a,next);a.record=next})}
     })}catch(e){if(e.message!=='SYNC_CONFLICT')throw e;if(!isActive(a))return;const m=await merging(a,r);merged=m.state;result=m.result}
     if(merged){await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record;
@@ -163,8 +164,9 @@ export async function initAccount(ctx,hooks){
   try{
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
    if(!user){await hooks.setAccount('v2:guest',await ctx.read('v2:guest')||M.empty());login.textContent='Google 로그인';status('게스트 · 기기 내 저장');return}
-   const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid,{token:()=>auth.currentUser?.uid===user.uid?auth.currentUser.getIdToken():null}),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:null,conflict:false,manual:false,prompted:false,conflictTimer:0};
-   let record=await ctx.read(key);const oldLocal=await ctx.read('account:'+user.uid),hadLocal=!!record;
+   const key='v2:account:'+user.uid,remote=makeRemote(api,fs,user.uid,{photos,token:()=>auth.currentUser?.uid===user.uid?auth.currentUser.getIdToken():null}),a={key,remote,generation:g,queue:Promise.resolve(),record:null,running:null,conflict:false,manual:false,prompted:false,conflictTimer:0};
+   photos.forget();let record=await ctx.read(key);if(record?.base?.manifest)remote.know(record.base.manifest); // where its photos are, from the last save this device took (photos.mjs)
+   const oldLocal=await ctx.read('account:'+user.uid),hadLocal=!!record;
    if(!record){
     const source=await remote.read();if(g!==generation)return;
     if(source.original!==null&&source.original!==undefined)await ctx.store('v2:legacy-original:'+user.uid,{payload:source.original,revision:source.revision});
@@ -216,7 +218,7 @@ export async function initAccount(ctx,hooks){
    }
    if(g!==generation)return;
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(copyLib(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
-   a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user);ctx.gameCloud=game=>makeGameCloud(api,fs,user.uid,game);await hooks.setAccount(key,record.state);
+   a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user,{photos});ctx.gameCloud=game=>makeGameCloud(api,fs,user.uid,game);await hooks.setAccount(key,record.state);
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(record));
    hooks.lock(false);await run(a);if(isActive(a))hooks.sharedReady?.()
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}
@@ -225,8 +227,9 @@ export async function initAccount(ctx,hooks){
  login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a);if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider());else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider())}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
  // Manual directions are explicit; never infer a destructive direction from a click.
  const summary=s=>s?'덱 '+s.decks.length+'개 · 카드 '+s.cards.length+'장 · 평가 '+Object.values(s.ratings||{}).filter(x=>x==='known'||x==='missed').length+'장':'저장된 자료 없음';
- function backupDownload(state,name){
-  const url=URL.createObjectURL(backupBlob(state)),link=document.createElement('a');
+ async function backupDownload(state,name){
+  let blob;try{ctx.toast?.('백업 파일을 만들고 있어요…');blob=await backupFile(state,photos.load)}catch(e){console.warn('backup',e);ctx.toast?.(e?.message||'백업 파일을 만들지 못했어요.');return}
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
  }
  function markConflict(a){
@@ -318,7 +321,7 @@ export async function initAccount(ctx,hooks){
     controls(true,'push');status('이 기기 → 서버 · 자료 저장 중');
     // Revision checks in write prevent overwriting a server that changed after confirmation.
     const result=await a.remote.write(r.state,baseOnly(remote),{
-     onProgress:({done,total})=>{if(isActive(a))status('이 기기 → 서버 · '+done+'/'+total+' 묶음 저장 중')},
+     onProgress:({done,total,photos:p})=>{if(isActive(a))status('이 기기 → 서버 · '+(p?'사진 '+done+' / '+total+'장 준비 중':done+'/'+total+' 묶음 저장 중'))},
      onPrepared:async p=>{if(!isActive(a))throw Error('계정이 변경되었습니다.');const pending={...r,pending:{...p,version:r.version}};await saveRecord(a,pending);a.record=pending}
     });
     if(!isActive(a))return;

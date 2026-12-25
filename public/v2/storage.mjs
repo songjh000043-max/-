@@ -21,12 +21,21 @@ function splitUtf8(s,limit=PART_LIMIT){
 const mediaMemo=new Map(),isPlain=v=>v&&typeof v==='object'&&typeof v.data==='string'&&Object.keys(v).length===1;
 const cut=(raw,media)=>splitUtf8(raw,media&&raw.length>BIG_AT?BIG_PART:PART_LIMIT);
 function lazyPart(v,i,r){const p={hash:r.hash,size:r.size};Object.defineProperty(p,'payload',{enumerable:true,configurable:true,get(){const x=cut(JSON.stringify(v),true)[i];Object.defineProperty(p,'payload',{value:x,enumerable:true,writable:true});return x}});return p}
-export async function encode(s){
+// A photo that is not in memory ({cold:true}, photos.mjs): the server's list (base) already names its pieces — the same refs go into the new list and nothing
+// is written. Not in the list (added while offline, then the page was opened again): its data is brought by load and packed like a new one. Never left out.
+const heldPart=r=>{const p={hash:r.hash,size:r.size};Object.defineProperty(p,'payload',{enumerable:true,configurable:true,get(){throw Error('SYNC_PART_MISSING_OR_CHANGED')}});return p};
+export async function encode(s,{base=null,load=null,onProgress=null}={}){
  validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0};
  async function pack(prefix,value){const raw=JSON.stringify(value),chunks=cut(raw,prefix.startsWith('m_')),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
  for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
+ // photos the list does not name yet, 24 at a time (a deck copied from the 공유 드라이브 can bring hundreds)
+ const lack=Object.keys(s.media).sort().filter(k=>typeof s.media[k]?.data!=='string'&&!base?.media?.[k]?.length);let held=new Map();
  let lap=performance.now();
- for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');const v=s.media[k],m=mediaMemo.get(k);
+ for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');let v=s.media[k];const m=mediaMemo.get(k);
+  if(v&&typeof v==='object'&&typeof v.data!=='string'){const known=base?.media?.[k];
+   if(Array.isArray(known)&&known.length){manifest.media[k]=known.map((r,i)=>{const key='m_'+k+'_'+i;parts[key]=heldPart(r);manifest.totalBytes+=r.size;return{key,hash:r.hash,size:r.size}});continue}
+   if(!held.has(k)&&load){const part=lack.slice(lack.indexOf(k)).slice(0,24);held=await load(part);onProgress?.({photos:true,done:lack.indexOf(k)+part.length,total:lack.length})}v=held.get(k);if(typeof v?.data!=='string')throw Error('사진 1장을 찾지 못해 저장을 멈췄어요. 인터넷에 연결한 뒤 다시 저장해요.');
+   manifest.media[k]=await pack('m_'+k,{data:v.data});continue}
   if(m&&m.value===v||m&&isPlain(v)&&m.data===v.data){manifest.media[k]=m.refs.map((r,i)=>{parts[r.key]=lazyPart(v,i,r);manifest.totalBytes+=r.size;return{...r}});continue}
   manifest.media[k]=await pack('m_'+k,v);if(isPlain(v))mediaMemo.set(k,{value:v,data:v.data,refs:manifest.media[k].map(r=>({...r}))});
   if(performance.now()-lap>24){await new Promise(r=>setTimeout(r,0));lap=performance.now()}} // let taps through between photos
@@ -62,12 +71,17 @@ function sameMedia(v,refs){if(!isPlain(v)||!Array.isArray(refs)||!refs.length||!
 // A file already on this device whose pieces the server list names: remember them, so the next save does not cut and hash it again.
 function remember(k,v,refs){mediaMemo.set(k,{value:v,data:v.data,refs:refs.map((r,i)=>({key:'m_'+k+'_'+i,hash:r.hash,size:r.size}))})}
 export function seedMedia(state,manifest){if(!state?.media||!manifest?.media)return 0;let n=0;for(const [k,refs] of Object.entries(manifest.media)){const v=state.media[k],m=mediaMemo.get(k);if(m&&m.data===v?.data)continue;if(v&&sameMedia(v,refs)){remember(k,v,refs);n++}}return n}
-export async function decode(manifest,read,{local=null,onProgress=null}={}){
+async function readPart(read,r){const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');return d.payload}
+// one photo from its pieces (photos.mjs brings it when a card needs it), checked as decode does
+export async function fetchMedia(k,refs,read){const v=JSON.parse((await Promise.all(refs.map(r=>readPart(read,r)))).join(''));if(typeof v?.data!=='string'||await hash(v.data)!==k)throw Error('이미지 해시 불일치');return v}
+// lazy(k): this photo stays {cold:true} unless the device's copy of the library holds its data — the text comes first (2026-12-25)
+export async function decode(manifest,read,{local=null,onProgress=null,lazy=null}={}){
  const refs=refsOf(manifest),data=new Map(),fromHere=new Map(),need=[],kept={},skip=new Set(),lm=local?.state?.media;
  if(lm)for(const [k,a] of Object.entries(manifest.media))if(/^[a-f0-9]{64}$/.test(k)&&lm[k]&&sameMedia(lm[k],a)){kept[k]=lm[k];remember(k,lm[k],a);for(const r of a)skip.add(r.key)}
+ if(lazy)for(const [k,a] of Object.entries(manifest.media))if(!kept[k]&&/^[a-f0-9]{64}$/.test(k)&&lazy(k)){kept[k]={cold:true};for(const r of a)skip.add(r.key)}
  for(const r of refs){if(skip.has(r.key))continue;const l=local?.get(r.hash);if(l&&bytes(l.payload)===r.size){data.set(r.key,l.payload);fromHere.set(r.key,l.mediaKey)}else need.push(r)}
  let got=0;if(onProgress&&need.length)onProgress({done:0,total:need.length});
- for(let i=0;i<need.length;i+=32)await Promise.all(need.slice(i,i+32).map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');data.set(r.key,d.payload);if(onProgress)onProgress({done:++got,total:need.length})}));
+ for(let i=0;i<need.length;i+=32)await Promise.all(need.slice(i,i+32).map(async r=>{data.set(r.key,await readPart(read,r));if(onProgress)onProgress({done:++got,total:need.length})}));
  const parse=a=>{if(!Array.isArray(a)||!a.length)throw Error('누락된 데이터 구역');return JSON.parse(a.map(x=>data.get(x.key)).join(''))};
  const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');if(kept[k]){s.media[k]=kept[k];continue}s.media[k]=parse(a);if(!a.every(r=>fromHere.get(r.key)===k)&&await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
 }
@@ -129,11 +143,17 @@ export async function manifestDigest(m){
 }
 // The backup file. One string cannot be longer than ~512MB in Chrome, so a big library is written photo by photo (the same text as
 // JSON.stringify(state,null,2)) and read back the same way (2026-12-23, with the 700MB limit).
+const backupHead=state=>{const {media={},...rest}=state,ids=Object.keys(media),text=JSON.stringify({...rest,media:{}},null,2);return{media,ids,text,out:[text.slice(0,text.lastIndexOf('{}'))+'{\n'],piece:(k,v,i)=>new Blob(['    '+JSON.stringify(k)+': '+JSON.stringify(v,null,2).replace(/\n/g,'\n    ')+(i<ids.length-1?',':'')+'\n'])}};
 export function backupBlob(state){
- const {media={},...rest}=state,ids=Object.keys(media),text=JSON.stringify({...rest,media:{}},null,2);
- if(!ids.length)return new Blob([text],{type:'application/json'});
- const head=text.slice(0,text.lastIndexOf('{}')),out=[head+'{\n'];
- ids.forEach((k,i)=>out.push(new Blob(['    '+JSON.stringify(k)+': '+JSON.stringify(media[k],null,2).replace(/\n/g,'\n    ')+(i<ids.length-1?',':'')+'\n'])));
+ const {media,ids,text,out,piece}=backupHead(state);if(!ids.length)return new Blob([text],{type:'application/json'});
+ ids.forEach((k,i)=>{if(typeof media[k]?.data!=='string')throw Error('사진을 아직 받지 않았어요.');out.push(piece(k,media[k],i))});
+ out.push('  }\n}');return new Blob(out,{type:'application/json'})
+}
+// the same file, with the photos that are not in memory brought 32 at a time (load: photos.mjs) — the library is never whole in memory
+export async function backupFile(state,load,{onProgress=null}={}){
+ const {media,ids,text,out,piece}=backupHead(state);if(!ids.length)return new Blob([text],{type:'application/json'});
+ for(let i=0;i<ids.length;i+=32){const part=ids.slice(i,i+32),got=await load(part.filter(k=>typeof media[k]?.data!=='string'),{keep:false});
+  part.forEach((k,j)=>{const v=typeof media[k]?.data==='string'?media[k]:got.get(k);if(typeof v?.data!=='string')throw Error('사진을 받지 못했어요.');out.push(piece(k,v,i+j))});onProgress?.({done:Math.min(ids.length,i+32),total:ids.length})}
  out.push('  }\n}');return new Blob(out,{type:'application/json'})
 }
 export const BIG_FILE=300*1024*1024;
