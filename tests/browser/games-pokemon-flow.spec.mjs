@@ -237,3 +237,15 @@ test('모험하기: 이야기 트레이너를 다 이긴 뒤에야 곁 트레이
   await page.evaluate(async (n) => { const s = window.__pkDebug.getState(); s.regions.sinnoh.stageProgress.trainerIdx = n; await window.__pkDebug.setState(s); }, total);
   await expect(go).not.toContainText('남음');
 });
+
+test('야생 배틀의 글: 상대가 아니라 야생, 쓰러지면 군말 없이 길로', async ({ page }) => {
+  const errors = await open(page, { size: { width: 390, height: 844 }, battle: { wild: ['399', 5, { moves: ['tackle'], hp: 1 }] } });
+  await expect.poll(atCommands(page)).toBe(true);
+  await page.locator('.pk-ctrl-battle .pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await readOn(page, () => onRoad(page));
+  const lines = await seen(page);
+  expect(lines).toContain('야생 비버니는 쓰러졌다!');
+  expect(lines.filter((l) => l.includes('상대 ') || l.includes('이겼다') || l.includes('물리쳤다'))).toEqual([]);
+  expect(errors).toEqual([]);
+});

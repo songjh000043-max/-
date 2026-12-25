@@ -303,8 +303,14 @@ const MOVE_FAILED = /하지만 .*(실패했다|빗나갔다|통하지 않았다|
 // The Pokémon was kept from moving at all; a recharge turn does not count.
 const keptStill = (evts, resting) => evts.length > 0 && !resting && !evts.some((e) => e.type === 'move');
 
+/** `monLabel` says 상대 for every foe; one nobody sent out is 야생. */
+function wildName(battle, text) {
+  const foe = battle.enemyTrainer ? null : getActive(battle, 'enemy');
+  return foe ? text.replaceAll(monLabel(foe, 'enemy'), `야생 ${foe.nickname || '포켓몬'}`) : text;
+}
+
 function pushEvent(events, battle, evt) {
-  if (typeof evt.text === 'string') evt.text = fixJosa(evt.text);
+  if (typeof evt.text === 'string') evt.text = fixJosa(wildName(battle, evt.text));
   events.push(evt);
   if (evt.text) {
     battle.log.push(evt.text);
@@ -3971,7 +3977,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
         value: battle.prizeMoney,
         text: foe
           ? `${withJosa(trainerLabel(foe), '과', '와')}의 승부에서 이겼다!`
-          : battle.prizeMoney > 0 ? `승부에서 이겼다! ${prize}` : `야생 포켓몬을 물리쳤다!`,
+          : battle.prizeMoney > 0 ? prize : '', // a wild one that fell needs no more words
       });
       if (foe?.outro) {
         // The beaten trainer walks back onto the field for a last word.
