@@ -70,6 +70,8 @@ export const POKEATHLON_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-ath-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 6px; }
 .game-host[data-game="pokemon"] .pk-ath-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .game-host[data-game="pokemon"] .pk-ath-card > .pk-pt-btn { flex: none; }
+.game-host[data-game="pokemon"] .pk-ath-cardname { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.game-host[data-game="pokemon"] .pk-ath-cardname img { flex: none; }
 @container pk-modal (max-width: 420px) {
   .game-host[data-game="pokemon"] .pk-ath-body { gap: 6px; }
   .game-host[data-game="pokemon"] .pk-ath-bar > strong { font-size: 14px; }

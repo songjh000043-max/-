@@ -387,7 +387,8 @@ export function speedHoldReason(db, rs, battle) {
  */
 export function storyHoldReason(db, rs) {
   if (rs.activeBattle && !rs.activeBattle.outcome) return '';
-  const { phase, lines, current } = getStageProgressSummary(db, rs);
+  const { phase, lines, current, waiting } = getStageProgressSummary(db, rs);
+  if (waiting) return 'errand';
   if (phase === 'dialogue' || phase === 'afterDialogue') return lines[current].ask ? 'need_answer' : 'story';
   return phase === 'visit' ? 'visit' : phase === 'starter' ? 'need_starter' : '';
 }
@@ -398,7 +399,7 @@ export function storyHoldReason(db, rs) {
  *
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
- * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story' | 'visit' | 'story_complete' | 'no_party' | 'legendary' | 'by_hand' | 'stuck'
+ * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story' | 'visit' | 'errand' | 'story_complete' | 'no_party' | 'legendary' | 'by_hand' | 'stuck'
  * A cleared place is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,

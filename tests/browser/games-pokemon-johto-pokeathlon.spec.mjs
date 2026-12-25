@@ -169,16 +169,9 @@ test('뮤지엄·데이터카드·규드링크: 방은 차례로 열리고, 기�
 
 /* ------------------------------------------------------------------ on screen */
 
-/** The dome is registered in main.mjs; until it is, the page gets the two lines it needs. */
 async function register(page) {
   // The region is open for everybody here, so a reload comes back to it.
   await page.route('**/data/regions.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => ({ ...r, playable: true }))) }));
-  await page.route('**/games/pokemon/main.mjs', async (route) => {
-    const res = await route.fetch();
-    let body = await res.text();
-    if (!body.includes("['pokeathlon',")) body = `import { createPokeathlonFeature } from './ui/pokeathlon.mjs';\n${body.replace('const FEATURES = [', "const FEATURES = [['pokeathlon', createPokeathlonFeature],")}`;
-    await route.fulfill({ response: res, body });
-  });
 }
 async function enter(page, over = {}) {
   await register(page);

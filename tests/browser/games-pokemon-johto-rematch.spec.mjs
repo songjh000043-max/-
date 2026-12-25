@@ -169,14 +169,8 @@ test('포켓러스는 배틀 256번에 한 번', () => { expect(POKERUS_ODDS).to
 
 /* ------------------------------------------------------------------ on screen */
 
-/** The café and the dojo are one feature; until main.mjs lists it for this region, the page gets the line it needs. */
 async function enter(page, over = {}) {
   await page.route('**/data/regions.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => ({ ...r, playable: true }))) }));
-  await page.route('**/games/pokemon/main.mjs', async (route) => {
-    const res = await route.fetch();
-    const body = await res.text();
-    await route.fulfill({ response: res, body: body.includes("['rematch',") ? body : body.replace('const FEATURES = [', "const FEATURES = [['rematch', createBattlegroundFeature],") });
-  });
   await openGame(page, { isAdmin: true, key: 'dc-game:pokemon:dojo' });
   await patchState(page, async (whole, value) => {
     const { createEmptyRegionState: empty } = await import('/v2/games/pokemon/engine/state.mjs');

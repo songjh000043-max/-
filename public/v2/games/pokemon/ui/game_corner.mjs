@@ -1,7 +1,7 @@
 /** The Game Corner: Voltorb Flip on the green table, the prize exchange and how to play (engine/game_corner.mjs). */
 import {
   buyPrize, CARDS, claimKeepsake, coinsOf, dealRound, flipCard, hasCoinCase, nextLevel, OUTCOME,
-  prizeMax, PRIZES, quitRound, readRound, SIDE, toggleMemo,
+  prizeMax, prizesOf, quitRound, readRound, SIDE, toggleMemo,
 } from '../engine/game_corner.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -423,7 +423,7 @@ export function createGameCornerFeature(ctx) {
     const pane = shopPane({
       label: '경품', price: coinKo, verb: '바꾼다', short: '코인이 모자라요',
       onTrade: (entry, qty, _total, done) => {
-        const res = buyPrize(rs, entry.key, qty);
+        const res = buyPrize(rs, entry.key, qty, db);
         notice(res.ok ? `${entry.name} ${qty}개를 받았어요.` : res.reason, !res.ok);
         if (res.ok) {
           ctx.persist();
@@ -432,7 +432,8 @@ export function createGameCornerFeature(ctx) {
         done(res.ok);
       },
     });
-    pane.set(PRIZES.map(([slug, price], i) => {
+    const prizes = prizesOf(db);
+    pane.set(prizes.map(([slug, price], i) => {
       const move = slug.startsWith('tm-') ? db.moves[slug.slice(3)] : null;
       const item = move ? null : getItem(db, slug);
       const learners = () => getParty(rs).filter((mon) => !machineBlock(db, rs, mon, move.slug)).map((mon) => monName(db, mon));
@@ -451,7 +452,7 @@ export function createGameCornerFeature(ctx) {
           const names = learners();
           return names.length ? `배울 수 있는 포켓몬 · ${names.join(', ')}` : '';
         },
-        sec: i === 0 ? '도구' : move && !PRIZES[i - 1][0].startsWith('tm-') ? '기술머신' : '',
+        sec: i === 0 ? '도구' : move && !prizes[i - 1][0].startsWith('tm-') ? '기술머신' : '',
         data: { pkPrize: slug },
         btnData: { pkPrizeBuy: slug },
       };

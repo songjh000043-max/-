@@ -1,6 +1,5 @@
 /** Johto, Wave 3-A: apricorn trees, the box, Kurt's balls on the spot, the Aprijuice shaker, headbutt trees and the radio. */
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import * as apricorn from '../../public/v2/games/pokemon/engine/apricorn.mjs';
 import { treeKind } from '../../public/v2/games/pokemon/engine/headbutt.mjs';
 import { trainerNo } from '../../public/v2/games/pokemon/engine/people.mjs';
@@ -115,22 +114,10 @@ async function reopen(page) {
   await openGame(page);
 }
 
-/** The features are registered by main.mjs once Wave 3 is merged; until then the page gets a copy of it that has them. */
-async function registered(page) {
-  await page.route(/\/v2\/games\/pokemon\/main\.mjs$/, (route) => {
-    let body = readFileSync(new URL('../../public/v2/games/pokemon/main.mjs', import.meta.url), 'utf8');
-    for (const [name, file, id] of [['createApricornFeature', 'apricorn', 'apricorn'], ['createFieldToolsFeature', 'field_tools', 'wild']]) {
-      if (!body.includes(name)) body = `import { ${name} } from './ui/${file}.mjs';\n${body.replace('const FEATURES = [\n', `const FEATURES = [\n  ['${id}', ${name}],\n`)}`;
-    }
-    return route.fulfill({ contentType: 'text/javascript', body });
-  });
-}
-
 async function boot(page) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('favicon.ico')) errors.push(m.text()); });
-  await registered(page);
   // Johto cannot be chosen from the list of regions yet: an app that is opened again would go back to the first one.
   await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id === 'johto' ? { ...r, playable: true } : r))) }));
   await openGame(page);

@@ -290,6 +290,7 @@ export function journeyGuide(db, rs, summary) {
   const left = (stage.trainers?.length || 0) - (rs.stageProgress?.trainerIdx || 0);
   if (visit) return visit.gym ? gymAim(db, stage, left) : visit.goalKo || visit.hint;
   if (summary.lines) return talkAim(db, rs, summary);
+  if (summary.waiting) return `${place}에서 ${stage.goalKo}`;
   if (phase === 'starter') return `${place}에서 ${textOf(db, 'starterGuideKo')}`;
   // A side road of the journey never holds the player: its trainers are a choice.
   if ((phase === 'wild' || phase === 'trainer') && isWayThrough(db, rs, stage)) {

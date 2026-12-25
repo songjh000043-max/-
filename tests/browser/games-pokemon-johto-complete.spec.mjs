@@ -8,7 +8,7 @@ import { countFinds, inReach } from '../../public/v2/games/pokemon/engine/finds.
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { regionOf, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { dailyBoss, dailyBossOptions } from '../../public/v2/games/pokemon/engine/trainers.mjs';
+import { dailyBoss, dailyBossOptions, recordDailyWin, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import { gameData, openGame, patchState, readState } from './games-kit.mjs';
 
@@ -45,6 +45,16 @@ function step(rs, cover, log) {
       story.settleChoice(db, rs, on.find((c) => c.set?.value === cover) || on.find((c) => !c.set));
     }
     return story.advanceStage(db, rs, null, { world });
+  }
+  if (summary.waiting) {
+    // The dojo: reading its lines is not enough, all eight leaders have to be beaten there.
+    expect([stage.id, story.advanceStage(db, rs, null, { world }).ok, rs.completedStages.includes(stage.id), seekerLevel(rs, db)]).toEqual(['jpg_dojo', false, false, 3]);
+    db.rules.badges.forEach((b, i) => {
+      expect(story.settleRuleStages(db, rs, world), `${i}`).toBeNull();
+      recordDailyWin(rs, b.leaderId);
+    });
+    expect([Boolean(story.settleRuleStages(db, rs, world)), seekerLevel(rs, db)]).toEqual([true, 4]);
+    return { ok: true };
   }
   if (phase === 'starter') return story.pickStarter(db, rs, log.starter);
   if (phase === 'visit') return { ok: story.enterVisit(db, rs) };

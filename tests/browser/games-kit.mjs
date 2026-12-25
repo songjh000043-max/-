@@ -87,3 +87,50 @@ export async function playUntil(page, done) {
 export async function expectNoOverflow(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
+
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `근처 시설`). */
+export async function openPlace(page, id) {
+  await page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first().click();
+  const entry = page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`);
+  if (await entry.count()) await entry.click();
+}
+
+/**
+ * The game in Johto, which is not open for everybody yet. `at(stageId, more)` stands the player there with the whole story up to
+ * `more.until` (default: everything) behind them; `errors` = whatever the page complained about, `asked` = the data files it read.
+ */
+export async function openJohto(page, { key = 'dc-game:pokemon:johto-kit', isAdmin = false } = {}) {
+  const errors = [];
+  const asked = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('favicon.ico')) errors.push(`${m.text()} ${m.location().url}`); });
+  page.on('request', (r) => { const name = r.url().match(/\/data\/(\w+)\.json$/)?.[1]; if (name) asked.push(name); });
+  await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id === 'johto' ? { ...r, playable: true } : r))) }));
+  const open = () => openGame(page, { key, isAdmin });
+  await open();
+  const at = (stageId, more = {}, id = 'johto') => patchState(page, async (whole, [region, stage, { until, party, ...value }]) => {
+    const { createEmptyRegionState, normalizeRegionState } = await import('/v2/games/pokemon/engine/state.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const read = async (name) => (await fetch(`/v2/games/pokemon/data/${name}.json`)).json();
+    const [db, { stages }, { badges }] = [window.__pkDebug.getDb(), await read(`${region}_story`), await read(`${region}_rules`)];
+    const ids = stages.map((s) => s.id);
+    whole.currentRegion = region;
+    whole.regions[region] = normalizeRegionState({
+      ...createEmptyRegionState(region), started: true, playerName: '금선', playerGender: 'female', starterKey: '152', starterSlug: 'chikorita', money: 50000,
+      championCleared: !until, nationalDex: !until, badges: badges.map((b) => b.id), hms: ['cut', 'surf', 'strength', 'fly', 'rock-smash', 'whirlpool', 'waterfall', 'rock-climb'], stageId: stage,
+      completedStages: [...new Set([...(until ? ids.slice(0, ids.indexOf(until) + 1) : ids), stage])],
+      stageProgress: { dialogueIdx: 999, afterDialogueIdx: 999, trainerIdx: 999, bossDone: true, rivalDone: true, wildBossDone: true },
+      party: (party || [['157', 60], ['149', 60], ['133', 20]]).map(([k, level]) => createMon(db, k, level, { shiny: false })), ...value,
+    }, region);
+  }, [id, stageId, more]);
+  const region = async (id = 'johto') => (await readState(page)).regions[id];
+  const reopen = async () => { await page.evaluate(() => window.__pkDebug.saveNow()); await open(); };
+  return { errors, asked, at, region, reopen };
+}
+
+/** Pictures on screen that did not load. */
+export const brokenImages = (page) => page.evaluate(async () => {
+  const all = [...document.querySelectorAll('.game-host img')].filter((i) => i.getAttribute('src'));
+  await Promise.all(all.map((i) => (i.complete ? null : new Promise((done) => { i.addEventListener('load', done, { once: true }); i.addEventListener('error', done, { once: true }); setTimeout(done, 4000); }))));
+  return all.filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute('src'));
+});

@@ -1,6 +1,6 @@
 /**
  * Wild Pokémon of a place: its grass or cave, the spots beside it, the water (surfing and the three rods).
- * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, letters? }],
+ * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, letters?, tablets? }],
  * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily?, guest? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
  * on a stage or a town. `rate` is one number, or `[morning, day, night]`. An entry without `spot` lives in the place itself;
  * of the `daily` ones a single species is there each day. `swarms[].pool` and `radar[spot]` are what a mass outbreak and a
@@ -13,6 +13,7 @@ import { hasHM, hmBadgeLockKo, regionOf } from './region.mjs';
 import { shinyRolls } from './charms.mjs';
 import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
+import { openLetters } from './alph_ruins.mjs';
 import { LETTERS, giveWildLook, lettersMet, seeMon } from './looks.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { hasNationalDex } from './state.mjs';
@@ -152,6 +153,7 @@ export function spotsOf(place) {
 
 /** Why a spot is still closed: letters to meet, a field move to learn, a hidden move or its badge. */
 function spotLockKo(db, rs, s, met) {
+  if (s.tablets) return '석판 맞추기를 하나라도 끝내면 안농이 깨어나요';
   if (s.letters) return `안농의 글자를 모두 만나면 이어져요 (${met}/${LETTERS})`;
   if (s.fieldMove) return `${withJosa(db?.moves?.[s.fieldMove]?.nameKo || '필드 기술', '을', '를')} 배우면 열려요`;
   const hmKo = db?.rules?.hms?.find((h) => h.id === s.hm)?.nameKo;
@@ -165,7 +167,8 @@ export function wildSpots(db, place, rs, { trees = false } = {}) {
   return spotsOf(place).filter((s) => live.has(s.id) && (trees || !TREE_SPOTS.slice(1).includes(s.id)) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
     // The last room of the Maniac Tunnel: the digger gets there once all 26 letters of Unown were met.
     const met = s.letters ? lettersMet(db, rs) : 0;
-    const open = rs?.devMode === true || ((!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove))) && (!s.letters || met >= s.letters));
+    const open = rs?.devMode === true || ((!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove))) && (!s.letters || met >= s.letters)
+      && (!s.tablets || (rs?.alphRuins?.solved?.length || 0) >= s.tablets));
     const today = list.find((e) => e.daily && spotOf(e) === s.id);
     const swarm = swarmAt(db, place, rs, Date.now());
     const ko = (e) => db.pokedex.species[e.key].nameKo;
@@ -234,7 +237,9 @@ export function wildMon(db, place, rs, spot, key, level, opts = {}) {
     ...opts,
   });
   giveWildItem(db, mon, rs);
-  giveWildLook(mon, wildPool(place).find((e) => e.key === mon.key && e.looks && spotOf(e) === spot.id));
+  // Under the ruins only the letters of the finished tablets are awake.
+  const looks = spot.tablets && db.facilities?.alphRuins && rs ? openLetters(db.facilities.alphRuins, rs) : [];
+  giveWildLook(mon, looks.length ? { looks } : wildPool(place).find((e) => e.key === mon.key && e.looks && spotOf(e) === spot.id));
   if (rs) seeMon(db, rs, mon);
   return mon;
 }

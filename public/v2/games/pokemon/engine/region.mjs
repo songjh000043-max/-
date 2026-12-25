@@ -185,15 +185,25 @@ export function loadShared() {
   });
 }
 
+const regionFile = (id, kind) => once(`file:${id}_${kind}`, () => readData(`${id}_${kind}`));
+
+/** What the region has beside the files every region has (`files` of `regions.json`): `db[kind]`. */
+async function loadOwnFiles(id) {
+  await loadShared();
+  const kinds = regionById(id)?.files || [];
+  const files = await Promise.all(kinds.map((kind) => regionFile(id, kind)));
+  return Object.fromEntries(kinds.map((kind, i) => [kind, files[i]]));
+}
+
 /** `db` of one region. Only the files of this region are read, and only once. */
 export function loadRegion(id) {
   return once(`region:${id}`, async () => {
-    const [shared, story, world, regionRules, rematches] = await Promise.all([
-      loadShared(), ...REGION_FILES.map((kind) => readData(`${id}_${kind}`)),
+    const [shared, own, story, world, regionRules, rematches] = await Promise.all([
+      loadShared(), loadOwnFiles(id), ...REGION_FILES.map((kind) => readData(`${id}_${kind}`)),
     ]);
     const region = regionById(id);
     if (!region) throw new Error(`없는 지방이에요: ${id}`);
-    return { ...shared, region, story, world, rules: { ...shared.rules, ...regionRules }, regionRules, rematches, mapInfo: null };
+    return { ...shared, ...own, region, story, world, rules: { ...shared.rules, ...regionRules }, regionRules, rematches, mapInfo: null };
   });
 }
 
@@ -223,6 +233,6 @@ export const loadMapInfo = (id) => once(`map:${id}`, async () => normalizeMapInf
 
 /** Battle Frontier: the sets and Brains every region shares, with the partners and tutor moves of the region. */
 export const loadFrontier = (id) => once(`frontier:${id}`, async () => {
-  const [shared, own] = await Promise.all([readData('frontier'), readData(`${id}_frontier`)]);
+  const [shared, own] = await Promise.all([readData('frontier'), regionFile(id, 'frontier')]);
   return { ...shared, ...own };
 });

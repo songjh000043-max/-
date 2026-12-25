@@ -30,20 +30,9 @@ function saveAt(stageId, { until = stageId.startsWith('jrt_') ? 'jh04_goldenrod_
 }
 const seq = (...values) => { let i = 0; return () => values[Math.min(i++, values.length - 1)]; };
 
-const FEATURES = [
-  ['createTownServicesFeature', 'town_services', 'townServices'], ['createRocketTrapFeature', 'rocket_trap', 'rocketTrap'],
-  ['createBugContestFeature', 'bug_contest', 'bugContest'], ['createAlphRuinsFeature', 'alph_ruins', 'alphRuins'],
-];
-/** Opens the game in Johto on the save `rs`, with the features of this wave switched on wherever main.mjs does not know them yet. */
+/** Opens the game in Johto on the save `rs`, which is not open for everybody yet: an app that is opened again would go back to the first region. */
 async function openJohto(page, rs, { points = 500, key = 'dc-game:pokemon:johto-facilities' } = {}) {
-  await page.route(/\/pokemon\/main\.mjs$/, async (route) => {
-    let body = await (await route.fetch()).text();
-    const add = FEATURES.filter(([create]) => !body.includes(create));
-    body = add.map(([create, file]) => `import { ${create} } from './ui/${file}.mjs';\n`).join('') + body.replace('const FEATURES = [', `const FEATURES = [${add.map(([create, , id]) => `['${id}', ${create}],`).join('')}`);
-    await route.fulfill({ contentType: 'text/javascript', body });
-  });
-  await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id !== 'johto' ? r
-    : { ...r, playable: true, features: [...new Set([...r.features, ...FEATURES.map(([, , id]) => id)])] }))) }));
+  await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id === 'johto' ? { ...r, playable: true } : r))) }));
   await openGame(page, { points, key });
   await patchState(page, (save, region) => { save.currentRegion = 'johto'; save.regions.johto = region; }, rs);
 }
@@ -84,11 +73,11 @@ test('조건 열쇠와 장소는 실제 스테이지·마을이고, 도구와 �
   expect([gateOpen(data, saveAt(GOLDENROD, LEAGUE), 'league'), gateOpen(data, saveAt(GOLDENROD), null)]).toEqual([true, true]);
 });
 
-test('버튼 없던 시설 열두 곳: 여덟 곳은 여기, 네 곳은 맡은 기능이 있고 겹치지 않는다', () => {
+test('버튼 없던 시설 열두 곳: 아홉 곳은 여기, 세 곳은 맡은 기능이 있고 겹치지 않는다', () => {
   const twelve = ['kurt', 'charcoal', 'radio_tower', 'bike', 'dojo', 'dance', 'dowsing', 'fishing_guru', 'pharmacy', 'souvenir', 'move_tutor', 'bp_exchange'];
   const mine = data.houses.map((h) => h.id).filter((id) => twelve.includes(id));
   expect([...mine, ...data.elsewhere.map((e) => e.id)].sort()).toEqual([...twelve].sort());
-  expect(Object.fromEntries(data.elsewhere.map((e) => [e.id, e.ownedBy]))).toEqual({ kurt: 'apricorn', dojo: 'battleground', move_tutor: 'frontier', bp_exchange: 'frontier' });
+  expect(Object.fromEntries(data.elsewhere.map((e) => [e.id, e.ownedBy]))).toEqual({ kurt: 'apricorn', dojo: 'battleground', bp_exchange: 'frontier' });
   for (const id of mine) expect(db.world.towns.find((t) => t.id === house(id).town).facilities, id).toContain(id);
   for (const h of data.houses) {
     const early = houseLines(data, saveAt(GOLDENROD, { until: 'jh01_home_intro', completedStages: [] }), h);
@@ -186,10 +175,10 @@ async function hearOut(page) {
   while (await next.count()) await next.click();
 }
 
-test('열두 시설 전수: 맡은 여덟 곳에 버튼이 하나씩 있고 창이 열린다. 넘긴 네 곳에는 겹치는 버튼이 없다', async ({ page }) => {
+test('열두 시설 전수: 맡은 아홉 곳에 버튼이 하나씩 있고 창이 열린다. 넘긴 세 곳에는 겹치는 버튼이 없다', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const own = ['charcoal', 'radio_tower', 'bike', 'name_rater', 'friend_check', 'dance', 'dowsing', 'fishing_guru', 'pharmacy', 'souvenir'];
+  const own = ['charcoal', 'radio_tower', 'bike', 'name_rater', 'friend_check', 'dance', 'dowsing', 'fishing_guru', 'pharmacy', 'souvenir', 'move_tutor'];
   await openJohto(page, atTown('azalea'));
   for (const town of [...new Set(data.houses.map((h) => h.town)), 'blackthorn', 'frontier']) {
     await patchState(page, (save, rs) => { save.regions.johto = rs; }, atTown(town, { bag: { bicycle: 1, 'good-rod': 1 } }));
@@ -216,6 +205,34 @@ test('담청시티: 리그 뒤 대단한낚싯대를 받는다. 황토마을: �
   await openPlace(page, 'souvenir');
   await page.locator('[data-pk-fac-buy="rage-candy-bar"]').click();
   expect(await region(page)).toMatchObject({ money: 49700, bag: { 'rage-candy-bar': 1 } });
+});
+
+test('검은먹시티 기술마니아: 하트비늘 한 장에 기술 하나, 네 개를 알면 잊을 기술을 고른다', async ({ page }) => {
+  await openJohto(page, atTown('blackthorn', { party: [['157', 40], ['152', 30]] }));
+  await openPlace(page, 'move_tutor');
+  await expect(page.locator('[data-pk-house="move_tutor"]')).toContainText('무료봉사는 싫어');
+  await page.locator('[data-pk-house="move_tutor"] .pk-fac-mon:enabled, [data-pk-house="move_tutor"] button:has(img):enabled').first().click();
+  await expect(page.locator('[data-pk-remind-go]')).toBeDisabled();
+  await patchState(page, (save) => { const rs = save.regions.johto; rs.bag = { 'heart-scale': 2 }; rs.party[1].moves = rs.party[1].moves.slice(0, 2); });
+  const mon = async (i) => (await region(page)).party[i].moves.map((m) => m.slug);
+  const go = async (i) => {
+    await openPlace(page, 'move_tutor');
+    await page.locator('[data-pk-house="move_tutor"] button:has(img)').nth(i).click();
+    const slug = await page.locator('[data-pk-remind-move]').first().getAttribute('data-pk-remind-move');
+    await page.locator('[data-pk-remind-go]').click();
+    return slug;
+  };
+  const first = await go(1);
+  await expect.poll(() => mon(1)).toContain(first);
+  await expect(page.locator('[data-pk-scales]')).toHaveAttribute('data-pk-scales', '1');
+  await page.locator('[data-pk-close]').click();
+  const before = await mon(0);
+  expect(before).toHaveLength(4);
+  const second = await go(0);
+  await page.locator('.pk-win-move.is-pick').nth(1).click();
+  await expect.poll(() => mon(0)).toEqual([before[0], second, before[2], before[3]]);
+  expect((await region(page)).bag['heart-scale']).toBeUndefined();
+  await expect(page.locator('[data-pk-house="move_tutor"]')).toBeVisible();
 });
 
 test('금빛시티: 백화점·지하통로·경품·퀴즈·이름 감정사', async ({ page }) => {

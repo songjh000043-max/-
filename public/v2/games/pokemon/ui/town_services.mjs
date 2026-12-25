@@ -3,19 +3,22 @@ import {
   bargainBought, bargainPrice, buyAt, buyBargain, cornerPrizes, cutHair, facilitiesOf, fillLine, finishQuiz, floorStock, friendLead, friendLine,
   giveItem, hairDone, heldOf, houseGift, houseLines, loadFacilities, nameBlock, quizDone, takePrize,
 } from '../engine/town_services.mjs';
-import { coinsOf, hasCoinCase, PRIZES } from '../engine/game_corner.mjs';
+import { coinsOf, hasCoinCase, prizesOf } from '../engine/game_corner.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { buyMachine, machineCount, MACHINE_MAX, TM_PRICE } from '../engine/machines.mjs';
 import { drawLottery, trainerNo } from '../engine/people.mjs';
 import { payPoints } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
-import { checkNickname, NICKNAME_MAX, renameMon } from '../engine/story.mjs';
-import { el, facilityPartyPicker, facilityShell, formatMoney, getItem, getSpecies, itemImg, makeImg, monName, monSprite } from './menus.mjs';
+import { checkNickname, getLearnablePastMoves, NICKNAME_MAX, remindMove, renameMon } from '../engine/story.mjs';
+import {
+  el, facilityPartyPicker, facilityShell, formatMoney, getItem, getSpecies, itemImg, makeImg, monName, monSprite, renderMoveLearnModal,
+} from './menus.mjs';
 import { getMoney, getPlayerGender, getPlayerName, isEggMon } from './menu_kit.mjs';
 import { facGot, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptMenu, ptType } from './pt_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
+import { playLearn } from './pt_learn.mjs';
 
 /* ------------------------------------------------------------------ */
 /* The facilities file for every feature that lives on it              */
@@ -232,7 +235,7 @@ export function createTownServicesFeature(ctx) {
 
   /* ---------------- prizes of the Game Corner ---------------- */
 
-  const SHARED = PRIZES.map(([slug]) => slug);
+  const SHARED = () => prizesOf(db).map(([slug]) => slug);
 
   function openPrizes(got = null) {
     const rs = ctx.rs();
@@ -253,7 +256,7 @@ export function createTownServicesFeature(ctx) {
       },
     });
     const coins = () => coinsOf(rs);
-    pane.set(cornerPrizes(data(), rs, SHARED).map((p) => {
+    pane.set(cornerPrizes(data(), rs, SHARED()).map((p) => {
       const sp = p.key && getSpecies(db, p.key);
       const item = p.slug && getItem(db, p.slug);
       return {
@@ -408,16 +411,84 @@ export function createTownServicesFeature(ctx) {
     shell.open();
   }
 
-  const KINDS = { talk: openTalk, radio: openTalk, shop: openShop, name: openNames, friend: openFriend };
+  /** The move maniac: the move reminder of the detail view, across a counter. */
+  function openRemind(house, line = '') {
+    const rs = ctx.rs();
+    const SCALE = 'heart-scale';
+    const shell = counter({ name: 'town-house', title: house.title, who: house.who, money: false });
+    shell.panel.dataset.pkHouse = house.id;
+    const have = el('p', { className: 'pk-fx-note' });
+    const count = () => {
+      have.dataset.pkScales = String(heldOf(rs, SCALE));
+      have.textContent = `가진 ${itemNameKo(db, SCALE)} ${heldOf(rs, SCALE)}개`;
+    };
+    const party = () => {
+      count();
+      shell.show(have, facilityPartyPicker(db, rs, {
+        check: (mon) => {
+          const n = getLearnablePastMoves(db, mon).length;
+          return { ok: n > 0, label: isEggMon(mon) ? '알이에요' : n ? `떠올릴 기술 ${n}개` : '떠올릴 기술이 없어요' };
+        },
+        onPick: moves,
+      }));
+    };
+    const teach = async (idx, slug) => {
+      const mon = rs.party[idx];
+      const finish = (at) => {
+        const res = remindMove(db, rs, { area: 'party', idx }, slug, at);
+        if (res.ok) saved();
+        return res;
+      };
+      if (mon.moves.length >= 4 && heldOf(rs, SCALE) > 0) {
+        ctx.openModal(renderMoveLearnModal(db, mon, slug, {
+          onReplace: (at) => { const res = finish(at); openRemind(house, res.msg || res.reason); },
+          onSkip: () => openRemind(house),
+        }));
+        return;
+      }
+      const res = finish(null);
+      if (!res.ok) {
+        shell.notice(res.reason, true);
+        return;
+      }
+      await playLearn(shell.panel, db, mon, { learned: slug });
+      if (!shell.backdrop.isConnected) return;
+      shell.say(res.msg);
+      party();
+    };
+    function moves(idx) {
+      const mon = rs.party[idx];
+      shell.say(heldOf(rs, SCALE) ? house.say.move : house.say.poor);
+      const pane = shopPane({
+        label: '떠올릴 기술', single: true, verb: '떠올린다', short: '하트비늘이 없어요', price: (n) => `하트비늘 ${n}개`,
+        onTrade: (entry, _qty, _total, done) => { done(true); teach(idx, entry.key); },
+      });
+      pane.set(getLearnablePastMoves(db, mon).map(({ slug, level }) => {
+        const move = db.moves[slug];
+        return {
+          key: slug, icon: () => discIcon(move.type), name: move.nameKo, unit: 1, count: () => 0, max: () => Math.min(1, heldOf(rs, SCALE)),
+          badges: () => [ptType(db, move.type), ptCategory(move.category)],
+          meta: () => `${level ? `Lv.${level}` : '진화 기술'} · 위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}`,
+          text: String(move.descKo || '').split(' | ')[1] || '', data: { pkRemindMove: slug }, btnData: { pkRemindGo: slug },
+        };
+      }));
+      shell.show(have, pane.node, el('div', { className: 'pk-fx-acts' }, [ptButton('돌아간다', { onClick: () => { shell.say(house.say.ask); party(); } })]));
+    }
+    shell.say(line || (heldOf(rs, SCALE) ? `${house.say.scale} ${house.say.ask}` : houseLines(data(), rs, house).join(' ')));
+    party();
+    shell.open();
+  }
+
+  const KINDS = { talk: openTalk, radio: openTalk, shop: openShop, name: openNames, friend: openFriend, remind: openRemind };
 
   return {
     kind: 'townServices',
-    /** `dept_store` and `massage` have buttons of their own; here they are the store and the hairdressers of this region. */
-    opens: (id) => Boolean(facilitiesOf(db)) && (['dept_store', 'massage', UNDER, CORNER].includes(id) || Boolean(houseOf(id))),
+    /** `dept_store` has a button of its own; here it is the store of this region. */
+    opens: (id) => Boolean(facilitiesOf(db)) && (['dept_store', UNDER, CORNER].includes(id) || Boolean(houseOf(id))),
     open(id) {
       if (ctx.isBusy()) return;
       if (id === 'dept_store') openStore();
-      else if (id === 'massage' || id === UNDER) openUnderground();
+      else if (id === UNDER) openUnderground();
       else if (id === CORNER) openPrizes();
       else {
         const house = houseOf(id);

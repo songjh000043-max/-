@@ -10,7 +10,8 @@ import { collectTrainerFinds, dropDowsingElsewhere, pickUpPassed, rollHiddenFind
 import { claimStageGifts, leaveDistortion, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
-import { safariRunning } from './safari.mjs';
+import { contestRunning } from './bug_contest.mjs';
+import { safariPlace, safariRunning } from './safari.mjs';
 import {
   arceusLock,
   applyEvoItem,
@@ -40,7 +41,7 @@ import {
   storeMonInPC,
 } from './state.mjs';
 import { isBeaten, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
-import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, professorKo, regionOf, roamOf, textOf } from './region.mjs';
+import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
 import { shakeAny } from './headbutt.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
 import { chosenSpot, drawWild, wildPool, wildSpots } from './wild.mjs';
@@ -445,6 +446,22 @@ function sceneBefore(stage, regionState, next) {
   return id && scenePhase(stage, ensureStageProgress(regionState), id, regionState);
 }
 
+/** `clearRule` of a stage: a rule of the region (region_<id>.mjs) that has to hold before the stage counts as done. */
+const ruleOpen = (db, rs, stage) => Boolean(stage?.clearRule) && !isCompleted(rs, stage.id) && rs.devMode !== true && !regionRule(db, rs, stage.clearRule);
+
+/** Finishes the stages whose `clearRule` has come true since their lines were read, wherever the player is now. What they hand out, or null. */
+export function settleRuleStages(db, rs, world = null) {
+  let unlocked = null;
+  for (const stage of (db.story?.stages || []).filter((s) => s.clearRule && !isCompleted(rs, s.id) && !ruleOpen(db, rs, s))) {
+    const prog = rs.stageId === stage.id ? rs.stageProgress : rs.stageProgressMemo?.[stage.id];
+    if (!prog || (prog.dialogueIdx || 0) < (stage.dialogues || []).length) continue;
+    ({ unlocked } = finalizeStage(db, rs, stage, { stay: true, world }));
+    if (rs.stageId !== stage.id) delete rs.stageProgressMemo[stage.id];
+  }
+  return unlocked;
+}
+
+/** `waiting`: the lines are read, but the `clearRule` of the stage does not hold yet. The place stays open like a town. */
 export function getStageProgressSummary(db, regionState) {
   syncRivalName(db, regionState);
   const stage = getStage(db, regionState?.stageId, regionState);
@@ -478,7 +495,8 @@ export function getStageProgressSummary(db, regionState) {
   passLines(stage, prog, regionState);
   const after = prog.afterScene && scenePhase(stage, prog, prog.afterScene, regionState);
   if (after) return { ...common, ...after };
-  const now = summarizePhase(stage, regionState, road);
+  let now = summarizePhase(stage, regionState, road);
+  if (now.phase === 'complete' && ruleOpen(db, regionState, stage)) now = { phase: 'town', labelKo: stage.nameKo, current: 0, total: 1, waiting: true };
   return { ...common, ...now, ...sceneBefore(stage, regionState, now) };
 }
 
@@ -969,6 +987,8 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     action = 'afterDialogue';
   } else if (before.phase === 'visit') {
     return { ok: false, reason: '갈 곳을 골라 주세요.', summary: before };
+  } else if (before.waiting) {
+    return { ok: false, reason: `${stage.goalKo}.`, summary: before };
   } else if (before.phase === 'town' || before.phase === 'complete') {
     if (road && isCompleted(regionState, stage.id)) {
       // "Next" on a cleared road = walking through its story gate.
@@ -1589,10 +1609,13 @@ export function canTravelTo(regionState, flyId, mapInfo) {
   );
 }
 
-const SAFARI_HOLD = '사파리 게임 중이에요. 먼저 대습초원에서 퇴장해 주세요.';
+/** Why nobody leaves by air or rumour now: an outing with a clock and balls of its own is still on. '' = free to go. */
+const outingHoldKo = (db, rs) => (safariRunning(rs) ? `사파리 게임 중이에요. 먼저 ${safariPlace(db)}에서 퇴장해 주세요.`
+  : contestRunning(rs) ? '곤충채집 대회 중이에요. 먼저 대회를 끝내거나 기권해 주세요.' : '');
 
 export function flyTo(db, regionState, flyId, mapInfo) {
-  if (safariRunning(regionState)) return { ok: false, reason: SAFARI_HOLD };
+  const hold = outingHoldKo(db, regionState);
+  if (hold) return { ok: false, reason: hold };
   if (regionState?.leagueRun) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
   if (regionState?.devMode === true && mapInfo) {
     const entry = getDevFlyLocation(mapInfo, flyId);
@@ -1973,8 +1996,8 @@ export function completeHallOfFame(db, regionState) {
 export function isStageCleared(db, regionState, stageId) {
   if (isCompleted(regionState, stageId)) return true;
   if (regionState?.stageId !== stageId) return false;
-  const { phase } = getStageProgressSummary(db, regionState);
-  return phase === 'town' || phase === 'complete';
+  const { phase, waiting } = getStageProgressSummary(db, regionState);
+  return !waiting && (phase === 'town' || phase === 'complete');
 }
 
 /**
@@ -2309,8 +2332,8 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   const stage = getStage(db, from);
   let unlocked = emptyUnlocked();
   let completedStageId = null;
-  const { phase } = getStageProgressSummary(db, rs);
-  if (!flown && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
+  const { phase, waiting } = getStageProgressSummary(db, rs);
+  if (!flown && !waiting && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
     unlocked = finalizeStage(db, rs, stage, { stay: true, world }).unlocked;
     completedStageId = from;
   }
@@ -2412,7 +2435,8 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   const rs = regionState;
   if (!rs) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
-  if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
+  const hold = outingHoldKo(db, rs);
+  if (hold) return { ok: false, reason: hold };
   if (rs.leagueRun) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
   if (!rs.championCleared && devMode !== true && rs.devMode !== true) return { ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' };
   const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
@@ -2467,7 +2491,8 @@ export function travelToVisitedStage(db, world, regionState, stageId, devMode = 
   const target = getStage(db, stageId);
   if (!rs || !target) return { ok: false, reason: '없는 곳이에요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
-  if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
+  const hold = outingHoldKo(db, rs);
+  if (hold) return { ok: false, reason: hold };
   if (devMode !== true && rs.devMode !== true && !isStageVisited(rs, stageId)) {
     return { ok: false, reason: '아직 가 보지 않은 곳이에요.' };
   }

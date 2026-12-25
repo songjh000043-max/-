@@ -22,6 +22,10 @@ import { normalizePeople } from './people.mjs';
 import { normalizePoffins } from './poffin.mjs';
 import { normalizePokerus } from './pokerus.mjs';
 import { normalizeBattleground } from './battleground.mjs';
+import { normalizeApricorn } from './apricorn.mjs';
+import { normalizeBugContest } from './bug_contest.mjs';
+import { normalizeAlphRuins } from './alph_ruins.mjs';
+import { normalizePokeathlon } from './pokeathlon.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
 import { normalizeLeagueRun, normalizeSeeker, normalizeTrainerWins } from './trainers.mjs';
 import { FIRST, migrationOf } from './migrate.mjs';
@@ -36,6 +40,9 @@ export const PC_BOX_NAME_MAX = 16;
 export const PARTY_CAPACITY = MAX_PARTY_SIZE;
 /** Order of `mon.markings`. */
 export const MON_MARKINGS = Object.freeze(['circle', 'triangle', 'square', 'heart', 'star', 'diamond']);
+
+/** Parts of the save only some regions have: brought into shape when they are there, never made up. */
+const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon };
 
 const memoryStore = new Map();
 
@@ -248,6 +255,8 @@ function normalizeMonMeta(mon) {
   if (pokerus) mon.pokerus = pokerus;
   else delete mon.pokerus;
   if (mon.hiddenSlot !== true) delete mon.hiddenSlot;
+  const juice = mon.aprijuice; // the drink of the Pokéathlon (engine/apricorn.mjs)
+  if (juice !== undefined && !(Array.isArray(juice) && juice.length === 5 && juice.every(Number.isInteger) && juice.some(Boolean))) delete mon.aprijuice;
   if (mon.ot !== undefined && !(isObject(mon.ot) && mon.ot.name)) delete mon.ot;
   return mon;
 }
@@ -285,12 +294,18 @@ function ensurePC(rs) {
 }
 
 /** Puts `mon` into the first free PC slot. Returns `{ boxIdx, slotIdx }`, or null when all 540 slots are taken. */
+/** A Pokémon goes into a box or the bank: what it drank wears off. */
+function putAway(mon) {
+  if (mon) delete mon.aprijuice;
+  return mon;
+}
+
 function placeInFirstFreeSlot(rs, mon) {
   const boxes = ensurePC(rs);
   for (let boxIdx = 0; boxIdx < PC_BOX_COUNT; boxIdx += 1) {
     const slotIdx = boxes[boxIdx].findIndex((m) => !m);
     if (slotIdx === -1) continue;
-    boxes[boxIdx][slotIdx] = mon;
+    boxes[boxIdx][slotIdx] = putAway(mon);
     return { boxIdx, slotIdx };
   }
   return null;
@@ -299,7 +314,7 @@ function placeInFirstFreeSlot(rs, mon) {
 /** Sends a newly obtained Pokémon to the PC. A completely full PC parks it in `pcOverflow` instead of losing it. */
 export function storeMonInPC(rs, mon) {
   const placed = placeInFirstFreeSlot(rs, mon);
-  if (!placed) rs.pcOverflow = [...(rs.pcOverflow || []), mon];
+  if (!placed) rs.pcOverflow = [...(rs.pcOverflow || []), putAway(mon)];
   return { ok: true, mon, boxIdx: placed?.boxIdx ?? null, slotIdx: placed?.slotIdx ?? null, overflow: !placed };
 }
 
@@ -453,6 +468,7 @@ function mergeRegionState(regionId, raw) {
   merged.looksSeen = normalizeLooksSeen(raw.looksSeen);
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun, region);
   merged.seeker = normalizeSeeker(raw.seeker);
+  for (const [key, normalize] of Object.entries(OWN_PARTS)) if (raw[key] !== undefined) merged[key] = normalize(raw[key]);
   merged.dowsing = typeof raw.dowsing === 'string' && raw.dowsing ? raw.dowsing : null;
   migrationOf(regionId)?.migrate(merged, raw);
   if (merged.expShareOff !== true) delete merged.expShareOff;
@@ -643,7 +659,7 @@ export function depositToCrossRegionBank(state, regionId, source = 'party', boxI
   }
 
   mon.originRegion = mon.originRegion || regionId;
-  state.crossRegionBank.push(mon);
+  state.crossRegionBank.push(putAway(mon));
   state.updatedAt = Date.now();
   return { ok: true, mon, bankIdx: state.crossRegionBank.length - 1 };
 }
@@ -700,7 +716,7 @@ export function depositToPC(regionState, partyIdx, boxIdx = 0) {
     return { ok: false, reason: '고른 박스가 가득 찼어요.' };
   }
   const [mon] = regionState.party.splice(partyIdx, 1);
-  box[slotIdx] = mon;
+  box[slotIdx] = putAway(mon);
   return { ok: true, mon, boxIdx, slotIdx };
 }
 
@@ -751,7 +767,7 @@ export function getMonAt(rs, loc) {
 
 function setMonAt(rs, loc, mon) {
   if (loc.area === 'party') rs.party[loc.idx] = mon;
-  else rs.boxes[loc.boxIdx][loc.slotIdx] = mon;
+  else rs.boxes[loc.boxIdx][loc.slotIdx] = putAway(mon);
 }
 
 /** Swaps two party slots (index 0 is the lead). */

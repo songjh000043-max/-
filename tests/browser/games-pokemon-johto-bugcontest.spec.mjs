@@ -28,20 +28,9 @@ function saveAt(stageId, { until = stageId.startsWith('jrt_') ? 'jh04_goldenrod_
 }
 const seq = (...values) => { let i = 0; return () => values[Math.min(i++, values.length - 1)]; };
 
-const FEATURES = [
-  ['createTownServicesFeature', 'town_services', 'townServices'], ['createRocketTrapFeature', 'rocket_trap', 'rocketTrap'],
-  ['createBugContestFeature', 'bug_contest', 'bugContest'], ['createAlphRuinsFeature', 'alph_ruins', 'alphRuins'],
-];
-/** Opens the game in Johto on the save `rs`, with the features of this wave switched on wherever main.mjs does not know them yet. */
+/** Opens the game in Johto on the save `rs`, which is not open for everybody yet: an app that is opened again would go back to the first region. */
 async function openJohto(page, rs, { points = 500, key = 'dc-game:pokemon:johto-facilities' } = {}) {
-  await page.route(/\/pokemon\/main\.mjs$/, async (route) => {
-    let body = await (await route.fetch()).text();
-    const add = FEATURES.filter(([create]) => !body.includes(create));
-    body = add.map(([create, file]) => `import { ${create} } from './ui/${file}.mjs';\n`).join('') + body.replace('const FEATURES = [', `const FEATURES = [${add.map(([create, , id]) => `['${id}', ${create}],`).join('')}`);
-    await route.fulfill({ contentType: 'text/javascript', body });
-  });
-  await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id !== 'johto' ? r
-    : { ...r, playable: true, features: [...new Set([...r.features, ...FEATURES.map(([, , id]) => id)])] }))) }));
+  await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id === 'johto' ? { ...r, playable: true } : r))) }));
   await openGame(page, { points, key });
   await patchState(page, (save, region) => { save.currentRegion = 'johto'; save.regions.johto = region; }, rs);
 }
