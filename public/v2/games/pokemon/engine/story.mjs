@@ -2202,8 +2202,8 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
 const ROAMER_RATE = 0.08;
 const ROAMER_FLEE_RATE = 0.35;
 
-/** Pokémon a stage sets free on the roads: `roamer` (one) or `roamers` (the legendary birds). */
-export const roamersOf = (stage) => stage?.roamers || (stage?.roamer ? [stage.roamer] : []);
+/** Pokémon a stage sets free on the roads (`roamer`): one or none. */
+export const roamersOf = (stage) => (stage?.roamer ? [stage.roamer] : []);
 
 function startRoamer(db, rs, { key, level }) {
   if (!rs.roamers || typeof rs.roamers !== 'object') rs.roamers = {};
@@ -2289,11 +2289,10 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
     const need = lead.need || {};
     const ready = (need.stages || []).every((id) => isCompleted(rs, id))
       && (need.seen || []).every(seen)
-      && (need.items || []).every((slug) => rs.bag?.[slug] > 0)
-      && (need.party || []).every((key) => rs.party?.some((m) => m && !m.isEgg && String(m.key) === key));
+      && (need.items || []).every((slug) => rs.bag?.[slug] > 0);
     if (ready || dev) out.push({ ...base, state: 'open' });
-    // `hideLocked`: true = only shown once open; a stage id = shown (locked) after that stage.
-    else if (!lead.hideLocked || (lead.hideLocked !== true && isCompleted(rs, lead.hideLocked))) out.push({ ...base, state: 'locked', lockReasonKo: lead.lockReasonKo });
+    // `hideLocked`: only shown once open.
+    else if (!lead.hideLocked) out.push({ ...base, state: 'locked', lockReasonKo: lead.lockReasonKo });
   }
   return out;
 }

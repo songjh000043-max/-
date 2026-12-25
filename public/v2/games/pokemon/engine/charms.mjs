@@ -11,11 +11,11 @@ export const hasCharm = (rs, slug) => Number(rs?.bag?.[slug]) > 0;
 /** Chances out of 4096 of a wild Pokémon or an egg of this region to be shiny: the charm looks twice more. */
 export const shinyRolls = (rs) => (hasCharm(rs, SHINY_CHARM) ? 3 : 1);
 
-/** Species met: `'sinnoh'` = the Sinnoh Pokédex, `'national'` = every species of the game but the Mythical ones. */
+/** Species met: `'sinnoh'` = the Sinnoh Pokédex, `'national'` = every species of the game but the Mythical ones and the legends of other regions. */
 export function dexSeen(db, rs, which) {
-  const { species, sinnohOrder } = db.pokedex;
+  const { species, sinnohOrder, otherRegionKo = {} } = db.pokedex;
   const ids = which === 'sinnoh' ? sinnohOrder.map(Number)
-    : [...new Set(Object.values(species).filter((sp) => !sp.isMythical).map((sp) => Number(sp.dexId)))];
+    : [...new Set(Object.values(species).filter((sp) => !sp.isMythical && !otherRegionKo[sp.key]).map((sp) => Number(sp.dexId)))];
   const met = new Set([...(rs?.pokedexSeen || []), ...(rs?.pokedexCaught || [])].map((key) => Number(species[key]?.dexId)));
   const seen = ids.filter((id) => met.has(id)).length;
   return { seen, total: ids.length, full: seen >= ids.length };

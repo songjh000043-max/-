@@ -309,6 +309,13 @@ test('마이스터: 선물·교환은 한 번씩이고, 알·엉뚱한 종·마�
   expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key))[0].key).toBe('450');
   rs.pokedexCaught = Object.keys(db.pokedex.species);
   expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key))).toEqual([]);
+  // The six legends of other regions are never recommended: with only them left, the list is empty.
+  const elsewhere = Object.keys(db.pokedex.otherRegionKo);
+  expect(elsewhere).toHaveLength(6);
+  Object.assign(rs, { nationalDex: true, pokedexSeen: elsewhere, pokedexCaught: Object.keys(db.pokedex.species).filter((k) => !elsewhere.includes(k)) });
+  expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key))).toEqual([]);
+  rs.pokedexCaught = rs.pokedexCaught.filter((k) => k !== '450');
+  expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key), 10).map((t) => t.key)).toEqual(['450']);
 });
 
 test('궁극기: 실제 수치로 등록되고, 마지막 진화형만 배우며, 쓴 다음 턴은 쉰다', () => {

@@ -111,11 +111,7 @@
   "ch03_windworks_gate": "VALLEY_WINDWORKS",
   "rt_route_219": "ROUTE_219",
   "rt_route_220": "ROUTE_220",
-  "rt_route_221": "ROUTE_221",
-  "pg_oak_eterna": "ETERNA_CITY",
-  "pg_regirock": "ROUTE_228",
-  "pg_regice": "ROUTE_217",
-  "pg_registeel": "IRON_ISLAND"
+  "rt_route_221": "ROUTE_221"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -3855,30 +3851,6 @@
     "kind": "route",
     "unlock": null
    }
-  ],
-  "pg_regirock": [
-   {
-    "to": "bz_route_228",
-    "labelKo": "228번도로",
-    "direction": "back",
-    "kind": "route"
-   }
-  ],
-  "pg_regice": [
-   {
-    "to": "ch11_route_216_217",
-    "labelKo": "217번도로",
-    "direction": "back",
-    "kind": "route"
-   }
-  ],
-  "pg_registeel": [
-   {
-    "to": "ch09_iron_island",
-    "labelKo": "강철섬",
-    "direction": "back",
-    "kind": "dungeon"
-   }
   ]
  },
  "hmPaths": {
@@ -6684,9 +6656,6 @@
      "qty": 1,
      "labelKo": "강철섬 지하 2층"
     }
-   ],
-   "from": [
-    "pg_registeel"
    ]
   },
   "ch10_lake_valor": {
@@ -6899,9 +6868,6 @@
      "qty": 1,
      "labelKo": "217번도로"
     }
-   ],
-   "from": [
-    "pg_regice"
    ]
   },
   "ch12_galactic_cyrus": {
@@ -8054,9 +8020,6 @@
      "qty": 1,
      "labelKo": "228번도로"
     }
-   ],
-   "from": [
-    "pg_regirock"
    ]
   },
   "bz_route_229": {
@@ -8297,60 +8260,6 @@
      "item": "full-restore",
      "qty": 1,
      "labelKo": "선단신전 지하 3층"
-    }
-   ]
-  },
-  "pg_registeel": {
-   "field": [
-    {
-     "id": "iron_island_iron_ruins_f1",
-     "item": "metal-coat",
-     "qty": 1,
-     "labelKo": "무쇠의 유적"
-    }
-   ],
-   "hidden": [
-    {
-     "id": "iron_island_iron_ruins_h1",
-     "item": "nugget",
-     "qty": 1,
-     "labelKo": "무쇠의 유적"
-    }
-   ]
-  },
-  "pg_regice": {
-   "field": [
-    {
-     "id": "mt_coronet_iceberg_ruins_f1",
-     "item": "never-melt-ice",
-     "qty": 1,
-     "labelKo": "빙산의 유적"
-    }
-   ],
-   "hidden": [
-    {
-     "id": "mt_coronet_iceberg_ruins_h1",
-     "item": "nugget",
-     "qty": 1,
-     "labelKo": "빙산의 유적"
-    }
-   ]
-  },
-  "pg_regirock": {
-   "field": [
-    {
-     "id": "route_228_rock_peak_ruins_f1",
-     "item": "hard-stone",
-     "qty": 1,
-     "labelKo": "바위산의 유적"
-    }
-   ],
-   "hidden": [
-    {
-     "id": "route_228_rock_peak_ruins_h1",
-     "item": "nugget",
-     "qty": 1,
-     "labelKo": "바위산의 유적"
     }
    ]
   }
@@ -8734,81 +8643,6 @@
    },
    "hideLocked": true,
    "early": true
-  },
-  {
-   "stageId": "pg_oak_eterna",
-   "mapId": "ETERNA_CITY",
-   "titleKo": "영원시티 남쪽 집",
-   "kind": "event",
-   "hintKo": "오박사가 영원시티에 머물고 있다고 한다.",
-   "lockReasonKo": "",
-   "need": {
-    "stages": [
-     "pg_rowan_lab"
-    ]
-   },
-   "hideLocked": true,
-   "roamKo": "프리져·썬더·파이어가 신오의 도로를 떠돌고 있다.",
-   "from": "ch04_eterna_gym",
-   "placeKo": "오박사의 숙소"
-  },
-  {
-   "stageId": "pg_regirock",
-   "mapId": "ROUTE_228",
-   "titleKo": "바위산의 유적",
-   "kind": "legend",
-   "hintKo": "사막 한가운데, 점 무늬가 새겨진 바위 문이 있다고 한다.",
-   "lockReasonKo": "레지기가스를 파티에 넣고 오면 열려요",
-   "need": {
-    "stages": [
-     "pg_regigigas"
-    ],
-    "party": [
-     "486"
-    ]
-   },
-   "hideLocked": "pg_regigigas",
-   "from": "bz_route_228",
-   "placeKo": "바위산의 유적"
-  },
-  {
-   "stageId": "pg_regice",
-   "mapId": "ROUTE_217",
-   "titleKo": "빙산의 유적",
-   "kind": "legend",
-   "hintKo": "설원에 레지기가스의 손자국과 꼭 맞는 얼음 문이 있다고 한다.",
-   "lockReasonKo": "레지기가스를 파티에 넣고 오면 열려요",
-   "need": {
-    "stages": [
-     "pg_regigigas"
-    ],
-    "party": [
-     "486"
-    ]
-   },
-   "hideLocked": "pg_regigigas",
-   "from": "ch11_route_216_217",
-   "placeKo": "빙산의 유적"
-  },
-  {
-   "stageId": "pg_registeel",
-   "mapId": "IRON_ISLAND",
-   "titleKo": "무쇠의 유적",
-   "kind": "legend",
-   "hintKo": "강철섬 가장 깊은 곳에서 쇠가 울리는 소리가 난다고 한다.",
-   "lockReasonKo": "레지기가스를 파티에 넣고 오면 열려요",
-   "need": {
-    "stages": [
-     "pg_regigigas"
-    ],
-    "party": [
-     "486"
-    ]
-   },
-   "hideLocked": "pg_regigigas",
-   "from": "ch09_iron_island",
-   "placeKo": "무쇠의 유적",
-   "via": "ch09_canalave_gym"
   }
  ],
  "amitySquare": {
@@ -9072,8 +8906,7 @@
   "pg_survival_rival": "bz_survival_area",
   "ch14_home_lab": "ch01_sandgem_lab",
   "pg_home": "ch01_rowan_intro",
-  "pg_galactic_saturn": "ch06_veilstone_gym",
-  "pg_oak_eterna": "ch04_eterna_gym"
+  "pg_galactic_saturn": "ch06_veilstone_gym"
  },
  "people": [
   {

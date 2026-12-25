@@ -128,7 +128,7 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
   has('poke-ball', '프렌들리숍');
   for (const [slug, place] of [['bicycle', '영원시티'], ['town-map', '축복시티'], ['vs-seeker', '207번도로'], ['dowsing-machine', '207번도로'], ['old-rod', '축복시티'],
     ['good-rod', '209번도로'], ['super-rod', '파이트에리어'], ['griseous-orb', '깨어진세계'], ['nest-ball', '배지 2개부터'],
-    ['nugget', '무쇠의 유적'], ['lucky-egg', '럭키'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
+    ['nugget', '신수유적'], ['lucky-egg', '럭키'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
 });
 
 /** Stage → what it hands out, the line that tells it, and who says it. */

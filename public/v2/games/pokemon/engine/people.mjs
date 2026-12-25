@@ -358,7 +358,7 @@ export function peopleItemLines(db) {
     if (p.kind === 'daily') for (const slug of p.pool) out.push([slug, `${withJosa(who, '이', '가')} 매일 하나 골라 줘요${many(p.qty)}`]);
     if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요`]);
     if (p.kind === 'level') for (const slug of p.rewards) out.push([slug, `${who}에게 그날 말한 레벨의 포켓몬을 보여 주면 차례대로 줘요`]);
-    if (p.kind === 'dex') for (const { slug, dex } of p.steps) out.push([slug, `${who}에게 ${dex === 'sinnoh' ? '신오도감의 포켓몬을' : '전국도감에서 환상의 포켓몬을 뺀 모두를'} 만난 도감을 보여 주면 줘요`]);
+    if (p.kind === 'dex') for (const { slug, dex } of p.steps) out.push([slug, `${who}에게 ${dex === 'sinnoh' ? '신오도감의 포켓몬을' : '환상의 포켓몬을 뺀, 신오에서 만날 수 있는 모두를'} 만난 도감을 보여 주면 줘요`]);
     if (p.kind === 'press') for (const slug of [...PRESS_BALLS, 'heart-scale']) out.push([slug, `${who}에게 오늘 찾는 포켓몬을 보여 주면 줘요`]);
     if (p.kind === 'lottery') LOTTERY_PRIZES.forEach((slug, n) => { if (slug) out.push([slug, `${where} 복권 · 끝 ${n}자리가 맞으면`]); });
     if (p.kind === 'size') for (const { slug } of p.items) out.push([slug, `${who}에게 더 큰 총어를 보여 줄 때마다 줘요`]);

@@ -315,3 +315,147 @@ test('별명: 학습 포인트가 모자라거나 같은 이름이면 그대로�
   expect(refused).toEqual([false, '열글자가넘는아주긴이', '배틀이 끝난 뒤에 할 수 있어요.']);
   expect(errors).toEqual([]);
 });
+
+/* ------------------------------ 스크롤: 어디에 손을 대도 맨 위로 돌아온다 ------------------------------ */
+
+const cardOf = (page) => page.locator('.pk-pkd-layer .pk-pcx-layer-card');
+const topOf = (page) => cardOf(page).evaluate((n) => Math.round(n.scrollTop));
+const maxOf = (page) => cardOf(page).evaluate((n) => n.scrollHeight - n.clientHeight);
+
+async function openPcDetail(page) {
+  await page.locator('[data-menu="pc"]').first().click();
+  const pc = page.locator('[data-pk-modal="pc-box"]');
+  await pc.locator('.pk-pcx-pslot[data-pk-idx="0"]').click();
+  await pc.locator('[data-pk-pc-menu="detail"]').click();
+  await expect(page.locator('.pk-pkd-layer')).toBeVisible();
+}
+
+for (const [width, height] of [[390, 844], [320, 640]]) {
+  test(`PC 상세 ${width}×${height} 터치: 맨 아래에서 기술 줄 위로도, 바깥으로도 밀어 올라가고, 손잡이는 순서를 바꾼다`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
+    const page = await context.newPage();
+    const g = await open(page, { width, height });
+    await openPcDetail(page);
+    const card = cardOf(page);
+    const cdp = await context.newCDPSession(page);
+    /** A real finger: the browser itself decides that this is a scroll. It rests before it lifts, so nothing keeps gliding. */
+    const swipe = async ([x, y], [toX, toY]) => {
+      const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await send('touchStart', [{ x, y }]);
+      for (let i = 1; i <= 10; i += 1) {
+        await send('touchMove', [{ x: x + ((toX - x) * i) / 10, y: y + ((toY - y) * i) / 10 }]);
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(150);
+      await send('touchEnd', []);
+    };
+    /** The middle of the first `selector` whose middle is really on screen, under nothing else. */
+    const spot = (selector) => card.evaluate((root, sel) => {
+      for (const n of root.querySelectorAll(sel)) {
+        const r = n.getBoundingClientRect();
+        const at = [r.left + r.width / 2, r.top + r.height / 2];
+        if (n.contains(document.elementFromPoint(...at))) return at;
+      }
+      return null;
+    }, selector);
+    const slide = async (dy) => {
+      const y = dy > 0 ? height * 0.3 : height * 0.75;
+      await swipe([width / 2, y], [width / 2, y + dy]);
+    };
+    const toBottom = async () => {
+      for (let i = 0; i < 25 && await topOf(page) < await maxOf(page) - 1; i += 1) await slide(-height * 0.5);
+      expect(await topOf(page)).toBeGreaterThanOrEqual(await maxOf(page) - 1);
+    };
+    expect(await maxOf(page)).toBeGreaterThan(100);
+
+    for (const start of ['.pk-mvrow-main', '.pk-mdv-remind, .is-ability > p, .is-moves > .pk-mdv-bar']) {
+      await toBottom();
+      if (start === '.pk-mvrow-main') await g.shot(`touch-bottom-${width}`);
+      const from = await spot(start);
+      expect(from, start).not.toBeNull();
+      const before = await topOf(page);
+      await swipe(from, [from[0], Math.min(height - 4, from[1] + 140)]);
+      expect(await topOf(page), start).toBeLessThan(before);
+      for (let i = 0; i < 25 && await topOf(page) > 0; i += 1) await slide(height * 0.5);
+      expect(await topOf(page), start).toBe(0);
+    }
+    await g.shot(`touch-top-${width}`);
+
+    // The page behind never moved, no move was lifted by a swipe, and the grip still sorts them.
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    const slugs = () => g.region().then((rs) => rs.party[0].moves.map((m) => m.slug));
+    expect(await slugs()).toEqual(['earthquake', 'dragon-claw', 'sandstorm', 'slash']);
+    await toBottom();
+    const center = async (node) => { const b = await node.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    await swipe(await center(card.locator('[data-pk-move="1"] [data-pk-grip]')), await center(card.locator('[data-pk-move="2"]')));
+    await expect.poll(slugs).toEqual(['earthquake', 'sandstorm', 'dragon-claw', 'slash']);
+    expect(g.errors).toEqual([]);
+    await context.close();
+  });
+}
+
+for (const where of ['PC', '파티', '배틀']) {
+  test(`${where} 상세 1000×600: 휠로 맨 아래까지 갔다가 맨 위로 돌아온다`, async ({ page }) => {
+    const g = await open(page, { width: 1000, height: 600 });
+    if (where === '배틀') await page.evaluate(async () => {
+      const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+      const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+      const [db, save] = [window.__pkDebug.getDb(), window.__pkDebug.getState()];
+      const rs = save.regions.sinnoh;
+      const { bg, enemyGround, playerGround } = db.story.stages.find((s) => s.id === rs.stageId);
+      createBattle(db, { regionState: rs, stageId: rs.stageId, bg, enemyGround, playerGround, kind: 'wild', wildMon: createMon(db, '399', 5, { shiny: false }), catchable: true });
+      await window.__pkDebug.setState(save);
+    });
+    expect(Boolean((await g.region()).activeBattle)).toBe(where === '배틀');
+    if (where === 'PC') await openPcDetail(page);
+    else await openDetail(page);
+    const max = await maxOf(page);
+    expect(max).toBeGreaterThan(50);
+    const box = await cardOf(page).boundingBox();
+    // Both columns, near the top and in the middle (headless Chrome drops wheels in the lowest 88px of the window).
+    for (const [fx, y] of [[0.25, 200], [0.75, 200], [0.25, 320], [0.75, 320]]) {
+      await page.mouse.move(box.x + box.width * fx, y);
+      await page.mouse.wheel(0, 2000);
+      await expect.poll(() => topOf(page), `아래로 ${fx} ${y}`).toBeGreaterThanOrEqual(max - 1);
+      await page.mouse.wheel(0, -2000);
+      await expect.poll(() => topOf(page), `위로 ${fx} ${y}`).toBe(0);
+    }
+    // The cause: an `overflow: hidden` card that contained its overscroll swallowed the wheel.
+    expect(await page.locator('.pk-mdv-card').evaluateAll((list) => [...new Set(list.map((n) => getComputedStyle(n).overscrollBehaviorY))])).toEqual(['auto']);
+    if (where !== '배틀') {
+      const drop = await drag(page, page.locator('[data-pk-move="0"]'), page.locator('[data-pk-move="1"]'));
+      await drop();
+      await expect.poll(async () => (await g.region()).party[0].moves.map((m) => m.slug)).toEqual(['dragon-claw', 'earthquake', 'sandstorm', 'slash']);
+    }
+    await cardOf(page).evaluate((n) => { n.scrollTop = 0; });
+    await g.shot(`1000-${where}`);
+    expect(g.errors).toEqual([]);
+  });
+}
+
+test('1180×600: 긴 특성 설명이 있는 포켓몬도 상세가 한 화면에 들어온다', async ({ page }) => {
+  const g = await open(page, { width: 1180, height: 600 });
+  const over = [];
+  for (const key of ['16', '46', '58', '118', '130', '136', '237', '288', '351', '391']) {
+    // Every ability of the species, the hidden one too: the longest text decides.
+    const abilities = await page.evaluate((key) => window.__pkDebug.getDb().pokedex.species[key].abilities, key);
+    for (const ability of abilities) {
+      await page.evaluate(async ([key, ability]) => {
+        const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+        const save = window.__pkDebug.getState();
+        save.regions.sinnoh.party[0] = Object.assign(createMon(window.__pkDebug.getDb(), key, 50, { shiny: false }), { ability });
+        await window.__pkDebug.setState(save);
+      }, [key, ability]);
+      const layer = await openDetail(page);
+      const [scroll, client] = await cardOf(page).evaluate((n) => [n.scrollHeight, n.clientHeight]);
+      if (scroll > client) over.push(`${key} ${ability} +${scroll - client}`);
+      if (key === '16') await g.shot('1180x600');
+      await layer.locator('[data-pk-detail="close"]').click();
+      await expect(layer).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-pk-modal="party"]')).toHaveCount(0);
+    }
+  }
+  expect(over).toEqual([]);
+  expect(g.errors).toEqual([]);
+});

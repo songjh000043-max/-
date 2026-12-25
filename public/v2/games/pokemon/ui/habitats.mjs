@@ -192,5 +192,8 @@ export function habitatLines(db, regionState, key) {
       : regionState?.championCleared && regionState.roamers?.[key] ? '이벤트 완료, 야생에서 출현 중' : '이벤트 후 야생에서 출현';
     result.push(`떠돌이 · ${stage.locationKo} ${status} (Lv.${roamer.level})`);
   }
+  // Legends of another region: Sinnoh has no place for them, so the Pokédex names the region they live in.
+  const elsewhere = db.pokedex.otherRegionKo?.[key];
+  if (!result.length && elsewhere) return [`${elsewhere}에서 만날 수 있다`];
   return result.length ? result : ['미발견'];
 }

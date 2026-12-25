@@ -133,6 +133,7 @@ test('가방에서 사용한다: 대상 고르기, 취소, Escape 단계 닫기,
   await bag.locator('[data-pk-bag-recent="potion"]').click();
   await picker.locator('.pk-target-card').nth(1).click();
   await expect.poll(async () => (await region(page)).bag.potion).toBe(1);
+  await expect(bag.locator('[data-pk-bag-peek="item:potion"] .pk-bagx-count')).toHaveText('×1'); // saved, and the bag opened anew
   // The choice stays open for the next one.
   await expect(picker).toBeVisible();
   await page.keyboard.press('Escape');

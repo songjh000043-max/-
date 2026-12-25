@@ -38,7 +38,7 @@ const at = (roll, fn) => {
 /** An rng that hands out these numbers, then stays at the last. */
 const rolls = (...list) => () => (list.length > 1 ? list.shift() : list[0]);
 const director = db.world.people.find((p) => p.id === 'game_director');
-const NATIONAL = Object.values(species).filter((sp) => sp.key === String(sp.dexId) && !sp.isMythical).map((sp) => sp.key);
+const NATIONAL = Object.values(species).filter((sp) => sp.key === String(sp.dexId) && !sp.isMythical && !db.pokedex.otherRegionKo[sp.key]).map((sp) => sp.key);
 const SINNOH = db.pokedex.sinnohOrder.map(String);
 
 /* ------------------------------------------------------------------ 포켓러스 */
@@ -242,7 +242,7 @@ test('둥근부적: 키우미집에서 알이 발견될 확률이 20→40, 50→
 });
 
 test('게임 디렉터: 신오도감을 다 만나면 둥근부적, 전국도감을 다 만나면 빛나는부적', () => {
-  expect([SINNOH.length, NATIONAL.length]).toEqual([210, 440]);
+  expect([SINNOH.length, NATIONAL.length]).toEqual([210, 434]); // without the six legends of Kanto and Hoenn: nobody meets them in Sinnoh
   const state = (rs) => personState(rs, director, peopleStamp(), db);
   const rs = start({ party: [mon()], pokedexSeen: SINNOH.slice(1), pokedexCaught: [] });
   expect(state(rs)).toBe('wait');
@@ -252,12 +252,13 @@ test('게임 디렉터: 신오도감을 다 만나면 둥근부적, 전국도감
   expect(evaluatePokedex(db, rs)).toMatchObject({ complete: true });
   expect(evaluatePokedex(db, rs).commentKo).toContain('호텔그랜드레이크');
   expect(state(rs)).toBe('new');
-  expect(showDex(db, rs, director)).toMatchObject({ items: [{ slug: 'oval-charm', qty: 1 }], lineKo: director.steps[0].lineKo, step: { dex: 'national', total: 440 } });
+  expect(showDex(db, rs, director)).toMatchObject({ items: [{ slug: 'oval-charm', qty: 1 }], lineKo: director.steps[0].lineKo, step: { dex: 'national', total: 434 } });
   expect(evaluatePokedex(db, rs).commentKo).not.toContain('호텔');
   expect([state(rs), rs.bag]).toEqual(['wait', { 'oval-charm': 1 }]);
   expect(showDex(db, rs, director).items).toEqual([]);
   rs.pokedexSeen = [...new Set([...SINNOH, ...NATIONAL])];
-  expect(dexSeen(db, rs, 'national')).toEqual({ seen: 440, total: 440, full: true });
+  expect(dexSeen(db, rs, 'national')).toEqual({ seen: 434, total: 434, full: true });
+  expect(dexSeen(db, { pokedexSeen: [...rs.pokedexSeen.slice(1), '144', '377'] }, 'national')).toEqual({ seen: 433, total: 434, full: false }); // they do not stand in for another
   expect(showDex(db, rs, director)).toMatchObject({ items: [{ slug: 'shiny-charm', qty: 1 }], step: null });
   expect([state(rs), showDex(db, rs, director).lineKo]).toEqual(['done', director.afterKo]);
   // Both at once for whoever comes late.
@@ -370,7 +371,7 @@ for (const size of [[1280, 800], [390, 800]]) {
     await g.fits('people-list');
     await page.locator('[data-pk-destination="game_director"]').click();
     await expect(page.locator('[data-pk-people="items"]')).toContainText('둥근부적');
-    await expect(page.locator('[data-pk-people="dex-national"]')).toContainText('/ 440');
+    await expect(page.locator('[data-pk-people="dex-national"]')).toContainText('/ 434');
     await g.fits('director-oval');
     expect((await g.rs()).bag['oval-charm']).toBe(1);
     await page.keyboard.press('Escape');

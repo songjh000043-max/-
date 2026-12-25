@@ -2355,12 +2355,20 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   -webkit-touch-callout: default;
 }
 
-/* Lists inside a menu (and the menu's own backdrop) keep their scroll to themselves. */
+/* A menu keeps its scroll to itself. Never on `*`: an `overflow: hidden` card inside would swallow the wheel and
+   the swipe, and the window around it could no longer be scrolled from there. */
 
 .game-host[data-game="pokemon"] .pk-modal-backdrop,
-.game-host[data-game="pokemon"] .pk-modal-backdrop *,
+.game-host[data-game="pokemon"] .pk-modal,
+.game-host[data-game="pokemon"] .pk-modal-body,
 .game-host[data-game="pokemon"] .pk-root .pk-road-trainers-list {
   overscroll-behavior: contain;
+}
+
+/* Narrow windows scroll as one page: a list inside hands the scroll on at its ends (and when it is short).
+   The body above stops it there. */
+@container pk-modal (max-width: 640px) {
+  .game-host[data-game="pokemon"] .pk-modal-body :is(.pk-dexx-list, .pk-dexx-detail, .pk-bagx-picker, .pk-shopx-list, .pk-tm-list) { overscroll-behavior: auto; }
 }
 
 /* More buttons than the window has room for: they scroll inside their own area (`max-height` from syncFit). */

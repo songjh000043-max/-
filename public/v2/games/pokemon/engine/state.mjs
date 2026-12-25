@@ -758,6 +758,41 @@ function splitCyclingRoad(merged) {
   } else Object.assign(fight, { rematch: true, meet: { id: CYCLISTS[who], tier: 0, first: true } });
 }
 
+/** Places that left Sinnoh with the legends of Kanto and Hoenn, and where a save standing there wakes up. */
+const GONE_PLACES = {
+  pg_oak_eterna: 'ch04_eterna_gym', pg_regirock: 'pg_snowpoint_temple', pg_regice: 'pg_snowpoint_temple', pg_registeel: 'pg_snowpoint_temple',
+};
+const OTHER_REGION_LEGENDS = ['144', '145', '146', '377', '378', '379'];
+
+/**
+ * The legendary birds and the three Regis live in other regions now. Runs on every load, whatever the `storyRev`: a device with
+ * the older game may still write these places into a shared save. Caught ones and the Pokédex stay as they are.
+ */
+function leaveOtherRegions(merged) {
+  if (isObject(merged.roamers)) {
+    merged.roamers = Object.fromEntries(Object.entries(merged.roamers).filter(([key]) => !OTHER_REGION_LEGENDS.includes(key)));
+  }
+  const fight = merged.activeBattle;
+  const foe = fight?.enemySide?.team?.[fight.enemySide.activeIdx || 0];
+  if (['wild', 'wildBoss'].includes(fight?.kind) && OTHER_REGION_LEGENDS.includes(String(foe?.key))) merged.activeBattle = null;
+  else if (GONE_PLACES[fight?.stageId]) fight.stageId = GONE_PLACES[fight.stageId];
+
+  merged.completedStages = merged.completedStages.filter((id) => !GONE_PLACES[id]);
+  for (const id of Object.keys(GONE_PLACES)) {
+    delete merged.stageProgressMemo[id];
+    delete merged.metTrainers[id];
+  }
+  if (GONE_PLACES[merged.dowsing]) merged.dowsing = null;
+  if (GONE_PLACES[merged.lastCenterStageId]) merged.lastCenterStageId = GONE_PLACES[merged.lastCenterStageId];
+  const home = GONE_PLACES[merged.stageId];
+  if (!home) return;
+  merged.stageId = home;
+  merged.stageProgress = { ...createEmptyStageProgress(), ...(merged.completedStages.includes(home)
+    ? { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, wildBossDone: true, rewardClaimed: true }
+    : merged.stageProgressMemo[home]) };
+  delete merged.stageProgressMemo[home];
+}
+
 /** Rev 8: these places have no Pokémon Center any more; the town around them has. */
 function leaveIndoorCenters(merged) {
   const town = {
@@ -1012,6 +1047,7 @@ function mergeRegionState(regionId, raw) {
     merged.stageProgressMemo.ch09_canalave_library = { dialogueIdx: oldProgress.afterDialogueIdx - 4 };
   }
   migrateStoryLayout(merged, raw);
+  if (regionId === 'sinnoh') leaveOtherRegions(merged);
   giveKeyItems(merged);
   if (merged.expShareOff !== true) delete merged.expShareOff;
   // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
