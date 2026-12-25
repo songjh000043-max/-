@@ -190,22 +190,10 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-egg { right: 6px; bottom: 5px; line-height: 13px; }
   .game-host[data-game="pokemon"] .pk-ptb .is-egg .pk-ptc-name { left: 12px; top: 32px; }
 }
-/* Room below the battle: the art at 2×, the ball and the name closer together */
-@media (min-height: 780px) {
-  @container pk-party (min-width: 500px) {
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptx-grid { --u: 2px; --small: 15px; grid-template-columns: repeat(3, minmax(0, 192px)); }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-icon { left: 12px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-mon { width: 76px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-mon > .pk-pt-hold { left: 58px; top: 42px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-name { left: 78px; right: 10px; gap: 2px; font-size: 16px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-name > strong { font-size: clamp(12px, calc(84px / 0.9 / var(--len, 4)), 17px); line-height: 1.1; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc .pk-pt-shiny { position: absolute; left: -20px; top: -2px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-hp { left: 78px; right: 10px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc > .pk-pt-hp-n { right: 12px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc > .pk-pt-status { top: 65px; height: 22px; padding: 0 8px; font-size: 14px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-egg { left: 12px; right: 10px; bottom: 7px; font-size: 12px; line-height: 14px; }
-    .game-host[data-game="pokemon"] .pk-ptb .is-egg .pk-ptc-icon { top: -10px; }
-  }
+/* Three to a row on a wide board: the art at 1.25×, so both rows fill the room of the four moves */
+@container pk-party (min-width: 500px) {
+  .game-host[data-game="pokemon"] .pk-ptb .pk-ptx-grid { --u: 1.25px; --name: 15px; --small: 13px; grid-template-columns: repeat(3, minmax(0, 192px)); }
+  .game-host[data-game="pokemon"] .pk-ptb .pk-ptc > .pk-pt-status { top: 40px; height: 16px; padding: 0 6px; font-size: 12px; }
 }
 @container pk-modal (max-width: 511px) {
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-say { --px: 1; min-height: 52px; font-size: 15px; }

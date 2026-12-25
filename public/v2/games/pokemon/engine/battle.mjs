@@ -3881,6 +3881,23 @@ function pickUpCoins(battle, regionState, events) {
 }
 
 /** The trainer's next Pokémon takes the place of the fainted one. */
+/** How a battle opens: the trainer sends out a Pokémon (a wild one is already there), then we send out ours. */
+export function openingEvents(battle) {
+  const foe = getActive(battle, 'enemy');
+  const ours = getActive(battle, 'player');
+  const events = [];
+  if (battle.enemyTrainer && foe) {
+    pushEvent(events, battle, {
+      type: 'switch', side: 'enemy', value: battle.enemySide.activeIdx,
+      text: `${withJosa(trainerLabel(battle.enemyTrainer), '은', '는')} ${withJosa(foe.nickname, '을', '를')} 내보냈다!`,
+    });
+  }
+  if (ours && !battle.showPlayerTrainer) {
+    pushEvent(events, battle, { type: 'switch', side: 'player', value: battle.playerSide.activeIdx, text: `가랏! ${ours.nickname}!` });
+  }
+  return events;
+}
+
 function sendNextEnemy(db, battle, idx, events) {
   const next = battle.enemySide.team[idx];
   switchInMon(db, battle, 'enemy', idx, events, `${withJosa(trainerLabel(battle.enemyTrainer), '은', '는')} ${withJosa(next.nickname, '을', '를')} 내보냈다!`);
@@ -3934,16 +3951,21 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
         regionState.battlesWon = (regionState.battlesWon || 0) + 1;
       }
       pickUpCoins(battle, regionState, events);
+      const foe = battle.enemyTrainer;
+      const prize = `상금 ${battle.prizeMoney.toLocaleString()}원을 받았다!`;
       pushEvent(events, battle, {
         type: 'win',
         value: battle.prizeMoney,
-        text:
-          battle.prizeMoney > 0
-            ? `승부에서 이겼다! 상금 ${battle.prizeMoney.toLocaleString()}원을 받았다!`
-            : battle.noGain && battle.enemyTrainer
-              ? `${withJosa(trainerLabel(battle.enemyTrainer), '과', '와')}의 승부에서 이겼다!`
-              : `야생 포켓몬을 물리쳤다!`,
+        text: foe
+          ? `${withJosa(trainerLabel(foe), '과', '와')}의 승부에서 이겼다!`
+          : battle.prizeMoney > 0 ? `승부에서 이겼다! ${prize}` : `야생 포켓몬을 물리쳤다!`,
       });
+      if (foe?.outro) {
+        // The beaten trainer walks back onto the field for a last word.
+        battle.foeBack = true;
+        pushEvent(events, battle, { type: 'trainer', side: 'enemy', speaker: foe.nameKo || '', text: foe.outro });
+      }
+      if (foe && battle.prizeMoney > 0) pushEvent(events, battle, { type: 'text', side: 'player', text: prize });
       return true;
     }
   }
@@ -3968,6 +3990,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
       pushEvent(events, battle, {
         type: 'text',
         side: 'player',
+        prompt: true, // a question for the player, not a line of the turn: the board that answers it comes at once
         text: '다음에 내보낼 포켓몬을 골라 주세요!',
       });
     } else {
@@ -4857,9 +4880,6 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
     if (itemSlug === 'luxury-ball') caughtMon.happiness = Math.min(255, (caughtMon.happiness ?? 70) + 15);
     const storedIn = storeCaughtMon(regionState, caughtMon);
     catchMon(db, regionState, caughtMon);
-    awardEnemyFaintExp(db, battle, target, regionState, events);
-    battle.outcome = 'caught';
-    if (regionState) regionState.battlesWon = (regionState.battlesWon || 0) + 1;
     pushEvent(events, battle, {
       type: 'caught',
       side: 'enemy',
@@ -4870,6 +4890,9 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
       text: `신난다! ${withJosa(caughtMon.nickname, '을', '를')} 잡았다!`,
     });
     if (storedIn === 'pc') pushEvent(events, battle, { type: 'text', side: 'player', text: boxedLine(caughtMon.nickname) });
+    awardEnemyFaintExp(db, battle, target, regionState, events);
+    battle.outcome = 'caught';
+    if (regionState) regionState.battlesWon = (regionState.battlesWon || 0) + 1;
   } else {
     pushEvent(events, battle, {
       type: 'text',

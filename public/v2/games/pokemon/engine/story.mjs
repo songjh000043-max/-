@@ -21,6 +21,7 @@ import {
   getLevelUpEvolutionCandidates,
   getUsableEvoTargets,
   healParty,
+  gainFriendship,
   learnOrReplaceMove,
   nextAbility,
   raiseMaxPp,
@@ -1742,7 +1743,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     const happy = mon.happiness ?? 70;
     if (!had && happy >= 255) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
     if (had) mon.evs[stat] = Math.max(0, had - 10);
-    mon.happiness = Math.min(255, happy + (happy < 100 ? 10 : happy < 200 ? 5 : 1));
+    gainFriendship(mon, happy < 100 ? 10 : happy < 200 ? 5 : 1);
     applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
     consumeBagItem(regionState, itemSlug, 1);
     const lost = had ? `${EV_KO[stat]} 노력치가 ${had - mon.evs[stat]} 줄었다!` : '';
@@ -1779,7 +1780,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
       mon.status = null;
       mon.sleepTurns = 0;
       mon.toxCounter = 0;
-      msg = msg ? `${msg} 상태이상도 회복!` : `${mon.nickname}의 상태이상이 회복되었다!`;
+      msg = msg ? `${msg} 상태 이상도 나았다!` : `${mon.nickname}의 상태 이상이 나았다!`;
     }
     consumeBagItem(regionState, itemSlug, 1);
     return { ok: true, msg };
@@ -2615,7 +2616,7 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
     nameKo: npc?.nameKo ? formatStoryText(npc.nameKo, regionState, db) : place,
     text: npc?.text
       ? formatStoryText(npc.text, regionState, db)
-      : wildPool(stage).length ? '야생 포켓몬을 찾아볼까?' : '이미 지나온 곳이에요. 다른 곳으로 가 볼까?',
+      : wildPool(stage).length ? exploreHintKo(stage) : '이미 지나온 곳이에요. 갈 곳을 골라 주세요.',
     bg: stage.bg || '',
     enemyGround: stage.enemyGround || '',
     playerGround: stage.playerGround || '',
@@ -2782,7 +2783,7 @@ export function massageMon(regionState, partyIdx, { stamp = todayStamp() } = {})
   if (!mon || mon.isEgg) return { ok: false, reason: '마사지할 포켓몬을 골라 주세요.' };
   if (regionState.massageStamp === stamp) return { ok: false, reason: '오늘은 이미 마사지를 받았어요. 내일 또 오세요!' };
   const before = mon.happiness ?? 70;
-  mon.happiness = Math.min(255, before + MASSAGE_HAPPINESS);
+  gainFriendship(mon, MASSAGE_HAPPINESS);
   regionState.massageStamp = stamp;
   return { ok: true, mon, gained: mon.happiness - before, happiness: mon.happiness, msg: `${withJosa(mon.nickname, '은', '는')} 기분이 좋아 보인다!` };
 }

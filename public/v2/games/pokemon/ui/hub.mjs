@@ -72,6 +72,12 @@ export function lockMark() {
   return lock;
 }
 
+/** A long name on a narrow plate breaks where it is made of two words (`사이클링 | 로드`), never inside one. */
+function nameParts(label) {
+  const at = String(label).search(/(?<=^[^ ]{3,})(로드|에리어|발전소|키우미집)(?= |$)/);
+  return at > 0 ? [label.slice(0, at), el('wbr'), label.slice(at)] : [label];
+}
+
 /**
  * One plate: `{ label, note, tip, lockKo, primary, cls, data, before, onClick }`. `note` is a short state worth a glance (a count).
  * A locked one still answers a press: it says why (`onWhy`), as there is no mouse on a phone.
@@ -85,7 +91,7 @@ export function hubButton({ label, note = '', tip = '', lockKo = '', primary = f
     'aria-label': lockKo ? `${label}, ${lockKo}` : null,
     dataset: data,
     onClick: () => (lockKo ? onWhy?.(lockKo) : onClick?.()),
-  }, [before, el('strong', {}, [label]), lockKo ? lockMark() : note ? el('small', {}, [note]) : null]);
+  }, [before, el('strong', {}, nameParts(label)), lockKo ? lockMark() : note ? el('small', {}, [note]) : null]);
   return withTip(node, lockKo || tip);
 }
 

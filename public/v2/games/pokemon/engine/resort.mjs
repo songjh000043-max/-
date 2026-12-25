@@ -4,7 +4,7 @@
  * (bought ribbons in `mon.ribbons`). It sits in an import cycle with state.mjs: use its values inside functions only.
  */
 import { shinyRolls } from './charms.mjs';
-import { createMon, giveWildItem } from './pokemon.mjs';
+import { createMon, gainFriendship, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
 import { safariDateStamp } from './safari.mjs';
 import { DEFAULT_RIVAL_NAME, EV_TOTAL_MAX, STAT_KEYS } from './state.mjs';
@@ -270,12 +270,6 @@ export function rerollGuests(rs, { now = Date.now(), rng = Math.random } = {}) {
   r.guestThanked = [];
 }
 
-const addFriendship = (mon, n) => {
-  const before = Number(mon.happiness ?? 70);
-  mon.happiness = Math.max(before, Math.min(HAPPINESS_MAX, before + n));
-  return mon.happiness - before;
-};
-
 /** The thank-you of one of today's guests, once a day each. */
 export function thankGuest(db, rs, id, { now = Date.now() } = {}) {
   const guest = todaysGuests(rs, now).find((g) => g.id === id);
@@ -285,7 +279,7 @@ export function thankGuest(db, rs, id, { now = Date.now() } = {}) {
   let gift = guest.gift;
   if (gift === 'friend') {
     const lead = (rs.party || []).find((m) => m && !m.isEgg);
-    const gained = lead ? addFriendship(lead, GUEST_FRIENDSHIP) : 0;
+    const gained = lead ? gainFriendship(lead, GUEST_FRIENDSHIP) : 0;
     if (gained) return { ok: true, mon: lead, gained, msg: `${withJosa(lead.nickname, '과', '와')} 조금 더 친해졌어요!` };
     gift = 1000;
   }
@@ -367,7 +361,7 @@ export function useSpa(rs, partyIdx, { dev = false, now = Date.now() } = {}) {
   if (!mon || mon.isEgg) return no('스파를 받을 포켓몬을 골라 주세요.');
   if (!spaState(rs, { dev, now }).ready) return no('지금은 스파를 정리하고 있어요.');
   if (Number(mon.happiness ?? 70) >= HAPPINESS_MAX) return no('이미 더없이 친한 사이예요.');
-  const gained = addFriendship(mon, SPA_FRIENDSHIP);
+  const gained = gainFriendship(mon, SPA_FRIENDSHIP);
   Object.assign(resortOf(rs), { spaDay: safariDateStamp(now), spaBattles: 0 });
   return { ok: true, mon, gained };
 }

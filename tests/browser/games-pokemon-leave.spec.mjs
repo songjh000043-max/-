@@ -63,7 +63,7 @@ test('이야기 순서: 마을 → 발전소 앞 → 꽃밭 → 발전소 → 20
   play(early);
   expect(early.completedStages).toContain(ROAD);
   expect(gate(early, FOREST).unlocked).toBe(false);
-  expect(guide(early)).toBe('205번도로 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요 · 이 길에 아직 만나지 않은 트레이너가 6명 있어요');
+  expect(guide(early)).toBe('205번도로 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요');
   for (const run of [rs, early]) {
     go(run, DOOR);
     expect(gate(run, ROAD)).toMatchObject({ unlocked: true, isStoryNext: false });
@@ -479,7 +479,12 @@ test('화면: 받은 도구는 한 줄로 말하고, 자리를 떠나면 남은 
   await lastWord();
   await expect(line).toContainText('발전소키와 달콤한꿀 10개를 손에 넣었다!');
   await ui.shot('n1-items');
-  // Walking out with the line still open.
+  // While a line waits, `다음 ▶` lies over the buttons: it goes on first, then the way out opens.
+  await expect(page.locator('.pk-next-cover')).toBeVisible();
+  await expect(async () => {
+    if (await page.locator('.pk-next-cover').isVisible()) await page.locator('.pk-next-plate').first().click({ timeout: 400 });
+    await expect(page.locator('.pk-next-cover')).toBeHidden({ timeout: 400 });
+  }).toPass();
   await ui.travel(TOWN);
   await expect(page.locator('.pk-location, .pk-header-place').first()).toContainText('꽃향기마을');
   await page.waitForTimeout(500);

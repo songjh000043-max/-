@@ -556,15 +556,19 @@ function roadMainAction(ctx) {
   return { opens: 'wild', label: '모험하기', sub: '' };
 }
 
+/** Those a player may meet but does not have to. */
+const moreKo = (n) => `트레이너 ${n}명 더 있음`;
+
 /**
  * `모험하기`: wild Pokémon and trainers come out of the same button, with a spray on only the trainers. Its note counts those
- * still to be met. Null where nobody is left to meet.
+ * the road still asks for, then those beside it. Null where nobody is left to meet.
  */
 function adventureAction(ctx) {
-  const left = Math.max(0, Math.floor(Number(ctx.nextAction?.trainersLeft) || 0)) + (ctx.moreTrainers?.left || 0);
+  const own = Math.max(0, Math.floor(Number(ctx.nextAction?.trainersLeft) || 0));
+  const left = own || ctx.moreTrainers?.left || 0;
   const wildOff = ctx.noWild || (ctx.devMode && ctx.devNoWild) || ctx.repelRemaining > 0;
   if (ctx.noWild && !left) return null;
-  const who = left ? `트레이너 ${left}명 남음` : '';
+  const who = own ? `트레이너 ${own}명 남음` : left ? moreKo(left) : '';
   return {
     opens: ctx.nextAction?.opensBattle === 'trainer' ? 'trainer' : wildOff && left ? 'trainer' : 'wild',
     label: '모험하기',
@@ -603,7 +607,7 @@ function searchButton(ctx) {
   const closed = ctx.searchBlocked && !more;
   return hubButton({
     label: '모험하기',
-    note: more ? `트레이너 ${more}명 남음` : ctx.searchBlocked ? '' : ctx.searchSpotKo,
+    note: more ? moreKo(more) : ctx.searchBlocked ? '' : ctx.searchSpotKo,
     lockKo: closed ? (ctx.devMode ? '야생 포켓몬 차단을 켜 두었어요' : '스프레이를 뿌려서 야생 포켓몬이 나오지 않아요') : '',
     tip: '승부는 나중에 해도 돼요',
     data: { pkAction: 'search' },
@@ -865,18 +869,10 @@ function renderPostgameControls(ctx) {
   ]);
 }
 
-function renderWhiteoutControls(ctx) {
-  const msg = ctx.whiteoutMsg || '5 P가 없어도 가까운 포켓몬센터에서 회복해 줘요.';
-  return el('div', { class: 'pk-ctrl-panel pk-ctrl-whiteout' }, [
-    el('p', { class: 'pk-ctrl-hint' }, [msg]),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-primary pk-btn-lg',
-      disabled: Boolean(ctx.busy),
-      onClick: () => (ctx.onWhiteoutRecover ? ctx.onWhiteoutRecover() : ctx.onCenter?.()),
-    }, [ctx.whiteoutLabel || '포켓몬센터로 이동하기']),
-  ]);
-}
+/** After a defeat: one more line in the dark, then the Pokémon Center. */
+const renderWhiteoutControls = (ctx) => el('div', { class: 'pk-ctrl-panel pk-ctrl-dialogue pk-ctrl-whiteout' }, [
+  nextPlate(() => ctx.onWhiteoutRecover?.()),
+]);
 
 export function renderControls(slot, ctx = {}) {
   if (!slot) return;

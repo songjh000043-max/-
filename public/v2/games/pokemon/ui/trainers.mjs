@@ -143,7 +143,7 @@ export function createTrainersFeature(ctx) {
         nextOpens: 'boss',
         canSearch: false,
         devCanSkipBattle: false,
-        onNext: () => ctx.startBattle(T.leagueOptions(room), { introText: trainer.intro }),
+        onNext: () => ctx.startBattle(T.leagueOptions(room)),
       });
       return true;
     },

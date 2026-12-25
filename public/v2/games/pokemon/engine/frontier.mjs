@@ -553,7 +553,7 @@ export function swapRental(db, rs, mine = null, theirs = null) {
 /* ------------------------------------------------------------------ */
 
 const LOANS = ['leftovers', 'life-orb', 'focus-sash', 'expert-belt', 'sitrus-berry', 'lum-berry', 'shell-bell', 'quick-claw'];
-const STATUS_WORD = { psn: '독', brn: '화상', par: '마비', slp: '잠듦' };
+const STATUS_WORD = { psn: '독', brn: '화상', par: '마비', slp: '잠' };
 const statusEvent = (who, status) => ({
   who, nameKo: `${who === 'ally' ? '우리 팀' : '상대 팀'} ${STATUS_WORD[status]}`, icon: STATUS_WORD[status], status,
   descKo: `${who === 'ally' ? '우리' : '상대'} 포켓몬이 모두 ${status === 'slp' ? '잠든 채로' : `${STATUS_WORD[status]} 상태로`} 시작해요.`,

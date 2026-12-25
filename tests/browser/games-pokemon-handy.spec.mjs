@@ -178,7 +178,7 @@ test('민트 매장과 공중날기 표시, 배틀 가방의 최근 도구', asy
   });
   await page.getByRole('button', { name: /^가방/ }).last().click();
   const recent = page.locator('.pk-bag-recent');
-  await expect(recent).toContainText('상처약 ×3');
+  await expect(recent).toHaveAccessibleName('최근 상처약 ×3');
   await shot(page, 'battle-recent');
   await recent.click();
   // Healing items always ask who gets them.

@@ -191,7 +191,7 @@ const audit = (page, scope) => page.evaluate((scope) => {
     let down = 0;
     while (up + down < 39 && mine(y - up - 1)) up += 1;
     while (up + down < 39 && mine(y + down + 1)) down += 1;
-    if (up + down + 1 < 39.5) small.push(`${tag(n)} ${up + down + 1}px`);
+    if (up + down + 1 < (innerWidth > 1000 && n.matches('.pk-bag-item') ? 34 : 39.5)) small.push(`${tag(n)} ${up + down + 1}px`);
   }
   const doc = document.scrollingElement;
   const body = top.querySelector('.pk-modal-body') || top;

@@ -105,7 +105,7 @@ import { countFinds, dowsingAt } from './engine/finds.mjs';
 import { createBridgeScene } from './ui/bridge_scene.mjs';
 import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './engine/gifts.mjs';
 import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
-import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
+import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mjs';
 import { meetOptions } from './engine/trainers.mjs';
 import { nextMeeting } from './engine/adventure.mjs';
 import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
@@ -287,10 +287,13 @@ export async function mount(host, api) {
   let battleItem = '';
   let bagTab = 'balls';
   let lowPointsMsg = '';
+  /** Mom's house and the Pokémon Center. */
+  const INDOORS = { bg: 'bg/indoors_1_day.png', enemyGround: 'grounds/indoors_enemy_all.png', playerGround: 'grounds/indoors_player_all.png' };
   let whiteoutMode = false;
-  let whiteoutMsg = '';
+  let whiteoutLines = []; // told in the dark, one by one
   let whiteoutPlace = '';
   let whiteoutHome = false;
+  let nurseSays = ''; // the nurse's line after a defeat, said once
   let momSays = ''; // Mom's greeting for this stay at home (not persisted)
   let landing = false; // the bird is still coming down: the town map stays until it lands
   let activeModal = null;
@@ -611,7 +614,7 @@ export async function mount(host, api) {
     stageUI.cancelPendingOverlays();
     stageUI.cancelAnimations();
     whiteoutMode = false;
-    whiteoutMsg = '';
+    whiteoutLines = [];
     momSays = '';
     lowPointsMsg = '';
     lastBattleText = '';
@@ -776,7 +779,7 @@ export async function mount(host, api) {
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
         guideHidden: rs.guideHidden === true,
-        guide: whiteoutMode ? '' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
+        guide: whiteoutMode ? '지친 포켓몬들을 쉬게 해 주세요' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
       });
     });
     for (const f of features) f.onView?.(rs);
@@ -1037,8 +1040,6 @@ export async function mount(host, api) {
       activeIndex: viewBattle?.playerIndex ?? 0,
       forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
       lowPointsMsg,
-      whiteoutMsg: whiteoutMode ? '포켓몬은 모두 건강해졌어요. 이미 이긴 트레이너는 그대로예요.' : '',
-      whiteoutLabel: whiteoutHome ? '집으로 돌아가기' : '포켓몬센터로 이동하기',
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
       noWild: Boolean(stage) && !wildPool(stage).length,
@@ -1125,11 +1126,7 @@ export async function mount(host, api) {
     scheduleSpeedRun(SPEED_RETRY_MS); // points kept while a story was read
 
     if (whiteoutMode) {
-      stageUI.showSpeaker({
-        sprite: rs.playerGender === 'female' ? 'trainers/player_female_front.png' : 'trainers/player_male_front.png',
-        text: whiteoutMsg || '눈앞이 깜깜해졌다!',
-        instant: true,
-      });
+      stageUI.showSpeaker({ text: whiteoutLines[0] || '눈앞이 깜깜해졌다!', dark: true, advanceHint: true });
       renderControlsForCurrent('whiteout');
       return;
     }
@@ -1293,8 +1290,8 @@ export async function mount(host, api) {
           ? formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db)
           : showTownNpc(stage).text)
         : rumourHere(rs) || (getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
-          ? `신오 곳곳에서 소문이 들려온다. 타운맵의 「?」를 살펴보자.`
-          : `${town.nameKo}에 있어요. 마을을 둘러보거나 다른 곳으로 떠날 수 있어요.`);
+          ? '신오 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.'
+          : `${town.subtitleKo}, ${withJosa(town.nameKo, '이에요', '예요')}.`);
       showTown(town, { message: townMessageOnce || npc, stage });
       return;
     }
@@ -1480,11 +1477,10 @@ export async function mount(host, api) {
         sprite: 'trainers/johanna.png',
         nameKo: '엄마',
         text: momSays || momLine(rs),
-        bg: 'bg/indoors_1_day.png',
-        enemyGround: 'grounds/indoors_enemy_all.png',
-        playerGround: 'grounds/indoors_player_all.png',
+        ...INDOORS,
       });
-    } else stageUI.showTownScene({
+    } else if (nurseSays) showNurse();
+    else stageUI.showTownScene({
       nameKo: town.nameKo || stage?.locationKo || '',
       subtitleKo: town.subtitleKo || '',
       mapImage: town.mapImage || '',
@@ -1544,8 +1540,8 @@ export async function mount(host, api) {
       text = `${stage.locationKo} — ${exploreHintKo(stage)}`;
     } else if (cleared) {
       text = roadTrainerList().length
-        ? '다시 겨루고 싶어 하는 트레이너가 기다리고 있다!'
-        : '조금 더 모험해 볼까?';
+        ? '다시 겨루고 싶어 하는 트레이너가 기다리고 있어요!'
+        : exploreHintKo(stage);
     } else {
       text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
@@ -1627,7 +1623,7 @@ export async function mount(host, api) {
     const lead = getStageGates(db, world(), rs, rs.stageId, devOn()).find((g) => g.lead && g.unlocked);
     if (!lead) return '';
     const spot = lead.kind === 'ferry' ? '항구' : lead.labelKo;
-    return `이곳에도 소문이 들려온다. ${withJosa(`「${spot}」`, '으로', '로')} 가 보자.`;
+    return `이곳에도 소문이 들려와요. ${withJosa(`「${spot}」`, '으로', '로')} 가 보세요.`;
   }
 
   /** `?` pressed on the town map: straight to its scene, or a choice when there are several or the town can be flown to. */
@@ -1878,7 +1874,8 @@ export async function mount(host, api) {
         await handleBattleAction({ type: 'skip' });
         return;
       }
-      const introLine = introText || opts.enemyTrainer?.intro
+      // A trainer's own words were heard on the road / in the gym already: the battle opens with the challenge.
+      const introLine = introText
         || (opts.kind === 'wildBoss'
           ? `${withJosa(opts.wildMon?.nickname || '전설의 포켓몬', '이', '가')} 나타났다!`
           : opts.kind === 'wild'
@@ -1886,17 +1883,15 @@ export async function mount(host, api) {
             : `${withJosa(trainerLabel(opts.enemyTrainer, '트레이너'), '이', '가')} 승부를 걸어왔다!`);
       lastBattleText = introLine;
       const vb = toViewBattle(battle);
-      stageUI.showBattle(db, vb, rs.playerGender || 'male');
+      // The trainers stand on the field first; the encounter / challenge line gets its reading time.
+      stageUI.showBattle(db, { ...vb, showEnemyTrainer: Boolean(battle.enemyTrainer), showPlayerTrainer: true }, rs.playerGender || 'male');
       // The battle's own buttons (dimmed until the intro lines end) replace the road's at once.
       renderControlsForCurrent('battle');
-      let alive = true;
-      if (battle.introEvents?.length) {
-        alive = await stageUI.playBattleEvents(db, vb, battle.introEvents, {
+      let alive = await stageUI.holdForReading(introLine);
+      if (alive) {
+        alive = await stageUI.playBattleEvents(db, vb, [...openingEvents(battle), ...(battle.introEvents || [])], {
           onText: (t) => { lastBattleText = t; },
         });
-      } else {
-        // The encounter / challenge line gets its reading time before the command prompt.
-        alive = await stageUI.holdForReading(introLine);
       }
       if (alive && !disposed && rs.activeBattle === battle) promptBattleTurn(battle);
       await persist();
@@ -2113,7 +2108,12 @@ export async function mount(host, api) {
     }
     if (stageUI.skipReadHold()) return true;
     if (advancing) return true; // the next line is on its way: this tap is used up
-    if (busy || whiteoutMode) return false;
+    if (busy) return false;
+    if (whiteoutMode) {
+      if (stageUI.isTyping()) stageUI.finishTyping();
+      else handleWhiteoutRecover();
+      return true;
+    }
     const rs = getRegionState();
     if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
@@ -2324,27 +2324,30 @@ export async function mount(host, api) {
     );
   }
 
+  function showNurse() {
+    stageUI.showSpeaker({ sprite: 'trainers/pokemoncenterlady.png', nameKo: '간호순', text: nurseSays, ...INDOORS });
+    nurseSays = '';
+  }
+
   async function handleWhiteoutRecover() {
     const rs = getRegionState();
+    if (whiteoutLines.length > 1) {
+      whiteoutLines.shift();
+      renderCurrentView();
+      return;
+    }
     // The battle loss already healed the party for free and moved the player (settleLoss).
     const place = whiteoutPlace;
     const home = whiteoutHome;
     whiteoutMode = false;
-    whiteoutMsg = '';
     whiteoutPlace = '';
     whiteoutHome = false;
     rs.activeBattle = null;
     momSays = home ? '정신이 드니? 다친 포켓몬들을 안고 뛰어왔더구나. 엄마가 모두 돌봐 주었으니 이제 괜찮아. 건강해졌단다!' : '';
+    nurseSays = home ? '' : `${place} 포켓몬센터입니다. 맡겨 주신 포켓몬은 모두 건강해졌습니다! 또 이용해 주세요!`;
     await persist();
     renderCurrentView();
-    if (home) return;
-    stageUI.showSpeaker({
-      sprite: 'trainers/pokemoncenterlady.png',
-      nameKo: '간호순',
-      text: place
-        ? `${place} 포켓몬센터입니다. 맡겨 주신 포켓몬은 모두 건강해졌습니다! 또 이용해 주세요!`
-        : '포켓몬들이 푹 쉬고 모두 건강해졌어요! 다시 힘내 보자!',
-    });
+    if (nurseSays) showNurse();
   }
 
   /** Move-learn and evolution questions that follow a battle's EXP. */
@@ -2830,8 +2833,7 @@ export async function mount(host, api) {
         whiteoutMode = true;
         whiteoutHome = wo.home;
         whiteoutPlace = wo.hasCenter ? wo.placeKo : '';
-        whiteoutMsg = `${wo.paidKo ? `${wo.paidKo} ` : ''}${withJosa(rs.playerName || '트레이너', '은', '는')} 눈앞이 깜깜해졌다! `
-          + (wo.hasCenter ? `${wo.placeKo} 포켓몬센터로 돌아왔다!` : '집으로 돌아왔다!');
+        whiteoutLines = [wo.paidKo, `지친 포켓몬들을 안고 ${wo.hasCenter ? `${wo.placeKo} 포켓몬센터로` : '집으로'} 달려갔다……`].filter(Boolean);
         await persist();
         busy = false;
         renderCurrentView();

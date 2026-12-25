@@ -356,6 +356,13 @@ export function getLevelUpEvolutionCandidates(db, mon, context) {
   return out;
 }
 
+/** Grows closer by `n`, half as much again with a Soothe Bell. Returns how much it really was. */
+export function gainFriendship(mon, n) {
+  const before = Number(mon.happiness ?? 70);
+  mon.happiness = Math.max(before, Math.min(255, before + Math.trunc(mon.heldItem === 'soothe-bell' ? n * 1.5 : n)));
+  return mon.happiness - before;
+}
+
 export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, context) {
   const species = getSpecies(db, mon.key);
   const oldMaxHp = mon.maxHp ?? mon.stats?.hp ?? 1;
@@ -366,7 +373,7 @@ export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, context) 
   if (mon.hp > 0) {
     mon.hp = Math.min(mon.maxHp, mon.hp + hpDiff);
   }
-  mon.happiness = Math.min(255, (mon.happiness ?? 70) + (newLevel - oldLevel) * 2);
+  if (newLevel > oldLevel) gainFriendship(mon, (newLevel - oldLevel) * 2);
 
   const newMoves = [];
   const pendingMoves = [];
@@ -662,6 +669,6 @@ export function arceusLock(db, rs) {
   const total = required.size;
   for (const key of rs.pokedexCaught || []) required.delete(Number(species[key]?.dexId));
   return required.size || !total
-    ? `${exempt.size ? `나중에 더해진 ${exempt.size}종을 뺀 ` : ''}다른 모든 포켓몬을 잡으면 열려요 (${total - required.size}/${total}종)`
+    ? `${exempt.size ? `새로 더해진 ${exempt.size}종은 빼고, ` : ''}나머지 포켓몬을 모두 잡으면 열려요 (${total - required.size}/${total}종)`
     : '';
 }

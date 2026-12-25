@@ -1610,17 +1610,20 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-tmap-frame {
   overflow-anchor: none;
 }
 
-/* Height of the tallest battle panel (four moves), so battle ↔ moves ↔ animation ↔ story never resize the page. */
+/* Height of the tallest battle panel (party, bag), so battle ↔ moves ↔ bag ↔ party ↔ story never resize the stage. */
 
 .game-host[data-game="pokemon"] .pk-controls-slot {
   min-height: 186px;
 }
 
-@media (max-width: 720px) {
-  .game-host[data-game="pokemon"] .pk-controls-slot {
-    min-height: 182px;
-  }
+@container pk-root (max-width: 519px) {
+  .game-host[data-game="pokemon"] .pk-controls-slot { min-height: 210px; }
 }
+
+/* The head line of a battle panel is a little lower than elsewhere; what is pressed still reaches 44px. */
+.game-host[data-game="pokemon"] .pk-ctrl-battle .pk-pt-head { min-height: 36px; }
+.game-host[data-game="pokemon"] .pk-ctrl-battle .pk-pt-head > :is(.pk-pt-back, .pk-pt-switch) { position: relative; min-height: 36px; }
+.game-host[data-game="pokemon"] .pk-ctrl-battle .pk-pt-head > :is(.pk-pt-back, .pk-pt-switch)::after { content: ""; position: absolute; inset: -6px 0 -3px; }
 
 /* ------------------------------------------------------------------ */
 
@@ -1692,6 +1695,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-tmap-frame {
 html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-town-map {
   filter: brightness(0.92) saturate(0.95);
 }
+
+/* After a defeat: everything goes dark. */
+.game-host[data-game="pokemon"] .pk-stage.is-dark { background: #000; }
+.game-host[data-game="pokemon"] .pk-stage.is-dark > * { visibility: hidden; }
 
 /* Under the Cycling Road (ui/bridge_scene.mjs): painted on the 256×160 grid of the backdrops and shown like one. */
 
@@ -2517,9 +2524,6 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-speaker-tag { grid-area: 1 / 1; align-self: center; min-width: 0; overflow: hidden; color: #1858b0; font-size: 14px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .game-host[data-game="pokemon"] .pk-dialogue-text { grid-column: 1 / -1; margin: 0; min-height: calc(var(--dlg-lh) * 2em); font-size: var(--dlg-font); font-weight: 600; line-height: var(--dlg-lh); word-break: keep-all; overflow-wrap: anywhere; }
 .game-host[data-game="pokemon"] .pk-dialogue.is-story .pk-dialogue-text { grid-row: 2; }
-/* After a defeat the story itself speaks: no name row either. */
-.game-host[data-game="pokemon"] .pk-root:has(.pk-ctrl-whiteout) .pk-dialogue { grid-template-rows: auto; align-content: center; }
-.game-host[data-game="pokemon"] .pk-root:has(.pk-ctrl-whiteout) .pk-dialogue-text { grid-row: 1; }
 /* Not typed yet: already laid out, just invisible. */
 .game-host[data-game="pokemon"] .pk-untyped { visibility: hidden; }
 .game-host[data-game="pokemon"] .pk-dialogue-meta { grid-area: 1 / 2; display: flex; align-items: center; gap: 8px; }
@@ -2663,6 +2667,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-hub-row[data-pk-cols="4"] { --cols: 4; }
 .game-host[data-game="pokemon"] .pk-hub-row[data-pk-cols="5"] { --cols: 5; }
 .game-host[data-game="pokemon"] .pk-hub-row[data-pk-cols="6"] { --cols: 6; }
+.game-host[data-game="pokemon"] .pk-hub-btn strong { word-break: keep-all; overflow-wrap: anywhere; line-height: 1.2; }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-hub-btn { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; min-height: 44px; padding: 2px 6px; text-align: center; }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-hub-btn small { font-variant-numeric: tabular-nums; }
 /* `▾`: more buttons open out of this one. */
@@ -2701,6 +2706,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 }
 @container pk-ctrl (max-width: 339.98px) {
   .game-host[data-game="pokemon"] .pk-hub-row[data-pk-cols="4"] { --cols: 2; }
+  .game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-btn { gap: 0 4px; padding-inline: 4px; }
+  .game-host[data-game="pokemon"] .pk-controls-slot .pk-gate-btn strong { font-size: 13px; }
+  .game-host[data-game="pokemon"] .pk-gate-arrow { margin-inline: 1px; scale: .75; }
+  .game-host[data-game="pokemon"] .pk-ctrl-road .pk-ctrl-grid-2:not(.is-single) { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
 }
 
 /* The items of a place (`ui/finds.mjs`) */
@@ -2765,9 +2774,6 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   @media (max-height: 700px) {
     .game-host[data-game="pokemon"] .pk-dialogue { --dlg-name: 18px; min-height: calc(var(--dlg-name) + 2px + var(--dlg-font) * var(--dlg-lh) * 2 + 16px); row-gap: 2px; padding-block: 8px; }
     .game-host[data-game="pokemon"] .pk-controls-slot { min-height: 168px; }
-    /* After a defeat there is one button and a long line: the line needs the room more. */
-    .game-host[data-game="pokemon"] .pk-controls-slot:has(> .pk-ctrl-whiteout) { min-height: 0; }
-    .game-host[data-game="pokemon"] .pk-root:has(.pk-ctrl-whiteout) .pk-dialogue { min-height: 0; }
     .game-host[data-game="pokemon"] .pk-ctrl-panel { gap: 5px; padding: 5px; }
     .game-host[data-game="pokemon"] .pk-controls-slot .pk-cmd-btn { min-height: 48px; }
     .game-host[data-game="pokemon"] .pk-controls-slot .pk-hub-go { min-height: 44px; padding-block: 2px; }

@@ -1785,6 +1785,7 @@ export function createStageUI(host, callbacks = {}) {
     sceneKey = '',
     sceneCut = '',
     skipCut = false,
+    dark = false,
   } = {}) {
     // `cancelAnimations()` runs right before the DOM changes: a fade-out snapshot taken after it
     // would show a fainted / caught Pokémon again (it clears those classes).
@@ -1818,6 +1819,7 @@ export function createStageUI(host, callbacks = {}) {
       leaveTownScene();
       stageEl.classList.add('is-story');
       stageEl.classList.remove('is-battle');
+      stageEl.classList.toggle('is-dark', dark);
       dialogueBox.classList.add('is-story');
       enemyHud.card.hidden = true;
       playerHud.card.hidden = true;
@@ -1963,7 +1965,7 @@ export function createStageUI(host, callbacks = {}) {
     nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction, view,
   }) {
     setRoadTrainers([], { visible: false });
-    stageEl.classList.remove('is-story', 'is-battle');
+    stageEl.classList.remove('is-story', 'is-battle', 'is-dark');
     stageEl.classList.add('is-town');
     dialogueBox.classList.remove('is-story');
     advanceHintWanted = false;
@@ -2087,7 +2089,7 @@ export function createStageUI(host, callbacks = {}) {
     const eMon = resolveBattleMon(battle, 'enemy');
     const { species: pSpecies, shiny: pShiny } = looksNow(db, 'player', pMon);
     const { species: eSpecies, shiny: eShiny } = looksNow(db, 'enemy', eMon);
-    const enemy = battle?.showEnemyTrainer && resolveTrainer(battle)?.sprite
+    const enemy = (battle?.showEnemyTrainer || battle?.foeBack) && resolveTrainer(battle)?.sprite
       ? trainerSpriteFn(resolveTrainer(battle).sprite)
       : (eSpecies ? getPokemonSprite(eSpecies, 'front', eShiny) : '');
     let player;
@@ -2125,9 +2127,10 @@ export function createStageUI(host, callbacks = {}) {
     const { species: eSpecies, shiny: eShiny } = looksNow(db, 'enemy', eMon);
 
     // Enemy sprite (mon or intro trainer)
-    const showTrainerIntro = Boolean(battle?.showEnemyTrainer && resolveTrainer(battle)?.sprite);
+    const showTrainerIntro = Boolean((battle?.showEnemyTrainer || battle?.foeBack) && resolveTrainer(battle)?.sprite);
     enemyActor.hidden = false;
     if (showTrainerIntro) {
+      enemySprite.classList.remove('pk-faint', 'pk-caught-hide');
       enemySprite.classList.add('pk-is-trainer');
       const src = trainerSpriteFn(resolveTrainer(battle).sprite);
       if (src !== lastEnemySpriteSrc) {
@@ -2179,6 +2182,7 @@ export function createStageUI(host, callbacks = {}) {
     setRoadTrainers([], { visible: false });
     stageEl.classList.remove('is-story');
     stageEl.classList.add('is-battle');
+    stageEl.classList.remove('is-dark');
     dialogueBox.classList.remove('is-story');
     advanceHintWanted = false;
     syncAdvanceHint();
@@ -2201,7 +2205,7 @@ export function createStageUI(host, callbacks = {}) {
     const trainer = resolveTrainer(battle);
     const enemyParty = resolveEnemyParty(battle);
 
-    renderHud(enemyHud, db, eMon, 'enemy', enemyParty, Boolean(trainer));
+    renderHud(enemyHud, db, battle.showEnemyTrainer || battle.foeBack ? null : eMon, 'enemy', enemyParty, Boolean(trainer));
     // The trainer alone (Safari Game) has no HP or EXP to show.
     renderHud(playerHud, db, battle.showPlayerTrainer ? null : pMon, 'player', resolvePlayerParty(battle, pMon), true);
     updateWeatherPill(battle);
@@ -2387,6 +2391,7 @@ export function createStageUI(host, callbacks = {}) {
     }
 
     for (const ev of list) {
+      if (ev?.prompt) continue; // asked by the board that opens after the turn
       if (token !== animToken) return false;
       if (!ev) continue;
 
@@ -2535,6 +2540,17 @@ export function createStageUI(host, callbacks = {}) {
           }
         }
         if (!(await wait(240, token))) return false;
+        continue;
+      }
+
+      if (kind === 'trainer') {
+        // The beaten trainer comes back to where the Pokémon stood; its HUD goes with it.
+        const ms = takeHold();
+        if (ms > 0 && !(await readHold(ms, token))) return false;
+        renderHud(enemyHud, db, null);
+        applyBattleSprites(db, battle, playerGenderState);
+        await emitText(ev.text, ev.speaker || '');
+        if (!(await wait(120, token))) return false;
         continue;
       }
 

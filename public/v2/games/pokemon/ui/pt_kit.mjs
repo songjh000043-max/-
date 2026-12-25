@@ -15,7 +15,7 @@ export function ptHead(title, { note = '', extra = null, onBack } = {}) {
   return el('div', { className: 'pk-pt-head' }, [
     el('strong', { className: 'pk-pt-head-title', text: title }),
     note ? el('span', { className: 'pk-pt-head-note', text: note }) : null,
-    extra,
+    ...[extra].flat(),
     onBack ? ptButton('뒤로', { cls: 'pk-pt-back', onClick: onBack }) : null,
   ]);
 }

@@ -95,7 +95,7 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
 
   if (!allMoves.length) {
     onList?.([]);
-    return el('div', { className: 'pk-empty', text: '가지고 있는 기술머신이 없어요. 장막백화점 3층에서 살 수 있어요.' });
+    return el('div', { className: 'pk-empty', text: '가지고 있는 기술머신이 없어요. 장막 백화점 3층에서 살 수 있어요.' });
   }
   const countEl = el('span', { className: 'pk-xs pk-muted' });
   const compatible = el('input', { type: 'checkbox', checked: tmState.compatible, onChange: e => {
@@ -683,24 +683,30 @@ export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, o
   const [activeId, , kinds] = pockets.find(([id]) => id === tab) || pockets[0];
   const shown = usable.filter((item) => kinds.includes(battleItemKind(item)));
 
-  const hint = !shown.length ? '다른 주머니를 골라 주세요.'
-    : activeId === 'medicine' ? '도구를 누르고, 쓸 포켓몬을 골라 주세요.' : '도구를 누르면 바로 써요.';
-  const descEl = el('p', { className: 'pk-bag-desc', text: hint });
-  const describe = (item) => { descEl.textContent = item?.effectKo ? `${item.nameKo} · ${item.effectKo}` : hint; };
-
   // The item used last in a battle, one tap away in every pocket.
   const recent = usable.find((item) => item.slug === recentSlug);
+  const brief = (item) => (item.effectKo || item.category || '').replace(/(\.) .*$/, '$1');
 
   return el('div', { className: 'pk-subctrl pk-pt pk-bagb' }, [
     ptHead('가방', {
       onBack,
-      extra: el('div', { className: 'pk-bag-tabs' }, pockets.map(([id, label]) => el('button', {
-        type: 'button',
-        className: id === activeId ? 'is-active' : '',
-        'aria-pressed': String(id === activeId),
-        dataset: { pkBattlePocket: id },
-        onClick: () => onTab(id),
-      }, [pocketIcon(id), el('span', { text: label })]))),
+      extra: [
+        el('div', { className: 'pk-bag-tabs' }, pockets.map(([id, label]) => el('button', {
+          type: 'button',
+          className: id === activeId ? 'is-active' : '',
+          'aria-pressed': String(id === activeId),
+          dataset: { pkBattlePocket: id },
+          onClick: () => onTab(id),
+        }, [pocketIcon(id), el('span', { text: label })]))),
+        recent ? ptButton('', {
+          cls: 'pk-bag-recent',
+          disabled: busy,
+          title: `최근에 쓴 도구 바로 쓰기 · ${recent.nameKo}`,
+          'aria-label': `최근 ${recent.nameKo} ×${recent.count}`,
+          dataset: { pkBagRecent: recent.slug },
+          onClick: () => onUse(recent.slug),
+        }, [itemImg(recent, 20), el('span', {}, [el('i', { text: '최근 ' }), `×${recent.count}`])]) : null,
+      ],
     }),
     el('div', { className: 'pk-bag-frame' }, [
       el('div', { className: 'pk-bag-list pk-pt-scroll' }, shown.length
@@ -708,32 +714,18 @@ export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, o
           type: 'button',
           className: 'pk-bag-item',
           disabled: busy,
+          title: item.effectKo || '',
           dataset: { pkBattleItem: item.slug },
           onClick: () => onUse(item.slug),
-          onMouseEnter: () => describe(item),
-          onMouseLeave: () => describe(null),
-          onFocus: () => describe(item),
-          onBlur: () => describe(null),
         }, [
           itemImg(item, 24),
           el('span', { className: 'pk-bag-info' }, [
             el('strong', { text: item.nameKo || item.slug }),
-            el('span', { className: 'pk-bag-eff', text: item.effectKo || item.category || '' }),
+            el('span', { className: 'pk-bag-eff', text: brief(item) }),
           ]),
           el('span', { className: 'pk-bag-qty', text: `×${item.count}` }),
         ]))
         : [el('p', { className: 'pk-ctrl-empty', text: '이 칸에 사용할 수 있는 도구가 없어요.' })]),
-    ]),
-    el('div', { className: 'pk-bag-foot' }, [
-      descEl,
-      recent ? ptButton('', {
-        cls: 'pk-bag-recent',
-        disabled: busy,
-        title: '최근에 쓴 도구 바로 쓰기',
-        'aria-label': `최근 ${recent.nameKo} ×${recent.count}`,
-        dataset: { pkBagRecent: recent.slug },
-        onClick: () => onUse(recent.slug),
-      }, [itemImg(recent, 20), el('span', {}, ['최근 ', el('i', { text: `${recent.nameKo} ` }), `×${recent.count}`])]) : null,
     ]),
   ]);
 }
