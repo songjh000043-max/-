@@ -273,8 +273,18 @@ test('화면: 대습초원에서 가진 낚싯대로 물 포켓몬을 만난다'
     Object.assign(state.regions.sinnoh, over);
     await window.__pkDebug.setState(state);
   }, rs);
-  await expect(page.locator('[data-pk-safari-spot]')).toHaveText(['낡은낚싯대', '좋은낚싯대']);
-  await page.locator('[data-pk-safari-spot="old"]').click();
+  await expect(page.locator('[data-pk-safari-spot]')).toHaveText(['낚시']);
+  await page.locator('[data-pk-safari-spot="fish"]').click();
+  await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대', '좋은낚싯대']);
+  expect((await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh)).safari.steps).toBe(30); // casting is free
+  await page.evaluate(() => {
+    const real = Math.random;
+    Math.random = () => 0;
+    document.querySelector('[data-pk-fish-rod="old"]').click();
+    Math.random = real;
+  });
+  await expect(page.locator('.pk-fish')).toHaveAttribute('data-pk-fish', 'bite');
+  await page.locator('.pk-fish-pull').click();
   await expect(page.locator('[data-pk-safari-act="ball"]')).toBeEnabled();
   const now0 = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
   expect(now0.activeBattle.enemySide.team[0].key).toBe('129');

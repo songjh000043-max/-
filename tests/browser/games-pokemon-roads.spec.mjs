@@ -348,7 +348,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await shot('roads-snowpoint');
     // Lake Acuity: down to Route 217, and into its cave.
     await gate('ch11_lake_acuity').click();
-    await expect(gate('pg_uxie')).toHaveAttribute('data-pk-tip', '호수 동굴');
+    await expect(gate('pg_uxie')).toContainText('호수 동굴');
     await shot('roads-acuity');
     await gate('ch11_route_216_217').click();
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch11_route_216_217');

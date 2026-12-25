@@ -282,7 +282,7 @@ async function open(page, { width = 1280, height = 800, fast = true } = {}) {
   };
   const facility = async (id) => {
     await openPlace(page, id);
-    await expect(page.locator('.pk-rs')).toBeVisible();
+    await expect(page.locator('.pk-rs, .pk-rs-pond')).toBeVisible();
   };
   return { errors, change, region, shot, facility, spent: () => page.evaluate(() => window.__spent) };
 }
@@ -414,7 +414,7 @@ test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓
   const g = await open(page);
   await g.change({ dev: true });
   await g.facility('resort_pond');
-  await expect(page.locator('.pk-rs-pond')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('.pk-rs-pond canvas')).toHaveAttribute('data-ready', '1');
   await g.shot('pond-1280');
   await page.locator('[data-pk-resort="cast-100"]').click();
   await expect.poll(async () => (await g.region()).activeBattle?.enemySide.team[0].level).toBe(100);
@@ -447,7 +447,7 @@ test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓
   await expect(async () => {
     const skip = page.getByRole('button', { name: /배우지 않|포기/ });
     if (await skip.count()) await skip.first().click({ timeout: 1000 });
-    await expect(page.locator('[data-pk-resort="pond-line"]')).toContainText('한 번 더', { timeout: 1000 });
+    await expect(page.locator('.pk-rs-pond .pk-ptp-say')).toContainText('한 번 더', { timeout: 1000 });
   }).toPass({ timeout: 15000 });
   rs = await g.region();
   expect(rs.party[0].exp).toBeGreaterThan(exp);
@@ -462,9 +462,9 @@ test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓
     await window.__pkDebug.setState(save);
   });
   await g.facility('resort_pond');
-  await expect(page.locator('[data-pk-resort="cast"]')).toHaveText('낚아 올린다');
+  await expect(page.locator('[data-pk-fish-rod]')).toHaveCount(0);
   await expect(page.locator('[data-pk-resort="cast-100"]')).toHaveCount(0);
-  await page.locator('[data-pk-resort="cast"]').click();
+  await page.locator('[data-pk-fish-act="land"]').click();
   await expect.poll(async () => Boolean((await g.region()).activeBattle)).toBe(true);
   rs = await g.region();
   expect(rs.activeBattle.enemySide.team[0].uid).toBe(await page.evaluate(() => window.__hook));
@@ -483,27 +483,47 @@ test('화면: 움직임이 켜져 있어도 낚시와 스파가 끝까지 이어
   await expect(page.locator('.pk-fac-line')).toContainText('보송보송');
   await page.locator('.pk-close-btn').click();
   await g.facility('resort_pond');
-  await expect(page.locator('.pk-rs-pond')).toHaveAttribute('data-ready', '1');
-  await page.locator('[data-pk-resort="cast"]').click();
-  await expect(page.locator('[data-pk-resort="cast"]')).toBeDisabled();
+  await expect(page.locator('.pk-rs-pond canvas')).toHaveAttribute('data-ready', '1');
+  // Without a rod of one's own the 대단한낚싯대 is lent.
+  await expect(page.locator('.pk-fish-pick')).toHaveText(['대단한낚싯대빌려 쓰기']);
+  const cast = () => page.evaluate(() => {
+    const real = Math.random;
+    Math.random = () => 0;
+    document.querySelector('[data-pk-fish-rod="super"]').click();
+    Math.random = real;
+  });
+  /** Answers the `!` the moment it is there: half a second is short for a slow machine. */
+  const answer = () => page.evaluate(() => new Promise((resolve) => {
+    const root = document.querySelector('.pk-fish');
+    new MutationObserver(() => {
+      if (root.dataset.pkFish !== 'bite') return;
+      document.querySelector('.pk-fish-pull').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      resolve();
+    }).observe(root, { attributes: true });
+  }));
+  const answered = answer();
+  await cast();
+  await answered;
+  await expect.poll(async () => (await g.region()).resort.hooked?.uid).toBeTruthy();
   const uid = (await g.region()).resort.hooked.uid;
   await page.locator('.pk-close-btn').click();
+  await expect(page.locator('.pk-fish')).toHaveCount(0);
+  expect((await g.region()).activeBattle).toBeFalsy();
   await g.facility('resort_pond');
-  await expect(page.locator('[data-pk-resort="pond-line"]')).toContainText('걸려 있어요');
+  await expect(page.locator('.pk-rs-pond .pk-ptp-say')).toContainText('걸려 있어요');
   expect((await g.region()).resort.hooked.uid).toBe(uid);
-  await page.locator('[data-pk-resort="cast"]').click();
+  await page.locator('[data-pk-fish-act="land"]').click();
   await expect.poll(async () => (await g.region()).activeBattle?.enemySide.team[0].uid).toBe(uid);
-  await expect(page.locator('.pk-rs')).toHaveCount(0);
+  await expect(page.locator('.pk-fish')).toHaveCount(0);
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled({ timeout: 15000 });
   await g.change({ rs: { activeBattle: null } });
   await g.facility('resort_pond');
-  await expect(page.locator('.pk-rs-pond')).toHaveAttribute('data-ready', '1');
-  await page.locator('[data-pk-resort="cast"]').click();
-  await page.waitForTimeout(900);
+  await expect(page.locator('.pk-rs-pond canvas')).toHaveAttribute('data-ready', '1');
+  const again = answer();
+  await cast();
+  await page.waitForTimeout(1300);
   await g.shot('pond-waiting');
-  await expect(page.locator('[data-pk-resort="pond-line"]')).toHaveText(/물었다|휘었어요/);
-  await page.waitForTimeout(150);
-  await g.shot('pond-bite');
+  await again;
   await expect.poll(async () => Boolean((await g.region()).activeBattle)).toBe(true);
   expect(g.errors).toEqual([]);
 });
@@ -570,7 +590,7 @@ for (const [width, height, dark] of [[1280, 800], [420, 860], [390, 844], [360, 
     await g.shot(`spa-${name}`);
     await page.locator('.pk-close-btn').click();
     await g.facility('resort_pond');
-    await expect(page.locator('.pk-rs-pond')).toHaveAttribute('data-ready', '1');
+    await expect(page.locator('.pk-rs-pond canvas')).toHaveAttribute('data-ready', '1');
     expect(await faults(page), `pond ${name}`).toEqual([]);
     await g.shot(`pond-${name}`);
     expect(g.errors).toEqual([]);

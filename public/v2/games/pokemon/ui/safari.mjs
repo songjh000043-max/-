@@ -6,6 +6,7 @@ import {
 } from '../engine/safari.mjs';
 import { travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { createFishing, shoreScene } from './fishing.mjs';
 import { el, facilityShell, formatMoney, getSpecies, makeImg } from './menus.mjs';
 import { facAsk, facTell } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
@@ -61,6 +62,7 @@ ${root} .pk-sfr-list img { width: 32px; height: 28px; object-fit: contain; image
 export function createSafariFeature(ctx) {
   ensureStyles();
   const { db } = ctx;
+  const fishing = createFishing(ctx);
   let ended = null; // result of a game that a battle just finished, shown once the town is drawn
   const nameOf = (key) => getSpecies(db, key)?.nameKo || '포켓몬';
   const sprite = (key, kind) => makeImg(getSpecies(db, key)?.sprites?.[kind], nameOf(key));
@@ -286,6 +288,18 @@ export function createSafariFeature(ctx) {
     ctx.persist(); // the encounter is settled: reloading the page meets the same Pokémon
   }
 
+  /** Casting is free; what bites counts as the one step of a search. */
+  function fish() {
+    if (ctx.isBusy()) return;
+    const rs = ctx.rs();
+    fishing.open({
+      placeKo: `${SAFARI_PLACE} ${rs.safari.zone}구역`,
+      rods: safariSpots(rs).filter((s) => s.item),
+      scene: shoreScene('bg/plain_day.png'),
+      land: search,
+    });
+  }
+
   function zoneText(rs) {
     const { zone, scopeZones, dailyRareByZone } = rs.safari;
     if (scopeZones.includes(zone)) return `망원경으로 본 ${withJosa(nameOf(dailyRareByZone[zone - 1]), '이', '가')} 이 구역 어딘가에 있어요!`;
@@ -295,7 +309,11 @@ export function createSafariFeature(ctx) {
   function controlsNode(rs) {
     const s = rs.safari;
     const over = Boolean(safariOver(rs));
-    const spots = safariSpots(rs);
+    const all = safariSpots(rs);
+    const spots = [
+      ...all.filter((s) => !s.item).map((s) => [s.id, s.nameKo, () => search(s.id)]),
+      ...(all.some((s) => s.item) ? [['fish', '낚시', fish]] : []),
+    ];
     const cmd = (id, label, sub, onClick, cls = '', disabled = false) => el('button', {
       type: 'button', className: `pk-btn pk-cmd-btn ${cls}`, disabled, dataset: { pkSafari: id }, onClick,
     }, [el('strong', { text: label }), el('small', { text: sub })]);
@@ -318,9 +336,9 @@ export function createSafariFeature(ctx) {
         }, [rare ? sprite(rare, 'box') : null, el('span', { text: `${zone}구역` })]);
       })),
       cmd('search', '야생 찾기', '한 걸음 나아가요', () => search(), 'pk-cmd-fight pk-btn-wide', over),
-      spots.length ? el('div', { className: 'pk-sfr-spots', role: 'group', 'aria-label': '물에서 찾기 (한 걸음)' }, spots.map((spot) => el('button', {
-        type: 'button', className: 'pk-btn', disabled: over, dataset: { pkSafariSpot: spot.id }, onClick: () => search(spot.id),
-      }, [spot.nameKo]))) : null,
+      spots.length ? el('div', { className: 'pk-sfr-spots', role: 'group', 'aria-label': '물에서 찾기 (한 걸음)' }, spots.map(([id, label, onClick]) => el('button', {
+        type: 'button', className: 'pk-btn', disabled: over, dataset: { pkSafariSpot: id }, onClick,
+      }, [label]))) : null,
       el('div', { className: 'pk-ctrl-grid-2' }, [
         cmd('desk', '2층 망원경', '오늘의 희귀종', openDesk),
         cmd('leave', '퇴장', '들판시티로', askLeave),

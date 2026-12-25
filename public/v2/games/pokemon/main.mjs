@@ -95,6 +95,7 @@ import {
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
+import { payPoints } from './engine/points.mjs';
 import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds } from './engine/finds.mjs';
@@ -144,10 +145,7 @@ import {
   renderHerbShopModal,
   renderLabEvalModal,
   renderMassageModal,
-  renderMoveDeleterModal,
   renderMoveLearnModal,
-  renderMoveReminderModal,
-  renderNameRaterModal,
   renderBattleDetail,
   renderParty,
   renderPCBox,
@@ -521,6 +519,15 @@ export async function mount(host, api) {
       if (!Array.isArray(rs.shinySeen)) rs.shinySeen = [];
       if (!rs.shinySeen.includes(String(mon.key))) rs.shinySeen.push(String(mon.key));
     }
+  }
+
+  /** The study points of a new nickname (PC / party). */
+  async function payRename() {
+    const res = await payPoints(getRegionState(), api, db.rules?.pointCosts?.rename ?? 0, {
+      reasonKo: '포켓몬 별명 바꾸기', whatKo: '별명을 바꾸려면', devMode: devOn(),
+    });
+    if (res.cost && res.ok) updateHeader();
+    return res;
   }
 
   /** Saves a change made in the PC / party menus and brings the screen behind the modal up to date. */
@@ -1667,7 +1674,6 @@ export async function mount(host, api) {
       updateHeader();
       return saved;
     };
-    const town = rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId);
     const base = { onChange: changed, onClose: closeModal };
     const feature = features.find((f) => f.facilities?.includes(id) || f.opens?.(id));
     if (feature) {
@@ -1719,9 +1725,6 @@ export async function mount(host, api) {
       case 'herb':
         openModal(renderHerbShopModal(db, rs, base));
         return;
-      case 'name_rater':
-        openModal(renderNameRaterModal(db, rs, { ...base, locationKo: town?.nameKo || '' }));
-        return;
       case 'daycare':
         openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn() }));
         return;
@@ -1730,12 +1733,6 @@ export async function mount(host, api) {
         return;
       case 'massage':
         openModal(renderMassageModal(db, rs, base));
-        return;
-      case 'move_reminder':
-        openModal(renderMoveReminderModal(db, rs, base));
-        return;
-      case 'move_deleter':
-        openModal(renderMoveDeleterModal(db, rs, base));
         return;
       default:
         toast('아직 준비 중인 시설이에요.');
@@ -3079,6 +3076,7 @@ export async function mount(host, api) {
             return res;
           },
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
+          payRename,
           devMode: devOn(),
           onClose: closeModal,
         }),
@@ -3106,6 +3104,7 @@ export async function mount(host, api) {
         renderPCBox(db, rs, save, {
           devMode: devOn(),
           onChange: changed,
+          payRename,
           onDepositBank: (arg) => bankAction(() => (arg?.source === 'box'
             ? depositToCrossRegionBank(save, rid, 'box', arg.boxIdx, arg.slotIdx)
             : depositToCrossRegionBank(save, rid, 'party', arg))),

@@ -9,6 +9,7 @@ import {
 } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { keepScroll } from './battle_controls.mjs';
+import { createFishing } from './fishing.mjs';
 import { createNotice, el, facilityPartyPicker, formatMoney, makeImg, monName, monSprite } from './menus.mjs';
 import { facCounter, facModal, ptCoin } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
@@ -54,7 +55,7 @@ const SPA = { w: 240, h: 128 };
 
 const CSS = `
 ${G} .pk-rs-purse { display: flex; justify-content: flex-end; }
-${G} .pk-rs-body > .pk-rs-small, ${G} .pk-rs-line, ${G} .pk-rs-lock ul { color: #fff; text-shadow: 1px 1px 0 #292929; }
+${G} .pk-rs-body > .pk-rs-small, ${G} .pk-rs-lock ul { color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${G} .pk-rs-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: none; }
 ${G} .pk-rs-body p { margin: 0; font-size: 13px; line-height: 1.5; word-break: keep-all; }
 ${G} .pk-rs-scene { display: block; width: 100%; height: auto; border-radius: 0; image-rendering: pixelated; background: var(--sub); }
@@ -82,11 +83,7 @@ ${G} .pk-rs-guest > .pk-rs-text > span:last-child { font-size: 13px; line-height
 ${G} .pk-rs-guest strong small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 5px; }
 ${G} .pk-rs-lock { display: flex; flex-direction: column; gap: 8px; }
 ${G} .pk-rs-lock ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; word-break: keep-all; }
-${G} .pk-rs-pond { width: min(100%, calc(52dvh * ${POND.w / POND.h})); margin: 0 auto; }
 ${G} .pk-rs-spa { width: min(100%, calc(40dvh * ${SPA.w / SPA.h})); margin: 0 auto; }
-${G} .pk-rs-line { min-height: 3em; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 600; text-wrap: balance; }
-${G} .pk-rs-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-${G} .pk-rs-acts > .pk-pt-btn { flex: 1 1 150px; max-width: 280px; min-height: 46px; }
 @container pk-modal (max-width: 400px) {
   ${G} .pk-rs .pk-modal-sub { display: none; }
 }
@@ -152,6 +149,7 @@ function animate(node, ms, frame) {
 
 export function createResortFeature(ctx) {
   const { db } = ctx;
+  const fishing = createFishing(ctx);
   const dev = () => ctx.devOn() === true;
   const isGirl = () => ['f', 'female'].includes(String(ctx.rs().playerGender || '').toLowerCase());
   const save = () => {
@@ -539,6 +537,12 @@ export function createResortFeature(ctx) {
   /* ---------------------------------------------------------------- 연못 */
 
   let lastLine = '';
+  const pondScene = { ...POND, angler: ANGLER, float: FLOAT, paint: (g, art) => { if (art) g.drawImage(art, 0, 0, POND.w, POND.h, 0, 0, POND.w, POND.h); } };
+  const POND_RODS = [
+    { id: 'old', nameKo: '낡은낚싯대', item: 'old-rod' },
+    { id: 'good', nameKo: '좋은낚싯대', item: 'good-rod' },
+    { id: 'super', nameKo: '대단한낚싯대', item: 'super-rod' },
+  ];
 
   function openPond() {
     const rs = ctx.rs();
@@ -547,111 +551,54 @@ export function createResortFeature(ctx) {
       lockedModal('resort-pond', '연못 낚시', lock);
       return;
     }
-    const ui = shell('resort-pond', '연못 낚시', 'pk-modal-md', { money: false });
-    const pond = canvas(POND, 'pk-rs-scene pk-rs-pond', '리조트에리어 연못');
-    const line = el('p', { className: 'pk-rs-line', 'aria-live': 'polite', dataset: { pkResort: 'pond-line' } });
-    const acts = el('div', { className: 'pk-rs-acts' });
-    ui.body.append(el('div', { className: 'pk-rs-body' }, [pond.node, line, acts]));
-    let art = null;
-    let casting = false;
-    line.textContent = lastLine || (rs.resort.hooked ? '낚싯줄 끝에 무언가 걸려 있어요!'
-      : `${Number(rs.bag?.['super-rod']) > 0 ? '대단한낚싯대를 던져 볼까요?' : '대단한낚싯대를 빌려드려요.'} Lv.100 잉어킹을 봤다는 소문도 있어요.`);
+    if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
+      ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+      return;
+    }
+    const own = (r) => dev() || Number(rs.bag?.[r.item]) > 0;
+    fishing.open({
+      name: 'resort-pond',
+      title: '연못 낚시',
+      placeKo: RESORT_PLACE,
+      cls: 'pk-rs-pond',
+      scene: pondScene,
+      // Whoever has no 대단한낚싯대 borrows one here.
+      rods: POND_RODS.filter((r) => own(r) || r.id === 'super').map((r) => ({ ...r, noteKo: own(r) ? '' : '빌려 쓰기' })),
+      lineKo: lastLine || '어느 낚싯대로 낚시할까요? Lv.100 잉어킹을 봤다는 소문도 있어요.',
+      waiting: rs.resort.hooked ? '낚싯줄 끝에 무언가 걸려 있어요!' : '',
+      // Settled and saved before anything is shown; closed meanwhile, it stays on the hook.
+      secure: async (rod) => {
+        const mon = castLine(db, rs, { rod: rod || 'super' });
+        await ctx.persist();
+        return isLegendKarp(mon) ? '낚싯대가 부러질 듯이 휘었어요!' : '';
+      },
+      land: () => fight(rs.resort.hooked),
+      more: dev() ? button('Lv.100 잉어킹 테스트', () => {
+        const mon = castLine(db, rs, { legend: true });
+        ctx.closeModal();
+        fight(mon);
+      }, { data: { pkResort: 'cast-100' } }) : null,
+    });
     lastLine = '';
+  }
 
-    /** `frame` 0–3 = rod out … rod up; `float` = where the float is (null = line in hand). */
-    function draw(frame = 3, float = null, bite = false) {
-      if (!art) return;
-      const g = pond.g;
-      const [x, y] = ANGLER;
-      g.drawImage(art, 0, 0, POND.w, POND.h, 0, 0, POND.w, POND.h);
-      if (float) {
-        const [fx, fy] = float;
-        g.fillStyle = 'rgba(255, 255, 255, 0.75)';
-        const x0 = x + 30;
-        const y0 = y + 14;
-        for (let i = 0; i <= 24; i += 1) {
-          const t = i / 24;
-          g.fillRect(Math.round(x0 + (fx - x0) * t), Math.round(y0 + (fy - y0) * t + Math.sin(t * Math.PI) * (bite ? 0 : 5)), 1, 1);
-        }
-        g.fillStyle = 'rgba(212, 242, 252, 0.9)';
-        g.fillRect(fx - 5, fy + 4, 11, 1);
-        g.fillStyle = '#26202e';
-        g.fillRect(fx - 2, fy - 3, 5, 7);
-        g.fillStyle = '#e8504c';
-        g.fillRect(fx - 1, fy - 2, 3, 3);
-        g.fillStyle = '#ffffff';
-        g.fillRect(fx - 1, fy + 1, 3, 2);
-      }
-      g.drawImage(art, frame * 32, POND.h + (isGirl() ? 32 : 0), 32, 32, x, y, 32, 32);
-      if (!bite) return;
-      g.fillStyle = '#26202e';
-      g.fillRect(x + 10, y - 17, 12, 16);
-      g.fillStyle = '#ffffff';
-      g.fillRect(x + 11, y - 16, 10, 14);
-      g.fillStyle = '#e8504c';
-      g.fillRect(x + 15, y - 14, 2, 6);
-      g.fillRect(x + 15, y - 6, 2, 2);
-    }
-
-    const canFight = () => (rs.party || []).some((m) => m && !m.isEgg && m.hp > 0);
-
-    async function cast(legend = false) {
-      if (casting || ctx.isBusy()) return;
-      if (!canFight()) {
-        ui.notice('싸울 수 있는 포켓몬이 없어요.', true);
-        return;
-      }
-      casting = true;
-      const waiting = Boolean(rs.resort.hooked) && !legend;
-      const mon = castLine(db, rs, { legend });
-      await ctx.persist(); // decided and saved before anything is shown
-      paint();
-      line.textContent = waiting ? '낚싯대를 힘껏 당겨요!' : '찌를 바라보며 기다려요…';
-      if (!waiting) {
-        await animate(pond.node, 360, (t) => draw(t < 0.35 ? 3 : t < 0.65 ? 1 : 0, t < 0.45 ? null
-          : [Math.round(180 + (FLOAT[0] - 180) * (t - 0.45) / 0.55), Math.round(FLOAT[1] - Math.sin((t - 0.45) / 0.55 * Math.PI) * 26)]));
-        await animate(pond.node, 1100, (t) => draw(0, [FLOAT[0], FLOAT[1] + (Math.sin(t * Math.PI * 5) > 0 ? 1 : 0)]));
-      }
-      if (ui.backdrop.isConnected) line.textContent = isLegendKarp(mon) ? '낚싯대가 부러질 듯이 휘었어요!' : '물었다!';
-      await animate(pond.node, 620, (t) => draw(t < 0.7 ? 1 : 3, [FLOAT[0], FLOAT[1] + (Math.floor(t * 12) % 2 ? 4 : 2)], true));
-      casting = false;
-      // Closed meanwhile: it stays on the hook.
-      if (!ui.backdrop.isConnected || ctx.isBusy()) return;
-      fight(mon);
-    }
-
-    function fight(mon) {
-      ctx.closeModal();
-      ctx.startBattle({
-        kind: 'wild',
-        wildMon: mon,
-        catchable: true,
-        special: { kind: 'resort' },
-        stageId: null,
-        bg: 'bg/water_day.png',
-        enemyGround: 'grounds/water_enemy_day.png',
-        playerGround: 'grounds/water_player_day.png',
-      }, { introText: isLegendKarp(mon)
-        ? '물기둥이 치솟았다! 전설로만 듣던 Lv.100 잉어킹이 나타났다!'
-        : `낚아 올린 야생 ${withJosa(mon.nickname, '이', '가')} 나타났다!` });
-      if (rs.activeBattle?.special?.kind === 'resort') landFish(rs);
-      ctx.persist();
-    }
-
-    function paint() {
-      acts.replaceChildren(...[
-        button(casting ? '낚는 중…' : rs.resort.hooked ? '낚아 올린다' : '낚싯대를 던진다', () => cast(), { primary: true, disabled: casting, data: { pkResort: 'cast' } }),
-        dev() ? button('Lv.100 잉어킹 테스트', () => cast(true), { disabled: casting, data: { pkResort: 'cast-100' } }) : null,
-      ].filter(Boolean));
-    }
-
-    paint();
-    ctx.openModal(ui.backdrop);
-    sheet('pond').then((img) => {
-      art = img;
-      if (!casting) draw(3);
-      pond.node.dataset.ready = '1';
-    }).catch(() => ui.notice('연못 그림을 불러오지 못했어요.', true));
+  function fight(mon) {
+    const rs = ctx.rs();
+    if (!mon) return;
+    ctx.startBattle({
+      kind: 'wild',
+      wildMon: mon,
+      catchable: true,
+      special: { kind: 'resort' },
+      stageId: null,
+      bg: 'bg/water_day.png',
+      enemyGround: 'grounds/water_enemy_day.png',
+      playerGround: 'grounds/water_player_day.png',
+    }, { introText: isLegendKarp(mon)
+      ? '물기둥이 치솟았다! 전설로만 듣던 Lv.100 잉어킹이 나타났다!'
+      : `낚아 올린 야생 ${withJosa(mon.nickname, '이', '가')} 나타났다!` });
+    if (rs.activeBattle?.special?.kind === 'resort') landFish(rs);
+    ctx.persist();
   }
 
   return {
@@ -665,9 +612,9 @@ export function createResortFeature(ctx) {
     battleEnd: countSpaBattles,
     afterBattle(outcome, battle) {
       const name = battle.enemySide.team[0]?.nickname || '포켓몬';
-      lastLine = outcome === 'caught' ? `${withJosa(name, '을', '를')} 잡았어요! 한 번 더 던져 볼까요?`
-        : outcome === 'win' ? `${withJosa(name, '이', '가')} 연못으로 돌아갔어요. 한 번 더 던져 볼까요?`
-          : outcome === 'ran' ? '연못이 다시 잔잔해졌어요. 한 번 더 던져 볼까요?' : '';
+      lastLine = outcome === 'caught' ? `${withJosa(name, '을', '를')} 잡았어요! 어느 낚싯대로 한 번 더 던져 볼까요?`
+        : outcome === 'win' ? `${withJosa(name, '이', '가')} 연못으로 돌아갔어요. 어느 낚싯대로 한 번 더 던져 볼까요?`
+          : outcome === 'ran' ? '연못이 다시 잔잔해졌어요. 어느 낚싯대로 한 번 더 던져 볼까요?' : '';
     },
     resumeView() {
       ctx.renderCurrentView();

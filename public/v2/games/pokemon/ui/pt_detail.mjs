@@ -3,7 +3,7 @@
 import { EV_STAT_MAX, EV_TOTAL_MAX, IV_MAX, giveHeldItem, takeHeldItem, toggleMonMarking } from '../engine/state.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
 import { UNOWN, lookKo } from '../engine/looks.mjs';
-import { getLearnablePastMoves, remindMove, withJosa } from '../engine/story.mjs';
+import { NICKNAME_MAX, checkNickname, getLearnablePastMoves, remindMove, renameMon, withJosa } from '../engine/story.mjs';
 import { isHiddenAbility, statNature } from '../engine/pokemon.mjs';
 import { RIBBONS, ribbonsOf } from '../engine/resort.mjs';
 import {
@@ -190,11 +190,41 @@ function detailHead(db, mon, onClose) {
   ]);
 }
 
-/** Name plate of the left side, in the blue of a party slot. */
-const plate = (name, facts) => el('div', { className: 'pk-mdv-plate' }, [
-  el('div', {}, [el('strong', { text: name })]),
+/** Name plate of the left side, in the blue of a party slot; `button` stands at the end of the name. */
+const plate = (name, facts, button = null) => el('div', { className: 'pk-mdv-plate' }, [
+  el('div', {}, [el('strong', { text: name }), button]),
   el('div', {}, facts),
 ]);
+
+/** 별명: a new one, or the species' own name again. `cost` = study points of a change; the same name costs nothing. */
+function nameBox(db, mon, { draft = null, cost = 0, onDraft, onRename, onClose }) {
+  const own = getSpecies(db, monKey(mon))?.nameKo || mon.nickname;
+  const price = cost > 0 ? ` · ${cost} P` : '';
+  const input = el('input', {
+    type: 'text',
+    className: 'pk-input',
+    maxlength: NICKNAME_MAX,
+    autocomplete: 'off',
+    'aria-label': '새 별명',
+    placeholder: `새 별명 (${NICKNAME_MAX}자까지)`,
+    dataset: { pkName: 'input' },
+    onInput: () => onDraft?.(input.value),
+    onKeydown: (ev) => {
+      // Enter also ends the composing of a Korean letter: that one is not an answer yet.
+      if (ev.isComposing || ev.keyCode === 229 || (ev.key !== 'Enter' && ev.key !== 'Escape')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.key === 'Enter') onRename?.(input.value);
+      else onClose?.();
+    },
+  });
+  input.value = draft ?? monName(db, mon);
+  return section('name', '별명', null, el('div', { className: 'pk-mdv-name' }, [
+    input,
+    ptButton(`바꾼다${price}`, { tone: 'main', dataset: { pkName: 'save' }, onClick: () => onRename?.(input.value) }),
+    ptButton(`원래 이름으로${price}`, { disabled: mon.nickname === own, dataset: { pkName: 'reset' }, onClick: () => onRename?.(own) }),
+  ]));
+}
 
 /** Portrait window with the front sprite. */
 function portrait(db, mon) {
@@ -229,6 +259,7 @@ function eggDetail(db, mon, whereKo) {
  * friendship, ribbons. Right: stats (종족값 · 실수치 · IV · EV), ability, draggable moves with the move reminder.
  * Edits go straight to `regionState` through `loc` (party / box); `onEdited(msg)` saves and repaints,
  * `onLearned({ forgot, learned })` plays the scene of a recalled move, `onRefuse(reason)` reports a refusal, `onAsk(question)` shows the swap question of `askHeldSwap`. Bank Pokémon and `canEdit: false` are read only.
+ * `naming` = the 별명 box is open (`{ draft }`), `renameCost` its price, `onNaming(next)` opens and closes it, `onRename(name)` asks for a change.
  * An egg shows only its art and how far it is from hatching.
  */
 export function renderPokemonDetail(db, regionState, mon, {
@@ -241,6 +272,10 @@ export function renderPokemonDetail(db, regionState, mon, {
   reminding = null,
   onLearned,
   onReminding,
+  naming = null,
+  renameCost = 0,
+  onNaming,
+  onRename,
   onEdited,
   onRefuse,
   onAsk,
@@ -384,7 +419,12 @@ export function renderPokemonDetail(db, regionState, mon, {
         el('strong', { text: lvText(mon) }),
         ptGender(mon),
         whereKo ? el('span', { text: whereKo }) : null,
-      ]),
+      ], editable && onNaming ? ptButton(naming ? '접기' : '별명 바꾸기', {
+        'aria-expanded': String(Boolean(naming)),
+        dataset: { pkDetail: 'rename' },
+        onClick: () => onNaming(naming ? null : {}),
+      }) : null),
+      editable && naming ? nameBox(db, mon, { draft: naming.draft, cost: renameCost, onDraft: (draft) => { naming.draft = draft; }, onRename, onClose: () => onNaming(null) }) : null,
       el('div', { className: 'pk-mdv-look' }, [portrait(db, mon), marks]),
       section('info', '정보', null, [
         fact('도감번호', [el('strong', { text: sp?.dexId ? `No.${String(sp.dexId).padStart(3, '0')}` : 'No.---' }), look ? el('small', { dataset: { pkDetail: 'look' }, text: look }) : null]),
@@ -425,14 +465,17 @@ export function renderPokemonDetail(db, regionState, mon, {
  * Mounts the shared detail as a full-height layer on the modal backdrop (party modal / PC alike), so a short
  * modal never squeezes it. The opener keeps a handle: `open(mon)`, `close()`, `paint()` (after any outside
  * change), `card()` (scroller for drags), `notice(text, bad)` (message shown above the layer).
+ * `payRename()` takes the points of a new nickname (`{ ok, msg }`, see `payPoints`); without it names stay as they are.
  */
-export function createDetailLayer(db, regionState, root, { locate, whereOf, devMode = false, onChange, onClosed } = {}) {
+export function createDetailLayer(db, regionState, root, { locate, whereOf, devMode = false, payRename = null, onChange, onClosed } = {}) {
   let mon = null;
   let layer = null;
   let layerNotice = null;
   let giving = false;
   let ask = null; // the open swap question
   let reminding = null; // null = closed, {} = list open, { slug } = picking the move to forget
+  let naming = null; // null = closed, { draft } = the 별명 box with what was typed so far
+  let paying = false;
 
   function close() {
     const was = Boolean(layer);
@@ -441,12 +484,46 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
     mon = null;
     giving = false;
     reminding = null;
+    naming = null;
     const active = document.activeElement;
     if (layer && active && layer.contains(active)) active.blur?.();
     layer?.remove();
     layer = null;
     layerNotice = null;
     if (was) onClosed?.();
+  }
+
+  const say = (text, bad = false) => layerNotice?.(text, bad);
+
+  /** Checked first, then paid, then changed: the same name or a refusal costs nothing. */
+  async function rename(name) {
+    if (paying || !mon) return;
+    const who = mon;
+    const res = checkNickname(regionState, locate(who), name);
+    if (!res.ok || res.same) {
+      say(res.ok ? '지금 별명과 같아요.' : res.reason, true);
+      return;
+    }
+    paying = true;
+    const paid = await payRename();
+    paying = false;
+    if (!paid.ok) {
+      say(paid.msg, true);
+      return;
+    }
+    const done = renameMon(regionState, locate(who), res.nickname);
+    if (mon === who) naming = null;
+    onChange?.();
+    if (mon === who) paint();
+    say(done.msg || done.reason, !done.ok);
+  }
+
+  function setNaming(next) {
+    naming = next;
+    paint();
+    const input = naming && layer?.querySelector('[data-pk-name="input"]');
+    input?.focus({ preventScroll: true });
+    input?.select();
   }
 
   function paint() {
@@ -500,6 +577,10 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
             paint();
           });
         },
+        naming,
+        renameCost: devMode ? 0 : db.rules?.pointCosts?.rename ?? 0,
+        onNaming: payRename ? setNaming : null,
+        onRename: rename,
         onEdited: (msg, { repaint = true } = {}) => {
           onChange?.();
           if (msg) layerNotice?.(msg);
@@ -526,13 +607,15 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
   }
 
   return {
-    /** `remind` opens the move reminder list, `giving` the list of items to hold. */
-    open(next, { remind = false, giving: give = false } = {}) {
+    /** `remind` opens the move reminder list, `giving` the list of items to hold, `rename` the 별명 box. */
+    open(next, { remind = false, giving: give = false, rename: name = false } = {}) {
       mon = next;
       giving = give;
       reminding = remind ? {} : null;
+      naming = null;
       paint();
-      if (remind) showPart('.pk-mdv-remind');
+      if (name) setNaming({});
+      else if (remind) showPart('.pk-mdv-remind');
       else if (give) showPart('[data-pk-part="held"]');
     },
     close,

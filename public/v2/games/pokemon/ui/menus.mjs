@@ -5,12 +5,8 @@ import {
   MART_BONUS,
   buyFacilityItem,
   claimFlowerBerry,
-  deleteMonMove,
   evaluatePokedex,
-  getLearnablePastMoves,
   massageMon,
-  remindMove,
-  renameMon,
   FOSSIL_SPECIES,
   restoreFossil,
   withJosa,
@@ -19,7 +15,6 @@ import { collectDaycareEgg, depositToDaycare, getDaycareStatus, withdrawFromDayc
 import { ROTOM_FORMS, changeRotomForm, claimGift, isGiftClaimed, isRotom } from '../engine/gifts.mjs';
 import { MACHINE_MAX, TM_PRICE, buyMachine, machineBlock, machineCount } from '../engine/machines.mjs';
 import {
-  CATEGORY_KO,
   el,
   makeImg,
   itemImg,
@@ -29,7 +24,6 @@ import {
   getTypeKo,
   typePill,
   genderBadge,
-  monKey,
   monName,
   monHp,
   shinyStar,
@@ -48,7 +42,6 @@ import { DEPT_FLOORS, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../en
 import { buildTmPocket, discIcon } from './pt_bag.mjs';
 import { facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptGauge, ptGender, ptMessage, ptShiny, ptType } from './pt_kit.mjs';
-import { playLearn } from './pt_learn.mjs';
 import { CASE_FROM_KO, poffinShop } from './poffin_kit.mjs';
 import { hasCase } from '../engine/poffin.mjs';
 import { partyCard } from './pt_party.mjs';
@@ -324,9 +317,6 @@ const FACILITY_NPC = {
   flower: ['trainers/lass.png', '꽃집 아가씨'],
   dept: ['trainers/clerk.png', '백화점 점원'],
   fossil: ['trainers/scientist.png', '화석 연구원'],
-  reminder: ['trainers/ruin_maniac.png', '기술 매니아'],
-  deleter: ['trainers/hiker.png', '기술 잊기 할아버지'],
-  rater: ['trainers/psychic_male.png', '작명가'],
   lab: ['trainers/rowan.png', '마박사'],
   massage: ['trainers/picnicker.png', '마사지 아가씨'],
   bebe: ['trainers/lady.png', '비비'],
@@ -862,218 +852,6 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
           ]);
         })),
       );
-    }
-    shell.content.replaceChildren(...parts);
-  }
-  paint();
-  return shell.backdrop;
-}
-
-/** 들판시티 기술 매니아: one heart scale → a forgotten level-up move. */
-export function renderMoveReminderModal(db, regionState, { onChange, onClose } = {}) {
-  const rs = regionState;
-  let pick = -1;
-  let moveSlug = null;
-  const scales = () => Number(rs?.bag?.['heart-scale'] || 0);
-  const HAVE = '하트비늘 하나만 주면 잊어버린 기술을 떠올리게 해 주지!';
-  const NONE = '하트비늘이 없구먼. 하나 가져오면 잊어버린 기술을 떠올리게 해 주지!';
-  const purse = ptCoin('', { className: 'pk-fac-scales', dataset: { pkScales: '1' } });
-  const shell = facilityShell(rs, {
-    name: 'move-reminder',
-    title: '기술 매니아',
-    subtitle: '들판시티',
-    npc: 'reminder',
-    line: scales() ? HAVE : NONE,
-    money: false,
-    coins: [purse],
-    onClose,
-  });
-  let busy = false;
-  const learn = async (replaceIdx) => {
-    if (busy) return;
-    const mon = getParty(rs)[pick];
-    const res = remindMove(db, rs, { area: 'party', idx: pick }, moveSlug, replaceIdx);
-    if (!res.ok) {
-      shell.notice(res.reason, true);
-      return;
-    }
-    moveSlug = null;
-    busy = true;
-    onChange?.();
-    paint();
-    // The scene says what was forgotten and learned.
-    await playLearn(shell.panel, db, mon, { forgot: res.replaced || null, learned: res.learned });
-    busy = false;
-    shell.say(scales() ? HAVE : NONE);
-  };
-  function paint() {
-    const have = scales();
-    purse.set(`하트비늘 ${have}개`);
-    if (!have) pick = -1;
-    const parts = [
-      facilityPartyPicker(db, rs, {
-        selected: pick,
-        check: (mon) => {
-          if (isEggMon(mon)) return { ok: false, label: '알' };
-          const n = getLearnablePastMoves(db, mon).length;
-          return { ok: have > 0 && n > 0, label: n ? `기술 ${n}개` : '없어요' };
-        },
-        onPick: (idx) => {
-          pick = idx;
-          moveSlug = null;
-          paint();
-        },
-      }),
-    ];
-    const mon = getParty(rs)[pick];
-    if (mon && !isEggMon(mon)) {
-      const list = getLearnablePastMoves(db, mon);
-      parts.push(el('h3', { className: 'pk-fx-title', text: `${withJosa(monName(db, mon), '이', '가')} 떠올릴 수 있는 기술` }));
-      parts.push(el('div', { className: 'pk-fx-moves pk-fac-moves' }, list.map((m) => {
-        const info = getMove(db, m.slug);
-        return moveLine(db, m.slug, `${m.level ? `Lv.${m.level}` : '진화하며 배우는 기술'} · ${CATEGORY_KO[info?.category] || '-'} · 위력 ${info?.power || '-'}`, {
-          className: moveSlug === m.slug ? 'is-active' : '',
-          dataset: { pkRemind: m.slug },
-          onClick: () => {
-            moveSlug = m.slug;
-            if ((mon.moves || []).length < 4) learn(null);
-            else paint();
-          },
-        });
-      })));
-      if (moveSlug && (mon.moves || []).length >= 4) {
-        parts.push(el('h3', { className: 'pk-fx-title', text: `${getMove(db, moveSlug)?.nameKo || moveSlug} 대신 잊을 기술` }));
-        parts.push(el('div', { className: 'pk-fx-moves pk-fac-moves' }, (mon.moves || []).map((mv, i) => moveLine(db, mv?.slug || mv, '잊고 배운다', {
-          className: 'is-forget',
-          dataset: { pkReplace: i },
-          onClick: () => learn(i),
-        }))));
-      }
-    }
-    shell.content.replaceChildren(...parts);
-  }
-  paint();
-  return shell.backdrop;
-}
-
-/** 운하시티 기술 잊기 할아버지 (a Pokémon always keeps one move). */
-export function renderMoveDeleterModal(db, regionState, { onChange, onClose } = {}) {
-  const rs = regionState;
-  let pick = -1;
-  let confirmIdx = -1;
-  const shell = facilityShell(rs, {
-    name: 'move-deleter',
-    title: '기술 잊기',
-    subtitle: '운하시티',
-    npc: 'deleter',
-    line: '어느 포켓몬의 기술을 잊게 해 줄까?',
-    money: false,
-    onClose,
-  });
-  function paint() {
-    const parts = [facilityPartyPicker(db, rs, {
-      selected: pick,
-      check: (mon) => (isEggMon(mon)
-        ? { ok: false, label: '알' }
-        : { ok: (mon.moves || []).length > 1, label: (mon.moves || []).length > 1 ? `기술 ${(mon.moves || []).length}개` : '하나뿐이에요' }),
-      onPick: (idx) => {
-        pick = idx;
-        confirmIdx = -1;
-        paint();
-      },
-    })];
-    const mon = getParty(rs)[pick];
-    if (mon && !isEggMon(mon)) {
-      const only = (mon.moves || []).length <= 1;
-      parts.push(el('h3', { className: 'pk-fx-title', text: `${monName(db, mon)}의 기술` }));
-      parts.push(el('div', { className: 'pk-fx-moves pk-fac-moves' }, (mon.moves || []).map((mv, i) => {
-        const asking = confirmIdx === i;
-        return moveLine(db, mv?.slug || mv, only ? '기술 하나는 남아 있어야 해요' : asking ? '한 번 더 누르면 잊어요' : '잊게 한다', {
-          className: asking ? 'is-confirm' : '',
-          disabled: only,
-          dataset: { pkForget: i },
-          onClick: () => {
-            if (!asking) {
-              confirmIdx = i;
-              paint();
-              return;
-            }
-            const res = deleteMonMove(rs, { area: 'party', idx: pick }, i);
-            confirmIdx = -1;
-            if (!res.ok) {
-              shell.notice(res.reason, true);
-              paint();
-              return;
-            }
-            onChange?.();
-            paint();
-            playLearn(shell.panel, db, mon, { forgot: res.removed });
-          },
-        });
-      })));
-    }
-    shell.content.replaceChildren(...parts);
-  }
-  paint();
-  return shell.backdrop;
-}
-
-/** 영원시티 / 연고시티 작명가. */
-export function renderNameRaterModal(db, regionState, { locationKo = '', onChange, onClose } = {}) {
-  const rs = regionState;
-  let pick = -1;
-  const shell = facilityShell(rs, {
-    name: 'name-rater',
-    title: '작명가',
-    subtitle: locationKo,
-    npc: 'rater',
-    line: '포켓몬에게 더 멋진 이름을 지어 주겠나?',
-    money: false,
-    onClose,
-  });
-  function paint() {
-    const parts = [facilityPartyPicker(db, rs, {
-      selected: pick,
-      check: (mon) => (isEggMon(mon) ? { ok: false, label: '알' } : { ok: true, label: '' }),
-      onPick: (idx) => {
-        pick = idx;
-        paint();
-      },
-    })];
-    const mon = getParty(rs)[pick];
-    if (mon && !isEggMon(mon)) {
-      const speciesName = getSpecies(db, monKey(mon))?.nameKo || mon.nickname;
-      const apply = (name) => {
-        const res = renameMon(rs, { area: 'party', idx: pick }, name);
-        if (!res.ok) {
-          shell.notice(res.reason, true);
-          return;
-        }
-        shell.say(res.msg);
-        shell.notice(`${withJosa(res.nickname, '으로', '로')} 이름을 바꿨어요.`);
-        onChange?.();
-        paint();
-      };
-      const input = el('input', {
-        type: 'text',
-        className: 'pk-input',
-        maxlength: 10,
-        'aria-label': '새 이름',
-        placeholder: '새 이름 (10자까지)',
-        dataset: { pkRater: 'input' },
-        onKeyDown: (e) => {
-          if (e.isComposing || e.key !== 'Enter') return;
-          e.preventDefault();
-          e.stopPropagation();
-          apply(input.value);
-        },
-      });
-      input.value = monName(db, mon);
-      parts.push(el('div', { className: 'pk-fac-rename' }, [
-        input,
-        ptButton('이름을 바꾼다', { tone: 'main', dataset: { pkRater: 'save' }, onClick: () => apply(input.value) }),
-        ptButton('원래 이름으로', { disabled: mon.nickname === speciesName, dataset: { pkRater: 'reset' }, onClick: () => apply(speciesName) }),
-      ]));
     }
     shell.content.replaceChildren(...parts);
   }

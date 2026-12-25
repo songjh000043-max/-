@@ -150,8 +150,7 @@ ${X} .pk-fx-move {
 ${X} .pk-fx-move > .pk-pt-type { grid-row: 1 / 3; }
 ${X} .pk-fx-move > strong { font-size: 15px; line-height: 1.25; word-break: keep-all; }
 ${X} .pk-fx-move > small { grid-column: 2; color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; word-break: keep-all; }
-${X} .pk-fx-move:is(.is-active, .is-confirm)::before { content: ""; position: absolute; inset: 0; border: 3px solid #f05800; pointer-events: none; }
-${X} .pk-fx-move.is-confirm > small { color: #b03040; }
+${X} .pk-fx-move.is-active::before { content: ""; position: absolute; inset: 0; border: 3px solid #f05800; pointer-events: none; }
 ${X} .pk-fx-move:disabled { color: #737b7b; cursor: default; }
 @media (hover: hover) { ${X} .pk-fx-move:hover:not(:disabled) { background: #e4f4f8; } }
 
@@ -210,8 +209,7 @@ ${X} .pk-item-row > .pk-pt-btn { flex: none; min-width: 88px; }
 ${X} .pk-item-info > strong { font-size: 15px; line-height: 1.3; word-break: keep-all; }
 ${X} .pk-item-info > span { line-height: 1.4; word-break: keep-all; }
 
-/* Name rater, Pokédex evaluation */
-${X} .pk-fac-rename { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+/* Pokédex evaluation */
 ${X} .pk-fac-eval { display: grid; gap: 8px; }
 ${X} .pk-fac-eval > strong { font-size: 15px; }
 ${X} .pk-fac-meter { display: grid; grid-template-columns: 104px minmax(0, 1fr) 72px; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
@@ -225,8 +223,6 @@ ${X} .pk-spray-left { justify-content: flex-start; gap: 6px; min-height: 42px; w
 ${X} .pk-spray-yesno { min-width: 120px; }
 
 @container pk-modal (max-width: 520px) {
-  ${X} .pk-fac-rename { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  ${X} .pk-fac-rename > .pk-input { grid-column: 1 / -1; }
   ${X} .pk-fac-meter { grid-template-columns: 96px minmax(0, 1fr) 64px; font-size: 13px; }
   ${X} .pk-item-row { flex-wrap: nowrap; gap: 8px; }
 }

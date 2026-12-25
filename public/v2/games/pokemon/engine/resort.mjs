@@ -107,7 +107,7 @@ export const SPA_FRIENDSHIP = 30;
 export const SPA_BATTLES = 5;
 const HAPPINESS_MAX = 255;
 
-/** Pond table in percent: 85 Magikarp (76 / 8 / 1), 10 Gyarados, 5 Golduck. */
+/** Pond table of the 대단한낚싯대 in percent: 85 Magikarp (76 / 8 / 1), 10 Gyarados, 5 Golduck. */
 export const POND_TABLE = Object.freeze([
   { id: 'normal', key: '129', rate: 76, minLv: 1, maxLv: 79 },
   { id: 'high', key: '129', rate: 8, minLv: 80, maxLv: 99 },
@@ -115,6 +115,12 @@ export const POND_TABLE = Object.freeze([
   { id: 'gyarados', key: '130', rate: 10, minLv: 40, maxLv: 60 },
   { id: 'golduck', key: '55', rate: 5, minLv: 40, maxLv: 55 },
 ].map(Object.freeze));
+/** The other two rods only ever pull out Magikarp here, at the levels of the original. */
+const POND_BY_ROD = Object.freeze({
+  old: Object.freeze([Object.freeze({ id: 'normal', key: '129', rate: 100, minLv: 3, maxLv: 15 })]),
+  good: Object.freeze([Object.freeze({ id: 'normal', key: '129', rate: 100, minLv: 10, maxLv: 35 })]),
+  super: POND_TABLE,
+});
 
 /* ------------------------------------------------------------------ */
 /* Save shape                                                          */
@@ -377,17 +383,18 @@ export function countSpaBattles(rs, n = 1) {
 /* ------------------------------------------------------------------ */
 
 /** One draw from the pond: `{ id, key, level }`. */
-export function rollPond(rng = Math.random) {
-  let at = rng() * POND_TABLE.reduce((sum, p) => sum + p.rate, 0);
-  const row = POND_TABLE.find((p) => (at -= p.rate) < 0) || POND_TABLE[0];
+export function rollPond(rng = Math.random, rod = 'super') {
+  const table = POND_BY_ROD[rod];
+  let at = rng() * table.reduce((sum, p) => sum + p.rate, 0);
+  const row = table.find((p) => (at -= p.rate) < 0) || table[0];
   return { id: row.id, key: row.key, level: row.minLv + Math.floor(rng() * (row.maxLv - row.minLv + 1)) };
 }
 
-/** Casts the line. What bites is saved in `rs.resort.hooked` until its battle starts; it cannot be redrawn. */
-export function castLine(db, rs, { rng = Math.random, legend = false } = {}) {
+/** Pulls in the line. What hangs on it is saved in `rs.resort.hooked` until its battle starts; it cannot be redrawn. */
+export function castLine(db, rs, { rng = Math.random, legend = false, rod = 'super' } = {}) {
   const r = resortOf(rs);
   if (r.hooked && !legend) return r.hooked;
-  const roll = legend ? { key: '129', level: 100 } : rollPond(rng);
+  const roll = legend ? { key: '129', level: 100 } : rollPond(rng, rod);
   r.hooked = giveWildItem(db, createMon(db, roll.key, roll.level, { metLocation: RESORT_PLACE, metLevel: roll.level, shinyRolls: shinyRolls(rs) }), rs);
   return r.hooked;
 }

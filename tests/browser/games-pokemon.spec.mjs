@@ -1782,10 +1782,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     ['ch01_sandgem_lab', 'lab', 'lab', '연구소'],
     ['ch02_oreburgh_gym', 'fossil', 'fossil', '화석'],
     ['ch03_floaroma_town', 'flower', 'flower', '플라워숍'],
-    ['ch04_eterna_gym', 'name_rater', 'name-rater', '작명가'],
     ['ch04_eterna_gym', 'herb', 'herb', '한방약 상점'],
-    ['ch07_pastoria_gym', 'move_reminder', 'move-reminder', '기술 매니아'],
-    ['ch09_canalave_gym', 'move_deleter', 'move-deleter', '기술 잊기'],
     ['ch06_veilstone_gym', 'dept_store', 'dept-store', '백화점'],
     ['ch06_solaceon_town', 'daycare', 'daycare', '키우미집'],
   ]) {

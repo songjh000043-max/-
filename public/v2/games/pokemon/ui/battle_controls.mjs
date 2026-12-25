@@ -269,13 +269,10 @@ const FACILITY_META = {
   fossil: { label: '화석 복원소', sub: '화석 되살리기' },
   flower: { label: '플라워숍', sub: '열매' },
   herb: { label: '한방약 상점', sub: '한방약' },
-  name_rater: { label: '작명가', sub: '이름 바꾸기' },
   daycare: { label: '포켓몬 키우미집', sub: '맡기기' },
   dept_store: { label: '장막 백화점', sub: '쇼핑' },
   game_corner: { label: '게임코너', sub: '찌리리공 뒤집기' },
   massage: { label: '마사지', sub: '친밀도' },
-  move_reminder: { label: '기술 매니아', sub: '기술 떠올리기' },
-  move_deleter: { label: '기술 잊기', sub: '기술 지우기' },
   amity_square: { label: '상호교류광장', sub: '포켓몬과 산책' },
   bebe: { label: '비비의 집', sub: '이야기하기' },
   poffin_house: { label: '포핀하우스', sub: '포핀 굽기' },
@@ -292,7 +289,7 @@ const FACILITY_META = {
   ultimate_tutor: { label: '궁극기 전수자의 집', sub: '궁극 기술' },
   villa: { label: '별장', sub: '가구 · 손님' },
   ribbon_syndicate: { label: '리본신디케이트', sub: '리본 · 스파' },
-  resort_pond: { label: '연못 낚시', sub: '대단한낚싯대' },
+  resort_pond: { label: '연못 낚시', sub: '낚시' },
   map: { label: '타운맵', sub: '공중날기' },
 };
 
@@ -332,7 +329,7 @@ function openFacility(ctx, id) {
 }
 
 /** What is done outside, in this order. It opens out of `야외 활동`; everything else a feature adds is a house: `마을 시설`. */
-const OUTDOORS = ['wild_fish', 'wild_surf', 'wild_water', /^wild_walk_/, 'finds', 'berries', 'honey_trees', 'radar', 'vs-seeker', 'underground', 'wild_swarm'];
+const OUTDOORS = ['wild_fish', 'resort_pond', 'wild_surf', /^wild_walk_/, 'finds', 'berries', 'honey_trees', 'radar', 'vs-seeker', 'underground', 'wild_swarm'];
 const outdoorRank = (id) => OUTDOORS.findIndex((x) => (typeof x === 'string' ? x === id : x.test(id)));
 /** On a road these stand on the board itself. */
 const ON_THE_ROAD = ['finds', 'wild_spot'];

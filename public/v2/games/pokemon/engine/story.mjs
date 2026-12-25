@@ -2590,7 +2590,7 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
 /* Town facilities                                                     */
 /* ------------------------------------------------------------------ */
 
-const NICKNAME_MAX = 10;
+export const NICKNAME_MAX = 10;
 const MASSAGE_HAPPINESS = 10;
 const FOSSIL_LEVEL = 20;
 export const FOSSIL_SPECIES = Object.freeze({
@@ -2702,8 +2702,8 @@ export function getLearnablePastMoves(db, mon) {
 }
 
 /**
- * Move reminder: teaches a forgotten level-up move for one Heart Scale, at the 기술 매니아 of Pastoria and from the
- * Pokémon's own detail view alike. `replaceIdx` is needed when the Pokémon knows four moves.
+ * Move reminder: teaches a forgotten level-up move for one Heart Scale, from the Pokémon's own detail view.
+ * `replaceIdx` is needed when the Pokémon knows four moves.
  */
 export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null) {
   const rs = regionState;
@@ -2721,26 +2721,23 @@ export function remindMove(db, regionState, loc, moveSlug, replaceIdx = null) {
   return { ok: true, learned: moveSlug, replaced: res.replaced, msg: `${withJosa(mon.nickname, '은', '는')} ${withJosa(nameKo, '을', '를')} 떠올렸다!` };
 }
 
-/** Canalave move deleter: forgets one move (a Pokémon always keeps at least one). */
-export function deleteMonMove(regionState, loc, moveIdx) {
+/** What `nickname` would make of the name at `loc`: `{ ok, mon, nickname, same }` (at most 10 characters), or why not. */
+export function checkNickname(regionState, loc, nickname) {
   const mon = getMonAt(regionState, loc);
-  if (!mon || mon.isEgg) return { ok: false, reason: '포켓몬을 골라 주세요.' };
-  const moves = mon.moves || [];
-  if (!Number.isInteger(moveIdx) || moveIdx < 0 || moveIdx >= moves.length) return { ok: false, reason: '없는 기술이에요.' };
-  if (moves.length <= 1) return { ok: false, reason: '기술을 하나도 남기지 않을 수는 없어요.' };
-  const [removed] = moves.splice(moveIdx, 1);
-  return { ok: true, removed: removed.slug, moves };
+  if (!mon || mon.isEgg) return { ok: false, reason: '별명을 바꿀 포켓몬을 골라 주세요.' };
+  if (regionState.activeBattle && !regionState.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };
+  const clean = [...String(nickname ?? '').replace(/\s+/g, ' ').trim()].slice(0, NICKNAME_MAX).join('').trim();
+  if (!clean) return { ok: false, reason: '새 별명을 입력해 주세요.' };
+  return { ok: true, mon, nickname: clean, same: clean === mon.nickname };
 }
 
-/** Name rater: new nickname (trimmed, at most 10 characters). */
+/** A new nickname, from the Pokémon's own detail view. */
 export function renameMon(regionState, loc, nickname) {
-  const mon = getMonAt(regionState, loc);
-  if (!mon || mon.isEgg) return { ok: false, reason: '이름을 바꿀 포켓몬을 골라 주세요.' };
-  const clean = [...String(nickname ?? '').replace(/\s+/g, ' ').trim()].slice(0, NICKNAME_MAX).join('').trim();
-  if (!clean) return { ok: false, reason: '새 이름을 입력해 주세요.' };
-  const old = mon.nickname;
-  mon.nickname = clean;
-  return { ok: true, mon, oldName: old, nickname: clean, msg: `${old}… 아니, ${clean}! 좋은 이름이에요!` };
+  const res = checkNickname(regionState, loc, nickname);
+  if (!res.ok) return res;
+  const oldName = res.mon.nickname;
+  res.mon.nickname = res.nickname;
+  return { ...res, oldName, msg: `이제 ${withJosa(res.nickname, '이라고', '라고')} 불러요.` };
 }
 
 /** Veilstone massage: friendship up, once per day. */

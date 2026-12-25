@@ -90,14 +90,15 @@ test('물은 파도타기와 가진 낚싯대만큼 열리고, 고른 곳에서�
   expect(spots().at(-1)).toBe('old');
   rs.hms.push('surf');
   expect(spots()).toEqual(['south', 'north', 'ironworks', 'surf', 'old']);
-  rs.stageProgress.spot = 'old';
   for (let i = 0; i < 30; i += 1) {
-    const found = story.findWild(db, s, rs, { roamers: false });
+    const found = drawWild(db, s, rs, { spotId: 'old' });
     expect(found.mon.key).toBe('129');
     expect(wildIntroKo(found)).toBe('낚아 올린 야생 잉어킹이 나타났다!');
   }
-  // A spot that is not open (a borrowed save, a rod given away) falls back to walking.
-  rs.bag = {};
+  // A spot that is not open (a borrowed save) falls back to walking.
+  rs.stageProgress.spot = 'surf';
+  expect(story.findWild(db, s, rs, { roamers: false }).spot.kind).toBe('surf');
+  rs.hms = [];
   expect(story.findWild(db, s, rs, { roamers: false }).spot.kind).toBe('walk');
 });
 
@@ -195,11 +196,11 @@ async function open(page, size) {
 }
 
 for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) {
-  test(`화면(${size.width}): 트레이너 앞에서 야생을 찾고, 찾을 곳을 골라 낚시하고, 마을 물가와 신수유적에도 간다`, async ({ page }) => {
+  test(`화면(${size.width}): 트레이너 앞에서 야생을 찾고, 찾을 곳을 고르고, 마을 물가와 신수유적에도 간다`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const ui = await open(page, size);
-    await ui.show(save(ROAD, ROAD, { bag: { 'old-rod': 1 } }));
+    await ui.show(save(ROAD, ROAD, { bag: { 'old-rod': 1 }, hms: ['surf'] }));
     await expect(ui.button('wild')).toContainText(/모험하기\s*트레이너 \d+명 남음/);
     await expect(ui.button('search')).toHaveCount(0);
     await ui.fits();
@@ -218,14 +219,15 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     expect((await ui.region()).stageProgress).toMatchObject({ trainerIdx: before.trainerIdx });
 
     await ui.button('wild_spot').click();
-    await expect(page.locator('[data-pk-destination="surf"]')).toBeDisabled();
+    await expect(page.locator('[data-pk-destination="old"]')).toHaveCount(0); // rods have their own button
     await ui.shot('wild-spots');
-    await ui.pick('old');
+    await ui.pick('surf');
     await ui.wild((b) => {
-      expect(b.enemySide.team[0].key).toBe('129');
+      expect(['41', '42', '54', '55']).toContain(b.enemySide.team[0].key);
       expect(b.bg).toContain('water');
     });
-    await expect(ui.button('wild')).toContainText('낡은낚싯대');
+    await expect(ui.button('wild')).toContainText('파도타기');
+    await expect(ui.button('wild_fish')).toBeVisible();
     await expect(ui.button('wild_spot')).toHaveText('장소 고르기');
 
     await ui.button('repel').click().catch(() => {});
@@ -242,10 +244,10 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     // Towns: the battle ends where it began and the story does not move.
     const rs = save('ch10_lake_verity', 'ch10_lake_verity', { currentFlyId: 'CANALAVE_CITY', bag: { 'old-rod': 1 }, stageProgress: { dialogueIdx: 0 } });
     await ui.show(rs);
-    await openPlace(page, 'wild_water');
-    await ui.pick('surf');
+    await expect(ui.button('wild_fish')).toBeVisible();
+    await openPlace(page, 'wild_surf');
     await ui.wild((b) => expect(b).toMatchObject({ stageId: null, special: { kind: 'wild' } }));
-    await expect(ui.button('wild_water')).toBeVisible();
+    await expect(ui.button('wild_surf')).toBeVisible();
     expect(await ui.region()).toMatchObject({ stageId: rs.stageId, currentFlyId: 'CANALAVE_CITY', completedStages: rs.completedStages });
     await ui.show({ ...rs, currentFlyId: 'SOLACEON_TOWN' });
     await openPlace(page, 'wild_walk_ruins');
