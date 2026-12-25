@@ -243,7 +243,7 @@ test('상태를 거는 기술: 회복봉인·악몽·주술·리프레시·보�
   roll(0.5);
   const coat = fight(['camouflage']);
   Object.assign(coat.b, { terrain: 'grassy', terrainTurns: 5 });
-  expect(coat.move().said).toContain('풀 타입이 되었다');
+  expect(coat.move().said).toContain('풀타입이 되었다');
   expect(coat.p.volatile.typeOverride).toEqual(['grass']);
   const mud = fight(['mud-sport', 'thunderbolt']);
   mud.d.stats.spd = 20;
@@ -260,6 +260,17 @@ test('상태를 거는 기술: 회복봉인·악몽·주술·리프레시·보�
   expect(swap.move(1).events.find((e) => e.type === 'move').side).toBe('enemy');
   const charm = (a, d) => { const f = fight(['captivate']); f.a.gender = a; f.d.gender = d; f.move(); return f.e.stages.spa; };
   expect([charm('female', 'male'), charm('male', 'male'), charm('genderless', 'male')]).toEqual([-2, 0, 0]);
+});
+
+test('날씨와 벽: 시작할 때도 끝날 때도 무슨 일인지 말해 준다', () => {
+  const said = (f, turns) => Array.from({ length: turns }, (_, i) => f.move(i ? 1 : 0).said);
+  const rain = said(fight(['rain-dance', 'splash']), 5);
+  expect(rain[0]).toContain('비가 내리기 시작했다!');
+  expect(rain[4]).toContain('비가 그쳤다!');
+  for (const [slug, over] of [['reflect', '우리 편의 리플렉터가 사라졌다!'], ['light-screen', '우리 편의 빛의장막이 사라졌다!'], ['tailwind', '우리 편에게 불던 순풍이 멎었다!']]) {
+    const lines = said(fight([slug, 'splash']), 6).filter((line) => line.includes(over));
+    expect(lines, slug).toHaveLength(1);
+  }
 });
 
 test('파멸의소원은 두 턴 뒤에 강철타입으로 떨어진다', () => {
