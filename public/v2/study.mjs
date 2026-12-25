@@ -67,11 +67,11 @@ function cardStrip(ctx,s){const n=s.ids.length;return '<div class="card-strip'+(
  return '<button type="button" role="listitem" class="cs-cell cs-'+st+(i===s.i?' current':'')+'" data-action="study-strip" data-index="'+i+'" title="'+label+'" aria-label="'+label+'"'+(i===s.i?' aria-current="true"':'')+'><span>'+(i+1)+'</span></button>'}).join('')+'</div>'}
 function tick(s){if(s.clock){s.elapsedMs+=(Date.now()-s.clock);s.clock=Date.now()}}
 const pendingSeen=new Set();
-// Saves can wait (later ms, then an idle moment) so the heavy write — the whole library, photos included, into IndexedDB (~0.15s with
+// Saves can wait (later ms, then a moment when nothing moves — app calm) so the heavy write — the whole library, photos included, into IndexedDB (~0.15s with
 // 54MB) — does not land on the card slide (user 2026-12-18 '암기 완료·다시 보기 누르고 넘어갈 때 렉'). Hiding the app flushes them at once,
 // and an older save never puts back an older study position over a newer one (saveSeq).
 const laterWaits=new Set();let saveSeq=0,savedSeq=0;
-function waitLater(ms){return new Promise(r=>{let t=0,idle=0;const done=()=>{clearTimeout(t);if(idle&&typeof cancelIdleCallback==='function')cancelIdleCallback(idle);laterWaits.delete(done);r()};laterWaits.add(done);t=setTimeout(()=>{if(typeof requestIdleCallback==='function')idle=requestIdleCallback(done,{timeout:1200});else done()},ms)})}
+function waitLater(ms,ctx){return new Promise(r=>{let t=0;const done=()=>{clearTimeout(t);laterWaits.delete(done);r()};laterWaits.add(done);t=setTimeout(()=>{if(ctx?.calm)ctx.calm().then(done);else done()},ms)})}
 if(typeof document!=='undefined'){const flush=()=>{for(const f of [...laterWaits])f()};document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});addEventListener('pagehide',flush)}
 const running=new Set();
 // A new session reads the saved record: run any save still waiting and let them all finish first.
@@ -84,8 +84,8 @@ function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s)
 const unsaved=[],rateSeq=new Map(); // rateSeq: saves can wait different times — an older answer never lands over a newer one on the same card
 async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);if(rating&&c&&['known','missed'].includes(rating))award(ctx,s,c.id,1);capture(s);tick(s);
- const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen],again=unsaved.splice(0).filter(u=>u.s===s),rate=(state,u)=>{if(!state.cards.some(x=>x.id===u.id))return;state.ratings[u.id]=u.rating;const e=state.events.find(x=>x.attemptId===u.aid);if(e)e.rating=u.rating;else state.events.push({id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0||again.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
- const seq=++saveSeq;if(later)await waitLater(later); // let the next screen / card paint and slide in before the heavy write
+ const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen],again=unsaved.splice(0).filter(u=>u.s===s),rate=(state,u)=>{if(!state.cards.some(x=>x.id===u.id))return;state.ratings[u.id]=u.rating;const k=state.events.findIndex(x=>x.attemptId===u.aid);if(k>=0)state.events[k]={...state.events[k],rating:u.rating};else state.events.push({id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0||again.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
+ const seq=++saveSeq;if(later)await waitLater(later,ctx); // let the next screen / card paint and slide in before the heavy write
  const now=Date.now();
  if(changed)try{await ctx.mutate(state=>{
   for(const u of again)rate(state,u); // first, so a newer answer on the same card below wins
@@ -1369,7 +1369,7 @@ function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!
 let holdFlush=0,sliding=false,waitingActions=0,busyWith='';const idleWaiters=[],waitingTaps=new Set(),MOVES=['study-next','study-skip','study-prev','study-rate'];
 const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
 let holdSince=0;
-function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince||t-holdSince>9000)holdSince=t; /* never put off longer than 4s: at a steady pace (an exam answered card after card, typing) nothing was ever written, and a reload lost it all (2026-12-25) */holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study'){holdSince=0;return}if(s2.busy){saveSoon(ctx);return}holdSince=0;persist(ctx,{draw:false}).catch(err=>ctx.fail?.(err))},Math.max(120,Math.min(1400,holdSince+4000-t)))} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
+function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince||t-holdSince>9000)holdSince=t; /* never put off longer than 4s: at a steady pace (an exam answered card after card, typing) nothing was ever written, and a reload lost it all (2026-12-25) */holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study'){holdSince=0;return}if(s2.busy){saveSoon(ctx);return}holdSince=0;persist(ctx,{draw:false,later:1}).catch(err=>ctx.fail?.(err))},Math.max(120,Math.min(1400,holdSince+4000-t)))} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
 // Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.
 let slideChain=Promise.resolve(),slidePending=0;
 function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.resolve(true); // at most the running slide + one more: when the taps stop, the cards stop right there (user 2026-12-13 '누른 만큼 전부 다 갚지 말고')

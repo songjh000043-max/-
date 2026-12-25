@@ -1390,3 +1390,8 @@ test('marks drawn on a photo travel with the JSON file and onto paper, not into 
  assert.deepEqual(M.exportCards(s,['c1'])[0].annotations,[arrow]);assert.equal(M.exportCards(s,['c1'],{},{photos:false})[0].annotations,undefined);
  const html=printSheetHTML(s,[{name:'덱',cards:s.cards}]);assert.match(html,/pq-marked"><img[^>]+><svg/);assert.match(html,/marker-end="url\(#mark-tip-D34B4B\)"/)
 });
+test('cloud pieces: made a slice at a time they are exactly the pieces of JSON.stringify, cut on whole characters (2026-12-26)',async()=>{const s=M.empty();s.decks=[{id:'d',name:'덱',folderId:null}];const words=['위팔','axillary','🦴','"','\\','é','\n'];
+ for(const n of [0,59,60,61,1500]){s.cards=Array.from({length:n},(_,i)=>({id:'c'+i,deckId:'d',type:'text',front:Array.from({length:i%90},(_,j)=>words[(i*3+j)%7]).join(''),back:'답',gone:undefined,options:[],frontMedia:[],backMedia:[]}));s.events=Array.from({length:n*6},(_,i)=>({id:'c'+i%n,rating:'known',time:i,attemptId:'a'+i}));
+  const e=await encode(s);for(const k of ['cards','events','settings']){const want=[],raw=JSON.stringify(s[k]);let at='',size=0;for(const ch of raw){const b=Buffer.byteLength(ch);if(size+b>300000){want.push(at);at='';size=0}at+=ch;size+=b}want.push(at);
+   const got=e.manifest.sections[k].map(r=>e.parts[r.key]);assert.deepEqual(got.map(p=>p.payload),want);for(const p of got){assert.equal(p.size,Buffer.byteLength(p.payload));assert.equal(p.hash,await M.hash(p.payload))}}}
+});
