@@ -1,4 +1,4 @@
-/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종, 전국도감 뒤 대습초원의 10종, 떠도는 새와 레지 6종, 화석에서 되살리는 9종. 데이터·그림·진화·새 특성과 기술의 효과. */
+/** Release 406·407: 원작 신오 야생에 나오는데 게임에 없던 42종과 그 진화 계열 = 61종, 뒤뜰의 날마다 바뀌는 포켓몬 9종, 대량발생·포켓트레의 93종, 전국도감 뒤 대습초원의 10종, 떠도는 새와 레지 6종, 화석에서 되살리는 9종, GBA 카트리지로 나오던 24종과 그 진화 7종(422). 데이터·그림·진화·새 특성과 기술의 효과. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, computeDamage, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -9,6 +9,8 @@ import { chooseSmartPlayerAction, settleExpGains } from '../../public/v2/games/p
 import { tutorMoves } from '../../public/v2/games/pokemon/engine/frontier.mjs';
 import { shownGender } from '../../public/v2/games/pokemon/ui/pt_kit.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { safariHabitats } from '../../public/v2/games/pokemon/engine/safari.mjs';
+import { drawWild, wildPool } from '../../public/v2/games/pokemon/engine/wild.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const load = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
@@ -28,13 +30,15 @@ const RADAR = `
 const MARSH = '파라스 파라섹트 아라리 나시 캥카 버섯꼬 버섯모 꼴깍몬 꿀꺽몬 켈리몬'.split(' ');
 const LEGENDS = '프리져 썬더 파이어 레지락 레지아이스 레지스틸'.split(' ');
 const FOSSIL = '암나이트 암스타 투구 투구푸스 프테라 릴링 릴리요 아노딥스 아말도'.split(' ');
-const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL];
+const DUAL = `캐터피 단데기 버터플 뿔충이 딱충이 독침붕 아보 아보크 모래두지 고지 식스테일 나인테일 가디 윈디 피콘 쏘콘 단단지 깜지곰 링곰 연꽃몬 로토스 로파파 도토링 잎새코 다탱구
+  깜까미 입치트 쟝고 세비퍼 루나톤 솔록`.split(/\s+/);
+const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL, ...DUAL];
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
 test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
   expect([NEW.length, RADAR.length]).toEqual([70, 93]);
   expect(ADDED.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(423);
+  expect(Object.keys(species)).toHaveLength(454);
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   // Only some species hold something in the wild or have a Platinum tutor move.
   const OWN = ['heldItems', 'ptTutor', 'eggMoves'];
@@ -104,6 +108,50 @@ test('대습초원의 새 종: 파라섹트·버섯모·꿀꺽몬은 레벨로, 
   expect(getUsableEvoTargets(db, createMon(db, byName['아라리'].key, 30), 'leaf-stone').map((t) => t.toKey)).toEqual([byName['나시'].key]);
   const party = db.story.stages.find((s) => s.id === 'pg_victory_road_marley').trainers.find((t) => t.id === 'veteran_terrell').party;
   expect(party.map((m) => [species[m.key].nameKo, m.level])).toEqual([['파라섹트', 53], ['코뿌리', 54], ['마그마', 55]]);
+});
+
+/* 원작에서 GBA 카트리지를 꽂으면 풀숲의 4% 칸 둘(8·9번)에 들어오던 종. 여기서는 처음부터 산다. [종, 곳, 자리, 레벨, 레벨] */
+const HOMES = `가디 ch01_starter_pick - 2 2|가디 ch01_route_202 - 2 2|피콘 ch02_route_203 - 6 6|연꽃몬 ch02_route_203 - 6 6|도토링 ch02_route_203 - 6 6
+  |캐터피 ch03_route_204 - 5 10|뿔충이 ch03_route_204 - 5 10|피콘 ch03_route_204 - 5 10|연꽃몬 ch03_route_204 - 5 10|도토링 ch03_route_204 - 5 10|연꽃몬 rt_route_205 north 13 14
+  |캐터피 ch04_eterna_forest - 13 13|단데기 ch04_eterna_forest - 13 13|뿔충이 ch04_eterna_forest - 13 13|딱충이 ch04_eterna_forest - 13 13|피콘 ch04_eterna_forest - 13 13|도토링 ch04_eterna_forest - 13 13
+  |모래두지 ch05_wayward_cave - 17 20|쟝고 rt_route_208 - 20 20|세비퍼 rt_route_208 - 20 20|식스테일 ch06_route_209 - 17 19|피콘 ch06_route_210_215 r210 19 21|도토링 ch06_route_210_215 r210 21 21|잎새코 ch06_route_210_215 r210 19 19
+  |쟝고 ch06_route_210_215 r210n 29 30|세비퍼 ch06_route_210_215 r210n 29 30|깜지곰 rt_route_211 - 15 16|아보 rt_route_212 south 23 26|연꽃몬 rt_route_212 south 26 26|로토스 rt_route_212 south 23 23|식스테일 ch07_route_214_213 r214 24 24
+  |깜까미 ch09_iron_island - 30 32|입치트 ch09_iron_island - 30 32|루나톤 ch10_lake_verity - 4 4|솔록 ch10_lake_verity - 4 4|루나톤 ch10_lake_valor - 40 41|솔록 ch10_lake_valor - 40 41|깜지곰 ch11_lake_acuity - 40 41|루나톤 ch11_lake_acuity - 40 41|솔록 ch11_lake_acuity - 40 41
+  |링곰 ch11_route_216_217 r216 35 35|링곰 ch11_route_216_217 r217 35 35|링곰 ch11_route_216_217 lake 35 35|루나톤 ch13_mt_coronet_climb - 38 40|솔록 ch13_mt_coronet_climb - 38 40|루나톤 ch13_mt_coronet_climb snow 38 39|솔록 ch13_mt_coronet_climb snow 38 39
+  |루나톤 pg_giratina - 18 38|솔록 pg_giratina - 18 38|루나톤 pg_giratina spring 39 40|솔록 pg_giratina spring 39 40|단단지 bz_route_224 - 52 52|고지 bz_route_228 - 49 50|피콘 bz_route_229 - 48 48|로토스 bz_route_229 - 48 48|잎새코 bz_route_229 - 48 48`.split('|').map((r) => r.trim().split(/\s+/));
+
+test('GBA 카트리지의 24종은 엔딩 전에도 원작의 길·레벨 그대로 나오고, 7종은 진화로만 얻는다', () => {
+  const found = [];
+  for (const place of [...db.story.stages, ...db.world.towns]) for (const e of wildPool(place)) {
+    if (!DUAL.includes(species[e.key]?.nameKo)) continue;
+    expect([e.championOnly, e.daily], place.id).toEqual([undefined, undefined]);
+    expect(e.rate, `${place.id} ${e.key}`).toBeGreaterThanOrEqual(4);
+    expect(e.rate, `${place.id} ${e.key}`).toBeLessThanOrEqual(8);
+    expect(e.guest, place.id).toBe(true);
+    found.push([species[e.key].nameKo, place.id, e.spot || '-', String(e.minLv), String(e.maxLv)].join(' '));
+  }
+  expect(found.sort()).toEqual(HOMES.map((h) => h.join(' ')).sort());
+  const marsh = safariHabitats().filter((h) => h.key === byName['아보크'].key);
+  expect(marsh).toEqual([{ key: '24', spot: '', zones: [1, 2, 3, 4, 5, 6], minLv: 28, maxLv: 30, rare: false }]);
+  const wild = new Set([...HOMES.map(([name]) => name), '아보크']);
+  expect(wild.size).toBe(24);
+  expect(DUAL.filter((n) => !wild.has(n))).toEqual('버터플 독침붕 나인테일 윈디 쏘콘 로파파 다탱구'.split(' '));
+  // Met on the very first road, by a save that has done nothing yet.
+  const rs = { party: [], hms: [], bag: {}, pokedexSeen: [], pokedexCaught: [], completedStages: [] };
+  const road = db.story.stages.find((s) => s.id === 'ch01_starter_pick');
+  const met = new Set(Array.from({ length: 200 }, (_, i) => drawWild(db, road, rs, { rng: () => (i + 0.5) / 200 })?.mon.key));
+  expect(met.has(byName['가디'].key)).toBe(true);
+});
+
+test('GBA 카트리지 종의 진화: 원작 레벨과 돌', () => {
+  const goes = (key, level) => getLevelUpEvolutionCandidates(db, { key, level, moves: [] }, { hour: 12 }).map((x) => x.toKey);
+  for (const [from, lv, to] of [['캐터피', 7, '단데기'], ['단데기', 10, '버터플'], ['뿔충이', 7, '딱충이'], ['딱충이', 10, '독침붕'], ['아보', 22, '아보크'], ['모래두지', 22, '고지'], ['피콘', 31, '쏘콘'], ['깜지곰', 30, '링곰'], ['연꽃몬', 14, '로토스'], ['도토링', 14, '잎새코']]) {
+    expect([goes(byName[from].key, lv - 1), goes(byName[from].key, lv)], from).toEqual([[], [byName[to].key]]);
+  }
+  for (const [from, slug, to] of [['식스테일', 'fire-stone', '나인테일'], ['가디', 'fire-stone', '윈디'], ['로토스', 'water-stone', '로파파'], ['잎새코', 'leaf-stone', '다탱구']]) {
+    expect(getUsableEvoTargets(db, createMon(db, byName[from].key, 30), slug).map((t) => t.toKey), from).toEqual([byName[to].key]);
+    expect(db.items[slug].effectKo, slug).toContain(from);
+  }
 });
 
 test('알: 새 종은 자기 계열의 첫 모습으로 태어나고 네오비트는 두 종을 반반 낳는다', () => {
@@ -247,6 +295,58 @@ test('포자는 닿은 상대를 잠듦·마비·독으로, 포이즌힐은 독�
   d.use(1);
   expect(d.log.join()).toContain('효과가 굉장했다!');
   expect(d.foe.volatile.typeOverride).toEqual(['electric']);
+});
+
+test('바람타기: 바람 기술을 맞지 않고 공격이 오르며, 순풍이 불 때와 순풍 속에 나올 때도 오른다', () => {
+  const hit = (slug, me = {}) => { const d = duel({ moves: [slug], ...me }, { ability: 'wind-rider' }); d.use(); return [d.B.hp < 400, d.foe.stages.atk]; };
+  expect(hit('gust')).toEqual([false, 1]);
+  expect(hit('air-slash')).toEqual([true, 0]);
+  expect(hit('gust', { ability: 'mold-breaker' })).toEqual([true, 0]);
+  const blown = duel({ moves: ['whirlwind'] }, { ability: 'wind-rider' });
+  blown.use();
+  expect([blown.battle.outcome ?? null, blown.foe.stages.atk]).toEqual([null, 1]);
+  expect(blown.log.join()).toContain('특성 바람타기!');
+  const wind = duel({ ability: 'wind-rider', moves: ['tailwind'] }, {});
+  wind.use();
+  expect(wind.me.stages.atk).toBe(1);
+  const real = Math.random;
+  Math.random = () => 0.5;
+  try {
+    const rs = { party: [fighter({ uid: 'a', moves: ['tailwind'] }), fighter({ uid: 'b', ability: 'wind-rider' })], bag: {} };
+    const battle = createBattle(db, { kind: 'wild', regionState: rs, wildMon: fighter({ uid: 'foe' }) });
+    stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs);
+    stepBattle(db, battle, { type: 'switch', partyIdx: 1 }, rs);
+    expect(battle.playerSide.stages.atk).toBe(1);
+  } finally { Math.random = real; }
+});
+
+test('시간벌기: 같은 우선도에서는 느린 상대보다도 나중에, 느림보꼬리보다는 먼저 움직인다', () => {
+  const first = (me, foe = {}, moves = ['tackle']) => {
+    const d = duel({ moves, stats: { hp: 400, atk: 100, def: 100, spa: 100, spd: 100, spe: 200 }, ...me }, { moves: ['tackle'], stats: { hp: 400, atk: 100, def: 100, spa: 100, spd: 100, spe: 10 }, ...foe });
+    d.use();
+    return d.log.findIndex((t) => t.startsWith('비버니')) < d.log.findIndex((t) => t.includes('상대편')) ? 'me' : 'foe';
+  };
+  expect(first({})).toBe('me');
+  expect(first({ ability: 'stall' })).toBe('foe');
+  expect(first({ ability: 'stall' }, {}, ['quick-attack'])).toBe('me');
+  expect(first({ ability: 'stall' }, { heldItem: 'lagging-tail' })).toBe('me');
+  expect(first({ ability: 'stall' }, { ability: 'stall' })).toBe('me');
+});
+
+test('독폭주는 독일 때 물리 기술만 1.5배, 모래헤치기는 모래바람에서 스피드가 두 배이고 다치지 않는다', () => {
+  const dmg = (slug, me) => { const d = duel({ moves: [slug], ...me }, {}); return computeDamage(db, d.battle, 'player', db.moves[slug], { fixedRandom: 1 }).damage; };
+  for (const status of ['psn', 'tox']) {
+    expect(dmg('tackle', { ability: 'toxic-boost', status }) / dmg('tackle', { status }), status).toBeCloseTo(1.5, 1);
+    expect(dmg('water-gun', { ability: 'toxic-boost', status }), status).toBe(dmg('water-gun', { status }));
+  }
+  expect(dmg('tackle', { ability: 'toxic-boost' })).toBe(dmg('tackle', {}));
+  const sand = duel({ ability: 'sand-rush', moves: ['sandstorm', 'tackle'] }, { stats: { hp: 400, atk: 100, def: 100, spa: 100, spd: 100, spe: 200 }, moves: ['tackle'] });
+  sand.use(0);
+  const before = sand.A.hp;
+  sand.log.length = 0;
+  sand.use(1);
+  expect(sand.log[0]).toContain('비버니');
+  expect(before - sand.A.hp).toBeLessThan(40);
 });
 
 test('반동과 흡수는 실제로 줄어든 HP만큼만: 체력 10인 상대를 쓰러뜨리면 3만 다치고 5만 회복한다', () => {
@@ -497,7 +597,7 @@ test('화면: 새 종의 앞·뒤·아이콘이 모두 그려지고 전국도감
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(414); // 다른 모습은 한 줄 안의 '모습' 칸에 모인다
+  expect(out.rows).toBe(445); // 다른 모습은 한 줄 안의 '모습' 칸에 모인다
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);

@@ -1,4 +1,4 @@
-import {tableFieldHead,explanationHtml} from './table-text.mjs';
+import {tableFieldHead,explanationHtml,tsvToTable} from './table-text.mjs';
 import {clozeFieldHTML,setClozeMode,needBlank} from './cloze-edit.mjs';
 import {choiceRowsHTML} from './choice-rows.mjs';
 
@@ -53,7 +53,66 @@ export async function shrinkImage(file,original){
 }
 export async function readImage(file){if(!/^image\/(png|jpeg|gif|webp)$/.test(file.type)||file.size>20*1024*1024)throw Error('사진은 PNG·JPEG·GIF·WebP, 20MB까지 넣을 수 있어요.');const data=await asDataURL(file);try{return await shrinkImage(file,data)}catch{return data}}
 async function addFiles(ctx,side,files){const d=ctx.editing;for(const f of files){let value;try{value=await readMedia(f)}catch(e){ctx.toast?.(e.message);continue}if(ctx.editing!==d)break;d[side+'Media'].push(value)}touch(ctx);ctx.draw()}
-export async function editorPaste(ctx,e){const el=e.target.closest('[data-rich]'),side=el?.dataset.rich||'front',files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();await addFiles(ctx,side,files)}else if(el){e.preventDefault();const html=e.clipboardData?.getData('text/html');if(html)document.execCommand('insertHTML',false,rich(html,''));else document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');syncRich(ctx,el)}}
+// ── Pasting into the rich editors (2026-12-25 사용자): text from a web page or a document keeps only bold, italic, underline, sub/superscript, line breaks,
+// lists and tables; its fonts, sizes, colours and highlights are dropped, so it takes the site's look. Text copied in one of these editors carries its own
+// HTML under OWN_RICH as well, and keeps the colours and sizes the user gave it. Both still go through `rich` (the sanitizer) before they are inserted.
+const OWN_RICH='application/x-daily-cards-rich';
+const PASTE_SKIP=new Set(['STYLE','SCRIPT','TITLE','META','LINK','NOSCRIPT','TEMPLATE','SVG','IFRAME','OBJECT','CANVAS','AUDIO','VIDEO','SELECT','TEXTAREA','BUTTON']);
+const PASTE_BLOCK=new Set(['P','DIV','H1','H2','H3','H4','H5','H6','LI','UL','OL','DL','DT','DD','BLOCKQUOTE','PRE','SECTION','ARTICLE','HEADER','FOOTER','MAIN','ASIDE','NAV','ADDRESS','FIGURE','FIGCAPTION','HR','FORM','FIELDSET','DETAILS','SUMMARY','TABLE','CAPTION','TR']);
+// The page is read into lines: {runs:[{text,tags}], solid, item (its list row), depth, list}. Lists and lines are written out again from them.
+function pasteLines(root){
+ const lines=[];let line=null;
+ const start=st=>line??={runs:[],solid:false,item:st.item,depth:st.depth,list:st.list},end=()=>{if(line?.solid)lines.push(line);line=null},
+  br=st=>{start(st).solid=true;end()};
+ const put=(text,st)=>{if(!st.pre){text=text.replace(/[ \t\r\n\f]+/g,' ');const last=line?.runs.at(-1)?.text;if(text[0]===' '&&last?.endsWith(' '))text=text.slice(1)}if(!text)return;const l=start(st);if(st.pre||/[^ ]/.test(text))l.solid=true;l.runs.push({text:text.replace(/\u00a0/g,' '),tags:['b','i','u','sup','sub'].filter(k=>st[k])})};
+ const styled=(n,st)=>{const s=n.style,t=n.tagName,o={...st};if(!s)return o;
+  if(/^(B|STRONG|TH|H[1-6])$/.test(t))o.b=true;if(/^(I|EM|CITE|DFN|VAR)$/.test(t))o.i=true;if(/^(U|INS)$/.test(t))o.u=true;if(t==='SUP'){o.sup=true;o.sub=false}if(t==='SUB'){o.sub=true;o.sup=false}if(t==='A')o.link=true;if(t==='PRE')o.pre=true;
+  const w=s.fontWeight;if(w==='bold'||w==='bolder'||Number(w)>=600)o.b=true;else if(w==='normal'||w==='lighter'||Number(w)>0)o.b=false; /* Google Docs wraps everything in <b style="font-weight:normal"> */
+  if(/^(italic|oblique)/.test(s.fontStyle))o.i=true;else if(s.fontStyle==='normal')o.i=false;
+  const d=s.textDecorationLine||s.textDecoration;if(d.includes('underline'))o.u=true;else if(d.includes('none')&&t==='U')o.u=st.u;if(o.link)o.u=false; /* a link's line is the page's look, not the writer's */
+  if(s.verticalAlign==='super'){o.sup=true;o.sub=false}else if(s.verticalAlign==='sub'){o.sub=true;o.sup=false}
+  if(s.whiteSpace)o.pre=/^(pre|pre-wrap|break-spaces)$/.test(s.whiteSpace);return o};
+ const cellText=cell=>pasteLines(cell).map(l=>l.runs.map(r=>r.text).join('').trim()).join('\n').trim();
+ // a table of data becomes the site's own table (| 칸 | 칸 |); one that only lays out the page is read as lines
+ const table=n=>{if(n.querySelector('table'))return null;const grid=[...n.rows].map(()=>[]);[...n.rows].forEach((row,y)=>{let x=0;for(const c of row.cells){while(grid[y][x]!==undefined)x++;const text=cellText(c);for(let j=0;j<Math.max(1,c.rowSpan)&&grid[y+j];j++)for(let i=0;i<Math.max(1,c.colSpan);i++)grid[y+j][x+i]=i?'':j?'^':text}});
+  return tsvToTable(grid.map(r=>Array.from(r,c=>'"'+String(c??'').replace(/"/g,'""')+'"').join('\t')).join('\n'))};
+ const walk=(node,st)=>{for(const n of node.childNodes){
+  if(n.nodeType===3){if(!st.pre){put(n.data,st);continue}n.data.replace(/\r\n?/g,'\n').split('\n').forEach((t,i)=>{if(i)br(st);put(t,st)});continue}
+  if(n.nodeType!==1||PASTE_SKIP.has(n.tagName.toUpperCase())||n.style?.display==='none')continue;
+  if(n.tagName==='BR'){if(!n.classList.contains('Apple-interchange-newline'))br(st);continue}
+  const css=n.getAttribute('style')||'';if(/mso-list:\s*ignore/i.test(css))continue; // Word writes the bullet itself into the text
+  const block=PASTE_BLOCK.has(n.tagName)||n.style?.display==='block',next=styled(n,st);if(block)end();
+  if(n.tagName==='TABLE'){const t=table(n);if(t){for(const c of n.querySelectorAll('caption')){walk(c,next);end()}for(const row of t.split('\n'))lines.push({runs:[{text:row,tags:[]}],solid:true,depth:0});continue}}
+  if(/^(TD|TH)$/.test(n.tagName)&&n.previousElementSibling)put(' ',st);
+  const word=css.match(/mso-list:\s*l\d+\s+level(\d+)/i);
+  if(word){const mark=[...n.querySelectorAll('[style]')].find(x=>/mso-list:\s*ignore/i.test(x.getAttribute('style')))?.textContent.trim()||'';Object.assign(next,{item:n,depth:Number(word[1]),list:/^\(?[0-9a-z가-힣]{1,4}[.)]/i.test(mark)?'ol':'ul'})}
+  else if(/^(UL|OL)$/.test(n.tagName)&&n.style.listStyleType!=='none')Object.assign(next,{item:null,depth:st.depth+1,list:n.tagName.toLowerCase()});
+  else if(n.tagName==='LI'&&st.list)next.item=n;
+  walk(n,next);if(block)end()}};
+ walk(root,{depth:0,list:'',item:null});
+ if(line&&(line.solid||!lines.length))lines.push(line);return lines}
+export function cleanPaste(html){
+ const t=document.createElement('template');t.innerHTML=html;const edge=n=>n&&(n.nodeType===8||n.nodeType===3&&/^\s*\n\s*$/.test(n.data)||n.nodeType===1&&PASTE_SKIP.has(n.tagName.toUpperCase()));
+ while(edge(t.content.firstChild))t.content.firstChild.remove();while(edge(t.content.lastChild))t.content.lastChild.remove(); // the clipboard's own wrapping, not the text
+ const lines=pasteLines(t.content);
+ const inner=l=>{const runs=[];for(const r of l.runs){const p=runs.at(-1);if(p&&p.tags.join()===r.tags.join())p.text+=r.text;else runs.push({...r})}
+  if(lines.length>1&&runs.length){runs[0].text=runs[0].text.trimStart();runs.at(-1).text=runs.at(-1).text.trimEnd()}
+  return runs.filter(r=>r.text).map(r=>r.tags.map(k=>'<'+k+'>').join('')+esc(r.text)+[...r.tags].reverse().map(k=>'</'+k+'>').join('')).join('')};
+ if(lines.length===1&&!lines[0].item)return inner(lines[0]);
+ let out='',item=null;const open=[],close=n=>{while(open.length>n)out+='</li></'+open.pop()+'>'};
+ for(const l of lines){const text=inner(l);if(!l.item){close(0);item=null;out+='<div>'+(text||'<br>')+'</div>';continue}
+  const depth=Math.min(l.depth,open.length+1),deeper=open.length>depth;close(depth);
+  if(l.item===item&&open.length===depth){out+=(deeper?'':'<br>')+text;continue}
+  if(open.length===depth&&open[depth-1]!==l.list)close(depth-1);
+  if(open.length===depth)out+='</li><li>'+text;else{open.push(l.list);out+='<'+l.list+'><li>'+text}
+  item=l.item}
+ close(0);return out}
+// Copy / cut in a rich editor: the picked part with the formatting around it. The usual text and HTML go along for other programs.
+export function editorCopy(e){const el=e.target.closest?.('[data-rich]'),sel=getSelection();if(!el||!e.clipboardData||!sel.rangeCount||sel.isCollapsed)return;const range=sel.getRangeAt(0);if(!el.contains(range.commonAncestorContainer))return;
+ let part=range.cloneContents();for(let n=range.commonAncestorContainer;n!==el;n=n.parentNode)if(!/^(#text|DIV|P|LI|UL|OL)$/.test(n.nodeName)||n===range.commonAncestorContainer&&/^(UL|OL)$/.test(n.nodeName)){const w=n.cloneNode(false);w.append(part);part=w}
+ const box=document.createElement('div');box.append(part);const html=rich(box.innerHTML,'');e.preventDefault();e.clipboardData.setData('text/plain',sel.toString());e.clipboardData.setData('text/html',html);e.clipboardData.setData(OWN_RICH,html);
+ if(e.type==='cut')document.execCommand('delete')}
+export async function editorPaste(ctx,e){const el=e.target.closest('[data-rich]'),side=el?.dataset.rich||'front',files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();await addFiles(ctx,side,files)}else if(el){e.preventDefault();const own=e.clipboardData?.getData(OWN_RICH),html=own||cleanPaste(e.clipboardData?.getData('text/html')||'');if(html)document.execCommand('insertHTML',false,rich(html,''));else document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');syncRich(ctx,el)}}
 export async function editorChange(ctx,x){const d=ctx.editing;if(!d)return false;if(x.dataset.mediaFile){await addFiles(ctx,x.dataset.mediaFile,[...x.files]);return true}if(x.id==='cardType'){d.type=x.value;delete d.silhouette;if(d.type==='mcq'&&d.annotateSide==='back')d.annotating=false;touch(ctx);ctx.draw();return true}if(x.id==='continuous'){d.continuous=x.checked;touch(ctx);return true}if(x.id==='annotateTool'||x.id==='annotateColor'){d[x.id==='annotateTool'?'tool':x.id]=x.value;touch(ctx);return true}if(x.dataset.maskField){const m=d.masks[Number(x.dataset.index)],k=x.dataset.maskField;let v=Math.max(0,Math.min(1,Number(x.value)/100));m[k]=v;m.w=Math.min(m.w,1-m.x);m.h=Math.min(m.h,1-m.y);touch(ctx);ctx.draw();return true}if(x.dataset.formatColor||x.dataset.formatSize){const side=x.dataset.side,ed=$('#'+side+'Editor');ed?.focus();document.execCommand(x.dataset.formatColor||'fontSize',false,x.value);syncRich(ctx,ed);return true}return false}
 function getSelectionOffsets(el){const sel=window.getSelection();if(!sel?.rangeCount||!el.contains(sel.anchorNode)||!el.contains(sel.focusNode))return null;const r=sel.getRangeAt(0),a=r.cloneRange();a.selectNodeContents(el);a.setEnd(r.startContainer,r.startOffset);const start=a.toString().length;return {start,end:start+r.toString().length}}
 function setFront(d,text){d.front=text;d.frontHtml=''}
