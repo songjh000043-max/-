@@ -2,7 +2,7 @@
 // Picture, crop and geometry come from data/<region>_map_info.json (`loadMapInfo`).
 // Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
 
-import { configOf, loadMapInfo, regionOf, textOf } from '../engine/region.mjs';
+import { assetOf, configOf, loadMapInfo, regionOf, textOf } from '../engine/region.mjs';
 import { createLockSvg } from './assets.mjs';
 import { scrollChildIntoView } from './menu_kit.mjs';
 import { fallbackFlyKey } from './pt_fly.mjs';
@@ -80,6 +80,10 @@ function centerOf(entry) {
   }
   return best || [cx, cy];
 }
+
+const inside = ([x, y, w, ht], r) => x >= r[0] && y >= r[1] && x + w <= r[0] + r[2] && y + ht <= r[1] + r[3];
+/** The town whose marker lies right over a terrain entry (a tower inside its city), or null. */
+const coverOf = (info, entry) => (entry.flyable ? null : info.places.find((p) => p.rects.some((r) => entry.rects.every((e) => inside(e, r)))) || null);
 
 /**
  * Where map id `id` (a town or a terrain entry) sits on the whole map image, in % of the image:
@@ -295,6 +299,7 @@ export function createTownMapView({
     if (img.src !== src) img.src = src;
   }
 
+  let shown = null; // the map in the frame
   let selected = null;
   let standing = null; // the entry under the player's head
   let lastPointerType = 'mouse';
@@ -329,9 +334,26 @@ export function createTownMapView({
       visited: '가 본 곳',
       locked: '아직 안 가 본 곳',
     }[state] || '걸어서 가는 곳'));
-    if (entry.buildings.length) {
+    // Places inside this town have no spot of their own to press on the map: their names lead to them, and back.
+    const cover = shown && coverOf(shown, entry);
+    const inner = shown?.terrain.filter((t) => coverOf(shown, t) === entry) || [];
+    const names = [...entry.buildings, ...inner.map((t) => t.nameKo).filter((ko) => !entry.buildings.includes(ko)), ...(cover ? [cover.nameKo] : [])];
+    if (names.length) {
       const tags = h('div', 'pk-tmap-tags');
-      for (const b of entry.buildings) tags.appendChild(h('span', 'pk-tmap-tag', b));
+      for (const ko of names) {
+        const to = inner.find((t) => t.nameKo === ko) || (cover?.nameKo === ko ? cover : null);
+        const tag = h(to ? 'button' : 'span', 'pk-tmap-tag', ko);
+        if (to) {
+          tag.type = 'button';
+          tag.dataset.pkMapInner = to.id;
+          Object.assign(tag.style, { cursor: 'pointer', color: 'inherit', fontFamily: 'inherit', borderRadius: '0', textDecoration: 'underline', textUnderlineOffset: '2px' });
+          tag.addEventListener('click', () => {
+            select(to);
+            infoEl.querySelector('[data-pk-map-inner]')?.focus({ preventScroll: true });
+          });
+        }
+        tags.appendChild(tag);
+      }
       body.appendChild(tags);
     }
     body.appendChild(h('p', '', entry.summaryKo || ''));
@@ -369,6 +391,7 @@ export function createTownMapView({
     const pad = entry.flyable ? 1 : 0;
     const bb = bboxOf(entry.rects);
     const box = [bb[0] - pad, bb[1] - pad, bb[2] + pad * 2, bb[3] + pad * 2];
+    const cover = shown && coverOf(shown, entry);
 
     const zone = h('button', `pk-tmap-zone is-${state}${devMode && !entry.flyable ? ' is-terrain' : ''}${entry.rects.length > 1 ? ' is-multi' : ''}`);
     zone.type = 'button';
@@ -398,6 +421,11 @@ export function createTownMapView({
       if (devMode) mark.style.pointerEvents = 'none';
       mark.setAttribute('aria-hidden', 'true');
       zone.appendChild(mark);
+      // Under the marker of a town: the `?` alone comes out on top, the rest of the marker stays the town's.
+      if (cover) {
+        zone.style.zIndex = '2';
+        for (const piece of zone.querySelectorAll('.pk-tmap-piece')) piece.style.pointerEvents = 'none';
+      }
     }
 
     if (swarm?.mapId === entry.id && !openLeads.has(entry.id)) {
@@ -431,7 +459,8 @@ export function createTownMapView({
       select(entry);
       if (!devMode && openLeads.has(entry.id)) {
         // A town with a rumour can still simply be flown to.
-        onLead?.(entry.id, canFly(entry) ? () => onFly(destinationId(entry)) : null);
+        const port = [entry, cover].find((e) => e && canFly(e));
+        onLead?.(entry.id, port ? () => onFly(destinationId(port)) : null);
         return;
       }
       if (!canFly(entry)) return;
@@ -455,7 +484,7 @@ export function createTownMapView({
     if (!entry) return;
     const [x, y] = centerOf(entry);
     const gender = playerGender === 'female' ? 'female' : 'male';
-    const src = new URL(`ui/map/head_${gender}.png`, ASSETS_BASE).href;
+    const src = new URL(assetOf(db, gender === 'female' ? 'headFemale' : 'headMale') ?? `ui/map/head_${gender}.png`, ASSETS_BASE).href;
     if (headImg.src !== src) headImg.src = src;
     playerEl.dataset.pkMapPlayer = entry.id;
     playerEl.dataset.gender = gender;
@@ -466,7 +495,32 @@ export function createTownMapView({
     zoneByEntry.get(entry)?.classList.add('has-player');
   }
 
+  /** Roaming Pokémon with a road of their own (`leads[].roamKey`): their small picture on it, side by side when they share one. */
+  function placeRoamers(info) {
+    for (const node of canvas.querySelectorAll('[data-pk-map-roam]')) node.remove();
+    const running = told.filter((l) => l.roamKey && assetOf(db, `roam${l.roamKey}`));
+    for (const lead of running) {
+      const entry = info.terrain.find((e) => e.id === lead.mapId);
+      if (!entry) continue;
+      const [x, y] = centerOf(entry);
+      const mates = running.filter((l) => l.mapId === lead.mapId);
+      const node = document.createElement('img');
+      node.className = 'pk-px';
+      node.src = new URL(assetOf(db, `roam${lead.roamKey}`), ASSETS_BASE).href;
+      node.alt = lead.hintKo;
+      node.decoding = 'async';
+      node.draggable = false;
+      node.dataset.pkMapRoam = lead.roamKey;
+      Object.assign(node.style, {
+        position: 'absolute', transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: '2',
+        width: pct(16, info.image.width), left: pct(x + (mates.indexOf(lead) - (mates.length - 1) / 2) * 12, info.image.width), top: pct(y, info.image.height),
+      });
+      canvas.insertBefore(node, playerEl);
+    }
+  }
+
   function apply(info) {
+    shown = info;
     layout(info.image);
     zonesEl.replaceChildren();
     zoneByEntry.clear();
@@ -476,6 +530,7 @@ export function createTownMapView({
     for (const e of terrain) zonesEl.appendChild(buildZone(e, info.image));
     for (const e of info.places) zonesEl.appendChild(buildZone(e, info.image));
     placePlayer(info);
+    placeRoamers(info);
 
     const places = info.places;
     const initial = (devMode && [...places, ...info.terrain].find((p) => p.id === (currentId || currentMapId)))

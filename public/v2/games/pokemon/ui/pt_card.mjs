@@ -4,7 +4,7 @@ import { coinsOf, hasCoinCase } from '../engine/game_corner.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { trainerNo } from '../engine/people.mjs';
-import { assetOf, configOf, hasFeature, regionOf, regionShortKo, textOf } from '../engine/region.mjs';
+import { assetOf, configOf, hasFeature, regionOf, regionRule, regionShortKo, textOf } from '../engine/region.mjs';
 import { resortSummary } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import {
@@ -25,6 +25,8 @@ const STAR_RULES = {
     const resort = resortSummary(rs);
     return Boolean(resort?.villa && resort.placed >= resort.total);
   },
+  rematchAll: (db, rs) => regionRule(db, rs, 'rematchAll'),
+  athlonRecords: (db, rs) => regionRule(db, rs, 'athlonRecords'),
 };
 
 /** One star each, as many as the card art has: [done, what to do]. */

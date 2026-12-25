@@ -9,7 +9,9 @@
  * Everything asks `regionOf(db)` / `configOf(db)` / `textOf(db, key)` / `assetOf(db, key)`. A caller without `db` gets the region
  * being played (`useRegion`), before that the first one of the list.
  */
+import { withJosa } from './josa.mjs';
 import { FIRST } from './migrate.mjs';
+import johto from './region_johto.mjs';
 
 const DATA = new URL('../data/', import.meta.url);
 const SHARED_FILES = ['pokedex', 'moves', 'abilities', 'items', 'rules', 'regions'];
@@ -78,8 +80,51 @@ export function textOf(db, key) {
   return TEXTS[key]?.(region) || region.nameKo;
 }
 
+/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, assets, roam }`, each of them optional. */
+const OWN = Object.freeze({ johto });
+const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
+export const ownOf = (db) => ownById(regionOf(db).id);
+
 /** A picture of the region (`config.assets`), a path below `assets/`. Null = the region has none. */
-export const assetOf = (db, key) => configOf(db).assets?.[key] ?? null;
+export const assetOf = (db, key) => configOf(db).assets?.[key] ?? ownOf(db).assets?.[key] ?? null;
+
+/** Where roaming Pokémon run (`config.roam` on top of the region's own), null = they are simply met now and then. */
+export function roamOf(db) {
+  const { roam } = ownOf(db);
+  const set = configOf(db).roam;
+  return roam || set ? { ...roam, ...set } : null;
+}
+/** The same for the region a Pokémon was met in. */
+export const roamOfOrigin = (id) => ownById(id).roam || null;
+
+/** A condition the region's data names instead of a stage. False when the region knows no such rule. */
+export const regionRule = (db, rs, name) => Boolean(ownOf(db).rules?.[name]?.(db, rs));
+
+/** Name of the region a species lives in, '' when that is the one being played (or it is at home everywhere). */
+export function otherHomeKo(db, key) {
+  const homeKo = db?.pokedex?.otherRegionKo?.[key] || '';
+  return homeKo === regionOf(db).nameKo ? '' : homeKo;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hidden moves                                                        */
+/* ------------------------------------------------------------------ */
+
+const hmInfo = (db, id) => (db?.rules || playing?.rules)?.hms?.find((h) => h.id === id) || null;
+
+/** Enough badges for this hidden move (`hms[].needBadge`)? Always where the region does not ask for any. */
+export const hasHmBadge = (rs, id, db = null, extra = 0) => (Array.isArray(rs?.badges) ? rs.badges.length : 0) + extra >= (hmInfo(db, id)?.needBadge ?? 0);
+
+/** May the hidden move be used out in the field: handed over, and the badge for it is there. */
+export const hasHM = (rs, id, db = null) => Boolean(Array.isArray(rs?.hms) && rs.hms.includes(id)) && hasHmBadge(rs, id, db);
+
+/** Why a move already handed over does not work yet: `○○배지가 있으면 쓸 수 있어요`. '' = it is not the badge. */
+export function hmBadgeLockKo(db, rs, id) {
+  if (!rs?.hms?.includes(id) || hasHmBadge(rs, id, db)) return '';
+  const { needBadge } = hmInfo(db, id);
+  const badge = (db?.rules || playing?.rules)?.badges?.find((b) => b.index === needBadge);
+  return `${withJosa(badge?.nameKo || `배지 ${needBadge}개`, '이', '가')} 있으면 쓸 수 있어요`;
+}
 
 /** Is this feature module on here (`features` of `regions.json`)? A region without a list has them all. */
 export const hasFeature = (db, id) => {

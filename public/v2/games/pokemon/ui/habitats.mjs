@@ -4,10 +4,11 @@ import { evolutionNote } from '../engine/pokemon.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
 import { dexLooks, lookTarget } from '../engine/looks.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { otherHomeKo, regionOf } from '../engine/region.mjs';
 import { placeNameOf } from '../engine/people.mjs';
 import { hasFeature, regionShortKo, textOf } from '../engine/region.mjs';
 import { safariPlace, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
-import { MAIN_SPOT, partsOf, spotOf, spotsOf, wildPool } from '../engine/wild.mjs';
+import { MAIN_SPOT, partsOf, spotOf, spotsOf, swarmPools, wildPool } from '../engine/wild.mjs';
 import { DAY_PARTS } from '../engine/clock.mjs';
 import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
 import { facilityTownKo } from './menu_kit.mjs';
@@ -65,6 +66,7 @@ function addWild(db, add) {
         addSpecial(place, spot, nameKo, add);
         continue;
       }
+      addSpecial(place, spot, `${placeKo} ${spot.nameKo}`, add);
       const way = water.get(spot.id) || { nameKo: spot.nameKo, all: new Set(), keys: new Map() };
       water.set(spot.id, way);
       way.all.add(placeKo);
@@ -91,7 +93,7 @@ function addSpecial(place, spot, nameKo, add) {
   const { swarms = [], radar } = place.encounters;
   const usual = new Set(wildPool(place).filter((e) => spotOf(e) === spot.id).map((e) => e.key));
   for (const swarm of swarms) {
-    if (swarm.spot === spot.id) for (const r of swarm.pool) if (r.rate > 0) add(r.key, `대량발생 · ${nameKo}, 전국도감을 받은 뒤 ${levels(r.minLv, r.maxLv)}`);
+    for (const r of swarmPools(swarm)[spot.id] || []) if (r.rate > 0) add(r.key, `대량발생 · ${nameKo}, 전국도감을 받은 뒤 ${levels(r.minLv, r.maxLv)}`);
   }
   for (const r of radar?.[spot.id] || []) if (r.rate > 0 && !usual.has(r.key)) add(r.key, `포켓트레 · ${nameKo}의 세게 흔들리는 풀숲 ${levels(r.minLv, r.maxLv)}`);
 }
@@ -194,11 +196,11 @@ export function habitatLines(db, regionState, key) {
     const roamer = roamersOf(stage).find((r) => r.key === key);
     if (!roamer) continue;
     const status = regionState?.pokedexCaught?.includes(key) ? '포획 완료'
-      : regionState?.championCleared && regionState.roamers?.[key] ? '이벤트 완료, 야생에서 출현 중' : '이벤트 후 야생에서 출현';
+      : (regionState?.championCleared || regionState?.completedStages?.includes(regionOf(db).roamAfterStageId)) && regionState.roamers?.[key] ? '이벤트 완료, 야생에서 출현 중' : '이벤트 후 야생에서 출현';
     result.push(`떠돌이 · ${stage.locationKo} ${status} (Lv.${roamer.level})`);
   }
   // Legends of another region: this one has no place for them, so the Pokédex names the region they live in.
-  const elsewhere = db.pokedex.otherRegionKo?.[key];
+  const elsewhere = otherHomeKo(db, key);
   if (!result.length && elsewhere) return [`${elsewhere}에서 만날 수 있다`];
   return result.length ? result : ['미발견'];
 }

@@ -40,10 +40,12 @@ import {
   storeMonInPC,
 } from './state.mjs';
 import { isBeaten, leagueRooms, recordTrainerWin, rematchTeam } from './trainers.mjs';
-import { configOf, dexGoalOf, isVillainStage, professorKo, regionOf, textOf } from './region.mjs';
-import { chosenSpot, drawWild, wildPool } from './wild.mjs';
+import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, professorKo, regionOf, roamOf, textOf } from './region.mjs';
+import { shakeAny } from './headbutt.mjs';
+import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
+import { chosenSpot, drawWild, wildPool, wildSpots } from './wild.mjs';
 
-export { REPEL_TRAINER_COUNTS };
+export { REPEL_TRAINER_COUNTS, hasHM, roamersOf, settleRoamerTurn };
 
 /** First partners of the region: `{ key: slug }`. The slug names their rival team (`stage.starterRival`). */
 export const starterSlugs = (db) => Object.fromEntries((regionOf(db).starterIds || []).map((key) => [key, getSpecies(db, key)?.slug]));
@@ -175,6 +177,20 @@ function isWildBossWaiting(stage, rs, prog) {
   return !prog.wildBossDone;
 }
 
+/** `wildBoss.repeat`: so many of them stand here, one after another. Beaten or caught, each counts (`stageProgress.wildBossCount`). */
+const wildBossTimes = (stage) => Math.max(1, Math.floor(stage?.wildBoss?.repeat || 1));
+
+/** The Pokémon of `stage.wildBoss`, ready for its battle. `wildBoss.shiny`: always in its other colour. */
+export function makeWildBoss(db, stage) {
+  const wb = stage.wildBoss;
+  return createMon(db, wb.key, wb.level, {
+    originRegion: regionOf(db).id,
+    metLocation: stage.locationKo || stage.nameKo,
+    metLevel: wb.level,
+    ...(wb.shiny === true ? { shiny: true } : {}),
+  });
+}
+
 /**
  * Roads (routes, caves, forests, Stark Mountain…): wild Pokémon step in between the trainers (`encounters.targetWins`).
  * Lakes and towns have wild Pokémon too, but they are only met by looking for them.
@@ -250,6 +266,9 @@ function findTown(world, townId) {
   return towns[townId] || null;
 }
 
+/** A Pokémon Center beside a road (`towns[].roadStageId`): the road stays a road, only the door is there. */
+const roadCenterOf = (world, stageId) => (Array.isArray(world?.towns) ? world.towns : []).find((t) => t.roadStageId && t.roadStageId === placeOf(world, stageId)) || null;
+
 /** Town of a stage (`world.stageToTownId`), or null for roads / dungeons / scenes. */
 export function getTownForStage(world, stageId) {
   return findTown(world, world?.stageToTownId?.[placeOf(world, stageId)]);
@@ -260,9 +279,61 @@ export function placeOf(world, stageId) {
   return world?.sceneOf?.[stageId] || stageId;
 }
 
-export function getStage(db, stageId) {
+/** The value at `path` (`johto.cover`) of the save, as text; null = not there yet. */
+function savedAt(rs, path) {
+  const value = String(path).split('.').reduce((at, key) => at?.[key], rs);
+  return value == null ? null : String(value);
+}
+
+/** `when: { path, equals }` / `{ path, not }` of a line or a gate. Without one it is always there. */
+function fitsWhen(when, rs) {
+  if (!when) return true;
+  const value = savedAt(rs, when.path);
+  return 'equals' in when ? value === String(when.equals) : value !== String(when.not);
+}
+
+/**
+ * `stage.variants: { by, map }`: what differs by an earlier choice (`by` = its place in the save) lies over the stage, `map.default`
+ * as long as nothing was chosen. Without `rs`, or without variants, the stage is the one of the data itself.
+ */
+export function getStage(db, stageId, rs = null) {
   const stages = db?.story?.stages || [];
-  return stages.find((s) => s.id === stageId) || null;
+  const stage = stages.find((s) => s.id === stageId) || null;
+  if (!rs || !stage?.variants) return stage;
+  const { by, map = {} } = stage.variants;
+  return { ...stage, ...(map[savedAt(rs, by)] || map.default) };
+}
+
+/** `placeOf` in this save: a scene can be told at another place after another choice (`placeStageId`, or its way back `when` that was chosen). */
+const placeIn = (db, w, rs, stageId) => getStage(db, stageId, rs)?.placeStageId
+  || (w?.sceneOf?.[stageId] && w.gates?.[stageId]?.find((g) => g.when && fitsWhen(g.when, rs))?.to) || placeOf(w, stageId);
+
+/** The line to read at `idx` or after it: lines meant for another choice (`when`) are passed over, their numbers stay. */
+function nextLine(lines, idx, rs, stops = []) {
+  let at = idx;
+  while (at < lines.length && !stops.includes(at) && !fitsWhen(lines[at]?.when, rs)) at += 1;
+  return at;
+}
+
+/** Moves the bookmarks of a stage over the lines this save does not hear. */
+function passLines(stage, prog, rs) {
+  const talk = stage.dialogues || [];
+  if (talk.some((l) => l?.when)) {
+    const stops = (stage.visits || []).map((v) => v.at).filter((at) => at !== prog.enteredAt);
+    prog.dialogueIdx = nextLine(talk, prog.dialogueIdx || 0, rs, stops);
+  }
+  const after = stage.afterDialogues || [];
+  if (after.some((l) => l?.when)) prog.afterDialogueIdx = nextLine(after, prog.afterDialogueIdx || 0, rs);
+}
+
+/**
+ * Writes down what the answer on screen decides (`choices[].set: { path, value }`), before the story goes on. Only what the region
+ * allows, and only once: a second answer changes nothing. Returns true when something was written.
+ */
+export function settleChoice(db, rs, choice) {
+  const { path, value } = choice?.set || {};
+  if (!rs || choice.back || choice.retry) return false;
+  return Boolean(path && ownOf(db).choices?.[path]?.(rs, value));
 }
 
 export function getTownStageForFly(db, flyId) {
@@ -303,9 +374,9 @@ export function resumeGym(db, rs, id) {
  * it (`stageProgress.afterScene`), and `names` asks a player who never told a name before the starter is picked.
  * `partner:<idx>` is the talk of a walking partner. How far each one was read is kept in `stageProgress.scenes`.
  */
-function scenePhase(stage, prog, id) {
+function scenePhase(stage, prog, id, rs = null) {
   const lines = id.startsWith('partner:') ? partnerTalk(stage, id.slice(8)) : stage.scenes?.[id];
-  const current = prog.scenes?.[id] || 0;
+  const current = lines ? nextLine(lines, prog.scenes?.[id] || 0, rs) : 0;
   if (!lines || current >= lines.length) return null;
   return { phase: 'dialogue', scene: id, lines, labelKo: stage.nameKo, current, total: lines.length };
 }
@@ -359,12 +430,12 @@ function sceneBefore(stage, regionState, next) {
   const id = phase === 'starter' ? (regionState.playerName && regionState.playerName !== '트레이너' ? null : 'names')
     : phase === 'boss' ? (next.rivalBattle ? 'rival' : 'boss')
       : phase === 'trainer' ? `trainer:${next.trainerIdx}` : phase === 'wildBoss' ? phase : null;
-  return id && scenePhase(stage, ensureStageProgress(regionState), id);
+  return id && scenePhase(stage, ensureStageProgress(regionState), id, regionState);
 }
 
 export function getStageProgressSummary(db, regionState) {
   syncRivalName(db, regionState);
-  const stage = getStage(db, regionState?.stageId);
+  const stage = getStage(db, regionState?.stageId, regionState);
   const repelRemaining = regionState?.repelRemaining || 0;
   const repelActiveType = repelRemaining > 0 ? regionState?.repelActiveType || null : null;
   if (!stage) {
@@ -392,7 +463,8 @@ export function getStageProgressSummary(db, regionState) {
     road,
   };
   const prog = ensureStageProgress(regionState);
-  const after = prog.afterScene && scenePhase(stage, prog, prog.afterScene);
+  passLines(stage, prog, regionState);
+  const after = prog.afterScene && scenePhase(stage, prog, prog.afterScene, regionState);
   if (after) return { ...common, ...after };
   const now = summarizePhase(stage, regionState, road);
   return { ...common, ...now, ...sceneBefore(stage, regionState, now) };
@@ -491,7 +563,8 @@ function summarizePhase(stage, regionState, road) {
     return { phase: 'boss', labelKo: stage.boss.nameKo, current: 0, total: 1 };
   }
   if (isWildBossWaiting(stage, regionState, prog)) {
-    return { phase: 'wildBoss', labelKo: stage.wildBoss.nameKo, current: 0, total: 1 };
+    const times = wildBossTimes(stage);
+    return { phase: 'wildBoss', labelKo: stage.wildBoss.nameKo, current: times > 1 ? prog.wildBossCount || 0 : 0, total: times };
   }
 
   const afterDialogues = Array.isArray(stage.afterDialogues) ? stage.afterDialogues : [];
@@ -637,7 +710,10 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
     }
     for (const r of stage.consumeItems || []) consumeBagItem(regionState, r.slug, r.qty);
     for (const roamer of roamersOf(stage)) startRoamer(db, regionState, roamer);
-    CLEAR_ACTIONS[stage.onClear || configOf(db).onClear?.[stage.id]]?.(db, regionState);
+    const clearAction = stage.onClear || configOf(db).onClear?.[stage.id];
+    CLEAR_ACTIONS[clearAction]?.(db, regionState);
+    const [action, argument] = String(clearAction || '').split(':');
+    ownOf(db).onClear?.[action]?.(db, regionState, argument, stage);
   }
 
   // A revisited Hall of Fame stage must not record the team twice.
@@ -679,7 +755,7 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
  * straight on its town / road hub. `resumed` = the target's saved progress was restored.
  */
 function enterStage(db, world, rs, targetId) {
-  const target = getStage(db, targetId);
+  const target = getStage(db, targetId, rs);
   const fromId = rs.stageId;
   if (!rs.stageProgressMemo || typeof rs.stageProgressMemo !== 'object') rs.stageProgressMemo = {};
   if (fromId && fromId !== targetId && !isCompleted(rs, fromId) && rs.stageProgress) {
@@ -706,7 +782,8 @@ function enterStage(db, world, rs, targetId) {
     rs.stageProgress = freshStageProgress();
   }
   const w = resolveWorld(db, world);
-  const loc = w?.stageToMapId?.[targetId] || target?.flyId || null;
+  const loc = w?.stageToMapId?.[target?.placeStageId || targetId] || target?.flyId || null;
+  if (loc !== (w?.stageToMapId?.[placeIn(db, w, rs, fromId)] || null)) moveRoamers(db, rs);
   if (loc) {
     if (!Array.isArray(rs.visitedLocations)) rs.visitedLocations = [];
     if (!rs.visitedLocations.includes(loc)) rs.visitedLocations.push(loc);
@@ -759,7 +836,7 @@ function makeRepelExpired(db, regionState, slug) {
  * `opts.world` (or `db.world`) enables the road item helpers; `opts.rng` is for tests.
  */
 export function advanceStage(db, regionState, eventType = null, opts = {}) {
-  const stage = getStage(db, regionState?.stageId);
+  const stage = getStage(db, regionState?.stageId, regionState);
   if (!stage) {
     return { ok: false, reason: '더 이어질 이야기가 없어요.', summary: getStageProgressSummary(db, regionState) };
   }
@@ -829,6 +906,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     action = 'dialogue';
   } else if (before.phase === 'dialogue') {
     prog.dialogueIdx = (prog.dialogueIdx || 0) + 1;
+    passLines(stage, prog, regionState);
     action = 'dialogue';
     // Grant wildBoss support items (e.g., Master Ball for Giratina) right after dialogue
     if (prog.dialogueIdx >= (stage.dialogues || []).length && stage.wildBoss && (stage.rewardItems || []).length > 0) {
@@ -870,7 +948,8 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
       action = 'boss';
     }
   } else if (before.phase === 'wildBoss') {
-    prog.wildBossDone = true;
+    if (before.total > 1) prog.wildBossCount = before.current + 1;
+    prog.wildBossDone = before.current + 1 >= before.total;
     action = 'wildBoss';
   } else if (before.phase === 'afterDialogue') {
     prog.afterDialogueIdx = (prog.afterDialogueIdx || 0) + 1;
@@ -1026,8 +1105,10 @@ export function skipCurrentDialogues(db, regionState) {
 
   const start = before.current;
   const visit = before.phase === 'dialogue' && !before.scene && stage.visits?.find(v => v.at > start);
+  const heard = (line) => fitsWhen(line?.when, regionState);
   let stop = visit ? visit.at : list.length;
   for (let i = start; i < stop; i += 1) {
+    if (!heard(list[i])) continue;
     if (list[i]?.ask || (Array.isArray(list[i]?.choices) && list[i].choices.length > 0)) {
       stop = i;
       break;
@@ -1037,7 +1118,7 @@ export function skipCurrentDialogues(db, regionState) {
   let healed = false;
   let healBy = '';
   for (let i = start; i < stop; i += 1) {
-    if (list[i]?.healParty === true) {
+    if (list[i]?.healParty === true && heard(list[i])) {
       healed = true;
       healBy = list[i].healBy || healBy;
     }
@@ -1066,7 +1147,7 @@ export function skipCurrentDialogues(db, regionState) {
 
   // Run to the end: leave one line for advanceStage so rewards / town entry /
   // finalize go through the very same path as a normal "next" press.
-  setTalkLine(regionState, before, Math.max(start, list.length - 1));
+  setTalkLine(regionState, before, Math.max(start, list.findLastIndex(heard)));
   const res = advanceStage(db, regionState);
   return {
     ...res,
@@ -1118,9 +1199,12 @@ const STORY_NAME_JOSA = Object.freeze({
   이가: ['이가', '가'], 이는: ['이는', '는'], 이를: ['이를', '를'], 이도: ['이도', '도'], 이네: ['이네', '네'],
   아: ['아', '야'], 야: ['아', '야'], 과의: ['과의', '와의'], 와의: ['과의', '와의'],
   라고: ['이라고', '라고'], 이라고: ['이라고', '라고'], 이라는: ['이라는', '라는'], 라는: ['이라는', '라는'], 였지: ['이었지', '였지'],
+  이냐: ['이냐', '냐'], 냐: ['이냐', '냐'], 이로구나: ['이로구나', '로구나'], 로구나: ['이로구나', '로구나'],
+  이라면: ['이라면', '라면'], 라면: ['이라면', '라면'], 이군: ['이군', '군'], 군: ['이군', '군'], 이밖에: ['이밖에', '밖에'], 밖에: ['이밖에', '밖에'],
+  이지요: ['이지요', '지요'], 지요: ['이지요', '지요'], 이였구나: ['이였구나', '였구나'], 였구나: ['이였구나', '였구나'],
 });
 const STORY_NAME_RE = new RegExp('\\{(player|assistant|starter|rivalStarter|rival|assistantSprite)\\}'
-  + '((?:이라[고는]|이랑|이[가는를도네]|[과와]의|라[고는]|였지|[이가은는을를과와랑아야])(?![가-힣])|잖아|구나|로군)?', 'g');
+  + '((?:이?로구나|이?였구나|이?라면|이?밖에|이?지요|이?[냐군]|이라[고는]|이랑|이[가는를도네]|[과와]의|라[고는]|였지|[이가은는을를과와랑아야])(?![가-힣])|잖아|구나|로군)?', 'g');
 
 export function resolveStorySprite(sprite, regionState) {
   if (sprite === '{playerSprite}') {
@@ -1149,10 +1233,19 @@ export function wildBlocked(regionState, stage) {
  * player chose on this road, else any spot on foot. Roaming legends pass by on foot, never on a hook.
  */
 export function findWild(db, stage, regionState, { roamers = true, rng = Math.random, spotId } = {}) {
-  if (!wildPool(stage).length || wildBlocked(regionState, stage)) return null;
-  const chosen = spotId ?? (regionState?.stageId === stage.id ? chosenSpot(db, stage, regionState)?.id : null);
+  if (!wildPool(stage).length) return null;
+  if (wildBlocked(regionState, stage)) {
+    // Where roaming Pokémon have roads of their own, a strong lead still meets them behind a spray.
+    const bold = roamers && roamOf(db) && regionState.devNoWild !== true && rollRoamer(db, regionState, rng, { stageId: stage.id, sprayed: true });
+    const spot = bold && wildSpots(db, stage, regionState).find((s) => s.open && ['walk', 'surf'].includes(s.kind));
+    return spot ? { mon: bold, spot } : null;
+  }
+  const picked = spotId || regionState?.stageId !== stage.id ? null : chosenSpot(db, stage, regionState);
+  // Trees are run into by hand only: whatever plays on by itself (`roamers: false`) walks past them.
+  if (picked?.kind === 'headbutt' && roamers) return shakeAny(db, stage, regionState, rng);
+  const chosen = spotId ?? (picked?.kind === 'headbutt' ? null : picked?.id ?? null);
   const found = drawWild(db, stage, regionState, { spotId: chosen, rng });
-  const roamer = roamers && found && found.spot.kind !== 'rod' ? rollRoamer(db, regionState, rng) : null;
+  const roamer = roamers && found && ['walk', 'surf'].includes(found.spot.kind) ? rollRoamer(db, regionState, rng, { stageId: stage.id }) : null;
   return roamer ? { mon: roamer, spot: found.spot } : found;
 }
 
@@ -1259,7 +1352,7 @@ export function canUsePokemonCenter(dbOrStage, regionState, world) {
   }
   const stage = getStage(db, regionState?.stageId);
   if (!stage) return false;
-  const town = getTownForStage(w, stage.id);
+  const town = getTownForStage(w, stage.id) || roadCenterOf(w, stage.id);
   if (town) return town.hasCenter !== false;
   return stageHasCenter(stage);
 }
@@ -1267,7 +1360,7 @@ export function canUsePokemonCenter(dbOrStage, regionState, world) {
 /** Does `stageId` (a town / city / League stage) have a Pokémon Center? Twinleaf (Mom's house) does not. */
 function stageHasCenterIn(db, world, stageId) {
   const w = resolveWorld(db, world);
-  const town = getTownForStage(w, stageId);
+  const town = getTownForStage(w, stageId) || roadCenterOf(w, stageId);
   if (town) return town.hasCenter !== false;
   return stageHasCenter(getStage(db, stageId));
 }
@@ -1467,10 +1560,6 @@ export function unlockHM(regionState, hmId) {
   return false;
 }
 
-export function hasHM(regionState, hmId) {
-  return Boolean(Array.isArray(regionState?.hms) && regionState.hms.includes(hmId));
-}
-
 // DEV uses the exact marker id. Some distinct markers share the same normal Fly destination.
 export function getDevFlyLocation(mapInfo, id) {
   return mapInfo?.places?.find((entry) => entry.id === id)
@@ -1495,8 +1584,8 @@ export function flyTo(db, regionState, flyId, mapInfo) {
     if (!entry) return { ok: false, reason: '지도에 없는 장소예요.' };
     return { ok: true, flyId, locationKo: entry.nameKo, stage: getTownStageForFly(db, flyId) };
   }
-  if (!hasHM(regionState, 'fly')) {
-    return { ok: false, reason: textOf(db, 'flyLockKo') };
+  if (!hasHM(regionState, 'fly', db)) {
+    return { ok: false, reason: hmBadgeLockKo(db, regionState, 'fly') || textOf(db, 'flyLockKo') };
   }
   if (!regionState?.visitedFlyIds?.includes(flyId)) {
     return { ok: false, reason: '아직 가 보지 않은 곳이에요.' };
@@ -1634,6 +1723,18 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     return applyRepel(db, regionState, itemSlug);
   }
   if (item.flute) return playFlute(db, regionState, itemSlug);
+
+  // Sacred Ash: the whole party at once, whoever fainted too.
+  if (item.reviveAllPct) {
+    const hurt = (regionState.party || []).filter((m) => m && !m.isEgg && (m.hp < m.maxHp || m.status));
+    if (!hurt.length) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
+    for (const m of hurt) {
+      m.hp = Math.max(m.hp, Math.max(1, Math.floor((m.maxHp * item.reviveAllPct) / 100)));
+      Object.assign(m, { status: null, sleepTurns: 0, toxCounter: 0 });
+    }
+    consumeBagItem(regionState, itemSlug, 1);
+    return { ok: true, msg: '포켓몬이 모두 건강해졌다!' };
+  }
 
   const mon = regionState?.party?.[targetMonIdx];
   if (!mon) return { ok: false, msg: '그 포켓몬을 찾을 수 없어요.' };
@@ -1926,22 +2027,27 @@ export function isWayThrough(db, rs, stage) {
  * story left the place that teaches it behind (older saves are never shut in). `assume` as in `makePast`.
  */
 function canPassHm(db, rs, hm, to, past, assume, strict) {
-  if (strict || hasHM(rs, hm)) return hasHM(rs, hm);
+  // `assume`: the badge won there counts already.
+  const badge = hasHmBadge(rs, hm, db, assume && getStage(db, assume)?.unlockBadge != null ? 1 : 0);
+  const ready = Boolean(rs?.hms?.includes(hm)) && badge;
+  if (strict || ready) return ready;
   if (past(to) || isStageVisited(rs, to)) return true;
   const teacher = db.rules?.hms?.find((h) => h.id === hm)?.unlockStageId;
-  return Boolean(teacher) && (past(teacher) || teacher === assume || isStageCleared(db, rs, teacher));
+  return Boolean(teacher) && badge && (past(teacher) || teacher === assume || isStageCleared(db, rs, teacher));
 }
 
 /** Raw exits of a place (`world.gates`). */
-function exitsOf(w, id) {
-  const list = w?.gates?.[placeOf(w, id)];
-  return Array.isArray(list) ? list : [];
+function exitsOf(w, id, place = placeOf(w, id)) {
+  const list = Array.isArray(w?.gates?.[place]) ? w.gates[place] : [];
+  // A scene out on a road or in a dungeon has its way back to that very place first. In a town the streets are the scene's already.
+  const back = place !== id && !w.stageToTownId?.[place] && Array.isArray(w?.gates?.[id]) ? w.gates[id].filter((g) => g.to === place) : [];
+  return [...back, ...list];
 }
 
 /** `getStageGates` without the story mark. `assume`: a stage taken as finished (looking ahead). */
 function listGates(db, w, regionState, stageId, dev, assume = null, past = makePast(db, regionState, assume)) {
-  const id = placeOf(w, stageId);
-  let list = exitsOf(w, id);
+  const id = placeIn(db, w, regionState, stageId);
+  let list = exitsOf(w, stageId, id);
   const ferry = ferryStoryOf(db);
   const scene = ferry && (regionState?.libraryPending || (assume === ferry.at && !isCompleted(regionState, assume)));
   // The first return continues the story. Later trips land at the pier, including legacy saves.
@@ -1951,7 +2057,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
   if (scene && id === ferry.port && isCompleted(regionState, ferry.at)) {
     list = [{ to: ferry.to, labelKo: ferry.labelKo }, ...list];
   }
-  list = list.filter((g) => (!g.after || past(g.after)) && (!g.until || !past(g.until)) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
+  list = list.filter((g) => fitsWhen(g.when, regionState) && (!g.after || past(g.after)) && (!g.until || !past(g.until)) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
   const cleared = (x) => x === assume || isStageCleared(db, regionState, x);
   const stage = getStage(db, id);
   const badgeCount = (Array.isArray(regionState?.badges) ? regionState.badges.length : 0)
@@ -1983,9 +2089,10 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
     // What stands in the way speaks first, whatever else is still missing.
     const way = w.hmPaths?.[u.hmPath];
     const wall = u.requireHm && !canPassHm(db, regionState, u.requireHm, gate.to, past, assume, way?.strict) ? way : null;
+    const wallKo = wall && (hmBadgeLockKo(db, regionState, u.requireHm) || wall.lockKo);
     if (wall) {
       if (stage?.unlockHm === u.requireHm) own += 1;
-      reasons.push(wall.lockKo);
+      reasons.push(wallKo);
     }
     for (const need of needs) {
       if (need && !cleared(need) && !past(need)) {
@@ -2000,6 +2107,8 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       reasons.push(`${withJosa(db?.items?.[u.requireItem]?.nameKo || u.requireItem, '이', '가')} 필요해요`);
     }
     const unlocked = dev || reasons.length === 0;
+    // That stage is behind the player already: what is left to do here speaks for itself.
+    const told = u.requireCurrentCleared && needs.length && missing < 0 ? null : u.lockReasonKo;
     return {
       to: gate.to,
       labelKo: gate.labelKo || getStage(db, gate.to)?.locationKo || gate.to,
@@ -2008,7 +2117,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       unlocked,
       ownLock: !unlocked && own === reasons.length, // finishing this place opens it
       hmPath: u.hmPath || null,
-      lockReasonKo: unlocked ? null : wall?.lockKo || (Array.isArray(u.lockReasonKo) ? u.lockReasonKo[Math.max(0, missing)] : u.lockReasonKo) || reasons.join(' · '),
+      lockReasonKo: unlocked ? null : wallKo || (Array.isArray(told) ? told[Math.max(0, missing)] : told) || reasons.join(' · '),
       cleared: isCompleted(regionState, gate.to),
       visited: isStageVisited(regionState, gate.to),
     };
@@ -2036,6 +2145,8 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
   const goalId = ids[storyPos(db, rs, assume) + 1];
   if (!goalId || goalId === fromId) return null;
   const past = makePast(db, rs, assume);
+  // A scene can wait at a place whose own part of the story comes later.
+  const goalPlace = placeIn(db, w, rs, goalId);
   const seen = new Set([fromId]);
   const queue = [{ id: fromId, gate: null, steps: 0 }];
   for (const { id, gate, steps } of queue) {
@@ -2049,7 +2160,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
       seen.add(g.to);
       // Scenes further along the story are not a way through.
       const spot = getStage(db, g.to);
-      if (at.has(g.to) && !past(g.to) && g.to !== rs.stageId && !spot?.storyAfter) continue;
+      if (at.has(g.to) && !past(g.to) && g.to !== rs.stageId && !spot?.storyAfter && g.to !== goalPlace) continue;
       if (spot?.side) continue;
       queue.push({ id: g.to, gate: first, steps: steps + 1 });
     }
@@ -2071,10 +2182,12 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
   const w = resolveWorld(db, world);
   const id = stageId || regionState?.stageId;
   const dev = devMode === true || regionState?.devMode === true;
-  const place = placeOf(w, id);
+  const place = placeIn(db, w, regionState, id);
   const here = getStage(db, place);
   const gates = townExits(db, w, regionState, place, listGates(db, w, regionState, id, dev).filter((g) => g.to !== id), dev);
-  const next = isOffStory(db, here) ? null : nextStoryHop(db, w, regionState, place, dev)?.gate.to;
+  // Off the streets of a town a scene is a spot of its own, one step beside its place.
+  const from = place !== id && gates.some((g) => g.to === place) ? id : place;
+  const next = isOffStory(db, from === id ? getStage(db, id) : here) ? null : nextStoryHop(db, w, regionState, from, dev)?.gate.to;
   // Something is left to do here: walking out to a place already known is a way back, not the way on.
   const busyHere = regionState?.stageId === id && !isStageCleared(db, regionState, id) && !isWayThrough(db, regionState, here);
   return [...gates.map((g) => ({ ...g, isStoryNext: g.to === next && !(busyHere && g.unlocked && g.visited) })),
@@ -2102,7 +2215,7 @@ function townExits(db, w, rs, place, gates, dev) {
  * again; a one-time scene is gone.
  */
 function leadGates(db, w, rs, stageId, dev) {
-  const id = placeOf(w, stageId);
+  const id = placeIn(db, w, rs, stageId);
   const here = (w?.leads || []).filter((l) => l.from === id && l.stageId !== stageId);
   if (!rs || !here.length) return [];
   const states = getLegendLeads(db, w, rs, dev);
@@ -2140,7 +2253,7 @@ export function flyHubStage(db, world, regionState) {
   const stages = db.story.stages.filter((s) => w.stageToTownId[s.id] === town.id && w.gates?.[s.id]?.length);
   const done = stages.filter((s) => isCompleted(rs, s.id));
   const streets = (list) => list.filter((s) => s.type === 'town' || s.type === 'gym').at(-1) || list[0];
-  return streets(done) || streets(stages.filter((s) => isStageVisited(rs, s.id))) || stages[0] || null;
+  return streets(done) || streets(stages.filter((s) => isStageVisited(rs, s.id))) || stages[0] || flownRoadStage(db, w, rs.currentFlyId);
 }
 
 /** Developer flights also land on roads, lakes and caves: the stage of that spot (one stage may cover two roads). */
@@ -2196,7 +2309,7 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   // The obstacle on this way is cleared once, with the move that does it (a developer without it just walks by).
   let hmPass = null;
   const path = gate.hmPath && resolveWorld(db, world).hmPaths[gate.hmPath];
-  if (path && hasHM(rs, path.hm) && !rs.hmPassed?.includes(gate.hmPath)) {
+  if (path && hasHM(rs, path.hm, db) && !rs.hmPassed?.includes(gate.hmPath)) {
     rs.hmPassed = [...(rs.hmPassed || []), gate.hmPath];
     hmPass = { hm: path.hm, textKo: path.passKo };
   }
@@ -2222,57 +2335,6 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
 /* Legendary leads (`<region>_world.json` `leads`), roaming Pokémon    */
 /* ------------------------------------------------------------------ */
 
-const ROAMER_RATE = 0.08;
-const ROAMER_FLEE_RATE = 0.35;
-
-/** Pokémon a stage sets free on the roads: `roamer` (one) or `roamers` (several at once). */
-export const roamersOf = (stage) => stage?.roamers || (stage?.roamer ? [stage.roamer] : []);
-
-function startRoamer(db, rs, { key, level }) {
-  if (!rs.roamers || typeof rs.roamers !== 'object') rs.roamers = {};
-  if (rs.roamers[key] || isCaught(rs, key)) return;
-  rs.roamers[key] = createMon(db, key, level, {
-    originRegion: regionOf(db).id,
-    metLocation: textOf(db, 'roamPlaceKo'),
-    metLevel: level,
-  });
-  markSeen(rs, key);
-}
-
-function rollRoamer(db, rs, rng) {
-  // They are met from `roamAfterStageId` on; a region may set them free before its Champion.
-  if (!rs?.roamers || !(rs.championCleared || isCompleted(rs, regionOf(db).roamAfterStageId))) return null;
-  const free = Object.keys(rs.roamers).filter((key) => rs.roamers[key] && !isCaught(rs, key));
-  if (free.length === 0 || rng() >= ROAMER_RATE) return null;
-  return rs.roamers[free[Math.floor(rng() * free.length)]];
-}
-
-/**
- * Call after every battle step. A roaming Pokémon keeps its HP, PP and status between meetings, may flee at the
- * end of a turn (not while asleep, frozen or trapped), recovers fully when knocked out, and is gone once caught.
- * Returns the flee event (the battle is over, `outcome: 'ran'`) or null.
- */
-export function settleRoamerTurn(rs, battle, { invalid = false, rng = Math.random } = {}) {
-  const foe = battle?.enemySide?.team?.[battle.enemySide.activeIdx];
-  const kept = battle?.kind === 'wild' ? rs?.roamers?.[foe?.key] : null;
-  if (!kept || kept.uid !== foe.uid || invalid) return null;
-  if (battle.outcome === 'caught') {
-    delete rs.roamers[foe.key];
-    return null;
-  }
-  kept.hp = foe.hp > 0 ? foe.hp : kept.maxHp;
-  kept.status = foe.hp > 0 ? foe.status : null;
-  if (foe.hp > 0 && Array.isArray(foe.moves)) kept.moves = foe.moves.map((m) => ({ ...m }));
-  const held = battle.enemySide.volatile || {};
-  if (battle.outcome || battle.forcedSwitch || foe.hp <= 0 || foe.status === 'slp' || foe.status === 'frz'
-    || held.cantEscape || held.bound > 0 || rng() >= ROAMER_FLEE_RATE) return null;
-  battle.outcome = 'ran';
-  rs.activeBattle = null;
-  const text = `${withJosa(foe.nickname, '은', '는')} 어디론가 날아가 버렸다!`;
-  battle.log.push(text);
-  return { type: 'ran', text };
-}
-
 /** What a lead with a `lock` still waits for ('' = open). */
 const LEAD_LOCKS = Object.freeze({ arceus: arceusLock });
 
@@ -2292,19 +2354,22 @@ export function leadLock(db, world, regionState, stageId) {
 export function getLegendLeads(db, world, regionState, devMode = false) {
   const rs = regionState;
   const dev = devMode === true || rs?.devMode === true;
-  if (!rs || (!rs.championCleared && !dev)) return [];
+  if (!rs) return [];
   const w = resolveWorld(db, world);
+  // Roaming Pokémon with a road of their own show where they are from the first sighting on.
+  const running = roamerNews(db, w, rs);
+  if (!rs.championCleared && !dev) return running;
   const seen = (key) => key.split('|').some((k) => rs.pokedexSeen?.includes(k));
   const out = [];
   for (const lead of w?.leads || []) {
-    const stage = getStage(db, lead.stageId);
+    const stage = getStage(db, lead.stageId, rs);
     if (!stage || lead.uncaught?.some((key) => isCaught(rs, key))) continue;
     const base = { stageId: lead.stageId, mapId: lead.mapId, titleKo: lead.titleKo, kind: lead.kind, hintKo: lead.hintKo, lockReasonKo: '' };
     const finished = lead.doneItem
       ? rs.bag?.[lead.doneItem] > 0 || isCompleted(rs, lead.doneStage)
       : isCompleted(rs, stage.id) && !(stage.wildBoss?.untilCaught && !isCaught(rs, stage.wildBoss.key));
     if (finished) {
-      if (roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
+      if (!roamOf(db) && roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
       continue;
     }
     if (!lead.early && !dev && !isCompleted(rs, regionOf(db).legendsAfterStageId) && !isStageVisited(rs, stage.id)) {
@@ -2324,7 +2389,7 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
     // `hideLocked`: only shown once open.
     else if (!lead.hideLocked) out.push({ ...base, state: 'locked', lockReasonKo: lead.lockReasonKo });
   }
-  return out;
+  return [...out, ...running];
 }
 
 /** Goes straight to an open lead from the town map; the stage left behind keeps its progress. */

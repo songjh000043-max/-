@@ -907,6 +907,8 @@ export function hasBadge(regionState, badge) {
 }
 
 export function isHmUnlocked(regionState, hm) {
+  // Some regions hand the machine over before the badge that lets it be used.
+  if (getBadgeCount(regionState) < (hm.needBadge || 0)) return false;
   const explicit = toSet(regionState?.unlockedHms || regionState?.hms);
   if (explicit.has(hm.id) || explicit.has(hm.code)) return true;
   const cleared = toSet(regionState?.clearedStages || regionState?.completedStages);
