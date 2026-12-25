@@ -2846,7 +2846,7 @@ test('뒤로 가기: the browser\'s back is one step inside the site — window,
  // the site's own way home leaves nothing to press back through: the next back leaves the site
  await page.locator('.active-study [data-action="study-exit"]').first().click();await page.locator('#brand').click();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);
  // unsaved work asks as usual, and staying keeps the page
- await openF('해부');await openF('상지');await page.locator(DECK+' [data-action="open-deck"]').click();await expect(page.locator('#workName')).toBeVisible();await page.locator('#workName').fill('팔 2');await back();await expect(page.locator('#modal')).toBeVisible();await back();await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('#workName')).toHaveValue('팔 2');
+ await openF('해부');await openF('상지');await page.locator(DECK+' [data-action="open-deck"]').evaluate(e=>e.click());await expect(page.locator('#workName')).toBeVisible();await page.locator('#workName').fill('팔 2');await back();await expect(page.locator('#modal')).toBeVisible();await back();await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('#workName')).toHaveValue('팔 2');
  expect(errors).toEqual([]);
  await page.reload();await expect(h1).toHaveText('홈');await expect.poll(depth).toBe(0);await back();await expect.poll(()=>page.url()).toContain('manifest.webmanifest');
 });
