@@ -59,7 +59,10 @@ import {
   getOwnedRepels,
   getStage,
   getLegendLeads,
+  findPlace,
   getStageGates,
+  hiddenPlaceFrom,
+  isPlaceFound,
   getWaysOut,
   getStageNextAction,
   getStageProgressSummary,
@@ -99,8 +102,9 @@ import { payPoints } from './engine/points.mjs';
 import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds, dowsingAt } from './engine/finds.mjs';
+import { createBridgeScene } from './ui/bridge_scene.mjs';
 import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './engine/gifts.mjs';
-import { dayPart, setClockHour } from './engine/clock.mjs';
+import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
 import { meetOptions } from './engine/trainers.mjs';
 import { nextMeeting } from './engine/adventure.mjs';
@@ -1013,7 +1017,8 @@ export async function mount(host, api) {
     processPostBattleQueue(onDone);
   }
 
-  function renderControlsForCurrent(mode, extra = {}) {
+  /** `playing`: lines run by themselves, so the `다음 ▶` plate lies over the buttons until the next panel is drawn. */
+  function renderControlsForCurrent(mode, { playing = mode === 'battle' && busy, ...extra } = {}) {
     const rs = getRegionState();
     const summary = getStageProgressSummary(db, rs);
     const stage = summary.stage;
@@ -1067,6 +1072,7 @@ export async function mount(host, api) {
         && (rs.stageProgress?.dialogueIdx || 0) >= (stage.visits?.find(v => v.gym)?.at || 0)
         && ['dialogue', 'trainer', 'boss'].includes(summary.phase) ? leaveGym : null,
       onNext: handleNext,
+      onAdvance: handleDialogueAdvance,
       onOpenStarter: openStarterPicker,
       onExplore: () => handleExplore(),
       onSearch: () => handleExplore({ search: true }),
@@ -1098,6 +1104,7 @@ export async function mount(host, api) {
     });
     // The stage makes room for the new buttons in this very frame, or the page jumps for one.
     stageUI.fitNow();
+    stageUI.setPlaying(playing);
   }
 
   /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. Pokérus counts its days. */
@@ -1331,15 +1338,12 @@ export async function mount(host, api) {
       const trainer = getBossBattle(rs, summary)?.enemyTrainer;
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
-        nameKo: trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || stage.nameKo),
+        nameKo: trainerLabel(trainer, stage.nameKo),
         text: trainer?.intro || `${stage.nameKo} 승부가 시작된다!`,
         instant,
       });
-      // The button names the battle it opens: a rival match or this stage's boss fight.
-      const bossName = trainer?.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : (trainer?.nameKo || summary.labelKo || '');
       renderControlsForCurrent('story', {
         nextLabel: summary.rivalBattle ? '라이벌과 승부' : stage.type === 'gym' ? '관장에게 도전' : `${withJosa(trainer?.nameKo || '상대', '과', '와')} 승부`,
-        nextSub: bossName ? `${bossName} · ${stage.locationKo || stage.nameKo}` : (stage.locationKo || stage.nameKo || ''),
         nextOpens: 'boss',
         gates: getWaysOut(db, world(), rs, devOn()),
         onTravelGate: handleTravelGate,
@@ -1546,6 +1550,7 @@ export async function mount(host, api) {
       text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
     if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
+    else if (stage.scenery?.bridge && [undefined, stage.scenery.bridge].includes(chosenSpot(db, stage, rs)?.id)) showBridge(stage, rs, text);
     else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], text);
     const gates = getStageGates(db, world(), rs, stage.id, devOn());
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
@@ -1559,6 +1564,62 @@ export async function mount(host, api) {
       onOpenFacility: handleOpenFacility,
     });
     stageUI.setRoadTrainers(roadTrainerList(), { onRematch: handleRematch, visible: true });
+  }
+
+  /** What a look around under the Cycling Road says; `shade` is the cave. */
+  const BRIDGE_KO = {
+    road: '머리 위로 자전거가 쌩쌩 지나간다. 사이클링로드의 다리다.',
+    pillar: '다리를 받치는 커다란 기둥이다. 뒤쪽은 그늘이 져서 잘 안 보인다.',
+    wall: '기둥 사이로 바위벽이 보인다. 특별한 것은 없다.',
+    grass: '풀숲이 바스락거린다. 포켓몬이 숨어 있을지도 모른다.',
+  };
+  /** Hints of a hidden cave, one after another as the player walks here. */
+  const SHADE_KO = ['', '어디선가 서늘한 바람이 불어온다……', '', '다리 그늘 쪽에서 낙엽이 굴러 나왔다.', '다리 위에서는 안 보이는 곳이 있을 것 같다……'];
+  let bridgeScene = null;
+
+  /** Route 206 from below the Cycling Road: the picture can be touched, and the cave in it is the player's to find. */
+  function showBridge(stage, rs, text, said = '') {
+    const cave = hiddenPlaceFrom(db, world(), stage.id);
+    const found = isPlaceFound(rs, cave.id);
+    const { wildWins = 0, trainerIdx = 0 } = rs.stageProgress || {};
+    const dowsing = dowsingAt(world(), rs, stage.id);
+    const hint = found ? '' : dowsing ? '다우징머신의 바늘이 다리 그늘을 가리키며 떨린다!' : SHADE_KO[(wildWins + trainerIdx) % SHADE_KO.length];
+    bridgeScene ||= createBridgeScene({ onPoke: pokeBridge });
+    bridgeScene.update({ found, sky: skyOf(), sign: dowsing || (rs.completedStages || []).includes(stage.id) });
+    stageUI.showTownScene({
+      nameKo: stage.locationKo, mapId: world().stageToMapId[stage.id], message: said || bridgeLineOnce || hint || text, view: bridgeScene.el,
+    });
+    bridgeLineOnce = '';
+  }
+  let bridgeLineOnce = '';
+
+  async function pokeBridge(part) {
+    if (busy || disposed || modalOpen) return;
+    if (stageUI.dismissOverlay()) return;
+    const rs = getRegionState();
+    const stage = getStage(db, rs.stageId);
+    const cave = hiddenPlaceFrom(db, world(), stage.id);
+    if (part !== 'shade') {
+      showBridge(stage, rs, '', BRIDGE_KO[part]);
+      return;
+    }
+    if (isPlaceFound(rs, cave.id)) {
+      await handleTravelGate(cave.id);
+      return;
+    }
+    busy = true;
+    stageUI.setPlaying(true);
+    showBridge(stage, rs, '', '몸을 숙여 다리 그늘 안쪽을 들여다보니……');
+    try {
+      await bridgeScene.reveal(skyOf(), quickModalAnim() ? 0 : undefined);
+      findPlace(rs, cave.id);
+      await persist();
+    } finally {
+      busy = false;
+    }
+    if (disposed) return;
+    bridgeLineOnce = `바위 그늘에 동굴 입구가 숨어 있었다! ${withJosa(`「${cave.locationKo}」`, '을', '를')} 찾았다!`;
+    renderCurrentView();
   }
 
   /** The line of a town with a rumour of its own: names the button below that follows it. */
@@ -1636,14 +1697,14 @@ export async function mount(host, api) {
     busy = true;
     stageUI.setRoadTrainers([], { visible: false });
     if (backdrop) stageUI.setBackdrop(backdrop);
-    stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo, text: line });
-    renderControlsForCurrent('story', { busy: true, nextLabel: '승부 준비 중…' });
-    if (save.speedMode !== true) await new Promise((resolve) => { setTimeout(resolve, 1100); });
+    stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: trainerLabel(tr), text: line });
+    stageUI.setPlaying(true);
+    const heard = save.speedMode === true || await stageUI.holdForReading(line);
     busy = false;
-    return !disposed;
+    return heard && !disposed;
   }
   /** The first line of a battle whose trainer has already spoken. */
-  const challengeKo = (tr) => `${withJosa(tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo, '이', '가')} 승부를 걸어왔다!`;
+  const challengeKo = (tr) => `${withJosa(trainerLabel(tr), '이', '가')} 승부를 걸어왔다!`;
 
   /** The player asked for this trainer: their line first, then the battle. */
   async function faceTrainer({ trainer: tr, place, trainerIdx = null }, { again = false } = {}) {
@@ -1800,14 +1861,9 @@ export async function mount(host, api) {
       if (hold && save.speedMode === true) toast(`스피드 모드여도 ${hold}.`);
       const skips = () => save.speedMode === true && !hold;
       if (vs?.nameKo && vs?.sprite && !skips()) {
-        // The road's buttons dim while the cut-in waits (they do nothing until the battle starts).
-        stageUI.controlsSlot.classList.add('pk-ctrl-wait');
-        let go;
-        try {
-          go = await stageUI.playVsBanner(vs);
-        } finally {
-          stageUI.controlsSlot.classList.remove('pk-ctrl-wait');
-        }
+        // `다음 ▶` answers the cut-in, which waits for a click.
+        stageUI.setPlaying(true);
+        const go = await stageUI.playVsBanner(vs);
         // Cancelled (dev jump, reset, pause…): whoever cancelled has already redrawn the screen.
         if (!go || disposed) return;
       }

@@ -153,7 +153,7 @@ test('전설 장면은 그 장소의 버튼으로 들어가고, 장면에서도 
   const open = { pokedexSeen: ['480', '481', '482', '483', '484', '487-origin'],
     bag: { 'lunar-wing': 1, 'member-card': 1, 'azure-flute': 1, 'regi-ice-piece': 1, 'regi-steel-piece': 1, 'regi-rock-piece': 1 },
     pokedexCaught: Object.keys(db.pokedex.species).filter((k) => !['493', '487', '487-origin'].includes(k) && !(+k >= 480 && +k <= 492)) };
-  const past = [...upTo('pg_rowan_lab'), 'pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor', 'pg_cresselia', 'pg_stark_mountain', 'pg_regigigas'];
+  const past = [...upTo('pg_rowan_lab'), 'pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor', 'pg_cresselia', 'pg_stark_mountain', 'pg_regigigas', 'pg_cynthia_rematch'];
   for (const lead of w.leads.filter((l) => l.from)) {
     const done = past.filter((id) => id !== lead.stageId);
     if (lead.stageId === 'pg_arceus') open.pokedexCaught = Object.keys(db.pokedex.species).filter((k) => k !== '493');
@@ -172,6 +172,7 @@ test('전설 장면은 그 장소의 버튼으로 들어가고, 장면에서도 
   // Before the Champion the temple is seen, closed; afterwards it can be entered again and again.
   const temple = (rs) => story.getStageGates(db, w, rs).find((g) => g.to === 'pg_snowpoint_temple');
   expect(temple(save('ch11_snowpoint_gym'))).toMatchObject({ unlocked: false, lockReasonKo: '챔피언이 되면 열려요' });
+  expect(temple(save('pg_rowan_lab', 'ch11_snowpoint_gym'))).toMatchObject({ unlocked: false, lockReasonKo: '난천과 다시 겨뤄 이기면 열려요' });
   const again = save('pg_rowan_lab', 'ch11_snowpoint_gym', { completedStages: past, stageProgress: { ...HUB } });
   expect(temple(again)).toMatchObject({ unlocked: true, cleared: true, lead: false });
   // Fight Area is across the sea: its rumour leads to the harbour, never straight over the water.
@@ -341,7 +342,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch09_route_218_canalave');
 
     // After the Champion: the lab, then the ship at Snowpoint.
-    await show(save('pg_rowan_lab', 'ch11_snowpoint_gym'));
+    await show(save('pg_rowan_lab', 'ch11_snowpoint_gym', { completedStages: [...upTo('pg_rowan_lab'), 'pg_cynthia_rematch'] }));
     await expect(gate('pg_fight_area')).toBeEnabled();
     for (const id of ['ch11_lake_acuity', 'ch11_route_216_217', 'pg_snowpoint_temple']) await expect(gate(id)).toBeEnabled();
     await expect(page.locator('.pk-dialogue, .pk-town-scene').first()).toContainText('「선단신전」');
@@ -357,7 +358,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     // A town with a rumour can still be flown to from the map; its exits are all there.
     const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
     const zone = page.locator('[data-pk-modal="town-map"] [data-pk-map-zone="SNOWPOINT_CITY"]');
-    await show(save('pg_rowan_lab', 'ch02_jubilife', { stageProgress: { ...HUB }, visitedFlyIds: ['JUBILIFE_CITY', 'SNOWPOINT_CITY'] }));
+    await show(save('pg_rowan_lab', 'ch02_jubilife', { completedStages: [...upTo('pg_rowan_lab'), 'pg_cynthia_rematch'], stageProgress: { ...HUB }, visitedFlyIds: ['JUBILIFE_CITY', 'SNOWPOINT_CITY'] }));
     await openMap();
     await zone.locator('.pk-tmap-mark').click();
     await expect(page.locator('[data-pk-destination="pg_snowpoint_temple"]')).toBeVisible();
@@ -369,7 +370,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
     await gate('ch11_lake_acuity').click();
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch11_lake_acuity');
-    await show(save('pg_rowan_lab', 'ch11_snowpoint_gym'));
+    await show(save('pg_rowan_lab', 'ch11_snowpoint_gym', { completedStages: [...upTo('pg_rowan_lab'), 'pg_cynthia_rematch'] }));
     await gate('pg_fight_area').click();
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('pg_fight_area');
   });

@@ -31,7 +31,8 @@ const DUSK_HOUR = 17;
 const TIMED_BG = /^(bg\/(?:plain|city|forest|mountain|snow|water|desert))_(day|evening|night)\.png$/;
 const TIMED_GROUND = /^(grounds\/(?:grass|ice|mud|path|path_puddles|rocky|sand|snow|water)_(?:enemy|player))_(?:day|evening|night)\.png$/;
 
-const skyOf = (hour) => (isNight(hour) ? 'night' : hour === DUSK_HOUR ? 'evening' : 'day');
+/** `day` / `evening` / `night`: the light of the hour. */
+export const skyOf = (hour = hourNow()) => (isNight(hour) ? 'night' : hour === DUSK_HOUR ? 'evening' : 'day');
 
 /** The picture of `hour` for an outdoor `…_day.png`. A scene written as evening / night, a cave or a room stays as it is. */
 export function timedArt(rel, hour = hourNow()) {

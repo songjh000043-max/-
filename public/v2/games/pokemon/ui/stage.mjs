@@ -12,7 +12,7 @@ import {
 } from './assets.mjs';
 import { timedScene } from '../engine/clock.mjs';
 import { lookOf } from '../engine/looks.mjs';
-import { keepScroll } from './battle_controls.mjs';
+import { keepScroll, nextPlate } from './battle_controls.mjs';
 import { getSinnohMapInfo, loadSinnohMapInfo, locateOnSinnohMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
 import { shownGender } from './pt_kit.mjs';
@@ -66,7 +66,8 @@ const FIT_MIN_STAGE_TALL_H = 106; // …and under a taller-than-usual buttons pa
 const FIT_NARROW_W = 440; // the talk window has its narrow look up to this stage width (style.css, `pk-view`)
 const FIT_BATTLE_STAGE_H = 170; // below this the HP windows cover the Pokémon of a battle
 const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
-const SIDE_PANEL_MIN_WIDTH = 780; // host width from which the met-trainer panel sits beside the stage
+const CARD_MAX_W = 600; // widest stage card (style.css, `--pk-card-full`)
+const SIDE_PANEL_MIN_WIDTH = 880; // host width from which the met-trainer panel sits beside the stage
 
 const DEFAULT_BG = 'bg/plain_day.png';
 const DEFAULT_ENEMY_GROUND = 'grounds/grass_enemy_day.png';
@@ -467,6 +468,7 @@ export function createStageUI(host, callbacks = {}) {
   // The canvas keeps the full 256x192 coordinate space so cursor/head percentages stay exact.
   const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townHere, townPlayer]);
   const townMap = el('div', { class: 'pk-town-map', hidden: true }, [townCanvas]);
+  const townView = el('div', { class: 'pk-town-view', hidden: true }); // a place with a picture of its own instead of the map
   const townName = el('strong', { class: 'pk-town-name' });
   const townSub = el('span', { class: 'pk-town-sub' });
   const townBadge = el('div', { class: 'pk-town-badge' }, [townName, townSub]);
@@ -488,7 +490,7 @@ export function createStageUI(host, callbacks = {}) {
       ev.preventDefault();
       runTownAction();
     },
-  }, [townMap, townBadge]);
+  }, [townMap, townView, townBadge]);
 
   const stageEl = el('div', { class: 'pk-stage' }, [
     bgImg,
@@ -618,13 +620,37 @@ export function createStageUI(host, callbacks = {}) {
   ]);
   const viewRow = el('div', { class: 'pk-view-row' }, [viewportCard, roadPanel]);
   const controlsSlot = el('div', { class: 'pk-controls-slot' });
+  // While lines play, one `다음 ▶` plate lies over the buttons (as the touch screen of the original empties during a
+  // turn): there is always something below that answers, never a board of dead buttons.
+  const nextCover = el('div', { class: 'pk-next-cover', hidden: true }, [
+    nextPlate(() => callbacks.onDialogueAdvance?.()),
+  ]);
+  const controlsArea = el('div', { class: 'pk-controls-area' }, [controlsSlot, nextCover]);
+  let playingWanted = false;
+  let evtCurrent = null; // the event line on screen
+  /** Lines run by themselves (`playing`), or an event line (item found, badge…) waits to be read. */
+  function syncCover() {
+    const on = playingWanted || Boolean(evtCurrent && !evtCurrent.passive);
+    if (on) {
+      const board = controlsSlot.firstElementChild?.offsetHeight || 0;
+      nextCover.style.height = board ? `${Math.min(board, controlsSlot.clientHeight || board)}px` : '';
+    }
+    if (nextCover.hidden === !on) return;
+    if (on && controlsSlot.contains(document.activeElement)) document.activeElement.blur?.();
+    nextCover.hidden = !on;
+    controlsSlot.inert = on;
+  }
+  function setPlaying(on) {
+    playingWanted = Boolean(on);
+    syncCover();
+  }
 
   const root = el('div', { class: 'pk-root' }, [
     headerBar,
     quickStrip,
     guide,
     viewRow,
-    controlsSlot,
+    controlsArea,
   ]);
 
   if (host) {
@@ -697,7 +723,7 @@ export function createStageUI(host, callbacks = {}) {
     const others = root.getBoundingClientRect().height - stageH - ctrlH;
     const dialogueH = dialogueBox.offsetHeight;
     const free = Math.floor(viewH - top - others - bottomPad); // stage + buttons together
-    const naturalW = Math.min(480, viewRow.clientWidth || 480);
+    const naturalW = Math.min(CARD_MAX_W, viewRow.clientWidth || CARD_MAX_W);
     const naturalH = naturalW / 1.6;
     let minH = Math.min(naturalH, FIT_MIN_STAGE_H);
     // The bag of a battle gives up a row before the two HP windows start to cover the Pokémon.
@@ -757,8 +783,8 @@ export function createStageUI(host, callbacks = {}) {
     } catch { /* keep clientWidth */ }
     const wide = width >= SIDE_PANEL_MIN_WIDTH;
     root.classList.toggle('is-wide', wide);
-    // Room right of the 480px stage card, up to the host edge: 80px inside the 640px root + its margin.
-    const room = 72 + Math.max(0, (width - root.clientWidth) / 2);
+    // Room right of the stage card, up to the host edge: 20px inside the 640px root + its margin.
+    const room = (640 - CARD_MAX_W) / 2 - 8 + Math.max(0, (width - root.clientWidth) / 2);
     if (wide) root.style.setProperty('--pk-side-w', `${Math.floor(Math.max(132, Math.min(184, room)))}px`);
     else root.style.removeProperty('--pk-side-w');
   }
@@ -806,7 +832,10 @@ export function createStageUI(host, callbacks = {}) {
     return Math.max(READ_HOLD_MIN_MS, Math.min(READ_HOLD_MAX_MS, READ_HOLD_BASE_MS + len * READ_HOLD_PER_CHAR_MS));
   }
   function readHold(ms, token) {
-    if (ms <= 0 || isFastAnim()) return Promise.resolve(token === animToken);
+    if (ms <= 0 || isFastAnim() || hurry) {
+      hurry = false;
+      return Promise.resolve(token === animToken);
+    }
     return new Promise((resolve) => {
       let id = null;
       const done = () => {
@@ -826,9 +855,16 @@ export function createStageUI(host, callbacks = {}) {
       dialogueBox.classList.add('is-ready');
     });
   }
+  // A press during an animation (HP draining, a lunge) counts for the line it belongs to: its reading time is over.
+  let hurry = false;
+  let playToken = -1; // the battle lines being played
   /** True when a reading hold was waiting (and is now skipped). */
   function skipReadHold() {
-    if (!readHoldSkip) return false;
+    if (!readHoldSkip) {
+      if (playToken !== animToken) return false;
+      hurry = true;
+      return true;
+    }
     readHoldSkip();
     return true;
   }
@@ -836,7 +872,6 @@ export function createStageUI(host, callbacks = {}) {
 
   // --- Event lines (queued) and short alerts ---
   const evtQueue = [];
-  let evtCurrent = null;
   let evtTimer = null;
   function placeEvtLine() {
     evtLine.style.top = `${Math.round(stageEl.offsetHeight)}px`;
@@ -852,6 +887,7 @@ export function createStageUI(host, callbacks = {}) {
     evtItem.classList.remove('is-pop');
     cur?.resolve(true);
     pumpEvt();
+    syncCover();
   }
   function pumpEvt() {
     if (evtCurrent || !evtQueue.length || !root.isConnected) return;
@@ -880,6 +916,7 @@ export function createStageUI(host, callbacks = {}) {
       evtItem.hidden = true;
     }
     if (passive) evtTimer = setTimeout(finishEvt, evtQueue.length ? 300 : 900);
+    else syncCover();
   }
   /** Consumes a tap / key while an event line waits. True when the input belonged to it. */
   function advanceEvt() {
@@ -1904,16 +1941,17 @@ export function createStageUI(host, callbacks = {}) {
     locationKo,
     message,
     onAction = null,
+    view = null,
   } = {}) {
-    const picked = mapImage || image;
+    const picked = view ? '' : mapImage || image;
     const rel = picked ? String(picked).replace(/^\.?\//, '').replace(/^assets\//, '') : '';
     const apply = () => {
       cancelAnimations(); // after the fade-out snapshot (see showSpeaker)
       applyTownScene({
-        nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction,
+        nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction, view,
       });
     };
-    const key = `${rel}|${mapId || ''}|${nameKo || ''}`;
+    const key = `${view ? 'view' : rel}|${mapId || ''}|${nameKo || ''}`;
     const sameTown = key === lastTownKey;
     lastTownKey = key;
     if (stageMode() !== 'town') stageTransition(stageLayers(), apply);
@@ -1922,7 +1960,7 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   function applyTownScene({
-    nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction,
+    nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction, view,
   }) {
     setRoadTrainers([], { visible: false });
     stageEl.classList.remove('is-story', 'is-battle');
@@ -1942,6 +1980,8 @@ export function createStageUI(host, callbacks = {}) {
     setImgIfChanged(townArt, rel ? assetUrlFn(rel) : '');
     townArt.alt = rel ? `신오지방 타운맵${nameKo ? ` · 현재 위치 ${nameKo}` : ''}` : '';
     townMap.hidden = !rel;
+    townView.hidden = !view;
+    if (view && townView.firstChild !== view) townView.replaceChildren(view);
     if (rel && mapId) {
       const gender = (playerGender || playerGenderState) === 'female' ? 'female' : 'male';
       placeTownMarker(String(mapId), gender);
@@ -1950,7 +1990,7 @@ export function createStageUI(host, callbacks = {}) {
       townHere.hidden = true;
       townPlayer.hidden = true;
     }
-    if (!rel && !lastBg) setBackdrop(sceneNow());
+    if (!rel && !view && !lastBg) setBackdrop(sceneNow());
 
     townName.textContent = nameKo || '';
     townSub.textContent = subtitleKo || '';
@@ -2304,6 +2344,8 @@ export function createStageUI(host, callbacks = {}) {
    */
   async function playBattleEvents(db, battle, events = [], { onText } = {}) {
     const token = ++animToken;
+    playToken = token;
+    hurry = false;
     const list = Array.isArray(events) ? events : [];
     // Every line stays up long enough to read before the next one replaces it. A result line is held
     // in full after its animation; a lead line (move use, send-out, ball throw) counts the animation
@@ -2323,6 +2365,7 @@ export function createStageUI(host, callbacks = {}) {
       const ms = takeHold();
       if (ms > 0 && !(await readHold(ms, token))) return false;
       if (typeof onText === 'function') onText(txt);
+      hurry = false;
       const ok = await setDialogue(txt, { speaker, token });
       if (result) pendingHoldMs = readHoldMs(txt);
       else {
@@ -2534,8 +2577,10 @@ export function createStageUI(host, callbacks = {}) {
       const ms = takeHold();
       if (ms > 0 && !(await readHold(ms, token))) return false;
     }
-    if (token === animToken && battle) {
-      updateBattleState(db, battle);
+    if (token === animToken) {
+      playToken = -1;
+      hurry = false;
+      if (battle) updateBattleState(db, battle);
     }
     return token === animToken;
   }
@@ -2559,6 +2604,8 @@ export function createStageUI(host, callbacks = {}) {
     stageEl,
     controlsSlot,
     fitNow: syncFit,
+    /** Lines are playing: the `다음 ▶` plate covers the buttons until this is called with false. */
+    setPlaying,
     updateHeader,
     setBackdrop: (opts) => setBackdrop(sceneNow(opts)),
     showSpeaker,

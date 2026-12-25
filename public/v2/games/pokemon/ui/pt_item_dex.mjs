@@ -3,6 +3,7 @@
 
 import { allDexItems, itemSources } from '../engine/item_sources.mjs';
 import { machineCount } from '../engine/machines.mjs';
+import { veilHidden } from '../engine/story.mjs';
 import { CATEGORY_KO, el, fluidSprite, formatMoney, isHmUnlocked, getRules, itemImg, itemMatches, scrollChildIntoView } from './menu_kit.mjs';
 import { POCKETS, discIcon } from './pt_bag.mjs';
 import { ptType } from './pt_kit.mjs';
@@ -91,7 +92,7 @@ export function createItemDex(db, regionState, { card, fact, cursor }) {
     const item = items.find((it) => it.slug === memory.slug);
     if (!item) return;
     const { move } = item;
-    const sources = itemSources(db, item.slug);
+    const sources = veilHidden(db, regionState, itemSources(db, item.slug));
     const strong = (text) => [el('strong', { text })];
     const price = (n) => (n > 0 ? formatMoney(n) : '-');
     const facts = item.pocket === 'tms' ? [

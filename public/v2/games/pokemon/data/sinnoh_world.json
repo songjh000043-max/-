@@ -2257,8 +2257,7 @@
     "direction": "east",
     "kind": "dungeon",
     "unlock": {
-     "requireCurrentCleared": true,
-     "requireStageCleared": "ch05_wayward_cave"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -2282,6 +2281,7 @@
     "labelKo": "미혹의동굴",
     "direction": "north",
     "kind": "dungeon",
+    "hidden": true,
     "unlock": null
    }
   ],
@@ -8684,7 +8684,8 @@
      "pg_rowan_lab"
     ]
    },
-   "via": "ch11_snowpoint_gym"
+   "via": "ch11_snowpoint_gym",
+   "early": true
   },
   {
    "stageId": "pg_stark_mountain",
@@ -8699,7 +8700,8 @@
     ]
    },
    "hideLocked": true,
-   "firstVia": "bz_route_227"
+   "firstVia": "bz_route_227",
+   "early": true
   },
   {
    "stageId": "pg_galactic_saturn",
@@ -8715,7 +8717,8 @@
    },
    "hideLocked": true,
    "from": "ch06_veilstone_gym",
-   "placeKo": "갤럭시단 본부"
+   "placeKo": "갤럭시단 본부",
+   "early": true
   },
   {
    "stageId": "pg_cynthia_rematch",
@@ -8729,7 +8732,8 @@
      "pg_fight_area"
     ]
    },
-   "hideLocked": true
+   "hideLocked": true,
+   "early": true
   },
   {
    "stageId": "pg_oak_eterna",

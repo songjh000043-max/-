@@ -13,10 +13,11 @@ test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) =
     const lines = (key, rs = {}) => habitatLines(db, rs, key);
     const active = lines(481, { championCleared: true, roamers: { 481: {} } });
     const caught = lines(481, { pokedexCaught: ['481'] });
+    const found = lines(443, { foundPlaces: ['ch05_wayward_cave'] });
     const dex = Object.fromEntries(Object.keys(pokedex.species).map(key => [key, lines(key)]));
-    return { dex, active, caught };
+    return { dex, active, caught, found };
   });
-  const { dex, active, caught } = result;
+  const { dex, active, caught, found } = result;
   expect(Object.keys(dex)).toHaveLength(454);
   for (const rows of Object.values(dex)) {
     expect(rows.length).toBeGreaterThan(0);
@@ -33,7 +34,8 @@ test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) =
   expect(dex[58].slice(0, 2)).toEqual(['야생 · 201번도로 (Lv.2)', '야생 · 202번도로 (Lv.2)']);
   expect(dex[24]).toContain('사파리 · 대습초원 모든 구역 (Lv.28~30)');
   for (const [key, line] of [[12, '진화 · 단데기 (Lv.10 이상)'], [205, '진화 · 피콘 (Lv.31 이상)'], [59, '진화 · 가디 (불꽃의돌 사용)']]) expect(dex[key].filter((row) => !row.startsWith('알'))).toEqual([line]);
-  expect(dex[443][0]).toBe('야생 · 미혹의동굴 (Lv.17~20)');
+  expect(dex[443][0]).toBe('야생 · 206번도로에 숨은 동굴 (Lv.17~20)'); // named once the player has found it
+  expect(found[0]).toBe('야생 · 미혹의동굴 (Lv.17~20)');
   expect(dex[443].join('\n')).toContain('한바이트 암컷');
   expect(dex[444]).toContain('진화 · 딥상어동 (Lv.24 이상)');
   expect(Object.keys(dex).filter(key => dex[key].join('').includes('미발견'))).toEqual([]);

@@ -288,7 +288,8 @@ function sideKo(sideName) {
 /** `'반바지꼬마 용태'` (title + personal name) of a trainer, `'상대'` when there is none. */
 export function trainerLabel(t, fallback = '상대') {
   if (!t) return fallback;
-  return t.titleKo ? `${t.titleKo} ${t.nameKo || ''}`.trim() : (t.nameKo || fallback);
+  // `무쇠체육관 관장 · 바위`: what follows the dot is for the VS cut-in, never part of a name.
+  return t.titleKo ? `${t.titleKo.split(' · ')[0]} ${t.nameKo || ''}`.trim() : (t.nameKo || fallback);
 }
 
 /** Lines that mean a move came to nothing (Stomping Tantrum looks back at them). */

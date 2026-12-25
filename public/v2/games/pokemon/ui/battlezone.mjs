@@ -196,10 +196,11 @@ export function createBattlezoneFeature(ctx) {
 
   function openStone() {
     const rs = ctx.rs();
-    const lead = getLegendLeads(db, ctx.world(), rs, ctx.devOn()).find((l) => l.stageId === 'pg_shaymin');
+    const lead = getLegendLeads(db, ctx.world(), rs, ctx.devOn()).find((l) => l.stageId === 'pg_shaymin' && !l.quiet);
+    const quiet = !lead && !rs.completedStages?.includes('pg_shaymin');
     const open = lead?.state === 'open';
     const line = open ? '하얀 바위가 은은하게 빛난다. 이름을 적을 수 있을 것 같다.'
-      : lead ? '아무것도 적혀 있지 않은 하얀 바위다.'
+      : lead || quiet ? '아무것도 적혀 있지 않은 하얀 바위다.'
         : '하얀 바위 둘레에 작은 꽃이 피어 있다. 꽃의 낙원이 떠오른다.';
     const shell = house(rs, { name: 'white-stone', title: '하얀 바위', subtitle: '224번도로', line, size: 'pk-modal-sm' }, ['', '하얀 바위']);
     if (open) {

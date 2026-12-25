@@ -1,4 +1,4 @@
-import { roamersOf, STARTER_SLUGS } from '../engine/story.mjs';
+import { roamersOf, STARTER_SLUGS, veilHidden } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
@@ -184,7 +184,7 @@ export function habitatLines(db, regionState, key) {
   key = String(key);
   if (!db.pokedex.species[key]) return [];
   if (!indexes.has(db)) indexes.set(db, buildIndex(db));
-  const result = [...indexes.get(db).get(key)];
+  const result = veilHidden(db, regionState, [...indexes.get(db).get(key)]);
   for (const stage of db.story.stages) {
     const roamer = roamersOf(stage).find((r) => r.key === key);
     if (!roamer) continue;

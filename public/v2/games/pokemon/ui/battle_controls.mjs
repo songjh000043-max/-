@@ -56,7 +56,7 @@ function calcEffectiveness(db, moveType, enemyTypes) {
 /** Micro badge for a damaging move vs the current target: full word + a short form for narrow panes. */
 function effectivenessBadge(mult) {
   if (!Number.isFinite(mult) || mult === 1) return null;
-  if (mult === 0) return { text: '무효', short: '0×', cls: 'pk-eff-immune', label: '효과 없음 (0배)' };
+  if (mult === 0) return { text: '효과 없음', short: '0×', cls: 'pk-eff-immune', label: '효과 없음 (0배)' };
   if (mult >= 2) {
     const n = mult >= 4 ? 4 : 2;
     return { text: '효과 굉장', short: `${n}×`, cls: 'pk-eff-super', label: `효과가 굉장함 (${n}배)` };
@@ -64,7 +64,7 @@ function effectivenessBadge(mult) {
   if (mult > 0 && mult < 1) {
     const quarter = mult <= 0.25;
     return {
-      text: '별로',
+      text: '효과 별로',
       short: quarter ? '¼' : '½',
       cls: 'pk-eff-resist',
       label: `효과가 별로 (${quarter ? '0.25' : '0.5'}배)`,
@@ -197,13 +197,20 @@ function centerButton(ctx, extraClass = '') {
   }, ['포켓몬센터']);
 }
 
-/** Story lines advance by clicking the dialogue box itself: no bottom buttons (dev strip only). */
+/** Story lines: a tap on the talk window or on the plate below it goes on. */
 function renderDialogueControls(ctx) {
-  const devRow = renderDevRow(ctx);
   // Road story lines keep the road's open gates below (back to the last town / road).
   const gates = Array.isArray(ctx.gates) && ctx.gates.length ? renderGateSection(ctx) : null;
-  if (gates || ctx.onLeaveGym) return el('div', { class: 'pk-ctrl-panel pk-ctrl-dialogue-gates' }, [gates, gymExit(ctx), devRow]);
-  return devRow ? el('div', { class: 'pk-ctrl-panel pk-ctrl-devonly' }, [devRow]) : null;
+  return el('div', { class: `pk-ctrl-panel pk-ctrl-dialogue${gates || ctx.onLeaveGym ? ' pk-ctrl-dialogue-gates' : ''}` }, [
+    nextPlate(ctx.onAdvance), gates, gymExit(ctx), renderDevRow(ctx),
+  ]);
+}
+
+/** The one button under a line: it does what a tap on the talk window does. */
+export function nextPlate(onClick) {
+  return el('button', {
+    type: 'button', class: 'pk-next-plate', dataset: { pkAction: 'advance' }, onClick: () => onClick?.(),
+  }, [el('strong', {}, ['다음']), el('span', { class: 'pk-next-mark', 'aria-hidden': 'true' })]);
 }
 
 /** A moment the player must act on: start a boss battle / move on to the next area. */
@@ -542,10 +549,9 @@ export function itemChips(c, { label = '이 도로의 도구', recent = 0 } = {}
 function roadMainAction(ctx) {
   const na = ctx.nextAction && typeof ctx.nextAction === 'object' ? ctx.nextAction : null;
   if (na?.opensBattle === 'trainer') {
-    const name = na.trainer?.fullNameKo || na.trainer?.nameKo || '트레이너';
     const idx = Math.max(0, Math.floor(Number(na.trainerIdx) || 0));
     const total = Math.max(idx + 1, idx + Math.floor(Number(na.trainersLeft) || 0));
-    return { opens: 'trainer', label: '트레이너와 승부', sub: `${name} · 트레이너 ${idx + 1}/${total}` };
+    return { opens: 'trainer', label: '트레이너와 승부', sub: `${na.trainer?.nameKo || '트레이너'} · ${idx + 1}/${total}` };
   }
   return { opens: 'wild', label: '모험하기', sub: '' };
 }
@@ -928,7 +934,7 @@ export function renderControls(slot, ctx = {}) {
   // Lines were being tapped on: the buttons that take the place of "next" (a choice, battle commands,
   // a town's places) must not be pressed by a tap that was meant for the line.
   watchTaps(slot);
-  if (node && TAP_THROUGH_FROM.has(prevKey) && !TAP_THROUGH_FROM.has(key)) armTapGuard(slot);
+  if (node && (TAP_THROUGH_FROM.has(prevKey) || slot.inert) && !TAP_THROUGH_FROM.has(key)) armTapGuard(slot);
   if (slot.pkCtlFade) {
     try { slot.pkCtlFade.finish(); } catch { /* gone */ }
     slot.pkCtlFade = null;
@@ -940,8 +946,10 @@ export function renderControls(slot, ctx = {}) {
     if (node) slot.replaceChildren(node);
     else slot.replaceChildren();
   });
+  // Only what lies on the board eases in: the board itself stays, or the page shines through for a moment.
   if (fade && typeof node.animate === 'function') {
-    slot.pkCtlFade = node.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+    const parts = [...node.children].map((part) => part.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }));
+    slot.pkCtlFade = { finish: () => parts.forEach((part) => part.finish()) };
   }
 }
 

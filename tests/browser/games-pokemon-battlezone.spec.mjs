@@ -223,7 +223,7 @@ test('이야기 안내와 스피드 모드는 새 도로로 끌려가지 않는�
 test('쉐이미·마나피 소문은 새 도로와 지도 칸이 같아도 서로 가리지 않는다', () => {
   for (const [lead, road, mapId] of [['pg_shaymin', 'bz_route_224', 'ROUTE_224'], ['pg_manaphy', 'bz_route_230', 'ROUTE_230']]) {
     expect([w.stageToMapId[lead], w.stageToMapId[road]]).toEqual([mapId, mapId]);
-    const rs = start(road, { bag: { 'oaks-letter': 1 }, completedStages: [...upToChampion, 'pg_fight_area', road] });
+    const rs = start(road, { bag: { 'oaks-letter': 1 }, completedStages: [...upToChampion, 'pg_fight_area', 'pg_cynthia_rematch', road] });
     const find = () => story.getLegendLeads(db, w, rs).find((l) => l.stageId === lead);
     expect(find()).toMatchObject({ mapId, state: 'open' });
     expect(story.travelToLead(db, w, rs, lead).ok).toBe(true);
@@ -234,7 +234,7 @@ test('쉐이미·마나피 소문은 새 도로와 지도 칸이 같아도 서�
     expect(rs.completedStages).toContain(road);
   }
   // 도로를 클리어해도 소문이 사라지지 않고, 소문을 마쳐도 도로가 클리어되지 않는다.
-  const rs = start('pg_shaymin', { completedStages: [...upToChampion, 'pg_fight_area', 'pg_shaymin'] });
+  const rs = start('pg_shaymin', { completedStages: [...upToChampion, 'pg_fight_area', 'pg_cynthia_rematch', 'pg_shaymin'] });
   expect(story.travelThroughGate(db, w, rs, 'bz_route_224').ok).toBe(true);
   expect(story.getStageProgressSummary(db, rs)).toMatchObject({ phase: 'dialogue', road: true });
 });
@@ -470,7 +470,7 @@ test('화면: 파이트에리어의 배틀프런티어 버튼, 북쪽 길로 서
 test('화면: 타운맵은 배틀존 마을을 칠하고, 소문 표시와 공중날기가 함께 된다', async ({ page }) => {
   const { errors, visit, region, shot } = await boot(page);
   await visit('bz_route_224', { visitedFlyIds: ['FIGHT_AREA', 'SURVIVAL_AREA', 'RESORT_AREA'], bag: { 'oaks-letter': 1 },
-    completedStages: [...upToChampion, 'pg_fight_area', 'bz_route_224', 'bz_survival_area', 'bz_resort_area'] });
+    completedStages: [...upToChampion, 'pg_fight_area', 'pg_cynthia_rematch', 'bz_route_224', 'bz_survival_area', 'bz_resort_area'] });
   const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
   const zone = (id) => modal(page, 'town-map').locator(`[data-pk-map-zone="${id}"]`);
   await openMap();
@@ -487,7 +487,7 @@ test('화면: 타운맵은 배틀존 마을을 칠하고, 소문 표시와 공�
   await facility(page, 'white_stone').click();
   await page.locator('[data-pk-bz="stone-go"]').click();
   await expect.poll(async () => (await region()).stageId).toBe('pg_shaymin');
-  await visit('bz_route_224', { completedStages: [...upToChampion, 'pg_fight_area', 'bz_route_224'] });
+  await visit('bz_route_224', { completedStages: [...upToChampion, 'pg_fight_area', 'pg_cynthia_rematch', 'bz_route_224'] });
   await facility(page, 'white_stone').click();
   await expect(page.locator('[data-pk-bz="stone-lock"]')).toContainText('초대');
   await expect(page.locator('[data-pk-bz="stone-go"]')).toHaveCount(0);
