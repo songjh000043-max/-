@@ -67,6 +67,14 @@ const FIT_NARROW_W = 440; // the talk window has its narrow look up to this stag
 const FIT_BATTLE_STAGE_H = 170; // below this the HP windows cover the Pokémon of a battle
 const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
 const CARD_MAX_W = 600; // widest stage card (style.css, `--pk-card-full`)
+// Side layout: in a wide, low window (a laptop) the buttons stand beside the stage, so the picture is not what pays for them.
+const SIDE_GAP = 8; // between the stage and the buttons (style.css, `.is-side`)
+const SIDE_CTRL_MIN = 304;
+const SIDE_CTRL_MAX = 376;
+const SIDE_TALK_H = 88; // the talk window under the stage
+const SIDE_BOARD_H = 204; // what the buttons take when they are under the stage, with the gap
+const SIDE_GAIN = 1.15; // beside only when the picture gets this much wider…
+const SIDE_KEEP = 1.05; // …and back only when it no longer does (no flicker at the edge)
 const SIDE_PANEL_MIN_WIDTH = 880; // host width from which the met-trainer panel sits beside the stage
 
 const DEFAULT_BG = 'bg/plain_day.png';
@@ -685,6 +693,39 @@ export function createStageUI(host, callbacks = {}) {
     }
     return tail;
   }
+  let hostWidth = 0;
+  /** `left` = height under the header lines. Only fixed sizes count, so road / town / battle always share one layout. */
+  function syncSide(left) {
+    const card = (h) => Math.min(CARD_MAX_W, Math.max(FIT_MIN_STAGE_H, h) * 1.6);
+    const under = card(left - SIDE_TALK_H - SIDE_BOARD_H);
+    const beside = Math.min(card(left - SIDE_TALK_H), hostWidth - SIDE_GAP - SIDE_CTRL_MIN);
+    const on = beside > under * (root.classList.contains('is-side') ? SIDE_KEEP : SIDE_GAIN);
+    root.classList.toggle('is-side', on);
+    if (!on) root.style.removeProperty('--pk-ctrl-w');
+    return on;
+  }
+  function setCardMax(px) {
+    const next = px ? `${px}px` : '';
+    if (root.style.getPropertyValue('--pk-card-max') === next) return;
+    if (next) root.style.setProperty('--pk-card-max', next);
+    else root.style.removeProperty('--pk-card-max');
+  }
+  function fitSide(left) {
+    root.classList.remove('is-short');
+    root.classList.add('is-fit');
+    const under = viewportCard.getBoundingClientRect().height - stageEl.getBoundingClientRect().height;
+    const cardW = Math.floor(Math.min(CARD_MAX_W, hostWidth - SIDE_GAP - SIDE_CTRL_MIN, Math.max(FIT_MIN_STAGE_H, left - under) * 1.6));
+    const ctrlW = Math.floor(Math.max(SIDE_CTRL_MIN, Math.min(SIDE_CTRL_MAX, hostWidth - SIDE_GAP - cardW)));
+    setCardMax(cardW);
+    root.style.setProperty('--pk-ctrl-w', `${ctrlW}px`);
+    // As tall as the picture and its talk window; a longer board may go down to the end of the page, then it scrolls inside.
+    const cap = `${Math.max(FIT_MIN_CTRL_H, left)}px`;
+    if (controlsSlot.style.minHeight) controlsSlot.style.minHeight = '';
+    if (controlsSlot.style.maxHeight !== cap) controlsSlot.style.maxHeight = cap;
+    controlsSlot.classList.toggle('is-scroll', controlsSlot.scrollHeight > left + 1);
+    if (evtCurrent) placeEvtLine();
+    syncCover();
+  }
   function syncFit() {
     fitFrame = 0;
     if (!root.isConnected) return;
@@ -707,6 +748,12 @@ export function createStageUI(host, callbacks = {}) {
       top = root.getBoundingClientRect().top + (win?.scrollY || 0);
     }
     if (!viewH) return;
+    const head = viewRow.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    const left = Math.floor(viewH - top - head - bottomPad);
+    if (syncSide(left)) {
+      fitSide(left);
+      return;
+    }
     const bagList = controlsSlot.querySelector('.pk-bag-list');
     const bagAt = bagList?.scrollTop || 0;
     root.classList.remove('is-short');
@@ -742,19 +789,13 @@ export function createStageUI(host, callbacks = {}) {
       room = Math.max(minH, Math.min(room, free - ctrlFull));
     }
     let capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
-    const setCap = () => {
-      const next = capW ? `${capW}px` : '';
-      if (root.style.getPropertyValue('--pk-card-max') === next) return;
-      if (next) root.style.setProperty('--pk-card-max', next);
-      else root.style.removeProperty('--pk-card-max');
-    };
-    setCap();
+    setCardMax(capW);
     // Past the narrow width the talk window is taller than the one just measured: stay narrow when that no longer fits.
     if ((capW || naturalW) > FIT_NARROW_W && dialogueBox.offsetHeight > dialogueH) {
       const grown = dialogueBox.offsetHeight - dialogueH;
       if ((capW ? capW / 1.6 : naturalH) + grown > Math.max(minH, room)) {
         capW = FIT_NARROW_W;
-        setCap();
+        setCardMax(capW);
       }
     }
     root.classList.toggle('is-fit', Boolean(capW));
@@ -781,6 +822,7 @@ export function createStageUI(host, callbacks = {}) {
       const cs = globalThis.getComputedStyle?.(box);
       if (cs) width -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
     } catch { /* keep clientWidth */ }
+    hostWidth = width;
     const wide = width >= SIDE_PANEL_MIN_WIDTH;
     root.classList.toggle('is-wide', wide);
     // Room right of the stage card, up to the host edge: 20px inside the 640px root + its margin.

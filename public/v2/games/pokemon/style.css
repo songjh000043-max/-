@@ -654,7 +654,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
   display: grid;
   align-items: center;
   overflow: hidden;
-  background: rgba(8, 10, 15, 0.86);
+  background: #10131b;
   cursor: pointer;
   transition: opacity 160ms ease;
 }
@@ -2631,12 +2631,49 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-controls-area { position: relative; display: grid; width: 100%; max-width: var(--pk-card-full); min-width: 0; margin: 0 auto; }
 .game-host[data-game="pokemon"] .pk-next-cover { position: absolute; inset: 0 0 auto; z-index: 2; display: grid; min-height: 64px; padding: 6px; border: 2px solid #292929; background: #414152; }
 .game-host[data-game="pokemon"] .pk-next-cover[hidden] { display: none; }
+/* Side layout (stage.mjs `syncSide`): a wide, low window. The buttons are a second screen beside the picture, as tall as it. */
+.game-host[data-game="pokemon"] .pk-root.is-side { grid-template-columns: minmax(0, 1fr) var(--pk-ctrl-w, 340px); column-gap: 8px; max-width: calc(var(--pk-card-max, var(--pk-card-full)) + 8px + var(--pk-ctrl-w, 340px)); }
+.game-host[data-game="pokemon"] .pk-root.is-side > * { grid-column: 1 / -1; }
+.game-host[data-game="pokemon"] .pk-root.is-side > .pk-view-row { grid-column: 1; align-self: start; }
+.game-host[data-game="pokemon"] .pk-root.is-side > .pk-controls-area { grid-column: 2; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-controls-slot { display: grid; min-height: 0; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-controls-slot > * { height: 100%; min-height: min-content; box-sizing: border-box; }
+/* Rows share the height, each only as tall as a plate still looks like one (`--row-max` × its lines). */
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel:not(.pk-ctrl-battle, .pk-ctrl-dialogue) { --row-max: 136px; display: flex; flex-direction: column; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel:not(.pk-ctrl-battle, .pk-ctrl-dialogue) > * { flex: 1 0 auto; max-height: var(--row-max); }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel > :is(.pk-hub-row:is([data-pk-cols="5"], [data-pk-cols="6"]), .pk-gates:has(> :nth-child(4)), .pk-sfr-zones, .pk-sfr-spots) { --row-max: 278px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel > .pk-gates:has(> :nth-child(7)) { --row-max: 420px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-panel > :is(.pk-dev-row, .pk-ctrl-hint, .pk-sfr-stat) { flex: none; max-height: none; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-dialogue { grid-template-rows: minmax(64px, 1fr); }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-next-cover { min-height: 0; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-next-plate { --r: 54px; --band: 10px; font-size: 18px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-controls-slot :is(.pk-hub-btn, .pk-cta-stack) strong { font-size: 15px; }
+/* The four commands as on the touch screen of the original: a wide one to fight, three under it. */
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle > :is(.pk-dev-stack, .pk-subctrl) { height: 100%; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-dev-stack { grid-template-rows: minmax(0, 1fr) auto; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad { grid-template: "f f f" minmax(0, 3fr) "b r m" minmax(0, 2fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); height: 100%; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad > .pk-cmd-fight { grid-area: f; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad > .pk-cmd-bag { grid-area: b; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad > .pk-cmd-run { grid-area: r; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad > .pk-cmd-mon { grid-area: m; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad > .pk-cmd-fight strong { font-size: 24px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad > .pk-cmd-fight small { font-size: 14px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-cmd-pad > .pk-cmd-btn { padding-inline: 6px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-subctrl { grid-template-rows: auto minmax(0, 1fr); }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-subctrl[data-pk-battle-ask] { grid-template-rows: minmax(0, 1fr) auto; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-ask-pad { grid-template-columns: minmax(0, 1fr); }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-moves-grid { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-move-btn { align-content: center; gap: 12px; padding: 8px 12px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-move-name { font-size: 17px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-move-meta { font-size: 14px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-bag-frame { display: grid; min-height: 0; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-bag-list { height: 0; min-height: 100%; }
 /* A quiet plate with the ball of the original's touch screen on it: something to press, but never louder than the picture. */
 .game-host[data-game="pokemon"] :is(.pk-next-cover, .pk-ctrl-dialogue) > .pk-next-plate, .game-host[data-game="pokemon"] :is(.pk-next-cover, .pk-ctrl-dialogue) > .pk-next-plate:hover {
   --f: #54687a; --h: #7f94a4; --d: #38485a; --b: #60768a;
   display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 48px; margin: 0; padding: 4px 10px;
   border: 2px solid #292929; border-radius: 2px; box-shadow: inset 2px 2px 0 var(--h), inset -2px -2px 0 var(--d);
-  background: radial-gradient(circle at center, var(--f) 0 25px, var(--b) 26px 31px, transparent 32px), linear-gradient(var(--b), var(--b)) center / 100% 6px no-repeat, var(--f);
+  background: radial-gradient(circle at center, var(--f) 0 var(--r, 25px), var(--b) calc(var(--r, 25px) + 1px) calc(var(--r, 25px) + var(--band, 6px)), transparent calc(var(--r, 25px) + var(--band, 6px) + 1px)), linear-gradient(var(--b), var(--b)) center / 100% var(--band, 6px) no-repeat, var(--f);
   color: #fff; font: inherit; font-size: 16px; line-height: 1.3; text-shadow: 1px 1px 0 #283848; cursor: pointer; opacity: 1; touch-action: manipulation;
 }
 .game-host[data-game="pokemon"] :is(.pk-next-cover, .pk-ctrl-dialogue) > .pk-next-plate:active { box-shadow: inset 2px 2px 0 var(--d), inset -2px -2px 0 var(--h); }
