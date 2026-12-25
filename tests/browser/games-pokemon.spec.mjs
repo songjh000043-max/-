@@ -2,6 +2,13 @@ import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const URL = `http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/`;
 const faviconUrl = new globalThis.URL('/favicon.ico', URL).href;
 const test = base.extend({
@@ -1673,7 +1680,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await expect(page.locator('[data-pk-gate]')).toHaveCount(4);
   const canalaveGate = page.locator('[data-pk-gate="ch09_route_218_canalave"]');
   await expect(canalaveGate).toBeDisabled();
-  await expect(canalaveGate).toContainText('파도타기를 얻으면 건널 수 있어요');
+  await expect(canalaveGate).toHaveAccessibleName(/파도타기를 얻으면 건널 수 있어요/);
   await snap(page, '02_town_jubilife_gates.png');
 
   const jubilifeMap = await assertTownMap('JUBILIFE_CITY');
@@ -1786,7 +1793,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     ['ch06_solaceon_town', 'daycare', 'daycare', '키우미집'],
   ]) {
     await visit(stage);
-    await facility(id).click();
+    await openPlace(page, id);
     const current = modal(panel);
     await expect(current).toContainText(title);
     await assertNoBrokenImages(page, title);
@@ -1825,7 +1832,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
       await gate.click();
       await expect.poll(async () => Boolean((await region()).daycare.egg)).toBe(true);
       await visit(stage);
-      await facility(id).click();
+      await openPlace(page, id);
       await current.locator('[data-pk-dc="egg-take"]').click();
       await expect.poll(async () => (await region()).party.some(mon => mon.isEgg)).toBe(true);
       await current.locator('[data-pk-dc="withdraw"]').first().click();
