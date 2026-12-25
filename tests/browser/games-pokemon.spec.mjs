@@ -308,11 +308,12 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await studyCards(page, 1);
   await enableGameAndOpen(page);
 
-  // 1. Region Hub: Sinnoh playable + 8 others greyed '준비중'
+  // 1. Region Hub: Sinnoh & Johto playable + 7 others greyed '준비중'
   const hub = page.locator('.pk-modal-backdrop[data-pk-modal="region-hub"]');
   await expect(hub).toBeVisible();
   await expect(hub).toContainText('신오지방');
-  await expect(hub.getByRole('button', { name: '준비 중' })).toHaveCount(8);
+  await expect(hub.getByRole('button', { name: '준비 중' })).toHaveCount(7);
+  await expect(hub).toContainText('성도지방');
   await assertNoBrokenImages(page, 'region-hub');
 
   // Enter Sinnoh -> Rowan intro
