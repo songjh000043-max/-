@@ -18,6 +18,8 @@ async function openPlace(page, id) {
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'abilities', 'rules', 'world', 'story'].map((k) => [k, json({ world: 'sinnoh_world', story: 'sinnoh_story' }[k] || k)]));
+// 성도 Wave 1: 규토리 7종은 도구 도감의 분류만 `berries`다. 맛이 없고, 가방이 아니라 규토리케이스에만 들어간다.
+const BERRIES = Object.values(db.items).filter((i) => i.pocket === 'berries' && !i.slug.endsWith('-apricorn'));
 const save = (party = [], extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { party, bag: { 'poffin-case': 1 }, ...extra });
 const mon = (key, level = 20, extra = {}) => Object.assign(createMon(db, key, level), extra);
 const berry = (flavors, smoothness = 25) => ({ numbers: { flavors: Object.fromEntries(F.FLAVORS.map((k, i) => [k, flavors[i]])), smoothness } });
@@ -46,7 +48,7 @@ test('굽기는 원작 식 그대로다: 옆 맛에 약해지고, 빠를수록 �
   expect(F.cookPoffin(berry([10, 0, 0, 0, 0], 10)).smooth).toBe(15); // 매끄러움은 15 아래로 내려가지 않는다
   expect(F.POFFIN_KO).toHaveLength(29);
   expect(new Set(F.POFFIN_KO).size).toBe(29);
-  for (const item of Object.values(db.items).filter((i) => i.pocket === 'berries')) {
+  for (const item of BERRIES) {
     expect(Object.keys(item.numbers.flavors), item.slug).toEqual([...F.FLAVORS]);
     expect(item.numbers.smoothness, item.slug).toBeGreaterThan(0);
   }
@@ -256,7 +258,7 @@ async function fits(page) {
   expect(bad).toEqual([]);
 }
 
-const berries = Object.fromEntries(Object.values(db.items).filter((i) => i.pocket === 'berries').map((i) => [i.slug, 3]));
+const berries = Object.fromEntries(BERRIES.map((i) => [i.slug, 3]));
 
 for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
   test(`클럽에서 케이스를 받아 포핀을 굽고 빈티나에게 먹인다 (${width})`, async ({ page }) => {

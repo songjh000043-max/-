@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) => {
+test('신오 획득처 483종과 계정별 떠돌이 상태', async ({ page }) => {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   const result = await page.evaluate(async () => {
     const root = '/v2/games/pokemon/';
@@ -18,7 +18,7 @@ test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) =
     return { dex, active, caught, found };
   });
   const { dex, active, caught, found } = result;
-  expect(Object.keys(dex)).toHaveLength(454);
+  expect(Object.keys(dex)).toHaveLength(483); // 454 + 성도 Wave 1의 29종: 신오에는 사는 곳이 없어 사는 지방을 알린다
   for (const rows of Object.values(dex)) {
     expect(rows.length).toBeGreaterThan(0);
     expect(new Set(rows).size).toBe(rows.length);
@@ -46,7 +46,8 @@ test('신오 획득처 454종과 계정별 떠돌이 상태', async ({ page }) =
   expect(dex[194]).toContain('사파리 · 대습초원 모든 구역 (Lv.26~30)');
   expect(dex[214]).toContain('달콤한꿀 나무 · 신오 21곳 (Lv.5~15)');
   expect(dex[446]).toContain('달콤한꿀 나무 · 21곳 중 4그루에서만 아주 드물게 (Lv.5~15)');
-  for (const key of [144, 145, 146]) expect(dex[key]).toEqual(['관동지방에서 만날 수 있다']);
+  for (const key of [144, 145, 146, 150, 151]) expect(dex[key]).toEqual(['관동지방에서 만날 수 있다']);
+  for (const key of [1, 9, 152, 160, 243, 244, 245, 249, 250, 251, 328, 330]) expect(dex[key]).toEqual(['성도지방에서 만날 수 있다']);
   for (const key of [377, 378, 379]) expect(dex[key]).toEqual(['호연지방에서 만날 수 있다']);
   expect(active[0]).toContain('출현 중');
   expect(caught[0]).toContain('포획 완료');

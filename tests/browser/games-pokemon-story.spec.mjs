@@ -256,9 +256,10 @@ test('다른 지방으로 떠난 전설: 없어진 장소의 저장도 안전하
   expect(fight('399', 'pg_regirock')?.stageId).toBe('pg_snowpoint_temple');
 });
 
-test('레지기가스와 시작의 방은 다른 지방 전설 6종 없이 열린다', () => {
+test('레지기가스와 시작의 방은 다른 지방의 종(전설 6종 포함) 없이 열린다', () => {
   const LEGENDS = Object.keys(db.pokedex.otherRegionKo);
-  expect(LEGENDS).toEqual(['144', '145', '146', '377', '378', '379']);
+  expect(LEGENDS).toEqual(expect.arrayContaining(['144', '145', '146', '377', '378', '379']));
+  expect(LEGENDS).toHaveLength(35); // 전설 6 + 성도 Wave 1의 29종
   const pieces = ['regi-ice-piece', 'regi-steel-piece', 'regi-rock-piece'];
   const at = (stageId, bag, extra = {}) => normalizeRegionState({ started: true, storyRev: STORY_REV, stageId, party: party(), bag, championCleared: true,
     completedStages: [...new Set([...upTo('pg_cynthia_rematch'), 'pg_snowpoint_temple'])], stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true }, ...extra });

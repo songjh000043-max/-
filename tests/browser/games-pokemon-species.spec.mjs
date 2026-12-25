@@ -32,13 +32,16 @@ const LEGENDS = '프리져 썬더 파이어 레지락 레지아이스 레지스�
 const FOSSIL = '암나이트 암스타 투구 투구푸스 프테라 릴링 릴리요 아노딥스 아말도'.split(' ');
 const DUAL = `캐터피 단데기 버터플 뿔충이 딱충이 독침붕 아보 아보크 모래두지 고지 식스테일 나인테일 가디 윈디 피콘 쏘콘 단단지 깜지곰 링곰 연꽃몬 로토스 로파파 도토링 잎새코 다탱구
   깜까미 입치트 쟝고 세비퍼 루나톤 솔록`.split(/\s+/);
-const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL, ...DUAL];
+// 성도 Wave 1: 관동·성도 스타팅 계열, 뮤츠·뮤, 성도 전설 6종, 톱치 계열. 신오에서는 얻을 수 없다(games-pokemon-johto-data.spec.mjs).
+const JOHTO = `이상해씨 이상해풀 이상해꽃 파이리 리자드 리자몽 꼬부기 어니부기 거북왕 뮤츠 뮤 치코리타 베이리프 메가니움 브케인 마그케인 블레이범 리아코 엘리게이 장크로다일
+  라이코 앤테이 스이쿤 루기아 칠색조 세레비 톱치 비브라바 플라이곤`.split(/\s+/);
+const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL, ...DUAL, ...JOHTO];
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
 test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
   expect([NEW.length, RADAR.length]).toEqual([70, 93]);
   expect(ADDED.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(454);
+  expect(Object.keys(species)).toHaveLength(483); // 454 + 성도 Wave 1의 29종(새 레코드 26, trainerSpecies에서 승격 3)
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   // Only some species hold something in the wild or have a Platinum tutor move.
   const OWN = ['heldItems', 'ptTutor', 'eggMoves'];
@@ -597,7 +600,7 @@ test('화면: 새 종의 앞·뒤·아이콘이 모두 그려지고 전국도감
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(445); // 다른 모습은 한 줄 안의 '모습' 칸에 모인다
+  expect(out.rows).toBe(474); // 445 + 성도 Wave 1의 29종. 다른 모습은 한 줄 안의 '모습' 칸에 모인다
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);

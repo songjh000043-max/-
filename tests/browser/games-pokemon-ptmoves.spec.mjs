@@ -43,7 +43,7 @@ const ratio = (x, y, by) => expect(Math.abs(x / y / by - 1), `${x} / ${y}`).toBe
 
 test('Pt의 기술 467개가 모두 있고, 새 58개는 다른 기술과 같은 칸을 갖는다', () => {
   expect(ADDED).toHaveLength(58);
-  expect(Object.keys(db.moves)).toHaveLength(624);
+  expect(Object.keys(db.moves)).toHaveLength(626); // 624 + 성도 Wave 1의 사이코브레이크(뮤츠)·만나자마자(톱치의 유전기술)
   const keys = Object.keys(db.moves.tackle);
   for (const slug of ADDED) {
     const m = db.moves[slug];
