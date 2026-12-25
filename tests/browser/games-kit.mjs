@@ -1,0 +1,89 @@
+/** Helpers of the specs that are not tied to one region: the test region of tests/fixtures/pk-region and playing by button. */
+import { expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
+const FIXTURES = new URL('../fixtures/pk-region/', import.meta.url);
+const read = (base, name) => JSON.parse(readFileSync(new URL(`${name}.json`, base)));
+
+export const TEST_REGION = 'testland';
+/** A data file of the game / of the test region. */
+export const gameData = (name) => read(new URL('data/', GAME), name);
+export const fixture = (kind) => read(FIXTURES, `${TEST_REGION}_${kind}`);
+
+/**
+ * Lets the game see the test region: `regions.json` and the Pokédex are answered with it added, `testland_*.json` from the fixtures.
+ * Returns `{ asked, block }`: the data files asked for so far, and kinds of the test region (`story`, …) that fail while they are in it.
+ */
+export async function routeTestRegion(page, over = {}) {
+  const asked = [];
+  const block = new Set();
+  const json = (route, body) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(/\/v2\/games\/pokemon\/data\/\w+\.json$/, (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').at(-1).replace('.json', '');
+    asked.push(name);
+    if (name === 'regions') return json(route, [...gameData(name), { ...fixture('region'), ...over }]);
+    if (name === 'pokedex') {
+      const dex = gameData(name);
+      return json(route, { ...dex, dexes: { ...dex.dexes, [TEST_REGION]: fixture('dex') } });
+    }
+    if (!name.startsWith(`${TEST_REGION}_`)) return route.continue();
+    const kind = name.slice(TEST_REGION.length + 1);
+    return block.has(kind) ? route.abort() : json(route, fixture(kind));
+  });
+  return { asked, block };
+}
+
+/** Puts the game alone on a page of the site's origin. Calling it again is closing and opening the app: the save is read back. */
+export async function openGame(page, { isAdmin = false, points = 500, key = 'dc-game:pokemon:kit' } = {}) {
+  page.setDefaultTimeout(10000);
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/style.css`);
+  await page.setContent('<!doctype html><div class="game-host"></div><div id="toast" hidden></div>');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async (opts) => {
+    window.__pkFastAnim = true;
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    let left = opts.points;
+    await mount(document.querySelector('.game-host'), {
+      user: { isAdmin: opts.isAdmin },
+      toast() {},
+      store: { key: opts.key, set() {} },
+      points: { balance: () => left, spend: (n) => { left -= n; return true; }, onChange: () => () => {} },
+    });
+  }, { isAdmin, points, key });
+}
+
+/** A copy of the whole save. */
+export const readState = (page) => page.evaluate(() => window.__pkDebug.getState());
+
+/** Changes a copy of the save in the page (`fn(save, arg)`), then opens the game on it. */
+export const patchState = (page, fn, arg) => page.evaluate(async ([body, value]) => {
+  const save = window.__pkDebug.getState();
+  await (0, eval)(`(${body})`)(save, value);
+  await window.__pkDebug.setState(save);
+}, [String(fn), arg]);
+
+/** Presses whatever comes next (a line, a battle, its result) until `done(region state)` with no window left open. */
+export async function playUntil(page, done) {
+  let still = 0;
+  const tap = (node) => node.first().click({ timeout: 1500 }).catch(() => {});
+  for (let i = 0; i < 400; i += 1) {
+    const save = await readState(page);
+    const rs = save.regions[save.currentRegion];
+    const answer = page.locator('[data-pk-result-ok], .pk-modal-backdrop button:text-matches("^(확인|배우지 않는다|그만둔다|아니오)$")');
+    if (await answer.count()) await tap(answer);
+    else if (done(rs)) {
+      if ((still += 1) > 4) return rs;
+    } else {
+      const button = page.locator('.pk-ctrl-choices .pk-btn-choice, button.pk-move-btn:enabled, .pk-cmd-pad .pk-cmd-btn:enabled, '
+        + '.pk-controls-slot [data-pk-action="wild"]:enabled, .pk-controls-slot [data-pk-action="next"]:enabled');
+      await tap(await button.count() ? button : page.locator('.pk-dialogue'));
+    }
+    await page.waitForTimeout(40);
+  }
+  throw new Error(`막힘: ${JSON.stringify(await readState(page)).slice(0, 600)}`);
+}
+
+export async function expectNoOverflow(page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}

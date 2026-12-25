@@ -1,0 +1,44 @@
+{
+ "id": "testland",
+ "nameKo": "시험지방",
+ "gen": 9,
+ "playable": true,
+ "status": "시험용",
+ "subtitle": "검사에만 있는 지방",
+ "starterIds": [
+  "16",
+  "161",
+  "163"
+ ],
+ "rivalStarter": {
+  "16": "161",
+  "161": "163",
+  "163": "16"
+ },
+ "totalBadges": 1,
+ "accentColor": "#5b7f6a",
+ "startStageId": "tl01_start",
+ "startFlyId": "TL_START_TOWN",
+ "dexId": "testland",
+ "dexNameKo": "시험도감",
+ "playerNames": {
+  "m": "한결",
+  "f": "한별"
+ },
+ "rivalNameKo": "가람",
+ "professor": {
+  "nameKo": "시험박사",
+  "sprite": "trainers/scientist.png"
+ },
+ "championTitleKo": "시험지방 챔피언",
+ "nationalDexStageId": null,
+ "postgameFromStageId": null,
+ "leagueStageIds": [],
+ "legendsAfterStageId": null,
+ "roamAfterStageId": null,
+ "storyRev": 1,
+ "features": [
+  "wild"
+ ],
+ "mechanics": []
+}

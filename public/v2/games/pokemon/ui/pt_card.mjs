@@ -4,7 +4,7 @@ import { coinsOf, hasCoinCase } from '../engine/game_corner.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { trainerNo } from '../engine/people.mjs';
-import { configOf, hasFeature, regionOf, regionShortKo, textOf } from '../engine/region.mjs';
+import { assetOf, configOf, hasFeature, regionOf, regionShortKo, textOf } from '../engine/region.mjs';
 import { resortSummary } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import {
@@ -153,7 +153,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
     ].map(([label, value], i) => el('div', { className: `pk-tcx-line${i === 1 && value.length > 8 ? ' is-long' : ''}`, dataset: { pkLine: String(i) } }, [
       el('span', { text: label }), el('strong', { text: value }),
     ])),
-    makeImg(`ui/trainer_card/${gender === 'female' ? 'dawn' : 'lucas'}.png`, name, { cls: `pk-tcx-hero is-${gender}`, pixel: true }),
+    makeImg(assetOf(db, `card_${gender}`) || `ui/trainer_card/${gender === 'female' ? 'dawn' : 'lucas'}.png`, name, { cls: `pk-tcx-hero is-${gender}`, pixel: true }),
   ]);
 
   const back = el('div', { className: 'pk-tcx-back' }, [

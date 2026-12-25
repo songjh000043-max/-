@@ -1,0 +1,46 @@
+{
+ "region": "testland",
+ "image": {
+  "src": "maps/fly_map.png",
+  "width": 256,
+  "height": 192,
+  "view": [
+   20,
+   0,
+   216,
+   168
+  ]
+ },
+ "places": [
+  {
+   "id": "TL_START_TOWN",
+   "flyId": "TL_START_TOWN",
+   "nameKo": "시험마을",
+   "rect": [
+    43,
+    151,
+    6,
+    6
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "검사가 시작되는 마을.",
+   "buildings": []
+  }
+ ],
+ "terrain": [
+  {
+   "id": "TL_ROAD",
+   "nameKo": "시험도로",
+   "kind": "route",
+   "rect": [
+    43,
+    130,
+    7,
+    14
+   ],
+   "flyable": false,
+   "summaryKo": "하나뿐인 도로."
+  }
+ ]
+}

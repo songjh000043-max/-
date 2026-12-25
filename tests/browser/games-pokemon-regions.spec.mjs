@@ -1,0 +1,210 @@
+/** Regions side by side, on a test region of two stages (tests/fixtures/pk-region): its files, its save, its way in, and no region named in shared code. */
+import { test, expect } from '@playwright/test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion } from './games-kit.mjs';
+
+const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
+const hubOf = (page) => page.locator('[data-pk-modal="region-hub"]');
+const cardOf = (page, name) => hubOf(page).locator('.pk-region-card', { hasText: name });
+const openHub = (page) => page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+const current = async (page) => (await readState(page)).currentRegion;
+const watch = (page) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && /config\.text|pokemon/.test(m.text())) errors.push(m.text()); });
+  return errors;
+};
+/** The regions of a save as they are read back: fields a new Pokémon has not got yet are filled in on every load. */
+const asLoaded = (save) => normalizeSave(save).regions;
+/** A Sinnoh worth losing: money, bag, badge, box and party of its own. */
+const richSinnoh = async (save) => {
+  const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+  const db = window.__pkDebug.getDb();
+  save.currentRegion = 'sinnoh';
+  const rs = save.regions.sinnoh;
+  Object.assign(rs, { started: true, playerName: '재효', starterKey: '387', starterSlug: 'turtwig', stageId: 'ch01_sandgem_lab', money: 4321, bag: { potion: 3 }, badges: ['coal'] });
+  rs.completedStages = ['ch01_rowan_intro', 'ch01_lake_verity', 'ch01_starter_pick', 'ch01_home_rest'];
+  rs.party = [createMon(db, '387', 12)];
+  rs.boxes[0][3] = createMon(db, '399', 4);
+};
+
+for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) {
+  test(`시험 지방 왕복(${size.width}): 시작 → 배틀 → 저장 → 신오 → 다시 시험 지방`, async ({ page }) => {
+    test.setTimeout(150000);
+    await page.setViewportSize(size);
+    const errors = watch(page);
+    const { asked } = await routeTestRegion(page);
+    await openGame(page);
+    await patchState(page, richSinnoh);
+    const sinnoh = (await readState(page)).regions.sinnoh;
+
+    // Only the region being played is read.
+    expect(asked).toContain('sinnoh_story');
+    expect(asked.filter((name) => name.startsWith(TEST_REGION))).toEqual([]);
+
+    await openHub(page);
+    await expect(cardOf(page, '시험지방')).toContainText('0/1');
+    await expect(cardOf(page, '성도지방').getByRole('button')).toBeDisabled();
+    await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
+    await expect(hubOf(page)).toBeHidden();
+    await expect.poll(() => current(page)).toBe(TEST_REGION);
+    for (const kind of ['story', 'world', 'rules', 'rematches', 'map_info']) {
+      await expect.poll(() => asked.filter((name) => name === `${TEST_REGION}_${kind}`).length, { message: kind }).toBe(1);
+    }
+    // Neither the files of regions nobody chose, nor the facility this region has not got.
+    expect(asked.filter((name) => /^(kanto|johto|hoenn|unova|kalos|alola|galar|paldea)_|^testland_frontier$/.test(name))).toEqual([]);
+    expect((await readState(page)).regions[TEST_REGION]).toMatchObject({ stageId: 'tl01_start', rivalName: '가람', party: [], badges: [], money: 3000, storyRev: 1 });
+
+    // The first partner, then the rival who answers it.
+    await expect(page.locator('.pk-dialogue')).toContainText('시험지방에 온 것을 환영하네');
+    const starter = page.locator('[data-pk-modal="starter-picker"]');
+    await expect(async () => {
+      if (!await starter.isVisible()) {
+        const open = page.locator('.pk-ctrl-starter .pk-btn');
+        await (await open.count() ? open.first() : page.locator('.pk-dialogue')).click({ timeout: 1000 });
+      }
+      await expect(starter).toBeVisible({ timeout: 700 });
+    }).toPass({ timeout: 15000 });
+    await expect(starter).toContainText('시험박사의 연구소');
+    await expect(starter.locator('[data-pk-starter]')).toHaveCount(3);
+    await starter.locator('[data-pk-starter="161"]').click();
+    await starter.getByRole('button', { name: '이 파트너와 모험 시작' }).click();
+    await expect.poll(async () => (await readState(page)).regions[TEST_REGION].party[0]?.key).toBe('161');
+    expect((await readState(page)).regions[TEST_REGION].party[0]).toMatchObject({ originRegion: TEST_REGION, metLocation: '시험마을' });
+    // Strong enough to win every battle of the test.
+    await patchState(page, async (save) => {
+      const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+      save.regions.testland.party = [createMon(window.__pkDebug.getDb(), '161', 60, { moves: ['tackle'] })];
+    });
+    await playUntil(page, (rs) => Boolean(rs.activeBattle) && !rs.activeBattle.outcome);
+    expect((await readState(page)).regions[TEST_REGION].activeBattle.enemyTrainer).toMatchObject({ id: 'rival_testland_sentret' });
+    await playUntil(page, (rs) => rs.completedStages.includes('tl01_start'));
+    await page.locator('[data-pk-gate="tl02_road"]').click();
+    await playUntil(page, (rs) => rs.stageId === 'tl02_road' && rs.stageProgress.dialogueIdx >= 1);
+
+    // The badge line shows the picture the region gives its badge (`icon`), not the one of its number.
+    await page.evaluate(() => {
+      window.__pkSeen = new Set();
+      const note = () => document.querySelectorAll('.game-host img').forEach((img) => window.__pkSeen.add(img.src.split('/assets/')[1]));
+      new MutationObserver(note).observe(document.querySelector('.game-host'), { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
+    });
+    await playUntil(page, (rs) => rs.completedStages.includes('tl02_road'));
+    const seen = await page.evaluate(() => [...window.__pkSeen]);
+    expect(seen).toContain('ui/badge_3.png');
+    expect(seen).not.toContain('ui/badge_1.png');
+
+    const before = await readState(page);
+    const mine = before.regions[TEST_REGION];
+    expect(mine).toMatchObject({ badges: ['testland-badge'], completedStages: ['tl01_start', 'tl02_road'], battlesWon: 2 });
+    // Byte for byte: nothing done here touched Sinnoh.
+    expect(before.regions.sinnoh).toEqual(sinnoh);
+
+    // The shared screens speak of this region.
+    await page.locator('.pk-quick-menu button', { hasText: '카드' }).click();
+    const card = page.locator('[data-pk-modal="trainer-card"]');
+    await expect(card).toContainText('시험지방');
+    await expect(card).toContainText('1/1');
+    await expect(card.locator('.pk-badge-slot-btn')).toHaveCount(1);
+    await expect(card.locator('.pk-tcx-hero')).toHaveAttribute('src', /trainers\/ace_trainer_male\.png$/);
+    await expect(card).not.toContainText('신오');
+    await expectNoOverflow(page);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/region-card-${size.width}.png` });
+    await page.keyboard.press('Escape');
+
+    // Closed and opened again: the test region, and only its files.
+    asked.length = 0;
+    await openGame(page);
+    await expect.poll(() => current(page)).toBe(TEST_REGION);
+    expect(asLoaded(await readState(page))).toEqual(asLoaded(before));
+    expect(asked).toContain('testland_story');
+    expect(asked.filter((name) => name.startsWith('sinnoh_'))).toEqual([]);
+
+    // To Sinnoh and back.
+    await openHub(page);
+    await cardOf(page, '신오지방').getByRole('button', { name: '모험 계속하기' }).click();
+    await expect.poll(() => current(page)).toBe('sinnoh');
+    expect(await page.evaluate(() => window.__pkDebug.getDb().region.id)).toBe('sinnoh');
+    expect(asLoaded(await readState(page))).toEqual(asLoaded(before));
+    await openHub(page);
+    await cardOf(page, '시험지방').getByRole('button', { name: '모험 계속하기' }).click();
+    await expect.poll(() => current(page)).toBe(TEST_REGION);
+    await expect(page.locator('.pk-header')).toContainText('시험도로');
+    expect(asLoaded(await readState(page))).toEqual(asLoaded(before));
+    // One `db` for each region: coming back reads nothing again.
+    expect(asked.filter((name) => name === 'testland_story')).toHaveLength(1);
+    expect(asked.filter((name) => name === 'sinnoh_story')).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다시 고르면 들어간다', async ({ page }) => {
+  const { asked, block } = await routeTestRegion(page);
+  await openGame(page);
+  await patchState(page, richSinnoh);
+  const before = await readState(page);
+  block.add('world');
+  await openHub(page);
+  const go = cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' });
+  await go.click();
+  await expect(page.locator('.game-host')).toContainText('지방을 불러오지 못했어요');
+  const after = await readState(page);
+  expect(after.currentRegion).toBe('sinnoh');
+  expect(after.regions).toEqual(before.regions);
+  expect(await page.evaluate(() => window.__pkDebug.getDb().region.id)).toBe('sinnoh');
+  await expect(hubOf(page)).toBeVisible();
+  block.clear();
+  await go.click();
+  await expect.poll(() => current(page)).toBe(TEST_REGION);
+  expect(asked.filter((name) => name === 'testland_world')).toHaveLength(2);
+});
+
+test('준비 중인 지방: 일반 계정은 못 들어가고, 관리자는 개발자 모드에서만 들어간다', async ({ page }) => {
+  const errors = watch(page);
+  const { asked } = await routeTestRegion(page, { playable: false, status: '준비중' });
+  await openGame(page);
+  await patchState(page, richSinnoh);
+  await openHub(page);
+  await expect(cardOf(page, '시험지방').getByRole('button', { name: '준비 중' })).toBeDisabled();
+
+  await openGame(page, { isAdmin: true });
+  const before = await readState(page);
+  await openHub(page);
+  await expect(cardOf(page, '시험지방').getByRole('button', { name: '준비 중' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  const dev = page.locator('input[data-pk-switch="dev"]');
+  await dev.click();
+  await expect(dev).toBeChecked();
+  await openHub(page);
+  // A region without a beginning stays shut even here.
+  await expect(cardOf(page, '성도지방').getByRole('button', { name: '준비 중' })).toBeDisabled();
+  expect(asked.filter((name) => name.startsWith(TEST_REGION))).toEqual([]);
+  await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
+  await expect.poll(() => current(page)).toBe(TEST_REGION);
+  await expect(page.locator('.pk-dialogue')).toContainText('시험지방에 온 것을 환영하네');
+
+  // Developer mode off: back to Sinnoh as it was, and the region is shut again.
+  await dev.click();
+  await expect(dev).not.toBeChecked();
+  await expect.poll(async () => (await readState(page)).currentRegion ?? 'none').not.toBe(TEST_REGION);
+  expect((await readState(page)).regions.sinnoh).toEqual(before.regions.sinnoh);
+  await expect(cardOf(page, '시험지방').getByRole('button', { name: '준비 중' })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+/* ------------------------------------------------------------------ */
+/* Shared code                                                         */
+/* ------------------------------------------------------------------ */
+
+const files = (dir) => readdirSync(new URL(dir, GAME), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}${f.name}/`) : f.name.endsWith('.mjs') ? [`${dir}${f.name}`] : []));
+
+test('공용 코드에 지방 이름이 박혀 있지 않고, 지방별 화면 사본이 없다', () => {
+  // Sinnoh's old saves, and the list of such files.
+  const own = ['engine/migrate_sinnoh.mjs', 'engine/migrate.mjs'];
+  const all = ['main.mjs', ...files('engine/'), ...files('ui/')];
+  expect(all.length).toBeGreaterThan(80);
+  expect(all.filter((f) => /^ui\/(?:.*\/)?(?:sinnoh|johto|kanto|hoenn|testland|hg|frlg|em)_?\w*\.mjs$/.test(f))).toEqual([]);
+  const named = all.filter((f) => !own.includes(f)).flatMap((f) => readFileSync(new URL(f, GAME), 'utf8').split('\n')
+    .flatMap((line, i) => (/sinnoh|신오|['"`](?:johto|kanto|hoenn)['"`]/.test(line) ? [`${f}:${i + 1} ${line.trim()}`] : [])));
+  expect(named).toEqual([]);
+});

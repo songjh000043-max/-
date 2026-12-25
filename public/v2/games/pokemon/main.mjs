@@ -932,7 +932,7 @@ export async function mount(host, api) {
     for (const gift of unlocked.gifts || []) announce(gift.msg);
     if (unlocked.badge) {
       const b = unlocked.badge;
-      announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
+      announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b) : '' });
     }
     if (unlocked.hm) {
       const hm = unlocked.hm.nameKo;
