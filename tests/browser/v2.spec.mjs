@@ -2480,7 +2480,7 @@ test('study fit: the question keeps its place and text size when an MCQ is grade
  const click=a=>page.locator('.active-study '+a).first().evaluate(b=>b.click());
  for(const [w,h] of [[1440,900],[390,844]]){await page.setViewportSize({width:w,height:h});await page.waitForTimeout(700);const a=await at();expect(a.over,w+' before').toBeLessThan(3);await click('.choice');await page.waitForTimeout(900);const b=await at();
   expect(Math.abs(a.y-b.y),w+' question').toBeLessThan(2);expect(Math.abs(a.c-b.c),w+' first choice').toBeLessThan(2);expect(Math.abs(a.fs-b.fs),w+' size').toBeLessThan(.6);expect(b.page).toBeLessThan(2);await click('[data-action="study-retry-card"]');await page.waitForTimeout(700)}
- await page.setViewportSize({width:1280,height:650});await click('[data-action="study-skip"],.active-study [data-action="study-next"]');await page.waitForTimeout(800);
+ await page.setViewportSize({width:1280,height:650});await page.waitForTimeout(700) /* the phone's arrow is taken away by the redraw: a click right at that moment went nowhere (flaky until 2026-12-25) */;await click('[data-action="study-skip"],.active-study [data-action="study-next"]');await page.waitForTimeout(800);
  const s0=await at();await click('[data-action="study-submit"]');await page.waitForTimeout(900);expect(Math.abs((await at()).fs-s0.fs)).toBeLessThan(.6);
  await click('[data-action="study-skip"],.active-study [data-action="study-next"]');await page.waitForTimeout(800);await click('[data-action="study-submit"]');await page.waitForTimeout(900);
  await q.hover();await page.mouse.wheel(0,3000);await page.waitForTimeout(300);
