@@ -636,13 +636,17 @@ export function createStageUI(host, callbacks = {}) {
   const controlsArea = el('div', { class: 'pk-controls-area' }, [controlsSlot, nextCover]);
   let playingWanted = false;
   let evtCurrent = null; // the event line on screen
+  let padSize = null; // the four commands of a battle: their height at this width
   /** Lines run by themselves (`playing`), or an event line (item found, badge…) waits to be read. */
   function syncCover() {
     const on = playingWanted || Boolean(evtCurrent && !evtCurrent.passive);
-    if (on) {
-      const board = controlsSlot.firstElementChild?.offsetHeight || 0;
-      nextCover.style.height = board ? `${Math.min(board, controlsSlot.clientHeight || board)}px` : '';
-    }
+    const board = controlsSlot.firstElementChild?.offsetHeight || 0;
+    // In a battle the plate is always as tall as the four commands, whatever board was open when the lines began.
+    if (controlsSlot.dataset.pkCtl === 'battle:root' && board) padSize = { w: controlsSlot.clientWidth, h: board };
+    let h = Math.min(board, controlsSlot.clientHeight || board);
+    if (on && /^battle/.test(controlsSlot.dataset.pkCtl || '') && padSize?.w === controlsSlot.clientWidth && !root.classList.contains('is-side')) h = padSize.h;
+    if (on) nextCover.style.height = h ? `${h}px` : '';
+    controlsSlot.classList.toggle('is-under', on && board > h + 1);
     if (nextCover.hidden === !on) return;
     if (on && controlsSlot.contains(document.activeElement)) document.activeElement.blur?.();
     nextCover.hidden = !on;
@@ -823,6 +827,8 @@ export function createStageUI(host, callbacks = {}) {
       if (cs) width -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
     } catch { /* keep clientWidth */ }
     hostWidth = width;
+    // Two columns never stay for a frame in a window that just became narrow.
+    if (width < SIDE_GAP + SIDE_CTRL_MIN + FIT_MIN_STAGE_H * 1.6) root.classList.remove('is-side');
     const wide = width >= SIDE_PANEL_MIN_WIDTH;
     root.classList.toggle('is-wide', wide);
     // Room right of the stage card, up to the host edge: 20px inside the 640px root + its margin.
@@ -2247,9 +2253,10 @@ export function createStageUI(host, callbacks = {}) {
     const trainer = resolveTrainer(battle);
     const enemyParty = resolveEnemyParty(battle);
 
-    renderHud(enemyHud, db, battle.showEnemyTrainer || battle.foeBack ? null : eMon, 'enemy', enemyParty, Boolean(trainer));
+    const standing = (mon) => (mon && normalizeHp(mon).hp > 0 ? mon : null);
+    renderHud(enemyHud, db, battle.showEnemyTrainer || battle.foeBack ? null : standing(eMon), 'enemy', enemyParty, Boolean(trainer));
     // The trainer alone (Safari Game) has no HP or EXP to show.
-    renderHud(playerHud, db, battle.showPlayerTrainer ? null : pMon, 'player', resolvePlayerParty(battle, pMon), true);
+    renderHud(playerHud, db, battle.showPlayerTrainer ? null : standing(pMon), 'player', resolvePlayerParty(battle, pMon), true);
     updateWeatherPill(battle);
     applyBattleSprites(db, battle, playerGenderState);
     setAway('player', battle.playerSide?.volatile?.semiInvuln);
@@ -2530,6 +2537,10 @@ export function createStageUI(host, callbacks = {}) {
         updateStatusChip(hud.statusBadge, 'fnt');
         sprite.classList.add('pk-faint');
         if (!(await wait(340, token))) return false;
+        // The HP window leaves with the one that fell; the next one brings its own.
+        if (!isFastAnim() && canAnimateNode(hud.card)) hud.card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
+        if (!(await wait(140, token))) return false;
+        renderHud(hud, db, null);
         continue;
       }
 

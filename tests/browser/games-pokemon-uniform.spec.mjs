@@ -241,6 +241,7 @@ test('가이드 바는 좁은 화면에서 긴 문장을 두 줄까지 자르지
     await page.setViewportSize({ width: w, height: h });
     await page.evaluate((road) => show(road), ROAD);
     const stageH = () => page.locator('.pk-stage').evaluate((n) => n.getBoundingClientRect().height);
+    await page.waitForTimeout(100); // the new window size is fitted on the next frame
     const before = await stageH();
     await page.locator('.pk-journey-goal').evaluate((n, text) => { n.textContent = text; }, LONG);
     await page.waitForTimeout(150);

@@ -1724,7 +1724,7 @@ export async function mount(host, api) {
       renderCurrentView({ instant: true });
       return;
     }
-    await startBattle({ kind: 'trainer', enemyTrainer: res.trainer, stageId: rs.stageId }, null, res.battle, res.introLine);
+    await startBattle({ kind: 'trainer', enemyTrainer: res.trainer, stageId: rs.stageId }, null, res.battle, challengeKo(tr));
   }
 
   /** Town / road facility buttons (`world.towns[].facilities`). */
@@ -3403,7 +3403,11 @@ export async function mount(host, api) {
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     /** `{ trainer, place, trainerIdx? }` steps up: a word, then the battle. `again` = a rematch. */
     faceTrainer,
-    startBattle: (opts, { vs = null, prebuilt = null, introText = '' } = {}) => startBattle(opts, vs, prebuilt, introText),
+    /** `word`: what the trainer says first, standing where the battle will be (nobody said it in the window). */
+    startBattle: async (opts, { vs = null, prebuilt = null, introText = '', word = '' } = {}) => {
+      if (word && (busy || disposed || !(await stepUp(opts.enemyTrainer, word, prebuilt || opts)))) return undefined;
+      return startBattle(opts, vs, prebuilt, introText);
+    },
   };
   trainers = createTrainersFeature(featureCtx);
   features.push(trainers);

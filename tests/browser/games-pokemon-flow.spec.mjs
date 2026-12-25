@@ -48,8 +48,7 @@ async function open(page, { size = { width: 1280, height: 800 }, battle = null, 
         ? createBattle(db, { ...base, kind: 'wild', wildMon: make(battle.wild), catchable: true })
         : createBattle(db, { ...base, kind: 'trainer', enemyTrainer: { id: 'flow-youngster', nameKo: '지훈', title: '반바지 꼬마', sprite: 'trainers/youngster.png', outro: '우와, 정말 강하다!', prizeMoney: 160, team: battle.team } });
       if (battle.team) b.enemySide.team = battle.team.map(make);
-      await debug.setState(save);
-      rs.battle = b;
+      rs.activeBattle = b;
     }
     await debug.setState(save);
     // Every line, name tag and foe picture as they come.
@@ -63,6 +62,7 @@ async function open(page, { size = { width: 1280, height: 800 }, battle = null, 
         foe: shown(q('.pk-hud-enemy')) ? 'hud' : '',
         evt: shown(q('.pk-evt-line')) ? q('.pk-evt-text').textContent : '',
         cover: !q('.pk-next-cover').hidden,
+        plate: q('.pk-next-cover').hidden ? 0 : Math.round(q('.pk-next-cover').getBoundingClientRect().height),
         open: [...document.querySelectorAll('.pk-controls-slot button')].some((b) => !b.disabled && !b.closest('[inert]')),
       };
       const last = log.at(-1);
@@ -81,10 +81,10 @@ const seen = (page) => page.evaluate(() => [...new Set(window.__flow.flatMap((r)
 const order = (lines, wanted) => wanted.map((w) => lines.findIndex((l) => l.includes(w)));
 const rising = (list) => list.every((v, i) => v >= 0 && (i === 0 || v > list[i - 1]));
 /** Press on until `done` holds, as a reader does: whatever `다음` is on the screen. */
-async function readOn(page, done) {
+async function readOn(page, done, plate = '.pk-next-plate:visible') {
   for (let i = 0; i < 60; i += 1) {
     if (await done()) return;
-    const next = page.locator('.pk-next-plate:visible').first();
+    const next = page.locator(plate).first();
     if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
     else await page.waitForTimeout(80);
   }
@@ -150,7 +150,7 @@ test('옆 배치: 창 높이가 바뀌면 자연스럽게 오가고, 명령 넷�
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(root).not.toHaveClass(/is-side/);
   expect(await box(page, '.pk-stage')).toEqual([596, 373]);
-  await page.setViewportSize({ width: 700, height: 560 });
+  await page.setViewportSize({ width: 480, height: 640 });
   await expect(root).not.toHaveClass(/is-side/);
   await page.setViewportSize({ width: 1280, height: 600 });
   await expect(root).toHaveClass(/is-side/);
@@ -189,6 +189,23 @@ test('배틀 끝: 이겼다 → 상대가 다시 나와 한마디 → 상금, �
   const word = (await page.evaluate(() => window.__flow)).filter((r) => r.text.includes('우와, 정말 강하다!'));
   expect(word.at(-1)).toMatchObject({ who: expect.stringContaining('지훈'), foe: '' });
   expect((await live(page)).money).toBeGreaterThan(5000);
+  // One size of the `다음` plate through the whole turn.
+  expect(new Set((await page.evaluate(() => window.__flow)).map((r) => r.plate).filter(Boolean)).size).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('쓰러지면 체력 창도 떠난다: 상대가 쓰러진 뒤와 다음 포켓몬을 묻는 동안 비어 있고, 내보내면 새 창', async ({ page }) => {
+  const errors = await open(page, { size: { width: 390, height: 844 }, battle: { team: [['396', 3, { moves: ['splash'], hp: 1 }], ['399', 3, { moves: ['splash'] }]] } });
+  await expect.poll(atCommands(page)).toBe(true);
+  const hud = page.locator('.pk-hud-enemy');
+  await expect(hud).toContainText('찌르꼬');
+  await page.locator('.pk-ctrl-battle .pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect(page.locator('[data-pk-battle-ask]')).toBeVisible({ timeout: 15000 });
+  await expect(hud).toBeHidden();
+  await page.locator('.pk-ask-pad .pk-cmd-fight').click();
+  await expect(hud).toContainText('비버니');
+  await expect(hud).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -198,7 +215,7 @@ test('패배: 어두운 화면에서 한 줄씩, 마지막에 쉬는 곳', async
   await page.locator('.pk-ctrl-battle .pk-cmd-fight').click();
   await page.locator('.pk-move-btn').first().click();
   const dark = page.locator('.pk-ctrl-whiteout .pk-next-plate');
-  await readOn(page, () => dark.isVisible());
+  await readOn(page, () => dark.isVisible(), '.pk-next-cover .pk-next-plate:visible');
   const said = [];
   for (let i = 0; i < 6 && await dark.isVisible(); i += 1) {
     said.push(await page.locator('.pk-dialogue-text').textContent());

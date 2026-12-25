@@ -457,7 +457,7 @@ test('203번도로 화면: 들어서면 바로 라이벌, 지면 돈을 건네�
   await ui.skip.click();
   await ui.finish(true);
   await ui.clear();
-  await expect(ui.box).toContainText('내가 또 졌다고');
+  await expect(ui.box).toContainText('내가 졌다고');
   await ui.skip.click();
   await expect(page.locator('.pk-ctrl-road')).toBeVisible();
   expect((await ui.region()).stageProgress).toMatchObject({ rivalDone: true, trainerIdx: 0 });

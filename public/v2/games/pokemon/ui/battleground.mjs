@@ -201,8 +201,8 @@ export function createBattlegroundFeature(ctx) {
     }
     const opts = B.battleOptions(db, data, rs, id);
     ctx.closeModal();
-    // A gym-leader class battle: main.mjs shows the VS cut-in and the trainer's line.
-    await ctx.startBattle(opts);
+    // A gym-leader class battle: main.mjs shows the VS cut-in after the trainer's line.
+    await ctx.startBattle(opts, { word: opts.enemyTrainer.intro });
   }
 
   /* ---------------- tutor ---------------- */

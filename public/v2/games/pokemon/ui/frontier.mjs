@@ -800,7 +800,7 @@ export function createFrontierFeature(ctx) {
       const battle = F.beginBattle(db, rs, { devMode: ctx.devOn() });
       if (!battle) return;
       rs.activeBattle = battle;
-      await ctx.startBattle({ kind: battle.kind, enemyTrainer: trainer }, { prebuilt: battle, introText: trainer.intro });
+      await ctx.startBattle({ kind: battle.kind, enemyTrainer: trainer }, { prebuilt: battle, word: trainer.intro });
     } finally {
       starting = false;
     }

@@ -196,6 +196,7 @@ function battleAim(db, rs, summary) {
     return summary.road && !isWayThrough(db, rs, stage) && idx < trainers.length && !rs.completedStages.includes(stage.id)
       ? `${place} · 트레이너를 만날 때까지 야생 포켓몬과 싸워요` : `${place} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
   }
+  if (b.special?.kind === 'battleground') return `${withJosa(who, '과', '와')} 겨루고 있어요. 져도 잃는 것은 없어요`;
   if (b.kind === 'boss' && b.special?.softLoss) return `${withJosa(who, '과', '와')}의 첫 승부예요. 져도 떡잎마을 집에서 이야기가 이어져요`;
   if (b.kind === 'boss' && (summary.rivalBattle || who === getStageRival(stage, rs)?.nameKo)) {
     const way = leadsTo(db, rs, stage);

@@ -1063,6 +1063,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
 .game-host[data-game="pokemon"] .pk-btr-top > div { display: grid; gap: 2px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-btr-top strong { font-size: 22px; line-height: 1.2; }
 .game-host[data-game="pokemon"] .pk-btr-top span { font-size: 14px; font-weight: 600; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.game-host[data-game="pokemon"] .pk-btr-word { margin-top: 4px; font-size: 14px; line-height: 1.4; quotes: "“" "”"; word-break: keep-all; overflow-wrap: anywhere; }
 .game-host[data-game="pokemon"] .pk-btr-facts { display: grid; gap: 0; margin: 0; border: 2px solid #292929; background: #fff; color: #283038; }
 .game-host[data-game="pokemon"] .pk-btr-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; }
 .game-host[data-game="pokemon"] .pk-btr-facts > div + div { border-top: 1px solid #acbdc5; }
@@ -2631,6 +2632,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-controls-area { position: relative; display: grid; width: 100%; max-width: var(--pk-card-full); min-width: 0; margin: 0 auto; }
 .game-host[data-game="pokemon"] .pk-next-cover { position: absolute; inset: 0 0 auto; z-index: 2; display: grid; min-height: 64px; padding: 6px; border: 2px solid #292929; background: #414152; }
 .game-host[data-game="pokemon"] .pk-next-cover[hidden] { display: none; }
+.game-host[data-game="pokemon"] .pk-controls-slot.is-under > * { visibility: hidden; }
 /* Side layout (stage.mjs `syncSide`): a wide, low window. The buttons are a second screen beside the picture, as tall as it. */
 .game-host[data-game="pokemon"] .pk-root.is-side { grid-template-columns: minmax(0, 1fr) var(--pk-ctrl-w, 340px); column-gap: 8px; max-width: calc(var(--pk-card-max, var(--pk-card-full)) + 8px + var(--pk-ctrl-w, 340px)); }
 .game-host[data-game="pokemon"] .pk-root.is-side > * { grid-column: 1 / -1; }
@@ -2667,6 +2669,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-move-btn { align-content: center; gap: 12px; padding: 8px 12px; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-move-name { font-size: 17px; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-move-meta { font-size: 14px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-pt-head { min-height: 42px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-ctrl-battle .pk-pt-head > .pk-pt-back { min-height: 40px; }
+.game-host[data-game="pokemon"] .pk-root.is-side .pk-bag-tabs button { min-width: 46px; height: 40px; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-bag-frame { display: grid; min-height: 0; }
 .game-host[data-game="pokemon"] .pk-root.is-side .pk-bag-list { height: 0; min-height: 100%; }
 /* A quiet plate with the ball of the original's touch screen on it: something to press, but never louder than the picture. */
