@@ -7,6 +7,7 @@ import { coinsOf } from '../engine/game_corner.mjs';
 import { bondStep } from '../engine/poffin.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { regionOf } from '../engine/region.mjs';
 import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { RIBBONS } from '../engine/resort.mjs';
 import { ripeBoard } from './berries.mjs';
@@ -123,9 +124,9 @@ export function createPeopleFeature(ctx) {
       const w = window_(rs, p, res.lineKo);
       const { step } = res;
       w.show(res.items.length ? itemRow(res.items) : null, step && el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: `dex-${step.dex}` } }, [
-        el('div', {}, [el('small', { text: step.dex === 'sinnoh' ? '신오도감에서 만난 포켓몬' : '전국도감에서 만난 포켓몬' }), el('strong', { text: `${step.seen} / ${step.total}` })]),
+        el('div', {}, [el('small', { text: `${step.dex === 'national' ? '전국도감' : regionOf(db).dexNameKo}에서 만난 포켓몬` }), el('strong', { text: `${step.seen} / ${step.total}` })]),
       ]), step?.dex === 'national' ? note('환상의 포켓몬은 세지 않아요.') : null,
-      res.items.length ? note('부적은 가방에 넣어 두기만 하면 돼요. 신오지방에서만 효과가 있어요.') : null);
+      res.items.length ? note(`부적은 가방에 넣어 두기만 하면 돼요. ${regionOf(db).nameKo}에서만 효과가 있어요.`) : null);
       return { ...w, saves: res.items.length > 0 };
     },
 

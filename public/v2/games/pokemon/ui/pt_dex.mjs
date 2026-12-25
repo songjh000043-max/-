@@ -3,6 +3,7 @@
 import { DAYTIME_KO, NIGHT_KO } from '../engine/clock.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
 import { UNOWN, dexLooks, lookHow, seenLooks } from '../engine/looks.mjs';
+import { dexOrderOf, regionOf } from '../engine/region.mjs';
 import { hasNationalDex } from '../engine/state.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { habitatLines } from './habitats.mjs';
@@ -16,7 +17,6 @@ import {
   getItem,
   getMove,
   getParty,
-  getSinnohOrder,
   getSpecies,
   getSpeciesMap,
   getTypeKo,
@@ -98,7 +98,7 @@ function getNationalOrder(db) {
 }
 
 // Session-only: the Pokédex opens on the side and the list that were open last.
-const dexMemory = { kind: 'mon', mode: 'sinnoh' };
+const dexMemory = { kind: 'mon', mode: 'region' };
 
 const FILTERS = [
   ['all', '전체'],
@@ -106,7 +106,6 @@ const FILTERS = [
   ['caught', '포획'],
   ['unseen', '미발견'],
 ];
-const dexLabel = (mode) => (mode === 'national' ? '전국도감' : '신오도감');
 
 /** The species' own name; the data name of a Pokémon with several looks also tells the first look (`West Shellos`). */
 const englishName = (sp) => String(sp.nameEn || '-').replace(/^(Plant|Overcast|West|Altered|Normal) | A$/, '');
@@ -126,8 +125,10 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const { seen, caught } = getDexSets(regionState);
   const shinyKeys = getShinyKeys(regionState);
   const national = hasNationalDex(regionState, devMode);
-  const order = { sinnoh: getSinnohOrder(db), national: national ? getNationalOrder(db) : [] };
-  let mode = national && dexMemory.mode === 'national' ? 'national' : 'sinnoh';
+  const order = { region: dexOrderOf(db), national: national ? getNationalOrder(db) : [] };
+  const regionNo = new Map(order.region.map((key, i) => [key, i + 1]));
+  const dexLabel = (m) => (m === 'national' ? '전국도감' : regionOf(db).dexNameKo);
+  let mode = national && dexMemory.mode === 'national' ? 'national' : 'region';
   let shinyView = false;
   let lookView = null; // id of the look picked in `모습`; null = the first one met
   let filter = 'all';
@@ -137,7 +138,8 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const rowByKey = new Map();
   const told = new Set(); // not met yet, but looked at in this window: the row and the entry both say the name
 
-  const numberOf = (sp) => String(mode === 'sinnoh' && sp.sinnohNo ? sp.sinnohNo : sp.dexId || '').padStart(3, '0');
+  const inRegion = (key) => mode === 'region' && regionNo.has(key);
+  const numberOf = (key) => String((inRegion(key) ? regionNo.get(key) : getSpecies(db, key)?.dexId) || '').padStart(3, '0');
   const countLine = () => {
     const keys = order[mode];
     return `발견 ${keys.filter((k) => seen.has(k)).length} / ${keys.length} · 포획 ${keys.filter((k) => caught.has(k)).length} / ${keys.length}`;
@@ -184,7 +186,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
 
   function renderTools() {
     modeEl.replaceChildren(...(national
-      ? ['sinnoh', 'national'].map((m) => seg(dexLabel(m), mode === m, { dataset: { pkDexMode: m }, onClick: () => setMode(m) }))
+      ? ['region', 'national'].map((m) => seg(dexLabel(m), mode === m, { dataset: { pkDexMode: m }, onClick: () => setMode(m) }))
       : [el('span', { className: 'pk-dexx-lockhint', dataset: { pkDexLock: '1' } }, [iconLock(12), el('span', { text: '전국도감은 챔피언이 된 뒤 연구소에서 받아요' })])]));
     filterEl.replaceChildren(...FILTERS.map(([id, label]) => seg(label, filter === id, {
       onClick: () => {
@@ -266,7 +268,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     if (filter === 'unseen' && seen.has(key)) return false;
     if (!query) return true;
     const byName = `${sp.nameKo || ''} ${sp.nameEn || ''}`.toLowerCase().includes(query);
-    return byName || numberOf(sp).includes(query);
+    return byName || numberOf(key).includes(query);
   }
 
   /** `???` until the Pokémon was met, looked up by name or looked at. */
@@ -295,7 +297,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         dataset: { pkDexKey: key },
         onClick: () => selectKey(key),
       }, [
-        el('span', { className: 'pk-dexx-no', text: numberOf(sp) }),
+        el('span', { className: 'pk-dexx-no', text: numberOf(key) }),
         rowName(key),
         isSeen ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 32, pixel: true, cls: 'pk-dexx-icon' }) : null,
         isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '잡은 포켓몬', role: 'img', 'aria-label': '잡은 포켓몬' }) : null,
@@ -343,7 +345,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       el('div', { className: 'pk-dexx-ribbon' }, [
         el('span', { className: `pk-dexx-emblem ${isCaught ? 'is-caught' : ''}`.trim(), 'aria-hidden': 'true' }),
         el('h3', {}, [
-          el('span', { className: 'pk-dexx-num', text: `${mode === 'sinnoh' && sp.sinnohNo ? '' : '전국 '}No.${numberOf(sp)}` }),
+          el('span', { className: 'pk-dexx-num', text: `${inRegion(key) ? '' : '전국 '}No.${numberOf(key)}` }),
           el('span', { className: 'pk-dexx-name', text: entrySp.nameKo }),
         ]),
         el('span', { className: 'pk-dexx-genus' }, isCaught ? [dexClassKo(sp).replace(/포켓몬$/, ''), el('wbr'), '포켓몬'] : ['???']),

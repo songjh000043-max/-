@@ -2,18 +2,21 @@
 
 import { assetUrl, el, getSpecies, isEggMon, monKey, monName } from './menu_kit.mjs';
 import { lookOf } from '../engine/looks.mjs';
+import { configOf } from '../engine/region.mjs';
 import { getPokemonSprite, withLook } from './assets.mjs';
 
 export const FLY_MS = Object.freeze({ cut: 800, rise: 650, dark: 120, land: 750, fade: 125 });
-const FALLBACK_KEY = '398'; // 찌르호크, Sinnoh's own flyer
 const SCENE_WAIT_MS = 500; // longest extra black while the destination's pictures load
 
-/** Who flies: a party Pokémon that knows 공중날기, then a Flying type, then 찌르호크. Eggs and fainted ones stay home. */
+/** The region's own flyer, for a party without one (`config.fallbackFlyKey`). */
+export const fallbackFlyKey = (db) => String(configOf(db).fallbackFlyKey || '398');
+
+/** Who flies: a party Pokémon that knows 공중날기, then a Flying type, then the region's own flyer. Eggs and fainted ones stay home. */
 export function pickFlyMon(db, rs) {
   const able = (rs?.party || []).filter((m) => m && !isEggMon(m) && Number(m.hp ?? 1) > 0);
   const mon = able.find((m) => (m.moves || []).some((mv) => (typeof mv === 'string' ? mv : mv?.slug) === 'fly'))
     || able.find((m) => getSpecies(db, monKey(m))?.types?.includes('flying'))
-    || { speciesKey: FALLBACK_KEY, key: FALLBACK_KEY };
+    || { speciesKey: fallbackFlyKey(db), key: fallbackFlyKey(db) };
   const species = withLook(db, getSpecies(db, monKey(mon)), lookOf(db, mon));
   return { mon, species, nameKo: monName(db, mon) };
 }

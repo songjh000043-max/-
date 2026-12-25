@@ -1,11 +1,12 @@
-// Professor Rowan's questions in the opening: boy or girl, the player's name, the rival's name.
+// The professor's questions in the opening: boy or girl, the player's name, the rival's name.
 // The stage above shows who is asked about; this is the panel below it (parts: pt_kit.mjs).
+import { textOf } from '../engine/region.mjs';
 import { el } from './menu_kit.mjs';
 import { ptMenu, ptRound } from './pt_kit.mjs';
 import { INTRO_CSS } from './pt_intro_style.mjs';
 
 const STYLE_ID = 'pk-intro-style';
-const FIELD_LABEL = { playerName: '내 이름', rivalName: '소꿉친구의 이름' };
+const fieldLabel = (db, ask) => (ask === 'playerName' ? '내 이름' : textOf(db, 'introRivalLabelKo'));
 
 function ensureStyle() {
   if (document.getElementById(STYLE_ID)) return;
@@ -22,9 +23,10 @@ function keepVisible(node) {
   else if (box.top < top + 8) window.scrollBy(0, box.top - top - 8);
 }
 
-function nameForm(ask, value, { busy, onAnswer }) {
+function nameForm(ask, value, { db, busy, onAnswer }) {
+  const label = fieldLabel(db, ask);
   const input = el('input', {
-    type: 'text', className: 'pk-intro-name', value, maxlength: 12, 'aria-label': FIELD_LABEL[ask],
+    type: 'text', className: 'pk-intro-name', value, maxlength: 12, 'aria-label': label,
     autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done',
   });
   const send = () => onAnswer?.(input.value);
@@ -35,7 +37,7 @@ function nameForm(ask, value, { busy, onAnswer }) {
     if (!ev.repeat) send();
   });
   const form = el('div', { className: 'pk-intro-form pk-pt-win' }, [
-    el('label', { className: 'pk-intro-field' }, [el('span', { text: FIELD_LABEL[ask] }), input]),
+    el('label', { className: 'pk-intro-field' }, [el('span', { text: label }), input]),
     ptRound('결정', { disabled: Boolean(busy), dataset: { pkAction: 'answer' }, onClick: send }),
   ]);
   const follow = () => { if (input.isConnected && document.activeElement === input) keepVisible(form); };

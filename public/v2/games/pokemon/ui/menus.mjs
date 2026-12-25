@@ -1,4 +1,4 @@
-// 포켓몬 신오지방 — 오버레이 메뉴 & 모달 UI 모듈
+// 포켓몬 — 오버레이 메뉴 & 모달 UI 모듈
 // Daily Cards TASTE.md 기준: 무채색·둥근 평면 카드, 1px 테두리, 다크모드 옅은 회색, 도트 스프라이트 선명하게.
 
 import {
@@ -11,6 +11,7 @@ import {
   restoreFossil,
   withJosa,
 } from '../engine/story.mjs';
+import { professorKo, regionOf } from '../engine/region.mjs';
 import { collectDaycareEgg, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, isGiftClaimed, isRotom } from '../engine/gifts.mjs';
 import { MACHINE_MAX, TM_PRICE, buyMachine, machineBlock, machineCount } from '../engine/machines.mjs';
@@ -38,8 +39,10 @@ import {
   createNotice,
   fluidSprite,
   scrollChildIntoView,
+  deptStoreKo,
+  facilityTownKo,
 } from './menu_kit.mjs';
-import { DEPT_FLOORS, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
+import { deptFloors, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
 import { buildTmPocket, discIcon } from './pt_bag.mjs';
 import { facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptGauge, ptGender, ptMessage, ptShiny, ptType } from './pt_kit.mjs';
@@ -329,7 +332,7 @@ export function renderPokemonCenter(db, regionState, stock, {
 }
 
 // ---------------------------------------------------------------------------
-// 12. Town facilities (sinnoh_world.json `towns[].facilities`) + spray modals
+// 12. Town facilities (`towns[].facilities` of the region's world file) + spray modals
 // ---------------------------------------------------------------------------
 
 const FACILITY_NPC = {
@@ -338,11 +341,9 @@ const FACILITY_NPC = {
   flower: ['trainers/aroma_lady.png', '꽃집 아가씨'],
   dept: ['trainers/reporter.png', '백화점 점원'],
   fossil: ['trainers/scientist.png', '화석 연구원'],
-  lab: ['trainers/rowan.png', '마박사'],
   massage: ['trainers/picnicker.png', '마사지 아가씨'],
   bebe: ['trainers/lady.png', '비비'],
   porygon_house: ['trainers/scientist.png', '연구원'],
-  safari: ['trainers/pokemoncenterlady.png', '대습초원 안내원'],
   honey: ['trainers/hiker.png', '꿀 파는 아저씨'],
   amity: ['trainers/pokemoncenterlady.png', '광장 안내원'],
   underground: ['trainers/hiker.png', '지하 아저씨'],
@@ -419,14 +420,14 @@ function showMon(db, mon, text) {
   ]);
 }
 
-/** 신수마을 키우미집: 2 slots, compatibility, egg pickup. */
+/** 키우미집: 2 slots, compatibility, egg pickup. */
 export function renderDaycareModal(db, regionState, { devMode = false, onChange, onClose } = {}) {
   const rs = regionState;
   let picking = -1; // the empty place whose Pokémon is being chosen
   const shell = facilityShell(rs, {
     name: 'daycare',
     title: '포켓몬 키우미집',
-    subtitle: '신수마을',
+    subtitle: facilityTownKo(db, 'daycare'),
     npc: 'daycare',
     line: '어서 오너라! 포켓몬을 맡아서 키워 주마.',
     onClose,
@@ -540,12 +541,12 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
   return shell.backdrop;
 }
 
-/** 영원시티 한방약 상점. */
+/** 한방약 상점. */
 export function renderHerbShopModal(db, regionState, { onChange, onClose } = {}) {
   const shell = facilityShell(regionState, {
     name: 'herb',
     title: '한방약 상점',
-    subtitle: '영원시티',
+    subtitle: facilityTownKo(db, 'herb'),
     npc: 'herb',
     line: '값싸고 잘 듣는 한방약이야. 조금 쓰긴 하지만!',
     onClose,
@@ -561,13 +562,13 @@ export function renderHerbShopModal(db, regionState, { onChange, onClose } = {})
   return shell.backdrop;
 }
 
-/** 꽃향기마을 플라워숍: one free berry a day + berry counter. */
+/** 플라워숍: one free berry a day + berry counter. */
 export function renderFlowerShopModal(db, regionState, { gracidea = false, onChange, onClose } = {}) {
   const rs = regionState;
   const shell = facilityShell(rs, {
     name: 'flower',
     title: '플라워숍 「꽃향기」',
-    subtitle: '꽃향기마을',
+    subtitle: facilityTownKo(db, 'flower'),
     npc: 'flower',
     line: gracidea
       ? '어머, 쉐이미잖아요! 이 그라시데아꽃을 드릴게요. 낮에 쉐이미에게 써 보세요!'
@@ -613,16 +614,17 @@ export function renderFlowerShopModal(db, regionState, { gracidea = false, onCha
   return shell.backdrop;
 }
 
-/** 장막시티 백화점: 1F–5F and B1F floor tabs. */
+/** 백화점: 1F–5F and B1F floor tabs. */
 export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}) {
   const rs = regionState;
-  let floor = Math.min(deptLastFloor, DEPT_FLOORS.length - 1);
+  const floors = deptFloors(db);
+  let floor = Math.min(deptLastFloor, floors.length - 1);
   const shell = facilityShell(rs, {
     name: 'dept-store',
-    title: '장막 백화점',
-    subtitle: '장막시티',
+    title: deptStoreKo(db),
+    subtitle: facilityTownKo(db, 'dept_store'),
     npc: 'dept',
-    line: '장막 백화점에 어서 오세요!',
+    line: `${deptStoreKo(db)}에 어서 오세요!`,
     onClose,
   });
   const bought = () => {
@@ -630,8 +632,8 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
     shell.syncMoney();
   };
   const paneEl = keepTallest(el('div', { className: 'pk-fac-floor' }));
-  const tabs = ptTabs('층', DEPT_FLOORS.map(([f, label]) => [f, f, { 'aria-label': `${f} ${label}` }]), DEPT_FLOORS[floor][0], (f) => {
-    floor = DEPT_FLOORS.findIndex(([id]) => id === f);
+  const tabs = ptTabs('층', floors.map(([f, label]) => [f, f, { 'aria-label': `${f} ${label}` }]), floors[floor][0], (f) => {
+    floor = floors.findIndex(([id]) => id === f);
     deptLastFloor = floor;
     paint();
   }, { data: 'pkFloor', cls: 'pk-fac-floors' });
@@ -677,7 +679,7 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
   }
 
   function paint() {
-    const [f, label] = DEPT_FLOORS[floor];
+    const [f, label] = floors[floor];
     const { listEl } = facilityStockList(db, rs, deptStock(db, f, rs), { notice: shell.notice, onBought: bought });
     paneEl.replaceChildren(listEl);
     if (f === TM_FLOOR) {
@@ -807,7 +809,7 @@ function moveLine(db, slug, note, props = {}) {
   ]);
 }
 
-/** 영원시티 로토무의 방: pick a Rotom, then the appliance it enters (and a move to forget when all four are full). */
+/** 로토무의 방: pick a Rotom, then the appliance it enters (and a move to forget when all four are full). */
 export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}) {
   const rs = regionState;
   let pick = getParty(rs).findIndex(isRotom);
@@ -816,7 +818,7 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
   const shell = facilityShell(rs, {
     name: 'rotom-room',
     title: '로토무의 방',
-    subtitle: '영원시티',
+    subtitle: facilityTownKo(db, 'rotom_room'),
     npc: 'rotom',
     line: idle(),
     money: false,
@@ -882,14 +884,14 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
   return shell.backdrop;
 }
 
-/** 잔모래마을 마박사 연구소: Pokédex evaluation. */
+/** The professor's laboratory: Pokédex evaluation. */
 export function renderLabEvalModal(db, regionState, { onClose } = {}) {
   const res = evaluatePokedex(db, regionState);
   const shell = facilityShell(regionState, {
     name: 'lab',
-    title: '마박사 연구소',
-    subtitle: '잔모래마을',
-    npc: 'lab',
+    title: `${professorKo(db)} 연구소`,
+    subtitle: facilityTownKo(db, 'lab'),
+    who: [regionOf(db).professor?.sprite, professorKo(db)],
     line: res.commentKo,
     money: false,
     onClose,
@@ -901,7 +903,7 @@ export function renderLabEvalModal(db, regionState, { onClose } = {}) {
   ]);
   shell.content.replaceChildren(
     el('div', { className: 'pk-fx-paper pk-fac-eval' }, [
-      el('strong', { text: res.complete ? '신오도감 평가 · 완성!' : '신오도감 평가' }),
+      el('strong', { text: `${regionOf(db).dexNameKo} 평가${res.complete ? ' · 완성!' : ''}` }),
       meter('발견한 포켓몬', res.seen, 'seen'),
       meter('잡은 포켓몬', res.caught, 'caught'),
     ]),
@@ -909,13 +911,13 @@ export function renderLabEvalModal(db, regionState, { onClose } = {}) {
   return shell.backdrop;
 }
 
-/** 장막시티 마사지 (friendship +10, once a day). */
+/** 마사지 (friendship +10, once a day). */
 export function renderMassageModal(db, regionState, { onChange, onClose } = {}) {
   const rs = regionState;
   const shell = facilityShell(rs, {
     name: 'massage',
     title: '포켓몬 마사지',
-    subtitle: '장막시티',
+    subtitle: facilityTownKo(db, 'massage'),
     npc: 'massage',
     line: '하루에 한 마리, 정성껏 마사지해 드려요!',
     money: false,

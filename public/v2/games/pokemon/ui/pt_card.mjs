@@ -4,37 +4,35 @@ import { coinsOf, hasCoinCase } from '../engine/game_corner.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { trainerNo } from '../engine/people.mjs';
+import { configOf, hasFeature, regionOf, regionShortKo, textOf } from '../engine/region.mjs';
 import { resortSummary } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import {
   createModal, el, formatMoney, getBadgeCount, getDexSets, getMoney, getPlayerGender, getPlayerName, getPointsSpent,
-  getRules, getTotalTurns, getWonBattles, hasBadge, makeImg, monName, monSprite, regionNameKo,
+  getRules, getTotalTurns, getWonBattles, hasBadge, makeImg, monName, monSprite,
 } from './menu_kit.mjs';
 
-// assets/ui/badge_case.png (256x192) 각 음각 홈의 실측 중심 좌표
-const BADGE_SLOTS = [
-  { x: 44, y: 60, w: 42 },
-  { x: 100, y: 60, w: 44 },
-  { x: 156, y: 60, w: 44 },
-  { x: 212, y: 60, w: 42 },
-  { x: 44, y: 116, w: 44 },
-  { x: 100, y: 116, w: 42 },
-  { x: 156, y: 116, w: 42 },
-  { x: 212, y: 116, w: 42 },
-];
+/** Rules a star of the card can ask for (`rule` of `config.cardStars`). */
+const STAR_RULES = {
+  championCleared: (db, rs) => Boolean(rs?.championCleared),
+  dexComplete: (db, rs) => {
+    const dex = evaluatePokedex(db, rs);
+    return dex.caught >= dex.total;
+  },
+  goldPrint: (db, rs) => Object.values(rs?.frontier?.prints || {}).includes('gold'),
+  battleground: (db, rs) => (rs?.battleground?.defeatedIds?.length || 0) >= TRAINER_IDS.length,
+  villa: (db, rs) => {
+    const resort = resortSummary(rs);
+    return Boolean(resort?.villa && resort.placed >= resort.total);
+  },
+};
 
 /** One star each, as many as the card art has: [done, what to do]. */
-function cardStars(db, rs) {
-  const dex = evaluatePokedex(db, rs);
-  const resort = resortSummary(rs);
-  return [
-    [Boolean(rs?.championCleared), '신오지방 클리어'],
-    [dex.caught >= dex.total, '신오도감 완성'],
-    [Object.values(rs?.frontier?.prints || {}).includes('gold'), '배틀프런티어 금프린트'],
-    [(rs?.battleground?.defeatedIds?.length || 0) >= TRAINER_IDS.length, '승부처 도장 다 모으기'],
-    [Boolean(resort?.villa && resort.placed >= resort.total), '별장 가구 다 놓기'],
-  ];
-}
+const cardStars = (db, rs) => (configOf(db).cardStars || []).map(({ rule, labelKo }) => [Boolean(STAR_RULES[rule]?.(db, rs)), labelKo]);
+
+/** Middle and width of each badge on the 256×192 case; without a case of its own a region has them in rows of four. */
+const badgeSlots = (db, count) => configOf(db).badgeCase?.slots
+  || Array.from({ length: count }, (_, i) => ({ x: 44 + (i % 4) * 56, y: 60 + Math.floor(i / 4) * 56, w: 44 }));
 
 /** Silver / gold commemorative print (`none` = not yet); styled by ui/frontier.mjs. */
 export function printMedal(print) {
@@ -55,7 +53,8 @@ const group = (title, rows, dataset) => el('div', { className: 'pk-tcx-group', d
 ]);
 
 /** Battle Frontier commemorative prints (hidden until the Frontier has been open to this player). */
-function frontierPrints(regionState) {
+function frontierPrints(db, regionState) {
+  if (!hasFeature(db, 'frontier')) return null;
   const f = regionState?.frontier;
   if (!f?.prints || !(regionState.championCleared || Object.values(f.best || {}).some(Boolean))) return null;
   return group('배틀프런티어 기념프린트', FACILITY_IDS.map((id) => {
@@ -65,17 +64,17 @@ function frontierPrints(regionState) {
 }
 
 /** Other Battle Zone records, one line each (medal = text of a gold medal). */
-function battleZoneSummary(regionState) {
+function battleZoneSummary(db, regionState) {
   const rows = [];
   const add = (id, label, value, medal) => rows.push(row(label, el('span', { className: 'pk-tcx-val' }, [
     medal ? el('span', { className: 'pk-fr-medal is-gold' }, [el('i', { 'aria-hidden': 'true' }), medal]) : null,
     el('strong', { text: value }),
   ]), { pkZone: `${id}:${value}` }));
   const stamps = regionState?.battleground?.defeatedIds?.length || 0;
-  if (regionState?.championCleared || stamps) {
+  if (hasFeature(db, 'battleground') && (regionState?.championCleared || stamps)) {
     add('battleground', '승부처 도장', `${stamps}/${TRAINER_IDS.length}`, stamps === TRAINER_IDS.length ? '올클리어 트로피' : '');
   }
-  const resort = resortSummary(regionState);
+  const resort = hasFeature(db, 'resort') ? resortSummary(regionState) : null;
   if (resort?.villa) add('villa', '별장 가구', `${resort.placed}/${resort.total}`);
   if (resort) add('ribbons', '포켓몬 리본', `${resort.ribbons}개`);
   return rows.length ? group('배틀존', rows, { pkZoneSummary: '1' }) : null;
@@ -109,11 +108,14 @@ function hallOfFame(db, regionState) {
 
 function buildBadgeCase(db, regionState) {
   const caption = el('div', { className: 'pk-tcx-caption', text: '배지를 누르면 관장을 볼 수 있어요.' });
-  const box = el('div', { className: 'pk-badge-case' }, [
-    makeImg('ui/badge_case.png', '신오 배지 케이스', { cls: 'pk-tcx-art', pixel: true }),
+  const badges = getRules(db).badges || [];
+  const slots = badgeSlots(db, badges.length);
+  const art = configOf(db).badgeCase?.image;
+  const box = el('div', { className: `pk-badge-case${art ? '' : ' is-bare'}` }, [
+    art ? makeImg(art, `${regionShortKo(db)} 배지 케이스`, { cls: 'pk-tcx-art', pixel: true }) : null,
   ]);
-  (getRules(db).badges || []).slice(0, BADGE_SLOTS.length).forEach((badge, i) => {
-    const slot = BADGE_SLOTS[i];
+  badges.slice(0, slots.length).forEach((badge, i) => {
+    const slot = slots[i];
     const earned = hasBadge(regionState, badge);
     box.appendChild(el('button', {
       type: 'button',
@@ -156,22 +158,22 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
 
   const back = el('div', { className: 'pk-tcx-back' }, [
     group('', [
-      row('모험하는 지방', regionNameKo(regionState?.regionId || 'sinnoh')),
-      row('칭호', regionState?.championCleared ? '신오 챔피언' : '도전자'),
-      row('모은 배지', `${badgeCount}/8`),
+      row('모험하는 지방', regionOf(db).nameKo),
+      row('칭호', regionState?.championCleared ? textOf(db, 'championKo') : '도전자'),
+      row('모은 배지', `${badgeCount}/${regionOf(db).totalBadges}`),
       row('카드의 별', `${starCount}/${stars.length}`),
       next ? row('다음 별', next[1]) : null,
       hasCoinCase(regionState) ? row('게임코너 코인', `${num(coinsOf(regionState))}개`, { pkCoins: '1' }) : null,
     ]),
-    frontierPrints(regionState),
-    battleZoneSummary(regionState),
+    frontierPrints(db, regionState),
+    battleZoneSummary(db, regionState),
     hallOfFame(db, regionState),
   ]);
 
   const { backdrop } = createModal({
     name: 'trainer-card',
     title: '트레이너 카드',
-    subtitle: `배지 ${badgeCount}/8`,
+    subtitle: `배지 ${badgeCount}/${regionOf(db).totalBadges}`,
     size: 'pk-modal-md',
     onClose,
     bodyChildren: [el('div', { className: `pk-tcx is-star${starCount}` }, [front, ...buildBadgeCase(db, regionState), back])],

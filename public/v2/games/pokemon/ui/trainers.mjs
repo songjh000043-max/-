@@ -99,7 +99,7 @@ export function createTrainersFeature(ctx) {
 
   function startLeague() {
     const rs = ctx.rs();
-    if (rs.leagueRun || !T.canStartLeague(rs)) return;
+    if (rs.leagueRun || !T.canStartLeague(rs, db)) return;
     if (!rs.party.some((m) => !m.isEgg && m.hp > 0)) return ctx.toast('싸울 수 있는 포켓몬이 없어요.');
     ctx.openModal(renderArrivalChoices([{ stageId: 'league', titleKo: '도전한다', noteKo: '사천왕 넷과 챔피언' }], {
       title: '포켓몬리그 다시 도전',
@@ -114,7 +114,7 @@ export function createTrainersFeature(ctx) {
     }));
   }
 
-  const countKo = ({ step }) => `포켓몬리그 ${step + 1}/${T.LEAGUE_ROOMS.length}`;
+  const countKo = ({ step }) => `포켓몬리그 ${step + 1}/${T.leagueRooms(db).length}`;
 
   return {
     kind: 'league',
@@ -122,7 +122,7 @@ export function createTrainersFeature(ctx) {
     open: (id) => (id === SEEKER ? openSeeker() : startLeague()),
     quick(rs) {
       const at = where(rs);
-      const out = !rs.leagueRun && at?.town?.id === 'league' && T.canStartLeague(rs)
+      const out = !rs.leagueRun && at?.town?.id === 'league' && T.canStartLeague(rs, db)
         ? [{ id: LEAGUE_BUTTON, label: '포켓몬리그 다시 도전', sub: '사천왕 넷과 챔피언' }] : [];
       if (!at || !T.hasSeeker(rs) || !(rematches(rs).length || waiting(rs, at).length || ahead(rs, at).length)) return out;
       const n = readyHere(rs).length;

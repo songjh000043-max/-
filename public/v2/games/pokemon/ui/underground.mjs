@@ -11,6 +11,7 @@ import {
   tradeOffer, treasureInfo, visitTrader,
 } from '../engine/underground.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { regionShortKo } from '../engine/region.mjs';
 import { createNotice, el, facilityShell, getItem, itemImg, makeImg } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
 
@@ -205,7 +206,7 @@ export function createUndergroundFeature(ctx) {
       title: '지하 아저씨의 집',
       subtitle: '영원시티',
       npc: 'underground',
-      line: got ? '오, 자네로군! 오늘도 지하통로로 내려가 보겠나?' : '신오의 땅 밑에는 드넓은 지하통로가 있단다. 이 탐험세트를 줄 테니 마음껏 파 보거라!',
+      line: got ? '오, 자네로군! 오늘도 지하통로로 내려가 보겠나?' : `${regionShortKo(db)}의 땅 밑에는 드넓은 지하통로가 있단다. 이 탐험세트를 줄 테니 마음껏 파 보거라!`,
       onClose: () => {
         ctx.closeModal();
         // The road / town buttons gain 지하통로.

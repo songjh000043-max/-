@@ -97,7 +97,6 @@ import {
   isLegendSpecies,
   leadLock,
 } from './engine/story.mjs';
-import { FIRST } from './engine/migrate.mjs';
 import {
   assetOf, canEnterRegion, configOf, firstRegionId, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
   useRegion,
@@ -137,7 +136,6 @@ import { createPeopleFeature } from './ui/people.mjs';
 import { createPoffinFeature } from './ui/poffin.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
-import * as townMap from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { discIcon } from './ui/pt_bag.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
@@ -185,14 +183,10 @@ const FEATURES = [
 ];
 
 /**
- * The town map of `db`, kept in `db.mapInfo`. ui/town_map.mjs has a copy of the first region's while it still loads that one by
- * itself: names are written into the map's texts, so both have to be the same object.
+ * The town map of `db`, kept in `db.mapInfo`. Every reader gets the same object (`loadMapInfo`): names are written into its texts.
  */
 async function loadMapOf(db) {
-  if (!db.mapInfo) {
-    const own = db.region.id === FIRST.region.id && townMap.loadSinnohMapInfo;
-    db.mapInfo = await (own ? own() : loadMapInfo(db.region.id));
-  }
+  db.mapInfo ??= await loadMapInfo(db.region.id);
   return db.mapInfo;
 }
 

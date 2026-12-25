@@ -1,14 +1,16 @@
-import { roamersOf, STARTER_SLUGS, veilHidden } from '../engine/story.mjs';
+import { roamersOf, starterSlugs, veilHidden } from '../engine/story.mjs';
 import { getDaycareCompatibility } from '../engine/daycare.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
 import { ROTOM_FORMS } from '../engine/gifts.mjs';
 import { dexLooks, lookTarget } from '../engine/looks.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { placeNameOf } from '../engine/people.mjs';
-import { SAFARI_PLACE, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
+import { hasFeature, regionShortKo, textOf } from '../engine/region.mjs';
+import { safariPlace, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
 import { MAIN_SPOT, partsOf, spotOf, spotsOf, wildPool } from '../engine/wild.mjs';
 import { DAY_PARTS } from '../engine/clock.mjs';
 import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
+import { facilityTownKo } from './menu_kit.mjs';
 import { HONEY_COMMON, HONEY_MAX_LV, HONEY_MIN_LV, HONEY_RARE, honeyTrees, MUNCHLAX_KEY, MUNCHLAX_TREES } from '../engine/honey.mjs';
 
 function evolutionLine(db, parent, rule) {
@@ -106,27 +108,28 @@ function buildIndex(db) {
     const boss = stage.wildBoss;
     if (boss) add(boss.key, `이벤트 · ${place} (Lv.${boss.level})`);
     if (stage.type === 'starter') {
-      for (const key of Object.keys(STARTER_SLUGS)) add(key, `첫 파트너 · ${place}, 마박사의 가방 (Lv.5)`);
+      for (const key of Object.keys(starterSlugs(db))) add(key, `첫 파트너 · ${place}, ${textOf(db, 'starterTitleKo')} (Lv.5)`);
     }
   }
   addWild(db, add);
-  for (const { key, spot, zones, minLv, maxLv, rare, when, national } of safariHabitats()) {
+  for (const { key, spot, zones, minLv, maxLv, rare, when, national } of hasFeature(db, 'safari') ? safariHabitats() : []) {
     const where = zones.length === SAFARI_ZONES.length ? '모든 구역' : `${zones.join('·')}구역`;
     const how = SAFARI_SPOTS.find((x) => x.id === spot)?.nameKo;
-    add(key, `사파리 · ${SAFARI_PLACE} ${rare ? `오늘의 희귀종, ${national ? '전국도감을 받은 뒤 ' : ''}구역은 매일 바뀜` : `${where}${how ? ` ${how}` : ''}`} ${levels(minLv, maxLv, when)}`);
+    add(key, `사파리 · ${safariPlace(db)} ${rare ? `오늘의 희귀종, ${national ? '전국도감을 받은 뒤 ' : ''}구역은 매일 바뀜` : `${where}${how ? ` ${how}` : ''}`} ${levels(minLv, maxLv, when)}`);
   }
   const trees = honeyTrees(db).length;
   if (trees) {
     const honeyLv = `(Lv.${HONEY_MIN_LV}~${HONEY_MAX_LV})`;
-    for (const [key] of [...HONEY_COMMON, ...HONEY_RARE]) add(key, `달콤한꿀 나무 · 신오 ${trees}곳 ${honeyLv}`);
+    for (const [key] of [...HONEY_COMMON, ...HONEY_RARE]) add(key, `달콤한꿀 나무 · ${regionShortKo(db)} ${trees}곳 ${honeyLv}`);
     add(MUNCHLAX_KEY, `달콤한꿀 나무 · ${trees}곳 중 ${MUNCHLAX_TREES}그루에서만 아주 드물게 ${honeyLv}`);
   }
-  for (const key of new Set(POND_TABLE.map((p) => p.key))) {
+  if (hasFeature(db, 'resort')) for (const key of new Set(POND_TABLE.map((p) => p.key))) {
     const rows = POND_TABLE.filter((p) => p.key === key);
     add(key, `연못 낚시 · ${RESORT_PLACE} (Lv.${Math.min(...rows.map((p) => p.minLv))}~${Math.max(...rows.map((p) => p.maxLv))})`);
   }
-  for (const item of Object.values(db.items || {})) {
-    if (item.fossilSpecies) add(item.fossilSpecies, `화석 복원 · 무쇠시티 (${item.nameKo}, Lv.20)`);
+  const fossilTown = facilityTownKo(db, 'fossil');
+  if (fossilTown) for (const item of Object.values(db.items || {})) {
+    if (item.fossilSpecies) add(item.fossilSpecies, `화석 복원 · ${fossilTown} (${item.nameKo}, Lv.20)`);
   }
 
   for (const gift of db.world?.gifts || []) {
@@ -135,10 +138,12 @@ function buildIndex(db) {
   for (const p of db.world?.people || []) {
     if (p.kind === 'trade') add(p.give.key, `교환 · ${placeNameOf(db, p)} ${withJosa(p.nameKo, '이', '가')} ${withJosa(species[p.want].nameKo, '과', '와')} 바꿔 줘요`);
   }
-  for (const form of ROTOM_FORMS) {
-    if (form.move) add(form.key, `폼 체인지 · 영원시티 로토무의 방 (${form.appliance})`);
+  const rotomTown = facilityTownKo(db, 'rotom_room');
+  if (rotomTown) for (const form of ROTOM_FORMS) {
+    if (form.move) add(form.key, `폼 체인지 · ${rotomTown} 로토무의 방 (${form.appliance})`);
   }
-  add('shaymin-sky', '폼 체인지 · 쉐이미에게 그라시데아꽃 사용 (낮, 꽃향기마을 플라워숍에서 받음)');
+  const flowerTown = facilityTownKo(db, 'flower');
+  if (flowerTown) add('shaymin-sky', `폼 체인지 · 쉐이미에게 그라시데아꽃 사용 (낮, ${flowerTown} 플라워숍에서 받음)`);
 
   // Start with obtainable parents so an egg cannot be its own only source.
   const parents = new Set([...lines].filter(([, entries]) => entries.size).map(([key]) => key));
@@ -174,7 +179,7 @@ function addFamilyLines(db, parents, add) {
       const { eggSpeciesKey } = getDaycareCompatibility(db, { daycare: { slots } });
       if (!eggSpeciesKey) continue;
       parents.add(eggSpeciesKey);
-      add(eggSpeciesKey, `알 · 신수마을 키우미집 (${species[key].nameKo} 암컷과 호환되는 수컷)`);
+      add(eggSpeciesKey, `알 · ${facilityTownKo(db, 'daycare')} 키우미집 (${species[key].nameKo} 암컷과 호환되는 수컷)`);
       break;
     }
   }
@@ -192,7 +197,7 @@ export function habitatLines(db, regionState, key) {
       : regionState?.championCleared && regionState.roamers?.[key] ? '이벤트 완료, 야생에서 출현 중' : '이벤트 후 야생에서 출현';
     result.push(`떠돌이 · ${stage.locationKo} ${status} (Lv.${roamer.level})`);
   }
-  // Legends of another region: Sinnoh has no place for them, so the Pokédex names the region they live in.
+  // Legends of another region: this one has no place for them, so the Pokédex names the region they live in.
   const elsewhere = db.pokedex.otherRegionKo?.[key];
   if (!result.length && elsewhere) return [`${elsewhere}에서 만날 수 있다`];
   return result.length ? result : ['미발견'];

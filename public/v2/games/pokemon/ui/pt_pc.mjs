@@ -19,6 +19,7 @@ import {
   toggleMonMarking,
 } from '../engine/state.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
+import { configOf, regionOf, regionShortKo } from '../engine/region.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { statNature } from '../engine/pokemon.mjs';
 import {
@@ -48,7 +49,6 @@ import {
   monKey,
   monName,
   monSprite,
-  regionNameKo,
   shakeNode,
 } from './menu_kit.mjs';
 import { askHeldSwap, createPtModal, monStatus, openPtMenu, ptButton, ptGender, ptHoldMark, ptHpBar, ptSay, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
@@ -84,10 +84,9 @@ const breakable = (name) => {
 };
 
 /** Region tabs: `<지방> PC` (this region's 18 boxes) and `전국 PC` (cross-region bank). */
-function pcModes(regionId) {
-  const short = regionNameKo(regionId || 'sinnoh').replace(/지방$/, '');
+function pcModes(db) {
   return [
-    ['region', `${short} PC`],
+    ['region', `${regionShortKo(db)} PC`],
     ['bank', '전국 PC'],
   ];
 }
@@ -120,7 +119,7 @@ export function renderPCBox(
   getMonAt(rs, { area: 'box', boxIdx: 0, slotIdx: 0 }); // brings an old save to the 18 × 30 shape
   const bankUnlocked = Boolean(rs?.championCleared) && !devMode;
 
-  const PC_MODES = pcModes(rs?.regionId || saveState?.currentRegion || 'sinnoh');
+  const PC_MODES = pcModes(db);
   let mode = pcMemory.mode === 'bank' ? 'bank' : 'region';
   let boxIdx = pcMemory.boxIdx;
   let bankPage = 0;
@@ -453,7 +452,7 @@ export function renderPCBox(
         el('span', {
           text: devMode
             ? '원래 저장을 지키려고 막아 두었어요.'
-            : '신오지방 챔피언이 되면 다른 지방의 포켓몬을 꺼낼 수 있어요.',
+            : configOf(db).bankLockKo || `${regionOf(db).nameKo} 챔피언이 되면 다른 지방의 포켓몬을 꺼낼 수 있어요.`,
         }),
       ]),
     ] : []));

@@ -5,7 +5,7 @@ import {
 } from '../engine/poffin.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { el, facilityPartyPicker, facilityShell, itemImg, monName } from './menus.mjs';
-import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
+import { deptStoreKo, getPlayerGender, getPlayerName } from './menu_kit.mjs';
 import { CASE_FROM_KO, choicePane, ensurePoffinStyle, poffinIcon, tastesKo } from './poffin_kit.mjs';
 import { ptButton } from './pt_kit.mjs';
 
@@ -230,7 +230,7 @@ export function createPoffinFeature(ctx) {
       const count = poffinCount(rs);
       if (!count) {
         shell.say(line || '포핀케이스가 비어 있다. 연고시티 포핀하우스에서 구워 보자!');
-        shell.show(el('p', { className: 'pk-fx-note', text: '장막 백화점 지하 1층에서도 포핀을 팔아요.' }));
+        shell.show(el('p', { className: 'pk-fx-note', text: `${deptStoreKo(db)} 지하 1층에서도 포핀을 팔아요.` }));
         return;
       }
       shell.say(line || '어떤 포핀을 꺼낼까?');

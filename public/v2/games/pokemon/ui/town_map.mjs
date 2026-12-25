@@ -1,15 +1,13 @@
-// Sinnoh Town Map (Fly) — DS-style map with city/town marker overlays.
-// Geometry comes from data/sinnoh_map_info.json (measured from assets/maps/fly_map.png, 256x192).
+// Town map of the region (Fly) — DS-style map with city/town marker overlays.
+// Picture, crop and geometry come from data/<region>_map_info.json (`loadMapInfo`).
 // Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
 
+import { configOf, loadMapInfo, regionOf, textOf } from '../engine/region.mjs';
 import { createLockSvg } from './assets.mjs';
 import { scrollChildIntoView } from './menu_kit.mjs';
+import { fallbackFlyKey } from './pt_fly.mjs';
 
-const INFO_URL = new URL('../data/sinnoh_map_info.json', import.meta.url);
 const ASSETS_BASE = new URL('../assets/', import.meta.url);
-
-// Same numbers as the JSON `image` block, so the frame has its final size before the JSON arrives.
-const DEFAULT_IMAGE = { src: 'maps/fly_map.png', width: 256, height: 192, view: [20, 0, 216, 168] };
 
 const KIND_KO = {
   route: '도로',
@@ -23,56 +21,28 @@ const KIND_KO = {
 };
 const COLOR_KO = { red: '도시', blue: '마을', green: '명소' };
 
-let infoPromise = null;
-let infoCache = null;
+/** Maps already read, by region id: a scene drawn again has its marker in the same frame. */
+const maps = new Map();
 
-function normalizeInfo(raw) {
-  const image = { ...DEFAULT_IMAGE, ...(raw?.image || {}) };
-  const fix = (e, flyable) => {
-    const rect = Array.isArray(e?.rect) && e.rect.length === 4 ? e.rect.map(Number) : null;
-    if (!rect || !e.id) return null;
-    const rects = Array.isArray(e.rects) && e.rects.length
-      ? e.rects.filter((r) => Array.isArray(r) && r.length === 4).map((r) => r.map(Number))
-      : [rect];
-    return {
-      ...e,
-      rect,
-      rects: rects.length ? rects : [rect],
-      flyable,
-      flyId: flyable ? String(e.flyId || e.id) : null,
-      buildings: Array.isArray(e.buildings) ? e.buildings : [],
-    };
-  };
-  return {
-    image,
-    places: (raw?.places || []).map((e) => fix(e, true)).filter(Boolean),
-    terrain: (raw?.terrain || []).map((e) => fix(e, false)).filter(Boolean),
-  };
+/** Town map of the region of `db` (without `db`: of the one being played). A failed load is tried again the next time. */
+export async function loadTownMap(db = null) {
+  const { id } = regionOf(db);
+  const info = await loadMapInfo(id);
+  maps.set(id, info);
+  if (db) db.mapInfo ??= info;
+  return info;
 }
 
-/** Singleton fetch of the map info JSON. A failed load is not cached, so reopening retries. */
-export function loadSinnohMapInfo() {
-  if (!infoPromise) {
-    infoPromise = fetch(INFO_URL)
-      .then((res) => {
-        if (!res.ok) throw new Error(`sinnoh_map_info ${res.status}`);
-        return res.json();
-      })
-      .then((raw) => {
-        infoCache = normalizeInfo(raw);
-        return infoCache;
-      })
-      .catch((err) => {
-        infoPromise = null;
-        throw err;
-      });
-  }
-  return infoPromise;
-}
+/** The same one if it is there already, or null while it is still loading. */
+export const getTownMap = (db = null) => db?.mapInfo || maps.get(regionOf(db).id) || null;
+// The name the browser specs ask for.
+export { getTownMap as getSinnohMapInfo };
 
-/** Already-loaded map info, or null while it is still loading. */
-export function getSinnohMapInfo() {
-  return infoCache;
+/** Shows the window `image.view` of the map picture in `frame`; `canvas` keeps the coordinates of the whole picture. */
+export function cropTownMap(frame, canvas, { width, height, view }) {
+  const [vx, vy, vw, vh] = view || [0, 0, width, height];
+  frame.style.aspectRatio = `${vw} / ${vh}`;
+  Object.assign(canvas.style, { width: pct(width, vw), height: pct(height, vh), left: pct(-vx, vw), top: pct(-vy, vh) });
 }
 
 function h(tag, className, text) {
@@ -116,7 +86,7 @@ function centerOf(entry) {
  * `{ id, nameKo, flyable, box: { left, top, width, height }, center: { left, top }, headWidth }`, or null.
  * `box` is the marker with its 1px rim (towns), `headWidth` a 16px head. Used by the town scene on the stage.
  */
-export function locateOnSinnohMap(info, id) {
+export function locateOnMap(info, id) {
   const key = String(id || '');
   if (!info || !key) return null;
   const entry = info.places.find((e) => e.id === key) || info.terrain.find((e) => e.id === key)
@@ -164,6 +134,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
 /**
  * Build the map view.
  * @param {object} opts
+ * @param {object} opts.db             the region whose map it is
  * @param {Set<string>} opts.visited   fly ids the player has reached
  * @param {string} opts.currentId      fly id of the current location ('' when unknown)
  * @param {string} [opts.currentMapId] map id of where the player stands — a town or a terrain entry
@@ -178,6 +149,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @returns {HTMLElement}
  */
 export function createTownMapView({
+  db,
   visited,
   currentId = '',
   currentMapId = '',
@@ -193,7 +165,7 @@ export function createTownMapView({
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
 
-  // Rumours that wait for the rematch with 난천 are not told one by one: a single line stands for all of them.
+  // Rumours that wait (`region.legendsAfterStageId`) are not told one by one: a single line stands for all of them.
   const waiting = leads.some((l) => l.quiet);
   const told = leads.filter((l) => !l.quiet);
   const openLeads = new Set(told.filter((l) => l.state === 'open').map((l) => l.mapId));
@@ -207,13 +179,13 @@ export function createTownMapView({
   banner.setAttribute('role', 'status');
   banner.dataset.pkFlyBanner = locked ? 'locked' : 'open';
   if (locked) {
-    banner.append(lockIcon('pk-tmap-banner-ico'), h('span', '', '공중날기는 장막시티 갤럭시단 창고에서 받을 수 있어요.'));
+    banner.append(lockIcon('pk-tmap-banner-ico'), h('span', '', textOf(db, 'flyLockKo')));
   } else {
-    // 찌르호크, the Pokémon that carries you: the same small icon as in the party.
+    // The Pokémon that carries you: the same small icon as in the party.
     const ico = h('span', 'pk-tmap-banner-ico');
     ico.setAttribute('aria-hidden', 'true');
     const bird = document.createElement('img');
-    bird.src = new URL('pokemon/box/398.png', ASSETS_BASE).href;
+    bird.src = new URL(`pokemon/box/${fallbackFlyKey(db)}.png`, ASSETS_BASE).href;
     bird.alt = '';
     ico.append(bird);
     banner.append(ico, h('span', '', devMode
@@ -225,7 +197,7 @@ export function createTownMapView({
   const canvas = h('div', 'pk-tmap-canvas');
   const img = document.createElement('img');
   img.className = 'pk-tmap-img pk-px';
-  img.alt = '신오지방 타운맵';
+  img.alt = `${regionOf(db).nameKo} 타운맵`;
   img.decoding = 'async';
   img.draggable = false;
   const zonesEl = h('div', 'pk-tmap-zones');
@@ -286,11 +258,12 @@ export function createTownMapView({
     return row;
   }
 
-  /** `신오의 소문`: what can be followed right now first, then what still needs something. */
+  /** `○○의 소문`: what can be followed right now first, then what still needs something. */
   function renderLeads() {
     const box = h('section', 'pk-tmap-leads pk-win-box');
-    box.setAttribute('aria-label', '신오의 소문');
-    box.append(headLine(h('h3', '', '신오의 소문')));
+    const title = textOf(db, 'rumourTitleKo');
+    box.setAttribute('aria-label', title);
+    box.append(headLine(h('h3', '', title)));
     if (swarm) {
       const row = leadRow('pk-tmap-lead', swarm.mapId, '오늘의 대량발생', swarm.textKo,
         swarm.here ? h('span', 'pk-tmap-lead-here', '지금 있는 곳') : null);
@@ -309,7 +282,7 @@ export function createTownMapView({
       box.append(row);
     }
     if (waiting) {
-      const line = h('p', 'pk-tmap-lead is-waiting', '난천과 다시 겨뤄 이기면 전설의 포켓몬 소문이 들려와요');
+      const line = h('p', 'pk-tmap-lead is-waiting', `${String(configOf(db).legendsLockKo || '').replace(/열려요$/, '')}전설의 포켓몬 소문이 들려와요`);
       line.dataset.pkLeadWaiting = '1';
       box.append(line);
     }
@@ -317,12 +290,7 @@ export function createTownMapView({
   }
 
   function layout(image) {
-    const [vx, vy, vw, vh] = image.view;
-    frame.style.aspectRatio = `${vw} / ${vh}`;
-    canvas.style.width = pct(image.width, vw);
-    canvas.style.height = pct(image.height, vh);
-    canvas.style.left = pct(-vx, vw);
-    canvas.style.top = pct(-vy, vh);
+    cropTownMap(frame, canvas, image);
     const src = new URL(image.src, ASSETS_BASE).href;
     if (img.src !== src) img.src = src;
   }
@@ -521,12 +489,12 @@ export function createTownMapView({
     select(initial);
   }
 
-  layout(DEFAULT_IMAGE);
-  if (infoCache) {
-    apply(infoCache);
+  const ready = getTownMap(db);
+  if (ready) {
+    apply(ready);
   } else {
     infoEl.appendChild(h('p', 'pk-tmap-info-in', '지도를 펼치고 있어요…'));
-    loadSinnohMapInfo().then(
+    loadTownMap(db).then(
       (info) => {
         if (root.isConnected || !zonesEl.childElementCount) apply(info);
       },

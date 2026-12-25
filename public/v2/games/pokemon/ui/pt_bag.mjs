@@ -30,6 +30,7 @@ import {
   isUsableItem,
   getTargetHint,
   createNotice,
+  deptStoreKo,
   menuFastAnim,
   STAT_FULL_KO,
   STAT_META,
@@ -108,7 +109,7 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
 
   if (!allMoves.length) {
     onList?.([]);
-    return el('div', { className: 'pk-empty', text: '가지고 있는 기술머신이 없어요. 장막 백화점 3층에서 살 수 있어요.' });
+    return el('div', { className: 'pk-empty', text: `가지고 있는 기술머신이 없어요. ${deptStoreKo(db)} 3층에서 살 수 있어요.` });
   }
   const countEl = el('span', { className: 'pk-xs pk-muted' });
   const compatible = el('input', { type: 'checkbox', checked: tmState.compatible, onChange: e => {
@@ -436,7 +437,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       acts.push({ id: 'give', text: '건네준다', run: () => openPicker({ kind: 'give', slug }) });
     }
     let text = item.effectKo || '설명이 없는 도구예요.';
-    if (slug === 'vs-seeker') text = seekerTextKo(regionState);
+    if (slug === 'vs-seeker') text = seekerTextKo(regionState, db);
     if (slug === COIN_CASE) meta.push(`코인 ${coinsOf(regionState).toLocaleString('ko-KR')}개`);
     if (slug === EXP_SHARE) {
       meta.length = 0; // the row tells 켜짐 / 꺼짐
