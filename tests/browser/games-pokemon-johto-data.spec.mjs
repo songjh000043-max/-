@@ -205,13 +205,13 @@ test('성도 규칙: 배지 8, 비전머신 8, 공중날기 15, 공용 판매대
 
 test('지방 목록: 성도의 값이 채워졌고 아직 열리지 않았다', () => {
   const r = region('johto');
-  expect(r).toMatchObject({ playable: false, status: '준비중', totalBadges: 8, starterIds: ['152', '155', '158'], rivalStarter: { 152: '155', 155: '158', 158: '152' }, dexId: 'johto', dexNameKo: '성도도감',
+  expect(r).toMatchObject({ playable: true, status: '플레이 가능', totalBadges: 8, starterIds: ['152', '155', '158'], rivalStarter: { 152: '155', 155: '158', 158: '152' }, dexId: 'johto', dexNameKo: '성도도감',
     playerNames: { m: '심향', f: '금선' }, rivalNameKo: '실버', professor: { nameKo: '공박사' }, storyRev: 1, nationalDexStageId: 'jpg_home', roamAfterStageId: 'jh05_burned_tower' });
   expect(r.leagueStageIds).toHaveLength(5);
   expect(r.features).toEqual(['trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rocketTrap', 'fieldTools', 'apricorn', 'bugContest', 'alphRuins', 'pokeathlon', 'safari', 'gameCorner', 'frontier', 'rematch', 'phone']);
   // The story has a beginning (`startStageId`): a developer gets in, nobody else does.
-  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh']);
+  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
+  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'johto']);
 });
 
 /* ------------------------------------------------------------------ balls */
