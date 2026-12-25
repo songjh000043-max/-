@@ -9,12 +9,29 @@
  *   for              somebody's lost thing (`world.people` id): nothing left to find once that person has been helped
  *   from             places that are over once the story has passed them: what was left there turns up here
  *
- * A road hands them out as it is walked: lying items after its trainers, hidden ones after wild wins. In a town the
- * player looks around (`lookAround`).
+ * A road hands its lying items out after its trainers; anywhere the player looks around for what is in reach (`lookAround`).
+ * Hidden ones need the Dowsing Machine: switched on (`rs.dowsing` = the place) it works until the player goes somewhere else,
+ * for looking around and after wild wins alike.
  */
 import { withJosa } from './josa.mjs';
 
-/** Bonus finds once every hidden item of a road is picked up (Mr. Goods style leftovers). */
+export const DOWSER = 'dowsing-machine';
+export const hasDowser = (rs) => rs?.devMode === true || Number(rs?.bag?.[DOWSER]) > 0;
+
+/** A stage in a town is that town. */
+const placeId = (world, stageId) => world?.stageToTownId?.[world.sceneOf?.[stageId] || stageId] || stageId;
+/** Where the player is: the town flown to, or the one (or the road) of the stage. */
+const placeNow = (world, rs) => (rs.currentFlyId
+  ? world?.towns?.find((t) => t.mapId === rs.currentFlyId)?.id || rs.currentFlyId : placeId(world, rs.stageId));
+
+/** Is the machine on at this place (a stage or a town)? */
+export const dowsingAt = (world, rs, id) => Boolean(rs?.dowsing) && rs.dowsing === placeId(world, id);
+/** It switches itself off as soon as the player is somewhere else. */
+export function dropDowsingElsewhere(world, rs) {
+  if (rs.dowsing && rs.dowsing !== placeNow(world, rs)) rs.dowsing = null;
+}
+
+/** Bonus finds once every hidden item of a road is picked up (Mr. Goods style leftovers), with the machine on. */
 export const BONUS_HIDDEN_ITEMS = Object.freeze(['oran-berry', 'heart-scale']);
 const BONUS_RATE = 0.1;
 const QUEST_ITEM_RATE = 0.5;
@@ -78,17 +95,28 @@ export function pickUpPassed(db, world, rs, stageId, beaten = 0) {
   return next ? [pickUp(db, rs, next)] : [];
 }
 
-/** After a road wild win: a hidden item the story needs (`world.questItems`), else maybe the next one; once all in reach are found, rarely a bonus. Returns the grant or null. */
+/** The hidden item the story sends the player here for (`world.questItems`), while it is still to be found. */
+function questHere(world, rs, id) {
+  const quest = world?.questItems?.[id];
+  return quest && isOver(rs, quest.afterStage) && !isOver(rs, quest.untilStage) && !rs.bag?.[quest.item] ? quest : null;
+}
+
+function pickUpQuest(db, rs, quest) {
+  rs.bag ??= {};
+  rs.bag[quest.item] = 1;
+  return { id: quest.id, slug: quest.item, qty: 1, nameKo: nameOf(db, quest.item), labelKo: '숨은 도구', hidden: true, bonus: false, quest: true };
+}
+
+/**
+ * After a road wild win: a hidden item the story needs, machine or not. With the machine on also maybe the next hidden one, and
+ * once all in reach are found, rarely a bonus. Returns the grant or null.
+ */
 export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
   if (!rs) return null;
   ready(rs);
-  const quest = world?.questItems?.[stageId];
-  if (quest && isOver(rs, quest.afterStage) && !isOver(rs, quest.untilStage) && !rs.bag?.[quest.item]) {
-    if (rng() >= QUEST_ITEM_RATE) return null;
-    rs.bag ??= {};
-    rs.bag[quest.item] = 1;
-    return { id: quest.id, slug: quest.item, qty: 1, nameKo: nameOf(db, quest.item), labelKo: '숨은 도구', hidden: true, bonus: false };
-  }
+  const quest = questHere(world, rs, stageId);
+  if (quest) return rng() < QUEST_ITEM_RATE ? pickUpQuest(db, rs, quest) : null;
+  if (!dowsingAt(world, rs, stageId)) return null;
   const left = findsOf(world, rs, stageId).hidden.filter((e) => !rs.collectedHiddenItems.includes(e.id) && !missingHm(rs, e));
   if (left.length) return rng() < hiddenRate(left.length) ? pickUp(db, rs, left[0], true) : null;
   if (rng() >= BONUS_RATE) return null;
@@ -99,15 +127,27 @@ export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
   return { id: null, slug, qty: 1, nameKo: nameOf(db, slug), labelKo: '숨은 도구', hidden: true, bonus: true };
 }
 
-/** Looking around a town, or a place whose story is over: the next item in reach, lying ones first. The grant or null. */
-export function lookAround(db, world, rs, placeId) {
+/**
+ * What looking around can turn up here: `{ lying, hidden }`, lists of entries. `beaten`: trainers already behind the player on a road
+ * they are still on (nothing further ahead is in reach). `hidden` takes the machine; `quest` stands among them.
+ */
+export function inReach(world, rs, id, beaten = Infinity) {
+  const { field, hidden } = findsOf(world, rs, id);
+  const quest = questHere(world, rs, id);
+  return {
+    lying: field.filter((e) => !rs.collectedItems?.includes(e.id) && !missingHm(rs, e) && (e.over || (e.afterTrainerIdx ?? -1) < beaten)),
+    hidden: [...(quest ? [quest] : []), ...hidden.filter((e) => !rs.collectedHiddenItems?.includes(e.id) && !missingHm(rs, e))],
+  };
+}
+
+/** Looking around: the next item in reach, lying ones first, hidden ones only with the machine on. The grant or null. */
+export function lookAround(db, world, rs, id, beaten = Infinity) {
   if (!rs) return null;
   ready(rs);
-  const { field, hidden } = findsOf(world, rs, placeId);
-  const lying = field.find((e) => !rs.collectedItems.includes(e.id) && !missingHm(rs, e));
+  const { lying: [lying], hidden: [secret] } = inReach(world, rs, id, beaten);
   if (lying) return pickUp(db, rs, lying);
-  const secret = hidden.find((e) => !rs.collectedHiddenItems.includes(e.id) && !missingHm(rs, e));
-  return secret ? pickUp(db, rs, secret, true) : null;
+  if (!secret || !dowsingAt(world, rs, id)) return null;
+  return secret === world.questItems?.[id] ? pickUpQuest(db, rs, secret) : pickUp(db, rs, secret, true);
 }
 
 /**

@@ -1,11 +1,16 @@
-/** Items lying about and hidden ones of the place on screen (engine/finds.mjs): the list, and looking around where nobody walks a road. */
-import { countFinds, lookAround } from '../engine/finds.mjs';
+/**
+ * Items lying about and hidden ones of the place on screen (engine/finds.mjs): the list, looking around (a study point each time)
+ * and the switch of the Dowsing Machine, which costs more and stays on until the player leaves.
+ */
+import { countFinds, DOWSER, dowsingAt, dropDowsingElsewhere, hasDowser, inReach, lookAround } from '../engine/finds.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
+import { payPoints } from '../engine/points.mjs';
+import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { itemChips } from './battle_controls.mjs';
 import { el, facilityShell, getItem, itemImg } from './menus.mjs';
 import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
+import { ptCoin } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
 
 const ID = 'finds';
@@ -16,16 +21,27 @@ function ensureStyle() {
   const style = document.createElement('style');
   style.id = 'pk-finds-style';
   style.textContent = `
-${R} .pk-fnd { display: grid; gap: 8px; min-width: 0; }
-${R} .pk-fnd-got { display: grid; justify-items: center; gap: 2px; padding: 8px 14px 10px; text-align: center; }
-${R} .pk-fnd-got img { image-rendering: pixelated; }
-${R} .pk-fnd-act { display: flex; justify-content: center; }
-${R} .pk-fnd-list { display: grid; gap: 10px; padding: 10px 14px; min-width: 0; }
+${R} .pk-fnd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+${R} .pk-fnd-got { display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; min-height: 68px; padding: 2px 14px; word-break: keep-all; }
+${R} .pk-fnd-got > :not(strong) { flex: none; image-rendering: pixelated; }
+${R} .pk-fnd-act { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+${R} .pk-fnd-act > * { min-height: 56px; }
+${R} .pk-fnd-look { display: grid; align-content: center; justify-items: center; gap: 1px; }
+${R} .pk-fnd-look small { font-size: 13px; font-weight: 700; }
+${R} .pk-pt-switch.pk-fnd-dowser { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; width: 100%; box-sizing: border-box; padding: 4px 10px 4px 8px; color: #283038; font-size: 15px; text-align: left; text-shadow: none; }
+${R} .pk-fnd-dowser img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+${R} .pk-fnd-dowser > span { display: grid; min-width: 0; line-height: 1.25; }
+${R} .pk-fnd-dowser small { font-size: 12.5px; font-weight: 600; color: #58606a; white-space: normal; word-break: keep-all; }
+${R} .pk-fnd-dowser:disabled { opacity: 1; cursor: default; }
+${R} .pk-fnd-dowser:disabled > img { opacity: .5; }
+${R} .pk-fnd-dowser:disabled > i { display: none; }
+${R} .pk-fnd-list { display: grid; align-content: start; gap: 10px; box-sizing: border-box; padding: 10px 14px; min-width: 0; }
 ${R} .pk-fnd-place { display: grid; gap: 2px; min-width: 0; }
 ${R} .pk-fnd-place > strong { font-size: 14px; }
 ${R} .pk-fnd-place > small { font-size: 13px; color: #58606a; }
 ${R} .pk-fnd .pk-road-items { flex-wrap: wrap; gap: 2px 14px; }
 ${R} .pk-fnd .pk-road-item.is-missing { color: #58606a; }
+@media (max-width: 480px) { ${R} .pk-fnd-act:has(.pk-fnd-dowser) { grid-template-columns: minmax(0, 1fr); } }
 `;
   document.head.append(style);
 }
@@ -33,7 +49,7 @@ ${R} .pk-fnd .pk-road-item.is-missing { color: #58606a; }
 export function createFindsFeature(ctx) {
   const { db } = ctx;
 
-  /** The place on screen: `{ id, nameKo, road }`. On a road the items turn up while walking it, elsewhere the player looks around. */
+  /** The place on screen: `{ id, nameKo, road }`. On a road items also turn up while walking it. */
   function placeHere(rs) {
     const town = rs.currentFlyId ? ctx.world().towns.find((t) => t.mapId === rs.currentFlyId) : getTownForStage(ctx.world(), rs.stageId);
     if (town) return { id: town.id, nameKo: town.nameKo, road: false };
@@ -63,59 +79,138 @@ export function createFindsFeature(ctx) {
     }));
   }
 
+  /** Trainers behind the player on a road they are still on: nothing further ahead can be found yet. */
+  const beaten = (rs, here) => (here.road && !rs.completedStages.includes(here.id) ? rs.stageProgress?.trainerIdx || 0 : Infinity);
+
+  /** What the player can do here now. `on`: the machine is on. */
+  function look(rs, here) {
+    const reach = inReach(ctx.world(), rs, here.id, beaten(rs, here));
+    const on = dowsingAt(ctx.world(), rs, here.id);
+    // On a road the machine also answers to what a beaten wild Pokémon leaves behind.
+    return { on, lying: reach.lying.length, hidden: reach.hidden.length, open: reach.lying.length + (on ? reach.hidden.length : 0), useful: reach.hidden.length > 0 || here.road };
+  }
+
+  const costOf = (key) => (ctx.devOn() ? 0 : db.rules.pointCosts[key]);
+  const costKo = (key) => (costOf(key) ? `${costOf(key)} P` : '무료');
+
+  function sayKo(rs, here, c, now, got) {
+    if (now.lying) return got ? '더 있을지도 모른다. 조금 더 살펴볼까?' : '여기저기 둘러보면 무언가 떨어져 있을 것 같다!';
+    if (now.on && now.hidden) return got ? '다우징머신이 또 반응한다! 아직 무언가 숨어 있다.' : '다우징머신이 반응한다! 가까이에 무언가 숨어 있다.';
+    if (now.hidden) return hasDowser(rs) ? '눈에 띄는 것은 없다. 다우징머신을 켜면 숨은 도구를 찾을 수 있을 것 같다.' : '눈에 띄는 것은 없다. 어딘가에 무언가 숨어 있는 것 같기도 한데……';
+    if (c.allDone) return here.road ? '이 길의 도구는 모두 찾았다!' : '이곳의 도구는 모두 찾았다!';
+    if (here.road && c.items.some((it) => !it.collected && !it.lockKo)) return '길에 떨어진 도구는 트레이너를 이기고 나아가면 눈에 띌 것 같다.';
+    return '지금 갈 수 있는 곳은 모두 살펴보았다.';
+  }
+
+  function dowserKo(rs, now) {
+    if (!hasDowser(rs)) return `207번도로에서 ${formatStoryText('{assistant}', rs, db)}에게 받으면 숨은 도구를 찾을 수 있어요`;
+    if (now.on) return '켜짐 · 이곳을 떠나면 꺼져요';
+    return now.useful ? `${costKo('dowsing')} · 이곳을 떠날 때까지` : '지금 찾을 수 있는 숨은 도구가 없어요';
+  }
+
   function open() {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
     const here = placeHere(rs);
     if (!here || !count(rs, here).items.length) return;
     ensureStyle();
+    const points = ptCoin('');
     const shell = facilityShell(rs, {
       name: ID,
-      title: here.road ? '찾은 도구' : '도구 찾기',
+      title: '도구 찾기',
       subtitle: here.nameKo,
       who: [`trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, getPlayerName(rs)],
       money: false,
+      coins: [points],
       onClose: () => { ctx.closeModal(); ctx.renderCurrentView({ instant: true }); },
     });
-    const body = el('div', { className: 'pk-fnd' });
-    shell.content.append(body);
-    const paint = (got = null) => {
+    let paying = false;
+    /** One payment at a time; what is missing is said in the window and nothing changes. */
+    async function pay(cost, words, then) {
+      if (paying) return;
+      paying = true;
+      const res = await payPoints(rs, ctx.api, cost, { ...words, devMode: ctx.devOn() });
+      paying = false;
+      if (!res.ok) {
+        shell.say(res.msg);
+        return;
+      }
+      then();
+      ctx.persist();
+      ctx.updateHeader();
+    }
+
+    const gotEl = el('div', { className: 'pk-fnd-got pk-pt-win', role: 'status' });
+    const listEl = el('div', { className: 'pk-fnd' });
+    const costEl = el('small', { text: costKo('look') });
+    const lookEl = ptButton('', { tone: 'main', cls: 'pk-fnd-look', dataset: { pkFinds: 'look' }, onClick: () => {
+      if (!look(rs, here).open) return;
+      pay(costOf('look'), { reasonKo: '포켓몬 도구 찾기', whatKo: '주위를 살펴보려면' }, () => paint(lookAround(db, ctx.world(), rs, here.id, beaten(rs, here))));
+    } }, [el('span', { text: '주위를 살펴본다' }), costEl]);
+    const noteEl = el('small', { text: '' });
+    const dowserEl = el('button', {
+      type: 'button', role: 'switch', className: 'pk-pt-switch pk-fnd-dowser pk-pt-win', dataset: { pkFinds: 'dowser' }, onClick: () => {
+        const now = look(rs, here);
+        if (now.on) shell.say('다우징머신은 이곳을 떠나면 저절로 꺼진다. 그때까지는 켜 두자.');
+        else if (hasDowser(rs) && now.useful) {
+          pay(costOf('dowsing'), { reasonKo: '포켓몬 다우징머신', whatKo: '다우징머신을 켜려면' }, () => {
+            rs.dowsing = here.id;
+            paint();
+          });
+        }
+      },
+    }, [itemImg(getItem(db, DOWSER), 32), el('span', {}, [el('strong', { text: getItem(db, DOWSER).nameKo }), noteEl]), el('i', { 'aria-hidden': 'true' })]);
+    const start = count(rs, here);
+    const quest = look(rs, here).hidden > 0;
+    const act = el('div', { className: 'pk-fnd-act' }, [start.hiddenTotal || quest || here.road ? dowserEl : null, lookEl]);
+    shell.content.append(el('div', { className: 'pk-fnd' }, [gotEl, start.allDone && !quest && !here.road ? null : act, listEl]));
+
+    function paint(got = null) {
       const c = count(rs, here);
-      if (here.road) {
-        shell.say(c.allDone ? '이 길의 도구는 모두 찾았다!' : '길에 떨어진 도구는 트레이너를 이기고 나아가면, 숨은 도구는 야생 포켓몬을 이기다 보면 눈에 띌 것 같다.');
-      } else if (c.missing.open) shell.say(got ? '더 있을지도 모른다. 조금 더 살펴볼까?' : '여기저기 둘러보면 무언가 떨어져 있을 것 같다!');
-      else shell.say(c.allDone ? '이곳의 도구는 모두 찾았다!' : '지금 갈 수 있는 곳은 모두 살펴보았다.');
-      body.replaceChildren(...[
-        got && el('div', { className: 'pk-fnd-got pk-pt-win', role: 'status', dataset: { pkFound: got.slug } }, [
-          icon(got.slug),
-          el('strong', { text: `${got.hidden ? '숨겨진 ' : ''}${withJosa(`${got.nameKo}${got.qty > 1 ? ` ${got.qty}개` : ''}`, '을', '를')} 찾았다!` }),
-        ]),
-        !here.road && c.missing.open ? el('div', { className: 'pk-fnd-act' }, [
-          ptButton('주위를 살펴본다', { tone: 'main', dataset: { pkFinds: 'look' }, onClick: () => {
-            const item = lookAround(db, ctx.world(), rs, here.id);
-            if (!item) return;
-            paint(item);
-            ctx.persist();
-            body.querySelector('[data-pk-finds="look"]')?.focus({ preventScroll: true });
-          } }),
-        ]) : null,
-        list(c),
-      ].filter(Boolean));
-    };
+      const now = look(rs, here);
+      points.set(`${ctx.api?.points?.balance?.() ?? 0} P`);
+      shell.say(sayKo(rs, here, c, now, got));
+      if (got) gotEl.dataset.pkFound = got.slug;
+      else delete gotEl.dataset.pkFound;
+      gotEl.replaceChildren(...(got ? [icon(got.slug), el('strong', { text: `${got.hidden ? '숨겨진 ' : ''}${withJosa(`${got.nameKo}${got.qty > 1 ? ` ${got.qty}개` : ''}`, '을', '를')} 찾았다!` })]
+        : [el('strong', { text: totalKo(c) })]));
+      dowserEl.classList.toggle('is-on', now.on);
+      dowserEl.setAttribute('aria-checked', String(now.on));
+      dowserEl.disabled = !now.on && !(hasDowser(rs) && now.useful);
+      noteEl.textContent = dowserKo(rs, now);
+      const held = document.activeElement === lookEl;
+      lookEl.disabled = !now.open;
+      if (held && lookEl.disabled) (dowserEl.isConnected && !dowserEl.disabled ? dowserEl : shell.panel.querySelector('[data-pk-close]'))?.focus({ preventScroll: true });
+      listEl.replaceChildren(list(c));
+    }
     paint();
     ctx.openModal(shell.backdrop);
+    // Room for every name from the start, so that the window keeps its height while they turn up.
+    const all = list({ items: start.items.map((it) => ({ ...it, collected: true })) });
+    listEl.replaceChildren(all);
+    listEl.style.setProperty('min-height', `${all.offsetHeight}px`);
+    paint();
+  }
+
+  /** The button of the hub: `{ id, label, sub }`, null where there is nothing (left) to find. */
+  function entry(rs) {
+    const here = placeHere(rs);
+    const c = here && count(rs, here);
+    if (!c?.items.length) return null;
+    const now = look(rs, here);
+    if (c.allDone && !now.hidden) return null;
+    if (now.on) return { id: ID, label: '도구 찾기', sub: '다우징머신 켜짐' };
+    const locked = !c.missing.open && c.items.find((it) => it.lockKo);
+    return { id: ID, label: '도구 찾기', sub: locked ? locked.lockKo : totalKo(c) };
   }
 
   return {
     kind: ID,
     facilities: [ID],
-    quick(rs) {
-      const here = placeHere(rs);
-      if (!here || here.road) return []; // the road's own count opens the list
-      const c = count(rs, here);
-      if (!c.items.length || c.allDone) return [];
-      return [{ id: ID, label: '도구 찾기', sub: c.missing.open ? totalKo(c) : c.items.find((it) => it.lockKo).lockKo }];
-    },
+    /** On a road the count of its items opens the window (`collectibles`); `roadEntry` is the same button for it. */
+    quick: (rs) => (placeHere(rs)?.road ? [] : [entry(rs)].filter(Boolean)),
+    roadEntry: (rs) => (placeHere(rs)?.road ? entry(rs) : null),
+    onView: (rs) => dropDowsingElsewhere(ctx.world(), rs),
     open,
   };
 }

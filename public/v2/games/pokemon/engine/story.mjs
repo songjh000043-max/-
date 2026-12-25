@@ -6,7 +6,7 @@
 
 import { createBattle } from './battle.mjs';
 import { hasCharm, OVAL_CHARM } from './charms.mjs';
-import { collectTrainerFinds, pickUpPassed, rollHiddenFind } from './finds.mjs';
+import { collectTrainerFinds, dropDowsingElsewhere, pickUpPassed, rollHiddenFind } from './finds.mjs';
 import { claimStageGifts, leaveDistortion, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
@@ -39,7 +39,7 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
-import { LEAGUE_ROOMS, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { LEAGUE_ROOMS, isBeaten, recordTrainerWin, rematchTeam } from './trainers.mjs';
 import { chosenSpot, drawWild, wildPool } from './wild.mjs';
 
 export { REPEL_TRAINER_COUNTS };
@@ -670,6 +670,7 @@ function enterStage(db, world, rs, targetId) {
   }
   rs.stageId = targetId;
   delete rs.currentFlyId;
+  dropDowsingElsewhere(resolveWorld(db, world), rs);
   // The last town / city with a Pokémon Center the player stood in: whiteouts send the player back there.
   if (stageHasCenterIn(db, world, targetId)) rs.lastCenterStageId = placeOf(resolveWorld(db, world), targetId);
   const cleared = isCompleted(rs, targetId);
@@ -825,6 +826,11 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   } else if (before.phase === 'trainer') {
     const idx = prog.trainerIdx || 0;
     prog.trainerIdx = idx + 1;
+    if (stage.trainersStay) {
+      recordTrainerWin(regionState, stage.trainers[idx]);
+      // Whoever was beaten out of turn (a save from before this place had its own stage) does not step up again.
+      while (isBeaten(regionState, stage.trainers[prog.trainerIdx])) prog.trainerIdx += 1;
+    }
     prog.wildSteps = 0;
     if (idx >= stage.partner?.fromTrainer && partnerTalk(stage, idx + 1)?.length) prog.afterScene = `partner:${idx + 1}`;
     if (road) prog.wildNeed = wildNeedFor(db, regionState, stage, idx + 1, rng);
@@ -834,7 +840,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
       const expired = tickRepelAfterTrainer(db, regionState);
       if (expired) extras.repelExpired = expired;
     }
-    if (world) extras.roadItems = collectTrainerFinds(db, world, regionState, stage.id, idx);
+    if (world) extras.roadItems = collectTrainerFinds(db, world, regionState, stage.id, prog.trainerIdx - 1);
   } else if (before.phase === 'boss') {
     if (before.rivalBattle || eventType === 'rival') {
       prog.rivalDone = true;
@@ -2343,7 +2349,8 @@ export function getRematchableTrainers(db, regionState, stageId) {
     ? Infinity
     : regionState?.stageId === stageId ? (regionState.stageProgress?.trainerIdx || 0) : 0;
   return met
-    .filter((idx) => idx < beatenUpTo && stage?.trainers?.[idx] && !stage.trainers[idx].noRematch)
+    .filter((idx) => idx < beatenUpTo && stage?.trainers?.[idx] && !stage.trainers[idx].noRematch
+      && (!stage.trainersStay || isBeaten(regionState, stage.trainers[idx])))
     .map((idx) => ({ trainerIdx: idx, trainer: stage.trainers[idx], lineKo: stage.trainers[idx].rematchLineKo || '' }));
 }
 
@@ -2425,7 +2432,7 @@ export function getMetTrainers(db, regionState, stageId) {
         titleKo: t.titleKo || '',
         fullNameKo: t.titleKo ? `${t.titleKo} ${t.nameKo}` : (t.nameKo || '트레이너'),
         sprite: t.sprite || '',
-        defeated: idx < beatenUpTo,
+        defeated: idx < beatenUpTo && (!stage.trainersStay || isBeaten(regionState, t)),
         rematchable: rematchable.has(idx),
         lineKo: t.rematchLineKo || '',
       };

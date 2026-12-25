@@ -121,7 +121,7 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
   has(secret.item, `${secret.labelKo}의 숨은 도구`);
   has('tm-stealth-rock', '무쇠시티');
   has('poke-ball', '프렌들리숍');
-  for (const [slug, place] of [['bicycle', '영원시티'], ['town-map', '축복시티'], ['vs-seeker', '207번도로'], ['old-rod', '축복시티'],
+  for (const [slug, place] of [['bicycle', '영원시티'], ['town-map', '축복시티'], ['vs-seeker', '207번도로'], ['dowsing-machine', '207번도로'], ['old-rod', '축복시티'],
     ['good-rod', '209번도로'], ['super-rod', '파이트에리어'], ['griseous-orb', '깨어진세계'], ['nest-ball', '배지 2개부터'],
     ['nugget', '무쇠의 유적'], ['lucky-egg', '럭키'], ['rocky-helmet', '배틀프런티어']]) has(slug, place);
 });
@@ -130,6 +130,7 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
 const GIFTS = [
   ['ch02_jubilife', 'town-map', '타운맵', '{rival}'], ['ch02_jubilife', 'old-rod', '낡은낚싯대', '낚시꾼'],
   ['ch04_galactic_eterna', 'bicycle', '자전거', '자전거가게 주인'], ['ch05_route_206_207', 'vs-seeker', '배틀서처', '{assistant}'],
+  ['ch05_route_206_207', 'dowsing-machine', '다우징머신', '{assistant}'],
   ['ch06_route_209', 'good-rod', '좋은낚싯대', '낚시꾼'], ['pg_fight_area', 'super-rod', '대단한낚싯대', '낚시꾼'],
   ['ch14_distortion_giratina', 'griseous-orb', '백금옥', ''],
 ];
@@ -482,7 +483,7 @@ test('화면: 상호교류광장에서 네 가지를 한 번씩 줍는다', asyn
 
 test('화면: 가방의 모험 도구 설명을 읽고, 타운맵을 바로 연다', async ({ page }) => {
   const { errors, visit } = await boot(page);
-  const tools = ['bicycle', 'vs-seeker', 'old-rod', 'good-rod', 'super-rod', 'town-map'];
+  const tools = ['bicycle', 'vs-seeker', 'dowsing-machine', 'old-rod', 'good-rod', 'super-rod', 'town-map'];
   await visit('ch02_jubilife', { bag: Object.fromEntries(tools.map((slug) => [slug, 1])) });
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-bag-tab="key"]').click();

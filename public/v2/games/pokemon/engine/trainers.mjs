@@ -6,6 +6,9 @@
  * An entry looks like one of `trainers`, plus what has to be true to find it there: `hm` (one or more), `hours: [from, to]`,
  * `days` (0 = Sunday), `after` (id beaten before), `seeker` (Vs. Seeker level), `seatOf` (a few of them each day). `withIds` are
  * the others of a pair, `bg` / `enemyGround` / `playerGround` its own scene.
+ *
+ * `trainersStay` on a stage: its own `trainers` are remembered by id as well. Whoever is still unbeaten when the stage already
+ * counts as done (a save that came past before the place was there) waits like an `extraTrainers` entry.
  */
 import { hourNow } from './clock.mjs';
 
@@ -70,22 +73,26 @@ function seated(list, now) {
   return out;
 }
 
+/** Everyone at a place who is met by choice. */
+const byChoice = (rs, place) => [...(place?.extraTrainers || []), ...(place?.trainersStay && done(rs, place.id) ? place.trainers : [])];
+
 /** The places whose trainers are met on this screen: the town (with buildings closed since), else the stage itself. */
 const placesOf = (db, rs, { stage, town }) => (town
   ? [town, ...(LEFT_IN_TOWN[town.id] || []).filter((id) => done(rs, id)).map((id) => stageOf(db, id))]
-  : [stage]).filter((p) => p?.extraTrainers?.length);
+  : [stage]).filter((p) => byChoice(rs, p).length);
 
 /** Chosen battles still open here, in the order of the road: `[{ trainer, place }]`. `where`: `{ stage, town }`. */
 export function waitingTrainers(db, rs, where, now = Date.now()) {
   return placesOf(db, rs, where).flatMap((place) => {
-    const here = seated(place.extraTrainers, now);
-    return place.extraTrainers.filter((t) => here.has(t) && !isBeaten(rs, t) && isAround(rs, t, now)).map((trainer) => ({ trainer, place }));
+    const all = byChoice(rs, place);
+    const here = seated(all, now);
+    return all.filter((t) => here.has(t) && !isBeaten(rs, t) && isAround(rs, t, now)).map((trainer) => ({ trainer, place }));
   });
 }
 
 /** Those already beaten here. They stay for another battle at any hour (`days`: only where they are today). */
 export function beatenTrainers(db, rs, where, now = Date.now()) {
-  return placesOf(db, rs, where).flatMap((place) => place.extraTrainers
+  return placesOf(db, rs, where).flatMap((place) => (place.extraTrainers || [])
     .filter((t) => isBeaten(rs, t) && (!t.days || t.days.includes(new Date(now).getDay()))).map((trainer) => ({ trainer, place })));
 }
 

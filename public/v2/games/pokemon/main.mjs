@@ -411,7 +411,7 @@ export async function mount(host, api) {
     for (const where of new Set(items.map((it) => it.labelKo))) announceItems(items.filter((it) => it.labelKo === where), where ? `${where}에서 ` : '');
     if (adv?.hiddenItem) {
       const hid = adv.hiddenItem;
-      announce(gotItemLine(hid.nameKo, hid.qty, '다우징 반응! 숨은 도구 '), { item: hid.slug });
+      announce(gotItemLine(hid.nameKo, hid.qty, hid.quest ? '숨은 도구 ' : '다우징 반응! 숨은 도구 '), { item: hid.slug });
     }
   }
 
