@@ -1840,6 +1840,8 @@ export async function mount(host, api) {
   async function startBattle(opts, vsMeta = null, prebuilt = null, introText = '') {
     if (busy || disposed) return;
     stageUI.setRoadTrainers([], { visible: false });
+    // A notice of the road must not lie over the opponent's HP box.
+    stageUI.hideNotice();
     const rs = getRegionState();
     busy = true;
     battleSubView = 'root';

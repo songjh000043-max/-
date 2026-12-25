@@ -9097,7 +9097,7 @@
    "at": "jubilife",
    "placeKo": "축복텔레비전 1층",
    "nameKo": "복권 안내원",
-   "sprite": "trainers/pokemoncenterlady.png",
+   "sprite": "trainers/reporter.png",
    "kind": "lottery"
   },
   {
@@ -9671,7 +9671,7 @@
    "at": "celestic",
    "placeKo": "포켓몬센터",
    "nameKo": "포켓몬을 살피는 아저씨",
-   "sprite": "trainers/clown.png",
+   "sprite": "trainers/pokefan_male.png",
    "kind": "daily",
    "pool": [
     "great-ball"
@@ -9936,7 +9936,7 @@
    "at": "rt_route_208",
    "placeKo": "열매 할아버지의 집",
    "nameKo": "손녀",
-   "sprite": "trainers/twins.png",
+   "sprite": "trainers/school_kid_female.png",
    "kind": "gift",
    "items": [],
    "appKo": "나무열매서처",

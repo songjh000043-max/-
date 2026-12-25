@@ -2713,6 +2713,7 @@ export function createStageUI(host, callbacks = {}) {
     advanceEvent: advanceEvt,
     /** Short alert on top of the stage (or of `container`, an open modal). */
     notify,
+    hideNotice: hideAlert,
     placeAlert,
     finishTyping: () => {
       if (!dismissOverlay()) finishTypewriter();

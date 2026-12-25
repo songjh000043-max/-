@@ -515,8 +515,11 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
       parts.push(el('p', { className: 'pk-fx-note', dataset: { pkDc: 'handed-on' }, text: `새끼에게 이어질 기술 · ${status.handedOn.map((slug) => db.moves[slug].nameKo).join(', ')}` }));
     }
     if (picking >= 0 && free && !devMode) {
+      // Whoever would be the last one able to battle stays with the player.
+      const able = rs.party.filter((mon) => !isEggMon(mon) && mon.hp > 0);
+      const lastOne = able.length === 1 ? able[0] : null;
       parts.push(facilityPartyPicker(db, rs, {
-        check: (mon) => (isEggMon(mon) ? { ok: false, label: '못 맡겨요' } : { ok: true, label: '맡긴다' }),
+        check: (mon) => ({ ok: !isEggMon(mon) && mon !== lastOne, label: isEggMon(mon) || mon === lastOne ? '못 맡겨요' : '맡긴다' }),
         onPick: (idx) => {
           const res = depositToDaycare(db, rs, idx, { devMode });
           if (!res.ok) changed(res.reason, true);
