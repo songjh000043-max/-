@@ -15,7 +15,7 @@ async function open(page, { width = 1280, height = 800, party = 6 } = {}) {
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), {
-      store: { key: 'dc-game:pokemon:ptdetail-test', set() {} }, points: { balance: () => 50, spend: () => true },
+      store: { key: 'dc-game:pokemon:ptdetail-test', set() {} }, points: { balance: () => 50, spend: (n) => { (window.spent ||= []).push(n); return !window.poor; } },
     });
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const debug = window.__pkDebug;
@@ -277,3 +277,41 @@ for (const width of [420, 390, 320]) {
     expect(g.errors).toEqual([]);
   });
 }
+
+test('별명: 학습 포인트가 모자라거나 같은 이름이면 그대로이고, 배틀 중에는 못 바꾼다', async ({ page }) => {
+  const { errors, region } = await open(page, { width: 390, height: 844 });
+  await page.evaluate(() => { window.poor = true; });
+  const layer = await openDetail(page);
+  const name = async () => (await region()).party[0].nickname;
+  const [button, input, save, notice] = [layer.locator('[data-pk-detail="rename"]'), layer.locator('[data-pk-name="input"]'), layer.locator('[data-pk-name="save"]'), layer.locator('.pk-notice.is-on')];
+  await button.click();
+  await expect(button).toHaveText('접기');
+  await save.click();
+  await expect(notice).toContainText('지금 별명과 같아요');
+  await input.fill('   ');
+  await save.click();
+  await expect(notice).toContainText('입력해 주세요');
+  expect(await page.evaluate(() => window.spent)).toBeUndefined();
+  await input.fill('번개');
+  await save.click();
+  await expect(notice).toHaveText('별명을 바꾸려면 학습 포인트 3 P가 있어야 해요.');
+  await expect(input).toHaveValue('번개'); // what was typed stays
+  expect([await name(), (await region()).pointsSpent || 0]).toEqual(['한카리아스대장', 0]);
+  expect(await overflow(page, '.pk-pcx-layer-card')).toEqual([]);
+  await page.evaluate(() => { window.poor = false; });
+  await save.click();
+  await expect(layer.locator('.pk-modal-title')).toHaveText('번개');
+  expect([await name(), (await region()).pointsSpent]).toEqual(['번개', 3]);
+  await button.click();
+  await input.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(layer).toBeVisible();
+  const refused = await page.evaluate(async () => {
+    const { renameMon } = await import('/v2/games/pokemon/engine/story.mjs');
+    const rs = window.__pkDebug.getState().regions.sinnoh;
+    const at = (idx) => ({ area: 'party', idx });
+    return [renameMon(rs, at(5), '알').ok, renameMon(rs, at(0), '열글자가넘는아주긴이름').nickname, renameMon({ ...rs, activeBattle: {} }, at(0), '새 이름').reason];
+  });
+  expect(refused).toEqual([false, '열글자가넘는아주긴이', '배틀이 끝난 뒤에 할 수 있어요.']);
+  expect(errors).toEqual([]);
+});

@@ -25,6 +25,7 @@ const WATER_SPOTS = Object.freeze({
   super: { id: 'super', nameKo: '대단한낚싯대', kind: 'rod', item: 'super-rod' },
 });
 export const MAIN_SPOT = 'main';
+export const isRodSpot = (id) => WATER_SPOTS[id]?.kind === 'rod';
 
 export const wildPool = (place) => (Array.isArray(place?.encounters?.pool) ? place.encounters.pool : []);
 export const spotOf = (entry) => entry.spot || MAIN_SPOT;
@@ -134,10 +135,13 @@ export function wildSpots(db, place, rs) {
   });
 }
 
-/** The spot the player chose here, or null for "anywhere on foot". */
+/** The rods that catch something here and are in the bag. */
+export const rodSpots = (db, place, rs) => wildSpots(db, place, rs).filter((s) => s.kind === 'rod' && s.open);
+
+/** The spot the player chose here, or null for "anywhere on foot". Rods are cast by `낚시`, never remembered. */
 export function chosenSpot(db, place, rs) {
   const id = rs?.stageProgress?.spot;
-  return (id && wildSpots(db, place, rs).find((s) => s.id === id && s.open)) || null;
+  return (id && wildSpots(db, place, rs).find((s) => s.id === id && s.kind !== 'rod' && s.open)) || null;
 }
 
 const pickBy = (list, weight, rng) => {

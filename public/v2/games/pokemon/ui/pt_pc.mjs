@@ -108,7 +108,7 @@ export function renderPCBox(
   db,
   regionState,
   saveState,
-  { devMode = false, onChange, onDepositBank, onWithdrawBank, onClose } = {},
+  { devMode = false, onChange, onDepositBank, onWithdrawBank, payRename, onClose } = {},
 ) {
   const rs = regionState;
   getMonAt(rs, { area: 'box', boxIdx: 0, slotIdx: 0 }); // brings an old save to the 18 × 30 shape
@@ -808,6 +808,7 @@ export function renderPCBox(
           : row('deposit', '박스에 맡긴다', () => moveToBox(loc, boxIdx, slotNode(loc))),
         toBank,
         !egg && row('give-item', '지닌 물건', () => openMenu(mon, 'item')),
+        !egg && payRename && row('nickname', '별명 바꾸기', () => openDetailLayer(mon, { rename: true })),
         !egg && row('mark', '마킹', () => openMenu(mon, 'mark')),
         !egg && row('release', '놓아준다', () => askRelease([mon])),
         cancel,
@@ -1232,6 +1233,7 @@ export function renderPCBox(
 
   const detail = createDetailLayer(db, rs, backdrop, {
     devMode,
+    payRename,
     locate,
     whereOf,
     onChange: () => {

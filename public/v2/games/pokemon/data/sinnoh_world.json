@@ -479,7 +479,6 @@
    "facilities": [
     "center",
     "herb",
-    "name_rater",
     "rotom_room",
     "underground_man"
    ],
@@ -586,7 +585,6 @@
    "hasCenter": true,
    "facilities": [
     "center",
-    "name_rater",
     "bebe",
     "amity_square",
     "poffin_house"
@@ -893,7 +891,6 @@
    "hasCenter": true,
    "facilities": [
     "center",
-    "move_reminder",
     "safari"
    ],
    "mints": [
@@ -1189,8 +1186,7 @@
    "mapImage": "maps/fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center",
-    "move_deleter"
+    "center"
    ],
    "mints": [
     "adamant-mint",

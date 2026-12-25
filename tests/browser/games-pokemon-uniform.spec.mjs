@@ -115,7 +115,6 @@ const facility = (id) => async (page) => {
 const FACILITY_WINDOWS = [
   ['center', facility('center')], ['daycare', facility('daycare')], ['herb', facility('herb')], ['flower', facility('flower')],
   ['dept-store', facility('dept_store')], ['fossil', facility('fossil')], ['rotom-room', facility('rotom_room')],
-  ['move-reminder', facility('move_reminder')], ['move-deleter', facility('move_deleter')], ['name-rater', facility('name_rater')],
   ['lab', facility('lab')], ['massage', facility('massage')], ['safari', facility('safari')], ['underground_man', facility('underground_man')],
 ];
 

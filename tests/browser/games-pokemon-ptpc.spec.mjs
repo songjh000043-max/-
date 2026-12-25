@@ -344,14 +344,14 @@ test('메뉴 창: 방향키로 고르고, 바깥을 누르거나 Escape로 한 �
   await expect(pc).toBeVisible();
 });
 
-test('메뉴: 여섯 동작, 이동한다로 집어 놓기, 마킹, 이름, 정렬, 검색, 다중 선택', async ({ page }) => {
+test('메뉴: 일곱 동작, 이동한다로 집어 놓기, 마킹, 이름, 정렬, 검색, 다중 선택', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   const { pc, tool, box, party, menu, pick } = parts(page);
   const slots = async (i) => (await region(page)).boxes[i].map((m) => m?.key || null);
   const before = await pc.locator('.pk-pcx-grid').boundingBox();
   await box(1).click();
-  await expect(menu.locator('.pk-ptp-cmd')).toHaveText(['이동한다', '능력치를 본다', '파티로 데려온다', '지닌 물건', '마킹', '놓아준다', '그만두다']);
+  await expect(menu.locator('.pk-ptp-cmd')).toHaveText(['이동한다', '능력치를 본다', '파티로 데려온다', '지닌 물건', '별명 바꾸기', '마킹', '놓아준다', '그만두다']);
   expect(await pc.locator('.pk-pcx-grid').boundingBox()).toEqual(before);
   await shot(page, 'pc-menu');
   // The same slot closes the menu, 그만두다 and Escape as well.
@@ -586,3 +586,50 @@ test('폰: 가방 도구 줄은 옆으로 밀면 넘어가고 도구가 집히�
   expect(await page.evaluate(() => window.__ghosts)).toBe(0);
   await context.close();
 });
+
+for (const [width, height] of [[1280, 800], [390, 844]]) {
+  test(`별명 바꾸기(${width}): 메뉴에서 바로, 3 P를 내고, 상세·목록·저장이 함께 바뀐다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const { pc, box, party, pick } = parts(page);
+    await box(2).click();
+    await expect(pick('cancel')).toBeVisible();
+    await expect(pick('nickname')).toHaveCount(0); // an egg has no name yet
+    await pick('cancel').click();
+    await box(0).click();
+    await pick('nickname').click();
+    const layer = page.locator('.pk-pkd-layer');
+    const input = layer.locator('[data-pk-name="input"]');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('모부기');
+    await expect(layer.locator('[data-pk-name="save"]')).toHaveText('바꾼다 · 3 P');
+    await expect(layer.locator('[data-pk-name="reset"]')).toBeDisabled();
+    await shot(page, `pc-nickname-${width}`);
+    await input.fill('새싹이');
+    // The Enter that ends the composing of a letter is no answer.
+    await input.evaluate((n) => n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true })));
+    expect((await region(page)).boxes[0][0].nickname).toBe('모부기');
+    await input.press('Enter');
+    await expect(layer.locator('.pk-modal-title')).toHaveText('새싹이');
+    await expect(layer.locator('.pk-notice.is-on')).toContainText('새싹이라고 불러요');
+    await expect(input).toHaveCount(0);
+    expect(await saved(page)).toContain('새싹이');
+    expect((await region(page)).pointsSpent).toBe(3);
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expect(pc.locator('.pk-pcx-monname')).toHaveText('새싹이');
+
+    // One of the party, from its page, and back to its own name.
+    await party(0).click();
+    await pick('detail').click();
+    await expect(layer.locator('.pk-modal-title')).toHaveText('한카리아스');
+    await layer.locator('[data-pk-detail="rename"]').click();
+    await input.fill('  용  대장  ');
+    await layer.locator('[data-pk-name="save"]').click();
+    await expect(layer.locator('.pk-modal-title')).toHaveText('용 대장');
+    await layer.locator('[data-pk-detail="rename"]').click();
+    await layer.locator('[data-pk-name="reset"]').click();
+    await expect(layer.locator('.pk-modal-title')).toHaveText('한카리아스');
+    expect(await region(page)).toMatchObject({ pointsSpent: 9, party: [{ nickname: '한카리아스' }, {}, {}] });
+  });
+}

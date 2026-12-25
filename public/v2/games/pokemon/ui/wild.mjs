@@ -1,7 +1,8 @@
-/** Where to look for wild Pokémon: the spots of a road (`찾을 곳`), and the water and ruins of a town. */
-import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
-import { drawWild, swarmToday, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
+/** Where to look for wild Pokémon: the spots of a road (`찾을 곳`), the water and ruins of a town, and `낚시` wherever a rod catches something. */
+import { formatStoryText, getStage, getStageProgressSummary, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
+import { drawWild, isRodSpot, rodSpots, swarmToday, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { createFishing, shoreScene } from './fishing.mjs';
 import { el, facilityShell, getSpecies, makeImg } from './menus.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
 
@@ -10,6 +11,7 @@ const walkable = (spots) => spots.filter((s) => s.open && s.kind === 'walk');
 
 export function createWildFeature(ctx) {
   const { db } = ctx;
+  const fishing = createFishing(ctx);
 
   /** The town on screen, in the shape of a place with wild Pokémon (its backdrop is only used by dry spots). */
   function townHere(rs) {
@@ -17,18 +19,30 @@ export function createWildFeature(ctx) {
     return town?.encounters ? { ...town, locationKo: town.nameKo } : null;
   }
 
-  /** Only where there is a choice; the spot chosen stands on the search button itself. */
-  const roadButton = (rs, stage) => (wildSpots(db, stage, rs).length > 1 ? [{ id: 'wild_spot', label: '찾을 곳', sub: '' }] : []);
+  const fishButton = (rs, place, sub = '') => (rodSpots(db, place, rs).length ? [{ id: 'wild_fish', label: '낚시', sub }] : []);
+  const drySpots = (rs, stage) => wildSpots(db, stage, rs).filter((s) => s.kind !== 'rod');
+
+  /** Whoever waits on this road can wait a little longer; only a rival at its very beginning cannot. */
+  function canFish(rs, stage) {
+    const { phase } = getStageProgressSummary(db, rs);
+    return ['wild', 'trainer', 'wildBoss', 'complete'].includes(phase) || (phase === 'boss' && !stage.rivalFirst);
+  }
+
+  /** `찾을 곳` only where there is a choice; the spot chosen stands on the search button itself. */
+  const roadButtons = (rs, stage) => [
+    ...(drySpots(rs, stage).length > 1 ? [{ id: 'wild_spot', label: '찾을 곳', sub: '' }] : []),
+    ...(canFish(rs, stage) ? fishButton(rs, stage) : []),
+  ];
 
   function townButtons(rs, town) {
     const spots = wildSpots(db, town, rs).filter((s) => s.open);
-    const water = spots.filter((s) => s.kind !== 'walk');
-    const kinds = [water.some((s) => s.kind === 'surf') && '파도타기', water.some((s) => s.kind === 'rod') && '낚시'].filter(Boolean);
+    const water = `${town.nameKo} 물가`;
     const story = town.stageIds.some((id) => isStageCleared(db, rs, id));
     return [
       ...(story ? walkable(spots).map((s) => ({ id: `wild_walk_${s.id}`, label: s.nameKo, sub: '야생 포켓몬 찾기' })) : []),
-      kinds.length ? { id: 'wild_water', label: `${town.nameKo} 물가`, sub: kinds.join(' · ') } : null,
-    ].filter(Boolean);
+      ...fishButton(rs, town, water),
+      ...(spots.some((s) => s.kind === 'surf') ? [{ id: 'wild_surf', label: '파도타기', sub: water }] : []),
+    ];
   }
 
   function choose(title, spots, onPick) {
@@ -42,12 +56,35 @@ export function createWildFeature(ctx) {
     }));
   }
 
-  function meetInTown(town, spotId) {
+  function canFight() {
+    if ((ctx.rs().party || []).some((m) => m && !m.isEgg && m.hp > 0)) return true;
+    ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+    return false;
+  }
+
+  /** At the water of a town, or of the road (its battles are those of the road). A spray does not reach the fish. */
+  function fish(place, stageId) {
     const rs = ctx.rs();
-    if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-      ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+    if (ctx.devOn() && rs.devNoWild) {
+      ctx.toast(noWildKo(rs, true));
       return;
     }
+    const rods = rodSpots(db, place, rs);
+    if (!rods.length || !canFight()) return;
+    fishing.open({
+      placeKo: place.locationKo || place.nameKo,
+      rods: rods.map((s) => ({ ...s, noteKo: s.todayKo })),
+      scene: shoreScene(stageId ? place.bg : ''),
+      land: (spotId) => {
+        const found = drawWild(db, place, ctx.rs(), { spotId });
+        if (found) ctx.startBattle({ ...wildBattleOpts(found, stageId), ...(stageId ? {} : { special: { kind: 'wild' } }) }, { introText: wildIntroKo(found) });
+      },
+    });
+  }
+
+  function meetInTown(town, spotId) {
+    const rs = ctx.rs();
+    if (!canFight()) return;
     const found = drawWild(db, town, rs, { spotId });
     if (!found) return;
     ctx.startBattle({ ...wildBattleOpts(found), special: { kind: 'wild' } }, { introText: wildIntroKo(found) });
@@ -86,7 +123,7 @@ export function createWildFeature(ctx) {
       const town = townHere(rs);
       if (town) return townButtons(rs, town);
       const stage = rs.currentFlyId ? null : getStage(db, rs.stageId);
-      return stage && (isRoadStage(stage) || isStageCleared(db, rs, stage.id)) ? roadButton(rs, stage) : [];
+      return stage && (isRoadStage(stage) || isStageCleared(db, rs, stage.id)) ? roadButtons(rs, stage) : [];
     },
     opens: (id) => id.startsWith('wild_'),
     open(id) {
@@ -97,24 +134,26 @@ export function createWildFeature(ctx) {
       }
       const rs = ctx.rs();
       const town = townHere(rs);
-      if (town) {
-        if (id !== 'wild_water') {
-          meetInTown(town, id.slice('wild_walk_'.length));
-          return;
-        }
-        const water = wildSpots(db, town, rs).filter((s) => s.open && s.kind !== 'walk');
-        if (water.length === 1) meetInTown(town, water[0].id);
-        else choose('어떻게 찾을까요?', water, (spotId) => meetInTown(town, spotId));
+      const stage = town ? null : getStage(db, rs.stageId);
+      if (id === 'wild_fish') {
+        fish(town || stage, stage?.id ?? null);
         return;
       }
-      const stage = getStage(db, rs.stageId);
-      const spots = wildSpots(db, stage, rs);
+      if (town) {
+        meetInTown(town, id === 'wild_surf' ? 'surf' : id.slice('wild_walk_'.length));
+        return;
+      }
+      const spots = drySpots(rs, stage);
       const all = walkable(spots).length > 1 ? [{ id: ANYWHERE, nameKo: '걸어서 가는 모든 곳' }] : [];
       choose('어디에서 찾을까요?', [...all, ...spots], (spotId) => {
         if (spotId === ANYWHERE) delete rs.stageProgress.spot;
         else rs.stageProgress.spot = spotId;
         ctx.findWild();
       });
+    },
+    /** Rods were once remembered as the spot of a road. */
+    onView(rs) {
+      if (isRodSpot(rs.stageProgress?.spot)) delete rs.stageProgress.spot;
     },
   };
 }
