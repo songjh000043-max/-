@@ -3031,3 +3031,13 @@ test('뒤로 가기 closes the card list before it leaves the study',async({page
  await open(page);await seedState(page,quizState({},'individual'));await runDeck(page,'continue');await page.locator('.study-jump-open').click();await expect(page.locator('#jumpSearch')).toBeVisible();await page.waitForTimeout(700);
  await page.goBack();await expect(page.locator('#jumpSearch')).toHaveCount(0);await expect(page.locator('.active-study')).toBeVisible();await page.waitForTimeout(800);await page.goBack();await expect(page.locator('.active-study')).toHaveCount(0)
 });
+/* 정답·해설 글씨 크기 통일 (user 2026-12-26 '답 글씨 크기가 작아졌다 커졌다 왔다갔다') */
+for(const [w,h] of [[1710,890],[390,760]])test('주관식 정답: one text size whatever the length, the photo or the explanation ('+w+')',async({page})=>{
+ await page.setViewportSize({width:1200,height:890});await open(page);
+ const px='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',k=await page.evaluate(async d=>(await import('./model.mjs')).hash(d),px),L='이 구조물은 앞쪽에서 뒤쪽으로 지나간다. ';
+ const cards=[{back:'간'},{back:'Flexor carpi radialis'},{back:'위팔두갈래근의 긴갈래와 짧은갈래가 만나는 곳에서 시작하는 널힘줄'},{front:L.repeat(8),back:'위팔근',explanation:'짧은 해설'},{type:'image',front:'',back:'버터플',frontMedia:[k],explanation:L.repeat(60)},{type:'image',front:'이름은?',back:'Flexor carpi radialis',frontMedia:[k]}].map((c,i)=>({id:'c'+i,deckId:'d1',type:'text',front:'문제?',frontMedia:[],backMedia:[],...c}));
+ await seedState(page,{media:{[k]:{data:px}},settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'답 덱',folderId:null,color:'none'}],cards});await page.setViewportSize({width:w,height:h});
+ await go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]'));const R='.active-study>.study-stage:not(.swipe-peek-stage)>.question ',ans=[],exp=[];
+ for(const c of cards){await page.locator('[data-action="study-submit"]').first().click();await expect(page.locator(R+'.img-answer')).toHaveText(c.back);ans.push(await page.locator(R+'.img-answer').evaluate(e=>getComputedStyle(e).fontSize));if(c.explanation&&w>850)exp.push(await page.locator(R+'.sx-panel .explanation-text').evaluate(e=>getComputedStyle(e).fontSize));await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();if(c!==cards.at(-1))await expect(page.locator(R+'.img-answer')).toHaveCount(0)}
+ expect(new Set(ans).size,ans.join()).toBe(1);expect(new Set(exp).size,exp.join()).toBeLessThanOrEqual(1)
+});

@@ -1353,11 +1353,10 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 /* calmer sizes: flashcard answer and explanations */
 .active-study .flash-answer .prompt.flash-a{font-size:min(calc(var(--study-fit-font,30px)*.8),27px);line-height:1.45;font-weight:700}
 .active-study .flash-q{font-size:min(calc(var(--study-fit-font,30px)*.62),22px)}
-.active-study .question .answer,.active-study .study-type-mcq .answer,.active-study .study-type-basic .answer,.active-study .study-type-cloze .answer{font-size:17px;line-height:1.6}
-.active-study .question .answer.exp-small{font-size:clamp(13.5px,1.05vw,15.5px)}
+.active-study .question .answer,.active-study .study-type-mcq .answer,.active-study .study-type-basic .answer,.active-study .study-type-cloze .answer{font-size:16px;line-height:1.6} /* one size for every explanation: a long one used to drop from 17px to 13.5–15.5px (user 2026-12-26 '웬만하면 크기 통일해') */
 .active-study .question .answer .text-table{font-size:.95em}
 /* 해설 글자 미리 그리기 (study warmGlyphs): same type as the explanation panel, drawn invisibly inside the card for a moment */
-.active-study .sx-warm{position:absolute;left:0;top:0;width:40%;height:100%;overflow:hidden;pointer-events:none;font-size:17px;line-height:1.6;z-index:0}
+.active-study .sx-warm{position:absolute;left:0;top:0;width:40%;height:100%;overflow:hidden;pointer-events:none;font-size:16px;line-height:1.6;z-index:0}
 .active-study .sx-warm .text-table{font-size:.95em}
 .active-study .sx-warm .text-table-wrap{overflow:hidden!important} /* a scroll bar is not text: it stayed visible, lying across the photo (user 2026-12-25) */
 .active-study .sx-warm,.active-study .sx-warm *{color:rgb(128 128 128/.004)!important;background:none!important;border-color:transparent!important;box-shadow:none!important}
@@ -2523,7 +2522,7 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 .active-study .study-type-image .img-row-side.end{display:flex;justify-content:flex-end;min-width:0}
 .active-study .study-type-image .img-answer-row.is-pending{visibility:hidden}
 .active-study .study-type-image .img-answer-label{flex:0 0 auto;font-size:12px;font-weight:800;color:var(--muted);background:var(--sub);border-radius:999px;padding:3px 9px}
-.active-study .study-type-image .img-answer{flex:0 1 auto;min-width:0;text-align:center;font-size:clamp(26px,calc(var(--study-fit-font,22px)*1.75),52px);font-weight:800;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere;word-break:keep-all}
+.active-study .study-type-image .img-answer{flex:0 1 auto;min-width:0;text-align:center;font-size:var(--ans-font);font-weight:800;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere;word-break:keep-all}
 .active-study .study-type-image .img-answer-row.is-pending .img-answer{animation:none}
 @keyframes dc-img-answer{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .active-study .study-type-image .img-mine{flex:0 0 auto;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2858,7 +2857,7 @@ html.file-drop main#main::after{content:'놓으면 새 덱이 돼요 · 수정�
  .active-study .study-type-image .img-answer-row,.active-study .study-type-image .img-answer-row:has(.exp-drop){grid-template-columns:minmax(0,1fr) auto;gap:8px}
  .active-study .study-type-image .img-answer-row>.img-row-side:not(.end){display:none}
  .active-study .study-type-image .img-answer-main{justify-content:flex-start;text-align:left}
- .active-study .study-type-image .img-answer{text-align:left;font-size:clamp(20px,calc(var(--study-fit-font,20px)*1.45),34px)}
+ .active-study .study-type-image .img-answer{text-align:left}
  /* 사진 없는 주관식 (user 2026-12-25 '가운데에 두기'): the question is centred, so its answer is too — the whole width under 정답, with 해설 at the end of that line */
  .active-study .study-type-image.no-photo .img-answer-row,.active-study .study-type-image.no-photo .img-answer-row:has(.exp-drop){grid-template-columns:minmax(0,1fr)}
  .active-study .study-type-image.no-photo .img-answer-row>:is(.img-answer-main,.img-row-side.end){grid-area:1/1}
@@ -3000,11 +2999,14 @@ html.file-drop main#main::after{content:'놓으면 새 덱이 돼요 · 수정�
 /* 주관식 without a photo (flash / text cards on the shared screen): question in the middle, big; the answer row comes up under it */
 .question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){margin-top:auto;text-align:center;font-size:var(--study-fit-font,clamp(20px,2.4vw,32px));font-weight:750;line-height:1.4;max-width:min(100%,46em);align-self:center;text-wrap:balance}
 .question.study-type-image.no-photo .study-question-body>:last-child{margin-bottom:auto}
-.question.study-type-image.no-photo .img-answer{font-size:clamp(20px,calc(var(--study-fit-font,24px)*1.5),clamp(28px,3.6vw,48px))} /* 주관식 정답 글씨 크게 (user 2026-12-21 '좀 더 키워봐'); a long card shrinks the question and the answer together */
 @media(max-width:850px){.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){font-size:var(--study-fit-font,clamp(18px,5vw,24px))}}
-/* a longer answer is not shouted: over 20 letters a step down, over 40 like the question itself (study answerSize, 2026-12-23) */
-.active-study .question.study-type-image .img-answer.ans-mid{font-size:clamp(20px,calc(var(--study-fit-font,22px)*1.2),36px);line-height:1.3}
-.active-study .question.study-type-image .img-answer.ans-long{font-size:max(16px,var(--study-fit-font,22px));line-height:1.4;font-weight:750}
+/* 정답 글씨는 카드마다 같은 크기 (user 2026-12-26 '작아졌다 커졌다 왔다갔다 … 웬만하면 크기 통일해'): it used to go by the answer's length and by whether the card
+   has a photo — 48, 38, 36, 32, 26px from one card to the next. One size per window (--ans-one); it only gives way when the question itself had to shrink under 20px,
+   and a paragraph (over 120 letters, over 60 on a phone — study answerSize) shrinks with the question so that it fits. */
+.active-study .question.study-type-image{--ans-one:clamp(24px,calc(16px + 1.65vw),40px);--ans-para:min(var(--ans-one),max(16px,calc(var(--study-fit-font,22px)*1.5 - 8px)));--ans-font:min(var(--ans-one),max(24px,calc(var(--study-fit-font,22px)*2)))}
+.active-study .question.study-type-image:has(.img-answer.ans-long){--ans-font:var(--ans-para)}
+.active-study .question.study-type-image .img-answer.ans-long{line-height:1.4}
+@media(max-width:850px){.active-study .question.study-type-image:has(.img-answer.ans-mid){--ans-font:var(--ans-para)}.active-study .question.study-type-image .img-answer.ans-mid{line-height:1.35}}
 /* my typed answer, shown as what I wrote (user 2026-12-19 '내가 입력한 거처럼') */
 .img-mine{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;border-radius:10px;border:1.5px dashed currentColor;background:var(--surface)!important;font-weight:600}
 .img-mine .mine-lbl{font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--sub);color:var(--muted);white-space:nowrap}

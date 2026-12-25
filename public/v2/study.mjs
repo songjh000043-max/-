@@ -228,7 +228,7 @@ function mineDiff(c,typed){const t=String(typed||'').slice(0,240),low=x=>x.toLow
 function typeBox(){try{return localStorage.getItem('dc-type-answer')==='1'}catch{return false}}
 let splitKey='F';const SPLIT_=()=>'<div class="sx-split" role="separator" aria-orientation="vertical" aria-label="해설 칸 크기 조절" title="끌어서 크기 조절"><button type="button" class="sx-fold" aria-label="해설 접기·펼치기" title="해설 접기·펼치기 · 단축키 '+esc(splitKey)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><kbd>'+esc(splitKey)+'</kbd></button></div>';
 // The longer the answer, the smaller it is written: a few words stay big ('답은 크게'), two or three sentences read like the question (2026-12-23).
-export const answerSize=t=>{const n=[...String(t||'').trim()].length;return n>40?' ans-long':n>20?' ans-mid':''};
+export const answerSize=t=>{const n=[...String(t||'').trim()].length;return n>120?' ans-long':n>60?' ans-mid':''};
 function imageAnswer(ctx,c,s,complete,exam,side=false){
  if(exam&&!s.submitted)return '';
  const exp=[c.explanation&&explanationHtml(c.explanation)].filter(Boolean).join(''),mine=String(s.answer||'').trim()?'<span class="img-mine '+(s.rating==='known'?'ok':'bad')+'"><span class="mine-lbl">✎ 내 답</span><span class="mine-txt">'+(s.rating==='known'?esc(s.answer):mineDiff(c,s.answer))+'</span><span class="mine-mark">'+(s.rating==='known'?'✓':'✕')+'</span></span>':'';
@@ -1429,7 +1429,7 @@ const innerW=el=>{const cs=getComputedStyle(el);return el.clientWidth-parseFloat
 // The explanation is written at 17px; only one that would not fit its column goes back to the smaller size (2026-12-23).
 // A table a little wider than its column is set tighter instead of getting a scroll bar of its own (2026-12-25).
 const fitTables=root=>{for(const w of root?.querySelectorAll?.('.text-table-wrap')||[]){if(w.closest('.sx-warm'))continue;w.classList.remove('is-tight');if(!w.clientWidth||w.scrollWidth<=w.clientWidth+1)continue;w.classList.add('is-tight');if(w.scrollWidth>w.clientWidth+1)w.classList.remove('is-tight')/* far too wide: it scrolls either way, so it stays easy to read */}};
-const sizeSide=parts=>{for(const el of parts){el.classList.remove('exp-small');fitTables(el);if(el.clientHeight&&el.scrollHeight>el.clientHeight+1)el.classList.add('exp-small')}};
+const sizeSide=parts=>{for(const el of parts)fitTables(el)};
 function freezeSide(q,ms=480){if(!q)return;const h=document.documentElement,parts=[...q.querySelectorAll(SIDE_PARTS)],p=q.querySelector('.study-question-body>:is(.prompt,.sq-q)');if(!parts.length)return;let ws;
  if(h.classList.contains('sx-folded')){h.style.transition='none';parts.forEach(e=>e.style.transition='none');h.classList.remove('sx-folded');sizeSide(parts);ws=parts.map(innerW);h.classList.add('sx-folded');void getComputedStyle(h).getPropertyValue('--sxe');void q.offsetWidth;h.style.transition='';parts.forEach(e=>e.style.transition='')}
  else ws=parts.map(innerW);
