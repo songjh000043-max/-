@@ -4,6 +4,7 @@
  */
 import { countFinds, DOWSER, dowsingAt, dropDowsingElsewhere, hasDowser, inReach, lookAround } from '../engine/finds.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { configOf } from '../engine/region.mjs';
 import { payPoints } from '../engine/points.mjs';
 import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { assetUrl } from './assets.mjs';
@@ -105,7 +106,7 @@ export function createFindsFeature(ctx) {
   }
 
   function dowserKo(rs, now) {
-    if (!hasDowser(rs)) return `207번도로에서 ${formatStoryText('{assistant}', rs, db)}에게 받으면 숨은 도구를 찾을 수 있어요`;
+    if (!hasDowser(rs)) return `${configOf(db).finds?.giverPlaceKo || '길'}에서 ${formatStoryText('{assistant}', rs, db)}에게 받으면 숨은 도구를 찾을 수 있어요`;
     if (now.on) return '켜짐 · 이곳을 떠나면 꺼져요';
     return now.useful ? `${costKo('dowsing')} · 이곳을 떠날 때까지` : '지금 찾을 수 있는 숨은 도구가 없어요';
   }

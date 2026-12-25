@@ -229,7 +229,13 @@
    ],
    "stageIds": [
     "ch01_sandgem_lab"
-   ]
+   ],
+   "npc": {
+    "stageId": "ch01_sandgem_lab",
+    "sprite": "trainers/rowan.png",
+    "nameKo": "마박사",
+    "textKo": "마박사 연구소에서 신오도감과 몬스터볼 10개, 상처약 5개, 학습장치를 받고 본격적인 신오 여행을 시작해요."
+   }
   },
   {
    "id": "jubilife",
@@ -359,7 +365,13 @@
       4
      ]
     }
-   ]
+   ],
+   "npc": {
+    "stageId": "ch02_jubilife",
+    "sprite": "trainers/policeman.png",
+    "nameKo": "핸섬",
+    "textKo": "축복시티에서는 상점과 센터를 이용할 수 있다. 준비가 끝나면 203번도로로 출발하자!"
+   }
   },
   {
    "id": "oreburgh",
@@ -8564,7 +8576,8 @@
     ]
    },
    "from": "ch13_spear_pillar",
-   "placeKo": "시작의 방"
+   "placeKo": "시작의 방",
+   "lock": "arceus"
   },
   {
    "stageId": "pg_giratina",
@@ -10627,5 +10640,215 @@
     ]
    ]
   }
- ]
+ ],
+ "config": {
+  "text": {
+   "clearKo": "신오지방 클리어",
+   "championKo": "신오 챔피언",
+   "regionDexKo": "신오도감",
+   "starterTitleKo": "마박사의 가방",
+   "starterAskKo": "모부기, 불꽃숭이, 팽도리 가운데 함께 여행할 파트너를 골라 보거라!",
+   "starterGuideKo": "마박사의 가방을 열어 첫 파트너를 고르세요",
+   "flyLockKo": "공중날기는 장막시티 갤럭시단 창고에서 받을 수 있어요.",
+   "rumourTitleKo": "신오의 소문",
+   "rumourHintKo": "신오 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.",
+   "roamPlaceKo": "신오 도로",
+   "introRivalLabelKo": "소꿉친구의 이름"
+  },
+  "assets": {
+   "map": "maps/fly_map.png",
+   "badgeCase": "ui/badge_case.png",
+   "professor": "trainers/rowan.png",
+   "champion": "trainers/champion_cynthia.png"
+  },
+  "badgeCase": {
+   "image": "ui/badge_case.png",
+   "slots": [
+    {
+     "x": 44,
+     "y": 60,
+     "w": 42
+    },
+    {
+     "x": 100,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 156,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 212,
+     "y": 60,
+     "w": 42
+    },
+    {
+     "x": 44,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 100,
+     "y": 116,
+     "w": 42
+    },
+    {
+     "x": 156,
+     "y": 116,
+     "w": 42
+    },
+    {
+     "x": 212,
+     "y": 116,
+     "w": 42
+    }
+   ]
+  },
+  "cardStars": [
+   {
+    "id": "clear",
+    "labelKo": "신오지방 클리어",
+    "rule": "championCleared"
+   },
+   {
+    "id": "dex",
+    "labelKo": "신오도감 완성",
+    "rule": "dexComplete"
+   },
+   {
+    "id": "print",
+    "labelKo": "배틀프런티어 금프린트",
+    "rule": "goldPrint"
+   },
+   {
+    "id": "stamps",
+    "labelKo": "승부처 도장 다 모으기",
+    "rule": "battleground"
+   },
+   {
+    "id": "villa",
+    "labelKo": "별장 가구 다 놓기",
+    "rule": "villa"
+   }
+  ],
+  "legendsLockKo": "난천과 다시 겨뤄 이기면 열려요",
+  "bankLockKo": "신오지방 챔피언이 되면 다른 지방의 포켓몬을 꺼낼 수 있어요.",
+  "fallbackFlyKey": "398",
+  "intro": {
+   "fields": [
+    "gender",
+    "playerName",
+    "rivalName"
+   ]
+  },
+  "dexCompleteExempt": [],
+  "dexCompleteKo": "신오도감 완성이다! 정말 대단하구나. 213번도로 호텔그랜드레이크에 묵는 게임 디렉터에게도 꼭 보여 주게!",
+  "dexRating": [
+   {
+    "seen": 210,
+    "textKo": "신오도감 완성이다! 정말 대단하구나. 자네는 내 자랑스러운 조수일세!"
+   },
+   {
+    "seen": 150,
+    "textKo": "대단해! 신오지방 포켓몬을 거의 다 만났군. 조금만 더 힘내게!"
+   },
+   {
+    "seen": 100,
+    "textKo": "도감이 꽤 두꺼워졌구먼. 여러 장소를 돌아다니며 더 찾아보게나."
+   },
+   {
+    "seen": 50,
+    "textKo": "좋아, 순조롭군. 풀숲과 동굴을 구석구석 살펴보게."
+   },
+   {
+    "seen": 10,
+    "textKo": "아직 시작일 뿐이야. 여러 포켓몬을 만나 보게나."
+   },
+   {
+    "seen": 0,
+    "textKo": "포켓몬을 만나면 도감에 기록된다네. 어서 모험을 떠나게!"
+   }
+  ],
+  "dexLock": {
+   "except": [
+    "493"
+   ],
+   "textKo": "신오에 원래 살던 포켓몬을 모두 잡으면 열려요"
+  },
+  "leftInTown": {
+   "eterna": [
+    "ch04_galactic_eterna"
+   ],
+   "veilstone": [
+    "ch12_galactic_cyrus"
+   ]
+  },
+  "seekerSteps": [
+   {
+    "whenKo": "배틀서처를 받으면",
+    "item": "vs-seeker"
+   },
+   {
+    "whenKo": "봉신마을에 가면",
+    "reached": "ch08_celestic_town"
+   },
+   {
+    "whenKo": "창기둥을 지나면",
+    "cleared": "ch13_spear_pillar"
+   },
+   {
+    "whenKo": "챔피언을 이기면",
+    "champion": true
+   },
+   {
+    "whenKo": "하드마운틴을 지키면",
+    "cleared": "pg_stark_mountain"
+   }
+  ],
+  "leagueStrongerAfter": "pg_stark_mountain",
+  "freeStages": [
+   "pg_fight_area",
+   "pg_stark_mountain",
+   "pg_survival_rival",
+   "pg_cynthia_rematch",
+   "ev_drifloon",
+   "ev_rotom",
+   "ev_spiritomb"
+  ],
+  "onClear": {
+   "ch14_distortion_giratina": "leaveDistortion"
+  },
+  "ferryStory": {
+   "at": "ch09_iron_island",
+   "port": "ch09_canalave_gym",
+   "to": "ch09_canalave_library",
+   "labelKo": "운하도서관"
+  },
+  "sailOut": [
+   "ch09_iron_island",
+   "pg_fight_area",
+   "pg_cresselia"
+  ],
+  "departmentStore": {
+   "placeKo": "장막 백화점"
+  },
+  "safari": {
+   "placeKo": "대습초원"
+  },
+  "gameCorner": {
+   "cityKo": "장막시티",
+   "caseHintKo": "광대는 장막시티의 주민 만나기에서 만날 수 있어요."
+  },
+  "finds": {
+   "giverPlaceKo": "207번도로"
+  },
+  "lookPlaces": {
+   "201": "신수유적의 방마다 만나는 글자가 달라요.",
+   "422": "천관산 서쪽과 동쪽의 모습이 달라요.",
+   "479": "영원시티 로토무의 방에서 가전제품에 들어가요.",
+   "487": "깨어진세계에서 만나거나 백금옥을 지니면 오리진폼이 돼요."
+  }
+ }
 }

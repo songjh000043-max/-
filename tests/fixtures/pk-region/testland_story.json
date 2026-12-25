@@ -1,0 +1,212 @@
+{
+ "chapters": [
+  {
+   "chapter": 1,
+   "title": "시험마을 ~ 시험도로",
+   "badges_before": 0,
+   "areas": [
+    "시험마을",
+    "시험도로"
+   ],
+   "key_events": [],
+   "boss_battles": []
+  }
+ ],
+ "stages": [
+  {
+   "id": "tl01_start",
+   "chapter": 1,
+   "type": "starter",
+   "nameKo": "시험마을 · 파트너 선택",
+   "locationKo": "시험마을",
+   "flyId": null,
+   "badgeBefore": 0,
+   "unlockHm": null,
+   "unlockBadge": null,
+   "unlockFly": "TL_START_TOWN",
+   "unlockMartTier": null,
+   "martId": null,
+   "healFree": false,
+   "isHallOfFame": false,
+   "postgame": false,
+   "bg": "bg/plain_day.png",
+   "enemyGround": "grounds/grass_enemy_day.png",
+   "playerGround": "grounds/grass_player_day.png",
+   "dialogues": [
+    {
+     "speaker": "npc",
+     "nameKo": "시험박사",
+     "sprite": "trainers/scientist.png",
+     "text": "시험지방에 온 것을 환영하네!",
+     "sceneCut": "시험지방\n두 곳뿐인 모험"
+    }
+   ],
+   "afterDialogues": [
+    {
+     "speaker": "npc",
+     "nameKo": "시험박사",
+     "sprite": "trainers/scientist.png",
+     "text": "훌륭한 첫 승부였네. 이제 시험도로로 가 보게."
+    }
+   ],
+   "encounters": null,
+   "trainers": [],
+   "boss": null,
+   "wildBoss": null,
+   "starterRival": {
+    "pidgey": {
+     "id": "rival_testland_pidgey",
+     "nameKo": "{rival}",
+     "titleKo": "시험 라이벌",
+     "sprite": "trainers/rival.png",
+     "role": "rival",
+     "prizeMult": 25,
+     "isSpecialTrainer": true,
+     "intro": "가라! 우리의 첫 승부야!",
+     "outro": "졌다! 그래도 재미있었어.",
+     "rematchLineKo": "다시 한판 붙자!",
+     "party": [
+      {
+       "key": "161",
+       "level": 2,
+       "moves": [
+        "tackle"
+       ]
+      }
+     ]
+    },
+    "sentret": {
+     "id": "rival_testland_sentret",
+     "nameKo": "{rival}",
+     "titleKo": "시험 라이벌",
+     "sprite": "trainers/rival.png",
+     "role": "rival",
+     "prizeMult": 25,
+     "isSpecialTrainer": true,
+     "intro": "가라! 우리의 첫 승부야!",
+     "outro": "졌다! 그래도 재미있었어.",
+     "rematchLineKo": "다시 한판 붙자!",
+     "party": [
+      {
+       "key": "163",
+       "level": 2,
+       "moves": [
+        "tackle"
+       ]
+      }
+     ]
+    },
+    "hoothoot": {
+     "id": "rival_testland_hoothoot",
+     "nameKo": "{rival}",
+     "titleKo": "시험 라이벌",
+     "sprite": "trainers/rival.png",
+     "role": "rival",
+     "prizeMult": 25,
+     "isSpecialTrainer": true,
+     "intro": "가라! 우리의 첫 승부야!",
+     "outro": "졌다! 그래도 재미있었어.",
+     "rematchLineKo": "다시 한판 붙자!",
+     "party": [
+      {
+       "key": "16",
+       "level": 2,
+       "moves": [
+        "tackle"
+       ]
+      }
+     ]
+    }
+   },
+   "rewardItems": [],
+   "descKo": "첫 파트너를 고르고 라이벌과 겨뤄요.",
+   "order": 1,
+   "nextStageId": "tl02_road",
+   "goalKo": "첫 파트너를 고르세요"
+  },
+  {
+   "id": "tl02_road",
+   "chapter": 1,
+   "type": "route",
+   "nameKo": "시험도로",
+   "locationKo": "시험도로",
+   "flyId": null,
+   "badgeBefore": 0,
+   "unlockHm": null,
+   "unlockBadge": 1,
+   "unlockFly": null,
+   "unlockMartTier": null,
+   "martId": null,
+   "healFree": false,
+   "isHallOfFame": false,
+   "postgame": false,
+   "bg": "bg/plain_day.png",
+   "enemyGround": "grounds/grass_enemy_day.png",
+   "playerGround": "grounds/grass_player_day.png",
+   "dialogues": [
+    {
+     "speaker": "npc",
+     "nameKo": "시험박사",
+     "sprite": "trainers/scientist.png",
+     "text": "이 도로의 트레이너를 이기면 시험배지를 주겠네.",
+     "sceneCut": "시험도로 입구\n풀숲이 바람에 흔들린다"
+    }
+   ],
+   "afterDialogues": [
+    {
+     "speaker": "npc",
+     "nameKo": "시험박사",
+     "sprite": "trainers/scientist.png",
+     "text": "시험은 여기까지일세. 정말 잘했네!"
+    }
+   ],
+   "encounters": {
+    "pool": [
+     {
+      "key": "16",
+      "minLv": 2,
+      "maxLv": 3,
+      "rate": 60
+     },
+     {
+      "key": "161",
+      "minLv": 2,
+      "maxLv": 3,
+      "rate": 40
+     }
+    ],
+    "targetWins": 0
+   },
+   "trainers": [
+    {
+     "id": "testland_youngster",
+     "nameKo": "마루",
+     "titleKo": "반바지꼬마",
+     "sprite": "trainers/youngster.png",
+     "role": "trainer",
+     "prizeMult": 4,
+     "intro": "이 길의 유일한 상대가 바로 나야!",
+     "outro": "으아, 졌다!",
+     "rematchLineKo": "또 왔구나! 다시 겨루자!",
+     "party": [
+      {
+       "key": "19",
+       "level": 2,
+       "moves": [
+        "tackle"
+       ]
+      }
+     ]
+    }
+   ],
+   "boss": null,
+   "wildBoss": null,
+   "starterRival": null,
+   "rewardItems": [],
+   "descKo": "하나뿐인 도로예요.",
+   "order": 2,
+   "nextStageId": null,
+   "goalKo": "도로의 트레이너를 이기세요"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 /**
- * Pokémon Sinnoh (Pt story + Gen 9 mechanics + Option A DS pixel art)
+ * Pokémon (story of the region chosen + Gen 9 mechanics + Option A DS pixel art)
  * Entry module for Daily Cards v2 Game Mode (BRIDGE v1).
  */
 
@@ -12,6 +12,7 @@ import {
   enableDevMode,
   loadSave,
   normalizeSave,
+  readSavedRegion,
   readSaveNote,
   refillDevBag,
   reorderMoves,
@@ -23,7 +24,6 @@ import {
   writeSaveNote,
 } from './engine/state.mjs';
 import {
-  arceusLock,
   createMon,
   evolveMon,
   evolutionContext,
@@ -95,7 +95,12 @@ import {
   withJosa,
   exploreHintKo,
   isLegendSpecies,
+  leadLock,
 } from './engine/story.mjs';
+import {
+  assetOf, canEnterRegion, configOf, firstRegionId, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
+  useRegion,
+} from './engine/region.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
@@ -131,7 +136,6 @@ import { createPeopleFeature } from './ui/people.mjs';
 import { createPoffinFeature } from './ui/poffin.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
-import { getSinnohMapInfo, loadSinnohMapInfo } from './ui/town_map.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { discIcon } from './ui/pt_bag.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
@@ -170,19 +174,21 @@ import {
   renderTrainerCard,
 } from './ui/menus.mjs';
 
-const DATA_FILES = [
-  ['pokedex', 'pokedex.json'],
-  ['moves', 'moves.json'],
-  ['abilities', 'abilities.json'],
-  ['items', 'items.json'],
-  ['rules', 'rules.json'],
-  ['regions', 'regions.json'],
-  ['story', 'sinnoh_story.json'],
-  ['world', 'sinnoh_world.json'],
-  ['rematches', 'rematches.json'],
+/** Feature modules by their name in `features` of `regions.json`, in the order their buttons stand. `trainers` is always on. */
+const FEATURES = [
+  ['wild', createWildFeature], ['radar', createRadarFeature], ['safari', createSafariFeature], ['honey', createHoneyFeature],
+  ['underground', createUndergroundFeature], ['frontier', createFrontierFeature], ['battlezone', createBattlezoneFeature],
+  ['battleground', createBattlegroundFeature], ['resort', createResortFeature], ['amity', createAmityFeature], ['berries', createBerriesFeature],
+  ['finds', createFindsFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
 ];
 
-let cachedDbPromise = null;
+/**
+ * The town map of `db`, kept in `db.mapInfo`. Every reader gets the same object (`loadMapInfo`): names are written into its texts.
+ */
+async function loadMapOf(db) {
+  db.mapInfo ??= await loadMapInfo(db.region.id);
+  return db.mapInfo;
+}
 
 function ensureStylesheet() {
   if (!document.getElementById('pk-game-style')) {
@@ -193,28 +199,6 @@ function ensureStylesheet() {
     document.head.appendChild(link);
   }
   ensureMenuStyles();
-}
-
-function loadDB() {
-  if (cachedDbPromise) return cachedDbPromise;
-  cachedDbPromise = (async () => {
-    const base = new URL('./data/', import.meta.url);
-    const entries = await Promise.all(
-      DATA_FILES.map(async ([key, fname]) => {
-        const res = await fetch(new URL(fname, base).href);
-        if (!res.ok) throw new Error(`데이터를 불러오지 못했어요: ${fname}`);
-        return [key, await res.json()];
-      }),
-    );
-    const db = Object.fromEntries(entries);
-    // Species only trainers use: found by key, never listed (dex counts, eggs, habitats walk `species` itself).
-    Object.setPrototypeOf(db.pokedex.species, db.pokedex.trainerSpecies || Object.prototype);
-    return db;
-  })().catch((err) => {
-    cachedDbPromise = null;
-    throw err;
-  });
-  return cachedDbPromise;
 }
 
 function clone(v) {
@@ -233,7 +217,7 @@ const SPEED_STORY_HOLD = Object.freeze({
   story: '이야기를 읽으면 이어서 싸워요',
   visit: '갈 곳을 고르면 이어서 싸워요',
   need_starter: '파트너 포켓몬을 골라 주세요',
-  need_answer: '마박사의 질문에 답해 주세요',
+  need_answer: '{professor}의 질문에 답해 주세요',
 });
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
@@ -246,11 +230,18 @@ function isLocalHost() {
 
 export async function mount(host, api) {
   ensureStylesheet();
+  const isAdmin = api?.user?.isAdmin === true;
+  // The files of the region the save stands in are fetched while the rest is read. A failure shows where they are asked for.
+  readSavedRegion(api).then((id) => loadRegion(id || firstRegionId())).catch(() => {});
   // Sprite metrics (enemy foot alignment) load next to the game data; they never block on failure.
-  const [db] = await Promise.all([loadDB(), loadSpriteMetrics()]);
-  let save = await loadSave(api, db.story);
+  await Promise.all([loadShared(), loadSpriteMetrics()]);
+  let save = await loadSave(api, async (id) => (await loadRegion(id)).story);
+  if (!canEnterRegion(regionById(regionIdOf(save)), isAdmin && save.devMode === true)) save.currentRegion = null;
+  /** Data of the region being played; another region is another object (`enterRegion`). */
+  let db = await loadRegion(regionIdOf(save));
+  useRegion(db);
   if (!save.regions) save.regions = {};
-  if (!save.regions.sinnoh) save.regions.sinnoh = createEmptyRegionState('sinnoh');
+  if (!save.regions[db.region.id]) save.regions[db.region.id] = createEmptyRegionState(db.region.id);
 
   // Speed mode flag. state.mjs keeps only known top-level fields on save, so the flag is mirrored
   // into the region states (which keep extra fields) and read back from there.
@@ -264,18 +255,18 @@ export async function mount(host, api) {
 
   // Developer mode is strictly for admin accounts. A dev save opened by anyone else is
   // rolled back to its pre-dev backup before anything is rendered.
-  const isAdmin = api?.user?.isAdmin === true;
   if (!isAdmin && (save.devMode === true || save.devBackup)) {
     disableDevMode(save);
     mirrorSpeedFlag();
     await saveState(api, save);
   }
   const devOn = () => isAdmin && save.devMode === true;
-  if (devOn() && save.regions.sinnoh.currentFlyId) await loadSinnohMapInfo().catch(() => {});
+  if (devOn() && save.regions[db.region.id].currentFlyId) await loadMapOf(db).catch(() => {});
   const tmState = { normal: {}, dev: {} };
 
   // The map's texts name the rival too: they are filled in with the rest of `db`.
-  loadSinnohMapInfo().then((info) => { db.mapInfo = info; }, () => {});
+  loadMapOf(db).catch(() => {});
+  const mapImage = () => db.mapInfo?.image?.src || assetOf(db, 'map') || '';
 
   let disposed = false;
   let busy = false;
@@ -382,9 +373,9 @@ export async function mount(host, api) {
     const w = world();
     if (!flyId || !w?.stageToMapId) return null;
     if (devOn()) {
-      const entry = getDevFlyLocation(getSinnohMapInfo(), flyId);
+      const entry = getDevFlyLocation(db.mapInfo, flyId);
       if (entry) return w.towns.find((town) => town.mapId === flyId)
-        || { mapId: flyId, nameKo: entry.nameKo, mapImage: 'maps/fly_map.png', facilities: [], hasCenter: false };
+        || { mapId: flyId, nameKo: entry.nameKo, mapImage: mapImage(), facilities: [], hasCenter: false };
     }
     for (const [stageId, mapId] of Object.entries(w.stageToMapId)) {
       if (mapId !== flyId) continue;
@@ -439,6 +430,15 @@ export async function mount(host, api) {
     idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
     apply: async (next) => {
       const speed = save.speedMode === true;
+      if (!canEnterRegion(regionById(regionIdOf(next)), devOn())) next.currentRegion = null;
+      if (regionIdOf(next) !== db.region.id) {
+        busy = true; // nothing moves here while the other region's files are read; without them the game stays as it is
+        try {
+          await enterRegion(regionIdOf(next));
+        } finally {
+          busy = false;
+        }
+      }
       save = next;
       save.speedMode = speed;
       mirrorSpeedFlag();
@@ -493,6 +493,15 @@ export async function mount(host, api) {
    */
   const features = [];
   let trainers = null; // the feature of chosen trainers, rematches and the League
+  /** Data, screens and feature modules of region `id`; the save is changed by the caller. Rejects when its files cannot be read. */
+  async function enterRegion(id) {
+    const next = await loadRegion(id);
+    if (next === db || disposed) return;
+    db = next;
+    useRegion(db);
+    loadMapOf(db).catch(() => {});
+    createFeatures();
+  }
   const featureOf = (battle) => (battle?.special ? features.find((f) => f.kind === battle.special.kind) : null) || null;
   const viewOwner = () => features.find((f) => f.ownsView?.(getRegionState())) || null;
   const countBattles = (n = 1) => { for (const f of features) f.battleEnd?.(getRegionState(), n); };
@@ -502,7 +511,7 @@ export async function mount(host, api) {
   };
 
   function getRegionState() {
-    const rid = save.currentRegion || 'sinnoh';
+    const rid = regionIdOf(save);
     if (!save.regions[rid]) save.regions[rid] = createEmptyRegionState(rid);
     return save.regions[rid];
   }
@@ -737,7 +746,7 @@ export async function mount(host, api) {
 
   /** True while the player is still on the road they just cleared (false once they leave and return). */
   function freshRoadClear(rs, summary) {
-    const key = `${save.currentRegion || 'sinnoh'}|${rs.stageId}|${rs.currentFlyId || ''}`;
+    const key = `${regionIdOf(save)}|${rs.stageId}|${rs.currentFlyId || ''}`;
     const done = Boolean(summary.road) && !summary.stage?.side && (rs.completedStages || []).includes(rs.stageId);
     if (roadVisit.key !== key) roadVisit = { key, clearedOnArrival: done };
     return done && summary.phase === 'complete' && !roadVisit.clearedOnArrival;
@@ -745,7 +754,7 @@ export async function mount(host, api) {
 
   function flyDestination(rs) {
     if (!rs.currentFlyId) return null;
-    const marker = devOn() && getDevFlyLocation(getSinnohMapInfo(), rs.currentFlyId);
+    const marker = devOn() && getDevFlyLocation(db.mapInfo, rs.currentFlyId);
     if (marker) return { locationKo: marker.nameKo, type: 'town' };
     const stage = getTownStageForFly(db, rs.currentFlyId);
     const location = db.rules?.flyLocations?.find(({ id }) => id === rs.currentFlyId);
@@ -754,7 +763,7 @@ export async function mount(host, api) {
     return {
       ...stage,
       locationKo,
-      type: rs.currentFlyId === 'TWINLEAF_TOWN' || rs.currentFlyId.startsWith('ROUTE_')
+      type: rs.currentFlyId === db.region.startFlyId || rs.currentFlyId.startsWith('ROUTE_')
         ? 'story'
         : 'town',
     };
@@ -765,12 +774,11 @@ export async function mount(host, api) {
     const summary = getStageProgressSummary(db, rs);
     freshRoadClear(rs, summary); // every screen marks the visit, so leaving a road ends its 'just cleared'
     const stage = summary.stage;
-    const regionInfo = (db.regions || []).find((r) => r.id === (save.currentRegion || 'sinnoh'));
     const devFlight = devOn() && rs.currentFlyId;
     keepScroll(host, () => {
       stageUI.updateHeader({
-        regionName: regionInfo?.nameKo || '신오지방',
-        locationKo: viewOwner()?.locationKo?.(rs) || flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || '신오지방',
+        regionName: db.region.nameKo,
+        locationKo: viewOwner()?.locationKo?.(rs) || flyDestination(rs)?.locationKo || stage?.locationKo || stage?.nameKo || db.region.nameKo,
         points: api?.points?.balance?.() ?? 0,
         money: rs.money || 0,
         badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
@@ -837,20 +845,8 @@ export async function mount(host, api) {
   }
 
   function showTownNpc(stage) {
-    if (stage?.id === 'ch01_sandgem_lab') {
-      return {
-        sprite: 'trainers/rowan.png',
-        nameKo: '마박사',
-        text: stage.descKo || '신오도감과 도구를 챙겼구나. 포켓몬센터와 상점, 타운맵을 마음껏 쓰거라.',
-      };
-    }
-    if (stage?.id === 'ch02_jubilife') {
-      return {
-        sprite: 'trainers/policeman.png',
-        nameKo: '핸섬',
-        text: '축복시티에서는 상점과 센터를 이용할 수 있다. 준비가 끝나면 203번도로로 출발하자!',
-      };
-    }
+    const npc = (world()?.towns || []).find((t) => t.npc && t.npc.stageId === stage?.id)?.npc;
+    if (npc) return { sprite: npc.sprite, nameKo: npc.nameKo, text: npc.textKo };
     return {
       sprite: 'trainers/pokemoncenterlady.png',
       nameKo: '간호순',
@@ -936,7 +932,7 @@ export async function mount(host, api) {
     for (const gift of unlocked.gifts || []) announce(gift.msg);
     if (unlocked.badge) {
       const b = unlocked.badge;
-      announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b.index) : '' });
+      announce(`${withJosa(b.nameKo || '배지', '을', '를')} 받았다!`, { icon: b.index ? getBadgeIcon(b) : '' });
     }
     if (unlocked.hm) {
       const hm = unlocked.hm.nameKo;
@@ -1180,8 +1176,8 @@ export async function mount(host, api) {
     const stage = summary.stage;
     if (!stage) {
       stageUI.showSpeaker({
-        sprite: 'trainers/champion_cynthia.png',
-        nameKo: '신오지방',
+        sprite: assetOf(db, 'champion') || '',
+        nameKo: db.region.nameKo,
         text: '모든 이야기를 마쳤어요! 다른 지방으로 떠나거나 포켓몬을 더 모아 보세요.',
         instant,
       });
@@ -1243,7 +1239,7 @@ export async function mount(host, api) {
 
       if (dc.ask) {
         renderControlsForCurrent('ask', {
-          ask: { kind: dc.ask, value: dc.ask === 'gender' ? '' : getAskDefault(rs, dc.ask) },
+          ask: { kind: dc.ask, value: dc.ask === 'gender' ? '' : getAskDefault(rs, dc.ask, db) },
           onAnswer: handleAnswer,
         });
         return;
@@ -1271,9 +1267,9 @@ export async function mount(host, api) {
 
     if (summary.phase === 'starter') {
       stageUI.showSpeaker({
-        sprite: 'trainers/rowan.png',
-        nameKo: '마박사',
-        text: '모부기, 불꽃숭이, 팽도리 가운데 함께 여행할 파트너를 골라 보거라!',
+        sprite: assetOf(db, 'professor') || '',
+        nameKo: professorKo(db),
+        text: textOf(db, 'starterAskKo'),
         instant,
       });
       renderControlsForCurrent('starter');
@@ -1291,7 +1287,7 @@ export async function mount(host, api) {
           ? formatStoryText(stage.townNpc.text || stage.descKo || '', rs, db)
           : showTownNpc(stage).text)
         : rumourHere(rs) || (getLegendLeads(db, world(), rs, devOn()).some((l) => l.state === 'open' && l.kind !== 'story')
-          ? '신오 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.'
+          ? textOf(db, 'rumourHintKo')
           : `${town.subtitleKo}, ${withJosa(town.nameKo, '이에요', '예요')}.`);
       showTown(town, { message: townMessageOnce || npc, stage });
       return;
@@ -1351,9 +1347,9 @@ export async function mount(host, api) {
 
     if (summary.phase === 'wildBoss') {
       const wb = stage.wildBoss;
-      const lock = stage.id === 'pg_arceus' && arceusLock(db, rs);
+      const lock = leadLock(db, world(), rs, stage.id);
       if (lock) {
-        stageUI.showSpeaker({ sprite: '', nameKo: '시작의 방', text: lock, instant });
+        stageUI.showSpeaker({ sprite: '', nameKo: stage.locationKo || stage.nameKo, text: lock, instant });
         renderControlsForCurrent('town', { gates: getStageGates(db, world(), rs, stage.id, devOn()),
           showNext: false, onOpenFacility: handleOpenFacility, onTravelGate: handleTravelGate });
         return;
@@ -1461,7 +1457,7 @@ export async function mount(host, api) {
   function showPlace(nameKo, mapId, message) {
     stageUI.showTownScene({
       nameKo,
-      mapImage: 'maps/fly_map.png',
+      mapImage: mapImage(),
       mapId: mapId || '',
       playerGender: getRegionState().playerGender || 'male',
       message,
@@ -1665,7 +1661,7 @@ export async function mount(host, api) {
     busy = true;
     try {
       await Promise.all([persist(), res.gate.kind === 'ferry' && playFerry(stageUI.stageEl,
-        ['ch09_iron_island', 'pg_fight_area', 'pg_cresselia'].includes(res.to), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`)]);
+        Boolean(configOf(db).sailOut?.includes(res.to)), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`)]);
     } finally {
       busy = false;
     }
@@ -1987,9 +1983,9 @@ export async function mount(host, api) {
 
     if (summary.phase === 'wildBoss') {
       const wb = stage.wildBoss;
-      if (!wb || (stage.id === 'pg_arceus' && arceusLock(db, rs))) return;
+      if (!wb || leadLock(db, world(), rs, stage.id)) return;
       const mon = createMon(db, wb.key, wb.level, {
-        originRegion: 'sinnoh',
+        originRegion: db.region.id,
         metLocation: stage.locationKo || stage.nameKo,
         metLevel: wb.level,
       });
@@ -2491,7 +2487,7 @@ export async function mount(host, api) {
         } else if (summary.phase === 'wildBoss' && stage.wildBoss) {
           const wb = stage.wildBoss;
           const mon = createMon(db, wb.key, wb.level, {
-            originRegion: 'sinnoh',
+            originRegion: db.region.id,
             metLocation: stage.locationKo || stage.nameKo,
             metLevel: wb.level,
           });
@@ -2556,7 +2552,7 @@ export async function mount(host, api) {
       updateHeader();
       return;
     }
-    const rid = save.currentRegion || 'sinnoh';
+    const rid = regionIdOf(save);
     resetTransientView();
     devHistory.length = 0;
     if (next) {
@@ -2564,6 +2560,11 @@ export async function mount(host, api) {
     } else {
       setClockHour(null);
       disableDevMode(save);
+      // A region still being built is closed again.
+      if (!canEnterRegion(db.region, false)) {
+        save.currentRegion = null;
+        await enterRegion(regionIdOf(save));
+      }
     }
     await persist();
     toast(next
@@ -2571,7 +2572,8 @@ export async function mount(host, api) {
       : '개발자 모드를 껐어요. 켜기 전 모험으로 돌아왔어요.');
     closeModal();
     renderCurrentView({ instant: true });
-    if (reopenPanel) openMenu('dev');
+    if (!save.currentRegion) openRegionHubModal(false);
+    else if (reopenPanel) openMenu('dev');
   }
 
   async function handleDevJump(stageId) {
@@ -2871,7 +2873,7 @@ export async function mount(host, api) {
           }
           closeModal();
           await persist();
-          toast(`${withJosa(res.mon.nickname, '과', '와')} 신오 모험을 시작해요!`);
+          toast(`${withJosa(res.mon.nickname, '과', '와')} ${regionShortKo(db)} 모험을 시작해요!`);
           renderCurrentView();
         },
         onClose: closeModal,
@@ -2917,10 +2919,18 @@ export async function mount(host, api) {
         allowClose,
         onSelectRegion: async (regionId) => {
           const reg = (db.regions || []).find((r) => r.id === regionId);
-          if (!reg || !reg.playable) {
+          if (!canEnterRegion(reg, devOn())) {
             toast('아직 준비 중인 지방이에요!');
             return;
           }
+          try {
+            await enterRegion(regionId);
+          } catch (err) {
+            console.error('pokemon region error', err);
+            toast('지방을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.');
+            return;
+          }
+          if (disposed) return;
           stageUI.cancelPendingOverlays();
           save.currentRegion = regionId;
           if (!save.regions[regionId]) save.regions[regionId] = createEmptyRegionState(regionId);
@@ -3015,7 +3025,7 @@ export async function mount(host, api) {
               return;
             }
             if (busy) return;
-            const res = flyTo(db, rs, locId, devOn() ? getSinnohMapInfo() : null);
+            const res = flyTo(db, rs, locId, devOn() ? db.mapInfo : null);
             if (!res.ok) {
               toast(res.reason || '갈 수 없어요.');
               return;
@@ -3088,12 +3098,12 @@ export async function mount(host, api) {
             }
             if (slug === 'poffin-case') {
               closeModal();
-              features.find((f) => f.kind === 'poffin').open('poffin_case');
+              features.find((f) => f.kind === 'poffin')?.open('poffin_case');
               return;
             }
             if (slug === POKE_RADAR) {
               closeModal();
-              features.find((f) => f.kind === 'radar').open();
+              features.find((f) => f.kind === 'radar')?.open();
               return;
             }
             const res = useFieldItem(db, rs, slug, monIdx ?? 0, moveIdx ?? stat);
@@ -3151,7 +3161,7 @@ export async function mount(host, api) {
     }
 
     if (menuId === 'pc') {
-      const rid = save.currentRegion || 'sinnoh';
+      const rid = regionIdOf(save);
       let lead = rs.party[0]?.uid;
       const changed = () => {
         const oldLead = lead;
@@ -3226,6 +3236,8 @@ export async function mount(host, api) {
     speedTimer = null;
   }
 
+  const storyHoldKo = (reason) => (SPEED_STORY_HOLD[reason] || '').replace('{professor}', professorKo(db));
+
   async function drainSpeedQueue() {
     if (disposed || paused || pendingSpeedBudget <= 0) return;
     if (save.speedMode !== true) {
@@ -3245,7 +3257,7 @@ export async function mount(host, api) {
       speedIdleReason = held;
       return;
     }
-    const story = SPEED_STORY_HOLD[storyHoldReason(db, getRegionState())];
+    const story = storyHoldKo(storyHoldReason(db, getRegionState()));
     if (story) {
       // The points wait with the player; the next screen after the story starts the run again.
       if (speedIdleReason !== story) toast(`스피드 모드가 기다리고 있어요 · ${story}`);
@@ -3296,7 +3308,7 @@ export async function mount(host, api) {
 
   function showSpeedResult(res) {
     // Waiting at the same spot (starter choice, end of story): say it once, not after every card.
-    const story = SPEED_STORY_HOLD[res.reason] || '';
+    const story = storyHoldKo(res.reason);
     if (!res.progressed && speedIdleReason === (story || res.reason)) return;
     speedIdleReason = story || (res.progressed ? '' : res.reason);
     const note = story ? ` · ${story}` : {
@@ -3307,7 +3319,7 @@ export async function mount(host, api) {
     }[res.reason] || '';
     if (res.paidKo) announce(res.paidKo);
     for (const msg of res.gifts || []) announce(msg);
-    toast(`${res.summary}${res.hallOfFame ? (getRegionState()?.hallOfFame?.length > 1 ? ' · 전당 등록!' : ' · 신오지방 클리어!') : ''}${note}`);
+    toast(`${res.summary}${res.hallOfFame ? (getRegionState()?.hallOfFame?.length > 1 ? ' · 전당 등록!' : ` · ${textOf(db, 'clearKo')}!`) : ''}${note}`);
   }
 
   async function setSpeedMode(on) {
@@ -3378,7 +3390,6 @@ export async function mount(host, api) {
   });
 
   const featureCtx = {
-    db,
     api,
     world,
     rs: getRegionState,
@@ -3411,10 +3422,13 @@ export async function mount(host, api) {
       return startBattle(opts, vs, prebuilt, introText);
     },
   };
-  trainers = createTrainersFeature(featureCtx);
-  features.push(trainers);
-  for (const create of [createWildFeature, createRadarFeature, createSafariFeature, createHoneyFeature, createUndergroundFeature, createFrontierFeature,
-    createBattlezoneFeature, createBattlegroundFeature, createResortFeature, createAmityFeature, createBerriesFeature, createFindsFeature, createPeopleFeature, createGameCornerFeature, createPoffinFeature]) features.push(create(featureCtx));
+  /** The modules of the region being played: everything they keep on screen or in memory starts anew with it. */
+  function createFeatures() {
+    const ctx = { ...featureCtx, db };
+    trainers = createTrainersFeature(ctx);
+    features.splice(0, features.length, trainers, ...FEATURES.filter(([id]) => hasFeature(db, id)).map(([, create]) => create(ctx)));
+  }
+  createFeatures();
 
   let prevBal = api?.points?.balance?.() ?? 0;
   const offPoints = api?.points?.onChange
@@ -3526,7 +3540,9 @@ export async function mount(host, api) {
       getState: () => clone(save),
       getDb: () => db,
       setState: async (next) => {
-        save = clone(next);
+        const to = clone(next);
+        await enterRegion(regionIdOf(to));
+        save = to;
         devHistory.length = 0;
         whiteoutMode = false;
         lowPointsMsg = '';

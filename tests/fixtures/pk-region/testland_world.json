@@ -1,0 +1,107 @@
+{
+ "version": 1,
+ "stageToMapId": {
+  "tl01_start": "TL_START_TOWN",
+  "tl02_road": "TL_ROAD"
+ },
+ "stageToTownId": {
+  "tl01_start": "tl_start"
+ },
+ "towns": [
+  {
+   "id": "tl_start",
+   "nameKo": "시험마을",
+   "subtitleKo": "검사가 시작되는 마을",
+   "mapId": "TL_START_TOWN",
+   "mapImage": "maps/fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "tl01_start"
+   ]
+  }
+ ],
+ "gates": {
+  "tl01_start": [
+   {
+    "to": "tl02_road",
+    "labelKo": "시험도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "tl02_road": [
+   {
+    "to": "tl01_start",
+    "labelKo": "시험마을",
+    "direction": "south",
+    "kind": "town"
+   }
+  ]
+ },
+ "hmPaths": {},
+ "hmUseKo": {},
+ "routeItems": {},
+ "leads": [],
+ "questItems": {},
+ "gifts": [],
+ "honeyTrees": [],
+ "sceneOf": {},
+ "people": [],
+ "berryFields": [],
+ "config": {
+  "text": {
+   "clearKo": "시험지방 클리어",
+   "championKo": "시험 챔피언",
+   "regionDexKo": "시험도감",
+   "starterTitleKo": "시험박사의 연구소",
+   "starterAskKo": "세 마리 가운데 함께 여행할 파트너를 골라 보게!",
+   "starterGuideKo": "첫 파트너를 고르세요",
+   "flyLockKo": "공중날기는 아직 쓸 수 없어요.",
+   "rumourTitleKo": "시험지방의 소문",
+   "rumourHintKo": "시험지방에는 아직 소문이 없어요.",
+   "roamPlaceKo": "시험지방 도로",
+   "introRivalLabelKo": "라이벌의 이름"
+  },
+  "assets": {
+   "map": "maps/fly_map.png",
+   "badgeCase": null,
+   "professor": "trainers/scientist.png",
+   "champion": "trainers/veteran.png",
+   "card_male": "trainers/ace_trainer_male.png"
+  },
+  "badgeCase": {
+   "image": null,
+   "slots": [
+    {
+     "x": 128,
+     "y": 88,
+     "w": 44
+    }
+   ]
+  },
+  "cardStars": [
+   {
+    "id": "clear",
+    "labelKo": "시험지방 클리어",
+    "rule": "championCleared"
+   }
+  ],
+  "bankLockKo": "시험지방 챔피언이 되면 다른 지방의 포켓몬을 꺼낼 수 있어요.",
+  "fallbackFlyKey": "18",
+  "intro": {
+   "fields": []
+  },
+  "dexRating": [
+   {
+    "seen": 0,
+    "textKo": "포켓몬을 만나면 도감에 기록된다네."
+   }
+  ]
+ }
+}

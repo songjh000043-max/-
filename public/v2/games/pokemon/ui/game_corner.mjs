@@ -1,10 +1,11 @@
-/** Veilstone's Game Corner: Voltorb Flip on the green table, the prize exchange and how to play (engine/game_corner.mjs). */
+/** The Game Corner: Voltorb Flip on the green table, the prize exchange and how to play (engine/game_corner.mjs). */
 import {
   buyPrize, CARDS, claimKeepsake, coinsOf, dealRound, flipCard, hasCoinCase, nextLevel, OUTCOME,
   prizeMax, PRIZES, quitRound, readRound, SIDE, toggleMemo,
 } from '../engine/game_corner.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { configOf } from '../engine/region.mjs';
 import { machineBlock } from '../engine/machines.mjs';
 import { assetUrl } from './assets.mjs';
 import { el, getItem, itemImg, monName } from './menus.mjs';
@@ -483,11 +484,11 @@ export function createGameCornerFeature(ctx) {
         ctx.openModal(facTell({
           name: ID, title: '게임코너', onClose: ctx.closeModal,
           say: '코인케이스가 있어야 놀 수 있어요. 남동쪽 집의 광대가 코인케이스를 나눠 준대요!',
-          extra: [el('p', { className: 'pk-fac-note pk-fx-note', text: '광대는 장막시티의 주민 만나기에서 만날 수 있어요.' })],
+          extra: [el('p', { className: 'pk-fac-note pk-fx-note', text: configOf(db).gameCorner?.caseHintKo })],
         }).backdrop);
         return;
       }
-      const { backdrop, panel, body } = facModal({ cls: 'pk-corner', name: ID, title: '게임코너', subtitle: '장막시티', onClose: ctx.closeModal });
+      const { backdrop, panel, body } = facModal({ cls: 'pk-corner', name: ID, title: '게임코너', subtitle: configOf(db).gameCorner?.cityKo, onClose: ctx.closeModal });
       const notice = createNotice(panel);
       const pane = el('div', { className: 'pk-vf' });
       let game = null;

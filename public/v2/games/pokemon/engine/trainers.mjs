@@ -11,11 +11,10 @@
  * counts as done (a save that came past before the place was there) waits like an `extraTrainers` entry.
  */
 import { hourNow } from './clock.mjs';
+import { configOf, regionOf } from './region.mjs';
 
 /** Tables of the restaurant near Lake Valor: five pairs a day. */
 const SEATS = Object.freeze({ restaurant: 5 });
-/** Buildings nobody goes back into: who was left behind there is met in the town. */
-const LEFT_IN_TOWN = Object.freeze({ eterna: ['ch04_galactic_eterna'], veilstone: ['ch12_galactic_cyrus'] });
 
 const stageOf = (db, id) => db?.story?.stages?.find((s) => s.id === id) || null;
 const done = (rs, id) => Boolean(rs?.completedStages?.includes(id));
@@ -32,9 +31,9 @@ export function normalizeTrainerWins(raw) {
 }
 
 /** `leagueRun`: the League taken on again, `{ step }` = rooms behind the player. Null = not going on. */
-export function normalizeLeagueRun(raw) {
+export function normalizeLeagueRun(raw, region = regionOf(null)) {
   const step = raw?.step;
-  return Number.isInteger(step) && step >= 0 && step < LEAGUE_ROOMS.length ? { step } : null;
+  return Number.isInteger(step) && step >= 0 && step < (region?.leagueStageIds?.length || 0) ? { step } : null;
 }
 
 export const isBeaten = (rs, trainer) => rs?.trainerWins?.[trainer?.id] != null;
@@ -48,7 +47,7 @@ export function recordTrainerWin(rs, trainer, tier = 0) {
 /* ---------------- who is here ---------------- */
 
 /** Is this trainer to be found right now? */
-export function isAround(rs, trainer, now = Date.now()) {
+export function isAround(rs, trainer, now = Date.now(), db = null) {
   const dev = rs?.devMode === true;
   const { hours, days, after, seeker } = trainer;
   if (!dev && [trainer.hm || []].flat().some((hm) => !rs?.hms?.includes(hm))) return false;
@@ -59,7 +58,7 @@ export function isAround(rs, trainer, now = Date.now()) {
   }
   if (days && !days.includes(new Date(now).getDay())) return false;
   if (after && !isBeaten(rs, { id: after })) return false;
-  return !(seeker > seekerLevel(rs));
+  return !(seeker > seekerLevel(rs, db));
 }
 
 /** The entries of a place that has only so many seats: others sit there every day. */
@@ -76,9 +75,12 @@ function seated(list, now) {
 /** Everyone at a place who is met by choice. */
 const byChoice = (rs, place) => [...(place?.extraTrainers || []), ...(place?.trainersStay && done(rs, place.id) ? place.trainers : [])];
 
-/** The places whose trainers are met on this screen: the town (with buildings closed since), else the stage itself. */
+/**
+ * The places whose trainers are met on this screen: the town, else the stage itself. A building nobody goes back into is
+ * part of its town (`config.leftInTown[town]`): who was left behind there is met in the streets.
+ */
 const placesOf = (db, rs, { stage, town }) => (town
-  ? [town, ...(LEFT_IN_TOWN[town.id] || []).filter((id) => done(rs, id)).map((id) => stageOf(db, id))]
+  ? [town, ...(configOf(db).leftInTown?.[town.id] || []).filter((id) => done(rs, id)).map((id) => stageOf(db, id))]
   : [stage]).filter((p) => byChoice(rs, p).length);
 
 /** Chosen battles still open here, in the order of the road: `[{ trainer, place }]`. `where`: `{ stage, town }`. */
@@ -86,7 +88,7 @@ export function waitingTrainers(db, rs, where, now = Date.now()) {
   return placesOf(db, rs, where).flatMap((place) => {
     const all = byChoice(rs, place);
     const here = seated(all, now);
-    return all.filter((t) => here.has(t) && !isBeaten(rs, t) && isAround(rs, t, now)).map((trainer) => ({ trainer, place }));
+    return all.filter((t) => here.has(t) && !isBeaten(rs, t) && isAround(rs, t, now, db)).map((trainer) => ({ trainer, place }));
   });
 }
 
@@ -98,19 +100,20 @@ export function beatenTrainers(db, rs, where, now = Date.now()) {
 
 /* ---------------- Vs. Seeker ---------------- */
 
-/** What raises the Vs. Seeker: getting it, Celestic Town, Spear Pillar, the Hall of Fame, Charon behind bars. */
-const SEEKER_STEPS = Object.freeze([
-  { whenKo: '배틀서처를 받으면', ok: (rs) => rs?.bag?.['vs-seeker'] > 0 },
-  { whenKo: '봉신마을에 가면', ok: (rs) => done(rs, 'ch08_celestic_town') || rs?.stageId === 'ch08_celestic_town' },
-  { whenKo: '창기둥을 지나면', ok: (rs) => done(rs, 'ch13_spear_pillar') },
-  { whenKo: '챔피언을 이기면', ok: (rs) => rs?.championCleared === true },
-  { whenKo: '하드마운틴을 지키면', ok: (rs) => done(rs, 'pg_stark_mountain') },
-]);
+/**
+ * What raises the Vs. Seeker, in this order: `config.seekerSteps` = `[{ whenKo, … }]` with one of `item` (in the bag),
+ * `cleared` (stage), `reached` (stage, also while standing on it) and `champion`.
+ */
+const stepDone = (rs, { item, cleared, reached, champion }) => (item ? rs?.bag?.[item] > 0
+  : cleared ? done(rs, cleared)
+    : reached ? done(rs, reached) || rs?.stageId === reached : Boolean(champion) && rs?.championCleared === true);
+const seekerSteps = (db) => configOf(db).seekerSteps || [];
 
 /** 0 = no Vs. Seeker yet, 1–5 = how strong the teams of a rematch can get. */
-export function seekerLevel(rs) {
-  const miss = SEEKER_STEPS.findIndex((s) => !s.ok(rs));
-  return miss < 0 ? SEEKER_STEPS.length : miss;
+export function seekerLevel(rs, db = null) {
+  const steps = seekerSteps(db);
+  const miss = steps.findIndex((s) => !stepDone(rs, s));
+  return miss < 0 ? steps.length : miss;
 }
 
 /** The battery is full again after this long (100 steps in Platinum). */
@@ -141,9 +144,9 @@ export function dropSeekerElsewhere(rs) {
 }
 
 /** What the bag says about the Vs. Seeker. */
-export function seekerTextKo(rs) {
-  const level = seekerLevel(rs);
-  const next = SEEKER_STEPS[level];
+export function seekerTextKo(rs, db = null) {
+  const level = seekerLevel(rs, db);
+  const next = seekerSteps(db)[level];
   return `이긴 트레이너 중에 다시 겨루고 싶어 하는 사람을 찾아요. 지금 ${level}단계${next ? ` · ${next.whenKo} ${level + 1}단계` : ''}`;
 }
 
@@ -153,7 +156,7 @@ export function seekerTextKo(rs) {
  */
 export function rematchTeam(db, rs, trainer) {
   const teams = db?.rematches?.trainers?.[trainer?.id];
-  const level = seekerLevel(rs);
+  const level = seekerLevel(rs, db);
   if (!teams || !level) return { trainer, tier: 0 };
   const won = rs?.trainerWins?.[trainer.id] ?? 0;
   let tier = teams.findIndex((team, i) => team && i + 1 > won) + 1 || teams.length;
@@ -182,20 +185,24 @@ export function meetOptions(db, rs, trainer, place, { again = false } = {}) {
 
 /* ---------------- the Pokémon League once more ---------------- */
 
-export const LEAGUE_ROOMS = Object.freeze(['ch17_e4_aaron', 'ch17_e4_bertha', 'ch17_e4_flint', 'ch17_e4_lucian', 'ch17_champion_cynthia']);
+/** Rooms of the League in their order, the Champion last. */
+export const leagueRooms = (db = null) => regionOf(db).leagueStageIds || [];
+/** The first region's, for readers that do not hand over `db` yet (`leagueRooms`). */
+export const LEAGUE_ROOMS = Object.freeze([...leagueRooms()]);
 
 /** The League opens again for a Champion with nothing left to settle in it. */
-export const canStartLeague = (rs) => rs?.championCleared === true && LEAGUE_ROOMS.every((id) => done(rs, id));
-/** Stronger teams from the day Charon was arrested on Stark Mountain. */
-export const isLeagueStronger = (rs) => done(rs, 'pg_stark_mountain');
+export const canStartLeague = (rs, db = null) => rs?.championCleared === true && leagueRooms(db).every((id) => done(rs, id));
+/** Stronger teams once `config.leagueStrongerAfter` is over. */
+export const isLeagueStronger = (rs, db = null) => done(rs, configOf(db).leagueStrongerAfter);
 
 /** The room the player stands in: `{ stage, trainer, step, last }`. */
 export function leagueRoom(db, rs) {
   const step = rs?.leagueRun?.step;
-  const stage = stageOf(db, LEAGUE_ROOMS[step]);
+  const rooms = leagueRooms(db);
+  const stage = stageOf(db, rooms[step]);
   if (!stage?.boss) return null;
-  const team = isLeagueStronger(rs) ? db.rematches?.league?.[stage.boss.id] : null;
-  return { stage, step, last: step === LEAGUE_ROOMS.length - 1, trainer: { ...stage.boss, ...(team || {}), intro: stage.boss.rematchLineKo || stage.boss.intro } };
+  const team = isLeagueStronger(rs, db) ? db.rematches?.league?.[stage.boss.id] : null;
+  return { stage, step, last: step === rooms.length - 1, trainer: { ...stage.boss, ...(team || {}), intro: stage.boss.rematchLineKo || stage.boss.intro } };
 }
 
 export function leagueOptions({ stage, trainer, step }) {

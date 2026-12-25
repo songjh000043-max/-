@@ -3,6 +3,7 @@
  * Zero DOM dependency; state is fully JSON-serializable for IndexedDB saves.
  */
 
+import { isVillainRole, regionOf } from './region.mjs';
 import { arceusLock, calcStats, getNatureInfo, statIvs, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
 import { isDarkBattle, isNight, timedScene } from './clock.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
@@ -4394,7 +4395,7 @@ function runEndOfTurn(db, battle, events) {
 /* ------------------------------------------------------------------ */
 
 /**
- * How clever the opponent plays: 0 wild · 1 ordinary trainer · 2 rival (early) / Galactic commander ·
+ * How clever the opponent plays: 0 wild · 1 ordinary trainer · 2 rival (early) / villain commander ·
  * 3 Gym Leader / late rival / Cyrus · 4 Elite Four & Champion.
  */
 export function enemyAiTier(battle) {
@@ -4407,7 +4408,7 @@ export function enemyAiTier(battle) {
     const maxLv = Math.max(0, ...(battle.enemySide?.team || []).map((m) => m?.level || 0));
     return maxLv >= 40 ? 3 : 2;
   }
-  if (role === 'galactic') return /boss|cyrus/.test(String(t.id || '')) ? 3 : 2;
+  if (isVillainRole(role)) return /boss|cyrus/.test(String(t.id || '')) ? 3 : 2;
   if (battle.kind === 'boss') return 2;
   return 1;
 }
@@ -5306,7 +5307,7 @@ export function createBattle(db, opts = {}) {
   if (isTrainer && enemyTrainer) {
     enemyTeam = opts.enemyTeam ? opts.enemyTeam.map((m) => clone(m)) : (enemyTrainer.party || []).map((p) => {
       const m = createMon(db, p.key, p.level, {
-        originRegion: 'sinnoh',
+        originRegion: regionOf(db).id,
         metLocation: trainerLabel(enemyTrainer, '트레이너'),
         metLevel: p.level,
       });

@@ -4,6 +4,7 @@
  * Study points are spent only through `api.points` (turns) and usePokemonCenter (heals).
  */
 
+import { regionOf } from './region.mjs';
 import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
 import { isDarkBattle } from './clock.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
@@ -315,7 +316,7 @@ function nextBattleOptions(db, rs, summary) {
     kind: 'wildBoss',
     catchable: Boolean(wb.catchable),
     wildMon: createMon(db, wb.key, wb.level, {
-      originRegion: 'sinnoh',
+      originRegion: regionOf(db).id,
       metLocation: stage.locationKo || stage.nameKo,
       metLevel: wb.level,
     }),
@@ -564,7 +565,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
 
   const last = getStageProgressSummary(db, rs).stage;
   out.stageId = rs.stageId;
-  out.locationKo = last?.locationKo || last?.nameKo || '신오지방';
+  out.locationKo = last?.locationKo || last?.nameKo || regionOf(db).nameKo;
   out.heals = out.centerHeals;
   out.pointsSpent = out.spent;
   out.ok = out.reason !== 'stuck';

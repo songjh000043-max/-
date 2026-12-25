@@ -12,8 +12,9 @@ import {
 } from './assets.mjs';
 import { timedScene } from '../engine/clock.mjs';
 import { lookOf } from '../engine/looks.mjs';
+import { regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
-import { getSinnohMapInfo, loadSinnohMapInfo, locateOnSinnohMap } from './town_map.mjs';
+import { cropTownMap, getTownMap, loadTownMap, locateOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
 import { shownGender } from './pt_kit.mjs';
 
@@ -282,8 +283,8 @@ export function createStageUI(host, callbacks = {}) {
   const onOpenMenu = callbacks.onOpenMenu || (() => {});
 
   // Header bar
-  const regionPill = el('span', { class: 'pk-region-pill' }, ['신오지방']);
-  const locationEl = el('strong', { class: 'pk-location' }, ['떡잎마을']);
+  const regionPill = el('span', { class: 'pk-region-pill' }, [regionOf().nameKo]);
+  const locationEl = el('strong', { class: 'pk-location' }, ['']);
   const headerLeft = el('div', { class: 'pk-header-left' }, [regionPill, locationEl]);
 
   const pointsBtn = el('button', {
@@ -293,7 +294,7 @@ export function createStageUI(host, callbacks = {}) {
     onClick: () => onOpenMenu('study'),
   }, ['0 P']);
   const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
-  const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['배지 0/8']);
+  const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['']);
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
   // Admin-only developer mode switch + tools button (never rendered unless the caller opts in).
   const devSwitch = callbacks.showDev === true
@@ -462,7 +463,7 @@ export function createStageUI(host, callbacks = {}) {
     el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['눌러서 계속 ▼']),
   ]);
 
-  // Town scene: the whole Sinnoh town map, uncropped (a wrapper with the image's exact aspect ratio,
+  // Town scene: the whole town map of the region, uncropped (a wrapper with the image's exact aspect ratio,
   // contained and centred in the stage), with the current town's blinking cursor, the player's head
   // on it and a compact name badge in the corner. A click opens the town map.
   const townArt = el('img', { class: 'pk-town-art', alt: '', decoding: 'async', draggable: 'false', hidden: true });
@@ -472,8 +473,8 @@ export function createStageUI(host, callbacks = {}) {
     el('span', { class: 'pk-town-player-ring', 'aria-hidden': 'true' }),
     townHead,
   ]);
-  // Same crop as the town-map modal (view 20,0,216,168 of the 256x192 art): the DS bottom bar is clipped.
-  // The canvas keeps the full 256x192 coordinate space so cursor/head percentages stay exact.
+  // Same crop as the town-map modal (`image.view` of the map info; style.css holds the first region's until it is read).
+  // The canvas keeps the coordinate space of the whole picture, so cursor/head percentages stay exact.
   const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townHere, townPlayer]);
   const townMap = el('div', { class: 'pk-town-map', hidden: true }, [townCanvas]);
   const townView = el('div', { class: 'pk-town-view', hidden: true }); // a place with a picture of its own instead of the map
@@ -1618,7 +1619,7 @@ export function createStageUI(host, callbacks = {}) {
       queueFit();
     }
     if (info.regionName !== undefined) {
-      regionPill.textContent = info.regionName || '신오지방';
+      regionPill.textContent = info.regionName || regionOf().nameKo;
     }
     if (info.locationKo !== undefined) {
       locationEl.textContent = info.locationKo || '';
@@ -1634,7 +1635,7 @@ export function createStageUI(host, callbacks = {}) {
     }
     if (info.badgesCount !== undefined) {
       const b = Math.max(0, Math.floor(Number(info.badgesCount) || 0));
-      badgeEl.textContent = `배지 ${b}/8`;
+      badgeEl.textContent = `배지 ${b}/${regionOf().totalBadges}`;
       badgeEl.hidden = false;
     }
     if (speedSwitch && info.speedMode !== undefined) {
@@ -1943,12 +1944,22 @@ export function createStageUI(host, callbacks = {}) {
     townMapToken += 1;
   }
 
+  /** The map as large as it fits (contain), cropped as in the town-map modal. */
+  function fitTownMap(image) {
+    const [, , vw, vh] = image.view || [0, 0, image.width, image.height];
+    townMap.style.width = `min(100cqw, calc(100cqh * ${vw} / ${vh}))`;
+    cropTownMap(townMap, townCanvas, image);
+  }
+  // Read before the first town is shown, so its marker stands there at once.
+  if (typeof fetch === 'function') loadTownMap().catch(() => {});
+
   /** Puts the current-town cursor and the player's head on the map wrapper (% of the map image). */
   function placeTownMarker(mapId, gender) {
     const token = ++townMapToken;
     const put = (info) => {
       if (token !== townMapToken) return;
-      const spot = locateOnSinnohMap(info, mapId);
+      fitTownMap(info.image);
+      const spot = locateOnMap(info, mapId);
       townHere.hidden = !spot;
       townPlayer.hidden = !spot;
       if (!spot) {
@@ -1963,19 +1974,19 @@ export function createStageUI(host, callbacks = {}) {
       townPlayer.dataset.gender = gender;
       setImgIfChanged(townHead, assetUrlFn(`ui/map/head_${gender}.png`));
     };
-    const cached = getSinnohMapInfo();
+    const cached = getTownMap();
     if (cached) {
       put(cached);
       return;
     }
     townHere.hidden = true;
     townPlayer.hidden = true;
-    loadSinnohMapInfo().then(put, () => {});
+    loadTownMap().then(put, () => {});
   }
 
   /**
-   * Town hub scene: the whole region map `assets/<mapImage>` (256x192 fly map) is shown uncropped and
-   * undistorted in the middle of the stage, with the town `mapId` (a `sinnoh_map_info.json` id)
+   * Town hub scene: the whole region map `assets/<mapImage>` is shown uncropped and
+   * undistorted in the middle of the stage, with the town `mapId` (an id of the region's map info)
    * highlighted by a blinking cursor and the player's head, plus a compact name badge in the corner.
    * Battle sprites, pads, shadow, HUDs and ball trays are hidden (`.pk-stage.is-town`).
    * Without `mapImage` the current backdrop stays and only the badge is drawn.
@@ -2028,7 +2039,7 @@ export function createStageUI(host, callbacks = {}) {
 
     stageEl.classList.toggle('has-town-art', Boolean(rel));
     setImgIfChanged(townArt, rel ? assetUrlFn(rel) : '');
-    townArt.alt = rel ? `신오지방 타운맵${nameKo ? ` · 현재 위치 ${nameKo}` : ''}` : '';
+    townArt.alt = rel ? `${regionOf().nameKo} 타운맵${nameKo ? ` · 현재 위치 ${nameKo}` : ''}` : '';
     townMap.hidden = !rel;
     townView.hidden = !view;
     if (view && townView.firstChild !== view) townView.replaceChildren(view);

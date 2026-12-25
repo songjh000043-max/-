@@ -9,6 +9,7 @@
  * `guest` = came with a GBA cartridge in the DS: on top of the original 100%, and never at the cost of an outbreak or a patch.
  * Pure ES module, no DOM.
  */
+import { regionOf } from './region.mjs';
 import { shinyRolls } from './charms.mjs';
 import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
@@ -182,7 +183,7 @@ export function drawPatch(db, place, rs, spotId, hard, rng = Math.random) {
 
 export function wildMon(db, place, rs, spot, key, level, opts = {}) {
   const mon = createMon(db, key, level, {
-    originRegion: 'sinnoh',
+    originRegion: regionOf(db).id,
     metLocation: (spot.kind === 'walk' && spot.nameKo) || place.locationKo || place.nameKo || '야생',
     metLevel: level,
     shinyRolls: shinyRolls(rs),

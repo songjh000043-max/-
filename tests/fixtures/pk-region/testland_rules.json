@@ -1,0 +1,38 @@
+{
+ "badges": [
+  {
+   "index": 1,
+   "id": "testland-badge",
+   "nameKo": "시험배지",
+   "leaderId": "testland_youngster",
+   "leaderNameKo": "마루",
+   "cityKo": "시험도로",
+   "type": "normal",
+   "icon": "ui/badge_3.png"
+  }
+ ],
+ "hms": [],
+ "martCommon": [
+  {
+   "slug": "poke-ball",
+   "requiredBadges": 0,
+   "martTier": 1,
+   "price": 200
+  },
+  {
+   "slug": "potion",
+   "requiredBadges": 0,
+   "martTier": 1,
+   "price": 200
+  }
+ ],
+ "flyLocations": [
+  {
+   "id": "TL_START_TOWN",
+   "nameKo": "시험마을",
+   "x": 46,
+   "y": 155,
+   "shape": 0
+  }
+ ]
+}

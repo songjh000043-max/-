@@ -1,6 +1,9 @@
 import { el, getItemIcon } from './assets.mjs';
 import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
+import { professorKo, regionOf } from '../engine/region.mjs';
+import { safariPlace } from '../engine/safari.mjs';
 import { withJosa } from '../engine/story.mjs';
+import { deptStoreKo } from './menu_kit.mjs';
 import { buildBattleBag, discIcon } from './pt_bag.mjs';
 import { renderPartyPicker } from './pt_party.mjs';
 import { renderAskControls } from './pt_intro.mjs';
@@ -258,7 +261,7 @@ function renderChoiceControls(ctx) {
 
 function renderStarterControls(ctx) {
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-starter' }, [
-    el('p', { class: 'pk-ctrl-hint' }, ['신오지방에서 함께할 첫 파트너 포켓몬을 골라 보세요.']),
+    el('p', { class: 'pk-ctrl-hint' }, [`${regionOf(ctx.db).nameKo}에서 함께할 첫 파트너 포켓몬을 골라 보세요.`]),
     el('button', {
       type: 'button',
       class: 'pk-btn pk-btn-primary pk-btn-lg',
@@ -272,12 +275,12 @@ function renderStarterControls(ctx) {
 const FACILITY_META = {
   mom: { label: '내 집에서 쉬기', sub: '무료 회복' },
   center: { label: '포켓몬센터', sub: '회복 · 상점' },
-  lab: { label: '마박사 연구소', sub: '도감 평가' },
+  lab: { label: '연구소', sub: '도감 평가' },
   fossil: { label: '화석 복원소', sub: '화석 되살리기' },
   flower: { label: '플라워숍', sub: '열매' },
   herb: { label: '한방약 상점', sub: '한방약' },
   daycare: { label: '포켓몬 키우미집', sub: '맡기기' },
-  dept_store: { label: '장막 백화점', sub: '쇼핑' },
+  dept_store: { label: '백화점', sub: '쇼핑' },
   game_corner: { label: '게임코너', sub: '찌리리공 뒤집기' },
   massage: { label: '마사지', sub: '친밀도' },
   amity_square: { label: '상호교류광장', sub: '포켓몬과 산책' },
@@ -286,7 +289,7 @@ const FACILITY_META = {
   porygon_house: { label: '연구원의 집', sub: '이야기하기' },
   rotom_room: { label: '로토무의 방', sub: '폼 체인지' },
   shop: { label: '프렌들리숍', sub: '상점' },
-  safari: { label: '대습초원', sub: '사파리 게임' },
+  safari: { label: '사파리', sub: '사파리 게임' },
   honey_shop: { label: '꿀 가게', sub: '달콤한꿀' },
   underground_man: { label: '지하 아저씨의 집', sub: '지하통로' },
   frontier: { label: '배틀프런티어', sub: '배틀타워 등 5대 시설 도전', feature: true },
@@ -298,6 +301,9 @@ const FACILITY_META = {
   ribbon_syndicate: { label: '리본신디케이트', sub: '리본 · 스파' },
   resort_pond: { label: '연못 낚시', sub: '낚시' },
 };
+
+/** Facilities named after their region. */
+const FACILITY_NAME = { lab: (db) => `${professorKo(db)} 연구소`, dept_store: deptStoreKo, safari: safariPlace };
 
 /** Quarter turns of the ▶ on a travel button (the pixel cursor of the menus, `.pk-gate-arrow`). */
 const GATE_TURN = {
@@ -342,7 +348,7 @@ const ON_THE_ROAD = ['finds', 'wild_spot'];
 /** One facility as an entry of the board. A feature may join a state to its label (`꿀나무 · 빈 나무`): that is the note. */
 function facilityEntry(ctx, id) {
   const meta = ctx.extraFacilities?.find((f) => f.id === id) || FACILITY_META[id];
-  const [label, ...state] = meta.label.split(' · ');
+  const [label, ...state] = (meta === FACILITY_META[id] && FACILITY_NAME[id]?.(ctx.db) || meta.label).split(' · ');
   return {
     id, label, note: state.join(' · '), tip: meta.sub || '', primary: Boolean(meta.feature),
     data: { pkFacility: id, pkAction: id === 'center' ? 'center' : null },

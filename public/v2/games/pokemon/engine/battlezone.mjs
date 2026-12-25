@@ -3,6 +3,7 @@
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
 import { createMon, learnOrReplaceMove } from './pokemon.mjs';
+import { dexOrderOf } from './region.mjs';
 
 /** Handed over once, on the first visit to the Meister. */
 export const MEISTER_GIFT = Object.freeze([{ slug: 'rare-candy', qty: 3 }, { slug: 'luxury-ball', qty: 5 }]);
@@ -75,8 +76,8 @@ export function tradeWithMeister(db, rs, idx) {
 export function nextDexTargets(db, rs, linesOf, n = 3) {
   const caught = new Set((rs?.pokedexCaught || []).map(String));
   const seen = new Set((rs?.pokedexSeen || []).map(String));
-  const sinnoh = (db.pokedex.sinnohOrder || []).map(String);
-  const all = rs?.nationalDex ? [...new Set([...sinnoh, ...Object.keys(db.pokedex.species)])] : sinnoh;
+  const regional = dexOrderOf(db);
+  const all = rs?.nationalDex ? [...new Set([...regional, ...Object.keys(db.pokedex.species)])] : regional;
   const picks = [];
   all.forEach((key, order) => {
     const sp = db.pokedex.species[key];

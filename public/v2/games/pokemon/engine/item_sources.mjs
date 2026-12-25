@@ -13,7 +13,8 @@ import { withJosa } from './josa.mjs';
 import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
-import { SAFARI_PLACE, safariHabitats } from './safari.mjs';
+import { configOf, hasFeature } from './region.mjs';
+import { safariHabitats, safariPlace } from './safari.mjs';
 import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS, onSale } from './story.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES, slugOf } from './underground.mjs';
 import { wildPool } from './wild.mjs';
@@ -24,7 +25,7 @@ import { wildPool } from './wild.mjs';
 
 export const HERB_STOCK = Object.freeze(['energy-powder', 'energy-root', 'heal-powder', 'revival-herb']);
 
-/** Veilstone Department Store: `[floor, label, slugs]`; `deptStock` adds the goods that are chosen by kind. */
+/** Department store: `[floor, label, slugs]`, unless the region has its own (`config.departmentStore.floors`); `deptStock` adds the goods that are chosen by kind. */
 export const DEPT_FLOORS = Object.freeze([
   ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
   ['2F', '배틀 · 회복', ['x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed', 'x-accuracy', 'dire-hit', 'guard-spec', 'max-potion', 'full-restore', 'max-revive', 'ether', 'max-ether', 'elixir']],
@@ -34,6 +35,7 @@ export const DEPT_FLOORS = Object.freeze([
   ['B1F', '명물 · 민트 · 포핀', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
 ]);
 export const TM_FLOOR = '3F';
+export const deptFloors = (db) => configOf(db).departmentStore?.floors || DEPT_FLOORS;
 const DEPT_EXTRA = {
   '3F': (item) => item.numbers?.arceus_type,
   '4F': (item) => item.evoItem,
@@ -42,7 +44,7 @@ const DEPT_EXTRA = {
 
 /** `rs`: only what is sold to this player now; without it the whole shelf. */
 export function deptStock(db, floor, rs = null) {
-  const slugs = DEPT_FLOORS.find(([f]) => f === floor)?.[2] || [];
+  const slugs = deptFloors(db).find(([f]) => f === floor)?.[2] || [];
   const extra = DEPT_EXTRA[floor] ? Object.values(db.items).filter(DEPT_EXTRA[floor]).map((item) => item.slug) : [];
   return [...new Set([...slugs, ...extra])].filter((slug) => !rs || onSale(db.items[slug], rs));
 }
@@ -97,8 +99,8 @@ function wildPlaces(db) {
     const rows = [...wildPool(p), ...swarms.flatMap((s) => s.pool), ...Object.values(radar).flat()];
     for (const e of rows) if (!(e.rate <= 0)) put(e.key, p.locationKo || p.nameKo);
   }
-  for (const { key } of safariHabitats()) put(key, SAFARI_PLACE);
-  for (const { key } of POND_TABLE) put(key, `${RESORT_PLACE} 연못`);
+  if (hasFeature(db, 'safari')) for (const { key } of safariHabitats()) put(key, safariPlace(db));
+  if (hasFeature(db, 'resort')) for (const { key } of POND_TABLE) put(key, `${RESORT_PLACE} 연못`);
   if (honeyTrees(db).length) for (const key of [...HONEY_COMMON.map(([k]) => k), ...HONEY_RARE.map(([k]) => k), MUNCHLAX_KEY]) put(key, '달콤한꿀을 바른 나무');
   return at;
 }
@@ -158,8 +160,9 @@ function buildIndex(db) {
   add(MART_BONUS.gives, `프렌들리숍에서 ${withJosa(db.items[MART_BONUS.buys]?.nameKo, '을', '를')} ${MART_BONUS.per}개 살 때마다 1개를 덤으로 줘요`);
   for (const town of towns) for (const slug of town.mints || []) add(slug, `${town.nameKo} 프렌들리숍 · ${won(db.items[slug].buyPrice)}`);
   if (townOf('dept_store')) {
-    for (const [f] of DEPT_FLOORS) for (const slug of deptStock(db, f)) add(slug, ['장막 백화점 ' + f, db.items[slug].afterChampion ? '챔피언이 된 뒤부터' : '', won(db.items[slug].buyPrice)].filter(Boolean).join(' · '));
-    for (const slug of machineCatalog(db)) add(`tm-${slug}`, `장막 백화점 ${TM_FLOOR} · ${won(TM_PRICE)}`);
+    const store = configOf(db).departmentStore?.placeKo || '백화점';
+    for (const [f] of deptFloors(db)) for (const slug of deptStock(db, f)) add(slug, [`${store} ${f}`, db.items[slug].afterChampion ? '챔피언이 된 뒤부터' : '', won(db.items[slug].buyPrice)].filter(Boolean).join(' · '));
+    for (const slug of machineCatalog(db)) add(`tm-${slug}`, `${store} ${TM_FLOOR} · ${won(TM_PRICE)}`);
   }
   if (townOf('herb')) for (const slug of HERB_STOCK) add(slug, `${townOf('herb')} 한방약 상점 · ${won(db.items[slug].buyPrice)}`);
   if (townOf('flower')) {
@@ -167,15 +170,17 @@ function buildIndex(db) {
     for (const slug of FREE_BERRIES) add(slug, `${townOf('flower')} 플라워숍의 오늘의 무료 열매`);
   }
   if (townOf('game_corner')) for (const [slug, line] of gameCornerLines()) add(slug, line);
-  add('honey', `꽃향기의 꽃밭 꿀 가게 · ${won(HONEY_PRICE)}`);
+  if (hasFeature(db, 'honey')) add('honey', `꽃향기의 꽃밭 꿀 가게 · ${won(HONEY_PRICE)}`);
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
   addPickup(db, add);
   addWildHeld(db, add);
-  for (const [slug, bp] of BP_SHOP) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
+  if (hasFeature(db, 'frontier')) for (const [slug, bp] of BP_SHOP) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
   add(LEAGUE_PRIZE, '챔피언이 된 뒤 포켓몬리그에 다시 도전해서 이기면 줘요');
 
-  for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
-  for (const slug of new Set(TRADE_ROWS.flatMap((row) => row.map(slugOf)))) add(slug, '지하통로 교역상 · 구슬과 교환');
+  if (hasFeature(db, 'underground')) {
+    for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
+    for (const slug of new Set(TRADE_ROWS.flatMap((row) => row.map(slugOf)))) add(slug, '지하통로 교역상 · 구슬과 교환');
+  }
   for (const slug of BONUS_HIDDEN_ITEMS) add(slug, '숨은 도구를 다 찾은 도로에서 다우징머신을 켜고 야생 포켓몬을 이기면 가끔 나와요');
 
   for (const stage of db.story?.stages || []) {
@@ -198,12 +203,14 @@ function buildIndex(db) {
   for (const [id, q] of Object.entries(w.questItems || {})) add(q.item, `${placeOf(id)}의 숨은 도구 · ${placeOf(q.afterStage)}에 다녀온 뒤`);
   for (const s of w.amitySquare?.spots || []) if (s.item) add(s.item.item, `${townOf('amity_square')} ${w.amitySquare.nameKo}에 떨어져 있어요`);
 
-  add(GRACIDEA, `${townOf('flower')} 플라워숍에 쉐이미를 데려가면 줘요`);
-  add(EXPLORER_KIT, `${townOf('underground_man')} 지하 아저씨가 줘요`);
-  for (const { slug, qty } of MEISTER_GIFT) add(slug, `${placeOf('bz_route_226')} 마이스터의 집에 처음 찾아가면 줘요${many(qty)}`);
-  add(MEISTER_TRADE.heldItem, `마이스터와 교환한 ${withJosa(db.pokedex.species[MEISTER_TRADE.give]?.nameKo, '이', '가')} 지니고 있어요`);
+  if (townOf('flower')) add(GRACIDEA, `${townOf('flower')} 플라워숍에 쉐이미를 데려가면 줘요`);
+  if (townOf('underground_man')) add(EXPLORER_KIT, `${townOf('underground_man')} 지하 아저씨가 줘요`);
+  if (hasFeature(db, 'battlezone')) {
+    for (const { slug, qty } of MEISTER_GIFT) add(slug, `${placeOf('bz_route_226')} 마이스터의 집에 처음 찾아가면 줘요${many(qty)}`);
+    add(MEISTER_TRADE.heldItem, `마이스터와 교환한 ${withJosa(db.pokedex.species[MEISTER_TRADE.give]?.nameKo, '이', '가')} 지니고 있어요`);
+  }
   for (const [slug, line] of peopleItemLines(db)) add(slug, line);
-  for (const g of GUESTS) {
+  if (hasFeature(db, 'resort')) for (const g of GUESTS) {
     if (Array.isArray(g.gift)) add(g.gift[0], `${RESORT_PLACE} 별장에 놀러 온 ${g.id === 'partner' ? g.roleKo : g.nameKo}의 선물${many(g.gift[1])}`);
   }
   return lines;

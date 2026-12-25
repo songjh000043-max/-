@@ -4,9 +4,9 @@ import { gracideaBlock } from '../engine/gifts.mjs';
 import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, isHiddenAbility, nextAbility, PP_UPS_MAX, statNature, trainableStats } from '../engine/pokemon.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { lookOf } from '../engine/looks.mjs';
+import { configOf, regionById, regionOf } from '../engine/region.mjs';
 import { isHoldable } from '../engine/state.mjs';
 import { getPokemonSprite, hasShinySprite, withLook } from './assets.mjs';
-import { loadSinnohMapInfo } from './town_map.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
 import { PT_KIT_CSS } from './pt_kit_style.mjs';
 import { PT_PARTY_CSS } from './pt_party_style.mjs';
@@ -88,19 +88,6 @@ const TRAINER_PATHS = {
   female_back: 'trainers/player_female_back.png',
   clerk: 'trainers/clerk.png',
   nurse: 'trainers/pokemoncenterlady.png',
-  rowan: 'trainers/rowan.png',
-};
-
-const REGION_NAME_KO = {
-  sinnoh: '신오지방',
-  kanto: '관동지방',
-  johto: '성도지방',
-  hoenn: '호연지방',
-  unova: '하나지방',
-  kalos: '칼로스지방',
-  alola: '알로라지방',
-  galar: '가라르지방',
-  paldea: '팔데아지방',
 };
 
 const MENU_CSS = `
@@ -545,8 +532,6 @@ export function ensureMenuStyles() {
   style.id = STYLE_ID;
   style.textContent = [MENU_CSS, PT_KIT_CSS, PT_PARTY_CSS, PT_BAG_CSS, PT_PC_CSS, PT_DETAIL_CSS, PT_DEX_CSS, PT_CARD_CSS, PT_HUB_CSS, PT_FLY_CSS, PT_WINDOWS_CSS, PT_FAC_CSS].join('\n');
   document.head.appendChild(style);
-  // Warm the town map data at game mount so the first map open renders in one frame.
-  if (typeof fetch === 'function') loadSinnohMapInfo().catch(() => {});
 }
 
 export function removeMenuStyles() {
@@ -664,8 +649,9 @@ export function makeImg(rel, alt, { size, cls = '', pixel = true, fallbackRel = 
   return img;
 }
 
+/** `key` = a name of `TRAINER_PATHS`, or a path below `assets/`. */
 export function trainerImg(key, alt, size = 72) {
-  const path = TRAINER_PATHS[key] || TRAINER_PATHS.male_front;
+  const path = TRAINER_PATHS[key] || (String(key).includes('/') ? key : TRAINER_PATHS.male_front);
   const fallback = path.endsWith('.png.png') ? path.slice(0, -4) : null;
   return makeImg(path, alt, { size, pixel: true, fallbackRel: fallback });
 }
@@ -710,10 +696,6 @@ export function getSpecies(db, key) {
   if (!key) return null;
   const map = getSpeciesMap(db);
   return map[key] || map[String(key)] || null;
-}
-
-export function getSinnohOrder(db) {
-  return db?.pokedex?.sinnohOrder || db?.sinnohOrder || [];
 }
 
 export function getMove(db, slug) {
@@ -976,12 +958,18 @@ export function getPlayerGender(regionState) {
 }
 
 export function getPlayerName(regionState) {
-  return regionState?.playerName || regionState?.name || (getPlayerGender(regionState) === 'female' ? '빛나' : '광휘');
+  const { m = '주인공', f = '주인공' } = (regionById(regionState?.regionId) || regionOf()).playerNames || {};
+  return regionState?.playerName || regionState?.name || (getPlayerGender(regionState) === 'female' ? f : m);
 }
 
 export function regionNameKo(id) {
-  return REGION_NAME_KO[id] || id || '신오지방';
+  return regionById(id)?.nameKo || id || regionOf().nameKo;
 }
+
+/** Name of the town with this facility (`towns[].facilities`), '' in a region without one. */
+export const facilityTownKo = (db, id) => db?.world?.towns?.find((town) => town.facilities?.includes(id))?.nameKo || '';
+
+export const deptStoreKo = (db) => configOf(db).departmentStore?.placeKo || '백화점';
 
 export function isEvolutionItem(db, slug) {
   const item = getItem(db, slug);

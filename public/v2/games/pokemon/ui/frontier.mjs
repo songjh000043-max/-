@@ -1,6 +1,7 @@
 /** Battle Frontier screens: one hub modal (runs, records, BP exchange, move tutor). Rules live in engine/frontier.mjs. */
 import * as F from '../engine/frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { loadFrontier, regionOf } from '../engine/region.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, makeImg, monName, monSprite, printMedal, renderMoveLearnModal, shinyStar, typePill } from './menus.mjs';
 import { facModal, ptCoin, shopItemRow, shopPane } from './pt_fac.mjs';
@@ -214,10 +215,7 @@ export function createFrontierFeature(ctx) {
 
   function loadData() {
     if (!loading) {
-      loading = fetch(new URL('../data/frontier.json', import.meta.url).href).then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.json();
-      }).then((json) => { data = json; }).catch((err) => { loading = null; throw err; });
+      loading = loadFrontier(regionOf(db).id).then((json) => { data = json; }).catch((err) => { loading = null; throw err; });
     }
     return loading;
   }

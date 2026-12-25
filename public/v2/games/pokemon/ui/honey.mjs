@@ -5,6 +5,7 @@ import {
 } from '../engine/honey.mjs';
 import { flyHubStage, getStage, isRoadStage, isStageVisited, travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { regionOf } from '../engine/region.mjs';
 import { createNotice, el, facilityShell, facilityStockList, formatMoney, getItem, itemImg } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
@@ -137,7 +138,7 @@ export function createHoneyFeature(ctx) {
     const { backdrop, panel } = facModal({
       name: 'honey-trees',
       title: '꿀나무',
-      subtitle: `신오지방 ${honeyTrees(db).length}곳`,
+      subtitle: `${regionOf(db).nameKo} ${honeyTrees(db).length}곳`,
       size: 'pk-modal-md',
       onClose: () => {
         clearInterval(timer);

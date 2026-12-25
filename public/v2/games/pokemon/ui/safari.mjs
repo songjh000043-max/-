@@ -1,7 +1,7 @@
 /** Great Marsh Safari Game: entrance and binoculars, the six-area screen, and the safari battle commands. */
 import {
   createSafariBattle, enterSafari, leaveSafari, moveSafariZone, rerollSafariRares, SAFARI_BALLS, SAFARI_FEE,
-  SAFARI_PLACE, SAFARI_SCOPE_FEE, SAFARI_STEPS, SAFARI_ZONES, safariOver, safariRunning, safariSpots, safariUnlimited,
+  SAFARI_SCOPE_FEE, SAFARI_STEPS, SAFARI_ZONES, safariOver, safariPlace, safariRunning, safariSpots, safariUnlimited,
   searchSafari, stepSafariBattle, syncSafariDay, useSafariScope,
 } from '../engine/safari.mjs';
 import { travelToVisitedStage } from '../engine/story.mjs';
@@ -9,7 +9,7 @@ import { withJosa } from '../engine/josa.mjs';
 import { createFishing, shoreScene } from './fishing.mjs';
 import { assetUrl } from './assets.mjs';
 import { el, facilityShell, formatMoney, getSpecies, makeImg } from './menus.mjs';
-import { getPlayerGender } from './menu_kit.mjs';
+import { facilityTownKo, getPlayerGender } from './menu_kit.mjs';
 import { facAsk, facTell } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
 
@@ -64,6 +64,7 @@ ${root} .pk-sfr-list img { width: 32px; height: 28px; object-fit: contain; image
 export function createSafariFeature(ctx) {
   ensureStyles();
   const { db } = ctx;
+  const homeKo = () => withJosa(facilityTownKo(db, 'safari') || '마을', '으로', '로');
   const fishing = createFishing(ctx);
   let ended = null; // result of a game that a battle just finished, shown once the town is drawn
   const nameOf = (key) => getSpecies(db, key)?.nameKo || '포켓몬';
@@ -141,9 +142,9 @@ export function createSafariFeature(ctx) {
     const inside = safariRunning(rs);
     const shell = facilityShell(rs, {
       name: 'safari',
-      title: inside ? '2층 망원경' : SAFARI_PLACE,
-      subtitle: inside ? SAFARI_PLACE : '사파리 게임',
-      npc: 'safari',
+      title: inside ? '2층 망원경' : safariPlace(db),
+      subtitle: inside ? safariPlace(db) : '사파리 게임',
+      who: ['trainers/pokemoncenterlady.png', `${safariPlace(db)} 안내원`],
       line: inside ? '망원경으로 오늘의 희귀종을 찾아보세요!' : '어서 오세요! 사파리 게임에 도전하시겠어요?',
       onClose: () => {
         ctx.closeModal();
@@ -225,7 +226,7 @@ export function createSafariFeature(ctx) {
     const { backdrop } = facTell({
       name: 'safari-end',
       title: '사파리 게임',
-      say: `${res.reason === 'balls' ? '사파리볼을 모두 썼어요.' : `${SAFARI_STEPS}걸음을 모두 걸었어요.`} 들판시티로 돌아왔어요.${res.ballsLeft ? ` 남은 사파리볼 ${res.ballsLeft}개는 반납했어요.` : ''}`,
+      say: `${res.reason === 'balls' ? '사파리볼을 모두 썼어요.' : `${SAFARI_STEPS}걸음을 모두 걸었어요.`} ${homeKo()} 돌아왔어요.${res.ballsLeft ? ` 남은 사파리볼 ${res.ballsLeft}개는 반납했어요.` : ''}`,
       extra: [caughtList(res.caughtKeys)],
       okData: { pkSafari: 'ok' },
       onClose: ctx.closeModal,
@@ -239,7 +240,7 @@ export function createSafariFeature(ctx) {
     const { backdrop, close } = facAsk({
       name: 'safari-leave',
       title: '사파리 게임',
-      say: '사파리 게임을 그만두고 들판시티로 돌아갈까요? 남은 사파리볼은 반납하고, 입장료는 돌려받지 못해요.',
+      say: `사파리 게임을 그만두고 ${homeKo()} 돌아갈까요? 남은 사파리볼은 반납하고, 입장료는 돌려받지 못해요.`,
       extra: [caughtList(rs.safari.caughtKeys)],
       rows: [
         ['그만두다', {
@@ -294,7 +295,7 @@ export function createSafariFeature(ctx) {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
     fishing.open({
-      placeKo: `${SAFARI_PLACE} ${rs.safari.zone}구역`,
+      placeKo: `${safariPlace(db)} ${rs.safari.zone}구역`,
       rods: safariSpots(rs).filter((s) => s.item),
       scene: shoreScene('bg/plain_day.png'),
       land: search,
@@ -344,7 +345,7 @@ export function createSafariFeature(ctx) {
       }, [label]))) : null,
       el('div', { className: 'pk-ctrl-grid-2' }, [
         cmd('desk', '2층 망원경', '오늘의 희귀종', openDesk),
-        cmd('leave', '퇴장', '들판시티로', askLeave),
+        cmd('leave', '퇴장', homeKo(), askLeave),
       ]),
       ctx.devOn() ? el('div', { className: 'pk-dev-row pk-sfr-dev' }, [unlimitedButton(() => ctx.renderCurrentView({ instant: true }))]) : null,
     ]);
@@ -357,7 +358,7 @@ export function createSafariFeature(ctx) {
     quick: (rs) => (!rs.currentFlyId && rs.stageId === MARSH_STAGE
       ? [{ id: 'safari', label: '사파리 게임', sub: `입장료 ${formatMoney(SAFARI_FEE)}` }] : []),
     ownsView: safariRunning,
-    locationKo: (rs) => (safariRunning(rs) ? `${SAFARI_PLACE} ${rs.safari.zone}구역` : ''),
+    locationKo: (rs) => (safariRunning(rs) ? `${safariPlace(db)} ${rs.safari.zone}구역` : ''),
     guideKo: (rs) => {
       if (!safariRunning(rs)) return '';
       return rs.activeBattle ? `사파리볼을 던져 포켓몬을 잡으세요 · 남은 볼 ${ballsText(rs)}` : `풀숲을 다니며 포켓몬을 찾으세요 · 남은 걸음 ${stepsText(rs)}`;
@@ -367,7 +368,7 @@ export function createSafariFeature(ctx) {
       if (syncSafariDay(rs)) ctx.persist();
       ctx.stageUI.setRoadTrainers([], { visible: false });
       ctx.stageUI.setBackdrop(SCENE);
-      ctx.stageUI.showSpeaker({ sprite: `trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, nameKo: `${SAFARI_PLACE} ${rs.safari.zone}구역`, text: zoneText(rs), instant });
+      ctx.stageUI.showSpeaker({ sprite: `trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, nameKo: `${safariPlace(db)} ${rs.safari.zone}구역`, text: zoneText(rs), instant });
       ctx.renderControls('custom', { node: controlsNode(rs) });
       return true;
     },

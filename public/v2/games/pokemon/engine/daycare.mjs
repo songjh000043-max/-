@@ -6,6 +6,8 @@
  * Developer mode never uses the Day Care: deposits / withdrawals are refused and ticks do nothing.
  */
 
+import { LEGACY_ORIGIN } from './migrate.mjs';
+import { regionOf } from './region.mjs';
 import { hasCharm, OVAL_CHARM, shinyRolls } from './charms.mjs';
 import { applyLevelUpStatsAndMoves, createMon, expForLevel, isHiddenAbility, learnOrReplaceMove } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
@@ -160,7 +162,7 @@ export function getBaseFormKey(db, key) {
 
 const eggGroupsOf = (db, mon) => speciesOf(db, mon?.key)?.eggGroups || [];
 const isDitto = (mon) => String(mon?.key) === DITTO_KEY;
-const trainerOf = (mon) => mon?.otId || mon?.originRegion || 'sinnoh';
+const trainerOf = (mon) => mon?.otId || mon?.originRegion || LEGACY_ORIGIN;
 
 /**
  * Platinum compatibility of the two deposited Pokémon:
@@ -304,7 +306,7 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     ...(parentOfKind(parents)?.look ? { look: parentOfKind(parents).look } : {}),
     eggMoves: inheritedMoves(db, parents, eggSpeciesKey),
     ...(abilitySlot == null ? {} : { abilitySlot }),
-    originRegion: 'sinnoh',
+    originRegion: regionOf(db).id,
     metLocation: '키우미집',
     metLevel: 1,
   };
@@ -368,7 +370,7 @@ function hatchEgg(db, rs, egg, makeMon) {
     uid: egg.uid,
     ivs: egg.ivs,
     nature: egg.nature,
-    originRegion: egg.originRegion || 'sinnoh',
+    originRegion: egg.originRegion || LEGACY_ORIGIN,
     metLocation: egg.hatchedKo || '키우미집에서 부화',
     metLevel: 1,
     shinyRolls: shinyRolls(rs),

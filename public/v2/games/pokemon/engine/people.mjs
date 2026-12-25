@@ -1,11 +1,11 @@
 /**
- * People of Sinnoh (`world.people`): the ones in the houses and on the roads who hand something over, swap a
+ * People of the region (`world.people`): the ones in the houses and on the roads who hand something over, swap a
  * Pokémon or have a small job every day. Pure, no DOM. What was received is kept in `rs.people`.
  *
  * kinds: `gift` (once; `appKo` = a gadget instead of items) · `shop` (sells `stock`) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards)
  *        `press` (bring the wanted species) · `level` (bring the level of the day) · `lottery` · `size` (a bigger
  *        Remoraid) · `julia` (a ribbon for every weekday) · `footstep` (what a Pokémon thinks, a ribbon for a true friend)
- *        `dex` (wants to see the Pokédex full: `steps` = `{ dex: 'sinnoh' | 'national', slug, waitKo, lineKo }`, one after the other)
+ *        `dex` (wants to see the Pokédex full: `steps` = `{ dex: <region id> | 'national', slug, waitKo, lineKo }`, one after the other)
  *        `bond` (how the first Pokémon feels) · `hand` (guess the hand that holds the coin) · `coins` (coins for the Game Corner, once)
  * `after` = only there once that stage is over; `own` = a key item that may already have come from the story
  */
@@ -15,6 +15,7 @@ import { withJosa } from './josa.mjs';
 import { addCoins, canAddCoins } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
+import { regionOf, regionShortKo } from './region.mjs';
 import { giveRibbon } from './resort.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -358,7 +359,7 @@ export function peopleItemLines(db) {
     if (p.kind === 'daily') for (const slug of p.pool) out.push([slug, `${withJosa(who, '이', '가')} 매일 하나 골라 줘요${many(p.qty)}`]);
     if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요`]);
     if (p.kind === 'level') for (const slug of p.rewards) out.push([slug, `${who}에게 그날 말한 레벨의 포켓몬을 보여 주면 차례대로 줘요`]);
-    if (p.kind === 'dex') for (const { slug, dex } of p.steps) out.push([slug, `${who}에게 ${dex === 'sinnoh' ? '신오도감의 포켓몬을' : '환상의 포켓몬을 뺀, 신오에서 만날 수 있는 모두를'} 만난 도감을 보여 주면 줘요`]);
+    if (p.kind === 'dex') for (const { slug, dex } of p.steps) out.push([slug, `${who}에게 ${dex === 'national' ? `환상의 포켓몬을 뺀, ${regionShortKo(db)}에서 만날 수 있는 모두를` : `${regionOf(db).dexNameKo}의 포켓몬을`} 만난 도감을 보여 주면 줘요`]);
     if (p.kind === 'press') for (const slug of [...PRESS_BALLS, 'heart-scale']) out.push([slug, `${who}에게 오늘 찾는 포켓몬을 보여 주면 줘요`]);
     if (p.kind === 'lottery') LOTTERY_PRIZES.forEach((slug, n) => { if (slug) out.push([slug, `${where} 복권 · 끝 ${n}자리가 맞으면`]); });
     if (p.kind === 'size') for (const { slug } of p.items) out.push([slug, `${who}에게 더 큰 총어를 보여 줄 때마다 줘요`]);

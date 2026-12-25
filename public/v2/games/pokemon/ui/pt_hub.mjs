@@ -1,4 +1,5 @@
 // Region hub: the "continue" menu of Platinum. Windows are ui/hub/standard_*.png; styles in pt_hub_style.mjs.
+import { canEnterRegion, regionShortKo } from '../engine/region.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { createPtModal, ptButton } from './pt_kit.mjs';
 import {
@@ -16,11 +17,13 @@ export function renderRegionHub(regions, saveState, {
   onResetAll,
 } = {}) {
   const list = Array.isArray(regions) ? regions : (regions?.regions || []);
+  // A save keeps developer mode only for an admin (`mount`), who may also enter a region still being built.
+  const dev = saveState?.devMode === true;
   const grid = el('div', { className: 'pk-region-grid' });
 
   for (const r of list) {
     const rState = saveState?.regions?.[r.id] || (saveState?.regionId === r.id ? saveState : null);
-    const playable = Boolean(r.playable);
+    const playable = canEnterRegion(r, dev);
     const started = Boolean(rState && (getParty(rState).length > 0 || rState.started || rState.currentStageId));
     const cleared = Boolean(rState?.championCleared);
 
@@ -35,10 +38,10 @@ export function renderRegionHub(regions, saveState, {
       el('div', { className: 'pk-hubx-sub', text: r.subtitle || '' }),
       playable ? el('div', { className: 'pk-region-stats' }, [
         started ? stat('주인공', getPlayerName(rState)) : null,
-        stat('배지', `${getBadgeCount(rState)}/${r.totalBadges || 8}`),
+        stat('배지', `${getBadgeCount(rState)}/${r.totalBadges}`),
         stat('도감', `${getDexSets(rState).caught.size}종`),
       ]) : null,
-      ptButton(playable ? (started ? '모험 계속하기' : '신오 모험 시작') : '준비 중', {
+      ptButton(playable ? (started ? '모험 계속하기' : `${regionShortKo({ region: r })} 모험 시작`) : '준비 중', {
         tone: playable ? 'main' : '',
         cls: 'pk-hubx-go',
         disabled: !playable,

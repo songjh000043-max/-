@@ -1,3 +1,5 @@
+import { regionOf } from '../engine/region.mjs';
+
 const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
 
 const BALL_SPRITE_MAP = {
@@ -168,10 +170,11 @@ export function getBallIcon(ballSlug) {
   return assetUrl(rel);
 }
 
-export function getBadgeIcon(index) {
-  const num = Number(index);
-  const clamped = Number.isFinite(num) ? Math.max(1, Math.min(8, Math.trunc(num))) : 1;
-  return assetUrl(`ui/badge_${clamped}.png`);
+/** `badge`: an entry of the region's `badges` (its own `icon`), or only its number. */
+export function getBadgeIcon(badge) {
+  if (badge?.icon) return assetUrl(badge.icon);
+  const num = Math.trunc(Number(badge?.index ?? badge)) || 1;
+  return assetUrl(`ui/badge_${Math.max(1, Math.min(regionOf().totalBadges, num))}.png`);
 }
 
 export function getTrainerSprite(rel) {

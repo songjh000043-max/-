@@ -144,7 +144,7 @@ function ferryStill() {
   return svg;
 }
 
-/** `outbound`: sailing away from Sinnoh's coast (the way back is mirrored). `label` names the ship. */
+/** `outbound`: sailing away from the region's coast (the way back is mirrored). `label` names the ship. */
 export function playFerry(stageEl, outbound, label) {
   if (!stageEl?.isConnected || globalThis.__pkFastAnim || document.hidden) return Promise.resolve();
   let canvas = document.createElement('canvas');

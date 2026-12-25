@@ -3,6 +3,8 @@
  * A charm lies in the bag of the region that gave it (`rs.bag`), and everything here asks the region being played,
  * so it works in that region only.
  */
+import { dexGoalOf } from './region.mjs';
+
 export const SHINY_CHARM = 'shiny-charm';
 export const OVAL_CHARM = 'oval-charm';
 
@@ -11,10 +13,10 @@ export const hasCharm = (rs, slug) => Number(rs?.bag?.[slug]) > 0;
 /** Chances out of 4096 of a wild Pokémon or an egg of this region to be shiny: the charm looks twice more. */
 export const shinyRolls = (rs) => (hasCharm(rs, SHINY_CHARM) ? 3 : 1);
 
-/** Species met: `'sinnoh'` = the Sinnoh Pokédex, `'national'` = every species of the game but the Mythical ones and the legends of other regions. */
+/** Species met: `'region'` (also the id of the region) = the regional Pokédex, `'national'` = every species of the game but the Mythical ones and the legends of other regions. */
 export function dexSeen(db, rs, which) {
-  const { species, sinnohOrder, otherRegionKo = {} } = db.pokedex;
-  const ids = which === 'sinnoh' ? sinnohOrder.map(Number)
+  const { species, otherRegionKo = {} } = db.pokedex;
+  const ids = which !== 'national' ? dexGoalOf(db).map(Number)
     : [...new Set(Object.values(species).filter((sp) => !sp.isMythical && !otherRegionKo[sp.key]).map((sp) => Number(sp.dexId)))];
   const met = new Set([...(rs?.pokedexSeen || []), ...(rs?.pokedexCaught || [])].map((key) => Number(species[key]?.dexId)));
   const seen = ids.filter((id) => met.has(id)).length;

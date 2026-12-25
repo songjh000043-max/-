@@ -2,11 +2,12 @@
 // All stand on the slate floor with white boxes under blue head lines (pt_windows_style.mjs, parts from pt_kit.mjs).
 import { clockHour, dayPart, hourNow } from '../engine/clock.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { professorKo, regionIdOf, regionOf, textOf } from '../engine/region.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView } from './town_map.mjs';
 import {
   STAT_META, el, getItem, getMove, getParty, getPlayerGender, getPlayerName, getRules, getSpecies, getSpeciesMap,
-  isHmUnlocked, itemImg, lvText, makeImg, monName, monSprite, normalizeMoves, toSet, trainerImg,
+  isHmUnlocked, itemImg, lvText, makeImg, monName, monSprite, normalizeMoves, regionNameKo, toSet, trainerImg,
 } from './menu_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
 import { createPtModal, ptButton, ptCategory, ptGauge, ptMenu, ptRound, ptShiny, ptType } from './pt_kit.mjs';
@@ -35,7 +36,7 @@ const STARTER_FLAVOR = {
 };
 
 export function renderStarterPicker(db, { onPick, onClose } = {}) {
-  const keys = (db?.pokedex?.starters || ['387', '390', '393']).filter((key) => getSpecies(db, key));
+  const keys = (regionOf(db).starterIds || []).filter((key) => getSpecies(db, key));
   let selected = keys[0];
   const about = el('div');
 
@@ -61,7 +62,7 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
     }
     const sp = getSpecies(db, selected);
     about.replaceChildren(winBox(sp.nameKo, [
-      el('p', { text: STARTER_FLAVOR[selected] || '' }),
+      el('p', { text: STARTER_FLAVOR[selected] || sp.flavorKo || '' }),
       el('div', { className: 'pk-win-stats' }, STAT_META.map(([id, label]) => {
         const value = Number(sp.baseStats?.[id] || 0);
         return el('div', {}, [el('span', { text: label }), ptGauge(value), el('strong', { text: String(value) })]);
@@ -72,12 +73,12 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
 
   return winModal({
     name: 'starter-picker',
-    title: '마박사의 가방',
+    title: textOf(db, 'starterTitleKo'),
     size: 'pk-modal-md',
     allowClose: Boolean(onClose),
     onClose,
     bodyChildren: [
-      winSay(trainerImg('rowan', '마박사', 80), [el('strong', { text: '마음이 끌리는 포켓몬을 고르거라!' })]),
+      winSay(trainerImg(regionOf(db).professor?.sprite, professorKo(db), 80), [el('strong', { text: '마음이 끌리는 포켓몬을 고르거라!' })]),
       el('div', { className: 'pk-win-starters', role: 'group', 'aria-label': '파트너 포켓몬' }, [...plates.values()]),
       about,
     ],
@@ -114,6 +115,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
     cls: 'pk-win-map',
     onClose,
     bodyChildren: [createTownMapView({
+      db,
       visited,
       currentId,
       currentMapId: mapId,
@@ -350,10 +352,10 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
     onClose: onContinue,
     bodyChildren: [
       winSay(trainerImg(getPlayerGender(regionState) === 'female' ? 'female_front' : 'male_front', name, 80), [
-        el('strong', { className: 'pk-win-clear', text: '신오지방 클리어!' }),
+        el('strong', { className: 'pk-win-clear', text: `${textOf(db, 'clearKo')}!` }),
         el('p', { text: `축하해요, ${name} 챔피언! 함께 싸운 포켓몬들과 나란히 전당에 이름을 남겼어요.` }),
       ]),
-      winBox('신오지방의 챔피언', [el('div', { className: 'pk-win-hof' }, party.map((mon) => el('div', {}, [
+      winBox(`${regionOf(db).nameKo}의 챔피언`, [el('div', { className: 'pk-win-hof' }, party.map((mon) => el('div', {}, [
         monSprite(db, mon, 'front', 80),
         el('strong', {}, [monName(db, mon), ptShiny(mon)]),
         mon?.isEgg ? null : el('span', { text: lvText(mon) }),
@@ -419,11 +421,11 @@ export function renderSprayExpireModal(db, expired, { onYes, onNo } = {}) {
 export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
   const when = (at) => (at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
   const card = ({ id, titleKo, save, at }) => {
-    const rs = save.regions?.[save.currentRegion || 'sinnoh'] || {};
+    const rs = save.regions?.[regionIdOf(save)] || {};
     const stage = (db.story?.stages || []).find((s) => s.id === rs.stageId);
     const top = Math.max(0, ...getParty(rs).map((m) => Number(m.level) || 0));
     return winBox(titleKo, [
-      winRow('장소', stage?.locationKo || stage?.nameKo || '신오지방'),
+      winRow('장소', stage?.locationKo || stage?.nameKo || regionNameKo(regionIdOf(save))),
       winRow('배지', `${rs.badges?.length || 0}개`),
       winRow('도감', `${(rs.pokedexCaught || []).filter((k) => getSpecies(db, k)?.dexId === Number(k)).length}종`),
       winRow('가장 높은 레벨', `Lv.${top}`),
