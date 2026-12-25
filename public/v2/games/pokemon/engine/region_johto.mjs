@@ -99,4 +99,18 @@ const roam = Object.freeze({
   }),
 });
 
-export default Object.freeze({ choices, onClear, rules, assets, roam });
+/** The save's part of what is fought again: `phones`, and by id of the trainer `wins` and the day of the last one (`stamps`). */
+export function normalizeRematch(raw) {
+  const src = isObject(raw) ? raw : {};
+  const only = (o, ok) => Object.fromEntries(Object.entries(isObject(o) ? o : {}).filter(([, v]) => ok(v)));
+  return {
+    stamps: only(src.stamps, (v) => typeof v === 'string' && v),
+    wins: only(src.wins, (v) => Number.isInteger(v) && v > 0),
+    ...(src.phones === undefined ? {} : { phones: strings(src.phones) }),
+  };
+}
+
+/** How often Red was beaten: once in the story, then whenever he was met again. */
+const redWins = (rs) => (rs?.completedStages?.includes('jpg_red') ? 1 : 0) + (Number(rs?.rematch?.wins?.trainer_red) || 0);
+
+export default Object.freeze({ choices, onClear, rules, assets, roam, redWins });

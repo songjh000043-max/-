@@ -13,7 +13,7 @@ import {
 } from '../engine/story.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
 import { collectDaycareEgg, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
-import { ROTOM_FORMS, changeRotomForm, claimGift, isGiftClaimed, isRotom } from '../engine/gifts.mjs';
+import { ROTOM_FORMS, changeRotomForm, claimGift, isRotom } from '../engine/gifts.mjs';
 import { MACHINE_MAX, TM_PRICE, buyMachine, machineBlock, machineCount } from '../engine/machines.mjs';
 import {
   el,
@@ -763,39 +763,53 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
   return shell.backdrop;
 }
 
-/** A townsperson's gift Pokémon (`world.gifts[].facility`): received once, then just a chat. */
-export function renderGiftModal(db, regionState, gift, { onChange, onClose } = {}) {
+/** A townsperson's gift Pokémon (`offer` of `giftOffer`): one to take or a few to choose from, received once, then just a chat. */
+export function renderGiftModal(db, regionState, offer, { onChange, onClose } = {}) {
   const rs = regionState;
-  const sp = getSpecies(db, gift.key);
-  const claimed = isGiftClaimed(rs, gift.id);
+  const { open, last, waitKo } = offer;
+  const gift = open[0] || last;
   const shell = facilityShell(rs, {
     name: `gift-${gift.id}`,
     title: gift.titleKo,
     subtitle: gift.placeKo,
     npc: gift.facility,
-    line: claimed ? gift.thanksKo : gift.offerKo,
+    who: gift.sprite ? [gift.sprite, gift.giverKo] : null,
+    line: !open.length ? gift.thanksKo : open.length > 1 ? gift.askKo : gift.offerKo,
     money: false,
     onClose,
   });
-  if (claimed) return shell.backdrop;
-  shell.content.replaceChildren(
-    showMon(db, { key: gift.key }, `${sp.nameKo} Lv.${gift.level}`),
-    ptButton(`${withJosa(sp.nameKo, '을', '를')} 받는다`, {
+  const nameOf = (g) => (g.egg ? '포켓몬의 알' : getSpecies(db, g.key).nameKo);
+  const show = (g, mon = { key: g.key, isEgg: g.egg === true }) => showMon(db, mon, `${nameOf(g)}${g.egg ? '' : ` Lv.${g.level}`}`);
+  const choose = () => {
+    shell.say(gift.askKo);
+    shell.content.replaceChildren(...open.flatMap((g) => [show(g), ptButton(`${withJosa(nameOf(g), '을', '를')} 고른다`, {
+      cls: 'pk-fx-wide',
+      dataset: { pkGiftPick: g.id },
+      onClick: () => { shell.say(g.offerKo); offerOne(g); },
+    })]));
+  };
+  const offerOne = (g) => shell.content.replaceChildren(...[
+    show(g),
+    ptButton(`${withJosa(nameOf(g), '을', '를')} 받는다`, {
       tone: 'main',
       cls: 'pk-fx-wide',
-      dataset: { pkGift: gift.id },
+      dataset: { pkGift: g.id },
       onClick: () => {
-        const res = claimGift(db, rs, gift);
+        const res = claimGift(db, rs, g);
         if (!res.ok) {
           shell.notice(res.reason, true);
           return;
         }
-        shell.say(gift.thanksKo);
-        shell.content.replaceChildren(showMon(db, res.mon, `${sp.nameKo} Lv.${gift.level}`), ptMessage(res.msg));
+        shell.say(g.thanksKo);
+        shell.content.replaceChildren(show(g, res.mon), ptMessage(res.msg));
         onChange?.();
       },
     }),
-  );
+    open.length > 1 ? ptButton('다시 고른다', { tone: 'quiet', cls: 'pk-fx-wide', dataset: { pkGiftBack: '1' }, onClick: choose }) : null,
+  ].filter(Boolean));
+  if (open.length > 1) choose();
+  else if (open.length) offerOne(gift);
+  else if (waitKo) shell.content.replaceChildren(ptMessage(waitKo));
   return shell.backdrop;
 }
 

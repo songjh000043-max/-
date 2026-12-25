@@ -302,6 +302,9 @@ const FACILITY_META = {
   resort_pond: { label: '연못 낚시', sub: '낚시' },
 };
 
+/** Has this facility a button of its own here? The other houses come from their features. */
+export const isNamedFacility = (id) => Object.hasOwn(FACILITY_META, id);
+
 /** Facilities named after their region. */
 const FACILITY_NAME = { lab: (db) => `${professorKo(db)} 연구소`, dept_store: deptStoreKo, safari: safariPlace };
 

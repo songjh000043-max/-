@@ -160,7 +160,8 @@
    "hasCenter": false,
    "facilities": [
     "mom",
-    "lab"
+    "lab",
+    "oak_starter"
    ],
    "stageIds": [
     "jh01_home_intro",
@@ -291,7 +292,8 @@
    "facilities": [
     "center",
     "pharmacy",
-    "shuckle"
+    "shuckle",
+    "tentacool"
    ],
    "stageIds": [
     "jh06_cianwood_city",
@@ -1984,8 +1986,7 @@
     "direction": "forward",
     "kind": "story",
     "unlock": null,
-    "after": "jpg_mt_silver_cave",
-    "until": "jpg_red"
+    "after": "jpg_mt_silver_cave"
    }
   ],
   "jpg_red": [
@@ -2709,13 +2710,6 @@
       "cut"
      ]
     }
-   ]
-  },
-  "route32_center": {
-   "field": [],
-   "hidden": [],
-   "from": [
-    "jh03_route_32"
    ]
   },
   "jh03_union_cave": {
@@ -5477,7 +5471,8 @@
    "offerKo": "맞아 부탁이 있어 이브이를 맡아주렴",
    "adapted": true,
    "thanksKo": "놀랍게도 이브이는 말이야 7가지 모습으로 진화할 가능성이 있다고 공박사님이 말했단다!",
-   "source": "ko:26348·ko:26351"
+   "source": "ko:26348·ko:26351",
+   "sprite": "trainers/scientist.png"
   },
   {
    "id": "shuckle",
@@ -5490,7 +5485,8 @@
    "titleKo": "포켓몬 마니아의 집",
    "offerKo": "너 강해보인다 잠시 포켓몬을 맡아줘!",
    "thanksKo": "자 자 부탁해! 소중히 해줘",
-   "source": "ko:26202·ko:26203"
+   "source": "ko:26202·ko:26203",
+   "sprite": "trainers/johto/poke_maniac.png"
   },
   {
    "id": "tentacool",
@@ -5499,10 +5495,11 @@
    "giverKo": "포켓몬센터의 남성",
    "facility": "tentacool",
    "level": 15,
-   "titleKo": "진청시티 포켓몬센터",
+   "titleKo": "포켓몬센터의 남성",
    "offerKo": "좋-아! 내 왕눈해를 줄게!",
    "thanksKo": "좀 많이 잡아 버려서 말이야 놓아주려고 한 녀석이니까 사양하지 마!",
-   "source": "ko:26196"
+   "source": "ko:26196",
+   "sprite": "trainers/gentleman.png"
   },
   {
    "id": "tyrogue",
@@ -5530,7 +5527,8 @@
    "titleKo": "큰형님의 집",
    "offerKo": "이 알을 줄 테니 소중히 키우렴!",
    "thanksKo": "계속해서 가르침TV의 형님을 잘 부탁해-!",
-   "source": "ko:25976"
+   "source": "ko:25976",
+   "sprite": "trainers/guitarist.png"
   },
   {
    "id": "wooper_egg",
@@ -5542,7 +5540,8 @@
    "titleKo": "큰형님의 집",
    "offerKo": "이 알을 줄 테니 소중히 키우렴!",
    "thanksKo": "계속해서 가르침TV의 형님을 잘 부탁해-!",
-   "source": "ko:25976"
+   "source": "ko:25976",
+   "sprite": "trainers/guitarist.png"
   },
   {
    "id": "slugma_egg",
@@ -5554,7 +5553,8 @@
    "titleKo": "큰형님의 집",
    "offerKo": "이 알을 줄 테니 소중히 키우렴!",
    "thanksKo": "계속해서 가르침TV의 형님을 잘 부탁해-!",
-   "source": "ko:25976"
+   "source": "ko:25976",
+   "sprite": "trainers/guitarist.png"
   },
   {
    "id": "kanto_bulbasaur",
@@ -5568,7 +5568,9 @@
    "level": 5,
    "after": "jpg_red",
    "titleKo": "공박사 연구소의 오박사",
-   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!"
+   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!",
+   "sprite": "trainers/oak.png",
+   "askKo": "좋아하는 걸 1마리 주겠다! ...자 고르거라!"
   },
   {
    "id": "kanto_charmander",
@@ -5582,7 +5584,9 @@
    "level": 5,
    "after": "jpg_red",
    "titleKo": "공박사 연구소의 오박사",
-   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!"
+   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!",
+   "sprite": "trainers/oak.png",
+   "askKo": "좋아하는 걸 1마리 주겠다! ...자 고르거라!"
   },
   {
    "id": "kanto_squirtle",
@@ -5596,7 +5600,9 @@
    "level": 5,
    "after": "jpg_red",
    "titleKo": "공박사 연구소의 오박사",
-   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!"
+   "thanksKo": "그 포켓몬은 정말 기운이 넘치지!",
+   "sprite": "trainers/oak.png",
+   "askKo": "좋아하는 걸 1마리 주겠다! ...자 고르거라!"
   }
  ],
  "sceneOf": {
@@ -5843,7 +5849,7 @@
   },
   {
    "id": "route32_lure",
-   "at": "route32_center",
+   "at": "jh03_route_32",
    "placeKo": "32번도로 포켓몬센터",
    "nameKo": "규토리를 좋아하는 아저씨",
    "sprite": "trainers/pokefan_male.png",
@@ -6131,6 +6137,47 @@
    "lineKo": "신뇽은 귀여워! 하지만 나 가지고 있지 않아... 너 신뇽♀ 가지고 있니? 내 두트리오랑 교환하자!",
    "afterKo": "교환했던 두트리오는 잘 지내? 신뇽은 너무 귀여워!",
    "source": "ko:27121·ko:27125"
+  },
+  {
+   "id": "trade_steelix",
+   "at": "olivine",
+   "placeKo": "담청시티 체육관",
+   "nameKo": "규리",
+   "sprite": "trainers/johto/leader_jasmine.png",
+   "kind": "trade",
+   "after": "jpg_home",
+   "refuse": [
+    "487-origin",
+    "shaymin-sky",
+    "rotom-heat",
+    "rotom-wash",
+    "rotom-frost",
+    "rotom-fan",
+    "rotom-mow"
+   ],
+   "give": {
+    "key": "208",
+    "nickname": "철톤",
+    "ivs": {
+     "hp": 8,
+     "atk": 30,
+     "def": 28,
+     "spa": 18,
+     "spd": 20,
+     "spe": 6
+    },
+    "nature": "brave",
+    "gender": "m",
+    "abilitySlot": 0,
+    "heldItem": "soothe-bell",
+    "ot": {
+     "name": "규리",
+     "no": "26491"
+    }
+   },
+   "lineKo": "앗 저기-! 나랑 포켓몬 교환하지 않을래요? 어떤 포켓몬이든 좋으니까 부탁할게요!",
+   "afterKo": "강철타입 포켓몬은 왠지 몸을 쓱쓱 닦고 싶어지지 않나...요?",
+   "source": "ko:26739·ko:26740·ko:26743"
   },
   {
    "id": "dept_lottery",

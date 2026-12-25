@@ -7,6 +7,7 @@ import { settleOrbForm } from '../engine/gifts.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { PP_UPS_MAX, trainableStats } from '../engine/pokemon.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
+import { hmBadgeLockKo } from '../engine/region.mjs';
 import { seekerTextKo } from '../engine/trainers.mjs';
 import {
   CATEGORY_KO,
@@ -372,7 +373,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     if (activeTab === 'hms') {
       next = [...(getRules(db).hms || [])].sort((a, b) => String(a.code).localeCompare(String(b.code))).map((hm) => {
         const open = isHmUnlocked(regionState, hm);
-        const state = open ? '쓸 수 있어요' : `배지 ${hm.unlockBadge}개를 모으면 열려요`;
+        const state = open ? '쓸 수 있어요' : hmBadgeLockKo(db, regionState, hm.id) || (hm.unlockBadge ? `배지 ${hm.unlockBadge}개를 모으면 열려요` : '아직 받지 못했어요');
         const key = `hm:${hm.id}`;
         return {
           key,

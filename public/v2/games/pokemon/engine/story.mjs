@@ -39,7 +39,7 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
-import { isBeaten, leagueRooms, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { isBeaten, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
 import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, professorKo, regionOf, roamOf, textOf } from './region.mjs';
 import { shakeAny } from './headbutt.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
@@ -169,11 +169,14 @@ const isCaught = (rs, key) => Array.isArray(rs?.pokedexCaught) && rs.pokedexCaug
 /**
  * `wildBoss.untilCaught`: the stage only clears with a catch, a knocked-out legendary can be challenged again.
  * A stage cleared without the catch (old saves) opens its legendary battle again.
+ * `wildBoss.returns`: the story goes on without a catch, but after the Hall of Fame the one that got away stands there again.
  */
+export const mustCatch = (stage, rs) => Boolean(stage?.wildBoss?.untilCaught
+  || (stage?.wildBoss?.returns && rs?.championCleared && isCompleted(rs, stage.id)));
 function isWildBossWaiting(stage, rs, prog) {
   const wb = stage?.wildBoss;
   if (!wb) return false;
-  if (wb.untilCaught && isCompleted(rs, stage.id)) return !isCaught(rs, wb.key);
+  if (mustCatch(stage, rs) && isCompleted(rs, stage.id)) return !isCaught(rs, wb.key);
   return !prog.wildBossDone;
 }
 
@@ -873,7 +876,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     };
   }
 
-  if (stage.wildBoss?.untilCaught && last?.kind !== 'wild' && (before.phase === 'wildBoss' || last?.kind === 'wildBoss')) {
+  if (mustCatch(stage, regionState) && last?.kind !== 'wild' && (before.phase === 'wildBoss' || last?.kind === 'wildBoss')) {
     const cleared = last?.kind === 'wildBoss' && (last.outcome === 'caught' || regionState.devMode === true);
     if (cleared) prog.wildBossDone = true;
     if (!cleared || isCompleted(regionState, stage.id)) {
@@ -1492,6 +1495,8 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
       addBagItem(rs, LEAGUE_PRIZE, 1);
       res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }] };
     }
+  } else if (meet.daily) {
+    recordDailyWin(rs, meet.daily);
   } else {
     if (meet.first && rs.repelRemaining > 0 && isRoadStage(getStage(db, rs.stageId))) res.repelExpired = tickRepelAfterTrainer(db, rs);
     recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
@@ -2367,7 +2372,7 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
     const base = { stageId: lead.stageId, mapId: lead.mapId, titleKo: lead.titleKo, kind: lead.kind, hintKo: lead.hintKo, lockReasonKo: '' };
     const finished = lead.doneItem
       ? rs.bag?.[lead.doneItem] > 0 || isCompleted(rs, lead.doneStage)
-      : isCompleted(rs, stage.id) && !(stage.wildBoss?.untilCaught && !isCaught(rs, stage.wildBoss.key));
+      : isCompleted(rs, stage.id) && !(mustCatch(stage, rs) && !isCaught(rs, stage.wildBoss.key));
     if (finished) {
       if (!roamOf(db) && roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
       continue;
@@ -2581,6 +2586,7 @@ export function getMetTrainers(db, regionState, stageId) {
  */
 /** Where the wild Pokémon hide, by the stage's backdrop: cave, forest, water side, snow or grass. */
 export function exploreHintKo(stage) {
+  if (stage?.weather === 'hail') return '싸라기눈이 그치지 않아요. 배틀에서도 계속 내려요.';
   if (stage?.weather === 'sandstorm') return '모래바람이 그치지 않아요. 배틀에서도 계속 불어요.';
   const bg = String(stage?.bg || '');
   if (bg.includes('cave')) return '동굴 안을 탐험해 보세요.';

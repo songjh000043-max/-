@@ -2,6 +2,8 @@
  * Gift Pokémon (`gifts` of the world file) and form changes (Rotom's room, Gracidea). Pure, no DOM.
  * A gift hangs on a cleared stage (`stageId`, an egg handed over in the story) or on a town facility (`facility`).
  * Received ids are kept in `rs.giftsClaimed`.
+ * `after` = only once that stage is over. Several gifts at one facility: eggs come one after the other, the next once the last has hatched;
+ * others are chosen from, and with `redWins: 'each'` every win over Red is good for one.
  */
 
 import { DAYTIME_KO, hourNow, isNight } from './clock.mjs';
@@ -9,7 +11,7 @@ import { makeGiftEgg } from './daycare.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
 import { calcStats, carryAbility, createMon, learnOrReplaceMove, statIvs, statNature } from './pokemon.mjs';
-import { regionOf } from './region.mjs';
+import { ownOf, regionOf } from './region.mjs';
 import { PARTY_CAPACITY, storeMonInPC } from './state.mjs';
 
 const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
@@ -18,8 +20,26 @@ export function isGiftClaimed(rs, id) {
   return Array.isArray(rs?.giftsClaimed) && rs.giftsClaimed.includes(id);
 }
 
-export function getFacilityGift(world, facility) {
-  return (world?.gifts || []).find((g) => g.facility === facility) || null;
+const holdsEgg = (rs, gift) => [...(rs.party || []), ...(rs.boxes || []).flat(), ...(rs.pcOverflow || [])]
+  .some((m) => m?.isEgg && String(m.speciesKey) === gift.key);
+
+/**
+ * What can be had at a facility now: `{ open, last, waitKo }`, null = nobody gives anything here (yet). `open` = gifts to take or to
+ * choose from, `last` = the one received last (or the first), `waitKo` = why nothing is handed over although something is left.
+ */
+export function giftOffer(db, world, rs, facility) {
+  const all = (world?.gifts || []).filter((g) => g.facility === facility);
+  if (!all.length || all.some((g) => g.after && !rs?.completedStages?.includes(g.after))) return null;
+  const left = all.filter((g) => !isGiftClaimed(rs, g.id));
+  const got = all.filter((g) => isGiftClaimed(rs, g.id));
+  const last = got.sort((a, b) => rs.giftsClaimed.indexOf(a.id) - rs.giftsClaimed.indexOf(b.id)).at(-1) || all[0];
+  if (left[0]?.redWins === 'each' && (ownOf(db).redWins?.(rs) || 0) <= got.length) {
+    return { open: [], last, waitKo: '은빛산 정상의 레드를 한 번 더 이기면 또 한 마리를 받을 수 있어요.' };
+  }
+  if (left[0]?.egg && got.length) {
+    return holdsEgg(rs, last) ? { open: [], last, waitKo: '지난번에 받은 알이 부화하면 다음 알을 받을 수 있어요.' } : { open: [left[0]], last, waitKo: '' };
+  }
+  return { open: left[0]?.egg ? [left[0]] : left, last, waitKo: '' };
 }
 
 /** Gives the gift once: party first, PC when the party is full. */
@@ -29,6 +49,7 @@ export function claimGift(db, rs, gift) {
   const mon = gift.egg
     ? makeGiftEgg(db, gift.key, `${gift.placeKo}에서 받은 알`)
     : createMon(db, gift.key, gift.level, { originRegion: regionOf(db).id, metLocation: gift.placeKo, metLevel: gift.level });
+  if (gift.heldItem && db.items?.[gift.heldItem]) mon.heldItem = gift.heldItem;
   if (!Array.isArray(rs.party)) rs.party = [];
   const toBox = rs.party.length >= PARTY_CAPACITY;
   if (toBox) storeMonInPC(rs, mon);

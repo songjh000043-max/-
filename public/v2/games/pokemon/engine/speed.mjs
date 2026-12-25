@@ -23,6 +23,7 @@ import {
   canUsePokemonCenter,
   findWild,
   makeWildBoss,
+  mustCatch,
   getBossBattle,
   trainerScene,
   getMartStock,
@@ -368,7 +369,7 @@ const WILD_SPECIALS = new Set(['wild', 'radar', 'rocket_trap']);
 /** Why a battle must be fought by hand although speed mode is on ('' = it may be skipped). */
 export function speedHoldReason(db, rs, battle) {
   if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return '이 승부는 직접 싸워 주세요';
-  if (battle.kind === 'wildBoss' && getStage(db, battle.stageId, rs)?.wildBoss?.untilCaught) return '여기 포켓몬은 직접 만나 보세요';
+  if (battle.kind === 'wildBoss' && mustCatch(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
   const foe = battle.enemySide?.team?.[0];
   if (battle.kind === 'wild' && foe && rs?.roamers?.[foe.key]?.uid === foe.uid) return '떠돌아다니는 포켓몬은 직접 만나 보세요';
   if (!battle.enemyTrainer && foe?.shiny === true) return '이로치 포켓몬은 직접 만나 보세요';
@@ -472,7 +473,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const battle = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
     // A legendary that must be caught is left to the player: speed mode would only knock it out again and again.
     const here = getStageProgressSummary(db, rs);
-    if (here.phase === 'wildBoss' && here.stage.wildBoss.untilCaught) { out.reason = 'legendary'; break; }
+    if (here.phase === 'wildBoss' && mustCatch(here.stage, rs)) { out.reason = 'legendary'; break; }
 
     if (battle) {
       const forced = battle.forcedSwitch || Boolean(battle.askSwitch); // a free step

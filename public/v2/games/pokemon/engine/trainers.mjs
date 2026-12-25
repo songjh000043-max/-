@@ -183,6 +183,30 @@ export function meetOptions(db, rs, trainer, place, { again = false } = {}) {
   };
 }
 
+/* ---------------- a boss who can be challenged every day (`boss.again: 'daily'`) ---------------- */
+
+const dayStamp = (now) => {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** The boss waiting here once more: `{ stage, trainer, ready }`, `ready: false` = beaten today already. Null = nobody. */
+export function dailyBoss(db, rs, now = Date.now()) {
+  const stage = rs?.currentFlyId ? null : stageOf(db, rs?.stageId);
+  if (stage?.boss?.again !== 'daily' || !done(rs, stage.id)) return null;
+  return { stage, trainer: stage.boss, ready: rs.devMode === true || rs.rematch?.stamps?.[stage.boss.id] !== dayStamp(now) };
+}
+
+export const dailyBossOptions = ({ stage, trainer }) => ({
+  kind: 'boss', enemyTrainer: { ...trainer, intro: trainer.rematchLineKo || trainer.intro }, rematch: true, meet: { daily: trainer.id },
+  bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround, stageId: stage.id,
+});
+
+export function recordDailyWin(rs, id, now = Date.now()) {
+  const old = rs.rematch || {};
+  rs.rematch = { ...old, stamps: { ...old.stamps, [id]: dayStamp(now) }, wins: { ...old.wins, [id]: (Number(old.wins?.[id]) || 0) + 1 } };
+}
+
 /* ---------------- the Pokémon League once more ---------------- */
 
 /** Rooms of the League in their order, the Champion last. */

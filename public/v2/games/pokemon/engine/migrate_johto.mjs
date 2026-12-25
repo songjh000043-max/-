@@ -2,13 +2,14 @@
  * This region's saves, from `storyRev: 1` on. Its own fields get their shape back on every load; no rule of another region runs here.
  * `region` / `config` stay empty: only the first region has to be known before the files are read.
  */
-import { normalizeJohto } from './region_johto.mjs';
+import { normalizeJohto, normalizeRematch } from './region_johto.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))] : []);
 
 function migrate(merged, raw) {
   merged.johto = normalizeJohto(raw.johto);
+  if (raw.rematch !== undefined) merged.rematch = normalizeRematch(raw.rematch);
   // Made only when needed, so an untouched save stays as small as it was.
   if (raw.fieldMoves !== undefined) merged.fieldMoves = strings(raw.fieldMoves);
   if (typeof raw.radio !== 'string' || !raw.radio) delete merged.radio;

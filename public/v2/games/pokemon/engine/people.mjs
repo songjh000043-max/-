@@ -7,6 +7,7 @@
  *        Remoraid) · `julia` (a ribbon for every weekday) · `footstep` (what a Pokémon thinks, a ribbon for a true friend)
  *        `dex` (wants to see the Pokédex full: `steps` = `{ dex: <region id> | 'national', slug, waitKo, lineKo }`, one after the other)
  *        `bond` (how the first Pokémon feels) · `hand` (guess the hand that holds the coin) · `coins` (coins for the Game Corner, once)
+ * `trade`: `want` = the species, without one any Pokémon will do but those of `refuse` (forms of their own); `wantGender` = 'm' | 'f'
  * `after` = only there once that stage is over; `own` = a key item that may already have come from the story
  */
 import { dexSeen, hasCharm } from './charms.mjs';
@@ -15,7 +16,7 @@ import { withJosa } from './josa.mjs';
 import { addCoins, canAddCoins } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
-import { regionOf, regionShortKo } from './region.mjs';
+import { hasHM, regionOf, regionShortKo } from './region.mjs';
 import { giveRibbon } from './resort.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -51,17 +52,20 @@ function give(rs, items) {
 /* Who is here                                                         */
 /* ------------------------------------------------------------------ */
 
-const hasHm = (rs, hm) => Array.isArray(rs?.hms) && rs.hms.includes(hm);
-
 /** Is what this person waits for here? (`need`: a hidden move, a lost thing that is handed back, a species, a pair of both genders, a fond lead Pokémon) */
 export function needMet(rs, { need = null } = {}) {
   if (!need) return true;
-  if (need.hm && !hasHm(rs, need.hm)) return false;
+  if (need.hm && !hasHM(rs, need.hm)) return false;
   if (need.item && !(rs?.bag?.[need.item] > 0)) return false;
   if (need.party && !fit(rs).some((m) => String(m.key) === need.party)) return false;
   if (need.pair && !['m', 'f'].every((g) => fit(rs).some((m) => String(m.key) === need.pair && m.gender === g))) return false;
   return !(need.happiness && !((lead(rs)?.happiness ?? 0) >= need.happiness));
 }
+
+/** Will this person take `mon` for the trade? */
+const fitsTrade = (p, mon) => !mon.isEgg && (p.want ? String(mon.key) === p.want : !p.refuse?.includes(String(mon.key))) && (!p.wantGender || mon.gender === p.wantGender);
+/** Who is asked for: `모다피`, `신뇽♀`, `어떤 포켓몬이든`. */
+export const tradeWantKo = (db, p) => (p.want ? `${db.pokedex.species[p.want].nameKo}${{ m: '♂', f: '♀' }[p.wantGender] || ''}` : '어떤 포켓몬이든');
 
 /** People at a place (`at` = town id or stage id). The ironworks lie behind the water: nobody to meet before Surf. */
 export function peopleAt(db, rs, at, { hour } = {}) {
@@ -79,7 +83,7 @@ export function personState(rs, p, stamp = peopleStamp(), db = null) {
   const today = s.daily[p.id] === stamp;
   if (p.kind === 'gift' || p.kind === 'trade') {
     if (s.done.includes(p.id) || owned(rs, p)) return 'done';
-    if (p.kind === 'trade') return fit(rs).some((m) => String(m.key) === p.want) ? 'new' : 'wait';
+    if (p.kind === 'trade') return fit(rs).some((m) => fitsTrade(p, m)) ? 'new' : 'wait';
     return needMet(rs, p) ? 'new' : 'wait';
   }
   if (p.kind === 'dex') {
@@ -172,7 +176,7 @@ export function checkTrade(db, rs, p, idx) {
   const mon = rs?.party?.[idx];
   if (!mon) return { ok: false, label: '포켓몬이 없어요' };
   if (mon.isEgg) return { ok: false, label: '알이에요' };
-  if (String(mon.key) !== p.want) return { ok: false, label: `${db.pokedex.species[p.want].nameKo}만 돼요` };
+  if (!fitsTrade(p, mon)) return { ok: false, label: p.want ? `${tradeWantKo(db, p)}만 돼요` : '받을 수 없대요' };
   // The one that comes is healthy, so a team is never left without a fighter.
   return { ok: true, label: '바꿀 수 있어요' };
 }

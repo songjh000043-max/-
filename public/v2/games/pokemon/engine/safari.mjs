@@ -7,7 +7,7 @@ import { shinyRolls } from './charms.mjs';
 import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
-import { configOf, regionOf } from './region.mjs';
+import { configOf, hasHM, regionOf } from './region.mjs';
 import { catchMon, seeMon } from './looks.mjs';
 import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
 
@@ -220,7 +220,7 @@ export function moveSafariZone(rs, zone) {
 
 /** The water spots the player can use now: Surf learnt, rods in the bag. */
 export const safariSpots = (rs) => SAFARI_SPOTS.filter((s) => rs?.devMode === true
-  || (s.hm ? rs?.hms?.includes(s.hm) : rs?.bag?.[s.item] > 0));
+  || (s.hm ? hasHM(rs, s.hm) : rs?.bag?.[s.item] > 0));
 
 /** One step through the marsh: always meets a wild Pokémon of the area, in the grass or at a water `spot`. */
 export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot = '' } = {}) {

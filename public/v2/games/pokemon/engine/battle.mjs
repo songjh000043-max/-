@@ -49,8 +49,8 @@ const STRUGGLE_MOVE = {
 };
 
 /** What the sky does when a weather starts, when it was there from the start, and when it ends. */
-const WEATHER_ON_KO = { sun: '햇살이 강해졌다!', rain: '비가 내리기 시작했다!', sand: '모래바람이 불기 시작했다!', snow: '눈이 내리기 시작했다!' };
-const WEATHER_HERE_KO = { sun: '햇살이 강하게 내리쬐고 있다!', rain: '비가 세차게 내리고 있다!', sand: '모래바람이 거세게 불고 있다!', snow: '눈이 펑펑 내리고 있다!' };
+const WEATHER_ON_KO = { sun: '햇살이 강해졌다!', rain: '비가 내리기 시작했다!', sand: '모래바람이 불기 시작했다!', snow: '눈이 내리기 시작했다!', hail: '싸라기눈이 내리기 시작했다!' };
+const WEATHER_HERE_KO = { sun: '햇살이 강하게 내리쬐고 있다!', rain: '비가 세차게 내리고 있다!', sand: '모래바람이 거세게 불고 있다!', snow: '눈이 펑펑 내리고 있다!', hail: '싸라기눈이 세차게 내리고 있다!' };
 const WEATHER_OFF_KO = { sun: '강하던 햇살이 약해졌다!', rain: '비가 그쳤다!', sand: '모래바람이 가라앉았다!', snow: '눈이 그쳤다!' };
 
 const STAT_KO = {
@@ -151,6 +151,11 @@ function normalizeWeather(raw) {
   if (s === 'snow' || s === 'snowscape' || s === 'hail') return 'snow';
   return null;
 }
+
+/** Weather a place may have (`stage.weather`). Moves and abilities bring the snow of today; `hail` that hurts falls only where it is at home. */
+const placeWeatherOf = (raw) => (raw === 'hail' ? 'hail' : normalizeWeather(raw));
+/** Snow of either kind, for all it does besides its damage and the Defense of Ice types. */
+const isSnowy = (weather) => weather === 'snow' || weather === 'hail';
 
 function createEmptyStages() {
   return { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0, eva: 0, crit: 0 };
@@ -766,7 +771,7 @@ function transformInto(db, battle, sideName, events) {
 
 /** Species whose look follows the weather while their ability works, and is itself again without either. */
 const WEATHER_FORMS = Object.freeze({
-  351: { ability: 'forecast', sun: 'castform-sunny', rain: 'castform-rainy', snow: 'castform-snowy' },
+  351: { ability: 'forecast', sun: 'castform-sunny', rain: 'castform-rainy', snow: 'castform-snowy', hail: 'castform-snowy' },
   421: { ability: 'flower-gift', sun: 'cherrim-sunny' },
 });
 
@@ -941,7 +946,7 @@ const LEGEND_ORBS = {
 const POWER_ITEMS = new Set(['power-weight', 'power-bracer', 'power-belt', 'power-lens', 'power-band', 'power-anklet']);
 const STATUS_ORBS = { 'toxic-orb': 'tox', 'flame-orb': 'brn' };
 
-const WEATHER_BALL_TYPE = { sun: 'fire', rain: 'water', sand: 'rock', snow: 'ice' };
+const WEATHER_BALL_TYPE = { sun: 'fire', rain: 'water', sand: 'rock', snow: 'ice', hail: 'ice' };
 
 function turnState(battle) {
   if (!battle.turnState || typeof battle.turnState !== 'object') battle.turnState = freshTurnState();
@@ -1539,7 +1544,7 @@ function rollHitCount(multihit) {
 function checkAccuracy(battle, attSideName, move) {
   if (move.accuracy == null || move.accuracy === true) return true;
   if (effectiveWeather(battle) === 'rain' && (move.slug === 'thunder' || move.slug === 'hurricane')) return true;
-  if (effectiveWeather(battle) === 'snow' && move.slug === 'blizzard') return true;
+  if (isSnowy(effectiveWeather(battle)) && move.slug === 'blizzard') return true;
   const attSide = getSide(battle, attSideName);
   const defSide = getSide(battle, oppSideName(attSideName));
   if (attSide.volatile.lockOn > 0) return true;
@@ -1554,7 +1559,7 @@ function checkAccuracy(battle, attSideName, move) {
   if (attacker.ability === 'hustle' && move.category === 'physical') acc *= 0.8;
   if (attacker.ability !== 'mold-breaker') {
     if ((defender.ability === 'sand-veil' && effectiveWeather(battle) === 'sand') ||
-        (defender.ability === 'snow-cloak' && effectiveWeather(battle) === 'snow')) acc *= 0.8;
+        (defender.ability === 'snow-cloak' && isSnowy(effectiveWeather(battle)))) acc *= 0.8;
     if (defender.ability === 'tangled-feet' && defSide.volatile.confusion > 0) acc *= 0.5;
   }
   if (attacker.ability === 'compound-eyes') acc *= 1.3;
@@ -2983,7 +2988,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     // Screens / team effects
     if (SCREEN_MOVES.has(move.slug)) {
       const key = { reflect: 'reflect', 'light-screen': 'lightScreen', 'aurora-veil': 'auroraVeil', mist: 'mist', tailwind: 'tailwind' }[move.slug];
-      if (attSide.screens[key] > 0 || (move.slug === 'aurora-veil' && effectiveWeather(battle) !== 'snow')) {
+      if (attSide.screens[key] > 0 || (move.slug === 'aurora-veil' && !isSnowy(effectiveWeather(battle)))) {
         pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 실패했다!' });
         return;
       }
@@ -4090,7 +4095,7 @@ function runEndOfTurn(db, battle, events) {
       pushEvent(events, battle, { type: 'status', side: sideName, value: null, hp: mon.hp, maxHp: mon.maxHp,
         text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${ab === 'hydration' ? '촉촉바디로' : '탈피로'} 상태 이상이 나았다!` });
     }
-    if (!healBlocked(battle, sideName) && ((ab === 'ice-body' && effectiveWeather(battle) === 'snow') || (['dry-skin', 'rain-dish'].includes(ab) && effectiveWeather(battle) === 'rain'))) {
+    if (!healBlocked(battle, sideName) && ((ab === 'ice-body' && isSnowy(effectiveWeather(battle))) || (['dry-skin', 'rain-dish'].includes(ab) && effectiveWeather(battle) === 'rain'))) {
       const heal = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / (ab === 'dry-skin' ? 8 : 16))));
       mon.hp += heal;
       if (heal) pushEvent(events, battle, { type: 'heal', side: sideName, value: heal, hp: mon.hp, maxHp: mon.maxHp,
@@ -4121,6 +4126,15 @@ function runEndOfTurn(db, battle, events) {
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
           text: `${withJosa(monLabel(mon, sideName), '은', '는')} 모래바람에 피해를 입었다!`,
+        });
+      }
+    } else if (effectiveWeather(battle) === 'hail') {
+      for (const sideName of ['player', 'enemy']) {
+        const mon = getActive(battle, sideName);
+        if (!mon || mon.hp <= 0 || ['ice-body', 'snow-cloak', 'overcoat', 'magic-guard'].includes(mon.ability) || monTypes(db, battle, sideName).includes('ice')) continue;
+        dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(mon.maxHp / 16)), events, {
+          ignoreSash: true,
+          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 싸라기눈에 피해를 입었다!`,
         });
       }
     }
@@ -4550,7 +4564,7 @@ function statusMoveUseless(db, battle, m) {
   if (m.weather) return normalizeWeather(m.weather) === battle.weather;
   if (SCREEN_MOVES.has(m.slug)) {
     const key = { reflect: 'reflect', 'light-screen': 'lightScreen', 'aurora-veil': 'auroraVeil', mist: 'mist', tailwind: 'tailwind' }[m.slug];
-    return eS.screens[key] > 0 || (m.slug === 'aurora-veil' && effectiveWeather(battle) !== 'snow');
+    return eS.screens[key] > 0 || (m.slug === 'aurora-veil' && !isSnowy(effectiveWeather(battle)));
   }
   if (m.status) {
     if (player.status || pS.screens.safeguard > 0) return true;
@@ -5426,7 +5440,7 @@ export function createBattle(db, opts = {}) {
   }
 
   const introEvents = [];
-  const placeWeather = stageId ? normalizeWeather(db?.story?.stages?.find((s) => s.id === stageId)?.weather) : null;
+  const placeWeather = stageId ? placeWeatherOf(db?.story?.stages?.find((s) => s.id === stageId)?.weather) : null;
   if (placeWeather) {
     battle.baseWeather = placeWeather;
     startBaseWeather(battle, introEvents);

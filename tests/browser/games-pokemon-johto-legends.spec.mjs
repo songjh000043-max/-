@@ -23,7 +23,7 @@ const save = (over = {}) => normalizeRegionState({
   party: [createMon(db, '152', 50)], stageId: 'jh01_route_29', ...over,
 }, 'johto');
 /** The data with stage `id` changed: the story itself is written in the next wave. */
-const withStage = (id, over) => ({ ...db, story: { ...db.story, stages: db.story.stages.map((s) => (s.id === id ? { ...s, dialogues: [], afterDialogues: [], trainers: [], boss: null, wildBoss: null, starterRival: null, encounters: null, ...over } : s)) } });
+const withStage = (id, over) => ({ ...db, story: { ...db.story, stages: db.story.stages.map((s) => (s.id === id ? { ...s, dialogues: [], afterDialogues: [], scenes: null, trainers: [], boss: null, wildBoss: null, starterRival: null, encounters: null, ...over } : s)) } });
 const ROADS = Object.keys(roamOf(db).roamMaps).map(Number);
 const grass = { encounters: { pool: [{ key: '16', minLv: 5, maxLv: 5, rate: 100 }] } };
 const freed = (over = {}) => {

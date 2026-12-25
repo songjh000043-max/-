@@ -60,6 +60,7 @@ import {
   getOwnedRepels,
   getStage,
   getLegendLeads,
+  mustCatch,
   findPlace,
   getStageGates,
   hiddenPlaceFrom,
@@ -111,7 +112,7 @@ import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from '.
 import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds, dowsingAt } from './engine/finds.mjs';
 import { createBridgeScene } from './ui/bridge_scene.mjs';
-import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './engine/gifts.mjs';
+import { claimGracidea, claimStageGifts, endSkyForme, giftOffer } from './engine/gifts.mjs';
 import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mjs';
 import { meetOptions } from './engine/trainers.mjs';
@@ -128,6 +129,7 @@ import { createFrontierFeature } from './ui/frontier.mjs';
 import { createBattlezoneFeature } from './ui/battlezone.mjs';
 import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
+import { createGiftsFeature } from './ui/gifts.mjs';
 import { createTrainersFeature } from './ui/trainers.mjs';
 import { createWildFeature, noWildKo } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
@@ -1367,7 +1369,7 @@ export async function mount(host, api) {
         nextLabel: isLegendSpecies(sp) ? '전설의 포켓몬과 배틀' : '배틀 시작',
         nextSub: wb?.nameKo || sp?.nameKo || '',
         nextOpens: 'wildBoss',
-        gates: wb?.untilCaught ? getStageGates(db, world(), rs, stage.id, devOn()) : getWaysOut(db, world(), rs, devOn()),
+        gates: mustCatch(stage, rs) ? getStageGates(db, world(), rs, stage.id, devOn()) : getWaysOut(db, world(), rs, devOn()),
         onTravelGate: handleTravelGate,
       });
       return;
@@ -1779,7 +1781,7 @@ export async function mount(host, api) {
       }
       case 'bebe':
       case 'porygon_house':
-        openModal(renderGiftModal(db, rs, getFacilityGift(world(), id), base));
+        openModal(renderGiftModal(db, rs, giftOffer(db, world(), rs, id), base));
         return;
       case 'rotom_room':
         openModal(renderRotomRoomModal(db, rs, base));
@@ -3421,7 +3423,7 @@ export async function mount(host, api) {
   function createFeatures() {
     const ctx = { ...featureCtx, db };
     trainers = createTrainersFeature(ctx);
-    features.splice(0, features.length, trainers, ...FEATURES.filter(([id]) => hasFeature(db, id)).map(([, create]) => create(ctx)));
+    features.splice(0, features.length, trainers, createGiftsFeature(ctx), ...FEATURES.filter(([id]) => hasFeature(db, id)).map(([, create]) => create(ctx)));
   }
   createFeatures();
 

@@ -4,7 +4,7 @@
  * story battle brings (`winKo`: `…를 이기면` + it) and of a place to enter (`visits[].goalKo`); the rest is put together here.
  */
 import {
-  flyHubStage, getLegendLeads, getStageGates, getStageRival, getTownForStage, getWalkingPartner, formatStoryText, hasHM, isRoadStage, isStoryPast, isWayThrough, nextStoryHop,
+  flyHubStage, getLegendLeads, getStageGates, getStageRival, getTownForStage, getWalkingPartner, formatStoryText, hasHM, isRoadStage, isStoryPast, isWayThrough, mustCatch, nextStoryHop,
 } from './story.mjs';
 import { withJosa } from './josa.mjs';
 import { peopleStamp, personState } from './people.mjs';
@@ -192,7 +192,7 @@ function battleAim(db, rs, summary) {
   if (b.rematch) return `${withJosa(who, '과', '와')} 다시 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
   if (b.kind === 'wildBoss') {
     const mon = bareKo(stage.wildBoss?.nameKo || '포켓몬');
-    return stage.wildBoss?.untilCaught ? `${place}에서 ${beat(mon)} 잡으세요. 놓쳐도 다시 만날 수 있어요`
+    return mustCatch(stage, rs) ? `${place}에서 ${beat(mon)} 잡으세요. 놓쳐도 다시 만날 수 있어요`
       : `${place}에서 ${beat(mon)} 잡거나 쓰러뜨리면 이야기가 이어져요`;
   }
   if (b.kind === 'wild') {

@@ -14,6 +14,7 @@
  * for looking around and after wild wins alike.
  */
 import { withJosa } from './josa.mjs';
+import { hasHM, hmBadgeLockKo } from './region.mjs';
 
 export const DOWSER = 'dowsing-machine';
 export const hasDowser = (rs) => rs?.devMode === true || Number(rs?.bag?.[DOWSER]) > 0;
@@ -53,10 +54,12 @@ function findsOf(world, rs, placeId) {
   return { field: all.flatMap((x) => x.field), hidden: all.flatMap((x) => x.hidden) };
 }
 
-const missingHm = (rs, entry) => (rs?.devMode === true ? null : (entry.hm || []).find((id) => !rs?.hms?.includes(id)) || null);
+const missingHm = (rs, entry) => (rs?.devMode === true ? null : (entry.hm || []).find((id) => !hasHM(rs, id)) || null);
 
 function lockKo(db, rs, entry) {
   const hm = missingHm(rs, entry);
+  const badge = hm && hmBadgeLockKo(db, rs, hm);
+  if (badge) return badge;
   const ko = hm && (db?.rules?.hms?.find((h) => h.id === hm)?.nameKo || hm);
   return ko ? `${withJosa(ko, '이', '가')} 있으면 닿을 수 있어요` : '';
 }

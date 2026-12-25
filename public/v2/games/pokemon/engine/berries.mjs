@@ -9,6 +9,7 @@
  *   soils[no]   = 0–4 for empty soil (the mulch on it), else [item id, stage, left, moistureLeft, replants, count, moisture, rating, mulch, minute]
  */
 import { withJosa } from './josa.mjs';
+import { hasHM, hmBadgeLockKo } from './region.mjs';
 
 export const SPRAYDUCK = 'sprayduck';
 /** In save order: the index is the number of the mulch, 0 = none. */
@@ -126,7 +127,7 @@ export function growSoil(db, from, minutes) {
 /* ------------------------------------------------------------------ */
 
 const fieldId = (field) => field.soils[0][0];
-const missingHm = (rs, field) => (rs?.devMode === true ? null : (field.hm || []).find((id) => !rs?.hms?.includes(id)) || null);
+const missingHm = (rs, field) => (rs?.devMode === true ? null : (field.hm || []).find((id) => !hasHM(rs, id)) || null);
 const firstSoil = (db, [, berry, count]) => {
   const soil = { ...emptySoil(), berry, stage: STAGE.FRUIT, count, moisture: MAX_MOISTURE, rating: FIRST_RATING };
   return { ...soil, left: stageMinutes(db, soil) * FRUIT_STAGES };
@@ -157,7 +158,7 @@ export function fieldsAt(db, rs, placeId, now = Date.now()) {
   return berryFields(db).filter((f) => f.at === placeId).map((field) => {
     const hm = missingHm(rs, field);
     const ko = hm && (db.rules?.hms?.find((h) => h.id === hm)?.nameKo || hm);
-    return { id: fieldId(field), placeKo: field.placeKo, size: field.soils.length, lockKo: hm ? `${withJosa(ko, '이', '가')} 있으면 닿을 수 있어요` : '', soils: hm ? [] : field.soils.map((def) => readSoil(db, rs, field, def, now)) };
+    return { id: fieldId(field), placeKo: field.placeKo, size: field.soils.length, lockKo: hm ? hmBadgeLockKo(db, rs, hm) || `${withJosa(ko, '이', '가')} 있으면 닿을 수 있어요` : '', soils: hm ? [] : field.soils.map((def) => readSoil(db, rs, field, def, now)) };
   });
 }
 

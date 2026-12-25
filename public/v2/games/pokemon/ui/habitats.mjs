@@ -5,7 +5,7 @@ import { ROTOM_FORMS } from '../engine/gifts.mjs';
 import { dexLooks, lookTarget } from '../engine/looks.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { otherHomeKo, regionOf } from '../engine/region.mjs';
-import { placeNameOf } from '../engine/people.mjs';
+import { placeNameOf, tradeWantKo } from '../engine/people.mjs';
 import { hasFeature, regionShortKo, textOf } from '../engine/region.mjs';
 import { safariPlace, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
 import { MAIN_SPOT, partsOf, spotOf, spotsOf, swarmPools, wildPool } from '../engine/wild.mjs';
@@ -138,7 +138,7 @@ function buildIndex(db) {
     add(gift.key, `선물 · ${gift.placeKo} ${gift.giverKo} (${gift.egg ? '알' : `Lv.${gift.level}`})`);
   }
   for (const p of db.world?.people || []) {
-    if (p.kind === 'trade') add(p.give.key, `교환 · ${placeNameOf(db, p)} ${withJosa(p.nameKo, '이', '가')} ${withJosa(species[p.want].nameKo, '과', '와')} 바꿔 줘요`);
+    if (p.kind === 'trade') add(p.give.key, `교환 · ${placeNameOf(db, p)} ${withJosa(p.nameKo, '이', '가')} ${p.want ? withJosa(tradeWantKo(db, p), '과', '와') : '어떤 포켓몬이든'} 바꿔 줘요`);
   }
   const rotomTown = facilityTownKo(db, 'rotom_room');
   if (rotomTown) for (const form of ROTOM_FORMS) {

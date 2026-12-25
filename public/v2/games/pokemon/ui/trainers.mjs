@@ -7,6 +7,7 @@ import { openSeekerWindow } from './seeker.mjs';
 
 const LEAGUE_BUTTON = 'league_again';
 const SEEKER = 'vs-seeker';
+const BOSS_BUTTON = 'boss_again';
 /** Buildings where the Vs. Seeker does not work. */
 const NO_SEEKER = ['gym', 'league'];
 
@@ -114,16 +115,27 @@ export function createTrainersFeature(ctx) {
     }));
   }
 
+  function meetBoss() {
+    const rs = ctx.rs();
+    const found = T.dailyBoss(db, rs);
+    if (!found) return undefined;
+    if (!found.ready) return ctx.toast('오늘은 이미 겨뤘어요. 내일 다시 도전할 수 있어요.');
+    if (!rs.party.some((m) => m && !m.isEgg && m.hp > 0)) return ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+    return ctx.startBattle(T.dailyBossOptions(found));
+  }
+
   const countKo = ({ step }) => `포켓몬리그 ${step + 1}/${T.leagueRooms(db).length}`;
 
   return {
     kind: 'league',
-    facilities: [LEAGUE_BUTTON, SEEKER],
-    open: (id) => (id === SEEKER ? openSeeker() : startLeague()),
+    facilities: [LEAGUE_BUTTON, SEEKER, BOSS_BUTTON],
+    open: (id) => (id === SEEKER ? openSeeker() : id === BOSS_BUTTON ? meetBoss() : startLeague()),
     quick(rs) {
       const at = where(rs);
       const out = !rs.leagueRun && at?.town?.id === 'league' && T.canStartLeague(rs, db)
         ? [{ id: LEAGUE_BUTTON, label: '포켓몬리그 다시 도전', sub: '사천왕 넷과 챔피언' }] : [];
+      const boss = T.dailyBoss(db, rs);
+      if (boss) out.push({ id: BOSS_BUTTON, label: `${withJosa(boss.trainer.nameKo, '과', '와')} 다시 승부${boss.ready ? '' : ' · 내일'}`, sub: '하루에 한 번' });
       if (!at || !T.hasSeeker(rs) || !(rematches(rs).length || waiting(rs, at).length || ahead(rs, at).length)) return out;
       const n = readyHere(rs).length;
       return [...out, { id: SEEKER, label: n ? `배틀서처 · ${n}명 !!` : '배틀서처', sub: '다시 겨룰 트레이너 찾기' }];
