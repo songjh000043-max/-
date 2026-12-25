@@ -366,6 +366,8 @@ for (const [width, height] of [[390, 844], [320, 640]]) {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect(bag).toHaveCount(0);
+    // Alone with the wild Pokémon: no trainer steps up.
+    await page.evaluate(() => { Math.random = () => 0.9; });
     await page.locator('[data-pk-action="wild"]').click();
     await page.locator('.pk-cmd-pad').getByRole('button', { name: /가방/ }).click();
     for (const pocket of ['balls', 'medicine', 'battle']) {

@@ -104,10 +104,11 @@ for (const width of [1280, 390]) {
   test(`도로 도구 패널 ${width}px: 숨은 도구 라벨이 한 줄로 들어가고, 가방에는 비전머신 주머니가 있다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
-    const panel = page.locator('.pk-ctrl-road');
+    await expect(page.locator('.pk-ctrl-road .pk-road-collect')).toHaveAttribute('data-pk-tip', /숨은 도구 \d+\/\d+/);
+    await page.locator('.pk-ctrl-road .pk-road-collect').click();
+    const panel = page.locator('[data-pk-modal="finds"]');
     const tags = panel.locator('.pk-road-item[data-pk-road-item-hidden="1"] .pk-road-item-tag').filter({ visible: true });
     await expect(tags.first()).toHaveText('숨은 도구');
-    await expect(panel.locator('.pk-road-collect')).toHaveAttribute('title', /숨은 도구 \d+\/\d+/);
     await expect(panel.locator('.pk-road-item[data-pk-road-item-hidden="1"]').first()).toHaveAttribute('aria-label', /숨은 도구/);
     await expect(page.locator('.pk-root')).not.toContainText(/숨김|비전 ?스킬|이\(가\)|은\(는\)|을\(를\)/);
     // One line, inside its chip (the strip itself scrolls sideways on a narrow screen).
@@ -127,6 +128,7 @@ for (const width of [1280, 390]) {
     await expect(tags.first()).toBeInViewport({ ratio: 1 });
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/terms-road-${width}.png` });
 
+    await page.keyboard.press('Escape');
     await page.locator('[data-menu="bag"]').click();
     const bag = page.locator('[data-pk-modal="bag"]');
     const pocket = bag.getByRole('button', { name: /비전머신/ });

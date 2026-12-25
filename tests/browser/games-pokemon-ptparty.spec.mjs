@@ -228,6 +228,8 @@ test('순서 바꾸기: 메뉴는 초록 칸과 다음에 고른 카드를 맞�
 for (const [name, vp] of [['desktop', { width: 1200, height: 900 }], ['short', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 844 }], ['small', { width: 320, height: 640 }]]) {
   test(`배틀 교체창 (${name}): 6칸이 스크롤 없이 한 화면에, 싸우는 중·기절·알은 내보낼 수 없다`, async ({ page }) => {
     const g = await open(page, vp);
+    // Alone with the wild Pokémon: no trainer steps up.
+    await page.evaluate(() => { Math.random = () => 0.9; });
     await page.locator('[data-pk-action="wild"]').click();
     await page.locator('.pk-cmd-pad').getByRole('button', { name: /포켓몬/ }).click();
     const picker = page.locator('[data-pk-battle-party="free"]');

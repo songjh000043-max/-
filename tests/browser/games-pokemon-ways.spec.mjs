@@ -285,7 +285,7 @@ test('화면: 막힌 204번도로는 이유를 말하고, 처음 지날 때 한 
   const north = page.locator('[data-pk-gate="ch03_route_204"]');
   await show(save('ch02_route_203', 'ch02_jubilife'));
   await expect(north).toBeDisabled();
-  await expect(north).toContainText('바위깨기를 얻으면 지나갈 수 있어요');
+  await expect(north).toHaveAccessibleName(/바위깨기를 얻으면 지나갈 수 있어요/);
   await show(save('ch03_route_204'));
   await north.click();
   await expect(page.locator('body')).toContainText('바위깨기로 길을 막은 바위를 부쉈다!');

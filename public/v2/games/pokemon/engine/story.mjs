@@ -2507,7 +2507,7 @@ export function getStageNextAction(db, regionState) {
       return {
         ...base,
         opensBattle: 'wild',
-        buttonLabelKo: '야생 포켓몬 찾기',
+        buttonLabelKo: '모험하기',
         subLabelKo: summary.trainersLeft ? `야생 · 트레이너 ${summary.trainersLeft}명 남음` : '야생',
         messageKo: `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`,
         wildLeft,
@@ -2562,7 +2562,7 @@ export function getStageNextAction(db, regionState) {
           ...base,
           action: 'roadHub',
           opensBattle: 'wild',
-          buttonLabelKo: '야생 포켓몬 찾기',
+          buttonLabelKo: '모험하기',
           subLabelKo: '이 길은 다 지나왔어요',
           messageKo: `${withJosa(place, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾거나, 만났던 트레이너와 다시 겨뤄 봐요.`,
         };

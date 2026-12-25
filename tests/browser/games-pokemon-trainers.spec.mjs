@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import * as T from '../../public/v2/games/pokemon/engine/trainers.mjs';
+import { nextMeeting } from '../../public/v2/games/pokemon/engine/adventure.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
@@ -388,6 +389,25 @@ async function closeResult(page) {
   await expect(page.locator('[data-pk-modal]')).toBeVisible({ timeout: 20000 });
   await page.locator('[data-pk-modal] button:visible').last().click();
 }
+
+test('모험하기: 차례인 트레이너는 처음엔 꼭, 진 뒤에는 절반만, 스프레이를 켜면 트레이너만 나온다', () => {
+  const rolls = (...n) => () => n.shift() ?? 0.99;
+  const extras = [{ trainer: { id: 'a' } }, { trainer: { id: 'b' } }];
+  const meet = (over) => nextMeeting({ phase: 'wild', extras, rng: rolls(0.99), ...over });
+  expect(meet({}).kind).toBe('wild');
+  expect(meet({ rng: rolls(0.1) })).toEqual({ kind: 'extra', extra: extras[0] });
+  expect(meet({ phase: 'trainer' }).kind).toBe('story');
+  expect(meet({ phase: 'trainer', faced: true }).kind).toBe('wild');
+  expect(meet({ phase: 'trainer', faced: true, rng: rolls(0.1) }).kind).toBe('story');
+  // With a spray on nobody but trainers: the story's own first, then those beside it, then nobody.
+  expect(meet({ wildOff: true }).kind).toBe('story');
+  expect(meet({ phase: 'trainer', faced: true, wildOff: true }).kind).toBe('extra');
+  expect(meet({ phase: 'trainer', faced: true, wildOff: true, extras: [] }).kind).toBe('story');
+  expect(meet({ phase: 'complete', wildOff: true }).kind).toBe('extra');
+  expect(meet({ phase: 'complete', wildOff: true, extras: [] }).kind).toBe('none');
+  // The Cycling Road has no wild Pokémon at all.
+  expect(meet({ phase: 'trainer', hasWild: false, extras: [] }).kind).toBe('story');
+});
 
 test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배틀서처로 다시 겨룬다 (320폭)', async ({ page }) => {
   const errors = [];

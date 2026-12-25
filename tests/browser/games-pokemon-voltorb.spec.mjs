@@ -6,6 +6,13 @@ import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.m
 import * as P from '../../public/v2/games/pokemon/engine/people.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'abilities', 'rules', 'world', 'story'].map((k) => [k, json({ world: 'sinnoh_world', story: 'sinnoh_story' }[k] || k)]));
@@ -274,7 +281,7 @@ async function open(page, extra = {}, viewport = { width: 1280, height: 800 }, {
   return { errors, rs: () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh), spent: () => page.evaluate(() => window.__spent) };
 }
 const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` }); };
-const facility = (page) => page.locator('[data-pk-facility="game_corner"]');
+const facility = (page) => page.locator('[data-pk-facility="game_corner"], [data-pk-hub-holds~="game_corner"]').first();
 const card = (page, i) => page.locator(`[data-pk-card="${i}"]`);
 const vf = (page, id) => page.locator(`[data-pk-vf="${id}"]`);
 /** The whole window stands on screen: nothing scrolls (but the shop's list), nothing is cut, every button can be hit. */
@@ -301,9 +308,9 @@ const flaws = (page) => page.evaluate(() => {
 for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
   test(`판이 한 화면에 서고, 메모하고 뒤집고 끝난 뒤 한 판 더 한다 (${width})`, async ({ page }) => {
     const g = await open(page, { gameCorner: { coins: 12345, history: [], round: BOARD0, tm64: 0 } }, { width, height });
-    await expect(facility(page)).toContainText('게임코너');
+    await expect(facility(page)).toBeVisible();
     await shot(page, `town-${width}`);
-    await facility(page).click();
+    await openPlace(page, 'game_corner');
     await expect(page.locator('[data-pk-card]')).toHaveCount(25);
     await expect(page.locator('[data-pk-up="down"]')).toHaveCount(25);
     expect(await page.locator('[data-pk-vf-line]').evaluateAll((ns) => ns.map((n) => n.dataset.pkVfLine))).toEqual([
@@ -373,13 +380,13 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
 
 test('뒤집는 즉시 저장되어, 움직이는 중에 닫아도 새로고침해도 같은 판이다', async ({ page }) => {
   const g = await open(page, { gameCorner: { coins: 0, history: [], round: BOARD0, tm64: 0 } }, { width: 390, height: 844 }, { fast: false });
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   await card(page, 2).click();
   await card(page, 7).click();
   expect((await g.rs()).gameCorner.round.flipped).toBe(2 ** 2 + 2 ** 7);
   await page.keyboard.press('Escape');
   await expect(page.locator('.pk-modal')).toHaveCount(0);
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   await expect(page.locator('[data-pk-up="up"]')).toHaveCount(2);
   await expect(vf(page, 'say')).toContainText('하던 판을 이어서');
   await expect(vf(page, 'pot')).toHaveText(String(3 * Number(CARDS[7])));
@@ -389,18 +396,18 @@ test('뒤집는 즉시 저장되어, 움직이는 중에 닫아도 새로고침�
   await page.keyboard.press('Escape');
   await expect(page.locator('.pk-modal')).toHaveCount(0);
   expect((await g.rs()).gameCorner).toMatchObject({ coins: 0, history: [[0, 2, LOST]] });
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   await expect(page.locator('[data-pk-up="down"]')).toHaveCount(25);
   const dealt = (await g.rs()).gameCorner.round;
   await page.evaluate(() => window.__pkDebug.setState(window.__pkDebug.getState()));
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   expect((await g.rs()).gameCorner.round).toEqual(dealt);
   expect(g.errors).toEqual([]);
 });
 
 test('움직임이 켜져 있으면 터지고 남은 카드를 보여 주며, 스피드 모드는 바로 끝난다', async ({ page }) => {
   const g = await open(page, { gameCorner: { coins: 0, history: [], round: BOARD0, tm64: 0 } }, { width: 390, height: 844 }, { fast: false });
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   await card(page, 0).click();
   await expect(page.locator('.pk-vf-blast')).toHaveCount(1);
   await shot(page, 'blast');
@@ -413,7 +420,7 @@ test('움직임이 켜져 있으면 터지고 남은 카드를 보여 주며, �
     s.regions.sinnoh.gameCorner = { coins: 0, history: [], round, tm64: 0 };
     await window.__pkDebug.setState(s);
   }, BOARD0);
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   const ms = await card(page, 0).evaluate(async (node) => {
     const t = performance.now();
     node.click();
@@ -429,6 +436,11 @@ test('키보드만으로 옮겨 다니며 메모하고, 뒤집고, 클리어한�
   const g = await open(page, { gameCorner: { coins: 0, history: [], round: { ...BOARD0, board: 40, cards: '2222222300000000001111111' }, tm64: 0 } });
   await facility(page).focus();
   await page.keyboard.press('Enter');
+  const inGroup = page.locator('.pk-hub-menu [data-pk-facility="game_corner"]');
+  if (await inGroup.count()) {
+    await inGroup.focus();
+    await page.keyboard.press('Enter');
+  }
   await expect(card(page, 0)).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
@@ -466,7 +478,7 @@ test('키보드만으로 옮겨 다니며 메모하고, 뒤집고, 클리어한�
 
 test('코인케이스가 없으면 어디서 받는지 알려 주고, 광대에게 받은 뒤 코인을 얻어 논다', async ({ page }) => {
   const g = await open(page, { bag: {} }, { width: 390, height: 844 });
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   await expect(page.locator('.pk-modal')).toContainText('남동쪽 집의 광대가 코인케이스를');
   await shot(page, 'no-case');
   await page.keyboard.press('Escape');
@@ -496,7 +508,7 @@ test('코인케이스가 없으면 어디서 받는지 알려 주고, 광대에�
   await page.evaluate(() => window.__pkDebug.openMenu('cards'));
   await expect(page.locator('[data-pk-coins]')).toHaveText('게임코너 코인50개');
   await page.keyboard.press('Escape');
-  await facility(page).click();
+  await openPlace(page, 'game_corner');
   await expect(vf(page, 'coins')).toHaveText('50');
   expect(g.errors).toEqual([]);
 });

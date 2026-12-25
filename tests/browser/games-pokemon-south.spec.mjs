@@ -234,7 +234,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     };
     await show(save('ch02_jubilife'));
     await expect(page.locator(`[data-pk-gate="${R219}"]`)).toBeDisabled();
-    await expect(page.locator(`[data-pk-gate="${R219}"]`)).toContainText('파도타기를 얻으면');
+    await expect(page.locator(`[data-pk-gate="${R219}"]`)).toHaveAccessibleName(/파도타기를 얻으면/);
     // Read already, trainers waiting: the gates are there from the first screen.
     const read = { dialogueIdx: 100, wildNeed: 0 };
     await show(save('ch10_lake_valor', TOWN, { stageProgressMemo: { [R219]: read, [R220]: read, [R221]: read } }));

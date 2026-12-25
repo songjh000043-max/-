@@ -175,6 +175,8 @@ test('배틀 기술 공중날기: 날아오르면 무대에서 사라지고 다�
     const { encounters } = window.__pkDebug.getDb().story.stages.find((x) => x.id === 'ch02_route_203');
     encounters.pool = [{ key: '399', minLv: 5, maxLv: 5, rate: 100 }];
   });
+  // Alone with the wild Pokémon: no trainer steps up.
+  await page.evaluate(() => { Math.random = () => 0.9; });
   await page.locator('[data-pk-action="wild"]').click();
   await page.locator('.pk-cmd-pad').getByRole('button', { name: /싸우기/ }).click();
   await page.locator('.pk-move-btn', { hasText: '공중날기' }).click();
