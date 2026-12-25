@@ -5515,7 +5515,9 @@
    "placeKo": "용의 굴",
    "giverKo": "장로",
    "stageId": "jh09_dragons_den",
-   "level": 15
+   "level": 15,
+   "moves": ["extreme-speed"],
+   "movesUnless": "johto.elderMiss"
   },
   {
    "id": "mareep_egg",

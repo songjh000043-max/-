@@ -37,7 +37,7 @@ test('날개 고르기: 두 날개를 한 번씩 확인하고, 고른 값마다 
   const asks = top.afterDialogues.filter((l) => l.choices);
   expect(asks.map((l) => l.choices.map((c) => c.set?.value ?? c.back ?? null))).toEqual([['250', null], ['249', 1]]);
   expect(asks[1].when).toEqual({ path: 'johto.cover', not: '250' });
-  expect(stages.flatMap((s) => [...s.dialogues, ...s.afterDialogues]).flatMap((l) => l.choices || []).filter((c) => c.set).length).toBe(2);
+  expect(stages.flatMap((s) => [...s.dialogues, ...s.afterDialogues]).flatMap((l) => l.choices || []).filter((c) => c.set?.path === 'johto.cover').length).toBe(2);
   const told = (cover) => top.afterDialogues.filter((l) => l.when?.equals === cover).map((l) => l.text).join('');
   expect([told('250').includes('무지갯빛날개'), told('250').includes('은빛날개')]).toEqual([true, false]);
   expect([told('249').includes('은빛날개'), told('249').includes('무지갯빛날개')]).toEqual([true, false]);

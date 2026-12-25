@@ -17,6 +17,7 @@ export function normalizeJohto(raw) {
     cover: COVERS.includes(String(src.cover)) ? String(src.cover) : null,
     gear: { map: src.gear?.map === true, radio: src.gear?.radio === true },
     suicuneSeen: strings(src.suicuneSeen),
+    ...(src.elderMiss === true ? { elderMiss: true } : {}), // a wrong answer in the Dragon's Den
   };
 }
 
@@ -31,6 +32,12 @@ const choices = Object.freeze({
     const state = stateOf(rs);
     if (state.cover || !COVERS.includes(String(value))) return false;
     state.cover = String(value);
+    return true;
+  },
+  'johto.elderMiss': (rs) => {
+    const state = stateOf(rs);
+    if (state.elderMiss) return false;
+    state.elderMiss = true;
     return true;
   },
 });

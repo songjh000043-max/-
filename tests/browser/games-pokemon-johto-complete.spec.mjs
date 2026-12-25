@@ -57,7 +57,7 @@ function step(rs, cover, log) {
   if (battle) {
     log.battles += 1;
     const team = rs.party.map((m) => m.uid);
-    if (phase === 'wildBoss' && stage.wildBoss.untilCaught) {
+    if (phase === 'wildBoss' && story.mustCatch(stage, rs)) {
       battle.outcome = 'caught';
       rs.pokedexCaught.push(stage.wildBoss.key);
       rs.stageProgress.lastBattle = { kind: 'wildBoss', outcome: 'caught', stageId: stage.id, trainerIdx: null, rematch: false };

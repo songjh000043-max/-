@@ -49,6 +49,9 @@ export function claimGift(db, rs, gift) {
   const mon = gift.egg
     ? makeGiftEgg(db, gift.key, `${gift.placeKo}에서 받은 알`)
     : createMon(db, gift.key, gift.level, { originRegion: regionOf(db).id, metLocation: gift.placeKo, metLevel: gift.level });
+  // `moves`: what it brings along, taught over its oldest moves, unless the save says otherwise (`movesUnless: 'corner.flag'`).
+  const [corner, flag] = String(gift.movesUnless || '').split('.');
+  if (!(flag && rs[corner]?.[flag])) for (const [i, slug] of (gift.moves || []).entries()) learnOrReplaceMove(db, mon, slug, mon.moves.length < 4 ? null : i);
   if (gift.heldItem && db.items?.[gift.heldItem]) mon.heldItem = gift.heldItem;
   if (!Array.isArray(rs.party)) rs.party = [];
   const toBox = rs.party.length >= PARTY_CAPACITY;

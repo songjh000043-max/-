@@ -66,7 +66,7 @@ test('고르는 자리: 되묻는 답은 할 말이 있고, 되돌아가는 답�
     for (const c of line.choices) {
       if (c.retry) expect(c.reply?.length, at).toBeGreaterThan(0);
       if (c.back) expect(c.back, at).toBeLessThanOrEqual(Number(at.match(/\[(\d+)\]$/)[1]));
-      if (c.set) expect(c.set, at).toEqual({ path: 'johto.cover', value: expect.stringMatching(/^(250|249)$/) });
+      if (c.set) expect(c.set, at).toEqual(c.retry ? { path: 'johto.elderMiss', value: true } : { path: 'johto.cover', value: expect.stringMatching(/^(250|249)$/) });
     }
   }
   for (const s of stages) for (const v of s.visits || []) expect([v.at <= s.dialogues.length, Boolean(v.label), Boolean(v.hint)], s.id).toEqual([true, true, true]);

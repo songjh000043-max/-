@@ -15,8 +15,8 @@ export function normalizePokerus(raw) {
   return n > 0 && n < 256 ? n : 0;
 }
 
-/** After a battle, 3 times in 65536: one Pokémon of the party catches it, unless it already had it. */
-export const POKERUS_ODDS = 3 / 65536;
+/** After a battle, once in 256 (the main games: 3 in 65536): one Pokémon of the party catches it, unless it already had it. */
+export const POKERUS_ODDS = 1 / 256;
 
 export function catchPokerus(rs, rng = Math.random) {
   if (rng() >= POKERUS_ODDS) return null;

@@ -173,10 +173,19 @@ const isCaught = (rs, key) => Array.isArray(rs?.pokedexCaught) && rs.pokedexCaug
  */
 export const mustCatch = (stage, rs) => Boolean(stage?.wildBoss?.untilCaught
   || (stage?.wildBoss?.returns && rs?.championCleared && isCompleted(rs, stage.id)));
+/**
+ * The one of this stage was caught. One that is always in its other colour (`wildBoss.shiny`) is not any catch of its species:
+ * it is written down by its place (`rs.giftsClaimed`, 'boss:<stage>').
+ */
+const isBossCaught = (stage, rs) => (stage.wildBoss.shiny === true ? Boolean(rs?.giftsClaimed?.includes(`boss:${stage.id}`)) : isCaught(rs, stage.wildBoss.key));
+function noteBossCaught(stage, rs, last) {
+  if (stage.wildBoss?.shiny !== true || last?.kind !== 'wildBoss' || last.outcome !== 'caught' || isBossCaught(stage, rs)) return;
+  rs.giftsClaimed = [...(rs.giftsClaimed || []), `boss:${stage.id}`];
+}
 function isWildBossWaiting(stage, rs, prog) {
   const wb = stage?.wildBoss;
   if (!wb) return false;
-  if (mustCatch(stage, rs) && isCompleted(rs, stage.id)) return !isCaught(rs, wb.key);
+  if (mustCatch(stage, rs) && isCompleted(rs, stage.id)) return !isBossCaught(stage, rs);
   return !prog.wildBossDone;
 }
 
@@ -331,11 +340,11 @@ function passLines(stage, prog, rs) {
 
 /**
  * Writes down what the answer on screen decides (`choices[].set: { path, value }`), before the story goes on. Only what the region
- * allows, and only once: a second answer changes nothing. Returns true when something was written.
+ * allows, and only once: a second answer changes nothing. A wrong answer (`retry`) counts too when it has something to write. Returns true when something was written.
  */
 export function settleChoice(db, rs, choice) {
   const { path, value } = choice?.set || {};
-  if (!rs || choice.back || choice.retry) return false;
+  if (!rs || choice.back) return false;
   return Boolean(path && ownOf(db).choices?.[path]?.(rs, value));
 }
 
@@ -848,6 +857,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   const rng = typeof opts?.rng === 'function' ? opts.rng : Math.random;
   const prog = ensureStageProgress(regionState);
   const last = takeLastBattle(regionState, stage.id);
+  noteBossCaught(stage, regionState, last);
   let before = getStageProgressSummary(db, regionState);
   // The battle is already fought (a save from before these scenes): what was left to say before it is dropped.
   if (last && !last.rematch && ['trainer', 'boss', 'wildBoss'].includes(last.kind) && before.scene) {
@@ -2372,7 +2382,7 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
     const base = { stageId: lead.stageId, mapId: lead.mapId, titleKo: lead.titleKo, kind: lead.kind, hintKo: lead.hintKo, lockReasonKo: '' };
     const finished = lead.doneItem
       ? rs.bag?.[lead.doneItem] > 0 || isCompleted(rs, lead.doneStage)
-      : isCompleted(rs, stage.id) && !(mustCatch(stage, rs) && !isCaught(rs, stage.wildBoss.key));
+      : isCompleted(rs, stage.id) && !(mustCatch(stage, rs) && !isBossCaught(stage, rs));
     if (finished) {
       if (!roamOf(db) && roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
       continue;
