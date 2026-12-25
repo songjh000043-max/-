@@ -366,9 +366,14 @@ export function finishBattle(db, rs, battle, api, { devMode = false, maxTurns = 
 /** Battles of their own that are still plain wild Pokémon: the waterside of a town, a patch of the Poké Radar. */
 const WILD_SPECIALS = new Set(['wild', 'radar', 'rocket_trap']);
 
+const BY_HAND = '이 승부는 직접 싸워 주세요';
+/** The one who waits at the end of everything (`boss.again: 'daily'`), the first time and every day after. */
+const isLastBoss = (stage, trainer) => stage?.boss?.again === 'daily' && (!trainer || trainer.id === stage.boss.id);
+
 /** Why a battle must be fought by hand although speed mode is on ('' = it may be skipped). */
 export function speedHoldReason(db, rs, battle) {
-  if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return '이 승부는 직접 싸워 주세요';
+  if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return BY_HAND;
+  if (battle.kind === 'boss' && battle.enemyTrainer && isLastBoss(getStage(db, battle.stageId, rs), battle.enemyTrainer)) return BY_HAND;
   if (battle.kind === 'wildBoss' && mustCatch(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
   const foe = battle.enemySide?.team?.[0];
   if (battle.kind === 'wild' && foe && rs?.roamers?.[foe.key]?.uid === foe.uid) return '떠돌아다니는 포켓몬은 직접 만나 보세요';
@@ -382,7 +387,8 @@ export function speedHoldReason(db, rs, battle) {
  */
 export function storyHoldReason(db, rs) {
   if (rs.activeBattle && !rs.activeBattle.outcome) return '';
-  const { phase, lines, current } = getStageProgressSummary(db, rs);
+  const { phase, lines, current, waiting } = getStageProgressSummary(db, rs);
+  if (waiting) return 'errand';
   if (phase === 'dialogue' || phase === 'afterDialogue') return lines[current].ask ? 'need_answer' : 'story';
   return phase === 'visit' ? 'visit' : phase === 'starter' ? 'need_starter' : '';
 }
@@ -393,7 +399,7 @@ export function storyHoldReason(db, rs) {
  *
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
- * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story' | 'visit' | 'story_complete' | 'no_party' | 'legendary' | 'stuck'
+ * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story' | 'visit' | 'errand' | 'story_complete' | 'no_party' | 'legendary' | 'by_hand' | 'stuck'
  * A cleared place is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
@@ -474,6 +480,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     // A legendary that must be caught is left to the player: speed mode would only knock it out again and again.
     const here = getStageProgressSummary(db, rs);
     if (here.phase === 'wildBoss' && mustCatch(here.stage, rs)) { out.reason = 'legendary'; break; }
+    if (isLastBoss(here.stage, battle?.enemyTrainer) && (battle ? battle.kind === 'boss' : here.phase === 'boss')) { out.reason = 'by_hand'; break; }
 
     if (battle) {
       const forced = battle.forcedSwitch || Boolean(battle.askSwitch); // a free step
@@ -567,6 +574,6 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
   out.heals = out.centerHeals;
   out.pointsSpent = out.spent;
   out.ok = out.reason !== 'stuck';
-  out.summary = `${out.locationKo} · ${out.wins}번 이겼어요${out.caught ? ` · ${out.caught}마리 잡았어요` : ''} · ${out.spent} P 썼어요`;
+  out.summary = `${out.locationKo} · ${out.wins}번 이겼어요${out.caught ? ` · ${out.caught}마리 잡았어요` : ''} · ${out.spent} P 썼어요${out.reason === 'by_hand' ? ` · ${BY_HAND}` : ''}`;
   return out;
 }

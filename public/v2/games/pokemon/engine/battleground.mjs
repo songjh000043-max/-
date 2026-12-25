@@ -1,11 +1,13 @@
 /**
- * Survival Area: the Battleground café (13 top trainers, four a day) and the advanced move tutor's payments.
+ * Survival Area: the Battleground café (13 top trainers, four a day) and the advanced move tutor's payments; the dojo where the
+ * Gym Leaders of a region fight once more (`rs.rematch`, `db.rematches.gym`).
  * Pure functions, no DOM; state lives in `rs.battleground`. `data` = data/battleground.json (teams, tutor table).
  */
 import { seeMon } from './looks.mjs';
 import { healParty, learnOrReplaceMove } from './pokemon.mjs';
 import { PAY_BP, buildSetMon } from './frontier.mjs';
 import { safariDateStamp } from './safari.mjs';
+import { recordDailyWin } from './trainers.mjs';
 import { SPHERE_NAMES, paySpheres, sphereTotal } from './underground.mjs';
 
 export const BATTLEGROUND_KIND = 'battleground';
@@ -221,3 +223,75 @@ export const COINS = Object.freeze({
   },
   shard: PAY_SHARD,
 });
+
+/* ------------------------------------------------------------------ */
+/* Dojo: the Gym Leaders of the region once more                       */
+/* ------------------------------------------------------------------ */
+
+/** How one leader stands: `phone` = their number is known, `today` = beaten today, `wins` = how often so far. */
+function leaderState(rs, badge, now) {
+  const stamp = String(rs.rematch?.stamps?.[badge.leaderId] || '');
+  return {
+    phone: Array.isArray(rs.rematch?.phones) && rs.rematch.phones.includes(badge.id),
+    // A date after today (the clock was set back) counts as today.
+    today: stamp >= safariDateStamp(now),
+    wins: Math.max(0, Math.floor(Number(rs.rematch?.wins?.[badge.leaderId]) || 0)),
+  };
+}
+
+/** The leaders with a second team (`db.rematches.gym`), in the order of their badges: `{ id, type, trainer, levels, prize, phone, today, wins }`. */
+export function dojoLeaders(db, rs, now = Date.now()) {
+  return db.rules.badges.flatMap((badge) => {
+    const team = db.rematches?.gym?.[badge.leaderId];
+    const boss = db.story.stages.find((s) => s.boss?.id === badge.leaderId)?.boss;
+    if (!team || !boss) return [];
+    const levels = team.party.map((m) => m.level);
+    return [{
+      id: badge.leaderId, type: badge.type, levels, prize: boss.prizeMult * 4 * Math.max(...levels),
+      trainer: { ...boss, ...team, intro: boss.rematchLineKo || boss.intro }, ...leaderState(rs, badge, now),
+    }];
+  });
+}
+const leaderOf = (db, rs, id, now) => dojoLeaders(db, rs, now).find((l) => l.id === id) || null;
+
+/** Stamps from a day still to come move to today, so the next day opens as usual. True when something changed. */
+export function syncDojo(rs, now = Date.now()) {
+  const today = safariDateStamp(now);
+  const late = Object.entries(rs.rematch?.stamps || {}).filter(([, day]) => String(day) > today);
+  if (!late.length) return false;
+  rs.rematch = { ...rs.rematch, stamps: { ...rs.rematch.stamps, ...Object.fromEntries(late.map(([id]) => [id, today])) } };
+  return true;
+}
+
+/** Why this leader cannot be challenged now ('' = they can). */
+export function dojoBlock(db, rs, id, { devMode = false, now = Date.now() } = {}) {
+  const leader = leaderOf(db, rs, id, now);
+  if (!leader) return '도장에 오지 않은 관장이에요';
+  const lock = lockReason(rs, devMode);
+  if (lock) return lock;
+  if (!leader.phone && !devMode) return '체육관에서 이기면 전화번호를 받아요';
+  if (leader.today && !devMode) return '오늘은 이미 이겼어요';
+  if (!canFight(rs)) return '싸울 수 있는 포켓몬이 없어요. 포켓몬센터에서 쉬고 오세요';
+  return '';
+}
+
+/** The real party against the leader's second team. Like in the café, a loss costs nothing. */
+export function dojoOptions(db, rs, id) {
+  const { trainer } = leaderOf(db, rs, id);
+  return {
+    kind: 'boss', ...PLACE, stageId: null, rematch: true,
+    enemyTrainer: { ...trainer, role: 'leader', isBoss: true },
+    special: { kind: BATTLEGROUND_KIND, dojo: true, trainerId: id, softLoss: true },
+  };
+}
+
+/** Takes the outcome of a dojo battle. `{ first, all }`: beaten here for the first time / all of them beaten now. */
+export function finishDojo(db, rs, battle, outcome, now = Date.now()) {
+  const id = battle?.special?.trainerId;
+  if (!canFight(rs)) healParty(rs);
+  const leader = leaderOf(db, rs, id, now);
+  if (outcome !== 'win' || !leader) return { first: false, all: false };
+  recordDailyWin(rs, id, now);
+  const first = leader.wins === 0;
+  return { first, all: first && dojoLeaders(db, rs, now).every((l) => l.wins > 0) };
+}

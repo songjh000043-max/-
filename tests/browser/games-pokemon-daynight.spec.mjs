@@ -77,11 +77,11 @@ test('배틀은 시작한 때의 빛으로 끝까지 가고, 다크볼은 밤의
   expect(dark('bg/cave_1_day.png', 12)).toBe(true);
   expect(dark('bg/indoors_1_day.png', 21)).toBe(false);
 
-  // The throw itself.
+  // The throw itself: 26% against 12% (×3 at night). 3,000 throws each keep a lucky streak far below the line, and a ball without its bonus fails.
   const thrown = (hour) => {
     clock.setClockHour(hour);
     let caught = 0;
-    for (let i = 0; i < 400; i += 1) {
+    for (let i = 0; i < 3000; i += 1) {
       const mine = save({ bag: { 'dusk-ball': 5 } });
       const b = createBattle(db, { kind: 'wild', regionState: mine, wildMon: createMon(db, '398', 50), ...PLAIN });
       const res = stepBattle(db, b, { type: 'ball', itemSlug: 'dusk-ball' }, mine);

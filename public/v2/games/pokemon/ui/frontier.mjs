@@ -4,11 +4,17 @@ import { withJosa } from '../engine/josa.mjs';
 import { loadFrontier, regionOf } from '../engine/region.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, makeImg, monName, monSprite, printMedal, renderMoveLearnModal, shinyStar, typePill } from './menus.mjs';
+import { discIcon } from './pt_bag.mjs';
 import { facModal, ptCoin, shopItemRow, shopPane } from './pt_fac.mjs';
 import { playLearn } from './pt_learn.mjs';
 import { TYPE_COLORS, STATUS_LABELS } from './assets.mjs';
 
 
+/** The counters a town can list beside the Frontier itself. */
+const COUNTERS = {
+  bp_exchange: { tab: 'shop', label: 'BP 교환소', sub: '도구·기술머신' },
+  move_tutor: { tab: 'tutor', label: '기술가르침', sub: 'BP로 배우기' },
+};
 const TABS = [['run', '도전'], ['records', '기록'], ['shop', 'BP 교환소'], ['tutor', '기술가르침']];
 const R = '.game-host[data-game="pokemon"]';
 
@@ -365,8 +371,8 @@ export function createFrontierFeature(ctx) {
         stat('최다 사용', top ? el('strong', { className: 'pk-fr-used', text: `${getSpecies(db, top.key)?.nameKo || top.key} ${top.count}회` }) : '아직 없음', { frUsed: top?.key || '' }),
       ]),
       small('파트너별 승리'),
-      el('div', { className: 'pk-fr-by' }, F.PARTNER_IDS.map((id) => el('span', { dataset: { frBy: `${id}:${t.partnerBy[id]}` } }, [
-        makeImg(F.PARTNERS[id].sprite, '', { size: 44 }), small(F.PARTNERS[id].nameKo), el('strong', { className: 'pk-fr-small', text: `${t.partnerBy[id]}승` }),
+      el('div', { className: 'pk-fr-by' }, Object.entries(F.partnersOf(data)).map(([id, p]) => el('span', { dataset: { frBy: `${id}:${t.partnerBy[id] || 0}` } }, [
+        makeImg(p.sprite, '', { size: 44 }), small(p.nameKo), el('strong', { className: 'pk-fr-small', text: `${t.partnerBy[id] || 0}승` }),
       ]))),
     ]);
   }
@@ -398,7 +404,7 @@ export function createFrontierFeature(ctx) {
       verb: '바꾼다',
       short: 'BP가 모자라요',
       onTrade: (entry, qty, total, done) => {
-        const res = F.buyWithBp(db, rs, entry.key);
+        const res = F.buyWithBp(db, rs, entry.key, data);
         done(false);
         if (!res.ok) {
           notice(res.reason || '지금은 바꿀 수 없어요.', true);
@@ -412,9 +418,14 @@ export function createFrontierFeature(ctx) {
         pane.sync();
       },
     });
-    pane.set(F.BP_SHOP.map(([slug, price]) => shopItemRow(rs, getItem(db, slug), {
-      unit: price, max: () => (frontier().bp >= price ? 1 : 0), data: { frItemRow: slug }, btnData: { frBuy: slug },
-    })));
+    pane.set(F.bpShop(data).map(([slug, price]) => {
+      const move = slug.startsWith('tm-') ? db.moves[slug.slice(3)] : null;
+      const row = shopItemRow(rs, move ? { slug, nameKo: move.nameKo } : getItem(db, slug), {
+        unit: price, max: () => (frontier().bp >= price ? 1 : 0), data: { frItemRow: slug }, btnData: { frBuy: slug },
+        ...(move ? { text: `기술머신 · ${getTypeKo(db, move.type)} · 위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}` } : {}),
+      });
+      return move ? { ...row, icon: () => discIcon(move.type) } : row;
+    }));
     return [pane.node];
   }
 
@@ -504,14 +515,14 @@ export function createFrontierFeature(ctx) {
         (id) => set({ partner: id === 'partner' ? '' : null, picks: [] })) : null,
       el('p', { className: 'pk-fr-small', text: info.join(' ') }),
       duo ? title('함께할 파트너') : null,
-      duo ? el('div', { className: 'pk-fr-partners', role: 'group', 'aria-label': '함께할 파트너' }, F.PARTNER_IDS.map((id) => el('button', {
+      duo ? el('div', { className: 'pk-fr-partners', role: 'group', 'aria-label': '함께할 파트너' }, Object.entries(F.partnersOf(data)).map(([id, p]) => el('button', {
         type: 'button', className: `pk-fr-partner ${ui.partner === id ? 'is-on' : ''}`, 'aria-pressed': String(ui.partner === id), dataset: { frPartner: id },
         onClick: () => set({ partner: id }),
-      }, [makeImg(F.PARTNERS[id].sprite, '', { size: 48 }), F.PARTNERS[id].nameKo]))) : null,
+      }, [makeImg(p.sprite, '', { size: 48 }), p.nameKo]))) : null,
       // Someone who once walked with the player greets them as a friend; the others say who they are.
       duo && ui.partner ? el('div', { className: 'pk-note pk-fr-text' }, [
-        el('span', { dataset: { frPartnerSay: ui.partner }, text: partnerSay(rs, F.PARTNERS[ui.partner]) }),
-        small(`${F.PARTNERS[ui.partner].styleKo} · ${data.partners[ui.partner].slice(0, 2).map((m) => getSpecies(db, m.key).nameKo).join(', ')}`),
+        el('span', { dataset: { frPartnerSay: ui.partner }, text: partnerSay(rs, F.partnersOf(data)[ui.partner]) }),
+        small(`${F.partnersOf(data)[ui.partner].styleKo} · ${data.partners[ui.partner].slice(0, 2).map((m) => getSpecies(db, m.key).nameKo).join(', ')}`),
       ]) : null,
       factory ? chips('레벨', [[50, 'Lv.50'], [100, 'Lv.100']], ui.level, 'frLevel', (level) => set({ level }))
         : title(pick === 1 ? '함께할 포켓몬 1마리' : `나갈 순서대로 ${duo ? '내 포켓몬 ' : ''}${pick}마리`),
@@ -530,7 +541,7 @@ export function createFrontierFeature(ctx) {
   function runView(run) {
     const def = F.FACILITIES[run.facility];
     const bar = el('div', { className: 'pk-fr-bar', dataset: { frPhase: run.phase } }, [
-      el('strong', { text: `${def.nameKo}${run.facility === 'factory' ? ` Lv.${run.level}` : ''}${run.partner ? ` · 파트너 ${F.PARTNERS[run.partner].nameKo}` : ''} · ${run.streak}연승` }),
+      el('strong', { text: `${def.nameKo}${run.facility === 'factory' ? ` Lv.${run.level}` : ''}${run.partner ? ` · 파트너 ${F.partnersOf(data)[run.partner]?.nameKo || ''}` : ''} · ${run.streak}연승` }),
       run.phase === 'over' ? null : el('span', { className: 'pk-fr-dots', role: 'img', 'aria-label': `이번 라운드 ${run.wins}/${def.round}` },
         Array.from({ length: def.round }, (_, i) => el('i', { className: i < run.wins ? 'is-on' : '' }))),
     ]);
@@ -851,7 +862,10 @@ export function createFrontierFeature(ctx) {
     kind: F.FRONTIER_KIND,
     facilities: ['frontier'],
     ownsLoss: true,
-    open: () => { openHub(); },
+    // A town may name the two counters of its own Frontier; elsewhere `move_tutor` is somebody else's house.
+    opens: (id) => Boolean(COUNTERS[id]) && Boolean(ctx.townHere(ctx.rs())?.facilities?.includes('bp_exchange')),
+    quick: (rs) => (ctx.townHere(rs)?.facilities?.includes('bp_exchange') ? Object.entries(COUNTERS).map(([id, c]) => ({ id, label: c.label, sub: c.sub })) : []),
+    open: (id) => { openHub(COUNTERS[id]?.tab); },
     battleState: F.arenaOf,
     afterBattle: (outcome) => { F.finishBattle(db, ctx.rs(), outcome); },
     resumeView: backToHub,

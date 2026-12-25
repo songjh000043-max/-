@@ -66,6 +66,8 @@ export const PARTNERS = Object.freeze({
     againKo: '어이, {player}! 하드마운틴 때처럼 뜨겁게 가 보자고!' },
 });
 export const PARTNER_IDS = Object.freeze(Object.keys(PARTNERS));
+/** Who comes along in the region of `data`: its own people (`data.partnerPeople`), or the five above. */
+export const partnersOf = (data) => data?.partnerPeople || PARTNERS;
 export const PARTNER_PICK = 2;
 
 /** Battle Tower ranks: total wins and best streak (singles and partner together) needed for rank 1, 2, … 10. */
@@ -141,7 +143,8 @@ function cleanRun(raw) {
   if (run.phase === 'battle' && !(okNext && isObj(run.arena) && Array.isArray(run.arena.party))) { run.phase = 'ready'; delete run.arena; }
   if (run.phase === 'swap' && !okNext) run.phase = 'ready';
   if (run.facility !== 'tower' || run.partner == null) delete run.partner;
-  else if (!PARTNERS[run.partner]) return null;
+  // Partners of any region: their two Pokémon in the team carry the name.
+  else if (typeof run.partner !== 'string' || !(PARTNERS[run.partner] || run.team.some((m) => m.partner === run.partner))) return null;
   run.streak = int(run.streak);
   run.wins = int(run.wins, FACILITIES[run.facility].round);
   run.level = run.facility === 'factory' && run.level === 100 ? 100 : LEVEL_CAP;
@@ -155,6 +158,7 @@ function cleanTowerStats(raw, best, print) {
   const src = isObj(raw) ? raw : {};
   const partnerBy = {};
   for (const id of PARTNER_IDS) partnerBy[id] = int(src.partnerBy?.[id]);
+  for (const [id, n] of Object.entries(isObj(src.partnerBy) ? src.partnerBy : {})) if (/^[a-z]{2,16}$/.test(id) && int(n)) partnerBy[id] = int(n);
   const used = Object.fromEntries(Object.entries(isObj(src.used) ? src.used : {})
     .filter(([key, n]) => /^[\w-]{1,24}$/.test(key) && int(n)).slice(0, USED_LIMIT).map(([key, n]) => [key, int(n)]));
   return {
@@ -312,7 +316,7 @@ export function partnerTeam(db, data, id, mine, uid, rng = Math.random) {
     const item = items.has(s.item) ? PARTNER_ITEMS.find((slug) => !items.has(slug) && !sets.some((o) => o.item === slug)) : s.item;
     items.add(item);
     const mon = buildSetMon(db, { ...s, item }, LEVEL_CAP, 31, rng);
-    return Object.assign(mon, { uid: `${uid}${i}`, partner: id, nickname: `${PARTNERS[id].nameKo}의 ${speciesOf(db, s.key).nameKo}` });
+    return Object.assign(mon, { uid: `${uid}${i}`, partner: id, nickname: `${partnersOf(data)[id].nameKo}의 ${speciesOf(db, s.key).nameKo}` });
   });
 }
 const PARTNER_ITEMS = ['expert-belt', 'lum-berry', 'quick-claw', 'shell-bell', 'silk-scarf'];
@@ -324,7 +328,7 @@ export function startRun(db, data, rs, { facility, picks = [], level = LEVEL_CAP
   if (f.run && f.run.phase !== 'over') return fail('이미 진행 중인 도전이 있어요.');
   const def = FACILITIES[facility];
   if (!def) return fail('없는 시설이에요.');
-  if (partner && (facility !== 'tower' || !PARTNERS[partner])) return fail('함께할 파트너를 골라 주세요.');
+  if (partner && (facility !== 'tower' || !partnersOf(data)[partner])) return fail('함께할 파트너를 골라 주세요.');
   const lv = facility === 'factory' && level === 100 ? 100 : LEVEL_CAP;
   let team = [];
   if (facility !== 'factory') {
@@ -829,7 +833,7 @@ function advance(f, run, { won = false } = {}) {
     const kind = run.partner ? 'partner' : 'single';
     t[`${kind}Wins`] += 1;
     t[`${kind}Best`] = Math.max(t[`${kind}Best`], run.streak);
-    if (run.partner) t.partnerBy[run.partner] += 1;
+    if (run.partner) t.partnerBy[run.partner] = (t.partnerBy[run.partner] || 0) + 1;
     if (brain) t.brainWins += 1;
     // Also right after a developer jump: nobody has fewer wins than the best streak.
     t.singleWins = Math.max(t.singleWins, f.best.tower);
@@ -967,16 +971,20 @@ export const BP_SHOP = Object.freeze([
   ['lansat-berry', 32], ['starf-berry', 32], ['soul-dew', 48],
 ]);
 
-export function buyWithBp(db, rs, slug) {
+/** The shelf of a region: everything above and what only it has (`data.extraShop`, the machines there are `tm-<move>`). */
+export const bpShop = (data) => [...BP_SHOP, ...(data?.extraShop || [])];
+
+export function buyWithBp(db, rs, slug, data = null) {
   const f = box(rs);
-  const price = BP_SHOP.find(([s]) => s === slug)?.[1];
-  if (!price || !db.items[slug]) return fail('교환할 수 없는 도구예요.');
+  const price = bpShop(data).find(([s]) => s === slug)?.[1];
+  const move = slug.startsWith('tm-') ? db.moves[slug.slice(3)] : null;
+  if (!price || !(db.items[slug] || move)) return fail('교환할 수 없는 도구예요.');
   if (f.bp < price) return fail('BP가 부족해요.');
   if (!isObj(rs.bag)) rs.bag = {};
   if ((rs.bag[slug] || 0) >= 999) return fail('더 이상 담을 수 없어요.');
   f.bp -= price;
   rs.bag[slug] = (rs.bag[slug] || 0) + 1;
-  return { ok: true, price, nameKo: itemKo(db, slug) };
+  return { ok: true, price, nameKo: move ? `기술머신 ${move.nameKo}` : itemKo(db, slug) };
 }
 
 const parents = new WeakMap();

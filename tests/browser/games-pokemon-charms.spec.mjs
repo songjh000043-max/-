@@ -43,11 +43,11 @@ const SINNOH = db.pokedex.sinnohOrder.map(String);
 
 /* ------------------------------------------------------------------ 포켓러스 */
 
-test('포켓러스: 배틀 뒤 65536번에 3번, 며칠 가는지는 병의 종류가 정한다', () => {
-  expect(V.POKERUS_ODDS * 65536).toBe(3);
+test('포켓러스: 배틀 뒤 256번에 한 번, 며칠 가는지는 병의 종류가 정한다', () => {
+  expect(V.POKERUS_ODDS).toBe(1 / 256);
   const rs = start({ party: [mon(), mon('387')] });
-  expect(V.catchPokerus(rs, () => 3 / 65536)).toBe(null);
-  expect(V.catchPokerus(rs, rolls(2.9 / 65536, 0.9, 0.5, 0.5))).toBe(rs.party[1]);
+  expect(V.catchPokerus(rs, () => 1 / 256)).toBe(null);
+  expect(V.catchPokerus(rs, rolls(0.9 / 256, 0.9, 0.5, 0.5))).toBe(rs.party[1]);
   expect([V.hasPokerus(rs.party[0]), V.isContagious(rs.party[1])]).toEqual([false, true]);
   // Had it once: never again, nor an egg.
   const had = rs.party[1].pokerus;

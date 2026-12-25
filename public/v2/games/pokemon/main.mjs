@@ -99,6 +99,7 @@ import {
   exploreHintKo,
   isLegendSpecies,
   leadLock,
+  settleRuleStages,
 } from './engine/story.mjs';
 import {
   assetOf, canEnterRegion, configOf, firstRegionId, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
@@ -138,6 +139,13 @@ import { createFindsFeature } from './ui/finds.mjs';
 import { createGameCornerFeature } from './ui/game_corner.mjs';
 import { createPeopleFeature } from './ui/people.mjs';
 import { createPoffinFeature } from './ui/poffin.mjs';
+import { createTownServicesFeature } from './ui/town_services.mjs';
+import { createRocketTrapFeature } from './ui/rocket_trap.mjs';
+import { createBugContestFeature } from './ui/bug_contest.mjs';
+import { createAlphRuinsFeature } from './ui/alph_ruins.mjs';
+import { createApricornFeature } from './ui/apricorn.mjs';
+import { createFieldToolsFeature } from './ui/field_tools.mjs';
+import { createPokeathlonFeature } from './ui/pokeathlon.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
@@ -183,7 +191,9 @@ const FEATURES = [
   ['wild', createWildFeature], ['radar', createRadarFeature], ['safari', createSafariFeature], ['honey', createHoneyFeature],
   ['underground', createUndergroundFeature], ['frontier', createFrontierFeature], ['battlezone', createBattlezoneFeature],
   ['battleground', createBattlegroundFeature], ['resort', createResortFeature], ['amity', createAmityFeature], ['berries', createBerriesFeature],
-  ['finds', createFindsFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
+  ['finds', createFindsFeature], ['townServices', createTownServicesFeature], ['rocketTrap', createRocketTrapFeature], ['bugContest', createBugContestFeature],
+  ['alphRuins', createAlphRuinsFeature], ['apricorn', createApricornFeature], ['fieldTools', createFieldToolsFeature],
+  ['pokeathlon', createPokeathlonFeature], ['rematch', createBattlegroundFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
 ];
 
 /**
@@ -220,6 +230,7 @@ const SPEED_ON_MSG = '스피드 모드를 켰어요. 이제 배틀은 결과만 
 const SPEED_STORY_HOLD = Object.freeze({
   story: '이야기를 읽으면 이어서 싸워요',
   visit: '갈 곳을 고르면 이어서 싸워요',
+  errand: '여기서 할 일을 마치면 이어서 싸워요',
   need_starter: '파트너 포켓몬을 골라 주세요',
   need_answer: '{professor}의 질문에 답해 주세요',
 });
@@ -2372,6 +2383,8 @@ export async function mount(host, api) {
     rs.activeBattle = null;
     battleSubView = 'root';
     feature.afterBattle?.(res.outcome, battle, res);
+    const settled = settleRuleStages(db, rs, world());
+    if (settled) showUnlockedToasts(settled);
     tickDaycare(rs, battle.turn || 1);
     tickFeatures(battle.turn || 1);
     await persist();
@@ -3098,6 +3111,11 @@ export async function mount(host, api) {
               features.find((f) => f.kind === 'poffin')?.open('poffin_case');
               return;
             }
+            if (slug === 'apricorn-box') {
+              closeModal();
+              features.find((f) => f.kind === 'apricorn')?.open('apricorn_box');
+              return;
+            }
             if (slug === POKE_RADAR) {
               closeModal();
               features.find((f) => f.kind === 'radar')?.open();
@@ -3403,6 +3421,7 @@ export async function mount(host, api) {
     /** Re-opens a modal only while it is still the one on screen (`reopenIfOpen`). */
     reopenIfOpen,
     openMenu,
+    openFacility: (id) => handleOpenFacility(id),
     updateHeader,
     renderCurrentView,
     renderControls: renderControlsForCurrent,

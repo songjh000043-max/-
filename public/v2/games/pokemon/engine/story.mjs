@@ -10,7 +10,8 @@ import { collectTrainerFinds, dropDowsingElsewhere, pickUpPassed, rollHiddenFind
 import { claimStageGifts, leaveDistortion, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
-import { safariRunning } from './safari.mjs';
+import { contestRunning } from './bug_contest.mjs';
+import { safariPlace, safariRunning } from './safari.mjs';
 import {
   arceusLock,
   applyEvoItem,
@@ -39,8 +40,8 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
-import { isBeaten, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
-import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, professorKo, regionOf, roamOf, textOf } from './region.mjs';
+import { isBeaten, isLeagueStronger, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, playerArt, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
 import { shakeAny } from './headbutt.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
 import { chosenSpot, drawWild, wildPool, wildSpots } from './wild.mjs';
@@ -173,10 +174,19 @@ const isCaught = (rs, key) => Array.isArray(rs?.pokedexCaught) && rs.pokedexCaug
  */
 export const mustCatch = (stage, rs) => Boolean(stage?.wildBoss?.untilCaught
   || (stage?.wildBoss?.returns && rs?.championCleared && isCompleted(rs, stage.id)));
+/**
+ * The one of this stage was caught. One that is always in its other colour (`wildBoss.shiny`) is not any catch of its species:
+ * it is written down by its place (`rs.giftsClaimed`, 'boss:<stage>').
+ */
+const isBossCaught = (stage, rs) => (stage.wildBoss.shiny === true ? Boolean(rs?.giftsClaimed?.includes(`boss:${stage.id}`)) : isCaught(rs, stage.wildBoss.key));
+function noteBossCaught(stage, rs, last) {
+  if (stage.wildBoss?.shiny !== true || last?.kind !== 'wildBoss' || last.outcome !== 'caught' || isBossCaught(stage, rs)) return;
+  rs.giftsClaimed = [...(rs.giftsClaimed || []), `boss:${stage.id}`];
+}
 function isWildBossWaiting(stage, rs, prog) {
   const wb = stage?.wildBoss;
   if (!wb) return false;
-  if (mustCatch(stage, rs) && isCompleted(rs, stage.id)) return !isCaught(rs, wb.key);
+  if (mustCatch(stage, rs) && isCompleted(rs, stage.id)) return !isBossCaught(stage, rs);
   return !prog.wildBossDone;
 }
 
@@ -331,11 +341,11 @@ function passLines(stage, prog, rs) {
 
 /**
  * Writes down what the answer on screen decides (`choices[].set: { path, value }`), before the story goes on. Only what the region
- * allows, and only once: a second answer changes nothing. Returns true when something was written.
+ * allows, and only once: a second answer changes nothing. A wrong answer (`retry`) counts too when it has something to write. Returns true when something was written.
  */
 export function settleChoice(db, rs, choice) {
   const { path, value } = choice?.set || {};
-  if (!rs || choice.back || choice.retry) return false;
+  if (!rs || choice.back) return false;
   return Boolean(path && ownOf(db).choices?.[path]?.(rs, value));
 }
 
@@ -436,6 +446,22 @@ function sceneBefore(stage, regionState, next) {
   return id && scenePhase(stage, ensureStageProgress(regionState), id, regionState);
 }
 
+/** `clearRule` of a stage: a rule of the region (region_<id>.mjs) that has to hold before the stage counts as done. */
+const ruleOpen = (db, rs, stage) => Boolean(stage?.clearRule) && !isCompleted(rs, stage.id) && rs.devMode !== true && !regionRule(db, rs, stage.clearRule);
+
+/** Finishes the stages whose `clearRule` has come true since their lines were read, wherever the player is now. What they hand out, or null. */
+export function settleRuleStages(db, rs, world = null) {
+  let unlocked = null;
+  for (const stage of (db.story?.stages || []).filter((s) => s.clearRule && !isCompleted(rs, s.id) && !ruleOpen(db, rs, s))) {
+    const prog = rs.stageId === stage.id ? rs.stageProgress : rs.stageProgressMemo?.[stage.id];
+    if (!prog || (prog.dialogueIdx || 0) < (stage.dialogues || []).length) continue;
+    ({ unlocked } = finalizeStage(db, rs, stage, { stay: true, world }));
+    if (rs.stageId !== stage.id) delete rs.stageProgressMemo[stage.id];
+  }
+  return unlocked;
+}
+
+/** `waiting`: the lines are read, but the `clearRule` of the stage does not hold yet. The place stays open like a town. */
 export function getStageProgressSummary(db, regionState) {
   syncRivalName(db, regionState);
   const stage = getStage(db, regionState?.stageId, regionState);
@@ -469,7 +495,8 @@ export function getStageProgressSummary(db, regionState) {
   passLines(stage, prog, regionState);
   const after = prog.afterScene && scenePhase(stage, prog, prog.afterScene, regionState);
   if (after) return { ...common, ...after };
-  const now = summarizePhase(stage, regionState, road);
+  let now = summarizePhase(stage, regionState, road);
+  if (now.phase === 'complete' && ruleOpen(db, regionState, stage)) now = { phase: 'town', labelKo: stage.nameKo, current: 0, total: 1, waiting: true };
   return { ...common, ...now, ...sceneBefore(stage, regionState, now) };
 }
 
@@ -848,6 +875,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   const rng = typeof opts?.rng === 'function' ? opts.rng : Math.random;
   const prog = ensureStageProgress(regionState);
   const last = takeLastBattle(regionState, stage.id);
+  noteBossCaught(stage, regionState, last);
   let before = getStageProgressSummary(db, regionState);
   // The battle is already fought (a save from before these scenes): what was left to say before it is dropped.
   if (last && !last.rematch && ['trainer', 'boss', 'wildBoss'].includes(last.kind) && before.scene) {
@@ -959,6 +987,8 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     action = 'afterDialogue';
   } else if (before.phase === 'visit') {
     return { ok: false, reason: '갈 곳을 골라 주세요.', summary: before };
+  } else if (before.waiting) {
+    return { ok: false, reason: `${stage.goalKo}.`, summary: before };
   } else if (before.phase === 'town' || before.phase === 'complete') {
     if (road && isCompleted(regionState, stage.id)) {
       // "Next" on a cleared road = walking through its story gate.
@@ -1211,10 +1241,10 @@ const STORY_NAME_RE = new RegExp('\\{(player|assistant|starter|rivalStarter|riva
 
 export function resolveStorySprite(sprite, regionState) {
   if (sprite === '{playerSprite}') {
-    return isFemalePlayer(regionState) ? 'trainers/player_female_front.png' : 'trainers/player_male_front.png';
+    return playerArt(null, isFemalePlayer(regionState) ? 'female' : 'male');
   }
   if (sprite === '{assistantSprite}') {
-    return isFemalePlayer(regionState) ? 'trainers/lucas_pt.png' : 'trainers/dawn_pt.png';
+    return playerArt(null, isFemalePlayer(regionState) ? 'female' : 'male', 'partner');
   }
   return sprite;
 }
@@ -1493,7 +1523,9 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
     else {
       rs.leagueRun = null;
       addBagItem(rs, LEAGUE_PRIZE, 1);
-      res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }] };
+      ownOf(db).onLeagueWin?.(rs, { champion: battle.enemyTrainer.id, stronger: isLeagueStronger(rs, db) });
+      const settled = settleRuleStages(db, rs, opts.world) || emptyUnlocked(); // a stage that waited for this win
+      res.unlocked = { ...settled, hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }, ...settled.rewards] };
     }
   } else if (meet.daily) {
     recordDailyWin(rs, meet.daily);
@@ -1579,10 +1611,13 @@ export function canTravelTo(regionState, flyId, mapInfo) {
   );
 }
 
-const SAFARI_HOLD = '사파리 게임 중이에요. 먼저 대습초원에서 퇴장해 주세요.';
+/** Why nobody leaves by air or rumour now: an outing with a clock and balls of its own is still on. '' = free to go. */
+const outingHoldKo = (db, rs) => (safariRunning(rs) ? `사파리 게임 중이에요. 먼저 ${safariPlace(db)}에서 퇴장해 주세요.`
+  : contestRunning(rs) ? '곤충채집 대회 중이에요. 먼저 대회를 끝내거나 기권해 주세요.' : '');
 
 export function flyTo(db, regionState, flyId, mapInfo) {
-  if (safariRunning(regionState)) return { ok: false, reason: SAFARI_HOLD };
+  const hold = outingHoldKo(db, regionState);
+  if (hold) return { ok: false, reason: hold };
   if (regionState?.leagueRun) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
   if (regionState?.devMode === true && mapInfo) {
     const entry = getDevFlyLocation(mapInfo, flyId);
@@ -1941,7 +1976,7 @@ export function completeHallOfFame(db, regionState) {
     playerName: regionState.playerName || '트레이너',
     badges: Array.isArray(regionState.badges) ? regionState.badges.length : 0,
     battlesWon: regionState.battlesWon || 0,
-    party: (regionState.party || []).map((m) => ({
+    party: (regionState.party || []).filter((m) => !m.isEgg).map((m) => ({ // an Egg fought in no battle and has no species to show yet
       uid: m.uid,
       key: m.key,
       nickname: m.nickname,
@@ -1963,8 +1998,8 @@ export function completeHallOfFame(db, regionState) {
 export function isStageCleared(db, regionState, stageId) {
   if (isCompleted(regionState, stageId)) return true;
   if (regionState?.stageId !== stageId) return false;
-  const { phase } = getStageProgressSummary(db, regionState);
-  return phase === 'town' || phase === 'complete';
+  const { phase, waiting } = getStageProgressSummary(db, regionState);
+  return !waiting && (phase === 'town' || phase === 'complete');
 }
 
 /**
@@ -2299,8 +2334,8 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   const stage = getStage(db, from);
   let unlocked = emptyUnlocked();
   let completedStageId = null;
-  const { phase } = getStageProgressSummary(db, rs);
-  if (!flown && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
+  const { phase, waiting } = getStageProgressSummary(db, rs);
+  if (!flown && !waiting && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
     unlocked = finalizeStage(db, rs, stage, { stay: true, world }).unlocked;
     completedStageId = from;
   }
@@ -2372,7 +2407,7 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
     const base = { stageId: lead.stageId, mapId: lead.mapId, titleKo: lead.titleKo, kind: lead.kind, hintKo: lead.hintKo, lockReasonKo: '' };
     const finished = lead.doneItem
       ? rs.bag?.[lead.doneItem] > 0 || isCompleted(rs, lead.doneStage)
-      : isCompleted(rs, stage.id) && !(mustCatch(stage, rs) && !isCaught(rs, stage.wildBoss.key));
+      : isCompleted(rs, stage.id) && !(mustCatch(stage, rs) && !isBossCaught(stage, rs));
     if (finished) {
       if (!roamOf(db) && roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
       continue;
@@ -2402,7 +2437,8 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   const rs = regionState;
   if (!rs) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
-  if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
+  const hold = outingHoldKo(db, rs);
+  if (hold) return { ok: false, reason: hold };
   if (rs.leagueRun) return { ok: false, reason: '포켓몬리그 도전 중에는 이동할 수 없어요.' };
   if (!rs.championCleared && devMode !== true && rs.devMode !== true) return { ok: false, reason: '챔피언이 된 뒤에 갈 수 있어요.' };
   const lead = getLegendLeads(db, world, rs, devMode).find((l) => l.stageId === stageId);
@@ -2457,7 +2493,8 @@ export function travelToVisitedStage(db, world, regionState, stageId, devMode = 
   const target = getStage(db, stageId);
   if (!rs || !target) return { ok: false, reason: '없는 곳이에요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 이동할 수 없어요.' };
-  if (safariRunning(rs)) return { ok: false, reason: SAFARI_HOLD };
+  const hold = outingHoldKo(db, rs);
+  if (hold) return { ok: false, reason: hold };
   if (devMode !== true && rs.devMode !== true && !isStageVisited(rs, stageId)) {
     return { ok: false, reason: '아직 가 보지 않은 곳이에요.' };
   }

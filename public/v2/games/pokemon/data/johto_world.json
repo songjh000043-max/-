@@ -238,8 +238,7 @@
     "flower",
     "bike",
     "bill",
-    "dojo",
-    "massage"
+    "dojo"
    ],
    "stageIds": [
     "jh04_goldenrod_city",
@@ -326,7 +325,7 @@
    "hasCenter": true,
    "facilities": [
     "center",
-    "move_tutor"
+    "move_tutor","move_deleter"
    ],
    "stageIds": [
     "jh09_blackthorn_city",
@@ -5515,7 +5514,9 @@
    "placeKo": "용의 굴",
    "giverKo": "장로",
    "stageId": "jh09_dragons_den",
-   "level": 15
+   "level": 15,
+   "moves": ["extreme-speed"],
+   "movesUnless": "johto.elderMiss"
   },
   {
    "id": "mareep_egg",

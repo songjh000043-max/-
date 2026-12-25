@@ -2,12 +2,16 @@
  * Great Marsh Safari Game (Platinum): six areas, a daily rare Pokémon in each, Safari Balls, bait and mud.
  * Pure ES module, no DOM. Chance and time come in as `rng` / `now`.
  * It sits in an import cycle with state.mjs, so state / battle imports are used inside functions only.
+ *
+ * The other kind of Safari Zone (`<region>_safari.json`, last part of this file) is made of areas the player lays out: six of twelve,
+ * no counted steps and no rare Pokémon of the day. A save that has such a zone carries `safari.layout`; one of the marsh never does.
  */
 import { shinyRolls } from './charms.mjs';
 import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
-import { configOf, hasHM, regionOf } from './region.mjs';
+import { configOf, dexOrderOf, hasFeature, hasHM, regionOf } from './region.mjs';
+import { FIRST } from './migrate.mjs';
 import { catchMon, seeMon } from './looks.mjs';
 import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
 
@@ -70,7 +74,8 @@ const partsOf = (rate) => DAY_PARTS.map((_, i) => i).filter((i) => rateAt(rate, 
  * Where each species lives, for the Pokédex: `[{ key, spot, zones, minLv, maxLv, rare, when?, national? }]` (`spot` '' = grass,
  * `when` = the `DAY_PARTS` indexes it comes out in, left out when that is always; `national` = only with the National Pokédex).
  */
-export function safariHabitats() {
+export function safariHabitats(db = null) {
+  if (hasSafariAreas(db)) return areaHabitats(db);
   const out = [];
   const add = (key, spot, zone, minLv, maxLv, rare = false, when = partsOf(1)) => {
     const row = out.find((r) => r.key === key && r.spot === spot && r.rare === rare && String(r.when || partsOf(1)) === String(when));
@@ -109,6 +114,7 @@ export function normalizeSafari(raw) {
     stageId: typeof r.stageId === 'string' ? r.stageId : null,
     /** Developer mode switch: balls and steps never run out. */
     unlimited: r.unlimited !== false,
+    ...normalizeAreas(r),
   };
 }
 
@@ -191,7 +197,7 @@ export function enterSafari(rs, { now = Date.now() } = {}) {
 export function safariOver(rs) {
   if (!rs?.safari?.active || safariUnlimited(rs)) return '';
   if (rs.safari.balls <= 0) return 'balls';
-  return rs.safari.steps <= 0 ? 'steps' : '';
+  return !hasLayout(rs) && rs.safari.steps <= 0 ? 'steps' : '';
 }
 
 /** Ends the game: the balls left are handed back. Returns what was caught this time. */
@@ -200,6 +206,7 @@ export function leaveSafari(rs) {
   const out = { caughtKeys: [...s.caughtKeys], ballsLeft: s.balls };
   Object.assign(s, { active: false, zone: 1, balls: 0, steps: 0, caughtKeys: [], stageId: null });
   if (rs.bag) delete rs.bag['safari-ball'];
+  if (hasLayout(rs)) countGame(s);
   return out;
 }
 
@@ -207,7 +214,7 @@ function takeStep(rs) {
   if (!safariRunning(rs)) return { ok: false, reason: '사파리 게임 중이 아니에요.' };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중이에요.' };
   if (safariOver(rs)) return { ok: false, reason: '사파리 게임이 끝났어요.' };
-  if (!safariUnlimited(rs)) rs.safari.steps -= 1;
+  if (!safariUnlimited(rs) && !hasLayout(rs)) rs.safari.steps -= 1;
   return { ok: true };
 }
 
@@ -225,8 +232,10 @@ export const safariSpots = (rs) => SAFARI_SPOTS.filter((s) => rs?.devMode === tr
 /** One step through the marsh: always meets a wild Pokémon of the area, in the grass or at a water `spot`. */
 export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot = '' } = {}) {
   if (spot && !safariSpots(rs).some((s) => s.id === spot)) return { ok: false, reason: '지금은 할 수 없어요.' };
+  if (hasLayout(rs) && !safariAreaAt(db, rs)) return { ok: false, reason: '사파리존을 준비하고 있어요.' };
   const res = takeStep(rs);
   if (!res.ok) return res;
+  if (hasLayout(rs)) return { ok: true, spot, mon: areaMon(db, rs, spot, rng) };
   syncSafariDay(rs, now);
   const { zone, dailyRareByZone } = rs.safari;
   let row = null;
@@ -245,8 +254,12 @@ export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot
   }
   const [key, , lo, hi] = row;
   const level = lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
-  return { ok: true, spot, mon: giveWildItem(db, createMon(db, key, level, { originRegion: regionOf(db).id, metLocation: safariPlace(db), metLevel: level, shinyRolls: shinyRolls(rs) }), rs) };
+  return { ok: true, spot, mon: safariMon(db, rs, key, level) };
 }
+
+const safariMon = (db, rs, key, level) => giveWildItem(db, createMon(db, key, level, {
+  originRegion: regionOf(db).id, metLocation: safariPlace(db), metLevel: level, shinyRolls: shinyRolls(rs),
+}), rs);
 
 /** Second-floor binoculars: three random areas and their rare Pokémon of the day. */
 export function useSafariScope(rs, { now = Date.now(), rng = Math.random } = {}) {
@@ -285,7 +298,7 @@ const emptySide = (team) => ({ team, activeIdx: 0, stages: {}, volatile: {}, scr
  * team entry only carries the name for the command prompt.
  */
 export function createSafariBattle(db, rs, mon, spot = '') {
-  const ground = spot ? 'water' : 'mud';
+  const ground = spot ? 'water' : (hasLayout(rs) && safariAreaAt(db, rs)?.ground) || 'mud';
   seeMon(db, rs, mon);
   const battle = {
     kind: 'wild',
@@ -370,6 +383,7 @@ export function stepSafariBattle(db, rs, battle, action, { rng = Math.random } =
       const storedIn = storeCaughtMon(rs, caughtMon);
       catchMon(db, rs, caughtMon);
       rs.safari.caughtKeys.push(caughtMon.key);
+      if (hasLayout(rs)) noteAreaCatch(rs, caughtMon.key);
       rs.battlesWon = (rs.battlesWon || 0) + 1;
       battle.outcome = 'caught';
       say({
@@ -392,4 +406,309 @@ export function stepSafariBattle(db, rs, battle, action, { rng = Math.random } =
     say({ type: 'ran', side: 'enemy', text: `야생 ${withJosa(mon.nickname, '은', '는')} 도망쳐 버렸다!` });
   }
   return finish(1);
+}
+
+/* ------------------------------------------------------------------ */
+/* A zone of areas: the data                                           */
+/* ------------------------------------------------------------------ */
+
+/** Turns until the owner calls with the next task (three hours in the original). */
+export const SAFARI_CALL_TURNS = 12;
+/** What the owner asks for: `[species, only counts when caught in this area]`, by `safari.quest`. */
+const TASKS = Object.freeze({ 0: ['74', ''], 2: ['27', 'desert'] });
+export const SAFARI_QUEST = Object.freeze({ first: 0, firstCall: 1, second: 2, secondCall: 3, done: 4 });
+const PACKS = 4;
+
+/** Areas by region id, once they were read. */
+const loadedAreas = new Map();
+const loads = new Map();
+
+/** Has this region a zone of areas? The marsh of the first region is written above; every other region brings `<region>_safari.json`. */
+export const hasSafariAreas = (db) => regionOf(db).id !== FIRST.region.id && hasFeature(db, 'safari');
+
+/** The data of the zone, or null: a marsh, or not read yet. */
+export const safariAreas = (db) => (hasSafariAreas(db) ? db?.safariAreas || loadedAreas.get(regionOf(db).id) || null : null);
+
+/** Hands the data over (whoever read it). */
+export function useSafariAreas(db, data) {
+  loadedAreas.set(regionOf(db).id, data);
+  return data;
+}
+
+/** Reads the areas of the region, once; a failed load is tried again next time. */
+export function loadSafariAreas(db) {
+  const { id } = regionOf(db);
+  const have = safariAreas(db);
+  if (have || !hasSafariAreas(db)) return Promise.resolve(have);
+  if (!loads.has(id)) {
+    loads.set(id, fetch(new URL(`../data/${configOf(db).safari?.zonesFile || `${id}_safari.json`}`, import.meta.url).href).then(async (res) => {
+      if (!res.ok) throw new Error(`데이터를 불러오지 못했어요: ${id}_safari.json`);
+      return useSafariAreas(db, await res.json());
+    }).finally(() => loads.delete(id)));
+  }
+  return loads.get(id);
+}
+
+export const areaById = (db, id) => safariAreas(db)?.areas.find((a) => a.id === id) || null;
+
+/* ------------------------------------------------------------------ */
+/* A zone of areas: the save                                           */
+/* ------------------------------------------------------------------ */
+
+const CELLS = 6;
+const BLOCK_CELLS = 30;
+const ID = /^[a-z0-9_-]+$/;
+const hasLayout = (rs) => Array.isArray(rs?.safari?.layout);
+
+/** The part of `safari` only a zone of areas has; nothing at all for the marsh. */
+function normalizeAreas(r) {
+  if (!Array.isArray(r.layout)) return null;
+  const ids = r.layout.map(String);
+  const quest = count(r.quest, SAFARI_QUEST.done);
+  const waiting = quest === SAFARI_QUEST.firstCall || quest === SAFARI_QUEST.secondCall;
+  const blocks = {};
+  for (const [area, b] of Object.entries(isObject(r.blocks) ? r.blocks : {})) {
+    if (!ID.test(area) || !Array.isArray(b?.cells)) continue;
+    const cells = Array.from({ length: BLOCK_CELLS }, (_, i) => (typeof b.cells[i] === 'string' && ID.test(b.cells[i]) ? b.cells[i] : null));
+    if (cells.some(Boolean)) blocks[area] = { cells };
+  }
+  return {
+    /** Areas on the six places (`윗줄 0 1 2 / 아랫줄 3 4 5`); an empty list is dealt anew by `prepareSafariAreas`. `zone` = place + 1. */
+    layout: ids.length === CELLS && new Set(ids).size === CELLS && ids.every((id) => ID.test(id)) ? ids : [],
+    blocks,
+    quest,
+    questTurns: waiting ? count(r.questTurns, SAFARI_CALL_TURNS) : 0,
+    /** Safari Games played to an end, and every species ever caught in one. */
+    games: count(r.games, 9999),
+    caughtEver: [...new Set((Array.isArray(r.caughtEver) ? r.caughtEver : []).map(String))],
+    /** Packs of blocks handed over so far. */
+    packs: quest === SAFARI_QUEST.done ? clamp(count(r.packs, PACKS), 1, PACKS) : 0,
+    /** The last step of `quest` the player heard about on the phone. */
+    told: count(r.told, SAFARI_QUEST.done),
+  };
+}
+
+/** Gives the save its zone: one of the ten layouts, dealt once. True when something was written. */
+export function prepareSafariAreas(db, rs, rng = Math.random) {
+  const data = safariAreas(db);
+  if (!data) return false;
+  const s = safariOf(rs);
+  const known = (id) => data.areas.some((a) => a.id === id);
+  if (hasLayout(rs) && s.layout.length === CELLS && s.layout.every(known)) return false;
+  const layout = [...data.layouts[Math.min(data.layouts.length - 1, Math.floor(rng() * data.layouts.length))]];
+  rs.safari = normalizeSafari({ ...s, layout });
+  return true;
+}
+
+/** The area the player is in, or the one on `zone` (1–6). */
+export const safariAreaAt = (db, rs, zone = rs?.safari?.zone) => (hasLayout(rs) ? areaById(db, rs.safari.layout[zone - 1]) : null);
+
+/** `enterSafari` of a zone of areas: in by the middle of the lower row, with the balls and as long as they last. */
+export function enterSafariAreas(db, rs, { now = Date.now(), rng = Math.random } = {}) {
+  const data = safariAreas(db);
+  if (!data) return { ok: false, reason: '사파리존을 준비하고 있어요. 잠시 뒤에 다시 들러 주세요.' };
+  prepareSafariAreas(db, rs, rng);
+  const res = enterSafari(rs, { now });
+  if (res.ok) Object.assign(rs.safari, { zone: data.rules.startCell + 1, steps: 0 });
+  return res;
+}
+
+/* ------------------------------------------------------------------ */
+/* A zone of areas: who lives there                                    */
+/* ------------------------------------------------------------------ */
+
+const blocksIn = (rs, areaId) => (rs?.safari?.blocks?.[areaId]?.cells || []).filter(Boolean);
+
+/** How many blocks of each kind stand in an area: `{ G, F, R, W, O }`. */
+export function countBlocks(db, rs, areaId) {
+  const data = safariAreas(db);
+  const out = Object.fromEntries((data?.kinds || []).map((k) => [k.id, 0]));
+  for (const id of blocksIn(rs, areaId)) {
+    const kind = data?.blocks.find((b) => b.id === id)?.kind;
+    if (kind) out[kind] += 1;
+  }
+  return out;
+}
+
+/** What raises the multiplier, as it stands now. */
+function deeds(db, rs) {
+  const caught = new Set((rs.pokedexCaught || []).map(String));
+  return {
+    badges: (rs.badges || []).length,
+    dex: dexOrderOf(db).filter((key) => caught.has(key)).length,
+    species: rs.safari?.caughtEver?.length || 0,
+    games: rs.safari?.games || 0,
+  };
+}
+
+/**
+ * How much a block counts, ×1 to ×7. The original raises it by the days an area has stood; here any one of the deeds of a row
+ * is enough, and it never falls. `{ mult, next: { mult, needs: [{ id, have, need }] } | null }`.
+ */
+export function safariMultiplier(db, rs) {
+  const rows = safariAreas(db)?.multipliers || [];
+  const now = deeds(db, rs);
+  const ways = (row) => ['badges', 'dex', 'species', 'games'].filter((id) => row[id] > 0);
+  const met = rows.filter((row) => !ways(row).length || ways(row).some((id) => now[id] >= row[id]));
+  const mult = Math.max(1, ...met.map((row) => row.mult));
+  const next = rows.find((row) => row.mult === mult + 1);
+  return { mult, next: next ? { mult: next.mult, needs: ways(next).map((id) => ({ id, have: Math.min(now[id], next[id]), need: next[id] })) } : null };
+}
+
+/** Points of the four kinds in an area: blocks × multiplier, 255 at most. */
+export function safariScores(db, rs, areaId) {
+  const max = safariAreas(db)?.rules.scoreMax ?? 255;
+  const { mult } = safariMultiplier(db, rs);
+  return Object.fromEntries(Object.entries(countBlocks(db, rs, areaId)).map(([kind, n]) => [kind, Math.min(max, n * mult)]));
+}
+
+/** The rows of `bonus` that the points of an area reach, in the order of the table. */
+const reached = (way, scores) => way.bonus.filter((b) => Object.entries(b.need).every(([kind, n]) => (scores[kind] || 0) >= n));
+
+/**
+ * The ten slots of an area, 10% each: `[{ key, lv }]`. Every reached bonus row takes one, from the first slot on.
+ * `method` = 'land' or an id of `SAFARI_SPOTS`; `part` = index of `DAY_PARTS`.
+ */
+export function buildAreaPool(area, method, part, scores = {}) {
+  const way = area.ways[method];
+  const slots = [...(way.slots[part] || way.slots[0])];
+  reached(way, scores).slice(0, slots.length).forEach((b, i) => { slots[i] = b.mons[part] || b.mons[0]; });
+  return slots;
+}
+
+function areaMon(db, rs, spot, rng) {
+  const area = safariAreaAt(db, rs);
+  const pool = buildAreaPool(area, spot || 'land', dayPartIndex(), safariScores(db, rs, area.id));
+  const { key, lv } = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+  return safariMon(db, rs, key, lv);
+}
+
+/** Species the blocks of an area have brought in, on land and water at any hour. */
+export function lured(db, rs, areaId) {
+  const area = areaById(db, areaId);
+  if (!area) return [];
+  const scores = safariScores(db, rs, areaId);
+  return [...new Set(Object.values(area.ways).flatMap((way) => reached(way, scores).flatMap((b) => b.mons.map((m) => m.key))))];
+}
+
+/** `safariHabitats` of the areas: `zones` holds one text, the names of its areas (`블록을 놓은 …` when it takes blocks). */
+function areaHabitats(db) {
+  const data = safariAreas(db);
+  if (!data) return [];
+  const rows = new Map();
+  const add = (key, spot, area, lv, part, lure) => {
+    const id = [key, spot, lure].join();
+    if (!rows.has(id)) rows.set(id, { key, spot, lure, areas: new Set(), parts: new Set(), minLv: lv, maxLv: lv });
+    const row = rows.get(id);
+    row.areas.add(area.nameKo);
+    row.parts.add(part);
+    Object.assign(row, { minLv: Math.min(row.minLv, lv), maxLv: Math.max(row.maxLv, lv) });
+  };
+  const all = partsOf(1);
+  for (const area of data.areas) {
+    for (const [method, way] of Object.entries(area.ways)) {
+      const spot = method === 'land' ? '' : method;
+      way.slots.forEach((slots, i) => slots.forEach((m) => (way.slots.length === 1 ? all : [i]).forEach((part) => add(m.key, spot, area, m.lv, part, false))));
+      way.bonus.forEach((b) => b.mons.forEach((m, i) => (b.mons.length === 1 ? all : [i]).forEach((part) => add(m.key, spot, area, m.lv, part, true))));
+    }
+  }
+  return [...rows.values()].map(({ key, spot, lure, areas, parts, minLv, maxLv }) => ({
+    key,
+    spot,
+    zones: [`${lure ? '블록을 놓은 ' : ''}${areas.size === data.areas.length ? '모든 ' : [...areas].join('·')}`],
+    minLv,
+    maxLv,
+    rare: false,
+    lure,
+    ...(parts.size < all.length && { when: [...parts].sort() }),
+  }));
+}
+
+/* ------------------------------------------------------------------ */
+/* A zone of areas: the owner's tasks, the areas, the blocks           */
+/* ------------------------------------------------------------------ */
+
+const atWork = (rs) => rs?.devMode === true;
+/** May the areas be changed (from the second task on)? */
+export const canLayOut = (rs) => hasLayout(rs) && (atWork(rs) || rs.safari.quest >= SAFARI_QUEST.second);
+/** May blocks be placed? */
+export const canPlaceBlocks = (rs) => hasLayout(rs) && (atWork(rs) || rs.safari.quest === SAFARI_QUEST.done);
+
+/** What the owner asks for now: `{ key, areaId }`, or null between two tasks and after them. */
+export function safariTask(rs) {
+  const task = hasLayout(rs) ? TASKS[rs.safari.quest] : null;
+  return task ? { key: task[0], areaId: task[1] } : null;
+}
+
+function noteAreaCatch(rs, key) {
+  const s = rs.safari;
+  const id = String(key);
+  if (!s.caughtEver.includes(id)) s.caughtEver.push(id);
+  const task = safariTask(rs);
+  if (!task || task.key !== id || (task.areaId && s.layout[s.zone - 1] !== task.areaId)) return;
+  s.quest += 1;
+  s.questTurns = SAFARI_CALL_TURNS;
+}
+
+/** A game has ended: it counts, and once blocks are open it brings the next six. */
+function countGame(s) {
+  s.games = Math.min(9999, s.games + 1);
+  if (s.quest === SAFARI_QUEST.done) s.packs = Math.min(PACKS, s.packs + 1);
+}
+
+/** The owner calls when he is ready: after the turns, and for the blocks not before the Hall of Fame. True when he just did. */
+export function refreshSafariQuest(rs) {
+  if (!hasLayout(rs)) return false;
+  const s = rs.safari;
+  const first = s.quest === SAFARI_QUEST.firstCall;
+  if (s.questTurns > 0 || !(first || (s.quest === SAFARI_QUEST.secondCall && rs.championCleared === true))) return false;
+  s.quest += 1;
+  if (s.quest === SAFARI_QUEST.done) s.packs = Math.max(1, s.packs);
+  return true;
+}
+
+/** `n` battle / study turns went by. `{ changed, called }`. */
+export function tickSafariQuest(rs, n = 1) {
+  if (!hasLayout(rs)) return { changed: false, called: false };
+  const s = rs.safari;
+  const before = s.questTurns;
+  s.questTurns = Math.max(0, before - Math.max(0, Math.floor(Number(n) || 0)));
+  const called = refreshSafariQuest(rs);
+  return { changed: called || s.questTurns !== before, called };
+}
+
+/** Puts an area on a place (0–5). One that already lies elsewhere changes places with it: an area exists only once. */
+export function setSafariArea(db, rs, cell, areaId) {
+  if (!canLayOut(rs)) return { ok: false, reason: '아직 에리어를 바꿀 수 없어요.' };
+  if (safariRunning(rs)) return { ok: false, reason: '사파리 게임 중에는 에리어를 바꿀 수 없어요.' };
+  const { layout } = rs.safari;
+  if (!Number.isInteger(cell) || cell < 0 || cell >= CELLS || !areaById(db, areaId)) return { ok: false, reason: '그런 에리어는 없어요.' };
+  if (layout[cell] === areaId) return { ok: false, reason: '이미 놓여 있는 에리어예요.' };
+  const from = layout.indexOf(areaId);
+  if (from >= 0) layout[from] = layout[cell];
+  layout[cell] = areaId;
+  return { ok: true, swapped: from >= 0 };
+}
+
+/** The blocks handed over so far. */
+export const ownedBlocks = (db, rs) => (canPlaceBlocks(rs) ? (safariAreas(db)?.blocks || []).filter((b) => atWork(rs) || b.pack <= rs.safari.packs) : []);
+
+/** Presses a square (0–29) of an area: an empty one takes `blockId`, one with a block is cleared. */
+export function pressBlockCell(db, rs, areaId, cell, blockId = null) {
+  if (!canPlaceBlocks(rs)) return { ok: false, reason: '아직 블록을 놓을 수 없어요.' };
+  if (!areaById(db, areaId) || !Number.isInteger(cell) || cell < 0 || cell >= BLOCK_CELLS) return { ok: false, reason: '그 자리에는 놓을 수 없어요.' };
+  const { blocks } = rs.safari;
+  const cells = blocks[areaId]?.cells || Array(BLOCK_CELLS).fill(null);
+  const old = cells[cell];
+  if (!old && !ownedBlocks(db, rs).some((b) => b.id === blockId)) return { ok: false, reason: '놓을 블록을 먼저 골라 주세요.' };
+  cells[cell] = old ? null : blockId;
+  if (cells.some(Boolean)) blocks[areaId] = { cells };
+  else delete blocks[areaId];
+  return { ok: true, placed: old ? null : blockId, taken: old };
+}
+
+export function clearBlocks(rs, areaId) {
+  if (!canPlaceBlocks(rs) || !rs.safari.blocks[areaId]) return false;
+  delete rs.safari.blocks[areaId];
+  return true;
 }

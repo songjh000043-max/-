@@ -12,7 +12,7 @@ import {
 } from './assets.mjs';
 import { timedScene } from '../engine/clock.mjs';
 import { lookOf } from '../engine/looks.mjs';
-import { regionOf } from '../engine/region.mjs';
+import { playerArt, regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
 import { cropTownMap, getTownMap, loadTownMap, locateOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
@@ -1972,7 +1972,7 @@ export function createStageUI(host, callbacks = {}) {
       townPlayer.style.top = spot.center.top;
       townPlayer.style.width = spot.headWidth;
       townPlayer.dataset.gender = gender;
-      setImgIfChanged(townHead, assetUrlFn(`ui/map/head_${gender}.png`));
+      setImgIfChanged(townHead, assetUrlFn(playerArt(null, gender, 'head')));
     };
     const cached = getTownMap();
     if (cached) {
@@ -2155,9 +2155,7 @@ export function createStageUI(host, callbacks = {}) {
     if (pMon && !battle?.showPlayerTrainer) {
       player = pSpecies ? getPokemonSprite(pSpecies, 'back', pShiny) : '';
     } else {
-      player = trainerSpriteFn((playerGender || playerGenderState) === 'female'
-        ? 'trainers/player_female_back.png'
-        : 'trainers/player_male_back.png');
+      player = trainerSpriteFn(playerArt(db, playerGender || playerGenderState, 'back'));
     }
     return { enemy, player };
   }
@@ -2223,9 +2221,7 @@ export function createStageUI(host, callbacks = {}) {
       playerSprite.classList.toggle('pk-faint', pHp <= 0);
     } else {
       playerSprite.classList.add('pk-is-trainer');
-      const backKey = (playerGender || playerGenderState) === 'female'
-        ? 'trainers/player_female_back.png'
-        : 'trainers/player_male_back.png';
+      const backKey = playerArt(db, playerGender || playerGenderState, 'back');
       const src = trainerSpriteFn(backKey);
       if (src !== lastPlayerSpriteSrc) {
         lastPlayerSpriteSrc = src;

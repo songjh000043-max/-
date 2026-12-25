@@ -4,7 +4,7 @@
  */
 import { countFinds, DOWSER, dowsingAt, dropDowsingElsewhere, hasDowser, inReach, lookAround } from '../engine/finds.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { configOf } from '../engine/region.mjs';
+import { configOf, playerArt } from '../engine/region.mjs';
 import { payPoints } from '../engine/points.mjs';
 import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { assetUrl } from './assets.mjs';
@@ -122,7 +122,7 @@ export function createFindsFeature(ctx) {
       name: ID,
       title: '도구 찾기',
       subtitle: here.nameKo,
-      who: [`trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, getPlayerName(rs)],
+      who: [playerArt(db, getPlayerGender(rs)), getPlayerName(rs)],
       money: false,
       coins: [points],
       onClose: () => { ctx.closeModal(); ctx.renderCurrentView({ instant: true }); },

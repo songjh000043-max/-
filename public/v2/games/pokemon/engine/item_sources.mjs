@@ -4,7 +4,7 @@
  */
 import { berryFieldLines } from './berries.mjs';
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
-import { BP_SHOP } from './frontier.mjs';
+import { bpShop } from './frontier.mjs';
 import { BONUS_HIDDEN_ITEMS } from './finds.mjs';
 import { gameCornerLines } from './game_corner.mjs';
 import { GRACIDEA } from './gifts.mjs';
@@ -99,7 +99,7 @@ function wildPlaces(db) {
     const rows = [...wildPool(p), ...swarms.flatMap((s) => s.pool), ...Object.values(radar).flat()];
     for (const e of rows) if (!(e.rate <= 0)) put(e.key, p.locationKo || p.nameKo);
   }
-  if (hasFeature(db, 'safari')) for (const { key } of safariHabitats()) put(key, safariPlace(db));
+  if (hasFeature(db, 'safari')) for (const { key } of safariHabitats(db)) put(key, safariPlace(db));
   if (hasFeature(db, 'resort')) for (const { key } of POND_TABLE) put(key, `${RESORT_PLACE} 연못`);
   if (honeyTrees(db).length) for (const key of [...HONEY_COMMON.map(([k]) => k), ...HONEY_RARE.map(([k]) => k), MUNCHLAX_KEY]) put(key, '달콤한꿀을 바른 나무');
   return at;
@@ -142,6 +142,49 @@ function addPickup(db, add) {
   table.rare.forEach((slug, i) => line(slug, i, 1));
 }
 
+const LATER = { league: '챔피언이 된 뒤부터', nationalDex: '전국도감을 받은 뒤부터' };
+const laterKo = (gate) => (gate ? LATER[gate] || '이야기를 더 진행한 뒤부터' : '');
+
+/** The shops of a region with a facilities file: store, underground passage, houses, prizes and the counters of the Pokéathlon Dome. */
+function addFacilities(db, add) {
+  const { departmentStore: store, undergroundPath: under, gameCorner, houses = [], apricorn, bugContest: contest, alphRuins: ruins } = db.facilities;
+  const line = (...parts) => parts.filter(Boolean).join(' · ');
+  const townKo = (id) => Object.values(db.world?.towns || {}).find((t) => t.id === id)?.nameKo || '';
+  const priceOf = (slug) => (slug.startsWith('tm-') ? TM_PRICE : db.items[slug]?.buyPrice);
+  for (const floor of store?.floors || []) for (const [part, gate] of [[floor, ''], [floor.later || {}, floor.later?.gate]]) {
+    for (const slug of [...(part.items || []), ...(part.tms || [])]) add(slug, line(`${store.placeKo} ${floor.id}`, laterKo(gate), won(priceOf(slug))));
+  }
+  if (under) {
+    for (const shop of [under.herb, under.tools]) for (const slug of shop.items) add(slug, line(`${under.placeKo} ${shop.nameKo}`, won(priceOf(slug))));
+    for (const slug of under.bargain.items) add(slug, line(`${under.placeKo} ${under.bargain.nameKo}`, '하루에 하나', won(Math.floor(priceOf(slug) * under.bargain.rate))));
+  }
+  for (const h of houses) {
+    for (const slug of h.items || []) add(slug, line(h.title, won(h.prices?.[slug] ?? priceOf(slug))));
+    if (h.gift) add(h.gift.slug, line(`${townKo(h.town)} ${h.label}에서 받아요`, laterKo(h.gift.gate)));
+  }
+  for (const p of gameCorner?.prizes || []) if (p.kind === 'item' && p.gate) add(p.slug, line('게임코너 경품', laterKo(p.gate), `${p.coins.toLocaleString('ko-KR')}코인`));
+  const ap = (n) => `${n.toLocaleString('ko-KR')}포인트`;
+  for (const r of db.pokeathlon?.shop || []) add(r.slug, line('포켓슬론돔 슬론숍', r.national ? LATER.nationalDex : '', ap(r.ap), r.daily ? `하루에 ${r.daily}개` : ''));
+  const trees = Object.values(apricorn?.trees || {}).flat();
+  for (const [color, ball] of Object.entries(apricorn?.balls || {})) {
+    const fruit = `${color}-apricorn`;
+    add(fruit, `규토리나무에서 따요 · ${few([...new Set(trees.filter((t) => t.color === fruit).map((t) => t.placeKo))], 3, '곳')}`);
+    add(ball, `${townKo(apricorn.town)} 강집에게 ${withJosa(itemNameKo(db, fruit), '을', '를')} 맡기면 만들어 줘요`);
+  }
+  if (contest) {
+    const { first, firstNational, second, third, rest } = contest.prizes;
+    add(contest.ball, `${contest.placeKo} 곤충채집 대회에 나가면 받아서 그 안에서만 써요`);
+    for (const slug of new Set([...first, ...firstNational])) add(slug, line(`${contest.placeKo} 곤충채집 대회 1등`, first.includes(slug) ? '' : LATER.nationalDex));
+    for (const [slug, rank] of [[second, '2등'], [third, '3등'], [rest, '참가상']]) add(slug, `${contest.placeKo} 곤충채집 대회 ${rank}`);
+  }
+  if (ruins) {
+    for (const room of ruins.rooms) for (const slug of room.items) add(slug, `${ruins.placeKo} ${room.nameKo} 석실의 숨은 방에 있어요`);
+    for (const f of ruins.fossils) add(f.item, `${ruins.placeKo}의 바위를 깨면 가끔 나와요`);
+    add(ruins.note, `${ruins.placeKo} 연구소에서 받아요`);
+  }
+  for (const r of db.pokeathlon?.vending || []) add(r.slug, line('포켓슬론돔 자동판매기', ap(r.ap)));
+}
+
 function buildIndex(db) {
   const lines = new Map();
   const add = (slug, line) => {
@@ -159,23 +202,24 @@ function buildIndex(db) {
   }
   add(MART_BONUS.gives, `프렌들리숍에서 ${withJosa(db.items[MART_BONUS.buys]?.nameKo, '을', '를')} ${MART_BONUS.per}개 살 때마다 1개를 덤으로 줘요`);
   for (const town of towns) for (const slug of town.mints || []) add(slug, `${town.nameKo} 프렌들리숍 · ${won(db.items[slug].buyPrice)}`);
-  if (townOf('dept_store')) {
+  if (db.facilities) addFacilities(db, add);
+  else if (townOf('dept_store')) {
     const store = configOf(db).departmentStore?.placeKo || '백화점';
     for (const [f] of deptFloors(db)) for (const slug of deptStock(db, f)) add(slug, [`${store} ${f}`, db.items[slug].afterChampion ? '챔피언이 된 뒤부터' : '', won(db.items[slug].buyPrice)].filter(Boolean).join(' · '));
     for (const slug of machineCatalog(db)) add(`tm-${slug}`, `${store} ${TM_FLOOR} · ${won(TM_PRICE)}`);
   }
-  if (townOf('herb')) for (const slug of HERB_STOCK) add(slug, `${townOf('herb')} 한방약 상점 · ${won(db.items[slug].buyPrice)}`);
+  if (townOf('herb') && !db.facilities) for (const slug of HERB_STOCK) add(slug, `${townOf('herb')} 한방약 상점 · ${won(db.items[slug].buyPrice)}`);
   if (townOf('flower')) {
     for (const slug of flowerStock(db)) add(slug, `${townOf('flower')} 플라워숍 · ${won(db.items[slug].buyPrice)}`);
     for (const slug of FREE_BERRIES) add(slug, `${townOf('flower')} 플라워숍의 오늘의 무료 열매`);
   }
   if (hasFeature(db, 'safari')) add('safari-ball', `${safariPlace(db)}에 들어가면 받아서 그 안에서만 써요`);
-  if (townOf('game_corner')) for (const [slug, line] of gameCornerLines()) add(slug, line);
+  if (townOf('game_corner')) for (const [slug, line] of gameCornerLines(db)) add(slug, line);
   if (hasFeature(db, 'honey')) add('honey', `꽃향기의 꽃밭 꿀 가게 · ${won(HONEY_PRICE)}`);
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
   addPickup(db, add);
   addWildHeld(db, add);
-  if (hasFeature(db, 'frontier')) for (const [slug, bp] of BP_SHOP) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
+  if (hasFeature(db, 'frontier')) for (const [slug, bp] of bpShop(db.frontier)) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
   add(LEAGUE_PRIZE, '챔피언이 된 뒤 포켓몬리그에 다시 도전해서 이기면 줘요');
 
   if (hasFeature(db, 'underground')) {

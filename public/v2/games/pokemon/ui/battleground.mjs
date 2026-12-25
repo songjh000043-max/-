@@ -1,11 +1,11 @@
-/** Survival Area: the Battleground café and the advanced move tutor; the two other shard tutors and Grandma Wilma's house (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
+/** Survival Area: the Battleground café and the advanced move tutor; the dojo of the Gym Leaders; the two other shard tutors and Grandma Wilma's house (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
 import * as B from '../engine/battleground.mjs';
 import { SPHERE_COLORS, SPHERE_NAMES, sphereTotal } from '../engine/underground.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { tutorPanel } from './frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { getTownForStage } from '../engine/story.mjs';
-import { createNotice, el, facilityPartyPicker, facilityShell, formatMoney, makeImg, monName, renderMoveLearnModal } from './menus.mjs';
+import { createNotice, el, facilityPartyPicker, facilityShell, formatMoney, getTypeKo, makeImg, monName, renderMoveLearnModal } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
 import { playLearn } from './pt_learn.mjs';
 
@@ -89,23 +89,27 @@ export function createBattlegroundFeature(ctx) {
     return loading;
   }
 
-  /** `id` = facility id; the window opens at once and fills in when its data is there. */
+  /** The name on the window: `[title, subtitle]`. */
+  const TITLES = { battleground: ['승부처', '톱 트레이너 카페'], dojo: ['격투도장', '체육관 관장과 재대결'] };
+
+  /** `id` = facility id; the window opens at once and fills in when its data is there (the dojo reads the region's own). */
   async function openWindow(id, keep = {}) {
+    const ready = () => data || id === 'dojo';
     const house = B.SHARD_HOUSES[id];
     ui = { id, tab: 'today', mon: -1, coin: house ? 'shard' : 'bp', talk: null, ...keep };
     const content = el('div', { className: 'pk-bg-body' });
     modal = facModal({
-      name: id, title: id === 'battleground' ? '승부처' : '기술가르침 집', subtitle: id === 'battleground' ? '톱 트레이너 카페' : house ? `${house.placeKo} · 조각과 교환` : '고급 기술',
+      name: id, title: TITLES[id]?.[0] || '기술가르침 집', subtitle: TITLES[id]?.[1] || (house ? `${house.placeKo} · 조각과 교환` : '고급 기술'),
       size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content],
     });
     modal.panel.classList.add('pk-bgw', 'pk-fr');
     modal.content = content;
     notice = createNotice(modal.panel);
     const mine = modal;
-    if (data) paint();
+    if (ready()) paint();
     else content.replaceChildren(el('div', { className: 'pk-empty', text: '불러오는 중이에요…' }));
     ctx.openModal(modal.backdrop);
-    if (data) return;
+    if (ready()) return;
     try {
       await loadData();
     } catch {
@@ -121,7 +125,7 @@ export function createBattlegroundFeature(ctx) {
     const { content } = modal;
     const focused = document.activeElement;
     if (focused && content.contains(focused)) focused.blur();
-    const nodes = ui.id === 'battleground' ? cafeView() : tutorView();
+    const nodes = { battleground: cafeView, dojo: dojoView }[ui.id]?.() || tutorView();
     keepScroll(content, () => content.replaceChildren(...nodes.filter(Boolean)));
   }
   const set = (next) => { ui = { ...ui, ...next }; paint(); };
@@ -199,15 +203,54 @@ export function createBattlegroundFeature(ctx) {
     ];
   }
 
+  /* ---------------- dojo ---------------- */
+
+  function dojoView() {
+    const rs = ctx.rs();
+    const devMode = ctx.devOn();
+    const lock = B.lockReason(rs, devMode);
+    if (lock) return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: `${lock}.` })];
+    if (B.syncDojo(rs)) ctx.persist();
+    const leaders = B.dojoLeaders(db, rs);
+    const talker = ui.talk && leaders.find((l) => l.id === ui.talk.id);
+    const beaten = leaders.filter((l) => l.wins > 0).length;
+    return [
+      talker ? el('div', { className: 'pk-card-sub pk-bg-talk', dataset: { bgTalk: ui.talk.won ? 'win' : 'lose' } }, [
+        makeImg(talker.trainer.sprite, '', { size: 56 }),
+        el('span', { className: 'pk-bg-text' }, [small(talker.trainer.nameKo), el('strong', { text: ui.talk.won ? talker.trainer.outro : '좋은 승부였어. 언제든 다시 도전해 줘!' }), ui.talk.note ? small(ui.talk.note) : null]),
+      ]) : el('p', { className: 'pk-bg-small', text: '전화번호를 받은 체육관 관장이 도장에 와서 기다려요. 한 사람과 하루 한 번 이길 수 있고, 져도 잃는 것은 없어요.' }),
+      B.canFight(rs) ? null : el('div', { className: 'pk-note', dataset: { bgTired: '1' }, text: '싸울 수 있는 포켓몬이 없어요. 포켓몬센터에서 쉬고 오세요.' }),
+      el('div', { className: 'pk-fr-title', dataset: { bgDojo: `${beaten}/${leaders.length}` }, text: `재대결에서 이긴 관장 ${beaten} / ${leaders.length}` }),
+      el('div', { className: 'pk-bg-list' }, leaders.map((l) => {
+        const closed = !l.phone && !devMode;
+        const done = l.today && !devMode;
+        const label = done ? '오늘은 이겼어요' : closed ? '전화번호가 없어요' : '승부한다';
+        return el('div', { className: `pk-bg-guest ${done || closed ? 'is-done' : ''}`, dataset: { bgGuest: l.id } }, [
+          makeImg(l.trainer.sprite, '', { size: 64 }),
+          el('span', { className: 'pk-bg-text' }, [
+            small(l.trainer.titleKo.split(' · ')[0]),
+            el('strong', { text: `${l.trainer.nameKo}${l.wins ? ` · ${l.wins}번 이김` : ''}` }),
+            el('span', { className: 'pk-bg-line', text: closed ? '체육관에서 이기면 전화번호를 받아요.' : done ? l.trainer.outro : l.trainer.intro }),
+            small(`${getTypeKo(db, l.type)} · Lv.${Math.min(...l.levels)}~${Math.max(...l.levels)} ${l.levels.length}마리 · 상금\u00a0${formatMoney(l.prize)}`),
+          ]),
+          btn(label, () => fight(l.id), {
+            primary: !done && !closed, disabled: Boolean(B.dojoBlock(db, rs, l.id, { devMode })), data: { bgFight: l.id }, label: `${l.trainer.nameKo} ${label}`,
+          }),
+        ]);
+      })),
+    ];
+  }
+
   async function fight(id) {
     const rs = ctx.rs();
     if (ctx.isBusy() || rs.activeBattle) return;
-    const reason = B.challengeBlock(rs, id, { devMode: ctx.devOn() });
+    const dojo = ui.id === 'dojo';
+    const reason = dojo ? B.dojoBlock(db, rs, id, { devMode: ctx.devOn() }) : B.challengeBlock(rs, id, { devMode: ctx.devOn() });
     if (reason) {
       notice(`${reason}.`, true);
       return;
     }
-    const opts = B.battleOptions(db, data, rs, id);
+    const opts = dojo ? B.dojoOptions(db, rs, id) : B.battleOptions(db, data, rs, id);
     ctx.closeModal();
     // A gym-leader class battle: main.mjs shows the VS cut-in after the trainer's line.
     await ctx.startBattle(opts, { word: opts.enemyTrainer.intro });
@@ -296,25 +339,35 @@ export function createBattlegroundFeature(ctx) {
 
   return {
     kind: B.BATTLEGROUND_KIND,
-    facilities: ['battleground', 'survival_tutor', 'shard_tutor_212', 'shard_tutor_snowpoint', 'wilma'],
+    facilities: ['battleground', 'survival_tutor', 'shard_tutor_212', 'shard_tutor_snowpoint', 'wilma', 'dojo'],
     ownsLoss: true,
     quick(rs) {
       const w = ctx.world();
       const town = rs.currentFlyId ? Object.values(w.towns).find((t) => t.mapId === rs.currentFlyId) : getTownForStage(w, rs.stageId);
       const house = TOWN_HOUSES[town?.id] || (rs.currentFlyId ? null : ROAD_HOUSES[rs.stageId]);
-      return house ? [house] : [];
+      const rows = house ? [house] : [];
+      if (town?.facilities?.includes('dojo')) rows.push({ id: 'dojo', label: '격투도장', sub: '관장 재대결' });
+      return rows;
     },
     open: (id) => { if (id === 'wilma') openWilma(); else openWindow(id); },
     afterBattle: (outcome, battle) => {
       const rested = !B.canFight(ctx.rs());
+      if (battle.special.dojo) {
+        const { first, all } = B.finishDojo(db, ctx.rs(), battle, outcome);
+        ui.talk = {
+          id: battle.special.trainerId, won: outcome === 'win',
+          note: all ? '관장 여덟 명을 모두 다시 이겼어요!' : first ? '이 관장과의 재대결에서 처음 이겼어요!' : rested ? '도장에서 쉬어 포켓몬이 모두 건강해졌어요.' : '',
+        };
+        return;
+      }
       const { first, trophy } = B.finishBattle(ctx.rs(), battle, outcome);
       const note = trophy ? '열세 명을 모두 이겨 올클리어 트로피를 받았어요!' : first ? '도장판에 새 도장을 찍었어요!'
         : rested ? '카페에서 쉬어 포켓몬이 모두 건강해졌어요.' : '';
       ui.talk = { id: battle.special.trainerId, won: outcome === 'win', note };
     },
-    resumeView: () => {
+    resumeView: (outcome, battle) => {
       ctx.renderCurrentView({ instant: true });
-      openWindow('battleground', { talk: ui.talk });
+      openWindow(battle?.special?.dojo ? 'dojo' : 'battleground', { talk: ui.talk });
       return true;
     },
   };

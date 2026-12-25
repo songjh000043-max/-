@@ -2,7 +2,7 @@
 // Picture, crop and geometry come from data/<region>_map_info.json (`loadMapInfo`).
 // Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
 
-import { assetOf, configOf, loadMapInfo, regionOf, textOf } from '../engine/region.mjs';
+import { assetOf, configOf, loadMapInfo, playerArt, regionOf, textOf } from '../engine/region.mjs';
 import { createLockSvg } from './assets.mjs';
 import { scrollChildIntoView } from './menu_kit.mjs';
 import { fallbackFlyKey } from './pt_fly.mjs';
@@ -484,7 +484,7 @@ export function createTownMapView({
     if (!entry) return;
     const [x, y] = centerOf(entry);
     const gender = playerGender === 'female' ? 'female' : 'male';
-    const src = new URL(assetOf(db, gender === 'female' ? 'headFemale' : 'headMale') ?? `ui/map/head_${gender}.png`, ASSETS_BASE).href;
+    const src = new URL(playerArt(db, gender, 'head'), ASSETS_BASE).href;
     if (headImg.src !== src) headImg.src = src;
     playerEl.dataset.pkMapPlayer = entry.id;
     playerEl.dataset.gender = gender;

@@ -186,7 +186,7 @@ test('화면: 그림 주소가 모두 맞고, 287장이 오류 없이 풀린다'
 });
 
 test('자료와 그림: 새 종 26·승격 3의 앞·뒤·이로치·상자, 새 도구 33개의 아이콘이 모두 있고 화면에서 열린다', async ({ page }) => {
-  expect(json('regions').find((r) => r.id === 'johto').playable).toBe(false);
+  expect(json('regions').find((r) => r.id === 'johto').playable).toBe(true);
   const { species } = json('pokedex');
   const items = json('items');
   const mons = [...SPECIES, ...RAISED];

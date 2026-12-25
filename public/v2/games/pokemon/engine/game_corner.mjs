@@ -267,8 +267,14 @@ const heldOf = (rs, slug) => Number(rs?.bag?.[slug]) || 0;
 /** How many of a prize the coins and the Bag allow. */
 export const prizeMax = (rs, slug, price) => Math.max(0, Math.min(Math.floor(coinsOf(rs) / price), MACHINE_MAX - heldOf(rs, slug)));
 
-export function buyPrize(rs, slug, qty = 1) {
-  const price = PRIZES.find(([s]) => s === slug)?.[1];
+/** The exchange of this region: its own list (`db.facilities.gameCorner.prizes`, without the Pokémon and what comes later), or that of Platinum. */
+export function prizesOf(db) {
+  const own = db?.facilities?.gameCorner?.prizes;
+  return own ? own.filter((p) => p.kind === 'item' && !p.gate).map((p) => [p.slug, p.coins]) : PRIZES;
+}
+
+export function buyPrize(rs, slug, qty = 1, db = null) {
+  const price = prizesOf(db).find(([s]) => s === slug)?.[1];
   if (!price) return { ok: false, reason: '경품에 없는 도구예요.' };
   if (!Number.isInteger(qty) || qty < 1) return { ok: false, reason: '바꿀 개수를 정해 주세요.' };
   if (!hasCoinCase(rs)) return { ok: false, reason: '코인케이스가 없어요.' };
@@ -280,9 +286,9 @@ export function buyPrize(rs, slug, qty = 1) {
 }
 
 /** `[slug, line]` of everything the Game Corner hands out (item dex). */
-export function gameCornerLines() {
+export function gameCornerLines(db = null) {
   return [
-    ...PRIZES.map(([slug, price]) => [slug, `게임코너 경품 · ${price.toLocaleString('ko-KR')}코인`]),
+    ...prizesOf(db).map(([slug, price]) => [slug, `게임코너 경품 · ${price.toLocaleString('ko-KR')}코인`]),
     [KEEPSAKE, `게임코너에서 찌리리공 뒤집기를 Lv.${KEEPSAKE_LEVEL} 이상에서 클리어하면 한 번 줘요`],
   ];
 }

@@ -2,7 +2,7 @@
 
 import { assetUrl, el, getSpecies, isEggMon, monKey, monName } from './menu_kit.mjs';
 import { lookOf } from '../engine/looks.mjs';
-import { configOf } from '../engine/region.mjs';
+import { configOf, playerArt } from '../engine/region.mjs';
 import { getPokemonSprite, withLook } from './assets.mjs';
 
 export const FLY_MS = Object.freeze({ cut: 800, rise: 650, dark: 120, land: 750, fade: 125 });
@@ -40,7 +40,7 @@ export function playFly(stageEl, { mon, species, nameKo = '', destNameKo = '', p
 
   const front = el('img', { className: 'pk-fly-mon pk-px', alt: '', src: species ? getPokemonSprite(species, 'front', mon?.shiny === true) : '' });
   const bird = el('span', { className: 'pk-fly-bird', style: { backgroundImage: `url("${assetUrl('ui/fly/bird.png')}")` } });
-  const head = el('img', { className: 'pk-fly-player pk-px', alt: '', src: assetUrl(`ui/map/head_${playerGender === 'female' ? 'female' : 'male'}.png`) });
+  const head = el('img', { className: 'pk-fly-player pk-px', alt: '', src: assetUrl(playerArt(null, playerGender, 'head')) });
   const shadow = el('span', { className: 'pk-fly-shadow' });
   const wind = el('span', { className: 'pk-fly-wind' }, Array.from({ length: 9 }, (_, i) => el('i', { style: { left: `${6 + i * 11}%`, height: `${18 + ((i * 7) % 4) * 9}%`, top: `${((i * 5) % 7) * 11}%` } })));
   const ring = el('span', { className: 'pk-fly-ring' });

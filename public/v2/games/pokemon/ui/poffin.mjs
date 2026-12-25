@@ -4,6 +4,7 @@ import {
   FULL_TIME, hasCase, isFull, poffinCount, poffinLevel, poffinNameKo, POT_FPS, preference, samePoffin, STEP_FRAMES, STEP_TURNS, stirPot, tooFast, tooSlow,
 } from '../engine/poffin.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { playerArt } from '../engine/region.mjs';
 import { el, facilityPartyPicker, facilityShell, itemImg, monName } from './menus.mjs';
 import { deptStoreKo, getPlayerGender, getPlayerName } from './menu_kit.mjs';
 import { CASE_FROM_KO, choicePane, ensurePoffinStyle, poffinIcon, tastesKo } from './poffin_kit.mjs';
@@ -221,7 +222,7 @@ export function createPoffinFeature(ctx) {
     // The battle writes its own copy of the party back when it ends.
     if (rs.activeBattle && !rs.activeBattle.outcome) { ctx.toast('포핀은 배틀이 끝난 뒤에 먹일 수 있어요.'); return; }
     const shell = shellOf(rs, {
-      name: CASE, title: '포핀케이스', who: [`trainers/player_${getPlayerGender(rs) === 'female' ? 'female' : 'male'}_front.png`, getPlayerName(rs)], onClose: ctx.closeModal,
+      name: CASE, title: '포핀케이스', who: [playerArt(db, getPlayerGender(rs)), getPlayerName(rs)], onClose: ctx.closeModal,
     });
     const back = (poffin) => ptButton('돌아가기', { tone: 'quiet', dataset: { pkPof: 'back' }, onClick: () => list(poffin) });
 
