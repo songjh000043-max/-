@@ -147,65 +147,54 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 /* The desk keeps the height of the open menu, so the slots never move */
 .game-host[data-game="pokemon"] .pk-ptp-desk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; align-items: end; gap: 8px; min-height: 172px; }
 
-/* Battle board: short slots, two rows of three (two columns on a phone), never stretched far beyond the art */
-.game-host[data-game="pokemon"] .pk-ptb { position: relative; }
-.game-host[data-game="pokemon"] .pk-ptb .pk-ptx-grid { --u: 1px; --name: 14px; --small: 12px; grid-template-columns: repeat(3, minmax(0, 176px)); justify-content: center; gap: 4px; padding: 0; background: none; }
-.game-host[data-game="pokemon"] .pk-ptb .pk-ptx-grid > :nth-child(even) { top: 0; }
-.game-host[data-game="pokemon"] .pk-ptb .pk-ptc-name > strong { font-size: max(11px, calc(var(--name) * var(--fit, 1))); }
-.game-host[data-game="pokemon"] .pk-ptb .pk-ptc-name { gap: 4px; }
-.game-host[data-game="pokemon"] .pk-ptb .pk-ptc > .pk-pt-status { top: 31px; height: 15px; padding: 0 5px; font-size: 12px; }
-.game-host[data-game="pokemon"] .pk-ptb .pk-ptx-grid > .pk-ptc { text-shadow: ${RING}; }
-.game-host[data-game="pokemon"] .pk-ptb .pk-ptc-egg { bottom: 3px; font-size: 11px; line-height: 12px; }
+/* Battle board: short slots, two rows of three (two columns on a phone), never stretched far beyond the art.
+   Beside the stage (is-side) it has the room of the party screen, and looks like it. */
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb { position: relative; }
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptx-grid { --u: 1px; --name: 14px; --small: 12px; grid-template-columns: repeat(3, minmax(0, 176px)); justify-content: center; gap: 4px; padding: 0; background: none; }
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptx-grid > :nth-child(even) { top: 0; }
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptc-name > strong { font-size: max(11px, calc(var(--name) * var(--fit, 1))); }
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptc-name { gap: 4px; }
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptc > .pk-pt-status { top: 31px; height: 15px; padding: 0 5px; font-size: 12px; }
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptx-grid > .pk-ptc { text-shadow: ${RING}; }
+.game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptc-egg { bottom: 3px; font-size: 11px; line-height: 12px; }
 .game-host[data-game="pokemon"] .pk-ptc.pk-party-btn { cursor: pointer; touch-action: manipulation; }
 
 /* Narrow slots: the same 2× art, the ball and the name closer together, the level and the HP below */
 @container pk-party (max-width: 511px) {
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-icon { left: 16px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-mon { width: 80px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-mon > .pk-pt-hold { left: 62px; top: 42px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name { left: 82px; right: 10px; gap: 2px; font-size: 16px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name > strong { font-size: clamp(11px, calc((50cqw - 107px) / 0.9 / var(--len, 4)), 16px); line-height: 1.1; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc .pk-pt-shiny { position: absolute; left: -20px; top: -2px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-hp { left: 80px; right: 10px; }
-  .game-host[data-game="pokemon"] .pk-ptp :is(.pk-ptc-lv, .pk-ptc > .pk-pt-hp-n) { font-size: 15px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc > .pk-pt-hp-n { right: 12px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc > .pk-pt-status { padding: 0 5px; font-size: 13px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-egg { left: 12px; right: 10px; bottom: 7px; line-height: 14px; }
-  .game-host[data-game="pokemon"] .pk-ptp .is-egg .pk-ptc-icon { top: -10px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-icon { left: 16px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-mon { width: 80px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-mon > .pk-pt-hold { left: 62px; top: 42px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-name { left: 82px; right: 10px; gap: 2px; font-size: 16px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-name > strong { font-size: clamp(11px, calc((50cqw - 107px) / 0.9 / var(--len, 4)), 16px); line-height: 1.1; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc .pk-pt-shiny { position: absolute; left: -20px; top: -2px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-hp { left: 80px; right: 10px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) :is(.pk-ptc-lv, .pk-ptc > .pk-pt-hp-n) { font-size: 15px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc > .pk-pt-hp-n { right: 12px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc > .pk-pt-status { padding: 0 5px; font-size: 13px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-egg { left: 12px; right: 10px; bottom: 7px; line-height: 14px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .is-egg .pk-ptc-icon { top: -10px; }
 }
 @container pk-party (max-width: 499px) {
-  .game-host[data-game="pokemon"] .pk-ptb .pk-ptx-grid { grid-template-columns: repeat(2, minmax(0, 200px)); }
+  .game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptx-grid { grid-template-columns: repeat(2, minmax(0, 200px)); }
 }
 @container pk-party (max-width: 375px) {
-  .game-host[data-game="pokemon"] .pk-ptb .is-egg .pk-ptc-name { top: 3px; height: 13px; font-size: 12px; }
-  .game-host[data-game="pokemon"] .pk-ptb .is-egg .pk-ptc-egg { right: 4px; bottom: 2px; line-height: 11px; }
+  .game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .is-egg .pk-ptc-name { top: 3px; height: 13px; font-size: 12px; }
+  .game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .is-egg .pk-ptc-egg { right: 4px; bottom: 2px; line-height: 11px; }
 }
 @container pk-party (max-width: 345px) {
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-icon { left: 6px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-mon > .pk-pt-hold { left: 54px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name { left: 74px; right: 4px; top: 13px; height: 32px; align-items: flex-start; font-size: 14px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc .pk-pt-gender { position: absolute; right: 4px; bottom: 0; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name > strong { font-size: clamp(11px, calc((50cqw - 80px) / 0.9 / var(--len, 4)), 14px); }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc .pk-pt-shiny { left: auto; right: 20px; top: auto; bottom: -1px; }
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-egg { right: 6px; bottom: 5px; line-height: 13px; }
-  .game-host[data-game="pokemon"] .pk-ptb .is-egg .pk-ptc-name { left: 12px; top: 32px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-icon { left: 6px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-mon > .pk-pt-hold { left: 54px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-name { left: 74px; right: 4px; top: 13px; height: 32px; align-items: flex-start; font-size: 14px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc .pk-pt-gender { position: absolute; right: 4px; bottom: 0; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-name > strong { font-size: clamp(11px, calc((50cqw - 80px) / 0.9 / var(--len, 4)), 14px); }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc .pk-pt-shiny { left: auto; right: 20px; top: auto; bottom: -1px; }
+  .game-host[data-game="pokemon"] :is(.pk-ptp, .is-side .pk-ptb) .pk-ptc-egg { right: 6px; bottom: 5px; line-height: 13px; }
+  .game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .is-egg .pk-ptc-name { left: 12px; top: 32px; }
 }
-/* Room below the battle: the art at 2×, the ball and the name closer together */
-@media (min-height: 780px) {
-  @container pk-party (min-width: 500px) {
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptx-grid { --u: 2px; --small: 15px; grid-template-columns: repeat(3, minmax(0, 192px)); }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-icon { left: 12px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-mon { width: 76px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-mon > .pk-pt-hold { left: 58px; top: 42px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-name { left: 78px; right: 10px; gap: 2px; font-size: 16px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-name > strong { font-size: clamp(12px, calc(84px / 0.9 / var(--len, 4)), 17px); line-height: 1.1; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc .pk-pt-shiny { position: absolute; left: -20px; top: -2px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-hp { left: 78px; right: 10px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc > .pk-pt-hp-n { right: 12px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc > .pk-pt-status { top: 65px; height: 22px; padding: 0 8px; font-size: 14px; }
-    .game-host[data-game="pokemon"] .pk-ptb .pk-ptc-egg { left: 12px; right: 10px; bottom: 7px; font-size: 12px; line-height: 14px; }
-    .game-host[data-game="pokemon"] .pk-ptb .is-egg .pk-ptc-icon { top: -10px; }
-  }
+/* Three to a row on a wide board: the art at 1.25×, so both rows fill the room of the four moves */
+@container pk-party (min-width: 500px) {
+  .game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptx-grid { --u: 1.25px; --name: 15px; --small: 13px; grid-template-columns: repeat(3, minmax(0, 192px)); }
+  .game-host[data-game="pokemon"] .pk-root:not(.is-side) .pk-ptb .pk-ptc > .pk-pt-status { top: 40px; height: 16px; padding: 0 6px; font-size: 12px; }
 }
 @container pk-modal (max-width: 511px) {
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-say { --px: 1; min-height: 52px; font-size: 15px; }

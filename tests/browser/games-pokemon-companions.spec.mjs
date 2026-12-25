@@ -303,6 +303,8 @@ test('화면: 모미의 회복과 선물은 그 자리에서만 말하고, 숲�
   const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
   const walk = async (id) => {
     await expect(async () => {
+      const next = page.locator('.pk-next-cover .pk-next-plate');
+      if (await next.isVisible()) await next.click({ timeout: 500 });
       if ((await region()).stageId !== id) await page.locator(`[data-pk-gate="${id}"]`).click({ timeout: 500 });
       expect((await region()).stageId).toBe(id);
     }).toPass();

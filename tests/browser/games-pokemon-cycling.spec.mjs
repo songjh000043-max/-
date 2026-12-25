@@ -52,7 +52,7 @@ test('사이클링로드: 여덟 명을 차례로 이겨야 아래로 내려가�
   expect(road.locationKo).toBe('사이클링로드');
   expect([road.wildEncounters?.length || 0, road.targetWins || 0, Boolean(road.boss)]).toEqual([0, 0, false]);
   expect(story.isRoadStage(road)).toBe(false);
-  expect(chain.slice(chain.indexOf(EAST), chain.indexOf(EAST) + 4)).toEqual([EAST, ROAD, CAVE, GROUND]);
+  expect(chain.slice(chain.indexOf(EAST), chain.indexOf(EAST) + 3)).toEqual([EAST, ROAD, GROUND]);
 
   // Shut until the Galactic building is done, as the bicycle comes from there.
   const early = save(CITY, { completedStages: [...before(CITY), CITY], stageProgress: DONE });
@@ -83,7 +83,8 @@ test('사이클링로드: 여덟 명을 차례로 이겨야 아래로 내려가�
   expect(go(rs, GROUND).ok).toBe(true);
   expect(gate(rs, ROAD)).toMatchObject({ unlocked: true, labelKo: '사이클링로드' });
   expect(gate(rs, CITY)).toBeUndefined();
-  for (const to of [CAVE, 'rt_mt_coronet_1f', 'ch02_oreburgh_gym']) expect(gate(rs, to), to).toBeTruthy();
+  for (const to of ['rt_mt_coronet_1f', 'ch02_oreburgh_gym']) expect(gate(rs, to), to).toBeTruthy();
+  expect(gate(rs, CAVE)).toBeUndefined(); // hidden: games-pokemon-secret.spec.mjs
   // Back up and down again: nothing is asked twice.
   expect(go(rs, ROAD).ok).toBe(true);
   expect(go(rs, GROUND).ok).toBe(true);
@@ -91,7 +92,7 @@ test('사이클링로드: 여덟 명을 차례로 이겨야 아래로 내려가�
   for (const [id, gates] of Object.entries(w.gates)) if (gates.some((g) => g.to === GROUND)) expect([ROAD, CAVE, 'rt_mt_coronet_1f', 'ch02_oreburgh_gym', 'ch02_oreburgh_city'], id).toContain(id);
 });
 
-test('가이드: 사이클링로드 → 미혹의동굴 → 207번도로 순서로 한 문장씩 가리킨다', () => {
+test('가이드: 사이클링로드를 다 이겨야 할 일로 알려 준다', () => {
   const guide = (rs) => journeyGuide(db, rs, now(rs));
   const city = save(CITY, { completedStages: before(ROAD), stageProgress: DONE });
   expect(guide(city)).toContain('사이클링로드');

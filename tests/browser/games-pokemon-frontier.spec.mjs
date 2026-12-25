@@ -772,7 +772,15 @@ test('화면: 팩토리 빌리기·교환, 아케이드 룰렛, 캐슬 CP, 스�
   test.setTimeout(120000);
   const g = await openGame(page);
   const { fr, shot } = g;
-  const leave = async () => { await fr('giveup').click(); await fr('giveup').click(); await fr('leave').click(); };
+  const leave = async () => {
+    await fr('giveup').click();
+    // The question is a line of its own; its two answers are short and stand side by side.
+    await expect(page.locator('.pk-fr-acts')).toContainText('정말 기권할까요?');
+    const [no, yes] = await Promise.all([fr('stay').boundingBox(), fr('giveup').boundingBox()]);
+    expect([Math.abs(no.y - yes.y) < 1, Math.abs(no.height - yes.height) < 1, yes.height < 56]).toEqual([true, true, true]);
+    await fr('giveup').click();
+    await fr('leave').click();
+  };
   await g.hub();
   await fr('facility', 'factory').click();
   await fr('level', 100).click();
@@ -911,6 +919,22 @@ test('화면: 브레인 등장 → 은프린트·BP → 트레이너 카드, 교
   await expect(page.locator('[data-pk-print]')).toHaveCount(5);
   await page.locator('[data-pk-print]').last().hover();
   await shot('frontier-card-1280');
+  expect(g.errors).toEqual([]);
+});
+
+test('화면: 데려온 포켓몬이 모자라면 고르라고 하지 않고 몇 마리가 있어야 하는지 말한다', async ({ page }) => {
+  const g = await openGame(page);
+  await g.change((rs) => { rs.party.length = 2; });
+  await g.hub();
+  await g.fr('facility', 'tower').click();
+  await expect(g.fr('reason')).toHaveText('파티에 포켓몬이 3마리 있어야 도전할 수 있어요.');
+  await expect(g.fr('start')).toBeDisabled();
+  await g.fr('mode', 'partner').click();
+  await expect(g.fr('reason')).toContainText('파트너'); // two are enough beside a partner
+  await g.fr('back').click();
+  await g.fr('facility', 'hall').click();
+  await g.fr('pick', 0).click();
+  await expect(g.fr('start')).toBeEnabled();
   expect(g.errors).toEqual([]);
 });
 

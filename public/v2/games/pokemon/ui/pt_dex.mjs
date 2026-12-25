@@ -106,7 +106,10 @@ const FILTERS = [
   ['caught', '포획'],
   ['unseen', '미발견'],
 ];
-const dexLabel = (mode) => (mode === 'national' ? '전국 도감' : '신오 도감');
+const dexLabel = (mode) => (mode === 'national' ? '전국도감' : '신오도감');
+
+/** The species' own name; the data name of a Pokémon with several looks also tells the first look (`West Shellos`). */
+const englishName = (sp) => String(sp.nameEn || '-').replace(/^(Plant|Overcast|West|Altered|Normal) | A$/, '');
 
 /** Gold title bar of the entry screen with a blue-framed window under it. */
 const card = (cls, title, right, children) => el('section', { className: `pk-dexx-card ${cls}`.trim(), 'aria-label': title }, [
@@ -132,6 +135,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const firstKey = () => order[mode].find((k) => seen.has(k)) || order[mode][0] || null;
   let selectedKey = firstKey();
   const rowByKey = new Map();
+  const told = new Set(); // not met yet, but looked at in this window: the row and the entry both say the name
 
   const numberOf = (sp) => String(mode === 'sinnoh' && sp.sinnohNo ? sp.sinnohNo : sp.dexId || '').padStart(3, '0');
   const countLine = () => {
@@ -149,6 +153,9 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     onInput: (e) => {
       query = e.target.value.trim().toLowerCase();
       renderList();
+      revealRow();
+      // The only one found opens by itself.
+      if (query && rowByKey.size === 1 && !rowByKey.has(selectedKey)) selectKey([...rowByKey.keys()][0]);
     },
   });
   const listEl = el('div', { className: 'pk-dexx-list pk-pt-scroll' });
@@ -178,12 +185,13 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   function renderTools() {
     modeEl.replaceChildren(...(national
       ? ['sinnoh', 'national'].map((m) => seg(dexLabel(m), mode === m, { dataset: { pkDexMode: m }, onClick: () => setMode(m) }))
-      : [el('span', { className: 'pk-dexx-lockhint', dataset: { pkDexLock: '1' } }, [iconLock(12), el('span', { text: '전국 도감은 전당에 오르면 열려요' })])]));
+      : [el('span', { className: 'pk-dexx-lockhint', dataset: { pkDexLock: '1' } }, [iconLock(12), el('span', { text: '전국도감은 챔피언이 된 뒤 연구소에서 받아요' })])]));
     filterEl.replaceChildren(...FILTERS.map(([id, label]) => seg(label, filter === id, {
       onClick: () => {
         filter = id;
         renderTools();
         renderList();
+        revealRow();
       },
     })));
     renderHead();
@@ -208,19 +216,27 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     body.replaceChildren(toolsEl, items ? itemDex.view : monView);
     renderHead();
     if (items) itemDex.reveal();
+    else revealRow();
   }
+
+  /** The list always shows the row whose entry is open. */
+  const revealRow = () => {
+    const row = rowByKey.get(selectedKey);
+    if (row?.isConnected) scrollChildIntoView(listEl, row);
+  };
 
   function setMode(next) {
     if (mode === next) return;
     mode = next;
     dexMemory.mode = next;
     if (!order[mode].includes(selectedKey)) selectedKey = firstKey();
+    if (selectedKey) told.add(selectedKey);
     shinyView = false;
     lookView = null;
     renderTools();
     renderList();
     renderDetail();
-    scrollChildIntoView(listEl, rowByKey.get(selectedKey));
+    revealRow();
   }
 
   function selectKey(key, { reveal = false } = {}) {
@@ -232,6 +248,9 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     selectedKey = key;
     shinyView = false;
     lookView = null;
+    told.add(key);
+    const name = rowByKey.get(key)?.querySelector('.pk-dexx-row-name');
+    if (name) name.replaceWith(rowName(key));
     paintRow(true);
     rowByKey.get(key)?.append(cursorEl);
     if (reveal && rowByKey.get(key)) scrollChildIntoView(listEl, rowByKey.get(key));
@@ -250,6 +269,13 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     return byName || numberOf(sp).includes(query);
   }
 
+  /** `???` until the Pokémon was met, looked up by name or looked at. */
+  function rowName(key) {
+    const { nameKo } = getSpecies(db, key);
+    const named = seen.has(key) || told.has(key) || Boolean(query);
+    return el('span', { className: `pk-dexx-row-name ${named && nameKo.length > 7 ? 'is-long' : ''}`.trim(), text: named ? nameKo : '???' });
+  }
+
   function renderList() {
     rowByKey.clear();
     const keys = order[mode].filter(matches);
@@ -262,7 +288,6 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       const isSeen = seen.has(key);
       const isCaught = caught.has(key);
       const on = selectedKey === key;
-      const named = isSeen || Boolean(query); // looked up by name: no use hiding it
       const row = el('button', {
         type: 'button',
         className: `pk-dexx-row ${isCaught ? 'is-caught' : isSeen ? 'is-seen' : 'is-unseen'} ${on ? 'is-selected' : ''}`,
@@ -271,7 +296,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         onClick: () => selectKey(key),
       }, [
         el('span', { className: 'pk-dexx-no', text: numberOf(sp) }),
-        el('span', { className: `pk-dexx-row-name ${named && sp.nameKo.length > 7 ? 'is-long' : ''}`.trim(), text: named ? sp.nameKo : '???' }),
+        rowName(key),
         isSeen ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 32, pixel: true, cls: 'pk-dexx-icon' }) : null,
         isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '잡은 포켓몬', role: 'img', 'aria-label': '잡은 포켓몬' }) : null,
         on ? cursorEl : null,
@@ -331,7 +356,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
             fact('타입', [el('span', { className: 'pk-dexx-types' }, known ? (sp.types || []).map((t) => ptType(db, t)) : [el('strong', { text: '???' })])]),
             fact('키', [el('strong', { text: isCaught ? `${sp.heightM ?? '-'} m` : '??? m' })]),
             fact('몸무게', [el('strong', { text: isCaught ? `${sp.weightKg ?? '-'} kg` : '??? kg' })]),
-            fact('영어 이름', [el('strong', { text: known ? sp.nameEn || '-' : '???' })]),
+            fact('영어 이름', [el('strong', { text: known ? englishName(entrySp) : '???' })]),
           ]),
           canShiny ? ptButton(shinyOn ? '원래 색 보기' : '이로치 보기', {
             tone: shinyOn ? 'main' : '',
@@ -421,9 +446,11 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     detailEl.replaceChildren(...[entry, looksCard, habitat, holds, stats, evolution].filter(Boolean));
   }
 
+  if (selectedKey) told.add(selectedKey);
   renderTools();
   renderList();
   renderDetail();
   showKind(dexMemory.kind);
+  requestAnimationFrame(revealRow); // the window is on the page by then
   return backdrop;
 }

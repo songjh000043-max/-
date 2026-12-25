@@ -9,15 +9,16 @@ const EXTRA_CHANCE = 0.3;
 const AGAIN_CHANCE = 0.5;
 
 /**
- * `phase` of the stage summary, `extras` = trainers still to be met (`waitingTrainers`).
+ * `phase` of the stage summary, `extras` = trainers still to be met (`waitingTrainers`): they come once the story's own
+ * are beaten, so the number to go in the goal line and on the button is always the same one.
  * Returns `{ kind: 'story' | 'wild' | 'none' }` or `{ kind: 'extra', extra }`. `story` = the trainer whose turn it is.
  */
 export function nextMeeting({ phase, faced = false, extras = [], hasWild = true, wildOff = false, rng = Math.random }) {
   const wild = hasWild && !wildOff;
-  if (phase === 'trainer' && (!faced || rng() < AGAIN_CHANCE)) return { kind: 'story' };
+  if (phase === 'trainer') return { kind: !faced || !wild || rng() < AGAIN_CHANCE ? 'story' : 'wild' };
   // The spray skips the wild Pokémon in front of the next trainer.
-  if (phase === 'wild' && !wild) return { kind: 'story' };
+  if (phase === 'wild') return { kind: wild ? 'wild' : 'story' };
   if (extras.length && (!wild || rng() < EXTRA_CHANCE)) return { kind: 'extra', extra: extras[0] };
   if (wild) return { kind: 'wild' };
-  return { kind: phase === 'trainer' ? 'story' : 'none' };
+  return { kind: 'none' };
 }

@@ -113,21 +113,23 @@ const play = (rs, id) => {
   win(rs);
 };
 
-test('미혹의동굴: 목소리를 전해 듣고, 사이클링로드 아래에서 미루를 만나야 천관산으로 갈 수 있다', () => {
+test('미혹의동굴: 소문만 듣고 지나쳐도 천관산으로 갈 수 있고, 찾아 들어가면 미루를 만난다', () => {
   const told = stage('ch04_galactic_eterna').afterDialogues.map((l) => l.text).join(' ');
-  expect(told).toMatch(/사이클링로드 아래에 「미혹의동굴」.*아이 목소리/);
+  expect(told).toMatch(/사이클링로드 아래에는.*동굴이 하나 숨어 있다네.*아이 목소리/);
+  expect(told).not.toContain('미혹의동굴');
   const rs = save('ch04_galactic_eterna');
   expect(go(rs, 'ch04_eterna_gym').ok).toBe(true);
   play(rs, 'ch05_cycling_road');
   expect(go(rs, 'ch05_route_206_207').ok).toBe(true);
-  // Below the bridge the cave comes first: the trainers there may wait, and the mountain stays shut without 미루.
-  expect(guide(rs)).toContain('길 잃은 아이를 출구까지');
-  expect(gate(rs, 'ch05_wayward_cave')).toMatchObject({ labelKo: '미혹의동굴', unlocked: true, isStoryNext: true });
+  // Nothing names the cave until it is found, and the story does not wait for it.
+  expect(guide(rs)).not.toMatch(/동굴|아이/);
+  expect(gate(rs, 'ch05_wayward_cave')).toBeUndefined();
   const early = structuredClone(rs);
   win(early);
   expect(early.completedStages).toContain('ch05_route_206_207');
-  expect(gate(early, 'rt_mt_coronet_1f')).toMatchObject({ unlocked: false, lockReasonKo: '미혹의동굴에 다녀오면 열려요' });
-  expect(gate(early, 'ch05_wayward_cave').isStoryNext).toBe(true);
+  expect(gate(early, 'rt_mt_coronet_1f')).toMatchObject({ unlocked: true, isStoryNext: true });
+  expect(story.findPlace(rs, 'ch05_wayward_cave')).toBe(true);
+  expect(gate(rs, 'ch05_wayward_cave')).toMatchObject({ labelKo: '미혹의동굴', unlocked: true, isStoryNext: false });
   expect(go(rs, 'ch05_wayward_cave').ok).toBe(true);
   expect(read(rs).slice(0, 3).join()).toMatch(/거기 누구 없어요.*미루:/);
   win(rs);
@@ -302,7 +304,7 @@ test('예전 저장: 새로 생긴 곳을 이미 지났다면 지나온 것으�
   for (const id of chain.slice(5)) {
     const rs = normalizeRegionState(none(save(id), NEW));
     // Past a joined place: it counts as done. Right in front of it: it is the next stop.
-    for (const [place, next] of [['ch05_cycling_road', 'ch05_route_206_207'], ['ch05_wayward_cave', 'ch05_route_206_207'], ['ch14_home_lab', 'ch15_route_222'], ['pg_home', 'pg_rowan_lab']]) {
+    for (const [place, next] of [['ch05_cycling_road', 'ch05_route_206_207'], ['ch14_home_lab', 'ch15_route_222'], ['pg_home', 'pg_rowan_lab']]) {
       if (rs.completedStages.includes(next)) expect(rs.completedStages, `${id} ${place}`).toContain(place);
     }
     if (stage(id).type === 'league' || chain.indexOf(id) >= chain.indexOf('pg_fight_area') || NEW.includes(id)) continue;

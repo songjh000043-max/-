@@ -437,7 +437,10 @@ test('화면: 못 만난 포켓몬을 이름으로 찾고, 도구 도감에서 �
   await expect(page.locator('.pk-dexx-habitat li').first()).toContainText(/야생|진화/);
   await fits('dex-unseen');
   await page.locator('.pk-dexx-win input[type="search"]').fill('');
-  await expect(row).toContainText('???');
+  // The row that was looked at says the same name as its entry and stays in view; the others keep their secret.
+  await expect(row).toContainText('럭시오');
+  await expect(row).toBeInViewport();
+  await expect(page.locator('[data-pk-dex-key="405"]')).toContainText('???');
 
   await page.locator('[data-pk-dex-kind="item"]').click();
   await expect(page.locator('.pk-modal-title')).toHaveText('도구 도감');
@@ -478,6 +481,11 @@ test('화면: 상호교류광장에서 네 가지를 한 번씩 줍는다', asyn
   for (const [spot, slug] of PRIZES) {
     await box.locator(`[data-pk-amity-spot="${spot}"]`).click();
     await expect.poll(async () => (await region()).bag[slug]).toBe(1);
+    await expect(box.locator('.pk-fx-top')).toBeHidden(); // the guide stays at the gate
+    await expect.poll(() => box.locator('.pk-amity-mon, .pk-amity-found').evaluateAll((list) => { // over the one that found it, once it is there
+      const [mon, held] = list.map((n) => { const r = n.getBoundingClientRect(); return r.left + r.width / 2; });
+      return Math.abs(mon - held);
+    }), { message: spot }).toBeLessThan(40);
     if (spot === 'ruins') await fits('amity-walk');
   }
   await box.locator('[data-pk-amity-spot="steps"]').click();
@@ -496,7 +504,7 @@ test('화면: 가방의 모험 도구 설명을 읽고, 타운맵을 바로 연�
   await page.locator('[data-pk-bag-tab="key"]').click();
   for (const slug of tools) {
     await page.locator('[data-pk-modal="bag"]').getByRole('button', { name: new RegExp(`^${db.items[slug].nameKo}`) }).first().click();
-    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(slug === 'vs-seeker' ? '이긴 트레이너 중에 다시 겨루고 싶어 하는 사람을 찾아요. 지금 3단계 · 전당등록하면 4단계' : db.items[slug].effectKo);
+    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(slug === 'vs-seeker' ? '이긴 트레이너 중에 다시 겨루고 싶어 하는 사람을 찾아요. 지금 3단계 · 챔피언을 이기면 4단계' : db.items[slug].effectKo);
     await expect(page.locator('[data-pk-bag-act="use"]')).toHaveCount(['town-map', 'vs-seeker'].includes(slug) ? 1 : 0);
   }
   const map = page.locator('[data-pk-modal="bag"]').getByRole('button', { name: /^타운맵/ });

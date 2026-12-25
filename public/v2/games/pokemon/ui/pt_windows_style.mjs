@@ -24,6 +24,8 @@ ${R} .pk-win-row > strong { text-align: right; }
 ${R} .pk-win-say { display: flex; align-items: center; gap: 12px; min-height: 64px; }
 ${R} .pk-win-say > img { flex: none; }
 ${R} .pk-win-say > div { display: grid; gap: 2px; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+${R} .pk-win-say .pk-win-clear { color: #2048a0; font-size: 20px; line-height: 1.3; }
+${R} .pk-win-say .pk-win-clear + p { font-size: 14px; font-weight: 600; }
 ${R} .pk-win-say small { color: #506070; font-size: 13px; }
 
 /* Plates to press */
@@ -132,7 +134,10 @@ ${R} .pk-tmap-swatch.is-red { background: #f66a6a; }
 ${R} .pk-tmap-swatch.is-blue { background: #738bff; }
 ${R} .pk-tmap-swatch.is-green { background: #94d529; }
 ${R} .pk-tmap-swatch.is-locked { background: #9c9c9c; }
-${R} .pk-tmap-lead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; }
+${R} .pk-tmap-lead { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; min-height: 40px; margin: 0; padding: 8px 10px; border: 0; border-radius: 0; background: #fff; color: #283038; font: inherit; text-align: left; }
+${R} button.pk-tmap-lead { cursor: pointer; }
+@media (hover: hover) { ${R} button.pk-tmap-lead:hover { background: #e7f2f8; color: #283038; } }
+${R} p.pk-tmap-lead.is-waiting { color: #506070; font-size: 13px; line-height: 1.45; word-break: keep-all; }
 ${R} .pk-tmap-lead + .pk-tmap-lead { border-top: 1px solid #acbdc5; }
 ${R} .pk-tmap-lead.is-here { background: #ceffc6; }
 ${R} .pk-tmap-lead.is-locked { background: #e7ebee; color: #506070; }

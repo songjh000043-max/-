@@ -106,7 +106,7 @@ export function createBattlezoneFeature(ctx) {
       if (rs.battlezone.meisterTrade) {
         trade.append(el('div', { className: 'pk-bz-row', dataset: { pkBz: 'traded' } }, [
           monSprite(db, { key: MEISTER_TRADE.give, level: 1 }, 'box', 40),
-          el('div', {}, [el('strong', { text: '교환을 마쳤어요' }), el('span', { text: `${withJosa(MEISTER_TRADE.nickname, '을', '를')} 잘 부탁하네!` })]),
+          el('div', {}, [el('strong', { text: '교환을 마쳤어요' }), el('span', { text: `잉어킹 ${MEISTER_TRADE.nickname}, 잘 부탁하네!` })]),
         ]));
       } else if (mon) {
         const side = (m, name) => el('div', {}, [monSprite(db, m, 'box', 48), el('strong', { text: name }), el('span', { text: `Lv.${mon.level}` })]);
@@ -138,7 +138,7 @@ export function createBattlezoneFeature(ctx) {
       pick = -1;
       if (!res.ok) shell.notice(res.reason, true);
       else {
-        const line = `${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`;
+        const line = `${withJosa(monName(db, res.gave), '을', '를')} 보내고 잉어킹을 받았다!`;
         shell.say('이 아이는 내 고향에서 온 잉어킹이라네. 힘이 남다르지!');
         shell.notice(line);
         ctx.persist();
@@ -196,10 +196,11 @@ export function createBattlezoneFeature(ctx) {
 
   function openStone() {
     const rs = ctx.rs();
-    const lead = getLegendLeads(db, ctx.world(), rs, ctx.devOn()).find((l) => l.stageId === 'pg_shaymin');
+    const lead = getLegendLeads(db, ctx.world(), rs, ctx.devOn()).find((l) => l.stageId === 'pg_shaymin' && !l.quiet);
+    const quiet = !lead && !rs.completedStages?.includes('pg_shaymin');
     const open = lead?.state === 'open';
     const line = open ? '하얀 바위가 은은하게 빛난다. 이름을 적을 수 있을 것 같다.'
-      : lead ? '아무것도 적혀 있지 않은 하얀 바위다.'
+      : lead || quiet ? '아무것도 적혀 있지 않은 하얀 바위다.'
         : '하얀 바위 둘레에 작은 꽃이 피어 있다. 꽃의 낙원이 떠오른다.';
     const shell = house(rs, { name: 'white-stone', title: '하얀 바위', subtitle: '224번도로', line, size: 'pk-modal-sm' }, ['', '하얀 바위']);
     if (open) {

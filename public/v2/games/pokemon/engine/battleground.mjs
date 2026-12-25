@@ -61,7 +61,7 @@ function cafe(rs) {
 }
 
 export function lockReason(rs, devMode = false) {
-  return devMode || rs?.championCleared ? '' : '챔피언을 이기고 전당에 등록하면 열려요';
+  return devMode || rs?.championCleared ? '' : '챔피언을 이기면 열려요';
 }
 
 /** Four different trainers; the same `seed` text always seats the same ones. */
@@ -189,7 +189,7 @@ export function shardTable(db, data, place) {
 export const WILMA_MOVE = 'draco-meteor';
 export function checkWilma(db, mon) {
   if (!mon || mon.isEgg) return { ok: false, label: '알이에요' };
-  if (!db.pokedex.species[mon.key]?.types.includes('dragon')) return { ok: false, label: '드래곤타입이 아니에요' };
+  if (!db.pokedex.species[mon.key]?.types.includes('dragon')) return { ok: false, label: '드래곤만 배워요' };
   if (mon.moves.some((m) => m.slug === WILMA_MOVE)) return { ok: false, label: '이미 배웠어요' };
   return (mon.happiness ?? 70) >= 255 ? { ok: true, label: db.moves[WILMA_MOVE].nameKo } : { ok: false, label: '아직 덜 친해요' };
 }

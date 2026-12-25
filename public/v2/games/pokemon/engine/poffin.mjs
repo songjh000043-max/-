@@ -6,6 +6,8 @@
  * raises matter here and are kept on the Pokémon: `sheen` (255 = it eats no more) and `beauty` (Feebas evolves by it).
  */
 
+import { gainFriendship } from './pokemon.mjs';
+
 export const POFFIN_CASE = 'poffin-case';
 export const CASE_MAX = 100;
 export const POFFIN_PRICE = 6400;
@@ -283,7 +285,7 @@ export function feed(db, rs, idx, poffin) {
   const happy = mon.happiness ?? 70;
   mon.sheen = Math.min(STAT_MAX, byte(mon.sheen) + poffin.smooth);
   mon.beauty = Math.min(STAT_MAX, beauty + gain);
-  mon.happiness = Math.min(255, happy + 1);
+  gainFriendship(mon, 1);
   return { ok: true, mon, preference: preference(db, mon, poffin), closer: mon.happiness > happy, prettier: mon.beauty > beauty };
 }
 

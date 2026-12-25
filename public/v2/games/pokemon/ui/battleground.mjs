@@ -12,8 +12,8 @@ import { playLearn } from './pt_learn.mjs';
 
 const R = '.game-host[data-game="pokemon"]';
 const CSS = `
-${R} .pk-bg .pk-btn, ${R} .pk-bg .pk-tab, ${R} .pk-bg .pk-fac-chip { min-height: 40px; }
-${R} .pk-bg .pk-btn { white-space: normal; word-break: keep-all; }
+${R} .pk-bgw .pk-btn, ${R} .pk-bgw .pk-tab, ${R} .pk-bgw .pk-fac-chip { min-height: 40px; }
+${R} .pk-bgw .pk-btn { white-space: normal; word-break: keep-all; }
 ${R} .pk-bg-body > :is(p, .pk-bg-small, .pk-bg-have, .pk-fr-title) { color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${R} .pk-bg-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 ${R} .pk-bg-body p { margin: 0; line-height: 1.5; word-break: keep-all; }
@@ -55,6 +55,14 @@ function ensureStyles() {
   document.head.appendChild(el('style', { id: 'pk-battleground-style', text: CSS }));
 }
 
+/** "… 모자라요" under a move the player cannot pay for yet, in the coin of that move. */
+const SHORT_KO = {
+  bp: (o, left) => `${left} BP`,
+  sphere: (o, left) => `${SPHERE_NAMES[o.sphere[0]]} ${left}`,
+  scale: (o, left) => `하트비늘 ${left}개`,
+  shard: (o, left) => `조각 ${left}개`,
+};
+
 const small = (text, dataset) => el('span', { className: 'pk-bg-small', text, dataset });
 const btn = (text, onClick, { primary = false, disabled = false, data, label } = {}) => el('button', {
   type: 'button', className: `pk-btn ${primary ? 'pk-btn-primary' : ''}`.trim(), disabled, dataset: data, 'aria-label': label, onClick,
@@ -90,7 +98,7 @@ export function createBattlegroundFeature(ctx) {
       name: id, title: id === 'battleground' ? '승부처' : '기술가르침 집', subtitle: id === 'battleground' ? '톱 트레이너 카페' : house ? `${house.placeKo} · 조각과 교환` : '고급 기술',
       size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content],
     });
-    modal.panel.classList.add('pk-bg', 'pk-fr');
+    modal.panel.classList.add('pk-bgw', 'pk-fr');
     modal.content = content;
     notice = createNotice(modal.panel);
     const mine = modal;
@@ -156,7 +164,7 @@ export function createBattlegroundFeature(ctx) {
             small(t.titleKo),
             el('strong', { text: `${t.nameKo}${defeatedIds.includes(id) ? ' · 도장 받음' : ''}` }),
             el('span', { className: 'pk-bg-line', text: done ? t.win : t.hello }),
-            small(`${t.themeKo} · Lv.${Math.min(...levels)}~${Math.max(...levels)} ${levels.length}마리 · 상금 ${formatMoney(B.prizeOf(data, id))}`),
+            small(`${t.themeKo} · Lv.${Math.min(...levels)}~${Math.max(...levels)} ${levels.length}마리 · 상금\u00a0${formatMoney(B.prizeOf(data, id))}`),
           ]),
           btn(done ? '오늘은 이겼어요' : '승부한다', () => fight(id), {
             primary: !done, disabled: Boolean(B.challengeBlock(rs, id, { devMode: dev })), data: { bgFight: id }, label: `${t.nameKo} ${done ? '오늘은 이겼어요' : '승부한다'}`,
@@ -201,8 +209,8 @@ export function createBattlegroundFeature(ctx) {
     }
     const opts = B.battleOptions(db, data, rs, id);
     ctx.closeModal();
-    // A gym-leader class battle: main.mjs shows the VS cut-in and the trainer's line.
-    await ctx.startBattle(opts);
+    // A gym-leader class battle: main.mjs shows the VS cut-in after the trainer's line.
+    await ctx.startBattle(opts, { word: opts.enemyTrainer.intro });
   }
 
   /* ---------------- tutor ---------------- */
@@ -227,7 +235,7 @@ export function createBattlegroundFeature(ctx) {
       el('div', { className: 'pk-bg-small pk-bg-have', dataset: { bgHave: ui.coin } }, have.map((text) => el('span', { text }))),
       ui.coin === 'sphere' ? small('구슬은 크기를 합쳐서 내요. 딱 맞지 않으면 가장 덜 남게 내고, 거스름은 없어요.') : null,
       ...tutorPanel(ctx, table, {
-        selected: ui.mon, coin, labelKo: coin.labelKo,
+        selected: ui.mon, coin, labelKo: coin.labelKo, shortKo: SHORT_KO[ui.coin],
         intro: house ? '색깔 조각을 가져오면 특별한 기술을 가르쳐 줘요. 배울 포켓몬을 골라 주세요.'
           : '배틀프런티어에서는 가르치지 않는 고급 기술이에요. 배울 포켓몬을 골라 주세요.',
         onPick: (i) => set({ mon: i }), reopen: back,

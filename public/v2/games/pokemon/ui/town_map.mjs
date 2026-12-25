@@ -195,6 +195,11 @@ export function createTownMapView({
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
 
+  // Rumours that wait for the rematch with 난천 are not told one by one: a single line stands for all of them.
+  const waiting = leads.some((l) => l.quiet);
+  const told = leads.filter((l) => !l.quiet);
+  const openLeads = new Set(told.filter((l) => l.state === 'open').map((l) => l.mapId));
+
   const locked = !flyUnlocked;
   const root = h('div', `pk-tmap ${locked ? 'is-fly-locked' : 'is-fly-open'}`);
   root.dataset.pkFly = locked ? 'locked' : 'open';
@@ -215,7 +220,7 @@ export function createTownMapView({
     ico.append(bird);
     banner.append(ico, h('span', '', devMode
       ? '아직 안 가 본 곳과 도로, 호수, 동굴에도 날아갈 수 있어요.'
-      : leads.length ? '?가 있는 곳을 누르면 이야기가 시작돼요.' : '가 본 곳을 누르면 바로 날아가요.'));
+      : openLeads.size ? '?가 있는 곳을 누르면 이야기가 시작돼요.' : '가 본 곳을 누르면 바로 날아가요.'));
   }
 
   const frame = h('div', `pk-tmap-frame${locked ? ' is-fly-locked' : ''}`);
@@ -249,7 +254,6 @@ export function createTownMapView({
 
   const infoEl = h('div', 'pk-tmap-info pk-win-box');
   infoEl.setAttribute('aria-live', 'polite');
-  const openLeads = new Set(leads.filter((l) => l.state === 'open').map((l) => l.mapId));
   const leadRows = new Map();
   const side = h('div', 'pk-tmap-side');
   side.append(infoEl);
@@ -265,35 +269,51 @@ export function createTownMapView({
     return box;
   }
 
+  /** A line of the rumours: pressed, it shows its place on the map (the `?` there leads on). */
+  function leadRow(className, mapId, title, text, tail = null) {
+    const row = h('button', className);
+    row.type = 'button';
+    const words = h('span', 'pk-tmap-lead-text');
+    words.append(h('strong', '', title), h('span', '', text));
+    row.append(words);
+    if (tail) row.append(tail);
+    row.addEventListener('click', () => {
+      const entry = [...zoneByEntry.keys()].find((e) => e.id === mapId);
+      if (!entry) return;
+      select(entry);
+      frame.scrollIntoView({ block: 'nearest' });
+    });
+    if (!leadRows.has(mapId)) leadRows.set(mapId, []);
+    leadRows.get(mapId).push(row);
+    return row;
+  }
+
   /** `신오의 소문`: what can be followed right now first, then what still needs something. */
   function renderLeads() {
     const box = h('section', 'pk-tmap-leads pk-win-box');
     box.setAttribute('aria-label', '신오의 소문');
     box.append(headLine(h('h3', '', '신오의 소문')));
     if (swarm) {
-      const row = h('div', 'pk-tmap-lead');
+      const row = leadRow('pk-tmap-lead', swarm.mapId, '오늘의 대량발생', swarm.textKo,
+        swarm.here ? h('span', 'pk-tmap-lead-here', '지금 있는 곳') : null);
       row.dataset.pkSwarm = swarm.key;
-      const text = h('div', 'pk-tmap-lead-text');
-      text.append(h('strong', '', '오늘의 대량발생'), h('span', '', swarm.textKo));
-      row.append(text);
-      if (swarm.here) row.append(h('span', 'pk-tmap-lead-here', '지금 있는 곳'));
-      leadRows.set(swarm.mapId, [row]);
       box.append(row);
     }
     const rank = { open: 0, roaming: 1, locked: 2 };
-    for (const lead of [...leads].sort((a, b) => rank[a.state] - rank[b.state])) {
-      const row = h('div', `pk-tmap-lead is-${lead.state}`);
+    for (const lead of [...told].sort((a, b) => rank[a.state] - rank[b.state])) {
+      const row = leadRow(`pk-tmap-lead is-${lead.state}`, lead.mapId,
+        lead.state === 'roaming' ? '떠도는 포켓몬' : lead.titleKo,
+        lead.state === 'locked' ? lead.lockReasonKo : lead.hintKo,
+        lead.state === 'locked' ? lockIcon()
+          : lead.stageId === currentStageId ? h('span', 'pk-tmap-lead-here', '지금 있는 곳') : null);
       row.dataset.pkLead = lead.stageId;
       row.dataset.pkLeadState = lead.state;
-      const text = h('div', 'pk-tmap-lead-text');
-      text.append(h('strong', '', lead.state === 'roaming' ? '떠도는 포켓몬' : lead.titleKo));
-      text.append(h('span', '', lead.state === 'locked' ? lead.lockReasonKo : lead.hintKo));
-      row.append(text);
-      if (lead.state === 'locked') row.append(lockIcon());
-      else if (lead.stageId === currentStageId) row.append(h('span', 'pk-tmap-lead-here', '지금 있는 곳'));
-      if (!leadRows.has(lead.mapId)) leadRows.set(lead.mapId, []);
-      leadRows.get(lead.mapId).push(row);
       box.append(row);
+    }
+    if (waiting) {
+      const line = h('p', 'pk-tmap-lead is-waiting', '난천과 다시 겨뤄 이기면 전설의 포켓몬 소문이 들려와요');
+      line.dataset.pkLeadWaiting = '1';
+      box.append(line);
     }
     return box;
   }
@@ -310,6 +330,7 @@ export function createTownMapView({
   }
 
   let selected = null;
+  let standing = null; // the entry under the player's head
   let lastPointerType = 'mouse';
   let tapInProgress = false;
   let selectedBeforeTap = null;
@@ -336,9 +357,9 @@ export function createTownMapView({
     ));
 
     const body = h('div', 'pk-tmap-info-in');
-    body.appendChild(h('strong', `pk-tmap-state is-${state}`, {
+    const here = state === 'current' || (entry === standing && ['terrain', 'locked'].includes(state));
+    body.appendChild(h('strong', `pk-tmap-state is-${here ? 'current' : state}`, here ? '지금 있는 곳' : {
       available: '날아갈 수 있는 곳',
-      current: '지금 있는 곳',
       visited: '가 본 곳',
       locked: '아직 안 가 본 곳',
     }[state] || '걸어서 가는 곳'));
@@ -462,6 +483,7 @@ export function createTownMapView({
       ? (info.places.find((e) => e.id === id) || info.terrain.find((e) => e.id === id)
         || info.places.find((e) => e.flyId === id))
       : null;
+    standing = entry || null;
     playerEl.hidden = !entry;
     root.classList.toggle('has-player', Boolean(entry));
     if (!entry) return;
@@ -491,6 +513,7 @@ export function createTownMapView({
 
     const places = info.places;
     const initial = (devMode && [...places, ...info.terrain].find((p) => p.id === (currentId || currentMapId)))
+      || standing
       || places.find((p) => p.flyId === currentId && p.id === p.flyId)
       || places.find((p) => p.flyId === currentId)
       || places.find((p) => visitedSet.has(p.flyId))

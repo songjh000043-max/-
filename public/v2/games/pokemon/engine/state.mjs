@@ -345,8 +345,9 @@ export function hasNationalDex(rs, devMode = false) {
  * 9 = People are introduced before they matter: many talks grew (`GROWN_TALKS`), and five places joined the story
  * (Wayward Cave, two homecomings, the inner Victory Road, what is left of Team Galactic).
  * 10 = The Cycling Road is a place of its own with all eight cyclists; Routes 206 and 207 are the ground below it.
+ * 11 = Wayward Cave is hidden under the Cycling Road and left to the player (`foundPlaces`); the story goes on without it.
  */
-export const STORY_REV = 10;
+export const STORY_REV = 11;
 
 export const DEFAULT_RIVAL_NAME = '용식';
 
@@ -390,6 +391,7 @@ export function createEmptyRegionState(regionId = 'sinnoh') {
     visitedLocations: [],
     stageProgressMemo: {},
     hmPassed: [],
+    foundPlaces: [],
     storyRev: STORY_REV,
     safari: normalizeSafari(),
     honeyTrees: normalizeHoney(),
@@ -543,7 +545,7 @@ const GROWN_TALKS = {
   },
 };
 /** Places that joined the story: `[place, the next one]`. A save that has been to the next one is past it. */
-const JOINED_PLACES = [['ch05_wayward_cave', 'ch05_route_206_207'], ['ch14_home_lab', 'ch15_route_222'], ['pg_home', 'pg_rowan_lab'],
+const JOINED_PLACES = [['ch14_home_lab', 'ch15_route_222'], ['pg_home', 'pg_rowan_lab'],
   ['pg_victory_road_marley', 'bz_route_224']];
 
 function fillStoryGaps(merged) {
@@ -979,6 +981,7 @@ function mergeRegionState(regionId, raw) {
     flowerClaimedStamp: typeof raw.flowerClaimedStamp === 'string' ? raw.flowerClaimedStamp : '',
     visitedLocations: uniqueStrings(raw.visitedLocations),
     hmPassed: uniqueStrings(raw.hmPassed),
+    foundPlaces: uniqueStrings(raw.foundPlaces),
     stageProgressMemo: isObject(raw.stageProgressMemo) && !Array.isArray(raw.stageProgressMemo)
       ? cloneData(raw.stageProgressMemo)
       : {},

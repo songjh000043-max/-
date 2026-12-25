@@ -51,6 +51,34 @@ test('이야기 순서: 갤럭시단 장면이 원작 자리에 있고 예전 �
   expect(city.rewardItems).toEqual([{ slug: 'potion', qty: 5 }, { slug: 'poke-ball', qty: 10 }, { slug: 'town-map', qty: 1 }, { slug: 'old-rod', qty: 1 }]);
 });
 
+test('장면의 자리: 이야기 도중에 배경이 말없이 바뀌지 않고, 한곳에 같은 사람이 둘 서 있지 않다', () => {
+  const FIELDS = ['bg', 'enemyGround', 'playerGround'];
+  const jumps = [];
+  for (const s of db.story.stages) {
+    const place = (line) => FIELDS.map((f) => line[f] || s[f]).join(' ');
+    for (const [name, lines] of [['dialogues', s.dialogues], ['afterDialogues', s.afterDialogues], ...Object.entries(s.scenes || {})]) {
+      if (!Array.isArray(lines)) continue;
+      // A line without its own `bg` falls back to the stage's. A new place needs a scene card, or the narrator taking us there.
+      lines.forEach((line, i) => { if (i && place(line) !== place(lines[i - 1]) && !line.sceneCut && line.nameKo) jumps.push(`${s.id} ${name} ${i}: ${line.nameKo}`); });
+    }
+    const names = [...(s.trainers || []), ...(s.extraTrainers || [])].filter((t) => t.titleKo).map((t) => `${t.titleKo} ${t.nameKo}`);
+    expect(new Set(names).size, `${s.id} ${names}`).toBe(names.length);
+  }
+  expect(jumps).toEqual([]);
+});
+
+test('이야기 속 포켓몬: 관장은 먼저 내보낼 포켓몬만 부르고, 진화한 뒤의 파트너를 첫 모습 이름으로 부르지 않는다', () => {
+  for (const s of db.story.stages.filter((x) => x.boss?.intro)) {
+    const names = s.boss.party.map((p) => db.pokedex.species[p.key].nameKo);
+    const called = names.find((name) => new RegExp(`${name}(?:!|, )`).test(s.boss.intro));
+    if (called) expect(called, `${s.id}: ${s.boss.intro}`).toBe(names[0]);
+  }
+  const late = db.story.stages.slice(db.story.stages.findIndex((s) => s.id === 'ch04_eterna_gym'));
+  expect(late.length).toBeGreaterThan(80);
+  const lines = JSON.stringify(late).match(/"(?:text|label)":"[^"]*\{(?:starter|rivalStarter)\}[^"]*"/g) || [];
+  expect(lines.filter((line) => !line.includes('201번도로'))).toEqual([]); // the day they first met may keep its name
+});
+
 test('원작 팀: 갤럭시단·체육관·라이벌·챔피언의 포켓몬과 레벨', () => {
   const teams = (id) => stage(id).trainers.map(team);
   expect(teams('ch03_jubilife_galactic')).toEqual(['434@11', '431@11']);

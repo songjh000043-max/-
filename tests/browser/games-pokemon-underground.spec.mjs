@@ -634,6 +634,19 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
         if (size < 11 && n.childNodes.length && [...n.childNodes].some((c) => c.nodeType === 3)) out.push(`small ${n.className}`);
         if (n.matches('.pk-ug-pane button, .pk-ug-modal .pk-tab') && n.getBoundingClientRect().height < 39.5) out.push(`short ${n.className} ${n.getBoundingClientRect().height}`);
       }
+      // Dark words on the slate, or white ones on a pale box, cannot be read.
+      const light = (color) => {
+        const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+        const lin = (v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+        return a < 0.8 ? null : 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      };
+      for (const n of modal.querySelectorAll('.pk-ug-pane *')) {
+        if (!n.getClientRects().length || ![...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+        let under = n;
+        while (under && light(getComputedStyle(under).backgroundColor) == null) under = under.parentElement;
+        const [a, b] = [light(getComputedStyle(n).color), light(getComputedStyle(under).backgroundColor)].sort((x, y) => y - x);
+        if ((a + 0.05) / (b + 0.05) < 3.2) out.push(`faint ${n.className} "${n.textContent.slice(0, 16)}"`);
+      }
       return out;
     });
     expect(bad, label).toEqual([]);
@@ -646,6 +659,7 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
     await expect(page.locator('.pk-ug-cell .pk-ug-pic')).not.toHaveCount(0);
     await fits(`dig ${name}`);
     await shot(`wall-${name}`);
+    await expect(page.locator('[data-pk-ug-slot]').last()).toHaveText('?'); // still in the wall: never an empty white box
     await tab('trade');
     await page.locator('[data-pk-ug-color="green"]').click();
     await page.locator('[data-pk-ug-sphere="1"]').first().click();

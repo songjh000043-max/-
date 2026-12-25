@@ -8,7 +8,6 @@ import {
 } from './story.mjs';
 import { withJosa } from './josa.mjs';
 import { peopleStamp, personState } from './people.mjs';
-import { waitingTrainers } from './trainers.mjs';
 
 const WAY = { north: '북쪽', south: '남쪽', east: '동쪽', west: '서쪽', southeast: '동남쪽', southwest: '서남쪽', northwest: '서북쪽', northeast: '동북쪽' };
 const LONG = 46;
@@ -197,6 +196,7 @@ function battleAim(db, rs, summary) {
     return summary.road && !isWayThrough(db, rs, stage) && idx < trainers.length && !rs.completedStages.includes(stage.id)
       ? `${place} · 트레이너를 만날 때까지 야생 포켓몬과 싸워요` : `${place} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
   }
+  if (b.special?.kind === 'battleground') return `${withJosa(who, '과', '와')} 겨루고 있어요. 져도 잃는 것은 없어요`;
   if (b.kind === 'boss' && b.special?.softLoss) return `${withJosa(who, '과', '와')}의 첫 승부예요. 져도 떡잎마을 집에서 이야기가 이어져요`;
   if (b.kind === 'boss' && (summary.rivalBattle || who === getStageRival(stage, rs)?.nameKo)) {
     const way = leadsTo(db, rs, stage);
@@ -270,16 +270,8 @@ function dexAim(db, rs) {
   return `${to(p.placeKo)} 가서 ${p.nameKo}에게 도감을 보여 주세요`;
 }
 
-/** The next aim; on a road whose own trainers are behind the player also how many others stand there. */
+/** The next aim, in one sentence. */
 export function journeyGuide(db, rs, summary) {
-  const line = nextAim(db, rs, summary);
-  const { stage, phase, road } = summary;
-  if (!line || phase !== 'complete' || !road || rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return line;
-  const more = waitingTrainers(db, rs, { stage }).length;
-  return more ? `${line} · 이 길에 아직 만나지 않은 트레이너가 ${more}명 있어요` : line;
-}
-
-function nextAim(db, rs, summary) {
   const { stage, phase, visit } = summary;
   if (!stage) return '';
   const place = placeKo(stage);

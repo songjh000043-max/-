@@ -128,7 +128,7 @@ test('도감은 못 만난 종도 획득처를 보여 주고, 이로치는 발�
   await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
   const place = page.locator('.pk-dexx-habitat');
   await page.locator('[data-pk-dex-key="387"]').click();
-  await expect(place).toContainText('스타팅');
+  await expect(place).toContainText('첫 파트너');
   await expect(page.locator('[data-pk-dex="shiny"]')).toHaveCount(0);
   await page.locator('[data-pk-dex-key="399"]').click();
   await expect(place).toContainText('202번도로');

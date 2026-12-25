@@ -78,6 +78,9 @@ export const CATEGORY_KO = {
   status: '변화',
 };
 
+/** Kind of an item as the player reads it: `지닌 물건(일반)` → `지닌 물건`. */
+export const categoryKo = (item) => String(item?.category || '').replace(/\s*\([^)]*\)$/, '');
+
 const TRAINER_PATHS = {
   male_front: 'trainers/player_male_front.png',
   male_back: 'trainers/player_male_back.png',
@@ -139,7 +142,7 @@ const MENU_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px;
+  padding: 11px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   flex: none;
@@ -166,8 +169,8 @@ const MENU_CSS = `
   white-space: nowrap;
 }
 .game-host[data-game="pokemon"] .pk-close-btn {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   flex: none;
   border-radius: 10px;

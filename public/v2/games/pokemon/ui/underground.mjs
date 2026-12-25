@@ -45,12 +45,12 @@ ${G} .pk-ug-pic { display: block; flex: none; background-image: url("${SHEET_URL
 
 ${G} .pk-ug-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${G} .pk-ug-slots { display: flex; gap: 5px; }
-${G} .pk-ug-slot { width: 32px; height: 32px; border-radius: 0; background: var(--sub); border: 2px solid #314a62; display: grid; place-items: center; }
+${G} .pk-ug-slot { width: 32px; height: 32px; border-radius: 0; background: var(--sub); border: 2px solid #314a62; display: grid; place-items: center; color: #506070; font-size: 16px; font-weight: 700; line-height: 1; text-shadow: none; }
 ${G} .pk-ug-dig { width: 100%; max-width: max(280px, min(580px, calc((min(88dvh, 780px) - 300px) * 1.3))); margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 ${G} .pk-ug-gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
-${G} .pk-ug-bar { flex: 1; height: 8px; border-radius: 0; background: var(--sub); border: 2px solid #314a62; overflow: hidden; }
-${G} .pk-ug-bar > i { display: block; height: 100%; width: 100%; background: var(--ink); transform-origin: left; transition: transform 120ms ease-out; }
-${G} .pk-ug-bar.is-danger > i { background: var(--bad); }
+${G} .pk-ug-bar { flex: 1; height: 10px; border-radius: 0; background: #20242c; border: 2px solid #314a62; overflow: hidden; }
+${G} .pk-ug-bar > i { display: block; height: 100%; width: 100%; background: #62d6f8; transform-origin: left; transition: transform 120ms ease-out; }
+${G} .pk-ug-bar.is-danger > i { background: #f05840; }
 /* Whole-pixel cells: no hairlines between the parts of one picture. */
 ${G} .pk-ug-frame { width: 100%; width: round(down, 100%, ${WALL_COLS}px); align-self: center; position: relative; border-radius: 0; overflow: hidden; background: #43342f; }
 ${G} .pk-ug-wall {
@@ -87,8 +87,9 @@ ${G} .pk-ug-color {
   display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 ${G} .pk-ug-color small { font-size: 12px; font-weight: 500; color: var(--muted); }
-${G} .pk-ug-color.is-active { border-color: var(--ink); background: var(--sub); }
-${G} .pk-ug-box { padding: 10px; border-radius: 0; background: var(--sub); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+${G} .pk-ug-color.is-active { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
+${G} .pk-ug-box { padding: 10px; border-radius: 0; background: var(--sub); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+${G} .pk-ug-modal .pk-ug-box .pk-fx-note { padding: 0; color: inherit; text-shadow: none; }
 ${G} .pk-ug-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 ${G} .pk-ug-chip {
   min-width: 44px; min-height: 40px; padding: 4px 10px; border-radius: 0; border: 2px solid #314a62; background: var(--surface);
@@ -112,9 +113,9 @@ ${G} .pk-ug-offer-row > strong small { display: block; font-size: 12px; font-wei
 ${G} .pk-ug-price { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 ${G} .pk-ug-offer .pk-ug-box { border-radius: 0; border-top: 1px solid var(--line); }
 
-${G} .pk-ug-rank { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+${G} .pk-ug-rank { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${G} .pk-ug-rank > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-${G} .pk-ug-rank small { font-size: 12px; color: var(--muted); }
+${G} .pk-ug-rank small { font-size: 12px; color: #dfe6ec; word-break: keep-all; }
 ${G} .pk-ug-room {
   display: grid; grid-template-columns: repeat(${BASE_COLS}, minmax(0, 1fr)); grid-template-rows: repeat(${BASE_ROWS}, minmax(0, 1fr)); width: 100%; max-width: max(260px, min(440px, calc((min(88dvh, 780px) - 370px) * 1.2))); margin: 0 auto;
   aspect-ratio: ${BASE_COLS} / ${BASE_ROWS}; border-radius: 0; overflow: hidden; border: 4px solid #5a4336; background: #5a4336;
@@ -128,7 +129,7 @@ ${G} .pk-ug-spot:nth-child(odd) { background: #d2b588; }
 ${G} .pk-ug-spot > * { position: absolute; left: 8%; top: 8%; width: 84%; height: 84%; }
 ${G} .pk-ug-spot > img { object-fit: contain; image-rendering: pixelated; }
 ${G} .pk-ug-spot[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #21382e; background: #f0e0bf; }
-${G} .pk-ug-hint { min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; word-break: keep-all; }
+${G} .pk-ug-hint { min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #fff; font-size: 13px; text-shadow: 1px 1px 0 #292929; word-break: keep-all; }
 ${G} .pk-ug-hint .pk-btn { min-height: 40px; flex: none; }
 ${G} .pk-ug-store { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 ${G} .pk-ug-item {
@@ -136,7 +137,7 @@ ${G} .pk-ug-item {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; cursor: pointer; word-break: keep-all;
 }
 ${G} .pk-ug-item img { width: 36px; height: 36px; object-fit: contain; }
-${G} .pk-ug-item[aria-pressed="true"] { border-color: var(--ink); background: var(--sub); }
+${G} .pk-ug-item[aria-pressed="true"] { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
 ${G} .pk-ug-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 12px; text-align: center; word-break: keep-all; color: #fff; text-shadow: 1px 1px 0 #292929; }
 ${G} .pk-ug-empty .pk-btn { min-height: 44px; min-width: 180px; }
 @container pk-modal (max-width: 380px) {
@@ -310,7 +311,7 @@ export function createUndergroundFeature(ctx) {
         const got = wall.items.filter((p) => p.found);
         countText.textContent = `묻힌 보물 ${wall.items.length}개 중 ${got.length}개 발굴`;
         slots.replaceChildren(...wall.items.map((_, i) => el('span', { className: 'pk-ug-slot', dataset: { pkUgSlot: i } },
-          got[i] ? thingPic(db, got[i].id, 24) : null)));
+          got[i] ? thingPic(db, got[i].id, 24) : '?')));
         gaugeText.textContent = `벽 균열 ${wall.crack} / ${CRACK_MAX}`;
         fill.style.transform = `scaleX(${wall.crack / CRACK_MAX})`;
         bar.classList.toggle('is-danger', wall.crack >= CRACK_MAX * 0.75);
@@ -580,7 +581,7 @@ export function createUndergroundFeature(ctx) {
           },
         }, [spherePic(color, 26), SPHERE_NAMES[color].slice(0, 2), el('small', { text: `합 ${sphereTotal(ctx.rs(), color)}` })]))),
         ...[pouchBox()].filter(Boolean),
-        el('div', { className: 'pk-fx-note', text: '날이 바뀌거나 벽을 하나 끝내면 새 물건이 들어와요.' }),
+        el('div', { className: 'pk-fx-note', text: '적힌 크기만큼 구슬을 내면 물건과 바꿔 줘요. 날이 바뀌거나 벽을 하나 끝내면 새 물건이 들어와요.' }),
         el('div', { className: 'pk-ug-offers' }, offers.map((offer, index) => {
           const open = deal?.index === index;
           return el('div', { className: 'pk-ug-offer', dataset: { pkUgOffer: index } }, [

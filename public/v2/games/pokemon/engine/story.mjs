@@ -4,7 +4,7 @@
  * Zero DOM dependency.
  */
 
-import { createBattle } from './battle.mjs';
+import { createBattle, trainerLabel } from './battle.mjs';
 import { hasCharm, OVAL_CHARM } from './charms.mjs';
 import { collectTrainerFinds, dropDowsingElsewhere, pickUpPassed, rollHiddenFind } from './finds.mjs';
 import { claimStageGifts, leaveDistortion, useGracidea } from './gifts.mjs';
@@ -21,6 +21,7 @@ import {
   getLevelUpEvolutionCandidates,
   getUsableEvoTargets,
   healParty,
+  gainFriendship,
   learnOrReplaceMove,
   nextAbility,
   raiseMaxPp,
@@ -407,6 +408,12 @@ export function getStageRival(stage, regionState) {
 function isFirstRivalBattle(stage) {
   return stage?.type === 'starter';
 }
+
+/** Where a trainer of this stage stands: their own spot (a sailor's islet on a water route) or the stage's scene. */
+export const trainerScene = (stage, trainer) => {
+  const { bg, enemyGround, playerGround } = trainer?.bg ? trainer : stage;
+  return { bg, enemyGround, playerGround };
+};
 
 /** `createBattle` options of the rival / boss battle waiting on this stage. */
 export function getBossBattle(regionState, summary) {
@@ -1742,7 +1749,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     const happy = mon.happiness ?? 70;
     if (!had && happy >= 255) return { ok: false, msg: '지금은 써도 효과가 없어요.' };
     if (had) mon.evs[stat] = Math.max(0, had - 10);
-    mon.happiness = Math.min(255, happy + (happy < 100 ? 10 : happy < 200 ? 5 : 1));
+    gainFriendship(mon, happy < 100 ? 10 : happy < 200 ? 5 : 1);
     applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
     consumeBagItem(regionState, itemSlug, 1);
     const lost = had ? `${EV_KO[stat]} 노력치가 ${had - mon.evs[stat]} 줄었다!` : '';
@@ -1779,7 +1786,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
       mon.status = null;
       mon.sleepTurns = 0;
       mon.toxCounter = 0;
-      msg = msg ? `${msg} 상태이상도 회복!` : `${mon.nickname}의 상태이상이 회복되었다!`;
+      msg = msg ? `${msg} 상태 이상도 나았다!` : `${mon.nickname}의 상태 이상이 나았다!`;
     }
     consumeBagItem(regionState, itemSlug, 1);
     return { ok: true, msg };
@@ -1922,7 +1929,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
   if (library && id === 'ch09_canalave_gym' && isCompleted(regionState, 'ch09_iron_island')) {
     list = [{ to: LIBRARY, labelKo: '운하도서관' }, ...list];
   }
-  list = list.filter((g) => (!g.after || past(g.after)) && (!g.until || !past(g.until)));
+  list = list.filter((g) => (!g.after || past(g.after)) && (!g.until || !past(g.until)) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
   const cleared = (x) => x === assume || isStageCleared(db, regionState, x);
   const stage = getStage(db, id);
   const badgeCount = (Array.isArray(regionState?.badges) ? regionState.badges.length : 0)
@@ -2031,7 +2038,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
 /**
  * Gates out of `stageId`: `[{ to, labelKo, direction, kind, unlocked, lockReasonKo, isStoryNext }]`.
  * A gate leads to a neighbouring place only; farther ones are reached by walking on (or by Fly).
- * `after` / `until`: the gate exists only once / only before that story has passed.
+ * `after` / `until`: the gate exists only once / only before that story has passed. `hidden`: only once the player has found the way in (`findPlace`).
  * `unlock` keys: `requireCurrentCleared` (not for a place the story already passed), `requireStageCleared`
  * (id or ids), `requireBadgeCount`, and `requireClearedUnlessFrom` (ring roads: the side the player came in
  * by stays open), `requireTalk` (this place's opening lines are heard), `requireHm` (a hidden move; `hmPath` = the obstacle in `world.hmPaths`). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
@@ -2084,6 +2091,7 @@ function leadGates(db, w, rs, stageId, dev) {
       unlocked: true, ownLock: false, lockReasonKo: null, cleared: false, isStoryNext: false, lead: true };
     if (!champion) return lead.place ? [{ ...gate, unlocked: false, lockReasonKo: '챔피언이 되면 열려요' }] : [];
     if (now?.state === 'open') return [gate];
+    if (now?.quiet && !lead.place) return [];
     if (now?.state === 'locked') return [{ ...gate, unlocked: false, lockReasonKo: now.lockReasonKo }];
     return lead.place && isCompleted(rs, lead.stageId) ? [{ ...gate, lead: false, cleared: true }] : [];
   });
@@ -2242,10 +2250,15 @@ export function settleRoamerTurn(rs, battle, { invalid = false, rng = Math.rando
   return { type: 'ran', text };
 }
 
+/** The legends and what leads to them wait for the second victory over Cynthia; those of the story itself (`early`) do not. */
+export const LEGENDS_AFTER = 'pg_cynthia_rematch';
+export const LEGENDS_LOCK = '난천과 다시 겨뤄 이기면 열려요';
+
 /**
  * Post-game leads of the town map, none before the Champion is beaten:
- * `[{ stageId, mapId, titleKo, kind, hintKo, state, lockReasonKo }]`, `state` = `'open' | 'locked' | 'roaming'`.
- * Finished leads are left out. Dev mode opens every lead.
+ * `[{ stageId, mapId, titleKo, kind, hintKo, state, lockReasonKo, quiet? }]`, `state` = `'open' | 'locked' | 'roaming'`.
+ * `quiet`: a legend before the second victory over Cynthia. Nobody speaks of it yet, so no list shows it (a place the
+ * player has been to already stays open). Finished leads are left out. Dev mode opens every lead.
  */
 export function getLegendLeads(db, world, regionState, devMode = false) {
   const rs = regionState;
@@ -2263,6 +2276,10 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
       : isCompleted(rs, stage.id) && !(stage.wildBoss?.untilCaught && !isCaught(rs, stage.wildBoss.key));
     if (finished) {
       if (roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
+      continue;
+    }
+    if (!lead.early && !dev && !isCompleted(rs, LEGENDS_AFTER) && !isStageVisited(rs, stage.id)) {
+      out.push({ ...base, state: 'locked', lockReasonKo: LEGENDS_LOCK, quiet: true });
       continue;
     }
     const lock = stage.id === 'pg_arceus' && arceusLock(db, rs);
@@ -2309,6 +2326,28 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
 export function isStageVisited(regionState, stageId) {
   return isCompleted(regionState, stageId) || regionState?.stageId === stageId
     || Boolean(regionState?.stageProgressMemo?.[stageId]);
+}
+
+/** A place with a hidden way in (`gates[].hidden`): has the player found it? Whoever has been inside has. */
+export const isPlaceFound = (regionState, stageId) => Boolean(regionState?.foundPlaces?.includes(stageId)) || isStageVisited(regionState, stageId);
+
+/** The hidden place reached from `stageId`, found or not; null = none. */
+export function hiddenPlaceFrom(db, world, stageId) {
+  const gate = (resolveWorld(db, world)?.gates?.[stageId] || []).find((g) => g.hidden);
+  return gate ? getStage(db, gate.to) : null;
+}
+
+/** The player finds the way in: from now on it is one of the ways out of the place it lies in. */
+export function findPlace(regionState, stageId) {
+  if (isPlaceFound(regionState, stageId)) return false;
+  regionState.foundPlaces = [...(regionState.foundPlaces || []), stageId];
+  return true;
+}
+
+/** Text about places (`habitatLines`, `itemSources`): one not found yet goes by `hiddenKo` instead of its name. */
+export function veilHidden(db, regionState, lines) {
+  const secret = db.story.stages.filter((s) => s.hiddenKo && regionState && !isPlaceFound(regionState, s.id));
+  return secret.length ? lines.map((line) => secret.reduce((text, s) => text.replaceAll(s.locationKo, s.hiddenKo), line)) : lines;
 }
 
 /**
@@ -2382,9 +2421,7 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
     kind: 'trainer',
     enemyTrainer: foe,
     regionState: rs,
-    bg: stage.bg,
-    enemyGround: stage.enemyGround,
-    playerGround: stage.playerGround,
+    ...trainerScene(stage, trainer),
     stageId,
     trainerIdx: idx,
     rematch: true,
@@ -2399,10 +2436,7 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
 /* ------------------------------------------------------------------ */
 
 /** `'반바지꼬마 용태'`: job title + personal name (bosses: `'갤럭시단 간부 마스'`). */
-function trainerFullName(t, fallback = '트레이너') {
-  if (!t) return fallback;
-  return t.titleKo ? `${t.titleKo} ${t.nameKo || ''}`.trim() : (t.nameKo || fallback);
-}
+const trainerFullName = (t, fallback = '트레이너') => trainerLabel(t, fallback);
 
 /**
  * Display name of trainer `trainerIdx` of `stageId` from the current data (`'반바지꼬마 용태'`), so a save made
@@ -2433,7 +2467,7 @@ export function getMetTrainers(db, regionState, stageId) {
         id: t.id || null,
         nameKo: t.nameKo || '트레이너',
         titleKo: t.titleKo || '',
-        fullNameKo: t.titleKo ? `${t.titleKo} ${t.nameKo}` : (t.nameKo || '트레이너'),
+        fullNameKo: trainerFullName(t),
         sprite: t.sprite || '',
         defeated: idx < beatenUpTo && (!stage.trainersStay || isBeaten(regionState, t)),
         rematchable: rematchable.has(idx),
@@ -2489,7 +2523,7 @@ export function getStageNextAction(db, regionState) {
     ? {
       nameKo: t.nameKo || '',
       titleKo: t.titleKo || '',
-      fullNameKo: t.titleKo ? `${t.titleKo} ${t.nameKo}` : (t.nameKo || ''),
+      fullNameKo: trainerFullName(t, ''),
       sprite: t.sprite || '',
     }
     : null);
@@ -2586,7 +2620,7 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
     nameKo: npc?.nameKo ? formatStoryText(npc.nameKo, regionState, db) : place,
     text: npc?.text
       ? formatStoryText(npc.text, regionState, db)
-      : wildPool(stage).length ? '야생 포켓몬을 찾아볼까?' : '이미 지나온 곳이에요. 다른 곳으로 가 볼까?',
+      : wildPool(stage).length ? exploreHintKo(stage) : '이미 지나온 곳이에요. 갈 곳을 골라 주세요.',
     bg: stage.bg || '',
     enemyGround: stage.enemyGround || '',
     playerGround: stage.playerGround || '',
@@ -2753,7 +2787,7 @@ export function massageMon(regionState, partyIdx, { stamp = todayStamp() } = {})
   if (!mon || mon.isEgg) return { ok: false, reason: '마사지할 포켓몬을 골라 주세요.' };
   if (regionState.massageStamp === stamp) return { ok: false, reason: '오늘은 이미 마사지를 받았어요. 내일 또 오세요!' };
   const before = mon.happiness ?? 70;
-  mon.happiness = Math.min(255, before + MASSAGE_HAPPINESS);
+  gainFriendship(mon, MASSAGE_HAPPINESS);
   regionState.massageStamp = stamp;
   return { ok: true, mon, gained: mon.happiness - before, happiness: mon.happiness, msg: `${withJosa(mon.nickname, '은', '는')} 기분이 좋아 보인다!` };
 }

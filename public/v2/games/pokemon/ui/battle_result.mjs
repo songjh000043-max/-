@@ -43,7 +43,11 @@ export function renderBattleResult(db, result, { party = [], onClose } = {}) {
   body.append(
     el('div', { className: 'pk-btr-top', dataset: { pkOutcome: outcome } }, [
       portrait,
-      el('div', {}, [el('strong', { text: HEADLINE[outcome] || HEADLINE.ran }), el('span', { text: foeName })]),
+      el('div', {}, [
+        el('strong', { text: HEADLINE[outcome] || HEADLINE.ran }),
+        el('span', { text: foeName }),
+        outcome === 'win' && trainer?.outro ? el('q', { className: 'pk-btr-word', text: trainer.outro }) : null,
+      ]),
     ]),
     el('dl', { className: 'pk-btr-facts' }, [
       fact('turns', '걸린 턴', `${turns}턴`),

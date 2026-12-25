@@ -15,7 +15,7 @@ export function ptHead(title, { note = '', extra = null, onBack } = {}) {
   return el('div', { className: 'pk-pt-head' }, [
     el('strong', { className: 'pk-pt-head-title', text: title }),
     note ? el('span', { className: 'pk-pt-head-note', text: note }) : null,
-    extra,
+    ...[extra].flat(),
     onBack ? ptButton('뒤로', { cls: 'pk-pt-back', onClick: onBack }) : null,
   ]);
 }
@@ -109,7 +109,7 @@ export function openPtMenu({ host, anchor, label, rows, say = '', cls = '', focu
     return true;
   }
 
-  /** Right of the anchor when there is room, else left of it, else over it; never outside the host. */
+  /** Right of the anchor when there is room, else left of it, else over it (a wide row: over its end); never outside the host. */
   function place() {
     const box = host.getBoundingClientRect();
     const a = anchor.getBoundingClientRect();
@@ -118,7 +118,10 @@ export function openPtMenu({ host, anchor, label, rows, say = '', cls = '', focu
     const w = node.offsetWidth;
     const h = node.offsetHeight;
     let x = a.right + 4;
-    if (x + w > box.right - pad) x = a.left - w - 4 >= box.left + pad ? a.left - w - 4 : box.right - pad - w;
+    if (x + w > box.right - pad) {
+      if (a.width >= w * 2) x = Math.min(box.right - pad, a.right - 4) - w;
+      else x = a.left - w - 4 >= box.left + pad ? a.left - w - 4 : box.right - pad - w;
+    }
     if (above) x = Math.min(a.left, box.right - pad - w);
     const y = above ? a.top - h - 4 : Math.min(a.top, box.bottom - pad - h);
     node.style.left = `${Math.round(Math.max(pad, x - box.left) - host.clientLeft)}px`;

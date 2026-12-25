@@ -279,7 +279,9 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
           const b = n.getBoundingClientRect();
           if (!b.width) continue;
           if (b.left < panel.left - 1 || b.right > panel.right + 1) bad.push(`out ${n.className}`);
-          if (n.matches('button') && b.height < 39.5) bad.push(`small ${n.className}`);
+          // The head line and the pockets reach past their own edge (`::after`); a mouse needs less than a thumb.
+          const need = n.matches('.pk-pt-back, .pk-pt-switch, .pk-bag-tabs button, .pk-bag-recent') ? 31.5 : innerWidth > 1000 ? 34 : 39.5;
+          if (n.matches('button') && b.height < need) bad.push(`small ${n.className}`);
         }
         return bad;
       }), label).toEqual([]);

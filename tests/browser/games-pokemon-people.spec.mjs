@@ -247,7 +247,16 @@ for (const [w, h] of [[1280, 800], [390, 800]]) {
     await people_.click();
     expect(await page.locator('[data-pk-destination]').count()).toBe(5);
     expect(await fits(page)).toBe(true);
+    // One line each: a face, the name, the place, and what is waiting there; nothing lies over anything else.
+    await expect.poll(() => page.locator('[data-pk-destination] img').evaluateAll((list) => list.filter((n) => n.naturalWidth > 0).length)).toBe(5);
+    const rows = await page.locator('[data-pk-destination]').evaluateAll((list) => list.map((n) => {
+      const parts = [n.querySelector('img'), n.querySelector('strong').parentNode, n.querySelector('em')].filter(Boolean).map((x) => x.getBoundingClientRect());
+      return { name: n.querySelector('strong').textContent, place: n.querySelector('small').textContent, tall: n.getBoundingClientRect().height, clear: parts.every((r, i) => !i || r.left >= parts[i - 1].right) };
+    }));
+    expect(rows.every((r) => r.name && r.place && r.tall >= 40 && r.clear), JSON.stringify(rows)).toBe(true);
+    const who = await page.locator('[data-pk-destination="oreburgh_dusk"] strong').textContent();
     await page.locator('[data-pk-destination="oreburgh_dusk"]').click();
+    await expect(page.locator('.pk-modal-title')).toHaveText(who); // the window is named after the person
     await expect(page.locator('[data-pk-people="items"]')).toHaveText(/다크볼을 받았다!/);
     await shot(page, `people-gift-${w}`);
     expect((await g.rs()).bag['dusk-ball']).toBe(1);
@@ -290,6 +299,7 @@ test('매일의 부탁과 복권은 창을 닫았다 열어도 그대로이고, 
   await page.locator('[data-pk-destination="lottery"]').click();
   const number = await page.locator('[data-pk-people="lottery"]').textContent();
   expect(number).toMatch(/^\d{5}$/);
+  await expect(page.locator('[data-pk-people="mine"]')).toHaveText(/^\d{5}$/); // what the winning number is held against
   await shot(page, 'people-lottery');
   await page.keyboard.press('Escape');
   await page.locator('[data-pk-facility="people"]').click();

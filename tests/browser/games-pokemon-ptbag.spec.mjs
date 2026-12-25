@@ -378,7 +378,7 @@ for (const [width, height] of [[390, 844], [320, 640]]) {
   });
 }
 
-test('배틀 가방: 주머니, 설명줄, 트레이너 배틀에는 볼이 없다, 최근 도구', async ({ page }) => {
+test('배틀 가방: 주머니, 설명, 트레이너 배틀에는 볼이 없다, 최근 도구', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });
   await open(page, { recentBattleItem: 'potion' });
   await page.evaluate(async () => {
@@ -397,11 +397,10 @@ test('배틀 가방: 주머니, 설명줄, 트레이너 배틀에는 볼이 없�
   await shot(page, 'ptbag-battle-trainer');
   await bag.locator('[data-pk-battle-pocket="medicine"]').click();
   await expect(bag.locator('.pk-bag-item')).toHaveCount(2);
-  await bag.locator('.pk-bag-item', { hasText: '상처약' }).hover();
-  await expect(bag.locator('.pk-bag-desc')).toHaveText('상처약 · 포켓몬의 HP를 20 회복한다.');
+  await expect(bag.locator('.pk-bag-item', { hasText: '상처약' }).first()).toContainText('포켓몬의 HP를 20 회복한다');
   const panel = await page.locator('.pk-ctrl-battle').boundingBox();
   expect(panel.y + panel.height).toBeLessThanOrEqual(900);
-  await expect(bag.locator('.pk-bag-recent')).toContainText('상처약 ×3');
+  await expect(bag.locator('.pk-bag-recent')).toHaveAccessibleName('최근 상처약 ×3');
   await bag.locator('.pk-bag-recent').click();
   await expect(bag).toHaveCount(0);
   await page.locator('[data-pk-battle-party="item"] .pk-ptc').first().click();

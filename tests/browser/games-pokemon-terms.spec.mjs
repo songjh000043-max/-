@@ -68,6 +68,22 @@ test('용어: 배지 8종과 비전기술 이름이 정해진 표기다', () => 
   expect(hits(/렐릭배지|글레이셜배지|비컨배지|락클라임/g, code)).toEqual([]);
 });
 
+test('이름: 같은 곳을 두 이름으로 부르지 않는다', () => {
+  // Left: what once slipped in. The shown name is in the comment.
+  // 골풀무제철소 · 트레이너즈스쿨 · 무쇠게이트 · 봉신마을 유적 · 자전거가게 · 해변등대 · 포켓몬 뉴스 프레스 · 숲의양옥집 · 앙코르
+  expect(hits(/타타라 ?제철소|트레이너 ?스쿨|무쇠터널|봉신유적|자전거숍|전망등대|포켓몬 신문사|숲의 양옥|앵콜/g, { strip: noComments })).toEqual([]);
+});
+
+test('설명: 스프레이의 사람 수가 실제 규칙과 같고, 꼬리표만 적힌 기술 설명이 없다', async () => {
+  const { REPEL_TRAINER_COUNTS } = await import('../../public/v2/games/pokemon/engine/state.mjs');
+  const items = JSON.parse(FILES.find((f) => f.name === 'data/items.json').text);
+  const people = ['', '한 명', '두 명', '세 명'];
+  for (const [slug, n] of Object.entries(REPEL_TRAINER_COUNTS)) expect(items[slug].effectKo, slug).toContain(`트레이너 ${people[n]}을 이길 때까지`);
+  const moves = Object.values(JSON.parse(FILES.find((f) => f.name === 'data/moves.json').text));
+  const bare = /^(?:상대에게 직접 닿는(?:, [^.]+)? 기술이다|(?:베는|무는|춤추는|소리로 하는|바람을 쓰는|파동을 쓰는|주먹으로 때리는|구슬이나 폭탄을 던지는) 기술이다)\.$/;
+  expect(moves.filter((m) => bare.test(m.descKo)).map((m) => m.nameKo)).toEqual([]);
+});
+
 /** Mounts the game on route 203, road not cleared: one lying item found, one hidden item still missing. */
 async function open(page) {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);

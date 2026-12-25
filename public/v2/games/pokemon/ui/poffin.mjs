@@ -72,12 +72,12 @@ export function createPoffinFeature(ctx) {
           text: tastesKo(f),
           data: { pkPofBerry: item.slug },
           acts: () => [
-            ptButton('맡기기', { dataset: { pkPof: 'clerk' }, onClick: () => serve(item.slug, { time: FULL_TIME }, true) }),
-            ptButton('직접 굽기', { tone: 'main', dataset: { pkPof: 'cook' }, onClick: () => (quickly() ? serve(item.slug, { time: FULL_TIME }) : cook(item)) }),
+            ptButton('맡긴다', { dataset: { pkPof: 'clerk' }, onClick: () => serve(item.slug, { time: FULL_TIME }, true) }),
+            ptButton('직접 굽는다', { tone: 'main', dataset: { pkPof: 'cook' }, onClick: () => (quickly() ? serve(item.slug, { time: FULL_TIME }) : cook(item)) }),
           ],
         };
       }), { at: Math.max(0, berries.findIndex((i) => i.slug === slug)) });
-      shell.show(pane.node, el('p', { className: 'pk-fx-note', text: `포핀케이스 ${poffinCount(rs)} / ${CASE_MAX} · 맡기기는 점원이 대신 구워 줘요. 직접 빨리 구우면 레벨이 더 높아요.` }));
+      shell.show(pane.node, el('p', { className: 'pk-fx-note', text: `포핀케이스 ${poffinCount(rs)} / ${CASE_MAX} · 맡기면 점원이 대신 구워 줘요. 직접 빨리 구우면 레벨이 더 높아요.` }));
       pane.focus();
     }
 

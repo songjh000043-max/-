@@ -242,8 +242,7 @@ test('안내 문장: 모든 스테이지와 단계에서 한 문장으로 말하
       s.boss?.nameKo, s.wildBoss?.nameKo].filter(Boolean).flatMap((name) => [['을', '를'], ['과', '와'], ['으로', '로']]
       .map(([a, b]) => `${name}${withJosa(name, a, b) === name + a ? b : a} `))]));
     for (const [id, phase, said] of rows) {
-      // Who is still to be met on a cleared road follows the sentence; the sentence itself is held to the same rules.
-      const text = phase === 'complete' ? said.replace(/ · 이 길에 아직 만나지 않은 트레이너가 [1-9]\d*명 있어요$/, '') : said;
+      const text = said;
       const fail = !text ? 'empty' : /경유|방면|undefined|null|NaN|[{}~]|하기$|하기 ·| {2}|·\s*$|^\s|에서 에서|[을를이가은는] [을를은는] /.test(text) ? 'word'
         : !text.split(' · ').some((part) => /요$/.test(part)) ? 'ending' : text.length > 60 ? 'length'
           : wrongs.get(id).find((x) => text.includes(x)); // particles after the names the sentence is built from

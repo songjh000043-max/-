@@ -204,7 +204,7 @@ export function streakKey(facility, level = LEVEL_CAP, partner = null) {
 }
 
 export function lockReason(rs, devMode = false) {
-  return devMode || rs?.championCleared ? '' : '챔피언을 이기고 전당에 등록하면 열려요';
+  return devMode || rs?.championCleared ? '' : '챔피언을 이기면 열려요';
 }
 
 /** Rank 1–10 with what is still missing for the next one (`next` = null at the top). */
@@ -553,7 +553,7 @@ export function swapRental(db, rs, mine = null, theirs = null) {
 /* ------------------------------------------------------------------ */
 
 const LOANS = ['leftovers', 'life-orb', 'focus-sash', 'expert-belt', 'sitrus-berry', 'lum-berry', 'shell-bell', 'quick-claw'];
-const STATUS_WORD = { psn: '독', brn: '화상', par: '마비', slp: '잠듦' };
+const STATUS_WORD = { psn: '독', brn: '화상', par: '마비', slp: '잠' };
 const statusEvent = (who, status) => ({
   who, nameKo: `${who === 'ally' ? '우리 팀' : '상대 팀'} ${STATUS_WORD[status]}`, icon: STATUS_WORD[status], status,
   descKo: `${who === 'ally' ? '우리' : '상대'} 포켓몬이 모두 ${status === 'slp' ? '잠든 채로' : `${STATUS_WORD[status]} 상태로`} 시작해요.`,

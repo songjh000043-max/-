@@ -56,7 +56,7 @@ function calcEffectiveness(db, moveType, enemyTypes) {
 /** Micro badge for a damaging move vs the current target: full word + a short form for narrow panes. */
 function effectivenessBadge(mult) {
   if (!Number.isFinite(mult) || mult === 1) return null;
-  if (mult === 0) return { text: '무효', short: '0×', cls: 'pk-eff-immune', label: '효과 없음 (0배)' };
+  if (mult === 0) return { text: '효과 없음', short: '0×', cls: 'pk-eff-immune', label: '효과 없음 (0배)' };
   if (mult >= 2) {
     const n = mult >= 4 ? 4 : 2;
     return { text: '효과 굉장', short: `${n}×`, cls: 'pk-eff-super', label: `효과가 굉장함 (${n}배)` };
@@ -64,7 +64,7 @@ function effectivenessBadge(mult) {
   if (mult > 0 && mult < 1) {
     const quarter = mult <= 0.25;
     return {
-      text: '별로',
+      text: '효과 별로',
       short: quarter ? '¼' : '½',
       cls: 'pk-eff-resist',
       label: `효과가 별로 (${quarter ? '0.25' : '0.5'}배)`,
@@ -197,13 +197,20 @@ function centerButton(ctx, extraClass = '') {
   }, ['포켓몬센터']);
 }
 
-/** Story lines advance by clicking the dialogue box itself: no bottom buttons (dev strip only). */
+/** Story lines: a tap on the talk window or on the plate below it goes on. */
 function renderDialogueControls(ctx) {
-  const devRow = renderDevRow(ctx);
   // Road story lines keep the road's open gates below (back to the last town / road).
   const gates = Array.isArray(ctx.gates) && ctx.gates.length ? renderGateSection(ctx) : null;
-  if (gates || ctx.onLeaveGym) return el('div', { class: 'pk-ctrl-panel pk-ctrl-dialogue-gates' }, [gates, gymExit(ctx), devRow]);
-  return devRow ? el('div', { class: 'pk-ctrl-panel pk-ctrl-devonly' }, [devRow]) : null;
+  return el('div', { class: `pk-ctrl-panel pk-ctrl-dialogue${gates || ctx.onLeaveGym ? ' pk-ctrl-dialogue-gates' : ''}` }, [
+    nextPlate(ctx.onAdvance), gates, gymExit(ctx), renderDevRow(ctx),
+  ]);
+}
+
+/** The one button under a line: it does what a tap on the talk window does. */
+export function nextPlate(onClick) {
+  return el('button', {
+    type: 'button', class: 'pk-next-plate', dataset: { pkAction: 'advance' }, onClick: () => onClick?.(),
+  }, [el('strong', {}, ['다음']), el('span', { class: 'pk-next-mark', 'aria-hidden': 'true' })]);
 }
 
 /** A moment the player must act on: start a boss battle / move on to the next area. */
@@ -542,23 +549,26 @@ export function itemChips(c, { label = '이 도로의 도구', recent = 0 } = {}
 function roadMainAction(ctx) {
   const na = ctx.nextAction && typeof ctx.nextAction === 'object' ? ctx.nextAction : null;
   if (na?.opensBattle === 'trainer') {
-    const name = na.trainer?.fullNameKo || na.trainer?.nameKo || '트레이너';
     const idx = Math.max(0, Math.floor(Number(na.trainerIdx) || 0));
     const total = Math.max(idx + 1, idx + Math.floor(Number(na.trainersLeft) || 0));
-    return { opens: 'trainer', label: '트레이너와 승부', sub: `${name} · 트레이너 ${idx + 1}/${total}` };
+    return { opens: 'trainer', label: '트레이너와 승부', sub: `${na.trainer?.nameKo || '트레이너'} · ${idx + 1}/${total}` };
   }
   return { opens: 'wild', label: '모험하기', sub: '' };
 }
 
+/** Those a player may meet but does not have to. */
+const moreKo = (n) => `트레이너 ${n}명 더 있음`;
+
 /**
  * `모험하기`: wild Pokémon and trainers come out of the same button, with a spray on only the trainers. Its note counts those
- * still to be met. Null where nobody is left to meet.
+ * the road still asks for, then those beside it. Null where nobody is left to meet.
  */
 function adventureAction(ctx) {
-  const left = Math.max(0, Math.floor(Number(ctx.nextAction?.trainersLeft) || 0)) + (ctx.moreTrainers?.left || 0);
+  const own = Math.max(0, Math.floor(Number(ctx.nextAction?.trainersLeft) || 0));
+  const left = own || ctx.moreTrainers?.left || 0;
   const wildOff = ctx.noWild || (ctx.devMode && ctx.devNoWild) || ctx.repelRemaining > 0;
   if (ctx.noWild && !left) return null;
-  const who = left ? `트레이너 ${left}명 남음` : '';
+  const who = own ? `트레이너 ${own}명 남음` : left ? moreKo(left) : '';
   return {
     opens: ctx.nextAction?.opensBattle === 'trainer' ? 'trainer' : wildOff && left ? 'trainer' : 'wild',
     label: '모험하기',
@@ -597,7 +607,7 @@ function searchButton(ctx) {
   const closed = ctx.searchBlocked && !more;
   return hubButton({
     label: '모험하기',
-    note: more ? `트레이너 ${more}명 남음` : ctx.searchBlocked ? '' : ctx.searchSpotKo,
+    note: more ? moreKo(more) : ctx.searchBlocked ? '' : ctx.searchSpotKo,
     lockKo: closed ? (ctx.devMode ? '야생 포켓몬 차단을 켜 두었어요' : '스프레이를 뿌려서 야생 포켓몬이 나오지 않아요') : '',
     tip: '승부는 나중에 해도 돼요',
     data: { pkAction: 'search' },
@@ -859,18 +869,10 @@ function renderPostgameControls(ctx) {
   ]);
 }
 
-function renderWhiteoutControls(ctx) {
-  const msg = ctx.whiteoutMsg || '5 P가 없어도 가까운 포켓몬센터에서 회복해 줘요.';
-  return el('div', { class: 'pk-ctrl-panel pk-ctrl-whiteout' }, [
-    el('p', { class: 'pk-ctrl-hint' }, [msg]),
-    el('button', {
-      type: 'button',
-      class: 'pk-btn pk-btn-primary pk-btn-lg',
-      disabled: Boolean(ctx.busy),
-      onClick: () => (ctx.onWhiteoutRecover ? ctx.onWhiteoutRecover() : ctx.onCenter?.()),
-    }, [ctx.whiteoutLabel || '포켓몬센터로 이동하기']),
-  ]);
-}
+/** After a defeat: one more line in the dark, then the Pokémon Center. */
+const renderWhiteoutControls = (ctx) => el('div', { class: 'pk-ctrl-panel pk-ctrl-dialogue pk-ctrl-whiteout' }, [
+  nextPlate(() => ctx.onWhiteoutRecover?.()),
+]);
 
 export function renderControls(slot, ctx = {}) {
   if (!slot) return;
@@ -928,7 +930,7 @@ export function renderControls(slot, ctx = {}) {
   // Lines were being tapped on: the buttons that take the place of "next" (a choice, battle commands,
   // a town's places) must not be pressed by a tap that was meant for the line.
   watchTaps(slot);
-  if (node && TAP_THROUGH_FROM.has(prevKey) && !TAP_THROUGH_FROM.has(key)) armTapGuard(slot);
+  if (node && (TAP_THROUGH_FROM.has(prevKey) || slot.inert) && !TAP_THROUGH_FROM.has(key)) armTapGuard(slot);
   if (slot.pkCtlFade) {
     try { slot.pkCtlFade.finish(); } catch { /* gone */ }
     slot.pkCtlFade = null;
@@ -940,8 +942,10 @@ export function renderControls(slot, ctx = {}) {
     if (node) slot.replaceChildren(node);
     else slot.replaceChildren();
   });
+  // Only what lies on the board eases in: the board itself stays, or the page shines through for a moment.
   if (fade && typeof node.animate === 'function') {
-    slot.pkCtlFade = node.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+    const parts = [...node.children].map((part) => part.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }));
+    slot.pkCtlFade = { finish: () => parts.forEach((part) => part.finish()) };
   }
 }
 

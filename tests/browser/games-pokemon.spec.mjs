@@ -678,9 +678,9 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('.pk-quick-menu button', { hasText: '도감' }).click();
   const dexModal = page.locator('.pk-modal-backdrop[data-pk-modal="pokedex"]');
   await expect(dexModal).toBeVisible();
-  await expect(dexModal).toContainText('신오 도감');
-  await expect(dexModal.getByRole('button', { name: '전국 도감' })).toHaveCount(0);
-  await expect(dexModal).toContainText('전국 도감은 전당에 오르면 열려요');
+  await expect(dexModal).toContainText('신오도감');
+  await expect(dexModal.getByRole('button', { name: '전국도감' })).toHaveCount(0);
+  await expect(dexModal).toContainText('전국도감은 챔피언이 된 뒤 연구소에서 받아요');
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(210);
   await dexModal.locator('.pk-dexx-row.is-caught').filter({ hasText: '불꽃숭이' }).click();
   await expect(dexModal.locator('.pk-dexx-detail')).toContainText('불꽃숭이');
@@ -744,8 +744,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   });
   await expect.poll(async () => (await region()).completedStages).toContain('pg_fight_area');
   await page.getByRole('button', { name: '도감', exact: true }).click();
-  await expect(dexModal.getByRole('button', { name: '신오 도감' })).toBeVisible();
-  await dexModal.getByRole('button', { name: '전국 도감' }).click();
+  await expect(dexModal.getByRole('button', { name: '신오도감' })).toBeVisible();
+  await dexModal.getByRole('button', { name: '전국도감' }).click();
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(445);
   const dexIds = (await dexModal.locator('.pk-dexx-no').allTextContents()).map(Number);
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
@@ -1245,8 +1245,8 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '도감', exact: true }).click();
   const dex = page.locator('[data-pk-modal="pokedex"]');
-  await expect(dex.getByRole('button', { name: '신오 도감' })).toBeVisible();
-  await dex.getByRole('button', { name: '전국 도감' }).click();
+  await expect(dex.getByRole('button', { name: '신오도감' })).toBeVisible();
+  await dex.getByRole('button', { name: '전국도감' }).click();
   await expect(dex.locator('.pk-dexx-row')).toHaveCount(445);
   await page.keyboard.press('Escape');
   await page.locator('.pk-quick-menu').getByRole('button', { name: '포켓몬', exact: true }).click();
@@ -1327,7 +1327,10 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.evaluate(async () => {
     const debug = window.__pkDebug;
     const save = debug.getState();
-    const enemy = save.regions.sinnoh.activeBattle.enemySide.team[0];
+    const { team } = save.regions.sinnoh.activeBattle.enemySide;
+    // Whoever turned up (a wild Pokémon or a trainer of the road) has one Pokémon: the battle ends with one move.
+    team.length = 1;
+    const enemy = team[0];
     enemy.stats.spe = 1000;
     enemy.moves = [{ slug: 'nuzzle', pp: 20, maxPp: 20 }];
     await debug.setState(save);
@@ -1964,6 +1967,7 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
 
   const rematchLine = await page.evaluate((road) => window.__pkDebug.getDb().story.stages
     .find(stage => stage.id === road).trainers[0].rematchLineKo, road);
+  await page.evaluate(() => { window.__pkFastAnim = false; });
   await page.locator('[data-pk-trainer-idx="0"]').click();
   await expect(page.locator('.pk-dialogue')).toContainText(rematchLine);
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
@@ -2288,15 +2292,19 @@ test('Pokémon engine 3: whiteout to the last Pokémon Center, taunt and gym tra
   const before = await region();
   await page.locator('.pk-controls-slot .pk-cmd-fight').click();
   await page.locator('.pk-move-btn').first().click();
-  await expect(dialogue).toContainText('재효는 눈앞이 깜깜해졌다!');
-  await expect(dialogue).toContainText('축복시티 포켓몬센터로 돌아왔다');
+  // One line at a time on a dark screen: the money handed over, then the way to the Center.
+  await expect(dialogue).toContainText('짧은치마 백화에게 64원을 건넸다…');
+  await expect(page.locator('.pk-stage')).toHaveClass(/is-dark/);
+  await page.locator('.pk-ctrl-whiteout .pk-next-plate').click();
+  await expect(dialogue).toContainText('지친 포켓몬들을 안고 축복시티 포켓몬센터로 달려갔다');
   const lost = await region();
   expect(lost.stageId).toBe('ch02_jubilife');
   expect(lost.party[0].hp).toBe(lost.party[0].maxHp);
   expect(lost.pointsSpent).toBe((before.pointsSpent || 0) + 1);
   expect(lost.stageProgressMemo[road]).toMatchObject({ trainerIdx: 2, wildSteps: 3 });
   await snap(page, '30_whiteout_line.png');
-  await page.getByRole('button', { name: /포켓몬센터로 이동/ }).click();
+  await page.locator('.pk-ctrl-whiteout .pk-next-plate').click();
+  await expect(page.locator('.pk-stage')).not.toHaveClass(/is-dark/);
   await expect(dialogue).toContainText('축복시티 포켓몬센터입니다');
   await expect(page.locator('#pointsChip b')).toHaveText('7 P');
   await snap(page, '31_whiteout_center_nurse.png');
@@ -2352,7 +2360,7 @@ test('Pokémon engine 3: whiteout to the last Pokémon Center, taunt and gym tra
     window.__pkFastAnim = false;
   });
   const challenge = page.locator('.pk-controls-slot').getByRole('button', { name: /트레이너와 승부/ });
-  await expect(challenge).toContainText('체육관 트레이너 진한');
+  await expect(challenge).toContainText('진한 · 1/2');
   await snap(page, '33_gym_trainer_challenge.png');
   await expect(dialogue).toContainText('체육관 트레이너 진한');
   // A first tap may only close the previous battle's leftover overlay.
@@ -2418,7 +2426,8 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
       const tiny = texts.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11 && !e.closest('.pk-pt-gauge')).map((e) => `${getComputedStyle(e).fontSize} ${name(e)}`);
       const clipped = texts.filter((e) => {
         const cs = getComputedStyle(e);
-        if (cs.overflowX === 'visible' || e.matches('input, textarea, select')) return false;
+        // What an item does is cut to one line on purpose (`…`, all of it in the title).
+        if (cs.overflowX === 'visible' || e.matches('input, textarea, select, .pk-bag-eff')) return false;
         return e.scrollWidth > e.clientWidth + 1;
       }).map(name);
       const outside = texts.filter((e) => {
@@ -2617,6 +2626,10 @@ function installFrameLog() {
     }
     let oldVis = 0;
     for (const img of pics(ghost)) oldVis = Math.max(oldVis, eff(img));
+    // Only one side changes when a Pokémon comes out: the other one stays where it is and is no overlap.
+    const slotOf = (img) => ['pk-sprite-enemy', 'pk-sprite-player', 'pk-town-art'].find((k) => img.classList.contains(k));
+    const going = new Set(pics(ghost).map(slotOf));
+    const cameVis = Math.max(0, ...real.filter((img) => going.has(slotOf(img))).map(eff));
     if (oldVis > 0.05) log.sawGhost = true;
     const text = readText();
     if (phase === 'before' && ghost) {
@@ -2633,7 +2646,7 @@ function installFrameLog() {
       }
     }
     prevText = text;
-    if (newVis > 0.5 && oldVis > 0.5) log.overlap += 1;
+    if (cameVis > 0.5 && oldVis > 0.5) log.overlap += 1;
     log.minNew = Math.min(log.minNew, newVis);
     if (!slot.querySelector('button')) log.emptyButtons += 1;
     const src = stage.querySelector(':scope > .pk-actor-enemy .pk-sprite-enemy')?.getAttribute('src') || '';
@@ -2742,7 +2755,7 @@ test('Pokémon transitions: old and new never on screen together, no blank butto
     return log;
   }
   const wild = page.locator('[data-pk-action="wild"]');
-  const fight = page.locator('.pk-controls-slot .pk-cmd-fight');
+  const fight = page.locator('.pk-ctrl-battle .pk-cmd-fight'); // `모험하기` of the road has the class too
 
   // 1) Road → trainer battle: the road's speaker fades out, the battle (trainer → Pokémon) fades in,
   //    and the battle's own (dimmed) buttons replace the road's at once.
@@ -2898,7 +2911,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     const lead = (id) => S.getLegendLeads(db, w, rs).find((l) => l.stageId === id) || null;
     const out = { before: S.getLegendLeads(db, w, rs).length, beforeGo: S.travelToLead(db, w, rs, 'pg_uxie') };
     rs.championCleared = true;
-    rs.completedStages = db.story.stages.filter((s) => !s.postgame).map((s) => s.id);
+    rs.completedStages = [...db.story.stages.filter((s) => !s.postgame).map((s) => s.id), 'pg_cynthia_rematch'];
     rs.pokedexSeen = ['487-origin'];
     out.start = S.getLegendLeads(db, w, rs).map((l) => [l.stageId, l.state, l.lockReasonKo]);
     const talk = () => {
@@ -3036,7 +3049,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     rs.stageProgressMemo = {};
     rs.pokedexSeen = ['480', '481', '482', '483', '484', '487-origin'];
     rs.bag = { 'ultra-ball': 5, 'master-ball': 1, 'oaks-letter': 1, 'lunar-wing': 1, 'member-card': 1, 'azure-flute': 1, 'regi-ice-piece': 1, 'regi-steel-piece': 1, 'regi-rock-piece': 1 };
-    if (champion) rs.completedStages.push('pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor');
+    if (champion) rs.completedStages.push('pg_cynthia_rematch', 'pg_celestic_elder', 'pg_snowpoint_temple', 'pg_canalave_sailor');
     rs.stageId = 'ch09_canalave_gym';
     rs.stageProgress = { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true };
     rs.activeBattle = null;
@@ -3050,7 +3063,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await expect(map.locator('.pk-tmap-lead, .pk-tmap-mark')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await setUp(true);
-  await expect(page.locator('.pk-stage-root, .game-host').first()).toContainText('소문이 들려온다');
+  await expect(page.locator('.pk-stage-root, .game-host').first()).toContainText('소문이 들려와요');
   await openMap();
   await expect(map.locator('.pk-tmap-mark').first()).toBeVisible();
   await snap(page, 'legend_town_map.png');
@@ -3250,7 +3263,7 @@ test('Pokémon ferry: Canalave round trip, saved progress, library, arrival even
   await inbound.click();
   await expect.poll(async () => (await read()).stageId).toBe('ch09_canalave_library');
   await set({ stageId: 'ch01_route_202', stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100 },
-    libraryPending: false, completedStages: ['ch09_canalave_gym', 'ch01_route_202', 'ch01_sandgem_lab'],
+    libraryPending: false, completedStages: ['ch09_canalave_gym', 'ch01_route_202', 'ch01_sandgem_lab', 'pg_cynthia_rematch'],
     championCleared: true, hms: ['fly'], visitedFlyIds: ['CANALAVE_CITY', 'SNOWPOINT_CITY'] });
   // Walking into a place with a rumour never covers it: the rumour is one more button.
   await page.locator('[data-pk-gate="ch01_sandgem_lab"]').click();
