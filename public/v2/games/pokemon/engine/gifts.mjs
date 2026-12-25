@@ -1,5 +1,5 @@
 /**
- * Gift Pokémon (`sinnoh_world.json` `gifts`) and form changes (Rotom's room, Gracidea). Pure, no DOM.
+ * Gift Pokémon (`gifts` of the world file) and form changes (Rotom's room, Gracidea). Pure, no DOM.
  * A gift hangs on a cleared stage (`stageId`, an egg handed over in the story) or on a town facility (`facility`).
  * Received ids are kept in `rs.giftsClaimed`.
  */
@@ -9,6 +9,7 @@ import { makeGiftEgg } from './daycare.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
 import { calcStats, carryAbility, createMon, learnOrReplaceMove, statIvs, statNature } from './pokemon.mjs';
+import { regionOf } from './region.mjs';
 import { PARTY_CAPACITY, storeMonInPC } from './state.mjs';
 
 const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
@@ -27,7 +28,7 @@ export function claimGift(db, rs, gift) {
   if (isGiftClaimed(rs, gift.id)) return { ok: false, reason: '이미 받았어요.' };
   const mon = gift.egg
     ? makeGiftEgg(db, gift.key, `${gift.placeKo}에서 받은 알`)
-    : createMon(db, gift.key, gift.level, { originRegion: 'sinnoh', metLocation: gift.placeKo, metLevel: gift.level });
+    : createMon(db, gift.key, gift.level, { originRegion: regionOf(db).id, metLocation: gift.placeKo, metLevel: gift.level });
   if (!Array.isArray(rs.party)) rs.party = [];
   const toBox = rs.party.length >= PARTY_CAPACITY;
   if (toBox) storeMonInPC(rs, mon);

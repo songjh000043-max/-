@@ -1,0 +1,183 @@
+/**
+ * Regions: which one is played, its values, and the files behind it. No DOM.
+ *
+ * `loadRegion(id)` → `db = { pokedex, moves, abilities, items, regions, ← shared by every region
+ *                          region, story, world, rules, regionRules, rematches, mapInfo }`, one object for each region.
+ * `db.region` = its entry of `regions.json`, `db.regionRules` = `<id>_rules.json`, `db.rules` = the shared rules with the region's own
+ * on top (a list is replaced as a whole), `db.world.config` = everything else that differs. `db.mapInfo` is null until `loadMapInfo`.
+ *
+ * Everything asks `regionOf(db)` / `configOf(db)` / `textOf(db, key)` / `assetOf(db, key)`. A caller without `db` gets the region
+ * being played (`useRegion`), before that the first one of the list.
+ */
+import { FIRST } from './migrate.mjs';
+
+const DATA = new URL('../data/', import.meta.url);
+const SHARED_FILES = ['pokedex', 'moves', 'abilities', 'items', 'rules', 'regions'];
+const REGION_FILES = ['story', 'world', 'rules', 'rematches'];
+
+/* ------------------------------------------------------------------ */
+/* The list of regions                                                 */
+/* ------------------------------------------------------------------ */
+
+let regions = [FIRST.region];
+let playing = null;
+
+/** `regions.json` was read. */
+export function registerRegions(list) {
+  if (Array.isArray(list) && list.length) regions = list;
+}
+
+export const regionById = (id) => regions.find((r) => r.id === id) || null;
+/** The region a save without one opens in: the first that can be played. */
+export const firstRegionId = () => (regions.find((r) => r.playable) || regions[0]).id;
+/** The region being played (`save.currentRegion`). */
+export const regionIdOf = (save) => save?.currentRegion || firstRegionId();
+
+/** May this region be entered? One still being built only by an admin in developer mode, once it has a beginning. */
+export const canEnterRegion = (region, dev = false) => Boolean(region && (region.playable || (dev && region.startStageId)));
+
+/** From now on `db` is the region being played: what callers without `db` go by. */
+export function useRegion(db) {
+  playing = db;
+}
+
+/* ------------------------------------------------------------------ */
+/* Its values                                                          */
+/* ------------------------------------------------------------------ */
+
+/** Entry of `regions.json` of the region of `db`. */
+export const regionOf = (db) => db?.region || playing?.region || regionById(FIRST.region.id) || FIRST.region;
+
+/** `config` of the region's world file: values the modules read instead of naming places and people themselves. */
+export const configOf = (db) => (db?.world ? db.world.config : playing?.world?.config || FIRST.config) || {};
+
+/** `○○지방` → `○○`. */
+export const regionShortKo = (db) => regionOf(db).nameKo.replace(/지방$/, '');
+
+export const professorKo = (db) => regionOf(db).professor?.nameKo || '박사';
+
+const TEXTS = {
+  clearKo: (r) => `${r.nameKo} 클리어`,
+  regionDexKo: (r) => r.dexNameKo,
+  championKo: (r) => r.championTitleKo,
+  starterTitleKo: (r) => `${r.professor?.nameKo || '박사'}의 가방`,
+  mapAltKo: (r) => `${r.nameKo} 타운맵`,
+};
+const told = new Set();
+
+/** A sentence of the region (`config.text`). A missing one is made of its name, and reported while developing. */
+export function textOf(db, key) {
+  const text = configOf(db).text?.[key];
+  if (text != null) return text;
+  const region = regionOf(db);
+  const id = `${region.id}.${key}`;
+  if (!told.has(id) && /^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname || '')) {
+    told.add(id);
+    console.error(`config.text.${key} is missing (${region.id})`);
+  }
+  return TEXTS[key]?.(region) || region.nameKo;
+}
+
+/** A picture of the region (`config.assets`), a path below `assets/`. Null = the region has none. */
+export const assetOf = (db, key) => configOf(db).assets?.[key] ?? null;
+
+/** Is this feature module on here (`features` of `regions.json`)? A region without a list has them all. */
+export const hasFeature = (db, id) => {
+  const list = regionOf(db).features;
+  return !Array.isArray(list) || list.includes(id);
+};
+
+/** Species of the regional Pokédex, in its order (`pokedex.dexes[dexId]`). */
+export function dexOrderOf(db) {
+  const { dexId } = regionOf(db);
+  return (db?.pokedex?.dexes?.[dexId] || db?.pokedex?.[`${dexId}Order`] || []).map(String);
+}
+
+/** The ones that count for a full regional Pokédex: without those that live in another region (`config.dexCompleteExempt`). */
+export function dexGoalOf(db) {
+  const exempt = (configOf(db).dexCompleteExempt || []).map(String);
+  const order = dexOrderOf(db);
+  return exempt.length ? order.filter((key) => !exempt.includes(key)) : order;
+}
+
+const VILLAINS = Object.freeze(['galactic', 'rocket']);
+/** `role` of a trainer of the villains' team. */
+export const isVillainRole = (role) => VILLAINS.includes(role);
+/** A stage held by the villains' team. */
+export const isVillainStage = (stage) => VILLAINS.includes(stage?.type);
+
+/* ------------------------------------------------------------------ */
+/* Files                                                               */
+/* ------------------------------------------------------------------ */
+
+async function readData(name) {
+  const res = await fetch(new URL(`${name}.json`, DATA).href);
+  if (!res.ok) throw new Error(`데이터를 불러오지 못했어요: ${name}.json`);
+  return res.json();
+}
+
+const loads = new Map();
+/** One load for each `key`, for as long as it does not fail: opening it again tries again. */
+function once(key, load) {
+  if (!loads.has(key)) {
+    loads.set(key, load().catch((err) => {
+      loads.delete(key);
+      throw err;
+    }));
+  }
+  return loads.get(key);
+}
+
+/** What every region shares: `{ pokedex, moves, abilities, items, rules, regions }`. */
+export function loadShared() {
+  return once('shared', async () => {
+    const files = await Promise.all(SHARED_FILES.map(readData));
+    const shared = Object.fromEntries(SHARED_FILES.map((name, i) => [name, files[i]]));
+    // Species only trainers use: found by key, never listed (dex counts, eggs, habitats walk `species` itself).
+    Object.setPrototypeOf(shared.pokedex.species, shared.pokedex.trainerSpecies || Object.prototype);
+    registerRegions(shared.regions);
+    return shared;
+  });
+}
+
+/** `db` of one region. Only the files of this region are read, and only once. */
+export function loadRegion(id) {
+  return once(`region:${id}`, async () => {
+    const [shared, story, world, regionRules, rematches] = await Promise.all([
+      loadShared(), ...REGION_FILES.map((kind) => readData(`${id}_${kind}`)),
+    ]);
+    const region = regionById(id);
+    if (!region) throw new Error(`없는 지방이에요: ${id}`);
+    return { ...shared, region, story, world, rules: { ...shared.rules, ...regionRules }, regionRules, rematches, mapInfo: null };
+  });
+}
+
+function normalizeMapInfo(raw) {
+  const fix = (e, flyable) => {
+    const rect = Array.isArray(e?.rect) && e.rect.length === 4 ? e.rect.map(Number) : null;
+    if (!rect || !e.id) return null;
+    const rects = (Array.isArray(e.rects) ? e.rects : []).filter((r) => Array.isArray(r) && r.length === 4).map((r) => r.map(Number));
+    return {
+      ...e,
+      rect,
+      rects: rects.length ? rects : [rect],
+      flyable,
+      flyId: flyable ? String(e.flyId || e.id) : null,
+      buildings: Array.isArray(e.buildings) ? e.buildings : [],
+    };
+  };
+  return {
+    image: { ...raw?.image },
+    places: (raw?.places || []).map((e) => fix(e, true)).filter(Boolean),
+    terrain: (raw?.terrain || []).map((e) => fix(e, false)).filter(Boolean),
+  };
+}
+
+/** Town map of a region: `{ image: { src, width, height, view }, places, terrain }`, the same object every time. */
+export const loadMapInfo = (id) => once(`map:${id}`, async () => normalizeMapInfo(await readData(`${id}_map_info`)));
+
+/** Battle Frontier: the sets and Brains every region shares, with the partners and tutor moves of the region. */
+export const loadFrontier = (id) => once(`frontier:${id}`, async () => {
+  const [shared, own] = await Promise.all([readData('frontier'), readData(`${id}_frontier`)]);
+  return { ...shared, ...own };
+});

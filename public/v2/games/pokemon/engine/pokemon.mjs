@@ -3,6 +3,7 @@
  * Zero DOM dependency.
  */
 
+import { configOf, regionOf } from './region.mjs';
 import { hourNow, isNight } from './clock.mjs';
 import { lookTarget } from './looks.mjs';
 
@@ -268,8 +269,8 @@ export function createMon(db, key, level, opts = {}) {
     happiness: opts.happiness ?? species.baseHappiness ?? 70,
     heldItem: opts.heldItem ?? null,
     moves,
-    originRegion: opts.originRegion ?? 'sinnoh',
-    metLocation: opts.metLocation ?? '신오지방',
+    originRegion: opts.originRegion ?? regionOf(db).id,
+    metLocation: opts.metLocation ?? regionOf(db).nameKo,
     metLevel: opts.metLevel ?? lvl,
   };
 }
@@ -660,15 +661,19 @@ export function applyEvoItem(db, mon, itemSlug, targetKey, context) {
 
 /**
  * Count registered species, not sightings or alternate forms (including Giratina). The species that joined the
- * game later (`pokedex.arceusExempt`) never count, so an Origin opened before them stays open.
+ * game later (`pokedex.arceusExempt`) never count, so an Origin opened before them stays open; nor do the ones waited for
+ * (`config.dexLock.except`).
  */
 export function arceusLock(db, rs) {
+  const lock = configOf(db).dexLock;
+  if (!lock) return '';
+  const { except = [], textKo } = lock;
   const species = db.pokedex.species;
   const exempt = new Set((db.pokedex.arceusExempt || []).map(String));
-  const required = new Set(Object.values(species).filter(s => !exempt.has(String(s.key))).map(s => Number(s.dexId)).filter(id => id > 0 && id !== 493));
+  const required = new Set(Object.values(species).filter(s => !exempt.has(String(s.key))).map(s => Number(s.dexId)).filter(id => id > 0 && !except.includes(String(id))));
   const total = required.size;
   for (const key of rs.pokedexCaught || []) required.delete(Number(species[key]?.dexId));
   return required.size || !total
-    ? `신오에 원래 살던 포켓몬을 모두 잡으면 열려요 (${total - required.size}/${total}종)`
+    ? `${textKo} (${total - required.size}/${total}종)`
     : '';
 }

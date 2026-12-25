@@ -5,6 +5,7 @@
  * follow from the Pokémon itself. Forms with other numbers (Wormadam's cloaks, Rotom) are species of their own.
  * Pure ES module, no DOM.
  */
+import { configOf } from './region.mjs';
 import { markCaught, markSeen } from './state.mjs';
 
 export const UNOWN = '201';
@@ -65,20 +66,17 @@ function drawnKo(key, look) {
   return NAMES[key]?.[look] ?? (look === 'female' ? '암컷' : '수컷');
 }
 
-/** How the looks of an entry come about, one line for the Pokédex ('' for ♀ / ♂). */
+/** How the looks of an entry come about, one line for the Pokédex ('' for ♀ / ♂). Where a place has a part in it: `config.lookPlaces`. */
 const HOW = Object.freeze({
-  [UNOWN]: '신수유적의 방마다 만나는 글자가 달라요.',
   [BURMY]: '배틀한 곳에서 도롱이를 새로 엮어요. 풀밭·물가는 초목, 땅·동굴은 모래땅, 건물 안은 슈레.',
   [WORMADAM]: '진화할 때 두르고 있던 도롱이가 그대로 남아요.',
-  422: '천관산 서쪽과 동쪽의 모습이 달라요.',
   423: '깝질무 때의 모습 그대로 자라요.',
   351: '배틀 중 날씨에 따라 바뀌어요.',
   421: '배틀 중 햇살이 강하면 꽃을 피워요.',
-  479: '영원시티 로토무의 방에서 가전제품에 들어가요.',
-  487: '깨어진세계에서 만나거나 백금옥을 지니면 오리진폼이 돼요.',
+  487: '백금옥을 지니면 오리진폼이 돼요.',
   492: '그라시데아꽃을 쓰면 바뀌고, 밤이 되면 돌아와요.',
 });
-export const lookHow = (db, key) => HOW[dexKeyOf(db, key)] || '';
+export const lookHow = (db, key) => configOf(db).lookPlaces?.[dexKeyOf(db, key)] || HOW[dexKeyOf(db, key)] || '';
 
 /** Name of the look `mon` has: `모래땅도롱`, `동쪽바다`, `히트로토무`, `B`. '' for a species with one look and for ♀ / ♂. */
 export function lookKo(db, mon) {

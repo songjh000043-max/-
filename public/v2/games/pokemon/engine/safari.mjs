@@ -7,6 +7,7 @@ import { shinyRolls } from './charms.mjs';
 import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
+import { configOf, regionOf } from './region.mjs';
 import { catchMon, seeMon } from './looks.mjs';
 import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
 
@@ -18,6 +19,8 @@ export const SAFARI_STEPS = 30;
 export const SAFARI_RARE_RATE = 0.1;
 const RARE_FROM = '194';
 export const SAFARI_PLACE = '대습초원';
+/** Its name in this region (`config.safari.placeKo`). */
+export const safariPlace = (db) => configOf(db).safari?.placeKo || SAFARI_PLACE;
 
 /** Platinum's grass tables of areas 1–6: `[species key, %, lowest level, highest level]` 
  * `%` is one number, or `[morning, day, night]` where the hour matters (engine/clock.mjs). Arbok came with a FireRed cartridge
@@ -242,7 +245,7 @@ export function searchSafari(db, rs, { now = Date.now(), rng = Math.random, spot
   }
   const [key, , lo, hi] = row;
   const level = lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
-  return { ok: true, spot, mon: giveWildItem(db, createMon(db, key, level, { originRegion: 'sinnoh', metLocation: SAFARI_PLACE, metLevel: level, shinyRolls: shinyRolls(rs) }), rs) };
+  return { ok: true, spot, mon: giveWildItem(db, createMon(db, key, level, { originRegion: regionOf(db).id, metLocation: safariPlace(db), metLevel: level, shinyRolls: shinyRolls(rs) }), rs) };
 }
 
 /** Second-floor binoculars: three random areas and their rare Pokémon of the day. */

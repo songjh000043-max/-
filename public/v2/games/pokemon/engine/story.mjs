@@ -1,5 +1,5 @@
 /**
- * Pure Sinnoh story progression, encounters, repel, Poké Center, HMs,
+ * Pure story progression of the region being played, encounters, repel, Poké Center, HMs,
  * Town Map Fly, Poké Mart, field items, and Hall of Fame helpers.
  * Zero DOM dependency.
  */
@@ -34,17 +34,20 @@ import {
   getMonAt,
   markCaught,
   markSeen,
-  NATIONAL_DEX_STAGE_ID,
   PARTY_CAPACITY,
   recordMetTrainer,
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
-import { LEAGUE_ROOMS, isBeaten, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { isBeaten, leagueRooms, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { configOf, dexGoalOf, isVillainStage, professorKo, regionOf, textOf } from './region.mjs';
 import { chosenSpot, drawWild, wildPool } from './wild.mjs';
 
 export { REPEL_TRAINER_COUNTS };
 
+/** First partners of the region: `{ key: slug }`. The slug names their rival team (`stage.starterRival`). */
+export const starterSlugs = (db) => Object.fromEntries((regionOf(db).starterIds || []).map((key) => [key, getSpecies(db, key)?.slug]));
+/** The first region's, for readers that do not hand over `db` yet (`starterSlugs`). */
 export const STARTER_SLUGS = Object.freeze({
   387: 'turtwig',
   390: 'chimchar',
@@ -83,6 +86,7 @@ function consumeBagItem(regionState, itemSlug, qty = 1) {
 /* The rival's name                                                    */
 /* ------------------------------------------------------------------ */
 
+const rivalNameOf = (db) => regionOf(db).rivalNameKo || DEFAULT_RIVAL_NAME;
 const rivalTexts = new WeakMap();
 
 /** Every `{ holder, key, text }` of `root` whose text names the rival. */
@@ -105,7 +109,7 @@ function findRivalTexts(root) {
  * `db` gets finished text. The templates are kept aside: a new name (or another save) is filled in again.
  */
 export function syncRivalName(db, regionState) {
-  const name = regionState?.rivalName || DEFAULT_RIVAL_NAME;
+  const name = regionState?.rivalName || rivalNameOf(db);
   for (const root of [db?.story, db?.world, db?.mapInfo]) {
     if (!root) continue;
     let state = rivalTexts.get(root);
@@ -401,7 +405,7 @@ function rivalPhase(stage, regionState) {
 /** The rival of this stage with the team that answers the player's starter. */
 export function getStageRival(stage, regionState) {
   const teams = stage?.starterRival;
-  return teams ? teams[regionState?.starterSlug || 'turtwig'] || Object.values(teams)[0] : null;
+  return teams ? teams[regionState?.starterSlug] || Object.values(teams)[0] : null;
 }
 
 /** The first battle of all: losing it costs nothing and the story goes on. */
@@ -516,11 +520,15 @@ function summarizePhase(stage, regionState, road) {
   return { phase: 'complete', labelKo: `${stage.nameKo} 완료`, current: 1, total: 1 };
 }
 
+/** Where the first partner is chosen: the starter stage of the story. */
+const starterPlace = (db) => (db?.story?.stages || []).find((s) => s.type === 'starter')?.locationKo || regionOf(db).nameKo;
+
 export function pickStarter(db, regionState, starterKey, playerName, playerGender) {
   const key = String(starterKey);
-  const slug = STARTER_SLUGS[key];
+  const slugs = starterSlugs(db);
+  const slug = slugs[key];
   if (!slug) {
-    return { ok: false, reason: '모부기, 불꽃숭이, 팽도리 가운데 한 마리를 골라 주세요.' };
+    return { ok: false, reason: `${(regionOf(db).starterIds || []).map((k) => getSpecies(db, k)?.nameKo).join(', ')} 가운데 한 마리를 골라 주세요.` };
   }
 
   regionState.playerName = String(playerName || regionState.playerName || '트레이너').trim() || '트레이너';
@@ -530,8 +538,8 @@ export function pickStarter(db, regionState, starterKey, playerName, playerGende
   regionState.started = true;
 
   const starterMon = createMon(db, key, 5, {
-    originRegion: 'sinnoh',
-    metLocation: '201번도로',
+    originRegion: regionOf(db).id,
+    metLocation: starterPlace(db),
     metLevel: 5,
   });
   regionState.party = [starterMon];
@@ -581,6 +589,9 @@ function unlockFlyId(regionState, flyId) {
   return flyId;
 }
 
+/** What a stage does when it is over the first time besides its rewards: `stage.onClear`, or `config.onClear[stage.id]`. */
+const CLEAR_ACTIONS = Object.freeze({ leaveDistortion: (db, rs) => leaveDistortion(db, rs) });
+
 /**
  * Grants a stage's clear unlocks (rewards, badge, HM, fly, mart tier, Hall of Fame) and marks it cleared.
  * Roads (`stay: true`) keep the player where they are; any other stage moves on to `nextStageId`.
@@ -626,7 +637,7 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
     }
     for (const r of stage.consumeItems || []) consumeBagItem(regionState, r.slug, r.qty);
     for (const roamer of roamersOf(stage)) startRoamer(db, regionState, roamer);
-    if (stage.id === 'ch14_distortion_giratina') leaveDistortion(db, regionState);
+    CLEAR_ACTIONS[stage.onClear || configOf(db).onClear?.[stage.id]]?.(db, regionState);
   }
 
   // A revisited Hall of Fame stage must not record the team twice.
@@ -640,8 +651,8 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
   }
   if (firstClear) unlocked.gifts = claimStageGifts(db, resolveWorld(db, world), regionState);
 
-  // Professor Oak upgrades the Sinnoh Pokédex to the National Pokédex in this post-game stage.
-  if (stage.id === NATIONAL_DEX_STAGE_ID && !regionState.nationalDex) {
+  // The regional Pokédex becomes the National Pokédex here.
+  if (stage.id === regionOf(db).nationalDexStageId && !regionState.nationalDex) {
     regionState.nationalDex = true;
     unlocked.nationalDex = true;
   }
@@ -649,8 +660,9 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
   // The player walks on through the local exits. Only the League and a scene that says so (`moveOn`) pass them along.
   if (stage.moveOn && firstClear) stay = false;
   else if (stage.type !== 'league' && exitsOf(resolveWorld(db, world), stage.id).length) stay = true;
-  if (firstClear && stage.id === 'ch09_iron_island') regionState.libraryPending = true;
-  if (stage.id === 'ch09_canalave_library') delete regionState.libraryPending;
+  const ferry = ferryStoryOf(db);
+  if (firstClear && stage.id === ferry?.at) regionState.libraryPending = true;
+  if (stage.id === ferry?.to) delete regionState.libraryPending;
   let movedTo = null;
   if (!stay && stage.nextStageId) {
     movedTo = stage.nextStageId;
@@ -966,11 +978,18 @@ function cleanName(value) {
 }
 
 /** Name offered in the field of an `ask` line. */
-export function getAskDefault(regionState, ask) {
-  if (ask === 'rivalName') return regionState?.rivalName || DEFAULT_RIVAL_NAME;
+export function getAskDefault(regionState, ask, db = null) {
+  if (ask === 'rivalName') return regionState?.rivalName || rivalNameOf(db);
   const own = regionState?.playerName;
-  if (own && !['트레이너', '광휘', '빛나'].includes(own)) return own;
-  return isFemalePlayer(regionState) ? '빛나' : '광휘';
+  const { boy, girl } = heroNames(db);
+  if (own && !['트레이너', boy, girl].includes(own)) return own;
+  return isFemalePlayer(regionState) ? girl : boy;
+}
+
+/** The two heroes of the region. Whoever is not played is the professor's assistant. */
+function heroNames(db) {
+  const { m = '주인공', f = '주인공' } = regionOf(db).playerNames || {};
+  return { boy: m, girl: f };
 }
 
 /** Answers the question on screen (`ask`: `gender` | `playerName` | `rivalName`) and goes to the next line. */
@@ -979,7 +998,7 @@ export function answerStoryAsk(db, regionState, value) {
   const ask = summary.lines?.[summary.current]?.ask;
   if (!ask) return { ok: false, reason: '지금은 물어본 것이 없어요.', summary };
   if (ask === 'gender') regionState.playerGender = value === 'female' ? 'female' : 'male';
-  else regionState[ask] = cleanName(value) || (ask === 'rivalName' ? DEFAULT_RIVAL_NAME : isFemalePlayer(regionState) ? '빛나' : '광휘');
+  else regionState[ask] = cleanName(value) || (ask === 'rivalName' ? rivalNameOf(db) : heroNames(db)[isFemalePlayer(regionState) ? 'girl' : 'boy']);
   setTalkLine(regionState, summary, summary.current + 1);
   return { ok: true, ask, summary: getStageProgressSummary(db, regionState) };
 }
@@ -1065,20 +1084,19 @@ function isFemalePlayer(regionState) {
   return g === 'f' || g === 'female';
 }
 
-const RIVAL_STARTER_KEY = Object.freeze({ 387: '390', 390: '393', 393: '387' });
-
 export function formatStoryText(text, regionState, db) {
   if (text == null) return '';
   const str = String(text);
   if (!str.includes('{')) return str;
   const female = isFemalePlayer(regionState);
+  const { boy, girl } = heroNames(db);
   const rawName = typeof regionState?.playerName === 'string' ? regionState.playerName.trim() : '';
-  const player = rawName && rawName !== '트레이너' ? rawName : (female ? '빛나' : '광휘');
-  const assistant = female ? '광휘' : '빛나';
+  const player = rawName && rawName !== '트레이너' ? rawName : (female ? girl : boy);
+  const assistant = female ? boy : girl;
   const starterKey = regionState?.starterKey != null ? String(regionState.starterKey) : '';
   const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
-  const rivalStarter = getSpecies(db, RIVAL_STARTER_KEY[starterKey])?.nameKo || '파트너';
-  const rival = regionState?.rivalName || DEFAULT_RIVAL_NAME;
+  const rivalStarter = getSpecies(db, regionOf(db).rivalStarter?.[starterKey])?.nameKo || '파트너';
+  const rival = regionState?.rivalName || rivalNameOf(db);
   const values = { player, assistant, starter, rivalStarter, rival, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
   return fillNames(str, values);
 }
@@ -1237,7 +1255,7 @@ export function canUsePokemonCenter(dbOrStage, regionState, world) {
     // Standing in a Fly destination rather than on the story stage.
     const stageId = Object.keys(w?.stageToMapId || {}).find((id) => w.stageToMapId[id] === flyId && getTownForStage(w, id));
     if (stageId) return getTownForStage(w, stageId).hasCenter !== false;
-    if (flyId === 'TWINLEAF_TOWN' || flyId.startsWith('ROUTE_')) return false;
+    if (flyId.startsWith('ROUTE_') || flyId === regionOf(db).startFlyId) return false;
   }
   const stage = getStage(db, regionState?.stageId);
   if (!stage) return false;
@@ -1375,7 +1393,7 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
   const res = { ok: true, action: 'rematch', rematch: true, trainerIdx: battle.trainerIdx ?? null, stageCompleted: false };
   if (Number.isInteger(meet.league)) {
     res.action = 'league';
-    if (meet.league + 1 < LEAGUE_ROOMS.length) rs.leagueRun = { step: meet.league + 1 };
+    if (meet.league + 1 < leagueRooms(db).length) rs.leagueRun = { step: meet.league + 1 };
     else {
       rs.leagueRun = null;
       addBagItem(rs, LEAGUE_PRIZE, 1);
@@ -1478,7 +1496,7 @@ export function flyTo(db, regionState, flyId, mapInfo) {
     return { ok: true, flyId, locationKo: entry.nameKo, stage: getTownStageForFly(db, flyId) };
   }
   if (!hasHM(regionState, 'fly')) {
-    return { ok: false, reason: '공중날기는 장막시티 갤럭시단 창고에서 받을 수 있어요.' };
+    return { ok: false, reason: textOf(db, 'flyLockKo') };
   }
   if (!regionState?.visitedFlyIds?.includes(flyId)) {
     return { ok: false, reason: '아직 가 보지 않은 곳이에요.' };
@@ -1832,7 +1850,7 @@ export function completeHallOfFame(db, regionState) {
 }
 
 /* ------------------------------------------------------------------ */
-/* World gates (sinnoh_world.json `gates`)                             */
+/* World gates (`<region>_world.json` `gates`)                         */
 /* ------------------------------------------------------------------ */
 
 /** Cleared = in `completedStages`, or the player is on it and already reached its town / clear hub. */
@@ -1843,7 +1861,11 @@ export function isStageCleared(db, regionState, stageId) {
   return phase === 'town' || phase === 'complete';
 }
 
-const LIBRARY = 'ch09_canalave_library';
+/**
+ * A scene told on the way back by ship (`config.ferryStory`): the first return from `at` leads to the scene `to`, which is
+ * entered from the harbour `port` as well (`labelKo`). Later trips land at the pier.
+ */
+const ferryStoryOf = (db) => configOf(db).ferryStory || null;
 const chains = new WeakMap();
 
 /** Main story order: the first stage, then every `nextStageId`. */
@@ -1872,8 +1894,9 @@ function storyPos(db, rs, assume = null) {
   };
   for (const id of [...(rs?.completedStages || []), assume]) if (id && at.has(id) && !early(id)) pos = Math.max(pos, at.get(id));
   while (isCompleted(rs, ids[pos + 1])) pos += 1;
-  // Older saves read the library scene as the end of Iron Island.
-  if (ids[pos + 1] === LIBRARY && assume !== 'ch09_iron_island' && !rs.libraryPending) pos += 1;
+  // Older saves read that scene as the end of the island.
+  const ferry = ferryStoryOf(db);
+  if (ferry && ids[pos + 1] === ferry.to && assume !== ferry.at && !rs.libraryPending) pos += 1;
   return pos;
 }
 
@@ -1919,14 +1942,14 @@ function exitsOf(w, id) {
 function listGates(db, w, regionState, stageId, dev, assume = null, past = makePast(db, regionState, assume)) {
   const id = placeOf(w, stageId);
   let list = exitsOf(w, id);
-  const library = regionState?.libraryPending
-    || (assume === 'ch09_iron_island' && !isCompleted(regionState, assume));
+  const ferry = ferryStoryOf(db);
+  const scene = ferry && (regionState?.libraryPending || (assume === ferry.at && !isCompleted(regionState, assume)));
   // The first return continues the story. Later trips land at the pier, including legacy saves.
-  if (library && id === 'ch09_iron_island') {
-    list = list.map((g) => (g.kind === 'ferry' ? { ...g, to: LIBRARY } : g));
+  if (scene && id === ferry.at) {
+    list = list.map((g) => (g.kind === 'ferry' ? { ...g, to: ferry.to } : g));
   }
-  if (library && id === 'ch09_canalave_gym' && isCompleted(regionState, 'ch09_iron_island')) {
-    list = [{ to: LIBRARY, labelKo: '운하도서관' }, ...list];
+  if (scene && id === ferry.port && isCompleted(regionState, ferry.at)) {
+    list = [{ to: ferry.to, labelKo: ferry.labelKo }, ...list];
   }
   list = list.filter((g) => (!g.after || past(g.after)) && (!g.until || !past(g.until)) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
   const cleared = (x) => x === assume || isStageCleared(db, regionState, x);
@@ -2066,7 +2089,7 @@ function townExits(db, w, rs, place, gates, dev) {
   const here = getStage(db, place);
   const inTown = (id) => w.stageToTownId[id] === w.stageToTownId[place];
   // Named after the town itself: `들판시티 체육관` is a place of its own.
-  const back = rs && here?.type === 'galactic' && w?.stageToTownId?.[place] && isStageCleared(db, rs, place)
+  const back = rs && isVillainStage(here) && w?.stageToTownId?.[place] && isStageCleared(db, rs, place)
     ? gates.find((g) => inTown(g.to) && g.labelKo === here.locationKo) : null;
   if (!back) return gates;
   const own = listGates(db, w, rs, back.to, dev).filter((g) => !inTown(g.to) && !gates.some((x) => x.to === g.to));
@@ -2196,28 +2219,29 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
 }
 
 /* ------------------------------------------------------------------ */
-/* Legendary leads (sinnoh_world.json `leads`) and roaming Pokémon     */
+/* Legendary leads (`<region>_world.json` `leads`), roaming Pokémon    */
 /* ------------------------------------------------------------------ */
 
 const ROAMER_RATE = 0.08;
 const ROAMER_FLEE_RATE = 0.35;
 
-/** Pokémon a stage sets free on the roads (`roamer`): one or none. */
-export const roamersOf = (stage) => (stage?.roamer ? [stage.roamer] : []);
+/** Pokémon a stage sets free on the roads: `roamer` (one) or `roamers` (several at once). */
+export const roamersOf = (stage) => stage?.roamers || (stage?.roamer ? [stage.roamer] : []);
 
 function startRoamer(db, rs, { key, level }) {
   if (!rs.roamers || typeof rs.roamers !== 'object') rs.roamers = {};
   if (rs.roamers[key] || isCaught(rs, key)) return;
   rs.roamers[key] = createMon(db, key, level, {
-    originRegion: 'sinnoh',
-    metLocation: '신오 도로',
+    originRegion: regionOf(db).id,
+    metLocation: textOf(db, 'roamPlaceKo'),
     metLevel: level,
   });
   markSeen(rs, key);
 }
 
 function rollRoamer(db, rs, rng) {
-  if (!rs?.championCleared || !rs.roamers) return null;
+  // They are met from `roamAfterStageId` on; a region may set them free before its Champion.
+  if (!rs?.roamers || !(rs.championCleared || isCompleted(rs, regionOf(db).roamAfterStageId))) return null;
   const free = Object.keys(rs.roamers).filter((key) => rs.roamers[key] && !isCaught(rs, key));
   if (free.length === 0 || rng() >= ROAMER_RATE) return null;
   return rs.roamers[free[Math.floor(rng() * free.length)]];
@@ -2249,14 +2273,20 @@ export function settleRoamerTurn(rs, battle, { invalid = false, rng = Math.rando
   return { type: 'ran', text };
 }
 
-/** The legends and what leads to them wait for the second victory over Cynthia; those of the story itself (`early`) do not. */
-export const LEGENDS_AFTER = 'pg_cynthia_rematch';
-export const LEGENDS_LOCK = '난천과 다시 겨뤄 이기면 열려요';
+/** What a lead with a `lock` still waits for ('' = open). */
+const LEAD_LOCKS = Object.freeze({ arceus: arceusLock });
+
+/** Why the place of a lead with a `lock` of its own cannot be used yet, '' = it can. */
+export function leadLock(db, world, regionState, stageId) {
+  const lead = (resolveWorld(db, world)?.leads || []).find((l) => l.stageId === stageId && l.lock);
+  return LEAD_LOCKS[lead?.lock]?.(db, regionState) || '';
+}
 
 /**
  * Post-game leads of the town map, none before the Champion is beaten:
  * `[{ stageId, mapId, titleKo, kind, hintKo, state, lockReasonKo, quiet? }]`, `state` = `'open' | 'locked' | 'roaming'`.
- * `quiet`: a legend before the second victory over Cynthia. Nobody speaks of it yet, so no list shows it (a place the
+ * The legends and what leads to them wait for `region.legendsAfterStageId`; those of the story itself (`early`) do not.
+ * `quiet`: a legend before that. Nobody speaks of it yet, so no list shows it (a place the
  * player has been to already stays open). Finished leads are left out. Dev mode opens every lead.
  */
 export function getLegendLeads(db, world, regionState, devMode = false) {
@@ -2277,11 +2307,11 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
       if (roamersOf(stage).some((r) => !isCaught(rs, r.key))) out.push({ ...base, state: 'roaming', hintKo: lead.roamKo });
       continue;
     }
-    if (!lead.early && !dev && !isCompleted(rs, LEGENDS_AFTER) && !isStageVisited(rs, stage.id)) {
-      out.push({ ...base, state: 'locked', lockReasonKo: LEGENDS_LOCK, quiet: true });
+    if (!lead.early && !dev && !isCompleted(rs, regionOf(db).legendsAfterStageId) && !isStageVisited(rs, stage.id)) {
+      out.push({ ...base, state: 'locked', lockReasonKo: configOf(db).legendsLockKo || '', quiet: true });
       continue;
     }
-    const lock = stage.id === 'pg_arceus' && arceusLock(db, rs);
+    const lock = LEAD_LOCKS[lead.lock]?.(db, rs);
     if (lock) {
       out.push({ ...base, state: 'locked', lockReasonKo: lock });
       continue;
@@ -2610,7 +2640,7 @@ export function getStageNextAction(db, regionState) {
  */
 export function getStageRevisitSpeaker(db, regionState, stageId) {
   const stage = getStage(db, stageId || regionState?.stageId);
-  if (!stage) return { sprite: '', nameKo: '신오지방', text: '모든 이야기를 마쳤어요!', bg: '', enemyGround: '', playerGround: '' };
+  if (!stage) return { sprite: '', nameKo: regionOf(db).nameKo, text: '모든 이야기를 마쳤어요!', bg: '', enemyGround: '', playerGround: '' };
   const npc = stage.revisitNpc || null;
   const place = stage.locationKo || stage.nameKo;
   return {
@@ -2708,7 +2738,7 @@ export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = 
   return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${withJosa(nameKo, '을', '를')} 받았다!` };
 }
 
-/** Oreburgh Mining Museum: revives a fossil (see `FOSSIL_SPECIES`) at Lv.20. */
+/** The museum: revives a fossil (see `FOSSIL_SPECIES`) at Lv.20. */
 export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   const rs = regionState;
   const key = FOSSIL_SPECIES[fossilSlug] || (db?.items?.[fossilSlug]?.fossilSpecies != null
@@ -2717,7 +2747,11 @@ export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   if (!key || !getSpecies(db, key)) return { ok: false, reason: '되살릴 수 없는 화석이에요.' };
   if (!((rs?.bag?.[fossilSlug] || 0) > 0)) return { ok: false, reason: '그 화석을 가지고 있지 않아요.' };
   const make = typeof makeMon === 'function' ? makeMon : (k, lv, o) => createMon(db, k, lv, o);
-  const mon = make(key, FOSSIL_LEVEL, { originRegion: 'sinnoh', metLocation: '무쇠시티', metLevel: FOSSIL_LEVEL });
+  const mon = make(key, FOSSIL_LEVEL, {
+    originRegion: regionOf(db).id,
+    metLocation: Object.values(db.world?.towns || {}).find((t) => t.facilities?.includes('fossil'))?.nameKo || regionOf(db).nameKo,
+    metLevel: FOSSIL_LEVEL,
+  });
   if (!mon) return { ok: false, reason: '화석을 되살리지 못했어요.' };
   consumeBagItem(rs, fossilSlug, 1);
   catchMon(db, rs, mon);
@@ -2790,24 +2824,20 @@ export function massageMon(regionState, partyIdx, { stamp = todayStamp() } = {})
   return { ok: true, mon, gained: mon.happiness - before, happiness: mon.happiness, msg: `${withJosa(mon.nickname, '은', '는')} 기분이 좋아 보인다!` };
 }
 
-const DEX_TO_HOTEL = '신오도감 완성이다! 정말 대단하구나. 213번도로 호텔그랜드레이크에 묵는 게임 디렉터에게도 꼭 보여 주게!';
-const DEX_COMMENTS = [
-  [210, '신오도감 완성이다! 정말 대단하구나. 자네는 내 자랑스러운 조수일세!'],
-  [150, '대단해! 신오지방 포켓몬을 거의 다 만났군. 조금만 더 힘내게!'],
-  [100, '도감이 꽤 두꺼워졌구먼. 여러 장소를 돌아다니며 더 찾아보게나.'],
-  [50, '좋아, 순조롭군. 풀숲과 동굴을 구석구석 살펴보게.'],
-  [10, '아직 시작일 뿐이야. 여러 포켓몬을 만나 보게나.'],
-  [0, '포켓몬을 만나면 도감에 기록된다네. 어서 모험을 떠나게!'],
-];
-
-/** Professor Rowan's Pokédex evaluation (Sinnoh dex seen / caught). A full one is to be shown to the guest of the Hotel Grand Lake. */
+/**
+ * The professor's Pokédex evaluation (regional dex seen / caught): `config.dexRating`, highest first. A full one without the
+ * Oval Charm is told where to show it (`config.dexCompleteKo`).
+ */
 export function evaluatePokedex(db, regionState) {
-  const order = (db?.pokedex?.sinnohOrder || []).map(String);
-  const inDex = (k) => order.length === 0 || order.includes(String(k));
-  const seen = new Set((regionState?.pokedexSeen || []).map(String).filter(inDex)).size;
-  const caught = new Set((regionState?.pokedexCaught || []).map(String).filter(inDex)).size;
-  const total = order.length || 210;
+  const goal = new Set(dexGoalOf(db));
+  const inDex = (k) => goal.size === 0 || goal.has(k);
+  const count = (keys) => new Set((keys || []).map(String).filter(inDex)).size;
+  const seen = count(regionState?.pokedexSeen);
+  const caught = count(regionState?.pokedexCaught);
+  const { dexRating = [], dexCompleteKo = '' } = configOf(db);
+  const total = goal.size || dexRating[0]?.seen || 0;
   const complete = seen >= total;
-  const commentKo = complete && !hasCharm(regionState, OVAL_CHARM) ? DEX_TO_HOTEL : DEX_COMMENTS.find(([min]) => seen >= min)?.[1] || DEX_COMMENTS[DEX_COMMENTS.length - 1][1];
-  return { ok: true, seen, caught, total, complete, speakerKo: '마박사', commentKo };
+  const commentKo = complete && dexCompleteKo && !hasCharm(regionState, OVAL_CHARM)
+    ? dexCompleteKo : (dexRating.find((row) => seen >= row.seen) || dexRating.at(-1))?.textKo || '';
+  return { ok: true, seen, caught, total, complete, speakerKo: professorKo(db), commentKo };
 }
