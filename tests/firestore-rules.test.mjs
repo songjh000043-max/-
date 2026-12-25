@@ -69,3 +69,16 @@ test('Firestore emulator: game progress is the owner\'s alone and only replaces 
   await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','0'),{payload:5}));await assertFails(api.setDoc(api.doc(a,'users','alice','games','pokemon','chunks','99'),{payload:'x'}));
  }finally{await env.cleanup()}
 });
+test('Firestore emulator: fast-read.mjs reads exactly what the SDK reads, only the owner, whole or by fields (2026-12-25)',async()=>{
+ const {makeReader}=await import('../public/v2/fast-read.mjs'),env=await initializeTestEnvironment({projectId:'demo-daily-cards-v2',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ const jwt=uid=>[{alg:'none',type:'JWT'},{sub:uid,user_id:uid,iss:'https://securetoken.google.com/demo-daily-cards-v2',aud:'demo-daily-cards-v2',iat:1,exp:9999999999}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')+'.';
+ const reader=uid=>makeReader({project:'demo-daily-cards-v2',host:'http://'+(process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8080'),token:()=>jwt(uid)}),shape=v=>({exists:()=>v!==null,data:()=>v});
+ try{
+  const a=env.authenticatedContext('fast').firestore(),slow=makeRemote(api,a,'fast'),r=reader('fast'),quick=makeRemote({...api,getDocFromServer:async ref=>shape(await r.get(ref.path)),getFields:async(ref,m)=>shape(await r.get(ref.path,m))},a,'fast');
+  await env.withSecurityRulesDisabled(async c=>{await api.setDoc(api.doc(c.firestore(),'users','fast','private','study'),{payload:JSON.stringify(old),revision:1})});
+  const base=await quick.read();assert.equal(base.kind,'legacy');const first=await quick.write(base.state,base);await quick.snapshots();
+  const x=await slow.read(),y=await quick.read();assert.deepEqual(y,x);assert.deepEqual(await quick.head(),await slow.head());assert.deepEqual(await quick.read({since:first}),{kind:'v2',revision:1,same:true});assert.deepEqual((await quick.readHistory(1)).state,x.state);
+  for(const path of ['users/fast/v2/manifest','users/fast/v2/manifest/chunks/cards_0'])assert.deepEqual(await r.get(path),(await api.getDocFromServer(api.doc(a,path))).data());
+  assert.equal(await r.get('users/fast/v2/manifest/chunks/cards_99'),null);await assert.rejects(()=>reader('someone').get('users/fast/v2/manifest'),e=>e.code==='permission-denied');
+ }finally{await env.cleanup()}
+});

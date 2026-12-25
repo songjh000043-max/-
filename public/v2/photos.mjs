@@ -4,7 +4,7 @@
 // A new photo stays {data} in the library until the page is opened again, so it is always written to the device and to the server with its card.
 const PHONE=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches;
 export const isCold=v=>!!v&&typeof v==='object'&&typeof v.data!=='string';
-export function makePhotos({budget=PHONE?90e6:260e6,lanes=6}={}){
+export function makePhotos({budget=PHONE?90e6:260e6,lanes=12}={}){
  const cache=new Map(),onDisk=new Set(),sources=new Map(),flying=new Map(),failed=new Map(),wanted=new Set(),waiting=new Set(),hears=new Set();let used=0,disk=null,flush=0;
  const size=v=>v.data.length,tell=(k,v)=>{waiting.delete(k);for(const f of hears)try{f(k,v)}catch(e){console.warn(e)}},STOP=8; // this many failures in a row (no internet, the day's quota): the rest is not tried
  function put(k,v){if(!v||typeof v.data!=='string')return;const was=cache.get(k);if(was){used-=size(was);cache.delete(k)}cache.set(k,v);used+=size(v);for(const [o,x] of cache){if(used<=budget||o===k)break;cache.delete(o);used-=size(x)}}

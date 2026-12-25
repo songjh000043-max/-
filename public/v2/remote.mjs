@@ -1,6 +1,6 @@
 
 import {migrateLegacy,hash} from './model.mjs';
-import {encode,decode,fetchMedia,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,seedMedia,packManifest,unpackManifest,indexKeys,contentDigits} from './storage.mjs';
+import {encode,decode,fetchMedia,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,seedMedia,packManifest,unpackManifest,indexParts,indexKeys,contentDigits} from './storage.mjs';
 // 2026-12-23 (471/450MB '용량 늘릴 방법'): the free project holds 1GiB and a snapshot kept a second copy of every photo, so half of it was spent
 // twice. Now a snapshot stores only its text; its photo list points at the live pieces. So a photo taken out of the library is not deleted by the
 // save any more: pruneHistory deletes a live piece once neither the live list nor a kept snapshot names it. Snapshots made before are pointed at
@@ -29,14 +29,21 @@ export function keepRevisions(versions,head,now=Date.now()){
 export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={}){
  const legacy=api.doc(fs,'users',uid,'private','study'),manifestRef=api.doc(fs,'users',uid,'v2','manifest'),part=k=>api.doc(fs,'users',uid,'v2','manifest','chunks',k);
  const get=ref=>api.getDocFromServer(ref);
+ // the live list without its photos (they are in mediaIndex when there are many): opening the site asks for this first, so a device that is up to date
+ // receives a few KB. Without fast-read.mjs (api.getFields) the whole document is read as before.
+ const TOP=['schema','revision',...['schema','sections','mediaIndex','totalBytes','cardsKey','snapRev','snapAt','savedAt'].map(k=>'manifest.'+k)];
+ const top=async()=>{if(!api.getFields)return get(manifestRef);const a=await api.getFields(manifestRef,TOP);return a.exists()&&!Array.isArray(a.data().manifest?.mediaIndex)?{exists:()=>true,data:()=>a.data(),part:true}:a};
+ const headDoc=()=>api.getFields?api.getFields(manifestRef,['revision']):get(manifestRef);
+ // the pieces of the photo list this device knows (from the last list it read or wrote): not downloaded again
+ let known=null,held=null;const heldParts=()=>held??=indexParts(known).catch(()=>null);
  // a long photo list is stored in pieces (storage.mjs packManifest, 2026-12-22): live ones beside the data, a snapshot's beside its archive
  const fromLive=async k=>{const d=await get(part(k));return d.exists()?d.data():null},fromArchive=async k=>{const d=await get(historyPart(k));return d.exists()?d.data():null};
  const liveKey=async(i,h)=>'mediaindex_'+await contentDigits(i,h),archiveKey=rev=>async(i,h)=>'b_'+revisionPrefix(rev)+await contentDigits(i,h);
  const historyRef=rev=>api.doc(fs,'users',uid,'v2','manifest','history',String(rev)),historyPart=k=>api.doc(fs,'users',uid,'v2','manifest','historyChunks',k);
  const historyData=(rev,manifest,state,savedAt)=>({schema:2,revision:rev,manifest,savedAt,decks:state.decks.length,cards:state.cards.length});
- const renew=async()=>{const a=await get(manifestRef);return a.exists()?(await unpackManifest(a.data().manifest,fromLive)).media:null};
+ const renew=async()=>{const a=await get(manifestRef);return a.exists()?(await unpackManifest(a.data().manifest,fromLive,await heldParts())).media:null};
  // the pieces this account's photos are in: from the last list this device knows (record.base) at the start, then from every read and write
- const know=manifest=>{if(photos&&manifest?.media)photos.source('mine',manifest.media,(k,refs)=>fetchMedia(k,refs,fromLive),renew)};
+ const know=manifest=>{if(manifest?.media&&manifest!==known){known=manifest;held=null}if(photos&&manifest?.media)photos.source('mine',manifest.media,(k,refs)=>fetchMedia(k,refs,fromLive),renew)};
  // Archive chunks live in a separate namespace. Only the text (cards, ratings …) is copied there; photos are the live pieces (liveMedia = the
  // published list's own refs). A list without its photos, for the pieces to copy:
  const textOnly=m=>{if(!m)return m;const totalBytes=Object.values(m.sections).flat().reduce((n,r)=>n+r.size,0);return{schema:2,sections:m.sections,media:{},totalBytes}};
@@ -73,21 +80,27 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={
   const doc=await get(historyRef(revision));if(!doc.exists())throw Error('저장 이력을 찾을 수 없습니다.');
   const data=doc.data();if(data.revision!==revision)throw Error('저장 버전 오류');
   // photos: the live piece, or this snapshot's own copy (made before 2026-12-23). A key names its content in both places, and decode checks the hash.
-  const manifest=await unpackManifest(data.manifest,fromArchive),photo=new Set(Object.values(manifest.media||{}).flat().map(r=>r.key));
+  const manifest=await unpackManifest(data.manifest,fromArchive,await heldParts()),photo=new Set(Object.values(manifest.media||{}).flat().map(r=>r.key));
   const state=await decode(manifest,async k=>photo.has(k)?await fromLive(k)??await fromArchive(k):fromArchive(k),{local:await localParts(local),onProgress,
    lazy:photos&&(k=>!photosToo||photos.listed('mine',k))}); // a photo the live list no longer names is brought at once: this snapshot may be the last one that has it
   return{revision,state}
  }
- async function read({local,onProgress}={}){
-  const mine=await localParts(local); // what this device already has: only the other pieces are downloaded
+ // since: what this device has ({kind,revision}) — the same on the server: {same:true}, nothing more is asked. onAhead: called once the server turns out to have a newer save.
+ async function read({local,onProgress,since=null,onAhead=null}={}){
+  const minePart=localParts(local); // what this device already has: only the other pieces are downloaded
   for(let attempt=0;attempt<3;attempt++){
-   const a=await get(manifestRef);
+   let a=await top();
    if(!a.exists()){const old=await get(legacy),again=await get(manifestRef);if(again.exists())continue;return{kind:'legacy',revision:old.exists()?old.data().revision:0,state:old.exists()?await migrateLegacy(JSON.parse(old.data().payload)):null,original:old.exists()?old.data().payload:null,manifest:null}}
+   if(since?.kind==='v2'&&since.revision===a.data().revision)return{kind:'v2',revision:since.revision,same:true};
+   try{onAhead?.()}catch(e){console.warn(e)}onAhead=null;
+   if(a.part){a=await get(manifestRef);if(!a.exists())continue} // a short photo list is inside the document
    const m=a.data();try{
-    const manifest=await unpackManifest(m.manifest,fromLive),state=await decode(manifest,fromLive,{local:mine,onProgress,lazy:photos&&(()=>true)});
-    const b=await get(manifestRef);if(!b.exists()||b.data().revision!==m.revision)continue;
+    // the text and the photo list come together
+    const mine=await minePart,early=new Map(),live=k=>early.get(k)??fromLive(k);for(const r of Object.values(m.manifest.sections||{}).flat())if(!mine?.has(r.hash)){const p=fromLive(r.key);p.catch(()=>{});early.set(r.key,p)}
+    const manifest=await unpackManifest(m.manifest,fromLive,await heldParts()),state=await decode(manifest,live,{local:mine,onProgress,lazy:photos&&(()=>true)});
+    if(!api.getFields){const b=await get(manifestRef);if(!b.exists()||b.data().revision!==m.revision)continue} // every piece was checked against this list, so what was read is that save whole; a newer one is seen by the watch
     know(manifest);return{kind:'v2',revision:m.revision,manifest,state}
-   }catch(e){const b=await get(manifestRef);if(b.exists()&&b.data().revision!==m.revision)continue;throw e}
+   }catch(e){const b=await headDoc();if(b.exists()&&b.data().revision!==m.revision)continue;throw e}
   }throw Error('SYNC_CONCURRENT_READ')
  }
 
@@ -230,7 +243,7 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={
   if(finished&&there)note(onceKey,1);
   return{kept:keep.size,snapshots:nDocs,pieces:Math.max(0,all.length-dropDocs.length),unused}
  }
- async function head(){const a=await get(manifestRef);if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
+ async function head(){const a=await headDoc();if(a.exists())return{kind:'v2',revision:a.data().revision};const old=await get(legacy);return{kind:'legacy',revision:old.exists()?old.data().revision:0}}
  // Live: the other device's save shows up here within a second or two (2026-12-19 '컴퓨터에서 하다가 폰을 열면 반영이 너무 오래 걸려').
  function watch(cb){if(!api.onSnapshot)return ()=>{};return api.onSnapshot(manifestRef,snap=>{try{cb(snap.exists()?snap.data().revision:0)}catch(e){console.warn(e)}},e=>console.warn('watch',e.message))}
  return{read,write,head,know,recover,listHistory,readHistory,readBase,pruneHistory,watch,snapshots:()=>snapJob}

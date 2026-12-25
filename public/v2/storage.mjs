@@ -81,7 +81,7 @@ export async function decode(manifest,read,{local=null,onProgress=null,lazy=null
  if(lazy)for(const [k,a] of Object.entries(manifest.media))if(!kept[k]&&/^[a-f0-9]{64}$/.test(k)&&lazy(k)){kept[k]={cold:true};for(const r of a)skip.add(r.key)}
  for(const r of refs){if(skip.has(r.key))continue;const l=local?.get(r.hash);if(l&&bytes(l.payload)===r.size){data.set(r.key,l.payload);fromHere.set(r.key,l.mediaKey)}else need.push(r)}
  let got=0;if(onProgress&&need.length)onProgress({done:0,total:need.length});
- for(let i=0;i<need.length;i+=32)await Promise.all(need.slice(i,i+32).map(async r=>{data.set(r.key,await readPart(read,r));if(onProgress)onProgress({done:++got,total:need.length})}));
+ for(let i=0;i<need.length;i+=96)await Promise.all(need.slice(i,i+96).map(async r=>{data.set(r.key,await readPart(read,r));if(onProgress)onProgress({done:++got,total:need.length})}));
  const parse=a=>{if(!Array.isArray(a)||!a.length)throw Error('누락된 데이터 구역');return JSON.parse(a.map(x=>data.get(x.key)).join(''))};
  const s={schema:2,media:{}};for(const k of sections)s[k]=parse(manifest.sections[k]);for(const [k,a] of Object.entries(manifest.media)){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');if(kept[k]){s.media[k]=kept[k];continue}s.media[k]=parse(a);if(!a.every(r=>fromHere.get(r.key)===k)&&await hash(s.media[k].data)!==k)throw Error('이미지 해시 불일치')}validate(s);return s
 }
@@ -129,9 +129,11 @@ export async function packManifest(manifest,keyOf){
  if(bytes(JSON.stringify(stored))>MANIFEST_MAX)throw Error('저장 목록 한도 초과');return{stored,parts}
 }
 export const indexKeys=stored=>Array.isArray(stored?.mediaIndex)?stored.mediaIndex.map(r=>r.key):[];
-export async function unpackManifest(stored,read){
+// held (indexParts): the pieces of the photo list this device already has, hash → text. With ~5000 photos the list is over 1MB and mostly the same as last time.
+export async function indexParts(manifest){const map=new Map(),media=manifest?.media;if(media&&Object.keys(media).length)for(const p of splitUtf8(JSON.stringify(media),PART_LIMIT))map.set(await hash(p),p);return map}
+export async function unpackManifest(stored,read,held=null){
  if(!Array.isArray(stored?.mediaIndex))return stored;
- const text=await Promise.all(stored.mediaIndex.map(async r=>{const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');return d.payload}));
+ const text=await Promise.all(stored.mediaIndex.map(async r=>{const h=held?.get(r.hash);if(h!==undefined&&bytes(h)===r.size)return h;const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');return d.payload}));
  const {mediaIndex,...rest}=stored,media=JSON.parse(text.join(''));if(!media||typeof media!=='object'||Array.isArray(media))throw Error('저장 목록 형식 오류');return{...rest,media}
 }
 // a piece key from its content: 78 digits, so it fits the chunk names firestore.rules allows

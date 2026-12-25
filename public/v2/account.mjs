@@ -8,6 +8,7 @@ import {makeRemote} from './remote.mjs';
 import {makeGameCloud} from './game-cloud.mjs';
 import {backupFile} from './storage.mjs';
 import {photos} from './photos.mjs';
+import {makeReader} from './fast-read.mjs';
 import {$,esc} from './library-ui.mjs';
 const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
@@ -68,9 +69,17 @@ export async function initAccount(ctx,hooks){
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
  hooks.lock(true);let auth,authAPI,api,fs;
  try{
-  const config=await fetch('/__/firebase/init.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Firebase 설정 오류');return r.json()});
+  // the project's settings never change: the copy on this device is used at once (2026-12-25 '속도가 1순위'), and renewed behind it
+  const CONFIG='dc-firebase-config',fresh=fetch('/__/firebase/init.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Firebase 설정 오류');return r.json()}).then(c=>{try{localStorage.setItem(CONFIG,JSON.stringify(c))}catch{}return c});fresh.catch(()=>{});
+  let config=null;try{config=JSON.parse(localStorage.getItem(CONFIG))}catch{}if(!config?.apiKey||!config.projectId)config=await fresh;
   config.authDomain=location.hostname;const b='https://www.gstatic.com/firebasejs/11.10.0/';
-  const [app,a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);authAPI=a;api=f;const firebase=app.initializeApp(config);auth=a.getAuth(firebase);fs=f.getFirestore(firebase);await a.setPersistence(auth,a.browserLocalPersistence)
+  const [app,a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);authAPI=a;const firebase=app.initializeApp(config);
+  // getAuth() makes a phone (only a phone) wait for Google's sign-in window page — another site's scripts and an iframe — before it says who is signed in, every time
+  // the site is opened: seconds, or up to a minute on a bad line. It is asked for only when someone signs in (signInTools). The sign-in is kept in the same place as before.
+  auth=a.initializeAuth(firebase,{persistence:[a.browserLocalPersistence]});fs=f.getFirestore(firebase);
+  const quick=makeReader({project:config.projectId,token:force=>auth.currentUser?.getIdToken(force)}),shape=v=>({exists:()=>v!==null,data:()=>v});let proven=false;
+  const ask=async(ref,mask,slow)=>{try{const v=await quick.get(ref.path,mask);proven=true;return shape(v)}catch(e){if(quotaHit(e)||e.code==='unavailable'&&(proven||e.message==='offline'))throw e;console.warn('quick read → SDK',e.message);return slow()}};
+  api={...f,getDocFromServer:ref=>ask(ref,null,()=>f.getDocFromServer(ref)),getFields:(ref,mask)=>ask(ref,mask,()=>f.getDocFromServer(ref))}
  }catch(e){status('Firebase 연결 실패 · 기기 저장 유지');login.disabled=true;hooks.bootError('계정 연결을 확인할 수 없습니다. 네트워크를 확인한 뒤 다시 연결하세요.');console.warn(e);return}
  let generation=0,active=null,timer=0,focusTimer=0;
  const enqueue=(a,fn)=>{const p=a.queue.catch(()=>{}).then(fn);a.queue=p;return p};
@@ -105,15 +114,21 @@ export async function initAccount(ctx,hooks){
  // Download progress in the status line (and it keeps the stall watchdog quiet while pieces are still arriving).
  const live=a=>a.generation===generation; // also while the boot screen is up (active is set only after it)
  const loading=(a,label,from=0,to=100)=>({done,total})=>{if(live(a)&&total)step(label,from+(to-from)*done/total)};
- async function mergeUp(a,local){
-  if(local.base?.kind!=='v2')throw Error('MERGE_UNAVAILABLE');
-  for(let tries=0;tries<3;tries++){
-   step('다른 기기 기록 불러오는 중',3);
-   const remote=await a.remote.read({local:local.state,onProgress:loading(a,'다른 기기 기록 불러오는 중',3,65)});if(!remote.state)throw Error('MERGE_UNAVAILABLE');
-   if(!live(a))throw Error('계정이 변경되었습니다.');step('다른 기기 기록과 합치는 중',65);
-   let base;try{base=(await a.remote.readBase(local.base,{local:local.state,onProgress:loading(a,'다른 기기 기록과 합치는 중',65,82)}))?.state??null}catch(e){console.warn('merge base',e);throw Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
+ // Both sides combined on this device, nothing uploaded yet: {remote, state}. The save both started from is asked for as soon as the server
+ // turns out to be ahead, beside the newest one. since (opening the site): nothing newer on the server → {same:true}.
+ async function mergeDown(a,local,{since=null,to=82}={}){
+   if(local.base?.kind!=='v2')throw Error('MERGE_UNAVAILABLE');
+   step('다른 기기 기록 불러오는 중',3);let started=null;const startBase=()=>started??=a.remote.readBase(local.base,{local:local.state}).then(b=>({base:b?.state??null}),error=>({error}));
+   const remote=await a.remote.read({local:local.state,since,onAhead:startBase,onProgress:loading(a,'다른 기기 기록 불러오는 중',3,to-12)});if(remote.same)return remote;if(!remote.state)throw Error('MERGE_UNAVAILABLE');
+   if(!live(a))throw Error('계정이 변경되었습니다.');step('다른 기기 기록과 합치는 중',to-10);
+   const {base,error}=await startBase();if(error){console.warn('merge base',error);throw transient(error)?error:Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
    const merged=M.normalizeLibrary(M.mergeStates(base,local.state,remote.state));M.validate(merged);
    await ctx.store(a.key+':merge-backup',{device:{...local},server:{kind:remote.kind,revision:remote.revision,state:remote.state},createdAt:Date.now()});
+   return{remote,state:merged}
+ }
+ async function mergeUp(a,local){
+  for(let tries=0;tries<3;tries++){
+   const {remote,state:merged}=await mergeDown(a,local);
    step('합친 기록 클라우드에 저장 중',85);
    try{const result=await a.remote.write(merged,baseOnly(remote),{onProgress:loading(a,'합친 기록 클라우드에 저장 중',85,99)});step('합친 기록 클라우드에 저장 중',100);return{state:merged,result}}catch(e){if(e.message!=='SYNC_CONFLICT')throw e}
   }
@@ -196,25 +211,29 @@ export async function initAccount(ctx,hooks){
    async function bootSync(r){
     if(!navigator.onLine)throw Error('offline');
     step('클라우드 최신 기록 확인 중',2,{boot:r.dirty?'다른 기기의 기록과 합치고 있어요.':'클라우드의 최신 기록을 확인하고 있어요.'});
-    const head=await Promise.race([remote.head(),late(10000)]);if(g!==generation)return r;
-    if(head.kind===r.base.kind&&head.revision===r.base.revision){step('클라우드 최신 기록 확인 중',100);return r}
-    if(!r.dirty){step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'});const rs=await quiet(job('read',()=>remote.read({local:r.state,onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)})));if(g!==generation)return r;
+    const v2=r.base?.kind==='v2',since=v2?r.base:null;
+    if(!v2){const head=await Promise.race([remote.head(),late(10000)]);if(g!==generation)return r;if(head.kind===r.base.kind&&head.revision===r.base.revision){step('클라우드 최신 기록 확인 중',100);return r}}
+    // one question: 'is this still the newest?' — the answer brings the newest one's list with it (remote.read since)
+    if(!r.dirty){const rs=await quiet(job('read',()=>remote.read({local:r.state,since,onAhead:()=>step('클라우드 최신 기록 받는 중',5,{boot:'클라우드의 최신 기록을 받아오고 있어요.'}),onProgress:loading(a,'클라우드 최신 기록 받는 중',5,99)})));if(g!==generation)return r;
+     if(rs?.same){step('클라우드 최신 기록 확인 중',100);return r}
      if(!rs?.state)throw Error('서버 자료 없음');step('클라우드 최신 기록 받는 중',100);return keep({state:M.normalizeLibrary(copyLib(rs.state)),base:baseOnly(rs),version:r.version+1,dirty:false})}
-    if(r.base?.kind!=='v2')return r; // very old account format: the regular sync handles it
-    const m=await quiet(job('merge',()=>mergeUp(a,r)));if(g!==generation)return r;step('합친 기록 클라우드에 저장 중',100);
-    return keep({state:m.state,base:baseOnly(m.result),version:r.version+1,dirty:false})
+    if(!v2)return r; // very old account format: the regular sync handles it
+    // what was not uploaded yet from here and the newest save are combined, and the library opens; the upload follows in the background (run)
+    const m=await quiet(job('merge',()=>mergeDown(a,r,{since,to:99})));if(g!==generation)return r;step('다른 기기 기록과 합치는 중',100);
+    return m.same?r:keep({state:m.state,base:baseOnly(m.remote),version:r.version+1,dirty:true})
    }
    const why=e=>{const t=String(e?.message||e?.code||e||'');return t==='offline'?'인터넷 연결이 없어요.':t==='timeout'?'연결이 너무 느려 응답이 끊겼어요.':quotaHit(e)?'오늘 무료 사용량을 다 썼어요(오후 5시쯤 초기화).':t==='SYNC_CONFLICT'||t==='MERGE_UNAVAILABLE'?'두 기기의 기록을 자동으로 합치지 못했어요.':'오류: '+t};
-   const bootChoice=reason=>new Promise(res=>{const box=document.querySelector('#main .boot-state');if(!box){res('local');return}
+   // The question answers itself when it can: the page is looked at again, the internet is back, or 12 s passed (a refused or broken save is not asked again and again)
+   const bootChoice=(reason,again)=>new Promise(res=>{const box=document.querySelector('#main .boot-state');if(!box){res('local');return}
     box.querySelector('.boot-choice')?.remove();box.insertAdjacentHTML('beforeend','<div class="boot-choice"><p class="boot-err">최신 기록을 받지 못했어요 · '+esc(reason)+'</p><div class="boot-actions"><button type="button" class="primary" data-boot="retry">다시 시도</button><button type="button" data-boot="local">이 기기 기록으로 열기</button></div><p class="small muted">이 기기 기록으로 열어도 연결되면 자동으로 최신 기록을 받아요.</p></div>');
-    const done=v=>{window.removeEventListener('online',online);box.querySelector('.boot-choice')?.remove();res(v)},online=()=>done('retry');
-    window.addEventListener('online',online);box.querySelector('[data-boot=retry]').onclick=()=>done('retry');box.querySelector('[data-boot=local]').onclick=()=>done('local');status('최신 기록 받기 실패 · '+reason)});
+    let t=0;const done=v=>{clearTimeout(t);window.removeEventListener('online',online);document.removeEventListener('visibilitychange',seen);box.querySelector('.boot-choice')?.remove();res(v)},online=()=>done('retry'),seen=()=>{if(!document.hidden&&again)done('retry')};
+    window.addEventListener('online',online);document.addEventListener('visibilitychange',seen);if(again){const tick=()=>{t=setTimeout(()=>{if(document.hidden||!navigator.onLine||!box.isConnected||ctx.bootStudy)tick();else done('retry')},12000)};tick()}box.querySelector('[data-boot=retry]').onclick=()=>done('retry');box.querySelector('[data-boot=local]').onclick=()=>done('local');status('최신 기록 받기 실패 · '+reason)});
    if(hadLocal)hooks.bootLocal?.(key,record.state); // the boot screen can offer this device's copy of a chosen deck to study while the newest save comes (2026-12-20)
    for(let tries=0;;tries++){
     try{record=await bootSync(record);break}
     catch(e){if(g!==generation)return;console.warn('boot sync',e);
-     if(tries<2&&navigator.onLine&&!quotaHit(e)){step('다시 연결하는 중',2,{boot:'연결이 끊겨 다시 받아오고 있어요.'});await new Promise(r=>setTimeout(r,1500));if(g!==generation)return;continue}
-     const c=await bootChoice(why(e));if(g!==generation)return;if(c==='retry'){tries=-1;continue}break}
+     if(tries<2&&navigator.onLine&&!quotaHit(e)){step('다시 연결하는 중',2,{boot:'연결이 끊겨 다시 받아오고 있어요.'});await new Promise(r=>setTimeout(r,500));if(g!==generation)return;continue}
+     const c=await bootChoice(why(e),transient(e)||/^(offline|timeout)$/.test(e?.message||''));if(g!==generation)return;if(c==='retry'){tries=-1;continue}break}
    }
    if(g!==generation)return;
    if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(copyLib(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
@@ -224,7 +243,8 @@ export async function initAccount(ctx,hooks){
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}
   finally{if(g===generation){login.disabled=false;if(!user)hooks.lock(false);else if(active)hooks.lock(false)}}
  }
- login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a);if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider());else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider())}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
+ const REDIRECT='dc-signing-in';
+ login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a);if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone){try{sessionStorage.setItem(REDIRECT,'1')}catch{}await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider(),authAPI.browserPopupRedirectResolver)}else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider(),authAPI.browserPopupRedirectResolver)}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
  // Manual directions are explicit; never infer a destructive direction from a click.
  const summary=s=>s?'덱 '+s.decks.length+'개 · 카드 '+s.cards.length+'장 · 평가 '+Object.values(s.ratings||{}).filter(x=>x==='known'||x==='missed').length+'장':'저장된 자료 없음';
  async function backupDownload(state,name){
@@ -333,11 +353,15 @@ export async function initAccount(ctx,hooks){
  }
  pushButton.onclick=()=>requestDirection('push');
  pullButton.onclick=()=>requestDirection('pull');
- authAPI.onAuthStateChanged(auth,switchUser,e=>{status('계정 연결 실패 · '+e.message);hooks.bootError('로그인 상태를 확인할 수 없습니다. 다시 연결하세요.')});authAPI.getRedirectResult(auth).catch(e=>status('로그인 오류 · '+e.message));window.addEventListener('online',()=>run(active));
+ // Google's sign-in window page, only for someone who is not signed in: it finishes a sign-in that left this page (iPhone) and has the window ready for the button (Safari opens it only right at the tap)
+ const signInTools=()=>authAPI.getRedirectResult(auth,authAPI.browserPopupRedirectResolver).catch(e=>status('로그인 오류 · '+e.message));
+ let signingIn=false;try{signingIn=!!sessionStorage.getItem(REDIRECT);sessionStorage.removeItem(REDIRECT)}catch{}
+ if(signingIn){status('로그인 확인 중');await Promise.race([signInTools(),new Promise(r=>setTimeout(r,20000))])}
+ authAPI.onAuthStateChanged(auth,user=>{if(!user&&!signingIn)signInTools();signingIn=false;return switchUser(user)},e=>{status('계정 연결 실패 · '+e.message);hooks.bootError('로그인 상태를 확인할 수 없습니다. 다시 연결하세요.')});window.addEventListener('online',()=>run(active));
  // Phones: save the moment the app goes to the background (it may never come back before the other device opens),
  // and check the server right away when it comes back — after a long sleep, restart Firestore's connection first (it wakes up 'offline').
  let hiddenAt=0;
  const leaveSync=()=>{hiddenAt=Date.now();clearTimeout(focusTimer);if(active?.record)setTimeout(()=>{if(active?.record?.dirty){clearTimeout(timer);run(active)}},350)};
- const resumeSync=()=>{clearTimeout(focusTimer);if(document.hidden)return;const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;focusTimer=setTimeout(async()=>{if(!active)return;if(away>30000){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(active)},away?250:1800)};
+ const resumeSync=()=>{clearTimeout(focusTimer);if(document.hidden)return;const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;focusTimer=setTimeout(()=>{if(!active)return;if(away>30000)api.disableNetwork(fs).then(()=>api.enableNetwork(fs)).catch(e=>console.warn(e)); /* the live watch only: what is read and saved does not wait for it (fast-read.mjs) */run(active)},away?60:1800)};
  window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveSync();else resumeSync()});window.addEventListener('pagehide',leaveSync);window.addEventListener('pageshow',resumeSync);setInterval(()=>run(active),120000)
 }

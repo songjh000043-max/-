@@ -1335,3 +1335,35 @@ test('photos on demand: a picture given by its internet address is never taken f
  const merged=M.normalizeLibrary(M.mergeStates(s,mine,now.state));assert.ok(!Object.keys(merged.media).some(M.isLink));
  const next=await A.remote.write(mine,now);assert.deepEqual(Object.keys(next.manifest.media).filter(M.isLink),[]);const got=(await makeRemote(api,null,'u').read()).state;assert.equal(got.cards[0].front,'고친 문제');assert.deepEqual(got.cards[1].frontMedia,[k,url]);assert.equal(got.media[k].data,shot('x'))
 });
+// ── fast-read.mjs (2026-12-25 '속도가 1순위'): documents over plain requests
+const wire=v=>v===null?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}:Array.isArray(v)?{arrayValue:v.length?{values:v.map(wire)}:{}}:{mapValue:Object.keys(v).length?{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,wire(x)]))}:{}};
+const ROOT='projects/p/databases/(default)/documents/';
+function restServer(docs,{play=()=>null}={}){const calls=[];const request=async(url,o)=>{const body=JSON.parse(o.body);calls.push(body);const special=await play(calls.length,body,o);if(special)return special;
+ const cut=(d,paths)=>{const out={};for(const p of paths){const ks=p.split('.');let a=d,b=out;for(const [i,k] of ks.entries()){if(!a||!(k in a))break;if(i===ks.length-1)b[k]=a[k];else{b=b[k]??={};a=a[k]}}}return out};
+ return new Response(JSON.stringify(body.documents.map(n=>{const d=docs.get(n.slice(ROOT.length));return d?{found:{name:n,fields:wire(body.mask?cut(d,body.mask.fieldPaths):d).mapValue.fields}}:{missing:n}})))};return{request,calls}}
+test('fast read: every kind of value arrives as it was saved; asked together = few requests, the same one once (2026-12-25)',async()=>{
+ const {makeReader}=await import('../public/v2/fast-read.mjs'),doc={a:'한글🦴',n:0,big:734003200,f:1.5,t:true,z:null,list:[],l2:[{key:'x',size:3}],m:{},deep:{__proto__x:{y:[1,'2']}}},docs=new Map([['u/1',doc]]);for(let i=0;i<20;i++)docs.set('c/'+i,{payload:'p'+i});
+ const {request,calls}=restServer(docs),r=makeReader({project:'p',token:()=>'t',request});assert.deepEqual(await r.get('u/1'),doc);assert.equal(await r.get('u/none'),null);assert.deepEqual(await r.get('u/1',['a','deep.__proto__x']),{a:doc.a,deep:doc.deep});
+ calls.length=0;const got=await Promise.all([...Array(20).keys(),3,3].map(i=>r.get('c/'+i)));assert.deepEqual(got.map(x=>x.payload),[...Array(20).keys(),3,3].map(i=>'p'+i));assert.ok(calls.length<=6);assert.equal(calls.flatMap(c=>c.documents).length,20)
+});
+test('fast read: a dropped, cut or silent answer is asked for again; what arrived is not; a refusal is said at once (2026-12-25)',async()=>{
+ const {makeReader}=await import('../public/v2/fast-read.mjs'),docs=new Map([...Array(12).keys()].map(i=>['c/'+i,{payload:'p'+i}])),asked=[];
+ const {request,calls}=restServer(docs,{play:(n,b)=>{asked.push(...b.documents);if(n===1)throw TypeError('Load failed');if(n===2)return new Response('[{"found":{"na');if(n===3)return new Response('{}',{status:503});if(n===4)return new Promise(()=>{})}}),r=makeReader({project:'p',token:()=>'t',request,stall:60,waits:[1]});
+ assert.deepEqual((await Promise.all([...Array(12).keys()].map(i=>r.get('c/'+i)))).map(x=>x.payload),[...Array(12).keys()].map(i=>'p'+i));assert.equal(calls.length,10);assert.equal(asked.length,20); // 6 requests of 2, four of them twice
+ const no=(status,error)=>makeReader({project:'p',token:()=>'t',waits:[1],request:async()=>new Response(JSON.stringify([{error}]),{status})}).get('c/1');
+ await assert.rejects(()=>no(403,{code:403,status:'PERMISSION_DENIED',message:'x'}),e=>e.code==='permission-denied');await assert.rejects(()=>no(429,{code:429,status:'RESOURCE_EXHAUSTED',message:'x'}),e=>e.code==='resource-exhausted'&&/quota/i.test(e.message));
+ await assert.rejects(()=>makeReader({project:'p',token:()=>'t',waits:[1],request:async()=>{throw TypeError('Load failed')}}).get('c/1'),e=>e.code==='unavailable');
+ let renewed=0;const old=makeReader({project:'p',token:f=>{if(f)renewed++;return f?'new':'old'},request:async(u,o)=>o.headers.Authorization==='Bearer new'?request(u,o):new Response('{"error":{"code":401,"status":"UNAUTHENTICATED"}}',{status:401})});assert.equal((await old.get('c/1')).payload,'p1');assert.equal(renewed,1)
+});
+test('fast read: a page put to sleep picks the download up where it was (2026-12-25)',async()=>{
+ const {makeReader}=await import('../public/v2/fast-read.mjs'),page=Object.assign(new EventTarget(),{hidden:false}),show=h=>{page.hidden=h;page.dispatchEvent(new Event('visibilitychange'))},docs=new Map([...Array(6).keys()].map(i=>['c/'+i,{payload:'p'+i}]));
+ // two answers arrive, four never do: the phone went to another window
+ const {request,calls}=restServer(docs,{play:n=>n>2&&n<=6?new Promise(()=>{}):null}),r=makeReader({project:'p',token:()=>'t',request,page,stall:60000}),all=Promise.all([...docs.keys()].map(k=>r.get(k)));
+ await new Promise(ok=>setTimeout(ok,20));show(true);await new Promise(ok=>setTimeout(ok,900));assert.equal(calls.length,6);const t=Date.now();show(false);assert.equal((await all).length,6);assert.ok(Date.now()-t<1500);assert.equal(calls.length,10)
+});
+test('fast read: a device that is up to date asks for one small thing; one that is behind asks only for what changed (2026-12-25)',async()=>{
+ const {makeReader}=await import('../public/v2/fast-read.mjs'),{api,docs}=fake(),s=await M.migrateLegacy(old),A=makeRemote(api,null,'u');s.cards[0].back='x'.repeat(700000);const first=await A.write(s,await A.read());
+ const {request,calls}=restServer(docs),r=makeReader({project:'p',token:()=>'t',request}),shape=v=>({exists:()=>v!==null,data:()=>v}),quick={...api,getDocFromServer:async k=>shape(await r.get(k.replace(/^,?\/?/,''))),getFields:async(k,m)=>shape(await r.get(k.replace(/^,?\/?/,''),m))},B=makeRemote(quick,null,'u'),since=first;
+ B.know(first.manifest);assert.deepEqual(await B.read({local:s,since}),{kind:'v2',revision:1,same:true});assert.equal(calls.length,1);assert.ok(!calls[0].mask.fieldPaths.includes('manifest.media'));
+ const n=structuredClone(s);n.ratings[s.cards[0].id]='missed';await A.write(n,first);calls.length=0;let ahead=0;const got=await B.read({local:s,since,onAhead:()=>ahead++});assert.equal(ahead,1);assert.deepEqual(got.state,(await A.read()).state);assert.ok(calls.flatMap(c=>c.documents).length<=4,'the list, and the pieces that changed')
+});

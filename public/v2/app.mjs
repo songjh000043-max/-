@@ -356,8 +356,10 @@ const BOOT_DECK='dc-boot-deck',LAST_ACCOUNT='dc-last-account';
 // 접속하자마자 (2026-12-21 '모바일에서 학습을 준비 중일 때 바로 학습하기가 안 떠'): the offer used to wait for Firebase to load and the
 // sign-in to be confirmed (seconds on a phone). The last signed-in account is remembered on this device, so its copy is read from the
 // device right away; if the sign-in turns out to be another account, what was studied is simply not merged (setAccount checks the key).
+let earlyRead=null;
 function earlyBootOffer(){let key='';try{key=localStorage.getItem(LAST_ACCOUNT)||''}catch{}if(!key)return;
- read(key).then(async r=>{if(!r?.state||ctx.ready||bootLocal)return;const st=await M.migrateLegacy(r.state);if(ctx.ready||bootLocal||!st?.decks)return;bootLocal={key,state:st};bootPanel()}).catch(e=>console.warn('early boot offer',e))}
+ const job=read(key);earlyRead={key,job}; // the sign-in takes the same copy: a big library is read from the device once, not twice
+ job.then(async r=>{if(!r?.state||ctx.ready||bootLocal)return;const st=await M.migrateLegacy(r.state);if(ctx.ready||bootLocal||!st?.decks)return;bootLocal={key,state:st};bootPanel()}).catch(e=>console.warn('early boot offer',e))}
 // A photo that was on its way is there (or cannot be had): the quiet box in its place becomes the photo. The study card measures itself again on the
 // photo's load (bindMobileStudy). Sound and video have another shape than a picture, so the screen is drawn again for those.
 let avT=0;
@@ -688,7 +690,7 @@ async function chooseLinkedDecks(plan,currentDeckId,currentName,{mode='edit'}={}
  const decks=ctx.state.decks.filter(d=>affected.has(d.id)),rows=decks.filter(d=>!d.shared).map(row).join('')+decks.filter(d=>d.shared).map(row).join('');
  return ask(del?'함께 삭제할 덱':'수정사항을 반영할 덱','<p>'+(del?'지우는 카드와 연결된 카드(복사해 온 카드 또는 원본)가 다른 덱에 있어요. 같이 지울 덱을 선택하세요.':'가져온 카드와 원본 카드가 연결되어 있어요. 수정사항을 함께 반영할 덱을 선택하세요.')+'</p><div class="linked-decks"><label class="linked-deck-option"><input type="checkbox" checked disabled><span><strong>'+esc(currentName||ctx.state.decks.find(d=>d.id===currentDeckId)?.name||'현재 덱')+'</strong><span class="small muted">'+(del?'현재 덱 · 항상 삭제':'현재 수정 중인 덱 · 항상 저장')+'</span></span></label>'+rows+'</div><p class="small muted">'+(del?'선택한 덱의 연결된 카드도 휴지통으로 옮겨요. 휴지통에서 다시 복구할 수 있어요.':'선택한 덱의 카드 내용만 바뀌어요. 학습 기록과 즐겨찾기는 그대로예요.')+'</p>',{ok:del?'선택한 덱에서도 삭제':'선택한 덱에 저장',readValues:()=>[...document.querySelectorAll('#modalBody [data-linked-deck]:checked')].map(x=>x.dataset.linkedDeck)})
 }
-Object.assign(ctx,{mutate,draw,go:r=>r==='home'?goBack():route(r),toast,fail,ask,confirm,chooseLinkedDecks,openDeck,openFolder,persistDrafts,read,store,cloneState});bindTableTools(document);bindDragSelect(document);bindTooltips(document);Object.defineProperty(ctx,'accountKey',{get:()=>accountKey});timer.startClock(()=>timer.studying(ctx));ctx.timerHas=timer.has;ctx.timerReorder=ids=>{const moved=timer.reorder(ids);draw();if(moved)syncTimer()}; // 타이머: a listed deck's time runs while its card is on the study screen
+Object.assign(ctx,{mutate,draw,go:r=>r==='home'?goBack():route(r),toast,fail,ask,confirm,chooseLinkedDecks,openDeck,openFolder,persistDrafts,read:key=>{const e=earlyRead;earlyRead=null;return e?.key===key?e.job.catch(()=>read(key)):read(key)},store,cloneState});bindTableTools(document);bindDragSelect(document);bindTooltips(document);Object.defineProperty(ctx,'accountKey',{get:()=>accountKey});timer.startClock(()=>timer.studying(ctx));ctx.timerHas=timer.has;ctx.timerReorder=ids=>{const moved=timer.reorder(ids);draw();if(moved)syncTimer()}; // 타이머: a listed deck's time runs while its card is on the study screen
 // 이름순 / 최신순 overwrite the order made by dragging, so the toast can put it back. The old order stays in memory only.
 const orderGroups=(s,parent)=>[['folder',s.folders,'parentId'],['deck',s.decks,'folderId']].flatMap(([kind,a,f])=>[false,true].map(sh=>[kind,a.filter(x=>x[f]===parent&&!!x.shared===sh).map(x=>x.id)]));
 const libraryOrder=(s,parent)=>orderGroups(s,parent).map(([,ids])=>ids);
