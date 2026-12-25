@@ -562,11 +562,11 @@ test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다',
   await expect(more(page)).toHaveText(/트레이너와 승부\s*3명/);
   expect((await state(page)).stageProgress.trainerIdx).toBe(0);
   await mountGame(page, save(gym, { trainerWins: { tuber_jacky: 0 } }), { speed: true });
-  await page.locator('button', { hasText: '재대결' }).first().click();
+  await page.locator('[data-pk-facility="gym"]').click();
   const list = page.locator('[data-pk-modal="arrival"]');
-  await expect(list).toContainText('트레이너 더 만나기 · 3명');
+  await expect(list).toContainText('아직 겨루지 않은 트레이너 · 3명');
   await expect(list).toContainText('태섭');
-  await list.getByText('트레이너 더 만나기').click();
+  await list.getByText('아직 겨루지 않은 트레이너').click();
   await closeResult(page);
   expect(Object.keys((await state(page)).trainerWins)).toEqual(['tuber_jacky', 'tuber_caitlyn']);
   await mountGame(page, save('ch02_jubilife', { bag: {} }), { speed: true });

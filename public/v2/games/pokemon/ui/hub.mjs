@@ -94,6 +94,8 @@ export function hubGroup(label, entries, { busy = false, onWhy, id } = {}) {
   if (entries.length < 2) return entries.length ? hubButton(entries[0], { busy, onWhy }) : null;
   const node = hubButton({
     label,
+    // What calls for the player (`흔들려요!`, `3명 !!`) is not hidden behind the group.
+    note: entries.find((e) => e.note?.endsWith('!'))?.note || '',
     tip: entries.map((e) => e.label).join(' · '),
     data: { pkHubGroup: id, pkHubHolds: entries.map((e) => e.data?.pkFacility || e.data?.pkAction).join(' ') },
     onClick: () => {

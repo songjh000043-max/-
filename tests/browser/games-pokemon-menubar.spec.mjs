@@ -160,6 +160,7 @@ test('도로의 트레이너는 모두 자기 대사가 있고, 모험하기를 
   expect(roads).toBeGreaterThan(10);
   expect(silent).toEqual([]);
   for (const [id, trainerIdx] of [['ch01_route_202', 1], ['bz_route_230', 0], ['ch16_victory_road', 3]]) {
+    await open(page); // a fresh game: the battle before is still telling its first lines
     const intro = await page.evaluate(async ([road, idx]) => {
       window.__pkFastAnim = true;
       const stage = window.__pkDebug.getDb().story.stages.find((s) => s.id === road);

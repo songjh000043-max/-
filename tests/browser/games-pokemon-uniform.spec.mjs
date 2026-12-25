@@ -286,7 +286,7 @@ async function winBattle(page, lead) {
   await page.locator('.pk-move-btn').first().click();
 }
 
-test('진화 축하는 진화 창에서만 하고, 다음 트레이너가 서 있으면 대사창에는 그 사람의 말만 있다', async ({ page }) => {
+test('진화 축하는 진화 창에서만 하고, 다음 트레이너를 만나면 대사창에는 그 사람의 말만 있다', async ({ page }) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await mountGame(page);
@@ -326,6 +326,9 @@ test('진화 축하는 진화 창에서만 하고, 다음 트레이너가 서 �
     await line.click({ timeout: 1500 }).catch(() => {}); // announced before the switch to real speed: it leaves by itself
   }
   await expect(line).toBeHidden();
+  await expect(page.locator('.pk-dialogue-text')).not.toContainText('진화했다');
+  await expect(page.locator('.pk-sprite-enemy.pk-is-trainer:visible')).toHaveCount(0); // nobody waits on the road
+  await page.locator('[data-pk-action="wild"]').click();
   await expect(page.locator('.pk-sprite-enemy.pk-is-trainer')).toBeVisible();
   await expect(page.locator('.pk-speaker-tag')).toContainText(next.name);
   await expect(page.locator('.pk-dialogue-text')).not.toContainText('진화했다');
@@ -398,3 +401,36 @@ for (const closeEarly of [false, true]) {
     await expect(page.locator('.pk-evt-line')).not.toContainText('배웠다');
   });
 }
+
+test('한 줄 대사는 치는 동안에도, 다 친 뒤에도 같은 자리에 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mountGame(page);
+  const seen = await page.evaluate(async (road) => {
+    window.__pkFastAnim = false;
+    const save = window.__pkDebug.getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, { stageId: road, activeBattle: null, stageProgress: { dialogueIdx: 100, rivalDone: true, trainerIdx: 0, wildSteps: 100, wildWins: 100 } });
+    const tops = new Map();
+    let run = true;
+    const look = () => {
+      const text = document.querySelector('.pk-dialogue-text');
+      const node = [...text.querySelectorAll('span')].find((n) => n.textContent && !n.classList.contains('pk-untyped')) || text.firstChild;
+      if (node?.textContent) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const [first] = range.getClientRects();
+        const key = `${node.textContent.slice(0, 2)} ${Math.round(first?.top)}`; // the line before may stand elsewhere
+        if (first) tops.set(key, (tops.get(key) || 0) + 1);
+      }
+      if (run) requestAnimationFrame(look);
+    };
+    await window.__pkDebug.setState(save);
+    requestAnimationFrame(look);
+    await new Promise((r) => { setTimeout(r, 2500); });
+    run = false;
+    return { tops: [...tops], text: document.querySelector('.pk-dialogue-text').textContent };
+  }, ROAD);
+  expect(seen.text).toContain('탐험해 보세요');
+  const start = seen.text.slice(0, 2);
+  expect(seen.tops.filter(([key]) => key.startsWith(start)).length, JSON.stringify(seen)).toBe(1);
+});

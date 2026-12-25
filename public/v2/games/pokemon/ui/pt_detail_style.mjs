@@ -94,8 +94,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
 .game-host[data-game="pokemon"] .pk-mdv-plate .pk-pt-gender { font-size: 18px; line-height: 1; text-shadow: ${HALO}; }
 
 .game-host[data-game="pokemon"] .pk-mdv-plate > div:first-child > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-host[data-game="pokemon"] .pk-mdv-plate .pk-pt-btn { position: relative; flex: none; min-height: 32px; margin-left: auto; padding: 2px 8px; font-size: 13px; text-shadow: none; }
-.game-host[data-game="pokemon"] .pk-mdv-plate .pk-pt-btn::after { content: ""; position: absolute; inset: -6px; }
+.game-host[data-game="pokemon"] .pk-mdv-plate .pk-pt-btn { flex: none; min-height: 40px; margin: -6px -4px -6px auto; padding: 2px 8px; font-size: 13px; text-shadow: none; }
 
 /* 별명 */
 .game-host[data-game="pokemon"] .pk-mdv-name { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }

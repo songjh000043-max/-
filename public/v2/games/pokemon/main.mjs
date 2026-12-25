@@ -1435,7 +1435,7 @@ export async function mount(host, api) {
           const extra = trainers.gym(rs, gym.id);
           const opponents = [...gym.trainers, ...extra.beaten.map((f) => f.trainer), gym.boss];
           openModal(renderArrivalChoices([
-            ...(extra.waiting.length ? [{ stageId: 'more', titleKo: `트레이너 더 만나기 · ${extra.waiting.length}명` }] : []),
+            ...(extra.waiting.length ? [{ stageId: 'more', titleKo: `아직 겨루지 않은 트레이너 · ${extra.waiting.length}명` }] : []),
             ...opponents.map((tr, i) => ({
               stageId: String(i), titleKo: (tr === gym.boss ? '관장 ' : '트레이너 ') + tr.nameKo,
             })),

@@ -533,20 +533,30 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   await expect(page.locator('[data-pk-honey-tree]')).toHaveCount(21);
   await page.locator('[data-pk-honey-tree="honey_209"] [data-pk-honey="go"]').click();
   expect((await region()).stageId).toBe('ch06_route_209');
-  const chip = page.locator('[data-pk-facility="honey_trees"]');
-  await expect(chip).toContainText('빈 나무');
-  await chip.click();
+  /** What the button of the trees says, wherever it stands. */
+  const says = async (text) => {
+    await expect(page.locator('[data-pk-facility="honey_trees"], [data-pk-hub-holds~="honey_trees"]')).toBeVisible();
+    const group = page.locator('[data-pk-hub-holds~="honey_trees"]');
+    if (await group.count()) await group.click();
+    await expect(page.locator('[data-pk-facility="honey_trees"]')).toContainText(text);
+    if (await group.count()) await page.keyboard.press('Escape');
+  };
+  await says('빈 나무');
+  await openPlace(page, 'honey_trees');
   const row = page.locator('[data-pk-honey-tree="honey_209"]');
   await row.locator('[data-pk-honey="apply"]').click();
   await expect(row).toContainText('6시간 또는 12턴 남음');
   await fits('.pk-modal', 'honey-trees');
   await page.locator('.pk-close-btn').click();
-  await expect(chip).toContainText('6시간 남음');
+  await says('6시간 남음');
 
   // 학습 포인트 12점이면 흔들린다(꽝이 아닌 값으로 고정).
   await page.evaluate(() => { window.__rand = Math.random; Math.random = () => 0.5; window.__earn(12); Math.random = window.__rand; });
   expect((await region()).honeyTrees.trees.honey_209.status).toBe('shaking');
-  await chip.click();
+  await page.evaluate(() => window.__pkDebug.setState(window.__pkDebug.getState()));
+  // Seen without opening anything.
+  await expect(page.locator('[data-pk-facility="honey_trees"], [data-pk-hub-holds~="honey_trees"]')).toContainText('흔들려요!');
+  await openPlace(page, 'honey_trees');
   await expect(row).toContainText('흔들려요!');
   await fits('.pk-modal', 'honey-shaking');
   const key = (await region()).honeyTrees.trees.honey_209.pendingSpecies;
@@ -557,7 +567,7 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   expect(rs.activeBattle.enemySide.team[0].key).toBe(key);
   expect(rs.honeyTrees.trees.honey_209).toMatchObject({ status: 'empty', lastShaking: true });
   await page.getByText('도망', { exact: true }).click();
-  await expect(chip).toContainText('빈 나무');
+  await says('빈 나무');
   rs = await region();
   expect(rs).toMatchObject({ activeBattle: null, stageId: 'ch06_route_209' });
 

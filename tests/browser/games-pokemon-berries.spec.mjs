@@ -286,7 +286,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
       await window.__pkDebug.setState(s);
     });
     if (await page.locator('.pk-modal [data-pk-soil]').count()) await page.keyboard.press('Escape');
-    await field.click();
+    await openPlace(page, 'berries');
     await expect(page.locator('[data-pk-moist="dust"]')).not.toHaveCount(0);
     expect(await flaws(page)).toEqual([]);
     await page.locator('[data-pk-berries="water"]').click();
@@ -297,7 +297,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
     await page.locator('[data-pk-berries="back"]').click();
     await shot(page, `berries-${width}`);
     await page.keyboard.press('Escape');
-    await expect(field).toContainText('열매 밭');
+    await expect(page.locator('[data-pk-facility="berries"], [data-pk-hub-holds~="berries"]')).toBeVisible();
     expect(g.errors).toEqual([]);
   });
 }
