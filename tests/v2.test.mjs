@@ -1328,3 +1328,10 @@ test('photos on demand: memory stays within its budget and the pieces of a list 
  const r=await p.load(['a','b']);assert.equal(r.get('a').data,'A');assert.equal(r.get('b').data,'A');assert.equal(list,1);
  p.source('mine',{b:['new']},async(k,refs)=>({data:refs[0]}));assert.equal(p.listed('mine','a'),false);assert.equal((await p.load(['a'],{keep:false})).get('a').data,'A') // still in memory
 });
+test('photos on demand: a picture given by its internet address is never taken for a stored photo (2026-12-25, saves stopped at 이미지 ID 오류)',async()=>{
+ const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),url='https://example.com/a.png',k=await M.attachMedia(s,shot('x'));s.cards[0].frontMedia=[url];s.cards[1].frontMedia=[k,url];const base=await A.remote.write(s,await A.remote.read());
+ // as Release 425 left it on a device: the address is listed like a photo that is not in memory
+ const mine=structuredClone(base.state);mine.media[url]={cold:true};mine.cards[0].front='고친 문제';const now=await A.remote.read();
+ const merged=M.normalizeLibrary(M.mergeStates(s,mine,now.state));assert.ok(!Object.keys(merged.media).some(M.isLink));
+ const next=await A.remote.write(mine,now);assert.deepEqual(Object.keys(next.manifest.media).filter(M.isLink),[]);const got=(await makeRemote(api,null,'u').read()).state;assert.equal(got.cards[0].front,'고친 문제');assert.deepEqual(got.cards[1].frontMedia,[k,url]);assert.equal(got.media[k].data,shot('x'))
+});

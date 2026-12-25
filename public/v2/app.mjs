@@ -50,7 +50,7 @@ function stripMedia(v,found,depth=0){if(!v||typeof v!=='object'||depth>4)return 
  if(Array.isArray(v)){let changed=false;const a=v.map(x=>{const y=x&&typeof x==='object'?stripMedia(x,found,depth+1):x;if(y!==x)changed=true;return y});return changed?a:v}
  let out=null;for(const k of Object.keys(v)){const x=v[k];if(x&&typeof x==='object'){const y=stripMedia(x,found,depth+1);if(y!==x){out??={...v};out[k]=y}}}return out||v}
 // the keys of a saved library's photos
-const mediaRefs=h=>{const keys=new Set(Array.isArray(h.__mediaKeys)?h.__mediaKeys:[]);for(const c of [...h.cards,...(Array.isArray(h.trash)?h.trash.flatMap(e=>Array.isArray(e?.cards)?e.cards.map(r=>r?.item).filter(Boolean):[]):[])])for(const k of M.cardRefs(c))keys.add(k);return keys};
+const mediaRefs=h=>{const keys=new Set(Array.isArray(h.__mediaKeys)?h.__mediaKeys:[]);for(const c of [...h.cards,...(Array.isArray(h.trash)?h.trash.flatMap(e=>Array.isArray(e?.cards)?e.cards.map(r=>r?.item).filter(Boolean):[]):[])])for(const k of M.cardRefs(c))keys.add(k);for(const k of keys)if(M.isLink(k))keys.delete(k);return keys}; // a picture given by its internet address is not a stored photo (2026-12-25: 425 listed them and every cloud save stopped at '이미지 ID 오류')
 // 2026-12-24 ('평생 로딩'): with a 471MB library, reading every photo at the start took more memory than an iPhone gives a page, so it was reloaded again
 // and again. Since 2026-12-25 (사용자 '사진은 필요할 때만 받기') the start reads the text only: a stored photo is {cold:true} in the library and its data
 // is brought when something needs it (photos.mjs: memory → this device → the server).

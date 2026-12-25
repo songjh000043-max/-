@@ -2957,3 +2957,11 @@ test('사진은 필요할 때만: 덱 편집 — cropping a photo that is still 
  await page.locator('.cardrow').nth(1).locator('[data-action="edit-card"]').click();await page.locator('[data-quick-annotate="front"]').click();const img=page.locator('.annotation-panel img');await expect(img).toHaveAttribute('src',/^data:image\/png/);
  await page.locator('[data-action="rotate-image"]').click();await expect.poll(()=>img.evaluate(i=>[i.naturalWidth,i.naturalHeight])).toEqual([200,300]);
 });
+test('사진은 필요할 때만: a picture given by its internet address shows after the page is opened again and is not listed as a photo (2026-12-25)',async({page})=>{
+ const url='https://example.com/a.png';await page.route(url,r=>r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')}));await open(page);
+ const put=()=>page.evaluate(async url=>{const st={schema:2,folders:[],decks:[{id:'d1',name:'주소 덱',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false}}],cards:[{id:'c0',deckId:'d1',type:'text',front:'문제 0',back:'답',frontMedia:[url],backMedia:[]}],ratings:{},events:[],trash:[],media:{},settings:{layout:'grid'}};
+  const db=await new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>ok(r.result)});await new Promise(ok=>{const t=db.transaction('data','readwrite');t.objectStore('data').put({...st,__mediaKeys:[url]},'v2:guest');t.oncomplete=ok});db.close()},url);
+ await put();await page.reload();await expect(page.locator('.decktile')).toHaveCount(1);await go(page.locator('.decktile [data-action="study"][data-mode="continue"]'));await expect(page.locator('.active-study .question .study-question-body img').first()).toHaveAttribute('src',url);
+ await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click();
+ await expect.poll(()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>ok([g.result.ratings.c0,g.result.__mediaKeys||[]])}}))).toEqual(['known',[]])
+});

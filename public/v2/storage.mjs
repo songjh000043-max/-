@@ -1,5 +1,5 @@
 
-import {hash,validate} from './model.mjs';
+import {hash,validate,isLink} from './model.mjs';
 // Limits (2026-12-19 user '조각 한도래 — 비슷한 한도 다 찾아서 해결'): a Firestore document holds 1MiB, so a piece is at most 300KB of text and
 // a big file (video, sound, large photo: over 1MB) is cut in 900KB pieces instead — 3x fewer pieces, and existing photos keep their pieces.
 // The list of pieces (manifest) is ~190 bytes a piece; one document holds ~4700 — a longer list is stored in pieces itself (packManifest).
@@ -29,9 +29,9 @@ export async function encode(s,{base=null,load=null,onProgress=null}={}){
  async function pack(prefix,value){const raw=JSON.stringify(value),chunks=cut(raw,prefix.startsWith('m_')),refs=[];for(const [i,payload] of chunks.entries()){const key=prefix+'_'+i,digest=await hash(payload),size=bytes(payload);parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
  for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
  // photos the list does not name yet, 24 at a time (a deck copied from the 공유 드라이브 can bring hundreds)
- const lack=Object.keys(s.media).sort().filter(k=>typeof s.media[k]?.data!=='string'&&!base?.media?.[k]?.length);let held=new Map();
+ const lack=Object.keys(s.media).sort().filter(k=>!isLink(k)&&typeof s.media[k]?.data!=='string'&&!base?.media?.[k]?.length);let held=new Map();
  let lap=performance.now();
- for(const k of Object.keys(s.media).sort()){if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');let v=s.media[k];const m=mediaMemo.get(k);
+ for(const k of Object.keys(s.media).sort()){if(isLink(k))continue; /* an internet address has nothing to store */if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');let v=s.media[k];const m=mediaMemo.get(k);
   if(v&&typeof v==='object'&&typeof v.data!=='string'){const known=base?.media?.[k];
    if(Array.isArray(known)&&known.length){manifest.media[k]=known.map((r,i)=>{const key='m_'+k+'_'+i;parts[key]=heldPart(r);manifest.totalBytes+=r.size;return{key,hash:r.hash,size:r.size}});continue}
    if(!held.has(k)&&load){const part=lack.slice(lack.indexOf(k)).slice(0,24);held=await load(part);onProgress?.({photos:true,done:lack.indexOf(k)+part.length,total:lack.length})}v=held.get(k);if(typeof v?.data!=='string')throw Error('사진 1장을 찾지 못해 저장을 멈췄어요. 인터넷에 연결한 뒤 다시 저장해요.');

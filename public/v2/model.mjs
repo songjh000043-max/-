@@ -24,6 +24,7 @@ export function putMedia(s,key,data){if(typeof s.media[key]?.data!=='string')s.m
 // optionMedia: optional photos per MCQ choice, aligned with options ([[ref…],[]…]).
 // optionNotes: optional short explanation per MCQ choice, aligned with options (['…','',…]); shown under each choice once answered.
 export function optionNotesFor(c,n){const src=Array.isArray(c?.optionNotes)?c.optionNotes:[];const out=Array.from({length:n??arr(c?.options).length},(_,i)=>String(src[i]??'').trim());return out.some(Boolean)?out:null}
+export const isLink=ref=>typeof ref==='string'&&/^https?:\/\//i.test(ref);
 export function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia),...arr(c.optionMedia).flatMap(x=>arr(x))].filter(x=>typeof x==='string')}
 export async function migrateLegacy(old){
  // photos are kept as they are (2026-12-22: copying ~54MB of photo text each time the saved copy was opened left two copies in an iPhone's memory)
@@ -643,7 +644,7 @@ export function mergeStates(base,local,server){
  // ratings: per card; when both devices rated the same card differently, the newer rating wins
  const last=(list,id)=>arr(list).reduce((t,e)=>e?.id===id&&Number(e.time)>t?Number(e.time):t,0);
  out.ratings=mergeKeys(base?.ratings,local?.ratings,server?.ratings,(id,l,s)=>last(local?.events,id)>last(server?.events,id)?l:s);
- out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k])out.media[k]=clone(v);
+ out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k]&&!isLink(k))out.media[k]=clone(v);
  // settings: key by key; study sessions deck by deck (this device's wins when both moved — it is the one in hand)
  const bs=base?.settings||{},ls=local?.settings||{},ss=server?.settings||{};
  out.settings=mergeKeys(bs,ls,ss,(k,l,s)=>k==='sessions'?s:l);
