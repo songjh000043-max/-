@@ -1227,7 +1227,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('[data-pk-town-map-id="GREAT_MARSH"]')).toBeVisible();
   await snap(page, 'dev_fly_mobile.png');
   await page.setViewportSize(desktop);
-  await page.getByRole('button', { name: /원래 위치로 돌아가기/ }).click();
+  await page.getByRole('button', { name: /원래 위치로/ }).click();
   await expect.poll(async () => (await region()).currentFlyId).toBeFalsy();
   expect((await region()).visitedFlyIds).toEqual(original.visitedFlyIds);
   expect((await region()).hms).toEqual(original.hms);
@@ -1296,7 +1296,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.locator('[data-pk-dev="skip-battle"]').click();
   await skipScene.click();
   const explore = page.locator('[data-pk-action="wild"]');
-  await expect(explore).toContainText('야생 포켓몬 찾기');
+  await expect(explore).toContainText('모험하기');
 
   await gear.click();
   const wild = panel.locator('[data-pk-switch="dev-spray"]');
@@ -1311,7 +1311,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(wild).not.toBeChecked();
   await expect(header).not.toContainText(/야생 차단 중|회 남음/);
   await close.click();
-  await expect(explore).toContainText('야생 포켓몬 찾기');
+  await expect(explore).toContainText('모험하기');
   expect(Object.values((await region()).bag).every((quantity) => quantity === 999)).toBe(true);
   await explore.click();
   const fight = page.locator('.pk-cmd-fight');
@@ -1730,21 +1730,15 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   });
   const back = page.locator('[data-pk-gate="ch02_jubilife"].is-return[data-pk-gate-dir="back"]');
   await expect(back).toBeEnabled();
-  await expect(back).toContainText(/축복시티\s*돌아가기/);
+  await expect(back).toHaveAccessibleName('축복시티로 돌아가기');
   const trainers = page.locator('.pk-road-trainers .pk-road-trainer-name');
   await expect(trainers).toHaveText(['지수', '승우']);
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-title')).toHaveText(['반바지꼬마', '반바지꼬마']);
   const road = page.locator('.pk-ctrl-road');
   const trainerButton = road.locator('[data-pk-action="wild"][data-pk-opens="trainer"]');
-  await expect(trainerButton).toContainText('트레이너와 승부');
-  await expect(road.locator('[data-pk-action="search"]')).toContainText('야생 포켓몬 찾기');
+  await expect(trainerButton).toContainText('모험하기');
+  await expect(road.locator('[data-pk-action="search"]')).toHaveCount(0);
   await expect(page.locator('.pk-root')).not.toContainText(/이\(가\)|은\(는\)|을\(를\)/);
-  for (const [id, name, qty] of [['repel', '벌레회피스프레이', '×1']]) {
-    const chip = road.locator(`[data-pk-road-item="${id}"]`);
-    await expect(chip.locator('img.pk-road-item-icon')).toBeVisible();
-    await expect(chip.locator('.pk-road-item-name')).toHaveText(name);
-    await expect(chip.locator('.pk-road-item-qty')).toHaveText(qty);
-  }
   const before = await region();
   await back.click();
   await expect(page.locator('.pk-ctrl-town')).toBeVisible();
@@ -2037,21 +2031,12 @@ test('Pokémon Sinnoh: road gates during story lines, item chips, turn prompt an
   }, road);
   const panel = page.locator('.pk-ctrl-road');
   await expect(back).toBeEnabled();
-  await expect(panel.locator('.pk-road-collect')).toHaveText('찾은 도구 1/2');
-  await expect(panel.locator('.pk-road-item')).toHaveCount(2);
-  await expect(panel.locator('.pk-road-item.is-got .pk-road-item-name')).toHaveText(['상처약']);
-  await expect(panel.locator('.pk-road-item.is-missing .pk-road-item-name')).toHaveText(['???']);
-  await expect(panel.locator('.pk-road-item.is-missing[data-pk-road-item-hidden="1"] .pk-road-item-tag')).toHaveText('숨은 도구');
-  await expect(panel.locator('.pk-road-item img.pk-road-item-icon')).toHaveCount(1); // the hidden one has only its name tag
+  await expect(panel.locator('.pk-road-collect')).toHaveText(/^도구 찾기\s*1\/2$/);
+  await expect(panel.locator('.pk-road-item')).toHaveCount(0); // the list stands in the window of `도구 찾기`
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-name')).toHaveText(['용태']);
-  await expect(dialogue).toContainText('짧은치마 루미');
   await snap(page, '21_road_202_item_chips_trainer_name.png');
   await page.setViewportSize({ width: 320, height: 720 });
-  const overflow = await panel.evaluate((el) => [...el.querySelectorAll('.pk-road-item')]
-    .map((chip) => chip.getBoundingClientRect().right - el.getBoundingClientRect().right));
-  // The item strip scrolls sideways inside the panel; the panel itself never overflows.
   expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  expect(overflow.length).toBe(2);
   await snap(page, '22_road_202_items_320.png', SHOT_DIR, { fullPage: true });
   await page.setViewportSize({ width: 1200, height: 900 });
 

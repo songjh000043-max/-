@@ -433,18 +433,17 @@ async function boot(page, { admin = false } = {}) {
   return { errors, visit, region, shot, fits };
 }
 const gateBtn = (page, id) => page.locator(`[data-pk-gate="${id}"]`);
-const facility = (page, id) => page.locator(`[data-pk-facility="${id}"]`);
+/** A place of the board, or the group that holds it. */
+const facility = (page, id) => page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
 const modal = (page, name) => page.locator(`[data-pk-modal="${name}"]`);
-const CONTROLS = '.pk-gates, .pk-facility-grid';
+const CONTROLS = '.pk-gates, .pk-hub-row';
 
-test('화면: 파이트에리어의 큰 배틀프런티어 버튼, 북쪽 길로 서바이벌에리어까지 걸어가면 공중날기가 열린다', async ({ page }) => {
+test('화면: 파이트에리어의 배틀프런티어 버튼, 북쪽 길로 서바이벌에리어까지 걸어가면 공중날기가 열린다', async ({ page }) => {
   const { errors, visit, region, fits } = await boot(page);
   await visit('pg_fight_area');
-  const grid = page.locator('.pk-facility-grid');
-  await expect(grid.locator('button').first()).toHaveAttribute('data-pk-facility', 'frontier');
-  const [big, center] = await Promise.all(['frontier', 'center'].map((id) => facility(page, id).boundingBox()));
-  expect(big.width).toBeGreaterThan(center.width * 1.8);
-  expect(big.height).toBeGreaterThan(center.height);
+  const [first, center] = await Promise.all(['frontier', 'center'].map((id) => facility(page, id).boundingBox()));
+  expect(first.x).toBeLessThan(center.x);
+  await expect(facility(page, 'frontier')).toHaveClass(/pk-btn-primary/);
   await expect(page.locator('[data-pk-gate]')).toHaveCount(3);
   await expect(gateBtn(page, 'ch11_snowpoint_gym')).toContainText('선단시티행 배 타기');
   await fits(CONTROLS, 'fight-area');
@@ -482,7 +481,7 @@ test('화면: 타운맵은 배틀존 마을을 칠하고, 소문 표시와 공�
   await zone('RESORT_AREA').locator('.pk-tmap-piece').first().click();
   await expect(page.locator('.pk-header')).toContainText('리조트에리어');
   await expect(facility(page, 'center')).toBeVisible();
-  await page.getByRole('button', { name: /원래 위치로 돌아가기/ }).click();
+  await page.getByRole('button', { name: /원래 위치로/ }).click();
   await expect(page.locator('.pk-header')).toContainText('224번도로');
   // 하얀 바위 → 꽃의 낙원 → 다시 224번도로
   await facility(page, 'white_stone').click();

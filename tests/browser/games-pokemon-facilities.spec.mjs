@@ -7,6 +7,13 @@ import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import * as safari from '../../public/v2/games/pokemon/engine/safari.mjs';
 import * as honey from '../../public/v2/games/pokemon/engine/honey.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const w = db.world;
@@ -515,7 +522,7 @@ test('화면: 대습초원에서 직접 퇴장하고, 개발자 모드는 무료
 test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로 이동', async ({ page }) => {
   const { errors, visit, region, fits } = await boot(page);
   await visit('side_floaroma_meadow');
-  await page.locator('[data-pk-facility="honey_shop"]').click();
+  await openPlace(page, 'honey_shop');
   await page.locator('[data-pk-fac-item="honey"]').click(); // the row is chosen, the amount and the buy button are below it
   const honeyRow = page.locator('.pk-shopx-detail:visible');
   await honeyRow.locator('[data-pk-qty="input"]').fill('11');
@@ -556,11 +563,11 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
 
   // 한 도로에 두 그루면 함께 보고, 안 가 본 곳은 잠긴다.
   await visit('rt_route_212', { completedStages: ['ch05_hearthome_intro', 'ch05_hearthome_gym', 'rt_route_212'] });
-  await page.locator('[data-pk-facility="honey_trees"]').click();
+  await openPlace(page, 'honey_trees');
   await expect(page.locator('.pk-hny-row.is-here')).toHaveCount(2);
   await expect(page.locator('[data-pk-honey-tree="honey_222"] [data-pk-honey="go"]')).toBeDisabled();
   await visit('ch02_jubilife');
-  await expect(page.locator('[data-pk-facility="honey_trees"]')).toHaveCount(0);
+  await expect(page.locator('[data-pk-facility="honey_trees"], [data-pk-hub-holds~="honey_trees"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -615,7 +622,7 @@ test('화면: 기술 매니아는 하트비늘만 받고, 떠올릴 때와 잊�
   });
   const said = () => page.evaluate(() => window.__learn.join(' / '));
   await visit('ch07_pastoria_gym');
-  await page.locator('[data-pk-facility="move_reminder"]').click();
+  await openPlace(page, 'move_reminder');
   const box = page.locator('[data-pk-modal="move-reminder"]');
   await expect(box.locator('.pk-fac-line')).toContainText('하트비늘이 없구먼');
   await expect(box.locator('[data-pk-scales]')).toHaveText('하트비늘 0개');
@@ -624,7 +631,7 @@ test('화면: 기술 매니아는 하트비늘만 받고, 떠올릴 때와 잊�
   await box.locator('.pk-close-btn').click();
 
   await visit('ch07_pastoria_gym', { bag: { 'heart-scale': 1 } });
-  await page.locator('[data-pk-facility="move_reminder"]').click();
+  await openPlace(page, 'move_reminder');
   await expect(box.locator('.pk-fac-line')).toContainText('하트비늘 하나만');
   await box.locator('[data-pk-fac-pick="0"]').click();
   const before = (await region()).party[0].moves.map((m) => m.slug);
@@ -643,7 +650,7 @@ test('화면: 기술 매니아는 하트비늘만 받고, 떠올릴 때와 잊�
 
   await visit('ch09_canalave_gym');
   await page.evaluate(() => { window.__learn = []; });
-  await page.locator('[data-pk-facility="move_deleter"]').click();
+  await openPlace(page, 'move_deleter');
   const old = page.locator('[data-pk-modal="move-deleter"]');
   await old.locator('[data-pk-fac-pick="0"]').click();
   const count = (await region()).party[0].moves.length;

@@ -9,6 +9,13 @@ import { buyMachine, machineCatalog, teachMachine } from '../../public/v2/games/
 import { allDexItems, deptStock, itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { amityBlock, amitySpots, walkAmity } from '../../public/v2/games/pokemon/engine/amity.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const start = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, party: [createMon(db, '399', 20)], ...extra });
@@ -360,7 +367,7 @@ test('화면: 상점의 개수 입력 — 사기·팔기·경계값', async ({ p
 test('화면: 장막백화점에서 순백떡과 기술머신을 여러 개 산다', async ({ page }) => {
   const { errors, visit, region, fits } = await boot(page);
   await visit(db.story.stages.find((s) => db.world.towns.find((t) => t.facilities.includes('dept_store')).stageIds.includes(s.id)).id, { money: 10000 });
-  await page.locator('[data-pk-facility="dept_store"]').click();
+  await openPlace(page, 'dept_store');
   await page.locator('[data-pk-floor="4F"]').click();
   await page.locator('[data-pk-fac-item="fresh-start-mochi"]').click();
   const row = page.locator('.pk-shopx-detail:visible');
@@ -461,7 +468,7 @@ test('화면: 상호교류광장에서 네 가지를 한 번씩 줍는다', asyn
   const { errors, visit, region, fits } = await boot(page);
   const town = db.world.towns.find((t) => t.facilities.includes('amity_square'));
   await visit(town.stageIds[0], {}, [['445', 60], ['25', 20]]);
-  await page.locator('[data-pk-facility="amity_square"]').click();
+  await openPlace(page, 'amity_square');
   const box = page.locator('[data-pk-modal="amity"]');
   await expect(box.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
   await expect(box.locator('[data-pk-fac-pick="0"]')).toContainText('못 들어가요'); // short enough for the slot at 320

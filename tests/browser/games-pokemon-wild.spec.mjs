@@ -8,6 +8,13 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const stage = (id) => story.getStage(db, id);
@@ -155,7 +162,7 @@ async function open(page, size) {
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:wild-test', set() {} }, points: { balance: () => 5000, spend: () => true } });
   });
-  const button = (name) => page.locator(`.pk-controls-slot [data-pk-facility="${name}"], .pk-controls-slot [data-pk-action="${name}"]`).first();
+  const button = (name) => page.locator(`.pk-controls-slot [data-pk-facility="${name}"], .pk-controls-slot [data-pk-action="${name}"], .pk-controls-slot [data-pk-hub-holds~="${name}"]`).first();
   const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
   return {
     button,
@@ -193,14 +200,21 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     page.on('pageerror', (e) => errors.push(e.message));
     const ui = await open(page, size);
     await ui.show(save(ROAD, ROAD, { bag: { 'old-rod': 1 } }));
-    await expect(ui.button('wild')).toContainText('트레이너와 승부');
-    await expect(ui.button('search')).toContainText('야생 포켓몬 찾기');
+    await expect(ui.button('wild')).toContainText(/모험하기\s*트레이너 \d+명 남음/);
+    await expect(ui.button('search')).toHaveCount(0);
     await ui.fits();
     await ui.shot('wild-trainer');
     const before = (await ui.region()).stageProgress;
-    await ui.button('search').click();
+    await page.evaluate(async () => {
+      const s = window.__pkDebug.getState();
+      const progress = s.regions.sinnoh.stageProgress;
+      progress.faced = progress.trainerIdx || 0; // beaten by this trainer before: the road is a road again
+      await window.__pkDebug.setState(s);
+      Math.random = () => 0.9;
+    });
+    await ui.button('wild').click();
     await ui.wild((b) => expect(b.bg).toContain('bg/'));
-    await expect(ui.button('wild')).toContainText('트레이너와 승부');
+    await expect(ui.button('wild')).toContainText(/모험하기\s*트레이너 \d+명 남음/);
     expect((await ui.region()).stageProgress).toMatchObject({ trainerIdx: before.trainerIdx });
 
     await ui.button('wild_spot').click();
@@ -211,16 +225,16 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
       expect(b.enemySide.team[0].key).toBe('129');
       expect(b.bg).toContain('water');
     });
-    await expect(ui.button('search')).toContainText('낡은낚싯대');
-    await expect(ui.button('wild_spot')).toHaveText('찾을 곳');
+    await expect(ui.button('wild')).toContainText('낡은낚싯대');
+    await expect(ui.button('wild_spot')).toHaveText('장소 고르기');
 
     await ui.button('repel').click().catch(() => {});
     await ui.show(save(ROAD, ROAD, { repelRemaining: 2 }));
-    await expect(ui.button('search')).toBeDisabled();
+    await expect(ui.button('wild')).toContainText(/트레이너 \d+명 남음/);
 
     // A lake after its story: the search is there, without a spray.
     await ui.show(save('ch11_route_216_217', 'ch10_lake_verity'));
-    await expect(ui.button('wild')).toContainText('야생 포켓몬 찾기');
+    await expect(ui.button('wild')).toContainText('모험하기');
     await expect(ui.button('repel')).toHaveCount(0);
     await ui.button('wild').click();
     await ui.wild((b) => expect(['396', '399', '337', '338']).toContain(b.enemySide.team[0].key));
@@ -228,13 +242,13 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     // Towns: the battle ends where it began and the story does not move.
     const rs = save('ch10_lake_verity', 'ch10_lake_verity', { currentFlyId: 'CANALAVE_CITY', bag: { 'old-rod': 1 }, stageProgress: { dialogueIdx: 0 } });
     await ui.show(rs);
-    await ui.button('wild_water').click();
+    await openPlace(page, 'wild_water');
     await ui.pick('surf');
     await ui.wild((b) => expect(b).toMatchObject({ stageId: null, special: { kind: 'wild' } }));
     await expect(ui.button('wild_water')).toBeVisible();
     expect(await ui.region()).toMatchObject({ stageId: rs.stageId, currentFlyId: 'CANALAVE_CITY', completedStages: rs.completedStages });
     await ui.show({ ...rs, currentFlyId: 'SOLACEON_TOWN' });
-    await ui.button('wild_walk_ruins').click();
+    await openPlace(page, 'wild_walk_ruins');
     await ui.wild((b) => expect(b.enemySide.team[0].key).toMatch(/^201/));
     await ui.fits();
     expect(errors).toEqual([]);

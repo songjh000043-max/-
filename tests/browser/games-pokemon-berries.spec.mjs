@@ -9,6 +9,13 @@ import {
   createEmptyRegionState, createEmptySave, disableDevMode, enableDevMode, normalizeRegionState,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'abilities', 'rules', 'world', 'story'].map((k) => [k, json({ world: 'sinnoh_world', story: 'sinnoh_story' }[k] || k)]));
@@ -248,9 +255,7 @@ const flaws = (page) => page.evaluate(() => {
 for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
   test(`흙 열두 곳이 한 화면에 서고, 따고 심고 물을 준다 (${width})`, async ({ page }) => {
     const g = await open(page, 'rt_route_205', { bag: { sprayduck: 1, 'damp-mulch': 1 }, people: { done: ['berry_searcher'] } }, { width, height });
-    const field = page.locator('[data-pk-facility="berries"]');
-    await expect(field).toHaveText('열매 밭 · 딸 수 있음 12');
-    await field.click();
+    await openPlace(page, 'berries');
     await expect(page.locator('[data-pk-soil]')).toHaveCount(12);
     await expect(page.locator('[data-pk-stage="5"]')).toHaveCount(12);
     expect(await flaws(page)).toEqual([]);
@@ -300,9 +305,9 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
 test('닿을 수 없는 밭만 있는 길에는 단추가 없고, 일부만 닿으면 이유를 보여 준다', async ({ page }) => {
   let g = await open(page, 'ch04_eterna_forest', { hms: [] });
   await expect(page.locator('.pk-controls-slot button').first()).toBeVisible();
-  await expect(page.locator('[data-pk-facility="berries"]')).toHaveCount(0);
+  await expect(page.locator('[data-pk-facility="berries"], [data-pk-hub-holds~="berries"]')).toHaveCount(0);
   g = await open(page, 'rt_route_205', { hms: ['cut'] });
-  await page.locator('[data-pk-facility="berries"]').click();
+  await openPlace(page, 'berries');
   await expect(page.locator('[data-pk-soil]')).toHaveCount(8);
   await expect(page.locator('[data-pk-field="10"]')).toHaveText('골풀무제철소 앞 · 파도타기가 있으면 닿을 수 있어요');
   expect(g.errors).toEqual([]);
@@ -328,7 +333,7 @@ test('밭 단추가 더해져도 길과 마을의 그림이 작아지지 않는�
   for (const [stage, width, height] of [['ch06_route_210_215', 390, 844], ['rt_route_212', 420, 800], ['ch07_pastoria', 390, 844], ['ch07_pastoria', 320, 640], ['ch02_floaroma', 320, 640]]) {
     const id = db.story.stages.find((s) => s.id === stage)?.id || db.world.towns.find((t) => stage.endsWith(t.id)).stageIds.filter((x) => !/library|galactic/.test(x)).at(-1);
     await open(page, id, {}, { width, height });
-    const button = page.locator('[data-pk-facility="berries"]');
+    const button = page.locator('[data-pk-facility="berries"], [data-pk-hub-holds~="berries"]');
     await expect(button).toBeVisible();
     // The stage takes a few frames to settle into its height: read it once it stands still.
     const tall = () => page.locator('.pk-stage').evaluate(async (n) => {

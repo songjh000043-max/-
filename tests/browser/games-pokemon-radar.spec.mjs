@@ -12,6 +12,13 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { speedHoldReason } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const stage = (id) => story.getStage(db, id);
@@ -211,7 +218,7 @@ test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 �
   const rs = save('ch03_route_204');
   rs.party[0].moves = [{ slug: 'crunch', pp: 15, maxPp: 15 }];
   await mountGame(page, rs);
-  await page.locator('[data-pk-facility="radar"]').click();
+  await openPlace(page, 'radar');
   const box = page.locator('[data-pk-modal="radar"]');
   await expect(box.locator('[data-pk-patch]')).toHaveCount(4);
   await expect(box.locator('[data-pk-radar="again"]')).toBeDisabled();
@@ -230,7 +237,7 @@ test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 �
   await expect(box.locator('[data-pk-chain]')).toHaveText(`${db.pokedex.species[key].nameKo} 연쇄 중1마리`);
   expect((await state(page)).radar).toMatchObject({ key, count: 1, stageId: 'ch03_route_204' });
   await box.locator('[data-pk-close]').click();
-  await expect(page.locator('[data-pk-facility="radar"]')).toBeVisible();
+  await expect(page.locator('[data-pk-facility="radar"], [data-pk-hub-holds~="radar"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -295,7 +302,7 @@ test('화면: 잔모래마을에서 오늘의 대량발생을 듣고, 타운맵�
   const today = swarmToday(db, rs, NOON);
   const name = db.pokedex.species[today.key].nameKo;
   await mountGame(page, rs);
-  await page.locator('[data-pk-facility="wild_swarm"]').click();
+  await openPlace(page, 'wild_swarm');
   await expect(page.locator('[data-pk-modal="swarm"]')).toContainText(today.placeKo);
   await expect(page.locator('[data-pk-modal="swarm"]')).toContainText(name);
   await page.locator('[data-pk-modal="swarm"] [data-pk-close]').click();

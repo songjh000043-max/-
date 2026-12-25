@@ -161,6 +161,7 @@ export function createTrainersFeature(ctx) {
     },
     /** Those who answered the Vs. Seeker with `!!`, for the row beside the road. */
     ready: readyHere,
+    waiting: (rs) => waiting(rs),
     meetNext,
     openSeeker,
     /** A chosen trainer of this place by id. */

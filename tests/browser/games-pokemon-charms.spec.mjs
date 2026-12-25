@@ -15,6 +15,13 @@ import { createEmptyRegionState, normalizeRegionState, STAT_KEYS } from '../../p
 import { advanceStage, buyFacilityItem, buyItem, evaluatePokedex, getStageProgressSummary, useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { drawWild } from '../../public/v2/games/pokemon/engine/wild.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'abilities', 'rules', 'world', 'story'].map((k) => [k, json({ world: 'sinnoh_world', story: 'sinnoh_story' }[k] || k)]));
@@ -386,7 +393,7 @@ for (const size of [[1280, 800], [390, 800]]) {
     const g = await open(page, size);
     const ivs = { hp: 3, atk: 10, def: 31, spa: 0, spd: 5, spe: 7 };
     const shelf = async () => {
-      await page.locator('[data-pk-facility="dept_store"]').click();
+      await openPlace(page, 'dept_store');
       await page.locator('[data-pk-floor="4F"]').click();
     };
     await g.visit('ch06_veilstone_gym', [['387', 12, { ivs }]], { championCleared: false, money: 90000 });

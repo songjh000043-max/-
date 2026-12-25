@@ -8,6 +8,13 @@ import { createMon, evolveMon, getLevelUpEvolutionCandidates } from '../../publi
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'abilities', 'rules', 'world', 'story'].map((k) => [k, json({ world: 'sinnoh_world', story: 'sinnoh_story' }[k] || k)]));
@@ -255,7 +262,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
   test(`클럽에서 케이스를 받아 포핀을 굽고 빈티나에게 먹인다 (${width})`, async ({ page }) => {
     const g = await open(page, 'ch05_hearthome_gym', [['349', 20, { nature: 'modest', happiness: 120, beauty: 160 }], ['387', 30, { sheen: 255 }]], { bag: berries }, { width, height });
     await shot(page, `town-${width}`);
-    await page.locator('[data-pk-facility="poffin_house"]').click();
+    await openPlace(page, 'poffin_house');
     await expect(page.locator('[data-pk-fac-say]')).toContainText('애호가 클럽');
     await fits(page);
     await shot(page, `house-nocase-${width}`);
@@ -274,7 +281,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     await shot(page, `fond-${width}`);
     await page.keyboard.press('Escape');
 
-    await page.locator('[data-pk-facility="poffin_house"]').click();
+    await openPlace(page, 'poffin_house');
     await page.locator('[data-pk-pof-berry="chesto-berry"]').click();
     await shot(page, `house-${width}`);
     await fits(page);
@@ -311,7 +318,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
 
   test(`냄비를 저어 굽는다 (${width})`, async ({ page }) => {
     const g = await open(page, 'ch05_hearthome_gym', [['349', 20]], { bag: { 'poffin-case': 1, 'chesto-berry': 2 } }, { width, height, fast: false });
-    await page.locator('[data-pk-facility="poffin_house"]').click();
+    await openPlace(page, 'poffin_house');
     await page.locator('[data-pk-pof="cook"]').click();
     const pot = page.locator('[data-pk-pof="pot"]');
     await expect(pot).toBeFocused();
@@ -360,7 +367,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
   test(`백화점 지하 1층의 포핀과 가방의 포핀케이스 (${width})`, async ({ page }) => {
     const g = await open(page, 'ch06_veilstone_gym', [['387', 30]], {}, { width, height });
     const shop = async () => {
-      await page.locator('[data-pk-facility="dept_store"]').click();
+      await openPlace(page, 'dept_store');
       await page.locator('[data-pk-floor="B1F"]').click();
       await page.locator('[data-pk-dept-part="poffin"]').click();
       await expect(page.locator('[data-pk-poffin]')).toHaveCount(10);

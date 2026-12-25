@@ -102,6 +102,7 @@ import { claimGracidea, claimStageGifts, endSkyForme, getFacilityGift } from './
 import { dayPart, setClockHour } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan } from './engine/battle.mjs';
 import { meetOptions } from './engine/trainers.mjs';
+import { nextMeeting } from './engine/adventure.mjs';
 import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
 import { renderBattleResult } from './ui/battle_result.mjs';
 import { createStageUI } from './ui/stage.mjs';
@@ -1043,6 +1044,7 @@ export async function mount(host, api) {
       devMode: devOn(),
       moreTrainers: ['town', 'route', 'postgame'].includes(mode) || (mode === 'story' && !busy) ? trainers.more(rs) : null,
       onMoreTrainers: trainers.meetNext,
+      onWhy: toast,
       extraFacilities: ['town', 'route', 'postgame'].includes(mode) ? features.flatMap((f) => f.quick?.(rs) || []) : [],
       battleNode: viewBattle && !viewBattle.outcome
         ? featureOf(rs.activeBattle)?.battleControls?.(rs.activeBattle, { busy, act: handleBattleAction }) || null : null,
@@ -1147,7 +1149,7 @@ export async function mount(host, api) {
         gates,
         onTravelGate: (id) => (exits.some((g) => g.to === id) ? handleTravelGate(id) : handleDevJump(id)),
         showNext: true,
-        nextLabel: '원래 위치로 돌아가기',
+        nextLabel: '원래 위치로',
       });
       return;
     }
@@ -1518,30 +1520,20 @@ export async function mount(host, api) {
   /** Road / dungeon screen: wild search, spray, collected items, nearby facilities, gates, met trainers. */
   function renderRoadView(stage, summary, rs, instant) {
     const cleared = summary.phase === 'complete';
-    const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
     const partner = getWalkingPartner(stage, rs);
     let text;
-    if (trainer) {
-      text = trainerLine(trainer);
-    } else if (cleared && freshRoadClear(rs, summary)) {
+    if (cleared && freshRoadClear(rs, summary)) {
       text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾아보거나 다음 길로 가 봐요.`;
     } else if (cleared && stage.weather) {
       text = `${stage.locationKo} — ${exploreHintKo(stage)}`;
     } else if (cleared) {
       text = roadTrainerList().length
         ? '다시 겨루고 싶어 하는 트레이너가 기다리고 있다!'
-        : '야생 포켓몬을 더 찾아볼까?';
+        : '조금 더 모험해 볼까?';
     } else {
       text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
-    if (trainer) {
-      stageUI.showSpeaker({
-        sprite: trainer.sprite || '',
-        nameKo: trainer.titleKo ? `${trainer.titleKo} ${trainer.nameKo}` : trainer.nameKo,
-        text,
-        instant,
-      });
-    } else if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
+    if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
     else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], text);
     const gates = getStageGates(db, world(), rs, stage.id, devOn());
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
@@ -1626,7 +1618,21 @@ export async function mount(host, api) {
     return found && faceTrainer(found, { again: true });
   }
 
-  /** A trainer steps up because the player asked for it: their line first, then the battle. */
+  /** A trainer steps up and says their line; the battle comes right after. False when the game was closed meanwhile. */
+  async function stepUp(tr, line, backdrop = null) {
+    busy = true;
+    stageUI.setRoadTrainers([], { visible: false });
+    if (backdrop) stageUI.setBackdrop(backdrop);
+    stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo, text: line });
+    renderControlsForCurrent('story', { busy: true, nextLabel: '승부 준비 중…' });
+    if (save.speedMode !== true) await new Promise((resolve) => { setTimeout(resolve, 1100); });
+    busy = false;
+    return !disposed;
+  }
+  /** The first line of a battle whose trainer has already spoken. */
+  const challengeKo = (tr) => `${withJosa(tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo, '이', '가')} 승부를 걸어왔다!`;
+
+  /** The player asked for this trainer: their line first, then the battle. */
   async function faceTrainer({ trainer: tr, place, trainerIdx = null }, { again = false } = {}) {
     if (busy || disposed || modalOpen) return;
     if (stageUI.dismissOverlay()) return;
@@ -1637,16 +1643,9 @@ export async function mount(host, api) {
     }
     const line = (again && tr.rematchLineKo) || tr.intro || '한 번 더 승부다!';
     const meeting = trainerIdx == null ? meetOptions(db, rs, tr, place, { again }) : null;
-    busy = true;
-    stageUI.setRoadTrainers([], { visible: false });
-    if (meeting) stageUI.setBackdrop(meeting);
-    stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: tr.titleKo ? `${tr.titleKo} ${tr.nameKo}` : tr.nameKo, text: line });
-    renderControlsForCurrent('story', { busy: true, nextLabel: '승부 준비 중…' });
-    if (save.speedMode !== true) await new Promise((resolve) => { setTimeout(resolve, 1100); });
-    busy = false;
-    if (disposed) return;
+    if (!(await stepUp(tr, line, meeting))) return;
     if (meeting) {
-      await startBattle(meeting, null, null, line);
+      await startBattle(meeting, null, null, challengeKo(tr));
       return;
     }
     const res = startTrainerRematch(db, rs, rs.stageId, trainerIdx);
@@ -2103,63 +2102,73 @@ export async function mount(host, api) {
     return Boolean(found);
   }
 
-  /** `search`: the player looks for a wild Pokémon, whoever is waiting on this road. */
-  async function handleExplore({ search = false } = {}) {
+  /** The trainer whose turn it is on this stage. */
+  async function meetStoryTrainer(rs, stage) {
+    const idx = rs.stageProgress?.trainerIdx || 0;
+    const tr = stage.trainers[idx];
+    if (!tr) return;
+    rs.stageProgress.faced = idx;
+    // On a road nobody stood there before; in a gym the trainer is on the stage already.
+    const road = isRoadStage(stage);
+    if (road && !(await stepUp(tr, trainerLine(tr)))) return;
+    await startBattle({
+      kind: 'trainer',
+      enemyTrainer: tr,
+      bg: stage.bg,
+      enemyGround: stage.enemyGround,
+      playerGround: stage.playerGround,
+      stageId: stage.id,
+    }, null, null, road ? challengeKo(tr) : '');
+  }
+
+  /**
+   * `모험하기`: a wild Pokémon, the next trainer of the road or one of those beside it (`engine/adventure.mjs`).
+   * `spot`: the player chose a spot and looks for a wild Pokémon there. `search`: a rival or a legend ahead can wait.
+   */
+  async function handleExplore({ search = false, spot = false } = {}) {
     if (busy || disposed) return;
     const rs = getRegionState();
     const summary = getStageProgressSummary(db, rs);
-    const stage = summary.stage;
+    const { stage, phase } = summary;
     if (!stage) return;
 
-    // Cleared places too: wild Pokémon keep appearing (EXP, catches, hidden items) and the player stays here.
-    if ((search && canSearchWild(rs, summary)) || (summary.phase === 'complete' && wildPool(stage).length)) {
+    if (spot && (canSearchWild(rs, summary) || (phase === 'complete' && wildPool(stage).length))) {
       if (!(await meetWild(rs, stage))) toast(noWildKo(rs, devOn()));
       return;
     }
+    if (!search && !['wild', 'trainer', 'complete'].includes(phase)) {
+      await handleNext();
+      return;
+    }
 
-    if (summary.phase === 'wild') {
-      if (!(await meetWild(rs, stage))) {
-        // Repel skipped wild encounters straight to trainers
-        pushDevHistory('야생 건너뛰기');
-        if (!rs.stageProgress) rs.stageProgress = {};
-        rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
-        toast(devOn() && rs.devNoWild
-          ? '야생 포켓몬 차단을 켜 두어서 트레이너를 바로 만나요!'
-          : '스프레이 덕분에 야생 포켓몬 없이 트레이너를 바로 만나요!');
-        await persist();
-        const nextSum = getStageProgressSummary(db, rs);
-        if (nextSum.phase === 'trainer') {
-          const tr = stage.trainers[rs.stageProgress.trainerIdx || 0];
-          await startBattle({
-            kind: 'trainer',
-            enemyTrainer: tr,
-            bg: stage.bg,
-            enemyGround: stage.enemyGround,
-            playerGround: stage.playerGround,
-            stageId: stage.id,
-          });
-          return;
-        }
+    const next = nextMeeting({
+      phase: search ? 'complete' : phase,
+      faced: phase === 'trainer' && rs.stageProgress?.faced === (rs.stageProgress?.trainerIdx || 0),
+      extras: summary.road || search ? trainers.waiting(rs) : [],
+      hasWild: summary.road || search ? wildPool(stage).length > 0 : phase !== 'trainer',
+      wildOff: wildBlocked(rs, stage),
+    });
+    if (next.kind === 'extra') {
+      await faceTrainer(next.extra);
+      return;
+    }
+    if (next.kind === 'wild' && await meetWild(rs, stage)) return;
+    if (search || phase === 'complete') {
+      toast(noWildKo(rs, devOn()));
+      return;
+    }
+    if (phase === 'wild') {
+      // The spray (or the switch of the dev tools) skips the wild Pokémon before the next trainer.
+      pushDevHistory('야생 건너뛰기');
+      if (!rs.stageProgress) rs.stageProgress = {};
+      rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+      await persist();
+      if (getStageProgressSummary(db, rs).phase !== 'trainer') {
         renderCurrentView();
+        return;
       }
-      return;
     }
-
-    if (summary.phase === 'trainer') {
-      const tr = stage.trainers[rs.stageProgress?.trainerIdx || 0];
-      if (!tr) return;
-      await startBattle({
-        kind: 'trainer',
-        enemyTrainer: tr,
-        bg: stage.bg,
-        enemyGround: stage.enemyGround,
-        playerGround: stage.playerGround,
-        stageId: stage.id,
-      });
-      return;
-    }
-
-    await handleNext();
+    await meetStoryTrainer(rs, stage);
   }
 
   async function useRepel(slug) {
@@ -3327,7 +3336,7 @@ export async function mount(host, api) {
     stageUI,
     makeMon,
     /** A wild battle at the spot chosen in `stageProgress.spot`. */
-    findWild: () => persist().then(() => handleExplore({ search: true })),
+    findWild: () => persist().then(() => handleExplore({ spot: true })),
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     /** `{ trainer, place, trainerIdx? }` steps up: a word, then the battle. `again` = a rematch. */
     faceTrainer,

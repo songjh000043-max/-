@@ -306,7 +306,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     const place = page.locator('.pk-town-name');
     await show(save('ch02_oreburgh_gym'));
     await expect(gate('ch03_route_204')).toHaveCount(0);
-    await expect(gate('ch02_route_203')).toContainText('다음 목적지');
+    await expect(gate('ch02_route_203')).toHaveAccessibleName(/다음 목적지/);
     await expect(gate('ch05_route_206_207')).toBeDisabled();
     await shot('roads-oreburgh');
     await gate('ch02_route_203').click();
@@ -314,7 +314,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await gate('ch02_jubilife').click();
     await expect(place).toHaveText('축복시티');
     await expect(gate('ch03_route_204')).toHaveCount(0);
-    await expect(gate('ch03_jubilife_galactic')).toContainText('다음 목적지');
+    await expect(gate('ch03_jubilife_galactic')).toHaveAccessibleName(/다음 목적지/);
     await shot('roads-jubilife');
     await gate('ch03_jubilife_galactic').click();
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch03_jubilife_galactic');
@@ -325,7 +325,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     // Mt. Coronet 1F: the crossroads of four roads.
     await show(save('ch05_route_206_207', 'rt_mt_coronet_1f', { stageProgress: { dialogueIdx: 7 } }));
     await expect(place).toHaveText('천관산 1층');
-    await expect(gate('rt_route_208')).toContainText('다음 목적지');
+    await expect(gate('rt_route_208')).toHaveAccessibleName(/다음 목적지/);
     await expect(gate('rt_route_211_east')).toBeDisabled();
     await shot('roads-coronet');
     await gate('rt_route_208').click();
@@ -334,8 +334,8 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     // Flown to a town: its own roads lead on, and the place left behind stays reachable.
     await show(save('ch08_celestic_ruins', 'ch08_celestic_ruins', { currentFlyId: 'JUBILIFE_CITY' }));
     await expect(place).toHaveText('축복시티');
-    await expect(page.locator('[data-pk-action="next"]')).toHaveText('원래 위치로 돌아가기');
-    await expect(gate('ch09_route_218_canalave')).toContainText('다음 목적지');
+    await expect(page.locator('[data-pk-action="next"]')).toHaveText('원래 위치로');
+    await expect(gate('ch09_route_218_canalave')).toHaveAccessibleName(/다음 목적지/);
     await shot('roads-flown');
     await gate('ch09_route_218_canalave').click();
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch09_route_218_canalave');
@@ -348,7 +348,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await shot('roads-snowpoint');
     // Lake Acuity: down to Route 217, and into its cave.
     await gate('ch11_lake_acuity').click();
-    await expect(gate('pg_uxie')).toContainText('호수 동굴');
+    await expect(gate('pg_uxie')).toHaveAttribute('data-pk-tip', '호수 동굴');
     await shot('roads-acuity');
     await gate('ch11_route_216_217').click();
     await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('ch11_route_216_217');

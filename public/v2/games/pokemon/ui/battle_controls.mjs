@@ -5,6 +5,7 @@ import { buildBattleBag, discIcon } from './pt_bag.mjs';
 import { renderPartyPicker } from './pt_party.mjs';
 import { renderAskControls } from './pt_intro.mjs';
 import { ptButton, ptCategory, ptHead, ptSwitch, ptType } from './pt_kit.mjs';
+import { hubButton, hubGroup, hubRow, resetHub, withTip } from './hub.mjs';
 
 let localBagTab = 'balls';
 
@@ -224,9 +225,10 @@ function renderStoryControls(ctx) {
     }, ctx.nextSub
       ? [el('strong', {}, [ctx.nextLabel || '다음 ▶']), el('small', {}, [ctx.nextSub])]
       : [ctx.nextLabel || '다음 ▶']),
-    ctx.canSearch ? searchButton(ctx) : null,
-    moreTrainersButton(ctx),
-    ctx.onLeaveGym ? gymExit(ctx) : centerButton(ctx),
+    hubRow([
+      ctx.canSearch ? searchButton(ctx) : moreTrainersButton(ctx),
+      ctx.onLeaveGym ? gymExit(ctx) : centerButton(ctx),
+    ]),
     renderGateSection(ctx),
     renderDevRow(ctx, { skip: Boolean(ctx.devCanSkipBattle) }),
   ]);
@@ -300,18 +302,6 @@ const GATE_TURN = {
   northeast: -45, northwest: -135, southeast: 45, southwest: 135,
 };
 
-const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
-  + '<path d="M3.6 5.4V3.9a2.4 2.4 0 0 1 4.8 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/>'
-  + '<rect x="2.3" y="5.3" width="7.4" height="5.2" rx="1.2" fill="currentColor"/>'
-  + '</svg>';
-
-/** The small padlock in front of a lock reason (travel buttons, a locked gym). */
-function lockMark() {
-  const lock = el('span', { class: 'pk-gate-lock', 'aria-hidden': 'true' });
-  lock.innerHTML = LOCK_SVG;
-  return lock;
-}
-
 /** Buttons added by the facility features (`{ id, label, sub }`): honey trees, the Underground… */
 const extraIds = (ctx) => (ctx.extraFacilities || []).map((f) => f.id);
 
@@ -341,24 +331,42 @@ function openFacility(ctx, id) {
   else if (id === 'map') (ctx.onOpenMap ? ctx.onOpenMap() : ctx.onOpenMenu?.('map'));
 }
 
-/** A button of the road's line: the name with how it stands below it, so that all of them fit (read out as one line). */
-function chipText(name, state = '', join = ' · ') {
-  return state ? [el('span', {}, [name]), el('span', { class: 'pk-chip-join' }, [join]), el('small', {}, [state])] : [name];
+/** What is done outside, in this order. It opens out of `야외 활동`; everything else a feature adds is a house: `마을 시설`. */
+const OUTDOORS = ['wild_fish', 'wild_surf', 'wild_water', /^wild_walk_/, 'finds', 'berries', 'honey_trees', 'radar', 'vs-seeker', 'underground', 'wild_swarm'];
+const outdoorRank = (id) => OUTDOORS.findIndex((x) => (typeof x === 'string' ? x === id : x.test(id)));
+/** On a road these stand on the board itself. */
+const ON_THE_ROAD = ['finds', 'wild_spot'];
+
+/** One facility as an entry of the board. A feature may join a state to its label (`꿀나무 · 빈 나무`): that is the note. */
+function facilityEntry(ctx, id) {
+  const meta = ctx.extraFacilities?.find((f) => f.id === id) || FACILITY_META[id];
+  const [label, ...state] = meta.label.split(' · ');
+  return {
+    id, label, note: state.join(' · '), tip: meta.sub || '', primary: Boolean(meta.feature),
+    data: { pkFacility: id, pkAction: id === 'center' ? 'center' : null },
+    onClick: () => openFacility(ctx, id),
+  };
 }
 
-function facilityButton(ctx, id, { compact = false } = {}) {
-  const meta = ctx.extraFacilities?.find((f) => f.id === id) || FACILITY_META[id];
-  return el('button', {
-    type: 'button',
-    class: compact ? 'pk-btn pk-btn-sm pk-facility-chip'
-      : `pk-btn pk-facility-btn${meta.feature ? ' is-feature pk-btn-primary' : ''}`,
-    disabled: Boolean(ctx.busy),
-    dataset: { pkFacility: id, pkAction: id === 'center' ? 'center' : null },
-    onClick: () => openFacility(ctx, id),
-  }, compact
-    ? chipText(...meta.label.split(' · '))
-    : [el('strong', {}, [meta.label]), el('small', {}, [meta.sub])]);
+/** `{ center, people, road, houses, outdoors }`: the facilities of this place, sorted onto the board. */
+function sortFacilities(ctx, ids, { road = false } = {}) {
+  const out = { center: [], people: [], road: [], houses: [], outdoors: [] };
+  for (const id of ids) {
+    const e = facilityEntry(ctx, id);
+    if (id === 'center' || e.primary) out.center.push(e);
+    else if (id === 'people') out.people.push(e);
+    else if (road && ON_THE_ROAD.includes(id)) out.road.push(e);
+    else out[outdoorRank(id) >= 0 ? 'outdoors' : 'houses'].push(e);
+  }
+  if (ctx.moreTrainers && !road) {
+    out.outdoors.push({ label: '트레이너와 승부', note: `${ctx.moreTrainers.left}명`, data: { pkAction: 'more-trainers', pkMore: ctx.moreTrainers.left }, onClick: () => ctx.onMoreTrainers?.() });
+  }
+  const rank = (e) => (e.id ? outdoorRank(e.id) : OUTDOORS.length);
+  out.outdoors.sort((a, b) => rank(a) - rank(b));
+  return out;
 }
+
+const hubState = (ctx) => ({ busy: Boolean(ctx.busy), onWhy: (text) => ctx.onWhy?.(text) });
 
 /**
  * A way back: an open gate that is not the story's next stop and leads to a place already been to
@@ -369,51 +377,32 @@ function isReturnGate(gate) {
   return gate.direction === 'back' || gate.cleared === true || gate.visited === true;
 }
 
-/** `이동할 곳`: every gate of this place; a locked one is disabled and says why. */
-function renderGateSection(ctx) {
+/** `이동할 곳`: every gate of this place, by name. Where it leads next is the coloured one; a closed one says why. `first` stands before them. */
+function renderGateSection(ctx, first = null) {
   const gates = Array.isArray(ctx.gates) ? ctx.gates.filter((g) => g && g.to) : [];
   if (!gates.length) return null;
   const buttons = gates.map((gate) => {
     const open = gate.unlocked !== false;
     const back = isReturnGate(gate);
     const label = gate.labelKo || gate.to;
-    // The arrow says where the place lies, visited or not: only a way out of a building points back.
-    const turn = GATE_TURN[gate.direction] || 0;
-    let sub = null;
-    if (!open) {
-      sub = el('small', { class: 'pk-gate-sub' }, [lockMark(), el('span', {}, [gate.lockReasonKo || '아직 갈 수 없어요'])]);
-    } else if (gate.subKo || gate.lead) {
-      sub = el('small', { class: 'pk-gate-sub' }, [gate.subKo || '소문이 있는 곳']);
-    } else if (gate.isStoryNext) {
-      sub = el('small', { class: 'pk-gate-sub' }, ['다음 목적지']);
-    } else if (back && gate.kind !== 'ferry') {
-      // A ferry home already reads "…로 돌아가기".
-      sub = el('small', { class: 'pk-gate-sub' }, ['돌아가기']);
-    } else if (gate.cleared) {
-      sub = el('small', { class: 'pk-gate-sub' }, ['다녀온 곳']);
-    }
-    return el('button', {
-      type: 'button',
-      class: `pk-btn pk-gate-btn ${open ? 'is-open' : 'is-locked'}${open && gate.isStoryNext ? ' is-story-next' : ''}${back ? ' is-return' : ''}`,
-      disabled: !open || Boolean(ctx.busy),
-      'aria-label': open
-        ? gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}`
-        : `${label}, 아직 못 가요: ${gate.lockReasonKo || '아직 갈 수 없어요'}`,
-      dataset: {
-        pkGate: gate.to,
-        pkGateState: open ? 'open' : 'locked',
-        pkGateDir: back ? 'back' : 'forward',
-      },
+    const lockKo = open ? '' : gate.lockReasonKo || '아직 갈 수 없어요';
+    const tip = gate.subKo || (gate.lead ? '소문이 있는 곳' : gate.isStoryNext ? '다음 목적지' : '');
+    const node = hubButton({
+      label,
+      lockKo,
+      tip,
+      cls: `pk-gate-btn ${open ? 'is-open' : ''}${open && gate.isStoryNext ? ' is-story-next' : ''}${back ? ' is-return' : ''}`,
+      // The arrow says where the place lies, visited or not: only a way out of a building points back.
+      before: el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true', style: `rotate: ${GATE_TURN[gate.direction] || 0}deg` }),
+      data: { pkGate: gate.to, pkGateState: open ? 'open' : 'locked', pkGateDir: back ? 'back' : 'forward' },
       onClick: () => ctx.onTravelGate?.(gate.to),
-    }, [
-      el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true', style: `rotate: ${turn}deg` }),
-      el('span', { class: 'pk-gate-text' }, [el('strong', {}, [label]), sub]),
-    ]);
+    }, hubState(ctx));
+    node.setAttribute('aria-label', open
+      ? gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}${gate.isStoryNext ? ', 다음 목적지' : ''}`
+      : `${label}, 아직 못 가요: ${lockKo}`);
+    return node;
   });
-  return el('div', { class: 'pk-gates', role: 'group', 'aria-label': '이동할 곳' }, [
-    el('div', { class: 'pk-ctrl-section-title' }, ['이동할 곳']),
-    el('div', { class: 'pk-gate-grid' }, buttons),
-  ]);
+  return el('div', { class: 'pk-gates', role: 'group', 'aria-label': '이동할 곳' }, [first, ...buttons]);
 }
 
 /** Pre-world layout (no `town` / `gates` in ctx): next story, center, town map. */
@@ -440,35 +429,31 @@ function renderLegacyTownControls(ctx) {
 function renderTownControls(ctx) {
   if (!ctx.town && !Array.isArray(ctx.gates)) return renderLegacyTownControls(ctx);
   const gates = Array.isArray(ctx.gates) ? ctx.gates : [];
-  const facilities = listFacilities(ctx);
+  const state = hubState(ctx);
+  const has = sortFacilities(ctx, listFacilities(ctx));
   // Without town data the old center rule (`canCenter`) still decides.
-  const legacyCenter = ctx.town ? null : centerButton(ctx, 'pk-facility-btn');
+  if (!ctx.town && ctx.canCenter && !has.center.length) has.center.push(facilityEntry(ctx, 'center'));
   const hasStoryGate = gates.some((g) => g && g.isStoryNext && g.unlocked !== false);
   const showNext = ctx.showNext === undefined ? !hasStoryGate : Boolean(ctx.showNext);
+  // The way on (or back to where the story waits) is one more way out.
+  const next = showNext ? hubButton({
+    label: ctx.nextLabel || '다음 스토리 ▶', primary: true, cls: 'pk-gate-next', data: { pkAction: 'next' }, onClick: () => ctx.onNext?.(),
+  }, state) : null;
+  const visits = (ctx.visits || []).map((v) => ({
+    label: v.label, tip: v.locked ? '' : v.subtitle, lockKo: v.locked ? v.subtitle : '', primary: !v.done,
+    data: { pkFacility: v.gym ? 'gym' : 'visit' }, onClick: v.action,
+  }));
 
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-town' }, [
-    showNext
-      ? el('button', {
-        type: 'button',
-        class: 'pk-btn pk-btn-primary pk-btn-wide',
-        disabled: Boolean(ctx.busy),
-        dataset: { pkAction: 'next' },
-        onClick: () => ctx.onNext?.(),
-      }, [ctx.nextLabel || '다음 스토리 ▶'])
-      : null,
-    // More than one row of them (the map is always there)
-    el('div', { class: `pk-facility-grid${(ctx.visits?.length || 0) + facilities.length + (legacyCenter ? 1 : 0) + (ctx.moreTrainers ? 1 : 0) > 2 ? ' is-many' : ''}` }, [
-      ...(ctx.visits || []).map(v => el('button', {
-        type: 'button', class: 'pk-btn pk-facility-btn' + (v.locked ? ' is-locked' : v.done ? '' : ' pk-btn-primary'),
-        disabled: Boolean(ctx.busy || v.locked), dataset: { pkFacility: v.gym ? 'gym' : 'visit' },
-        onClick: v.action,
-      }, [el('strong', {}, [v.label]), el('small', {}, [v.locked ? lockMark() : null, el('span', {}, [v.subtitle])])])),
-      ...facilities.map((id) => facilityButton(ctx, id)),
-      legacyCenter,
-      facilityButton(ctx, 'map'),
-      moreTrainersButton(ctx, 'pk-facility-btn'), // in the grid: a row of its own would shrink the picture
+    gates.length ? null : next,
+    hubRow([
+      ...visits.map((e) => hubButton(e, state)),
+      ...has.center.map((e) => hubButton(e, state)),
+      hubGroup('마을 시설', has.houses, { ...state, id: 'houses' }),
+      ...has.people.map((e) => hubButton(e, state)),
+      hubGroup('야외 활동', has.outdoors, { ...state, id: 'outdoors' }),
     ]),
-    renderGateSection(ctx),
+    renderGateSection(ctx, next),
     renderDevRow(ctx),
   ]);
 }
@@ -502,8 +487,8 @@ function renderLegacyRouteControls(ctx) {
   ]);
 }
 
-/** `찾은 도구 n/N`: every item of the road (lying + hidden) picked up so far; opens the whole list. */
-function collectibleBadge(ctx) {
+/** `도구 찾기 n/N`: every item of the road (lying + hidden) picked up so far; opens the whole list. */
+function findsEntry(ctx) {
   const c = ctx.collectibles;
   if (!c || typeof c !== 'object') return null;
   const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
@@ -513,14 +498,13 @@ function collectibleBadge(ctx) {
   const fieldDone = Math.min(fieldTotal, n(c.fieldDone));
   const hiddenDone = Math.min(hiddenTotal, n(c.hiddenDone));
   const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
-  return el('button', {
-    type: 'button',
-    class: `pk-btn pk-btn-sm pk-facility-chip pk-road-collect${done ? ' is-done' : ''}`,
-    disabled: Boolean(ctx.busy),
+  return {
+    id: 'finds', label: '도구 찾기', note: `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`,
+    tip: `떨어진 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
+    cls: `pk-road-collect${done ? ' is-done' : ''}`,
+    data: { pkFacility: 'finds', pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
     onClick: () => openFacility(ctx, 'finds'),
-    title: `일반 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
-    dataset: { pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
-  }, chipText('찾은 도구', `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`, ' '));
+  };
 }
 
 /**
@@ -559,35 +543,33 @@ export function itemChips(c, { label = '이 도로의 도구', recent = 0 } = {}
     [left(false), left(true), ...got.map((it) => chip(it, true, Math.max(1, Math.floor(Number(it.qty) || 1))))]);
 }
 
-/**
- * The road's main button: its label always names the battle `onExplore` really opens
- * (`ctx.nextAction` from the engine's `getStageNextAction`). A waiting trainer is never called a wild search.
- */
+/** The trainer in front of the player outside a road (a gym, a building): the button names the battle. */
 function roadMainAction(ctx) {
   const na = ctx.nextAction && typeof ctx.nextAction === 'object' ? ctx.nextAction : null;
-  const repelRemaining = Math.max(0, Math.floor(Number(ctx.repelRemaining) || 0));
-  const devBlock = Boolean(ctx.devMode && ctx.devNoWild);
   if (na?.opensBattle === 'trainer') {
     const name = na.trainer?.fullNameKo || na.trainer?.nameKo || '트레이너';
     const idx = Math.max(0, Math.floor(Number(na.trainerIdx) || 0));
     const total = Math.max(idx + 1, idx + Math.floor(Number(na.trainersLeft) || 0));
-    return {
-      opens: 'trainer',
-      label: '트레이너와 승부',
-      sub: `${name} · 트레이너 ${idx + 1}/${total}`,
-      // Same text, but a narrow window breaks it only between the name and the count.
-      subParts: [`${name} ·`, ' ', `트레이너 ${idx + 1}/${total}`],
-    };
+    return { opens: 'trainer', label: '트레이너와 승부', sub: `${name} · 트레이너 ${idx + 1}/${total}` };
   }
-  const cleared = Boolean(ctx.routeCleared);
+  return { opens: 'wild', label: '모험하기', sub: '' };
+}
+
+/**
+ * `모험하기`: wild Pokémon and trainers come out of the same button, with a spray on only the trainers. Its note counts those
+ * still to be met. Null where nobody is left to meet.
+ */
+function adventureAction(ctx) {
+  const left = Math.max(0, Math.floor(Number(ctx.nextAction?.trainersLeft) || 0)) + (ctx.moreTrainers?.left || 0);
+  const wildOff = ctx.noWild || (ctx.devMode && ctx.devNoWild) || ctx.repelRemaining > 0;
+  if (ctx.noWild && !left) return null;
+  const who = left ? `트레이너 ${left}명 남음` : '';
   return {
-    opens: 'wild',
-    label: '야생 포켓몬 찾기',
-    sub: ctx.searchSpotKo && !devBlock && !(repelRemaining > 0) ? ctx.searchSpotKo : cleared
-      ? (ctx.routeJustCleared ? '이 길은 다 지나왔어요' : `지금은 ${ctx.dayKo || '낮'}`)
-      : devBlock
-        ? '야생 포켓몬 차단 중'
-        : repelRemaining > 0 ? '스프레이를 뿌린 상태' : (na?.subLabelKo || '야생 · 트레이너'),
+    opens: ctx.nextAction?.opensBattle === 'trainer' ? 'trainer' : wildOff && left ? 'trainer' : 'wild',
+    label: '모험하기',
+    note: ctx.searchSpotKo && !wildOff ? ctx.searchSpotKo : who,
+    tip: ctx.noWild ? '트레이너를 만나요' : wildOff ? '스프레이를 뿌려서 트레이너만 만나요'
+      : left ? `야생 포켓몬이나 트레이너를 만나요 · ${who}` : '야생 포켓몬을 만나요',
   };
 }
 
@@ -596,93 +578,78 @@ function spraySwitch(ctx) {
   const left = Math.max(0, Math.floor(Number(ctx.repelRemaining) || 0));
   const held = Math.max(0, Math.floor(Number(ctx.repelHeld) || 0));
   const on = ctx.devMode ? Boolean(ctx.devNoWild) : left > 0;
-  const sub = ctx.devMode ? '야생 피하기'
-    : on ? `트레이너 ${left}명 남음`
-      : held ? `트레이너 ${held}명 남겨 둠` : '야생 피하기';
-  return el('button', {
+  const sub = ctx.devMode ? '' : on ? `${left}명 동안` : held ? `${held}명 남겨 둠` : '';
+  const tip = '켜면 야생 포켓몬을 피하고 트레이너만 만나요';
+  return withTip(el('button', {
     type: 'button',
     role: 'switch',
     'aria-checked': String(on),
     'aria-label': '스프레이',
-    class: `pk-btn pk-cmd-btn pk-spray-switch${on ? ' is-on' : ''}`,
+    class: `pk-btn pk-cmd-btn pk-hub-go pk-spray-switch${on ? ' is-on' : ''}`,
     disabled: Boolean(ctx.busy),
     dataset: { pkAction: 'repel', pkRepelLeft: left },
     onClick: () => ctx.onToggleSpray?.(),
   }, [
     el('strong', {}, ['스프레이']),
-    el('small', {}, [sub]),
+    sub ? el('small', {}, [sub]) : null,
     el('span', { class: 'pk-switch-track', 'aria-hidden': 'true' }),
-  ]);
+  ]), tip);
 }
 
-/** `야생 포켓몬 찾기` beside a battle that waits: a trainer, a rival or a legend does not end the search. */
+/** `모험하기` beside a battle that waits: a rival or a legend does not end the walk. */
 function searchButton(ctx) {
-  return el('button', {
-    type: 'button',
-    class: 'pk-btn pk-cmd-btn',
-    disabled: Boolean(ctx.busy || ctx.searchBlocked),
-    dataset: { pkAction: 'search' },
+  const more = ctx.moreTrainers?.left || 0;
+  const closed = ctx.searchBlocked && !more;
+  return hubButton({
+    label: '모험하기',
+    note: more ? `트레이너 ${more}명 남음` : ctx.searchBlocked ? '' : ctx.searchSpotKo,
+    lockKo: closed ? (ctx.devMode ? '야생 포켓몬 차단을 켜 두었어요' : '스프레이를 뿌려서 야생 포켓몬이 나오지 않아요') : '',
+    tip: '승부는 나중에 해도 돼요',
+    data: { pkAction: 'search' },
     onClick: () => ctx.onSearch?.(),
-  }, [el('strong', {}, ['야생 포켓몬 찾기']), el('small', {}, [ctx.searchBlocked
-    ? (ctx.devMode ? '야생 포켓몬 차단 중' : '스프레이를 뿌린 상태') : ctx.searchSpotKo || '승부는 나중에 해도 돼요'])]);
+  }, hubState(ctx));
 }
 
-/** `트레이너 더 만나기`: those who stand here beside the story's own. */
-function moreTrainersButton(ctx, extraClass = '') {
+/** Those who stand here beside the story's own, where there is no road to walk. */
+function moreTrainersButton(ctx) {
   const more = ctx.moreTrainers;
-  if (!more) return null;
-  return el('button', {
-    type: 'button',
-    class: `pk-btn pk-more-trainers ${extraClass}`.trim(),
-    disabled: Boolean(ctx.busy),
-    dataset: { pkAction: 'more-trainers', pkMore: more.left },
-    onClick: () => ctx.onMoreTrainers?.(),
-  }, [`트레이너 더 만나기 · ${more.left}명`]);
+  return more ? hubButton({
+    label: '트레이너와 승부', note: `${more.left}명`, data: { pkAction: 'more-trainers', pkMore: more.left }, onClick: () => ctx.onMoreTrainers?.(),
+  }, hubState(ctx)) : null;
 }
 
-/** Road / dungeon hub: wild search (always on), spray, collected items, nearby facilities, gates. */
+/** Road / dungeon hub: `모험하기` and the spray, what can be done here, the ways out. */
 function renderRouteControls(ctx) {
   if (!Array.isArray(ctx.gates) && !ctx.collectibles && !ctx.town) return renderLegacyRouteControls(ctx);
   const cleared = Boolean(ctx.routeCleared);
   const gates = Array.isArray(ctx.gates) ? ctx.gates : [];
-  const main = roadMainAction(ctx);
-  const facilities = listFacilities(ctx);
+  const main = adventureAction(ctx);
+  const state = hubState(ctx);
+  const ids = listFacilities(ctx).filter((id) => id !== 'finds');
   // A battle in the middle of town: its Pokémon Center is a few steps away.
-  if (ctx.noWild && ctx.canCenter && !facilities.includes('center')) facilities.unshift('center');
-  const badge = collectibleBadge(ctx);
-  // Three buttons fill the line: the items stay in the list their count opens.
-  const chips = facilities.length > 2 ? null : itemChips(ctx.collectibles, { recent: 2 });
-  const search = ctx.canSearch && main.opens === 'trainer';
+  if (ctx.noWild && ctx.canCenter && !ids.includes('center')) ids.unshift('center');
+  const has = sortFacilities(ctx, ids, { road: true });
+  const finds = findsEntry(ctx);
   const spray = ctx.noWild || ctx.noSpray ? null : spraySwitch(ctx);
+  const go = main ? withTip(el('button', {
+    type: 'button',
+    class: 'pk-btn pk-cmd-btn pk-hub-go pk-cmd-fight',
+    disabled: Boolean(ctx.busy),
+    // `wild` is the explore handler's id; `pkOpens` is what waits next on this road.
+    dataset: { pkAction: 'wild', pkOpens: main.opens },
+    onClick: () => ctx.onExplore?.(),
+  }, [el('strong', {}, [main.label]), main.note ? el('small', {}, [main.note]) : null]), main.tip) : null;
 
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-road' }, [
-    el('div', { class: `pk-ctrl-grid-2${spray || ctx.onLeaveGym ? '' : ' is-single'}` }, [
-      el('button', {
-        type: 'button',
-        class: `pk-btn pk-cmd-btn ${cleared ? '' : 'pk-cmd-fight'}${search ? ' pk-btn-span-2' : ''}`.trim(),
-        disabled: Boolean(ctx.busy),
-        // `wild` is the explore handler's id; `pkOpens` is the battle it really starts.
-        dataset: { pkAction: 'wild', pkOpens: main.opens },
-        onClick: () => ctx.onExplore?.(),
-      }, [el('strong', {}, [main.label]), el('small', {}, main.subParts
-        ? main.subParts.map((t) => (t.trim() ? el('span', { class: 'pk-nobr' }, [t]) : t))
-        : [main.sub])]),
-      search ? searchButton(ctx) : null,
-      spray,
+    go || spray ? el('div', { class: `pk-ctrl-grid-2${go && (spray || ctx.onLeaveGym) ? '' : ' is-single'}` }, [go, spray, ctx.onLeaveGym ? gymExit(ctx) : null]) : null,
+    hubRow([
+      ...has.center.map((e) => hubButton(e, state)),
+      finds ? hubButton(finds, state) : null,
+      ...has.road.map((e) => hubButton(e, state)),
+      hubGroup('근처 시설', has.houses, { ...state, id: 'houses' }),
+      ...has.people.map((e) => hubButton(e, state)),
+      hubGroup('야외 활동', has.outdoors, { ...state, id: 'outdoors' }),
     ]),
-    moreTrainersButton(ctx),
-    // Under the commands: progress badge, nearby facilities (a second row when there are many), items.
-    badge || facilities.length || chips
-      ? el('div', { class: 'pk-road-strip' }, [
-        badge || facilities.length
-          ? el('div', { class: 'pk-road-meta' }, [
-            badge,
-            ...facilities.map((id) => facilityButton(ctx, id, { compact: true })),
-          ])
-          : null,
-        chips,
-      ])
-      : null,
     renderGateSection(ctx),
     cleared && !gates.length && ctx.onNext
       ? el('button', {
@@ -912,6 +879,7 @@ function renderWhiteoutControls(ctx) {
 
 export function renderControls(slot, ctx = {}) {
   if (!slot) return;
+  resetHub();
   const mode = ctx.mode || 'story';
   let node;
   switch (mode) {

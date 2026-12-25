@@ -21,10 +21,6 @@ function ensureStyles() {
   const style = document.createElement('style');
   style.id = 'pk-battlezone-style';
   style.textContent = `
-${root} .pk-controls-slot .pk-gate-btn .pk-gate-sub { font-size: 12px; }
-${root} .pk-controls-slot .pk-facility-grid .pk-facility-btn.is-feature { grid-column: 1 / -1; min-height: 56px; padding: 8px 14px; }
-${root} .pk-facility-btn.is-feature strong { font-size: 15px; }
-${root} .pk-facility-btn.is-feature small { font-size: 12px; color: inherit; opacity: .8; }
 ${root} .pk-bz-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 ${root} .pk-bz-title { font-size: 13px; font-weight: 700; }
 ${root} .pk-bz-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border: 2px solid #314a62; border-radius: 0; background: var(--surface); }

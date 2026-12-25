@@ -5,6 +5,13 @@ import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/ga
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
@@ -181,7 +188,7 @@ test('민트 매장과 공중날기 표시, 배틀 가방의 최근 도구', asy
 
 test('장막 백화점 지하 1층에서 민트 21종을 모두 판다', async ({ page }) => {
   await open(page, { stageId: 'ch06_veilstone_gym' });
-  await page.locator('[data-pk-facility="dept_store"]').click();
+  await openPlace(page, 'dept_store');
   await page.locator('[data-pk-floor="B1F"]').click();
   await expect(page.locator('[data-pk-fac-item$="-mint"]')).toHaveCount(21);
   await shot(page, 'dept-mint');

@@ -2,6 +2,13 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 // Every window and main screen of the Pokémon game is drawn with the same parts: no round cards, no emoji, no site
 // buttons, targets of 40px, nothing past the edge, and none of the clipped words (`불가`, `(기본)`, `ON`…).
 const ORIGIN = `http://127.0.0.1:${process.env.PK_PORT || '4173'}`;
@@ -110,7 +117,7 @@ const WINDOWS = [
 
 const facility = (id) => async (page) => {
   await page.evaluate((id) => window.facility(id), id);
-  await page.locator(`[data-pk-facility="${id}"]`).first().click();
+  await openPlace(page, id);
 };
 const FACILITY_WINDOWS = [
   ['center', facility('center')], ['daycare', facility('daycare')], ['herb', facility('herb')], ['flower', facility('flower')],

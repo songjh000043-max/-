@@ -334,7 +334,7 @@ for (const [label, size] of [['1280', { width: 1280, height: 800 }], ['420', { w
       s.regions.sinnoh = over;
       await window.__pkDebug.setState(s);
     }, cave);
-    await expect(host.getByRole('button', { name: /야생 포켓몬 찾기/ })).toBeVisible();
+    await expect(host.getByRole('button', { name: /모험하기/ })).toBeVisible();
     await expect(host).not.toContainText('꿀나무');
     expect(errors).toEqual([]);
   });

@@ -9,6 +9,13 @@ import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { guestInfo } from '../../public/v2/games/pokemon/engine/resort.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items'), rules: json('rules'),
   story: json('sinnoh_story'), world: json('sinnoh_world'), mapInfo: json('sinnoh_map_info') };
@@ -356,7 +363,7 @@ for (const won of [true, false]) {
     expect(mon.hp).toBe(mon.maxHp);
     // On foot from here: 201, then Sandgem.
     await expect(ui.tag).toHaveText('엄마');
-    await expect(page.locator('[data-pk-facility="mom"]')).toBeVisible();
+    await expect(page.locator('[data-pk-facility="mom"], [data-pk-hub-holds~="mom"]')).toBeVisible();
     await ui.shot('09_home_hub');
     await ui.gate('ch01_starter_pick').click();
     expect((await ui.region()).stageId).toBe('ch01_starter_pick');
@@ -374,7 +381,7 @@ for (const won of [true, false]) {
     expect((await ui.region()).bag).toMatchObject({ 'poke-ball': 10, potion: 5, 'exp-share': 1 });
     // Straight on to Route 202 is closed until Mom knows.
     await expect(ui.gate('ch01_route_202')).toBeDisabled();
-    await expect(ui.gate('ch01_route_202')).toContainText('엄마께 인사하고 오면 열려요');
+    await expect(ui.gate('ch01_route_202')).toHaveAccessibleName(/엄마께 인사하고 오면 열려요/);
     await ui.shot('11_sandgem_locked');
     await ui.gate('ch01_starter_pick').click();
     await ui.gate('ch01_home_farewell').click();
@@ -409,7 +416,7 @@ test('내 집: 도착하면 엄마가 회복시키고, 머무는 동안 또 쉬�
   await expect(ui.box).toContainText('어서 오렴');
   await expect.poll(full).toBe(true);
   await hurt();
-  await page.locator('[data-pk-facility="mom"]').click();
+  await openPlace(page, 'mom');
   await expect.poll(full).toBe(true);
   await expect(ui.tag).toHaveText('엄마');
   // A wild loss on Route 201 before any Pokémon Center.

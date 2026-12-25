@@ -1369,7 +1369,10 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
       addBagItem(rs, LEAGUE_PRIZE, 1);
       res.unlocked = { ...emptyUnlocked(), hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }] };
     }
-  } else recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
+  } else {
+    if (meet.first && rs.repelRemaining > 0 && isRoadStage(getStage(db, rs.stageId))) res.repelExpired = tickRepelAfterTrainer(db, rs);
+    recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
+  }
   return { ...res, summary: getStageProgressSummary(db, rs) };
 }
 

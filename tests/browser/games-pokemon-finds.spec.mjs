@@ -139,10 +139,10 @@ for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
     expect(await win.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-town-${width}.png` });
     await page.keyboard.press('Escape');
-    await expect(page.locator('[data-pk-facility="finds"]')).toContainText('파도타기가 있으면');
+    await expect(page.locator('[data-pk-facility="finds"]')).toHaveAttribute('data-pk-tip', /파도타기가 있으면/);
 
     await open(page, { stageId: 'ch07_route_214_213', cleared: true, hms: ['rock-smash', 'cut', 'surf'], stageProgress: { dialogueIdx: 100, trainerIdx: 6, afterDialogueIdx: 100 }, collectedItems: ['route_214_f2', 'route_214_f3', 'route_214_f4', 'route_214_f5'], collectedHiddenItems: ['route_214_h1', 'route_214_h2', 'route_214_h3'] });
-    await expect(page.locator('.pk-road-collect')).toHaveText(/^찾은 도구 7\/\d+$/);
+    await expect(page.locator('.pk-road-collect')).toHaveText(/^도구 찾기\s*7\/\d+$/);
     await expect(page.locator('.pk-ctrl-road .pk-road-item')).toHaveCount(0); // three buttons fill the line
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-road-${width}.png` });

@@ -7,6 +7,13 @@ import * as F from '../../public/v2/games/pokemon/engine/frontier.mjs';
 import * as U from '../../public/v2/games/pokemon/engine/underground.mjs';
 import * as G from '../../public/v2/games/pokemon/engine/battleground.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, GAME)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
@@ -216,7 +223,7 @@ async function openGame(page) {
   });
   const shot = async (name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` }); };
   const bg = (key, value) => page.locator(value == null ? `[data-bg-${key}]` : `[data-bg-${key}="${value}"]`);
-  const open = async (id) => { await page.locator(`[data-pk-facility="${id}"]`).click(); await expect(page.locator(`[data-pk-modal="${id}"]`)).toBeVisible(); };
+  const open = async (id) => { await openPlace(page, id); await expect(page.locator(`[data-pk-modal="${id}"]`)).toBeVisible(); };
   return { errors, boot, state, change, shot, bg, open, region: async () => (await state()).regions.sinnoh };
 }
 

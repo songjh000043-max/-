@@ -6,6 +6,13 @@ import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/b
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import * as R from '../../public/v2/games/pokemon/engine/resort.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const fresh = (extra = {}) => Object.assign(S.createEmptyRegionState('sinnoh'), {
@@ -274,7 +281,7 @@ async function open(page, { width = 1280, height = 800, fast = true } = {}) {
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/resort-${name}.png` });
   };
   const facility = async (id) => {
-    await page.locator(`[data-pk-facility="${id}"]`).click();
+    await openPlace(page, id);
     await expect(page.locator('.pk-rs')).toBeVisible();
   };
   return { errors, change, region, shot, facility, spent: () => page.evaluate(() => window.__spent) };

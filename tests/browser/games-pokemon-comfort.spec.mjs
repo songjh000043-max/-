@@ -2,6 +2,13 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { buyMachine, machineCatalog, teachMachine } from '../../public/v2/games/pokemon/engine/machines.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const db = Object.fromEntries(['pokedex', 'moves'].map(name =>
   [name, JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)))]));
 
@@ -65,7 +72,7 @@ const shot = async (page, name) => {
 test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습, 모바일 알림 및 저장', async ({ page }) => {
   await game(page);
   const tm = page.locator('[data-pk-tm="dig"]'); // the row itself is pressed; the buy button is in the window below
-  await page.locator('[data-pk-facility="dept_store"]').click();
+  await openPlace(page, 'dept_store');
   await page.locator('[data-pk-floor="3F"]').click();
   await page.getByRole('tab', { name: '기술머신', exact: true }).click();
   await page.getByLabel('기술머신 검색').fill('구멍파기');

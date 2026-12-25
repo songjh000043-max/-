@@ -10,6 +10,13 @@ import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mj
 import { collectDaycareEgg, getDaycareStatus, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, GAME)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
@@ -531,7 +538,7 @@ test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', 
   const { errors, visit, region: now, fits } = await boot(page);
   const shards = { 'red-shard': 9, 'blue-shard': 9, 'yellow-shard': 9, 'green-shard': 9 };
   await visit('rt_route_212', { bag: shards }, [['448', 50], ['445', 60]]);
-  await page.locator('[data-pk-facility="shard_tutor_212"], [data-pk-quick="shard_tutor_212"]').first().click();
+  await openPlace(page, 'shard_tutor_212');
   const modal = page.locator('.pk-modal');
   await expect(modal.locator('[data-bg-have="shard"]')).toContainText('빨강 9');
   await fits('tutor-212');
@@ -539,12 +546,12 @@ test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', 
   await expect(modal).toContainText('냉동펀치');
   await fits('tutor-212-moves');
   await visit('ch11_snowpoint_gym', { bag: shards }, [['448', 50], ['445', 60]]);
-  await page.locator('[data-pk-facility="shard_tutor_snowpoint"]').first().click();
+  await openPlace(page, 'shard_tutor_snowpoint');
   await expect(modal).toContainText('선단시티');
   await modal.locator('.pk-ptc').first().click();
   await fits('tutor-snowpoint');
   await visit('pg_survival_rival', { bag: shards, championCleared: true, currentFlyId: 'SURVIVAL_AREA' }, [['448', 50], ['445', 60]]);
-  await page.locator('[data-pk-facility="survival_tutor"]').first().click();
+  await openPlace(page, 'survival_tutor');
   await modal.locator('[data-bg-coin="shard"]').click();
   await modal.locator('.pk-ptc').first().click();
   await expect(modal.locator('[data-bg-have="shard"]')).toContainText('초록 9');
@@ -555,7 +562,7 @@ test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', 
     save.regions.sinnoh.party[0].happiness = 255;
     await window.__pkDebug.setState(save);
   });
-  await page.locator('[data-pk-facility="wilma"], [data-pk-quick="wilma"]').first().click();
+  await openPlace(page, 'wilma');
   await expect(modal).toContainText('윌마의 집');
   await expect(modal).toContainText('드래곤타입이 아니에요');
   await fits('wilma');
@@ -590,7 +597,7 @@ test('화면: 도감의 그 종과 도구 도감에 야생이 지닌 도구가 �
 test('화면: 백화점 지하 1층에서 맛 열매를 판다', async ({ page }) => {
   const { errors, visit, region: now, fits } = await boot(page);
   await visit(db.story.stages.find((st) => db.world.towns.find((t) => t.facilities.includes('dept_store')).stageIds.includes(st.id)).id, { money: 10000 });
-  await page.locator('[data-pk-facility="dept_store"]').click();
+  await openPlace(page, 'dept_store');
   await page.locator('[data-pk-floor="B1F"]').click();
   await page.locator('[data-pk-fac-item="figy-berry"]').click();
   await fits('dept-b1f', '[data-pk-fac-buy="figy-berry"]');

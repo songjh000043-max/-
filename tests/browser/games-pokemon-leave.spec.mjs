@@ -372,7 +372,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     const header = (text) => expect(page.locator('.game-host')).toContainText(text);
     const shot = async (n) => { await page.waitForTimeout(350); await ui.shot(n); };
     await ui.show(save('ch03_jubilife_galactic', undefined, { hms: ['rock-smash'] }));
-    await expect(ui.gate('ch02_jubilife')).toContainText('돌아가기');
+    await expect(ui.gate('ch02_jubilife')).toHaveAccessibleName(/돌아가기/);
     await expect(page.locator('[data-pk-action="repel"]')).toHaveCount(0);
     await shot('a1-jubilife-north');
     // Out to heal after the first grunt, and back to the second.
@@ -391,11 +391,11 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await ui.travel(TOWN);
     await shot('b2-town-line');
     await ui.press((rs) => rs.stageProgress.dialogueIdx >= 5);
-    await expect(ui.gate(ROAD)).toContainText('다음 목적지');
+    await expect(ui.gate(ROAD)).toHaveAccessibleName(/다음 목적지/);
     await expect(ui.gate(MEADOW)).toBeDisabled();
     await expect(page.locator('[data-pk-facility="center"]')).toBeVisible();
-    await expect(page.locator('[data-pk-facility="flower"]')).toBeVisible();
-    await expect(page.locator('[data-pk-facility="honey_trees"]')).toHaveCount(0);
+    await expect(page.locator('[data-pk-facility="flower"], [data-pk-hub-holds~="flower"]')).toBeVisible();
+    await expect(page.locator('[data-pk-facility="honey_trees"], [data-pk-hub-holds~="honey_trees"]')).toHaveCount(0);
     await shot('b3-town');
     await ui.travel(ROAD);
     await ui.press((rs) => rs.stageProgress.dialogueIdx >= 3, 'c1');
@@ -412,13 +412,13 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await shot('d3-town');
     await ui.travel(MEADOW);
     await ui.press((rs) => rs.stageProgress.trainerIdx === 1, 'e1');
-    await expect(page.locator('[data-pk-facility="honey_shop"]')).toHaveCount(0);
+    await expect(page.locator('[data-pk-facility="honey_shop"], [data-pk-hub-holds~="honey_shop"]')).toHaveCount(0);
     await ui.travel(TOWN);
     await ui.travel(MEADOW);
     await ui.press(did(MEADOW), 'e2');
     await ui.rest();
-    await expect(page.locator('[data-pk-facility="honey_shop"]')).toBeVisible();
-    await expect(page.locator('[data-pk-facility="honey_trees"]')).toBeVisible();
+    await expect(page.locator('[data-pk-facility="honey_shop"], [data-pk-hub-holds~="honey_shop"]')).toBeVisible();
+    await expect(page.locator('[data-pk-facility="honey_trees"], [data-pk-hub-holds~="honey_trees"]')).toBeVisible();
     // The grunts ran away: nobody to fight again.
     await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(0);
     await shot('e3-meadow');
@@ -537,16 +537,13 @@ test('화면: 갤럭시단 장소마다 나가는 버튼이 하나의 모양으�
       const back = page.locator('.pk-gate-btn.is-return').first();
       const name = `${id} ${trainerIdx}/${n}`;
       await expect(back, name).toBeEnabled();
-      await expect(back.locator('.pk-gate-sub'), name).toHaveText('돌아가기');
+      await expect(back, name).toHaveAccessibleName(/돌아가기$/);
       await expect(page.locator('.pk-gate-btn.is-story-next'), name).toHaveCount(0);
       await expect(page.locator('[data-pk-action="repel"]'), name).toHaveCount(story.isRoadStage(s) && trainerIdx < n ? 1 : 0);
       // In town the Center stays at hand; an enemy building, a lake or a ruin has none.
       const inTown = ['ch03_jubilife_galactic', 'ch06_veilstone_galactic', 'ch07_pastoria_galactic', 'ch07_pastoria_rival', 'ch08_celestic_town'].includes(id);
       await expect(page.locator('.pk-controls-slot button', { hasText: '포켓몬센터' }), name).toHaveCount(inTown ? 1 : 0);
       expect(await page.evaluate(() => [...document.querySelectorAll('.pk-controls-slot button')].filter((b) => {
-        // At 320 the line of the road slides sideways (Route 218 has four buttons there): each is brought into view first.
-        const strip = b.closest('.pk-road-strip');
-        if (strip) strip.scrollLeft += b.getBoundingClientRect().right - strip.getBoundingClientRect().right;
         const box = b.getBoundingClientRect();
         return box.left < 0 || box.right > innerWidth || box.height < 40 || b.scrollWidth > b.clientWidth;
       }).map((b) => b.textContent)), name).toEqual([]);

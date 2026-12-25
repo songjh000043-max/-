@@ -7,6 +7,13 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import * as gifts from '../../public/v2/games/pokemon/engine/gifts.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const w = db.world;
@@ -173,22 +180,22 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
 
   for (const [stageId, facility, gift, key] of [['ch05_hearthome_gym', 'bebe', 'eevee', '133'], ['ch06_veilstone_gym', 'porygon_house', 'porygon', '137']]) {
     await visit(stageId);
-    await page.locator(`[data-pk-facility="${facility}"]`).click();
+    await openPlace(page, facility);
     await shot(`places-gift-${gift}`);
     await page.locator(`[data-pk-gift="${gift}"]`).click();
     await expect.poll(async () => (await region()).party[1]?.key).toBe(key);
     await shot(`places-gift-${gift}-done`);
     await close();
-    await page.locator(`[data-pk-facility="${facility}"]`).click();
+    await openPlace(page, facility);
     await expect(page.locator('[data-pk-gift]')).toHaveCount(0);
     await close();
   }
 
   await visit('ch04_eterna_gym', { extra: { pokedexCaught: ['399'] } });
-  await expect(page.locator('[data-pk-facility="rotom_room"]')).toHaveCount(0);
+  await expect(page.locator('[data-pk-facility="rotom_room"], [data-pk-hub-holds~="rotom_room"]')).toHaveCount(0);
   await visit('ch04_eterna_gym', { party: ['399', '479'], extra: { pokedexCaught: ['479'] } });
   await shot('places-eterna');
-  await page.locator('[data-pk-facility="rotom_room"]').click();
+  await openPlace(page, 'rotom_room');
   await shot('places-rotom-room');
   await page.locator('[data-pk-rotom-form="rotom-wash"]').click();
   await page.locator('[data-pk-rotom-forget="0"]').click();
@@ -199,7 +206,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await visit('ch03_floaroma_town', { party: ['399', '492'] });
-  await page.locator('[data-pk-facility="flower"]').click();
+  await openPlace(page, 'flower');
   await expect.poll(async () => (await region()).bag.gracidea).toBe(1);
   await shot('places-flower');
   await close();
@@ -328,7 +335,7 @@ test('화면: 무쇠시티에서는 체육관이 잠겨 있고 탄갱으로 먼�
   const gym = page.locator('[data-pk-facility="gym"]');
   await expect(page.locator('.pk-header')).toContainText('무쇠시티');
   await expect(gym).toBeDisabled();
-  await expect(gym).toContainText('관장 강석은 무쇠탄갱에 있어요');
+  await expect(gym).toHaveAccessibleName(/관장 강석은 무쇠탄갱에 있어요/);
   await expect(page.locator('[data-pk-gate="ch02_oreburgh_gym"]')).toHaveCount(0);
   await expect(page.locator('[data-pk-gate="ch02_oreburgh_mine"]')).toContainText('무쇠탄갱');
   await expect(page.locator('.pk-journey')).toContainText('무쇠탄갱');

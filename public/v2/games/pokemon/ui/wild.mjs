@@ -1,4 +1,4 @@
-/** Where to look for wild Pokémon: the spots of a road (`찾을 곳`), and the water and ruins of a town. */
+/** Where to look for wild Pokémon: the spots of a road (`장소 고르기`), and the water and ruins of a town. */
 import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { drawWild, swarmToday, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -18,7 +18,7 @@ export function createWildFeature(ctx) {
   }
 
   /** Only where there is a choice; the spot chosen stands on the search button itself. */
-  const roadButton = (rs, stage) => (wildSpots(db, stage, rs).length > 1 ? [{ id: 'wild_spot', label: '찾을 곳', sub: '' }] : []);
+  const roadButton = (rs, stage) => (wildSpots(db, stage, rs).length > 1 ? [{ id: 'wild_spot', label: '장소 고르기', sub: '야생 포켓몬을 찾을 곳' }] : []);
 
   function townButtons(rs, town) {
     const spots = wildSpots(db, town, rs).filter((s) => s.open);

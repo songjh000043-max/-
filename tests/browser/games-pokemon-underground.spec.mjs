@@ -6,6 +6,13 @@ import { FOSSIL_SPECIES, restoreFossil, getStageGates } from '../../public/v2/ga
 import { rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import * as ug from '../../public/v2/games/pokemon/engine/underground.mjs';
 
+/** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
+async function openPlace(page, id) {
+  const button = page.locator(`[data-pk-facility="${id}"], [data-pk-hub-holds~="${id}"]`).first();
+  await button.click();
+  if (await button.getAttribute('data-pk-hub-group')) await page.locator(`.pk-hub-menu [data-pk-facility="${id}"]`).click();
+}
+
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
 const fresh = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, party: [createMon(db, '399', 20)], ...extra });
@@ -428,15 +435,15 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
   await page.setViewportSize({ width: 1280, height: 800 });
   const { errors, visit, region, shot } = await boot(page, 'dc-game:pokemon:ug-dig', { admin: true });
   await visit('ch04_eterna_gym');
-  await expect(page.locator('[data-pk-facility="underground"]')).toHaveCount(0);
-  await page.locator('[data-pk-facility="underground_man"]').click();
+  await expect(page.locator('[data-pk-facility="underground"], [data-pk-hub-holds~="underground"]')).toHaveCount(0);
+  await openPlace(page, 'underground_man');
   await shot('man-1280');
   await page.locator('[data-pk-ug="kit"]').click();
   await expect.poll(async () => (await region()).underground.hasKit).toBe(true);
   expect((await region()).bag['explorer-kit']).toBe(1);
   await page.locator('.pk-close-btn').click();
-  await expect(page.locator('[data-pk-facility="underground"]')).toContainText('지하통로');
-  await page.locator('[data-pk-facility="underground_man"]').click();
+  await expect(page.locator('[data-pk-facility="underground"], [data-pk-hub-holds~="underground"]')).toBeVisible();
+  await openPlace(page, 'underground_man');
   await expect(page.locator('[data-pk-ug="kit"]')).toHaveCount(0);
   await page.locator('[data-pk-ug="down"]').click();
   const grid = page.locator('[data-pk-ug="wall"]');
@@ -451,7 +458,7 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
   for (const secret of [...made.items.map((p) => p.id), ...names]) expect(html).not.toContain(secret);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-pk-modal="underground"]')).toHaveCount(0);
-  await page.locator('[data-pk-facility="underground"]').click();
+  await openPlace(page, 'underground');
   expect((await region()).underground.activeWall).toEqual(made);
   await page.locator('.pk-close-btn').click();
 
@@ -480,7 +487,7 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
   await page.locator('.pk-close-btn').click();
   const kept = (await region()).underground.activeWall;
   expect(kept.crack).toBe(4);
-  await page.locator('[data-pk-facility="underground"]').click();
+  await openPlace(page, 'underground');
   await expect(page.getByText('벽 균열 4 / 49')).toBeVisible();
   await expect(page.getByText('묻힌 보물 3개 중 1개 발굴')).toBeVisible();
   // 키보드로도 판다.
@@ -490,7 +497,7 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
   await page.locator('.pk-close-btn').click();
 
   await visit('ch02_oreburgh_mine', { bag: { 'explorer-kit': 1 }, underground: { hasKit: true, activeWall: { ...kept, crack: 48 } } });
-  await page.locator('[data-pk-facility="underground"]').click();
+  await openPlace(page, 'underground');
   await cell(12, 9).click();
   await expect(page.locator('[data-pk-ug="result"]')).toContainText('벽이 무너졌어요!');
   await expect(page.locator('[data-pk-ug="result"]')).toContainText('불꽃의돌');
@@ -509,7 +516,7 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
     save.devMode = true;
     await window.__pkDebug.setState(save);
   });
-  await page.locator('[data-pk-facility="underground"]').click();
+  await openPlace(page, 'underground');
   await page.locator('[data-pk-ug-tool="hammer"]').click();
   await cell(12, 9).click();
   await cell(1, 2).click();
@@ -548,7 +555,7 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
   const { errors, visit, region, shot } = await boot(page, 'dc-game:pokemon:ug-base');
   const spheres = { red: [28, 14, 9, 6, 3], blue: [21, 17, 5, 2], green: [30, 12, 8, 1], diamond: [16, 9, 4], pearl: [22, 7, 5] };
   await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1, revive: 1, 'old-amber': 2 }, underground: { hasKit: true, spheres, totalFinds: 20 } });
-  await page.locator('[data-pk-facility="underground"]').click();
+  await openPlace(page, 'underground');
   const tab = (id) => page.locator(`[data-pk-ug-tab="${id}"]`).click();
   await tab('trade');
   await expect(page.locator('[data-pk-ug-offer]')).toHaveCount(7);
@@ -635,7 +642,7 @@ test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에
     await page.setViewportSize({ width, height });
     await page.evaluate((on) => { document.documentElement.dataset.theme = on ? 'dark' : 'light'; }, dark);
     const name = `${width}${dark ? '-dark' : ''}`;
-    await page.locator('[data-pk-facility="underground"]').click();
+    await openPlace(page, 'underground');
     await expect(page.locator('.pk-ug-cell .pk-ug-pic')).not.toHaveCount(0);
     await fits(`dig ${name}`);
     await shot(`wall-${name}`);

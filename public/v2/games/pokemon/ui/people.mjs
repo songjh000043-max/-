@@ -337,19 +337,14 @@ export function createPeopleFeature(ctx) {
       const people = here ? peopleAt(db, rs, here.id) : [];
       if (!people.length || !(rs.party || []).length) return [];
       const fresh = people.filter((p) => stateNow(rs, p) === 'new').length;
-      const sub = fresh ? `새 이야기 ${fresh}` : '이야기하기';
-      // A road's quick buttons have one line: what is new stands in the label.
-      return [{ id: ID, label: here.town ? '주민 만나기' : `만난 사람${fresh ? ` · ${sub}` : ''}`, sub }];
+      return [{ id: ID, label: `${here.town ? '주민 만나기' : '사람 만나기'}${fresh ? ` · 새 이야기 ${fresh}` : ''}`, sub: people.map((p) => p.nameKo).join(' · ') }];
     },
     open() {
       if (ctx.isBusy()) return;
       const rs = ctx.rs();
       const here = placeHere(rs);
       const people = here ? peopleAt(db, rs, here.id) : [];
-      if (people.length < 2) {
-        if (people.length) talk(people[0]);
-        return;
-      }
+      if (!people.length) return;
       ctx.openModal(renderArrivalChoices(people.map((p) => ({ stageId: p.id, titleKo: `${p.placeKo} · ${p.nameKo}`, noteKo: STATE_KO[stateNow(rs, p)] })), {
         title: '누구를 만날까요?',
         onClose: ctx.closeModal,

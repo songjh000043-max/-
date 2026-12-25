@@ -119,14 +119,14 @@ test('스프레이 스위치: 켜면 하나 쓰고, 끄면 남은 수를 두었�
   await expect(spray).toHaveAttribute('aria-checked', 'false');
   await spray.click();
   await expect(spray).toHaveAttribute('aria-checked', 'true');
-  await expect(spray).toContainText('트레이너 2명 남음');
-  // 바로 만난 트레이너가 자기 대사를 한다
-  await expect(line).toHaveText('눈이 마주쳤으니 승부다!');
+  await expect(spray).toContainText('2명 동안');
+  // 아직 아무도 만나지 않았다: 트레이너는 `모험하기`를 눌러야 나온다
+  await expect(line).not.toHaveText('눈이 마주쳤으니 승부다!');
   expect((await g.region()).bag['super-repel'] || 0).toBe(0);
   await spray.click();
   await expect(spray).toHaveAttribute('aria-checked', 'false');
-  await expect(spray).toContainText('트레이너 2명 남겨 둠');
-  await expect(page.locator('[data-pk-action="wild"]')).toContainText('야생 포켓몬 찾기');
+  await expect(spray).toContainText('2명 남겨 둠');
+  await expect(page.locator('[data-pk-action="wild"]')).toContainText('모험하기');
   await spray.click();
   await expect(spray).toHaveAttribute('aria-checked', 'true');
   const rs = await g.region();
@@ -134,7 +134,7 @@ test('스프레이 스위치: 켜면 하나 쓰고, 끄면 남은 수를 두었�
   expect(g.errors).toEqual([]);
 });
 
-test('개발자 모드: 스프레이 스위치가 야생 차단을 켜고 끄며, 서 있는 트레이너는 자기 대사를 한다', async ({ page }) => {
+test('개발자 모드: 스프레이 스위치가 야생 차단을 켜고 끈다', async ({ page }) => {
   const g = await open(page, { admin: true });
   const spray = page.getByRole('switch', { name: '스프레이' });
   await page.evaluate(() => window.__road('bz_route_230', {}, { devNoWild: false }));
@@ -142,7 +142,6 @@ test('개발자 모드: 스프레이 스위치가 야생 차단을 켜고 끄며
   const cans = (await g.region()).bag.repel;
   await spray.click();
   await expect(spray).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('.pk-dialogue-text')).toHaveText(await page.evaluate(() => window.__pkDebug.getDb().story.stages.find((x) => x.id === 'bz_route_230').trainers[0].intro));
   await expect(page.locator('.pk-stage')).not.toContainText('야생 차단이 켜져');
   expect((await g.region()).devNoWild).toBe(true);
   expect((await g.region()).bag.repel).toBe(cans);
@@ -152,24 +151,26 @@ test('개발자 모드: 스프레이 스위치가 야생 차단을 켜고 끄며
   expect(g.errors).toEqual([]);
 });
 
-test('도로마다 만나는 트레이너는 저장된 자기 대사를 한다', async ({ page }) => {
+test('도로의 트레이너는 모두 자기 대사가 있고, 모험하기를 눌러 만나면 그 말로 시작한다', async ({ page }) => {
   const g = await open(page);
-  const wrong = await page.evaluate(async () => {
-    const out = [];
+  const [roads, silent] = await page.evaluate(() => {
     const road = window.__pkDebug.getDb().story.stages.filter((s) => ['route', 'cave', 'dungeon'].includes(s.type) && s.trainers?.length);
-    for (const stage of road) {
-      for (const [i, tr] of stage.trainers.entries()) {
-        // Talks before this trainer (a rival at the entrance, a grunt's scene) are over.
-        const scenes = Object.fromEntries(Object.keys(stage.scenes || {}).map((id) => [id, 99]));
-        await window.__road(stage.id, { trainerIdx: i, wildSteps: 100, rivalDone: Boolean(stage.rivalFirst), scenes }, { repelRemaining: 1, repelActiveType: 'repel' });
-        const text = document.querySelector('.pk-dialogue-text')?.textContent;
-        // A trainer without lines of its own is reported by id.
-        if (!tr.intro) out.push(tr.id);
-        else if (text !== tr.intro) out.push([stage.id, tr.nameKo, text]);
-      }
-    }
-    return [road.length > 10, out];
+    return [road.length, road.flatMap((s) => s.trainers).filter((tr) => !tr.intro).map((tr) => tr.id)];
   });
-  expect(wrong).toEqual([true, []]);
+  expect(roads).toBeGreaterThan(10);
+  expect(silent).toEqual([]);
+  for (const [id, trainerIdx] of [['ch01_route_202', 1], ['bz_route_230', 0], ['ch16_victory_road', 3]]) {
+    const intro = await page.evaluate(async ([road, idx]) => {
+      window.__pkFastAnim = true;
+      const stage = window.__pkDebug.getDb().story.stages.find((s) => s.id === road);
+      const scenes = Object.fromEntries(Object.keys(stage.scenes || {}).map((x) => [x, 99]));
+      await window.__road(road, { trainerIdx: idx, wildSteps: 100, rivalDone: Boolean(stage.rivalFirst), scenes }, { repelRemaining: 1, repelActiveType: 'repel' });
+      window.__pkFastAnim = false;
+      return stage.trainers[idx].intro;
+    }, [id, trainerIdx]);
+    await expect(page.locator('.pk-dialogue-text')).not.toHaveText(intro);
+    await page.locator('[data-pk-action="wild"]').click();
+    await expect(page.locator('.pk-dialogue-text')).toHaveText(intro);
+  }
   expect(g.errors).toEqual([]);
 });

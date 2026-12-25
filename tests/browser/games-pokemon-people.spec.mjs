@@ -270,10 +270,10 @@ for (const [w, h] of [[1280, 800], [390, 800]]) {
   });
 }
 
-test('길에서는 만난 사람이 한 줄 버튼으로 나오고, 발자국 박사가 리본을 달아 준다', async ({ page }) => {
+test('길에서도 사람을 골라 만나고, 발자국 박사가 리본을 달아 준다', async ({ page }) => {
   const g = await open(page, 'ch07_route_214_213', [['387', 30, { happiness: 255 }]], {}, { width: 390, height: 800 });
   const button = page.locator('[data-pk-facility="people"]');
-  await expect(button).toContainText('만난 사람 · 새 이야기');
+  await expect(button).toContainText(/사람 만나기\s*새 이야기/);
   await button.click();
   await page.locator('[data-pk-destination="footstep"]').click();
   await page.locator('[data-pk-fac-pick="0"]').click();
@@ -315,10 +315,10 @@ for (const [w, h] of [[1280, 800], [390, 800]]) {
         Object.assign(rs, { stageId: s.id, stageProgress: { ...HUB } });
         await d.setState(structuredClone(st));
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const strip = document.querySelector('.pk-road-strip');
-        if (!strip) continue;
-        const box = strip.getBoundingClientRect();
-        const buttons = [...strip.querySelectorAll('button')].map((b) => [b.textContent, b.getBoundingClientRect()]);
+        const board = document.querySelector('.pk-ctrl-road');
+        if (!board) continue;
+        const box = board.getBoundingClientRect();
+        const buttons = [...board.querySelectorAll('button')].map((b) => [b.textContent, b.getBoundingClientRect()]);
         out.push({ id: s.id, n: buttons.length, hidden: buttons.filter(([, r]) => r.left < box.left - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.height < 40).map(([t]) => t), fits: document.documentElement.scrollHeight <= innerHeight });
       }
       return out;
