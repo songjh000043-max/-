@@ -2071,7 +2071,7 @@ export async function mount(host, api) {
     return true;
   }
 
-  /** Under `야생 포켓몬 찾기`: the outbreak here, else the time of day at the spot chosen. */
+  /** Under `모험하기`: the outbreak here, else the time of day at the spot chosen. */
   function searchNoteKo(rs, stage) {
     if (!stage || !wildPool(stage).length) return '';
     const spot = chosenSpot(db, stage, rs);
