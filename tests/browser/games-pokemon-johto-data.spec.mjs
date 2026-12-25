@@ -209,8 +209,8 @@ test('지방 목록: 성도의 값이 채워졌고 아직 열리지 않았다', 
     playerNames: { m: '심향', f: '금선' }, rivalNameKo: '실버', professor: { nameKo: '공박사' }, storyRev: 1, nationalDexStageId: 'jpg_home', roamAfterStageId: 'jh05_burned_tower' });
   expect(r.leagueStageIds).toHaveLength(5);
   expect(r.features).toEqual(['trainers', 'wild', 'people', 'finds', 'daycare', 'apricorn', 'bugContest', 'alphRuins', 'pokeathlon', 'safari', 'gameCorner', 'frontier', 'rematch', 'phone']);
-  // No story yet, so not even a developer gets in: `startStageId` comes with it.
-  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, false]);
+  // The story has a beginning (`startStageId`): a developer gets in, nobody else does.
+  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
   expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh']);
 });
 

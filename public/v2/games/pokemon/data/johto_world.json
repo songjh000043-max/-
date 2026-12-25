@@ -1,0 +1,308 @@
+{
+ "version": 1,
+ "stageToMapId": {
+  "jh01_home_intro": "NEW_BARK_TOWN",
+  "jh01_elm_lab": "NEW_BARK_TOWN",
+  "jh01_route_29": "ROUTE_29",
+  "jh01_cherrygrove": "CHERRYGROVE_CITY",
+  "jh01_mr_pokemon": "ROUTE_30",
+  "jh01_cherrygrove_rival": "CHERRYGROVE_CITY",
+  "jh01_lab_theft": "NEW_BARK_TOWN",
+  "jh01_catch_lesson": "ROUTE_29",
+  "jh02_route_30": "ROUTE_30",
+  "jh02_route_31": "ROUTE_31",
+  "jh02_violet_city": "VIOLET_CITY",
+  "jh02_sprout_tower": "SPROUT_TOWER",
+  "jh02_violet_gym": "VIOLET_CITY",
+  "jh02_togepi_egg": "VIOLET_CITY",
+  "jh03_route_32": "ROUTE_32",
+  "jh03_union_cave": "UNION_CAVE",
+  "jh03_route_33": "ROUTE_33",
+  "jh03_azalea_town": "AZALEA_TOWN",
+  "jh03_slowpoke_well": "SLOWPOKE_WELL",
+  "jh03_azalea_gym": "AZALEA_TOWN",
+  "jh03_azalea_rival": "AZALEA_TOWN",
+  "jh04_ilex_forest": "ILEX_FOREST",
+  "jh04_route_34": "ROUTE_34",
+  "jh04_goldenrod_city": "GOLDENROD_CITY",
+  "jh04_goldenrod_gym": "GOLDENROD_CITY",
+  "jh04_flower_shop": "GOLDENROD_CITY",
+  "jh05_route_35": "ROUTE_35",
+  "jh05_national_park": "NATIONAL_PARK",
+  "jh05_route_36": "ROUTE_36",
+  "jh05_route_37": "ROUTE_37",
+  "jh05_ecruteak_city": "ECRUTEAK_CITY",
+  "jh05_burned_tower": "BURNED_TOWER",
+  "jh05_ecruteak_gym": "ECRUTEAK_CITY",
+  "jh06_route_38": "ROUTE_38",
+  "jh06_route_39": "ROUTE_39",
+  "jh06_olivine_city": "OLIVINE_CITY",
+  "jh06_lighthouse": "OLIVINE_LIGHTHOUSE",
+  "jh06_route_40": "ROUTE_40",
+  "jh06_route_41": "ROUTE_41",
+  "jh06_cianwood_city": "CIANWOOD_CITY",
+  "jh06_cianwood_gym": "CIANWOOD_CITY",
+  "jh06_eusine": "CIANWOOD_CITY",
+  "jh06_lighthouse_cure": "OLIVINE_LIGHTHOUSE",
+  "jh06_olivine_gym": "OLIVINE_CITY",
+  "jh07_route_42": "ROUTE_42",
+  "jh07_mahogany_town": "MAHOGANY_TOWN",
+  "jh07_route_43": "ROUTE_43",
+  "jh07_lake_of_rage": "LAKE_OF_RAGE",
+  "jh07_rocket_hideout": "ROCKET_HIDEOUT",
+  "jh07_mahogany_gym": "MAHOGANY_TOWN",
+  "jh08_radio_tower": "RADIO_TOWER",
+  "jh08_underground": "GOLDENROD_TUNNEL",
+  "jh08_radio_tower_top": "RADIO_TOWER",
+  "jh09_route_44": "ROUTE_44",
+  "jh09_ice_path": "ICE_PATH",
+  "jh09_blackthorn_city": "BLACKTHORN_CITY",
+  "jh09_blackthorn_gym": "BLACKTHORN_CITY",
+  "jh09_dragons_den": "DRAGONS_DEN",
+  "jh10_master_ball": "NEW_BARK_TOWN",
+  "jh10_kimono_girls": "ECRUTEAK_CITY",
+  "jh10_cover_legend": "BELL_TOWER",
+  "jh11_route_27": "ROUTE_27",
+  "jh11_route_26": "ROUTE_26",
+  "jh11_reception_gate": "RECEPTION_GATE",
+  "jh11_victory_road": "VICTORY_ROAD",
+  "jh11_indigo_plateau": "INDIGO_PLATEAU",
+  "jh12_e4_will": "INDIGO_PLATEAU",
+  "jh12_e4_koga": "INDIGO_PLATEAU",
+  "jh12_e4_bruno": "INDIGO_PLATEAU",
+  "jh12_e4_karen": "INDIGO_PLATEAU",
+  "jh12_champion_lance": "INDIGO_PLATEAU",
+  "jpg_home": "NEW_BARK_TOWN",
+  "jpg_dojo": "GOLDENROD_CITY",
+  "jpg_league_rematch": "INDIGO_PLATEAU",
+  "jpg_oak_silver": "NEW_BARK_TOWN",
+  "jpg_route_28": "ROUTE_28",
+  "jpg_mt_silver": "MT_SILVER",
+  "jpg_mt_silver_cave": "MT_SILVER_CAVE",
+  "jpg_red": "MT_SILVER_CAVE",
+  "jrt_ruins_of_alph": "RUINS_OF_ALPH",
+  "jrt_goldenrod_tunnel": "GOLDENROD_TUNNEL",
+  "jrt_pokeathlon": "POKEATHLON_DOME",
+  "jrt_mt_mortar": "MT_MORTAR",
+  "jrt_dark_cave_west": "DARK_CAVE",
+  "jrt_dark_cave_east": "DARK_CAVE",
+  "jrt_route_45": "ROUTE_45",
+  "jrt_route_46": "ROUTE_46",
+  "jrt_bell_tower": "BELL_TOWER",
+  "jrt_whirl_islands": "WHIRL_ISLANDS",
+  "jrt_route_47": "ROUTE_47",
+  "jrt_route_48": "ROUTE_48",
+  "jrt_safari_gate": "SAFARI_ZONE_GATE",
+  "jrt_tohjo_falls": "TOHJO_FALLS",
+  "jpg_battle_frontier": "BATTLE_FRONTIER",
+  "jpg_suicune_47": "ROUTE_47",
+  "jpg_suicune_lake": "LAKE_OF_RAGE",
+  "jpg_suicune": "BURNED_TOWER",
+  "jpg_second_feather": "RADIO_TOWER",
+  "jpg_second_legend": "WHIRL_ISLANDS",
+  "jpg_gs_ball": "AZALEA_TOWN",
+  "jpg_celebi": "ILEX_FOREST",
+  "jpg_giovanni": "TOHJO_FALLS",
+  "jpg_dragons_den_tag": "DRAGONS_DEN",
+  "jpg_silver_league": "INDIGO_PLATEAU"
+ },
+ "stageToTownId": {
+  "jh01_home_intro": "new_bark",
+  "jh01_elm_lab": "new_bark",
+  "jh01_cherrygrove": "cherrygrove",
+  "jh01_cherrygrove_rival": "cherrygrove",
+  "jh01_lab_theft": "new_bark",
+  "jh02_violet_city": "violet",
+  "jh02_violet_gym": "violet",
+  "jh02_togepi_egg": "violet",
+  "jh03_route_32": "route32_center",
+  "jh03_azalea_town": "azalea",
+  "jh03_azalea_gym": "azalea",
+  "jh03_azalea_rival": "azalea",
+  "jh04_goldenrod_city": "goldenrod",
+  "jh04_goldenrod_gym": "goldenrod",
+  "jh04_flower_shop": "goldenrod",
+  "jh05_ecruteak_city": "ecruteak",
+  "jh05_ecruteak_gym": "ecruteak",
+  "jh06_olivine_city": "olivine",
+  "jh06_cianwood_city": "cianwood",
+  "jh06_cianwood_gym": "cianwood",
+  "jh06_eusine": "cianwood",
+  "jh06_olivine_gym": "olivine",
+  "jh07_mahogany_town": "mahogany",
+  "jh07_mahogany_gym": "mahogany",
+  "jh09_blackthorn_city": "blackthorn",
+  "jh09_blackthorn_gym": "blackthorn",
+  "jh10_master_ball": "new_bark",
+  "jh10_kimono_girls": "ecruteak",
+  "jh11_indigo_plateau": "league",
+  "jh12_e4_will": "league",
+  "jh12_e4_koga": "league",
+  "jh12_e4_bruno": "league",
+  "jh12_e4_karen": "league",
+  "jh12_champion_lance": "league",
+  "jpg_home": "new_bark",
+  "jpg_dojo": "goldenrod",
+  "jpg_league_rematch": "league",
+  "jpg_oak_silver": "new_bark",
+  "jpg_mt_silver": "mt_silver",
+  "jrt_safari_gate": "safari_gate",
+  "jpg_battle_frontier": "frontier",
+  "jpg_gs_ball": "azalea",
+  "jpg_silver_league": "league"
+ },
+ "towns": [],
+ "gates": {},
+ "hmPaths": {},
+ "hmUseKo": {},
+ "routeItems": {},
+ "leads": [],
+ "questItems": {},
+ "gifts": [],
+ "sceneOf": {},
+ "people": [],
+ "berryFields": [],
+ "apricornTrees": {},
+ "config": {
+  "text": {
+   "clearKo": "성도지방 클리어",
+   "championKo": "성도 챔피언",
+   "regionDexKo": "성도도감",
+   "starterTitleKo": "공박사의 연구소",
+   "flyLockKo": "공중날기는 진청시티에서 받을 수 있어요.",
+   "rumourTitleKo": "성도의 소문",
+   "rumourHintKo": "성도 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.",
+   "roamPlaceKo": "성도 도로"
+  },
+  "assets": {
+   "map": "maps/johto_fly_map.png",
+   "badgeCase": null,
+   "professor": "trainers/johto/professor_elm.png",
+   "champion": "trainers/johto/champion_lance.png"
+  },
+  "badgeCase": {
+   "image": null,
+   "slots": [
+    {
+     "x": 44,
+     "y": 60,
+     "w": 42
+    },
+    {
+     "x": 100,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 156,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 212,
+     "y": 60,
+     "w": 42
+    },
+    {
+     "x": 44,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 100,
+     "y": 116,
+     "w": 42
+    },
+    {
+     "x": 156,
+     "y": 116,
+     "w": 42
+    },
+    {
+     "x": 212,
+     "y": 116,
+     "w": 42
+    }
+   ]
+  },
+  "cardStars": [
+   {
+    "id": "clear",
+    "labelKo": "성도지방 클리어",
+    "rule": "championCleared"
+   },
+   {
+    "id": "dex",
+    "labelKo": "성도도감 완성",
+    "rule": "dexComplete"
+   },
+   {
+    "id": "print",
+    "labelKo": "배틀프런티어 금프린트",
+    "rule": "goldPrint"
+   },
+   {
+    "id": "rematch",
+    "labelKo": "관장 재대결 8명",
+    "rule": "rematchAll"
+   },
+   {
+    "id": "athlon",
+    "labelKo": "포켓슬론 10경기 기본 기록 넘기",
+    "rule": "athlonRecords"
+   }
+  ],
+  "legendsLockKo": "챔피언 목호를 이기면 열려요",
+  "bankLockKo": "챔피언 목호를 이기면 열려요",
+  "fallbackFlyKey": "18",
+  "intro": {
+   "fields": [
+    "gender",
+    "playerName"
+   ]
+  },
+  "dexCompleteExempt": [
+   "144",
+   "145",
+   "146",
+   "150",
+   "151"
+  ],
+  "dexCompleteKo": "",
+  "dexRating": [],
+  "leftInTown": {},
+  "seekerSteps": [
+   {
+    "whenKo": "배지 3개를 모으면",
+    "cleared": "jh04_goldenrod_gym"
+   },
+   {
+    "whenKo": "라디오타워 사건을 해결하면",
+    "cleared": "jh08_radio_tower_top"
+   },
+   {
+    "whenKo": "챔피언을 이기면",
+    "champion": true
+   },
+   {
+    "whenKo": "관장 8명과 다시 겨뤄 이기면",
+    "cleared": "jpg_dojo"
+   }
+  ],
+  "leagueStrongerAfter": "johtoLeadersCleared",
+  "freeStages": [],
+  "onClear": {},
+  "departmentStore": {
+   "placeKo": "금빛 백화점"
+  },
+  "safari": {
+   "placeKo": "사파리존"
+  },
+  "gameCorner": {
+   "cityKo": "금빛시티"
+  },
+  "lookPlaces": {
+   "201": "알프의 유적 석판을 맞춘 만큼 만나는 글자가 늘어요."
+  }
+ }
+}
