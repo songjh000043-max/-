@@ -367,8 +367,12 @@ export function createStageUI(host, callbacks = {}) {
   /** `flip` folds or opens it at once; then it is seen to snap shut (the game follows, `queueFit`) or to drop open. */
   let guideRun = null;
   function foldGuide(flip) {
-    const box = () => ({ height: guide.offsetHeight, tab: guideToggle.offsetWidth, margin: getComputedStyle(guide).margin });
+    const box = () => {
+      const { width, height } = getComputedStyle(guideMain);
+      return { height: guide.offsetHeight, tab: guideToggle.offsetWidth, margin: getComputedStyle(guide).margin, words: `flex: 0 0 ${width}; height: ${height}; margin-right: -100px` };
+    };
     guideRun?.cancel();
+    guideMain.style.cssText = '';
     const from = box();
     flip();
     const to = box();
@@ -380,10 +384,12 @@ export function createStageUI(host, callbacks = {}) {
     const middle = off ? { clipPath: first.clipPath, offset: 0.7 } : { clipPath: last.clipPath, offset: 0.35 };
     guide.classList.add('is-folding');
     guideMain.hidden = false;
+    guideMain.style.cssText = (off ? from : to).words; // the size it stands in: the wider tab must not wrap the words again
     const run = guideRun = guide.animate([first, middle, last], { duration: off ? 210 : 230, easing: off ? 'cubic-bezier(.5, 0, .15, 1)' : 'cubic-bezier(.2, .9, .25, 1)' });
     run.finished.catch(() => {}).then(() => {
       if (guideRun !== run) return;
       guide.classList.remove('is-folding');
+      guideMain.style.cssText = '';
       guideMain.hidden = guide.classList.contains('is-off');
     });
   }

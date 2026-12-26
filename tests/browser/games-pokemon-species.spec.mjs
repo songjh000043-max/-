@@ -119,7 +119,7 @@ const HOMES = `가디 ch01_starter_pick - 2 2|가디 ch01_route_202 - 2 2|피콘
   |캐터피 ch03_route_204 - 10 10|뿔충이 ch03_route_204 - 10 10|피콘 ch03_route_204 - 10 10|연꽃몬 ch03_route_204 - 10 10|도토링 ch03_route_204 - 10 10|연꽃몬 rt_route_205_north - 13 14
   |캐터피 ch04_eterna_forest - 13 13|단데기 ch04_eterna_forest - 13 13|뿔충이 ch04_eterna_forest - 13 13|딱충이 ch04_eterna_forest - 13 13|피콘 ch04_eterna_forest - 13 13|도토링 ch04_eterna_forest - 13 13
   |모래두지 ch05_wayward_cave - 17 20|쟝고 rt_route_208 - 20 20|세비퍼 rt_route_208 - 20 20|식스테일 ch06_route_209 - 17 19|피콘 rt_route_210 - 19 21|도토링 rt_route_210 - 21 21|잎새코 rt_route_210 - 19 19
-  |쟝고 rt_route_210_north - 29 30|세비퍼 rt_route_210_north - 29 30|깜지곰 rt_route_211 - 15 16|아보 rt_route_212 south 23 26|연꽃몬 rt_route_212 south 26 26|로토스 rt_route_212 south 23 23|식스테일 ch07_route_214 - 24 24
+  |쟝고 rt_route_210_north - 29 30|세비퍼 rt_route_210_north - 29 30|깜지곰 rt_route_211 - 15 16|아보 rt_route_212 - 23 26|연꽃몬 rt_route_212 - 26 26|로토스 rt_route_212 - 23 23|식스테일 ch07_route_214 - 24 24
   |깜까미 ch09_iron_island - 30 32|입치트 ch09_iron_island - 30 32|루나톤 ch10_lake_verity - 4 4|솔록 ch10_lake_verity - 4 4|루나톤 ch10_lake_valor - 40 41|솔록 ch10_lake_valor - 40 41|깜지곰 ch11_lake_acuity - 40 41|루나톤 ch11_lake_acuity - 40 41|솔록 ch11_lake_acuity - 40 41
   |링곰 ch11_route_216 - 35 35|링곰 ch11_route_216_217 - 35 35|링곰 rt_acuity_lakefront - 35 35|루나톤 ch13_mt_coronet_climb - 38 40|솔록 ch13_mt_coronet_climb - 38 40|루나톤 ch13_mt_coronet_climb snow 38 39|솔록 ch13_mt_coronet_climb snow 38 39
   |루나톤 pg_giratina - 18 38|솔록 pg_giratina - 18 38|루나톤 rt_sendoff_spring - 39 40|솔록 rt_sendoff_spring - 39 40|단단지 bz_route_224 - 52 52|고지 bz_route_228 - 49 50|피콘 bz_route_229 - 48 48|로토스 bz_route_229 - 48 48|잎새코 bz_route_229 - 48 48`.split('|').map((r) => r.trim().split(/\s+/));

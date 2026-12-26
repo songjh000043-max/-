@@ -179,11 +179,12 @@ test('어느 길로 들어와도 막다른 상태가 없고, 저장을 거쳐도
 
 test('챔피언이 되기 전에는 배틀존 도로와 224번도로가 잠기고, 개발자 모드는 전부 연다', () => {
   const before = upToChampion.filter((id) => id !== CHAMPION);
-  for (const [stageId, to] of [['ch16_victory_road', 'pg_victory_road_marley'], ['pg_fight_area', 'bz_route_225'], ['pg_fight_area', 'bz_route_230']]) {
+  const TOLD = '파이트에리어의 이야기를 마치면 열려요';
+  for (const [stageId, to, why, by] of [['ch16_victory_road', 'pg_victory_road_marley', '챔피언이 되면 열려요', CHAMPION], ['pg_fight_area', 'bz_route_225', TOLD, 'pg_fight_area'], ['pg_fight_area', 'bz_route_230', TOLD, 'pg_fight_area']]) {
     const rs = start(stageId, { championCleared: false, completedStages: [...before] });
-    expect(gateTo(rs, to)).toMatchObject({ unlocked: false, lockReasonKo: '챔피언이 되면 열려요' });
+    expect(gateTo(rs, to)).toMatchObject({ unlocked: false, lockReasonKo: why });
     expect(story.getStageGates(db, w, rs, stageId, true).every((g) => g.unlocked)).toBe(true);
-    rs.completedStages.push(CHAMPION);
+    rs.completedStages.push(by);
     expect(gateTo(rs, to).unlocked).toBe(true);
   }
   for (const id of ['ch16_victory_road', 'ch17_e4_aaron', CHAMPION]) {
@@ -205,9 +206,13 @@ test('이야기 안내와 스피드 모드는 새 도로로 끌려가지 않는�
   for (const id of ['pg_fight_area', ...Object.keys(NAMES)]) {
     const rs = start(id, { completedStages: [...upToChampion, 'pg_fight_area', id], stageProgress: done });
     const guide = journeyGuide(db, rs, story.getStageProgressSummary(db, rs));
+    expect(story.getLegendLeads(db, w, rs).some((l) => NAMES[l.stageId])).toBe(false);
+    if (id === 'bz_route_227') { // the mountain of the story is its very next door
+      expect(guide).toBe('227번도로 북쪽 하드마운틴으로 가세요');
+      continue;
+    }
     expect(guide, id).toMatch(/^타운맵의 \? 표시를 눌러 .+ 가서 소문을 확인하세요$/);
     for (const name of Object.values(NAMES)) expect(guide).not.toContain(name);
-    expect(story.getLegendLeads(db, w, rs).some((l) => NAMES[l.stageId])).toBe(false);
   }
   const api = { points: { balance: () => 400, spend: () => true } };
   for (const id of Object.keys(NAMES)) {

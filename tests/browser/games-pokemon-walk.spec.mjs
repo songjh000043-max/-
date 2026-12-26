@@ -1,0 +1,148 @@
+/**
+ * A bot walks the whole story of both regions (`games-walk-kit.mjs`, no page): by the guide alone, after wandering about at random,
+ * and from saves older versions left behind (`games-walk-saves.json.gz`: real ones of every version, written by its own engine).
+ * `PK_ROOT=<checkout>/public/v2/games/pokemon` walks another checkout.
+ */
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { test, expect } from '@playwright/test';
+import { GAME_ROOT, openWalk, seeded } from './games-walk-kit.mjs';
+
+test.describe.configure({ mode: 'parallel', timeout: 240000 });
+
+/** Seeds of the random walks per region (`PK_SEEDS`: more of them, by hand). */
+const SEEDS = Number(process.env.PK_SEEDS) || 8;
+const REGIONS = { sinnoh: '신오', johto: '성도' };
+const { FIRST } = await import(pathToFileURL(`${GAME_ROOT}/engine/migrate.mjs`).href);
+
+/** What the bot has to say while it walks: every line is something a player would trip over. */
+function diary() {
+  const lines = new Set();
+  return { lines, note: (kind, text) => lines.add(`${kind} | ${text}`), done: () => expect([...lines]).toEqual([]) };
+}
+
+/** One walk by the guide to the end (kept, every test below starts from it): the save at the end, at every new place and right before each part was over. */
+const walks = {};
+async function guidedWalk(region) {
+  if (walks[region]) return walks[region];
+  const w = await openWalk(region);
+  const { note, done } = diary();
+  const rs = w.newGame();
+  const [arrived, leaving] = [[], []];
+  let before = '';
+  let [place, count] = ['', 0];
+  w.follow(rs, { note, onStep: (now) => {
+    const save = JSON.stringify(now);
+    if (now.completedStages.length !== count && before) leaving.push(before);
+    if (now.stageId !== place) arrived.push(save);
+    [place, count, before] = [now.stageId, now.completedStages.length, save];
+  } });
+  walks[region] = { w, rs, arrived, leaving, done };
+  return walks[region];
+}
+
+/** Known and harmless: the last two scenes of Sinnoh's epilogue can be seen the other way round. */
+const EITHER_WAY = ['pg_cynthia_rematch'];
+
+for (const [region, ko] of Object.entries(REGIONS)) {
+  test(`${ko}: 안내하는 문만 눌러도 챔피언 뒤의 이야기와 소문까지 모두 끝난다`, async () => {
+    const { w, rs, done } = await guidedWalk(region);
+    expect(w.missing(rs)).toEqual([]);
+    done();
+    const after = diary();
+    expect(w.followRumours(w.reload(rs), { note: after.note })).toEqual([]);
+    after.done();
+  });
+
+  test(`${ko}: 새 게임은 지금 판으로 적히고, 다시 열어도 옛 저장으로 보지 않는다`, async () => {
+    const w = await openWalk(region);
+    const rs = w.newGame();
+    expect(w.reload(rs).storyRev).toBe(rs.storyRev);
+  });
+
+  test(`${ko}: 어느 때에도 차례가 안 된 이야기로 들어가는 문이 없고, 곁길에서도 안내가 갈 곳을 안다`, async () => {
+    const { w, leaving } = await guidedWalk(region);
+    const found = new Map();
+    const { note, done } = diary();
+    for (const save of leaving) {
+      const rs = JSON.parse(save);
+      if (rs.currentFlyId || rs.leagueRun) continue;
+      for (const { id, open, way } of w.aheadOf(rs, note)) if (!EITHER_WAY.includes(id) && !found.has(id)) found.set(id, `${open[0]} 전에 ${way.join(' → ')}`);
+    }
+    expect([...found.values()]).toEqual([]);
+    done();
+  });
+
+  test(`${ko}: 제멋대로 다니다가 안내를 따라도 이야기가 이어지고 빠지는 것이 없다`, async () => {
+    const { w, arrived } = await guidedWalk(region);
+    const { note, done } = diary();
+    for (let seed = 0; seed < SEEDS; seed += 1) {
+      const rng = seeded(seed * 7919 + 13);
+      let rs = w.reload(JSON.parse(arrived[Math.floor(((seed + rng()) / SEEDS) * arrived.length)]));
+      await test.step(`씨앗 ${seed} (${rs.stageId})`, async () => {
+        for (let i = 0; i < 60; i += 1) [rs] = w.wander(rs, rng);
+        const next = w.chain.findIndex((id) => !w.past(rs, id));
+        const whole = seed % 4 === 0;
+        w.follow(rs, { note, rng: seed % 2 ? rng : null, until: whole || next < 0 ? null : w.chain[Math.min(next + 6, w.chain.length - 1)] });
+        if (whole) expect(w.missing(rs)).toEqual([]);
+      });
+    }
+    done();
+  });
+
+  test(`${ko}: 리그의 어느 방에서 져도 다시 들어가 챔피언이 된다`, async () => {
+    const w = await openWalk(region);
+    const { note, done } = diary();
+    const rooms = w.chain.filter((id) => w.stage(id).type === 'league');
+    const base = w.newGame();
+    w.follow(base, { until: w.chain[w.chain.indexOf(rooms[0]) - 1] });
+    const lost = [];
+    // In every room once: out, back in by the guide, and on to the next.
+    w.follow(base, { note, until: rooms.at(-1), onStep: (rs) => {
+      const now = !rs.currentFlyId && w.summary(rs);
+      if (!rooms.includes(rs.stageId) || now.phase !== 'boss' || lost.includes(rs.stageId)) return;
+      lost.push(rs.stageId);
+      const { enemyTrainer, special } = w.S.getBossBattle(rs, now);
+      w.lose(rs, 'boss', enemyTrainer, special);
+    } });
+    expect(lost).toEqual(rooms);
+    expect(base.championCleared).toBe(true);
+    done();
+  });
+}
+
+const OLD = JSON.parse(gunzipSync(readFileSync(new URL('./games-walk-saves.json.gz', import.meta.url))));
+for (const [region, ko] of Object.entries(REGIONS)) {
+  test(`${ko}: 옛 판의 저장이 어디에 서 있든 그대로 이어지고, 가진 것을 잃지 않는다`, async () => {
+    const w = await openWalk(region);
+    const known = new Set(w.stages.map((s) => s.id));
+    const { note, done } = diary();
+    const saves = OLD.filter((x) => x.region === region);
+    for (const [i, { rev, name, save }] of saves.entries()) {
+      await test.step(`판 ${rev} · ${name}`, async () => {
+        const rs = w.state.normalizeRegionState(JSON.parse(JSON.stringify(save)), region);
+        if (region === FIRST.region.id && FIRST.needsStory(save)) FIRST.migrateWithStory(rs, w.db.story);
+        expect(save.completedStages.filter((id) => known.has(id) && !rs.completedStages.includes(id)), '끝낸 곳').toEqual([]);
+        expect(save.badges.filter((id) => !rs.badges.includes(id)), '배지').toEqual([]);
+        expect(save.hms.filter((id) => !rs.hms.includes(id)), '비전머신').toEqual([]);
+        expect(Object.keys(save.trainerWins || {}).filter((id) => rs.trainerWins[id] == null), '이긴 트레이너').toEqual([]);
+        expect(known.has(rs.stageId), rs.stageId).toBe(true);
+        expect(w.reload(w.reload(rs)), '두 번 열어도 같음').toEqual(w.reload(rs));
+        // The battle it was closed in is won first.
+        const { activeBattle: fight } = rs;
+        rs.activeBattle = null;
+        if (fight) {
+          expect(fight.stageId, '하던 배틀의 자리').toBe(rs.stageId);
+          w.win(rs, fight.kind, { key: fight.enemySide.team[0].key, opts: fight.meet || w.S.getTrainerBattle ? { enemyTrainer: fight.enemyTrainer, meet: fight.meet } : null });
+        }
+        const had = w.chain.filter((id) => w.past(rs, id));
+        const next = w.chain.findIndex((id) => !w.past(rs, id));
+        const whole = i % 24 === 0;
+        w.follow(rs, { note, until: whole || next < 0 ? null : w.chain[Math.min(next + 2, w.chain.length - 1)] });
+        if (whole) expect(w.missing(rs, { had })).toEqual([]);
+      });
+    }
+    done();
+  });
+}

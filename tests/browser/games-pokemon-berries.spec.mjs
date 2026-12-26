@@ -124,15 +124,15 @@ test('나눠서 흐른 시간은 한 번에 흐른 시간과 같다', () => {
 test('밭은 처음 온 때부터 자라고, 비전기술이 있어야 닿는 밭은 닿은 때부터 자란다', () => {
   const rs = save({}, { hms: [] });
   expect(soil(rs, 51, 500)).toMatchObject({ stage: 5, count: 1 });
-  expect(B.visitFields(db, rs, 'rt_route_212', at(0))).toBe(true);
-  expect(B.visitFields(db, rs, 'rt_route_212', at(1))).toBe(false);
-  expect(rs.berries).toEqual({ seen: { 51: at(0) / 60000, 54: at(0) / 60000 }, soils: {} });
+  expect(B.visitFields(db, rs, 'rt_route_212_north', at(0))).toBe(true);
+  expect(B.visitFields(db, rs, 'rt_route_212_north', at(1))).toBe(false);
+  expect(rs.berries).toEqual({ seen: { 51: at(0) / 60000 }, soils: {} });
   expect([11.9, 12].map((h) => soil(rs, 51, h).stage)).toEqual([5, 2]);
-  const locked = B.fieldsAt(db, rs, 'rt_route_212', at(0)).find((f) => f.id === 53);
+  const locked = B.fieldsAt(db, rs, 'rt_route_212_north', at(0)).find((f) => f.id === 53);
   expect(locked).toMatchObject({ soils: [], size: 2, lockKo: '파도타기가 있으면 닿을 수 있어요' });
   expect(B.harvest(db, rs, [53], at(0))).toEqual({ got: [], full: false });
   rs.hms = ['surf'];
-  expect(B.visitFields(db, rs, 'rt_route_212', at(90))).toBe(true);
+  expect(B.visitFields(db, rs, 'rt_route_212_north', at(90))).toBe(true);
   expect(rs.berries.seen[53]).toBe(at(90) / 60000);
   expect(soil(rs, 53, 91).stage).toBe(5);
   // The two halves of Route 205 and the ironworks across the water each have their own field.
@@ -256,24 +256,24 @@ const flaws = (page) => page.evaluate(() => {
 });
 
 for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
-  test(`흙 여덟 곳이 한 화면에 서고, 따고 심고 물을 준다 (${width})`, async ({ page }) => {
-    const g = await open(page, 'rt_route_212', { bag: { sprayduck: 1, 'damp-mulch': 1, 'oran-berry': 3 }, people: { done: ['berry_searcher'] } }, { width, height });
+  test(`흙 네 곳이 한 화면에 서고, 따고 심고 물을 준다 (${width})`, async ({ page }) => {
+    const g = await open(page, 'rt_route_212_north', { bag: { sprayduck: 1, 'damp-mulch': 1, 'oran-berry': 3 }, people: { done: ['berry_searcher'] } }, { width, height });
     await openPlace(page, 'berries');
-    await expect(page.locator('[data-pk-soil]')).toHaveCount(8);
-    await expect(page.locator('[data-pk-stage="5"]')).toHaveCount(8);
+    await expect(page.locator('[data-pk-soil]')).toHaveCount(4);
+    await expect(page.locator('[data-pk-stage="5"]')).toHaveCount(4);
     expect(await flaws(page)).toEqual([]);
     await page.locator('[data-pk-soil="53"]').click(); // a ripe tree is picked at once
     await expect(page.locator('[data-pk-soil="53"]')).toHaveAttribute('data-pk-stage', '0');
     expect((await g.rs()).bag['lum-berry']).toBe(1);
     await page.locator('[data-pk-berries="pick"]').click();
-    await expect(page.locator('[data-pk-stage="0"]')).toHaveCount(8);
+    await expect(page.locator('[data-pk-stage="0"]')).toHaveCount(4);
     expect(await flaws(page)).toEqual([]);
-    expect((await g.rs()).bag).toMatchObject({ 'aspear-berry': 1, 'sitrus-berry': 1, 'lum-berry': 1, 'tamato-berry': 1, 'pecha-berry': 1, 'pinap-berry': 3 });
+    expect((await g.rs()).bag).toMatchObject({ 'aspear-berry': 1, 'sitrus-berry': 1, 'lum-berry': 1, 'tamato-berry': 1 });
 
-    await page.locator('[data-pk-soil="54"]').click();
+    await page.locator('[data-pk-soil="50"]').click();
     await page.locator('[data-pk-berries="mulch-one"]').click();
     await page.locator('[data-pk-mulch="damp-mulch"]').click();
-    await expect(page.locator('[data-pk-soil="54"]')).toContainText('축축이');
+    await expect(page.locator('[data-pk-soil="50"]')).toContainText('축축이');
     await page.locator('[data-pk-berries="plant"]').click();
     expect(await flaws(page)).toEqual([]);
     await page.locator('[data-pk-plant="oran-berry"]').click();
@@ -309,9 +309,9 @@ test('닿을 수 없는 밭만 있는 길에는 단추가 없고, 일부만 닿�
   let g = await open(page, 'ch04_eterna_forest', { hms: [] });
   await expect(page.locator('.pk-controls-slot button').first()).toBeVisible();
   await expect(page.locator('[data-pk-facility="berries"], [data-pk-hub-holds~="berries"]')).toHaveCount(0);
-  g = await open(page, 'rt_route_212', { hms: ['cut'] });
+  g = await open(page, 'rt_route_212_north', { hms: ['cut'] });
   await openPlace(page, 'berries');
-  await expect(page.locator('[data-pk-soil]')).toHaveCount(6);
+  await expect(page.locator('[data-pk-soil]')).toHaveCount(2);
   await expect(page.locator('[data-pk-field="53"]')).toHaveText('212번도로 북쪽 · 파도타기가 있으면 닿을 수 있어요');
   expect(g.errors).toEqual([]);
 });

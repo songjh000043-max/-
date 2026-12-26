@@ -2204,7 +2204,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
   const past = makePast(db, rs, assume);
   // A scene can wait at a place whose own part of the story comes later.
   const goalPlace = placeIn(db, w, rs, goalId);
-  const search = (anyPlace) => {
+  const search = (anyPlace, anySide = anyPlace) => {
     const seen = new Set([fromId]);
     const queue = [{ id: fromId, gate: null, steps: 0 }];
     for (const { id, gate, steps } of queue) {
@@ -2219,7 +2219,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
         // Scenes further along the story are not a way through, nor are side spots.
         const spot = getStage(db, g.to);
         const wait = at.has(g.to) && !past(g.to) && g.to !== rs.stageId && !spot?.storyAfter && g.to !== goalPlace;
-        if (!anyPlace && (wait || spot?.side)) continue;
+        if ((!anyPlace && wait) || (!anySide && spot?.side)) continue;
         queue.push({ id: g.to, gate: first, steps: steps + 1 });
       }
     }
@@ -2227,7 +2227,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
   };
   // Whoever was further along before (out of turn) has only such places between them and the one where the story goes on.
   const beyond = (rs.completedStages || []).some((id) => at.get(id) > at.get(goalId));
-  return search(false) || (beyond ? search(true) : null);
+  return search(false) || search(false, true) || (beyond ? search(true) : null);
 }
 
 /**
@@ -2648,6 +2648,7 @@ export function exploreHintKo(stage) {
   if (stage?.weather === 'hail') return '싸라기눈이 그치지 않아요. 배틀에서도 계속 내려요.';
   if (stage?.weather === 'sandstorm') return '모래바람이 그치지 않아요. 배틀에서도 계속 불어요.';
   const bg = String(stage?.bg || '');
+  if (bg.includes('indoors')) return '안을 둘러보세요.';
   if (bg.includes('cave')) return '동굴 안을 탐험해 보세요.';
   if (bg.includes('forest')) return '숲속을 탐험해 보세요.';
   if (bg.includes('water')) return '물가와 풀숲을 탐험해 보세요.';

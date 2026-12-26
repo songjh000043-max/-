@@ -41,6 +41,13 @@ test('9세대 식 그대로: 기본값 × 레벨 ÷ 5, 레벨 차이 보정, +1,
   expect(gain('391', 35)).toBe(scaled(880, 35));
   expect(gain('391', 36)).toBe(Math.floor((scaled(880, 36) * 4915) / 4096));
 
+  // A region may slow its own story down, until its Champion is beaten; the multipliers of a Pokémon still come on top.
+  const slow = (extra, more = {}) => {
+    const rs = region([mon('392', 37, more)], extra);
+    return grantExpToParty({ ...db, region: { id: 'sinnoh', storyExpRate: 0.4 } }, rs, foe, [rs.party[0].uid]).gains[0].expGained;
+  };
+  expect([slow({}), slow({}, { heldItem: 'lucky-egg' }), slow({ championCleared: true })]).toEqual([353, 529, 881]);
+
   const inBattle = (kind) => {
     const rs = region([mon('392', 37)]);
     const battle = createBattle(db, {

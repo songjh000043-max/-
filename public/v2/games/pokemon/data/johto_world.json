@@ -506,7 +506,9 @@
     "labelKo": "무궁시티",
     "direction": "west",
     "kind": "town",
-    "unlock": null
+    "unlock": {
+     "requireCurrentCleared": true
+    }
    },
    {
     "to": "jrt_route_46",
@@ -1038,7 +1040,9 @@
      "requireCurrentCleared": true,
      "requireHm": "cut",
      "hmPath": "route_35_tree",
-     "requireItem": "squirt-bottle"
+     "requireItem": "squirt-bottle",
+     "requireStageCleared": "jh05_national_park",
+     "lockReasonKo": "자연공원을 지나면 열려요"
     }
    }
   ],
@@ -1990,7 +1994,9 @@
     "labelKo": "은빛산 기슭",
     "direction": "west",
     "kind": "town",
-    "unlock": null
+    "unlock": {
+     "requireCurrentCleared": true
+    }
    }
   ],
   "jpg_mt_silver": [
@@ -2116,7 +2122,10 @@
     "labelKo": "31번도로",
     "direction": "west",
     "kind": "route",
-    "unlock": null
+    "unlock": {
+     "requireStageCleared": "jh02_route_30",
+     "lockReasonKo": "30번도로를 지나면 열려요"
+    }
    },
    {
     "to": "jrt_route_46",

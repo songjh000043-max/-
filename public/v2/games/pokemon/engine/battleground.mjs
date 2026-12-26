@@ -165,7 +165,7 @@ export const PAY_SHARD = Object.freeze({
 
 /** Platinum's shard tutors: `[stage, town name]`; their moves and prices are in `data.shardTutors`. */
 export const SHARD_HOUSES = Object.freeze({
-  shard_tutor_212: { place: 'route_212', stageId: 'rt_route_212', placeKo: '212번도로' },
+  shard_tutor_212: { place: 'route_212', stageId: 'rt_route_212', placeKo: '212번도로 남쪽' },
   shard_tutor_snowpoint: { place: 'snowpoint_city', townId: 'snowpoint', placeKo: '선단시티' },
 });
 const SPHERE_SHARD = { red: 'red', blue: 'blue', green: 'green', diamond: 'yellow', pearl: 'yellow' };
