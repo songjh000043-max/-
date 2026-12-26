@@ -1430,3 +1430,53 @@ test('가림 칸: covered until answered, then only the asked box outline; the p
 test('photos: keep tells what is new, a full device is an error, drop gives them back (2026-12-27)',async()=>{
  const {makePhotos}=await import('../public/v2/photos.mjs'),disk=new Map(),p=makePhotos();let full=false;p.attachDisk({read:async()=>new Map(),write:async(k,v)=>{if(full)throw Object.assign(Error('no room'),{name:'QuotaExceededError'});disk.set(k,v)},remove:async ks=>ks.forEach(k=>disk.delete(k))});
  assert.equal(await p.keep('a',{data:'x'}),true);assert.equal(await p.keep('a',{data:'x'}),false);full=true;await assert.rejects(()=>p.keep('b',{data:'y'}),{name:'QuotaExceededError'});assert.equal(p.onDisk.has('b'),false);await p.drop(['a']);assert.equal(disk.size,0);assert.equal(p.onDisk.has('a'),false)});
+
+// 잠금 덱 (vault.mjs)
+test('잠금 덱: what is stored holds nothing readable, opens with the password only, and an unchanged card keeps its text',async()=>{
+ const {makeVault,isSealedData}=await import('../public/v2/vault.mjs'),{makePhotos}=await import('../public/v2/photos.mjs'),{encode}=await import('../public/v2/storage.mjs');
+ const device=()=>{const kept=new Map(),notes={v:null},photos=makePhotos(),vault=makeVault();photos.attachDisk({ready:Promise.resolve(),read:async ks=>new Map(ks.filter(k=>kept.has(k)).map(k=>[k,kept.get(k)])),write:async(k,v)=>{kept.set(k,v)},remove:async ks=>{for(const k of ks)kept.delete(k)}});photos.attachOpener(vault.openData);return{kept,photos,vault,ready:vault.attach({photos,disk:{get:async()=>notes.v,put:async v=>{notes.v=v}}})}};
+ const A=device();await A.ready;const pic='data:image/png;base64,'+Buffer.from('비밀사진-그대로').toString('base64'),s=M.empty(),d=M.createDeck(s,'해부'),o=M.createDeck(s,'보통'),k=await M.attachMedia(s,pic);
+ const card=(id,deckId,x)=>({id,deckId,type:'mcq',front:'비밀문제 '+id,options:['비밀선지가','비밀선지나'],correctIndices:[0],explanation:'비밀해설',note:'',star:false,...x});
+ s.cards.push(card('a',d.id,{frontMedia:[k],masks:[{x:.1,y:.1,w:.2,h:.1,kind:'ask',i:0}],source:'비밀출처'}),card('b',d.id,{frontMedia:[k]}),{id:'c',deckId:d.id,type:'image',back:'비밀정답',frontMedia:[k]},card('n',o.id,{front:'보통문제',options:['가','나'],explanation:''}));s.ratings.a='known';
+ assert.equal((await A.vault.seal(s)).raw,s); // no locked deck: the very same library
+ const key=await A.vault.create('비밀번호 열자리');assert.ok(!JSON.stringify(key).includes('비밀번호'));d.lock=key;
+ const {raw,open,gone}=await A.vault.seal(s);M.validate(raw);M.validate(open);const text=JSON.stringify(raw);
+ for(const w of ['비밀문제','비밀선지','비밀해설','비밀출처','비밀정답',Buffer.from('비밀사진-그대로').toString('base64')])assert.ok(!text.includes(w),w);assert.ok(text.includes('보통문제'));assert.deepEqual(gone,[k]);assert.ok(!raw.media[k]);
+ assert.equal(new Set(raw.cards.slice(0,3).flatMap(M.cardRefs)).size,1); // one photo, one encrypted copy
+ assert.equal(open.cards[0].front,'비밀문제 a');assert.equal(open.cards[0].masks[0].kind,'ask');assert.equal(open.cards[2].front,'');
+ // what goes to the server, photos included
+ const sent=await encode(raw,{load:ks=>A.photos.load(ks,{keep:false})}),wire=Object.values(sent.parts).map(p=>p.payload).join('');assert.ok(!/비밀(문제|선지|해설|출처|정답)/.test(wire));assert.ok(!wire.includes(pic.slice(22)));const h=M.cardRefs(raw.cards[0])[0];assert.ok(isSealedData((await A.photos.load([h],{keep:false})).get(h).data));
+ // shown on screen → readable; asked for again to be stored → the encrypted one, though the readable one is in memory
+ assert.equal((await A.photos.load([h])).get(h).data,pic);assert.equal(A.photos.get(h),pic);assert.ok(isSealedData((await A.photos.load([h],{keep:false})).get(h).data));
+ assert.equal((await A.photos.fill(open)).media[h].data,pic);
+ // a study record and a star leave every encrypted card as it is; an edit changes just that one
+ const n=structuredClone(open);n.ratings.b='missed';n.cards[1].star=true;const r1=(await A.vault.seal(n,open)).raw;assert.deepEqual(r1.cards.map(c=>c.enc),raw.cards.map(c=>c.enc));assert.equal(r1.cards[1].star,true);
+ const e=structuredClone(open);e.cards[0].front='비밀문제 고침';delete e.cards[0].masks;const r2=await A.vault.seal(e,open);assert.notEqual(r2.raw.cards[0].enc,raw.cards[0].enc);assert.equal(r2.raw.cards[1].enc,raw.cards[1].enc);assert.equal(r2.open.cards[0].masks,undefined);assert.ok(!JSON.stringify(r2.raw).includes('고침'));
+ // another device: closed cards stand there, keep their place through a save, and open with the password
+ const B=device();await B.ready;for(const [x,v] of A.kept)B.kept.set(x,v);const shut=B.vault.open(structuredClone(raw));assert.ok(shut.cards[0].sealed);assert.ok(!JSON.stringify(shut).includes('비밀문제'));const m=structuredClone(shut);m.ratings.a='missed';m.cards[0].star=true;const rb=(await B.vault.seal(m,shut)).raw;assert.equal(rb.cards[0].enc,raw.cards[0].enc);assert.equal(rb.cards[0].type,'mcq');
+ const bad=structuredClone(shut);bad.cards.push(card('z',d.id));await assert.rejects(B.vault.seal(bad,shut),/잠긴 덱/);
+ assert.equal(await B.vault.unlock(shut,'틀린 비밀번호'),0);assert.equal(await B.vault.unlock(shut,'비밀번호 열자리'),1);await B.vault.prepare(shut);const now=B.vault.open(B.vault.raw(shut));assert.equal(now.cards[0].front,'비밀문제 a');assert.equal((await B.photos.load([h])).get(h).data,pic);
+ // the same card encrypted there gives the same text, so it is not uploaded again
+ const again=structuredClone(now);again.cards[0].front='x';const mid=(await B.vault.seal(again,now)).open,back=structuredClone(mid);back.cards[0].front='비밀문제 a';assert.equal((await B.vault.seal(back,mid)).raw.cards[0].enc,raw.cards[0].enc);
+ // another password: the same cards, the old one no longer opens the new lock
+ assert.equal(await B.vault.rekey(now,'틀림틀림틀림','새 비밀번호 여덟'),null);const re=await B.vault.rekey(now,'비밀번호 열자리','새 비밀번호 여덟'),s2=structuredClone(raw);s2.decks[0].lock=re.get(key.kid);const C=device();await C.ready;assert.equal(await C.vault.unlock(s2,'비밀번호 열자리'),0);assert.equal(await C.vault.unlock(s2,'새 비밀번호 여덟'),1);await C.vault.prepare(s2);assert.equal(C.vault.open(s2).cards[0].front,'비밀문제 a');
+ // a copy in the same deck and in a copied deck stays encrypted; back to an ordinary deck: readable again, photo and all
+ const dup=structuredClone(open),dd=M.duplicate(dup,'deck',d.id);assert.ok((await A.vault.seal(dup,open)).raw.cards.filter(c=>c.deckId===dd.id).every(c=>c.enc&&c.front===undefined));
+ const free=structuredClone(open);delete free.decks[0].lock;const f=await A.vault.seal(free,open);M.validate(f.raw);assert.ok(f.raw.cards.every(c=>!c.enc));assert.equal(f.raw.cards[0].front,'비밀문제 a');assert.deepEqual(f.raw.cards[0].frontMedia,[k]);assert.equal(A.kept.get(k).data,pic);
+ assert.throws(()=>M.publishToShared(M.empty(),open,[{kind:'deck',id:d.id}]),/잠금 덱/)});
+test('잠금 덱: the 휴지통 and a merge of two devices keep encrypted cards whole, lose no typed word and bring no readable photo back',async()=>{
+ const {makeVault}=await import('../public/v2/vault.mjs');const kept=new Map(),photos={onDisk:kept,load:async ks=>new Map(ks.map(k=>[k,kept.get(k)])),keep:async(k,v)=>{kept.set(k,v);return true}},V=makeVault();await V.attach({photos,disk:{get:async()=>null,put:async()=>{}}});
+ const base=M.empty(),d=M.createDeck(base,'덱'),k=await M.attachMedia(base,'data:image/png;base64,QUJD');for(const id of ['a','b','c'])base.cards.push({id,deckId:d.id,type:'basic',front:'앞'+id,back:'뒤',frontMedia:id==='a'?[k]:[],star:false});
+ const lock=await V.create('여덟자리이상임'),L=structuredClone(base);L.decks[0].lock=lock;const server=(await V.seal(L)).raw; // locked on the other device
+ const mine=structuredClone(base);mine.cards[1].back='여기서 고침';mine.cards[2].star=true;mine.ratings.a='known';mine.cards.push({id:'n',deckId:d.id,type:'basic',front:'새 카드',back:'1',star:false});
+ const m=M.mergeStates(base,mine,server);M.validate(m);const by=Object.fromEntries(m.cards.map(c=>[c.id,c]));
+ assert.ok(by.a.enc&&by.a.front===undefined);assert.ok(by.c.enc&&by.c.star===true&&by.c.front===undefined);assert.equal(by.b.back,'여기서 고침');assert.equal(by.b.enc,undefined);assert.equal(m.media[k],undefined);assert.ok(V.loose(m));
+ const again=await V.seal(m);assert.ok(again.raw.cards.every(c=>c.enc&&c.front===undefined));assert.equal(again.open.cards.find(c=>c.id==='b').back,'여기서 고침');assert.ok(!V.loose(again.raw));
+ // both edited a locked card: one whole version, its photo list its own
+ const o=V.open(server),x=structuredClone(o),y=structuredClone(o);x.cards[0].back='왼쪽';y.cards[0].back='오른쪽';y.cards[0].frontMedia=[];const X=(await V.seal(x,o)).raw,Y=(await V.seal(y,o)).raw,z=M.mergeStates(server,X,Y).cards[0],from=[X,Y].map(s=>s.cards[0]).find(c=>c.enc===z.enc);assert.ok(from);assert.deepEqual(z.originalMedia,from.originalMedia);
+ // an answer typed in an exam rides in the deck's place: encrypted there, back on this screen
+ const u=structuredClone(o);u.settings.sessions={[d.id]:{ids:['a','b'],i:1,answer:'쓴답하나',blanks:[],choices:[{index:0,label:'쓴답선지'}],attempts:{a:{answer:'쓴답둘',blanks:['쓴칸'],submitted:true,choices:[{index:1,label:'쓴답선지둘'}]},b:{answer:'',blanks:[]}}}};const U=await V.seal(u,o);assert.ok(!/쓴(답|칸)/.test(JSON.stringify(U.raw)));assert.equal(U.open.settings.sessions[d.id].attempts.a.blanks[0],'쓴칸');assert.equal(U.open.settings.sessions[d.id].choices[0].label,'쓴답선지');const U2=V.open(structuredClone(U.raw)).settings.sessions[d.id];assert.equal(U2.answer,'쓴답하나');assert.equal(U2.attempts.a.answer,'쓴답둘');assert.equal(U2.attempts.a.w,undefined);
+ const lt={...U.open,settings:{...U.open.settings,sessions:{[d.id]:{...U2,answer:'쓴답셋'}}}};const LT=await V.seal(lt,U.open);assert.ok(!/쓴(답|칸)/.test(JSON.stringify(LT.raw)));assert.equal(LT.raw.cards,V.raw(U.open).cards);assert.equal(V.raw(LT.open),LT.raw);
+ // deleted, restored; an ordinary deck taking a locked card is noticed
+ const t=structuredClone(o),e=M.trashItems(t,[{kind:'card',id:'a'}]),T=await V.seal(t,o);assert.ok(!JSON.stringify(T.raw).includes('앞a'));assert.equal(T.open.trash[0].cards[0].item.front,'앞a');const r=structuredClone(T.open);M.restore(r,e.id);assert.equal((await V.seal(r,T.open)).raw.cards.find(c=>c.id==='a').enc,server.cards[0].enc);
+ const w=structuredClone(o),q=M.createDeck(w,'보통');w.cards[0].deckId=q.id;assert.equal(V.leaving(w,o).length,1);assert.equal(V.leaving(structuredClone(o),o).length,0)});
