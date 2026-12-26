@@ -4026,3 +4026,14 @@ html:has(#tour .tour-glass:not([hidden])){background:color-mix(in srgb,var(--bg)
 #printArea .pq-marked .pq-img.small{max-height:34mm}
 @media(max-width:345px){.library-toolbar .row{gap:4px}.library-toolbar .sort-tools button{padding-inline:5px}.library-toolbar .select-toggle{min-width:36px}.library-toolbar .select-toggle>span{display:none}}
 @media(max-width:345px){.active-study .study-dock .study-middle.is-rated :is(.rate-missed,.rate-known){padding-inline:2px}.active-study .study-dock .study-middle.is-rated :is(.rate-missed,.rate-known) .rate-mark{display:none}}
+/* 묶음 가져오기 (2026-12-27): what is inside, a few covered photos to look at, and the photos being saved */
+.pack-look{display:grid;gap:12px}.pack-look p{margin:0}.pack-sum{font-size:15px}.pack-warn{padding:10px 12px;border-radius:12px;background:var(--sub);font-size:13.5px}
+.pack-name{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}.pack-name input{width:100%;min-height:44px}
+.pack-look .switch-row{padding:0;border:0;min-height:44px}
+.pack-list:empty{display:none}.pack-decks{list-style:none;margin:0;padding:4px 14px;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.pack-decks li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:14px}.pack-decks li+li{border-top:1px solid var(--line)}.pack-decks span{min-width:0;overflow-wrap:anywhere}.pack-decks b{flex:none;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.pack-look .share-section-label{margin:4px 2px -4px}.pack-look .share-section-label small{font-weight:450}
+.pack-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pack-shot{display:block;min-height:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;aspect-ratio:4/3}.pack-shot img{display:block;width:100%;height:100%;object-fit:contain}.pack-shot.big{grid-column:1/-1;aspect-ratio:auto}.pack-shot.big img{height:auto}
+@media(max-width:520px){.pack-shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pack-run{display:grid;gap:14px}.pack-run p{margin:0;font-variant-numeric:tabular-nums}.pack-run .boot-bar{width:100%;margin:0}
+.active-study .answer-photo{margin-top:8px}.active-study .answer-photo img{display:block;max-width:100%;max-height:36dvh;object-fit:contain;border-radius:10px;cursor:zoom-in}
