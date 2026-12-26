@@ -184,7 +184,7 @@ function pay(rs, fee) {
   return true;
 }
 
-const POOR = '돈이 부족해요.';
+const POOR = '돈이 모자라요.';
 
 export function enterSafari(rs, { now = Date.now() } = {}) {
   if (safariRunning(rs)) return { ok: false, reason: '이미 사파리 게임 중이에요.' };
@@ -422,7 +422,7 @@ export function stepSafariBattle(db, rs, battle, action, { rng: chance = Math.ra
       say({ type: 'ran', text: '안내방송: 사파리볼을 모두 썼습니다! 사파리 게임을 마칩니다.' });
       return finish(1);
     }
-  } else return refuse('알 수 없는 행동이에요.');
+  } else return refuse('지금은 할 수 없어요.');
 
   if (rng() < safariFleeChance(species, st.fleeStage)) {
     battle.outcome = 'ran';

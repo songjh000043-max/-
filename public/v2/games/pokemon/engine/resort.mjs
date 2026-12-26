@@ -170,7 +170,7 @@ export function resortLock(rs, dev = false) {
 }
 
 const no = (reason) => ({ ok: false, reason });
-const POOR = '돈이 부족해요.';
+const POOR = '돈이 모자라요.';
 
 function pay(rs, price, dev) {
   if (dev) return true;

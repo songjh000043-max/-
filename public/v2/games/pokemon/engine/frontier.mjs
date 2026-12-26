@@ -112,6 +112,10 @@ const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
 const dexOf = (db, mon) => String(speciesOf(db, mon.key)?.dexId ?? mon.key);
 const itemKo = (db, slug) => db.items?.[slug]?.nameKo || slug;
 const fail = (reason) => ({ ok: false, reason });
+/** Too little CP. The screen reads `code`, never the words. */
+const failCp = () => ({ ok: false, code: 'NO_CP', reason: 'CP가 모자라요.' });
+/** What `castleBlock` answers when only the CP is missing: the castle screen compares these very words. */
+const CP_SHORT = 'CP가 부족해요';
 const alive = (m) => Boolean(m) && m.hp > 0;
 
 function shuffled(list, rng) {
@@ -668,7 +672,7 @@ export function castleBlock(db, rs, id, { monIdx = null, item = null } = {}) {
   if (mon && id === 'pp' && mon.moves.every((m) => m.pp >= m.maxPp)) return 'PP가 가득해요';
   if (mon && item && run.team.some((m) => m !== mon && m.heldItem === item)) return '다른 포켓몬이 이미 지니고 있어요';
   if (mon && item && mon.heldItem === item) return '이미 지니고 있어요';
-  if (f.castle.cp < s.cp) return 'CP가 부족해요';
+  if (f.castle.cp < s.cp) return CP_SHORT;
   return '';
 }
 const worn = (m) => m.hp < m.maxHp || m.status || m.moves.some((mv) => mv.pp < mv.maxPp);
@@ -677,7 +681,7 @@ export function castleService(db, rs, id, { monIdx = null, item = null } = {}) {
   const f = box(rs);
   const s = CASTLE_SERVICES[id];
   const reason = castleBlock(db, rs, id, { monIdx, item });
-  if (reason) return fail(`${reason}.`);
+  if (reason) return reason === CP_SHORT ? failCp() : fail(`${reason}.`);
   const run = f.run;
   const mon = s.mon ? run.team[monIdx] : null;
   if (s.mon && !mon) return fail('포켓몬을 골라 주세요.');
@@ -716,7 +720,7 @@ export function castleRankUp(rs, group) {
   const cost = CASTLE_RANK_COST[rank];
   if (!rank || !cost) return fail('더 올릴 수 없어요.');
   if (f.run?.facility !== 'castle' || f.run.phase !== 'ready') return fail('지금은 올릴 수 없어요.');
-  if (f.castle.cp < cost) return fail('CP가 부족해요.');
+  if (f.castle.cp < cost) return failCp();
   f.castle.cp -= cost;
   f.castle.ranks[group] = rank + 1;
   return { ok: true, msg: `${CASTLE_GROUPS[group]} 랭크가 ${withJosa(String(rank + 1), '이', '가')} 되었어요!` };
@@ -979,7 +983,7 @@ export function buyWithBp(db, rs, slug, data = null) {
   const price = bpShop(data).find(([s]) => s === slug)?.[1];
   const move = slug.startsWith('tm-') ? db.moves[slug.slice(3)] : null;
   if (!price || !(db.items[slug] || move)) return fail('교환할 수 없는 도구예요.');
-  if (f.bp < price) return fail('BP가 부족해요.');
+  if (f.bp < price) return fail('BP가 모자라요.');
   if (!isObj(rs.bag)) rs.bag = {};
   if ((rs.bag[slug] || 0) >= 999) return fail('더 이상 담을 수 없어요.');
   f.bp -= price;
@@ -1017,7 +1021,7 @@ export function tutorMoves(db, data, mon) {
 
 /** What a tutor takes: `price(offer)`, `have(rs, offer)`, `pay(rs, offer)`. The Survival Area adds two more. */
 export const PAY_BP = Object.freeze({
-  shortKo: 'BP가 부족해요.',
+  shortKo: 'BP가 모자라요.',
   price: (offer) => offer.bp,
   have: (rs) => box(rs).bp,
   pay: (rs, offer) => { box(rs).bp -= offer.bp; },

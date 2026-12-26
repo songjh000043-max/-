@@ -250,6 +250,17 @@ const goesOn = (rs, name) => {
   expect(rs.stageId, name).toBe(ETERNA);
 };
 
+test('예전 저장: 상자·배틀·지나온 곳의 기록이 깨져 있어도 읽힌다', () => {
+  for (const storyRev of [1, 7, 12]) for (const bad of ['x', 7, true, {}, [], [null], null]) for (const stageId of [TOWN, ROAD, WORKS, 'ch02_jubilife', 'ch09_iron_island']) {
+    const memo = Object.fromEntries(chain.map((id) => [id, bad]));
+    const raw = { ...save('ch09_canalave_gym', stageId), storyRev, boxes: bad, activeBattle: bad, stageProgressMemo: memo };
+    const rs = normalizeRegionState(raw, 'sinnoh');
+    expect(rs.boxes.flat().filter(Boolean), `${storyRev} ${JSON.stringify(bad)}`).toEqual([]);
+    expect(Object.values(rs.stageProgressMemo).every((p) => p && typeof p === 'object' && !Array.isArray(p))).toBe(true);
+    expect(normalizeRegionState({ ...raw, stageProgressMemo: bad }, 'sinnoh').party).toHaveLength(2);
+  }
+});
+
 test('예전 저장(rev 7): 꽃향기마을의 어느 줄에 있든 겪은 일은 다시 하지 않고 이어진다', () => {
   const trainer = (stageId, trainerIdx) => ({ kind: 'trainer', stageId, trainerIdx, outcome: null });
   const at = (p, extra) => old(TOWN, p, extra);
