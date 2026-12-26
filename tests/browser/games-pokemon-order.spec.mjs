@@ -188,3 +188,22 @@ test('once the story of a town is told, its own doors open there: nobody has to 
   }
   expect(doors).toBeGreaterThan(3);
 });
+
+test('whoever loses in the League finds the door back to the very room, in both regions', () => {
+  for (const id of ['sinnoh', 'johto']) {
+    const { db, world, chain, save, go, finish } = openRegion(id);
+    const lobby = chain[chain.indexOf(db.region.leagueStageIds[0]) - 1];
+    for (const room of db.region.leagueStageIds) {
+      const rs = save(chain.slice(0, chain.indexOf(room)), { stageId: room, lastCenterStageId: lobby, championCleared: false, stageProgress: { dialogueIdx: 999, trainerIdx: 999 } });
+      story.whiteoutToCenter(db, rs, world);
+      for (let i = 0; i < 4 && rs.stageId !== room; i += 1) {
+        const hop = story.nextStoryHop(db, world, rs);
+        expect(hop?.gate, `${room}: 진 뒤 ${rs.stageId}에서 다시 들어갈 문`).toMatchObject({ unlocked: true });
+        go(rs, hop.gate.to);
+      }
+      expect(rs.stageId, room).toBe(room);
+      finish(rs);
+      expect(rs.completedStages, room).toContain(room);
+    }
+  }
+});
