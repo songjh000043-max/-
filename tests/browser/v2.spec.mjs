@@ -2407,6 +2407,24 @@ test('저장보다 화면 먼저: a slow save never holds back 랜덤 · 복제 
  expect(await soon('.work-target .cardrow [data-action="duplicate"]',rows,4)).toBeLessThan(1200);await page.waitForTimeout(1700);expect(await soon('[data-action="work-undo"]',rows,3)).toBeLessThan(1200)
 });
 
+test('저장보다 화면 먼저: 시험 모드 pressed and the study started before the save is done — it starts as 시험 모드, and stays on with 주관식 모드 too (2026-12-26)',async({page})=>{
+ await page.addInitScript(()=>{window.__slow=0;const d=Object.getOwnPropertyDescriptor(IDBTransaction.prototype,'oncomplete');Object.defineProperty(IDBTransaction.prototype,'oncomplete',{configurable:true,get:d.get,set(f){d.set.call(this,f&&(e=>window.__slow&&this.mode==='readwrite'?setTimeout(()=>f.call(this,e),window.__slow):f.call(this,e)))}})});
+ await open(page);await seedState(page,{decks:[plainDeck('a','바로 시작')],cards:[1,2,3].map(n=>({...plainCard('c'+n,'a','Q'+n),back:'A'+n})).concat([{id:'m',deckId:'a',type:'mcq',front:'M',options:['x','y'],correctIndex:0}])});await navTo(page,'home');await page.locator(DECK+' .deck-total').click();
+ const E=DECK+' [data-action="deck-exam"]';await expect(page.locator(E).first()).toHaveAttribute('aria-pressed','false');await page.evaluate(()=>{window.__slow=800});
+ await page.locator(E).first().evaluate(e=>e.click());await expect(page.locator(E).first()).toHaveAttribute('aria-pressed','true',{timeout:700});
+ await page.locator(DECK+' .study-go').first().evaluate(g=>{g.querySelector('.study-what[data-mode="continue"]').click();g.querySelector('.study-how [data-as="text"]').click()});
+ await expect(page.locator('.active-study')).toBeVisible();await page.evaluate(()=>{window.__slow=0});
+ await page.waitForTimeout(1000);expect(await page.evaluate(async()=>{const db=await new Promise((ok,no)=>{const r=indexedDB.open('dailycards');r.onsuccess=()=>ok(r.result);r.onerror=no});const out=[];for(const n of db.objectStoreNames){const all=await new Promise(ok=>{const r=db.transaction(n).objectStore(n).getAll();r.onsuccess=()=>ok(r.result)});for(const v of all)for(const d of v?.decks||[])out.push([d.studySettings?.gradingMode,d.studySettings?.answerMode].join())}return [...new Set(out)]})).toContain('batch,text');
+});
+
+test('학습 → 홈: the list already counts the answer just given and is drawn once — a button there is never swapped away a moment later (2026-12-26)',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('a','한 번만')],cards:[1,2,3].map(n=>({...plainCard('c'+n,'a','Q'+n),back:'A'+n}))});await navTo(page,'home');await page.locator(DECK+' .deck-total').click();
+ const B=DECK+' .study-what[data-mode="continue"]';await expect(page.locator(B)).toContainText('3장');await page.locator(DECK+' .study-go').evaluate(g=>{g.querySelector('.study-what[data-mode="continue"]').click();g.querySelector('.study-how [data-as=""]')?.click()});
+ await expect(page.locator('.active-study')).toBeVisible();await page.locator('[data-action="study-submit"]').first().click();await expect(page.locator('.active-study .answer,.active-study .img-answer,.active-study .flash-answer').first()).toBeVisible();await page.keyboard.press('KeyR');await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question')).toContainText('Q2');
+ const first=await page.evaluate(async b=>{document.querySelector('[data-nav="home"]').click();for(let i=0;i<120&&!document.querySelector(b);i++)await new Promise(requestAnimationFrame);const e=window.__b=document.querySelector(b);return e.textContent},B);
+ await page.waitForTimeout(1200);expect(await page.evaluate(()=>window.__b.isConnected)).toBe(true);await page.reload();await expect(page.locator(B)).toHaveText(first);expect(first).toMatch(/[12]장/)
+});
+
 test('선택 looks the same on the deck list and in deck editing; the 주관식 모드 tag is a plain label, readable under the mouse; 학습/시험 모드 say how they grade',async({page})=>{
  const cards=[1,2,3].map(n=>({id:'c'+n,deckId:'a',type:'text',front:'Q'+n,back:'A'+n})).concat([{id:'m',deckId:'a',type:'mcq',front:'M',options:['x','y'],correctIndex:0}]);
  const state={schema:2,folders:[],decks:[{id:'a',name:'Same select',folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false,shuffleChoices:false}}],cards,ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};

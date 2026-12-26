@@ -82,17 +82,23 @@ const pointed=new WeakMap(),deckRun=new Map(); // deckRun: the deck's run under 
 function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(s.deckId)deckRun.set(s.deckId,g);if(g.has(cid))return;g.add(cid);g.pts=(g.pts||0)+n;earnPoints(n,'study')}
 // 암기 완료/다시 보기 whose save failed after the card had already moved on (keep): written again with this session's next save — the screen said 암기 완료 while the record stayed 봤음 for good.
 const unsaved=[],rateSeq=new Map(); // rateSeq: saves can wait different times — an older answer never lands over a newer one on the same card
+// Answers and places on their way to the disk: 홈 opened right after 학습 is drawn with them already in (app navigateMenu). It used to be drawn a second time when the save was done, ~0.4s later —
+// a button pressed at that moment was swapped away under the finger and nothing happened (2026-12-26). Only for a drawn copy: the real write follows by itself, in its own order.
+const coming=new Map();
+export function withComing(state){for(const f of coming.values())f(state,true);return state}
 async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);if(rating&&c&&['known','missed'].includes(rating))award(ctx,s,c.id,1);capture(s);tick(s);
  const saved={...copySession(s),savedAt:Date.now()},deckId=s.deckId,aid=s.attemptId,seen=[...pendingSeen],again=unsaved.splice(0).filter(u=>u.s===s),rate=(state,u)=>{if(!state.cards.some(x=>x.id===u.id))return;state.ratings[u.id]=u.rating;const k=state.events.findIndex(x=>x.attemptId===u.aid);if(k>=0)state.events[k]={...state.events[k],rating:u.rating};else state.events.push({id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};pendingSeen.clear();const changed=!!(rating&&c)||!!(c&&!ctx.state.ratings[c.id])||!!deckId||seen.length>0||again.length>0; // attempt id taken now: the save may run after the session has already moved to the next card
- const seq=++saveSeq;if(later)await waitLater(later,ctx); // let the next screen / card paint and slide in before the heavy write
- const now=Date.now();
- if(changed)try{await ctx.mutate(state=>{
+ const seq=++saveSeq,change=(state,copy=false)=>{
   for(const u of again)rate(state,u); // first, so a newer answer on the same card below wins
   for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)
-  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating&&(rateSeq.get(c.id)||0)<seq){rateSeq.set(c.id,seq);rate(state,{id:c.id,rating,aid,time:now})}}
-  if(deckId&&seq>=savedSeq&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved;savedSeq=seq}
- },{render:false,light:true})}catch(e){if(ctx.session===s){unsaved.push(...again);if(keep&&rating&&c)unsaved.push({s,id:c.id,rating,aid,time:now})}for(const sid of seen)pendingSeen.add(sid);throw e}
+  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating&&(rateSeq.get(c.id)||0)<seq){if(!copy)rateSeq.set(c.id,seq);rate(state,{id:c.id,rating,aid,time:now})}}
+  if(deckId&&seq>=savedSeq&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved;if(!copy)savedSeq=seq}
+ };let now=Date.now();
+ if(changed)coming.set(seq,change);try{
+ if(later)await waitLater(later,ctx); // let the next screen / card paint and slide in before the heavy write
+ now=Date.now();
+ if(changed)await ctx.mutate(state=>change(state),{render:false,light:true})}catch(e){if(ctx.session===s){unsaved.push(...again);if(keep&&rating&&c)unsaved.push({s,id:c.id,rating,aid,time:now})}for(const sid of seen)pendingSeen.add(sid);throw e}finally{coming.delete(seq)}
  if(draw&&ctx.session===s&&ctx.route==='study')ctx.draw()
 }
 // The first card shows before the session is saved (it used to wait for the save: ~90ms on a phone with a big library, 2026-12-23). Practice and

@@ -15,7 +15,7 @@ import {printDecks} from './print-export.mjs';
 import {AI_FORMAT_PROMPT,AI_ASK,AI_GUIDE} from './ai-format.mjs';
 import {initBack} from './back.mjs';
 import {fixCards,fixText,answerCards,answerJSON,reviewHTML,fixGuideHTML,deckLabels,splitByDeck,cardMoves,fixParts,partNames,fileGroups,updateTarget,onlyChanges} from './ai-fix.mjs';
-import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake} from './study.mjs';
+import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake,withComing} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
@@ -105,6 +105,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const g
 // 저장보다 화면 먼저 (user 2026-12-26 '다른 부분에도 이런 딜레이가 없는지 조사해서 싹다 없애'): ☆, 랜덤, 시험 모드, 정렬, 복제, 옮기기, 삭제, 복구 showed only after the whole library was written.
 // The lists are now drawn from the changed copy just before it is written. ctx.state itself changes only once the write is done, exactly as before, so nothing unsaved is ever taken for saved;
 // a write that fails puts the old screen back. ready: runs right before that draw (clearing the ticks), shown: right after it (the glide from the old places). first:false: wait for the save.
+// unsaved: a change is on screen but not in ctx.state yet. Whatever reads the state to go on (starting a study, opening the deck editor) waits for it with landed() — 시험 모드 ON and ▶ right after it would start with the old setting and write that back.
+let unsaved=0;const landed=async()=>{if(unsaved)await writeQueue.catch(()=>{})};
 let draws=0;const DRAW_FIRST=new Set(['study','home','search','favorites','trash','settings']);
 function drawAhead(next){const now=ctx.state;ctx.state=next;try{draw();return draws}catch(e){console.warn('draw ahead',e);return 0}finally{ctx.state=now}}
 const painted=()=>new Promise(r=>{const t=setTimeout(r,60);requestAnimationFrame(()=>setTimeout(()=>{clearTimeout(t);r()},0))});
@@ -114,8 +116,8 @@ async function mutate(fn,{render=true,allowShared=false,light=false,first=true,r
  const job=writeQueue.catch(()=>{}).then(async()=>{if(key!==accountKey||ctx.locked)throw Error('계정이 바뀌었어요.');const expected=ctx.state,sb=ctx.sandbox||ctx.bootStudy||ctx.waitStudy;
   if(sb){const next=cloneState(expected),result=await fn(next);M.validate(next);if((ctx.sandbox||ctx.bootStudy||ctx.waitStudy)!==sb||ctx.state!==expected)return result;ctx.state=next;if(sb===ctx.bootStudy)noteBootStudy();if(render){ready?.();draw();shown?.()}return result} // 둘러보기: the practice library lives in memory only — never stored, synced or pushed to the 공유 드라이브
   let next=light?lightState(expected):cloneState(expected);const result=await fn(next);points.stamp(next);timer.stamp(next);M.validate(next);const touchedShared=!allowShared&&M.sharedChanged(expected,next);if(touchedShared&&!ctx.sharedDrive?.isAdmin)throw Error(M.SHARED_LOCKED);if(ctx.state!==expected||ctx.locked||key!==accountKey)throw Error('그사이 자료가 바뀌었어요. 다시 해 주세요.');
-  let ahead=0;if(render&&first&&!document.hidden&&!ctx.work&&DRAW_FIRST.has(ctx.route)){ready?.();ahead=drawAhead(next);if(ahead){shown?.();if(pendingActions)await painted()}} /* only behind a pressed button: the server's copy is never taken in meanwhile */
-  try{if(ahead&&(ctx.state!==expected||ctx.locked||key!==accountKey))throw Error('그사이 자료가 바뀌었어요. 다시 해 주세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next)}catch(e){if(ahead&&key===accountKey&&!ctx.locked)draw();throw e}
+  let ahead=0;if(render&&first&&!document.hidden&&!ctx.work&&DRAW_FIRST.has(ctx.route)){ready?.();ahead=drawAhead(next);if(ahead){unsaved++;shown?.();if(pendingActions)await painted()}} /* only behind a pressed button: the server's copy is never taken in meanwhile */
+  try{if(ahead&&(ctx.state!==expected||ctx.locked||key!==accountKey))throw Error('그사이 자료가 바뀌었어요. 다시 해 주세요.');if(ctx.sync)await ctx.sync.persistLocal(next,expected);else await store(key,next)}catch(e){if(ahead&&key===accountKey&&!ctx.locked)draw();throw e}finally{if(ahead)unsaved--}
   ctx.state=next;if(render&&(!ahead||ahead!==draws)){if(!ahead)ready?.();draw();if(!ahead)shown?.()}ctx.sync?.changed();if(touchedShared)pushShared(sharedCount(next)<sharedCount(expected)?'delete':'');return result}).finally(()=>{mutating--});writeQueue=job;return job
 }
 // 타이머: its list, goal and times ride in the library (timer.stamp in mutate) — a change made on its page is saved at once, so the other devices get it with the next sync
@@ -723,7 +725,7 @@ async function starItem(k,id){if(k!=='deck'){if(k==='card'&&ctx.route==='study')
  toast('카드 '+ids.size+'장을 즐겨찾기에'+(on?' 넣었어요.':'서 뺐어요.'),()=>mutate(s=>{for(const c of s.cards)if(ids.has(c.id))c.star=!on}))}
 // a full device cannot save the new session, but the cards can still be studied
 // A folder / 즐겨찾기 exam waiting behind 설정·휴지통·즐겨찾기·임시 저장 would be replaced without a word: ask about its answers first (2026-12-23). false = the user stays.
-async function openStudy(run){const was=ctx.session;if(was&&ctx.route!=='study'&&ctx.suspendedStudy===was){if(!await leaveExam(ctx))return false;ctx.suspendedStudy=null}try{await run()}catch(e){if(!noSpace(e)||!ctx.session||ctx.session===was)throw e;route('study');fail(e)}}
+async function openStudy(run){await landed();const was=ctx.session;if(was&&ctx.route!=='study'&&ctx.suspendedStudy===was){if(!await leaveExam(ctx))return false;ctx.suspendedStudy=null}try{await run()}catch(e){if(!noSpace(e)||!ctx.session||ctx.session===was)throw e;route('study');fail(e)}}
 async function onAction(d,b,e){
  const k=d.kind,id=d.id;
  if(d.action==='grip')return;if(d.action==='study-exit'&&ctx.session?.complete&&!searchBack?.study)searchBack=null; /* its button says 홈으로 */
@@ -856,7 +858,7 @@ case'draft-delete-selected':{const ids=new Set(ctx.draftSelected),count=ctx.draf
  case'draft-open':{const d=ctx.drafts.find(x=>x.id===id);if(d?.kind==='deck')await openWorkshop(null,d);else if(d?.kind==='pdf')await resumePDFDraft(ctx,d);else await openEditor(ctx,null,id);break}case'draft-delete':if(await confirm('임시 작성본 삭제','이 기기에 저장된 작성본을 지웁니다.','삭제')){ctx.drafts=ctx.drafts.filter(x=>x.id!==id);await persistDrafts();draw()}break;
  case'toggle-study-game':setPaneHidden(!paneHidden());draw();break;
  case'bind-shortcut':{if(ctx.route==='study'){if(ctx.session?.busy)return;cancelAuto()}const action=d.keyAction;await captureShortcut(action,b);break}
- case'reset-shortcuts':{const old=structuredClone(ctx.state.settings.shortcuts);await mutate(s=>delete s.settings.shortcuts);toast('단축키를 기본값으로 되돌렸어요.',old&&(()=>mutate(s=>{s.settings.shortcuts=old})));break}
+ case'reset-shortcuts':{const old=structuredClone(ctx.state.settings.shortcuts);await mutate(s=>delete s.settings.shortcuts,{first:false});toast('단축키를 기본값으로 되돌렸어요.',old&&(()=>mutate(s=>{s.settings.shortcuts=old})));break}
  case'export':await exportBackup();break;case'photos-all':await allPhotos();break;case'restore-backup':$('#backupFile').click();break;
  }
 }
@@ -975,7 +977,7 @@ async function navigateMenu(r){
   if(from==='home'&&r==='home'){setSidebar(false);if(curDrive()!==want){homeSpots[curDrive()]={folder:ctx.folderId,y:drawerY??window.scrollY};spot();route('home');return}if(ctx.folderId){ctx.folderId=null;route('home')}else window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return}
   // 설정·휴지통·즐겨찾기·임시 저장 only pause the card; anywhere else ends a folder / 즐겨찾기 session, whose answers are not saved
   if((from==='study'||session&&ctx.suspendedStudy===session)&&!['settings','trash','favorites','drafts','timer'].includes(r)&&!(want==='mine'&&from!=='study')&&!await leaveExam(ctx))return;
-  if(from==='study'){forgetStudy();const saving=pauseStudy(ctx,{later:300});saving.catch(fail);saving.then(()=>setTimeout(()=>{if(ctx.route==='home'&&r==='home'&&key===accountKey&&ctx.canAdoptRemote?.())draw()},0),()=>{})} /* the page opens at once and the place is saved behind it; the tiles then show it */
+  if(from==='study'){forgetStudy();pauseStudy(ctx,{later:300}).catch(e=>{fail(e);if(ctx.route==='home'&&key===accountKey)draw()})} /* the page opens at once and the place is saved behind it */
   if(!await leaveWorkshop()||key!==accountKey||ctx.locked)return;
   // Saving the deck on the way out lands on home first; keep going to the page that was picked.
   if(ctx.route!==from&&!(workRoutes.includes(from)&&ctx.route==='home'))return;
@@ -985,7 +987,8 @@ async function navigateMenu(r){
   // Back to 홈 from anywhere (설정·즐겨찾기·임시 저장·휴지통·학습·덱 편집…): the folder and scroll position it was left at, untouched (user 2026-12-12 '전부 그대로').
   // Only 홈/logo pressed while already on 홈 goes to the top level (above).
   if(r==='home')spot();
-  route(r);
+  if(r==='home'&&from==='study'){const now=ctx.state;ctx.state=withComing(lightState(now));try{route(r)}finally{ctx.state=now}} // the tiles already count the answers still being written
+  else route(r);
  }finally{if(ctx.route===at)searchBack=kept;navigatingMenu=false;pendingActions--;touchUI()}
 }
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)navigateMenu(b.dataset.nav).catch(fail)});
@@ -1115,7 +1118,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented|
  const go=e.target.closest?.('.study-go.is-stepped')||((e.target===document.body||e.target===document.documentElement)&&main.querySelector('.study-go.is-stepped'));if(!go)return;e.preventDefault();e.stopPropagation();const p=go.querySelector('.study-what.is-picked'),inside=go.contains(document.activeElement);setStep(go,'');if(inside)p?.focus({preventScroll:true})});
 // Start a deck study in a way (as: undefined = the deck's own, '' = 원본, mcq · text · silhouette). The way is a deck setting, so it is saved first — but a start that
 // does not happen (취소 on '풀던 학습이 있어요', an exam waiting on another page) puts the setting back, and the open step stays for another choice.
-async function startAs(id,as,count,mode){const x=ctx.state.decks.find(v=>v.id===id),was=x?.studySettings?structuredClone(x.studySettings):null,had=!!x?.studySettings,old=ctx.session,from=ctx.route;
+async function startAs(id,as,count,mode){await landed();const x=ctx.state.decks.find(v=>v.id===id),was=x?.studySettings?structuredClone(x.studySettings):null,had=!!x?.studySettings,old=ctx.session,from=ctx.route;
  if(as!==undefined)await studyAs(id,as,count).catch(e=>{if(!noSpace(e))throw e});
  await openStudy(()=>startDeckStudy(ctx,id,mode));
  if(ctx.route==='study'&&ctx.session?.deckId===id&&(from!=='study'||ctx.session!==old)){ctx.stepKey=null;return true}
@@ -1236,7 +1239,7 @@ window.__dcUp=1;(async()=>{try{bootWatch();db=await openDB().catch(e=>{console.w
 function captureShortcut(action,b){
  stopCapture?.();const original=b.innerHTML;b.textContent=b.classList.contains('study-key')?'입력…':'키 입력… (Esc 취소)';b.classList.add('capturing');b.focus();
  const clean=()=>{window.removeEventListener('keydown',listen,true);b.innerHTML=original;b.classList.remove('capturing');b.removeEventListener('blur',clean);stopCapture=null};
- const listen=e=>{if(e.isComposing||e.repeat)return;e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape'){clean();return}const code=eventCode(e);if(!code){toast('글자·숫자·방향키·Space·Shift 중 하나만 눌러 주세요.');return}clean();mutate(s=>assignShortcut(s.settings,action,code)).then(()=>toast('단축키를 바꿨어요.')).catch(fail)};
+ const listen=e=>{if(e.isComposing||e.repeat)return;e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape'){clean();return}const code=eventCode(e);if(!code){toast('글자·숫자·방향키·Space·Shift 중 하나만 눌러 주세요.');return}clean();mutate(s=>assignShortcut(s.settings,action,code),{first:false}/* the new key shows once it works */).then(()=>toast('단축키를 바꿨어요.')).catch(fail)};
  stopCapture=clean;window.addEventListener('keydown',listen,true);b.addEventListener('blur',clean,{once:true});
 }
 
@@ -1246,7 +1249,7 @@ function keptDraft(id){for(const d of ctx.drafts.filter(x=>x.kind==='deck'&&x.ex
  if(workshopChanged({workshop:d,state:d.workspace,drafts:d.children||[],bulk:d.bulk}))return d;ctx.drafts=ctx.drafts.filter(x=>x!==d)}return null}
 // true = the latest deck, 'discard' = what was being written, null = neither
 const askStale=(body,opts={discard:'쓰던 내용 보기'})=>ask('이 덱이 다른 곳에서 바뀌었어요','<p>'+body+'</p>',{ok:'최신 덱으로 열기',...opts});
-async function openWorkshop(id=null,saved=null){
+async function openWorkshop(id=null,saved=null){await landed();
  let d=saved||(id&&keptDraft(id))||null,resumed=!saved&&!!d;
  if(d?.existing&&item(ctx.state,'deck',d.deckId)&&workshopStale(ctx.state,d)){const key=accountKey,pick=await askStale('저장하지 않은 편집이 남아 있어요. <b>최신 덱으로 열기</b>를 누르면 쓰던 내용은 버려요. <b>쓰던 내용 보기</b>로 열면 볼 수는 있지만 이 덱에 저장할 수는 없어요.');
   if(!pick||accountKey!==key)return;resumed=false;if(pick===true){id=d.deckId;ctx.drafts=ctx.drafts.filter(x=>x.id!==d.id);d=null}}
