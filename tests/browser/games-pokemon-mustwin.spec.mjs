@@ -14,7 +14,8 @@ import { createEmptyRegionState, createEmptySave, normalizeRegionState } from '.
 const ROOT = new URL('../../public/v2/games/pokemon/data/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, ROOT)));
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, json(name)]));
-const regions = json('regions').filter((r) => r.playable);
+/** Kanto is checked before it opens. */
+const regions = json('regions').filter((r) => r.playable || r.id === 'kanto');
 /** The data of one region, as the game loads it. */
 const load = (region) => ({
   region, ...shared, rules: { ...json('rules'), ...json(`${region.id}_rules`) }, story: json(`${region.id}_story`), world: json(`${region.id}_world`), mapInfo: json(`${region.id}_map_info`),
@@ -40,6 +41,11 @@ function arrive(db, id, over = {}, upTo = id) {
   for (let s = stages[0]; s && !chain.includes(s.id); s = story.getStage(db, s.nextStageId)) chain.push(s.id);
   const at = chain.indexOf(upTo);
   const done = at < 0 ? chain.filter((x) => !story.getStage(db, x).postgame) : chain.slice(0, at);
+  // Whoever stands behind a door that something beside the story holds shut has done that (the Snorlax before Cycling Road).
+  if (db.region.id === 'kanto') {
+    const doors = Object.values(db.world.gates).flat().filter((g) => g.to === id).flatMap((g) => g.unlock?.requireStageCleared || []);
+    done.push(...new Set(doors.filter((x) => db.story.stages.some((s) => s.id === x) && !chain.includes(x) && x !== id)));
+  }
   const told = done.map((x) => story.getStage(db, x));
   return Object.assign(createEmptyRegionState(db.region.id), HERO, {
     starterKey: db.region.starterIds[0], starterSlug: story.starterSlugs(db)[db.region.starterIds[0]], party: [createMon(db, '445', 100)],

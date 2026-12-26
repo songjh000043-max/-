@@ -404,6 +404,9 @@ test('화면: 항구의 배편은 단추 하나로 묶이고, 고르면 그 섬�
   await ship.click();
   await expect(page.locator('[data-pk-ferry]')).toHaveCount(7);
   await shot(page, 'ferry');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-pk-ferry]')).toHaveCount(0);
+  await ship.click();
   await page.locator('[data-pk-ferry="kpg_five_island"]').click();
   await expect.poll(async () => (await now()).stageId).toBe('kpg_five_island');
   expect(errors).toEqual([]);

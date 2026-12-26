@@ -2114,6 +2114,7 @@ export function createStageUI(host, callbacks = {}) {
       if (token !== townMapToken) return;
       fitTownMap(info.image);
       const spot = locateOnMap(info, mapId);
+      if (spot?.image) setImgIfChanged(townArt, assetUrlFn(spot.image.src)); // a map of several pages: the page of the place, also when the map is read only now
       townVeils.replaceChildren(...(visited ? unseenOnMap(info, visited, spot?.id) : []).map((box) => {
         const veil = el('span', { class: 'pk-town-veil' });
         Object.assign(veil.style, box);

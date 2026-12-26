@@ -591,7 +591,9 @@
     "labelKo": "상록시티",
     "direction": "north",
     "kind": "town",
-    "unlock": null
+    "unlock": {
+      "requireCurrentCleared": true
+    }
    }
   ],
   "kt01_viridian_city": [
@@ -671,7 +673,9 @@
     "labelKo": "상록숲",
     "direction": "forward",
     "kind": "dungeon",
-    "unlock": null
+    "unlock": {
+      "requireCurrentCleared": true
+    }
    },
    {
     "to": "kt02_pewter_city",
@@ -784,7 +788,9 @@
     "labelKo": "달맞이산",
     "direction": "forward",
     "kind": "dungeon",
-    "unlock": null
+    "unlock": {
+      "requireCurrentCleared": true
+    }
    }
   ],
   "kt03_mt_moon": [
@@ -818,7 +824,9 @@
     "labelKo": "블루시티",
     "direction": "east",
     "kind": "town",
-    "unlock": null
+    "unlock": {
+      "requireCurrentCleared": true
+    }
    }
   ],
   "kt04_cerulean_city": [
@@ -995,7 +1003,9 @@
     "labelKo": "지하통로",
     "direction": "forward",
     "kind": "dungeon",
-    "unlock": null
+    "unlock": {
+      "requireCurrentCleared": true
+    }
    }
   ],
   "kt05_underground_path": [
@@ -1399,7 +1409,9 @@
     "labelKo": "무지개시티",
     "direction": "west",
     "kind": "town",
-    "unlock": null
+    "unlock": {
+      "requireCurrentCleared": true
+    }
    }
   ],
   "kt07_celadon_city": [
@@ -3603,6 +3615,7 @@
    {
     "to": "kpg_monean_chamber",
     "labelKo": "이레스 석실",
+    "groupKo": "아스카나 석실",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -3613,6 +3626,7 @@
    {
     "to": "kpg_liptoo_chamber",
     "labelKo": "나잔 석실",
+    "groupKo": "아스카나 석실",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -3623,6 +3637,7 @@
    {
     "to": "kpg_weepth_chamber",
     "labelKo": "유고 석실",
+    "groupKo": "아스카나 석실",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -3633,6 +3648,7 @@
    {
     "to": "kpg_dilford_chamber",
     "labelKo": "아레보카 석실",
+    "groupKo": "아스카나 석실",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -3643,6 +3659,7 @@
    {
     "to": "kpg_scufib_chamber",
     "labelKo": "코토 석실",
+    "groupKo": "아스카나 석실",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -3653,6 +3670,7 @@
    {
     "to": "kpg_rixy_chamber",
     "labelKo": "아누자 석실",
+    "groupKo": "아스카나 석실",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {
@@ -3663,6 +3681,7 @@
    {
     "to": "kpg_viapois_chamber",
     "labelKo": "오리프 석실",
+    "groupKo": "아스카나 석실",
     "direction": "forward",
     "kind": "dungeon",
     "unlock": {

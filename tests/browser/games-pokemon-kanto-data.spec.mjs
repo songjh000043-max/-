@@ -120,11 +120,12 @@ test('관동 규칙: 배지 8, 비전머신 7, 공중날기 20, 성도와 같은
 
 test('지방 목록: 관동은 값이 채워졌고 아직 열리지 않았다. 개발자만 들어간다', () => {
   const r = region('kanto');
-  expect(Object.keys(r)).toEqual(Object.keys(region('johto')));
+  // Wave 4: the level curve of one Pokémon was up to 11 ahead of the leaders (`L-140`); Johto has no rate of its own.
+  expect(Object.keys(r).filter((k) => k !== 'storyExpRate')).toEqual(Object.keys(region('johto')));
   expect(r).toMatchObject({ playable: false, status: '준비중', storyRev: 1, startStageId: 'kt01_pallet_town', startFlyId: 'PALLET_TOWN', starterIds: ['1', '4', '7'], rivalStarter: { 1: '4', 4: '7', 7: '1' }, totalBadges: 8,
     dexId: 'kanto', dexNameKo: '관동도감', playerNames: { m: '레드', f: '리프' }, rivalNameKo: '그린', professor: { nameKo: '오박사' }, postgameFromStageId: 'kpg_celio_request', nationalDexStageId: 'kpg_national_dex', roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
-  expect(r).not.toHaveProperty('storyExpRate');
+  expect(r.storyExpRate).toBe(0.5);
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
   expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'johto']);
 });

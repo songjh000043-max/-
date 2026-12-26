@@ -169,6 +169,30 @@ test('트레이너타워: 단추로 시작한 배틀이 새로고침해도 이�
   expect(errors).toEqual([]);
 });
 
+test('무대 지도: 길과 동굴도 마을처럼 그곳이 그려진 장 위에 서 있고, 다시 열어도 같다', async ({ page }) => {
+  const { errors, at, reopen } = await openKanto(page);
+  const pages = gameData('kanto_map_info').pages;
+  const art = page.locator('.pk-town-art');
+  const seen = new Set();
+  // Every place with a map of its own on the stage: the roads of all four pages among them.
+  for (const [stage, mapId] of Object.entries(db.world.stageToMapId)) {
+    const own = pages.find((p) => [...p.places, ...p.terrain].some((e) => e.id === mapId || e.flyId === mapId));
+    if (!own || own.id === 'kanto') continue;
+    await at(stage);
+    await page.waitForTimeout(60);
+    if (!await art.isVisible()) continue; // somebody to talk to there
+    await expect(art, stage).toHaveAttribute('src', new RegExp(`${own.image.src}$`));
+    seen.add(own.id);
+  }
+  expect([...seen].sort()).toEqual(['sevii_123', 'sevii_45', 'sevii_67']);
+  await at('kt03_route_4_east');
+  await expect(art).toHaveAttribute('src', /kanto_fly_map\.png$/);
+  await at('kpg_tanoby_ruins');
+  await reopen();
+  await expect(art).toHaveAttribute('src', /sevii_67_fly_map\.png$/);
+  expect(errors).toEqual([]);
+});
+
 test('유령: 제 그림과 이름만 보이고, 싸우기는 0 P이며, 포인트가 없어도 할 수 있다. 스코프가 있으면 정체가 보인다', async ({ page }) => {
   const { errors, at, now } = await openKanto(page, { points: 0 });
   const foe = page.locator('.pk-sprite-enemy');
@@ -227,7 +251,8 @@ async function asPhone(page, size) {
 
 for (const size of [{ width: 390, height: 664 }, { width: 360, height: 640 }]) {
   test(`폰 ${size.width}×${size.height}: 관동의 판은 170px 안이고 그림 크기가 그대로다`, async ({ page }) => {
-    const { errors, at } = await openKanto(page);
+    test.setTimeout(90000);
+    const { errors, at, now: saved } = await openKanto(page);
     await asPhone(page, size);
     const look = () => page.evaluate(() => {
       const slot = document.querySelector('.pk-controls-slot');
@@ -249,10 +274,24 @@ for (const size of [{ width: 390, height: 664 }, { width: 360, height: 640 }]) {
       expect(now.panel, id).toBeLessThanOrEqual(182); // three rows, as in the biggest city of Johto
       if (id === 'kt07_celadon_city') await shot(page, `phone-${size.width}`);
     }
-    // The one place with four rows (eight ways): the picture makes room, and nothing is cut.
-    await at('kpg_tanoby_ruins');
-    await page.waitForTimeout(120);
-    expect(await look()).toMatchObject({ cut: false, small: 0, wide: 0 });
+    // Seven chambers and the way back: the chambers open out of one button, and each of them can be walked into and out of.
+    const chambers = db.world.gates.kpg_tanoby_ruins.filter((g) => g.groupKo).map((g) => g.to);
+    expect(chambers).toHaveLength(7);
+    for (const to of chambers) {
+      await at('kpg_tanoby_ruins');
+      await page.waitForTimeout(80);
+      const ruins = await look();
+      expect(ruins, to).toMatchObject({ stage, cut: false, small: 0, wide: 0 });
+      expect(ruins.panel).toBeLessThanOrEqual(170);
+      await expect(page.locator('.pk-gates > button')).toHaveCount(2);
+      await page.locator('[data-pk-hub-group="gates"]').click();
+      await expect(page.locator('.pk-hub-menu button')).toHaveCount(7);
+      if (to === chambers[0]) await shot(page, `tanoby-${size.width}`);
+      await page.locator(`.pk-hub-menu [data-pk-gate="${to}"]`).click();
+      await expect.poll(async () => (await saved()).stageId).toBe(to);
+      await page.locator('.pk-gates [data-pk-gate="kpg_tanoby_ruins"]').click();
+      await expect.poll(async () => (await saved()).stageId).toBe('kpg_tanoby_ruins');
+    }
     // The panel of the Safari Game stays within 170px.
     await at('kt10_fuchsia_city', { bag: {} });
     await openPlace(page, 'safari');

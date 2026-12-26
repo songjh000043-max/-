@@ -1,5 +1,5 @@
 /**
- * A bot walks the whole story of both regions (`games-walk-kit.mjs`, no page): by the guide alone, after wandering about at random,
+ * A bot walks the whole story of every region (`games-walk-kit.mjs`, no page): by the guide alone, after wandering about at random,
  * and from saves older versions left behind (`games-walk-saves.json.gz`: real ones of every version, written by its own engine).
  * `PK_ROOT=<checkout>/public/v2/games/pokemon` walks another checkout.
  */
@@ -13,7 +13,7 @@ test.describe.configure({ mode: 'parallel', timeout: 240000 });
 
 /** Seeds of the random walks per region (`PK_SEEDS`: more of them, by hand). */
 const SEEDS = Number(process.env.PK_SEEDS) || 8;
-const REGIONS = { sinnoh: '신오', johto: '성도' };
+const REGIONS = { sinnoh: '신오', johto: '성도', kanto: '관동' };
 const { FIRST } = await import(pathToFileURL(`${GAME_ROOT}/engine/migrate.mjs`).href);
 
 /** What the bot has to say while it walks: every line is something a player would trip over. */
@@ -21,6 +21,33 @@ function diary() {
   const lines = new Set();
   return { lines, note: (kind, text) => lines.add(`${kind} | ${text}`), done: () => expect([...lines]).toEqual([]) };
 }
+
+/**
+ * Kanto waits near its end for the League beaten once more (`clearRule: kantoLeagueCleared`): that is done as soon as it is asked for,
+ * room by room, and the walk goes on. The other regions just follow.
+ */
+const RULE = 'kantoLeagueCleared';
+function follow(w, rs, { until = null, ...opts } = {}) {
+  const wait = w.chain.findIndex((id) => w.stage(id).clearRule === RULE);
+  const goal = until ? w.chain.indexOf(until) : Infinity;
+  if (wait > 0 && goal >= wait && !rs.completedStages.includes(w.chain[wait])) {
+    if (!w.past(rs, w.chain[wait - 1])) w.follow(rs, { ...opts, until: w.chain[wait - 1] });
+    rs.leagueRun = { step: 0 };
+    for (let i = 0; rs.leagueRun && i < 9; i += 1) w.screenOf(rs).acts[0].run();
+    expect(rs.leagueStrongWins).toBeGreaterThan(0);
+    w.S.settleRuleStages(w.db, rs, w.world);
+  }
+  return w.follow(rs, { until, ...opts });
+}
+
+/** Rumours that begin behind a place beside the story, where the guide never leads: `kanto-complete` walks there and plays every one of them. */
+const ASIDE = { kanto: [
+  'krt_zapdos 발전소 안을 모두 살펴보면 열려요', 'kpg_selphy 돌아올 수 없는 굴을 지나면 열려요', 'kpg_tanoby_key 칠보협곡을 지나면 열려요',
+  'kpg_mewtwo 블루시티동굴을 살펴보면 열려요', 'kpg_mansion_journal 관동도감 150종을 잡고 강해진 포켓몬리그를 이기면 열려요', 'kpg_mew 저택의 일지 네 장을 모두 읽으면 열려요',
+] };
+
+/** Without a bicycle the way south is Route 12 to 15: Cycling Road (`storyAfter`) is the other way to the same town. */
+const missing = (w, rs, opts) => w.missing(rs, opts).filter((x) => rs.bag.bicycle || !['이야기 kt10_route_17', '이야기 kt10_route_18'].includes(x));
 
 /** One walk by the guide to the end (kept, every test below starts from it): the save at the end, at every new place and right before each part was over. */
 const walks = {};
@@ -32,7 +59,7 @@ async function guidedWalk(region) {
   const [arrived, leaving] = [[], []];
   let before = '';
   let [place, count] = ['', 0];
-  w.follow(rs, { note, onStep: (now) => {
+  follow(w, rs, { note, onStep: (now) => {
     const save = JSON.stringify(now);
     if (now.completedStages.length !== count && before) leaving.push(before);
     if (now.stageId !== place) arrived.push(save);
@@ -48,10 +75,10 @@ const EITHER_WAY = ['pg_cynthia_rematch'];
 for (const [region, ko] of Object.entries(REGIONS)) {
   test(`${ko}: 안내하는 문만 눌러도 챔피언 뒤의 이야기와 소문까지 모두 끝난다`, async () => {
     const { w, rs, done } = await guidedWalk(region);
-    expect(w.missing(rs)).toEqual([]);
+    expect(missing(w, rs)).toEqual([]);
     done();
     const after = diary();
-    expect(w.followRumours(w.reload(rs), { note: after.note })).toEqual([]);
+    expect(w.followRumours(w.reload(rs), { note: after.note })).toEqual(ASIDE[region] || []);
     after.done();
   });
 
@@ -84,8 +111,8 @@ for (const [region, ko] of Object.entries(REGIONS)) {
         for (let i = 0; i < 60; i += 1) [rs] = w.wander(rs, rng);
         const next = w.chain.findIndex((id) => !w.past(rs, id));
         const whole = seed % 4 === 0;
-        w.follow(rs, { note, rng: seed % 2 ? rng : null, until: whole || next < 0 ? null : w.chain[Math.min(next + 6, w.chain.length - 1)] });
-        if (whole) expect(w.missing(rs)).toEqual([]);
+        follow(w, rs, { note, rng: seed % 2 ? rng : null, until: whole || next < 0 ? null : w.chain[Math.min(next + 6, w.chain.length - 1)] });
+        if (whole) expect(missing(w, rs)).toEqual([]);
       });
     }
     done();
@@ -96,10 +123,10 @@ for (const [region, ko] of Object.entries(REGIONS)) {
     const { note, done } = diary();
     const rooms = w.chain.filter((id) => w.stage(id).type === 'league');
     const base = w.newGame();
-    w.follow(base, { until: w.chain[w.chain.indexOf(rooms[0]) - 1] });
+    follow(w, base, { until: w.chain[w.chain.indexOf(rooms[0]) - 1] });
     const lost = [];
     // In every room once: out, back in by the guide, and on to the next.
-    w.follow(base, { note, until: rooms.at(-1), onStep: (rs) => {
+    follow(w, base, { note, until: rooms.at(-1), onStep: (rs) => {
       const now = !rs.currentFlyId && w.summary(rs);
       if (!rooms.includes(rs.stageId) || now.phase !== 'boss' || lost.includes(rs.stageId)) return;
       lost.push(rs.stageId);
@@ -113,7 +140,8 @@ for (const [region, ko] of Object.entries(REGIONS)) {
 }
 
 const OLD = JSON.parse(gunzipSync(readFileSync(new URL('./games-walk-saves.json.gz', import.meta.url))));
-for (const [region, ko] of Object.entries(REGIONS)) {
+// Kanto has no older version yet.
+for (const [region, ko] of Object.entries(REGIONS).filter(([id]) => OLD.some((x) => x.region === id))) {
   test(`${ko}: 옛 판의 저장이 어디에 서 있든 그대로 이어지고, 가진 것을 잃지 않는다`, async () => {
     const w = await openWalk(region);
     const known = new Set(w.stages.map((s) => s.id));
@@ -139,8 +167,8 @@ for (const [region, ko] of Object.entries(REGIONS)) {
         const had = w.chain.filter((id) => w.past(rs, id));
         const next = w.chain.findIndex((id) => !w.past(rs, id));
         const whole = i % 24 === 0;
-        w.follow(rs, { note, until: whole || next < 0 ? null : w.chain[Math.min(next + 2, w.chain.length - 1)] });
-        if (whole) expect(w.missing(rs, { had })).toEqual([]);
+        follow(w, rs, { note, until: whole || next < 0 ? null : w.chain[Math.min(next + 2, w.chain.length - 1)] });
+        if (whole) expect(missing(w, rs, { had })).toEqual([]);
       });
     }
     done();

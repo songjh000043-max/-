@@ -393,32 +393,50 @@ function isReturnGate(gate, marked) {
   return gate.direction === 'back' || gate.cleared === true || gate.visited === true;
 }
 
-/** `이동할 곳`: every gate of this place, by name. With the guide on, where the story goes next is the coloured one; a closed one says why. `first` stands before them. */
+/** One gate as an entry of the board, with the class and the arrow of its own button. */
+function gateEntry(ctx, gate) {
+  const open = gate.unlocked !== false;
+  const marked = Boolean(ctx.guideOn && gate.isStoryNext);
+  const back = isReturnGate(gate, marked);
+  return {
+    label: gate.labelKo || gate.to,
+    lockKo: open ? '' : gate.lockReasonKo || '아직 갈 수 없어요',
+    // The buttons are narrow: the price is told by the tip and to screen readers only.
+    tip: `${gate.subKo || (gate.lead ? '소문이 있는 곳' : marked ? '다음 목적지' : '')}${costTag(gate.cost)}`.replace(/^ · /, ''),
+    cls: `pk-gate-btn ${open ? 'is-open' : ''}${open && marked ? ' is-story-next' : ''}${back ? ' is-return' : ''}`,
+    // The arrow says where the place lies, visited or not: only a way out of a building points back.
+    before: gateArrow(gate.direction),
+    data: { pkGate: gate.to, pkGateState: open ? 'open' : 'locked', pkGateDir: back ? 'back' : 'forward' },
+    onClick: () => ctx.onTravelGate?.(gate.to),
+  };
+}
+const gateArrow = (direction) => el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true', style: `rotate: ${GATE_TURN[direction] || 0}deg` });
+
+/**
+ * `이동할 곳`: every gate of this place, by name. With the guide on, where the story goes next is the coloured one; a closed one says why.
+ * `first` stands before them. Doors of one kind (`gates[].groupKo`, the chambers of a ruin) open out of one button where the first of them is.
+ */
 function renderGateSection(ctx, first = null) {
   const gates = Array.isArray(ctx.gates) ? ctx.gates.filter((g) => g && g.to) : [];
   if (!gates.length) return null;
-  const buttons = gates.map((gate) => {
-    const open = gate.unlocked !== false;
-    const marked = Boolean(ctx.guideOn && gate.isStoryNext);
-    const back = isReturnGate(gate, marked);
-    const label = gate.labelKo || gate.to;
-    const lockKo = open ? '' : gate.lockReasonKo || '아직 갈 수 없어요';
-    // The buttons are narrow: the price is told by the tip and to screen readers only.
-    const tip = `${gate.subKo || (gate.lead ? '소문이 있는 곳' : marked ? '다음 목적지' : '')}${costTag(gate.cost)}`.replace(/^ · /, '');
-    const node = hubButton({
-      label,
-      lockKo,
-      tip,
-      cls: `pk-gate-btn ${open ? 'is-open' : ''}${open && marked ? ' is-story-next' : ''}${back ? ' is-return' : ''}`,
-      // The arrow says where the place lies, visited or not: only a way out of a building points back.
-      before: el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true', style: `rotate: ${GATE_TURN[gate.direction] || 0}deg` }),
-      data: { pkGate: gate.to, pkGateState: open ? 'open' : 'locked', pkGateDir: back ? 'back' : 'forward' },
-      onClick: () => ctx.onTravelGate?.(gate.to),
-    }, hubState(ctx));
-    node.setAttribute('aria-label', open
-      ? `${gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}${marked ? ', 다음 목적지' : ''}`}${gate.cost ? `, ${gate.cost} P` : ''}`
-      : `${label}, 아직 못 가요: ${lockKo}`);
+  const single = (gate) => {
+    const entry = gateEntry(ctx, gate);
+    const node = hubButton(entry, hubState(ctx));
+    const { label, lockKo } = entry;
+    const { pkGateDir } = entry.data;
+    node.setAttribute('aria-label', lockKo
+      ? `${label}, 아직 못 가요: ${lockKo}`
+      : `${gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${pkGateDir === 'back' ? '돌아가기' : '이동'}${ctx.guideOn && gate.isStoryNext ? ', 다음 목적지' : ''}`}${gate.cost ? `, ${gate.cost} P` : ''}`);
     return node;
+  };
+  const buttons = gates.map((gate, i) => {
+    const kin = gate.groupKo ? gates.filter((g) => g.groupKo === gate.groupKo) : [];
+    if (kin.length < 2) return single(gate);
+    if (gates.indexOf(kin[0]) !== i) return null;
+    const marked = ctx.guideOn && kin.some((g) => g.isStoryNext && g.unlocked !== false);
+    return hubGroup(gate.groupKo, kin.map((g) => gateEntry(ctx, g)), {
+      ...hubState(ctx), id: 'gates', before: gateArrow(gate.direction), cls: `pk-gate-btn is-open${marked ? ' is-story-next' : ''}`,
+    });
   });
   return el('div', { class: 'pk-gates', role: 'group', 'aria-label': '이동할 곳' }, [first, ...buttons]);
 }

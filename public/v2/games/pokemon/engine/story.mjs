@@ -2295,6 +2295,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       lockReasonKo: unlocked ? null : wallKo || (Array.isArray(told) ? told[Math.max(0, missing)] : told) || reasons.join(' · '),
       cleared: isCompleted(regionState, gate.to),
       visited: isStageVisited(regionState, gate.to),
+      ...(gate.groupKo ? { groupKo: gate.groupKo } : null), // one button for all of them (`renderGateSection`)
     };
     const { at } = storyChain(db);
     if (!unlocked && errands.length && errands.length + here === reasons.length && errands.every((x) => x && !at.has(x) && !cleared(x))) errandsOf.set(door, errands);

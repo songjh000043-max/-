@@ -145,6 +145,14 @@ test('화면: 교환소와 기술가르침 단추, 파트너 고르기, 도전 �
   await expect(page.locator('[data-fr-phase="ready"]')).toContainText(own.partnerPeople.lance.nameKo);
   const mine = async () => (await region(page)).party.slice(0, 3).map(({ uid, key, level, exp, hp, status, heldItem, moves }) => ({ uid, key, level, exp, hp, status, heldItem, moves }));
   const before = await mine();
+  // Written by the start itself. The write goes on behind the screen, so the reload waits for it and for nothing else.
+  await expect.poll(() => page.evaluate(() => new Promise((ok) => {
+    const open = indexedDB.open('dc-game-pokemon');
+    open.onsuccess = () => {
+      const get = open.result.transaction('saves').objectStore('saves').get('dc-game:pokemon:jfrontier');
+      get.onsuccess = () => { open.result.close(); ok(get.result.regions.johto.frontier.run?.phase); };
+    };
+  }))).toBe('ready');
   await openGame(page, { isAdmin: true, key: 'dc-game:pokemon:jfrontier' });
   await open(page, 'frontier');
   await expect(page.locator('[data-fr-phase="ready"]')).toContainText(own.partnerPeople.lance.nameKo);

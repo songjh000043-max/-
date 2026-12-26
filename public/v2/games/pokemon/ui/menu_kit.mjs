@@ -969,8 +969,11 @@ export function regionNameKo(id) {
   return regionById(id)?.nameKo || id || regionOf().nameKo;
 }
 
-/** Name of the town with this facility (`towns[].facilities`), '' in a region without one. */
-export const facilityTownKo = (db, id) => db?.world?.towns?.find((town) => town.facilities?.includes(id))?.nameKo || '';
+/** Name of the town with this facility (`towns[].facilities`), else of the road it stands on (`elsewhere[].at`); '' in a region without one. */
+export const facilityTownKo = (db, id) => {
+  const at = db?.facilities?.elsewhere?.find((e) => e.id === id)?.at;
+  return db?.world?.towns?.find((town) => town.facilities?.includes(id))?.nameKo || db?.story?.stages?.find((s) => s.id === at)?.nameKo || '';
+};
 
 export const deptStoreKo = (db) => configOf(db).departmentStore?.placeKo || '백화점';
 

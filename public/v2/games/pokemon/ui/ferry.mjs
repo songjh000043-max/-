@@ -225,7 +225,7 @@ export function ferryWays(ferries, gates) {
 
 /** Where to? The harbours of `ferryWays` beside the pressed button `anchor`; one without its pass says so and cannot be picked. */
 export function openFerryMenu({ host, anchor, nameKo, ways, onPick, onClose }) {
-  return openPtMenu({
+  const menu = openPtMenu({
     host,
     anchor,
     label: nameKo,
@@ -238,4 +238,12 @@ export function openFerryMenu({ host, anchor, nameKo, ways, onPick, onClose }) {
     }, way.unlocked ? {} : { tail: way.lockReasonKo }]),
     onClose,
   });
+  // Closed by Escape like the other lists of the board (`hubGroup`).
+  menu.node.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    menu.close();
+  });
+  return menu;
 }

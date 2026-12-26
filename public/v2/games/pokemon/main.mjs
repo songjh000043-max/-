@@ -103,6 +103,7 @@ import {
 import {
   assetOf, canEnterRegion, configOf, firstRegionId, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
   useRegion,
+  pageOf as mapPageOf,
 } from './engine/region.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
@@ -289,7 +290,8 @@ export async function mount(host, api) {
 
   // The map's texts name the rival too: they are filled in with the rest of `db`.
   loadMapOf(db).catch(() => {});
-  const mapImage = () => db.mapInfo?.image?.src || assetOf(db, 'map') || '';
+  /** The picture the place `mapId` lies on (`pages` of the map info), else the only one. */
+  const mapImage = (mapId = '') => mapPageOf(db.mapInfo, mapId)?.image?.src || assetOf(db, 'map') || '';
 
   let disposed = false;
   let busy = false;
@@ -399,7 +401,7 @@ export async function mount(host, api) {
     if (devOn()) {
       const entry = getDevFlyLocation(db.mapInfo, flyId);
       if (entry) return w.towns.find((town) => town.mapId === flyId)
-        || { mapId: flyId, nameKo: entry.nameKo, mapImage: mapImage(), facilities: [], hasCenter: false };
+        || { mapId: flyId, nameKo: entry.nameKo, mapImage: mapImage(flyId), facilities: [], hasCenter: false };
     }
     for (const [stageId, mapId] of Object.entries(w.stageToMapId)) {
       if (mapId !== flyId) continue;
@@ -1578,7 +1580,7 @@ export async function mount(host, api) {
   function showPlace(nameKo, mapId, message) {
     stageUI.showTownScene({
       nameKo,
-      mapImage: mapImage(),
+      mapImage: mapImage(mapId),
       mapId: mapId || '',
       visited: placesSeen(),
       playerGender: getRegionState().playerGender || 'male',
