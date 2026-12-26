@@ -1,5 +1,6 @@
 import { el, getItemIcon } from './assets.mjs';
 import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
+import { costTag } from '../engine/points.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
 import { safariPlace } from '../engine/safari.mjs';
 import { withJosa } from '../engine/story.mjs';
@@ -397,7 +398,8 @@ function renderGateSection(ctx, first = null) {
     const back = isReturnGate(gate);
     const label = gate.labelKo || gate.to;
     const lockKo = open ? '' : gate.lockReasonKo || '아직 갈 수 없어요';
-    const tip = gate.subKo || (gate.lead ? '소문이 있는 곳' : gate.isStoryNext ? '다음 목적지' : '');
+    // The buttons are narrow: the price is told by the tip and to screen readers only.
+    const tip = `${gate.subKo || (gate.lead ? '소문이 있는 곳' : gate.isStoryNext ? '다음 목적지' : '')}${costTag(gate.cost)}`.replace(/^ · /, '');
     const node = hubButton({
       label,
       lockKo,
@@ -409,7 +411,7 @@ function renderGateSection(ctx, first = null) {
       onClick: () => ctx.onTravelGate?.(gate.to),
     }, hubState(ctx));
     node.setAttribute('aria-label', open
-      ? gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}${gate.isStoryNext ? ', 다음 목적지' : ''}`
+      ? `${gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}${gate.isStoryNext ? ', 다음 목적지' : ''}`}${gate.cost ? `, ${gate.cost} P` : ''}`
       : `${label}, 아직 못 가요: ${lockKo}`);
     return node;
   });

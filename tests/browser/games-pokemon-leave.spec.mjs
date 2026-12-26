@@ -5,6 +5,7 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
+import { gateCost } from '../../public/v2/games/pokemon/engine/points.mjs';
 import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
@@ -584,7 +585,8 @@ test('화면: 갤럭시단 장소마다 나가는 버튼이 하나의 모양으�
       const back = page.locator('.pk-gate-btn.is-return').first();
       const name = `${id} ${trainerIdx}/${n}`;
       await expect(back, name).toBeEnabled();
-      await expect(back, name).toHaveAccessibleName(/돌아가기$/);
+      const cost = gateCost(db, db.world, id, await back.getAttribute('data-pk-gate'));
+      await expect(back, name).toHaveAccessibleName(cost ? /돌아가기, 1 P$/ : /돌아가기$/);
       await expect(page.locator('.pk-gate-btn.is-story-next'), name).toHaveCount(0);
       await expect(page.locator('[data-pk-action="repel"]'), name).toHaveCount(story.isRoadStage(s) && trainerIdx < n ? 1 : 0);
       // In town the Center stays at hand; an enemy building, a lake or a ruin has none.

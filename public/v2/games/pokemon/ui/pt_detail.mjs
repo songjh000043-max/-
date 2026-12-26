@@ -2,6 +2,7 @@
 
 import { EV_STAT_MAX, EV_TOTAL_MAX, IV_MAX, giveHeldItem, takeHeldItem, toggleMonMarking } from '../engine/state.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
+import { itemUseCost } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
 import { UNOWN, lookKo } from '../engine/looks.mjs';
 import { NICKNAME_MAX, checkNickname, getLearnablePastMoves, remindMove, renameMon, withJosa } from '../engine/story.mjs';
@@ -280,6 +281,7 @@ export function renderPokemonDetail(db, regionState, mon, {
   onEdited,
   onRefuse,
   onAsk,
+  payItem = async (slug, run) => run(regionState),
 } = {}) {
   const rs = regionState;
   if (isEggMon(mon)) return eggDetail(db, mon, whereKo);
@@ -372,8 +374,10 @@ export function renderPokemonDetail(db, regionState, mon, {
   const scales = Number(rs.bag?.['heart-scale'] || 0);
   const pastMoves = editable ? getLearnablePastMoves(db, mon) : [];
   const swapping = reminding?.slug ? pastMoves.find((m) => m.slug === reminding.slug) : null;
-  const remind = (slug, replaceIdx) => {
-    const res = remindMove(db, rs, loc, slug, replaceIdx);
+  const remindCost = devMode ? 0 : itemUseCost(db, 'heart-scale');
+  const remind = async (slug, replaceIdx) => {
+    const res = await payItem('heart-scale', (r) => remindMove(db, r, loc, slug, replaceIdx));
+    if (!res) return;
     if (!res.ok) {
       refuse(res.reason);
       return;
@@ -397,7 +401,7 @@ export function renderPokemonDetail(db, regionState, mon, {
     }),
     reminding && !swapping && pastMoves.length ? el('p', { className: 'pk-mdv-scales', dataset: { pkScales: scales } }, [
       itemImg(getItem(db, 'heart-scale'), 24),
-      scales ? `하트비늘 한 개로 기술 하나를 떠올려요. 지금 ${scales}개 있어요.` : '하트비늘이 있어야 떠올릴 수 있어요. 얻는 곳은 도구 도감에 나와요.',
+      scales ? `하트비늘 한 개${remindCost ? `와 ${remindCost} P` : ''}로 기술 하나를 떠올려요. 지금 ${scales}개 있어요.` : '하트비늘이 있어야 떠올릴 수 있어요. 얻는 곳은 도구 도감에 나와요.',
     ]) : null,
     swapping ? el('div', { className: 'pk-mdv-forget' }, [
       el('strong', { text: `${withJosa(swapping.nameKo, '을', '를')} 배우려면 무엇을 잊을까요?` }),
@@ -466,9 +470,10 @@ export function renderPokemonDetail(db, regionState, mon, {
  * Mounts the shared detail as a full-height layer on the modal backdrop (party modal / PC alike), so a short
  * modal never squeezes it. The opener keeps a handle: `open(mon)`, `close()`, `paint()` (after any outside
  * change), `card()` (scroller for drags), `notice(text, bad)` (message shown above the layer).
+ * `payItem(slug, run)` uses an item for the move reminder and takes its points.
  * `payRename()` takes the points of a new nickname (`{ ok, msg }`, see `payPoints`); without it names stay as they are.
  */
-export function createDetailLayer(db, regionState, root, { locate, whereOf, devMode = false, payRename = null, onChange, onClosed } = {}) {
+export function createDetailLayer(db, regionState, root, { locate, whereOf, devMode = false, payRename = null, payItem, onChange, onClosed } = {}) {
   let mon = null;
   let layer = null;
   let layerNotice = null;
@@ -575,6 +580,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
             paint();
           });
         },
+        payItem,
         naming,
         renameCost: devMode ? 0 : db.rules?.pointCosts?.rename ?? 0,
         onNaming: payRename ? setNaming : null,

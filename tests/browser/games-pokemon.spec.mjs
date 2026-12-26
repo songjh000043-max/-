@@ -545,7 +545,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect((await region()).bag).toMatchObject({ 'town-map': 1, 'old-rod': 1 });
   await setStage('ch01_route_202');
   await skip.click();
-  // 6. Test Route + Repel skip + 5 P Center + Mart Premier Ball bonus + all 7 menus
+  // 6. Test Route + Repel skip + 1 P Center + Mart Premier Ball bonus + all 7 menus
   await page.evaluate(async () => {
     const st = window.__pkDebug.getState();
     const rs = st.regions.sinnoh;
@@ -568,14 +568,14 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await expect(page.locator('.pk-party-dots')).toBeVisible(); // trainer party dots!
 
-  // Exit battle back to route for 5 P Center & menus
+  // Exit battle back to route for 1 P Center & menus
   await page.evaluate(async () => {
     const st = window.__pkDebug.getState();
     st.regions.sinnoh.activeBattle = null;
     await window.__pkDebug.setState(st);
   });
 
-  // 5 P Pokemon Center heal (36 P -> 31 P)
+  // 1 P Pokemon Center heal (36 P -> 35 P)
   const centerButton = controls.locator('[data-pk-facility="center"]');
   await expect(centerButton).toHaveCount(0);
   await expect(controls.getByRole('button', { name: /상점/ })).toHaveCount(0);
@@ -584,12 +584,12 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await setStage(town, 100, { afterDialogueIdx: 100, trainerIdx: 100, bossDone: true });
     await expect(centerButton).toBeVisible();
     await centerButton.click();
-    await expect(center.getByRole('tab', { name: '회복 5 P' })).toBeVisible();
+    await expect(center.getByRole('tab', { name: '회복 1 P' })).toBeVisible();
     await expect(center.getByAltText('간호순')).toBeVisible(); // the nurse is her sprite beside the talk window now
     if (town === 'ch01_sandgem_lab') await page.keyboard.press('Escape');
   }
-  await center.getByRole('button', { name: '포켓몬을 쉬게 한다 · 5 P' }).click();
-  await expect(page.locator('#pointsChip b')).toHaveText('31 P');
+  await center.getByRole('button', { name: '포켓몬을 쉬게 한다 · 1 P' }).click();
+  await expect(page.locator('#pointsChip b')).toHaveText('35 P');
   const restored = (await region()).party[0];
   expect(restored.hp).toBe(restored.maxHp);
 
@@ -895,7 +895,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect.poll(async () => (await region()).party.length).toBeGreaterThan(beforeSpeed.party.length);
   const afterSpeed = await region();
   expect(afterSpeed.pointsSpent - beforeSpeed.pointsSpent
-    - (afterSpeed.playTurns - beforeSpeed.playTurns)).toBeGreaterThanOrEqual(5);
+    - (afterSpeed.playTurns - beforeSpeed.playTurns)).toBeGreaterThanOrEqual(1); // a rest at the Center on the way: 1 P
   expect(afterSpeed.party[0].hp).toBeGreaterThan(1);
   await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
   // The rival's battle opens from the scene the player read: it reports back like any battle opened by hand.
@@ -1587,6 +1587,8 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   });
   await page.addInitScript(() => { window.__pkFastAnim = true; });
   await openSite(page);
+  await seedCards(page, 5); // four walks to another place below, 1 P each
+  await studyCards(page, 5);
   await enableGameAndOpen(page);
   await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
   const facility = (id) => page.locator(`[data-pk-facility="${id}"]`);
@@ -1678,7 +1680,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     const [mon] = (await region()).party;
     return mon.hp === mon.maxHp;
   }).toBe(true);
-  await expect(page.locator('.pk-header')).toContainText('0 P');
+  await expect(page.locator('#pointsChip b')).toHaveText('5 P'); // resting at home is free
   await snap(page, '01_town_twinleaf_art_mom.png');
 
   await visit('ch02_jubilife');
@@ -1741,7 +1743,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   });
   const back = page.locator('[data-pk-gate="ch02_jubilife"].is-return[data-pk-gate-dir="back"]');
   await expect(back).toBeEnabled();
-  await expect(back).toHaveAccessibleName('축복시티로 돌아가기');
+  await expect(back).toHaveAccessibleName('축복시티로 돌아가기, 1 P');
   const trainers = page.locator('.pk-road-trainers .pk-road-trainer-name');
   await expect(trainers).toHaveText(['지수', '승우']);
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-title')).toHaveText(['반바지꼬마', '반바지꼬마']);
@@ -1855,6 +1857,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     }
     await current.getByRole('button', { name: '닫기', exact: true }).first().click();
   }
+  await expect(page.locator('#pointsChip b')).toHaveText('1 P');
   expect(townArtRequests).toEqual([]);
 });
 
@@ -3232,8 +3235,8 @@ test('Pokémon ferry: Canalave round trip, saved progress, library, arrival even
     Object.assign(state.regions.sinnoh, values);
     await window.__pkDebug.setState(state);
   }, values);
-  const outbound = page.getByRole('button', { name: '강철섬행 배 타기', exact: true });
-  const inbound = page.getByRole('button', { name: '운하시티로 돌아가기', exact: true });
+  const outbound = page.getByRole('button', { name: '강철섬행 배 타기, 1 P', exact: true });
+  const inbound = page.getByRole('button', { name: '운하시티로 돌아가기, 1 P', exact: true });
   await snap(page, 'ferry_port.png');
   await page.evaluate(() => { window.__pkFastAnim = false; });
   await page.bringToFront();

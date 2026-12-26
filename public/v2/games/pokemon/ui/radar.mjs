@@ -2,6 +2,7 @@
 import { getStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { isNight } from '../engine/clock.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { costTag } from '../engine/points.mjs';
 import {
   RADAR_CHARGE_MS, RADAR_SIZE, dropRadarElsewhere, enterPatch, hasRadar, radarSpot, radarSpots, settleRadar, shakePatches, startRadar,
 } from '../engine/radar.mjs';
@@ -115,6 +116,21 @@ export function createRadarFeature(ctx) {
     ]);
   }
 
+  const isAwake = (rs, stage, spot) => rs.radar?.stageId === stage.id && rs.radar.spot === spot.id && rs.radar.patches?.length > 0;
+
+  /** Every search costs points: turning the radar on, and shaking the grass anew. True when the grass shakes. */
+  async function pay(tell) {
+    const res = await ctx.payFor({ cost: ctx.priceOf('field'), reasonKo: '포켓몬 포켓트레', whatKo: '포켓트레를 쓰려면' });
+    if (res && !res.ok) tell(res.msg);
+    if (res?.ok) ctx.updateHeader();
+    return res?.ok === true;
+  }
+
+  /** Opens the window at `spot`; grass that still shakes there costs nothing. */
+  async function turnOn(stage, spot) {
+    if (isAwake(ctx.rs(), stage, spot) || await pay(ctx.toast)) show(stage, spot);
+  }
+
   /** `ended`: the chain that was just lost, `{ key, count, whyKo }`. The grass is still until the next search. */
   function show(stage, spot, ended = null) {
     const rs = ctx.rs();
@@ -164,15 +180,15 @@ export function createRadarFeature(ctx) {
       const left = Math.max(0, chargedAt - Date.now());
       again.disabled = left > 0;
       again.classList.toggle('is-charging', left > 0);
-      again.firstChild.textContent = left > 0 ? '배터리 충전 중' : '다시 찾기';
+      again.firstChild.textContent = left > 0 ? '배터리 충전 중' : `다시 찾기${costTag(ctx.priceOf('field'))}`;
       if (left > 0) {
         again.lastChild.style.animationDelay = `${left - RADAR_CHARGE_MS}ms`;
         timer = setTimeout(() => { if (again.isConnected) charge(); }, left + 20);
       }
     }
 
-    function search() {
-      if (chargedAt > Date.now()) return;
+    async function search() {
+      if (chargedAt > Date.now() || !(await pay((msg) => { say.firstChild.textContent = msg; }))) return;
       chargedAt = Date.now() + RADAR_CHARGE_MS;
       if (!startRadar(rs, stage, spot)) shakePatches(rs);
       ctx.persist();
@@ -248,7 +264,7 @@ export function createRadarFeature(ctx) {
     }
     const spot = radarSpot(db, stage, rs);
     if (spot) {
-      show(stage, spot);
+      turnOn(stage, spot);
       return;
     }
     const spots = radarSpots(db, stage, rs);
@@ -257,7 +273,7 @@ export function createRadarFeature(ctx) {
       onClose: ctx.closeModal,
       onPick: (id) => {
         ctx.closeModal();
-        show(stage, spots.find((s) => s.id === id));
+        turnOn(stage, spots.find((s) => s.id === id));
       },
     }));
   }
@@ -270,7 +286,7 @@ export function createRadarFeature(ctx) {
       const stage = placeHere(rs);
       if (!stage) return [];
       const n = rs.radar?.stageId === stage.id ? rs.radar.count : 0;
-      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}!` : '포켓트레', sub: '흔들리는 풀숲 찾기' }];
+      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}!` : `포켓트레${rs.radar?.patches?.length ? '' : costTag(ctx.priceOf('field'))}`, sub: '흔들리는 풀숲 찾기' }];
     },
     /** Every redraw: a chain left behind is over, and a radar battle carries the length of its chain. */
     onView(rs) {

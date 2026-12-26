@@ -93,7 +93,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   ]);
 }
 
-export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, payRename, devMode = false, onClose } = {}) {
+export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, payRename, payItem, devMode = false, onClose } = {}) {
   const party = getParty(regionState);
   const canDrag = party.length > 1 && typeof onReorder === 'function';
   let picked = null; // the Pokémon whose command menu is open
@@ -220,6 +220,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   const detail = createDetailLayer(db, regionState, backdrop, {
     devMode,
     payRename,
+    payItem,
     locate: (mon) => {
       const idx = party.indexOf(mon);
       return idx >= 0 ? { area: 'party', idx } : null;

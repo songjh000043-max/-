@@ -1596,7 +1596,7 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
 }
 
 export async function usePokemonCenter(db, regionState, api, opts = {}) {
-  const cost = db?.rules?.pointCosts?.pokemonCenter ?? 5;
+  const cost = db?.rules?.pointCosts?.pokemonCenter ?? 1;
 
   if (opts.devMode === true) {
     // Developer mode never touches the study point wallet.

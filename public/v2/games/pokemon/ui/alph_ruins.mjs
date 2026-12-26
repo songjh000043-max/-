@@ -5,7 +5,7 @@ import {
 } from '../engine/alph_ruins.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { payPoints } from '../engine/points.mjs';
+import { costTag, payPoints } from '../engine/points.mjs';
 import { hasHM } from '../engine/region.mjs';
 import { FOSSIL_SPECIES, getStage, restoreFossil } from '../engine/story.mjs';
 import { gateOpen } from '../engine/town_services.mjs';
@@ -317,7 +317,7 @@ export function createAlphRuinsFeature(ctx) {
         el('p', { className: 'pk-fx-note', text: fossils.length ? cfg.lines.fossil[0] : '유적 바깥의 바위를 깨면 화석이 나오기도 해요. 가져오면 옛날 포켓몬으로 되살려 드려요.' }),
         fossils.length ? el('div', { className: 'pk-alph-list' }, fossils.map((slug) => el('div', { dataset: { pkFossil: slug } }, [
           itemImg(getItem(db, slug), 30),
-          el('span', { text: `${itemNameKo(db, slug)} ×${rs.bag[slug]} · ${getSpecies(db, FOSSIL_SPECIES[slug]).nameKo}` }),
+          el('span', { text: `${itemNameKo(db, slug)} ×${rs.bag[slug]} · ${getSpecies(db, FOSSIL_SPECIES[slug]).nameKo}${costTag(ctx.priceOf('field'))}` }),
           ptButton('되살린다', { tone: 'main', dataset: { pkFossilRestore: slug }, onClick: () => revive(slug) }),
         ]))) : null,
       ],
@@ -325,9 +325,13 @@ export function createAlphRuinsFeature(ctx) {
     ctx.openModal(win.backdrop);
   }
 
-  function revive(slug) {
+  async function revive(slug) {
     const { placeKo } = cfgNow();
-    const res = restoreFossil(db, ctx.rs(), slug, (key, level, opts) => ctx.makeMon(key, level, { ...opts, metLocation: `${placeKo} 연구소` }));
+    const res = await ctx.payFor({
+      cost: ctx.priceOf('field'), reasonKo: '포켓몬 화석 복원', whatKo: '화석을 되살리려면',
+      run: (r) => restoreFossil(db, r, slug, (key, level, opts) => ctx.makeMon(key, level, { ...opts, metLocation: `${placeKo} 연구소` })),
+    });
+    if (!res) return;
     if (res.ok) saved();
     openLab(res.ok ? `${res.msg}${res.destination === 'box' ? ' 지닌 포켓몬이 가득 차서 PC로 보냈어요.' : ''}` : res.reason,
       res.ok ? facGot([monSprite(db, res.mon, 'front', 80)], `${monName(db, res.mon)} Lv.${res.mon.level}`, { dataset: { pkFossilDone: res.mon.key } }) : null);

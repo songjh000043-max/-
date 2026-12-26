@@ -293,7 +293,8 @@ test('화면: 모미의 회복과 선물은 그 자리에서만 말하고, 숲�
     window.__pkFastAnim = false;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    await mount(document.querySelector('.game-host'), { isAdmin: false, toast() {}, points: { balance: () => 0, spend: () => false, onChange: () => () => {} } });
+    // Walking on to another place costs 1 P.
+    await mount(document.querySelector('.game-host'), { isAdmin: false, toast() {}, points: { balance: () => 50, spend: () => true, onChange: () => () => {} } });
   });
   const show = (rs) => page.evaluate(async (over) => {
     const s = window.__pkDebug.getState();

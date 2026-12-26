@@ -92,6 +92,7 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
 
 export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], swarm = null, currentMapId = null, playerGender = null, devMode = false } = {}) {
   const flyHm = (getRules(db).hms || []).find((h) => h.id === 'fly');
+  const moveCost = devMode ? 0 : getRules(db).pointCosts?.fly ?? 0;
   const flyUnlocked = devMode || (flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked));
   const visited = toSet(regionState?.visitedFlyIds || regionState?.visitedLocations || regionState?.visitedTowns || regionState?.unlockedFly);
   let currentId = String(regionState?.currentLocation || regionState?.currentFlyId || regionState?.flyId || '');
@@ -110,7 +111,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
   return winModal({
     name: 'town-map',
     title: '타운맵 · 공중날기',
-    subtitle: devMode ? '모든 지역' : '',
+    subtitle: devMode ? '모든 지역' : moveCost && (flyUnlocked || leads.some((l) => l.state === 'open')) ? `이동 ${moveCost} P` : '',
     size: 'pk-modal-lg',
     cls: 'pk-win-map',
     onClose,
@@ -121,6 +122,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
       currentMapId: mapId,
       playerGender: playerGender || getPlayerGender(regionState),
       flyUnlocked,
+      flyCost: moveCost,
       devMode,
       onFly,
       leads,
@@ -473,10 +475,11 @@ export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
   }).backdrop;
 }
 
-export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 갈까요?', stayLabel = '', onStay = onClose }) {
+export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 갈까요?', subtitle = '', stayLabel = '', onStay = onClose }) {
   return winModal({
     name: 'arrival',
     title,
+    subtitle,
     size: 'pk-modal-sm',
     onClose,
     bodyChildren: [ptMenu(title, [

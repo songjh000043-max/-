@@ -287,12 +287,13 @@ test('화면: 대습초원에서 가진 낚싯대로 물 포켓몬을 만난다'
   }, rs);
   await expect(page.locator('[data-pk-safari-spot]')).toHaveText(['낚시']);
   await page.locator('[data-pk-safari-spot="fish"]').click();
-  await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대', '좋은낚싯대']);
-  expect((await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh)).safari.steps).toBe(30); // casting is free
-  await page.evaluate(() => {
+  await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대1 P', '좋은낚싯대1 P']);
+  expect((await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh)).safari.steps).toBe(30); // opening the rods takes no step
+  await page.evaluate(async () => {
     const real = Math.random;
     Math.random = () => 0;
     document.querySelector('[data-pk-fish-rod="old"]').click();
+    await new Promise((done) => { setTimeout(done, 0); }); // the point is paid before the line is thrown
     Math.random = real;
   });
   await expect(page.locator('.pk-fish')).toHaveAttribute('data-pk-fish', 'bite');

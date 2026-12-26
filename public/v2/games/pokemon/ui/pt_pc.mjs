@@ -113,7 +113,7 @@ export function renderPCBox(
   db,
   regionState,
   saveState,
-  { devMode = false, onChange, onDepositBank, onWithdrawBank, payRename, onClose } = {},
+  { devMode = false, onChange, onDepositBank, onWithdrawBank, payRename, payItem, onClose } = {},
 ) {
   const rs = regionState;
   getMonAt(rs, { area: 'box', boxIdx: 0, slotIdx: 0 }); // brings an old save to the 18 × 30 shape
@@ -1246,6 +1246,7 @@ export function renderPCBox(
   const detail = createDetailLayer(db, rs, backdrop, {
     devMode,
     payRename,
+    payItem,
     locate,
     whereOf,
     onChange: () => {
