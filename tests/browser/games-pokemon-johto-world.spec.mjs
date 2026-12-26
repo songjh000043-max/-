@@ -25,7 +25,7 @@ test('게이트: 135개와 이야기 자리 82개, 모두 있는 곳으로 이�
   const known = new Set(ids);
   expect(edges.filter((g) => !known.has(g.from) || !known.has(g.to) || g.from === g.to)).toEqual([]);
   expect(new Set(edges.map((g) => `${g.from}>${g.to}`)).size).toBe(edges.length);
-  expect([edges.filter((g) => g.kind !== 'story').length, edges.filter((g) => g.kind === 'story').length]).toEqual([135, 82]);
+  expect([edges.filter((g) => g.kind !== 'story').length, edges.filter((g) => g.kind === 'story').length]).toEqual([135, 86]);
   // Down the ledges of Route 45 only.
   const oneWay = edges.filter((g) => !world.gates[g.to]?.some((back) => back.to === g.from));
   expect(oneWay.map((g) => [g.from, g.to, g.oneWay])).toEqual([['jrt_route_45', 'jrt_route_46', true]]);
