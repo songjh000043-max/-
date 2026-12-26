@@ -1684,7 +1684,8 @@
     "direction": "east",
     "kind": "town",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireStageCleared": "ch01_home_rest",
+     "lockReasonKo": "떡잎마을 내 집에 먼저 들르면 열려요"
     }
    },
    {
@@ -2875,7 +2876,7 @@
     "direction": "forward",
     "kind": "town",
     "unlock": null,
-    "after": "pg_fight_area"
+    "after": "pg_survival_rival"
    },
    {
     "to": "ch17_e4_bertha",
@@ -2994,8 +2995,8 @@
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireStageCleared": "ch17_champion_cynthia",
-     "lockReasonKo": "챔피언이 되면 열려요"
+     "requireStageCleared": "pg_fight_area",
+     "lockReasonKo": "파이트에리어의 이야기를 마치면 열려요"
     }
    },
    {
@@ -3004,8 +3005,8 @@
     "direction": "east",
     "kind": "route",
     "unlock": {
-     "requireStageCleared": "ch17_champion_cynthia",
-     "lockReasonKo": "챔피언이 되면 열려요",
+     "requireStageCleared": "pg_fight_area",
+     "lockReasonKo": "파이트에리어의 이야기를 마치면 열려요",
      "requireHm": "surf",
      "hmPath": "route_230_sea"
     }
