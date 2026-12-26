@@ -195,7 +195,7 @@ ${X} .pk-fx-move > .pk-pt-type { grid-row: 1 / 3; }
 ${X} .pk-fx-move > strong { font-size: 15px; line-height: 1.25; word-break: keep-all; }
 ${X} .pk-fx-move > small { grid-column: 2; color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; word-break: keep-all; }
 ${X} .pk-fx-move.is-active::before { content: ""; position: absolute; inset: 0; border: 3px solid #f05800; pointer-events: none; }
-${X} .pk-fx-move:disabled { opacity: 1; color: #737b7b; cursor: default; }
+${X} .pk-fx-move:disabled { opacity: 1; color: #6b7373; cursor: default; }
 @media (hover: hover) { ${X} .pk-fx-move:hover:not(:disabled) { background: #e4f4f8; } }
 
 /* Buttons in a row under the content; one wide button */

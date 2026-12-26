@@ -1701,7 +1701,7 @@ const minimizeHit = (battle, defSideName, move) => Boolean(getSide(battle, defSi
 
 /** Psychic Terrain: a Pokémon on the ground cannot be hit by a move that goes first. */
 function terrainGuards(db, battle, attSideName, move) {
-  const foe = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly'].includes(move.target);
+  const foe = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(move.target);
   return foe && battle.terrain === 'psychic' && movePriority(db, battle, attSideName, move.slug) > 0 && isGrounded(db, battle, oppSideName(attSideName));
 }
 
@@ -2967,7 +2967,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   }
 
   // Target is protected?
-  const targetsOpponent = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly'].includes(move.target);
+  const targetsOpponent = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(move.target);
   if (SELF_KO_MOVES.has(move.slug) && (attacker.ability === 'damp' || (defender.ability === 'damp' && attacker.ability !== 'mold-breaker'))) {
     pushEvent(events, battle, { type: 'text', side: attSideName, text: `습기 때문에 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!` });
     return;
@@ -3147,7 +3147,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     }
 
     // Self boosts
-    if (move.selfBoosts || (move.boosts && move.target === 'self')) {
+    if (move.selfBoosts || (move.boosts && ['self', 'allies'].includes(move.target))) {
       const b = move.selfBoosts || move.boosts;
       for (const [stat, delta] of Object.entries(b)) {
         applyStatStage(battle, attSideName, stat, delta, events, false);
@@ -4566,7 +4566,7 @@ function statusMoveUseless(db, battle, m) {
   const pS = battle.playerSide;
   const pv = pS.volatile;
   const pTypes = monTypes(db, battle, 'player');
-  const vsFoe = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly'].includes(m.target);
+  const vsFoe = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(m.target);
   if (DOUBLES_ONLY_MOVES.has(m.slug) || m.slug === 'splash' || m.slug === 'celebrate') return true;
   if (vsFoe && subBlocks(battle, 'enemy', m)) return true;
   if (terrainGuards(db, battle, 'enemy', m)) return true;
@@ -4657,7 +4657,7 @@ function statusMoveUseless(db, battle, m) {
   }
   if (m.slug === 'rest') return enemy.hp >= enemy.maxHp;
   if (m.heal || HEAL_MOVES_WEATHER.has(m.slug)) return enemy.hp >= enemy.maxHp;
-  const self = m.selfBoosts || (m.boosts && m.target === 'self' ? m.boosts : null);
+  const self = m.selfBoosts || (m.boosts && ['self', 'allies'].includes(m.target) ? m.boosts : null);
   if (self) return Object.entries(self).every(([k, d]) => (d > 0 ? (eS.stages[stageKey(k)] || 0) >= 6 : false));
   if (m.boosts) {
     if (player.ability === 'clear-body' || player.ability === 'white-smoke' || pS.screens.mist > 0) return true;
@@ -4719,7 +4719,7 @@ function scoreEnemyMove(db, battle, entry, tier, ctx) {
   else if (m.volatileStatus === 'leechseed') v = 55;
   else if (['stealth-rock', 'spikes', 'toxic-spikes', 'sticky-web'].includes(m.slug)) v = battle.playerSide.team.filter(canBattle).length > 1 ? 45 : 5;
   else if (PROTECT_VOLATILES.has(m.volatileStatus)) v = eS.volatile.lastMove === m.slug ? -40 : 15;
-  else if (m.selfBoosts || (m.boosts && m.target === 'self')) {
+  else if (m.selfBoosts || (m.boosts && ['self', 'allies'].includes(m.target))) {
     const b = m.selfBoosts || m.boosts;
     const maxStage = Math.max(...Object.keys(b).map((k) => eS.stages[stageKey(k)] || 0));
     v = hpRatio > 0.6 ? 48 - 18 * Math.max(0, maxStage) : 5;

@@ -126,7 +126,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
   border: 2px solid #5a5a6b;
   border-radius: 0;
   background: #d6e6ef;
-  color: #5c6c78;
+  color: #566571;
   touch-action: manipulation;
 }
 .game-host[data-game="pokemon"] .pk-mdv-mark > i { width: 24px; height: 24px; background: currentColor; -webkit-mask-size: 144px 24px; mask-size: 144px 24px; image-rendering: pixelated; }

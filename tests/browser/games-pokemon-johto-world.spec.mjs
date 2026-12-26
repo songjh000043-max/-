@@ -159,11 +159,12 @@ async function mountMap(page, region, opts, width = 390) {
   page.on('response', (r) => { if (r.status() >= 400) failed.push(r.url()); });
   page.on('pageerror', (e) => failed.push(e.message));
   await page.goto(`${BASE}style.css`);
-  await page.setContent('<!doctype html><div class="game-host" data-game="pokemon"><div class="pk-modal"></div></div>');
+  await page.setContent('<!doctype html><div class="game-host" data-game="pokemon"><div class="pk-modal pk-win"></div></div>');
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.addStyleTag({ url: `${BASE}style.css` });
   await page.evaluate(async ([base, id, given]) => {
     const { loadTownMap, createTownMapView } = await import(`${base}ui/town_map.mjs`);
+    (await import(`${base}ui/menu_kit.mjs`)).ensureMenuStyles(); // the window's own styles: what stands around the map
     const json = (name) => fetch(`${base}data/${name}.json`).then((r) => r.json());
     const db = { region: (await json('regions')).find((r) => r.id === id), world: await json(`${id}_world`) };
     await loadTownMap(db);

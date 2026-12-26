@@ -274,6 +274,7 @@ test.describe('퍼즐 창', () => {
     await at(page, STAGE.silph_warp);
     await show(page);
     await page.locator('[data-pk-lift="5F"]').click();
+    await expect(page.locator('[data-pk-lift="5F"]')).toHaveAttribute('aria-current', 'true'); // 1F has no panel
     const names = await page.locator('[data-pk-warp] strong').allTextContents();
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) expect(name).toMatch(/^워프 패널 \d+$/);
@@ -281,8 +282,9 @@ test.describe('퍼즐 창', () => {
     await at(page, STAGE.saffron_warp);
     await show(page);
     await expect(page.locator('.pk-dp-info').first()).toHaveText('지금 8번 방');
-    const board = await page.locator('.pk-dp-rooms').evaluate((root) => {
+    const read = () => page.locator('.pk-dp-rooms').evaluate((root) => {
       const hit = [...root.querySelectorAll('.is-here > button')].map((b) => {
+        b.scrollIntoView({ block: 'center' }); // the last rooms lie below the edge of a small screen
         const r = b.getBoundingClientRect();
         const on = (x, y) => document.elementFromPoint(x, y) === b;
         return { square: Math.abs(r.width - r.height) < 1, wide: [[r.left - 1, r.top + 9], [r.right + 1, r.top + 9], [r.left + 9, r.top - 1], [r.left + 9, r.bottom + 1]].every(([x, y]) => on(x, y)) };
@@ -290,12 +292,19 @@ test.describe('퍼즐 창', () => {
       const plates = [...root.querySelectorAll('.pk-dp-room > b')].map((b) => [b.textContent, getComputedStyle(b).backgroundColor === getComputedStyle(b.parentElement).backgroundColor]);
       return { hit, plates };
     });
-    expect(board.hit.length).toBeGreaterThan(1);
-    expect(board.hit.every((b) => b.square && b.wide), JSON.stringify(board.hit)).toBe(true);
-    expect(board.plates).toEqual(['1', '2', '3', '4', '관장', '6', '7', '9'].map((text) => [text, true]));
-    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-warp-rooms-320.png` });
+    const rooms = ['1', '2', '3', '4', '관장', '6', '7', '8', '9'];
+    const first = await read();
+    expect(first.hit).toEqual([{ square: true, wide: true }]); // the way in has one panel
+    expect(first.plates).toEqual(rooms.filter((text) => text !== '8').map((text) => [text, true]));
+    // The next room has several, side by side: each takes a press beyond its border, and none takes its neighbour's.
     await page.locator('.is-here > button').first().click();
     await expect(page.locator('.pk-dp-info').first()).toHaveText(/^지금 \d번 방 · 지나온 길 8 → \d$/);
+    const now = (await page.locator('.pk-dp-info').first().textContent()).match(/\d/)[0];
+    const next = await read();
+    expect(next.hit.length).toBeGreaterThan(1);
+    expect(next.hit.every((b) => b.square && b.wide), JSON.stringify(next.hit)).toBe(true);
+    expect(next.plates).toEqual(rooms.filter((text) => text !== now).map((text) => [text, true]));
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-warp-rooms-320.png` });
   });
 
   test('쓰레기통을 눌러 풀면 0 P, 새로고침해도 풀린 채이고, 다시 풀어 보기는 연습이다', async ({ page }) => {

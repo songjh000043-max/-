@@ -209,7 +209,9 @@ test('날아간 마을에서 지면 그 마을의 센터에서 깨어나고, 이
   await expect(page.locator('.pk-dialogue')).toContainText('무쇠시티 포켓몬센터로');
   await page.locator('.pk-ctrl-whiteout .pk-next-plate').click();
   await expect(page.locator('.pk-ctrl-whiteout')).toHaveCount(0);
-  await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-town-name')).toHaveText('무쇠시티');
+  // The nurse stands on the stage: the head line names the town, and she names its Center.
+  await expect(page.locator('.pk-header')).toContainText('무쇠시티');
+  await expect(page.locator('.pk-dialogue')).toContainText('무쇠시티 포켓몬센터입니다');
   const rs = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
   expect(rs).toMatchObject({ stageId: 'ch02_route_203', currentFlyId: 'OREBURGH_CITY', lastCenterStageId: 'ch02_jubilife', activeBattle: null });
   expect(rs.party[0].hp).toBe(rs.party[0].maxHp);

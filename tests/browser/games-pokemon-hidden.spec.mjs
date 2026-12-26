@@ -197,6 +197,27 @@ test('변화기술: 짓궂은마음·매직미러·미라클스킨·방진', () 
   expect([coat.B.status ?? null, coat.B.hp, coat.A.hp]).toEqual([null, 400, 375]);
 });
 
+test('우리 편에게 쓰는 변화기술(생명의물방울·멀리짖기)은 상대의 특성에 흡수되거나 막히지 않고 나에게 듣는다', () => {
+  for (const foe of ['water-absorb', 'dry-skin', 'storm-drain']) {
+    const d = duel(mon('pickup', ['life-dew'], { hp: 100 }), mon(foe, ['splash'], { hp: 200 }));
+    d.play();
+    expect([foe, d.A.hp, d.B.hp, d.b.stages.spa || 0]).toEqual([foe, 200, 200, 0]);
+  }
+  for (const foe of ['soundproof', 'pickup']) {
+    const d = duel(mon('pickup', ['howl']), mon(foe));
+    d.play();
+    expect([foe, d.a.stages.atk || 0, d.b.stages.atk || 0]).toEqual([foe, 1, 0]);
+  }
+  // Prankster in front of a Dark type: only a move aimed at the foe fails.
+  const prank = duel(mon('prankster', ['life-dew'], { hp: 100 }), mon('pickup', ['splash'], { key: '197' }));
+  prank.play();
+  expect(prank.A.hp).toBe(200);
+  // The other side uses them on itself too.
+  const theirs = duel(mon('water-absorb', ['splash'], { hp: 100 }), mon('pickup', ['life-dew'], { hp: 100 }));
+  theirs.play();
+  expect([theirs.A.hp, theirs.B.hp]).toEqual([100, 200]);
+});
+
 test('턴 끝·교체·쓰러뜨렸을 때: 수확·변덕쟁이·재생력·자기과신·긴장감·변환자재', () => {
   const eats = (roll, weather) => {
     const d = duel(mon('harvest', 'splash', { hp: 150, heldItem: 'sitrus-berry' }), mon('run-away'));

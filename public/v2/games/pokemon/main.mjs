@@ -14,6 +14,7 @@ import {
   normalizeSave,
   readSavedRegion,
   readSaveNote,
+  recoverHere,
   repairHatchlings,
   refillDevBag,
   reorderMoves,
