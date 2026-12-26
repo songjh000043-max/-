@@ -671,3 +671,35 @@ test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지�
     expect([f.e.activeIdx, Number(f.p.volatile.bound || 0), Boolean(f.p.volatile.cantEscape)]).toEqual([1, 0, false]);
   }
 });
+
+test('쓰러져서 끝난 턴의 방어·버티기·풀죽음은 다음 턴에 남지 않는다', () => {
+  // The needles take our last HP: the turn is over, although no end of turn was played.
+  const f = fight(['tackle'], ['spiky-shield'], { bench: true });
+  f.a.hp = 1;
+  f.move();
+  expect([f.a.hp, f.b.forcedSwitch, f.e.volatile.protect, f.e.volatile.spikyShield]).toEqual([0, true, true, true]);
+  Object.assign(f.e.volatile, { endure: true, flinch: true });
+  // A refused pick changes nothing.
+  f.act({ type: 'switch', partyIdx: 0 });
+  expect(f.e.volatile).toMatchObject({ protect: true, spikyShield: true, endure: true, flinch: true });
+  f.act({ type: 'switch', partyIdx: 1 });
+  expect(f.e.volatile).toMatchObject({ protect: false, spikyShield: false, endure: false, flinch: false });
+  f.d.moves = make('143', ['splash']).moves;
+  const { hp } = f.p.team[1];
+  f.move();
+  expect(f.d.hp).toBeLessThan(f.d.maxHp);
+  expect(f.p.team[1].hp).toBe(hp);
+});
+
+test('유턴·볼트체인지·퀵턴으로 바꾸는 동안에는 턴이 끝나지 않아 상대의 풀죽음이 남는다', () => {
+  for (const slug of ['u-turn', 'volt-switch', 'flip-turn']) {
+    const f = fight([slug], ['tackle'], { bench: true });
+    f.move();
+    expect([f.b.forcedSwitch, Boolean(f.b.pivot?.foe)], slug).toEqual([true, true]);
+    f.e.volatile.flinch = true; // King's Rock
+    const { hp } = f.p.team[1];
+    const res = f.act({ type: 'switch', partyIdx: 1 });
+    expect(res.said, slug).toContain('풀이 죽어 움직일 수 없다');
+    expect([f.p.team[1].hp, f.e.volatile.flinch, f.b.turn], slug).toEqual([hp, false, 2]);
+  }
+});
