@@ -166,6 +166,16 @@ test('도구 그림: 도구마다 제 그림이 있고, 다른 도구의 그림�
   expect(wrong).toEqual([]);
 });
 
+test('파는 값: 민트·은색병뚜껑·특성캡슐·특성패치는 사는 값의 절반이 아니라 9세대 값이다', () => {
+  const mints = Object.keys(db.items).filter((slug) => slug.endsWith('-mint'));
+  expect(mints).toHaveLength(21);
+  for (const slug of [...mints, 'bottle-cap']) expect(db.items[slug].sellPrice, slug).toBe(5000);
+  for (const slug of ['ability-capsule', 'ability-patch']) expect(db.items[slug].sellPrice, slug).toBe(25000);
+  const rs = start({ money: 0, bag: { 'ability-patch': 2 } });
+  expect(story.sellItem(db, rs, 'ability-patch', 2)).toMatchObject({ ok: true, unitPrice: 25000, total: 50000 });
+  expect(rs.money).toBe(50000);
+});
+
 test('이야기에서 받는 도구: 주는 대사가 먼저 나오고, 끝까지 가면 하나씩 들어온다', () => {
   for (const [id, slug, name, who] of GIFTS) {
     const rs = start({ stageId: id, starterSlug: 'chimchar', playerName: '빛나', party: [createMon(db, '392', 60)], bag: {} });
