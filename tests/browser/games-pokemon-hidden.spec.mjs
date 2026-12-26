@@ -245,9 +245,10 @@ test('구하는 곳: 캡슐은 장막 백화점, 패치는 챔피언이 된 뒤�
   expect(BP_SHOP.map(([slug]) => slug)).toContain('ability-patch');
   expect(itemSources(db, 'ability-capsule').join()).toContain('장막 백화점 4F');
   const lines = [...itemSources(db, 'ability-patch')];
-  expect(lines).toHaveLength(2);
+  expect(lines).toHaveLength(3);
   expect(lines.join()).toContain('배틀프런티어');
   expect(lines.join()).toContain('포켓몬리그');
+  expect(lines.at(-1)).toBe('포인트 교환소에 가끔 나와요 · 챔피언이 된 뒤부터 · 50 P');
   // The first win makes a Champion and gives nothing; the League taken on again gives one each time.
   const rs = start({ party: [createMon(db, '389', 100)], championCleared: true, completedStages: [...LEAGUE_ROOMS], leagueRun: { step: 4 } });
   const settle = (league) => settleBattleWin(db, rs, { kind: 'boss', outcome: 'win', meet: { league }, enemyTrainer: {} }, { world: db.world });

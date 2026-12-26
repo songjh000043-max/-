@@ -118,7 +118,9 @@ import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mj
 import { meetOptions } from './engine/trainers.mjs';
 import { nextMeeting } from './engine/adventure.mjs';
 import { runSpeedMode } from './engine/speed.mjs';
+import { boostKo, boostLeft } from './engine/exchange.mjs';
 import { createStageUI } from './ui/stage.mjs';
+import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
@@ -511,6 +513,7 @@ export async function mount(host, api) {
    *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
   const features = [];
+  let exchange = null; // the feature behind the points of the header
   let trainers = null; // the feature of chosen trainers, rematches and the League
   /** Data, screens and feature modules of region `id`; the save is changed by the caller. Rejects when its files cannot be read. */
   async function enterRegion(id) {
@@ -763,7 +766,7 @@ export async function mount(host, api) {
   }
 
   /** The windows the menu line opens, and the counters: from one of them a press on the line goes straight to the next menu. */
-  const LINE_WINDOWS = new Set(['pokedex', 'party', 'bag', 'pc-box', 'town-map', 'trainer-card', 'region-hub', 'center', 'shop', 'dept-store']);
+  const LINE_WINDOWS = new Set(['pokedex', 'party', 'bag', 'pc-box', 'town-map', 'trainer-card', 'region-hub', 'center', 'shop', 'dept-store', 'exchange']);
   /** The button of the menu line under the pointer, whatever lies over it. */
   const menuUnder = ({ clientX, clientY }) => document.elementsFromPoint(clientX, clientY)
     .find((n) => n.matches('.pk-quick-btn[data-menu]') && host.contains(n))?.dataset.menu;
@@ -849,6 +852,8 @@ export async function mount(host, api) {
         badgesCount: Array.isArray(rs.badges) ? rs.badges.length : 0,
         repelRemaining: rs.repelRemaining || 0,
         repelActiveType: rs.repelActiveType,
+        shinyBoost: boostLeft(rs),
+        shinyBoostKo: boostKo(rs),
         devMode: devOn(),
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
@@ -3052,6 +3057,11 @@ export async function mount(host, api) {
       return;
     }
 
+    if (menuId === 'points') {
+      if (save.currentRegion) exchange.open();
+      return;
+    }
+
     const rs = getRegionState();
 
     if (menuId === 'regions') {
@@ -3468,6 +3478,8 @@ export async function mount(host, api) {
     townHere,
     devOn,
     isBusy: () => busy || disposed,
+    /** Something else has the screen (a safari, a contest, waking up after a loss): no battle can begin beside it. */
+    screenTaken: () => whiteoutMode || Boolean(viewOwner()),
     persist,
     toast,
     announce,
@@ -3500,7 +3512,8 @@ export async function mount(host, api) {
   function createFeatures() {
     const ctx = { ...featureCtx, db };
     trainers = createTrainersFeature(ctx);
-    features.splice(0, features.length, trainers, createGiftsFeature(ctx), ...FEATURES.filter(([id]) => hasFeature(db, id)).map(([, create]) => create(ctx)));
+    exchange = createExchangeFeature(ctx);
+    features.splice(0, features.length, trainers, exchange, createGiftsFeature(ctx), ...FEATURES.filter(([id]) => hasFeature(db, id)).map(([, create]) => create(ctx)));
   }
   createFeatures();
 

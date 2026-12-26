@@ -520,7 +520,7 @@ export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
 
 /* ---------------- abilities ---------------- */
 
-/** Its ability is the hidden one of its species (`hiddenAbility`). Nobody is met or born wild with it: only an Ability Patch or a parent gives it. */
+/** Its ability is the hidden one of its species (`hiddenAbility`). Nobody met by chance has it: an Ability Patch or a parent gives it, or the point exchange, where a wild Pokémon is called by name (`callWild`). */
 export const isHiddenAbility = (db, mon) => {
   const sp = getSpecies(db, mon?.key);
   return Boolean(mon?.hiddenSlot || (sp?.hiddenAbility && mon.ability === sp.hiddenAbility));

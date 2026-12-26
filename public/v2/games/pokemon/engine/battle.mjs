@@ -7,6 +7,7 @@ import { isVillainRole, regionOf } from './region.mjs';
 import { arceusLock, calcStats, getNatureInfo, statIvs, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
 import { isDarkBattle, isNight, timedScene } from './clock.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
+import { boostWild, settleBoost } from './exchange.mjs';
 import { wearOrbs } from './gifts.mjs';
 import { catchPokerus, hasPokerus, passPokerusDays, spreadPokerus } from './pokerus.mjs';
 import { catchMon, changeCloaks, lookOf, noteLook, seeMon } from './looks.mjs';
@@ -5015,6 +5016,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
     if (item.numbers?.friendshipOnCatch) caughtMon.happiness = item.numbers.friendshipOnCatch; // Friend Ball
     const storedIn = storeCaughtMon(regionState, caughtMon);
     catchMon(db, regionState, caughtMon);
+    settleBoost(regionState, caughtMon);
     pushEvent(events, battle, {
       type: 'caught',
       side: 'enemy',
@@ -5409,6 +5411,7 @@ export function createBattle(db, opts = {}) {
     });
   } else if (wildMon) {
     const m = clone(wildMon);
+    if (regionState) boostWild(db, regionState, m, { kind, catchable, special: opts.special });
     if (regionState) seeMon(db, regionState, m);
     enemyTeam = [m];
   } else {
@@ -5450,6 +5453,8 @@ export function createBattle(db, opts = {}) {
   if (opts.rematch === true) battle.rematch = true;
   // How a wild Pokémon was met: 'rod' | 'surf' | 'walk' (`kind` of its spot). A Lure Ball asks for the rod.
   if (opts.spotKind) battle.spotKind = opts.spotKind;
+  // Called by name at the point exchange.
+  if (opts.lure === true) battle.lure = true;
   // Facility battles (`special: { kind }`): main.mjs hands their outcome to that feature, not to the story.
   if (opts.special) battle.special = { ...opts.special };
   // `noGain`: no EXP, EVs, prize money or honey (rental / level-capped facility battles).

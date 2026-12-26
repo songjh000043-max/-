@@ -140,7 +140,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] {
   color: var(--pk-warn-ink);
 }
 
-.game-host[data-game="pokemon"] .pk-repel-pill {
+.game-host[data-game="pokemon"] :is(.pk-repel-pill, .pk-boost-pill) {
   background: var(--pk-accent);
   border-color: color-mix(in srgb, var(--pk-brand) 35%, transparent);
   color: var(--pk-ink);
@@ -2875,6 +2875,11 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .is-pocket .pk-journey:not(.is-off) .pk-journey-main { padding-block: 1px; }
 .game-host[data-game="pokemon"] .is-pocket .pk-journey-goal { line-height: 15px; }
 .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn { min-height: 30px; padding-block: 2px; }
+
+/* The smallest phones with the developer switches: the name of the place needs the room. The window of the points tells it too. */
+@container pk-root (max-width: 350px) {
+  .game-host[data-game="pokemon"] :is(.is-lower, .is-pocket) .pk-header:has(.pk-dev-ctl) .pk-boost-pill { display: none; }
+}
 
 /* The four commands and the four moves in two rows; the way back stands beside the moves, under the thumb. */
 .game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-cmd-pad .pk-cmd-btn { min-height: 40px; padding-block: 2px; }

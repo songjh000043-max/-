@@ -121,7 +121,7 @@ const aboutMax = () => (window.innerHeight < 700 ? 104 : 152);
  * text, tip, badges?, sec?, data, btnData, gone?() }`: `unit` is the price of one, `count()` how many the player
  * has, `max()` how many can be traded now. Choosing a row shows its description, the amount picker and the one
  * button (`산다` / `판다`). `onTrade(row, qty, total, done)` trades; `done(ok)` puts the amount back to 1.
- * `price(n)` writes an amount (money by default, BP elsewhere), `single` trades one at a time without the picker.
+ * `price(n)` writes an amount (money by default, BP elsewhere), `short` is said when nothing can be traded (a text, or `(row)` → text), `single` trades one at a time without the picker.
  * Returns `{ node, listEl, detailEl, row(entry), set(rows), adopt(rows), sync() }`.
  */
 export function shopPane({ sell = false, enabled = true, empty = '', onTrade, label = '물건', price = formatMoney, single = false, verb = sell ? '판다' : '산다', short = '돈이 모자라요' }) {
@@ -208,9 +208,10 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
       max: entry.max,
       onChange: (n) => {
         const ok = entry.max() >= n;
+        const shortKo = typeof short === 'function' ? short(entry) : short;
         btn.disabled = !enabled || !ok;
         sum.classList.toggle('is-short', !ok);
-        sum.textContent = !ok && !sell ? (n > 1 ? `${price(entry.unit * n)} · ${short}` : short) : single ? price(entry.unit) : `${sell ? '받는 돈' : '합계'} ${price(entry.unit * n)}`;
+        sum.textContent = !ok && !sell ? (n > 1 ? `${price(entry.unit * n)} · ${shortKo}` : shortKo) : single ? price(entry.unit) : `${sell ? '받는 돈' : '합계'} ${price(entry.unit * n)}`;
       },
     });
     picker = mine;
