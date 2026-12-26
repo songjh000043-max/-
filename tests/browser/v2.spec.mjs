@@ -2876,7 +2876,7 @@ test('새로고침·튕김 뒤에는 학습하던 카드로 돌아온다: 이어
  // 오답 복습 stays the missed cards alone
  await begin('p','missed');await page.locator('.cs-cell').nth(1).evaluate(e=>e.click());await expect(q).toContainText('문제 4');await reload();await expect(q).toContainText('문제 4');await expect(pos).toHaveText('2 / 2');await leave();
  // 시험: the place and the answer already given
- await begin('x','continue');await q.locator('.choice').nth(1).click();await page.locator('.cs-cell').nth(1).evaluate(e=>e.click());await expect(q).toContainText('시험 2');await page.waitForTimeout(600);await q.locator('.choice').nth(2).click();await expect(q.locator('.choice').nth(2)).toHaveAttribute('aria-pressed','true');await page.waitForTimeout(2000);
+ await begin('x','continue');await q.locator('.choice').nth(1).click();await expect(q.locator('.choice').nth(1)).toHaveAttribute('aria-pressed','true');await page.locator('.cs-cell').nth(1).evaluate(e=>e.click());await expect(q).toContainText('시험 2');await page.waitForTimeout(600);await q.locator('.choice').nth(2).click();await expect(q.locator('.choice').nth(2)).toHaveAttribute('aria-pressed','true');await page.waitForTimeout(2000);
  await page.reload();await expect(q).toContainText('시험 2');await expect(q.locator('.choice[aria-pressed="true"]')).toHaveCount(1);await page.locator('.cs-cell').nth(0).evaluate(e=>e.click());await expect(q).toContainText('시험 1');await expect(q.locator('.choice[aria-pressed="true"]')).toHaveCount(1);
  expect(errors).toEqual([]);
 });
