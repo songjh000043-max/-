@@ -4155,7 +4155,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
     }
   }
 
-  if (pActive && pActive.hp <= 0) {
+  if (pActive && pActive.hp <= 0 && !battle.forcedSwitch) { // not twice: `endTurn` looks again after the one that fell
     // Ours fell in the same turn: no question, both sides replace.
     if (battle.askSwitch) {
       const { next } = battle.askSwitch;
@@ -4204,8 +4204,23 @@ function clearTurnVolatiles(battle) {
   }
 }
 
+/**
+ * Every paid turn ends here, also one in which ours fell: weather, poison and the counters go on, and only then is the next one asked for.
+ * What happens to the foe meanwhile counts (its last Pokémon may fall: the battle is won and nobody has to be picked).
+ */
+function endTurn(db, battle, regionState, events) {
+  if (battle.outcome) return;
+  const at = battle.forcedSwitch ? events.findLastIndex((e) => e.prompt) : -1;
+  const ask = at < 0 ? null : events.splice(at, 1)[0];
+  if (ask) battle.log.splice(battle.log.lastIndexOf(ask.text), 1);
+  runEndOfTurn(db, battle, events);
+  checkFaintsAndOutcome(db, battle, regionState, events);
+  if (battle.outcome) battle.forcedSwitch = false;
+  else if (ask) pushEvent(events, battle, ask);
+}
+
 function runEndOfTurn(db, battle, events) {
-  if (battle.outcome || battle.forcedSwitch) return;
+  if (battle.outcome) return;
 
   clearTurnVolatiles(battle);
 
@@ -4316,7 +4331,7 @@ function runEndOfTurn(db, battle, events) {
       });
     }
 
-    if (side.volatile.leechSeed) {
+    if (side.volatile.leechSeed && getActive(battle, oppSideName(sideName))?.hp > 0) { // nobody there to feed: nothing is drained
       const oppName = oppSideName(sideName);
       const opp = getActive(battle, oppName);
       const chip = Math.max(1, Math.floor(mon.maxHp / 8));
@@ -5703,10 +5718,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
         runEnemyAction(db, battle, { ...pivot.foe, slot: getActive(battle, 'enemy').moves[pivot.foe.moveIdx] || null }, events);
         checkFaintsAndOutcome(db, battle, regionState, events);
       }
-      if (!battle.outcome && !battle.forcedSwitch) {
-        runEndOfTurn(db, battle, events);
-        checkFaintsAndOutcome(db, battle, regionState, events);
-      }
+      endTurn(db, battle, regionState, events);
     }
     if (pivot && !battle.outcome) battle.turn += 1;
     return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
@@ -5767,10 +5779,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
 
     if (!ts.chased) runEnemyAction(db, battle, chooseEnemyAction(db, battle), events);
     checkFaintsAndOutcome(db, battle, regionState, events);
-    if (!battle.outcome && !battle.forcedSwitch) {
-      runEndOfTurn(db, battle, events);
-      checkFaintsAndOutcome(db, battle, regionState, events);
-    }
+    endTurn(db, battle, regionState, events);
     if (!battle.outcome) battle.turn += 1;
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
   }
@@ -5786,10 +5795,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       const enemyChoice = chooseEnemyAction(db, battle);
       runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
-      if (!battle.outcome && !battle.forcedSwitch) {
-        runEndOfTurn(db, battle, events);
-        checkFaintsAndOutcome(db, battle, regionState, events);
-      }
+      endTurn(db, battle, regionState, events);
       if (!battle.outcome) battle.turn += 1;
     }
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
@@ -5806,10 +5812,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       const enemyChoice = chooseEnemyAction(db, battle);
       runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
-      if (!battle.outcome && !battle.forcedSwitch) {
-        runEndOfTurn(db, battle, events);
-        checkFaintsAndOutcome(db, battle, regionState, events);
-      }
+      endTurn(db, battle, regionState, events);
       if (!battle.outcome) battle.turn += 1;
     }
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
@@ -5936,10 +5939,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       }
     }
 
-    if (!battle.outcome && !battle.forcedSwitch) {
-      runEndOfTurn(db, battle, events);
-      checkFaintsAndOutcome(db, battle, regionState, events);
-    }
+    endTurn(db, battle, regionState, events);
     if (!battle.outcome) battle.turn += 1;
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
   }

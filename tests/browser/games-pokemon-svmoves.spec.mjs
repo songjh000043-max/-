@@ -673,12 +673,12 @@ test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지�
 });
 
 test('쓰러져서 끝난 턴의 방어·버티기·풀죽음은 다음 턴에 남지 않는다', () => {
-  // The needles take our last HP: the turn is over, although no end of turn was played.
+  // The needles take our last HP: the turn still comes to its end, which takes the guard down.
   const f = fight(['tackle'], ['spiky-shield'], { bench: true });
   f.a.hp = 1;
   f.move();
-  expect([f.a.hp, f.b.forcedSwitch, f.e.volatile.protect, f.e.volatile.spikyShield]).toEqual([0, true, true, true]);
-  Object.assign(f.e.volatile, { endure: true, flinch: true });
+  expect([f.a.hp, f.b.forcedSwitch, f.e.volatile.protect, f.e.volatile.spikyShield]).toEqual([0, true, false, false]);
+  Object.assign(f.e.volatile, { protect: true, spikyShield: true, endure: true, flinch: true });
   // A refused pick changes nothing.
   f.act({ type: 'switch', partyIdx: 0 });
   expect(f.e.volatile).toMatchObject({ protect: true, spikyShield: true, endure: true, flinch: true });
@@ -726,6 +726,7 @@ test('비장의무기: 나온 뒤에 다른 기술을 모두 써야 나가고, �
   expect(foe.est('last-resort', 'enemy')).toBeGreaterThan(foe.est('tackle', 'enemy'));
 });
 
+const lostBy = (m) => m.maxHp - m.hp;
 /** The move the player really made this turn. */
 const made = (res) => res.events.filter((e) => e.type === 'move' && e.side === 'player').map((e) => e.value).join();
 
@@ -859,4 +860,38 @@ test('틀깨기는 능력 하락을 막는 특성을 뚫고, 부풀린가슴은 
     };
     expect([drop(null), drop('mold-breaker')], ability).toEqual([0, -1]);
   }
+});
+
+test('우리 포켓몬이 쓰러진 턴에도 날씨·독·남은 턴이 끝까지 가고, 내보낼 포켓몬은 그 뒤에 묻는다', () => {
+  /** Ours falls to a Tackle; `foes` wait behind the poisoned opponent. */
+  const fall = (opts = {}, prepare = () => {}) => {
+    const f = fight(['splash'], ['tackle'], { slow: true, bench: true, trainer: true, ...opts });
+    f.a.hp = 1;
+    prepare(f);
+    return { f, res: f.move() };
+  };
+  const ask = (res) => res.events.flatMap((e, i) => (e.prompt ? [i - res.events.length] : []));
+  const sand = fall({}, (f) => {
+    Object.assign(f.d, { status: 'tox', toxCounter: 1 });
+    Object.assign(f.b, { weather: 'sand', weatherTurns: 3 });
+    f.e.screens.reflect = 3;
+  });
+  const { maxHp } = sand.f.d;
+  expect(lostBy(sand.f.d)).toBe(Math.floor(maxHp / 16) + Math.floor((maxHp * 2) / 16));
+  expect([sand.f.b.weatherTurns, sand.f.e.screens.reflect, sand.f.b.forcedSwitch, sand.f.b.turn]).toEqual([2, 2, true, 2]);
+  expect(ask(sand.res)).toEqual([-1]); // one question, and the last thing said
+  expect(sand.res.events.filter((e) => e.type === 'faint')).toHaveLength(1);
+  expect(sand.f.b.log.at(-1)).toBe(sand.res.events.at(-1).text);
+
+  const poisoned = (f) => Object.assign(f.d, { status: 'psn', hp: 1 });
+  const won = fall({}, poisoned);
+  expect([won.res.outcome, won.f.b.forcedSwitch, ask(won.res)]).toEqual(['win', false, []]);
+  const next = fall({ foes: [make('133', ['splash'])] }, poisoned);
+  expect([next.res.outcome, next.f.e.activeIdx, next.f.b.forcedSwitch, ask(next.res)]).toEqual([null, 1, true, [-1]]);
+  next.f.act({ type: 'switch', partyIdx: 1 });
+  expect([next.f.b.forcedSwitch, next.f.p.activeIdx]).toEqual([false, 1]);
+  expect(fall({ bench: false }, poisoned).res.outcome).toBe('lose');
+  // The one that planted the seeds is gone: they take nothing.
+  const seeds = fall({}, (f) => { f.e.volatile.leechSeed = true; });
+  expect(lostBy(seeds.f.d)).toBe(0);
 });
