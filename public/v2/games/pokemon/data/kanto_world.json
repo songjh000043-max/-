@@ -2,11 +2,198 @@
  "version": 1,
  "stageToMapId": {
   "kt01_pallet_town": "PALLET_TOWN",
-  "kt01_oaks_lab": "PALLET_TOWN"
+  "kt01_oaks_lab": "PALLET_TOWN",
+  "kt01_route_1": "ROUTE_1",
+  "kt01_viridian_city": "VIRIDIAN_CITY",
+  "kt01_oaks_parcel": "PALLET_TOWN",
+  "kt01_catch_lesson": "VIRIDIAN_CITY",
+  "kt02_route_2": "ROUTE_2",
+  "kt02_viridian_forest": "VIRIDIAN_FOREST",
+  "kt02_pewter_city": "PEWTER_CITY",
+  "kt02_pewter_gym": "PEWTER_CITY",
+  "kt03_route_3": "ROUTE_3",
+  "kt03_route_4_west": "ROUTE_4_POKECENTER",
+  "kt03_mt_moon": "MT_MOON",
+  "kt03_route_4_east": "ROUTE_4",
+  "kt04_cerulean_city": "CERULEAN_CITY",
+  "kt04_cerulean_rival": "CERULEAN_CITY",
+  "kt04_route_24": "ROUTE_24",
+  "kt04_route_25": "ROUTE_25",
+  "kt04_bill_cottage": "ROUTE_25",
+  "kt04_cerulean_gym": "CERULEAN_CITY",
+  "kt04_cerulean_rocket": "CERULEAN_CITY",
+  "kt05_route_5": "ROUTE_5",
+  "kt05_underground_path": "UNDERGROUND_PATH",
+  "kt05_route_6": "ROUTE_6",
+  "kt05_vermilion_city": "VERMILION_CITY",
+  "kt05_ss_anne": "S_S_ANNE",
+  "kt05_ss_anne_captain": "S_S_ANNE",
+  "kt05_vermilion_gym": "VERMILION_CITY",
+  "kt06_route_9": "ROUTE_9",
+  "kt06_route_10_north": "ROUTE_10_POKECENTER",
+  "kt06_rock_tunnel": "ROCK_TUNNEL",
+  "kt06_route_10_south": "ROUTE_10",
+  "kt06_lavender_town": "LAVENDER_TOWN",
+  "kt06_pokemon_tower": "POKEMON_TOWER",
+  "kt07_route_8": "ROUTE_8",
+  "kt07_underground_path_2": "UNDERGROUND_PATH_2",
+  "kt07_route_7": "ROUTE_7",
+  "kt07_celadon_city": "CELADON_CITY",
+  "kt07_celadon_gym": "CELADON_CITY",
+  "kt07_rocket_hideout": "ROCKET_HIDEOUT",
+  "kt08_pokemon_tower_top": "POKEMON_TOWER",
+  "kt08_mr_fuji": "LAVENDER_TOWN",
+  "kt09_saffron_city": "SAFFRON_CITY",
+  "kt09_silph_co": "SILPH_CO",
+  "kt09_silph_co_top": "SILPH_CO",
+  "kt09_saffron_gym": "SAFFRON_CITY",
+  "kt10_route_16": "ROUTE_16",
+  "kt10_route_17": "ROUTE_17",
+  "kt10_route_18": "ROUTE_18",
+  "kt10_fuchsia_city": "FUCHSIA_CITY",
+  "kt10_safari_zone": "KANTO_SAFARI_ZONE",
+  "kt10_warden": "FUCHSIA_CITY",
+  "kt10_fuchsia_gym": "FUCHSIA_CITY",
+  "kt11_route_19": "ROUTE_19",
+  "kt11_route_20": "ROUTE_20",
+  "kt11_seafoam_islands": "SEAFOAM_ISLANDS",
+  "kt11_cinnabar_island": "CINNABAR_ISLAND",
+  "kt11_pokemon_mansion": "POKEMON_MANSION",
+  "kt11_cinnabar_gym": "CINNABAR_ISLAND",
+  "kt12_one_island": "ONE_ISLAND",
+  "kt12_celio": "ONE_ISLAND",
+  "kt12_two_island": "TWO_ISLAND",
+  "kt12_three_isle_port": "THREE_ISLE_PORT",
+  "kt12_three_island": "THREE_ISLAND",
+  "kt12_bond_bridge": "BOND_BRIDGE",
+  "kt12_berry_forest": "BERRY_FOREST",
+  "kt12_two_island_return": "TWO_ISLAND",
+  "kt12_one_island_return": "ONE_ISLAND",
+  "kt13_viridian_gym": "VIRIDIAN_CITY",
+  "kt13_route_22_rival": "ROUTE_22",
+  "kt13_route_23": "ROUTE_23",
+  "kt13_victory_road": "KANTO_VICTORY_ROAD",
+  "kt13_indigo_plateau": "INDIGO_PLATEAU",
+  "kt14_e4_lorelei": "INDIGO_PLATEAU",
+  "kt14_e4_bruno": "INDIGO_PLATEAU",
+  "kt14_e4_agatha": "INDIGO_PLATEAU",
+  "kt14_e4_lance": "INDIGO_PLATEAU",
+  "kt14_champion_green": "INDIGO_PLATEAU",
+  "kpg_national_dex": "PALLET_TOWN",
+  "kpg_celio_request": "ONE_ISLAND",
+  "kpg_ruby_path": "MT_EMBER",
+  "kpg_rainbow_pass": "ONE_ISLAND",
+  "kpg_four_island": "FOUR_ISLAND",
+  "kpg_icefall_cave": "ICEFALL_CAVE",
+  "kpg_icefall_lorelei": "ICEFALL_CAVE",
+  "kpg_six_island": "SIX_ISLAND",
+  "kpg_water_path": "WATER_PATH",
+  "kpg_ruin_valley": "RUIN_VALLEY",
+  "kpg_dotted_hole": "DOTTED_HOLE",
+  "kpg_five_island": "FIVE_ISLAND",
+  "kpg_five_isle_meadow": "FIVE_ISLE_MEADOW",
+  "kpg_rocket_warehouse": "ROCKET_WAREHOUSE",
+  "kpg_celio_sapphire": "ONE_ISLAND",
+  "kpg_league_rematch": "INDIGO_PLATEAU",
+  "krt_route_22": "ROUTE_22",
+  "krt_route_22_rival": "ROUTE_22",
+  "krt_flash_aide": "ROUTE_2",
+  "krt_digletts_cave": "DIGLETTS_CAVE",
+  "krt_route_11": "ROUTE_11",
+  "krt_route_12": "ROUTE_12",
+  "krt_snorlax_12": "ROUTE_12",
+  "krt_snorlax_16": "ROUTE_16",
+  "krt_route_13": "ROUTE_13",
+  "krt_route_14": "ROUTE_14",
+  "krt_route_15": "ROUTE_15",
+  "krt_route_16_house": "ROUTE_16",
+  "krt_route_21": "ROUTE_21",
+  "krt_power_plant": "POWER_PLANT",
+  "krt_zapdos": "POWER_PLANT",
+  "krt_articuno": "SEAFOAM_ISLANDS",
+  "krt_moltres": "MT_EMBER",
+  "krt_fighting_dojo": "SAFFRON_CITY",
+  "krt_treasure_beach": "TREASURE_BEACH",
+  "krt_kindle_road": "KINDLE_ROAD",
+  "krt_ember_spa": "EMBER_SPA",
+  "krt_mt_ember": "MT_EMBER",
+  "krt_cape_brink": "CAPE_BRINK",
+  "krt_three_isle_path": "THREE_ISLE_PATH",
+  "kpg_water_labyrinth": "WATER_LABYRINTH",
+  "kpg_resort_gorgeous": "RESORT_GORGEOUS",
+  "kpg_lost_cave": "LOST_CAVE",
+  "kpg_selphy": "LOST_CAVE",
+  "kpg_memorial_pillar": "MEMORIAL_PILLAR",
+  "kpg_green_path": "GREEN_PATH",
+  "kpg_pattern_bush": "PATTERN_BUSH",
+  "kpg_outcast_island": "OUTCAST_ISLAND",
+  "kpg_altering_cave": "ALTERING_CAVE",
+  "kpg_seven_island": "SEVEN_ISLAND",
+  "kpg_trainer_tower": "TRAINER_TOWER",
+  "kpg_canyon_entrance": "CANYON_ENTRANCE",
+  "kpg_sevault_canyon": "SEVAULT_CANYON",
+  "kpg_tanoby_key": "TANOBY_KEY",
+  "kpg_tanoby_ruins": "TANOBY_RUINS",
+  "kpg_monean_chamber": "MONEAN_CHAMBER",
+  "kpg_liptoo_chamber": "LIPTOO_CHAMBER",
+  "kpg_weepth_chamber": "WEEPTH_CHAMBER",
+  "kpg_dilford_chamber": "DILFORD_CHAMBER",
+  "kpg_scufib_chamber": "SCUFIB_CHAMBER",
+  "kpg_rixy_chamber": "RIXY_CHAMBER",
+  "kpg_viapois_chamber": "VIAPOIS_CHAMBER",
+  "kpg_cerulean_cave": "CERULEAN_CAVE",
+  "kpg_mewtwo": "CERULEAN_CAVE",
+  "kpg_mansion_journal": "POKEMON_MANSION",
+  "kpg_mew": "POKEMON_MANSION"
  },
  "stageToTownId": {
   "kt01_pallet_town": "pallet",
-  "kt01_oaks_lab": "pallet"
+  "kt01_oaks_lab": "pallet",
+  "kt01_viridian_city": "viridian",
+  "kt01_oaks_parcel": "pallet",
+  "kt01_catch_lesson": "viridian",
+  "kt02_pewter_city": "pewter",
+  "kt02_pewter_gym": "pewter",
+  "kt04_cerulean_city": "cerulean",
+  "kt04_cerulean_rival": "cerulean",
+  "kt04_cerulean_gym": "cerulean",
+  "kt04_cerulean_rocket": "cerulean",
+  "kt05_vermilion_city": "vermilion",
+  "kt05_vermilion_gym": "vermilion",
+  "kt06_lavender_town": "lavender",
+  "kt07_celadon_city": "celadon",
+  "kt07_celadon_gym": "celadon",
+  "kt08_mr_fuji": "lavender",
+  "kt09_saffron_city": "saffron",
+  "kt09_saffron_gym": "saffron",
+  "kt10_fuchsia_city": "fuchsia",
+  "kt10_warden": "fuchsia",
+  "kt10_fuchsia_gym": "fuchsia",
+  "kt11_cinnabar_island": "cinnabar",
+  "kt11_cinnabar_gym": "cinnabar",
+  "kt12_one_island": "one",
+  "kt12_celio": "one",
+  "kt12_two_island": "two",
+  "kt12_three_island": "three",
+  "kt12_two_island_return": "two",
+  "kt12_one_island_return": "one",
+  "kt13_viridian_gym": "viridian",
+  "kt13_indigo_plateau": "league",
+  "kt14_e4_lorelei": "league",
+  "kt14_e4_bruno": "league",
+  "kt14_e4_agatha": "league",
+  "kt14_e4_lance": "league",
+  "kt14_champion_green": "league",
+  "kpg_national_dex": "pallet",
+  "kpg_celio_request": "one",
+  "kpg_rainbow_pass": "one",
+  "kpg_four_island": "four",
+  "kpg_six_island": "six",
+  "kpg_five_island": "five",
+  "kpg_celio_sapphire": "one",
+  "kpg_league_rematch": "league",
+  "krt_fighting_dojo": "saffron",
+  "kpg_seven_island": "seven"
  },
  "towns": [
   {
@@ -22,7 +209,303 @@
    ],
    "stageIds": [
     "kt01_pallet_town",
-    "kt01_oaks_lab"
+    "kt01_oaks_lab",
+    "kt01_oaks_parcel",
+    "kpg_national_dex"
+   ]
+  },
+  {
+   "id": "viridian",
+   "nameKo": "상록시티",
+   "subtitleKo": "늘 푸른 빛이 감도는 도시",
+   "mapId": "VIRIDIAN_CITY",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt01_viridian_city",
+    "kt01_catch_lesson",
+    "kt13_viridian_gym"
+   ]
+  },
+  {
+   "id": "pewter",
+   "nameKo": "회색시티",
+   "subtitleKo": "돌산 사이에 자리 잡은 도시",
+   "mapId": "PEWTER_CITY",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt02_pewter_city",
+    "kt02_pewter_gym"
+   ]
+  },
+  {
+   "id": "route4_center",
+   "nameKo": "4번도로 포켓몬센터",
+   "subtitleKo": "달맞이산 기슭의 쉼터",
+   "mapId": "ROUTE_4_POKECENTER",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt03_route_4_west"
+   ],
+   "roadStageId": "kt03_route_4_west"
+  },
+  {
+   "id": "cerulean",
+   "nameKo": "블루시티",
+   "subtitleKo": "물가에 자리한 맑은 도시",
+   "mapId": "CERULEAN_CITY",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt04_cerulean_city",
+    "kt04_cerulean_rival",
+    "kt04_cerulean_gym",
+    "kt04_cerulean_rocket"
+   ]
+  },
+  {
+   "id": "vermilion",
+   "nameKo": "갈색시티",
+   "subtitleKo": "큰 배가 드나드는 항구 도시",
+   "mapId": "VERMILION_CITY",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt05_vermilion_city",
+    "kt05_vermilion_gym"
+   ]
+  },
+  {
+   "id": "route10_center",
+   "nameKo": "10번도로 포켓몬센터",
+   "subtitleKo": "돌산터널 앞의 쉼터",
+   "mapId": "ROUTE_10_POKECENTER",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt06_route_10_north"
+   ],
+   "roadStageId": "kt06_route_10_north"
+  },
+  {
+   "id": "lavender",
+   "nameKo": "보라타운",
+   "subtitleKo": "포켓몬을 기리는 조용한 마을",
+   "mapId": "LAVENDER_TOWN",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt06_lavender_town",
+    "kt08_mr_fuji"
+   ]
+  },
+  {
+   "id": "celadon",
+   "nameKo": "무지개시티",
+   "subtitleKo": "백화점으로 북적이는 도시",
+   "mapId": "CELADON_CITY",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt07_celadon_city",
+    "kt07_celadon_gym"
+   ]
+  },
+  {
+   "id": "saffron",
+   "nameKo": "노랑시티",
+   "subtitleKo": "관동에서 가장 큰 도시",
+   "mapId": "SAFFRON_CITY",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt09_saffron_city",
+    "kt09_saffron_gym",
+    "krt_fighting_dojo"
+   ]
+  },
+  {
+   "id": "fuchsia",
+   "nameKo": "연분홍시티",
+   "subtitleKo": "사파리존으로 이름난 도시",
+   "mapId": "FUCHSIA_CITY",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt10_fuchsia_city",
+    "kt10_warden",
+    "kt10_fuchsia_gym"
+   ]
+  },
+  {
+   "id": "cinnabar",
+   "nameKo": "홍련섬",
+   "subtitleKo": "바다 위의 화산섬",
+   "mapId": "CINNABAR_ISLAND",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt11_cinnabar_island",
+    "kt11_cinnabar_gym"
+   ]
+  },
+  {
+   "id": "league",
+   "nameKo": "석영고원",
+   "subtitleKo": "포켓몬리그가 열리는 곳",
+   "mapId": "INDIGO_PLATEAU",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt13_indigo_plateau",
+    "kt14_e4_lorelei",
+    "kt14_e4_bruno",
+    "kt14_e4_agatha",
+    "kt14_e4_lance",
+    "kt14_champion_green",
+    "kpg_league_rematch"
+   ]
+  },
+  {
+   "id": "one",
+   "nameKo": "1섬",
+   "subtitleKo": "등불산이 보이는 섬",
+   "mapId": "ONE_ISLAND",
+   "mapImage": "maps/sevii_123_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt12_one_island",
+    "kt12_celio",
+    "kt12_one_island_return",
+    "kpg_celio_request",
+    "kpg_rainbow_pass",
+    "kpg_celio_sapphire"
+   ]
+  },
+  {
+   "id": "two",
+   "nameKo": "2섬",
+   "subtitleKo": "게임코너와 노점이 있는 작은 섬",
+   "mapId": "TWO_ISLAND",
+   "mapImage": "maps/sevii_123_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt12_two_island",
+    "kt12_two_island_return"
+   ]
+  },
+  {
+   "id": "three",
+   "nameKo": "3섬",
+   "subtitleKo": "세 섬 가운데 가장 북적이는 섬",
+   "mapId": "THREE_ISLAND",
+   "mapImage": "maps/sevii_123_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kt12_three_island"
+   ]
+  },
+  {
+   "id": "four",
+   "nameKo": "4섬",
+   "subtitleKo": "얼음폭포동굴을 품은 서늘한 섬",
+   "mapId": "FOUR_ISLAND",
+   "mapImage": "maps/sevii_45_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kpg_four_island"
+   ]
+  },
+  {
+   "id": "five",
+   "nameKo": "5섬",
+   "subtitleKo": "바닷길과 풀밭의 조용한 섬",
+   "mapId": "FIVE_ISLAND",
+   "mapImage": "maps/sevii_45_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kpg_five_island"
+   ]
+  },
+  {
+   "id": "six",
+   "nameKo": "6섬",
+   "subtitleKo": "오래된 유적이 잠든 섬",
+   "mapId": "SIX_ISLAND",
+   "mapImage": "maps/sevii_67_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kpg_six_island"
+   ]
+  },
+  {
+   "id": "seven",
+   "nameKo": "7섬",
+   "subtitleKo": "트레이너타워가 솟은 섬",
+   "mapId": "SEVEN_ISLAND",
+   "mapImage": "maps/sevii_67_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "kpg_seven_island"
    ]
   }
  ],
@@ -55,7 +538,55 @@
  "questItems": {},
  "gifts": [],
  "sceneOf": {
-  "kt01_oaks_lab": "kt01_pallet_town"
+  "kt01_oaks_lab": "kt01_pallet_town",
+  "kt01_oaks_parcel": "kt01_pallet_town",
+  "kt01_catch_lesson": "kt01_viridian_city",
+  "kt02_pewter_gym": "kt02_pewter_city",
+  "kt04_cerulean_rival": "kt04_cerulean_city",
+  "kt04_bill_cottage": "kt04_route_25",
+  "kt04_cerulean_gym": "kt04_cerulean_city",
+  "kt04_cerulean_rocket": "kt04_cerulean_city",
+  "kt05_ss_anne_captain": "kt05_ss_anne",
+  "kt05_vermilion_gym": "kt05_vermilion_city",
+  "kt07_celadon_gym": "kt07_celadon_city",
+  "kt08_pokemon_tower_top": "kt06_pokemon_tower",
+  "kt08_mr_fuji": "kt06_lavender_town",
+  "kt09_silph_co_top": "kt09_silph_co",
+  "kt09_saffron_gym": "kt09_saffron_city",
+  "kt10_warden": "kt10_fuchsia_city",
+  "kt10_fuchsia_gym": "kt10_fuchsia_city",
+  "kt11_cinnabar_gym": "kt11_cinnabar_island",
+  "kt12_celio": "kt12_one_island",
+  "kt12_two_island_return": "kt12_two_island",
+  "kt12_one_island_return": "kt12_one_island",
+  "kt13_viridian_gym": "kt01_viridian_city",
+  "kt13_route_22_rival": "krt_route_22",
+  "kt14_e4_lorelei": "kt13_indigo_plateau",
+  "kt14_e4_bruno": "kt13_indigo_plateau",
+  "kt14_e4_agatha": "kt13_indigo_plateau",
+  "kt14_e4_lance": "kt13_indigo_plateau",
+  "kt14_champion_green": "kt13_indigo_plateau",
+  "kpg_national_dex": "kt01_pallet_town",
+  "kpg_celio_request": "kt12_one_island",
+  "kpg_ruby_path": "krt_mt_ember",
+  "kpg_rainbow_pass": "kt12_one_island",
+  "kpg_icefall_lorelei": "kpg_icefall_cave",
+  "kpg_celio_sapphire": "kt12_one_island",
+  "kpg_league_rematch": "kt13_indigo_plateau",
+  "krt_route_22_rival": "krt_route_22",
+  "krt_flash_aide": "kt02_route_2",
+  "krt_snorlax_12": "krt_route_12",
+  "krt_snorlax_16": "kt10_route_16",
+  "krt_route_16_house": "kt10_route_16",
+  "krt_zapdos": "krt_power_plant",
+  "krt_articuno": "kt11_seafoam_islands",
+  "krt_moltres": "krt_mt_ember",
+  "krt_fighting_dojo": "kt09_saffron_city",
+  "kpg_selphy": "kpg_lost_cave",
+  "kpg_tanoby_key": "kpg_sevault_canyon",
+  "kpg_mewtwo": "kpg_cerulean_cave",
+  "kpg_mansion_journal": "kt11_pokemon_mansion",
+  "kpg_mew": "kt11_pokemon_mansion"
  },
  "people": [],
  "berryFields": [],
@@ -158,6 +689,68 @@
    "7",
    "8",
    "9"
+  ],
+  "fossilLevel": 5,
+  "seekerSteps": [
+   {
+    "whenKo": "배틀서처를 받으면",
+    "item": "vs-seeker"
+   },
+   {
+    "whenKo": "무지개시티에 도착하면",
+    "reached": "kt07_celadon_city"
+   },
+   {
+    "whenKo": "연분홍시티에 도착하면",
+    "reached": "kt10_fuchsia_city"
+   },
+   {
+    "whenKo": "챔피언을 이기면",
+    "champion": true
+   },
+   {
+    "whenKo": "루비와 사파이어를 전하면",
+    "cleared": "kpg_celio_sapphire"
+   }
+  ],
+  "leagueStrongerAfter": "kpg_celio_sapphire",
+  "freeStages": [
+   "krt_route_22",
+   "krt_digletts_cave",
+   "krt_route_11",
+   "krt_route_12",
+   "krt_route_13",
+   "krt_route_14",
+   "krt_route_15",
+   "krt_route_21",
+   "krt_power_plant",
+   "krt_treasure_beach",
+   "krt_kindle_road",
+   "krt_ember_spa",
+   "krt_mt_ember",
+   "krt_cape_brink",
+   "krt_three_isle_path",
+   "kpg_water_labyrinth",
+   "kpg_resort_gorgeous",
+   "kpg_lost_cave",
+   "kpg_memorial_pillar",
+   "kpg_green_path",
+   "kpg_pattern_bush",
+   "kpg_outcast_island",
+   "kpg_altering_cave",
+   "kpg_seven_island",
+   "kpg_trainer_tower",
+   "kpg_canyon_entrance",
+   "kpg_sevault_canyon",
+   "kpg_tanoby_ruins",
+   "kpg_monean_chamber",
+   "kpg_liptoo_chamber",
+   "kpg_weepth_chamber",
+   "kpg_dilford_chamber",
+   "kpg_scufib_chamber",
+   "kpg_rixy_chamber",
+   "kpg_viapois_chamber",
+   "kpg_cerulean_cave"
   ]
  }
 }
