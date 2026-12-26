@@ -10,7 +10,7 @@
       "image": {"src": "maps/kanto_fly_map.png", "width": 240, "height": 160, "view": [24, 16, 192, 144]},
       "places": [
         {"id": "PALLET_TOWN", "flyId": "PALLET_TOWN", "nameKo": "태초마을", "rect": [64, 120, 8, 8], "color": "blue", "flyable": true, "summaryKo": "모험이 시작되는 조용한 마을. 주인공의 고향이고 오박사님의 연구소가 있다.", "buildings": ["주인공의 집", "{rival}의 집", "오박사님 연구소"]},
-        {"id": "VIRIDIAN_CITY", "flyId": "VIRIDIAN_CITY", "nameKo": "상록시티", "rect": [64, 96, 8, 8], "color": "red", "flyable": true, "summaryKo": "늘 푸른 빛이 감도는 도시. 체육관 관장은 오래 자리를 비우고 있다.", "buildings": ["상록체육관", "트레이너스쿨", "포켓몬센터", "프렌들리숍"]},
+        {"id": "VIRIDIAN_CITY", "flyId": "VIRIDIAN_CITY", "nameKo": "상록시티", "rect": [64, 96, 8, 8], "color": "red", "flyable": true, "summaryKo": "늘 푸른 빛이 감도는 도시. 체육관 관장은 오래 자리를 비우고 있다.", "buildings": ["상록체육관", "트레이너즈스쿨", "포켓몬센터", "프렌들리숍"]},
         {"id": "PEWTER_CITY", "flyId": "PEWTER_CITY", "nameKo": "회색시티", "rect": [64, 64, 8, 8], "color": "red", "flyable": true, "summaryKo": "돌산 사이에 자리 잡은 도시. 화석을 볼 수 있는 박물관이 있다. 관장 웅.", "buildings": ["회색체육관", "회색시티 과학 박물관", "포켓몬센터", "프렌들리숍"]},
         {"id": "ROUTE_4_POKECENTER", "flyId": "ROUTE_4_POKECENTER", "nameKo": "4번도로 포켓몬센터", "rect": [96, 56, 8, 8], "color": "green", "flyable": true, "summaryKo": "달맞이산 서쪽 기슭의 포켓몬센터. 산에 들어가기 전에 쉬어 갈 수 있다.", "buildings": ["포켓몬센터"]},
         {"id": "CERULEAN_CITY", "flyId": "CERULEAN_CITY", "nameKo": "블루시티", "rect": [144, 56, 8, 8], "color": "red", "flyable": true, "summaryKo": "물가에 자리한 맑은 도시. 북쪽으로 골든볼브리지가 이어진다. 관장 이슬.", "buildings": ["블루체육관", "미라클사이클", "포켓몬센터", "프렌들리숍"]},
