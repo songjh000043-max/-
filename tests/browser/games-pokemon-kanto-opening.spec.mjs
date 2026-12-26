@@ -5,11 +5,19 @@ const { stages } = gameData('kanto_story');
 const stage = (id) => stages.find((s) => s.id === id);
 const slugs = (list) => (list || []).map((i) => i.slug);
 
-test('관동 첫 장면은 성별과 이름을 묻고 확인한 뒤 태초마을로 나간다', () => {
+test('관동 첫 장면은 성별과 이름, 라이벌 이름을 묻고 확인한 뒤 태초마을로 나간다', () => {
   const { dialogues } = stage('kt01_pallet_town');
-  expect(dialogues.filter((l) => l.ask).map((l) => l.ask)).toEqual(['gender', 'playerName']);
+  // RG-06: Oak forgets the name of his grandson and asks for it, as in the original. The number of lines stays 34: saves keep the line they were on.
+  expect(dialogues).toHaveLength(34);
+  expect(dialogues.filter((l) => l.ask).map((l) => l.ask)).toEqual(['gender', 'playerName', 'rivalName']);
   const asked = dialogues.findIndex((l) => l.ask === 'playerName');
   expect(dialogues[asked + 1].choices.map((c) => c.back)).toEqual([undefined, 2]);
+  const rival = dialogues.findIndex((l) => l.ask === 'rivalName');
+  expect([dialogues[rival].text, dialogues[rival + 1].text]).toEqual(['...어디 보자? 이름이 뭐였더라?', '그래 생각났다! {rival}! 그런 이름이었지!']);
+  expect(dialogues[rival + 1].choices.map((c) => c.back)).toEqual([undefined, 1]);
+  expect(JSON.stringify(dialogues.slice(0, rival + 1))).not.toContain('{rival}');
+  const { config } = gameData('kanto_world');
+  expect([config.intro.fields, config.text.introRivalLabelKo]).toEqual([['gender', 'playerName', 'rivalName'], '라이벌의 이름']);
   expect(dialogues.filter((l) => l.sceneCut).map((l) => l.sceneCut)).toEqual(['태초마을\n우리 집', '태초마을\n마을 어귀']);
   for (const equals of ['male', 'female']) expect(dialogues.some((l) => l.speaker === 'mom' && l.when?.equals === equals)).toBe(true);
 });

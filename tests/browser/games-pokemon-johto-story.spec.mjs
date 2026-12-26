@@ -90,7 +90,7 @@ test('장소마다 할 일과 소개가 있고, 배경·발판·보상 도구가
   }
 });
 
-test('사람들: 자리·그림·도구·문장이 맞고, 요일 남매 일곱과 교환 다섯이 있다', () => {
+test('사람들: 자리·그림·도구·문장이 맞고, 요일 남매 일곱과 교환 다섯, 도감을 보는 한 명이 있다', () => {
   const { people } = world;
   expect(new Set(people.map((p) => p.id)).size).toBe(people.length);
   for (const p of people) {
@@ -104,6 +104,13 @@ test('사람들: 자리·그림·도구·문장이 맞고, 요일 남매 일곱�
   }
   expect(people.filter((p) => p.id.startsWith('sibling_')).map((p) => [p.nameKo, p.items[0].slug])).toEqual([
     ['월희', 'sharp-beak'], ['화홍', 'twisted-spoon'], ['수방', 'black-belt'], ['목인', 'hard-stone'], ['금순', 'poison-barb'], ['토영', 'soft-sand'], ['일식', 'magnet']]);
+  // RG-03: the game director of Celadon came to Goldenrod, and hands out both charms. The second dex needs Pokémon of other regions.
+  const [director, ...others] = people.filter((p) => p.kind === 'dex');
+  expect([others.length, director.id, director.at, director.after, director.steps.map((s) => `${s.dex}:${s.slug}`)]).toEqual([0, 'game_director', 'goldenrod', 'jh08_radio_tower_top', ['johto:oval-charm', 'national:shiny-charm']]);
+  const said = [director.afterKo, world.config.dexCompleteKo, ...director.steps.flatMap((s) => [s.waitKo, s.lineKo])];
+  expect(said.filter((t) => !t || size(t) > 56)).toEqual([]);
+  expect(director.steps[1].waitKo).toContain('전국 PC');
+  expect(world.config.dexCompleteKo).toContain(director.placeKo);
   const trades = people.filter((p) => p.kind === 'trade');
   expect(trades.map((p) => [p.want, p.give.key, p.give.nickname])).toEqual([['69', '95', '덜덜이'], ['96', '66', '근육'], ['98', '100', '찌릭'], ['148', '85', '동동이'], [undefined, '208', '철톤']]);
   for (const { id, want, give } of trades) expect([want === undefined || Boolean(species[want]), Boolean(species[give.key].abilities[give.abilitySlot]), Boolean(items[give.heldItem])], id).toEqual([true, true, true]);
@@ -119,6 +126,11 @@ test('선물 포켓몬: 관동의 첫 포켓몬은 레드를 이긴 뒤에만 �
   }
   const kanto = gifts.filter((g) => Number(g.key) < 10);
   expect(kanto.map((g) => [g.key, g.level, g.after])).toEqual([['1', 5, 'jpg_red'], ['4', 5, 'jpg_red'], ['7', 5, 'jpg_red']]);
+});
+
+test('야돈우물에 맛있는꼬리 하나가 숨어 있다: 성도에서 얻는 단 한 곳', () => {
+  const all = Object.entries(world.routeItems).flatMap(([place, e]) => ['field', 'hidden'].flatMap((kind) => e[kind].map((x) => [place, kind, x.item, x.qty])));
+  expect(all.filter(([, , item]) => item === 'slowpoke-tail')).toEqual([['jh03_slowpoke_well', 'hidden', 'slowpoke-tail', 1]]);
 });
 
 test('소문: 열두 곳이 앞선 이야기를 기다리고, 지방 설정의 글과 표가 채워져 있다', () => {
