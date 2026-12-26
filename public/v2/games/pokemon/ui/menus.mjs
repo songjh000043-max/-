@@ -12,7 +12,7 @@ import {
   withJosa,
 } from '../engine/story.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
-import { collectDaycareEgg, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
+import { collectDaycareEgg, DAYCARES, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, isRotom } from '../engine/gifts.mjs';
 import { costTag } from '../engine/points.mjs';
 import { MACHINE_MAX, TM_PRICE, buyMachine, machineBlock, machineCount } from '../engine/machines.mjs';
@@ -420,16 +420,20 @@ function showMon(db, mon, text) {
   ]);
 }
 
-/** 키우미집: 2 slots, compatibility, egg pickup. */
-export function renderDaycareModal(db, regionState, { devMode = false, onChange, onClose } = {}) {
+/** 키우미집: 2 slots, compatibility, egg pickup. `mode: 'raise'` = the house with one slot and no eggs (`DAYCARES`). */
+export function renderDaycareModal(db, regionState, { devMode = false, mode = 'breed', onChange, onClose } = {}) {
   const rs = regionState;
+  const house = DAYCARES[mode] || DAYCARES.breed;
+  const solo = house.slots === 1;
+  const facility = solo ? 'daycare_solo' : 'daycare';
+  const HELLO = '어서 오너라! 포켓몬을 맡아서 키워 주마.';
   let picking = -1; // the empty place whose Pokémon is being chosen
   const shell = facilityShell(rs, {
-    name: 'daycare',
+    name: facility,
     title: '포켓몬 키우미집',
-    subtitle: facilityTownKo(db, 'daycare'),
+    subtitle: facilityTownKo(db, facility),
     npc: 'daycare',
-    line: '어서 오너라! 포켓몬을 맡아서 키워 주마.',
+    line: HELLO,
     onClose,
   });
   const changed = (msg, bad = false) => {
@@ -450,7 +454,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
           dataset: { pkDc: 'deposit' },
           onClick: () => {
             picking = picking === slotIdx ? -1 : slotIdx;
-            shell.say(picking >= 0 ? '어느 포켓몬을 맡기겠느냐?' : '어서 오너라! 포켓몬을 맡아서 키워 주마.');
+            shell.say(picking >= 0 ? '어느 포켓몬을 맡기겠느냐?' : HELLO);
             paint();
           },
         }),
@@ -466,7 +470,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
         disabled: devMode || getMoney(rs) < fee,
         dataset: { pkDc: 'withdraw' },
         onClick: () => {
-          const res = withdrawFromDaycare(db, rs, slotIdx, { devMode });
+          const res = withdrawFromDaycare(db, rs, slotIdx, { devMode, ...house });
           if (!res.ok) changed(res.reason, true);
           else {
             shell.say('건강하게 잘 자랐지? 언제든 또 맡기러 오너라!');
@@ -478,7 +482,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
   }
 
   function paint() {
-    const status = getDaycareStatus(db, rs);
+    const status = getDaycareStatus(db, rs, house);
     const compat = status.compatibility;
     const free = status.slots.some((s) => !s);
     if (!free) picking = -1;
@@ -508,8 +512,9 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
         }),
       ]));
     }
-    parts.push(el('div', { className: 'pk-dc-slots' }, status.slots.map(slotCard)));
-    parts.push(ptMessage(compat.pair
+    parts.push(el('div', { className: 'pk-dc-slots', ...(solo && { style: { gridTemplateColumns: 'minmax(0, 1fr)' } }) }, status.slots.map(slotCard)));
+    // One place only: nobody to get along with.
+    if (!solo) parts.push(ptMessage(compat.pair
       ? compat.messageKo || ''
       : status.slots.some(Boolean) ? '한 마리만으로는 심심해하는 것 같구나.' : '아직 아무도 맡기지 않았단다.',
     { className: `pk-dc-compat ${compat.pair ? '' : 'is-none'}`, dataset: { pkDc: 'compat', pkDcLevel: compat.level } }));
@@ -523,7 +528,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
       parts.push(facilityPartyPicker(db, rs, {
         check: (mon) => ({ ok: !isEggMon(mon) && mon !== lastOne, label: isEggMon(mon) || mon === lastOne ? '못 맡겨요' : '맡긴다' }),
         onPick: (idx) => {
-          const res = depositToDaycare(db, rs, idx, { devMode });
+          const res = depositToDaycare(db, rs, idx, { devMode, ...house });
           if (!res.ok) changed(res.reason, true);
           else {
             picking = -1;
@@ -534,7 +539,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, onChange,
       }));
       parts.push(el('p', { className: 'pk-fx-note', text: '배틀할 수 있는 포켓몬이 한 마리는 남아 있어야 해요.' }));
     }
-    else parts.push(el('p', { className: 'pk-fx-note', text: '맡긴 포켓몬은 배틀 턴마다 경험치를 얻어요. 찾을 때 100원에 오른 레벨마다 100원을 더 내요.' }));
+    else parts.push(el('p', { className: 'pk-fx-note', text: `${solo ? '한 마리만 맡아 줘요. ' : ''}맡긴 포켓몬은 배틀 턴마다 경험치를 얻어요. 찾을 때 100원에 오른 레벨마다 100원을 더 내요.` }));
     shell.content.replaceChildren(...parts);
   }
   paint();
