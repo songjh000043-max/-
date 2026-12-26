@@ -117,6 +117,40 @@ test('두 번 연달아 지면 풀숲에서 단련한 뒤 다시 도전하고, �
   });
 });
 
+test('선두가 Lv.100이면 학습장치로 키울 동료가 있을 때만 야생 단련에 들어간다', async () => {
+  const base = () => at('ch06_veilstone_gym', {
+    party: [createMon(sinnoh, '392', 100), createMon(sinnoh, '129', 10)],
+    bag: {},
+    speedTrain: { who: 'test', losses: 2, left: 5 },
+  });
+  // `at()` runs migrate_sinnoh, which grants exp-share once ch01_sandgem_lab is completed; remove it explicitly.
+  const noShare = base();
+  delete noShare.bag['exp-share'];
+  await runSpeedMode(sinnoh, noShare, purse(1), { budget: 1, world: sinnoh.world });
+  expect(noShare.activeBattle?.kind).not.toBe('wild');
+  expect(noShare.speedTrain.left).toBe(5);
+
+  const shareOff = base();
+  shareOff.bag = { 'exp-share': 1 };
+  shareOff.expShareOff = true;
+  await runSpeedMode(sinnoh, shareOff, purse(1), { budget: 1, world: sinnoh.world });
+  expect(shareOff.activeBattle?.kind).not.toBe('wild');
+  expect(shareOff.speedTrain.left).toBe(5);
+
+  const allMax = base();
+  allMax.bag = { 'exp-share': 1 };
+  allMax.party[1] = createMon(sinnoh, '445', 100);
+  await runSpeedMode(sinnoh, allMax, purse(1), { budget: 1, world: sinnoh.world });
+  expect(allMax.activeBattle?.kind).not.toBe('wild');
+  expect(allMax.speedTrain.left).toBe(5);
+
+  const withShare = base();
+  withShare.bag = { 'exp-share': 1 };
+  await runSpeedMode(sinnoh, withShare, purse(1), { budget: 1, world: sinnoh.world });
+  expect(withShare.activeBattle?.kind).toBe('wild');
+  expect(withShare.speedTrain.left).toBeLessThan(5);
+});
+
 test('플레이어가 정할 일 앞에서는 포인트를 쓰지 않고 멈춘다: 이름, 파트너, 되돌릴 수 없는 선택, 이로치', async () => {
   const fresh = createEmptyRegionState('sinnoh');
   fresh.started = true;
