@@ -146,7 +146,8 @@ for (const [label, ring] of [['시계 방향', RING], ['반대 방향', [...RING
         expect(rs.visitedFlyIds).toContain(TOWNS[id]);
         expect(story.canUsePokemonCenter(db, rs, w)).toBe(true);
       } else {
-        expect(gateTo(rs, next)).toMatchObject({ unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
+        // (Once round, the last road leads back to where it began: a place known already stays open.)
+        expect(gateTo(rs, next)).toMatchObject(next === ring[0] ? { unlocked: true } : { unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
         // 싸우다 말고 되돌아갔다 와도 막히지 않는다.
         expect(story.travelThroughGate(db, w, rs, from).ok).toBe(true);
         expect(story.travelThroughGate(db, w, rs, id).ok).toBe(true);
@@ -184,7 +185,7 @@ test('챔피언이 되기 전에는 배틀존 도로와 224번도로가 잠기�
     const rs = start(stageId, { championCleared: false, completedStages: [...before] });
     expect(gateTo(rs, to)).toMatchObject({ unlocked: false, lockReasonKo: why });
     expect(story.getStageGates(db, w, rs, stageId, true).every((g) => g.unlocked)).toBe(true);
-    rs.completedStages.push(by);
+    rs.completedStages.push(by, stageId); // (and the two waiting in the Fight Area beaten)
     expect(gateTo(rs, to).unlocked).toBe(true);
   }
   for (const id of ['ch16_victory_road', 'ch17_e4_aaron', CHAMPION]) {

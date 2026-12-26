@@ -1,4 +1,4 @@
-/** Johto's Trainers: the 215 on the roads, the eight leaders with their badges, and Silver's six battles. */
+/** Johto's Trainers: the 217 on the roads, the eight leaders with their badges, and Silver's six battles. */
 import { existsSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { gameData } from './games-kit.mjs';
@@ -15,9 +15,9 @@ const bosses = stages.filter((s) => s.boss).map((s) => ({ s, t: s.boss }));
 const rivals = stages.filter((s) => s.starterRival).flatMap((s) => Object.values(s.starterRival).map((t) => ({ s, t })));
 const all = [...met, ...bosses, ...rivals];
 
-test('일반 트레이너 215명: 이름이 있고 다시 만났을 때 할 말이 있다', () => {
+test('일반 트레이너 217명: 이름이 있고 다시 만났을 때 할 말이 있다', () => {
   const common = met.filter(({ t }) => t.role === 'trainer' && !t.isSpecialTrainer);
-  expect(common.length).toBe(215);
+  expect(common.length).toBe(217);
   expect(new Set(all.map(({ t }) => t.id)).size).toBe(all.length);
   for (const { s, t } of common) expect([t.nameKo, t.jobKo, t.rematchLineKo].every(Boolean), `${s.id} ${t.id}`).toBe(true);
 });
@@ -27,7 +27,8 @@ test('모든 상대의 팀: 실제로 있는 종·기술·도구·그림이고 �
     const at = `${s.id} ${t.id}`;
     expect(png(t.sprite), `${at} ${t.sprite}`).toBe(true);
     for (const k of ['intro', 'outro', 'rematchLineKo']) expect([Boolean(t[k]), size(t[k]) <= 56], `${at} ${k} ${t[k]}`).toEqual([true, true]);
-    if (t.role !== 'rival') expect(t.source, at).toMatch(/^ko:\d+/);
+    // What the two of the Burned Tower say is ours.
+    if (t.role !== 'rival') expect(t.source, at).toMatch(['firebreather_richard', 'firebreather_ned'].includes(t.id) ? /^authored_burned_tower$/ : /^ko:\d+/);
     expect(t.prizeMult, at).toBeGreaterThan(0);
     expect(t.party.length >= 1 && t.party.length <= 6, at).toBe(true);
     for (const p of t.party) {

@@ -9,6 +9,7 @@ import {
 import { withJosa } from './josa.mjs';
 import { peopleStamp, personState } from './people.mjs';
 import { configOf, professorKo, regionOf, textOf } from './region.mjs';
+import { mustCount } from './trainers.mjs';
 
 const WAY = { north: '북쪽', south: '남쪽', east: '동쪽', west: '서쪽', southeast: '동남쪽', southwest: '서남쪽', northwest: '서북쪽', northeast: '동북쪽' };
 const LONG = 46;
@@ -62,18 +63,17 @@ function awayPlace(db, stage) {
 }
 
 /** What is left to do at a place the player walked out of half-way: `조무래기를 마저 이기세요 · 1/2`. */
-function restOf(rs, stage) {
+function restOf(db, rs, stage) {
   const prog = rs.stageId === stage.id ? rs.stageProgress : rs.stageProgressMemo?.[stage.id];
   if (!prog || ['gym', 'league'].includes(stage.type) || rs.completedStages.includes(stage.id)) return '';
-  const total = stage.trainers?.length || 0;
-  const idx = Math.min(total, prog.trainerIdx || 0);
-  if (!idx && (prog.dialogueIdx || 0) < (stage.dialogues?.length || 0)) return '';
+  const { total, beaten, left, rest } = mustCount(db, rs, stage);
+  if (!beaten && (prog.dialogueIdx || 0) < (stage.dialogues?.length || 0)) return '';
   const rival = getStageRival(stage, rs);
   const duel = rival && !prog.rivalDone && `${withJosa(rival.nameKo, '과', '와')} 승부하세요`;
   if (duel && stage.rivalFirst) return duel;
-  if (idx < total) {
-    const who = stage.trainers.slice(idx).every((t) => t.nameKo.includes('조무래기')) ? '조무래기' : '트레이너';
-    return `${withPartner({ ...rs, stageProgress: prog }, stage)}${beat(who)} ${idx ? '마저' : '모두'} 이기세요 · ${idx}/${total}`;
+  if (left) {
+    const who = rest.every(({ trainer }) => trainer.nameKo.includes('조무래기')) ? '조무래기' : '트레이너';
+    return `${withPartner({ ...rs, stageId: stage.id, stageProgress: prog }, stage)}${beat(who)} ${beaten ? '마저' : '모두'} 이기세요 · ${beaten}/${total}`;
   }
   if (duel) return duel;
   if (stage.boss && !prog.bossDone) return `${withJosa(stage.boss.nameKo, '과', '와')} 승부하세요`;
@@ -113,12 +113,19 @@ function route(hop, fromKo = '') {
   return `${beat(label)} 지나 ${to(end)}`;
 }
 
+/** Names a place once: `○○에서 ○○를 지나 …` and `○○로 가서 ○○에서 …` lose the first of the two; `○○에서 꽃집에서 …` is `○○ 꽃집에서 …`. */
+const once = (text) => text
+  .replace(/^(.+?)에서 (?=(?:.* )?\1(?:에서|의|을|를| ))/, '')
+  .replace(/^(.*? )?(\S.*?)(?:으로|로) 가서 (?=\2(?:에서|의|을|를| ))/, '$1')
+  .replace(/^(\S+(?: \S+)?)에서 (?=(?:\S+ )?\S+에서 )/, '$1 ')
+  .replace(/(\S+)(으로|로) 날아가 \1(?:에서|의) /, '$1$2 날아가 ');
+
 /** Route + what waits there, as long as it stays readable. */
 function goAndDo(way, aim) {
   if (way.endsWith('타고')) return `${way.slice(0, -1)}세요`;
   // `○○로 가서 ○○의 …` names the place once.
   const end = way.split(' 지나 ').at(-1).replace(/(으로|로)$/, '');
-  const full = `${way} 가서 ${aim.replace(`${end}의 `, '')}`;
+  const full = once(`${way} 가서 ${aim.replace(`${end}의 `, '')}`);
   return aim && full.length <= (way.includes(' 지나 ') ? LONG - 5 : LONG) ? full : `${way} 가세요`;
 }
 
@@ -126,7 +133,7 @@ function goAndDo(way, aim) {
 function wayOn(db, rs, from) {
   const hop = from && nextStoryHop(db, db.world, rs, from.id);
   if (!hop) return '';
-  const rest = restOf(rs, hop.goal);
+  const rest = restOf(db, rs, hop.goal);
   const aim = rest || aimOf(hop.goal);
   const fly = flyShortcut(db, rs, hop);
   if (fly) {
@@ -137,7 +144,7 @@ function wayOn(db, rs, from) {
   const gym = hop.goal;
   // Already in town: only the door is left.
   if (gym.type === 'gym' && hop.steps === 1 && placeKo(gym) === placeKo(from)) {
-    return gym.goalKo && gym.visits?.some((v) => !v.gym) ? `${placeKo(gym)}에서 ${gym.goalKo}` : gymAim(db, gym, gym.trainers.length);
+    return gym.goalKo && gym.visits?.some((v) => !v.gym) ? `${placeKo(gym)}에서 ${gym.goalKo}` : gymAim(db, gym, mustCount(db, rs, gym).left);
   }
   if (gym.type === 'league' && from.type === 'league') return `${gym.id === regionOf(db).leagueStageIds?.at(-1) ? '챔피언룸으로' : '다음 방으로'} 가서 ${aim}`;
   const way = route(hop, placeKo(from));
@@ -155,6 +162,13 @@ function gymAim(db, gym, left) {
   return `${hall} ${beat(gym.boss.nameKo)} 이겨 ${use} ${beat(gym.hmBefore ? '배지' : hm)} 얻으세요`;
 }
 
+/** A road that does not hold the player on the way they are going: a way through, unless its trainers stand before a new place. */
+function passes(db, rs, stage) {
+  if (!isWayThrough(db, rs, stage)) return false;
+  const gate = nextStoryHop(db, db.world, rs, stage.id)?.gate;
+  return !gate || gate.unlocked || !mustCount(db, rs, stage).left;
+}
+
 /** Where this road leads for the player: the next story stop, or the side they did not come in by. */
 function leadsTo(db, rs, stage) {
   if (afterStory(db, stage)) return '';
@@ -168,8 +182,7 @@ function leadsTo(db, rs, stage) {
 
 /** `204번도로의 트레이너를 모두 이기고 꽃향기마을로 가세요 · 트레이너 2/5` */
 function roadAim(db, rs, stage) {
-  const total = stage.trainers?.length || 0;
-  const beaten = Math.min(total, rs.stageProgress?.trainerIdx || 0);
+  const { total, beaten } = mustCount(db, rs, stage);
   const place = placeKo(stage);
   if (!total) {
     const need = stage.encounters?.targetWins || 0;
@@ -181,16 +194,23 @@ function roadAim(db, rs, stage) {
   return `${withPartner(rs, stage)}${place}의 트레이너를 모두 이기${way ? `고 ${way} 가` : ''}세요 · 트레이너 ${beaten}/${total}`;
 }
 
+/** `축복시티의 트레이너를 모두 이기고 203번도로로 가세요 · 트레이너 0/2`: those in the streets of a town. */
+function townAim(db, rs, stage, { total, beaten }) {
+  const way = leadsTo(db, rs, stage);
+  return `${placeKo(stage)}의 트레이너를 모두 이기${way ? `고 ${way.endsWith('타고') ? way.replace(/타고$/, '타') : `${way} 가`}` : ''}세요 · 트레이너 ${beaten}/${total}`;
+}
+
 /** The battle on screen: what winning it means for the journey. */
 function battleAim(db, rs, summary) {
   const b = rs.activeBattle;
   const { stage } = summary;
   const place = placeKo(stage);
   const who = b.enemyTrainer?.nameKo || '';
-  const trainers = stage.trainers || [];
-  const idx = rs.stageProgress?.trainerIdx || 0;
-  if (b.meet?.first) return `${withJosa(who, '과', '와')} 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
-  if (b.rematch) return `${withJosa(who, '과', '와')} 다시 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
+  const { total, beaten, left, rest } = summary.must;
+  // One of those who have to be beaten here counts like the story's own.
+  const asked = Boolean(b.meet?.first) && !rs.currentFlyId && rest.some((x) => x.trainer.id === b.meet.id);
+  if (b.meet?.first && !asked) return `${withJosa(who, '과', '와')} 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
+  if (b.rematch && !asked) return `${withJosa(who, '과', '와')} 다시 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
   if (b.kind === 'wildBoss') {
     const mon = bareKo(stage.wildBoss?.nameKo || '포켓몬');
     return mustCatch(stage, rs) ? `${place}에서 ${beat(mon)} 잡으세요. 놓쳐도 다시 만날 수 있어요`
@@ -199,7 +219,7 @@ function battleAim(db, rs, summary) {
   if (b.kind === 'wild') {
     const town = b.special && (db.world.towns.find((t) => t.mapId === rs.currentFlyId) || getTownForStage(db.world, stage.id));
     if (town) return `${town.nameKo} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
-    return summary.road && !isWayThrough(db, rs, stage) && idx < trainers.length && !rs.completedStages.includes(stage.id)
+    return summary.road && left && !passes(db, rs, stage)
       ? `${place} · 트레이너를 만날 때까지 야생 포켓몬과 싸워요` : `${place} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
   }
   if (b.special?.kind === 'battleground') return `${withJosa(who, '과', '와')} 겨루고 있어요. 져도 잃는 것은 없어요`;
@@ -211,20 +231,18 @@ function battleAim(db, rs, summary) {
   }
   if (stage.type === 'gym') {
     if (b.kind === 'boss') return `관장 ${beat(who)} 이기면 ${beat(gymPrize(db, stage))} 받아요`;
-    const left = trainers.length - idx - 1;
-    return left > 0 ? `${place} 체육관 · ${left + 1}명을 이기면 관장 ${stage.boss.nameKo}에게 도전할 수 있어요`
+    return left > 1 ? `${place} 체육관 · ${left}명을 이기면 관장 ${stage.boss.nameKo}에게 도전할 수 있어요`
       : `이 트레이너를 이기면 관장 ${stage.boss.nameKo}에게 도전할 수 있어요`;
   }
   const win = stage.winKo || '이야기가 이어져요';
   if (b.kind === 'boss') return `${beat(who)} 이기면 ${win}`;
   if (summary.road) {
-    const way = isWayThrough(db, rs, stage) ? '' : leadsTo(db, rs, stage);
-    const no = Math.min(idx + 1, trainers.length);
-    const count = `트레이너 ${no}/${trainers.length}`;
+    const way = passes(db, rs, stage) ? '' : leadsTo(db, rs, stage);
+    const count = `트레이너 ${Math.min(beaten + 1, total)}/${total}`;
     if (stage.winKo) return `${place} · ${count}, 모두 이기면 ${(getWalkingPartner(stage, rs) && stage.partner.winKo) || stage.winKo}`;
     return way ? `${place} · ${count}, 모두 이기면 ${way} 갈 수 있어요` : `${place} · ${count}, 이기면 상금과 경험치를 받아요`;
   }
-  const left = trainers.length - idx;
+  if (stage.type === 'town' && asked) return townAim(db, rs, stage, summary.must);
   if (stage.boss) return `${place} · ${left}명을 이기면 ${withJosa(stage.boss.nameKo, '과', '와')} 겨룰 수 있어요`;
   return `${place} · ${left > 1 ? `${left}명을 모두` : '이 상대를'} 이기면 ${win}`;
 }
@@ -249,9 +267,9 @@ function talkAim(db, rs, summary) {
   }
   if (scene === 'rival') return `${place}에서 ${withJosa(getStageRival(stage, rs).nameKo, '과', '와')} 승부하세요`;
   if (stage.type === 'gym' && (scene || !stage.goalKo || rs.stageProgress?.enteredAt != null)) {
-    return gymAim(db, stage, stage.trainers.length - (rs.stageProgress?.trainerIdx || 0));
+    return gymAim(db, stage, summary.must.left);
   }
-  const pass = isWayThrough(db, rs, stage) && wayOn(db, rs, stage);
+  const pass = passes(db, rs, stage) && wayOn(db, rs, stage);
   if (pass) return pass;
   if (scene?.startsWith('partner:')) return `${place}에서 ${goalOf(rs, stage)}`;
   return stage.goalKo ? `${place}에서 ${stage.goalKo}` : `${place}에서 ${person ? `${person}의 이야기를 들으세요` : '주변을 살펴보세요'}`;
@@ -282,37 +300,39 @@ function dexAim(db, rs) {
 }
 
 /** The next aim, in one sentence. */
-export function journeyGuide(db, rs, summary) {
+export const journeyGuide = (db, rs, summary) => once(guideOf(db, rs, summary));
+
+function guideOf(db, rs, summary) {
   const { stage, phase, visit } = summary;
   if (!stage) return '';
   const place = placeKo(stage);
   if (rs.activeBattle && !rs.activeBattle.outcome) return battleAim(db, rs, summary);
   if (rs.currentFlyId) {
     const hub = rs.completedStages.includes(rs.stageId) && flyHubStage(db, db.world, rs);
-    const rest = !hub && restOf(rs, stage);
+    const rest = !hub && restOf(db, rs, stage);
     if (rest) return `${to(awayPlace(db, stage))} 돌아가 ${rest}`;
     return (hub && wayOn(db, rs, hub)) || `원래 있던 ${to(place)} 돌아가 이야기를 이어 가세요`;
   }
-  const left = (stage.trainers?.length || 0) - (rs.stageProgress?.trainerIdx || 0);
+  const { left, total, beaten } = summary.must;
   if (visit) return visit.gym ? gymAim(db, stage, left) : visit.goalKo || visit.hint;
   if (summary.lines) return talkAim(db, rs, summary);
   if (summary.waiting) return `${place}에서 ${stage.goalKo}`;
   if (phase === 'starter') return `${place}에서 ${textOf(db, 'starterGuideKo')}`;
-  // A side road of the journey never holds the player: its trainers are a choice.
-  if ((phase === 'wild' || phase === 'trainer') && isWayThrough(db, rs, stage)) {
+  // A road behind the player already does not hold them, whoever still stands there. Unless the story goes on deep inside this very place.
+  if ((phase === 'wild' || phase === 'trainer') && passes(db, rs, stage) && !nextStoryHop(db, db.world, rs, stage.id)?.gate.ownLock) {
     const way = wayOn(db, rs, stage);
     if (way) return way;
   }
   if (phase === 'trainer' || phase === 'wild') {
     if (stage.type === 'gym') return gymAim(db, stage, left);
     if (summary.road) return roadAim(db, rs, stage);
-    const total = stage.trainers.length;
-    return `${place}에서 ${stage.goalKo || '트레이너를 모두 이기세요'} · 트레이너 ${total - left}/${total}`;
+    return `${place}에서 ${stage.goalKo || '트레이너를 모두 이기세요'} · 트레이너 ${beaten}/${total}`;
   }
   if (phase === 'boss') {
     if (summary.rivalBattle) return `${place}에서 ${withJosa(getStageRival(stage, rs).nameKo, '과', '와')} 승부하세요`;
     return stage.type === 'gym' ? gymAim(db, stage, 0) : `${place}에서 ${stage.goalKo || `${withJosa(stage.boss.nameKo, '과', '와')} 승부하세요`}`;
   }
+  if (phase === 'town' && left && rs.devMode !== true) return townAim(db, rs, stage, summary.must);
   if (phase === 'wildBoss') return `${place}에서 ${withJosa(bareKo(stage.wildBoss.nameKo), '과', '와')} 싸워 잡으세요`;
   if (!isStoryPast(db, rs, regionOf(db).postgameFromStageId)) {
     return wayOn(db, rs, stage) || `${place}에서 나가는 길을 골라 여행을 이어 가세요`;

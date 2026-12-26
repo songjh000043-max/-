@@ -52,6 +52,8 @@ function save(id, extraState = {}) {
 }
 const champion = (id = LEAGUE, over = {}) => save(id, { championCleared: true, completedStages: [...chain.filter((x) => !stage(x).postgame), id], ...over });
 const ids = (list) => list.map(({ trainer }) => trainer.id);
+/** How many have to be beaten at `id`. */
+const mustOf = (id) => T.mustCount(db, null, stage(id)).total;
 /** The battle of `opts`, won. */
 function win(rs, opts) {
   const battle = createBattle(db, { ...opts, regionState: rs });
@@ -171,22 +173,23 @@ test('만나는 조건: 비전기술·시각·요일·차례·자리', () => {
   expect(left([])).not.toContain('scientist_travon');
 });
 
-test('이겨도 이야기는 그대로: id로 남고, 다시 겨룰 수 있고, 길을 지나는 조건·가이드·저장이 맞다', () => {
+test('길에서 골라 이겨도 id로 남고, 다시 겨룰 수 있고, 길을 지나는 조건·가이드·저장이 맞다', () => {
   setClockHour(12);
   const id = 'ch05_route_206_207';
   const rs = save(id, { completedStages: before(id), stageProgress: { dialogueIdx: 100, trainerIdx: 2, wildSteps: 0 }, metTrainers: { [id]: [0, 1] }, repelRemaining: 2 });
   const count = (state) => T.waitingTrainers(db, state, { stage: stage(id) }).length;
   const was = JSON.stringify([rs.stageProgress, rs.completedStages, rs.metTrainers]);
   const now = story.getStageProgressSummary(db, rs);
-  expect(journeyGuide(db, rs, now)).toContain('트레이너 2/3');
+  expect(journeyGuide(db, rs, now)).toContain(`트레이너 2/${mustOf(id)}`); // the three of the story and the four beside it
   const [first] = T.waitingTrainers(db, rs, { stage: stage(id) });
   expect(count(rs)).toBe(3);
   const res = win(rs, T.meetOptions(db, rs, first.trainer, first.place));
-  expect(res).toMatchObject({ ok: true, rematch: true, stageCompleted: false });
+  expect(res).toMatchObject({ ok: true, stageCompleted: false });
   expect(rs.trainerWins).toEqual({ [first.trainer.id]: 0 });
   expect(JSON.stringify([rs.stageProgress, rs.completedStages, rs.metTrainers])).toBe(was);
   expect(rs.repelRemaining).toBe(1); // the spray lasts for so many trainers, whoever they are
   expect(count(rs)).toBe(2);
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toContain(`트레이너 3/${mustOf(id)}`);
   expect(ids(T.beatenTrainers(db, rs, { stage: stage(id) }))).toEqual([first.trainer.id]);
 
   const cleared = normalizeRegionState({ ...save(id), trainerWins: rs.trainerWins });
@@ -423,14 +426,14 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   const rs = save(id, { completedStages: before(id), stageProgress: { dialogueIdx: 100, trainerIdx: 0, wildSteps: 0, wildNeed: 0 }, metTrainers: {} });
   await mountGame(page, rs, { speed: true });
   await expect(more(page)).toHaveCount(0); // one button for everybody on the road
-  await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 3명 남음$/); // the same three as in the goal line
-  await expect(page.locator('.game-host')).toContainText('트레이너 0/3');
+  await expect(adventure(page)).toHaveText(new RegExp(`^모험하기\\s*트레이너 ${mustOf(id)}명 남음$`)); // the same number as in the goal line
+  await expect(page.locator('.game-host')).toContainText(`트레이너 0/${mustOf(id)}`);
   const box = await adventure(page).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(40);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   expect(await adventure(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   expect(await wide(page)).toBeLessThanOrEqual(0);
-  // Its own trainers beaten: those who stand beside the way step up now.
+  // A road finished before the others had to be beaten: they are still there.
   await page.evaluate(async (id) => {
     const s = window.__pkDebug.getState();
     const rs = s.regions.sinnoh;
@@ -438,11 +441,11 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
     Object.assign(rs.stageProgress, { trainerIdx: 3, afterDialogueIdx: 100, rewardClaimed: true });
     await window.__pkDebug.setState(s);
   }, id);
-  await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 3명 더 있음$/);
+  await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 3명 남음$/);
   await dice(page, 0.1, 0.5);
   await adventure(page).click();
   await closeResult(page);
-  await expect(adventure(page)).toContainText('트레이너 2명 더 있음');
+  await expect(adventure(page)).toContainText('트레이너 2명 남음');
   const won = await state(page);
   expect(won.trainerWins).toEqual({ camper_anthony: 0 });
   expect(won.stageProgress.trainerIdx).toBe(3);
@@ -458,7 +461,7 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   await closeResult(page);
   await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(3);
   expect((await state(page)).seeker.ready).toHaveLength(3);
-  await expect(adventure(page)).toContainText('트레이너 2명 더 있음');
+  await expect(adventure(page)).toContainText('트레이너 2명 남음');
   expect(errors).toEqual([]);
 });
 
@@ -587,11 +590,18 @@ test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다',
   await page.setViewportSize({ width: 320, height: 640 });
   const gym = 'ch07_pastoria_gym';
   await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {} }), { speed: true });
-  await expect(more(page)).toHaveText(/트레이너와 승부\s*4명/);
-  await more(page).click();
-  await closeResult(page);
-  await expect(more(page)).toHaveText(/트레이너와 승부\s*3명/);
-  expect((await state(page)).stageProgress.trainerIdx).toBe(0);
+  // One button for everybody inside, and one number.
+  const all = mustOf(gym);
+  const next = page.locator('[data-pk-opens="trainer"], [data-pk-opens="boss"]');
+  await expect(more(page)).toHaveCount(0);
+  for (let n = 1; n <= all; n += 1) {
+    await expect(next).toContainText(`${n}/${all}`);
+    await next.click();
+    await closeResult(page);
+  }
+  // Only then the leader.
+  await expect(page.locator('.game-host')).toContainText('커다란 복면을 쓴 남자');
+  expect(Object.keys((await state(page)).trainerWins)).toHaveLength(4);
   await mountGame(page, save(gym, { trainerWins: { tuber_jacky: 0 } }), { speed: true });
   await page.locator('[data-pk-facility="gym"]').click();
   const list = page.locator('[data-pk-modal="arrival"]');

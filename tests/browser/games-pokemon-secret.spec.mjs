@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
@@ -22,6 +23,13 @@ const save = (stageId, over = {}) => normalizeRegionState({
 });
 const gate = (rs, to) => story.getStageGates(db, w, rs).find((g) => g.to === to);
 const guide = (rs) => journeyGuide(db, rs, story.getStageProgressSummary(db, rs));
+const LOCK = '트레이너를 모두 이기면 열려요';
+/** Everybody on the road beaten (it opens the way to places never seen, found or not). */
+const beaten = (rs) => {
+  mustCount(db, rs, stage(GROUND)).rest.forEach(({ trainer }) => recordTrainerWin(rs, trainer));
+  rs.stageProgress.trainerIdx = stage(GROUND).trainers.length;
+  return rs;
+};
 
 test('미혹의동굴: 찾기 전에는 갈 곳·가이드·도감 어디에도 이름이 없고, 찾으면 계속 갈 수 있다', () => {
   expect(chain).not.toContain(CAVE);
@@ -38,6 +46,8 @@ test('미혹의동굴: 찾기 전에는 갈 곳·가이드·도감 어디에도 
   expect(story.findPlace(rs, CAVE)).toBe(true);
   expect(story.findPlace(rs, CAVE)).toBe(false);
   expect(told(rs)).toContain('미혹의동굴');
+  expect(gate(normalizeRegionState(rs), CAVE)).toMatchObject({ unlocked: false, lockReasonKo: LOCK, labelKo: '미혹의동굴' });
+  beaten(rs);
   expect(gate(normalizeRegionState(rs), CAVE)).toMatchObject({ unlocked: true, labelKo: '미혹의동굴' });
   expect(story.travelThroughGate(db, w, rs, CAVE).ok).toBe(true);
   expect(guide(rs)).toContain('길 잃은 아이');
@@ -68,7 +78,8 @@ test('예전 저장: 숨기기 전에 가 본 사람도 다시 찾고, 동굴 �
   }
   const found = old(ROAD, { storyRev: 11, foundPlaces: [CAVE] });
   expect(story.travelThroughGate(db, w, found, GROUND).ok).toBe(true);
-  expect(gate(found, CAVE)?.unlocked).toBe(true);
+  expect(gate(found, CAVE)).toMatchObject({ labelKo: '미혹의동굴', lockReasonKo: LOCK });
+  expect(gate(beaten(found), CAVE).unlocked).toBe(true);
   // On the road above, not yet below: the next stop is simply Route 206.
   const above = old('ch05_cycling_road', { stageProgress: { dialogueIdx: 100, trainerIdx: 8 }, completedStages: [...before('ch05_cycling_road'), 'ch05_cycling_road'] });
   expect(gate(above, GROUND)).toMatchObject({ unlocked: true, isStoryNext: true });
@@ -114,7 +125,8 @@ for (const [name, viewport] of [['pc', { width: 1200, height: 900 }], ['phone', 
     await page.setViewportSize(viewport);
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await boot(page, save(GROUND));
+    const rs = save(GROUND);
+    await boot(page, rs);
     const line = page.locator('.pk-dialogue-text');
     const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
     const cave = page.locator(`[data-pk-gate="${CAVE}"]`);
@@ -140,8 +152,18 @@ for (const [name, viewport] of [['pc', { width: 1200, height: 900 }], ['phone', 
     expect(s.x >= p.x && s.x + s.width <= p.x + p.width && s.width >= 44 && s.height >= 44).toBe(true);
     await shade.click();
     await expect(line).toContainText('「미혹의동굴」을 찾았다!');
-    await expect(cave).toBeEnabled();
     expect((await region()).foundPlaces).toEqual([CAVE]);
+    // The trainers of the road come first; the picture says so, too.
+    await expect(cave).toBeDisabled();
+    await page.getByRole('button', { name: '미혹의동굴로 들어가기' }).click();
+    await expect(page.locator('body')).toContainText(LOCK);
+    expect((await region()).stageId).toBe(GROUND);
+    await page.evaluate(async (over) => {
+      const s = window.__pkDebug.getState();
+      Object.assign(s.regions.sinnoh, over);
+      await window.__pkDebug.setState(s);
+    }, { completedStages: [...rs.completedStages, GROUND], stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100, rewardClaimed: true } });
+    await expect(cave).toBeEnabled();
     await page.getByRole('button', { name: '미혹의동굴로 들어가기' }).click();
     await expect.poll(async () => (await region()).stageId).toBe(CAVE);
     expect(errors).toEqual([]);

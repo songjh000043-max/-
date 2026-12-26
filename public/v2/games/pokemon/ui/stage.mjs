@@ -285,6 +285,11 @@ export function createStageUI(host, callbacks = {}) {
   const regionPill = el('span', { class: 'pk-region-pill' }, [regionOf().nameKo]);
   const locationEl = el('strong', { class: 'pk-location' }, ['']);
   const headerLeft = el('div', { class: 'pk-header-left' }, [regionPill, locationEl]);
+  /** `영원시티 · 갤럭시단 영원빌딩`: in the one header row of a phone the town gives way to the place in it. */
+  const setPlace = (text = '') => {
+    const at = text.lastIndexOf(' · ') + 3;
+    locationEl.replaceChildren(...(at > 3 ? [el('span', { class: 'pk-location-town' }, [text.slice(0, at)]), text.slice(at)] : [text]));
+  };
 
   const pointsBtn = el('button', {
     type: 'button',
@@ -559,9 +564,12 @@ export function createStageUI(host, callbacks = {}) {
   let advanceHintWanted = false;
   let scenePending = false; // a scene cut is covering the stage; the next line is not on screen yet
 
+  // `「타운맵」을`: a line may break behind a closing bracket, which leaves the particle alone on the next one. The joint
+  // (`.pk-joint`, a word joiner) holds them together and is no part of the text itself.
+  const joined = (text) => (text ? text.replace(/([」』)])(?=[가-힣])/g, '$1\u0001').split('\u0001').flatMap((part, i) => (i ? [el('i', { class: 'pk-joint' }), part] : [part])) : []);
   function setTyped(shown, rest) {
-    typedSpan.textContent = shown;
-    untypedSpan.textContent = rest;
+    typedSpan.replaceChildren(...joined(shown));
+    untypedSpan.replaceChildren(...(/[」』)]$/.test(shown) && /^[가-힣]/.test(rest) ? [el('i', { class: 'pk-joint' })] : []), ...joined(rest));
   }
 
   function syncAdvanceHint() {
@@ -1741,7 +1749,7 @@ export function createStageUI(host, callbacks = {}) {
       regionPill.textContent = info.regionName || regionOf().nameKo;
     }
     if (info.locationKo !== undefined) {
-      locationEl.textContent = info.locationKo || '';
+      setPlace(info.locationKo || '');
     }
     if (info.points !== undefined) {
       const p = Math.max(0, Math.floor(Number(info.points) || 0));
@@ -2198,7 +2206,7 @@ export function createStageUI(host, callbacks = {}) {
     }
     townLayer.hidden = false;
 
-    if (locationKo !== undefined) locationEl.textContent = locationKo || '';
+    if (locationKo !== undefined) setPlace(locationKo || '');
     if (message !== undefined) setDialogue(message || '', { instant: true });
     else syncAdvanceHint();
   }

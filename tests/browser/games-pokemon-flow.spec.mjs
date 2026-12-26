@@ -299,13 +299,20 @@ test('패배: 어두운 화면에서 한 줄씩, 마지막에 쉬는 곳', async
   expect(errors).toEqual([]);
 });
 
-test('모험하기: 이야기 트레이너를 다 이긴 뒤에야 곁 트레이너가 나오고, 단추가 몇 명 남았는지 말한다', async ({ page }) => {
-  await open(page);
+test('모험하기: 이겨야 할 트레이너가 모두 몇 명 남았는지 단추가 말한다', async ({ page }) => {
+  const at = 'ch05_route_206_207';
+  await open(page, { at, rs: { stageProgress: { dialogueIdx: 999, afterDialogueIdx: 0, trainerIdx: 0, wildWins: 0, wildSteps: 9, rivalDone: true, scenes: { rival: 99, rivalWon: 99 } } } });
   const go = page.locator('.pk-ctrl-road [data-pk-action="wild"]');
-  const total = await page.evaluate(() => window.__pkDebug.getDb().story.stages.find((s) => s.id === 'ch02_route_203').trainers.length);
+  const [total, own] = await page.evaluate(async (id) => {
+    const { mustCount } = await import('/v2/games/pokemon/engine/trainers.mjs');
+    const db = window.__pkDebug.getDb();
+    const road = db.story.stages.find((s) => s.id === id);
+    return [mustCount(db, null, road).total, road.trainers.length];
+  }, at);
+  expect(total).toBeGreaterThan(own);
   await expect(go).toContainText(`트레이너 ${total}명 남음`);
-  await page.evaluate(async (n) => { const s = window.__pkDebug.getState(); s.regions.sinnoh.stageProgress.trainerIdx = n; await window.__pkDebug.setState(s); }, total);
-  await expect(go).not.toContainText('남음');
+  await page.evaluate(async (n) => { const s = window.__pkDebug.getState(); s.regions.sinnoh.stageProgress.trainerIdx = n; await window.__pkDebug.setState(s); }, own);
+  await expect(go).toContainText(`트레이너 ${total - own}명 남음`);
 });
 
 test('야생 배틀의 글: 상대가 아니라 야생, 쓰러지면 군말 없이 길로', async ({ page }) => {

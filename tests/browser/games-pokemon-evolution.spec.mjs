@@ -142,3 +142,106 @@ test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async
   expect(saved.pokedexCaught).toContain('470');
   expect(saved.bag['rare-candy'] || 0).toBe(0);
 });
+
+/** The game alone on a page, its save kept in this browser: `page.reload()` + `boot()` is a refresh. */
+async function bootAlone(page, key, fast = true) {
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async ([key, fast]) => {
+    window.__pkFastAnim = fast;
+    document.body.replaceChildren();
+    const host = document.createElement('div');
+    host.className = 'game-host';
+    document.body.append(host);
+    const { mount } = await import('../main.mjs');
+    await mount(host, { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: { balance: () => 0 } });
+  }, [key, fast]);
+}
+const seedStone = (page) => page.evaluate(async () => {
+  const { createMon } = await import('../engine/pokemon.mjs');
+  const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb();
+  save.currentRegion = 'sinnoh';
+  // Scyther + Metal Coat: four moves, so the evolution asks about a new one.
+  Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch04_eterna_forest', bag: { 'metal-coat': 2, 'fire-stone': 2 }, party: [
+    createMon(db, '123', 30, { moves: ['quick-attack', 'leer', 'focus-energy', 'pursuit'] }), createMon(db, '133', 20, { moves: ['growl'] })] });
+  await debug.setState(save);
+  debug.openMenu('bag');
+});
+const useStone = async (page, slug, idx) => {
+  await page.locator(`[data-pk-bag-peek="item:${slug}"]`).click();
+  await page.locator('[data-pk-bag-act="use"]').click();
+  // Two taps in one frame: the second must find nothing to press. What the scene opened with is read in that frame too,
+  // for on a slow machine the short scene may be over before the next look.
+  return page.locator('.pk-target-card').nth(idx).evaluate((n) => {
+    n.click(); n.click();
+    const scene = document.querySelector('[data-pk-modal="evolution"]');
+    return { text: scene?.textContent, buttons: [...scene?.querySelectorAll('button') || []].filter((b) => getComputedStyle(b).visibility !== 'hidden').length };
+  });
+};
+const savedRegion = (page, key) => page.evaluate(async (key) => {
+  const { loadSave } = await import('../engine/state.mjs');
+  return (await loadSave({ store: { key: `dc-game:pokemon:${key}` } })).regions.sinnoh;
+}, key);
+
+test('도구 진화도 같은 장면을 거친다: 취소 없음, 도구 하나만, 진화 뒤 기술 물음까지', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 706 });
+  await bootAlone(page, 'evo-item');
+  await seedStone(page);
+  const opened = await useStone(page, 'metal-coat', 0);
+  expect(opened.text).toContain('스라크의 상태가');
+  expect(opened.buttons).toBe(0); // nothing to cancel with
+  const scene = page.locator('[data-pk-modal="evolution"]');
+  await page.keyboard.press('Escape');
+  await expect(scene).toContainText('핫삼으로 진화했다!');
+  await scene.locator('[data-pk-evo="confirm"]').click();
+  await expect(page.locator('[data-pk-modal="move-learn"]')).toBeVisible();
+  const rs = await savedRegion(page, 'evo-item');
+  expect(rs.party[0].key).toBe('212');
+  expect(rs.bag['metal-coat']).toBe(1);
+  expect(rs.pokedexCaught).toContain('212');
+});
+
+test('도구 진화 장면 도중 새로고침해도 진화와 도구가 맞는다', async ({ page }) => {
+  await bootAlone(page, 'evo-reload', false);
+  await seedStone(page);
+  await useStone(page, 'fire-stone', 1);
+  await expect(page.locator('[data-pk-modal="evolution"] .pk-evo-stage')).toHaveAttribute('data-phase', /glow|morph/);
+  await page.reload();
+  await bootAlone(page, 'evo-reload');
+  const rs = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  expect(rs.party.map((m) => m.key)).toEqual(['123', '136']);
+  expect(rs.bag['fire-stone']).toBe(1);
+  await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+});
+
+test('스피드 모드로 지나간 진화도 끝난 뒤 같은 장면을 보여 주고 저절로 닫힌다', async ({ page }) => {
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.replaceChildren();
+    const host = document.createElement('div');
+    host.className = 'game-host';
+    document.body.append(host);
+    const { mount } = await import('../main.mjs');
+    let left = 0;
+    await mount(host, { store: { key: 'dc-game:pokemon:evo-speed', set() {} }, points: {
+      balance: () => left, spend: (n) => (left >= n ? ((left -= n), true) : false), onChange: (f) => { window.__earn = (n) => { left += n; f(left); }; return () => {}; },
+    } });
+    const { createMon, expForLevel } = await import('../engine/pokemon.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb();
+    save.currentRegion = 'sinnoh';
+    save.speedMode = true;
+    const mon = createMon(db, '387', 17, { moves: ['tackle', 'razor-leaf'] }); // one point short of 18 = Grotle
+    mon.exp = expForLevel(db.pokedex.species['387'].growthRate, 18, db.rules) - 1;
+    const ids = db.story.stages.map((s) => s.id);
+    Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch03_route_204', completedStages: ids.slice(0, ids.indexOf('ch03_route_204')),
+      stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, party: [mon] });
+    await debug.setState(save);
+    window.__earn(12);
+  });
+  const scene = page.locator('[data-pk-modal="evolution"]');
+  await expect(scene).toContainText('수풀부기로 진화했다!');
+  await expect(scene).toHaveCount(0); // nobody taps
+  expect(await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.party[0].key)).toBe('388');
+});

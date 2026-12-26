@@ -8,7 +8,7 @@ import { countFinds, inReach } from '../../public/v2/games/pokemon/engine/finds.
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { regionOf, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { canStartLeague, dailyBoss, dailyBossOptions, leagueOptions, leagueRoom, recordDailyWin, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
+import { canStartLeague, dailyBoss, dailyBossOptions, leagueOptions, leagueRoom, meetOptions, recordDailyWin, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import { gameData, openGame, patchState, readState } from './games-kit.mjs';
 
@@ -33,9 +33,10 @@ const DONE = { dialogueIdx: 999, afterDialogueIdx: 999, trainerIdx: 999, bossDon
 function step(rs, cover, log) {
   const summary = story.getStageProgressSummary(db, rs);
   const { phase, stage } = summary;
-  // A road before its part of the story: half of the walks fight their way along it early, the others just pass.
+  // A road before its part of the story: half of the walks look around there, the others go on as soon as its trainers let them.
   if (cover === '249' && stage.storyAfter && !rs.completedStages.includes(stage.id) && story.isWayThrough(db, rs, stage)) {
-    return story.travelThroughGate(db, world, rs, story.nextStoryHop(db, world, rs).gate.to);
+    const { gate } = story.nextStoryHop(db, world, rs);
+    if (gate.unlocked) return story.travelThroughGate(db, world, rs, gate.to);
   }
   if (phase === 'dialogue' || phase === 'afterDialogue') {
     const line = summary.lines[summary.current];
@@ -82,7 +83,12 @@ function step(rs, cover, log) {
   const base = { regionState: rs, stageId: stage.id };
   let battle = null;
   if (phase === 'wild') battle = createBattle(db, { ...base, kind: 'wild', wildMon: story.findWild(db, stage, rs, { roamers: false }).mon });
-  if (phase === 'trainer') battle = createBattle(db, { ...base, ...story.trainerScene(stage, stage.trainers[summary.trainerIdx]), kind: 'trainer', enemyTrainer: stage.trainers[summary.trainerIdx], trainerIdx: summary.trainerIdx });
+  const street = phase === 'town' && summary.must.rest[0]; // whoever waits in the streets of a town
+  if (phase === 'trainer' || street) {
+    const opts = street ? meetOptions(db, rs, street.trainer, street.place) : story.getTrainerBattle(db, rs, summary);
+    battle = createBattle(db, { regionState: rs, ...opts, trainerIdx: summary.trainerIdx });
+    if (opts.meet) battle.meet = opts.meet;
+  }
   if (phase === 'boss') battle = createBattle(db, { ...base, ...story.getBossBattle(rs, summary) });
   if (phase === 'wildBoss') battle = createBattle(db, { ...base, kind: 'wildBoss', wildMon: story.makeWildBoss(db, stage), catchable: true });
   if (battle) {
@@ -124,13 +130,13 @@ for (const [starter, nameKo] of [['152', '치코리타'], ['155', '브케인'], 
   for (const cover of ['250', '249']) {
     test(`완주: ${nameKo} × ${cover === '250' ? '무지갯빛날개' : '은빛날개'}, 첫 줄부터 레드와 비주기까지`, () => {
       test.setTimeout(180000);
-      const rs = createEmptyRegionState('johto');
+      const rs = { ...createEmptyRegionState('johto'), storyRev: db.region.storyRev };
       Object.assign(rs, { started: true, stageId: db.region.startStageId });
       const log = { starter, battles: 0, partner: 0 };
       const order = [];
       playUntil(rs, cover, log, 'jpg_red', order);
       const walked = order.filter((id) => chain.includes(id));
-      const early = (list) => (cover === '249' ? list : list.filter((id) => id !== 'jh02_route_30'));
+      const early = (list) => list.filter((id) => id !== 'jh02_route_30'); // its trainers stand before Mr. Pokémon's house
       expect(walked.length).toBe(chain.length);
       expect(early(walked)).toEqual(early(chain));
       expect([rs.starterKey, rs.johto.cover, rs.badges.length, rs.hms.length, rs.championCleared, rs.hallOfFame.length]).toEqual([starter, cover, 8, 8, true, 2]);
@@ -142,6 +148,12 @@ for (const [starter, nameKo] of [['152', '치코리타'], ['155', '브케인'], 
         const open = story.getLegendLeads(db, world, rs).filter((l) => l.state === 'open' && !['jh10_cover_legend', 'jpg_silver_league'].includes(l.stageId));
         expect(open.length, '열린 소문').toBeGreaterThan(0);
         expect(story.travelToLead(db, world, rs, open[0].stageId).ok, open[0].stageId).toBe(true);
+        if (rs.stageId !== open[0].stageId) {
+          // The legend waits at the end of a place that has not been walked yet.
+          expect(open[0].stageId).toBe('jpg_second_legend');
+          playUntil(rs, cover, log, rs.stageId, order);
+          expect(story.travelThroughGate(db, world, rs, open[0].stageId).ok).toBe(true);
+        }
         playUntil(rs, cover, log, open[0].stageId, order);
       }
       expect(rs.completedStages).toContain('jpg_giovanni');
@@ -246,7 +258,15 @@ test('놓친 표지 전설: 전당 등록 뒤 소문으로 돌아와 잡을 때�
     expect(lead()).toBeUndefined();
     Object.assign(rs, { championCleared: true, completedStages: chain.slice(0, chain.indexOf('jpg_home') + 1) });
     expect(lead().state, name).toBe('open');
-    expect(story.travelToLead(db, world, rs, 'jh10_cover_legend').ok).toBe(true);
+    // First to the place it is told at, and up from there; once that is walked, straight to the scene.
+    const [place, mapId] = cover === '250' ? ['jrt_bell_tower', 'BELL_TOWER'] : ['jrt_whirl_islands', 'WHIRL_ISLANDS'];
+    expect([lead().mapId, story.travelToLead(db, world, rs, 'jh10_cover_legend')], name).toMatchObject([mapId, { ok: true, to: place }]);
+    const spot = () => story.getStageGates(db, world, rs).find((g) => g.to === 'jh10_cover_legend');
+    expect([spot().lead, spot().unlocked, spot().lockReasonKo], name).toEqual([true, false, expect.stringMatching(/가면 열려요$/)]);
+    rs.completedStages.push(place);
+    expect(spot().unlocked, name).toBe(true);
+    Object.assign(rs, { stageId: 'jh11_route_27', stageProgress: { ...DONE } });
+    expect(story.travelToLead(db, world, rs, 'jh10_cover_legend')).toMatchObject({ ok: true, to: 'jh10_cover_legend' });
     const now = () => story.getStageProgressSummary(db, rs);
     expect([now().phase, now().labelKo]).toEqual(['wildBoss', name]);
     const fight = (outcome) => {
@@ -273,12 +293,10 @@ test('32번도로 도구와 아저씨: 도로에서 만나고, 풀베기는 배�
     expect([behindTree(), near()]).toEqual(['', true]);
     rs.hms = [];
     expect([behindTree(), near()]).toEqual(['풀베기가 있으면 닿을 수 있어요', false]);
-    // The man in the well asks for Surf the same way.
+    // The man in the well asks for two of them the same way.
     const well = world.people.find((p) => p.id === 'well_kings_rock');
-    Object.assign(rs, { hms: ['surf'] });
-    expect(personState(rs, well)).toBe('wait');
-    rs.badges = db.rules.badges.slice(0, 4).map((b) => b.id);
-    expect(personState(rs, well)).toBe('new');
+    const asks = (hms, badges) => { Object.assign(rs, { hms, badges: db.rules.badges.slice(0, badges).map((b) => b.id) }); return personState(rs, well); };
+    expect([asks(['surf'], 8), asks(['strength'], 8), asks(['strength', 'surf'], 2), asks(['strength', 'surf'], 8)]).toEqual(['wait', 'wait', 'wait', 'new']);
   } finally { useRegion(null); }
 });
 

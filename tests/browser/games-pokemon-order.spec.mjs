@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
+import { recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { gameData } from './games-kit.mjs';
@@ -32,6 +33,7 @@ function openRegion(id) {
       if (now.phase === 'visit') { story.enterVisit(db, rs); continue; }
       const choices = now.lines?.[now.current]?.choices?.filter((c) => !c.back && !c.retry);
       if (choices) story.settleChoice(db, rs, choices.find((c) => c.set?.value === cover) || choices.find((c) => !c.set));
+      if (now.phase === 'town') now.must.rest.forEach(({ trainer }) => recordTrainerWin(rs, trainer)); // those in the streets
       const res = story.advanceStage(db, rs, null, { world });
       if (!res.ok) throw new Error(`멈춤: ${at} ${now.phase} ${res.reason}`);
     }
@@ -40,7 +42,7 @@ function openRegion(id) {
   function follow(rs, goal, cover = '250') {
     for (let i = 0; i < 1500 && !rs.completedStages.includes(goal); i += 1) {
       const road = ['trainer', 'wild'].includes(story.getStageProgressSummary(db, rs).phase) && story.isWayThrough(db, rs, stage(rs.stageId));
-      if (!road) finish(rs, cover);
+      if (!road || !story.nextStoryHop(db, world, rs)?.gate.unlocked) finish(rs, cover); // a road lets nobody on before its trainers are beaten
       if (rs.completedStages.includes(goal)) break;
       if (!road && !rs.completedStages.includes(rs.stageId)) continue; // the League leads on by itself
       const hop = story.nextStoryHop(db, world, rs);
@@ -204,4 +206,34 @@ test('whoever loses in the League finds the door back to the very room, in both 
       expect(rs.completedStages, room).toContain(room);
     }
   }
+});
+
+test('안내 문장은 장소 이름을 한 번만 말한다: `○○에서 ○○를 둘러보고`가 없다', () => {
+  for (const region of [sinnoh, johto]) {
+    const { db, stage, guide } = region;
+    const ids = db.story.stages.map((s) => s.id);
+    const names = [...new Set(db.story.stages.flatMap((s) => [s.locationKo, s.nameKo]).filter(Boolean).flatMap((n) => n.split(' · ')))]
+      .filter((n) => n.length > 2).sort((a, b) => b.length - a.length);
+    const said = new Set();
+    for (const [i, id] of ids.entries()) {
+      for (const [n, stageProgress] of [{}, { dialogueIdx: 999 }, { ...HUB, afterDialogueIdx: 0 }, HUB].entries()) {
+        const rs = Object.assign(createEmptyRegionState(db.region.id), { started: true, starterKey: db.region.starterIds[0], stageId: id, party: [createMon(db, db.region.starterIds[0], 60)],
+          completedStages: ids.slice(0, n < 3 ? i : i + 1), badges: db.rules.badges.map((b) => b.id) });
+        Object.assign(rs.stageProgress, stageProgress);
+        if (stage(id)) said.add(guide(rs));
+      }
+    }
+    expect(said.size).toBeGreaterThan(200);
+    const twice = [...said].filter((text) => {
+      let rest = text;
+      return names.some((name) => { const parts = rest.split(name); rest = parts.join('#'); return parts.length > 2; });
+    });
+    expect(twice, db.region.id).toEqual([]);
+  }
+});
+
+test('쪽수는 이 저장이 듣는 줄만 센다', () => {
+  const lines = [{ text: '가' }, { text: '나', when: { path: 'cover', equals: '250' } }, { text: '다', when: { path: 'cover', equals: '249' } }, { text: '라' }];
+  expect([0, 2, 3].map((i) => story.pageOf(lines, i, { cover: '249' }))).toEqual([[1, 3], [2, 3], [3, 3]]);
+  expect(story.pageOf(lines, 1, { cover: '250' })).toEqual([2, 3]);
 });

@@ -36,7 +36,7 @@ import {
   STAT_FULL_KO,
   STAT_META,
 } from './menu_kit.mjs';
-import { askHeldSwap, createPtModal, openPtMenu, ptButton, ptCategory, ptHead, ptRound, ptSay, ptType } from './pt_kit.mjs';
+import { askHeldSwap, createPtModal, openPtMenu, ptButton, ptCategory, ptFacts, ptHead, ptRound, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
 
 
@@ -510,7 +510,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       el('span', { className: 'pk-bagx-pad' }, [info.icon]),
       el('div', { className: 'pk-bagx-detail-body pk-pt-scroll' }, [
         el('div', { className: 'pk-bagx-detail-head' }, [el('strong', { text: info.title }), ...(info.badges || [])]),
-        info.meta?.length ? el('span', { className: 'pk-bagx-detail-meta', text: info.meta.filter(Boolean).join(' · ') }) : null,
+        info.meta?.length ? el('span', { className: 'pk-bagx-detail-meta' }, ptFacts(info.meta.filter(Boolean).join(' · '))) : null,
         info.text ? el('span', { className: 'pk-bagx-detail-text', text: info.text }) : null,
         info.note ? el('span', { className: 'pk-bagx-detail-note', text: info.note }) : null,
       ].filter(Boolean)),

@@ -63,10 +63,10 @@ ${R} .pk-win-move-num b { color: #283038; font-variant-numeric: tabular-nums; }
 ${R} .pk-win-move-desc { font-size: 13px; line-height: 1.45; word-break: keep-all; }
 
 /* Evolution */
-${R} .pk-evo-stage { --pk-evo-step: 300ms; position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; box-sizing: border-box; border: 2px solid #292929; background: linear-gradient(#6fbdf0 0 34%, #8fd0f6 34% 67%, #b8e4fb 67%); isolation: isolate; }
+${R} .pk-evo-stage { --pk-evo-step: 300ms; position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 52vh; overflow: hidden; box-sizing: border-box; border: 2px solid #292929; background: linear-gradient(#6fbdf0 0 34%, #8fd0f6 34% 67%, #b8e4fb 67%); isolation: isolate; }
 ${R} .pk-evo-rays { position: absolute; left: 50%; top: 50%; width: 190%; aspect-ratio: 1; margin: -95% 0 0 -95%; background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.42) 0deg 8deg, rgba(255, 255, 255, 0) 8deg 22.5deg); animation: pk-evo-spin 18s linear infinite; }
 ${R} .pk-evo-star { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #fff; transform: rotate(45deg); opacity: 0.25; animation: pk-evo-twinkle 1.9s ease-in-out infinite; }
-${R} .pk-evo-mon { position: absolute; left: 50%; top: 52%; margin: -80px 0 0 -80px; transform: scale(1); transform-origin: 50% 60%; opacity: 1; transition: transform var(--pk-evo-step) ease-in-out, opacity var(--pk-evo-step) ease-in-out, filter 380ms ease; will-change: transform, opacity; }
+${R} .pk-evo-mon { position: absolute; left: 50%; top: 52%; margin: -96px 0 0 -96px; transform: scale(1); transform-origin: 50% 60%; opacity: 1; transition: transform var(--pk-evo-step) ease-in-out, opacity var(--pk-evo-step) ease-in-out, filter 380ms ease; will-change: transform, opacity; }
 ${R} .pk-evo-stage[data-show="from"] .pk-evo-to,
 ${R} .pk-evo-stage[data-show="to"] .pk-evo-from { opacity: 0; transform: scale(0.46); }
 ${R} .pk-evo-stage:is([data-phase="glow"], [data-phase="morph"], [data-phase="flash"]) .pk-evo-mon { filter: brightness(0) invert(1) drop-shadow(0 0 6px rgba(255, 255, 255, 0.9)); }

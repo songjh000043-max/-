@@ -230,7 +230,7 @@ export const PT_BAG_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-bagx-detail-body { display: grid; align-content: safe center; gap: 3px; min-width: 0; max-height: 90px; overflow-x: hidden; overflow-y: auto; }
 .game-host[data-game="pokemon"] .pk-bagx-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 17px; line-height: 1.3; }
 .game-host[data-game="pokemon"] .pk-bagx-detail-meta { color: #505870; font-size: 13px; line-height: 1.35; }
-.game-host[data-game="pokemon"] .pk-bagx-detail-text { font-size: 15px; font-weight: 600; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.game-host[data-game="pokemon"] .pk-bagx-detail-text { font-size: 15px; font-weight: 600; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
 .game-host[data-game="pokemon"] .pk-bagx-detail-note { color: #505870; font-size: 13px; line-height: 1.35; word-break: keep-all; }
 
 /* Low windows: the art at 2x, the board takes what is left */

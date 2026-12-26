@@ -252,14 +252,16 @@ export function renderEvolutionChoice(db, mon, candidates, onChoose, onCancel) {
  * DS (Gen 4) style evolution scene: sky-blue radial light stage, white glowing silhouettes that
  * swap faster and faster, a white flash, then the evolved Pokémon.
  * `onConfirm` applies the evolution (after the scene); `onCancel` stops it while it is still playing.
+ * `applied`: it is already done and saved (an item, a speed run) and `mon` is how it looked before, so nothing here
+ * can stop it: no cancel, no ×. `autoMs`: closes by itself that long after the end (nobody may be there to tap).
  */
-export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {}) {
+export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel, applied = false, autoMs = 0 } = {}) {
   const toName = getSpecies(db, toKey)?.nameKo || String(toKey);
   const displayName = monName(db, mon);
 
-  const fromImg = monSprite(db, mon, 'front', 160);
+  const fromImg = monSprite(db, mon, 'front', 192);
   fromImg.classList.add('pk-evo-mon', 'pk-evo-from');
-  const toImg = monSprite(db, { ...mon, key: toKey }, 'front', 160);
+  const toImg = monSprite(db, { ...mon, key: toKey }, 'front', 192);
   toImg.classList.add('pk-evo-mon', 'pk-evo-to');
 
   const stars = [[12, 22], [27, 70], [40, 14], [63, 80], [76, 24], [88, 62], [52, 90], [8, 52]].map(([x, y], idx) =>
@@ -286,7 +288,7 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {
   const later = (ms, fn) => {
     const id = setTimeout(() => {
       timers.delete(id);
-      if (settled || !backdrop.isConnected) return;
+      if (settled || (!applied && !backdrop.isConnected)) return;
       fn();
     }, ms);
     timers.add(id);
@@ -304,7 +306,9 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {
     onConfirm?.();
   };
 
-  const actionBtn = ptRound('진화 취소', { dataset: { pkEvo: 'cancel' }, onClick: () => (done ? confirm() : cancel()) });
+  const actionBtn = ptRound(applied ? '확인' : '진화 취소', { dataset: { pkEvo: applied ? 'wait' : 'cancel' }, onClick: () => (done ? confirm() : cancel()) });
+  // Its place is kept, so the scene does not jump when the button comes.
+  if (applied) actionBtn.style.visibility = 'hidden';
 
   function finish() {
     done = true;
@@ -313,6 +317,8 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {
     msgEl.textContent = `축하합니다! ${withJosa(displayName, '은', '는')} ${withJosa(toName, '으로', '로')} 진화했다!`;
     actionBtn.textContent = '확인';
     actionBtn.dataset.pkEvo = 'confirm';
+    actionBtn.style.visibility = '';
+    if (autoMs) later(autoMs, () => { if (backdrop.isConnected) confirm(); });
   }
 
   function pulse(idx) {
@@ -344,7 +350,7 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel } = {
     title: '진화',
     subtitle: displayName,
     size: 'pk-modal-sm',
-    allowClose: true,
+    allowClose: !applied,
     // Once the scene has finished the Pokémon has visibly evolved: closing then confirms it.
     onClose: () => (done ? confirm() : cancel()),
     bodyChildren: [stageEl, winSay(null, [msgEl])],

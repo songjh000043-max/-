@@ -238,6 +238,11 @@ export function ptType(db, type) {
 
 const CATEGORY_NAME = { physical: '물리', special: '특수', status: '변화' };
 
+/** `a · b · c`: each fact stays in one piece (`PP 10` never splits), a line breaks only between them. */
+export function ptFacts(text) {
+  return String(text || '').split(' · ').flatMap((fact, i, all) => [i ? ' ' : null, el('span', { style: { display: 'inline-block' }, text: i < all.length - 1 ? `${fact} ·` : fact })]);
+}
+
 /** Small 물리 / 특수 / 변화 badge of a move. */
 export function ptCategory(category) {
   const name = CATEGORY_NAME[category];

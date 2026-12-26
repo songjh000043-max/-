@@ -2,7 +2,7 @@
 // its detail window, and the party choice. Styles: pt_fac_style.mjs.
 
 import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, qtyPicker } from './menu_kit.mjs';
-import { createPtModal, ptButton, ptMenu, ptSay } from './pt_kit.mjs';
+import { createPtModal, ptButton, ptFacts, ptMenu, ptSay } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
 
 /** `createPtModal` on the slate floor of the facilities. `cls` adds the screen's own class to the panel. */
@@ -177,7 +177,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     const width = detailEl.querySelector('.pk-shopx-about')?.clientWidth;
     if (!width || (fitted?.rows === rows && fitted.width === width)) return;
     fitted = { rows, width };
-    const ruler = el('div', { className: 'pk-shopx-ruler', 'aria-hidden': 'true', style: { width: `${width}px` } }, rows.map((entry) => aboutOf(entry, el('span', { className: 'pk-shopx-meta', text: metaKo(entry) }))));
+    const ruler = el('div', { className: 'pk-shopx-ruler', 'aria-hidden': 'true', style: { width: `${width}px` } }, rows.map((entry) => aboutOf(entry, el('span', { className: 'pk-shopx-meta' }, ptFacts(metaKo(entry))))));
     detailEl.append(ruler);
     const room = Math.max(0, ...[...ruler.children].map((n) => n.offsetHeight));
     ruler.remove();
@@ -226,7 +226,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
   const metaKo = (entry) => [`${sell ? '파는 값' : '값'} ${price(entry.unit)}`, `가진 수 ${entry.count()}`, entry.meta?.()].filter(Boolean).join(' · ');
 
   function paintMeta(entry) {
-    if (entry.metaEl) entry.metaEl.textContent = metaKo(entry);
+    entry.metaEl?.replaceChildren(...ptFacts(metaKo(entry)).filter(Boolean));
   }
 
   /** Takes over rows drawn by someone else (a searched list): keeps the chosen one when it is still listed. */

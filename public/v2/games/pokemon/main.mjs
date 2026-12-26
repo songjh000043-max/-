@@ -54,7 +54,6 @@ import {
   formatStoryText,
   getAskDefault,
   getBossBattle,
-  trainerScene,
   getMartStock,
   getTownMints,
   getOwnedRepels,
@@ -67,13 +66,13 @@ import {
   isPlaceFound,
   getWaysOut,
   getStageNextAction,
-  getStageProgressSummary,
+  getStageProgressSummary, pageOf,
   flyHubStage,
   getStageRevisitSpeaker,
   inLeagueChallenge,
   getTownForStage,
   getTownStageForFly,
-  getTrainerDisplayName,
+  getTrainerBattle,
   healAtMom,
   momLine,
   pickStarter,
@@ -225,6 +224,7 @@ const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
 const DEV_HISTORY_MAX = 30;
 const SPEED_MAX_TURNS = 200;
 const SPEED_RETRY_MS = 250;
+const SPEED_EVO_MS = 1600; // an evolution of a speed run closes by itself: the next card's points must not wait for a tap
 const SPEED_ON_MSG = '스피드 모드를 켰어요. 이제 배틀은 결과만 보여 줘요.';
 /** Why speed mode stopped in front of the story: it goes on with the points it kept once the player did this. */
 const SPEED_STORY_HOLD = Object.freeze({
@@ -1008,6 +1008,18 @@ export async function mount(host, api) {
       );
       return;
     }
+    // Already evolved and saved (an item, a speed run): the same scene only shows it.
+    if (task.kind === 'evolved') {
+      openModal(renderEvolutionModal(db, task.mon, task.toKey, {
+        applied: true,
+        autoMs: task.autoMs,
+        onConfirm: () => {
+          closeModal();
+          processPostBattleQueue(onDone);
+        },
+      }));
+      return;
+    }
     if (task.kind === 'evo') {
       const candidates = getLevelUpEvolutionCandidates(db, current, task.context);
       if (!candidates.length) return processPostBattleQueue(onDone);
@@ -1230,7 +1242,7 @@ export async function mount(host, api) {
       // under the text, and walking away keeps the dialogue index for the next visit.
       const roadGates = getWaysOut(db, world(), rs, devOn());
       const gateCtx = roadGates.length ? { gates: roadGates, onTravelGate: handleTravelGate } : {};
-      const progressText = `${dc.idx + 1} / ${dc.list.length}`;
+      const progressText = pageOf(dc.list, dc.idx, rs).join(' / ');
       const sceneCut = typeof dc.line?.sceneCut === 'string' ? formatStoryText(dc.line.sceneCut, rs, db) : '';
 
       if (dc.reply) {
@@ -1358,13 +1370,12 @@ export async function mount(host, api) {
 
     if (summary.phase === 'wild' || summary.phase === 'trainer') {
       const nextAct = getStageNextAction(db, rs);
-      const trainerName = getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
-      const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
+      const { trainer = null } = summary;
       const text = trainer ? trainerLine(trainer)
         : `${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`;
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
-        nameKo: trainer ? (nextAct.trainer?.fullNameKo || trainerName) : stage.locationKo,
+        nameKo: trainer ? (nextAct.trainer?.fullNameKo || summary.labelKo) : stage.locationKo,
         text,
         instant,
       });
@@ -1590,7 +1601,7 @@ export async function mount(host, api) {
         ? '다시 겨루고 싶어 하는 트레이너가 기다리고 있어요!'
         : exploreHintKo(stage);
     } else {
-      text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
+      text = `${exploreHintKo(stage)}${summary.must.left ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
     if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
     else if (stage.scenery?.bridge) showBridge(stage, rs, text);
@@ -2221,25 +2232,19 @@ export async function mount(host, api) {
   }
 
   /** The trainer whose turn it is on this stage. */
-  async function meetStoryTrainer(rs, stage) {
-    const idx = rs.stageProgress?.trainerIdx || 0;
-    const tr = stage.trainers[idx];
+  async function meetStoryTrainer(rs, summary) {
+    const { stage, trainer: tr, trainerIdx } = summary;
     if (!tr) return;
-    rs.stageProgress.faced = idx;
+    if (trainerIdx != null) rs.stageProgress.faced = trainerIdx;
     // On a road nobody stood there before; in a gym the trainer is on the stage already.
     const road = onRoad(stage);
-    const scene = trainerScene(stage, tr);
-    if (road && !(await stepUp(tr, trainerLine(tr), scene))) return;
-    await startBattle({
-      kind: 'trainer',
-      enemyTrainer: tr,
-      ...scene,
-      stageId: stage.id,
-    }, null, null, road ? challengeKo(tr) : '');
+    const opts = getTrainerBattle(db, rs, summary);
+    if (road && !(await stepUp(tr, trainerLine(tr), opts))) return;
+    await startBattle(opts, null, null, road ? challengeKo(tr) : '');
   }
 
   /**
-   * `모험하기`: a wild Pokémon, the next trainer of the road or one of those beside it (`engine/adventure.mjs`).
+   * `모험하기`: a wild Pokémon, the next trainer who has to be beaten or one met by choice (`engine/adventure.mjs`).
    * `search`: a rival or a legend ahead can wait.
    */
   async function handleExplore({ search = false } = {}) {
@@ -2256,7 +2261,8 @@ export async function mount(host, api) {
 
     const next = nextMeeting({
       phase: search ? 'complete' : phase,
-      faced: phase === 'trainer' && rs.stageProgress?.faced === (rs.stageProgress?.trainerIdx || 0),
+      faced: phase === 'trainer' && rs.stageProgress?.faced === summary.trainerIdx,
+      beside: phase === 'trainer' && summary.trainerIdx == null,
       extras: onRoad(stage) || search ? trainers.waiting(rs) : [],
       hasWild: onRoad(stage) || search ? wildPool(stage).length > 0 : phase !== 'trainer',
       wildOff: wildBlocked(rs, stage),
@@ -2281,7 +2287,7 @@ export async function mount(host, api) {
         return;
       }
     }
-    await meetStoryTrainer(rs, stage);
+    await meetStoryTrainer(rs, getStageProgressSummary(db, rs));
   }
 
   async function useRepel(slug) {
@@ -2537,8 +2543,9 @@ export async function mount(host, api) {
           }
           battle = createBattle(db, { ...base, ...wildBattleOpts(found, stage.id) });
         } else if (summary.phase === 'trainer') {
-          const tr = stage.trainers?.[rs.stageProgress?.trainerIdx || 0];
-          if (tr) battle = createBattle(db, { ...base, ...trainerScene(stage, tr), kind: 'trainer', enemyTrainer: tr });
+          const opts = getTrainerBattle(db, rs, summary);
+          battle = createBattle(db, { ...base, ...opts });
+          if (opts.meet) battle.meet = opts.meet;
         } else if (summary.phase === 'boss') {
           const opts = getBossBattle(rs, summary);
           if (opts) battle = createBattle(db, { ...base, ...opts });
@@ -3174,7 +3181,20 @@ export async function mount(host, api) {
               features.find((f) => f.kind === 'radar')?.open();
               return;
             }
+            const before = clone(rs.party[monIdx ?? 0] ?? null);
             const res = useFieldItem(db, rs, slug, monIdx ?? 0, moveIdx ?? stat);
+            // An evolution item: the item and the change are saved together first, so the scene can be left at any moment.
+            // It takes the bag's place at once: a second tap finds nothing to press.
+            if (res.ok && res.evolution) {
+              rs.recentItem = slug;
+              pendingPostBattleQueue.push({ kind: 'evolved', mon: before, toKey: res.evolution.newKey },
+                ...res.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: before, moveSlug })));
+              const saved = persist();
+              updateHeader();
+              processPostBattleQueue(() => openMenu('bag'));
+              await saved;
+              return;
+            }
             toast(res.msg);
             if (res.ok) {
               rs.recentItem = slug;
@@ -3364,13 +3384,14 @@ export async function mount(host, api) {
     battleSubView = getRegionState().activeBattle?.forcedSwitch ? 'party' : 'root';
     if (!paused) renderCurrentView({ instant: true });
     if (result) showSpeedResult(result);
-    if (result?.evolutionChoices?.length) {
-      for (const { uid, context } of result.evolutionChoices) {
-        const mon = getRegionState().party.find(m => m.uid === uid);
-        if (mon) pendingPostBattleQueue.push({ kind: 'evo', mon, context });
-      }
-      processPostBattleQueue(() => renderCurrentView({ instant: true }));
+    for (const evo of result?.evolved || []) {
+      pendingPostBattleQueue.push({ kind: 'evolved', mon: evo.before, toKey: evo.toKey, autoMs: SPEED_EVO_MS });
     }
+    for (const { uid, context } of result?.evolutionChoices || []) {
+      const mon = getRegionState().party.find(m => m.uid === uid);
+      if (mon) pendingPostBattleQueue.push({ kind: 'evo', mon, context });
+    }
+    if (pendingPostBattleQueue.length) processPostBattleQueue(() => renderCurrentView({ instant: true }));
     scheduleSpeedRun(0);
   }
 

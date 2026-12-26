@@ -8,6 +8,7 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import * as P from '../../public/v2/games/pokemon/engine/people.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items'), rules: json('rules'), story: json('sinnoh_story') };
@@ -369,15 +370,16 @@ function playOn(rs, goal, name) {
   const fought = [];
   for (let i = 0; i < 900 && !rs.completedStages.includes(goal); i += 1) {
     const s = now(rs);
-    const through = rs.completedStages.includes(rs.stageId) || (story.isWayThrough(db, rs, s.stage) && s.phase !== 'dialogue');
+    const through = rs.completedStages.includes(rs.stageId) || (story.isWayThrough(db, rs, s.stage) && s.phase !== 'dialogue' && !s.must.left);
     if (through) {
       const next = story.getStageGates(db, w, rs).find((g) => g.isStoryNext);
       expect(next?.unlocked, `${name}: ${rs.stageId} → ${next?.to} ${next?.lockReasonKo}`).toBe(true);
       expect(story.travelThroughGate(db, w, rs, next.to).ok, name).toBe(true);
     } else if (s.phase === 'visit') story.enterVisit(db, rs);
     else if (!story.answerStoryAsk(db, rs, '').ok) {
-      if (s.phase === 'trainer') fought.push(s.stage.trainers[rs.stageProgress.trainerIdx].id);
-      expect(story.advanceStage(db, rs, null, { world: w }).ok, `${name}: ${rs.stageId} ${s.phase}`).toBe(true);
+      if (s.phase === 'trainer') fought.push(s.trainer.id);
+      if (s.phase === 'trainer' && s.trainerIdx == null) recordTrainerWin(rs, s.trainer);
+      else expect(story.advanceStage(db, rs, null, { world: w }).ok, `${name}: ${rs.stageId} ${s.phase}`).toBe(true);
     }
   }
   expect(rs.completedStages, name).toContain(goal);
@@ -467,7 +469,9 @@ test('옛 저장(rev 13): 212번도로에 서 있던 사람은 하던 데서 북
     const rs = normalizeRegionState(copy(raw));
     expect(rs.storyRev, name).toBe(STORY_REV);
     expect(copy(normalizeRegionState(copy(rs))), name).toEqual(copy(rs));
-    expect(story.getStageGates(db, w, rs).filter((g) => !g.unlocked), name).toEqual([]);
+    // Only a place not seen yet waits, and only for the trainers still standing there.
+    expect(story.getStageGates(db, w, rs).filter((g) => !g.unlocked && (story.isStageVisited(rs, g.to) || !mustCount(db, rs, stage(rs.stageId)).left)), name).toEqual([]);
+    expect(story.getStageGates(db, w, rs).some((g) => g.unlocked), name).toBe(true);
     expect([rs.money, rs.party.length, rs.collectedItems], name).toEqual([raw.money, 1, raw.collectedItems]);
     return rs;
   };

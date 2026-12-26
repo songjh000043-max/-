@@ -5,6 +5,7 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
+import { mustExtras } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
@@ -102,7 +103,8 @@ test('함께 걷는 사람: 배틀마다 말을 걸고 회복해 주며, 배틀 
       expect(story.skipCurrentDialogues(db, rs)).toMatchObject({ healed: true, healBy: nameKo });
       expect(rs.party[0].hp).toBe(rs.party[0].maxHp);
     }
-    expect(story.getWalkingPartner(stage, rs), stage.id).toBeNull();
+    // Whoever comes along to the last of the story's own stays for the others who have to be beaten.
+    expect(Boolean(story.getWalkingPartner(stage, rs)), stage.id).toBe(toTrainer === stage.trainers.length - 1 && now(rs).must.left > 0);
   }
 });
 
@@ -320,7 +322,9 @@ test('화면: 모미의 회복과 선물은 그 자리에서만 말하고, 숲�
   await walk('rt_route_205');
   // The parting gift, with its line still open on the way out.
   const last = story.getStage(db, FOREST).afterDialogues.length - 1;
-  await show(at(FOREST, { stageProgress: { dialogueIdx: 99, trainerIdx: 99, afterDialogueIdx: last } }));
+  // (The anglers between the forest and Eterna beaten already.)
+  const trainerWins = Object.fromEntries(mustExtras(story.getStage(db, 'rt_route_205_north')).map((t) => [t.id, 0]));
+  await show(at(FOREST, { trainerWins, stageProgress: { dialogueIdx: 99, trainerIdx: 99, afterDialogueIdx: last } }));
   await expect(async () => {
     if (!await line.isVisible()) await page.locator('.pk-dialogue').click({ timeout: 500 });
     await expect(line).toContainText('평온의방울', { timeout: 400 });

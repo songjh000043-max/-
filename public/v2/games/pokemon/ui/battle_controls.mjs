@@ -369,7 +369,7 @@ function sortFacilities(ctx, ids, { road = false } = {}) {
     else if (road && ON_THE_ROAD.includes(id)) out.road.push(e);
     else out[outdoorRank(id) >= 0 ? 'outdoors' : 'houses'].push(e);
   }
-  if (ctx.moreTrainers && !road) {
+  if (ctx.moreTrainers && !ctx.moreTrainers.must && !road) {
     out.outdoors.push({ label: '트레이너와 승부', note: `${ctx.moreTrainers.left}명`, data: { pkAction: 'more-trainers', pkMore: ctx.moreTrainers.left }, onClick: () => ctx.onMoreTrainers?.() });
   }
   const rank = (e) => (e.id ? outdoorRank(e.id) : OUTDOORS.length);
@@ -455,9 +455,16 @@ function renderTownControls(ctx) {
     data: { pkFacility: v.gym ? 'gym' : 'visit' }, onClick: v.action,
   }));
 
+  // Those in the streets who have to be beaten before the town lets the player go on.
+  const must = ctx.moreTrainers?.must ? hubButton({
+    label: '승부하기', note: `${ctx.moreTrainers.must}명 남음`, tip: '이곳의 트레이너를 모두 이겨야 앞으로 갈 수 있어요', primary: true,
+    data: { pkAction: 'more-trainers', pkMore: ctx.moreTrainers.must }, onClick: () => ctx.onMoreTrainers?.(),
+  }, state) : null;
+
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-town' }, [
     gates.length ? null : next,
     hubRow([
+      must,
       ...visits.map((e) => hubButton(e, state)),
       ...has.center.map((e) => hubButton(e, state)),
       hubGroup('마을 시설', has.houses, { ...state, id: 'houses' }),
@@ -558,15 +565,13 @@ export function itemChips(c, { label = '이 도로의 도구', recent = 0 } = {}
 function roadMainAction(ctx) {
   const na = ctx.nextAction && typeof ctx.nextAction === 'object' ? ctx.nextAction : null;
   if (na?.opensBattle === 'trainer') {
-    const idx = Math.max(0, Math.floor(Number(na.trainerIdx) || 0));
-    const total = Math.max(idx + 1, idx + Math.floor(Number(na.trainersLeft) || 0));
-    return { opens: 'trainer', label: '트레이너와 승부', sub: `${na.trainer?.nameKo || '트레이너'} · ${idx + 1}/${total}` };
+    return { opens: 'trainer', label: '트레이너와 승부', sub: `${na.trainer?.nameKo || '트레이너'} · ${na.trainerNo}/${na.trainerTotal}` };
   }
   return { opens: 'wild', label: '모험하기', sub: '' };
 }
 
-/** Those a player may meet but does not have to. */
-const moreKo = (n) => `트레이너 ${n}명 더 있음`;
+/** Whoever is left on a road that is over already, or those who are only there now and then. */
+const moreKo = ({ left, regular }) => (regular ? `트레이너 ${regular}명 남음` : `트레이너 ${left}명 더 있음`);
 
 /**
  * `모험하기`: wild Pokémon and trainers come out of the same button, with a spray on only the trainers. Its note counts those
@@ -577,7 +582,7 @@ function adventureAction(ctx) {
   const left = own || ctx.moreTrainers?.left || 0;
   const wildOff = ctx.noWild || (ctx.devMode && ctx.devNoWild) || ctx.repelRemaining > 0;
   if (ctx.noWild && !left) return null;
-  const who = own ? `트레이너 ${own}명 남음` : left ? moreKo(left) : '';
+  const who = own ? `트레이너 ${own}명 남음` : left ? moreKo(ctx.moreTrainers) : '';
   return {
     opens: ctx.nextAction?.opensBattle === 'trainer' ? 'trainer' : wildOff && left ? 'trainer' : 'wild',
     label: '모험하기',
@@ -616,7 +621,7 @@ function searchButton(ctx) {
   const closed = ctx.searchBlocked && !more;
   return hubButton({
     label: '모험하기',
-    note: more ? moreKo(more) : ctx.searchBlocked ? '' : ctx.searchNoteKo,
+    note: more ? moreKo(ctx.moreTrainers) : ctx.searchBlocked ? '' : ctx.searchNoteKo,
     lockKo: closed ? (ctx.devMode ? '야생 포켓몬 차단을 켜 두었어요' : '스프레이를 뿌려서 야생 포켓몬이 나오지 않아요') : '',
     tip: '승부는 나중에 해도 돼요',
     data: { pkAction: 'search' },
@@ -780,7 +785,7 @@ function renderBattleMoves(ctx) {
           ]),
           el('div', { class: 'pk-move-bottom' }, [
             ptCategory(m.category),
-            el('span', { class: 'pk-move-meta' }, [reasons[idx] ? '지금은 못 써요' : `PP ${pp}/${maxPp}`]),
+            el('span', { class: `pk-move-meta ${reasons[idx] ? 'is-why' : ''}`.trim() }, [reasons[idx] ? '지금은 못 써요' : `PP ${pp}/${maxPp}`]),
             eff
               ? el('span', {
                 class: `pk-eff-badge ${eff.cls}`,

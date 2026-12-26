@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { canUsePokemonCenter, getStage, getStageGates, getTownForStage, nextStoryHop, placeOf, travelThroughGate } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { gameData } from './games-kit.mjs';
 
 const world = gameData('johto_world');
@@ -19,13 +20,13 @@ const BASE = `http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon
 
 /* ------------------------------------------------------------------ graph */
 
-test('게이트: 135개와 이야기 자리 86개, 모두 있는 곳으로 이어지고 돌아오는 길이 있으며 고아가 없다', () => {
-  expect(ids.length).toBe(104);
+test('게이트: 143개와 이야기 자리 86개, 모두 있는 곳으로 이어지고 돌아오는 길이 있으며 고아가 없다', () => {
+  expect(ids.length).toBe(108);
   expect(Object.keys(world.stageToMapId).sort()).toEqual([...ids].sort());
   const known = new Set(ids);
   expect(edges.filter((g) => !known.has(g.from) || !known.has(g.to) || g.from === g.to)).toEqual([]);
   expect(new Set(edges.map((g) => `${g.from}>${g.to}`)).size).toBe(edges.length);
-  expect([edges.filter((g) => g.kind !== 'story').length, edges.filter((g) => g.kind === 'story').length]).toEqual([135, 86]);
+  expect([edges.filter((g) => g.kind !== 'story').length, edges.filter((g) => g.kind === 'story').length]).toEqual([143, 86]);
   // Down the ledges of Route 45 only (a scene ends in the place it is told in).
   const oneWay = edges.filter((g) => !world.gates[g.to]?.some((back) => back.to === g.from) && world.sceneOf[g.to] !== g.from);
   expect(oneWay.map((g) => [g.from, g.to, g.oneWay])).toEqual([['jrt_route_45', 'jrt_route_46', true]]);
@@ -93,6 +94,14 @@ function afterStages(n, cover) {
   }, 'johto');
 }
 
+/** Wins against everyone who stands in the way on: a place on the way is walked through, not past. */
+function beatAll(rs) {
+  for (const { trainer, extra } of mustCount(db, rs, getStage(db, rs.stageId, rs)).rest) {
+    if (extra) recordTrainerWin(rs, trainer);
+    else rs.stageProgress.trainerIdx = (rs.stageProgress.trainerIdx || 0) + 1;
+  }
+}
+
 for (const cover of ['250', '249']) {
   test(`이야기 79칸을 안내(다음 문)만 따라 끝까지 걸을 수 있다: 고른 깃털 ${cover}`, () => {
     expect(chain.length).toBe(79);
@@ -104,8 +113,11 @@ for (const cover of ['250', '249']) {
       const rs = afterStages(i + 1, cover);
       const path = [rs.stageId];
       while (rs.stageId !== next && path.length < 30) {
+        beatAll(rs);
         const hop = nextStoryHop(db, world, rs);
-        if (!hop || !travelThroughGate(db, world, rs, hop.gate.to).ok) break;
+        // The legend waits at the top of a tower or deep below the islands: the way there has to be walked.
+        if (hop?.gate.ownLock && getStage(db, rs.stageId).passage) rs.completedStages.push(rs.stageId);
+        else if (!hop || !travelThroughGate(db, world, rs, hop.gate.to).ok) break;
         path.push(rs.stageId);
       }
       if (rs.stageId !== next) stuck.push(`${next}: ${path.join(' > ')}`);
@@ -120,6 +132,11 @@ test('이야기 자리의 문은 제때만 있고, 고른 깃털에 따라 방�
   for (const [cover, here, other] of [['250', 'jrt_bell_tower', 'jrt_whirl_islands'], ['249', 'jrt_whirl_islands', 'jrt_bell_tower']]) {
     const rs = afterStages(until, cover);
     expect(to(rs, here), cover).toContain('jh10_cover_legend');
+    // Locked at the entrance, open once the place is walked.
+    const top = () => getStageGates(db, world, rs, here).find((g) => g.to === 'jh10_cover_legend');
+    expect([top().unlocked, top().lockReasonKo], cover).toEqual([false, expect.stringMatching(/가면 열려요$/)]);
+    rs.completedStages.push(here);
+    expect(top().unlocked, cover).toBe(true);
     expect(to(rs, other), cover).not.toContain('jh10_cover_legend');
     // Back out of the scene: to the very place it is told at.
     expect(to(rs, 'jh10_cover_legend')[0], cover).toBe(here);
@@ -174,7 +191,7 @@ for (const width of [1200, 390]) {
     await expect(page.locator('.pk-tmap-name')).toHaveText('도라지시티');
     // Every place that lies under a town can be reached from it.
     const hidden = map.terrain.filter((t) => map.places.some((p) => t.rect[0] >= p.rect[0] && t.rect[1] >= p.rect[1] && t.rect[0] + t.rect[2] <= p.rect[0] + p.rect[2] && t.rect[1] + t.rect[3] <= p.rect[1] + p.rect[3]));
-    expect(hidden.length).toBe(11);
+    expect(hidden.length).toBe(12);
     const found = [];
     for (const p of map.places) {
       await page.locator(`[data-pk-map-zone="${p.id}"]`).focus();
