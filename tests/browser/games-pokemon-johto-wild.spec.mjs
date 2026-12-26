@@ -130,12 +130,13 @@ test('엔진: 열린 자리마다 야생이 나오고, 대량발생하는 날에
 
 const lists = Object.entries(world.routeItems).flatMap(([place, e]) => ['field', 'hidden'].flatMap((kind) => e[kind].map((x) => ({ ...x, place, kind }))));
 
-test('도로 도구 337개: 도구·기술머신·장소·비전기술이 실제로 있고 id가 겹치지 않는다', () => {
+test('도로 도구 338개: 도구·기술머신·장소·비전기술이 실제로 있고 id가 겹치지 않는다', () => {
   const towns = new Set(Object.values(world.stageToTownId));
   const places = Object.keys(world.routeItems);
   expect(places.filter((id) => !stage(id) && !towns.has(id))).toEqual([]);
   expect(places.flatMap((id) => world.routeItems[id].from || []).filter((id) => !stage(id))).toEqual([]);
-  expect([lists.filter((e) => e.kind === 'field').length, lists.filter((e) => e.kind === 'hidden').length]).toEqual([182, 155]);
+  // 155 → 156: [보강] slowpoke-tail 하나를 야돈우물에 숨겼다. 성도 도구인데 성도에 얻는 곳이 없었다(L-94, L-121).
+  expect([lists.filter((e) => e.kind === 'field').length, lists.filter((e) => e.kind === 'hidden').length]).toEqual([182, 156]);
   expect(new Set(lists.map((e) => e.id)).size).toBe(lists.length);
   const machines = new Set(machineCatalog(db));
   expect(lists.filter((e) => (e.item.startsWith('tm-') ? !shared.moves[e.item.slice(3)] || !machines.has(e.item.slice(3)) : !shared.items[e.item])).map((e) => e.item)).toEqual([]);
