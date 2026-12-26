@@ -97,7 +97,8 @@ test('성도: 이야기를 앞질러 갈 수 있는 문은 제때가 정해진 �
 test('신오: 이야기를 앞질러 갈 수 있는 문은 제때가 정해진 도로(storyAfter)뿐이다', () => {
   // Known and left as they are: Sandgem Town before Mom is seen again at home (only her lines are missed), and after the Champion
   // the rematch with Cynthia before the rival's battle at the Survival Area (which is gone then).
-  expect(ahead(sinnoh)).toEqual({ roads: ['rt_route_205'], skips: [['ch01_sandgem_lab', ['ch01_home_rest']], ['pg_cynthia_rematch', ['pg_survival_rival']]] });
+  // Route 204 up to the Ravaged Path lies open from Jubilife City before the first badge, like in the original.
+  expect(ahead(sinnoh)).toEqual({ roads: ['ch03_route_204_south', 'rt_route_205'], skips: [['ch01_sandgem_lab', ['ch01_home_rest']], ['pg_cynthia_rematch', ['pg_survival_rival']]] });
 });
 
 test('배지 4 직후 42번도로를 먼저 끝내도 이야기는 38번도로에서 이어져 배지 8까지 간다', () => {
@@ -187,4 +188,23 @@ test('once the story of a town is told, its own doors open there: nobody has to 
     }
   }
   expect(doors).toBeGreaterThan(3);
+});
+
+test('whoever loses in the League finds the door back to the very room, in both regions', () => {
+  for (const id of ['sinnoh', 'johto']) {
+    const { db, world, chain, save, go, finish } = openRegion(id);
+    const lobby = chain[chain.indexOf(db.region.leagueStageIds[0]) - 1];
+    for (const room of db.region.leagueStageIds) {
+      const rs = save(chain.slice(0, chain.indexOf(room)), { stageId: room, lastCenterStageId: lobby, championCleared: false, stageProgress: { dialogueIdx: 999, trainerIdx: 999 } });
+      story.whiteoutToCenter(db, rs, world);
+      for (let i = 0; i < 4 && rs.stageId !== room; i += 1) {
+        const hop = story.nextStoryHop(db, world, rs);
+        expect(hop?.gate, `${room}: 진 뒤 ${rs.stageId}에서 다시 들어갈 문`).toMatchObject({ unlocked: true });
+        go(rs, hop.gate.to);
+      }
+      expect(rs.stageId, room).toBe(room);
+      finish(rs);
+      expect(rs.completedStages, room).toContain(room);
+    }
+  }
 });

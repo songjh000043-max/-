@@ -49,10 +49,11 @@ test('원작의 자리: 있는 곳에, 있는 도구가, 저마다 다른 이름
   // A few of Platinum's own.
   expect(of('ch01_route_202', 'field')).toEqual(['potion']);
   expect(of('ch01_route_202', 'hidden')).toEqual(['stardust']);
-  expect(of('ch02_route_203', 'field')).toEqual(expect.arrayContaining(['repel', 'poke-ball', 'x-defense', 'tm-focus-punch', 'earth-plate', 'tm-brick-break', 'tm-flash', 'big-pearl']));
+  expect(of('ch02_route_203', 'field')).toEqual(['repel', 'poke-ball', 'x-defense']);
+  expect(of('rt_oreburgh_gate', 'field')).toEqual(['tm-focus-punch', 'earth-plate', 'tm-brick-break', 'tm-flash', 'big-pearl']);
   expect(of('side_floaroma_meadow', 'hidden').filter((s) => s === 'honey')).toHaveLength(6);
   expect(w.routeItems.ch03_windworks_gate.field.find((e) => e.item === 'electirizer').hm).toEqual(['surf']);
-  expect(w.routeItems.ch02_route_203.field.find((e) => e.item === 'tm-flash').hm).toEqual(['rock-smash']);
+  expect(w.routeItems.rt_oreburgh_gate.field.find((e) => e.item === 'tm-flash').hm).toEqual(['rock-smash']);
   expect(w.routeItems.pg_victory_road_marley.field.map((e) => e.item)).toContain('leftovers');
   expect(itemSources(db, 'earth-plate').join()).toContain('무쇠게이트 지하 1층에 떨어져 있어요 · 바위깨기·파도타기·괴력이 있어야 닿아요');
 });
@@ -68,13 +69,16 @@ test('길: 트레이너를 이길 때마다 줍고, 비전기술이 생기면 �
     got.push(...(advanceStage(db, rs, 'trainer', { world: w, rng: () => 0.99 }).roadItems || []).map((x) => x.slug));
   }
   expect(got.sort()).toEqual(['poke-ball', 'repel', 'x-defense']);
-  expect(F.countFinds(w, rs, road, db)).toMatchObject({ fieldDone: 3, fieldTotal: 8, missing: { field: 5, open: 0 } });
-  expect(F.countFinds(w, rs, road, db).items.find((i) => i.slug === 'big-pearl').lockKo).toBe('바위깨기가 있으면 닿을 수 있어요');
+  expect(F.countFinds(w, rs, road, db)).toMatchObject({ fieldDone: 3, fieldTotal: 3, missing: { field: 0, open: 0 } });
+  // The Oreburgh Gate next door is a place of its own, with things of its own.
+  const cave = 'rt_oreburgh_gate';
+  expect(F.countFinds(w, rs, cave, db)).toMatchObject({ fieldDone: 0, fieldTotal: 5, missing: { field: 5, open: 0 } });
+  expect(F.countFinds(w, rs, cave, db).items.find((i) => i.slug === 'big-pearl').lockKo).toBe('바위깨기가 있으면 닿을 수 있어요');
   // Rock Smash learned since: one for each wild win here, then nothing more until the next HM.
   rs.hms = ['rock-smash'];
-  expect([0, 1, 2].map(() => F.pickUpPassed(db, w, rs, road, 5)[0]?.slug)).toEqual(['tm-flash', 'big-pearl', undefined]);
+  expect([0, 1, 2].map(() => F.pickUpPassed(db, w, rs, cave, 5)[0]?.slug)).toEqual(['tm-flash', 'big-pearl', undefined]);
   rs.hms.push('surf', 'strength');
-  expect(F.pickUpPassed(db, w, rs, road, 5)[0].slug).toBe('tm-focus-punch');
+  expect(F.pickUpPassed(db, w, rs, cave, 5)[0].slug).toBe('tm-focus-punch');
   expect(rs.bag).toMatchObject({ 'tm-flash': 1, 'big-pearl': 1, 'tm-focus-punch': 1 });
 
   // Not yet walked past: nothing. The more is hidden, the sooner some of it is found; at last the leftovers.
@@ -236,7 +240,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-pk-facility="finds"], [data-pk-hub-holds~="finds"]').first()).toBeVisible();
 
-    await open(page, { stageId: 'ch07_route_214_213', cleared: true, hms: ['rock-smash', 'cut', 'surf'], stageProgress: { dialogueIdx: 100, trainerIdx: 6, afterDialogueIdx: 100 }, collectedItems: ['route_214_f2', 'route_214_f3', 'route_214_f4', 'route_214_f5'], collectedHiddenItems: ['route_214_h1', 'route_214_h2', 'route_214_h3'] });
+    await open(page, { stageId: 'ch07_route_214', cleared: true, hms: ['rock-smash', 'cut', 'surf'], stageProgress: { dialogueIdx: 100, trainerIdx: 4, afterDialogueIdx: 100 }, collectedItems: ['route_214_f2', 'route_214_f3', 'route_214_f4', 'route_214_f5'], collectedHiddenItems: ['route_214_h1', 'route_214_h2', 'route_214_h3'] });
     await expect(page.locator('.pk-road-collect')).toHaveText(/^도구 찾기\s*7\/\d+$/);
     await expect(page.locator('.pk-ctrl-road .pk-road-item')).toHaveCount(0); // three buttons fill the line
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
@@ -302,8 +306,8 @@ test('다우징머신이 없으면 누구에게 받는지 말하고, 숨은 도�
 test('길에서도 다우징머신을 켜고 둘러본다: 지나온 곳까지만', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const { look, dowser, rows } = parts(page);
-  await open(page, { stageId: 'ch07_route_214_213', cleared: true, hms: ['rock-smash', 'cut', 'surf'], bag: { 'dowsing-machine': 1 }, stageProgress: { dialogueIdx: 100, trainerIdx: 6, afterDialogueIdx: 100 },
-    collectedItems: w.routeItems.ch07_route_214_213.field.map((e) => e.id) });
+  await open(page, { stageId: 'ch07_route_214', cleared: true, hms: ['rock-smash', 'cut', 'surf'], bag: { 'dowsing-machine': 1 }, stageProgress: { dialogueIdx: 100, trainerIdx: 4, afterDialogueIdx: 100 },
+    collectedItems: w.routeItems.ch07_route_214.field.map((e) => e.id) });
   await page.locator('.pk-road-collect').click();
   const had = await rows.count();
   await expect(look).toBeDisabled();
@@ -314,6 +318,6 @@ test('길에서도 다우징머신을 켜고 둘러본다: 지나온 곳까지�
   if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-roadon-1280.png` });
   const rs = await region(page);
   expect(rs.collectedHiddenItems).toHaveLength(1);
-  expect(rs.dowsing).toBe('ch07_route_214_213');
+  expect(rs.dowsing).toBe('ch07_route_214');
   expect(await paid(page)).toEqual([3, 1]);
 });

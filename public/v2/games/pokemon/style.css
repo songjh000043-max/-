@@ -1089,9 +1089,11 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
 .game-host[data-game="pokemon"] .pk-btr-facts dd { font-weight: 700; text-align: right; word-break: keep-all; font-variant-numeric: tabular-nums; }
 .game-host[data-game="pokemon"] .pk-btr-exp { display: grid; margin: 0; padding: 0; list-style: none; border: 2px solid #292929; background: #fff; color: #283038; }
 .game-host[data-game="pokemon"] .pk-btr-exp > li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 2px 12px 2px 6px; font-size: 14px; }
+.game-host[data-game="pokemon"] .pk-btr-exp > [data-pk-result-exp="bench"] { padding: 6px 12px; }
 .game-host[data-game="pokemon"] .pk-btr-exp > li + li { border-top: 1px solid #acbdc5; }
 .game-host[data-game="pokemon"] .pk-btr-icon { flex: none; width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
 .game-host[data-game="pokemon"] .pk-btr-exp strong { flex: 1 1 auto; min-width: 0; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
+.game-host[data-game="pokemon"] .pk-btr-exp small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.35; }
 .game-host[data-game="pokemon"] .pk-btr-exp span { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .game-host[data-game="pokemon"] .pk-btr-exp span.is-up { padding: 1px 6px; background: #ceffc6; color: #0c4a20; font-weight: 700; }
 .game-host[data-game="pokemon"] .pk-btr-exp b { flex: none; min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }

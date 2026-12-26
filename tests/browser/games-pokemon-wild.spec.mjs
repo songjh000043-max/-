@@ -69,27 +69,36 @@ test('출현표: 모든 도로에 걸어서 만나는 야생이 있고, 줄마�
   }
 });
 
-test('204번도로와 영원의숲은 원작 표 그대로이고, 샛길·물·낚싯대까지 모두 만난다', () => {
-  expect(keysOf(stage(ROAD), 'main')).toEqual(['10', '13', '204', '265', '270', '273', '396', '399', '401', '403', '406', '41']);
-  expect(keysOf(stage(ROAD), 'path')).toEqual(['41', '54']);
-  expect(keysOf(stage(ROAD), 'surf')).toEqual(['41', '42', '54', '55']);
-  expect(keysOf(stage(ROAD), 'super')).toEqual(['119', '130', '340']);
+test('204번도로 두 쪽과 그 사이 험한 샛길, 영원의숲은 원작 표 그대로이고, 물·낚싯대까지 모두 만난다', () => {
+  const [SOUTH, PATH] = ['ch03_route_204_south', 'rt_ravaged_path'];
+  for (const id of [SOUTH, ROAD]) {
+    expect(keysOf(stage(id), 'main'), id).toEqual(['10', '13', '204', '265', '270', '273', '396', '399', '401', '403', '406', '41']);
+    expect(keysOf(stage(id), 'surf'), id).toEqual(['54', '55']);
+    expect(keysOf(stage(id), 'super'), id).toEqual(['119', '130']);
+  }
+  expect(keysOf(stage(PATH), 'main')).toEqual(['41', '54']);
+  expect(keysOf(stage(PATH), 'surf')).toEqual(['41', '42', '54', '55']);
+  expect(keysOf(stage(PATH), 'super')).toEqual(['130', '340']);
   for (const key of ['406', '427', '399', '265', '401', '266', '268', '92', '163', '267', '269', '10', '11', '13', '14', '204', '273']) expect(keysOf(stage(FOREST), 'main')).toContain(key);
-  const rs = save(ROAD, ROAD, { hms: ['surf'], bag: { ...RODS } });
-  for (const spot of ['main', 'path', 'surf', 'old', 'good', 'super']) expect(met(stage(ROAD), rs, spot), spot).toEqual(keysOf(stage(ROAD), spot));
-  // `모험하기`: anywhere on foot, never the water.
-  expect(met(stage(ROAD), rs)).toEqual([...new Set([...keysOf(stage(ROAD), 'main'), '54'])].sort());
+  for (const id of [SOUTH, PATH, ROAD]) {
+    const rs = save(ROAD, id, { hms: ['surf'], bag: { ...RODS } });
+    for (const spot of ['main', 'surf', 'old', 'good', 'super']) expect(met(stage(id), rs, spot), `${id} ${spot}`).toEqual(keysOf(stage(id), spot));
+    // `모험하기`: anywhere on foot, never the water.
+    expect(met(stage(id), rs), id).toEqual(keysOf(stage(id), 'main'));
+  }
 });
 
 test('물은 파도타기와 가진 낚싯대만큼 열리고, 모험하기는 걸어서 가는 모든 곳을 찾는다', () => {
-  const s = stage('rt_route_205');
-  const rs = save('rt_route_205');
+  const s = stage('rt_oreburgh_gate');
+  const rs = save('rt_route_205', s.id, { hms: [] });
   const spots = () => wildSpots(db, s, rs).map((x) => `${x.id}${x.open ? '' : ' -'}`);
-  expect(spots()).toEqual(['south', 'north', 'ironworks -', 'surf -']);
+  expect(spots()).toEqual(['main', 'gate_b1 -', 'surf -']);
   rs.bag = { 'old-rod': 1 };
   expect(spots().at(-1)).toBe('old');
   rs.hms.push('surf');
-  expect(spots()).toEqual(['south', 'north', 'ironworks', 'surf', 'old']);
+  expect(spots()).toEqual(['main', 'gate_b1 -', 'surf', 'old']);
+  rs.hms.push('rock-smash');
+  expect(spots()).toEqual(['main', 'gate_b1', 'surf', 'old']);
   for (let i = 0; i < 30; i += 1) {
     const found = drawWild(db, s, rs, { spotId: 'old' });
     expect(found.mon.key).toBe('129');
@@ -97,13 +106,17 @@ test('물은 파도타기와 가진 낚싯대만큼 열리고, 모험하기는 �
   }
   // An old save may still remember a spot once chosen: nobody asks for it any more.
   rs.stageProgress.spot = 'surf';
-  expect(searchSpots(db, s, rs).map((x) => x.id)).toEqual(['south', 'north', 'ironworks']);
+  expect(searchSpots(db, s, rs).map((x) => x.id)).toEqual(['main', 'gate_b1']);
   const seen = new Set(Array.from({ length: 200 }, () => story.findWild(db, s, rs, { roamers: false }).spot.id));
-  expect([...seen].sort()).toEqual(['ironworks', 'north', 'south']);
+  expect([...seen].sort()).toEqual(['gate_b1', 'main']);
   expect(story.findWild(db, s, rs, { roamers: false, spotId: 'surf' }).spot.kind).toBe('surf');
   rs.hms = [];
   expect(story.findWild(db, s, rs, { roamers: false, spotId: 'surf' })).toBeNull();
-  expect(searchSpots(db, s, rs).map((x) => x.id)).toEqual(['south', 'north']);
+  expect(searchSpots(db, s, rs).map((x) => x.id)).toEqual(['main']);
+  // Places with names of their own no longer hang on the road beside them.
+  for (const id of ['rt_route_205', 'rt_route_205_north', 'rt_route_206', 'ch05_route_206_207', 'ch06_route_209', 'side_lost_tower', 'ch07_route_214', 'ch07_route_214_213', 'ch11_route_216', 'ch11_route_216_217']) {
+    expect(wildSpots(db, stage(id), save('ALL', id)).filter((x) => x.kind === 'walk').map((x) => x.id), id).toEqual(['main']);
+  }
 });
 
 test('트레이너가 기다려도 야생을 찾을 수 있고, 스프레이를 뿌리면 쉬며, 이야기는 그대로다', () => {
@@ -124,8 +137,9 @@ test('호수·골짜기발전소 앞·신수유적·마을 물가에도 야생�
     expect(drawWild(db, stage(id), rs), id).toBeTruthy();
     expect(keysOf(stage(id), 'surf').length, id).toBeGreaterThan(0);
   }
-  const rs = save('ALL', 'ch06_solaceon_town');
-  expect(met(town('solaceon'), rs, 'ruins', 200).every((k) => k.startsWith('201'))).toBe(true);
+  const rs = save('ALL', 'ch06_solaceon_ruins');
+  for (const spot of ['ruins', 'ruins_deep']) expect(met(stage('ch06_solaceon_ruins'), rs, spot, 200).every((k) => k.startsWith('201')), spot).toBe(true);
+  expect(wildPool(town('solaceon'))).toEqual([]);
   for (const id of ['twinleaf', 'eterna', 'pastoria', 'celestic', 'canalave', 'sunyshore', 'league']) {
     expect(wildSpots(db, town(id), { bag: {}, hms: [] }).filter((s) => s.open), id).toEqual([]);
     expect(wildSpots(db, town(id), { bag: RODS, hms: ['surf'] }).map((s) => s.id), id).toEqual(['surf', 'old', 'good', 'super']);
@@ -133,10 +147,10 @@ test('호수·골짜기발전소 앞·신수유적·마을 물가에도 야생�
 });
 
 test('포켓몬저택 뒤뜰: 챔피언이 되면 날마다 다른 한 종이 더 나온다', () => {
-  const s = stage('rt_route_212');
+  const s = stage('rt_pokemon_mansion');
   const garden = (rs) => wildSpots(db, s, rs).find((x) => x.id === 'garden');
-  expect(garden(save('ch12_galactic_hq', 'rt_route_212')).todayKo).toBe('');
-  const rs = save('ALL', 'rt_route_212');
+  expect(garden(save('ch12_galactic_hq', 'rt_pokemon_mansion')).todayKo).toBe('');
+  const rs = save('ALL', 'rt_pokemon_mansion');
   const daily = s.encounters.pool.filter((e) => e.daily);
   const today = met(s, rs, 'garden').filter((k) => daily.some((e) => e.key === k));
   expect(daily.length).toBeGreaterThan(7);
@@ -146,7 +160,7 @@ test('포켓몬저택 뒤뜰: 챔피언이 되면 날마다 다른 한 종이 �
 
 test('도감 서식지: 같은 길은 한 줄로, 물은 방법마다 한 줄로 나온다', () => {
   const lines = (key) => habitatLines(db, {}, key);
-  expect(lines('41')).toContain('야생 · 204번도로 험한 샛길 (Lv.3~6)');
+  expect(lines('41')).toContain('야생 · 험한 샛길 (Lv.3~6)');
   expect(lines('129')).toContain('낡은낚싯대 · 할 수 있는 모든 곳 (Lv.3~15)');
   for (const key of Object.keys(db.pokedex.species)) {
     const places = lines(key).map((l) => l.replace(/ \(Lv.*$/, ''));
@@ -226,7 +240,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     await openPlace(page, 'wild_surf');
     await ui.wild((b) => {
       expect(b.stageId).toBe(ROAD);
-      expect(['41', '42', '54', '55']).toContain(b.enemySide.team[0].key);
+      expect(['54', '55']).toContain(b.enemySide.team[0].key);
       expect(b.bg).toContain('water');
     });
     expect((await ui.region()).stageProgress).toMatchObject({ trainerIdx: before.trainerIdx });
@@ -255,7 +269,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     await page.evaluate(() => { Math.random = () => 0.9; });
 
     // A lake after its story: the search is there, without a spray.
-    await ui.show(save('ch11_route_216_217', 'ch10_lake_verity'));
+    await ui.show(save('ch11_route_216', 'ch10_lake_verity'));
     await expect(ui.button('wild')).toContainText('모험하기');
     await expect(ui.button('repel')).toHaveCount(0);
     await ui.button('wild').click();
@@ -269,8 +283,10 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     await ui.wild((b) => expect(b).toMatchObject({ stageId: null, special: { kind: 'wild' } }));
     await expect(ui.button('wild_surf')).toBeVisible();
     expect(await ui.region()).toMatchObject({ stageId: rs.stageId, currentFlyId: 'CANALAVE_CITY', completedStages: rs.completedStages });
-    await ui.show({ ...rs, currentFlyId: 'SOLACEON_TOWN' });
-    await openPlace(page, 'wild_walk_ruins');
+    // The ruins beside Solaceon Town are a place of their own.
+    await ui.show(save('ALL', 'ch06_solaceon_ruins'));
+    await expect(page.locator('.pk-town-name')).toHaveText('신수유적');
+    await ui.button('wild').click();
     await ui.wild((b) => expect(b.enemySide.team[0].key).toMatch(/^201/));
     await ui.fits();
     expect(errors).toEqual([]);

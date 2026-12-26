@@ -24,24 +24,20 @@ const PRIZES = [['west_hut', 'tm-attract'], ['ruins', 'spooky-plate'], ['east_hu
 /* ---------------------------- engine ---------------------------- */
 
 test('학습장치: 켬·끔·받기 전의 경험치', () => {
-  // Two healthy party members, only the first one fought.
-  const gain = (extra, isTrainer = false) => {
-    const party = [createMon(db, '391', 24), createMon(db, '399', 24)];
+  // Two healthy party members that are not due to evolve; only the first one fought.
+  const gain = (extra) => {
+    const party = [createMon(db, '391', 24), createMon(db, '400', 24)];
     const rs = start({ party, ...extra });
     const before = party.map((m) => m.exp);
-    grantExpToParty(db, rs, createMon(db, '403', 30), isTrainer, false, [party[0].uid]);
+    grantExpToParty(db, rs, createMon(db, '403', 30), [party[0].uid]);
     return party.map((m, i) => m.exp - before[i]);
   };
   const [full, half] = gain({ bag: { 'exp-share': 1 } });
   expect(full).toBeGreaterThan(10);
-  expect(half).toBe(Math.floor(full / 2));
+  expect(Math.abs(half - full / 2)).toBeLessThan(2);
   const off = gain({ bag: { 'exp-share': 1 }, expShareOff: true });
-  expect(off[1]).toBe(0);
-  expect(off[0]).toBe(Math.floor(full * 1.2));
+  expect(off).toEqual([full, 0]);
   expect(gain({ bag: {} })).toEqual(off);
-  const trainer = gain({ bag: {} }, true);
-  expect(trainer[1]).toBe(0);
-  expect(Math.abs(trainer[0] - full * 1.8)).toBeLessThan(2);
 });
 
 test('학습장치: 연구소를 지난 옛 저장에는 켜진 채로 들어가고, 끈 설정은 남는다', () => {

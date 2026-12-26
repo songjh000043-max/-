@@ -18,7 +18,7 @@ const db = {
 };
 Object.setPrototypeOf(db.pokedex.species, db.pokedex.trainerSpecies);
 const w = db.world;
-const [EAST, ROAD, GROUND, CAVE, CITY] = ['ch04_galactic_eterna', 'ch05_cycling_road', 'ch05_route_206_207', 'ch05_wayward_cave', 'ch04_eterna_gym'];
+const [EAST, ROAD, UNDER, GROUND, CAVE, CITY] = ['ch04_galactic_eterna', 'ch05_cycling_road', 'rt_route_206', 'ch05_route_206_207', 'ch05_wayward_cave', 'ch04_eterna_gym']; // UNDER: 다리 아래 206번도로, GROUND: 207번도로
 const stage = (id) => story.getStage(db, id);
 const chain = [];
 for (let s = db.story.stages[0]; s; s = stage(s.nextStageId)) chain.push(s.id);
@@ -61,15 +61,15 @@ test('사이클링로드: 여덟 명을 차례로 이겨야 아래로 내려가�
 
   const rs = save(CITY, { completedStages: before(ROAD), stageProgress: DONE });
   expect(gate(rs, ROAD)).toMatchObject({ unlocked: true, isStoryNext: true, labelKo: '사이클링로드' });
-  expect(gate(rs, GROUND)).toBeUndefined();
+  expect(gate(rs, UNDER)).toBeUndefined();
   expect(gate(rs, CAVE)).toBeUndefined();
   expect(go(rs, ROAD).ok).toBe(true);
   const found = [];
   for (const [i, id] of RIDERS.entries()) {
     read(rs);
     expect(now(rs)).toMatchObject({ phase: 'trainer', trainerIdx: i });
-    expect(gate(rs, GROUND), id).toMatchObject({ unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
-    expect(go(rs, GROUND).ok, id).toBe(false);
+    expect(gate(rs, UNDER), id).toMatchObject({ unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
+    expect(go(rs, UNDER).ok, id).toBe(false);
     expect(gate(rs, CITY)?.unlocked, id).not.toBe(false);
     found.push(...(win(rs).roadItems || []).map((x) => [id, x.slug]));
     expect(rs.trainerWins[id], id).toBe(0);
@@ -78,18 +78,23 @@ test('사이클링로드: 여덟 명을 차례로 이겨야 아래로 내려가�
   expect(found).toEqual([['cyclist_john', 'burn-heal']]);
   expect(rs.completedStages).toContain(ROAD);
   expect(countFinds(w, rs, ROAD, db)).toMatchObject({ fieldDone: 1, fieldTotal: 1, hiddenTotal: 0 });
-  expect(gate(rs, GROUND)).toMatchObject({ unlocked: true, labelKo: '206번도로' });
+  expect(gate(rs, UNDER)).toMatchObject({ unlocked: true, labelKo: '206번도로', isStoryNext: true });
   expect(names(rs)).toEqual([]);
-  expect(go(rs, GROUND).ok).toBe(true);
+  expect(go(rs, UNDER).ok).toBe(true);
   expect(gate(rs, ROAD)).toMatchObject({ unlocked: true, labelKo: '사이클링로드' });
   expect(gate(rs, CITY)).toBeUndefined();
-  for (const to of ['rt_mt_coronet_1f', 'ch02_oreburgh_gym']) expect(gate(rs, to), to).toBeTruthy();
   expect(gate(rs, CAVE)).toBeUndefined(); // hidden: games-pokemon-secret.spec.mjs
-  // Back up and down again: nothing is asked twice.
-  expect(go(rs, ROAD).ok).toBe(true);
+  expect(gate(rs, GROUND)).toMatchObject({ unlocked: true, labelKo: '207번도로', isStoryNext: true });
   expect(go(rs, GROUND).ok).toBe(true);
+  expect(gate(rs, UNDER)).toMatchObject({ unlocked: true, labelKo: '206번도로' });
+  for (const to of ['rt_mt_coronet_1f', 'ch02_oreburgh_gym']) expect(gate(rs, to), to).toBeTruthy();
+  // Back up and down again: nothing is asked twice.
+  for (const id of [UNDER, ROAD, UNDER, GROUND]) expect(go(rs, id).ok, id).toBe(true);
   // From the other side of the mountain and from Oreburgh nobody comes round the road.
-  for (const [id, gates] of Object.entries(w.gates)) if (gates.some((g) => g.to === GROUND)) expect([ROAD, CAVE, 'rt_mt_coronet_1f', 'ch02_oreburgh_gym', 'ch02_oreburgh_city'], id).toContain(id);
+  for (const [id, gates] of Object.entries(w.gates)) {
+    if (gates.some((g) => g.to === UNDER)) expect([ROAD, CAVE, GROUND], id).toContain(id);
+    if (gates.some((g) => g.to === GROUND)) expect([UNDER, 'rt_mt_coronet_1f', 'ch02_oreburgh_gym', 'ch02_oreburgh_city'], id).toContain(id);
+  }
 });
 
 test('가이드: 사이클링로드를 다 이겨야 할 일로 알려 준다', () => {
@@ -126,7 +131,11 @@ function playOn(rs) {
   for (let i = 0; i < 300 && !rs.completedStages.includes(GROUND); i += 1) {
     if (rs.completedStages.includes(rs.stageId)) {
       if (rs.stageId === GROUND) break;
-      expect(go(rs, rs.stageId === CITY ? ROAD : GROUND), rs.stageId).toMatchObject({ ok: true });
+      expect(go(rs, rs.stageId === CITY ? ROAD : UNDER), rs.stageId).toMatchObject({ ok: true });
+      continue;
+    }
+    if (rs.stageId === UNDER) { // a road in between: whoever stands there is met by choice
+      expect(go(rs, GROUND), rs.stageId).toMatchObject({ ok: true });
       continue;
     }
     read(rs);
@@ -167,7 +176,7 @@ for (const live of [true, false]) {
 test('옛 저장: 그 길 전이면 그대로, 지났으면 끝난 길이 되고 다우징머신이 하나 들어온다', () => {
   const early = normalizeRegionState({ ...raw(CITY), storyRev: 9 });
   expect(early.completedStages).not.toContain(ROAD);
-  expect(early.trainerWins).toEqual({});
+  expect(RIDERS.filter((id) => id in early.trainerWins)).toEqual([]);
   const next = normalizeRegionState({ ...raw(CITY), storyRev: 9, completedStages: before(ROAD), stageProgress: DONE });
   expect(next.completedStages).not.toContain(ROAD);
   expect(gate(next, ROAD)).toMatchObject({ unlocked: true, isStoryNext: true });
@@ -176,7 +185,7 @@ test('옛 저장: 그 길 전이면 그대로, 지났으면 끝난 길이 되고
     trainerWins: { cyclist_megan: 1 }, metTrainers: { [GROUND]: [0, 1, 2, 3, 4, 5] } });
   expect(past.completedStages).toContain(ROAD);
   expect(past.bag).toMatchObject({ 'vs-seeker': 1, 'dowsing-machine': 1 });
-  expect(past.trainerWins).toEqual({ cyclist_megan: 1, cyclist_john: 0, cyclist_axel: 0, cyclist_ryan: 0 });
+  expect(Object.fromEntries(RIDERS.filter((id) => id in past.trainerWins).map((id) => [id, past.trainerWins[id]]))).toEqual({ cyclist_megan: 1, cyclist_john: 0, cyclist_axel: 0, cyclist_ryan: 0 });
   expect(past.metTrainers).toMatchObject({ [GROUND]: [0, 1, 2], [ROAD]: [0, 1, 4, 5] });
   expect(countFinds(w, past, ROAD, db)).toMatchObject({ fieldDone: 1 });
   // The four never met still stand on the road, by choice; the beaten ones answer the Vs. Seeker.
@@ -195,7 +204,7 @@ test('옛 저장: 그 길 전이면 그대로, 지났으면 끝난 길이 되고
   const cave = normalizeRegionState({ ...raw(CAVE), storyRev: 9, completedStages: before(ROAD), stageProgress: { dialogueIdx: 100, trainerIdx: 1 } });
   expect(cave).toMatchObject({ stageId: CAVE, stageProgress: { trainerIdx: 1 } });
   expect(cave.completedStages).toContain(ROAD);
-  expect(gate(cave, GROUND)).toBeTruthy();
+  expect(gate(cave, UNDER)).toBeTruthy();
 });
 
 test('옛 저장: 하던 배틀은 같은 상대와 이어지고, 이기면 그 사람만 이긴 것이 된다', () => {
@@ -269,8 +278,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     await expect(host).toContainText('사이클링로드');
     await expect(page.locator('[data-pk-action="wild"]')).toHaveText(/^모험하기\s*트레이너 6명 남음$/);
     await expect(page.locator('[data-pk-action="repel"]')).toHaveCount(0);
-    await expect(page.locator(`[data-pk-gate="${GROUND}"]`)).toBeDisabled(); // seen, but closed until all eight are beaten
-    await expect(page.locator(`[data-pk-gate="${GROUND}"]`)).toHaveAccessibleName(/트레이너를 모두 이기/);
+    await expect(page.locator(`[data-pk-gate="${UNDER}"]`)).toBeDisabled(); // seen, but closed until all eight are beaten
+    await expect(page.locator(`[data-pk-gate="${UNDER}"]`)).toHaveAccessibleName(/트레이너를 모두 이기/);
     await page.locator('[data-pk-facility="finds"]').click();
     await page.locator('[data-pk-finds="look"]').click();
     await expect(page.locator('[data-pk-found]')).toContainText('화상치료제');

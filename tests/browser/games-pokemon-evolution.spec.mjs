@@ -35,7 +35,8 @@ test('친밀도, 현지 시각 경계, 장소, 알 제외 동료, 성별 및 도
   expect([5, 6, 17, 18].map((hour) => targets(eevee, { hour }))).toEqual([['197'], ['196'], ['196'], ['197']]);
   expect(targets({ ...eevee, happiness: 159 }, { hour: 6 })).toEqual([]);
   expect(targets(eevee, { hour: 6, stageId: 'ch04_eterna_forest' })).toEqual(['196', '470']);
-  expect(targets({ key: '133' }, { stageId: 'ch11_route_216_217' })).toEqual(['471']);
+  expect(targets({ key: '133' }, { stageId: 'ch11_route_216_217' })).toEqual(['471']); // the ice rock of Route 217
+  expect(targets({ key: '133' }, { stageId: 'ch11_route_216' })).toEqual([]);
   expect(targets({ key: '82' }, { stageId: 'ch13_mt_coronet_climb' })).toEqual(['462']);
   expect(targets({ key: '458' }, { party: [{ key: '223', isEgg: true }] })).toEqual([]);
   expect(getUsableEvoTargets(db, { key: '281', gender: 'f' }, 'dawn-stone')).toEqual([]);

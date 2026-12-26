@@ -44,7 +44,7 @@
     - 사천왕 충호·들국화·대엽·**오엽** → 챔피언 난천 → 전당 등록(`championCleared = true`)
     - 엔딩 후: 내 집(`pg_home`) → 연구소 오박사 → 선단시티에서 배로 파이트에리어(용식 재대결) → 하드마운틴(마스·히드런 Lv.50) → 챔피언 난천 재대결. 갤럭시단 본부의 새턴(`pg_galactic_saturn`), 챔피언로드 안쪽 미정(`pg_victory_road_marley`) → 224번도로
     - 주요 보스 에이스 포켓몬에 `자뭉열매`/`오랭열매` 장착(`battle.mjs`에서 `heldItem` 유지).
-  - **9세대 현대화**: 비전 머신 8종(`바위깨기`/`풀베기`/`안개제거`/`공중날기`/`파도타기`/`괴력`/`락클라임`/`폭포오르기`)은 기술 슬롯·비전 포켓몬 없이 스토리 진행으로 자동 해금. 학습장치(연구소에서 받음, 가방 중요한 도구에서 켜고 끔: 켬 = 출전 100%·대기 50%, 끔 = 출전만 120%), 물리/특수 분화, 특성, 지닌물건, 날씨, 상태이상, 9세대 포획 공식, 9세대 도구 수치 반영.
+  - **9세대 현대화**: 비전 머신 8종(`바위깨기`/`풀베기`/`안개제거`/`공중날기`/`파도타기`/`괴력`/`락클라임`/`폭포오르기`)은 기술 슬롯·비전 포켓몬 없이 스토리 진행으로 자동 해금. 학습장치(연구소에서 받음, 가방 중요한 도구에서 켜고 끔: 켬 = 출전 100%·대기 50%, 끔 = 출전만 100%. 경험치는 9세대 식 그대로 `expFor`: 레벨 차이 보정, 트레이너·전설 배율 없음, 배틀 문구에서 대기 포켓몬은 한 줄), 물리/특수 분화, 특성, 지닌물건, 날씨, 상태이상, 9세대 포획 공식, 9세대 도구 수치 반영.
   - **학습 포인트 연동 (`api.points`)**:
     - 배틀 턴당 `1 P` 소모 (도망·기절 후 강제 교체·무효 입력은 `0 P`).
     - `0 P`일 때는 라이브 배틀 상태를 유지한 채 안내 배너(`카드 학습` / `상태 확인` / 야생 시 `도망`) 표시, 포인트를 모으면 바로 재개 가능.
@@ -75,7 +75,7 @@
     - 키·스크롤: 게임이 보이는 동안 스크롤 키는 페이지를 밀지 않고, `stage.mjs`의 `syncFit`이 무대와 버튼 칸을 창 높이에 맞춘다(`games-pokemon-input.spec.mjs`). 메뉴 안 스크롤을 가두는 `overscroll-behavior: contain`은 창(`.pk-modal`·`.pk-modal-body`)과 층(`.pk-pcx-layer-card`)에만 준다. `*`나 `overflow: hidden` 카드에 주면 그 위에서 휠·스와이프가 먹지 않는다.
     - 공중날기: `main.mjs` `onFly` → `stageUI.playFlySequence` → `pt_fly.mjs` `playFly`(컷인 800 · 이륙 650 · 암전 120 · 착지 750ms, 동작 줄이기는 250ms 암전). 도착 화면은 암전 중 `onDark`에서 한 번만 바뀐다. 배틀의 공중날기·구멍파기 등은 `volatile.semiInvuln` 동안 스프라이트 `data-away`.
   - `style.css`: 모든 규칙이 `.game-host[data-game="pokemon"]` 및 `html[data-theme="dark"]` 하위로 엄격 스코핑. 데스크톱 `1280×800` 한 화면 수납, 모바일 `390×844` 가로 오버플로우 없음, `prefers-reduced-motion` 대응.
-  - `data/` (약 2.5 MB): `pokedex.json`(454종·신오도감 210), `moves.json`(624기술), `abilities.json`(160특성), `items.json`(333도구), `rules.json`, `regions.json`, `sinnoh_story.json`(111스테이지), `sinnoh_world.json`(마을·게이트·야생), `sinnoh_map_info.json`, `frontier.json`, `battleground.json`, `rematches.json`, `sprite_metrics.json`.
+  - `data/` (약 2.5 MB): `pokedex.json`(454종·신오도감 210), `moves.json`(624기술), `abilities.json`(160특성), `items.json`(333도구), `rules.json`, `regions.json`, `sinnoh_story.json`(128스테이지), `sinnoh_world.json`(마을·게이트·야생), `sinnoh_map_info.json`, `frontier.json`, `battleground.json`, `rematches.json`, `sprite_metrics.json`.
   - `assets/` (약 17 MB): `bg/`(43), `grounds/`(82), `pokemon/{front,back,box}/`, `eggs/`, `trainers/`(120), `items/`(331, 도구 그림은 모두 여기), `maps/`(`town_map.png`, `fly_map.png`), `ui/`(화면별 폴더와 `badge_case.png`·`badge_1..8.png`·`ball_throws/`). 상태이상 표시는 그림이 아니라 `pt_kit.mjs` `ptStatus`가 그린다.
 - `tests/browser/games-pokemon.spec.mjs`: 포켓몬 전체 핵심 루프·포인트 연동·7개 메뉴·전국 PC 잠금/해제·모바일 오버플로우·pause/resume/unmount E2E 테스트.
 
@@ -209,7 +209,7 @@
   6. 사천왕 Lucian 이름은 `포켓몬스터 Pt 완전 정리.pdf`에 `오곤`으로 적혀 있으나, 현재 한국 공식 표기 **`오엽`**을 사용한다.
   7. 대용량 PNG를 여러 장 푸시할 때 HTTPS `HTTP 401 curl 56`으로 끊길 수 있으니 위 `http.postBuffer=524288000 -c http.version=HTTP/1.1` 옵션을 붙인다.
   8. 셸 프록시에서 운영 사이트 접근은 403으로 막힐 수 있다. 운영 확인은 사용자 크롬으로 읽기만.
-  9. 스테이지를 끼워 넣거나 대사 줄을 다른 스테이지로 옮기면 **예전 세이브의 위치가 어긋난다.** `engine/state.mjs`의 `STORY_REV`를 올리고 `migrateStoryLayout`에 이전 규칙을 추가한다(무쇠시티 신설 rev 2, 이야기 장면·내 집 rev 5, 백금옥 rev 6, 꽃향기마을·신수마을 신설과 `hmPassed` rev 7, 꽃향기마을 셋으로 나누기(`splitFloaroma`)와 건물 안 센터 정리(`leaveIndoorCenters`) rev 8, 늘어난 대사(`GROWN_TALKS`)와 새 다섯 곳(`JOINED_PLACES`) rev 9, 사이클링로드 rev 10, 미혹의동굴을 본 이야기에서 뺀 것 rev 11, 동굴 안에 서 있던 저장이 길을 아는 것 rev 12, 테스트는 `games-pokemon-places`·`leave`·`meetings`).
+  9. 스테이지를 끼워 넣거나 대사 줄을 다른 스테이지로 옮기면 **예전 세이브의 위치가 어긋난다.** `engine/state.mjs`의 `STORY_REV`를 올리고 `migrateStoryLayout`에 이전 규칙을 추가한다(무쇠시티 신설 rev 2, 이야기 장면·내 집 rev 5, 백금옥 rev 6, 꽃향기마을·신수마을 신설과 `hmPassed` rev 7, 꽃향기마을 셋으로 나누기(`splitFloaroma`)와 건물 안 센터 정리(`leaveIndoorCenters`) rev 8, 늘어난 대사(`GROWN_TALKS`)와 새 다섯 곳(`JOINED_PLACES`) rev 9, 사이클링로드 rev 10, 미혹의동굴을 본 이야기에서 뺀 것 rev 11, 동굴 안에 서 있던 저장이 길을 아는 것 rev 12, 합쳐져 있던 17곳 나누기 rev 13(128스테이지. 옛 합친 id는 뒤쪽 절반: 204북·205남·207·209·신수마을·215·213·217), `regions.json`의 `storyRev`도 `STORY_REV`와 **같은 수로 함께** 올린다(다르면 새 저장이 다음에 열 때 한 번 더 옮겨진다), 테스트는 `games-pokemon-split`·`places`·`leave`·`meetings`).
   10. pret/pokeplatinum의 **팔레트 없는(회색조) 타일 PNG는 색 번호가 뒤집혀 있다**(`번호 = 15 - 회색값/17`). 그대로 읽으면 `bag_ui_main`이 형광초록이 된다. 트레이너 카드 앞·뒷면 NSCR은 1바이트짜리 아핀 타일맵, 파티 패널은 `menu_panels.NSCR`의 왼쪽 16칸 × 6줄씩(선두·뒤·빈 칸)이다(2026-12-23 `assets/ui/` 재추출).
 
 ## 7. 다음 AI를 위한 이어받기 우선순위 (백로그)
