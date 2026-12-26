@@ -151,12 +151,12 @@ test('관동 규칙: 배지 8, 비전머신 7, 공중날기 20, 성도와 같은
 
 test('지방 목록: 관동은 값이 채워졌고 정식 공개되어 일반 계정도 들어간다', () => {
   const r = region('kanto');
-  // Wave 4: the level curve of one Pokémon was up to 11 ahead of the leaders (`L-140`); Johto has no rate of its own.
-  expect(Object.keys(r).filter((k) => k !== 'storyExpRate')).toEqual(Object.keys(region('johto')));
+  // Wave 4: the level curve of one Pokémon was up to 11 ahead of the leaders (`L-140`); Johto's, up to 8, came down to 5 with a rate of its own.
+  expect(Object.keys(r)).toEqual(Object.keys(region('johto')));
   expect(r).toMatchObject({ playable: true, status: '플레이 가능', storyRev: 1, startStageId: 'kt01_pallet_town', startFlyId: 'PALLET_TOWN', starterIds: ['1', '4', '7'], rivalStarter: { 1: '4', 4: '7', 7: '1' }, totalBadges: 8,
     dexId: 'kanto', dexNameKo: '관동도감', playerNames: { m: '레드', f: '리프' }, rivalNameKo: '그린', professor: { nameKo: '오박사' }, postgameFromStageId: 'kpg_celio_request', nationalDexStageId: 'kpg_national_dex', roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
-  expect(r.storyExpRate).toBe(0.5);
+  expect([r.storyExpRate, region('johto').storyExpRate]).toEqual([0.5, 0.75]);
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
   // Wave 5: Kanto is now playable (listed between Sinnoh and Johto in regions.json).
   expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto']);
