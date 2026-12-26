@@ -147,12 +147,12 @@ test('호수·골짜기발전소 앞·신수유적·마을 물가에도 야생�
 });
 
 test('포켓몬저택 뒤뜰: 챔피언이 되면 날마다 다른 한 종이 더 나온다', () => {
-  const s = stage('rt_pokemon_mansion');
-  const garden = (rs) => wildSpots(db, s, rs).find((x) => x.id === 'garden');
-  expect(garden(save('ch12_galactic_hq', 'rt_pokemon_mansion')).todayKo).toBe('');
-  const rs = save('ALL', 'rt_pokemon_mansion');
+  const s = stage('rt_trophy_garden');
+  const garden = (rs) => wildSpots(db, s, rs).find((x) => x.id === 'main');
+  expect(garden(save('ch12_galactic_hq', 'rt_trophy_garden')).todayKo).toBe('');
+  const rs = save('ALL', 'rt_trophy_garden');
   const daily = s.encounters.pool.filter((e) => e.daily);
-  const today = met(s, rs, 'garden').filter((k) => daily.some((e) => e.key === k));
+  const today = met(s, rs, 'main').filter((k) => daily.some((e) => e.key === k));
   expect(daily.length).toBeGreaterThan(7);
   expect(today).toHaveLength(1);
   expect(garden(rs).todayKo).toBe(`오늘은 ${db.pokedex.species[today[0]].nameKo}`);

@@ -58,7 +58,7 @@ test('깝질무·트리토돈: 213번도로 바다와 들판시티·212·224번�
   expect([...seas['']].sort()).toEqual(['canalave', 'ch03_windworks_gate', 'ch09_route_218_canalave', 'rt_fuego_ironworks', 'rt_route_205']);
   const rs = save({ hms: ['surf'] });
   let met = null;
-  for (let i = 0; i < 400 && met?.key !== '422'; i += 1) met = drawWild(db, stage('rt_route_212'), rs, { spotId: 'south' }).mon;
+  for (let i = 0; i < 400 && met?.key !== '422'; i += 1) met = drawWild(db, stage('rt_route_212'), rs, { spotId: 'main' }).mon;
   expect(met).toMatchObject({ key: '422', look: 'east', nickname: '깝질무' });
 });
 

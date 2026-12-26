@@ -212,9 +212,9 @@ test('예전 저장(209번도로): 신수유적 앞·안·뒤 어디서든 이�
 function allGuides(rivalName) {
   const rows = [];
   const side = { rt_mt_coronet_1f: 'ch05_route_206_207', rt_route_208: 'ch05_route_206_207', rt_route_211: 'ch04_galactic_eterna',
-    rt_route_211_east: 'ch08_celestic_ruins', rt_route_212: 'ch07_pastoria_gym', side_great_marsh: 'ch07_pastoria_gym',
+    rt_route_211_east: 'ch08_celestic_ruins', rt_route_212: 'ch07_pastoria_gym', rt_route_212_north: 'ch07_pastoria_gym', side_great_marsh: 'ch07_pastoria_gym',
     rt_oreburgh_gate: 'ch02_route_203', rt_ravaged_path: 'ch03_route_204_south', rt_fuego_ironworks: 'ch08_celestic_ruins', rt_route_205_north: 'ch04_eterna_forest', rt_route_206: 'ch05_cycling_road',
-    side_lost_tower: 'ch06_route_209', rt_route_210: 'ch06_solaceon_ruins', rt_route_210_north: 'ch07_pastoria_galactic', rt_valor_lakefront: 'ch07_route_214', rt_maniac_tunnel: 'ch07_route_214', rt_pokemon_mansion: 'ch07_pastoria_gym',
+    side_lost_tower: 'ch06_route_209', rt_route_210: 'ch06_solaceon_ruins', rt_route_210_north: 'ch07_pastoria_galactic', rt_valor_lakefront: 'ch07_route_214', rt_maniac_tunnel: 'ch07_route_214', rt_pokemon_mansion: 'ch07_pastoria_gym', rt_trophy_garden: 'ch07_pastoria_gym', rt_restaurant: 'ch07_route_214', rt_cafe_cabin: 'ch06_solaceon_ruins',
     rt_acuity_lakefront: 'ch11_route_216_217', rt_sendoff_spring: 'ch14_distortion_giratina',
     rt_route_219: 'ch08_celestic_ruins', rt_route_220: 'ch08_celestic_ruins', rt_route_221: 'ch08_celestic_ruins',
     ev_drifloon: 'ch03_valley_windworks', ev_rotom: 'ch04_eterna_forest', ev_spiritomb: 'ch06_route_209' };

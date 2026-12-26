@@ -46,18 +46,18 @@ function walk(rs, goal) {
   return path;
 }
 
-// Platinum's map: which places touch. Every place with its own name is its own stage; 204, 205 and 210 are cut in half on the map itself.
+// Platinum's map: which places touch. Every place with its own name is its own stage; 204, 205, 210 and 212 are cut in half on the map itself.
 const AREAS = {
   ch01_rowan_intro: ['떡잎'], ch01_home_rest: ['떡잎'], ch01_home_farewell: ['떡잎'], ch01_lake_verity: ['진실호수'], ch01_starter_pick: ['201'], ch01_sandgem_lab: ['잔모래'], ch01_route_202: ['202'],
   ch02_jubilife: ['축복'], ch02_route_203: ['203'], rt_oreburgh_gate: ['무쇠게이트'], ch02_oreburgh_city: ['무쇠'], ch02_oreburgh_mine: ['탄갱'], ch02_oreburgh_gym: ['무쇠'], ch03_jubilife_galactic: ['축복'],
   ch03_route_204_south: ['204남'], rt_ravaged_path: ['샛길'], ch03_route_204: ['204북'], ch03_floaroma_town: ['꽃향기'], ch03_windworks_gate: ['발전소'], ch03_valley_windworks: ['발전소'], side_floaroma_meadow: ['꽃밭'], ev_drifloon: ['발전소'], rt_route_205: ['205남'], rt_fuego_ironworks: ['제철소'], rt_route_205_north: ['205북'],
   ch04_eterna_forest: ['영원의숲'], ev_rotom: ['양옥집'], ch04_eterna_gym: ['영원'], ch04_galactic_eterna: ['영원'], ch05_cycling_road: ['사이클링로드'], rt_route_206: ['206'], ch05_route_206_207: ['207'],
-  rt_mt_coronet_1f: ['천관산1층'], rt_route_208: ['208'], rt_route_211: ['211서'], rt_route_211_east: ['211동'], rt_route_212: ['212'],
+  rt_mt_coronet_1f: ['천관산1층'], rt_route_208: ['208'], rt_route_211: ['211서'], rt_route_211_east: ['211동'], rt_route_212_north: ['212북'], rt_route_212: ['212남'],
   rt_route_219: ['219'], rt_route_220: ['220'], rt_route_221: ['221'],
   ch05_hearthome_intro: ['연고'], ch05_hearthome_gym: ['연고'], ch06_route_209: ['209'], side_lost_tower: ['로스트타워'], ch06_solaceon_town: ['신수'], ch06_solaceon_ruins: ['신수유적'], ev_spiritomb: ['209'],
   rt_route_210: ['210남'], rt_route_210_north: ['210북'], ch06_route_210_215: ['215'],
   ch06_veilstone_gym: ['장막'], ch06_veilstone_galactic: ['장막'], ch12_galactic_cyrus: ['본부', '장막'], ch12_galactic_hq: ['본부', '장막'], ch07_route_214: ['214'], rt_maniac_tunnel: ['매니아터널'], rt_valor_lakefront: ['입지호수근처'], ch07_route_214_213: ['213'],
-  rt_pokemon_mansion: ['저택'], rt_sendoff_spring: ['송별의샘'],
+  rt_pokemon_mansion: ['저택'], rt_trophy_garden: ['저택뒤뜰'], rt_restaurant: ['레스토랑'], rt_cafe_cabin: ['카페산장'], rt_sendoff_spring: ['송별의샘'],
   ch07_pastoria_rival: ['들판'], ch07_pastoria_gym: ['들판'], ch07_pastoria_galactic: ['들판'], ch08_celestic_town: ['봉신'], side_great_marsh: ['대습초원'], ch08_celestic_ruins: ['봉신'], ch09_route_218_canalave: ['218'],
   ch09_canalave_gym: ['운하'], ch09_canalave_library: ['운하'], ch09_iron_island: ['강철섬'], ch10_lake_valor: ['입지호수'], ch10_lake_verity: ['진실호수'],
   ch11_route_216: ['216'], ch11_route_216_217: ['217'], rt_acuity_lakefront: ['예지호수근처'], ch11_snowpoint_gym: ['선단'], ch11_lake_acuity: ['예지호수'], ch13_mt_coronet_climb: ['천관산'], ch13_spear_pillar: ['창기둥'],
@@ -72,8 +72,8 @@ const AREAS = {
 };
 const TOUCH = `떡잎-201 201-진실호수 떡잎-진실호수 201-잔모래 잔모래-202 202-축복 축복-203 203-무쇠게이트 무쇠게이트-무쇠 무쇠-탄갱 무쇠-207 사이클링로드-206 206-207 206-미혹의동굴 사이클링로드-영원 축복-204남 204남-샛길 샛길-204북 204북-꽃향기
   꽃향기-꽃밭 꽃향기-205남 205남-발전소 205남-영원의숲 205남-205북 205남-제철소 영원의숲-205북 205북-영원 영원의숲-양옥집 영원-211서 211서-천관산1층 천관산1층-211동 211동-봉신 207-천관산1층 천관산1층-208
-  208-연고 천관산1층-216 천관산1층-천관산 천관산-창기둥 창기둥-깨어진세계 연고-209 연고-212 212-저택 212-들판 209-로스트타워 209-신수 신수-신수유적 신수-210남 210남-215 210남-210북 210북-봉신 215-장막 장막-214 장막-본부
-  214-매니아터널 214-입지호수근처 입지호수근처-213 213-들판 들판-대습초원 입지호수근처-입지호수 입지호수근처-222 214-송별의샘 송별의샘-귀혼동굴 송별의샘-깨어진세계 222-물가 물가-223 223-챔피언로드 챔피언로드-리그 챔피언로드-224 리그-224 축복-218
+  208-연고 천관산1층-216 천관산1층-천관산 천관산-창기둥 창기둥-깨어진세계 연고-209 연고-212북 212북-212남 212북-저택 저택-저택뒤뜰 212남-들판 209-로스트타워 209-신수 신수-신수유적 신수-210남 210남-215 210남-210북 210남-카페산장 210북-봉신 215-장막 장막-214 장막-본부
+  214-매니아터널 214-입지호수근처 입지호수근처-213 213-들판 들판-대습초원 입지호수근처-입지호수 입지호수근처-레스토랑 입지호수근처-222 214-송별의샘 송별의샘-귀혼동굴 송별의샘-깨어진세계 222-물가 물가-223 223-챔피언로드 챔피언로드-리그 챔피언로드-224 리그-224 축복-218
   218-운하 운하-강철섬 216-217 217-예지호수근처 예지호수근처-선단 예지호수근처-예지호수 선단-파이트 파이트-225 파이트-230 225-서바이벌 서바이벌-226 226-227 226-228 227-하드마운틴 228-229 229-리조트 리조트-230 잔모래-219 219-220 220-221`
   .split(/\s+/).map((p) => p.split('-'));
 const touches = (a, b) => a.some((x) => b.some((y) => x === y || TOUCH.some(([p, q]) => (p === x && q === y) || (p === y && q === x))));
@@ -231,8 +231,8 @@ test('이야기 끝까지: 어디서 끝났든, 어느 마을로 날아갔든 �
 
 test('새 도로: 트레이너는 선택이고, 떠났다 와도 이긴 기록이 남는다', () => {
   const roads = db.story.stages.filter((s) => s.passage);
-  expect(roads.map((s) => s.nameKo)).toEqual(['천관산 1층', '208번도로', '211번도로 서쪽', '211번도로 동쪽', '212번도로', '219번도로', '220번수로', '221번도로',
-    '무쇠게이트', '험한 샛길', '골풀무제철소', '205번도로 북쪽', '206번도로', '210번도로 남쪽', '210번도로 북쪽', '입지호수 근처', '매니아 터널', '포켓몬저택', '예지호수 근처', '송별의 샘']);
+  expect(roads.map((s) => s.nameKo)).toEqual(['천관산 1층', '208번도로', '211번도로 서쪽', '211번도로 동쪽', '212번도로 북쪽', '212번도로 남쪽', '219번도로', '220번수로', '221번도로',
+    '무쇠게이트', '험한 샛길', '골풀무제철소', '205번도로 북쪽', '206번도로', '210번도로 남쪽', '카페 산장', '210번도로 북쪽', '입지호수 근처', '레스토랑', '매니아 터널', '포켓몬저택', '포켓몬저택 뒤뜰', '예지호수 근처', '송별의 샘']);
   const names = db.story.stages.flatMap((s) => (s.trainers || []).map((t) => t.id));
   expect(new Set(names).size).toBe(names.length);
   const rs = save('ch03_floaroma_town');
