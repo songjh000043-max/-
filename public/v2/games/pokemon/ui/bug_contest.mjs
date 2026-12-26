@@ -3,10 +3,9 @@ import {
   afterContestBattle, chooseCaught, claimPendingPrize, CONTEST_BALLS, CONTEST_KIND, contestLead, contestOf, contestOver, contestRunning, joinBlock,
   joinContest, leaveContest, nextTable, searchContest, settleContest, stepContest,
 } from '../engine/bug_contest.mjs';
-import { estimateMoveDamage, moveBlockReason } from '../engine/battle.mjs';
+import { estimateMoveDamage, pickBlockReason, usableMoves } from '../engine/battle.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { payPoints } from '../engine/points.mjs';
 import { playerArt } from '../engine/region.mjs';
 import { fillLine, gateOpen } from '../engine/town_services.mjs';
 import { el, facilityShell, getItem, getSpecies, itemImg, makeImg, monName, monSprite } from './menus.mjs';
@@ -57,7 +56,6 @@ export function createBugContestFeature(ctx) {
   const iconOf = (key) => makeImg(getSpecies(db, key)?.sprites?.box || `pokemon/box/${key}.png`, '', { pixel: true });
   const fill = (text, values) => fillLine(text, values, withJosa);
   const quietly = () => ctx.renderCurrentView({ instant: true });
-  let paying = false;
   let moves = false; // the move list of the battle pad is open
 
   /* ---------------- the desk ---------------- */
@@ -122,29 +120,20 @@ export function createBugContestFeature(ctx) {
   /* ---------------- in the grass ---------------- */
 
   async function search() {
-    if (ctx.isBusy() || paying) return;
+    if (ctx.isBusy()) return;
     const cfg = cfgNow();
-    const rs = ctx.rs();
     if (!cfg) return;
-    paying = true;
-    try {
-      const paid = await payPoints(rs, ctx.api, cfg.searchCost, { reasonKo: '곤충채집 대회', whatKo: '풀숲을 조사하려면', devMode: ctx.devOn() });
-      if (!paid.ok) {
-        ctx.toast(paid.msg);
-        return;
-      }
-      const res = searchContest(db, cfg, rs);
-      if (!res.ok) {
-        ctx.toast(res.reason);
-        return;
-      }
-      moves = false;
-      ctx.startBattle({ kind: 'wild', wildMon: res.mon }, { prebuilt: res.battle });
-      ctx.persist(); // the meeting is settled: reloading the page meets the same Pokémon
-      ctx.updateHeader();
-    } finally {
-      paying = false;
+    // Tried on a copy first: a search that is refused costs nothing. Only the real one comes back (`res.mon`, `res.battle`).
+    const res = await ctx.payFor({ cost: cfg.searchCost, reasonKo: '곤충채집 대회', whatKo: '풀숲을 조사하려면', run: (r) => searchContest(db, cfg, r) });
+    if (!res) return;
+    if (!res.ok) {
+      ctx.toast(res.reason);
+      return;
     }
+    moves = false;
+    ctx.startBattle({ kind: 'wild', wildMon: res.mon }, { prebuilt: res.battle });
+    ctx.persist(); // the meeting is settled: reloading the page meets the same Pokémon
+    ctx.updateHeader();
   }
 
   async function finish() {
@@ -324,7 +313,7 @@ export function createBugContestFeature(ctx) {
     const mon = battle.playerSide.team[battle.playerSide.activeIdx];
     const list = mon.moves.map((m, index) => {
       const move = db.moves[m.slug];
-      const why = ctx.devOn() ? '' : moveBlockReason(db, battle, 'player', m.slug);
+      const why = ctx.devOn() ? '' : pickBlockReason(db, battle, 'player', m.slug);
       const { eff = 1 } = move.category === 'status' ? {} : estimateMoveDamage(db, battle, 'player', { ...move, ...m }) || {};
       const note = move.category === 'status' || eff === 1 ? '' : eff === 0 ? ' · 효과 없음' : eff > 1 ? ' · 효과 굉장' : ' · 효과 별로';
       return el('button', {
@@ -334,7 +323,7 @@ export function createBugContestFeature(ctx) {
         el('div', { className: 'pk-move-bottom' }, [ptCategory(move.category), el('span', { className: 'pk-move-meta', text: why ? '지금은 못 써요' : `PP ${m.pp}${note || `/${m.maxPp}`}` })]),
       ]);
     });
-    const stuck = mon.moves.every((m) => !(m.pp > 0) || moveBlockReason(db, battle, 'player', m.slug));
+    const stuck = ctx.devOn() ? mon.moves.every((m) => !(m.pp > 0)) : !usableMoves(db, battle, 'player').length;
     return el('div', { className: 'pk-subctrl pk-pt' }, [
       stuck ? ptButton('발버둥 · 쓸 수 있는 기술이 없어요', { tone: 'warn', disabled: busy, onClick: () => { moves = false; act({ type: 'move', moveIdx: 0 }); } }) : el('div', { className: 'pk-ctrl-grid-2 pk-moves-grid' }, list),
       ptButton('돌아간다', { disabled: busy, dataset: { pkContest: 'back' }, onClick: () => { moves = false; ctx.renderControls('battle'); } }),

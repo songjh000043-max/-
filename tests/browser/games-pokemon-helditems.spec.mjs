@@ -3,9 +3,10 @@ import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon, giveWildItem, healParty, learnOrReplaceMove } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
-import { createBattle, rollPickup, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { createBattle, pickBlockReason, rollPickup, stepBattle, usableMoves } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import * as B from '../../public/v2/games/pokemon/engine/battleground.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { collectDaycareEgg, getDaycareStatus, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
@@ -475,6 +476,43 @@ async function boot(page) {
   };
   return { errors, visit, region, fits };
 }
+
+test('구애 도구: 묶인 기술을 못 쓰게 되면 갇히지 않고 발버둥이 나가고, 도구를 잃으면 풀린다', () => {
+  const shut = {
+    disable: (b) => Object.assign(b.playerSide.volatile, { disable: 4, disableMove: 'tackle' }),
+    taunt: (b) => { b.playerSide.volatile.taunt = 3; },
+    torment: (b) => Object.assign(b.playerSide.volatile, { torment: true, lastMove: 'tackle' }),
+    pp0: (b) => { b.playerSide.team[0].moves[0].pp = 0; },
+  };
+  for (const heldItem of ['choice-band', 'choice-specs', 'choice-scarf']) {
+    for (const [why, shutOut] of Object.entries(shut)) {
+      const first = why === 'taunt' ? 'splash' : 'tackle';
+      const { rs, battle } = turn({ me: { heldItem, moves: [move(first), move('earthquake')] }, foe: { level: 100 } });
+      expect(battle.playerSide.volatile.choiceLock, why).toBe(first);
+      expect(usableMoves(db, battle, 'player').map((m) => m.slug), why).toEqual([first]);
+      expect(pickBlockReason(db, battle, 'player', 'earthquake')).toContain('구애');
+      // Another move is refused, and costs nothing.
+      expect(stepBattle(db, battle, { type: 'move', moveIdx: 1 }, rs)).toMatchObject({ turnCost: 0, events: [{ invalid: true }] });
+      shutOut(battle);
+      expect(usableMoves(db, battle, 'player'), `${heldItem} ${why}`).toEqual([]);
+      expect(chooseSmartPlayerAction(db, battle, rs).type).toBe('move');
+      const res = dice(0.5, () => stepBattle(db, battle, { type: 'move', moveIdx: 1 }, rs));
+      expect(res.turnCost, `${heldItem} ${why}`).toBe(1);
+      expect(res.events.map((e) => e.text || '').join('\n'), `${heldItem} ${why}`).toContain('발버둥');
+      expect(battle.playerSide.volatile.choiceLock, 'Struggle holds nobody').toBe(first);
+    }
+  }
+  const lost = turn({ me: { heldItem: 'choice-band', moves: [move('tackle'), move('earthquake')] }, reply: 'knock-off' });
+  expect([lost.a.heldItem, lost.battle.playerSide.volatile.choiceLock]).toEqual([null, null]);
+  expect(usableMoves(db, lost.battle, 'player')).toHaveLength(2);
+});
+
+test('이야기의 야생 포켓몬도 그 종이 지닌 도구를 들고 나오고, 스테이지가 정한 도구가 먼저다', () => {
+  const met = (wildBoss) => story.makeWildBoss(db, { locationKo: '어딘가', wildBoss: { level: 70, ...wildBoss } }).heldItem;
+  expect(met({ key: '250' })).toBe('sacred-ash');
+  expect(met({ key: '250', heldItem: 'leftovers' })).toBe('leftovers');
+  expect(dice(0.99, () => met({ key: '143' }))).toBe('leftovers');
+});
 
 test('화면: PP 업은 기술을 골라 쓰고, 다 올린 기술은 고를 수 없다', async ({ page }) => {
   const { errors, visit, region: now, fits } = await boot(page);

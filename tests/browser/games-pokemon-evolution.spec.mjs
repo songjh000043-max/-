@@ -211,6 +211,8 @@ test('도구 진화 장면 도중 새로고침해도 진화와 도구가 맞는�
   await seedStone(page);
   await useStone(page, 'fire-stone', 1);
   await expect(page.locator('[data-pk-modal="evolution"] .pk-evo-stage')).toHaveAttribute('data-phase', /glow|morph/);
+  // The save is written behind the scene: wait until the disk has the evolution.
+  await expect.poll(async () => (await savedRegion(page, 'evo-reload')).party.map((m) => m.key)).toEqual(['123', '136']);
   await page.reload();
   await bootAlone(page, 'evo-reload');
   const rs = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);

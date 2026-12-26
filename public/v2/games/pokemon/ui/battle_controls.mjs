@@ -1,5 +1,5 @@
 import { el, getItemIcon } from './assets.mjs';
-import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
+import { estimateMoveDamage, pickBlockReason, resolveMoveType, usableMoves } from '../engine/battle.mjs';
 import { costTag } from '../engine/points.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
 import { safariPlace } from '../engine/safari.mjs';
@@ -765,8 +765,8 @@ function renderBattleMoves(ctx) {
   const rawMoves = Array.isArray(pMon?.moves) ? pMon.moves : [];
   const moves = rawMoves.map((m) => lookupMove(ctx.db, m)).filter(Boolean);
   const live = ctx.battle?.playerSide && ctx.battle?.enemySide;
-  const reasons = moves.map(m => live && !ctx.devMode ? moveBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
-  const allEmpty = moves.length > 0 && moves.every((m, i) => Number(m.pp) <= 0 || reasons[i]);
+  const reasons = moves.map(m => live && !ctx.devMode ? pickBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
+  const allEmpty = moves.length > 0 && (live && !ctx.devMode ? !usableMoves(ctx.db, ctx.battle, 'player').length : moves.every((m) => Number(m.pp) <= 0));
   const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
   const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : isVeiled(ctx) ? '0 P' : '1 P 사용', onBack: () => ctx.onSetSubView?.('root') });
 

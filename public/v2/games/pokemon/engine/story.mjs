@@ -23,6 +23,7 @@ import {
   getUsableEvoTargets,
   healParty,
   gainFriendship,
+  giveWildItem,
   learnOrReplaceMove,
   nextAbility,
   raiseMaxPp,
@@ -86,20 +87,20 @@ function consumeBagItem(regionState, itemSlug, qty = 1) {
 }
 
 /* ------------------------------------------------------------------ */
-/* The rival's name                                                    */
+/* Names in the texts                                                  */
 /* ------------------------------------------------------------------ */
 
 const rivalNameOf = (db) => regionOf(db).rivalNameKo || DEFAULT_RIVAL_NAME;
-const rivalTexts = new WeakMap();
+const namedTexts = new WeakMap();
 
-/** Every `{ holder, key, text }` of `root` whose text names the rival. */
-function findRivalTexts(root) {
+/** Every `{ holder, key, text }` of `root` whose text names the rival or the professor's assistant (who waits for `formatStoryText` in a spoken line). */
+function findNamedTexts(root) {
   const slots = [];
   const walk = (holder) => {
     for (const key of Object.keys(holder)) {
       const v = holder[key];
       if (typeof v === 'string') {
-        if (v.includes('{rival}')) slots.push({ holder, key, text: v });
+        if (v.includes('{rival}') || (v.includes('{assistant}') && !('text' in holder))) slots.push({ holder, key, text: v });
       } else if (v && typeof v === 'object') walk(v);
     }
   };
@@ -108,21 +109,24 @@ function findRivalTexts(root) {
 }
 
 /**
- * Writes the rival's name into the story, world and map texts (`{rival}` in the data files), so every reader of
- * `db` gets finished text. The templates are kept aside: a new name (or another save) is filled in again.
+ * Writes the rival's name and the assistant's into the story, world and map texts (`{rival}`, `{assistant}` in the data files), so
+ * every reader of `db` gets finished text. The assistant goes by the player's gender. The templates are kept aside: a new name,
+ * another gender or another save is filled in again.
  */
 export function syncRivalName(db, regionState) {
   const name = regionState?.rivalName || rivalNameOf(db);
+  const names = { rival: name, assistant: assistantNameOf(db, regionState) };
+  const now = `${names.rival}|${names.assistant}`;
   for (const root of [db?.story, db?.world, db?.mapInfo]) {
     if (!root) continue;
-    let state = rivalTexts.get(root);
+    let state = namedTexts.get(root);
     if (!state) {
-      state = { name: null, slots: findRivalTexts(root) };
-      rivalTexts.set(root, state);
+      state = { names: null, slots: findNamedTexts(root) };
+      namedTexts.set(root, state);
     }
-    if (state.name === name) continue;
-    state.name = name;
-    for (const { holder, key, text } of state.slots) holder[key] = fillNames(text, { rival: name });
+    if (state.names === now) continue;
+    state.names = now;
+    for (const { holder, key, text } of state.slots) holder[key] = fillNames(text, names);
   }
   return name;
 }
@@ -194,14 +198,16 @@ function isWildBossWaiting(stage, rs, prog) {
 const wildBossTimes = (stage) => Math.max(1, Math.floor(stage?.wildBoss?.repeat || 1));
 
 /** The Pokémon of `stage.wildBoss`, ready for its battle. `wildBoss.shiny`: always in its other colour. */
-export function makeWildBoss(db, stage) {
+export function makeWildBoss(db, stage, rs = null) {
   const wb = stage.wildBoss;
-  return createMon(db, wb.key, wb.level, {
+  const mon = createMon(db, wb.key, wb.level, {
     originRegion: regionOf(db).id,
     metLocation: stage.locationKo || stage.nameKo,
     metLevel: wb.level,
     ...(wb.shiny === true ? { shiny: true } : {}),
   });
+  if (wb.heldItem) mon.heldItem = wb.heldItem;
+  return giveWildItem(db, mon, rs); // what its species carries, unless it has something already
 }
 
 /**
@@ -1242,6 +1248,8 @@ function isFemalePlayer(regionState) {
   return g === 'f' || g === 'female';
 }
 
+const assistantNameOf = (db, rs) => heroNames(db)[isFemalePlayer(rs) ? 'boy' : 'girl'];
+
 /**
  * Fills in the names of a line. `values` = what only the caller knows: `{ species, species2, item, move, badge, place }` (key, slug or id,
  * or the name itself), `{ count, count2, size, money, name }`. One that is not given stays as it is written.
@@ -1254,7 +1262,7 @@ export function formatStoryText(text, regionState, db, values = null) {
   const { boy, girl } = heroNames(db);
   const rawName = typeof regionState?.playerName === 'string' ? regionState.playerName.trim() : '';
   const player = rawName && rawName !== '트레이너' ? rawName : (female ? girl : boy);
-  const assistant = female ? boy : girl;
+  const assistant = assistantNameOf(db, regionState);
   const starterKey = regionState?.starterKey != null ? String(regionState.starterKey) : '';
   const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
   const rivalStarter = getSpecies(db, regionOf(db).rivalStarter?.[starterKey])?.nameKo || '파트너';

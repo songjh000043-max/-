@@ -243,6 +243,11 @@ test('화면: 금빛시티 도장 → 승부 → 새로고침 → 승리 → 오
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled({ timeout: 15000 });
   expect((await region(page)).activeBattle).toMatchObject({ stageId: null, special: { kind: 'battleground', dojo: true, trainerId: LEADERS[0] } });
   await shot(page, 'dojo-battle');
+  // The save is written behind the scene: wait until the battle is on the disk, or the reload may open an older save.
+  await expect.poll(() => page.evaluate(async () => {
+    const { loadSave } = await import('/v2/games/pokemon/engine/state.mjs');
+    return (await loadSave({ store: { key: 'dc-game:pokemon:dojo' } })).regions.johto.activeBattle?.special?.trainerId;
+  })).toBe(LEADERS[0]);
   await openGame(page, { isAdmin: true, key: 'dc-game:pokemon:dojo' });
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled({ timeout: 15000 });
   await finish(page, true);

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { computeDamage, createBattle, estimateMoveDamage, hiddenPowerType, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, hiddenPowerType, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
@@ -629,4 +629,45 @@ test('화면: 배턴터치 뒤에 파티가 열리고, 다시 들어와도 고�
   expect(await battle()).toMatchObject({ forcedSwitch: false, pivot: null, playerSide: { activeIdx: 2, stages: { atk: 2 } } });
   await expect(page.locator('.pk-controls-slot .pk-ptc')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('잠듦은 1~3턴을 온전히 자고, 맹독은 1/16부터 늘며 교체하면 처음부터다', () => {
+  for (const [dice, asleep] of [[0, 1], [0.5, 2], [0.99, 3]]) {
+    const f = fight(['spore', 'splash'], ['tackle']);
+    roll(dice);
+    f.move();
+    roll(0.5);
+    let turns = 0;
+    while (f.d.status === 'slp' && turns < 9) {
+      turns += 1; // this turn went by asleep
+      f.move(1);
+    }
+    expect([f.d.status, turns], `dice ${dice}`).toEqual([null, asleep]);
+  }
+  const f = fight(['splash'], ['toxic'], { bench: true });
+  const parts = [];
+  const pass = (action) => {
+    const { hp } = f.a;
+    f.act(action);
+    parts.push(Math.round(((hp - f.a.hp) * 16) / f.a.maxHp));
+  };
+  for (let i = 0; i < 3; i += 1) pass({ type: 'move', moveIdx: 0 });
+  expect(parts).toEqual([1, 2, 3]);
+  f.d.moves = make('143', ['splash']).moves;
+  f.act({ type: 'switch', partyIdx: 1 });
+  expect([f.a.status, f.a.toxCounter]).toEqual(['tox', 0]);
+  const { hp } = f.a;
+  f.act({ type: 'switch', partyIdx: 0 });
+  expect(Math.round(((hp - f.a.hp) * 16) / f.a.maxHp)).toBe(1);
+});
+
+test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지가 풀린다', () => {
+  for (const hold of [{ bound: 5, boundKo: '김밥말이' }, { cantEscape: true }]) {
+    const f = fight(['tackle'], ['splash'], { bench: true, trainer: true, foes: [make('143', ['splash'])] });
+    Object.assign(f.p.volatile, hold);
+    expect(canEscapeOrSwitch(db, f.b, 'player')).not.toMatchObject({ ok: true });
+    f.d.hp = 1;
+    f.move();
+    expect([f.e.activeIdx, Number(f.p.volatile.bound || 0), Boolean(f.p.volatile.cantEscape)]).toEqual([1, 0, false]);
+  }
 });

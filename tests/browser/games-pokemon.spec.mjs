@@ -437,6 +437,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
 
   // 5. Reload the saved battle. No point means no turn or HP change.
   const savedBattle = (await region()).activeBattle;
+  // The turn is written behind the scene: wait until the disk has it.
+  await expect.poll(async () => (await savedSinnoh(page))?.activeBattle?.turn).toBe(savedBattle.turn);
   await page.reload();
   await page.evaluate(() => { window.__pkFastAnim = true; });
   await navTo(page, 'game');

@@ -400,9 +400,9 @@ function applyStatus(db, battle, sideName, status, events, sourceText = null, op
   mon.status = status;
   if (status === 'slp' || status === 'frz') getSide(battle, sideName).volatile.bide = null;
   if (status === 'slp') {
-    mon.sleepTurns = 1 + Math.floor(Math.random() * 3); // 1~3 turns
+    mon.sleepTurns = 2 + Math.floor(Math.random() * 3); // 1~3 turns asleep: the count drops before the check, and at 0 it wakes and moves
   } else if (status === 'tox') {
-    mon.toxCounter = 1;
+    mon.toxCounter = 0; // counted up before each damage: 1/16, 2/16, …
   }
   pushEvent(events, battle, {
     type: 'status',
@@ -889,6 +889,7 @@ function addParticipant(battle, uid) {
 function syncPlayerTeamToRegion(battle, regionState) {
   if (!regionState || !Array.isArray(regionState.party)) return;
   for (const bMon of battle.playerSide.team) {
+    if (bMon.isEgg) continue; // it may have hatched since (speed mode): the newborn has the egg's uid
     const target = regionState.party.find((m) => m && m.uid === bMon.uid);
     if (!target) continue;
     target.hp = clamp(bMon.hp, 0, bMon.maxHp ?? target.maxHp);
@@ -912,6 +913,7 @@ function syncPlayerTeamToRegion(battle, regionState) {
 function pullNewStatsIntoBattleMon(regionState, battle) {
   if (!regionState || !Array.isArray(regionState.party)) return;
   for (const bMon of battle.playerSide.team) {
+    if (bMon.isEgg) continue;
     const src = regionState.party.find((m) => m && m.uid === bMon.uid);
     if (!src) continue;
     bMon.level = src.level;
@@ -1739,6 +1741,35 @@ export function moveBlockReason(db, battle, sideName, slug) {
   return null;
 }
 
+const CHOICE_ITEMS = ['choice-band', 'choice-specs', 'choice-scarf'];
+const CHOICE_REASON = '구애 도구 효과로 같은 기술만 쓸 수 있어요!';
+
+/** Is `slug` shut out by the move a Choice item holds on to? Only while the item works; a forced move (charge, rampage, Encore) goes its own way. */
+function choiceBlocks(battle, sideName, slug) {
+  const lock = getSide(battle, sideName)?.volatile?.choiceLock;
+  const mon = getActive(battle, sideName);
+  return Boolean(lock && slug !== lock && CHOICE_ITEMS.includes(activeItem(mon)) && mon.moves.some((m) => m.slug === lock) && !forcedMoveOf(battle, sideName));
+}
+
+/** The hold ends for good with the item (Knock Off, Trick, Fling …) or with the move itself. */
+function releaseChoiceLocks(battle) {
+  for (const sideName of ['player', 'enemy']) {
+    const v = getSide(battle, sideName).volatile;
+    const mon = getActive(battle, sideName);
+    if (v.choiceLock && mon && !(CHOICE_ITEMS.includes(mon.heldItem) && mon.moves.some((m) => m.slug === v.choiceLock))) v.choiceLock = null;
+  }
+}
+
+/** The move slots that can be picked now. None = Struggle. The engine, the speed mode and the move buttons all ask here. */
+export function usableMoves(db, battle, sideName) {
+  return (getActive(battle, sideName)?.moves || [])
+    .filter((m) => m.pp > 0 && !moveBlockReason(db, battle, sideName, m.slug) && !choiceBlocks(battle, sideName, m.slug));
+}
+
+/** Why a move with PP left is not among `usableMoves` ('' = it is). */
+export const pickBlockReason = (db, battle, sideName, slug) =>
+  moveBlockReason(db, battle, sideName, slug) || (choiceBlocks(battle, sideName, slug) ? CHOICE_REASON : '');
+
 function isGrounded(db, battle, sideName) {
   const mon = getActive(battle, sideName);
   const side = getSide(battle, sideName);
@@ -1871,10 +1902,15 @@ const passOn = (side) => ({ stages: { ...side.stages }, volatile: Object.fromEnt
 function switchInMon(db, battle, sideName, idx, events, text, { ability = true, pass = null } = {}) {
   const side = getSide(battle, sideName);
   const outgoing = getActive(battle, sideName);
-  if (outgoing) delete outgoing.unburden;
+  if (outgoing) {
+    delete outgoing.unburden;
+    outgoing.toxCounter = 0; // bad poison starts over
+  }
+  // What the one leaving held in place is free again. (Baton Pass hands on what binds the receiver, not this.)
+  Object.assign(getSide(battle, oppSideName(sideName)).volatile, { bound: 0, boundKo: null, cantEscape: false });
   if (outgoing?.hp > 0 && outgoing.ability === 'natural-cure') {
     outgoing.status = null;
-    outgoing.sleepTurns = outgoing.toxCounter = 0;
+    outgoing.sleepTurns = 0;
   }
   if (outgoing?.hp > 0 && outgoing.ability === 'regenerator') outgoing.hp = Math.min(outgoing.maxHp, outgoing.hp + Math.floor(outgoing.maxHp / 3));
   const mon = side.team[idx];
@@ -2795,7 +2831,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   }
 
   // Choice lock
-  if (['choice-band', 'choice-specs', 'choice-scarf'].includes(activeItem(attacker)) && !attSide.volatile.choiceLock && !called) {
+  if (CHOICE_ITEMS.includes(activeItem(attacker)) && !attSide.volatile.choiceLock && !called && move.slug !== 'struggle') {
     attSide.volatile.choiceLock = move.slug;
   }
   if (!called) {
@@ -3851,7 +3887,7 @@ export function applyEvGain(db, mon, yieldMap) {
 }
 
 /** Gives EVs to the living participants (or the first living party member) of the region party. Never in dev mode. */
-function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
+function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, caughtUid) {
   if (battle?.devMode === true || regionState?.devMode === true) return;
   if (!regionState || !Array.isArray(regionState.party)) return;
   const yieldMap = getEvYield(getSpecies(db, defeatedEnemy?.key));
@@ -3859,7 +3895,7 @@ function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
   const participants = Array.isArray(battle.participants) && battle.participants.length ? new Set(battle.participants) : null;
   const firstLivingIdx = regionState.party.findIndex(canBattle);
   regionState.party.forEach((mon, i) => {
-    if (!canBattle(mon)) return;
+    if (!canBattle(mon) || mon.uid === caughtUid) return;
     if (participants ? !participants.has(mon.uid) : i !== firstLivingIdx) return;
     // Power items: +8 to their stat on top of the usual yield (252 / 510 caps in applyEvGain).
     const base = { ...yieldMap };
@@ -3896,17 +3932,17 @@ function benchExpText(gains) {
   return `${said} ${up[0].nameKo} 외 ${up.length - 1}마리의 레벨이 올랐다!`;
 }
 
-function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
+/** `caughtUid`: caught just now and in the party already; it gains nothing from its own catch. */
+function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events, caughtUid = null) {
   syncPlayerTeamToRegion(battle, regionState);
   if (battle.noGain) return;
   // Developer mode never grants EXP, so no level-up, move or evolution can follow either.
   if (battle.devMode === true || regionState?.devMode === true) return;
-  awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events);
-  // Eggs are left out of the EXP share (the party list itself is never reordered).
+  awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, caughtUid);
+  // Eggs and the one just caught are left out of the EXP share (the party list itself is never reordered).
   const party = Array.isArray(regionState?.party) ? regionState.party : [];
-  const expView = party.some((m) => m?.isEgg === true)
-    ? { ...regionState, party: party.filter((m) => m?.isEgg !== true) }
-    : regionState;
+  const sharing = party.filter((m) => m?.isEgg !== true && !(caughtUid && m?.uid === caughtUid));
+  const expView = sharing.length < party.length ? { ...regionState, party: sharing } : regionState;
   const expRes = grantExpToParty(db, expView, defeatedEnemy, battle.participants);
   pullNewStatsIntoBattleMon(regionState, battle);
   battle.expGains.push(...expRes.gains);
@@ -4005,6 +4041,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
   if (battle.outcome) return true;
 
   settleItems(db, battle, events);
+  releaseChoiceLocks(battle);
   syncNeutralizingGas(db, battle, events);
   syncForecast(db, battle, events);
   const pActive = getActive(battle, 'player');
@@ -4248,7 +4285,7 @@ function runEndOfTurn(db, battle, events) {
           text: `${withJosa(monLabel(mon, sideName), '은', '는')} 독 피해를 입었다!`,
         });
       } else if (mon.status === 'tox') {
-        mon.toxCounter = Math.max(1, (mon.toxCounter || 0) + 1);
+        mon.toxCounter = Math.min(15, (mon.toxCounter || 0) + 1);
         const chip = Math.max(1, Math.floor((mon.maxHp * mon.toxCounter) / 16));
         dealDamageWithSurvival(battle, sideName, chip, events, {
           ignoreSash: true,
@@ -4412,9 +4449,7 @@ function runEndOfTurn(db, battle, events) {
     const mon = getActive(battle, sideName);
     const status = mon ? STATUS_ORBS[activeItem(mon)] : null;
     if (!status || mon.hp <= 0 || mon.status) continue;
-    if (applyStatus(db, battle, sideName, status, events, db.items?.[mon.heldItem]?.nameKo) === true && mon.status === 'tox') {
-      mon.toxCounter = 0; // the first poison damage comes next turn, at 1/16
-    }
+    applyStatus(db, battle, sideName, status, events, db.items?.[mon.heldItem]?.nameKo);
   }
 
   // Decrement screens
@@ -4693,11 +4728,10 @@ function chooseEnemyMove(db, battle) {
     return { moveIdx: idx, moveSlug: forced.slug, slot: idx >= 0 ? enemy.moves[idx] : null, forced: true };
   }
 
-  const locked = enemySide.volatile.choiceLock;
+  const usable = usableMoves(db, battle, 'enemy');
   const available = enemy.moves
     .map((slot, idx) => ({ slot, idx, move: getMoveData(db, slot.slug) }))
-    .filter((entry) => entry.slot.pp > 0 && entry.move && (!locked || entry.slot.slug === locked))
-    .filter((entry) => !moveBlockReason(db, battle, 'enemy', entry.slot.slug));
+    .filter((entry) => entry.move && usable.includes(entry.slot));
 
   if (available.length === 0) {
     return { moveIdx: -1, moveSlug: 'struggle', slot: null };
@@ -5034,7 +5068,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
       text: `신난다! ${withJosa(caughtMon.nickname, '을', '를')} 잡았다!`,
     });
     if (storedIn === 'pc') pushEvent(events, battle, { type: 'text', side: 'player', text: boxedLine(caughtMon.nickname) });
-    awardEnemyFaintExp(db, battle, target, regionState, events);
+    awardEnemyFaintExp(db, battle, target, regionState, events, caughtMon.uid);
     battle.outcome = 'caught';
     if (regionState) regionState.battlesWon = (regionState.battlesWon || 0) + 1;
   } else {
@@ -5540,6 +5574,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
   }
   normalizeSideState(battle.playerSide);
   normalizeSideState(battle.enemySide);
+  releaseChoiceLocks(battle); // a move can be forgotten between two turns
   battle.turnState = { ...freshTurnState(), ask: opts.askSwitch === true };
 
   // The trainer waits with the next Pokémon: `switch` or `stay` (turnCost = 0, nobody attacks)
@@ -5711,7 +5746,6 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       battle.turn += 1;
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
-    const usableMoves = pActive.moves.filter((m) => m.pp > 0 && !moveBlockReason(db, battle, 'player', m.slug));
     let pSlug = 'struggle';
     let pSlot = null;
     const pForced = forcedMoveOf(battle, 'player');
@@ -5720,7 +5754,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       // Charge turn 2, Thrash lock, Bide, recharge or Encore: the chosen button does not matter.
       pSlug = pForced.slug;
       pSlot = pActive.moves.find((m) => m.slug === pForced.slug) || null;
-    } else if (usableMoves.length === 0) {
+    } else if (usableMoves(db, battle, 'player').length === 0) {
       pSlug = 'struggle';
     } else {
       const idx = action.moveIdx;
@@ -5734,12 +5768,8 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
         pushEvent(events, battle, { type: 'text', invalid: true, text: `${withJosa(pActive.nickname, '은', '는')} ${blockedWhy}` });
         return finalizeResult(db, battle, events, null, 0, regionState);
       }
-      if (
-        battle.playerSide.volatile.choiceLock &&
-        slot.slug !== battle.playerSide.volatile.choiceLock &&
-        pActive.moves.some((m) => m.slug === battle.playerSide.volatile.choiceLock && m.pp > 0)
-      ) {
-        pushEvent(events, battle, { type: 'text', invalid: true, text: '구애 도구 효과로 같은 기술만 쓸 수 있어요!' });
+      if (choiceBlocks(battle, 'player', slot.slug)) {
+        pushEvent(events, battle, { type: 'text', invalid: true, text: CHOICE_REASON });
         return finalizeResult(db, battle, events, null, 0, regionState);
       }
       pSlug = slot.slug;

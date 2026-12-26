@@ -582,6 +582,11 @@ export function createUndergroundFeature(ctx) {
     function paintTrade() {
       const { offers, fresh } = visitTrader(db, ctx.rs());
       if (fresh) save();
+      if (fresh && deal) {
+        // The day turned while the counter was open: the row that was picked holds another thing now.
+        deal = null;
+        notice('새 물건이 들어왔어요.');
+      }
       pane.replaceChildren(
         el('div', { className: 'pk-ug-pouch' }, SPHERE_COLORS.map((color) => el('button', {
           type: 'button', className: `pk-ug-color ${pouch === color ? 'is-active' : ''}`, 'aria-expanded': String(pouch === color),

@@ -18,6 +18,15 @@ async function openPlace(page, id) {
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+/** Another region with every file its sources are read from. */
+const regionDb = (id) => {
+  const region = json('regions').find((r) => r.id === id);
+  return {
+    ...db, region, story: json(`${id}_story`), world: json(`${id}_world`), rules: { ...json('rules'), ...json(`${id}_rules`) }, regionRules: json(`${id}_rules`),
+    rematches: json(`${id}_rematches`), mapInfo: json(`${id}_map_info`), ...Object.fromEntries(region.files.map((f) => [f, json(`${id}_${f}`)])),
+    safari: json(`${id}_safari`), frontier: undefined,
+  };
+};
 const start = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'), { started: true, party: [createMon(db, '399', 20)], ...extra });
 const PRIZES = [['west_hut', 'tm-attract'], ['ruins', 'spooky-plate'], ['east_hut', 'tm-secret-power'], ['steps', 'amulet-coin']];
 
@@ -104,6 +113,13 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
     for (const line of lines) expect(line, item.slug).not.toMatch(/undefined|null|NaN|\[object|_/);
   }
   expect(none).toEqual([]);
+
+  // Johto joins this list with the Slowpoke Tail's place (another change of the same wave): `slowpoke-tail` is all it misses.
+  for (const id of ['kanto']) {
+    const land = regionDb(id);
+    const lost = allDexItems(land).filter((i) => !itemSources(land, i.slug).length).map((i) => i.slug);
+    expect(lost, id).toEqual([]);
+  }
 
   const has = (slug, text) => expect(itemSources(db, slug).join('\n'), slug).toContain(text);
   has('fresh-start-mochi', '4F');

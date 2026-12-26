@@ -1,11 +1,14 @@
 /** Johto: the bug-catching contest of the National Park — tables, opponents, score, places and prizes, and one contest played through. */
 import { test, expect } from '@playwright/test';
-import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import {
+  createEmptyRegionState, createEmptySave, depositToCrossRegionBank, depositToPC, moveOrSwapSlot, normalizeRegionState, releasePokemon, reorderParty,
+} from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import {
   chooseCaught, contestOf, contestOver, contestScore, drawContestWild, drawOpponents, joinBlock, joinContest, normalizeBugContest, rankContest, searchContest,
   settleContest, stepContest, afterContestBattle, claimPendingPrize, nextTable,
 } from '../../public/v2/games/pokemon/engine/bug_contest.mjs';
+import { payThenDo } from '../../public/v2/games/pokemon/engine/points.mjs';
 import { expectNoOverflow, gameData, openGame, patchState, readState } from './games-kit.mjs';
 
 const pokedex = gameData('pokedex');
@@ -165,6 +168,67 @@ test('배틀: 파티와 가방은 그대로 두고, 잡은 포켓몬은 따로 �
   rs.party.reverse();
   settleContest(db, cfg, rs);
   expect([rs.party[0].uid, rs.party.at(-1).uid, rs.party.length]).toEqual([lead, second.uid, 3]);
+});
+
+test('참가 중인 포켓몬은 심사 전까지 PC·전국 PC·놓아주기로 떠나지 못하고, 다른 포켓몬은 그대로 된다', () => {
+  const [party, box] = [(idx) => ({ area: 'party', idx }), (slotIdx) => ({ area: 'box', boxIdx: 0, slotIdx })];
+  const ways = {
+    맡기기: (rs) => depositToPC(rs, 0, 0),
+    놓아주기: (rs) => releasePokemon(rs, party(0)),
+    '빈 칸으로': (rs) => moveOrSwapSlot(rs, party(0), box(3)),
+    '박스와 맞바꾸기': (rs) => moveOrSwapSlot(rs, party(0), box(0)),
+    '박스에서 맞바꾸기': (rs) => moveOrSwapSlot(rs, box(0), party(0)),
+    '전국 PC': (rs, save) => depositToCrossRegionBank(save, 'johto', 'party', 0),
+  };
+  const enter = () => {
+    const save = createEmptySave();
+    const rs = save.regions.johto = saveAt(PARK, { party: [['157', 40], ['152', 5], ['10', 5]], championCleared: true });
+    rs.boxes[0][0] = createMon(db, '179', 5);
+    expect(joinContest(db, cfg, rs).ok).toBe(true);
+    return { save, rs };
+  };
+  for (const [name, go] of Object.entries(ways)) {
+    const { save, rs } = enter();
+    const was = structuredClone(save);
+    expect(go(rs, save), name).toMatchObject({ ok: false, reason: '곤충채집 대회에 참가 중인 포켓몬이에요.' });
+    expect(save, name).toEqual(was);
+    settleContest(db, cfg, rs);
+    expect(go(rs, save).ok, `${name}: 심사 뒤`).toBe(true);
+  }
+  const { rs } = enter();
+  expect(releasePokemon(rs, party(1)).ok).toBe(true);
+  expect(depositToPC(rs, 1, 0).ok).toBe(true);
+  expect(reorderParty(enter().rs, 0, 1).ok).toBe(true);
+});
+
+test('참가한 포켓몬이 이미 없는 예전 저장: 도망으로 끝내고 심사를 받는다', () => {
+  const rs = saveAt(PARK, { party: [['157', 40], ['152', 5]] });
+  joinContest(db, cfg, rs);
+  const caught = contestOf(rs).run.caught = createMon(db, '123', 20);
+  const { battle } = searchContest(db, cfg, rs);
+  rs.party.shift();
+  expect(stepContest(db, cfg, rs, battle, { type: 'move', moveIdx: 0 })).toMatchObject({ turnCost: 0, events: [{ invalid: true, text: expect.stringContaining('도망') }] });
+  expect(stepContest(db, cfg, rs, battle, { type: 'run' })).toMatchObject({ outcome: 'ran', turnCost: 0 });
+  rs.activeBattle = null;
+  expect(afterContestBattle(rs)).toBe('faint'); // over: nobody is left to fight with
+  expect(settleContest(db, cfg, rs).ok).toBe(true);
+  expect(rs.party.some((m) => m.uid === caught.uid)).toBe(true);
+});
+
+test('풀숲 조사: 만날 수 없으면 0P, 만나면 1P', async () => {
+  let spent = 0;
+  const pay = (rs) => payThenDo(rs, { points: { spend: (n) => { spent += n; return true; } } }, {
+    cost: cfg.searchCost, reasonKo: '곤충채집 대회', whatKo: '풀숲을 조사하려면', run: (r) => searchContest(db, cfg, r),
+  });
+  const rs = saveAt(PARK);
+  joinContest(db, cfg, rs);
+  rs.party[0].hp = 0;
+  const was = structuredClone(rs);
+  expect([(await pay(rs)).ok, spent]).toEqual([false, 0]);
+  expect(rs).toEqual(was);
+  rs.party[0].hp = 10;
+  const res = await pay(rs);
+  expect([res.ok, spent, res.battle === rs.activeBattle]).toEqual([true, 1, true]);
 });
 
 test('참가한 포켓몬이 쓰러지면 상금을 잃지 않고 심사로 간다', () => {

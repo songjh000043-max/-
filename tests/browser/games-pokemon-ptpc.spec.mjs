@@ -1,6 +1,8 @@
 /** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 늘 보이는 지닌 포켓몬, 메뉴 창, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
 import { test, expect } from '@playwright/test';
-import { createEmptyRegionState, giveHeldItem, normalizeRegionState, swapHeldItems, takeHeldItem } from '../../public/v2/games/pokemon/engine/state.mjs';
+import {
+  createEmptyRegionState, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
+} from '../../public/v2/games/pokemon/engine/state.mjs';
 
 test('도구 옮기기: 알에는 줄 수 없고, 거절되면 도구가 그대로 남는다', () => {
   const rs = createEmptyRegionState('sinnoh');
@@ -16,6 +18,27 @@ test('도구 옮기기: 알에는 줄 수 없고, 거절되면 도구가 그대�
   // Old saves keep their wallpaper number.
   rs.boxMeta = [{ name: '박스 1', wallpaper: 4 }];
   expect(normalizeRegionState(JSON.parse(JSON.stringify(rs))).boxMeta[0].wallpaper).toBe(4);
+});
+
+test('파티에는 알이 아닌 포켓몬이 한 마리는 남는다: 맡기기, 옮기기, 맞바꾸기, 놓아주기', () => {
+  const at = (idx) => ({ area: 'party', idx });
+  const box = (slotIdx) => ({ area: 'box', boxIdx: 0, slotIdx });
+  const save = () => {
+    const rs = createEmptyRegionState('sinnoh');
+    rs.party = [{ uid: 'a', key: '445' }, { uid: 'egg', key: '447', isEgg: true }];
+    rs.boxes[0][0] = { uid: 'egg2', key: '447', isEgg: true };
+    rs.boxes[0][1] = { uid: 'b', key: '398' };
+    return rs;
+  };
+  for (const go of [(rs) => depositToPC(rs, 0, 0), (rs) => releasePokemon(rs, at(0)), (rs) => moveOrSwapSlot(rs, at(0), box(5)),
+    (rs) => moveOrSwapSlot(rs, at(0), box(0)), (rs) => moveOrSwapSlot(rs, box(0), at(0))]) {
+    const rs = save();
+    const was = structuredClone(rs);
+    expect(go(rs)).toMatchObject({ ok: false, reason: expect.stringContaining('한 마리') });
+    expect(rs).toEqual(was);
+  }
+  expect(depositToPC(save(), 1, 0).ok).toBe(true);
+  expect(moveOrSwapSlot(save(), at(0), box(1)).ok).toBe(true);
 });
 
 async function open(page, over = {}) {

@@ -14,9 +14,10 @@ import { withJosa } from './josa.mjs';
 import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
-import { configOf, hasFeature, regionOf } from './region.mjs';
+import { configOf, firstRegionId, hasFeature, regionById, regionOf } from './region.mjs';
 import { safariHabitats, safariPlace } from './safari.mjs';
 import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS, onSale } from './story.mjs';
+import { COURSES, TOWER_KIND } from './trainer_tower.mjs';
 import { EXPLORER_KIT, TRADE_ROWS, TREASURES, slugOf } from './underground.mjs';
 import { wildPool } from './wild.mjs';
 
@@ -88,6 +89,9 @@ function stageLine(stage, clear) {
   return `${place}에서 이야기를 진행하면 받아요${later}`;
 }
 
+/** The stage as each of its variants makes it (`variants.map`), itself first: what is handed out or met can hang on a choice. */
+const everyForm = (stage) => [stage, ...Object.values(stage.variants?.map || {}).map((v) => ({ ...stage, ...v }))];
+
 /** Where each species is met in the wild, by place name. */
 function wildPlaces(db) {
   const at = new Map();
@@ -99,6 +103,8 @@ function wildPlaces(db) {
     const { swarms = [], radar = {} } = p.encounters || {};
     const rows = [...wildPool(p), ...swarms.flatMap((s) => s.pool), ...Object.values(radar).flat()];
     for (const e of rows) if (!(e.rate <= 0)) put(e.key, p.locationKo || p.nameKo);
+    // The Pokémon a stage is about holds what its species holds.
+    for (const f of everyForm(p)) if (f.wildBoss?.catchable) put(f.wildBoss.key, f.locationKo || f.nameKo);
   }
   if (hasFeature(db, 'safari')) for (const { key } of safariHabitats(db)) put(key, safariPlace(db));
   if (hasFeature(db, 'resort')) for (const { key } of POND_TABLE) put(key, `${RESORT_PLACE} 연못`);
@@ -183,6 +189,9 @@ function addFacilities(db, add) {
     for (const f of ruins.fossils) add(f.item, `${ruins.placeKo}의 바위를 깨면 가끔 나와요`);
     add(ruins.note, `${ruins.placeKo} 연구소에서 받아요`);
   }
+  if (hasFeature(db, TOWER_KIND)) for (const [course, slugs] of Object.entries(db.facilities[TOWER_KIND]?.prizes || {})) {
+    for (const slug of slugs) add(slug, `${db.facilities[TOWER_KIND].placeKo} · ${COURSES[course].nameKo} 상품`);
+  }
   for (const r of db.pokeathlon?.vending || []) add(r.slug, line('포켓슬론돔 자동판매기', ap(r.ap)));
 }
 
@@ -230,7 +239,7 @@ function buildIndex(db) {
   for (const slug of BONUS_HIDDEN_ITEMS) add(slug, '숨은 도구를 다 찾은 도로에서 다우징머신을 켜고 야생 포켓몬을 이기면 가끔 나와요');
 
   for (const stage of db.story?.stages || []) {
-    for (const r of stage.rewardItems || []) add(r.slug, stageLine(stage, false) + many(r.qty));
+    for (const f of everyForm(stage)) for (const r of f.rewardItems || []) add(r.slug, stageLine(f, false) + many(r.qty));
     for (const r of stage.clearRewards || []) add(r.slug, stageLine(stage, true) + many(r.qty));
     if (stage.unlockHm) {
       const place = placeOf(stage.id);
@@ -238,6 +247,9 @@ function buildIndex(db) {
     }
     const wild = [...(stage.encounters?.pool || []), stage.wildBoss].filter((e) => e?.heldItem);
     for (const e of wild) add(e.heldItem, `야생 ${withJosa(db.pokedex.species[e.key]?.nameKo || e.nameKo, '이', '가')} 지니고 있어요 · ${placeOf(stage.id)}`);
+  }
+  for (const g of w.gifts || []) if (g.heldItem) {
+    add(g.heldItem, `${g.placeKo}에서 ${g.giverKo}에게 받는 ${withJosa(db.pokedex.species[g.key]?.nameKo, '이', '가')} 지니고 있어요`);
   }
   const hmKo = (id) => db.rules?.hms?.find((h) => h.id === id)?.nameKo || id;
   for (const { field = [], hidden = [] } of Object.values(w.routeItems || {})) {
@@ -267,12 +279,12 @@ function buildIndex(db) {
 const indexes = new WeakMap();
 
 /**
- * Every way to get `slug`, one line each; an empty list = nowhere yet. What only another region hands out
- * (`regionKo` of the item) names that region; in the region itself a missing source stays missing.
+ * Every way to get `slug`, one line each; an empty list = nowhere yet. What this region does not hand out names the item's home
+ * (`regionKo`; without one it is the first region, a TM as well); at home a missing source stays missing.
  */
 export function itemSources(db, slug) {
   if (!indexes.has(db)) indexes.set(db, buildIndex(db));
   const lines = [...(indexes.get(db).get(slug) || [])];
-  const home = db.items?.[slug]?.regionKo;
+  const home = db.items?.[slug]?.regionKo || regionById(firstRegionId())?.nameKo;
   return !lines.length && home && home !== regionOf(db).nameKo ? [`${home}에서 얻을 수 있어요`] : lines;
 }

@@ -8,7 +8,7 @@ import { normalizeKanto } from './region_kanto.mjs';
 const STORY_REV = 1;
 
 function migrate(merged, raw) {
-  merged.storyRev = STORY_REV;
+  merged.storyRev = Math.max(STORY_REV, Number(raw.storyRev) || 1); // a save of a newer version keeps its own
   merged.kanto = normalizeKanto(raw.kanto);
   // Made only when needed, so an untouched save stays as small as it was.
   if (raw.leagueStrongWins !== undefined) merged.leagueStrongWins = Math.max(0, Math.floor(Number(raw.leagueStrongWins) || 0));
