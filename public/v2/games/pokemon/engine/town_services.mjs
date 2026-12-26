@@ -6,8 +6,9 @@
  */
 import { coinsOf, hasCoinCase } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
-import { createMon, gainFriendship } from './pokemon.mjs';
-import { regionOf } from './region.mjs';
+import { withJosa } from './josa.mjs';
+import { createMon, gainFriendship, healParty, learnOrReplaceMove } from './pokemon.mjs';
+import { ownOf, regionOf } from './region.mjs';
 import { safariDateStamp } from './safari.mjs';
 import { hasNationalDex, PARTY_CAPACITY, PC_BOX_CAPACITY, PC_BOX_COUNT, storeMonInPC } from './state.mjs';
 
@@ -36,13 +37,14 @@ export function loadFacilities(db) {
   return loading.get(id);
 }
 
-/** Is this condition of the story met (`gates` of the file)? No key = always. */
+/** Is this condition of the story met (`gates` of the file: a stage, or `{ stage, item }` with an item, or one of a list, that has to be at hand)? No key = always. */
 export function gateOpen(data, rs, key) {
   if (!key) return true;
   if (key === 'nationalDex' && hasNationalDex(rs)) return true;
   if (key === 'league' && rs.championCleared === true) return true;
-  const stage = data.gates[key];
-  return Boolean(stage) && (rs.completedStages || []).includes(stage);
+  const gate = data.gates?.[key];
+  const { stage, item } = gate?.stage ? gate : { stage: gate };
+  return Boolean(stage) && (rs.completedStages || []).includes(stage) && (!item || [item].flat().some((slug) => heldOf(rs, slug) > 0));
 }
 
 export const heldOf = (rs, slug) => Number(rs?.bag?.[slug]) || 0;
@@ -137,7 +139,7 @@ export function receive(db, rs, mon) {
 
 const prizeId = (p) => p.key || p.slug;
 /** Prizes on show. `shared` = slugs the exchange of the Game Corner itself already has. */
-export const cornerPrizes = (data, rs, shared = []) => data.gameCorner.prizes.filter((p) => gateOpen(data, rs, p.gate) && !shared.includes(p.slug));
+export const cornerPrizes = (data, rs, shared = []) => (data.gameCorner?.prizes || []).filter((p) => gateOpen(data, rs, p.gate) && !shared.includes(p.slug));
 
 export function takePrize(db, data, rs, id) {
   const prize = cornerPrizes(data, rs).find((p) => prizeId(p) === id);
@@ -159,8 +161,30 @@ export function takePrize(db, data, rs, id) {
 /* Houses                                                              */
 /* ------------------------------------------------------------------ */
 
-/** What the person says today: the first set whose condition holds. */
-export const houseLines = (data, rs, house) => house.lines.find((l) => gateOpen(data, rs, l.gate) && (!l.item || heldOf(rs, l.item) > 0))?.pages || house.lines.at(-1).pages;
+/** Times the League was won: the entries of the Hall of Fame. */
+export const hallWins = (rs) => (Array.isArray(rs?.hallOfFame) ? rs.hallOfFame.length : 0);
+
+/** What the person says today: the first set whose condition holds (`wins` = that many entries in the Hall of Fame). */
+export const houseLines = (data, rs, house) => house.lines.find((l) => gateOpen(data, rs, l.gate) && (!l.item || heldOf(rs, l.item) > 0) && hallWins(rs) >= (l.wins || 0))?.pages || house.lines.at(-1).pages;
+
+/** Houses with a button here: `{ town }` = in this town, `{ stage }` = on this road (`at`). A house whose books are another part of the file waits for them. */
+export const housesAt = (data, { town = null, stage = null }) => (data.houses || []).filter((h) => (h.at ? h.at === stage : Boolean(town) && h.town === town) && (!h.booksFrom || data[h.booksFrom]?.books?.length));
+/** What can be read in a house: `[{ id?, labelKo, pages }]`, its own or those of `booksFrom`. */
+export const houseBooks = (data, house) => (house.booksFrom ? (data[house.booksFrom]?.books || []).map((b, i) => ({ ...b, labelKo: b.labelKo || `${b.floorKo ? `${b.floorKo}의 ` : ''}일지 ${i + 1}` })) : house.books || []);
+/** A book with an `id` is remembered by the region (`onClear.readDiary`), any other one is only read. */
+export const bookRead = (db, rs, book) => Boolean(book.id && rs?.[regionOf(db).id]?.diaries?.includes(book.id));
+export function readBook(db, rs, book) {
+  if (!book.id || bookRead(db, rs, book)) return false;
+  ownOf(db).onClear?.readDiary?.(db, rs, book.id);
+  return bookRead(db, rs, book);
+}
+/** A bath, a dance, a cup of tea: the whole party is well again, as often as wanted. */
+export const restAt = (rs, house) => (house.heal ? (healParty(rs), true) : false);
+/** The dolls on the shelf: one more with each entry in the Hall of Fame. */
+export const dollsOf = (rs, house) => (house.dolls?.keys || []).slice(0, hallWins(rs));
+
+/** What a shop has on its shelf: `items`, or the last of its `stages` that is open. */
+export const shopItems = (data, rs, house) => (house.stages ? house.stages.filter((s) => gateOpen(data, rs, s.gate)).at(-1)?.items || house.stages[0].items : house.items || []);
 
 /** The present of a house is still there for the player. */
 export const houseGift = (data, rs, house) => (house.gift && gateOpen(data, rs, house.gift.gate) && !heldOf(rs, house.gift.slug) ? house.gift : null);
@@ -193,6 +217,68 @@ export function forgetMove(rs, partyIdx, moveSlug) {
   if (at < 0) return { ok: false, reason: '모르는 기술이에요.' };
   mon.moves.splice(at, 1);
   return { ok: true, mon, forgot: moveSlug };
+}
+
+/* ------------------------------------------------------------------ */
+/* Moves for a fee, and move tutors                                    */
+/* ------------------------------------------------------------------ */
+
+/** What the move maniac takes for one move: any one of these. A Heart Scale where the house says nothing. */
+const SCALE_FEE = Object.freeze([Object.freeze({ slug: 'heart-scale', qty: 1 })]);
+export const remindFees = (house) => (house.fee?.length ? house.fee : SCALE_FEE);
+export const feesHeld = (rs, house) => remindFees(house).filter((f) => heldOf(rs, f.slug) >= f.qty);
+
+function takeItems(rs, slug, qty) {
+  const left = heldOf(rs, slug) - qty;
+  if (left > 0) rs.bag[slug] = left;
+  else delete rs.bag[slug];
+}
+/** Teaches `slug`, in place of the move at `slot` where four are known, and takes `qty` of the item `fee.slug` for it. Nothing is taken when it fails. */
+function teachFor(db, rs, mon, slug, slot, fee) {
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };
+  if (fee && heldOf(rs, fee.slug) < fee.qty) return { ok: false, reason: `${withJosa(db.items[fee.slug]?.nameKo || fee.slug, '이', '가')} 모자라요.` };
+  const res = learnOrReplaceMove(db, mon, slug, (mon.moves || []).length >= 4 ? slot : null);
+  if (res.ok && fee) takeItems(rs, fee.slug, fee.qty);
+  return res;
+}
+/** The move reminder for another fee than a Heart Scale. `moves` = what this Pokémon can remember (`getLearnablePastMoves`). */
+export function remindForFee(db, rs, partyIdx, slug, slot, fee, moves) {
+  const mon = rs.party?.[partyIdx];
+  if (!mon || mon.isEgg || !moves.some((m) => m.slug === slug)) return { ok: false, reason: '그 기술은 떠올릴 수 없어요.' };
+  const res = teachFor(db, rs, mon, slug, slot, fee);
+  return res.ok ? { ...res, msg: `${withJosa(mon.nickname, '은', '는')} ${withJosa(db.moves[slug].nameKo, '을', '를')} 떠올렸다!` } : res;
+}
+
+/** Tutors to be met at this town or on this road now. */
+export const tutorsAt = (data, rs, places) => (data?.tutors || []).filter((t) => places.includes(t.at) && gateOpen(data, rs, t.gate));
+
+const taughtOf = (db, rs) => rs?.[regionOf(db).id]?.tutors;
+/** Moves the tutors of the region taught at least once. Only counted: every one of them teaches as often as wanted. */
+export const taughtMoves = (db, rs) => (Array.isArray(taughtOf(db, rs)) ? taughtOf(db, rs) : []);
+
+/** Why this Pokémon learns nothing from the tutor ('' = it can). */
+export function tutorBlock(db, rs, tutor, mon) {
+  if (!mon || mon.isEgg) return '알이에요';
+  if (!tutor.who.includes(String(mon.key))) return '배울 수 없어요';
+  if ((mon.moves || []).some((m) => m.slug === tutor.move)) return '이미 알아요';
+  const { lead, happiness } = tutor.need || {};
+  if (lead && rs.party?.[0] !== mon) return '맨 앞에 있어야 해요';
+  if (happiness && Number(mon.happiness ?? 70) < happiness) return `친밀도 ${Number(mon.happiness ?? 70)}/${happiness}`;
+  return '';
+}
+/** The tutor gives the move for free; what is asked for (`need.item`) is taken only once it is learnt. */
+export function learnFromTutor(db, data, rs, tutorId, partyIdx, slot = null) {
+  const tutor = data?.tutors?.find((t) => t.id === tutorId);
+  if (!tutor || !gateOpen(data, rs, tutor.gate)) return { ok: false, reason: '지금은 배울 수 없어요.' };
+  const mon = rs.party?.[partyIdx];
+  const reason = tutorBlock(db, rs, tutor, mon);
+  if (reason) return { ok: false, reason: `${reason}.` };
+  const { item, qty = 1 } = tutor.need || {};
+  const res = teachFor(db, rs, mon, tutor.move, slot, item ? { slug: item, qty } : null);
+  if (!res.ok) return res;
+  const { id } = regionOf(db);
+  rs[id] = { ...rs[id], tutors: [...new Set([...taughtMoves(db, rs), tutor.move])] };
+  return { ...res, mon };
 }
 
 /** Fills `{key}` and `{key|은|는}` of a line. `josa` = withJosa. */
